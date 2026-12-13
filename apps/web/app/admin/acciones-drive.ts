@@ -8,6 +8,7 @@ import { cambiarCocinasCasa, entregaDeSuNegocio, pausarDriveNegocio, pedidoDeSuN
 import { liberarSoporteDrive } from "@/lib/drive-liberar";
 import { nuevosLimitesDrive, type LimitesDrive } from "@/lib/drive-dinero";
 import { cancelarEntregaDriveStaff, mandarDriveStaff, recobrosDeStaff } from "@/lib/drive-staff";
+import { anularCargaDrive, conciliarDriveOtraVez, notaDriveDif, subirReporteDrive, type AccionCarga, type AccionDif } from "@/lib/drive-conciliacion";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { idioma } from "@/lib/idioma";
 import type { ResAdm } from "./acciones-colas";
@@ -126,4 +127,44 @@ export async function driveLiberar(entrega: string, motivo: string, segundaId: s
     ? E2("Tu firma quedó anotada. Falta la firma de la otra persona: abre esta entrega con su sesión y te nombra a ti. Vale 24 horas.", "Your signature is recorded. The other person's signature is missing: they open this delivery with their session and name you. It is valid for 24 hours.")
     : r.estado === "ya" ? E2("Esa entrega ya estaba liberada.", "That delivery was already released.")
     : E2("Listo: la entrega salió de soporte y el pedido vuelve al panel del negocio. Quedó en la auditoría con las dos firmas.", "Done: the delivery left support and the order goes back to the business dashboard. It is in the audit log with both signatures.") };
+}
+
+/* 9dd-9 · Conciliación con DoorDash: explicar, cerrar (o pedir el cierre de una grande: la cierra otra persona) y reabrir una diferencia; conciliar otra vez un
+   día; subir el CSV del reporte del portal. lib/drive-conciliacion.ts vuelve a pedir «Transacciones › aprobar», la ciudad del rol, el motivo y deja la
+   auditoría en la misma transacción; la base exige el orden y la segunda firma. Aquí no entra ningún monto. */
+export async function driveConciliacionNota(dia: string, ciudad: string, key: string, accion: string, dif: number, motivo: string): Promise<ResAdm> {
+  const { es, E2 } = await lang();
+  const s = await staff();
+  if (!s) return { ok: false, mensaje: E2("Tu sesión terminó. Entra otra vez.", "Your session ended. Sign in again.") };
+  const r = await notaDriveDif(s, { dia: String(dia ?? ""), ciudad: String(ciudad ?? "").slice(0, 40), key: String(key ?? "").slice(0, 120), accion: String(accion ?? "") as AccionDif, dif: Number(dif), motivo: String(motivo ?? "") });
+  listo();
+  return r.ok ? { ok: true, mensaje: es ? r.msg.es : r.msg.en } : { ok: false, mensaje: es ? r.msg.es : r.msg.en };
+}
+export async function driveConciliarOtraVez(dia: string, ciudad: string, motivo: string): Promise<ResAdm> {
+  const { es, E2 } = await lang();
+  const s = await staff();
+  if (!s) return { ok: false, mensaje: E2("Tu sesión terminó. Entra otra vez.", "Your session ended. Sign in again.") };
+  const r = await conciliarDriveOtraVez(s, String(dia ?? ""), String(ciudad ?? "").slice(0, 40), String(motivo ?? ""));
+  listo();
+  if (!r.ok) return { ok: false, mensaje: es ? r.msg.es : r.msg.en };
+  return { ok: true, mensaje: r.r.estado === "cuadra" ? E2(`El ${r.r.dia} cuadra con DoorDash.`, `${r.r.dia} matches DoorDash.`) : r.r.estado === "sin_reporte" ? E2(`El ${r.r.dia} sigue sin reporte de DoorDash: sube el CSV.`, `${r.r.dia} still has no DoorDash report: upload the CSV.`)
+    : E2(`El ${r.r.dia} tiene ${r.r.diferencias} ${r.r.diferencias === 1 ? "diferencia" : "diferencias"}.`, `${r.r.dia} has ${r.r.diferencias} ${r.r.diferencias === 1 ? "difference" : "differences"}.`) };
+}
+export async function driveReporteSubir(texto: string, motivo: string): Promise<ResAdm> {
+  const { es, E2 } = await lang();
+  const s = await staff();
+  if (!s) return { ok: false, mensaje: E2("Tu sesión terminó. Entra otra vez.", "Your session ended. Sign in again.") };
+  if (typeof texto !== "string" || texto.length > 600_000) return { ok: false, mensaje: E2("El archivo pasa de 512 KB: bájalo por menos días.", "The file is over 512 KB: download fewer days.") };
+  const r = await subirReporteDrive(s, texto, String(motivo ?? ""));
+  listo();
+  return r.ok ? { ok: true, mensaje: es ? r.msg.es : r.msg.en } : { ok: false, mensaje: es ? r.msg.es : r.msg.en };
+}
+/* 9dd-9 (revisión de Fable, A4) · Anular un CSV del equipo: pedirlo, confirmarlo (otra persona; la base lo exige) o mantenerlo. */
+export async function driveCargaAnular(carga: string, accion: string, motivo: string): Promise<ResAdm> {
+  const { es, E2 } = await lang();
+  const s = await staff();
+  if (!s) return { ok: false, mensaje: E2("Tu sesión terminó. Entra otra vez.", "Your session ended. Sign in again.") };
+  const r = await anularCargaDrive(s, { carga: String(carga ?? "").slice(0, 20), accion: String(accion ?? "") as AccionCarga, motivo: String(motivo ?? "") });
+  listo();
+  return r.ok ? { ok: true, mensaje: es ? r.msg.es : r.msg.en } : { ok: false, mensaje: es ? r.msg.es : r.msg.en };
 }

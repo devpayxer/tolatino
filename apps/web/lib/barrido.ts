@@ -267,6 +267,9 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["ayudaDevuelto", async () => (await import("./ayuda-cita")).cerrarDevueltosSinRespuesta()], ["repartoSolo", async () => (await import("./repartidor-auto")).asignarSolos()],
         // 9dd-3 · El respaldo de DoorDash Drive: atascadas, lecturas perdidas, cierres, «always», «fallback» sin oferta sola, altas y recobros.
         ["drive", async () => (await import("./drive-despacho")).barridoDrive()],
+        // 9dd-9 · La conciliación diaria de DoorDash: tras la hora de la conciliación de Stripe, trae el reporte de los últimos días (una vez al día) y
+        // compara el libro con él por día y ciudad; cada diferencia abre su alerta de dinero (drive_recon) y su fila para explicar o cerrar.
+        ["driveConciliacion", async () => (await import("./drive-conciliacion")).conciliarDriveAyer()],
         // 3 dic (0267) · Los eventos de Stripe que siguen sin aplicar (una entrega que falló, un proceso que murió en medio): se aplican con su reclamo; el que
         // pasa de su tope de intentos alerta al equipo de dinero (webhook_stuck). lib/stripe-eventos.ts; guardián webhookSeReprocesa.
         ["stripeEventos", async () => { await (await import("./stripe-eventos")).barrerEventos(); }],

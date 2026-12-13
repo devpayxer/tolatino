@@ -352,15 +352,15 @@ async function main() {
     await q(`update drive_deliveries set support_at = now() - interval '25 hours' where id = any($1::bigint[])`, [[d10.id, d11.id, d8.id]]);
     muchos.length = 0;
     await DD.avisarSoporteAtascado();
-    const de = (id) => muchos.filter((m) => m.t === 'din_alerta' && m.o?.ref?.[0] === 'drive_soporte' && m.o.ref[1] === id);
-    const deH = (id) => muchos.filter((m) => m.t === 'din_alerta' && m.o?.ref?.[0] === 'drive_huerfana' && m.o.ref[1] === id);
-    ok(de(d10.id).length === 1 && de(d10.id)[0].ids.includes(adm) && de(d10.id)[0].v.es.detalle.includes(P10.num) && de(d10.id)[0].o.href.includes(P10.num), 'la viva en soporte pasado el tope: aviso al equipo (din_alerta, con el número del pedido)');
+    const de = (id) => muchos.filter((m) => m.t === 'din_aviso' && m.o?.ref?.[0] === 'drive_soporte' && m.o.ref[1] === id);
+    const deH = (id) => muchos.filter((m) => m.t === 'din_aviso' && m.o?.ref?.[0] === 'drive_huerfana' && m.o.ref[1] === id);
+    ok(de(d10.id).length === 1 && de(d10.id)[0].ids.includes(adm) && de(d10.id)[0].v.es.detalle.includes(P10.num) && de(d10.id)[0].o.href.includes(P10.num), 'la viva en soporte pasado el tope: aviso al equipo (din_aviso, con el número del pedido)');
     ok(de(d10.id).length === 1 && !de(d10.id)[0].ids.includes(admOtra), 'el Admin de otra ciudad (alw) no lo recibe');
     ok(de(d8.id).length === 1, 'también la que pasó a soporte con Dasher asignado (409 al cancelar)');
     ok(de(d11.id).length === 0, 'la que DoorDash ya canceló (resuelta, sin aceptar) no avisa');
     // Sin mock: lib/avisos.ts real escribe el aviso, y ESE es la marca (ref drive_soporte:<entrega>). Las de esta corrida quedan con su marca (la
     // siguiente corrida sobre la misma base no las arrastra).
-    const marcas = async (id) => (await q(`select user_id::text as u from notifications where ref_kind = 'drive_soporte' and ref_id = $1 and tpl = 'din_alerta'`, [id])).map((x) => x.u);
+    const marcas = async (id) => (await q(`select user_id::text as u from notifications where ref_kind = 'drive_soporte' and ref_id = $1 and tpl = 'din_aviso'`, [id])).map((x) => x.u);
     await DDn.avisarSoporteAtascado();
     const m10a = await marcas(d10.id), m8a = await marcas(d8.id);
     ok(m10a.filter((x) => x === adm).length === 1 && !m10a.includes(admOtra) && m8a.filter((x) => x === adm).length === 1 && (await marcas(d11.id)).length === 0,

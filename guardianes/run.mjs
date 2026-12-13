@@ -18988,6 +18988,8 @@ const guardianes = {
       [A + "acciones-puerta-adm.ts", "puertaIncEstado", N, String.raw`db\(\), s\.id, await negocioDeIncidencia\(String\(id\)\)`, /estadoIncidencia\(/],
       [A + "acciones-puerta-adm.ts", "puertaIncNota", N, String.raw`db\(\), s\.id, await negocioDeIncidencia\(String\(id\)\)`, /notaIncidencia\(/],
       [LDA, "puedeNegocio", N, String.raw`db\(\), s\.id, b\.id`, /return \{ ok: true, ciudad/], [LDA, "pedidoDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/], [LDA, "entregaDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/],
+      // 9dd-9 · La nota de una diferencia de la conciliación de DoorDash (explicar, cerrar, reabrir): el dinero de un negocio suyo lo decide otra persona.
+      ["apps/web/lib/drive-conciliacion.ts", "notaDriveDif", N, String.raw`db\(\), s\.id, d\.negocio`, /insert into drive_reconciliation_notes/],
       // Revisión de Fable (M1, M3, M4, M12b): El Compa por sus rutas, «resuelta a mano», la apelación de su negocio, la portada de una categoría.
       [CI, "pausarEn", N, String.raw`c, s\.id, neg`, /insert into compa_pauses/], [CI, "levantarPausa", N, String.raw`c, s\.id, p\.negocio`, /update compa_pauses/],
       [CI, "apagarEnHilo", N, String.raw`c, s\.id, t\.bid`, /update chat_threads/], [CN, "agregarNumero", N, String.raw`c, s\.id, b\?\.id`, /insert into compa_channel_numbers/],
@@ -19091,6 +19093,7 @@ const guardianes = {
       [DS, "retirarDestacado", /coalesce\(business_id, \(select e\.business_id from events e where e\.id = featured\.event_id\)\) as negocio/, "el negocio del destacado o el de su evento"],
       [PE, "terminarPorAdminEvento", /\(select e\.business_id from events e where e\.id = event_sponsorships\.event_id\) as negocio, business_id as negocio_pat from event_sponsorships/, "el negocio del evento y el que lo pagó (a quien vuelve lo no usado)"],
       [CO, "notaDiferencia", /business_id as negocio from recon_diffs d where diff_key = \$2::text/, "el negocio de la diferencia"],
+      ["apps/web/lib/drive-conciliacion.ts", "notaDriveDif", /select business_id as negocio, diff_cents::int as dif from drive_reconciliation_diffs where city_id = \$1 and day = \$2::date and diff_key = \$3/, "el negocio de la diferencia de DoorDash"],
       [A + "acciones-copiloto.ts", "copilotoSugerir", /const k = caso \? \(await partesSop\(s, caso\)\) \?\? \{ cuentas: \[\], negocios: \[\] \} : await partesDelCaso\(db\(\), String\(cola\)\);/, "las partes del caso de Soporte (partesSop, PARTES_SOP) o las de la ayuda de Colas (caso_partes)"]])
       if (!re.test(cuerpoFn(sinComent(f), fn))) falla(G, f, 0, `${fn}: lo que mira esSuNegocio / esSuPersona sale de ${que}`);
     // (30 nov · «Fusión 0260: lo que queda», (2)) Soporte sin dinero. De quién es un caso, en UN lugar (PARTES_SOP, CUENTAS_SOP, NEGOCIOS_SOP), leído así por
@@ -19179,7 +19182,7 @@ const guardianes = {
       [ACF]: { decidirRepCom: [], decidirFotoCom: [], decidirApel: [] }, [ACM]: { pubOcultar: ["hacer"], pubFijar: ["hacer"], pubComentarios: ["hacer"], cmComOcultar: [] },
       [ACT]: { loteOcultarUno: [], pubMoverCiudad: [] }, [ACC]: { agregarMiembro: [], cambiarPermiso: [] },
       [A + "acciones-puerta-adm.ts"]: { puertaIncEstado: [], puertaIncNota: [] },
-      [ADR]: { drivePausar: ["pausarDriveNegocio", "reanudarDriveNegocio"], driveCancelar: ["pedidoDeSuNegocio"], driveVolverAPedir: ["pedidoDeSuNegocio"], driveRecobros: ["pedidoDeSuNegocio"], driveLiberar: ["entregaDeSuNegocio"] },
+      [ADR]: { drivePausar: ["pausarDriveNegocio", "reanudarDriveNegocio"], driveCancelar: ["pedidoDeSuNegocio"], driveVolverAPedir: ["pedidoDeSuNegocio"], driveRecobros: ["pedidoDeSuNegocio"], driveLiberar: ["entregaDeSuNegocio"], driveConciliacionNota: ["notaDriveDif"] },
     };
     const SIN_NEGOCIO = [
       [AN, ["exportarNegocios"], "exporta la lista (lectura con motivo y auditoría): no cambia ningún negocio"],
@@ -19218,6 +19221,7 @@ const guardianes = {
       [A + "acciones-config.ts", ["configCambiar", "configModelo"], "Configuración"],
       [A + "acciones-notif.ts", ["plantillaEditar", "plantillaProbar", "plantillaPush"], "plantillas de avisos"],
       [A + "acciones-sistema.ts", ["flagGuardar", "mantenimientoProgramar", "mantenimientoCancelar", "verFotosSalud", "incidenteCerrar"], "Sistema: interruptores, mantenimiento y salud"],
+      [ADR, ["driveConciliarOtraVez", "driveReporteSubir", "driveCargaAnular"], "conciliar otra vez un día de una ciudad, cargar el reporte de DoorDash o anular un CSV con dos firmas (motivo, ciudades del rol y auditoría): comparan, no deciden sobre el dinero de un negocio; la nota de una diferencia pasa por notaDriveDif"],
       [ADR, ["driveLimitesGuardar", "driveCocinasCasa"], "los límites de DoorDash de una ciudad y su interruptor de cocinas de casa: de toda la ciudad, no de un negocio ni de una persona (con motivo, ciudad del rol y auditoría)"],
       [A + "acciones-textos.ts", ["idiomaAdmin", "ayudaPausar", "ayudaVolver", "ayudaEditar", "ayudaDeshacer", "legalRevisada", "legalPublicar", "legalRetirar", "cadenaEditar", "cadenaVolver", "cadenaEstado", "cadenaIngles",
         "rotuloEditar", "homeGuardar", "anuncioCrear", "anuncioRetirar", "pieFijar"], "textos, ayuda y páginas legales"],
@@ -32167,6 +32171,153 @@ const guardianes = {
       const m = new RegExp(`(?:update|delete from|truncate(?: table)?)\\s+(${T.join("|")})\\b`).exec(t);
       if (m) falla(G, f, 0, `${m[1]} es solo de inserción: nadie la cambia ni la borra`);
     }
+  },
+
+  /* 9dd-9 (BN; plan doordash-drive.md §4.9, §2.6; 0425) · driveConciliado: el libro con DoorDash se concilia cada día contra el reporte de DoorDash, entrega por
+     entrega, y lo que no cuadra no se pierde. (1) Lo de la conciliación (cargas, filas del reporte, sus enlaces, anulaciones, corridas, diferencias y notas)
+     es de SOLO INSERCIÓN; las filas son únicas por CONTENIDO (lo repetido no se duplica; lo corregido es otra versión); la corrida dice cuántas diferencias
+     tiene y la base lo revisa al confirmar (drive_reconciliations_cuadra); un CSV lleva quién, por qué y sus ciudades. (2) La segunda firma vive en la base:
+     una diferencia de más del tope (con el monto VIGENTE) la cierra OTRA persona (cuenta_que_queda) después del pedido de cierre de ESE monto; cada nota firma
+     el monto vigente. (3) La corrida corre en el barrido central (conciliarDriveAyer). (4) La comparación (revisión de Fable A2): entrega del reporte sin
+     libro, libro sin reporte (con el día cubierto en esa ciudad), y COMPONENTE POR COMPONENTE (propina, cargo, ajuste del libro incluido; sin cadena de
+     else-if); el reporte corregido es su diferencia; cada entregada con UN costo, su propina y su recobro (R = C + P). (5) A1: una diferencia explicada o
+     cerrada que cambia de monto se reabre sola (drive_dif_reabrir_sola, la única nota sin persona) y su alerta también; M4: las alertas van en la
+     transacción de la corrida; M5: un aviso por corrida. (6) A3: las filas vigentes son las de cargas no anuladas, la API sobre el CSV; el id de la entrega
+     no vale como id de la transacción. A4: un CSV se anula con dos firmas y una diferencia grande que desaparece por un CSV se arrastra. A5: una carga
+     vuelve a correr el día de aceptación de cada fila nueva y el barrido los días con filas, anulaciones o asientos posteriores a su corrida. A6: la
+     Reporting API un día por pedido, con su propio corte, anotado aunque falle, espera creciente y su report_id retomado. Re-revisión: N1 una grande que un
+     CSV encoge más que el tope también se arrastra, y con la API cubriendo el día lo solo-CSV no cuenta; N2 corregido = otros montos; N3 un día que falla no
+     detiene a los demás; N4 la API a ±1 día; N5 índice de enlaces y segunda vuelta del reporte a las 48 h. (7) Solo lib/drive-conciliacion.ts
+     escribe esas tablas y solo el adaptador (drive-proveedor) habla con la Reporting API; el reporte se valida entero antes de cargar nada. (8) Explicar,
+     cerrar, reabrir, conciliar otra vez, subir y anular el CSV piden «Transacciones › aprobar», la ciudad del rol y un motivo. Al revés:
+     pruebas/alreves/alrevesDriveConciliacion.cjs; de punta a punta: pruebas/e2e/din9dd9.cjs. */
+  driveConciliado() {
+    const G = "driveConciliado", M = "packages/db/migrations/0425_drive_conciliacion.sql", C = "apps/web/lib/drive-conciliacion.ts", K = "apps/web/lib/drive-conciliacion-calculo.ts",
+      DP = "apps/web/lib/drive-proveedor.ts", B = "apps/web/lib/barrido.ts", A = "apps/web/app/admin/acciones-drive.ts", DA = "apps/web/lib/dinero-alertas.ts";
+    for (const f of [M, C, K, DP, B, A, DA]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de la conciliación de DoorDash");
+    const m = readFileSync(M, "utf8").replace(/--.*$/gm, ""), c = sinComent(C), k = sinComent(K), dp = sinComent(DP), sp = (x) => x.replace(/\s+/g, " ");
+    // (1)
+    const T = ["drive_report_uploads", "drive_report_rows", "drive_report_links", "drive_report_upload_notes", "drive_reconciliations", "drive_reconciliation_diffs", "drive_reconciliation_notes"];
+    for (const tb of T) {
+      if (!new RegExp(`create trigger ${tb}_inmutable before update or delete on ${tb} for each row execute function reparto_solo_insercion\\(\\);`).test(m)) falla(G, M, 0, `${tb} es solo de inserción`);
+      if (!new RegExp(`create trigger ${tb}_sin_truncate before truncate on ${tb} for each statement execute function reparto_solo_insercion\\(\\);`).test(m)) falla(G, M, 0, `${tb}: sin truncate`);
+    }
+    if (!/\n\s+unique \(dd_id, line_type, external_delivery_id, report_day, fee_cents, tip_cents, refund_cents, adjustment_cents\)/.test(m))
+      falla(G, M, 0, "drive_report_rows: una fila por contenido (lo repetido no se duplica; lo corregido es otra versión, que no se descarta)");
+    if (/return null/.test(ultimaFn("drive_report_rows_antes"))) falla(G, M, 0, "drive_report_rows_antes: una fila no se descarta en silencio (A3: el mismo id con otro monto es otra versión)");
+    if (!/create constraint trigger drive_reconciliations_cuadra after insert on drive_reconciliations deferrable initially deferred for each row execute function drive_reconciliations_cuadra\(\);/.test(m)
+        || !/if n <> new\.diffs or s <> new\.diff_cents then raise exception/.test(sp(ultimaFn("drive_reconciliations_cuadra"))))
+      falla(G, M, 0, "la base revisa al confirmar que la corrida dice cuántas diferencias tiene y por cuánto (drive_reconciliations_cuadra)");
+    const up = sp(/create table if not exists drive_report_uploads \(([\s\S]*?)\n\);/.exec(m)?.[1] ?? "");
+    if (!/check \(\(source = 'csv'\) = \(created_by is not null and reason is not null\)\)/.test(up) || !/check \(\(source = 'csv'\) = \(cities is not null\)/.test(up))
+      falla(G, M, 0, "drive_report_uploads: un CSV del equipo lleva quién, por qué y sus ciudades (y la API, ninguno)");
+    // (2)
+    const na = sp(ultimaFn("drive_reconciliation_notes_antes"));
+    if (!/if abs\(dif\) > tope and \(ult\.action is distinct from 'close_requested' or ult\.diff_cents is distinct from dif or cuenta_que_queda\(ult\.staff_id\) = cuenta_que_queda\(new\.staff_id\)\) then raise exception [^;]*hint = 'drive_firma';/.test(na)
+        || !/tope := cfg_int\('drive_conciliacion_firma_cents'\);/.test(na) || !/perform pg_advisory_xact_lock\(hashtext\('drive_dif:'/.test(na)
+        || !/order by d\.run_id desc limit 1;/.test(na))
+      falla(G, M, 0, "drive_reconciliation_notes_antes: más del tope (con el monto vigente) la cierra OTRA persona (cuenta_que_queda) tras el pedido de cierre de ese monto, con el candado de la diferencia");
+    if (!/elsif new\.diff_cents is distinct from dif then raise exception [^;]*hint = 'drive_nota';/.test(na)) falla(G, M, 0, "cada nota firma el monto vigente (si la corrida lo cambió, no se firma a ciegas)");
+    if (!/check \(\(action = 'reopened_auto'\) = \(staff_id is null\)\)/.test(sp(m))) falla(G, M, 0, "la única nota sin persona es la del sistema (reopened_auto)");
+    // (3)
+    if (!/\["driveConciliacion", async \(\) => \(await import\("\.\/drive-conciliacion"\)\)\.conciliarDriveAyer\(\)\]/.test(sinComent(B))) falla(G, B, 0, "la conciliación de DoorDash corre en el barrido central (conciliarDriveAyer)");
+    // (4)
+    const cd = cuerpoFn(k, "compararDrive");
+    for (const [re, que] of [[/if \(r && !en\) d\("falta_en_libro", 0, nr\);/, "una entrega del reporte sin libro"], [/else if \(en && !r\) \{ if \(o\.cubierto && nl !== 0\) d\("falta_en_reporte", nl, 0\); \}/, "una del libro sin reporte (con el día cubierto)"],
+      [/if \(en\.propina !== r\.tip\) d\("tip", en\.propina, r\.tip\);\n\s+if \(en\.costo - en\.credito !== r\.fee - r\.refund\) \{\n\s+if \(en\.costo !== r\.fee\) d\("fee", en\.costo, r\.fee\);\n\s+if \(en\.credito !== r\.refund\) d\("credit", en\.credito, r\.refund, en\.credito - r\.refund\);\n\s+\}\n\s+if \(en\.ajuste !== r\.ajuste\) d\("ajuste", en\.ajuste, r\.ajuste\);/,
+        "cada componente que difiere (propina, costo, crédito, ajuste), sin quedarse con el primero"],
+      [/if \(r && r\.corregidas > 0\) d\("reporte_corregido", r\.antes, r\.ahora\);/, "un reporte corregido"],
+      [/const debe = en\.costoAceptado \+ en\.propinaAceptada;/, "lo que se recobra es el costo más la propina (R = C + P)"],
+      [/if \(en\.fees !== 1 \|\| \(en\.propinaAceptada > 0 && en\.tips !== 1\)\) d\("libro_incompleto"/, "una entregada con UN costo y su propina en el libro"],
+      [/if \(en\.cierre !== "delivered" \|\| en\.recobro !== debe\) d\("recobro", en\.recobro, debe\);/, "una entregada con su cierre y su recobro"]])
+      if (!re.test(cd)) falla(G, K, 0, `compararDrive no caza ${que}`);
+    if (/else if \(en\.(?:costo|credito|propina) !==/.test(cd)) falla(G, K, 0, "compararDrive: una cadena de else-if reporta una sola clase por entrega (A2)");
+    if (!/export const netoLibro = \(l: Pick<LibroEntrega, "costo" \| "propina" \| "credito" \| "ajuste">\) => l\.costo \+ l\.propina - l\.credito \+ l\.ajuste;/.test(k)
+        || !/export const netoReporte = \(r: Pick<ReporteEntrega, "fee" \| "tip" \| "refund" \| "ajuste">\) => r\.fee \+ r\.tip - r\.refund \+ r\.ajuste;/.test(k)) falla(G, K, 0, "los netos de cada lado: costo + propina − crédito + ajuste del libro; fee + propina − reembolso + ajuste");
+    if (/"delivery_uuid"|"doordash_delivery_id"/.test(/const COLUMNAS[^;]*;/.exec(k)?.[0] ?? "")) falla(G, K, 0, "el id de la ENTREGA no vale como id de la transacción (A3)");
+    const dd = cuerpoFn(c, "datosDelDia");
+    if (!/coalesce\(-sum\(l\.amount_cents\) filter \(where l\.kind = 'adjustment'\), 0\)::int as ajuste/.test(dd)) falla(G, C, 0, "el ajuste del libro cuenta en el neto (M2)");
+    if (!/not drive_carga_anulada\(u\.id\)/.test(dd) || !/order by v\.cuenta desc, v\.api desc, v\.ult desc, v\.id desc/.test(dd) || !/drive_dia_cubierto\(\$1::date, \$2\)/.test(dd))
+      falla(G, C, 0, "datosDelDia: solo lo de cargas no anuladas, la versión de la API sobre la del CSV, y cubierto por ciudad (A3, A4, M1)");
+    if (!/x\.api or not exists \(select 1 from drive_report_uploads u where u\.source <> 'csv' and r\.report_day between u\.day_from and u\.day_to\) as cuenta/.test(dd) || !/count\(\*\) filter \(where y\.n = 1 and y\.cuenta\)::int as filas,/.test(dd))
+      falla(G, C, 0, "datosDelDia: con el día cubierto por la API, una fila que solo trajo un CSV no cuenta (N1)");
+    if (!/ids as \(select distinct w\.dd_id, w\.line_type from drive_report_rows w where w\.external_delivery_id = any\(\$1::text\[\]\)\)/.test(dd) || !/from y where y\.e = any\(\$1::text\[\]\) group by y\.e/.test(dd))
+      falla(G, C, 0, "datosDelDia: la versión vigente se elige entre TODAS las filas de ese id de DoorDash, no solo las del día (A3)");
+    if (!/\(o\.f, o\.t, o\.rf, o\.a\) is distinct from \(o\.f1, o\.t1, o\.rf1, o\.a1\)/.test(dd)) falla(G, C, 0, "datosDelDia: es un reporte corregido solo si cambian los montos (N2)");
+    // H1: lo que SOLO trajo un CSV en un día que cubre la API no se descarta en silencio: es su diferencia (solo_en_csv), y lo que desaparece mientras la
+    // entrega tiene filas de CSV que dejaron de contar se arrastra (dos firmas si es grande).
+    if (!/count\(\*\) filter \(where y\.n = 1 and not y\.cuenta\)::int as "soloCsvN", coalesce\(sum\(y\.neto\) filter \(where y\.n = 1 and not y\.cuenta\), 0\)::int as "soloCsv"/.test(dd)
+        || !/count\(\*\) filter \(where not y\.cuenta\)::int as "csvFuera"/.test(dd))
+      falla(G, C, 0, "datosDelDia: lo que solo trajo un CSV en un día que cubre la API sale como «solo en el CSV», no se descarta (H1)");
+    if (!/const sc = S\.get\(ext\);\n\s+if \(sc !== undefined && sc !== 0\) d\("solo_en_csv", 0, sc\);/.test(cd) || !/\.\.\.S\.keys\(\)\]/.test(cd) || !/solo_en_csv: \{ es: "/.test(k)
+        || !/'reporte_corregido', 'solo_en_csv'\)/.test(m))
+      falla(G, K, 0, "compararDrive: la diferencia «solo en el CSV» (también de una entrega que no está en el libro), con su texto y en la base (H1)");
+    // (5)
+    const cdd = cuerpoFn(c, "conciliarDriveDia"), tx0 = cdd.indexOf("await tx(async (c) => {"), txf = cdd.indexOf("\n  });", tx0);
+    const enTx = tx0 >= 0 && txf > tx0 ? cdd.slice(tx0, txf) : "";
+    if (!/drive_dif_reabrir_sola\(\$1::date, \$2, x\.k\)/.test(enTx)) falla(G, C, 0, "la corrida reabre sola la diferencia explicada o cerrada que cambió de monto (A1)");
+    if (!/await al\.driveReconAbiertaEnTx\(c, `drive:\$\{llaveDif\(d\)\}`/.test(enTx) || !/await al\.driveReconSolaEnTx\(c, `drive:\$\{key\}`/.test(enTx))
+      falla(G, C, 0, "las alertas de cada diferencia (abrir, reabrir y cerrar sola) van en la transacción de la corrida (M4, A1)");
+    if (/al\.alertar\("drive_recon", `drive:\$\{llaveDif/.test(cdd) || !/await al\.avisarAlEquipo\("drive_recon"/.test(cdd.slice(txf))) falla(G, C, 0, "un aviso al equipo por corrida, después del commit (M5)");
+    const ra = sp(cuerpoFn(sinComent(DA), "driveReconAbiertaEnTx"));
+    if (!/if \(ult !== "resuelta_sola" && ult !== "resuelta"\) return null;/.test(ra) || !/'reabierta_sola', null/.test(ra)) falla(G, DA, 0, "driveReconAbiertaEnTx: la alerta cerrada de una diferencia que vuelve o cambia se reabre (no basta on conflict do nothing)");
+    if (!/if \(ult\.id is null or drive_dif_estado\(p_day, p_city, p_key\) = 'open' or ult\.diff_cents = dif then return false; end if;|if dif is null or ult\.id is null or drive_dif_estado\(p_day, p_city, p_key\) = 'open' or ult\.diff_cents = dif then return false; end if;/.test(sp(ultimaFn("drive_dif_reabrir_sola"))))
+      falla(G, M, 0, "drive_dif_reabrir_sola: reabre solo la que no está abierta y cambió de monto respecto a lo firmado");
+    if (!/if \(Math\.abs\(p\.dif\) <= tope \|\| p\.estado === "closed"\) continue;/.test(enTx) || !/if \(p\.carried \|\| \(t && t > prev\.fin\) \|\| fuera\.has\(p\.externo\)\) \{\n\s+arr\.push\(/.test(enTx)
+        || !/const fuera = new Set\(D\.reporte\.filter\(\(x\) => \(x\.csvFuera \?\? 0\) > 0\)\.map\(\(x\) => x\.externo\)\);/.test(enTx))
+      falla(G, C, 0, "una diferencia grande que desaparece por un CSV del equipo no se cierra sola: se arrastra hasta las dos firmas (A4)");
+    // N1 (re-revisión de Fable): la que sigue pero un CSV la ENCOGIÓ más que el tope también se arrastra, con su monto anterior (y sale la de ahora).
+    if (!/const cur = ahora\.get\(p\.key\);\n\s+if \(cur && Math\.abs\(p\.dif\) - Math\.abs\(cur\.dif\) <= tope\) continue;/.test(enTx) || !/if \(cur\) quitar\.add\(p\.key\);/.test(enTx)
+        || !/k\.difs\.filter\(\(x\) => !quitar\.has\(llaveDif\(x\)\)\)/.test(enTx))
+      falla(G, C, 0, "una diferencia grande que un CSV del equipo encoge más que el tope se arrastra con su monto anterior hasta las dos firmas (N1)");
+    const an = sp(ultimaFn("drive_report_upload_notes_antes"));
+    if (!/elsif new\.action = 'annulled' and cuenta_que_queda\(ult\.staff_id\) = cuenta_que_queda\(new\.staff_id\) then raise exception [^;]*hint = 'drive_firma';/.test(an)) falla(G, M, 0, "un CSV se anula con dos firmas (otra persona confirma: cuenta_que_queda)");
+    // (6) A5 y A6
+    const cr = cuerpoFn(c, "cargarReporteDrive");
+    if (!/const L = leerReporteDrive\(texto,/.test(cr) || cr.indexOf("leerReporteDrive(") > cr.indexOf("insert into drive_report_uploads") || !/if \(!L\.ok\) \{/.test(cr)
+        || !/on conflict \(dd_id, line_type, external_delivery_id, report_day, fee_cents, tip_cents, refund_cents, adjustment_cents\) do nothing/.test(cr) || !/insert into drive_report_links \(row_id, upload_id\)/.test(cr))
+      falla(G, C, 0, "cargarReporteDrive: el reporte se valida entero (leerReporteDrive) antes de cargar nada, lo repetido no se duplica y cada fila queda enlazada a su carga");
+    if (!/to_char\(\$\{DIA_DE_FILA\}, 'YYYY-MM-DD'\) as dia, r\.city_id as ciudad from drive_report_rows r left join drive_deliveries d on d\.id = r\.delivery_id\s+where r\.id = any\(\$1::bigint\[\]\)/.test(cr)
+        || !/k\.tocados\]/.test(cuerpoFn(c, "subirReporteDrive"))) falla(G, C, 0, "una carga vuelve a correr el día de aceptación de cada entrega con filas nuevas (A5)");
+    const bz = cuerpoFn(c, "barrerConciliacionDrive");
+    if (!/from drive_ledger l join drive_deliveries d on d\.id = l\.delivery_id/.test(bz) || !/from drive_report_links k join drive_report_rows r/.test(bz) || !/n\.action = 'annulled'/.test(bz) || !/g\.t > r\.finished_at/.test(bz))
+      falla(G, C, 0, "el barrido vuelve a correr los días con filas, anulaciones o asientos del libro posteriores a su última corrida (A5)");
+    if (!/await B\.uno\(`reporte \$\{dia\}`, \(\) => reporteDelDiaDrive\(dia\)\)/.test(bz)) falla(G, C, 0, "el barrido pide el reporte un día por pedido (reporteDelDiaDrive), cada uno por su cuenta");
+    // N3: un día que falla no deja sin turno a los demás; la tarea sale fallida diciendo cuáles.
+    if (!/new Fallos\("driveConciliacion"\)/.test(bz) || !/await B\.cada\(tocan, /.test(bz) || !/B\.fin\(\);\n\s+return out\.join/.test(bz)) falla(G, C, 0, "el barrido concilia cada día por su cuenta (lib/barrido-uno.ts) y al final dice cuáles fallaron (N3)");
+    if (!/try \{ difs \+= \(await conciliarDriveDia\(x\.dia, x\.ciudad, quien\)\)\.diferencias; \} catch \(e\) \{\n\s+fallidos\.push\(/.test(cuerpoFn(c, "correrTocados"))) falla(G, C, 0, "correrTocados: un día que falla no deja sin turno a los demás y se dice cuál (N3)");
+    // N4: la API a ±1 día de lo pedido (zona horaria de DoorDash), en la lectura y en la base; N5: el día listo se pide una vez más a las 48 h.
+    if (!/dia < masDias\(o\.rango\.desde, -1\) \|\| dia > masDias\(o\.rango\.hasta, 1\)/.test(cuerpoFn(k, "leerReporteDrive"))
+        || (m.match(/between u\.day_from - \(u\.source <> 'csv'\)::int and u\.day_to \+ \(u\.source <> 'csv'\)::int/g) ?? []).length < 2)
+      falla(G, K, 0, "la carga de la API tolera ±1 día de lo pedido (N4): ni la lectura ni la base la rechazan entera");
+    if (!/create index if not exists drive_report_links_creado on drive_report_links \(created_at\);/.test(m)) falla(G, M, 0, "drive_report_links lleva su índice por created_at (lo que busca el barrido; N5)");
+    const rd = cuerpoFn(c, "reporteDelDiaDrive");
+    if (!/insert into drive_report_requests \(report_day\)/.test(rd) || !/power\(2, least\(attempts, 10\)\)/.test(rd) || !/let rid = p\.rid;\n\s+if \(!rid\) \{/.test(rd))
+      falla(G, C, 0, "la Reporting API: el pedido del día queda anotado aunque falle, con espera creciente, y se retoma su report_id (A6)");
+    if (!/rounds = 2, next_at = now\(\), updated_at = now\(\)\n\s+where report_day = \$1::date and status = 'lista' and rounds = 1 and updated_at < now\(\) - interval '48 hours'/.test(rd))
+      falla(G, C, 0, "un día de la API ya listo se pide una vez más pasadas 48 h (filas tardías; N5)");
+    for (const fn of ["crearReporteDrive", "estadoReporteDrive"]) if (!/\{ corte: "doordash_reportes" \}/.test(cuerpoFn(dp, fn))) falla(G, DP, 0, `${fn}: los reportes van por su propio corte (doordash_reportes), no por el del despacho (A6)`);
+    if (!/report_type: "DRIVE_INVOICE_TRANSACTIONS"/.test(dp)) falla(G, DP, 0, "falta el reporte DRIVE_INVOICE_TRANSACTIONS del adaptador");
+    if (!/if \(n > REPORTE_MAX_BYTES\) \{/.test(cuerpoFn(dp, "bajarReporte"))) falla(G, DP, 0, "el reporte se baja con tope de bytes aunque no diga su tamaño");
+    // (7)
+    for (const f of codigo) {
+      if (!/^(apps|packages|services)\/.*\.(tsx?|jsx?|mjs|cjs)$/.test(f) || f.includes("node_modules")) continue;
+      const t = sinComent(f);
+      if (f !== C) for (const q of t.match(/`[^`]*`/g) ?? []) { const w = new RegExp(`\\b(insert into|update|delete from|truncate(?: table)?) (${[...T, "drive_report_requests"].join("|")})\\b`).exec(q); if (w) falla(G, f, 0, `${w[2]}: solo lib/drive-conciliacion.ts la escribe (y nadie la cambia)`); }
+      if (f !== DP && /\/dataexchange\//.test(t)) falla(G, f, 0, "habla con la Reporting API de DoorDash: solo el adaptador (lib/drive-proveedor.ts)");
+    }
+    // (8)
+    for (const fn of ["notaDriveDif", "conciliarDriveOtraVez", "subirReporteDrive", "anularCargaDrive"]) {
+      const b = cuerpoFn(c, fn), i = b.indexOf('if (!s.puede("tx", "aprobar")) return no('), w = b.search(/\b(?:tx\(|insert into|conciliarDriveDia\(|cargarReporteDrive\()/);
+      if (i < 0 || (w >= 0 && w < i)) falla(G, C, 0, `${fn}: pide «Transacciones › aprobar» antes de hacer nada`);
+      if (fn === "notaDriveDif" || fn === "conciliarDriveOtraVez") { if (!/if \(!enRol\(s, (?:x\.)?ciudad\)\) return no\(/.test(b)) falla(G, C, 0, `${fn}: solo en una ciudad de su rol`); }
+      if (fn === "anularCargaDrive" && !/const fuera = \(u\.cities \?\? \[\]\)\.filter\(\(c\) => !enRol\(s, c\)\);\n\s+if \(fuera\.length\) return no\(/.test(b)) falla(G, C, 0, "anular un CSV: todas sus ciudades del rol de quien lo anula");
+      if (!/motivoDe\((?:x\.)?motivo\)|motivo \}\);/.test(b)) falla(G, C, 0, `${fn}: con su motivo`);
+    }
+    if (!/const fuera = ciudades\.filter\(\(c\) => !enRol\(quien\.s, c\)\);\n\s+if \(fuera\.length\) return no\(/.test(cr)) falla(G, C, 0, "subir el CSV: todas sus entregas de ciudades del rol de quien lo sube");
+    const ac = sinComent(A);
+    for (const [fn, llama] of [["driveConciliacionNota", "notaDriveDif"], ["driveConciliarOtraVez", "conciliarDriveOtraVez"], ["driveReporteSubir", "subirReporteDrive"], ["driveCargaAnular", "anularCargaDrive"]])
+      if (!new RegExp(`await ${llama}\\(s, `).test(cuerpoFn(ac, fn))) falla(G, A, 0, `${fn} pasa por ${llama} (que vuelve a pedir el permiso)`);
   },
 
   /* drivePropinaIntegra (§4.6): la propina del cliente va ENTERA al Dasher. La comisión se calcula sobre el subtotal (pedir.ts › retenerPedido: subtotal sin
