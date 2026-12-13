@@ -58,6 +58,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["visitas", () => vis.barrerVisitas({})],
         // Licencias (4ig; todas las categorías desde 9n-7): la verificada cuya revisión vence en 14 días o ya venció vuelve a la cola «Licencias».
         ["licencias", () => lic.barrerLicencias()],
+        // Licencia de licor (9al-1): avisos a 30/7/1 días, la vencida a la cola con prioridad alta y el derivado alcohol_ok (la venta se apaga sola por fecha).
+        ["licenciasAlcohol", () => lic.barrerLicenciasAlcohol()],
         // Comunidad (5b): las encuestas que vencieron se cierran y el resultado se avisa una vez a quien la publicó y a quienes votaron.
         ["cerrarEncuestas", () => com.barrerEncuestas()],
         // Moderación (5d): reseñas en ráfaga sin transacción (respaldo de la revisión al guardar) y redes de cuentas (votos y seguidores

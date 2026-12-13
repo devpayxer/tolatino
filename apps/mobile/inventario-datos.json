@@ -269,6 +269,9 @@
   ],
   "$noPersonales": "Columnas que el guardián privacidadCoherente encuentra por su nombre (teléfono, correo, geom, fotos, mensajes…) y que NO son datos personales de la persona que usa la app, con su porqué. Cada una nueva se clasifica aquí o en una categoría de arriba.",
   "noPersonales": {
+    "alcohol_licenses.license_id": "La licencia de licor del NEGOCIO (licenses.id, 9al-1): un número del catálogo de licencias del negocio, no la licencia de conducir ni una identificación de una persona.",
+    "alcohol_license_events.license_id": "La historia de la licencia de licor del NEGOCIO (licenses.id, 9al-1): no es la licencia de conducir ni una identificación de una persona.",
+    "alcohol_zonas_sin_entrega.geom": "Una zona donde no se entrega alcohol (municipio, campus, otro local con licencia; 9al-1): un polígono que pone el equipo, no la ubicación de una persona.",
     "shipments.address_by": "Quién pone la dirección de la otra persona en un Envío o un Mandao («requester» o «counterpart»): una opción, no la dirección.",
     "shipment_parties.address_by": "Quién escribió esa dirección («requester» o «counterpart»): una opción, no la dirección.",
     "shipment_parties.address_at": "Cuándo se puso la dirección de un Envío o un Mandao: una hora, no la dirección.",

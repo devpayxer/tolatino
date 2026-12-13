@@ -63,3 +63,82 @@ export async function barrerLicencias() {
      on conflict do nothing`);
   return { abiertas: r.rowCount ?? 0 };
 }
+
+/* 9al-1 (BQ; plan alcohol.md §4.1 punto 3) · La licencia de LICOR: el barrido solo hace lo VISIBLE. Que deje de vender al pasar su fecha no depende de
+   aquí: alcohol_licencia_vigente (0438) compara la fecha en cada consulta, y si este barrido se cae la venta igual se apaga a la medianoche de la ciudad.
+   (1) Avisos al negocio a 30, 7 y 1 día (biz_alc_licencia_30/_7/_1): el umbral que toca por los días que quedan EN SU CIUDAD; cada uno una vez por
+       vencimiento (el evento «aviso» no se repite: índice único alcohol_license_events_una_vez). Con una renovación ya enviada no se avisa: el equipo la tiene.
+   (2) La que venció: evento «vencida» (una vez por vencimiento), aviso biz_alc_licencia_vencida, vuelta a la cola «Licencias» con prioridad alta y
+       el derivado alcohol_ok al día. NO cambia licenses.status: el sello lo decide una persona (nadie la marca vencida sin mirar), y para vender ya no vale.
+   (3) El derivado (business_stats_cache.alcohol_ok, solo para pintar) que dice «sí» de un negocio que ya no tiene licencia vigente, a «no».
+   Ventana de 60 días hacia atrás para la vencida: lo que el barrido no vio en dos meses ya no se avisa (la venta se apagó igual).
+   (4) Los avisos salen DESPUÉS, a cada dueña activa (con cuenta) que todavía no tiene la marca de entregado de ese evento (notif_once
+       alc_lic:<licencia>:<vence>:<umbral>:<cuenta>, que avisar() escribe con el aviso): si a una no le quedó (la base, el envío), la siguiente corrida se lo
+       vuelve a intentar solo a ella, y lo que ya quedó no se repite (la marca). Cada aviso por su cuenta (lib/barrido-uno.ts): uno que falla no detiene a los demás, queda en el
+       registro y la tarea sale fallida con cuántos (nunca se traga). Tiene su propia entrada en lib/barrido.ts («licenciasAlcohol»). */
+const fechaLarga = (d: string): Bi => {
+  const t = new Date(`${d}T12:00:00Z`);
+  return { es: t.toLocaleDateString("es-US", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }), en: t.toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) };
+};
+export async function barrerLicenciasAlcohol(): Promise<{ avisos: number; vencidas: number; derivado: number; avisados: number }> {
+  const avisos = (await db().query(
+    `with c as (
+       select l.id, l.business_id, l.city_id, al.expires_on, al.expires_on - fecha_en_ciudad(al.city_id, now()) as quedan
+         from alcohol_licenses al join licenses l on l.id = al.license_id join license_kinds k on k.key = l.kind and k.alcohol
+         join businesses b on b.id = l.business_id and b.status = 'active'
+        where al.verified_at is not null and al.renew_expires_on is null and l.status = 'valid' and l.member_id is null
+          and al.expires_on between (now() at time zone 'America/New_York')::date - 1 and (now() at time zone 'America/New_York')::date + 31
+     )
+     insert into alcohol_license_events (license_id, business_id, city_id, kind, actor, expires_on, dias, snapshot)
+     select id, business_id, city_id, 'aviso', 'sistema', expires_on, case when quedan <= 1 then 1 when quedan <= 7 then 7 else 30 end, jsonb_build_object('quedan', quedan)
+       from c where quedan between 0 and 30
+     on conflict do nothing`)).rowCount ?? 0;
+  const vencidas = (await db().query<{ lic: string }>(
+    `with i as (
+       insert into alcohol_license_events (license_id, business_id, city_id, kind, actor, expires_on, snapshot)
+       select l.id, l.business_id, l.city_id, 'vencida', 'sistema', al.expires_on, jsonb_build_object('renovacion', al.renew_expires_on is not null)
+         from alcohol_licenses al join licenses l on l.id = al.license_id join license_kinds k on k.key = l.kind and k.alcohol
+        where al.verified_at is not null and l.status = 'valid' and l.member_id is null
+          and al.expires_on between (now() at time zone 'America/New_York')::date - 60 and (now() at time zone 'America/New_York')::date
+          and al.expires_on < fecha_en_ciudad(al.city_id, now())
+       on conflict do nothing
+       returning license_id)
+     select i.license_id::text as lic from i`)).rows;
+  if (vencidas.length) {
+    // Vuelve a la cola «Licencias» con prioridad alta (un caso abierto por licencia: queue_items_abierto_idx).
+    await db().query(
+      `insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority)
+       select 'lic', 'license', l.id::text, l.business_id, l.city_id, 'alta' from licenses l where l.id = any ($1::bigint[])
+       on conflict do nothing`, [vencidas.map((v) => v.lic)]);
+  }
+  const derivado = (await db().query(
+    `update business_stats_cache s set alcohol_ok = false, updated_at = now() where s.alcohol_ok and alcohol_licencia_vigente(s.business_id) is null`)).rowCount ?? 0;
+  // Los avisos que faltan, POR DUEÑA: cada evento «aviso»/«vencida» de los últimos 7 días × cada dueña activa con cuenta cuya marca de entregado
+  // (notif_once, la clave exacta que escribe avisar(): «alc_lic:<licencia>:<vence>:<umbral>:<cuenta>») no está. Por igualdad sobre la clave (su llave
+  // primaria), nunca un recorrido de notif_once. Un negocio sin dueñas activas no tiene a quién avisar: no sale aquí (ni se pide en cada corrida).
+  // La fecha del aviso: la del vencimiento, salvo que el equipo la marcara vencida antes (entonces la del día en que la marcó: nunca «venció» en el futuro).
+  const pendientes = (await db().query<{ ev: string; lic: string; dueno: string; nombre: string; fecha: string; vence: string; marca: string }>(
+    `with e as (
+       select e.id, e.license_id, e.business_id, e.expires_on, case when e.kind = 'vencida' then 'vencida' else e.dias::text end as marca,
+              least(e.expires_on, fecha_en_ciudad(e.city_id, e.at)) as fecha_vencida, e.kind
+         from alcohol_license_events e
+        where e.kind in ('aviso', 'vencida') and e.at > now() - interval '7 days')
+     select e.id::text as ev, e.license_id::text as lic, m.user_id::text as dueno, b.name as nombre, e.expires_on::text as vence, e.marca,
+            (case when e.kind = 'vencida' then e.fecha_vencida else e.expires_on end)::text as fecha
+       from e
+       join businesses b on b.id = e.business_id and b.status = 'active'
+       join business_members m on m.business_id = e.business_id and m.status = 'active' and m.kind = 'owner' and m.user_id is not null
+      where not exists (select 1 from notif_once n where n.key = 'alc_lic:' || e.license_id || ':' || e.expires_on || ':' || e.marca || ':' || m.user_id)
+      order by e.id, m.user_id limit 300`)).rows;
+  const { avisar } = await import("./avisos");
+  const B = new (await import("./barrido-uno")).Fallos("licenciasAlcohol");
+  let avisados = 0;
+  await B.cada(pendientes, (a) => `aviso ${a.ev} a ${a.dueno}`, async (a) => {
+    const tpl = a.marca === "vencida" ? "biz_alc_licencia_vencida" : a.marca === "1" ? "biz_alc_licencia_1" : a.marca === "7" ? "biz_alc_licencia_7" : "biz_alc_licencia_30";
+    const quedo = await avisar(a.dueno, tpl, { negocio: a.nombre, fecha: fechaLarga(a.fecha) }, { unaVez: `alc_lic:${a.lic}:${a.vence}:${a.marca}`, ref: ["license", a.lic] });
+    if (quedo === false) throw new Error(`el aviso ${tpl} no quedó (se reintenta en la siguiente corrida)`);
+    avisados++;
+  });
+  B.fin();
+  return { avisos, vencidas: vencidas.length, derivado, avisados };
+}

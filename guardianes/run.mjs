@@ -22,6 +22,7 @@ import { problemas as problemasPrivacidad, salidas as salidasPrivacidad, xcpriva
 import { filas as filasMapa, leer as leerMapa, problemas as problemasMapa, semilla as semillaMapa, SEMILLA as SEMILLA_MAPA } from "../scripts/datos/mapa.mjs";
 // 9e · Las páginas legales: el guardián lee docs/legal/ con el MISMO código que el indexador (forma, pares ES/EN, sha256).
 import { paginasLegales } from "../scripts/legal/indexar.mjs";
+import { alcoholLicencia } from "./fragmentos/alcohol-licencia.mjs";
 import { BORRADOR as BORRADOR_LEGAL, CLAVES as CLAVES_LEGALES } from "../scripts/legal/forma.mjs";
 // 23 nov · Los terceros que reciben datos: la lista cerrada (docs/legal/terceros.json) contra el código y los textos.
 import { revisarTerceros } from "../scripts/legal/terceros.mjs";
@@ -3197,6 +3198,12 @@ const guardianes = {
      deja sin valor la «ok» anterior (alcohol_revision_ok); tras «menor», «tomado» o «no_coincide» no hay «ok»; solo la MISMA persona declara o registra
      (ni equipo: ni sistema: por otro); la app no tiene insert/update/delete en las dos tablas; la fecha no va a la base por NINGÚN nombre (ni c.query ni
      qAcceso) ni sale en un return o un throw; hoy es el de la ciudad (no UTC); el candado por persona y el for update del pedido ordenan por id. Al revés: pruebas/alreves/alrevesAlcoholEdadId.cjs. De punta a punta: pruebas/e2e/alc9al2.cjs. */
+  /* 9al-1 (BQ; plan docs/diseno/plan/alcohol.md §9.1) · Solo vende alcohol quien tiene licencia del PLCB verificada y vigente (se apaga sola al
+     vencer); quién verifica, reglas y zonas los cuida la base. La lógica vive en guardianes/fragmentos/alcohol-licencia.mjs. Al revés:
+     pruebas/alreves/alrevesAlcoholLicencia.cjs. De punta a punta: pruebas/e2e/alc9al1licencia.cjs. */
+  alcoholSoloConLicencia() {
+    alcoholLicencia({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent });
+  },
   alcoholEdadId() {
     const G = "alcoholEdadId", MD = "packages/db/migrations", M = `${MD}/0440_alcohol_edad_id.sql`, E = "apps/web/lib/alcohol-edad.ts", I = "apps/web/lib/alcohol-id.ts";
     if (!existsSync(M)) return falla(G, M, 0, "falta la migración de la edad y la identificación del alcohol (0440)");
