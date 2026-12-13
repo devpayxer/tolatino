@@ -115,6 +115,10 @@ const NEG = 'la-terraza-night', TERRAZA = '5705550366', ADM = '5705550199', C1 =
     await clic(po.getByText('Cancelar evento', { exact: true })); await clic(po.getByText('Problema en el local', { exact: true }));
     await clic(po.getByRole('button', { name: /Sí, cancelar el evento/ }));
     ok(await espera(() => sql(`select status from events where id = ${T.id}`) === 'cancelled', 20000), 'el organizador cancela y la base lo dice');
+    // Las devoluciones salen DESPUÉS de que el evento queda «cancelled» (cancelarEvento: la transacción cierra el evento y luego procesarCancelacion devuelve
+    // orden por orden). Si la orden se abría entre las dos, decía «Te devolvemos…» (en camino, con T mayúscula) y no «te devolvimos»: inestable en el CI
+    // 49034016627. Se abre la orden cuando el cobro ya quedó devuelto, que es el estado que esta comprobación describe.
+    ok(await espera(() => sql(`select p.status from operations o join payments p on p.operation_id = o.id where o.number = '${ORD}'`) === 'refunded', 30000), 'la devolución sale (base) antes de abrir la orden');
     await pc.goto(B + `/eventos/orden/${ORD}`);
     ok(await contiene(pc, 'Evento cancelado') && !(await texto(pc)).includes('¡Listo, vas!'), 'la orden dice «Evento cancelado», no «¡Listo, vas!»');
     const t5 = await texto(pc);

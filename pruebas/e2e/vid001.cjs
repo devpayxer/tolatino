@@ -71,7 +71,8 @@ const caso = (vid) => sql(`select id from queue_items where queue = 'medios' and
     console.log('3 · En público: la portada, la tarjeta y el anillo');
     await pv.goto(B + `/n/${BIZ}`);
     ok(await espera(async () => (await pv.locator('[data-portada-video] video').count()) > 0), 'la ficha (teléfono) abre con el video');
-    ok(await pv.getByText('SIN SONIDO').first().isVisible(), 'con «SIN SONIDO · TOCA»');
+    // El botón dice «▶» hasta que el video arranca (evento «play»: VideoPortada › mueve); isVisible() no espera. Se espera a que lo diga (CI 49034016627).
+    ok(await espera(async () => await pv.getByText('SIN SONIDO').first().isVisible(), 20000), 'con «SIN SONIDO · TOCA»');
     await pv.screenshot({ path: OUT + 'c001-ficha-390.png' });
     // 21 nov · En «Relevancia» los negocios Pro ROTAN cada día (lib/categoria.ts) y la lista trae 10 por página: el negocio de la prueba no siempre
     // cae en la primera (el 21 nov no caía: CI 44866551623 y 44872463837). Se busca su tarjeta página por página, hasta la que hoy le toca.
