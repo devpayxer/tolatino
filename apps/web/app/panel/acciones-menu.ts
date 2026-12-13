@@ -8,6 +8,7 @@ import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { PoolClient } from "pg";
 import type { Res } from "./acciones";
 import { recalcularFiltrosRetail } from "@/lib/retail";
+import { esClaseRestringida } from "@/lib/drive-clases";
 
 type Bi = { es: string; en: string };
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
@@ -51,7 +52,9 @@ export type PlatoIn = {
   name: string; en: string; desc: string; descEn: string; price: string; sec: string; tax: number; photos: string[]; sell: boolean; ch: string[];
   ago: boolean; agoU: string; stk: string; left: number; par: number; maxQ: number; tags: string[]; extra: number; feat: boolean; avail: string; av: unknown; grp: string[];
   shop?: ShopIn | null;
+  rest?: string | null; // 9dd-4 · lo que DoorDash no lleva (items.restricted): una clase de lib/drive-clases.ts o null. Un pedido con un artículo marcado nunca va por DoorDash.
 };
+
 export async function platoGuardar(negocio: string, itemId: string, p: PlatoIn): Promise<Res & { id?: string }> {
   if (!(await entrar(negocio))) return SIN_ACCESO;
   const nuevo = itemId === "new";
@@ -70,6 +73,9 @@ export async function platoGuardar(negocio: string, itemId: string, p: PlatoIn):
   const left = Math.max(0, Math.min(stk === "qty" ? 999 : 300, Math.round(Number(p?.left) || 0))), par = Math.max(1, Math.min(300, Math.round(Number(p?.par) || 1)));
   const maxQ = Math.max(0, Math.min(99, Math.round(Number(p?.maxQ) || 0))), extra = Math.max(0, Math.min(60, Math.round((Number(p?.extra) || 0) / 5) * 5));
   const tags = [...new Set((Array.isArray(p?.tags) ? p.tags : []).filter((t) => TAGS.has(t)))];
+  // undefined (una pestaña de antes que no manda la marca) = conserva la guardada; solo null explícito la quita; otra cosa no se acepta.
+  if (p?.rest !== undefined && p.rest !== null && !esClaseRestringida(p.rest)) return no("Vuelve a elegir si DoorDash lo puede llevar.", "Choose again whether DoorDash can carry it.");
+  const restLlega = p?.rest === undefined ? undefined : (p.rest as string | null);
   const tax = Number(p?.tax) === 0 ? 0 : 6, agoU = ["hoy", "vie", "manual"].includes(p?.agoU) ? p.agoU : "hoy";
   return hacer(negocio, async (c, a) => {
     const b = a.negocio.id, mod = await moduloDe(c, b);
@@ -90,7 +96,7 @@ export async function platoGuardar(negocio: string, itemId: string, p: PlatoIn):
     const grp = [...new Set((Array.isArray(p?.grp) ? p.grp : []).filter((x) => ID.test(String(x))))];
     const okG = (await c.query<{ id: string }>(`select id::text from option_groups where business_id = $1 and removed_at is null and id = any($2::bigint[])`, [b, grp])).rows.map((x) => x.id);
     const grupos = grp.filter((x) => okG.includes(x));
-    const prev = nuevo ? null : (await c.query<{ photos: string[]; name: Bi; price_cents: number; sold_out: boolean }>(`select photos, name, price_cents, sold_out from items where id = $1::bigint and business_id = $2 and removed_at is null for update`, [itemId, b])).rows[0];
+    const prev = nuevo ? null : (await c.query<{ photos: string[]; name: Bi; price_cents: number; sold_out: boolean; restricted: string | null }>(`select photos, name, price_cents, sold_out, restricted from items where id = $1::bigint and business_id = $2 and removed_at is null for update`, [itemId, b])).rows[0];
     if (!nuevo && !prev) return no("Ese plato ya no está en tu menú.", "That item is no longer on your menu.");
     // Fotos: las que ya tenía el plato, las de la galería del negocio o las que la persona acaba de subir. Hasta 5.
     const fot = [...new Set((Array.isArray(p?.photos) ? p.photos : []).filter((u) => typeof u === "string" && u.length < 500))].slice(0, 5);
@@ -102,22 +108,23 @@ export async function platoGuardar(negocio: string, itemId: string, p: PlatoIn):
     }
     // Lo que no se pide en la app (21+, servicio, solo en la tienda) no se puede pedir en línea.
     const vende = sh?.tienda ? false : sell;
+    const rest = restLlega === undefined ? (prev?.restricted ?? null) : restLlega;
     const vals = [b, p.sec, JSON.stringify({ es: name, en }), JSON.stringify({ es: desc, en: descEn }), cents, tax, fot, vende, ch, !!p?.ago, agoU, stk, left, par, maxQ, tags, extra, !!p?.feat, avail, av ? JSON.stringify(av) : null, grupos,
-      mod, sh?.k === "peso" ? "lb" : "u", sh?.k ?? null, sh?.ebt ?? false, sh?.edad ?? 0, sh?.tienda ?? false, sh?.label ? JSON.stringify(sh.label) : null];
+      mod, sh?.k === "peso" ? "lb" : "u", sh?.k ?? null, sh?.ebt ?? false, sh?.edad ?? 0, sh?.tienda ?? false, sh?.label ? JSON.stringify(sh.label) : null, rest];
     let id = itemId;
     if (nuevo) {
       id = (await c.query<{ id: string }>(
         `insert into items (business_id, section_id, name, descr, price_cents, tax_pct, photos, sell, channels, sold_out, sold_out_until, stock_mode, stock_left, stock_par, max_qty, tags, extra_min, featured, avail, av, group_ids,
-                            module, unit, shop_kind, ebt, age_min, in_store_only, size_label, sold_out_at, stock_day, sort)
-         values ($1, $2::bigint, $3::jsonb, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::jsonb, $21::bigint[], $22, $23, $24, $25, $26, $27, $28::jsonb, case when $10 then now() end, ${hoyLocal},
+                            module, unit, shop_kind, ebt, age_min, in_store_only, size_label, restricted, sold_out_at, stock_day, sort)
+         values ($1, $2::bigint, $3::jsonb, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::jsonb, $21::bigint[], $22, $23, $24, $25, $26, $27, $28::jsonb, $29, case when $10 then now() end, ${hoyLocal},
                  (select coalesce(max(sort), 0) + 1 from items where business_id = $1 and section_id = $2::bigint)) returning id::text`, vals)).rows[0]!.id;
     } else {
       await c.query(
         `update items set section_id = $2::bigint, name = $3::jsonb, descr = $4::jsonb, price_cents = $5, tax_pct = $6, photos = $7, sell = $8, channels = $9,
                 sold_out = $10, sold_out_until = $11, sold_out_at = case when $10 and not sold_out then now() when not $10 then null else sold_out_at end,
                 stock_mode = $12, stock_left = $13, stock_par = $14, stock_day = ${hoyLocal}, max_qty = $15, tags = $16, extra_min = $17, featured = $18, avail = $19, av = $20::jsonb,
-                group_ids = $21::bigint[], unit = $23, shop_kind = $24, ebt = $25, age_min = $26, in_store_only = $27, size_label = $28::jsonb, updated_at = now()
-          where id = $29::bigint and business_id = $1 and module = $22`, [...vals, itemId]);
+                group_ids = $21::bigint[], unit = $23, shop_kind = $24, ebt = $25, age_min = $26, in_store_only = $27, size_label = $28::jsonb, restricted = $29, updated_at = now()
+          where id = $30::bigint and business_id = $1 and module = $22`, [...vals, itemId]);
     }
     // Tallas: las nuevas entran en 0 (se suben en Tu herramienta); las que se quitan quedan con removed_at.
     if (sh) {
@@ -128,7 +135,7 @@ export async function platoGuardar(negocio: string, itemId: string, p: PlatoIn):
         else await c.query(`insert into item_variants (item_id, business_id, label, sort, stock_left, updated_by) values ($1::bigint, $2, $3, $4, 0, $5)`, [id, b, l, i2, a.yo.id]);
       }
     }
-    await auditar(c, a, nuevo ? (mod === "shop" ? "producto.agregar" : "menu.plato.agregar") : (mod === "shop" ? "producto.editar" : "menu.plato.editar"), prev ? { plato: prev.name.es, precio: prev.price_cents } : null, { plato: name, precio: cents });
+    await auditar(c, a, nuevo ? (mod === "shop" ? "producto.agregar" : "menu.plato.agregar") : (mod === "shop" ? "producto.editar" : "menu.plato.editar"), prev ? { plato: prev.name.es, precio: prev.price_cents, ...(prev.restricted || rest ? { noDoorDash: prev.restricted } : {}) } : null, { plato: name, precio: cents, ...(prev?.restricted || rest ? { noDoorDash: rest } : {}) });
     if (mod === "shop") await recalcularFiltrosRetail(c, b);
     return { ok: true, id } as Res & { id: string };
   });
@@ -192,8 +199,8 @@ export async function platoDuplicar(negocio: string, itemId: string): Promise<Re
   if (!ID.test(itemId)) return no("Ese plato no existe.", "That item doesn’t exist.");
   return hacer(negocio, async (c, a) => {
     const r = (await c.query<{ id: string }>(
-      `insert into items (business_id, module, section_id, name, descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, sort)
-       select business_id, module, section_id, jsonb_set(name, '{es}', to_jsonb(left(name->>'es' || ' (copia)', 60))), descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, sort + 1
+      `insert into items (business_id, module, section_id, name, descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, restricted, sort)
+       select business_id, module, section_id, jsonb_set(name, '{es}', to_jsonb(left(name->>'es' || ' (copia)', 60))), descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, restricted, sort + 1
          from items where id = $2::bigint and business_id = $1 and removed_at is null returning id::text`, [a.negocio.id, itemId])).rows[0];
     if (!r) return no("Ese plato ya no está en tu menú.", "That item is no longer on your menu.");
     await auditar(c, a, "menu.plato.duplicar", null, { de: itemId, nuevo: r.id });

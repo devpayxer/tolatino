@@ -20,11 +20,12 @@ async function lang() {
 const num = (x: unknown, max = 18) => (typeof x === "string" && new RegExp(`^\\d{1,${max}}$`).test(x) ? x : null);
 
 /* Los límites de la ciudad: una versión nueva con su motivo (3 a 200). `vista` = la versión que se estaba editando (si alguien cambió antes, no se pisa). */
-export async function driveLimitesGuardar(ciudad: string, v: LimitesDrive, motivo: string, vista: string | null): Promise<ResAdm> {
+/* 9dd-4: `cat` (opcional) = quién puede usar DoorDash en la ciudad (familias y subcategorías cerradas); sin él, se conservan las vigentes. */
+export async function driveLimitesGuardar(ciudad: string, v: LimitesDrive, motivo: string, vista: string | null, cat?: { categorias: string[]; bloqueadas: string[] } | null): Promise<ResAdm> {
   const { es, E2 } = await lang();
   const s = await staff();
   if (!s) return { ok: false, mensaje: E2("Tu sesión terminó. Entra otra vez.", "Your session ended. Sign in again.") };
-  const r = await nuevosLimitesDrive(s, String(ciudad ?? "").slice(0, 40), v, String(motivo ?? ""), vista === null || vista === undefined ? null : String(vista));
+  const r = await nuevosLimitesDrive(s, String(ciudad ?? "").slice(0, 40), v, String(motivo ?? ""), vista === null || vista === undefined ? null : String(vista), cat ?? null);
   if (!r.ok) return { ok: false, mensaje: es ? r.msg.es : r.msg.en };
   listo();
   return { ok: true, mensaje: E2("Límites guardados. Ya rigen para los pedidos nuevos. Quedó en el historial.", "Limits saved. They apply to new orders now. It's in the history.") };

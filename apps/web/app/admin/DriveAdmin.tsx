@@ -56,7 +56,9 @@ export function DriveCiudad({ ciudades, v }: { ciudades: CiudadDrive[]; v: Vista
   const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
   const [R, setR] = useState<LimitesDrive>(v.limites), [conf, setConf] = useState<Confirmar | null>(null), [revisar, setRevisar] = useState(false), [toast, setToast] = useToast();
   const [prueba, setPrueba] = useState<string | null>(null), [probando, setProbando] = useState(false);
-  useEffect(() => { setR(v.limites); setRevisar(false); setConf(null); }, [v]);
+  // 9dd-4: quién puede usar DoorDash en la ciudad (familias del catálogo y subcategorías cerradas), en la MISMA versión que los límites.
+  const [K, setK] = useState({ categorias: v.categorias.categorias, bloqueadas: v.categorias.bloqueadas });
+  useEffect(() => { setR(v.limites); setK({ categorias: v.categorias.categorias, bloqueadas: v.categorias.bloqueadas }); setRevisar(false); setConf(null); }, [v]);
   const L = v.limites, T = v.techos, ES = ESTADO(E2);
   const campos: { k: keyof LimitesDrive; es: string; en: string; sEs: string; sEn: string; paso: number; f: "$" | "mi" | "min" }[] = [
     { k: "clienteMin", es: "Lo mínimo que paga el cliente", en: "Least the customer pays", sEs: "Con $0 un negocio puede ofrecer la entrega gratis", sEn: "With $0 a business can offer free delivery", paso: 25, f: "$" },
@@ -68,7 +70,12 @@ export function DriveCiudad({ ciudades, v }: { ciudades: CiudadDrive[]; v: Vista
   ];
   const fmt = (c: (typeof campos)[number], x: number) => (c.f === "$" ? dineroDrive(x) : c.f === "mi" ? `${x} mi` : `${x} min`);
   const mover = (k: keyof LimitesDrive, paso: number) => setR((r) => { const [a, b] = T[k]; return { ...r, [k]: Math.min(b, Math.max(a, r[k] + paso)) }; });
-  const cambios = campos.filter((c) => R[c.k] !== L[c.k]);
+  const igual = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
+  const nombre = (id: string) => { const o = [...v.categorias.opciones, ...v.categorias.subOpciones].find((x) => x.id === id); return o ? E2(o.es, o.en) : id; };
+  const lista = (x: string[]) => (x.length ? x.map(nombre).join(", ") : E2("ninguna", "none"));
+  const cambioCat = !igual(K.categorias, v.categorias.categorias), cambioSub = !igual(K.bloqueadas, v.categorias.bloqueadas);
+  const quitar = (a: string[], id: string) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]);
+  const cambios = [...campos.filter((c) => R[c.k] !== L[c.k]), ...(cambioCat ? ["cat"] : []), ...(cambioSub ? ["sub"] : [])];
   const malPedido = R.pedidoMin >= R.pedidoMax;
   const cab: Bloque[] = [
     { type: "head", eye: E2("SUPER ADMIN · REPARTIDORES", "SUPER ADMIN · DRIVERS"), t: "DoorDash", h1: desk ? 26 : 22,
@@ -85,13 +92,15 @@ export function DriveCiudad({ ciudades, v }: { ciudades: CiudadDrive[]; v: Vista
 
   if (conf) return caja(cm, <ConfirmarMotivo key="c" c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />);
   if (revisar) return caja(cm,
-    <PanelBloques key="r" bloques={[{ type: "rows", k: E2("LO QUE CAMBIA", "WHAT CHANGES"), items: cambios.map((c): Fila => ({ key: c.k, t: `${E2(c.es, c.en)} ${fmt(c, L[c.k])} → ${fmt(c, R[c.k])}`, compact: true })) }]} />,
+    <PanelBloques key="r" bloques={[{ type: "rows", k: E2("LO QUE CAMBIA", "WHAT CHANGES"), items: [...campos.filter((c) => R[c.k] !== L[c.k]).map((c): Fila => ({ key: c.k, t: `${E2(c.es, c.en)} ${fmt(c, L[c.k])} → ${fmt(c, R[c.k])}`, compact: true })),
+      ...(cambioCat ? [{ key: "cat", t: `${E2("Pueden usar DoorDash", "Can use DoorDash")}: ${lista(v.categorias.categorias)} → ${lista(K.categorias)}`, compact: true }] : []),
+      ...(cambioSub ? [{ key: "sub", t: `${E2("Nunca con DoorDash", "Never with DoorDash")}: ${lista(v.categorias.bloqueadas)} → ${lista(K.bloqueadas)}`, compact: true }] : [])] }]} />,
     <ConfirmarMotivo key="g" desk={desk} onBack={() => setRevisar(false)} onDone={(r) => hecho(r.mensaje ?? E2("Límites guardados", "Limits saved"))} c={{
       titulo: E2(`Guardar los límites de ${v.ciudad.nombre}`, `Save ${v.ciudad.nombre}'s limits`), cta: E2("Guardar", "Save"),
       sub: E2("Es una versión nueva: la anterior se queda en el historial. Rige para los pedidos nuevos; lo que ya se pidió se queda como se vio. Lo que un negocio ya eligió se recorta al usarse si pasa de lo nuevo.",
         "It is a new version: the previous one stays in the history. It applies to new orders; what was already ordered stays as seen. What a business already chose is trimmed on use if it goes over the new limit."),
       plantillas: [E2("DoorDash cambió su tarifa", "DoorDash changed its rate"), E2("Se prueba una ciudad con menos riesgo", "Testing a city with less risk"), E2("Los negocios piden cubrir más", "Businesses ask to cover more")],
-      nota: "interna", hacer: (m) => driveLimitesGuardar(v.ciudad.id, R, m, L.id) }} />);
+      nota: "interna", hacer: (m) => driveLimitesGuardar(v.ciudad.id, R, m, L.id, cambioCat || cambioSub ? K : null) }} />);
 
   const dr = v.drive, c = v.conexion, p = c.prueba;
   const modoTxt = c.modo === "simulador" ? E2("Simulador (pruebas)", "Simulator (testing)") : c.modo === "drive" ? E2("Conectado con las llaves de este entorno", "Connected with this environment's keys") : E2("Sin llaves: DoorDash no se puede llamar", "No keys: DoorDash cannot be called");
@@ -117,7 +126,15 @@ export function DriveCiudad({ ciudades, v }: { ciudades: CiudadDrive[]; v: Vista
     ...campos.map((x): Bloque => ({ type: "step", t: E2(x.es, x.en), s: E2(x.sEs, x.sEn), v: fmt(x, R[x.k]), onM: () => v.puede.limites && mover(x.k, -x.paso), onP: () => v.puede.limites && mover(x.k, x.paso) })),
     ...(malPedido ? [{ type: "note" as const, tone: "danger" as const, icon: "warning", t: E2("El pedido mínimo tiene que ser menor que el máximo.", "The minimum order has to be lower than the maximum.") }] : []),
     ...(v.puede.limites ? [{ type: "acts" as const, items: [{ l: cambios.length ? E2(`Revisar y guardar · ${cambios.length} ${cambios.length === 1 ? "cambio" : "cambios"}`, `Review and save · ${cambios.length} ${cambios.length === 1 ? "change" : "changes"}`) : E2("Sin cambios", "No changes"),
-      v: "action", off: !cambios.length || malPedido, onClick: () => setRevisar(true) }, ...(cambios.length ? [{ l: E2("Descartar", "Discard"), v: "secondary", onClick: () => setR(L) }] : [])] }] : []),
+      v: "action", off: !cambios.length || malPedido || !K.categorias.length, onClick: () => setRevisar(true) }, ...(cambios.length ? [{ l: E2("Descartar", "Discard"), v: "secondary", onClick: () => { setR(L); setK({ categorias: v.categorias.categorias, bloqueadas: v.categorias.bloqueadas }); } }] : [])] }] : []),
+    { type: "group", k: E2("QUIÉN PUEDE USAR DOORDASH", "WHO CAN USE DOORDASH") },
+    { type: "note", tone: "info", icon: "info", t: E2("DoorDash lleva comida y mercado. Un negocio de una familia que no está marcada, o de una subcategoría cerrada, no ve DoorDash: su equipo lleva sus pedidos. Los artículos que DoorDash no lleva (alcohol, tabaco, medicinas…) los marca cada negocio en «Lo que vendes». Se guarda con «Revisar y guardar», con su motivo.",
+      "DoorDash carries food and groceries. A business from a family that is not marked, or from a closed subcategory, does not see DoorDash: its team delivers its orders. Items DoorDash does not carry (alcohol, tobacco, medicine…) are marked by each business in “What you sell”. It is saved with “Review and save”, with its reason.") },
+    { type: "chips", k: E2("PUEDEN USAR DOORDASH", "CAN USE DOORDASH"), items: v.categorias.opciones.map((o) => ({ l: E2(o.es, o.en), v: K.categorias.includes(o.id) ? "selected" : "filter",
+      onClick: () => v.puede.limites && setK((k) => ({ ...k, categorias: quitar(k.categorias, o.id) })) })) },
+    { type: "chips", k: E2("NUNCA CON DOORDASH", "NEVER WITH DOORDASH"), items: v.categorias.subOpciones.map((o) => ({ l: E2(o.es, o.en), v: K.bloqueadas.includes(o.id) ? "selected" : "filter",
+      onClick: () => v.puede.limites && setK((k) => ({ ...k, bloqueadas: quitar(k.bloqueadas, o.id) })) })) },
+    ...(!K.categorias.length ? [{ type: "note" as const, tone: "danger" as const, icon: "warning", t: E2("Marca al menos una familia. Para quitar DoorDash de la ciudad entera se apaga «reparto.drive» en Sistema › Flags.", "Mark at least one family. To turn DoorDash off for the whole city, turn off “reparto.drive” in System › Flags.") }] : []),
     { type: "group", k: E2("COCINAS DE CASA", "HOME KITCHENS") },
     { type: "rows", items: [{ key: "cocinas", icon: "home", t: E2("DoorDash para cocinas de casa", "DoorDash for home kitchens"),
       s: v.cocinasCasa ? E2("Encendido: DoorDash lleva los pedidos de quien cocina en casa, como a los demás.", "On: DoorDash carries orders from people who cook at home, like everyone else.")
@@ -139,8 +156,8 @@ export function DriveCiudad({ ciudades, v }: { ciudades: CiudadDrive[]; v: Vista
     { type: "group", k: E2("HISTORIAL DE LÍMITES", "LIMITS HISTORY") },
     v.historial.length
       ? { type: "rows", items: v.historial.map((h, i): Fila => ({ key: h.id, icon: "clock", t: `${cuando(h.cuando, en)} · ${h.quien}`, tag: i === 0 ? E2("VIGENTE", "CURRENT") : undefined, tone: "signal", compact: true,
-        s: `${h.motivo} · ${E2("cliente mín.", "customer min.")} ${dineroDrive(h.v.clienteMin)} · ${E2("tope", "cap")} ${dineroDrive(h.v.topeMax)} · ${E2("pedido", "order")} ${dineroDrive(h.v.pedidoMin)}–${dineroDrive(h.v.pedidoMax)} · ${h.v.millasMax} mi · ${h.v.esperaMin} min` })) }
-      : { type: "note", tone: "info", icon: "info", t: E2("Todavía nadie cambió los límites: rigen los de fábrica ($0 al cliente, tope $15, pedido hasta $300, 10 millas, 3 minutos).", "Nobody has changed the limits yet: the defaults apply ($0 to the customer, $15 cap, orders up to $300, 10 miles, 3 minutes).") },
+        s: `${h.motivo} · ${E2("cliente mín.", "customer min.")} ${dineroDrive(h.v.clienteMin)} · ${E2("tope", "cap")} ${dineroDrive(h.v.topeMax)} · ${E2("pedido", "order")} ${dineroDrive(h.v.pedidoMin)}–${dineroDrive(h.v.pedidoMax)} · ${h.v.millasMax} mi · ${h.v.esperaMin} min${h.cat ? ` · ${E2("pueden", "can")}: ${lista(h.cat.categorias)} · ${E2("nunca", "never")}: ${lista(h.cat.bloqueadas)}` : ""}` })) }
+      : { type: "note", tone: "info", icon: "info", t: E2("Todavía nadie cambió los límites: rigen los de fábrica ($0 al cliente, tope $15, pedido hasta $300, 10 millas, 3 minutos; DoorDash solo para Comida y Mercados, nunca licorerías, cerveza y vino, tabaquerías ni vape).", "Nobody has changed the limits yet: the defaults apply ($0 to the customer, $15 cap, orders up to $300, 10 miles, 3 minutes; DoorDash only for Food and Markets, never liquor, beer and wine, smoke or vape shops).") },
   ];
   void ES;
   return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>{hojas(desk, [...cab, ...B])}<Toast t={toast} desk={desk} /></div>;

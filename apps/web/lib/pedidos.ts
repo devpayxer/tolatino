@@ -218,7 +218,7 @@ export type DetallePed = Fila & {
   servicio: number; // BO · cargo de servicio + pedido pequeño que pagó el cliente: es de To'Latino, no del negocio (no llega en el pago del martes)
   cupon: { code: string; cents: number } | null; // 9n-21 · el cupón para seguidores que usó el cliente (lo pone el negocio)
   tl: { t: Bi; at: string }[];
-  drive: import("./drive-panel").DriveVista | null; driveAntes: { nota: Bi; siempre: boolean } | null; // 9dd-6 · «Lo lleva DoorDash» y la nota de antes de aceptar (null con «reparto.drive» apagado)
+  drive: import("./drive-panel").DriveVista | null; driveAntes: { nota: Bi; siempre: boolean } | null; driveNo: Bi | null; // 9dd-4 · por qué no va con DoorDash · 9dd-6 · «Lo lleva DoorDash» y la nota de antes de aceptar (null con «reparto.drive» apagado)
   pago: PagoVista | null; // tarjeta en la app (retenido, cobrado, liberado, devuelto)
   repartidor: { id: string; nombre: string } | null; equipo: boolean; // delivery con «Mi equipo»: quién lo lleva
   // BX · el negocio lo canceló ya aceptado: el motivo (lib/pedido-cancelar-comun.ts) y lo que DE VERDAD pasó con el dinero (leído de la base, no lo decidido):
@@ -299,7 +299,7 @@ export async function pedidoNegocio(negocio: string, numero: string): Promise<De
     tl: ev.rows.map((e) => ({ t: (T[e.kind] ?? (() => e.note ?? { es: e.kind, en: e.kind }))(e.quien), at: hora(hm2m(e.at)) })),
     pago, repartidor: o.rid && o.rnombre ? { id: o.rid, nombre: o.rnombre } : null, equipo: o.equipo, rep9n,
     cxNeg: o.status === "cancelled" && o.cancelled_by === "business" && o.details?.cxNeg ? { m: String(o.details.cxNeg.m), t: o.details.cxNeg.t ?? null, dinero: await dineroCxNeg(o.id) } : null,
-    ...(o.mode === "delivery" ? await (async () => { const P = await import("./drive-panel"); return { drive: await P.driveDePedido(negocio, numero), driveAntes: o.status === "pending" ? await P.driveAntesDeAceptar(negocio, numero) : null }; })() : { drive: null, driveAntes: null }),
+    ...(o.mode === "delivery" ? await (async () => { const P = await import("./drive-panel"); return { drive: await P.driveDePedido(negocio, numero), driveAntes: o.status === "pending" ? await P.driveAntesDeAceptar(negocio, numero) : null, driveNo: await P.drivePorQueNo(negocio, numero) }; })() : { drive: null, driveAntes: null, driveNo: null }),
     resena: o.status === "done" ? await (await import("./resena-pedir")).estadoPedirResena(negocio, numero) : null,
   };
 

@@ -401,7 +401,15 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       if (!dir.dentro) { await c.query("rollback"); return no(`Tu dirección queda a ${dir.mi} mi y ${b.name} lleva hasta ${D.zone} mi. Pide pickup.`, `Your address is ${dir.mi} mi away and ${b.name} delivers up to ${D.zone} mi. Order pickup.`); }
       if (D.min && sub < D.min) { await c.query("rollback"); return no(`Delivery desde ${money(D.min)}: te faltan ${money(D.min - sub)}.`, `Delivery from ${money(D.min)}: you need ${money(D.min - sub)} more.`, { menu: true }); }
       envio = D.free && sub >= D.free ? 0 : D.fee;
-      const R0 = await reglaDriveDe(c, b.id, b.city);
+      let R0 = await reglaDriveDe(c, b.id, b.city);
+      // 9dd-4 (§5) · driveSePuede con el carrito: lo que DoorDash no lleva (artículo marcado o de 21+, valor, distancia, categoría) nunca toma la regla de
+      // Drive; y si el negocio no tiene equipo propio, nadie lo llevaría: solo pickup, con el motivo («Este pedido lleva …: solo para recoger»).
+      if (R0 && conTarjeta) {
+        const DD = await import("./drive-despacho"), car = { negocio: b.id, sub, millas: dir.mi, articulos: L.map((x) => x.it.id) };
+        const pd = await DD.driveSePuede(c, car), sp = await DD.soloPickupDrive(c, car, pd);
+        if (sp) { await c.query("rollback"); return no(sp.es, sp.en); }
+        if (!pd.ok) R0 = null;
+      }
       if (pedidoParaDrive(R0, sub, dir.mi, conTarjeta && !!T?.cuenta && !!pm)) { RD = R0; envio = cargoDrive(RD, sub); }
       if (D.tip && p.propina && typeof p.propina === "object") {
         const k = String(p.propina.k);

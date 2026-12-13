@@ -16,8 +16,10 @@ import { dirEntrega } from "./pedir";
 type Q = Parameters<typeof reglaDriveDe>[0];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type OfertaDrive = { clave: string; cargo: number };
-export async function ofertaDriveCliente(userId: string, negocio: string, direccion: string | null, sub: number, conTarjeta: boolean): Promise<OfertaDrive | null> {
+/* 9dd-4 · Con los artículos del carrito: si DoorDash no lo lleva (driveSePuede, lib/drive-despacho.ts) no hay oferta; y si además el negocio no tiene
+   ninguna forma propia de entregar (soloPickupDrive), { soloPickup } con el motivo (la pantalla deja solo pickup, como pedir.ts al enviar). */
+export type OfertaDrive = { clave: string; cargo: number } | { soloPickup: { es: string; en: string } };
+export async function ofertaDriveCliente(userId: string, negocio: string, direccion: string | null, sub: number, conTarjeta: boolean, articulos: string[] = []): Promise<OfertaDrive | null> {
   if (typeof negocio !== "string" || !negocio || !Number.isSafeInteger(sub) || sub <= 0 || !conTarjeta) return null;
   const q = db() as unknown as Q;
   const b = (await db().query<{ city: string }>(`select city_id as city from businesses where id = $1`, [negocio])).rows[0];
@@ -26,7 +28,11 @@ export async function ofertaDriveCliente(userId: string, negocio: string, direcc
   if (!R) return null;
   // Las millas de SU dirección (la que eligió o la predeterminada), como las cuenta el pedido; la zona del negocio la revisa el pedido aparte.
   const dir = await dirEntrega(q as never, userId, negocio, 0, typeof direccion === "string" && UUID.test(direccion) ? direccion : null);
-  if (!dir || !pedidoParaDrive(R, sub, dir.mi, true)) return null;
+  if (!dir) return null;
+  const DD = await import("./drive-despacho"), car = { negocio, sub, millas: dir.mi, articulos: Array.isArray(articulos) ? articulos.map(String).slice(0, 200) : [] };
+  const pd = await DD.driveSePuede(q as never, car), sp = await DD.soloPickupDrive(q as never, car, pd);
+  if (sp) return { soloPickup: sp };
+  if (!pd.ok || !pedidoParaDrive(R, sub, dir.mi, true)) return null;
   return { clave: claveDrive(R), cargo: cargoDrive(R, sub) };
 }
 

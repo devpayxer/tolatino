@@ -12,6 +12,7 @@ import type { DropPref, MenuPublico } from "@/lib/pedir";
 import { calc, carritoGuardado, entrega, EnvioGratis, guardarCarrito, guardarModo, limpiar, modoDe, modoGuardado, Modos, type Linea, type Modo } from "../MenuCliente";
 import { cuponPago, enviarPedido } from "../acciones-pedido";
 import { ofertaDrive } from "./acciones-drive";
+import type { OfertaDrive } from "@/lib/drive-cliente";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { useVerificacion } from "../../../pago/Verificacion";
 import { uuid } from "@/lib/uuid";
@@ -50,7 +51,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
   const [guardar, setGuardar] = useState(true);
   const [tip, setTip] = useState("p18");
   const [verCargos, setVerCargos] = useState(false); // BO · la explicación del cargo de servicio (ⓘ)
-  const [driveR, setDriveR] = useState<{ k: string; o: { clave: string; cargo: number } | null } | null>(null); // 9dd-7 · lo que el servidor dice de DoorDash para ESTE pedido
+  const [driveR, setDriveR] = useState<{ k: string; o: OfertaDrive | null } | null>(null); // 9dd-7 · lo que el servidor dice de DoorDash para ESTE pedido (9dd-4: o «solo pickup»)
   const [avisosDD, setAvisosDD] = useState(false);              // 9dd-7 · aceptó los avisos de DoorDash (TCPA)
   const [vueltaDD, setVueltaDD] = useState(0);                  // 9dd-7 · el servidor dijo que el cargo cambió: se vuelve a preguntar (si no, la clave vieja se reenvía sin fin)
   const [tipAmt, setTipAmt] = useState("");
@@ -67,11 +68,11 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
   const clave = useMemo(() => (uuid()), []);
   // 9dd-7 · ¿Este pedido iría por la regla de DoorDash Drive? Lo dice el servidor (apagado de fábrica: null y la pantalla queda como siempre). Solo con delivery
   // y tarjeta; el cargo de entrega que se muestra es el que el servidor cobraría, venga quien venga a llevarlo.
-  const kDrive = `${modo}|${conTarjeta}|${dir?.id ?? ""}|${m.negocio.id}|${modo === "delivery" ? calc(m, cart ?? []).sub : 0}|${vueltaDD}`;
+  const kDrive = `${modo}|${conTarjeta}|${dir?.id ?? ""}|${m.negocio.id}|${modo === "delivery" ? calc(m, cart ?? []).sub : 0}|${(cart ?? []).map((l) => l.id).join(",")}|${vueltaDD}`;
   useEffect(() => {
     if (modo !== "delivery" || !conTarjeta || !dir || !cart?.length) { setDriveR(null); return; }
     let vivo = true;
-    ofertaDrive(biz, dir.id, calc(m, cart).sub, true).then((o) => { if (vivo) setDriveR({ k: kDrive, o }); }).catch(() => { if (vivo) setDriveR({ k: kDrive, o: null }); });
+    ofertaDrive(biz, dir.id, calc(m, cart).sub, true, cart.map((l) => l.id)).then((o) => { if (vivo) setDriveR({ k: kDrive, o }); }).catch(() => { if (vivo) setDriveR({ k: kDrive, o: null }); });
     return () => { vivo = false; };
   }, [kDrive]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setCart(limpiar(m, carritoGuardado(biz))); setModoG(modoGuardado(biz)); window.scrollTo(0, 0); }, [m, biz]);
@@ -87,7 +88,10 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
   // cobrar (la misma cuenta: lib/margenes-calculo.ts); al enviar, el servidor lo calcula y congela, y si la regla cambió no envía y pide revisar.
   const KC = cargosDe(m.cargos, C.sub - cupOff, conTarjeta);
   // 9dd-7 · Con la regla de DoorDash (la dice el servidor para ESTE pedido), el cargo de entrega es el suyo, el mismo venga quien venga a llevarlo.
-  const OD = dl && conTarjeta && driveR && driveR.k === kDrive ? driveR.o : null;
+  const OR = dl && conTarjeta && driveR && driveR.k === kDrive ? driveR.o : null;
+  const OD = OR && "clave" in OR ? OR : null;
+  // 9dd-4 · DoorDash no lleva lo que trae este pedido y el negocio no tiene equipo: solo pickup, con el motivo que da el servidor (pedir.ts lo vuelve a exigir).
+  const soloP = OR && "soloPickup" in OR ? (es ? OR.soloPickup.es : OR.soloPickup.en) : "";
   const buscaDrive = dl && conTarjeta && !!dir && !!cart?.length && (!driveR || driveR.k !== kDrive); // todavía no se sabe: no se envía con un cargo que puede cambiar
   const envioC = OD ? OD.cargo : ENT.fee;
   const total = ENT.total - ENT.fee + envioC - cupOff - (C.tax - taxCup) + tipC + KC.servicio + KC.pequeno;
@@ -110,8 +114,8 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
   const taxL = C.taxPct != null ? E2(`Impuestos (${C.taxPct}%)`, `Taxes (${C.taxPct}%)`) : E2("Impuestos", "Taxes");
   // No se puede enviar: zona, plato de un solo modo o mínimo (se dice por qué); delivery sin dirección o sin ubicar.
   const sinDir = dl && !dir, sinMapa = dl && !!dir && dir.mi == null;
-  const bloqueo = ENT.blk || (sinMapa ? E2("No encontramos tu dirección en el mapa. Revisa la calle y el número, o pide pickup.", "We couldn't find your address on the map. Check the street and number, or order pickup.") : "");
-  const cta = sinDir ? E2("Agrega tu dirección", "Add your address") : ENT.blk ? ENT.blkS : `${E2("Enviar pedido · ", "Place order · ")}${money(total)}`;
+  const bloqueo = ENT.blk || soloP || (sinMapa ? E2("No encontramos tu dirección en el mapa. Revisa la calle y el número, o pide pickup.", "We couldn't find your address on the map. Check the street and number, or order pickup.") : "");
+  const cta = sinDir ? E2("Agrega tu dirección", "Add your address") : ENT.blk ? ENT.blkS : soloP ? E2("Solo para recoger", "Pickup only") : `${E2("Enviar pedido · ", "Place order · ")}${money(total)}`;
   const auto = !!m.estado.auto && cuando === "asap"; // programado: lo acepta el negocio
   const hold = conTarjeta ? (auto ? E2(`Se cobran ${money(total)} al enviar: ${m.negocio.nombre} acepta pedidos al instante. Si algo falla, te lo devolvemos completo.`, `We charge ${money(total)} when you place it: ${m.negocio.nombre} accepts orders instantly. If anything goes wrong, you get it all back.`)
       : E2(`Retenemos ${money(total)} en tu tarjeta. Se cobra cuando ${m.negocio.nombre} acepta el pedido; si no lo acepta en 10 minutos, se libera completo.`, `We hold ${money(total)} on your card. It is charged when ${m.negocio.nombre} accepts the order; if not accepted in 10 minutes, it is fully released.`))
@@ -266,7 +270,19 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
                 {(error?.menu || sinPedidos) && <div className="mt-3 flex"><Button variant="secondary" size="md" onClick={volver}>{E2("Volver al menú", "Back to menu")}</Button></div>}
               </div>
             )}
-            {(ENT.hasFree && dl && !OD) && <EnvioGratis e={ENT} />}
+            {soloP && !error && (
+              <div data-screen-label="Checkout · solo para recoger" role="alert" className="rounded-2xl border border-danger/25 bg-danger/[.08] px-[15px] py-3.5">
+                <div className="flex items-start gap-[11px]">
+                  <span className="grid flex-none pt-px"><Icon name="warning" size={17} color="var(--tl-danger)" /></span>
+                  <div className="min-w-0">
+                    <div className="text-[13.5px] font-bold leading-[1.4] text-danger">{soloP}</div>
+                    <div className="mt-[3px] text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/[.72]">{E2(`DoorDash no lleva esto y ${m.negocio.nombre} solo entrega con DoorDash.`, `DoorDash does not carry this and ${m.negocio.nombre} only delivers with DoorDash.`)}</div>
+                  </div>
+                </div>
+                {est.modes.includes("pickup") && <div className="mt-3 flex"><Button variant="secondary" size="md" onClick={() => cambiaModo("pickup")}>{E2("Cambiar a pickup", "Switch to pickup")}</Button></div>}
+              </div>
+            )}
+            {(ENT.hasFree && dl && !OD && !soloP) && <EnvioGratis e={ENT} />}
             <div className={caja}>
               {est.modes.length > 0 && <Modos modes={est.modes.map((k) => ({ k, l: k === "delivery" ? "Delivery" : "Pickup", icon: k === "delivery" ? "truck" : "bag", on: k === modo, onClick: () => cambiaModo(k) }))} />}
               <div className={`mt-3.5 ${K}`}>{dl ? E2("ENTREGA", "DELIVER TO") : "PICKUP"}</div>

@@ -184,7 +184,14 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
       if (b.min_order_cents && subt < b.min_order_cents) { await c.query("rollback"); return no(`El envío pide un mínimo de ${money(b.min_order_cents)}: te faltan ${money(b.min_order_cents - subt)}.`, `Delivery needs a ${money(b.min_order_cents)} minimum: add ${money(b.min_order_cents - subt)}.`); }
       envio = b.free_over_cents && subt >= b.free_over_cents ? 0 : b.fee_cents;
       // 9dd-3 · Con DoorDash Drive encendido para este mercado (regla del negocio, «reparto.drive» en su ciudad), el envío es el de la regla, congelado.
-      const R0 = await reglaDriveDe(c, b.id, b.city);
+      let R0 = await reglaDriveDe(c, b.id, b.city);
+      // 9dd-4 (§5) · driveSePuede con el carrito: lo que DoorDash no lleva nunca toma la regla de Drive; sin equipo propio, solo pickup con el motivo.
+      if (R0 && conTarjeta) {
+        const DD = await import("./drive-despacho"), car = { negocio: b.id, sub: subt, millas: dir.mi, articulos: L.map((x) => x.it.id) };
+        const pd = await DD.driveSePuede(c, car), sp = await DD.soloPickupDrive(c, car, pd);
+        if (sp) { await c.query("rollback"); return no(sp.es, sp.en); }
+        if (!pd.ok) R0 = null;
+      }
       if (pedidoParaDrive(R0, subt, dir.mi, conTarjeta && !!T?.cuenta && !!pm)) { RD = R0; envio = cargoDrive(RD, subt); }
       to = { label: dir.label, street: dir.street, apt: dir.apt, zip: dir.zip, mi: dir.mi, addressId: dir.id };
     }
