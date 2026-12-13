@@ -48,7 +48,7 @@ const PEDIR = cargar('apps/web/lib/pedir.ts', { './alcohol-venta': cargar('apps/
   './pedidos': {}, './cobros': cobros, './cupon-seguidores': {}, '@/lib/dos-idiomas': cargar('apps/web/lib/dos-idiomas.ts'), './margenes': MARG, './pedido-cancelar-comun': cargar('apps/web/lib/pedido-cancelar-comun.ts') });
 const MER = cargar('apps/web/lib/mercado.ts', { './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': DE, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': MENU,
   './pagos/pasarela': { pasarela: P }, './pagos/verificacion': { bancoPide: () => null, pideVerificar: () => null }, './pedir': PEDIR, './avisos': avisos, './dinero-alertas': alertas, './margenes': MARG });
-const APT = cargar('apps/web/lib/apartados.ts', { './dias-especiales': DE, './config': config, './db': D, './menu-ventas': MV, './punto': {}, './visible-publico': VP, './cobros': cobros,
+const APT = cargar('apps/web/lib/apartados.ts', { './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './dias-especiales': DE, './config': config, './db': D, './menu-ventas': MV, './punto': {}, './visible-publico': VP, './cobros': cobros,
   './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas, './avisos': avisos });
 
 const { esFijo } = require('../lib/telefonos-fijos.cjs');

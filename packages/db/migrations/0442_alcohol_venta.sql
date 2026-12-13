@@ -8,15 +8,18 @@
 --   2 apagado     el interruptor por ciudad alcohol.venta (flag_en_ciudad), APAGADO de fábrica (F1: también en el sandbox).
 --   3 licencia    alcohol_licencia_vigente(negocio) ahora y, en un pedido programado, también a esa hora; y una regla del estado para su tipo.
 --   4 negocio     Restaurantes, Mercados o Noche, y el negocio lo encendió (business_alcohol_rules.vende, su última versión).
---   5 articulo    cada línea con alcohol o 21+: del negocio, vivo, se vende por la app, clasificado (clase y ml), no por peso y de una clase con límite > 0
---                 para esa licencia (licor 0; vino y cocteles listos solo con su permiso). Tabaco, vape y alcohol sin clasificar nunca.
+--                 (1 a 4 son del negocio: alcohol_negocio_venta los da una vez por consulta para el catálogo.)
+--   5 articulo    cada línea que es alcohol por EL predicado (age_min > 0, con clase o restricted = 'alcohol'; lib/alcohol-venta.ts › esAlcoholSql es
+--                 el mismo): cantidad entera ≥ 1, del negocio, vivo, se vende por la app, clasificado (clase y ml), no por peso y de una clase con límite
+--                 > 0 para esa licencia (licor 0; vino y cocteles listos solo con su permiso). Tabaco, vape y alcohol sin clasificar nunca.
 --   6 limite      la suma por clase (unidades × ml) no pasa el máximo de la regla.
 --   7 hora        ahora y, si es programado, la hora del pedido caen dentro de las horas de la regla (zona de la ciudad; domingo con su permiso).
 --   8 pago        con solo_tarjeta, el pedido se paga con tarjeta en la app (ni efectivo ni «pago en la tienda»).
 --   9 edad        la persona tiene una declaración de 21+ vigente (edad_21_vigente, 0440).
 --  10 modo        para recoger: el negocio lo permite; a domicilio: el negocio lo permite, alcohol.entrega encendido en la ciudad y alguien que pueda llevarlo
 --                 (alcohol_quien_lleva).
---  11 direccion   a domicilio: alcohol_direccion_prohibida (0439) con la dirección de la persona (su ciudad dice el estado; sin ciudad = fuera de PA).
+--  11 direccion   a domicilio: alcohol_direccion_prohibida (0439) con la dirección de la persona. Sin dirección, sin estado guardado o con un estado
+--                 guardado distinto del de su ciudad: «ubicacion» (no se adivina); fuera de PA (NJ, NY…): «fuera_de_pa».
 --  12 activo      con un_pedido_activo, ninguna otra operación con alcohol viva de esa persona en ese negocio.
 -- Sin ningún parámetro ni interruptor que salte un motivo: lo que entra son datos del pedido (negocio, persona, líneas, modo, pago, dirección, hora) y la
 -- operación que se está revisando (para no contarse a sí misma en «activo»).
@@ -32,17 +35,24 @@
 --     del artículo al insertar (lo que se pidió es lo que va, aunque el artículo cambie).
 -- (5) Las funciones: alcohol_negocio_regla, alcohol_articulo_ok, alcohol_quien_lleva (la de esta migración solo da «el repartidor del negocio» cuando la
 --     regla NO exige RAMP; con RAMP exigida, que es la de fábrica, nadie: 0443 la reemplaza con la constancia RAMP), alcohol_puede_vender,
---     alcohol_puede_vender_op (la misma pregunta con lo guardado de una operación) y alcohol_vendible (para pintar y filtrar el catálogo: motivos 1–5 de un
---     artículo, con las MISMAS funciones).
+--     alcohol_puede_vender_op (la misma pregunta con lo guardado de una operación: solo sus líneas en estado 'ok'), alcohol_negocio_venta (motivos 1–4
+--     de UN negocio, una fila; el catálogo la llama una vez por consulta) y alcohol_vendible (para pintar y filtrar: alcohol_negocio_venta +
+--     alcohol_articulo_ok, las MISMAS funciones). alcohol_quien_lleva tiene una sola firma: (text, text[]).
 -- (6) Los disparadores: operations_alcohol_edad (una operación nace con alcohol solo de un pedido o un pedido del mercado, con 21+ vigente, con la
 --     licencia y la regla vigentes; después no se le pone; ata la declaración: operations.alcohol_attestation_id y, la primera vez, su operation_id),
---     operation_lines_alcohol (copia clase y ml; una línea con alcohol o 21+ solo en una operación con alcohol) y operation_lines_alcohol_venta (DIFERIDO:
---     al confirmar, la operación entera vuelve a pasar por alcohol_puede_vender). Como en 0440, el dueño de la base (migraciones, semilla, pruebas que
---     preparan datos) no pasa por ellos; la app (tolatino_app) siempre.
+--     operations_alcohol_atar (la declaración es de ESA persona), operations_alcohol_congelar (licencia, regla, ml y declaración no cambian después),
+--     operation_lines_alcohol (copia clase y ml; una línea de 21+ sin clase nunca; una línea con alcohol solo en una operación con alcohol) y
+--     operation_lines_alcohol_venta (DIFERIDO, al insertar y al cambiar qty, item_id o status de una línea de alcohol que queda en 'ok': al confirmar, la
+--     operación entera vuelve a pasar por alcohol_puede_vender_op; una línea que SALE —out, removed, la vuelta sin ID de 9al-6— no vuelve a decidir; no
+--     hay marca de «ya decidido» que la app pueda escribir). Como en 0440, el dueño de la base (migraciones, semilla, pruebas que preparan datos) no pasa
+--     por ellos; la app (tolatino_app) siempre.
+-- Pendiente (bloqueo de encendido, no de esta migración): congelar el destino del pedido (lat/lng y estado) al crearlo; hoy la dirección se lee viva.
+--     El servicio del mercado cuando todo el alcohol vuelve sin ID es de 9al-6 (operation_lines.returned_at, 0443). B5 es de 0444 (9al-7).
 -- compatible: columnas nuevas con null, una tabla y funciones nuevas, dos interruptores apagados. Los disparadores solo miran operaciones con alcohol o líneas
 --     de artículos con alcohol o 21+; la app anterior nunca crea una operación con alcohol y sus filtros (age_min = 0) nunca insertan una línea de 21+.
 -- Volver atrás: drop trigger operation_lines_alcohol_venta on operation_lines; drop trigger operation_lines_alcohol on operation_lines;
---     drop trigger operations_alcohol_edad on operations; drop trigger operations_alcohol_atar on operations. Lo demás queda (nadie lo lee en la app anterior).
+--     drop trigger operations_alcohol_edad on operations; drop trigger operations_alcohol_atar on operations;
+--     drop trigger operations_alcohol_congelar on operations. Lo demás queda (nadie lo lee en la app anterior).
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '2min';

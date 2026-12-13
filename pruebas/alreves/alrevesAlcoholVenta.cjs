@@ -19,6 +19,7 @@ for (const fn of ['alcohol_puede_vender', 'alcohol_puede_vender_op', 'alcohol_ne
   if (f !== M442) { console.log(`  ✗ ${fn} se redefine en ${f}: lleva los casos de ${G} a ese archivo`); process.exit(1); }
 }
 const P = 'apps/web/lib/pedir.ts', MER = 'apps/web/lib/mercado.ts', AV = 'apps/web/lib/alcohol-venta.ts', PUB = 'apps/web/lib/merc-publico.ts';
+const CM = 'apps/web/lib/alcohol-comun.ts', VP = 'apps/web/lib/visible-publico.ts', NV = 'apps/web/lib/novedades.ts', AP = 'apps/web/lib/apartados.ts';
 const integrado = new RegExp(`\\n  ${G}\\(\\) \\{`).test(fs.readFileSync(path.join(R, 'guardianes/run.mjs'), 'utf8'));
 const ORDEN = integrado ? `node guardianes/run.mjs --solo ${G}` : 'node guardianes/fragmentos/alcohol-venta.mjs';
 let bien = 0, total = 0;
@@ -82,8 +83,8 @@ const casos = [
   [M442, " and not r.exige_ramp", "", "llevarlo sin la constancia RAMP", "con la regla que exige RAMP nadie lo lleva"],
   [M442, "create or replace function alcohol_quien_lleva(p_business text, p_clases text[])", "create or replace function alcohol_quien_lleva(p_business text) returns text language sql stable as $$ select 'repartidor' $$;\ncreate or replace function alcohol_quien_lleva(p_business text, p_clases text[])", "otra firma de quién lo lleva", "alcohol_quien_lleva tiene una sola firma"],
   // EL predicado y el catálogo de la app.
-  [AV, "or ${a}.alcohol_class is not null or ${a}.restricted = 'alcohol', false)`;", "or ${a}.alcohol_class is not null, false)`;", "«es alcohol» sin lo marcado alcohol", "esAlcoholSql no es EL predicado"],
-  [AV, "`coalesce(${a}.age_min > 0 or ${a}.alcohol_class is not null or ${a}.restricted = 'alcohol', false)`", "`(${a}.age_min > 0 or ${a}.alcohol_class is not null or ${a}.restricted = 'alcohol')`", "«es alcohol» que puede ser null (esconde el pan)", "esAlcoholSql no es EL predicado"],
+  [CM, "or ${a}.alcohol_class is not null or ${a}.restricted = 'alcohol', false)`;", "or ${a}.alcohol_class is not null, false)`;", "«es alcohol» sin lo marcado alcohol", "esAlcoholSql no es EL predicado"],
+  [CM, "`coalesce(${a}.age_min > 0 or ${a}.alcohol_class is not null or ${a}.restricted = 'alcohol', false)`", "`(${a}.age_min > 0 or ${a}.alcohol_class is not null or ${a}.restricted = 'alcohol')`", "«es alcohol» que puede ser null (esconde el pan)", "esAlcoholSql no es EL predicado"],
   [AV, "(av.regla is not null and alcohol_articulo_ok(${a}.id, ${a}.business_id, av.regla, av.vino, av.rtd))", "(av.regla is not null)", "el catálogo sin alcohol_articulo_ok", "alcoholOkSql y VENTA_NEGOCIO_SQL"],
   [P, "i.age_min as edad,", "i.age_min as edad, i.age_min = 0 as sin_edad,", "otro filtro de edad en el menú", "un filtro de alcohol que no pasa por esAlcoholSql"],
   [P, "nosell: !i.sell || i.tienda || !i.alc_ok,", "nosell: !i.sell || i.tienda,", "el menú deja pedir el alcohol que no se vende", "el menú (menuPublico y crearPedido)"],
@@ -116,6 +117,14 @@ const casos = [
   [AV, "esMotivoAlcohol(x.motivo) ? x.motivo : \"produccion\";", "esMotivoAlcohol(x.motivo) ? x.motivo : \"edad\";", "lo que no se entiende pide la edad", "leer(): «sin alcohol» solo si la base lo dijo"],
   [AV, "if (typeof fecha !== \"string\" || !FECHA.test(fecha)) return", "if (typeof fecha !== \"string\") return", "adivinar la fecha", "solo como AAAA-MM-DD"],
   [AV, "and ${esAlcoholSql(\"i\")}) as alc", "and i.alcohol_class is not null) as alc", "la edad solo para lo clasificado", "edadAlPedir pregunta la edad por EL predicado"],
+  [VP, " and not coalesce(${i}.age_min > 0 or ${i}.alcohol_class is not null or ${i}.restricted = 'alcohol', false) and ${i}.status = 'live'`;", " and ${i}.status = 'live'`;", "la tienda pública vende alcohol (restricted sin 21+)", "ARTICULO_TIENDA_VIVO deja pasar alcohol"],
+  [VP, "${i}.alcohol_class is not null or ${i}.restricted = 'alcohol', false) and ${i}.status = 'live'`;", "${i}.alcohol_class is not null, false) and ${i}.status = 'live'`;", "la tienda con otro predicado (sin restricted)", "ARTICULO_TIENDA_VIVO deja pasar alcohol"],
+  [VP, "export const PLATO_VIVO =", 'import { esAlcoholSql } from "./alcohol-venta";\nexport const PLATO_VIVO =', "la ficha pública carga lo del servidor (alcohol-venta)", "la ficha pública no carga lib/alcohol-venta.ts"],
+  [NV, 'import { esAlcoholSql } from "./alcohol-comun";', 'import { esAlcoholSql } from "./alcohol-venta";', "novedades toma «es alcohol» de alcohol-venta", "esAlcoholSql se importa de lib/alcohol-comun.ts"],
+  [AV, "export { esAlcoholSql };", "export const esAlcoholSql = (a: string) => `(${a}.alcohol_class is not null)`;", "una segunda definición de «es alcohol» en alcohol-venta", "esAlcoholSql vive solo en lib/alcohol-comun.ts"],
+  [NV, ' and not ${esAlcoholSql("items")} and removed_at is null and (module', " and removed_at is null and (module", "una oferta en un artículo de alcohol", "guardarNovedad pone una oferta en un artículo de alcohol"],
+  [NV, ' and not ${esAlcoholSql("i")} and (i.module', " and (i.module", "el editor de ofertas ofrece alcohol", "itemsNovedad ofrece alcohol"],
+  [AP, ' and not ${esAlcoholSql("items")} and status = \'live\' order by items.id for update', " and status = 'live' order by items.id for update", "un apartado guarda alcohol", "un apartado guarda alcohol"],
   [AV, "  if (!h.startsWith(\"alc_\")) return null;\n", "", "errorAlcohol traduce cualquier error", "errorAlcohol traduce las pistas alc_*"],
 ];
 const correr = () => {

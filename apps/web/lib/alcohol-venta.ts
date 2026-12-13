@@ -1,6 +1,6 @@
 import "server-only";
 import type { QueryResult, QueryResultRow } from "pg";
-import { MOTIVO_ALCOHOL, MOTIVO_DIRECCION, esMotivoAlcohol, mlAOz, type MotivoAlcohol } from "./alcohol-comun";
+import { MOTIVO_ALCOHOL, MOTIVO_DIRECCION, esAlcoholSql, esMotivoAlcohol, mlAOz, type MotivoAlcohol } from "./alcohol-comun";
 import { declararEdad, type ResEdad } from "./alcohol-edad";
 import { db } from "./db";
 
@@ -24,11 +24,8 @@ export type DecisionAlcohol =
 
 const ID = /^\d{1,18}$/;
 
-/* EL predicado de «es alcohol», el mismo de la base (0442 › alcohol_puede_vender, las líneas que deciden): de 21+, con clase de alcohol o marcado alcohol.
-   Lo que lo cumple solo se puede pedir si la base dice que se vende (alcoholOkSql). Lo usan el menú (lib/pedir.ts), el mercado (lib/mercado.ts, también los
-   sustitutos) y la tienda pública (lib/merc-publico.ts). Siempre true o false, nunca null: restricted null daba null y «not null» escondía todo lo que no
-   es alcohol (el pan, la leche) del menú y del mercado. */
-export const esAlcoholSql = (a: string) => `coalesce(${a}.age_min > 0 or ${a}.alcohol_class is not null or ${a}.restricted = 'alcohol', false)`;
+/* EL predicado de «es alcohol» vive en lib/alcohol-comun.ts (sin dependencias: la ficha pública y las pruebas lo cargan sin la base); aquí se reexporta. */
+export { esAlcoholSql };
 /* La venta del negocio (motivos 1–4 de la decisión y que el negocio tenga recoger o domicilio), UNA vez por consulta: una fila (regla, vino, rtd) si vende. */
 export const VENTA_NEGOCIO_SQL = (negocio: string) => `left join lateral alcohol_negocio_venta(${negocio}) av on true`;
 /* Por fila, solo alcohol_articulo_ok con esos datos (sin N+1): lo que no es alcohol pasa; lo que es alcohol, solo si el negocio vende y el artículo cumple. */

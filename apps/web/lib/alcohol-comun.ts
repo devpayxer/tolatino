@@ -113,3 +113,10 @@ export const horaDeMinuto = (m: number) => {
   const h = Math.floor(m / 60) % 24, mm = m % 60, ap = h < 12 ? "AM" : "PM", h12 = h % 12 === 0 ? 12 : h % 12;
   return `${h12}:${String(mm).padStart(2, "0")} ${ap}`;
 };
+
+/* EL predicado de «es alcohol», el mismo de la base (0442 › alcohol_puede_vender, las líneas que deciden): de 21+, con clase de alcohol o marcado alcohol.
+   Lo que lo cumple solo se puede pedir si la base dice que se vende (alcoholOkSql). Lo usan el menú (lib/pedir.ts), el mercado (lib/mercado.ts, también los
+   sustitutos) la tienda pública (lib/merc-publico.ts), la tienda de la ficha
+   (lib/visible-publico.ts › ARTICULO_TIENDA_VIVO), las ofertas (lib/novedades.ts) y los apartados (lib/apartados.ts). Siempre true o false, nunca null: restricted null daba null y «not null» escondía todo lo que no
+   es alcohol (el pan, la leche) del menú y del mercado. */
+export const esAlcoholSql = (a: string) => `coalesce(${a}.age_min > 0 or ${a}.alcohol_class is not null or ${a}.restricted = 'alcohol', false)`;

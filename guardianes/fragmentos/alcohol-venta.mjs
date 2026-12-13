@@ -24,11 +24,12 @@
 //     pública filtran con él y con alcoholOkSql (la venta del negocio una vez por consulta); el cupón no toma el alcohol; crearPedido y crearPedidoMercado
 //     preguntan decidirAlcohol ANTES de retener, deshacen si no, pasan alcohol a retenerPedido, lo ponen en el INSERT y traducen lo que la base rechaza al
 //     confirmar (errorAlcohol); aceptar un sustituto de alcohol vuelve a decidir; el extra por peso pasa aNombreDe; decidirAlcohol manda las líneas tal
-//     cual con el candado de la persona; leer() no inventa «sin alcohol» y lo que no se entiende no vende; la fecha entra solo AAAA-MM-DD.
+//     cual con el candado de la persona; leer() no inventa «sin alcohol» y lo que no se entiende no vende; la fecha entra solo AAAA-MM-DD; la tienda
+//     (ARTICULO_TIENDA_VIVO), las ofertas (novedades) y los apartados excluyen alcohol con EL predicado.
 export const NOMBRE = "alcoholVentaDecidida";
 
 export const MOTIVOS_EN_ORDEN = ["produccion", "apagado", "licencia", "negocio", "articulo", "limite", "hora", "pago", "edad", "modo", "direccion", "activo"];
-// EL predicado de «es alcohol» (0442, las líneas que deciden; lib/alcohol-venta.ts › esAlcoholSql es el mismo con su alias).
+// EL predicado de «es alcohol» (0442, las líneas que deciden; lib/alcohol-comun.ts › esAlcoholSql es el mismo con su alias).
 export const ES_ALCOHOL = "i.age_min > 0 or i.alcohol_class is not null or i.restricted = 'alcohol'";
 // La llave «entorno» (la que decide legal_entorno y, con ella, el candado) escrita en un texto de la app.
 const LLAVE_ENTORNO = /'entorno'|"entorno"/;
@@ -188,8 +189,11 @@ export function alcoholVenta({ readFileSync, readdirSync, existsSync, falla, ult
   const P = "apps/web/lib/pedir.ts", MER = "apps/web/lib/mercado.ts", PUB = "apps/web/lib/merc-publico.ts", AV = "apps/web/lib/alcohol-venta.ts";
   const a = leer(AV), p = leer(P), m = leer(MER), pub = leer(PUB);
   // EL predicado de TypeScript = el de la base (con su alias), nunca null.
-  const ts = /export const esAlcoholSql = \(a: string\) => `coalesce\(([^`]*), false\)`;/.exec(a);
-  if (!ts || ts[1].replace(/\$\{a\}/g, "i") !== ES_ALCOHOL) falla(G, AV, 0, `(venta) esAlcoholSql no es EL predicado de la base (${ES_ALCOHOL}) envuelto en coalesce(…, false)`);
+  const CM = "apps/web/lib/alcohol-comun.ts", cm = leer(CM);
+  const ts = /export const esAlcoholSql = \(a: string\) => `coalesce\(([^`]*), false\)`;/.exec(cm);
+  if (/export const esAlcoholSql\b/.test(a) || !/^export \{ esAlcoholSql \};$/m.test(a) || !/^import \{[^}]*\besAlcoholSql\b[^}]*\} from "\.\/alcohol-comun";$/m.test(a))
+    falla(G, AV, 0, "(venta) esAlcoholSql vive solo en lib/alcohol-comun.ts; lib/alcohol-venta.ts lo importa de allí y lo reexporta (una sola definición)");
+  if (!ts || ts[1].replace(/\$\{a\}/g, "i") !== ES_ALCOHOL) falla(G, CM, 0, `(venta) esAlcoholSql no es EL predicado de la base (${ES_ALCOHOL}) envuelto en coalesce(…, false)`);
   if (!a.includes("export const VENTA_NEGOCIO_SQL = (negocio: string) => `left join lateral alcohol_negocio_venta(${negocio}) av on true`;")
     || !a.includes("export const alcoholOkSql = (a: string) => `(not ${esAlcoholSql(a)} or (av.regla is not null and alcohol_articulo_ok(${a}.id, ${a}.business_id, av.regla, av.vino, av.rtd)))`;"))
     falla(G, AV, 0, "(venta) alcoholOkSql y VENTA_NEGOCIO_SQL: lo que es alcohol solo con la venta del negocio (una vez por consulta) y alcohol_articulo_ok por fila");
@@ -244,6 +248,16 @@ export function alcoholVenta({ readFileSync, readdirSync, existsSync, falla, ult
     falla(G, AV, 0, "(venta) leer(): «sin alcohol» solo si la base lo dijo; lo que no se entiende no vende (falla cerrada con el candado)");
   if (!/const FECHA = \/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/;/.test(a) || !/if \(typeof fecha !== "string" \|\| !FECHA\.test\(fecha\)\) return \{ ok: false/.test(a))
     falla(G, AV, 0, "(venta) la fecha de nacimiento entra solo como AAAA-MM-DD (otra forma no se adivina)");
+  // Lo que no vende alcohol en la app tampoco lo deja pasar por EL predicado: la tienda (ARTICULO_TIENDA_VIVO), las ofertas (novedades) y los apartados.
+  const VP = "apps/web/lib/visible-publico.ts", NV = "apps/web/lib/novedades.ts", AP = "apps/web/lib/apartados.ts";
+  const vp = leer(VP), nov = leer(NV), ap = leer(AP);
+  const atv = /export const ARTICULO_TIENDA_VIVO = \(i: string\) => `[^`]* and \$\{i\}\.age_min = 0 and not coalesce\(([^`]*), false\) and \$\{i\}\.status = 'live'`;/.exec(vp);
+  if (!atv || atv[1].replace(/\$\{i\}/g, "i") !== ES_ALCOHOL) falla(G, VP, 0, `(venta) ARTICULO_TIENDA_VIVO deja pasar alcohol: falta and not coalesce(${ES_ALCOHOL}, false) (EL predicado, idéntico a esAlcoholSql)`);
+  if (/from "\.\/alcohol-venta"/.test(vp)) falla(G, VP, 0, "(venta) la ficha pública no carga lib/alcohol-venta.ts (server-only, arrastra la base)");
+  for (const [f, t] of [[NV, nov], [AP, ap]]) if (!/^import \{[^}]*\besAlcoholSql\b[^}]*\} from "\.\/alcohol-comun";$/m.test(t)) falla(G, f, 0, "(venta) esAlcoholSql se importa de lib/alcohol-comun.ts (EL predicado, sin dependencias)");
+  if (!cuerpo(nov, "guardarNovedad").includes('business_id = $2 and not ${esAlcoholSql("items")} and removed_at is null')) falla(G, NV, 0, "(venta) guardarNovedad pone una oferta en un artículo de alcohol: falta not ${esAlcoholSql(\"items\")}");
+  if (!cuerpo(nov, "itemsNovedad").includes('where i.business_id = $1 and not ${esAlcoholSql("i")} and (i.module')) falla(G, NV, 0, "(venta) itemsNovedad ofrece alcohol en el editor de ofertas: falta not ${esAlcoholSql(\"i\")}");
+  if (!ap.includes('and sell and not in_store_only and age_min = 0 and not ${esAlcoholSql("items")} and status = \'live\' order by items.id for update')) falla(G, AP, 0, "(venta) un apartado guarda alcohol: falta not ${esAlcoholSql(\"items\")}");
   if (!a.includes('and ${esAlcoholSql("i")}) as alc')) falla(G, AV, 0, "(venta) edadAlPedir pregunta la edad por EL predicado de «es alcohol»");
   if (!/if \(!h\.startsWith\("alc_"\)\) return null;/.test(a) || !/if \(h === "alc_venta"\) \{ const m = \/\\\(\(\[a-z_\]\+\)\\\)\$\/\.exec/.test(a)) falla(G, AV, 0, "(venta) errorAlcohol traduce las pistas alc_* de la base a su motivo (alc_venta con el suyo)");
 }
