@@ -49,10 +49,10 @@ async function cifrasPanel(negocio: string): Promise<CifrasAlcPanel> {
 
 /* Un pedido con alcohol en el detalle del panel: su modo, si está listo y las revisiones de identificación (las del negocio, sin ubicación). */
 async function pedidoAlc(negocio: string, numero: string, usuario: string): Promise<PedidoAlc | null> {
-  if (!/^\d{1,12}$/.test(numero)) return null;
+  if (!/^(M-)?\d{1,12}$/.test(numero)) return null;
   const o = (await db().query<{ op: string; modo: string; listo: boolean }>(
     `select o.id::text as op, coalesce(o.mode, 'pickup') as modo, o.stage = 'ready' as listo from operations o
-      where o.business_id = $1 and o.number = $2 and o.kind = 'order' and o.alcohol`, [negocio, numero])).rows[0];
+      where o.business_id = $1 and o.number = $2 and o.kind in ('order', 'market_order') and o.alcohol`, [negocio, numero])).rows[0];
   if (!o) return null;
   const r = await revisionDe({ usuario }, o.op);
   return { op: o.op, numero, modo: o.modo, listo: o.listo, revisiones: r.revisiones.map((x) => ({ ...x, punto: null })), ok: r.ok };

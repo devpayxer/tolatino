@@ -3,7 +3,7 @@
 // que «Lo recogió» de un pedido con alcohol pida la revisión en regla, que pausas y casos sean de solo inserción, que el panel entre con su parte, clasifique
 // solo con licencia vigente y no escriba nada de la identificación, que F4 nazca fija, la RLS de las tres tablas y las puertas de cada acción
 // (revisión de Fable: los diez defectos que el guardián no cazaba). Cada caso mete UN defecto en lo que cuida y el guardián tiene que
-// fallar con SU mensaje (y solo ese); después se restaura y vuelve a quedar limpio. De punta a punta: pruebas/e2e/alc9al7recoger.cjs y alc9al7rls.cjs.
+// fallar con SU mensaje (y solo ese); después se restaura y vuelve a quedar limpio. De punta a punta: pruebas/e2e/alc9al7recoger.cjs, alc9al7rls.cjs y alc9al7pausa.cjs.
 // Corre el guardián integrado (node guardianes/run.mjs --solo alcoholPanelYAdmin) si ya está en run.mjs; si no, el fragmento.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
@@ -12,6 +12,9 @@ const R = ENT.RAIZ, G = 'alcoholPanelYAdmin';
 const M = 'packages/db/migrations/0444_alcohol_avisos_colas.sql';
 const CONF = archivoUltimaFn('alcohol_confirmaciones_antes'), MOS = archivoUltimaFn('operations_alcohol_mostrador'), BLO = archivoUltimaFn('alcohol_bloqueos_antes');
 const AA = 'apps/web/app/admin/acciones-alcohol.ts', PA = 'apps/web/app/panel/acciones-alcohol.ts';
+// (9) Las pausas en la decisión de venta (su última definición) y el mostrador del mercado.
+const ART = archivoUltimaFn('alcohol_articulo_ok'), NV = archivoUltimaFn('alcohol_negocio_venta'), PV = archivoUltimaFn('alcohol_puede_vender'), AB = archivoUltimaFn('alcohol_bloqueado');
+const PL = 'apps/web/lib/panel-alcohol.ts', MP = 'apps/web/app/panel/MercadoPanel.tsx', ME = 'apps/web/lib/mercado.ts';
 const integrado = new RegExp(`\\n  ${G}\\(\\) \\{`).test(fs.readFileSync(path.join(R, 'guardianes/run.mjs'), 'utf8'));
 const ORDEN = integrado ? `node guardianes/run.mjs --solo ${G}` : 'node guardianes/fragmentos/alcohol-admin.mjs';
 let bien = 0, total = 0;
@@ -48,7 +51,7 @@ const casos = [
   [PA, 'resultado: r.resultado, ref: { revision: r.id } }', 'resultado: r.resultado, e, ref: { revision: r.id } }', 'meter lo tecleado en la auditoría', 'alcRevisar pasa por revisarId como «equipo»'],
   [PA, 'nacimiento: dia(e.nacimiento), vence: dia(e.vence)', 'nacimiento: e.nacimiento, vence: e.vence', 'pasar las fechas MM/DD/AAAA sin convertir', 'alcRevisar pasa por revisarId como «equipo»'],
   [PA, '  const a = await entrar(id, "ord");\n  if (!a) return SIN_ACCESO;\n  if (a.soloVer) return SIN_ACCESO;\n', '  const a = await entrar(id, "ord");\n  if (!a) return SIN_ACCESO;\n', 'revisar con el panel de solo mirar', 'alcRevisar: quien solo mira el panel'],
-  [PA, "where business_id = $1 and number = $2 and kind = 'order' and alcohol`, [a.negocio.id, numero]", "where number = $2 and kind = 'order' and alcohol and $1::text is not null`, [a.negocio.id, numero]", 'buscar el pedido en cualquier negocio', 'alcRevisar busca el pedido SOLO en su negocio'],
+  [PA, "where business_id = $1 and number = $2 and kind in ('order', 'market_order') and alcohol`, [a.negocio.id, numero]", "where number = $2 and kind in ('order', 'market_order') and alcohol and $1::text is not null`, [a.negocio.id, numero]", 'buscar el pedido en cualquier negocio', 'alcRevisar busca el pedido SOLO en su negocio'],
   // (7) RLS.
   [M, 'alter table alcohol_bloqueos force row level security;\n', '', 'RLS sin forzar en las pausas', 'alcohol_bloqueos: RLS encendida y forzada'],
   [M, 'revoke delete on alcohol_confirmaciones from tolatino_app;\n', '', 'dejar a la app borrar propuestas', 'la app no borra propuestas'],
@@ -72,6 +75,19 @@ const casos = [
   // (6) F4.
   [M, "    false, '{\"es\":\"Pregunta F4 abierta: queda igual que hoy hasta la respuesta del abogado. Solo una migración aprobada por el fundador la cambia.\",\"en\":\"Open question F4: it stays as today until the lawyer answers. Only a migration approved by the founder changes it.\"}', null, 2406)",
     "    true, null, null, 2406)", 'cargo de servicio editable', 'alcohol_servicio nace fija'],
+  // (9) La venta respeta las pausas; el mostrador también en el mercado.
+  [ART, "    and not alcohol_bloqueado('item', p_item::text)\n", '', 'vender un artículo pausado', 'alcohol_articulo_ok no da un artículo que el equipo pausó'],
+  [NV, "  if alcohol_bloqueado('business', bz.id) then return; end if;\n", '', 'el catálogo de un negocio pausado', 'alcohol_negocio_venta no da un negocio que el equipo pausó'],
+  [NV, "  if alcohol_bloqueado('business', bz.id) then return; end if;\n  regla := r.id;", "  regla := r.id;\n  if alcohol_bloqueado('business', bz.id) then return; end if;", 'mirar la pausa después de dar la fila', 'alcohol_negocio_venta no da un negocio que el equipo pausó'],
+  [PV, "  if alcohol_bloqueado('business', b.id) then\n", "  if false and alcohol_bloqueado('business', b.id) then\n", 'pedir a un negocio pausado', 'el negocio pausado por el equipo no vende'],
+  [PV, "  if alcohol_bloqueado('user', p_user::text) then\n", "  if alcohol_bloqueado('user', null) then\n", 'pedir con la cuenta pausada', 'la cuenta a la que el equipo le quitó el alcohol no pide'],
+  [AB, "select cuenta_que_queda(uuid_o_nulo(p_id))", "select uuid_o_nulo(p_id)", 'la pausa que no sigue a la cuenta que queda', 'alcohol_bloqueado de una cuenta sigue a cuenta_que_queda'],
+  [AB, "                                                      union select u.id from users u join f on u.merged_into = f.id)\n", ")\n", 'olvidar las cuentas fusionadas', 'alcohol_bloqueado de una cuenta sigue a cuenta_que_queda'],
+  [AB, "                    order by b.id desc limit 1), false)", "                    order by b.id limit 1), false)", 'mandar la primera fila y no la última', 'alcohol_bloqueado de una cuenta sigue a cuenta_que_queda'],
+  [PL, "o.number = $2 and o.kind in ('order', 'market_order') and o.alcohol", "o.number = $2 and o.kind = 'order' and o.alcohol", 'el detalle del mercado sin su alcohol', 'pedidoAlc) es de comida y del mercado'],
+  [MP, "  if (alc) out.push(...alcoholPedido(c, alc));\n", '', 'el mercado sin la revisión de identificación', 'el pedido del mercado con alcohol muestra la revisión'],
+  [MP, 'off: c.pending || (!!alc && alc.modo !== "delivery" && !alc.ok), onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "entregado")', 'off: c.pending, onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "entregado")', '«Lo recogió» encendido sin revisión en el mercado', 'el pedido del mercado con alcohol muestra la revisión'],
+  [ME, '    if ((e as { hint?: string })?.hint === "sin_revision") return no("Antes de entregarlo, revisa la identificación de quien recoge.", "Before handing it over, check the pickup person’s ID.");\n    throw e;', '    return no("Antes de entregarlo, revisa la identificación de quien recoge.", "Before handing it over, check the pickup person’s ID.");', 'tragar cualquier error del paso del mercado', 'pasoMercado traduce el hint sin_revision'],
 ];
 const correr = () => {
   try { execSync(ORDEN, { cwd: R, stdio: 'pipe' }); return []; }

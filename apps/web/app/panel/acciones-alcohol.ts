@@ -91,9 +91,9 @@ export async function alcRevisar(id: string, numero: string, e: EntradaRevision)
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
   if (a.soloVer) return SIN_ACCESO;
-  if (typeof numero !== "string" || !/^\d{1,12}$/.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
+  if (typeof numero !== "string" || !/^(M-)?\d{1,12}$/.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
   if (!e || typeof e !== "object") return no("Ese pedido no existe.", "That order does not exist.");
-  const op = (await db().query<{ id: string }>(`select id::text from operations where business_id = $1 and number = $2 and kind = 'order' and alcohol`, [a.negocio.id, numero])).rows[0]?.id;
+  const op = (await db().query<{ id: string }>(`select id::text from operations where business_id = $1 and number = $2 and kind in ('order', 'market_order') and alcohol`, [a.negocio.id, numero])).rows[0]?.id;
   if (!op) return no("Este pedido no lleva alcohol.", "This order has no alcohol.");
   // La pantalla escribe las fechas como MM/DD/AAAA (lo que sale en la identificación); revisarId lee AAAA-MM-DD. Se pasan sin guardarse en ningún lado.
   const dia = (v: unknown) => (typeof v === "string" ? fechaIso(v) ?? v : v);

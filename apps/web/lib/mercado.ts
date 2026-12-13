@@ -725,6 +725,11 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
     // Si el cliente no tocó «Está bien», se cobra lo real al recoger o entregar (nunca más de lo retenido).
     despues = async () => { await liquidarMercado(o.id); };
     return { ok: true };
+  }).catch((e: unknown): ResM => {
+    // 9al-7 · Un pedido con alcohol para recoger no pasa a «Lo recogió» sin una revisión de identificación en regla: lo decide la base
+    // (operations_alcohol_mostrador, 0444); aquí solo se traduce.
+    if ((e as { hint?: string })?.hint === "sin_revision") return no("Antes de entregarlo, revisa la identificación de quien recoge.", "Before handing it over, check the pickup person’s ID.");
+    throw e;
   });
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r.ok && soltada ? { ok: true, soltada } : r;

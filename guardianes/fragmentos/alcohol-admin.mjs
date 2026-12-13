@@ -22,6 +22,11 @@
 // (8) Las puertas de cada acción del Super Admin: LICENCIAS, CASOS y enCiudad con su forma; confirmar lee la propuesta abierta y de su ciudad y compara
 //     la huella de la licencia; cancelar un paso 1 de licencia mira esSuNegocio antes de escribir; pausar y quitar dejan su auditoría; la base exige
 //     equipo activo para proponer y para cancelar; un envío nuevo de la licencia cancela su paso 1; los tres tienen su disparador contra truncate.
+// (9) La venta respeta lo que el equipo pausa (la última definición, hoy 0444 sobre el cuerpo de 0442): alcohol_articulo_ok no da un artículo pausado,
+//     alcohol_negocio_venta no da un negocio pausado (el catálogo y alcohol_vendible), alcohol_puede_vender dice «negocio» con el negocio pausado y «edad»
+//     con la cuenta pausada; alcohol_bloqueado de una cuenta sigue a cuenta_que_queda (las fusionadas en ella) y manda la última fila. El mostrador
+//     también en los pedidos del mercado: alcRevisar y el detalle (pedidoAlc) buscan order y market_order, MercadoPanel muestra la revisión y apaga
+//     «Lo recogió» sin una en regla, y pasoMercado solo traduce el hint sin_revision.
 export const NOMBRE = "alcoholPanelYAdmin";
 
 /* El cuerpo de `export async function nombre(` hasta la siguiente función exportada (o el final). */
@@ -111,7 +116,7 @@ export function alcoholAdmin({ readFileSync, existsSync, falla, ultimaFn, sinCom
       || /insert into|update /.test(rv) || (rv.match(/auditar\(/g) ?? []).length !== 1
       || !/await tx\(\(c\) => auditar\(c, a, "panel\.alcohol_revision", null, \{ pedido: numero, resultado: r\.resultado, ref: \{ revision: r\.id \} \}\)\);/.test(rv))
     falla(G, PA, 0, "(panel) alcRevisar pasa por revisarId como «equipo» con las fechas de la pantalla (MM/DD/AAAA → fechaIso) y solo deja su auditoría con el resultado: las fechas de la identificación no salen de revisarId");
-  if (!/select id::text from operations where business_id = \$1 and number = \$2 and kind = 'order' and alcohol`, \[a\.negocio\.id, numero\]/.test(rv))
+  if (!/select id::text from operations where business_id = \$1 and number = \$2 and kind in \('order', 'market_order'\) and alcohol`, \[a\.negocio\.id, numero\]/.test(rv))
     falla(G, PA, 0, "(panel) alcRevisar busca el pedido SOLO en su negocio (business_id = a.negocio.id)");
   // ── (7) RLS en las tres tablas ──
   let rls = null; try { rls = JSON.parse(readFileSync("packages/db/rls.json", "utf8")); } catch { rls = null; }
@@ -136,6 +141,29 @@ export function alcoholAdmin({ readFileSync, existsSync, falla, ultimaFn, sinCom
     const iI = b.indexOf("insert into alcohol_bloqueos"), iA = b.indexOf("await auditar(c, { actor: s.id, action:");
     if (iI < 0 || iA < iI) falla(G, AA, 0, `(puertas) ${fn}: cada pausa o cuenta sin alcohol deja su auditoría en la misma transacción`);
   }
+  // ── (9) La venta respeta las pausas; el mostrador también en el mercado ──
+  const sq = (t) => (t ?? "").replace(/--.*$/gm, "").replace(/\s+/g, " ");
+  if (!sq(ultimaFn("alcohol_articulo_ok")).includes("from items i where i.id = p_item), false) and not alcohol_bloqueado('item', p_item::text)"))
+    falla(G, M, 0, "(pausas) alcohol_articulo_ok no da un artículo que el equipo pausó (alcohol_bloqueado('item'))");
+  if (!sq(ultimaFn("alcohol_negocio_venta")).includes("if alcohol_bloqueado('business', bz.id) then return; end if; regla := r.id;"))
+    falla(G, M, 0, "(pausas) alcohol_negocio_venta no da un negocio que el equipo pausó (justo antes de su fila)");
+  { const pv = sq(ultimaFn("alcohol_puede_vender"));
+    if (!pv.includes("if alcohol_bloqueado('business', b.id) then return jsonb_build_object('ok', false, 'motivo', 'negocio'"))
+      falla(G, M, 0, "(pausas) alcohol_puede_vender: el negocio pausado por el equipo no vende («negocio»)");
+    if (!pv.includes("if alcohol_bloqueado('user', p_user::text) then return jsonb_build_object('ok', false, 'motivo', 'edad'"))
+      falla(G, M, 0, "(pausas) alcohol_puede_vender: la cuenta a la que el equipo le quitó el alcohol no pide («edad»)"); }
+  { const ab = sq(ultimaFn("alcohol_bloqueado"));
+    if (!ab.includes("case when p_kind = 'user' then (with recursive f(id) as (select cuenta_que_queda(uuid_o_nulo(p_id)) union select u.id from users u join f on u.merged_into = f.id)")
+        || !ab.includes("order by b.id desc limit 1), false)"))
+      falla(G, M, 0, "(pausas) alcohol_bloqueado de una cuenta sigue a cuenta_que_queda (la que queda y las fusionadas en ella) y manda la última fila"); }
+  if (!/o\.number = \$2 and o\.kind in \('order', 'market_order'\) and o\.alcohol/.test(cuerpoDe(pl.replace(/^async function pedidoAlc/m, "export async function pedidoAlc"), "pedidoAlc")))
+    falla(G, PL, 0, "(mostrador) el detalle de un pedido con alcohol (pedidoAlc) es de comida y del mercado (order, market_order), de su negocio");
+  const MP = "apps/web/app/panel/MercadoPanel.tsx", mp = existsSync(MP) ? sinComent(MP) : "";
+  if (!mp.includes("if (alc) out.push(...alcoholPedido(c, alc));") || !mp.includes("off: c.pending || (!!alc && alc.modo !== \"delivery\" && !alc.ok), onClick: () => c.run(() => mercPaso(c.d.id, x.numero, \"entregado\")"))
+    falla(G, MP, 0, "(mostrador) el pedido del mercado con alcohol muestra la revisión de identificación y apaga «Lo recogió» sin una en regla");
+  const ME = "apps/web/lib/mercado.ts", pm = existsSync(ME) ? cuerpoDe(sinComent(ME), "pasoMercado") : "";
+  if (!/\}\)\.catch\(\(e: unknown\): ResM => \{\s*if \(\(e as \{ hint\?: string \}\)\?\.hint === "sin_revision"\) return no\("[^"]+", "[^"]+"\);\s*throw e;\s*\}\);/.test(pm))
+    falla(G, ME, 0, "(mostrador) pasoMercado traduce el hint sin_revision a palabras (ES/EN) y deja pasar cualquier otro error");
   // ── (6) F4 ──
   for (const k of ["alcohol_comision_pct", "alcohol_servicio"])
     if (!new RegExp(`\\('${k}', 0, 100, 100, [^\\n]*\\n[^\\n]*\\n[^\\n]*\\n\\s*false, '\\{"es":"Pregunta F4`).test(mig)) falla(G, M, 0, `(F4) ${k} nace fija (editable = false) hasta la respuesta del abogado`);

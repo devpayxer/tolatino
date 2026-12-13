@@ -9,8 +9,10 @@
 --     despues_de_menor) y alcohol_id_checks (menor o tomado en la mano; o tres pedidos distintos de la persona sin una revisión en regla en 90 días).
 --     Un caso abierto por persona (el índice único de queue_items); cada motivo nuevo suma su fila al mismo caso.
 -- (3) alcohol_bloqueos: lo que el EQUIPO pausa (el alcohol de un negocio, un artículo, o una cuenta que ya no puede pedir alcohol), con motivo, quién y
---     cuándo; levantarlo es otra fila (nada se borra). alcohol_bloqueado(tipo, id) = la última fila. La decisión de venta (alcohol_puede_vender, 0442,
---     9al-5) la lee; mientras 0442 no exista, la pantalla la muestra y la acción la respeta.
+--     cuándo; levantarlo es otra fila (nada se borra). alcohol_bloqueado(tipo, id) = la última fila; la de una cuenta sigue a cuenta_que_queda (la
+--     pausa de una cuenta fusionada vale para la que queda). La decisión de venta la respeta: 0444 redefine con la misma firma, sobre el cuerpo de 0442
+--     (9al-5), alcohol_articulo_ok (artículo pausado), alcohol_negocio_venta (negocio pausado) y alcohol_puede_vender (negocio pausado → «negocio»;
+--     cuenta pausada → «edad»); alcohol_vendible y el catálogo preguntan a las dos primeras.
 -- (4) alcohol_confirmaciones: la segunda persona (paso doble) para verificar una licencia de licor, una versión nueva de una regla y agregar o retirar una
 --     zona sin entrega. La base exige que confirme OTRA persona (check), que lo propuesto no cambie y que no pase de 72 h; nada se borra.
 -- (5) operations_alcohol_mostrador: un pedido CON ALCOHOL para recoger no pasa a «Lo recogió» sin una revisión de identificación en regla
@@ -25,7 +27,8 @@
 -- compatible: tablas, funciones, plantillas y claves nuevas; los checks de queue_items y de config_keys solo SUMAN valores; el disparador de operations
 -- solo actúa sobre operations.alcohol = true, que la app anterior nunca escribe (lo escribe 9al-5). Las claves movidas conservan nombre y valor.
 -- Volver atrás: drop trigger operations_alcohol_mostrador on operations; drop trigger age_attestations_caso on age_attestations; drop trigger
--- alcohol_id_checks_caso on alcohol_id_checks; las tablas quedan (nadie de la app anterior las lee).
+-- alcohol_id_checks_caso on alcohol_id_checks; volver a correr de 0442 alcohol_articulo_ok, alcohol_negocio_venta y alcohol_puede_vender (sin pausas);
+-- las tablas quedan (nadie de la app anterior las lee).
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -191,8 +194,17 @@ end $$;
 drop trigger if exists alcohol_bloqueos_antes on alcohol_bloqueos;
 create trigger alcohol_bloqueos_antes before insert on alcohol_bloqueos for each row execute function alcohol_bloqueos_antes();
 
+-- Una cuenta sigue a la persona (cuenta_que_queda, 0246): la pausa de una cuenta fusionada vale para la que queda y para todas las que se fusionaron en ella;
+-- manda la última decisión del equipo sobre cualquiera de ellas (levantarla en la que queda la levanta).
 create or replace function alcohol_bloqueado(p_kind text, p_id text) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce((select b.paused from alcohol_bloqueos b where b.subject_kind = p_kind and b.subject_id = p_id order by b.id desc limit 1), false)
+  select coalesce((select b.paused from alcohol_bloqueos b
+                    where b.subject_kind = p_kind
+                      and b.subject_id = any (case when p_kind = 'user' then
+                            (with recursive f(id) as (select cuenta_que_queda(uuid_o_nulo(p_id))
+                                                      union select u.id from users u join f on u.merged_into = f.id)
+                             select coalesce(array_agg(f.id::text), '{}') from f where f.id is not null)
+                          else array[p_id] end)
+                    order by b.id desc limit 1), false)
 $$;
 -- Como su dueño (lee alcohol_bloqueos sin RLS): solo la app la ejecuta.
 revoke execute on function alcohol_bloqueado(text, text) from public;
@@ -204,6 +216,150 @@ create or replace function alcohol_pausa_de(p_kind text, p_id text) returns tabl
 $$;
 revoke execute on function alcohol_pausa_de(text, text) from public;
 grant execute on function alcohol_pausa_de(text, text) to tolatino_app;
+
+-- La decisión de venta (0442, 9al-5) respeta lo que el equipo pausa. Mismas firmas y mismos cuerpos de 0442 (fc94ad86), con la pausa sumada a su motivo:
+-- el artículo pausado no cumple (alcohol_articulo_ok: el catálogo, alcohol_vendible y el motivo «articulo»); el negocio pausado no vende (alcohol_negocio_venta:
+-- el catálogo y alcohol_vendible; alcohol_puede_vender: el motivo «negocio»); la cuenta pausada no pide alcohol (alcohol_puede_vender: el motivo «edad», con
+-- dato cuenta). alcohol_vendible no cambia: pregunta a las dos primeras. Corren como quien llama (la app); alcohol_bloqueado lee la tabla como su dueño.
+create or replace function alcohol_articulo_ok(p_item bigint, p_business text, p_rule bigint, p_vino boolean, p_rtd boolean) returns boolean language sql stable as $$
+  select coalesce((
+    select i.business_id = p_business and i.removed_at is null and i.status = 'live' and i.sell and not i.in_store_only
+       and i.restricted = 'alcohol' and i.age_min = 21 and i.alcohol_class is not null and i.alcohol_ml is not null
+       and coalesce(i.shop_kind, 'unid') <> 'peso' and not i.ebt
+       and alcohol_limite_ml(p_rule, i.alcohol_class, p_vino, p_rtd) > 0
+      from items i where i.id = p_item), false)
+    and not alcohol_bloqueado('item', p_item::text)
+$$;
+
+create or replace function alcohol_negocio_venta(p_business text) returns table (regla bigint, vino boolean, rtd boolean)
+  language plpgsql stable as $$
+declare bz record; lic bigint; al alcohol_licenses; r alcohol_rules; nr business_alcohol_rules;
+begin
+  select b.id, b.city_id, b.category_id into bz from businesses b where b.id = p_business and b.status = 'active';
+  if bz.id is null then return; end if;
+  if alcohol_candado_produccion() then return; end if;
+  if not flag_en_ciudad('alcohol.venta', bz.city_id) then return; end if;
+  lic := alcohol_licencia_vigente(bz.id, now());
+  if lic is null then return; end if;
+  select * into al from alcohol_licenses a where a.license_id = lic;
+  r := alcohol_regla(al.state, al.type_key);
+  if r.id is null then return; end if;
+  nr := alcohol_negocio_regla(bz.id);
+  if bz.category_id not in ('NEG-FOOD', 'NEG-MERC', 'NEG-NOCHE') or not coalesce(nr.vende, false) or not (nr.pickup or nr.entrega_equipo) then return; end if;
+  if alcohol_bloqueado('business', bz.id) then return; end if;
+  regla := r.id; vino := al.permiso_vino; rtd := al.permiso_rtd;
+  return next;
+end $$;
+
+create or replace function alcohol_puede_vender(p_business text, p_user uuid, p_lineas jsonb, p_modo text, p_pago text, p_direccion uuid, p_cuando timestamptz, p_excluir bigint)
+  returns jsonb language plpgsql stable as $$
+declare
+  b record; lic bigint; al alcohol_licenses; r alcohol_rules; nr business_alcohol_rules; d record; x record;
+  lin jsonb; items jsonb; malos jsonb; ml jsonb := '{}'::jsonb; clases text[]; prohibida jsonb; ahora timestamptz := now();
+  prog timestamptz := case when p_cuando > now() then p_cuando end;
+begin
+  -- Las líneas que deciden: las de un artículo de alcohol (EL predicado: de 21+, con clase o marcado alcohol; lib/alcohol-venta.ts › esAlcoholSql es el
+  -- mismo), sumadas por artículo. Lo demás no se decide aquí.
+  select coalesce(jsonb_agg(jsonb_build_object('item', a.item, 'q', a.q) order by a.item), '[]'::jsonb) into lin
+    from (select (e->>'item')::bigint as item, sum(case when (e->>'q') ~ '^[0-9]{1,4}(\.[0-9]{1,3})?$' then (e->>'q')::numeric else 0 end) as q
+            from jsonb_array_elements(case when jsonb_typeof(p_lineas) = 'array' then p_lineas else '[]'::jsonb end) e
+           where (e->>'item') ~ '^[0-9]{1,18}$' group by 1) a
+    join items i on i.id = a.item
+   where (i.age_min > 0 or i.alcohol_class is not null or i.restricted = 'alcohol');
+  select coalesce(jsonb_agg(a.item::text order by a.item), '[]'::jsonb) into items from jsonb_to_recordset(lin) as a(item bigint, q numeric);
+  if jsonb_array_length(items) = 0 then return jsonb_build_object('ok', true, 'alcohol', false); end if;
+
+  -- 1 · produccion
+  if alcohol_candado_produccion() then
+    return jsonb_build_object('ok', false, 'motivo', 'produccion', 'dato', null, 'items', items);
+  end if;
+  select bz.id, bz.city_id, bz.category_id, coalesce(ci.timezone, 'America/New_York') as tz into b
+    from businesses bz join cities ci on ci.id = bz.city_id where bz.id = p_business and bz.status = 'active';
+  -- 2 · apagado
+  if b.id is null or not flag_en_ciudad('alcohol.venta', b.city_id) then
+    return jsonb_build_object('ok', false, 'motivo', 'apagado', 'dato', null, 'items', items);
+  end if;
+  -- 3 · licencia (ahora y a la hora del pedido programado) y la regla de su tipo
+  lic := alcohol_licencia_vigente(b.id, ahora);
+  if lic is not null and prog is not null and alcohol_licencia_vigente(b.id, prog) is distinct from lic then lic := null; end if;
+  if lic is not null then
+    select * into al from alcohol_licenses a where a.license_id = lic;
+    r := alcohol_regla(al.state, al.type_key);
+  end if;
+  if lic is null or r.id is null then
+    return jsonb_build_object('ok', false, 'motivo', 'licencia', 'dato', case when lic is null then 'sin_licencia' else 'sin_regla' end, 'items', items);
+  end if;
+  -- 4 · negocio
+  nr := alcohol_negocio_regla(b.id);
+  if b.category_id not in ('NEG-FOOD', 'NEG-MERC', 'NEG-NOCHE') or not coalesce(nr.vende, false) then
+    return jsonb_build_object('ok', false, 'motivo', 'negocio', 'dato', null, 'items', items);
+  end if;
+  -- 9al-7 · el equipo pausó el alcohol de este negocio (alcohol_bloqueos, 0444)
+  if alcohol_bloqueado('business', b.id) then
+    return jsonb_build_object('ok', false, 'motivo', 'negocio', 'dato', jsonb_build_object('pausa', 'equipo'), 'items', items);
+  end if;
+  -- 5 · articulo
+  select coalesce(jsonb_agg(a.item::text order by a.item), '[]'::jsonb) into malos from jsonb_to_recordset(lin) as a(item bigint, q numeric)
+   where a.q < 1 or a.q <> trunc(a.q) or not alcohol_articulo_ok(a.item, b.id, r.id, al.permiso_vino, al.permiso_rtd);
+  if jsonb_array_length(malos) > 0 then
+    return jsonb_build_object('ok', false, 'motivo', 'articulo', 'dato', jsonb_build_object('items', malos), 'items', items);
+  end if;
+  -- 6 · limite (por clase: unidades × ml de una unidad)
+  for x in select i.alcohol_class as clase, sum(a.q * i.alcohol_ml)::integer as total from jsonb_to_recordset(lin) as a(item bigint, q numeric) join items i on i.id = a.item group by i.alcohol_class order by 1 loop
+    if x.total > alcohol_limite_ml(r.id, x.clase, al.permiso_vino, al.permiso_rtd) then
+      return jsonb_build_object('ok', false, 'motivo', 'limite', 'dato', jsonb_build_object('clase', x.clase, 'ml', x.total, 'max', alcohol_limite_ml(r.id, x.clase, al.permiso_vino, al.permiso_rtd)), 'items', items);
+    end if;
+    ml := ml || jsonb_build_object(x.clase, x.total);
+  end loop;
+  -- 7 · hora (ahora y, si es programado, a esa hora)
+  if not alcohol_en_horas(r.id, al.permiso_domingo, ahora, b.tz) then
+    return jsonb_build_object('ok', false, 'motivo', 'hora', 'dato', jsonb_build_object('cuando', 'ahora'), 'items', items);
+  end if;
+  if prog is not null and not alcohol_en_horas(r.id, al.permiso_domingo, prog, b.tz) then
+    return jsonb_build_object('ok', false, 'motivo', 'hora', 'dato', jsonb_build_object('cuando', 'programado'), 'items', items);
+  end if;
+  -- 8 · pago
+  if r.solo_tarjeta and p_pago is distinct from 'tarjeta' then
+    return jsonb_build_object('ok', false, 'motivo', 'pago', 'dato', null, 'items', items);
+  end if;
+  -- 9 · edad
+  if p_user is null or not edad_21_vigente(p_user) then
+    return jsonb_build_object('ok', false, 'motivo', 'edad', 'dato', null, 'items', items);
+  end if;
+  -- 9al-7 · el equipo le quitó el alcohol a esta cuenta (o a una fusionada en ella: alcohol_bloqueado sigue a cuenta_que_queda)
+  if alcohol_bloqueado('user', p_user::text) then
+    return jsonb_build_object('ok', false, 'motivo', 'edad', 'dato', jsonb_build_object('pausa', 'cuenta'), 'items', items);
+  end if;
+  -- 10 · modo
+  select coalesce(array_agg(distinct i.alcohol_class), '{}') into clases from jsonb_to_recordset(lin) as a(item bigint, q numeric) join items i on i.id = a.item;
+  if p_modo = 'pickup' then
+    if not nr.pickup then return jsonb_build_object('ok', false, 'motivo', 'modo', 'dato', jsonb_build_object('modo', 'pickup'), 'items', items); end if;
+  elsif p_modo = 'delivery' then
+    if not nr.entrega_equipo or not flag_en_ciudad('alcohol.entrega', b.city_id) or alcohol_quien_lleva(b.id, clases) is null then
+      return jsonb_build_object('ok', false, 'motivo', 'modo', 'dato', jsonb_build_object('modo', 'delivery'), 'items', items);
+    end if;
+  else
+    return jsonb_build_object('ok', false, 'motivo', 'modo', 'dato', jsonb_build_object('modo', p_modo), 'items', items);
+  end if;
+  -- 11 · direccion (a domicilio: la dirección DE ESA PERSONA; su ciudad dice el estado)
+  if p_modo = 'delivery' then
+    select a.geo, a.zip, a.geo_quality, a.state, ci.state as estado_ciudad into d from user_addresses a left join cities ci on ci.id = a.city_id
+     where a.id = p_direccion and a.user_id = p_user and a.removed_at is null;
+    prohibida := case when not found or d.state is null then jsonb_build_object('motivo', 'ubicacion', 'zona', null, 'nombre', null)
+                      else alcohol_direccion_prohibida(d.geo, d.zip, d.state, d.geo_quality) end;
+    -- El estado guardado manda (fuera de PA: fuera_de_pa); si no coincide con el de su ciudad, la dirección no se sabe: ubicacion.
+    if prohibida is null and d.state is distinct from d.estado_ciudad then prohibida := jsonb_build_object('motivo', 'ubicacion', 'zona', null, 'nombre', null); end if;
+    if prohibida is not null then
+      return jsonb_build_object('ok', false, 'motivo', 'direccion', 'dato', prohibida, 'items', items);
+    end if;
+  end if;
+  -- 12 · activo
+  if r.un_pedido_activo and exists (select 1 from operations o where o.user_id = p_user and o.business_id = b.id and o.alcohol and o.status in ('pending', 'confirmed')
+                                       and o.id is distinct from p_excluir) then
+    return jsonb_build_object('ok', false, 'motivo', 'activo', 'dato', null, 'items', items);
+  end if;
+  return jsonb_build_object('ok', true, 'alcohol', true, 'licencia', lic::text, 'regla', r.id::text, 'ml', ml, 'items', items);
+end $$;
 
 -- ════════════════════ (4) La confirmación de una segunda persona ════════════════════
 create table if not exists alcohol_confirmaciones (
