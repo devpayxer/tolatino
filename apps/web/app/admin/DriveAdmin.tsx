@@ -330,6 +330,8 @@ const textoNota = (E2: EF, a: string) => ({ explained: E2("Explicada", "Explaine
 const ESTADO_CARGA = (E2: EF, c: CargaDrive): [string, "action" | "signal" | "neutral" | "danger" | "warn"] => c.estado === "anulada" ? [E2("ANULADA", "VOIDED"), "neutral"]
   : c.estado === "pedida" ? [E2("ANULACIÓN PEDIDA", "VOIDING REQUESTED"), "warn"] : [E2("VIGENTE", "IN EFFECT"), "signal"];
 const fuenteTxt = (E2: EF, f: string) => (f === "api" ? E2("API de DoorDash", "DoorDash API") : f === "simulador" ? E2("Simulador (pruebas)", "Simulator (testing)") : E2("CSV subido por el equipo", "CSV uploaded by the team"));
+const diaCorto = (d: string, en: boolean) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(`${d}T12:00:00Z`)).replace(/\./g, "");
+const rangoCorto = (c: { desde: string; hasta: string }, en: boolean) => (c.desde === c.hasta ? diaCorto(c.desde, en) : `${diaCorto(c.desde, en)} → ${diaCorto(c.hasta, en)}`);
 export const REPORTE_MAX_KB = 512;
 
 export function DriveConciliacion({ ciudades, ciudad, v, dia }: { ciudades: CiudadDrive[]; ciudad: string | null; v: VistaConciliacion; dia: DiaDrive | null }) {
@@ -352,8 +354,8 @@ export function DriveConciliacion({ ciudades, ciudad, v, dia }: { ciudades: Ciud
       hacer: (m) => driveReporteSubir(texto, m) });
   };
   const subir = <input key="f" ref={archivo} type="file" accept=".csv,text/csv" hidden aria-label={E2("Elegir el CSV del reporte de DoorDash", "Choose the DoorDash report CSV")} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void elegido(f); }} />;
-  if (conf) return caja(<PanelBloques key="h" bloques={[{ type: "head", eye: E2("DOORDASH · CONCILIACIÓN", "DOORDASH · RECONCILIATION"), t: x ? CLASE_DIF[x.clase][en ? "en" : "es"] : dia ? diaLargo(dia.dia, en) : "DoorDash", onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />,
-    <ConfirmarMotivo key="c" c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />);
+  // Una hoja de confirmar abierta muestra SOLO su encabezado (el de ReasonConfirm, con su flecha): mismo patrón que Margenes y Devoluciones; sin el del detalle encima.
+  if (conf) return caja(<ConfirmarMotivo key="c" c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />);
 
   // ── Una diferencia ──
   if (dia && x) {
@@ -439,7 +441,7 @@ export function DriveConciliacion({ ciudades, ciudad, v, dia }: { ciudades: Ciud
     { type: "kpis", cols: desk ? "repeat(4,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [
       { k: E2("DIFERENCIAS ABIERTAS", "OPEN DIFFERENCES"), v: String(v.abiertas), s: v.abiertas ? `${dineroDrive(v.abiertasCents)} · ${E2("60 días", "60 days")}` : E2("últimos 60 días: todo cuadra o está explicado", "last 60 days: all matches or is explained"), bg: v.abiertas ? "var(--tl-ink)" : undefined, fg: v.abiertas ? "var(--tl-white)" : undefined },
       { k: E2("ÚLTIMO REPORTE", "LATEST REPORT"), v: v.carga ? cuando(v.carga.cuando, en) : E2("Ninguno", "None"), s: v.carga ? `${fuenteTxt(E2, v.carga.fuente)}${v.carga.quien ? ` · ${v.carga.quien}` : ""}` : E2("sube el CSV del portal", "upload the portal CSV") },
-      { k: E2("CUBRE", "COVERS"), v: v.carga ? `${v.carga.desde.slice(5)} → ${v.carga.hasta.slice(5)}` : "—", s: E2("días del último reporte", "days in the latest report") },
+      { k: E2("CUBRE", "COVERS"), v: v.carga ? rangoCorto(v.carga, en) : "—", s: E2("días del último reporte", "days in the latest report") },
       { k: E2("SEGUNDA FIRMA DESDE", "SECOND SIGNATURE FROM"), v: dineroDrive(v.tope), s: E2("de diferencia", "of difference") },
     ] },
     { type: "note", tone: "info", icon: "info", t: E2("Cada día se compara el libro con el reporte de DoorDash, entrega por entrega: costo, propina, reembolsos y créditos, y que cada entregada tenga su recobro al negocio. Una diferencia abre una alerta de dinero y queda aquí hasta que alguien la explica o la cierra con su motivo.",
@@ -449,11 +451,11 @@ export function DriveConciliacion({ ciudades, ciudad, v, dia }: { ciudades: Ciud
       ? { type: "rows", k: E2("DÍAS", "DAYS"), items: v.dias.map((d): Fila => { const [t2, tn] = ED[d.estado]; return {
         key: `${d.dia}|${d.ciudad}`, icon: d.estado === "open" ? "warning" : d.estado === "cuadra" || d.estado === "closed" ? "check" : "clock", t: `${diaLargo(d.dia, en)} · ${d.nombre}`,
         s: [E2(`${d.libroN} en el libro`, `${d.libroN} in the ledger`), E2(`${d.reporteN} en el reporte`, `${d.reporteN} in the report`), d.diferencias ? E2(`${d.diferencias} ${d.diferencias === 1 ? "diferencia" : "diferencias"} · ${dineroDrive(d.difCents)}`, `${d.diferencias} ${d.diferencias === 1 ? "difference" : "differences"} · ${dineroDrive(d.difCents)}`) : null].filter(Boolean).join(" · "),
-        tag: t2, tone: tn, chev: true, onClick: () => ir({ dia: d.dia, dc: d.ciudad, despues: null }) }; }) }
+        tag: d.estado === "open" ? E2("ABIERTAS", "OPEN") : t2, tone: tn, chev: true, onClick: () => ir({ dia: d.dia, dc: d.ciudad, despues: null }) }; }) }
       : { type: "empty", icon: "dollar", t: E2("Todavía no hay conciliaciones", "No reconciliations yet"), s: E2("El barrido concilia cada día que tuvo entregas de DoorDash, a la hora de la conciliación de Stripe.", "The sweep reconciles every day with DoorDash deliveries, at the Stripe reconciliation hour.") },
     ...(v.mas ? [{ type: "acts" as const, items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => ir({ despues: v.mas }) }] }] : []),
     ...(v.cargas.length ? [{ type: "rows" as const, k: E2("CARGAS DEL REPORTE", "REPORT UPLOADS"), items: v.cargas.map((c): Fila => { const [t2, tn] = ESTADO_CARGA(E2, c); return {
-      key: `carga-${c.id}`, icon: c.fuente === "csv" ? "edit" : "bolt", t: `${fuenteTxt(E2, c.fuente)} · ${c.desde.slice(5)} → ${c.hasta.slice(5)}`,
+      key: `carga-${c.id}`, icon: c.fuente === "csv" ? "edit" : "bolt", t: `${fuenteTxt(E2, c.fuente)} · ${rangoCorto(c, en)}`,
       s: [cuando(c.cuando, en), c.quien, E2(`${c.filas} filas`, `${c.filas} rows`), c.motivo].filter(Boolean).join(" · "), tag: t2, tone: tn, chev: c.puede,
       onClick: c.puede ? () => setConf(anular(c)) : undefined }; }) }] : []),
   ];
