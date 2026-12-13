@@ -631,7 +631,9 @@ async function main() {
     // La auditoría REAL (la misma consulta de lib/admin.ts › auditar): la primera firma vive ahí.
     const auditarReal = async (c, x) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
       [x.actor, x.action, x.targetKind, x.targetId ?? null, x.city ?? null, x.before === undefined ? null : JSON.stringify(x.before), x.after === undefined ? null : JSON.stringify(x.after), x.reason ?? null]);
-    const LIB = cargar('apps/web/lib/drive-liberar.ts', { './db': D, './admin': { auditar: auditarReal }, './drive-despacho': DD, './drive-dinero': DR, './drive-proveedor': DP });
+    // 9dd-10 · «Por firmar»: la cola y su aviso con lib/avisos.ts REAL (la marca, notifications ref drive_firma, se escribe de verdad).
+    const FIR = cargar('apps/web/lib/drive-firmas.ts', { './db': D, './avisos': avisosReal });
+    const LIB = cargar('apps/web/lib/drive-liberar.ts', { './db': D, './admin': { auditar: auditarReal }, './drive-firmas': FIR, './drive-despacho': DD, './drive-dinero': DR, './drive-proveedor': DP });
     const adm2 = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Segunda', 'Dd3') returning id::text`, [await telNuevo()])).id;
     await q(`insert into staff_members (user_id, role, cities) values ($1::uuid, 'finanzas', array[$2]::text[]) on conflict (user_id) do update set status = 'active', role = 'finanzas', cities = excluded.cities`, [adm2, CIU]);
     const MOT = 'DoorDash confirmó por teléfono que no la tiene';
@@ -645,6 +647,9 @@ async function main() {
     };
     const firmasDe = async (id, accion) => (await q1(`select count(*)::int as n from audit_entries where target_kind = 'drive_delivery' and target_id = $1 and action = $2`, [id, accion])).n;
     const cierres = async (id) => (await q(`select closing from drive_closures where delivery_id = $1::bigint`, [id])).map((x) => x.closing);
+    // 9dd-10 · «Por firmar»: la primera firma abre UN caso en Colas (queue_items «firmar») y avisa al equipo de dinero una vez (din_aviso, ref drive_firma), nunca a quien la pidió.
+    const casosFirmar = (id, st = 'open') => q(`select id::text as id, city_id, business_id, status, decision, decided_by::text as por, reason from queue_items where queue = 'firmar' and subject_kind = 'drive_delivery' and subject_id = $1 and status = $2`, [id, st]);
+    const avisadosA = async (qid) => (await q(`select user_id::text as u from notifications where ref_kind = 'drive_firma' and ref_id = $1 and tpl = 'din_aviso'`, [qid])).map((x) => x.u);
     // Aceptada (el 409 de cancelar con Dasher la dejó en soporte) y DoorDash ya no la tiene: su lectura da 404.
     const L1 = await enSoporte('v7a', true, 'cancel_not_allowed');
     SIM.entregasDd.delete(L1.d.ext);
@@ -656,16 +661,25 @@ async function main() {
     ok(!n2.ok && /motivo/i.test(n2.msg.es), 'sin motivo (menos de 10 letras) → no');
     const n3 = await lib(L1.d, adm, admOtra), n3b = await lib(L1.d, admOtra, adm);
     ok(!n3.ok && /segunda firma/.test(n3.msg.es) && !n3b.ok && /permiso/.test(n3b.msg.es) && await firmasDe(L1.d.id, 'drive.soltar_soporte_firma') === 0, 'una firma de OTRA ciudad (Admin de alw) → no, sea la primera o la segunda');
+    ok((await casosFirmar(L1.d.id)).length === 0, '9dd-10 · una firma que no pasó (misma persona, sin motivo, otra ciudad) no abre ningún caso en «Por firmar»');
     const p1 = await lib(L1.d, adm, adm2), p1b = await lib(L1.d, adm, adm2);
     const fp = await fila(L1.d.id);
     ok(p1.ok && p1.estado === 'espera_firma' && p1b.ok && p1b.estado === 'espera_firma' && fp.status === 'created' && fp.soporte && await DD.driveVivo(db, L1.P.op) && await firmasDe(L1.d.id, 'drive.soltar_soporte_firma') === 1,
       `la primera firma (dos veces) solo se anota UNA vez y espera: sigue en soporte y viva (${JSON.stringify(fp)})`);
+    const cF = await casosFirmar(L1.d.id), aF = cF[0] ? await avisadosA(cF[0].id) : [];
+    ok(cF.length === 1 && cF[0].city_id === CIU && cF[0].business_id === L1.B.id, `9dd-10 · la primera firma (dos veces) abre UN caso «firmar» de la entrega, en su ciudad y su negocio (${JSON.stringify(cF)})`);
+    ok(aF.length > 0 && new Set(aF).size === aF.length && aF.includes(adm2) && !aF.includes(adm), `9dd-10 · el aviso llega UNA vez a cada quien del equipo de dinero, a la persona nombrada y NUNCA a quien pidió la firma (${aF.length} avisados)`);
+    ok((await FIR.avisarFirmaPendiente(24, L1.d.id)) === 0 && (await avisadosA(cF[0].id)).length === aF.length, '9dd-10 · volver a pedir el aviso (el barrido) no avisa otra vez: una vez por caso');
+    const tpl = await q1(`select n.title, n.body, n.href from notifications n where n.ref_kind = 'drive_firma' and n.ref_id = $1 and n.user_id = $2::uuid`, [cF[0].id, adm2]);
+    ok(tpl && /Dinero/.test(tpl.title) && /Por firmar/.test(tpl.body) && tpl.href === `/admin/colas?caso=${cF[0].id}`, `9dd-10 · el aviso (din_aviso) dice qué falta y lleva al caso en Colas (${tpl && tpl.title})`);
     const p2 = await lib(L1.d, adm2, adm);
     const fL = await q1(`select status, cancelled_by, cancel_reason, support_at is not null as soporte from drive_deliveries where id = $1::bigint`, [L1.d.id]);
     const audL = await q1(`select actor_id, after, reason from audit_entries where target_kind = 'drive_delivery' and target_id = $1 and action = 'drive.soltar_soporte'`, [L1.d.id]);
     const credito = (await q1(`select count(*)::int as n from drive_ledger where delivery_id = $1::bigint and kind = 'credit'`, [L1.d.id])).n;
     ok(p2.ok && p2.estado === 'liberada' && fL.status === 'cancelled' && fL.cancelled_by === 'doordash' && fL.cancel_reason === 'liberada_soporte' && !fL.soporte && !(await DD.driveVivo(db, L1.P.op)) && nadie(L1.P.num),
       `la segunda firma de OTRA persona libera: «cancelled» por DoorDash, fuera de soporte, driveVivo false y el pedido al panel (${JSON.stringify(fL)})`);
+    const cD = await casosFirmar(L1.d.id, 'decided');
+    ok((await casosFirmar(L1.d.id)).length === 0 && cD.length === 1 && cD[0].decision === 'liberada' && cD[0].por === adm2 && cD[0].reason === MOT, `9dd-10 · la segunda firma decide el caso en la misma transacción que libera: «liberada», por quien firmó y con su motivo (${JSON.stringify(cD)})`);
     ok(JSON.stringify(await cierres(L1.d.id)) === '["doordash_cancel"]' && credito === 1, 'el cierre es el de DoorDash cancela antes de recoger (doordash_cancel, crédito de lo anotado), sin devolución al cliente');
     ok(audL && audL.actor_id === adm2 && audL.after.firmas.includes(adm) && audL.after.firmas.includes(adm2) && audL.reason === MOT && audL.after.primera.motivo === MOT && await ev(L1.P.op, 'drive_liberada') === 1,
       'la auditoría con las dos personas y los dos motivos, y el rastro en el pedido (drive_liberada)');
@@ -678,6 +692,8 @@ async function main() {
     const q1a = await lib(L2.d, adm2, adm), q1b = await lib(L2.d, adm, adm2), fL2 = await fila(L2.d.id);
     ok(q1a.ok && q1a.estado === 'espera_firma' && q1b.ok && q1b.estado === 'liberada' && fL2.status === 'quote_rejected' && !fL2.soporte && await ledger(L2.d.id) === 0 && (await cierres(L2.d.id)).length === 0
       && !(await DD.driveVivo(db, L2.P.op)) && nadie(L2.P.num), `sin aceptar: «quote_rejected», sin libro ni cierre, y el pedido al panel (${JSON.stringify(fL2)})`);
+    const cL2 = await casosFirmar(L2.d.id, 'decided');
+    ok(cL2.length === 1 && cL2[0].decision === 'liberada', '9dd-10 · también la liberada sin aceptar decide su caso');
     // Fuera de soporte → no; DoorDash la muestra viva → no.
     const L3 = await cotizada('v7c');
     const rL3 = await lib(L3.d, adm, adm2);
@@ -700,6 +716,18 @@ async function main() {
     const L7 = await enSoporte('v7g', false, 'sin_respuesta'), L8 = await enSoporte('v7h', false, 'sin_respuesta');
     const rL8 = await lib(L8.d, adm, adm2), rL7 = await lib(L7.d, adm2, adm);
     ok(rL8.ok && rL8.estado === 'espera_firma' && rL7.ok && rL7.estado === 'espera_firma' && (await fila(L7.d.id)).soporte && (await fila(L8.d.id)).soporte, 'la firma de OTRA entrega no libera esta');
+    // El barrido cierra, sin persona, lo que ya no se puede firmar: la entrega que salió de soporte («sin_soporte») y la firma que pasó de 24 h («caducada»).
+    ok((await casosFirmar(L8.d.id)).length === 1 && (await casosFirmar(L7.d.id)).length === 1, '9dd-10 · cada primera firma abrió su caso (una por entrega)');
+    const aq = await avisadosA((await casosFirmar(L7.d.id))[0].id);
+    ok(aq.length > 0 && aq.includes(adm) && !aq.includes(adm2), '9dd-10 · si pide la firma otra persona (adm2), el aviso llega a adm y no a adm2');
+    await q(`update drive_deliveries set support_at = null, support_reason = null where id = $1::bigint`, [L8.d.id]);
+    await enTx(async (c) => { await c.query(`set local session_replication_role = replica`); await c.query(`update audit_entries set at = now() - interval '25 hours' where target_kind = 'drive_delivery' and target_id = $1 and action = 'drive.soltar_soporte_firma'`, [L7.d.id]); });
+    await FIR.barridoFirmasDrive(24);
+    const cF8 = await casosFirmar(L8.d.id, 'decided'), cF7 = await casosFirmar(L7.d.id, 'decided');
+    ok(cF8.length === 1 && cF8[0].decision === 'sin_soporte' && cF8[0].por === null && cF7.length === 1 && cF7[0].decision === 'caducada' && cF7[0].por === null && !(await casosFirmar(L7.d.id)).length && !(await casosFirmar(L8.d.id)).length,
+      `9dd-10 · el barrido cierra sin persona la que salió de soporte («sin_soporte») y la firma vencida («caducada») (${JSON.stringify([cF8, cF7])})`);
+    const rL7b = await lib(L7.d, adm2, adm);
+    ok(rL7b.ok && rL7b.estado === 'espera_firma' && (await casosFirmar(L7.d.id)).length === 1, '9dd-10 · vencida la firma, una firma nueva abre otro caso (el anterior quedó decidido)');
     const L9 = await enSoporte('v7i', true, 'cancel_not_allowed', { u: adm2 });
     const rL9 = await lib(L9.d, adm, adm2);
     ok(!rL9.ok && /cuenta de quien firma/.test(rL9.msg.es) && (await fila(L9.d.id)).soporte, 'quien firma es el cliente del pedido → no');
@@ -739,7 +767,7 @@ async function main() {
     // La marca del panel dentro de la transacción: con «always» y el aviso que se cae después del commit (el proceso muere), el barrido no la manda sola.
     const L14 = await enSoporte('v7n', true, 'cancel_not_allowed', { modo: 'always' });
     await lib(L14.d, adm, adm2);
-    const LIBc = cargar('apps/web/lib/drive-liberar.ts', { './db': D, './admin': { auditar: auditarReal }, './drive-despacho': { ...DD, avisarAlPanel: async () => { throw new Error('el proceso murió'); } }, './drive-dinero': DR, './drive-proveedor': DP });
+    const LIBc = cargar('apps/web/lib/drive-liberar.ts', { './db': D, './admin': { auditar: auditarReal }, './drive-firmas': FIR, './drive-despacho': { ...DD, avisarAlPanel: async () => { throw new Error('el proceso murió'); } }, './drive-dinero': DR, './drive-proveedor': DP });
     const rL14 = await LIBc.liberarSoporteDrive({ entrega: L14.d.id, actorId: adm2, segundaFirmaId: adm, motivo: MOT }).then(() => 'sin error', (e) => e.message);
     const marca = (await q1(`select details ? 'rep_nadie' as m from operations where id = $1::bigint`, [L14.P.op])).m;
     await DD.barridoDrive();

@@ -5,6 +5,7 @@ import { db, tx } from "./db";
 import { motivoDinero } from "./dinero-comun";
 import { avisarAlPanel } from "./drive-despacho";
 import { cerrarDrive } from "./drive-dinero";
+import { FIRMA_HORAS, abrirColaFirma, avisarFirmaPendiente, cerrarColaFirma } from "./drive-firmas";
 import { leerEntregaDrive } from "./drive-proveedor";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 
@@ -29,14 +30,16 @@ import { esSuNegocio, esSuPersona } from "./su-persona";
    · El pedido vuelve al panel del negocio si sigue confirmado, a domicilio y sin repartidor: la marca rep_nadie (la de alPanel, que para el reenvío solo
      a DoorDash del barrido) en la MISMA transacción que libera, y el aviso «Nadie tomó el pedido» (avisarAlPanel) después del commit.
    · Rastro: audit_entries (drive.soltar_soporte_firma de la primera; drive.soltar_soporte de la que libera, con las dos personas y los dos motivos) y operation_events
-     (drive_liberada). Guardián driveLiberarDosFirmas; al revés: alrevesDriveWebhook. Las pantallas no son de aquí. */
+     (drive_liberada). Guardián driveLiberarDosFirmas; al revés: alrevesDriveWebhook. Las pantallas no son de aquí.
+   9dd-10 · «Por firmar»: la primera firma abre su caso en Colas (misma transacción) y, después del commit, avisa al equipo de dinero (din_aviso, una vez, nunca a
+   quien firmó); la segunda lo decide en la misma transacción que libera. Lo demás (la caducidad, el barrido) es de lib/drive-firmas.ts; guardián driveFirmarCola. */
 type Bi = { es: string; en: string };
 type Q = Pick<PoolClient, "query">;
 export type Liberada = { ok: true; estado: "espera_firma" | "liberada" | "ya" } | { ok: false; msg: Bi };
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
 const ID = /^\d{1,18}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MOTIVO_MIN = 10;
-export const FIRMA_HORAS = 24;
+export { FIRMA_HORAS };
 const VIVO = `status not in ('delivered', 'returned', 'cancelled', 'quote_rejected')`;
 const LIBERADA = "liberada_soporte";
 
@@ -107,6 +110,8 @@ export async function liberarSoporteDrive(x: { entrega: string; actorId: string;
         [x.entrega, x.actorId, x.segundaFirmaId, d.soporte, FIRMA_HORAS]);
       if (!ya.rowCount) await auditar(c, { actor: x.actorId, action: "drive.soltar_soporte_firma", targetKind: "drive_delivery", targetId: x.entrega, city: d.ciudad,
         before: { soporte: d.razon, aceptada: d.aceptada }, after: { segunda: x.segundaFirmaId }, reason: motivo });
+      // 9dd-10 · La primera firma entra a la cola «Por firmar» (misma transacción; idempotente). El aviso al equipo, después del commit.
+      await abrirColaFirma(c, { entrega: x.entrega, ciudad: d.ciudad, negocio: d.negocio });
       return { r: "espera", op: d.op, aceptada: d.aceptada, cierra: false };
     }
     const u = d.aceptada
@@ -121,6 +126,8 @@ export async function liberarSoporteDrive(x: { entrega: string; actorId: string;
     // El rastro en el pedido como los demás de Drive (actor 'system'; quién firmó está en la auditoría).
     await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'drive_liberada', 'system', $2::jsonb)`, [d.op, JSON.stringify({
       es: "DoorDash confirmó que no tiene la entrega: el equipo la liberó con dos firmas", en: "DoorDash confirmed it does not have the delivery: the team released it with two signatures" })]);
+    // 9dd-10 · El caso de «Por firmar» se decide en la misma transacción que libera (decision «liberada», con la persona que firmó la segunda y su motivo).
+    await cerrarColaFirma(c, { entrega: x.entrega, actorId: x.actorId, motivo });
     // Al panel EN ESTA transacción (la marca rep_nadie de alPanel): si el proceso muere después del commit, el barrido (paso 4) no lo vuelve a mandar solo a
     // DoorDash. Solo si sigue confirmado, a domicilio y sin repartidor (la que se liberó era su única entrega viva). El aviso, después del commit.
     const pan = (await c.query<{ biz: string; numero: string }>(
@@ -130,7 +137,11 @@ export async function liberarSoporteDrive(x: { entrega: string; actorId: string;
     return { r: "liberada", op: d.op, aceptada: d.aceptada, cierra: true, panel: pan };
   });
   if (r.r === "no") return { ok: false, msg: r.msg };
-  if (r.r === "espera") return { ok: true, estado: "espera_firma" };
+  if (r.r === "espera") {
+    // 9dd-10 · El aviso al equipo de dinero (una vez por caso, nunca a quien firmó): si falla o no había a quién, el barrido lo vuelve a intentar.
+    await avisarFirmaPendiente(FIRMA_HORAS, x.entrega).catch(() => undefined);
+    return { ok: true, estado: "espera_firma" };
+  }
   if (r.panel) await avisarAlPanel(r.panel.biz, r.panel.numero);
   // El cierre (y otra vez en «ya»: si el paso anterior se cortó, se completa; cerrarDrive no hace nada dos veces). Si falla, queda el rastro en el pedido
   // (drive_liberada_sin_cierre) y lo termina el barrido («terminadas sin cierre»: la fila ya no está en soporte).

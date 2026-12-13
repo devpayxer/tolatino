@@ -408,7 +408,8 @@
    "anfNot",
    "pat003",
    "pednull",
-   "rsvpanel"
+   "rsvpanel",
+   "col9dd10"
   ]
  ],
  "seg": {
@@ -792,6 +793,7 @@
   "sub-formatos": 16,
   "tarAK": 63,
   "vid001": 14,
-  "din9dd9": 75
+  "din9dd9": 75,
+  "col9dd10": 60
  }
 }
