@@ -10,15 +10,19 @@
 -- (1) age_attestations (solo inserción): la declaración de 21+ de la persona, con su contexto (checkout · cuenta), la versión del texto que aceptó y, cuando
 --     hay pedido, su operación (se pone una sola vez, de vacía a la operación de la MISMA persona). La escribe solo alcohol_edad_declarar (exige quién pide,
 --     la espera tras un «menor» y el tope del día, todo en Configuración). edad_21_vigente(persona): hay un «ok» dentro de alcohol_edad_recordar_dias y
---     ningún «menor» igual o más reciente.
+--     ningún «menor» posterior (por id: se escriben en fila, tras el candado por persona).
 -- (2) alcohol_id_checks (solo inserción): la constancia de que quien entrega (repartidor del negocio, en la puerta) o el equipo (en el mostrador) revisó la
 --     identificación en la mano, con su resultado. La escribe solo alcohol_id_registrar (exige quién pide; repartidor = el asignado a ESE pedido, en camino;
---     equipo = dueño o miembro activo, pedido para recoger; nunca la persona del pedido; tope de intentos por pedido). La base repite que «ok» exige los
---     cinco sí y que cada resultado negativo dice qué falló. alcohol_revision_ok(op, quien) = la última «ok» (lo que exigirán el paso «Entregado» y «Lo
---     recogió», 9al-6/9al-7); alcohol_revision_de(op) = lo que ve quien pide (la persona y el negocio, sin la ubicación; el equipo y el sistema, todo).
+--     equipo = dueño o miembro activo, pedido para recoger y listo; nunca la persona del pedido; tope de intentos por pedido). La base repite que «ok»
+--     exige los cinco sí y que cada resultado negativo dice qué falló. Un «no» se registra SIEMPRE (también después de un «ok»: lo deja sin valor) y tras
+--     «menor», «tomado» o «no_coincide» el pedido ya no admite «ok» (vuelve a la tienda, plan §4.4). alcohol_revision_ok(op, quien) = la última «ok» sin
+--     ningún «no» posterior, de nadie (lo que exigirán «Entregado» y «Lo recogió», 9al-6/9al-7); alcohol_revision_de(op) = lo que ve quien pide (la persona
+--     del pedido, sin la ubicación ni quién revisó; quien revisó y el negocio, sin la ubicación; el equipo y el sistema, todo).
 -- (3) operations.alcohol: el pedido lleva alcohol (lo pone la venta, 9al-5). Una vez verdadero no se quita (un pedido con alcohol no deja de pedir la ID).
+--     customer_user_id = la persona del pedido (copiada del pedido por el disparador): el archivo de «Tus datos» de quien pidió trae sus revisiones; el de
+--     quien revisó no (by_user_id no exporta, como delivery_proofs.actor_id).
 -- (4) RLS forzada en las dos tablas (packages/db/rls.json): age_attestations, «persona»; alcohol_id_checks, «sistema» (la persona y el negocio leen por
---     alcohol_revision_de, que filtra y quita la ubicación).
+--     alcohol_revision_de, que filtra y quita la ubicación). Las dos se escriben SOLO por sus funciones: la app no tiene insert, update ni delete en ellas.
 -- (5) Configuración: alcohol_edad_recordar_dias (180), alcohol_edad_espera_horas (24), alcohol_edad_intentos_dia (5), alcohol_id_intentos (5).
 --
 -- compatible: dos tablas, cuatro claves y una columna nuevas (con su valor de fábrica, false); la app anterior no las usa. El disparador de operations solo
@@ -80,9 +84,14 @@ begin
   if not (acceso_es_dueno() or coalesce(current_setting('tl.alc_edad', true), '') = '1') then
     raise exception 'alcohol: la declaración de edad se escribe solo con alcohol_edad_declarar / only through alcohol_edad_declarar' using errcode = '42501';
   end if;
-  new.declared_at := now(); new.min_age := 21;
-  if new.operation_id is not null and not exists (select 1 from operations o where o.id = new.operation_id and o.user_id = new.user_id) then
-    raise exception 'alcohol: la declaración es de la persona del pedido / the statement belongs to the person who ordered' using errcode = 'check_violation';
+  -- La hora del reloj (no la del inicio de la transacción): se escribe tras el candado por persona, así el orden del id y el de la hora coinciden.
+  new.declared_at := clock_timestamp(); new.min_age := 21;
+  if new.operation_id is not null then
+    -- La ciudad, la del pedido (de la MISMA persona).
+    select o.city_id into new.city_id from operations o where o.id = new.operation_id and o.user_id = new.user_id;
+    if not found then
+      raise exception 'alcohol: la declaración es de la persona del pedido / the statement belongs to the person who ordered' using errcode = 'check_violation';
+    end if;
   end if;
   return new;
 end $$;
@@ -104,25 +113,29 @@ create trigger age_attestations_inmutable before update or delete on age_attesta
 drop trigger if exists age_attestations_sin_vaciar on age_attestations;
 create trigger age_attestations_sin_vaciar before truncate on age_attestations for each statement execute function alcohol_solo_insercion();
 
--- La vigente: un «ok» dentro del plazo y ningún «menor» igual o más reciente.
+-- La vigente: un «ok» dentro del plazo y ningún «menor» posterior (por id).
 create or replace function edad_21_vigente(p_user uuid) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
   select exists (
     select 1 from age_attestations a
      where a.user_id = p_user and a.result = 'ok'
        and a.declared_at > now() - make_interval(days => cfg_int('alcohol_edad_recordar_dias'))
-       and not exists (select 1 from age_attestations m where m.user_id = p_user and m.result = 'menor' and m.declared_at >= a.declared_at))
+       and not exists (select 1 from age_attestations m where m.user_id = p_user and m.result = 'menor' and m.id > a.id))
 $$;
 
--- Declarar: exige quién pide (la persona o el sistema), la espera tras un «menor» y el tope del día; inserta el resultado. La fecha NUNCA llega aquí.
+-- Declarar: exige que la pida la MISMA persona (ni el equipo ni el sistema declaran por nadie; el dueño, en pruebas), la espera tras un «menor» y el tope
+-- del día; inserta el resultado. La fecha NUNCA llega aquí.
 create or replace function alcohol_edad_declarar(p_user uuid, p_city text, p_result text, p_context text, p_terms text, p_op bigint) returns jsonb
   language plpgsql security definer set search_path = public, pg_temp as $$
 declare ult age_attestations; n integer; nid bigint;
 begin
   perform acceso_exigir_persona(p_user, 'alcohol_edad_declarar');
+  if not (acceso_es_dueno() or (p_user is not null and acceso_usuario() is not distinct from p_user)) then
+    raise exception 'alcohol: la edad la declara solo la persona / only the person states their age' using errcode = '42501';
+  end if;
   if p_result not in ('ok', 'menor') then raise exception 'alcohol: resultado inválido (%)', p_result; end if;
   if not exists (select 1 from cities c where c.id = p_city) then raise exception 'alcohol: ciudad inválida'; end if;
   perform pg_advisory_xact_lock(hashtextextended('alcohol_edad:' || p_user::text, 0));
-  select * into ult from age_attestations a where a.user_id = p_user and a.result = 'menor' order by a.declared_at desc limit 1;
+  select * into ult from age_attestations a where a.user_id = p_user and a.result = 'menor' order by a.id desc limit 1;
   if ult.id is not null and ult.declared_at > now() - make_interval(hours => cfg_int('alcohol_edad_espera_horas')) then
     return jsonb_build_object('ok', false, 'motivo', 'espera', 'hasta', ult.declared_at + make_interval(hours => cfg_int('alcohol_edad_espera_horas')));
   end if;
@@ -146,6 +159,8 @@ create table if not exists alcohol_id_checks (
   where_at      text not null check (where_at in ('puerta', 'mostrador', 'mesa')),
   by_kind       text not null check (by_kind in ('repartidor', 'equipo', 'drive', 'uber')),
   by_user_id    uuid references users (id),
+  -- La persona del pedido (la pone el disparador desde operations.user_id; nunca se escribe a mano): por ella sale en «Tus datos» de quien pidió.
+  customer_user_id uuid not null references users (id),
   ext_ref       text check (ext_ref ~ '^[A-Za-z0-9_-]{3,80}$'),
   result        text not null check (result in ('ok', 'sin_id', 'menor', 'id_vencida', 'no_coincide', 'tomado', 'se_nego', 'no_esta')),
   id_kind       text check (id_kind in ('licencia', 'id_estatal', 'pasaporte', 'militar', 'otro')),
@@ -172,6 +187,7 @@ create index if not exists alcohol_id_checks_op on alcohol_id_checks (operation_
 create index if not exists alcohol_id_checks_ciudad on alcohol_id_checks (city_id, checked_at desc);
 create index if not exists alcohol_id_checks_quien on alcohol_id_checks (by_user_id, checked_at desc) where by_user_id is not null;
 create index if not exists alcohol_id_checks_negocio on alcohol_id_checks (business_id, checked_at desc);
+create index if not exists alcohol_id_checks_cliente on alcohol_id_checks (customer_user_id, checked_at desc);
 
 -- Solo por alcohol_id_registrar (o el dueño). La ciudad y el negocio salen del pedido, que tiene que llevar alcohol; la hora la pone la base.
 create or replace function alcohol_id_checks_antes() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
@@ -185,7 +201,7 @@ begin
   if new.by_user_id is not null and new.by_user_id = o.user_id then
     raise exception 'alcohol: nadie revisa la identificación de su propio pedido / nobody checks the ID on their own order' using errcode = 'check_violation';
   end if;
-  new.city_id := o.city_id; new.business_id := o.business_id; new.checked_at := now();
+  new.city_id := o.city_id; new.business_id := o.business_id; new.customer_user_id := o.user_id; new.checked_at := now();
   return new;
 end $$;
 drop trigger if exists alcohol_id_checks_antes on alcohol_id_checks;
@@ -195,14 +211,18 @@ create trigger alcohol_id_checks_inmutable before update or delete on alcohol_id
 drop trigger if exists alcohol_id_checks_sin_vaciar on alcohol_id_checks;
 create trigger alcohol_id_checks_sin_vaciar before truncate on alcohol_id_checks for each statement execute function alcohol_solo_insercion();
 
--- Registrar: exige quién pide (la persona que revisa, o el sistema); comprueba que ESA persona puede revisar ESE pedido y el tope de intentos.
--- Una «ok» que ya hizo la misma persona se devuelve tal cual (doble toque, sin señal). Los sí/no los calcula el servidor; las fechas no llegan.
+-- Registrar: exige que la pida la MISMA persona que revisa (ni el equipo ni el sistema registran por nadie); comprueba que ESA persona puede revisar ESE
+-- pedido y el tope de intentos. Un «no» se inserta siempre (deja sin valor cualquier «ok» anterior); un «ok» repetido de la misma persona, sin «no» en
+-- medio, se devuelve tal cual (doble toque); tras «menor», «tomado» o «no_coincide» no hay «ok». Los sí/no los calcula el servidor; las fechas no llegan.
 create or replace function alcohol_id_registrar(p_op bigint, p_by uuid, p_kind text, p_where text, p_result text, p_id_kind text, p_id_state text,
     p_exp boolean, p_age boolean, p_name boolean, p_photo boolean, p_sober boolean, p_lng double precision, p_lat double precision) returns jsonb
   language plpgsql security definer set search_path = public, pg_temp as $$
-declare o record; ya bigint; n integer; nid bigint;
+declare o record; ult record; n integer; nid bigint;
 begin
   perform acceso_exigir_persona(p_by, 'alcohol_id_registrar');
+  if not (acceso_es_dueno() or (p_by is not null and acceso_usuario() is not distinct from p_by)) then
+    raise exception 'alcohol_id: la revisión la registra solo quien la hizo' using errcode = '42501';
+  end if;
   select op.id, op.user_id, op.city_id, op.business_id, op.status, op.stage, op.mode, op.driver_id, op.alcohol into o from operations op where op.id = p_op for update;
   if o.id is null then raise exception 'alcohol_id: el pedido no existe'; end if;
   if not o.alcohol then raise exception 'alcohol_id: el pedido no lleva alcohol'; end if;
@@ -215,6 +235,7 @@ begin
     if o.stage is distinct from 'on_the_way' then raise exception 'alcohol_id: el pedido todavía no va en camino'; end if;
   elsif p_kind = 'equipo' then
     if p_where <> 'mostrador' or o.mode is distinct from 'pickup' then raise exception 'alcohol_id: el negocio revisa en el mostrador de un pedido para recoger'; end if;
+    if o.stage is distinct from 'ready' then raise exception 'alcohol_id: el pedido todavía no está listo'; end if;
     if not (exists (select 1 from businesses b where b.id = o.business_id and b.owner_user_id = p_by)
             or exists (select 1 from business_members m where m.business_id = o.business_id and m.user_id = p_by and m.status = 'active')) then
       raise exception 'alcohol_id: esta persona no es del negocio';
@@ -222,10 +243,19 @@ begin
   else
     raise exception 'alcohol_id: quien revisa no es válido (%)', p_kind;
   end if;
-  select c.id into ya from alcohol_id_checks c where c.operation_id = p_op and c.by_user_id = p_by and c.result = 'ok' order by c.id desc limit 1;
-  if ya is not null then return jsonb_build_object('ok', true, 'id', ya, 'resultado', 'ok', 'repetida', true); end if;
+  -- En fila por pedido (el for update de arriba): el id dice el orden.
+  select c.id, c.result, c.by_user_id into ult from alcohol_id_checks c where c.operation_id = p_op order by c.id desc limit 1;
+  if p_result = 'ok' then
+    if exists (select 1 from alcohol_id_checks c where c.operation_id = p_op and c.result in ('menor', 'tomado', 'no_coincide')) then
+      return jsonb_build_object('ok', false, 'motivo', 'cerrado');
+    end if;
+    if ult.result = 'ok' and ult.by_user_id = p_by then return jsonb_build_object('ok', true, 'id', ult.id, 'resultado', 'ok', 'repetida', true); end if;
+  end if;
   select count(*) into n from alcohol_id_checks c where c.operation_id = p_op;
-  if n >= cfg_int('alcohol_id_intentos') then return jsonb_build_object('ok', false, 'motivo', 'intentos'); end if;
+  -- Pasado el tope, ya no entra nada… salvo el «no» que deja sin valor un «ok» (un «no» nunca se pierde).
+  if n >= cfg_int('alcohol_id_intentos') and (p_result = 'ok' or ult.result is distinct from 'ok') then
+    return jsonb_build_object('ok', false, 'motivo', 'intentos');
+  end if;
   perform set_config('tl.alc_id', '1', true);
   insert into alcohol_id_checks (operation_id, city_id, business_id, where_at, by_kind, by_user_id, result, id_kind, id_state, id_expiry_ok, age_ok, name_ok, photo_ok, sober_ok, geo)
     values (p_op, o.city_id, o.business_id, p_where, p_kind, p_by, p_result, p_id_kind, p_id_state, p_exp, p_age, p_name, p_photo, p_sober,
@@ -235,17 +265,21 @@ begin
   return jsonb_build_object('ok', true, 'id', nid, 'resultado', p_result, 'repetida', false);
 end $$;
 
--- La última «ok» de un pedido (de esa persona, si se dice): lo que exigen «Entregado» y «Lo recogió».
+-- La última «ok» de un pedido (de esa persona, si se dice) sin ningún «no» posterior de nadie: lo que exigen «Entregado» y «Lo recogió».
 create or replace function alcohol_revision_ok(p_op bigint, p_by uuid) returns bigint language sql stable security definer set search_path = public, pg_temp as $$
-  select c.id from alcohol_id_checks c where c.operation_id = p_op and c.result = 'ok' and (p_by is null or c.by_user_id = p_by) order by c.id desc limit 1
+  select c.id from alcohol_id_checks c
+   where c.operation_id = p_op and c.result = 'ok' and (p_by is null or c.by_user_id = p_by)
+     and not exists (select 1 from alcohol_id_checks x where x.operation_id = p_op and x.result <> 'ok' and x.id > c.id)
+   order by c.id desc limit 1
 $$;
 
--- Lo que ve quien pide: la persona del pedido o quien revisó (lo suyo) y el negocio (sus pedidos), sin la ubicación; el equipo y el sistema, todo.
--- Sin declaración, nada (falla cerrada).
+-- Lo que ve quien pide: la persona del pedido (sin la ubicación ni quién revisó), quien revisó (lo suyo) y el negocio (sus pedidos), sin la ubicación;
+-- el equipo y el sistema, todo. Sin declaración, nada (falla cerrada).
 create or replace function alcohol_revision_de(p_op bigint) returns table (id bigint, result text, where_at text, by_kind text, by_user_id uuid, id_kind text,
     id_expiry_ok boolean, age_ok boolean, name_ok boolean, photo_ok boolean, sober_ok boolean, checked_at timestamptz, lat double precision, lng double precision)
   language sql stable security definer set search_path = public, pg_temp as $$
-  select c.id, c.result, c.where_at, c.by_kind, c.by_user_id, c.id_kind, c.id_expiry_ok, c.age_ok, c.name_ok, c.photo_ok, c.sober_ok, c.checked_at,
+  select c.id, c.result, c.where_at, c.by_kind,
+         case when acceso_ve_todo() or o.business_id = acceso_negocio() or c.by_user_id = acceso_usuario() then c.by_user_id end, c.id_kind, c.id_expiry_ok, c.age_ok, c.name_ok, c.photo_ok, c.sober_ok, c.checked_at,
          case when acceso_ve_todo() then st_y(c.geo::geometry) end, case when acceso_ve_todo() then st_x(c.geo::geometry) end
     from alcohol_id_checks c join operations o on o.id = c.operation_id
    where c.operation_id = p_op
@@ -274,6 +308,9 @@ revoke execute on function edad_21_vigente(uuid), alcohol_edad_declarar(uuid, te
 grant execute on function edad_21_vigente(uuid), alcohol_edad_declarar(uuid, text, text, text, text, bigint),
   alcohol_id_registrar(bigint, uuid, text, text, text, text, text, boolean, boolean, boolean, boolean, boolean, double precision, double precision),
   alcohol_revision_ok(bigint, uuid), alcohol_revision_de(bigint) to tolatino_app;
+
+-- Las dos tablas se escriben solo por sus funciones (corren como el dueño): la app no inserta, ni cambia, ni borra.
+revoke insert, update, delete on age_attestations, alcohol_id_checks from tolatino_app;
 
 select tolatino_privilegios();
 

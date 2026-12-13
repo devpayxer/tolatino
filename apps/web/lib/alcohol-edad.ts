@@ -21,7 +21,8 @@ export const DECLARACION_EDAD = {
 
 export type ContextoEdad = "checkout" | "cuenta";
 export type ResEdad =
-  | { ok: true; resultado: "ok" | "menor"; vigente: boolean; msg: Bi | null }
+  /* despuesDeMenor: esta cuenta ya declaró antes menos de 21 (pasada la espera). Quien llama decide qué hacer (9al-5: revisión del equipo, §4.2). */
+  | { ok: true; resultado: "ok" | "menor"; vigente: boolean; despuesDeMenor: boolean; msg: Bi | null }
   | { ok: false; motivo: "fecha" | "ciudad" | "espera" | "intentos" | "error"; msg: Bi };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -41,13 +42,14 @@ const bisiesto = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
 const diasDelMes = (y: number, m: number) => [31, bisiesto(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1] ?? 0;
 const clave = (x: Dia) => x.y * 10000 + x.m * 100 + x.d;
 
-/* Una fecha del calendario: «AAAA-MM-DD» (el campo de fecha) o «MM/DD/AAAA» (como se escribe en EE. UU.). Nada más; un día que no existe, null. */
+/* Una fecha del calendario, solo «AAAA-MM-DD» (la pantalla convierte lo que se teclea, p. ej. MM/DD/AAAA, antes de enviarla: una sola forma en el
+   servidor, sin ambigüedad de día y mes). Nada más; un día que no existe, null. */
 export function leerDia(x: unknown): Dia | null {
-  if (typeof x !== "string" || x.length > 10) return null;
-  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(x), us = iso ? null : /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(x);
-  if (!iso && !us) return null;
+  if (typeof x !== "string" || x.length !== 10) return null;
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(x);
+  if (!iso) return null;
   const n = (s: string | undefined) => Number(s ?? "NaN");
-  const y = iso ? n(iso[1]) : n(us?.[3]), mes = iso ? n(iso[2]) : n(us?.[1]), d = iso ? n(iso[3]) : n(us?.[2]);
+  const y = n(iso[1]), mes = n(iso[2]), d = n(iso[3]);
   if (!Number.isInteger(y) || !Number.isInteger(mes) || !Number.isInteger(d)) return null;
   if (y < 1900 || y > 2999 || mes < 1 || mes > 12 || d < 1 || d > diasDelMes(y, mes)) return null;
   return { y, m: mes, d };
@@ -74,7 +76,10 @@ export async function declararEdad(userId: string, fecha: unknown, contexto: Con
   if (!nac) return { ok: false, motivo: "fecha", msg: TEXTO.fecha };
   try {
     return await txAcceso({ usuario: userId }, async (c) => {
-      const ciudad = opciones.ciudad ?? (await c.query<{ ciudad: string | null }>(`select home_city_id as ciudad from users where id = $1::uuid`, [userId])).rows[0]?.ciudad ?? null;
+      // La ciudad del día: la del pedido cuando lo hay (de esta persona; si no es suyo, error); si no, la elegida o la de su cuenta.
+      const ciudad = opciones.operacion != null
+        ? (await c.query<{ ciudad: string | null }>(`select o.city_id as ciudad from operations o where o.id = $1::bigint and o.user_id = $2::uuid`, [opciones.operacion, userId])).rows[0]?.ciudad ?? null
+        : opciones.ciudad ?? (await c.query<{ ciudad: string | null }>(`select home_city_id as ciudad from users where id = $1::uuid`, [userId])).rows[0]?.ciudad ?? null;
       if (!ciudad) return { ok: false as const, motivo: "ciudad" as const, msg: TEXTO.ciudad };
       const hoyTxt = (await c.query<{ hoy: string | null }>(`select hoy_en_ciudad(c.id)::text as hoy from cities c where c.id = $1`, [ciudad])).rows[0]?.hoy ?? null;
       const hoy = hoyTxt ? diaDeTexto(hoyTxt) : null;
@@ -82,12 +87,12 @@ export async function declararEdad(userId: string, fecha: unknown, contexto: Con
       // Una fecha de nacimiento en el futuro no es una fecha: se pide otra vez (no cuenta como «menor»).
       if (clave(nac) > clave(hoy)) return { ok: false as const, motivo: "fecha" as const, msg: TEXTO.fecha };
       const resultado = cumple21(nac, hoy) ? "ok" as const : "menor" as const;
-      const r = (await c.query<{ r: { ok: boolean; motivo?: string; resultado?: string } }>(
+      const r = (await c.query<{ r: { ok: boolean; motivo?: string; resultado?: string; despues_de_menor?: boolean } }>(
         `select alcohol_edad_declarar($1::uuid, $2, $3, $4, $5, $6::bigint) as r`,
         [userId, ciudad, resultado, contexto, DECLARACION_EDAD.version, opciones.operacion ?? null])).rows[0]?.r;
       if (!r?.ok) return r?.motivo === "espera" ? { ok: false as const, motivo: "espera" as const, msg: TEXTO.espera }
         : r?.motivo === "intentos" ? { ok: false as const, motivo: "intentos" as const, msg: TEXTO.intentos } : { ok: false as const, motivo: "error" as const, msg: TEXTO.error };
-      return { ok: true as const, resultado, vigente: resultado === "ok", msg: resultado === "menor" ? TEXTO.menor : null };
+      return { ok: true as const, resultado, vigente: resultado === "ok", despuesDeMenor: r.despues_de_menor === true, msg: resultado === "menor" ? TEXTO.menor : null };
     });
   } catch {
     // Texto fijo: el error de la base no se muestra ni se anota aquí (no lleva la fecha, pero lo que se muestra es siempre lo mismo).
@@ -95,7 +100,7 @@ export async function declararEdad(userId: string, fecha: unknown, contexto: Con
   }
 }
 
-/* ¿Tiene esta persona una declaración de 21+ vigente? (un «ok» dentro de alcohol_edad_recordar_dias y ningún «menor» igual o más reciente). */
+/* ¿Tiene esta persona una declaración de 21+ vigente? (un «ok» dentro de alcohol_edad_recordar_dias y ningún «menor» posterior). */
 export async function edad21Vigente(userId: string): Promise<boolean> {
   if (!UUID.test(userId)) return false;
   const r = await qAcceso<{ v: boolean }>({ usuario: userId }, `select edad_21_vigente($1::uuid) as v`, [userId]);
