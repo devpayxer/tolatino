@@ -7,7 +7,7 @@ import { vibrar } from "@/lib/nativo/haptica";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { DropPref, MenuPublico } from "@/lib/pedir";
 import { calc, carritoGuardado, entrega, EnvioGratis, guardarCarrito, guardarModo, limpiar, modoDe, modoGuardado, Modos, type Linea, type Modo } from "../MenuCliente";
 import { cuponPago, enviarPedido } from "../acciones-pedido";
@@ -65,7 +65,12 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
   // 9k · 3-D Secure: si el banco pide confirmar, la hoja lo completa y el pedido se vuelve a enviar con la misma clave.
   const V = useVerificacion(es, pago?.modo, pago?.pk);
   const conTarjeta = !!pago && payK === "card";
-  const clave = useMemo(() => (uuid()), []);
+  // 9dd-10 · La clave del intento va con el monto que se mandó: el reintento de la hoja del banco (V.pide) manda la MISMA clave y el mismo monto; si el
+  // total cambió (el servidor dijo que el precio cambió y la persona ve el nuevo), sale una clave NUEVA y se manda la anterior para que el servidor suelte
+  // la verificación que quedó retenida con el monto viejo (pedir.ts › soltarVerificacionVieja). Con la misma clave y otro monto, Stripe contesta
+  // idempotency_error y lo retenido queda hasta caducar. Guardián claveNuevaConOtroMonto.
+  const intento = useRef<{ clave: string; total: number | null }>({ clave: "", total: null });
+  if (!intento.current.clave) intento.current.clave = uuid();
   // 9dd-7 · ¿Este pedido iría por la regla de DoorDash Drive? Lo dice el servidor (apagado de fábrica: null y la pantalla queda como siempre). Solo con delivery
   // y tarjeta; el cargo de entrega que se muestra es el que el servidor cobraría, venga quien venga a llevarlo.
   const kDrive = `${modo}|${conTarjeta}|${dir?.id ?? ""}|${m.negocio.id}|${modo === "delivery" ? calc(m, cart ?? []).sub : 0}|${(cart ?? []).map((l) => l.id).join(",")}|${vueltaDD}`;
@@ -156,9 +161,13 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
     if (OD && !avisosDD) { setError({ msg: E2("Marca que aceptas los avisos de DoorDash para seguir.", "Check that you accept DoorDash's messages to continue."), menu: false }); document.querySelector("[data-avisos-drive]")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
     if (conTarjeta && !tarjeta) { setHoja(true); return; }
     setEnviando(true); setError(null);
+    let anterior: string | undefined;
+    if (intento.current.total !== null && intento.current.total !== total) { anterior = intento.current.clave; intento.current = { clave: uuid(), total }; }
+    else intento.current.total = total;
+    const clave = intento.current.clave;
     try {
       const r = await enviarPedido({
-        negocio: biz, cuando, clave, modo, lineas: lines.map((l) => ({ item: l.id, ch: l.ch, k: l.k, q: l.q, nota: l.nt })),
+        negocio: biz, cuando, clave, modo, ...(anterior ? { anterior } : {}), visto: { envio: dl ? envioC : 0, propina: tipC, total }, lineas: lines.map((l) => ({ item: l.id, ch: l.ch, k: l.k, q: l.q, nota: l.nt })),
         pago: conTarjeta && tarjeta ? { tipo: "tarjeta", pm: tarjeta.pm } : { tipo: "efectivo" }, ...(cup ? { cupon: cup.code } : {}), regla: m.cargos.regla,
         ...(dl ? { reglaEntrega: OD?.clave ?? null, ...(OD ? { avisosDrive: avisosDD } : {}) } : {}),
         ...(dl ? { direccion: dir?.id, propina: tipOn ? { k: tip, monto: tipC } : undefined, entrega: { drop, at, note: nota.trim(), guardar } } : {}),

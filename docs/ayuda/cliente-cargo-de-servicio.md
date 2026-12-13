@@ -1,6 +1,6 @@
 # Cargo de servicio y pedido pequeño · Service fee and small order fee
 
-_Pantallas: Finalizar pedido (`/n/{negocio}/pagar`), el pedido del mercado (`/n/{negocio}/mercado`), Tu pedido (`/pedido/{número}`), el pedido del mercado (`/mercado/{número}`) y el recibo por correo. Teléfono y escritorio. Versión: 11 dic 2026. Audiencia: vecino. Tema: pedidos._
+_Pantallas: Finalizar pedido (`/n/{negocio}/pagar`), el pedido del mercado (`/n/{negocio}/mercado`), Tu pedido (`/pedido/{número}`), el pedido del mercado (`/mercado/{número}`) y el recibo por correo. Teléfono y escritorio. Versión: 13 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - Cuando pides comida o al mercado y **pagas con tarjeta en la app**, el total lleva un **cargo de servicio** de To'Latino: el **8 %** de lo que pagas por la comida o la compra, como mínimo **$0.99** y como máximo **$4.99**.
@@ -22,6 +22,9 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`), el pedido del mercado (`/n/
 
 ## Qué pasa en cada caso
 - **To'Latino cambia los montos mientras pides:** no se envía un total que no viste. Te pedimos revisar el total y volver a enviar.
+- **El precio cambió mientras pedías** (el precio de un plato, el envío o la propina no son los que tenías en pantalla): no se envía ni se retiene nada. Sale «**El precio cambió: ahora son $X. Revisa el total antes de enviar.**», la pantalla trae el total nuevo y tú decides si lo envías. Nunca se cobra un monto que no viste.
+- **Tu banco pidió confirmar (3-D Secure) y después cambió el total:** lo que el banco había apartado con el monto viejo se suelta en ese momento, y el pedido nuevo se aparta con el monto nuevo. No quedan dos retenciones en tu tarjeta.
+- **Ya enviado, el precio no cambia:** lo que pagaste (subtotal, envío, propina, descuento e impuesto) queda fijo con tu pedido; si algo se devuelve, sale como devolución aparte.
 - **El negocio declina o el pedido se cancela y se devuelve todo:** se devuelve también el cargo de servicio y el de pedido pequeño.
 - **Devolución de una parte:** el cargo de servicio se devuelve en la misma proporción que el pedido (si se te devuelve la mitad, vuelve la mitad del cargo).
 - **Mercado con productos por peso:** el cargo se fija al pedir, con el subtotal estimado; el peso real no lo cambia. Si al final el negocio no tiene nada de lo que pediste, no se cobra.
@@ -54,6 +57,9 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`), el pedido del mercado (`/n/
 
 ### What happens in each case
 - **To'Latino changes the amounts while you order:** a total you didn't see is never sent. We ask you to check the total and send again.
+- **The price changed while you were ordering** (a dish's price, the delivery fee or the tip are not what you had on screen): nothing is sent or held. You see "**The price changed: it is now $X. Check the total before you place the order.**", the screen brings the new total and you decide whether to send it. An amount you didn't see is never charged.
+- **Your bank asked you to confirm (3-D Secure) and then the total changed:** what the bank had held for the old amount is released right then, and the new order is held for the new amount. Two holds never stay on your card.
+- **Once sent, the price doesn't change:** what you paid (subtotal, delivery, tip, discount and tax) stays fixed with your order; if something is refunded, it shows as a separate refund.
 - **The business declines or the order is cancelled and fully refunded:** the service fee and the small order fee are refunded too.
 - **Partial refund:** the service fee is refunded in the same proportion as the order (if half is refunded, half the fee comes back).
 - **Market with items by weight:** the fee is set when you order, on the estimated subtotal; the real weight does not change it. If in the end the business has nothing you asked for, it is not charged.

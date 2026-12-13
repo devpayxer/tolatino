@@ -11,6 +11,8 @@ import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { centesimasDeTexto } from "@/lib/margenes-calculo";
 import { anularMargen, nuevoMargen, simularMargen, type EjemploMargen, type ValoresMargen } from "@/lib/margenes";
+import { avisarCambiosDeComision } from "@/lib/comision-aviso";
+import { after } from "next/server";
 
 async function negocioMio(s: Staff, negocio: string) {
   const r = (await db().query<{ city: string }>(`select city_id as city from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[]))`, [String(negocio ?? ""), s.cities])).rows[0];
@@ -69,11 +71,14 @@ export async function comisionProgramar(kind: string, pct: string, motivo: strin
   if (m.length < 3) return { ok: false, mensaje: E2("Escribe el motivo: queda en la auditoría.", "Write the reason: it goes in the audit log.") };
   if (bp === null || bp > 3000) return { ok: false, mensaje: E2("La comisión va de 0 a 30 %, con dos decimales como mucho (por ejemplo 10 o 9.5).", "The fee ranges from 0 to 30 %, with at most two decimals (for example 10 or 9.5).") };
   const p = bp / 100;
-  await tx(async (c) => {
+  const id = await tx(async (c) => {
     const actual = (await c.query<{ fixed_cents: number; rate_bp: number }>(`select fixed_cents, rate_bp from fee_rules where kind = $1 and effective_from <= now() order by effective_from desc, id desc limit 1`, [kind])).rows[0];
-    await c.query(`insert into fee_rules (kind, rate_bp, fixed_cents, effective_from, created_by, reason) values ($1, $2, $3, now() + interval '30 days', $4, $5)`, [kind, bp, actual?.fixed_cents ?? 0, s.id, m]);
+    const n = (await c.query<{ id: string }>(`insert into fee_rules (kind, rate_bp, fixed_cents, effective_from, created_by, reason) values ($1, $2, $3, now() + interval '30 days', $4, $5) returning id::text`, [kind, bp, actual?.fixed_cents ?? 0, s.id, m])).rows[0]!.id;
     await auditar(c, { actor: s.id, action: "plan.comision_programar", targetKind: "fee_rule", targetId: kind, before: { tasa: `${(actual?.rate_bp ?? 0) / 100} %` }, after: { tasa: `${p} %`, desde: "en 30 días" }, reason: m });
+    return n;
   });
+  // 9dd-10 · «Los negocios reciben el aviso»: el de este cambio sale ya, después de responder (lo que no quede lo termina el barrido: lib/comision-aviso.ts).
+  after(() => avisarCambiosDeComision({ fuente: "fee", id }).catch((e) => console.error(`[comision-aviso] fee:${id}: ${String((e as Error)?.message ?? e).slice(0, 200)}`)));
   return { ok: true, mensaje: E2(`Programado: ${p} % en 30 días. Lo ya vendido no cambia.`, `Scheduled: ${p} % in 30 days. What was already sold does not change.`) };
 }
 
@@ -152,6 +157,8 @@ export async function margenGuardar(ciudad: string, valores: MargenTexto, motivo
   if (typeof v === "string") return { ok: false, mensaje: malCampo(E2, v) };
   const r = await nuevoMargen(s, String(ciudad ?? ""), v, String(motivo ?? ""), vista ? String(vista) : null);
   if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
+  // 9dd-10 · Si cambia la comisión (programada a 30 días), los negocios de comida y del mercado de la ciudad reciben el aviso (lib/comision-aviso.ts).
+  if (r.programada) after(() => avisarCambiosDeComision({ fuente: "margen", id: r.id }).catch((e) => console.error(`[comision-aviso] margen:${r.id}: ${String((e as Error)?.message ?? e).slice(0, 200)}`)));
   return { ok: true, mensaje: r.programada ? E2(`Programado: rige desde el ${r.desde} (la comisión cambia a 30 días). Los pedidos de antes no cambian.`, `Scheduled: it takes effect on ${r.desde} (the commission changes in 30 days). Earlier orders don’t change.`)
     : E2(`Guardado: rige desde ${r.desde} para los pedidos nuevos. Los pedidos de antes no cambian.`, `Saved: it applies from ${r.desde} to new orders. Earlier orders don’t change.`) };
 }

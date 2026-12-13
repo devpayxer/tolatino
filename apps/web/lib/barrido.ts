@@ -201,6 +201,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // pagos al banco del martes (simulador; con Stripe paga Stripe), las alertas que Stripe nunca hace y el proceso del plan Pro cada hora aunque
         // nadie abra el panel (L377: el día 30 llega igual).
         ["conciliacion", async () => (await import("./conciliacion")).conciliarAyer()], ["conciliacionVigilar", async () => (await import("./conciliacion")).vigilarConciliacion()],
+        // 9dd-10 · El aviso a los negocios de un cambio de comisión programado (Comisiones o Márgenes), una vez por negocio y cambio, lo que falte.
+        ["avisoComision", async () => (await import("./comision-aviso")).avisarCambiosDeComision()],
         ["verificaciones", async () => (await import("./pagos/verificacion")).vencerVerificaciones()], ["pagosAlBanco", async () => (await import("./pagos-banco")).pagarAlBanco()],
         // 9t2 · Pausar o reanudar los pagos al banco se anota antes de Stripe: lo que Stripe no confirmó se le vuelve a pedir (fijar un estado).
         ["pausasStripe", async () => (await import("./pagos-banco")).sincronizarPausas()],

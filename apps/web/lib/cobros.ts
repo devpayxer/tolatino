@@ -62,9 +62,19 @@ export async function retenerPedido(x: { negocio: string; cuenta: string; clave:
   const tipo = x.tipo ?? "ped", cargos = Math.max(0, Math.round(x.cargos ?? 0));
   const com = tipo === "apt" ? await comision(c, tipo, x.subtotal) : await comisionDeRegla(c, tipo, x.subtotal, x.regla ?? null);
   const fee = Math.min(com + cargos, x.total), servicio = Math.min(cargos, fee);
+  // 9dd-10 · La misma clave con OTRO monto (una pantalla que no cambió su clave al cambiar el total): la verificación del banco de antes (3-D Secure) no se
+  // reusa, porque sería dar por retenido un monto que la persona ya no ve; se suelta y queda anotada ('soltada') y la pasarela hace un intento nuevo con
+  // otra llave (verificacionPrevia: la última ya no está viva). Si Stripe no la suelta, no se sigue. Guardián claveNuevaConOtroMonto.
+  const base = `ord-${x.clave}-${x.pm.slice(-24)}`;
+  const vieja = (await c.query<{ pi: string; amt: number }>(
+    `select a.pi, a.amount_cents as amt from payment_actions a where a.base_idem = $1::text and a.user_id = $2::uuid and a.kind = 'en_sesion' and a.status in ('pendiente', 'verificada')
+        and a.amount_cents <> $3::int and not exists (select 1 from payments p where p.stripe_payment_intent = a.pi) order by a.created_at desc limit 1`, [base, x.userId, x.total])).rows[0];
+  if (vieja && (await soltarVerificacion(vieja.pi, { que: { es: `Verificación del banco de ${x.numero} con otro monto (${money(vieja.amt)}; ahora ${money(x.total)})`, en: `Bank verification of ${x.numero} for another amount (${money(vieja.amt)}; now ${money(x.total)})` },
+    monto: vieja.amt, persona: x.userId, negocio: x.negocio, luego: "sigue", ultimo: false })).e !== "liberada")
+    return { ok: false, codigo: "red", mensaje: { es: "Tu banco no respondió. Prueba de nuevo en un momento.", en: "Your bank did not respond. Try again in a moment." }, comision: fee, servicio };
   const cliente = await pasarela.cliente(x.userId, x.pm).catch(() => null);
   // 9k · Con quien paga: si el banco pide 3-D Secure, la verificación queda a su nombre y la pantalla la completa en la hoja (lib/pagos/verificacion.ts).
-  const r = await pasarela.retener({ centavos: x.total, comision: fee, destino: x.cuenta, pm: x.pm, cliente, idem: `ord-${x.clave}-${x.pm.slice(-24)}` /* otra tarjeta = otro intento; la misma = idempotente */, meta: { order: x.numero, business_id: x.negocio }, usuario: { id: x.userId, negocio: x.negocio } });
+  const r = await pasarela.retener({ centavos: x.total, comision: fee, destino: x.cuenta, pm: x.pm, cliente, idem: `ord-${x.clave}-${x.pm.slice(-24)}` /* = base: otra tarjeta = otro intento; la misma = idempotente */, meta: { order: x.numero, business_id: x.negocio }, usuario: { id: x.userId, negocio: x.negocio } });
   return { ...r, comision: fee, servicio };
 }
 export async function registrarRetencion(c: Q, x: { opId: string; userId: string; negocio: string; city: string | null; total: number; comision: number; r: Extract<Retencion, { ok: true }>; pm?: string; kind?: "full" | "deposit" | "extra"; servicio?: number }) {
@@ -486,6 +496,35 @@ export async function soltarSuelta(pi: string, x: ContextoSuelta): Promise<Suelt
     alertada = true;
   } catch (e) { console.error(`[suelta] ${pi}: la alerta ${sujeto} no se anotó: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
   return cobrado !== undefined ? { e: "cobrada", cobrado } : { e: "retenida", alertada };
+}
+
+/* 9dd-10 · Soltar la retención de una verificación del banco (3-D Secure, payment_actions) que ya no se va a usar, y anotarlo: por soltarSuelta (si Stripe no la
+   suelta, el barrido de las verificaciones la sigue soltando al vencer) y, suelta, la verificación queda 'soltada' (0434: de pendiente o verificada; no
+   vuelve). Lo llaman la pasarela (la misma llave con otro monto: verificacionPrevia) y el pedido (soltarVerificacionVieja). Guardián claveNuevaConOtroMonto. */
+export async function soltarVerificacion(pi: string, x: ContextoSuelta): Promise<Suelta> {
+  const r = await soltarSuelta(pi, x);
+  if (r.e === "liberada") await db().query(`update payment_actions set status = 'soltada' where pi = $1::text and status in ('pendiente', 'verificada')`, [pi]);
+  return r;
+}
+/* 9dd-10 · El pedido cuyo monto cambió (la pantalla manda otra clave y la del intento anterior): la verificación del banco que ese intento dejó retenida a
+   nombre de quien pide (ord-<clave>-…, sin cobro en el libro) se suelta ya, si ese intento no llegó a ser un pedido. Antes quedaba retenida hasta que la
+   soltaba el barrido (verificacion_min). Dentro de la transacción del pedido, con el candado del negocio puesto: un envío con la clave vieja espera detrás. */
+const CLAVE_PEDIDO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export async function soltarVerificacionVieja(c: Q, userId: string, clave: string): Promise<number> {
+  if (!CLAVE_PEDIDO.test(clave)) return 0;
+  if ((await c.query(`select 1 from operations where user_id = $1::uuid and client_key = $2`, [userId, clave])).rowCount) return 0; // ese intento sí es un pedido
+  const L = (await c.query<{ pi: string; amt: number; biz: string | null; city: string | null }>(
+    `select a.pi, a.amount_cents as amt, a.business_id as biz, a.city_id as city from payment_actions a
+      where a.user_id = $1::uuid and a.kind = 'en_sesion' and a.status in ('pendiente', 'verificada') and left(a.base_idem, 41) = $2::text
+        and not exists (select 1 from payments p where p.stripe_payment_intent = a.pi)
+      order by a.created_at`, [userId, `ord-${clave}-`])).rows;
+  let n = 0;
+  for (const a of L) {
+    const r = await soltarVerificacion(a.pi, { que: { es: "Verificación del banco de un pedido cuyo monto cambió antes de enviarse (se volvió a enviar con otra clave)", en: "Bank verification of an order whose amount changed before it was placed (it was sent again with another key)" },
+      monto: a.amt, persona: userId, negocio: a.biz, ciudad: a.city, luego: "sigue", ultimo: false });
+    if (r.e === "liberada") n++;
+  }
+  return n;
 }
 
 /* 25 nov (revisión de 621f214) · Lo cobrado de una retención que se iba a soltar (o de una cancelación tarde que quedó cobrada entera: «reparar»): la
