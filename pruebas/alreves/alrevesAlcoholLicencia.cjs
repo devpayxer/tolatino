@@ -39,6 +39,10 @@ const casos = [
   [M439, "      and (alcohol_class is null or (restricted = 'alcohol' and age_min = 21))) not valid;\n", "      and (alcohol_class is null or age_min = 21)) not valid;\n", 'artículo de alcohol sin restricted', 'items_alcohol_forma'],
   // El barrido: tragarse el aviso que no salió, o no tener su entrada en el barrido central.
   ['apps/web/lib/licencias.ts', '    if (quedo === false) throw new Error(`el aviso ${tpl} no quedó (se reintenta en la siguiente corrida)`);\n', '', 'tragar el aviso que no quedó', 'no traga el error de un aviso'],
+  // El pendiente: volver al «like» que recorre notif_once, o pedirle a una dueña sin cuenta.
+  ['apps/web/lib/licencias.ts', "      where not exists (select 1 from notif_once n where n.key = 'alc_lic:' || e.license_id || ':' || e.expires_on || ':' || e.marca || ':' || m.user_id)\n",
+    "      where not exists (select 1 from notif_once n where n.key like 'alc_lic:' || e.license_id || ':' || e.expires_on || ':' || e.marca || ':%')\n", 'marca con like', 'por igualdad sobre la clave de notif_once'],
+  ['apps/web/lib/licencias.ts', " and m.kind = 'owner' and m.user_id is not null\n", " and m.kind = 'owner'\n", 'dueña sin cuenta', 'reintenta por dueña (activa, con cuenta)'],
   ['apps/web/lib/barrido.ts', '        ["licenciasAlcohol", () => lic.barrerLicenciasAlcohol()],\n', '', 'sacarlo del barrido central', 'el barrido central corre el de la licencia de licor'],
 ];
 const correr = () => {

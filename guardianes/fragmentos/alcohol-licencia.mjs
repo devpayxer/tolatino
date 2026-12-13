@@ -17,8 +17,8 @@
 // (3) alcohol_license_events y alcohol_rules son de solo inserción (disparador *_inmutable) y nadie los quita.
 // (4) items_edad_en_tienda (su última definición) sigue atando a la tienda todo 21+ que no sea alcohol clasificado (tabaco, vape, alcohol sin clase).
 // (5) lib/alcohol-licencia.ts pregunta a la base (alcohol_licencia_vigente) y ninguna lib de alcohol lee el derivado alcohol_ok; el barrido de la
-//     licencia (lib/licencias.ts › barrerLicenciasAlcohol) tiene su entrada en lib/barrido.ts, deja «vencida» y «aviso», reintenta los avisos sin marca de
-//     entregado y no traga el error de un aviso (lib/barrido-uno.ts › Fallos y su fin()).
+//     licencia (lib/licencias.ts › barrerLicenciasAlcohol) tiene su entrada en lib/barrido.ts, deja «vencida» y «aviso», reintenta por dueña (activa y
+//     con cuenta) lo que no tiene su marca de entregado, por igualdad sobre la clave de notif_once, y no traga el error de un aviso (Fallos y su fin()).
 export const NOMBRE = "alcoholSoloConLicencia";
 
 export function alcoholLicencia({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent }) {
@@ -103,7 +103,11 @@ export function alcoholLicencia({ readFileSync, readdirSync, existsSync, falla, 
   if (!/new \(await import\("\.\/barrido-uno"\)\)\.Fallos\("licenciasAlcohol"\)/.test(cuerpoB) || !/\n  B\.fin\(\);\n/.test(cuerpoB)
       || !/if \(quedo === false\) throw new Error\(/.test(cuerpoB) || /\.catch\(\(\) => (false|null|undefined)\)/.test(cuerpoB))
     falla(G, LI, 0, "(licencia) barrerLicenciasAlcohol no traga el error de un aviso: cada uno con Fallos, el que no quedó lanza y la tarea sale fallida (B.fin())");
-  if (!/and not exists \(select 1 from notif_once n/.test(cuerpoB)) falla(G, LI, 0, "(licencia) barrerLicenciasAlcohol reintenta los avisos sin marca de entregado (notif_once), sin repetir los que quedaron");
+  // Pendiente POR DUEÑA (activa y con cuenta) y por IGUALDAD sobre la clave de notif_once (su llave primaria): nunca un «like» que recorre la tabla.
+  if (!/join business_members m on m\.business_id = e\.business_id and m\.status = 'active' and m\.kind = 'owner' and m\.user_id is not null/.test(cuerpoB)
+      || !/where not exists \(select 1 from notif_once n where n\.key = 'alc_lic:' \|\| e\.license_id \|\| ':' \|\| e\.expires_on \|\| ':' \|\| e\.marca \|\| ':' \|\| m\.user_id\)/.test(cuerpoB)
+      || /notif_once n where n\.key like/.test(cuerpoB))
+    falla(G, LI, 0, "(licencia) barrerLicenciasAlcohol reintenta por dueña (activa, con cuenta) lo que no tiene su marca de entregado, por igualdad sobre la clave de notif_once (sin like)");
   if (!/select id, business_id, city_id, 'aviso', 'sistema', expires_on,/.test(li) || !/select l\.id, l\.business_id, l\.city_id, 'vencida', 'sistema', al\.expires_on,/.test(li)) falla(G, LI, 0, "(licencia) barrerLicenciasAlcohol deja los avisos de vencimiento y el evento «vencida»");
 }
 

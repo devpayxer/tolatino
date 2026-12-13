@@ -157,12 +157,15 @@ export async function renovarLicenciaAlcohol(c: PoolClient, x: { negocio: string
   if (!fechaValida(x.vence)) return no("Escribe la nueva fecha de vencimiento.", "Enter the new expiration date.");
   if (doc !== null && !DOC.test(doc)) return no("Sube otra vez la foto o el PDF de la licencia.", "Upload the license photo or PDF again.");
   return conError(c, async () => {
-    const l = (await c.query<{ id: string; ciudad: string; vence: string; verificada: boolean }>(
-      `select l.id::text, l.city_id as ciudad, al.expires_on::text as vence, al.verified_at is not null as verificada
+    const l = (await c.query<{ id: string; ciudad: string; vence: string; verificada: boolean; hoy: string }>(
+      `select l.id::text, l.city_id as ciudad, al.expires_on::text as vence, al.verified_at is not null as verificada, fecha_en_ciudad(l.city_id, now())::text as hoy
          from licenses l join license_kinds k on k.key = l.kind and k.alcohol join alcohol_licenses al on al.license_id = l.id
         where l.business_id = $1 and l.member_id is null and l.status <> 'withdrawn' for update of al`, [x.negocio])).rows[0];
     if (!l) return no("Primero sube tu licencia de licor.", "First upload your liquor license.");
-    if (x.vence <= l.vence) return no("La renovada vence después de la que tienes.", "The renewal expires after the one you have.");
+    // Renovar la verificada: vence después de la que tiene. Enviar otra vez la que no está verificada (en revisión, revocada, vencida o «no aparece»):
+    // un envío nuevo, puede ser la misma fecha, pero no una que ya pasó.
+    if (l.verificada && x.vence <= l.vence) return no("La renovada vence después de la que tienes.", "The renewal expires after the one you have.");
+    if (!l.verificada && x.vence < l.hoy) return no("Esa licencia ya venció. Sube la vigente.", "That license has already expired. Upload the current one.");
     if (!l.verificada) {
       // Todavía en revisión (o anulada): se corrige la misma, sin renovación aparte.
       await c.query(`update alcohol_licenses set expires_on = $2::date, doc_key = coalesce($3, doc_key) where license_id = $1::bigint`, [l.id, x.vence, doc]);

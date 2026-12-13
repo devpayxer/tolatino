@@ -46,12 +46,16 @@ const avisosReal = cargar('apps/web/lib/avisos.ts', { './db': D, './entorno': { 
   './push/cola': { canales: async () => [], destino: (u, app, can) => `t.user_id = ${u} and t.app = ${app} and t.provider = any(${can})`, encolar: async () => 0, estadoPushSql: (_u, _tp, _tz, can) => `(case when ${can} is null then 'no' else 'no' end)` },
   './cifrado': { huella: (t) => crypto.createHash('sha256').update(String(t)).digest('hex'), cifrar: (t) => t }, './devolucion-cancelar': {} });
 const avisados = [];
-let fallarAvisos = null;
-const avisos = { avisarNegocio: async (negocio, tpl, vars, o) => {
-  if (fallarAvisos && fallarAvisos.includes(negocio)) { avisados.push({ negocio, tpl, fallo: true }); throw new Error('el envío no salió (prueba)'); }
-  avisados.push({ negocio, tpl, vars, unaVez: o?.unaVez });
-  return avisosReal.avisarNegocio(negocio, tpl, vars, o);
+let fallarA = [];
+const avisos = { avisar: async (u, tpl, vars, o) => {
+  if (u == null) throw new Error('aviso a una dueña sin cuenta');
+  if (fallarA.includes(u)) { avisados.push({ u, tpl, unaVez: o?.unaVez, fallo: true }); throw new Error('el envío no salió (prueba)'); }
+  avisados.push({ u, tpl, vars, unaVez: o?.unaVez });
+  return avisosReal.avisar(u, tpl, vars, o);
 } };
+const deLic = (lic) => avisados.filter((a) => String(a.unaVez).startsWith(`alc_lic:${lic}:`));
+const barrer = async () => { try { return { r: await BARRIDO.barrerLicenciasAlcohol(), err: null }; } catch (e) { return { r: null, err: String(e.message) }; } };
+const fechaLarga = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const BARRIDO = cargar('apps/web/lib/licencias.ts', { './db': D, './config': { cfgSql: (k) => `cfg_int('${k}')` }, './avisos': avisos });
 
 const vigente = async (b, en) => (await q1(`select alcohol_licencia_vigente($1, coalesce($2::timestamptz, now()))::text as id`, [b, en ?? null])).id;
@@ -82,8 +86,13 @@ async function negocio(base, suf) {
   const OTRO = (await q1(`insert into users (phone, first_name, last_name, home_city_id, lang, is_test) values ($1, 'Vecino', 'Alcohol', 'hzl', 'es', true) returning id::text`, ['+1' + telLibre()])).id;
   // La persona de soporte es dueña de NOCHE (su negocio: no la puede verificar ella).
   await q(`insert into business_members (business_id, kind, display_name, user_id, status) values ($1, 'owner', 'Soporte dueña', $2::uuid, 'active')`, [NOCHE, SOPORTE]);
-  // La dueña de FOOD y MERC recibe los avisos del barrido (con la marca de entregado).
+  // La dueña de FOOD y MERC recibe los avisos del barrido (con la marca de entregado). MERC tiene una segunda dueña; FOOD, además, una dueña sin cuenta
+  // (user_id null: no se le pide nada). SIN no tiene dueñas activas (no hay a quién avisar).
+  const DUENO2 = (await q1(`insert into users (phone, first_name, last_name, home_city_id, lang, is_test) values ($1, 'Socia', 'Alcohol', 'hzl', 'es', true) returning id::text`, ['+1' + telLibre()])).id;
   for (const b of [FOOD, MERC]) await q(`insert into business_members (business_id, kind, display_name, user_id, status) values ($1, 'owner', 'Dueña', $2::uuid, 'active')`, [b, DUENO]);
+  await q(`insert into business_members (business_id, kind, display_name, user_id, status) values ($1, 'owner', 'Socia', $2::uuid, 'active')`, [MERC, DUENO2]);
+  await q(`insert into business_members (business_id, kind, display_name, status) values ($1, 'owner', 'Dueña sin cuenta', 'active')`, [FOOD]);
+  const SIN = await negocio('bodega-don-pepe', 's');
   const BARMAN = (await q1(`insert into business_members (business_id, kind, display_name, status) values ($1, 'staff', 'Barman', 'active') returning id::text`, [NOCHE])).id;
 
   console.log('1. El catálogo y las reglas de fábrica');
@@ -176,6 +185,7 @@ async function negocio(base, suf) {
 
   console.log('6. Renovar');
   ok(!(await enTx((c) => LIC.renovarLicenciaAlcohol(c, { negocio: FOOD, usuario: DUENO, vence: '2027-01-01' }))).ok, 'una renovada que vence antes que la que tiene: no');
+  ok(!(await enTx((c) => LIC.renovarLicenciaAlcohol(c, { negocio: FOOD, usuario: DUENO, vence: venceF }))).ok, '…ni el mismo día (renovar la verificada es otra fecha)');
   const ren = await enTx((c) => LIC.renovarLicenciaAlcohol(c, { negocio: FOOD, usuario: DUENO, vence: '2028-03-14', doc: `privado/docs/${crypto.randomUUID()}.jpg` }));
   ok(ren.ok, 'el negocio sube la renovada');
   ok((await vigente(FOOD)) === LF && (await vigente(FOOD, '2027-03-15T12:00:00-04:00')) === null, 'mientras la revisan, vende con la fecha vieja (y solo hasta ella)');
@@ -197,41 +207,52 @@ async function negocio(base, suf) {
     permisos: { vino: false, rtd: false, domingo: false, transportista: false } })) : envM;
   ok(verM.ok, '(precondición) la de MERC verificada');
   const LM = verM.licencia, ayer = await masDias(-1), en5 = await masDias(5);
+  const envS = await enTx((c) => LIC.enviarLicenciaAlcohol(c, { negocio: SIN, usuario: DUENO, tipo: 'H', numero: 'H-56', vence: '2027-12-31' }));
+  const LS = (await enTx((c) => LIC.verificarLicenciaAlcohol(c, { licencia: envS.licencia, staff: ADMIN, tipo: 'H', vence: '2027-12-31', permisos: { vino: false, rtd: false, domingo: false, transportista: false } }))).licencia;
+  ok(!!LS, '(precondición) la de SIN (sin dueñas) verificada');
   // Se mueve el reloj de la licencia (no el del sistema): la base no deja escribir una fecha verificada, así que se pone sin los disparadores.
   await enTx(async (c) => {
     await c.query(`set local session_replication_role = replica`);
     await c.query(`update alcohol_licenses set expires_on = $2::date where license_id = $1::bigint`, [LF, ayer]);
-    await c.query(`update alcohol_licenses set expires_on = $2::date where license_id = $1::bigint`, [LM, en5]);
+    for (const l of [LM, LS]) await c.query(`update alcohol_licenses set expires_on = $2::date where license_id = $1::bigint`, [l, en5]);
   });
   ok((await vigente(FOOD)) === null, 'vencida ayer: ya no vende, ANTES del barrido (la fecha se compara en cada consulta)');
   ok((await okDe(FOOD)) === true, '(el derivado todavía no lo sabe: lo pone el barrido)');
   ok(!('alcohol' in (await BARRIDO.barrerLicencias())), 'el barrido de Licencias ya no lleva el de licor (tiene su propia entrada en lib/barrido.ts)');
-  // Primera pasada con el envío de los avisos de esta corrida fallando: los eventos quedan, la tarea sale fallida (no se traga) y nada se marca entregado.
-  fallarAvisos = [FOOD, MERC];
-  let err0 = null; try { await BARRIDO.barrerLicenciasAlcohol(); } catch (e) { err0 = String(e.message); }
-  fallarAvisos = null;
-  ok(!!err0 && /licenciasAlcohol: 2 de \d+ fallaron/.test(err0), `el aviso que no salió hace fallar la tarea, con cuántos (${err0})`);
-  const marcas = async () => Number((await q1(`select count(*) as n from notif_once where key like $1 or key like $2`, [`alc_lic:${LF}:%`, `alc_lic:${LM}:%`])).n);
-  ok((await marcas()) === 0, '…y no queda marcado como entregado');
-  const fallidos = avisados.filter((a) => a.fallo).length;
-  const r1 = await BARRIDO.barrerLicenciasAlcohol();
-  ok(r1.vencidas === 0 && r1.avisos === 0 && r1.avisados >= 2, `la siguiente corrida no repite eventos y reintenta los dos avisos (${JSON.stringify(r1)})`);
-  ok((await marcas()) === 2, '…que ahora quedan marcados (uno por aviso y dueña)');
+  const marcas = async (lic) => Number((await q1(`select count(*) as n from notif_once where key like $1`, [`alc_lic:${lic}:%`])).n);
+  // 1ª pasada: el envío falla a las dos dueñas. Los eventos quedan, la tarea sale fallida con cuántos (no se traga) y nada se marca entregado.
+  fallarA = [DUENO, DUENO2];
+  const p1 = await barrer();
+  ok(!!p1.err && /licenciasAlcohol: 3 de 3 fallaron/.test(p1.err), `los tres avisos (vencida a la dueña de FOOD; el de 7 días a las dos de MERC) fallan y la tarea lo dice (${p1.err})`);
+  ok((await marcas(LF)) + (await marcas(LM)) === 0, '…y no queda marcado como entregado');
+  ok(deLic(LS).length === 0, 'el negocio sin dueñas no se pide (no hay a quién)');
+  ok(!avisados.some((a) => a.u == null), 'a la dueña sin cuenta (user_id null) no se le pide');
+  // 2ª pasada: solo la socia de MERC sigue fallando.
+  fallarA = [DUENO2];
+  const p2 = await barrer();
+  ok(!!p2.err && /licenciasAlcohol: 1 de 3 fallaron/.test(p2.err), `se reintentan los tres; falla solo el de la socia (${p2.err})`);
+  ok((await marcas(LF)) === 1 && (await marcas(LM)) === 1, '…los de la dueña quedan marcados');
+  // 3ª pasada: se reintenta SOLO a quien le faltaba.
+  fallarA = [];
+  const n0 = avisados.length, p3 = await barrer();
+  const nuevos = avisados.slice(n0);
+  ok(!p3.err && p3.r.vencidas === 0 && p3.r.avisos === 0 && nuevos.length === 1 && nuevos[0].u === DUENO2 && nuevos[0].unaVez === `alc_lic:${LM}:${en5}:7`, `la siguiente corrida reintenta solo el de la socia, sin repetir eventos (${JSON.stringify(p3.r ?? p3.err)})`);
+  ok((await marcas(LM)) === 2, '…que ahora queda marcado (uno por dueña)');
   ok(JSON.stringify((await eventos(LF)).slice(-1)) === JSON.stringify(['vencida:sistema']), 'la vencida: evento «vencida» del sistema');
   ok(!!(await q1(`select 1 as x from queue_items where queue = 'lic' and subject_id = $1 and status = 'open' and priority = 'alta'`, [LF])), '…vuelve a la cola con prioridad alta');
   ok((await okDe(FOOD)) === false, '…y alcohol_ok en falso');
-  ok(fallidos === 2, 'los dos avisos fallaron la primera vez');
-  const aF = avisados.filter((a) => a.negocio === FOOD && !a.fallo), aM = avisados.filter((a) => a.negocio === MERC && !a.fallo);
-  ok(aF.length === 1 && aF[0].tpl === 'biz_alc_licencia_vencida' && aF[0].unaVez === `alc_lic:${LF}:${ayer}:vencida`, 'el aviso de vencida, una vez');
-  ok(aM.length === 1 && aM[0].tpl === 'biz_alc_licencia_7' && aM[0].unaVez === `alc_lic:${LM}:${en5}:7` && /\d{4}/.test(aM[0].vars.fecha.es) && /\d{4}/.test(aM[0].vars.fecha.en), 'la que vence en 5 días: el aviso de 7, con la fecha escrita');
+  const aF = deLic(LF).filter((a) => !a.fallo), aM = deLic(LM).filter((a) => !a.fallo);
+  ok(aF.length === 1 && aF[0].u === DUENO && aF[0].tpl === 'biz_alc_licencia_vencida' && aF[0].unaVez === `alc_lic:${LF}:${ayer}:vencida` && aF[0].vars.fecha.en === fechaLarga(ayer), 'el aviso de vencida, una vez, con su fecha');
+  ok(aM.length === 2 && aM.every((a) => a.tpl === 'biz_alc_licencia_7' && a.unaVez === `alc_lic:${LM}:${en5}:7` && a.vars.fecha.en === fechaLarga(en5)), 'la que vence en 5 días: el aviso de 7 a cada dueña, con la fecha escrita');
   ok(!!(await q1(`select 1 as x from alcohol_license_events where license_id = $1::bigint and kind = 'aviso' and dias = 7 and expires_on = $2::date`, [LM, en5])), '…y su evento «aviso» (7 días)');
+  ok(!!(await q1(`select 1 as x from alcohol_license_events where license_id = $1::bigint and kind = 'aviso'`, [LS])), '(el de SIN tiene su evento aunque no haya a quién avisar)');
   ok((await vigente(MERC)) === LM, 'la que todavía no vence sigue vendiendo');
   const plantillas = (await q(`select key from notif_templates where key like 'biz_alc_licencia_%' order by key`)).map((t) => t.key).join(',');
   ok(plantillas === 'biz_alc_licencia_1,biz_alc_licencia_30,biz_alc_licencia_7,biz_alc_licencia_vencida', `las cuatro plantillas existen (${plantillas})`);
-  const antes = avisados.length, evAntes = (await q1(`select count(*)::int as n from alcohol_license_events where license_id = any ($1::bigint[])`, [[LF, LM]])).n;
-  await BARRIDO.barrerLicenciasAlcohol();
-  ok(avisados.filter((a) => (a.negocio === FOOD || a.negocio === MERC) && !a.fallo).length === aF.length + aM.length && avisados.length >= antes, 'una segunda pasada no avisa otra vez');
-  ok((await q1(`select count(*)::int as n from alcohol_license_events where license_id = any ($1::bigint[])`, [[LF, LM]])).n === evAntes, '…ni repite eventos');
+  const n1 = avisados.length, evAntes = (await q1(`select count(*)::int as n from alcohol_license_events where license_id = any ($1::bigint[])`, [[LF, LM, LS]])).n;
+  const p4 = await barrer();
+  ok(!p4.err && avisados.length === n1, `una pasada más: verde, sin pedir nada (ni al negocio sin dueñas ni a la dueña sin cuenta) (${JSON.stringify(p4.r ?? p4.err)})`);
+  ok((await q1(`select count(*)::int as n from alcohol_license_events where license_id = any ($1::bigint[])`, [[LF, LM, LS]])).n === evAntes, '…ni repite eventos');
 
   console.log('8. Revocar y retirar');
   const rev = await enTx((c) => LIC.revocarLicenciaAlcohol(c, { licencia: LM, staff: ADMIN, motivo: 'El PLCB la suspendió' }));
@@ -245,11 +266,14 @@ async function negocio(base, suf) {
   ok(corto === null && (await vigente(NOCHE)) === null, 'marcarla vencida con motivo «ok» no aborta y deja de vender');
   const evN = await q1(`select kind, actor, reason from alcohol_license_events where license_id = $1::bigint order by id desc limit 1`, [envN.licencia]);
   ok(evN.kind === 'vencida' && evN.actor === 'equipo' && evN.reason === null, `…evento «vencida» del equipo, sin el motivo corto (${JSON.stringify(evN)})`);
+  const n2 = avisados.length, p5 = await barrer(), hoy = await hoyLocal();
+  const aN = avisados.slice(n2).filter((a) => a.unaVez === `alc_lic:${envN.licencia}:2027-08-01:vencida`);
+  ok(!p5.err && aN.length === 1 && aN[0].u === SOPORTE && aN[0].vars.fecha.en === fechaLarga(hoy), `el aviso de la que el equipo marcó vencida antes de tiempo dice la fecha de hoy, no la futura (${aN[0]?.vars?.fecha?.en})`);
   // No revive sin un envío nuevo: verificar una vencida, no; el negocio la manda otra vez (vuelve a revisión) y entonces sí.
   ok(!(await enTx((c) => LIC.verificarLicenciaAlcohol(c, { licencia: envN.licencia, staff: ADMIN, tipo: 'R', vence: '2027-08-01', permisos: perm }))).ok, 'una vencida no se verifica sin que el negocio la envíe otra vez');
-  ok((await enTx((c) => LIC.renovarLicenciaAlcohol(c, { negocio: NOCHE, usuario: SOPORTE, vence: '2027-09-01' }))).ok && (await q1(`select status from licenses where id = $1::bigint`, [envN.licencia])).status === 'review',
-    'el negocio la envía otra vez: vuelve a revisión');
-  ok((await enTx((c) => LIC.verificarLicenciaAlcohol(c, { licencia: envN.licencia, staff: ADMIN, tipo: 'R', vence: '2027-09-01', permisos: perm }))).ok && (await vigente(NOCHE)) === envN.licencia, 'verificada otra vez: vende');
+  ok((await enTx((c) => LIC.renovarLicenciaAlcohol(c, { negocio: NOCHE, usuario: SOPORTE, vence: '2027-08-01' }))).ok && (await q1(`select status from licenses where id = $1::bigint`, [envN.licencia])).status === 'review',
+    'el negocio la envía otra vez, con la misma fecha (un envío nuevo, no una renovación): vuelve a revisión');
+  ok((await enTx((c) => LIC.verificarLicenciaAlcohol(c, { licencia: envN.licencia, staff: ADMIN, tipo: 'R', vence: '2027-08-01', permisos: perm }))).ok && (await vigente(NOCHE)) === envN.licencia, 'verificada otra vez: vende');
   // Un motivo rancio (el de una decisión anterior) no pasa a un evento del sistema.
   await q(`update licenses set status_reason = 'Un motivo de antes que no es de este cambio' where id = $1::bigint`, [envN.licencia]);
   await q(`update licenses set status = 'withdrawn', updated_at = now() where id = $1::bigint`, [envN.licencia]);
@@ -306,10 +330,10 @@ async function negocio(base, suf) {
   await enTx((c) => REG.retirarZona(c, { staff: ADMIN, id: z2.id, motivo: 'fin de la prueba 9al-1' }));
 
   // Lo de esta corrida queda apartado: licencias retiradas, negocios cerrados (nada se borra).
-  await q(`update licenses set status = 'withdrawn', updated_at = now() where business_id = any ($1) and status <> 'withdrawn'`, [[FOOD, MERC, NOCHE]]);
-  await q(`update queue_items set status = 'decided', decision = 'withdrawn', reason = 'fin de la prueba', decided_at = now() where queue = 'lic' and business_id = any ($1) and status = 'open'`, [[FOOD, MERC, NOCHE]]);
-  await q(`update business_members set status = 'removed', removed_reason = 'left' where business_id = $1`, [NOCHE]);
-  await q(`update businesses set status = 'closed' where id = any ($1)`, [[FOOD, MERC, NOCHE]]);
+  await q(`update licenses set status = 'withdrawn', updated_at = now() where business_id = any ($1) and status <> 'withdrawn'`, [[FOOD, MERC, NOCHE, SIN]]);
+  await q(`update queue_items set status = 'decided', decision = 'withdrawn', reason = 'fin de la prueba', decided_at = now() where queue = 'lic' and business_id = any ($1) and status = 'open'`, [[FOOD, MERC, NOCHE, SIN]]);
+  await q(`update business_members set status = 'removed', removed_reason = 'left' where business_id = any ($1)`, [[FOOD, MERC, NOCHE]]);
+  await q(`update businesses set status = 'closed' where id = any ($1)`, [[FOOD, MERC, NOCHE, SIN]]);
   await db.end();
   console.log(`\n${checks - fallas}/${checks} en ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   if (fallas) { console.log(`✗ ${fallas} fallas`); process.exit(1); }

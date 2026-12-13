@@ -168,6 +168,8 @@ create table if not exists alcohol_license_events (
 );
 create index if not exists alcohol_license_events_lic_idx on alcohol_license_events (license_id, at desc);
 create index if not exists alcohol_license_events_ciudad_idx on alcohol_license_events (city_id, at desc);
+-- Los avisos que el barrido todavía tiene que entregar (los de los últimos 7 días).
+create index if not exists alcohol_license_events_avisos_idx on alcohol_license_events (at) where kind in ('aviso', 'vencida');
 -- Un aviso por umbral y una «vencida» por vencimiento: el barrido inserta con «on conflict do nothing» y solo avisa lo que entró.
 create unique index if not exists alcohol_license_events_una_vez on alcohol_license_events (license_id, kind, expires_on, coalesce(dias, 0)) where kind in ('aviso', 'vencida');
 
