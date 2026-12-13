@@ -8,7 +8,8 @@
        COMPONENTE POR COMPONENTE (propina, cargo —costo menos crédito—, ajuste): cada uno que difiere es su propia diferencia y la suma de las de una entrega
        es su neto real (reporte − libro). Dentro del cargo, el costo y el crédito se separan si difieren los dos (un costo y su crédito iguales en un lado y
        nada en el otro —una cancelada que DoorDash no cobró— cuadran). Un reporte CORREGIDO (el mismo id de DoorDash con otro monto) es su propia diferencia
-       (reporte_corregido: lo de antes contra lo que vale ahora). Además, lo que el plan pide del libro mismo: cada entrega entregada tiene su costo, su
+       (reporte_corregido: lo de antes contra lo que vale ahora). Con el día cubierto por la API, lo que SOLO trajo un CSV (otro id de DoorDash que la API no
+       trae) no se suma ni encoge lo de la API, pero tampoco se pierde: es su propia diferencia (solo_en_csv, por su neto), con la firma de siempre. Además, lo que el plan pide del libro mismo: cada entrega entregada tiene su costo, su
        propina (si la hubo) y su recobro al negocio (el costo más la propina, R = C + P). */
 
 export type LineaReporte = "delivery" | "refund" | "cancellation" | "adjustment";
@@ -138,7 +139,7 @@ export function leerReporteDrive(texto: string, o: { maxBytes?: number; maxFilas
 }
 
 /* ── La comparación ── */
-export type ClaseDif = "falta_en_libro" | "falta_en_reporte" | "fee" | "tip" | "credit" | "ajuste" | "libro_incompleto" | "recobro" | "reporte_corregido";
+export type ClaseDif = "falta_en_libro" | "falta_en_reporte" | "fee" | "tip" | "credit" | "ajuste" | "libro_incompleto" | "recobro" | "reporte_corregido" | "solo_en_csv";
 /* Lo del libro de una entrega (todas sus fechas): costo = −(fee + cancel_fee + return_fee), propina = −tip, crédito = credit, ajuste = −adjustment (lo que
    cobra DoorDash: negativo en el libro = lo que se le debe); el estado de la entrega, su cierre y su recobro (reverse + carry). En las diferencias del libro
    mismo (libro_incompleto, recobro), «reporte» es lo que DEBERÍA haber. aceptada = existe en drive_deliveries con accepted_at. */
@@ -148,7 +149,10 @@ export type LibroEntrega = {
 };
 /* Lo del reporte de una entrega (sus filas VIGENTES: de cada transacción, la versión que vale). corregidas = transacciones con más de una versión; antes y
    ahora = lo neto de esas transacciones en la versión anterior y en la que vale. */
-export type ReporteEntrega = { externo: string; filas: number; fee: number; tip: number; refund: number; ajuste: number; corregidas: number; antes: number; ahora: number };
+/* soloCsvN / soloCsv: transacciones que SOLO trajo un CSV en un día que cubre la API (no cuentan en el neto) y su neto; csvFuera: filas de CSV de la entrega
+   que dejaron de contar porque la API cubre su día (H1: lo que desaparece con ellas se arrastra). */
+export type ReporteEntrega = { externo: string; filas: number; fee: number; tip: number; refund: number; ajuste: number; corregidas: number; antes: number; ahora: number;
+  soloCsvN?: number; soloCsv?: number; csvFuera?: number };
 export type Diferencia = { clase: ClaseDif; externo: string; entrega: string | null; negocio: string | null; libro: number; reporte: number; dif: number };
 export const netoLibro = (l: Pick<LibroEntrega, "costo" | "propina" | "credito" | "ajuste">) => l.costo + l.propina - l.credito + l.ajuste;
 export const netoReporte = (r: Pick<ReporteEntrega, "fee" | "tip" | "refund" | "ajuste">) => r.fee + r.tip - r.refund + r.ajuste;
@@ -157,9 +161,10 @@ export const CLASES_NETO: readonly ClaseDif[] = ["falta_en_libro", "falta_en_rep
 
 export function compararDrive(libro: LibroEntrega[], reporte: ReporteEntrega[], o: { cubierto: boolean }): { difs: Diferencia[]; libroN: number; reporteN: number; libroCents: number; reporteCents: number } {
   const L = new Map(libro.map((x) => [x.externo, x])), R = new Map(reporte.filter((x) => x.filas > 0).map((x) => [x.externo, x]));
+  const S = new Map(reporte.filter((x) => (x.soloCsvN ?? 0) > 0).map((x) => [x.externo, x.soloCsv ?? 0]));
   const difs: Diferencia[] = [];
   let libroCents = 0, reporteCents = 0, libroN = 0;
-  for (const ext of [...new Set([...L.keys(), ...R.keys()])].sort()) {
+  for (const ext of [...new Set([...L.keys(), ...R.keys(), ...S.keys()])].sort()) {
     const l = L.get(ext), r = R.get(ext), en = l?.aceptada ? l : null;
     const nl = en ? netoLibro(en) : 0, nr = r ? netoReporte(r) : 0;
     if (en) { libroN++; libroCents += nl; }
@@ -179,6 +184,9 @@ export function compararDrive(libro: LibroEntrega[], reporte: ReporteEntrega[], 
     }
     // (2) Un reporte corregido: lo de antes contra lo que vale ahora (no cuenta en el neto: ya está en las de arriba).
     if (r && r.corregidas > 0) d("reporte_corregido", r.antes, r.ahora);
+    // (2b) Lo que SOLO trajo un CSV en un día que cubre la API: su propia diferencia (no cuenta en el neto; la API no lo trae).
+    const sc = S.get(ext);
+    if (sc !== undefined && sc !== 0) d("solo_en_csv", 0, sc);
     // (3) El libro mismo: cada entrega entregada tiene UN costo, UNA propina (si la hubo) y su recobro (R = C + P, o con la vuelta si no la absorbió To'Latino).
     if (en && en.estado === "delivered") {
       const debe = en.costoAceptado + en.propinaAceptada;
@@ -200,6 +208,7 @@ export const CLASE: Record<ClaseDif, { es: string; en: string }> = {
   libro_incompleto: { es: "Entregada sin su costo o su propina en el libro", en: "Delivered without its cost or tip in the ledger" },
   recobro: { es: "Entregada sin su recobro al negocio", en: "Delivered without its recovery from the business" },
   reporte_corregido: { es: "DoorDash corrigió su reporte", en: "DoorDash corrected its report" },
+  solo_en_csv: { es: "La factura (CSV) lo cobra y el reporte de la API no", en: "The invoice (CSV) charges it and the API report does not" },
 };
 
 /* La llave estable de una diferencia (la de la base: clase:external_delivery_id). */

@@ -62,7 +62,7 @@ const casos = [
   ['lo de una carga anulada sigue contando', C, 'where k.row_id = r.id and not drive_carga_anulada(u.id)) x', 'where k.row_id = r.id) x', true],
   ['el id de la entrega como id de la transacción', K, 'id: ["transaction_id", "transaction_uuid"],', 'id: ["transaction_id", "delivery_uuid"],', true],
   // A4 · un CSV cierra lo grande con una firma.
-  ['un CSV hace desaparecer una grande sin arrastrarla', C, 'if (p.carried || (t && t > prev.fin)) {', 'if (false) {', true],
+  ['un CSV hace desaparecer una grande sin arrastrarla', C, 'if (p.carried || (t && t > prev.fin) || fuera.has(p.externo)) {', 'if (p.carried || fuera.has(p.externo)) {', true],
   ['la misma persona anula el CSV', M, "elsif new.action = 'annulled' and cuenta_que_queda(ult.staff_id) = cuenta_que_queda(new.staff_id) then", "elsif new.action = 'annulled' and false then", true],
   // A5 · la ventana.
   ['la carga no vuelve a correr el día de aceptación', C, '...(await diasConDrive(k.desde, k.hasta, k.ciudades)), ...k.tocados]', '...(await diasConDrive(k.desde, k.hasta, k.ciudades))]', true],
@@ -75,7 +75,13 @@ const casos = [
   // Re-revisión de Fable (N1-N5 y el borde de A3).
   ['N1 · un CSV encoge una grande y no se arrastra (basta con que siga)', C, '        if (cur && Math.abs(p.dif) - Math.abs(cur.dif) <= tope) continue;', '        if (cur) continue;', true],
   ['N1 · la encogida se arrastra pero queda también la de ahora', C, '          if (cur) quitar.add(p.key);', '', true],
-  ['N1 · con la API cubriendo el día, lo solo-CSV cuenta igual', C, '     from y where y.n = 1 and y.cuenta and y.e = any($1::text[]) group by y.e', '     from y where y.n = 1 and y.e = any($1::text[]) group by y.e', true],
+  ['N1 · con la API cubriendo el día, lo solo-CSV cuenta igual', C, '     select y.e as externo, count(*) filter (where y.n = 1 and y.cuenta)::int as filas,', '     select y.e as externo, count(*) filter (where y.n = 1)::int as filas,', true],
+  // H1 · lo solo-CSV en un día de la API no se descarta en silencio, y lo que desaparece con ello se arrastra.
+  ['H1 · lo solo-CSV se descarta sin diferencia', K, '    if (sc !== undefined && sc !== 0) d("solo_en_csv", 0, sc);', '', true],
+  ['H1 · la entrega fuera del libro con solo CSV no se ve', K, '  for (const ext of [...new Set([...L.keys(), ...R.keys(), ...S.keys()])].sort()) {', '  for (const ext of [...new Set([...L.keys(), ...R.keys()])].sort()) {', true],
+  ['H1 · la base no admite la clase', M, "'reporte_corregido', 'solo_en_csv')", "'reporte_corregido')", true],
+  ['H1 · lo que desaparece al llegar la API no se arrastra', C, 'if (p.carried || (t && t > prev.fin) || fuera.has(p.externo)) {', 'if (p.carried || (t && t > prev.fin)) {', true],
+  ['H1 · no se cuentan las filas de CSV que dejaron de contar', C, 'count(*) filter (where not y.cuenta)::int as "csvFuera"', '0::int as "csvFuera"', true],
   ['A3 · la versión vigente solo entre las filas del día', C, 'from drive_report_rows w where w.external_delivery_id = any($1::text[])),', 'from drive_report_rows w where w.external_delivery_id = any($1::text[]) and w.report_day = $2::date),', true],
   ['N2 · otro día con los mismos montos cuenta como corregido', C, 'min(o.n) filter (where (o.f, o.t, o.rf, o.a) is distinct from (o.f1, o.t1, o.rf1, o.a1))', 'min(o.n) filter (where o.n > 1)', true],
   ['N3 · un día que falla detiene el barrido', C, '  await B.cada(tocan, (x) => `${x.ciudad} ${x.dia}`, async (x) => {', '  await (async (_l: Tocado[], _k: unknown, f: (x: Tocado) => Promise<void>) => { for (const x of tocan) await f(x); })(tocan, 0, async (x) => {', true],

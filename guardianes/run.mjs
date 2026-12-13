@@ -32239,11 +32239,19 @@ const guardianes = {
     if (!/coalesce\(-sum\(l\.amount_cents\) filter \(where l\.kind = 'adjustment'\), 0\)::int as ajuste/.test(dd)) falla(G, C, 0, "el ajuste del libro cuenta en el neto (M2)");
     if (!/not drive_carga_anulada\(u\.id\)/.test(dd) || !/order by v\.cuenta desc, v\.api desc, v\.ult desc, v\.id desc/.test(dd) || !/drive_dia_cubierto\(\$1::date, \$2\)/.test(dd))
       falla(G, C, 0, "datosDelDia: solo lo de cargas no anuladas, la versión de la API sobre la del CSV, y cubierto por ciudad (A3, A4, M1)");
-    if (!/x\.api or not exists \(select 1 from drive_report_uploads u where u\.source <> 'csv' and r\.report_day between u\.day_from and u\.day_to\) as cuenta/.test(dd) || !/from y where y\.n = 1 and y\.cuenta and y\.e = any/.test(dd))
+    if (!/x\.api or not exists \(select 1 from drive_report_uploads u where u\.source <> 'csv' and r\.report_day between u\.day_from and u\.day_to\) as cuenta/.test(dd) || !/count\(\*\) filter \(where y\.n = 1 and y\.cuenta\)::int as filas,/.test(dd))
       falla(G, C, 0, "datosDelDia: con el día cubierto por la API, una fila que solo trajo un CSV no cuenta (N1)");
-    if (!/ids as \(select distinct w\.dd_id, w\.line_type from drive_report_rows w where w\.external_delivery_id = any\(\$1::text\[\]\)\)/.test(dd) || !/from y where y\.n = 1 and y\.cuenta and y\.e = any\(\$1::text\[\]\)/.test(dd))
+    if (!/ids as \(select distinct w\.dd_id, w\.line_type from drive_report_rows w where w\.external_delivery_id = any\(\$1::text\[\]\)\)/.test(dd) || !/from y where y\.e = any\(\$1::text\[\]\) group by y\.e/.test(dd))
       falla(G, C, 0, "datosDelDia: la versión vigente se elige entre TODAS las filas de ese id de DoorDash, no solo las del día (A3)");
     if (!/\(o\.f, o\.t, o\.rf, o\.a\) is distinct from \(o\.f1, o\.t1, o\.rf1, o\.a1\)/.test(dd)) falla(G, C, 0, "datosDelDia: es un reporte corregido solo si cambian los montos (N2)");
+    // H1: lo que SOLO trajo un CSV en un día que cubre la API no se descarta en silencio: es su diferencia (solo_en_csv), y lo que desaparece mientras la
+    // entrega tiene filas de CSV que dejaron de contar se arrastra (dos firmas si es grande).
+    if (!/count\(\*\) filter \(where y\.n = 1 and not y\.cuenta\)::int as "soloCsvN", coalesce\(sum\(y\.neto\) filter \(where y\.n = 1 and not y\.cuenta\), 0\)::int as "soloCsv"/.test(dd)
+        || !/count\(\*\) filter \(where not y\.cuenta\)::int as "csvFuera"/.test(dd))
+      falla(G, C, 0, "datosDelDia: lo que solo trajo un CSV en un día que cubre la API sale como «solo en el CSV», no se descarta (H1)");
+    if (!/const sc = S\.get\(ext\);\n\s+if \(sc !== undefined && sc !== 0\) d\("solo_en_csv", 0, sc\);/.test(cd) || !/\.\.\.S\.keys\(\)\]/.test(cd) || !/solo_en_csv: \{ es: "/.test(k)
+        || !/'reporte_corregido', 'solo_en_csv'\)/.test(m))
+      falla(G, K, 0, "compararDrive: la diferencia «solo en el CSV» (también de una entrega que no está en el libro), con su texto y en la base (H1)");
     // (5)
     const cdd = cuerpoFn(c, "conciliarDriveDia"), tx0 = cdd.indexOf("await tx(async (c) => {"), txf = cdd.indexOf("\n  });", tx0);
     const enTx = tx0 >= 0 && txf > tx0 ? cdd.slice(tx0, txf) : "";
@@ -32255,7 +32263,8 @@ const guardianes = {
     if (!/if \(ult !== "resuelta_sola" && ult !== "resuelta"\) return null;/.test(ra) || !/'reabierta_sola', null/.test(ra)) falla(G, DA, 0, "driveReconAbiertaEnTx: la alerta cerrada de una diferencia que vuelve o cambia se reabre (no basta on conflict do nothing)");
     if (!/if \(ult\.id is null or drive_dif_estado\(p_day, p_city, p_key\) = 'open' or ult\.diff_cents = dif then return false; end if;|if dif is null or ult\.id is null or drive_dif_estado\(p_day, p_city, p_key\) = 'open' or ult\.diff_cents = dif then return false; end if;/.test(sp(ultimaFn("drive_dif_reabrir_sola"))))
       falla(G, M, 0, "drive_dif_reabrir_sola: reabre solo la que no está abierta y cambió de monto respecto a lo firmado");
-    if (!/if \(Math\.abs\(p\.dif\) <= tope \|\| p\.estado === "closed"\) continue;/.test(enTx) || !/if \(p\.carried \|\| \(t && t > prev\.fin\)\) \{\n\s+arr\.push\(/.test(enTx))
+    if (!/if \(Math\.abs\(p\.dif\) <= tope \|\| p\.estado === "closed"\) continue;/.test(enTx) || !/if \(p\.carried \|\| \(t && t > prev\.fin\) \|\| fuera\.has\(p\.externo\)\) \{\n\s+arr\.push\(/.test(enTx)
+        || !/const fuera = new Set\(D\.reporte\.filter\(\(x\) => \(x\.csvFuera \?\? 0\) > 0\)\.map\(\(x\) => x\.externo\)\);/.test(enTx))
       falla(G, C, 0, "una diferencia grande que desaparece por un CSV del equipo no se cierra sola: se arrastra hasta las dos firmas (A4)");
     // N1 (re-revisión de Fable): la que sigue pero un CSV la ENCOGIÓ más que el tope también se arrastra, con su monto anterior (y sale la de ahora).
     if (!/const cur = ahora\.get\(p\.key\);\n\s+if \(cur && Math\.abs\(p\.dif\) - Math\.abs\(cur\.dif\) <= tope\) continue;/.test(enTx) || !/if \(cur\) quitar\.add\(p\.key\);/.test(enTx)

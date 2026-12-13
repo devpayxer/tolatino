@@ -18,7 +18,8 @@
 //      vuelve a correr un día viejo con un asiento nuevo; el ajuste del libro cuenta; un CSV cubre solo sus ciudades; un día con 55 diferencias por páginas;
 //      la Reporting API un día por pedido, anotado aunque falle, con espera creciente, retomando su report_id y con su propio corte. Re-revisión: un CSV que
 //      ENCOGE una grande la arrastra con su monto anterior (y avisa); con la API cubriendo el día, lo solo-CSV no cuenta; otro día con los mismos montos no
-//      es una corrección; la API a ±1 día; el día listo se pide una vez más a las 48 h.
+//      es una corrección; la API a ±1 día; el día listo se pide una vez más a las 48 h. H1: lo solo-CSV en un día de la API es «solo en el CSV» (también
+//      fuera del libro; grande = dos firmas) y la grande abierta que la API tapa se arrastra.
 //   5. Super Admin › Transacciones › DoorDash › Conciliación en teléfono (iPhone 13) y computadora (1440×900): la lista, el día, la diferencia y «Explicar»
 //      con su motivo desde la pantalla. Capturas en $PRUEBAS_CAPTURAS (o <salida>/cap).
 // Precondiciones propias (corre dos veces seguidas): su semana y su día al azar, sus negocios, su cliente y sus dos personas del equipo; enciende
@@ -464,10 +465,34 @@ let SIM = null;
     const kM2 = await CC.cargarReporteDrive((await DP.reporteDrive(Y3, Y3)).csv, { source: 'api', rango: { desde: Y3, hasta: Y3 } });
     await CC.conciliarDriveDia(Y3, CIU);
     const M2 = await difsDe(await ultRun(Y3));
-    ok(kM2.ok && !M2.some((x) => x.ext === nM.ext), `llega la API ($6.00) y cubre el día: la fila que solo trajo el CSV ya no cuenta (${M2.filter((x) => x.ext === nM.ext).map((x) => x.k).join(', ') || 'nada'})`);
+    const M2m = M2.filter((x) => x.ext === nM.ext);
+    ok(kM2.ok && M2m.length === 1 && M2m[0].clase === 'solo_en_csv' && M2m[0].d === 650,
+      `llega la API ($6.00) y cubre el día: la fila que solo trajo el CSV no cuenta en el costo, pero no se pierde: «solo en el CSV» $6.50 (${M2m.map((x) => `${x.clase} ${x.d}`).join(', ') || 'nada'})`);
     // N2 · el mismo id con otro día y los mismos montos: se guarda, pero no es una corrección.
     const sN = await CC.subirReporteDrive(S1, csvDe([{ id: ref(nM.ext), ext: nM.ext, dia: diaMas(Y3, 1), fee: 600 }]), `Factura N ${RUN}`);
-    ok(sN.ok && !/corrige/.test(sN.msg.es) && !(await difsDe(await ultRun(Y3))).some((x) => x.ext === nM.ext), 'el mismo id con otro día y los mismos montos: no es «DoorDash corrigió su reporte»');
+    ok(sN.ok && !/corrige/.test(sN.msg.es) && !(await difsDe(await ultRun(Y3))).some((x) => x.ext === nM.ext && x.clase !== 'solo_en_csv'), 'el mismo id con otro día y los mismos montos: no es «DoorDash corrigió su reporte»');
+    // H1 · (a) una entrega que no está en el libro y solo la trae el CSV en un día de la API: su diferencia «solo en el CSV», grande = dos firmas.
+    const extS = `tl-${CIU}-zs${RUN}-1`;
+    const sS = await CC.subirReporteDrive(S1, csvDe([{ id: `tx-s${RUN}`, ext: extS, dia: Y3, fee: 1500 }]), `Factura S ${RUN}`);
+    const DS = (await difsDe(await ultRun(Y3))).filter((x) => x.ext === extS);
+    ok(sS.ok && DS.length === 1 && DS[0].clase === 'solo_en_csv' && DS[0].d === 1500 && await estadoDe(Y3, DS[0].k) === 'open',
+      `fuera del libro y solo en el CSV, con la API cubriendo el día: no se descarta («solo en el CSV» ${DS.map((x) => x.d).join(', ')})`);
+    const cS1 = DS[0] ? await CC.notaDriveDif(S1, { dia: Y3, ciudad: CIU, key: DS[0].k, accion: 'cerrar', dif: 1500, motivo: 'La cierro yo sola' }) : { ok: false, msg: { es: '' } };
+    const cS2 = DS[0] ? await CC.notaDriveDif(S1, { dia: Y3, ciudad: CIU, key: DS[0].k, accion: 'cerrar', dif: 1500, motivo: 'Otra vez yo' }) : { ok: true };
+    ok(cS1.ok && /otra persona/.test(cS1.msg.es) && !cS2.ok && await estadoDe(Y3, DS[0]?.k ?? '') !== 'closed', 'es grande: cerrarla queda en pedido y la misma persona no la cierra (dos firmas)');
+    // H1 · (b) una grande ya abierta por un CSV; llega la API y la tapa: no se cierra sola, se arrastra (y lo del CSV queda como «solo en el CSV»).
+    const Y5 = diaMas(W0, 14);
+    const nP = await entregaCompleta(B1, u, { fee: 1000, tax: 0, tip: 0, dia: Y5, minuto: 8 });
+    const kP = `fee:${nP.ext}`;
+    const sP = await CC.subirReporteDrive(S1, csvDe([{ id: `tx-p${RUN}`, ext: nP.ext, dia: Y5, fee: 2200 }]), `Factura P ${RUN}`);
+    ok(sP.ok && (await difsDe(await ultRun(Y5))).find((x) => x.k === kP)?.d === 1200, 'una grande abierta por un CSV: +$12.00');
+    const kP2 = await CC.cargarReporteDrive((await DP.reporteDrive(Y5, Y5)).csv, { source: 'api', rango: { desde: Y5, hasta: Y5 } });
+    await CC.conciliarDriveDia(Y5, CIU);
+    const DP5 = (await difsDe(await ultRun(Y5))).filter((x) => x.ext === nP.ext);
+    const pP = DP5.find((x) => x.k === kP);
+    ok(kP2.ok && pP?.carried === true && pP.d === 1200 && await estadoDe(Y5, kP) === 'open' && (await alerta(`drive:${kP}`)).ult !== 'resuelta_sola',
+      `llega la API y la tapa: no se cierra sola, se arrastra con su +$12.00 y su alerta sigue abierta (${DP5.map((x) => `${x.clase} ${x.d}${x.carried ? ' arrastrada' : ''}`).join(', ')})`);
+    ok(DP5.some((x) => x.clase === 'solo_en_csv' && x.d === 2200), 'y lo que trajo el CSV queda como «solo en el CSV» ($22.00)');
     // N4 · la API: una fila a un día de lo pedido entra (zona horaria de DoorDash); a dos días, no.
     const filaQ = (d) => `transaction_id,external_delivery_id,transaction_type,delivery_date,drive_fee,drive_fee_tax,dasher_tip,refund_amount,adjustments\ntx-q${RUN},${nM.ext},DELIVERY,${d},6.00,0.00,0.00,0.00,0.00\n`;
     ok(KC.leerReporteDrive(filaQ(diaMas(Y3, 1)), { rango: { desde: Y3, hasta: Y3 } }).ok && !KC.leerReporteDrive(filaQ(diaMas(Y3, 2)), { rango: { desde: Y3, hasta: Y3 } }).ok,

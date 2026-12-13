@@ -8,7 +8,8 @@
 --     trajo una carga anulada no cuenta.
 -- (2) drive_report_rows: las filas del reporte, SOLO INSERCIÓN, una por CONTENIDO (id de DoorDash, tipo, entrega, día y montos): cargar el mismo reporte dos
 --     veces no duplica nada; un reporte CORREGIDO (el mismo id con otro monto) es otra versión que no se descarta: vale la de la API sobre la del CSV y, entre
---     ellas, la más nueva, y el cambio es su propia diferencia (reporte_corregido). drive_report_links: qué carga trajo cada fila (una fila la pueden traer
+--     ellas, la más nueva, y el cambio es su propia diferencia (reporte_corregido). Con el día cubierto por la API, lo que solo trajo un CSV no cuenta,
+--     pero tampoco se pierde: es su propia diferencia (solo_en_csv). drive_report_links: qué carga trajo cada fila (una fila la pueden traer
 --     varias; cuenta si la trajo una carga no anulada). La BASE pone la entrega, la ciudad y el negocio (por external_delivery_id; una entrega que no existe
 --     aquí toma la ciudad de su id, tl-<ciudad>-…, y se queda sin entrega: es la diferencia «falta en el libro»). Una fila de otra cuenta no entra.
 -- (3) drive_reconciliations: la corrida por día y ciudad (cuadra · diferencias · sin_reporte), con lo que dice el libro y lo que dice el reporte. SOLO INSERCIÓN;
@@ -234,7 +235,7 @@ create table if not exists drive_reconciliation_diffs (
   city_id               text not null references cities (id),
   -- clase:external_delivery_id — la misma diferencia en otra corrida del mismo día y ciudad conserva su estado (sus notas).
   diff_key              text not null check (diff_key ~ '^[a-z_]+:tl-[a-z0-9-]{3,80}$'),
-  clase                 text not null check (clase in ('falta_en_libro', 'falta_en_reporte', 'fee', 'tip', 'credit', 'ajuste', 'libro_incompleto', 'recobro', 'reporte_corregido')),
+  clase                 text not null check (clase in ('falta_en_libro', 'falta_en_reporte', 'fee', 'tip', 'credit', 'ajuste', 'libro_incompleto', 'recobro', 'reporte_corregido', 'solo_en_csv')),
   external_delivery_id  text not null,
   delivery_id           bigint references drive_deliveries (id),
   business_id           text references businesses (id),

@@ -69,7 +69,8 @@ async function datosDelDia(c: Q, dia: string, ciudad: string): Promise<{ libro: 
        from drive_deliveries d left join drive_closures k on k.delivery_id = d.id left join drive_ledger l on l.delivery_id = d.id
       where d.external_delivery_id = any($1::text[]) group by d.id, k.closing`, [ext])).rows;
   // Las filas VIGENTES de cada transacción de DoorDash: solo las que trajo una carga no anulada, y del CSV solo si ninguna carga de la API cubre ese día (lo
-  // que trae la API manda: una fila que solo trajo un CSV no cuenta ni encoge lo de la API, N1; sí queda como versión anterior para «corregido»). De sus versiones (TODAS las de ese id de DoorDash, de
+  // que trae la API manda: una fila que solo trajo un CSV no cuenta ni encoge lo de la API, N1; sí queda como versión anterior para «corregido» y, si la API
+  // no trae ese id, es su propia diferencia «solo en el CSV», H1). De sus versiones (TODAS las de ese id de DoorDash, de
   // cualquier día y entrega) vale la de la API sobre la del CSV y, entre ellas, la de la carga más nueva. Es un reporte corregido solo si cambian los MONTOS
   // (antes = la versión más nueva con otros montos; ahora = la que vale); otro día u otra entrega con los mismos montos no lo es (N2).
   const reporte = (await c.query<ReporteEntrega & { csvAt: number | null }>(
@@ -87,11 +88,15 @@ async function datosDelDia(c: Q, dia: string, ciudad: string): Promise<{ libro: 
      m as (select o.*, min(o.n) filter (where (o.f, o.t, o.rf, o.a) is distinct from (o.f1, o.t1, o.rf1, o.a1)) over (partition by o.dd_id, o.line_type) as na,
                   max(o.csv_at) over (partition by o.dd_id, o.line_type) as cp from o),
      y as (select m.*, max(m.neto) filter (where m.n = m.na) over (partition by m.dd_id, m.line_type) as an from m)
-     select y.e as externo, count(*)::int as filas, coalesce(sum(y.f), 0)::int as fee, coalesce(sum(y.t), 0)::int as tip, coalesce(sum(y.rf), 0)::int as refund,
-            coalesce(sum(y.a), 0)::int as ajuste, count(*) filter (where y.na is not null)::int as corregidas,
-            coalesce(sum(y.an) filter (where y.na is not null), 0)::int as antes, coalesce(sum(y.neto) filter (where y.na is not null), 0)::int as ahora,
-            extract(epoch from max(y.cp))::float8 as "csvAt"
-       from y where y.n = 1 and y.cuenta and y.e = any($1::text[]) group by y.e`, [ext])).rows;
+     select y.e as externo, count(*) filter (where y.n = 1 and y.cuenta)::int as filas,
+            coalesce(sum(y.f) filter (where y.n = 1 and y.cuenta), 0)::int as fee, coalesce(sum(y.t) filter (where y.n = 1 and y.cuenta), 0)::int as tip,
+            coalesce(sum(y.rf) filter (where y.n = 1 and y.cuenta), 0)::int as refund, coalesce(sum(y.a) filter (where y.n = 1 and y.cuenta), 0)::int as ajuste,
+            count(*) filter (where y.n = 1 and y.cuenta and y.na is not null)::int as corregidas,
+            coalesce(sum(y.an) filter (where y.n = 1 and y.cuenta and y.na is not null), 0)::int as antes,
+            coalesce(sum(y.neto) filter (where y.n = 1 and y.cuenta and y.na is not null), 0)::int as ahora,
+            count(*) filter (where y.n = 1 and not y.cuenta)::int as "soloCsvN", coalesce(sum(y.neto) filter (where y.n = 1 and not y.cuenta), 0)::int as "soloCsv",
+            count(*) filter (where not y.cuenta)::int as "csvFuera", extract(epoch from max(y.cp))::float8 as "csvAt"
+       from y where y.e = any($1::text[]) group by y.e`, [ext])).rows;
   return { libro, reporte, cubierto };
 }
 
@@ -112,6 +117,7 @@ export async function conciliarDriveDia(dia: string, ciudad: string, quien: { po
     // corrida (o que ya venía arrastrada) y que nadie cerró NO se cierra sola: se arrastra con su monto hasta que la cierran dos personas (A4).
     const prev = (await c.query<{ id: string; fin: number }>(`select r.id::text, extract(epoch from r.finished_at)::float8 as fin from drive_reconciliations r where r.city_id = $1 and r.day = $2::date order by r.id desc limit 1`, [ciudad, dia])).rows[0];
     const ahora = new Map(k.difs.map((x) => [llaveDif(x), x])), csv = new Map(D.reporte.map((x) => [x.externo, x.csvAt]));
+    const fuera = new Set(D.reporte.filter((x) => (x.csvFuera ?? 0) > 0).map((x) => x.externo));
     const arr: DifCorrida[] = [], quitar = new Set<string>();
     if (prev) {
       const P = (await c.query<{ key: string; clase: ClaseDif; externo: string; entrega: string | null; negocio: string | null; libro: number; reporte: number; dif: number; carried: boolean; estado: string }>(
@@ -125,7 +131,8 @@ export async function conciliarDriveDia(dia: string, ciudad: string, quien: { po
         const cur = ahora.get(p.key);
         if (cur && Math.abs(p.dif) - Math.abs(cur.dif) <= tope) continue;
         const t = csv.get(p.externo);
-        if (p.carried || (t && t > prev.fin)) {
+        // También si la entrega tiene filas de CSV que dejaron de contar (llegó la API y cubre el día: H1); lo que desaparece con ellas espera dos firmas.
+        if (p.carried || (t && t > prev.fin) || fuera.has(p.externo)) {
           arr.push({ clase: p.clase, externo: p.externo, entrega: p.entrega, negocio: p.negocio, libro: p.libro, reporte: p.reporte, dif: p.dif, arrastrada: true, recien: !p.carried });
           if (cur) quitar.add(p.key);
         }
@@ -179,6 +186,10 @@ export async function conciliarDriveDia(dia: string, ciudad: string, quien: { po
 }
 function detalleDe(d: Diferencia, dia: string): Bi {
   const que = CLASE[d.clase], interna = d.clase === "libro_incompleto" || d.clase === "recobro", corr = d.clase === "reporte_corregido";
+  if (d.clase === "solo_en_csv") return {
+    es: `${que.es} (${d.externo}, ${dia}): la factura del portal dice ${usd(d.reporte)} y el reporte de la API no lo trae. Explícala o ciérrala con su motivo en Transacciones › DoorDash › Conciliación`,
+    en: `${que.en} (${d.externo}, ${dia}): the portal invoice says ${usd(d.reporte)} and the API report does not have it. Explain or close it with its reason in Transactions › DoorDash › Reconciliation`,
+  };
   return {
     es: `${que.es} (${d.externo}, ${dia}): ${corr ? "antes decía" : "el libro dice"} ${usd(d.libro)} y ${interna ? "debería ser" : corr ? "ahora dice" : "DoorDash dice"} ${usd(d.reporte)}. Explícala o ciérrala con su motivo en Transacciones › DoorDash › Conciliación`,
     en: `${que.en} (${d.externo}, ${dia}): ${corr ? "it said" : "the ledger says"} ${usd(d.libro)} and ${interna ? "it should be" : corr ? "now says" : "DoorDash says"} ${usd(d.reporte)}. Explain or close it with its reason in Transactions › DoorDash › Reconciliation`,
