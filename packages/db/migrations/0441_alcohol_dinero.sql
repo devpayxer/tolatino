@@ -36,12 +36,16 @@ alter table sim_intents add constraint sim_intents_on_behalf_of_formato check (o
 alter table sim_intents validate constraint sim_intents_on_behalf_of_formato;
 
 -- ════════════════════ (4) Con alcohol, a nombre del negocio; sin alcohol, nunca ════════════════════
-create or replace function payments_alcohol_obo() returns trigger language plpgsql as $$
+-- Corre como su dueño (security definer, ruta fija): payments y stripe_accounts tienen RLS y la regla se cumple aunque quien escribe no vea la
+-- cuenta del negocio. Falla cerrado: lo que no puede comprobar lo rechaza (nunca un «return null» antes de comprobar).
+create or replace function payments_alcohol_obo() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare p record; alc boolean; biz text; cuenta text; previa text;
 begin
-  -- La fila como quedó (diferido: al confirmar), no la del momento del insert.
+  -- La fila como quedó (diferido: al confirmar), no la del momento del insert. Un cobro nunca se borra (estados): si no está, se rechaza.
   select x.id, x.operation_id, x.business_id, x.stripe_on_behalf_of into p from payments x where x.id = new.id;
-  if not found then return null; end if;
+  if not found then
+    raise exception 'payments_alcohol_obo: el cobro % no se encontró al confirmar', new.id using errcode = '23514', hint = 'obo_sin_fila';
+  end if;
   select o.alcohol, o.business_id into alc, biz from operations o where o.id = p.operation_id;
   if not coalesce(alc, false) then
     if p.stripe_on_behalf_of is not null then
@@ -76,7 +80,7 @@ create constraint trigger payments_alcohol_obo after insert or update of stripe_
   deferrable initially deferred for each row execute function payments_alcohol_obo();
 
 -- ════════════════════ (5) Con cobros, la operación no cambia de vendedor ════════════════════
-create or replace function operations_alcohol_vendedor() returns trigger language plpgsql as $$
+create or replace function operations_alcohol_vendedor() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if new.alcohol is distinct from old.alcohol and exists (select 1 from payments p where p.operation_id = new.id) then
     raise exception 'operations_alcohol_vendedor: la operación % ya tiene cobros y no cambia de «con alcohol» (vendedor)', new.id using errcode = '23514', hint = 'obo_cambia';
@@ -85,6 +89,9 @@ begin
 end $$;
 drop trigger if exists operations_alcohol_vendedor on operations;
 create trigger operations_alcohol_vendedor before update of alcohol on operations for each row execute function operations_alcohol_vendedor();
+
+-- Solo las disparan sus tablas: nadie las ejecuta suelto (security definer).
+revoke execute on function payments_alcohol_obo(), operations_alcohol_vendedor() from public;
 
 select tolatino_privilegios();
 

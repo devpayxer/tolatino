@@ -54,8 +54,8 @@ export function mismoLado(pm: string | null | undefined, cuenta: string | null |
   return m !== "apagado" && m === modoDe(cuenta);
 }
 
-/* 9al-3 (BQ) · aNombreDe: la cuenta a cuyo nombre salió (on_behalf_of), solo en un cobro con alcohol; la pone quien lo pidió (cobros › retenerPedido) para
-   anotarla (registrarRetencion). Sin alcohol no viene (lo de siempre). */
+/* 9al-3 (BQ) · aNombreDe: la cuenta a cuyo nombre salió (on_behalf_of), solo en un cobro con alcohol; la pone la pasarela misma
+   (retener, cobrarFuera) en toda respuesta «ok» de un cobro a nombre del negocio, para anotarla (registrarRetencion). Sin alcohol no viene (lo de siempre). */
 export type Retencion = { ok: true; pi: string; estado: "retenido" | "accion"; secreto?: string; marca: string | null; ultimos4: string | null; huella?: string | null; verificar?: Verificar; aNombreDe?: string }
   | { ok: false; codigo: string; mensaje: { es: string; en: string } };
 /* 9k · 3-D Secure: lo que la hoja necesita para completar la verificación del banco (Stripe.js handleNextAction, o confirmCardPayment con la tarjeta
@@ -211,6 +211,9 @@ export const pasarela = {
     const obo = vendedor(x.aNombreDe, x.destino);
     if (obo === "malo") return { ok: false, codigo: "a_nombre_de", mensaje: A_NOMBRE_DE_MAL };
     if (obo) x = { ...x, idem: llaveDeVendedor(x.idem, obo) };
+    // 9al-3 · Toda respuesta «ok» dice a nombre de quién salió (aNombreDe): Stripe, el simulador y la verificación previa del mismo cobro (su llave ya
+    // lleva al vendedor). Quien la anota (cobros › registrarRetencion, el extra por peso) la toma de aquí. Sin alcohol, la misma respuesta de siempre.
+    const r = await (async (): Promise<Retencion> => {
     // 9k · 3-D Secure: si este mismo cobro ya pidió verificar, se sigue donde quedó (pendiente → la hoja otra vez; verificada → retenido, sin cobrar
     // otra vez); si venció o falló, es un intento nuevo con otra llave.
     const v = await this.verificacionPrevia(x.idem, !!x.usuario);
@@ -263,6 +266,8 @@ export const pasarela = {
       }
       return { ok: false, codigo: err?.rechazo ?? err?.codigo ?? "error", mensaje: err?.tipo === "red" ? traducir("processing_error") : traducir(err?.rechazo ?? err?.codigo ?? null) };
     }
+    })();
+    return r.ok && obo ? { ...r, aNombreDe: obo } : r;
   },
 
   /* 6c · Boletos: el cobro queda en la plataforma (sin destino ni comisión en el cargo) con `transfer_group` = el evento; al
@@ -470,11 +475,14 @@ export const pasarela = {
      29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · También «un día más» y los días tarde (kind 'renta', `que`) y el mes del plan del
      Hogar (kind 'plan'); `minutos`: lo que vive la verificación cuando quien paga no está (el aviso con el enlace: cobro-fuera › VERIFICAR_FUERA_MIN). */
   /* 9al-3 · aNombreDe: como en retener (con alcohol, on_behalf_of = la cuenta del destino y su propia llave; sin él, lo de siempre, byte a byte). */
-  async cobrarFuera(x: { centavos: number; comision: number; destino: string; pm: string; cliente?: string | null; idem: string; meta: Record<string, string>; usuario?: Quien; verif?: { kind: "renta" | "plan"; op: string; base: string; que?: Verificar["que"]; minutos?: number }; aNombreDe?: string | null }): Promise<{ ok: true; id: string; marca: string | null; ultimos4: string | null } | { ok: false; codigo: string; mensaje: { es: string; en: string }; pi?: string; verificar?: Verificar }> {
+  async cobrarFuera(x: { centavos: number; comision: number; destino: string; pm: string; cliente?: string | null; idem: string; meta: Record<string, string>; usuario?: Quien; verif?: { kind: "renta" | "plan"; op: string; base: string; que?: Verificar["que"]; minutos?: number }; aNombreDe?: string | null }): Promise<{ ok: true; id: string; marca: string | null; ultimos4: string | null; aNombreDe?: string } | { ok: false; codigo: string; mensaje: { es: string; en: string }; pi?: string; verificar?: Verificar }> {
     { const rv = await pagoRevision(); if (rv) return { ok: false, codigo: "revision", mensaje: rv }; }
     const obo = vendedor(x.aNombreDe, x.destino);
     if (obo === "malo") return { ok: false, codigo: "a_nombre_de", mensaje: A_NOMBRE_DE_MAL };
     if (obo) x = { ...x, idem: llaveDeVendedor(x.idem, obo) };
+    // 9al-3 · Como en retener: el «ok» dice a nombre de quién salió (aNombreDe); sin alcohol, la respuesta de siempre.
+    type Fuera = { ok: true; id: string; marca: string | null; ultimos4: string | null } | { ok: false; codigo: string; mensaje: { es: string; en: string }; pi?: string; verificar?: Verificar };
+    const r = await (async (): Promise<Fuera> => {
     // El banco pidió autenticar (fuera de sesión): con quien paga, su verificación; sin él, un «no» que dice por qué.
     const pideBanco = async (pi: string, secreto: string) => {
       const verificar = x.usuario && x.verif ? await registrarAccion({ pi, base: x.verif.base, idem: x.idem, quien: x.usuario, kind: x.verif.kind, op: x.verif.op, monto: x.centavos, pm: x.pm, secreto, que: x.verif.que, minutos: x.verif.minutos }) : undefined;
@@ -513,6 +521,8 @@ export const pasarela = {
       if ((err?.codigo === "authentication_required" || err?.rechazo === "authentication_required") && err.intento?.id) return pideBanco(err.intento.id, err.intento.client_secret ?? "");
       return { ok: false, codigo: err?.rechazo ?? err?.codigo ?? "error", mensaje: traducir(err?.rechazo ?? err?.codigo ?? null) };
     }
+    })();
+    return r.ok && obo ? { ...r, aNombreDe: obo } : r;
   },
 
   /* Cobrar lo retenido (el negocio aceptó). Idempotente: si ya se cobró, no vuelve a cobrar.

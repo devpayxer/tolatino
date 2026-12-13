@@ -74,19 +74,30 @@ export async function retenerPedido(x: { negocio: string; cuenta: string; clave:
   // reusa, porque sería dar por retenido un monto que la persona ya no ve; se suelta y queda anotada ('soltada') y la pasarela hace un intento nuevo con
   // otra llave (verificacionPrevia: la última ya no está viva). Si Stripe no la suelta, no se sigue. Guardián claveNuevaConOtroMonto.
   // 9al-3 · Con alcohol, la llave lleva el vendedor (pasarela › llaveDeVendedor): la verificación de antes se busca con esa misma llave.
-  const base = llaveDeVendedor(`ord-${x.clave}-${x.pm.slice(-24)}`, aNombreDe);
+  const llana = `ord-${x.clave}-${x.pm.slice(-24)}`, base = llaveDeVendedor(llana, aNombreDe);
   const vieja = (await c.query<{ pi: string; amt: number }>(
     `select a.pi, a.amount_cents as amt from payment_actions a where a.base_idem = $1::text and a.user_id = $2::uuid and a.kind = 'en_sesion' and a.status in ('pendiente', 'verificada')
         and a.amount_cents <> $3::int and not exists (select 1 from payments p where p.stripe_payment_intent = a.pi) order by a.created_at desc limit 1`, [base, x.userId, x.total])).rows[0];
   if (vieja && (await soltarVerificacion(vieja.pi, { que: { es: `Verificación del banco de ${x.numero} con otro monto (${money(vieja.amt)}; ahora ${money(x.total)})`, en: `Bank verification of ${x.numero} for another amount (${money(vieja.amt)}; now ${money(x.total)})` },
     monto: vieja.amt, persona: x.userId, negocio: x.negocio, luego: "sigue", ultimo: false })).e !== "liberada")
     return { ok: false, codigo: "red", mensaje: { es: "Tu banco no respondió. Prueba de nuevo en un momento.", en: "Your bank did not respond. Try again in a moment." }, comision: fee, servicio };
+  // 9al-3 · La misma clave con OTRO vendedor (el carrito ganó o perdió el alcohol): la verificación viva de la otra forma de la llave (con o sin el
+  // vendedor, con cualquier monto) tampoco se reusa: se suelta igual (anotada 'soltada') y, si no se suelta, no se sigue.
+  const otraLlave = aNombreDe ? llana : llaveDeVendedor(llana, x.cuenta);
+  const deOtroVendedor = (await c.query<{ pi: string; amt: number }>(
+    `select a.pi, a.amount_cents as amt from payment_actions a where a.base_idem = $1::text and a.user_id = $2::uuid and a.kind = 'en_sesion' and a.status in ('pendiente', 'verificada')
+        and not exists (select 1 from payments p where p.stripe_payment_intent = a.pi) order by a.created_at desc limit 1`, [otraLlave, x.userId])).rows[0];
+  if (deOtroVendedor) {
+    const suelta = await soltarVerificacion(deOtroVendedor.pi, { que: { es: `Verificación del banco de ${x.numero} a nombre de otro vendedor (${money(deOtroVendedor.amt)})`, en: `Bank verification of ${x.numero} under another seller (${money(deOtroVendedor.amt)})` },
+      monto: deOtroVendedor.amt, persona: x.userId, negocio: x.negocio, luego: "sigue", ultimo: false });
+    if (suelta.e !== "liberada") return { ok: false, codigo: "red", mensaje: { es: "Tu banco no respondió. Prueba de nuevo en un momento.", en: "Your bank did not respond. Try again in a moment." }, comision: fee, servicio };
+  }
   const cliente = await pasarela.cliente(x.userId, x.pm).catch(() => null);
   // 9k · Con quien paga: si el banco pide 3-D Secure, la verificación queda a su nombre y la pantalla la completa en la hoja (lib/pagos/verificacion.ts).
   const r = await pasarela.retener({ centavos: x.total, comision: fee, destino: x.cuenta, pm: x.pm, cliente, idem: `ord-${x.clave}-${x.pm.slice(-24)}` /* = base: otra tarjeta = otro intento; la misma = idempotente */, meta: { order: x.numero, business_id: x.negocio },
     ...(aNombreDe ? { aNombreDe } : {}), usuario: { id: x.userId, negocio: x.negocio } });
-  // 9al-3 · La pasarela solo contesta «retenido» si salió a ese nombre (con otra cuenta no manda nada): se anota con el resultado (registrarRetencion).
-  return { ...r, comision: fee, servicio, ...(r.ok && aNombreDe ? { aNombreDe } : {}) };
+  // 9al-3 · La pasarela misma contesta a nombre de quién salió (aNombreDe, solo con alcohol): se anota con el resultado (registrarRetencion).
+  return { ...r, comision: fee, servicio };
 }
 /* 9al-3 · La llave de un cobro a nombre de un vendedor: LA MISMA forma que pasarela › llaveDeVendedor (guardián alcoholDinero; aquí sin importarla, para
    que las pruebas que cambian la pasarela por un doble sigan cargando cobros.ts igual). */

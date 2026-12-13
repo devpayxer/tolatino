@@ -5,6 +5,7 @@
    nace con los martes y debit_negative_balances y se puede leer su saldo, y que los dos endpoints del webhook escuchan exactamente lo que el código maneja.
    Mueve solo dinero de PRUEBA: crea cobros de prueba (uno se devuelve en parte, otro se cancela) y UNA cuenta Express de prueba por corrida.
    Se niega con una llave real o con STRIPE_API_BASE (esto no es el simulador). Nunca imprime la llave.
+   9al-3 (13 dic) · 6: el cobro con alcohol a nombre del negocio (on_behalf_of): retener, capturar en parte y devolver; necesita STRIPE_CUENTA_PRUEBA.
    E2 (10 dic) · 5: la tarjeta del Mandao queda adjunta a su cliente y cobra después fuera de sesión (LAUNCH 9w «Mandao: la tarjeta guardada en Stripe»).
    Uso (donde esté la llave de prueba y salida a api.stripe.com: el sandbox):  STRIPE_SECRET_KEY=sk_test_… bash scripts/contrato-stripe/correr.sh --modo-prueba
    Opcional: TOLATINO_URL=https://pruebas.tolatino.com para comparar la dirección de los endpoints del webhook. */
@@ -110,6 +111,32 @@ const conj = (nm) => { const t = fs.readFileSync(path.join(RAIZ, 'apps/web/lib/s
   const NO_ADJUNTA = /^(payment_method_unexpected_state|resource_missing)$/;
   ok(s1.ok && !!pm3 && !s2.ok && NO_ADJUNTA.test(String(s2.codigo)), `al revés: la tarjeta usada sin guardar no cobra fuera de sesión, con el código esperado (${s2.ok ? s2.estado : s2.codigo})`, { s1: s1.ok, s2: s2.ok ? s2.estado : s2.codigo });
   for (const x of [g1, g2, s1, s2]) if (x && x.ok) await pasarela.liberar(x.pi);
+  // 9al-3 (BQ, plan alcohol §5) · Lo que stripe-mock no puede decir del cobro con alcohol: que un PaymentIntent con cargo destino Y on_behalf_of = la misma
+  // cuenta se retiene, se captura en parte con la comisión y se devuelve con reverse_transfer, y que el cargo queda a nombre del negocio (on_behalf_of en
+  // el intento y en su cargo). Hace falta una cuenta conectada de prueba YA dada de alta, con card_payments (STRIPE_CUENTA_PRUEBA): una recién creada no
+  // puede ser vendedor de registro. Sin ella, se dice que se saltó. Y la regla que la pasarela da por hecha (vendedor = destino): Stripe rechaza otra.
+  console.log('6 · Alcohol: el cobro a nombre del negocio (on_behalf_of = destino): retener, capturar en parte, devolver (9al-3)');
+  if (/^acct_/.test(CP)) {
+    const al = await pasarela.retener({ centavos: 3000, comision: 300, destino: CP, pm: 'pm_card_visa', cliente: null, idem: `e9al-${RUN}`, meta: { prueba: '9al-3-modo-prueba' }, aNombreDe: CP });
+    ok(al.ok && al.estado === 'retenido' && al.aNombreDe === CP, 'retener con on_behalf_of = destino: retenido y la respuesta dice a nombre de quién', al);
+    if (al.ok) {
+      const pi1 = await stripe('GET', `/v1/payment_intents/${al.pi}`, { expand: ['latest_charge'] });
+      ok(pi1.on_behalf_of === CP && pi1.transfer_data && pi1.transfer_data.destination === CP && pi1.application_fee_amount === 300 && pi1.capture_method === 'manual',
+        'el intento queda con on_behalf_of y destino = la cuenta del negocio, la comisión y la captura manual', { obo: pi1.on_behalf_of, dest: pi1.transfer_data && pi1.transfer_data.destination, fee: pi1.application_fee_amount });
+      ok(pi1.latest_charge && pi1.latest_charge.on_behalf_of === CP, 'y su cargo también (el negocio es el vendedor de registro)', pi1.latest_charge && { obo: pi1.latest_charge.on_behalf_of });
+      const cap = await pasarela.cobrar(al.pi, 2400, 240);
+      const pi2 = await stripe('GET', `/v1/payment_intents/${al.pi}`);
+      ok(cap.ok && pi2.status === 'succeeded' && pi2.amount_received === 2400 && pi2.application_fee_amount === 240, 'capturar en parte (lo que se entregó: el alcohol devuelto no se cobra) con su comisión', { cap, st: pi2.status, rec: pi2.amount_received, fee: pi2.application_fee_amount });
+      const dv = await pasarela.devolver(al.pi, 500, `e9al-dev-${RUN}`);
+      ok(dv.ok && /^re_/.test(dv.id), 'devolver parte (reverse_transfer y refund_application_fee, como siempre)', dv);
+    }
+    const otraCuenta = acct; // la cuenta Express recién creada (sección 3): distinta del destino
+    let rech = '';
+    try { await stripe('POST', '/v1/payment_intents', { amount: 1000, currency: 'usd', capture_method: 'manual', confirm: true, payment_method: 'pm_card_visa', automatic_payment_methods: { enabled: true, allow_redirects: 'never' },
+      application_fee_amount: 100, transfer_data: { destination: CP }, on_behalf_of: otraCuenta, metadata: { prueba: '9al-3-otra' } }, { idem: `e9al-otra-${RUN}` }); rech = 'aceptado'; }
+    catch (x) { rech = String(x && x.message); }
+    ok(rech !== 'aceptado', `la regla de la pasarela (vendedor = destino) es la de Stripe: otra cuenta como on_behalf_of no pasa (${rech.slice(0, 120)})`);
+  } else console.log('  · saltada: el cobro con on_behalf_of necesita STRIPE_CUENTA_PRUEBA (una cuenta de prueba ya dada de alta, con card_payments)');
   console.log(`\n${mal ? '✗' : '✓'} modo prueba: ${n - mal}/${n} · cuenta de prueba creada: ${acct}`);
   process.exit(mal ? 1 : 0);
 })().catch((e) => { console.error('✗ se cortó:', e && e.message ? e.message : e); process.exit(1); });
