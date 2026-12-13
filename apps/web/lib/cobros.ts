@@ -58,14 +58,23 @@ export async function modoDeOperacion(numero: string): Promise<ModoPago> {
 /* BO (11 dic) · Pedidos (comida y mercado): la comisión sale de la regla de márgenes que el pedido congela (comisionDeRegla, aquí arriba; sin regla de
    la ciudad, fee_rules como siempre) y el application_fee lleva ADEMÁS el cargo de servicio + pedido pequeño del cliente (`cargos`, ya calculado y
    congelado por el servidor): va entero a To'Latino. `servicio` = esa parte (payments.service_cents), para que nadie la cuente como comisión del negocio. */
-export async function retenerPedido(x: { negocio: string; cuenta: string; clave: string; total: number; subtotal: number; pm: string; userId: string; numero: string; tipo?: "ped" | "merc" | "apt"; regla?: string | null; cargos?: number }, c: Q): Promise<Retencion & { comision: number; servicio: number }> {
+/* 9al-3 (BQ, plan alcohol §5.2) · alcohol: el pedido lleva alguna línea con alcohol (lo calcula el servidor de las líneas que va a guardar: 9al-5 lo conecta
+   en pedir.ts y mercado.ts). Entonces el cobro sale A NOMBRE DEL NEGOCIO: on_behalf_of = su cuenta de cobro, que se lee AQUÍ de stripe_accounts (el llamador
+   no elige la cuenta; si no es la misma que `cuenta`, o no puede cobrar, no se retiene nada). La retención va antes de guardar el pedido (si el banco dice
+   que no, no hay pedido), así que la operación todavía no existe para leer operations.alcohol: la base lo cierra al confirmar (0441, payments_alcohol_obo:
+   un pedido con alcohol cuyo cobro no salió a nombre del negocio, o uno sin alcohol que sí, no se guarda). La comisión y el cargo de servicio son los de
+   siempre (F4, 13 dic: iguales mientras contesta el abogado; el valor separado lo trae 0444). Sin alcohol, lo de siempre byte a byte. */
+export async function retenerPedido(x: { negocio: string; cuenta: string; clave: string; total: number; subtotal: number; pm: string; userId: string; numero: string; tipo?: "ped" | "merc" | "apt"; regla?: string | null; cargos?: number; alcohol?: boolean }, c: Q): Promise<Retencion & { comision: number; servicio: number }> {
   const tipo = x.tipo ?? "ped", cargos = Math.max(0, Math.round(x.cargos ?? 0));
   const com = tipo === "apt" ? await comision(c, tipo, x.subtotal) : await comisionDeRegla(c, tipo, x.subtotal, x.regla ?? null);
   const fee = Math.min(com + cargos, x.total), servicio = Math.min(cargos, fee);
+  const aNombreDe = x.alcohol === true ? await vendedorDelNegocio(c, x.negocio) : null;
+  if (x.alcohol === true && aNombreDe !== x.cuenta) return { ok: false, codigo: "a_nombre_de", mensaje: { es: "Este negocio no puede cobrar este pedido ahora. Prueba más tarde o elige otro.", en: "This business cannot charge this order right now. Try later or choose another." }, comision: fee, servicio };
   // 9dd-10 · La misma clave con OTRO monto (una pantalla que no cambió su clave al cambiar el total): la verificación del banco de antes (3-D Secure) no se
   // reusa, porque sería dar por retenido un monto que la persona ya no ve; se suelta y queda anotada ('soltada') y la pasarela hace un intento nuevo con
   // otra llave (verificacionPrevia: la última ya no está viva). Si Stripe no la suelta, no se sigue. Guardián claveNuevaConOtroMonto.
-  const base = `ord-${x.clave}-${x.pm.slice(-24)}`;
+  // 9al-3 · Con alcohol, la llave lleva el vendedor (pasarela › llaveDeVendedor): la verificación de antes se busca con esa misma llave.
+  const base = llaveDeVendedor(`ord-${x.clave}-${x.pm.slice(-24)}`, aNombreDe);
   const vieja = (await c.query<{ pi: string; amt: number }>(
     `select a.pi, a.amount_cents as amt from payment_actions a where a.base_idem = $1::text and a.user_id = $2::uuid and a.kind = 'en_sesion' and a.status in ('pendiente', 'verificada')
         and a.amount_cents <> $3::int and not exists (select 1 from payments p where p.stripe_payment_intent = a.pi) order by a.created_at desc limit 1`, [base, x.userId, x.total])).rows[0];
@@ -74,15 +83,33 @@ export async function retenerPedido(x: { negocio: string; cuenta: string; clave:
     return { ok: false, codigo: "red", mensaje: { es: "Tu banco no respondió. Prueba de nuevo en un momento.", en: "Your bank did not respond. Try again in a moment." }, comision: fee, servicio };
   const cliente = await pasarela.cliente(x.userId, x.pm).catch(() => null);
   // 9k · Con quien paga: si el banco pide 3-D Secure, la verificación queda a su nombre y la pantalla la completa en la hoja (lib/pagos/verificacion.ts).
-  const r = await pasarela.retener({ centavos: x.total, comision: fee, destino: x.cuenta, pm: x.pm, cliente, idem: `ord-${x.clave}-${x.pm.slice(-24)}` /* = base: otra tarjeta = otro intento; la misma = idempotente */, meta: { order: x.numero, business_id: x.negocio }, usuario: { id: x.userId, negocio: x.negocio } });
-  return { ...r, comision: fee, servicio };
+  const r = await pasarela.retener({ centavos: x.total, comision: fee, destino: x.cuenta, pm: x.pm, cliente, idem: `ord-${x.clave}-${x.pm.slice(-24)}` /* = base: otra tarjeta = otro intento; la misma = idempotente */, meta: { order: x.numero, business_id: x.negocio },
+    ...(aNombreDe ? { aNombreDe } : {}), usuario: { id: x.userId, negocio: x.negocio } });
+  // 9al-3 · La pasarela solo contesta «retenido» si salió a ese nombre (con otra cuenta no manda nada): se anota con el resultado (registrarRetencion).
+  return { ...r, comision: fee, servicio, ...(r.ok && aNombreDe ? { aNombreDe } : {}) };
+}
+/* 9al-3 · La llave de un cobro a nombre de un vendedor: LA MISMA forma que pasarela › llaveDeVendedor (guardián alcoholDinero; aquí sin importarla, para
+   que las pruebas que cambian la pasarela por un doble sigan cargando cobros.ts igual). */
+const llaveDeVendedor = (idem: string, obo: string | null) => (obo ? `${idem}-a-${obo}` : idem);
+/* 9al-3 · La cuenta de cobro del negocio que puede cobrar ahora (la del vendedor de registro de un pedido con alcohol); null si no tiene o no cobra. */
+async function vendedorDelNegocio(c: Q, negocio: string): Promise<string | null> {
+  const a = (await c.query<{ acct: string }>(`select stripe_account_id as acct from stripe_accounts where business_id = $1 and charges_enabled`, [negocio])).rows[0]?.acct ?? null;
+  return pasarela.cuentaUsable(a);
+}
+/* 9al-3 · El vendedor de registro de una operación: el on_behalf_of de su PRIMER cobro (null = To'Latino, lo de siempre). Toda retención posterior del
+   mismo pedido (el extra por peso del mercado: 9al-5; un cobro fuera de sesión) lo hereda con `aNombreDe`: un pedido no cambia de vendedor a mitad (la base
+   lo exige: 0441). */
+export async function vendedorDeOperacion(c: Q, opId: string): Promise<string | null> {
+  return (await c.query<{ obo: string | null }>(`select stripe_on_behalf_of as obo from payments where operation_id = $1::bigint order by id limit 1`, [opId])).rows[0]?.obo ?? null;
 }
 export async function registrarRetencion(c: Q, x: { opId: string; userId: string; negocio: string; city: string | null; total: number; comision: number; r: Extract<Retencion, { ok: true }>; pm?: string; kind?: "full" | "deposit" | "extra"; servicio?: number }) {
   await c.query(
-    `insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method, service_cents, card_fingerprint)
-     values ($1::bigint, $2, $3, $4, $11, 'card', $5, $6, $6, $7, 'held', $8, $9, now(), $10, $12, $14, $13)`,
+    `insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method, service_cents, stripe_on_behalf_of, card_fingerprint)
+     values ($1::bigint, $2, $3, $4, $11, 'card', $5, $6, $6, $7, 'held', $8, $9, now(), $10, $12, $14, $15, $13)`,
     [x.opId, x.userId, x.negocio, x.city, x.r.pi, x.total, x.comision, x.r.marca, x.r.ultimos4, x.r.pi.startsWith("pi_sim_"), x.kind ?? "full", x.pm && /^pm_[A-Za-z0-9_]{3,200}$/.test(x.pm) ? x.pm : null,
-     x.r.huella && /^[A-Za-z0-9_]{6,64}$/.test(x.r.huella) ? x.r.huella : null, Math.max(0, Math.min(x.servicio ?? 0, x.comision))]);
+     x.r.huella && /^[A-Za-z0-9_]{6,64}$/.test(x.r.huella) ? x.r.huella : null, Math.max(0, Math.min(x.servicio ?? 0, x.comision)),
+     // 9al-3 · A nombre de quién salió (lo que contestó la pasarela: solo con alcohol); la base comprueba al confirmar que es el del pedido (0441).
+     x.r.aNombreDe ?? null]);
   await c.query(`update operations set pay_status = 'held' where id = $1::bigint`, [x.opId]);
   // La última tarjeta guardada que pagó queda como predeterminada (la que se rechazó deja de serlo).
   if (x.pm) await c.query(`update payment_methods set is_default = (stripe_pm_id = $2) where user_id = $1 and status = 'active' and exists (select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2)`, [x.userId, x.pm]);

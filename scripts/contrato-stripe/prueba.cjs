@@ -33,6 +33,25 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
   const r = await pasarela.retener({ centavos: 2500, comision: 220, destino: acct, pm: 'pm_card_visa', cliente: null, idem: 'contrato-' + Date.now(), meta: { order: '1001', business_id: 'sabor-dominicano' } });
   // stripe-mock no guarda estado: responde «requires_payment_method»; lo que importa es que aceptó cada parámetro.
   ok(r.ok || r.codigo === 'requires_payment_method', 'retener: payment_intents con captura manual, comisión y destino (parámetros válidos)');
+  // 9al-3 (BQ) · Con alcohol, el cobro sale a nombre del negocio: on_behalf_of = la MISMA cuenta que transfer_data[destination] (Stripe lo pide así con
+  // tarjeta), en retener y en cobrarFuera; stripe-mock lo valida contra la especificación. Sin aNombreDe no se manda (lo de siempre); con otra cuenta,
+  // no sale nada. Se mira el cuerpo que de verdad salió (fetch).
+  const cuerpos = [], fetch0 = global.fetch;
+  global.fetch = async (u, o) => { if (o && o.method === 'POST' && /\/v1\/payment_intents$/.test(String(u))) cuerpos.push(String(o.body)); return fetch0(u, o); };
+  const obo1 = await pasarela.retener({ centavos: 2600, comision: 230, destino: acct, pm: 'pm_card_visa', cliente: null, idem: 'contrato-alc-' + Date.now(), meta: { order: '1002', business_id: 'sabor-dominicano' }, aNombreDe: acct });
+  const cOb = new URLSearchParams(cuerpos.pop() || '');
+  ok((obo1.ok && obo1.aNombreDe === acct) || obo1.codigo === 'requires_payment_method', 'alcohol: retener con on_behalf_of (parámetro válido en la especificación)');
+  ok(cOb.get('on_behalf_of') === acct && cOb.get('transfer_data[destination]') === acct && cOb.get('application_fee_amount') === '230' && cOb.get('capture_method') === 'manual', 'alcohol: el cuerpo lleva on_behalf_of = destino, con la comisión y la captura manual de siempre');
+  const obo2 = await pasarela.cobrarFuera({ centavos: 1800, comision: 160, destino: acct, pm: 'pm_card_visa', cliente: null, idem: 'contrato-alc-fuera-' + Date.now(), meta: { order: '1002', business_id: 'sabor-dominicano' }, aNombreDe: acct });
+  const cOf = new URLSearchParams(cuerpos.pop() || '');
+  ok((obo2.ok || /requires_|succeeded/.test(obo2.codigo)) && cOf.get('on_behalf_of') === acct && cOf.get('transfer_data[destination]') === acct, 'alcohol: cobro fuera de sesión con on_behalf_of = destino (parámetro válido)');
+  const n0 = cuerpos.length;
+  const otra = await pasarela.retener({ centavos: 2600, comision: 230, destino: acct, pm: 'pm_card_visa', cliente: null, idem: 'contrato-alc-otra-' + Date.now(), meta: { order: '1003', business_id: 'sabor-dominicano' }, aNombreDe: 'acct_otra_cuenta' });
+  ok(!otra.ok && otra.codigo === 'a_nombre_de' && cuerpos.length === n0, 'alcohol: a nombre de OTRA cuenta que el destino no se manda (a_nombre_de, nada sale)');
+  const sin = await pasarela.retener({ centavos: 2500, comision: 220, destino: acct, pm: 'pm_card_visa', cliente: null, idem: 'contrato-sin-' + Date.now(), meta: { order: '1004', business_id: 'sabor-dominicano' } });
+  const cSin = cuerpos.pop() || '';
+  ok((sin.ok ? !('aNombreDe' in sin) : true) && !/on_behalf_of/.test(cSin) && /transfer_data%5Bdestination%5D=/.test(cSin), 'sin alcohol: ni on_behalf_of en el cuerpo ni aNombreDe en la respuesta (lo de siempre)');
+  global.fetch = fetch0;
   const rf = await pasarela.retener({ centavos: 2500, comision: 220, destino: acct, pm: 'pm_card_visa', cliente: null, idem: 'contrato-fuera-' + Date.now(), meta: { appointment: 'C-1', business_id: 'plomeria-rodriguez', kind: 'estimate' }, fuera: true });
   ok(rf.ok || /requires_/.test(rf.codigo), 'renovar fuera de sesión: off_session con captura manual (parámetros válidos)');
   const cf = await pasarela.cobrarFuera({ centavos: 14900, comision: 1192, destino: acct, pm: 'pm_card_visa', cliente: null, idem: 'contrato-plan-' + Date.now(), meta: { plan: 'PL-1', business_id: 'hermanos-diaz-multiservicios' } });
