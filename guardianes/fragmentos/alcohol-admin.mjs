@@ -9,7 +9,7 @@
 //     la regla o la zona, y pasa su propio id (staff: s.id). verificarLicenciaAlcohol solo se llama desde licAlcConfirmar.
 // (2) La cola general (decidirLicencia) y la ficha 360 (licencia) NO deciden una licencia de licor: leen k.alcohol y se niegan antes de escribir licenses.
 // (3) El mostrador: operations_alcohol_mostrador (su última definición) no deja pasar a «picked_up»/«delivered» un pedido con alcohol para recoger
-//     (o sin modo; de cualquier tipo de pedido) sin alcohol_revision_ok, y su disparador sigue en operations (before update of stage). pedidoPaso solo traduce su hint (sin_revision) a palabras.
+//     (o sin modo; de cualquier tipo de pedido) sin alcohol_revision_ok, y su disparador sigue en operations (before update of stage). pedidoPaso solo traduce su hint (sin_revision, y alcohol_entrega de 0443) a palabras.
 // (4) Solo inserción: alcohol_casos y alcohol_bloqueos con su disparador *_inmutable; alcohol_bloqueos_antes exige equipo activo, que no sea su negocio
 //     (es_su_negocio) ni uno mismo.
 // (5) El panel: cada acción de app/panel/acciones-alcohol.ts entra con su parte (entrar(id, "page"|"cat"|"ord")) antes de leer o escribir; clasificar un
@@ -26,7 +26,7 @@
 //     alcohol_negocio_venta no da un negocio pausado (el catálogo y alcohol_vendible), alcohol_puede_vender dice «negocio» con el negocio pausado y «edad»
 //     con la cuenta pausada; alcohol_bloqueado de una cuenta sigue a cuenta_que_queda (las fusionadas en ella) y manda la última fila. El mostrador
 //     también en los pedidos del mercado: alcRevisar y el detalle (pedidoAlc) buscan order y market_order, MercadoPanel muestra la revisión y apaga
-//     «Lo recogió» sin una en regla, y pasoMercado solo traduce el hint sin_revision.
+//     «Lo recogió» sin una en regla, y pasoMercado solo traduce el hint sin_revision (o alcohol_entrega).
 export const NOMBRE = "alcoholPanelYAdmin";
 
 /* El cuerpo de `export async function nombre(` hasta la siguiente función exportada (o el final). */
@@ -87,8 +87,8 @@ export function alcoholAdmin({ readFileSync, existsSync, falla, ultimaFn, sinCom
   if (!/create trigger operations_alcohol_mostrador before update of stage on operations for each row execute function operations_alcohol_mostrador\(\);/.test(mig))
     falla(G, M, 0, "(mostrador) el disparador operations_alcohol_mostrador sigue en operations (before update of stage)");
   const PP = "apps/web/app/panel/acciones-pedidos.ts", pp = existsSync(PP) ? cuerpoDe(sinComent(PP), "pedidoPaso") : "";
-  if (!/\.catch\(\(e: unknown\) => \{ if \(\(e as \{ hint\?: string \}\)\?\.hint === "sin_revision"\) return null; throw e; \}\)/.test(pp))
-    falla(G, PP, 0, "(mostrador) pedidoPaso solo traduce el hint sin_revision; cualquier otro error sigue su camino");
+  if (!/\.catch\(\(e: unknown\) => \{ if \(\["sin_revision", "alcohol_entrega"\]\.includes\(\(e as \{ hint\?: string \}\)\?\.hint \?\? ""\)\) return null; throw e; \}\)/.test(pp))
+    falla(G, PP, 0, "(mostrador) pedidoPaso solo traduce los hints del mostrador (sin_revision, alcohol_entrega); cualquier otro error sigue su camino");
   // ── (4) Solo inserción y quién pausa ──
   for (const t of ["alcohol_casos", "alcohol_bloqueos"])
     if (!new RegExp(`create trigger ${t}_inmutable before update or delete on ${t} for each row execute function reparto_solo_insercion\\(\\);`).test(mig)) falla(G, M, 0, `(solo inserción) ${t} no se cambia ni se borra (${t}_inmutable)`);
@@ -162,8 +162,8 @@ export function alcoholAdmin({ readFileSync, existsSync, falla, ultimaFn, sinCom
   if (!mp.includes("if (alc) out.push(...alcoholPedido(c, alc));") || !mp.includes("off: c.pending || (!!alc && alc.modo !== \"delivery\" && !alc.ok), onClick: () => c.run(() => mercPaso(c.d.id, x.numero, \"entregado\")"))
     falla(G, MP, 0, "(mostrador) el pedido del mercado con alcohol muestra la revisión de identificación y apaga «Lo recogió» sin una en regla");
   const ME = "apps/web/lib/mercado.ts", pm = existsSync(ME) ? cuerpoDe(sinComent(ME), "pasoMercado") : "";
-  if (!/\}\)\.catch\(\(e: unknown\): ResM => \{\s*if \(\(e as \{ hint\?: string \}\)\?\.hint === "sin_revision"\) return no\("[^"]+", "[^"]+"\);\s*throw e;\s*\}\);/.test(pm))
-    falla(G, ME, 0, "(mostrador) pasoMercado traduce el hint sin_revision a palabras (ES/EN) y deja pasar cualquier otro error");
+  if (!/\}\)\.catch\(\(e: unknown\): ResM => \{\s*if \(\["sin_revision", "alcohol_entrega"\]\.includes\(\(e as \{ hint\?: string \}\)\?\.hint \?\? ""\)\) return no\("[^"]+", "[^"]+"\);\s*throw e;\s*\}\);/.test(pm))
+    falla(G, ME, 0, "(mostrador) pasoMercado traduce los hints del mostrador (sin_revision, alcohol_entrega) a palabras (ES/EN) y deja pasar cualquier otro error");
   // ── (6) F4 ──
   for (const k of ["alcohol_comision_pct", "alcohol_servicio"])
     if (!new RegExp(`\\('${k}', 0, 100, 100, [^\\n]*\\n[^\\n]*\\n[^\\n]*\\n\\s*false, '\\{"es":"Pregunta F4`).test(mig)) falla(G, M, 0, `(F4) ${k} nace fija (editable = false) hasta la respuesta del abogado`);

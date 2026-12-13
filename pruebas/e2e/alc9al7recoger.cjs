@@ -3,7 +3,8 @@
 // (0440 y 0444). Lo que hace la app corre como su rol (tolatino_app: RLS, sin ser el dueño); lo que se prepara y se mira, como el dueño. Todo en UNA
 // transacción que se deshace al final.
 //   1. Un pedido con alcohol para recoger no pasa a «Lo recogió» (picked_up) sin una revisión en regla: la base lo frena con el hint «sin_revision»
-//      (el que acciones-pedidos.ts › pedidoPaso traduce al texto del panel). Con la revisión «ok» del mostrador (revisarId «equipo»), sí.
+//      (operations_alcohol_mostrador, 0444) o «alcohol_entrega» (operations_alcohol_entregado, 0443 de 9al-6, que corre antes por nombre y además exige
+//      que sea reciente); pedidoPaso y pasoMercado traducen los dos al texto del panel. Con la revisión «ok» del mostrador (revisarId «equipo»), sí.
 //   2. Un «no» después del «ok» le quita el valor: vuelve a frenar. Un pedido a domicilio o sin alcohol no lo toca esta regla.
 //   3. Los casos: un «menor» en el mostrador abre el caso de la persona con prioridad alta; un segundo hecho suma al MISMO caso; tres pedidos
 //      distintos sin identificación en 90 días abren uno; declarar «ok» después de un «menor» (pasada la espera) abre «menor_reintenta» alto.
@@ -57,12 +58,14 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     const hace = (anios, dias = 0) => { const d = new Date(Date.UTC(hy - anios, hm - 1, hd - dias)); return d.toISOString().slice(0, 10); };
     const vista = (o = {}) => ({ vista: true, tipo: 'licencia', estado: 'PA', nacimiento: hace(34), vence: `${hy + 4}-06-30`, fotoCoincide: true, nombreCoincide: true, sobrio: true, ...o });
     // «Lo recogió» como lo escribe cambiarPaso (lib/pedidos.ts › entregado, pickup), como la app y con la marca del negocio.
+    // La base frena por cualquiera de los dos disparadores (0443 corre antes que 0444 por nombre).
+    const frena = (e) => !!e && ['sin_revision', 'alcohol_entrega'].includes(e.hint);
     const recogio = (op) => comoAppErr(`negocio:${NEG}`, `update operations set status = 'done', stage = 'picked_up', done_at = now() where id = $1::bigint`, [op]);
 
     console.log('\n1. Para recoger: sin revisión no se entrega');
     const op1 = await pedido();
     const e1 = await recogio(op1);
-    ok(e1 && e1.hint === 'sin_revision' && /no tiene una revisión de identificación en regla/.test(e1.message), `sin revisión, la base frena «Lo recogió» con el hint sin_revision (${e1 ? e1.hint : 'entró'})`);
+    ok(frena(e1) && /revisión de identificación en regla|identificación revisada/.test(e1.message), `sin revisión, la base frena «Lo recogió» (${e1 ? e1.hint : 'entró'})`);
     ok((await v1(`select stage from operations where id = $1::bigint`, [op1])).stage === 'ready', 'el pedido sigue «listo»');
     const r1 = await ID.revisarId(fede, 'equipo', op1, vista());
     ok(r1.ok && r1.resultado === 'ok' && r1.entregar, `el mostrador revisa (revisarId «equipo»): «ok» y puede entregar (${r1.ok ? r1.resultado : r1.msg.es})`);
@@ -73,12 +76,12 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     const a = await ID.revisarId(fede, 'equipo', op2, vista()), b = await ID.revisarId(fede, 'equipo', op2, { vista: false, motivo: 'se_nego' });
     ok(a.ok && b.ok && b.resultado === 'se_nego' && !b.entregar, 'el «no» después del «ok» se registra');
     const e2 = await recogio(op2);
-    ok(e2 && e2.hint === 'sin_revision', 'y vuelve a frenar «Lo recogió» (el «ok» anterior ya no vale)');
+    ok(frena(e2), 'y vuelve a frenar «Lo recogió» (el «ok» anterior ya no vale)');
     const op3 = await pedido({ alcohol: false });
     ok((await recogio(op3)) === null, 'un pedido para recoger SIN alcohol se entrega como siempre');
     const op4 = await pedido({ modo: 'delivery', etapa: 'on_the_way' });
     const e4 = await comoAppErr(`negocio:${NEG}`, `update operations set stage = 'delivered' where id = $1::bigint`, [op4]);
-    ok(!e4 || e4.hint !== 'sin_revision', `un pedido a domicilio no lo frena el mostrador (la puerta la revisa el repartidor)${e4 ? ` · otro motivo: ${String(e4.message).slice(0, 60)}` : ''}`);
+    ok(!e4 || !/revisión de identificación en regla/.test(e4.message), `un pedido a domicilio no lo frena el mostrador (la puerta la revisa el repartidor)${e4 ? ` · otro motivo: ${String(e4.message).slice(0, 60)}` : ''}`);
     const e5 = await comoAppErr(`negocio:${NEG}`, `update operations set details = details where id = $1::bigint`, [op2]);
     ok(e5 === null, 'el disparador solo mira el cambio de etapa (otra columna no lo despierta)');
 
@@ -118,7 +121,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     console.log('\n5. Sin modo y «tres pedidos» con la última revisión');
     const opN = await pedido({ modo: null });
     const eN = await recogio(opN);
-    ok(eN && eN.hint === 'sin_revision', `un pedido con alcohol SIN modo cuenta como para recoger: frena sin revisión (${eN ? eN.hint : 'entró'})`);
+    ok(frena(eN), `un pedido con alcohol SIN modo cuenta como para recoger: frena sin revisión (${eN ? eN.hint : 'entró'})`);
     const eva = await usuario('Eva');
     const opA = await pedido({ cliente: eva });
     await ID.revisarId(fede, 'equipo', opA, { vista: false, motivo: 'no_esta' });

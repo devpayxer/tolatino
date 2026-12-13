@@ -146,7 +146,10 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     ok(rel.f === true, 'las tres con RLS encendida y forzada');
 
     console.log('\n6. Un envío nuevo de la licencia cancela su paso 1');
-    const lic = (await v1(`select l.id::text as id from licenses l where l.business_id = $1 order by l.id limit 1`, [NEG]))?.id;
+    // Su propia licencia (dentro de la transacción que se deshace): la prueba no depende de lo que haya dejado otra corrida.
+    const lic = (await v1(`insert into licenses (business_id, city_id, kind, title, can, cannot, status, source, number)
+                             select $1, 'hzl', k.key, k.title, k.can, coalesce(k.cannot, '[]'::jsonb), 'review', 'panel', 'R-RLS-9AL7' from license_kinds k where k.key = 'pa_plcb_food'
+                           returning id::text`, [NEG]))?.id;
     if (lic) {
       const pl = (await v1(`insert into alcohol_confirmaciones (kind, subject, city_id, payload, reason, proposed_by) values ('licencia_verificar', $1, 'hzl', '{"x":1}'::jsonb, 'Paso 1 de prueba', $2::uuid) returning id::text`, [lic, ana])).id;
       await q(`insert into alcohol_license_events (license_id, business_id, city_id, kind, actor, actor_id) values ($1::bigint, $2, 'hzl', 'enviada', 'negocio', $3::uuid)`, [lic, NEG, dario]);

@@ -37,7 +37,7 @@ const casos = [
   // (3) El mostrador.
   [MOS, '     and alcohol_revision_ok(new.id, null) is null then', '     and false then', 'entregar sin revisión', 'no se entrega sin una revisión en regla'],
   [M, 'create trigger operations_alcohol_mostrador before update of stage on operations', 'create trigger operations_alcohol_mostrador before update of status on operations', 'disparador sobre otra columna', 'el disparador operations_alcohol_mostrador sigue en operations'],
-  ['apps/web/app/panel/acciones-pedidos.ts', '.catch((e: unknown) => { if ((e as { hint?: string })?.hint === "sin_revision") return null; throw e; });', '.catch(() => null);', 'tragar cualquier error del paso', 'pedidoPaso solo traduce el hint sin_revision'],
+  ['apps/web/app/panel/acciones-pedidos.ts', '.catch((e: unknown) => { if (["sin_revision", "alcohol_entrega"].includes((e as { hint?: string })?.hint ?? "")) return null; throw e; });', '.catch(() => null);', 'tragar cualquier error del paso', 'pedidoPaso solo traduce los hints del mostrador'],
   // (4) Solo inserción y quién pausa.
   [M, 'create trigger alcohol_bloqueos_inmutable before update or delete on alcohol_bloqueos', 'create trigger alcohol_bloqueos_inmutable before delete on alcohol_bloqueos', 'dejar cambiar una pausa', 'alcohol_bloqueos no se cambia ni se borra'],
   [M, 'create trigger alcohol_casos_inmutable before update or delete on alcohol_casos', 'create trigger alcohol_casos_inmutable before delete on alcohol_casos', 'dejar cambiar un caso', 'alcohol_casos no se cambia ni se borra'],
@@ -87,7 +87,7 @@ const casos = [
   [PL, "o.number = $2 and o.kind in ('order', 'market_order') and o.alcohol", "o.number = $2 and o.kind = 'order' and o.alcohol", 'el detalle del mercado sin su alcohol', 'pedidoAlc) es de comida y del mercado'],
   [MP, "  if (alc) out.push(...alcoholPedido(c, alc));\n", '', 'el mercado sin la revisión de identificación', 'el pedido del mercado con alcohol muestra la revisión'],
   [MP, 'off: c.pending || (!!alc && alc.modo !== "delivery" && !alc.ok), onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "entregado")', 'off: c.pending, onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "entregado")', '«Lo recogió» encendido sin revisión en el mercado', 'el pedido del mercado con alcohol muestra la revisión'],
-  [ME, '    if ((e as { hint?: string })?.hint === "sin_revision") return no("Antes de entregarlo, revisa la identificación de quien recoge.", "Before handing it over, check the pickup person’s ID.");\n    throw e;', '    return no("Antes de entregarlo, revisa la identificación de quien recoge.", "Before handing it over, check the pickup person’s ID.");', 'tragar cualquier error del paso del mercado', 'pasoMercado traduce el hint sin_revision'],
+  [ME, '    if (["sin_revision", "alcohol_entrega"].includes((e as { hint?: string })?.hint ?? "")) return no("Antes de entregarlo, revisa la identificación de quien recoge.", "Before handing it over, check the pickup person’s ID.");\n    throw e;', '    return no("Antes de entregarlo, revisa la identificación de quien recoge.", "Before handing it over, check the pickup person’s ID.");', 'tragar cualquier error del paso del mercado', 'pasoMercado traduce los hints del mostrador'],
 ];
 const correr = () => {
   try { execSync(ORDEN, { cwd: R, stdio: 'pipe' }); return []; }

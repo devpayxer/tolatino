@@ -36,9 +36,10 @@ export async function pedidoPaso(id: string, numero: string, paso: Paso): Promis
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
   if (!PASOS.has(paso)) return no("Esa acción no existe.", "That action does not exist.");
-  // 9al-7 · Un pedido con alcohol para recoger no se entrega sin una revisión de identificación en regla: lo decide la base (operations_alcohol_mostrador, 0444).
+  // 9al-7 · Un pedido con alcohol para recoger no se entrega sin una revisión de identificación en regla: lo decide la base (operations_alcohol_mostrador,
+  // 0444, hint sin_revision; y operations_alcohol_entregado, 0443, hint alcohol_entrega, que además la pide reciente).
   const r = await cambiarPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, (c) => auditar(c, a, ACCION[paso], { pedido: `#${numero}` }, { pedido: `#${numero}`, paso: PASO_L[paso] }))
-    .catch((e: unknown) => { if ((e as { hint?: string })?.hint === "sin_revision") return null; throw e; });
+    .catch((e: unknown) => { if (["sin_revision", "alcohol_entrega"].includes((e as { hint?: string })?.hint ?? "")) return null; throw e; });
   if (r === null) return no("Antes de entregarlo, revisa la identificación de quien recoge.", "Before handing it over, check the pickup person’s ID.");
   if (!r.ok) return { ok: false, mensaje: r.msg };
   const AV = { aceptar: "ord_ok", rechazar: "ord_no", listo: "ord_ready", encamino: "ord_way" } as const;

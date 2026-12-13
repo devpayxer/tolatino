@@ -7,7 +7,8 @@
 //   4. Una cuenta pausada: «edad» al pedir (dato pausa cuenta); las demás personas siguen. Como la app (tolatino_app) también.
 //   5. La pausa sigue a la persona (cuenta_que_queda): una cuenta pausada que se fusiona en otra deja pausada a la que queda; levantarla en la que queda
 //      la levanta.
-//   6. El mostrador de un pedido del MERCADO con alcohol para recoger: sin una revisión de identificación en regla no pasa a «Lo recogió» (sin_revision).
+//   6. El mostrador de un pedido del MERCADO con alcohol para recoger: sin una revisión de identificación en regla no pasa a «Lo recogió» (sin_revision de 0444 o
+//      alcohol_entrega de 0443, que corre antes por nombre).
 // Uso: DATABASE_URL=… node pruebas/e2e/alc9al7pausa.cjs
 const { base } = require('../lib/alcohol-venta-base.cjs');
 let checks = 0, fallas = 0;
@@ -86,7 +87,7 @@ const { AV, pista, comoApp, persona, hace, negocio, mundo, decidir, motivo, oper
       ok(nace === null && op, 'un pedido del mercado con alcohol, para recoger', nace);
       await c.query(`update operations set status = 'confirmed', stage = 'ready', status_detail = 'listo' where id = $1::bigint`, [op]);
       const sin = await pista(c, () => comoApp(c, () => c.query(`update operations set status = 'done', status_detail = 'done', stage = 'picked_up', done_at = now() where id = $1::bigint`, [op])));
-      ok(sin === 'sin_revision', '«Lo recogió» sin una revisión en regla: no (sin_revision)', sin);
+      ok(['sin_revision', 'alcohol_entrega'].includes(sin), '«Lo recogió» sin una revisión en regla: no (sin_revision o alcohol_entrega)', sin);
     });
   } catch (e) { ok(false, `error: ${e.stack || e}`); }
   await T.fin();
