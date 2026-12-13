@@ -65,21 +65,19 @@ export function AnfitrionesAdmin({ d, edita, arriba }: { d: AnfAdm & { noticias:
     };
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }} data-screen-label="ADM-CONT · Anfitriones · fuente">
-        <PanelBloques bloques={[{ type: "head", eye: E2("CONTENIDO · ANFITRIONES · FUENTES", "CONTENT · HOSTS · SOURCES"), t: forma.id ? forma.nombre : E2("Fuente nueva", "New source"), onBack: () => setForma(null), h1: desk ? 26 : 22 },
-          { type: "field", k: E2("MEDIO", "OUTLET"), val: forma.nombre, onChange: campo("nombre"), ph: E2("Nombre del medio", "Outlet name"), max: 60 },
+        <PanelBloques bloques={[{ type: "field", k: E2("MEDIO", "OUTLET"), val: forma.nombre, onChange: campo("nombre"), ph: E2("Nombre del medio", "Outlet name"), max: 60 },
           { type: "field", k: E2("DIRECCIÓN DEL RSS O ATOM", "RSS OR ATOM ADDRESS"), val: forma.url, onChange: campo("url"), ph: "https://", max: 500, im: "url", help: E2("La dirección pública del RSS o Atom del medio. Nunca se copia el artículo: la nota lleva el enlace.", "The outlet's public RSS or Atom address. The article is never copied: the post carries the link.") },
           { type: "field", k: E2("PAÍS (DOS LETRAS)", "COUNTRY (TWO LETTERS)"), val: forma.pais, onChange: campo("pais"), ph: "DO", max: 2, help: PAIS_L[forma.pais.toUpperCase()] ?? E2("DO, PR, MX, CO, VE, CU…", "DO, PR, MX, CO, VE, CU…") },
           { type: "field", k: E2("IDIOMA (ES O EN)", "LANGUAGE (ES OR EN)"), val: forma.lang, onChange: campo("lang"), ph: "es", max: 2 },
           { type: "field", k: E2("PALABRAS QUE DESCARTAN UNA NOTA", "WORDS THAT DISCARD A NEWS ITEM"), val: forma.veto, onChange: campo("veto"), area: true, rows: 2, max: 1200, ph: E2("separadas por comas", "separated by commas"),
             help: E2("Además de lo que nunca se publica: política partidista, sucesos violentos, menores y temas delicados.", "On top of what is never posted: partisan politics, violent incidents, minors and sensitive topics.") }]} />
-        <ConfirmarMotivo c={cf} desk={desk} onBack={() => setForma(null)} onDone={hecho} />
+        <ConfirmarMotivo objeto={forma.nombre || undefined} c={cf} desk={desk} onBack={() => setForma(null)} onDone={hecho} />
         <Toast t={toast} desk={desk} />
       </div>);
   }
 
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      <PanelBloques bloques={[{ type: "head", eye: E2("CONTENIDO · ANFITRIONES", "CONTENT · HOSTS"), t: E2("Anfitriones", "Hosts"), onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />
       <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
       <Toast t={toast} desk={desk} />
     </div>);

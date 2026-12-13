@@ -36048,6 +36048,40 @@ const guardianes = {
     if (!/\.devolverOtraVez\(s, String\(alerta \?\? ""\), String\(nota \?\? ""\), E2\)/.test(sinComent(AT))) falla(G, AT, 0, "la acción de «Devolver otra vez» no le pasa su E2 a devolverOtraVez");
   },
 
+  /* 13 dic (corrección de clase «hoja de confirmar con doble encabezado»; conciliación de DoorDash, b6026c97) · unaCabeceraPorVista: DECISIÓN «una sola cabecera por vista».
+     Una hoja de confirmar abierta (ConfirmarMotivo / ReasonConfirm) trae SU encabezado, con su flecha de volver; la pantalla que la abre no pinta además el
+     encabezado del detalle (un PanelBloques con `type: "head"`, `[head]`, `{cm}`…) en esa misma vista: quedaban dos flechas apiladas. Mismo patrón que Margenes.tsx.
+     Se mira, en cada archivo de apps/web, el tramo desde el `if (conf…)` / `const fuera = conf` que abre la vista hasta la hoja. Al revés: alrevesCabeceraUnica. */
+  unaCabeceraPorVista() {
+    const G = "unaCabeceraPorVista";
+    const CAB = /type:\s*"head"|\{cm\}|\bcaja\(\s*cm\b|bloques=\{\[(?:head|cab|out|B)\b|bloques=\{head\b/;
+    let usos = 0;
+    for (const f of codigo.filter((x) => x.startsWith("apps/web/") && /\.(tsx|jsx)$/.test(x))) {
+      const L = sinComent(f).split("\n");
+      L.forEach((l, i) => {
+        if (!/<(?:[A-Za-z]+\.)?(?:ConfirmarMotivo|ReasonConfirm)(?![A-Za-z])/.test(l)) return;
+        usos++;
+        const HOJA = /<(?:[A-Za-z]+\.)?(?:ConfirmarMotivo|ReasonConfirm)(?![A-Za-z])/, ABRE = /\bif \((?:conf|revisar|forma|cond)\b|const fuera = conf|\bconf &&|\bconf \?|\? \(\s*$/;
+        let ini = i;
+        for (let k = i; k >= Math.max(0, i - 16); k--) { ini = k; if (ABRE.test(L[k]) || (k < i && HOJA.test(L[k]))) break; }
+        // el propio `if (conf) return <…>` en una sola línea también cuenta (ini === i)
+        const tramo = L.slice(ini, i + 1).join("\n");
+        if (CAB.test(tramo)) falla(G, f, i + 1, "una hoja de confirmar se pinta debajo de un encabezado de detalle (PanelBloques `head`): dos flechas de volver apiladas. Decisión «una sola cabecera por vista»: la hoja trae la suya (patrón de Margenes.tsx)");
+      });
+    }
+    if (usos < 40) falla(G, "apps/web/app/admin", 0, `solo encuentro ${usos} hojas de confirmar (deberían ser ~60): el guardián ya no mira lo que debe`);
+    // Sin el encabezado del detalle, la hoja de una vista DE UN DETALLE nombra sobre qué actúa: `objeto={…}` → «CONFIRMAR · <objeto>» (ConfirmarMotivo). Lista de las pantallas de
+    // detalle y cuántas de sus hojas lo pasan; una pantalla de detalle nueva con hoja se agrega aquí (no hay forma fiable de saber por texto qué pantalla es «de un detalle»).
+    const CM = "apps/web/app/admin/Colas.tsx", cm = sinComent(CM);
+    if (!/objeto\?: string/.test(cm) || !/eyebrow=\{objeto \? `\$\{hojaEt\(E2\)\.eyebrow\} · \$\{objeto\}` : hojaEt\(E2\)\.eyebrow\}/.test(cm)) falla(G, CM, 0, "ConfirmarMotivo no pone el objeto en el rótulo de la hoja («CONFIRMAR · <objeto>»): se confirmaría sin ver a quién afecta");
+    const DET = { "N360.tsx": 1, "U360.tsx": 1, "Repartidor360.tsx": 1, "Ciudades.tsx": 1, "Catalogo.tsx": 1, "BoletoAdmin.tsx": 1, "EventosAdmin.tsx": 1, "Reparto9w.tsx": 1, "SoporteAdmin.tsx": 1, "Tarifas.tsx": 2,
+      "TextosAyudaEditar.tsx": 1, "TextosCadenas.tsx": 1, "TextosHome.tsx": 1, "TextosRotulos.tsx": 1, "ElCompaAdmin.tsx": 1, "DriveAdmin.tsx": 5, "AnfitrionesAdmin.tsx": 1, "Colas.tsx": 1 };
+    for (const [f, n] of Object.entries(DET)) {
+      const k = (sinComent(`apps/web/app/admin/${f}`).match(/<ConfirmarMotivo objeto=\{/g) ?? []).length;
+      if (k < n) falla(G, `apps/web/app/admin/${f}`, 0, `la hoja de confirmar de una vista de detalle no nombra su objeto: ${k} de ${n} llevan \`objeto={…}\` (sin el encabezado del detalle, nadie vería a quién afecta)`);
+    }
+  },
+
   /* 7 dic (9w-12r2; LAUNCH «Lista de Envíos: filtro por repartidor», 9w-12q2) · enviosPorRepartidor: la lista de Envíos y Mandao filtra por la PERSONA del repartidor
      (?repartidor=<uuid>, validado: solo la forma de un uuid; lo demás se ignora), con $8::uuid (nunca pegado al texto), por sus tramos (delivery_legs_repartidor) y con
      las ciudades del rol mandando; el nombre de la ficha, solo con Transacciones › ver y de sus ciudades; el 360° trae «Ver sus envíos» con ese permiso. Al revés:

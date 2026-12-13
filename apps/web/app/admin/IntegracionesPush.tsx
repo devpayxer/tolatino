@@ -27,7 +27,6 @@ export function IntegracionesPush({ d, admin }: { d: EstadoPushAdmin; admin: boo
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); refrescar(router); };
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      <PanelBloques bloques={[{ type: "head", eye: E2("SISTEMA · INTEGRACIONES · PUSH", "SYSTEM · INTEGRATIONS · PUSH"), t: "Push", onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />
       <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
       <Toast t={toast} desk={desk} />
     </div>);

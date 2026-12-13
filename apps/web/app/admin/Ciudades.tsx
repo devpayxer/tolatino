@@ -78,8 +78,7 @@ export function CiudadDetalle({ d, l, puede }: { d: DetalleCiudad; l: L; puede: 
 
   if (conf) return (
     <div data-pantalla="ADM-CIUD" style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      <PanelBloques bloques={[{ type: "head", eye, t: nombre, onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />
-      <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => { setForm(null); hecho(r.mensaje); }} />
+      <ConfirmarMotivo objeto={nombre} c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => { setForm(null); hecho(r.mensaje); }} />
       <Toast t={toast} desk={desk} />
     </div>);
 

@@ -285,7 +285,7 @@ async function parteB() {
         await pg.getByText('Revisé el motivo y está bien', { exact: true }).first().click();
         await dormir(300);
         const tm = await txt(pg);
-        ok(modal && (tm.match(/Aprobar el ajuste/g) ?? []).length === 1 && /TRANSACCIONES/.test(tm), 'la hoja de aprobar: el título una vez, la cabecera dice dónde estás');
+        ok(modal && (tm.match(/Aprobar el ajuste/g) ?? []).length === 1 && !/Ajustes por aprobar/.test(tm), 'la hoja de aprobar: el título una vez y una sola cabecera (la de la hoja)');
         await pg.screenshot({ path: path.join(OUT, `cola-aprobar-${corto}-es.png`), fullPage: false });
         await pg.getByRole('button', { name: 'Aprobar', exact: true }).last().click();
         const entro = await espera(async () => Number(sql(`select count(*) from driver_ledger where user_id = '${uIndep}' and idempotency_key like 'aprobado:%' and amount_cents = 2500`)) === 1);

@@ -38,7 +38,6 @@ export function TextosPaginas({ d, adm, pie, k, j, det, dif, editar, aprobar }: 
 
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      <PanelBloques bloques={[{ type: "head", eye: E2("TEXTOS Y PÁGINAS · PÁGINAS", "COPY AND PAGES · PAGES"), t: E2("Textos y páginas", "Copy and pages"), onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />
       {conf.revisar ? <PanelBloques bloques={[
         { type: "field", k: E2("DESPACHO QUE LA REVISÓ", "FIRM THAT REVIEWED IT"), val: despacho, onChange: setDespacho, ph: E2("Nombre del despacho", "Firm name"), max: 200, count: `${despacho.length}/200` },
         { type: "field", k: E2("FECHA DE LA REVISIÓN (AAAA-MM-DD)", "REVIEW DATE (YYYY-MM-DD)"), val: fecha, onChange: setFecha, ph: "2026-11-14", max: 10 },

@@ -38,7 +38,6 @@ export function NotificacionesCanales({ d, tab, puede, l }: { d: DatosCanalesNot
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It is in the audit log.")); setConf(null); refrescar(router); };
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <PanelBloques bloques={[{ type: "head", eye: E2("NOTIFICACIONES", "NOTIFICATIONS"), t: E2("Plantillas de WhatsApp", "WhatsApp templates"), onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />
       <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
       <Toast t={toast} desk={desk} />
     </div>

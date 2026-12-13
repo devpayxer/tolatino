@@ -507,8 +507,7 @@ export function N360({ n, tab, din, oper, operK = "all", evts = null, sop, cpa, 
 
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      <PanelBloques bloques={[{ type: "head", eye: E2("NEGOCIO 360°", "BUSINESS 360°"), t: n.name, onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />
-      <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
+      <ConfirmarMotivo objeto={n.name} c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
       <Toast t={toast} desk={desk} />
     </div>);
   return (

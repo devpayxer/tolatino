@@ -75,7 +75,9 @@ export type NotaPara = "persona" | "interna" | "banco";
 export type Confirmar = { titulo: string; nota: NotaPara; sub?: string; plantillas?: string[]; peligro?: boolean; cta?: string; ini?: string; elegir?: { label: string; items: { k: string; l: string }[]; ini?: string }; valor?: { k: string; ini: string; area?: boolean; max: number }; hacer: (motivo: string, elegido: string | null, valor: string) => Promise<ResAdm> };
 
 /* Confirmación con motivo (patrón 2ao): ReasonConfirm, con elección y, si hace falta, el campo del valor nuevo. */
-export function ConfirmarMotivo({ c, onBack, onDone, desk }: { c: Confirmar; onBack: () => void; onDone: (r: ResAdm) => void; desk: boolean }) {
+/* Una sola cabecera por vista (guardián unaCabeceraPorVista): la hoja trae la suya y, si actúa sobre algo (un negocio, una persona, un pedido…), `objeto` lo nombra
+   en su rótulo: «CONFIRMAR · <objeto>». Sin eso, con el encabezado del detalle fuera, se podría confirmar sin ver a quién afecta. */
+export function ConfirmarMotivo({ c, onBack, onDone, desk, objeto }: { c: Confirmar; onBack: () => void; onDone: (r: ResAdm) => void; desk: boolean; objeto?: string }) {
   const { E2 } = useE2();
   // C-002 · `elegir.ini`: una elección que ya viene marcada (p. ej. «Devolver lo que no se usó», encendido de entrada); se puede cambiar.
   const [motivo, setMotivo] = useState(c.ini ?? ""), [elegido, setElegido] = useState<string | null>(c.elegir?.ini ?? null), [valor, setValor] = useState(c.valor?.ini ?? "");
@@ -91,7 +93,7 @@ export function ConfirmarMotivo({ c, onBack, onDone, desk }: { c: Confirmar; onB
         reason={motivo} onReason={(e: { target: { value: string } } | string) => setMotivo(typeof e === "string" ? e : e.target.value)}
         autoFocus={!c.plantillas?.length} cta={pend ? E2("Guardando…", "Saving…") : c.cta ?? E2("Confirmar", "Confirm")} danger={c.peligro} disabled={falta || pend}
         onConfirm={() => { if (falta || pend) return; start(async () => { const r = await c.hacer(motivo.trim(), elegido, valor); if (!r.ok) setErr(r.mensaje); else onDone(r); }); }}
-        onBack={onBack} />
+        onBack={onBack} eyebrow={objeto ? `${hojaEt(E2).eyebrow} · ${objeto}` : hojaEt(E2).eyebrow} />
       {err ? <A.AdminNote tone="bad">{err}</A.AdminNote> : null}
     </div>
   );
@@ -656,7 +658,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
     const drv = cuerpoDrive(k, { setConf, abrir: (h) => router.push(h), E2 });
     if (drv) { cuerpoB.push(...drv.bloques); acts = drv.acts; extra = null; }
     const arriba = k.queue === "medios" || ("cambio" in k && !!k.cambio) || ("cambioNeg" in k && !!k.cambioNeg);
-    if (conf) return <><PanelBloques bloques={[out[0]!]} h1={22} /><ConfirmarMotivo c={conf} desk={false} onBack={() => setConf(null)} onDone={hecho} /></>;
+    if (conf) return <><ConfirmarMotivo objeto={titulo} c={conf} desk={false} onBack={() => setConf(null)} onDone={hecho} /></>;
     // 30 nov (0260) · Lo suyo: sin decidir (cada acción lo exige); «Asignar a…» sí, a otra persona (equipoDeCola no ofrece a quien es el caso).
     if (suyo) acts = [];
     // 9n · Asignar este caso a alguien del equipo (quien reparte) y lo que hacen los atajos A/R.
@@ -695,7 +697,6 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
   );
   if (conf && !caso) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      <PanelBloques bloques={[{ type: "head", eye: E2("COLAS", "QUEUES"), t: E2("Colas", "Queues"), onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />
       <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
       <Toast t={toast} desk={desk} />
     </div>);

@@ -36,7 +36,7 @@ export function Liquidaciones({ d, st, q, puede }: { d: LiqAdmin; st: string | n
     act: puede.exportar ? { l: pend ? E2("Exportando…", "Exporting…") : E2("Exportar CSV", "Export CSV"), icon: "folder", onClick: () => start(async () => {
       const r = await liqCsv(st, q); if (!r.ok || !r.archivo) { setToast(r.ok ? E2("No se pudo.", "Couldn’t do it.") : r.mensaje); return; }
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([`﻿${r.archivo}`], { type: "text/csv;charset=utf-8" })); a.download = r.nombre ?? "tolatino-liquidaciones.csv"; document.body.appendChild(a); a.click(); a.remove(); setToast(r.mensaje ?? E2("Descargado.", "Downloaded.")); }) } : undefined };
-  if (conf) return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={[{ ...head, onBack: () => setConf(null), act: undefined }]} /><ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} /><Toast t={toast} desk={desk} /></div>;
+  if (conf) return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} /><Toast t={toast} desk={desk} /></div>;
   const k = d.kpi;
   const B: Bloque[] = [head,
     { type: "kpis", cols: desk ? "repeat(4,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [

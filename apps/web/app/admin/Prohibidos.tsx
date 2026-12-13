@@ -34,17 +34,15 @@ export function Prohibidos({ vista }: { vista: VistaProhibidos }) {
       s: E2("La lista que quien pide un Envío o un Mandao tiene que aceptar, y lo más que puede declarar de valor. Cada cambio es una versión nueva, con su motivo; quien pida desde ahí la acepta otra vez.", "The list that whoever requests a delivery or an errand has to accept, and the most they can declare as value. Every change is a new version, with its reason; whoever requests from then on accepts it again.") },
     { type: "tabs", items: [tab(E2("Repartidores", "Drivers"), "/admin/repartidores"), tab(E2("Incidencias", "Incidents"), "/admin/repartidores?tab=incid"), tab(E2("Tarifas", "Rates"), "/admin/repartidores/tarifas"), tab(E2("Lo que no se manda", "What can't be sent"), "/admin/repartidores/prohibidos", true), tab("DoorDash", "/admin/repartidores/doordash")] },
   ];
-  const cm = <PanelBloques bloques={[{ type: "head", eye: E2("LO QUE NO SE MANDA", "WHAT CAN'T BE SENT"), t: E2("Nueva versión", "New version"), onBack: () => { setConf(null); setRevisar(false); }, h1: desk ? 26 : 22 }]} />;
   const hecho = (m: string) => { setToast(m); setConf(null); setRevisar(false); refrescar(router); };
   const guardar = (): Confirmar => ({ titulo: E2("Guardar la lista nueva", "Save the new list"), cta: E2("Guardar", "Save"),
     sub: E2("Es una versión nueva: la anterior se queda en el historial. Quien pida desde ahora lee la lista y la acepta otra vez; lo que ya se pidió se queda como se aceptó. Los Mandaos de «cada semana» terminan en su próxima vuelta: la persona lo pide otra vez con la lista nueva.", "It is a new version: the previous one stays in the history. Whoever requests from now on reads the list and accepts it again; what was already requested stays as it was accepted. “Every week” errands end at their next run: the person requests it again with the new list."),
     plantillas: [E2("El abogado pidió agregar una cosa", "The lawyer asked to add an item"), E2("Se bajó el tope del valor declarado", "The declared value limit was lowered"), E2("Aclarar el texto de una cosa", "Clarify the wording of an item")], nota: "interna",
     hacer: (m) => prohGuardar(items, maxCents ?? -1, m, vista.id) });
 
-  if (conf) return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>{cm}<ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} /><Toast t={toast} desk={desk} /></div>;
+  if (conf) return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}><ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} /><Toast t={toast} desk={desk} /></div>;
   if (revisar) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      {cm}
       <PanelBloques bloques={[{ type: "rows", k: E2("LO QUE CAMBIA", "WHAT CHANGES"), items: [
         ...(cambiaMax ? [{ key: "max", t: `${E2("Valor declarado hasta", "Declared value up to")} ${dinero(vista.maxCents)} → ${dinero(maxCents ?? 0)}`, compact: true } as Fila] : []),
         ...(cambiaLista ? [{ key: "lista", t: E2(`La lista pasa de ${vista.items.length} a ${items.length} cosas`, `The list goes from ${vista.items.length} to ${items.length} items`), compact: true } as Fila] : []),

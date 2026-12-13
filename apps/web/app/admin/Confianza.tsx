@@ -99,6 +99,6 @@ export function Confianza({ d, tab }: { d: D; tab: Tab }) {
       ["trash", E2("Borrado de cuenta", "Account deletion"), E2("30 días de gracia: la persona lo puede cancelar en Ajustes antes de esa fecha.", "30-day grace period: the person can cancel it in Settings before that date.")],
     ].map(([ic, t, s]) => ({ key: t!, icon: ic!, t: t!, s: s! })) });
   }
-  if (conf) return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 760 }}><PanelBloques bloques={[B[0]!]} h1={22} /><ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} /><Toast t={toast} desk={desk} /></div>;
+  if (conf) return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 760 }}><ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} /><Toast t={toast} desk={desk} /></div>;
   return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={B} h1={desk ? 26 : 22} /><Toast t={toast} desk={desk} /></div>;
 }
