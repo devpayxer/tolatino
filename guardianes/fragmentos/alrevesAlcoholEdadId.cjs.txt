@@ -1,0 +1,74 @@
+// DESTINO: pruebas/alreves/alrevesAlcoholEdadId.cjs (sin «.txt»), en el MISMO commit en que alcoholEdadId.js.txt entra a guardianes/run.mjs: suelta, sin el
+// guardián, alrevesConSuTexto la pone en rojo («no existe el guardián alcoholEdadId»). Y su línea en pruebas/reparto-alreves.json.
+// Prueba al revés de alcoholEdadId (9al-2 · decisión BQ; F3 del fundador; plan docs/diseno/plan/alcohol.md §9.1 #8, #12, #13 y §9.2): la edad y la
+// identificación del alcohol guardan el RESULTADO, nunca el documento. Cada caso mete el defecto (guardar la fecha, mandarla a la base o a la consola,
+// aceptar «ok» sin los cinco sí, aceptar la revisión de otro repartidor o de la persona del pedido, quitar la espera, el tope, la RLS o la solo inserción…)
+// y el guardián tiene que fallar con SU mensaje; después se restaura y los guardianes quedan limpios. De punta a punta: alc9al2.
+// (Lo de «Entregado» sin revisión y «dejar en la puerta» con alcohol es de 9al-6 / 9al-8: sus casos van con lib/repartidor.ts.)
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ, G = 'alcoholEdadId';
+const M = 'packages/db/migrations/0440_alcohol_edad_id.sql', E = 'apps/web/lib/alcohol-edad.ts', I = 'apps/web/lib/alcohol-id.ts';
+let bien = 0, total = 0;
+const caso = (ok, que, extra = '') => { total++; if (ok) bien++; console.log(`  ${ok ? '✓' : '✗'} ${que}${extra ? ' → ' + extra : ''}`); };
+const casos = [
+  // (1) las columnas: ni fecha, ni número, ni imagen de un ID
+  [M, "  context       text not null check (context in ('checkout', 'cuenta')),\n", "  context       text not null check (context in ('checkout', 'cuenta')),\n  declared_dob  date,\n", 'guarda una fecha, un número o una imagen de un ID'],
+  [M, "  id_state      text check (id_state ~ '^[A-Z]{2}$'),\n", "  id_state      text check (id_state ~ '^[A-Z]{2}$'),\n  id_photo_key  text,\n", 'guarda una fecha, un número o una imagen de un ID'],
+  // (2) «ok» exige los cinco sí
+  [M, 'and id_expiry_ok and age_ok and name_ok and photo_ok and sober_ok)),', 'and id_expiry_ok and name_ok and photo_ok and sober_ok)),', 'alcohol_id_checks_ok'],
+  [I, 'resultado = !s.age ? "menor" : !s.exp ? "id_vencida" : !(s.name && s.photo) ? "no_coincide" : !s.sober ? "tomado" : "ok";', 'resultado = !s.age ? "menor" : !s.exp ? "id_vencida" : !(s.name && s.photo) ? "no_coincide" : "ok";', '«ok» solo con los cinco sí'],
+  [I, 'name: e.nombreCoincide === true, photo:', 'name: !!e.nombreCoincide, photo:', 'solo `true` cuenta como sí'],
+  // (3) quién revisa
+  [M, "d.business_id = o.business_id and d.user_id = p_by and d.status = 'active') then", "d.business_id = o.business_id and d.status = 'active') then", 'solo el repartidor asignado a ESE pedido'],
+  [M, "d.id = o.driver_id and d.business_id = o.business_id and", "d.id = o.driver_id and", 'solo el repartidor asignado a ESE pedido'],
+  [M, "if o.stage is distinct from 'on_the_way' then raise exception", "if o.stage = 'delivered' then raise exception", 'con el pedido en camino'],
+  [M, "m.user_id = p_by and m.status = 'active')) then", "m.user_id = p_by)) then", 'solo el dueño o un miembro activo del negocio'],
+  [M, "  if p_by = o.user_id then raise exception 'alcohol_id: nadie revisa su propio pedido'; end if;\n", '', 'nadie revisa la identificación de su propio pedido'],
+  [M, "  perform acceso_exigir_persona(p_by, 'alcohol_id_registrar');\n", '', 'lo primero es exigir quién pide'],
+  [M, "if n >= cfg_int('alcohol_id_intentos') then return", "if n >= cfg_int('alcohol_id_intentos') + 1000 then return", 'tope de revisiones por pedido'],
+  [M, "  if not o.alcohol then raise exception 'alcohol_id: el pedido no lleva alcohol'; end if;\n", '', 'solo un pedido con alcohol'],
+  // (4) la edad
+  [M, "and not exists (select 1 from age_attestations m where m.user_id = p_user and m.result = 'menor' and m.declared_at >= a.declared_at))", ')', 'edad_21_vigente'],
+  [M, "return jsonb_build_object('ok', false, 'motivo', 'espera',", "perform jsonb_build_object('ok', false, 'motivo', 'espera',", 'tras un «menor», la espera'],
+  [M, "if n >= cfg_int('alcohol_edad_intentos_dia') then", "if n >= cfg_int('alcohol_edad_intentos_dia') * 100 then", 'el tope del día'],
+  [E, 'if (c.m === 2 && c.d === 29 && !bisiesto(c.y)) c = { y: c.y, m: 3, d: 1 };', 'if (c.m === 2 && c.d === 29 && !bisiesto(c.y)) c = { y: c.y, m: 2, d: 28 };', '29 de febrero'],
+  // (5) solo inserción, RLS y el alcohol que no se quita
+  [M, 'create trigger alcohol_id_checks_inmutable before update or delete on alcohol_id_checks', 'create trigger alcohol_id_checks_inmutable before delete on alcohol_id_checks', 'alcohol_id_checks: solo inserción'],
+  [M, 'create trigger age_attestations_antes before insert on age_attestations', 'create trigger age_attestations_antes before update on age_attestations', 'age_attestations: se escribe solo por su función'],
+  [M, 'alter table age_attestations force row level security;\n', 'alter table age_attestations force row level security;\nalter table age_attestations no force row level security;\n', 'age_attestations: RLS forzada'],
+  [M, 'create trigger operations_alcohol_no_se_quita before update of alcohol on operations', 'create trigger operations_alcohol_no_se_quita before update of number on operations', 'un pedido con alcohol no deja de tenerlo'],
+  // (6) la fecha tecleada no sale del servidor: ni a la base, ni a la consola, ni a otro archivo; la revisión no sube imágenes
+  [E, '[userId, ciudad, resultado, contexto, DECLARACION_EDAD.version, opciones.operacion ?? null]', '[userId, ciudad, resultado, contexto, DECLARACION_EDAD.version, opciones.operacion ?? null, fecha]', '(la fecha tecleada) va a la base'],
+  [E, '      const resultado = cumple21(nac, hoy) ? "ok" as const : "menor" as const;\n', '      const resultado = cumple21(nac, hoy) ? "ok" as const : "menor" as const;\n      console.info("edad", resultado);\n', 'no escribe en la consola'],
+  [I, '[opId, userId, quien, quien === "repartidor" ? "puerta" : "mostrador", resultado, tipo,', '[opId, userId, quien, quien === "repartidor" ? "puerta" : "mostrador", resultado, nac, tipo,', '(la fecha tecleada) va a la base'],
+  [I, 'import { cumple21, diaDeTexto, leerDia } from "./alcohol-edad";\n', 'import { cumple21, diaDeTexto, leerDia } from "./alcohol-edad";\nimport { guardarObjeto } from "./medios";\nvoid guardarObjeto;\n', 'no sube ni guarda imágenes'],
+  [null, 'apps/web/lib/alcohol-atajo.ts', 'import { db } from "./db";\nexport const atajo = (op: string, u: string) => db().query(`select alcohol_id_registrar($1::bigint, $2::uuid, \'repartidor\', \'puerta\', \'ok\', \'licencia\', null, true, true, true, true, true, null, null)`, [op, u]);\n', 'se escriben solo desde lib/alcohol-edad.ts y lib/alcohol-id.ts'],
+];
+const correr = () => {
+  try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return []; }
+  catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)); }
+};
+// Cada texto que se cambia está UNA vez en su archivo (si no, el caso no sabe qué rompe).
+for (const [f, a] of casos) if (f) { const t = fs.readFileSync(path.join(R, f), 'utf8'); if (t.split(a).length !== 2) { total++; console.log(`  ✗ el texto a cambiar no está exactamente una vez en ${f}: ${a.slice(0, 70)}`); } }
+for (const [f, a, b, msg] of casos) {
+  if (f === null) { // un archivo nuevo de la app: se crea, se corre el guardián y se quita
+    const ruta = path.join(R, a);
+    if (fs.existsSync(ruta)) { total++; console.log(`  ✗ ${a} ya existe`); continue; }
+    fs.writeFileSync(ruta, b);
+    let lineas; try { lineas = correr(); } finally { fs.rmSync(ruta, { force: true }); }
+    const l = lineas.find((x) => x.includes(msg) && x.includes(a));
+    caso(!!l, `${G} al revés (un archivo nuevo: ${path.basename(a)}: «${msg}»)`, l ? l.trim().slice(0, 200) : lineas.length ? 'otro mensaje: ' + lineas[0].trim().slice(0, 160) : 'el guardián no falló');
+    continue;
+  }
+  const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8');
+  if (!orig.includes(a)) { total++; console.log(`  ✗ no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  let lineas; try { lineas = correr(); } finally { fs.writeFileSync(ruta, orig); }
+  const l = lineas.find((x) => x.includes(msg));
+  caso(!!l, `${G} al revés (${path.basename(f)}: «${msg}»)`, l ? l.trim().slice(0, 200) : lineas.length ? 'otro mensaje: ' + lineas[0].trim().slice(0, 160) : 'el guardián no falló');
+}
+let limpio = true;
+if (!require('../lib/alreves-fin.cjs')(R, { mostrar: true })) limpio = false;
+console.log(`\n${bien}/${total} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+process.exit(bien === total && limpio ? 0 : 1);

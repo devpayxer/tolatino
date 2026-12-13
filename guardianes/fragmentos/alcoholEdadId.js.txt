@@ -1,0 +1,71 @@
+  // DESTINO: guardianes/run.mjs, dentro de «const guardianes = {», junto a sinFechaDeNacimiento (antes de «/* 5c. 18 años o más…»). Su al revés:
+  // guardianes/fragmentos/alrevesAlcoholEdadId.cjs.txt → pruebas/alreves/alrevesAlcoholEdadId.cjs, en el mismo commit.
+  /* 9al-2 (decisión BQ; F3 del fundador, 13 dic; plan docs/diseno/plan/alcohol.md §3.3, §3.7, §4.2, §4.3, §9.1 #8, #12, #13) · La edad y la identificación
+     del alcohol guardan el RESULTADO, nunca el documento: la fecha de nacimiento (la que declara la persona y la que teclea quien revisa la ID) se usa en
+     lib/alcohol-edad.ts y lib/alcohol-id.ts y no llega a la base, a un registro ni a un aviso; ninguna columna de age_attestations ni de alcohol_id_checks
+     guarda fecha, número o imagen de un ID. «ok» exige los cinco sí (en el servidor y en la base); solo revisa el repartidor asignado DEL NEGOCIO a ESE
+     pedido, o el dueño o un miembro activo en el mostrador, nunca la persona del pedido; las dos tablas son de solo inserción y con RLS forzada. Los
+     guardianes sinFechaDeNacimiento y sinImagenDeID no cambian. Al revés: pruebas/alreves/alrevesAlcoholEdadId.cjs. De punta a punta: pruebas/e2e/alc9al2.cjs. */
+  alcoholEdadId() {
+    const G = "alcoholEdadId", MD = "packages/db/migrations", M = `${MD}/0440_alcohol_edad_id.sql`, E = "apps/web/lib/alcohol-edad.ts", I = "apps/web/lib/alcohol-id.ts";
+    if (!existsSync(M)) return falla(G, M, 0, "falta la migración de la edad y la identificación del alcohol (0440)");
+    const migs = readdirSync(MD).filter((y) => y.endsWith(".sql")).sort().map((x) => [`${MD}/${x}`, readFileSync(`${MD}/${x}`, "utf8").replace(/--[^\n]*/g, "").toLowerCase()]);
+    const todo = migs.map(([, t]) => t).join("\n;\n");
+    const ultimo = (re) => { let k = -1; for (const m of todo.matchAll(new RegExp(re, "g"))) k = m.index; return k; };
+    // (1) Las columnas: ni fecha, ni número, ni imagen de un ID (en su create y en cualquier «add column» posterior).
+    const PROHIBIDA = /\b(birth\w*|dob|date_of_birth|fecha_nac\w*|nacimiento|id_number|id_numero|numero_id|license_number|id_photo\w*|id_image\w*|imagen\w*|object_key|media_id|scan\w*)\b|\s(date|bytea)\b/;
+    for (const tb of ["age_attestations", "alcohol_id_checks"]) {
+      const m = new RegExp(`create table if not exists ${tb} \\(([\\s\\S]*?)\\n\\);`).exec(todo);
+      if (!m) { falla(G, M, 0, `falta la tabla ${tb}`); continue; }
+      for (const l of m[1].split("\n")) { const c = l.trim(); if (!c || /^constraint\b/.test(c)) continue; if (PROHIBIDA.test(c.replace(/\bchecked_at\b|\bdeclared_at\b/g, ""))) falla(G, M, 0, `${tb}: «${c.slice(0, 80)}» guarda una fecha, un número o una imagen de un ID (F3: solo el resultado)`); }
+      for (const a of todo.matchAll(new RegExp(`alter table (?:if exists )?${tb} add column (?:if not exists )?([^,;]+)`, "g"))) if (PROHIBIDA.test(a[1])) falla(G, M, 0, `${tb}: «add column ${a[1].trim().slice(0, 60)}» guarda una fecha, un número o una imagen de un ID (F3)`);
+      if (ultimo(`alter table ${tb} (?:disable|no force) row level security`) > ultimo(`alter table ${tb} force row level security`) || ultimo(`alter table ${tb} force row level security`) < 0) falla(G, M, 0, `${tb}: RLS forzada (y nada después la apaga)`);
+      if (ultimo(`drop trigger (?:if exists )?${tb}_inmutable on ${tb};\\s*(?!create trigger ${tb}_inmutable)`) > ultimo(`create trigger ${tb}_inmutable before update or delete on ${tb}`) || ultimo(`create trigger ${tb}_inmutable before update or delete on ${tb}`) < 0)
+        falla(G, M, 0, `${tb}: solo inserción (disparador ${tb}_inmutable antes de update o delete, y nadie lo quita después)`);
+      if (ultimo(`create trigger ${tb}_antes before insert on ${tb}`) < 0) falla(G, M, 0, `${tb}: se escribe solo por su función (disparador ${tb}_antes)`);
+    }
+    // (2) «ok» exige la identificación vista y los cinco sí; la base lo repite aunque el servidor falle.
+    const okc = /constraint alcohol_id_checks_ok check \(result <> 'ok' or \(id_kind is not null and id_expiry_ok and age_ok and name_ok and photo_ok and sober_ok\)\)/;
+    if (!okc.test(todo) || ultimo("drop constraint (?:if exists )?alcohol_id_checks_ok") > 0) falla(G, M, 0, "alcohol_id_checks_ok: «ok» solo con la identificación vista y los cinco sí (edad, vencimiento, nombre, foto, sobriedad)");
+    // (3) Quién revisa (la última definición): exige quién pide; el repartidor asignado del negocio, en camino; el equipo del negocio en el mostrador;
+    // nunca la persona del pedido; tope de intentos.
+    const R = ultimaFn("alcohol_id_registrar").toLowerCase();
+    if (!/^\s*declare[\s\S]*?begin\s+perform acceso_exigir_persona\(p_by, 'alcohol_id_registrar'\);/.test(R)) falla(G, M, 0, "alcohol_id_registrar: lo primero es exigir quién pide (acceso_exigir_persona con quien revisa)");
+    if (!/d\.id = o\.driver_id and d\.business_id = o\.business_id and d\.user_id = p_by and d\.status = 'active'/.test(R)) falla(G, M, 0, "alcohol_id_registrar: solo el repartidor asignado a ESE pedido, del negocio del pedido y activo");
+    if (!/if o\.stage is distinct from 'on_the_way' then raise/.test(R) || !/if p_where <> 'puerta' or o\.mode is distinct from 'delivery' then raise/.test(R)) falla(G, M, 0, "alcohol_id_registrar: el repartidor revisa en la puerta, con el pedido en camino");
+    if (!/b\.owner_user_id = p_by\)\s+or exists \(select 1 from business_members m where m\.business_id = o\.business_id and m\.user_id = p_by and m\.status = 'active'\)/.test(R) || !/if p_where <> 'mostrador' or o\.mode is distinct from 'pickup' then raise/.test(R))
+      falla(G, M, 0, "alcohol_id_registrar: en el mostrador, solo el dueño o un miembro activo del negocio, en un pedido para recoger");
+    if (!/if p_by = o\.user_id then raise/.test(R)) falla(G, M, 0, "alcohol_id_registrar: nadie revisa la identificación de su propio pedido");
+    if (!/if not o\.alcohol then raise/.test(R)) falla(G, M, 0, "alcohol_id_registrar: solo un pedido con alcohol");
+    if (!/if n >= cfg_int\('alcohol_id_intentos'\) then return/.test(R)) falla(G, M, 0, "alcohol_id_registrar: tope de revisiones por pedido (alcohol_id_intentos)");
+    // (4) La edad: la espera tras un «menor», el tope del día y la vigente.
+    const D = ultimaFn("alcohol_edad_declarar").toLowerCase(), V = ultimaFn("edad_21_vigente").toLowerCase();
+    if (!/begin\s+perform acceso_exigir_persona\(p_user, 'alcohol_edad_declarar'\);/.test(D)) falla(G, M, 0, "alcohol_edad_declarar: lo primero es exigir quién pide");
+    if (!/make_interval\(hours => cfg_int\('alcohol_edad_espera_horas'\)\) then\s+return jsonb_build_object\('ok', false, 'motivo', 'espera'/.test(D)) falla(G, M, 0, "alcohol_edad_declarar: tras un «menor», la espera (alcohol_edad_espera_horas) sin escribir nada");
+    if (!/if n >= cfg_int\('alcohol_edad_intentos_dia'\) then\s+return/.test(D)) falla(G, M, 0, "alcohol_edad_declarar: el tope del día (alcohol_edad_intentos_dia)");
+    if (!/a\.result = 'ok'/.test(V) || !/make_interval\(days => cfg_int\('alcohol_edad_recordar_dias'\)\)/.test(V) || !/not exists \(select 1 from age_attestations m where m\.user_id = p_user and m\.result = 'menor' and m\.declared_at >= a\.declared_at\)/.test(V))
+      falla(G, M, 0, "edad_21_vigente: un «ok» dentro de alcohol_edad_recordar_dias y ningún «menor» igual o más reciente");
+    if (ultimo("create trigger operations_alcohol_no_se_quita before update of alcohol on operations") < 0 || ultimo("drop trigger (?:if exists )?operations_alcohol_no_se_quita on operations;\\s*(?!create trigger operations_alcohol_no_se_quita)") > ultimo("create trigger operations_alcohol_no_se_quita"))
+      falla(G, M, 0, "operations.alcohol: un pedido con alcohol no deja de tenerlo (operations_alcohol_no_se_quita)");
+    // (5) La app: la fecha se usa en el servidor y se olvida. Solo los dos archivos llaman a las funciones que escriben; ninguno manda una fecha tecleada a
+    // la base, ni escribe en la consola, ni avisa, ni anota analítica; la revisión no sube imágenes.
+    for (const x of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(x) || x === E || x === I) continue;
+      if (/\balcohol_edad_declarar\s*\(|\balcohol_id_registrar\s*\(|\binsert into (age_attestations|alcohol_id_checks)\b/.test(sinComent(x))) falla(G, x, 0, "la declaración de edad y la revisión de la ID se escriben solo desde lib/alcohol-edad.ts y lib/alcohol-id.ts");
+    }
+    for (const [f, fn, vars] of [[E, "declararEdad", ["fecha", "nac"]], [I, "revisarId", ["nac", "vence", "e.nacimiento", "e.vence", "e"]]]) {
+      if (!existsSync(f)) { falla(G, f, 0, `falta ${f}`); continue; }
+      const t = sinComent(f), b = cuerpoFn(t, fn);
+      if (!b) { falla(G, f, 0, `falta ${fn}`); continue; }
+      if (/\bconsole\.|\bavisar\(|\bevento\(|\bapp_events\b|\bregistrarError\(|\bcapturar\w*\(|\bauditar\(/.test(t)) falla(G, f, 0, `${f}: no escribe en la consola, ni avisa, ni anota analítica, errores o auditoría (la fecha tecleada no sale de aquí)`);
+      for (const m of b.matchAll(/\bc\.query[^(]*\(\s*`[^`]*`\s*,\s*\[([^\]]*)\]/g)) for (const v of vars) if (new RegExp(`(^|[\\s,(])${v.replace(".", "\\.")}([\\s,)]|$)`).test(m[1])) falla(G, f, 0, `${fn}: «${v}» (la fecha tecleada) va a la base; solo va el resultado`);
+      if (/\$\{\s*(fecha|nac|vence)\b/.test(b)) falla(G, f, 0, `${fn}: una fecha tecleada dentro de un texto (a la base, a un mensaje o a un registro)`);
+    }
+    if (existsSync(I)) {
+      const t = sinComent(I);
+      if (/from "\.\/(medios|subida|subir-foto|fotos-[\w-]+|entrega-privada)"/.test(t)) falla(G, I, 0, "la revisión de la ID no sube ni guarda imágenes (sinImagenDeID)");
+      if (!/resultado = !s\.age \? "menor" : !s\.exp \? "id_vencida" : !\(s\.name && s\.photo\) \? "no_coincide" : !s\.sober \? "tomado" : "ok";/.test(t)) falla(G, I, 0, "revisarId: «ok» solo con los cinco sí, y cada «no» con su resultado");
+      if (!/name: e\.nombreCoincide === true, photo: e\.fotoCoincide === true, sober: e\.sobrio === true/.test(t)) falla(G, I, 0, "revisarId: solo `true` cuenta como sí");
+    }
+    if (existsSync(E) && !/if \(c\.m === 2 && c\.d === 29 && !bisiesto\(c\.y\)\) c = \{ y: c\.y, m: 3, d: 1 \};/.test(sinComent(E))) falla(G, E, 0, "cumple21: quien nació un 29 de febrero cumple el 1 de marzo en un año que no es bisiesto");
+  },

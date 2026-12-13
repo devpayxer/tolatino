@@ -314,6 +314,7 @@
     "city_official_accounts.photo_media_id": "La foto de una cuenta oficial de la ciudad.",
     "door_incident_events.body": "La línea de tiempo de una incidencia de la puerta: lo que escriben el equipo de To'Latino y el negocio sobre ella (el teléfono del cliente nunca va ahí).",
     "table_notes.body": "La nota para el equipo de la puerta sobre una mesa (hasta 120 caracteres): la escriben el portero o el negocio; la base no deja guardar teléfonos.",
-    "campaigns.body": "El texto de una campaña de Crecimiento: lo escribe el equipo de To'Latino, no es de una persona."
+    "campaigns.body": "El texto de una campaña de Crecimiento: lo escribe el equipo de To'Latino, no es de una persona.",
+    "alcohol_id_checks.photo_ok": "Si la foto de la identificación es de la persona que recibe (sí o no), como lo vio quien entrega: un sí/no, no una foto. La app no guarda imagen de ninguna identificación."
   }
 }
