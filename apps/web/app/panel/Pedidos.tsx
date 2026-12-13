@@ -2,6 +2,7 @@
 /* Pedidos en el panel (Panel v2 · reqRow, Hoy, detBlocks de un pedido, Clientes y Lo que vendes › Pedidos en línea).
    Todo lo decide el servidor (lib/pedidos.ts); aquí solo se arma con los bloques del sistema. */
 import { nombreVisible } from "@/lib/textos-cuenta";
+import { alcoholPedido } from "./AlcoholPanel";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { AjustesPed, DetallePed, Fila as FilaPed, FilaHoy, FiltroPed, pedidosHoy, pedidosLista, TabHoy } from "@/lib/pedidos";
 import { menuAjustes } from "./acciones-menu";
@@ -254,6 +255,9 @@ export function pedidoDetalle(c: Ctx): Sec {
       compact: true, chev: false,
       acts: z.puede ? [{ l: E2("Pedir reseña", "Ask for a review"), v: "secondary", icon: "star", off: c.pending, onClick: () => c.run(() => pedidoPedirResena(c.d.id, x.numero), E2(`Listo: le pedimos la reseña a ${n1}.`, `Done: we asked ${n1} for the review.`)) }] : undefined }] });
   }
+  // 9al-7 · Un pedido con alcohol: las revisiones de identificación y, para recoger, «Revisar identificación» en el mostrador (AlcoholPanel.tsx).
+  const alc = c.alc?.pedido && c.alc.pedido.numero === x.numero ? c.alc.pedido : null;
+  if (alc) out.push(...alcoholPedido(c, alc));
   const row = reqRow(c, x);
   if (row.acts?.length) out.push({ type: "acts", pt: "4px", items: row.acts.map((a) => ({ ...a, off: c.pending })) });
   // 9a · Un pedido sin hora de respuesta (respond_by vacío: viejo o de la semilla) decía «antes de las null»: la frase del plazo solo sale con la hora.
@@ -321,7 +325,7 @@ export function pedidoDetalle(c: Ctx): Sec {
   if (x.drive?.vivo && (x.st === "ok" || x.st === "ready" || x.st === "out")) out.push({ type: "note", tone: "ink", icon: "truck", t: E2("DoorDash marca «En camino» y «Entregado» solo, con lo que hace el Dasher.", "DoorDash marks “On the way” and “Delivered” on its own, as the Dasher moves.") });
   else if (x.st === "ok") out.push({ type: "acts", items: [ENT ? { l: E2("Salió en camino", "Out for delivery"), v: "primary", icon: "truck", off: c.pending, onClick: () => paso(c, x, "encamino") }
     : { l: E2("Listo para recoger", "Ready for pickup"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, x, "listo") }] });
-  if (!x.drive?.vivo && (x.st === "ready" || x.st === "out")) out.push({ type: "acts", items: [{ l: E2("Entregado", "Delivered"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, x, "entregado") }] });
+  if (!x.drive?.vivo && (x.st === "ready" || x.st === "out")) out.push({ type: "acts", items: [{ l: alc && alc.modo !== "delivery" ? E2("Lo recogió", "Picked up") : E2("Entregado", "Delivered"), v: "primary", icon: "check", off: c.pending || (!!alc && alc.modo !== "delivery" && !alc.ok), onClick: () => paso(c, x, "entregado") }] });
   // Con una app externa: el enlace de seguimiento que ve el cliente.
   if (ENT?.ext && (x.st === "ok" || x.st === "out")) {
     const key = `seg:${x.numero}`, val = (c.ui[key] as string | undefined) ?? ENT.seguimiento ?? "";

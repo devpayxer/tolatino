@@ -266,9 +266,11 @@ export async function licencia(id: string, licId: string, accion: "valid" | "not
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (!/^\d{1,18}$/.test(String(licId)) || !["valid", "not_found", "expired", "revoked"].includes(accion)) return no(E2("Esa licencia no existe.", "That license does not exist."));
   return hacer(id, "editar", motivo, async (c, s, b, m) => {
-    const l = (await c.query<{ kind: string; status: string; titulo: string }>(
-      `select l.kind, l.status, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as titulo from licenses l join license_kinds k on k.key = l.kind where l.id = $1::bigint and l.business_id = $2 for update of l`, [licId, b.id])).rows[0];
+    const l = (await c.query<{ kind: string; status: string; titulo: string; alcohol: boolean }>(
+      `select l.kind, l.status, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as titulo, k.alcohol from licenses l join license_kinds k on k.key = l.kind where l.id = $1::bigint and l.business_id = $2 for update of l`, [licId, b.id])).rows[0];
     if (!l || l.status === "withdrawn") return E2("Esa licencia no existe.", "That license does not exist.");
+    // 9al-7 · La licencia de licor (pa_plcb*) no se decide desde la ficha: Colas › Licencias (dos personas) o Alcohol › Revocar.
+    if (l.alcohol) return E2("Es una licencia de licor: se verifica en Colas › Licencias con dos personas, o se revoca en la pestaña Alcohol.", "It’s a liquor license: it’s verified in Queues › Licenses by two people, or revoked in the Alcohol tab.");
     if ((accion === "expired" || accion === "revoked") && l.status !== "valid") return E2("Solo una licencia verificada se vence o se retira.", "Only a verified license expires or is withdrawn.");
     await c.query(
       `update licenses set status = $2, status_reason = $3, checked_at = now(), checked_by = $4, updated_at = now(),

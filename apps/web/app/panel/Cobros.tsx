@@ -3,6 +3,7 @@
    (Tus datos · Datos fiscales · Tu banco · Verificación), revisando, la cuenta lista (banco, cuándo te llega, cargo de la
    tarjeta incluido en la comisión, retención), lo de esta semana y los últimos cobros con tarjeta. «Plan» llega con Pro. */
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
+import { alcoholCobros } from "./AlcoholPanel";
 import type { CobrosPanel } from "@/lib/cobros";
 import { cobrosActualizar, cobrosConectar, cobrosStripe } from "./acciones-cobros";
 import type { Ctx } from "./Panel";
@@ -87,5 +88,6 @@ export function cobrosBloques(c: Ctx, x: (CobrosPanel & { drive?: import("@/lib/
       { l: E2("Ahora no", "Not now"), v: "secondary", onClick: () => c.go("hoy") },
     ] });
   }
+  out.push(...(alcoholCobros(c).filter(Boolean) as Bloque[])); // 9al-7 · los pedidos con alcohol (AlcoholPanel.tsx)
   return out;
 }

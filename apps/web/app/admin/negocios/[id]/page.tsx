@@ -6,7 +6,9 @@ import { N360 } from "../../N360";
 
 /* ADM-NEG · 360° de un negocio (pantalla completa, como el prototipo por defecto en Negocios). ?tab= la pestaña.
    Dinero solo sale a quien ve transacciones (tx:ver); sus datos se leen solo en esa pestaña. */
-const TABS = new Set(["resumen", "ficha", "vende", "oper", "din", "equipo", "cont", "confianza", "soporte", "compa"]);
+const TABS = new Set(["resumen", "ficha", "vende", "oper", "din", "alc", "equipo", "cont", "confianza", "soporte", "compa"]);
+/* 9al-7 · Las categorías que pueden vender alcohol con licencia de licor (lib/alcohol-comun.ts › CLAVE_LICENCIA_ALCOHOL). */
+const CON_ALCOHOL = new Set(["NEG-NOCHE", "NEG-FOOD", "NEG-MERC"]);
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; k?: string; antes?: string }> }) {
   const s = await requerir("neg", "ver");
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -30,5 +32,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // 9n-8 · Los cambios sensibles que esperan (para no pedirlos dos veces), las categorías (Cambiar categoría) y, en Confianza, sus posibles duplicados.
   const D = await import("@/lib/admin-negocios-dup");
   const [cambios, cats, dups] = await Promise.all([D.cambiosPendientes(n.id), D.categorias(), tab === "confianza" ? D.paresDup(s, { negocio: n.id }).then((r) => r.filas) : null]);
-  return <N360 n={n} tab={tab} din={din} oper={oper} operK={operK} evts={evts} sop={sop} cpa={cpa} cambios={cambios} cats={cats} dups={dups} />;
+  // 9al-7 · Alcohol: la licencia de licor, la pausa y los artículos (solo en las categorías que pueden vender alcohol); se lee solo en esa pestaña.
+  const alc = !CON_ALCOHOL.has(n.cat_id) ? undefined : tab === "alc" ? await (await import("@/lib/admin-alcohol")).alcoholDeNegocio(s, n.id) : null;
+  const alcPuede = { pausar: s.puede("neg", "editar"), revocar: s.puede("colas", "aprobar") && s.colas.includes("lic") };
+  return <N360 n={n} tab={tab} din={din} oper={oper} operK={operK} evts={evts} sop={sop} cpa={cpa} cambios={cambios} cats={cats} dups={dups} alc={alc} alcPuede={alcPuede} />;
 }

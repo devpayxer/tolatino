@@ -21,6 +21,9 @@ import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { N360Dinero } from "./N360Dinero";
 import { N360Oper } from "./N360Oper";
+import { N360Alcohol, type PuedeAlc } from "./N360Alcohol";
+import type { AlcNegocio } from "@/lib/admin-alcohol";
+import { VERBO_ALC } from "@/lib/admin-alcohol-comun";
 import type { Oper360 } from "@/lib/admin-negocio-oper";
 import { compaAutoNegocio } from "./acciones-compa";
 import { destacadoFijar } from "./acciones-crecimiento";
@@ -125,7 +128,8 @@ const COT_CATS = ["NEG-AUTO", "NEG-HOGAR", "NEG-TRANS", "NEG-FIESTA"];
 const VENDE = ["NEG-FOOD", ...VENDE_SVC, ...VENDE_RET];
 /* KINDS_LOCAL (Noche) en los dos idiomas (el texto en español es el mismo de lib/noche-comun.ts). */
 const KL = (E2: EF): Record<string, string> => ({ club: E2("Discoteca", "Nightclub"), salsa: E2("Salsa y bachata", "Salsa and bachata"), urbano: E2("Urbano", "Urban"), banda: E2("Banda y cantina", "Banda and cantina"), bar: E2("Bar", "Bar"), sport: E2("Bar deportivo", "Sports bar"), karaoke: E2("Karaoke", "Karaoke"), billar: E2("Billar", "Pool hall"), cerve: E2("Cervecería", "Brewery"), lounge: E2("Lounge", "Lounge"), show: E2("Espectáculos", "Shows"), dj: E2("DJ (por fecha)", "DJ (by date)"), promo: E2("Promotor (por fecha)", "Promoter (by date)"), salon: E2("Salón (por fecha)", "Venue (by date)") });
-export function N360({ n, tab, din, oper, operK = "all", evts = null, sop, cpa, cambios = [], cats = [], dups = null }: { n: Negocio360; tab: string; din?: Dinero | null; oper?: Oper360 | null; operK?: string; evts?: Evts360 | null; sop?: CasoSop[]; cpa?: CompaNegocio | null;
+export function N360({ n, tab, din, oper, operK = "all", evts = null, sop, cpa, cambios = [], cats = [], dups = null, alc, alcPuede = { pausar: false, revocar: false } }: { n: Negocio360; tab: string; din?: Dinero | null; oper?: Oper360 | null; operK?: string; evts?: Evts360 | null; sop?: CasoSop[]; cpa?: CompaNegocio | null;
+  alc?: AlcNegocio | null; alcPuede?: PuedeAlc;
   cambios?: { id: string; type: string; caso: string | null }[]; cats?: { id: string; l: string }[]; dups?: ParDup[] | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
@@ -172,11 +176,11 @@ export function N360({ n, tab, din, oper, operK = "all", evts = null, sop, cpa, 
   const pendiente = (t: string) => cambios.some((c) => c.type === t);
   const LIC_ST: Record<string, [string, string, string]> = { valid: [E2("Verificada", "Verified"), E2("VERIFICADA", "VERIFIED"), "signal"], review: [E2("Pide revisión", "Needs review"), E2("EN REVISIÓN", "IN REVIEW"), "action"], expired: [E2("Vencida según el registro", "Expired per the registry"), E2("VENCIDA", "EXPIRED"), "danger"], not_found: [E2("No se pudo verificar", "Couldn’t verify"), "NO", "danger"], revoked: [E2("No se pudo verificar", "Couldn’t verify"), "NO", "danger"] };
   const licPeor = n.licencias.find((l) => l.status === "review") ?? n.licencias.find((l) => l.status !== "valid") ?? n.licencias[0];
-  const tabs: Bloque = { type: "tabs", items: [["resumen", E2("Resumen", "Overview")], ["ficha", E2("Ficha", "Page")], ...(VENDE.includes(n.cat_id) ? [["vende", E2("Lo que vende", "What it sells")]] : []), ...(oper !== undefined ? [["oper", E2("Operación", "Operations")]] : []), ...(din !== undefined ? [["din", E2("Dinero", "Money")]] : []), ["equipo", E2("Equipo", "Team")], ["cont", E2("Contenido", "Content")], ["confianza", E2("Confianza", "Trust")], ...(sop ? [["soporte", E2("Soporte", "Support")]] : []), ...(cpa !== undefined ? [["compa", "El Compa"]] : [])].map(([k, l]) => ({ l: l!, n: k === "confianza" && casosAbiertos.length ? String(casosAbiertos.length) : undefined, on: tab === k, onClick: () => ir(k!) })) };
+  const tabs: Bloque = { type: "tabs", items: [["resumen", E2("Resumen", "Overview")], ["ficha", E2("Ficha", "Page")], ...(VENDE.includes(n.cat_id) ? [["vende", E2("Lo que vende", "What it sells")]] : []), ...(oper !== undefined ? [["oper", E2("Operación", "Operations")]] : []), ...(din !== undefined ? [["din", E2("Dinero", "Money")]] : []), ...(alc !== undefined ? [["alc", E2("Alcohol", "Alcohol")]] : []), ["equipo", E2("Equipo", "Team")], ["cont", E2("Contenido", "Content")], ["confianza", E2("Confianza", "Trust")], ...(sop ? [["soporte", E2("Soporte", "Support")]] : []), ...(cpa !== undefined ? [["compa", "El Compa"]] : [])].map(([k, l]) => ({ l: l!, n: k === "confianza" && casosAbiertos.length ? String(casosAbiertos.length) : undefined, on: tab === k, onClick: () => ir(k!) })) };
 
   const historial = (filtro?: (a: string) => boolean): ReactNode => {
     const h = n.historial.filter((x) => !filtro || filtro(x.action));
-    return h.length ? <A.AuditLog rows={h.map((x) => ({ who: x.quien ?? E2("Equipo", "Team"), initials: (x.quien ?? "E").slice(0, 1), action: `${VERBO(E2)[x.action] ?? x.action} ${n.name}`, before: val(x.before), after: val(x.after), why: x.reason ?? undefined, when: hace(x.at, ahora, en) }))} />
+    return h.length ? <A.AuditLog rows={h.map((x) => ({ who: x.quien ?? E2("Equipo", "Team"), initials: (x.quien ?? "E").slice(0, 1), action: `${VERBO(E2)[x.action] ?? VERBO_ALC(E2)[x.action] ?? x.action} ${n.name}`, before: val(x.before), after: val(x.after), why: x.reason ?? undefined, when: hace(x.at, ahora, en) }))} />
       : <A.AdminNote tone="info" icon="folder">{E2("Nadie del equipo ha hecho cambios aquí todavía.", "No one on the team has made changes here yet.")}</A.AdminNote>;
   };
 
@@ -321,6 +325,9 @@ export function N360({ n, tab, din, oper, operK = "all", evts = null, sop, cpa, 
       </>);
   } else if (tab === "oper" && oper) {
     cuerpo = <N360Oper o={oper} id={n.id} grupo={operK} desk={desk} />;
+  } else if (tab === "alc" && alc) {
+    // 9al-7 · Alcohol: la licencia de licor, la pausa del equipo y los artículos (./N360Alcohol.tsx). Su propio negocio: sin acciones.
+    cuerpo = <N360Alcohol a={alc} id={n.id} nombre={n.name} desk={desk} setConf={setConf} puede={n.suyo ? { pausar: false, revocar: false } : alcPuede} />;
   } else if (tab === "din" && din) {
     cuerpo = <N360Dinero d={din} id={n.id} nombre={n.name} desk={desk} setConf={setConf} />;
   } else if (tab === "equipo") {
