@@ -21,6 +21,17 @@ export function reglaVistaVale(vista: unknown, rige: string | null): boolean {
   return vista === rige;
 }
 
+/* 9dd-10 · ¿El precio que la pantalla dice haber mostrado es el que el servidor va a cobrar? El envío, la propina y el total, en centavos enteros, tienen
+   que venir y ser exactamente los del servidor (un precio del menú, el envío o la propina que cambiaron entre la pantalla y el envío). Ausente, de otro
+   tipo o distinto → no se envía ni se retiene nada («el precio cambió», con el nuevo). Nunca «si viene, compara»: nunca se cobra un monto que no vio. */
+export type PrecioVisto = { envio: number; propina: number; total: number };
+export function precioVistoVale(visto: unknown, cobra: PrecioVisto): boolean {
+  if (!visto || typeof visto !== "object") return false;
+  const v = visto as Record<string, unknown>;
+  for (const k of ["envio", "propina", "total"] as const) if (!Number.isSafeInteger(v[k]) || v[k] !== cobra[k]) return false;
+  return true;
+}
+
 /* Lo que se escribe como porcentaje o dinero (dos decimales como mucho) en centésimas enteras: «8» → 800, «8.5» → 850, «0» → 0, «$4.99» → 499.
    Estricto: nunca quita un signo, una coma suelta ni letras: «-5», «5.001», «1e3», «5 %», «» → null. El tope lo pone quien llama. */
 export function centesimasDeTexto(t: unknown, o: { dinero?: boolean } = {}): number | null {

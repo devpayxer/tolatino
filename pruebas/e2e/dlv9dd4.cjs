@@ -333,7 +333,10 @@ const proh = async (biz, sub, mi, items) => (await q1(`select drive_prohibido($1
     const POS = copiar(TRES, BIZ, `Postre ${RUN}`, `Dessert ${RUN}`);
     sql(`update items set price_cents = 450, sold_out = false, stock_mode = 'none', stock_left = greatest(stock_left, stock_par), stock_day = null, channels = '{dlv,pick}', status = 'live' where id = ${POS}`);
     const lineasB = [{ item: String(POS), ch: {}, q: 1 }, { item: String(CERV), ch: {}, q: 1 }];
-    const crear = (clave) => PEDIR.crearPedido(U, { negocio: BIZ, lineas: lineasB, cuando: 'asap', clave, modo: 'delivery', pago: { tipo: 'tarjeta', pm: pmU }, regla: reglaC, reglaEntrega: null, avisosDrive: true }, 'pruebas');
+    // 9dd-10 · El servidor exige el precio que vio la pantalla (visto): sin pantalla, el primer intento con un precio imposible devuelve el del servidor
+    // («el precio cambió», precio) y se envía con ese, como la pantalla después de refrescar.
+    const crear = async (clave) => { const a = { negocio: BIZ, lineas: lineasB, cuando: 'asap', clave, modo: 'delivery', pago: { tipo: 'tarjeta', pm: pmU }, regla: reglaC, reglaEntrega: null, avisosDrive: true, visto: { envio: -1, propina: -1, total: -1 } };
+      const r0 = await PEDIR.crearPedido(U, a, 'pruebas'); return r0.ok || !r0.precio ? r0 : PEDIR.crearPedido(U, { ...a, visto: r0.precio }, 'pruebas'); };
     const delPedido = (clave) => q1(`select o.id::text, o.number, o.mode, o.delivery_cents as envio, exists (select 1 from operation_drive_splits s where s.operation_id = o.id) as drive from operations o where o.user_id = $1 and o.client_key = $2`, [U, clave]);
     let k = crypto.randomUUID(), r = await crear(k), o = await delPedido(k);
     ok(r.ok && o && o.mode === 'delivery' && !o.drive && o.envio === 300, `crearPedido: con la cerveza y «Si mi equipo no puede» sin repartidores, el pedido sale SIN DoorDash y con el envío del negocio ($3) (${r.ok ? o?.number : r.msg.es})`);

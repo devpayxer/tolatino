@@ -9,11 +9,11 @@ import { db } from "./db";
 import type { Lang } from "./idioma";
 import { AGOTADO_SQL, QUEDAN_SQL, type Av } from "./menu";
 import { vencer } from "./pedidos";
-import { cobrarOperacion, registrarRetencion, retenerPedido, soltarSuelta, tarjetaDe, type Retenida } from "./cobros";
+import { cobrarOperacion, registrarRetencion, retenerPedido, soltarSuelta, soltarVerificacionVieja, tarjetaDe, type Retenida } from "./cobros";
 import { cuponDe, impuestoConDescuento } from "./cupon-seguidores";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { reglaCargos } from "./margenes";
-import { reglaVistaVale } from "./margenes-calculo";
+import { precioVistoVale, reglaVistaVale, type PrecioVisto } from "./margenes-calculo";
 import { cargosDe, type ReglaCargos } from "./margenes-calculo";
 import { congelarDrive, reglaDriveDe } from "./drive-dinero";
 import { cargoDrive, claveDrive, pedidoParaDrive, reglaDriveVistaVale } from "./drive-dinero-calculo";
@@ -287,8 +287,10 @@ export type PedidoIn = {
                                                             // obligatoria: si falta o ya no rige, no se envía y se le pide revisar el total (nunca se cobra un total que no vio)
   avisosDrive?: boolean;                                    // 9dd-7 · aceptó los avisos de DoorDash y de quien lleve el pedido (TCPA, plan §2.6); con la regla de Drive es obligatorio
   reglaEntrega?: string | null;                             // 9dd-2 · qué regla de DoorDash vio (claveDrive: regla del negocio y límites de la ciudad; null o sin ella = el envío del negocio). Ningún monto: si no es la que rige, no se envía
+  visto: PrecioVisto;                                       // 9dd-10 · el envío, la propina y el total que la pantalla mostró. Solo se COMPARA (precioVistoVale): lo que se cobra lo calcula el servidor
+  anterior?: string;                                        // 9dd-10 · la clave del intento anterior cuando el monto cambió (la pantalla manda otra clave): su verificación del banco se suelta
 };
-export type PedidoOut = { ok: true; numero: string } | { ok: false; msg: Bi; entrar?: true; perfil?: true; menu?: true; tarjeta?: true; cupon?: true; cargos?: true; avisosDrive?: true; verificar?: import("./pagos/pasarela").Verificar };
+export type PedidoOut = { ok: true; numero: string } | { ok: false; msg: Bi; entrar?: true; perfil?: true; menu?: true; tarjeta?: true; cupon?: true; cargos?: true; avisosDrive?: true; verificar?: import("./pagos/pasarela").Verificar; precio?: PrecioVisto };
 
 const ID = /^\d{1,18}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -319,6 +321,10 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [p.negocio]);
     const ya = await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, p.clave]);
     if (ya.rows[0]) { await c.query("rollback"); return { ok: true, numero: ya.rows[0].number }; }
+    // 9dd-10 · El monto cambió y la pantalla manda otra clave: la verificación del banco del intento anterior (3-D Secure, retenida a su nombre) se suelta
+    // ya, con el candado del negocio puesto (un envío con la clave vieja espera detrás), y queda anotada (cobros › soltarVerificacionVieja). Antes quedaba
+    // retenida hasta que la soltaba el barrido.
+    if (typeof p.anterior === "string" && UUID.test(p.anterior) && p.anterior !== p.clave) await soltarVerificacionVieja(c, userId, p.anterior);
     const pend = await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'order' and status = 'pending' and respond_by > now()`, [userId]);
     if ((pend.rows[0]?.n ?? 0) >= 3) { await c.query("rollback"); return no("Tienes 3 pedidos esperando respuesta. Espera a que te contesten.", "You have 3 orders waiting for a reply. Wait for an answer."); }
 
@@ -426,6 +432,11 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     if (RD && p.avisosDrive !== true) { await c.query("rollback"); return no("Para que DoorDash pueda llevarlo, acepta recibir sus avisos de entrega.", "So DoorDash can deliver it, accept its delivery messages.", { avisosDrive: true }); }
     const K = cargosDe(RC, sub - desc, conTarjeta);
     const total = sub - desc + tax + envio + propina + K.servicio + K.pequeno;
+    // 9dd-10 · Lo que vio la persona: el envío, la propina y el total de su pantalla. Si el servidor llega a otro monto (un precio del menú, el envío o la
+    // propina cambiaron entre la pantalla y el envío), no se envía ni se retiene nada: «el precio cambió», con el nuevo, y la pantalla lo trae antes de
+    // enviar otra vez (cargos: true). Nunca se cobra un monto que la persona no vio. Guardián precioVistoEnElPedido.
+    const precio: PrecioVisto = { envio, propina, total };
+    if (!precioVistoVale(p.visto, precio)) { await c.query("rollback"); return no(`El precio cambió: ahora son ${money(total)}. Revisa el total antes de enviar.`, `The price changed: it is now ${money(total)}. Check the total before you place the order.`, { cargos: true, precio }); }
     const num = (await c.query<{ n: string }>(`select nextval('operations_order_seq')::text as n`)).rows[0]!.n;
     // Tarjeta: se retiene el total antes de guardar el pedido (si el banco la rechaza, no hay pedido).
     let ret: Awaited<ReturnType<typeof retenerPedido>> | null = null;
