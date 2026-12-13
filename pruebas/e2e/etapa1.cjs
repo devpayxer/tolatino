@@ -164,7 +164,9 @@ const rechazo = (r) => r.st === 200 && /"ok":false/.test(r.t) && /segunda etapa|
       ok(!!e && /reparto_etapa/.test(e), `el rol de la app no puede ${que}: ${(e ?? '').split('\n')[0].slice(0, 90)}`);
     }
     ok(sql(`select value #>> '{}' from platform_config where key = 'reparto_etapa'`) === '1', 'tras los intentos de la app la etapa sigue en 1');
-    ok(sqlFalla(`set role tolatino_app; update platform_config set note = note where key = 'entorno'`) === null, 'las demás claves de platform_config el rol de la app sí las puede escribir (el candado es solo de reparto_etapa)');
+    ok(sqlFalla(`set role tolatino_app; update platform_config set note = note where key = 'free_ops_cap'`) === null, 'las demás claves de platform_config el rol de la app sí las puede escribir (el candado es solo de reparto_etapa)');
+    // 9al-5 (0442): «entorno» y «alcohol.abogado_ok» tienen su propio candado (platform_config_alcohol_abogado); la app tampoco las escribe.
+    { const e = sqlFalla(`set role tolatino_app; update platform_config set note = note where key = 'entorno'`); ok(!!e && /entorno/.test(e), `el rol de la app tampoco escribe «entorno»: ${(e ?? '').split('\n')[0].slice(0, 90)}`); }
 
     // ── 5. El FIJO entrega normal con la etapa 1 (como rep2l, pero con la etapa cerrada) ──
     console.log('5 · El repartidor del negocio entrega con la etapa 1');
