@@ -1,4 +1,5 @@
 "use server";
+import { qAcceso } from "@/lib/acceso-db";
 import { randomBytes } from "node:crypto";
 import type { PoolClient } from "pg";
 import { mismoOrigen, normalizarTelefono } from "@/lib/cuenta";
@@ -42,7 +43,7 @@ async function enviarInvitacion(a: Acceso, tel: string | null, code: string, rol
   if (!tel) return false;
   const { avisarTelefono } = await import("@/lib/avisos");
   await avisarTelefono(tel, "equipo_invitado", { negocio: a.negocio.name, rol: rol || { es: "equipo", en: "team" } }, { href: `/e/${code}`, ref: ["business", a.negocio.id], city: a.negocio.city_id });
-  const s = (await db().query<{ st: string }>(
+  const s = (await qAcceso<{ st: string }>({ sistema: "equipo-invitado" }, 
     `select coalesce((select n.sms_status from notifications n join users u on u.id = n.user_id where u.phone = $1 and n.tpl = 'equipo_invitado' and n.created_at > now() - interval '1 minute' order by n.id desc limit 1),
                      (select p.sms_status from phone_messages p where p.tpl = 'equipo_invitado' and p.created_at > now() - interval '1 minute' order by p.id desc limit 1)) as st`, [tel])).rows[0]?.st;
   return !!s && ["pruebas", "pendiente", "enviado", "entregado", "respaldo"].includes(s);

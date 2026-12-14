@@ -1,4 +1,5 @@
 import "server-only";
+import { qAcceso } from "./acceso-db";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
 import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
@@ -738,7 +739,7 @@ export async function evpPanel(negocio: string, numero: string): Promise<EvpPane
               (extract(epoch from a.created_at) * 1000)::float8 as at from private_event_asks a where a.operation_id = $1::bigint order by a.id`, [o.id, o.tz]),
     db().query<{ fee: number }>(`select fee_cents as fee from payments where operation_id = $1::bigint and kind = 'deposit'`, [o.id]),
     db().query<{ bp: number }>(`select t.parts_bp as bp from tax_rules t where t.city_id = $1 and t.category_id = 'NEG-FOOD' and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1`, [o.city]),
-    db().query<{ id: string }>(`select id::text from chat_threads where user_id = $1::uuid and business_id = $2`, [o.uid, o.biz]),
+    qAcceso<{ id: string }>({ negocio }, `select id::text from chat_threads where user_id = $1::uuid and business_id = $2`, [o.uid, o.biz]),
     ajustesEvp(negocio),
     valores("evp_propuesta_h", "evp_cancelar_h"),
   ]);

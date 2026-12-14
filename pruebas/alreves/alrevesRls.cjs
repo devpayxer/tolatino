@@ -28,7 +28,8 @@ const J = 'packages/db/rls.json', M1 = 'packages/db/migrations/0391_rls_tablas_d
   PAG = 'apps/web/app/(app)/pago/acciones.ts', SE = 'apps/web/lib/stripe-eventos.ts', CO = 'apps/web/lib/cobros.ts', SI = 'apps/web/lib/sillas.ts',
   PC = 'apps/web/app/panel/acciones-cobros.ts', AD = 'apps/web/app/admin/acciones-dinero.ts',
   CA = 'apps/web/lib/comision-aviso.ts', EL = 'apps/web/lib/evt-liquidacion.ts', PB = 'apps/web/lib/pagos-banco.ts', PE = 'apps/web/lib/pedidos.ts',
-  ADI = 'apps/web/lib/admin-dinero.ts', SIM = 'apps/web/app/api/pagos/simulador/alta/route.ts';
+  ADI = 'apps/web/lib/admin-dinero.ts', SIM = 'apps/web/app/api/pagos/simulador/alta/route.ts',
+  M70 = 'packages/db/migrations/0470_rls_tanda2_mensajes.sql', MJ = 'apps/web/lib/mensajes.ts', SMS = 'apps/web/lib/sms/index.ts';
 // 14 dic · La migración sembrada es la MÁS NUEVA (un número después de la última), como lo sería una de verdad: con un número fijo viejo (0399), una
 // función que una migración posterior redefine (driver_papeles_falta en 0449) dejaba de ser la «última definición» y el caso ya no medía nada.
 function nuevaMigracion() {
@@ -36,6 +37,28 @@ function nuevaMigracion() {
   return `${d}/${String(Number(u.slice(0, 4)) + 1).padStart(4, '0')}_zz_alreves_rls.sql`;
 }
 const casos = [
+  // Seguridad · S-02 (0470) · los mensajes: cada política con su dueño (ensanchada, sin «(select …)» o sin forzar, el guardián la caza), la lista no
+  // se afloja, las funciones que los cuidan corren como su dueño (y las purgas exigen al equipo o al sistema) y cada consulta de la app declara quién pide.
+  [M70, 'create policy acceso on chat_threads to tolatino_app\n  using ((select acceso_ve_todo()) or coalesce(user_id', 'create policy acceso on chat_threads to tolatino_app\n  using ((select acceso_ve_todo()) or (select acceso_usuario()) is not null or coalesce(user_id'],
+  [M70, 'using ((select acceso_ve_todo()) or (not internal and exists (select 1 from support_cases', 'using ((select acceso_ve_todo()) or (exists (select 1 from support_cases'],
+  [M70, 'using ((select acceso_ve_todo()) or exists (select 1 from operations o where o.id = delivery_messages.operation_id and (coalesce(o.user_id = (select acceso_usuario()), false) or coalesce(o.business_id = (select acceso_negocio()), false) or exists (select 1 from delivery_drivers d where d.id = o.driver_id', 'using ((select acceso_ve_todo()) or exists (select 1 from operations o where o.id = delivery_messages.operation_id and (coalesce(o.user_id = (select acceso_usuario()), false) or coalesce(o.business_id = (select acceso_negocio()), false) or exists (select 1 from delivery_drivers d where d.id = delivery_messages.driver_id'],
+  [M70, 'using ((select acceso_ve_todo()) or exists (select 1 from compa_conversations c where c.id = compa_messages.conversation_id and coalesce(c.user_id = (select acceso_usuario()), false)))', 'using ((select acceso_ve_todo()) or exists (select 1 from compa_conversations c where c.id = compa_messages.conversation_id and (select acceso_usuario()) is not null))'],
+  [M70, 'create policy acceso on admin_messages to tolatino_app using ((select acceso_ve_todo())) with check', 'create policy acceso on admin_messages to tolatino_app using ((select acceso_ve_todo()) or user_id = (select acceso_usuario())) with check'],
+  [M70, 'create policy acceso on phone_messages to tolatino_app using ((select acceso_ve_todo())) with check ((select acceso_ve_todo()));', 'create policy acceso on phone_messages to tolatino_app using (acceso_ve_todo()) with check (acceso_ve_todo());'],
+  [M70, 'alter table delivery_messages force row level security;\n', ''],
+  [M70, "  perform acceso_exigir_ve_todo('soporte_purgar_casos'); -- la purga de la cuenta o la retención (sistema), o el equipo\n", ''],
+  [M70, 'alter function chat_messages_vivo() security definer set search_path = public, pg_temp;\n', ''],
+  [J, '"chat_messages": { "clase": "mensajes", "politica": "chat_mensaje"', '"zz_chat_messages": { "clase": "mensajes", "politica": "chat_mensaje"'],
+  [J, '"support_messages": { "clase": "mensajes", "politica": "soporte_mensaje"', '"support_messages": { "clase": "mensajes", "politica": "compa_mensaje"'],
+  [MJ, 'qAcceso<{ n: number }>({ usuario: userId }, `select coalesce(sum(user_unread), 0)::int', 'db().query<{ n: number }>(`select coalesce(sum(user_unread), 0)::int'],
+  [MJ, '    qAcceso<FilaMsj>({ negocio }, MSJS, [t.id]),', '    db().query<FilaMsj>(MSJS, [t.id]),'],
+  [SMS, 'qAcceso({ sistema: "sms" }, `update phone_messages set sms_status = \'sin_promo\'', 'db().query(`update phone_messages set sms_status = \'sin_promo\''],
+  [CO, '    if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "devolucion" });\n', ''],
+  // La foto de un mensaje: chat_foto_negocio responde solo el negocio del hilo y solo a la persona declarada; la ruta lee el hilo declarando a quien pide.
+  [M70, 'return (select t.business_id from chat_messages m join chat_threads t', 'return (select t.business_id || t.user_id::text from chat_messages m join chat_threads t'],
+  [M70, "  perform acceso_exigir_persona(p_usuario, 'chat_foto_negocio');\n", ''],
+  ['apps/web/app/api/mensajes/foto/[id]/route.ts', 'qAcceso<HiloFoto>({ usuario: me.id }, HILO_FOTO, [id])', 'db().query<HiloFoto>(HILO_FOTO, [id])'],
+  ['apps/web/lib/traduccion.ts', 'qAcceso<FuenteTr>({ negocio: n.b }, FUENTE_TR_CHAT, [userId, id])', 'db().query<FuenteTr>(FUENTE_TR_CHAT, [userId, id])'],
   // Seguridad · S-02 (0467) · la cuenta de cobro del negocio: forzada, su política cerrada, el disparador como su dueño, la función angosta y cada
   // llamada declara quién pide (el panel, el negocio; el Super Admin, el equipo); la compra de un cliente lee por negocio_cuenta_cobro.
   [M4, 'alter table stripe_accounts force row level security;\n', ''],
@@ -261,6 +284,25 @@ select set_config('zz.ob2', (select id from businesses where id <> current_setti
 insert into stripe_accounts (business_id, stripe_account_id, simulated, charges_enabled, bank_last4) values (current_setting('zz.ob'), 'acct_sim_zz-' || md5(random()::text), true, true, '6789')
   on conflict (business_id) do update set charges_enabled = true, payouts_paused = false;
 insert into stripe_accounts (business_id, stripe_account_id, simulated) values (current_setting('zz.ob2'), 'acct_sim_zz-' || md5(random()::text), true) on conflict (business_id) do nothing;
+-- S-02 (0470) · los mensajes: un hilo de u1 con el negocio zz.ob y su mensaje; un mensaje del reparto en una operación con repartidor (su cliente, su
+-- negocio y su repartidor); un caso de Soporte de u1 con su mensaje y una nota interna; una conversación de u1 con El Compa; un mensaje del equipo a
+-- u1 y un SMS a un teléfono sin cuenta.
+with t as (insert into chat_threads (user_id, business_id, city_id) values (current_setting('zz.u1')::uuid, current_setting('zz.ob'), 'hzl') on conflict (user_id, business_id) do update set last_at = chat_threads.last_at returning id)
+select set_config('zz.ct', (select id::text from t), true) is not null as chat;
+insert into chat_messages (thread_id, sender, sender_user_id, body) values (current_setting('zz.ct')::bigint, 'user', current_setting('zz.u1')::uuid, 'Hola, negocio');
+select set_config('zz.dop', (select o.id::text from operations o join delivery_drivers d on d.id = o.driver_id where d.user_id is not null and o.user_id is not null and o.business_id is not null and d.user_id <> o.user_id order by o.id limit 1), true) is not null as reparto;
+select set_config('zz.dcu', (select user_id::text from operations where id = current_setting('zz.dop')::bigint), true) is not null and set_config('zz.dob', (select business_id from operations where id = current_setting('zz.dop')::bigint), true) is not null
+   and set_config('zz.ddu', (select d.user_id::text from operations o join delivery_drivers d on d.id = o.driver_id where o.id = current_setting('zz.dop')::bigint), true) is not null as reparto2;
+insert into delivery_messages (operation_id, city_id, driver_id, kind) select o.id, o.city_id, o.driver_id, 'afuera' from operations o where o.id = current_setting('zz.dop')::bigint;
+with c as (insert into support_cases (number, user_id, city_id, topic, sla_due_at) values ('TK-' || (900000000 + floor(random() * 99999999))::bigint, current_setting('zz.u1')::uuid, 'hzl', 'cuenta', now() + interval '1 day') returning id)
+select set_config('zz.sc', (select id::text from c), true) is not null as caso;
+insert into support_messages (case_id, city_id, sender, user_id, body) values (current_setting('zz.sc')::bigint, 'hzl', 'user', current_setting('zz.u1')::uuid, 'Necesito ayuda');
+insert into support_messages (case_id, city_id, sender, staff_id, body, internal) values (current_setting('zz.sc')::bigint, 'hzl', 'staff', current_setting('zz.u2')::uuid, 'Nota del equipo', true);
+with c as (insert into compa_conversations (number, use, surface, user_id, city_id) values ('CP-' || (900000000 + floor(random() * 99999999))::bigint, 'neighbor', 'support_page', current_setting('zz.u1')::uuid, 'hzl') returning id)
+select set_config('zz.cc', (select id::text from c), true) is not null as compa;
+insert into compa_messages (conversation_id, city_id, sender, user_id, text) values (current_setting('zz.cc')::bigint, 'hzl', 'user', current_setting('zz.u1')::uuid, 'Hola, Compa');
+insert into admin_messages (target_kind, target_id, user_id, city_id, channel, body, reason, by_staff) values ('user', current_setting('zz.u1'), current_setting('zz.u1')::uuid, 'hzl', 'push', 'Hola desde el equipo', 'Prueba al revés', current_setting('zz.u2')::uuid);
+insert into phone_messages (phone_enc, phone_hash, city_id, tpl, body, sms_status) values (decode('00', 'hex'), encode(sha256(convert_to('zz-rls', 'UTF8')), 'hex'), 'hzl', (select key from notif_templates order by key limit 1), 'Prueba', 'pruebas');
 set local session authorization tolatino_app;
 select 't3sin:' || (select count(*) from payment_methods where user_id = current_setting('zz.u1')::uuid) || ':' || (select count(*) from driver_stripe_accounts where user_id = current_setting('zz.u1')::uuid) || ':' || (select count(*) from member_payout_accounts where member_id = current_setting('zz.mb')::uuid);
 select pg_temp.zz_firmar('usuario:' || current_setting('zz.u1'));
@@ -308,6 +350,43 @@ select pg_temp.zz_firmar('equipo:' || current_setting('zz.u1'));
 do $w$ declare n bigint; begin update stripe_accounts set payouts_paused = true, paused_reason = 'zz', paused_by = current_setting('zz.u1')::uuid, paused_at = now() where business_id = current_setting('zz.ob'); get diagnostics n = row_count; perform set_config('zz.s4', n::text, true); exception when insufficient_privilege then perform set_config('zz.s4', 'negado', true); when others then perform set_config('zz.s4', 'otro:' || sqlstate, true); end $w$;
 do $w$ declare n bigint; begin delete from stripe_accounts where business_id = current_setting('zz.ob'); get diagnostics n = row_count; raise exception 'zz:%', n using errcode = 'P0001'; exception when sqlstate 'P0001' then perform set_config('zz.s5', sqlerrm, true); when insufficient_privilege then perform set_config('zz.s5', 'negado', true); when others then perform set_config('zz.s5', 'otro:' || sqlstate, true); end $w$;
 select 't4pausaeq:' || current_setting('zz.s4', true) || ':' || current_setting('zz.s5', true);
+select pg_temp.zz_firmar('');
+select 't5sin:' || (select count(*) from chat_threads) || ':' || (select count(*) from chat_messages) || ':' || (select count(*) from delivery_messages) || ':' || (select count(*) from support_messages) || ':' || (select count(*) from compa_messages) || ':' || (select count(*) from admin_messages) || ':' || (select count(*) from phone_messages);
+select pg_temp.zz_firmar('usuario:' || current_setting('zz.u1'));
+select 't5u1:' || (select count(*) from chat_threads where id = current_setting('zz.ct')::bigint) || ':' || (select count(*) from chat_threads where user_id <> current_setting('zz.u1')::uuid) || ':' || (select count(*) > 0 from chat_messages where thread_id = current_setting('zz.ct')::bigint)
+  || ':' || (select count(*) from support_messages where case_id = current_setting('zz.sc')::bigint) || ':' || (select count(*) from support_messages where internal) || ':' || (select count(*) from compa_messages where conversation_id = current_setting('zz.cc')::bigint)
+  || ':' || (select count(*) from compa_messages where conversation_id <> current_setting('zz.cc')::bigint) || ':' || (select count(*) from admin_messages) || ':' || (select count(*) from phone_messages);
+select pg_temp.zz_firmar('negocio:' || current_setting('zz.ob'));
+select 't5neg:' || (select count(*) from chat_threads where id = current_setting('zz.ct')::bigint) || ':' || (select count(*) from chat_threads where business_id <> current_setting('zz.ob')) || ':' || (select count(*) > 0 from chat_messages where thread_id = current_setting('zz.ct')::bigint)
+  || ':' || (select count(*) from support_messages where case_id = current_setting('zz.sc')::bigint) || ':' || (select count(*) from compa_messages) || ':' || (select count(*) from admin_messages) || ':' || (select count(*) from phone_messages);
+select pg_temp.zz_firmar('usuario:' || current_setting('zz.u3'));
+do $w$ begin insert into chat_messages (thread_id, sender, sender_user_id, body) values (current_setting('zz.ct')::bigint, 'user', current_setting('zz.u3')::uuid, 'Hilo ajeno'); perform set_config('zz.w9', 'paso', true); exception when insufficient_privilege then perform set_config('zz.w9', 'negado', true); when others then perform set_config('zz.w9', 'otro:' || sqlstate, true); end $w$;
+do $w$ begin insert into compa_messages (conversation_id, city_id, sender, user_id, text) values (current_setting('zz.cc')::bigint, 'hzl', 'user', current_setting('zz.u3')::uuid, 'Ajena'); perform set_config('zz.w10', 'paso', true); exception when insufficient_privilege then perform set_config('zz.w10', 'negado', true); when others then perform set_config('zz.w10', 'otro:' || sqlstate, true); end $w$;
+do $w$ begin insert into support_messages (case_id, city_id, sender, user_id, body) values (current_setting('zz.sc')::bigint, 'hzl', 'user', current_setting('zz.u3')::uuid, 'Ajeno'); perform set_config('zz.w11', 'paso', true); exception when insufficient_privilege then perform set_config('zz.w11', 'negado', true); when others then perform set_config('zz.w11', 'otro:' || sqlstate, true); end $w$;
+with x as (update chat_threads set last_at = last_at where id = current_setting('zz.ct')::bigint returning 1)
+select 't5u3:' || (select count(*) from chat_threads where id = current_setting('zz.ct')::bigint) || ':' || (select count(*) from chat_messages where thread_id = current_setting('zz.ct')::bigint) || ':' || (select count(*) from support_messages where case_id = current_setting('zz.sc')::bigint)
+  || ':' || (select count(*) from compa_messages where conversation_id = current_setting('zz.cc')::bigint) || ':' || (select count(*) from delivery_messages where operation_id = current_setting('zz.dop')::bigint) || ':' || (select count(*) from x)
+  || ':' || current_setting('zz.w9', true) || ':' || current_setting('zz.w10', true) || ':' || current_setting('zz.w11', true);
+select pg_temp.zz_firmar('usuario:' || current_setting('zz.dcu'));
+select set_config('zz.r1', (select count(*) from delivery_messages where operation_id = current_setting('zz.dop')::bigint)::text, true) is not null;
+select pg_temp.zz_firmar('usuario:' || current_setting('zz.ddu'));
+select set_config('zz.r2', (select count(*) from delivery_messages where operation_id = current_setting('zz.dop')::bigint)::text, true) is not null;
+select pg_temp.zz_firmar('negocio:' || current_setting('zz.dob'));
+select 't5rep:' || current_setting('zz.r1', true) || ':' || current_setting('zz.r2', true) || ':' || (select count(*) from delivery_messages where operation_id = current_setting('zz.dop')::bigint);
+select pg_temp.zz_firmar('equipo:' || gen_random_uuid());
+select 't5eq:' || (select count(*) from chat_threads where id = current_setting('zz.ct')::bigint) || ':' || (select count(*) from support_messages where case_id = current_setting('zz.sc')::bigint and internal) || ':' || (select count(*) from admin_messages where user_id = current_setting('zz.u1')::uuid) || ':' || (select count(*) > 0 from phone_messages);
+select pg_temp.zz_firmar('sistema:alreves');
+do $w$ begin perform soporte_purgar_casos(array[0]::bigint[]); perform set_config('zz.k7', 'paso', true); exception when insufficient_privilege then perform set_config('zz.k7', 'negado', true); when others then perform set_config('zz.k7', 'otro:' || sqlstate, true); end $w$;
+select pg_temp.zz_firmar('usuario:' || current_setting('zz.u1'));
+do $w$ begin perform compa_purgar_conversaciones(array[current_setting('zz.cc')::bigint]); perform set_config('zz.k8', 'paso', true); exception when insufficient_privilege then perform set_config('zz.k8', 'negado', true); when others then perform set_config('zz.k8', 'otro:' || sqlstate, true); end $w$;
+select pg_temp.zz_firmar('sistema:alreves');
+select pg_temp.zz_firmar('usuario:' || current_setting('zz.u3'));
+do $w$ begin perform chat_foto_negocio(current_setting('zz.u1')::uuid, gen_random_uuid()); perform set_config('zz.k9', 'paso', true); exception when insufficient_privilege then perform set_config('zz.k9', 'negado', true); when others then perform set_config('zz.k9', 'otro:' || sqlstate, true); end $w$;
+select pg_temp.zz_firmar('usuario:' || current_setting('zz.u1'));
+do $w$ begin perform chat_foto_negocio(current_setting('zz.u1')::uuid, gen_random_uuid()); perform set_config('zz.k10', 'paso', true); exception when insufficient_privilege then perform set_config('zz.k10', 'negado', true); when others then perform set_config('zz.k10', 'otro:' || sqlstate, true); end $w$;
+select 't5foto:' || current_setting('zz.k9', true) || ':' || current_setting('zz.k10', true);
+select pg_temp.zz_firmar('sistema:alreves');
+select 't5sis:' || (select count(*) > 0 from phone_messages) || ':' || (select count(*) > 0 from admin_messages) || ':' || current_setting('zz.k7', true) || ':' || current_setting('zz.k8', true);
 select pg_temp.zz_firmar('');
 reset session authorization;
 set local role tolatino_app;
@@ -470,6 +549,14 @@ rollback;
     ['t4pausaeq', (x) => x === '1:zz:1', 'S-02 (0467) · el equipo pausa los pagos de un negocio (con motivo y quién) y puede quitar su cuenta de cobro'],
     ['t4eq', (x) => x === '2', 'S-02 (0467) · el equipo ve las cuentas de cobro de los negocios (ya pasó puede() en la app)'],
     ['t4sis', (x) => x === '2', 'S-02 (0467) · el sistema (webhook de Stripe verificado, pago del martes, pausas) ve las cuentas de cobro'],
+    ['t5sin', (x) => x === '0:0:0:0:0:0:0', 'S-02 (0470) · sin declarar: ningún hilo, mensaje del chat, del reparto, de Soporte, de El Compa, del equipo ni SMS'],
+    ['t5u1', (x) => x === '1:0:true:1:0:1:0:0:0', 'S-02 (0470) · la persona ve su hilo y sus mensajes, su caso sin la nota interna y su conversación con El Compa; nada ajeno, ni los mensajes del equipo ni los SMS'],
+    ['t5neg', (x) => x === '1:0:true:0:0:0:0', 'S-02 (0470) · el negocio ve los hilos de su negocio y sus mensajes; ni los de otro negocio, ni Soporte de una persona, ni El Compa, ni lo del equipo'],
+    ['t5u3', (x) => x === '0:0:0:0:0:0:negado:negado:negado', 'S-02 (0470) · otra persona no ve ni toca un hilo, un caso, una conversación ni un reparto ajenos, ni escribe en ellos (with check: 42501)'],
+    ['t5rep', (x) => x === '1:1:1', 'S-02 (0470) · el mensaje del reparto lo ven el cliente, el repartidor que lleva la operación y su negocio'],
+    ['t5eq', (x) => x === '1:1:1:true', 'S-02 (0470) · el equipo ve el hilo, la nota interna, el mensaje del equipo y los SMS'],
+    ['t5foto', (x) => x === 'negado:paso', 'S-02 (0470) · chat_foto_negocio responde solo a la persona declarada (otra persona: 42501)'],
+    ['t5sis', (x) => x === 'true:true:paso:negado', 'S-02 (0470) · el sistema ve los SMS y los mensajes del equipo y purga; la persona no llama a la purga (42501)'],
     ['t4lec', (x) => x === '0', 'S-02 (0467) · la lectura no ve cuentas de cobro aunque declare al sistema'],
     ['lec', (x) => x === '0:0:0', 'la lectura no ve nada aunque declare al sistema (ni por la vista driver_documents_now)'],
   ];

@@ -23,7 +23,7 @@ export const huella = (t: string) => createHash("sha256").update(t, "utf8").dige
 const TOPE = cfgSql("com_traduccion_hora"); // 5i · valor de Configuración (lib/config.ts)
 
 /* El texto y su idioma, si quien pide lo puede ver. $1 = la persona (o null), $2 = el id. */
-const FUENTE: Record<Exclude<KindTr, "dm_message">, string> = {
+const FUENTE: Record<Exclude<KindTr, "dm_message" | "chat_message">, string> = {
   com_post: `select p.body as texto, p.lang from com_posts p
      where p.id = $2::bigint and p.publish_at <= now() and (p.status = 'visible' or (p.status = 'hidden' and p.author_user_id = $1::uuid))
        and ${sinBloqueos("p.author_user_id", "$1::uuid")}
@@ -40,15 +40,33 @@ const FUENTE: Record<Exclude<KindTr, "dm_message">, string> = {
   post_comment: `select c.body as texto, c.lang from post_comments c join business_posts p on p.id = c.post_id
      where c.id = $2::bigint and c.status = 'visible' and post_en_vivo(p)
        and (p.audience = 'all' or exists (select 1 from follows f where f.follower_user_id = $1::uuid and f.target_kind = 'business' and f.target_id = p.business_id and f.ended_at is null))`,
-  /* 9t · Un mensaje de Mensajes (cliente ↔ negocio): solo para una de las dos partes (el vecino de la conversación, o alguien del equipo del negocio
-     con la parte «Mensajes» del panel, como accesoPanel), visible, escrito por una persona y con su idioma guardado. El equipo de To'Latino no
-     traduce (ve siempre el original: guardián adminVeOriginal) y la vista de solo lectura del panel no es miembro del negocio. */
-  chat_message: `select m.body as texto, m.lang from chat_messages m join chat_threads t on t.id = m.thread_id
+};
+/* 9t · Un mensaje de Mensajes (cliente ↔ negocio): solo para una de las dos partes (el vecino de la conversación, o alguien del equipo del negocio
+   con la parte «Mensajes» del panel, como accesoPanel), visible, escrito por una persona y con su idioma guardado. El equipo de To'Latino no
+   traduce (ve siempre el original: guardián adminVeOriginal) y la vista de solo lectura del panel no es miembro del negocio.
+   Seguridad · S-02 · chat_messages tiene RLS: se lee declarando a quien pide (fuenteChat): la persona, sus hilos; si no es suyo, cada negocio
+   del que es miembro con «Mensajes» (la misma pertenencia que exige esta consulta y accesoPanel), declarado como ese negocio. Nunca por db() suelto. */
+const FUENTE_TR_CHAT = `select m.body as texto, m.lang from chat_messages m join chat_threads t on t.id = m.thread_id
      where m.id = $2::bigint and m.hidden_at is null and m.sender in ('user', 'business') and m.lang is not null and m.body <> ''
        and (t.user_id = $1::uuid or exists (select 1 from business_members bm join businesses b on b.id = bm.business_id and b.status <> 'merged'
          where bm.business_id = t.business_id and bm.user_id = $1::uuid and bm.status = 'active' and bm.panel_off_at is null
-           and (bm.kind = 'owner' or 'all' = any(bm.panel_access) or 'msg' = any(bm.panel_access))))`,
-};
+           and (bm.kind = 'owner' or 'all' = any(bm.panel_access) or 'msg' = any(bm.panel_access))))`;
+type FuenteTr = { texto: string | null; lang: string };
+const MAX_NEGOCIOS_TR = 10;
+async function fuenteChat(userId: string, id: string): Promise<{ rows: FuenteTr[] }> {
+  const suyo = await qAcceso<FuenteTr>({ usuario: userId }, FUENTE_TR_CHAT, [userId, id]);
+  if (suyo.rows.length) return suyo;
+  // Los negocios donde la persona tiene «Mensajes» (dueño, todo o msg; activa y con el panel encendido), comprobado antes de declararlos.
+  const negs = (await db().query<{ b: string }>(
+    `select bm.business_id as b from business_members bm join businesses b on b.id = bm.business_id and b.status <> 'merged'
+      where bm.user_id = $1::uuid and bm.status = 'active' and bm.panel_off_at is null and (bm.kind = 'owner' or 'all' = any(bm.panel_access) or 'msg' = any(bm.panel_access))
+      order by bm.business_id limit ${MAX_NEGOCIOS_TR}`, [userId])).rows;
+  for (const n of negs) {
+    const r = await qAcceso<FuenteTr>({ negocio: n.b }, FUENTE_TR_CHAT, [userId, id]);
+    if (r.rows.length) return r;
+  }
+  return { rows: [] };
+}
 /* 9t (19 nov) · Un mensaje entre vecinos (Comunidad › Mensajes): solo para una de las dos personas, la conversación abierta y sin bloqueo, el mensaje
    visible y con su idioma guardado. La consulta vive en lib/mensajes-vecinos.ts (solo ese archivo y admin-dm.ts leen esos mensajes).
    Seguridad · S-02 · dm_messages tiene RLS: se lee declarando a quien pide (qAcceso), nunca por db() suelto. */
@@ -66,6 +84,7 @@ export async function traducir(kind: unknown, id: unknown, q: Quien, dst: LangTr
   if (!lim.ok) return no("limite", { es: `Llegaste a ${lim.tope} traducciones en esta hora. Vuelve en un rato.`, en: `You reached ${lim.tope} translations this hour. Come back in a while.` });
 
   const f = (kind === "dm_message" ? await qAcceso<{ texto: string | null; lang: string }>({ usuario: String(q.userId) }, FUENTE_TR_DM, [q.userId, id])
+    : kind === "chat_message" ? await fuenteChat(String(q.userId), id)
     : await db().query<{ texto: string | null; lang: string }>(FUENTE[kind], [q.userId, id])).rows[0];
   const texto = f?.texto?.trim() ?? "";
   if (!f || !texto) return no("no_esta", NO_ESTA);

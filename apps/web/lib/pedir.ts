@@ -631,7 +631,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
   const k9 = o.mode === "delivery" ? (await db().query<{ codigo: string | null; foto: string | null }>(
     `select case when o.status = 'confirmed' then dc.cliente end as codigo, (select p.media_id::text from delivery_proofs p where p.operation_id = o.id and p.kind = 'foto') as foto
        from operations o left join delivery_codes dc on dc.operation_id = o.id where o.id = $1::bigint`, [o.id])).rows[0] : null;
-  const msgs = o.mode === "delivery" ? await (await import("./repartidor-ofertas")).mensajesDelPedido(o.id) : [];
+  const msgs = o.mode === "delivery" ? await (await import("./repartidor-ofertas")).mensajesDelPedido(o.id, { usuario: userId }) : [];
   return {
     repartidor: o.repartidor ? { nombre: o.repartidor, llego: o.llego } : null,
     rep9n: o.mode === "delivery" ? { codigo: k9?.codigo ?? null, foto: k9?.foto ?? null, mensajes: msgs.map((m) => ({ t: es ? m.t.es : m.t.en, at: m.at })) } : null,

@@ -1,4 +1,5 @@
 import "server-only";
+import { qAcceso } from "./acceso-db";
 import { headers } from "next/headers";
 import { valor } from "./config";
 import { db } from "./db";
@@ -58,7 +59,7 @@ export async function registroDelCaso(caseId: string): Promise<RegistroEquipo> {
    sop:ver): número, estado, de qué app y versión, si trae captura y cuántas líneas de registro. Por las ciudades del rol. */
 export type FilaReporte = { num: string; estado: string; at: string; device: string | null; version: string | null; captura: string | null; lineas: number; negocio: boolean; texto: string | null };
 export async function reportesApp(ciudades: string[]): Promise<FilaReporte[]> {
-  return (await db().query<FilaReporte>(
+  return (await qAcceso<FilaReporte>({ sistema: "reportes-app" }, 
     `select c.number as num, c.status as estado, to_char(c.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, c.device, c.app_version as version,
             (select l.body->>'origen' from support_case_logs l where l.case_id = c.id and l.kind = 'captura') as captura,
             coalesce((select jsonb_array_length(l.body->'lineas') from support_case_logs l where l.case_id = c.id and l.kind = 'registro_app'), 0) as lineas,

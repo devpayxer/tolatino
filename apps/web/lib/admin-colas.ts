@@ -1,4 +1,5 @@
 import "server-only";
+import { qAcceso } from "./acceso-db";
 import { hoyEn } from "./fecha-local";
 import { FOTO_AYUDA_SQL } from "./ayuda-cita";
 const MOTIVO_CHAT: Record<string, string> = { spam: "Spam o publicidad", off: "Ofensivo o amenaza", pii: "Pide datos o dinero", otro: "Otra cosa", compa: "Una respuesta de El Compa" };
@@ -60,14 +61,15 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
     [colas, s.cities, !!f.mios, !!f.sinAsignar, s.id, !!f.vencidos]);
   const nHay = hay.rows[0]?.n ?? 0;
   const pag = Math.min(Math.max(1, Math.floor(f.pag ?? 1) || 1), Math.max(1, Math.ceil(nHay / CASOS_POR_PAGINA)));
-  const r = await db().query<{
+  type FilaLista = {
     id: string; queue: Cola; opened_at: string; priority: string; assigned_to: string | null; assignee: string | null;
     bname: string | null; cover: string | null; rname: string | null; rcat: string | null; mnote: string | null; mreason: string | null; nrep: number; ltitle: string | null;
     subject_kind: string; sctype: string | null; sname: string | null; rpreason: string | null; rpn: number; rpbiz: boolean; chreason: string | null; chn: number; chbiz: boolean; dpnum: string | null; sopk: string | null; sopr: string | null; dpamt: number | null; dpreason: string | null; dpdue: string | null;
     lst: string | null; lnext: string | null; vjn: number; vjf: string | null; vji: string | null;
     ctext: string | null; cn: number; creason: string | null; cflag: string | null; uname: string | null; tuname: string | null; apel: string | null; mkind: string | null; vseg: number | null; evt: string | null; sla_h: number;
     tk: string | null; dinc: string | null; fsig: string | null; alck: string | null;
-  }>(
+  };
+  const r = await qAcceso<FilaLista>({ equipo: s.id },
     `select q.id::text, q.queue, q.opened_at, q.priority, q.assigned_to, u.first_name as assignee, q.subject_kind, sc.type as sctype,
             coalesce(nullif(trim(coalesce(su.first_name, '') || ' ' || coalesce(su.last_name, '')), ''), su.phone) as sname,
             b.name as bname,
@@ -315,7 +317,7 @@ export async function caso(s: Staff, id: string) {
   // 9t · La foto de un mensaje (privada): se ve por /api/mensajes/foto/{id}, que la deja pasar con este caso abierto y lo anota en la auditoría.
   // Solo la foto y su conversación por nombre: el hilo no se lee desde aquí (eso es con un reporte, cola «chat»).
   if (q.queue === "medios" && q.subject_kind === "media") {
-    const fc = (await db().query<{ status: string; de: string; negocio: string | null; vecino: string | null; texto: boolean }>(
+    const fc = (await qAcceso<{ status: string; de: string; negocio: string | null; vecino: string | null; texto: boolean }>({ equipo: s.id }, 
       `select x.status, m.sender as de, b.name as negocio, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Vecino') as vecino, m.body <> '' as texto
          from media x join chat_messages m on m.media_id = x.id join chat_threads t on t.id = m.thread_id join businesses b on b.id = t.business_id join users u on u.id = t.user_id
         where x.id = $1::uuid and x.owner_kind = 'chat'`, [uuidONulo(q.subject_id)])).rows[0];
@@ -469,12 +471,12 @@ export async function caso(s: Staff, id: string) {
   if (q.queue === "chat") {
     // La conversación reportada: solo se lee con el caso abierto (si ya se decidió, no se muestra el hilo).
     // 7f · Con las respuestas de El Compa marcadas (compa) y si El Compa está apagado en esta conversación (compa_off).
-    const t = (await db().query<{ vecino: string; vecino_id: string; ctx: { es: string; en: string } | null; bloqueado: boolean; compa_off: string | null }>(
+    const t = (await qAcceso<{ vecino: string; vecino_id: string; ctx: { es: string; en: string } | null; bloqueado: boolean; compa_off: string | null }>({ equipo: s.id }, 
       `select coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as vecino, u.id::text as vecino_id, t.context as ctx, t.blocked_at is not null as bloqueado,
               t.compa_off_reason as compa_off
          from chat_threads t join users u on u.id = t.user_id where t.id = $1::bigint`, [q.subject_id])).rows[0];
     // 9t · Con su foto: la dirección privada (/api/mensajes/foto/{id} la deja pasar con este caso y el reporte abiertos, y lo audita) y su estado.
-    const msjs = q.status === "open" && t ? (await db().query<{ id: string; de: string; t: string; at: string; oculto: boolean; quien: string | null; compa: boolean; foto: string | null; fst: string | null }>(
+    const msjs = q.status === "open" && t ? (await qAcceso<{ id: string; de: string; t: string; at: string; oculto: boolean; quien: string | null; compa: boolean; foto: string | null; fst: string | null }>({ equipo: s.id }, 
       `select m.id::text, m.sender as de, m.body as t, m.created_at as at, m.hidden_at is not null as oculto, m.compa,
               (select coalesce(nullif(trim(coalesce(x.first_name, '')), ''), 'Equipo') from users x where x.id = m.sender_user_id and m.sender = 'business') as quien,
               case when f.status in ('visible', 'review') and f.purged_at is null then '/api/mensajes/foto/' || f.id::text end as foto, f.status as fst

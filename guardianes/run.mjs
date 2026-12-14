@@ -5581,7 +5581,7 @@ const guardianes = {
     if (/await verSolicitud\(/.test(p.replace(/if \(!acc\.soloVer\) await verSolicitud\(/, ""))) falla(G, P, 0, "verSolicitud sin la guarda de la vista del equipo");
     // (4) leer no deja huella
     for (const [f, fn, re, m] of [
-      ["apps/web/lib/mensajes.ts", "conversacionNegocio", /if \(t\.unread && !soloLectura\(\)\) await db\(\)\.query\(`update chat_threads set biz_unread = 0/, "abrir una conversación en la vista del equipo no la marca leída"],
+      ["apps/web/lib/mensajes.ts", "conversacionNegocio", /if \(t\.unread && !soloLectura\(\)\) await qAcceso\(\{ negocio \}, `update chat_threads set biz_unread = 0/, "abrir una conversación en la vista del equipo no la marca leída"],
       ["apps/web/lib/solicitudes.ts", "solicitudPanel", /if \(!soloLectura\(\)\) await db\(\)\.query\(`update request_targets set seen_at/, "mirar un pre-estimado en la vista del equipo no lo marca visto"],
       ["apps/web/lib/cobros.ts", "repararPagos", /^\s*\nexport async function repararPagos\([^)]*\) \{\s*if \(soloLectura\(\)\) return;/, "repararPagos no cobra ni libera desde la vista del equipo"],
       ["apps/web/lib/estimados.ts", "repararEstimados", /^\s*\nexport async function repararEstimados\([^)]*\): Promise<void> \{\s*if \(soloLectura\(\)\) return;/, "repararEstimados no cobra ni libera desde la vista del equipo"],
@@ -5704,7 +5704,7 @@ const guardianes = {
     if (!existsSync(L)) return falla(G, L, 0, "falta lib/soporte.ts");
     const l = readFileSync(L, "utf8"), h = /export const HILO_VECINO_SQL = `([^`]*)`/.exec(l);
     if (!h || !/where m\.case_id = \$1 and not m\.internal/.test(h[1])) falla(G, L, 0, "HILO_VECINO_SQL deja fuera las notas internas (not m.internal)");
-    if (!/db\(\)\.query<MsjVecino>\(HILO_VECINO_SQL,/.test(l)) falla(G, L, 0, "el caso de la persona se lee con HILO_VECINO_SQL");
+    if (!/txAcceso\(quienSop\(q\), \(t\) => t\.query<MsjVecino>\(HILO_VECINO_SQL,/.test(l)) falla(G, L, 0, "el caso de la persona se lee con HILO_VECINO_SQL");
     for (const x of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(x) || x === E) continue;
       const t = sinComent(x);
@@ -6363,7 +6363,7 @@ const guardianes = {
       if (!/const partes = m\.kind === "owner" \? \["all"\] : m\.access \?\? \[\];/.test(cp) || !/\(puedeAbrir\(partes, s\.parte\) \? secciones : prohibidas\)\.set\(s\.code, s\)/.test(cp)) falla(G, P, 0, "la guía del panel se reparte con la regla de accesoPanel (dueño todo; equipo sus partes)");
       if (!/export const puedeAbrir = \(partes: string\[\], parte: string \| null\) => !parte \|\| partes\.includes\("all"\) \|\| partes\.includes\(parte\);/.test(t)) falla(G, P, 0, "puedeAbrir = la regla de accesoPanel");
       if (!/puedes_abrir: \[\.\.\.secciones\.values\(\)\]/.test(cp) || /prohibidas\.values\(\)\]\.map/.test(cp)) falla(G, P, 0, "el modelo recibe solo las secciones que esa persona puede abrir");
-      if (!/ve\("ord"\) \? db\(\)/.test(cp) || !/ve\("msg"\) \? db\(\)/.test(cp) || !/\.\.\.\(pay \? \{ plan:/.test(cp)) falla(G, P, 0, "las cifras del panel solo de las partes de esa persona");
+      if (!/ve\("ord"\) \? db\(\)/.test(cp) || !/ve\("msg"\) \? qAcceso(<[^()]*>)?\(\{ negocio \}, /.test(cp) || !/\.\.\.\(pay \? \{ plan:/.test(cp)) falla(G, P, 0, "las cifras del panel solo de las partes de esa persona");
     } else falla(G, P, 0, "falta el contexto del panel");
     if (!/const s = \/\^\[a-z\]\+\(\\\/\[a-z\]\+\)\?\$\/\.test\(a\.ref\) \? x\.secciones\.get\(a\.ref\) : undefined;/.test(val)) falla(G, A, 0, "go_to_panel: solo una sección del mapa del servidor (las que esa persona puede abrir)");
     if (existsSync(C)) {
@@ -21135,7 +21135,7 @@ const guardianes = {
     if (!/add constraint media_chat_privada check \(owner_kind <> 'chat' or \(private and \(url like 'privado\/m\/%'/.test(mig)) falla(G, "packages/db/migrations", 0, "la base: una foto del chat es privada y vive bajo privado/m/ (media_chat_privada)");
     if (!/create unique index if not exists chat_messages_media_uidx on chat_messages \(media_id\) where media_id is not null;/.test(mig)) falla(G, "packages/db/migrations", 0, "una foto va en un solo mensaje (chat_messages_media_uidx)");
     const TR = "apps/web/lib/traduccion.ts";
-    if (existsSync(TR) && !/chat_message: `[\s\S]*?\(t\.user_id = \$1::uuid or exists \(select 1 from business_members bm[\s\S]*?'msg' = any\(bm\.panel_access\)/.test(sinComent(TR))) falla(G, TR, 0, "«Ver traducción» de un mensaje solo para las partes de la conversación");
+    if (existsSync(TR) && !/const FUENTE_TR_CHAT = `[\s\S]*?\(t\.user_id = \$1::uuid or exists \(select 1 from business_members bm[\s\S]*?'msg' = any\(bm\.panel_access\)/.test(sinComent(TR))) falla(G, TR, 0, "«Ver traducción» de un mensaje solo para las partes de la conversación");
     for (const [f, re] of [["apps/web/app/(app)/cuenta/mensajes/[negocio]/Chat.tsx", /tr\("chat_message", m\.id, m\.lang, m\.t, false\)/], ["apps/web/app/panel/MensajesPanel.tsx", /tr\("chat_message", m\.id, m\.lang, m\.t, false\)/]])
       if (existsSync(f) && !re.test(sinComent(f))) falla(G, f, 0, "esta conversación ofrece «Ver traducción» (lo del otro lado, en su idioma)");
   },
@@ -30630,8 +30630,9 @@ const guardianes = {
     let bloques = 0;
     for (const f of archivos.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x))) {
       const s = sinComent(f);
-      if (!/\btx\(async \(/.test(s)) continue;
-      for (const m of s.matchAll(/\btx\(async \((\w+)[^)]*\)\s*=>\s*\{/g)) {
+      // Seguridad · S-02 · también las transacciones con quién pide (txAcceso(quién, async (c) => { … })): son las mismas transacciones con otra puerta.
+      if (!/\b(?:tx\(|txAcceso\((?:\{[^{}]*\}|\w+\([^()]*\)), )async \(/.test(s)) continue;
+      for (const m of s.matchAll(/\b(?:tx\(|txAcceso\((?:\{[^{}]*\}|\w+\([^()]*\)), )async \((\w+)[^)]*\)\s*=>\s*\{/g)) {
         bloques++;
         const ini = m.index + m[0].length - 1, b = cuerpo(s, ini), c = m[1];
         const esc = new RegExp(ESCRIBE.source.replace("auditar\\(c\\b", `auditar\\(${c}\\b`).replace("\\.query", `\\b${c}\\.query`), "i").exec(b);
@@ -37331,10 +37332,12 @@ const guardianes = {
     const activas = Object.keys(L.activas ?? {}), pend = Object.keys(L.pendientes ?? {}), fuera = Object.keys(L.fuera ?? {});
     for (const t of ["driver_documents", "driver_background_checks", "driver_background_consents", "driver_background_events", "op_private"]) if (!activas.includes(t)) falla(G, J, 0, `${t} sale de «activas»: la tanda 1 de BM no se afloja`);
     // Seguridad · S-02 · la tanda 2 tampoco se afloja: mensajes entre vecinos y seguro (0455), tarjetas y cuentas de pago (0466), la cuenta de cobro del negocio (0467).
-    for (const t of ["user_insurances", "dm_threads", "dm_messages", "payment_methods", "driver_stripe_accounts", "member_payout_accounts", "stripe_accounts"]) if (!activas.includes(t)) falla(G, J, 0, `${t} sale de «activas»: la tanda 2 (Seguridad · S-02) no se afloja`);
+    for (const t of ["user_insurances", "dm_threads", "dm_messages", "payment_methods", "driver_stripe_accounts", "member_payout_accounts", "stripe_accounts",
+      // Seguridad · S-02 (0470) · los mensajes: el chat cliente-negocio, el reparto, Soporte, El Compa, los del equipo y el registro de SMS.
+      "chat_threads", "chat_messages", "delivery_messages", "support_messages", "compa_messages", "admin_messages", "phone_messages"]) if (!activas.includes(t)) falla(G, J, 0, `${t} sale de «activas»: la tanda 2 (Seguridad · S-02) no se afloja`);
     const vistas = new Set();
     for (const t of [...activas, ...pend, ...fuera]) { if (!/^[a-z_][a-z0-9_]*$/.test(t)) falla(G, J, 0, `«${t}» no es un nombre de tabla`); if (vistas.has(t)) falla(G, J, 0, `${t} está en dos listas`); vistas.add(t); }
-    for (const t of activas) { const x = L.activas[t]; if (!x?.motivo || !["persona", "operacion", "sistema", "conversacion", "conversacion_mensaje", "silla", "negocio"].includes(x?.politica)) falla(G, J, 0, `${t}: cada activa lleva su motivo y su política (persona, operacion, sistema, conversacion, conversacion_mensaje, silla o negocio)`); }
+    for (const t of activas) { const x = L.activas[t]; if (!x?.motivo || !["persona", "operacion", "sistema", "conversacion", "conversacion_mensaje", "silla", "negocio", "chat_hilo", "chat_mensaje", "reparto_mensaje", "soporte_mensaje", "compa_mensaje"].includes(x?.politica)) falla(G, J, 0, `${t}: cada activa lleva su motivo y su política (persona, operacion, sistema, conversacion, conversacion_mensaje, silla, negocio, chat_hilo, chat_mensaje, reparto_mensaje, soporte_mensaje o compa_mensaje)`); }
     for (const t of pend) { const x = L.pendientes[t]; if (!x?.motivo || !Number.isInteger(x?.tanda) || x.tanda < 2) falla(G, J, 0, `${t}: cada pendiente lleva su tanda (2 o más) y su motivo`); }
     for (const t of fuera) if (typeof L.fuera[t] !== "string" || L.fuera[t].length < 10) falla(G, J, 0, `${t}: lo que queda fuera lleva su motivo`);
     if (!existsSync(M1)) falla(G, M1, 0, "falta la migración de RLS de la tanda 1");
@@ -37353,7 +37356,15 @@ const guardianes = {
       // sillas_cobro_estado). Comparación cerrada.
       // Seguridad · S-02 · la cuenta de cobro del negocio (0467): el negocio que declara, lo suyo; comparación cerrada; lee y escribe igual.
       negocio: new RegExp(`^${VT} or coalesce\\(business_id = ${NE}, false\\)\\)$`),
-      silla: new RegExp(`^${VT} or exists \\(select 1 from business_members m where m\\.id = member_payout_accounts\\.member_id and coalesce\\(m\\.user_id = ${US}, false\\)\\)\\)$`) };
+      silla: new RegExp(`^${VT} or exists \\(select 1 from business_members m where m\\.id = member_payout_accounts\\.member_id and coalesce\\(m\\.user_id = ${US}, false\\)\\)\\)$`),
+      // Seguridad · S-02 (0470) · los mensajes, cada uno con su dueño y la comparación cerrada (sin declaración, ninguna fila); leen y escriben igual.
+      // El chat cliente-negocio: la persona o el negocio del hilo. El reparto: el cliente, el negocio o el repartidor que lleva la operación (driver_id).
+      // Soporte: la persona de su caso o el negocio del caso abierto desde su panel, nunca la nota interna. El Compa: solo la dueña de la conversación.
+      chat_hilo: new RegExp(`^${VT} or coalesce\\(user_id = ${US}, false\\) or coalesce\\(business_id = ${NE}, false\\)\\)$`),
+      chat_mensaje: new RegExp(`^${VT} or exists \\(select 1 from chat_threads t where t\\.id = chat_messages\\.thread_id and \\(coalesce\\(t\\.user_id = ${US}, false\\) or coalesce\\(t\\.business_id = ${NE}, false\\)\\)\\)\\)$`),
+      reparto_mensaje: new RegExp(`^${VT} or exists \\(select 1 from operations o where o\\.id = delivery_messages\\.operation_id and \\(coalesce\\(o\\.user_id = ${US}, false\\) or coalesce\\(o\\.business_id = ${NE}, false\\) or exists \\(select 1 from delivery_drivers d where d\\.id = o\\.driver_id and coalesce\\(d\\.user_id = ${US}, false\\)\\)\\)\\)\\)$`),
+      soporte_mensaje: new RegExp(`^${VT} or \\(not internal and exists \\(select 1 from support_cases c where c\\.id = support_messages\\.case_id and \\(coalesce\\(c\\.user_id = ${US}, false\\) or coalesce\\(c\\.business_id = ${NE}, false\\)\\)\\)\\)\\)$`),
+      compa_mensaje: new RegExp(`^${VT} or exists \\(select 1 from compa_conversations c where c\\.id = compa_messages\\.conversation_id and coalesce\\(c\\.user_id = ${US}, false\\)\\)\\)$`) };
     const CHK = { conversacion_mensaje: new RegExp(`^${VT} or \\(coalesce\\(sender_user_id = ${US}, false\\) and exists \\(select 1 from dm_threads t where t\\.id = dm_messages\\.thread_id and coalesce\\(${US} in \\(t\\.a_user_id, t\\.b_user_id\\), false\\)\\)\\)\\)$`) };
     // Seguridad · S-03 (0469) · Ninguna política vigente (la última de cada tabla, de cualquier migración) llama a una acceso_*() fuera de «(select …)»:
     // sin el select, la verificación de la firma correría una vez por fila.
@@ -37530,6 +37541,8 @@ const guardianes = {
         ["sillas_cobro_estado", "begin perform acceso_exigir_negocio(p_negocio, 'sillas_cobro_estado'); return query select mp.member_id, mp.status, mp.bank_last4, mp.charges_enabled from member_payout_accounts mp join business_members m on m.id = mp.member_id where m.business_id = p_negocio; end"],
         ["silla_cuenta_cobro", "select mp.stripe_account_id from member_payout_accounts mp where mp.member_id = p_miembro and mp.charges_enabled"],
         ["negocio_cuenta_cobro", "select a.stripe_account_id, a.charges_enabled, a.payouts_paused from stripe_accounts a where a.business_id = p_negocio"],
+        // Seguridad · S-02 (0470) · la ruta de la foto de un mensaje sabe solo el negocio del hilo de la foto, y solo la persona declarada.
+        ["chat_foto_negocio", "begin perform acceso_exigir_persona(p_usuario, 'chat_foto_negocio'); return (select t.business_id from chat_messages m join chat_threads t on t.id = m.thread_id where m.media_id = p_media order by m.id limit 1); end"],
       ];
       for (const [n, cuerpo] of angosta) {
         const re = new RegExp(`create or replace function ${n}\\(([^)]*)\\)([^$]*)\\$\\$([\\s\\S]*?)\\$\\$;`, "g");
@@ -37613,6 +37626,8 @@ const guardianes = {
               for (const u of b2.t.matchAll(new RegExp(`\\b${b.n}\\b`, "g"))) {
                 if (/^\s*(import|export)\b|\bimport\s*\{[^}]*$/.test(b2.t.slice(0, u.index).split("\n").pop())) continue;
                 usos++;
+                // Seguridad · S-02 (0470) · por db() suelto nunca, aunque el bloque declare quién pide en otra consulta (la ruta de la foto de un mensaje).
+                if (/\bdb\(\)\s*\.query\s*(<[^()]*>)?\(\s*$/.test(b2.t.slice(Math.max(0, u.index - 200), u.index))) { falla(G, f2, t2.slice(0, b2.k + u.index).split("\n").length, `${b2.n} usa ${b.n} (SQL de una tabla con RLS) por db() suelto: sin declarar quién pide devuelve CERO filas`); continue; }
                 if (/\bqAcceso\s*(<[^()]*>)?\(\s*\{[^{}]*\}\s*,\s*$/.test(b2.t.slice(Math.max(0, u.index - 200), u.index)) || ACC.test(b2.t)) continue;
                 // Seguridad · S-02 · Una función que recibe la transacción de quien llama: vale si TODOS sus llamadores declaran (se miran abajo, como en (6)).
                 if (/\(\s*c\s*:\s*(PoolClient|Q|Cliente)\b/.test(b2.t.slice(0, 400))) { deQuienLlama.set(b2.n, f2); continue; }

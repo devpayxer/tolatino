@@ -1,4 +1,5 @@
 import "server-only";
+import { qAcceso, txAcceso } from "./acceso-db";
 import { valor } from "./config";
 import { db, tx } from "./db";
 import { FRASES_CLIENTE, textoClienteLimpio, type BiC } from "./chat-cliente-frases";
@@ -21,7 +22,7 @@ export async function hiloDelCliente(userId: string, numero: string): Promise<{ 
     `select o.id::text, (o.status = 'confirmed' and o.driver_id is not null) as activo, d.display_name as nombre, flag_en_ciudad('reparto.chat_cliente', o.city_id) as en
        from operations o left join delivery_drivers d on d.id = o.driver_id and (d.business_id = o.business_id or d.kind = 'independent') where o.number = $2 and o.user_id = $1::uuid and ${repartoSql("o")}`, [userId, numero])).rows[0];
   if (!o || !o.en) return null;
-  const r = (await db().query<{ kind: string; body: string | null; sender: string; at: string }>(
+  const r = (await qAcceso<{ kind: string; body: string | null; sender: string; at: string }>({ usuario: userId }, 
     `select kind, body, sender, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from delivery_messages where operation_id = $1::bigint order by at, id`, [o.id])).rows;
   const msgs = r.map((x): MsgHilo => ({ mio: x.sender === "client", at: x.at,
     t: x.kind === "texto" ? { es: x.body ?? "", en: x.body ?? "" } : x.kind in FRASES_CLIENTE ? FRASES_CLIENTE[x.kind as keyof typeof FRASES_CLIENTE] : { es: x.kind, en: x.kind } }));
@@ -36,7 +37,7 @@ export async function escribirAlRepartidor(userId: string, numero: string, kind:
   if (kind === "texto" && !body) return no("Escribe un mensaje corto (hasta 160 letras), sin números de teléfono ni enlaces.", "Write a short message (up to 160 letters), without phone numbers or links.");
   const max = await valor("rep_mensajes_max");
   try {
-    return await tx(async (c) => {
+    return await txAcceso({ usuario: userId }, async (c) => {
       const o = (await c.query<{ id: string; city: string; did: string }>(
         `select o.id::text, o.city_id as city, o.driver_id::text as did from operations o
           where o.number = $2 and o.user_id = $1::uuid and ${repartoSql("o")} and o.status = 'confirmed' and o.driver_id is not null for update of o`, [userId, numero])).rows[0];

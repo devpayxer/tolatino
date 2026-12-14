@@ -1,4 +1,5 @@
 import "server-only";
+import { qAcceso } from "./acceso-db";
 import { db } from "./db";
 import { MODO_SMS } from "./entorno";
 import { canales, destino, encolar, estadoPushSql } from "./push/cola";
@@ -30,11 +31,15 @@ async function salirSms(tabla: "notifications" | "phone_messages", id: string, t
   // 10 dic · Un SMS de promoción con el interruptor apagado no se encoló (lib/sms › enviarSms, el único punto que lo corta): el aviso dice «sin_promo»,
   // también en el sandbox (no es «en modo pruebas»: no salió).
   const sinPromo = r?.estado === "sin_promo";
-  const anotar = () => pruebas && !sinPromo
-    // nosemgrep: tolatino-sql-con-texto-interpolado — tabla es «notifications» o «phone_messages»: función privada, las llamadas pasan el nombre fijo
-    ? db().query(`update ${tabla} set sms_id = $2::bigint where id = $1::bigint`, [id, r?.id ?? null])
-    // nosemgrep: tolatino-sql-con-texto-interpolado — tabla es «notifications» o «phone_messages»: función privada, las llamadas pasan el nombre fijo
-    : db().query(`update ${tabla} set sms_id = $2::bigint, sms_status = $3, sms_at = now() where id = $1::bigint`, [id, r?.id ?? null, r ? DE_SMS[r.estado] ?? "fallo" : "fallo"]);
+  const v = pruebas && !sinPromo ? [id, r?.id ?? null] : [id, r?.id ?? null, r ? DE_SMS[r.estado] ?? "fallo" : "fallo"];
+  // Seguridad · S-02 · phone_messages tiene RLS: lo anota el sistema declarado (los avisos); el aviso de una cuenta (notifications), como siempre.
+  const anotar = () => tabla === "phone_messages"
+    ? (pruebas && !sinPromo
+      ? qAcceso({ sistema: "avisos" }, `update phone_messages set sms_id = $2::bigint where id = $1::bigint`, v)
+      : qAcceso({ sistema: "avisos" }, `update phone_messages set sms_id = $2::bigint, sms_status = $3, sms_at = now() where id = $1::bigint`, v))
+    : (pruebas && !sinPromo
+      ? db().query(`update notifications set sms_id = $2::bigint where id = $1::bigint`, v)
+      : db().query(`update notifications set sms_id = $2::bigint, sms_status = $3, sms_at = now() where id = $1::bigint`, v));
   await anotar().catch(() => anotar());
 }
 
@@ -142,7 +147,7 @@ export async function avisarTelefono(tel: string, tpl: string, v: Vars, o: { hre
     const body = llenar(o.en ? t.body.en : t.body.es, porIdioma(v, !o.en)).slice(0, 480);
     const st0 = t.grp !== "crit" && t.silencio ? "silencio" : MODO_SMS === "pruebas" ? "pruebas" : "pendiente";
     const st = st0 !== "silencio" && (await enBajaSms(tel)) ? "baja" : st0;   // 7h · STOP al número de To'Latino
-    const id = (await db().query<{ id: string }>(`insert into phone_messages (phone_enc, phone_hash, city_id, tpl, body, ref_kind, ref_id, sms_status) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id::text`,
+    const id = (await qAcceso<{ id: string }>({ sistema: "avisos" }, `insert into phone_messages (phone_enc, phone_hash, city_id, tpl, body, ref_kind, ref_id, sms_status) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id::text`,
       [cifrar(tel), huella(tel), o.city ?? null, tpl, body, o.ref?.[0] ?? null, o.ref?.[1] ?? null, st])).rows[0]!.id;
     if (st === "pendiente" || st === "pruebas") await salirSms("phone_messages", id, tel, body, tpl, o.city ?? null, st === "pruebas", t.enlace ? o.href : null);
   } catch { /* un aviso nunca rompe la acción que lo dispara */ }
