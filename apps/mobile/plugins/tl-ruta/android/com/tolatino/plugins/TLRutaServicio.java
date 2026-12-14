@@ -139,6 +139,7 @@ public class TLRutaServicio extends Service implements LocationListener {
             if (l.hasAccuracy()) p.put("acc", Math.min(500, l.getAccuracy()));
             if (l.hasSpeed()) p.put("vel", Math.min(100, l.getSpeed()));
             if (l.hasBearing()) p.put("rumbo", l.getBearing() % 360);
+            if (simulada(l)) p.put("sim", true); // Seguridad · S-10: la marca de ubicación simulada del sistema; el servidor la anota como señal
             synchronized (cola) {
                 cola.add(p);
                 while (cola.size() > MAX_COLA) cola.remove(0);
@@ -146,6 +147,11 @@ public class TLRutaServicio extends Service implements LocationListener {
             }
             guardarCola();
         } catch (Exception e) { /* una lectura rota no detiene la ruta */ }
+    }
+    /* Seguridad · S-10 · La marca de Android de una lectura que viene de una app de ubicación simulada (isMock desde Android 12; antes, isFromMockProvider). */
+    @SuppressWarnings("deprecation")
+    private static boolean simulada(Location l) {
+        try { return android.os.Build.VERSION.SDK_INT >= 31 ? l.isMock() : l.isFromMockProvider(); } catch (Throwable e) { return false; }
     }
     @Override public void onStatusChanged(String p, int s, Bundle b) { }
     @Override public void onProviderEnabled(String p) { }

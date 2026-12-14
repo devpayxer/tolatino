@@ -4,14 +4,32 @@
 // tiene que fallar; se restaura. (2) Contra la base de la corrida, en UNA transacción que se deshace, como tolatino_app (set local role): sin declarar no
 // ve ninguna fila; la persona solo las suyas; el negocio las de sus operaciones; el equipo y el sistema todas; un id mal armado nada; no puede escribir
 // la fila de otra persona; la lectura no ve nada aunque declare; op_tiene_privado responde sin abrir la fila.
+// Seguridad · S-02 (tanda 2, 0455): el seguro médico (user_insurances) y los mensajes entre vecinos (dm_threads, dm_messages): sin declarar, nada;
+// cada persona lo suyo y las dos personas de la conversación; otra persona ni ve ni escribe; un mensaje solo a su propio nombre; el equipo y el sistema
+// todo; dm_leido y dm_iniciadas exigen a la persona (lo suyo); datos_vaciar_derivados, datos_purga_pendiente y caso_partes, solo al equipo o al sistema.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync, spawnSync } = require('child_process');
 const R = ENT.RAIZ;
 const G = 'rlsTablasDelicadas';
-const J = 'packages/db/rls.json', M1 = 'packages/db/migrations/0391_rls_tablas_delicadas.sql', AC = 'apps/web/lib/acceso-db.ts', RP = 'apps/web/lib/repartidor-papeles.ts',
+const J = 'packages/db/rls.json', M1 = 'packages/db/migrations/0391_rls_tablas_delicadas.sql', M2 = 'packages/db/migrations/0455_rls_tanda2_mensajes_seguros.sql',
+  MV = 'apps/web/lib/mensajes-vecinos.ts', MS = 'apps/web/lib/mis-seguros.ts', AC = 'apps/web/lib/acceso-db.ts', RP = 'apps/web/lib/repartidor-papeles.ts',
   PA = 'apps/web/lib/papeles-admin.ts', PU = 'apps/web/lib/datos/purgar.ts', FU = 'apps/web/lib/datos/fusionar.ts', EX = 'apps/web/lib/datos/exportar.ts', IN = 'apps/web/lib/inscripciones.ts',
-  CF = 'apps/web/lib/citas-flujo.ts', AU = 'apps/web/app/admin/acciones-usuarios.ts', NUEVA = 'packages/db/migrations/0399_zz_alreves_rls.sql';
+  CF = 'apps/web/lib/citas-flujo.ts', AU = 'apps/web/app/admin/acciones-usuarios.ts', NUEVA = nuevaMigracion(),
+  M53 = 'packages/db/migrations/0453_acceso_exigir_persona_cerrada.sql';
+// 14 dic · La migración sembrada es la MÁS NUEVA (un número después de la última), como lo sería una de verdad: con un número fijo viejo (0399), una
+// función que una migración posterior redefine (driver_papeles_falta en 0449) dejaba de ser la «última definición» y el caso ya no medía nada.
+function nuevaMigracion() {
+  const d = 'packages/db/migrations', u = fs.readdirSync(path.join(R, d)).filter((x) => /^\d{4}_.*\.sql$/.test(x) && !x.includes('_zz_')).sort().pop();
+  return `${d}/${String(Number(u.slice(0, 4)) + 1).padStart(4, '0')}_zz_alreves_rls.sql`;
+}
 const casos = [
+  // Seguridad · S-02 · la tanda 2: la política de cada tabla es la de su lista, forzada, y cada consulta declara quién pide.
+  [M2, 'create policy acceso on dm_threads to tolatino_app\n  using (acceso_ve_todo() or coalesce(acceso_usuario() in (a_user_id, b_user_id), false))', 'create policy acceso on dm_threads to tolatino_app\n  using (true)'],
+  [M2, 'alter table user_insurances force row level security;', ''],
+  [M2, 'using (acceso_ve_todo() or exists (select 1 from dm_threads t where t.id = dm_messages.thread_id and coalesce(acceso_usuario() in (t.a_user_id, t.b_user_id), false)))', 'using (acceso_ve_todo() or exists (select 1 from dm_threads t where t.id = dm_messages.thread_id))'],
+  [MV, 'return !!(await qAcceso({ usuario: viewer },\n    `select 1 from dm_messages m', 'return !!(await db().query(\n    `select 1 from dm_messages m'],
+  [MS, 'return txAcceso({ usuario: userId }, async (c) => {\n    const vivos', 'return tx(async (c) => {\n    const vivos'],
+  [J, '"dm_threads": { "clase": "mensajes", "politica": "conversacion"', '"dm_threads": { "clase": "mensajes", "politica": "persona"'],
   [J, '    "op_private": {', '    "zz_op_private": {'],
   [J, '"driver_background_events": { "clase": "antecedentes", "politica": "sistema"', '"driver_background_events": { "clase": "antecedentes", "politica": "persona"'],
   [J, '    "payments": { "clase": "pago", "tanda": 2,', '    "payments": { "clase": "pago", "tanda": 1,'],
@@ -29,6 +47,11 @@ const casos = [
   [M1, "  perform acceso_exigir_equipo(p_staff, 'antecedentes_decidir'); -- la persona de Confianza que decide, la misma que declaró", "  -- perform acceso_exigir_equipo(p_staff, 'antecedentes_decidir'); -- la persona de Confianza que decide, la misma que declaró"],
   [M1, "  perform acceso_exigir_persona(u, 'driver_indep_al_dia');", "  perform 1; perform acceso_exigir_persona(u, 'driver_indep_al_dia');"],
   [M1, "where r.rolname = session_user), false) $$;", "where r.rolname = current_user), false) $$;"],
+  // Seguridad · S-21 · acceso_exigir_persona responde sí o no (nunca nulo): comparación cerrada, persona no nula, coalesce y ruta fija.
+  [M53, 'acceso_usuario() is not distinct from p_usuario), false) then', 'acceso_usuario() = p_usuario), false) then'],
+  [M53, '(p_usuario is not null and acceso_usuario() is not distinct from p_usuario)', '(acceso_usuario() is not distinct from p_usuario)'],
+  [M53, 'if not coalesce(acceso_es_dueno() or acceso_ve_todo() or (p_usuario is not null and acceso_usuario() is not distinct from p_usuario), false) then', 'if not (acceso_es_dueno() or acceso_ve_todo() or (p_usuario is not null and acceso_usuario() = p_usuario)) then'],
+  [M53, 'returns void language plpgsql stable set search_path = public, pg_temp as $$', 'returns void language plpgsql stable as $$'],
   [M1, "returns boolean language sql stable set search_path = pg_catalog, pg_temp\n  as $$ select coalesce((select r.rolsuper from pg_catalog.pg_roles r", "returns boolean language sql stable\n  as $$ select coalesce((select r.rolsuper from pg_roles r"],
   ['infra/produccion/compose-base.yml', '      POSTGRES_USER: tolatino\n', '      POSTGRES_USER: tolatino_migra\n'],
   ['packages/db/migrar.sh', '-U tolatino -d tolatino -qAt', '-U tolatino_migra -d tolatino -qAt'],
@@ -73,6 +96,14 @@ const nuevas = [
   ['create or replace function zz_altera() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin alter table driver_documents disable trigger all; end $$;', /acceso_exigir/],
   ['create or replace function zz_llama() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin call zz_proc(); end $$;', /acceso_exigir/],
   ["create or replace function acceso_exigir_sistema(p_que text) returns void language plpgsql stable as $$\nbegin\n  if not (acceso_es_dueno() or acceso_texto() ~ '^sistema:[a-z0-9][a-z0-9_.-]{0,59}$') then\n    raise exception 'acceso: % sistema', p_que using errcode = '42501';\n  end if;\nend $$;", /acceso_exigir_sistema\(\) sin search_path fijo/],
+  // Seguridad · S-21 · una exigencia con «if not (…)» compara quién pide de forma cerrada (sí o no, nunca nulo), en cualquier función.
+  ["create or replace function zz_exige_abierta(p_by uuid) returns void language plpgsql stable as $$ begin if not (acceso_es_dueno() or acceso_usuario() = p_by) then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
+  ["create or replace function zz_exige_negocio(p_b text) returns void language plpgsql stable as $$ begin if not (p_b = acceso_negocio()) then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
+  ["create or replace function acceso_exigir_zz(p_u uuid) returns boolean language sql stable as $$ select acceso_usuario() <> p_u $$;", /S-21/],
+  ["create or replace function zz_exige_espacios(p_by uuid) returns void language plpgsql stable as $$ begin if not (acceso_es_dueno() or acceso_usuario ( ) = p_by) then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
+  ["create or replace function zz_exige_select(p_by uuid) returns void language plpgsql stable as $$ begin if not (acceso_es_dueno() or p_by = (select acceso_usuario())) then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
+  ["create or replace function zz_exige_positiva(p_by uuid) returns void language plpgsql stable as $$ begin if acceso_usuario() <> p_by then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
+  ["create or replace function zz_exige_elsif(p_b text) returns void language plpgsql stable as $$ begin if p_b is null then return; elsif acceso_negocio() != p_b then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
 ];
 let bien = 0, total = 0;
 const guardian = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return { falla: false, out: '', lineas: [] }; } catch (e) { const lineas = String(e.stderr).split('\n').filter((l) => l.includes(`[${G}]`) && !l.startsWith('⚠')); return { falla: true, out: lineas[0] || String(e.stderr).split('\n').find((l) => l.includes('[')) || '', lineas }; } };
@@ -100,7 +131,7 @@ for (const [sql, esperado] of nuevas) {
 let base = null; try { base = ENT.DB; } catch { base = null; }
 if (!base) { total++; console.log(`  ✗ ${G}: sin base de la corrida (PRUEBAS_DB_CONT): la parte contra la base no corrió`); }
 else {
-  const [t1, t2] = require('../lib/telefono-libre.cjs').telefonosLibres('570555', 2).map((x) => '+1' + x); // dos libres (la transacción se deshace)
+  const [t1, t2, t3] = require('../lib/telefono-libre.cjs').telefonosLibres('570555', 3).map((x) => '+1' + x); // tres libres (la transacción se deshace)
   const sql = `\\set ON_ERROR_STOP 1
 begin;
 update feature_flags set enabled = true, scope = 'all' where key = 'reparto.independientes';
@@ -112,6 +143,35 @@ insert into driver_documents (user_id, city_id, kind, object_key, content_type, 
 select set_config('zz.op', (select o.id::text from operations o where o.user_id is not null and o.business_id is not null and not exists (select 1 from op_private p where p.operation_id = o.id) order by o.id limit 1), true) is not null as op;
 select set_config('zz.ou', (select user_id::text from operations where id = current_setting('zz.op')::bigint), true) is not null and set_config('zz.ob', (select business_id from operations where id = current_setting('zz.op')::bigint), true) is not null as op2;
 insert into op_private (operation_id, reason, note_enc) values (current_setting('zz.op')::bigint, 'destinatario', null);
+-- S-02 · el seguro de cada una, una conversación entre u1 y u2 (u2 sigue a u1: u1 le puede escribir) y una tercera persona fuera de ella.
+with a as (insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('${t3}', now(), 'Tres', 'Rls', 'hzl', true) returning id)
+select set_config('zz.u3', (select id::text from a), true) is not null as tercera;
+insert into user_insurances (user_id, kind) select u::uuid, 'none' from unnest(array[current_setting('zz.u1'), current_setting('zz.u2')]) u;
+insert into follows (follower_user_id, target_kind, target_id) values (current_setting('zz.u2')::uuid, 'user', current_setting('zz.u1')) on conflict do nothing;
+with t as (insert into dm_threads (a_user_id, b_user_id, city_id, started_by) values (least(current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid), greatest(current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid), 'hzl', current_setting('zz.u1')::uuid) returning id)
+select set_config('zz.dt', (select id::text from t), true) is not null as hilo;
+insert into dm_messages (thread_id, sender_user_id, body) values (current_setting('zz.dt')::bigint, current_setting('zz.u1')::uuid, 'Hola, vecino');
+set local role tolatino_app;
+select 't2sin:' || (select count(*) from user_insurances where user_id in (current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid)) || ':' || (select count(*) from dm_threads where id = current_setting('zz.dt')::bigint) || ':' || (select count(*) from dm_messages where thread_id = current_setting('zz.dt')::bigint);
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u2'), true) is not null;
+select 't2u2:' || (select count(*) from user_insurances where user_id = current_setting('zz.u2')::uuid) || ':' || (select count(*) from user_insurances where user_id <> current_setting('zz.u2')::uuid) || ':' || (select count(*) from dm_threads where id = current_setting('zz.dt')::bigint) || ':' || (select count(*) from dm_messages where thread_id = current_setting('zz.dt')::bigint);
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u3'), true) is not null;
+select 't2u3:' || (select count(*) from user_insurances) || ':' || (select count(*) from dm_threads where id = current_setting('zz.dt')::bigint) || ':' || (select count(*) from dm_messages where thread_id = current_setting('zz.dt')::bigint);
+with x as (update dm_threads set a_unread = a_unread where id = current_setting('zz.dt')::bigint returning 1), y as (update user_insurances set is_default = is_default where user_id = current_setting('zz.u1')::uuid returning 1) select 't2upd:' || (select count(*) from x) || ':' || (select count(*) from y);
+do $w$ begin insert into user_insurances (user_id, kind) values (current_setting('zz.u1')::uuid, 'none'); perform set_config('zz.w1', 'paso', true); exception when insufficient_privilege then perform set_config('zz.w1', 'negado', true); when others then perform set_config('zz.w1', 'otro:' || sqlstate, true); end $w$;
+do $w$ begin insert into dm_threads (a_user_id, b_user_id, city_id, started_by) values (least(current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid), greatest(current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid), 'hzl', current_setting('zz.u1')::uuid); perform set_config('zz.w2', 'paso', true); exception when insufficient_privilege then perform set_config('zz.w2', 'negado', true); when others then perform set_config('zz.w2', 'otro:' || sqlstate, true); end $w$;
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u2'), true) is not null;
+do $w$ begin insert into dm_messages (thread_id, sender_user_id, body) values (current_setting('zz.dt')::bigint, current_setting('zz.u1')::uuid, 'A nombre de otra'); perform set_config('zz.w3', 'paso', true); exception when insufficient_privilege then perform set_config('zz.w3', 'negado', true); when others then perform set_config('zz.w3', 'otro:' || sqlstate, true); end $w$;
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u1'), true) is not null;
+do $w$ begin insert into dm_messages (thread_id, sender_user_id, body) values (current_setting('zz.dt')::bigint, current_setting('zz.u1')::uuid, 'A mi nombre'); perform set_config('zz.w4', 'paso', true); exception when insufficient_privilege then perform set_config('zz.w4', 'negado', true); when others then perform set_config('zz.w4', 'otro:' || sqlstate, true); end $w$;
+select 't2esc:' || current_setting('zz.w1', true) || ':' || current_setting('zz.w2', true) || ':' || current_setting('zz.w3', true) || ':' || current_setting('zz.w4', true);
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u3'), true) is not null;
+select set_config('tolatino.acceso', 'equipo:' || gen_random_uuid(), true) is not null;
+select 't2eq:' || (select count(*) from user_insurances where user_id in (current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid)) || ':' || (select count(*) from dm_messages where thread_id = current_setting('zz.dt')::bigint);
+select set_config('tolatino.acceso', 'negocio:' || current_setting('zz.ob'), true) is not null;
+select 't2neg:' || (select count(*) from user_insurances) || ':' || (select count(*) from dm_threads) || ':' || (select count(*) from dm_messages);
+select set_config('tolatino.acceso', '', true) is not null;
+reset role;
 set local role tolatino_app;
 select 'sin:' || (select count(*) from driver_documents) || ':' || (select count(*) from op_private) || ':' || (select count(*) from driver_documents_now) || ':' || op_tiene_privado(current_setting('zz.op')::bigint);
 select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u1'), true) is not null;
@@ -150,13 +210,39 @@ select set_config('zz.st', gen_random_uuid()::text, true) is not null;
 select set_config('tolatino.acceso', 'equipo:' || current_setting('zz.st'), true) is not null;
 do $g$ begin perform antecedentes_decidir(0, current_setting('zz.st')::uuid, 'approve'); perform set_config('zz.g7', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g7', 'negado', true); when others then perform set_config('zz.g7', 'otro:' || sqlstate, true); end $g$;
 do $g$ begin perform antecedentes_aplicar(0, 'clear', 'clear', null); perform set_config('zz.g8', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g8', 'negado', true); when others then perform set_config('zz.g8', 'otro:' || sqlstate, true); end $g$;
+select set_config('tolatino.acceso', '', true) is not null;
+do $g$ begin perform driver_indep_al_dia(current_setting('zz.u1')::uuid); perform set_config('zz.g9', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g9', 'negado', true); when others then perform set_config('zz.g9', 'otro:' || sqlstate, true); end $g$;
+select set_config('tolatino.acceso', 'negocio:' || current_setting('zz.ob'), true) is not null;
+do $g$ begin perform driver_indep_al_dia(current_setting('zz.u1')::uuid); perform set_config('zz.g10', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g10', 'negado', true); when others then perform set_config('zz.g10', 'otro:' || sqlstate, true); end $g$;
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u1'), true) is not null;
+do $g$ begin perform acceso_exigir_persona(null, 'zz'); perform set_config('zz.g11', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g11', 'negado', true); when others then perform set_config('zz.g11', 'otro:' || sqlstate, true); end $g$;
+select set_config('tolatino.acceso', '', true) is not null;
+do $g$ begin perform dm_iniciadas(current_setting('zz.u1')::uuid, now() - interval '1 day'); perform set_config('zz.h5', 'paso', true); exception when insufficient_privilege then perform set_config('zz.h5', 'negado', true); when others then perform set_config('zz.h5', 'otro:' || sqlstate, true); end $g$;
+do $g$ begin perform caso_partes(0); perform set_config('zz.h10', 'paso', true); exception when insufficient_privilege then perform set_config('zz.h10', 'negado', true); when others then perform set_config('zz.h10', 'otro:' || sqlstate, true); end $g$;
+do $g$ begin perform dm_leido(current_setting('zz.dt')::bigint, current_setting('zz.u1')::uuid); perform set_config('zz.h1', 'paso', true); exception when insufficient_privilege then perform set_config('zz.h1', 'negado', true); when others then perform set_config('zz.h1', 'otro:' || sqlstate, true); end $g$;
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u3'), true) is not null;
+do $g$ begin perform dm_leido(current_setting('zz.dt')::bigint, current_setting('zz.u1')::uuid); perform set_config('zz.h2', 'paso', true); exception when insufficient_privilege then perform set_config('zz.h2', 'negado', true); when others then perform set_config('zz.h2', 'otro:' || sqlstate, true); end $g$;
+do $g$ begin perform dm_iniciadas(current_setting('zz.u1')::uuid, now() - interval '1 day'); perform set_config('zz.h6', 'paso', true); exception when insufficient_privilege then perform set_config('zz.h6', 'negado', true); when others then perform set_config('zz.h6', 'otro:' || sqlstate, true); end $g$;
+select set_config('tolatino.acceso', 'negocio:' || current_setting('zz.ob'), true) is not null;
+do $g$ begin perform caso_partes(0); perform set_config('zz.h12', 'paso', true); exception when insufficient_privilege then perform set_config('zz.h12', 'negado', true); when others then perform set_config('zz.h12', 'otro:' || sqlstate, true); end $g$;
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u1'), true) is not null;
+do $g$ begin perform datos_vaciar_derivados(current_setting('zz.u1')::uuid); perform set_config('zz.h3', 'paso', true); exception when insufficient_privilege then perform set_config('zz.h3', 'negado', true); when others then perform set_config('zz.h3', 'otro:' || sqlstate, true); end $g$;
+do $g$ begin perform datos_purga_pendiente(current_setting('zz.u1')::uuid, null); perform set_config('zz.h8', 'paso', true); exception when insufficient_privilege then perform set_config('zz.h8', 'negado', true); when others then perform set_config('zz.h8', 'otro:' || sqlstate, true); end $g$;
+do $g$ begin perform caso_partes(0); perform set_config('zz.h9', 'paso', true); exception when insufficient_privilege then perform set_config('zz.h9', 'negado', true); when others then perform set_config('zz.h9', 'otro:' || sqlstate, true); end $g$;
+do $g$ begin if dm_iniciadas(current_setting('zz.u1')::uuid, now() - interval '1 day') = 1 then perform set_config('zz.h7', 'paso', true); else perform set_config('zz.h7', 'cuenta-mal', true); end if; exception when insufficient_privilege then perform set_config('zz.h7', 'negado', true); when others then perform set_config('zz.h7', 'otro:' || sqlstate, true); end $g$;
+do $g$ begin perform dm_leido(current_setting('zz.dt')::bigint, current_setting('zz.u1')::uuid); perform set_config('zz.h4', 'paso', true); exception when insufficient_privilege then perform set_config('zz.h4', 'negado', true); when others then perform set_config('zz.h4', 'otro:' || sqlstate, true); end $g$;
+select set_config('tolatino.acceso', 'equipo:' || gen_random_uuid(), true) is not null;
+do $g$ begin perform caso_partes(0); perform set_config('zz.h11', 'paso', true); exception when insufficient_privilege then perform set_config('zz.h11', 'negado', true); when others then perform set_config('zz.h11', 'otro:' || sqlstate, true); end $g$;
+do $g$ begin perform datos_vaciar_derivados(current_setting('zz.u1')::uuid); perform set_config('zz.h13', 'paso', true); exception when insufficient_privilege then perform set_config('zz.h13', 'negado', true); when others then perform set_config('zz.h13', 'otro:' || sqlstate, true); end $g$;
+select 't2exige:' || current_setting('zz.h1', true) || ':' || current_setting('zz.h2', true) || ':' || current_setting('zz.h3', true) || ':' || current_setting('zz.h4', true) || ':' || current_setting('zz.h5', true) || ':' || current_setting('zz.h6', true) || ':' || current_setting('zz.h7', true) || ':' || current_setting('zz.h8', true) || ':' || current_setting('zz.h9', true) || ':' || current_setting('zz.h10', true) || ':' || current_setting('zz.h11', true) || ':' || current_setting('zz.h12', true) || ':' || current_setting('zz.h13', true);
 select set_config('tolatino.acceso', 'sistema:alreves', true) is not null;
 do $g$ begin perform papeles_barrido(1); perform set_config('zz.g6', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g6', 'negado', true); when others then perform set_config('zz.g6', 'otro:' || sqlstate, true); end $g$;
-select 'exige:' || current_setting('zz.g1', true) || ':' || current_setting('zz.g2', true) || ':' || current_setting('zz.g3', true) || ':' || current_setting('zz.g4', true) || ':' || current_setting('zz.g5', true) || ':' || current_setting('zz.g6', true) || ':' || current_setting('zz.g7', true) || ':' || current_setting('zz.g8', true);
+select 'exige:' || current_setting('zz.g1', true) || ':' || current_setting('zz.g2', true) || ':' || current_setting('zz.g3', true) || ':' || current_setting('zz.g4', true) || ':' || current_setting('zz.g5', true) || ':' || current_setting('zz.g6', true) || ':' || current_setting('zz.g7', true) || ':' || current_setting('zz.g8', true) || ':' || current_setting('zz.g9', true) || ':' || current_setting('zz.g10', true) || ':' || current_setting('zz.g11', true);
 reset session authorization;
 set local role tolatino_lectura;
 select set_config('tolatino.acceso', 'sistema:alreves', true) is not null;
 select 'lec:' || (select count(*) from driver_documents) || ':' || (select count(*) from op_private) || ':' || (select count(*) from driver_documents_now);
+select 't2lec:' || (select count(*) from user_insurances) || ':' || (select count(*) from dm_threads) || ':' || (select count(*) from dm_messages);
 rollback;
 `;
   const r = spawnSync('docker', ['exec', '-i', base, 'psql', '-U', 'tolatino', '-d', 'tolatino', '-qAt'], { input: sql, encoding: 'utf8' });
@@ -172,7 +258,16 @@ rollback;
     ['eq', (x) => x === 'true', 'el equipo ve todo'],
     ['malo', (x) => x === '0:0', 'un id mal armado no ve nada'],
     ['inyecta', (x) => x === '0', 'un texto pegado al id no ve nada'],
-    ['exige', (x) => /^negado:negado:negado:paso:negado:paso:otro:P0001:negado$/.test(x), 'las funciones como su dueño que escriben exigen quién pide: sin declarar (barrido, webhook), otra persona, otro del equipo, el equipo llamando lo del sistema (antecedentes_aplicar) → 42501; la persona lo suyo, el sistema y la persona del equipo que decide con su propio id (antecedentes_decidir pasa la exigencia y choca después: la verificación 0 no existe) sí'],
+    ['exige', (x) => /^negado:negado:negado:paso:negado:paso:otro:P0001:negado:negado:negado:negado$/.test(x), 'las funciones como su dueño que escriben exigen quién pide: sin declarar (barrido, webhook, y la de la persona: driver_indep_al_dia; Seguridad · S-21), declarado como negocio (la de la persona), la persona sin id (acceso_exigir_persona(null)), otra persona, otro del equipo, el equipo llamando lo del sistema (antecedentes_aplicar) → 42501; la persona lo suyo, el sistema y la persona del equipo que decide con su propio id (antecedentes_decidir pasa la exigencia y choca después: la verificación 0 no existe) sí'],
+    ['t2sin', (x) => x === '0:0:0', 'S-02 · sin declarar: ningún seguro, ninguna conversación ni mensaje'],
+    ['t2u2', (x) => x === '1:0:1:1', 'S-02 · la persona ve su seguro y no el de otra; ve la conversación de la que es parte y sus mensajes'],
+    ['t2u3', (x) => x === '0:0:0', 'S-02 · otra persona no ve el seguro de nadie ni una conversación ajena ni sus mensajes'],
+    ['t2upd', (x) => x === '0:0', 'S-02 · otra persona no toca una conversación ajena ni un seguro ajeno (update: 0 filas)'],
+    ['t2esc', (x) => x === 'negado:negado:negado:paso', 'S-02 · nadie escribe un seguro, una conversación ni un mensaje a nombre de otra persona (with check); su propio mensaje, sí'],
+    ['t2eq', (x) => x === '2:2', 'S-02 · el equipo ve todo (ya pasó puede() en la app): los dos seguros y los dos mensajes (el sembrado y el que u1 escribió a su nombre)'],
+    ['t2neg', (x) => x === '0:0:0', 'S-02 · un negocio no ve seguros ni mensajes entre vecinos'],
+    ['t2exige', (x) => x === 'negado:negado:negado:paso:negado:negado:paso:negado:negado:negado:paso:negado:paso', 'S-02 · exigen quién pide: dm_leido y dm_iniciadas, la persona y solo lo suyo (sin declarar u otra persona, no); datos_vaciar_derivados, datos_purga_pendiente y caso_partes, solo el equipo o el sistema (sin declarar, la persona o un negocio, no)'],
+    ['t2lec', (x) => x === '0:0:0', 'S-02 · la lectura no ve seguros ni mensajes aunque declare al sistema'],
     ['lec', (x) => x === '0:0:0', 'la lectura no ve nada aunque declare al sistema (ni por la vista driver_documents_now)'],
   ];
   if (r.status !== 0) { total++; console.log(`  ✗ base: la transacción de prueba no corrió (${r.status}): ${err.trim().slice(0, 300)}`); }
