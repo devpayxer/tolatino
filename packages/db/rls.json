@@ -1,13 +1,13 @@
 {
   "$fuente": "E5, decisión BM (10 dic): RLS solo en las tablas de datos delicados (documentos y antecedentes del repartidor, mensajes, datos de pago, niños). Diseño: docs/diseno/plan/base-acceso.md §3. Guardián rlsTablasDelicadas.",
   "politicas": {
-    "persona": "acceso_ve_todo() or user_id = acceso_usuario()",
-    "operacion": "acceso_ve_todo() or la operación es de la persona (operations.user_id) o de su negocio (operations.business_id)",
-    "sistema": "acceso_ve_todo()",
-    "conversacion": "acceso_ve_todo() or quien pide es una de las dos personas de la conversación (a_user_id, b_user_id), comparación cerrada",
-    "conversacion_mensaje": "acceso_ve_todo() or el mensaje es de una conversación de la que quien pide es parte (dm_threads), comparación cerrada; al escribir, además, a su propio nombre (sender_user_id)",
-    "negocio": "acceso_ve_todo() or la fila es del negocio que declara (business_id = acceso_negocio()), comparación cerrada; lee y escribe igual",
-    "silla": "acceso_ve_todo() or la silla es de quien pide (business_members.user_id), comparación cerrada; lee y escribe igual; el negocio de la silla no ve la fila (su panel lee estado, últimos 4 y si cobra por sillas_cobro_estado)"
+    "persona": "(select acceso_ve_todo()) or user_id = (select acceso_usuario())",
+    "operacion": "(select acceso_ve_todo()) or la operación es de la persona (operations.user_id) o de su negocio (operations.business_id)",
+    "sistema": "(select acceso_ve_todo())",
+    "conversacion": "(select acceso_ve_todo()) or quien pide es una de las dos personas de la conversación (a_user_id, b_user_id), comparación cerrada",
+    "conversacion_mensaje": "(select acceso_ve_todo()) or el mensaje es de una conversación de la que quien pide es parte (dm_threads), comparación cerrada; al escribir, además, a su propio nombre (sender_user_id)",
+    "negocio": "(select acceso_ve_todo()) or la fila es del negocio que declara (business_id = (select acceso_negocio())), comparación cerrada; lee y escribe igual",
+    "silla": "(select acceso_ve_todo()) or la silla es de quien pide (business_members.user_id), comparación cerrada; lee y escribe igual; el negocio de la silla no ve la fila (su panel lee estado, últimos 4 y si cobra por sillas_cobro_estado)"
   },
   "activas": {
     "driver_documents": { "clase": "documentos", "politica": "persona", "migracion": "0391", "motivo": "licencia, seguro y registro del repartidor (la foto en privado/docs/, la fecha de vencimiento, el rechazo)" },

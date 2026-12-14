@@ -13,7 +13,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'alcoholLleva';
 const MIG = 'packages/db/migrations/0443_alcohol_entrega.sql', IDX = 'packages/db/migrations/0446_alcohol_devueltos_idx.sql', RP = 'apps/web/lib/repartidor.ts', OF = 'apps/web/lib/repartidor-ofertas.ts';
 // 14 dic · driver_alcohol_certs_antes se redefinió en 0451 (purga S-08): sus casos apuntan a la última definición.
-const M451 = 'packages/db/migrations/0451_ramp_retencion_y_tope.sql';
+const M451 = 'packages/db/migrations/0451_ramp_retencion_y_tope.sql', M469 = 'packages/db/migrations/0469_acceso_verificado.sql';
 const PE = 'apps/web/lib/pedidos.ts', AE = 'apps/web/lib/alcohol-entrega.ts', BA = 'apps/web/lib/barrido.ts';
 // 14 dic · Integrado = método en run.mjs o fragmento que run.mjs engancha solo (cargarFragmentos): las dos formas corren con --solo.
 const integrado = ((t) => new RegExp(`\\n  ${G}\\(\\) \\{`).test(t) || /\nawait cargarFragmentos\(\);\n/.test(t))(fs.readFileSync(path.join(R, 'guardianes/run.mjs'), 'utf8'));
@@ -61,7 +61,8 @@ const casos = [
   [MIG, "          or exists (select 1 from business_members m where m.business_id = d.business_id and m.user_id = p_by and m.status = 'active')) then", "          or true) then", 'quien no es del negocio la sube', 'alcohol_ramp_subir: la sube la persona'],
   [M451, "(old.status = 'review' and new.status in ('approved', 'rejected', 'withdrawn'))", "(old.status in ('review', 'rejected') and new.status in ('approved', 'rejected', 'withdrawn'))", 'rechazada → aprobada', 'solo review → approved | rejected | withdrawn'],
   [M451, "  if new.status = 'withdrawn' and new.ended_by is null then\n", "  if false then\n", 'retirarla sin decir quién', 'la constancia retirada dice quién la retiró'],
-  [MIG, '  using (acceso_ve_todo() or user_id = acceso_usuario()) with check (acceso_ve_todo() or user_id = acceso_usuario());', '  using (true) with check (true);', 'RLS abierta (using (true))', 'RLS forzada con la política «persona»'],
+  // La política vigente (0469; 0443 fue la primera).
+  [M469, ' to tolatino_app using ((select acceso_ve_todo()) or user_id = (select acceso_usuario())) with check ((select acceso_ve_todo()) or user_id = (select acceso_usuario()));\ndrop policy if exists acceso on alcohol_id_checks;', ' to tolatino_app using (true) with check (true);\ndrop policy if exists acceso on alcohol_id_checks;', 'RLS abierta (using (true))', 'RLS forzada con la política «persona»'],
   [MIG, 'alcohol_entrega_motivo(bigint, text, bigint, jsonb), alcohol_vuelta_de(bigint, uuid) to tolatino_app;', 'alcohol_entrega_motivo(bigint, text, bigint, jsonb), alcohol_vuelta_de(bigint, uuid) to public;', 'grant … to public', '0443 no da nada a public'],
   [MIG, "  ('alcohol_id_radio_m', 50, 1000, 200,", "  ('alcohol_id_radio_m', 50, 50000, 20000,", 'radio de fábrica absurdo', 'config_keys alcohol_id_radio_m'],
   // Asignar: reasignar sin comprobar, o ponerle alcohol después; quien_lleva_op sin la RAMP del asignado.

@@ -37341,17 +37341,29 @@ const guardianes = {
     const todo = mig.map(([, t]) => t).join("\n;\n"), deArchivo = (k) => { let n = 0; for (const [f, t] of mig) { if (k <= n + t.length) return f; n += t.length + 3; } return MD; };
     const ultimo = (re) => { let k = -1; for (const m of todo.matchAll(new RegExp(re, "g"))) k = m.index; return k; };
     // (1) Cada activa: RLS forzada y su política, para el rol de la app, con using y with check; nada después la apaga.
-    const POL = { persona: /^\(acceso_ve_todo\(\) or user_id = acceso_usuario\(\)\)$/, sistema: /^\(acceso_ve_todo\(\)\)$/,
-      operacion: /^\(acceso_ve_todo\(\) or exists \(select 1 from operations o where o\.id = op_private\.operation_id and \(o\.user_id = acceso_usuario\(\) or o\.business_id = acceso_negocio\(\)\)\)\)$/,
+    // Seguridad · S-03 (0469) · quién pide va envuelto en «(select …)»: la verificación de la firma corre una vez por sentencia, no por fila.
+    const VT = "\\(\\(select acceso_ve_todo\\(\\)\\)", US = "\\(select acceso_usuario\\(\\)\\)", NE = "\\(select acceso_negocio\\(\\)\\)";
+    const POL = { persona: new RegExp(`^${VT} or user_id = ${US}\\)$`), sistema: new RegExp(`^${VT}\\)$`),
+      operacion: new RegExp(`^${VT} or exists \\(select 1 from operations o where o\\.id = op_private\\.operation_id and \\(o\\.user_id = ${US} or o\\.business_id = ${NE}\\)\\)\\)$`),
       // Seguridad · S-02 · las de dos personas (mensajes entre vecinos), con la comparación cerrada: sin declaración, ninguna fila.
-      conversacion: /^\(acceso_ve_todo\(\) or coalesce\(acceso_usuario\(\) in \(a_user_id, b_user_id\), false\)\)$/,
-      conversacion_mensaje: /^\(acceso_ve_todo\(\) or exists \(select 1 from dm_threads t where t\.id = dm_messages\.thread_id and coalesce\(acceso_usuario\(\) in \(t\.a_user_id, t\.b_user_id\), false\)\)\)$/,
+      conversacion: new RegExp(`^${VT} or coalesce\\(${US} in \\(a_user_id, b_user_id\\), false\\)\\)$`),
+      conversacion_mensaje: new RegExp(`^${VT} or exists \\(select 1 from dm_threads t where t\\.id = dm_messages\\.thread_id and coalesce\\(${US} in \\(t\\.a_user_id, t\\.b_user_id\\), false\\)\\)\\)$`),
       // Seguridad · S-02 · la cuenta de cobro de una silla: solo la persona de la silla (lee y escribe igual); su negocio, ni la fila (su resumen va por
       // sillas_cobro_estado). Comparación cerrada.
       // Seguridad · S-02 · la cuenta de cobro del negocio (0467): el negocio que declara, lo suyo; comparación cerrada; lee y escribe igual.
-      negocio: /^\(acceso_ve_todo\(\) or coalesce\(business_id = acceso_negocio\(\), false\)\)$/,
-      silla: /^\(acceso_ve_todo\(\) or exists \(select 1 from business_members m where m\.id = member_payout_accounts\.member_id and coalesce\(m\.user_id = acceso_usuario\(\), false\)\)\)$/ };
-    const CHK = { conversacion_mensaje: /^\(acceso_ve_todo\(\) or \(coalesce\(sender_user_id = acceso_usuario\(\), false\) and exists \(select 1 from dm_threads t where t\.id = dm_messages\.thread_id and coalesce\(acceso_usuario\(\) in \(t\.a_user_id, t\.b_user_id\), false\)\)\)\)$/ };
+      negocio: new RegExp(`^${VT} or coalesce\\(business_id = ${NE}, false\\)\\)$`),
+      silla: new RegExp(`^${VT} or exists \\(select 1 from business_members m where m\\.id = member_payout_accounts\\.member_id and coalesce\\(m\\.user_id = ${US}, false\\)\\)\\)$`) };
+    const CHK = { conversacion_mensaje: new RegExp(`^${VT} or \\(coalesce\\(sender_user_id = ${US}, false\\) and exists \\(select 1 from dm_threads t where t\\.id = dm_messages\\.thread_id and coalesce\\(${US} in \\(t\\.a_user_id, t\\.b_user_id\\), false\\)\\)\\)\\)$`) };
+    // Seguridad · S-03 (0469) · Ninguna política vigente (la última de cada tabla, de cualquier migración) llama a una acceso_*() fuera de «(select …)»:
+    // sin el select, la verificación de la firma correría una vez por fila.
+    { const vig = new Map();
+      for (const m of todo.matchAll(/create policy (\w+) on (?:public\.)?(\w+)\b([^;]*);/g)) vig.set(`${m[1]} ${m[2]}`, m);
+      for (const [k, m] of vig) {
+        const [n, t] = k.split(" ");
+        if (ultimo(`drop policy (?:if exists )?${n} on (?:public\\.)?${t}\\b`) > m.index) continue;
+        const sinSel = m[3].replace(/\(\s*select\s+acceso_\w+\(\)\s*\)/g, "");
+        if (/\bacceso_\w+\s*\(/.test(sinSel)) falla(G, deArchivo(m.index), 0, `${t}: la política ${n} llama a una acceso_*() sin envolverla en «(select …)»: la verificación de la firma correría una vez por fila (Seguridad · S-03)`);
+      } }
     for (const t of activas) {
       const en = ultimo(`alter table ${t} enable row level security`), fo = ultimo(`alter table ${t} force row level security`), no = ultimo(`alter table ${t} (?:disable|no force) row level security`);
       if (en < 0 || fo < 0 || no > Math.min(en, fo)) falla(G, en < 0 ? J : deArchivo(Math.max(no, 0)), 0, `${t}: RLS encendida y forzada (enable + force; force: tampoco la salta el dueño de la tabla), y nada después la apaga`);
@@ -37552,6 +37564,12 @@ const guardianes = {
       const enArch = (k) => { let n = 0; for (const [f, t] of mm) { if (k <= n + t.length) return f; n += t.length + 3; } return MD; };
       const ultimas = new Map();
       for (const m of tt.matchAll(/create (?:or replace )?function\s+(?:public\.)?(\w+)\s*\(([^)]*)\)([\s\S]*?)\$(\w*)\$([\s\S]*?)\$\4\$([^;]*);/g)) ultimas.set(m[1], { k: m.index, cab: m[3] + m[6], cuerpo: m[5] });
+      // (0469) La ÚLTIMA acceso_texto() es la que verifica: plpgsql security definer, parallel restricted, ruta fija; HMAC-SHA256 de «texto|pid|µs» con la
+      // llave de acceso_llave, comparada por su resumen (sha256 de cada lado), y '' si falta o no casa (cierra en falso).
+      const at = ultimas.get("acceso_texto");
+      const FIRMA = /^\s*declare\s+t text := coalesce\(current_setting\('tolatino\.acceso', true\), ''\);\s+f text := coalesce\(current_setting\('tolatino\.acceso_firma', true\), ''\);\s+k bytea;\s+begin\s+if t = '' or f = '' then return ''; end if;\s+select l\.llave into k from public\.acceso_llave l where l\.id = 1;\s+if k is null or public\.digest\(f, 'sha256'\) is distinct from public\.digest\(encode\(public\.hmac\(convert_to\(t \|\| '\|' \|\| pg_backend_pid\(\) \|\| '\|' \|\| \(extract\(epoch from now\(\)\) \* 1000000\)::bigint, 'utf8'\), k, 'sha256'\), 'hex'\), 'sha256'\) then\s+return '';\s+end if;\s+return t;\s+end\s*$/;
+      if (!at || !/language plpgsql stable parallel restricted security definer set search_path = pg_catalog, pg_temp/.test(at.cab) || !FIRMA.test(at.cuerpo))
+        falla(G, at ? enArch(at.k) : M1, 0, `la última acceso_texto() verifica la firma (plpgsql security definer, parallel restricted, search_path = pg_catalog, pg_temp; HMAC-SHA256 de «texto|pg_backend_pid()|now() en µs» con la llave de public.acceso_llave, comparada por su resumen) y devuelve '' si falta o no casa: cierra en falso (${S3})`);
       for (const [n, d] of ultimas) if (n !== "acceso_texto" && /tolatino\.acceso/.test(d.cuerpo + d.cab)) falla(G, enArch(d.k), 0, `${n}() lee «tolatino.acceso» sin pasar por la verificación: quién pide se lee solo con acceso_texto() (${S3})`);
       for (const m of tt.matchAll(/create policy [^;]*tolatino\.acceso[^;]*;/g)) falla(G, enArch(m.index), 0, `una política lee «tolatino.acceso» directo: va por acceso_ve_todo()/acceso_usuario()/acceso_negocio() (${S3})`);
       const ul = (re) => { let k = -1; for (const m of tt.matchAll(new RegExp(re, "g"))) k = m.index; return k; };
