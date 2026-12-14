@@ -198,7 +198,7 @@ export async function apelar(userId: string, k: string, id: string, texto: strin
 }
 
 /* ── Para la cola «apel»: la apelación y lo apelado (para decidir; el mensaje de un vecino solo con la apelación abierta) ── */
-export async function apelacionDeCaso(staff: string, appealId: string) {
+export async function apelacionDeCaso(appealId: string) {
   if (!ID.test(appealId)) return null;
   const a = (await db().query<{ id: string; numero: string; k: Apelable; tid: string; texto: string; estado: string; at: string; motivo: string | null; uid: string; quien: string;
     por: string | null; por_nombre: string | null; sancion: Sancion | null; hasta: string | null }>(
@@ -214,7 +214,7 @@ export async function apelacionDeCaso(staff: string, appealId: string) {
   if (a.k === "media") contenido = (await db().query<{ texto: string; foto: string; href: string | null }>(
     `select '' as texto, case when rev_llave is not null then '/api/medios/revision/' || id::text else url end as foto, case when owner_kind = 'com_post' then '/comunidad/p/' || owner_id end as href
        from media where id = $1::uuid`, [a.tid])).rows[0] ?? contenido;
-  if (a.k === "dm_message" && a.estado === "open") contenido = { texto: (await (await import("./admin-dm")).dmApelado(staff, a.tid)) ?? "", foto: null, href: null };
+  if (a.k === "dm_message" && a.estado === "open") contenido = { texto: (await (await import("./admin-dm")).dmApelado(a.tid)) ?? "", foto: null, href: null };
   if (a.k === "sanction" && a.sancion) contenido = { texto: `${SANCIONES[a.sancion].es} · ${SANCIONES[a.sancion].com.es}`, foto: null, href: null };
   if (a.k === "event") contenido = (await db().query<{ texto: string; href: string; foto: string | null }>(
     `select e.title->>'es' || ' · ' || b.name as texto, '/admin/eventos/' || e.id as href,
@@ -252,7 +252,7 @@ export async function decidirApelacion(c: PoolClient, staffId: string, appealId:
       await c.query(`update queue_items set status = 'decided', decision = 'apelacion', reason = $3, decided_by = $4, decided_at = now() where queue = 'rep' and subject_kind = $1 and subject_id = $2 and status = 'open'`, [a.k, a.tid, motivo, staffId]);
       await c.query(`update content_reports set status = 'dismissed', decided_by = $3, decided_at = now() where target_kind = $1 and target_id = $2 and status = 'open'`, [a.k, a.tid, staffId]);
     } else if (a.k === "dm_message") {
-      await (await import("./admin-dm")).restaurarDmApelado(c, staffId, a.tid);
+      await (await import("./admin-dm")).restaurarDmApelado(c, a.tid);
     } else if (a.k === "media") {
       // AJ · Una foto de la revisión automática: se publica (vuelve a lo público, memoria de contenido) en esta misma transacción.
       if (!(await (await import("./fotos-revision")).decidirFotoPorPersona(c, a.tid, staffId, "lifted", motivo))) {

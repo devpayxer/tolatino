@@ -6,7 +6,7 @@ import { encolarBorde, purgarBordeYa } from "./borde";
 import { db, tx } from "./db";
 import { DE_URL_PRIVADA, guardarVariantesPrivadas, llavePrivada, urlPrivada } from "./fotos-privadas";
 import { clavesVariantes, guardarVariantes } from "./fotos-variantes";
-import { conReportes, decidir, memoriaDe, MOTIVO_TEXTO, umbralesDe, type Capa, type Decision, type EntradaDecision, type Memoria, type Motivo, type MotivoRechazo, type PersonaGuardada, type Umbrales, type VeredictoGuardado } from "./fotos-decision";
+import { decidir, memoriaDe, MOTIVO_TEXTO, umbralesDe, type Capa, type Decision, type EntradaDecision, type Memoria, type Motivo, type MotivoRechazo, type PersonaGuardada, type Umbrales, type VeredictoGuardado } from "./fotos-decision";
 import { segundaOpinion, type ResultadoSegunda } from "./fotos-segunda-opinion";
 import { candadoCopia, llaveRevision, sacarCopiaRevision, sirveLoPublico } from "./fotos-revision-copia";
 import { borrarObjeto, guardarObjeto, leerObjeto, mediosListos, tamanoObjeto } from "./medios";
@@ -125,20 +125,6 @@ export async function memoria(sha: string, userId: string | null, c: Q = db()): 
   return memoriaDe(modelos, persona);
 }
 
-/* Seguridad · S-17 (LAUNCH 0263, M4) · La memoria de CADA subida (y de cada retenida del barrido) con la capa 3: ¿ese contenido está oculto AHORA por
-   reportes y sin decidir (la fila reportada sigue en revisión de la capa 3, con su copia y sin purgar)? Entonces la subida nueva queda retenida para una
-   persona (conReportes, lib/fotos-decision.ts). Por media_oculta_por_reportes_sha (0452: índice parcial por sha256 con SOLO esas filas, pocas, que
-   salen solas al decidirse): lee a lo sumo unas pocas entradas y nunca recorre media. Las dos preguntas salen a la vez. */
-export async function ocultoPorReportes(sha: string, c: Q = db()): Promise<boolean> {
-  if (!/^[0-9a-f]{64}$/.test(sha)) return false;
-  return (await c.query<{ v: boolean }>(
-    `select exists (select 1 from media where sha256 = $1::text and status = 'review' and rev_capa = 'c3' and rev_llave is not null and purged_at is null) as v`, [sha])).rows[0]?.v === true;
-}
-export async function memoriaConReportes(sha: string, userId: string | null, c: Q = db()): Promise<Memoria> {
-  const [m, oculto] = await Promise.all([memoria(sha, userId, c), ocultoPorReportes(sha, c)]);
-  return conReportes(m, oculto);
-}
-
 /* ── Capa 4 · Confianza ganada: quien sube es dueño o equipo activo de un negocio verificado (sello, reclamo aprobado o licencia válida) con ≥ N
    fotos visibles, ninguna quitada ni oculta por reportes en D días, y a esta persona no se le rechazó ni ocultó ninguna en D días. ── */
 export async function confianza(userId: string, R: ReglasFotos): Promise<boolean> {
@@ -163,7 +149,7 @@ const SIN_RESPUESTA: ResultadoSegunda = { estado: "sin_respuesta", modelo: null,
 /* ── La revisión de una foto que alguien quiere publicar (en el mismo pedido de la subida). Nada se guarda aquí: decide. ── */
 export type Revision = { id: string; d: Exclude<Decision, { estado: "pedir_c2" }>; c2: ResultadoSegunda | null; modeloC1: string | null };
 export async function revisarSubida(x: { id: string; datos: Buffer; sha: string; userId: string; sinC2: boolean }, R: ReglasFotos): Promise<Revision> {
-  const mem = await memoriaConReportes(x.sha, x.userId);
+  const mem = await memoria(x.sha, x.userId);
   let puntaje: number | null = null;
   if (!mem && R.c1.on) puntaje = (await revisarImagen(x.datos, R.c1.umbrales.duda)).desnudez;
   const dudosa = puntaje !== null && puntaje >= R.c1.umbrales.duda && puntaje < R.c1.umbrales.rechazo;
@@ -313,7 +299,7 @@ export async function revisarRetenida(id: string, R?: ReglasFotos): Promise<"pub
   const reportada = f.rev_capa === "c3";
   if (reportada) await quitarDeLoPublico(f, null).catch(() => undefined);   // por si el borrado de n/ no terminó cuando se ocultó
   // Una foto reportada va directo a la segunda opinión (ya pasó la capa 1 al subir; los reportes son información nueva: sin memoria ni confianza).
-  const mem = reportada ? null : await memoriaConReportes(f.sha256 ?? "", f.uploaded_by);
+  const mem = reportada ? null : await memoria(f.sha256 ?? "", f.uploaded_by);
   let puntaje: number | null = null;
   if (!reportada && !mem && RR.c1.on) puntaje = (await revisarImagen(datos, RR.c1.umbrales.duda)).desnudez;
   const dudosa = puntaje !== null && puntaje >= RR.c1.umbrales.duda && puntaje < RR.c1.umbrales.rechazo;
@@ -355,8 +341,7 @@ export async function revisarRetenida(id: string, R?: ReglasFotos): Promise<"pub
   }
   // Sigue retenida. Sin gastar intentos si la capa 2 está apagada o sin presupuesto (vuelve a mirar en 10 min); si no, el siguiente intento más
   // tarde (2, 4, 8, 16… min) y nunca más que el tope de intentos (queda retenida, con «Pedir revisión»).
-  // Retenida por la memoria (Seguridad · S-17: su contenido está oculto por reportes y sin decidir) tampoco gasta intentos: vuelve a mirar en 10 min.
-  const espera = r.d.motivo === "apagada" || r.d.motivo === "sin_presupuesto" || r.d.capa === "memoria";
+  const espera = r.d.motivo === "apagada" || r.d.motivo === "sin_presupuesto";
   await tx(async (c) => {
     await c.query(
       `update media set rev_motivo = case when rev_capa = 'c3' then rev_motivo else $2 end, rev_intentos = least(100, rev_intentos + $3),
