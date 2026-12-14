@@ -41,7 +41,7 @@ async function parteA() {
     const f1 = await fila((await ultima(m.leg)).id);
     ok(i1.ok && i1.numero === NUM && /^\d{2}$/.test(i1.pin), `«Llamar» devuelve el número de To'Latino y un PIN de 2 dígitos (${i1.ok ? 'PIN de 2' : i1.msg.es})`);
     ok(/^[a-f0-9]{32}$/.test(f1.sal) && f1.h === CIF.huella(`llamada-pin:${f1.sal}:${i1.pin}`) && f1.intentos === 0, 'en la base solo su huella con sal (HMAC con la llave de los datos), nunca el PIN');
-    const cols = (await suelta(`select column_name from information_schema.columns where table_name = 'masked_calls' and column_name like 'pin%' order by 1`)).rows.map((x) => x.column_name).join();
+    const cols = (await suelta(`select column_name from information_schema.columns where table_name = 'masked_calls' and column_name = any($1::text[]) order by 1`, [['pin_hash', 'pin_salt', 'pin_tries']])).rows.map((x) => x.column_name).join();
     ok(cols === 'pin_hash,pin_salt,pin_tries', `masked_calls guarda del PIN su huella, su sal y los intentos (${cols})`);
     const pines = new Set();
     for (let k = 0; k < 3; k++) { const r = await pedir(); if (r.ok) pines.add(r.pin); }

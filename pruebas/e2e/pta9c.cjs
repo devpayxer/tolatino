@@ -235,7 +235,7 @@ const OUT = S + '/cap/';
     await clic(btn(pd, 'Escalar a To’Latino'));
     await (await vis(pd.getByLabel('¿POR QUÉ LA PASAS A TO’LATINO?'))).fill('necesitamos ayuda');
     const esc = btn(pd, 'Escalar a To’Latino'), nEsc = await esc.count();
-    await esc.nth(nEsc - 1).click();
+    await esc.last().click();
     ok(await espera(async () => sql(`select admin_state || '|' || priority || '|' || escalation_reason || '|' || escalated_by from door_incidents where id = ${INC}`) === `nueva|alta|necesitamos ayuda|${TERID}`), '5 · escalar: «nueva», prioridad alta (seguridad) y el motivo, con quién la pasó');
     ok(await contiene(pd, 'ESCALADA A TO’LATINO') && await contiene(pd, 'Con To’Latino: Nueva'), '5 · la pantalla la marca «ESCALADA A TO’LATINO · Nueva»');
     admNota(INC, 'nota_interna', `SECRETO-INTERNO ${RUN}`); admNota(INC, 'mensaje_negocio', `¿Tienen video? ${RUN}`);
