@@ -30589,7 +30589,7 @@ const guardianes = {
       ["apps/web/lib/puerta-equipo.ts|aceptarPortero", [4, `${INTENTO} (puerta.codigo_malo); los otros «no» van en ramas sin escritura`]],
       ["apps/web/lib/repartidor-ofertas.ts|aceptarOferta", [2, "a propósito (los dos): la oferta de un pedido que ya no está activo o que ya tomó otro se cierra (cancelled) y ese cierre tiene que quedar"]],
       ["apps/web/lib/repartidor.ts|aceptarInvitacion", [3, `${INTENTO} (repartidor.codigo_malo); los otros «no» van en ramas sin escritura`]],
-      ["apps/web/lib/repartidor.ts|pasoRepartidor", [8, `${INTENTO} (recogida_intentos); los demás: ${OTRA_RAMA}`]],
+      ["apps/web/lib/repartidor.ts|pasoRepartidor", [9, `${INTENTO} (recogida_intentos); los demás: ${OTRA_RAMA} (S-10: la prueba que piden las señales de ubicación, como la que pide el negocio: sin prueba no se escribió nada de la entrega)`]],
       ["apps/web/lib/resenas.ts|guardarResena", [2, `${OTRA_RAMA}; el insert de la reseña es on conflict do nothing (${SIN_FILAS})`]],
       ["apps/web/lib/resenas.ts|quitarResena", [1, SIN_FILAS]],
       ["apps/web/lib/reservas.ts|rsvCliente", [4, OTRA_RAMA]],
@@ -37595,7 +37595,7 @@ function noticiasComunReal(G, C) {
    nombre, o con un nombre que ya tiene un método de este objeto u otro fragmento, para TODOS los guardianes (código 2, con el motivo), con o sin
    --solo; y un guardián de ORDEN_FRAGMENTOS sin su fragmento, también (un guardián no se quita borrando su archivo). Van donde está el método lugarDeLosFragmentos:
    primero los de ORDEN_FRAGMENTOS en ese orden (el de siempre), después los nuevos por nombre de archivo. Al revés: pruebas/alreves/alrevesFragmentos.cjs. */
-const ORDEN_FRAGMENTOS = Object.freeze(["alcoholDinero", "alcoholVentaDecidida", "alcoholSoloConLicencia", "alcoholLleva", "alcoholPantallas", "alcoholPanelYAdmin", "alcoholFinal", "alcoholRamp", "pruebasFirmes", "huecosEnPrivado", "baseSeCuidaSola"]);
+const ORDEN_FRAGMENTOS = Object.freeze(["alcoholDinero", "alcoholVentaDecidida", "alcoholSoloConLicencia", "alcoholLleva", "alcoholPantallas", "alcoholPanelYAdmin", "alcoholFinal", "alcoholRamp", "pruebasFirmes", "huecosEnPrivado", "baseSeCuidaSola", "ubicacionConSenales"]);
 const DEPENDENCIAS_DE_FRAGMENTO = () => ({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent, codigo, archivos });
 async function cargarFragmentos() {
   const dir = new URL("./fragmentos/", import.meta.url), problemas = [], cargados = new Map();
