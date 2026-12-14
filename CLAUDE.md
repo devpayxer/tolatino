@@ -163,6 +163,7 @@ condiciones» al fundador → confirmación completa + OK → `produccion` avanz
   cobertura.
 
 ## Archivos vivos
-`docs/PROGRESS.md` (retomar) · `docs/DECISIONES.md` (decisiones) ·
+`docs/PROGRESS.md` (retomar) · `docs/VELOCIDAD.md` (lo hecho para ganar tiempo y tokens: se lee ANTES de
+proponer una mejora de velocidad; no se re-propone lo que ya está; cada medida nueva se anota ahí el mismo día) · `docs/DECISIONES.md` (decisiones) ·
 `docs/LAUNCH-CHECKLIST.md` (diferido) · `docs/HERRAMIENTAS.md` (herramientas) ·
 `docs/ayuda/` (base de conocimiento de El Compa).
