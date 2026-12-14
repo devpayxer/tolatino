@@ -8,7 +8,8 @@
 //     la ciudad del negocio, el repartidor activo de ESE negocio, y el archivo pasa a guardarRamp (que lo abre con la pieza).
 // (2) guardarRamp: al almacén PRIVADO (privado/ramp/<uuid>.jpg|pdf), la foto con abrirImagenSubida + su rechazo, el PDF con esPdfDeVerdad y sin contenido
 //     activo (pdfActivo); si la fila no entra, el archivo sale (borrarObjeto).
-// (3) Ver el archivo: solo el equipo con Repartidores › aprobar en su ciudad, enlace firmado (HMAC, timingSafeEqual) de 5 minutos atado a la sesión; la ruta
+// (3) Ver el archivo: solo el equipo con Repartidores › aprobar en su ciudad, enlace firmado (HMAC, timingSafeEqual) de 5 minutos atado a la PERSONA del equipo
+//     que lo pidió (su id); la ruta vuelve a mirar la sesión (staff()) y el permiso; nunca lo suyo (rampEsSuya: su negocio o su persona); la ruta
 //     contesta el mismo 404 privado, deja su auditoría y sirve en caja de arena.
 // (4) El Super Admin: aprobar, rechazar (motivo de la lista) y revocar piden Repartidores › aprobar y una nota, y la auditoría va en la MISMA transacción.
 // (5) Ningún dato del archivo llega al panel ni a la app del repartidor: sin object_key ni la ruta del archivo en lo que leen o pintan; el repartidor solo ve.
@@ -16,6 +17,8 @@
 //     decide la MISMA regla (estadoVuelta → volvioALaTienda con soloMirar), no una copia.
 // (7) Cobros: «no entregados por la identificación» cuenta los devueltos (done + devuelto) además de los cancelados sin revisión en regla.
 // (8) Sin emoji en los archivos nuevos.
+// (9) Revisión de seguridad: lo suyo (rampEsSuya, con esSuNegocio y esSuPersona) antes de ver, aprobar, rechazar o revocar; la vuelta solo para el equipo
+//     del negocio con «Hoy y pedidos» (estadoVuelta); la fecha de vencimiento con ida y vuelta y tope de 5 años antes del archivo; solo las constancias vivas.
 export const NOMBRE = "alcoholRamp";
 
 export function alcoholRamp({ readFileSync, existsSync, falla, sinComent }) {
@@ -44,7 +47,7 @@ export function alcoholRamp({ readFileSync, existsSync, falla, sinComent }) {
     if (!/if \(!r\.ok \|\| !r\.id\) \{[\s\S]{0,200}await borrarObjeto\(clave\)/.test(l)) falla(G, L, 0, "(ramp) si la constancia no entra en la base, el archivo sale del almacén");
     if (!/const puedeVer = \(ciudad: string, equipo: Staff\) => equipo\.puede\("dlv", "aprobar"\) && \(!equipo\.cities\.length \|\| equipo\.cities\.includes\(ciudad\)\);/.test(l))
       falla(G, L, 0, "(ramp) el archivo lo ve solo quien lo revisa: Repartidores › aprobar, en la ciudad de la constancia");
-    if (!/export const ENLACE_RAMP_SEG = 300;/.test(l) || !/timingSafeEqual\(a, b\)/.test(l) || !/firma\(certId, equipo\.id, hasta, s\)/.test(l)) falla(G, L, 0, "(ramp) el enlace del archivo es firmado, de 5 minutos y atado a la sesión de quien lo pidió");
+    if (!/export const ENLACE_RAMP_SEG = 300;/.test(l) || !/timingSafeEqual\(a, b\)/.test(l) || !/firma\(certId, equipo\.id, hasta, s\)/.test(l)) falla(G, L, 0, "(ramp) el enlace del archivo es firmado, de 5 minutos y atado a la persona del equipo que lo pidió");
     if (!/!d\.clave\.startsWith\("privado\/ramp\/"\)/.test(l)) falla(G, L, 0, "(ramp) solo se entrega una llave de privado/ramp/");
   }
   // (3) Ver el archivo.
@@ -95,7 +98,7 @@ export function alcoholRamp({ readFileSync, existsSync, falla, sinComent }) {
       if (!/catch \(e\) \{\s*return \{ ok: false, mensaje: errorDeEntrega\(e\) \?\? \{ es: "/.test(b)) falla(G, AC, 0, "(ramp) el error de la base se dice en palabras (errorDeEntrega), nunca crudo");
     }
     const j = ac.indexOf("export async function alcRampRetirar("), r = j < 0 ? "" : ac.slice(j);
-    if (!/const a = await entrar\(id, "dlv"\);/.test(r) || !/rampDeNegocio\(a\.negocio\.id, \{ negocio: a\.negocio\.id \}\)\)\.some\(\(x\) => x\.id === cert\)/.test(r)) falla(G, AC, 0, "(ramp) retirar: parte Entrega y solo una constancia de ESTE negocio");
+    if (!/const a = await entrar\(id, "dlv"\);/.test(r) || !/rampDeNegocio\(a\.negocio\.id, \{ negocio: a\.negocio\.id \}\)\)\.some\(\(x\) => x\.id === cert && \(x\.estado === "review" \|\| x\.estado === "approved"\)\)/.test(r)) falla(G, AC, 0, "(ramp) retirar: parte Entrega y solo una constancia de ESTE negocio");
   }
   const ap = arch(AP);
   if (ap) {
@@ -106,6 +109,28 @@ export function alcoholRamp({ readFileSync, existsSync, falla, sinComent }) {
   const pa = arch(PA);
   if (pa && !/count\(\*\) filter \(where \(o\.status = 'cancelled' and alcohol_revision_ok\(o\.id, null\) is null\) or \(o\.status = 'done' and o\.status_detail = 'devuelto'\)\)::int as "noEntregados30"/.test(pa))
     falla(G, PA, 0, "(ramp) Cobros: «no entregados por la identificación» cuenta los devueltos (done + devuelto) y los cancelados sin revisión en regla");
+  // (9) La revisión de seguridad.
+  if (l) {
+    const su = l.slice(l.indexOf("export async function rampEsSuya("), l.indexOf("export async function enlaceRamp("));
+    if (!/if \(await esSuNegocio\(db\(\), staffId, x\.negocio\)\) return true;/.test(su) || !/if \(await esSuPersona\(db\(\), staffId, x\.usuario\)\) return true;/.test(su)) falla(G, L, 0, "(ramp) rampEsSuya pregunta su negocio (esSuNegocio) y su persona (esSuPersona) de la constancia");
+    const en = l.slice(l.indexOf("export async function enlaceRamp("), l.indexOf("export async function rampParaEntregar("));
+    if (!/if \(await rampEsSuya\(equipo\.id, certId\)\) return null;/.test(en)) falla(G, L, 0, "(ramp) el enlace del archivo nunca para lo suyo (rampEsSuya)");
+    const pe = l.slice(l.indexOf("export async function rampParaEntregar("));
+    if (!/if \(await rampEsSuya\(equipo\.id, certId\)\) return NO;/.test(pe)) falla(G, L, 0, "(ramp) la ruta del archivo tampoco entrega lo suyo (rampEsSuya, el mismo 404)");
+    if (!/new Date\(t\)\.toISOString\(\)\.slice\(0, 10\) !== vence\) return false;/.test(l) || !/export const RAMP_MAX_ANOS = 5;/.test(l) || !/if \(!venceRampValido\(vence\)\) return no\(/.test(l))
+      falla(G, L, 0, "(ramp) la fecha de vencimiento: un día que existe (ida y vuelta) y como mucho a 5 años, antes de abrir el archivo");
+  }
+  if (s && !/antes: async \(f\) => \{[^]{0,200}if \(!venceRampValido\(f\.textos\.vence\)\) return err\(400/.test(s)) falla(G, SUB, 0, "(ramp) la ruta mira la fecha (venceRampValido) antes de abrir el archivo");
+  if (ar) for (const [fn, llama] of [["rampEnlace", "enlaceRamp"], ["rampRevisar", "revisarRamp"], ["rampRevocar", "revocarRamp"]]) {
+    const i = ar.indexOf(`export async function ${fn}(`), b = i < 0 ? "" : ar.slice(i, ar.indexOf("\nexport async function", i + 10) >>> 0 || undefined);
+    const k = b.search(/if \(await rampEsSuya\(s\.id, String\(id( \?\? "")?\)\)\) return /), j = b.indexOf(`${llama}(`);
+    if (k < 0 || j < 0 || k > j) falla(G, AR, 0, `(ramp) ${fn}: pregunta si es lo suyo (rampEsSuya) antes de ${llama}`);
+  }
+  if (ae) {
+    const ev = ae.slice(ae.indexOf("export async function estadoVuelta("));
+    if (!/if \(!x \|\| !x\.puede\) return null;/.test(ev) || !/m\.panel_access && array\['all', 'ord'\]::text\[\]\)\) as puede/.test(ev)) falla(G, AE, 0, "(ramp) estadoVuelta solo le dice algo al equipo del negocio con «Hoy y pedidos» (no depende de quién la llama)");
+  }
+  if (pa && !/rampDeNegocio\(negocio, \{ negocio \}\)\.then\(\(L\) => L\.filter\(\(x\) => RAMP_VIVAS\.has\(x\.estado\)\)\)/.test(pa)) falla(G, PA, 0, "(ramp) el panel solo cuenta las constancias vivas (alcohol_ramp_de también trae las retiradas)");
   // (8) Sin emoji.
   for (const f of [SUB, VER, L, E, AR, "apps/web/app/admin/ColasRamp.tsx", RB]) if (existsSync(f) && /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(readFileSync(f, "utf8"))) falla(G, f, 0, "(ramp) sin emoji");
 }

@@ -7,7 +7,8 @@
 //      auditoría en la misma transacción (y sin la llave del archivo en él).
 //   2. Ver (GET /api/alcohol/ramp/<id>?h&f): sin sesión del equipo, con la firma de otra persona, vencida o tocada, o sin «aprobar», el MISMO 404 privado;
 //      con todo en regla 200, la foto en caja de arena y «private, no-store», y queda en la auditoría; un PDF sale como descarga; si el archivo falta, el
-//      mismo 404 (nunca 500) y sin renglón de que alguien vio algo.
+//      mismo 404 (nunca 500) y sin renglón de que alguien vio algo; quien es del negocio de la constancia, el mismo 404.
+//   1b. Una fecha que no existe o a más de 5 años: 400 antes de abrir el archivo.
 // Precondiciones propias (corre dos veces seguidas): su negocio, su gente y sus constancias (sufijo al azar); no enciende banderas en la base (la bandera
 // de la ciudad se lee por un doble de la consulta, solo en la ruta de subir).
 const ENT = require('../lib/entorno.cjs');
@@ -39,7 +40,7 @@ const medios = { mediosListos: () => true, guardarObjeto: async (k, b, tipo) => 
   abrirObjeto: async (k) => { const o = ALM.get(k); return o ? { estado: 200, etag: '"x"', cuerpo: new Blob([o.b]).stream(), largo: o.b.length } : null; } };
 const PP = cargar('apps/web/lib/repartidor-papeles.ts', { './db': DA, './formato-imagen': {}, './admin': {}, './acceso-db': AC, './medios': {}, './su-persona': {}, './antecedentes-proveedor': {} });
 const ES = cargar('apps/web/lib/alcohol-ramp-estado.ts', { './alcohol-entrega': AE, './db': DA });
-const RA = cargar('apps/web/lib/alcohol-ramp.ts', { './acceso-db': AC, './alcohol-entrega': AE, './alcohol-ramp-estado': ES, './medios': medios, './repartidor-papeles': { pdfActivo: PP.pdfActivo } });
+const RA = cargar('apps/web/lib/alcohol-ramp.ts', { './acceso-db': AC, './db': DA, './alcohol-entrega': AE, './alcohol-ramp-estado': ES, './medios': medios, './repartidor-papeles': { pdfActivo: PP.pdfActivo } });
 
 // La sesión y el acceso: dobles que la prueba cambia (quién está, qué parte del panel tiene, si es del mismo origen y si la bandera está encendida).
 const SES = { yo: null, staff: null, acceso: null, origen: true, flag: false };
@@ -114,6 +115,8 @@ async function main() {
   SES.flag = true;
   const s6 = await subir(FOTO, { ...T, repartidor: dOtro }), s6b = await subir(FOTO, { ...T, repartidor: 'x' });
   ok(s6.st === 400 && s6b.st === 400 && /no está activo/.test(s6.j?.mensaje?.es ?? '') && (await filas()) === 0, `el repartidor de otro negocio (o uno que no existe): 400 (${s6.st}/${s6b.st})`);
+  const s7f = await subir(FOTO, { ...T, vence: '2027-02-30' }), s7g = await subir(FOTO, { ...T, vence: '2099-01-01' });
+  ok(s7f.st === 400 && s7g.st === 400 && /5 años/.test(s7f.j?.mensaje?.es ?? '') && (await filas()) === 0, `una fecha que no existe, o a más de 5 años: 400 antes de abrir el archivo (${s7f.st}/${s7g.st})`);
   const s7 = await subir(null, T);
   ok(s7.st === 400 && (await filas()) === 0, `sin archivo: 400 (${s7.st})`);
   const n0 = ALM.size;
@@ -143,6 +146,12 @@ async function main() {
   ok(r1.status === 200 && r1.headers.get('content-type') === 'image/jpeg' && r1.headers.get('cache-control') === 'private, no-store' && /^sandbox;/.test(r1.headers.get('content-security-policy') ?? '')
     && r1.headers.get('content-disposition') === 'inline' && b1.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])), 'quien revisa, con su enlace: 200, la foto, en caja de arena y sin guardarse');
   ok((await q1(`select count(*)::int as n from audit_entries where action = 'repartidor.ramp.ver' and actor_id = $1 and target_id = $2`, [eva, dario])).n === vistas0 + 1, 'y queda en la auditoría que el equipo la vio');
+  // Lo suyo: Ivo entra al equipo del negocio; su propio enlace ya no abre (el mismo 404).
+  const IVO = rol(ivo, [], ['dlv.ver', 'dlv.aprobar']), eI = await RA.enlaceRamp(IVO, s8.j.id);
+  await q(`insert into business_members (business_id, user_id, kind, display_name, status, panel_access) values ($1, $2::uuid, 'staff', 'Ivo Al13s', 'active', '{ord}')`, [B, ivo]);
+  SES.staff = IVO;
+  ok(!!eI && privado404(await ver(eI.url)), 'del equipo del negocio de la constancia: el mismo 404 aunque traiga su propio enlace');
+  SES.staff = EVA;
   const s9 = await subir(PDF, T);
   const e9 = s9.j?.ok ? await RA.enlaceRamp(EVA, s9.j.id) : null;
   const r9 = e9 ? await ver(e9.url) : null;

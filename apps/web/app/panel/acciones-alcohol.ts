@@ -131,6 +131,6 @@ export async function alcRampRetirar(id: string, cert: string): Promise<Res> {
   if (a.soloVer) return SIN_ACCESO;
   if (typeof cert !== "string" || !/^\d{1,18}$/.test(cert)) return no("Esa constancia no existe.", "That certificate does not exist.");
   // La de ESTE negocio (el del panel abierto), no la de otro donde la persona también esté.
-  if (!(await rampDeNegocio(a.negocio.id, { negocio: a.negocio.id })).some((x) => x.id === cert)) return no("Esa constancia no existe.", "That certificate does not exist.");
+  if (!(await rampDeNegocio(a.negocio.id, { negocio: a.negocio.id })).some((x) => x.id === cert && (x.estado === "review" || x.estado === "approved"))) return no("Esa constancia no existe.", "That certificate does not exist.");
   return deLib(await retirarRamp(a.yo.id, cert, (c) => auditar(c, a, "panel.alcohol_ramp_retirar", null, { constancia: "RAMP retirada", ref: { constancia: cert } })));
 }

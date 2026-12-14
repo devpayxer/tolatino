@@ -3,7 +3,7 @@ import { mismoOrigen, yo } from "@/lib/cuenta";
 import { db } from "@/lib/db";
 import { mediosListos } from "@/lib/medios";
 import { accesoPanel } from "@/lib/panel";
-import { guardarRamp, MAX_RAMP } from "@/lib/alcohol-ramp";
+import { guardarRamp, MAX_RAMP, venceRampValido } from "@/lib/alcohol-ramp";
 import { conFotoSubida } from "@/lib/subida";
 
 /* 9al-13 · Subir la constancia RAMP de un repartidor del negocio (panel › Entrega › Alcohol): multipart con «negocio», «repartidor» y «vence» (AAAA-MM-DD)
@@ -26,6 +26,8 @@ export async function POST(req: NextRequest) {
     sinArchivo: () => err(400, "No llegó la constancia.", "The certificate did not arrive."),
     // El permiso ANTES de abrir el archivo: quien no puede no gasta el turno de las fotos.
     antes: async (f) => {
+      // La fecha antes de todo lo demás (y antes de abrir el archivo): un día que existe y como mucho a 5 años.
+      if (!venceRampValido(f.textos.vence)) return err(400, "Escribe la fecha de vencimiento de la constancia (como mucho a 5 años).", "Enter the certificate's expiration date (5 years out at most).");
       const a = await accesoPanel(String(f.textos.negocio ?? ""), "dlv");
       if (!a || a.soloVer || a.yo.id !== me.id) return err(403, "No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
       const on = (await db().query<{ on: boolean }>(`select flag_en_ciudad('alcohol.entrega', $1) as on`, [a.negocio.city_id])).rows[0]?.on === true;

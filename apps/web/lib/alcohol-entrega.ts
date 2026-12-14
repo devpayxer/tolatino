@@ -221,12 +221,14 @@ export async function volvioALaTienda(negocio: string, numero: string, actorId: 
 export type EstadoVuelta = { puede: boolean; modo: "delivery" | "pickup"; avisada: boolean; motivo: Bi | null; esperaMin: number; desde: string | null };
 export async function estadoVuelta(negocio: string, numero: string, actorId: string): Promise<EstadoVuelta | null> {
   if (typeof negocio !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(negocio) || !NUM_REPARTO.test(numero) || !UUID.test(actorId)) return null;
-  const x = (await db().query<{ modo: string | null; avisada: boolean; espera: number; desde: string | null }>(
-    `select o.mode as modo, exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'alc_vuelta') as avisada,
+  // 9al-13 (revisión B4) · Solo para quien confirma la vuelta (el equipo del negocio con «Hoy y pedidos»): a nadie más le dice nada, quien sea que la llame.
+  const x = (await db().query<{ modo: string | null; avisada: boolean; espera: number; desde: string | null; puede: boolean }>(
+    `select o.mode as modo, o.user_id <> $3::uuid and exists (select 1 from business_members m where m.business_id = o.business_id and m.user_id = $3::uuid and m.status = 'active' and m.panel_off_at is null
+                     and (m.kind = 'owner' or m.panel_access && array['all', 'ord']::text[])) as puede, exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'alc_vuelta') as avisada,
             cfg_int('alcohol_vuelta_espera_min') as espera, to_char(v.checked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde
        from operations o join lateral alcohol_vuelta_de(o.id, null) v on true
-      where o.business_id = $1 and o.number = $2 and o.alcohol and o.status = 'confirmed' and o.kind in ('order', 'market_order')`, [negocio, numero])).rows[0];
-  if (!x) return null;
+      where o.business_id = $1 and o.number = $2 and o.alcohol and o.status = 'confirmed' and o.kind in ('order', 'market_order')`, [negocio, numero, actorId])).rows[0];
+  if (!x || !x.puede) return null;
   const r = await volvioALaTienda(negocio, numero, actorId, undefined, true);
   return { puede: r.ok, modo: x.modo === "delivery" ? "delivery" : "pickup", avisada: x.avisada, motivo: r.ok ? null : r.msg, esperaMin: x.espera, desde: x.desde };
 }

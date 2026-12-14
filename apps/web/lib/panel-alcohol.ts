@@ -69,11 +69,13 @@ async function pedidoAlc(negocio: string, numero: string, usuario: string): Prom
 }
 
 /* 9al-13 · Entrega › Alcohol › la constancia RAMP de cada repartidor activo del equipo (fijo): el estado que manda (estadoDeRamp), nunca el archivo ni su llave. */
+const RAMP_VIVAS = new Set(["review", "approved", "rejected", "expired"]);
 async function rampPanel(negocio: string): Promise<RampPanel> {
   const [b, reps, certs] = await Promise.all([
     db().query<{ on: boolean }>(`select flag_en_ciudad('alcohol.entrega', b.city_id) as on from businesses b where b.id = $1`, [negocio]).then((r) => r.rows[0]?.on === true),
     db().query<{ id: string; nombre: string }>(`select d.id::text, d.display_name as nombre from delivery_drivers d where d.business_id = $1 and d.kind = 'fixed' and d.status = 'active' and d.user_id is not null order by d.id limit 200`, [negocio]).then((r) => r.rows),
-    rampDeNegocio(negocio, { negocio }),
+    // alcohol_ramp_de (0443) también trae las retiradas (y corta en 200): aquí solo cuentan las vivas.
+    rampDeNegocio(negocio, { negocio }).then((L) => L.filter((x) => RAMP_VIVAS.has(x.estado))),
   ]);
   return { on: b, repartidores: reps.map((d) => ({ driver: d.id, nombre: d.nombre, ...estadoDeRamp(certs.filter((x) => x.repartidor === d.id)) })) };
 }

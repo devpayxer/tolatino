@@ -5,7 +5,7 @@ import { entregarPrivado } from "@/lib/entrega-privada";
 import { rampParaEntregar } from "@/lib/alcohol-ramp";
 
 /* 9al-13 · Ver la constancia RAMP (privado/ramp/) con su enlace FIRMADO de 5 minutos (lib/alcohol-ramp.ts › enlaceRamp): la firma es de esa constancia y de
-   ESA sesión del equipo, y aquí se vuelve a mirar el permiso (Repartidores › aprobar en su ciudad). Cada vez queda en la auditoría. Lo demás —sin sesión,
+   ESA persona del equipo (su id), y aquí se vuelve a mirar la sesión (staff()), el permiso (Repartidores › aprobar en su ciudad) y que no sea lo suyo. Cada vez queda en la auditoría. Lo demás —sin sesión,
    el negocio, el repartidor, firma vencida o cambiada, sin archivo— recibe el MISMO 404, que nunca se guarda. El PDF sale como DESCARGA y todo en caja de
    arena (CSP sandbox), como los papeles del repartidor. */
 export const dynamic = "force-dynamic";

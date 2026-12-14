@@ -8,6 +8,8 @@ export { estadoDeRamp, type EstadoRamp, type RampRepartidor } from "./alcohol-ra
 import { abrirImagenSubida, esPdfDeVerdad } from "./formato-imagen";
 import { borrarObjeto, guardarArchivo, guardarObjeto, mediosListos } from "./medios";
 import { pdfActivo } from "./repartidor-papeles";
+import { db } from "./db";
+import { esSuNegocio, esSuPersona } from "./su-persona";
 
 /* 9al-13 (plan docs/diseno/plan/alcohol.md §3.5, §4.6, §4.7, §7.1, §7.2, §7.4; migración 0443) · Las PANTALLAS de la constancia RAMP: el archivo y quién lo ve.
    Lo que decide (quién sube, quién revisa, que vence sola, que sin ella no se lleva alcohol) ya lo decide la base (alcohol_ramp_*, repartidor_puede_alcohol);
@@ -17,7 +19,8 @@ import { pdfActivo } from "./repartidor-papeles";
    · El archivo: almacén PRIVADO, privado/ramp/<uuid>.jpg|pdf (nginx nunca sirve privado/), la foto rehecha sin metadatos; un PDF solo si es un PDF de verdad y
      sin contenido activo (el mismo filtro que los papeles del repartidor, pdfActivo). Primero el archivo, después la fila; si la fila no entra, el archivo sale.
    · Quién ve el archivo: SOLO el equipo de To'Latino con Repartidores › aprobar en la ciudad de la constancia, con un enlace firmado de 5 minutos atado a su
-     sesión (app/api/alcohol/ramp/[id]); cada vez queda en la auditoría. Ni el negocio ni el repartidor ni el cliente lo vuelven a ver: el panel ve el estado.
+     PERSONA (la firma lleva su id; la ruta vuelve a mirar staff() y el permiso), nunca de su propio negocio ni su propia constancia (rampEsSuya);
+     app/api/alcohol/ramp/[id]; cada vez queda en la auditoría. Ni el negocio ni el repartidor ni el cliente lo vuelven a ver: el panel ve el estado.
    Como DoorDash (el Dasher sube su certificado de alcohol en la app y no recibe pedidos con alcohol sin él), Instacart (la capacitación de alcohol del estado
    es requisito para ver esos pedidos) y Uber Eats (la entrega de alcohol se habilita aparte). */
 type Bi = { es: string; en: string };
@@ -26,12 +29,23 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ID = /^\d{1,18}$/;
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 export const MAX_RAMP = 10 * 1024 * 1024;
+/* La fecha de vencimiento: un día que existe (2026-02-31 no: ida y vuelta) y como mucho a 5 años. Que ya venció lo dice la base (alcohol_ramp_subir). Se pregunta
+   ANTES de abrir el archivo (la ruta, en `antes`, y guardarRamp otra vez). */
+export const RAMP_MAX_ANOS = 5;
+export function venceRampValido(vence: unknown, ahora = Date.now()): boolean {
+  if (typeof vence !== "string" || !DIA.test(vence)) return false;
+  const t = Date.parse(`${vence}T12:00:00Z`);
+  if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== vence) return false;
+  // El mismo día de hoy, 5 años después, comparado como texto AAAA-MM-DD (sin sumar años a una fecha: el 29 de febrero no se desborda).
+  const h = new Date(ahora).toISOString().slice(0, 10);
+  return vence <= `${Number(h.slice(0, 4)) + RAMP_MAX_ANOS}${h.slice(4)}`;
+}
 export const ENLACE_RAMP_SEG = 300;
 
 /* ── Subir (la ruta app/api/alcohol/ramp ya comprobó el acceso al panel y recibió el archivo) ── */
 export async function guardarRamp(userId: string, driverId: string, vence: string, a: { ruta: string; bytes: number }, alGuardar?: Parameters<typeof subirRamp>[4]): Promise<{ ok: true; id: string } | { ok: false; msg: Bi }> {
   if (!UUID.test(userId) || !ID.test(driverId)) return no("Ese repartidor no existe.", "That driver does not exist.");
-  if (!DIA.test(vence) || Number.isNaN(Date.parse(`${vence}T12:00:00Z`))) return no("Escribe la fecha de vencimiento de la constancia.", "Enter the certificate's expiration date.");
+  if (!venceRampValido(vence)) return no("Escribe la fecha de vencimiento de la constancia (como mucho a 5 años).", "Enter the certificate's expiration date (5 years out at most).");
   if (!mediosListos()) return no("La constancia no se puede subir en este momento.", "The certificate cannot be uploaded right now.");
   if (!(a.bytes > 0) || a.bytes > MAX_RAMP) return no("El archivo pesa demasiado (máximo 10 MB).", "The file is too large (10 MB max).");
   const fh = await open(a.ruta, "r");
@@ -82,7 +96,8 @@ export async function rampParaRevisar(s: Staff, vista: "revision" | "aprobadas",
   return { filas, mas: r.rows.length > L ? filas[filas.length - 1]!.cursor : null };
 }
 
-/* ── El archivo, solo con enlace firmado de 5 minutos ── la firma es de ESA constancia y de ESA sesión; la ruta vuelve a mirar el permiso. */
+/* ── El archivo, solo con enlace firmado de 5 minutos ── la firma es de ESA constancia y de ESA persona del equipo (su id);
+   la ruta vuelve a mirar la sesión (staff()), el permiso y que no sea lo suyo. */
 function secreto(): string | null {
   const s = (process.env.AUTH_SECRET ?? "").trim();
   return s ? createHash("sha256").update(`tl-ramp-alcohol:${s}`).digest("hex") : null;
@@ -92,8 +107,21 @@ const firma = (cert: string, quien: string, hasta: number, s: string) => createH
 const puedeVer = (ciudad: string, equipo: Staff) => equipo.puede("dlv", "aprobar") && (!equipo.cities.length || equipo.cities.includes(ciudad));
 const quienPide = (equipo: Staff): Acceso => ({ equipo: equipo.id });
 
+/* Lo suyo: la constancia de un negocio suyo (dueña o del equipo del negocio) o de su propia persona (sus cuentas juntadas, también). Ni la ve, ni la aprueba,
+   ni la rechaza, ni la revoca: lo hace otra persona del equipo. La base lo vuelve a exigir al decidir (alcohol_ramp_revisar / _revocar). Una constancia que
+   no existe no es «suya» (quien llama contesta su «no está»). Guardianes equipoNoActuaSobreSuNegocio y equipoNoActuaSobreSuPersona. */
+export async function rampEsSuya(staffId: string, certId: string): Promise<boolean> {
+  if (!UUID.test(staffId) || !ID.test(certId)) return false;
+  const x = (await qAcceso<{ negocio: string; usuario: string }>({ equipo: staffId }, `select business_id as negocio, user_id::text as usuario from driver_alcohol_certs where id = $1::bigint`, [certId])).rows[0];
+  if (!x) return false;
+  if (await esSuNegocio(db(), staffId, x.negocio)) return true;
+  if (await esSuPersona(db(), staffId, x.usuario)) return true;
+  return false;
+}
+
 export async function enlaceRamp(equipo: Staff, certId: string, ahora = Date.now()): Promise<{ url: string; vence: number } | null> {
   if (!UUID.test(equipo.id) || !ID.test(certId)) return null;
+  if (await rampEsSuya(equipo.id, certId)) return null;
   const s = secreto();
   if (!s) return null;
   const d = (await qAcceso<{ ciudad: string }>(quienPide(equipo), `select city_id as ciudad from driver_alcohol_certs where id = $1::bigint`, [certId])).rows[0];
@@ -115,5 +143,6 @@ export async function rampParaEntregar(certId: string, q: { h: string | null; f:
   const d = (await qAcceso<{ ciudad: string; clave: string; repartidor: string }>(quienPide(equipo),
     `select city_id as ciudad, object_key as clave, user_id::text as repartidor from driver_alcohol_certs where id = $1::bigint`, [certId])).rows[0];
   if (!d || !d.clave.startsWith("privado/ramp/") || !puedeVer(d.ciudad, equipo)) return NO;
+  if (await rampEsSuya(equipo.id, certId)) return NO;
   return { ok: true, clave: d.clave, tipo: d.clave.endsWith(".pdf") ? "application/pdf" : "image/jpeg", ciudad: d.ciudad, repartidor: d.repartidor };
 }

@@ -45,7 +45,7 @@ const casos = [
   [AR, 'RECHAZOS_RAMP[motivo]!.es } : {}), ref: { constancia: x.id } }, reason: n }));', 'RECHAZOS_RAMP[motivo]!.es } : {}), ref: { constancia: x.id } } }));', 'la revisión sin la nota en la auditoría', 'rampRevisar: con nota'],
   [AR, 'Object.hasOwn(RECHAZOS_RAMP, rechazo)', 'rechazo.length > 0', 'el motivo del rechazo es texto libre', 'el motivo del rechazo sale de la lista'],
   // (5) Nada del archivo en el panel ni en el repartidor.
-  [PA, '    rampDeNegocio(negocio, { negocio }),', '    rampDeNegocio(negocio, { negocio, campo: "object_key" } as never),', 'el panel nombra la llave del archivo', 'nunca el archivo ni su llave'],
+  [PA, 'const RAMP_VIVAS = new Set(["review", "approved", "rejected", "expired"]);', 'const RAMP_VIVAS = new Set(["review", "approved", "rejected", "expired", "object_key"]);', 'el panel nombra la llave del archivo', 'nunca el archivo ni su llave'],
   [E, "flag_en_ciudad('alcohol.entrega', b.city_id)", "flag_en_ciudad('alcohol.entrega', b.city_id) and exists (select object_key from driver_alcohol_certs)", 'la vista del repartidor lee la llave', 'nunca el archivo ni su llave'],
   [AP, 'await fetch("/api/alcohol/ramp", {', 'await fetch("/api/alcohol/ramp/" + "ver", {', 'el panel apunta al archivo', 'nunca el archivo ni su llave'],
   [AE, 'r.status = \'approved\' and r.expires_on >= fecha_en_ciudad(r.city_id, now()) as vigente,\n            to_char(r.created_at', 'r.status = \'approved\' and r.expires_on >= fecha_en_ciudad(r.city_id, now()) as vigente, r.object_key,\n            to_char(r.created_at', 'misRamp lee la llave del archivo', 'misRamp no lee la llave'],
@@ -56,11 +56,24 @@ const casos = [
   [AC, 'alcVolvio(id: string, numero: string): Promise<Res> {\n  const a = await entrar(id, "ord");\n  if (!a) return SIN_ACCESO;\n  if (a.soloVer) return SIN_ACCESO;', 'alcVolvio(id: string, numero: string): Promise<Res> {\n  const a = await entrar(id, "ord");\n  if (!a) return SIN_ACCESO;', 'la vuelta en solo lectura', 'nunca en solo lectura'],
   [AC, 'volvioALaTienda(a.negocio.id, numero, a.yo.id,', 'volvioALaTienda(a.negocio.id, numero, String(id),', 'la vuelta con otra persona que la de la sesión', 'quien está en sesión'],
   [AC, 'return { ok: false, mensaje: errorDeEntrega(e) ?? { es: "No pudimos cerrar la vuelta', 'return { ok: false, mensaje: { es: String((e as Error).message), en: "No pudimos cerrar la vuelta', 'el error de la base sale crudo', 'el error de la base se dice en palabras'],
-  [AC, 'if (!(await rampDeNegocio(a.negocio.id, { negocio: a.negocio.id })).some((x) => x.id === cert)) return no(', 'if (false) return no(', 'se retira la constancia de otro negocio', 'solo una constancia de ESTE negocio'],
+  [AC, 'if (!(await rampDeNegocio(a.negocio.id, { negocio: a.negocio.id })).some((x) => x.id === cert && (x.estado === "review" || x.estado === "approved"))) return no(', 'if (false) return no(', 'se retira la constancia de otro negocio', 'solo una constancia de ESTE negocio'],
   [AP, 'if (V.puede) out.push(', 'if (V) out.push(', 'el botón sale aunque el servidor diga que no', 'sale solo cuando el servidor dice que se puede'],
   [AP, 'if (V && !c.d.soloVer)', 'if (V)', 'el botón en solo lectura', 'en solo lectura no sale'],
   // (7) Cobros.
   [PA, " or (o.status = 'done' and o.status_detail = 'devuelto'))::int", ")::int", 'Cobros sin los devueltos', 'cuenta los devueltos'],
+  // (9) La revisión de seguridad.
+  [L, '  if (await esSuNegocio(db(), staffId, x.negocio)) return true;\n', '', 'rampEsSuya sin su negocio', 'rampEsSuya pregunta su negocio'],
+  [L, '  if (await esSuPersona(db(), staffId, x.usuario)) return true;\n', '', 'rampEsSuya sin su persona', 'rampEsSuya pregunta su negocio'],
+  [L, '  if (await rampEsSuya(equipo.id, certId)) return null;\n', '', 'el enlace para su propio negocio', 'el enlace del archivo nunca para lo suyo'],
+  [L, '  if (await rampEsSuya(equipo.id, certId)) return NO;\n', '', 'la ruta entrega lo suyo', 'la ruta del archivo tampoco entrega lo suyo'],
+  [L, '  if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== vence) return false;', '  if (Number.isNaN(t)) return false;', '2026-02-31 pasa', 'la fecha de vencimiento: un día que existe'],
+  [L, 'export const RAMP_MAX_ANOS = 5;', 'export const RAMP_MAX_ANOS = 50;', 'tope de 50 años', 'la fecha de vencimiento: un día que existe'],
+  [SUB, '      if (!venceRampValido(f.textos.vence)) return err(400', '      if (false) return err(400', 'la ruta abre el archivo con una fecha imposible', 'la ruta mira la fecha (venceRampValido)'],
+  [AR, '  if (await rampEsSuya(s.id, String(id))) return no(E2("Esta constancia es de un negocio tuyo o tuya: la revisa', '  if (false) return no(E2("Esta constancia es de un negocio tuyo o tuya: la revisa', 'aprueba la de su propio negocio', 'rampRevisar: pregunta si es lo suyo'],
+  [AR, '  if (await rampEsSuya(s.id, String(id))) return no(E2("Esta constancia es de un negocio tuyo o tuya: la revoca', '  if (false) return no(E2("Esta constancia es de un negocio tuyo o tuya: la revoca', 'revoca la de su propio negocio', 'rampRevocar: pregunta si es lo suyo'],
+  [AR, '  if (await rampEsSuya(s.id, String(id ?? ""))) return { ok: false', '  if (false) return { ok: false', 'abre la de su propio negocio', 'rampEnlace: pregunta si es lo suyo'],
+  [AE, '  if (!x || !x.puede) return null;', '  if (!x) return null;', 'la vuelta le habla a cualquiera', 'estadoVuelta solo le dice algo al equipo'],
+  [PA, 'rampDeNegocio(negocio, { negocio }).then((L) => L.filter((x) => RAMP_VIVAS.has(x.estado))),', 'rampDeNegocio(negocio, { negocio }),', 'el panel cuenta las retiradas', 'solo cuenta las constancias vivas'],
   // (8) Sin emoji.
   [CR, '"use client";', '"use client"; // \u{1F37A}', 'un emoji en la cola', 'sin emoji'],
 ];

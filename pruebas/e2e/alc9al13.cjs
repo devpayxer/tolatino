@@ -5,7 +5,9 @@
 //   2. guardarRamp: la foto se rehace y va a privado/ramp/<uuid>.jpg; un PDF de verdad, a .pdf; lo que no es foto ni PDF, o un PDF con contenido activo, no
 //      entra (y no deja archivo); si la base no la acepta (quien no es del negocio), el archivo sale del almacén.
 //   3. La cola del Super Admin (rampParaRevisar): por revisar y aprobadas, por cursor; el rol de otra ciudad no la ve; sin «ver», nada.
-//   4. El archivo (enlaceRamp / rampParaEntregar): solo Repartidores › aprobar en su ciudad; la firma es de ESA constancia y de ESA sesión, vence en 5 min.
+//   4. El archivo (enlaceRamp / rampParaEntregar): solo Repartidores › aprobar en su ciudad; la firma es de ESA constancia y de ESA persona del equipo,
+//      vence en 5 min; nunca para quien es del negocio de la constancia ni para la propia repartidora (rampEsSuya), ni con un enlace pedido antes.
+//   2b. La fecha de vencimiento: un día que existe y como mucho a 5 años, antes de abrir el archivo.
 //   5. Panel y repartidor: el estado sin el archivo (rampPanel / miRampVista no llevan la llave), y el negocio sin la bandera no ve «on».
 //   6. La vuelta (estadoVuelta): sin aviso del repartidor el botón no sale (y dice por qué); con el aviso, o el repartidor ya no asignado, o pasados los
 //      minutos de alcohol_vuelta_espera_min, sale; preguntar NO cierra nada; «Volvió a la tienda» lo cierra y ya no hay vuelta que mostrar.
@@ -73,7 +75,7 @@ const ALM = new Map();
 const medios = { mediosListos: () => true, guardarObjeto: async (k, b) => { ALM.set(k, b); }, guardarArchivo: async (k, ruta) => { ALM.set(k, fs.readFileSync(ruta)); }, borrarObjeto: async (k) => { ALM.delete(k); } };
 const PP = cargar('apps/web/lib/repartidor-papeles.ts', { './db': DA, './formato-imagen': {}, './admin': {}, './acceso-db': AC, './medios': {}, './su-persona': {}, './antecedentes-proveedor': {} });
 const ES = cargar('apps/web/lib/alcohol-ramp-estado.ts', { './alcohol-entrega': AE, './db': DA });
-const RA = cargar('apps/web/lib/alcohol-ramp.ts', { './acceso-db': AC, './alcohol-entrega': AE, './alcohol-ramp-estado': ES, './medios': medios, './repartidor-papeles': { pdfActivo: PP.pdfActivo } });
+const RA = cargar('apps/web/lib/alcohol-ramp.ts', { './acceso-db': AC, './db': DA, './alcohol-entrega': AE, './alcohol-ramp-estado': ES, './medios': medios, './repartidor-papeles': { pdfActivo: PP.pdfActivo } });
 const PAN = cargar('apps/web/lib/panel-alcohol.ts', { './db': DA, './alcohol-licencia': { licenciaAlcoholDe: async () => null, historialLicenciaAlcohol: async () => [] }, './alcohol-reglas': { reglaAlcohol: async () => null },
   './alcohol-id': ID, './alcohol-entrega': AE, './alcohol-ramp-estado': ES, './config': config });
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || `prueba-${RUN}-${crypto.randomBytes(16).toString('hex')}`;
@@ -133,6 +135,15 @@ async function main() {
   const g6 = await RA.guardarRamp(duena, dEli, '2020-13-45', arch(jpg)), g7 = await RA.guardarRamp(duena, dEli, dia(-1), arch(jpg));
   ok(!g6.ok && !g7.ok && ALM.size === n0 && antes + 2 === n0, 'sin fecha válida, o vencida, no entra y no deja archivo');
 
+  console.log('2b · La fecha de vencimiento');
+  const cinco = (n) => { const d = new Date(`${hoy}T12:00:00Z`); d.setUTCFullYear(d.getUTCFullYear() + n); return d.toISOString().slice(0, 10); };
+  ok(!RA.venceRampValido('2027-02-30') && !RA.venceRampValido('2026-02-31') && !RA.venceRampValido('2027-13-01') && !RA.venceRampValido(null) && RA.venceRampValido('2028-02-29'),
+    'un día que no existe no pasa (2027-02-30, 2026-02-31, mes 13); el 29 de febrero de un año bisiesto, sí');
+  ok(RA.venceRampValido(cinco(4)) && !RA.venceRampValido(cinco(6)), 'como mucho a 5 años');
+  const n2b = ALM.size;
+  const gF = await RA.guardarRamp(duena, dEli, '2027-02-30', arch(jpg)), gG = await RA.guardarRamp(duena, dEli, cinco(6), arch(jpg));
+  ok(!gF.ok && !gG.ok && /5 años/.test(gF.msg.es) && /5 years/.test(gF.msg.en) && ALM.size === n2b, 'guardarRamp las rechaza con su texto y sin dejar archivo');
+
   console.log('3 · La cola del Super Admin');
   const c1 = await RA.rampParaRevisar(EVA, 'revision', null, 100);
   const mias = c1.filas.filter((x) => x.negocioId === B);
@@ -158,6 +169,20 @@ async function main() {
   ok(!(await RA.rampParaEntregar(g1.id, qy, EVA, Date.now() + 301 * 1000)).ok, 'pasados los 5 minutos: no');
   ok(!(await RA.rampParaEntregar(g1.id, qy, null)).ok && !(await RA.rampParaEntregar(g1.id, { h: null, f: null }, EVA)).ok, 'sin sesión o sin firma: no');
   ok((await RA.enlaceRamp(IVO, g1.id)) === null && (await RA.enlaceRamp(HAL, g1.id)) === null, 'quien solo mira la cola, o el rol de otra ciudad, no recibe enlace');
+  // Lo suyo: quien es del equipo del negocio de la constancia, o la propia repartidora, no la ve (ni con un enlace pedido antes de serlo).
+  const olga = await persona('Olga');
+  await q(`insert into staff_members (user_id, role, cities) values ($1::uuid, 'admin', '{}') on conflict (user_id) do update set status = 'active', role = 'admin', cities = '{}'`, [olga]);
+  const OLGA = rol(olga, [], ['dlv.ver', 'dlv.aprobar']);
+  const eOl = await RA.enlaceRamp(OLGA, g1.id);
+  ok(!!eOl && !(await RA.rampEsSuya(olga, g1.id)), 'Olga, del equipo y sin relación con el negocio, recibe su enlace…');
+  await q(`insert into business_members (business_id, user_id, kind, display_name, status, panel_access) values ($1, $2::uuid, 'staff', 'Olga Al13', 'active', '{ord}')`, [B, olga]);
+  const qO = Object.fromEntries(new URL(eOl.url, 'http://x').searchParams);
+  ok((await RA.rampEsSuya(olga, g1.id)) && (await RA.enlaceRamp(OLGA, g1.id)) === null && !(await RA.rampParaEntregar(g1.id, qO, OLGA)).ok,
+    '…ya en el equipo del negocio: es lo suyo, no recibe enlace y el que pidió antes ya no abre');
+  await q(`insert into staff_members (user_id, role, cities) values ($1::uuid, 'admin', '{}') on conflict (user_id) do update set status = 'active', role = 'admin', cities = '{}'`, [dario]);
+  ok((await RA.rampEsSuya(dario, g1.id)) && (await RA.enlaceRamp(rol(dario, [], ['dlv.ver', 'dlv.aprobar']), g1.id)) === null, 'Darío, si entra al equipo, no ve su propia constancia');
+  await q(`update staff_members set status = 'removed' where user_id = $1::uuid`, [dario]);
+  ok(!(await RA.rampEsSuya(eva, g1.id)) && !(await RA.rampEsSuya(eva, '999999999999')), 'para Eva no es lo suyo; una que no existe tampoco');
   const enHal = await RA.enlaceRamp(EVA, g1.id);
   ok(!(await RA.rampParaEntregar(g1.id, enHal ? Object.fromEntries(new URL(enHal.url, 'http://x').searchParams) : qy, rol(eva, ['rdg'], ['dlv.ver', 'dlv.aprobar']))).ok,
     'si a quien pidió el enlace le quitan la ciudad, el enlace ya no abre (la ruta vuelve a mirar el permiso)');
@@ -208,7 +233,7 @@ async function main() {
   const v0 = await AE.estadoVuelta(B, O.num, duena);
   ok(rv.ok && v0 && v0.puede === false && v0.modo === 'delivery' && v0.avisada === false && /no ha avisado/.test(v0.motivo?.es ?? '') && v0.motivo?.en && v0.esperaMin > 0 && !!v0.desde,
     `sin el aviso del repartidor, el botón no sale y dice por qué (espera ${v0?.esperaMin} min)`);
-  ok((await AE.estadoVuelta(B, O.num, ana))?.puede === false && (await AE.estadoVuelta(B, O.num, eva))?.puede === false, 'para la cliente o alguien fuera del negocio, tampoco');
+  ok((await AE.estadoVuelta(B, O.num, ana)) === null && (await AE.estadoVuelta(B, O.num, eva)) === null, 'a la cliente o a alguien fuera del negocio no le dice nada (ni el motivo)');
   const av = await RP.problemaRepartidor(dario, O.num, 'sin_id', '');
   const v1 = await AE.estadoVuelta(B, O.num, duena);
   const pa = (await PAN.alcoholPanel(B, { pedido: { numero: O.num, usuario: duena } })).pedido?.vuelta;
