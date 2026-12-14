@@ -31738,7 +31738,10 @@ const guardianes = {
     if ([...ga.matchAll(/\.query\b/g)].length !== [...ga.matchAll(/\bdb\(\)\.query\b/g)].length) falla(G, GA, 0, "Ganancias consulta solo con db().query (otra conexión o cliente se salta lo que este guardián revisa)");
     // Cada consulta filtra por el usuario de la sesión y lo recibe como primer parámetro (la clase IDOR de Ganancias); la única otra, el nombre de un negocio
     // que salió de los términos de ESA persona.
-    const trozos = ga.split("db().query").slice(1);
+    // Seguridad · S-02 · las consultas con quién pide (qAcceso) cuentan igual, y declaran a la persona de la sesión.
+    for (const m of ga.matchAll(/\bqAcceso<[^(]*?>\(\s*(\{[^}]*\})/g)) if (m[1] !== "{ usuario: userId }") falla(G, GA, 0, `una consulta de Ganancias declara a otra identidad que la persona de la sesión: ${m[1]}`);
+    if ([...ga.matchAll(/\bqAcceso\b(?!<)/g)].some((m) => !/^\s*\}?\s*from "\.\/acceso-db"|^\s*[,}]/.test(ga.slice(m.index + 7, m.index + 30)) && !/import \{[^}]*$/.test(ga.slice(Math.max(0, m.index - 60), m.index)))) falla(G, GA, 0, "Ganancias llama qAcceso sin su tipo de fila: el guardián no la ve");
+    const trozos = ga.split(/db\(\)\.query|\bqAcceso<[^(]*?>\(\s*\{ usuario: userId \},\s*/).slice(1);
     for (const t of trozos) {
       const fin = t.search(/`,\s*\[|`\)/), q = t.slice(0, fin < 0 ? 900 : fin), par = fin < 0 ? "" : t.slice(fin, fin + 40), corto = q.replace(/\s+/g, " ").slice(0, 90);
       if (/from businesses where id = \$1`?$/.test(q.trim()) && /^`,\s*\[t\.negocio\]/.test(par)) continue;
@@ -37581,7 +37584,7 @@ const guardianes = {
       for (const [f, re, que] of [
         ["packages/db/roles.sh", /insert into acceso_llave \(id, llave\) values \(1, decode\('\$DB_ACCESO_LLAVE', 'hex'\)\)/, "roles.sh deja la llave en acceso_llave (en la orden sin registro)"],
         ["infra/pruebas/deploy.sh", /\n  DB_ACCESO_LLAVE=\$\(grep -m1 '\^DB_ACCESO_LLAVE=' "\$ENV_FILE" \| cut -d= -f2-\) \\\n  bash "\$REPO\/packages\/db\/roles\.sh"/, "el despliegue del sandbox le pasa DB_ACCESO_LLAVE a roles.sh"],
-        ["infra/produccion/deploy.sh", /REVISION_CODIGO_PUERTA DB_ACCESO_LLAVE; do secreto_nace "\$ENV_FILE" "\$n"; done\n(?:  #[^\n]*\n)*  export DB_ACCESO_LLAVE="\$\(envval DB_ACCESO_LLAVE\)"\n[\s\S]*\n  av_migrar\(\) \{/, "el despliegue de producción hace nacer DB_ACCESO_LLAVE y la exporta antes de av_migrar (roles.sh la hereda)"],
+        ["infra/produccion/deploy.sh", /REVISION_CODIGO_PUERTA DB_ACCESO_LLAVE; do secreto_nace "\$ENV_FILE" "\$n"; done\n(?:  #[^\n]*\n)*  DB_ACCESO_LLAVE="\$\(envval DB_ACCESO_LLAVE\)"; export DB_ACCESO_LLAVE\n[\s\S]*\n  av_migrar\(\) \{/, "el despliegue de producción hace nacer DB_ACCESO_LLAVE y la exporta antes de av_migrar (roles.sh la hereda)"],
         ["infra/pruebas/docker-compose.yml", /^\s+DB_ACCESO_LLAVE: \$\{DB_ACCESO_LLAVE:-\}\s*$/m, "la app del sandbox recibe DB_ACCESO_LLAVE"],
         ["infra/produccion/compose-app.yml", /^\s+DB_ACCESO_LLAVE: \$\{DB_ACCESO_LLAVE\}\s*$/m, "la app de producción recibe DB_ACCESO_LLAVE"],
         ["packages/db/roles.sh", /\n\[ -n "\$\{DB_ACCESO_LLAVE:-\}" \] \|\| \{ echo [^\n]*>&2; exit 1; \}\n/, "roles.sh se detiene sin DB_ACCESO_LLAVE (la app nueva y la base llevan la misma llave)"],

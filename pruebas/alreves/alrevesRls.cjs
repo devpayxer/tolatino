@@ -152,7 +152,7 @@ const casos = [
   [M68, "revoke all on table acceso_llave from tolatino_app, tolatino_lectura, tolatino_monitor;\n", ''],
   [M68, 'alter function acceso_usuario() parallel restricted;\n', ''],
   [INS, '.entornoActual() === "produccion" && !/^[0-9a-f]{64,128}$/i', '.entornoActual() === "zz" && !/^[0-9a-f]{64,128}$/i'],
-  ['infra/produccion/deploy.sh', '  export DB_ACCESO_LLAVE="$(envval DB_ACCESO_LLAVE)"\n', ''],
+  ['infra/produccion/deploy.sh', '  DB_ACCESO_LLAVE="$(envval DB_ACCESO_LLAVE)"; export DB_ACCESO_LLAVE\n', ''],
   ['packages/db/roles.sh', 'insert into acceso_llave (id, llave)', 'insert into zz_llave (id, llave)'],
   ['packages/db/roles.sh', 'se detiene aquí" >&2; exit 1; }\n[[ "$DB_ACCESO_LLAVE"', 'se detiene aquí" >&2; }\n[[ "$DB_ACCESO_LLAVE"'],
   ['apps/web/app/api/salud/route.ts', '    ok: base.ok && firma.ok,', '    ok: base.ok,'],

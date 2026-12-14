@@ -172,7 +172,7 @@ paso_app() {
   for n in AUTH_SECRET DATOS_SECRET LLAVERO_SECRET BARRIDO_TOKEN ALERTA_TOKEN QR_LLAVE_PRIVADA VAPID_PRIVADA DB_APP_PASSWORD DB_LECTURA_PASSWORD \
            REVISION_CODIGO_CLIENTE REVISION_CODIGO_NEGOCIO REVISION_CODIGO_REPARTIDOR REVISION_CODIGO_PUERTA DB_ACCESO_LLAVE; do secreto_nace "$ENV_FILE" "$n"; done
   # Seguridad · S-03 · La llave que firma quién pide: roles.sh (av_migrar) la deja en la base; la app la recibe del compose (compose-app.yml).
-  export DB_ACCESO_LLAVE="$(envval DB_ACCESO_LLAVE)"
+  DB_ACCESO_LLAVE="$(envval DB_ACCESO_LLAVE)"; export DB_ACCESO_LLAVE
   traer_sobre "$RED_BASE" app "$ENV_FILE" "$LISTA" base || log "app: sin el sobre de la base todavía (la app no verá la base)"
   servir_sobres app "$ENV_FILE" "$LLAVES" "$LISTA" replica
   docker network inspect tolatino-salida >/dev/null 2>&1 || docker network create tolatino-salida >/dev/null
