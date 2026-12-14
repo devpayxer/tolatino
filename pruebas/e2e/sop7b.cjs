@@ -310,7 +310,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAQ0lEQVR
   await p.goto(B + `/admin/soporte?caso=${TK3}`);
   ok(/Esa operación no es de esta persona/.test(await accion(p, 'sopLigar', [TK3, ajena, 'Es la operación de la que habla'])), 'ligar a una operación ajena → no');
   await p.getByRole('button', { name: 'Ligar a una operación' }).click();
-  await p.locator('input').last().fill(OPNUM);
+  await p.getByLabel('NÚMERO (1234, C-5678, H-90)', { exact: true }).fill(OPNUM);
   await p.getByText('Es la operación de la que habla').click();
   await p.getByRole('button', { name: 'Confirmar' }).click();
   ok(await espera(() => caso(TK3, 'operation_id') === OPID), `ligado al pedido #${OPNUM}`);

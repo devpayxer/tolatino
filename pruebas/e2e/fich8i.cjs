@@ -210,7 +210,7 @@ const env = ENT.env; // los secretos de la corrida (pruebas/servir/servir.sh)
     await pa.locator('[role=switch], button[aria-pressed], input[type=checkbox]').nth(2).click().catch(async () => { await fila.click(); });
     ok(await espera(async () => /Desactivar la cuenta de revisión de Negocios/.test(await texto(pa))), 'desactivar pide motivo');
     await boton(pa, 'Terminó la revisión').click().catch(() => {});
-    if (await pa.locator('textarea, input[type=text]').count()) await pa.locator('textarea, input[type=text]').last().fill('Terminó la revisión de prueba 8i');
+    if (await pa.locator('textarea').count()) await pa.locator('textarea').last().fill('Terminó la revisión de prueba 8i');
     await boton(pa, 'Desactivar').last().click();
     ok(await espera(() => sql(`select active from review_accounts where app = 'negocio'`) === 'f'), 'desactivada (con motivo y auditoría)');
     ok(sql(`select count(*) from audit_entries where action = 'revision.desactivar'`) === '1', 'en la auditoría');
@@ -225,7 +225,7 @@ const env = ENT.env; // los secretos de la corrida (pruebas/servir/servir.sh)
     await pa.reload(); await pa.waitForLoadState('networkidle');
     await pa.locator('[role=switch], button[aria-pressed], input[type=checkbox]').first().click();
     ok(await espera(async () => /Apagar las cuentas de revisión/.test(await texto(pa))), 'apagar el interruptor pide motivo');
-    if (await pa.locator('textarea, input[type=text]').count()) await pa.locator('textarea, input[type=text]').last().fill('Prueba 8i: apagar');
+    if (await pa.locator('textarea').count()) await pa.locator('textarea').last().fill('Prueba 8i: apagar');
     await boton(pa, 'Apagar').last().click();
     ok(await espera(() => sql(`select enabled from feature_flags where key = 'app.revision.cuentas'`) === 'f'), 'interruptor apagado (auditado)');
     ok(!(await entrarRev(pr, 'delivery')).r.ok, 'con el interruptor apagado, el código fijo no entra');
@@ -239,7 +239,7 @@ const env = ENT.env; // los secretos de la corrida (pruebas/servir/servir.sh)
     ok(/FICHAS AL DÍA/.test(t) && (t.match(/SIN SUBIR/g) ?? []).length === 16 && /App Store Connect · llave de la API/.test(t), 'las 16 fichas sin subir y las llaves que faltan');
     await boton(pa, 'Subir como borrador').click();
     await pa.getByText('Las cuatro', { exact: true }).click().catch(() => {});
-    if (await pa.locator('textarea, input[type=text]').count()) await pa.locator('textarea, input[type=text]').last().fill('Primera subida de prueba 8i');
+    if (await pa.locator('textarea').count()) await pa.locator('textarea').last().fill('Primera subida de prueba 8i');
     await boton(pa, 'Subir').last().click();
     ok(await espera(async () => /sin llave/.test(await texto(pa))), 'sin llaves: «sin llave» en las dos tiendas y nada se toca');
     ok(sql(`select count(*) from store_listings`) === '0' && asc.registro.length === 0 && play.registro.length === 0, 'ninguna llamada a las tiendas');
@@ -248,7 +248,7 @@ const env = ENT.env; // los secretos de la corrida (pruebas/servir/servir.sh)
     await pa.goto(B + '/admin/sistema/apps?v=fichas'); await pa.waitForLoadState('networkidle');
     await boton(pa, 'Subir como borrador').click();
     await pa.getByText('Las cuatro', { exact: true }).click().catch(() => {});
-    if (await pa.locator('textarea, input[type=text]').count()) await pa.locator('textarea, input[type=text]').last().fill('Primera subida de prueba 8i');
+    if (await pa.locator('textarea').count()) await pa.locator('textarea').last().fill('Primera subida de prueba 8i');
     await boton(pa, 'Subir').last().click();
     ok(await espera(() => sql(`select count(*) from store_listings`) === '16', 30000), 'con llaves: las 16 fichas copiadas en store_listings');
     ok(sql(`select count(*) from store_listings where result = 'borrador'`) === '16', `las 16 como borrador (${sql(`select string_agg(distinct coalesce(detail, ''), ' | ') from store_listings`)})`);
@@ -271,7 +271,7 @@ const env = ENT.env; // los secretos de la corrida (pruebas/servir/servir.sh)
     ok(/correo: tuberia@tolatino-prueba\.iam\.gserviceaccount\.com/.test(t) && await boton(pa, 'Copiar').count() >= 1, '8-2.6: el correo de la cuenta de servicio con «Copiar» (el choque con «nada de copiar», dicho)');
     ok(await boton(pa, 'Abrir').count() >= 20, 'cada paso con su botón a la consola');
     await boton(pa, 'Ya lo hice').first().click();
-    if (await pa.locator('textarea, input[type=text]').count()) await pa.locator('textarea, input[type=text]').last().fill('Hecho desde el teléfono');
+    if (await pa.locator('textarea').count()) await pa.locator('textarea').last().fill('Hecho desde el teléfono');
     await boton(pa, 'Marcar hecho').last().click();
     ok(await espera(() => sql(`select count(*) from founder_steps where state = 'hecho'`) === '1'), 'marcar un paso a mano (founder_steps + auditoría)');
     await pa.screenshot({ path: `${OUT}f8i-toca-1360.png`, fullPage: true });

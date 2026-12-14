@@ -42,7 +42,7 @@ const shot = async (p, n, full = true) => { await p.waitForTimeout(450); await p
   await t(a, 'Reabrir').click(); await a.locator('textarea').fill('Se resolvió con el dueño'); await t(a, 'Confirmar').click(); await a.locator('text=Reabierto.').waitFor();
   await a.goto(B + '/admin/negocios/' + BIZ + '?tab=ficha'); await a.locator('text=LO QUE VE EL CLIENTE').waitFor();
   await a.locator('text=Nombre').first().locator('xpath=ancestor::div[contains(@style,"flex-direction: column")][1]').getByText('Editar', { exact: true }).click().catch(async () => { await a.getByText('Editar', { exact: true }).first().click(); });
-  await a.locator('text=NUEVO VALOR').waitFor(); const inp = a.locator('input').last(); await inp.fill(NEG.nombre + ' Hazleton');
+  await a.locator('text=NUEVO VALOR').waitFor(); const inp = a.getByLabel(/^NUEVO VALOR · /); await inp.fill(NEG.nombre + ' Hazleton');
   await a.locator('textarea').fill('El letrero dice ' + NEG.nombre + ' Hazleton'); await shot(a, 'i8-editar-d.png', false); await t(a, 'Guardar').click(); await a.locator('text=Guardado. El dueño lo ve en su panel.').waitFor();
   await shot(a, 'i9-360-ficha-d.png');
   await o.goto(B + '/panel/' + BIZ); await o.locator('text=/To’Latino corrigió tu nombre/').waitFor(); console.log('  ✓ el dueño ve «To’Latino corrigió tu nombre»'); await shot(o, 'i10-panel-nombre-m.png');

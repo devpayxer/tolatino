@@ -35,7 +35,7 @@ const cuenta = async (p, url, re) => { await p.goto(B + url); await p.waitForLoa
   await t(a, 'Restaurar').click(); await a.locator('textarea').last().fill('Fin de la prueba'); await t(a, 'Restaurar').click(); await a.locator('text=Restaurada.').waitFor();
   const rest = await cuenta(v, '/c/comida', /dominicana/gi); ok(rest === antes, `restaurada → /c/comida: ${rest}`);
   // Agregar subcategoría
-  await t(a, 'Agregar subcategoría').click(); await a.locator('input').last().fill(`Pupusería ${Date.now() % 10000} / Pupuseria ${Date.now() % 10000}`); await a.locator('textarea').last().fill('La piden los vecinos'); await t(a, 'Agregar').click();
+  await t(a, 'Agregar subcategoría').click(); await a.getByLabel('NOMBRE · ES / EN', { exact: true }).fill(`Pupusería ${Date.now() % 10000} / Pupuseria ${Date.now() % 10000}`); await a.locator('textarea').last().fill('La piden los vecinos'); await t(a, 'Agregar').click();
   await a.locator('text=/Agregada/').waitFor(); console.log('nueva:', sql("select id || ' ' || (name->>'es') from subcategories where name->>'es' like 'Pupusería %' order by updated_at desc limit 1"));
   // 9n · La subcategoría nueva sale en «Publica tu negocio» (búsqueda de «¿Qué haces?» y «Ver más» de su categoría).
   {
