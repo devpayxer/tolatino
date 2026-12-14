@@ -27,6 +27,8 @@ import { alcoholDinero } from "./fragmentos/alcohol-dinero.mjs";
 import { alcoholVenta } from "./fragmentos/alcohol-venta.mjs";
 import { alcoholEntrega } from "./fragmentos/alcohol-entrega.mjs";
 import { alcoholPantallas } from "./fragmentos/alcohol-pantallas.mjs";
+import { alcoholAdmin } from "./fragmentos/alcohol-admin.mjs";
+import { alcoholFinal } from "./fragmentos/alcohol-final.mjs";
 import { BORRADOR as BORRADOR_LEGAL, CLAVES as CLAVES_LEGALES } from "../scripts/legal/forma.mjs";
 // 23 nov · Los terceros que reciben datos: la lista cerrada (docs/legal/terceros.json) contra el código y los textos.
 import { revisarTerceros } from "../scripts/legal/terceros.mjs";
@@ -3232,6 +3234,18 @@ const guardianes = {
      de ESE repartidor). La lógica vive en guardianes/fragmentos/alcohol-pantallas.mjs. Al revés: pruebas/alreves/alrevesAlcoholPantallas.cjs. */
   alcoholPantallas() {
     alcoholPantallas({ readFileSync, existsSync, falla, sinComent });
+  },
+  /* 9al-7 (BQ, CA; plan alcohol.md §7.1, §7.2, §7.6) · El panel del negocio y el Super Admin con el alcohol: el paso doble, el mostrador, las pausas, la RLS y
+     las puertas de cada acción. La lógica vive en guardianes/fragmentos/alcohol-admin.mjs. Al revés: pruebas/alreves/alrevesAlcoholAdmin.cjs. */
+  alcoholPanelYAdmin() {
+    alcoholAdmin({ readFileSync, existsSync, falla, ultimaFn, sinComent });
+  },
+  /* 9al-9 (BQ, F5, F7; plan alcohol.md §9.1) · El cierre del guardián del alcohol: lo que la auditoría de las 13 afirmaciones encontró sin cuidar (huellas de
+     alcoholNoSeVende, sinFechaDeNacimiento y sinImagenDeID; la llave del abogado en todo el repo; disparadores que nadie quita, reemplaza ni apaga; hoy Drive
+     nunca lleva alcohol; sin EBT ni cupón; ninguna columna de nacimiento ni de ID). La lógica vive en guardianes/fragmentos/alcohol-final.mjs. Al revés:
+     pruebas/alreves/alrevesAlcoholFinal.cjs. */
+  alcoholFinal() {
+    alcoholFinal({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent, codigo, archivos });
   },
   alcoholEdadId() {
     const G = "alcoholEdadId", MD = "packages/db/migrations", M = `${MD}/0440_alcohol_edad_id.sql`, E = "apps/web/lib/alcohol-edad.ts", I = "apps/web/lib/alcohol-id.ts";

@@ -7548,4 +7548,9 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   con el alcohol devuelto y su reembolso; (5) el panel avisa cuando la revisión de la ID ya no vale; (6) con el negocio pausado por el equipo, el
   cliente lee «“Cerveza” no se puede pedir ahora» (el catálogo la quita antes de la decisión), no «este negocio no vende alcohol ahora»: se deja así
   por ser lo más seguro; cambiar el orden es otra decisión.
+- 9al-9 (guardián final del alcohol, solo guardianes): Opus auditó las 13 afirmaciones del plan contra los guardianes que ya había y escribió lo que
+  faltaba (alcoholFinal, 32 al revés); el orquestador lo revisó e integró. Más estricto: fija la huella de alcoholNoSeVende, sinFechaDeNacimiento y
+  sinImagenDeID (cambiarlos exige cambiar su huella a la vista), vigila 28 disparadores del alcohol, la llave del abogado en todo el repo, «hoy Drive nunca
+  lleva alcohol» y ninguna columna de nacimiento ni de ID. Además engancha alcoholPanelYAdmin, que solo corría desde su al revés. Encontró 4 huecos en el
+  código (en LAUNCH, se arreglan antes de encender).
 - Pendiente del fundador: F6 adenda de alcohol de DoorDash Drive (paso en persona); F7 el ajuste de `driveNoLlevaProhibidos` en 9al-12 necesita su OK (AM).

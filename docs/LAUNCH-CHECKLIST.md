@@ -6439,6 +6439,14 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9dd-10** · Notas menores de la revisión del mercado devuelto (13 dic, Fable, no bloquean): (a) si el proceso cae a mitad de `devueltoPorDoorDash` (mercado.ts ~269-279) el cobro y el cierre se recuperan pero el evento `drive_returned` y los dos avisos no salen: meter update + evento en una transacción y avisos con candado propio; (b) `drive_deliveries_mover` (0422) rechaza pasar a vuelta sin `picked_up`: si se pierde la recogida y la primera lectura ya es `returned`, la entrega queda activa; en el catch de `drive_estado` anotar `picked_up` y reintentar; (c) paso 4 del barrido (drive-despacho.ts ~721-727) no cuenta `returned` en comida: añadir `or d.status = 'returned'` (hoy no se da: la comida va con `dispose`).
 
 ## Alcohol (9al) — lo que bloquea ENCENDER la venta (13 dic)
+- [ ] **→ 9s** · (alcohol, antes de encender) **Ofertas sobre alcohol del menú** (9al-9): `oferta_precio` (0178:15-19) solo excluye `module = 'shop'`;
+  un artículo de menú con oferta viva antes de clasificarse como alcohol cobra el precio de oferta (`lib/pedir.ts:199`) y clasificar no termina sus ofertas.
+- [ ] **→ 9s** · (alcohol, antes de encender) **La base no impide que una línea deje de ser alcohol** (9al-9): un `update` de `operation_lines` que vacía
+  `alcohol_class`/`alcohol_ml` se salta `operation_lines_alcohol` y `operation_lines_alcohol_venta` (0442:430, 447). La app no lo hace (guardián alcoholFinal).
+- [ ] **→ 9s** · (alcohol, antes de encender) **Tabaco sin edad** (9al-9): `items_edad_en_tienda` (0439:50) solo ata a la tienda lo que tiene `age_min > 0`;
+  un artículo `restricted = 'tabaco'` con `age_min = 0` se vende a domicilio.
+- [ ] **→ 9w** · **Lista de prohibidos de Envíos y Mandao** (9al-9): `shipment_prohibited_lists` (0270:63) acepta una versión nueva sin la clave alcohol;
+  ni `lib/reparto-prohibidos.ts` ni la base lo exigen (hoy 9w apagado; el guardián solo cuida la lista de fábrica).
 - [ ] **→ 9s** · (alcohol, antes de encender) **Capturas que faltan de 9al-8**: el pedido de mercado con alcohol en el navegador (envío, «Tu pedido»,
   panel) y los rechazos del servidor con la tarjeta del simulador (apagado, licencia, límite…).
 - [ ] **→ 9s** · (alcohol, antes de encender) **Piezas de packages/ui** (9al-8): el campo `field` no admite `autocomplete="bday"` ni `aria-describedby`
