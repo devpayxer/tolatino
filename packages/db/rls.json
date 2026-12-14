@@ -6,6 +6,7 @@
     "sistema": "acceso_ve_todo()",
     "conversacion": "acceso_ve_todo() or quien pide es una de las dos personas de la conversación (a_user_id, b_user_id), comparación cerrada",
     "conversacion_mensaje": "acceso_ve_todo() or el mensaje es de una conversación de la que quien pide es parte (dm_threads), comparación cerrada; al escribir, además, a su propio nombre (sender_user_id)",
+    "negocio": "acceso_ve_todo() or la fila es del negocio que declara (business_id = acceso_negocio()), comparación cerrada; lee y escribe igual",
     "silla": "acceso_ve_todo() or la silla es de quien pide (business_members.user_id) o, solo al leer, del negocio que declara (business_id), comparación cerrada; escribe la persona de la silla, el equipo o el sistema"
   },
   "activas": {
@@ -25,7 +26,8 @@
     "dm_messages": { "clase": "mensajes", "politica": "conversacion_mensaje", "migracion": "0455", "motivo": "los mensajes entre vecinos: las dos personas de la conversación; el equipo con el caso o la apelación abiertos (Seguridad · S-02)" },
     "payment_methods": { "clase": "pago", "politica": "persona", "migracion": "0466", "motivo": "las tarjetas guardadas (marca, últimos 4, huella): solo su dueña; el panel y los avisos leen marca y últimos 4 por tarjeta_resumen, los cobros preguntan por tarjeta_viva (Seguridad · S-02)" },
     "driver_stripe_accounts": { "clase": "pago", "politica": "persona", "migracion": "0466", "motivo": "la cuenta de pagos del repartidor independiente (banco, pausa): solo él; el equipo y el sistema (webhook de Stripe, pago del lunes) (Seguridad · S-02)" },
-    "member_payout_accounts": { "clase": "pago", "politica": "silla", "migracion": "0466", "motivo": "la cuenta de cobro propia de una silla rentada (banco, lo que pide Stripe): la persona de la silla; su negocio solo lee el estado; la reserva lee silla_cuenta_cobro (Seguridad · S-02)" }
+    "member_payout_accounts": { "clase": "pago", "politica": "silla", "migracion": "0466", "motivo": "la cuenta de cobro propia de una silla rentada (banco, lo que pide Stripe): la persona de la silla; su negocio solo lee el estado; la reserva lee silla_cuenta_cobro (Seguridad · S-02)" },
+    "stripe_accounts": { "clase": "pago", "politica": "negocio", "migracion": "0467", "motivo": "la cuenta de cobro del negocio (cuenta conectada de Stripe: banco, lo que pide Stripe, la pausa y su motivo): el negocio dueño; el equipo y el sistema; la compra de un cliente lee solo la cuenta, si cobra y si está en pausa por negocio_cuenta_cobro (Seguridad · S-02)" }
   },
   "pendientes": {
     "chat_messages": { "clase": "mensajes", "tanda": 2, "motivo": "el chat cliente-negocio; tanda 2" },
@@ -35,8 +37,7 @@
     "compa_messages": { "clase": "mensajes", "tanda": 2, "motivo": "las conversaciones con El Compa; tanda 2" },
     "admin_messages": { "clase": "mensajes", "tanda": 2, "motivo": "los mensajes del equipo a una persona; tanda 2" },
     "phone_messages": { "clase": "mensajes", "tanda": 2, "motivo": "el registro de SMS (teléfono cifrado); tanda 2" },
-    "payments": { "clase": "pago", "tanda": 2, "motivo": "los cobros (tarjeta, huella de la tarjeta); tanda 2, después de E2" },
-    "stripe_accounts": { "clase": "pago", "tanda": 2, "motivo": "la cuenta de cobros del negocio (banco, últimos 4); tanda 2, después de E2" }
+    "payments": { "clase": "pago", "tanda": 2, "motivo": "los cobros (tarjeta, huella de la tarjeta); tanda 2, después de E2" }
   },
   "fuera": {
     "driver_background_disclosures": "el texto público del aviso FCRA (versionado): no tiene datos de nadie"

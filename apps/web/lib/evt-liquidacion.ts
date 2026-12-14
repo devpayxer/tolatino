@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import type { Staff } from "./admin";
 import { cfgSql, valor } from "./config";
 import { db, tx } from "./db";
+import { ponerAcceso, qAcceso } from "./acceso-db";
 import { esSuNegocio, susNegocios } from "./su-persona";
 import { idioma } from "./idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -67,7 +68,7 @@ export async function liquidar(): Promise<{ pagadas: number; retenidas: number }
   // 2 dic (0266) · «fall»: devoluciones de boletos de la fecha que Stripe dio por fallidas y nadie resolvió (evt_liq_fallidas): el martes espera, retenido
   // con su motivo ('devolucion'), y sale solo al resolverse (devolver otra vez o devuelta por fuera). La base tampoco deja pasar a 'paying' con alguna.
   // Guardián martesMiraFallidas.
-  const L = (await db().query<{ id: string; st: string; hk: string | null; eid: string; biz: string; city: string; acc: boolean; modo: boolean; nuevo: boolean; abiertas: number; fall: number; pend: number; held: number; vivos: number }>(
+  const L = (await qAcceso<{ id: string; st: string; hk: string | null; eid: string; biz: string; city: string; acc: boolean; modo: boolean; nuevo: boolean; abiertas: number; fall: number; pend: number; held: number; vivos: number }>({ sistema: "evt-liquidacion" },
     `select * from (
        select s.id::text, s.id as n, s.pay_on, s.status as st, s.hold_kind as hk, s.event_id::text as eid, s.business_id as biz, s.city_id as city,
               exists (select 1 from stripe_accounts a where a.business_id = s.business_id and a.stripe_account_id is not null and a.payouts_enabled and not a.payouts_paused
@@ -98,6 +99,7 @@ export async function liquidar(): Promise<{ pagadas: number; retenidas: number }
     let ok = false, modo = false;
     try {
       ok = await tx(async (c) => {
+        await ponerAcceso(c, { sistema: "evt-liquidacion" });
         if (s.st === "held") await c.query(`update event_settlements set status = 'pending', hold_kind = null, hold_note = null where id = $1::bigint and status = 'held'`, [s.id]);
         if ((await c.query<{ x: boolean }>(`select exists (select 1 from stripe_accounts a where a.business_id = e.business_id and evt_liq_otro_lado(e.event_date_id, a.stripe_account_id)) as x from event_settlements e where e.id = $1::bigint`, [s.id])).rows[0]?.x) {
           modo = true;

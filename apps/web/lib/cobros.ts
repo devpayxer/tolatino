@@ -34,8 +34,7 @@ export async function comisionDeRegla(c: Q, kind: "ped" | "merc", subtotal: numb
 /* ¿Este negocio cobra con tarjeta ahora? Cuenta de cobro habilitada + interruptor del panel + pasarela disponible. */
 export async function tarjetaDe(negocio: string): Promise<{ on: boolean; cuenta: string | null; modo: ModoPago }> {
   const r = (await db().query<{ acct: string; on: boolean }>(
-    `select a.stripe_account_id as acct, (a.charges_enabled and coalesce(d.pay_card, false)) as on from stripe_accounts a left join delivery_settings d on d.business_id = a.business_id
-      where a.business_id = $1`, [negocio])).rows[0];
+    `select a.cuenta as acct, (a.cobra and coalesce(d.pay_card, false)) as on from negocio_cuenta_cobro($1) a left join delivery_settings d on d.business_id = $1`, [negocio])).rows[0];
   // Una cuenta simulada solo cobra fuera de producción (aunque haya clave de Stripe: 9 dic, modo por cuenta); una real, solo con la clave. `modo`: el de
   // ESA cuenta (el formulario de la tarjeta que la pantalla muestra: el del simulador o el de Stripe).
   if (!r || !pasarela.cuentaUsable(r.acct)) return { on: false, cuenta: null, modo: "apagado" };
@@ -46,7 +45,7 @@ export async function tarjetaDe(negocio: string): Promise<{ on: boolean; cuenta:
    Stripe; una real, a Stripe). Decide qué formulario de tarjeta se muestra y qué tarjetas guardadas sirven. Sin cuenta, el de lo nuevo. */
 export async function modoDeNegocio(negocio: string | null | undefined): Promise<ModoPago> {
   if (!negocio) return pasarela.modo();
-  const a = (await db().query<{ acct: string }>(`select stripe_account_id as acct from stripe_accounts where business_id = $1`, [negocio])).rows[0]?.acct;
+  const a = (await db().query<{ acct: string }>(`select cuenta as acct from negocio_cuenta_cobro($1)`, [negocio])).rows[0]?.acct;
   return a ? pasarela.modoDe(a) : pasarela.modo();
 }
 /* El de una operación (su número: pedido, cita, renta, plan, viaje…): el de la cuenta de su negocio. */
@@ -104,7 +103,7 @@ export async function retenerPedido(x: { negocio: string; cuenta: string; clave:
 const llaveDeVendedor = (idem: string, obo: string | null) => (obo ? `${idem}-a-${obo}` : idem);
 /* 9al-3 · La cuenta de cobro del negocio que puede cobrar ahora (la del vendedor de registro de un pedido con alcohol); null si no tiene o no cobra. */
 async function vendedorDelNegocio(c: Q, negocio: string): Promise<string | null> {
-  const a = (await c.query<{ acct: string }>(`select stripe_account_id as acct from stripe_accounts where business_id = $1 and charges_enabled`, [negocio])).rows[0]?.acct ?? null;
+  const a = (await c.query<{ acct: string }>(`select cuenta as acct from negocio_cuenta_cobro($1) where cobra`, [negocio])).rows[0]?.acct ?? null;
   return pasarela.cuentaUsable(a);
 }
 /* 9al-3 · El vendedor de registro de una operación: el on_behalf_of de su PRIMER cobro (null = To'Latino, lo de siempre). Toda retención posterior del
@@ -1448,7 +1447,7 @@ export async function arrastreDeViajes(negocio: string): Promise<number> {
 export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
   await repararPagos(negocio).catch(() => undefined);
   const [a, s, L, f, viajes, arrastre, dd] = await Promise.all([
-    db().query<{ status: string; bank: string | null; req: string[]; paused: boolean; why: string | null; sim: boolean; acct: string }>(
+    qAcceso<{ status: string; bank: string | null; req: string[]; paused: boolean; why: string | null; sim: boolean; acct: string }>({ negocio },
       `select status, bank_last4 as bank, requirements as req, payouts_paused as paused, paused_reason as why, simulated as sim, stripe_account_id as acct from stripe_accounts where business_id = $1`, [negocio]),
     db().query<{ n: number; cobrado: number; comision: number; servicio: number; devuelto: number; martes: string }>(
       `with c as (select timezone as tz from cities where id = (select city_id from businesses where id = $1)),
@@ -1494,11 +1493,11 @@ export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
 
 /* Lee el estado real de la cuenta en Stripe y lo guarda (al volver de Stripe y desde el webhook). */
 export async function actualizarCuenta(negocio: string) {
-  const acct = (await db().query<{ a: string; on: boolean }>(`select stripe_account_id as a, charges_enabled as on from stripe_accounts where business_id = $1`, [negocio])).rows[0];
+  const acct = (await qAcceso<{ a: string; on: boolean }>({ negocio }, `select stripe_account_id as a, charges_enabled as on from stripe_accounts where business_id = $1`, [negocio])).rows[0];
   if (!acct) return;
   const e = await pasarela.cuentaLeer(acct.a);
   if (!e) return;
-  await db().query(`update stripe_accounts set charges_enabled = $2, payouts_enabled = $3, requirements = $4::jsonb, bank_last4 = coalesce($5, bank_last4),
+  await qAcceso({ negocio }, `update stripe_accounts set charges_enabled = $2, payouts_enabled = $3, requirements = $4::jsonb, bank_last4 = coalesce($5, bank_last4),
                            status = case when $2 and $3 and jsonb_array_length($4::jsonb) = 0 then 'enabled' when $2 or jsonb_array_length($4::jsonb) > 0 then 'restricted' else 'pending' end, updated_at = now()
                      where business_id = $1`, [negocio, e.cargos, e.pagos, JSON.stringify(e.pide.slice(0, 20)), e.banco]);
 }

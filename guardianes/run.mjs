@@ -9844,7 +9844,7 @@ const guardianes = {
     if (!sc || !sc.includes("if (!w || !(await cuentaDe(db(), w.biz))) return;") || !/where id = \$1::bigint and status = 'paused' and account_wait_at is not null`/.test(sc) || !/unaVez: `plan_sigue:\$\{x\.id\}:\$\{w\.desde\}`/.test(sc)
       || /\bavisar\(/.test(sc) || !sc.includes("if (hecho) await avisosPlan(x.id);")
       || !cuerpoFn(pl, "unPlan").includes("await siguePorCuenta(x, hoy);") || !cuerpoFn(pl, "unPlan").includes("await avisosPlan(x.id);")
-      || !/or \(s\.status = 'paused' and s\.account_wait_at is not null and \$2::text <> 'apagado' and exists \(select 1 from stripe_accounts a where a\.business_id = s\.business_id and a\.charges_enabled\s+and case when left\(a\.stripe_account_id, 9\) = 'acct_sim_' then \$2::text in \('simulador', 'ambos'\) else \$2::text in \('stripe', 'ambos'\) end\)\)\s+or \(?s\.notice_owed is not null/.test(pl)
+      || !/or \(s\.status = 'paused' and s\.account_wait_at is not null and \$2::text <> 'apagado' and exists \(select 1 from negocio_cuenta_cobro\(s\.business_id\) a where a\.cobra\s+and case when left\(a\.cuenta, 9\) = 'acct_sim_' then \$2::text in \('simulador', 'ambos'\) else \$2::text in \('stripe', 'ambos'\) end\)\)\s+or \(?s\.notice_owed is not null/.test(pl)
       || !/union select id from plan_subscriptions where notice_owed is not null/.test(pl) || !pl.includes("(await db().query<P>(TOCA_PLAN, [vistos, pasarela.lados()])).rows")
       // 9 dic (modo por cuenta) · cuentaDe y TOCA_PLAN dicen lo mismo con la regla de la pasarela: la cuenta simulada cobra fuera de producción (aunque haya
       // clave), la real con la clave (pasarela.cuentaUsable / pasarela.lados()).
@@ -36922,7 +36922,7 @@ const guardianes = {
       falla(G, CO, 0, "tarjetaDe: la cuenta del negocio cobra si pasarela.cuentaUsable la deja (la simulada fuera de producción aunque haya clave) y su modo es el de ESA cuenta");
     for (const f of codigo.filter((x) => /^apps\/web\/(lib|app)\/.*\.tsx?$/.test(x) && x !== PA)) {
       const t = readFileSync(f, "utf8");
-      if (/startsWith\("acct_sim_"\)\s*(?:===|!==)\s*\(\s*(?:modo|pasarela\.modo\(\))\s*===\s*"simulador"\s*\)/.test(t) || /\(left\([a-z.]*stripe_account_id, 9\) = 'acct_sim_'\) = \(\$\d::text = 'simulador'\)/.test(t))
+      if (/startsWith\("acct_sim_"\)\s*(?:===|!==)\s*\(\s*(?:modo|pasarela\.modo\(\))\s*===\s*"simulador"\s*\)/.test(t) || /\(left\([a-z.]*(?:stripe_account_id|cuenta), 9\) = 'acct_sim_'\) = \(\$\d::text = 'simulador'\)/.test(t))
         falla(G, f, 0, "decide si una cuenta cobra comparando su prefijo con modoPago(): con la clave de prueba en el sandbox apaga los negocios simulados (usa pasarela.cuentaUsable / pasarela.lados())");
       if (/^apps\/web\/app\/\(app\)\/(n\/\[id\]\/[^/]+|[^/]+\/\[num\]|eventos\/pagar\/\[apartado\]|pago\/verificar)\/page\.tsx$/.test(f) && /pasarela\.modo\(\)/.test(t))
         falla(G, f, 0, "la pantalla de pago toma el modo de lo nuevo (pasarela.modo()) en vez del de la cuenta del negocio (modoDeNegocio / modoDeOperacion / tarjetaDe › modo)");
@@ -37246,11 +37246,11 @@ const guardianes = {
     let L = null; try { L = JSON.parse(readFileSync(J, "utf8")); } catch (e) { return falla(G, J, 0, `no se deja leer: ${String(e?.message ?? e).slice(0, 120)}`); }
     const activas = Object.keys(L.activas ?? {}), pend = Object.keys(L.pendientes ?? {}), fuera = Object.keys(L.fuera ?? {});
     for (const t of ["driver_documents", "driver_background_checks", "driver_background_consents", "driver_background_events", "op_private"]) if (!activas.includes(t)) falla(G, J, 0, `${t} sale de «activas»: la tanda 1 de BM no se afloja`);
-    // Seguridad · S-02 · la tanda 2 tampoco se afloja: mensajes entre vecinos y seguro (0455), tarjetas y cuentas de pago (0466).
-    for (const t of ["user_insurances", "dm_threads", "dm_messages", "payment_methods", "driver_stripe_accounts", "member_payout_accounts"]) if (!activas.includes(t)) falla(G, J, 0, `${t} sale de «activas»: la tanda 2 (Seguridad · S-02) no se afloja`);
+    // Seguridad · S-02 · la tanda 2 tampoco se afloja: mensajes entre vecinos y seguro (0455), tarjetas y cuentas de pago (0466), la cuenta de cobro del negocio (0467).
+    for (const t of ["user_insurances", "dm_threads", "dm_messages", "payment_methods", "driver_stripe_accounts", "member_payout_accounts", "stripe_accounts"]) if (!activas.includes(t)) falla(G, J, 0, `${t} sale de «activas»: la tanda 2 (Seguridad · S-02) no se afloja`);
     const vistas = new Set();
     for (const t of [...activas, ...pend, ...fuera]) { if (!/^[a-z_][a-z0-9_]*$/.test(t)) falla(G, J, 0, `«${t}» no es un nombre de tabla`); if (vistas.has(t)) falla(G, J, 0, `${t} está en dos listas`); vistas.add(t); }
-    for (const t of activas) { const x = L.activas[t]; if (!x?.motivo || !["persona", "operacion", "sistema", "conversacion", "conversacion_mensaje", "silla"].includes(x?.politica)) falla(G, J, 0, `${t}: cada activa lleva su motivo y su política (persona, operacion, sistema, conversacion, conversacion_mensaje o silla)`); }
+    for (const t of activas) { const x = L.activas[t]; if (!x?.motivo || !["persona", "operacion", "sistema", "conversacion", "conversacion_mensaje", "silla", "negocio"].includes(x?.politica)) falla(G, J, 0, `${t}: cada activa lleva su motivo y su política (persona, operacion, sistema, conversacion, conversacion_mensaje, silla o negocio)`); }
     for (const t of pend) { const x = L.pendientes[t]; if (!x?.motivo || !Number.isInteger(x?.tanda) || x.tanda < 2) falla(G, J, 0, `${t}: cada pendiente lleva su tanda (2 o más) y su motivo`); }
     for (const t of fuera) if (typeof L.fuera[t] !== "string" || L.fuera[t].length < 10) falla(G, J, 0, `${t}: lo que queda fuera lleva su motivo`);
     if (!existsSync(M1)) falla(G, M1, 0, "falta la migración de RLS de la tanda 1");
@@ -37264,6 +37264,8 @@ const guardianes = {
       conversacion: /^\(acceso_ve_todo\(\) or coalesce\(acceso_usuario\(\) in \(a_user_id, b_user_id\), false\)\)$/,
       conversacion_mensaje: /^\(acceso_ve_todo\(\) or exists \(select 1 from dm_threads t where t\.id = dm_messages\.thread_id and coalesce\(acceso_usuario\(\) in \(t\.a_user_id, t\.b_user_id\), false\)\)\)$/,
       // Seguridad · S-02 · la cuenta de cobro de una silla: la persona de la silla; su negocio, solo al leer. Comparaciones cerradas.
+      // Seguridad · S-02 · la cuenta de cobro del negocio (0467): el negocio que declara, lo suyo; comparación cerrada; lee y escribe igual.
+      negocio: /^\(acceso_ve_todo\(\) or coalesce\(business_id = acceso_negocio\(\), false\)\)$/,
       silla: /^\(acceso_ve_todo\(\) or coalesce\(business_id = acceso_negocio\(\), false\) or exists \(select 1 from business_members m where m\.id = member_payout_accounts\.member_id and coalesce\(m\.user_id = acceso_usuario\(\), false\)\)\)$/ };
     const CHK = { silla: /^\(acceso_ve_todo\(\) or exists \(select 1 from business_members m where m\.id = member_payout_accounts\.member_id and coalesce\(m\.user_id = acceso_usuario\(\), false\)\)\)$/,
       conversacion_mensaje: /^\(acceso_ve_todo\(\) or \(coalesce\(sender_user_id = acceso_usuario\(\), false\) and exists \(select 1 from dm_threads t where t\.id = dm_messages\.thread_id and coalesce\(acceso_usuario\(\) in \(t\.a_user_id, t\.b_user_id\), false\)\)\)\)$/ };
@@ -37394,12 +37396,15 @@ const guardianes = {
     }
     // (4d) Seguridad · S-02 · Lo que el panel, los avisos, los cobros y la reserva saben sin ver la fila (0466) responde SOLO eso: marca y últimos 4
     // (tarjeta_resumen), sí o no (tarjeta_viva) y la cuenta de una silla con cobros activos (silla_cuenta_cobro). Ni la huella, ni el banco, ni de quién es.
+    // Y la compra de un cliente (0467): de la cuenta de cobro del negocio, solo la cuenta, si cobra y si está en pausa (negocio_cuenta_cobro); ni el banco,
+    // ni lo que pide Stripe, ni el motivo de la pausa ni quién la puso.
     {
       const sinC = (c) => c.replace(/--[^\n]*/g, " ").replace(/\s+/g, " ").trim();
       const angosta = [
         ["tarjeta_resumen", "select m.brand, m.last4, m.status = 'active' from payment_methods m where m.stripe_pm_id = p_pm"],
         ["tarjeta_viva", "select coalesce(exists (select 1 from payment_methods m where m.user_id = p_usuario and m.stripe_pm_id = p_pm and m.status = 'active'), false)"],
         ["silla_cuenta_cobro", "select mp.stripe_account_id from member_payout_accounts mp where mp.member_id = p_miembro and mp.charges_enabled"],
+        ["negocio_cuenta_cobro", "select a.stripe_account_id, a.charges_enabled, a.payouts_paused from stripe_accounts a where a.business_id = p_negocio"],
       ];
       for (const [n, cuerpo] of angosta) {
         const re = new RegExp(`create or replace function ${n}\\(([^)]*)\\)([^$]*)\\$\\$([\\s\\S]*?)\\$\\$;`, "g");

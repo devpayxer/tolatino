@@ -53,7 +53,7 @@ const mesSiguiente = (s: string, dia: number) => { const d = s2d(s); return d2s(
 const hoyDe = async (c: Q, city: string) => (await c.query<{ h: string }>(`select (now() at time zone timezone)::date::text as h from cities where id = $1`, [city])).rows[0]!.h;
 
 async function cuentaDe(c: Q, negocio: string): Promise<string | null> {
-  const a = (await c.query<{ acct: string }>(`select stripe_account_id as acct from stripe_accounts where business_id = $1 and charges_enabled`, [negocio])).rows[0]?.acct ?? null;
+  const a = (await c.query<{ acct: string }>(`select cuenta as acct from negocio_cuenta_cobro($1) where cobra`, [negocio])).rows[0]?.acct ?? null;
   return pasarela.cuentaUsable(a); // 9 dic (modo por cuenta) · la simulada fuera de producción aunque haya clave; la real, con la clave
 }
 
@@ -182,8 +182,8 @@ const TOCA_PLAN = `with h as (select max((now() at time zone timezone)::date) as
   select s.id::text, o.number as numero, s.city_id as city from plan_subscriptions s join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id
    where s.id = any(array(select id from plan_subscriptions, h where status = 'paused' and paused_until <= h.tope
                   union select w.id from plan_subscriptions w where w.status = 'paused' and w.account_wait_at is not null and $2::text <> 'apagado'
-                                                              and exists (select 1 from stripe_accounts a where a.business_id = w.business_id and a.charges_enabled
-                                                                                                          and case when left(a.stripe_account_id, 9) = 'acct_sim_' then $2::text in ('simulador', 'ambos') else $2::text in ('stripe', 'ambos') end)
+                                                              and exists (select 1 from negocio_cuenta_cobro(w.business_id) a where a.cobra
+                                                                                                          and case when left(a.cuenta, 9) = 'acct_sim_' then $2::text in ('simulador', 'ambos') else $2::text in ('stripe', 'ambos') end)
                   union select id from plan_subscriptions where notice_owed is not null and (notice_next_at is null or notice_next_at <= now())
                   union select id from plan_subscriptions, h where status = 'active' and next_visit_on < h.tope
                   union select id from plan_subscriptions, h where status = 'active' and next_charge_on <= h.tope
@@ -191,8 +191,8 @@ const TOCA_PLAN = `with h as (select max((now() at time zone timezone)::date) as
                   union select id from plan_subscriptions where status = 'active' and updated_at > now() - interval '1 day'))
      and s.status <> 'cancelled' and not (s.id = any($1::bigint[]))
      and ((s.status = 'paused' and s.paused_until <= (now() at time zone ci.timezone)::date)
-       or (s.status = 'paused' and s.account_wait_at is not null and $2::text <> 'apagado' and exists (select 1 from stripe_accounts a where a.business_id = s.business_id and a.charges_enabled
-                                                                                                          and case when left(a.stripe_account_id, 9) = 'acct_sim_' then $2::text in ('simulador', 'ambos') else $2::text in ('stripe', 'ambos') end))
+       or (s.status = 'paused' and s.account_wait_at is not null and $2::text <> 'apagado' and exists (select 1 from negocio_cuenta_cobro(s.business_id) a where a.cobra
+                                                                                                          and case when left(a.cuenta, 9) = 'acct_sim_' then $2::text in ('simulador', 'ambos') else $2::text in ('stripe', 'ambos') end))
        or (s.notice_owed is not null and (s.notice_next_at is null or s.notice_next_at <= now()))
        or (s.status = 'active' and s.next_visit_on < (now() at time zone ci.timezone)::date)
        or (((s.status = 'active' and s.next_charge_on <= (now() at time zone ci.timezone)::date and (s.retry_on is null or s.retry_on <= (now() at time zone ci.timezone)::date))

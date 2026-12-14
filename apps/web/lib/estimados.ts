@@ -27,7 +27,7 @@ const ev = (c: Q, op: string, kind: string, actor: "user" | "member" | "system",
 /* ¿A qué cuenta va el dinero de la cita? La cuenta de cobro del negocio con cargos habilitados (como el depósito de
    citas.ts: una simulada solo en el sandbox; una real, solo con la clave de Stripe). Sin cuenta, todo se paga en el local. */
 async function tarjetaDe(negocio: string): Promise<{ on: boolean; cuenta: string | null }> {
-  const a = (await db().query<{ acct: string }>(`select stripe_account_id as acct from stripe_accounts where business_id = $1 and charges_enabled`, [negocio])).rows[0]?.acct ?? null;
+  const a = (await db().query<{ acct: string }>(`select cuenta as acct from negocio_cuenta_cobro($1) where cobra`, [negocio])).rows[0]?.acct ?? null;
   const ok = !!pasarela.cuentaUsable(a); // 9 dic (modo por cuenta)
   return { on: ok, cuenta: ok ? a : null };
 }
