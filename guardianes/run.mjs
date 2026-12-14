@@ -13863,7 +13863,8 @@ const guardianes = {
         falla(G, D, 0, "el certificado de origen solo se instala si es vigente y de la llave de ESTE servidor (si no, el 443 se cae en strict)");
       if (!/\[ -s "\$ORIGEN_CERT_PEM" \] && \[ "\$\(openssl x509 -in "\$ORIGEN_CERT_PEM" -noout -pubkey[^\n]*\)" = "\$pub_llave" \]; then\n\s*printf 'listen 443 ssl/.test(fn) || !/: > "\$n\/tolatino-ssl\.conf"/.test(fn))
         falla(G, D, 0, "el 443 se enciende solo con el certificado de esta llave; sin él, tolatino-ssl.conf vacío (solo el 80)");
-      if (!/set_real_ip_from[\s\S]*real_ip_header CF-Connecting-IP;/.test(fn) || !/infra\/comun\/cloudflare-rangos\.txt/.test(fn)) falla(G, D, 0, "la IP real del vecino solo desde los rangos de Cloudflare del repo");
+      // La línea que escribe set_real_ip_from lee ELLA MISMA los rangos del repo (S-13 usa el archivo también para el filtro: que aparezca en otro sitio no basta).
+      if (!/set_real_ip_from[\s\S]*real_ip_header CF-Connecting-IP;/.test(fn) || !/"\$REPO\/infra\/comun\/cloudflare-rangos\.txt" \| sed 's\/\^\/set_real_ip_from /.test(fn)) falla(G, D, 0, "la IP real del vecino solo desde los rangos de Cloudflare del repo");
     }
     const iO = d.indexOf("\norigen_https || aviso "), iN = d.indexOf("\nif nginx -t; then\n");
     if (iO < 0 || iN < 0 || iO > iN) falla(G, D, 0, "origen_https se llama (con «|| aviso») antes de «nginx -t»: un fallo nunca corta el despliegue");
