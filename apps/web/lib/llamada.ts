@@ -275,7 +275,8 @@ export async function recibirEventoVoz(cuerpo: Buffer, firma: string | null, hor
       ok = false; motivo = "error";
     }
     if (!ok) {
-      try { await db().query(`select llamada_evento($1::bigint, 'fallo', null, $2)`, [id, motivo]); } catch { /* sin base: el barrido la cierra (sin_aviso) */ }
+      // Seguridad · S-11 · Anotar la fallida con un reintento antes de rechazar: si se perdiera, quedaría puenteando y el barrido la cobraría al tope.
+      try { await db().query(`select llamada_evento($1::bigint, 'fallo', null, $2)`, [id, motivo]); } catch { try { await db().query(`select llamada_evento($1::bigint, 'fallo', null, $2)`, [id, motivo]); } catch { /* sin base dos veces: el barrido la cierra (sin_aviso) */ } }
       await V.comando(e.llamada, { accion: "reject" }, `tl-${id}-reject`);
     }
   } else if (hacer.rechazar) await V.comando(e.llamada, { accion: "reject" }, `tl-${e.id}-reject`);

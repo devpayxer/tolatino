@@ -9217,7 +9217,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases)$/; // drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu)$/; // destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -35116,8 +35116,9 @@ const guardianes = {
     if (!/const de = numeroSms\(\);\n\s+if \(!de \|\| /.test(cv) || !/to: o\.a, from: de, /.test(cv) || (cv.match(/\bfrom:/g) ?? []).length !== 1) falla(G, CP, 0, "cuerpoVoz: el puente muestra SIEMPRE el número de To'Latino (from = numeroSms), o no sale");
     for (const fn of ["pedirLlamada", "pedirLlamadaDesdeLink"]) if (!/if \(!prov \|\| !numero\) return no\(/.test(cuerpoFn(l, fn))) falla(G, L, 0, `${fn}: sin proveedor de voz, no hay llamada (y nunca otro número)`);
     if (!/if \(!V\.proveedorVoz\(\) \|\|/.test(cuerpoFn(l, "llamadaDisponible"))) falla(G, L, 0, "llamadaDisponible: sin proveedor de voz, sin botón");
-    if (!/if \(!ok\) \{\n\s+try \{ await db\(\)\.query\(`select llamada_evento\(\$1::bigint, 'fallo', null, \$2\)`, \[id, motivo\]\); \} catch \{[^}]*\}\n\s+await V\.comando\(e\.llamada, \{ accion: "reject" \}/.test(l))
-      falla(G, L, 0, "si el puente no sale, la llamada se da por fallida (con su motivo) y se rechaza sin contestar (nunca a otro número)");
+    // 14 dic (Seguridad · S-11) · La fallida se anota con un reintento antes de rechazar (perdida, quedaría puenteando y se cobraría al tope).
+    if (!/if \(!ok\) \{\n(?:\s*\/\/[^\n]*\n)*\s+try \{ await db\(\)\.query\(`select llamada_evento\(\$1::bigint, 'fallo', null, \$2\)`, \[id, motivo\]\); \} catch \{ try \{ await db\(\)\.query\(`select llamada_evento\(\$1::bigint, 'fallo', null, \$2\)`, \[id, motivo\]\); \} catch \{[^}]*\} \}\n\s+await V\.comando\(e\.llamada, \{ accion: "reject" \}/.test(l))
+      falla(G, L, 0, "si el puente no sale, la llamada se da por fallida (con su motivo y un reintento) y se rechaza sin contestar (nunca a otro número)");
     // Revisión 4 dic · Después de confirmar la transacción, abrir el número o mandar el puente puede fallar: try/catch, y entonces fallida y rechazada.
     if (!/let ok = false, motivo = "sin_puente";\n\s+try \{\n\s+const d = await numeroParaPuentear\(id\);[\s\S]*?\} catch \{\n\s+ok = false; motivo = "error";\n\s+\}\n\s+if \(!ok\) \{/.test(cuerpoFn(l, "recibirEventoVoz")))
       falla(G, L, 0, "recibirEventoVoz: abrir el número y mandar el puente van en try/catch (si algo lanza: fallida y rechazada, nunca colgada a medias)");
@@ -35191,30 +35192,96 @@ const guardianes = {
   /* 4 dic (9w-6, revisión) · llamadaSoloEEUU: el puente marca SOLO a un número de EE. UU. continental, por LISTA BLANCA de códigos de área (los 48 estados y
      DC): nunca el Caribe ni los territorios (809, 829, 849, 876, 787, 939…), Alaska o Hawái, Canadá, los gratuitos, los de tarifa especial (900, 976) ni los
      no geográficos. Si no pasa, no se puentea y la llamada queda fallida con su motivo («destino»). Telnyx, además, con su perfil de salida solo EE. UU.
-     (LAUNCH › 9w-12). Al revés: alrevesLlamada. */
+     (LAUNCH › 9w-12). Al revés: alrevesLlamada.
+     14 dic (Seguridad · S-11) · Se endurece: (a) la lista de lib/destino-eeuu.ts tiene que ser IGUAL a la de aquí (EEUU: ni uno de más ni uno de menos;
+     una superposición nueva de la NANPA se agrega en los dos lados), y la de aquí no cruza la de fuera (FUERA, con Canadá 257/387/460 y los no geográficos
+     5XX/6XX); (b) la orden de puentear vuelve a mirar la lista justo antes de salir (voz-proveedor.ts › comando y canales-proveedor.ts › cuerpoVoz),
+     y el ÚNICO puente que se arma en apps/ es el de recibirEventoVoz con el número que dio numeroParaPuentear. Al revés: alrevesS11. */
   llamadaSoloEEUU() {
-    const G = "llamadaSoloEEUU", PU = "apps/web/lib/llamada-puente.ts", L = "apps/web/lib/llamada.ts";
-    for (const f of [PU, L]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
-    const pu = readFileSync(PU, "utf8");
-    const bloque = (/const AREAS_EEUU = new Set\(\(([\s\S]*?)\)\.split\(" "\)\);/.exec(pu) ?? [])[1];
-    if (bloque === undefined) return falla(G, PU, 0, "falta la lista blanca AREAS_EEUU (los códigos de área de EE. UU. continental)");
+    const G = "llamadaSoloEEUU", DE = "apps/web/lib/destino-eeuu.ts", PU = "apps/web/lib/llamada-puente.ts", L = "apps/web/lib/llamada.ts", V = "apps/web/lib/voz-proveedor.ts", CP = "apps/web/lib/compa/canales-proveedor.ts";
+    for (const f of [DE, PU, L, V, CP]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const de = readFileSync(DE, "utf8");
+    const bloque = (/const AREAS_EEUU = new Set\(\(([\s\S]*?)\)\.split\(" "\)\);/.exec(de) ?? [])[1];
+    if (bloque === undefined) return falla(G, DE, 0, "falta la lista blanca AREAS_EEUU (los códigos de área de EE. UU. continental)");
     const lista = bloque.replace(/\/\*[\s\S]*?\*\//g, "").replace(/["+\s]+/g, " ").trim().split(" ").filter(Boolean);
+    // La lista entera de EE. UU. continental (los 48 estados y DC), de la NANPA al 14 dic (con 621 TX, 729 TN y 465 NY).
+    const EEUU = new Set(("201 202 203 205 206 207 208 209 210 212 213 214 215 216 217 218 219 220 223 224 225 227 228 229 231 234 235 239 240 248 251 252 253 254 256 260 262 267 269 270 " +
+      "272 274 276 279 281 283 301 302 303 304 305 307 308 309 310 312 313 314 315 316 317 318 319 320 321 323 324 325 326 327 329 330 331 332 334 336 337 339 341 346 " +
+      "347 350 351 352 353 357 360 361 363 364 369 380 385 386 401 402 404 405 406 407 408 409 410 412 413 414 415 417 419 423 424 425 430 432 434 435 436 440 442 443 " +
+      "445 447 448 457 458 463 464 465 469 470 471 472 475 478 479 480 483 484 501 502 503 504 505 507 508 509 510 512 513 515 516 517 518 520 530 531 534 539 540 541 " +
+      "551 557 559 561 562 563 564 567 570 571 572 573 574 575 580 582 585 586 601 602 603 605 606 607 608 609 610 612 614 615 616 617 618 619 620 621 623 624 626 628 " +
+      "629 630 631 636 640 641 645 646 650 651 656 657 659 660 661 662 667 669 678 679 680 681 682 686 689 701 702 703 704 706 707 708 712 713 714 715 716 717 718 719 " +
+      "720 724 725 726 727 728 729 730 731 732 734 737 738 740 743 747 748 754 757 760 762 763 765 769 770 771 772 773 774 775 779 781 785 786 801 802 803 804 805 806 " +
+      "810 812 813 814 815 816 817 818 820 821 826 828 830 831 832 835 837 838 839 840 843 845 847 848 850 854 856 857 858 859 860 861 862 863 864 865 870 872 878 901 " +
+      "903 904 906 908 909 910 912 913 914 915 916 917 918 919 920 924 925 928 929 930 931 934 936 937 938 940 941 943 945 947 948 949 951 952 954 956 959 970 971 972 " +
+      "973 975 978 979 980 983 984 985 986 989").split(" "));
     const FUERA = new Set(("242 246 264 268 284 340 345 441 473 649 658 664 670 671 684 721 758 767 784 787 809 829 849 868 869 876 939 " +   // el Caribe y los territorios
       "808 907 " +   // Hawái y Alaska
       "800 833 844 855 866 877 888 880 881 882 883 884 885 886 887 889 822 " +   // gratuitos
-      "900 976 500 521 522 523 524 525 526 527 528 529 533 544 566 577 588 600 622 700 710 456 555 211 311 411 511 611 711 811 911 " +   // tarifa especial, no geográficos y N11
-      "204 226 236 249 250 263 289 306 343 354 365 367 368 382 403 416 418 428 431 437 438 450 468 474 506 514 519 548 579 581 584 587 604 613 639 647 672 683 705 709 742 753 778 780 782 807 819 825 867 873 879 902 905 942").split(" "));   // Canadá
+      "900 976 500 521 522 523 524 525 526 527 528 529 533 544 566 577 588 600 622 633 644 655 677 688 700 710 456 555 211 311 411 511 611 711 811 911 " +   // tarifa especial, no geográficos y N11
+      "204 226 236 249 250 257 263 289 306 343 354 365 367 368 382 387 403 416 418 428 431 437 438 450 460 468 474 506 514 519 548 579 581 584 587 604 613 639 647 672 683 705 709 742 753 778 780 782 807 819 825 867 873 879 902 905 942").split(" "));   // Canadá
+    for (const x of EEUU) if (FUERA.has(x)) falla(G, "guardianes/run.mjs", 0, `llamadaSoloEEUU: ${x} está en EEUU y en FUERA`);
     for (const x of lista) {
-      if (!/^[2-9]\d{2}$/.test(x)) falla(G, PU, 0, `AREAS_EEUU: «${x}» no es un código de área`);
-      else if (FUERA.has(x)) falla(G, PU, 0, `AREAS_EEUU: ${x} no es de EE. UU. continental (Caribe, territorios, Alaska, Hawái, Canadá, gratuito o de tarifa especial)`);
+      if (!/^[2-9]\d{2}$/.test(x)) falla(G, DE, 0, `AREAS_EEUU: «${x}» no es un código de área`);
+      else if (FUERA.has(x)) falla(G, DE, 0, `AREAS_EEUU: ${x} no es de EE. UU. continental (Caribe, territorios, Alaska, Hawái, Canadá, gratuito o de tarifa especial)`);
+      else if (!EEUU.has(x)) falla(G, DE, 0, `AREAS_EEUU: ${x} no está en la lista blanca del guardián (si es una superposición nueva de la NANPA, se agrega en los dos lados)`);
     }
-    if (new Set(lista).size < 300 || !["570", "484", "610", "272", "215"].every((x) => lista.includes(x))) falla(G, PU, 0, `AREAS_EEUU: la lista entera de EE. UU. continental (${new Set(lista).size} códigos; con los de las ciudades: 570, 484, 610, 272, 215)`);
+    const sobra = new Set(lista), faltan = [...EEUU].filter((x) => !sobra.has(x));
+    if (faltan.length || lista.length !== sobra.size) falla(G, DE, 0, `AREAS_EEUU: la lista entera, sin repetidos (faltan: ${faltan.join(" ") || "ninguno"}; ${lista.length - sobra.size} repetidos)`);
+    const d = sinComent(DE);
+    if (!/const m = \/\^\\\+1\(\[2-9\]\\d\{2\}\)\(\[2-9\]\\d\{6\}\)\$\/\.exec\(String\(t \?\? ""\)\);\n\s+return !!m && AREAS_EEUU\.has\(m\[1\]!\);/.test(cuerpoFn(d, "destinoEEUU")))
+      falla(G, DE, 0, "destinoEEUU: +1, un código de la lista blanca y un número local de la NANPA");
+    if (/\bimport\b/.test(d.replace(/^import "server-only";$/m, ""))) falla(G, DE, 0, "destino-eeuu.ts no importa nada (la usan la voz, el SMS y el puente)");
     const p = sinComent(PU);
-    if (!/const m = \/\^\\\+1\(\[2-9\]\\d\{2\}\)\(\[2-9\]\\d\{6\}\)\$\/\.exec\(String\(t \?\? ""\)\);\n\s+return !!m && AREAS_EEUU\.has\(m\[1\]!\);/.test(cuerpoFn(p, "destinoEEUU")))
-      falla(G, PU, 0, "destinoEEUU: +1, un código de la lista blanca y un número local de la NANPA");
+    if (!/^import \{ destinoEEUU \} from "\.\/destino-eeuu";$/m.test(p) || /AREAS_EEUU|new Set\(/.test(p)) falla(G, PU, 0, "llamada-puente.ts usa la lista de destino-eeuu.ts (sin otra suya)");
     if (!/return destinoEEUU\(t\) \? \{ a: t \} : \{ motivo: "destino" \};/.test(cuerpoFn(p, "numeroParaPuentear")) || (p.match(/\{ a: t \}/g) ?? []).length !== 1)
       falla(G, PU, 0, "numeroParaPuentear: solo un destino de EE. UU. continental sale; si no, el motivo «destino»");
-    if (!/\} else motivo = d\.motivo;/.test(cuerpoFn(sinComent(L), "recibirEventoVoz"))) falla(G, L, 0, "recibirEventoVoz: el destino que no pasa queda como motivo de la llamada fallida");
+    const re = cuerpoFn(sinComent(L), "recibirEventoVoz");
+    if (!/\} else motivo = d\.motivo;/.test(re)) falla(G, L, 0, "recibirEventoVoz: el destino que no pasa queda como motivo de la llamada fallida");
+    if (!/const d = await numeroParaPuentear\(id\);\n\s+if \("a" in d\) \{/.test(re) || !/ok = await V\.comando\(e\.llamada, \{ accion: "transfer", a: d\.a, limiteSeg: /.test(re))
+      falla(G, L, 0, "recibirEventoVoz: el puente va al número que dio numeroParaPuentear (d.a), y a ningún otro");
+    // (b) La orden de puentear vuelve a mirar la lista, en el simulador y con Telnyx.
+    const v = sinComent(V), cp = sinComent(CP);
+    if (!/^import \{ destinoEEUU \} from "\.\/destino-eeuu";$/m.test(v) || !/\n\s+if \(o\.accion === "transfer" && !destinoEEUU\(o\.a\)\) return false;\n/.test(cuerpoFn(v, "comando")))
+      falla(G, V, 0, "comando: el puente solo sale a un número de la lista blanca (destinoEEUU), vuelto a mirar antes de mandarlo");
+    if (!/^import \{ destinoEEUU \} from "\.\.\/destino-eeuu";$/m.test(cp) || !/const de = numeroSms\(\);\n\s+if \(!de \|\| !destinoEEUU\(o\.a\)\) return null;/.test(cuerpoFn(cp, "cuerpoVoz")))
+      falla(G, CP, 0, "cuerpoVoz: el puente a Telnyx solo con un número de la lista blanca (destinoEEUU)");
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
+      const n = (sinComent(f).match(/accion: "transfer"/g) ?? []).length;
+      if (f === L ? n !== 1 : f !== V && f !== CP && n > 0) falla(G, f, 0, "una orden de puentear fuera de recibirEventoVoz (solo ella arma el puente, con el número que dio numeroParaPuentear)");
+    }
+  },
+
+  /* 14 dic (Seguridad · S-11) · llamadaPresupuestoGlobal: el mensaje corto a quien marca sin «Llamar» tiene un presupuesto de TODA la plataforma (por
+     hora, por día y su parte del tope del mes, en Configuración, con techo), contado en la base con el candado del tope sobre las contestadas (índice
+     parcial): con muchos teléfonos distintos, el tope del mes sigue entero para las llamadas y «Llamar» sigue vivo en cada ciudad. Fuera del presupuesto no se contesta («presupuesto»: no
+     gasta). Y el barrido no deja lo reservado en costo 0: la puenteada sin aviso queda hecha con los minutos del tope. Al revés: alrevesS11. */
+  llamadaPresupuestoGlobal() {
+    const G = "llamadaPresupuestoGlobal", MIG = "packages/db/migrations";
+    const si = ultimaFn("llamada_sin_intento").replace(/--.*$/gm, "");
+    const iCand = si.indexOf("perform pg_advisory_xact_lock(hashtext('llamada:tope'));"), iMot = si.indexOf("motivo := case");
+    if (iCand < 0 || iMot < 0 || iCand > iMot) falla(G, MIG, 0, "llamada_sin_intento: decide con el candado del tope tomado (dos llamadas a la vez no leen la misma cuenta)");
+    if (!/when n >= coalesce\(cfg_int\('llamada_sin_intento_dia'\), \d+\) then 'repite'\n\s+when not llamada_aviso_en_presupuesto\(\) then 'presupuesto'\n\s+else 'contestada' end;/.test(si))
+      falla(G, MIG, 0, "llamada_sin_intento: fuera del presupuesto de toda la plataforma no se contesta («presupuesto»), antes de «contestada»");
+    const pr = ultimaFn("llamada_aviso_en_presupuesto").replace(/--.*$/gm, "");
+    for (const [re, m] of [[/x\.hora < coalesce\(cfg_int\('llamada_sin_intento_hora_total'\), \d+\)/, "por hora"], [/x\.dia < coalesce\(cfg_int\('llamada_sin_intento_dia_total'\), \d+\)/, "por día"],
+      [/llamada_aviso_mes_cents\(\) \* 100 < coalesce\(cfg_int\('llamada_tope_mes_cents'\), \d+\)::bigint \* coalesce\(cfg_int\('llamada_sin_intento_parte_mes'\), \d+\)/, "su parte del tope del mes"],
+      [/count\(\*\) filter \(where u\.created_at > now\(\) - interval '1 hour'\) as hora, count\(\*\) as dia\s+from masked_call_unknowns u where u\.outcome = 'contestada' and u\.created_at > now\(\) - interval '1 day'/, "contado sobre las contestadas de toda la plataforma (sin filtro de teléfono ni ciudad)"]])
+      if (!re.test(pr)) falla(G, MIG, 0, `llamada_aviso_en_presupuesto: ${m}`);
+    if (!/coalesce\(\(select c\.unknown_calls from masked_call_costs c where c\.month = llamada_mes\(now\(\)\)\), 0\)::bigint\s+\* ceil\(coalesce\(cfg_int\('llamada_costo_min_mils'\), 10\) \/ 20\.0\)::bigint/.test(ultimaFn("llamada_aviso_mes_cents")))
+      falla(G, MIG, 0, "llamada_aviso_mes_cents: las contestadas del mes por su costo (el mismo que suma llamada_sin_intento)");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    for (const [k, techo] of [["llamada_sin_intento_hora_total", 500], ["llamada_sin_intento_dia_total", 5000], ["llamada_sin_intento_parte_mes", 50]]) {
+      const m = new RegExp(`\\('${k}', 0, (\\d+), (\\d+),`).exec(todo);
+      if (!m || Number(m[1]) > techo || Number(m[2]) > Number(m[1])) falla(G, MIG, 0, `Configuración › ${k}: con su techo (${techo} como mucho)`);
+    }
+    if (!/create index if not exists masked_call_unknowns_contestadas on masked_call_unknowns \(created_at\) where outcome = 'contestada';/.test(todo)) falla(G, MIG, 0, "falta el índice de las contestadas (el presupuesto las cuenta en cada llamada)");
+    if (!/check \(outcome in \('contestada', 'tope_mes', 'apagada', 'repite', 'sin_huella', 'presupuesto'\)\) not valid;/.test(todo)) falla(G, MIG, 0, "masked_call_unknowns: el motivo «presupuesto»");
+    const ba = ultimaFn("llamada_barrido").replace(/--.*$/gm, "");
+    if (/status = 'bridging'[^;]*status = 'failed'/.test(ba) || !/from masked_calls where status = 'bridging' and claimed_at < now\(\) - interval '10 minutes'/.test(ba)
+        || !/claimed_at < now\(\) - interval '10 minutes' order by claimed_at limit lim for update skip locked\) x;\n\s+update masked_calls m set status = 'connected' where m\.id = any\(ids\);/.test(ba)
+        || !/update masked_calls m set status = 'completed', duration_sec = coalesce\(cfg_int\('llamada_max_min'\), 10\) \* 60, end_reason = 'sin_aviso'\s+where m\.id = any\(ids\)/.test(ba))
+      falla(G, MIG, 0, "llamada_barrido: la puenteada sin aviso queda hecha con los minutos del tope (nunca con costo 0)");
   },
 
   /* 5 dic (9w-12i2) · mandaoSinRepartidorSalidas: «Nadie lo tomó» tiene salida para quien lo pidió («Intentar de nuevo», «Programarlo»), con dinero:
