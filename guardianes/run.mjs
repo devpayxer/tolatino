@@ -46,6 +46,9 @@ if (!solo || solo === "reusoDeCorrida") { try { REUSO = await import("../scripts
 // 5 dic (decisión BF, punto 5) · El reuso del build de la web con la misma huella, para reusoDelBuild (si no carga, el guardián lo dice).
 let REUSO_BUILD = null;
 if (!solo || solo === "reusoDelBuild") { try { REUSO_BUILD = await import("../scripts/ci/reuso-build.mjs"); } catch (e) { REUSO_BUILD = { error: String(e?.message ?? e) }; } }
+// Seguridad · S-01 · El lector de las consultas de Analítica, para lecturaSoloAnalitica (si no carga, el guardián lo dice; no tumba a los demás).
+let LECTURA = null;
+if (!solo || solo === "lecturaSoloAnalitica") { try { LECTURA = await import("../packages/db/lectura.mjs"); } catch (e) { LECTURA = { error: String(e?.message ?? e) }; } }
 // 22 nov · La batería de El Compa (scripts/compa/bateria), para bateriaCompaFija (si no carga, el guardián lo dice; no tumba a los demás).
 import { spawnSync as lanzar } from "node:child_process";
 import { tmpdir as carpetaTemporal } from "node:os";
@@ -37328,6 +37331,101 @@ const guardianes = {
     const s = sinSh(S);
     if (!/tiene DATABASE_URL_APP \|\| \{[^\n]*exit 1; \}/.test(s)) falla(G, S, 0, "servir.sh se detiene sin DATABASE_URL_APP (nunca arranca el servidor como dueño de la base)");
     if (!/\nVARS=\(PORT=\$PUERTO DATABASE_URL="\$APP_URL" /.test(s) || !/\nAPP_URL="\$\(sed -n 's\/\^DATABASE_URL_APP=\/\/p' "\$SEC" \| tail -1\)"\n/.test(s)) falla(G, S, 0, "el servidor de las pruebas arranca con DATABASE_URL = DATABASE_URL_APP (tolatino_app), como el sandbox");
+  },
+
+  /* Seguridad · S-01 · lecturaSoloAnalitica: el rol de Analítica (tolatino_lectura: Super Admin › Analítica, los reportes programados y el reporte
+     diario, por dbAnalisis(); en producción, la réplica) lee SOLO lo que leen sus consultas. La lista es packages/db/lectura.json (con su motivo).
+     (1) Cada consulta por dbAnalisis() se deja leer (directa, o por un ayudante como conCobros con «(q) => q.query(`…`)»; un dbAnalisis() de otra forma
+     falla); packages/db/lectura.mjs saca las tablas y vistas que nombra (también las de los trozos de SQL que arma y las de las funciones de la base que
+     llama y corren como quien llama; una vista security_invoker pide sus tablas) y la lista es exactamente eso: ni sobra ni falta. (2) Las migraciones:
+     0472 le quita el select de todo y el privilegio por defecto; desde ahí, sus grant tabla por tabla (y los revoke) dan exactamente la lista; ninguna
+     migración después de 0390 le vuelve a dar select en todas las tablas ni privilegios por defecto, ni se le da un rol, ni un grant que no se deja leer.
+     Al revés: pruebas/alreves/alrevesLectura.cjs (casos sembrados y, contra la base, como tolatino_lectura: lee la lista y nada más). */
+  lecturaSoloAnalitica() {
+    const G = "lecturaSoloAnalitica", J = "packages/db/lectura.json", MD = "packages/db/migrations", M = `${MD}/0472_lectura_solo_analitica.sql`, X = "packages/db/lectura.mjs";
+    if (!LECTURA || LECTURA.error) return falla(G, X, 0, `no carga el lector de las consultas de Analítica: ${String(LECTURA?.error ?? "sin cargar").slice(0, 160)}`);
+    if (!existsSync(J)) return falla(G, J, 0, "falta la lista de lo que lee tolatino_lectura (Seguridad · S-01)");
+    let L = null; try { L = JSON.parse(readFileSync(J, "utf8")); } catch (e) { return falla(G, J, 0, `no se deja leer: ${String(e?.message ?? e).slice(0, 120)}`); }
+    const lista = L?.tablas ?? {};
+    for (const [t, x] of Object.entries(lista)) {
+      if (!/^[a-z_][a-z0-9_]*$/.test(t)) falla(G, J, 0, `«${t}» no es un nombre de tabla`);
+      if (typeof x?.motivo !== "string" || x.motivo.length < 10 || typeof x?.por !== "string" || !x.por) falla(G, J, 0, `${t}: cada tabla lleva «por» (consulta o la función que la lee) y su motivo`);
+    }
+    // (1) Lo que leen las consultas.
+    const { consultas, raros } = LECTURA.consultasDeAnalisis(".");
+    for (const r of raros) falla(G, r.split(/[: ]/)[0], 0, `${r} — Seguridad · S-01: cada consulta de Analítica se escribe en la llamada para que su lista se pueda revisar`);
+    if (consultas.length < 50) falla(G, "apps/web/lib/db-analisis.ts", 0, `solo ${consultas.length} consultas por dbAnalisis(): el lector no las está viendo (¿cambió la forma de llamarla?)`);
+    const fun = LECTURA.funcionesDeLaBase(".");
+    const migs = readdirSync(MD).filter((x) => /^\d{4}_.*\.sql$/.test(x)).sort();
+    // Vistas que corren como quien consulta (security_invoker): su último estado y su cuerpo.
+    const vistas = new Map();
+    for (const x of migs) {
+      const t = readFileSync(`${MD}/${x}`, "utf8").replace(/--[^\n]*/g, " ").toLowerCase();
+      for (const m of t.matchAll(/create\s+(?:or\s+replace\s+)?view\s+(?:public\.)?([a-z_][a-z0-9_]*)\s*(with\s*\(([^)]*)\))?\s*as\s+([\s\S]*?);/g)) vistas.set(m[1], { invoker: /security_invoker\s*=\s*(true|on)/.test(m[3] ?? ""), cuerpo: m[4] });
+      for (const m of t.matchAll(/alter\s+view\s+(?:public\.)?([a-z_][a-z0-9_]*)\s+(set|reset)\s*\(([^)]*)\)/g)) { const v = vistas.get(m[1]); if (v && /security_invoker/.test(m[3])) v.invoker = m[2] === "set" && /security_invoker\s*=\s*(true|on)/.test(m[3]); }
+    }
+    const esperado = new Map(), pon = (t, por, donde) => { const e = esperado.get(t) ?? { por: new Set(), donde }; e.por.add(por); esperado.set(t, e); };
+    const deFuncion = (n, donde, visto = new Set()) => {
+      if (visto.has(n)) return; visto.add(n);
+      const f = fun.get(n); if (!f || f.definer) return;
+      const m = LECTURA.nombresDeSql(f.cuerpo);
+      for (const t of m.tablas) deTabla(t, n, donde, visto);
+      for (const l of m.llamadas) if (fun.has(l)) deFuncion(l, donde, visto);
+    };
+    const deTabla = (t, por, donde, visto = new Set()) => {
+      pon(t, por, donde);
+      const v = vistas.get(t);
+      if (v?.invoker && !visto.has(`v:${t}`)) { visto.add(`v:${t}`); const m = LECTURA.nombresDeSql(v.cuerpo); for (const y of m.tablas) deTabla(y, t, donde, visto); for (const l of m.llamadas) if (fun.has(l)) deFuncion(l, donde, visto); }
+    };
+    for (const c of consultas) {
+      const donde = `${c.f}:${c.linea}`, m = LECTURA.nombresDeSql(c.sql), ts = new Set(m.tablas), ls = new Set(m.llamadas);
+      for (const x of c.trozos) { const k = LECTURA.nombresDeSql(x.sql); k.tablas.forEach((y) => ts.add(y)); k.llamadas.forEach((y) => ls.add(y)); }
+      for (const t of ts) deTabla(t, "consulta", donde);
+      for (const l of ls) if (fun.has(l)) deFuncion(l, donde);
+    }
+    for (const [t, e] of esperado) {
+      const por = e.por.has("consulta") ? "consulta" : [...e.por].sort()[0];
+      if (!lista[t]) falla(G, e.donde.split(":")[0], Number(e.donde.split(":")[1]), `Analítica lee ${t} (${por === "consulta" ? "la consulta la nombra" : `por ${por}()`}) y no está en ${J}: va a la lista con su motivo y una migración nueva le da su select a tolatino_lectura`);
+      else if (!e.por.has(lista[t].por)) falla(G, J, 0, `${t}: «por» dice ${lista[t].por} y la lee ${[...e.por].join(" / ")}`);
+    }
+    for (const t of Object.keys(lista)) if (!esperado.has(t)) falla(G, J, 0, `${t} sobra: ninguna consulta por dbAnalisis() la lee (ni una función o vista que llamen); tolatino_lectura no la necesita`);
+    // (2) Las migraciones.
+    if (!existsSync(M)) return falla(G, M, 0, "falta la migración que deja a tolatino_lectura solo con su lista");
+    const mt = readFileSync(M, "utf8").replace(/--[^\n]*/g, " ").toLowerCase();
+    if (!/\brevoke\s+select\s+on\s+all\s+tables\s+in\s+schema\s+public\s+from\s+tolatino_lectura\s*;/.test(mt)) falla(G, M, 0, "0472 le quita a tolatino_lectura el select de todas las tablas");
+    if (!/\balter\s+default\s+privileges\s+in\s+schema\s+public\s+revoke\s+select\s+on\s+tables\s+from\s+tolatino_lectura\s*;/.test(mt)) falla(G, M, 0, "0472 le quita a tolatino_lectura el privilegio por defecto (una tabla nueva no le llega sola)");
+    const dados = new Set();
+    for (const x of migs) {
+      const f = `${MD}/${x}`, n = Number(x.slice(0, 4));
+      if (n <= 390) continue;
+      const t = readFileSync(f, "utf8").replace(/--[^\n]*/g, " ").toLowerCase();
+      const ln = (i) => t.slice(0, i).split("\n").length, pasos = []; // grant y revoke en el orden en que corren
+      for (const m of t.matchAll(/\bgrant\b[^;]*?\bon\s+all\s+tables\b[^;]*?\btolatino_lectura\b/g)) falla(G, f, ln(m.index), "le vuelve a dar a tolatino_lectura select en todas las tablas (Seguridad · S-01: solo su lista, tabla por tabla)");
+      for (const m of t.matchAll(/\balter\s+default\s+privileges\b[^;]*?\bgrant\b[^;]*?\btolatino_lectura\b/g)) falla(G, f, ln(m.index), "le vuelve a dar a tolatino_lectura privilegios por defecto (Seguridad · S-01: una tabla nueva no le llega sola)");
+      for (const m of t.matchAll(/\bgrant\b(?:(?!\bgrant\b)[^;])*?\btolatino_lectura\b/g)) {
+        const s = m[0];
+        if (/\bon\s+all\s+tables\b|^grant\b[^;]*?\balter\s+default/.test(s) || /\balter\s+default\s+privileges\s*$/.test(t.slice(Math.max(0, m.index - 60), m.index))) continue;
+        if (/\bon\s+(?:function|all\s+functions|schema|sequence|all\s+sequences|database|routine|procedure)\b/.test(s) && !/['"%]/.test(s)) continue;
+        const plano = /^grant\s+((?:select|insert|update|delete|truncate|references|trigger|all(?:\s+privileges)?)(?:\s*\([^)]*\))?(?:\s*,\s*(?:select|insert|update|delete|truncate|references|trigger)(?:\s*\([^)]*\))?)*)\s+on\s+(?:table\s+)?([a-z0-9_.,\s]+?)\s+to\s+([a-z0-9_,\s]+)$/.exec(s.trim());
+        const alPrincipio = /(^|;)\s*$/.test(t.slice(0, m.index));
+        if (!plano || !alPrincipio) { falla(G, f, ln(m.index), `un grant a tolatino_lectura que el guardián no sabe leer (${s.replace(/\s+/g, " ").slice(0, 80)}): uno plano, «grant select on tabla, … to tolatino_lectura;»`); continue; }
+        if (n < 472) continue;
+        if (/\b(insert|update|delete|truncate|references|trigger|all)\b/.test(plano[1])) falla(G, f, ln(m.index), "tolatino_lectura solo lee (select)");
+        if (/\(/.test(plano[1])) falla(G, f, ln(m.index), "select por columnas a tolatino_lectura: el guardián cuenta tablas enteras (dilo en la lista si hace falta)");
+        pasos.push([m.index, (d) => { for (const y of plano[2].split(",").map((z) => z.trim().replace(/^public\./, "")).filter(Boolean)) d.add(y); }]);
+      }
+      if (n < 472) continue;
+      for (const m of t.matchAll(/\brevoke\s+([a-z\s,]+?)\s+on\s+(all\s+tables\s+in\s+schema\s+public|(?:table\s+)?[a-z0-9_.,\s]+?)\s+from\s+([a-z0-9_,\s]+?)\s*;/g)) {
+        if (!/\btolatino_lectura\b|\bpublic\b/.test(m[3]) || !/\b(select|all)\b/.test(m[1])) continue;
+        if (!/\btolatino_lectura\b/.test(m[3])) continue;
+        if (/^all\s+tables/.test(m[2])) pasos.push([m.index, (d) => d.clear()]);
+        else pasos.push([m.index, (d) => { for (const y of m[2].replace(/^table\s+/, "").split(",").map((z) => z.trim().replace(/^public\./, ""))) d.delete(y); }]);
+      }
+      for (const [, p] of pasos.sort((a, b) => a[0] - b[0])) p(dados);
+      for (const m of t.matchAll(/\bgrant\s+(?:tolatino(?:_app|_monitor)?|pg_read_all_data|pg_[a-z_]+)\s+to\s+[^;]*\btolatino_lectura\b/g)) falla(G, f, ln(m.index), "tolatino_lectura no recibe otro rol (heredaría lo que ese lee)");
+    }
+    for (const t of dados) if (!lista[t]) falla(G, M, 0, `las migraciones le dan select a ${t} y ${J} no la tiene (la lista y los grant dicen lo mismo)`);
+    for (const t of Object.keys(lista)) if (!dados.has(t)) falla(G, M, 0, `${t} está en ${J} y ninguna migración (0472 en adelante) le da su select a tolatino_lectura`);
   },
 
   /* E5 (BM, 10 dic) · rlsTablasDelicadas: RLS solo en las tablas de datos delicados (documentos y antecedentes del repartidor, mensajes, datos de pago,
