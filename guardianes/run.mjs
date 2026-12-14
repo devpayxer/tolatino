@@ -9216,15 +9216,18 @@ const guardianes = {
       "bench8c-run": "una medición de velocidad, no una prueba: no se subió (la velocidad entra en la tubería de 9b)",
     };
     if (!existsSync(PR)) return falla(G, PR, 0, "falta docs/PROGRESS.md");
+    // 14 dic (VELOCIDAD, paso 2) · La historia de PROGRESS pasó a docs/archivo/PROGRESS-historia.md: se leen los dos, así nada nombrado allí se escapa.
+    const HI = "docs/archivo/PROGRESS-historia.md";
+    if (!existsSync(HI)) return falla(G, HI, 0, "falta la historia de PROGRESS (docs/archivo/PROGRESS-historia.md)");
     const hay = new Set(["e2e", "alreves"].flatMap((d) => (existsSync(`pruebas/${d}`) ? readdirSync(`pruebas/${d}`) : []).map((f) => f.replace(/\.(cjs|mjs|sh)$/, ""))));
     if (hay.size < 100) falla(G, "pruebas/", 0, `solo ${hay.size} pruebas en pruebas/e2e y pruebas/alreves: ¿se borraron?`);
     const vistos = new Set();
-    readFileSync(PR, "utf8").split("\n").forEach((l, i) => {
+    for (const F of [PR, HI]) readFileSync(F, "utf8").split("\n").forEach((l, i) => {
       for (const m of l.matchAll(/(?<![\w/.-])([a-z]{2,10}\d[a-z]{1,2}(?:-[a-z0-9]+)?)(?![\w/-]|\.\w)/g)) {
         const n = m[1];
         if (vistos.has(n) || hay.has(n) || EXCEPCIONES[n]) continue;
         vistos.add(n);
-        falla(G, PR, i + 1, `PROGRESS nombra la prueba «${n}» y no está en pruebas/e2e ni en pruebas/alreves (súbela, o anótala en EXCEPCIONES con su motivo)`);
+        falla(G, F, i + 1, `PROGRESS nombra la prueba «${n}» y no está en pruebas/e2e ni en pruebas/alreves (súbela, o anótala en EXCEPCIONES con su motivo)`);
       }
     });
   },
@@ -11342,7 +11345,7 @@ const guardianes = {
     // Ninguno lo lee el producto ni una prueba. Se busca el nombre en el código sin comentarios (apps, packages, services, scripts, infra, pruebas).
     const LECTORES = {
       // tub9b lee PROGRESS solo fuera del CI (en el CI vuelve antes: «no se comprueba dentro del propio CI»).
-      "pruebas/alreves/tub9b.cjs": ["docs/PROGRESS.md"],
+      "pruebas/alreves/tub9b.cjs": ["docs/archivo/PROGRESS-historia.md"],
       // alreves9a usa PROGRESS como texto a cambiar («# ») para e2eEnElRepo: que el texto siga ahí lo mira alrevesConSuTexto, que corre siempre.
       "pruebas/alreves/alreves9a.cjs": ["docs/PROGRESS.md"],
     };
@@ -30694,6 +30697,8 @@ const guardianes = {
       [/manifiestos=\([^)]*pnpm-lock\.yaml[^)]*\)/, "la huella incluye pnpm-lock.yaml"],
       [/h=pruebas\/herramientas\/node_modules\/\.session-start\.sha256[\s\S]*?if ! sha256sum --check --status "\$h"[^\n]*; then[\s\S]*?timeout \d+ npm install[\s\S]*?sha256sum pruebas\/herramientas\/package\.json[^\n]*> "\$h"/, "instala pruebas/herramientas (con tope) solo si cambió su huella, y la escribe"],
       [/libre=\$\(df -Pm \/ [^\n]*\)[\s\S]*?"\$libre" -lt \d+/, "avisa del disco libre (df)"],
+      // 14 dic (VELOCIDAD, paso 2) · El estado sale solo al arrancar, con su tope y sin poder tumbar el arranque.
+      [/^timeout \d+ node scripts\/estado\.mjs 2>\/dev\/null \|\| true$/m, "imprime el estado al arrancar (timeout … node scripts/estado.mjs … || true)"],
       [/exit 0\s*$/, "termina en exit 0 (un aviso nunca bloquea la sesión)"],
     ];
     for (const [re, que] of pide) if (!re.test(sin)) falla(G, H, 0, `falta: ${que}`);
@@ -30706,6 +30711,10 @@ const guardianes = {
     if (dk === 0 || dk !== dkt) falla(G, H, 0, "cada docker info/inspect/start/exec con «timeout N» (un dockerd a medias colgaría el arranque)");
     for (const [re, que] of [[/\brm\s+-[a-z]*r/, "rm -r"], [/docker\s+(rm|volume\s+rm|system\s+prune)/, "borrar contenedores o volúmenes"], [/git\s+worktree\s+remove/, "quitar worktrees"], [/"async"\s*:\s*true/, "modo asíncrono (la sesión arrancaría antes que la base)"]])
       if (re.test(sin)) falla(G, H, 0, `el arranque no hace ${que}: solo avisa`);
+    // 14 dic · La prueba de scripts/estado.mjs (siguiente migración libre, tope de 100 líneas, «no se pudo ver») corre aquí: así corre en cada subida.
+    const ET = "pruebas/unidad/estado.test.mjs";
+    if (!existsSync(ET)) falla(G, ET, 0, "falta la prueba de scripts/estado.mjs");
+    else { const r = lanzar(process.execPath, ["--test", ET], { encoding: "utf8", timeout: 60000 }); if (r.status !== 0) falla(G, ET, 0, `la prueba de scripts/estado.mjs no pasa: ${String(r.stdout ?? "").split("\n").filter((l) => /^not ok|Error/.test(l)).slice(0, 3).join(" · ") || r.error?.message || "sin salida"}`); }
   },
   /* 3 dic (9w-3) · tramoConEstadoValido: el estado de un tramo (delivery_legs) solo cambia por la máquina de estados EN LA BASE. (1) tramo_paso_valido tiene
      exactamente los pasos del plan (§2.4) y el check de status, los 13 estados. (2) delivery_legs_antes exige la marca de tramo_mover para cambiar el

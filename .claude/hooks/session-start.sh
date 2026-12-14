@@ -60,5 +60,8 @@ if [ -n "$libre" ] && [ "$libre" -lt 6000 ]; then
   dijo+=("poco disco libre: ${libre} MB (worktrees unidos, contenedores parados y docker system df; node scripts/ci/subir.mjs da las órdenes)")
 fi
 
+# 4. Estado (docs/VELOCIDAD.md, paso 2): ESTADO.md sale solo y su texto entra al contexto de la sesión por la salida de este hook.
+timeout 30 node scripts/estado.mjs 2>/dev/null || true
+
 if [ ${#dijo[@]} -gt 0 ]; then printf 'arranque de la sesión: %s' "${dijo[0]}"; [ ${#dijo[@]} -gt 1 ] && printf '; %s' "${dijo[@]:1}"; echo; fi
 exit 0
