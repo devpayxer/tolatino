@@ -4,6 +4,7 @@ import { yo } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { entregarPrivado } from "@/lib/entrega-privada";
 import { documentoParaEntregar } from "@/lib/repartidor-papeles";
+import { soloFijo } from "@/lib/repartidor-dinero";
 
 /* 9w-5 · Ver un documento del repartidor (privado/docs/) con su enlace FIRMADO de 5 minutos (lib/repartidor-papeles.ts › enlaceDocumento): la firma es
    de ese documento y de ESA sesión, y aquí se vuelve a mirar quién abre y su permiso (su dueño, o el equipo con Repartidores › ver en su ciudad; cada
@@ -18,6 +19,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const s = await staff();
   const p = await documentoParaEntregar(id, { h: req.nextUrl.searchParams.get("h"), f: req.nextUrl.searchParams.get("f") }, me.id, s);
   if (!p.ok) return no();
+  // Seguridad · S-07 · Su dueño, solo si no es un fijo sin alta de independiente (el equipo con permiso sigue viéndolo); el mismo 404.
+  if (!p.delEquipo && (await soloFijo(me.id))) return no();
   const d = p;
   const ver = d.delEquipo && s ? () => tx((c) => auditar(c, { actor: s.id, action: "repartidor.documento.ver", targetKind: "user", targetId: d.dueno, city: d.ciudad, after: { vio: "un documento del repartidor", ref: { documento: id } } })) : undefined;
   // 5 dic (9w-12d; revisión 9w-5) · El PDF que subió el repartidor se guarda tal cual (sin contenido activo: guardarDocumento lo rechaza), y aquí se entrega

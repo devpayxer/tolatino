@@ -1,5 +1,6 @@
 import "server-only";
-import { db, tx } from "./db";
+import { db } from "./db";
+import { qAcceso, txAcceso } from "./acceso-db";
 
 /* Mis seguros (Mi cuenta, hueco #6 del plan fase4-salud-pro.md) y «Tu seguro» de la ficha de Salud (4i): el seguro de la
    persona para decirle en cada consultorio si lo aceptan y cuánto paga. Datos mínimos (REVISION 4h): tipo, aseguradora,
@@ -15,7 +16,7 @@ export async function opcionesSeguro(): Promise<OpcionesSeguro> {
 }
 
 export async function misSeguros(userId: string): Promise<Seguro[]> {
-  return (await db().query<Seguro>(
+  return (await qAcceso<Seguro>({ usuario: userId },
     `select u.id::text, u.kind, u.insurer, u.plan, u.member_last4 as last4, u.for_whom as para, u.is_default as principal,
             case when u.kind = 'none' then '{"es":"Sin seguro","en":"No insurance"}'::jsonb
                  when u.kind = 'priv' then coalesce(i.name, jsonb_build_object('es', u.insurer, 'en', u.insurer))
@@ -45,7 +46,7 @@ export async function guardarSeguro(userId: string, x: SeguroIn): Promise<{ ok: 
   const n = typeof x?.num === "string" ? x.num.replace(/[^0-9A-Za-z]/g, "") : "";
   if (n && (n.length < 4 || n.length > 20)) return NO("El número de miembro tiene de 4 a 20 letras o números.", "The member ID has 4 to 20 letters or numbers.");
   const last4 = kind === "none" || !n ? null : n.slice(-4).toUpperCase();
-  return tx(async (c) => {
+  return txAcceso({ usuario: userId }, async (c) => {
     const vivos = (await c.query<{ n: number }>(`select count(*)::int as n from user_insurances where user_id = $1 and removed_at is null`, [userId])).rows[0]!.n;
     if (vivos >= 6) return NO("Ya tienes 6 seguros guardados. Quita uno para agregar otro.", "You already have 6 saved. Remove one to add another.");
     const dup = (await c.query<{ id: string }>(`select id::text from user_insurances where user_id = $1 and removed_at is null and kind = $2 and insurer is not distinct from $3 and plan is not distinct from $4 and for_whom = $5 and member_last4 is not distinct from $6`,
@@ -61,7 +62,7 @@ export async function guardarSeguro(userId: string, x: SeguroIn): Promise<{ ok: 
 
 export async function seguroPrincipal(userId: string, id: string): Promise<boolean> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return false;
-  return tx(async (c) => {
+  return txAcceso({ usuario: userId }, async (c) => {
     const ok = (await c.query(`select 1 from user_insurances where id = $1::uuid and user_id = $2 and removed_at is null for update`, [id, userId])).rowCount;
     if (!ok) return false;
     await c.query(`update user_insurances set is_default = (id = $1::uuid) where user_id = $2 and removed_at is null`, [id, userId]);
@@ -71,7 +72,7 @@ export async function seguroPrincipal(userId: string, id: string): Promise<boole
 
 export async function quitarSeguro(userId: string, id: string): Promise<boolean> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return false;
-  return tx(async (c) => {
+  return txAcceso({ usuario: userId }, async (c) => {
     const r = (await c.query<{ d: boolean }>(`update user_insurances set removed_at = now(), is_default = false where id = $1::uuid and user_id = $2 and removed_at is null returning (select is_default from user_insurances where id = $1::uuid) as d`, [id, userId])).rows[0];
     if (!r) return false;
     // Si era el principal, el más reciente que queda pasa a serlo.
