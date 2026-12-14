@@ -62,7 +62,8 @@ export async function ponerAcceso(c: PoolClient, a: Acceso): Promise<void> {
 /** Si la transacción ABIERTA de c ya declaró quién pide. Quien completa la declaración de una transacción ajena (un cobro dentro de la de otro, el
     webhook) declara solo si no la hay: nunca cambia ni rebaja una declaración que ya está. */
 export async function hayAcceso(c: PoolClient): Promise<boolean> {
-  const r = await c.query<{ x: string | null }>(`select current_setting('tolatino.acceso', true) as x`);
+  // Por acceso_texto(): lo que la base da por declarado (con S-03, solo lo firmado); nunca el texto suelto.
+  const r = await c.query<{ x: string | null }>(`select acceso_texto() as x`);
   return !!r.rows[0]?.x;
 }
 
