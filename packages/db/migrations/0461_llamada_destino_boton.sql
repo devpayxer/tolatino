@@ -28,4 +28,8 @@ create or replace function llamada_destino_pedido(p_order bigint, p_role text) r
    where o.id = p_order and o.kind in ('order', 'market_order') and coalesce(o.mode, 'pickup') = 'delivery'
 $$;
 
+revoke execute on function llamada_destino_tramo(bigint, text) from public;
+revoke execute on function llamada_destino_pedido(bigint, text) from public;
+grant execute on function llamada_destino_tramo(bigint, text), llamada_destino_pedido(bigint, text) to tolatino_app;
+
 commit;

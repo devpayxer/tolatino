@@ -50,6 +50,23 @@ async function parteA() {
     await X.atrasar(`update shipment_parties set phone_enc = $2 where operation_id = $1::bigint and role = 'counterpart'`, [m.op, X.CIF.cifrar(m.tel)]);
     ok((await L.llamadaDisponible({ userId: uIndep }, m.leg)).includes('counterpart') && (await L.pedirLlamada({ userId: uIndep }, m.leg, 'counterpart')).ok, 'control: con el destino válido otra vez, el botón vuelve y la misma ruta deja llamar');
 
+    console.log('\nA1b. El link de la otra persona: se valida el link antes que el destino');
+    const DISP = 'dispositivo-lla-boton-0001', LINK_NO = 'Este link ya no sirve.';
+    const lk = await X.E.nuevoLink({ userId: pide }, m.numero, 'counterpart');
+    await X.E.verLink(lk.token, DISP);
+    ok(JSON.stringify(await L.tramosParaLlamarDesdeLink(lk.token, DISP)) === JSON.stringify([String(m.leg)]) && (await L.pedirLlamadaDesdeLink(lk.token, DISP, m.leg)).ok, 'destino válido: el link tiene «Llamar» y la ruta deja llamar');
+    const telRep = await telDe(uIndep);
+    await poner(uIndep, FUERA);
+    const nLk = async () => (await suelta(`select count(*)::int as n from masked_calls where leg_id = $1::bigint`, [m.leg])).rows[0].n;
+    const nAntes = await nLk();
+    const rSin = await L.pedirLlamadaDesdeLink(lk.token, DISP, m.leg);
+    ok((await L.tramosParaLlamarDesdeLink(lk.token, DISP)).length === 0 && !rSin.ok && rSin.msg.es === LINK_NO && (await nLk()) === nAntes, 'el repartidor con un destino fuera de la lista: sin tramo en el link, la ruta niega con «Este link ya no sirve.» y sin intento');
+    const falso = 'A'.repeat(22);
+    const rA = await L.pedirLlamadaDesdeLink(falso, DISP, m.leg);
+    await poner(uIndep, telRep);
+    const rB = await L.pedirLlamadaDesdeLink(falso, DISP, m.leg), rC = await L.pedirLlamadaDesdeLink(lk.token, DISP, '999999999');
+    ok(!rA.ok && !rB.ok && !rC.ok && rA.msg.es === LINK_NO && rB.msg.es === LINK_NO && rC.msg.es === LINK_NO, 'un token que no es del tramo, o un tramo que no es del link: la misma respuesta con o sin destino válido');
+
     console.log('\nA2. Teléfono de quien llama sin verificar → sin «Llamar»');
     const tIn = await telDe(uIndep);
     await suelta(`update users set phone_verified_at = null where id = $1::uuid`, [uIndep]);

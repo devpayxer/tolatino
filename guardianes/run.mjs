@@ -35070,8 +35070,22 @@ const guardianes = {
       const t = sinComent(f);
       if (f !== L && f !== PU && /\bnumeroParaPuentear\b/.test(t)) falla(G, f, 0, "solo lib/llamada.ts pide el número para puentear");
       if (f !== PU && /\bllamada_destino\(/.test(t)) falla(G, f, 0, "solo lib/llamada-puente.ts lee a quién puentear");
+      if (f !== PU && /\bllamada_destino_(?:tramo|pedido)\(/.test(t)) falla(G, f, 0, "solo lib/llamada-puente.ts nombra llamada_destino_tramo( y llamada_destino_pedido( (el destino del botón)");
       if ([L, PU, V, R, W, S].includes(f) && /console\.(log|info|warn|error|debug)/.test(t)) falla(G, f, 0, "la llamada no escribe en el registro del servidor (ni números ni eventos)");
     }
+    // 14 dic (Seguridad · S-11, el botón) · El destino que mira el botón: lo da la base (0461) y en llamada-puente.ts solo entra a destinoEEUU(; ninguna función exportada
+    // de ese archivo devuelve un número (salvo numeroParaPuentear, para la orden de puentear): string[], number[] o boolean.
+    const pu = sinComent(PU);
+    if ((pu.match(/destinoEEUU\(x\.tel \?\? descifrar\(x\.enc\)\)/g) ?? []).length !== 2 || (pu.match(/destinoEEUU\(x\.t\)/g) ?? []).length !== 1 || (pu.match(/destinoEEUU\(\(await db\(\)\.query<\{ t: string \| null \}>\(`select llamada_destino_pedido\(/g) ?? []).length !== 1)
+      falla(G, PU, 0, "llamada-puente.ts: el resultado de llamada_destino_tramo( y llamada_destino_pedido( solo entra a destinoEEUU(");
+    if ((pu.match(/\bllamada_destino_(?:tramo|pedido)\(/g) ?? []).length !== 4) falla(G, PU, 0, "llamada-puente.ts: llamada_destino_tramo( y llamada_destino_pedido( se nombran solo en sus cuatro consultas del destino");
+    const exportadas = [...pu.matchAll(/export (?:async )?function (\w+)\(/g)].map((m) => m[1]);
+    for (const nom of exportadas) {
+      if (nom === "numeroParaPuentear") continue;
+      const tipo = new RegExp(`export async function ${nom}\\([^)]*\\): Promise<(string\\[\\]|number\\[\\]|boolean)> \\{`).test(pu);
+      if (!tipo) falla(G, PU, 0, `llamada-puente.ts › ${nom}: devuelve string[], number[] o boolean (nunca el número de nadie)`);
+    }
+    if (/\bexport (?:const|let|var|class)\b/.test(pu.replace(/export const destinoEEUU/g, ""))) falla(G, PU, 0, "llamada-puente.ts: solo exporta funciones con tipo de retorno a la vista");
   },
 
   /* 4 dic (9w-6) · llamadaSinGrabar: la llamada con número oculto NO se graba ni se transcribe. Las órdenes a Telnyx son solo contestar, puentear, decir el

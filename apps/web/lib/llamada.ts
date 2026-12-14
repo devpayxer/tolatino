@@ -155,7 +155,7 @@ export async function pedirLlamadaDesdeLink(token: string, dispositivo: string, 
   const prov = V.proveedorVoz(), numero = V.numeroVoz();
   if (!prov || !numero) return no("Llamar no está disponible ahora. Escríbele por la app.", "Calling isn't available right now. Message them in the app.");
   if (!TOKEN.test(String(token)) || String(dispositivo ?? "").length < 16 || !ID.test(String(legId))) return no("Este link ya no sirve.", "This link no longer works.");
-  if (!(await tramosConDestino([legId], "driver")).length) return no("Llamar no está disponible ahora. Escríbele por la app.", "Calling isn't available right now. Message them in the app."); // S-11 · el mismo destino que valida el botón
+  if (!(await tramosParaLlamarDesdeLink(token, dispositivo)).includes(String(legId))) return no("Este link ya no sirve.", "This link no longer works."); // S-11 · el link se valida antes que el destino: la misma respuesta con o sin destino válido
   const t = createHash("sha256").update(token).digest("hex"), d = huella(`link:${dispositivo}`), P = nuevoPin();
   return intentar(() => db().query<{ id: string }>(`select llamada_intentar_link_pin($1::bigint, $2, $3, $4, $5, $6)::text as id`, [legId, t, d, prov, P.sal, P.h]), numero, P.pin);
 }
