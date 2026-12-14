@@ -73,10 +73,6 @@ services:
       REVISION_CODIGO_NEGOCIO: ${REVISION_CODIGO_NEGOCIO:-}
       REVISION_CODIGO_REPARTIDOR: ${REVISION_CODIGO_REPARTIDOR:-}
       REVISION_CODIGO_PUERTA: ${REVISION_CODIGO_PUERTA:-}
-    # Seguridad · S-12 · La página de estado del servidor (la escriben deploy.sh y tolatino-sync), SOLO lectura: /api/vigia/estado lee de aquí sus
-    # archivos de nombre fijo (lib/vigia.ts) para la vigilancia del CI, que ya no entra por /estado/ (Cloudflare Access delante).
-    volumes:
-      - /var/www/estado:/srv/estado:ro
     networks: [default, interna]
     depends_on:
       db:
