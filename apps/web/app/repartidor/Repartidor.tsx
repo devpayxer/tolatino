@@ -19,7 +19,7 @@ import type { Terminos } from "@/lib/repartidor-terminos";
 import type { MiCalificacion } from "@/lib/repartidor-tramo";
 import { bloquesCobrar, bloquesCobros, bloquesCuenta, bloquesDocumentos, bloquesGanancias, bloquesMovimientos, bloquesTrabajo, bloquesViajes, textoTerminos } from "./cuenta-bloques";
 import { bloquesOferta, bloquesTurno, bloquesViaje, MOTIVOS_RECHAZO, ofertaDePedido, ofertaDeViaje, type OfertaVista, type PasoViaje } from "./turno-bloques";
-import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaso, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repPedidoLlamar, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar, repTramoNegarse, repAltaVehiculo, repAntecedentesAutorizo, repDocumentoVer, repAntecedentesEnlace } from "./acciones";
+import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaso, repRevisarId, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repPedidoLlamar, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar, repTramoNegarse, repAltaVehiculo, repAntecedentesAutorizo, repDocumentoVer, repAntecedentesEnlace } from "./acciones";
 import { bloquesAlta, bloquesAntecedentes, bloquesAutorizo, bloquesAviso, bloquesBancoAlta, bloquesDocDetalle, bloquesDocsLista, bloquesImpuestos, bloquesSubir, bloquesUnirme, bloquesVehiculo, type SubirForm, type TipoDocA, type VehiculoForm } from "./alta-bloques";
 import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
 import { guardarTurno, leerCola, guardarCola, type Cola } from "./sin-conexion/local";
@@ -39,6 +39,7 @@ const { BottomNav } = UI as unknown as Record<"BottomNav", ComponentType<any>>;
 type Tab = "inicio" | "pedidos" | "ganancias" | "perfil";
 type Gan = { dia: string; entregas: number; propinas: number; efectivo: number };
 import { usd as money } from "@/lib/dinero-comun";
+import { bloquesRevisionId, entradaDeRevision, REV_VACIA, type RevForm } from "./alcohol-bloques";
 const hora = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
 const hoyNY = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const VEH = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["pie", E2("A pie", "On foot")], ["bici", E2("Bici", "Bike")], ["moto", E2("Moto", "Motorbike")], ["auto", E2("Auto", "Car")], ["camioneta", E2("Camioneta", "Van")]]; };
@@ -65,6 +66,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   const avisos = useAvisos(es);
   const [cobro, setCobro] = useState(false), [prob, setProb] = useState(false), [mot, setMot] = useState(""), [nota, setNota] = useState("");
   const [cola, setCola] = useState<Cola>([]);
+  const [rev, setRevF] = useState<RevForm>(REV_VACIA), setRev = (p: Partial<RevForm>) => setRevF((o) => ({ ...o, ...p }));
   // 9n · Prueba de entrega y código de recogida: lo que escribe o la foto que sube (el servidor compara; nunca recibe los códigos).
   const [codRec, setCodRec] = useState(""), [codCli, setCodCli] = useState(""), [fotoId, setFotoId] = useState<string | null>(null), [subiendo, setSubiendo] = useState(false);
   const [escr, setEscr] = useState<string | null>(null), [texto, setTexto] = useState("");
@@ -140,7 +142,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   }, [abierta]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { void mantenerEncendida(false); }, []);
   useEffect(() => { if (!toast) return; const x = setTimeout(() => setToast(""), 2600); return () => clearTimeout(x); }, [toast]);
-  useEffect(() => { setCobro(false); setProb(false); setErr(""); setCodRec(""); setCodCli(""); setFotoId(null); setEscr(null); setTexto(""); }, [p]);
+  useEffect(() => { setCobro(false); setProb(false); setErr(""); setCodRec(""); setCodCli(""); setFotoId(null); setEscr(null); setTexto(""); setRevF(REV_VACIA); }, [p]); // 9al-8 · la revisión de la ID es de ESE pedido: al cambiar de pedido se empieza de cero
   // 9w-12i1 (B6) · Antes de un paso con distancia («Llegué al lugar», «Llegué», «Nadie recibe», «Devuelto», «Nadie en el origen»), el punto de AHORA: la
   // base lo compara con el lugar (y exige que sea reciente). Sin permiso o sin GPS sigue igual: la base dice qué falta. Nunca tarda más de 9 s.
   // Revisión (Fable) · Con un viaje en curso y DESCONECTADO (otra sesión lo desconectó, o se le vencieron ofertas), la base no guarda su punto y el paso
@@ -548,8 +550,19 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
       onClick: () => paso(x.numero, "recogi", E2("El cliente ya sabe que vas en camino.", "The customer knows you are on the way."), undefined, pideRec ? { codigo: codRec } : undefined) }] });
     if (vivo && en && !x.llegue) B.push({ type: "acts", items: [{ l: E2("Llegué", "I'm here"), v: "primary", icon: "pin", off: pend, onClick: () => paso(x.numero, "llegue", E2("Le avisamos al cliente que llegaste.", "We told the customer you arrived.")) }] });
     // 9n · Prueba de entrega: la foto (en la puerta, siempre) o el código que te dice el cliente. Si el negocio la pide, «Entregado» la exige.
-    const puerta = x.entrega?.drop === "puerta", prueba = fotoId ? { foto: fotoId } : codCli.length === 4 ? { codigo: codCli } : undefined, faltaPrueba = x.pidePrueba && !prueba;
-    if (vivo && en && x.llegue) {
+    const puerta = x.entrega?.drop === "puerta", prueba = fotoId ? { foto: fotoId } : codCli.length === 4 ? { codigo: codCli } : undefined, sinEntrega = x.alcohol && (x.vuelta || (rev.res !== "" && rev.res !== "ok")), faltaPrueba = (x.pidePrueba && !prueba) || (x.alcohol && !x.revisionOk); // 9al-8 · con alcohol no se entrega sin la revisión de la identificación en regla
+    if (x.alcohol && vivo && en && (x.llegue || x.vuelta)) {
+      B.push(...(bloquesRevisionId({ E2, es, x, f: rev, set: setRev, pend,
+        guardar: () => run(async () => {
+          const ent = entradaDeRevision(rev); if (!ent) return { ok: false, msg: { es: "Falta algo de la identificación.", en: "Something about the ID is missing." } };
+          const punto = await new Promise<{ lat: number; lng: number } | null>((ok) => { if (typeof navigator === "undefined" || !navigator.geolocation) { ok(null); return; } navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude }), () => ok(null), { maximumAge: 60000, timeout: 8000 }); });
+          const r = await repRevisarId(x.numero, ent, punto);
+          if (r.ok) setRev({ res: r.resultado ?? "" });
+          return r;
+        }, "", undefined),
+        volver: () => run(() => repProblema(x.numero, rev.res, ""), E2("El negocio ya lo sabe. Vuelve a la tienda con el pedido.", "The business knows. Take the order back to the store."), () => setRevF(REV_VACIA)) }) as never[]));
+    }
+    if (vivo && en && x.llegue && !sinEntrega) {
       B.push({ type: "group", k: x.mercado ? E2("PRUEBA DE ENTREGA · OBLIGATORIA EN EL MERCADO", "PROOF OF DELIVERY · REQUIRED FOR MARKET ORDERS") : x.pidePrueba ? E2("PRUEBA DE ENTREGA · LA PIDE EL NEGOCIO", "PROOF OF DELIVERY · THE BUSINESS ASKS FOR IT") : E2("PRUEBA DE ENTREGA · OPCIONAL", "PROOF OF DELIVERY · OPTIONAL") });
       B.push({ type: "rows", items: [{ icon: "image", t: fotoId ? E2("Foto de la entrega lista", "Delivery photo ready") : E2("Tomar la foto de la entrega", "Take the delivery photo"),
         s: puerta ? E2("Lo dejas en la puerta: toma la foto del pedido en la puerta. Solo la ven el cliente, el negocio y To’Latino.", "You leave it at the door: photograph the order at the door. Only the customer, the business and To’Latino see it.")
@@ -560,7 +573,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
         help: E2("Lo ve el cliente en su pedido. Pídeselo al darle el pedido.", "The customer sees it in their order. Ask for it when you hand it over.") });
       if (x.codigoAgotado && !fotoId) B.push({ type: "note", tone: "warn", icon: "image", t: E2("El código ya no sirve para este pedido: toma la foto de la entrega.", "The code no longer works for this order: take the delivery photo.") });
     }
-    if (vivo && en && (x.llegue || cobro)) {
+    if (vivo && en && (x.llegue || cobro) && !sinEntrega) {
       if (cash && !cobro) B.push({ type: "acts", items: [{ l: E2(`Cobrar ${money(x.efectivo!)}`, `Collect ${money(x.efectivo!)}`), v: "primary", icon: "dollar", off: pend, onClick: () => setCobro(true) }] });
       else if (cash && cobro) {
         B.push({ type: "note", tone: "warn", icon: "dollar", t: E2(`Cobra exactamente ${money(x.efectivo!)} en efectivo. Si te dan más, da el cambio. Lo que cobras lo entregas al negocio al cerrar.`, `Collect exactly ${money(x.efectivo!)} in cash. Give change if needed. You hand it to the business at the end.`) });

@@ -44,21 +44,21 @@ export function useMerc(mp: MercPublico | null, es: boolean, sesion = false) {
   if (!mp) return null;
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), h = mp.h, ord = mp.ord;
   const mio = cart && cart.biz === mp.negocio.id ? cart : null;
-  const pod = (p: ProdMerc) => ord && !p.tienda && !p.edad && !p.ago;
+  const pod = (p: ProdMerc) => ord && !p.tienda && (!p.edad || p.alcohol) && !p.ago; // 9al-8 · el alcohol que la base deja vender se pide (con la edad al pagar); tabaco, vape y el resto de 21+ siguen en la tienda
   const est = (p: ProdMerc, q: number) => p.cents * q;
   const tot = (mio?.lines ?? []).reduce((a, l) => { const p = mp.prods.find((x) => x.id === l.item); if (!p) return a; const v = est(p, l.q); return { est: a.est + v, lb: a.lb + (p.k === "peso" ? v : 0), n: a.n + 1 }; }, { est: 0, lb: 0, n: 0 });
   const enPedido = (id: string) => (mio?.lines ?? []).filter((l) => l.item === id).reduce((a, l) => a + l.q, 0);
   // 9n · Con una oferta en vivo de Novedades, `cents` ya es el de la oferta (el que se cobra) y `was` el de siempre: sale tachado (por libra, si va por libra).
   const antes = (p: ProdMerc) => (p.was != null ? `${money(p.was)}${p.k === "peso" ? "/lb" : ""}` : "");
   const precio = (p: ProdMerc) => ({ l: `${money(p.cents)}${p.k === "peso" ? "/lb" : ""}`, s: p.k === "peso" ? E2("SE COBRA LO QUE PESE", "YOU PAY WHAT IT WEIGHS") : p.k === "plato" ? E2("LISTO PARA LLEVAR", "READY TO GO") : "" });
-  const meta = (p: ProdMerc) => { const n = enPedido(p.id); return [precio(p).s, p.ago ? E2("SE ACABÓ HOY", "SOLD OUT TODAY") : "", p.edad ? E2("21+ · SOLO EN LA TIENDA", "21+ · IN STORE ONLY") : p.tienda ? E2("SOLO EN LA TIENDA", "IN STORE ONLY") : "", n ? `${E2("EN TU PEDIDO: ", "IN YOUR ORDER: ")}${n}${p.k === "peso" ? " LB" : ""}` : ""].filter(Boolean).join(" · "); };
+  const meta = (p: ProdMerc) => { const n = enPedido(p.id); return [precio(p).s, p.ago ? E2("SE ACABÓ HOY", "SOLD OUT TODAY") : "", p.edad ? (p.alcohol ? "21+" : E2("21+ · SOLO EN LA TIENDA", "21+ · IN STORE ONLY")) : p.tienda ? E2("SOLO EN LA TIENDA", "IN STORE ONLY") : "", n ? `${E2("EN TU PEDIDO: ", "IN YOUR ORDER: ")}${n}${p.k === "peso" ? " LB" : ""}` : ""].filter(Boolean).join(" · "); };
   const secs = [...mp.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: mp.prods.filter((p) => p.sec === sc.id) })), { title: E2("OTROS", "OTHER"), items: mp.prods.filter((p) => !mp.secciones.some((sc) => sc.id === p.sec)) }].filter((x) => x.items.length);
   const linea = E2("Lo que va por peso se pesa delante de ti y se cobra el peso real.", "What goes by weight is weighed in front of you and you pay the real weight.");
   const notes: [string, string][] = [["scale", `${linea}${h.pesa ? E2(" Aquí la balanza está de frente al cliente.", " Here the scale faces the customer.") : ""}`]];
   if (ord) notes.push(["dollar", E2("En pedidos por libra se retiene el estimado + 10 % y se cobra lo que pesó, con la foto de la balanza. Lo que sobra se libera.", "For by-the-pound orders the estimate + 10% is held and you pay what it weighed, with the scale photo. The rest is released.")]);
   if (ord) notes.push(["phone", E2("Si algo no hay, te preguntan antes de cambiarlo. Sin tu OK no se sustituye.", "If something is out, they ask before swapping. Nothing is swapped without your OK.")]);
   if (h.ebt) notes.push(["card", E2(`Acepta EBT / SNAP en la tienda${ord && h.pk ? " y en pickup" : ""}.`, `Takes EBT / SNAP in store${ord && h.pk ? " and at pickup" : ""}.`)]);
-  if (mp.edad21) notes.push(["shield", E2("21+ con ID; no hay envío de alcohol ni tabaco.", "21+ with ID; no delivery of alcohol or tobacco.")]);
+  if (mp.edad21) notes.push(["shield", mp.prods.some((p) => p.alcohol) ? E2("El alcohol es 21+: confirmas tu edad al pagar, se paga con tarjeta y se entrega en la mano a quien muestre su identificación. El tabaco y el vape son 21+ en la tienda.", "Alcohol is 21+: you confirm your age when you pay, it is paid by card and handed to whoever shows ID. Tobacco and vape are 21+ in store.") : E2("21+ con ID; no hay envío de alcohol ni tabaco.", "21+ with ID; no delivery of alcohol or tobacco.")]);
   const riel: { k: string; v: string }[] = [{ k: "PICKUP", v: h.pk ? E2("En 30–45 min", "In 30–45 min") : "No" }, { k: E2("ENVÍO", "DELIVERY"), v: h.env ? `${h.fee ? money(h.fee) : E2("Gratis", "Free")}${h.min ? E2(` · mín. ${money(h.min)}`, ` · min ${money(h.min)}`) : ""}` : "No" },
     { k: E2("PAGO", "PAYMENT"), v: [h.ebt ? "EBT" : "", E2("tarjeta", "card"), h.cash ? E2("efectivo", "cash") : ""].filter(Boolean).join(" · ") }];
   const agregar = (p: ProdMerc, q: number, o: number | null) => {
@@ -147,7 +147,7 @@ export function MeMenu({ v, desk }: { v: Me; desk: boolean }) {
   const mas = (p: ProdMerc) => { if (!v.pod(p)) return; const q = enPedido(p.id); if (directo(p)) v.agregar(p, q + 1, null); else v.abrir(p.id); };
   const menos = (p: ProdMerc) => { const q = enPedido(p.id); if (q > 1 && directo(p)) v.agregar(p, q - 1, null); else v.quitar(p.id, null); };
   const tags = (p: ProdMerc) => [p.ago ? { label: E2("SE ACABÓ HOY", "SOLD OUT TODAY"), tone: "neutral" } : null,
-    p.edad ? { label: E2("21+ · SOLO EN LA TIENDA", "21+ · IN STORE ONLY"), tone: "neutral" } : p.tienda ? { label: E2("SOLO EN LA TIENDA", "IN STORE ONLY"), tone: "neutral" } : null,
+    p.edad ? { label: p.alcohol ? "21+" : E2("21+ · SOLO EN LA TIENDA", "21+ · IN STORE ONLY"), tone: p.alcohol ? "ink" : "neutral" } : p.tienda ? { label: E2("SOLO EN LA TIENDA", "IN STORE ONLY"), tone: "neutral" } : null,
     !p.ago && v.precio(p).s ? { label: v.precio(p).s, tone: p.k === "peso" ? "signal" : "neutral" } : null, p.ebt && !p.edad ? { label: "EBT", tone: "neutral" } : null].filter(Boolean);
   const [sec, setSec] = useState("all");
   const secs = v.secs.filter((x) => sec === "all" || x.title === sec);
@@ -236,7 +236,7 @@ export function MeHoja({ v }: { v: Me }) {
                     </button>))}
                 </div>
               </div>)) : (
-              <Nota ic={p.edad ? "shield" : "store"} t={p.ago ? E2("Se acabó hoy. Vuelve mañana.", "Sold out today. Back tomorrow.") : p.edad ? E2("21+ con ID: se compra en la tienda. No se pide por la app.", "21+ with ID: bought in store. Not ordered in the app.") : !v.ord ? E2("Este mercado no toma pedidos en To’Latino: ve directo.", "This market does not take To’Latino orders: walk in.") : E2("Solo en la tienda: no se pide por la app.", "In store only: not ordered in the app.")} />)}
+              <Nota ic={p.edad ? "shield" : "store"} t={p.ago ? E2("Se acabó hoy. Vuelve mañana.", "Sold out today. Back tomorrow.") : p.edad && !p.alcohol ? E2("21+ con ID: se compra en la tienda. No se pide por la app.", "21+ with ID: bought in store. Not ordered in the app.") : !v.ord ? E2("Este mercado no toma pedidos en To’Latino: ve directo.", "This market does not take To’Latino orders: walk in.") : E2("Solo en la tienda: no se pide por la app.", "In store only: not ordered in the app.")} />)}
             {puede && <div className="rounded-2xl bg-paper px-3.5 py-3 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/75">{pay}{v.otroMercado ? E2(" Tienes un pedido en otro mercado; si agregas aquí, se reemplaza.", " You have an order at another market; adding here replaces it.") : ""}</div>}
           </div>
         </div>
@@ -258,7 +258,7 @@ export function MeResumen({ v, desk, onAll }: { v: Me; desk: boolean; onAll?: ()
   const FQ: [string, string][] = [[E2("¿Cómo se cobra lo que va por peso?", "How are by-weight items charged?"), E2("Se retiene el estimado + 10 %. Lo pesan, te mandan la foto de la balanza y se cobra el peso real. El resto se libera en 3–5 días.", "The estimate + 10% is held. They weigh it, send the scale photo and charge the real weight. The rest is released in 3–5 days.")],
     [E2("¿Y si algo no hay?", "What if something is out?"), E2("Te preguntan antes de cambiarlo por otro. Si no contestas en 10 minutos, lo quitan y no se cobra.", "They ask before swapping. If you do not answer in 10 minutes, it is removed and not charged.")],
     [E2("¿Aceptan EBT?", "Do they take EBT?"), h.ebt ? E2("Sí, en la tienda y al recoger. El envío se paga con tarjeta. El EBT no cubre comida caliente, alcohol ni tabaco.", "Yes, in store and at pickup. Delivery is paid by card. EBT does not cover hot food, alcohol or tobacco.") : E2("No.", "No.")],
-    ...(mp.edad21 ? [[E2("¿Piden identificación?", "Do they ask for ID?"), E2("Sí: licor, cerveza, tabaco y vape son 21+ con ID y se compran en la tienda.", "Yes: liquor, beer, tobacco and vape are 21+ with ID and bought in store.")] as [string, string]] : [])];
+    ...(mp.edad21 ? [[E2("¿Piden identificación?", "Do they ask for ID?"), mp.prods.some((p) => p.alcohol) ? E2("Sí: el alcohol, el tabaco y el vape son 21+. Para el alcohol confirmas tu edad al pagar y muestras tu identificación al recibirlo; el tabaco y el vape se compran en la tienda.", "Yes: alcohol, tobacco and vape are 21+. For alcohol you confirm your age when you pay and show ID when you receive it; tobacco and vape are bought in store.") : E2("Sí: licor, cerveza, tabaco y vape son 21+ con ID y se compran en la tienda.", "Yes: liquor, beer, tobacco and vape are 21+ with ID and bought in store.")] as [string, string]] : [])];
   const pasos = [E2("Agregas lo que quieres; por libra es un estimado.", "Add what you want; by the pound is an estimate."), E2("Se retiene el estimado + 10 %. No se cobra todavía.", "The estimate + 10% is held. Nothing is charged yet."),
     E2("Lo pesan y te mandan la foto de la balanza. Si algo no hay, te preguntan.", "They weigh it and send the scale photo. If something is out, they ask."), E2("Se cobra lo que pesó y se libera el resto.", "You pay what it weighed and the rest is released.")];
   return (

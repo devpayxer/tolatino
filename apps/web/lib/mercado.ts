@@ -2,7 +2,7 @@ import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
 import { comisionDeRegla, registrarRetencion, retenerPedido, soltarRetencion, soltarSuelta, SWEEP, tarjetaDe, vendedorDeOperacion, type Retenida } from "./cobros";
-import { alcoholOkSql, decidirAlcohol, decisionDeOperacion, edadAlPedir, errorAlcohol, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
+import { alcoholOkSql, datoPublico, decidirAlcohol, decisionDeOperacion, edadAlPedir, errorAlcohol, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
 import type { MotivoAlcohol } from "./alcohol-comun";
 import { sinSoltarCliente, soltadaO, vistaSoltada, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
@@ -42,7 +42,7 @@ type Q = PoolClient | ReturnType<typeof db>;
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
 /* 9al-5 · alcohol: por qué no se puede vender el alcohol del pedido y cuáles artículos son (la pantalla los quita o pide la edad: edad = true). */
 export type ResM = { ok: true; numero?: string; soltada?: SoltadaVista; mensaje?: Bi } | { ok: false; msg: Bi; entrar?: true; tarjeta?: true; cargos?: true; verificar?: import("./pagos/pasarela").Verificar;
-  edad?: true; alcohol?: { motivo: MotivoAlcohol; items: string[] } };
+  edad?: true; alcohol?: { motivo: MotivoAlcohol; items: string[]; dato?: unknown } };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NUM = /^M-\d{1,10}$/;
 const ID = /^\d{1,18}$/;
@@ -210,7 +210,7 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     // Sin alcohol, nada cambia. La base lo vuelve a exigir al confirmar.
     const AL = await decidirAlcohol(c, { negocio: b.id, userId, lineas: L.map((x) => ({ item: x.it.id, q: x.q })), modo, pago: conTarjeta ? "tarjeta" : "local",
       direccion: typeof to?.addressId === "string" ? to.addressId : null, cuando: { fecha: d.f, min: Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5)), tz: b.tz } });
-    if (!AL.ok) { await c.query("rollback"); return { ...no(AL.msg.es, AL.msg.en), alcohol: { motivo: AL.motivo, items: AL.items }, ...(AL.motivo === "edad" ? { edad: true as const } : {}) }; }
+    if (!AL.ok) { await c.query("rollback"); return { ...no(AL.msg.es, AL.msg.en), alcohol: { motivo: AL.motivo, items: AL.items, dato: datoPublico(AL.dato) }, ...(AL.motivo === "edad" ? { edad: true as const } : {}) }; }
     const conAlcohol = AL.alcohol;
     // BO · Cargo de servicio y pedido pequeño: solo con tarjeta, sobre el subtotal estimado, con la regla que rige en la ciudad; se congelan al pedir (el peso
     // real no los mueve; si al final no se vende nada, no se cobran: totales). Van enteros a To'Latino dentro del application_fee.

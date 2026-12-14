@@ -7,6 +7,7 @@ import { contexto, evento } from "@/lib/eventos";
 import { crearPedido, type PedidoIn, type PedidoOut } from "@/lib/pedir";
 import { revisarCupon } from "@/lib/cupon-seguidores";
 import { ACEPTABLES, aceptar, contextoAceptar } from "@/lib/legal";
+import { edad21Vigente } from "@/lib/alcohol-edad";
 
 /* Enviar el pedido (APP-NEG-CHECKOUT · Enviar pedido). Sin sesión → entrar y volver con el carrito igual; sin nombre →
    completar «Tú». El servidor vuelve a calcular precios, opciones, inventario, horario y el techo Free. */
@@ -31,4 +32,13 @@ export async function cuponPago(negocio: string, codigo: string, sub: number): P
   if (!u) return { ok: false, entrar: true, msg: { es: "Entra para usar un cupón.", en: "Sign in to use a coupon." } };
   const r = await revisarCupon(String(negocio ?? ""), String(codigo ?? "").slice(0, 20), u.id, Number(sub));
   return r.ok ? { ok: true, code: r.code, off: r.off } : { ok: false, msg: r.msg };
+}
+
+/* 9al-8 · ¿Ya confirmó 21+ (la base lo recuerda alcohol_edad_recordar_dias)? Solo decide si el pago vuelve a pedir la fecha: quién puede pedir alcohol lo decide la
+   base al enviar. Sin sesión, null (la pantalla pide la fecha). Nunca devuelve ni guarda la fecha. */
+export async function edadAlcohol(): Promise<boolean | null> {
+  if (!(await mismoOrigen())) return null;
+  const u = await yo();
+  if (!u) return null;
+  return edad21Vigente(u.id).catch(() => null);
 }

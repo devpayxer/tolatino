@@ -21,6 +21,8 @@ import { fotoFondo } from "@tolatino/ui";
 import { LlamarRepartidor } from "@/app/_llamada/LlamarRepartidor";
 import { ContactoRepartidor } from "@/app/_llamada/ContactoRepartidor";
 import { usd as money } from "@/lib/dinero-comun";
+import type { AlcoholDelPedido } from "@/lib/alcohol-pedido";
+import { alcoholSinEntregar, AvisoEstadoAlcohol, PasosAlcoholNoEntregado, resumenAlcohol } from "../../pago/EstadoAlcohol";
 
 type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -28,7 +30,7 @@ const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-4";
 
-export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = false, chatRep = null }: { v: MercadoVista; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null }) {
+export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = false, chatRep = null, alc = null }: { alc?: AlcoholDelPedido | null; v: MercadoVista; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [foto, setFoto] = useState<string | null>(null);
@@ -58,8 +60,10 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
     : t.retenido > 0 ? E2(`No se cobró nada, pero la retención de ${money(t.retenido)} todavía no se soltó de tu tarjeta: la seguimos soltando sola.`, `Nothing was charged, but the ${money(t.retenido)} hold has not come off your card yet: we keep releasing it automatically.`)
       : t.cobrado > 0 ? (t.devuelto ? E2(`Se cobraron ${money(t.cobrado)}; te devolvimos ${money(t.devuelto)} a tu tarjeta.`, `${money(t.cobrado)} was charged; we refunded ${money(t.devuelto)} to your card.`) : E2(`Se cobraron ${money(t.cobrado)}.`, `${money(t.cobrado)} was charged.`))
         : t.liberado > 0 ? E2(`Liberamos los ${money(t.liberado)}. No se cobró nada.`, `We released the ${money(t.liberado)}. Nothing was charged.`) : E2("No se cobró nada.", "Nothing was charged.");
+  const noEnt = alcoholSinEntregar(alc) && alc && v.st !== "declined" && v.st !== "expired" && v.st !== "cancelled"; // 9al-8 · el alcohol vuelve o volvió a la tienda: nunca «Entregado»
   const H: [string, string, string, string, string] =
-    v.st === "pending" ? ["clock", "var(--tl-action)", E2("PEDIDO ENVIADO", "ORDER SENT"), E2(`Esperando a ${v.negocio.nombre}`, `Waiting for ${v.negocio.nombre}`), v.local ? E2("Pagas en el mercado al recoger. Si no aceptan en 10 min, se cancela.", "You pay at the market at pickup. If they do not accept within 10 min, it is cancelled.") : E2(`Se retuvieron ${money(t.ret)}. Si no aceptan en 10 min, se libera.`, `${money(t.ret)} was held. If they do not accept within 10 min, it is released.`)]
+    noEnt ? ["warning", "var(--tl-danger)", alc.fase === "vuelta" ? E2("EN PROCESO", "IN PROGRESS") : E2("DEVUELTO", "RETURNED"), resumenAlcohol(alc, es)!.t, resumenAlcohol(alc, es)!.s]
+    : v.st === "pending" ? ["clock", "var(--tl-action)", E2("PEDIDO ENVIADO", "ORDER SENT"), E2(`Esperando a ${v.negocio.nombre}`, `Waiting for ${v.negocio.nombre}`), v.local ? E2("Pagas en el mercado al recoger. Si no aceptan en 10 min, se cancela.", "You pay at the market at pickup. If they do not accept within 10 min, it is cancelled.") : E2(`Se retuvieron ${money(t.ret)}. Si no aceptan en 10 min, se libera.`, `${money(t.ret)} was held. If they do not accept within 10 min, it is released.`)]
       : v.st === "confirmed" && D === "preparando" ? ["bag", "var(--tl-action)", E2("PREPARANDO", "PREPARING"), E2("Están armando tu pedido", "Your order is being prepared"), E2("Te mandan la foto de la balanza de lo que va por peso.", "They send the scale photo for by-weight items.")]
       : v.st === "confirmed" && D === "pesado" && !v.aprobado ? ["scale", "var(--tl-pro-ink)", E2("ASÍ LO PESARON", "HERE IS THE WEIGHT"), `${E2("Total real: ", "Real total: ")}${money(t.real)}`, v.local ? E2("Lo pagas en el mercado al recoger.", "You pay it at the market at pickup.") : E2("Revísalo. Se cobra cuando digas que está bien.", "Check it. It is charged when you say it is OK.")]
       : v.st === "confirmed" && D === "camino" ? ["truck", "var(--tl-open-text)", E2("EN CAMINO", "ON THE WAY"), rep ? (R?.llego ? E2(`${rep} llegó con tu pedido`, `${rep} is here with your order`) : E2(`${rep} te lo lleva`, `${rep} is bringing it`)) : E2("Tu pedido va en camino", "Your order is on the way"), v.win ? E2(`Llega antes de las ${v.win}.`, `Arrives before ${v.win}.`) : ""]
@@ -169,11 +173,12 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
             {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
             {flash && <div role="status" className="rounded-[14px] bg-signal/[.16] px-3.5 py-3 text-[12.5px] font-bold text-open-text">{flash}</div>}
             {head}
+            {alc && <AvisoEstadoAlcohol a={alc} es={es} />}
             {/* 9n · El repartidor en el mapa, desde «Recogí» hasta que entrega (el servidor decide si se ve). */}
             {ruta && del && v.st === "confirmed" ? <MapaVivo pedido={v.numero} es={es} repartidor={rep} /> : null}
             {reparto}{props}{mas}{noMas}{lineas}<div className="lg:hidden">{dinero}</div><div className="lg:hidden">{acts}</div>
           </div>
-          <div className="flex flex-col gap-3 lg:sticky lg:top-6"><div className="grid"><OrderTracker steps={pasos} /></div><div className="hidden lg:block">{dinero}</div><div className="hidden lg:block">{acts}</div></div>
+          <div className="flex flex-col gap-3 lg:sticky lg:top-6"><div className="grid">{noEnt && alc ? <PasosAlcoholNoEntregado a={alc} es={es} enviado="" /> : <OrderTracker steps={pasos} />}</div><div className="hidden lg:block">{dinero}</div><div className="hidden lg:block">{acts}</div></div>
         </div>
       </div>
     </div>

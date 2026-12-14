@@ -11,6 +11,9 @@ import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../p
 import { useVerificacion } from "../../../pago/Verificacion";
 import { guardarCarritoMerc, leerCarritoMerc, type CarritoMerc } from "../Mercado";
 import { enviarMercado } from "./acciones";
+import { edadAlcohol } from "../acciones-pedido";
+import { AvisoAlcohol, EdadAlcohol, RechazoAlcohol } from "../../../pago/EdadAlcohol";
+import { estadoFecha, fechaParaEnviar, TEXTO_MENOR, TEXTO_MOTIVO, textoAlcohol, type Bi as BiA } from "@/lib/alcohol-pantallas";
 import { cargosDe } from "@/lib/margenes-calculo";
 import { refrescar } from "@/lib/nativo/senal";
 import { uuid } from "@/lib/uuid";
@@ -36,9 +39,16 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null);
   const [enMercado, setEnMercado] = useState(!pago), [hoja, setHoja] = useState(false), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
   const clave = useRef(uuid());
+  // 9al-8 · Alcohol (plan alcohol §4.2): la edad se pide aquí (la fecha vive solo mientras se escribe), se paga con tarjeta y el rechazo de la base se dice con su
+  // motivo. Todo detrás de las banderas del servidor: sin alcohol vendible no hay productos 21+ que pedir y esta parte no sale.
+  const [fechaN, setFechaN] = useState(""), [confirmaE, setConfirmaE] = useState(false), [vigenteE, setVigenteE] = useState<boolean | null>(null), [errEdad, setErrEdad] = useState<string | null>(null);
+  const [alcErr, setAlcErr] = useState<{ motivo: string; dato: unknown; msg: BiA | null; items: string[] } | null>(null);
   useEffect(() => { if (!dias.some((d) => d.k === dia) && dias[0]) setDia(dias[0].k); setHora(null); }, [modo]); // eslint-disable-line react-hooks/exhaustive-deps
   const lineas = (cart?.lines ?? []).map((l) => ({ l, p: o.prods.find((x) => x.id === l.item) })).filter((x): x is { l: CarritoMerc["lines"][number]; p: OpcionesMerc["prods"][number] } => !!x.p);
   const est = (p: OpcionesMerc["prods"][number], q: number) => p.cents * q;
+  const alcIds = lineas.filter((x) => x.p.edad > 0).map((x) => x.l.item), conAlcohol = alcIds.length > 0;
+  useEffect(() => { if (!conAlcohol) return; let vivo = true; void edadAlcohol().then((v) => { if (vivo) setVigenteE(v); }).catch(() => undefined); return () => { vivo = false; }; }, [conAlcohol]);
+  const quitarAlcohol = (ids: string[]) => { if (!cart) return; const fuera = ids.length ? ids : alcIds, n = { ...cart, lines: cart.lines.filter((l) => !fuera.includes(l.item)) }; guardarCarritoMerc(n.lines.length ? n : null); setCart(n.lines.length ? n : null); setAlcErr(null); setError(null); setConfirmaE(false); setFechaN(""); };
   const sub0 = lineas.reduce((a, x) => a + est(x.p, x.l.q), 0), tax = lineas.reduce((a, x) => a + Math.round((est(x.p, x.l.q) * x.p.tax) / 100), 0);
   const pesoT = lineas.filter((x) => x.p.k === "peso").reduce((a, x) => a + est(x.p, x.l.q) + Math.round((est(x.p, x.l.q) * x.p.tax) / 100), 0);
   const local = enMercado || !pago;
@@ -50,18 +60,30 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
   const fr = (o.dias.find((d) => d.k === dia)?.[modo === "pickup" ? "pk" : "dl"] ?? []);
   const miss = [!lineas.length ? E2("Agrega productos", "Add products") : null, !hora ? E2("Elige la hora", "Pick the time") : null, faltaMin ? E2(`Te faltan ${money(faltaMin)} para el envío`, `Add ${money(faltaMin)} for delivery`) : null,
     modo === "delivery" && (!o.dir || !o.dir.dentro) ? E2("Una dirección dentro de la zona", "An address inside the area") : null, modo === "delivery" && local ? E2("El envío se paga con tarjeta", "Delivery is paid by card") : null,
-    !local && !tarjeta ? E2("Tu tarjeta", "Your card") : null].filter((x): x is string => !!x);
+    !local && !tarjeta ? E2("Tu tarjeta", "Your card") : null,
+    conAlcohol && local ? E2("Pagar el alcohol con tarjeta", "Pay for the alcohol by card") : null,
+    conAlcohol && (!confirmaE || (vigenteE !== true && estadoFecha(fechaN) !== "ok")) ? E2("Confirmar tu edad (21 o más)", "Confirm your age (21 or older)") : null].filter((x): x is string => !!x);
   // 9k · 3-D Secure: la hoja del banco y, al confirmar, el mismo pedido otra vez con la misma clave.
   const V = useVerificacion(es, pago?.modo, pago?.pk);
   const enviar = async () => {
     if (!yo) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${o.negocio.id}/mercado`)}`); return; }
     if (miss.length || ocupado || !hora) return;
-    setOcupado(true); setError(null);
-    const r = await enviarMercado({ negocio: o.negocio.id, clave: clave.current, lineas: lineas.map((x) => ({ item: x.l.item, q: x.l.q, o: x.l.o })), modo, sub, nota, dia, hora, pago: local ? { tipo: "local" } : { tipo: "tarjeta", pm: tarjeta?.pm }, direccion: o.dir?.id ?? null, regla: o.cargos.regla })
+    setOcupado(true); setError(null); setAlcErr(null); setErrEdad(null);
+    const r = await enviarMercado({ negocio: o.negocio.id, clave: clave.current, lineas: lineas.map((x) => ({ item: x.l.item, q: x.l.q, o: x.l.o })), modo, sub, nota, dia, hora, pago: local ? { tipo: "local" } : { tipo: "tarjeta", pm: tarjeta?.pm }, direccion: o.dir?.id ?? null, ...(conAlcohol && vigenteE !== true && fechaParaEnviar(fechaN) ? { edad: fechaParaEnviar(fechaN)! } : {}), regla: o.cargos.regla })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo enviar. Revisa tu conexión.", en: "Could not send. Check your connection." } }));
     if (r.ok) { guardarCarritoMerc(null); router.push(`/mercado/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${o.negocio.id}/mercado`)}`); return; }
     setOcupado(false);
+    // 9al-8 · Alcohol: «menor» saca el alcohol del pedido y deja pedir lo demás; la fecha que no se pudo leer o la espera se dicen junto a la edad; el resto de los
+    // motivos de la base, con su texto y lo que se puede hacer. La fecha se olvida: nunca vuelve a la pantalla.
+    if ("alcohol" in r && r.alcohol) {
+      const a = r.alcohol as { motivo: string; items: string[]; dato?: unknown };
+      setFechaN("");
+      if (a.motivo === "edad" && !("edad" in r && r.edad)) { quitarAlcohol(a.items); setError(es ? TEXTO_MENOR.es : TEXTO_MENOR.en); return; }
+      if (a.motivo === "edad") { const t = textoAlcohol("edad", a.dato, r.msg); setErrEdad(es ? t.es : t.en); setAlcErr(a.dato && typeof a.dato === "object" && (a.dato as { pausa?: string }).pausa ? { motivo: "edad", dato: a.dato, msg: r.msg, items: a.items } : null); return; }
+      setAlcErr({ motivo: a.motivo, dato: a.dato ?? null, msg: r.msg, items: a.items }); return;
+    }
+    if ("edad" in r && r.edad) { setFechaN(""); setErrEdad(es ? r.msg.es : r.msg.en); return; }
     if (V.pide(r, () => { void enviar(); })) return;
     if ("cargos" in r && r.cargos) refrescar(router); // la regla de cargos cambió: la pantalla trae la nueva y la persona ve el total antes de enviar otra vez
     setError(es ? r.msg.es : r.msg.en);
@@ -122,6 +144,10 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
       {(KC.servicio > 0 || KC.pequeno > 0) && <div className="flex items-start gap-2 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60" data-cargos-info><span className="grid flex-none pt-0.5"><Icon name="info" size={13} color="rgba(11,14,18,.6)" /></span>
         {E2(`El cargo de servicio es de To’Latino (no del mercado): paga el cobro seguro con tarjeta, la app y la ayuda. Es ${o.cargos.bp / 100} % del pedido, entre ${money(o.cargos.min)} y ${money(o.cargos.max)}, solo con tarjeta.${KC.pequeno ? ` Menos de ${money(o.cargos.bajo)} lleva ${money(o.cargos.pequeno)} de pedido pequeño.` : ""} Si no se vende nada o te devolvemos todo, también se devuelve.`,
           `The service fee is To’Latino’s (not the market’s): it pays for secure card payments, the app and support. It is ${o.cargos.bp / 100}% of the order, between ${money(o.cargos.min)} and ${money(o.cargos.max)}, card only.${KC.pequeno ? ` Under ${money(o.cargos.bajo)} carries a ${money(o.cargos.pequeno)} small order fee.` : ""} If nothing is sold or we refund it all, it is refunded too.`)}</div>}
+      {alcErr && <RechazoAlcohol es={es} motivo={alcErr.motivo} dato={alcErr.dato} msg={alcErr.msg} items={alcErr.items.length ? alcErr.items : alcIds} nombres={lineas.filter((x) => (alcErr.items.length ? alcErr.items : alcIds).includes(x.l.item)).map((x) => nm(x.p.name))}
+        onQuitar={() => quitarAlcohol(alcErr.items)} onPickup={modo === "delivery" && o.pk ? () => { setModo("pickup"); setAlcErr(null); } : null} onTarjeta={pago ? () => { setEnMercado(false); setAlcErr(null); } : null} />}
+      {conAlcohol && <EdadAlcohol es={es} vigente={vigenteE} fecha={fechaN} setFecha={(v) => { setFechaN(v); setErrEdad(null); }} confirma={confirmaE} setConfirma={(v) => { setConfirmaE(v); setError(null); }} entrega={modo} errorEdad={errEdad} />}
+      {conAlcohol && local && <AvisoAlcohol tono="info" icon="card" id="pago-tarjeta" t={es ? TEXTO_MOTIVO.pago.es : TEXTO_MOTIVO.pago.en} />}
       {pago && <div><div className={K}>{E2("CÓMO PAGAS", "HOW YOU PAY")}</div>
         <div role="radiogroup" aria-label={E2("Cómo pagas", "How you pay")} className="mt-2 flex flex-col gap-2">
           <button type="button" role="radio" aria-checked={!enMercado} onClick={() => setEnMercado(false)} className={opcion(!enMercado)}><span className={radio(!enMercado)} /><span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{E2("Tarjeta", "Card")}</span><span className="block text-[12px] font-medium text-ink/60">{tarjeta ? tarjetaL(tarjeta) : E2("Agrega una tarjeta", "Add a card")}</span></span>{!enMercado && <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); setHoja(true); }} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-action">{E2("Cambiar", "Change")}</span>}</button>

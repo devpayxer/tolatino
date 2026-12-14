@@ -16,7 +16,7 @@ export type AlcPanel = {
   lic: LicenciaAlcohol | null; historial: EventoLic[]; regla: ReglaAlcohol | null; tipos: { key: string; t: Bi }[]; pausa: PausaAlc | null;
   articulos: Record<string, ArtAlc>; pausados: string[]; cifras: CifrasAlcPanel | null; pedido: PedidoAlc | null;
 };
-export type PedidoAlc = { op: string; numero: string; modo: string; listo: boolean; revisiones: Revision[]; ok: boolean };
+export type PedidoAlc = { op: string; numero: string; modo: string; listo: boolean; revisiones: Revision[]; ok: boolean; vigMin: number };
 
 export async function alcoholPanel(negocio: string, o: { cobros?: boolean; pedido?: { numero: string; usuario: string } | null } = {}): Promise<AlcPanel> {
   const lic = await licenciaAlcoholDe(db(), negocio);
@@ -55,5 +55,7 @@ async function pedidoAlc(negocio: string, numero: string, usuario: string): Prom
       where o.business_id = $1 and o.number = $2 and o.kind in ('order', 'market_order') and o.alcohol`, [negocio, numero])).rows[0];
   if (!o) return null;
   const r = await revisionDe({ usuario }, o.op);
-  return { op: o.op, numero, modo: o.modo, listo: o.listo, revisiones: r.revisiones.map((x) => ({ ...x, punto: null })), ok: r.ok };
+  // 9al-8 · cuántos minutos vale una revisión «ok» (alcohol_id_vigencia_min): solo para AVISAR en el panel; la base decide (alcohol_entrega_motivo).
+  const vigMin = await (await import("./config")).valor("alcohol_id_vigencia_min").catch(() => 0);
+  return { op: o.op, numero, modo: o.modo, listo: o.listo, revisiones: r.revisiones.map((x) => ({ ...x, punto: null })), ok: r.ok, vigMin };
 }

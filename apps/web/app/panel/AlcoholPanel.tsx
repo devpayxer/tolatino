@@ -13,6 +13,7 @@ import type { AlcPanel, PedidoAlc } from "@/lib/panel-alcohol";
 import { CLASES_ALCOHOL, CLASE_ALCOHOL_NOMBRE, ESTADO_LICENCIA_ALCOHOL, EVENTO_LICENCIA_ALCOHOL, horaDeMinuto, mlAOz, vendeConEstado, type ClaseAlcohol } from "@/lib/alcohol-comun";
 import { fechaTecleada, RESULTADO_ID_CORTO, TIPO_ID_NOMBRE } from "@/lib/admin-alcohol-comun";
 import { usd } from "@/lib/dinero-comun";
+import { vigenciaDeRevision } from "@/lib/alcohol-pantallas";
 import { alcArticulo, alcLicEnviar, alcLicRenovar, alcRevisar } from "./acciones-alcohol";
 import type { Ctx } from "./Panel";
 
@@ -110,7 +111,12 @@ const REV0: RevF = { que: "", tipo: "", estado: "", nac: "", vence: "", foto: fa
 export function alcoholPedido(c: Ctx, P: PedidoAlc): (Bloque | null)[] {
   const { E2 } = c, rec = P.modo !== "delivery";
   const out: (Bloque | null)[] = [{ type: "group", k: E2("ALCOHOL · 21+", "ALCOHOL · 21+") }];
-  out.push({ type: "note", tone: P.ok ? "ok" : "warn", icon: "shield", t: P.ok ? E2("Identificación en regla. Ya puedes entregarlo.", "ID checked and in order. You can hand it over now.")
+  // 9al-8 · «En regla» con su vigencia: una revisión «ok» vale alcohol_id_vigencia_min minutos; pasado ese plazo la base frena «Lo recogió» y «Entregado».
+  const okRev = P.revisiones.find((r) => r.resultado === "ok"), vig = P.ok && okRev ? vigenciaDeRevision(okRev.at, P.vigMin, Date.now()) : null;
+  if (P.ok && vig?.estado === "vencida") out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`La revisión de identificación pasó de ${P.vigMin} minutos y ya no vale: hay que revisarla otra vez. Hasta entonces el sistema no deja entregarlo.`, `The ID check is older than ${P.vigMin} minutes and no longer counts: it has to be checked again. Until then the system will not let it be handed over.`) });
+  else out.push({ type: "note", tone: P.ok ? (vig?.estado === "por_vencer" ? "warn" : "ok") : "warn", icon: "shield", t: P.ok ? (vig?.estado === "por_vencer"
+      ? E2(`Identificación en regla. Entrégalo ya: la revisión vale ${vig.quedan} min más.`, `ID checked and in order. Hand it over now: the check is good for ${vig.quedan} more min.`)
+      : E2("Identificación en regla. Ya puedes entregarlo.", "ID checked and in order. You can hand it over now."))
     : rec ? E2("Antes de entregarlo, revisa la identificación de quien recoge. Sin una revisión en regla, «Lo recogió» no se puede tocar.", "Before handing it over, check the pickup person’s ID. Without a passing check, “Picked up” can’t be tapped.")
       : E2("Quien lo lleva revisa la identificación en la puerta. Tú ves el resultado aquí.", "Whoever delivers checks ID at the door. You see the result here.") });
   if (P.revisiones.length) out.push({ type: "rows", k: E2("REVISIONES", "CHECKS"), items: P.revisiones.slice(0, 5).map((r): Fila => ({ key: r.id, icon: r.resultado === "ok" ? "check" : "warning",
