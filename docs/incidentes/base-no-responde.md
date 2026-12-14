@@ -16,6 +16,10 @@ _Manual interno de incidentes (9o; fase9-apertura.md §3.4). No es ayuda de El C
 - Diagnóstico por Sistema › Salud (disco y memoria de la base) y el registro del despliegue. Si el disco de la base se perdió → `servidor-perdido.md` (rol base: el disco aparte se vuelve a montar; si no existe, PITR desde el almacén).
 - Si la restauración de prueba falló: correr `restaurar-prueba.sh` en la réplica (la próxima corrida del temporizador o un commit con la orden en el ensayo) y no dar por bueno ningún respaldo hasta que una salga bien.
 
+- Seguridad · S-03 · Tras restaurar un respaldo (de otro entorno o de otra fecha), la llave con la que la base verifica quién pide (`acceso_llave`)
+  es la del respaldo. El siguiente despliegue la reescribe con `packages/db/roles.sh` (la `DB_ACCESO_LLAVE` del entorno); hasta entonces `/api/salud`
+  dice `firma.ok: false` y la app no ve las tablas delicadas (cierra en falso). Tras restaurar, se despliega (o se corre roles.sh) antes de dar la base por buena.
+
 ## Qué se le dice al fundador
 - «La base estuvo sin contestar N minutos. No se perdió nada (respaldo continuo, pérdida máxima 5 minutos) / se perdieron N minutos de …»
 
