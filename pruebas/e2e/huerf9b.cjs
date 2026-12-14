@@ -335,7 +335,7 @@ const H = 3600_000;
       const MAPA_JSON = JSON.parse(fsx.readFileSync(path.join(ENT.RAIZ, 'packages/db/mapa-de-datos.json'), 'utf8'));
       const mapaTs = cargar('apps/web/lib/datos/mapa.ts', { '../db': baseP, '../../../../packages/db/mapa-de-datos.json': MAPA_JSON });
       const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': baseP, './medios': falso });
-      const PG = cargar('apps/web/lib/datos/purgar.ts', { '../db': baseP, './mapa': mapaTs, '../mensajes-vecinos': { MENSAJES_DE: `select x.id from dm_messages x where x.sender_user_id = $1::uuid` },
+      const PG = cargar('apps/web/lib/datos/purgar.ts', { '../db': baseP, './mapa': mapaTs, '../mensajes-vecinos': { MENSAJES_DE: (p) => `select x.id from dm_messages x where x.sender_user_id = ${p}` },
         '../medios': falso, '../fotos-variantes': V, '../fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': baseP, './medios': falso, './fotos-variantes': V }) });
       const tel = `+1${require('../lib/telefono-libre.cjs').telefonoLibre('570555', null)}`;
       const P = (await q1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test, delete_at, delete_reason) values ($1, now(), 'Purga', $2, 'hzl', true, now() - interval '1 minute', 'priv') returning id::text`, [tel, `h9b ${RUN8}`])).id;
