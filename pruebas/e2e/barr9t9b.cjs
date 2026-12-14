@@ -441,7 +441,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 21 · datosPurga: dos cuentas vencidas; la primera lanza → la segunda se purga (queda su purge_runs) ──
     {
-      const DP = cargar('apps/web/lib/datos/purgar.ts', { '../db': base, './mapa': { mapa: async () => [], ident: (x) => `"${x}"` }, '../mensajes-vecinos': { MENSAJES_DE: (x) => `select x.id from dm_messages x where x.sender_user_id = ${x}` },
+      const DP = cargar('apps/web/lib/datos/purgar.ts', { '../db': base, './mapa': { mapa: async () => [], ident: (x) => `"${x}"` }, '../mensajes-vecinos': { MENSAJES_DE: `select x.id from dm_messages x where x.sender_user_id = $1::uuid` },
         '../barrido-uno': UNO, '../avisos': AVISOS, '../medios': MED });
       const vencida = async () => { const u = await usuario('Purga'); await replica(() => c.query(`update users set delete_at = '2000-01-01' where id = $1::uuid`, [u])); return u; };
       const U1 = await vencida(), U2 = await vencida();

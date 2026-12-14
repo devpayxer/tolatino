@@ -176,7 +176,12 @@ async function y4m(png, archivo) {
   const md = await pagina('cliente escritorio', 1360); await entrar(md, MARI); await md.goto(B + '/pedido/' + n1); await md.locator('[data-pantalla="APP-PEDIDO-MAPA"]').waitFor({ timeout: 20000 });
   await md.screenshot({ path: OUT + 'e8-cliente-mapa-d.png', fullPage: true }); ok(true, 'el mapa del cliente en escritorio');
   // Llegué → cobrar → Entregado: el teléfono deja de compartir y el mapa desaparece en las dos puntas.
-  await clic(j.getByRole('button', { name: 'Llegué' })); await clic(j.getByRole('button', { name: /^Cobrar \$/ })); await clic(j.getByRole('button', { name: /^Cobré \$.* · Entregado$/ }));
+  // Seguridad · S-10 · El punto lejos de arriba es un salto de lugar imposible: queda como señal de ubicación y la entrega pide la prueba (el código del cliente).
+  ok(sql(`select string_agg(distinct kind, ',') from delivery_location_signals where operation_id = (select id from operations where number = '${n1}')`) === 'salto', 'el punto lejos deja la señal «salto» en esa entrega');
+  await clic(j.getByRole('button', { name: 'Llegué' })); await clic(j.getByRole('button', { name: /^Cobrar \$/ }));
+  await j.getByText('PRUEBA DE ENTREGA · OBLIGATORIA EN ESTA ENTREGA').first().waitFor();
+  await j.getByLabel('O EL CÓDIGO DEL CLIENTE · 4 NÚMEROS').fill(sql(`select cliente from delivery_codes where operation_id = (select id from operations where number = '${n1}')`));
+  await clic(j.getByRole('button', { name: /^Cobré \$.* · Entregado$/ }));
   await j.getByText(/Entregado\. Gracias/).first().waitFor();
   ok(track(n1, "ended_reason||'|'||(token_hash is null)||'|'||(sharing_until is not null)") === 'entregado|true|true', '«Entregado» → la base cierra la ruta y borra el token');
   ok(await espera(async () => (await j.locator('[data-banda="ubicacion"]').count()) === 0, 10000), 'la banda «Compartiendo tu ubicación» desaparece');

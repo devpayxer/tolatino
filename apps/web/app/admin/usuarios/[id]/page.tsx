@@ -15,7 +15,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!u) notFound();
   const tab = TABS.has(sp.tab ?? "") ? sp.tab! : "resumen";
   // Comunidad (5c): solo después de usuario360() (permiso y ciudad ya revisados).
-  const [com, pts, mon] = tab === "comunidad" ? await Promise.all([comunidad360(u.id), puntos360(u.id), monedas360(u.id)]) : [null, null, null];
+  const [com, pts, mon] = tab === "comunidad" ? await Promise.all([comunidad360(s.id, u.id), puntos360(u.id), monedas360(u.id)]) : [null, null, null];
   // 6j · Actividad: boletos, RSVP y entradas (después de usuario360(): permiso y ciudad ya revisados).
   const act = tab === "act" ? await (await import("@/lib/evt-admin")).actividadEventos(u.id) : null;
   // 7b · Soporte: sus casos con To'Latino (quien ve Soporte).
