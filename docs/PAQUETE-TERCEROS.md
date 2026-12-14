@@ -130,6 +130,14 @@ Lo que hay hoy en Cloudflare (y está escrito en `reglas.json`):
 - Telnyx y Meta pueden mandar su propia respuesta de STOP, duplicada con la nuestra (1157).
 - Si falla el SMS crítico con la app caída, no hay plan: ese camino no se construyó (1801).
 
+**Antes de encender la voz real (llamar sin ver el número; 14 dic, Seguridad · S-11), en la cuenta de Telnyx, desde el teléfono (5 pasos)**
+1. El perfil de llamadas salientes, solo a EE. UU.
+2. Un tope diario de gasto (unos 5 USD) y la tarifa máxima por minuto más baja que deje.
+3. La recarga automática apagada, o con tope igual al del mes, y un aviso de saldo bajo.
+4. La grabación y la transcripción apagadas.
+5. Confirmar cuánto guarda Telnyx el registro de cada llamada: va al aviso de privacidad.
+La app ya pone su propio tope global y solo marca a destinos de EE. UU. validados; esto es la segunda capa, del lado de Telnyx.
+
 ---
 
 ## 3. Meta — WhatsApp Business — Paquete 9-1.3 (1 línea propia; 1150 y 1816 son compartidas)

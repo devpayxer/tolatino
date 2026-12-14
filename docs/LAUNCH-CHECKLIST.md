@@ -2085,7 +2085,9 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9w-11** · **«Nadie lo tomó» y el proceso que se cae (revisión de 9w-4):** el aviso sale después de soltar el dinero; si el proceso muere
       entre `despacho_agotar` y el aviso de un tramo sin nada retenido, no se vuelve a avisar (lo retenido sí se reintenta, y avisa al soltarse).
       Un aviso pendiente en la base (`notify_after`) lo cerraría.
-- [ ] **→ 9w-12** · **Seguridad · S-11** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic).
+- [ ] **→ 9w-12** · **Seguridad · S-11** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic). — **Hecha el 14 dic** la parte del servidor (tope global y solo destinos de EE. UU. validados). Faltan las dos líneas de abajo.
+- [ ] **→ 9w-12** · **Seguridad · S-11 (resto 1):** el botón de llamar solo aparece si el destino se puede llamar (la pantalla pregunta al servidor; nunca ofrece una llamada que el servidor va a negar).
+- [ ] **→ 9w-12** · **Seguridad · S-11 (resto 2):** el aviso de privacidad dice cuánto guarda Telnyx el registro de cada llamada, y la cuenta de Telnyx queda con sus 5 pasos (PAQUETE-TERCEROS, sección 2).
 
 - [ ] **→ 9b** · **Lo que dejó la revisión de 9w-9 (4 dic, Opus; detalle en el informe 9w9-revision2):** (1) dos casos dudosos del patrón
       «`return no(` después de escribir dentro de tx()»: `reservas.ts` › `rsvRetener` (si la hora nueva falla, la persona pierde la mesa retenida) y
@@ -2191,7 +2193,8 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
 - [ ] **→ 9w-10** · **Envíos del negocio, lo que quedó fuera de W2 (10 dic):** (1) «Nuevo envío» con fotos desde el panel (cotizar y cobrar: dinero, Opus); (2) el costo por milla en «Si no hay repartidor» (falta su función en `reparto-tarifas.ts`; hoy una nota sin cifras por `cotizacionManda`); (3) avisar a quien pagó cuando el negocio cancela (hoy auditoría y mensaje en pantalla); (4) «Entrégalo tú» y «Cámbialo a recoger» para Envíos (no están en la galería aprobada); (5) el mensaje fijo de un Envío le llega al negocio (≈6221, sin investigar).
 - [ ] **→ 9w-10** · **Auditoría después del hecho en el panel del reparto (revisión de W2, 10 dic):** `repProponer` (acciones-repartidores.ts) y `cancelarEnvio` con repartidor en camino escriben su auditoría en una transacción aparte, después de guardar; llevarla a la misma transacción (la firma de `proponerTerminos` es de W5).
 - [ ] **→ 9w-10** · **Panel › Cobros: lo que costaron los Envíos y los independientes (plan §6.3):** `app/panel/Cobros.tsx` no lo lee. Espera diseño.
-- [ ] **→ 9w-12** · **Seguridad · S-10** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic).
+- [x] **→ 9w-12** · **Seguridad · S-10** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic). — **✓ (14 dic):** cerrado; la fecha y el commit, en el documento privado del fundador. Lo que queda, en DESPUES (DA-28).
+- [x] **→ después de abrir (DA-28)** · **Seguridad · S-10 · Las señales de ubicación siguen a quien las tuvo (14 dic, revisión de Sonnet de S-10):** si una entrega se reasigna, decidir si la prueba la pide la entrega o solo quien tuvo las señales.
 - [ ] **→ 9w-10** · **La geocerca no aplica al repartidor fijo de un negocio (9w-12i1):** el repartidor fijo no pasa por la geocerca de 200 m / 120 s; decidir si le toca con el panel de Envíos.
 - [ ] **→ 9w-12** · **El mensaje fijo de un Envío de negocio le llega al negocio (9w-12j4):** no a quien recibe (no tiene la app; sin SMS por costo y privacidad): decisión en REVISION.
 - [ ] **→ 9w-12** · **Lo que no corrió fuera del CI en el cierre del reparto (9w-12a):** la prueba de contrato de Stripe (`scripts/contrato-stripe/prueba.cjs`,
@@ -2231,7 +2234,7 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
 - [x] **→ 9o** · **Seguridad · S-01** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic). — **✓ (14 dic):** cerrado; la fecha y el commit, en el documento privado del fundador. Lo que queda, en la línea siguiente.
 - [ ] **→ 9o** · **Seguridad · S-01 (resto):** Analítica (`tolatino_lectura`, en la réplica) con lectura solo de las tablas que usan `lib/admin-analitica.ts`, `lib/reportes.ts` y `lib/reporte-diario.ts`: inventario de esas consultas, migración nueva (retirar la lectura general y darla por tabla, también en los privilegios por defecto) y un guardián que compare la lista con las consultas que pasan por `dbAnalisis()`, con su al revés.
 - [ ] **→ 9o** · **`tiendas.yml` (CI) entra a la base como el dueño (E5, 11 dic):** pasarlo a `tolatino_app` o dejar escrito por qué no.
-- [ ] **→ 9w** · **Seguridad · S-02** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic).
+- [ ] **→ 9w** · **Seguridad · S-02** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic). — **Parte 1 hecha el 14 dic** (mensajes directos y seguros); la parte 2 (dinero) está en curso y las tablas de mensajes que quedan van después.
 - [ ] **→ 9w** · **Seguridad · S-03** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic).
 - [x] **→ 9w** · **Seguridad · S-21** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic). — **✓ (14 dic):** cerrado; la fecha y el commit, en el documento privado del fundador.
 - [x] **→ 9w** · **Seguridad · S-20** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic). — **✓ (14 dic):** cerrado; la fecha y el commit, en el documento privado del fundador.
