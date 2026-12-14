@@ -3,7 +3,8 @@
 # entra (tampoco el 22). Reúsa scripts/produccion/firewall.sh (reglas-app cloudflare) y la API de scripts/produccion/hetzner.sh con el token del
 # proyecto de pruebas (entorno «ensayo»). Solo a mano y con confirmación; solo ese servidor (por su id, comprobando su nombre), con su firewall
 # propio «tolatino-pruebas-app» aplicado al servidor por id: nada más del proyecto cambia.
-# · APLICAR: crea o pone al día las reglas y lo aplica al servidor si no lo tenía; después comprueba que /api/salud sigue en 200 por el dominio.
+# · APLICAR: crea o pone al día las reglas y lo aplica al servidor si no lo tenía; después comprueba que /api/salud sigue en 200 por el dominio y,
+#   si no vuelve en un minuto, lo quita solo (vuelta atrás) y falla.
 # · QUITAR: lo desprende del servidor (el rescate por SSH, sandbox-rescate.yml, necesita el 22: QUITAR antes del rescate y APLICAR después).
 # Va aparte de sandbox-rescate.yml: ese flujo tiene exactamente sus dos modos (guardián sandboxSeArreglaSolo).
 name: Firewall del sandbox
@@ -64,10 +65,22 @@ jobs:
             echo "✓ $FW creado ($id)"
           else firewall_reglas "$id" "$reglas"; echo "✓ $FW con las reglas del día"; fi
           if [ "$(aplicado "$id")" != True ]; then hapi POST "/firewalls/$id/actions/apply_to_resources" "{\"apply_to\":$QUIEN}" > /dev/null; echo "✓ $FW aplicado a $NOMBRE"; else echo "$FW ya estaba aplicado a $NOMBRE"; fi
-      - name: El sandbox sigue sirviendo (por Cloudflare)
+      - name: El sandbox sigue sirviendo (por Cloudflare); si no, vuelta atrás
         if: inputs.confirmar == 'APLICAR'
-        timeout-minutes: 3
+        timeout-minutes: 4
         run: |
-          sleep 20
-          c=$(curl -s -o /dev/null -m 30 -w '%{http_code}' https://pruebas.tolatino.com/api/salud || echo 000)
-          echo "/api/salud $c"; [ "$c" = 200 ] || { echo "::error::/api/salud contestó $c con el firewall puesto: si hace falta, corre este flujo con QUITAR"; exit 1; }
+          set -uo pipefail
+          c=000
+          for _ in 1 2 3; do
+            sleep 20
+            c=$(curl -s -o /dev/null -m 30 -w '%{http_code}' https://pruebas.tolatino.com/api/salud || echo 000)
+            echo "/api/salud $c"; [ "$c" = 200 ] && exit 0
+          done
+          # Vuelta atrás automática: sin salud con el firewall puesto, se quita (como QUITAR) y el flujo falla.
+          echo "::error::/api/salud contestó $c con el firewall puesto: se quita $FW de $NOMBRE (vuelta atrás)"
+          . scripts/produccion/hetzner.sh
+          id=$(firewall_de "$FW") || id=""
+          if [ -n "$id" ] && hapi POST "/firewalls/$id/actions/remove_from_resources" "$(printf '{"remove_from":[{"type":"server","server":{"id":%s}}]}' "$SERVIDOR")" > /dev/null; then
+            echo "✓ $FW quitado de $NOMBRE"
+          else echo "::error::No se pudo quitar $FW: corre este flujo con QUITAR"; fi
+          exit 1
