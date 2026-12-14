@@ -18344,6 +18344,26 @@ const guardianes = {
       falla(G, DM, 0, "reviews por user_id y review_helpful por (review_id, user_id): fusionar recalcula el «útil» de las reseñas de toda la persona (user_id = any) mirando sus marcas por la llave");
     if (!/const UTIL = `update reviews r set helpful_count = reviews_utiles\(r\.id\)\s+where r\.user_id = any \(\$2::uuid\[\]\) and exists \(select 1 from review_helpful h where h\.review_id = r\.id and h\.user_id = any \(\$1::uuid\[\]\)\)/.test(fu))
       falla(G, F, 0, "fusionar recalcula el «útil» de la persona por las reseñas de cada lado (r.user_id = any, su índice) y sus marcas por la llave de review_helpful (review_id, user_id = any)");
+    /* 14 dic · Seguridad · S-17 (LAUNCH 0263, M4) · La memoria de cada subida mira también la capa 3: con ese contenido oculto AHORA por reportes y sin
+       decidir, la subida nueva queda retenida para una persona (conReportes: un rechazo manda; con una aprobación anterior también queda retenida). Las dos llamadas a la
+       memoria (revisarSubida y revisarRetenida) pasan por memoriaConReportes; ocultoPorReportes lee media SOLO por media_oculta_por_reportes_sha (0452,
+       parcial por sha256 con el mismo «where»: pocas filas). Al revés: alrevesMemoriaReportes. */
+    {
+      const FD = "apps/web/lib/fotos-decision.ts", fd = existsSync(FD) ? sinComent(FD) : "";
+      const PRED_C3 = "status = 'review' and rev_capa = 'c3' and rev_llave is not null and purged_at is null";
+      if (!/\n\s*const mem = await memoriaConReportes\(x\.sha, x\.userId\);/.test(cuerpoFn(fr, "revisarSubida")) || !/const mem = reportada \? null : await memoriaConReportes\(f\.sha256 \?\? "", f\.uploaded_by\);/.test(cuerpoFn(fr, "revisarRetenida")))
+        falla(G, FR, 0, "S-17: la memoria de cada subida y de cada retenida del barrido pasa por memoriaConReportes (la memoria de siempre y la capa 3): con memoria() sola, un contenido oculto por reportes y sin decidir se publica en una subida nueva");
+      const ocr = cuerpoFn(fr, "ocultoPorReportes"), mcr = cuerpoFn(fr, "memoriaConReportes");
+      if (!ocr.includes(`select exists (select 1 from media where sha256 = $1::text and ${PRED_C3}) as v`) || !/const \[m, oculto\] = await Promise\.all\(\[memoria\(sha, userId, c\), ocultoPorReportes\(sha, c\)\]\);\s*return conReportes\(m, oculto\);/.test(mcr))
+        falla(G, FR, 0, `S-17: ocultoPorReportes pregunta «select exists (… from media where sha256 = $1::text and ${PRED_C3})» (la fila reportada sigue oculta por la capa 3 y sin decidir, por su índice parcial) y memoriaConReportes la junta con la memoria en conReportes`);
+      const cr = cuerpoFn(fd, "conReportes"), dc = cuerpoFn(fd, "decidir");
+      if (!/if \(m\?\.estado === "rechazada" \|\| !ocultoPorReportes\) return m;\s*return \{ estado: "en_revision" \};/.test(cr)
+        || !/if \(e\.memoria\?\.estado === "en_revision"\) return \{ estado: "retenida", capa: "memoria"/.test(dc) || dc.indexOf('"en_revision"') > dc.indexOf("const p ="))
+        falla(G, FD, 0, "S-17: conReportes: con la capa 3 sin decidir la memoria dice «en_revision» (salvo un rechazo, que manda), y decidir la deja retenida (capa memoria) antes de mirar la capa 1");
+      const mig = readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).map((y) => readFileSync(`packages/db/migrations/${y}`, "utf8").replace(/\s+/g, " ")).join("\n");
+      if (!mig.includes(`create index concurrently if not exists media_oculta_por_reportes_sha on media (sha256) where ${PRED_C3};`))
+        falla(G, DM, 0, `S-17: media sin el índice parcial media_oculta_por_reportes_sha (sha256) «where ${PRED_C3}» (0452): la memoria de cada subida recorrería media buscando el contenido oculto por reportes`);
+    }
   },
 
   /* 28 nov · fusionMueveLoQueDice (LAUNCH 9b «La fusión de cuentas falla entera si la cuenta comentó en la Comunidad»): lo que el mapa de datos dice
