@@ -33,7 +33,7 @@ const espera = async (f, v) => { for (let i = 0; i < 40; i++) { if (f() === v) r
   await d.getByText('Guardar', { exact: true }).last().click(); await d.getByText('Guardado · el cliente ya lo ve así.').waitFor();
   ok(await espera(() => ds('pay_cash_delivery'), 't') === 't', 'Pedidos en línea: efectivo al entregar');
   // App externa apaga el efectivo al entregar
-  await d.goto(B + P + '/entrega'); await d.getByText('Una app externa').click(); await d.getByText('DoorDash').click();
+  await d.goto(B + P + '/entrega'); await d.getByText('Una app externa').click(); await d.getByText('DoorDash', { exact: true }).click();
   await d.getByText('Guardar', { exact: true }).last().click(); await d.getByText('Guardado · el cliente ya lo ve así.').waitFor();
   ok(await espera(() => ds("who||'|'||external_app||'|'||pay_cash_delivery"), 'external|doordash|false') === 'external|doordash|false', 'app externa: DoorDash y sin efectivo al entregar');
   ok(+sql(`select count(*) from audit_entries where action='entrega.ajustes' and at > now() - interval '5 minutes'`) >= 2, 'auditoría de Entrega');

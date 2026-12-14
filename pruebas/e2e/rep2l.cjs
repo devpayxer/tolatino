@@ -27,7 +27,8 @@ const restaurar = () => { try { sql(`update delivery_settings set delivery=false
   const d = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); watch(d, 'panel'); globalThis.__p = [d];
   await entrar(d, '5705550133'); await d.goto(B + P + '/entrega'); await d.getByText(/TUS REPARTIDORES/).first().waitFor();
   await clic(d.getByText('Invitar repartidor', { exact: true }));
-  const campos = d.locator('main input'), nc = await campos.count(); await campos.nth(nc - 2).fill('Juan Repartidor'); await campos.nth(nc - 1).fill('(570) 555-0144');
+  // Por su etiqueta: Entrega trae otros campos debajo (9al-7, la licencia de licor).
+  await d.getByLabel('NOMBRE', { exact: true }).fill('Juan Repartidor'); await d.getByLabel('TELÉFONO · CON ESE NÚMERO ENTRA', { exact: true }).fill('(570) 555-0144');
   await clic(d.getByText('Crear código', { exact: true })); await d.getByText(/Dale este código: [A-Z0-9]{6}/).first().waitFor();
   const codigo = sql(`select invite_code from delivery_drivers where phone = '+1${JUAN_TEL}' and status <> 'removed'`);
   ok(/^[A-HJ-NP-Z2-9]{6}$/.test(codigo), `código creado (${codigo}), sin letras que se confunden`);

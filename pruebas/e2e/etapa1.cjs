@@ -180,7 +180,8 @@ const rechazo = (r) => r.st === 200 && /"ok":false/.test(r.t) && /segunda etapa|
     const dd = await nueva({ ...escritorio, viewport: { width: 1440, height: 900 } }, 'panel'); await entrar(dd, DUENO);
     await dd.goto(B + P + '/entrega'); await dd.getByText(/TUS REPARTIDORES/).first().waitFor();
     await clic(dd.getByText('Invitar repartidor', { exact: true }));
-    const campos = dd.locator('main input'), nc = await campos.count(); await campos.nth(nc - 2).fill('Juan Repartidor'); await campos.nth(nc - 1).fill('(570) 555-0166');
+    // Por su etiqueta: Entrega trae otros campos debajo (9al-7, la licencia de licor).
+    await dd.getByLabel('NOMBRE', { exact: true }).fill('Juan Repartidor'); await dd.getByLabel('TELÉFONO · CON ESE NÚMERO ENTRA', { exact: true }).fill('(570) 555-0166');
     await clic(dd.getByText('Crear código', { exact: true })); await dd.getByText(/Dale este código: [A-Z0-9]{6}/).first().waitFor();
     const codigo = sql(`select invite_code from delivery_drivers where phone = '+1${JUAN_TEL}' and status <> 'removed'`);
     ok(/^[A-HJ-NP-Z2-9]{6}$/.test(codigo), `el dueño crea el código del equipo (${codigo}) con la etapa 1`);

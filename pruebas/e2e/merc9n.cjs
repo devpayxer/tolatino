@@ -69,7 +69,8 @@ const money = require('../lib/usd.cjs'); // la regla real del dinero (lib/dinero
     console.log('A · el envío con el repartidor');
     await h.goto(B + P + '/entrega'); await verV(h.getByText(/TUS REPARTIDORES/));
     await clic(h.getByText('Invitar repartidor', { exact: true }));
-    const campos = h.locator('main input'), nc = await campos.count(); await campos.nth(nc - 2).fill(`Ramiro Merc${ID}`); await campos.nth(nc - 1).fill(`(${REP.slice(0, 3)}) ${REP.slice(3, 6)}-${REP.slice(6)}`);
+    // Por su etiqueta: Entrega trae otros campos debajo (9al-7, la licencia de licor).
+    await h.getByLabel('NOMBRE', { exact: true }).fill(`Ramiro Merc${ID}`); await h.getByLabel('TELÉFONO · CON ESE NÚMERO ENTRA', { exact: true }).fill(`(${REP.slice(0, 3)}) ${REP.slice(3, 6)}-${REP.slice(6)}`);
     await clic(h.getByText('Crear código', { exact: true })); await verV(h.getByText(/Dale este código: [A-Z0-9]{6}/));
     const codigo = /Dale este código: ([A-Z0-9]{6})/.exec(await texto(h))[1];
     ok(sql(`select status from delivery_drivers where business_id = '${MERC}' and phone = '+1${REP}' and status <> 'removed'`) === 'invited', `el mercado invita a su repartidor desde Panel › Entrega (código ${codigo})`);

@@ -247,7 +247,8 @@ async function negocio(base, suf) {
   ok(!!(await q1(`select 1 as x from alcohol_license_events where license_id = $1::bigint and kind = 'aviso' and dias = 7 and expires_on = $2::date`, [LM, en5])), '…y su evento «aviso» (7 días)');
   ok(!!(await q1(`select 1 as x from alcohol_license_events where license_id = $1::bigint and kind = 'aviso'`, [LS])), '(el de SIN tiene su evento aunque no haya a quién avisar)');
   ok((await vigente(MERC)) === LM, 'la que todavía no vence sigue vendiendo');
-  const plantillas = (await q(`select key from notif_templates where key like 'biz_alc_licencia_%' order by key`)).map((t) => t.key).join(',');
+  // Las cuatro del vencimiento (9al-7 suma ok, no y revocada: son de la verificación, no de este barrido).
+  const plantillas = (await q(`select key from notif_templates where key = any($1::text[]) order by key`, [['biz_alc_licencia_1', 'biz_alc_licencia_30', 'biz_alc_licencia_7', 'biz_alc_licencia_vencida']])).map((t) => t.key).join(',');
   ok(plantillas === 'biz_alc_licencia_1,biz_alc_licencia_30,biz_alc_licencia_7,biz_alc_licencia_vencida', `las cuatro plantillas existen (${plantillas})`);
   const n1 = avisados.length, evAntes = (await q1(`select count(*)::int as n from alcohol_license_events where license_id = any ($1::bigint[])`, [[LF, LM, LS]])).n;
   const p4 = await barrer();

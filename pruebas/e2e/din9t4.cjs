@@ -2473,7 +2473,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
         'mirar otra vez no repite nada; el segundo plan del mismo negocio también espera, con sus avisos, sin otra alerta al equipo');
       const v = await PL.planVista(SC.u, L.num), F = await PL.planesNegocio(SC.b), fila = F.find((x) => x.numero === L.num);
       const AT = cargar('apps/web/lib/admin-tx.ts', { './db': D });
-      const tx1 = (await AT.listaTx({ cities: [] }, { tab: 'plan', q: L.num, st: [], pag: 1 })).filas.find((x) => x.num === L.num);
+      const tx1 = (await AT.listaTx({ id: '00000000-0000-4000-8000-000000000001', cities: [] }, { tab: 'plan', q: L.num, st: [], pag: 1 })).filas.find((x) => x.num === L.num);
       ok(v?.st === 'paused' && v.espera && v.proximas.length === 0 && fila?.espera && fila.st === 'paused' && tx1?.banco === 'plan:sin_cuenta',
         `el plan del cliente (espera, sin próximas visitas), la fila del panel y el Super Admin (${tx1?.banco}) lo dicen`);
       const r1 = await PL.planCliente(SC.u, L.num, 'reanudar'), r2 = await PL.planCliente(SC.u, L.num, 'tarjeta', `pm_sim_visa_4242_${crypto.randomBytes(4).toString('hex')}`);
