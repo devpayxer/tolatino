@@ -170,7 +170,7 @@ Fable revisó el documento de los 25 pasos, sin leer el repositorio; lo comprob�
   - ESTADO.md (≤ 100 líneas) sale solo al arrancar: qué está servido, qué falta subir, qué corre en el CI y qué worktrees siguen vivos.
   - Lo cerrado de REVISION, LAUNCH y PROGRESS pasa a `docs/archivo/`. Nada se borra.
   - La medición se hace sola al cerrar cada bloque.
-- [x] 3. **Integrar con un comando.** _Servido en main el 14 dic a las 12:45 UTC (ab68b53a): `scripts/ci/integrar.mjs`, fragmentos que se enganchan solos (`cargarFragmentos`), `repartir.mjs --nuevas` y `correr.mjs --solo-fallos`. El CI cazó un comentario que escondía código a los guardianes: quedó el guardián `comentarioSinBloque`._
+- [ ] 3. **Integrar con un comando.**
   - Un solo comando hace todo: worktree, merge, guardián nuevo, reparto, tipos, y guardianes y pruebas de lo tocado.
   - `run.mjs` engancha solo los `guardianes/fragmentos/*.mjs`, y el reparto asigna solo cada prueba nueva.
   - Las pruebas muestran solo lo que falla, y la espera termina sola.
@@ -181,7 +181,7 @@ Fable revisó el documento de los 25 pasos, sin leer el repositorio; lo comprob�
   - Lo escribe Opus y lo revisa Sonnet.
 - [ ] 5. **Tres listas de pendientes:** «bloquea abrir», «antes de encender X» y «después de abrir», con su cuenta cada semana. De REVISION
   quedan como máximo 20 que de verdad esperan al fundador; el resto va al archivo. Lo hace Haiku con un script.
-- [x] 6. **Retomar lo pausado** (PROGRESS, «14 dic · PAUSA»). _14 dic: todo lo pausado ya estaba en main._
+- [ ] 6. **Retomar lo pausado** (PROGRESS, «14 dic · PAUSA»).
 
 ## Hecho (vigente)
 
