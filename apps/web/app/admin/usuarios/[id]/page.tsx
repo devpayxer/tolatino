@@ -27,7 +27,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // 9n-9 · Las cifras del encabezado (derivadas) y Dinero (solo quien ve transacciones, tx:ver; se lee solo en su pestaña).
   const U = await import("@/lib/admin-usuarios");
   const cif = await U.cifras360(u.id);
-  const din = !s.puede("tx", "ver") ? undefined : tab === "din" ? await U.dinero360(u.id) : null;
+  const din = !s.puede("tx", "ver") ? undefined : tab === "din" ? await U.dinero360(u.id, s.id) : null;
   // 9al-7 · Alcohol: declaraciones de edad, revisiones de identificación y si puede pedir alcohol (se lee solo en su pestaña).
   const alc = tab === "alc" ? await (await import("@/lib/admin-alcohol")).alcoholDePersona(s, u.id, { dec: typeof sp.dec === "string" ? sp.dec : null, rev: typeof sp.rev === "string" ? sp.rev : null }) : null;
   return <U360 alc={alc} alcPuede={s.puede("usr", "retirar") && !u.yoMismo} cif={cif} din={din} pri={pri} cpa={cpa} sop={sop} act={act} u={u} tab={tab} sub={SUBS.has(sp.sub ?? "") ? sp.sub! : "pub"} com={com} pts={pts} mon={mon} topeAjuste={s.role === "admin" ? 5000 : 500} topeMonedas={s.role === "admin" ? 1000 : 500} />;

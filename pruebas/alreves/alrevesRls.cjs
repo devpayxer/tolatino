@@ -7,6 +7,13 @@
 // Seguridad · S-02 (tanda 2, 0455): el seguro médico (user_insurances) y los mensajes entre vecinos (dm_threads, dm_messages): sin declarar, nada;
 // cada persona lo suyo y las dos personas de la conversación; otra persona ni ve ni escribe; un mensaje solo a su propio nombre; el equipo y el sistema
 // todo; dm_leido y dm_iniciadas exigen a la persona (lo suyo); datos_vaciar_derivados, datos_purga_pendiente y caso_partes, solo al equipo o al sistema.
+// Seguridad · S-02 (tanda 2, 0466): las tarjetas (payment_methods) y la cuenta de pagos del repartidor (driver_stripe_accounts), solo su dueña; la cuenta
+// de cobro de una silla (member_payout_accounts), solo la persona de la silla: su negocio no la lee, ni la escribe, ni la borra, ni la bloquea, y ve su
+// resumen por sillas_cobro_estado (otro negocio no); el equipo y el sistema todo; tarjeta_resumen y silla_cuenta_cobro responden solo lo suyo;
+// tarjeta_viva, driver_cobro_ahora, driver_indep_requisitos y driver_puede_recibir_indep exigen a la persona (lo suyo), y tarjetas_en_varias_cuentas al
+// equipo o al sistema.
+// Seguridad · S-02 (tanda 2, 0467): la cuenta de cobro del negocio (stripe_accounts), solo el negocio dueño (lee y escribe lo suyo); otra persona nada;
+// el equipo y el sistema todo; negocio_cuenta_cobro responde solo la cuenta, si cobra y si está en pausa.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync, spawnSync } = require('child_process');
 const R = ENT.RAIZ;
@@ -15,7 +22,13 @@ const J = 'packages/db/rls.json', M1 = 'packages/db/migrations/0391_rls_tablas_d
   MV = 'apps/web/lib/mensajes-vecinos.ts', MS = 'apps/web/lib/mis-seguros.ts', AC = 'apps/web/lib/acceso-db.ts', RP = 'apps/web/lib/repartidor-papeles.ts',
   PA = 'apps/web/lib/papeles-admin.ts', PU = 'apps/web/lib/datos/purgar.ts', FU = 'apps/web/lib/datos/fusionar.ts', EX = 'apps/web/lib/datos/exportar.ts', IN = 'apps/web/lib/inscripciones.ts',
   CF = 'apps/web/lib/citas-flujo.ts', AU = 'apps/web/app/admin/acciones-usuarios.ts', NUEVA = nuevaMigracion(),
-  M53 = 'packages/db/migrations/0453_acceso_exigir_persona_cerrada.sql', M68 = 'packages/db/migrations/0468_acceso_firmado.sql', INS = 'apps/web/instrumentation.ts';
+  M53 = 'packages/db/migrations/0453_acceso_exigir_persona_cerrada.sql', M68 = 'packages/db/migrations/0468_acceso_firmado.sql', INS = 'apps/web/instrumentation.ts',
+  M3 = 'packages/db/migrations/0466_rls_tanda2_cuentas_de_pago.sql',
+  M4 = 'packages/db/migrations/0467_rls_tanda2_cuenta_de_cobro_del_negocio.sql',
+  PAG = 'apps/web/app/(app)/pago/acciones.ts', SE = 'apps/web/lib/stripe-eventos.ts', CO = 'apps/web/lib/cobros.ts', SI = 'apps/web/lib/sillas.ts',
+  PC = 'apps/web/app/panel/acciones-cobros.ts', AD = 'apps/web/app/admin/acciones-dinero.ts',
+  CA = 'apps/web/lib/comision-aviso.ts', EL = 'apps/web/lib/evt-liquidacion.ts', PB = 'apps/web/lib/pagos-banco.ts', PE = 'apps/web/lib/pedidos.ts',
+  ADI = 'apps/web/lib/admin-dinero.ts', SIM = 'apps/web/app/api/pagos/simulador/alta/route.ts';
 // 14 dic · La migración sembrada es la MÁS NUEVA (un número después de la última), como lo sería una de verdad: con un número fijo viejo (0399), una
 // función que una migración posterior redefine (driver_papeles_falta en 0449) dejaba de ser la «última definición» y el caso ya no medía nada.
 function nuevaMigracion() {
@@ -23,6 +36,55 @@ function nuevaMigracion() {
   return `${d}/${String(Number(u.slice(0, 4)) + 1).padStart(4, '0')}_zz_alreves_rls.sql`;
 }
 const casos = [
+  // Seguridad · S-02 (0467) · la cuenta de cobro del negocio: forzada, su política cerrada, el disparador como su dueño, la función angosta y cada
+  // llamada declara quién pide (el panel, el negocio; el Super Admin, el equipo); la compra de un cliente lee por negocio_cuenta_cobro.
+  [M4, 'alter table stripe_accounts force row level security;\n', ''],
+  [M4, 'using (acceso_ve_todo() or coalesce(business_id = acceso_negocio(), false)) with check', 'using (acceso_ve_todo() or business_id = acceso_negocio()) with check'],
+  [M4, 'with check (acceso_ve_todo() or coalesce(business_id = acceso_negocio(), false));', 'with check (true);'],
+  [M4, 'alter function event_settlements_antes() security definer set search_path = public, pg_temp;\n', ''],
+  [M4, 'select a.stripe_account_id, a.charges_enabled, a.payouts_paused from stripe_accounts a', 'select a.stripe_account_id, a.charges_enabled, a.payouts_paused or a.bank_last4 is null from stripe_accounts a'],
+  [M4, 'revoke execute on function negocio_cuenta_cobro(text) from public;\n', ''],
+  [J, '    "stripe_accounts": { "clase": "pago", "politica": "negocio"', '    "zz_stripe_accounts": { "clase": "pago", "politica": "negocio"'],
+  [J, '"stripe_accounts": { "clase": "pago", "politica": "negocio"', '"stripe_accounts": { "clase": "pago", "politica": "persona"'],
+  [PC, 'qAcceso<{ a: string }>({ negocio: a.negocio.id }, `select stripe_account_id as a from stripe_accounts', 'db().query<{ a: string }>(`select stripe_account_id as a from stripe_accounts'],
+  [AD, '      await ponerAcceso(c, { equipo: s.id });\n      const r = await c.query(`update stripe_accounts', '      const r = await c.query(`update stripe_accounts'],
+  // La cuenta y su pausa son de la plataforma: el negocio no borra la fila ni cambia la pausa (stripe_accounts_quien); el disparador, siempre.
+  [M4, "  if tg_op = 'DELETE' then\n    raise exception 'acceso: la cuenta de cobro del negocio la quita solo el equipo o el sistema' using errcode = '42501';\n  end if;\n", ''],
+  [M4, '\n     or new.paused_by is distinct from old.paused_by or new.paused_at', '\n     or new.paused_at'],
+  [M4, 'before update or delete on stripe_accounts for each row', 'before update on stripe_accounts for each row'],
+  [M4, 'if coalesce(acceso_es_dueno() or acceso_ve_todo(), false) then return coalesce(new, old); end if;', 'if coalesce(acceso_es_dueno() or acceso_ve_todo() or acceso_negocio() is not null, false) then return coalesce(new, old); end if;'],
+  // Cada lectura o escritura de la cuenta de cobro del negocio declara quién pide (el sistema, el negocio o el equipo): sin ella, el guardián la nombra.
+  [CA, 'qAcceso<{ id: string; nombre: string; city: string }>({ sistema: "comision-aviso" },', 'db().query<{ id: string; nombre: string; city: string }>('],
+  [EL, '        await ponerAcceso(c, { sistema: "evt-liquidacion" });\n', ''],
+  [PB, 'qAcceso<{ acct: string; biz: string; city: string | null }>({ sistema: "pagos-banco" },', 'db().query<{ acct: string; biz: string; city: string | null }>('],
+  [PE, 'qAcceso<FilaAjustesPed>({ negocio },', 'db().query<FilaAjustesPed>('],
+  [ADI, 'qAcceso<{ estado: string; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; desde: string | null; quien: string | null; sim: boolean; acct: string }>({ equipo: s.id },', 'db().query<{ estado: string; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; desde: string | null; quien: string | null; sim: boolean; acct: string }>('],
+  [SIM, '    await ponerAcceso(c, { negocio: a.negocio.id });\n', ''],
+  [CO, 'from negocio_cuenta_cobro($1) a left join delivery_settings d on d.business_id = $1`', 'from stripe_accounts a left join delivery_settings d on d.business_id = a.business_id where a.business_id = $1`'],
+  // Seguridad · S-02 (0466) · tarjetas y cuentas de pago: forzadas, su política, las funciones angostas y cada llamada declara quién pide.
+  [M3, 'alter table payment_methods force row level security;\n', ''],
+  [M3, 'create policy acceso on driver_stripe_accounts to tolatino_app\n  using (acceso_ve_todo() or user_id = acceso_usuario())', 'create policy acceso on driver_stripe_accounts to tolatino_app\n  using (acceso_ve_todo() or true)'],
+  [M3, '  with check (acceso_ve_todo() or exists (select 1 from business_members m where m.id = member_payout_accounts.member_id', '  with check (acceso_ve_todo() or coalesce(business_id = acceso_negocio(), false) or exists (select 1 from business_members m where m.id = member_payout_accounts.member_id'],
+  [M3, 'coalesce(m.user_id = acceso_usuario(), false)))\n  with check', 'm.user_id = acceso_usuario()))\n  with check'],
+  [M3, '  using (acceso_ve_todo() or exists (select 1 from business_members m where m.id = member_payout_accounts.member_id', '  using (acceso_ve_todo() or coalesce(business_id = acceso_negocio(), false) or exists (select 1 from business_members m where m.id = member_payout_accounts.member_id'],
+  [M3, "  perform acceso_exigir_negocio(p_negocio, 'sillas_cobro_estado');\n", ''],
+  [M3, 'select mp.member_id, mp.status, mp.bank_last4, mp.charges_enabled from member_payout_accounts mp', 'select mp.member_id, mp.status, mp.bank_last4, mp.charges_enabled or mp.requirements = \'[]\' from member_payout_accounts mp'],
+  [M3, '(p_negocio is not null and acceso_negocio() is not distinct from p_negocio)', '(acceso_negocio() = p_negocio)'],
+  [M3, "  perform acceso_exigir_lectura(p_usuario, 'tarjeta_viva');\n", ''],
+  [M3, "  perform acceso_exigir_lectura(u, 'driver_indep_requisitos');\n", ''],
+  [M3, "  perform acceso_exigir_lectura(u, 'driver_puede_recibir_indep');\n", "  perform acceso_exigir_persona(null, 'driver_puede_recibir_indep');\n"],
+  [M3, 'alter function driver_payouts_antes() security definer set search_path = public, pg_temp;\n', ''],
+  [M3, "  perform acceso_exigir_lectura(u, 'driver_cobro_ahora');\n", ''],
+  [M3, "  perform acceso_exigir_ve_todo('tarjetas_en_varias_cuentas');\n", ''],
+  [M3, 'from payment_methods m where m.stripe_pm_id = p_pm $$;', 'from payment_methods m where m.stripe_pm_id = p_pm or m.card_fingerprint = p_pm $$;'],
+  [M3, 'where mp.member_id = p_miembro and mp.charges_enabled $$;', 'where mp.member_id = p_miembro $$;'],
+  [M3, 'revoke execute on function driver_indep_requisitos(uuid), driver_puede_recibir_indep(uuid), tarjeta_resumen(text), ', 'revoke execute on function driver_indep_requisitos(uuid), driver_puede_recibir_indep(uuid), '],
+  [J, '"payment_methods": { "clase": "pago", "politica": "persona"', '"payment_methods": { "clase": "pago", "politica": "sistema"'],
+  [J, '    "member_payout_accounts": { "clase": "pago", "politica": "silla"', '    "zz_member_payout_accounts": { "clase": "pago", "politica": "silla"'],
+  [PAG, 'qAcceso<{ n: number }>({ usuario: u.id }, `select count(*)::int as n from payment_methods', 'db().query<{ n: number }>(`select count(*)::int as n from payment_methods'],
+  [SE, '  await ponerAcceso(c, { sistema: "stripe" });\n', ''],
+  [CO, '  if (x.pm && !(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: x.userId });\n', ''],
+  [SI, 'await qAcceso({ usuario: userId }, `insert into member_payout_accounts', 'await db().query(`insert into member_payout_accounts'],
   // Seguridad · S-02 · la tanda 2: la política de cada tabla es la de su lista, forzada, y cada consulta declara quién pide.
   [M2, 'create policy acceso on dm_threads to tolatino_app\n  using (acceso_ve_todo() or coalesce(acceso_usuario() in (a_user_id, b_user_id), false))', 'create policy acceso on dm_threads to tolatino_app\n  using (true)'],
   [M2, 'alter table user_insurances force row level security;', ''],
@@ -100,7 +162,8 @@ const nuevas = [
   ['create or replace function zz_comillas() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin update "driver_documents" set aviso_dias = 0 where false; end $$;', /acceso_exigir/],
   ["create or replace function zz_copia() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin copy driver_documents (aviso_dias) from '/tmp/x'; end $$;", /acceso_exigir/],
   ["create or replace function zz_tarde() returns void language plpgsql security definer set search_path = public, pg_temp as $$ declare x int; begin x := 1; begin perform acceso_exigir_sistema('zz'); end; delete from driver_documents where false; end $$;", /acceso_exigir/],
-  ["create or replace function driver_papeles_falta(u uuid) returns text language sql stable as $$ select '' from driver_documents limit 0 $$;", /no corre como su dueño/],
+  // Seguridad · S-02 · driver_papeles_falta la redefine 0449 (después de esta migración de prueba, 0399): el caso va con una cuya última definición es anterior.
+  ["create or replace function op_tiene_privado(p_op bigint) returns boolean language sql stable as $$ select exists (select 1 from op_private p where p.operation_id = p_op) $$;", /no corre como su dueño/],
   ['create or replace view zz_alreves_docs as select user_id from driver_documents;', /security_invoker/],
   ['alter table op_private no force row level security;', /RLS encendida y forzada/],
   ['drop policy if exists acceso on driver_documents;', /una sola política/],
@@ -175,6 +238,67 @@ insert into follows (follower_user_id, target_kind, target_id) values (current_s
 with t as (insert into dm_threads (a_user_id, b_user_id, city_id, started_by) values (least(current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid), greatest(current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid), 'hzl', current_setting('zz.u1')::uuid) returning id)
 select set_config('zz.dt', (select id::text from t), true) is not null as hilo;
 insert into dm_messages (thread_id, sender_user_id, body) values (current_setting('zz.dt')::bigint, current_setting('zz.u1')::uuid, 'Hola, vecino');
+-- S-02 (0466) · una tarjeta y la cuenta de pagos de u1 (repartidor) y una silla de u2 en el negocio zz.ob con su cuenta de cobro.
+with p as (insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, simulated) values (current_setting('zz.u1')::uuid, 'pm_sim_visa_4242_zz' || substr(md5(random()::text), 1, 8), 'visa', '4242', '12/30', true) returning stripe_pm_id)
+select set_config('zz.pm', (select stripe_pm_id from p), true) is not null as tarjeta;
+insert into driver_stripe_accounts (user_id, city_id, stripe_account_id, simulated) values (current_setting('zz.u1')::uuid, 'hzl', 'acct_sim_drv-' || current_setting('zz.u1'), true);
+with m as (insert into business_members (business_id, kind, display_name, user_id) values (current_setting('zz.ob'), 'renter', 'Silla Rls', current_setting('zz.u2')::uuid) returning id)
+select set_config('zz.mb', (select id::text from m), true) is not null as silla;
+insert into member_payout_accounts (member_id, business_id, stripe_account_id, simulated, charges_enabled) values (current_setting('zz.mb')::uuid, current_setting('zz.ob'), 'acct_sim_m-' || current_setting('zz.mb'), true, true);
+-- S-02 (0467) · la cuenta de cobro del negocio zz.ob (cobra) y la de otro negocio zz.ob2.
+select set_config('zz.ob2', (select id from businesses where id <> current_setting('zz.ob') order by id limit 1), true) is not null as otro;
+insert into stripe_accounts (business_id, stripe_account_id, simulated, charges_enabled, bank_last4) values (current_setting('zz.ob'), 'acct_sim_zz-' || md5(random()::text), true, true, '6789')
+  on conflict (business_id) do update set charges_enabled = true, payouts_paused = false;
+insert into stripe_accounts (business_id, stripe_account_id, simulated) values (current_setting('zz.ob2'), 'acct_sim_zz-' || md5(random()::text), true) on conflict (business_id) do nothing;
+set local session authorization tolatino_app;
+select 't3sin:' || (select count(*) from payment_methods where user_id = current_setting('zz.u1')::uuid) || ':' || (select count(*) from driver_stripe_accounts where user_id = current_setting('zz.u1')::uuid) || ':' || (select count(*) from member_payout_accounts where member_id = current_setting('zz.mb')::uuid);
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u1'), true) is not null;
+select 't3u1:' || (select count(*) from payment_methods where user_id = current_setting('zz.u1')::uuid) || ':' || (select count(*) from payment_methods where user_id <> current_setting('zz.u1')::uuid) || ':' || (select count(*) from driver_stripe_accounts) || ':' || (select count(*) from member_payout_accounts);
+do $w$ begin perform driver_cobro_ahora(current_setting('zz.u1')::uuid); perform set_config('zz.k2', 'paso', true); exception when insufficient_privilege then perform set_config('zz.k2', 'negado', true); when others then perform set_config('zz.k2', 'otro:' || sqlstate, true); end $w$;
+select set_config('zz.tv1', tarjeta_viva(current_setting('zz.u1')::uuid, current_setting('zz.pm'))::text, true) is not null;
+do $w$ begin perform tarjetas_en_varias_cuentas(2); perform set_config('zz.k3', 'paso', true); exception when insufficient_privilege then perform set_config('zz.k3', 'negado', true); when others then perform set_config('zz.k3', 'otro:' || sqlstate, true); end $w$;
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u2'), true) is not null;
+select 't3u2:' || (select count(*) from payment_methods) || ':' || (select count(*) from driver_stripe_accounts) || ':' || (select count(*) from member_payout_accounts where member_id = current_setting('zz.mb')::uuid);
+select set_config('tolatino.acceso', 'negocio:' || current_setting('zz.ob'), true) is not null;
+do $w$ declare n bigint; begin update member_payout_accounts set updated_at = updated_at where member_id = current_setting('zz.mb')::uuid; get diagnostics n = row_count; perform set_config('zz.w5', n::text, true); exception when insufficient_privilege then perform set_config('zz.w5', 'negado', true); when others then perform set_config('zz.w5', 'otro:' || sqlstate, true); end $w$;
+do $w$ declare n bigint; begin delete from member_payout_accounts where member_id = current_setting('zz.mb')::uuid; get diagnostics n = row_count; perform set_config('zz.w8', n::text, true); exception when insufficient_privilege then perform set_config('zz.w8', 'negado', true); when others then perform set_config('zz.w8', 'otro:' || sqlstate, true); end $w$;
+select 't3neg:' || (select count(*) from payment_methods) || ':' || (select count(*) from driver_stripe_accounts) || ':' || (select count(*) from member_payout_accounts where member_id = current_setting('zz.mb')::uuid) || ':' || (select count(*) from (select 1 from member_payout_accounts where member_id = current_setting('zz.mb')::uuid for update) z) || ':' || current_setting('zz.w5', true) || ':' || current_setting('zz.w8', true) || ':' || (select count(*) from sillas_cobro_estado(current_setting('zz.ob')) s where s.miembro = current_setting('zz.mb')::uuid and s.cobra and s.estado = 'pending');
+select set_config('tolatino.acceso', 'negocio:' || current_setting('zz.ob2'), true) is not null;
+do $w$ begin perform sillas_cobro_estado(current_setting('zz.ob')); perform set_config('zz.k6', 'paso', true); exception when insufficient_privilege then perform set_config('zz.k6', 'negado', true); when others then perform set_config('zz.k6', 'otro:' || sqlstate, true); end $w$;
+select 't3otro:' || (select count(*) from member_payout_accounts) || ':' || current_setting('zz.k6', true) || ':' || (select count(*) from sillas_cobro_estado(current_setting('zz.ob2')));
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u3'), true) is not null;
+do $w$ begin insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, simulated) values (current_setting('zz.u1')::uuid, 'pm_sim_visa_1111_zz' || substr(md5(random()::text), 1, 8), 'visa', '1111', '12/30', true); perform set_config('zz.w6', 'paso', true); exception when insufficient_privilege then perform set_config('zz.w6', 'negado', true); when others then perform set_config('zz.w6', 'otro:' || sqlstate, true); end $w$;
+do $w$ begin perform driver_cobro_ahora(current_setting('zz.u1')::uuid); perform set_config('zz.k1', 'paso', true); exception when insufficient_privilege then perform set_config('zz.k1', 'negado', true); when others then perform set_config('zz.k1', 'otro:' || sqlstate, true); end $w$;
+with x as (update payment_methods set is_default = is_default where user_id = current_setting('zz.u1')::uuid returning 1), y as (update driver_stripe_accounts set updated_at = updated_at where user_id = current_setting('zz.u1')::uuid returning 1)
+select 't3u3:' || (select count(*) from payment_methods) || ':' || (select count(*) from driver_stripe_accounts) || ':' || (select count(*) from member_payout_accounts) || ':' || ((select count(*) from x) + (select count(*) from y)) || ':' || current_setting('zz.w6', true);
+do $w$ begin perform tarjeta_viva(current_setting('zz.u1')::uuid, current_setting('zz.pm')); perform set_config('zz.tv3', 'paso', true); exception when insufficient_privilege then perform set_config('zz.tv3', 'negado', true); when others then perform set_config('zz.tv3', 'otro:' || sqlstate, true); end $w$;
+select 't3fn:' || current_setting('zz.tv1', true) || ':' || current_setting('zz.tv3', true) || ':' || tarjeta_viva(current_setting('zz.u3')::uuid, current_setting('zz.pm')) || ':' || (select marca from tarjeta_resumen(current_setting('zz.pm'))) || ':' || (silla_cuenta_cobro(current_setting('zz.mb')::uuid) is not null);
+select set_config('tolatino.acceso', 'equipo:' || gen_random_uuid(), true) is not null;
+do $w$ begin perform tarjetas_en_varias_cuentas(2); perform set_config('zz.k4', 'paso', true); exception when insufficient_privilege then perform set_config('zz.k4', 'negado', true); when others then perform set_config('zz.k4', 'otro:' || sqlstate, true); end $w$;
+select 't3eq:' || (select count(*) from payment_methods where user_id = current_setting('zz.u1')::uuid) || ':' || (select count(*) from driver_stripe_accounts where user_id = current_setting('zz.u1')::uuid) || ':' || (select count(*) from member_payout_accounts where member_id = current_setting('zz.mb')::uuid);
+select 't3exige:' || current_setting('zz.k1', true) || ':' || current_setting('zz.k2', true) || ':' || current_setting('zz.k3', true) || ':' || current_setting('zz.k4', true);
+select 't4eq:' || (select count(*) from stripe_accounts where business_id in (current_setting('zz.ob'), current_setting('zz.ob2')));
+select set_config('tolatino.acceso', 'sistema:alreves', true) is not null;
+select 't4sis:' || (select count(*) from stripe_accounts where business_id in (current_setting('zz.ob'), current_setting('zz.ob2')));
+select set_config('tolatino.acceso', '', true) is not null;
+select 't4sin:' || (select count(*) from stripe_accounts) || ':' || (select count(*) from negocio_cuenta_cobro(current_setting('zz.ob')) k where k.cobra and k.cuenta is not null);
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u1'), true) is not null;
+with x as (update stripe_accounts set updated_at = updated_at where business_id = current_setting('zz.ob') returning 1)
+select 't4per:' || (select count(*) from stripe_accounts) || ':' || (select count(*) from x);
+select set_config('tolatino.acceso', 'negocio:' || current_setting('zz.ob'), true) is not null;
+do $w$ begin insert into stripe_accounts (business_id, stripe_account_id, simulated) values (current_setting('zz.ob2'), 'acct_sim_zzx-' || md5(random()::text), true); perform set_config('zz.w7', 'paso', true); exception when insufficient_privilege then perform set_config('zz.w7', 'negado', true); when others then perform set_config('zz.w7', 'otro:' || sqlstate, true); end $w$;
+with x as (update stripe_accounts set updated_at = updated_at where business_id = current_setting('zz.ob2') returning 1), y as (update stripe_accounts set updated_at = updated_at where business_id = current_setting('zz.ob') returning 1)
+select 't4neg:' || (select count(*) from stripe_accounts where business_id = current_setting('zz.ob')) || ':' || (select count(*) from stripe_accounts where business_id <> current_setting('zz.ob')) || ':' || (select count(*) from x) || ':' || (select count(*) from y) || ':' || current_setting('zz.w7', true);
+do $w$ begin delete from stripe_accounts where business_id = current_setting('zz.ob'); perform set_config('zz.s1', 'paso', true); exception when insufficient_privilege then perform set_config('zz.s1', 'negado', true); when others then perform set_config('zz.s1', 'otro:' || sqlstate, true); end $w$;
+do $w$ begin update stripe_accounts set payouts_paused = not payouts_paused where business_id = current_setting('zz.ob'); perform set_config('zz.s2', 'paso', true); exception when insufficient_privilege then perform set_config('zz.s2', 'negado', true); when others then perform set_config('zz.s2', 'otro:' || sqlstate, true); end $w$;
+do $w$ begin update stripe_accounts set paused_reason = 'zz' where business_id = current_setting('zz.ob'); perform set_config('zz.s3', 'paso', true); exception when insufficient_privilege then perform set_config('zz.s3', 'negado', true); when others then perform set_config('zz.s3', 'otro:' || sqlstate, true); end $w$;
+select 't4pausa:' || current_setting('zz.s1', true) || ':' || current_setting('zz.s2', true) || ':' || current_setting('zz.s3', true) || ':' || (select count(*) from stripe_accounts where business_id = current_setting('zz.ob') and not payouts_paused and paused_reason is null);
+select set_config('tolatino.acceso', 'equipo:' || current_setting('zz.u1'), true) is not null;
+do $w$ declare n bigint; begin update stripe_accounts set payouts_paused = true, paused_reason = 'zz', paused_by = current_setting('zz.u1')::uuid, paused_at = now() where business_id = current_setting('zz.ob'); get diagnostics n = row_count; perform set_config('zz.s4', n::text, true); exception when insufficient_privilege then perform set_config('zz.s4', 'negado', true); when others then perform set_config('zz.s4', 'otro:' || sqlstate, true); end $w$;
+do $w$ declare n bigint; begin delete from stripe_accounts where business_id = current_setting('zz.ob'); get diagnostics n = row_count; raise exception 'zz:%', n using errcode = 'P0001'; exception when sqlstate 'P0001' then perform set_config('zz.s5', sqlerrm, true); when insufficient_privilege then perform set_config('zz.s5', 'negado', true); when others then perform set_config('zz.s5', 'otro:' || sqlstate, true); end $w$;
+select 't4pausaeq:' || current_setting('zz.s4', true) || ':' || current_setting('zz.s5', true);
+select set_config('tolatino.acceso', '', true) is not null;
+reset session authorization;
 set local role tolatino_app;
 select 't2sin:' || (select count(*) from user_insurances where user_id in (current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid)) || ':' || (select count(*) from dm_threads where id = current_setting('zz.dt')::bigint) || ':' || (select count(*) from dm_messages where thread_id = current_setting('zz.dt')::bigint);
 select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u2'), true) is not null;
@@ -271,6 +395,8 @@ set local role tolatino_lectura;
 select pg_temp.zz_firmar('sistema:alreves');
 select 'lec:' || (select count(*) from driver_documents) || ':' || (select count(*) from op_private) || ':' || (select count(*) from driver_documents_now);
 select 't2lec:' || (select count(*) from user_insurances) || ':' || (select count(*) from dm_threads) || ':' || (select count(*) from dm_messages);
+select 't3lec:' || (select count(*) from payment_methods) || ':' || (select count(*) from driver_stripe_accounts) || ':' || (select count(*) from member_payout_accounts);
+select 't4lec:' || (select count(*) from stripe_accounts);
 rollback;
 `;
   const r = spawnSync('docker', ['exec', '-i', base, 'psql', '-U', 'tolatino', '-d', 'tolatino', '-qAt'], { input: sql, encoding: 'utf8' });
@@ -298,6 +424,24 @@ rollback;
     ['t2neg', (x) => x === '0:0:0', 'S-02 · un negocio no ve seguros ni mensajes entre vecinos'],
     ['t2exige', (x) => x === 'negado:negado:negado:paso:negado:negado:paso:negado:negado:negado:paso:negado:paso', 'S-02 · exigen quién pide: dm_leido y dm_iniciadas, la persona y solo lo suyo (sin declarar u otra persona, no); datos_vaciar_derivados, datos_purga_pendiente y caso_partes, solo el equipo o el sistema (sin declarar, la persona o un negocio, no)'],
     ['t2lec', (x) => x === '0:0:0', 'S-02 · la lectura no ve seguros ni mensajes aunque declare al sistema'],
+    ['t3sin', (x) => x === '0:0:0', 'S-02 · sin declarar: ninguna tarjeta, ninguna cuenta de pagos ni de cobro'],
+    ['t3u1', (x) => x === '1:0:1:0', 'S-02 · la persona ve su tarjeta (y ninguna otra) y su cuenta de pagos; ninguna cuenta de cobro de una silla ajena'],
+    ['t3u2', (x) => x === '0:0:1', 'S-02 · la persona de la silla ve su cuenta de cobro; ninguna tarjeta ni cuenta de pagos de otra'],
+    ['t3neg', (x) => x === '0:0:0:0:0:0:1', 'S-02 · el negocio no lee, ni bloquea, ni actualiza, ni borra la cuenta de cobro de su silla (0 filas); su panel obtiene estado, últimos 4 y si cobra por sillas_cobro_estado; ni tarjetas ni cuentas de repartidor'],
+    ['t3otro', (x) => x === '0:negado:0', 'S-02 · otro negocio no ve la cuenta de cobro de una silla ajena ni obtiene su resumen (sillas_cobro_estado: 42501); de las suyas, ninguna'],
+    ['t3u3', (x) => x === '0:0:0:0:negado', 'S-02 · otra persona no ve ni toca tarjetas ni cuentas ajenas (update: 0 filas) ni guarda una tarjeta a nombre de otra (with check)'],
+    ['t3fn', (x) => x === 'true:negado:false:visa:true', 'S-02 · tarjeta_viva: su dueña pregunta por su tarjeta (sí); otra persona por la de ella, negado (42501); por la suya con una tarjeta ajena, no; tarjeta_resumen solo la marca; silla_cuenta_cobro la cuenta con cobros activos'],
+    ['t3eq', (x) => x === '1:1:1', 'S-02 · el equipo ve todo (ya pasó puede() en la app)'],
+    ['t3exige', (x) => x === 'negado:paso:negado:paso', 'S-02 · driver_cobro_ahora: otra persona no, la persona sí; tarjetas_en_varias_cuentas: la persona no, el equipo sí'],
+    ['t3lec', (x) => x === '0:0:0', 'S-02 · la lectura no ve tarjetas ni cuentas aunque declare al sistema'],
+    ['t4sin', (x) => x === '0:1', 'S-02 (0467) · sin declarar: ninguna cuenta de cobro de negocio; negocio_cuenta_cobro sí responde la cuenta y si cobra'],
+    ['t4per', (x) => x === '0:0', 'S-02 (0467) · una persona no ve ni toca la cuenta de cobro de ningún negocio (update: 0 filas)'],
+    ['t4neg', (x) => x === '1:0:0:1:negado', 'S-02 (0467) · el negocio ve y actualiza su cuenta de cobro; no ve ni toca la de otro negocio ni crea una a su nombre (with check)'],
+    ['t4pausa', (x) => x === 'negado:negado:negado:1', 'S-02 (0467) · el negocio no borra su cuenta de cobro ni cambia la pausa de sus pagos (ni el motivo): 42501; la cuenta sigue igual'],
+    ['t4pausaeq', (x) => x === '1:zz:1', 'S-02 (0467) · el equipo pausa los pagos de un negocio (con motivo y quién) y puede quitar su cuenta de cobro'],
+    ['t4eq', (x) => x === '2', 'S-02 (0467) · el equipo ve las cuentas de cobro de los negocios (ya pasó puede() en la app)'],
+    ['t4sis', (x) => x === '2', 'S-02 (0467) · el sistema (webhook de Stripe verificado, pago del martes, pausas) ve las cuentas de cobro'],
+    ['t4lec', (x) => x === '0', 'S-02 (0467) · la lectura no ve cuentas de cobro aunque declare al sistema'],
     ['lec', (x) => x === '0:0:0', 'la lectura no ve nada aunque declare al sistema (ni por la vista driver_documents_now)'],
   ];
   if (r.status !== 0) { total++; console.log(`  ✗ base: la transacción de prueba no corrió (${r.status}): ${err.trim().slice(0, 300)}`); }

@@ -51,7 +51,7 @@ async function contexto(c: Q, negocio: string): Promise<Ctx | null> {
   return (await c.query<Ctx>(
     `select b.id, b.name, b.city_id as city, ci.timezone as tz, coalesce(st.plan, 'free') as plan, b.modules_on as mods, coalesce(b.modules_off, '{}'::jsonb) as off, b.address, b.phone, ci.name as ciudad,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            (select a.stripe_account_id from stripe_accounts a where a.business_id = b.id and a.charges_enabled and not a.payouts_paused) as cuenta,
+            (select k.cuenta from negocio_cuenta_cobro(b.id) k where k.cobra and not k.pausada) as cuenta,
             to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes, ${NOCHE_SQL("now()", "ci.timezone")}::text as hoy,
             (extract(epoch from (now() at time zone ci.timezone) - (${NOCHE_SQL("now()", "ci.timezone")} + time '12:00')) / 60)::int as "ahoraN",
             coalesce(s.reply_min, ${cfgSql("noche_responder_min")}) as reply, coalesce(s.hold_min, ${cfgSql("noche_mesa_guardada_min")}) as hold, s.list_cap as "listCap"
