@@ -38,7 +38,7 @@ const casos = [
   ['fotoMensajePrivada', PM, 'tr("chat_message", m.id, m.lang, m.t, false)', '({ body: m.t, translate: undefined as undefined | ReturnType<typeof tr>["translate"] })'],
   // traductorFueraDeTx: enviar un mensaje sin detectar su idioma, o detectándolo dentro de la transacción
   ['traductorFueraDeTx', ME, '  const lang = L.t ? idiomaTexto(await detectarIdioma(L.t), app) : null;', '  const lang = L.t ? idiomaTexto(null, app) : null;'],
-  ['traductorFueraDeTx', ME, "  const lang = L.t ? idiomaTexto(await detectarIdioma(L.t), yo?.lang) : null;\n  const r = await tx(async (c) => {\n", "  const r = await tx(async (c) => {\n    const lang = L.t ? idiomaTexto(await detectarIdioma(L.t), yo?.lang) : null;\n"],
+  ['traductorFueraDeTx', ME, "  const lang = L.t ? idiomaTexto(await detectarIdioma(L.t), yo?.lang) : null;\n  const r = await txAcceso({ usuario: userId }, async (c) => {\n", "  const r = await txAcceso({ usuario: userId }, async (c) => {\n    const lang = L.t ? idiomaTexto(await detectarIdioma(L.t), yo?.lang) : null;\n"],
   // mensajesTapados (con la foto, limpiar() sigue tapando antes de todo)
   ['mensajesTapados', ME, '  const tp = tapar(String(texto ?? ""));', '  const tp = { texto: String(texto ?? ""), tapado: false }; void tapar;'],
 ];

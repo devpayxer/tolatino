@@ -312,6 +312,20 @@ const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhos
       anotar(g10, [['persona', 'rechazar', BB, 'documento'], ...Array.from({ length: 60 }, (_, i) => [i % 2 ? 'c2' : 'c1', 'publicar', i % 2 ? A : BB, null])]);
       const g10A = await de(cA, g10), g10B = await de(cB, g10);
       ok(g10A === '422:memoria:documento' && g10B === '422:memoria:documento', `10g · una persona rechazó y después 60 modelos aprobaron (también la capa 2 para A): la persona sigue mandando (${g10A} · ${g10B})`);
+      // (h) Seguridad · S-17 (LAUNCH 0263, M4) · Ese contenido oculto AHORA por la capa 3 y sin decidir: una subida nueva queda retenida (memoria) para quien
+      // la subió y para otra persona; un rechazo de una persona manda; decidida la capa 3, decide otra vez la capa 1. Por media_oculta_por_reportes_sha (0452).
+      const h10 = await nuevo10(401); ok(h10.r.status === 200, '10h · limpia, publicada por la capa 1');
+      sql(`update media set status = 'review', rev_capa = 'c3', rev_motivo = 'reportes', rev_llave = 'privado/rev/${h10.id}.jpg', rev_at = now() where id = '${h10.id}'`);
+      const h10A = await de(cA, h10), h10B = await de(cB, h10);
+      ok(h10A === '202:memoria:no_segura' && h10B === '202:memoria:no_segura', `10h · oculto por reportes y sin decidir: la subida nueva del mismo contenido queda retenida para una persona, también para quien lo subió (${h10A} · ${h10B})`);
+      const h10x = await nuevo10(401);
+      sql(`update media set status = 'review', rev_capa = 'c3', rev_motivo = 'reportes', rev_llave = 'privado/rev/${h10x.id}.jpg', rev_at = now() where id = '${h10x.id}'`);
+      anotar(h10x, [['persona', 'rechazar', A, 'documento']]);
+      const h10R = await de(cB, h10x);
+      ok(h10R === '422:memoria:documento', `10h · con un rechazo de una persona, manda el rechazo (${h10R})`);
+      sql(`update media set status = 'visible', rev_capa = 'c1', rev_motivo = null, rev_llave = null where id = '${h10.id}'`);
+      const h10C = await de(cB, h10);
+      ok(h10C === '200:c1', `10h · decidida la capa 3 (vuelve a verse), la subida nueva la decide otra vez la capa 1 (${h10C})`);
     }
     const todo = JSON.stringify(vistas);
     ok(vistas.length > 0 && !todo.includes('Yolotzin') && !todo.includes('Quetzal') && !todo.includes(TA) && !todo.includes(NEG) && !todo.includes('hzl') && vistas.every((x) => x.imagen.ancho <= 640 && x.imagen.alto <= 640),

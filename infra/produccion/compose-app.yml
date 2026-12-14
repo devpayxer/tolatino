@@ -17,11 +17,16 @@ services:
       TOLATINO_SMS_MODO: telnyx
       TOLATINO_URL: ${TOLATINO_URL:-}
       TOLATINO_COMPA: ${TOLATINO_COMPA:-}
-      DATABASE_URL: postgres://tolatino:${POSTGRES_PASSWORD}@${DB_HOST}:5432/tolatino
-      # 9g · La base de análisis: la réplica de lectura (T#33).
-      DATABASE_URL_ANALISIS: postgres://tolatino:${POSTGRES_PASSWORD}@${REPLICA_HOST}:5432/tolatino
+      # Seguridad · S-01 · Cada servicio con su rol (0390), como el sandbox: la app entra como tolatino_app (sin superusuario, sin bypassrls, no es la
+      # dueña: la RLS de las tablas delicadas le aplica) y Analítica como tolatino_lectura (solo select). El dueño (tolatino) solo migra (migrar.sh).
+      # Las claves nacen en la máquina de la app (deploy.sh) y packages/db/roles.sh se las pone a los roles antes de arrancar el color nuevo.
+      DATABASE_URL: postgres://tolatino_app:${DB_APP_PASSWORD}@${DB_HOST}:5432/tolatino
+      # 9g · La base de análisis: la réplica de lectura (T#33), con el rol de lectura.
+      DATABASE_URL_ANALISIS: postgres://tolatino_lectura:${DB_LECTURA_PASSWORD}@${REPLICA_HOST}:5432/tolatino
       AUTH_SECRET: ${AUTH_SECRET}
       DATOS_SECRET: ${DATOS_SECRET}
+      # Seguridad · S-03 · La llave que firma quién pide para la base (lib/acceso-db.ts); sin ella la app no arranca (instrumentation.ts).
+      DB_ACCESO_LLAVE: ${DB_ACCESO_LLAVE}
       LLAVERO_SECRET: ${LLAVERO_SECRET}
       QR_LLAVE_PRIVADA: ${QR_LLAVE_PRIVADA}
       BARRIDO_TOKEN: ${BARRIDO_TOKEN}

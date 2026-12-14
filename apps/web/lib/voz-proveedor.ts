@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, createPrivateKey, createPublicKey, randomUUID, sign, verify, type KeyObject } from "node:crypto";
 import { huella } from "./cifrado";
+import { destinoEEUU } from "./destino-eeuu";
 import { firmaTelnyx, numeroSms, ordenVozTelnyx, vozTelnyxLista, type OrdenVoz } from "./compa/canales-proveedor";
 import { ENTORNO } from "./entorno";
 
@@ -108,7 +109,8 @@ export const ordenesSimulador = (): Recibida[] => (G.__tlVozSim ??= []);
 export async function comando(llamada: string, o: Orden, clave: string): Promise<boolean> {
   const m = modoVoz(), de = numeroVoz();
   if (m === "apagado" || !de || !/^[A-Za-z0-9:_-]{8,200}$/.test(llamada)) return false;
-  if (o.accion === "transfer" && !/^\+1\d{10}$/.test(o.a)) return false;
+  // Seguridad · S-11 · El puente solo sale a un número de la lista blanca (el que validó numeroParaPuentear), vuelto a mirar aquí.
+  if (o.accion === "transfer" && !destinoEEUU(o.a)) return false;
   if (m === "simulador") {
     ordenesSimulador().push({ accion: o.accion, llamada, aHuella: o.accion === "transfer" ? huella(o.a) : null, muestra: o.accion === "transfer" ? de : null,
       estado: "estado" in o ? o.estado : null, texto: o.accion === "speak" || o.accion === "gather_using_speak" ? o.texto : null });
