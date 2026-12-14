@@ -14,6 +14,7 @@ import { ubicacion } from "@/lib/ubicacion";
 import { misTerminos } from "@/lib/repartidor-terminos";
 import { misOfertas, misOfertasTramo } from "@/lib/repartidor-ofertas";
 import { misRutas } from "@/lib/ruta";
+import { miRampVista } from "@/lib/alcohol-ramp-estado";
 import { Repartidor } from "./Repartidor";
 import { miTurno, miViaje } from "./turno";
 
@@ -53,6 +54,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const pagos = (t === "perfil" || conAlta) && perfil ? await miSaldo(u.id) : null;
   // 9w-12m2 (A-2) · Su calificación del Mandao (estrellas; nunca la nota escrita ni quién), en la cuenta.
   const calif = t === "perfil" && !dentro ? await miCalificacion(u.id) : null;
-  return <Repartidor es={lang === "es"} t={t} c={dentro ? c : null} vuelta={sp.vuelta === "1"} gan={gan} cobroAhora={cobroAhora} movs={movs} viajesL={viajesL} terminos={terminos} perfil={perfil} papeles={papeles} altaOn={conAlta} aviso={aviso} simInv={simInv} pagos={pagos} calif={calif} p={p} nombre={u.first_name} tel={u.phone} equipos={equipos} entregas={entregas} llamarPedidos={llamarPedidos} ganancias={ganancias} salidas={salidas} s={s} rutas={rutas} ofertas={ofertas} sancion={sancion} turno={turno} viaje={viaje} ofertasViaje={ofertasViaje} />;
+  // 9al-13 · Su constancia RAMP por negocio (misRamp: estado, vencimiento, motivo; nunca el archivo). Solo los negocios donde ya hay una o donde la entrega de
+  // alcohol está encendida en la ciudad (apagada de fábrica).
+  const ramp = t === "perfil" && !dentro ? await miRampVista(u.id, equipos) : [];
+  return <Repartidor es={lang === "es"} t={t} c={dentro ? c : null} vuelta={sp.vuelta === "1"} gan={gan} cobroAhora={cobroAhora} movs={movs} viajesL={viajesL} terminos={terminos} perfil={perfil} papeles={papeles} altaOn={conAlta} aviso={aviso} simInv={simInv} pagos={pagos} calif={calif} ramp={ramp} p={p} nombre={u.first_name} tel={u.phone} equipos={equipos} entregas={entregas} llamarPedidos={llamarPedidos} ganancias={ganancias} salidas={salidas} s={s} rutas={rutas} ofertas={ofertas} sancion={sancion} turno={turno} viaje={viaje} ofertasViaje={ofertasViaje} />;
 
 }

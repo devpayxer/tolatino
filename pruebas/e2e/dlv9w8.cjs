@@ -225,7 +225,7 @@ const HOY = `(now() at time zone 'America/New_York')::date`, LUNES = `date_trunc
     await boton(pI, 'Llegué').click(); ok(await espera(() => sql(`select status from delivery_legs where id = ${m1.id}`), 'at_dropoff') === 'at_dropoff', 'esperaba en la base «at_dropoff»');
     ok(libro(uIndep) === antes, 'antes de entregar el libro no tiene nada de este viaje (capturado no es asentado)');
     const k = sql(`select code from delivery_leg_codes where leg_id = ${m1.id}`);
-    await pI.locator('input:not([type=file])').last().fill(k); await boton(pI, 'Entregado').click();
+    await pI.getByLabel('O EL CÓDIGO DEL CLIENTE · 4 NÚMEROS', { exact: true }).fill(k); await boton(pI, 'Entregado').click();
     ok(await visible(pI, 'Ganaste $4.25'), '2f · «Entregado»: «Ganaste $4.25» al momento (el libro lo asentó al entregar)');
     ok(libro(uIndep) === antes + 425 && sql(`select count(*) from driver_ledger where leg_id = ${m1.id} and kind = 'delivery_pay'`) === '1', 'la base: UN asiento delivery_pay de 4.25 (el que puso la base desde el cobro)');
     await pI.reload(); ok(await visible(pI, 'Ganaste $4.25'), 'recargar no asienta otra vez');

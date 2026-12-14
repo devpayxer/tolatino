@@ -195,7 +195,7 @@ const corto = (s: string) => s.split(/\.\s/)[0]!.replace(/\.$/, "");
    no declaró), salvo que ya no tenga quien lo avise: el repartidor ya no está asignado o activo, o la revisión que no pasó tiene más de
    alcohol_vuelta_espera_min minutos (un pedido no se queda atascado). En el mostrador (pickup), con el «no» de la revisión del equipo: el alcohol se queda
    en la tienda y lo demás se entrega y se cobra. */
-export async function volvioALaTienda(negocio: string, numero: string, actorId: string, alGuardar?: AlGuardar): Promise<ResE & { devuelto?: number }> {
+export async function volvioALaTienda(negocio: string, numero: string, actorId: string, alGuardar?: AlGuardar, soloMirar = false): Promise<ResE & { devuelto?: number }> {
   if (typeof negocio !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(negocio) || !NUM_REPARTO.test(numero) || !UUID.test(actorId)) return no("Ese pedido no existe.", "That order does not exist.");
   const o = (await db().query<{ id: string; mode: string | null; drv: boolean; cli: string; puede: boolean; vuelta: boolean; k: string | null; vieja: boolean }>(
     `select o.id::text, o.mode, o.user_id::text as cli,
@@ -210,8 +210,27 @@ export async function volvioALaTienda(negocio: string, numero: string, actorId: 
   if (!o.puede || o.cli === actorId) return no("Solo el equipo del negocio con acceso a los pedidos confirma la vuelta.", "Only the business team with access to orders confirms the return.");
   if (!o.k) return no("Este pedido no tiene una revisión de identificación que no pasó: no vuelve a la tienda.", "This order has no failed ID check: it does not go back to the store.");
   if (o.mode === "delivery" && o.drv && !o.vuelta && !o.vieja) return no("Todavía no vuelve: el repartidor no ha avisado que lo trae de vuelta.", "Not back yet: the driver has not said they are bringing it back.");
+  // 9al-13 · soloMirar: la MISMA regla, sin cerrar nada (el panel la pregunta para mostrar el botón; quien decide sigue siendo este camino).
+  if (soloMirar) return { ok: true };
   const r = await devueltoSinId(o.id, o.k, actorId, alGuardar);
   return r.ok ? { ok: true, devuelto: r.devuelto } : r;
+}
+
+/* 9al-13 · Lo que el panel muestra de la vuelta de un pedido con alcohol activo con una revisión que no pasó (null si no la hay): si el botón sale (la misma
+   regla de volvioALaTienda, preguntada con soloMirar) y, si no, por qué todavía no (el aviso del repartidor o los minutos de alcohol_vuelta_espera_min). */
+export type EstadoVuelta = { puede: boolean; modo: "delivery" | "pickup"; avisada: boolean; motivo: Bi | null; esperaMin: number; desde: string | null };
+export async function estadoVuelta(negocio: string, numero: string, actorId: string): Promise<EstadoVuelta | null> {
+  if (typeof negocio !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(negocio) || !NUM_REPARTO.test(numero) || !UUID.test(actorId)) return null;
+  // 9al-13 (revisión B4) · Solo para quien confirma la vuelta (el equipo del negocio con «Hoy y pedidos»): a nadie más le dice nada, quien sea que la llame.
+  const x = (await db().query<{ modo: string | null; avisada: boolean; espera: number; desde: string | null; puede: boolean }>(
+    `select o.mode as modo, o.user_id <> $3::uuid and exists (select 1 from business_members m where m.business_id = o.business_id and m.user_id = $3::uuid and m.status = 'active' and m.panel_off_at is null
+                     and (m.kind = 'owner' or m.panel_access && array['all', 'ord']::text[])) as puede, exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'alc_vuelta') as avisada,
+            cfg_int('alcohol_vuelta_espera_min') as espera, to_char(v.checked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde
+       from operations o join lateral alcohol_vuelta_de(o.id, null) v on true
+      where o.business_id = $1 and o.number = $2 and o.alcohol and o.status = 'confirmed' and o.kind in ('order', 'market_order')`, [negocio, numero, actorId])).rows[0];
+  if (!x || !x.puede) return null;
+  const r = await volvioALaTienda(negocio, numero, actorId, undefined, true);
+  return { puede: r.ok, modo: x.modo === "delivery" ? "delivery" : "pickup", avisada: x.avisada, motivo: r.ok ? null : r.msg, esperaMin: x.espera, desde: x.desde };
 }
 
 /* Cerrar como devuelto un pedido con alcohol que no se entregó por la identificación (checkId: el «no» de la revisión). Idempotente: un pedido ya cerrado

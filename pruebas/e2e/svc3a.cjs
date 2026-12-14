@@ -32,7 +32,7 @@ const restaurar = () => { try {
   // Editar Fade: dura 45, Kelvin $26, opción Largo del pelo
   await clic(p.getByText('Fade', { exact: true })); const d = p.locator(DET); await d.getByText('TIEMPO ENTRE CITAS').waitFor();
   await d.getByText('45 min', { exact: true }).click();
-  const kel = d.locator('label, div').filter({ hasText: /^SILLA 2 · KELVIN/ }).last(); await (await vis(d.getByRole('textbox').nth(4))).isVisible();
+  const kel = d.locator('label, div').filter({ hasText: /^SILLA 2 · KELVIN/ }).last(); 
   const inputs = d.locator('input'); const n = await inputs.count(); let hecho = false;
   for (let i = 0; i < n; i++) { const v = await inputs.nth(i).inputValue(); if (v === '25') { await inputs.nth(i).fill('26'); hecho = true; break; } }
   ok(hecho, 'precio de la silla de Kelvin editable');

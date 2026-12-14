@@ -1,0 +1,106 @@
+// Prueba al revés de alcoholRamp (9al-13 · plan alcohol.md §3.5, §4.4, §4.6, §4.7, §7.1, §7.2, §7.4; migración 0443): las pantallas de la constancia RAMP
+// y de la vuelta sin ID no abren una puerta que la base cierra. La subida (solo el negocio, parte Entrega, bandera encendida, su repartidor), el almacén
+// privado, el enlace firmado de 5 minutos para el equipo que revisa, el Super Admin con permiso y nota, nada del archivo en el panel ni en la app del
+// repartidor, el botón «Volvió a la tienda» decidido por la MISMA regla, y Cobros contando los devueltos. Cada caso mete el defecto en el archivo que
+// cuida y el guardián tiene que fallar con SU mensaje (y solo ese); después se restaura y el guardián vuelve a quedar limpio.
+// De punta a punta: pruebas/e2e/alc9al13.cjs y pruebas/e2e/alc9al13servidor.cjs.
+// Corre el guardián integrado (node guardianes/run.mjs --solo alcoholRamp) si ya está en run.mjs; si no, el fragmento
+// (guardianes/fragmentos/alcohol-ramp.mjs), que imprime con el mismo formato.
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ, G = 'alcoholRamp';
+const SUB = 'apps/web/app/api/alcohol/ramp/route.ts', VER = 'apps/web/app/api/alcohol/ramp/[id]/route.ts', L = 'apps/web/lib/alcohol-ramp.ts', E = 'apps/web/lib/alcohol-ramp-estado.ts';
+const AR = 'apps/web/app/admin/acciones-ramp.ts', PA = 'apps/web/lib/panel-alcohol.ts', AP = 'apps/web/app/panel/AlcoholPanel.tsx', AC = 'apps/web/app/panel/acciones-alcohol.ts';
+const AE = 'apps/web/lib/alcohol-entrega.ts', RB = 'apps/web/app/repartidor/alcohol-bloques.ts', RP = 'apps/web/app/repartidor/page.tsx', CR = 'apps/web/app/admin/ColasRamp.tsx';
+const integrado = new RegExp(`\\n  ${G}\\(\\) \\{`).test(fs.readFileSync(path.join(R, 'guardianes/run.mjs'), 'utf8'));
+const ORDEN = integrado ? `node guardianes/run.mjs --solo ${G}` : 'node guardianes/fragmentos/alcohol-ramp.mjs';
+let bien = 0, total = 0;
+const caso = (ok, que, extra = '') => { total++; if (ok) bien++; console.log(`  ${ok ? '✓' : '✗'} ${que}${extra ? ' → ' + extra : ''}`); };
+// [archivo, texto que se cambia (aparece UNA vez, o todas con «todas»), qué defecto, mensaje que tiene que salir, todas]
+const casos = [
+  // (1) La subida.
+  [SUB, 'if (!(await mismoOrigen())) return err(403', 'if (!(await mismoOrigen()) && false) return err(403', 'la subida sin mismo origen', 'la subida exige mismo origen'],
+  [SUB, 'if (!a || a.soloVer || a.yo.id !== me.id) return err(403', 'if (!a || a.yo.id !== me.id) return err(403', 'sube quien solo tiene lectura', 'nunca en solo lectura'],
+  [SUB, 'accesoPanel(String(f.textos.negocio ?? ""), "dlv");\n      if', 'accesoPanel(String(f.textos.negocio ?? ""), "ord");\n      if', 'la subida con la parte de pedidos en vez de Entrega', 'con la parte Entrega (dlv)'],
+  [SUB, 'if (!on) return err(403', 'if (!on && false) return err(403', 'se sube con la bandera apagada', 'sin «alcohol.entrega» encendido'],
+  [SUB, "where id = $1::bigint and business_id = $2 and kind = 'fixed' and status = 'active'`", "where id = $1::bigint and kind = 'fixed' and status = 'active'`", 'la constancia para el repartidor de otro negocio', 'solo para un repartidor fijo y activo de ESE negocio'],
+  [SUB, "'panel.alcohol_ramp_subir'", "'panel.alcohol_subir'", 'la subida sin su renglón de auditoría', 'deja su renglón de auditoría'],
+  // (2) guardarRamp.
+  [L, 'clave = `privado/ramp/${id}.${pdf ? "pdf" : "jpg"}`;', 'clave = `ramp/${id}.${pdf ? "pdf" : "jpg"}`;', 'la constancia al almacén público', 'la constancia va al almacén privado'],
+  [L, 'const ab = await abrirImagenSubida(a.ruta);', 'const ab = { ok: true as const, img: null as never };', 'la foto sin abrirla con la pieza', 'se abre con abrirImagenSubida'],
+  [L, 'if (pdf && pdfActivo(pdf)) return no(', 'if (pdf && false) return no(', 'un PDF con contenido activo', 'un PDF solo si es un PDF de verdad'],
+  [L, '    await borrarObjeto(clave).catch(() => undefined);\n', '', 'el archivo huérfano se queda si la fila no entra', 'el archivo sale del almacén'],
+  [L, 'equipo.puede("dlv", "aprobar") && (!equipo.cities.length', 'equipo.puede("dlv", "ver") && (!equipo.cities.length', 'el archivo lo ve quien solo mira la cola', 'el archivo lo ve solo quien lo revisa'],
+  [L, 'export const ENLACE_RAMP_SEG = 300;', 'export const ENLACE_RAMP_SEG = 86400;', 'el enlace del archivo dura un día', 'firmado, de 5 minutos'],
+  [L, '|| !timingSafeEqual(a, b)) return NO;', '|| !a.equals(b)) return NO;', 'la firma se compara sin tiempo constante', 'firmado, de 5 minutos'],
+  [L, '!d.clave.startsWith("privado/ramp/")', '!d.clave', 'se entrega cualquier llave del almacén', 'solo se entrega una llave de privado/ramp/'],
+  // (3) Ver el archivo.
+  [VER, '  const s = await staff();\n  if (!s) return no();', '  const s = await staff();', 'el archivo sin sesión del equipo', 'sin equipo o sin permiso, el mismo 404'],
+  [VER, '"repartidor.ramp.ver"', '"repartidor.ver"', 'ver la constancia sin su auditoría', 'queda en la auditoría'],
+  [VER, '"content-security-policy": "sandbox;', '"content-security-policy": "', 'el archivo fuera de la caja de arena', 'sale en caja de arena'],
+  // (4) El Super Admin.
+  [AR, 'if (!s || !s.puede("dlv", "aprobar")) return { ok: false', 'if (!s) return { ok: false', 'cualquiera del equipo abre la constancia', 'rampEnlace: solo Repartidores › aprobar'],
+  [AR, 'if (!s || !s.puede("dlv", "aprobar")) return no(E2("Tu rol no revisa', 'if (!s || !s.puede("dlv", "ver")) return no(E2("Tu rol no revisa', 'aprueba quien solo mira', 'rampRevisar: solo Repartidores › aprobar'],
+  [AR, 'if (!s || !s.puede("dlv", "aprobar")) return no(E2("Tu rol no revoca', 'if (!s) return no(E2("Tu rol no revoca', 'revoca cualquiera del equipo', 'rampRevocar: solo Repartidores › aprobar'],
+  [AR, 'RECHAZOS_RAMP[motivo]!.es } : {}), ref: { constancia: x.id } }, reason: n }));', 'RECHAZOS_RAMP[motivo]!.es } : {}), ref: { constancia: x.id } } }));', 'la revisión sin la nota en la auditoría', 'rampRevisar: con nota'],
+  [AR, 'Object.hasOwn(RECHAZOS_RAMP, rechazo)', 'rechazo.length > 0', 'el motivo del rechazo es texto libre', 'el motivo del rechazo sale de la lista'],
+  // (5) Nada del archivo en el panel ni en el repartidor.
+  [PA, 'const RAMP_VIVAS = new Set(["review", "approved", "rejected", "expired"]);', 'const RAMP_VIVAS = new Set(["review", "approved", "rejected", "expired", "object_key"]);', 'el panel nombra la llave del archivo', 'nunca el archivo ni su llave'],
+  [E, "flag_en_ciudad('alcohol.entrega', b.city_id)", "flag_en_ciudad('alcohol.entrega', b.city_id) and exists (select object_key from driver_alcohol_certs)", 'la vista del repartidor lee la llave', 'nunca el archivo ni su llave'],
+  [AP, 'await fetch("/api/alcohol/ramp", {', 'await fetch("/api/alcohol/ramp/" + "ver", {', 'el panel apunta al archivo', 'nunca el archivo ni su llave'],
+  [AE, 'r.status = \'approved\' and r.expires_on >= fecha_en_ciudad(r.city_id, now()) as vigente,\n            to_char(r.created_at', 'r.status = \'approved\' and r.expires_on >= fecha_en_ciudad(r.city_id, now()) as vigente, r.object_key,\n            to_char(r.created_at', 'misRamp lee la llave del archivo', 'misRamp no lee la llave'],
+  [RB, 'compact: true, chev: false };\n  }) }', 'compact: true, chev: false, acts: [] };\n  }) }', 'el repartidor puede actuar sobre su constancia', 'el repartidor solo ve su constancia'],
+  // (6) La vuelta.
+  [AE, '  if (soloMirar) return { ok: true };\n', '', 'mirar la vuelta la cierra', 'con soloMirar no cierra nada'],
+  [AE, 'const r = await volvioALaTienda(negocio, numero, actorId, undefined, true);', 'const r = { ok: x.avisada, msg: null as never };', 'el botón con una copia de la regla', 'lo decide la misma regla'],
+  [AC, 'alcVolvio(id: string, numero: string): Promise<Res> {\n  const a = await entrar(id, "ord");\n  if (!a) return SIN_ACCESO;\n  if (a.soloVer) return SIN_ACCESO;', 'alcVolvio(id: string, numero: string): Promise<Res> {\n  const a = await entrar(id, "ord");\n  if (!a) return SIN_ACCESO;', 'la vuelta en solo lectura', 'nunca en solo lectura'],
+  [AC, 'volvioALaTienda(a.negocio.id, numero, a.yo.id,', 'volvioALaTienda(a.negocio.id, numero, String(id),', 'la vuelta con otra persona que la de la sesión', 'quien está en sesión'],
+  [AC, 'return { ok: false, mensaje: errorDeEntrega(e) ?? { es: "No pudimos cerrar la vuelta', 'return { ok: false, mensaje: { es: String((e as Error).message), en: "No pudimos cerrar la vuelta', 'el error de la base sale crudo', 'el error de la base se dice en palabras'],
+  [AC, 'if (!(await rampDeNegocio(a.negocio.id, { negocio: a.negocio.id })).some((x) => x.id === cert && (x.estado === "review" || x.estado === "approved"))) return no(', 'if (false) return no(', 'se retira la constancia de otro negocio', 'solo una constancia de ESTE negocio'],
+  [AP, 'if (V.puede) out.push(', 'if (V) out.push(', 'el botón sale aunque el servidor diga que no', 'sale solo cuando el servidor dice que se puede'],
+  [AP, 'if (V && !c.d.soloVer)', 'if (V)', 'el botón en solo lectura', 'en solo lectura no sale'],
+  // (7) Cobros.
+  [PA, " or (o.status = 'done' and o.status_detail = 'devuelto'))::int", ")::int", 'Cobros sin los devueltos', 'cuenta los devueltos'],
+  // (9) La revisión de seguridad.
+  [L, '  if (await esSuNegocio(db(), staffId, x.negocio)) return true;\n', '', 'rampEsSuya sin su negocio', 'rampEsSuya pregunta su negocio'],
+  [L, '  if (await esSuPersona(db(), staffId, x.usuario)) return true;\n', '', 'rampEsSuya sin su persona', 'rampEsSuya pregunta su negocio'],
+  [L, '  if (await rampEsSuya(equipo.id, certId)) return null;\n', '', 'el enlace para su propio negocio', 'el enlace del archivo nunca para lo suyo'],
+  [L, '  if (await rampEsSuya(equipo.id, certId)) return NO;\n', '', 'la ruta entrega lo suyo', 'la ruta del archivo tampoco entrega lo suyo'],
+  [L, '  if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== vence) return false;', '  if (Number.isNaN(t)) return false;', '2026-02-31 pasa', 'la fecha de vencimiento: un día que existe'],
+  [L, 'export const RAMP_MAX_ANOS = 5;', 'export const RAMP_MAX_ANOS = 50;', 'tope de 50 años', 'la fecha de vencimiento: un día que existe'],
+  [SUB, '      if (!venceRampValido(f.textos.vence)) return err(400', '      if (false) return err(400', 'la ruta abre el archivo con una fecha imposible', 'la ruta mira la fecha (venceRampValido)'],
+  [AR, '  if (await rampEsSuya(s.id, String(id))) return no(E2("Esta constancia es de un negocio tuyo o tuya: la revisa', '  if (false) return no(E2("Esta constancia es de un negocio tuyo o tuya: la revisa', 'aprueba la de su propio negocio', 'rampRevisar: pregunta si es lo suyo'],
+  [AR, '  if (await rampEsSuya(s.id, String(id))) return no(E2("Esta constancia es de un negocio tuyo o tuya: la revoca', '  if (false) return no(E2("Esta constancia es de un negocio tuyo o tuya: la revoca', 'revoca la de su propio negocio', 'rampRevocar: pregunta si es lo suyo'],
+  [AR, '  if (await rampEsSuya(s.id, String(id ?? ""))) return { ok: false', '  if (false) return { ok: false', 'abre la de su propio negocio', 'rampEnlace: pregunta si es lo suyo'],
+  [AE, '  if (!x || !x.puede) return null;', '  if (!x) return null;', 'la vuelta le habla a cualquiera', 'estadoVuelta solo le dice algo al equipo'],
+  [PA, 'rampDeNegocio(negocio, { negocio }).then((L) => L.filter((x) => RAMP_VIVAS.has(x.estado))),', 'rampDeNegocio(negocio, { negocio }),', 'el panel cuenta las retiradas', 'solo cuenta las constancias vivas'],
+  // (8) Sin emoji.
+  [CR, '"use client";', '"use client"; // \u{1F37A}', 'un emoji en la cola', 'sin emoji'],
+];
+const correr = () => {
+  try { execSync(ORDEN, { cwd: R, stdio: 'pipe' }); return []; }
+  catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)); }
+};
+const t0 = Date.now();
+console.log(`al revés de ${G} (constancia RAMP y vuelta sin ID) con: ${ORDEN}`);
+const limpio0 = correr();
+if (limpio0.length) { console.log(`  ✗ el guardián ya falla ANTES de meter defectos: ${limpio0[0].trim().slice(0, 200)}`); process.exit(1); }
+for (const [f, a, b, que, msg, todas] of casos) {
+  const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8');
+  const veces = orig.split(a).length - 1;
+  if (todas ? veces < 1 : veces !== 1) { total++; console.log(`  ✗ «${que}»: el texto a cambiar aparece ${veces} veces en ${f} (tiene que ser ${todas ? 'al menos una' : 'una'}): ${a.trim().slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, todas ? orig.split(a).join(b) : orig.replace(a, () => b));
+  let lineas; try { lineas = correr(); } finally { fs.writeFileSync(ruta, orig); }
+  const l = lineas.find((x) => x.includes(msg));
+  const otros = lineas.filter((x) => !x.includes(msg));
+  // Rojo por SU motivo (y solo por ese) y verde al deshacer.
+  const despues = correr();
+  caso(!!l && !otros.length && !despues.length, `${G} al revés (${path.basename(f)}: «${que}»)`,
+    !l ? (lineas.length ? 'otro mensaje: ' + lineas[0].trim().slice(0, 160) : 'el guardián no falló')
+      : otros.length ? 'además falló por otro motivo: ' + otros[0].trim().slice(0, 160)
+        : despues.length ? 'al deshacer sigue rojo: ' + despues[0].trim().slice(0, 160) : l.trim().slice(0, 200));
+}
+let limpio = true;
+if (!require('../lib/alreves-fin.cjs')(R, { mostrar: true })) limpio = false;
+console.log(`\n${bien}/${total} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'} · ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+process.exit(bien === total && limpio ? 0 : 1);

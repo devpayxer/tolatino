@@ -3,6 +3,8 @@
    fecha de nacimiento en la puerta y, sin identificación válida, se devuelve): aquí se teclea lo que se ve, el servidor decide, y solo «ok» deja entregar. */
 import { RESULTADO_PUERTA, TIPO_ID, estadoFecha, fechaParaEnviar, fechaTecleada } from "@/lib/alcohol-pantallas";
 import type { EntradaRevision } from "@/lib/alcohol-id";
+import type { MiRampVista } from "@/lib/alcohol-ramp-estado";
+export type { MiRampVista };
 
 type Dos = (a: string, b: string) => string;
 export type RevForm = {
@@ -57,4 +59,21 @@ export function bloquesRevisionId({ E2, es, x, f, set, pend, guardar, volver }: 
   }
   B.push({ type: "acts", items: [{ l: E2("Guardar revisión", "Save the check"), v: "primary", icon: "check", off: pend || entradaDeRevision(f) === null, onClick: guardar }] });
   return B;
+}
+
+/* 9al-13 · Cuenta › Constancia RAMP: por cada negocio donde reparte, el estado de su constancia (en revisión, aprobada hasta…, rechazada con el motivo,
+   vencida). Solo se ve: la sube su negocio (0443) y la aprueba To’Latino. Sin la aprobada y vigente no recibe pedidos con alcohol de ese negocio. Puro. */
+const diaRamp = (iso: string | null, es: boolean) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).replace(/\./g, "") : "—");
+export function bloquesMiRamp({ E2, es, ramp }: { E2: Dos; es: boolean; ramp: MiRampVista[] }): Record<string, unknown>[] {
+  if (!ramp.length) return [];
+  const TAG: Record<MiRampVista["estado"], [string, string]> = { aprobada: [E2("APROBADA", "APPROVED"), "signal"], vencida: [E2("VENCIDA", "EXPIRED"), "danger"], revision: [E2("EN REVISIÓN", "IN REVIEW"), "neutral"], rechazada: [E2("RECHAZADA", "REJECTED"), "danger"], sin: [E2("SIN CONSTANCIA", "NO CERTIFICATE"), "neutral"] };
+  return [{ type: "rows", k: E2("CONSTANCIA RAMP · ALCOHOL", "RAMP CERTIFICATE · ALCOHOL"), items: ramp.map((r) => {
+    const v = diaRamp(r.vence, es);
+    const s = r.estado === "aprobada" ? E2(`Puedes llevar alcohol de este negocio · vence el ${v}${r.renovacion ? " · renovación en revisión" : ""}`, `You can carry this business’s alcohol · expires ${v}${r.renovacion ? " · renewal in review" : ""}`)
+      : r.estado === "vencida" ? E2(`Venció el ${v}: no recibes pedidos con alcohol. Pídele a tu negocio que suba la vigente.`, `Expired on ${v}: you get no alcohol orders. Ask your business to upload the current one.`)
+      : r.estado === "revision" ? E2(`To’Latino la está revisando · vence el ${v}. Mientras tanto no recibes pedidos con alcohol.`, `To’Latino is reviewing it · expires ${v}. Until then you get no alcohol orders.`)
+      : r.estado === "rechazada" ? E2(`No se aprobó${r.rechazo ? `: ${r.rechazo.es.toLowerCase()}` : ""}. Tu negocio puede subir otra.`, `Not approved${r.rechazo ? `: ${r.rechazo.en.toLowerCase()}` : ""}. Your business can upload another.`)
+      : E2("Sin constancia: no recibes pedidos con alcohol. La sube tu negocio.", "No certificate: you get no alcohol orders. Your business uploads it.");
+    return { key: `ramp-${r.negocio}`, icon: "shield", t: r.nombre, s, tag: TAG[r.estado][0], tone: TAG[r.estado][1], compact: true, chev: false };
+  }) }, { type: "note", tone: "ink", icon: "lock", t: E2("La foto de tu constancia solo la ve To’Latino para revisarla. Tu negocio ve el estado; el cliente, nada.", "Only To’Latino sees the photo of your certificate, to review it. Your business sees the status; the customer, nothing.") }];
 }
