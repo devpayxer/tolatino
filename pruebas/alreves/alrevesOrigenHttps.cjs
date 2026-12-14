@@ -25,6 +25,11 @@ const casos = [
   [N, 'map $https $tolatino_hsts { on "max-age=86400"; default ""; }', 'map $https $tolatino_hsts { on "max-age=31536000; includeSubDomains; preload"; default ""; }', 'HSTS solo por https'],
   [N, 'map $https $tolatino_hsts { on "max-age=86400"; default ""; }', 'map $https $tolatino_hsts { on "max-age=86400"; default "max-age=86400"; }', 'HSTS solo por https'],
   [N, '    add_header Strict-Transport-Security $tolatino_hsts always;\n', '', 'HSTS solo por https'],
+  // 14 dic (Seguridad · S-16) · HSTS de producción
+  ['infra/produccion/nginx-produccion.conf', 'map $https $tolatino_hsts { on "max-age=15552000"; default ""; }', 'map $https $tolatino_hsts { on "max-age=86400"; default ""; }', 'al menos seis meses'],
+  ['infra/produccion/nginx-produccion.conf', 'map $https $tolatino_hsts { on "max-age=15552000"; default ""; }', 'map $https $tolatino_hsts { on "max-age=15552000"; default "max-age=15552000"; }', 'producción manda HSTS solo por https'],
+  ['infra/produccion/nginx-produccion.conf', '    add_header Strict-Transport-Security $tolatino_hsts always;\n', '', 'producción manda HSTS solo por https'],
+  ['infra/produccion/nginx-produccion.conf', 'map $https $tolatino_hsts { on "max-age=15552000"; default ""; }', 'map $https $tolatino_hsts { on "max-age=15552000; preload"; default ""; }', 'HSTS'],
   [N, '        proxy_set_header X-Forwarded-Proto $scheme;\n        proxy_set_header Upgrade', '        proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;\n        proxy_set_header Upgrade', 'tiene que ser $scheme'],
   [N, '        proxy_set_header X-Forwarded-Proto $scheme;\n        proxy_set_header Upgrade', '        proxy_set_header X-Forwarded-Proto https;\n        proxy_set_header Upgrade', 'tiene que ser $scheme'],
   // (5) deploy.sh: la llave, el certificado, el orden.

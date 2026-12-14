@@ -16,7 +16,9 @@ export type Scope = "errores" | "errores_dev" | "errores_ip" | "errores_descarta
   // 10 dic (E4) · intentos FALLIDOS del código de arranque del primer Admin, por persona y por conexión (lib/admin.ts › arrancar)
   | "arranque_usuario" | "arranque_ip"
   // 9dd-3 · «Probar» la llave de DoorDash (pocas por minuto: no gasta el límite de la cuenta que usan las entregas)
-  | "drive_probar";
+  | "drive_probar"
+  // 14 dic (Seguridad · S-19) · «Probar» cualquier llave de Integraciones: pocas por minuto por proveedor, compartido entre procesos
+  | "llave_probar";
 const clave = (k: string) => huella(`tope:${k}`).slice(0, 40);
 
 /* Suma uno (o n) a la ventana de este minuto (o de ventanaS segundos) y devuelve la cuenta. */
