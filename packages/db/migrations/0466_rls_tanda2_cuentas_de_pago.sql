@@ -7,19 +7,26 @@
 -- de comprobar el permiso como siempre; las comparaciones con quién pide son cerradas (coalesce(…, false)): sin declaración, ninguna fila.
 --   payment_methods         la persona, sus tarjetas; el equipo (Usuarios 360 › Dinero, Confianza › la misma tarjeta en varias cuentas) y el sistema.
 --   driver_stripe_accounts  el repartidor, su cuenta; el equipo (Transacciones, pausar pagos) y el sistema (webhook de Stripe, pago del lunes).
---   member_payout_accounts  la persona de esa silla (su cuenta); el negocio de la silla LEE su estado (panel › Sillas); el equipo y el sistema. Escribe
---                           solo la persona de la silla, el equipo o el sistema (with check más estrecho que using): el negocio no toca la cuenta del barbero.
+--   member_payout_accounts  la persona de esa silla (su cuenta), el equipo y el sistema; lee y escribe igual. El negocio de la silla no ve la fila (ni
+--                           la lee, ni la escribe, ni la borra, ni la bloquea): lo que su panel muestra sale de sillas_cobro_estado.
 -- Lo que el resto necesita saber sin ver la fila va por funciones como su dueño que responden solo eso:
 --   tarjeta_resumen(pm)        marca y últimos 4 de la tarjeta que paga un plan o un patrocinio (panel del negocio, avisos al dueño).
---   tarjeta_viva(u, pm)        sí/no: esa tarjeta está viva y es de esa persona (dentro de la transacción de un cobro, del plan, de la renta o de Mandao).
+--   tarjeta_viva(u, pm)        sí/no: esa tarjeta está viva y es de esa persona. Exige quién pide (acceso_exigir_lectura): la persona (lo suyo), el
+--                              equipo o el sistema (el plan, la renta y el estimado declaran a la persona; Mandao «cada semana», al sistema).
 --   silla_cuenta_cobro(m)      la cuenta de cobro de una silla con cobros activos (la reserva: a nombre de quién sale el cobro), o nulo.
+--   sillas_cobro_estado(b)     por silla del negocio: el estado de su cuenta de cobro, los últimos 4 del banco y si cobra (panel › Sillas y Servicios).
+--                              Exige al negocio dueño de esas sillas (acceso_exigir_negocio), el equipo o el sistema.
+-- tarjeta_resumen y silla_cuenta_cobro (y negocio_cuenta_cobro, 0467) responden sin exigir quién pide: las usa también la compra de un visitante sin
+-- sesión, y solo dicen el estado de una cuenta o de una tarjeta por su referencia (marca, últimos 4, la cuenta que cobra), nunca de quién es ni un dato
+-- de una persona.
 -- Las funciones que leen estas tablas pasan a correr como su dueño (security definer, search_path fijo): los disparadores, lo del despacho
--- (driver_indep_requisitos, driver_puede_recibir_indep). driver_cobro_ahora exige a la persona (o al equipo o al sistema) al empezar;
--- tarjetas_en_varias_cuentas, solo al equipo o al sistema.
--- compatible: las funciones que se redefinen tienen la misma firma y la misma lógica (0141, 0274); solo exigen quién pide al empezar, y la app anterior
--- entra como el dueño (superusuario), que pasa siempre.
+-- (driver_indep_requisitos, driver_puede_recibir_indep: la persona, lo suyo, el equipo o el sistema; el despacho declara al sistema y aceptar a la persona).
+-- driver_cobro_ahora exige a la persona (o al equipo o al sistema) al empezar; tarjetas_en_varias_cuentas, solo al equipo o al sistema.
+-- compatible: las funciones que se redefinen tienen la misma firma y la misma lógica (0141, 0271, 0272, 0274); solo exigen quién pide al empezar.
+-- Mientras dura el cambio, la versión anterior de la app (que no declara quién pide) no ve ninguna fila: ve «sin tarjeta» y «sin cuenta» y no cobra, y
+-- las funciones que exigen quién pide le responden 42501 (falla cerrada); nunca ve ni escribe lo de otro.
 -- Vuelta atrás: alter table … no force row level security, disable row level security; drop policy acceso on …; las funciones vuelven a security invoker
--- (y a su cuerpo anterior); drop function tarjeta_resumen, tarjeta_viva, silla_cuenta_cobro. Nada de datos cambia.
+-- (y a su cuerpo anterior); drop function tarjeta_resumen, tarjeta_viva, silla_cuenta_cobro, sillas_cobro_estado, acceso_exigir_negocio. Nada de datos cambia.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '2min';
@@ -38,30 +45,68 @@ drop policy if exists acceso on driver_stripe_accounts;
 create policy acceso on driver_stripe_accounts to tolatino_app
   using (acceso_ve_todo() or user_id = acceso_usuario()) with check (acceso_ve_todo() or user_id = acceso_usuario());
 
--- ── La cuenta de cobro de una silla rentada: la persona de la silla; su negocio solo lee ──
+-- ── La cuenta de cobro de una silla rentada: solo la persona de la silla (su negocio ve su resumen por sillas_cobro_estado) ──
 alter table member_payout_accounts enable row level security;
 alter table member_payout_accounts force row level security;
 drop policy if exists acceso on member_payout_accounts;
 create policy acceso on member_payout_accounts to tolatino_app
-  using (acceso_ve_todo() or coalesce(business_id = acceso_negocio(), false) or exists (select 1 from business_members m where m.id = member_payout_accounts.member_id and coalesce(m.user_id = acceso_usuario(), false)))
+  using (acceso_ve_todo() or exists (select 1 from business_members m where m.id = member_payout_accounts.member_id and coalesce(m.user_id = acceso_usuario(), false)))
   with check (acceso_ve_todo() or exists (select 1 from business_members m where m.id = member_payout_accounts.member_id and coalesce(m.user_id = acceso_usuario(), false)));
 
 -- ── Lo que ya cuida estas tablas corre como su dueño (su lógica no cambia) ──
 alter function review_accounts_antes() security definer set search_path = public, pg_temp;
 alter function driver_stripe_accounts_antes() security definer set search_path = public, pg_temp;
 alter function driver_payouts_antes() security definer set search_path = public, pg_temp;
-alter function driver_indep_requisitos(uuid) security definer set search_path = public, pg_temp;
-alter function driver_puede_recibir_indep(uuid) security definer set search_path = public, pg_temp;
 
 -- Lo que se puede saber sin ver la fila: solo la marca y los últimos 4 de una tarjeta por su referencia de Stripe (la que el plan o el patrocinio guardan).
 create or replace function tarjeta_resumen(p_pm text) returns table (marca text, l4 text, activa boolean) language sql stable security definer set search_path = public, pg_temp
   as $$ select m.brand, m.last4, m.status = 'active' from payment_methods m where m.stripe_pm_id = p_pm $$;
--- Sí o no: la tarjeta está viva y es de esa persona. Nunca nulo.
-create or replace function tarjeta_viva(p_usuario uuid, p_pm text) returns boolean language sql stable security definer set search_path = public, pg_temp
-  as $$ select coalesce(exists (select 1 from payment_methods m where m.user_id = p_usuario and m.stripe_pm_id = p_pm and m.status = 'active'), false) $$;
+-- Sí o no: la tarjeta está viva y es de esa persona. Nunca nulo. Pregunta la persona (lo suyo), el equipo o el sistema.
+create or replace function tarjeta_viva(p_usuario uuid, p_pm text) returns boolean language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  perform acceso_exigir_lectura(p_usuario, 'tarjeta_viva');
+  return coalesce(exists (select 1 from payment_methods m where m.user_id = p_usuario and m.stripe_pm_id = p_pm and m.status = 'active'), false);
+end $$;
 -- La cuenta de cobro de una silla con cobros activos (a nombre de quién sale el cobro de su cita), o nulo: ni el banco ni lo que pide Stripe.
 create or replace function silla_cuenta_cobro(p_miembro uuid) returns text language sql stable security definer set search_path = public, pg_temp
   as $$ select mp.stripe_account_id from member_payout_accounts mp where mp.member_id = p_miembro and mp.charges_enabled $$;
+
+-- El negocio, lo suyo (o el equipo o el sistema): la regla de acceso_exigir_lectura con el negocio que declara. Respuesta cerrada: sí o 42501.
+create or replace function acceso_exigir_negocio(p_negocio text, p_que text) returns void language plpgsql stable set search_path = public, pg_temp as $$
+begin
+  if not coalesce(acceso_es_dueno() or acceso_ve_todo() or (p_negocio is not null and acceso_negocio() is not distinct from p_negocio), false) then
+    raise exception 'acceso: % la llama solo el negocio (lo suyo), el equipo o el sistema (declarado en esta transacción)', p_que using errcode = '42501';
+  end if;
+end $$;
+
+-- Panel › Sillas y Servicios: de cada silla del negocio, el estado de su cuenta de cobro, los últimos 4 del banco y si cobra. Ni la cuenta de Stripe,
+-- ni lo que pide Stripe. Solo el negocio dueño de esas sillas (el equipo o el sistema).
+create or replace function sillas_cobro_estado(p_negocio text) returns table (miembro uuid, estado text, banco text, cobra boolean)
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  perform acceso_exigir_negocio(p_negocio, 'sillas_cobro_estado');
+  return query select mp.member_id, mp.status, mp.bank_last4, mp.charges_enabled from member_payout_accounts mp join business_members m on m.id = mp.member_id where m.business_id = p_negocio;
+end $$;
+
+-- El despacho (0271, 0272): un independiente puede recibir. La persona (lo suyo), el equipo o el sistema (el despacho declara al sistema; aceptar, a la
+-- persona). La lógica, la de 0271 y 0272.
+create or replace function driver_indep_requisitos(u uuid) returns boolean language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  perform acceso_exigir_lectura(u, 'driver_indep_requisitos');
+  return driver_papeles_vigentes(u)
+     and exists (select 1 from driver_stripe_accounts a where a.user_id = u and a.status = 'enabled' and a.payouts_enabled and not a.payouts_paused);
+end $$;
+create or replace function driver_puede_recibir_indep(u uuid) returns boolean language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  perform acceso_exigir_lectura(u, 'driver_puede_recibir_indep');
+  return (select u is not null
+     and exists (select 1 from driver_profiles p where p.user_id = u and p.indep_status = 'active')
+     and exists (select 1 from driver_stripe_accounts a where a.user_id = u and a.status = 'enabled' and a.payouts_enabled and not a.payouts_paused)
+     and exists (select 1 from delivery_drivers d where d.user_id = u and d.kind = 'independent' and d.status = 'active')
+     and repartidor_sancionado(u) is null
+     and driver_indep_requisitos(u)            -- ← 9w-5: documentos vigentes y antecedentes
+  );
+end $$;
 
 -- Confianza › la misma tarjeta en varias cuentas: solo el equipo o el sistema (la lógica, la de 0141).
 create or replace function tarjetas_en_varias_cuentas(minimo integer, dias integer default 90)
@@ -108,8 +153,8 @@ end $$;
 
 revoke execute on function review_accounts_antes(), driver_stripe_accounts_antes(), driver_payouts_antes() from public;
 revoke execute on function driver_indep_requisitos(uuid), driver_puede_recibir_indep(uuid), tarjeta_resumen(text), tarjeta_viva(uuid, text), silla_cuenta_cobro(uuid),
-  tarjetas_en_varias_cuentas(integer, integer), driver_cobro_ahora(uuid) from public;
+  tarjetas_en_varias_cuentas(integer, integer), driver_cobro_ahora(uuid), sillas_cobro_estado(text) from public;
 grant execute on function driver_indep_requisitos(uuid), driver_puede_recibir_indep(uuid), tarjeta_resumen(text), tarjeta_viva(uuid, text), silla_cuenta_cobro(uuid),
-  tarjetas_en_varias_cuentas(integer, integer), driver_cobro_ahora(uuid) to tolatino_app;
+  tarjetas_en_varias_cuentas(integer, integer), driver_cobro_ahora(uuid), sillas_cobro_estado(text) to tolatino_app;
 
 commit;

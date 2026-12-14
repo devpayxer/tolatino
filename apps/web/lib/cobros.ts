@@ -122,8 +122,8 @@ export async function registrarRetencion(c: Q, x: { opId: string; userId: string
      x.r.aNombreDe ?? null]);
   await c.query(`update operations set pay_status = 'held' where id = $1::bigint`, [x.opId]);
   // La última tarjeta guardada que pagó queda como predeterminada (la que se rechazó deja de serlo).
-  // Seguridad · S-02 · Las tarjetas son de quien paga (RLS): la transacción del cobro es de esa persona.
-  if (x.pm) await ponerAcceso(c as PoolClient, { usuario: x.userId });
+  // Seguridad · S-02 · Las tarjetas son de quien paga (RLS): la transacción del cobro es de esa persona, si aún no declara a nadie (nunca cambia otra).
+  if (x.pm && !(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: x.userId });
   if (x.pm) await c.query(`update payment_methods set is_default = (stripe_pm_id = $2) where user_id = $1 and status = 'active' and exists (select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2)`, [x.userId, x.pm]);
 }
 
@@ -132,7 +132,7 @@ async function evento(c: Q, opId: string, kind: string, note: { es: string; en: 
 }
 import { usd as money } from "./dinero-comun";
 import { parteDelNegocio } from "./drive-dinero-calculo";
-import { ponerAcceso, qAcceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 /* Cómo se nombra y a dónde lleva una operación en los avisos de dinero: pedido #1051 o cita C-4801. */
 const refDe = (kind: string, num: string) => kind === "appointment"
   ? { num, href: `/cita/${num}`, ref: ["appointment", num] as [string, string] }

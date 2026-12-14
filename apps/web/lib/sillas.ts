@@ -15,8 +15,8 @@ const no = (es: string, en: string): ResS => ({ ok: false, msg: { es, en } });
 export async function invitarCobro(negocio: string, miembro: string): Promise<ResS & { nombre?: string }> {
   if (!UUID.test(miembro)) return no("Esa silla no existe.", "That chair does not exist.");
   const m = (await qAcceso<{ uid: string | null; nombre: string; kind: string; negocio: string; on: boolean }>({ negocio }, 
-    `select m.user_id::text as uid, m.display_name as nombre, m.kind, b.name as negocio, coalesce(mp.charges_enabled, false) as on
-       from business_members m join businesses b on b.id = m.business_id left join member_payout_accounts mp on mp.member_id = m.id
+    `select m.user_id::text as uid, m.display_name as nombre, m.kind, b.name as negocio, coalesce(mp.cobra, false) as on
+       from business_members m join businesses b on b.id = m.business_id left join sillas_cobro_estado($2) mp on mp.miembro = m.id
       where m.id = $1 and m.business_id = $2 and m.status = 'active'`, [miembro, negocio])).rows[0];
   if (!m || m.kind !== "renter") return no("Esa silla no es rentada.", "That chair is not rented.");
   if (m.on) return no(`${m.nombre.split(" ")[0]} ya tiene su cuenta de cobro conectada.`, `${m.nombre.split(" ")[0]} already has a payout account.`);

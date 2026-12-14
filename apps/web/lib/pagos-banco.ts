@@ -1,6 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { db } from "./db";
 import { pasarela } from "./pagos/pasarela";
 
@@ -44,9 +44,9 @@ export async function registrarPayout(cuenta: string, o: Record<string, unknown>
   const estado = ["pending", "in_transit", "paid", "failed", "canceled"].includes(st) ? st : "pending";
   const llega = Number(o.arrival_date ?? 0) ? new Date(Number(o.arrival_date) * 1000).toISOString().slice(0, 10) : null;
   // Seguridad · S-02 · La cuenta de pagos del repartidor tiene RLS: el webhook verificado (o el pago ya decidido) lo declara como sistema, en la
-  // transacción de quien llama o en una propia.
+  // transacción de quien llama (si aún no declara a nadie: nunca cambia otra declaración) o en una propia.
   if (!c) return txAcceso({ sistema: "stripe" }, (k) => registrarPayout(cuenta, o, k));
-  await ponerAcceso(c, { sistema: "stripe" });
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "stripe" });
   return !!(await (c ?? db()).query(
     `insert into payouts (stripe_payout_id, stripe_account_id, business_id, city_id, amount_cents, status, arrival_date, failure_code)
      select $1::text, $2::text, a.business_id, coalesce(b.city_id, r.city_id), $3::int, $4::text, $5::date, $6::text from (select 1) x

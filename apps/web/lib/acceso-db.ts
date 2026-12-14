@@ -35,6 +35,13 @@ export async function ponerAcceso(c: PoolClient, a: Acceso): Promise<void> {
   if (r.rows[0]?.en_tx !== true) throw new Error("acceso: ponerAcceso va dentro de una transacción (tx/txAcceso)");
 }
 
+/** Si la transacción ABIERTA de c ya declaró quién pide. Quien completa la declaración de una transacción ajena (un cobro dentro de la de otro, el
+    webhook) declara solo si no la hay: nunca cambia ni rebaja una declaración que ya está. */
+export async function hayAcceso(c: PoolClient): Promise<boolean> {
+  const r = await c.query<{ x: string | null }>(`select current_setting('tolatino.acceso', true) as x`);
+  return !!r.rows[0]?.x;
+}
+
 /** Una transacción con quién pide ya declarado. */
 export function txAcceso<T>(a: Acceso, fn: (c: PoolClient) => Promise<T>): Promise<T> {
   return tx(async (c) => { await ponerAcceso(c, a); return fn(c); });

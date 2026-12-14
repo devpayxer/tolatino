@@ -37263,12 +37263,12 @@ const guardianes = {
       // Seguridad · S-02 · las de dos personas (mensajes entre vecinos), con la comparación cerrada: sin declaración, ninguna fila.
       conversacion: /^\(acceso_ve_todo\(\) or coalesce\(acceso_usuario\(\) in \(a_user_id, b_user_id\), false\)\)$/,
       conversacion_mensaje: /^\(acceso_ve_todo\(\) or exists \(select 1 from dm_threads t where t\.id = dm_messages\.thread_id and coalesce\(acceso_usuario\(\) in \(t\.a_user_id, t\.b_user_id\), false\)\)\)$/,
-      // Seguridad · S-02 · la cuenta de cobro de una silla: la persona de la silla; su negocio, solo al leer. Comparaciones cerradas.
+      // Seguridad · S-02 · la cuenta de cobro de una silla: solo la persona de la silla (lee y escribe igual); su negocio, ni la fila (su resumen va por
+      // sillas_cobro_estado). Comparación cerrada.
       // Seguridad · S-02 · la cuenta de cobro del negocio (0467): el negocio que declara, lo suyo; comparación cerrada; lee y escribe igual.
       negocio: /^\(acceso_ve_todo\(\) or coalesce\(business_id = acceso_negocio\(\), false\)\)$/,
-      silla: /^\(acceso_ve_todo\(\) or coalesce\(business_id = acceso_negocio\(\), false\) or exists \(select 1 from business_members m where m\.id = member_payout_accounts\.member_id and coalesce\(m\.user_id = acceso_usuario\(\), false\)\)\)$/ };
-    const CHK = { silla: /^\(acceso_ve_todo\(\) or exists \(select 1 from business_members m where m\.id = member_payout_accounts\.member_id and coalesce\(m\.user_id = acceso_usuario\(\), false\)\)\)$/,
-      conversacion_mensaje: /^\(acceso_ve_todo\(\) or \(coalesce\(sender_user_id = acceso_usuario\(\), false\) and exists \(select 1 from dm_threads t where t\.id = dm_messages\.thread_id and coalesce\(acceso_usuario\(\) in \(t\.a_user_id, t\.b_user_id\), false\)\)\)\)$/ };
+      silla: /^\(acceso_ve_todo\(\) or exists \(select 1 from business_members m where m\.id = member_payout_accounts\.member_id and coalesce\(m\.user_id = acceso_usuario\(\), false\)\)\)$/ };
+    const CHK = { conversacion_mensaje: /^\(acceso_ve_todo\(\) or \(coalesce\(sender_user_id = acceso_usuario\(\), false\) and exists \(select 1 from dm_threads t where t\.id = dm_messages\.thread_id and coalesce\(acceso_usuario\(\) in \(t\.a_user_id, t\.b_user_id\), false\)\)\)\)$/ };
     for (const t of activas) {
       const en = ultimo(`alter table ${t} enable row level security`), fo = ultimo(`alter table ${t} force row level security`), no = ultimo(`alter table ${t} (?:disable|no force) row level security`);
       if (en < 0 || fo < 0 || no > Math.min(en, fo)) falla(G, en < 0 ? J : deArchivo(Math.max(no, 0)), 0, `${t}: RLS encendida y forzada (enable + force; force: tampoco la salta el dueño de la tabla), y nada después la apaga`);
@@ -37315,6 +37315,26 @@ const guardianes = {
       if (!((d.def && d.ruta) || alt > d.k)) falla(G, deArchivo(d.k), 0, `${n}() toca una tabla con RLS y no corre como su dueño después de su última definición (create or replace la vuelve invoker: «alter function ${n}(…) security definer set search_path = public, pg_temp» después): quien la llame vería solo lo suyo`);
     }
     if (!defs.get("op_tiene_privado")?.toca) falla(G, M1, 0, "falta op_tiene_privado(op) (El Compa sabe si una operación tiene algo privado sin abrir la fila)");
+    // Seguridad · S-02 (0467) · Los disparadores que leen la cuenta de cobro del negocio corren como su dueño después de su ÚLTIMA definición (no basta
+    // con que una migración lo diga: si una posterior la redefine, vuelve a invoker y no vería la cuenta).
+    for (const n of ["event_settlements_antes"]) {
+      const d = defs.get(n);
+      if (!d) { falla(G, M1, 0, `falta ${n}()`); continue; }
+      if (!((d.def && d.ruta) || ultimo(`alter function ${n}\\([^)]*\\) security definer set search_path = public, pg_temp;`) > d.k))
+        falla(G, deArchivo(d.k), 0, `${n}() lee la cuenta de cobro del negocio: corre como su dueño (security definer, search_path fijo) después de su última definición`);
+    }
+    // Seguridad · S-02 (0467) · La cuenta de cobro del negocio y su pausa son de la plataforma: el negocio no borra la fila ni cambia la pausa
+    // (payouts_paused, paused_reason, paused_by, paused_at); el equipo, el sistema y el dueño sí. Disparador antes de actualizar o borrar, y nada lo quita.
+    {
+      const q = defs.get("stripe_accounts_quien"), cu = q ? (/create (?:or replace )?function\s+(?:public\.)?stripe_accounts_quien\s*\(\)[\s\S]*?\$\$([\s\S]*?)\$\$/.exec(todo.slice(q.k))?.[1] ?? "").replace(/\s+/g, " ") : "";
+      const pide = [/^ begin if coalesce\(acceso_es_dueno\(\) or acceso_ve_todo\(\), false\) then return coalesce\(new, old\); end if;/,
+        /if tg_op = 'delete' then raise exception [^;]*errcode = '42501'; end if;/,
+        /if new\.payouts_paused is distinct from old\.payouts_paused or new\.paused_reason is distinct from old\.paused_reason or new\.paused_by is distinct from old\.paused_by or new\.paused_at is distinct from old\.paused_at then raise exception [^;]*errcode = '42501'; end if; return new; end $/];
+      if (!q || pide.some((re) => !re.test(cu))) falla(G, q ? deArchivo(q.k) : J, 0, "stripe_accounts_quien(): fuera del equipo, el sistema y el dueño, ni se borra la cuenta de cobro del negocio ni cambia su pausa (payouts_paused, paused_reason, paused_by, paused_at): 42501 (Seguridad · S-02)");
+      const tg = ultimo(`create trigger stripe_accounts_quien before update or delete on stripe_accounts for each row execute function stripe_accounts_quien\\(\\);`);
+      if (tg < 0 || ultimo(`drop trigger (?:if exists )?stripe_accounts_quien on stripe_accounts`) > tg || ultimo(`alter table stripe_accounts disable trigger`) > tg)
+        falla(G, tg < 0 ? J : deArchivo(tg), 0, "stripe_accounts: el disparador stripe_accounts_quien (antes de actualizar o borrar), y nada después lo quita ni lo apaga (Seguridad · S-02)");
+    }
     // (4b) Una función security definer que ESCRIBE (y no es de disparador: esos solo corren detrás de una escritura que ya pasó la política) exige
     // quién pide como PRIMERA orden del begin de nivel superior (acceso_exigir_sistema / _equipo / _persona): llamada sin declarar o por otra
     // persona, no escribe nada como el dueño. «Escribe» cuenta también execute (SQL dinámico: format), truncate, copy … from y nombres entre comillas.
@@ -37328,7 +37348,7 @@ const guardianes = {
       const mig4 = mig.map(([f]) => [f, sinCom(readFileSync(f, "utf8").toLowerCase())]);
       const todo4 = mig4.map(([, t]) => t).join("\n;\n"), deArchivo4 = (k) => { let n = 0; for (const [f, t] of mig4) { if (k <= n + t.length) return f; n += t.length + 3; } return MD; };
       const ultimo4 = (re) => { let k = -1; for (const m of todo4.matchAll(new RegExp(re, "g"))) k = m.index; return k; };
-      for (const n of ["acceso_es_dueno", "acceso_exigir_sistema", "acceso_exigir_equipo", "acceso_exigir_persona", "acceso_exigir_ve_todo"]) if (!new RegExp(`create or replace function ${n}\\(`).test(todo)) falla(G, M1, 0, `falta ${n}() (las funciones como su dueño que escriben exigen quién pide)`);
+      for (const n of ["acceso_es_dueno", "acceso_exigir_sistema", "acceso_exigir_equipo", "acceso_exigir_persona", "acceso_exigir_ve_todo", "acceso_exigir_lectura", "acceso_exigir_negocio"]) if (!new RegExp(`create or replace function ${n}\\(`).test(todo)) falla(G, M1, 0, `falta ${n}() (las funciones como su dueño que escriben exigen quién pide)`);
       if (!/create or replace function acceso_es_dueno\(\) returns boolean language sql stable set search_path = pg_catalog, pg_temp\s+as \$\$ select coalesce\(\(select r\.rolsuper from pg_catalog\.pg_roles r where r\.rolname = session_user\), false\) \$\$;/.test(todo)) falla(G, M1, 0, "acceso_es_dueno(): solo la sesión del superusuario (session_user, no lo que se declara ni set role), con search_path = pg_catalog, pg_temp y pg_catalog.pg_roles");
       if (!/create or replace function acceso_exigir_sistema\(p_que text\)[^$]*\$\$\s*begin\s+if not \(acceso_es_dueno\(\) or acceso_texto\(\) ~ '\^sistema:\[a-z0-9\]\[a-z0-9_\.-\]\{0,59\}\$'\) then\s+raise exception [^;]*errcode = '42501';/.test(todo)) falla(G, M1, 0, "acceso_exigir_sistema(): pasa solo el dueño o «sistema:<etiqueta>» (ni el equipo ni la persona), si no 42501");
       for (const [f, re, que] of [
@@ -37355,7 +37375,7 @@ const guardianes = {
         if (!exige(d.cuerpo)) falla(G, deArchivo4(d.k), 0, `${n}() escribe como su dueño (security definer) y no exige quién pide al empezar («perform acceso_exigir_sistema/_equipo/_persona(…)» como primera orden del begin de nivel superior): llamada sin declarar escribiría igual`);
       }
       // Las que deciden quién pide resuelven nombres con ruta fija después de su última definición (create … set search_path, o alter … set search_path).
-      for (const [n, ruta] of [["acceso_texto", "pg_catalog, pg_temp"], ["acceso_exigir_sistema", "public, pg_temp"], ["acceso_exigir_equipo", "public, pg_temp"], ["acceso_exigir_persona", "public, pg_temp"], ["acceso_exigir_ve_todo", "public, pg_temp"]]) {
+      for (const [n, ruta] of [["acceso_texto", "pg_catalog, pg_temp"], ["acceso_exigir_sistema", "public, pg_temp"], ["acceso_exigir_equipo", "public, pg_temp"], ["acceso_exigir_persona", "public, pg_temp"], ["acceso_exigir_ve_todo", "public, pg_temp"], ["acceso_exigir_lectura", "public, pg_temp"], ["acceso_exigir_negocio", "public, pg_temp"]]) {
         const d = ult.get(n); if (!d) { falla(G, M1, 0, `falta ${n}()`); continue; }
         if (!d.cab.includes(`set search_path = ${ruta}`) && !(ultimo4(`alter function ${n}\\([^)]*\\) set search_path = ${ruta.replace(/,/g, ",")};`) > d.k))
           falla(G, deArchivo4(d.k), 0, `${n}() sin search_path fijo (${ruta}) después de su última definición: resolvería nombres con la ruta de quien llama (acceso_exigir / quién pide)`);
@@ -37380,6 +37400,10 @@ const guardianes = {
         const p = ult.get("acceso_exigir_persona");
         if (p && !/^\s*begin\s+if not coalesce\(acceso_es_dueno\(\) or acceso_ve_todo\(\) or \(p_usuario is not null and acceso_usuario\(\) is not distinct from p_usuario\), false\) then\s+raise exception [^;]*errcode = '42501';/.test(sinCom(p.cuerpo)))
           falla(G, deArchivo4(p.k), 0, "acceso_exigir_persona() con su forma cerrada: «if not coalesce(acceso_es_dueno() or acceso_ve_todo() or (p_usuario is not null and acceso_usuario() is not distinct from p_usuario), false) then raise … 42501» (sin declaración, no; Seguridad · S-21)");
+        // Seguridad · S-02 (0466) · acceso_exigir_negocio: el negocio que declara (lo suyo), el equipo o el sistema; la misma forma cerrada.
+        const ng = ult.get("acceso_exigir_negocio");
+        if (ng && !/^\s*begin\s+if not coalesce\(acceso_es_dueno\(\) or acceso_ve_todo\(\) or \(p_negocio is not null and acceso_negocio\(\) is not distinct from p_negocio\), false\) then\s+raise exception [^;]*errcode = '42501';/.test(sinCom(ng.cuerpo)))
+          falla(G, deArchivo4(ng.k), 0, "acceso_exigir_negocio() con su forma cerrada: «if not coalesce(acceso_es_dueno() or acceso_ve_todo() or (p_negocio is not null and acceso_negocio() is not distinct from p_negocio), false) then raise … 42501» (sin declaración, no; Seguridad · S-02)");
       }
       // Y cada una con la exigencia que le toca: lo del webhook y el barrido, solo el sistema; lo que decide Confianza, la persona del equipo que declaró.
       for (const [n, q] of [["antecedentes_aplicar", "sistema"], ["antecedentes_adversa_final", "sistema"], ["antecedentes_cuenta_borrada", "sistema"], ["papeles_barrido", "sistema"],
@@ -37387,22 +37411,27 @@ const guardianes = {
         // Seguridad · S-02 (0455): la persona, lo suyo (marcar leída, contar lo que empezó); solo el equipo o el sistema (la purga, de quién es un caso).
         ["dm_leido", "persona"], ["dm_iniciadas", "persona"], ["datos_vaciar_derivados", "ve_todo"], ["datos_purga_pendiente", "ve_todo"], ["caso_partes", "ve_todo"],
         // Seguridad · S-02 (0466): «Cobrar ahora», la persona (lo suyo), el equipo o el sistema; la misma tarjeta en varias cuentas, solo el equipo o el sistema.
-        ["driver_cobro_ahora", "lectura"], ["tarjetas_en_varias_cuentas", "ve_todo"]]) {
+        ["driver_cobro_ahora", "lectura"], ["tarjetas_en_varias_cuentas", "ve_todo"],
+        // Seguridad · S-02 (0466): la tarjeta viva de una persona y los requisitos del independiente (el despacho), la persona (lo suyo), el equipo o el
+        // sistema; el resumen de las cuentas de cobro de las sillas, el negocio dueño de esas sillas (o el equipo o el sistema).
+        ["tarjeta_viva", "lectura"], ["driver_indep_requisitos", "lectura"], ["driver_puede_recibir_indep", "lectura"], ["sillas_cobro_estado", "negocio"]]) {
         const d = ult.get(n);
         if (!d) { falla(G, M1, 0, `falta ${n}()`); continue; }
         if (!new RegExp(String.raw`^\s*begin\s+perform\s+acceso_exigir_${q}\s*\(${q === "equipo" ? "p_staff," : ""}`, "i").test(sinCom(d.cuerpo).replace(/^\s*declare\b(?:(?!\bbegin\b)[\s\S])*/i, "")))
-          falla(G, deArchivo4(d.k), 0, `${n}() exige quién pide con acceso_exigir_${q}(${q === "equipo" ? "p_staff, …" : "…"}) (${q === "sistema" ? "solo el webhook verificado o el barrido: ni el equipo ni la persona" : q === "equipo" ? "la persona del equipo que decide, la misma que declaró" : q === "ve_todo" ? "solo el equipo o el sistema, nunca la persona ni el negocio" : "la persona, lo suyo"})`);
+          falla(G, deArchivo4(d.k), 0, `${n}() exige quién pide con acceso_exigir_${q}(${q === "equipo" ? "p_staff, …" : "…"}) (${q === "sistema" ? "solo el webhook verificado o el barrido: ni el equipo ni la persona" : q === "equipo" ? "la persona del equipo que decide, la misma que declaró" : q === "ve_todo" ? "solo el equipo o el sistema, nunca la persona ni el negocio" : q === "negocio" ? "el negocio, lo suyo" : "la persona, lo suyo"})`);
       }
     }
     // (4d) Seguridad · S-02 · Lo que el panel, los avisos, los cobros y la reserva saben sin ver la fila (0466) responde SOLO eso: marca y últimos 4
-    // (tarjeta_resumen), sí o no (tarjeta_viva) y la cuenta de una silla con cobros activos (silla_cuenta_cobro). Ni la huella, ni el banco, ni de quién es.
+    // (tarjeta_resumen), sí o no (tarjeta_viva, que además exige a la persona) y la cuenta de una silla con cobros activos (silla_cuenta_cobro). Ni la huella,
+    // ni el banco, ni de quién es. El panel, de cada silla suya: estado, últimos 4 del banco y si cobra (sillas_cobro_estado, solo al negocio dueño).
     // Y la compra de un cliente (0467): de la cuenta de cobro del negocio, solo la cuenta, si cobra y si está en pausa (negocio_cuenta_cobro); ni el banco,
     // ni lo que pide Stripe, ni el motivo de la pausa ni quién la puso.
     {
       const sinC = (c) => c.replace(/--[^\n]*/g, " ").replace(/\s+/g, " ").trim();
       const angosta = [
         ["tarjeta_resumen", "select m.brand, m.last4, m.status = 'active' from payment_methods m where m.stripe_pm_id = p_pm"],
-        ["tarjeta_viva", "select coalesce(exists (select 1 from payment_methods m where m.user_id = p_usuario and m.stripe_pm_id = p_pm and m.status = 'active'), false)"],
+        ["tarjeta_viva", "begin perform acceso_exigir_lectura(p_usuario, 'tarjeta_viva'); return coalesce(exists (select 1 from payment_methods m where m.user_id = p_usuario and m.stripe_pm_id = p_pm and m.status = 'active'), false); end"],
+        ["sillas_cobro_estado", "begin perform acceso_exigir_negocio(p_negocio, 'sillas_cobro_estado'); return query select mp.member_id, mp.status, mp.bank_last4, mp.charges_enabled from member_payout_accounts mp join business_members m on m.id = mp.member_id where m.business_id = p_negocio; end"],
         ["silla_cuenta_cobro", "select mp.stripe_account_id from member_payout_accounts mp where mp.member_id = p_miembro and mp.charges_enabled"],
         ["negocio_cuenta_cobro", "select a.stripe_account_id, a.charges_enabled, a.payouts_paused from stripe_accounts a where a.business_id = p_negocio"],
       ];

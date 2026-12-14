@@ -1391,7 +1391,8 @@ type Plantilla = {
   tarjeta: boolean; para: string | null; de: string | null; partes: Parte[]; cuenta: string; borrando: boolean;
 };
 async function plantilla(recId: string): Promise<Plantilla | null> {
-  return (await db().query<Plantilla>(
+  // Seguridad · S-02 (0466) · «cada semana» lo pide el barrido (proceso del servidor): pregunta por la tarjeta de la persona como el sistema.
+  return (await qAcceso<Plantilla>({ sistema: "mandao-semana" },
     `select r.id::text, r.user_id::text as uid, r.city_id as ciudad, r.source_operation_id::text as src, r.next_on::text as dia, r.status as viva,
             ${ISO("x.desde")} as desde, ${ISO("x.hasta")} as hasta, x.desde < now() + interval '15 minutes' as tarde, x.desde <= now() + interval '24 hours' as toca,
             s.type as tipo, s.back as vuelta, s.what as que, s.category as categoria, s.size as tamano, s.marks as marcas, s.declared_cents as valor,
