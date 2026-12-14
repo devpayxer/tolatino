@@ -4689,8 +4689,8 @@ const guardianes = {
     if (!existsSync(C) || !existsSync(D) || !existsSync(M)) return falla(G, C, 0, "faltan lib/evt-cambios.ts, lib/boletos-despues.ts o la migración 0110");
     const c = sinComent(C), d = sinComent(D), m = readFileSync(M, "utf8");
     const pc = cuerpoFn(c, "procesarCancelacion");
-    if (!/anotarDevolucionTotal\(c, \{ op, por: "event_cancelled",[\s\S]*?idem: `evtcx-\$\{cx\.id\}-\$\{op\}`[\s\S]*?usados: true \}\)/.test(pc)) falla(G, C, 0, "procesarCancelacion: devolución total con la llave por orden (evtcx-<cancelación>-<orden>), también los boletos usados");
-    if (!/and not exists \(select 1 from payments p where p\.operation_id = o\.id and p\.status = 'held'\)/.test(pc) || !/await tx\(/.test(pc) || !/ejecutarDevolucion\(r\.rf\)/.test(pc)) falla(G, C, 0, "procesarCancelacion: una orden por transacción, espera el cobro a medias y hace la devolución con su llave");
+    if (!/await ponerAcceso\(c, \{ sistema: "cancelar-evento" \}\);\s*const d = await anotarDevolucionTotal\(c, \{ op, por: "event_cancelled",[\s\S]*?idem: `evtcx-\$\{cx\.id\}-\$\{op\}`[\s\S]*?usados: true \}\)/.test(pc)) falla(G, C, 0, "procesarCancelacion: devolución total con la llave por orden (evtcx-<cancelación>-<orden>), también los boletos usados");
+    if (!/qAcceso<\{ id: string \}>\(\{ sistema: "cancelar-evento" \},\s*`select o\.id::text from operations o where \$\{PEND\} and not exists \(select 1 from payments p where p\.operation_id = o\.id and p\.status = 'held'\)/.test(pc) || !/await tx\(/.test(pc) || !/ejecutarDevolucion\(r\.rf\)/.test(pc)) falla(G, C, 0, "procesarCancelacion: una orden por transacción, espera el cobro a medias y hace la devolución con su llave");
     if (!/procesarCancelacion\(cx, \{ ordenes: lote/.test(cuerpoFn(c, "cancelarEvento"))) falla(G, C, 0, "cancelarEvento: las devoluciones salen en el acto (evt_cancelar_lote) y el resto en el barrido");
     const at = cuerpoFn(d, "anotarDevolucionTotal");
     if (!/calcular\(c, o\.id, o\.fee, sel, "business"\)/.test(at)) falla(G, D, 0, "anotarDevolucionTotal: 100 % (calcular como el organizador: la comisión no se cobra)");
@@ -5378,7 +5378,7 @@ const guardianes = {
     if (!/const ac = acuerdoDe\(await propuestas\(c, o\.id\)\), plazo = ac\?\.cancelH \?\? 72, aTiempo = o\.h_left >= plazo;/.test(cx) || !/const dev = aTiempo \? cobrado : 0/.test(cx)) falla(G, L, 0, "cancelar: el plazo es el de la propuesta aceptada y a tiempo se devuelve lo cobrado; tarde, nada");
     if (!/const dev = o\.pst === "captured" \|\| o\.pst === "partially_refunded" \? Math\.max\(0, \(o\.amount \?\? 0\) - \(o\.refunded \?\? 0\)\) : 0;/.test(bx)) falla(G, L, 0, "el restaurante cancela: se devuelve todo lo cobrado");
     // 27 nov (9t9, no dinero) · Por tandas con el ayudante (lib/barrido-uno.ts), sin tragar el error: lo vigila también barridoUnoPorUno.
-    if (!/U\.porTandas\(B, 50, [\s\S]*?\(v\) => v\.num, \(v\) => moverDinero\(v\.num\)\);/.test(v)) falla(G, L, 0, "el barrido reintenta las devoluciones que quedaron a medias");
+    if (!/U\.porTandas\(B, 50, async \(vistos\) => \(await qAcceso<\{ num: string \}>\(\{ sistema: "barrido-evp" \},[\s\S]*?\(v\) => v\.num, \(v\) => moverDinero\(v\.num, \{ sistema: "barrido-evp" \}\)\);/.test(v)) falla(G, L, 0, "el barrido reintenta las devoluciones que quedaron a medias");
   },
 
   /* 6i. Sin teléfonos entre las partes: el panel ve nombre + inicial (nunca users.phone), y la nota, el cambio, la propuesta y los motivos no
@@ -14717,7 +14717,7 @@ const guardianes = {
     const G = "huellaDeTarjeta", A = "apps/web/app/(app)/pago/acciones.ts", C = "apps/web/lib/cobros.ts", BO = "apps/web/lib/boletos.ts", CF = "apps/web/lib/admin-confianza.ts", MAPA = "packages/db/mapa-de-datos.json";
     if (existsSync(A) && !/insert into payment_methods \([^)]*card_fingerprint\)/.test(sinComent(A))) falla(G, A, 0, "guardar una tarjeta guarda su huella (card_fingerprint)");
     if (existsSync(C) && !/insert into payments \([^)]*card_fingerprint\)/.test(sinComent(C))) falla(G, C, 0, "cada retención guarda la huella de la tarjeta (payments.card_fingerprint)");
-    if (existsSync(BO)) { const t = sinComent(BO); if (!/p\.card_fingerprint = \$6/.test(t) || !/entradasDe\(c, h\.fid, userId, dev, pm, holdId, await pasarela\.huella\(pm\)\)/.test(t)) falla(G, BO, 0, "el máximo de boletos por persona cuenta la misma tarjeta en otra cuenta (por su huella)"); }
+    if (existsSync(BO)) { const t = sinComent(BO); if (!/qAcceso<\{ id: string \}>\(\{ sistema: "boletos-tope" \}, `select distinct t\.operation_id::text as id from tickets t join payments p on p\.operation_id = t\.operation_id\s+where t\.event_date_id = \$1::bigint and t\.kind = 'paid' and \(\(\$2::text is not null and p\.payment_method = \$2\) or \(\$3::text is not null and p\.card_fingerprint = \$3\)\)`, \[fecha, pm, huella\]\)/.test(cuerpoFn(t, "ordenesPorTarjeta")) || !/const porTarjeta = await ordenesPorTarjeta\(fecha, pm, huella\);/.test(cuerpoFn(t, "entradasDe")) || !/or o\.id = any\(\$4::bigint\[\]\)\)\), 0\)/.test(cuerpoFn(t, "entradasDe")) || !/\[fecha, userId, dev, porTarjeta, sinApartado\]/.test(cuerpoFn(t, "entradasDe")) || !/entradasDe\(c, h\.fid, userId, dev, pm, holdId, await pasarela\.huella\(pm\)\)/.test(t)) falla(G, BO, 0, "el máximo de boletos por persona cuenta la misma tarjeta en otra cuenta (por su huella)"); }
     if (existsSync(CF) && !/tarjetas_en_varias_cuentas\(cfg_int\('tarjeta_cuentas_senal'\), 90\)/.test(sinComent(CF))) falla(G, CF, 0, "la señal «la misma tarjeta en varias cuentas» sale de la base, con el número de Configuración");
     if (!/"payment_methods": \{ "reglas": \[ \{[^\n]*"card_fingerprint": "null"/.test(readFileSync(MAPA, "utf8"))) falla(G, MAPA, 0, "al borrar una cuenta, la huella de sus tarjetas guardadas se vacía");
   },
@@ -28205,7 +28205,7 @@ const guardianes = {
       }
       if (vistos < 6) falla(G, "apps/web/lib/viajes.ts", 0, `esperaba los 6 avisos de cancelación de quien pagó y del evento privado (viaje_cx, noche_cx, fiesta_cx, insc_cx, evp_cancelado, evp_cancelado_negocio) con lo que pasó; hallé ${vistos}`);
       const ep = existsSync("apps/web/lib/evento-privado.ts") ? sinComent("apps/web/lib/evento-privado.ts") : "";
-      if (!/const d = await moverDinero\(numero\)/.test(ep) || !/d = await moverDinero\(numero\)/.test(cuerpoFn(ep, "cancelarEvp"))) falla(G, "apps/web/lib/evento-privado.ts", 0, "el evento privado no lee lo que pasó con la devolución (moverDinero → devolverAlCancelar) antes de avisar");
+      if (!/const d = await moverDinero\(numero, \{ negocio \}\)/.test(cuerpoFn(ep, "cancelarEvpNegocio")) || !/d = await moverDinero\(numero, \{ usuario: userId \}\)/.test(cuerpoFn(ep, "cancelarEvp")) || !/async function moverDinero\(numero: string, quien: Acceso\): Promise<DevCancelar> \{\s*const nada: DevCancelar = \{ e: "nada", monto: 0 \};\s*const o = await leerEvpComo\(quien, "o\.number = \$1", \[numero\]\);/.test(ep)) falla(G, "apps/web/lib/evento-privado.ts", 0, "el evento privado no lee lo que pasó con la devolución (moverDinero → devolverAlCancelar) antes de avisar");
       if (!/return devolverAlCancelar\(\{ id: o\.id, pay: o\.pst,/.test(cuerpoFn(ep, "moverDinero"))) falla(G, "apps/web/lib/evento-privado.ts", 0, "moverDinero no devuelve por devolverAlCancelar (lo que pasó)");
       const mig = readdirSync("packages/db/migrations").filter((x) => x.endsWith(".sql")).sort().map((x) => readFileSync(`packages/db/migrations/${x}`, "utf8")).join("\n");
       for (const k of ["viaje_cx", "noche_cx", "fiesta_cx", "insc_cx", "evp_cancelado", "evp_cancelado_negocio"]) if (!new RegExp(`update notif_templates set body = '\\{"es":"[^']*\\{dinero\\}[^']*","en":"[^']*\\{dinero\\}[^']*"\\}'::jsonb[^\\n]*\\n\\s*where key = '${k}'\\n`).test(mig)) falla(G, "packages/db/migrations", 0, `la plantilla «${k}» no usa {dinero} (lo que pasó) en español e inglés: seguiría diciendo lo decidido`);
@@ -28897,7 +28897,7 @@ const guardianes = {
       if (!/soltarSuelta\(/.test(cu) || !/luego: "sigue"/.test(cu)) falla(G, f, 0, `${fn}: lo que el barrido vuelve a soltar va por soltarSuelta con su fila («sigue»): sin eso, reintenta sin fin en silencio`);
     }
     const BO = "apps/web/lib/boletos.ts", bo = existsSync(BO) ? sinComent(BO) : "", apc = cuerpoFn(bo, "anularPorCobro");
-    if (!/if \(s\.e === "liberada"\) await tx\(async \(c\) => \{\s*\n\s*await c\.query\(`update payments set status = 'released'/.test(apc) || (apc.match(/set status = 'released'/g) ?? []).length !== 1)
+    if (!/if \(s\.e === "liberada"\) await txAcceso\(quien, async \(c\) => \{\s*\n\s*await c\.query\(`update payments set status = 'released'/.test(apc) || (apc.match(/set status = 'released'/g) ?? []).length !== 1)
       falla(G, BO, 0, "anularPorCobro marca el cobro 'released' sin que Stripe lo haya soltado");
     if (!/if \(pi && sol\?\.e === "liberada"\) await db\(\)\.query\(`update ticket_holds set pi_released_at = now\(\)/.test(cuerpoFn(bo, "pagarBoletos")))
       falla(G, BO, 0, "pagarBoletos marca la autorización soltada (pi_released_at) sin que Stripe la haya soltado");

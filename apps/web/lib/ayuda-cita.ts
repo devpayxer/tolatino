@@ -364,8 +364,7 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
   const u = await tx(async (c): Promise<{ ids: string[] } | null> => {
     await ponerAcceso(c, { negocio });
     const u = await c.query(
-      `update help_requests set status = 'answered'
-, decision = $3, offer_cents = $4, reply = $5, reply_at = now(), reply_by = $6, outside_refund = $7, updated_at = now()
+      `update help_requests set status = 'answered', decision = $3, offer_cents = $4, reply = $5, reply_at = now(), reply_by = $6, outside_refund = $7, updated_at = now()
         where id = $1::bigint and business_id = $2 and status = 'open'`, [h.id, negocio, dec, offer, t, actorId, fuera]);
     if (!u.rowCount) return null;
     let ids: string[] = [];

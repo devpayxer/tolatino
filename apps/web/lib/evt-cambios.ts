@@ -316,8 +316,7 @@ export async function procesarCancelacion(cxId: string, lim: { ordenes: number; 
     catch (e) { console.error("[evt-cambios] costo de la tarjeta:", String((e as Error)?.message ?? e).slice(0, 200)); }
     const r = await tx(async (c) => {
       await ponerAcceso(c, { sistema: "cancelar-evento" });
-      const d = await anotarDevolucionTotal(c, { op, por: "event_cancelled"
-, actor: cx.by, byKind: cx.kind === "admin" ? "staff" : "business", idem: `evtcx-${cx.id}-${op}`, motivo: `Evento cancelado: ${MOTIVOS_CX[cx.reason].es}`, usados: true });
+      const d = await anotarDevolucionTotal(c, { op, por: "event_cancelled", actor: cx.by, byKind: cx.kind === "admin" ? "staff" : "business", idem: `evtcx-${cx.id}-${op}`, motivo: `Evento cancelado: ${MOTIVOS_CX[cx.reason].es}`, usados: true });
       // El costo de la tarjeta de lo devuelto lo absorbe To'Latino (§6 #24); queda para Confianza. E1 · El real de Stripe (balance_transaction.fee) en
       // proporción a lo devuelto; sin él, el estimado (2.9 % + 30 ¢), y la parte estimada queda aparte (card_cost_est_cents, 0321).
       const k = d.ya ? { centavos: 0, real: true } : CT ? await CT.costoAbsorbido(c, op, d.total) : { centavos: costoSim(d.total), real: false };
@@ -345,16 +344,19 @@ export async function procesarCancelacion(cxId: string, lim: { ordenes: number; 
    también a quien no se le devolvía nada (disputa, sin cobro). Guardián devueltoSoloSiSalio. */
 export type DineroCx = { hecha: number; camino: number; fallida: number; disputa: boolean; falta: boolean };
 const ORDENES_PAGADAS = `o.kind = 'tickets' and o.pay_mode = 'app' and o.status = 'confirmed' and (o.details->>'event_date_id')::bigint = any($1::bigint[])`;
+const ORDEN_PAGADA_2 = `o.kind = 'tickets' and o.pay_mode = 'app' and o.status = 'confirmed' and (o.details->>'event_date_id')::bigint = any($2::bigint[])`;
 /* Seguridad · S-02 · Lo devuelto y las disputas salen de los cobros (con RLS): el texto vive dentro de la consulta que declara quién pide. */
-async function dineroCx<R extends QueryResultRow>(quien: Acceso, consulta: (dinero: string) => string, valores: unknown[]): Promise<R[]> {
+async function dineroCx<R extends QueryResultRow>(quien: Acceso, cual: "porPersona" | "orden", valores: unknown[]): Promise<R[]> {
   const DISPUTA = `exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.operation_id = o.id and p.kind = 'full' and d.status in ('needs_response', 'under_review', 'lost', 'accepted'))`;
   const DEV_CX = (st: string) => `(select coalesce(sum(r.amount_cents), 0) from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and r.initiated_by = 'event_cancelled' and ${st})`;
   const FALLIDA_ABIERTA = `r.status = 'failed' and r.manual_at is null and not exists (select 1 from refunds y where y.retry_of = r.id)`;
   const DINERO_CX = `coalesce(sum(${DEV_CX(`(r.status = 'done' or (r.status = 'failed' and r.manual_at is not null))`)}), 0)::int as hecha, coalesce(sum(${DEV_CX("r.status = 'pending'")}), 0)::int as camino,
                      coalesce(sum(${DEV_CX(FALLIDA_ABIERTA)}), 0)::int as fallida, coalesce(bool_or(${DISPUTA}), false) as disputa,
                      coalesce(bool_or(not ${DISPUTA} and exists (select 1 from tickets t where t.operation_id = o.id and t.kind = 'paid' and t.status in ('valid', 'used'))), false) as falta`;
-  // nosemgrep: tolatino-sql-con-texto-interpolado — consulta() pone DINERO_CX (fijo) en una consulta fija de este archivo; los valores van aparte
-  return txAcceso(quien, async (c) => (await c.query<R>(consulta(DINERO_CX), valores)).rows);
+  // Por persona (el aviso de la cancelación: $1 las fechas) o de una orden ($1 la orden, $2 sus fechas).
+  const POR_PERSONA = `select o.user_id::text as u, ${DINERO_CX} from operations o where o.kind = 'tickets' and ${ORDENES_PAGADAS} group by o.user_id`;
+  const DE_LA_ORDEN = `select count(*)::int as n, ${DINERO_CX} from operations o where o.id = $1::bigint and ${ORDEN_PAGADA_2}`;
+  return txAcceso(quien, async (c) => (await c.query<R>(cual === "orden" ? DE_LA_ORDEN : POR_PERSONA, valores)).rows);
 }
 export function dineroCancelacion(d: DineroCx): Bi {
   const es: string[] = [], en: string[] = [];
@@ -397,7 +399,7 @@ export async function avisarCancelacion(cxId: string): Promise<number> {
   const pago = new Map(P.map((x) => [x.u, x.num]));
   // 9v · Lo que pasa con el dinero de CADA quien pagó, leído de la base (nunca «te devolvemos todo» a ciegas): lo devuelto, lo que va en camino (pendiente, o
   // la orden que el lote todavía no tocó: el barrido la sigue), lo que no salió, el cobro en disputa con el banco (no se devuelve aquí) y la orden sin nada que devolver.
-  const D = new Map((await dineroCx<DineroCx & { u: string }>({ sistema: "avisos-evt-cx" }, (d) => `select o.user_id::text as u, ${d} from operations o where o.kind = 'tickets' and ${ORDENES_PAGADAS} group by o.user_id`, [fechas])).map((x) => [x.u, x]));
+  const D = new Map((await dineroCx<DineroCx & { u: string }>({ sistema: "avisos-evt-cx" }, "porPersona", [fechas])).map((x) => [x.u, x]));
   const nota = cx.note && cx.reason !== "admin" ? ` (${cx.note.slice(0, 80)})` : "", motivo: Bi = { es: `${MOTIVOS_CX[cx.reason].es}${nota}`, en: `${MOTIVOS_CX[cx.reason].en}${nota}` };   // los dos idiomas: avisos › avisar pone el de quien lo recibe
   const { avisar } = await import("./avisos");
   let n = 0;
@@ -555,7 +557,7 @@ export async function cambioOrden(userId: string, numero: string): Promise<Cambi
   ]);
   const cancelada = o.dst === "cancelled" || o.est === "cancelled";
   // 9v · Lo que de verdad pasa con su dinero (hecha, en camino, fallida, disputa, sin procesar todavía): la orden no promete «se te devuelve todo» a ciegas.
-  const dev = cancelada ? (await dineroCx<DineroCx & { n: number }>({ usuario: userId }, (d) => `select count(*)::int as n, ${d} from operations o where o.id = $1::bigint and ${ORDENES_PAGADAS.replace("any($1::bigint[])", "any($2::bigint[])")}`, [o.id, [o.fid]]))[0] : null;
+  const dev = cancelada ? (await dineroCx<DineroCx & { n: number }>({ usuario: userId }, "orden", [o.id, [o.fid]]))[0] : null;
   const m = M.rows[0];
   return {
     cancelada: cancelada ? { motivo: X.rows[0] ? MOTIVOS_CX[X.rows[0].reason].es : "", dinero: dev?.n ? dineroCancelacion(dev) : { es: "Tus boletos ya no entran. No tienes que hacer nada.", en: "Your tickets no longer get in. Nothing to do on your end." } } : null,

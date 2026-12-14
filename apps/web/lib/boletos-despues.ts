@@ -274,12 +274,14 @@ export type PrevioCancelar = {
   abierto: boolean; hasta: string; horas: number; transferirHasta: string; total: number;
   boletos: { code: string; tipo: string; mesa: boolean; precio: number; cargo: number; devuelve: number }[]; extras: { monto: number; cargo: number; devuelve: number } | null;
 };
+/* Hasta cuándo se cancela y se transfiere (texto fijo de la consulta de previoCancelar). */
+const HASTA_CANCELAR = ISO(`d.starts_at - make_interval(hours => ${cfgSql("bol_cancelar_h")})`), HASTA_TRANSFERIR = ISO(`d.starts_at - make_interval(hours => ${cfgSql("bol_transferir_h")})`);
 export async function previoCancelar(userId: string, numero: string, es: boolean): Promise<PrevioCancelar | null> {
   if (!NUM_B.test(String(numero))) return null;
   const c = db();
   const o = (await qAcceso<{ id: string; fee: number; abierto: boolean; hasta: string; th: string; pago: string | null }>({ usuario: userId }, 
     `select o.id::text, coalesce(p.fee_cents, 0) as fee, (${EN_PIE}) and d.starts_at - make_interval(hours => ${cfgSql("bol_cancelar_h")}) > now() as abierto,
-            ${ISO(`d.starts_at - make_interval(hours => ${cfgSql("bol_cancelar_h")})`)} as hasta, ${ISO(`d.starts_at - make_interval(hours => ${cfgSql("bol_transferir_h")})`)} as th, p.status as pago
+            ${HASTA_CANCELAR} as hasta, ${HASTA_TRANSFERIR} as th, p.status as pago
        from operations o join event_dates d on d.id = (o.details->>'event_date_id')::bigint join events e on e.id = d.event_id
        left join payments p on p.operation_id = o.id and p.kind = 'full'
       where o.number = $1 and o.kind = 'tickets' and o.user_id = $2 and o.pay_mode = 'app' and o.status = 'confirmed'`, [numero, userId])).rows[0];
@@ -555,8 +557,7 @@ export async function devolverDesdePanel(negocio: string, actorId: string, numer
   try {
     hecho = await tx(async (c) => {
       await ponerAcceso(c, { negocio });
-      const o = (await c.query<{ id: string; city: string; fid: string; uid: string; title: Bi; org: string; pid: string
- | null; pst: string | null; fee: number }>(
+      const o = (await c.query<{ id: string; city: string; fid: string; uid: string; title: Bi; org: string; pid: string | null; pst: string | null; fee: number }>(
         `select o.id::text, o.city_id as city, o.details->>'event_date_id' as fid, o.user_id::text as uid, e.title, b.name as org, p.id::text as pid, p.status as pst, coalesce(p.fee_cents, 0) as fee
            from operations o join event_dates d on d.id = (o.details->>'event_date_id')::bigint join events e on e.id = d.event_id join businesses b on b.id = o.business_id
            left join payments p on p.operation_id = o.id and p.kind = 'full'
