@@ -137,7 +137,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     const acc = { yo: { id: fede }, negocio: { id: NEG, name: 'Sabor', city_id: 'hzl', category_id: 'NEG-FOOD', status: 'active' }, kind: 'staff', partes: ['ord'] };
     const PA = cargar('apps/web/app/panel/acciones-alcohol.ts', {
       '@/lib/cuenta': { mismoOrigen: async () => true }, '@/lib/db': B, '@/lib/panel': { accesoPanel: async (id, parte) => (id === NEG && parte === 'ord' ? { ...acc, ...(soloVer ? { soloVer: true } : {}) } : null) },
-      '@/lib/alcohol-licencia': {}, '@/lib/alcohol-entrega': {}, '@/lib/alcohol-id': ID, '@/lib/alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts') });
+      '@/lib/alcohol-licencia': {}, '@/lib/alcohol-id': ID, '@/lib/alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts') });
     const num = String(900000000 + Math.floor(Math.random() * 99999999));
     const opT = (await v1(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, pay_mode, client_key, alcohol)
                            values ($1, 'order', 'hzl', $2, $3::uuid, 'confirmed', 'ready', 'pickup', 'app', $4::uuid, true) returning id::text`, [num, NEG, ana, randomUUID()])).id;

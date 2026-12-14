@@ -24,7 +24,7 @@ const casos = [
   [E('pta9c'), 'await esc.last().click();', 'await esc.nth(await esc.count() - 1).click();', 'el último botón por la cuenta (await x.count() - 1)', A1],
   [E('cms9f'), "await pa.getByLabel(/^DESDE \\(/).fill(ny(-24));", "await pa.locator('main input').nth(await pa.locator('main input').count() - 2).fill(ny(-24));", 'main input .nth(total - 2) (etapa1, merc9n, rep2l el 14 dic)', A1],
   // (a2) .last() / .nth(N) sobre un selector genérico
-  [E('dlv9w8'), "await pI.getByLabel('PÍDELE SU CÓDIGO · 4 NÚMEROS', { exact: true }).fill(k);", "await pI.locator('input:not([type=file])').last().fill(k);", 'el código del cliente en «el último input»', A2],
+  [E('dlv9w8'), "await pI.getByLabel('O EL CÓDIGO DEL CLIENTE · 4 NÚMEROS', { exact: true }).fill(k);", "await pI.locator('input:not([type=file])').last().fill(k);", 'el código del cliente en «el último input»', A2],
   [E('cat1m'), "await a.getByLabel('NOMBRE · ES / EN', { exact: true }).fill(", "await a.locator('input').last().fill(", 'el nombre de la subcategoría en «el último input»', A2],
   [E('sop7b'), "await p.getByRole('button', { name: 'Ligar a una operación' }).click();", "await p.locator('button').last().click();", 'un botón por ser «el último button»', A2],
   [E('compa7h'), "await pa.getByLabel('DESDE EL TELÉFONO', { exact: true }).fill(", "await pa.locator('input').nth(0).fill(", 'el teléfono en «el primer input» (nth(0) sobre input sin filtro)', A2],

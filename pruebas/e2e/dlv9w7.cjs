@@ -156,7 +156,7 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
     const q4 = Number((await v1(`select q.driver_pay_cents as c from delivery_legs l join delivery_quotes q on q.id = l.quote_id where l.id = $1::bigint`, [e41.id])).c);
     await hastaLaEntrega(pF, e41.id);
     const k4 = sql(`select code from delivery_leg_codes where leg_id = ${e41.id}`);
-    await pF.getByLabel('PÍDELE SU CÓDIGO · 4 NÚMEROS', { exact: true }).fill(k4); await boton(pF, 'Entregado').click();
+    await pF.getByLabel('O EL CÓDIGO DEL CLIENTE · 4 NÚMEROS', { exact: true }).fill(k4); await boton(pF, 'Entregado').click();
     ok(await visible(pF, 'Tu negocio te paga lo acordado.') && await leg(e41.id) === 'delivered', '2f del fijo: entregado, y le paga su negocio');
     const t4 = await pF.locator('body').innerText();
     ok(!t4.includes('Ganaste') && !t4.includes(usd(q4)) && t4.includes('Lo acordado con tu negocio'), `2f del fijo: sin el pago del independiente (${usd(q4)}): «Lo acordado con tu negocio»`);
@@ -236,11 +236,11 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
     await boton(pI, 'Llegué').click(); ok(await visible(pI, 'Entregar en mano'), '2d · «Entregar en mano»');
     const codigo = sql(`select code from delivery_leg_codes where leg_id = ${m1.id}`); const malo = codigo === '0000' ? '1111' : '0000';
     ok(!(await pI.locator('body').innerText()).includes(codigo), 'el repartidor nunca ve el código');
-    await pI.getByLabel('PÍDELE SU CÓDIGO · 4 NÚMEROS', { exact: true }).fill(malo); await boton(pI, 'Entregado').click();
+    await pI.getByLabel('O EL CÓDIGO DEL CLIENTE · 4 NÚMEROS', { exact: true }).fill(malo); await boton(pI, 'Entregado').click();
     ok(await visible(pI, 'Ese código no es. Pídeselo otra vez.'), '2d · código malo: se dice y no se entrega');
     ok(await leg(m1.id) === 'at_dropoff', 'la base: sigue en la puerta');
     await shot(pI, '2d');
-    await pI.getByLabel('PÍDELE SU CÓDIGO · 4 NÚMEROS', { exact: true }).fill(codigo); await boton(pI, 'Entregado').click();
+    await pI.getByLabel('O EL CÓDIGO DEL CLIENTE · 4 NÚMEROS', { exact: true }).fill(codigo); await boton(pI, 'Entregado').click();
     // 9w-8 · «Entregado» asienta lo cobrado al «Recogí» (asentarEntrega): «Ganaste» al momento con ESE monto (lo asentado, $3.75), nunca la cotización.
     // Sin el asiento, «Por confirmar» (lo comprueba la entrega en la puerta, abajo: Stripe no contestó la captura).
     ok(await visible(pI, 'Ganaste $3.75'), '2f · «Entregado»: «Ganaste $3.75» al momento (lo asentado por el libro al entregar)');

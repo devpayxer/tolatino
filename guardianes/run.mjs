@@ -31,7 +31,6 @@ import { alcoholRamp } from "./fragmentos/alcohol-ramp.mjs";
 import { alcoholAdmin } from "./fragmentos/alcohol-admin.mjs";
 import { alcoholFinal } from "./fragmentos/alcohol-final.mjs";
 import { pruebasFirmes } from "./fragmentos/pruebas-firmes.mjs";
-import { huecosEnPrivado } from "./fragmentos/huecos-en-privado.mjs";
 import { BORRADOR as BORRADOR_LEGAL, CLAVES as CLAVES_LEGALES } from "../scripts/legal/forma.mjs";
 // 23 nov · Los terceros que reciben datos: la lista cerrada (docs/legal/terceros.json) contra el código y los textos.
 import { revisarTerceros } from "../scripts/legal/terceros.mjs";
@@ -3263,13 +3262,6 @@ const guardianes = {
      o una fila, sin fallo de producto. La lógica vive en guardianes/fragmentos/pruebas-firmes.mjs. Al revés: pruebas/alreves/alrevesPruebasFirmes.cjs. */
   pruebasFirmes() {
     pruebasFirmes({ readFileSync, readdirSync, existsSync, falla });
-  },
-  /* CE (14 dic) · El repositorio es público: ninguna tarea abierta de LAUNCH ni de DESPUES-DE-ABRIR explica un hueco de seguridad con el vocabulario de un
-     ataque («un atacante», «cualquiera puede», «inyección SQL», «fuerza bruta»…; lista cerrada en el fragmento). El detalle va al documento privado
-     del fundador y en LAUNCH queda «Seguridad · S-NN» con su bloque. La lógica vive en guardianes/fragmentos/huecos-en-privado.mjs. Al revés:
-     pruebas/alreves/alrevesHuecosEnPrivado.cjs. */
-  huecosEnPrivado() {
-    huecosEnPrivado({ readFileSync, existsSync, falla });
   },
   alcoholEdadId() {
     const G = "alcoholEdadId", MD = "packages/db/migrations", M = `${MD}/0440_alcohol_edad_id.sql`, E = "apps/web/lib/alcohol-edad.ts", I = "apps/web/lib/alcohol-id.ts";

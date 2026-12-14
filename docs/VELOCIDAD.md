@@ -150,14 +150,8 @@ Fable revisó el documento de los 25 pasos, sin leer el repositorio; lo comprob�
   que hoy es de 74k.
 - [ ] 1. **Nocturna en verde.** Integrar las pruebas firmes (9ce3dbfc: 24 e2e y su guardián) y arreglar las rojas que queden. Lo hace Sonnet;
   si falla dos veces, Opus.
-- [x] 1b. **Seguridad fuera de lo público.** Los pendientes de seguridad abiertos pasan al documento privado; antes se mira qué guardianes leen
-  LAUNCH. Lo hace Opus. _Hecho (14 dic, noche, Opus): de las 516 tareas abiertas de LAUNCH, 161 nombraban algo de seguridad y 20 explicaban un
-  hueco abierto; su detalle está en el documento privado del fundador («Seguridad: pendientes privados») y en LAUNCH quedan como «Seguridad · S-01»
-  a «S-20» con su bloque (la puerta de apertura y el paso «Comprobar» de las ciudades los siguen viendo pendientes; ninguna nombraba una ciudad).
-  Los guardianes que leen LAUNCH (launchConDestino, tuberiaAccesibilidad, el presupuesto de velocidad) no dependían de esas líneas. Guardián nuevo
-  huecosEnPrivado (al revés 10/10): ninguna tarea abierta de LAUNCH ni de DESPUES usa el vocabulario de un ataque. El texto de antes sigue en el
-  historial de git (no se reescribe). Por CE se arreglan antes de abrir, también los ocho que el triaje del 7 dic había dejado para después
-  (S-10 y S-12 a S-18)._
+- [ ] 1b. **Seguridad fuera de lo público.** Los pendientes de seguridad abiertos pasan al documento privado; antes se mira qué guardianes leen
+  LAUNCH. Lo hace Opus.
 - [ ] 2. **Arranque y memoria.**
   - Medir el arranque y bajarlo.
   - ESTADO.md (≤ 100 líneas) sale solo al arrancar: qué está servido, qué falta subir, qué corre en el CI y qué worktrees siguen vivos.

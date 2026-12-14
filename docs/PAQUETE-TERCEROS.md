@@ -445,7 +445,7 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 - «Servidor de producción en Hetzner: no se enciende hasta aprobarlo» (14; hoy: en Vultr) · «Código de arranque del primer Admin» (39)
 - «Fotos privadas de ayuda: confirmar en el servidor real que Garage borra el objeto» (511) · «5d · Imagen del servicio de fotos sin construir aquí» (658) · «5b · Velocidad del hilo con 1 M publicaciones» (630)
 - «Encender en producción (fase 9): TOLATINO_COMPA=encendido» (1051) · «7h · Fase 9: WhatsApp encendido y SMS apagado» (1155)
-- «Vuelta atrás por «Errores en vivo»» (1294) · «Seguridad · S-14» (1302) · «Ritmo y carga: guardar una posición ≤ 30 ms» (1318) · «Lo de una sola vuelta varía en el runner de GitHub» (1561)
+- «Vuelta atrás por «Errores en vivo»» (1294) · «Mapas de fuente y CPU» (1302) · «Ritmo y carga: guardar una posición ≤ 30 ms» (1318) · «Lo de una sola vuelta varía en el runner de GitHub» (1561)
 - «El ensayo completo en máquinas desechables NO corrió» (1797) · «Lo que producción necesita del fundador para nacer» (1799) · «Reconstruir la base o la réplica en máquinas» (1802) · «Vía urgente (DECISIONES AE)» (1804)
 - «Direcciones de todo EE. UU. en producción» (1836) · «Mapa base de todo EE. UU.» (1840)
 - Suelta: «Supabase viejo: borrar los dos proyectos de la v1» (12) y, ya contada en el bloque 1, «Vercel».
@@ -527,7 +527,7 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 ## 12. GitHub — token con permiso de administración (1 línea)
 
 **Qué desbloquea**
-- «Seguridad · S-05» (1405): en el documento privado del fundador (CE, 14 dic).
+- «El entorno «tiendas» de GitHub: hoy lo creó GitHub al primer uso, sin reglas» (1405): ponerle «solo la rama pruebas» (y produccion en la Fase 9).
 
 **Qué necesitas a mano**
 - Nada más que tu cuenta de GitHub, que ya es la dueña del repo.
@@ -541,7 +541,7 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 - Un token de administración → sitio A (secreto del entorno). No va al llavero del Super Admin: ese guarda el otro token (github_token, solo Actions: write) del bloque 4.
 
 **Qué hago yo después, solo**
-- Cerrar «Seguridad · S-05» (1405) por la API de GitHub y luego borrar la parte que ya no se use.
+- Poner las reglas del entorno «tiendas» por la API de GitHub (1405) y luego borrar la parte que ya no se use.
 
 **Qué puede salir mal**
 - Hay que no mezclarlo con el token de «Pedir un build», que es otro y de menor poder (1389).
