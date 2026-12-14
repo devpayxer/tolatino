@@ -86,6 +86,8 @@ const casos = [
   // declarar, también.
   ['apps/web/lib/devolucion-consulta.ts', 'const leerDevolucion = async (id: string) => (await qAcceso<Dv>({ sistema: "devolucion-consulta" }, SEL_DEVC,', 'const leer = async (id: string) => (await db().query<Dv>(SEL_DEVC,'],
   ['apps/web/lib/dinero-alertas.ts', '      if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { equipo: s.id }); // Seguridad · S-02 (0471)\n      const r = await anotarDevolucionPago(c,', '      const r = await anotarDevolucionPago(c,'],
+  // Seguridad · S-02 (0471) · la tabla tras un paréntesis («left join (payments p …») por db() suelto: Ingresos del Super Admin.
+  ['apps/web/lib/admin-planes.ts', 'qAcceso<{ ini: string; fee: number; n: number }>({ equipo: s.id },', 'db().query<{ ini: string; fee: number; n: number }>('],
   ['apps/web/lib/movimientos.ts', '({ usuario: userId }, ', '('],
   ['apps/web/lib/soporte.ts', '({ usuario: userId }, ', '('],
   ['apps/web/app/admin/acciones-tx.ts', 'qAcceso({ equipo: s.id }, `select 1 from payments', 'db().query(`select 1 from payments'],
@@ -583,27 +585,27 @@ select pg_temp.zz_firmar('sistema:alreves');
 do $g$ begin perform papeles_barrido(1); perform set_config('zz.g6', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g6', 'negado', true); when others then perform set_config('zz.g6', 'otro:' || sqlstate, true); end $g$;
 select 'exige:' || current_setting('zz.g1', true) || ':' || current_setting('zz.g2', true) || ':' || current_setting('zz.g3', true) || ':' || current_setting('zz.g4', true) || ':' || current_setting('zz.g5', true) || ':' || current_setting('zz.g6', true) || ':' || current_setting('zz.g7', true) || ':' || current_setting('zz.g8', true) || ':' || current_setting('zz.g9', true) || ':' || current_setting('zz.g10', true) || ':' || current_setting('zz.g11', true);
 select pg_temp.zz_firmar('');
-select 't5sin:' || (select count(*) from payments where id in (current_setting('zz.p1')::bigint, current_setting('zz.p2')::bigint));
+select 't6sin:' || (select count(*) from payments where id in (current_setting('zz.p1')::bigint, current_setting('zz.p2')::bigint));
 do $g$ begin perform acceso_exigir_pago(current_setting('zz.p1')::bigint, 'zz'); perform set_config('zz.q1', 'paso', true); exception when insufficient_privilege then perform set_config('zz.q1', 'negado', true); when others then perform set_config('zz.q1', 'otro:' || sqlstate, true); end $g$;
 select pg_temp.zz_firmar('usuario:' || current_setting('zz.u1'));
 with x as (update payments set updated_at = updated_at where id = current_setting('zz.p2')::bigint returning 1)
-select 't5u1:' || (select count(*) from payments where id = current_setting('zz.p1')::bigint) || ':' || (select count(*) from payments where id = current_setting('zz.p2')::bigint) || ':' || (select count(*) from x);
+select 't6u1:' || (select count(*) from payments where id = current_setting('zz.p1')::bigint) || ':' || (select count(*) from payments where id = current_setting('zz.p2')::bigint) || ':' || (select count(*) from x);
 do $g$ begin insert into payments (operation_id, user_id, business_id, city_id, kind, seq, amount_cents, status, simulated) values (current_setting('zz.op')::bigint, current_setting('zz.u2')::uuid, current_setting('zz.ob2'), 'hzl', 'extra', 497, 500, 'held', true); perform set_config('zz.q2', 'paso', true); exception when insufficient_privilege then perform set_config('zz.q2', 'negado', true); when others then perform set_config('zz.q2', 'otro:' || sqlstate, true); end $g$;
 do $g$ begin perform acceso_exigir_pago(current_setting('zz.p1')::bigint, 'zz'); perform set_config('zz.q3', 'paso', true); exception when insufficient_privilege then perform set_config('zz.q3', 'negado', true); when others then perform set_config('zz.q3', 'otro:' || sqlstate, true); end $g$;
 do $g$ begin perform refunds_al_banco(current_setting('zz.p2')::bigint); perform set_config('zz.q4', 'paso', true); exception when insufficient_privilege then perform set_config('zz.q4', 'negado', true); when others then perform set_config('zz.q4', 'otro:' || sqlstate, true); end $g$;
 do $g$ begin perform metricas_resumir(current_date); perform set_config('zz.q6', 'paso', true); exception when insufficient_privilege then perform set_config('zz.q6', 'negado', true); when others then perform set_config('zz.q6', 'otro:' || sqlstate, true); end $g$;
 select pg_temp.zz_firmar('negocio:' || current_setting('zz.ob'));
-select 't5neg:' || (select count(*) from payments where id = current_setting('zz.p1')::bigint) || ':' || (select count(*) from payments where id = current_setting('zz.p2')::bigint);
+select 't6neg:' || (select count(*) from payments where id = current_setting('zz.p1')::bigint) || ':' || (select count(*) from payments where id = current_setting('zz.p2')::bigint);
 select pg_temp.zz_firmar('negocio:' || current_setting('zz.ob2'));
-select 't5neg2:' || (select count(*) from payments where id = current_setting('zz.p1')::bigint) || ':' || (select count(*) from payments where id = current_setting('zz.p2')::bigint);
+select 't6neg2:' || (select count(*) from payments where id = current_setting('zz.p1')::bigint) || ':' || (select count(*) from payments where id = current_setting('zz.p2')::bigint);
 select pg_temp.zz_firmar('usuario:' || current_setting('zz.u3'));
-select 't5u3:' || (select count(*) from payments where id in (current_setting('zz.p1')::bigint, current_setting('zz.p2')::bigint));
+select 't6u3:' || (select count(*) from payments where id in (current_setting('zz.p1')::bigint, current_setting('zz.p2')::bigint));
 do $g$ begin perform acceso_exigir_pago(current_setting('zz.p1')::bigint, 'zz'); perform set_config('zz.q5', 'paso', true); exception when insufficient_privilege then perform set_config('zz.q5', 'negado', true); when others then perform set_config('zz.q5', 'otro:' || sqlstate, true); end $g$;
 select pg_temp.zz_firmar('equipo:' || gen_random_uuid());
-select 't5eq:' || (select count(*) from payments where id in (current_setting('zz.p1')::bigint, current_setting('zz.p2')::bigint));
+select 't6eq:' || (select count(*) from payments where id in (current_setting('zz.p1')::bigint, current_setting('zz.p2')::bigint));
 select pg_temp.zz_firmar('sistema:alreves');
-select 't5sis:' || (select count(*) from payments where id in (current_setting('zz.p1')::bigint, current_setting('zz.p2')::bigint));
-select 't5exige:' || current_setting('zz.q1', true) || ':' || current_setting('zz.q2', true) || ':' || current_setting('zz.q3', true) || ':' || current_setting('zz.q4', true) || ':' || current_setting('zz.q5', true) || ':' || current_setting('zz.q6', true);
+select 't6sis:' || (select count(*) from payments where id in (current_setting('zz.p1')::bigint, current_setting('zz.p2')::bigint));
+select 't6exige:' || current_setting('zz.q1', true) || ':' || current_setting('zz.q2', true) || ':' || current_setting('zz.q3', true) || ':' || current_setting('zz.q4', true) || ':' || current_setting('zz.q5', true) || ':' || current_setting('zz.q6', true);
 reset session authorization;
 set local role tolatino_lectura;
 select pg_temp.zz_firmar('sistema:alreves');
@@ -655,14 +657,14 @@ rollback;
     ['t3eq', (x) => x === '1:1:1', 'S-02 · el equipo ve todo (ya pasó puede() en la app)'],
     ['t3exige', (x) => x === 'negado:paso:negado:paso', 'S-02 · driver_cobro_ahora: otra persona no, la persona sí; tarjetas_en_varias_cuentas: la persona no, el equipo sí'],
     ['t3lec', (x) => x === '0:0:0', 'S-02 · la lectura no ve tarjetas ni cuentas aunque declare al sistema'],
-    ['t5sin', (x) => x === '0', 'S-02 (0471) · sin declarar (o sin firma): ningún cobro'],
-    ['t5u1', (x) => x === '1:0:0', 'S-02 (0471) · la persona ve su cobro; el de otra persona, ni lo ve ni lo actualiza'],
-    ['t5neg', (x) => x === '1:0', 'S-02 (0471) · el negocio ve el cobro que cobra; el de otro negocio, no'],
-    ['t5neg2', (x) => x === '0:1', 'S-02 (0471) · el otro negocio ve solo el suyo'],
-    ['t5u3', (x) => x === '0', 'S-02 (0471) · una tercera persona: 0 filas'],
-    ['t5eq', (x) => x === '2', 'S-02 (0471) · el equipo ve los dos'],
-    ['t5sis', (x) => x === '2', 'S-02 (0471) · el sistema ve los dos'],
-    ['t5exige', (x) => x === 'negado:negado:paso:negado:negado:negado', 'S-02 (0471) · acceso_exigir_pago: sin declarar no, la persona de ese cobro sí, otra persona no; un cobro a nombre de otra no se crea (with check); refunds_al_banco del cobro de otra persona no; metricas_resumir solo el equipo o el sistema'],
+    ['t6sin', (x) => x === '0', 'S-02 (0471) · sin declarar (o sin firma): ningún cobro'],
+    ['t6u1', (x) => x === '1:0:0', 'S-02 (0471) · la persona ve su cobro; el de otra persona, ni lo ve ni lo actualiza'],
+    ['t6neg', (x) => x === '1:0', 'S-02 (0471) · el negocio ve el cobro que cobra; el de otro negocio, no'],
+    ['t6neg2', (x) => x === '0:1', 'S-02 (0471) · el otro negocio ve solo el suyo'],
+    ['t6u3', (x) => x === '0', 'S-02 (0471) · una tercera persona: 0 filas'],
+    ['t6eq', (x) => x === '2', 'S-02 (0471) · el equipo ve los dos'],
+    ['t6sis', (x) => x === '2', 'S-02 (0471) · el sistema ve los dos'],
+    ['t6exige', (x) => x === 'negado:negado:paso:negado:negado:negado', 'S-02 (0471) · acceso_exigir_pago: sin declarar no, la persona de ese cobro sí, otra persona no; un cobro a nombre de otra no se crea (with check); refunds_al_banco del cobro de otra persona no; metricas_resumir solo el equipo o el sistema'],
     ['t5lec', (x) => x === '0', 'S-02 (0471) · la lectura no ve ningún cobro'],
     ['t4sin', (x) => x === '0:1', 'S-02 (0467) · sin declarar: ninguna cuenta de cobro de negocio; negocio_cuenta_cobro sí responde la cuenta y si cobra'],
     ['t4per', (x) => x === '0:0', 'S-02 (0467) · una persona no ve ni toca la cuenta de cobro de ningún negocio (update: 0 filas)'],

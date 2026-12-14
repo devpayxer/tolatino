@@ -646,8 +646,10 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
       // (revisión de 5255ce2) · FALLA_TOPE: la base que no deja volver el tope atrás (solo esa escritura, solo esas operaciones); FALLA_AL1: la alerta que
       // no se anota UNA vez (la segunda sí).
       const FALLA_REGLA = new Set(), FALLA_AL = new Set(), FALLA_TOPE = new Set(), FALLA_AL1 = new Set();
-      const DR = { ...D, db: () => { const x = D.db(); return { query: (q, a) => ((FALLA_REGLA.has(String(a?.[0])) && /^\s*select o\.kind, o\.number as num, o\.status as st,/.test(q)) ? Promise.reject(new Error('la base no dejó leer la regla'))
-        : (FALLA_TOPE.has(String(a?.[0])) && /'reglaCompletarIntentos', \$2::int\)/.test(q)) ? Promise.reject(new Error('la base no dejó volver el tope atrás')) : x.query(q, a)) }; } };
+      // Seguridad · S-02 (0471) · La regla se lee con quién pide (qAcceso, que el doble corre por tx()): la misma base que falla a pedido también en tx().
+      const envolver = (x) => ({ query: (q, a) => ((FALLA_REGLA.has(String(a?.[0])) && /^\s*select o\.kind, o\.number as num, o\.status as st,/.test(q)) ? Promise.reject(new Error('la base no dejó leer la regla'))
+        : (FALLA_TOPE.has(String(a?.[0])) && /'reglaCompletarIntentos', \$2::int\)/.test(q)) ? Promise.reject(new Error('la base no dejó volver el tope atrás')) : x.query(q, a)) });
+      const DR = { ...D, db: () => envolver(D.db()), tx: (fn) => D.tx((c) => fn(envolver(c))) };
       const alertasR = { ...alertasM, alertar: (k, suj, x) => (FALLA_AL.has(suj) ? Promise.reject(new Error('la base no anotó la alerta')) : FALLA_AL1.delete(suj) ? Promise.reject(new Error('la base no anotó la alerta (una vez)')) : alertasM.alertar(k, suj, x)) };
       const cobrosR = cargar('apps/web/lib/cobros.ts', { './db': DR, './pagos/pasarela': PS, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertasR,
         './viajes': viajesM, './evento-privado': evpM, './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': K, './devolucion-consulta': DC,
