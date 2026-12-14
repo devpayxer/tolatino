@@ -18,7 +18,8 @@
 // (7) Cobros: «no entregados por la identificación» cuenta los devueltos (done + devuelto) además de los cancelados sin revisión en regla.
 // (8) Sin emoji en los archivos nuevos.
 // (10) Seguridad · S-08: negocio, repartidor y vencimiento en la dirección y todo lo que decide (con el tope compartido por persona y hora) ANTES de recibir
-//      el archivo; la foto de la constancia retirada, rechazada o vencida sale del almacén a los 30 días (0451; barrido rampPurga).
+//      el archivo; la foto de la constancia retirada, rechazada o vencida sale del almacén a los 30 días (0451; barrido rampPurga); la que estuvo aprobada
+//      y se retiró, a los 365 días desde que se retiró (0464, decisión del fundador del 14 dic).
 // (9) Revisión de seguridad: lo suyo (rampEsSuya, con esSuNegocio y esSuPersona) antes de ver, aprobar, rechazar o revocar; la vuelta solo para el equipo
 //     del negocio con «Hoy y pedidos» (estadoVuelta); la fecha de vencimiento con ida y vuelta y tope de 5 años antes del archivo; solo las constancias vivas.
 import { readdirSync } from "node:fs";
@@ -159,9 +160,18 @@ export function alcoholRamp({ readFileSync, existsSync, falla, sinComent }) {
     if (!/select interval '30 days'/.test(ultima("alcohol_ramp_retener"))) falla(G, MIG, 0, "(ramp) S-08: la foto de una constancia que ya no vale se guarda 30 días (alcohol_ramp_retener)");
     if (!/when scope = 'ramp_subir' then interval '70 minutes'/.test(ultima("topes_purgar"))) falla(G, MIG, 0, "(ramp) S-08: topes_purgar guarda la ventana de una hora de «ramp_subir» (70 minutos): si no, el barrido de cada minuto la vacía");
     const pg = ultima("alcohol_ramp_purgada"), pp = ultima("alcohol_ramp_por_purgar");
-    if (!/perform acceso_exigir_sistema\('alcohol_ramp_purgada'\)/.test(pg) || !/r\.status not in \('rejected', 'withdrawn', 'expired'\)/.test(pg) || !/>= now\(\) - alcohol_ramp_retener\(\)/.test(pg)
-      || !/perform acceso_exigir_sistema\('alcohol_ramp_por_purgar'\)/.test(pp) || !/r\.purged_at is null and r\.status in \('rejected', 'withdrawn', 'expired'\)/.test(pp))
+    // 0464 · El plazo de cada constancia sale de alcohol_ramp_purga_desde (la fecha en que dejó de valer más su plazo): el barrido y la marca lo miran los dos.
+    const PLAZO = "alcohol_ramp_purga_desde(r.status, r.reviewed_by, r.ended_at, r.reviewed_at, r.created_at)";
+    if (!/perform acceso_exigir_sistema\('alcohol_ramp_purgada'\)/.test(pg) || !/r\.status not in \('rejected', 'withdrawn', 'expired'\)/.test(pg) || !pg.includes(`or ${PLAZO} >= now() then`)
+      || !/perform acceso_exigir_sistema\('alcohol_ramp_por_purgar'\)/.test(pp) || !/r\.purged_at is null and r\.status in \('rejected', 'withdrawn', 'expired'\)/.test(pp)
+      || !pp.includes(`and ${PLAZO} < now()`))
       falla(G, MIG, 0, "(ramp) S-08: solo el sistema purga, solo una constancia retirada, rechazada o vencida y solo pasado su plazo (vuelto a mirar con la fila tomada)");
+    // 0464 · Decisión del fundador (14 dic): la que estuvo aprobada (reviewed_by: solo lo pone la revisión) y se retiró guarda su foto 365 días desde que se
+    // retiró; las rechazadas, las vencidas y las retiradas en revisión, 30. El plazo en segundos: sin días de calendario, no depende de la zona de la sesión.
+    const pd = ultima("alcohol_ramp_purga_desde");
+    if (!/select interval '365 days'/.test(ultima("alcohol_ramp_retener_aprobada")) || !/\bimmutable\b/.test(pd) || !pd.includes("select coalesce(p_ended_at, p_reviewed_at, p_created_at)")
+      || !/make_interval\(secs => extract\(epoch from case when p_status = 'withdrawn' and p_reviewed_by is not null then public\.alcohol_ramp_retener_aprobada\(\)\s+else public\.alcohol_ramp_retener\(\) end\)::double precision\)/.test(pd))
+      falla(G, MIG, 0, "(ramp) S-08: la constancia que estuvo aprobada y se retiró guarda su foto 365 días desde que se retiró (alcohol_ramp_retener_aprobada); las rechazadas, las vencidas y las retiradas en revisión, 30 (alcohol_ramp_purga_desde)");
     const tr = ultima("driver_alcohol_certs_antes");
     if (!/old\.purged_at is null and new\.purged_at is not null/.test(tr) || !tr.includes("(to_jsonb(new) - 'purged_at') <> (to_jsonb(old) - 'purged_at')")
       || !/or old\.status not in \('rejected', 'withdrawn', 'expired'\) then/.test(tr))

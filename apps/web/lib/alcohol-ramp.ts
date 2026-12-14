@@ -152,9 +152,9 @@ export async function rampParaEntregar(certId: string, q: { h: string | null; f:
 }
 
 /* ── Seguridad · S-08 · La foto de la constancia que ya no vale no se guarda sin plazo ── cada minuto (lib/barrido.ts): la retirada (por el negocio, el
-   equipo o la renovación), la rechazada o la vencida (antes, la aprobada cuya fecha pasó queda «expired»), pasados alcohol_ramp_retener() (30 días, 0451) desde que dejó de valer, sale del almacén privado
+   equipo o la renovación), la rechazada o la vencida (antes, la aprobada cuya fecha pasó queda «expired»), pasado su plazo desde que dejó de valer (alcohol_ramp_purga_desde, 0464: 30 días; la que estuvo aprobada y se retiró, 365), sale del almacén privado
    (privado/ramp/) y la fila queda con purged_at y su renglón de auditoría (alcohol_ramp_purgada, que vuelve a mirar el plazo y el estado con la fila
-   tomada). La que está en revisión o aprobada nunca se toca. Por tandas de 200, la más vieja primero; una que el almacén no deja borrar no frena a las
+   tomada). La que está en revisión o aprobada nunca se toca. Por tandas de 200, la que vence antes primero; una que el almacén no deja borrar no frena a las
    demás (lib/barrido-uno.ts) y se reintenta en la vuelta siguiente. Si el proceso cae entre borrar y marcar, la vuelta siguiente la vuelve a borrar
    (borrar lo que ya no está no falla) y la marca. Prueba: pruebas/e2e/alc9al13servidor.cjs; guardián alcoholRamp. */
 const BARRIDO_RAMP: Acceso = { sistema: "barrido-ramp" };

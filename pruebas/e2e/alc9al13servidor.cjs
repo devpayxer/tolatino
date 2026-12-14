@@ -224,6 +224,21 @@ async function main() {
   ok(await rechaza(`update driver_alcohol_certs set purged_at = null where id = $1::bigint`, [ids3[0]]), 'la base no deja deshacer una purga');
   ok(await rechaza(`update driver_alcohol_certs set purged_at = now() where id = $1::bigint`, [s9.j.id]), 'la base no deja purgar una constancia en revisión');
   ok((await q1(`select alcohol_ramp_purgada($1::bigint) as ok`, [ids3[2]])).ok === false && !(await llave(ids3[2])).p, 'antes del plazo, alcohol_ramp_purgada no purga');
+  // 0464 · Decisión del fundador (14 dic): la que estuvo APROBADA (la revisó el equipo) y después se retiró guarda su foto 365 días desde que se retiró.
+  let apr = null;
+  await conReplica(async (c3) => {
+    const k = `privado/ramp/${crypto.randomUUID()}.jpg`; ALM.set(k, { b: FOTO.b, tipo: 'image/jpeg' });
+    apr = (await c3.query(`insert into driver_alcohol_certs (user_id, driver_id, business_id, city_id, object_key, expires_on, status, created_by, reviewed_by, reviewed_at, ended_at, ended_by, created_at)
+      values ($1::uuid, $2::bigint, $3, $4, $5, $6::date, 'withdrawn', $7::uuid, $8::uuid, now() - interval '100 days', now() - interval '31 days', $7::uuid, now() - interval '101 days') returning id::text`,
+      [dario, dDario, B, CIU, k, dia(100), duena, eva])).rows[0].id;
+  });
+  const kApr = (await llave(apr)).k;
+  await RA.purgarRamp();
+  ok(!(await llave(apr)).p && ALM.has(kApr) && (await q1(`select alcohol_ramp_purgada($1::bigint) as ok`, [apr])).ok === false,
+    'una aprobada que se retiró hace 31 días no se purga (guarda su foto un año desde que se retiró)');
+  await conReplica((c) => c.query(`update driver_alcohol_certs set ended_at = now() - interval '366 days', reviewed_at = now() - interval '400 days', created_at = now() - interval '401 days' where id = $1::bigint`, [apr]));
+  await RA.purgarRamp();
+  ok((await llave(apr)).p && !ALM.has(kApr), 'a los 366 días de retirada, la que estuvo aprobada sí se purga');
   const sinSistema = async (t) => { const c = await dbApp.connect(); try { await c.query(t, [ids3[2]]); return false; } catch { return true; } finally { c.release(); } };
   ok(await sinSistema(`select alcohol_ramp_purgada($1::bigint)`) && await sinSistema(`select alcohol_ramp_vencer(200 + 0 * $1::bigint::int)`), 'la app sin declararse como el barrido no puede marcar una purga ni vencer constancias (solo el sistema)');
   console.log(`   · ${checks} comprobaciones en ${Math.round((Date.now() - t0) / 1000)} s`);
