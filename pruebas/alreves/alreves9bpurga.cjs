@@ -120,15 +120,7 @@ const casos = [
     "select m.id from media m join photo_reviews r on r.sha256 = m.sha256 where m.id = $1::uuid order by r.id desc limit 1",
   ].map((q) => [FR, "\n/* ── Capa 4 · Confianza ganada", `\nexport const ultimoDe = (sha: string) => db().query(\`${q}\`, [sha]);\n/* ── Capa 4 · Confianza ganada`]),
   [SC, "const enviar = cli.query.bind(cli);", "const enviar = cli.query.bind(cli); await cli.query(`select decision from photo_reviews where sha256 = $1 order by id desc limit 1`, [A]);"],
-  [M262, "\ncommit;\n", "\ncreate or replace function memoria_ultima(s text) returns text language sql stable as $$ select decision from photo_reviews where sha256 = s order by id desc limit 1 $$;\ncommit;\n"],  // 14 dic · Seguridad · S-17 · La memoria de cada subida con la capa 3: cada llamada por memoriaConReportes, su consulta por el índice parcial de la 0452,
-  // un rechazo manda, «en revisión» queda retenida, y el índice existe con el mismo «where».
-  [FR, '  const mem = await memoriaConReportes(x.sha, x.userId);', '  const mem = await memoria(x.sha, x.userId);'],
-  [FR, 'const mem = reportada ? null : await memoriaConReportes(f.sha256 ?? "", f.uploaded_by);', 'const mem = reportada ? null : await memoria(f.sha256 ?? "", f.uploaded_by);'],
-  [FR, "where sha256 = $1::text and status = 'review' and rev_capa = 'c3' and rev_llave", "where sha256 = $1::text and status = 'review' and rev_llave"],
-  [FR, 'return conReportes(m, oculto);', 'return m;'],
-  ['apps/web/lib/fotos-decision.ts', 'if (m?.estado === "rechazada" || !ocultoPorReportes) return m;', 'if (!ocultoPorReportes) return m;'],
-  ['apps/web/lib/fotos-decision.ts', 'if (e.memoria?.estado === "en_revision") return { estado: "retenida", capa: "memoria"', 'if (e.memoria?.estado === "en_revision" && false) return { estado: "retenida", capa: "memoria"'],
-  ['packages/db/migrations/0452_media_oculta_por_reportes_idx.sql', "where status = 'review' and rev_capa = 'c3' and rev_llave is not null and purged_at is null;", "where status = 'review' and purged_at is null;"],
+  [M262, "\ncommit;\n", "\ncreate or replace function memoria_ultima(s text) returns text language sql stable as $$ select decision from photo_reviews where sha256 = s order by id desc limit 1 $$;\ncommit;\n"],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

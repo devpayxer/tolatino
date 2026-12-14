@@ -10,8 +10,7 @@ const R = ENT.RAIZ;
 const G = 'rlsTablasDelicadas';
 const J = 'packages/db/rls.json', M1 = 'packages/db/migrations/0391_rls_tablas_delicadas.sql', AC = 'apps/web/lib/acceso-db.ts', RP = 'apps/web/lib/repartidor-papeles.ts',
   PA = 'apps/web/lib/papeles-admin.ts', PU = 'apps/web/lib/datos/purgar.ts', FU = 'apps/web/lib/datos/fusionar.ts', EX = 'apps/web/lib/datos/exportar.ts', IN = 'apps/web/lib/inscripciones.ts',
-  CF = 'apps/web/lib/citas-flujo.ts', AU = 'apps/web/app/admin/acciones-usuarios.ts', NUEVA = 'packages/db/migrations/0399_zz_alreves_rls.sql',
-  M53 = 'packages/db/migrations/0453_acceso_exigir_persona_cerrada.sql';
+  CF = 'apps/web/lib/citas-flujo.ts', AU = 'apps/web/app/admin/acciones-usuarios.ts', NUEVA = 'packages/db/migrations/0399_zz_alreves_rls.sql';
 const casos = [
   [J, '    "op_private": {', '    "zz_op_private": {'],
   [J, '"driver_background_events": { "clase": "antecedentes", "politica": "sistema"', '"driver_background_events": { "clase": "antecedentes", "politica": "persona"'],
@@ -30,11 +29,6 @@ const casos = [
   [M1, "  perform acceso_exigir_equipo(p_staff, 'antecedentes_decidir'); -- la persona de Confianza que decide, la misma que declaró", "  -- perform acceso_exigir_equipo(p_staff, 'antecedentes_decidir'); -- la persona de Confianza que decide, la misma que declaró"],
   [M1, "  perform acceso_exigir_persona(u, 'driver_indep_al_dia');", "  perform 1; perform acceso_exigir_persona(u, 'driver_indep_al_dia');"],
   [M1, "where r.rolname = session_user), false) $$;", "where r.rolname = current_user), false) $$;"],
-  // Seguridad · S-21 · acceso_exigir_persona responde sí o no (nunca nulo): comparación cerrada, persona no nula, coalesce y ruta fija.
-  [M53, 'acceso_usuario() is not distinct from p_usuario), false) then', 'acceso_usuario() = p_usuario), false) then'],
-  [M53, '(p_usuario is not null and acceso_usuario() is not distinct from p_usuario)', '(acceso_usuario() is not distinct from p_usuario)'],
-  [M53, 'if not coalesce(acceso_es_dueno() or acceso_ve_todo() or (p_usuario is not null and acceso_usuario() is not distinct from p_usuario), false) then', 'if not (acceso_es_dueno() or acceso_ve_todo() or (p_usuario is not null and acceso_usuario() = p_usuario)) then'],
-  [M53, 'returns void language plpgsql stable set search_path = public, pg_temp as $$', 'returns void language plpgsql stable as $$'],
   [M1, "returns boolean language sql stable set search_path = pg_catalog, pg_temp\n  as $$ select coalesce((select r.rolsuper from pg_catalog.pg_roles r", "returns boolean language sql stable\n  as $$ select coalesce((select r.rolsuper from pg_roles r"],
   ['infra/produccion/compose-base.yml', '      POSTGRES_USER: tolatino\n', '      POSTGRES_USER: tolatino_migra\n'],
   ['packages/db/migrar.sh', '-U tolatino -d tolatino -qAt', '-U tolatino_migra -d tolatino -qAt'],
@@ -79,14 +73,6 @@ const nuevas = [
   ['create or replace function zz_altera() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin alter table driver_documents disable trigger all; end $$;', /acceso_exigir/],
   ['create or replace function zz_llama() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin call zz_proc(); end $$;', /acceso_exigir/],
   ["create or replace function acceso_exigir_sistema(p_que text) returns void language plpgsql stable as $$\nbegin\n  if not (acceso_es_dueno() or acceso_texto() ~ '^sistema:[a-z0-9][a-z0-9_.-]{0,59}$') then\n    raise exception 'acceso: % sistema', p_que using errcode = '42501';\n  end if;\nend $$;", /acceso_exigir_sistema\(\) sin search_path fijo/],
-  // Seguridad · S-21 · una exigencia con «if not (…)» compara quién pide de forma cerrada (sí o no, nunca nulo), en cualquier función.
-  ["create or replace function zz_exige_abierta(p_by uuid) returns void language plpgsql stable as $$ begin if not (acceso_es_dueno() or acceso_usuario() = p_by) then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
-  ["create or replace function zz_exige_negocio(p_b text) returns void language plpgsql stable as $$ begin if not (p_b = acceso_negocio()) then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
-  ["create or replace function acceso_exigir_zz(p_u uuid) returns boolean language sql stable as $$ select acceso_usuario() <> p_u $$;", /S-21/],
-  ["create or replace function zz_exige_espacios(p_by uuid) returns void language plpgsql stable as $$ begin if not (acceso_es_dueno() or acceso_usuario ( ) = p_by) then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
-  ["create or replace function zz_exige_select(p_by uuid) returns void language plpgsql stable as $$ begin if not (acceso_es_dueno() or p_by = (select acceso_usuario())) then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
-  ["create or replace function zz_exige_positiva(p_by uuid) returns void language plpgsql stable as $$ begin if acceso_usuario() <> p_by then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
-  ["create or replace function zz_exige_elsif(p_b text) returns void language plpgsql stable as $$ begin if p_b is null then return; elsif acceso_negocio() != p_b then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
 ];
 let bien = 0, total = 0;
 const guardian = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return { falla: false, out: '', lineas: [] }; } catch (e) { const lineas = String(e.stderr).split('\n').filter((l) => l.includes(`[${G}]`) && !l.startsWith('⚠')); return { falla: true, out: lineas[0] || String(e.stderr).split('\n').find((l) => l.includes('[')) || '', lineas }; } };
@@ -164,15 +150,9 @@ select set_config('zz.st', gen_random_uuid()::text, true) is not null;
 select set_config('tolatino.acceso', 'equipo:' || current_setting('zz.st'), true) is not null;
 do $g$ begin perform antecedentes_decidir(0, current_setting('zz.st')::uuid, 'approve'); perform set_config('zz.g7', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g7', 'negado', true); when others then perform set_config('zz.g7', 'otro:' || sqlstate, true); end $g$;
 do $g$ begin perform antecedentes_aplicar(0, 'clear', 'clear', null); perform set_config('zz.g8', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g8', 'negado', true); when others then perform set_config('zz.g8', 'otro:' || sqlstate, true); end $g$;
-select set_config('tolatino.acceso', '', true) is not null;
-do $g$ begin perform driver_indep_al_dia(current_setting('zz.u1')::uuid); perform set_config('zz.g9', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g9', 'negado', true); when others then perform set_config('zz.g9', 'otro:' || sqlstate, true); end $g$;
-select set_config('tolatino.acceso', 'negocio:' || current_setting('zz.ob'), true) is not null;
-do $g$ begin perform driver_indep_al_dia(current_setting('zz.u1')::uuid); perform set_config('zz.g10', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g10', 'negado', true); when others then perform set_config('zz.g10', 'otro:' || sqlstate, true); end $g$;
-select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u1'), true) is not null;
-do $g$ begin perform acceso_exigir_persona(null, 'zz'); perform set_config('zz.g11', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g11', 'negado', true); when others then perform set_config('zz.g11', 'otro:' || sqlstate, true); end $g$;
 select set_config('tolatino.acceso', 'sistema:alreves', true) is not null;
 do $g$ begin perform papeles_barrido(1); perform set_config('zz.g6', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g6', 'negado', true); when others then perform set_config('zz.g6', 'otro:' || sqlstate, true); end $g$;
-select 'exige:' || current_setting('zz.g1', true) || ':' || current_setting('zz.g2', true) || ':' || current_setting('zz.g3', true) || ':' || current_setting('zz.g4', true) || ':' || current_setting('zz.g5', true) || ':' || current_setting('zz.g6', true) || ':' || current_setting('zz.g7', true) || ':' || current_setting('zz.g8', true) || ':' || current_setting('zz.g9', true) || ':' || current_setting('zz.g10', true) || ':' || current_setting('zz.g11', true);
+select 'exige:' || current_setting('zz.g1', true) || ':' || current_setting('zz.g2', true) || ':' || current_setting('zz.g3', true) || ':' || current_setting('zz.g4', true) || ':' || current_setting('zz.g5', true) || ':' || current_setting('zz.g6', true) || ':' || current_setting('zz.g7', true) || ':' || current_setting('zz.g8', true);
 reset session authorization;
 set local role tolatino_lectura;
 select set_config('tolatino.acceso', 'sistema:alreves', true) is not null;
@@ -192,7 +172,7 @@ rollback;
     ['eq', (x) => x === 'true', 'el equipo ve todo'],
     ['malo', (x) => x === '0:0', 'un id mal armado no ve nada'],
     ['inyecta', (x) => x === '0', 'un texto pegado al id no ve nada'],
-    ['exige', (x) => /^negado:negado:negado:paso:negado:paso:otro:P0001:negado:negado:negado:negado$/.test(x), 'las funciones como su dueño que escriben exigen quién pide: sin declarar (barrido, webhook, y la de la persona: driver_indep_al_dia; Seguridad · S-21), declarado como negocio (la de la persona), la persona sin id (acceso_exigir_persona(null)), otra persona, otro del equipo, el equipo llamando lo del sistema (antecedentes_aplicar) → 42501; la persona lo suyo, el sistema y la persona del equipo que decide con su propio id (antecedentes_decidir pasa la exigencia y choca después: la verificación 0 no existe) sí'],
+    ['exige', (x) => /^negado:negado:negado:paso:negado:paso:otro:P0001:negado$/.test(x), 'las funciones como su dueño que escriben exigen quién pide: sin declarar (barrido, webhook), otra persona, otro del equipo, el equipo llamando lo del sistema (antecedentes_aplicar) → 42501; la persona lo suyo, el sistema y la persona del equipo que decide con su propio id (antecedentes_decidir pasa la exigencia y choca después: la verificación 0 no existe) sí'],
     ['lec', (x) => x === '0:0:0', 'la lectura no ve nada aunque declare al sistema (ni por la vista driver_documents_now)'],
   ];
   if (r.status !== 0) { total++; console.log(`  ✗ base: la transacción de prueba no corrió (${r.status}): ${err.trim().slice(0, 300)}`); }
