@@ -2,7 +2,7 @@
 // LLEVA el alcohol, cuándo se entrega y la vuelta sin ID. Lo integra Fable en guardianes/run.mjs (encargo 9al-9) como parte del guardián de alcohol;
 // mientras tanto corre solo: «node guardianes/fragmentos/alcohol-entrega.mjs» (sale 1 con las líneas «[alcoholLleva] …», el mismo formato de run.mjs).
 // Al revés: pruebas/alreves/alrevesAlcoholLleva.cjs (usa run.mjs --solo alcoholLleva si ya está integrado). De punta a punta: pruebas/e2e/alc9al6.cjs.
-// Integrar: dentro del guardián, `alcoholEntrega({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent })`.
+// Se engancha solo: guardianes/run.mjs carga cada .mjs de guardianes/fragmentos y registra su única función exportada (14 dic).
 //
 // Afirma:
 // (1) repartidor_puede_alcohol (su ÚLTIMA definición): solo la constancia RAMP «approved», vigente en la fecha de SU ciudad en cada consulta, de un
@@ -26,7 +26,7 @@
 //     política RLS no es abierta; nada se da a public; quién la retiró queda escrito; los topes de la configuración no se aflojan.
 export const NOMBRE = "alcoholLleva";
 
-export function alcoholEntrega({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent }) {
+export function alcoholLleva({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent }) {
   const G = NOMBRE, DIR = "packages/db/migrations", M = `${DIR}/0443_alcohol_entrega.sql`;
   if (!existsSync(M)) return falla(G, M, 0, "(lleva) falta la migración de la entrega propia con alcohol (0443)");
   const migs = readdirSync(DIR).filter((x) => x.endsWith(".sql")).sort();
@@ -231,7 +231,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   const falla = (g, f, l, msg) => fallos.push(`[${g}] ${f}${l ? ":" + l : ""} — ${msg}`);
   const sinComent = (f) => fs.readFileSync(f, "utf8").replace(/\/\*(?=["'`])/g, "/_").replace(/\/\*[\s\S]*?\*\//g, (x) => x.replace(/[^\n]/g, " ")).replace(/(^|[^:])\/\/.*$/gm, "$1");
   const ultimaFn = (nombre) => { let b = ""; for (const x of fs.readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort()) { const t = fs.readFileSync(`packages/db/migrations/${x}`, "utf8"); const re = new RegExp(`create or replace function ${nombre}\\([\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$`, "g"); for (const m of t.matchAll(re)) b = m[1]; } return b; };
-  alcoholEntrega({ readFileSync: fs.readFileSync, readdirSync: fs.readdirSync, existsSync: fs.existsSync, falla, ultimaFn, sinComent });
+  alcoholLleva({ readFileSync: fs.readFileSync, readdirSync: fs.readdirSync, existsSync: fs.existsSync, falla, ultimaFn, sinComent });
   if (fallos.length) { console.error(`\n✗ ${fallos.length} fallo(s) de guardianes:\n` + fallos.map((x) => "  " + x).join("\n") + "\n"); process.exit(1); }
   console.log(`✓ guardianes: ${NOMBRE} (fragmento de la entrega propia) — sin fallos`);
 }

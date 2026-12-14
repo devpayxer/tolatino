@@ -2,7 +2,7 @@
 // el artículo atado a la tienda y la historia de solo inserción. Lo integra Fable en guardianes/run.mjs (encargo 9al-9) como parte de
 // alcoholSoloConLicencia(); mientras tanto corre solo: «node guardianes/fragmentos/alcohol-licencia.mjs» (sale 1 con las líneas «[alcoholSoloConLicencia] …»,
 // el mismo formato de run.mjs). Al revés: pruebas/alreves/alrevesAlcoholLicencia.cjs (usa run.mjs --solo alcoholSoloConLicencia si ya está integrado).
-// Integrar: dentro del guardián, `alcoholLicencia({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent, codigo })`.
+// Se engancha solo: guardianes/run.mjs carga cada .mjs de guardianes/fragmentos y registra su única función exportada (14 dic).
 //
 // Afirma:
 // (1) La ÚLTIMA definición de alcohol_licencia_vigente (ultimaFn) tiene la firma (p_business text, p_at timestamptz default now()) y exige, cada una en su
@@ -21,7 +21,7 @@
 //     con cuenta) lo que no tiene su marca de entregado, por igualdad sobre la clave de notif_once, y no traga el error de un aviso (Fallos y su fin()).
 export const NOMBRE = "alcoholSoloConLicencia";
 
-export function alcoholLicencia({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent }) {
+export function alcoholSoloConLicencia({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent }) {
   const G = NOMBRE, DIR = "packages/db/migrations";
   let nVig = 0; const fallaV = (...a) => { nVig++; falla(...a); }; const fallosDe = () => nVig > 0;
   const migs = readdirSync(DIR).filter((x) => x.endsWith(".sql")).sort();
@@ -118,7 +118,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   const falla = (g, f, l, msg) => fallos.push(`[${g}] ${f}${l ? ":" + l : ""} — ${msg}`);
   const sinComent = (f) => fs.readFileSync(f, "utf8").replace(/\/\*(?=["'`])/g, "/_").replace(/\/\*[\s\S]*?\*\//g, (x) => x.replace(/[^\n]/g, " ")).replace(/(^|[^:])\/\/.*$/gm, "$1");
   const ultimaFn = (nombre) => { let b = ""; for (const x of fs.readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort()) { const t = fs.readFileSync(`packages/db/migrations/${x}`, "utf8"); const re = new RegExp(`create or replace function ${nombre}\\([\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$`, "g"); for (const m of t.matchAll(re)) b = m[1]; } return b; };
-  alcoholLicencia({ readFileSync: fs.readFileSync, readdirSync: fs.readdirSync, existsSync: fs.existsSync, falla, ultimaFn, sinComent });
+  alcoholSoloConLicencia({ readFileSync: fs.readFileSync, readdirSync: fs.readdirSync, existsSync: fs.existsSync, falla, ultimaFn, sinComent });
   if (fallos.length) { console.error(`\n✗ ${fallos.length} fallo(s) de guardianes:\n` + fallos.map((x) => "  " + x).join("\n") + "\n"); process.exit(1); }
   console.log(`✓ guardianes: ${NOMBRE} (fragmento de la licencia) — sin fallos`);
 }

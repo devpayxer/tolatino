@@ -7,7 +7,7 @@
 // Mientras tanto corre solo: «node guardianes/fragmentos/pruebas-firmes.mjs» (sale 1 con las líneas «[pruebasFirmes] …», el mismo formato de run.mjs).
 // Al revés: pruebas/alreves/alrevesPruebasFirmes.cjs.
 //
-// Mira pruebas/e2e/*.cjs (sin comentarios) y prohíbe:
+// Mira cada .cjs de pruebas/e2e (sin comentarios) y prohíbe:
 // (a) Elegir un campo o botón por su POSICIÓN relativa al total o sobre un selector genérico (cualquiera de estas):
 //     (a1) `.nth(<algo> - N)`: «el N-ésimo desde el final» de una cuenta que la prueba midió (`nc - 2`, `tot - 1`, `await x.count() - 1`).
 //     (a2) `.last()` o `.nth(N)` DIRECTO sobre `locator('input')`, `locator('main input')`, `locator('button')`, `locator('select')`, `locator('textarea, input')`
