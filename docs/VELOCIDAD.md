@@ -5,6 +5,10 @@
 > cumpliendo porque…») y se arregla eso. Cada medida nueva se anota aquí el mismo día, con su letra de DECISIONES.
 > El porqué completo de cada una está en `docs/DECISIONES.md`; aquí va una línea.
 
+**Los 25 pasos de una orden nueva, con su veredicto (normal / más de lo normal / no es normal), para que otra IA los revise:** doc
+«Cómo construimos una orden nueva» (claude.ai/artifact/46T3RckJR1w4998YZMEEFa, privado del fundador). 11 normales, que no se tocan; 5 de más; 9
+no normales, que son los que se corrigen.
+
 ## Diagnóstico del 14 dic (medido con `python3 -I scripts/medir/proceso.py --desde 2026-12-05`)
 
 Pregunta del fundador: «algo pequeño dura semanas y los tokens del plan no alcanzan la semana; ¿qué hacemos mal?». Datos del 5 al 14 dic:
