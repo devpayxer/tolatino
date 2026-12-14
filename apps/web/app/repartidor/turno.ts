@@ -4,9 +4,6 @@ import { conectar, latido, miPunto, PAGO_SQL } from "@/lib/repartidor-ofertas";
 import { enLinea as enLineaFila, sancionVigente } from "@/lib/repartidor";
 import { BLOQUEO_SQL, tramoDelRepartidor, type Bloqueo, type TramoRepartidor } from "@/lib/reparto-envios";
 import { contactoDelViaje, type Contacto } from "@/lib/repartidor-tramo";
-import { valores } from "@/lib/config";
-import { ultimoPuntoConHora } from "@/lib/ruta";
-import { anotarSenales, senalesDeUbicacion, type Lectura } from "@/lib/ubicacion-senales";
 
 /* 9w-7 · Lo que la app del repartidor lee y escribe de SU turno (quién es, de dónde recibe pedidos, si está conectado y el viaje que lleva).
    Todo es del repartidor con su sesión: cada consulta lleva su user_id; nada de aquí toca dinero ni el despacho (eso lo decide la base, 9w-4).
@@ -67,22 +64,10 @@ export async function darLatido(userId: string): Promise<Res & { enLinea?: boole
   return r.ok ? { ok: true, enLinea: r.enLinea } : r;
 }
 
-/* El último punto (la base guarda SOLO el último; sin historial). Seguridad · S-10 · Antes de pisarlo se lee el anterior: un salto de lugar que no es
-   posible con un viaje en curso queda como señal de ubicación de ese viaje (lib/ubicacion-senales.ts; no cambia lo que se guarda ni lo que se dice). */
+/* El último punto (la base guarda SOLO el último; sin historial). */
 export async function guardarPunto(userId: string, lat: number, lng: number): Promise<Res> {
-  const antes = await ultimoPuntoConHora(userId).catch(() => null);
   const r = await miPunto(userId, { lat, lng });
-  if (r.ok && antes) await senalDelPunto(userId, { ...antes, acc: null, vel: null }, { at: Date.now(), lat, lng, acc: null, vel: null }).catch(() => undefined);
   return r.ok ? { ok: true } : r;
-}
-async function senalDelPunto(userId: string, previa: Lectura, ahora: Lectura): Promise<void> {
-  const { ubic_vel_max_mps: vmax } = await valores("ubic_vel_max_mps");
-  const s = senalesDeUbicacion([ahora], previa, vmax);
-  if (!s.length) return;
-  const v = (await db().query<{ leg: string; op: string }>(
-    `select l.id::text as leg, l.operation_id::text as op from delivery_legs l join delivery_drivers d on d.id = l.driver_id
-      where d.user_id = $1::uuid and (d.business_id is not null or d.kind = 'independent') and l.status in ${EN_CURSO} order by l.id desc limit 1`, [userId])).rows[0];
-  if (v) await anotarSenales(v.op, v.leg, userId, "punto", s);
 }
 
 /* ── El viaje (tramo) que lleva ── */

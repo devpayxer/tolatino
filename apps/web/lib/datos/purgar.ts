@@ -370,7 +370,7 @@ async function purgarUna(c: PoolClient, M: FilaMapa[], lote: number, cuenta: str
          or (t.target_kind in ('review', 'review_reply') and t.target_id = any (array(select r.id from reviews r where r.user_id = $1::uuid)))
          or (t.target_kind = 'post_comment' and t.target_id = any (array(select x.id from post_comments x where x.user_id = $1::uuid)))
          or (t.target_kind = 'chat_message' and t.target_id = any (array(select x.id from chat_messages x where x.sender_user_id = $1::uuid)))
-         or (t.target_kind = 'dm_message' and t.target_id = any (array(${MENSAJES_DE})))`, [cuenta]); /* 9t · Mensajes (cliente ↔ negocio y entre vecinos) */
+         or (t.target_kind = 'dm_message' and t.target_id = any (array(${MENSAJES_DE("$1::uuid")})))`, [cuenta]); /* 9t · Mensajes (cliente ↔ negocio y entre vecinos) */
   items.push({ tabla: "ugc_translations", columna: "target_id", accion: "borrar", filas: tr.rowCount ?? 0 });
   // Las fotos de sus publicaciones y de su perfil (las que subió van por el mapa). Las de sus publicaciones, por el índice (owner_kind, owner_id).
   const fx = await c.query(
