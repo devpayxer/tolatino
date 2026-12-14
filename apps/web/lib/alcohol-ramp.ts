@@ -2,13 +2,13 @@ import "server-only";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { open } from "node:fs/promises";
 import type { Staff } from "./admin";
-import { qAcceso, type Acceso } from "./acceso-db";
+import { ponerAcceso, qAcceso, type Acceso } from "./acceso-db";
 import { subirRamp, type Ramp } from "./alcohol-entrega";
 export { estadoDeRamp, type EstadoRamp, type RampRepartidor } from "./alcohol-ramp-estado";
 import { abrirImagenSubida, esPdfDeVerdad } from "./formato-imagen";
 import { borrarObjeto, guardarArchivo, guardarObjeto, mediosListos } from "./medios";
 import { pdfActivo } from "./repartidor-papeles";
-import { db } from "./db";
+import { db, tx } from "./db";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 
 /* 9al-13 (plan docs/diseno/plan/alcohol.md §3.5, §4.6, §4.7, §7.1, §7.2, §7.4; migración 0443) · Las PANTALLAS de la constancia RAMP: el archivo y quién lo ve.
@@ -41,6 +41,10 @@ export function venceRampValido(vence: unknown, ahora = Date.now()): boolean {
   return vence <= `${Number(h.slice(0, 4)) + RAMP_MAX_ANOS}${h.slice(4)}`;
 }
 export const ENLACE_RAMP_SEG = 300;
+/* Seguridad · S-08 · Tope de constancias subidas por PERSONA y por hora, compartido entre procesos (lib/topes.ts, ventana de una hora en rate_counters):
+   un negocio sube la de cada repartidor de su equipo y alguna vez la repite; 20 por hora alcanza de sobra. Se cuenta ANTES de recibir el archivo. */
+export const RAMP_SUBIDAS_HORA = 20, RAMP_VENTANA_S = 3600;
+export const RAMP_TOPE_TEXTO = { es: "Ya subiste muchas constancias en la última hora. Inténtalo más tarde.", en: "You have uploaded many certificates in the last hour. Try again later." } as const;
 
 /* ── Subir (la ruta app/api/alcohol/ramp ya comprobó el acceso al panel y recibió el archivo) ── */
 export async function guardarRamp(userId: string, driverId: string, vence: string, a: { ruta: string; bytes: number }, alGuardar?: Parameters<typeof subirRamp>[4]): Promise<{ ok: true; id: string } | { ok: false; msg: Bi }> {
@@ -124,7 +128,7 @@ export async function enlaceRamp(equipo: Staff, certId: string, ahora = Date.now
   if (await rampEsSuya(equipo.id, certId)) return null;
   const s = secreto();
   if (!s) return null;
-  const d = (await qAcceso<{ ciudad: string }>(quienPide(equipo), `select city_id as ciudad from driver_alcohol_certs where id = $1::bigint`, [certId])).rows[0];
+  const d = (await qAcceso<{ ciudad: string }>(quienPide(equipo), `select city_id as ciudad from driver_alcohol_certs where id = $1::bigint and purged_at is null`, [certId])).rows[0];
   if (!d || !puedeVer(d.ciudad, equipo)) return null;
   const hasta = Math.floor(ahora / 1000) + ENLACE_RAMP_SEG;
   return { url: `/api/alcohol/ramp/${certId}?h=${hasta}&f=${firma(certId, equipo.id, hasta, s)}`, vence: hasta };
@@ -141,8 +145,33 @@ export async function rampParaEntregar(certId: string, q: { h: string | null; f:
   const a = Buffer.from(q.f, "hex"), b = Buffer.from(firma(certId, equipo.id, hasta, s), "hex");
   if (a.length !== b.length || !timingSafeEqual(a, b)) return NO;
   const d = (await qAcceso<{ ciudad: string; clave: string; repartidor: string }>(quienPide(equipo),
-    `select city_id as ciudad, object_key as clave, user_id::text as repartidor from driver_alcohol_certs where id = $1::bigint`, [certId])).rows[0];
+    `select city_id as ciudad, object_key as clave, user_id::text as repartidor from driver_alcohol_certs where id = $1::bigint and purged_at is null`, [certId])).rows[0];
   if (!d || !d.clave.startsWith("privado/ramp/") || !puedeVer(d.ciudad, equipo)) return NO;
   if (await rampEsSuya(equipo.id, certId)) return NO;
   return { ok: true, clave: d.clave, tipo: d.clave.endsWith(".pdf") ? "application/pdf" : "image/jpeg", ciudad: d.ciudad, repartidor: d.repartidor };
+}
+
+/* ── Seguridad · S-08 · La foto de la constancia que ya no vale no se guarda sin plazo ── cada minuto (lib/barrido.ts): la retirada (por el negocio, el
+   equipo o la renovación), la rechazada o la vencida (antes, la aprobada cuya fecha pasó queda «expired»), pasado su plazo desde que dejó de valer (alcohol_ramp_purga_desde, 0464: 30 días; la que estuvo aprobada y se retiró, 365), sale del almacén privado
+   (privado/ramp/) y la fila queda con purged_at y su renglón de auditoría (alcohol_ramp_purgada, que vuelve a mirar el plazo y el estado con la fila
+   tomada). La que está en revisión o aprobada nunca se toca. Por tandas de 200, la que vence antes primero; una que el almacén no deja borrar no frena a las
+   demás (lib/barrido-uno.ts) y se reintenta en la vuelta siguiente. Si el proceso cae entre borrar y marcar, la vuelta siguiente la vuelve a borrar
+   (borrar lo que ya no está no falla) y la marca. Prueba: pruebas/e2e/alc9al13servidor.cjs; guardián alcoholRamp. */
+const BARRIDO_RAMP: Acceso = { sistema: "barrido-ramp" };
+export async function purgarRamp(): Promise<number> {
+  if (!mediosListos()) return 0;
+  const U = await import("./barrido-uno"), B = new U.Fallos("rampPurga");
+  let n = 0;
+  // Primero, la aprobada cuya fecha ya pasó queda «expired» (alcohol_ramp_vencer): desde ahí corre su plazo.
+  await B.uno("vencer", async () => { await qAcceso(BARRIDO_RAMP, `select alcohol_ramp_vencer(200)`); });
+  await U.porTandas(B, 200, async (vistos) => (await qAcceso<{ id: string; object_key: string }>(BARRIDO_RAMP,
+    `select id::text, object_key from alcohol_ramp_por_purgar(200, $1::bigint[])`, [vistos])).rows, (x) => x.id, async (x) => {
+    // borde: privado — la constancia vive en privado/ramp/: nunca se sirve por /medios/.
+    if (!x.object_key.startsWith("privado/ramp/")) return;
+    await borrarObjeto(x.object_key);
+    const ok = await tx(async (c) => { await ponerAcceso(c, BARRIDO_RAMP); return (await c.query<{ ok: boolean }>(`select alcohol_ramp_purgada($1::bigint) as ok`, [x.id])).rows[0]?.ok === true; });
+    if (ok) n++;
+  });
+  B.fin();
+  return n;
 }

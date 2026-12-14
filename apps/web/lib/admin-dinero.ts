@@ -1,6 +1,7 @@
 import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
+import { qAcceso } from "./acceso-db";
 import { pasarela } from "./pagos/pasarela";
 import { esSuNegocio } from "./su-persona";
 
@@ -18,7 +19,7 @@ export async function datosDinero(s: Staff, negocio: string) {
               coalesce(sum(fee_cents::bigint * (amount_cents - refunded_cents) / amount_cents) filter (where status in ('captured', 'partially_refunded')), 0)::int as comision,
               count(*)::int as n
          from payments where business_id = $1 and created_at > now() - interval '90 days'`, [negocio]),
-    db().query<{ estado: string; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; desde: string | null; quien: string | null; sim: boolean; acct: string }>(
+    qAcceso<{ estado: string; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; desde: string | null; quien: string | null; sim: boolean; acct: string }>({ equipo: s.id },
       `select a.status as estado, a.bank_last4 as banco, a.requirements as pide, a.payouts_paused as pausado, a.paused_reason as motivo,
               to_char(a.paused_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde, a.simulated as sim, a.stripe_account_id as acct,
               (select coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Equipo') from users u where u.id = a.paused_by) as quien

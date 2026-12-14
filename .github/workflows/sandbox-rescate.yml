@@ -168,15 +168,15 @@ jobs:
           echo "la rama pruebas está en ${PRUEBAS:0:12}; se espera hasta 10 min a que /api/salud la sirva"
           t0=$SECONDS; SERVIDO=""; ok=0
           while [ $((SECONDS - t0)) -lt 600 ]; do
-            S=$(curl -s -m 10 "http://$IP/api/salud" | python3 -c 'import json, sys
+            S=$(curl -s -m 10 https://pruebas.tolatino.com/api/salud | python3 -c 'import json, sys
           try: print(json.load(sys.stdin).get("commit", ""))
           except Exception: print("")' || true)
             if [ -n "$S" ] && [ "$S" != "$SERVIDO" ]; then echo "  a los $((SECONDS - t0)) s /api/salud sirve el commit $S"; SERVIDO=$S; fi
             if [ -n "$S" ] && [ "${PRUEBAS#"$S"}" != "$PRUEBAS" ]; then ok=1; break; fi
             sleep 15
           done
-          echo "== /estado/ (últimas líneas)"; curl -s -m 30 "http://$IP/estado/" | sed -e 's/<[^>]*>//g' | grep -v '^\s*$' | tail -n 30 || true
-          echo "== /api/salud"; curl -s -m 30 "http://$IP/api/salud" | head -c 600 || true; echo
+          # Seguridad · S-13 · El servidor solo contesta a Cloudflare: la salud por el dominio (ruta pública); /estado/ lo da «Estado del sandbox» (vigía).
+          echo "== /api/salud"; curl -s -m 30 https://pruebas.tolatino.com/api/salud | head -c 600 || true; echo
           if [ "$ok" = 1 ]; then echo "listo: el sandbox sirve ${SERVIDO} (pruebas)"; else
             echo "::error::A los 10 min /api/salud sirve «${SERVIDO:-nada}», no ${PRUEBAS:0:12}. Si /estado/ dice «deploy.sh inicio», se está desplegando: míralo con «Estado del sandbox» en unos minutos."
             exit 1
@@ -301,15 +301,15 @@ jobs:
           echo "la rama pruebas está en ${PRUEBAS:0:12}; se espera hasta 15 min a que /api/salud la sirva (Claude quita el rescate y reinicia)"
           t0=$SECONDS; SERVIDO=""; ok=0
           while [ $((SECONDS - t0)) -lt 900 ]; do
-            S=$(curl -s -m 10 "http://$IP/api/salud" | python3 -c 'import json, sys
+            S=$(curl -s -m 10 https://pruebas.tolatino.com/api/salud | python3 -c 'import json, sys
           try: print(json.load(sys.stdin).get("commit", ""))
           except Exception: print("")' || true)
             if [ -n "$S" ] && [ "$S" != "$SERVIDO" ]; then echo "  a los $((SECONDS - t0)) s /api/salud sirve el commit $S"; SERVIDO=$S; fi
             if [ -n "$S" ] && [ "${PRUEBAS#"$S"}" != "$PRUEBAS" ]; then ok=1; break; fi
             sleep 15
           done
-          echo "== /estado/ (últimas líneas)"; curl -s -m 30 "http://$IP/estado/" | sed -e 's/<[^>]*>//g' | grep -v '^\s*$' | tail -n 30 || true
-          echo "== /api/salud"; curl -s -m 30 "http://$IP/api/salud" | head -c 600 || true; echo
+          # Seguridad · S-13 · El servidor solo contesta a Cloudflare: la salud por el dominio (ruta pública); /estado/ lo da «Estado del sandbox» (vigía).
+          echo "== /api/salud"; curl -s -m 30 https://pruebas.tolatino.com/api/salud | head -c 600 || true; echo
           if [ "$ok" = 1 ]; then echo "listo: el sandbox sirve ${SERVIDO} (pruebas)"; else
             echo "::error::A los 15 min /api/salud sirve «${SERVIDO:-nada}», no ${PRUEBAS:0:12}. ¿Quitó Claude el rescate? Si /estado/ dice «deploy.sh inicio», se está desplegando: míralo con «Estado del sandbox» en unos minutos."
             exit 1
