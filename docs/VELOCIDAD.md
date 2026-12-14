@@ -37,7 +37,7 @@ tiempo de herramientas en pruebas · ~40 % de los encargos son revisiones · 14 
 
 ## Proceso nuevo (CD, 14 dic)
 
-Lo que NO afloja ningún guardián rige desde hoy (CLAUDE.md regla 15). Lo que afloja algo espera el OK del fundador (DECISIONES › Pendientes).
+Rige desde hoy (CLAUDE.md reglas 6, 14 y 15 y «Flujo»; DECISIONES CD). Las cuatro decisiones del fundador están más abajo.
 
 **Rige desde hoy**
 - **Una sesión por bloque.** Al cerrar un bloque se reescribe «Ahora» de PROGRESS (≤ 40 líneas) y se abre sesión nueva; nunca una sesión de
@@ -60,15 +60,25 @@ Lo que NO afloja ningún guardián rige desde hoy (CLAUDE.md regla 15). Lo que a
 - [ ] Archivos de trabajo cortos: lo cerrado y la historia de REVISION, LAUNCH y PROGRESS pasan a `docs/archivo/` (nada se borra; antes, mirar
   qué guardianes leen esos archivos); queda lo abierto y «Ahora» de PROGRESS ≤ 40 líneas.
 
-**Espera el OK del fundador (CD-1 a CD-4)**
-1. **Alcance de apertura congelado:** abre lo construido + lo que BLOQUEA (re-triaje); toda idea nueva va a DESPUES-DE-ABRIR salvo que el
-   fundador diga «bloquea la apertura» después de ver su costo (días y % de los tokens de la semana).
-2. **Pruebas proporcionales:** guardián + «al revés» solo tras un fallo real en dinero, permisos, secretos o despliegue (no uno por función);
-   «al revés» corre de noche y cuando cambia un guardián, no en cada subida; en cada subida, las e2e de lo tocado y el resto de noche. Nada de lo
-   que existe se quita.
-3. **Una sola revisión, solo dinero, permisos y migraciones**, por el otro modelo (Sonnet ↔ Opus); pantallas y textos con su prueba y su
-   captura; Fable no revisa por rutina.
-4. **El fundador revisa cada bloque al terminar** (≤ 5 cosas con captura) en vez de una lista al final (cambia AA).
+**Decidido por el fundador el 14 dic (CD)**
+1. **CD-1 · No se congela el alcance** de la apertura: se sigue construyendo lo que el fundador pide antes de abrir. Cada pieza nueva lleva en
+   su plan el costo estimado (días y % de los tokens de la semana), para que decida con el dato.
+2. **CD-2 · Pruebas proporcionales (sí):** guardián + «al revés» solo tras un fallo real en dinero, permisos, secretos o despliegue (una
+   función nueva no trae los suyos); en cada subida, tipos, guardianes y las pruebas de lo tocado; «al revés» y la batería completa, de noche y
+   cuando cambia un guardián. Nada de lo que existe se quita.
+3. **CD-3 · Una sola revisión (sí):** solo dinero, permisos y migraciones, por el otro modelo (Sonnet ↔ Opus), una ronda; pantallas y textos
+   con su prueba y su captura; Fable no revisa por rutina.
+4. **CD-4 · El fundador revisa cada bloque al terminar** (≤ 5 cosas con captura). El fundador preguntó «¿cómo es mejor, cómo ganamos más
+   tiempo y menos tokens?»: por bloque, porque el fallo se arregla mientras el encargo aún tiene el contexto (arreglarlo semanas después es
+   otro encargo que relee todo) y porque la lista del final ya tenía 1.569 entradas que nadie puede recorrer. Se puede volver a la lista al
+   final cuando el fundador lo diga.
+
+**Tareas que salen de CD (después de las del proceso nuevo)**
+- [ ] CI: «al revés» sale de la corrida de cada subida (queda la de un guardián cambiado) y corre de noche entera; `subir.mjs` deja de sumar
+  «al revés» a lo tocado salvo si cambió su guardián. Cambio del CI: va solo, con su corrida entera en la rama, y ajusta los guardianes del
+  CI que exigían «al revés» en cada corrida (aflojarlos lo autorizó CD-2). Opus lo escribe, Sonnet lo revisa.
+- [ ] REVISION: de las 1.569 entradas, sacar con un script lo que de verdad espera la mirada del fundador (≤ 20, con captura) y archivar el resto.
+- [ ] La nocturna en verde de verdad (roja 17 de 21): si no, nadie la mira y CD-2 queda sin red.
 
 ## Hecho (vigente)
 
