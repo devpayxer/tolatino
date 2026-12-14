@@ -142,7 +142,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   }, [abierta]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { void mantenerEncendida(false); }, []);
   useEffect(() => { if (!toast) return; const x = setTimeout(() => setToast(""), 2600); return () => clearTimeout(x); }, [toast]);
-  useEffect(() => { setCobro(false); setProb(false); setErr(""); setCodRec(""); setCodCli(""); setFotoId(null); setEscr(null); setTexto(""); }, [p]);
+  useEffect(() => { setCobro(false); setProb(false); setErr(""); setCodRec(""); setCodCli(""); setFotoId(null); setEscr(null); setTexto(""); setRevF(REV_VACIA); }, [p]); // 9al-8 · la revisión de la ID es de ESE pedido: al cambiar de pedido se empieza de cero
   // 9w-12i1 (B6) · Antes de un paso con distancia («Llegué al lugar», «Llegué», «Nadie recibe», «Devuelto», «Nadie en el origen»), el punto de AHORA: la
   // base lo compara con el lugar (y exige que sea reciente). Sin permiso o sin GPS sigue igual: la base dice qué falta. Nunca tarda más de 9 s.
   // Revisión (Fable) · Con un viaje en curso y DESCONECTADO (otra sesión lo desconectó, o se le vencieron ofertas), la base no guarda su punto y el paso
