@@ -80,6 +80,18 @@ export const MOTIVO_ALCOHOL: Record<MotivoAlcohol, Bi> = {
 };
 export const esMotivoAlcohol = (x: unknown): x is MotivoAlcohol => typeof x === "string" && (MOTIVOS_ALCOHOL as readonly string[]).includes(x);
 
+/* Los dos casos que la base marca con `dato.pausa` (0444): el equipo de To'Latino pausó el alcohol de la cuenta (motivo «edad») o del negocio (motivo «negocio»).
+   No se dice «confirma que tienes 21» ni «este negocio no vende por la app», porque confirmar no lo arregla. UNA sola fuente: el servidor (lib/alcohol-venta.ts ›
+   textoMotivo) y las pantallas (lib/alcohol-pantallas.ts › textoAlcohol) dicen lo mismo. */
+export const TEXTO_PAUSA_CUENTA: Bi = { es: "Esta cuenta no puede pedir alcohol por ahora. Puedes pedir lo demás. Si crees que es un error, escríbenos en Ayuda.", en: "This account cannot order alcohol for now. You can order everything else. If you think this is a mistake, write to us in Help." };
+export const TEXTO_PAUSA_NEGOCIO: Bi = { es: "Este negocio no vende alcohol ahora. Puedes pedir lo demás.", en: "This business is not selling alcohol right now. You can order everything else." };
+export function textoPausa(motivo: unknown, dato: unknown): Bi | null {
+  const p = dato && typeof dato === "object" ? (dato as Record<string, unknown>).pausa : undefined;
+  if (motivo === "edad" && p === "cuenta") return TEXTO_PAUSA_CUENTA;
+  if (motivo === "negocio" && p === "equipo") return TEXTO_PAUSA_NEGOCIO;
+  return null;
+}
+
 /* Por qué una dirección no recibe alcohol (alcohol_direccion_prohibida, 0439). */
 export const MOTIVOS_DIRECCION = ["fuera_de_pa", "ubicacion", "zona"] as const;
 export type MotivoDireccion = (typeof MOTIVOS_DIRECCION)[number];

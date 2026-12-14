@@ -17,7 +17,7 @@ import { precioVistoVale, reglaVistaVale, type PrecioVisto } from "./margenes-ca
 import { cargosDe, type ReglaCargos } from "./margenes-calculo";
 import { congelarDrive, reglaDriveDe } from "./drive-dinero";
 import { cargoDrive, claveDrive, pedidoParaDrive, reglaDriveVistaVale } from "./drive-dinero-calculo";
-import { alcoholOkSql, decidirAlcohol, edadAlPedir, EN_LA_MANO, errorAlcohol, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
+import { alcoholOkSql, datoPublico, decidirAlcohol, edadAlPedir, EN_LA_MANO, errorAlcohol, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
 import type { MotivoAlcohol } from "./alcohol-comun";
 
 /* El menú que ve el cliente (pestaña Menú de la ficha, Resumen · menú y checkout) y las reglas del pedido de Comida
@@ -301,7 +301,7 @@ export type PedidoIn = {
 };
 /* 9al-5 · alcohol: por qué no se puede vender el alcohol de este pedido y cuáles artículos son (la pantalla los quita o pide la edad: edad = true). */
 export type PedidoOut = { ok: true; numero: string } | { ok: false; msg: Bi; entrar?: true; perfil?: true; menu?: true; tarjeta?: true; cupon?: true; cargos?: true; avisosDrive?: true; verificar?: import("./pagos/pasarela").Verificar; precio?: PrecioVisto;
-  edad?: true; alcohol?: { motivo: MotivoAlcohol; items: string[] } };
+  edad?: true; alcohol?: { motivo: MotivoAlcohol; items: string[]; dato?: unknown } };
 
 const ID = /^\d{1,18}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -447,7 +447,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     // pedido activo, en ese orden (la base: alcohol_puede_vender). Sin alcohol, nada cambia. La base lo vuelve a exigir al confirmar.
     const AL = await decidirAlcohol(c, { negocio: b.id, userId, lineas: L.map((x) => ({ item: x.it.id, q: x.q })), modo, pago: conTarjeta ? "tarjeta" : "efectivo",
       direccion: dir?.id ?? null, cuando: programado != null ? { fecha: b.hoy, min: programado, tz: b.tz } : null });
-    if (!AL.ok) { await c.query("rollback"); return no(AL.msg.es, AL.msg.en, { alcohol: { motivo: AL.motivo, items: AL.items }, ...(AL.motivo === "edad" ? { edad: true as const } : {}) }); }
+    if (!AL.ok) { await c.query("rollback"); return no(AL.msg.es, AL.msg.en, { alcohol: { motivo: AL.motivo, items: AL.items, dato: datoPublico(AL.dato) }, ...(AL.motivo === "edad" ? { edad: true as const } : {}) }); }
     const conAlcohol = AL.alcohol;
     // Con alcohol no se deja en la puerta: se entrega en la mano, con la identificación (plan §4.3).
     if (conAlcohol && modo === "delivery" && p.entrega && typeof p.entrega === "object" && p.entrega.drop === "puerta") { await c.query("rollback"); return no(EN_LA_MANO.es, EN_LA_MANO.en); }

@@ -1,6 +1,6 @@
 import "server-only";
 import type { QueryResult, QueryResultRow } from "pg";
-import { MOTIVO_ALCOHOL, MOTIVO_DIRECCION, esAlcoholSql, esMotivoAlcohol, mlAOz, type MotivoAlcohol } from "./alcohol-comun";
+import { MOTIVO_ALCOHOL, MOTIVO_DIRECCION, esAlcoholSql, esMotivoAlcohol, mlAOz, textoPausa, type MotivoAlcohol } from "./alcohol-comun";
 import { declararEdad, type ResEdad } from "./alcohol-edad";
 import { db } from "./db";
 
@@ -33,8 +33,11 @@ export const alcoholOkSql = (a: string) => `(not ${esAlcoholSql(a)} or (av.regla
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
-/* El texto del motivo (con el dato cuando ayuda: cuánto pasa el límite, por qué la dirección). Sobrio, sin consejo legal. */
+/* El texto del motivo (con el dato cuando ayuda: cuánto pasa el límite, por qué la dirección, la pausa del equipo). Sobrio, sin consejo legal. */
 export function textoMotivo(motivo: MotivoAlcohol, dato: unknown): Bi {
+  // 9al-8 · La pausa del equipo (dato.pausa, 0444) no es la edad ni el negocio: su propio texto (el mismo que las pantallas, lib/alcohol-comun.ts).
+  const pausa = textoPausa(motivo, dato);
+  if (pausa) return pausa;
   const d = (dato && typeof dato === "object" ? dato : {}) as Record<string, unknown>;
   if (motivo === "direccion" && typeof d.motivo === "string" && d.motivo in MOTIVO_DIRECCION) return MOTIVO_DIRECCION[d.motivo as keyof typeof MOTIVO_DIRECCION];
   if (motivo === "limite" && typeof d.max === "number") {
@@ -42,6 +45,18 @@ export function textoMotivo(motivo: MotivoAlcohol, dato: unknown): Bi {
     return { es: `${MOTIVO_ALCOHOL.limite.es} Máximo ${max} oz por pedido.`, en: `${MOTIVO_ALCOHOL.limite.en} Up to ${max} oz per order.` };
   }
   return MOTIVO_ALCOHOL[motivo];
+}
+
+/* 9al-8 · Lo del `dato` de la decisión que puede salir a la pantalla (con qué decir el motivo: la pausa, el máximo y la clase del límite, el porqué de la
+   dirección). Nada más: ni la zona ni su nombre (0439), ni los ml del carrito ni los artículos malos. */
+export function datoPublico(dato: unknown): { pausa?: string; max?: number; clase?: string; motivo?: string } | null {
+  if (!dato || typeof dato !== "object") return null;
+  const d = dato as Record<string, unknown>, o: { pausa?: string; max?: number; clase?: string; motivo?: string } = {};
+  if (d.pausa === "cuenta" || d.pausa === "equipo") o.pausa = d.pausa;
+  if (typeof d.max === "number" && Number.isFinite(d.max)) o.max = d.max;
+  if (typeof d.clase === "string" && /^[a-z]{1,12}$/.test(d.clase)) o.clase = d.clase;
+  if (typeof d.motivo === "string" && Object.hasOwn(MOTIVO_DIRECCION, d.motivo)) o.motivo = d.motivo;
+  return Object.keys(o).length ? o : null;
 }
 
 function leer(r: unknown): DecisionAlcohol {

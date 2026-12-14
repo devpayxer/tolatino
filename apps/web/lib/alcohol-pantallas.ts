@@ -3,7 +3,7 @@
    alcohol_entrega_motivo, en la base); aquí solo se pone en palabras, ES/EN, sobrio, sin consejo legal y sin emoji, lo que la base y el servidor ya dijeron.
    Como DoorDash (el motivo y qué hacer: «quita el artículo para seguir»), Uber Eats (la edad antes de pagar y la identificación en la puerta) e Instacart
    (sin identificación el alcohol vuelve a la tienda y se reembolsa; lo demás se cobra). */
-import { MOTIVO_DIRECCION, mlAOz, type MotivoAlcohol } from "./alcohol-comun";
+import { MOTIVO_DIRECCION, mlAOz, TEXTO_PAUSA_CUENTA, TEXTO_PAUSA_NEGOCIO, textoPausa, type MotivoAlcohol } from "./alcohol-comun";
 import { fechaIso, fechaTecleada } from "./admin-alcohol-comun";
 
 export type Bi = { es: string; en: string };
@@ -40,10 +40,8 @@ export const TEXTO_MOTIVO: Record<MotivoAlcohol, Bi> = {
   direccion: { es: "No se entrega alcohol en esta dirección. Elige recoger o quita el alcohol.", en: "Alcohol is not delivered to this address. Choose pickup or remove the alcohol." },
   activo: { es: "Ya tienes un pedido con alcohol en curso en este negocio. Espera a que termine para pedir otro.", en: "You already have an order with alcohol in progress at this business. Wait for it to finish to order another." },
 };
-/* Los dos casos que la base marca con `dato.pausa` (0444): el equipo de To'Latino pausó el alcohol de la cuenta o del negocio. No es la edad ni el negocio:
-   no se dice «confirma que tienes 21» ni «este negocio no vende», porque confirmar no lo arregla. */
-export const TEXTO_PAUSA_CUENTA: Bi = { es: "Esta cuenta no puede pedir alcohol por ahora. Puedes pedir lo demás. Si crees que es un error, escríbenos en Ayuda.", en: "This account cannot order alcohol for now. You can order everything else. If you think this is a mistake, write to us in Help." };
-export const TEXTO_PAUSA_NEGOCIO: Bi = { es: "Este negocio no vende alcohol ahora. Puedes pedir lo demás.", en: "This business is not selling alcohol right now. You can order everything else." };
+/* Los dos casos que la base marca con `dato.pausa` (0444): el texto vive en lib/alcohol-comun.ts (una sola fuente con el servidor) y aquí se reexporta. */
+export { TEXTO_PAUSA_CUENTA, TEXTO_PAUSA_NEGOCIO };
 /* La edad: lo que dice la declaración que ya se hizo (lib/alcohol-edad.ts) y lo que se acepta al declarar (su versión queda con el resultado). */
 export const TEXTO_MENOR: Bi = { es: "Para pedir alcohol necesitas tener 21 años o más. Quitamos el alcohol de tu pedido: puedes pedir lo demás.", en: "You need to be 21 or older to order alcohol. We removed the alcohol from your order: you can order everything else." };
 
@@ -52,8 +50,8 @@ const dato = (d: unknown) => (d && typeof d === "object" ? d : {}) as Record<str
    aquí no hay nada más específico que decir (un motivo que no se conoce no se calla). */
 export function textoAlcohol(motivo: unknown, d?: unknown, msg?: Bi | null): Bi {
   const x = dato(d);
-  if (motivo === "edad" && x.pausa === "cuenta") return TEXTO_PAUSA_CUENTA;
-  if (motivo === "negocio" && x.pausa === "equipo") return TEXTO_PAUSA_NEGOCIO;
+  const pausa = textoPausa(motivo, x);
+  if (pausa) return pausa;
   if (typeof motivo !== "string" || !Object.hasOwn(TEXTO_MOTIVO, motivo)) return msg ?? TEXTO_MOTIVO.produccion;
   const m = motivo as MotivoAlcohol;
   if (m === "direccion" && typeof x.motivo === "string" && Object.hasOwn(MOTIVO_DIRECCION, x.motivo)) return MOTIVO_DIRECCION[x.motivo as keyof typeof MOTIVO_DIRECCION];
