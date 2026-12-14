@@ -30,6 +30,7 @@ import { alcoholPantallas } from "./fragmentos/alcohol-pantallas.mjs";
 import { alcoholRamp } from "./fragmentos/alcohol-ramp.mjs";
 import { alcoholAdmin } from "./fragmentos/alcohol-admin.mjs";
 import { alcoholFinal } from "./fragmentos/alcohol-final.mjs";
+import { pruebasFirmes } from "./fragmentos/pruebas-firmes.mjs";
 import { BORRADOR as BORRADOR_LEGAL, CLAVES as CLAVES_LEGALES } from "../scripts/legal/forma.mjs";
 // 23 nov · Los terceros que reciben datos: la lista cerrada (docs/legal/terceros.json) contra el código y los textos.
 import { revisarTerceros } from "../scripts/legal/terceros.mjs";
@@ -3255,6 +3256,12 @@ const guardianes = {
      pruebas/alreves/alrevesAlcoholRamp.cjs. De punta a punta: pruebas/e2e/alc9al13.cjs y pruebas/e2e/alc9al13servidor.cjs. */
   alcoholRamp() {
     alcoholRamp({ readFileSync, existsSync, falla, sinComent });
+  },
+  /* CD (14 dic) · Las pruebas de punta a punta no encuentran un campo o un botón por su POSICIÓN (`.nth(total - N)`, `.last()`/`.nth(N)` sobre un selector
+     genérico de input/button/textarea) ni comparan la lista COMPLETA de un `like '…%'` con un literal exacto: se rompen cuando otra función suma un campo
+     o una fila, sin fallo de producto. La lógica vive en guardianes/fragmentos/pruebas-firmes.mjs. Al revés: pruebas/alreves/alrevesPruebasFirmes.cjs. */
+  pruebasFirmes() {
+    pruebasFirmes({ readFileSync, readdirSync, existsSync, falla });
   },
   alcoholEdadId() {
     const G = "alcoholEdadId", MD = "packages/db/migrations", M = `${MD}/0440_alcohol_edad_id.sql`, E = "apps/web/lib/alcohol-edad.ts", I = "apps/web/lib/alcohol-id.ts";
