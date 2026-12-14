@@ -15,8 +15,7 @@ const AA = 'apps/web/app/admin/acciones-alcohol.ts', PA = 'apps/web/app/panel/ac
 // (9) Las pausas en la decisión de venta (su última definición) y el mostrador del mercado.
 const ART = archivoUltimaFn('alcohol_articulo_ok'), NV = archivoUltimaFn('alcohol_negocio_venta'), PV = archivoUltimaFn('alcohol_puede_vender'), AB = archivoUltimaFn('alcohol_bloqueado');
 const PL = 'apps/web/lib/panel-alcohol.ts', MP = 'apps/web/app/panel/MercadoPanel.tsx', ME = 'apps/web/lib/mercado.ts';
-// 14 dic · Integrado = método en run.mjs o fragmento que run.mjs engancha solo (cargarFragmentos): las dos formas corren con --solo.
-const integrado = ((t) => new RegExp(`\\n  ${G}\\(\\) \\{`).test(t) || /\nawait cargarFragmentos\(\);\n/.test(t))(fs.readFileSync(path.join(R, 'guardianes/run.mjs'), 'utf8'));
+const integrado = new RegExp(`\\n  ${G}\\(\\) \\{`).test(fs.readFileSync(path.join(R, 'guardianes/run.mjs'), 'utf8'));
 const ORDEN = integrado ? `node guardianes/run.mjs --solo ${G}` : 'node guardianes/fragmentos/alcohol-admin.mjs';
 let bien = 0, total = 0;
 const caso = (ok, que, extra = '') => { total++; if (ok) bien++; console.log(`  ${ok ? '✓' : '✗'} ${que}${extra ? ' → ' + extra : ''}`); };

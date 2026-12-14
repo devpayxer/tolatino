@@ -22,8 +22,16 @@ import { problemas as problemasPrivacidad, salidas as salidasPrivacidad, xcpriva
 import { filas as filasMapa, leer as leerMapa, problemas as problemasMapa, semilla as semillaMapa, SEMILLA as SEMILLA_MAPA } from "../scripts/datos/mapa.mjs";
 // 9e · Las páginas legales: el guardián lee docs/legal/ con el MISMO código que el indexador (forma, pares ES/EN, sha256).
 import { paginasLegales } from "../scripts/legal/indexar.mjs";
-// 14 dic (VELOCIDAD paso 3) · Los guardianes de guardianes/fragmentos/*.mjs ya no se importan a mano: los carga cargarFragmentos (después del objeto
-// de guardianes) y los pone donde está el método lugarDeLosFragmentos.
+import { alcoholLicencia } from "./fragmentos/alcohol-licencia.mjs";
+import { alcoholDinero } from "./fragmentos/alcohol-dinero.mjs";
+import { alcoholVenta } from "./fragmentos/alcohol-venta.mjs";
+import { alcoholEntrega } from "./fragmentos/alcohol-entrega.mjs";
+import { alcoholPantallas } from "./fragmentos/alcohol-pantallas.mjs";
+import { alcoholRamp } from "./fragmentos/alcohol-ramp.mjs";
+import { alcoholAdmin } from "./fragmentos/alcohol-admin.mjs";
+import { alcoholFinal } from "./fragmentos/alcohol-final.mjs";
+import { pruebasFirmes } from "./fragmentos/pruebas-firmes.mjs";
+import { huecosEnPrivado } from "./fragmentos/huecos-en-privado.mjs";
 import { BORRADOR as BORRADOR_LEGAL, CLAVES as CLAVES_LEGALES } from "../scripts/legal/forma.mjs";
 // 23 nov · Los terceros que reciben datos: la lista cerrada (docs/legal/terceros.json) contra el código y los textos.
 import { revisarTerceros } from "../scripts/legal/terceros.mjs";
@@ -3205,38 +3213,63 @@ const guardianes = {
   /* 9al-3 (BQ; plan docs/diseno/plan/alcohol.md §5, §9.1) · Un pedido con alcohol se cobra a nombre del negocio (Stripe on_behalf_of = su cuenta
      conectada, la misma del destino); sin alcohol todo sigue igual. La lógica vive en guardianes/fragmentos/alcohol-dinero.mjs. Al revés:
      pruebas/alreves/alrevesAlcoholDinero.cjs. Contra la base: pruebas/e2e/sqlalcohol-dinero.cjs. */
+  alcoholDinero() {
+    alcoholDinero({ readFileSync, falla, ultimaFn, readdirSync });
+  },
 
   /* 9al-5 (BQ, CA; plan alcohol.md §4.1–4.2, §4.7, §9.1) · La venta de alcohol se decide en UN sitio (alcohol_puede_vender, falla cerrada, candado de producción,
      banderas apagadas por ciudad), antes de retener, y la base la repite al confirmar; EL predicado de «es alcohol» en todas partes; el cupón no toma el
      alcohol. La lógica vive en guardianes/fragmentos/alcohol-venta.mjs. Al revés: pruebas/alreves/alrevesAlcoholVenta.cjs. */
+  alcoholVentaDecidida() {
+    alcoholVenta({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent });
+  },
+  alcoholSoloConLicencia() {
+    alcoholLicencia({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent });
+  },
   /* 9al-6 (BQ, CA F2; plan alcohol.md §4.3–4.7, §9.1) · Quién LLEVA el alcohol (repartidor fijo con RAMP vigente), cuándo se entrega (revisión «ok»
      reciente, cerca, en mano) y la vuelta sin ID (dinero, quién la confirma, barrido). La lógica vive en guardianes/fragmentos/alcohol-entrega.mjs.
      Al revés: pruebas/alreves/alrevesAlcoholLleva.cjs. De punta a punta: pruebas/e2e/alc9al6.cjs. */
+  alcoholLleva() {
+    alcoholEntrega({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent });
+  },
   /* 9al-8 (BQ; plan alcohol.md §4.2–4.5, §7) · Las pantallas del cliente y del repartidor dicen lo de la base en palabras (los 12 motivos, la pausa del
      equipo, los errores crudos nunca) y no abren una puerta que la base cierra (en la mano, solo tarjeta, la fecha de nacimiento no se guarda, la revisión
      de ESE repartidor). La lógica vive en guardianes/fragmentos/alcohol-pantallas.mjs. Al revés: pruebas/alreves/alrevesAlcoholPantallas.cjs. */
+  alcoholPantallas() {
+    alcoholPantallas({ readFileSync, existsSync, falla, sinComent });
+  },
   /* 9al-7 (BQ, CA; plan alcohol.md §7.1, §7.2, §7.6) · El panel del negocio y el Super Admin con el alcohol: el paso doble, el mostrador, las pausas, la RLS y
      las puertas de cada acción. La lógica vive en guardianes/fragmentos/alcohol-admin.mjs. Al revés: pruebas/alreves/alrevesAlcoholAdmin.cjs. */
+  alcoholPanelYAdmin() {
+    alcoholAdmin({ readFileSync, existsSync, falla, ultimaFn, sinComent });
+  },
   /* 9al-9 (BQ, F5, F7; plan alcohol.md §9.1) · El cierre del guardián del alcohol: lo que la auditoría de las 13 afirmaciones encontró sin cuidar (huellas de
      alcoholNoSeVende, sinFechaDeNacimiento y sinImagenDeID; la llave del abogado en todo el repo; disparadores que nadie quita, reemplaza ni apaga; hoy Drive
      nunca lleva alcohol; sin EBT ni cupón; ninguna columna de nacimiento ni de ID). La lógica vive en guardianes/fragmentos/alcohol-final.mjs. Al revés:
      pruebas/alreves/alrevesAlcoholFinal.cjs. */
+  alcoholFinal() {
+    alcoholFinal({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent, codigo, archivos });
+  },
   /* 9al-13 (BQ; plan alcohol.md §3.5, §4.4, §4.6, §4.7, §7) · La constancia RAMP y la vuelta sin ID en pantalla: la sube el negocio (Entrega, con
      «alcohol.entrega» encendido) al almacén privado, la ve y decide solo el equipo con Repartidores › aprobar (enlace firmado de 5 minutos, nota y auditoría
      en la misma transacción), el panel y el repartidor ven el estado y nunca el archivo; «Volvió a la tienda» lo decide la misma regla de volvioALaTienda y
      el error de la base sale en palabras; Cobros cuenta los devueltos. La lógica vive en guardianes/fragmentos/alcohol-ramp.mjs. Al revés:
      pruebas/alreves/alrevesAlcoholRamp.cjs. De punta a punta: pruebas/e2e/alc9al13.cjs y pruebas/e2e/alc9al13servidor.cjs. */
+  alcoholRamp() {
+    alcoholRamp({ readFileSync, existsSync, falla, sinComent });
+  },
   /* CD (14 dic) · Las pruebas de punta a punta no encuentran un campo o un botón por su POSICIÓN (`.nth(total - N)`, `.last()`/`.nth(N)` sobre un selector
      genérico de input/button/textarea) ni comparan la lista COMPLETA de un `like '…%'` con un literal exacto: se rompen cuando otra función suma un campo
      o una fila, sin fallo de producto. La lógica vive en guardianes/fragmentos/pruebas-firmes.mjs. Al revés: pruebas/alreves/alrevesPruebasFirmes.cjs. */
+  pruebasFirmes() {
+    pruebasFirmes({ readFileSync, readdirSync, existsSync, falla });
+  },
   /* CE (14 dic) · El repositorio es público: ninguna tarea abierta de LAUNCH ni de DESPUES-DE-ABRIR explica un hueco de seguridad con el vocabulario de un
      ataque («un atacante», «cualquiera puede», «inyección SQL», «fuerza bruta»…; lista cerrada en el fragmento). El detalle va al documento privado
      del fundador y en LAUNCH queda «Seguridad · S-NN» con su bloque. La lógica vive en guardianes/fragmentos/huecos-en-privado.mjs. Al revés:
      pruebas/alreves/alrevesHuecosEnPrivado.cjs. */
-  /* 14 dic (VELOCIDAD paso 3) · El lugar de los guardianes de guardianes/fragmentos/*.mjs: cargarFragmentos (después de este objeto) pone aquí cada uno,
-     en su orden, y quita este método; nunca corre (si corre, es que el cargador no lo reemplazó: falla). */
-  lugarDeLosFragmentos() {
-    falla("lugarDeLosFragmentos", "guardianes/run.mjs", 0, "cargarFragmentos no reemplazó este lugar por los guardianes de guardianes/fragmentos/");
+  huecosEnPrivado() {
+    huecosEnPrivado({ readFileSync, existsSync, falla });
   },
   alcoholEdadId() {
     const G = "alcoholEdadId", MD = "packages/db/migrations", M = `${MD}/0440_alcohol_edad_id.sql`, E = "apps/web/lib/alcohol-edad.ts", I = "apps/web/lib/alcohol-id.ts";
@@ -37430,47 +37463,6 @@ function noticiasComunReal(G, C) {
   } catch (e) { falla(G, C, 0, `no pude ejecutar noticias-comun.ts: ${String(e?.message ?? e).slice(0, 120)}`); return null; }
 }
 
-
-/* 14 dic (VELOCIDAD paso 3) · cargarFragmentos: cada guardianes/fragmentos/*.mjs es un guardián que se engancha solo, sin tocar este archivo.
-   Contrato (único y explícito): el fragmento exporta NOMBRE (el nombre del guardián) y UNA sola función, exportada con ese mismo nombre; esa función
-   recibe DEPENDENCIAS_DE_FRAGMENTO (lo que hoy piden los fragmentos: cada uno toma lo suyo) y anota con falla(), como los métodos de arriba.
-   Más estricto que el import a mano, nunca menos: un fragmento que no carga, sin NOMBRE, sin función, con dos funciones, con la función bajo otro
-   nombre, o con un nombre que ya tiene un método de este objeto u otro fragmento, para TODOS los guardianes (código 2, con el motivo), con o sin
-   --solo; y un guardián de ORDEN_FRAGMENTOS sin su fragmento, también (un guardián no se quita borrando su archivo). Van donde está el método lugarDeLosFragmentos:
-   primero los de ORDEN_FRAGMENTOS en ese orden (el de siempre), después los nuevos por nombre de archivo. Al revés: pruebas/alreves/alrevesFragmentos.cjs. */
-const ORDEN_FRAGMENTOS = Object.freeze(["alcoholDinero", "alcoholVentaDecidida", "alcoholSoloConLicencia", "alcoholLleva", "alcoholPantallas", "alcoholPanelYAdmin", "alcoholFinal", "alcoholRamp", "pruebasFirmes", "huecosEnPrivado"]);
-const DEPENDENCIAS_DE_FRAGMENTO = () => ({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent, codigo, archivos });
-async function cargarFragmentos() {
-  const dir = new URL("./fragmentos/", import.meta.url), problemas = [], cargados = new Map();
-  const nombres = readdirSync(dir).filter((f) => f.endsWith(".mjs")).sort();
-  for (const f of nombres) {
-    const ruta = `guardianes/fragmentos/${f}`;
-    let mod;
-    try { mod = await import(new URL(f, dir).href); } catch (e) { problemas.push(`${ruta}: no carga (${String(e?.message ?? e).split("\n")[0].slice(0, 200)})`); continue; }
-    const fns = Object.entries(mod).filter(([, v]) => typeof v === "function").map(([k]) => k);
-    if (typeof mod.NOMBRE !== "string" || !/^[a-z][A-Za-z0-9]*$/.test(mod.NOMBRE)) { problemas.push(`${ruta}: no exporta NOMBRE (el nombre del guardián, p. ej. export const NOMBRE = "miGuardian")`); continue; }
-    if (fns.length === 0) { problemas.push(`${ruta}: no exporta ninguna función (exporta una, con el nombre del guardián: ${mod.NOMBRE})`); continue; }
-    if (fns.length > 1) { problemas.push(`${ruta}: exporta ${fns.length} funciones (${fns.join(", ")}): una sola, la del guardián ${mod.NOMBRE}`); continue; }
-    if (fns[0] !== mod.NOMBRE) { problemas.push(`${ruta}: exporta la función «${fns[0]}» y su NOMBRE es «${mod.NOMBRE}»: la función lleva el nombre del guardián`); continue; }
-    if (Object.hasOwn(guardianes, mod.NOMBRE)) { problemas.push(`${ruta}: el guardián «${mod.NOMBRE}» ya es un método de guardianes/run.mjs (el segundo reemplazaría al primero sin avisar)`); continue; }
-    if (cargados.has(mod.NOMBRE)) { problemas.push(`${ruta}: el guardián «${mod.NOMBRE}» ya lo da ${cargados.get(mod.NOMBRE).ruta}`); continue; }
-    cargados.set(mod.NOMBRE, { ruta, fn: mod[mod.NOMBRE] });
-  }
-  for (const n of ORDEN_FRAGMENTOS) if (!cargados.has(n) && !problemas.some((p) => p.includes(`«${n}»`))) problemas.push(`falta el fragmento del guardián «${n}» (ORDEN_FRAGMENTOS): un guardián no se quita borrando su archivo`);
-  if (!Object.hasOwn(guardianes, "lugarDeLosFragmentos")) problemas.push("falta el método lugarDeLosFragmentos en el objeto de guardianes: no sé dónde van los fragmentos");
-  if (problemas.length) {
-    console.error(`\n✗ ${problemas.length} problema(s) con los fragmentos de guardianes (no corre ningún guardián hasta arreglarlos):\n` + problemas.map((x) => "  [fragmentos] " + x).join("\n") + "\n");
-    process.exit(2);
-  }
-  const orden = [...ORDEN_FRAGMENTOS, ...[...cargados.keys()].filter((n) => !ORDEN_FRAGMENTOS.includes(n))];
-  const todo = Object.entries(guardianes);
-  for (const [k] of todo) delete guardianes[k];
-  for (const [k, v] of todo) {
-    if (k !== "lugarDeLosFragmentos") { guardianes[k] = v; continue; }
-    for (const n of orden) { const { fn } = cargados.get(n); guardianes[n] = () => fn(DEPENDENCIAS_DE_FRAGMENTO()); }
-  }
-}
-await cargarFragmentos();
 
 const lista = solo ? { [solo]: guardianes[solo] } : guardianes;
 /* 29 nov (LAUNCH 9b, herramientas) · Una pasada de los guardianes de `lista`: devuelve el código de salida y lo que sale por cada flujo. La corrida normal

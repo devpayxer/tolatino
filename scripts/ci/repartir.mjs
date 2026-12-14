@@ -10,7 +10,6 @@
          24 nov · escribe pruebas/reparto-alreves.json (las duraciones del carril «al revés», que se reparte por tiempo): a.log, el registro de un
          trabajo «punta a punta · al revés · i/n» (las líneas «✓ <suite>  <n> ✓  <s> s» del corredor; las rojas no cuentan) o un resumen.json; con
          varios, la media. Solo guarda duraciones (no hay asignación que conservar). Un registro parcial solo actualiza las suites que trae y conserva las demás; sin ninguna suite leída no escribe nada y sale con 1.
-     node scripts/ci/repartir.mjs --nuevas [--seco]  14 dic · asigna solo las pruebas nuevas sin parte (sin mover ninguna asignada); lo usa integrar.mjs
      node scripts/ci/repartir.mjs --comprobar      lo que mira el guardián repartoAsignado, y las cargas por parte
      node scripts/ci/repartir.mjs --casos          casos de prueba del reparto sobre catálogos de mentira (sin tocar el repo) */
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, copyFileSync } from "node:fs";
@@ -75,20 +74,6 @@ if (flag("--regenerar")) {
   writeFileSync(join(RAIZ, RP.ARCHIVO_ALREVES), JSON.stringify(salida, null, 1) + "\n");
   const v = Object.values(salida.seg);
   console.log(`✓ ${RP.ARCHIVO_ALREVES}: ${v.length} suites · ${v.reduce((a, b) => a + b, 0)} s en serie · la más larga ${Math.max(...v)} s · actualizadas ${Object.keys(nuevas).length}, conservadas del reparto anterior ${conservadas.length}${conservadas.length ? " (el registro no las traía)" : ""}`);
-} else if (flag("--nuevas")) {
-  // 14 dic (VELOCIDAD paso 3) · Asigna SOLO las pruebas nuevas (las de pruebas/e2e sin parte): RP.generar con el reparto de hoy y sin --rebalancear no
-  // mueve a ninguna asignada; cada nueva va a la parte de su requisito (o de quien la pide) o a la más vacía, con NUEVA_SEG supuestos hasta medirla.
-  // Lo usa scripts/ci/integrar.mjs. Con --seco solo dice a dónde iría cada una.
-  const previo = RP.leer(RAIZ);
-  if (!previo?.partes?.length) { console.error(`✗ --nuevas: no hay ${RP.ARCHIVO} que conservar (node scripts/ci/repartir.mjs --regenerar …)`); process.exit(2); }
-  const asignadas = new Set(previo.partes.flat()), nuevas = RP.catalogo(RAIZ).filter((x) => !asignadas.has(x));
-  if (!nuevas.length) { console.log(`✓ ${RP.ARCHIVO}: ninguna prueba nueva sin asignar`); process.exit(0); }
-  const r = RP.generar(RAIZ, { n: previo.partes.length, previo });
-  const movidas = r.partes.flatMap((ps, k) => ps.filter((x) => asignadas.has(x) && !previo.partes[k].includes(x)));
-  if (movidas.length) { console.error(`✗ --nuevas movería pruebas ya asignadas (${movidas.slice(0, 8).join(" ")}): un requiere nuevo une partes; regenerar a propósito (--regenerar)`); process.exit(1); }
-  const donde = nuevas.map((x) => `${x} → parte ${r.partes.findIndex((ps) => ps.includes(x)) + 1} (~${r.seg[x]} s)`);
-  if (!flag("--seco")) writeFileSync(join(RAIZ, RP.ARCHIVO), JSON.stringify({ nota: previo.nota, fuente: previo.fuente ?? "", dinamicos: r.dinamicos, partes: r.partes, seg: r.seg }, null, 1) + "\n");
-  console.log(`${flag("--seco") ? "(seco) " : "✓ "}${RP.ARCHIVO}: ${nuevas.length} prueba(s) nueva(s): ${donde.join(" · ")} · ${resumen(r)}`);
 } else if (flag("--comprobar")) {
   const rep = RP.leer(RAIZ), out = RP.comprobar(RAIZ, rep, nCi());
   for (const x of out) console.log(`${x.falla ? "✗" : "~"} ${x.msg}`);
@@ -207,6 +192,6 @@ if (flag("--regenerar")) {
   console.log(`\n${bien}/${total} casos del reparto`);
   process.exit(bien === total ? 0 : 1);
 } else {
-  console.log("Uso: node scripts/ci/repartir.mjs --regenerar --partes <n> --duraciones <archivos…> | --alreves --duraciones <registros…> | --nuevas [--seco] | --comprobar | --casos");
+  console.log("Uso: node scripts/ci/repartir.mjs --regenerar --partes <n> --duraciones <archivos…> | --alreves --duraciones <registros…> | --comprobar | --casos");
   process.exit(2);
 }

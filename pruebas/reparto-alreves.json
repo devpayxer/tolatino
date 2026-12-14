@@ -172,7 +172,6 @@
   "alrevesAlcoholLicencia": 7,
   "alrevesAlcoholLleva": 72,
   "alrevesAlcoholPantallas": 13,
-  "alrevesAlcoholRamp": 80,
   "alrevesAlcoholVenta": 88,
   "alrevesAlmacenPrivado": 5,
   "alrevesAlrevesDefinicionVieja": 3,
@@ -250,13 +249,11 @@
   "alrevesFinallyTapa": 2,
   "alrevesFormatosSubida": 14,
   "alrevesFotoSuya": 1,
-  "alrevesFragmentos": 8,
   "alrevesFronteraDatos": 16,
   "alrevesFronteraTilde": 13,
   "alrevesFuncionCuerpoDolares": 1,
   "alrevesHoraDeCorrida": 2,
   "alrevesHoyPermiso": 4,
-  "alrevesHuecosEnPrivado": 132,
   "alrevesHuerfanas": 27,
   "alrevesInest5": 1,
   "alrevesLibro": 25,
@@ -285,7 +282,6 @@
   "alrevesPlazoUnaVez": 15,
   "alrevesPortadaCategoria": 12,
   "alrevesPrecioVisto": 6,
-  "alrevesPruebasFirmes": 166,
   "alrevesPuertaFlujo": 29,
   "alrevesPurgaBorde": 11,
   "alrevesRefrescoConGuarda": 8,
@@ -329,6 +325,9 @@
   "seguro9z": 0,
   "textos": 23,
   "tub9b": 1,
-  "zip9tpartes": 5
+  "zip9tpartes": 5,
+  "alrevesAlcoholRamp": 80,
+  "alrevesPruebasFirmes": 166,
+  "alrevesHuecosEnPrivado": 132
  }
 }

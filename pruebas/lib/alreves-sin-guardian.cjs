@@ -11,9 +11,7 @@ const fs = require('fs');
 const path = require('path');
 let definidos = null;
 const existe = (g) => {
-  if (!definidos) { try { definidos = new Set([...fs.readFileSync(path.join(process.cwd(), 'guardianes', 'run.mjs'), 'utf8').matchAll(/^ {2}([a-zA-Z0-9_]+)\(\) \{$/gm)].map((m) => m[1])); } catch { definidos = new Set(); }
-    // 14 dic · Y los guardianes de guardianes/fragmentos/*.mjs, que run.mjs engancha solo: su única función exportada lleva el nombre del guardián.
-    try { const d = path.join(process.cwd(), 'guardianes', 'fragmentos'); for (const f of fs.readdirSync(d).filter((x) => x.endsWith('.mjs'))) for (const m of fs.readFileSync(path.join(d, f), 'utf8').matchAll(/^export (?:async )?function ([a-zA-Z0-9_]+)\(|^export const ([a-zA-Z0-9_]+) = (?:async )?\(/gm)) definidos.add(m[1] ?? m[2]); } catch { /* sin fragmentos */ } }
+  if (!definidos) { try { definidos = new Set([...fs.readFileSync(path.join(process.cwd(), 'guardianes', 'run.mjs'), 'utf8').matchAll(/^ {2}([a-zA-Z0-9_]+)\(\) \{$/gm)].map((m) => m[1])); } catch { definidos = new Set(); } }
   return definidos.has(g);
 };
 // 29 nov · mkdtempSync SÍ crea (la prueba necesita su carpeta) pero rmSync no borra: cada carpeta temporal que cree una suite en este modo se anota y se
