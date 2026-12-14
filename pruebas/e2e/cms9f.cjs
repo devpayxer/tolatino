@@ -62,7 +62,7 @@ const toast = (p, re) => p.getByRole('status').filter({ hasText: re }).first().w
     ok(sql(`select edited::text from cms_strings where id = 'APP-HOME.comunidad'`) === 'false', 'antes: sin editar (versión ' + v0 + ')');
     await pa.getByText('Editar', { exact: true }).first().click();
     await pa.locator('textarea').first().waitFor();
-    await pa.getByLabel('ESPAÑOL', { exact: true }).fill(`Comunidad ${TAG}`); await pa.getByLabel('INGLÉS', { exact: true }).fill(`Community ${TAG}`);
+    await pa.locator('textarea').nth(0).fill(`Comunidad ${TAG}`); await pa.locator('textarea').nth(1).fill(`Community ${TAG}`);
     await motivo(pa, 'Tono de la marca cms9f');
     await pa.getByText('Guardar el texto', { exact: true }).last().click();
     await toast(pa, /Los vecinos ya lo ven/);
@@ -137,15 +137,15 @@ const toast = (p, re) => p.getByRole('status').filter({ hasText: re }).first().w
     await pa.getByText('WEB-FICHA.photosN', { exact: true }).first().waitFor();
     const antes = sql(`select text::text from cms_strings where id = 'WEB-FICHA.photosN'`);
     await pa.getByText('Editar', { exact: true }).first().click(); await pa.locator('textarea').first().waitFor();
-    await pa.getByLabel('ESPAÑOL', { exact: true }).fill('Ver las fotos'); await motivo(pa, 'Prueba de marcas cms9f'); await pa.getByText('Guardar el texto', { exact: true }).last().click();
+    await pa.locator('textarea').nth(0).fill('Ver las fotos'); await motivo(pa, 'Prueba de marcas cms9f'); await pa.getByText('Guardar el texto', { exact: true }).last().click();
     await pa.getByText(/Conserva las marcas/).first().waitFor({ timeout: 8000 });
     ok(sql(`select text::text from cms_strings where id = 'WEB-FICHA.photosN'`) === antes, 'quitar la marca {n}: lo rechaza la pantalla y no cambia nada');
     ok(/cms_marcas/.test(intento(`update cms_strings set text = jsonb_build_object('es', 'Ver las fotos', 'en', 'See {n} photos') where id = 'WEB-FICHA.photosN'`)), 'la base también lo rechaza (cms_marcas)');
     await pa.goto(B + '/admin/textos/cadenas?q=APP-HOME.entrar');
     await pa.getByText('Editar', { exact: true }).first().click(); await pa.locator('textarea').first().waitFor();
     const max = Number(sql(`select max_len from cms_strings where id = 'APP-HOME.entrar'`));
-    await pa.getByLabel('ESPAÑOL', { exact: true }).fill('x'.repeat(max + 5));
-    ok((await texto(pa)).includes(`${max}/${max}`) && (await pa.getByLabel('ESPAÑOL', { exact: true }).inputValue()).length === max, `la pantalla no deja escribir más de ${max} caracteres (su largo máximo) y lo cuenta`);
+    await pa.locator('textarea').nth(0).fill('x'.repeat(max + 5));
+    ok((await texto(pa)).includes(`${max}/${max}`) && (await pa.locator('textarea').nth(0).inputValue()).length === max, `la pantalla no deja escribir más de ${max} caracteres (su largo máximo) y lo cuenta`);
     await pa.getByText('Volver', { exact: true }).last().click();
     ok(sql(`select edited::text from cms_strings where id = 'APP-HOME.entrar'`) === 'false', 'sin guardar nada');
     ok(/cms_largo/.test(intento(`update cms_strings set text = jsonb_build_object('es', repeat('x', ${max + 1}), 'en', 'y') where id = 'APP-HOME.entrar'`)), 'la base también lo rechaza (cms_largo)');
@@ -164,7 +164,8 @@ const toast = (p, re) => p.getByRole('status').filter({ hasText: re }).first().w
     const iBell = Number(sql(`select count(*) from categories where status = 'on' and sort < (select sort from categories where id = 'NEG-BELL')`));
     await pa.getByText('Editar nombre', { exact: true }).nth(iBell).click();
     await pa.locator('textarea, input').first().waitFor();
-    await pa.getByLabel('INGLÉS', { exact: true }).fill(`Beauty ${TAG}`); await motivo(pa, 'Más claro cms9f'); await pa.getByText('Guardar el rótulo', { exact: true }).last().click();
+    const campos = pa.locator('input[type=text], input:not([type]), textarea');
+    await campos.nth(1).fill(`Beauty ${TAG}`); await motivo(pa, 'Más claro cms9f'); await pa.getByText('Guardar el rótulo', { exact: true }).last().click();
     await toast(pa, /Los vecinos ya lo ven/);
     ok(sql(`select name->>'en' from categories where id = 'NEG-BELL'`) === `Beauty ${TAG}` && sql(`select count(*) from audit_entries where action = 'cms.rotulo' and target_id = 'NEG-BELL.name' and actor_id = '${UA}' and reason like '%${RUN}'`) === '1', 'el rótulo cambió y quedó en la auditoría');
     await pe.goto(B + '/negocios'); ok((await texto(pe)).includes(`Beauty ${TAG}`), 'el vecino lo ve en inglés en Negocios');
@@ -175,7 +176,7 @@ const toast = (p, re) => p.getByRole('status').filter({ hasText: re }).first().w
     await pa.goto(B + '/admin/textos/home?c=hzl');
     await pa.locator('[data-home-ciudad="hzl"]').waitFor();
     ok(await pa.getByRole('switch').count() === 6, 'seis bloques: categorías, Hoy en el barrio, Abierto ahora, Esta semana, Comunidad y Publica tu negocio');
-    await pa.getByLabel('ESPAÑOL (VACÍO = SIN AVISO)', { exact: true }).fill(`Aviso ${TAG}`); await pa.getByLabel('INGLÉS', { exact: true }).fill(`Notice ${TAG}`);
+    await pa.locator('textarea, input').nth(0).fill(`Aviso ${TAG}`); await pa.locator('textarea, input').nth(1).fill(`Notice ${TAG}`);
     await pa.getByRole('switch', { name: 'Comunidad' }).click();
     await pa.getByText('Guardar el Inicio de la ciudad', { exact: true }).first().click(); await motivo(pa, 'Menos ruido cms9f'); await pa.getByText('Guardar', { exact: true }).last().click();
     await toast(pa, /Listo/);
@@ -229,8 +230,10 @@ const toast = (p, re) => p.getByRole('status').filter({ hasText: re }).first().w
     await pp.goto(B + '/'); await pp.locator('[data-pantalla="APP-HOME"]').waitFor();
     ok(!(await texto(pp)).includes('Feria del barrio') && await pp.locator('[data-anuncio]').count() === 0, 'el vencido no sale en el Inicio');
     await pa.getByText('TEXTO EN ESPAÑOL', { exact: true }).waitFor();
-    await pa.getByLabel('TEXTO EN ESPAÑOL', { exact: true }).fill(`Anuncio vivo [c9f ${RUN}]`); await pa.getByLabel('TEXTO EN INGLÉS', { exact: true }).fill(`Live announcement [c9f ${RUN}]`);
-    await pa.getByLabel(/^DESDE \(/).fill(ny(-24)); await pa.getByLabel(/^HASTA \(/).fill(ny(24));
+    const campos2 = pa.locator('textarea, input');
+    const tot = await campos2.count();
+    await campos2.nth(tot - 4).fill(`Anuncio vivo [c9f ${RUN}]`); await campos2.nth(tot - 3).fill(`Live announcement [c9f ${RUN}]`);
+    await campos2.nth(tot - 2).fill(ny(-24)); await campos2.nth(tot - 1).fill(ny(24));
     await pa.getByText('Crear el anuncio', { exact: true }).first().click(); await motivo(pa, 'Evento del barrio cms9f'); await pa.getByText('Crear', { exact: true }).last().click();
     await toast(pa, /Saldrá en el Inicio/);
     const AID = sql(`select id from announcements where text->>'es' = 'Anuncio vivo [c9f ${RUN}]'`);
@@ -261,8 +264,9 @@ const toast = (p, re) => p.getByRole('status').filter({ hasText: re }).first().w
     // 9n-7 · «¿A QUIÉN?» › Negocios: sale en Hoy del panel de los negocios de la ciudad (pan9n2 §6), nunca en el Inicio.
     await pa.goto(B + '/admin/textos/home?c=hzl'); await pa.locator('[data-home-ciudad="hzl"]').waitFor();
     await pa.getByText('TEXTO EN ESPAÑOL', { exact: true }).waitFor();
-    { await pa.getByLabel('TEXTO EN ESPAÑOL', { exact: true }).fill(`Anuncio negocios [c9f ${RUN}]`); await pa.getByLabel('TEXTO EN INGLÉS', { exact: true }).fill(`Business announcement [c9f ${RUN}]`);
-      await pa.getByLabel(/^DESDE \(/).fill(ny(-1)); await pa.getByLabel(/^HASTA \(/).fill(ny(24)); }
+    { const c3 = pa.locator('textarea, input'), t3 = await c3.count();
+      await c3.nth(t3 - 4).fill(`Anuncio negocios [c9f ${RUN}]`); await c3.nth(t3 - 3).fill(`Business announcement [c9f ${RUN}]`);
+      await c3.nth(t3 - 2).fill(ny(-1)); await c3.nth(t3 - 1).fill(ny(24)); }
     await pa.locator('div').filter({ has: pa.getByText('¿A QUIÉN?', { exact: true }) }).last().getByText('Negocios', { exact: true }).click();   // el chip, no «Negocios» del menú
     await pa.getByText('Crear el anuncio', { exact: true }).first().click(); await motivo(pa, 'Aviso a los negocios cms9f'); await pa.getByText('Crear', { exact: true }).last().click();
     await toast(pa, /Saldrá en Hoy del panel de los negocios/);

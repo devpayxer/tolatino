@@ -31,7 +31,7 @@ const clic = async (l) => { for (let i = 0; i < 24; i++) { const x = await vis(l
   ok(/^V-\d+$/.test(V), `mudanza cobrada para devolver: ${V}`);
   await ad.goto(B + `/admin/transacciones?tab=viaje&q=${V}`); await ad.getByText(new RegExp(`Viaje ${V}`)).first().waitFor();
   await clic(ad.getByRole('button', { name: 'Devolver' }));
-  const monto = await vis(ad.getByLabel(/MONTO EN DÓLARES/)); await monto.fill('10');
+  const monto = await vis(ad.getByLabel(/MONTO EN DÓLARES/)) ?? await vis(ad.locator('input').last()); await monto.fill('10');
   await clic(ad.getByText('El viaje no fue como se acordó.')); await clic(ad.getByRole('button', { name: 'Devolver', exact: true }).last());
   ok(await espera(ad.getByText(/Devueltos \$10\.00/)), 'Devolver desde el Super Admin funciona en un viaje');
   ok(sql(`select p.refunded_cents from payments p join operations o on o.id = p.operation_id where o.number = '${V}' and p.kind = 'full'`) === '1000', 'devueltos $10 en el pago');

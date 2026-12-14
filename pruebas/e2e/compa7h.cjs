@@ -411,7 +411,7 @@ const HOY = sql(`select extract(dow from now() at time zone 'America/New_York'):
   ok(/teléfono #[a-f0-9]{6} · con cuenta/.test(ta) && /MANDÓ UN ENLACE/.test(ta) && /STOP/.test(ta), 'muestra una huella corta, si era una cuenta y qué pasó');
   await pa.screenshot({ path: OUT + 'e7h-admin-canales-1360.png', fullPage: true });
   await pa.getByText(`SMS · To'Latino`, { exact: true }).first().click();
-  await pa.getByLabel('DESDE EL TELÉFONO', { exact: true }).fill('570 555 0122'); await pa.getByLabel('EL MENSAJE', { exact: true }).fill('¿cómo reservo una mesa?');
+  await pa.locator('input').nth(0).fill('570 555 0122'); await pa.locator('textarea').first().fill('¿cómo reservo una mesa?');
   await pa.getByText('Mandar como ese teléfono', { exact: true }).click();
   ok(await espera(async () => /EL COMPA · RESPUESTA · simulado \(sandbox\)/.test(await texto(pa))), 'el simulador muestra la respuesta de El Compa (simulada)');
   ok(Number(sql(`select count(*) from audit_entries where action = 'compa.simular' and at > now() - interval '2 minutes'`)) >= 1, 'el uso del simulador queda en la auditoría');

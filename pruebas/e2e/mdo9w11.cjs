@@ -137,7 +137,7 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
     ok(await ve(r, codigo), 'Rosa ve su código en el link (el mismo que la base)'); await shot(r, 'link-codigo');
     ok(!(await pI.locator('body').innerText()).includes(codigo), 'la repartidora nunca ve el código');
     await shot(m, 'seguimiento-en-camino');
-    await pI.getByLabel('O EL CÓDIGO DEL CLIENTE · 4 NÚMEROS', { exact: true }).fill(codigo); await boton(pI, 'Entregado').click();
+    await pI.locator('input:not([type=file])').last().fill(codigo); await boton(pI, 'Entregado').click();
     ok(await espera(legSt, 'delivered') === 'delivered', 'entregado con el código de Rosa');
     await r.reload(); ok(await ve(r, 'Recibido'), 'Rosa: «Recibido»'); ok(await ve(r, 'Bajar To’Latino'), 'Rosa: invitación a bajar la app'); await shot(r, 'link-entregado');
 

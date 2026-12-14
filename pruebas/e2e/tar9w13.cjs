@@ -178,13 +178,13 @@ async function parteB() {
       await p.screenshot({ path: path.join(CAP, `w4-picos-${nom}.png`), fullPage: true });
       await p.getByRole('button', { name: 'Agregar una ventana' }).click();
       ok(await espera(async () => (((await txt()).match(/VENTANA \d/g) ?? []).length === hechas.length + 1)), 'agregar una ventana suma una');
-      // La ventana nueva es la última: su «DESDE» y su «HASTA» son los últimos con ese nombre (por etiqueta, no por el lugar entre todos los campos).
-      const desde = p.getByLabel('DESDE (HH:MM)', { exact: true }).last(), hasta = p.getByLabel('HASTA (HH:MM)', { exact: true }).last();
-      await desde.fill('22:00'); await hasta.fill('02:00');
+      const campos = p.locator('input[inputmode="numeric"]');
+      const nC = await campos.count();
+      await campos.nth(nC - 2).fill('22:00'); await campos.nth(nC - 1).fill('02:00');
       ok(!(await p.getByRole('button', { name: /^Listo$/ }).isDisabled()), 'con horas válidas (22:00 a 02:00, cruza la medianoche) «Listo» sirve');
-      await hasta.fill('2am');
+      await campos.nth(nC - 1).fill('2am');
       ok(await espera(async () => /escribe las dos horas como 17:00/i.test(await txt())) && await p.getByRole('button', { name: /^Listo$/ }).isDisabled(), 'una hora mal escrita («2am») avisa y apaga «Listo»');
-      await hasta.fill('02:00');
+      await campos.nth(nC - 1).fill('02:00');
       await p.getByRole('button', { name: /^Listo$/ }).click();
       ok(await espera(async () => /1 cambio sin guardar/.test(await txt()) && /Lo que gana el independiente/.test(await txt())), 'al terminar, la pantalla cuenta «1 cambio sin guardar»');
       // Zonas

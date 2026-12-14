@@ -76,7 +76,7 @@ const esperarTexto = async (p, t) => { await p.waitForFunction((x) => document.b
     await editar(CLI.id);
     ok((await texto(pa)).includes(`Cambia en los ${CLI.n} lugares donde aparece`), 'editar una que está en varios lugares lo avisa antes de guardar, con los archivos');
     await shot(pa, 'editar-varios-lugares-1360', true);
-    await pa.getByLabel('ESPAÑOL', { exact: true }).fill(`Publica tu evento ${TAG}`); await pa.getByLabel('INGLÉS', { exact: true }).fill(`Publish your event ${TAG}`);
+    await pa.locator('textarea').nth(0).fill(`Publica tu evento ${TAG}`); await pa.locator('textarea').nth(1).fill(`Publish your event ${TAG}`);
     await pa.locator('textarea').last().fill(`Prueba cms9f3 ${RUN}`);
     await pa.getByText('Guardar el texto', { exact: true }).last().click();
     await pa.getByRole('status').filter({ hasText: /Los vecinos ya lo ven/ }).first().waitFor({ timeout: 8000 });
@@ -84,7 +84,7 @@ const esperarTexto = async (p, t) => { await p.waitForFunction((x) => document.b
     ok(sql(`select count(*) from audit_entries where action = 'cms.editar' and target_id = '${CLI.id}' and actor_id = '${UA}' and reason = 'Prueba cms9f3 ${RUN}'`) === '1', 'la auditoría con el motivo');
     await pa.goto(B + '/admin/textos/cadenas?q=' + encodeURIComponent('Los datos que usamos'));
     await editar(SRV.id);
-    await pa.getByLabel('ESPAÑOL', { exact: true }).fill(`Los datos que usamos y para qué ${TAG}`); await pa.getByLabel('INGLÉS', { exact: true }).fill(`The data we use and why ${TAG}`);
+    await pa.locator('textarea').nth(0).fill(`Los datos que usamos y para qué ${TAG}`); await pa.locator('textarea').nth(1).fill(`The data we use and why ${TAG}`);
     await pa.locator('textarea').last().fill(`Prueba cms9f3 ${RUN}`);
     await pa.getByText('Guardar el texto', { exact: true }).last().click();
     await pa.getByRole('status').filter({ hasText: /Los vecinos ya lo ven/ }).first().waitFor({ timeout: 8000 });

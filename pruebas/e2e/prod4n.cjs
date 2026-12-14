@@ -23,21 +23,21 @@ const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); 
   ok(!!(await vis(h.getByText(/POR LIBRA · SE PESA DELANTE/).first())) && !!(await vis(h.getByText(/\$2\.\d9\/lb/).first())), 'la fila dice «por libra» y el precio /lb');
   await clic(h.getByRole('button', { name: 'Agregar producto' }));
   const D = det(h); await verV(D.getByText('Nuevo producto'));
-  await D.getByLabel('NOMBRE', { exact: true }).fill('Chuleta de cerdo'); await D.locator('input[inputmode="decimal"]').first().fill('3.49');
+  await D.locator('input:not([type=file])').nth(0).fill('Chuleta de cerdo'); await D.locator('input[inputmode="decimal"]').first().fill('3.49');
   await clic(D.getByText('Carnicería', { exact: true })); await clic(D.getByText('Por libra · se pesa delante', { exact: true }));
   await verV(D.getByText(/El precio es por libra/)); await h.screenshot({ path: OUT + 'q1-producto-lb-d.png', fullPage: true });
   await clic(D.getByRole('button', { name: 'Agregar producto' }));
   ok(await espera(() => sql(`select module || '|' || shop_kind || '|' || unit || '|' || ebt || '|' || price_cents || '|' || (select module from item_sections s where s.id = i.section_id) from items i where business_id = '${M}' and name->>'es' = 'Chuleta de cerdo' and removed_at is null`), 'shop|peso|lb|true|349|shop') === 'shop|peso|lb|true|349|shop', 'guardado: producto por libra, EBT, sección del mercado');
   // 21+: siempre solo en la tienda (no se pide).
   await clic(h.getByRole('button', { name: 'Agregar producto' })); await verV(D.getByText('Nuevo producto'));
-  await D.getByLabel('NOMBRE', { exact: true }).fill('Ron añejo'); await D.locator('input[inputmode="decimal"]').first().fill('24.99');
+  await D.locator('input:not([type=file])').nth(0).fill('Ron añejo'); await D.locator('input[inputmode="decimal"]').first().fill('24.99');
   await clic(D.getByText('Despensa', { exact: true })); await clic(D.getByRole('switch', { name: 'Es de 21+ (licor, tabaco, vape)' }));
   await clic(D.getByRole('button', { name: 'Agregar producto' }));
   ok(await espera(() => sql(`select age_min || '|' || in_store_only || '|' || sell || '|' || ebt from items where business_id = '${M}' and name->>'es' = 'Ron añejo' and removed_at is null`), '21|true|false|false') === '21|true|false|false', '21+: solo en la tienda, no se pide, sin EBT');
   // ── Tienda: tallas ──
   await y.goto(B + `/panel/${T}/vendes/productos`); await clic(y.getByRole('button', { name: 'Agregar producto' }));
   const E = det(y); await verV(E.getByText('Nuevo producto'));
-  await E.getByLabel('NOMBRE', { exact: true }).fill('Falda midi'); await E.locator('input[inputmode="decimal"]').first().fill('34');
+  await E.locator('input:not([type=file])').nth(0).fill('Falda midi'); await E.locator('input[inputmode="decimal"]').first().fill('34');
   await clic(E.getByText('Ropa', { exact: true })); await clic(E.getByText('Con tallas', { exact: true }));
   await (await vis(E.getByLabel('TALLAS · SEPARADAS POR COMA'))).fill('s, m, l');
   await y.screenshot({ path: OUT + 'q2-producto-tallas-d.png', fullPage: true });

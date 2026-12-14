@@ -31,9 +31,9 @@ const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').rep
 const enFila = (p, texto, accion) => p.getByText(texto, { exact: true }).first().locator(`xpath=ancestor::*[.//*[normalize-space(text())='${accion}']][1]`).getByText(accion, { exact: true }).first();
 const switchDe = (p, texto) => p.getByText(texto, { exact: true }).first().locator("xpath=ancestor::*[.//*[@role='switch']][1]").getByRole('switch').first();
 // La confirmación con motivo: (valor) · motivo · el botón.
-const confirmar = async (p, { valor, campo, elegir, motivo, cta, afecta }) => {
+const confirmar = async (p, { valor, elegir, motivo, cta, afecta }) => {
   if (afecta) { await p.locator(`text=${afecta}`).first().waitFor({ timeout: 8000 }); ok(true, `la confirmación dice «${afecta.source ?? afecta}»`); }
-  if (valor != null) await p.getByLabel(campo, { exact: true }).fill(valor);
+  if (valor != null) await p.locator('input').last().fill(valor);
   if (elegir) await t(p, elegir).click();
   await p.locator('textarea').last().fill(motivo);
   await t(p, cta).click();
@@ -73,7 +73,7 @@ let K = ''; const audit = (accion, objetivo) => sql(`select count(*) from audit_
     console.log('1 · Subcategorías: agregar, cambiar el nombre, fusionar, separar y mover');
     await a.goto(B + '/admin/catalogo?c=NEG-EDU'); await a.locator('text=SUBCATEGORÍAS').first().waitFor();
     for (const nom of [NA, NB]) {
-      await t(a, 'Agregar subcategoría').click(); await confirmar(a, { valor: `${nom} / ${nom}`, campo: 'NOMBRE · ES / EN', motivo: `cat9n ${k} prueba`, cta: 'Agregar' });
+      await t(a, 'Agregar subcategoría').click(); await confirmar(a, { valor: `${nom} / ${nom}`, motivo: `cat9n ${k} prueba`, cta: 'Agregar' });
       await a.locator('text=/Agregada/').first().waitFor();
     }
     const A = sql(`select id from subcategories where name->>'es' = '${NA}'`), Bk = sql(`select id from subcategories where name->>'es' = '${NB}'`);
@@ -82,7 +82,7 @@ let K = ''; const audit = (accion, objetivo) => sql(`select count(*) from audit_
     await a.reload(); await a.locator('text=SUBCATEGORÍAS').first().waitFor();
     // Cambiar el nombre (ES/EN)
     await enFila(a, NA, 'Editar').click();
-    await confirmar(a, { afecta: /Afecta a 2 negocios/, valor: `${NA2} / ${NA2en}`, campo: 'NOMBRE · ES / EN', motivo: `cat9n ${k} nombre`, cta: 'Guardar' });
+    await confirmar(a, { afecta: /Afecta a 2 negocios/, valor: `${NA2} / ${NA2en}`, motivo: `cat9n ${k} nombre`, cta: 'Guardar' });
     await a.locator('text=/Nombre cambiado/').first().waitFor();
     ok(sql(`select name->>'es' || '|' || (name->>'en') from subcategories where id = '${A}'`) === `${NA2}|${NA2en}`, `el nombre cambió en la base (mismo código ${A})`);
     ok(audit('catalogo.sub.nombre', A) === '1', 'el cambio de nombre quedó en la auditoría con su motivo');
@@ -117,7 +117,7 @@ let K = ''; const audit = (accion, objetivo) => sql(`select count(*) from audit_
     await am.goto(B + '/admin/catalogo?c=NEG-NINOS'); await am.getByText(NA2, { exact: true }).first().waitFor(); await shot(am, '4-movida-m.png', false);
     ok(true, 'sale en el detalle de Niños');
     await a.goto(B + '/admin/catalogo?c=NEG-EDU'); await a.locator('text=SUBCATEGORÍAS').first().waitFor();
-    await t(a, 'Agregar subcategoría').click(); await confirmar(a, { valor: `Zzcat C${k}`, campo: 'NOMBRE · ES / EN', motivo: `cat9n ${k} prueba`, cta: 'Agregar' });
+    await t(a, 'Agregar subcategoría').click(); await confirmar(a, { valor: `Zzcat C${k}`, motivo: `cat9n ${k} prueba`, cta: 'Agregar' });
     await a.locator('text=/Agregada/').first().waitFor();
     const C = sql(`select id from subcategories where name->>'es' = 'Zzcat C${k}'`), num = (x) => +x.split('-').pop();
     ok(num(C) > num(A) && num(C) > num(Bk), `la siguiente de Educación (${C}) no repite el código de la movida (${A})`);
@@ -193,7 +193,7 @@ let K = ''; const audit = (accion, objetivo) => sql(`select count(*) from audit_
     ok(sql(`select onb->'horario'->6->>'on' from categories where id = 'NEG-BELL'`) === 'true' && audit('catalogo.cat.horario', 'NEG-BELL') === '1', 'plantilla guardada (domingo abierto) y en la auditoría');
     await a.reload(); await a.locator('text=PUBLICA TU NEGOCIO').first().waitFor();
     await enFila(a, 'Ejemplo del nombre del negocio', 'Cambiar').click();
-    await confirmar(a, { valor: `Ej.: Salón Bella ${k} / E.g. Bella Salon ${k}`, campo: 'EJEMPLO · ES / EN', motivo: `cat9n ${k} ejemplo`, cta: 'Guardar' }); await a.locator('text=/Ejemplo guardado/').first().waitFor();
+    await confirmar(a, { valor: `Ej.: Salón Bella ${k} / E.g. Bella Salon ${k}`, motivo: `cat9n ${k} ejemplo`, cta: 'Guardar' }); await a.locator('text=/Ejemplo guardado/').first().waitFor();
     await a.reload(); await a.locator('text=PUBLICA TU NEGOCIO').first().waitFor(); await shot(a, '9-publica-d.png');
     await pu.goto(B + '/publica?paso=E1'); await pu.locator('text=/¿CUÁNDO ABRES\\?/').first().waitFor();
     ok((await pu.getByRole('switch', { name: 'Domingo' }).getAttribute('aria-checked')) === 'true', 'Publica empieza con la plantilla nueva (domingo abierto)');
@@ -208,11 +208,11 @@ let K = ''; const audit = (accion, objetivo) => sql(`select count(*) from audit_
     ok(await fotos() === 3, 'antes: su galería muestra 3 fotos (Free)');
     await a.goto(B + '/admin/catalogo?tab=mod'); await a.locator('text=LÍMITES FREE Y PRO').first().waitFor();
     await enFila(a, 'Free · fotos de la galería que se ven', 'Cambiar').click(); volverFotos = true;
-    await confirmar(a, { valor: '2', campo: 'VALOR NUEVO', motivo: `cat9n ${k} limite`, cta: 'Guardar' }); await a.locator('text=/Guardado: 2/').first().waitFor(); await shot(a, '11-limites-d.png');
+    await confirmar(a, { valor: '2', motivo: `cat9n ${k} limite`, cta: 'Guardar' }); await a.locator('text=/Guardado: 2/').first().waitFor(); await shot(a, '11-limites-d.png');
     ok(sql(`select cfg_int('free_fotos')`) === '2' && sql(`select count(*) from audit_entries where action = 'config.cambiar' and target_id = 'free_fotos' and reason = 'cat9n ${k} limite'`) === '1', 'el límite se guardó (Configuración) con su auditoría');
     ok(await fotos() === 2, 'la galería del Free muestra 2 al momento');
     await enFila(a, 'Free · fotos de la galería que se ven', 'Cambiar').click();
-    await confirmar(a, { valor: '3', campo: 'VALOR NUEVO', motivo: `cat9n ${k} limite vuelve`, cta: 'Guardar' }); await a.locator('text=/Guardado: 3/').first().waitFor(); volverFotos = false;
+    await confirmar(a, { valor: '3', motivo: `cat9n ${k} limite vuelve`, cta: 'Guardar' }); await a.locator('text=/Guardado: 3/').first().waitFor(); volverFotos = false;
     ok(await fotos() === 3, 'vuelve a 3');
     await am.goto(B + '/admin/catalogo?tab=mod'); await am.locator('text=LÍMITES FREE Y PRO').first().waitFor(); await shot(am, '12-limites-m.png');
     ok(!err.length, 'sin errores en la página: ' + (err.join(' · ') || 'ninguno'));

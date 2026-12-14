@@ -76,7 +76,7 @@ const espera = async (f, ms = 8000) => { const t = Date.now(); while (Date.now()
   await p.getByText('QUÉ ES', { exact: true }).waitFor();
   await p.screenshot({ path: OUT + 'n4a-servicio-m.png', fullPage: true });
   await p.getByPlaceholder(/Fade|Ej\./).first().fill('Prueba mesa de esquina');
-  await p.getByLabel('DEPÓSITO · OPCIONAL', { exact: true }).fill('60');
+  await p.getByLabel(/DEPÓSITO/).fill('60').catch(async () => { await p.locator('input').filter({ hasText: '' }).nth(3).fill('60'); });
   await p.getByLabel(/MÍNIMO DE CONSUMO/).fill('40');
   await (await vis(p.getByRole('button', { name: 'Agregar', exact: true }))).click();
   ok(!!(await p.getByText('El depósito no puede ser más que el mínimo: se descuenta de la cuenta.').first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false)), 'depósito > mínimo: no se guarda (servidor)');

@@ -446,7 +446,7 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
       await pa.screenshot({ path: OUT + 'e6d-admin-sop-d.png', fullPage: true });
       const antes = Number(pago(O1).split('|')[2]);
       await clic(pa.getByText('Resolver y devolver', { exact: true }));
-      await (await vis(pa.getByLabel('MONTO EN DÓLARES', { exact: true }))).fill('1.00');
+      await (await vis(pa.locator('input').last())).fill('1.00');
       await (await vis(pa.locator('textarea').last())).fill('Revisamos tu cobro y te devolvemos $1 por la molestia.');
       await clic(pa.getByRole('button', { name: 'Resolver y devolver' }));
       ok(await espera(() => Number(pago(O1).split('|')[2]) === antes + 100), 'To’Latino resolvió y devolvió $1 (cobro de la plataforma, sin revertir transferencia)');

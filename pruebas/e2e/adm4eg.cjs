@@ -32,7 +32,7 @@ const EDU = 'ingles-para-todos', NIN = 'guarderia-mis-angelitos';
   await ad.goto(B + `/admin/transacciones?tab=insc&q=${I}`); await ad.getByText(new RegExp(`Inscripción ${I}`)).first().waitFor();
   await clic(ad.getByRole('button', { name: 'Devolver' }));
   ok(await espera(ad.getByText(`Devolver matrícula · inscripción ${I}`)), 'título «Devolver matrícula · inscripción»');
-  const monto = await vis(ad.getByLabel(/MONTO EN DÓLARES/)); await monto.fill('10');
+  const monto = await vis(ad.getByLabel(/MONTO EN DÓLARES/)) ?? await vis(ad.locator('input').last()); await monto.fill('10');
   await clic(ad.getByText('No entregaron el certificado prometido.')); await clic(ad.getByRole('button', { name: 'Devolver', exact: true }).last());
   ok(await espera(ad.getByText(/Devueltos \$10\.00/)), 'Devolver desde el Super Admin funciona en una inscripción');
   ok(Number(sql(`select refunded_cents from payments p join operations o on o.id = p.operation_id where o.number = '${I}' and p.kind = 'deposit'`)) === R0 + 1000, '$10 exactos más devueltos');

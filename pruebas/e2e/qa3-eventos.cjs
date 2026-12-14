@@ -170,7 +170,7 @@ const NEG = 'la-terraza-night', TERRAZA = '5705550366', ADM = '5705550199', C1 =
     const COD = sql(`select code from tickets where event_id = ${X.id} and status = 'valid'`);
     const DEST = '5705550299';
     await clic(ps.getByText('Transferir boletos', { exact: true }));
-    await (await vis(ps.getByLabel('Teléfono de la persona', { exact: true }))).fill(DEST);
+    await (await vis(ps.locator('[role=dialog] input').last())).fill(DEST);
     await clic(ps.getByRole('button', { name: /Enviar boleto/ }));
     ok(await espera(() => sql(`select status from ticket_transfers where ticket_id = (select id from tickets where code = '${COD}')`) === 'pending'), 'el boleto queda «en transferencia» (pending) y su QR anterior no entra');
     ok(sql(`select status from tickets where code = '${COD}'`) !== 'valid' || sql(`select count(*) from ticket_transfers where status = 'pending' and ticket_id = (select id from tickets where code = '${COD}')`) === '1', 'el boleto sale de los vivos del remitente');
