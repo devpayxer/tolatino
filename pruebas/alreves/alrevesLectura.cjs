@@ -4,6 +4,8 @@
 // guardián tiene que fallar por ESO; se restaura. (2) Contra la base de la corrida, como tolatino_lectura: lee cada tabla de la lista y ninguna más (la
 // llave, las tarjetas, los papeles del repartidor no); no le queda privilegio por defecto; corre las funciones que llama Analítica; y cada consulta por
 // dbAnalisis() pasa la revisión de permisos (explain generic_plan). Al revés de eso último: sin el select de operations, la misma revisión cae.
+// Por columnas (users, sessions, operations… con datos de personas): una columna de más o una consulta que lee una fuera de la lista caen en el guardián;
+// en la base, ninguna entera, sus columnas son las de la lista y users.phone da permiso negado. El lector ve «"users"» y no deja pasar otro esquema.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync, spawnSync } = require('child_process');
 const R = ENT.RAIZ;
@@ -26,6 +28,15 @@ const casos = [
   [M, 'revoke select on all tables in schema public from tolatino_lectura;\n', '', /le quita a tolatino_lectura el select de todas las tablas/],
   [M, 'alter default privileges in schema public revoke select on tables from tolatino_lectura;\n', '', /el privilegio por defecto/],
   [M, 'app_error_events, ', '', /app_error_events está en .* ninguna migración/],
+  // Por columnas (las tablas con datos de personas): una columna de más en la lista, una consulta que lee una fuera de ella, la tabla entera, select *.
+  [J, '"lee": ["created_at", "email", ', '"lee": ["created_at", "phone", "email", ', /users\.phone sobra/],
+  [RD, 'u.email::text as email, ', 'u.email::text as email, u.phone::text as tel, ', /Analítica lee users\.phone y no está en sus columnas/],
+  [J, /"users": \{ "por": "consulta", "lee": \[[^\]]*\]/, '"users": { "por": "consulta", "lee": "entera"', /users guarda datos de personas/],
+  [RD, 'select m.user_id::text as id from staff_members m', 'select m.*, m.user_id::text as id from staff_members m', /lee todas las columnas de staff_members/],
+  [M, '(created_at, email, home_city_id', '(created_at, home_city_id', /users\.email está en .* ninguna migración/],
+  // El lector ve los nombres entre comillas y no deja pasar otro esquema.
+  [RD, 'select count(*)::int as n from evt_sobreventa`', 'select count(*)::int as n from evt_sobreventa, "payment_methods"`', /Analítica lee payment_methods .*no está en/],
+  [RD, 'select count(*)::int as n from evt_sobreventa`', 'select count(*)::int as n from evt_sobreventa, otro.payment_methods`', /nombra otro\.payment_methods, fuera del esquema public/],
 ];
 // Migraciones nuevas (se crean y se borran), cada una con lo que el guardián tiene que nombrar.
 const nuevas = [
@@ -37,6 +48,10 @@ const nuevas = [
   ['grant tolatino_app to tolatino_lectura;', /no recibe otro rol/],
   ['revoke select on operations from tolatino_lectura;', /operations está en .* ninguna migración/],
   ['grant update on users to tolatino_lectura;', /solo lee/],
+  ['grant select (phone) on users to tolatino_lectura;', /le dan users\.phone/],
+  ['grant select on users to tolatino_lectura;', /users: las migraciones le dan la tabla entera/],
+  ['grant select on payment_methods to public;', /un grant a public/],
+  ['alter default privileges in schema public grant select on tables to public;', /privilegios por defecto a public/],
 ];
 let bien = 0, total = 0;
 const guardian = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return { falla: false, out: '', lineas: [] }; } catch (e) { const ls = String(e.stderr || e.stdout).split('\n').concat(String(e.stdout).split('\n')); return { falla: true, out: ls.find((l) => l.includes(`[${G}]`)) || '', lineas: ls }; } };
@@ -46,11 +61,11 @@ for (const [f, a, b, esperado] of casos) {
   const ruta = path.join(R, f);
   if (!fs.existsSync(ruta)) { console.log(`  ✗ ${G}: no existe ${f}`); continue; }
   const orig = fs.readFileSync(ruta, 'utf8');
-  if (!orig.includes(a)) { console.log(`  ✗ ${G}: no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
+  if (typeof a === 'string' ? !orig.includes(a) : !a.test(orig)) { console.log(`  ✗ ${G}: no encontré el texto a cambiar en ${f}: ${String(a).slice(0, 70)}`); continue; }
   fs.writeFileSync(ruta, orig.replace(a, () => b));
   let r; try { r = guardian(); } finally { fs.writeFileSync(ruta, orig); }
   const linea = r.lineas.find((l) => esperado.test(l)), ok = r.falla && !!linea;
-  console.log(`  ${ok ? '✓' : '✗'} ${G} al revés (${f.split('/').pop()}: ${(b.trim() || a.trim()).slice(0, 70)})${ok ? ' → ' + linea.trim().slice(0, 150) : ` → no nombra ${esperado}: ${r.out.trim().slice(0, 150)}`}`); if (ok) bien++;
+  console.log(`  ${ok ? '✓' : '✗'} ${G} al revés (${f.split('/').pop()}: ${(b.trim() || String(a).trim()).slice(0, 70)})${ok ? ' → ' + linea.trim().slice(0, 150) : ` → no nombra ${esperado}: ${r.out.trim().slice(0, 150)}`}`); if (ok) bien++;
 }
 for (const [sql, esperado] of nuevas) {
   total++;
@@ -68,18 +83,39 @@ if (!base) { total++; console.log(`  ✗ ${G}: sin base de la corrida (PRUEBAS_D
 else {
   const psql = (rol, input) => spawnSync('docker', ['exec', '-i', base, 'psql', '-U', rol, '-d', 'tolatino', '-qAt'], { input, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const NO = /permission denied|no tiene permiso/i;
-  const lista = Object.keys(JSON.parse(fs.readFileSync(path.join(R, J), 'utf8')).tablas).sort();
+  const tablas = JSON.parse(fs.readFileSync(path.join(R, J), 'utf8')).tablas, lista = Object.keys(tablas).sort();
+  const porCols = lista.filter((t) => Array.isArray(tablas[t].lee));
   // Lo que puede leer, según la base, contra la lista (las de PostGIS que PUBLIC lee no cuentan).
   {
     total++;
     const q = psql('tolatino', `select string_agg(c.relname, ' ' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
-      where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f') and has_table_privilege('tolatino_lectura', c.oid, 'SELECT')
+      where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f') and has_any_column_privilege('tolatino_lectura', c.oid, 'SELECT')
         and not exists (select 1 from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a where a.grantee = 0 and a.privilege_type = 'SELECT');
       select count(*) from pg_default_acl d, aclexplode(d.defaclacl) a where a.grantee = 'tolatino_lectura'::regrole;`);
     const [lee, defs] = String(q.stdout).trim().split('\n');
     const ve = (lee || '').split(' ').filter(Boolean), de = ve.filter((t) => !lista.includes(t)), faltan = lista.filter((t) => !ve.includes(t));
     const ok = q.status === 0 && !de.length && !faltan.length && defs === '0';
     console.log(`  ${ok ? '✓' : '✗'} base: tolatino_lectura lee ${ve.length} tablas/vistas = la lista (${lista.length}); privilegios por defecto: ${defs}${de.length ? ' · de más: ' + de.join(', ') : ''}${faltan.length ? ' · faltan: ' + faltan.join(', ') : ''}${q.status === 0 ? '' : ' → ' + String(q.stderr).slice(0, 160)}`); if (ok) bien++;
+  }
+  // Las de datos de personas: ninguna entera; sus columnas, exactamente las de la lista; el teléfono, negado de verdad.
+  {
+    total++;
+    const q = psql('tolatino', `select c.relname || ':' || has_table_privilege('tolatino_lectura', c.oid, 'SELECT') || ':' || coalesce(string_agg(a.attname, ',' order by a.attname) filter (where has_column_privilege('tolatino_lectura', c.oid, a.attnum, 'SELECT')), '')
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+      where n.nspname = 'public' and c.relname = any('{${porCols.join(',')}}'::text[]) group by c.relname, c.oid order by 1;`);
+    const malas = [];
+    for (const l of String(q.stdout).trim().split('\n').filter(Boolean)) {
+      const [t, entera, cs] = l.split(':'), esp = [...tablas[t].lee].sort().join(',');
+      if (entera !== 'false' || cs !== esp) malas.push(`${t}${entera !== 'false' ? ' (entera)' : ''}: ${cs} ≠ ${esp}`);
+    }
+    const ok = q.status === 0 && porCols.length >= 8 && String(q.stdout).trim().split('\n').length === porCols.length && !malas.length;
+    console.log(`  ${ok ? '✓' : '✗'} base: las ${porCols.length} tablas con datos de personas, por columnas y solo las de la lista${malas.length ? ' → ' + malas.join(' · ').slice(0, 240) : ''}${q.status === 0 ? '' : ' → ' + String(q.stderr).slice(0, 160)}`); if (ok) bien++;
+  }
+  for (const [t, c] of [['users', 'phone'], ['sessions', 'ip'], ['sessions', 'token_hash']]) {
+    total++;
+    const r = psql('tolatino_lectura', `select ${c} from ${t} limit 0;`);
+    const ok = NO.test(String(r.stderr));
+    console.log(`  ${ok ? '✓' : '✗'} base: tolatino_lectura no lee ${t}.${c}${ok ? '' : ' → ' + (r.status === 0 ? '¡PUDO!' : String(r.stderr).trim().slice(0, 160))}`); if (ok) bien++;
   }
   // Cada tabla de la lista, leída de verdad; las de fuera, negadas.
   {
