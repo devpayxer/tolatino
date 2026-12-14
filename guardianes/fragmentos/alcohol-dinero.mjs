@@ -17,6 +17,7 @@
        (ningún «return null» antes de comprobar; sin fila, rechaza), exige el vendedor con alcohol (obo_falta), del negocio de la operación
        (obo_otro_negocio), su cuenta (obo_otra_cuenta), lo prohíbe sin alcohol (obo_sin_alcohol) y no deja cambiarlo (obo_cambia); el disparador es
        diferido y ninguna migración posterior lo quita; operations_alcohol_vendedor (también como su dueño) no deja cambiar «con alcohol» con cobros. */
+export const NOMBRE = "alcoholDinero";
 export const alcoholDinero = ({ readFileSync, falla, ultimaFn, readdirSync }) => {
   const G = "alcoholDinero";
   const PAS = "apps/web/lib/pagos/pasarela.ts", COB = "apps/web/lib/cobros.ts", REN = "apps/web/lib/renovar-retencion.ts";

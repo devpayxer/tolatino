@@ -17,7 +17,8 @@ const FIN447 = 'create index concurrently if not exists operations_alcohol_ciuda
 const mas = (sql) => [M447, FIN447, `${FIN447}\n${sql}`];
 const QL = archivoUltimaFn('alcohol_quien_lleva'), QO = archivoUltimaFn('alcohol_quien_lleva_op'), DP = archivoUltimaFn('drive_prohibido'), RS = archivoUltimaFn('reparto_solo_insercion');
 const COL = "  where_at      text not null check (where_at in ('puerta', 'mostrador', 'mesa')),";
-const integrado = new RegExp(`\\n  ${G}\\(\\) \\{`).test(fs.readFileSync(path.join(R, RUN), 'utf8'));
+// 14 dic · Integrado = método en run.mjs o fragmento que run.mjs engancha solo (cargarFragmentos): las dos formas corren con --solo.
+const integrado = ((t) => new RegExp(`\\n  ${G}\\(\\) \\{`).test(t) || /\nawait cargarFragmentos\(\);\n/.test(t))(fs.readFileSync(path.join(R, RUN), 'utf8'));
 const ORDEN = integrado ? `node guardianes/run.mjs --solo ${G}` : 'node guardianes/fragmentos/alcohol-final.mjs';
 let bien = 0, total = 0;
 const caso = (ok, que, extra = '') => { total++; if (ok) bien++; console.log(`  ${ok ? '✓' : '✗'} ${que}${extra ? ' → ' + extra : ''}`); };
