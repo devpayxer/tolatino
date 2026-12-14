@@ -10,7 +10,9 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
-const G = 'purgaYFusionConIndice', M = 'packages/db/migrations/0235_purga_y_fusion_por_persona.sql', P = 'apps/web/lib/datos/purgar.ts', F = 'apps/web/lib/datos/fusionar.ts',
+const G = 'purgaYFusionConIndice', M = 'packages/db/migrations/0235_purga_y_fusion_por_persona.sql',
+  M455 = 'packages/db/migrations/0455_rls_tanda2_mensajes_seguros.sql', // la última definición de datos_purga_pendiente (Seguridad · S-02)
+  P = 'apps/web/lib/datos/purgar.ts', F = 'apps/web/lib/datos/fusionar.ts',
   MJ = 'packages/db/mapa-de-datos.json', FRC = 'apps/web/lib/fotos-revision-copia.ts', M196 = 'packages/db/migrations/0196_fotos_revision.sql',
   M261 = 'packages/db/migrations/0261_bloqueo_lee_lo_que_usa.sql', FR = 'apps/web/lib/fotos-revision.ts', M262 = 'packages/db/migrations/0262_memoria_por_indice.sql',
   SC = 'scripts/carga/fotos-memoria-comparar.mjs', M263 = 'packages/db/migrations/0263_memoria_persona_sin_ventana.sql';
@@ -43,9 +45,9 @@ const casos = [
   [F, 'x.fusion === "mover" && x.rol === "persona"', 'x.fusion === "mover"'],
   // Las traducciones o las fotos de sus publicaciones otra vez con «in (select …)» dentro del «or» (no entra en el índice).
   [P, "t.target_kind = 'com_post' and t.target_id = any (array(select p.id from com_posts p where p.author_user_id = $1::uuid))", "t.target_kind = 'com_post' and t.target_id in (select p.id from com_posts p where p.author_user_id = $1::uuid)"],
-  [P, "or (t.target_kind = 'dm_message' and t.target_id = any (array(${MENSAJES_DE(\"$1::uuid\")})))", "or (t.target_kind = 'dm_message' and t.target_id in (${MENSAJES_DE(\"$1::uuid\")}))"],
+  [P, "or (t.target_kind = 'dm_message' and t.target_id = any (array(${MENSAJES_DE})))", "or (t.target_kind = 'dm_message' and t.target_id in (${MENSAJES_DE}))"],
   [P, "x.owner_kind = 'com_post' and x.owner_id = any (array(select p.id::text from com_posts p where p.author_user_id = $1::uuid))", "x.owner_kind = 'com_post' and x.owner_id in (select p.id::text from com_posts p where p.author_user_id = $1::uuid)"],
-  [M, "t.target_kind = 'dm_message' and t.target_id = any (array(select x.id from dm_messages x where x.sender_user_id = cuenta))", "t.target_kind = 'dm_message' and t.target_id in (select x.id from dm_messages x where x.sender_user_id = cuenta)"],
+  [M455, "t.target_kind = 'dm_message' and t.target_id = any (array(select x.id from dm_messages x where x.sender_user_id = cuenta))", "t.target_kind = 'dm_message' and t.target_id in (select x.id from dm_messages x where x.sender_user_id = cuenta)"],
   // Lo decidido de una foto (bloqueo): lo propio con el «or» y el «in (select …)» de 86d197b (photo_reviews entera hacia atrás por la llave); lo del
   // contenido con «order by id desc limit 1» o «exists» sobre photo_reviews por sha256 (la tabla entera con un contenido que mucha gente sube); sin
   // materializar; y sin el índice de la foto.

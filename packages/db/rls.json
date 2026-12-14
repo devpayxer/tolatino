@@ -3,7 +3,9 @@
   "politicas": {
     "persona": "acceso_ve_todo() or user_id = acceso_usuario()",
     "operacion": "acceso_ve_todo() or la operación es de la persona (operations.user_id) o de su negocio (operations.business_id)",
-    "sistema": "acceso_ve_todo()"
+    "sistema": "acceso_ve_todo()",
+    "conversacion": "acceso_ve_todo() or quien pide es una de las dos personas de la conversación (a_user_id, b_user_id), comparación cerrada",
+    "conversacion_mensaje": "acceso_ve_todo() or el mensaje es de una conversación de la que quien pide es parte (dm_threads), comparación cerrada; al escribir, además, a su propio nombre (sender_user_id)"
   },
   "activas": {
     "driver_documents": { "clase": "documentos", "politica": "persona", "migracion": "0391", "motivo": "licencia, seguro y registro del repartidor (la foto en privado/docs/, la fecha de vencimiento, el rechazo)" },
@@ -16,11 +18,12 @@
     "alcohol_id_checks": { "clase": "identificacion", "politica": "sistema", "migracion": "0440", "motivo": "la revisión de la identificación en la mano (alcohol, BQ): resultado y sí/no, la ubicación de quien entrega; la persona y el negocio leen por alcohol_revision_de (sin la ubicación)" },
     "alcohol_casos": { "clase": "identificacion", "politica": "sistema", "migracion": "0444", "motivo": "los casos de la cola «alc» de una persona (menor que vuelve a declarar, identificación de menor o tomada, revisiones fallidas repetidas): solo el equipo; la lista de Colas lee alcohol_caso_resumen" },
     "alcohol_bloqueos": { "clase": "identificacion", "politica": "sistema", "migracion": "0444", "motivo": "lo que el equipo pausa (negocio, artículo o cuenta que ya no puede pedir alcohol) con motivo y quién: solo el equipo; el panel lee su pausa por alcohol_pausa_de y alcohol_bloqueado" },
-    "alcohol_confirmaciones": { "clase": "identificacion", "politica": "sistema", "migracion": "0444", "motivo": "el paso doble del alcohol (licencia, regla, zona): quién propuso y quién confirma; solo el equipo" }
+    "alcohol_confirmaciones": { "clase": "identificacion", "politica": "sistema", "migracion": "0444", "motivo": "el paso doble del alcohol (licencia, regla, zona): quién propuso y quién confirma; solo el equipo" },
+    "user_insurances": { "clase": "pago", "politica": "persona", "migracion": "0455", "motivo": "el seguro médico de la persona (compañía, plan, últimos 4 del miembro); el Catálogo del Super Admin solo cuenta personas por seguro (Seguridad · S-02)" },
+    "dm_threads": { "clase": "mensajes", "politica": "conversacion", "migracion": "0455", "motivo": "los hilos de los mensajes entre vecinos: las dos personas; el equipo solo con el caso y el reporte abiertos (Seguridad · S-02)" },
+    "dm_messages": { "clase": "mensajes", "politica": "conversacion_mensaje", "migracion": "0455", "motivo": "los mensajes entre vecinos: las dos personas de la conversación; el equipo con el caso o la apelación abiertos (Seguridad · S-02)" }
   },
   "pendientes": {
-    "dm_messages": { "clase": "mensajes", "tanda": 2, "motivo": "mensajes entre vecinos; tanda 2 (LAUNCH): cada lectura del hilo declara quién pide" },
-    "dm_threads": { "clase": "mensajes", "tanda": 2, "motivo": "los hilos de los mensajes entre vecinos; tanda 2" },
     "chat_messages": { "clase": "mensajes", "tanda": 2, "motivo": "el chat cliente-negocio; tanda 2" },
     "chat_threads": { "clase": "mensajes", "tanda": 2, "motivo": "los hilos del chat cliente-negocio; tanda 2" },
     "delivery_messages": { "clase": "mensajes", "tanda": 2, "motivo": "los mensajes del reparto; tanda 2" },
@@ -32,8 +35,7 @@
     "payments": { "clase": "pago", "tanda": 2, "motivo": "los cobros (tarjeta, huella de la tarjeta); tanda 2, después de E2" },
     "stripe_accounts": { "clase": "pago", "tanda": 2, "motivo": "la cuenta de cobros del negocio (banco, últimos 4); tanda 2, después de E2" },
     "driver_stripe_accounts": { "clase": "pago", "tanda": 2, "motivo": "la cuenta de pagos del repartidor; tanda 2, después de E2" },
-    "member_payout_accounts": { "clase": "pago", "tanda": 2, "motivo": "la cuenta de pagos de un miembro del negocio; tanda 2, después de E2" },
-    "user_insurances": { "clase": "pago", "tanda": 2, "motivo": "el seguro médico de la persona (últimos 4 del miembro); tanda 2" }
+    "member_payout_accounts": { "clase": "pago", "tanda": 2, "motivo": "la cuenta de pagos de un miembro del negocio; tanda 2, después de E2" }
   },
   "fuera": {
     "driver_background_disclosures": "el texto público del aviso FCRA (versionado): no tiene datos de nadie"
