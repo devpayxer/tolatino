@@ -1,5 +1,5 @@
 linea	destino	clase	tercero	9w	titulo	razon
-7	9o	TERCERO	GitHub	no	El reuso del CI confía en quien escribe en el repo (revisión de BE, 4 dic):	Proteger main/produccion y revisar quién escribe: requiere token de administración de GitHub
+7	9o	TERCERO	GitHub	no	Seguridad · S-06	en el documento privado del fundador (el repositorio es público; CE, 14 dic)
 8	9t	TERCERO	Cloudflare/dominio	no	Vercel	Borrar proyecto Vercel al apuntar tolatino.com a Hetzner; limpieza posterior al DNS
 13	9t	DESPUES		no	Supabase viejo:	Borrar proyectos Supabase de la v1 cuando la v2 esté en producción; limpieza posterior
 15	9t	TERCERO	Proveedor de producción	no	Servidor de producción en Hetzner:	Servidor de producción no se enciende hasta aprobar; espera elegir proveedor
@@ -130,7 +130,7 @@ linea	destino	clase	tercero	9w	titulo	razon
 1292	9r	DESPUES		no	Compilar lo nativo de 8f:	Reporte beta nativo (agitar, cierres) en teléfonos reales
 1295	9r	TERCERO	Apple/Google/Firebase	no	Privacidad en las tiendas:	Declarar datos de diagnóstico en las etiquetas de las tiendas
 1299	9u	DESPUES		no	Vuelta atrás por «Errores en vivo»:	Vuelta atrás: la web ya vuelve sola; falta pausar lanzamiento de apps por API
-1307	9t	DESPUES		no	Mapas de fuente y CPU:	Mapas de fuente: CPU al abrir mapas distintos
+1307	9t	DESPUES		no	Seguridad · S-14	en el documento privado del fundador (el repositorio es público; CE, 14 dic)
 1312	9r	TERCERO	Apple/Google/Firebase	no	La ruta en un teléfono real:	Ruta del repartidor en teléfono real (Doze, fondo en iOS)
 1315	9p	TERCERO	Fundador (teléfono real)	no	Web sin HTTPS:	Repartidor web pide ubicación por https: ver en el teléfono
 1317	9r	DESPUES		no	El aviso fijo en Android 13+ sin permiso de avisos:	Aviso fijo en Android 13+ sin permiso de avisos
@@ -156,7 +156,7 @@ linea	destino	clase	tercero	9w	titulo	razon
 1404	9r	DESPUES		no	Símbolos nativos:	Simbolizar cierres nativos con dSYM
 1406	9p	TERCERO	Apple/Google/Firebase	no	La huella de la firma de Google (`lib/tiendas/play.ts` `huellaFirmaGoogle`, generatedapks.	Huella de firma de Google a assetlinks y passkeys
 1408	9r	TERCERO	Apple/Google/Firebase	no	La configuración de Firebase de la app (google-services / firebase.xml para el push de And	google-services/firebase.xml desde el llavero
-1410	9r	TERCERO	GitHub	no	El entorno «tiendas» de GitHub:	Reglas del entorno tiendas de GitHub: requiere token de administración
+1410	9r	TERCERO	GitHub	no	Seguridad · S-05	en el documento privado del fundador (el repositorio es público; CE, 14 dic)
 1412	9r	DESPUES		no	Cloudflare (plan gratis) corta los cuerpos en 100 MB:	Cloudflare corta cuerpos a 100 MB: medir builds
 1416	9u	TERCERO	Apple/Google/Firebase	no	Fase 9:	Encender app.tiendas.publico y envíos a revisión pública
 1420	9r	TERCERO	Apple/Google/Firebase	no	Subir las fichas de verdad (Sistema › Apps › Fichas y revisión › Subir como borrador) cuan	Subir fichas reales a App Store Connect y Play
@@ -204,9 +204,9 @@ linea	destino	clase	tercero	9w	titulo	razon
 1986	9o	BLOQUEA		no	El ensayo completo en máquinas desechables NO corrió (el sandbox no tiene el token del pro	Ensayo completo en máquinas desechables sin correr: respaldos y vuelta atrás sin probar
 1988	Paquete 9-3	TERCERO	Proveedor de producción	no	Lo que producción necesita del fundador para nacer:	Lo que producción necesita del fundador: proveedor, token, almacén
 1989	9p	TERCERO	Cloudflare/dominio	no	Cloudflare por la API (`scripts/produccion/cloudflare.sh dns | ajustes | reglas | origen`)	Cloudflare por API para la zona de producción
-1990	9p	DESPUES		no	El sandbox cerrado a quien no está en la lista	Sandbox cerrado a quien no está en la lista
-1999	9p	DESPUES		no	El origen del sandbox sigue contestando por la IP y por el 80	Origen del sandbox contesta por IP y 80
-2000	9p	DESPUES		no	HSTS del sandbox en un día	HSTS del sandbox de un día; subirlo
+1990	9p	DESPUES		no	Seguridad · S-12	en el documento privado del fundador (el repositorio es público; CE, 14 dic)
+1999	9p	DESPUES		no	Seguridad · S-13	en el documento privado del fundador (el repositorio es público; CE, 14 dic)
+2000	9p	DESPUES		no	Seguridad · S-16	en el documento privado del fundador (el repositorio es público; CE, 14 dic)
 2001	9p	DESPUES		no	Medir el límite por IP de Cloudflare	Medir límite por IP de Cloudflare con IP compartidas
 2002	9p	DESPUES		no	Subidas de más de 100 MB detrás de Cloudflare gratis	Subidas de más de 100 MB tras Cloudflare gratis
 2003	9p	DESPUES		no	Manual de rescate del sandbox:	Manual de rescate del sandbox: llave del origen
@@ -378,14 +378,14 @@ linea	destino	clase	tercero	9w	titulo	razon
 5832	9w-10	DESPUES		sí	El negocio y el despacho	Panel del negocio: fallback, búsqueda en vivo y reasignar; hoy espera a su equipo
 5841	9w-11	DESPUES		sí	Lo programado avisa también a la otra persona	Lo programado avisa también a la otra persona
 5880	9w-10	DESPUES		sí	Reasignar sin destino (revisión de 9w-4):	Reasignar sin destino no hace nada
-5882	9w-10	DESPUES		sí	El quitado por el negocio vuelve a recibirlo (revisión de 9w-4):	El repartidor quitado por el negocio puede volver a recibirlo
+5882	9w-10	DESPUES		sí	Seguridad · S-18	en el documento privado del fundador (el repositorio es público; CE, 14 dic)
 5884	9w-10	DESPUES		sí	Reasignar del negocio sin `txAuditada` (revisión de 9w-4):	Reasignar del negocio sin txAuditada
 5886	9w-10	DESPUES		sí	El ritmo real de las rondas (revisión de 9w-4):	Ritmo real de las rondas de oferta: ~60 s por ronda
 5888	9w-10	DESPUES		sí	«Ya está listo» abre la vuelta antes de retener (revisión de 9w-4):	Ya está listo abre la vuelta antes de retener
 5891	9w-10	DESPUES		sí	La incidencia del repartidor que ya no puede (revisión de 9w-4):	Incidencia de repartidor baneado con paquete en la mano
 5894	9w-11	DESPUES		sí	Programado sin retención (revisión de 9w-4):	Mandao programado sin retención avisa nadie lo tomó
 5897	9w-11	DESPUES		sí	«Nadie lo tomó» y el proceso que se cae (revisión de 9w-4):	Nadie lo tomó y el proceso que se cae
-5900	9w-12	BLOQUEA		sí	Llamada oculta, antes de encender Telnyx real (revisión 2 de 9w-6, 4 dic; detalle en el in	Llamada oculta antes de Telnyx real: presupuesto de avisos, lista blanca EE. UU. y costos
+5900	9w-12	BLOQUEA		sí	Seguridad · S-11	en el documento privado del fundador (el repositorio es público; CE, 14 dic)
 5902	9b	DESPUES		no	Lo que dejó la revisión de 9w-9	Revisión 9w-9: dos casos dudosos de return no( tras escribir en tx
 5909	9w-9	DESPUES		sí	Tarifas, lo que quedó a medias (revisión de 9w-9):	Tarifas: reloj de Node, Cobrar ahora y apagar mal tiempo
 5916	9w-10	DESPUES		sí	Guardián `interruptorEsperaSuAccion` (m7):	Guardián interruptorEsperaSuAccion marca formas legítimas
@@ -416,7 +416,7 @@ linea	destino	clase	tercero	9w	titulo	razon
 6143	9w-10	BLOQUEA		sí	Envío de un negocio que nadie tomó, en el panel (§3.6):	Envío que nadie tomó: sin pantalla ni función de cancelar con devolución completa
 6146	9w-10	DESPUES		sí	Panel › Cobros:	Panel Cobros: lo que costaron los Envíos
 6147	9w-10	DESPUES		sí	Entrada pública para repartir como independiente y su calificación a la vista (plan §6.1 y	Entrada pública para repartir como independiente y calificación visible
-6181	9w-12	DESPUES		sí	La geocerca confía en el GPS del teléfono	Geocerca confía en el GPS del teléfono
+6181	9w-12	DESPUES		sí	Seguridad · S-10	en el documento privado del fundador (el repositorio es público; CE, 14 dic)
 6185	9w-10	DESPUES		sí	La geocerca no aplica al repartidor fijo de un negocio	Geocerca no aplica al repartidor fijo
 6198	9w-12	DESPUES		sí	Los links «Compartir» de un envío de negocio no tienen pantalla	Links Compartir de un envío de negocio sin pantalla
 6218	9w-12	DESPUES		sí	El mensaje fijo de un Envío de negocio le llega al negocio	Mensaje fijo de un Envío llega al negocio, no a quien recibe

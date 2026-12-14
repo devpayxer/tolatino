@@ -163,11 +163,8 @@ El código está construido y probado contra simuladores. Lo que falta para abri
 - **4 dic · Tres respuestas para planear la apertura (no frenan el trabajo):** (a) cuáles de los paquetes de arriba ya empezaste (Stripe, Telnyx
   10DLC, Apple/Google/D-U-N-S, abogado y contador, producción); (b) la línea entre «bloquea la apertura» y «después de abrir» en LAUNCH; (c) si la
   apertura espera a todo 9w. Mientras tanto (lo más seguro y reversible): 9w se sigue construyendo con su interruptor apagado y no frena la apertura.
-0. **El sandbox cerrado a quien no está en la lista (30 nov, tu pregunta).** DECISIÓN TOMADA (lo más seguro y reversible): con el Paquete 8-0,
-   `pruebas.tolatino.com` pide tu correo y te manda un código antes de mostrar nada (Cloudflare Access, gratis hasta 50 personas); solo entran los
-   correos que digas, y la IP del servidor deja de responder (solo acepta lo que llega por Cloudflare). Quedan abiertas solo las rutas de los avisos
-   de Stripe, SMS y WhatsApp, que verifican su propia firma. **La alternativa:** dejarlo abierto como hoy (sin datos reales ni dinero, y sin salir en
-   Google). **Qué mirar:** al llegar el 8-0, abre `pruebas.tolatino.com` en el teléfono: debe pedirte el correo; con otro correo, no entra.
+0. **Seguridad · S-12 (30 nov, tu pregunta).** DECISIÓN TOMADA: el detalle y qué mirar están en el documento privado del fundador (el repositorio es
+   público; CE, 14 dic).
 0b. **Bloque 9w (repartidor independiente, Envíos y Mandao), 3 dic.** Tus respuestas están en DECISIONES AZ y BA. Estas cuatro las tomé con la
    recomendación del plan (`docs/diseno/plan/repartidor-envios-mandao.md`, «Dudas»), reversibles: (a) la verificación de antecedentes la paga
    To'Latino al final del alta; en la apertura solo carro o moto; sin número fiscal se puede ser fijo pero no independiente; (b) Apple Pay sigue
