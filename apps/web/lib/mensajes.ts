@@ -123,7 +123,7 @@ export async function conversacionCliente(userId: string, negocio: string, opId?
        from chat_threads where user_id = $1 and business_id = $2`, [userId, b.id])).rows[0];
   let ctx = t?.ctx ?? null;
   if (opId) ctx = (await contextoDe(userId, b.id, opId))?.ctx ?? ctx;
-  const msjs = t ? conFoto((await qAcceso<FilaMsj>({ usuario: userId }, MSJS, [t.id])).rows.reverse(), userId) : [];
+  const msjs = t ? conFoto((await qAcceso<FilaMsj>({ usuario: userId }, MSJS.replace("__filtro__", ""), [t.id])).rows.reverse(), userId) : [];
   if (t?.unread) await qAcceso({ usuario: userId }, `update chat_threads set user_unread = 0, user_read_at = now() where id = $1`, [t.id]);
   const puede = b.activo && b.dueño && !t?.blocked;
   return {
@@ -254,7 +254,7 @@ export async function conversacionNegocio(negocio: string, threadId: string, yo?
        from chat_threads t join users u on u.id = t.user_id where t.id = $1 and t.business_id = $2`, [Number(threadId) || 0, negocio])).rows[0];
   if (!t) return null;
   const [M, E] = await Promise.all([
-    qAcceso<FilaMsj>({ negocio }, MSJS, [t.id]),
+    qAcceso<FilaMsj>({ negocio }, MSJS.replace("__filtro__", ""), [t.id]),
     db().query<{ id: string; nombre: string }>(
       `select m.user_id::text as id, coalesce(nullif(trim(coalesce(u.first_name, '')), ''), m.display_name, 'Equipo') as nombre from business_members m join users u on u.id = m.user_id
         where m.business_id = $1 and m.status = 'active' and m.user_id is not null and (m.kind = 'owner' or 'all' = any(m.panel_access) or 'msg' = any(m.panel_access)) order by (m.kind = 'owner') desc, m.id`, [negocio]),

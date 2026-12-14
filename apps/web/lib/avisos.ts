@@ -31,15 +31,13 @@ async function salirSms(tabla: "notifications" | "phone_messages", id: string, t
   // 10 dic · Un SMS de promoción con el interruptor apagado no se encoló (lib/sms › enviarSms, el único punto que lo corta): el aviso dice «sin_promo»,
   // también en el sandbox (no es «en modo pruebas»: no salió).
   const sinPromo = r?.estado === "sin_promo";
-  const v = pruebas && !sinPromo ? [id, r?.id ?? null] : [id, r?.id ?? null, r ? DE_SMS[r.estado] ?? "fallo" : "fallo"];
   // Seguridad · S-02 · phone_messages tiene RLS: lo anota el sistema declarado (los avisos); el aviso de una cuenta (notifications), como siempre.
-  const anotar = () => tabla === "phone_messages"
-    ? (pruebas && !sinPromo
-      ? qAcceso({ sistema: "avisos" }, `update phone_messages set sms_id = $2::bigint where id = $1::bigint`, v)
-      : qAcceso({ sistema: "avisos" }, `update phone_messages set sms_id = $2::bigint, sms_status = $3, sms_at = now() where id = $1::bigint`, v))
-    : (pruebas && !sinPromo
-      ? db().query(`update notifications set sms_id = $2::bigint where id = $1::bigint`, v)
-      : db().query(`update notifications set sms_id = $2::bigint, sms_status = $3, sms_at = now() where id = $1::bigint`, v));
+  const pm = tabla === "phone_messages", sms = r?.id ?? null, est = r ? DE_SMS[r.estado] ?? "fallo" : "fallo";
+  const anotar = () => pruebas && !sinPromo
+    ? (pm ? qAcceso({ sistema: "avisos" }, `update phone_messages set sms_id = $2::bigint where id = $1::bigint`, [id, sms])
+      : db().query(`update notifications set sms_id = $2::bigint where id = $1::bigint`, [id, sms]))
+    : (pm ? qAcceso({ sistema: "avisos" }, `update phone_messages set sms_id = $2::bigint, sms_status = $3, sms_at = now() where id = $1::bigint`, [id, sms, est])
+      : db().query(`update notifications set sms_id = $2::bigint, sms_status = $3, sms_at = now() where id = $1::bigint`, [id, sms, est]));
   await anotar().catch(() => anotar());
 }
 
