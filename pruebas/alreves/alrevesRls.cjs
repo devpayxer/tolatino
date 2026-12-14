@@ -332,6 +332,8 @@ select set_config('zz.ou', (select user_id::text from operations where id = curr
 insert into op_private (operation_id, reason, note_enc) values (current_setting('zz.op')::bigint, 'destinatario', null);
 select set_config('zz.k', coalesce((select encode(llave, 'hex') from acceso_llave where id = 1), ''), true) is not null as llave;
 create function pg_temp.zz_firmar(t text) returns boolean language sql volatile as $f$ select set_config('tolatino.acceso', t, true) is not null and set_config('tolatino.acceso_firma', encode(hmac(convert_to(t || '|' || pg_backend_pid() || '|' || (extract(epoch from now()) * 1000000)::bigint, 'UTF8'), decode(current_setting('zz.k'), 'hex'), 'sha256'), 'hex'), true) is not null $f$;
+-- S-01 (0472) · la lectura ya no tiene select en estas tablas: «no ve nada» es 0 filas o el permiso negado (más cerrado aún).
+create function pg_temp.zz_cuenta(t text) returns text language plpgsql as $f$ declare n bigint; begin execute format('select count(*) from %I', t) into n; return n::text; exception when insufficient_privilege then return 'negado'; end $f$;
 -- S-02 · el seguro de cada una, una conversación entre u1 y u2 (u2 sigue a u1: u1 le puede escribir) y una tercera persona fuera de ella.
 with a as (insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('${t3}', now(), 'Tres', 'Rls', 'hzl', true) returning id)
 select set_config('zz.u3', (select id::text from a), true) is not null as tercera;
@@ -609,17 +611,19 @@ select 't6exige:' || current_setting('zz.q1', true) || ':' || current_setting('z
 reset session authorization;
 set local role tolatino_lectura;
 select pg_temp.zz_firmar('sistema:alreves');
-select 'lec:' || (select count(*) from driver_documents) || ':' || (select count(*) from op_private) || ':' || (select count(*) from driver_documents_now);
-select 't2lec:' || (select count(*) from user_insurances) || ':' || (select count(*) from dm_threads) || ':' || (select count(*) from dm_messages);
-select 't3lec:' || (select count(*) from payment_methods) || ':' || (select count(*) from driver_stripe_accounts) || ':' || (select count(*) from member_payout_accounts);
-select 't4lec:' || (select count(*) from stripe_accounts);
-select 't5lec:' || (select count(*) from payments);
+select 'lec:' || pg_temp.zz_cuenta('driver_documents') || ':' || pg_temp.zz_cuenta('op_private') || ':' || pg_temp.zz_cuenta('driver_documents_now');
+select 't2lec:' || pg_temp.zz_cuenta('user_insurances') || ':' || pg_temp.zz_cuenta('dm_threads') || ':' || pg_temp.zz_cuenta('dm_messages');
+select 't3lec:' || pg_temp.zz_cuenta('payment_methods') || ':' || pg_temp.zz_cuenta('driver_stripe_accounts') || ':' || pg_temp.zz_cuenta('member_payout_accounts');
+select 't4lec:' || pg_temp.zz_cuenta('stripe_accounts');
+select 't5lec:' || pg_temp.zz_cuenta('payments');
 rollback;
 `;
   const r = spawnSync('docker', ['exec', '-i', base, 'psql', '-U', 'tolatino', '-d', 'tolatino', '-qAt'], { input: sql, encoding: 'utf8' });
   const out = String(r.stdout), err = String(r.stderr);
   const enPlan = /InitPlan/.test(out); total++; console.log(`  ${enPlan ? '✓' : '✗'} base: Seguridad · S-03 · la política evalúa quién pide una vez por sentencia (InitPlan en el plan)`); if (enPlan) bien++;
   const v = (k) => (new RegExp(`^${k}:(.*)$`, 'm').exec(out) ?? [])[1] ?? null;
+  // S-01 (0472) · «la lectura no ve nada»: cada tabla da 0 filas o el permiso negado (la lectura ya no tiene select en ellas).
+  const NADA1 = /^(0|negado)$/, NADA3 = /^(0|negado):(0|negado):(0|negado)$/;
   const ver = [
     ['sin', (x) => x === '0:0:0:true', 'sin declarar quién pide: ninguna fila (papeles, op_private, la vista); op_tiene_privado sí responde'],
     ['u1', (x) => x === '1:0:0', 'la persona ve solo sus papeles (ni los de otra, ni por la vista)'],
@@ -646,7 +650,7 @@ rollback;
     ['t2eq', (x) => x === '2:2', 'S-02 · el equipo ve todo (ya pasó puede() en la app): los dos seguros y los dos mensajes (el sembrado y el que u1 escribió a su nombre)'],
     ['t2neg', (x) => x === '0:0:0', 'S-02 · un negocio no ve seguros ni mensajes entre vecinos'],
     ['t2exige', (x) => x === 'negado:negado:negado:paso:negado:negado:paso:negado:negado:negado:paso:negado:paso', 'S-02 · exigen quién pide: dm_leido y dm_iniciadas, la persona y solo lo suyo (sin declarar u otra persona, no); datos_vaciar_derivados, datos_purga_pendiente y caso_partes, solo el equipo o el sistema (sin declarar, la persona o un negocio, no)'],
-    ['t2lec', (x) => x === '0:0:0', 'S-02 · la lectura no ve seguros ni mensajes aunque declare al sistema'],
+    ['t2lec', (x) => NADA3.test(x), 'S-02 · la lectura no ve seguros ni mensajes aunque declare al sistema'],
     ['t3sin', (x) => x === '0:0:0', 'S-02 · sin declarar: ninguna tarjeta, ninguna cuenta de pagos ni de cobro'],
     ['t3u1', (x) => x === '1:0:1:0', 'S-02 · la persona ve su tarjeta (y ninguna otra) y su cuenta de pagos; ninguna cuenta de cobro de una silla ajena'],
     ['t3u2', (x) => x === '0:0:1', 'S-02 · la persona de la silla ve su cuenta de cobro; ninguna tarjeta ni cuenta de pagos de otra'],
@@ -656,7 +660,7 @@ rollback;
     ['t3fn', (x) => x === 'true:negado:false:visa:true', 'S-02 · tarjeta_viva: su dueña pregunta por su tarjeta (sí); otra persona por la de ella, negado (42501); por la suya con una tarjeta ajena, no; tarjeta_resumen solo la marca; silla_cuenta_cobro la cuenta con cobros activos'],
     ['t3eq', (x) => x === '1:1:1', 'S-02 · el equipo ve todo (ya pasó puede() en la app)'],
     ['t3exige', (x) => x === 'negado:paso:negado:paso', 'S-02 · driver_cobro_ahora: otra persona no, la persona sí; tarjetas_en_varias_cuentas: la persona no, el equipo sí'],
-    ['t3lec', (x) => x === '0:0:0', 'S-02 · la lectura no ve tarjetas ni cuentas aunque declare al sistema'],
+    ['t3lec', (x) => NADA3.test(x), 'S-02 · la lectura no ve tarjetas ni cuentas aunque declare al sistema'],
     ['t6sin', (x) => x === '0', 'S-02 (0471) · sin declarar (o sin firma): ningún cobro'],
     ['t6u1', (x) => x === '1:0:0', 'S-02 (0471) · la persona ve su cobro; el de otra persona, ni lo ve ni lo actualiza'],
     ['t6neg', (x) => x === '1:0', 'S-02 (0471) · el negocio ve el cobro que cobra; el de otro negocio, no'],
@@ -665,7 +669,7 @@ rollback;
     ['t6eq', (x) => x === '2', 'S-02 (0471) · el equipo ve los dos'],
     ['t6sis', (x) => x === '2', 'S-02 (0471) · el sistema ve los dos'],
     ['t6exige', (x) => x === 'negado:negado:paso:negado:negado:negado', 'S-02 (0471) · acceso_exigir_pago: sin declarar no, la persona de ese cobro sí, otra persona no; un cobro a nombre de otra no se crea (with check); refunds_al_banco del cobro de otra persona no; metricas_resumir solo el equipo o el sistema'],
-    ['t5lec', (x) => x === '0', 'S-02 (0471) · la lectura no ve ningún cobro'],
+    ['t5lec', (x) => NADA1.test(x), 'S-02 (0471) · la lectura no ve ningún cobro'],
     ['t4sin', (x) => x === '0:1', 'S-02 (0467) · sin declarar: ninguna cuenta de cobro de negocio; negocio_cuenta_cobro sí responde la cuenta y si cobra'],
     ['t4per', (x) => x === '0:0', 'S-02 (0467) · una persona no ve ni toca la cuenta de cobro de ningún negocio (update: 0 filas)'],
     ['t4neg', (x) => x === '1:0:0:1:negado', 'S-02 (0467) · el negocio ve y actualiza su cuenta de cobro; no ve ni toca la de otro negocio ni crea una a su nombre (with check)'],
@@ -682,8 +686,8 @@ rollback;
     ['t5eq', (x) => x === '1:1:1:true', 'S-02 (0470) · el equipo ve el hilo, la nota interna, el mensaje del equipo y los SMS'],
     ['t5foto', (x) => x === 'negado:paso', 'S-02 (0470) · chat_foto_negocio responde solo a la persona declarada (otra persona: 42501)'],
     ['t5sis', (x) => x === 'true:true:paso:negado', 'S-02 (0470) · el sistema ve los SMS y los mensajes del equipo y purga; la persona no llama a la purga (42501)'],
-    ['t4lec', (x) => x === '0', 'S-02 (0467) · la lectura no ve cuentas de cobro aunque declare al sistema'],
-    ['lec', (x) => x === '0:0:0', 'la lectura no ve nada aunque declare al sistema (ni por la vista driver_documents_now)'],
+    ['t4lec', (x) => NADA1.test(x), 'S-02 (0467) · la lectura no ve cuentas de cobro aunque declare al sistema'],
+    ['lec', (x) => NADA3.test(x), 'la lectura no ve nada aunque declare al sistema (ni por la vista driver_documents_now)'],
   ];
   if (r.status !== 0) { total++; console.log(`  ✗ base: la transacción de prueba no corrió (${r.status}): ${err.trim().slice(0, 300)}`); }
   for (const [k, ok, que] of ver) { total++; const x = v(k); const si = x !== null && ok(x); console.log(`  ${si ? '✓' : '✗'} base: ${que}${si ? '' : ` → ${k}: ${x ?? '(sin salida)'}`}`); if (si) bien++; }
