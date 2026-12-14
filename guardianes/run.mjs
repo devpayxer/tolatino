@@ -22,7 +22,7 @@ import { problemas as problemasPrivacidad, salidas as salidasPrivacidad, xcpriva
 import { filas as filasMapa, leer as leerMapa, problemas as problemasMapa, semilla as semillaMapa, SEMILLA as SEMILLA_MAPA } from "../scripts/datos/mapa.mjs";
 // 9e · Las páginas legales: el guardián lee docs/legal/ con el MISMO código que el indexador (forma, pares ES/EN, sha256).
 import { paginasLegales } from "../scripts/legal/indexar.mjs";
-// 14 dic (VELOCIDAD paso 3) · Los guardianes de guardianes/fragmentos/*.mjs ya no se importan a mano: los carga cargarFragmentos (después del objeto
+// 14 dic (VELOCIDAD paso 3) · Los guardianes de los .mjs de guardianes/fragmentos ya no se importan a mano: los carga cargarFragmentos (después del objeto
 // de guardianes) y los pone donde está el método lugarDeLosFragmentos.
 import { BORRADOR as BORRADOR_LEGAL, CLAVES as CLAVES_LEGALES } from "../scripts/legal/forma.mjs";
 // 23 nov · Los terceros que reciben datos: la lista cerrada (docs/legal/terceros.json) contra el código y los textos.
@@ -11565,6 +11565,20 @@ const guardianes = {
       if (PENDIENTES[f]) { if (malas.length) avisos.push(`[${G}] ${f}:${malas[0][1]} — pendiente: lista los archivos de git sin -z (${PENDIENTES[f]}); un nombre con acento no se ve`); else falla(G, f, 0, "ya lista con -z: quita la excepción de PENDIENTES"); continue; }
       for (const [, n] of malas) falla(G, f, n, "lista los archivos de git sin -z: un nombre con ñ, acento o comillas sale entre comillas y con escapes y desaparece de la lista (usa -z y separa por \\0)");
     }
+  },
+
+  /* 14 dic · Un comentario de línea de los guardianes no abre un bloque. sinComent quita primero los bloques «barra-asterisco … asterisco-barra»: una
+     ruta con comodín en un comentario de línea (p. ej. «fragmentos» seguido de barra, asterisco y «.mjs») abre un bloque que se come el código
+     hasta el siguiente cierre, y el guardián que lee ese archivo deja de ver esas líneas (cazado en el CI del paso 3: gitListaConZ dejó de ver la
+     lista de archivos de run.mjs). Mira run.mjs y los fragmentos; una comilla justo después no cuenta (sinComent ya la deja pasar). Al revés:
+     pruebas/alreves/alrevesComentarioSinBloque.cjs. */
+  comentarioSinBloque() {
+    const G = "comentarioSinBloque";
+    const fs = ["guardianes/run.mjs", ...readdirSync("guardianes/fragmentos").filter((f) => f.endsWith(".mjs")).map((f) => `guardianes/fragmentos/${f}`)];
+    for (const f of fs) readFileSync(f, "utf8").split("\n").forEach((l, i) => {
+      const c = l.match(/^\s*\/\/(.*)$/);
+      if (c && /\/\*(?![\x22\x27`])/.test(c[1]) && !/\/\*(?![\x22\x27`])[\s\S]*\*\//.test(c[1])) falla(G, f, i + 1, "un comentario de línea con barra y asterisco abre un bloque para sinComent y esconde el código que sigue: escríbelo sin esa pareja (p. ej. «los .mjs de la carpeta»)");
+    });
   },
 
   /* 9b-3 · Ningún tope por minuto (o por segundo) ni corta-circuito en la memoria de un proceso de la app (LAUNCH L685, L699, L1235, L1302): con
@@ -27512,10 +27526,10 @@ const guardianes = {
     }
     // 2 y 3 · La CSP.
     const CSPTS = "apps/web/lib/csp.ts", MW = "apps/web/middleware.ts";
-    // Sin los comentarios que empiezan una línea (sinComent() se come «https://*.stripe.com» como si «/*» abriera un comentario).
+    // Sin los comentarios que empiezan una línea (sinComent() se come el comodín de stripe.com tras «https:» como si la barra y el asterisco abrieran un comentario).
     const quitar = (f) => readFileSync(f, "utf8").replace(/^\s*\/\*[\s\S]*?\*\//gm, (x) => x.replace(/[^\n]/g, " ")).replace(/^\s*\/\/.*$/gm, "");
     for (const f of archivos.filter((x) => EN_PROD(x) && /\.(tsx?|mjs|cjs|conf|ya?ml|sh)$/.test(x))) {
-      // Sin los comentarios que empiezan una línea (sinComent() se come «https://*.stripe.com» como si «/*» abriera un comentario).
+      // Sin los comentarios que empiezan una línea (sinComent() se come el comodín de stripe.com tras «https:» como si la barra y el asterisco abrieran un comentario).
       const t = quitar(f);
       const sinPuerta = t.replace(/\$\{sandbox \? `[^`]*` : ""\}/g, f === CSPTS ? " " : " «el-host-del-sandbox-fuera-de-lib/csp.ts» ");
       for (const m of sinPuerta.matchAll(/img-src([^;"`\n]*)/g)) {
