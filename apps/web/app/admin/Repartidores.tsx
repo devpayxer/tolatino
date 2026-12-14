@@ -41,8 +41,6 @@ export function Repartidores({ tab, f, lista, incid, todas, puede, tarifas = fal
       ...(tarifas ? [{ l: E2("Tarifas", "Rates"), on: false, onClick: () => router.push(`${path}/tarifas`) }, { l: E2("Lo que no se manda", "What can't be sent"), on: false, onClick: () => router.push(`${path}/prohibidos`) }, { l: "DoorDash", on: false, onClick: () => router.push(`${path}/doordash`) }] : []),
       // 9w-9b · Papeles por revisar (Colas › Repartidores) y los pagos y costos del dinero de los repartidores.
       { l: E2("Papeles", "Documents"), on: false, onClick: () => router.push("/admin/colas/repartidores") },
-      // 9al-13 · Las constancias RAMP (alcohol) por revisar y las aprobadas.
-      { l: E2("Constancias RAMP", "RAMP certificates"), on: false, onClick: () => router.push("/admin/colas/ramp") },
       ...(pagos ? [{ l: E2("Pagos y costos", "Payouts and costs"), on: false, onClick: () => router.push(`${path}/pagos`) }] : [])] },
   ];
   if (tab === "lista" && lista) {

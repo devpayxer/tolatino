@@ -16,14 +16,5 @@
         ]
       }
     ]
-  },
-  "enabledPlugins": {
-    "small-business@knowledge-work-plugins": false,
-    "marketing@knowledge-work-plugins": false,
-    "legal@knowledge-work-plugins": false,
-    "customer-support@knowledge-work-plugins": false,
-    "productivity@knowledge-work-plugins": false,
-    "design@knowledge-work-plugins": false,
-    "engineering@knowledge-work-plugins": false
   }
 }

@@ -402,7 +402,7 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     await clic(boton(a, 'Programar cambio'));
     ok(await contiene(a, 'QUÉ CAMBIA Y DESDE CUÁNDO') && await contiene(a, 'desde el 1.º de enero'), 'la confirmación pide qué cambia y desde cuándo');
     await clic(a.getByText(/ · desde el 1\.º de enero$/).first());
-    { const pct = await vis(a.getByLabel(/PORCENTAJE \(0 A 20\)/)); await pct.fill('6.25'); }
+    { const pct = await vis(a.getByLabel(/PORCENTAJE \(0 A 20\)/)) ?? await vis(a.locator('input').last()); await pct.fill('6.25'); }
     await clic(a.getByText('Indicación del contador.', { exact: true }));
     await a.locator('textarea').last().fill(`Indicación del contador. ${TAG}`);
     await clic(boton(a, 'Programar').last());

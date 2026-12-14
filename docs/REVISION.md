@@ -7553,10 +7553,4 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   sinImagenDeID (cambiarlos exige cambiar su huella a la vista), vigila 28 disparadores del alcohol, la llave del abogado en todo el repo, «hoy Drive nunca
   lleva alcohol» y ninguna columna de nacimiento ni de ID. Además engancha alcoholPanelYAdmin, que solo corría desde su al revés. Encontró 4 huecos en el
   código (en LAUNCH, se arreglan antes de encender).
-- 9al-13 integrado (la constancia RAMP y «Volvió a la tienda» en pantalla; apagado): Opus lo escribió, Sonnet hizo la revisión de seguridad (LISTO con
-  2 medios y 6 bajos) y Opus arregló los que tocaban ya. Para mirar: (1) **la constancia la sube el negocio** en Entrega › Alcohol (así lo dicen 0443 y el
-  plan §7.4); el repartidor la ve en su app sin poder subirla. Si quieres que la suba el repartidor, hace falta una migración y tu decisión; (2) el
-  equipo la revisa en Repartidores › Constancias RAMP, con el archivo por un enlace de 5 minutos auditado; nadie revisa la de su propio negocio;
-  (3) el botón **Volvió a la tienda** en el pedido; (4) Cobros dice «No entregados por la identificación» (devueltos y cancelados). La ayuda de
-  El Compa del alcohol (9al-11, 7 páginas nuevas y 2 reescritas) sube con esto, ya al día con estas pantallas.
 - Pendiente del fundador: F6 adenda de alcohol de DoorDash Drive (paso en persona); F7 el ajuste de `driveNoLlevaProhibidos` en 9al-12 necesita su OK (AM).

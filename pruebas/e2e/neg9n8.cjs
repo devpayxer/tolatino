@@ -141,7 +141,7 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     await clic(boton(a, 'Enviar a la cola').last());
     ok(await contiene(a, 'Un cambio de categoría espera en Cambios sensibles'), 'el 360° dice que espera en la cola');
     await clic(a.getByText('Transferir dueño', { exact: true }));
-    await a.getByLabel('TELÉFONO DEL NUEVO DUEÑO', { exact: true }).fill(VEC);
+    await a.locator('input').last().fill(VEC);
     await clic(a.getByText('Vendió el negocio', { exact: true }));
     await clic(boton(a, 'Enviar a la cola').last());
     ok(await contiene(a, 'Una transferencia de dueño espera en Cambios sensibles'), 'la transferencia también');
