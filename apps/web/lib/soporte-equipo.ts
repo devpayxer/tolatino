@@ -386,7 +386,8 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
   if (!fila || !fila.rf) {
     if (!fila && !(cents > 0)) return no("Escribe el monto en dólares.");
     const previa = fila;
-    const ins = await txAcceso({ equipo: s.id }, async (c): Promise<string | { id: string; pid: string; amount: number; rf: string }> => {
+    const ins = await tx(async (c): Promise<string | { id: string; pid: string; amount: number; rf: string }> => {
+      if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { equipo: s.id }); // Seguridad · S-02 (0470 y 0471)
       const k = await abrir(c, s, numero);
       if (typeof k === "string") return k;
       if (await esSuPersona(c, s.id, k.user_id)) return E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.");

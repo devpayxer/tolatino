@@ -8,7 +8,6 @@ import { hrefAyuda } from "./ayuda-cita";
 import { db, tx } from "./db";
 import { CON_OPERACION, TEMAS, TEMAS_NEGOCIO, TEMAS_VECINO, horarioEquipo, type EstadoVecino, type Tema } from "./soporte-comun";
 import { usd } from "./dinero-comun";
-import { qAcceso } from "@/lib/acceso-db";
 
 /* 7b · Soporte del lado de la persona (fase7-compa.md §4 7b; diseño «To'Latino Soporte.dc.html», APP-SOPORTE). Un caso es de quien lo abrió;
    uno abierto desde el panel de un negocio lo ve también el dueño de ese negocio (y nadie más del negocio). TODO lo que llega aquí trae el
