@@ -6,6 +6,7 @@ import { comision, type Suelta } from "./cobros";
 import { valores } from "./config";
 import { dispositivo } from "./cuenta";
 import { db, tx } from "./db";
+import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { ENTORNO } from "./entorno";
 import { bi, diaCorto, dinero, sumarDias, valeL, type Bi } from "./evt-comun";
 import { pasarela } from "./pagos/pasarela";
@@ -158,16 +159,24 @@ export async function ventaFicha(fecha: string, es: boolean): Promise<VentaFicha
 
 /* Entradas de una persona para una fecha: boletos vivos (por cuenta, dispositivo o la misma tarjeta guardada) + apartados vivos. */
 /* 9k · `huella`: la misma tarjeta FÍSICA en otra cuenta (card.fingerprint; un pm_… es de una sola cuenta) también cuenta para el máximo (L760). */
+/* Seguridad · S-02 · Las órdenes de esta fecha pagadas con esta tarjeta (pm) o con la misma tarjeta física (huella) en OTRA cuenta: los cobros tienen RLS y la
+   persona solo ve los suyos, así que esto se lee como el sistema (solo los números de operación; nada de la tarjeta sale de aquí). Sin declararlo, la misma
+   tarjeta en otra cuenta dejaría de contar para el máximo. */
+async function ordenesPorTarjeta(fecha: string, pm: string | null, huella: string | null): Promise<string[]> {
+  if (!pm && !huella) return [];
+  return (await qAcceso<{ id: string }>({ sistema: "boletos-tope" }, `select distinct t.operation_id::text as id from tickets t join payments p on p.operation_id = t.operation_id
+     where t.event_date_id = $1::bigint and t.kind = 'paid' and (($2::text is not null and p.payment_method = $2) or ($3::text is not null and p.card_fingerprint = $3))`, [fecha, pm, huella])).rows.map((r) => r.id);
+}
 export async function entradasDe(q: Q, fecha: string, userId: string, dev: string | null, pm: string | null, sinApartado: string | null, huella: string | null = null): Promise<number> {
+  const porTarjeta = await ordenesPorTarjeta(fecha, pm, huella);
   return (await q.query<{ n: number }>(
     `select (coalesce((select sum(t.admits) from tickets t join operations o on o.id = t.operation_id left join ticket_holds h on h.operation_id = o.id
                         where t.event_date_id = $1::bigint and t.status in ('valid', 'used') and t.kind = 'paid'
                           and (o.user_id = $2 or ($3::uuid is not null and h.device = $3::uuid)
-                               or ($4::text is not null and exists (select 1 from payments p where p.operation_id = o.id and p.payment_method = $4))
-                               or ($6::text is not null and exists (select 1 from payments p where p.operation_id = o.id and p.card_fingerprint = $6)))), 0)
+                               or o.id = any($4::bigint[]))), 0)
            + coalesce((select sum(admits_n) from ticket_holds where event_date_id = $1::bigint and status = 'held' and expires_at > now()
                          and (user_id = $2 or ($3::uuid is not null and device = $3::uuid)) and ($5::uuid is null or id <> $5::uuid)), 0))::int as n`,
-    [fecha, userId, dev, pm, sinApartado, huella])).rows[0]?.n ?? 0;
+    [fecha, userId, dev, porTarjeta, sinApartado])).rows[0]?.n ?? 0;
 }
 
 /* ── Apartar (al tocar «Continuar»): todo o nada, dentro de una transacción ── */
@@ -416,6 +425,7 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
   let pi: string | null = null, convertido = false, suelta: import("./cobros").ContextoSuelta | null = null;
   try {
     await c.query("begin");
+    await ponerAcceso(c, { usuario: userId });
     // Candado del apartado: dos toques (o dos pestañas) = una sola orden. No bloquea la fila: la autorización se anota aparte.
     await c.query(`select pg_advisory_xact_lock(hashtext('bol:' || $1))`, [holdId]);
     type H = { id: string; st: string; fid: string; eid: string; lines: Linea[]; code: string | null; sub: number; desc: number; total: number; vivo: boolean; num: string | null; admits: number; city: string; intento: number; wl: string | null };
@@ -526,10 +536,10 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
     const cap = await pasarela.capturarPlataforma(pi, h.total);
     if (!cap.ok) {
       // 26 nov · Si al soltar Stripe la encuentra cobrada (la captura sí salió), «No se cobró nada» sería falso: el equipo de dinero tiene su alerta.
-      if ((await anularPorCobro(op, pi, cap.codigo ?? "error")) === "cobrada") return { ok: false, msg: { es: "No se pudo completar la compra: el equipo de To'Latino revisa el cobro en tu tarjeta.", en: "The purchase could not be completed: the To'Latino team reviews the charge on your card." }, tarjeta: true };
+      if ((await anularPorCobro(op, pi, cap.codigo ?? "error", { usuario: userId })) === "cobrada") return { ok: false, msg: { es: "No se pudo completar la compra: el equipo de To'Latino revisa el cobro en tu tarjeta.", en: "The purchase could not be completed: the To'Latino team reviews the charge on your card." }, tarjeta: true };
       return { ok: false, msg: { es: "Tu banco no completó el cobro. No se cobró nada.", en: "Your bank did not complete the charge. Nothing was charged." }, tarjeta: true };
     }
-    await marcarCobrado(op, cap.cobrado, h.total);
+    await marcarCobrado(op, cap.cobrado, h.total, { usuario: userId });
     await despuesDeVender(op).catch(() => undefined);
     return { ok: true, numero };
   } catch (e) {
@@ -552,8 +562,8 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
    una respuesta perdida). Se anota eso, como cobros › cobrarOperacion, y la comisión nunca pasa de lo cobrado (la liquidación del organizador sale de
    payments: evt_liq_calc; las devoluciones, del tope refunds_tope). Sin cobrado, lo pedido (el total de la orden). Guardián liberarMira.
    25 nov (revisión de 621f214) · pedido: lo que se pidió capturar; si Stripe capturó otro monto, el equipo de dinero lo sabe (dinero-alertas › alertarOtroMonto). */
-async function marcarCobrado(op: string, cobrado: number | undefined, pedido: number) {
-  const pid = await tx(async (c) => {
+async function marcarCobrado(op: string, cobrado: number | undefined, pedido: number, quien: Acceso) {
+  const pid = await txAcceso(quien, async (c) => {
     const u = await c.query<{ id: string }>(`update payments set status = 'captured', amount_cents = coalesce($2::int, amount_cents), fee_cents = least(fee_cents, coalesce($2::int, amount_cents)), captured_at = now(), failure_code = null, updated_at = now()
                               where operation_id = $1::bigint and kind = 'full' and status = 'held' returning id::text`, [op, cobrado ?? null]);
     if (!u.rowCount) return null;
@@ -567,7 +577,7 @@ async function marcarCobrado(op: string, cobrado: number | undefined, pedido: nu
    26 nov (LAUNCH «el dinero dice lo que pasó» (1)) · El cobro se marca soltado SOLO si Stripe lo soltó (antes se marcaba 'released' y después se soltaba
    tirando el resultado): por cobros › soltarSuelta con su fila. La que Stripe ya había cobrado queda 'captured' con lo que capturó y alerta; la que no se
    suelta sigue 'held' y repararBoletos la vuelve a soltar, ya no en silencio (al tope alerta; la alerta se cierra sola cuando se suelta). Dice lo que pasó. */
-async function anularPorCobro(op: string, pi: string, codigo: string): Promise<Suelta["e"]> {
+async function anularPorCobro(op: string, pi: string, codigo: string, quien: Acceso): Promise<Suelta["e"]> {
   await tx(async (c) => {
     const o = (await c.query<{ st: string }>(`select status as st from operations where id = $1::bigint and kind = 'tickets' for update`, [op])).rows[0];
     if (!o || o.st !== "confirmed") return;
@@ -584,12 +594,12 @@ async function anularPorCobro(op: string, pi: string, codigo: string): Promise<S
     await c.query(`insert into operation_events (operation_id, kind, actor) values ($1::bigint, 'payment_failed', 'system')`, [op]);
   });
   (await import("./pases/pronto")).pasesPronto();
-  const p = (await db().query<{ id: string; amt: number; uid: string; biz: string; city: string; num: string }>(
+  const p = (await qAcceso<{ id: string; amt: number; uid: string; biz: string; city: string; num: string }>(quien, 
     `select p.id::text, p.amount_cents as amt, p.user_id::text as uid, p.business_id as biz, p.city_id as city, o.number as num from payments p join operations o on o.id = p.operation_id
       where p.operation_id = $1::bigint and p.kind = 'full' and p.stripe_payment_intent = $2 order by p.id desc limit 1`, [op, pi])).rows[0];
   const s = await (await import("./cobros")).soltarSuelta(pi, { que: { es: `Boletos ${p?.num ?? op} (la captura no se completó: ${codigo.slice(0, 60)}; la orden se anuló)`, en: `Tickets ${p?.num ?? op} (the capture did not complete: ${codigo.slice(0, 60)}; the order was voided)` },
     monto: p?.amt ?? 0, persona: p?.uid ?? null, negocio: p?.biz ?? null, ciudad: p?.city ?? null, pago: p?.id ?? null, luego: "sigue" });
-  if (s.e === "liberada") await tx(async (c) => {
+  if (s.e === "liberada") await txAcceso(quien, async (c) => {
     await c.query(`update payments set status = 'released', released_at = now(), failure_code = $2, updated_at = now() where operation_id = $1::bigint and kind = 'full' and status = 'held'`, [op, codigo.slice(0, 60)]);
     await c.query(`update operations set pay_status = 'released' where id = $1::bigint and pay_status = 'held'`, [op]);
   });
@@ -598,15 +608,16 @@ async function anularPorCobro(op: string, pi: string, codigo: string): Promise<S
 }
 /* Lo que quedó a medias (la app se cortó entre la orden y la captura): capturar o anular. Lo corre el barrido. */
 export async function repararBoletos(): Promise<number> {
-  const L = (await db().query<{ op: string; pi: string; total: number; ok: boolean }>(
+  const L = (await qAcceso<{ op: string; pi: string; total: number; ok: boolean }>({ sistema: "reparar-boletos" }, 
     `select p.operation_id::text as op, p.stripe_payment_intent as pi, p.amount_cents as total, o.status = 'confirmed' as ok
        from payments p join operations o on o.id = p.operation_id
       where p.transfer_group is not null and p.status = 'held' and o.kind = 'tickets' and p.held_at < now() - interval '2 minutes' order by p.held_at, p.id limit 50`)).rows;
   // 9t9 · Cada orden por su cuenta (lib/barrido-uno.ts), lo más viejo primero: una que falla no deja a las demás sin capturar o anular.
   await (await import("./barrido-uno")).cadaUno("boletosReparar", L, (x) => `op ${x.op}`, async (x) => {
-    if (!x.ok) { await anularPorCobro(x.op, x.pi, "orden_cancelada"); return; }
+    if (!x.ok) { await anularPorCobro(x.op, x.pi, "orden_cancelada", { sistema: "reparar-boletos" }); return; }
     const r = await pasarela.capturarPlataforma(x.pi, x.total);
-    if (r.ok) { await marcarCobrado(x.op, r.cobrado, x.total); await despuesDeVender(x.op).catch(() => undefined); } else await anularPorCobro(x.op, x.pi, r.codigo ?? "error");
+    if (r.ok) { await marcarCobrado(x.op, r.cobrado, x.total, { sistema: "reparar-boletos" }); await despuesDeVender(x.op).catch(() => undefined); } else await anularPorCobro(x.op, x.pi, r.codigo ?? "error", { sistema: "reparar-boletos" });
+
   });
   return L.length;
 }
@@ -682,8 +693,8 @@ export type OrdenVista = {
 };
 export async function ordenBoletos(userId: string, numero: string, es: boolean): Promise<OrdenVista | null> {
   if (!NUM_B.test(String(numero))) return null;
-  const o = (await db().query<{ id: string; st: string; pay: string | null; at: string; sub: number; desc: number; total: number; fid: string; l: { name: Bi; qty: number; unit: number }[];
-    brand: string | null; l4: string | null; dev: number }>(
+  const o = (await qAcceso<{ id: string; st: string; pay: string | null; at: string; sub: number; desc: number; total: number; fid: string; l: { name: Bi; qty: number; unit: number }[];
+    brand: string | null; l4: string | null; dev: number }>({ usuario: userId }, 
     `select o.id::text, o.status as st, o.pay_status as pay, to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, o.subtotal_cents as sub, o.discount_cents as desc, o.total_cents as total,
             o.details->>'event_date_id' as fid, (select coalesce(json_agg(json_build_object('name', l.name, 'qty', l.qty, 'unit', l.unit_price_cents) order by l.id), '[]') from operation_lines l where l.operation_id = o.id) as l,
             p.card_brand as brand, p.card_last4 as l4, coalesce(p.refunded_cents, 0) as dev
@@ -695,7 +706,7 @@ export async function ordenBoletos(userId: string, numero: string, es: boolean):
     db().query<FilaB>(`${SEL_B} where t.operation_id = $1::bigint and t.holder_user_id = $2 order by t.table_id nulls first, t.id`, [o.id, userId]),
     ventanas(o.fid),
     // 9v · Una fallida que el equipo resolvió a mano (el dinero salió por fuera) cuenta como hecha; una que se volvió a hacer (retry_of) ya la cuenta la nueva.
-    db().query<{ monto: number; estado: string; por: string; at: string }>(`select r.amount_cents as monto, case when r.status = 'failed' and r.manual_at is not null then 'done' else r.status end as estado, r.initiated_by as por, to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
+    qAcceso<{ monto: number; estado: string; por: string; at: string }>({ usuario: userId }, `select r.amount_cents as monto, case when r.status = 'failed' and r.manual_at is not null then 'done' else r.status end as estado, r.initiated_by as por, to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
                                                                              from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint
                                                                               and not (r.status = 'failed' and exists (select 1 from refunds y where y.retry_of = r.id)) order by r.id`, [o.id]),
     db().query<{ n: string }>(`select number as n from help_requests where operation_id = $1::bigint and user_id = $2`, [o.id, userId]),
@@ -804,7 +815,7 @@ export async function ventasPanel(negocio: string, eventoId: string, fechaVer: s
       `select /* pantalla */ et.zone as n, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Vecino') as quien, o.number as num
          from tickets t join event_tables et on et.id = t.table_id join operations o on o.id = t.operation_id join users u on u.id = o.user_id
         where t.event_id = $1::bigint and t.status in ('valid', 'used') and ($2::bigint is null or t.event_date_id = $2::bigint) order by t.id limit 60`, [eventoId, f]),
-    db().query<{ vendidos: number; capacidad: number; mesas: number; mesascap: number; ordenes: number; bruto: number; comision: number; descuentos: number; extras: number; depositos: number }>(
+    qAcceso<{ vendidos: number; capacidad: number; mesas: number; mesascap: number; ordenes: number; bruto: number; comision: number; descuentos: number; extras: number; depositos: number }>({ negocio }, 
       `select (select count(*)::int from tickets where event_id = $1::bigint and ticket_type_id is not null and status in ('valid', 'used') and kind = 'paid' and ($3::bigint is null or event_date_id = $3::bigint)) as vendidos,
               (select coalesce(sum(s.quantity), 0)::int from ticket_stock s join ticket_types t on t.id = s.ticket_type_id where t.event_id = $1::bigint and not t.off and ($3::bigint is null or s.event_date_id = $3::bigint)) as capacidad,
               (select count(*)::int from tickets where event_id = $1::bigint and table_id is not null and status in ('valid', 'used') and ($3::bigint is null or event_date_id = $3::bigint)) as mesas,
@@ -818,7 +829,7 @@ export async function ventasPanel(negocio: string, eventoId: string, fechaVer: s
               (select coalesce(sum(price_cents), 0)::int from tickets where event_id = $1::bigint and table_id is not null and status in ('valid', 'used') and ($3::bigint is null or event_date_id = $3::bigint)) as depositos
          from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded')
         where o.kind = 'tickets' and o.business_id = $2 and o.status = 'confirmed' and (o.details->>'event_id')::bigint = $1::bigint and ($3::bigint is null or (o.details->>'event_date_id')::bigint = $3::bigint)`, [eventoId, negocio, f]),
-    db().query<{ quien: string; num: string; boletos: number; mesa: boolean; extras: boolean; at: string; vivos: number; devuelto: number }>(
+    qAcceso<{ quien: string; num: string; boletos: number; mesa: boolean; extras: boolean; at: string; vivos: number; devuelto: number }>({ negocio }, 
       `select /* pantalla */ coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Vecino') as quien, o.number as num,
               (select count(*)::int from tickets t where t.operation_id = o.id and t.ticket_type_id is not null and t.status <> 'replaced') as boletos,
               (select count(*)::int from tickets t where t.operation_id = o.id and t.status = 'valid') as vivos,

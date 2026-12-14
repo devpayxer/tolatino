@@ -3,6 +3,7 @@ import { cfgSql, valor } from "./config";
 import { horasTxt } from "./plazo-txt";
 import { COLA_AYUDA_SQL } from "./colas";
 import { db, tx, type AlGuardar } from "./db";
+import { ponerAcceso, qAcceso, type Acceso } from "./acceso-db";
 import { devolverOperacion } from "./cobros";
 import { escalarVencidas } from "./ayuda";
 import { esEstafa, pausarPorAyuda } from "./ayuda-estafa";
@@ -102,10 +103,10 @@ const fila = (x: Omit<AyudaCita, "wants"> & { wants: string }): AyudaCita => ({ 
 
 /* Lo que se puede devolver a la tarjeta: el depósito cobrado en la app, menos lo ya devuelto. */
 const KINDS_AYUDA = ["deposit", "estimate", "extra", "visit", "full", "balance"];
-async function depositoDe(opId: string) {
+async function depositoDe(opId: string, quien: Acceso) {
   // 9k (L448) · Lo cobrado en la app de TODOS sus cobros (Belleza: el depósito; Auto y Hogar: también estimado, «algo más» y visita): la tarjeta es la del
   // cobro con más saldo; lo devolvible, la suma (devolverOperacion lo reparte entre los cobros).
-  return (await db().query<{ id: string; amount: number; refunded: number; status: string; brand: string | null; l4: string | null }>(
+  return (await qAcceso<{ id: string; amount: number; refunded: number; status: string; brand: string | null; l4: string | null }>(quien, 
     `with p as (select id, amount_cents, refunded_cents + coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = payments.id and r.status = 'pending'), 0)::int as refunded_cents,
                        status, card_brand, card_last4 from payments where operation_id = $1::bigint and kind = any($2::text[]))
      select (select id::text from p order by (status in ('captured', 'partially_refunded')) desc, amount_cents - refunded_cents desc, id desc limit 1) as id,
@@ -138,7 +139,7 @@ export async function ayudaDeCita(userId: string, numero: string): Promise<CitaA
   const a = (await db().query<Parameters<typeof fila>[0]>(`select ${COLS} from help_requests h where h.operation_id = $1::bigint and h.user_id = $2`, [o.id, userId])).rows[0];
   const rubro = rubroDe(o.cat, numero);
   // 4if · Iglesias, Bienes Raíces y Autos: nada se cobró en la app (no se busca un pago que devolver).
-  const p = SIN_DINERO.has(rubro) ? null : await depositoDe(o.id), hecho = o.status === "done";
+  const p = SIN_DINERO.has(rubro) ? null : await depositoDe(o.id, { usuario: userId }), hecho = o.status === "done";
   const conDep = !!p && p.status !== "failed";
   // Terminada: hasta 7 días. Sin darse: solo si hubo depósito (para reclamarlo), también hasta 7 días.
   const motivo = !o.reciente ? "tarde" : hecho ? null : ["cancelled", "expired", "declined", "noshow"].includes(o.status) && conDep ? null : "aun";
@@ -173,6 +174,7 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
   if (conFoto(reason, rubro) && !fotos.length) return no(rubro === "noche" ? "Agrega la foto del recibo o de la pantalla con el cover publicado." : "Agrega una foto.", rubro === "noche" ? "Add a photo of the receipt or of the screen with the posted cover." : "Add a photo.");
   let pausado: string | null = null, hnum = "";
   const r = await tx(async (c): Promise<ResC> => {
+    await ponerAcceso(c, { usuario: userId });
     const o = (await c.query<{ id: string; business_id: string; city_id: string; status: string; ok: boolean; dep: boolean }>(
       `select o.id::text, o.business_id, o.city_id, case when ${BOL_PAGADA} then 'done' when o.kind = 'tickets' then 'aun' when ${VIS_PASO} then 'done' when o.status_detail = 'noshow' then 'noshow' when o.status_detail = 'hired' and o.details->>'rubro' = 'pro' then 'done'
                    when o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail in ('started', 'cancel_req') then 'done' else o.status end as status,
@@ -278,7 +280,7 @@ export async function citaAyudaCliente(userId: string, numero: string, accion: A
       return r.rowCount ? { ok: true, mensaje: fuera ? { es: `Listo. ${money(h.offer!)} te lo devuelve el negocio directamente; cuando lo tengas, confirma «Me lo devolvieron».`, en: `Done. The business refunds you ${money(h.offer!)} directly; once you have it, confirm «They refunded me».` } : undefined } : cambio();
     }
     let devuelto = 0;
-    const p = SIN_DINERO.has(rubroDe(h.cat, numero)) ? null : await depositoDe(h.op), maxi = devolvible(p);
+    const p = SIN_DINERO.has(rubroDe(h.cat, numero)) ? null : await depositoDe(h.op, { usuario: userId }), maxi = devolvible(p);
     if (h.offer && h.offer > 0 && p && maxi > 0) {
       const n = Math.min(h.offer, maxi);
       const d = await devolverOperacion({ opId: h.op, centavos: n, kinds: KINDS_AYUDA, por: "business", actorId: h.reply_by, motivo: "Ayuda con la cita: propuesta aceptada", idem: `ayc-${h.id}` });
@@ -311,7 +313,7 @@ export async function ayudaCitaPanel(negocio: string, numero: string): Promise<A
     `select ${COLS}, h.operation_id::text as op, b.category_id as cat from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id
       where o.number = $1 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') and h.business_id = $2`, [numero, negocio])).rows[0];
   if (!r) return null;
-  const p = SIN_DINERO.has(rubroDe(r.cat, numero)) ? null : await depositoDe(r.op);
+  const p = SIN_DINERO.has(rubroDe(r.cat, numero)) ? null : await depositoDe(r.op, { negocio });
   return { ...fila(r), devolvible: devolvible(p), tarjeta: tarjetaL(p) };
 }
 /* Responder: ok (acepta lo que pide; si pide que le devuelvan y pagó el depósito en la app, se devuelve ya),
@@ -335,7 +337,7 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
   if (!h || h.status !== "open") return no("Esta solicitud ya cambió (pasó a To'Latino o ya respondiste).", "This request already changed (it went to To'Latino or you already replied).");
   // 4if · Sin dinero en la app: nada vuelve a una tarjeta; si acepta devolver, lo devuelve fuera de la app y la persona lo confirma.
   const sinDinero = SIN_DINERO.has(rubroDe(h.cat, numero));
-  const p = SIN_DINERO.has(rubroDe(h.cat, numero)) ? null : await depositoDe(h.op), maxi = devolvible(p);
+  const p = SIN_DINERO.has(rubroDe(h.cat, numero)) ? null : await depositoDe(h.op, { negocio }), maxi = devolvible(p);
   let offer: number | null = null, devolver = 0;
   if (dec === "alt") {
     if (!pedido || pedido <= 0) return no("Escribe cuánto le propones devolver.", "Write how much you propose to refund.");
@@ -360,8 +362,10 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
   const cobros = await import("./cobros");
   class NoCabe extends Error { constructor(readonly m: Bi) { super("no_cabe"); } }
   const u = await tx(async (c): Promise<{ ids: string[] } | null> => {
+    await ponerAcceso(c, { negocio });
     const u = await c.query(
-      `update help_requests set status = 'answered', decision = $3, offer_cents = $4, reply = $5, reply_at = now(), reply_by = $6, outside_refund = $7, updated_at = now()
+      `update help_requests set status = 'answered'
+, decision = $3, offer_cents = $4, reply = $5, reply_at = now(), reply_by = $6, outside_refund = $7, updated_at = now()
         where id = $1::bigint and business_id = $2 and status = 'open'`, [h.id, negocio, dec, offer, t, actorId, fuera]);
     if (!u.rowCount) return null;
     let ids: string[] = [];
@@ -388,7 +392,7 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
     else if (!d.ok) rechazo = d.msg;
   }
   if (devuelve && (camino || rechazo)) {
-    const L = (await db().query<{ salio: number; va: number }>(
+    const L = (await qAcceso<{ salio: number; va: number }>({ negocio }, 
       `select coalesce(sum(r.amount_cents) filter (where r.status = 'done' or r.manual_at is not null), 0)::int as salio,
               coalesce(sum(r.amount_cents) filter (where r.status = 'pending' and r.manual_at is null), 0)::int as va
          from refunds r join payments p on p.id = r.payment_id
