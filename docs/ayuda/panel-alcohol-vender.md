@@ -25,7 +25,7 @@ pedidos con alcohol. Teléfono y escritorio. Comida y Mercados. Versión: 14 dic
   la puerta**: se entrega en la mano a una persona de 21 o más con su identificación.
 - **Cobro a tu nombre.** Un pedido con alcohol se cobra completo a nombre de tu negocio, con tu licencia. To'Latino es la plataforma:
   no vende ni distribuye alcohol.
-- **Cobros › pedidos con alcohol (30 días).** **Pedidos**, **Cobrado a tu nombre** y **Cancelados sin ID en regla**. Si no se entrega por la
+- **Cobros › pedidos con alcohol (30 días).** **Pedidos**, **Cobrado a tu nombre** y **No entregados por la identificación** (devueltos y cancelados). Si no se entrega por la
   identificación, la bebida vuelve cerrada a tu estante.
 - **Pausas de To'Latino.** El equipo puede pausar todo tu alcohol o un artículo (por ejemplo, queja de un cliente, revisión de la licencia,
   pedido del PLCB, el contenido no coincide con la etiqueta o producto retirado). Ves un aviso rojo con el motivo; no se muestra ni se vende
@@ -81,7 +81,7 @@ pedidos con alcohol. Teléfono y escritorio. Comida y Mercados. Versión: 14 dic
   door**: it is handed in person to someone aged 21 or older with their ID.
 - **Charged in your name.** An alcohol order is charged in full in your business's name, under your license. To'Latino is the platform: it
   does not sell or distribute alcohol.
-- **Charges › alcohol orders (30 days).** **Orders**, **Charged in your name** and **Cancelled without a passing ID**. If it is not handed over
+- **Charges › alcohol orders (30 days).** **Orders**, **Charged in your name** and **Not handed over (ID check)** (returned and cancelled). If it is not handed over
   for lack of ID, the drink returns sealed to your shelf.
 - **To'Latino pauses.** The team can pause all your alcohol or one item (for example customer complaint, license under review, PLCB request,
   content does not match the label or recalled product). You see a red notice with the reason; it is not shown or sold until resumed.

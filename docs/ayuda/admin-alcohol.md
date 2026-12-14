@@ -69,8 +69,9 @@ motivo. El equipo no vende nada: **verifica licencias, fija reglas, pausa y revi
   pueden escribir, cambiar ni borrar**. Mientras el candado esté puesto, encender un interruptor no vende nada en producción: el motivo que
   ve el cliente es «La venta de alcohol todavía no está disponible».
 - **Quién puede llevar:** la base solo acepta al repartidor **del propio negocio** con una constancia RAMP aprobada y vigente. DoorDash
-  Drive, Uber, el repartidor independiente, Mandao y Envíos no llevan alcohol. Hoy el Super Admin no tiene pantalla para aprobar
-  constancias RAMP; sin una aprobada, el pedido con alcohol es solo para recoger.
+  Drive, Uber, el repartidor independiente, Mandao y Envíos no llevan alcohol. Las constancias se revisan en
+  **Repartidores › Constancias RAMP** (aprobar, rechazar con motivo o revocar; «Ver» abre el archivo con un enlace de 5 minutos que queda en la
+  auditoría). Nadie revisa la constancia de su propio negocio ni la suya. Sin una aprobada, el pedido con alcohol es solo para recoger.
 - **Confirmar la vuelta:** el cierre de un pedido que volvió a la tienda lo hace el equipo del negocio; el dinero lo termina un barrido y, si
   a los 7 días no terminó, abre una alerta de dinero («refund_stuck») que sigue el equipo.
 
@@ -177,8 +178,9 @@ business, item, limit, hour, payment, age, mode, address and active order. No sw
   founder's decision after the lawyer's answer sets it. The app, Configuration and Super Admin **cannot write, change or delete it**. While
   the lock is on, turning a switch on sells nothing in production: the reason the customer sees is "Alcohol sales are not available yet".
 - **Who can carry:** the database only accepts a driver **of the business itself** with an approved, current RAMP certificate. DoorDash Drive,
-  Uber, independent drivers, Mandao and Shipments do not carry alcohol. Today Super Admin has no screen to approve RAMP certificates; without
-  an approved one, an alcohol order is pickup only.
+  Uber, independent drivers, Mandao and Shipments do not carry alcohol. Certificates are reviewed in
+  **Drivers › RAMP certificates** (approve, reject with a reason, or revoke; “See” opens the file with a 5-minute link recorded in the audit
+  log). Nobody reviews a certificate of their own business or their own. Without an approved one, an alcohol order is pickup only.
 - **Confirming the return:** closing an order that went back to the store is done by the business's team; the money is finished by a sweep
   and, if it is not done after 7 days, it opens a money alert ("refund_stuck") the team follows.
 

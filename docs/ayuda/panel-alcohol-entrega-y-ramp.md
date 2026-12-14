@@ -23,8 +23,9 @@ _Pantallas: Hoy y pedidos › el detalle de un pedido con alcohol («ALCOHOL · 
   transportista en tu licencia verificada y que tu ciudad tenga la entrega de alcohol encendida. Sin todo eso, el pedido con alcohol es
   **solo para recoger**.
 - **Constancia RAMP.** Es la constancia de la capacitación RAMP del PLCB (servicio responsable de alcohol) del repartidor. La aprueba el equipo de la
-  ciudad y vence por fecha; si se retira o se revoca, ese repartidor deja de llevar alcohol desde ese momento. Hoy el panel no tiene
-  pantalla para subirla: si quieres entregar con tu equipo, escríbele a Soporte desde Ayuda.
+  ciudad y vence por fecha; si se retira o se revoca, ese repartidor deja de llevar alcohol desde ese momento. La subes tú en
+  **Entrega › Alcohol › Constancia RAMP de tus repartidores** (foto o PDF, con su fecha de vencimiento); To'Latino la revisa y ahí mismo ves
+  su estado: en revisión, aprobada, rechazada con el motivo o vencida. El archivo solo lo ve el equipo de To'Latino.
 - **La vuelta.** Cuando una revisión no pasa, el alcohol **no se entrega**. A domicilio, el repartidor toca **Volver a la tienda con el
   pedido** y tú recibes el aviso. El pedido se cierra como **devuelto** cuando se confirma que el alcohol volvió; al cliente se le devuelve
   el alcohol y se cobra lo demás. En el mostrador, el alcohol se queda en la tienda. Ver **alcohol-sin-identificacion**.
@@ -44,7 +45,7 @@ _Pantallas: Hoy y pedidos › el detalle de un pedido con alcohol («ALCOHOL · 
 | Pasaste el tope de revisiones del pedido | «Ya no se puede revisar otra vez»: no entregues el alcohol. |
 | El repartidor avisa que vuelve | Recibes el aviso con el motivo. El repartidor no toma otro viaje hasta que se confirme que volvió. |
 | El alcohol vuelve a la tienda | El pedido queda cerrado como devuelto y la bebida vuelve cerrada a tu estante. |
-| Quieres confirmar la vuelta de un pedido y no ves el botón | En el detalle del pedido hoy no hay un botón para eso: escríbele a Soporte desde Ayuda. |
+| Quieres confirmar la vuelta de un pedido | En el detalle del pedido toca **Volvió a la tienda**. Sale cuando el repartidor avisó que lo trae, cuando ya no está asignado o cuando pasó el tiempo de espera; si no sale, todavía no se puede cerrar. |
 | Un repartidor sin constancia vigente | No se le puede asignar un pedido con alcohol. |
 
 ## FAQ
@@ -76,8 +77,9 @@ _Pantallas: Hoy y pedidos › el detalle de un pedido con alcohol («ALCOHOL · 
   Shipments and DoorDash do not carry alcohol. The default rule also asks that your verified license include the transporter license and that
   your city has alcohol delivery turned on. Without all that, an alcohol order is **pickup only**.
 - **RAMP certificate.** It is the driver's certificate for the PLCB's RAMP training (responsible alcohol service). The city team approves it and it expires by date;
-  if it is withdrawn or revoked, that driver stops carrying alcohol from that moment. Today the dashboard has no screen to upload it: if you want
-  to deliver with your team, write to Support from Help.
+  if it is withdrawn or revoked, that driver stops carrying alcohol from that moment. You upload it in
+  **Delivery › Alcohol › Your drivers’ RAMP certificates** (photo or PDF, with its expiration date); To'Latino reviews it and you see its
+  status right there: in review, approved, rejected with the reason, or expired. Only the To'Latino team sees the file.
 - **The return.** When a check does not pass, the alcohol is **not handed over**. For delivery, the driver taps **Take it back to the store**
   and you get the notice. The order closes as **returned** once it is confirmed the alcohol came back; the customer is refunded the alcohol and
   the rest is charged. At the counter, the alcohol stays at the store. See **alcohol-sin-identificacion**.
@@ -97,7 +99,7 @@ _Pantallas: Hoy y pedidos › el detalle de un pedido con alcohol («ALCOHOL · 
 | You passed the cap on checks for the order | "It can no longer be checked again": do not hand over the alcohol. |
 | The driver says they are bringing it back | You get the notice with the reason. The driver takes no other trip until it is confirmed it came back. |
 | The alcohol goes back to the store | The order closes as returned and the drink returns sealed to your shelf. |
-| You want to confirm a return and do not see the button | The order detail has no button for that today: write to Support from Help. |
+| You want to confirm a return | In the order detail tap **Back at the store**. It shows once the driver said they are bringing it back, once they are no longer assigned, or once the waiting time passed; if it does not show, it cannot be closed yet. |
 | A driver without a current certificate | They cannot be assigned an order with alcohol. |
 
 ### FAQ

@@ -27,6 +27,7 @@ import { alcoholDinero } from "./fragmentos/alcohol-dinero.mjs";
 import { alcoholVenta } from "./fragmentos/alcohol-venta.mjs";
 import { alcoholEntrega } from "./fragmentos/alcohol-entrega.mjs";
 import { alcoholPantallas } from "./fragmentos/alcohol-pantallas.mjs";
+import { alcoholRamp } from "./fragmentos/alcohol-ramp.mjs";
 import { alcoholAdmin } from "./fragmentos/alcohol-admin.mjs";
 import { alcoholFinal } from "./fragmentos/alcohol-final.mjs";
 import { BORRADOR as BORRADOR_LEGAL, CLAVES as CLAVES_LEGALES } from "../scripts/legal/forma.mjs";
@@ -3246,6 +3247,14 @@ const guardianes = {
      pruebas/alreves/alrevesAlcoholFinal.cjs. */
   alcoholFinal() {
     alcoholFinal({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent, codigo, archivos });
+  },
+  /* 9al-13 (BQ; plan alcohol.md §3.5, §4.4, §4.6, §4.7, §7) · La constancia RAMP y la vuelta sin ID en pantalla: la sube el negocio (Entrega, con
+     «alcohol.entrega» encendido) al almacén privado, la ve y decide solo el equipo con Repartidores › aprobar (enlace firmado de 5 minutos, nota y auditoría
+     en la misma transacción), el panel y el repartidor ven el estado y nunca el archivo; «Volvió a la tienda» lo decide la misma regla de volvioALaTienda y
+     el error de la base sale en palabras; Cobros cuenta los devueltos. La lógica vive en guardianes/fragmentos/alcohol-ramp.mjs. Al revés:
+     pruebas/alreves/alrevesAlcoholRamp.cjs. De punta a punta: pruebas/e2e/alc9al13.cjs y pruebas/e2e/alc9al13servidor.cjs. */
+  alcoholRamp() {
+    alcoholRamp({ readFileSync, existsSync, falla, sinComent });
   },
   alcoholEdadId() {
     const G = "alcoholEdadId", MD = "packages/db/migrations", M = `${MD}/0440_alcohol_edad_id.sql`, E = "apps/web/lib/alcohol-edad.ts", I = "apps/web/lib/alcohol-id.ts";
@@ -6755,6 +6764,7 @@ const guardianes = {
       "apps/web/app/api/admin/reclamo/[id]/route.ts": "foto", "apps/web/app/api/medios/privada/[id]/route.ts": "foto", "apps/web/app/api/medios/revision/[id]/route.ts": "revision",
       "apps/web/app/api/datos/archivo/[id]/route.ts": "exportacion", "apps/web/app/api/repartidor/documento/[id]/route.ts": "foto", "apps/web/app/api/mandao/foto/route.ts": "foto",
       "apps/web/app/envio/[token]/foto/route.ts": "foto",   // 9w-12l1 · la foto al recoger en el link (prueba: mdo9w12l1 §4)
+      "apps/web/app/api/alcohol/ramp/[id]/route.ts": "foto",   // 9al-13 · la constancia RAMP, solo el equipo con su enlace firmado (prueba: alc9al13servidor)
     };
     const LEE = /\bentregarPrivado\(|\babrirObjeto\(|\bleerObjeto\(|\bbajarExportacion\(/;
     for (const x of archivos) {
@@ -17922,7 +17932,8 @@ const guardianes = {
     // 9 dic (revisión de Opus) · Por clase: TODA ruta que recibe un archivo (conFotoSubida / recibirArchivo) tiene la comprobación. Sin lista que olvidar: una ruta
     // nueva que guarda f.ruta sin abrirla (o que abre sin contestar el rechazo) falla. Excepciones con nombre: el video (lo abre ffmpeg y su portada se verifica
     // aparte), la llave del llavero (un secreto de 64 KB, no una imagen) y el documento del repartidor (su ruta pasa el archivo a guardarDocumento, de arriba).
-    const SIN_IMAGEN = new Set(["apps/web/app/api/negocio/video/route.ts", "apps/web/app/api/admin/llavero/route.ts", RUTA_DOC]);
+    // 9al-13 · La constancia RAMP (foto o PDF) pasa su archivo a guardarRamp, que lo abre con la pieza y valida el PDF (guardián alcoholRamp).
+    const SIN_IMAGEN = new Set(["apps/web/app/api/negocio/video/route.ts", "apps/web/app/api/admin/llavero/route.ts", RUTA_DOC, "apps/web/app/api/alcohol/ramp/route.ts"]);
     for (const f of archivos.filter((x) => /^apps\/web\/app\/api\/.*route\.ts$/.test(x))) {
       const t = sinComent(f);
       if (!/\b(conFotoSubida|recibirArchivo)\(/.test(t) || SIN_IMAGEN.has(f)) continue;
@@ -19482,6 +19493,8 @@ const guardianes = {
       // (7 dic · 9w-12q1) Abrir el código de entrega bloqueado de un tramo: lo pidió o lo lleva su persona, o es de un negocio suyo, antes de abrir nada.
       [L + "reparto-codigo-admin.ts", "abrirCodigoEquipo", P, String.raw`c, s\.id, k\.pide, k\.repartidor`, /tramo_codigo_abrir\(/],
       [L + "reparto-codigo-admin.ts", "abrirCodigoEquipo", N, String.raw`c, s\.id, k\.negocio`, /tramo_codigo_abrir\(/],
+      // 9al-13 (revisión de seguridad, M1) · La constancia RAMP de un negocio suyo o de su propia persona: ni el archivo ni la decisión (rampEsSuya; enlaceRamp y rampParaEntregar también la llaman).
+      [L + "alcohol-ramp.ts", "rampEsSuya", N, String.raw`db\(\), staffId, x\.negocio`, /\n  return false;\n\}/], [L + "alcohol-ramp.ts", "rampEsSuya", P, String.raw`db\(\), staffId, x\.usuario`, /\n  return false;\n\}/],
       // (5 dic · 9w-12i4) Cancelar un envío y volver a buscar un tramo desde el Super Admin: su persona (lo pidió o lo lleva) y un negocio suyo, antes de mover nada.
       [L + "reparto-admin-vivo.ts", "cancelarEnvioEquipo", P, String.raw`db\(\), s\.id, e\.pide, \.\.\.e\.tramos\.map\(\(t\) => t\.usuario\)`, /tramo_mover\(/],
       [L + "reparto-admin-vivo.ts", "cancelarEnvioEquipo", N, String.raw`db\(\), s\.id, e\.negocio`, /tramo_mover\(/],
@@ -19612,6 +19625,8 @@ const guardianes = {
       [A + "acciones-conciliacion.ts"]: { alertaDecidir: ["decidirRevision"], alertaNota: ["notaAlerta"], conciliacionNota: ["notaDiferencia"] }, [A + "acciones-repartidores.ts"]: { dlvResolver: ["resolverIncidencia"] },
       [A + "acciones-reparto.ts"]: { repDevolver: ["devolverTramo"], repAjuste: [], repAjusteDecidir: ["decidirAjuste"], repReclamo: [], tramoQuitar: ["reasignarTramo"], lkRevocar: ["revocarLinkEquipo"], repDevolucionDecidir: ["decidirDevolucionFirma"] },
       [A + "acciones-reparto-vivo.ts"]: { envioCancelar: ["cancelarEnvioEquipo"], tramoRebuscar: ["volverABuscarEquipo"], cadaSemanaCambiar: ["cambiarCadaSemanaEquipo"], tramoCodigoAbrir: ["abrirCodigoEquipo"] },
+      // 9al-13 (revisión de seguridad, M1/M2) · La constancia RAMP: ver el archivo, aprobar, rechazar y revocar preguntan antes si es lo suyo (rampEsSuya: su negocio o su persona).
+      [A + "acciones-ramp.ts"]: { rampEnlace: ["rampEsSuya", "enlaceRamp"], rampRevisar: ["rampEsSuya"], rampRevocar: ["rampEsSuya"] },
       [ACO]: { tomarCaso: ["abrir"], asignarCaso: ["repartir"], tomarLote: ["repartir"], equipoDeCola: [], tomarSiguiente: [],
         ...Object.fromEntries(["decidirSello", "decidirNuevo", "decidirLicencia", "decidirReclamo", "decidirCambio", "decidirDisputa", "decidirNoche", "decidirRenta", "decidirEstafa", "pausaEstafa", "decidirVivienda",
           "decidirMedios", "decidirVideo", "decidirRec", "decidirRep", "chatOcultarMensaje", "decidirChat", "crearSemilla"].map((x) => [x, ["abrir"]])),
