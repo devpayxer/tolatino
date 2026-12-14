@@ -48,7 +48,7 @@ otro teléfono, la llamada no se reconoce.
 | Marcas un PIN equivocado | «Ese PIN no es. Márcalo otra vez.» Hasta **3 intentos**; después To'Latino cuelga sin conectar. Toca **Llamar** otra vez: trae un PIN nuevo. |
 | No marcas el PIN o cuelgas | La llamada no se conecta. Toca **Llamar** otra vez. |
 | El repartidor no contesta | La llamada termina sin conectar. Escríbele por la app. |
-| El botón no aparece | Llamar está apagado en tu ciudad, el viaje no está activo, o se llegó al **tope de gasto del mes** (hasta el mes siguiente). Siempre quedan los mensajes de la app. |
+| El botón no aparece | Llamar está apagado en tu ciudad, el viaje no está activo, tu cuenta no tiene un teléfono verificado de EE. UU., el teléfono del otro lado no es de EE. UU. continental, o se llegó al **tope de gasto del mes** (hasta el mes siguiente). El botón solo se muestra cuando To'Latino sabe que la llamada se puede hacer; si no, no te ofrece una llamada que no se haría: en su lugar queda el **chat** (cuando está encendido en tu ciudad, con el aviso «La llamada no está disponible ahora. Puedes escribirle por el chat.») y los mensajes de la app. |
 | El teléfono del otro lado no es de EE. UU. continental | La llamada no se hace (nunca se marca a otro número). Usa los mensajes de la app. |
 
 ## Escribirle al repartidor desde tu pedido (chat) · 9 dic
@@ -109,6 +109,10 @@ negocio, no una llamada puenteada).
   contestar (`masked_call_unknowns.outcome = 'presupuesto'`): con muchos teléfonos distintos, el tope del mes sigue entero para las llamadas y «Llamar» sigue vivo en cada ciudad. La llamada
   puenteada de la que Telnyx no vuelve a avisar en 10 minutos la cierra el barrido como hecha con los minutos del tope (`sin_aviso`): nunca queda en
   costo 0. Guardián `llamadaPresupuestoGlobal` (al revés: `alrevesS11`; de punta a punta: `lla-s11`).
+- **Seguridad · S-11 (el botón, 14 dic):** «Llamar» se dibuja solo si el servidor va a dejar llamar: `llamadaDisponible`, `llamadaDisponiblePedido`, `pedidosParaLlamar` y
+  `tramosParaLlamarDesdeLink` (`lib/llamada.ts`) suman a lo que mira la base (interruptor, entrega activa, tope del mes, par válido) el teléfono verificado de EE. UU. de quien llama y
+  el destino de la otra parte contra `lib/destino-eeuu.ts` (la misma lista que la orden de puentear), en la misma consulta de la pantalla (sin consulta por fila);
+  `pedirLlamada` y `pedirLlamadaPedido` vuelven a exigir ese destino y niegan igual. Sin botón se ofrece el chat y el aviso de `RepartidorContacto` (sin UI nueva). De punta a punta: `lla-boton`.
 - El detalle de un envío en Transacciones › Envíos y Mandao lista las llamadas del tramo (papeles, estado, duración, costo), sin números ni huellas.
 - Destinos: solo los códigos de área de EE. UU. continental (lista blanca de `lib/destino-eeuu.ts`, que la orden de puentear vuelve a mirar justo antes
   de salir); Alaska, Hawái, el Caribe, Canadá y los de tarifa especial no se marcan. Una superposición nueva de la NANPA (como 621, 729 o 465) se agrega
@@ -171,7 +175,7 @@ From another phone the call is not recognized.
 | You dial a wrong PIN | "That PIN is not right. Enter it again." Up to **3 tries**; then To'Latino hangs up without connecting. Tap **Call** again: it brings a new PIN. |
 | You do not dial the PIN or you hang up | The call does not connect. Tap **Call** again. |
 | The driver does not answer | The call ends without connecting. Message them in the app. |
-| The button does not show | Calling is off in your city, the trip is not active, or the **monthly spending cap** was reached (until next month). The in-app messages are always there. |
+| The button does not show | Calling is off in your city, the trip is not active, your account has no verified US phone, the phone on the other side is not in the continental US, or the **monthly spending cap** was reached (until next month). The button only shows when To'Latino knows the call can be placed; otherwise it does not offer a call that would not go through: the **chat** is there instead (when it is on in your city, with the notice «Calling is not available right now. You can write to them in the chat.») along with the in-app messages. |
 | The phone on the other side is not in the continental US | The call is not placed (it never dials another number). Use the in-app messages. |
 
 ### Write to the driver from your order (chat) · Dec 9

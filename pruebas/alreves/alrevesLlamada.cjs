@@ -409,7 +409,7 @@ async function base() {
     await entregar(m12.leg);
     // Revisión 4 dic · Abrir el número LANZA (la base o el descifrado fallan después de confirmar la transacción): fallida «error» y rechazada.
     const Llanza = cargar('apps/web/lib/llamada.ts', { './db': X.B, './cifrado': X.CIF, './voz-proveedor': V,
-      './llamada-puente': { numeroParaPuentear: async () => { throw new Error('se cayó la base'); } }, './dinero-alertas': { alertar: async () => true } });
+      './llamada-puente': { numeroParaPuentear: async () => { throw new Error('se cayó la base'); }, destinosDelTramo: async (_l, r) => r, tramosConDestino: async (l) => l, destinoDelPedido: async () => true, pedidosConDestino: async (n) => n }, './dinero-alertas': { alertar: async () => true } });
     const m12b = await mandaoAceptado();
     await Llanza.pedirLlamada({ userId: uIndep }, m12b.leg, 'counterpart');
     a = desde(); s = await Llanza.simularLlamada(telInes);
@@ -425,7 +425,10 @@ async function base() {
     ok(buenos.every((t) => PUr.destinoEEUU(t)), 'control: los de las ciudades (570, 484, 610, 215) y otros de EE. UU. continental, sí');
     await suelta(`update businesses set phone = '+18765550123' where id = $1`, [NEG]);
     const e12b = await envioAceptado();
-    await L.pedirLlamada({ userId: uFijo }, e12b.leg, 'business');
+    // S-11 (el botón) · El servidor ya no deja el intento con ese destino (lo mira antes); para probar la SEGUNDA mirada, la de la orden de puentear, el intento se deja con la lista del botón abierta.
+    ok(!(await L.pedirLlamada({ userId: uFijo }, e12b.leg, 'business')).ok, 'con ese destino, «Llamar» ya no deja el intento');
+    const Lsegunda = cargar('apps/web/lib/llamada.ts', { './db': X.B, './cifrado': X.CIF, './voz-proveedor': V, './llamada-puente': { ...PUr, destinosDelTramo: async (_l, r) => r }, './dinero-alertas': { alertar: async () => true } });
+    await Lsegunda.pedirLlamada({ userId: uFijo }, e12b.leg, 'business');
     a = desde(); s = await marcar(await telDe(uFijo));
     ok((await llamadas(e12b.leg)).at(-1)?.status === 'failed' && (await llamadas(e12b.leg)).at(-1)?.motivo === 'destino' && accs(a) === 'reject',
       `el negocio con un teléfono de Jamaica (876): no se puentea, «fallida (destino)» y rechazada (${accs(a)})`);
@@ -527,6 +530,11 @@ const casos = [
   ['llamadaSinNumeros', 'la ruta devuelve todo', RT, 'NextResponse.json({ ok: true, numero: r.numero, vence: r.vence, pin: r.pin })', 'NextResponse.json(r)', true],
   ['llamadaSinNumeros', 'otro archivo pide el número para puentear', TE, ANCLA_TE, extraTE('export const sembrado = () => `select tel, enc from llamada_destino($1)`;'), true],
   ['llamadaSinNumeros', 'control: otro archivo lee la duración', TE, ANCLA_TE, extraTE('export const sembrado = () => `select duration_sec from masked_calls where id = $1`;'), false],
+  ['llamadaSinNumeros', 'otro archivo nombra el destino del botón (tramo)', TE, ANCLA_TE, extraTE('export const sembrado = () => `select tel from llamada_destino_tramo($1, $2)`;'), true],
+  ['llamadaSinNumeros', 'otro archivo nombra el destino del botón (pedido)', TE, ANCLA_TE, extraTE('export const sembrado = () => `select llamada_destino_pedido($1, $2)`;'), true],
+  ['llamadaSinNumeros', 'el destino del pedido sale de llamada-puente.ts sin pasar por la lista', PU, 'return r.filter((x) => destinoEEUU(x.t)).map((x) => x.n);', 'return r.filter((x) => x.t).map((x) => x.t as string);', true],
+  ['llamadaSinNumeros', 'una función del destino devuelve el número', PU, 'export async function destinoDelPedido(orderId: string, role: string): Promise<boolean> {', 'export async function destinoDelPedido(orderId: string, role: string): Promise<string | null> {', true],
+  ['llamadaSinNumeros', 'control: el destino del pedido sigue entrando solo a la lista', PU, 'if (!esId(orderId)) return false;', 'if (!esId(orderId)) return false; // sin cambio de fondo', false],
   ['llamadaSinGrabar', 'una orden de grabar', CP, '  | { accion: "hangup" };', '  | { accion: "hangup" }\n  | { accion: "record_start"; estado: string };', true],
   ['llamadaSinGrabar', 'voz-proveedor con sus propias órdenes', V, 'export type Orden = OrdenVoz;', 'export type Orden = OrdenVoz | { accion: "record_start"; estado: string };', true],
   ['llamadaSinGrabar', 'el puente graba', CP, 'timeout_secs: 30, ', 'timeout_secs: 30, record: "record-from-answer", ', true],
