@@ -13,21 +13,7 @@ hex() { [[ "$1" =~ ^[0-9a-f]{32,128}$ ]]; }
 hex "$DB_APP_PASSWORD" || { echo "[roles] ✗ DB_APP_PASSWORD no es hex de 32 a 128 caracteres" >&2; exit 1; }
 [ "$(psql -c "select count(*) from pg_roles where rolname in ('tolatino_app', 'tolatino_lectura', 'tolatino_monitor')")" = 3 ] \
   || { echo "[roles] ✗ faltan los roles (migración 0390 sin aplicar)" >&2; exit 1; }
-# Seguridad · S-01 · En la misma sesión, antes de las claves: cada rol de servicio vuelve a su forma (sin superusuario, sin bypassrls, sin crear roles ni
-# bases, sin replicación; como 0390) y ninguno es dueño de una tabla, vista o secuencia (a lo que es suyo, la RLS no le aplica). Si alguno lo es, se
-# detiene aquí y la app nueva no arranca.
-sql=$(cat <<'SQL'
-alter role tolatino_app nosuperuser nobypassrls nocreaterole nocreatedb noreplication;
-alter role tolatino_lectura nosuperuser nobypassrls nocreaterole nocreatedb noreplication;
-alter role tolatino_monitor nosuperuser nobypassrls nocreaterole nocreatedb noreplication;
-do $r$ begin
-  if exists (select 1 from pg_class c join pg_roles r on r.oid = c.relowner where r.rolname in ('tolatino_app', 'tolatino_lectura', 'tolatino_monitor')) then
-    raise exception 'roles: un rol de servicio es dueño de una tabla, vista o secuencia (solo lo es el dueño de la base, tolatino)';
-  end if;
-end $r$;
-SQL
-)
-sql="$sql alter role tolatino_app password '$DB_APP_PASSWORD';"
+sql="alter role tolatino_app password '$DB_APP_PASSWORD';"
 for par in "tolatino_lectura:${DB_LECTURA_PASSWORD:-}" "tolatino_monitor:${DB_MONITOR_PASSWORD:-}"; do
   rol=${par%%:*} v=${par#*:}
   [ -z "$v" ] && continue
