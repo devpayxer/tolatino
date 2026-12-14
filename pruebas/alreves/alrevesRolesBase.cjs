@@ -272,8 +272,8 @@ rollback;
     const hex = () => crypto.randomBytes(24).toString('hex');
     const sh = (args, opt = {}) => spawnSync(args[0], args.slice(1), { encoding: 'utf8', ...opt });
     const enPg = (sql) => sh(['docker', 'exec', '-i', PG, 'psql', '-h', '127.0.0.1', '-U', 'tolatino', '-d', 'tolatino', '-qAt', '-v', 'ON_ERROR_STOP=1'], { input: sql });
-    const conClave = () => Number(String(enPg("select count(*) from pg_stat_statements where query ilike '%password%';").stdout).trim());
-    const correr = (guion) => sh(['bash', guion, path.join(R, 'pruebas/fakecompose.sh'), 'x'], { cwd: R, env: { ...process.env, PRUEBAS_DB_CONT: PG, DB_APP_PASSWORD: hex(), DB_LECTURA_PASSWORD: '', DB_MONITOR_PASSWORD: '' } });
+    const conClave = () => Number(String(enPg("select count(*) from pg_stat_statements where query ilike '%password%' or query ilike '%acceso_llave%';").stdout).trim()); // Seguridad · S-03: la llave tampoco
+    const correr = (guion) => sh(['bash', guion, path.join(R, 'pruebas/fakecompose.sh'), 'x'], { cwd: R, env: { ...process.env, PRUEBAS_DB_CONT: PG, DB_APP_PASSWORD: hex(), DB_ACCESO_LLAVE: crypto.randomBytes(32).toString('hex'), DB_LECTURA_PASSWORD: '', DB_MONITOR_PASSWORD: '' } });
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tl-alreves-pgss-'));
     total += 2;
     try {
@@ -283,7 +283,7 @@ rollback;
       let listo = false;
       for (let i = 0; i < 90 && !listo; i++) { listo = enPg("select 1 from pg_extension limit 1; select current_setting('shared_preload_libraries');").stdout.includes('pg_stat_statements'); if (!listo) spawnSync('sleep', ['1']); }
       if (!listo) throw new Error('la base aparte no quedó lista en 90 s');
-      const prep = enPg('create extension if not exists pg_stat_statements; create role tolatino_app; create role tolatino_lectura; create role tolatino_monitor; select pg_stat_statements_reset();');
+      const prep = enPg('create extension if not exists pg_stat_statements; create role tolatino_app; create role tolatino_lectura; create role tolatino_monitor; create table acceso_llave (id smallint primary key, llave bytea not null, puesta_en timestamptz not null default now()); select pg_stat_statements_reset();');
       if (prep.status !== 0) throw new Error('preparar: ' + String(prep.stderr).slice(0, 160));
       const r1 = correr(path.join(R, RO));
       const n1 = conClave();
