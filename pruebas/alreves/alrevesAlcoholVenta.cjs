@@ -24,7 +24,8 @@ for (const [fn, donde] of [['alcohol_puede_vender', M444], ['alcohol_puede_vende
 }
 const P = 'apps/web/lib/pedir.ts', MER = 'apps/web/lib/mercado.ts', AV = 'apps/web/lib/alcohol-venta.ts', PUB = 'apps/web/lib/merc-publico.ts';
 const CM = 'apps/web/lib/alcohol-comun.ts', VP = 'apps/web/lib/visible-publico.ts', NV = 'apps/web/lib/novedades.ts', AP = 'apps/web/lib/apartados.ts';
-const integrado = new RegExp(`\\n  ${G}\\(\\) \\{`).test(fs.readFileSync(path.join(R, 'guardianes/run.mjs'), 'utf8'));
+// 14 dic · Integrado = método en run.mjs o fragmento que run.mjs engancha solo (cargarFragmentos): las dos formas corren con --solo.
+const integrado = ((t) => new RegExp(`\\n  ${G}\\(\\) \\{`).test(t) || /\nawait cargarFragmentos\(\);\n/.test(t))(fs.readFileSync(path.join(R, 'guardianes/run.mjs'), 'utf8'));
 const ORDEN = integrado ? `node guardianes/run.mjs --solo ${G}` : 'node guardianes/fragmentos/alcohol-venta.mjs';
 let bien = 0, total = 0;
 const caso = (ok, que, extra = '') => { total++; if (ok) bien++; console.log(`  ${ok ? '✓' : '✗'} ${que}${extra ? ' → ' + extra : ''}`); };

@@ -27,6 +27,7 @@
      --tiempo <min>       tiempo máximo por prueba (25 por defecto)
      --barajar [semilla]  9b-1 · las corre en otro orden (al azar, o el de esa semilla para repetirlo): saca a la luz las que dependen del orden.
                           Las al revés siguen primero; las de punta a punta, todas mezcladas (sin fases). La semilla se imprime al empezar.
+     --solo-fallos        14 dic · solo lo que falla y el total (sin ella, la salida de siempre)
    Salida: $PRUEBAS_SALIDA/res/<nombre>.out por prueba y resumen.json; al final, la tabla con las comprobaciones (✓) de cada una.
    Una prueba pasa si termina con código 0. Nada de esto lleva secretos: los lee cada prueba de $PRUEBAS_SALIDA/secretos.env. */
 import { spawn, execSync } from "node:child_process";
@@ -51,6 +52,13 @@ const RES = join(SALIDA, "res");
 const args = process.argv.slice(2);
 const opt = (k) => { const i = args.indexOf(k); return i < 0 ? null : args[i + 1]; };
 const flag = (k) => args.includes(k);
+/* 14 dic (VELOCIDAD paso 3) · --solo-fallos: imprime solo lo que falla (cada línea con ✗, las INESTABLES, «En rojo» con sus salidas) y el total
+   («n/m en verde …») y la línea RESULTADOS. Sin la bandera la salida no cambia: el CI y scripts/ci/repartir.mjs leen «✓ <suite>  <n> ✓  <s> s». Lo
+   completo de cada prueba sigue en su .out y en resumen.json. */
+if (flag("--solo-fallos")) {
+  const log = console.log;
+  console.log = (...a) => { const t = a.map(String).join(" "); if (/(^|\n)\s*(✗|~ |↻ |En rojo|INESTABLES|RESULTADOS )|^\n?\d+\/\d+ en verde/.test(t)) log(...a); };
+}
 
 /* El catálogo: cada archivo de pruebas/e2e y pruebas/alreves; el grupo sale del nombre (fase = el primer dígito). */
 const catalogo = [];

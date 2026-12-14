@@ -11,7 +11,8 @@ const { archivoUltimaFn } = require('../lib/ultima-fn.cjs');
 const R = ENT.RAIZ, G = 'alcoholSoloConLicencia';
 const MIG = archivoUltimaFn('alcohol_licencia_vigente'), ANT = archivoUltimaFn('alcohol_licenses_antes'), EST = archivoUltimaFn('licenses_alcohol_estado');
 const REG = archivoUltimaFn('alcohol_rules_antes'), ZON = archivoUltimaFn('alcohol_zonas_sin_entrega_antes'), M439 = 'packages/db/migrations/0439_alcohol_articulos_reglas.sql';
-const integrado = new RegExp(`\\n  ${G}\\(\\) \\{`).test(fs.readFileSync(path.join(R, 'guardianes/run.mjs'), 'utf8'));
+// 14 dic · Integrado = método en run.mjs o fragmento que run.mjs engancha solo (cargarFragmentos): las dos formas corren con --solo.
+const integrado = ((t) => new RegExp(`\\n  ${G}\\(\\) \\{`).test(t) || /\nawait cargarFragmentos\(\);\n/.test(t))(fs.readFileSync(path.join(R, 'guardianes/run.mjs'), 'utf8'));
 const ORDEN = integrado ? `node guardianes/run.mjs --solo ${G}` : 'node guardianes/fragmentos/alcohol-licencia.mjs';
 let bien = 0, total = 0;
 const caso = (ok, que, extra = '') => { total++; if (ok) bien++; console.log(`  ${ok ? '✓' : '✗'} ${que}${extra ? ' → ' + extra : ''}`); };
