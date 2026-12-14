@@ -48,8 +48,7 @@ export type Segunda =
   | { estado: "sin_presupuesto" }
   | { estado: "sin_respuesta" }
   | { estado: "respuesta"; json: unknown };
-/* «en_revision» (Seguridad · S-17): ese contenido está oculto AHORA por la capa 3 (reportes) en otra foto y nadie lo decidió todavía (conReportes). */
-export type Memoria = { estado: "aprobada" } | { estado: "rechazada"; motivo: MotivoRechazo } | { estado: "en_revision" } | null;
+export type Memoria = { estado: "aprobada" } | { estado: "rechazada"; motivo: MotivoRechazo } | null;
 
 export type EntradaDecision = {
   memoria: Memoria;
@@ -63,7 +62,7 @@ export type Decision =
   | { estado: "visible"; capa: "c1" | "c2" | "c4" | "memoria"; motivo: null; puntaje: number | null }
   | { estado: "visible"; capa: "c1"; motivo: "sin_servicio" | "apagada"; puntaje: null }   // solo destino «privado» sin modelo propio
   | { estado: "rechazada"; capa: "c1" | "c2" | "memoria"; motivo: MotivoRechazo; puntaje: number | null }
-  | { estado: "retenida"; capa: "c1" | "c2" | "memoria"; motivo: MotivoRetencion; puntaje: number | null }
+  | { estado: "retenida"; capa: "c1" | "c2"; motivo: MotivoRetencion; puntaje: number | null }
   | { estado: "pedir_c2"; puntaje: number | null; porque: "dudosa" | "sin_servicio" | "apagada" };
 
 /* Lo que dijo la segunda opinión, estricto: un objeto con «veredicto» y «motivo» y nada más. publicar va con motivo vacío; rechazar, con un
@@ -82,8 +81,6 @@ export function decidir(e: EntradaDecision): Decision {
   // Memoria por contenido: lo ya rechazado (sin apelación ganada) se rechaza para cualquiera; lo ya aprobado de esta persona entra directo.
   if (e.memoria?.estado === "rechazada") return { estado: "rechazada", capa: "memoria", motivo: e.memoria.motivo, puntaje: null };
   if (e.memoria?.estado === "aprobada") return { estado: "visible", capa: "memoria", motivo: null, puntaje: null };
-  // Seguridad · S-17 · El mismo contenido está oculto por reportes y sin decidir: no se publica solo; queda retenida para una persona.
-  if (e.memoria?.estado === "en_revision") return { estado: "retenida", capa: "memoria", motivo: e.privada === true ? "privada" : "no_segura", puntaje: null };
   const p = e.c1.on && typeof e.c1.puntaje === "number" && Number.isFinite(e.c1.puntaje) ? Math.min(1, Math.max(0, e.c1.puntaje)) : null;
   const { duda, rechazo } = e.umbrales;
   let porque: "dudosa" | "sin_servicio" | "apagada";
@@ -134,15 +131,6 @@ export function memoriaDe(modelos: VeredictoGuardado[], persona: PersonaGuardada
   if (r) return { estado: "rechazada", motivo: motivo(r.motivo) };
   if (modelos.some((x) => x.decision === "publicar" && x.capa === "c2" && x.mio)) return { estado: "aprobada" };
   return null;
-}
-
-/* Seguridad · S-17 (LAUNCH 0263, M4) · La memoria con la capa 3: si ese contenido está oculto AHORA por reportes en otra foto y nadie lo decidió, una
-   subida nueva de ese contenido no se publica sola (ni con una aprobación anterior de una persona o de la capa 2: la revisión de los reportes es
-   información nueva, como en bloqueo de fotos-revision-copia.ts); queda «en revisión» (retenida para una persona). Un rechazo manda sobre esto (es más
-   estricto). Cuando la capa 3 se decide, la memoria vuelve a ser la de siempre. Pura (la mide pruebas/e2e/rev9u.cjs). */
-export function conReportes(m: Memoria, ocultoPorReportes: boolean): Memoria {
-  if (m?.estado === "rechazada" || !ocultoPorReportes) return m;
-  return { estado: "en_revision" };
 }
 
 /* Lo que contesta la subida (y lo que dice el aviso). Sin dirección pública para lo que no se publicó. */

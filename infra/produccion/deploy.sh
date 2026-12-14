@@ -108,8 +108,7 @@ EOF
 paso_base() {
   local C=(docker compose --env-file "$ENV_FILE" -f "$REPO/infra/produccion/compose-base.yml")
   COMPOSE=("${C[@]}")
-  # Seguridad · S-01 · DB_MONITOR_PASSWORD: la clave del rol del exportador de métricas (tolatino_monitor); viaja a la app en su sobre y roles.sh la pone.
-  for n in POSTGRES_PASSWORD REPLICA_PASSWORD RESPALDO_LLAVE DB_MONITOR_PASSWORD; do secreto_nace "$ENV_FILE" "$n"; done
+  for n in POSTGRES_PASSWORD REPLICA_PASSWORD RESPALDO_LLAVE; do secreto_nace "$ENV_FILE" "$n"; done
   # Sin las llaves del almacén, el WAL no se archiva (si no, se acumularía en el disco esperando un almacén que no existe).
   if [ -n "$(envval RESPALDO_S3_KEY_ID)" ]; then env_poner "$ENV_FILE" DB_ARCHIVE "pgbackrest --stanza=tolatino archive-push %p"
   else env_poner "$ENV_FILE" DB_ARCHIVE "/bin/true"; fi
@@ -122,10 +121,8 @@ paso_base() {
 local all all trust
 host all all 127.0.0.1/32 scram-sha-256
 host tolatino tolatino $RED_RED scram-sha-256
-host tolatino tolatino_app $RED_RED scram-sha-256
 host replication replicador $RED_REPLICA/32 scram-sha-256
 host tolatino tolatino 172.16.0.0/12 scram-sha-256
-host tolatino tolatino_monitor 172.16.0.0/12 scram-sha-256
 EOF
   chmod 644 /etc/tolatino/pg_hba.conf
   pgbackrest_conf "$REPO" /etc/tolatino/pgbackrest.conf
@@ -140,8 +137,6 @@ EOF
   diag "base antes"
   "${C[@]}" up -d --build --remove-orphans
   for _ in $(seq 1 60); do psql_local -c "select 1" >/dev/null 2>&1 && break; sleep 5; done
-  # Seguridad · S-01 · pg_hba se reescribió arriba; una base que ya corría no lo relee sola (up -d no la recrea): se recarga aquí.
-  psql_local -c "select pg_reload_conf()" >/dev/null || log "base: pg_hba no se recargó (sigue el de antes; ver /estado/diag.txt)"
   # El usuario de la réplica (su contraseña nace aquí y le llega a la réplica en su sobre privado).
   psql_local -v p="$(envval REPLICA_PASSWORD)" >/dev/null <<'SQL'
 select format('create role replicador with replication login password %L', :'p') where not exists (select 1 from pg_roles where rolname = 'replicador') \gexec
@@ -168,11 +163,8 @@ SQL
 paso_app() {
   local F=(docker compose -p tolatino-fijos --env-file "$ENV_FILE" -f "$REPO/infra/produccion/compose-app-fijos.yml") n
   COMPOSE=("${F[@]}")
-  # Seguridad · S-01 · DB_APP_PASSWORD y DB_LECTURA_PASSWORD: las claves de los roles de la app y de Analítica (0390); roles.sh se las pone en av_migrar.
-  for n in AUTH_SECRET DATOS_SECRET LLAVERO_SECRET BARRIDO_TOKEN ALERTA_TOKEN QR_LLAVE_PRIVADA VAPID_PRIVADA DB_APP_PASSWORD DB_LECTURA_PASSWORD \
-           REVISION_CODIGO_CLIENTE REVISION_CODIGO_NEGOCIO REVISION_CODIGO_REPARTIDOR REVISION_CODIGO_PUERTA DB_ACCESO_LLAVE; do secreto_nace "$ENV_FILE" "$n"; done
-  # Seguridad · S-03 · La llave que firma quién pide: roles.sh (av_migrar) la deja en la base; la app la recibe del compose (compose-app.yml).
-  DB_ACCESO_LLAVE="$(envval DB_ACCESO_LLAVE)"; export DB_ACCESO_LLAVE
+  for n in AUTH_SECRET DATOS_SECRET LLAVERO_SECRET BARRIDO_TOKEN ALERTA_TOKEN QR_LLAVE_PRIVADA VAPID_PRIVADA \
+           REVISION_CODIGO_CLIENTE REVISION_CODIGO_NEGOCIO REVISION_CODIGO_REPARTIDOR REVISION_CODIGO_PUERTA; do secreto_nace "$ENV_FILE" "$n"; done
   traer_sobre "$RED_BASE" app "$ENV_FILE" "$LISTA" base || log "app: sin el sobre de la base todavía (la app no verá la base)"
   servir_sobres app "$ENV_FILE" "$LLAVES" "$LISTA" replica
   docker network inspect tolatino-salida >/dev/null 2>&1 || docker network create tolatino-salida >/dev/null
@@ -243,11 +235,8 @@ paso_app() {
   # migraciones hubieran fallado: escribía lo de la versión nueva sobre una base a medio migrar). Es aditivo (artículos, versiones legales en borrador,
   # cadenas nuevas): la versión que sirve lo tolera y una vuelta atrás no lo deshace. Si una migración falla, no se indexa ni se arranca nada (sigue la
   # anterior, con su motivo en el registro). Nunca la semilla de pruebas. Guardián produccionMigraAntes.
-  # Seguridad · S-01 · Después de migrar, como el sandbox (3c-roles), las claves de los roles de la app y de lectura (roles.sh) ANTES del color nuevo, que
-  # entra como tolatino_app (compose-app.yml): si falla, no arranca nada y sigue la versión anterior.
   av_migrar() {
     bash "$REPO/packages/db/migrar.sh" bash "$REPO/infra/comun/psql-remoto.sh" || return 1
-    DB_APP_PASSWORD=$(envval DB_APP_PASSWORD) DB_LECTURA_PASSWORD=$(envval DB_LECTURA_PASSWORD) DB_MONITOR_PASSWORD=$(envval DB_MONITOR_PASSWORD) bash "$REPO/packages/db/roles.sh" bash "$REPO/infra/comun/psql-remoto.sh" || return 1
     indexar_docs "$REPO" "${PSQL[@]}"
   }
   local rc=0
@@ -268,7 +257,7 @@ paso_replica() {
   traer_sobre "$RED_APP" replica "$ENV_FILE" "$LISTA" app || log "réplica: sin el sobre de la app todavía (las alertas no llegan a la app)"
   docker image inspect tolatino/base:produccion >/dev/null 2>&1 || docker build -q -t tolatino/base:produccion "$REPO/infra/produccion/base" >/dev/null
   mkdir -p /var/lib/tolatino/db; chown 999:999 /var/lib/tolatino/db; chmod 700 /var/lib/tolatino/db
-  printf 'local all all trust\nhost all all 127.0.0.1/32 scram-sha-256\nhost tolatino tolatino %s scram-sha-256\nhost tolatino tolatino_lectura %s scram-sha-256\n' "$RED_RED" "$RED_RED" > /etc/tolatino/pg_hba.conf
+  printf 'local all all trust\nhost all all 127.0.0.1/32 scram-sha-256\nhost tolatino tolatino %s scram-sha-256\n' "$RED_RED" > /etc/tolatino/pg_hba.conf
   if [ ! -f /var/lib/tolatino/db/PG_VERSION ] && [ -n "$(envval REPLICA_PASSWORD)" ]; then
     log "réplica: copia inicial de la base (pg_basebackup)"
     docker run --rm -u postgres -e PGPASSWORD="$(envval REPLICA_PASSWORD)" -v /var/lib/tolatino/db:/var/lib/postgresql/data tolatino/base:produccion \
@@ -296,10 +285,6 @@ PY
   chmod 644 /etc/tolatino/prometheus.yml; chmod 640 /etc/tolatino/alertmanager.yml; chown root:65534 /etc/tolatino/alertmanager.yml
   diag "réplica antes"
   "${C[@]}" up -d --remove-orphans
-  # Seguridad · S-01 · Y la réplica relee su pg_hba (reescrito arriba): up -d no recrea una que ya corría.
-  local recargada=no
-  for _ in $(seq 1 60); do "${C[@]}" exec -T db psql -U tolatino -d tolatino -qAt -c "select pg_reload_conf()" >/dev/null 2>&1 && { recargada=si; break; }; sleep 5; done
-  [ "$recargada" = si ] || log "réplica: pg_hba no se recargó (sigue el de antes; ver /estado/diag.txt)"
   temporizador restauracion-prueba "Sun *-*-* 05:20:00" "bash $REPO/infra/comun/respaldos/restaurar-prueba.sh"
   temporizador respaldo-sobre "*-*-* 04:50:00" "bash $REPO/infra/comun/respaldos/respaldar.sh sobre"
   export PGPASSWORD; PGPASSWORD=$(envval POSTGRES_PASSWORD); export DB_HOST="$RED_BASE"

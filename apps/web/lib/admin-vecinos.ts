@@ -13,7 +13,7 @@ export type FilaCupon = { id: string; titulo: string; negocio: string; costo: nu
 const N = `coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Vecino')`;
 const MISMO = (u: string) => `exists (select 1 from sessions s1 join sessions s2 on s2.device = s1.device where s1.user_id = ${u} and s2.user_id = $1 and s1.device is not null)`;
 
-export async function comunidad360(staff: string, userId: string) {
+export async function comunidad360(userId: string) {
   const [p, v, L, chats] = await Promise.all([
     db().query<{ rango: number; posts: number; mejores: number; seg: number; sig: number; ocultar: boolean; adult: boolean | null; adult_at: string | null; welcome_at: string | null; bio: string | null }>(
       `select coalesce(cp.rank_level, 1) as rango, coalesce(cp.posts_n, 0) as posts, coalesce(cp.answers_best_n, 0) as mejores, coalesce(cp.followers_n, 0) as seg, coalesce(cp.following_n, 0) as sig,
@@ -38,7 +38,7 @@ export async function comunidad360(staff: string, userId: string) {
        (select case b.kind when 'block' then 'blk' else 'mut' end, u.id::text, ${N}, c.name, b.created_at, ${MISMO("u.id")}, coalesce(cp.rank_level, 1)
           from user_blocks b join users u on u.id = b.target_user_id left join cities c on c.id = u.home_city_id left join community_profiles cp on cp.user_id = u.id
          where b.user_id = $1 and b.removed_at is null order by b.created_at desc limit 100)`, [userId]),
-    cuantasConversaciones(staff, userId),
+    cuantasConversaciones(userId),
   ]);
   // 5i · Publicaciones, comentarios, cupones canjeados y referidos (lo más reciente primero, 50; todo con su estado; nada se borra).
   const [P, C, K, R] = await Promise.all([

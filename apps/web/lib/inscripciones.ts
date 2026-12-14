@@ -4,7 +4,7 @@ import type { Pool, PoolClient } from "pg";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, sinDevoluciones, soltadaO, vistaSoltada, type DevCancelar, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
-import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
+import { ponerAcceso } from "./acceso-db";
 import { etiquetaGrupo, fechaCorta, horaInsc, rubroInsc, sumarDiasI, usdI, type Bi, type KindInsc, type RubroInsc } from "./inscripciones-comun";
 import { esCuidado, kindNinosDe, type KindNinos } from "./ninos-comun";
 import { guardarNino, guardarNotaFe, limpiarNino } from "./ninos-privado";
@@ -44,7 +44,7 @@ async function contexto(c: Q, negocio: string): Promise<(Ctx & { rubro: RubroIns
   const x = (await c.query<Ctx>(
     `select b.id, b.name, b.city_id as city, ci.timezone as tz, coalesce(st.plan, 'free') as plan, b.modules_on as mods, coalesce(b.modules_off, '{}'::jsonb) as off, b.category_id as cat,
             b.address, b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            (select k.cuenta from negocio_cuenta_cobro(b.id) k where k.cobra and not k.pausada) as cuenta,
+            (select a.stripe_account_id from stripe_accounts a where a.business_id = b.id and a.charges_enabled and not a.payouts_paused) as cuenta,
             (now() at time zone ci.timezone)::date::text as hoy,
             coalesce((select array_agg(sc.name->>'es') from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs, s.kind_override as ov,
             coalesce(s.reply_h, ${cfgSql("insc_responder_h")}) as reply, ${cfgSql("fe_responder_h")} as "feReply", coalesce(s.contract_m, 0) as contrato, coalesce(s.cancel_fee_cents, 0) as salir
@@ -316,18 +316,14 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
 /* ── Datos y avisos ── */
 type Op = { id: string; num: string; biz: string; negocio: string; uid: string; cliente: string | null; status: string; detail: string | null; tz: string; city: string; det: Record<string, unknown>;
   mat: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; hoy: string; sent: string; cxReq: string | null };
-const SEL_INSC = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid, nullif(u.first_name, '') as cliente, o.status, o.status_detail as detail,
+const SEL = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid, nullif(u.first_name, '') as cliente, o.status, o.status_detail as detail,
                     c.timezone as tz, o.city_id as city, o.details as det, o.deposit_cents as mat, o.pay_status as pay, p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded,
                     (now() at time zone c.timezone)::date::text as hoy, o.sent_at::text as sent, o.details->>'cancel_req_at' as "cxReq"
                from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
                left join payments p on p.operation_id = o.id and p.kind = 'deposit'`;
-async function leerInsc(c: Q, where: string, args: unknown[], lock = false): Promise<Op | null> {
-  // nosemgrep: tolatino-sql-con-texto-interpolado — leerInsc() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
-  return (await c.query<Op>(`${SEL_INSC} where o.kind = 'enrollment' and ${where}${lock ? " for update of o" : ""}`, args)).rows[0] ?? null;
-}
-/* Seguridad · S-02 · Leer fuera de una transacción, con quién pide declarado (el cobro tiene RLS: sin declarar se leería «sin cobro»). */
-async function leerInscComo(a: Acceso, where: string, args: unknown[]): Promise<Op | null> {
-  return txAcceso(a, (c) => leerInsc(c, where, args));
+async function leer(c: Q, where: string, args: unknown[], lock = false): Promise<Op | null> {
+  // nosemgrep: tolatino-sql-con-texto-interpolado — leer() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
+  return (await c.query<Op>(`${SEL} where o.kind = 'enrollment' and ${where}${lock ? " for update of o" : ""}`, args)).rows[0] ?? null;
 }
 const lockN = (c: PoolClient, negocio: string) => c.query(`select pg_advisory_xact_lock(hashtext('insc:' || $1))`, [negocio]);
 /* Cuándo empieza, para los avisos y la pantalla: « · Lun y Mié 7 PM · empieza el 5 oct». */
@@ -341,7 +337,7 @@ export function cuandoInsc(det: Record<string, unknown>, es: boolean) {
 const FE_TPL = ["insc_ok", "insc_alt", "insc_no", "insc_exp", "insc_cx", "insc_biz_cx", "insc_grupo_cx", "insc_empieza", "insc_done", "insc_alt_fin"];
 export const tplFe = (tpl: string, neutro: boolean) => (FE_TPL.includes(tpl) ? `${neutro ? "insc_fen_" : "insc_fe_"}${tpl.slice(5)}` : tpl);
 async function avisarCliente(numero: string, tpl0: string, extra: Record<string, string | Bi> = {}) {
-  const o = await leerInscComo({ sistema: "avisos-insc" }, "o.number = $1", [numero]);
+  const o = await leer(db(), "o.number = $1", [numero]);
   if (!o) return;
   const tpl = o.det.rubro === "fe" ? tplFe(tpl0, !!o.det.neutro) : tpl0;
   const { avisar } = await import("./avisos");
@@ -352,13 +348,13 @@ async function avisarCliente(numero: string, tpl0: string, extra: Record<string,
    (antes el servicio, las personas y el día salían en español también en un aviso en inglés). Guardián avisoNegUnIdioma. */
 const svcAvisoBi = (o: Op): Bi => { const s = o.det.svc as Bi | undefined; return o.det.neutro || !s?.es ? { es: "una inscripción", en: "an enrollment" } : { es: s.es, en: s.en || s.es }; };
 async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | Bi> = {}) {
-  const o = await leerInscComo({ sistema: "avisos-insc" }, "o.number = $1", [numero]);
+  const o = await leer(db(), "o.number = $1", [numero]);
   if (!o) return;
   const { avisarNegocio } = await import("./avisos");
   await avisarNegocio(o.biz, tpl, { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, servicio: svcAvisoBi(o), grupo: "", mat: "", vence: "", ...extra }, { href: `/panel/${o.biz}/hoy?det=insc:${numero}`, ref: ["enrollment", numero] });
 }
 export async function avisarInscNueva(numero: string) {
-  const o = await leerInscComo({ sistema: "avisos-insc" }, "o.number = $1", [numero]);
+  const o = await leer(db(), "o.number = $1", [numero]);
   if (!o) return;
   const rb = (await db().query<{ h: string; d: string; m: string }>(`select to_char(respond_by at time zone $2, 'FMHH12:MI AM') as h, to_char(respond_by at time zone $2, 'FMDD/FMMM') as d, to_char(respond_by at time zone $2, 'FMMM/FMDD') as m from operations where id = $1::bigint`, [o.id, o.tz])).rows[0];
   const gr = o.det.group as Bi | undefined;
@@ -391,8 +387,7 @@ export async function responderInsc(negocio: string, numero: string, paso: PasoI
   let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined;
   const r = await tx(async (c): Promise<ResI> => {
     await lockN(c, negocio);
-    await ponerAcceso(c, { negocio });
-    const o = await leerInsc(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
+    const o = await leer(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o) return no("Esa inscripción no existe.", "That enrollment does not exist.");
     // 9v (quinta tanda) · «se liberó» solo si ya no está retenida; si la pasarela no la soltó todavía, se dice así.
     if (o.status !== "pending") return o.status === "expired" ? (o.pay === "held" ? no("Pasó el tiempo para responder: la inscripción venció. La retención de la matrícula todavía no se soltó: se sigue soltando sola.", "The time to reply passed: the enrollment expired. The fee hold has not come off yet: it keeps being released automatically.") : no("Pasó el tiempo para responder: la inscripción venció y se liberó la matrícula.", "The time to reply passed: the enrollment expired and the fee was released.")) : no("Esta inscripción ya cambió. Actualiza la pantalla.", "This enrollment already changed. Refresh the screen.");
@@ -457,13 +452,12 @@ export type QueInsc = "cancelar" | "aceptar" | "nogracias";
 export async function inscCliente(userId: string, numero: string, que: QueInsc): Promise<ResI & { quedo?: boolean; baja?: boolean; soltada?: SoltadaVista }> {
   if (!NUM_I.test(numero)) return no("Esa inscripción no existe.", "That enrollment does not exist.");
   await vencerInsc({ userId, numero });
-  const o0 = await leerInscComo({ usuario: userId }, "o.user_id = $1 and o.number = $2", [userId, numero]);
+  const o0 = await leer(db(), "o.user_id = $1 and o.number = $2", [userId, numero]);
   if (!o0) return no("Esa inscripción no existe.", "That enrollment does not exist.");
   let despues: (() => Promise<void>) | null = null, quedo = false, baja = false, soltada: SoltadaVista | undefined;
   const r = await tx(async (c): Promise<ResI> => {
     await lockN(c, o0.biz);
-    await ponerAcceso(c, { usuario: userId });
-    const o = await leerInsc(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
+    const o = await leer(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
     if (!o) return no("Esa inscripción no existe.", "That enrollment does not exist.");
     const ya = no("Esta inscripción ya cambió. Actualiza la pantalla.", "This enrollment already changed. Refresh the screen.");
     if (que === "cancelar") {
@@ -538,8 +532,7 @@ export async function confirmarBaja(negocio: string, numero: string, actorId: st
   let despues: (() => Promise<void>) | null = null;
   const r = await tx(async (c): Promise<ResI> => {
     await lockN(c, negocio);
-    await ponerAcceso(c, { negocio });
-    const o = await leerInsc(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
+    const o = await leer(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed" || o.detail !== "cancel_req") return no("Esta inscripción ya cambió. Actualiza la pantalla.", "This enrollment already changed. Refresh the screen.");
     await c.query(`update operations set status = 'cancelled', status_detail = null, cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'baja', updated_at = now() where id = $1::bigint`, [o.id]);
     await soltarCupo(c, o.det);
@@ -561,8 +554,7 @@ export async function cancelarInscNegocio(negocio: string, numero: string, motiv
   let despues: (() => Promise<void>) | null = null;
   const r = await tx(async (c): Promise<ResI> => {
     await lockN(c, negocio);
-    await ponerAcceso(c, { negocio });
-    const o = await leerInsc(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
+    const o = await leer(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed") return no("Esta inscripción ya cambió. Actualiza la pantalla.", "This enrollment already changed. Refresh the screen.");
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'negocio', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ motivoNeg: mot })]);
     await soltarCupo(c, o.det);
@@ -581,7 +573,6 @@ export async function cancelarGrupo(negocio: string, grupo: string, motivo: stri
   if (mot.length < 4) return no("Escribe el motivo: cada persona inscrita lo ve.", "Write the reason: every enrolled person sees it.");
   const L: Op[] = [];
   const r = await tx(async (c): Promise<ResI> => {
-    await ponerAcceso(c, { negocio });
     await lockN(c, negocio);
     const g = (await c.query<{ id: string; status: string }>(`select id::text, status from class_groups where id = $1::bigint and business_id = $2 for update`, [grupo, negocio])).rows[0];
     if (!g || g.status !== "open") return no("Ese grupo ya cambió. Actualiza la pantalla.", "That group already changed. Refresh the screen.");
@@ -589,7 +580,7 @@ export async function cancelarGrupo(negocio: string, grupo: string, motivo: stri
     const ops = (await c.query<{ num: string }>(
       `select number as num from operations where business_id = $1 and kind = 'enrollment' and status = any($3::text[]) and (details->>'group_id' = $2 or details->>'alt_group_id' = $2) for update`, [negocio, grupo, VIVAS])).rows;
     for (const x of ops) {
-      const o = (await leerInsc(c, "o.number = $1", [x.num]))!;
+      const o = (await leer(c, "o.number = $1", [x.num]))!;
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'grupo', respond_by = null, details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ motivoNeg: mot })]);
       await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
       await ev(c, o.id, "insc_group_cx", "member", actorId, { es: `El grupo no abre: ${mot}`, en: `The group will not open: ${mot}` });
@@ -618,8 +609,7 @@ export async function marcarInsc(negocio: string, numero: string, que: "empezo" 
   if (!NUM_I.test(numero)) return no("Esa inscripción no existe.", "That enrollment does not exist.");
   let despues: (() => Promise<void>) | null = null;
   const r = await tx(async (c): Promise<ResI> => {
-    await ponerAcceso(c, { negocio });
-    const o = await leerInsc(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
+    const o = await leer(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed" || o.detail === "cancel_req") return no("Esta inscripción ya cambió. Actualiza la pantalla.", "This enrollment already changed. Refresh the screen.");
     if (que === "empezo") {
       if (o.detail === "started") return { ok: true };
@@ -650,7 +640,7 @@ export async function marcarGrupo(negocio: string, grupo: string, que: "empezo" 
 
 /* ── El plan de pagos: la escuela marca «pagó la cuota N» (solo inserción) ── */
 export async function marcarCuota(negocio: string, numero: string, n: number, actorId: string): Promise<ResI> {
-  const o = await leerInscComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
+  const o = await leer(db(), "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o || !["confirmed", "done"].includes(o.status)) return no("Esta inscripción ya cambió. Actualiza la pantalla.", "This enrollment already changed. Refresh the screen.");
   const t = (await db().query<{ schedule: { n: number; cents: number }[] }>(`select schedule from plan_terms where operation_id = $1::bigint order by version desc limit 1`, [o.id])).rows[0];
   const p = t?.schedule.find((x) => x.n === Math.floor(Number(n)));
@@ -715,8 +705,7 @@ export async function vencerInsc(f: { negocio?: string; userId?: string; numero?
   for (const p of P) {
     const o = await tx(async (c) => {
       await lockN(c, p.biz);
-      await ponerAcceso(c, { sistema: "barrido-insc" });
-      const o = await leerInsc(c, "o.number = $1", [p.num], true);
+      const o = await leer(c, "o.number = $1", [p.num], true);
       if (!o || !["pending", "change_proposed"].includes(o.status)) return null;
       const alt = o.status === "change_proposed";
       await c.query(alt
@@ -792,7 +781,7 @@ export type InscVista = {
 export async function inscVista(userId: string, numero: string): Promise<InscVista | null> {
   if (!NUM_I.test(numero)) return null;
   await vencerInsc({ userId, numero });
-  const o = await leerInscComo({ usuario: userId }, "o.user_id = $1 and o.number = $2", [userId, numero]);
+  const o = await leer(db(), "o.user_id = $1 and o.number = $2", [userId, numero]);
   if (!o) return null;
   return vista(o, true);
 }
@@ -863,7 +852,7 @@ export type InscDetalle = InscVista & { cliente: string; nota: string | null; ni
 export async function inscDetalle(negocio: string, numero: string, actorId: string): Promise<InscDetalle | null> {
   if (!NUM_I.test(numero)) return null;
   await vencerInsc({ negocio, numero });
-  const o = await leerInscComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
+  const o = await leer(db(), "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o) return null;
   const v = await vista(o, false);
   let ninoPanel: InscDetalle["ninoPanel"] = null;
