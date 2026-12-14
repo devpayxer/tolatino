@@ -40,16 +40,18 @@ const medios = { mediosListos: () => true, guardarObjeto: async (k, b, tipo) => 
   abrirObjeto: async (k) => { const o = ALM.get(k); return o ? { estado: 200, etag: '"x"', cuerpo: new Blob([o.b]).stream(), largo: o.b.length } : null; } };
 const PP = cargar('apps/web/lib/repartidor-papeles.ts', { './db': DA, './formato-imagen': {}, './admin': {}, './acceso-db': AC, './medios': {}, './su-persona': {}, './antecedentes-proveedor': {} });
 const ES = cargar('apps/web/lib/alcohol-ramp-estado.ts', { './alcohol-entrega': AE, './db': DA });
-const RA = cargar('apps/web/lib/alcohol-ramp.ts', { './acceso-db': AC, './db': DA, './alcohol-entrega': AE, './alcohol-ramp-estado': ES, './medios': medios, './repartidor-papeles': { pdfActivo: PP.pdfActivo } });
+const RA = cargar('apps/web/lib/alcohol-ramp.ts', { './acceso-db': AC, './db': DA, './alcohol-entrega': AE, './alcohol-ramp-estado': ES, './medios': medios, './repartidor-papeles': { pdfActivo: PP.pdfActivo },
+  './barrido-uno': cargar('apps/web/lib/barrido-uno.ts') });
 
 // La sesión y el acceso: dobles que la prueba cambia (quién está, qué parte del panel tiene, si es del mismo origen y si la bandera está encendida).
-const SES = { yo: null, staff: null, acceso: null, origen: true, flag: false };
+const SES = { yo: null, staff: null, acceso: null, origen: true, flag: false, recibidos: 0, topes: [] };
 const { NextRequest } = require(require.resolve('next/server', { paths: [path.join(ENT.RAIZ, 'apps/web')] }));
 const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('staff', $1, $2, $3, $4, $5, $6)`, [a.actor, a.action, a.targetKind, a.targetId, a.city ?? null, a.after ?? null]);
 const VER = cargarApp('apps/web/app/api/alcohol/ramp/[id]/route.ts', {
   '@/lib/admin': { staff: async () => SES.staff, auditar }, '@/lib/db': { tx: DA.tx }, '@/lib/alcohol-ramp': RA, 'apps/web/lib/medios.ts': { abrirObjeto: medios.abrirObjeto } });
 // La recepción del archivo (lib/subida.ts, con su tope y su turno, la mide su prueba): aquí el multipart se lee entero y se escribe al disco como ella.
 const conFotoSubida = async (req, o, hacer) => {
+  SES.recibidos++;
   const fd = await req.formData(), a = fd.get(o.campo);
   if (!a || typeof a === 'string') return o.sinArchivo({});
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alc9al13s-')), ruta = path.join(dir, 'foto');
@@ -62,12 +64,14 @@ const conFotoSubida = async (req, o, hacer) => {
 const dbRuta = { db: () => ({ query: (t, v) => (/flag_en_ciudad\('alcohol\.entrega'/.test(t) ? Promise.resolve({ rows: [{ on: SES.flag }], rowCount: 1 }) : dbApp.query(t, v)) }) };
 const SUB = cargarApp('apps/web/app/api/alcohol/ramp/route.ts', {
   '@/lib/cuenta': { mismoOrigen: async () => SES.origen, yo: async () => SES.yo }, '@/lib/db': dbRuta, '@/lib/medios': { mediosListos: medios.mediosListos },
-  '@/lib/panel': { accesoPanel: async (id, parte) => (SES.acceso && SES.acceso.negocio.id === id && SES.acceso.partes.includes(parte) ? SES.acceso : null) }, '@/lib/alcohol-ramp': RA, '@/lib/subida': { conFotoSubida } });
+  '@/lib/panel': { accesoPanel: async (id, parte) => (SES.acceso && SES.acceso.negocio.id === id && SES.acceso.partes.includes(parte) ? SES.acceso : null) }, '@/lib/alcohol-ramp': RA, '@/lib/subida': { conFotoSubida },
+  // Seguridad · S-08 · El tope compartido: la MISMA ventana de la base (tope_sumar, rate_counters), con la llave de la prueba (sin la huella del entorno).
+  '@/lib/topes': { dentroDelTope: async (scope, k, tope, v) => { SES.topes.push([scope, k, tope, v]); return (await dbApp.query(`select tope_sumar($1, $2, $3::int, 1) as n`, [scope, `al13s-${RUN}-${k}`, v])).rows[0].n <= tope; } } });
 const subir = async (archivo, textos) => {
+  // Seguridad · S-08 · negocio, repartidor y vencimiento en la dirección; el cuerpo solo trae el archivo (como el panel).
   const fd = new FormData();
   if (archivo) fd.append('constancia', new Blob([archivo.b], { type: archivo.tipo }), archivo.nombre);
-  for (const [k, v] of Object.entries(textos)) fd.append(k, v);
-  const r = await SUB.POST(new NextRequest('http://localhost/api/alcohol/ramp', { method: 'POST', body: fd }));
+  const r = await SUB.POST(new NextRequest(`http://localhost/api/alcohol/ramp?${new URLSearchParams(textos)}`, { method: 'POST', body: fd }));
   return { st: r.status, j: await r.json().catch(() => null) };
 };
 const ver = async (url) => { const u = new URL(url, 'http://localhost'); return VER.GET(new NextRequest(u), { params: Promise.resolve({ id: u.pathname.split('/').pop() }) }); };
@@ -127,6 +131,21 @@ async function main() {
   ok(a8?.n === 1 && /RAMP en revisión/.test(a8.t) && !/privado|object_key/.test(a8.t), 'deja su renglón de auditoría (sin la llave del archivo)');
   ok(!JSON.stringify(s8.j).includes('privado'), 'la respuesta no dice dónde quedó el archivo');
 
+  console.log('1c · Seguridad · S-08: lo que decide, antes de recibir el archivo; tope por persona y hora');
+  ok(SES.recibidos === 2 && s7.st === 400, `los 403/400 de permiso, bandera, repartidor y fecha contestan SIN recibir el archivo (lo recibieron ${SES.recibidos}: sin archivo y en regla)`);
+  ok(SES.topes.length === 2 && SES.topes.every(([sc, k, t, v]) => sc === 'ramp_subir' && k === duena && t === RA.RAMP_SUBIDAS_HORA && v === 3600), 'cada subida que llega a recibir su archivo cuenta en la ventana de la hora de esa persona («ramp_subir», compartida)');
+  await q(`select tope_sumar('ramp_subir', $1, 3600, $2)`, [`al13s-${RUN}-${duena}`, RA.RAMP_SUBIDAS_HORA]);
+  const nA = ALM.size, nF = await filas(), rec0 = SES.recibidos;
+  const sT = await subir(FOTO, T);
+  ok(sT.st === 429 && sT.j?.mensaje?.es === RA.RAMP_TOPE_TEXTO.es && sT.j?.mensaje?.en === RA.RAMP_TOPE_TEXTO.en && ALM.size === nA && (await filas()) === nF && SES.recibidos === rec0,
+    `pasado el tope (${RA.RAMP_SUBIDAS_HORA} por hora): 429 con su texto ES/EN, sin recibir el archivo y sin guardar nada (${sT.st})`);
+  await q(`delete from rate_counters where scope = 'ramp_subir' and key_hash = $1`, [`al13s-${RUN}-${duena}`]);
+  await q(`insert into rate_counters (scope, key_hash, window_start, n) values ('ramp_subir', $1, now() - interval '30 minutes', 1), ('qr', $1, now() - interval '30 minutes', 1)`, [`al13s-${RUN}-viejo`]);
+  await q(`select topes_purgar()`);
+  const vent = (await q(`select scope from rate_counters where key_hash = $1 order by scope`, [`al13s-${RUN}-viejo`])).map((x) => x.scope).join(',');
+  ok(vent === 'ramp_subir', `el barrido de los topes guarda la ventana de la hora de «ramp_subir» y purga las de un minuto (${vent})`);
+  await q(`delete from rate_counters where key_hash = $1`, [`al13s-${RUN}-viejo`]);
+
   console.log('2 · Ver el archivo (GET /api/alcohol/ramp/<id>)');
   const EVA = rol(eva, [], ['dlv.ver', 'dlv.aprobar']);
   const e1 = await RA.enlaceRamp(EVA, s8.j.id);
@@ -161,6 +180,52 @@ async function main() {
   const vistas1 = (await q1(`select count(*)::int as n from audit_entries where action = 'repartidor.ramp.ver' and actor_id = $1`, [eva])).n;
   ok(privado404(await ver((await RA.enlaceRamp(EVA, s9.j.id)).url)) && (await q1(`select count(*)::int as n from audit_entries where action = 'repartidor.ramp.ver' and actor_id = $1`, [eva])).n === vistas1,
     'si el archivo falta: el mismo 404 (nunca 500) y ningún renglón de que alguien vio algo');
+
+  console.log('3 · Seguridad · S-08: la foto de la constancia que ya no vale sale del almacén a los 30 días');
+  // Las fechas viejas no se pueden escribir por las funciones (ponen la hora de la base): solo ellas se escriben así, con la regla de escritura apagada.
+  const conReplica = async (f) => { const c = await db.connect(); try { await c.query('begin'); await c.query(`set local session_replication_role = replica`); await f(c); await c.query('commit'); }
+    catch (e) { await c.query('rollback').catch(() => undefined); throw e; } finally { c.release(); } };
+  const viejas = [['rejected', 31], ['withdrawn', 40], ['withdrawn', 10], ['rejected', 29]];
+  const ids3 = [];
+  await conReplica(async (c3) => {
+    for (const [st, dias] of viejas) {
+      const k = `privado/ramp/${crypto.randomUUID()}.jpg`; ALM.set(k, { b: FOTO.b, tipo: 'image/jpeg' });
+      ids3.push((await c3.query(`insert into driver_alcohol_certs (user_id, driver_id, business_id, city_id, object_key, expires_on, status, reject_code, created_by, reviewed_by, reviewed_at, ended_at, ended_by, created_at)
+        values ($1::uuid, $2::bigint, $3, $4, $5, $6::date, $7, $8, $9::uuid, $10::uuid, now() - make_interval(days => $11), $12::timestamptz, $13::uuid, now() - make_interval(days => $11 + 2)) returning id::text`,
+        [dario, dDario, B, CIU, k, dia(100), st, st === 'rejected' ? 'ilegible' : null, duena, st === 'withdrawn' ? null : eva, dias, st === 'rejected' ? null : new Date(Date.now() - dias * 864e5).toISOString(), st === 'withdrawn' ? duena : null])).rows[0].id);
+    }
+    // Una APROBADA cuya fecha ya pasó (la de Fede en el otro negocio): la pasa a «expired» el barrido, no la prueba.
+    const k = `privado/ramp/${crypto.randomUUID()}.jpg`; ALM.set(k, { b: FOTO.b, tipo: 'image/jpeg' });
+    ids3.push((await c3.query(`insert into driver_alcohol_certs (user_id, driver_id, business_id, city_id, object_key, expires_on, status, created_by, reviewed_by, reviewed_at, created_at)
+      values ($1::uuid, $2::bigint, $3, $4, $5, $6::date, 'approved', $7::uuid, $8::uuid, now() - interval '400 days', now() - interval '401 days') returning id::text`, [fede, dOtro, B2, CIU, k, dia(-40), duena, eva])).rows[0].id);
+  });
+  const llave = async (id) => (await q1(`select object_key as k, purged_at is not null as p, status as st, ended_at > now() - interval '5 minutes' as recien from driver_alcohol_certs where id = $1::bigint`, [id]));
+  const vivas0 = [s8.j.id, s9.j.id];
+  const ant = await Promise.all([...ids3, ...vivas0].map(llave));
+  const enl = await RA.enlaceRamp(EVA, ids3[0]);
+  await RA.purgarRamp();
+  const des = await Promise.all([...ids3, ...vivas0].map(llave));
+  const purg = des.map((x) => x.p);
+  ok(purg.join() === 'true,true,false,false,false,false,false', `rechazada de 31 días y retirada de 40: purgadas; retirada de 10, rechazada de 29, la aprobada recién vencida, la retirada al renovar y la que está en revisión: no (${purg.join()})`);
+  ok(des[4].st === 'expired' && des[4].recien === true, `la aprobada cuya fecha pasó queda «expired» por el barrido y su plazo empieza ahora (${des[4].st})`);
+  ok(!ALM.has(ant[0].k) && !ALM.has(ant[1].k) && ALM.has(ant[2].k) && ALM.has(ant[3].k) && ALM.has(ant[4].k) && ALM.has(ant[5].k), 'su archivo salió del almacén; el de las demás sigue');
+  ok((await q1(`select count(*)::int as n from audit_entries where action = 'repartidor.ramp.purgar' and target_id = $1 and after->'ref'->>'constancia' = any($2::text[]) and after::text not like '%privado%'`, [dario, [ids3[0], ids3[1]]])).n === 2,
+    'cada purga deja su renglón de auditoría (sin la llave del archivo)');
+  ok(!!enl && privado404(await ver(enl.url)) && (await RA.enlaceRamp(EVA, ids3[0])) === null, 'una constancia purgada: su enlace de antes da el mismo 404 y ya no se firma otro');
+  await conReplica((c) => c.query(`update driver_alcohol_certs set ended_at = now() - interval '31 days' where id = $1::bigint`, [ids3[4]]));
+  await RA.purgarRamp();
+  ok((await llave(ids3[4])).p && !ALM.has(ant[4].k), 'pasados 30 días, la vencida también se purga');
+  const marca = async () => JSON.stringify(await q(`select id::text, purged_at::text as p from driver_alcohol_certs where id = any($1::bigint[]) order by driver_alcohol_certs.id`, [[...ids3, ...vivas0]]));
+  const aud = async () => (await q1(`select count(*)::int as n from audit_entries where action = 'repartidor.ramp.purgar' and after->'ref'->>'constancia' = any($1::text[])`, [ids3])).n;
+  const m0 = await marca(), a0 = await aud();
+  await RA.purgarRamp();
+  ok((await marca()) === m0 && (await aud()) === a0 && a0 === 3, `otra vuelta no vuelve a purgar ni a anotar nada de estas constancias (${a0} purgas)`);
+  const rechaza = async (sqlTxt, v) => { try { await q(sqlTxt, v); return false; } catch { return true; } };
+  ok(await rechaza(`update driver_alcohol_certs set purged_at = null where id = $1::bigint`, [ids3[0]]), 'la base no deja deshacer una purga');
+  ok(await rechaza(`update driver_alcohol_certs set purged_at = now() where id = $1::bigint`, [s9.j.id]), 'la base no deja purgar una constancia en revisión');
+  ok((await q1(`select alcohol_ramp_purgada($1::bigint) as ok`, [ids3[2]])).ok === false && !(await llave(ids3[2])).p, 'antes del plazo, alcohol_ramp_purgada no purga');
+  const sinSistema = async (t) => { const c = await dbApp.connect(); try { await c.query(t, [ids3[2]]); return false; } catch { return true; } finally { c.release(); } };
+  ok(await sinSistema(`select alcohol_ramp_purgada($1::bigint)`) && await sinSistema(`select alcohol_ramp_vencer(200 + 0 * $1::bigint::int)`), 'la app sin declararse como el barrido no puede marcar una purga ni vencer constancias (solo el sistema)');
   console.log(`   · ${checks} comprobaciones en ${Math.round((Date.now() - t0) / 1000)} s`);
 }
 main().catch((e) => { fallas++; console.log(`  ✗ la prueba se cayó: ${String(e?.stack ?? e).slice(0, 800)}`); })
