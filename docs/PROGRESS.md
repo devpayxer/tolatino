@@ -5,6 +5,18 @@ _Actualizado: 13 dic 2026 (noche; ver «Ahora»). Antes: 11 dic 2026 (noche). An
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
 _5 dic 2026 (noche). La sesión que orquesta sigue viva y se compacta (BD); esto es por si hay que retomar._
 
+**14 dic · PAUSA pedida por el fundador (manda sobre todo lo de abajo):**
+- Servido: `main` = `pruebas` = 78f7170a (alcohol 9al-5 a 9al-8 y el guardián de maquetas de /diseno-alcohol).
+- 9al-9 (e077a62d, guardián alcoholFinal): pruebas locales 5/5 en verde; su corrida del CI 49198295411 se CANCELÓ por la pausa. Al retomar:
+  `node scripts/ci/subir.mjs --dirigida` desde e077a62d (sin nada más encima) y `--subir`.
+- La rama `claude/vibrant-franklin-krutwa` lleva, encima de e077a62d, en este orden: 4ea9297d (reparto al revés con tiempos del CI) y
+  4544de8b (CC) y 829d61be (docs/VELOCIDAD.md) = paquete del CI, que sube SOLO; después efd34cdd = 9al-13 + ayuda 9al-11 (WIP: tsc y
+  guardianes en verde, alrevesAlcoholRamp 49/49; faltan alrevesAlcoholLleva, alrevesAlcoholPantallas y las e2e alc9al13 y alc9al13servidor).
+- Encargos parados con su trabajo SOLO en este contenedor (worktrees en .claude/worktrees/): guardián de pruebas frágiles (9ce3dbfc,
+  parche en scratchpad/tlfir/run-mjs.patch, falta registrar alrevesPruebasFirmes ~166 s en reparto-alreves y correr las e2e tocadas);
+  selección de pruebas por pantalla tocada; rojas de la corrida nocturna. Si el contenedor se pierde, se rehacen.
+- Antes de proponer cualquier mejora de velocidad: `docs/VELOCIDAD.md`.
+
 **13 dic (noche) · estado real (manda sobre lo de abajo):**
 - `main` = `pruebas` = 48983f21, servido. DoorDash de respaldo: 9dd-0 a 9dd-9 hechos; 9dd-9 conciliación diaria (0425, 4 rondas de Fable).
   De 9dd-10: cargo de servicio (precio visto, clave 3DS con su monto, totales fijos, aviso de comisión: 0434 + 0435 índice), cola «Por firmar»
