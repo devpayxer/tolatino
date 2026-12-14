@@ -37649,6 +37649,46 @@ const guardianes = {
         }
       }
     }
+    // (6b) Seguridad · S-02 (0470, sms9p) · Una tabla con RLS escondida tras un nombre interpolado («update ${tabla} …»): el (6) no la ve. Toda consulta
+    // de apps/web cuyo from/join/into/update lleva «${…}» como tabla pasa solo si (a) el nombre se resuelve en ESTE archivo a una lista cerrada de
+    // literales (en la propia expresión, en el tipo del parámetro «x: "a" | "b"» o en «const x = …» sin otra cosa que literales) y ninguno es una tabla
+    // con RLS, o (b) la consulta declara quién pide (qAcceso delante, o ponerAcceso/txAcceso en su bloque, o recibe la transacción de quien llama y
+    // todos sus llamadores la declaran, como en (6)). Una constante de SQL interpolada («${NEG_SQL}», o una flecha que devuelve SQL) se resuelve por las
+    // tablas que nombra. Fuera, con su motivo: los tres caminos del mapa de datos (la tabla sale de mapa-de-datos.json), que el (7) obliga a declarar.
+    {
+      const MAPA = new Set(["apps/web/lib/datos/exportar.ts", "apps/web/lib/datos/purgar.ts", "apps/web/lib/datos/fusionar.ts"]);
+      const SQLQ = /\bselect\b[\s\S]*\bfrom\b|\binsert\s+into\b|\bupdate\s+\S+\s+(?:\w+\s+)?set\b|\bdelete\s+from\b/i;
+      const lits = (x) => [...x.matchAll(/["'`]([A-Za-z_][\w.]*)["'`]/g)].map((m) => m[1]);
+      for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x) && x !== AC && !MAPA.has(x))) {
+        const t = sinComent(f);
+        if (!/\b(?:from|join|into|update)\s+\$\{/i.test(t)) continue;
+        for (const b of bloques(t)) {
+          for (const m of b.t.matchAll(/`[^`]*`/g)) {
+            const q = m[0];
+            if (!SQLQ.test(q)) continue;
+            for (const x of q.matchAll(/\b(from|join|into|update)\s+\$\{([^}]+)\}/gi)) {
+              const pre = q.slice(Math.max(0, x.index - 40), x.index);
+              if (/\b(?:distinct|epoch|forward|backward)\s*$|\bextract\s*\(\s*\w+\s*$/i.test(pre)) continue;
+              const ex = x[2].trim(), nom = /^([A-Za-z_]\w*)/.exec(ex)?.[1] ?? "";
+              let cand = lits(ex), cerrada = cand.length > 0 && !/^[A-Za-z_]\w*\s*\(/.test(ex) && ex.replace(/["'`][^"'`]*["'`]|[?:=!&|()\s]|\b(?:kind|tipo|k)\b|\b[a-z]\w*\b/g, "") === "";
+              if (!cand.length && nom) {
+                const defs = [...t.matchAll(new RegExp(String.raw`(?:\b(?:const|let)|,)\s+${nom}\s*=\s*([^;\n]+)|[(,]\s*${nom}\s*:\s*((?:["'][^"']*["']\s*\|?\s*)+)`, "g"))].map((d) => d[1] ?? d[2]);
+                const tpl = defs.find((d) => /^\s*(?:\([^)]*\)\s*=>\s*)?`/.test(d));
+                if (tpl !== undefined) { const ini = t.indexOf(tpl.trim()), cuerpo = /`[^`]*`/.exec(t.slice(ini))?.[0] ?? ""; cand = [...cuerpo.matchAll(tablaSql === null ? /$^/g : new RegExp(tablaSql.source, "g"))].map((z) => z[2]); cerrada = !!cuerpo; }
+                else if (defs.length && defs.every((d) => lits(d).length && d.replace(/["'`][^"'`]*["'`]/g, "").replace(/[?:=!&|(),.{}\s]|\b\w+\b/g, "") === "" && !/\b(?:ident|format)\s*\(/.test(d))) { cand = defs.flatMap(lits); cerrada = true; }
+              }
+              const conRls = cand.filter((z) => activas.includes(z));
+              if (cerrada && !conRls.length) continue;
+              const antes = b.t.slice(Math.max(0, m.index - 400), m.index), linea = t.slice(0, b.k + m.index).split("\n").length;
+              if (/\bdb\(\)\s*\.query\s*(<[^()]*>)?\(\s*$/.test(antes)) { falla(G, f, linea, `«${x[1]} \${${ex}}» ${conRls.length ? `puede ser ${conRls.join(", ")} (tabla con RLS)` : "no se resuelve a una lista cerrada de tablas sin RLS"} y va por db() suelto: sin declarar quién pide devuelve CERO filas (Seguridad · S-02)`); continue; }
+              if (/\bqAcceso\s*(<[^()]*>)?\(\s*[^`]*,\s*$/.test(antes) || ACC.test(b.t)) continue;
+              if (/\(\s*c\s*:\s*(PoolClient|Q|Cliente)\b/.test(b.t.slice(0, 400))) { deQuienLlama.set(b.n, f); continue; }
+              falla(G, f, linea, `«${x[1]} \${${ex}}» ${conRls.length ? `puede ser ${conRls.join(", ")} (tabla con RLS)` : "no se resuelve a una lista cerrada de tablas sin RLS"} y no declara quién pide en ${b.n} (qAcceso, txAcceso o ponerAcceso en su transacción; Seguridad · S-02)`);
+            }
+          }
+        }
+      }
+    }
     for (const [n, f0] of deQuienLlama) {
       let usos = 0;
       for (const f of COD) {

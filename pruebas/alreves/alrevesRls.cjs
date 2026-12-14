@@ -233,6 +233,35 @@ for (const [f, a, b] of casos) {
   let r; try { r = guardian(); } finally { fs.writeFileSync(ruta, orig); }
   console.log(`  ${r.falla ? '✓' : '✗'} ${G} al revés (${f.split('/').pop()}: ${a.trim().slice(0, 60)})${r.out ? ' → ' + r.out.trim().slice(0, 150) : ''}`); if (r.falla) bien++;
 }
+// Seguridad · S-02 (0470, sms9p) · (6b) del guardián: la tabla escondida tras «${…}». El patrón viejo de avisos.ts › salirSms («update ${tabla}» con
+// tabla: "notifications" | "phone_messages", por db() suelto) tiene que caer nombrando phone_messages; la forma literal de hoy pasa, y el mismo
+// patrón con una lista cerrada sin tablas con RLS («tabla: "notifications"») también (el «salvo» de la regla). Cada caso mira el renglón exacto.
+const AV = 'apps/web/lib/avisos.ts';
+const ANOTAR_HOY = `  const anotar = () => pruebas && !sinPromo
+    ? (pm ? qAcceso({ sistema: "avisos" }, \`update phone_messages set sms_id = $2::bigint where id = $1::bigint\`, [id, sms])
+      : db().query(\`update notifications set sms_id = $2::bigint where id = $1::bigint\`, [id, sms]))
+    : (pm ? qAcceso({ sistema: "avisos" }, \`update phone_messages set sms_id = $2::bigint, sms_status = $3, sms_at = now() where id = $1::bigint\`, [id, sms, est])
+      : db().query(\`update notifications set sms_id = $2::bigint, sms_status = $3, sms_at = now() where id = $1::bigint\`, [id, sms, est]));`;
+const ANOTAR_VIEJO = `  const anotar = () => pruebas && !sinPromo
+    ? db().query(\`update \${tabla} set sms_id = $2::bigint where id = $1::bigint\`, [id, sms])
+    : db().query(\`update \${tabla} set sms_id = $2::bigint, sms_status = $3, sms_at = now() where id = $1::bigint\`, [id, sms, est]);`;
+const FIRMA = 'async function salirSms(tabla: "notifications" | "phone_messages",';
+const interp = [
+  ['el patrón viejo (tabla interpolada + db()) cae', [[ANOTAR_HOY, ANOTAR_VIEJO]], /avisos\.ts.*«update \$\{tabla\}» puede ser phone_messages \(tabla con RLS\) y va por db\(\) suelt/],
+  ['la forma literal de hoy pasa', [], null],
+  ['el patrón viejo con una lista cerrada sin RLS («tabla: "notifications"») pasa', [[ANOTAR_HOY, ANOTAR_VIEJO], [FIRMA, 'async function salirSms(tabla: "notifications",']], null],
+];
+for (const [que, cambios, esperado] of interp) {
+  total++;
+  const ruta = path.join(R, AV), orig = fs.readFileSync(ruta, 'utf8');
+  const falta = cambios.find(([a]) => !orig.includes(a));
+  if (falta) { console.log(`  ✗ ${G} (6b): no encontré el texto a cambiar en avisos.ts: ${falta[0].trim().slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, cambios.reduce((t, [a, b]) => t.replace(a, () => b), orig));
+  let r; try { r = guardian(); } finally { fs.writeFileSync(ruta, orig); }
+  const deAv = r.lineas.filter((l) => l.includes('avisos.ts'));
+  const si = esperado ? deAv.some((l) => esperado.test(l)) : deAv.length === 0;
+  console.log(`  ${si ? '✓' : '✗'} ${G} (6b): ${que}${si ? '' : ' → ' + (deAv.join(' | ') || r.out || '(el guardián no dijo nada de avisos.ts)').trim().slice(0, 300)}`); if (si) bien++;
+}
 for (const [sql, esperado] of nuevas) {
   total++;
   const ruta = path.join(R, NUEVA);
