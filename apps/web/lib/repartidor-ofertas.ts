@@ -489,7 +489,10 @@ export async function reasignarTramo(quien: { userId: string; negocio?: string |
       if (await esSuPersona(c, quien.userId, l.pide, l.repartidor, l.destino)) return nd("En ese viaje está tu cuenta (lo pidió, lo lleva o se lo darías): lo decide otra persona del equipo.", "Your account is part of that trip (it requested it, delivers it or would get it): another team member decides it.");
       if (await esSuNegocio(c, quien.userId, l.negocio)) return nd("Ese viaje es de un negocio tuyo: lo decide otra persona del equipo.", "That trip belongs to a business of yours: another team member decides it.");
     }
-    if (["accepted", "at_pickup"].includes(estado)) await c.query(`select (tramo_mover($1::bigint, 'searching', $2::uuid, $3, null, $4)).id`, [legId, quien.userId, papel, nota]);
+    // Seguridad · S-18 · Quien lo llevaba queda en el evento (detail.quitado, leído bajo el candado): en las rondas siguientes cuenta como si lo hubiera soltado
+    // (despacho_lo_dejo, 0450). Guardián quitadoComoSoltado.
+    if (["accepted", "at_pickup"].includes(estado)) await c.query(`select (tramo_mover($1::bigint, 'searching', $2::uuid, $3, null, $4,
+        (select jsonb_build_object('quitado', d.user_id) from delivery_legs x join delivery_drivers d on d.id = x.driver_id where x.id = $1::bigint))).id`, [legId, quien.userId, papel, nota]);
     const oferta = a ? (await c.query<{ id: string }>(`select despacho_ofrecer($1::bigint, 'directa', array[$2::bigint], null, $3::uuid, $4, $5)::text as id`, [legId, a, quien.userId, papel, nota])).rows[0]!.id : null;
     if (quien.staff) await auditar(c, { actor: quien.userId, action: "reparto.reasignar", targetKind: "delivery_leg", targetId: legId, city: l.ciudad, before: { repartidor: l.drv, paso: PASO_ES[estado] ?? "—" }, after: { a }, reason: nota });
     return { ok: true as const, oferta };
