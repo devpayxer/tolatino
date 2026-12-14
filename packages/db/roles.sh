@@ -2,7 +2,7 @@
 # E5 (BM) · Les pone su clave a los roles de la base (0390: tolatino_app, tolatino_lectura, tolatino_monitor). Los roles nacen SIN clave (nadie entra);
 # la clave nace en el servidor (secreto_nace, nunca en el repo) y llega aquí por el entorno. Lo corren deploy.sh (después de migrar.sh y ANTES de cambiar
 # la app: la app nueva entra con tolatino_app) y pruebas/servir/base.sh. Mismo «compose» que migrar.sh:
-#   DB_APP_PASSWORD=… [DB_LECTURA_PASSWORD=…] [DB_MONITOR_PASSWORD=…] bash packages/db/roles.sh docker compose --env-file … -f …
+#   DB_APP_PASSWORD=… [DB_LECTURA_PASSWORD=…] [DB_MONITOR_PASSWORD=…] [DB_ACCESO_LLAVE=…] bash packages/db/roles.sh docker compose --env-file … -f …
 # La clave de la app es obligatoria (sin ella la app nueva no entra: se detiene aquí, antes de cambiarla); las otras dos, si vienen. Solo hex (las recetas
 # de infra/comun/lib.sh): nunca hace falta escapar nada. Va por la entrada de psql, nunca en la línea de órdenes; no se imprime. Idempotente.
 set -euo pipefail
@@ -34,7 +34,15 @@ for par in "tolatino_lectura:${DB_LECTURA_PASSWORD:-}" "tolatino_monitor:${DB_MO
   hex "$v" || { echo "[roles] ✗ la clave de $rol no es hex de 32 a 128 caracteres" >&2; exit 1; }
   sql="$sql alter role $rol password '$v';"
 done
+# Seguridad · S-03 (0468) · La llave con la que la app firma quién pide (lib/acceso-db.ts): la misma DB_ACCESO_LLAVE que recibe la app, en la tabla que solo
+# lee el dueño (acceso_llave). Sin ella la base no cree ninguna declaración (cierra en falso: la RLS no deja ver nada); se avisa y se sigue.
+if [ -n "${DB_ACCESO_LLAVE:-}" ]; then
+  [[ "$DB_ACCESO_LLAVE" =~ ^[0-9a-f]{64,128}$ ]] || { echo "[roles] ✗ DB_ACCESO_LLAVE no es hex de 64 a 128 caracteres" >&2; exit 1; }
+  sql="$sql insert into acceso_llave (id, llave) values (1, decode('$DB_ACCESO_LLAVE', 'hex')) on conflict (id) do update set llave = excluded.llave, puesta_en = now() where acceso_llave.llave is distinct from excluded.llave;"
+else
+  echo "[roles] aviso: sin DB_ACCESO_LLAVE la base no cree quién pide (la RLS no deja ver nada al rol de la app)" >&2
+fi
 # Sin registro de la orden (lleva la clave), ni cuando dura ni cuando falla, ni en pg_stat_statements (lo lee tolatino_monitor con pg_monitor; si el
 # módulo no está cargado, el set queda como una variable más y no falla): solo para esta sesión.
 printf 'set log_statement = none;\nset log_min_duration_statement = -1;\nset log_min_error_statement = panic;\nset pg_stat_statements.track = '"'"'none'"'"';\n%s\n' "$sql" | psql >/dev/null
-echo "[roles] claves puestas (tolatino_app${DB_LECTURA_PASSWORD:+, tolatino_lectura}${DB_MONITOR_PASSWORD:+, tolatino_monitor})"
+echo "[roles] claves puestas (tolatino_app${DB_LECTURA_PASSWORD:+, tolatino_lectura}${DB_MONITOR_PASSWORD:+, tolatino_monitor}${DB_ACCESO_LLAVE:+, llave de quién pide})"

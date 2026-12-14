@@ -85,7 +85,8 @@ fi
 #   QR_LLAVE_PRIVADA (6c: una por entorno; un QR del sandbox nunca vale en producción) · VAPID_PRIVADA (8c) · REVISION_CODIGO_* (8i: el código fijo de
 #   cada cuenta de revisión de Apple y Google; nunca en el repo ni en el chat).
 #   DB_APP_PASSWORD · DB_LECTURA_PASSWORD (E5, BM: la clave del rol de la app y la de lectura; 3c-roles se las pone a los roles).
-for n in AUTH_SECRET DATOS_SECRET BARRIDO_TOKEN QR_LLAVE_PRIVADA VAPID_PRIVADA DB_APP_PASSWORD DB_LECTURA_PASSWORD \
+#   DB_ACCESO_LLAVE (Seguridad · S-03: la llave con la que la app firma quién pide; 3c-roles la deja en la base, la app la recibe del compose).
+for n in AUTH_SECRET DATOS_SECRET BARRIDO_TOKEN QR_LLAVE_PRIVADA VAPID_PRIVADA DB_APP_PASSWORD DB_LECTURA_PASSWORD DB_ACCESO_LLAVE \
          REVISION_CODIGO_CLIENTE REVISION_CODIGO_NEGOCIO REVISION_CODIGO_REPARTIDOR REVISION_CODIGO_PUERTA; do
   secreto_nace "$ENV_FILE" "$n"
 done
@@ -176,6 +177,7 @@ bash "$REPO/packages/db/migrar.sh" "${COMPOSE[@]}"
 #     Su clave (nace en el servidor, paso 2) se le pone al rol aquí, con la app vieja sirviendo y ANTES de cambiarla: si falla, se detiene aquí y la app
 #     sigue con lo de antes (la vieja entra como tolatino). Guardián rolesMinimoPrivilegio.
 DB_APP_PASSWORD=$(grep -m1 '^DB_APP_PASSWORD=' "$ENV_FILE" | cut -d= -f2-) DB_LECTURA_PASSWORD=$(grep -m1 '^DB_LECTURA_PASSWORD=' "$ENV_FILE" | cut -d= -f2-) \
+  DB_ACCESO_LLAVE=$(grep -m1 '^DB_ACCESO_LLAVE=' "$ENV_FILE" | cut -d= -f2-) \
   bash "$REPO/packages/db/roles.sh" "${COMPOSE[@]}"
 
 tramo semilla

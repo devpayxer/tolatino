@@ -37376,8 +37376,48 @@ const guardianes = {
     if (!existsSync(AC)) return falla(G, AC, 0, "falta lib/acceso-db.ts (quién pide, para las tablas con RLS)");
     for (const f of codigo) if (f !== AC && /\.(tsx?|jsx?|mjs|cjs|sh)$/.test(f) && !f.startsWith("guardianes/") && /tolatino\.acceso/.test(readFileSync(f, "utf8"))) falla(G, f, 0, "«tolatino.acceso» solo lo pone lib/acceso-db.ts (quién pide no se declara a mano)");
     const ac = sinComent(AC);
-    if (!/set_config\('tolatino\.acceso', \$1, true\) is not null and now\(\) < statement_timestamp\(\) as en_tx/.test(ac) || !/if \(r\.rows\[0\]\?\.en_tx !== true\) throw /.test(ac))
-      falla(G, AC, 0, "ponerAcceso declara con set_config(…, true) (local a la transacción) y se niega fuera de una transacción");
+    if (!/select now\(\) < statement_timestamp\(\) as en_tx, pg_backend_pid\(\)::text as pid, \(\(extract\(epoch from now\(\)\) \* 1000000\)::bigint\)::text as us/.test(ac) || !/if \(x\?\.en_tx !== true\) throw /.test(ac))
+      falla(G, AC, 0, "ponerAcceso se niega fuera de una transacción y pide a la base, en ella, el pid de la conexión y now() en µs (a lo que se ata la firma)");
+    // (5b) Seguridad · S-03 · Quién pide va FIRMADO y la base solo cree lo que verifica. En el código: ponerAcceso pone el texto y su firma en la MISMA
+    // orden, la firma es HMAC-SHA256 de «texto|pid|µs» con la llave del entorno, y sin llave lanza (nunca declara sin firma). En la base: la ÚLTIMA
+    // acceso_texto() es la que verifica (security definer, ruta fija, en el proceso de la conexión, la llave de acceso_llave, '' si no casa); ninguna
+    // otra función ni política lee «tolatino.acceso»; acceso_llave no la lee ni el rol de la app ni el de lectura (ni por grant posterior); roles.sh la
+    // pone y los dos despliegues se la pasan. Al revés: pruebas/alreves/alrevesRls.cjs (casos S-03 y, contra la base, firmas que no casan).
+    {
+      const S3 = "Seguridad · S-03";
+      if (!/select set_config\('tolatino\.acceso', \$1, true\) is not null and set_config\('tolatino\.acceso_firma', \$2, true\) is not null as ok`,\s*\[texto, firmaAcceso\(texto, x\.pid, x\.us, llave\)\]\);/.test(ac) || (ac.match(/tolatino\.acceso'/g) ?? []).length !== 1)
+        falla(G, AC, 0, `ponerAcceso declara el texto JUNTO con su firma (set_config de tolatino.acceso y tolatino.acceso_firma en una orden, firmaAcceso(texto, pid, µs, llave)); ninguna otra declaración sin firma (${S3})`);
+      if (!/return createHmac\("sha256", llave\)\.update\(`\$\{texto\}\|\$\{pid\}\|\$\{microsegundos\}`, "utf8"\)\.digest\("hex"\);/.test(ac))
+        falla(G, AC, 0, `firmaAcceso: HMAC-SHA256 con la llave del entorno sobre «texto|pid|µs» (lo mismo que verifica acceso_texto() en la base; ${S3})`);
+      if (!/const h = process\.env\.DB_ACCESO_LLAVE \?\? "";\s*if \(!LLAVE\.test\(h\)\) throw new Error\(/.test(ac) || !/const LLAVE = \/\^\[0-9a-f\]\{64,128\}\$\/i;/.test(ac) || !/const texto = textoAcceso\(a\), llave = llaveAcceso\(\);/.test(ac))
+        falla(G, AC, 0, `sin DB_ACCESO_LLAVE (hex de 32 a 64 bytes) ponerAcceso lanza antes de tocar la base: nunca declara sin firma ni con una llave de respaldo (${S3})`);
+      const IN = "apps/web/instrumentation.ts";
+      if (!/\(await import\("\.\/lib\/entorno"\)\)\.entornoActual\(\) === "produccion" && !\/\^\[0-9a-f\]\{64,128\}\$\/i\.test\(process\.env\.DB_ACCESO_LLAVE \?\? ""\)\) throw /.test(existsSync(IN) ? readFileSync(IN, "utf8") : ""))
+        falla(G, IN, 0, `en producción, sin DB_ACCESO_LLAVE la app no arranca (${S3})`);
+      const sc = (c) => c.replace(/'(?:[^']|'')*'|"[^"]*"|\/\*[\s\S]*?\*\/|--[^\n]*/g, (z) => (z[0] === "'" || z[0] === '"' ? z : " "));
+      const mm = mig.map(([f]) => [f, sc(readFileSync(f, "utf8").toLowerCase())]), tt = mm.map(([, t]) => t).join("\n;\n");
+      const enArch = (k) => { let n = 0; for (const [f, t] of mm) { if (k <= n + t.length) return f; n += t.length + 3; } return MD; };
+      const ultimas = new Map();
+      for (const m of tt.matchAll(/create (?:or replace )?function\s+(?:public\.)?(\w+)\s*\(([^)]*)\)([\s\S]*?)\$(\w*)\$([\s\S]*?)\$\4\$([^;]*);/g)) ultimas.set(m[1], { k: m.index, cab: m[3] + m[6], cuerpo: m[5] });
+      const at = ultimas.get("acceso_texto");
+      const FIRMA = /^\s*declare\s+t text := coalesce\(current_setting\('tolatino\.acceso', true\), ''\);\s+f text := coalesce\(current_setting\('tolatino\.acceso_firma', true\), ''\);\s+k bytea;\s+begin\s+if t = '' or f = '' then return ''; end if;\s+select l\.llave into k from public\.acceso_llave l where l\.id = 1;\s+if k is null or f is distinct from encode\(public\.hmac\(convert_to\(t \|\| '\|' \|\| pg_backend_pid\(\) \|\| '\|' \|\| \(extract\(epoch from now\(\)\) \* 1000000\)::bigint, 'utf8'\), k, 'sha256'\), 'hex'\) then\s+return '';\s+end if;\s+return t;\s+end\s*$/;
+      if (!at || !/language plpgsql stable parallel restricted security definer set search_path = pg_catalog, pg_temp/.test(at.cab) || !FIRMA.test(at.cuerpo))
+        falla(G, at ? enArch(at.k) : M1, 0, `la última acceso_texto() verifica la firma (plpgsql security definer, parallel restricted, search_path = pg_catalog, pg_temp; HMAC-SHA256 de «texto|pg_backend_pid()|now() en µs» con la llave de public.acceso_llave) y devuelve '' si falta o no casa: cierra en falso (${S3})`);
+      for (const [n, d] of ultimas) if (n !== "acceso_texto" && /tolatino\.acceso/.test(d.cuerpo + d.cab)) falla(G, enArch(d.k), 0, `${n}() lee «tolatino.acceso» sin pasar por la verificación: quién pide se lee solo con acceso_texto() (${S3})`);
+      for (const m of tt.matchAll(/create policy [^;]*tolatino\.acceso[^;]*;/g)) falla(G, enArch(m.index), 0, `una política lee «tolatino.acceso» directo: va por acceso_ve_todo()/acceso_usuario()/acceso_negocio() (${S3})`);
+      const ul = (re) => { let k = -1; for (const m of tt.matchAll(new RegExp(re, "g"))) k = m.index; return k; };
+      for (const n of ["acceso_ve_todo", "acceso_usuario", "acceso_negocio"]) if (!(ul(`alter function ${n}\\(\\) parallel restricted;`) > (ultimas.get(n)?.k ?? Infinity))) falla(G, M1, 0, `${n}() parallel restricted después de su última definición (un trabajador paralelo tiene otro pg_backend_pid: la firma no casaría) (${S3})`);
+      const crea = ul("create table if not exists acceso_llave \\("), quita = ul("revoke all on table acceso_llave from tolatino_app, tolatino_lectura, tolatino_monitor;"), quitaP = ul("revoke all on table acceso_llave from public;");
+      const da = Math.max(ul("grant [^;]* on (?:table )?(?:public\\.)?acceso_llave\\b"), ul("grant [^;]* on all tables in schema public to"), ul("alter table (?:public\\.)?acceso_llave (?:owner|enable|disable)"));
+      if (crea < 0 || quita < crea || quitaP < crea || da > quita) falla(G, crea < 0 ? M1 : enArch(Math.max(da, crea)), 0, `acceso_llave la lee solo el dueño: después de crearla se le quita todo a public, tolatino_app, tolatino_lectura y tolatino_monitor, y nada después se lo devuelve (${S3})`);
+      for (const [f, re, que] of [
+        ["packages/db/roles.sh", /insert into acceso_llave \(id, llave\) values \(1, decode\('\$DB_ACCESO_LLAVE', 'hex'\)\)/, "roles.sh deja la llave en acceso_llave (en la orden sin registro)"],
+        ["infra/pruebas/deploy.sh", /\n  DB_ACCESO_LLAVE=\$\(grep -m1 '\^DB_ACCESO_LLAVE=' "\$ENV_FILE" \| cut -d= -f2-\) \\\n  bash "\$REPO\/packages\/db\/roles\.sh"/, "el despliegue del sandbox le pasa DB_ACCESO_LLAVE a roles.sh"],
+        ["infra/produccion/deploy.sh", /REVISION_CODIGO_PUERTA DB_ACCESO_LLAVE; do secreto_nace "\$ENV_FILE" "\$n"; done\n(?:  #[^\n]*\n)*  export DB_ACCESO_LLAVE="\$\(envval DB_ACCESO_LLAVE\)"\n[\s\S]*\n  av_migrar\(\) \{/, "el despliegue de producción hace nacer DB_ACCESO_LLAVE y la exporta antes de av_migrar (roles.sh la hereda)"],
+        ["infra/pruebas/docker-compose.yml", /^\s+DB_ACCESO_LLAVE: \$\{DB_ACCESO_LLAVE:-\}\s*$/m, "la app del sandbox recibe DB_ACCESO_LLAVE"],
+        ["infra/produccion/compose-app.yml", /^\s+DB_ACCESO_LLAVE: \$\{DB_ACCESO_LLAVE\}\s*$/m, "la app de producción recibe DB_ACCESO_LLAVE"],
+      ]) if (!re.test(existsSync(f) ? readFileSync(f, "utf8") : "")) falla(G, f, 0, `${que} (${S3})`);
+    }
     if (!/const UUID = \/\^\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{12\}\$\/i;/.test(ac) || !/const ETIQUETA = \/\^\[a-z0-9\]\[a-z0-9_\.-\]\{0,59\}\$\/;/.test(ac) || !/const NEGOCIO = \/\^\[A-Za-z0-9\]\[A-Za-z0-9_\.-\]\{0,79\}\$\/;/.test(ac) || !/throw new Error\("acceso: quién pide no tiene forma"\);/.test(ac))
       falla(G, AC, 0, "textoAcceso solo declara ids con su forma (uuid, etiqueta, id de negocio; lo mismo que lee la base) y lanza si no");
     // (6) Toda consulta del código a una activa declara quién pide.

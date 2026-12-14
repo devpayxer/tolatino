@@ -11,7 +11,7 @@ const G = 'rlsTablasDelicadas';
 const J = 'packages/db/rls.json', M1 = 'packages/db/migrations/0391_rls_tablas_delicadas.sql', AC = 'apps/web/lib/acceso-db.ts', RP = 'apps/web/lib/repartidor-papeles.ts',
   PA = 'apps/web/lib/papeles-admin.ts', PU = 'apps/web/lib/datos/purgar.ts', FU = 'apps/web/lib/datos/fusionar.ts', EX = 'apps/web/lib/datos/exportar.ts', IN = 'apps/web/lib/inscripciones.ts',
   CF = 'apps/web/lib/citas-flujo.ts', AU = 'apps/web/app/admin/acciones-usuarios.ts', NUEVA = nuevaMigracion(),
-  M53 = 'packages/db/migrations/0453_acceso_exigir_persona_cerrada.sql';
+  M53 = 'packages/db/migrations/0453_acceso_exigir_persona_cerrada.sql', M68 = 'packages/db/migrations/0468_acceso_firmado.sql', INS = 'apps/web/instrumentation.ts';
 // 14 dic · La migración sembrada es la MÁS NUEVA (un número después de la última), como lo sería una de verdad: con un número fijo viejo (0399), una
 // función que una migración posterior redefine (driver_papeles_falta en 0449) dejaba de ser la «última definición» y el caso ya no medía nada.
 function nuevaMigracion() {
@@ -45,14 +45,15 @@ const casos = [
   ['infra/produccion/compose-base.yml', '      POSTGRES_USER: tolatino\n', '      POSTGRES_USER: tolatino_migra\n'],
   ['packages/db/migrar.sh', '-U tolatino -d tolatino -qAt', '-U tolatino_migra -d tolatino -qAt'],
   ['infra/pruebas/docker-compose.yml', '      POSTGRES_USER: tolatino\n', '      POSTGRES_USER: tolatino_migra\n'],
-  ['packages/db/migrations/0392_acceso_ruta_fija.sql', 'alter function acceso_texto() set search_path = pg_catalog, pg_temp;\n', ''],
+  // acceso_texto() sin ruta fija, en su definición vigente (0468: la que verifica la firma; 0392 fijaba la de 0391).
+  [M68, 'parallel restricted security definer set search_path = pg_catalog, pg_temp as $$', 'parallel restricted security definer as $$'],
   ['packages/db/migrations/0392_acceso_ruta_fija.sql', 'alter function acceso_exigir_equipo(uuid, text) set search_path = public, pg_temp;', 'alter function acceso_exigir_equipo(uuid, text) set search_path = pg_temp, public;'],
   [PA, 'export async function papelesPorVencer(', 'export async function zzComillas() { return db().query("select 1 from driver_documents limit 1"); }\nexport async function papelesPorVencer('],
   [PA, 'export async function papelesPorVencer(', "export async function zzSimples(c: { query: (s: string) => unknown }) { await Promise.resolve(); return c.query('select count(*) from op_private'); }\nexport async function papelesPorVencer("],
   [M1, 'alter function driver_documents_antes() security definer set search_path = public, pg_temp;\n', ''],
   [M1, 'returns boolean language sql stable security definer set search_path = public, pg_temp\n  as $$ select exists (select 1 from op_private', 'returns boolean language sql stable\n  as $$ select exists (select 1 from op_private'],
   [AC, "select set_config('tolatino.acceso', $1, true) is not null", "select set_config('tolatino.acceso', $1, false) is not null"],
-  [AC, 'if (r.rows[0]?.en_tx !== true) throw ', 'if (r.rows[0]?.en_tx === null) throw '],
+  [AC, 'if (x?.en_tx !== true) throw ', 'if (x?.en_tx === null) throw '],
   [AC, 'const ETIQUETA = /^[a-z0-9][a-z0-9_.-]{0,59}$/;', 'const ETIQUETA = /^.{1,60}$/;'],
   [RP, 'await qAcceso(BARRIDO, `update driver_documents set aviso_dias = $2', 'await db().query(`update driver_documents set aviso_dias = $2'],
   [RP, 'const conFila = new Set(viejos.length ? (await qAcceso<{ k: string }>(BARRIDO, `select object_key', 'const conFila = new Set(viejos.length ? (await db().query<{ k: string }>(`select object_key'],
@@ -63,6 +64,19 @@ const casos = [
   [EX, ' await ponerAcceso(t, { sistema: "exportar" }); return hacer(t);', ' return hacer(t);'],
   [AU, '    await ponerAcceso(c, { equipo: s.id }); //', '    //'],
   [IN, 'await ponerAcceso(c, { usuario: userId });', 'await Promise.resolve();'],
+  // Seguridad · S-03 · quién pide va firmado y la base solo cree lo que verifica.
+  [AC, "set_config('tolatino.acceso_firma', $2, true) is not null as ok`,\n    [texto, firmaAcceso(texto, x.pid, x.us, llave)]", "set_config('zz', $2, true) is not null as ok`,\n    [texto, '']"],
+  [AC, 'if (!LLAVE.test(h)) throw new Error(', 'if (!LLAVE.test(h)) return Buffer.from("0"); if (!h) throw new Error('],
+  [AC, '.update(`${texto}|${pid}|${microsegundos}`, "utf8")', '.update(`${texto}`, "utf8")'],
+  [M68, "then\n    return '';\n  end if;\n  return t;", "then\n    return t;\n  end if;\n  return t;"],
+  [M68, "revoke all on table acceso_llave from tolatino_app, tolatino_lectura, tolatino_monitor;\n", ''],
+  [M68, 'stable parallel restricted security definer set search_path = pg_catalog, pg_temp as $$', 'stable parallel safe set search_path = pg_catalog, pg_temp as $$'],
+  [M68, 'alter function acceso_usuario() parallel restricted;\n', ''],
+  [INS, '.entornoActual() === "produccion" && !/^[0-9a-f]{64,128}$/i', '.entornoActual() === "zz" && !/^[0-9a-f]{64,128}$/i'],
+  ['infra/produccion/deploy.sh', '  export DB_ACCESO_LLAVE="$(envval DB_ACCESO_LLAVE)"\n', ''],
+  ['packages/db/roles.sh', 'insert into acceso_llave (id, llave)', 'insert into zz_llave (id, llave)'],
+  ['infra/pruebas/deploy.sh', "\n  DB_ACCESO_LLAVE=$(grep -m1 '^DB_ACCESO_LLAVE=' \"$ENV_FILE\" | cut -d= -f2-) \\", ''],
+  ['infra/produccion/compose-app.yml', '      DB_ACCESO_LLAVE: ${DB_ACCESO_LLAVE}\n', ''],
   [CF, 'async function borrarNotas() {\n', 'async function borrarNotas() {\n  await db().query(`select set_config(\'tolatino.acceso\', \'sistema:x\', false)`);\n'],
 ];
 // Cada una con lo que el guardián tiene que nombrar (no basta con que falle: tiene que fallar por ESO).
@@ -92,6 +106,13 @@ const nuevas = [
   ["create or replace function zz_exige_espacios(p_by uuid) returns void language plpgsql stable as $$ begin if not (acceso_es_dueno() or acceso_usuario ( ) = p_by) then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
   ["create or replace function zz_exige_select(p_by uuid) returns void language plpgsql stable as $$ begin if not (acceso_es_dueno() or p_by = (select acceso_usuario())) then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
   ["create or replace function zz_exige_positiva(p_by uuid) returns void language plpgsql stable as $$ begin if acceso_usuario() <> p_by then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
+  // Seguridad · S-03 · la base vuelve a creer el texto sin firma, otra función o una política lo lee directo, o la llave queda al alcance de la app.
+  ["create or replace function acceso_texto() returns text language sql stable parallel safe set search_path = pg_catalog, pg_temp as $$ select coalesce(current_setting('tolatino.acceso', true), '') $$;", /última acceso_texto\(\) verifica la firma/],
+  ["create or replace function zz_lee() returns text language sql stable as $$ select current_setting('tolatino.acceso', true) $$;", /zz_lee\(\) lee «tolatino\.acceso» sin pasar por la verificación/],
+  ["create policy zz on op_private to tolatino_app using (current_setting('tolatino.acceso', true) <> '') with check (true);", /política lee «tolatino\.acceso» directo/],
+  ['grant select on acceso_llave to tolatino_app;', /acceso_llave la lee solo el dueño/],
+  ['grant select on all tables in schema public to tolatino_lectura;', /acceso_llave la lee solo el dueño/],
+  ["create or replace function acceso_negocio() returns text language sql stable parallel safe as $$ select null::text $$;", /acceso_negocio\(\) parallel restricted/],
   ["create or replace function zz_exige_elsif(p_b text) returns void language plpgsql stable as $$ begin if p_b is null then return; elsif acceso_negocio() != p_b then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
 ];
 let bien = 0, total = 0;
@@ -121,7 +142,10 @@ let base = null; try { base = ENT.DB; } catch { base = null; }
 if (!base) { total++; console.log(`  ✗ ${G}: sin base de la corrida (PRUEBAS_DB_CONT): la parte contra la base no corrió`); }
 else {
   const [t1, t2] = require('../lib/telefono-libre.cjs').telefonosLibres('570555', 2).map((x) => '+1' + x); // dos libres (la transacción se deshace)
+  // Seguridad · S-03 · Quién pide va firmado (lib/acceso-db.ts): aquí se firma igual, con la llave de la base, en una función temporal; y una firma hecha
+  // en OTRA transacción de esta misma conexión (firma_vieja) para comprobar que no sirve en esta.
   const sql = `\\set ON_ERROR_STOP 1
+select encode(hmac(convert_to('sistema:alreves|' || pg_backend_pid() || '|' || (extract(epoch from now()) * 1000000)::bigint, 'UTF8'), (select llave from acceso_llave where id = 1), 'sha256'), 'hex') as firma_vieja \\gset
 begin;
 update feature_flags set enabled = true, scope = 'all' where key = 'reparto.independientes';
 with a as (insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('${t1}', now(), 'Uno', 'Rls', 'hzl', true), ('${t2}', now(), 'Dos', 'Rls', 'hzl', true) returning id, phone)
@@ -132,9 +156,11 @@ insert into driver_documents (user_id, city_id, kind, object_key, content_type, 
 select set_config('zz.op', (select o.id::text from operations o where o.user_id is not null and o.business_id is not null and not exists (select 1 from op_private p where p.operation_id = o.id) order by o.id limit 1), true) is not null as op;
 select set_config('zz.ou', (select user_id::text from operations where id = current_setting('zz.op')::bigint), true) is not null and set_config('zz.ob', (select business_id from operations where id = current_setting('zz.op')::bigint), true) is not null as op2;
 insert into op_private (operation_id, reason, note_enc) values (current_setting('zz.op')::bigint, 'destinatario', null);
+select set_config('zz.k', coalesce((select encode(llave, 'hex') from acceso_llave where id = 1), ''), true) is not null as llave;
+create function pg_temp.zz_firmar(t text) returns boolean language sql volatile as $f$ select set_config('tolatino.acceso', t, true) is not null and set_config('tolatino.acceso_firma', encode(hmac(convert_to(t || '|' || pg_backend_pid() || '|' || (extract(epoch from now()) * 1000000)::bigint, 'UTF8'), decode(current_setting('zz.k'), 'hex'), 'sha256'), 'hex'), true) is not null $f$;
 set local role tolatino_app;
 select 'sin:' || (select count(*) from driver_documents) || ':' || (select count(*) from op_private) || ':' || (select count(*) from driver_documents_now) || ':' || op_tiene_privado(current_setting('zz.op')::bigint);
-select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u1'), true) is not null;
+select pg_temp.zz_firmar('usuario:' || current_setting('zz.u1'));
 select 'u1:' || (select count(*) from driver_documents where user_id = current_setting('zz.u1')::uuid) || ':' || (select count(*) from driver_documents where user_id <> current_setting('zz.u1')::uuid) || ':' || (select count(*) from driver_documents_now where user_id = current_setting('zz.u2')::uuid);
 with x as (update driver_documents set aviso_dias = aviso_dias where user_id = current_setting('zz.u2')::uuid returning 1) select 'upd:' || count(*) from x;
 savepoint s1;
@@ -142,46 +168,60 @@ savepoint s1;
 insert into driver_documents (user_id, city_id, kind, object_key, content_type, bytes, expires_on) values (current_setting('zz.u2')::uuid, 'hzl', 'insurance', 'privado/docs/' || gen_random_uuid() || '.jpg', 'image/jpeg', 2048, current_date + 200);
 \\set ON_ERROR_STOP 1
 rollback to savepoint s1;
-select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.ou'), true) is not null;
+select pg_temp.zz_firmar('usuario:' || current_setting('zz.ou'));
 select 'ou:' || (select count(*) from op_private where operation_id = current_setting('zz.op')::bigint) || ':' || (select count(*) from op_private p join operations o on o.id = p.operation_id where o.user_id <> current_setting('zz.ou')::uuid);
-select set_config('tolatino.acceso', 'negocio:' || current_setting('zz.ob'), true) is not null;
+select pg_temp.zz_firmar('negocio:' || current_setting('zz.ob'));
 select 'ob:' || (select count(*) from op_private where operation_id = current_setting('zz.op')::bigint) || ':' || (select count(*) from driver_documents) || ':' || (select count(*) from op_private p join operations o on o.id = p.operation_id where o.business_id is distinct from current_setting('zz.ob'));
-select set_config('tolatino.acceso', 'sistema:alreves', true) is not null;
+select pg_temp.zz_firmar('sistema:alreves');
 select 'sis:' || ((select count(*) from driver_documents where user_id in (current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid)) = 2) || ':' || ((select count(*) from op_private where operation_id = current_setting('zz.op')::bigint) = 1);
-select set_config('tolatino.acceso', 'equipo:' || gen_random_uuid(), true) is not null;
+select pg_temp.zz_firmar('equipo:' || gen_random_uuid());
 select 'eq:' || ((select count(*) from driver_documents where user_id in (current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid)) = 2);
-select set_config('tolatino.acceso', 'equipo:no-es-uuid', true) is not null;
+select pg_temp.zz_firmar('equipo:no-es-uuid');
 select 'malo:' || (select count(*) from driver_documents) || ':' || (select count(*) from op_private);
-select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u1') || ' or true', true) is not null;
+select pg_temp.zz_firmar('usuario:' || current_setting('zz.u1') || ' or true');
 select 'inyecta:' || (select count(*) from driver_documents);
+select set_config('tolatino.acceso', 'sistema:alreves', true) is not null and set_config('tolatino.acceso_firma', '', true) is not null;
+select 'sinfirma:' || (select count(*) from driver_documents where user_id in (current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid)) || ':' || (select count(*) from op_private where operation_id = current_setting('zz.op')::bigint) || ':' || acceso_ve_todo();
+select set_config('tolatino.acceso_firma', encode(hmac(convert_to('sistema:alreves|' || pg_backend_pid() || '|' || (extract(epoch from now()) * 1000000)::bigint, 'UTF8'), gen_random_bytes(32), 'sha256'), 'hex'), true) is not null;
+select 'otrallave:' || (select count(*) from driver_documents where user_id in (current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid)) || ':' || (select count(*) from op_private where operation_id = current_setting('zz.op')::bigint);
+select set_config('tolatino.acceso_firma', :'firma_vieja', true) is not null;
+select 'otratx:' || (select count(*) from driver_documents where user_id in (current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid)) || ':' || (select count(*) from op_private where operation_id = current_setting('zz.op')::bigint);
+select set_config('tolatino.acceso_firma', encode(hmac(convert_to('sistema:alreves|' || (pg_backend_pid() + 1) || '|' || (extract(epoch from now()) * 1000000)::bigint, 'UTF8'), decode(current_setting('zz.k'), 'hex'), 'sha256'), 'hex'), true) is not null;
+select 'otraconex:' || (select count(*) from driver_documents where user_id in (current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid)) || ':' || (select count(*) from op_private where operation_id = current_setting('zz.op')::bigint);
+select pg_temp.zz_firmar('usuario:' || current_setting('zz.u1')) and set_config('tolatino.acceso', 'sistema:alreves', true) is not null;
+select 'cambiado:' || (select count(*) from driver_documents where user_id in (current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid)) || ':' || (select count(*) from op_private where operation_id = current_setting('zz.op')::bigint);
+select pg_temp.zz_firmar('sistema:alreves');
+select 'firmado:' || (select count(*) from driver_documents where user_id in (current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid)) || ':' || (select count(*) from op_private where operation_id = current_setting('zz.op')::bigint);
+do $g$ begin perform 1 from acceso_llave; perform set_config('zz.k1', 'lee', true); exception when insufficient_privilege then perform set_config('zz.k1', 'negado', true); end $g$;
+select 'llave:' || current_setting('zz.k1');
 reset role;
 -- Las funciones como su dueño que escriben exigen quién pide. Con la SESIÓN de la app (no set role: el dueño pasa por ser la sesión).
 set local session authorization tolatino_app;
-select set_config('tolatino.acceso', '', true) is not null;
+select pg_temp.zz_firmar('');
 do $g$ begin perform papeles_barrido(1); perform set_config('zz.g1', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g1', 'negado', true); when others then perform set_config('zz.g1', 'otro:' || sqlstate, true); end $g$;
 do $g$ begin perform antecedentes_aplicar(0, 'clear', 'clear', null); perform set_config('zz.g2', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g2', 'negado', true); when others then perform set_config('zz.g2', 'otro:' || sqlstate, true); end $g$;
-select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u2'), true) is not null;
+select pg_temp.zz_firmar('usuario:' || current_setting('zz.u2'));
 do $g$ begin perform driver_indep_al_dia(current_setting('zz.u1')::uuid); perform set_config('zz.g3', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g3', 'negado', true); when others then perform set_config('zz.g3', 'otro:' || sqlstate, true); end $g$;
-select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u1'), true) is not null;
+select pg_temp.zz_firmar('usuario:' || current_setting('zz.u1'));
 do $g$ begin perform driver_indep_al_dia(current_setting('zz.u1')::uuid); perform set_config('zz.g4', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g4', 'negado', true); when others then perform set_config('zz.g4', 'otro:' || sqlstate, true); end $g$;
-select set_config('tolatino.acceso', 'equipo:' || gen_random_uuid(), true) is not null;
+select pg_temp.zz_firmar('equipo:' || gen_random_uuid());
 do $g$ begin perform antecedentes_retirar(0, gen_random_uuid()); perform set_config('zz.g5', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g5', 'negado', true); when others then perform set_config('zz.g5', 'otro:' || sqlstate, true); end $g$;
 select set_config('zz.st', gen_random_uuid()::text, true) is not null;
-select set_config('tolatino.acceso', 'equipo:' || current_setting('zz.st'), true) is not null;
+select pg_temp.zz_firmar('equipo:' || current_setting('zz.st'));
 do $g$ begin perform antecedentes_decidir(0, current_setting('zz.st')::uuid, 'approve'); perform set_config('zz.g7', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g7', 'negado', true); when others then perform set_config('zz.g7', 'otro:' || sqlstate, true); end $g$;
 do $g$ begin perform antecedentes_aplicar(0, 'clear', 'clear', null); perform set_config('zz.g8', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g8', 'negado', true); when others then perform set_config('zz.g8', 'otro:' || sqlstate, true); end $g$;
-select set_config('tolatino.acceso', '', true) is not null;
+select pg_temp.zz_firmar('');
 do $g$ begin perform driver_indep_al_dia(current_setting('zz.u1')::uuid); perform set_config('zz.g9', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g9', 'negado', true); when others then perform set_config('zz.g9', 'otro:' || sqlstate, true); end $g$;
-select set_config('tolatino.acceso', 'negocio:' || current_setting('zz.ob'), true) is not null;
+select pg_temp.zz_firmar('negocio:' || current_setting('zz.ob'));
 do $g$ begin perform driver_indep_al_dia(current_setting('zz.u1')::uuid); perform set_config('zz.g10', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g10', 'negado', true); when others then perform set_config('zz.g10', 'otro:' || sqlstate, true); end $g$;
-select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u1'), true) is not null;
+select pg_temp.zz_firmar('usuario:' || current_setting('zz.u1'));
 do $g$ begin perform acceso_exigir_persona(null, 'zz'); perform set_config('zz.g11', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g11', 'negado', true); when others then perform set_config('zz.g11', 'otro:' || sqlstate, true); end $g$;
-select set_config('tolatino.acceso', 'sistema:alreves', true) is not null;
+select pg_temp.zz_firmar('sistema:alreves');
 do $g$ begin perform papeles_barrido(1); perform set_config('zz.g6', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g6', 'negado', true); when others then perform set_config('zz.g6', 'otro:' || sqlstate, true); end $g$;
 select 'exige:' || current_setting('zz.g1', true) || ':' || current_setting('zz.g2', true) || ':' || current_setting('zz.g3', true) || ':' || current_setting('zz.g4', true) || ':' || current_setting('zz.g5', true) || ':' || current_setting('zz.g6', true) || ':' || current_setting('zz.g7', true) || ':' || current_setting('zz.g8', true) || ':' || current_setting('zz.g9', true) || ':' || current_setting('zz.g10', true) || ':' || current_setting('zz.g11', true);
 reset session authorization;
 set local role tolatino_lectura;
-select set_config('tolatino.acceso', 'sistema:alreves', true) is not null;
+select pg_temp.zz_firmar('sistema:alreves');
 select 'lec:' || (select count(*) from driver_documents) || ':' || (select count(*) from op_private) || ':' || (select count(*) from driver_documents_now);
 rollback;
 `;
@@ -198,6 +238,13 @@ rollback;
     ['eq', (x) => x === 'true', 'el equipo ve todo'],
     ['malo', (x) => x === '0:0', 'un id mal armado no ve nada'],
     ['inyecta', (x) => x === '0', 'un texto pegado al id no ve nada'],
+    ['sinfirma', (x) => x === '0:0:false', 'Seguridad · S-03 · el texto sin su firma: nada visible (y acceso_ve_todo() falso)'],
+    ['otrallave', (x) => x === '0:0', 'Seguridad · S-03 · firmado con otra llave: nada visible'],
+    ['otratx', (x) => x === '0:0', 'Seguridad · S-03 · la firma de OTRA transacción (misma conexión): nada visible'],
+    ['otraconex', (x) => x === '0:0', 'Seguridad · S-03 · la firma de otra conexión (otro pid): nada visible'],
+    ['cambiado', (x) => x === '0:0', 'Seguridad · S-03 · la firma de un texto y otro texto declarado: nada visible'],
+    ['firmado', (x) => x === '2:1', 'Seguridad · S-03 · el mismo texto, firmado para esta transacción: el sistema ve todo'],
+    ['llave', (x) => x === 'negado', 'Seguridad · S-03 · el rol de la app no lee la llave (acceso_llave)'],
     ['exige', (x) => /^negado:negado:negado:paso:negado:paso:otro:P0001:negado:negado:negado:negado$/.test(x), 'las funciones como su dueño que escriben exigen quién pide: sin declarar (barrido, webhook, y la de la persona: driver_indep_al_dia; Seguridad · S-21), declarado como negocio (la de la persona), la persona sin id (acceso_exigir_persona(null)), otra persona, otro del equipo, el equipo llamando lo del sistema (antecedentes_aplicar) → 42501; la persona lo suyo, el sistema y la persona del equipo que decide con su propio id (antecedentes_decidir pasa la exigencia y choca después: la verificación 0 no existe) sí'],
     ['lec', (x) => x === '0:0:0', 'la lectura no ve nada aunque declare al sistema (ni por la vista driver_documents_now)'],
   ];

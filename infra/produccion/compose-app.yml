@@ -25,6 +25,8 @@ services:
       DATABASE_URL_ANALISIS: postgres://tolatino_lectura:${DB_LECTURA_PASSWORD}@${REPLICA_HOST}:5432/tolatino
       AUTH_SECRET: ${AUTH_SECRET}
       DATOS_SECRET: ${DATOS_SECRET}
+      # Seguridad · S-03 · La llave que firma quién pide para la base (lib/acceso-db.ts); sin ella la app no arranca (instrumentation.ts).
+      DB_ACCESO_LLAVE: ${DB_ACCESO_LLAVE}
       LLAVERO_SECRET: ${LLAVERO_SECRET}
       QR_LLAVE_PRIVADA: ${QR_LLAVE_PRIVADA}
       BARRIDO_TOKEN: ${BARRIDO_TOKEN}
