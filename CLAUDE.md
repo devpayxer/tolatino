@@ -105,8 +105,10 @@ Lo vigente, sin historia: este texto se reescribe, no se enmienda. El porqué y 
 condiciones» al fundador → confirmación completa + OK → `produccion` avanza → producción se actualiza; vuelta atrás automática si suben los errores.
 
 **En el sandbox (`main` + `pruebas`)**
-- Los bloques se encadenan sin esperar OK, pero **cada bloque se cierra con el fundador (CD-4):** al servirse, recibe hasta 5 cosas para mirar,
-  cada una con su captura y «qué mirar»; da el OK o pide el ajuste. Nada se acumula para «el final».
+- **Por mandato, una sola verificación (CG):** el fundador da un mandato; se planea entero y se reparte en piezas (en serie si tocan lo mismo,
+  CF). Cada pieza pasa solo lo barato aquí (tipos, guardianes, sus pruebas) y NO sube sola. Con el mandato completo se junta, se corren aquí las
+  pruebas de lo tocado por todo el mandato y sale UNA subida con la verificación completa. Al servirse, el mandato se cierra con el fundador
+  (hasta 5 cosas para mirar, cada una con su captura y «qué mirar»; da el OK o pide el ajuste). Nada se acumula más allá del mandato.
 - **En cada subida corren tipos, guardianes, las pruebas de lo tocado y las 30–40 de los caminos clave; la batería completa, «al revés» y los
   9 dispositivos, una vez cada noche (y el «al revés» de un guardián, cuando cambia); antes de producción, todo dos veces (CD-2, CE). Nada pasa a
   la noche mientras la nocturna no esté en verde (CE).**
