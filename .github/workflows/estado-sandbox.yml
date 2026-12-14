@@ -1,11 +1,16 @@
-# Mira el sandbox desde fuera, por su dirección pública (https://pruebas.tolatino.com, detrás de Cloudflare; Paquete 8-0, 3 dic): respuesta de las rutas principales y la página /estado/
-# con el último despliegue y las últimas líneas del registro. Solo lectura. A mano o cada 6 h.
+# Mira el sandbox (https://pruebas.tolatino.com, detrás de Cloudflare y de Cloudflare Access). Solo lectura. A mano o cada 6 h.
+# Seguridad · S-12 · Desde fuera solo se ve la puerta: las rutas principales contestan 302 (Access pide inicio de sesión; solo el código, nunca el
+# cuerpo) y /api/salud (pública) 200. Lo de dentro (la página /estado/ con el último despliegue, diag, demos, avisos, el filtro de origen, /api/salud
+# y el código y el tiempo de las rutas principales y de las pedidas, medidos dentro del servidor) lo da /api/vigia/estado al token OIDC de GitHub de
+# ESTE flujo (audiencia tolatino-vigia, un token por pedido): sin llaves guardadas. Guardián vigiaPorOidc.
+# Pendiente (Seguridad · S-12): el peso de las fotos con curl se quitó (pedía rutas cerradas sin pasar por la vigía); el trabajo «fotos» (navegador
+# real, con «fotos» y «como») sigue igual, pero detrás de Access no entra hasta que se decida cómo.
 name: Estado del sandbox
 on:
   workflow_dispatch:
     inputs:
       rutas:
-        description: "Rutas extra para mirar (separadas por espacio): código, tiempo y el título de la página"
+        description: "Rutas extra para mirar (separadas por espacio): código, tiempo y el título de la página, medidos dentro del servidor"
         type: string
         default: ""
       cookie:
@@ -17,7 +22,7 @@ on:
         type: string
         default: ""
       fotos:
-        description: "Rutas cuyas fotos se pesan (separadas por espacio): de cada foto nuestra de la página, la original y sus 4 tamaños"
+        description: "Rutas cuyas fotos se pesan con un navegador real (separadas por espacio; necesita «como»)"
         type: string
         default: ""
       como:
@@ -31,61 +36,43 @@ permissions:
 jobs:
   mirar:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 5
     steps:
-      - name: Rutas
+      - name: Desde fuera (la puerta de Access y la salud)
         run: |
-          for p in / /api/salud /negocios /admin /estado/; do
-            curl -s -o /dev/null -m 30 -w "$p %{http_code} %{time_total}s\n" "https://pruebas.tolatino.com$p" || echo "$p sin respuesta"
+          for p in / /negocios /admin /estado/; do
+            curl -s -o /dev/null -m 30 -w "$p %{http_code} %{time_total}s (302 = Access pide inicio de sesión)\n" "https://pruebas.tolatino.com$p" || echo "$p sin respuesta"
           done
-      - name: Rutas pedidas
-        if: inputs.rutas != ''
+          curl -s -o /dev/null -m 30 -w "/api/salud %{http_code} %{time_total}s\n" https://pruebas.tolatino.com/api/salud || echo "/api/salud sin respuesta"
+      - name: Por dentro (vigía, con el token OIDC de GitHub)
         env: { RUTAS: "${{ inputs.rutas }}", GALLETA: "${{ inputs.cookie }}", TEXTO: "${{ inputs.texto }}" }
         run: |
-          for p in $RUTAS; do
-            case "$p" in /*) ;; *) echo "$p: ruta inválida"; continue ;; esac
-            h=$(curl -s -m 60 ${GALLETA:+-b "$GALLETA"} -w '\n%{http_code} %{time_total}s' "https://pruebas.tolatino.com$p")
-            t=""; if [ -n "$TEXTO" ]; then if printf '%s' "$h" | grep -qF -- "$TEXTO"; then t=" · «$TEXTO»: sí"; else t=" · «$TEXTO»: no"; fi; fi
-            echo "$p $(echo "$h" | tail -1) · $(echo "$h" | grep -o '<title>[^<]*' | head -1 | sed 's/<title>//')$t"
-          done
-      # 21 nov · Fotos a la medida: lo que pesa de verdad una foto subida al sandbox (la original y cada tamaño), y qué tamaño pide la página.
-      - name: Fotos de las rutas pedidas
-        # Con «como» las mira el trabajo «fotos» (navegador real): aquí no, para no pedir dos códigos a la vez con el mismo teléfono.
-        if: inputs.fotos != '' && inputs.como == ''
-        env: { RUTAS: "${{ inputs.fotos }}", GALLETA: "${{ inputs.cookie }}", COMO: "${{ inputs.como }}" }
-        run: |
-          B=https://pruebas.tolatino.com; J="$RUNNER_TEMP/galletas.txt"; : > "$J"
-          # Solo teléfonos de ejemplo de la semilla y solo en el sandbox (el código de un uso sale en la respuesta porque está en modo pruebas).
-          if [ -n "$COMO" ]; then
-            case "$COMO" in 570555[0-9][0-9][0-9][0-9]) ;; *) echo "«como» solo acepta teléfonos de ejemplo 570555xxxx"; exit 1 ;; esac
-            c=$(curl -s -m 30 -c "$J" -b "$J" -H "Origin: $B" -H 'content-type: application/json' -d "{\"telefono\":\"$COMO\"}" "$B/api/cuenta/codigo" | grep -oE '"codigoPrueba":"[0-9]+"' | grep -oE '[0-9]+' || true)
-            if [ -z "$c" ]; then echo "no se pudo entrar: el sandbox no devolvió el código de pruebas"; else
-              curl -s -o /dev/null -m 30 -c "$J" -b "$J" -H "Origin: $B" -H 'content-type: application/json' -d "{\"telefono\":\"$COMO\",\"codigo\":\"$c\"}" -w "entrar como cuenta de ejemplo: %{http_code}\n" "$B/api/cuenta/verificar"
-            fi
-          fi
-          for p in $RUTAS; do
-            case "$p" in /*) ;; *) echo "$p: ruta inválida"; continue ;; esac
-            h=$(curl -s -L -m 60 -b "$J" -c "$J" ${GALLETA:+-b "$GALLETA"} -w '\n%{http_code} %{url_effective} %{size_download}' "$B$p")
-            echo "== $p · $(printf '%s' "$h" | tail -1) bytes · $(printf '%s' "$h" | grep -o '<title>[^<]*' | head -1 | sed 's/<title>//') · menciones de /medios/: $(printf '%s' "$h" | grep -o '/medios/' | wc -l)"
-            echo "   lo que la página pide:"
-            printf '%s' "$h" | grep -oE '/medios/n/[0-9a-f-]{36}(\.w[0-9]+\.webp|\.jpg)' | sort | uniq -c | head -40
-            for id in $(printf '%s' "$h" | grep -oE '/medios/n/[0-9a-f-]{36}' | sort -u | head -12); do
-              echo "-- $id"
-              curl -s -o /dev/null -m 30 -w "   original .jpg        %{http_code} %{content_type} %{size_download} bytes\n" "$B$id.jpg"
-              for w in 320 640 1080 1600; do
-                curl -s -o /dev/null -m 30 -H 'Accept: image/webp,*/*' -w "   $w webp             %{http_code} %{content_type} %{size_download} bytes\n" "$B$id.w$w.webp"
-              done
-              curl -s -o /dev/null -m 30 -H 'Accept: image/jpeg' -w "   640 sin WebP         %{http_code} %{content_type} %{size_download} bytes\n" "$B$id.w640.webp"
-            done
-          done
-      - name: Página de estado
-        run: curl -s -m 30 https://pruebas.tolatino.com/estado/ | sed -e 's/<[^>]*>//g' | grep -v '^\s*$' | tail -40
-      - name: Salud
-        run: curl -s -m 30 https://pruebas.tolatino.com/api/salud | head -c 2000; echo
-      - name: Diagnóstico del último despliegue
-        run: curl -s -m 30 https://pruebas.tolatino.com/estado/diag.txt | head -120
-      - name: Carga de los demos (tolatino-demos)
-        run: curl -s -m 30 https://pruebas.tolatino.com/estado/demos.txt | tail -45
+          set -euo pipefail
+          # Un token por pedido (su jti se gasta al entrar). Se enmascara y va por la entrada de curl, nunca en su línea.
+          T=$(curl -sS -m 30 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=tolatino-vigia" | python3 -c 'import json, sys; print(json.load(sys.stdin)["value"])')
+          echo "::add-mask::$T"
+          code=$(printf 'Authorization: Bearer %s\n' "$T" | curl -sS -m 150 -H @- -G -o "$RUNNER_TEMP/vigia.json" -w '%{http_code}' https://pruebas.tolatino.com/api/vigia/estado \
+            --data-urlencode "rutas=${RUTAS:-}" --data-urlencode "texto=${TEXTO:-}" --data-urlencode "galleta=${GALLETA:-}") || code=000
+          [ "$code" = 200 ] || { echo "::error::/api/vigia/estado contestó $code (401 = token no aceptado; 302 = la ruta no está abierta en Access)"; exit 1; }
+          python3 - "$RUNNER_TEMP/vigia.json" <<'PY'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          def rutas(t, l):
+              print(f"== {t}")
+              for r in l:
+                  extra = (f" · {r['titulo']}" if r.get("titulo") else "") + ("" if r.get("texto") is None else f" · texto: {'sí' if r['texto'] else 'no'}")
+                  print(f"{r['ruta']} {r['codigo'] if r['codigo'] is not None else 'sin respuesta'} {r['ms'] / 1000:.3f}s{extra}")
+          rutas("Rutas principales (dentro del servidor)", d.get("rutas", []))
+          if d.get("pedidas") or d.get("rechazadas"):
+              rutas("Rutas pedidas", d.get("pedidas", []))
+              if d.get("rechazadas"): print(f"{d['rechazadas']} ruta(s) pedida(s) no se miden (solo páginas y /api/salud)")
+          for k, t in [("filtro", "Filtro de origen"), ("estado", "Página de estado"), ("salud", "Salud"), ("diag", "Diagnóstico del último despliegue"),
+                       ("avisos", "Avisos del despliegue"), ("demos", "Carga de los demos (tolatino-demos)"), ("sync", "tolatino-sync"), ("https", "HTTPS del origen")]:
+              print(f"\n== {t}"); print(d.get(k) or "(vacío)")
+          PY
   # 21 nov · Lo que baja un teléfono de verdad en las rutas de «fotos», entrando con la cuenta de ejemplo de «como» (navegador real).
   fotos:
     if: ${{ inputs.fotos != '' && inputs.como != '' }}
