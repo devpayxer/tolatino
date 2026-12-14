@@ -11,7 +11,7 @@ const ISO = (c: string) => `to_char((${c}) at time zone 'UTC', 'YYYY-MM-DD"T"HH2
 export type FiltroErrores = { app?: string | null; estado?: string | null; tipo?: string | null; cursor?: string | null };
 export type FilaGrupo = { id: string; app: string; plat: string; tipo: string; titulo: string; estado: string; n: number; tel: number; primero: string; ultimo: string; build: string | null; resueltoEn: string | null; n24: number };
 export type SaludApps = {
-  kpis: { nuevos24: number; eventos24: number; grupos: number; alertas24: number; descartados: number; desde: string };
+  kpis: { nuevos24: number; eventos24: number; crudos24: number; grupos: number; alertas24: number; descartados: number; desde: string };
   sinCierre: { app: string; plat: string; sesiones: number; conCierre: number; pct: number | null }[];
   grupos: FilaGrupo[]; siguiente: string | null;
 };
@@ -22,9 +22,11 @@ export async function saludApps(f: FiltroErrores): Promise<SaludApps> {
   // Cursor: «última vez|id» del último de la página anterior (paginación por cursor, sin OFFSET).
   const cur = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z)\|(\d{1,18})$/.exec(f.cursor ?? "");
   const [k, s, g] = await Promise.all([
-    db().query<{ nuevos24: number; eventos24: number; grupos: number; alertas24: number }>(
+    // crudos24 (14 dic, S-14): errores de la web con cuadros de /_next/static guardados SIN simbolizar (pasado el tope de mapas nuevos, o de otro build).
+    db().query<{ nuevos24: number; eventos24: number; crudos24: number; grupos: number; alertas24: number }>(
       `select (select count(*)::int from app_error_groups where first_seen > now() - interval '1 day') as nuevos24,
               (select count(*)::int from app_error_events where at > now() - interval '1 day') as eventos24,
+              (select count(*)::int from app_error_events where at > now() - interval '1 day' and not symbolicated and stack like '%/_next/static/%') as crudos24,
               (select count(*)::int from app_error_groups where status in ('nuevo', 'visto')) as grupos,
               (select count(*)::int from app_error_alerts where at > now() - interval '1 day') as alertas24`),
     // Sesiones sin cierre (7 días, aproximado): sesiones vistas de cada app y plataforma contra los teléfonos (huella diaria) con un cierre.

@@ -19,6 +19,8 @@ export type Scope = "errores" | "errores_dev" | "errores_ip" | "errores_descarta
   | "drive_probar"
   // 14 dic (Seguridad · S-19) · «Probar» cualquier llave de Integraciones: pocas por minuto por proveedor, compartido entre procesos
   | "llave_probar"
+  // 14 dic (Seguridad · S-14) · mapas de fuente NUEVOS abiertos para simbolizar errores, en todo el sistema (lib/errores/simbolizar.ts)
+  | "errores_mapas"
   // 14 dic (Seguridad · S-08) · constancias RAMP subidas por persona y por hora (ventana de una hora; topes_purgar la guarda 70 min, 0451)
   | "ramp_subir";
 const clave = (k: string) => huella(`tope:${k}`).slice(0, 40);
