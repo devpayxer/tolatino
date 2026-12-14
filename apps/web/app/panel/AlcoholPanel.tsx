@@ -14,7 +14,7 @@ import { CLASES_ALCOHOL, CLASE_ALCOHOL_NOMBRE, ESTADO_LICENCIA_ALCOHOL, EVENTO_L
 import { fechaTecleada, RESULTADO_ID_CORTO, TIPO_ID_NOMBRE } from "@/lib/admin-alcohol-comun";
 import { usd } from "@/lib/dinero-comun";
 import { vigenciaDeRevision } from "@/lib/alcohol-pantallas";
-import { alcArticulo, alcLicEnviar, alcLicRenovar, alcRevisar } from "./acciones-alcohol";
+import { alcArticulo, alcLicEnviar, alcLicRenovar, alcRampRetirar, alcRevisar, alcVolvio } from "./acciones-alcohol";
 import type { Ctx } from "./Panel";
 
 type Tr = [number, number] | null;
@@ -76,6 +76,56 @@ export function alcoholEntrega(c: Ctx): (Bloque | null)[] {
     { key: "d", icon: "truck", t: E2("Entrega con DoorDash", "Delivery with DoorDash"), s: E2("No lleva alcohol.", "Does not carry alcohol."), tag: E2("APAGADO", "OFF"), tone: "neutral", compact: true, chev: false }] },
     { type: "note", tone: "warn", icon: "shield", t: E2("Un pedido con alcohol nunca se deja en la puerta: se entrega en mano a una persona de 21 años o más que muestre su identificación.", "An alcohol order is never left at the door: it is handed to a person aged 21 or older who shows ID.") },
     { type: "note", tone: "ink", icon: "shield", t: E2("Un pedido con alcohol se cobra completo a nombre de tu negocio, con tu licencia. To’Latino es la plataforma: no vende ni distribuye alcohol.", "An alcohol order is charged in full in your business’s name, under your license. To’Latino is the platform: it does not sell or distribute alcohol.") });
+  out.push(...rampBloques(c));
+  return out;
+}
+
+/* ── 9al-13 · Entrega › Alcohol › Constancia RAMP de tus repartidores ── el estado de cada repartidor activo (nunca la foto: la ve solo To’Latino, quien la
+   revisa), subir la constancia (foto o PDF y su vencimiento) y retirarla. Sin «alcohol.entrega» en la ciudad no se sube. Lo decide la base (0443). */
+type RampF = { vence: string; archivo: File | null };
+const RAMP_TAG: Record<string, [string, string, string]> = { aprobada: ["APROBADA", "APPROVED", "signal"], vencida: ["VENCIDA", "EXPIRED", "danger"], revision: ["EN REVISIÓN", "IN REVIEW", "pro"], rechazada: ["RECHAZADA", "REJECTED", "danger"], sin: ["SIN CONSTANCIA", "NO CERTIFICATE", "neutral"] };
+const isoDeTecleada = (v: string) => (/^\d{2}\/\d{2}\/\d{4}$/.test(v) ? `${v.slice(6)}-${v.slice(0, 2)}-${v.slice(3, 5)}` : null);
+async function subirConstancia(negocio: string, driver: string, vence: string, archivo: File): Promise<{ ok: boolean; mensaje?: { es: string; en: string } }> {
+  const fd = new FormData();
+  fd.append("negocio", negocio); fd.append("repartidor", driver); fd.append("vence", vence); fd.append("constancia", archivo, archivo.name || "constancia");
+  const r = await fetch("/api/alcohol/ramp", { method: "POST", body: fd, credentials: "same-origin" }).catch(() => null);
+  const j = r ? ((await r.json().catch(() => null)) as { ok: boolean; mensaje?: { es: string; en: string } } | null) : null;
+  return j ?? { ok: false, mensaje: { es: "No se pudo subir. Revisa tu señal e inténtalo otra vez.", en: "Could not upload. Check your signal and try again." } };
+}
+function rampBloques(c: Ctx): Bloque[] {
+  const R = c.alc?.ramp;
+  if (!R || (!R.on && R.repartidores.every((x) => x.estado === "sin"))) return [];
+  const { E2 } = c, puede = !c.d.soloVer && R.on, abre = c.ui.rampAbre as string | undefined;
+  const out: Bloque[] = [{ type: "group", k: E2("CONSTANCIA RAMP DE TUS REPARTIDORES", "YOUR DRIVERS’ RAMP CERTIFICATES") },
+    { type: "note", tone: "info", icon: "shield", t: E2("Solo lleva alcohol el repartidor de tu equipo con su constancia RAMP del PLCB aprobada y vigente. Súbela tú; To’Latino la revisa. Al vencer, deja de recibir pedidos con alcohol solo.", "Only a driver on your team with an approved, current PLCB RAMP certificate carries alcohol. You upload it; To’Latino reviews it. When it expires, they stop getting alcohol orders on their own.") }];
+  if (!R.on) out.push({ type: "note", tone: "warn", icon: "lock", t: E2("La entrega de alcohol todavía no está encendida en tu ciudad: por ahora no se suben constancias.", "Alcohol delivery is not on in your city yet: certificates can’t be uploaded for now.") });
+  if (!R.repartidores.length) { out.push({ type: "empty", icon: "truck", t: E2("Sin repartidores en tu equipo", "No drivers on your team"), s: E2("Invita a tu repartidor en Tus repartidores; después sube su constancia aquí.", "Invite your driver in Your drivers; then upload their certificate here.") }); return out; }
+  out.push({ type: "rows", items: R.repartidores.map((x): Fila => {
+    const [tes, ten, tone] = RAMP_TAG[x.estado]!;
+    const s = x.estado === "aprobada" ? E2(`Puede llevar alcohol · vence el ${dia(c, x.vence)}${x.renovacion ? " · renovación en revisión" : ""}`, `Can carry alcohol · expires ${dia(c, x.vence)}${x.renovacion ? " · renewal in review" : ""}`)
+      : x.estado === "vencida" ? E2(`Venció el ${dia(c, x.vence)}: no lleva alcohol. Sube la vigente.`, `Expired on ${dia(c, x.vence)}: does not carry alcohol. Upload the current one.`)
+      : x.estado === "revision" ? E2(`To’Latino la está revisando · vence el ${dia(c, x.vence)}`, `To’Latino is reviewing it · expires ${dia(c, x.vence)}`)
+      : x.estado === "rechazada" ? E2(`No se aprobó${x.rechazo ? `: ${x.rechazo.es.toLowerCase()}` : ""}. Sube otra.`, `Not approved${x.rechazo ? `: ${x.rechazo.en.toLowerCase()}` : ""}. Upload another.`)
+      : E2("No lleva alcohol hasta que su constancia esté aprobada.", "Does not carry alcohol until their certificate is approved.");
+    const acts: NonNullable<Fila["acts"]> = [];
+    if (puede && x.estado !== "revision" && !x.renovacion) acts.push({ l: x.estado === "aprobada" ? E2("Renovar", "Renew") : E2("Subir", "Upload"), v: abre === x.driver ? "primary" : "secondary", icon: "image", off: c.pending, onClick: () => c.setUi({ rampAbre: abre === x.driver ? null : x.driver, rampF: null }) });
+    if (!c.d.soloVer && x.certId && (x.estado === "aprobada" || x.estado === "revision" || x.estado === "vencida")) acts.push({ l: E2("Retirar", "Withdraw"), v: "secondary", off: c.pending,
+      onClick: () => { if (window.confirm(E2(`¿Retirar la constancia de ${x.nombre}? Desde ya no lleva alcohol de tu negocio.`, `Withdraw ${x.nombre}’s certificate? From now on they don’t carry alcohol for your business.`))) void c.run(() => alcRampRetirar(c.d.id, x.estado === "revision" ? x.revisionId ?? x.certId! : x.certId!), E2("Retirada. Ya no lleva alcohol de tu negocio.", "Withdrawn. They no longer carry alcohol for your business.")); } });
+    return { key: x.driver, icon: "truck", t: x.nombre, s, tag: c.es ? tes : ten, tone, compact: true, chev: false, acts: acts.length ? acts : undefined };
+  }) });
+  const sel = abre ? R.repartidores.find((x) => x.driver === abre) : null;
+  if (sel && puede) {
+    const v: RampF = { vence: "", archivo: null, ...((c.ui.rampF as Partial<RampF> | undefined) ?? {}) }, set = (p: Partial<RampF>) => c.setUi({ rampF: { ...v, ...p } });
+    const iso = isoDeTecleada(v.vence), ok = !!iso && !!v.archivo;
+    out.push({ type: "group", k: E2(`CONSTANCIA DE ${sel.nombre.toUpperCase()}`, `${sel.nombre.toUpperCase()}’S CERTIFICATE`) },
+      { type: "rows", items: [{ key: "f", icon: "image", t: v.archivo ? v.archivo.name || E2("Archivo elegido", "File chosen") : E2("Foto o PDF de la constancia", "Photo or PDF of the certificate"),
+        s: v.archivo ? E2("Listo para enviar. Solo lo ve To’Latino.", "Ready to send. Only To’Latino sees it.") : E2("Que se lean el nombre, el número y la fecha. Máximo 10 MB.", "The name, number and date must be readable. 10 MB max."), compact: true, chev: false,
+        acts: [{ l: v.archivo ? E2("Cambiar", "Change") : E2("Elegir", "Choose"), v: "secondary", icon: "image", off: c.pending, onClick: () => c.pickFiles(false, (fs) => set({ archivo: fs[0] ?? null }), "image/jpeg,image/png,image/webp,application/pdf") }] }] },
+      { type: "field", k: E2("VENCE", "EXPIRES"), val: v.vence, max: 10, im: "numeric", ph: E2("MM/DD/AAAA", "MM/DD/YYYY"), onChange: (x) => set({ vence: fechaTecleada(x) }), help: E2("La fecha que dice la constancia.", "The date on the certificate.") },
+      { type: "acts", items: [{ l: E2("Enviar a revisión", "Send for review"), v: "primary", icon: "check", off: c.pending || !ok,
+        onClick: () => { if (iso && v.archivo) void c.run(() => subirConstancia(c.d.id, sel.driver, iso, v.archivo!) as never, E2("Enviada. To’Latino la revisa y te avisamos.", "Sent. To’Latino reviews it and we let you know."), () => c.setUi({ rampAbre: null, rampF: null })); } },
+        { l: E2("Cancelar", "Cancel"), v: "secondary", off: c.pending, onClick: () => c.setUi({ rampAbre: null, rampF: null }) }] });
+  }
   return out;
 }
 
@@ -122,6 +172,18 @@ export function alcoholPedido(c: Ctx, P: PedidoAlc): (Bloque | null)[] {
   if (P.revisiones.length) out.push({ type: "rows", k: E2("REVISIONES", "CHECKS"), items: P.revisiones.slice(0, 5).map((r): Fila => ({ key: r.id, icon: r.resultado === "ok" ? "check" : "warning",
     t: bi(c, RESULTADO_ID_CORTO[r.resultado] ?? { es: r.resultado, en: r.resultado }), s: `${r.tipo ? `${bi(c, TIPO_ID_NOMBRE[r.tipo] ?? { es: r.tipo, en: r.tipo })} · ` : ""}${r.donde === "mostrador" ? E2("en el mostrador", "at the counter") : E2("en la puerta", "at the door")} · ${cuando(c, r.at)}`,
     tag: r.resultado === "ok" ? E2("EN REGLA", "PASSED") : E2("NO SE ENTREGA", "DO NOT HAND OVER"), tone: r.resultado === "ok" ? "signal" : "danger", compact: true, chev: false })) });
+  // 9al-13 · La vuelta: con una revisión que no pasó, «Volvió a la tienda» (a domicilio) o «Se queda en la tienda» (mostrador). El botón sale solo cuando la regla
+  // de volvioALaTienda lo deja (la misma, preguntada en el servidor); si todavía no, se dice por qué. Al confirmar se cierra como devuelto.
+  const V = P.vuelta;
+  if (V && !c.d.soloVer) {
+    const dom = V.modo === "delivery";
+    if (V.puede) out.push({ type: "note", tone: "warn", icon: "truck", t: dom ? (V.avisada ? E2("El repartidor avisó que vuelve con el pedido. Cuando el alcohol esté de vuelta en tu tienda, confírmalo: se cierra como devuelto, el alcohol no se le cobra al cliente y lo demás sí.", "The driver said they are bringing the order back. When the alcohol is back in your store, confirm it: it closes as returned, the customer isn’t charged for the alcohol and the rest is charged.")
+        : E2("La identificación no pasó y el repartidor ya no puede avisar. Cuando el alcohol esté de vuelta en tu tienda, confírmalo.", "The ID didn’t pass and the driver can no longer report it. When the alcohol is back in your store, confirm it."))
+      : E2("La identificación no pasó: el alcohol se queda en la tienda. Confírmalo; lo demás se entrega y se cobra.", "The ID didn’t pass: the alcohol stays in the store. Confirm it; the rest is handed over and charged.") },
+      { type: "acts", items: [{ l: dom ? E2("Volvió a la tienda", "Back at the store") : E2("Se queda en la tienda", "Stays in the store"), v: "primary", icon: "check", off: c.pending,
+        onClick: () => c.run(() => alcVolvio(c.d.id, P.numero), (r: { mensaje?: { es: string; en: string } }) => (r?.mensaje ? bi(c, r.mensaje) : undefined)) }] });
+    else out.push({ type: "note", tone: "info", icon: "clock", t: E2(`La identificación no pasó y el repartidor vuelve con el pedido. «Volvió a la tienda» se activa cuando avise que lo trae, o a los ${V.esperaMin} minutos de la revisión.`, `The ID didn’t pass and the driver is bringing the order back. “Back at the store” turns on when they report it, or ${V.esperaMin} minutes after the check.`) });
+  }
   if (!rec || P.ok || !P.listo || c.d.soloVer) return out;
   const v = { ...REV0, ...((c.ui.alcRev as Partial<RevF> | undefined) ?? {}) }, set = (p: Partial<RevF>) => c.setUi({ alcRev: { ...v, ...p } });
   out.push({ type: "chips", k: E2("REVISAR IDENTIFICACIÓN", "CHECK ID"), items: ([["vista", E2("Me la mostró", "They showed it")], ["sin_id", E2("No tiene", "Doesn’t have one")], ["se_nego", E2("No quiso mostrarla", "Wouldn’t show it")], ["no_esta", E2("No es la persona del pedido", "Not the person on the order")]] as [RevF["que"], string][])
@@ -152,7 +214,7 @@ export function alcoholCobros(c: Ctx): (Bloque | null)[] {
   return [{ type: "group", k: E2("PEDIDOS CON ALCOHOL · 30 DÍAS", "ALCOHOL ORDERS · 30 DAYS") },
     { type: "kpis", cols: c.desk ? "repeat(3,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [
       { k: E2("PEDIDOS", "ORDERS"), v: String(K.pedidos30) }, { k: E2("COBRADO A TU NOMBRE", "CHARGED IN YOUR NAME"), v: usd(K.cobrado30) },
-      { k: E2("CANCELADOS SIN ID EN REGLA", "CANCELLED WITHOUT A PASSING ID"), v: String(K.noEntregados30) }] },
+      { k: E2("NO ENTREGADOS POR LA IDENTIFICACIÓN", "NOT HANDED OVER (ID CHECK)"), v: String(K.noEntregados30), s: E2("devueltos y cancelados", "returned and cancelled") }] },
     { type: "note", tone: "info", icon: "info", t: E2("Cada pedido con alcohol se cobra a nombre de tu negocio. Si no se entrega por la identificación, la bebida vuelve cerrada a tu estante.", "Each alcohol order is charged in your business’s name. If it is not handed over for lack of ID, the drink comes back sealed to your shelf.") }];
 }
 export type { AlcPanel };

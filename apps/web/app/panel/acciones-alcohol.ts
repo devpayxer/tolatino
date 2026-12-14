@@ -5,6 +5,8 @@ import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { enviarLicenciaAlcohol, renovarLicenciaAlcohol, licenciaAlcoholVigente } from "@/lib/alcohol-licencia";
 import { revisarId, type EntradaRevision } from "@/lib/alcohol-id";
+import { errorDeEntrega, rampDeNegocio, retirarRamp, volvioALaTienda } from "@/lib/alcohol-entrega";
+import { usd } from "@/lib/dinero-comun";
 import { CLASES_ALCOHOL, CLASE_ALCOHOL_NOMBRE, CLAVE_LICENCIA_ALCOHOL, type ClaseAlcohol } from "@/lib/alcohol-comun";
 import { fechaIso, vendeAlcohol } from "@/lib/admin-alcohol-comun";
 import type { Res } from "./acciones";
@@ -102,4 +104,33 @@ export async function alcRevisar(id: string, numero: string, e: EntradaRevision)
   // Su renglón de auditoría: el pedido, quién y el resultado (nunca las fechas ni datos de la identificación).
   await tx((c) => auditar(c, a, "panel.alcohol_revision", null, { pedido: numero, resultado: r.resultado, ref: { revision: r.id } }));
   return { ok: true, mensaje: r.msg, entregar: r.entregar, resultado: r.resultado } as Res & { entregar: boolean; resultado: string };
+}
+
+/* ── 9al-13 · «Volvió a la tienda» (a domicilio) / «Se queda en la tienda» (mostrador) ── un pedido con alcohol cuya identificación no pasó. Solo el equipo con
+   «Hoy y pedidos»; la regla (aviso del repartidor, repartidor que ya no está, o pasados alcohol_vuelta_espera_min) la decide volvioALaTienda y la base lo repite.
+   Lo que falle en la base llega en palabras (ES/EN), nunca crudo. Su renglón de auditoría va en la MISMA transacción que el cierre. */
+export async function alcVolvio(id: string, numero: string): Promise<Res> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  if (a.soloVer) return SIN_ACCESO;
+  if (typeof numero !== "string" || !/^(M-)?\d{1,12}$/.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
+  try {
+    const r = await volvioALaTienda(a.negocio.id, numero, a.yo.id, (c) => auditar(c, a, "panel.alcohol_vuelta", null, { pedido: numero, resultado: "devuelto" }));
+    if (!r.ok) return { ok: false, mensaje: r.msg };
+    return { ok: true, mensaje: r.devuelto ? { es: `Listo: el alcohol volvió a la tienda. Al cliente le devolvemos ${usd(r.devuelto)}; lo demás se cobra.`, en: `Done: the alcohol is back at the store. We refund the customer ${usd(r.devuelto)}; the rest is charged.` }
+      : { es: "Listo: el alcohol volvió a la tienda y no se le cobra al cliente; lo demás se cobra.", en: "Done: the alcohol is back at the store and the customer is not charged for it; the rest is charged." } } as Res;
+  } catch (e) {
+    return { ok: false, mensaje: errorDeEntrega(e) ?? { es: "No pudimos cerrar la vuelta. Inténtalo otra vez.", en: "We could not close the return. Try again." } };
+  }
+}
+
+/* ── 9al-13 · Retirar la constancia RAMP de un repartidor (ya no lleva alcohol de este negocio desde ya). La base exige que sea del negocio (alcohol_ramp_retirar). */
+export async function alcRampRetirar(id: string, cert: string): Promise<Res> {
+  const a = await entrar(id, "dlv");
+  if (!a) return SIN_ACCESO;
+  if (a.soloVer) return SIN_ACCESO;
+  if (typeof cert !== "string" || !/^\d{1,18}$/.test(cert)) return no("Esa constancia no existe.", "That certificate does not exist.");
+  // La de ESTE negocio (el del panel abierto), no la de otro donde la persona también esté.
+  if (!(await rampDeNegocio(a.negocio.id, { negocio: a.negocio.id })).some((x) => x.id === cert)) return no("Esa constancia no existe.", "That certificate does not exist.");
+  return deLib(await retirarRamp(a.yo.id, cert, (c) => auditar(c, a, "panel.alcohol_ramp_retirar", null, { constancia: "RAMP retirada", ref: { constancia: cert } })));
 }
