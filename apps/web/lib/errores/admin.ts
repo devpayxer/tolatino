@@ -1,7 +1,7 @@
 import "server-only";
 import { auditar, type Staff } from "../admin";
 import { db, tx } from "../db";
-import { descartados } from "./ingesta";
+import { descartados, perdidos } from "./ingesta";
 
 /* 8f · Super Admin › Sistema › Apps › Salud (fase8-apps.md §4 8f; hueco #7): los grupos de errores por app, plataforma y build, la tasa de
    sesiones sin cierre (aproximada) y la ficha de un grupo con su stack simbolizado. SIN PERSONAS: un grupo dice cuántas veces, en cuántos
@@ -11,7 +11,7 @@ const ISO = (c: string) => `to_char((${c}) at time zone 'UTC', 'YYYY-MM-DD"T"HH2
 export type FiltroErrores = { app?: string | null; estado?: string | null; tipo?: string | null; cursor?: string | null };
 export type FilaGrupo = { id: string; app: string; plat: string; tipo: string; titulo: string; estado: string; n: number; tel: number; primero: string; ultimo: string; build: string | null; resueltoEn: string | null; n24: number };
 export type SaludApps = {
-  kpis: { nuevos24: number; eventos24: number; crudos24: number; grupos: number; alertas24: number; descartados: number; desde: string };
+  kpis: { nuevos24: number; eventos24: number; crudos24: number; grupos: number; alertas24: number; descartados: number; perdidos: number; desde: string };
   sinCierre: { app: string; plat: string; sesiones: number; conCierre: number; pct: number | null }[];
   grupos: FilaGrupo[]; siguiente: string | null;
 };
@@ -48,9 +48,9 @@ export async function saludApps(f: FiltroErrores): Promise<SaludApps> {
         order by g.last_seen desc, g.id desc limit 31`, [app, estado, tipo, cur?.[1] ?? null, cur?.[2] ?? null]),
   ]);
   const filas = g.rows.slice(0, 30);
-  const d = await descartados();
+  const [d, perdidosN] = await Promise.all([descartados(), perdidos()]);
   return {
-    kpis: { ...k.rows[0]!, descartados: d.n, desde: d.desde },
+    kpis: { ...k.rows[0]!, descartados: d.n, perdidos: perdidosN, desde: d.desde },
     sinCierre: s.rows.map((x) => ({ app: x.app, plat: x.plat, sesiones: x.sesiones, conCierre: x.con, pct: x.sesiones > 0 ? Math.max(0, Math.round(1000 * (1 - x.con / x.sesiones)) / 10) : null })),
     grupos: filas.map(({ cur: _c, ...x }) => x), siguiente: g.rows.length > 30 ? g.rows[29]!.cur : null,
   };

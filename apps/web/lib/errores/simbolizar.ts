@@ -1,5 +1,5 @@
 import "server-only";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { lstat, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { dentroDelTope } from "../topes";
 
@@ -39,6 +39,7 @@ function mapasDelBuild(): Promise<Set<string>> {
       }
     };
     await rec(path.join(raiz, "static"));
+    if (!out.size) delBuild = null;   // la carpeta aún no existe (el build no terminó): se vuelve a mirar la próxima vez
     return out;
   })();
   return delBuild;
@@ -82,11 +83,15 @@ async function cargar(rel: string): Promise<Mapa | null> {
   if (!(await mapasDelBuild()).has(rel)) return null;   // fuera de la lista cerrada: crudo, sin abrir nada
   const ya = cache.get(rel);
   if (ya) { cache.delete(rel); cache.set(rel, ya); return ya; }
-  // Un mapa NUEVO gasta el tope compartido; pasado el tope, crudo (no se guarda en la caché: el minuto siguiente se puede abrir).
-  if (!(await dentroDelTope("errores_mapas", "todo", MAPAS_NUEVOS_POR_MINUTO))) return null;
-  const m = abrir(rel);
+  // Un mapa NUEVO gasta el tope compartido UNA vez: la promesa entra a la caché antes de esperar el tope, así dos pedidos a la vez del mismo mapa
+  // comparten la misma. Pasado el tope, crudo y sale de la caché (el minuto siguiente se puede abrir).
+  const m = (async (): Promise<Mapa | null> => {
+    if (!(await dentroDelTope("errores_mapas", "todo", MAPAS_NUEVOS_POR_MINUTO))) return null;
+    return abrir(rel);
+  })();
   cache.set(rel, m);
   if (cache.size > 12) cache.delete(cache.keys().next().value!);
+  void m.then((x) => { if (!x && cache.get(rel) === m) cache.delete(rel); }, () => { if (cache.get(rel) === m) cache.delete(rel); });
   return m;
 }
 
@@ -94,7 +99,7 @@ async function abrir(rel: string): Promise<Mapa | null> {
   const raiz = RAIZ(), f = path.resolve(raiz, rel.slice("/_next/".length) + ".map");
   let m: Mapa | null = null;
   if (f.startsWith(raiz + path.sep)) {
-    const st = await stat(f).catch(() => null);
+    const st = await lstat(f).catch(() => null);   // lstat: un enlace simbólico no es archivo (no se sigue)
     if (st?.isFile() && st.size <= 40 * 1024 * 1024) {
       try {
         const j = JSON.parse(await readFile(f, "utf8")) as { version?: number; sources?: string[]; names?: string[]; mappings?: string; sourceRoot?: string };

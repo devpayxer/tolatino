@@ -44,6 +44,12 @@ export function simbolizarAparte({ existsSync, falla, sinComent, codigo }) {
     falla(G, S, 0, "tope de mapas nuevos: cargar() gasta el tope compartido «errores_mapas» antes de abrir un mapa (después de la lista y de la caché)");
   const tope = Number(/^export const MAPAS_NUEVOS_POR_MINUTO = (\d+);$/m.exec(s)?.[1] ?? 0);
   if (!(tope >= 1 && tope <= 60)) falla(G, S, 0, "tope de mapas nuevos: MAPAS_NUEVOS_POR_MINUTO es un número chico (1 a 60)");
+  if (!/const m = \(async \(\)[^\n]*=> \{\n\s*if \(!\(await dentroDelTope\("errores_mapas"[^\n]*\n\s*return abrir\(rel\);\n\s*\}\)\(\);\n\s*cache\.set\(rel, m\);/.test(cargar))
+    falla(G, S, 0, "tope de mapas nuevos: cargar() guarda la promesa en la caché ANTES de esperar el tope (dos pedidos a la vez del mismo mapa se abren una sola vez)");
+  if (!/\blstat\(/.test(abrir) || /\bstat\(/.test(s.replace(/\blstat\(/g, "")) || !/isFile\(\)/.test(abrir))
+    falla(G, S, 0, "lista cerrada: abrir() mira con lstat que sea un archivo (no sigue enlaces simbólicos)");
+  if (!/if \(!out\.size\) delBuild = null;/.test(lista))
+    falla(G, S, 0, "lista cerrada: mapasDelBuild() no guarda una lista vacía (si la carpeta aún no existe, se vuelve a mirar)");
   const techo = Number(/if \(cache\.size > (\d+)\) cache\.delete\(/.exec(cargar)?.[1] ?? 0);
   if (!(techo >= 1 && techo <= 12)) falla(G, S, 0, "tope de mapas nuevos: la caché de mapas abiertos por proceso tiene techo (≤ 12)");
 
@@ -51,6 +57,12 @@ export function simbolizarAparte({ existsSync, falla, sinComent, codigo }) {
   const recibir = cuerpo(i, "recibirError"), servidor = cuerpo(i, "recibirErrorServidor"), guardar = cuerpo(i, "guardar");
   if (!/after\(\(\) => guardar\(/.test(recibir) || /await guardar\(|return guardar\(|simbolizar\(|original\(/.test(recibir) || !/import \{ after \} from "next\/server";/.test(i))
     falla(G, I, 0, "fuera de la ruta que responde: recibirError deja tapar, simbolizar y guardar para after() y no los espera");
+  const iPermitir = recibir.indexOf("await permitir("), iAfter = recibir.indexOf("after(");
+  if (iPermitir < 0 || iAfter < 0 || iPermitir > iAfter)
+    falla(G, I, 0, "fuera de la ruta que responde: recibirError pasa por permitir() (los topes) antes de after(): lo descartado no gasta trabajo");
+  if (!/after\(\(\) => guardar\([^\n]*\.then\(\(r\) => \{ if \(!r\.ok\) return perdido\(\); \}, \(\) => perdido\(\)\)\);/.test(recibir)
+      || !/const perdido = \(\) => sumarTope\("errores_descartados", "perdidos"\)\.then\(\(\) => undefined, \(\) => undefined\);/.test(i))
+    falla(G, I, 0, "fuera de la ruta que responde: el manejador de after() cuenta lo que no se guardó (guardar lanza u ok:false → perdido(), contado con sumarTope) y no lo pierde en silencio");
   if ((i.match(/\bsimbolizar\(/g) ?? []).length !== 1 || !/\bsimbolizar\(crudo\)/.test(guardar) || (i.match(/\bguardar\(/g) ?? []).length !== 3 || !/guardar\([^\n]*"servidor"/.test(servidor))
     falla(G, I, 0, "fuera de la ruta que responde: solo guardar() simboliza, y guardar() se llama desde after() o para los errores del servidor (sin simbolizar)");
   if (/errores\/(?:huella|simbolizar)"|\bsimbolizar\(|\boriginal\(/.test(r) || !/recibirError\(/.test(r))

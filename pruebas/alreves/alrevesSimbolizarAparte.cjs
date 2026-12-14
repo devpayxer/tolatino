@@ -10,6 +10,8 @@ const caso = (ok, que, extra = '') => { total++; if (ok) bien++; console.log(`  
 const LISTA = 'lista cerrada: cargar()', CARPETA = 'lista cerrada: mapasDelBuild()', LEE = 'lista cerrada: solo abrir() lee', ABRE = 'lista cerrada: abrir() se llama solo',
   TOPE = 'tope de mapas nuevos: cargar() gasta', CHICO = 'tope de mapas nuevos: MAPAS_NUEVOS_POR_MINUTO', TECHO = 'tope de mapas nuevos: la caché',
   ESPERA = 'fuera de la ruta que responde: recibirError', GUARDAR = 'fuera de la ruta que responde: solo guardar()', RUTA = 'fuera de la ruta que responde: /api/errores',
+  PROMESA = 'tope de mapas nuevos: cargar() guarda la promesa', LSTAT = 'lista cerrada: abrir() mira con lstat', VACIA = 'lista cerrada: mapasDelBuild() no guarda una lista vacía',
+  PERMITIR = 'fuera de la ruta que responde: recibirError pasa por permitir()', PERDIDO = 'fuera de la ruta que responde: el manejador de after() cuenta',
   OTRO = 'fuera de la ruta que responde: solo lib/errores/ingesta.ts';
 const casos = [
   // (a) lista cerrada
@@ -24,13 +26,21 @@ const casos = [
   [S, 'dentroDelTope("errores_mapas"', 'dentroDelTope("errores"', TOPE],
   [S, 'export const MAPAS_NUEVOS_POR_MINUTO = 20;', 'export const MAPAS_NUEVOS_POR_MINUTO = 5000;', CHICO],
   [S, '  if (cache.size > 12) cache.delete(', '  if (cache.size > 500) cache.delete(', TECHO],
+  // promesa en la caché antes del tope, lstat, lista vacía
+  [S, '  cache.set(rel, m);\n', '', PROMESA],
+  [S, '  const st = await lstat(f).catch(() => null);', '  const st = await stat(f).catch(() => null);', LSTAT],
+  [S, '    if (!out.size) delBuild = null;', '    if (!out.size) delBuild = delBuild;', VACIA],
   // (c) la respuesta no espera a simbolizar
-  [I, '  after(() => guardar(e, b, tipo, ua, app).then(() => undefined, () => undefined));', '  await guardar(e, b, tipo, ua, app);', ESPERA],
+  [I, '.then((r) => { if (!r.ok) return perdido(); }, () => perdido())', '.then(() => undefined, () => undefined)', PERDIDO],
+  [I, '() => perdido()));', '() => undefined));', PERDIDO],
+  [I, 'const perdido = () => sumarTope("errores_descartados", "perdidos")', 'const perdido = () => Promise.resolve(0)', PERDIDO],
+  [I, '  if (!(await permitir(e.dev, e.ip, { global: lim.errores_por_minuto, dev: lim.errores_por_dispositivo }))) return { ok: false, por: "limite" };\n', '', PERMITIR],
+  [I, '  after(() => guardar(e, b, tipo, ua, app).then((r) => { if (!r.ok) return perdido(); }, () => perdido()));', '  await guardar(e, b, tipo, ua, app);', ESPERA],
   [I, '  return { ok: true, grupo: null };', '  return guardar(e, b, tipo, ua, app);', ESPERA],
   [I, '  if (!texto(b.mensaje, 2000).trim() && !texto(b.stack, 16384).trim()) return { ok: false, por: "invalido" };', '  if (!(await simbolizar(texto(b.stack, 16384))).ok && !texto(b.mensaje, 2000).trim()) return { ok: false, por: "invalido" };', ESPERA],
   [I, '"servidor", "", null);', '"js", "", null);', GUARDAR],
   [RU, 'import { recibirError } from "@/lib/errores/ingesta";\n', 'import { recibirError } from "@/lib/errores/ingesta";\nimport { simbolizar } from "@/lib/errores/huella";\nvoid simbolizar;\n', RUTA],
-  [AD, 'import { descartados } from "./ingesta";\n', 'import { descartados } from "./ingesta";\nimport { original } from "./simbolizar";\nexport const _o = original;\n', OTRO],
+  [AD, 'import { descartados, perdidos } from "./ingesta";\n', 'import { descartados, perdidos } from "./ingesta";\nimport { original } from "./simbolizar";\nexport const _o = original;\n', OTRO],
 ];
 const correr = () => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return []; }

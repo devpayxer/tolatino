@@ -28,6 +28,11 @@ export type Recibido = { ok: true; grupo: string | null } | { ok: false; por: "a
 /* Lo descartado por el tope en las últimas 24 h, entre todos los procesos (Super Admin › Sistema › Apps lo dice). */
 export const descartados = async () => ({ n: await sumaReciente("errores_descartados", "todo", 24), desde: new Date(Date.now() - 86_400_000).toISOString() });
 
+/* Un error que pasó los topes y no se guardó (guardar() lanzó o devolvió ok:false: la base lo rechazó, el tapado lo dejó vacío): se cuenta aparte, 24 h
+   (mismo alcance que lo descartado, otra clave), para que Salud lo muestre. Si ni contarlo se puede, se pierde en silencio: ya no hay más que hacer. */
+const perdido = () => sumarTope("errores_descartados", "perdidos").then(() => undefined, () => undefined);
+export const perdidos = async () => sumaReciente("errores_descartados", "perdidos", 24);
+
 /* Primero lo de quien manda (su teléfono y su conexión: si insiste, sigue afuera); solo lo que pasa eso cuenta para el tope de todo el sistema. */
 async function permitir(dev: string | null, ip: string | null, lim: { global: number; dev: number }): Promise<boolean> {
   const ok = (!dev || await dentroDelTope("errores_dev", dev, lim.dev)) && await dentroDelTope("errores_ip", ip ?? "?", lim.dev * 4)
@@ -65,7 +70,7 @@ export async function recibirError(e: Entrada): Promise<Recibido> {
   if ((tipo === "cierre" || tipo === "nativo") && !app) return { ok: false, por: "invalido" };
   if (!texto(b.mensaje, 2000).trim() && !texto(b.stack, 16384).trim()) return { ok: false, por: "invalido" };
   // Lo caro (tapar 16 KB, abrir mapas) va después de la respuesta; el grupo no se le dice al teléfono (la ruta responde 204 sin cuerpo).
-  after(() => guardar(e, b, tipo, ua, app).then(() => undefined, () => undefined));
+  after(() => guardar(e, b, tipo, ua, app).then((r) => { if (!r.ok) return perdido(); }, () => perdido()));
   return { ok: true, grupo: null };
 }
 
