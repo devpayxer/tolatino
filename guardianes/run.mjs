@@ -30697,6 +30697,8 @@ const guardianes = {
       [/manifiestos=\([^)]*pnpm-lock\.yaml[^)]*\)/, "la huella incluye pnpm-lock.yaml"],
       [/h=pruebas\/herramientas\/node_modules\/\.session-start\.sha256[\s\S]*?if ! sha256sum --check --status "\$h"[^\n]*; then[\s\S]*?timeout \d+ npm install[\s\S]*?sha256sum pruebas\/herramientas\/package\.json[^\n]*> "\$h"/, "instala pruebas/herramientas (con tope) solo si cambió su huella, y la escribe"],
       [/libre=\$\(df -Pm \/ [^\n]*\)[\s\S]*?"\$libre" -lt \d+/, "avisa del disco libre (df)"],
+      // 14 dic (VELOCIDAD, paso 2) · El estado sale solo al arrancar, con su tope y sin poder tumbar el arranque.
+      [/^timeout \d+ node scripts\/estado\.mjs 2>\/dev\/null \|\| true$/m, "imprime el estado al arrancar (timeout … node scripts/estado.mjs … || true)"],
       [/exit 0\s*$/, "termina en exit 0 (un aviso nunca bloquea la sesión)"],
     ];
     for (const [re, que] of pide) if (!re.test(sin)) falla(G, H, 0, `falta: ${que}`);
@@ -30709,6 +30711,10 @@ const guardianes = {
     if (dk === 0 || dk !== dkt) falla(G, H, 0, "cada docker info/inspect/start/exec con «timeout N» (un dockerd a medias colgaría el arranque)");
     for (const [re, que] of [[/\brm\s+-[a-z]*r/, "rm -r"], [/docker\s+(rm|volume\s+rm|system\s+prune)/, "borrar contenedores o volúmenes"], [/git\s+worktree\s+remove/, "quitar worktrees"], [/"async"\s*:\s*true/, "modo asíncrono (la sesión arrancaría antes que la base)"]])
       if (re.test(sin)) falla(G, H, 0, `el arranque no hace ${que}: solo avisa`);
+    // 14 dic · La prueba de scripts/estado.mjs (siguiente migración libre, tope de 100 líneas, «no se pudo ver») corre aquí: así corre en cada subida.
+    const ET = "pruebas/unidad/estado.test.mjs";
+    if (!existsSync(ET)) falla(G, ET, 0, "falta la prueba de scripts/estado.mjs");
+    else { const r = lanzar(process.execPath, ["--test", ET], { encoding: "utf8", timeout: 60000 }); if (r.status !== 0) falla(G, ET, 0, `la prueba de scripts/estado.mjs no pasa: ${String(r.stdout ?? "").split("\n").filter((l) => /^not ok|Error/.test(l)).slice(0, 3).join(" · ") || r.error?.message || "sin salida"}`); }
   },
   /* 3 dic (9w-3) · tramoConEstadoValido: el estado de un tramo (delivery_legs) solo cambia por la máquina de estados EN LA BASE. (1) tramo_paso_valido tiene
      exactamente los pasos del plan (§2.4) y el check de status, los 13 estados. (2) delivery_legs_antes exige la marca de tramo_mover para cambiar el
