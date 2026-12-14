@@ -1,5 +1,4 @@
 import "server-only";
-import { qAcceso } from "../acceso-db";
 import { auditar, type Staff } from "../admin";
 import { cambiarConfig } from "../config";
 import { db, tx } from "../db";
@@ -114,7 +113,7 @@ export async function fichaConversacion(s: Staff, numero: string): Promise<Ficha
          from compa_conversations c join cities ci on ci.id = c.city_id left join users u on u.id = c.user_id left join businesses b on b.id = c.business_id
          left join operations o on o.id = c.operation_id left join support_cases k on k.id = c.support_case_id
         where c.id = $1::bigint`, [c.id]),
-    qAcceso<FichaConv["msjs"][number]>({ equipo: s.id }, `select sender as de, text as t, source_label as fuente, engine as motor, ${ISO("at")} as at from compa_messages where conversation_id = $1::bigint order by at, id limit 200`, [c.id]),
+    db().query<FichaConv["msjs"][number]>(`select sender as de, text as t, source_label as fuente, engine as motor, ${ISO("at")} as at from compa_messages where conversation_id = $1::bigint order by at, id limit 200`, [c.id]),
     db().query<FichaConv["acciones"][number]>(`select type as tipo, status as estado, confirmed_via as via, fail_reason as motivo, ${ISO("proposed_at")} as at from compa_actions where conversation_id = $1::bigint order by proposed_at`, [c.id]),
     db().query<FichaConv["lecturas"][number]>(
       `select nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien, ${ISO("r.at")} as at

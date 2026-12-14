@@ -69,8 +69,7 @@ export function alcoholLleva({ readFileSync, readdirSync, existsSync, falla, ult
     falla(G, M, 0, "(lleva) driver_alcohol_certs_antes: solo review → approved | rejected | withdrawn y approved → withdrawn | expired (rechazada no se aprueba)");
   if (!/if new\.status = 'withdrawn' and new\.ended_by is null then\s+raise exception/.test(an)) falla(G, M, 0, "(lleva) driver_alcohol_certs_antes: la constancia retirada dice quién la retiró (ended_by)");
   const pol = [...todo.matchAll(/create policy acceso on driver_alcohol_certs ([^;]*);/g)].pop()?.[1]?.replace(/\s+/g, " ") ?? "";
-  // Seguridad · S-03 (0469): quién pide va en «(select …)» (una verificación por sentencia).
-  if (pol !== "to tolatino_app using ((select acceso_ve_todo()) or user_id = (select acceso_usuario())) with check ((select acceso_ve_todo()) or user_id = (select acceso_usuario()))" || !/alter table driver_alcohol_certs force row level security;/.test(todo))
+  if (pol !== "to tolatino_app using (acceso_ve_todo() or user_id = acceso_usuario()) with check (acceso_ve_todo() or user_id = acceso_usuario())" || !/alter table driver_alcohol_certs force row level security;/.test(todo))
     falla(G, M, 0, "(lleva) driver_alcohol_certs: RLS forzada con la política «persona» (lo suyo, o el equipo y el sistema); nunca abierta");
   const m443 = readFileSync(M, "utf8");
   if (/\bgrant [^;]*\bto public\b/i.test(m443)) falla(G, M, 0, "(lleva) 0443 no da nada a public: las funciones, solo a tolatino_app");

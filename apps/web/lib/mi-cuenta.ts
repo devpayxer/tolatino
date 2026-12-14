@@ -1,5 +1,4 @@
 import "server-only";
-import { qAcceso } from "./acceso-db";
 import { vencerCitas } from "./citas-flujo";
 import { db } from "./db";
 import { sinBloqueos } from "./comunidad";
@@ -109,8 +108,7 @@ export async function resumen(userId: string) {
           from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
          where o.user_id = $1 and o.kind = 'private_event' and o.status = 'confirmed' and o.scheduled_at > now() and o.scheduled_at < now() + interval '8 days' order by o.scheduled_at limit 2)`, [userId]),
     // Pendiente de ti: respuestas que esperan a la persona y reseñas por escribir (lo terminado en 14 días, sin reseña).
-    // Seguridad · S-02 · chat_threads tiene RLS: la persona, lo suyo.
-    qAcceso<{ kind: "alt" | "iv" | "esp" | "rev" | "msg"; t: string; biz: string; href: string; at: string; tz: string; extra: string | null }>({ usuario: userId },
+    q.query<{ kind: "alt" | "iv" | "esp" | "rev" | "msg"; t: string; biz: string; href: string; at: string; tz: string; extra: string | null }>(
       `(select 'alt' as kind, b.name as t, o.business_id as biz, '/reserva/' || o.number as href, ${ISO("o.scheduled_at")} as at, c.timezone as tz, null::text as extra
           from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.user_id = $1 and o.kind = 'table' and o.status = 'change_proposed' limit 3)
        union all

@@ -66,7 +66,7 @@ export const alcoholDinero = ({ readFileSync, falla, ultimaFn, readdirSync }) =>
         || !/ultimo: false \}\);\n    if \(suelta\.e !== "liberada"\) return \{ ok: false, codigo: "red",[^\n]*\n  \}\n  const cliente = await pasarela\.cliente\(/.test(rp))
       falla(G, COB, 0, "retenerPedido: la verificación viva de la otra forma de la llave (otro vendedor, cualquier monto) se suelta antes de la pasarela; si no, no sigue");
   }
-  if (!/from negocio_cuenta_cobro\(\$1\) where cobra`/.test(cob)) falla(G, COB, 0, "vendedorDelNegocio: la cuenta del negocio que puede cobrar");
+  if (!/from stripe_accounts where business_id = \$1 and charges_enabled`/.test(cob)) falla(G, COB, 0, "vendedorDelNegocio: la cuenta del negocio que puede cobrar");
   if (!cob.includes(LLAVE)) falla(G, COB, 0, "llaveDeVendedor: cobros.ts usa LA MISMA forma de llave que la pasarela");
   const rr = cuerpo(cob, "export async function registrarRetencion(", "\n}") ?? "";
   if (!rr.includes("service_cents, stripe_on_behalf_of, card_fingerprint)") || !rr.includes("$14, $15, $13)`") || !rr.includes("x.r.aNombreDe ?? null]);")) falla(G, COB, 0, "registrarRetencion: anota payments.stripe_on_behalf_of con lo que contestó la pasarela");

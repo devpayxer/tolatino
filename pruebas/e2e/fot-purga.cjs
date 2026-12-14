@@ -80,7 +80,7 @@ const S = ['https://tolatino.com', 'https://www.tolatino.com'];
     const mapaTs = cargar('apps/web/lib/datos/mapa.ts', { '../db': base, '../../../../packages/db/mapa-de-datos.json': MAPA_JSON });
     const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': base, './medios': medios, './borde': B });
     const FP = cargar('apps/web/lib/fotos-privadas.ts', { './db': base, './medios': medios, './fotos-variantes': V, './borde': B });
-    const PG = cargar('apps/web/lib/datos/purgar.ts', { '../db': base, './mapa': mapaTs, '../mensajes-vecinos': { MENSAJES_DE: `select x.id from dm_messages x where x.sender_user_id = $1::uuid` },
+    const PG = cargar('apps/web/lib/datos/purgar.ts', { '../db': base, './mapa': mapaTs, '../mensajes-vecinos': { MENSAJES_DE: (p) => `select x.id from dm_messages x where x.sender_user_id = ${p}` },
       '../medios': medios, '../fotos-variantes': V, '../fotos-privadas': FP, '../borde': B });
     const A = uid(), PRIV = uid();
     const fotos = [{ url: `/medios/n/${A}.jpg`, w: 1200, var_widths: [320, 640, 1080, 1200], rev_llave: `privado/rev/${A}.jpg` }, { url: `privado/o/${PRIV}.jpg`, w: 900, var_widths: null, rev_llave: null }];

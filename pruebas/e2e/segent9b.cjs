@@ -44,13 +44,10 @@ async function arrancar(extra) {
   if (!fs.existsSync(SERVER)) { ok(false, `no está construido (${path.relative(ENT.RAIZ, SERVER)}): corre con --servir`); }
   else {
     for (const [valor, que] of [[undefined, 'sin TOLATINO_ENTORNO'], ['', 'con TOLATINO_ENTORNO vacía'], ['local', 'con «local» (solo el desarrollo)'], ['produccion ', 'control raro: «produccion » con espacio (se recorta: arranca)'], ['prueba', 'con un valor que no se conoce («prueba»)']]) {
-      // Seguridad · S-03 · producción además pide la llave que firma quién pide: el control raro la lleva (su falta se mira abajo).
-      const r = await arrancar({ TOLATINO_ENTORNO: valor, AUTH_SECRET: 'x'.repeat(40), ...(valor === 'produccion ' ? { DB_ACCESO_LLAVE: randomBytes(32).toString('hex') } : {}) });
+      const r = await arrancar({ TOLATINO_ENTORNO: valor, AUTH_SECRET: 'x'.repeat(40) });
       if (valor === 'produccion ') ok(r.codigo === null && r.contesta !== null, `${que}: contesta (${r.contesta})`);
       else ok(r.codigo === 1 && /CANDADO: TOLATINO_ENTORNO/.test(r.log) && r.contesta === null, `${que}: sale con 1 y el motivo («${(/CANDADO:[^\n]*/.exec(r.log) ?? [''])[0].slice(0, 90)}»)`);
     }
-    const sinLlave = await arrancar({ TOLATINO_ENTORNO: 'produccion', AUTH_SECRET: 'x'.repeat(40) });
-    ok(sinLlave.codigo === 1 && /CANDADO: falta DB_ACCESO_LLAVE/.test(sinLlave.log) && sinLlave.contesta === null, `producción sin DB_ACCESO_LLAVE: sale con 1 y el motivo («${(/CANDADO:[^\n]*/.exec(sinLlave.log) ?? [''])[0].slice(0, 90)}»)`);
     const r = await arrancar({ TOLATINO_ENTORNO: 'pruebas', TOLATINO_SMS_MODO: 'pruebas', AUTH_SECRET: 'x'.repeat(40) });
     ok(r.codigo === null && r.contesta === 200, `control: con «pruebas» arranca y contesta (${r.contesta})`);
   }

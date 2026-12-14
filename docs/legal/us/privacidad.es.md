@@ -1,13 +1,13 @@
 # Privacidad
 
-_Clave: privacidad. Jurisdicción: us. Idioma: es. Fecha del texto: 14 dic 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Clave: privacidad. Jurisdicción: us. Idioma: es. Fecha del texto: 23 nov 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
 
 Qué datos guarda To'Latino, para qué, con quién se comparten, cuánto tiempo se guardan y lo que puedes hacer con ellos. Más abajo, cada dato y lo que pasa con él al borrar tu cuenta salen de la lista real de lo que guardamos.
 
 ## Lo que cambió
 - Primera versión: sale del inventario de datos y del mapa de lo que se exporta y se borra.
-- Corregido: fotos dudosas reducidas a Anthropic; se nombran Cloudflare y Stripe. Portadas propias (23 nov): Pexels ya no recibe datos.
-- Añadido: DoorDash (11 dic); llamadas con número oculto y cuánto guarda Telnyx cada registro (14 dic).
+- Corregido: las fotos dudosas se mandan reducidas a Anthropic; se nombran Pexels, Cloudflare y lo que va a Stripe.
+- Corregido (23 nov): las portadas son fotos de To'Latino; Pexels ya no recibe datos. Añadido (11 dic): DoorDash, entregas de respaldo.
 
 ## Lo que no hacemos
 - No te rastreamos entre apps ni sitios. No usamos el identificador de publicidad del teléfono.
@@ -46,10 +46,7 @@ La lista completa, dato por dato, está abajo en «Los datos que usamos y para q
   - Stripe: cobros con tarjeta y pagos a los negocios. En la pantalla de pagar, tu navegador carga el formulario de Stripe (js.stripe.com): Stripe
     ve tu navegador y tu dirección de internet. Si un banco disputa un cobro, a Stripe va la evidencia de ese pedido: el recibo, la conversación
     con el negocio (sin teléfonos) y la constancia de entrega, con la dirección de entrega y, si la hay, la foto de la entrega.
-  - Telnyx: los mensajes de texto (tu código de entrada y los avisos por SMS) y, cuando se enciendan, las llamadas con número oculto entre
-    cliente, negocio y repartidor durante un pedido activo: nadie ve el número del otro y To'Latino no graba la llamada. Telnyx guarda un registro de cada
-    llamada (los números, la hora y la duración; no el audio). Telnyx publica que conserva esos registros 90 días, pero ese plazo puede cambiar y
-    lo fija Telnyx, no To'Latino. [pendiente: el abogado confirma el plazo de Telnyx contra su política de privacidad y el contrato.]
+  - Telnyx: los mensajes de texto (tu código de entrada y los avisos por SMS).
   - Meta (WhatsApp): solo si enciendes «Hablar con El Compa por WhatsApp y SMS».
   - Amazon Web Services (SES): el correo, si pones tu correo.
   - Anthropic (proveedor de IA, en EE. UU.):
@@ -87,8 +84,6 @@ La lista completa, dato por dato, está abajo en «Los datos que usamos y para q
 - La analítica propia: 13 meses. Los cierres y errores de la app: 90 días.
 - Las conversaciones con El Compa: 12 meses. Tus casos de Soporte: mientras están abiertos y un año después.
 - Los escaneos de un boleto en la puerta: 13 meses con el detalle; después solo las cifras.
-- Una llamada con número oculto: nuestro registro (la hora, la duración, el costo y cómo terminó, sin números de teléfono) se guarda como parte del
-  pedido; la huella del teléfono de quien llama se borra al día siguiente. [pendiente: plazo propio del registro, a fijar con el abogado.]
 - Lo que la ley pide guardar de un pago o un recibo se guarda el tiempo que pide, sin tu nombre si borraste tu cuenta.
 
 ## Lo que puedes hacer

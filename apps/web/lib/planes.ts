@@ -3,7 +3,6 @@ import { cerradoElDia, diasEspeciales } from "./dias-especiales";
 import { hoyEn } from "./fecha-local";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
-import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { comision } from "./cobros";
 import { pasarela } from "./pagos/pasarela";
 
@@ -54,7 +53,7 @@ const mesSiguiente = (s: string, dia: number) => { const d = s2d(s); return d2s(
 const hoyDe = async (c: Q, city: string) => (await c.query<{ h: string }>(`select (now() at time zone timezone)::date::text as h from cities where id = $1`, [city])).rows[0]!.h;
 
 async function cuentaDe(c: Q, negocio: string): Promise<string | null> {
-  const a = (await c.query<{ acct: string }>(`select cuenta as acct from negocio_cuenta_cobro($1) where cobra`, [negocio])).rows[0]?.acct ?? null;
+  const a = (await c.query<{ acct: string }>(`select stripe_account_id as acct from stripe_accounts where business_id = $1 and charges_enabled`, [negocio])).rows[0]?.acct ?? null;
   return pasarela.cuentaUsable(a); // 9 dic (modo por cuenta) · la simulada fuera de producción aunque haya clave; la real, con la clave
 }
 
@@ -102,9 +101,7 @@ export async function empezarPlan(userId: string, f: PlanIn, entorno: string): P
     if (ya) return { ok: true, numero: ya.number };
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [f.negocio]);
     if ((await c.query(`select 1 from plan_subscriptions where user_id = $1 and item_id = $2::bigint and status <> 'cancelled'`, [userId, f.svc])).rowCount) return no("Ya tienes este plan.", "You already have this plan.");
-    // Seguridad · S-02 (0466) · tarjeta_viva pregunta por la persona: la transacción la declara si aún no declara a nadie (nunca cambia otra declaración).
-    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId });
-    const own = (await c.query<{ v: boolean }>(`select tarjeta_viva($1::uuid, $2) as v`, [userId, f.pm])).rows[0]?.v;
+    const own = (await c.query(`select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [userId, f.pm])).rowCount;
     if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
     const x = (await c.query<{ name: Bi; cents: number; city: string; bname: string; cl: string | null; tz: string }>(
       `select i.name, i.price_cents as cents, b.city_id as city, b.name as bname, nullif(u.first_name, '') as cl, ci.timezone as tz
@@ -185,8 +182,8 @@ const TOCA_PLAN = `with h as (select max((now() at time zone timezone)::date) as
   select s.id::text, o.number as numero, s.city_id as city from plan_subscriptions s join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id
    where s.id = any(array(select id from plan_subscriptions, h where status = 'paused' and paused_until <= h.tope
                   union select w.id from plan_subscriptions w where w.status = 'paused' and w.account_wait_at is not null and $2::text <> 'apagado'
-                                                              and exists (select 1 from negocio_cuenta_cobro(w.business_id) a where a.cobra
-                                                                                                          and case when left(a.cuenta, 9) = 'acct_sim_' then $2::text in ('simulador', 'ambos') else $2::text in ('stripe', 'ambos') end)
+                                                              and exists (select 1 from stripe_accounts a where a.business_id = w.business_id and a.charges_enabled
+                                                                                                          and case when left(a.stripe_account_id, 9) = 'acct_sim_' then $2::text in ('simulador', 'ambos') else $2::text in ('stripe', 'ambos') end)
                   union select id from plan_subscriptions where notice_owed is not null and (notice_next_at is null or notice_next_at <= now())
                   union select id from plan_subscriptions, h where status = 'active' and next_visit_on < h.tope
                   union select id from plan_subscriptions, h where status = 'active' and next_charge_on <= h.tope
@@ -194,8 +191,8 @@ const TOCA_PLAN = `with h as (select max((now() at time zone timezone)::date) as
                   union select id from plan_subscriptions where status = 'active' and updated_at > now() - interval '1 day'))
      and s.status <> 'cancelled' and not (s.id = any($1::bigint[]))
      and ((s.status = 'paused' and s.paused_until <= (now() at time zone ci.timezone)::date)
-       or (s.status = 'paused' and s.account_wait_at is not null and $2::text <> 'apagado' and exists (select 1 from negocio_cuenta_cobro(s.business_id) a where a.cobra
-                                                                                                          and case when left(a.cuenta, 9) = 'acct_sim_' then $2::text in ('simulador', 'ambos') else $2::text in ('stripe', 'ambos') end))
+       or (s.status = 'paused' and s.account_wait_at is not null and $2::text <> 'apagado' and exists (select 1 from stripe_accounts a where a.business_id = s.business_id and a.charges_enabled
+                                                                                                          and case when left(a.stripe_account_id, 9) = 'acct_sim_' then $2::text in ('simulador', 'ambos') else $2::text in ('stripe', 'ambos') end))
        or (s.notice_owed is not null and (s.notice_next_at is null or s.notice_next_at <= now()))
        or (s.status = 'active' and s.next_visit_on < (now() at time zone ci.timezone)::date)
        or (((s.status = 'active' and s.next_charge_on <= (now() at time zone ci.timezone)::date and (s.retry_on is null or s.retry_on <= (now() at time zone ci.timezone)::date))
@@ -283,7 +280,6 @@ export async function terminarCobroPlan(a: import("./cobro-fuera").Intencion): P
   const espera = p.st === "active" && p.next === d.next;
   let aplicado = false;
   const cierre = async (c: PoolClient, h: { pi: string; marca: string | null; l4: string | null }) => {
-    if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "planes" }); // Seguridad · S-02 (0471)
     const u = await c.query(`update plan_subscriptions set charges_ok = charges_ok + 1, next_charge_on = $2::date, fail_count = 0, retry_on = null, updated_at = now() where id = $1::bigint and next_charge_on = $3::date and status = 'active'`,
       [a.ref, mesSiguiente(d.next, d.day), d.next]);
     aplicado = !!u.rowCount;
@@ -569,9 +565,7 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
     const quitarProxima = async () => c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'plan' where kind = 'appointment' and details->>'plan' = $1 and status in ('confirmed', 'pending') and coalesce(status_detail, '') = '' and scheduled_at > now()`, [numero]);
     if (que === "tarjeta") {
       if (!pm || !/^pm_[A-Za-z0-9_]{3,200}$/.test(pm)) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
-      // Seguridad · S-02 (0466) · tarjeta_viva pregunta por la persona: la transacción la declara si aún no declara a nadie (nunca cambia otra declaración).
-      if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId });
-      if (!(await c.query<{ v: boolean }>(`select tarjeta_viva($1::uuid, $2) as v`, [userId, pm])).rows[0]?.v && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
+      if (!(await c.query(`select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [userId, pm])).rowCount && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
       // 29 nov (LAUNCH 9q, revisión de 0243: «el plan del Hogar no bloquea el cambio de tarjeta con una verificación pendiente»; decisión de dinero, como la
       // renta desde 0241) · Mientras el cobro del mes espera al banco del cliente o va en camino, la tarjeta no se cambia (la pantalla ya esconde el botón
       // mientras espera al banco; el servidor decide): ese cobro va con la tarjeta de su intención (la confirmación del banco, el reintento con su llave) y
@@ -666,7 +660,7 @@ export async function planVista(userId: string, numero: string): Promise<PlanVis
               'quien', (select display_name from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active' limit 1)) as negocio,
             i.name as svc, s.price_cents as precio, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, s.dow, s.nth, s.window_m as win, s.visit_months as meses, o.details#>>'{casa,dir}' as casa,
             s.note as nota, s.access as acceso, s.next_visit_on::text as next, s.next_charge_on::text as "proxCobro", s.fail_count as fallos, s.retry_on::text as reintento,
-            (select upper(coalesce(t.marca, '')) || ' ·· ' || t.l4 from tarjeta_resumen(s.payment_method) t limit 1) as tarjeta,
+            (select upper(coalesce(pm.brand, '')) || ' ·· ' || pm.last4 from payment_methods pm where pm.stripe_pm_id = s.payment_method limit 1) as tarjeta,
             to_char(s.created_at at time zone ci.timezone, 'FMHH12:MI AM') as empezo, (select count(*)::int from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number and v.status = 'done') as visitas, s.cancelled_at::text as cancelado, ci.timezone as tz,
             (select jsonb_build_object('pi', pa.pi, 'min', greatest(1, ceil(extract(epoch from pa.expires_at - now()) / 60))::int, 'monto', pa.amount_cents) from payment_actions pa
               where pa.operation_id = s.operation_id and pa.kind = 'plan' and pa.status = 'pendiente' and pa.expires_at > now() order by pa.created_at desc limit 1) as banco,
@@ -685,7 +679,7 @@ export async function planVista(userId: string, numero: string): Promise<PlanVis
       proximas.push({ fecha: f, cita }); f = siguienteVisita(f, p.dow, p.nth, p.meses);
     }
   }
-  const cobros = (await qAcceso<{ seq: number; monto: number; at: string }>({ usuario: userId }, `select seq, amount_cents as monto, captured_at::text as at from payments py join operations o on o.id = py.operation_id where o.number = $1 and py.kind = 'plan' and py.status in ('captured', 'partially_refunded') order by seq desc limit 12`, [numero])).rows;
+  const cobros = (await db().query<{ seq: number; monto: number; at: string }>(`select seq, amount_cents as monto, captured_at::text as at from payments py join operations o on o.id = py.operation_id where o.number = $1 and py.kind = 'plan' and py.status in ('captured', 'partially_refunded') order by seq desc limit 12`, [numero])).rows;
   const { next: _n, tz: _t, ...rest } = p;
   return { ...rest, proximas, cobros };
 }

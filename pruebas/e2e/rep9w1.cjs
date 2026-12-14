@@ -79,7 +79,7 @@ const osrm = http.createServer((req, res) => {
   const RS = cargar('apps/web/lib/ruta-servidor.ts');
   const auditados = [];
   // El origen lo lee la función REAL de lib/ruta.ts (puntoDelRepartidor), con la misma base.
-  const RUTA = cargar('apps/web/lib/ruta.ts', { './db': base, './admin': { auditar: async () => {} }, './config': { valores: async () => ({}) }, './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './ubicacion-senales': { senalesDeUbicacion: () => [], anotarSenales: async () => {} } });
+  const RUTA = cargar('apps/web/lib/ruta.ts', { './db': base, './admin': { auditar: async () => {} }, './config': { valores: async () => ({}) }, './reparto-comun': cargar('apps/web/lib/reparto-comun.ts') });
   const T = cargar('apps/web/lib/reparto-tarifas.ts', { './db': base, './ruta-servidor': RS, './ruta': RUTA, './admin': { auditar: async (_c, a) => { auditados.push(a); } } });
   try {
     const vig = (await C.query(`select id from delivery_rates where city_id = 'hzl' and effective_from <= now() order by effective_from desc, id desc limit 1`)).rows[0];
