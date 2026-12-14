@@ -208,6 +208,7 @@ Fable revisó el documento de los 25 pasos, sin leer el repositorio; lo comprob�
 | CC | 14 dic | Reafirma BB-3/BC para el camino normal (migraciones incluidas); guardián que solo endurece va con su código | CLAUDE.md «Subidas juntas» |
 | — | 14 dic | Al revés reequilibrado con tiempos REALES del CI (`repartir.mjs --alreves --duraciones <logs>`), no los locales (salían 10701 s contra 6028 s reales) | `pruebas/reparto-alreves.json` |
 | — | 14 dic | Volúmenes viejos de Docker borrados (43 GB); el disco lleno frenaba todo | — |
+| CF | 14 dic | Juntas sin choques: piezas que tocan lo mismo van en serie; antes de subir una junta, sus al revés y punta a punta juntos aquí. Línea base del 14 dic: 26 corridas, 12 rojas o canceladas (280 de 628 min de CI, 45 %); de las rojas de la tarde, 4 de 4 fueron choques de la junta. Se mide el 15 dic con `proceso.py --desde 2026-12-15` y las corridas del día | CLAUDE.md «Flujo de cada cambio» |
 
 ## Descartado o aparcado (no volver a proponer sin dato nuevo)
 

@@ -119,6 +119,8 @@ condiciones» al fundador → confirmación completa + OK → `produccion` avanz
   tocado desde esa corrida (AU). Nada espera la confirmación completa; lo que esta cace después se arregla antes que nada y se anota en REVISION.
 - **Subidas juntas (CC):** varios encargos del camino normal (migraciones incluidas) suben en UNA dirigida; una regla de guardián que solo endurece va en el
   mismo commit que su código, con su «al revés». Solos siguen: el CI y sus herramientas (workflow, `scripts/ci/`, `pruebas/lib/`, reparto) y lo que afloje un guardián.
+- **Juntas sin choques (CF):** encargos que tocan las mismas tablas, migración o pruebas van en serie, no en paralelo. Antes de subir una junta se
+  corren aquí, sobre la junta, los «al revés» y las de punta a punta de lo tocado por todas sus piezas, con guardianes y tipos; solo en verde sale.
 - **Vía rápida (diseño y código no sensible; AL, AN, AR, AV):** todo lo demás sube con `node scripts/ci/subir.mjs --subir` sin corrida previa del
   CI: la herramienta decide (lista blanca + señales, con su lista y la de `main`; cualquier duda = camino normal), corre a la vez tipos + guardianes
   + textos (~1 min; sin build local: la app la construye el servidor y, si no construye, el sandbox sigue con lo de antes) y, si es código, las
