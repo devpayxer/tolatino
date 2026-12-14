@@ -107,7 +107,7 @@ const casos = [
   [J, '    "member_payout_accounts": { "clase": "pago", "politica": "silla"', '    "zz_member_payout_accounts": { "clase": "pago", "politica": "silla"'],
   [PAG, 'qAcceso<{ n: number }>({ usuario: u.id }, `select count(*)::int as n from payment_methods', 'db().query<{ n: number }>(`select count(*)::int as n from payment_methods'],
   [SE, '  await ponerAcceso(c, { sistema: "stripe" });\n', ''],
-  [CO, '  if (x.pm && !(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: x.userId });\n', ''],
+  [CO, '  if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: x.userId });\n', ''],
   [SI, 'await qAcceso({ usuario: userId }, `insert into member_payout_accounts', 'await db().query(`insert into member_payout_accounts'],
   // Seguridad · S-02 · la tanda 2: la política de cada tabla es la de su lista, forzada, y cada consulta declara quién pide.
   [M69, 'create policy acceso on dm_threads to tolatino_app\n  using ((select acceso_ve_todo()) or coalesce((select acceso_usuario()) in (a_user_id, b_user_id), false))', 'create policy acceso on dm_threads to tolatino_app\n  using (true)'],

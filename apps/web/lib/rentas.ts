@@ -266,6 +266,8 @@ const CAMINO_DIA: Bi = { es: "Stripe no contestó. El cobro del día de más que
 type Intencion = import("./cobro-fuera").Intencion;
 const cobroEnCamino = async (rid: string) => !!(await db().query(`select 1 from offsession_charges where kind = 'renta' and ref_id = $1 and status = 'pending'`, [rid])).rowCount;
 async function pagoRenta(c: PoolClient, a: Intencion, pi: string, marca: string | null, l4: string | null) {
+  // Seguridad · S-02 (0471) · Corre en la transacción de cobro-fuera (que no declara): el cobro de la renta lo anota el sistema si nadie declaró.
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "rentas" });
   await c.query(`insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, captured_at, simulated, payment_method)
                  values ($1::bigint, $2, $3, $4, 'rental', $5, 'card', $6, $7, $7, $8, 'captured', $9, $10, now(), $11, $12) on conflict (stripe_payment_intent) do nothing`,
     [a.op, a.payer, a.negocio, a.ciudad, await seqDe(c, a.op!, "rental"), pi, a.monto, a.fee, marca, l4, pi.startsWith("pi_sim_"), a.pm]);

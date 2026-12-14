@@ -37722,6 +37722,20 @@ const guardianes = {
       }
       if (!usos) avisos.push(`[${G}] ${f0} — ${n}() toca una tabla con RLS con la transacción de quien llama y nadie la llama`);
     }
+    // (6b) Seguridad · S-02 (0471) · Anotar una devolución en la transacción de quien llama (anotarDevolucionPago(c, …), fuera de lib/cobros.ts) pide que
+    // ESA transacción declare quién pide antes de la llamada (tx(async (c… con ponerAcceso(c… antes, en la misma función): sin eso, refunds_al_banco
+    // (acceso_exigir_pago) la niega y la lectura del cobro da 0 filas. Más fino que «la función declara en algún lado» de (6).
+    for (const f of COD) {
+      if (f === "apps/web/lib/cobros.ts") continue;
+      const t = sinComent(f);
+      for (const m of t.matchAll(/\banotarDevolucionPago\(c\b/g)) {
+        const i = t.lastIndexOf("tx(async (c", m.index), j = t.lastIndexOf("\n}", m.index);
+        if (!(i > j && /\bponerAcceso\(c\b/.test(t.slice(i, m.index)))) falla(G, f, t.slice(0, m.index).split("\n").length, "anotarDevolucionPago(c, …) en una transacción que no declaró antes quién pide (ponerAcceso(c, …) al abrirla)");
+      }
+    }
+    // (6c) El barrido de Analítica resume como el sistema: metricas_resumir exige acceso_exigir_ve_todo (0471); sin declarar, los derivados se quedan viejos.
+    { const AD = "apps/web/lib/analitica-derivados.ts";
+      if (!existsSync(AD) || !/qAcceso<\{ n: number \}>\(\{ sistema: "analitica" \}, `select metricas_al_dia\(\) as n`\)/.test(cuerpoFn(sinComent(AD), "barrerAnalitica"))) falla(G, AD, 0, "barrerAnalitica llama a metricas_al_dia declarando al sistema (qAcceso({ sistema: \"analitica\" }, …)): metricas_resumir exige ve_todo (0471)"); }
     // (7) Los caminos del mapa de datos: si el mapa nombra una activa, cada uno declara quién pide.
     const mapa = existsSync("packages/db/mapa-de-datos.json") ? readFileSync("packages/db/mapa-de-datos.json", "utf8") : "";
     if (activas.some((t) => mapa.includes(`"${t}"`)))

@@ -275,7 +275,8 @@ export type PrevioCancelar = {
   boletos: { code: string; tipo: string; mesa: boolean; precio: number; cargo: number; devuelve: number }[]; extras: { monto: number; cargo: number; devuelve: number } | null;
 };
 /* Hasta cuándo se cancela y se transfiere (texto fijo de la consulta de previoCancelar). */
-const HASTA_CANCELAR = ISO(`d.starts_at - make_interval(hours => ${cfgSql("bol_cancelar_h")})`), HASTA_TRANSFERIR = ISO(`d.starts_at - make_interval(hours => ${cfgSql("bol_transferir_h")})`);
+const HASTA_CANCELAR = ISO(`d.starts_at - make_interval(hours => ${cfgSql("bol_cancelar_h")})`);
+const HASTA_TRANSFERIR = ISO(`d.starts_at - make_interval(hours => ${cfgSql("bol_transferir_h")})`);
 export async function previoCancelar(userId: string, numero: string, es: boolean): Promise<PrevioCancelar | null> {
   if (!NUM_B.test(String(numero))) return null;
   const c = db();
