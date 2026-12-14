@@ -7,6 +7,7 @@
     "conversacion": "(select acceso_ve_todo()) or quien pide es una de las dos personas de la conversación (a_user_id, b_user_id), comparación cerrada",
     "conversacion_mensaje": "(select acceso_ve_todo()) or el mensaje es de una conversación de la que quien pide es parte (dm_threads), comparación cerrada; al escribir, además, a su propio nombre (sender_user_id)",
     "negocio": "(select acceso_ve_todo()) or la fila es del negocio que declara (business_id = (select acceso_negocio())), comparación cerrada; lee y escribe igual",
+    "pago": "(select acceso_ve_todo()) or la persona que paga (user_id = (select acceso_usuario())) or el negocio que cobra (business_id = (select acceso_negocio())), las dos comparaciones cerradas; lee y escribe igual",
     "silla": "(select acceso_ve_todo()) or la silla es de quien pide (business_members.user_id), comparación cerrada; lee y escribe igual; el negocio de la silla no ve la fila (su panel lee estado, últimos 4 y si cobra por sillas_cobro_estado)",
     "chat_hilo": "(select acceso_ve_todo()) or el hilo es de la persona que declara (user_id) o del negocio que declara (business_id), comparación cerrada; lee y escribe igual",
     "chat_mensaje": "(select acceso_ve_todo()) or el mensaje es de un hilo de la persona o del negocio que declara (chat_threads), comparación cerrada; al escribir, además, la persona a su nombre (sender 'user' con su id) o la respuesta fija sin persona ('auto'), y el negocio como negocio ('business', 'system')",
@@ -39,10 +40,10 @@
     "support_messages": { "clase": "mensajes", "politica": "soporte_mensaje", "migracion": "0470", "motivo": "Soporte: la persona, los mensajes de sus casos sin las notas internas (y el negocio, los de los casos abiertos desde su panel); el equipo (Soporte, Colas) y el sistema (Seguridad · S-02)" },
     "compa_messages": { "clase": "mensajes", "politica": "compa_mensaje", "migracion": "0470", "motivo": "las conversaciones con El Compa: solo su dueña (la persona o el dueño del negocio con su cuenta); WhatsApp/SMS sin cuenta, la auto-respuesta y el copiloto, el sistema o el equipo (Seguridad · S-02)" },
     "admin_messages": { "clase": "mensajes", "politica": "sistema", "migracion": "0470", "motivo": "los mensajes del equipo a una persona o negocio (SMS o push, con su motivo): solo el equipo y el sistema (Seguridad · S-02)" },
-    "phone_messages": { "clase": "mensajes", "politica": "sistema", "migracion": "0470", "motivo": "el registro de SMS a un teléfono sin cuenta (teléfono cifrado): solo el sistema (avisos, estado del proveedor, purga) y el equipo (Seguridad · S-02)" }
+    "phone_messages": { "clase": "mensajes", "politica": "sistema", "migracion": "0470", "motivo": "el registro de SMS a un teléfono sin cuenta (teléfono cifrado): solo el sistema (avisos, estado del proveedor, purga) y el equipo (Seguridad · S-02)" },
+    "payments": { "clase": "pago", "politica": "pago", "migracion": "0471", "motivo": "los cobros (tarjeta: marca, últimos 4 y huella; monto, lo devuelto, el estado, la referencia de Stripe): la persona que paga y el negocio que cobra; el equipo y el sistema (webhook de Stripe, barridos, conciliación, liquidaciones). El repartidor no los lee. Lo que el resto necesita (la liquidación de un evento, el recobro de Drive) va por funciones como su dueño; refunds_al_banco exige acceso_exigir_pago" }
   },
   "pendientes": {
-    "payments": { "clase": "pago", "tanda": 2, "motivo": "los cobros (tarjeta, huella de la tarjeta); tanda 2, después de E2" }
   },
   "fuera": {
     "driver_background_disclosures": "el texto público del aviso FCRA (versionado): no tiene datos de nadie"

@@ -7,6 +7,7 @@ import { vigilarNoche } from "./noche-vigilar";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, SWEEP, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
+import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { herramientaNoche, NOCHE_SQL } from "./noche";
 import { diaNoche, hNoche, usdN, type Bi } from "./noche-comun";
 import { pasarela } from "./pagos/pasarela";
@@ -205,20 +206,24 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
 /* ── Datos y avisos ── */
 type Op = { id: string; num: string; biz: string; negocio: string; uid: string; cliente: string | null; status: string; detail: string | null; night: string; tz: string; city: string; det: Record<string, unknown>;
   pax: number; dep: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; code: string | null; nowN: number; hoy: string };
-const SEL = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid, nullif(u.first_name, '') as cliente, o.status, o.status_detail as detail,
+const SEL_NOCHE = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid, nullif(u.first_name, '') as cliente, o.status, o.status_detail as detail,
                     o.night_date::text as night, c.timezone as tz, o.city_id as city, o.details as det, o.party_size as pax, o.deposit_cents as dep, o.pay_status as pay,
                     p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded, o.door_code as code,
                     (extract(epoch from (now() at time zone c.timezone) - (o.night_date + time '12:00')) / 60)::int as "nowN", ${NOCHE_SQL("now()", "c.timezone")}::text as hoy
                from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
                left join payments p on p.operation_id = o.id and p.kind = 'deposit'`;
-async function leer(c: Q, where: string, args: unknown[], lock = false): Promise<Op | null> {
-  // nosemgrep: tolatino-sql-con-texto-interpolado — leer() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
-  return (await c.query<Op>(`${SEL} where o.kind = 'night' and ${where}${lock ? " for update of o" : ""}`, args)).rows[0] ?? null;
+async function leerNoche(c: Q, where: string, args: unknown[], lock = false): Promise<Op | null> {
+  // nosemgrep: tolatino-sql-con-texto-interpolado — leerNoche() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
+  return (await c.query<Op>(`${SEL_NOCHE} where o.kind = 'night' and ${where}${lock ? " for update of o" : ""}`, args)).rows[0] ?? null;
+}
+/* Seguridad · S-02 · Leer fuera de una transacción, con quién pide declarado (el cobro tiene RLS: sin declarar se leería «sin cobro»). */
+async function leerNocheComo(a: Acceso, where: string, args: unknown[]): Promise<Op | null> {
+  return txAcceso(a, (c) => leerNoche(c, where, args));
 }
 /* 25 nov (LAUNCH e) · La noche del aviso en los dos idiomas (avisos › avisar pone la de quien lo recibe: antes «el sábado» también en un aviso en inglés). */
 const nocheL = (o: Pick<Op, "night" | "hoy">): Bi => { const d = new Date(`${o.night}T12:00:00Z`).getUTCDay(); return o.night === o.hoy ? { es: "esta noche", en: "tonight" } : { es: `el ${diaNoche(d, true)}`, en: diaNoche(d, false) }; };
 async function avisarCliente(numero: string, tpl: string, extra: Record<string, string | Bi> = {}) {
-  const o = await leer(db(), "o.number = $1", [numero]);
+  const o = await leerNocheComo({ sistema: "avisos-noche" }, "o.number = $1", [numero]);
   if (!o) return;
   const { avisar } = await import("./avisos");
   await avisar(o.uid, tpl, { negocio: o.negocio, noche: nocheL(o), hora: hNoche(Number(o.det.arrive)), guarda: String(o.det.hold ?? await valor("noche_mesa_guardada_min")), dev: "", dep: "", puerta: "", dinero: "", ...extra }, { href: `/noche/${numero}`, ref: ["night", numero] });
@@ -227,7 +232,7 @@ async function avisarCliente(numero: string, tpl: string, extra: Record<string, 
    (antes el servicio, las personas y el día salían en español también en un aviso en inglés). Guardián avisoNegUnIdioma. */
 const bi = (x: unknown, otro = ""): Bi | string => { const b = x as Bi | null | undefined; return b?.es ? { es: b.es, en: b.en || b.es } : otro; };
 async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | Bi> = {}) {
-  const o = await leer(db(), "o.number = $1", [numero]);
+  const o = await leerNocheComo({ sistema: "avisos-noche" }, "o.number = $1", [numero]);
   if (!o) return;
   const { avisarNegocio } = await import("./avisos");
   const noche = nocheL(o);
@@ -244,7 +249,7 @@ export function puertaTexto(det: Record<string, unknown>, es: boolean): string {
   return det.min_cents ? E2(`Mínimo ${usdN(Number(det.min_cents))} en consumo`, `${usdN(Number(det.min_cents))} minimum spend`) : E2("Sin mínimo", "No minimum");
 }
 export async function avisarNocheNueva(numero: string) {
-  const o = await leer(db(), "o.number = $1", [numero]);
+  const o = await leerNocheComo({ sistema: "avisos-noche" }, "o.number = $1", [numero]);
   if (!o) return;
   if (o.det.k === "lista") await avisarCliente(numero, "noche_lista", { puerta: { es: `${puertaTexto(o.det, true)}.`, en: `${puertaTexto(o.det, false)}.` } });
   else await avisarNeg(numero, "biz_noche_mesa", { dep: o.dep ? { es: ` Depósito ${usdN(o.dep)} retenido.`, en: ` ${usdN(o.dep)} deposit held.` } : "" });
@@ -260,12 +265,13 @@ export type PasoMesa = "confirmar" | "otra" | "nohay";
 export async function responderMesa(negocio: string, numero: string, paso: PasoMesa, actorId: string, alt?: number): Promise<ResN & { soltada?: SoltadaVista }> {
   if (!NUM_N.test(numero)) return no("Esa reserva no existe.", "That booking does not exist.");
   await vencerNoche({ negocio, numero });
-  const o0 = await leer(db(), "o.business_id = $1 and o.number = $2", [negocio, numero]);
+  const o0 = await leerNocheComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o0 || o0.det.k === "lista") return no("Esa reserva no existe.", "That booking does not exist.");
   let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined;
   const r = await tx(async (c): Promise<ResN> => {
     await lock(c, o0);
-    const o = await leer(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
+    await ponerAcceso(c, { negocio });
+    const o = await leerNoche(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o) return no("Esa reserva no existe.", "That booking does not exist.");
     // 9v (quinta tanda) · «se liberó» solo si ya no está retenido; si la pasarela no lo soltó todavía, se dice así.
     if (o.status !== "pending") return o.status === "expired" ? (o.pay === "held" ? no("Pasó el tiempo para responder: la solicitud venció. La retención del depósito todavía no se soltó: se sigue soltando sola.", "The time to reply passed: the request expired. The deposit hold has not come off yet: it keeps being released automatically.") : no("Pasó el tiempo para responder: la solicitud venció y se liberó el depósito.", "The time to reply passed: the request expired and the deposit was released.")) : no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.");
@@ -309,12 +315,13 @@ export type QueNoche = "cancelar" | "aceptar" | "nogracias";
 export async function nocheCliente(userId: string, numero: string, que: QueNoche): Promise<ResN & { quedo?: boolean; soltada?: SoltadaVista }> {
   if (!NUM_N.test(numero)) return no("Esa reserva no existe.", "That booking does not exist.");
   await vencerNoche({ userId, numero });
-  const o0 = await leer(db(), "o.user_id = $1 and o.number = $2", [userId, numero]);
+  const o0 = await leerNocheComo({ usuario: userId }, "o.user_id = $1 and o.number = $2", [userId, numero]);
   if (!o0) return no("Esa reserva no existe.", "That booking does not exist.");
   let despues: (() => Promise<void>) | null = null, quedo = false, soltada: SoltadaVista | undefined;
   const r = await tx(async (c): Promise<ResN> => {
     await lock(c, o0);
-    const o = await leer(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
+    await ponerAcceso(c, { usuario: userId });
+    const o = await leerNoche(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
     if (!o) return no("Esa reserva no existe.", "That booking does not exist.");
     const ya = no("Esta reserva ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
     const lista = o.det.k === "lista";
@@ -375,13 +382,14 @@ export async function cancelarNocheNegocio(negocio: string, numero: string, moti
   const mot = String(motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 200);
   if (!NUM_N.test(numero)) return no("Esa reserva no existe.", "That booking does not exist.");
   if (mot.length < 4) return no("Escribe el motivo: el cliente lo ve.", "Write the reason: the client sees it.");
-  const o0 = await leer(db(), "o.business_id = $1 and o.number = $2", [negocio, numero]);
+  const o0 = await leerNocheComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o0) return no("Esa reserva no existe.", "That booking does not exist.");
   let devolucion = sinDevoluciones();
   let despues: (() => Promise<void>) | null = null;
   const r = await tx(async (c): Promise<ResN> => {
     await lock(c, o0);
-    const o = await leer(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
+    await ponerAcceso(c, { negocio });
+    const o = await leerNoche(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed" || o.det.in_n || o.det.llego) return no("Esta reserva ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'negocio', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ motivoNeg: mot })]);
     await ev(c, o.id, "night_biz_cx", "member", actorId, { es: `Canceló el local: ${mot}`, en: `Cancelled by the venue: ${mot}` });
@@ -405,7 +413,8 @@ export type MarcaMesa = "llegaron" | "nollegaron" | "noid";
 export async function marcarNoche(negocio: string, numero: string, que: MarcaMesa | "entraron", actorId: string, n?: number): Promise<ResN> {
   if (!NUM_N.test(numero)) return no("Esa reserva no existe.", "That booking does not exist.");
   return tx(async (c): Promise<ResN> => {
-    const o = await leer(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
+    await ponerAcceso(c, { negocio });
+    const o = await leerNoche(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed") return no("Esta reserva ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
     if (o.night !== o.hoy) return no("Esto se marca la noche de la reserva.", "This is marked on the night of the booking.");
     const lista = o.det.k === "lista";
@@ -455,7 +464,8 @@ export async function listaEnLaPuerta(negocio: string, q: string): Promise<FilaL
 /* Entran k más de la lista o de la mesa (nunca más de los que son). Dentro de la transacción de la puerta (que registra el escaneo). */
 export async function marcarLlegada(c: PoolClient, negocio: string, numero: string, k: number, actorId: string): Promise<{ ok: true; op: string; k: number; entraron: number; de: number } | { ok: false; msg: Bi }> {
   if (!NUM_N.test(numero)) return no("Esa reserva no existe.", "That booking does not exist.");
-  const o = await leer(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { negocio });
+  const o = await leerNoche(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
   if (!o || o.status !== "confirmed") return no("Esta reserva ya cambió o no es de esta noche.", "This booking changed or is not for tonight.");
   if (o.night !== o.hoy) return no("Esta reserva es de otra noche.", "This booking is for another night.");
   const ya = Math.min(Number(o.det.in_n ?? 0) || 0, o.pax), n = Math.max(0, Math.min(Math.floor(k), o.pax - ya));
@@ -501,7 +511,7 @@ export async function vencerNoche(f: { negocio?: string; userId?: string; numero
        from cities c where c.id = o.city_id and o.kind = 'night' and o.status = 'confirmed' and o.night_date < ${NOCHE_SQL("now()", "c.timezone")}${y}
      returning o.number as num, o.user_id::text as uid`, a)).rows;
   for (const v of fin) {
-    const o = await leer(db(), "o.number = $1", [v.num]);
+    const o = await leerNocheComo({ sistema: "barrido-noche" }, "o.number = $1", [v.num]);
     if (o?.detail === "entro") await avisarCliente(v.num, "noche_done");
   }
   return vencidas.length + sinAlt.length + fin.length;
@@ -515,7 +525,7 @@ export async function avisarCoverSube(negocio: string, antes: number) {
     `select o.number as num from operations o where o.business_id = $1 and o.kind = 'night' and o.status = any($2::text[]) and o.night_date = $3::date and coalesce((o.details->>'sms')::boolean, true)`,
     [negocio, VIVAS, h.hoy])).rows;
   for (const x of L) {
-    const o = await leer(db(), "o.number = $1", [x.num]);
+    const o = await leerNocheComo({ negocio }, "o.number = $1", [x.num]);
     if (o) await avisarCliente(x.num, "noche_cover", { cover: usdN(h.prox.cover), puerta: { es: `${puertaTexto(o.det, true)}.`, en: `${puertaTexto(o.det, false)}.` } });
   }
   return L.length;
@@ -534,8 +544,8 @@ export type NocheVista = {
 export async function nocheVista(userId: string, numero: string): Promise<NocheVista | null> {
   if (!NUM_N.test(numero)) return null;
   await vencerNoche({ userId, numero });
-  const o = (await db().query<{ id: string; num: string; status: string; detail: string | null; det: Record<string, unknown>; night: string; hoy: string; nowN: number; pax: number; note: string | null; code: string | null;
-    dep: number; biz: string; nombre: string; phone: string | null; address: string | null; foto: string | null; pst: string | null; amt: number | null; dev: number | null; marca: string | null; l4: string | null; resp: number | null }>(
+  const o = (await qAcceso<{ id: string; num: string; status: string; detail: string | null; det: Record<string, unknown>; night: string; hoy: string; nowN: number; pax: number; note: string | null; code: string | null;
+    dep: number; biz: string; nombre: string; phone: string | null; address: string | null; foto: string | null; pst: string | null; amt: number | null; dev: number | null; marca: string | null; l4: string | null; resp: number | null }>({ usuario: userId },
     `select o.id::text, o.number as num, case when o.status = 'pending' and o.respond_by is not null then greatest(1, ceil(extract(epoch from o.respond_by - now()) / 60))::int end as resp, o.status, o.status_detail as detail, o.details as det, o.night_date::text as night, ${NOCHE_SQL("now()", "c.timezone")}::text as hoy,
             (extract(epoch from (now() at time zone c.timezone) - (o.night_date + time '12:00')) / 60)::int as "nowN", o.party_size as pax, o.customer_note as note, o.door_code as code,
             o.deposit_cents as dep, b.id as biz, b.name as nombre, b.phone, b.address, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
@@ -587,7 +597,7 @@ export async function nochePanel(negocio: string, numero: string): Promise<Noche
   if (!NUM_N.test(numero)) return null;
   const H = await nocheHoy(negocio);
   let f = [...H.esperan, ...H.mesas, ...H.lista].find((z) => z.numero === numero) ?? null;
-  const o = await leer(db(), "o.business_id = $1 and o.number = $2", [negocio, numero]);
+  const o = await leerNocheComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o) return null;
   if (!f) f = { numero, st: o.status, detalle: o.detail, who: o.cliente ?? "Cliente", k: String(o.det.k), svc: o.det.svc as Bi, night: o.night, llega: Number(o.det.arrive), pax: o.pax, occ: (o.det.occ as string) ?? null,
     nota: null, dep: o.dep, pay: o.pay, code: null, inN: o.det.in_n == null ? null : Number(o.det.in_n), llego: !!o.det.llego, resp: null, cupo: null, nowN: o.nowN, hold: Number(o.det.hold ?? await valor("noche_mesa_guardada_min")), esHoy: o.night === o.hoy };

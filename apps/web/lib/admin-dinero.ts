@@ -12,7 +12,7 @@ export type Dinero = Awaited<ReturnType<typeof datosDinero>>;
 export async function datosDinero(s: Staff, negocio: string) {
   const suyo = await esSuNegocio(db(), s.id, negocio);
   const [k, cta, sem, sub, fac, L] = await Promise.all([
-    db().query<{ cobrado: number; retenido: number; devuelto: number; comision: number; n: number }>(
+    qAcceso<{ cobrado: number; retenido: number; devuelto: number; comision: number; n: number }>({ equipo: s.id }, 
       `select coalesce(sum(amount_cents) filter (where status in ('captured', 'partially_refunded', 'refunded')), 0)::int as cobrado,
               coalesce(sum(amount_cents) filter (where status = 'held'), 0)::int as retenido,
               coalesce(sum(refunded_cents), 0)::int as devuelto,
@@ -26,7 +26,7 @@ export async function datosDinero(s: Staff, negocio: string) {
          from stripe_accounts a where a.business_id = $1`, [negocio]),
     /* Pagos semanales: lo cobrado de cada semana (lunes a domingo, hora de la ciudad) menos devoluciones y comisión sale al
        banco el martes siguiente. Las últimas 6 semanas y la que corre. */
-    db().query<{ ini: string; martes: string; neto: number; n: number }>(
+    qAcceso<{ ini: string; martes: string; neto: number; n: number }>({ equipo: s.id }, 
       `with c as (select timezone as tz from cities where id = (select city_id from businesses where id = $1))
        select to_char(date_trunc('week', p.captured_at at time zone c.tz), 'YYYY-MM-DD') as ini,
               to_char((date_trunc('week', p.captured_at at time zone c.tz) + interval '8 days') at time zone c.tz at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as martes,
@@ -43,7 +43,7 @@ export async function datosDinero(s: Staff, negocio: string) {
               (select coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Equipo') from users u join staff_members m on m.user_id = u.id where u.id = e.actor_id limit 1) as actor
          from subscription_events e where e.business_id = $1 and e.kind in ('charged', 'failed', 'trial_extended', 'courtesy', 'courtesy_removed', 'ended')
         order by e.at desc, e.id desc limit 12`, [negocio]),
-    db().query<{ op: string; num: string; quien: string; monto: number; comision: number; devuelto: number; estado: string; at: string; tarjeta: string | null; disputa: string | null }>(
+    qAcceso<{ op: string; num: string; quien: string; monto: number; comision: number; devuelto: number; estado: string; at: string; tarjeta: string | null; disputa: string | null }>({ equipo: s.id }, 
       `select o.id::text as op, o.number as num, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien,
               p.amount_cents as monto, p.fee_cents as comision, p.refunded_cents as devuelto, p.status as estado,
               to_char(p.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,

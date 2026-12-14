@@ -24,6 +24,7 @@ type Bi = { es: string; en: string };
 export type { T4 };
 type Res = { ok: true; msg: string } | { ok: false; msg: string };
 import { usd as money, motivoDinero } from "./dinero-comun";
+import { qAcceso } from "@/lib/acceso-db";
 const REF = /^(subscription_charges|offsession_charges|event_settlements|hold_renewals|refunds|event_settlement_reversals|gateway_refunds|sponsorship_refunds|leg_charge_refunds|driver_payout_reversals):(\d{1,18})$/;
 /* 9t7 · Lo que se elige puede ser una devolución (re_…) o una reversión (trr_…) cuando la intención devuelve dinero. */
 const STRIPE_ID = /^(pi|tr|re|trr|pyr)_[A-Za-z0-9_]{3,200}$/;
@@ -56,7 +57,7 @@ async function intencionDe(t: T4, id: string): Promise<Int | null> {
   // 9t7 · Una devolución de un cobro, una reversión al organizador o la devolución de lo que sobró: viva si sigue en camino sin resolver a mano; vieja pasada
   // su llave (la que vale: key_from si volvió a valer).
   if (t === "refunds") {
-    const r = (await db().query<{ vivo: boolean; vieja: boolean; monto: number; ciudad: string | null; negocio: string | null; pi: string }>(
+    const r = (await qAcceso<{ vivo: boolean; vieja: boolean; monto: number; ciudad: string | null; negocio: string | null; pi: string }>({ sistema: "revision-pasarela" }, 
       `select z.status = 'pending' and z.manual_at is null as vivo, coalesce(z.key_from, z.created_at) <= now() - make_interval(hours => $2::int) as vieja, z.amount_cents as monto,
               p.city_id as ciudad, p.business_id as negocio, p.stripe_payment_intent as pi from refunds z join payments p on p.id = z.payment_id where z.id = $1::bigint`, [id, HORAS_LLAVE])).rows[0];
     return r ? { t, id, vivo: r.vivo, vieja: r.vieja, monto: r.monto, ciudad: r.ciudad, negocio: r.negocio, plataforma: false, periodoCobrado: false, medio: "refund", objeto: r.pi } : null;

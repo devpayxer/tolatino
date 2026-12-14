@@ -231,7 +231,7 @@ export type DetallePed = Fila & {
 };
 /* BX · Lo que de verdad pasó con el dinero de un pedido que el negocio canceló ya aceptado (el cobro y sus devoluciones, de la base). */
 async function dineroCxNeg(opId: string): Promise<"efectivo" | "hecha" | "en_camino" | "fallida" | "liberada" | "retenida"> {
-  const p = (await db().query<{ st: string; amt: number; ref: number; pend: boolean; fallo: boolean }>(
+  const p = (await qAcceso<{ st: string; amt: number; ref: number; pend: boolean; fallo: boolean }>({ sistema: "pedidos" }, 
     `select p.status as st, p.amount_cents as amt, p.refunded_cents as ref,
             exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'pending') as pend,
             exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'failed') as fallo
@@ -265,7 +265,7 @@ export async function pedidoNegocio(negocio: string, numero: string): Promise<De
          from operation_events e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id
         where e.operation_id = $1 order by e.at, e.id`, [o.id]),
   ]);
-  const pago = await pagoDe(o.id);
+  const pago = await pagoDe(o.id, { negocio });
   const rep9n = o.mode === "delivery" ? await (async () => {
     const k = (await qAcceso<{ recogida: string | null; recogido: boolean; pide_rec: boolean; pide_prueba: boolean; prueba: string[] | null; foto: string | null; mensajes: number }>({ negocio }, 
       `select dc.recogida, dc.recogido_at is not null as recogido, coalesce(s.pickup_code, false) as pide_rec, coalesce(s.proof, false) as pide_prueba,

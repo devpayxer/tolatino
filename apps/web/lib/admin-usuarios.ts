@@ -189,7 +189,7 @@ export type Usuario360 = NonNullable<Awaited<ReturnType<typeof usuario360>>>;
    El Wallet del prototipo no existe en el código (plan fase 6 §6 #8: solo tarjeta): no se muestra. Después de usuario360() (permiso y ciudad). */
 export async function dinero360(uid: string, staffId: string) {
   const [k, tarjetas, cobros] = await Promise.all([
-    db().query<{ cobrado: number; retenido: number; devuelto: number; n: number }>(
+    qAcceso<{ cobrado: number; retenido: number; devuelto: number; n: number }>({ equipo: staffId }, 
       `select coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.captured_at > now() - interval '90 days'), 0)::int as cobrado,
               coalesce(sum(p.amount_cents) filter (where p.status = 'held'), 0)::int as retenido,
               coalesce(sum(p.refunded_cents) filter (where p.created_at > now() - interval '90 days'), 0)::int as devuelto,
@@ -197,7 +197,7 @@ export async function dinero360(uid: string, staffId: string) {
          from payments p where p.user_id = $1`, [uid]),
     qAcceso<{ brand: string; last4: string; exp: string; def: boolean; sim: boolean }>({ equipo: staffId }, 
       `select brand, last4, exp, is_default as def, simulated as sim from payment_methods where user_id = $1 and status = 'active' order by is_default desc, created_at desc limit 10`, [uid]),
-    db().query<{ id: string; negocio: string; biz: string; num: string | null; cents: number; devuelto: number; status: string; kind: string; at: string; last4: string | null }>(
+    qAcceso<{ id: string; negocio: string; biz: string; num: string | null; cents: number; devuelto: number; status: string; kind: string; at: string; last4: string | null }>({ equipo: staffId }, 
       `select p.id::text, b.name as negocio, b.id as biz, o.number as num, p.amount_cents as cents, p.refunded_cents as devuelto, p.status, p.kind, p.created_at as at, p.card_last4 as last4
          from payments p join businesses b on b.id = p.business_id left join operations o on o.id = p.operation_id
         where p.user_id = $1 order by p.created_at desc limit 20`, [uid]),
