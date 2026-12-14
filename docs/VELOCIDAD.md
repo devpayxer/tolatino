@@ -21,8 +21,9 @@ Pregunta del fundador: «algo pequeño dura semanas y los tokens del plan no alc
    admin, su ayuda ES/EN, sus notas y su revisión. En un mes `guardianes/run.mjs` pasó de 0,7 MB a 4,8 MB (×6,7), las suites «al revés» de 40 a
    325 (×8) y las e2e de 159 a 399; todo eso corre en cada cambio siguiente: cada cambio es más lento que el anterior.
 3. **Los encargos pasan el 84 % de su tiempo en herramientas probando o esperando pruebas** (152 h): e2e 28 %, esperando corridas en segundo
-   plano 28 %, guardianes 15 %, «al revés» 13 %; buscar y leer código 12 %, tipos 3 %. En 9 días corrieron los guardianes completos ~2.700 veces,
-   e2e ~4.800 y «al revés» ~2.100.
+   plano 28 %, guardianes 15 %, «al revés» 13 %; buscar y leer código 12 %, tipos 3 %. En 9 días los encargos corrieron los guardianes 959
+   veces, e2e 1.642 y «al revés» 1.024 (corregido la tarde del 14: la primera cuenta, ~2.700 / ~4.800 / ~2.100, sumaba como corridas las
+   lecturas y búsquedas dentro de los archivos de prueba).
 4. **Cada paso de un encargo es caro.** Arranca con **74k tokens** cargados antes de hacer nada (instrucciones, herramientas, el encargo y 87
    skills de 7 plugins de negocio, marketing, legal… que este proyecto no usa) y cada paso relee **211k** de media. 292 encargos, 29.188 pasos,
    ~6.150 M tokens releídos y 23 M escritos (Opus 66 %, Sonnet 30 %, Fable 4 %). ~117 de los 292 fueron revisiones.
@@ -37,7 +38,43 @@ Pregunta del fundador: «algo pequeño dura semanas y los tokens del plan no alc
    ya usa 42: no hace las máquinas más rápidas, y el CI es ~25 min de una función que tarda días. Ver «Descartado».
 
 **Línea base para comparar** (repetir la medición una semana después de aplicar el proceso nuevo): 74k al arrancar · 211k por paso · 84 % del
-tiempo de herramientas en pruebas · ~40 % de los encargos son revisiones · 14 compactaciones en 4 días · LAUNCH 516 abiertos.
+tiempo de herramientas en pruebas · ~40 % de los encargos son revisiones (19 % del consumo) · 14 compactaciones en 4 días · LAUNCH 516
+abiertos · **semana 7-13 dic: 4.645 M tokens, consumo equivalente a $1.778 a precio de API** (agentes 91 %, orquestador 9 %).
+
+### Medida del 14 dic, tarde: en qué se va el consumo (cada paso pesado por el precio de su modelo)
+
+Pregunta del fundador: «¿qué ganamos, cuánto tiempo y cuántos tokens por semana?». Medido sobre los mismos 9 días. La escritura en la caché
+de un paso se le cobra a la herramienta del paso anterior, que la causó.
+- **Leer y buscar código: 40 %** del consumo de los agentes (leer 24 %, buscar 16 %). Solo leer `guardianes/run.mjs` (4,8 MB) es el **7,3 %**.
+- **Esperar pruebas: 15 %** (bucles 12 %, mirar resultados 3 %). La caché de un encargo dura **5 min** y la del orquestador 1 h. Si un encargo
+  espera más de 5 min, el paso siguiente vuelve a escribir todo su contexto en la caché. Esas reescrituras son el **21 %** de todo el consumo,
+  y 15 puntos de ese 21 % vienen justo después de esperar o correr pruebas.
+- **Correr pruebas: 17 %**. «Al revés» 7,2 %, e2e 5,9 %, guardianes 2,8 %, tipos 1,2 %. Del 61 % al 81 % de esas corridas fueron la tercera
+  vez o más dentro del mismo encargo.
+- **Escribir guardianes y «al revés»: 0,4 %.** Lo caro no es tenerlos: es el archivo gigante donde viven y correrlos una y otra vez.
+- **Revisiones: 19 %** del consumo. Antes conté 40 %, pero ese número era de encargos, no de consumo. 95 de las 117 revisiones eran de cosas
+  sensibles, y esas siguen. Fable fue el 12 % del consumo de los agentes.
+- **Encargos grandes:** 78 de 292 tienen más de 150 pasos y gastan el **67 %**. El 66 % del consumo pasa con más de 200k de contexto.
+- Por tipo de token: relectura de caché 43 %, escritura de caché 40 %, lo que escriben los modelos 18 %.
+- **El CI no se acorta** al sacar «al revés» de la dirigida: tarda 25,7 min con esos 12 trabajos y sin ellos (15 dirigidas verdes). Lo que se
+  gana está en los encargos.
+- Bloque del alcohol: 21 encargos, 3.205 pasos, $319 equivalentes.
+
+**Ahorro estimado de la lista final** (se comprueba con la medición semanal):
+- Agentes: entre −32 % y −47 %.
+  - Esperas: −9 a −12.
+  - Corridas repetidas: −4 a −6.
+  - «Al revés» de cada subida a la noche: −4 a −5.
+  - Guardianes en fragmentos, sin leer `run.mjs`: −5 a −6.
+  - Encargos chicos: −5 a −10.
+  - Revisión única y solo de lo sensible: −3 a −6.
+  - Plugins: hasta −2.
+- Orquestador: entre −30 % y −50 %.
+- En total, **del 30 % al 45 % menos consumo por el mismo trabajo**: el mismo plan rinde entre 1,4 y 1,8 veces.
+- Cada encargo, en alrededor de la mitad del tiempo, porque hoy el 84 % de su tiempo es probar o esperar.
+
+Herramienta de esta medida: `estimar.py`, `causal.py`, `detalle.py` y `ci.py`, en el scratchpad de la sesión. Si la medición semanal la
+necesita, pasa a `scripts/medir/`.
 
 ## Proceso nuevo (CD, 14 dic)
 
