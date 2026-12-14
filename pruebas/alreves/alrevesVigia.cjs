@@ -8,6 +8,7 @@ const R = ENT.RAIZ, G = 'vigiaPorOidc';
 const NG = 'infra/pruebas/nginx-pruebas.conf', DE = 'infra/pruebas/deploy.sh', DC = 'infra/pruebas/docker-compose.yml', PUB = 'infra/pruebas/access-publicas.json';
 const O = 'apps/web/lib/tiendas/oidc.ts', T = 'apps/web/lib/tiendas/tuberia.ts', MG = 'packages/db/migrations/0465_vigia_oidc.sql';
 const WE = '.github/workflows/estado-sandbox.yml', WA = '.github/workflows/ayuda-ediciones.yml';
+const LV = 'apps/web/lib/vigia.ts', FW = '.github/workflows/sandbox-firewall.yml';
 const RE = 'apps/web/app/api/vigia/estado/route.ts', RA = 'apps/web/app/api/vigia/ayuda/route.ts';
 let bien = 0, total = 0;
 const caso = (ok, que, extra = '') => { total++; if (ok) bien++; console.log(`  ${ok ? '✓' : '✗'} ${que}${extra ? ' → ' + extra : ''}`); };
@@ -44,6 +45,22 @@ const casos = [
   [MG, "'archivo', 'vigia'));\nalter table ci_oidc_log", "'archivo', 'vigia', 'otro'));\nalter table ci_oidc_log", S12],
   [RE, '  const a = await autenticarVigia(req, ["estado-sandbox"], "estado");\n  if (!a.ok) return new NextResponse(null, { status: a.status, headers: NO_CACHE });\n', '', S12],
   [RA, 'export const dynamic = "force-dynamic";', '', S12],
+  // S-12 · lo que lee la vigía (lib/vigia.ts) y los topes
+  [LV, 'filtro: "filtro-origen.txt" } as const;', 'filtro: "filtro-origen.txt", llave: "llave.txt" } as const;', S12],
+  [LV, 'redirect: "manual", cache', 'redirect: "follow", cache', S12],
+  [LV, '  if (u.origin !== BASE) return null;\n', '', S12],
+  [LV, 'if ((ruta.startsWith("/api/") || ruta === "/api") && ruta !== "/api/salud") return null;', 'if (ruta === "/api") return null;', S12],
+  [LV, 'ruta.startsWith("/medios/") || ', '', S12],
+  [LV, 'ruta.startsWith("/_next/") || ruta === "/_next" || ', '', S12],
+  [LV, '  if (/https?:|%3a|\\/\\/|%2f%2f/i.test(u.search)) return null;\n', '', S12],
+  [T, "where not ok and para = 'vigia' and at", 'where not ok and at', S12],
+  [T, "where not ok and para <> 'vigia' and at", 'where not ok and at', S12],
+  // S-12 · el log público solo lleva el resumen
+  [WE, `print(f"{k}: {'ok' if d.get(k) else 'vacío'}")`, `print(f"{k}: {d.get(k) or 'vacío'}")`, S12],
+  [WE, '          print("== Secciones")\n', '          print("== Secciones"); print(d.get("diag"))\n', S12],
+  // S-13 · la vuelta atrás del firewall
+  [FW, 'if [ -n "$id" ] && hapi POST "/firewalls/$id/actions/remove_from_resources" "$(printf', 'if false && hapi POST "/firewalls/$id/actions/remove_from_resources" "$(printf', S13],
+  [FW, 'corre este flujo con QUITAR"; fi\n          exit 1\n', 'corre este flujo con QUITAR"; fi\n          exit 0\n', S13],
 ];
 const correr = () => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return []; }

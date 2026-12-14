@@ -9,7 +9,7 @@ const G = "vigiaPorOidc";
 export const NOMBRE = G;
 const NG = "infra/pruebas/nginx-pruebas.conf", DE = "infra/pruebas/deploy.sh", DC = "infra/pruebas/docker-compose.yml", PUB = "infra/pruebas/access-publicas.json";
 const O = "apps/web/lib/tiendas/oidc.ts", T = "apps/web/lib/tiendas/tuberia.ts", MG = "packages/db/migrations/0465_vigia_oidc.sql", WF = ".github/workflows";
-const RV = "apps/web/app/api/vigia";
+const RV = "apps/web/app/api/vigia", LV = "apps/web/lib/vigia.ts", FW = ".github/workflows/sandbox-firewall.yml", WE = ".github/workflows/estado-sandbox.yml";
 const sinAlmohadilla = (t) => t.split("\n").filter((l) => !/^\s*#/.test(l)).map((l) => l.replace(/\s#\s.*$/, "")).join("\n");
 // El cuerpo de una función de primer nivel: desde «function NOMBRE(» hasta la primera llave de cierre en la columna 0.
 const cuerpo = (t, fn) => { const i = t.indexOf(`function ${fn}(`); if (i < 0) return ""; const j = t.indexOf("\n}\n", i); return j < 0 ? t.slice(i) : t.slice(i, j + 3); };
@@ -122,4 +122,36 @@ export function vigiaPorOidc({ readFileSync, readdirSync, existsSync, falla, sin
     for (const m of ms) if (!/^\s*const a = await autenticarVigia\(req, \["(estado-sandbox|ayuda-ediciones)"\], "[a-z]+"\);$/.test(m[2]) || !/^\s*if \(!a\.ok\) return new NextResponse\(null, \{ status: a\.status, headers: NO_CACHE \}\);$/.test(m[3]))
       falla(G, f, 0, `Seguridad · S-12: ${m[1]}: lo primero es autenticarVigia() y, si no, fuera sin detalle`);
   }
+
+  // ── S-12 · lo que lee la vigía: archivos de nombre fijo, sin seguir redirecciones, mismo origen y solo páginas ──
+  if (!existsSync(LV)) return falla(G, LV, 0, "Seguridad · S-12: falta lib/vigia.ts");
+  const lv = sinComent(LV);
+  const exigeV = [
+    [/export const ARCHIVOS_ESTADO = \{ estado: "index\.html", diag: "diag\.txt", demos: "demos\.txt", avisos: "avisos\.txt", sync: "sync\.txt", https: "https\.txt", filtro: "filtro-origen\.txt" \} as const;/, "la lista cerrada de archivos de /estado"],
+    [/const DIR = "\/srv\/estado";/, "los archivos salen solo del montaje /srv/estado"],
+    [/const res = await fetch\(BASE \+ r, \{ redirect: "manual", /, "las rutas se miden sin seguir redirecciones"],
+    [/if \(u\.origin !== BASE\) return null;/, "la ruta normalizada sigue en el mismo origen"],
+    [/if \(\(ruta\.startsWith\("\/api\/"\) \|\| ruta === "\/api"\) && ruta !== "\/api\/salud"\) return null;/, "nada de /api/ salvo /api/salud"],
+    [/if \(ruta\.startsWith\("\/medios\/"\) \|\| ruta\.startsWith\("\/_next\/"\) \|\| ruta === "\/_next" \|\| ruta\.endsWith\("\.map"\)\) return null;/, "nada de /medios/, /_next/ ni mapas de fuente"],
+    [/if \(\/https\?:\|%3a\|\\\/\\\/\|%2f%2f\/i\.test\(u\.search\)\) return null;/, "una query que lleva una URL no se mide"],
+  ];
+  for (const [re, que] of exigeV) if (!re.test(lv)) falla(G, LV, 0, `Seguridad · S-12: ${que}`);
+  if ((lv.match(/\breadFile\(/g) ?? []).length !== 1 || /redirect: "follow"/.test(lv)) falla(G, LV, 0, "Seguridad · S-12: una sola lectura de disco (leerEstado) y ninguna redirección seguida");
+  // Cada tope cuenta sus propios fallos: la vigía no gasta el de las tiendas ni al revés.
+  if (!/where not ok and para = 'vigia' and at > now\(\) - interval '1 minute'/.test(a)) falla(G, T, 0, "Seguridad · S-12: el tope de la vigía cuenta solo sus fallos");
+  if (!/where not ok and para <> 'vigia' and at > now\(\) - interval '1 minute'/.test(cuerpo(t, "autenticar"))) falla(G, T, 0, "Seguridad · S-12: el tope de las tiendas no cuenta los fallos de la vigía");
+
+  // ── S-12 · el log de Actions es público: el flujo del estado solo imprime un resumen ──
+  const we = existsSync(WE) ? readFileSync(WE, "utf8") : "";
+  if (we.includes(VIGIA + "estado")) {
+    if (!we.includes(`print(f"{k}: {'ok' if d.get(k) else 'vacío'}")`)) falla(G, WE, 0, "Seguridad · S-12: de cada sección del estado solo sale ok o vacío");
+    if (/print\([^\n]*\bd(\.get\(|\[)\s*["'](diag|demos|avisos|estado|sync|https|salud|filtro)["']|\bd\.get\(k\) or\b|\[["']titulo["']\]|\b(cat|head|tail|jq|less|more)\b[^\n]*vigia\.json|json\.dumps\(d/.test(we))
+      falla(G, WE, 0, "Seguridad · S-12: el flujo no vuelca al log el contenido de /api/vigia/estado (solo códigos, tiempos y ok o vacío)");
+  }
+
+  // ── S-13 · el firewall del sandbox se quita solo si la salud no vuelve ──
+  const fw = existsSync(FW) ? readFileSync(FW, "utf8") : "";
+  const vu = fw.slice(fw.indexOf("si no, vuelta atrás"));
+  if (!fw || !vu.includes('[ "$c" = 200 ] && exit 0') || !vu.includes('\n          if [ -n "$id" ] && hapi POST "/firewalls/$id/actions/remove_from_resources"') || !/corre este flujo con QUITAR"; fi\n          exit 1\n/.test(vu))
+    falla(G, FW, 0, "Seguridad · S-13: tras APLICAR, sin /api/salud en 200 el firewall se quita solo (vuelta atrás) y el flujo falla");
 }

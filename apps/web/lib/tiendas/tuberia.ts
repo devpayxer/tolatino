@@ -54,7 +54,8 @@ export async function autenticar(req: Request, para: Para): Promise<Auth> {
     return { ok: false, status: STATUS[motivo] ?? 401, motivo };
   };
   const tope = await valor("tiendas_oidc_fallos_min");
-  const fallos = (await db().query<{ n: number }>(`select count(*)::int as n from ci_oidc_log where not ok and at > now() - interval '1 minute'`)).rows[0]?.n ?? 0;
+  // Seguridad · S-12 · El tope de las tiendas cuenta solo sus fallos: los de la vigía (otra ruta pública) no lo gastan.
+  const fallos = (await db().query<{ n: number }>(`select count(*)::int as n from ci_oidc_log where not ok and para <> 'vigia' and at > now() - interval '1 minute'`)).rows[0]?.n ?? 0;
   if (fallos >= tope) return no("limite");
   if (!llegoPorHttps(req)) return no("sin_https");
   if (!(await encendido("app.tiendas.tuberia"))) return no("apagado");
@@ -75,7 +76,7 @@ export async function autenticar(req: Request, para: Para): Promise<Auth> {
 /* ── Las llaves de cada job (solo esas; nunca APNs, Firebase, Play, Wallet ni el token de GitHub: esas se quedan en el servidor) ── */
 /* Seguridad · S-12 · La puerta de la vigilancia del CI (rutas /api/vigia/*): la misma forma que autenticar() con su audiencia propia
    (verificarVigia: tolatino-vigia, flujos estado-sandbox.yml o ayuda-ediciones.yml, eventos schedule o workflow_dispatch). Solo en el sandbox
-   (ramas main y pruebas); en producción ninguna rama entra. El tope de fallos por minuto es el mismo libro (ci_oidc_log). El jti se gasta en UNA
+   (ramas main y pruebas); en producción ninguna rama entra. El tope de fallos por minuto sale del mismo libro (ci_oidc_log), contando solo los de la vigía. El jti se gasta en UNA
    inserción (para = 'vigia'); cada lectura queda anotada con su flujo y lo que leyó. */
 export type AuthVigia = { ok: true; c: Claims; flujo: FlujoVigia } | { ok: false; status: number; motivo: MotivoLog };
 export const ramasVigia = (): string[] => (PROD ? [] : ["refs/heads/main", "refs/heads/pruebas"]);
@@ -85,7 +86,8 @@ export async function autenticarVigia(req: Request, flujos: readonly FlujoVigia[
     return { ok: false, status: motivo === "limite" ? 429 : 401, motivo };
   };
   const tope = await valor("tiendas_oidc_fallos_min");
-  const fallos = (await db().query<{ n: number }>(`select count(*)::int as n from ci_oidc_log where not ok and at > now() - interval '1 minute'`)).rows[0]?.n ?? 0;
+  // Su propio tope: solo los fallos de la vigía (para = 'vigia'); los de las tiendas no la frenan ni ella a las tiendas.
+  const fallos = (await db().query<{ n: number }>(`select count(*)::int as n from ci_oidc_log where not ok and para = 'vigia' and at > now() - interval '1 minute'`)).rows[0]?.n ?? 0;
   if (fallos >= tope) return no("limite");
   if (!llegoPorHttps(req)) return no("sin_https");
   const token = /^Bearer ([A-Za-z0-9._-]{20,8192})$/.exec(req.headers.get("authorization") ?? "")?.[1];

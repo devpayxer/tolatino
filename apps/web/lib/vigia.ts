@@ -27,7 +27,7 @@ export async function archivosEstado(): Promise<Record<keyof typeof ARCHIVOS_EST
 }
 
 /* Una ruta que se puede medir: empieza con una sola «/», caracteres de URL simples, ≤ 300; tras normalizar sigue en el mismo origen y no es de
-   /api/ (salvo /api/salud), de /medios/ ni un mapa de fuente. null = no se mide. */
+   /api/ (salvo /api/salud), de /medios/, de /_next/ ni un mapa de fuente, y su query no lleva una URL. null = no se mide. */
 export function rutaMedible(p: unknown): string | null {
   if (typeof p !== "string" || p.length > 300 || !/^\/(?!\/)[A-Za-z0-9\-._~%/?=&,+:@]*$/.test(p)) return null;
   let u: URL;
@@ -35,7 +35,8 @@ export function rutaMedible(p: unknown): string | null {
   if (u.origin !== BASE) return null;
   const ruta = u.pathname.toLowerCase();
   if ((ruta.startsWith("/api/") || ruta === "/api") && ruta !== "/api/salud") return null;
-  if (ruta.startsWith("/medios/") || ruta.endsWith(".map")) return null;
+  if (ruta.startsWith("/medios/") || ruta.startsWith("/_next/") || ruta === "/_next" || ruta.endsWith(".map")) return null;
+  if (/https?:|%3a|\/\/|%2f%2f/i.test(u.search)) return null;
   return u.pathname + u.search;
 }
 export const galletaValida = (g: unknown): string | null =>
