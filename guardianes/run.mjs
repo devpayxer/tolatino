@@ -13847,6 +13847,12 @@ const guardianes = {
     const hsts = /map \$https \$tolatino_hsts \{ on "([^"]*)"; default ""; \}/.exec(n)?.[1];
     if (!hsts || !/^max-age=\d+$/.test(hsts) || !/\n    add_header Strict-Transport-Security \$tolatino_hsts always;\n/.test(srvN)) falla(G, N, 0, "HSTS solo por https (map $https) y prudente: max-age y nada más (sin preload ni includeSubDomains)");
     if (/preload|includeSubDomains/i.test(n)) falla(G, N, 0, "HSTS sin preload ni includeSubDomains (preload no se deshace; tolatino.com sigue en otro sitio)");
+    // 14 dic (Seguridad · S-16) · Producción manda HSTS solo por https, al menos seis meses, sin preload ni includeSubDomains, en el server.
+    { const NP = "infra/produccion/nginx-produccion.conf", p = existsSync(NP) ? readFileSync(NP, "utf8").replace(/#.*$/gm, "") : "";
+      const sp = p.slice(p.indexOf("server {")), hp = /map \$https \$tolatino_hsts \{ on "max-age=(\d+)"; default ""; \}/.exec(p.slice(0, p.indexOf("server {")));
+      if (!hp || Number(hp[1]) < 15552000 || !/\n    add_header Strict-Transport-Security \$tolatino_hsts always;\n/.test(sp))
+        falla(G, NP, 0, "producción manda HSTS solo por https (map $https, default vacío), max-age de al menos seis meses (15552000), en el server");
+      if (/preload|includeSubDomains/i.test(p)) falla(G, NP, 0, "HSTS de producción sin preload ni includeSubDomains (preload no se deshace)"); }
     for (const m of n.matchAll(/proxy_set_header X-Forwarded-Proto ([^;]+);/g)) if (m[1] !== "$scheme") falla(G, N, 0, `X-Forwarded-Proto ${m[1]}: tiene que ser $scheme (el que manda el cliente se puede inventar; con él las cookies Secure)`);
     const d = existsSync(D) ? readFileSync(D, "utf8").split("\n").filter((l) => !/^\s*#/.test(l)).join("\n") : "";
     const fn = /\norigen_https\(\) \{\n([\s\S]*?)\n\}\n/.exec(d)?.[1] ?? "";
