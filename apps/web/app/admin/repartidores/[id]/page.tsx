@@ -16,8 +16,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // 9w-9 · Dinero (solo con Transacciones › ver): saldo, retenido, cuenta de pagos y los últimos movimientos del libro.
   const saldo = await saldoRepartidor(s, id), libro = saldo ? await movimientos({ staff: s }, id, null, 8) : null;
   // 9w-9b · Antecedentes (Confianza › ver) y los tramos de un reclamo (Transacciones › ver).
-  // Seguridad · S-07 · De un fijo sin alta de independiente no hay saldo (saldoRepartidor da null); sus tramos siguen saliendo con Transacciones › ver.
-  const ant = await antecedentesDe(s, id), tramos = await tramosDeRepartidor(s, id);
+  const ant = await antecedentesDe(s, id), tramos = saldo ? await tramosDeRepartidor(s, id) : [];
   // 9w-12h3 · Los términos del fijo con su negocio (solo lectura: Repartidores › ver y Transacciones › ver).
   const terminos = await terminosDe(s, id, (await searchParams).terminos ?? null);
   // 9w-12i3 (B9) · Los ajustes que pasaron el tope del día de quien los pidió y esperan a otra persona del equipo (Transacciones › ver).

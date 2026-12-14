@@ -524,7 +524,7 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 
 ---
 
-## 12. GitHub — token con permiso de administración y reglas de las ramas (2 líneas)
+## 12. GitHub — token con permiso de administración (1 línea)
 
 **Qué desbloquea**
 - «Seguridad · S-05» (1405): en el documento privado del fundador (CE, 14 dic).
@@ -545,14 +545,6 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 
 **Qué puede salir mal**
 - Hay que no mezclarlo con el token de «Pedir un build», que es otro y de menor poder (1389).
-
-**Además, a mano en GitHub (S-06, 14 dic; el proxy de las sesiones no deja crear reglas por la API)**
-1. En el repositorio: Settings › Rulesets › New ruleset › New branch ruleset.
-2. Nombre «ramas-protegidas», estado «Active».
-3. Target branches › Add target › Include by pattern: `main`, `pruebas` y `produccion` (una a una).
-4. Marca «Restrict deletions» y «Block force pushes». Nada más (la herramienta de subida empuja sin forzar).
-5. Toca «Create». Claude comprueba después que la regla existe y que cubre las tres ramas. — **✓ hecho (14 dic):** activa en las tres, sin excepciones (comprobado por la API).
-6. Settings › Collaborators and teams: deja con permiso de escritura solo a quien de verdad empuja (hoy, tu cuenta y la app de Claude). Esta lista la sesión no la puede leer; dile a Claude qué quedó. — **✓ hecho (14 dic):** 0 colaboradores, solo la cuenta del fundador.
 
 ---
 

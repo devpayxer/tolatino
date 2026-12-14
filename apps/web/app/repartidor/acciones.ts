@@ -8,7 +8,7 @@ import { detPanel, hrefCliente, KIND_REPARTO } from "@/lib/reparto-comun";
 import { reanudar, type RutaToken } from "@/lib/ruta";
 import { codigoTramo, moverTramo, pruebaTramo, type Estado } from "@/lib/reparto-envios";
 import { darLatido, guardarPunto, ponerEnLinea, ponerFuente } from "./turno";
-import { abrirCuentaRepartidor, alertarAsiento, asentarEntrega, cobrarAhora, fijoSinAlta, soloFijo, SOLO_INDEP } from "@/lib/repartidor-dinero";
+import { abrirCuentaRepartidor, alertarAsiento, asentarEntrega, cobrarAhora } from "@/lib/repartidor-dinero";
 import { capturarAlRecoger, retenerVuelta, trasDevolver } from "@/lib/mandao-barrido";
 import { invitacionConTerminos, misMovimientos, viajesPagina, type InvitacionVista, type ViajeG } from "@/lib/repartidor-ganancias";
 import { responderTerminos } from "@/lib/repartidor-terminos";
@@ -272,13 +272,11 @@ export async function repCobrarAhora(centavos: number, token: string, cargoVisto
   const u = await quien();
   if (!u) return NO as Mal;
   if (!(await segundaEtapaAbierta())) return ETAPA1;
-  if (await soloFijo(u.id)) return { ok: false, msg: SOLO_INDEP }; // Seguridad · S-07 · el fijo sin alta de independiente no tiene cobros ni movimientos de To'Latino
   const r = await cobrarAhora(u.id, Number(centavos), String(token ?? ""), Number(cargoVisto));
   return r.ok ? { ok: true, monto: r.monto, cargo: r.cargo, estado: r.estado } : r;
 }
 export async function repMovimientos(cursor: string | null): Promise<{ filas: Movimiento[]; siguiente: string | null } | null> {
   const u = await quien();
-  if (u && (await soloFijo(u.id))) return null; // Seguridad · S-07 · el fijo sin alta de independiente no tiene cobros ni movimientos de To'Latino
   return u ? misMovimientos(u.id, typeof cursor === "string" ? cursor : null) : null;
 }
 /* 9w-12j4 · Más viajes (la pantalla «Viajes»), por cursor, solo los de la sesión. */
@@ -291,7 +289,6 @@ export async function repCuentaPagos(): Promise<{ ok: true; enlace: string } | {
   const u = await quien();
   if (!u) return NO as Mal;
   if (!(await segundaEtapaAbierta())) return ETAPA1; // 9dd-5 · las cuentas Stripe Connect del independiente son de la segunda etapa
-  if (await soloFijo(u.id)) return { ok: false, msg: SOLO_INDEP }; // Seguridad · S-07 · el fijo sin alta de independiente no tiene cobros de To'Latino
   // 9w-12k3 (C-10) · Cada toque crea un enlace en Stripe: con tope por persona (compartido entre procesos; llave propia dentro del cubo «ruta_pos», no el del punto). 5 al minuto sobra para quien reintenta.
   if (!(await dentroDelTope("ruta_pos", `cuenta-pagos:${u.id}`, TOPE_CUENTA_PAGOS))) return { ok: false, msg: { es: "Demasiados intentos seguidos. Espera un momento.", en: "Too many attempts in a row. Wait a moment." } };
   return abrirCuentaRepartidor(u.id);
@@ -325,7 +322,6 @@ export async function repAntecedentesAutorizo(version: string): Promise<{ ok: tr
   const u = await quien();
   if (!u) return NO as Extract<R, { ok: false }>;
   if (!(await segundaEtapaAbierta())) return ETAPA1;
-  if (await fijoSinAlta(u.id)) return { ok: false, msg: SOLO_INDEP }; // Seguridad · S-07 · la verificación es del alta: solo con el alta empezada
   const { consentirAntecedentes, pedirAntecedentes } = await import("@/lib/repartidor-papeles");
   const c = await consentirAntecedentes(u.id, String(version ?? ""));
   if (!c.ok) return c;
@@ -337,7 +333,6 @@ export async function repAntecedentesEnlace(): Promise<{ ok: true; enlace: strin
   const u = await quien();
   if (!u) return NO as Extract<R, { ok: false }>;
   if (!(await segundaEtapaAbierta())) return ETAPA1;
-  if (await fijoSinAlta(u.id)) return { ok: false, msg: SOLO_INDEP }; // Seguridad · S-07 · la verificación es del alta: solo con el alta empezada
   const { enlaceAntecedentes } = await import("@/lib/repartidor-papeles");
   const r = await enlaceAntecedentes(u.id);
   return r.ok ? { ok: true, enlace: r.url } : r;
@@ -347,7 +342,6 @@ export async function repDocumentoVer(id: string): Promise<{ ok: true; enlace: s
   const u = await quien();
   if (!u) return NO as Extract<R, { ok: false }>;
   if (!(await segundaEtapaAbierta())) return ETAPA1;
-  if (await soloFijo(u.id)) return { ok: false, msg: SOLO_INDEP }; // Seguridad · S-07 · ni documentos de independiente
   const { enlaceDocumento } = await import("@/lib/repartidor-papeles");
   const e = await enlaceDocumento(u.id, String(id ?? ""));
   return e ? { ok: true, enlace: e.url } : { ok: false, msg: { es: "No pudimos abrir el documento.", en: "We could not open the document." } };

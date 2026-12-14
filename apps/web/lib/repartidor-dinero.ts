@@ -43,27 +43,9 @@ function enPalabras(e: unknown): Bi {
 }
 
 /* ════════════════════ La cuenta Express de la persona ════════════════════ */
-/* Seguridad · S-07 · Un repartidor fijo de un negocio (en un equipo activo) que no empezó el alta de independiente no tiene documentos ni cobros de
-   independiente: su pago lo acuerda con su negocio. La pantalla del Repartidor, sus acciones y el 360° del equipo lo preguntan aquí (el servidor
-   decide, no el menú). Guardián fijoSinDineroIndep. */
-export async function soloFijo(userId: string): Promise<boolean> {
-  if (!UUID.test(String(userId))) return false;
-  return (await db().query<{ f: boolean }>(`select exists (select 1 from delivery_drivers d where d.user_id = $1::uuid and d.kind = 'fixed' and d.status = 'active')
-      and not exists (select 1 from driver_profiles p where p.user_id = $1::uuid and p.indep_status <> 'none') as f`, [userId])).rows[0]?.f ?? false;
-}
-/* Seguridad · S-07 · Fijo sin alta y sin haberla empezado (sin perfil de repartidor): no se le pide verificación de antecedentes ni se le mandan papeles ni
-   cuenta de pagos a la pantalla. Quien ya empezó el alta (repAltaVehiculo crea su perfil) sigue con ella. */
-export async function fijoSinAlta(userId: string): Promise<boolean> {
-  if (!UUID.test(String(userId))) return false;
-  return (await db().query<{ f: boolean }>(`select exists (select 1 from delivery_drivers d where d.user_id = $1::uuid and d.kind = 'fixed' and d.status = 'active')
-      and not exists (select 1 from driver_profiles p where p.user_id = $1::uuid) as f`, [userId])).rows[0]?.f ?? false;
-}
-export const SOLO_INDEP = { es: "Tu pago lo acuerdas con tu negocio: documentos y cobros son para quien reparte como independiente.", en: "Your pay is agreed with your business: documents and payouts are for independent drivers." };
-
 /* El enlace para conectar (o seguir conectando) su cuenta de pagos. Solo la persona (la pantalla pasa su id de la sesión), con perfil de repartidor. */
 export async function abrirCuentaRepartidor(userId: string): Promise<{ ok: true; enlace: string } | No> {
   if (!UUID.test(userId)) return no("No encontramos tu perfil de repartidor.", "We could not find your driver profile.");
-  if (await soloFijo(userId)) return no(SOLO_INDEP.es, SOLO_INDEP.en);
   const p = (await db().query<{ nombre: string; on: boolean; acct: string | null }>(
     `select p.display_name as nombre, repartidor_dinero_on(p.user_id) as on, a.stripe_account_id as acct
        from driver_profiles p left join driver_stripe_accounts a on a.user_id = p.user_id where p.user_id = $1::uuid`, [userId])).rows[0];
@@ -644,8 +626,6 @@ export async function miSaldo(yo: string, de: string = yo): Promise<Saldo | null
 /* El del equipo (Super Admin › Pagos a repartidores, 9w-9): con «Transacciones › ver». */
 export async function saldoRepartidor(s: Staff, userId: string): Promise<Saldo | null> {
   if (!s.puede("tx", "ver") || !UUID.test(userId) || !(await esDeSuCiudad(s, userId))) return null;
-  // Seguridad · S-07 · De un fijo sin alta de independiente, el 360° no muestra saldo ni cuenta de pagos: no los tiene.
-  if (await soloFijo(userId)) return null;
   return saldoDe(userId);
 }
 
