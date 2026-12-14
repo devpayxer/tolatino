@@ -562,7 +562,7 @@ export function liquidacionesCsv(filas: FilaLiqAdm[]): string[][] {
 /* El caso de la cola «Pagos de eventos retenidos» (primer evento grande de un organizador nuevo). */
 export async function casoLiquidacion(id: string) {
   if (!/^\d{1,18}$/.test(id)) return null;
-  const x = (await db().query<{ id: string; negocio: string; biz: string; evento: string; eid: string; dia: string; st: string; hk: string | null; bruto: number; neto: number; ordenes: number; devuelto: number; disputas: number; desde: string; eventos: number; verificado: boolean }>(
+  const x = (await qAcceso<{ id: string; negocio: string; biz: string; evento: string; eid: string; dia: string; st: string; hk: string | null; bruto: number; neto: number; ordenes: number; devuelto: number; disputas: number; desde: string; eventos: number; verificado: boolean }>({ sistema: "liquidacion" }, 
     `select s.id::text, b.name as negocio, b.id as biz, e.title->>'es' as evento, e.id::text as eid, d.local_date::text as dia, s.status as st, s.hold_kind as hk, k.gross as bruto, k.base as neto,
             (select count(*)::int from operations o where o.kind = 'tickets' and o.pay_mode = 'app' and (o.details->>'event_date_id')::bigint = d.id) as ordenes, k.refunded as devuelto,
             (select count(*)::int from disputes z join payments p on p.id = z.payment_id where p.transfer_group = 'evt-' || e.id) as disputas,

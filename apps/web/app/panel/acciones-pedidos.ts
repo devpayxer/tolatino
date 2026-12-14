@@ -190,7 +190,7 @@ export async function pedidoDevolver(id: string, numero: string, centavos: numbe
   if (!mo.ok) return no(mo.msg.es, mo.msg.en);
   const m = mo.m, cents = centavosEnteros(centavos);
   if (cents === null) return no(MONTO_MAL.es, MONTO_MAL.en);
-  const p = (await db().query<{ id: string }>(
+  const p = (await qAcceso<{ id: string }>({ negocio: a.negocio.id },
     `select p.id::text from payments p join operations o on o.id = p.operation_id where o.business_id = $1 and o.number = $2 and o.kind = 'order' and p.kind = 'full'`, [a.negocio.id, String(numero)])).rows[0];
   if (!p) return no("Este pedido no se pagó con tarjeta.", "This order was not paid by card.");
   const { devolverPago } = await import("@/lib/cobros");

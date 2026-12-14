@@ -37604,6 +37604,27 @@ const guardianes = {
     const bloques = (t) => { const ix = [...t.matchAll(/^(?:export )?(?:async )?function (\w+)|^(?:export )?const (\w+) = (?:async )?(?:\(|function)|^(?:export )?const (\w+) = [`'"]/gm)].map((m) => ({ k: m.index, n: m[1] ?? m[2] ?? m[3], sql: !!m[3] })); return ix.map((b, i) => ({ ...b, t: t.slice(b.k, i + 1 < ix.length ? ix[i + 1].k : t.length) })); };
     const deQuienLlama = new Map();
     const COD = codigo.filter((f) => /^apps\/web\/.*\.tsx?$/.test(f) && f !== AC);
+    // Seguridad · S-02 (0471) · Un nombre se resuelve en SU archivo o por su import real (estático, «* as», import() dinámico o un archivo que lo
+    // reexporta): dos archivos con una función o una constante del mismo nombre (leer, SEL, abrir) ya no se confunden. Lo que no se resuelve (un
+    // import que no es «@/…» ni relativo) no cuenta como uso; los alias de tsconfig son solo «@/*» (apps/web/tsconfig.json).
+    const COD_SET = new Set(COD);
+    const modDe = (desde, spec) => {
+      const b = spec.startsWith("@/") ? "apps/web/" + spec.slice(2) : spec.startsWith(".") ? join(dirname(desde), spec).split(sep).join("/") : null;
+      if (!b) return null;
+      for (const x of [b, `${b}.ts`, `${b}.tsx`, `${b}/index.ts`, `${b}/index.tsx`]) if (COD_SET.has(x)) return x;
+      return null;
+    };
+    const exporta = (mod, f0, n) => mod === f0 || [...sinComent(mod).matchAll(/export\s+(\*|\{[^}]*\})\s+from\s+["']([^"']+)["']/g)].some((m) => modDe(mod, m[2]) === f0 && (m[1] === "*" || new RegExp(`\\b${n}\\b`).test(m[1])));
+    const llegaDe = (f2, f0, n) => {
+      if (f2 === f0) return true;
+      const t2 = sinComent(f2);
+      for (const m of t2.matchAll(/import\s+(?:type\s+)?([^;]*?)\s+from\s+["']([^"']+)["']/g)) {
+        const mod = modDe(f2, m[2]); if (!mod || !exporta(mod, f0, n)) continue;
+        if (/\*\s+as\s+\w+/.test(m[1]) || new RegExp(`\\{[^}]*\\b${n}\\b[^}]*\\}`).test(m[1])) return true;
+      }
+      for (const m of t2.matchAll(/import\(\s*["']([^"']+)["']\s*\)/g)) { const mod = modDe(f2, m[1]); if (mod && exporta(mod, f0, n)) return true; }
+      return false;
+    };
     for (const f of COD) {
       const t = sinComent(f);
       if (!tablaSql.test(t)) continue;
@@ -37615,7 +37636,7 @@ const guardianes = {
           const linea = t.slice(0, b.k).split("\n").length;
           let usos = 0;
           for (const f2 of COD) {
-            const t2 = sinComent(f2); if (!new RegExp(`\\b${b.n}\\b`).test(t2)) continue;
+            const t2 = sinComent(f2); if (!new RegExp(`\\b${b.n}\\b`).test(t2) || !llegaDe(f2, f, b.n)) continue;
             for (const b2 of bloques(t2)) {
               if (b2.n === b.n && f2 === f) continue;
               for (const u of b2.t.matchAll(new RegExp(`\\b${b.n}\\b`, "g"))) {
@@ -37623,7 +37644,7 @@ const guardianes = {
                 usos++;
                 if (/\bqAcceso\s*(<[^()]*>)?\(\s*\{[^{}]*\}\s*,\s*$/.test(b2.t.slice(Math.max(0, u.index - 200), u.index)) || ACC.test(b2.t)) continue;
                 // Seguridad · S-02 · Una función que recibe la transacción de quien llama: vale si TODOS sus llamadores declaran (se miran abajo, como en (6)).
-                if (/\(\s*c\s*:\s*(PoolClient|Q|Cliente)\b/.test(b2.t.slice(0, 400))) { deQuienLlama.set(b2.n, f2); continue; }
+                if (/\(\s*c\s*:\s*(PoolClient|Q|Cliente)\b/.test(b2.t.slice(0, 400))) { deQuienLlama.set(`${f2}|${b2.n}`, f2); continue; }
                 falla(G, f2, t2.slice(0, b2.k + u.index).split("\n").length, `${b2.n} usa ${b.n} (SQL de una tabla con RLS) sin declarar quién pide (qAcceso, txAcceso o ponerAcceso en su transacción)`);
               }
             }
@@ -37637,20 +37658,21 @@ const guardianes = {
           const linea = t.slice(0, b.k + m.index).split("\n").length, antes = b.t.slice(Math.max(0, m.index - 400), m.index);
           if (/\bdb\(\)\s*\.query\s*(<[^()]*>)?\(\s*$/.test(antes)) { falla(G, f, linea, `consulta a una tabla con RLS por db() suelto: sin declarar quién pide devuelve CERO filas (qAcceso, o en una transacción con ponerAcceso; lib/acceso-db.ts)`); continue; }
           if (/\bqAcceso\s*(<[^()]*>)?\(\s*[^`]*,\s*$/.test(antes) || ACC.test(b.t)) continue;
-          if (/\(\s*c\s*:\s*(PoolClient|Q|Cliente)\b/.test(b.t.slice(0, 400))) { deQuienLlama.set(b.n, f); continue; }
+          if (/\(\s*c\s*:\s*(PoolClient|Q|Cliente)\b/.test(b.t.slice(0, 400))) { deQuienLlama.set(`${f}|${b.n}`, f); continue; }
           falla(G, f, linea, `consulta a una tabla con RLS sin declarar quién pide en ${b.n} (qAcceso, txAcceso o ponerAcceso en su transacción)`);
         }
       }
     }
-    for (const [n, f0] of deQuienLlama) {
+    for (const [k0, f0] of deQuienLlama) {
+      const n = k0.slice(f0.length + 1);
       let usos = 0;
       for (const f of COD) {
-        const t = sinComent(f); if (!new RegExp(`\\b${n}\\(`).test(t)) continue;
+        const t = sinComent(f); if (!new RegExp(`\\b${n}\\(`).test(t) || !llegaDe(f, f0, n)) continue;
         for (const b of bloques(t)) {
           if (b.n === n && f === f0) continue;
           if (!new RegExp(`\\b${n}\\(`).test(b.t)) continue;
           usos++;
-          if (!ACC.test(b.t) && !deQuienLlama.has(b.n)) falla(G, f, t.slice(0, b.k).split("\n").length, `${b.n} llama ${n}() (toca una tabla con RLS con la transacción de quien llama) sin declarar quién pide (ponerAcceso en esa transacción)`);
+          if (!ACC.test(b.t) && !deQuienLlama.has(`${f}|${b.n}`)) falla(G, f, t.slice(0, b.k).split("\n").length, `${b.n} llama ${n}() (toca una tabla con RLS con la transacción de quien llama) sin declarar quién pide (ponerAcceso en esa transacción)`);
         }
       }
       if (!usos) avisos.push(`[${G}] ${f0} — ${n}() toca una tabla con RLS con la transacción de quien llama y nadie la llama`);

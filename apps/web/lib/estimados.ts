@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
-import { hayAcceso, ponerAcceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { comision, soltarSuelta } from "./cobros";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
@@ -75,6 +75,7 @@ async function lineas(c: Q, opId: string, estId: string | null): Promise<LineaEs
 }
 
 export async function estadoEstimado(c: Q, opId: string): Promise<EstadoEstimado> {
+  if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "estimados" }); // Seguridad · S-02 (0471)
   const o = (await c.query<Op>(`${SEL} and o.id = $1::bigint`, [opId])).rows[0];
   if (!o) throw new Error("operación");
   const e = (await c.query<{ id: string; v: number; st: Estimado["st"]; rate: number; pbp: number; base: number; credit: number; at: string; by: string | null; n: number }>(
@@ -239,6 +240,7 @@ export async function decidirEstimado(userId: string, numero: string, ids: unkno
   const sel = Array.isArray(ids) ? [...new Set(ids.map(String).filter((x) => /^\d{1,18}$/.test(x)))] : [];
   let aviso: Record<string, string> | null = null, retenido = 0;
   const r = await tx(async (c): Promise<Res<{ retenido: number }>> => {
+    if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId }); // Seguridad · S-02 (0471)
     const o = await abrirEstimado(c, biz, numero, userId);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if (o.status !== "confirmed" || o.detail !== "est") return YA;
@@ -302,6 +304,7 @@ export async function decidirExtra(userId: string, numero: string, si: boolean, 
   if (!biz) return no("Esa cita no existe.", "That booking does not exist.");
   let que = "", retenido = 0;
   const r = await tx(async (c): Promise<Res<{ retenido: number }>> => {
+    if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId }); // Seguridad · S-02 (0471)
     const o = await abrirEstimado(c, biz, numero, userId);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if (o.status !== "confirmed" || o.detail !== "xtra") return YA;
@@ -364,7 +367,7 @@ export async function planLiquidar(c: PoolClient, opId: string, actor: "user" | 
 }
 
 export async function cobrarLiquidacion(opId: string): Promise<void> {
-  const P = (await db().query<{ id: string; pi: string; held: number; t: number; num: string; uid: string; biz: string; city: string }>(
+  const P = (await qAcceso<{ id: string; pi: string; held: number; t: number; num: string; uid: string; biz: string; city: string }>({ sistema: "estimados" }, 
     `select p.id::text, p.stripe_payment_intent as pi, p.held_cents as held, p.capture_target_cents as t, o.number as num, p.user_id::text as uid, p.business_id as biz, p.city_id as city from payments p join operations o on o.id = p.operation_id
       where p.operation_id = $1::bigint and p.kind in ('estimate', 'extra') and p.status = 'held' and p.capture_target_cents is not null`, [opId])).rows;
   if (!P.length) return;
@@ -376,10 +379,10 @@ export async function cobrarLiquidacion(opId: string): Promise<void> {
     if (p.t > 0) {
       const fee = Math.min(await comision(db(), "cita", sinImp(p.t)), p.t);
       const r = await pasarela.cobrar(p.pi, p.t, fee);
-      if (!r.ok) { await db().query(`update payments set failure_code = $2, updated_at = now() where id = $1::bigint`, [p.id, r.codigo ?? "error"]); continue; }
+      if (!r.ok) { await qAcceso({ sistema: "estimados" }, `update payments set failure_code = $2, updated_at = now() where id = $1::bigint`, [p.id, r.codigo ?? "error"]); continue; }
       // 25 nov · Ya capturado (reintento o respuesta perdida): se anota lo que Stripe capturó de verdad (r.cobrado), no lo pedido.
       const t = r.cobrado ?? p.t;
-      const u = await db().query(`update payments set status = 'captured', amount_cents = $2, fee_cents = least($3::int, $2::int), captured_at = now(), failure_code = null, updated_at = now() where id = $1::bigint and status = 'held'`, [p.id, t, fee]);
+      const u = await qAcceso({ sistema: "estimados" }, `update payments set status = 'captured', amount_cents = $2, fee_cents = least($3::int, $2::int), captured_at = now(), failure_code = null, updated_at = now() where id = $1::bigint and status = 'held'`, [p.id, t, fee]);
       if (u.rowCount) { cob += t; lib += Math.max(0, p.held - t); await ev(db(), opId, "payment_captured", "system", null, { es: `Se cobraron ${money(t)}${p.held > t ? ` y se liberaron ${money(p.held - t)}` : ""}`, en: `${money(t)} charged${p.held > t ? ` and ${money(p.held - t)} released` : ""}` }); }
       // 25 nov (revisión de 621f214) · Otro monto que el pedido (Stripe ya lo había capturado): el equipo de dinero lo sabe (dinero-alertas › alertarOtroMonto).
       if (u.rowCount) await (await import("./dinero-alertas")).alertarOtroMontoPago(p.id, p.t, r.cobrado);
@@ -389,11 +392,11 @@ export async function cobrarLiquidacion(opId: string): Promise<void> {
       const r = await soltarSuelta(p.pi, { que: { es: `Cita ${p.num} (al liquidar no quedaba nada que cobrar de esta retención)`, en: `Appointment ${p.num} (nothing was left to charge from this hold at settlement)` },
         monto: p.held, persona: p.uid, negocio: p.biz, ciudad: p.city, pago: p.id, luego: "sigue" });
       if (r.e !== "liberada") continue;
-      const u = await db().query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [p.id]);
+      const u = await qAcceso({ sistema: "estimados" }, `update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [p.id]);
       if (u.rowCount) { lib += p.held; await ev(db(), opId, "payment_released", "system", null, { es: `Se liberaron ${money(p.held)} retenidos`, en: `${money(p.held)} held was released` }); }
     }
   }
-  await db().query(`update operations set pay_status = (select case when bool_or(status = 'held') then 'held' when bool_or(status = 'captured') then 'captured' else pay_status end from payments where operation_id = $1::bigint) where id = $1::bigint`, [opId]);
+  await qAcceso({ sistema: "estimados" }, `update operations set pay_status = (select case when bool_or(status = 'held') then 'held' when bool_or(status = 'captured') then 'captured' else pay_status end from payments where operation_id = $1::bigint) where id = $1::bigint`, [opId]);
   const num = P[0]!.num;
   if (cob > 0) { await avisarC(num, "cita_pagada", { monto: money(cob), libre: lib > 0 ? { es: ` · liberado ${money(lib)}`, en: ` · ${money(lib)} released` } : "" }); await avisarN(num, "biz_cita_pagada", { monto: money(cob) }); }
 }
@@ -405,7 +408,7 @@ export async function cobrarLiquidacion(opId: string): Promise<void> {
    (este barrido la vuelve a recorrer); las que ya se preguntaron hace menos de CADA_MIN esperan su turno sin tapar a las demás. */
 export async function renovarRetenciones(negocio: string): Promise<void> {
   const RR = await import("./renovar-retencion");
-  const L = (await db().query<{ id: string }>(
+  const L = (await qAcceso<{ id: string }>({ sistema: "estimados" }, 
     `select p.id::text from payments p join operations o on o.id = p.operation_id
       where p.business_id = $1 and p.status = 'held' and p.kind in ('estimate', 'extra') and p.capture_target_cents is null and o.status = 'confirmed'
         and not exists (select 1 from hold_renewals h where h.payment_id = p.id and h.status in ('done', 'failed'))
@@ -424,7 +427,7 @@ export async function renovarRetenciones(negocio: string): Promise<void> {
    renovar (hold_no_renovada: Stripe no la tiene, o se soltó la que salió de más). Mientras va en camino no se le avisa nada a nadie. */
 export async function renovacionRetencion(pago: string): Promise<import("./renovar-retencion").Renovar | null> {
   if (!/^\d{1,18}$/.test(String(pago))) return null;
-  const p = (await db().query<{ id: string; op: string; kind: "estimate" | "extra"; pi: string; held: number; pm: string | null; num: string; uid: string; city: string; biz: string }>(
+  const p = (await qAcceso<{ id: string; op: string; kind: "estimate" | "extra"; pi: string; held: number; pm: string | null; num: string; uid: string; city: string; biz: string }>({ sistema: "estimados" }, 
     `select p.id::text, p.operation_id::text as op, p.kind, p.stripe_payment_intent as pi, p.held_cents as held, p.payment_method as pm, o.number as num, o.user_id::text as uid, o.city_id as city, p.business_id as biz
        from payments p join operations o on o.id = p.operation_id where p.id = $1::bigint and p.kind in ('estimate', 'extra')`, [pago])).rows[0];
   if (!p) return null;
@@ -434,6 +437,7 @@ export async function renovacionRetencion(pago: string): Promise<import("./renov
     kind: "estimado", pago: p.id, pi: p.pi, op: p.op, negocio: p.biz, ciudad: p.city, uid: p.uid, monto: p.held, fee, destino: t.on ? t.cuenta : null, pm: p.pm, idem: `renov-${p.id}`,
     meta: { appointment: p.num, business_id: p.biz, kind: p.kind },
     nueva: async (c, r) => {
+      if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "estimados" }); // Seguridad · S-02 (0471)
       const seq = Number((await c.query<{ n: number }>(`select coalesce(max(seq), 0)::int + 1 as n from payments where operation_id = $1::bigint and kind = $2`, [p.op, p.kind])).rows[0]!.n);
       const id = (await c.query<{ id: string }>(
         `insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method, renewed_from)
@@ -465,7 +469,7 @@ export async function repararEstimados(negocio: string): Promise<void> {
   if (soloLectura()) return; // 9n-23 · la vista del equipo (solo lectura) no cobra ni libera nada al mirar: lo hace el barrido de cada minuto
   // 9t9 · Solo lo que el cuerpo hace algo con ello (una con su monto a cobrar todavía «confirmada» no hace nada y ocupaba la tajada para siempre), lo más
   // viejo primero (antes sin orden), y cada cita por su cuenta (lib/barrido-uno.ts), también la renovación de después.
-  const L = (await db().query<{ op: string; st: string; t: number | null }>(
+  const L = (await qAcceso<{ op: string; st: string; t: number | null }>({ sistema: "estimados" }, 
     `select p.operation_id::text as op, o.status as st, max(p.capture_target_cents) as t from payments p join operations o on o.id = p.operation_id
       where p.business_id = $1 and p.status = 'held' and p.kind in ('estimate', 'extra') and ((p.capture_target_cents is not null and o.status = 'done') or o.status in ('cancelled', 'declined', 'expired'))
       group by p.operation_id, o.status order by min(p.held_at) nulls first, p.operation_id limit 20`, [negocio])).rows;
@@ -473,7 +477,7 @@ export async function repararEstimados(negocio: string): Promise<void> {
   await B.cada(L, (x) => `op ${x.op}`, async (x) => {
     if (x.st === "done" && x.t != null) await cobrarLiquidacion(x.op);
     else if (x.st !== "confirmed" && x.st !== "done") {
-      await db().query(`update payments set capture_target_cents = 0 where operation_id = $1::bigint and kind in ('estimate', 'extra') and status = 'held'`, [x.op]);
+      await qAcceso({ sistema: "estimados" }, `update payments set capture_target_cents = 0 where operation_id = $1::bigint and kind in ('estimate', 'extra') and status = 'held'`, [x.op]);
       await cobrarLiquidacion(x.op);
     }
   });

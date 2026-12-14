@@ -3,7 +3,7 @@ import { cerradoElDia, diasEspeciales } from "./dias-especiales";
 import { hoyEn } from "./fecha-local";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
-import { hayAcceso, ponerAcceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { comision } from "./cobros";
 import { pasarela } from "./pagos/pasarela";
 
@@ -283,6 +283,7 @@ export async function terminarCobroPlan(a: import("./cobro-fuera").Intencion): P
   const espera = p.st === "active" && p.next === d.next;
   let aplicado = false;
   const cierre = async (c: PoolClient, h: { pi: string; marca: string | null; l4: string | null }) => {
+    if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "planes" }); // Seguridad · S-02 (0471)
     const u = await c.query(`update plan_subscriptions set charges_ok = charges_ok + 1, next_charge_on = $2::date, fail_count = 0, retry_on = null, updated_at = now() where id = $1::bigint and next_charge_on = $3::date and status = 'active'`,
       [a.ref, mesSiguiente(d.next, d.day), d.next]);
     aplicado = !!u.rowCount;
@@ -684,7 +685,7 @@ export async function planVista(userId: string, numero: string): Promise<PlanVis
       proximas.push({ fecha: f, cita }); f = siguienteVisita(f, p.dow, p.nth, p.meses);
     }
   }
-  const cobros = (await db().query<{ seq: number; monto: number; at: string }>(`select seq, amount_cents as monto, captured_at::text as at from payments py join operations o on o.id = py.operation_id where o.number = $1 and py.kind = 'plan' and py.status in ('captured', 'partially_refunded') order by seq desc limit 12`, [numero])).rows;
+  const cobros = (await qAcceso<{ seq: number; monto: number; at: string }>({ usuario: userId }, `select seq, amount_cents as monto, captured_at::text as at from payments py join operations o on o.id = py.operation_id where o.number = $1 and py.kind = 'plan' and py.status in ('captured', 'partially_refunded') order by seq desc limit 12`, [numero])).rows;
   const { next: _n, tz: _t, ...rest } = p;
   return { ...rest, proximas, cobros };
 }

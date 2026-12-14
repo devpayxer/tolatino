@@ -25,6 +25,7 @@ const limpio = (t: unknown, max: number) => String(t ?? "").replace(/[\u0000-\u0
 import { usd as __usd_money, centavosDeTexto, MONTO_MAL } from "./dinero-comun";
 import { esSuNegocio, esSuPersona, susNegocios } from "./su-persona";
 import { idioma } from "./idioma";
+import { hayAcceso, ponerAcceso, qAcceso } from "@/lib/acceso-db";
 export const money = __usd_money;
 const CIUDAD = (p: string) => `(cardinality(${p}::text[]) = 0 or c.city_id = any(${p}::text[]))`;
 const puedeVer = (s: Staff) => s.puede("sop", "ver");
@@ -146,7 +147,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
               case when m.photo_media_id is not null then '/api/ayuda/foto/' || m.photo_media_id::text end as foto, m.internal, m.sys_key, m.vars, ${ISO("m.at")} as at,
               coalesce(st.first_name, us.first_name) as quien, m.macro_key as macro
          from support_messages m left join users st on st.id = m.staff_id left join users us on us.id = m.user_id where m.case_id = $1 order by m.at, m.id`, [c.id]),
-    db().query<{ id: string; status: string; amount: number; devuelto: number; brand: string | null; l4: string | null }>(
+    qAcceso<{ id: string; status: string; amount: number; devuelto: number; brand: string | null; l4: string | null }>({ equipo: s.id }, 
       `select p.id::text, p.status, p.amount_cents as amount,
               p.refunded_cents + coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int as devuelto, p.card_brand as brand, p.card_last4 as l4
          from support_cases c join payments p on p.operation_id = c.operation_id and p.user_id = c.user_id
@@ -386,6 +387,7 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
     if (!fila && !(cents > 0)) return no("Escribe el monto en dólares.");
     const previa = fila;
     const ins = await tx(async (c): Promise<string | { id: string; pid: string; amount: number; rf: string }> => {
+      if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { equipo: s.id }); // Seguridad · S-02 (0471)
       const k = await abrir(c, s, numero);
       if (typeof k === "string") return k;
       if (await esSuPersona(c, s.id, k.user_id)) return E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.");

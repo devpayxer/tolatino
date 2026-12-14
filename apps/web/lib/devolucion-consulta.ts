@@ -19,6 +19,7 @@ type Res = { ok: true; msg?: string } | { ok: false; msg: string };
 type Dv = { id: string; st: string; mano: boolean; amt: number; idem: string; pi: string; boletos: boolean; gref: string | null; enviada: boolean; vieja: boolean; n: number; err: string | null;
   biz: string | null; city: string | null; igual: boolean };
 import { usd as money } from "./dinero-comun";
+import { qAcceso } from "@/lib/acceso-db";
 /* «Lo debido sigue igual»: el cobro sigue cobrado, sin disputa abierta o perdida, y le alcanza el saldo (lo devuelto según el libro y según Stripe, más lo que
    va en camino de otras devoluciones, más esta). La base lo vuelve a imponer (refunds_tope cuenta lo pendiente y lo hecho). */
 const SEL_DEVC = `select r.id::text, r.status as st, r.manual_at is not null as mano, r.amount_cents as amt, r.idem_key as idem, p.stripe_payment_intent as pi,
@@ -28,7 +29,7 @@ const SEL_DEVC = `select r.id::text, r.status as st, r.manual_at is not null as 
                      and greatest(p.refunded_cents, coalesce((select sum(x.amount_cents) from refunds x where x.payment_id = p.id and x.status = 'done'), 0))
                          + coalesce((select sum(x.amount_cents) from refunds x where x.payment_id = p.id and x.status = 'pending' and x.id <> r.id), 0) + r.amount_cents <= p.amount_cents) as igual
                from refunds r join payments p on p.id = r.payment_id where r.id = $1::bigint`;
-const leerDevolucion = async (id: string) => (await db().query<Dv>(SEL_DEVC, [id, HORAS_LLAVE])).rows[0];
+const leerDevolucion = async (id: string) => (await qAcceso<Dv>({ sistema: "devolucion-consulta" }, SEL_DEVC, [id, HORAS_LLAVE])).rows[0];
 
 export type Quedo = "hecha" | "fallida" | "reabierta" | "no_llego" | "sigue" | "ya_no_estaba";
 /* Pasada la llave: la consulta (fuera de transacción, anotada) y el cierre con su veredicto. El barrido, «Preguntar a Stripe ahora» y «Elegir cuál vale». */
@@ -92,7 +93,7 @@ export async function preguntarViejas(boletos: boolean): Promise<number> {
   // 9t9 · Cada devolución por su cuenta (lib/barrido-uno.ts): antes el error de una se tragaba sin rastro; ahora queda en el registro y la tarea sale fallida.
   const B = new (await import("./barrido-uno")).Fallos(`viejas${boletos ? " boletos" : ""}`);
   await B.cada(Q, (r) => `consulta ${r.id}`, async (r) => { if ((await resolverDevolucion(r.id, { origen: "barrido" })).quedo === "hecha") n++; });
-  const V = (await db().query<{ id: string; amt: number; biz: string | null; city: string | null; n: number; err: string | null }>(
+  const V = (await qAcceso<{ id: string; amt: number; biz: string | null; city: string | null; n: number; err: string | null }>({ sistema: "devolucion-consulta" }, 
     `select r.id::text, r.amount_cents as amt, p.business_id as biz, p.city_id as city, r.attempts as n, r.last_error as err from refunds r join payments p on p.id = r.payment_id
       where r.status = 'pending' and r.manual_at is null and r.gateway_ref is null and coalesce(r.key_from, r.created_at) <= now() - make_interval(hours => $1::int)
         and ${lin} (select 1 from ticket_refund_lines l where l.refund_id = r.id)

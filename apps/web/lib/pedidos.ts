@@ -231,7 +231,7 @@ export type DetallePed = Fila & {
 };
 /* BX · Lo que de verdad pasó con el dinero de un pedido que el negocio canceló ya aceptado (el cobro y sus devoluciones, de la base). */
 async function dineroCxNeg(opId: string): Promise<"efectivo" | "hecha" | "en_camino" | "fallida" | "liberada" | "retenida"> {
-  const p = (await db().query<{ st: string; amt: number; ref: number; pend: boolean; fallo: boolean }>(
+  const p = (await qAcceso<{ st: string; amt: number; ref: number; pend: boolean; fallo: boolean }>({ sistema: "pedidos" }, 
     `select p.status as st, p.amount_cents as amt, p.refunded_cents as ref,
             exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'pending') as pend,
             exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'failed') as fallo

@@ -9,6 +9,7 @@ import { pasarela } from "./pagos/pasarela";
    entrega, los mensajes) o acepta la devolución. Estados: needs_response → under_review → won | lost | accepted. */
 type Bi = { es: string; en: string };
 import { usd as money } from "./dinero-comun";
+import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "@/lib/acceso-db";
 export const MOTIVO: Record<string, Bi> = {
   fraudulent: { es: "Dice que no hizo la compra", en: "Says they did not make the purchase" },
   product_not_received: { es: "Dice que no recibió el pedido", en: "Says the order never arrived" },
@@ -30,7 +31,7 @@ async function abrirCaso(c: PoolClient, disputa: string, negocio: string | null,
    tomada) y avisarDisputa (después del commit). registrarDisputa las une (el simulador). */
 type DatosDisputa = { stripeId: string; pi: string; amount: number; reason: string; dueBy: string | null; status?: string; simulated?: boolean };
 export async function registrarDisputa(x: DatosDisputa) {
-  const r = await tx((c) => registrarDisputaEn(c, x));
+  const r = await txAcceso({ sistema: "disputas" }, (c) => registrarDisputaEn(c, x));
   return { ...r, avisado: await avisarDisputa(r, x.amount) };
 }
 export async function registrarDisputaEn(c: PoolClient, x: DatosDisputa): Promise<{ id: string; nuevo: boolean; biz: string | null; op: string | null; escrito: boolean }> {
@@ -103,6 +104,7 @@ export async function cerrarDisputa(stripeId: string, status: string) {
   if (d) await avisarCierreDisputa(d);
 }
 export async function cerrarDisputaEn(c: PoolClient, stripeId: string, status: string): Promise<Cierre | null> {
+  if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "disputas" }); // Seguridad · S-02 (0471)
   {
     await candadoDeDisputa(c, stripeId);
     const x = (await c.query<{ id: string; biz: string | null; op: string | null; antes: string; city: string | null }>(
@@ -156,7 +158,7 @@ export async function avisarCierreDisputa(d: { id: string; biz: string | null; o
 /* La evidencia que ya tenemos del pedido (diseño «EVIDENCIA QUE TENEMOS»). */
 export type Evidencia = { lineas: string[]; resumen: string; producto: string; cliente: string; fecha: string; envio: string | null };
 export async function evidenciaDe(disputa: string): Promise<Evidencia | null> {
-  const o = (await db().query<{ op: string; num: string; mode: string; total: number; cliente: string; negocio: string; enviado: string; dir: string | null; tz: string; tarjeta: string | null; devuelto: number }>(
+  const o = (await qAcceso<{ op: string; num: string; mode: string; total: number; cliente: string; negocio: string; enviado: string; dir: string | null; tz: string; tarjeta: string | null; devuelto: number }>({ sistema: "disputas" }, 
     `select /* pantalla */ o.id::text as op, o.number as num, case when o.kind = 'tickets' then 'tickets_evt' else o.mode end as mode, o.total_cents as total, b.name as negocio,
             coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Cliente') as cliente,
             to_char(coalesce(o.sent_at, o.confirmed_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as enviado, c.timezone as tz,
@@ -324,6 +326,7 @@ export async function aceptarDisputa(disputa: string, alGuardar?: AlGuardar<{ ca
   // cierra así: charge.dispute.closed llegó antes), el resultado es el mismo (el dinero vuelve al cliente) y no se pisa. Si cambió a otra cosa, no
   // se escribe nada de la disputa y se dice; la auditoría entra igual con el estado que encontró.
   return tx(async (c) => {
+    if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "disputas" }); // Seguridad · S-02 (0471)
     const u = await c.query(`update disputes set status = 'accepted', closed_at = now(), updated_at = now() where id = $1::bigint and status in ('needs_response', 'under_review')`, [disputa]);
     const ahora = u.rowCount ? "accepted" : (await c.query<{ st: string }>(`select status as st from disputes where id = $1::bigint`, [disputa])).rows[0]?.st ?? "";
     if (u.rowCount || ahora === "lost") {
@@ -339,7 +342,7 @@ export async function aceptarDisputa(disputa: string, alGuardar?: AlGuardar<{ ca
 /* Simulador (solo sandbox): abrir una disputa sobre un cobro y decidir el resultado del «banco». */
 export async function simularDisputa(paymentId: string, motivo: string) {
   if (!pasarela.haySimulador()) return { ok: false as const, msg: "Solo en el sandbox." };
-  const p = (await db().query<{ pi: string; amount: number }>(`select stripe_payment_intent as pi, amount_cents - refunded_cents as amount from payments where id = $1::bigint and status in ('captured', 'partially_refunded')`, [paymentId])).rows[0];
+  const p = (await qAcceso<{ pi: string; amount: number }>({ sistema: "disputas" }, `select stripe_payment_intent as pi, amount_cents - refunded_cents as amount from payments where id = $1::bigint and status in ('captured', 'partially_refunded')`, [paymentId])).rows[0];
   if (!p) return { ok: false as const, msg: "Ese cobro no se puede disputar." };
   // 9 dic (modo por cuenta) · Solo sobre un cobro del simulador (con la clave de prueba de Stripe en el sandbox, uno real se disputa en Stripe).
   if (pasarela.modoDe(p.pi) !== "simulador") return { ok: false as const, msg: "Ese cobro no es del simulador: la disputa se ensaya en Stripe." };
