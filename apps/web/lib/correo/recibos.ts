@@ -4,6 +4,7 @@ import { pedidoDe } from "../pedir";
 import { BASE_URL, encolar } from "./index";
 import { marco, type Fila } from "./plantillas";
 import { usd } from "../dinero-comun";
+import { qAcceso } from "@/lib/acceso-db";
 
 /* Recibos por correo (Mi cuenta › Avisos › «Recibos», encendido por defecto). Solo a un correo confirmado. Uno por pedido,
    por reservación confirmada y por cobro de Pro (idem_key): repetir la acción no manda otro. Nunca rompe el flujo que lo

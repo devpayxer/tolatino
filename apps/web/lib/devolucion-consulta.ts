@@ -21,20 +21,20 @@ type Dv = { id: string; st: string; mano: boolean; amt: number; idem: string; pi
 import { usd as money } from "./dinero-comun";
 /* «Lo debido sigue igual»: el cobro sigue cobrado, sin disputa abierta o perdida, y le alcanza el saldo (lo devuelto según el libro y según Stripe, más lo que
    va en camino de otras devoluciones, más esta). La base lo vuelve a imponer (refunds_tope cuenta lo pendiente y lo hecho). */
-const SEL = `select r.id::text, r.status as st, r.manual_at is not null as mano, r.amount_cents as amt, r.idem_key as idem, p.stripe_payment_intent as pi,
+const SEL_DEVC = `select r.id::text, r.status as st, r.manual_at is not null as mano, r.amount_cents as amt, r.idem_key as idem, p.stripe_payment_intent as pi,
                     exists (select 1 from ticket_refund_lines l where l.refund_id = r.id) as boletos, r.gateway_ref as gref, r.sent_at is not null as enviada,
                     coalesce(r.key_from, r.created_at) <= now() - make_interval(hours => $2::int) as vieja, r.attempts as n, r.last_error as err, p.business_id as biz, p.city_id as city,
                     (p.status in ('captured', 'partially_refunded') and not exists (select 1 from disputes d where d.payment_id = p.id and d.status <> 'won')
                      and greatest(p.refunded_cents, coalesce((select sum(x.amount_cents) from refunds x where x.payment_id = p.id and x.status = 'done'), 0))
                          + coalesce((select sum(x.amount_cents) from refunds x where x.payment_id = p.id and x.status = 'pending' and x.id <> r.id), 0) + r.amount_cents <= p.amount_cents) as igual
                from refunds r join payments p on p.id = r.payment_id where r.id = $1::bigint`;
-const leer = async (id: string) => (await db().query<Dv>(SEL, [id, HORAS_LLAVE])).rows[0];
+const leerDevolucion = async (id: string) => (await db().query<Dv>(SEL_DEVC, [id, HORAS_LLAVE])).rows[0];
 
 export type Quedo = "hecha" | "fallida" | "reabierta" | "no_llego" | "sigue" | "ya_no_estaba";
 /* Pasada la llave: la consulta (fuera de transacción, anotada) y el cierre con su veredicto. El barrido, «Preguntar a Stripe ahora» y «Elegir cuál vale». */
 export async function resolverDevolucion(id: string, o: import("./consulta-pasarela").Origen): Promise<{ resultado: import("./consulta-pasarela").Resultado | null; quedo: Quedo }> {
   const K = await import("./consulta-pasarela");
-  const r = await leer(id);
+  const r = await leerDevolucion(id);
   if (!r || r.st !== "pending" || r.mano || !r.enviada || !r.vieja) return { resultado: null, quedo: "ya_no_estaba" };
   if (o.origen === "barrido" && !(await K.tocaConsultar("refunds", id))) return { resultado: null, quedo: "sigue" };
   // Ya decidida por el equipo (gateway_review: cuál de las halladas vale): no se vuelve a preguntar; se cierra con la decisión.
@@ -137,7 +137,7 @@ export async function antesDeAMano(s: Staff, alerta: string, kind: string, sujet
     resultado = await K.consultar({ tabla: "sponsorship_refunds", id: r.id, monto: r.amt, ciudad: r.city, negocio: r.biz, medio: "refund", objeto: r.pi }, o);
     cerrar = async (x) => r.st === "pending" && (await PD.cerrarPatPorConsulta(r.id, x));
   } else if (kind === "refund_stuck") {
-    const r = await leer(sujeto);
+    const r = await leerDevolucion(sujeto);
     if (!r || r.st !== "pending" || r.mano) return { sigue: false, ok: false, msg: E2("Ya no está pendiente: Stripe la hizo o ya se resolvió a mano.", "It’s no longer pending: Stripe did it or it was already resolved by hand.") };
     resultado = await K.consultar({ tabla: "refunds", id: r.id, monto: r.amt, ciudad: r.city, negocio: r.biz, medio: "refund", objeto: r.pi }, o);
     cerrar = async (x) => (r.boletos ? (await import("./boletos-despues")).cerrarDevolucionBoletos(r.id, x, true) : (await import("./cobros")).cerrarDevolucionPago(r.id, x, undefined, true).then((y) => y.ok));

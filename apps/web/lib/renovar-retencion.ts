@@ -42,6 +42,7 @@ export type Renovar = {
 type Fila = { id: string; st: string; enviada: boolean; llave: boolean; viva: boolean; n: number; err: string | null; ciudad: string | null };
 export type Quedo = "hecha" | "fallida" | "no_llego" | "devuelto" | "soltada" | "sigue" | "ya_no_estaba";
 import { usd as money } from "./dinero-comun";
+import { qAcceso } from "@/lib/acceso-db";
 const SEL = `id::text, status as st, sent_at is not null as enviada, coalesce(sent_at > now() - make_interval(hours => ${HORAS_LLAVE}), true) as llave,
              old_held_at + make_interval(hours => ${HORAS_VIVE}) > now() as viva, attempts as n, last_error as err, city_id as ciudad`;
 
@@ -219,7 +220,7 @@ async function flujoDe(kind: "renta" | "estimado", pago: string): Promise<Renova
    siguen 'held' en el libro con su alerta; el barrido las vuelve a soltar (una pasada por minuto, la menos intentada primero) hasta que Stripe las suelta
    (la vieja vence sola en horas) o aparecen cobradas. Las de hace menos de 2 minutos son las que se están cerrando ahora: se dejan a quien las cierra. */
 async function reintentarViejas(): Promise<number> {
-  const V = (await db().query<Vieja>(
+  const V = (await qAcceso<Vieja>({ sistema: "renovar" }, 
     `select p.id::text as pago, p.stripe_payment_intent as pi, coalesce(p.held_cents, p.amount_cents) as monto, p.user_id::text as uid, p.business_id as negocio,
             p.city_id as ciudad, p.operation_id::text as op, h.kind
        from payments p join hold_renewals h on h.payment_id = p.id and h.status in ('done', 'failed') and h.done_at < now() - interval '2 minutes'
@@ -237,7 +238,7 @@ async function reintentarViejas(): Promise<number> {
    y la nueva que haya salido se suelta (dropped). Las demás las recorre su propio barrido (rentas, estimados) cada minuto. */
 export async function barrerRenovaciones(): Promise<number> {
   const K = await import("./consulta-pasarela");
-  const L = (await db().query<{ kind: "renta" | "estimado"; pago: string }>(
+  const L = (await qAcceso<{ kind: "renta" | "estimado"; pago: string }>({ sistema: "renovar" }, 
     `select h.kind, h.payment_id::text as pago from hold_renewals h join payments p on p.id = h.payment_id
        left join lateral (select max(y.at) as ult from gateway_checks y where y.subject_kind = 'hold_renewals' and y.subject_id = h.id) g on true
       where h.status = 'pending' and p.status <> 'held' and h.created_at < now() - interval '2 minutes'

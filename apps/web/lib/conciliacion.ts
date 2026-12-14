@@ -43,7 +43,7 @@ async function libro(desde: Date, hasta: Date, ids: { pi: string[]; re: string[]
   const a = desde.toISOString(), b = hasta.toISOString();
   const [P, PA, PRO, R, S, V, O, D] = await Promise.all([
     // Cobros: los del rango y los que Stripe nombra (aunque se hayan escrito en otro día).
-    db().query<FilaPago>(`select stripe_payment_intent as pi, status, amount_cents as amount, held_cents as held, refunded_cents as refunded, business_id as biz, city_id as city, id::text,
+    qAcceso<FilaPago>({ sistema: "conciliacion" }, `select stripe_payment_intent as pi, status, amount_cents as amount, held_cents as held, refunded_cents as refunded, business_id as biz, city_id as city, id::text,
                                  to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
                             from payments where stripe_payment_intent is not null and ((created_at >= $1::timestamptz and created_at < $2::timestamptz) or stripe_payment_intent = any($3::text[]))
                           -- 9w-2 · Los cobros de los tramos de repartidores independientes (cargos separados, leg_charges): los mismos estados que payments.
@@ -62,7 +62,7 @@ async function libro(desde: Date, hasta: Date, ids: { pi: string[]; re: string[]
       union all select g.stripe_id, g.amount_cents, g.business_id, case when g.status = 'done' then g.amount_cents else 0 end
                   from gateway_refunds g where g.medio = 'refund' and g.status <> 'failed' and (g.stripe_id = any($1::text[]) or (g.created_at >= $2::timestamptz and g.created_at < $3::timestamptz))`, [ids.pi, a, b]),
     // Devoluciones: las de los cobros con fila en payments (refunds) y (0175) las de los patrocinios (su fila 'devolucion' en el libro).
-    db().query<{ id: string; amount: number; biz: string | null; city: string | null; at: string }>(
+    qAcceso<{ id: string; amount: number; biz: string | null; city: string | null; at: string }>({ sistema: "conciliacion" }, 
       `select r.stripe_refund_id as id, r.amount_cents as amount, p.business_id as biz, p.city_id as city, to_char(coalesce(r.done_at, r.created_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
          from refunds r join payments p on p.id = r.payment_id where r.status = 'done' and r.stripe_refund_id is not null
           and ((coalesce(r.done_at, r.created_at) >= $1::timestamptz and coalesce(r.done_at, r.created_at) < $2::timestamptz) or r.stripe_refund_id = any($3::text[]))

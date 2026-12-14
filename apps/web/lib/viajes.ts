@@ -234,15 +234,15 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
 /* ── Leer y avisar ── */
 type Op = { id: string; num: string; biz: string; negocio: string; uid: string; cliente: string | null; status: string; detail: string | null; ymd: string; m: number; tz: string;
   det: Record<string, unknown>; tot: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; hours_to: number; past: boolean };
-const SEL = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid, nullif(u.first_name, '') as cliente, o.status, o.status_detail as detail,
+const SEL_VIAJE = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid, nullif(u.first_name, '') as cliente, o.status, o.status_detail as detail,
                     (o.scheduled_at at time zone c.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m,
                     c.timezone as tz, o.details as det, o.total_cents as tot, o.pay_status as pay, p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded,
                     (extract(epoch from (o.scheduled_at - now())) / 3600)::float8 as hours_to, o.scheduled_at < now() as past
                from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
                left join payments p on p.operation_id = o.id and p.kind = 'full'`;
-async function leer(c: Q, where: string, args: unknown[], lock = false): Promise<Op | null> {
-  // nosemgrep: tolatino-sql-con-texto-interpolado — leer() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
-  return (await c.query<Op>(`${SEL} where o.kind = 'trip' and ${where}${lock ? " for update of o" : ""}`, args)).rows[0] ?? null;
+async function leerViaje(c: Q, where: string, args: unknown[], lock = false): Promise<Op | null> {
+  // nosemgrep: tolatino-sql-con-texto-interpolado — leerViaje() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
+  return (await c.query<Op>(`${SEL_VIAJE} where o.kind = 'trip' and ${where}${lock ? " for update of o" : ""}`, args)).rows[0] ?? null;
 }
 const diaL = (ymd: string) => { const d = new Date(`${ymd}T12:00:00Z`); return `${["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}`; };
 /* 25 nov (LAUNCH «el dinero dice lo que pasó» e) · El día de los avisos en los dos idiomas: avisos › avisar pone el de quien lo recibe (antes «mié 26/11»
@@ -250,7 +250,7 @@ const diaL = (ymd: string) => { const d = new Date(`${ymd}T12:00:00Z`); return `
 const diaBi = (ymd: string): Bi => { const d = new Date(`${ymd}T12:00:00Z`); return { es: diaL(ymd), en: `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()]} ${d.getUTCMonth() + 1}/${d.getUTCDate()}` }; };
 /* 25 nov (revisión de ae940a7) · unaVez: el aviso que se reintenta no se repite a quien pagó si ya lo tiene (avisos › avisar). */
 async function avisarCliente(numero: string, tpl: string, extra: Record<string, string | Bi> = {}, unaVez?: string) {
-  const o = await leer(db(), "o.number = $1", [numero]);
+  const o = await leerViaje(db(), "o.number = $1", [numero]);
   if (!o) return false;
   const { avisar } = await import("./avisos");
   return avisar(o.uid, tpl, { negocio: o.negocio, dia: diaBi(o.ymd), hora: horaL(o.m), total: money(o.tot), dev: "", dinero: "", ...extra }, { href: `/viaje/${numero}`, ref: ["trip", numero], ...(unaVez ? { unaVez } : {}) });
@@ -259,7 +259,7 @@ async function avisarCliente(numero: string, tpl: string, extra: Record<string, 
    Antes salía en español también en un aviso en inglés. Guardián avisoNegUnIdioma. */
 /* 25 nov (revisión de efe56b9) · unaVez: el aviso que se reintenta no se repite a los dueños que ya lo tienen (avisos › avisarNegocio). */
 async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | Bi> = {}, unaVez?: string) {
-  const o = await leer(db(), "o.number = $1", [numero]);
+  const o = await leerViaje(db(), "o.number = $1", [numero]);
   if (!o) return false;
   const { avisarNegocio } = await import("./avisos");
   const a = Number(o.det.adults ?? 1), k = Number(o.det.kids ?? 0), n = a + k, svc = o.det.svc as Bi | undefined;
@@ -284,7 +284,7 @@ export async function responderViaje(negocio: string, numero: string, paso: "con
   await barrerViajes({ negocio, numero });
   let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined;
   const r = await tx(async (c): Promise<ResV> => {
-    const o = await leer(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
+    const o = await leerViaje(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o) return no("Ese viaje no existe.", "That trip does not exist.");
     if (o.status !== "pending") return no("Esta reserva ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
     if (o.det.k === "cotiza" && paso !== "nopuedo") return no("En una mudanza mandas el precio cerrado (o «No lo hacemos»).", "For a move you send the fixed price (or “We don’t do it”).");
@@ -336,7 +336,7 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
   await barrerViajes({ userId, numero });
   let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined;
   const r = await tx(async (c): Promise<ResV> => {
-    const o = await leer(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
+    const o = await leerViaje(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
     if (!o) return no("Ese viaje no existe.", "That trip does not exist.");
     const ya = no("Este viaje ya cambió. Actualiza la pantalla.", "This trip already changed. Refresh the screen.");
     if (que === "cancelar") {
@@ -431,7 +431,7 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
    y el reintento se la repetía); y el del negocio con su llave (unaVez): el reintento no se lo repite a los dueños que ya lo tienen.
    25 nov (revisión de ae940a7) · El de quien pagó también con su llave (cobrada:viaje_cx:<número>:<persona>): avisoParte vive en avisos.ts. */
 export async function avisarViajeTardeCobrado(numero: string, regla: ReglaTarde, partes: { cli: boolean; neg: boolean } = { cli: true, neg: true }): Promise<{ cli: boolean; neg: boolean }> {
-  const o = await leer(db(), "o.number = $1", [numero]);
+  const o = await leerViaje(db(), "o.number = $1", [numero]);
   if (!o) return { cli: !partes.cli, neg: !partes.neg };
   const cobra = Math.floor(o.tot / 2), mitad = regla.queda, d: DevCancelar = regla.dev ?? { e: "nada", monto: 0 };
   const ya = { es: "La retención sí se había cobrado.", en: "The hold had in fact been charged." }, { avisoParte } = await import("./avisos");
@@ -511,7 +511,7 @@ export async function cancelarSalida(negocio: string, run: string, motivo: strin
 export async function abordo(negocio: string, numero: string, si: boolean, actorId: string): Promise<ResV> {
   if (!NUM_V.test(numero)) return no("Ese viaje no existe.", "That trip does not exist.");
   return tx(async (c): Promise<ResV> => {
-    const o = await leer(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
+    const o = await leerViaje(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed" || !o.det.run) return no("Este viaje ya cambió.", "This trip already changed.");
     await c.query(`update run_seats set status = $3, updated_at = now() where operation_id = $1::bigint and run_id = $2::bigint and status in ('held', 'boarded', 'noshow')`, [o.id, o.det.run, si ? "boarded" : "noshow"]);
     await ev(c, o.id, si ? "boarded" : "noshow", "member", actorId);
@@ -523,7 +523,7 @@ export async function pasoViaje(negocio: string, numero: string, paso: "salio" |
   if (!NUM_V.test(numero)) return no("Ese viaje no existe.", "That trip does not exist.");
   let despues: (() => Promise<void>) | null = null;
   const r = await tx(async (c): Promise<ResV> => {
-    const o = await leer(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
+    const o = await leerViaje(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed" || (o.det.k !== "priv" && o.det.k !== "cotiza")) return no("Este viaje ya cambió.", "This trip already changed.");
     if (paso === "salio") {
       if (o.detail === "camino") return no("Ya salió.", "Already left.");
@@ -604,7 +604,7 @@ export type ViajeVista = {
 export async function viajeVista(userId: string, numero: string): Promise<ViajeVista | null> {
   if (!NUM_V.test(numero)) return null;
   await barrerViajes({ userId, numero });
-  const o = await leer(db(), "o.user_id = $1 and o.number = $2", [userId, numero]);
+  const o = await leerViaje(db(), "o.user_id = $1 and o.number = $2", [userId, numero]);
   if (!o) return null;
   const [B, P, E, R] = await Promise.all([
     db().query<{ phone: string | null; address: string | null; marca: string | null; l4: string | null }>(`select b.phone, b.address, p.card_brand as marca, p.card_last4 as l4 from businesses b left join payments p on p.operation_id = $2::bigint and p.kind = 'full' where b.id = $1`, [o.biz, o.id]),
@@ -655,7 +655,7 @@ export type ViajePanelV = FilaViaje & { pickup: string | null; nota: string | nu
 export async function viajePanel(negocio: string, numero: string): Promise<ViajePanelV | null> {
   if (!NUM_V.test(numero)) return null;
   await barrerViajes({ negocio, numero });
-  const o = await leer(db(), "o.business_id = $1 and o.number = $2", [negocio, numero]);
+  const o = await leerViaje(db(), "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o) return null;
   const d = o.det;
   const [E, P, N] = await Promise.all([

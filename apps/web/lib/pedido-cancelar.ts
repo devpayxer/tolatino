@@ -34,7 +34,7 @@ const CANCELANDO: Bi = { es: "Ya se está cancelando este pedido. Espera un mome
 
 type Op = { id: string; status: string; stage: string | null; mode: string; ciudad: string; uid: string; negocio: string; drv: string | null; drvUid: string | null;
   recogido: boolean; drive: boolean; pagoApp: boolean; cx: boolean };
-async function leer(negocio: string, numero: string): Promise<Op | null> {
+async function leerPedidoCx(negocio: string, numero: string): Promise<Op | null> {
   return (await db().query<Op>(
     `select o.id::text, o.status, o.stage, coalesce(o.mode, 'pickup') as mode, o.city_id as ciudad, o.user_id::text as uid, b.name as negocio, o.driver_id::text as drv,
             (select d.user_id::text from delivery_drivers d where d.id = o.driver_id) as "drvUid",
@@ -115,10 +115,10 @@ export async function cancelarAceptadoNegocio(x: { negocio: string; numero: stri
   const m = motivoCxNegTexto(mo.m, mo.t), nota = `El negocio canceló el pedido aceptado: ${m.es}`.slice(0, 200);
   // M5 · El aviso (campana, push y SMS) lleva el motivo de la LISTA: el texto libre de «otro» no sale por SMS ni push («Otro motivo»); lo ve en su pedido.
   const mAviso = motivoCxNegTexto(mo.m, null);
-  const o0 = await leer(x.negocio, numero);
+  const o0 = await leerPedidoCx(x.negocio, numero);
   if (!o0) return no("Ese pedido no existe.", "That order does not exist.");
   const k = await turnoDelPedido(o0.id, async (): Promise<ResCxNeg> => {
-    const o = (await leer(x.negocio, numero))!;
+    const o = (await leerPedidoCx(x.negocio, numero))!;
     // Ya cancelado por el negocio (dos toques, otra pestaña, o el proceso murió después de cancelar): solo se termina lo que falte, con las mismas llaves.
     if (o.cx) { const d = await devolverTodo(o, x.userId, nota); await avisar(o, numero, mAviso, d); return { ok: true, ya: true, devolucion: contar(sinDevoluciones(), d) }; }
     const por = porQueNo(o);

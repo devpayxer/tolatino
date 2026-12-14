@@ -179,7 +179,7 @@ async function insertarLineas(c: PoolClient, o: Op, estId: string, L: LineaOk[],
   return true;
 }
 
-async function abrir(c: PoolClient, negocio: string, numero: string, porCliente: string | null): Promise<Op | null> {
+async function abrirEstimado(c: PoolClient, negocio: string, numero: string, porCliente: string | null): Promise<Op | null> {
   await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
   const o = (await c.query<Op>(`${SEL} and o.business_id = $1 and o.number = $2 ${porCliente ? "and o.user_id = $3" : ""} for update of o`, porCliente ? [negocio, numero, porCliente] : [negocio, numero])).rows[0] ?? null;
   return o && (o.det?.rubro === "auto" || o.det?.rubro === "hogar") ? o : null;
@@ -205,7 +205,7 @@ export async function mandarEstimado(negocio: string, numero: string, actorId: s
   if (!Array.isArray(lin)) return { ok: false, msg: lin };
   let tpl = "";
   const r = await txAuditada(alGuardar, async (c): Promise<Res> => {
-    const o = await abrir(c, negocio, numero, null);
+    const o = await abrirEstimado(c, negocio, numero, null);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if (o.status !== "confirmed" || !["in", "est"].includes(o.detail ?? "")) return YA;
     if (!conEstimado(o.det?.rubro, o.k)) return no("Este servicio tiene precio cerrado: lo que encuentres va como «Algo más».", "This service has a set price: anything you find goes as “Something else”.");
@@ -239,7 +239,7 @@ export async function decidirEstimado(userId: string, numero: string, ids: unkno
   const sel = Array.isArray(ids) ? [...new Set(ids.map(String).filter((x) => /^\d{1,18}$/.test(x)))] : [];
   let aviso: Record<string, string> | null = null, retenido = 0;
   const r = await tx(async (c): Promise<Res<{ retenido: number }>> => {
-    const o = await abrir(c, biz, numero, userId);
+    const o = await abrirEstimado(c, biz, numero, userId);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if (o.status !== "confirmed" || o.detail !== "est") return YA;
     const e = (await c.query<{ id: string; v: number }>(`select id::text, version as v from estimates where operation_id = $1::bigint and status = 'sent' order by version desc limit 1`, [o.id])).rows[0];
@@ -272,7 +272,7 @@ export async function pedirExtra(negocio: string, numero: string, actorId: strin
   if (!Array.isArray(lin)) return { ok: false, msg: lin };
   let que = "";
   const r = await txAuditada(alGuardar, async (c): Promise<Res> => {
-    const o = await abrir(c, negocio, numero, null);
+    const o = await abrirEstimado(c, negocio, numero, null);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if (o.status !== "confirmed" || o.detail !== "work") return no("«Algo más» se pide mientras trabajas.", "“Something else” is asked while working.");
     if ((await c.query(`select 1 from estimate_lines where operation_id = $1::bigint and is_extra and decision is null`, [o.id])).rowCount) return no("Ya hay una pregunta esperando al cliente.", "A question is already waiting for the client.");
@@ -302,7 +302,7 @@ export async function decidirExtra(userId: string, numero: string, si: boolean, 
   if (!biz) return no("Esa cita no existe.", "That booking does not exist.");
   let que = "", retenido = 0;
   const r = await tx(async (c): Promise<Res<{ retenido: number }>> => {
-    const o = await abrir(c, biz, numero, userId);
+    const o = await abrirEstimado(c, biz, numero, userId);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if (o.status !== "confirmed" || o.detail !== "xtra") return YA;
     const l = (await c.query<{ id: string; t: Bi; tot: number }>(`select id::text, title as t, line_total_cents as tot from estimate_lines where operation_id = $1::bigint and is_extra and decision is null`, [o.id])).rows[0];
@@ -331,7 +331,7 @@ export async function ajustarFinal(negocio: string, numero: string, actorId: str
   const F = Object.entries(finales as Record<string, unknown>).filter(([k]) => /^\d{1,18}$/.test(k)).map(([k, v]) => [k, Math.round(Number(v))] as const);
   if (!F.length || F.some(([, v]) => !(v >= 0))) return no("Revisa los montos.", "Check the amounts.");
   return txAuditada(alGuardar, async (c): Promise<Res> => {
-    const o = await abrir(c, negocio, numero, null);
+    const o = await abrirEstimado(c, negocio, numero, null);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if (o.status !== "confirmed" || !["work", "ready"].includes(o.detail ?? "")) return YA;
     let baja = 0;

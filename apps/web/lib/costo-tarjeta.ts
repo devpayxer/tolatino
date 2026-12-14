@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
 import { costoSim, pasarela } from "./pagos/pasarela";
+import { qAcceso } from "@/lib/acceso-db";
 
 /* E1 (LAUNCH 875, §6 #24) · El costo de la tarjeta que To'Latino absorbe cuando devuelve todo (un evento cancelado por el organizador): antes era siempre un
    estimado (2.9 % + 30 ¢ de lo devuelto); ahora es lo que Stripe de verdad se quedó del cobro (balance_transaction.fee, solo «stripe_fee»: Stripe no lo
@@ -20,7 +21,7 @@ export const estimado = costoSim;
 export async function guardarCostos(L: { id: string; costo?: number | null }[]): Promise<number> {
   const v = L.filter((x) => typeof x.costo === "number" && Number.isInteger(x.costo) && x.costo >= 0 && /^pi_[A-Za-z0-9_]{3,200}$/.test(x.id));
   if (!v.length) return 0;
-  return (await db().query(
+  return (await qAcceso({ sistema: "costo-tarjeta" }, 
     `update payments p set stripe_fee_cents = v.fee, stripe_fee_at = now() from unnest($1::text[], $2::int[]) as v(pi, fee)
       where p.stripe_payment_intent = v.pi and p.stripe_fee_cents is null and p.status in ('captured', 'partially_refunded', 'refunded')`,
     [v.map((x) => x.id), v.map((x) => x.costo as number)])).rowCount ?? 0;

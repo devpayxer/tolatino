@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { qAcceso } from "@/lib/acceso-db";
 
 /* Barrido central (LAUNCH-CHECKLIST 7 nov · decisión AB): cada minuto, aunque nadie abra una página, se vence lo que venció y
    se libera lo retenido de lo que no siguió (citas, mesas, pedidos, mercado, apartados, layaway, planes, rentas, fiestas,
@@ -13,7 +14,7 @@ const LOCK = 913_337_001; // pg_try_advisory_lock: un número fijo solo para el 
 
 async function negociosConRetenido(): Promise<string[]> {
   // 9t9 · Con su orden (antes sin orden: con más de 2000, los de fuera de la tajada nunca se reparaban): primero el que tiene lo retenido más viejo.
-  return (await db().query<{ b: string }>(
+  return (await qAcceso<{ b: string }>({ sistema: "barrido" }, 
     `select b from (select business_id as b, min(held_at) as t from payments where status = 'held' and business_id is not null group by business_id
                     union all select o.business_id, min(o.updated_at) from operations o where o.status = 'confirmed' and o.kind in ('appointment', 'market_order', 'hold', 'plan') and o.updated_at > now() - interval '30 days' group by o.business_id) x
       group by b order by min(t) nulls first, b limit 2000`)).rows.map((x) => x.b);

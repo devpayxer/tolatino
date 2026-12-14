@@ -37331,10 +37331,10 @@ const guardianes = {
     const activas = Object.keys(L.activas ?? {}), pend = Object.keys(L.pendientes ?? {}), fuera = Object.keys(L.fuera ?? {});
     for (const t of ["driver_documents", "driver_background_checks", "driver_background_consents", "driver_background_events", "op_private"]) if (!activas.includes(t)) falla(G, J, 0, `${t} sale de «activas»: la tanda 1 de BM no se afloja`);
     // Seguridad · S-02 · la tanda 2 tampoco se afloja: mensajes entre vecinos y seguro (0455), tarjetas y cuentas de pago (0466), la cuenta de cobro del negocio (0467).
-    for (const t of ["user_insurances", "dm_threads", "dm_messages", "payment_methods", "driver_stripe_accounts", "member_payout_accounts", "stripe_accounts"]) if (!activas.includes(t)) falla(G, J, 0, `${t} sale de «activas»: la tanda 2 (Seguridad · S-02) no se afloja`);
+    for (const t of ["user_insurances", "dm_threads", "dm_messages", "payment_methods", "driver_stripe_accounts", "member_payout_accounts", "stripe_accounts", "payments"]) if (!activas.includes(t)) falla(G, J, 0, `${t} sale de «activas»: la tanda 2 (Seguridad · S-02) no se afloja`);
     const vistas = new Set();
     for (const t of [...activas, ...pend, ...fuera]) { if (!/^[a-z_][a-z0-9_]*$/.test(t)) falla(G, J, 0, `«${t}» no es un nombre de tabla`); if (vistas.has(t)) falla(G, J, 0, `${t} está en dos listas`); vistas.add(t); }
-    for (const t of activas) { const x = L.activas[t]; if (!x?.motivo || !["persona", "operacion", "sistema", "conversacion", "conversacion_mensaje", "silla", "negocio"].includes(x?.politica)) falla(G, J, 0, `${t}: cada activa lleva su motivo y su política (persona, operacion, sistema, conversacion, conversacion_mensaje, silla o negocio)`); }
+    for (const t of activas) { const x = L.activas[t]; if (!x?.motivo || !["persona", "operacion", "sistema", "conversacion", "conversacion_mensaje", "silla", "negocio", "pago"].includes(x?.politica)) falla(G, J, 0, `${t}: cada activa lleva su motivo y su política (persona, operacion, sistema, conversacion, conversacion_mensaje, silla o negocio)`); }
     for (const t of pend) { const x = L.pendientes[t]; if (!x?.motivo || !Number.isInteger(x?.tanda) || x.tanda < 2) falla(G, J, 0, `${t}: cada pendiente lleva su tanda (2 o más) y su motivo`); }
     for (const t of fuera) if (typeof L.fuera[t] !== "string" || L.fuera[t].length < 10) falla(G, J, 0, `${t}: lo que queda fuera lleva su motivo`);
     if (!existsSync(M1)) falla(G, M1, 0, "falta la migración de RLS de la tanda 1");
@@ -37353,6 +37353,8 @@ const guardianes = {
       // sillas_cobro_estado). Comparación cerrada.
       // Seguridad · S-02 · la cuenta de cobro del negocio (0467): el negocio que declara, lo suyo; comparación cerrada; lee y escribe igual.
       negocio: new RegExp(`^${VT} or coalesce\\(business_id = ${NE}, false\\)\\)$`),
+      // Seguridad · S-02 (0471) · los cobros: la persona que paga y el negocio que cobra, las dos comparaciones cerradas; lee y escribe igual.
+      pago: new RegExp(`^${VT} or coalesce\\(user_id = ${US}, false\\) or coalesce\\(business_id = ${NE}, false\\)\\)$`),
       silla: new RegExp(`^${VT} or exists \\(select 1 from business_members m where m\\.id = member_payout_accounts\\.member_id and coalesce\\(m\\.user_id = ${US}, false\\)\\)\\)$`) };
     const CHK = { conversacion_mensaje: new RegExp(`^${VT} or \\(coalesce\\(sender_user_id = ${US}, false\\) and exists \\(select 1 from dm_threads t where t\\.id = dm_messages\\.thread_id and coalesce\\(${US} in \\(t\\.a_user_id, t\\.b_user_id\\), false\\)\\)\\)\\)$`) };
     // Seguridad · S-03 (0469) · Ninguna política vigente (la última de cada tabla, de cualquier migración) llama a una acceso_*() fuera de «(select …)»:
@@ -37444,7 +37446,7 @@ const guardianes = {
       const mig4 = mig.map(([f]) => [f, sinCom(readFileSync(f, "utf8").toLowerCase())]);
       const todo4 = mig4.map(([, t]) => t).join("\n;\n"), deArchivo4 = (k) => { let n = 0; for (const [f, t] of mig4) { if (k <= n + t.length) return f; n += t.length + 3; } return MD; };
       const ultimo4 = (re) => { let k = -1; for (const m of todo4.matchAll(new RegExp(re, "g"))) k = m.index; return k; };
-      for (const n of ["acceso_es_dueno", "acceso_exigir_sistema", "acceso_exigir_equipo", "acceso_exigir_persona", "acceso_exigir_ve_todo", "acceso_exigir_lectura", "acceso_exigir_negocio"]) if (!new RegExp(`create or replace function ${n}\\(`).test(todo)) falla(G, M1, 0, `falta ${n}() (las funciones como su dueño que escriben exigen quién pide)`);
+      for (const n of ["acceso_es_dueno", "acceso_exigir_sistema", "acceso_exigir_equipo", "acceso_exigir_persona", "acceso_exigir_ve_todo", "acceso_exigir_lectura", "acceso_exigir_negocio", "acceso_exigir_pago"]) if (!new RegExp(`create or replace function ${n}\\(`).test(todo)) falla(G, M1, 0, `falta ${n}() (las funciones como su dueño que escriben exigen quién pide)`);
       if (!/create or replace function acceso_es_dueno\(\) returns boolean language sql stable set search_path = pg_catalog, pg_temp\s+as \$\$ select coalesce\(\(select r\.rolsuper from pg_catalog\.pg_roles r where r\.rolname = session_user\), false\) \$\$;/.test(todo)) falla(G, M1, 0, "acceso_es_dueno(): solo la sesión del superusuario (session_user, no lo que se declara ni set role), con search_path = pg_catalog, pg_temp y pg_catalog.pg_roles");
       if (!/create or replace function acceso_exigir_sistema\(p_que text\)[^$]*\$\$\s*begin\s+if not \(acceso_es_dueno\(\) or acceso_texto\(\) ~ '\^sistema:\[a-z0-9\]\[a-z0-9_\.-\]\{0,59\}\$'\) then\s+raise exception [^;]*errcode = '42501';/.test(todo)) falla(G, M1, 0, "acceso_exigir_sistema(): pasa solo el dueño o «sistema:<etiqueta>» (ni el equipo ni la persona), si no 42501");
       for (const [f, re, que] of [
@@ -37465,13 +37467,13 @@ const guardianes = {
       const ESCRIBE = new RegExp(String.raw`\b(?:insert\s+into|update\s+(?:only\s+)?(?:${ID}\.)?${ID}(?:\s+(?:as\s+)?\w+)?\s+set|delete\s+from|merge\s+into|truncate|copy\s+(?:${ID}\.)?${ID}[^;]*?\bfrom|execute|drop|alter|call)\b`, "i");
       // Comentarios fuera, pero solo FUERA de las cadenas '…' y de los nombres "…" (un '--' dentro de una cadena no se come el resto de la línea).
       // La exigencia: quitado el declare (hasta el PRIMER begin), lo primero es «begin perform acceso_exigir_…(». Ni después de otra orden ni en un bloque anidado.
-      const exige = (c) => /^\s*begin\s+perform\s+acceso_exigir_(?:sistema|equipo|persona|ve_todo)\s*\(/i.test(sinCom(c).replace(/^\s*declare\b(?:(?!\bbegin\b)[\s\S])*/i, ""));
+      const exige = (c) => /^\s*begin\s+perform\s+acceso_exigir_(?:sistema|equipo|persona|ve_todo|pago)\s*\(/i.test(sinCom(c).replace(/^\s*declare\b(?:(?!\bbegin\b)[\s\S])*/i, ""));
       for (const [n, d] of ult) {
         if (!(/security definer/.test(d.cab) || d.alt) || /returns trigger/.test(d.cab) || LIBRES.has(n) || !ESCRIBE.test(sinCom(d.cuerpo))) continue;
         if (!exige(d.cuerpo)) falla(G, deArchivo4(d.k), 0, `${n}() escribe como su dueño (security definer) y no exige quién pide al empezar («perform acceso_exigir_sistema/_equipo/_persona(…)» como primera orden del begin de nivel superior): llamada sin declarar escribiría igual`);
       }
       // Las que deciden quién pide resuelven nombres con ruta fija después de su última definición (create … set search_path, o alter … set search_path).
-      for (const [n, ruta] of [["acceso_texto", "pg_catalog, pg_temp"], ["acceso_exigir_sistema", "public, pg_temp"], ["acceso_exigir_equipo", "public, pg_temp"], ["acceso_exigir_persona", "public, pg_temp"], ["acceso_exigir_ve_todo", "public, pg_temp"], ["acceso_exigir_lectura", "public, pg_temp"], ["acceso_exigir_negocio", "public, pg_temp"]]) {
+      for (const [n, ruta] of [["acceso_texto", "pg_catalog, pg_temp"], ["acceso_exigir_sistema", "public, pg_temp"], ["acceso_exigir_equipo", "public, pg_temp"], ["acceso_exigir_persona", "public, pg_temp"], ["acceso_exigir_ve_todo", "public, pg_temp"], ["acceso_exigir_lectura", "public, pg_temp"], ["acceso_exigir_pago", "public, pg_temp"], ["acceso_exigir_negocio", "public, pg_temp"]]) {
         const d = ult.get(n); if (!d) { falla(G, M1, 0, `falta ${n}()`); continue; }
         if (!d.cab.includes(`set search_path = ${ruta}`) && !(ultimo4(`alter function ${n}\\([^)]*\\) set search_path = ${ruta.replace(/,/g, ",")};`) > d.k))
           falla(G, deArchivo4(d.k), 0, `${n}() sin search_path fijo (${ruta}) después de su última definición: resolvería nombres con la ruta de quien llama (acceso_exigir / quién pide)`);
@@ -37497,6 +37499,10 @@ const guardianes = {
         if (p && !/^\s*begin\s+if not coalesce\(acceso_es_dueno\(\) or acceso_ve_todo\(\) or \(p_usuario is not null and acceso_usuario\(\) is not distinct from p_usuario\), false\) then\s+raise exception [^;]*errcode = '42501';/.test(sinCom(p.cuerpo)))
           falla(G, deArchivo4(p.k), 0, "acceso_exigir_persona() con su forma cerrada: «if not coalesce(acceso_es_dueno() or acceso_ve_todo() or (p_usuario is not null and acceso_usuario() is not distinct from p_usuario), false) then raise … 42501» (sin declaración, no; Seguridad · S-21)");
         // Seguridad · S-02 (0466) · acceso_exigir_negocio: el negocio que declara (lo suyo), el equipo o el sistema; la misma forma cerrada.
+        // Seguridad · S-02 (0471) · acceso_exigir_pago: la persona del cobro, su negocio, el equipo o el sistema; forma cerrada (un cobro que no existe, no).
+        const pg = ult.get("acceso_exigir_pago");
+        if (!pg || !/security definer/.test(pg.cab) || !/^\s*begin\s+if not coalesce\(acceso_es_dueno\(\) or acceso_ve_todo\(\) or exists \(select 1 from payments p where p\.id = p_pago\s+and \(acceso_usuario\(\) is not distinct from p\.user_id or acceso_negocio\(\) is not distinct from p\.business_id\)\), false\) then\s+raise exception [^;]*errcode = '42501';/.test(sinCom(pg.cuerpo)))
+          falla(G, pg ? deArchivo4(pg.k) : J, 0, "acceso_exigir_pago() como su dueño y con su forma cerrada: «if not coalesce(acceso_es_dueno() or acceso_ve_todo() or exists (select 1 from payments p where p.id = p_pago and (acceso_usuario() is not distinct from p.user_id or acceso_negocio() is not distinct from p.business_id)), false) then raise … 42501» (Seguridad · S-02)");
         const ng = ult.get("acceso_exigir_negocio");
         if (ng && !/^\s*begin\s+if not coalesce\(acceso_es_dueno\(\) or acceso_ve_todo\(\) or \(p_negocio is not null and acceso_negocio\(\) is not distinct from p_negocio\), false\) then\s+raise exception [^;]*errcode = '42501';/.test(sinCom(ng.cuerpo)))
           falla(G, deArchivo4(ng.k), 0, "acceso_exigir_negocio() con su forma cerrada: «if not coalesce(acceso_es_dueno() or acceso_ve_todo() or (p_negocio is not null and acceso_negocio() is not distinct from p_negocio), false) then raise … 42501» (sin declaración, no; Seguridad · S-02)");
@@ -37510,7 +37516,9 @@ const guardianes = {
         ["driver_cobro_ahora", "lectura"], ["tarjetas_en_varias_cuentas", "ve_todo"],
         // Seguridad · S-02 (0466): la tarjeta viva de una persona y los requisitos del independiente (el despacho), la persona (lo suyo), el equipo o el
         // sistema; el resumen de las cuentas de cobro de las sillas, el negocio dueño de esas sillas (o el equipo o el sistema).
-        ["tarjeta_viva", "lectura"], ["driver_indep_requisitos", "lectura"], ["driver_puede_recibir_indep", "lectura"], ["sillas_cobro_estado", "negocio"]]) {
+        ["tarjeta_viva", "lectura"], ["driver_indep_requisitos", "lectura"], ["driver_puede_recibir_indep", "lectura"], ["sillas_cobro_estado", "negocio"],
+        // Seguridad · S-02 (0471): la devolución que ya devolvió el banco, quien puede ver ese cobro; las métricas de Analítica, el equipo o el sistema.
+        ["refunds_al_banco", "pago"], ["metricas_resumir", "ve_todo"]]) {
         const d = ult.get(n);
         if (!d) { falla(G, M1, 0, `falta ${n}()`); continue; }
         if (!new RegExp(String.raw`^\s*begin\s+perform\s+acceso_exigir_${q}\s*\(${q === "equipo" ? "p_staff," : ""}`, "i").test(sinCom(d.cuerpo).replace(/^\s*declare\b(?:(?!\bbegin\b)[\s\S])*/i, "")))

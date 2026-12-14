@@ -235,9 +235,9 @@ export type ApartadoVista = { numero: string; st: St; detalle: string | null; bi
   pago: { st: string; monto: number; devuelto: number } | null;
   plan: import("./layaway").PlanVista | null };
 type FilaApt = Omit<ApartadoVista, "cliente"> & { cliente: string | null; op: string; uid: string };
-async function leer(where: string, args: unknown[]): Promise<FilaApt | null> {
+async function leerApartado(where: string, args: unknown[]): Promise<FilaApt | null> {
   const x = (await db().query<FilaApt>(
-    // nosemgrep: tolatino-sql-con-texto-interpolado — leer() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
+    // nosemgrep: tolatino-sql-con-texto-interpolado — leerApartado() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
     `select o.id::text as op, o.user_id::text as uid, o.number as numero, o.status as st, o.status_detail as detalle, o.business_id as biz, b.name as bname, coalesce(b.address, '') as dir, b.phone as tel, b.logo_url as foto,
             nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente, o.total_cents as tot,
             o.details->>'dia' as dia, (o.details->>'hora')::int as hora, coalesce((o.details->>'sms')::boolean, true) as sms, o.ready_at as hasta, o.respond_by as responde, o.customer_note as nota, o.sent_at as enviado, o.confirmed_at as guardado, o.done_at as recogido, o.cancelled_by as "cxBy", coalesce((o.details->>'hold_hours')::int, 48) as horas,
@@ -260,7 +260,7 @@ async function leer(where: string, args: unknown[]): Promise<FilaApt | null> {
 export async function apartadoVista(userId: string, numero: string): Promise<ApartadoVista | null> {
   if (!NUM.test(String(numero))) return null;
   await barrerApartados({ numero });
-  const x = await leer("o.number = $1 and o.user_id = $2", [numero, userId]);
+  const x = await leerApartado("o.number = $1 and o.user_id = $2", [numero, userId]);
   if (!x) return null;
   const { op: _o, uid: _u, ...v } = x;
   return { ...v, cliente: x.cliente ?? "Cliente" };
@@ -268,7 +268,7 @@ export async function apartadoVista(userId: string, numero: string): Promise<Apa
 export async function apartadoPanel(negocio: string, numero: string): Promise<ApartadoVista | null> {
   if (!NUM.test(String(numero))) return null;
   await barrerApartados({ numero });
-  const x = await leer("o.number = $1 and o.business_id = $2", [numero, negocio]);
+  const x = await leerApartado("o.number = $1 and o.business_id = $2", [numero, negocio]);
   if (!x) return null;
   const { op: _o, uid: _u, ...v } = x;
   return { ...v, cliente: x.cliente ?? "Cliente" };
@@ -317,7 +317,7 @@ const hastaL = (iso: string, tz: string): Bi => { const f = (l: string) => new D
 
 export type QueClienteApt = { que: "cancelar" } | { que: "quitar" } | { que: "otraTalla" };
 export async function apartadoCliente(userId: string, numero: string, a: QueClienteApt): Promise<Res<{ soltada?: import("./devolucion-cancelar").SoltadaVista }>> {
-  const x = NUM.test(String(numero)) ? await leer("o.number = $1 and o.user_id = $2", [numero, userId]) : null;
+  const x = NUM.test(String(numero)) ? await leerApartado("o.number = $1 and o.user_id = $2", [numero, userId]) : null;
   if (!x) return no("Ese apartado no existe.", "That hold does not exist.");
   const av = await import("./avisos"), href = { href: `/panel/${x.biz}/hoy?det=apt:${numero}`, ref: ["apartado", numero] as [string, string] };
   if (a?.que === "cancelar" && x.plan && (x.plan.st === "active" || x.plan.st === "late")) {
@@ -387,7 +387,7 @@ export async function apartadoCliente(userId: string, numero: string, a: QueClie
 export type QueNegocioApt = { que: "tengo" | "no" | "recogio" | "entregado" | "pagoTienda" | "cancelarPlan" } | { que: "falta"; linea: string } | { que: "talla"; linea: string; variante: string } | { que: "enviado"; track?: string | null };
 /* 9n · alGuardar: la auditoría de la acción del panel, escrita en la misma transacción que el cambio de cada paso. */
 export async function apartadoNegocio(negocio: string, numero: string, a: QueNegocioApt, actorId: string, alGuardar?: AlGuardar): Promise<Res> {
-  const x = NUM.test(String(numero)) ? await leer("o.number = $1 and o.business_id = $2", [numero, negocio]) : null;
+  const x = NUM.test(String(numero)) ? await leerApartado("o.number = $1 and o.business_id = $2", [numero, negocio]) : null;
   if (!x) return no("Ese apartado no existe.", "That hold does not exist.");
   const tz = (await db().query<{ tz: string }>(`select ci.timezone as tz from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio])).rows[0]!.tz;
   const av = await import("./avisos"), href = { href: `/apartado/${numero}`, ref: ["apartado", numero] as [string, string], sinSms: !x.sms };

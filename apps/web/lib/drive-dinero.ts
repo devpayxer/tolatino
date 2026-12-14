@@ -6,6 +6,7 @@ import { db, tx } from "./db";
 import { usd } from "./dinero-comun";
 import { pasarela } from "./pagos/pasarela";
 import { esSuPersona } from "./su-persona";
+import { qAcceso } from "@/lib/acceso-db";
 import {
   CIERRE_BASE, CIERRE_DE, devolverAlNegocio, planCierre, type Cierre, type ModoCliente, type PlanCierre, type ReglaVigente,
 } from "./drive-dinero-calculo";
@@ -270,7 +271,7 @@ export async function mandarPartesDevolucion(opId: string): Promise<void> { awai
 export async function ejecutarRecobrosDrive(opId: string, o: { horasLlave?: number } = {}): Promise<{ hechos: number; pendientes: number }> {
   const H = o.horasLlave ?? HORAS_LLAVE_DRIVE;
   // 0432 · La parte de una devolución es un reverso más (de la transferencia del cobro de SU devolución): aquí va como 'reverse', con su marca (parte).
-  const R = (await db().query<{ id: string; kind: "reverse" | "return"; parte: boolean; n: number; idem: string; horas: number; ultimo: string | null; pi: string | null; acct: string | null; biz: string | null; city: string | null }>(
+  const R = (await qAcceso<{ id: string; kind: "reverse" | "return"; parte: boolean; n: number; idem: string; horas: number; ultimo: string | null; pi: string | null; acct: string | null; biz: string | null; city: string | null }>({ sistema: "drive" }, 
     `select r.id::text, case when r.kind = 'refund_share' then 'reverse' else r.kind end as kind, r.kind = 'refund_share' as parte, r.amount_cents as n, r.idem_key as idem, extract(epoch from now() - r.created_at)::float8 / 3600 as horas,
             (select x.code from drive_recovery_results x where x.recovery_id = r.id order by x.id desc limit 1) as ultimo,
             case when r.kind = 'refund_share' then (select p.stripe_payment_intent from refunds k join payments p on p.id = k.payment_id where k.id = r.refund_id)

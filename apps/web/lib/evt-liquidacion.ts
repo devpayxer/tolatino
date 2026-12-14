@@ -44,7 +44,7 @@ const MOTIVO_HOLD: Record<string, Bi> = {
 
 /* 1) Cada fecha terminada con cobros de boletos tiene su liquidación (una por fecha; una fecha cancelada, solo con su cancelación hecha). */
 export async function crearLiquidaciones(): Promise<number> {
-  const r = await db().query(
+  const r = await qAcceso({ sistema: "liquidacion" }, 
     `insert into event_settlements (event_date_id)
      select d.id from event_dates d join events e on e.id = d.event_id
       where d.ends_at < now() and d.ends_at > now() - interval '180 days' and not exists (select 1 from event_settlements s where s.event_date_id = d.id)
@@ -316,7 +316,7 @@ async function alertaReversionVieja(r: { id: string; amt: number; biz: string; c
 /* 4) Ajustes sin liquidación siguiente: si el organizador debe algo de fechas ya pagadas y en evt_ajuste_dias no tuvo otra liquidación (ni
    tiene fechas por delante con cobros), se revierte de sus transferencias más recientes. */
 export async function revertirDeudas(): Promise<number> {
-  const L = (await db().query<{ biz: string }>(
+  const L = (await qAcceso<{ biz: string }>({ sistema: "liquidacion" }, 
     `select s.business_id as biz from event_settlements s where s.status in ('paid', 'reversed') and s.paid_at < now() - make_interval(days => ${cfgSql("evt_ajuste_dias")})
         and not exists (select 1 from event_settlements z where z.business_id = s.business_id and (z.status in ('pending', 'held', 'paying') or z.paid_at >= now() - make_interval(days => ${cfgSql("evt_ajuste_dias")})))
         and not exists (select 1 from event_dates d join events e on e.id = d.event_id where e.business_id = s.business_id and d.status = 'scheduled' and d.ends_at > now()
