@@ -11611,6 +11611,10 @@ const guardianes = {
     const m = readFileSync(M, "utf8");
     if (!/create unlogged table if not exists rate_counters \(/.test(m) || !/on conflict \(scope, key_hash, window_start\) do update set n = r\.n \+ excluded\.n\s+returning n/.test(m)) falla(G, M, 0, "rate_counters (unlogged) y tope_sumar: sumar y leer en UNA sentencia");
     if (!/huella\(`tope:\$\{k\}`\)/.test(sinComent(T))) falla(G, T, 0, "la clave de un tope es una huella, nunca el dato (dirección, teléfono, token)");
+    // 14 dic · Seguridad · S-15 · Las posiciones del repartidor: una llamada por segundo por token en el contador compartido, ANTES de leer el cuerpo.
+    { const RU = "apps/web/app/api/ruta/posicion/route.ts", r = existsSync(RU) ? cuerpoFn(sinComent(RU), "POST") : "";
+      const i = r.search(/if \(!\(await dentroDelTope\("ruta_pos", token, 1, 1\)\)\) return json\(/), j = r.indexOf("await leer(req)");
+      if (i < 0 || j < 0 || i > j) falla(G, RU, 0, "las posiciones: una por segundo por token en el contador compartido (dentroDelTope «ruta_pos», 1 en 1 s) antes de leer el cuerpo"); }
     for (const f of codigo) {
       if (!/^apps\/web\/(lib|app)\/.*\.tsx?$/.test(f) || f === T) continue;
       const t = sinComent(f);
@@ -29498,6 +29502,7 @@ const guardianes = {
       ["apps/web/lib/repartidor.ts", "select count(*)::int as n from operations o join delivery_drivers d on d.id = o.driver_id where d.id = $1::bigint", "cuenta las entregas activas de ESA fila antes de salir; la salida de abajo se acota a kind = 'fixed'"],
       ["apps/web/lib/admin-tx.ts", "select dd.display_name from delivery_drivers dd where dd.id = o.driver_id", "el nombre de quien lleva ESE pedido, sea fijo o independiente"],
       ["apps/web/lib/repartidor-admin.ts", "update operations o set driver_id = null, updated_at = now() from delivery_drivers d where d.id = o.driver_id and d.user_id = $1", "el baneo suelta lo que la persona tenía asignado en cualquier fuente; el negocio sale del pedido (returning o.business_id)"],
+      ["apps/web/lib/repartidor-ofertas.ts", "(select jsonb_build_object('quitado', d.user_id) from delivery_legs x join delivery_drivers d on d.id = x.driver_id", "Seguridad · S-18: la persona que llevaba ESE tramo (d.id = x.driver_id), valga para fijo o independiente"],
       ["apps/web/lib/repartidor-ofertas.ts", "select o.id::text, o.city_id as city, d.id::text as did, d.display_name as nombre", "el pedido que lleva esa persona (d.id = o.driver_id): la ciudad sale del pedido, valga para fijo o independiente"],
       ["apps/web/lib/repartidor.ts", "coalesce(sum(o.tip_cents), 0)::int as propinas", "Ganancias por día de los pedidos que llevó, en cualquier fuente; lo del independiente que paga To'Latino saldrá del libro (9w-2, 9w-8), no de aquí"],
       ["fn:ruta_activa", "join delivery_drivers d on d.id = o.driver_id", "la ruta en vivo es de quien lleva ESE pedido (d.id = t.driver_id), fijo o independiente; no lee el negocio del repartidor"],
@@ -37409,6 +37414,51 @@ const guardianes = {
       falla(G, AD, 0, "la lista del Super Admin: la fila dice el código bloqueado y el filtro y su conteo (Transacciones › ver, ciudades del rol) los juntan, sin leer el código");
     if (!/tag: f\.bloqueado \? E2\("CÓDIGO BLOQUEADO", "CODE LOCKED"\)/.test(sinComent(RV)) || !/\["codigo", `\$\{E2\("Código bloqueado", "Code locked"\)\}/.test(sinComent(RV)) || !/conteoCodigosBloqueados\(s\)/.test(sinComent(PG)))
       falla(G, RV, 0, "la lista del Super Admin: la etiqueta CÓDIGO BLOQUEADO y el filtro «Código bloqueado» con su conteo");
+  },
+
+  /* 14 dic · Seguridad · S-07 · Un repartidor fijo de un negocio sin alta de independiente no tiene documentos ni cobros de independiente: el servidor
+     lo decide (lib/repartidor-dinero.ts › soloFijo), no el menú. La pantalla no abre Documentos ni Cobros por dirección, las acciones de la cuenta de
+     pagos y de ver un documento lo vuelven a mirar, la cuenta de pagos no se abre en la base de Stripe y el 360° del Super Admin no muestra su saldo.
+     Al revés: alrevesFijoQuitado y pruebas/e2e/seg14fijo.cjs. */
+  fijoSinDineroIndep() {
+    const G = "fijoSinDineroIndep", D = "apps/web/lib/repartidor-dinero.ts", AC = "apps/web/app/repartidor/acciones.ts", PG = "apps/web/app/repartidor/page.tsx";
+    if (![D, AC, PG].every(existsSync)) return falla(G, D, 0, "faltan la pantalla, las acciones o el dinero del repartidor");
+    const d = sinComent(D), ac = sinComent(AC), pg = sinComent(PG);
+    const sf = cuerpoFn(d, "soloFijo");
+    if (!/d\.kind = 'fixed' and d\.status = 'active'/.test(sf) || !/not exists \(select 1 from driver_profiles p where p\.user_id = \$1::uuid and p\.indep_status <> 'none'\)/.test(sf))
+      falla(G, D, 0, "soloFijo: fijo en un equipo activo y sin alta de independiente (indep_status distinto de «none»)");
+    if (!/if \(await soloFijo\(userId\)\) return no\(/.test(cuerpoFn(d, "abrirCuentaRepartidor"))) falla(G, D, 0, "abrirCuentaRepartidor: un fijo sin alta no abre cuenta de pagos");
+    if (!/if \(await soloFijo\(userId\)\) return null;/.test(cuerpoFn(d, "saldoRepartidor"))) falla(G, D, 0, "saldoRepartidor: el 360° no muestra saldo ni cuenta de pagos de un fijo sin alta");
+    for (const fn of ["repCuentaPagos", "repDocumentoVer", "repCobrarAhora"]) if (!/if \(await soloFijo\(u\.id\)\) return \{ ok: false, msg: SOLO_INDEP \}/.test(cuerpoFn(ac, fn))) falla(G, AC, 0, `${fn}: el servidor lo niega a un fijo sin alta de independiente`);
+    if (!/if \(u && \(await soloFijo\(u\.id\)\)\) return null;/.test(cuerpoFn(ac, "repMovimientos"))) falla(G, AC, 0, "repMovimientos: el servidor lo niega a un fijo sin alta de independiente");
+    for (const fn of ["repAntecedentesAutorizo", "repAntecedentesEnlace"]) if (!/if \(await fijoSinAlta\(u\.id\)\) return \{ ok: false, msg: SOLO_INDEP \}/.test(cuerpoFn(ac, fn))) falla(G, AC, 0, `${fn}: la verificación solo con el alta empezada (fijoSinAlta)`);
+    if (!/not exists \(select 1 from driver_profiles p where p\.user_id = \$1::uuid\) as f/.test(cuerpoFn(d, "fijoSinAlta"))) falla(G, D, 0, "fijoSinAlta: fijo en un equipo activo y sin perfil de repartidor");
+    if (!/const VISTAS_INDEP = new Set\(\["docs", "cobros", "cobrar", "movs"\]\);/.test(pg) || !/const \[fijoSolo, sinAlta\] = equipos\.length > 0 \? await Promise\.all\(\[soloFijo\(u\.id\), fijoSinAlta\(u\.id\)\]\)/.test(pg)
+      || !/const c = fijoSolo && cPedida != null && VISTAS_INDEP\.has\(cPedida\) \? null : cPedida;/.test(pg) || pg.indexOf("const c = fijoSolo") > pg.indexOf("const dentro = c != null"))
+      falla(G, PG, 0, "la pantalla: un fijo sin alta no abre Documentos, Cobros, Cobrar ahora ni Movimientos por dirección (soloFijo, antes de decidir la vista)");
+    if (!/sinAlta \? Promise\.resolve\(null\) : misPapeles\(u\.id\)/.test(pg) || !/&& perfil && !sinAlta \? await miSaldo\(u\.id\)/.test(pg) || !/const cobroAhora = !fijoSolo &&/.test(pg) || !/const movs = !fijoSolo &&/.test(pg))
+      falla(G, PG, 0, "la pantalla: a un fijo sin alta no se le piden papeles, cuenta de pagos, Cobrar ahora ni movimientos");
+    const DOC = "apps/web/app/api/repartidor/documento/[id]/route.ts";
+    if (!existsSync(DOC) || !/if \(!p\.delEquipo && \(await soloFijo\(me\.id\)\)\) return no\(\);/.test(cuerpoFn(sinComent(DOC), "GET"))) falla(G, DOC, 0, "el documento: su dueño fijo sin alta recibe el mismo 404");
+  },
+
+  /* 14 dic · Seguridad · S-18 · Si el negocio o el equipo le quitan un tramo a un repartidor (reasignarTramo), en las rondas siguientes ese repartidor no lo
+     vuelve a recibir solo: «quitado» cuenta como «soltado». reasignarTramo deja a quien lo llevaba en el evento (detail.quitado) y la ÚLTIMA definición de
+     despacho_candidatos pregunta despacho_lo_dejo en sus tres ramas (fijo, cerca, ida). Al revés: alrevesFijoQuitado. */
+  quitadoComoSoltado() {
+    const G = "quitadoComoSoltado", OF = "apps/web/lib/repartidor-ofertas.ts", MIG = "packages/db/migrations";
+    if (!existsSync(OF)) return falla(G, OF, 0, "falta lib/repartidor-ofertas.ts");
+    if (!/tramo_mover\(\$1::bigint, 'searching', \$2::uuid, \$3, null, \$4,\s*\(select jsonb_build_object\('quitado', d\.user_id\) from delivery_legs x join delivery_drivers d on d\.id = x\.driver_id where x\.id = \$1::bigint\)\)/.test(cuerpoFn(sinComent(OF), "reasignarTramo")))
+      falla(G, OF, 0, "reasignarTramo: quien lo llevaba queda en el evento (detail.quitado)");
+    const ultima = (re) => { let f = null; for (const x of readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort()) if (re.test(leerDisco(`${MIG}/${x}`, "utf8"))) f = `${MIG}/${x}`; return f; };
+    const fc = ultima(/create or replace function despacho_candidatos\(/), fd = ultima(/create or replace function despacho_lo_dejo\(/);
+    if (!fd || !/e\.actor_role = 'driver' and e\.actor_id = p_user\)[\s\S]*e\.actor_role in \('business', 'admin'\) and e\.from_status in \('accepted', 'at_pickup'\) and e\.detail->>'quitado' = p_user::text/.test(leerDisco(fd, "utf8")))
+      falla(G, fd ?? MIG, 0, "despacho_lo_dejo: soltado por el repartidor o quitado por el negocio o el equipo");
+    if (!fc) return falla(G, MIG, 0, "falta despacho_candidatos");
+    const t = leerDisco(fc, "utf8"), cuerpo = t.slice(t.lastIndexOf("create or replace function despacho_candidatos("));
+    const def = cuerpo.slice(0, cuerpo.indexOf("$$;"));
+    if ((def.match(/not despacho_lo_dejo\(l\.id, (?:d|p)\.user_id\)/g) ?? []).length < 3 || /e\.actor_role = 'driver' and e\.to_status = 'searching'/.test(def))
+      falla(G, fc, 0, "despacho_candidatos: las tres ramas (fijo, cerca, ida) preguntan despacho_lo_dejo, no solo «lo soltó»");
   },
 };
 
