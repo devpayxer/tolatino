@@ -306,10 +306,7 @@ ORIGEN_NGINX=/etc/nginx; ORIGEN_ESTADO=/var/www/estado
 origen_https() {
   local b64 nuevo pub_llave n="$ORIGEN_NGINX" e="$ORIGEN_ESTADO"
   mkdir -p "$n" "$e" "${ORIGEN_LLAVE%/*}" || return 1
-  # Seguridad · S-13 · Y el mapa del filtro de origen sobre el par REAL de la conexión ($realip_remote_addr): los mismos rangos y la propia máquina.
-  { grep -E '^[0-9a-f:.]+/[0-9]+$' "$REPO/infra/comun/cloudflare-rangos.txt" | sed 's/^/set_real_ip_from /; s/$/;/' && echo "real_ip_header CF-Connecting-IP;" \
-    && printf 'geo $realip_remote_addr $tolatino_desde_cf {\n    default 0;\n    127.0.0.1/32 1;\n    ::1/128 1;\n' \
-    && grep -E '^[0-9a-f:.]+/[0-9]+$' "$REPO/infra/comun/cloudflare-rangos.txt" | sed 's/^/    /; s/$/ 1;/' && echo "}"; } \
+  { grep -E '^[0-9a-f:.]+/[0-9]+$' "$REPO/infra/comun/cloudflare-rangos.txt" | sed 's/^/set_real_ip_from /; s/$/;/' && echo "real_ip_header CF-Connecting-IP;"; } \
     > "$n/tolatino-cloudflare.conf.nuevo" && mv -f "$n/tolatino-cloudflare.conf.nuevo" "$n/tolatino-cloudflare.conf" || return 1
   if [ ! -s "$ORIGEN_LLAVE" ]; then
     ( umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$ORIGEN_LLAVE.nueva" 2>/dev/null && mv -f "$ORIGEN_LLAVE.nueva" "$ORIGEN_LLAVE" ) || return 1
@@ -345,30 +342,6 @@ install -d -m 0755 /var/www/mantenimiento
 install -m 0644 "$REPO/infra/comun/mantenimiento/index.html" /var/www/mantenimiento/index.html || aviso "nginx: no se pudo instalar la página de mantenimiento"
 origen_https || aviso "https: no se pudo preparar el origen cifrado (sigue solo el 80)"
 touch "$ORIGEN_NGINX/tolatino-ssl.conf" "$ORIGEN_NGINX/tolatino-cloudflare.conf" || true
-# Seguridad · S-13 · El filtro de origen (nginx-pruebas.conf: 444 a lo que no llega de Cloudflare). El sitio usa $tolatino_desde_cf, así que el mapa
-# existe SIEMPRE: cerrado (solo los rangos y la propia máquina) si está completo y nginx lo acepta; si no, abierto (default 1, como antes del filtro),
-# con aviso. Si con el abierto tampoco pasa «nginx -t», el problema es otro: vuelve el cerrado y sigue el camino de la última buena de abajo. Lo
-# aplicado queda en /estado/filtro-origen.txt. Nunca deja el sandbox sin el 80. Prueba: origen-https.test.sh; guardián vigiaPorOidc.
-filtro_origen() {
-  local f="$ORIGEN_NGINX/tolatino-cloudflare.conf" e="$ORIGEN_ESTADO/filtro-origen.txt" n
-  n=$(grep -cE '^    [0-9a-f:.]+/[0-9]+ 1;$' "$f" 2>/dev/null) || n=0
-  rm -f "$f.cerrado"
-  if grep -qx '    default 0;' "$f" 2>/dev/null && [ "$n" -gt 12 ]; then
-    if nginx -t >/dev/null 2>&1; then
-      echo "filtro de origen: CERRADO · solo Cloudflare ($((n - 2)) rangos de infra/comun/cloudflare-rangos.txt) y la propia máquina; lo demás 444 · commit $COMMIT · $(date -Is)" > "$e"; return 0
-    fi
-    cp -p "$f" "$f.cerrado"
-  fi
-  { grep -v -e '^geo ' -e '^    ' -e '^}$' "$f" 2>/dev/null; printf 'geo $realip_remote_addr $tolatino_desde_cf {\n    default 1;\n}\n'; } > "$f.nuevo" && mv -f "$f.nuevo" "$f"
-  if [ -f "$f.cerrado" ] && ! nginx -t >/dev/null 2>&1; then
-    mv -f "$f.cerrado" "$f"
-    echo "filtro de origen: CERRADO (nginx -t falla por otra cosa: sigue el camino de la última buena) · commit $COMMIT · $(date -Is)" > "$e"; return 0
-  fi
-  rm -f "$f.cerrado"
-  echo "filtro de origen: ABIERTO (los rangos no estaban completos o nginx no los aceptó) · commit $COMMIT · $(date -Is)" > "$e"
-  aviso "Seguridad · S-13: el filtro de origen quedó ABIERTO (ver /estado/filtro-origen.txt)"
-}
-filtro_origen || aviso "Seguridad · S-13: no se pudo preparar el filtro de origen"
 NGINX_SITIO=/etc/nginx/sites-available/tolatino-pruebas
 { install -m 0644 "$REPO/infra/pruebas/nginx-pruebas.conf" "$NGINX_SITIO" && ln -sf "$NGINX_SITIO" /etc/nginx/sites-enabled/tolatino-pruebas \
   && rm -f /etc/nginx/sites-enabled/estado /etc/nginx/sites-enabled/default; } || aviso "nginx: no se pudo instalar la configuración del commit $COMMIT"

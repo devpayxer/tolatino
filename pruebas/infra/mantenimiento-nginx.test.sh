@@ -18,9 +18,7 @@ trap parar EXIT
 mkdir -p "$T/mant" "$T/tmp"
 cp infra/comun/mantenimiento/index.html "$T/mant/index.html"
 # 3 dic · El certificado de origen y la IP real (los escribe deploy.sh; vacíos aquí: el 443 lo prueba origen-https.test.sh).
-: > "$T/ssl.conf"
-# Seguridad · S-13 · El sitio usa el mapa del filtro de origen; aquí abierto (esta prueba mira la página de mantenimiento, no el filtro).
-printf 'geo $realip_remote_addr $tolatino_desde_cf {\n    default 1;\n}\n' > "$T/cloudflare.conf"
+: > "$T/ssl.conf"; : > "$T/cloudflare.conf"
 # El sitio de verdad, con su puerto, la app y la carpeta de la página cambiados a los de la prueba.
 sed -e "s/listen 80 default_server;/listen 127.0.0.1:$PN;/" -e '/listen \[::\]:80 default_server;/d' -e "s#127.0.0.1:3000#127.0.0.1:$PA#g" \
     -e "s#include /etc/nginx/tolatino-ssl.conf;#include $T/ssl.conf;#" -e "s#include /etc/nginx/tolatino-cloudflare.conf;#include $T/cloudflare.conf;#" \

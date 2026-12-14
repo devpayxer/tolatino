@@ -67,10 +67,8 @@ esquema ni leer datos delicados de otra persona.
 |---|---|---|
 | Documentos y antecedentes del repartidor | `driver_documents` (+ vista `driver_documents_now`), `driver_background_checks`, `driver_background_consents`, `driver_background_events` | tanda 1 (0391) |
 | Niños, salud, consejería, destinatario y dirección de casa (cifrado) | `op_private` | tanda 1 (0391) |
-| Mensajes entre vecinos (las dos personas de la conversación) | `dm_threads`, `dm_messages` | tanda 2, primera parte (0455, Seguridad · S-02) |
-| Seguro médico de la persona | `user_insurances` | tanda 2, primera parte (0455, Seguridad · S-02) |
-| Mensajes | `chat_threads`, `chat_messages`, `delivery_messages`, `support_messages`, `compa_messages`, `admin_messages`, `phone_messages` | tanda 2 |
-| Datos de pago y cuentas | `payment_methods`, `payments`, `stripe_accounts`, `driver_stripe_accounts`, `member_payout_accounts` | tanda 2 (después de E2: lo escribe `lib/pagos/*`) |
+| Mensajes | `dm_threads`, `dm_messages`, `chat_threads`, `chat_messages`, `delivery_messages`, `support_messages`, `compa_messages`, `admin_messages`, `phone_messages` | tanda 2 |
+| Datos de pago y cuentas | `payment_methods`, `payments`, `stripe_accounts`, `driver_stripe_accounts`, `member_payout_accounts`, `user_insurances` | tanda 2 (después de E2: lo escribe `lib/pagos/*`) |
 
 `driver_background_disclosures` no lleva RLS: es el texto público del aviso FCRA por versión, sin datos de nadie.
 La lista viva (con el motivo de cada tabla que espera) está en `packages/db/rls.json`; el guardián `rlsTablasDelicadas`
