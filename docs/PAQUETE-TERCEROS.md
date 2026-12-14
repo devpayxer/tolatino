@@ -552,7 +552,7 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 3. Target branches › Add target › Include by pattern: `main`, `pruebas` y `produccion` (una a una).
 4. Marca «Restrict deletions» y «Block force pushes». Nada más (la herramienta de subida empuja sin forzar).
 5. Toca «Create». Claude comprueba después que la regla existe y que cubre las tres ramas. — **✓ hecho (14 dic):** activa en las tres, sin excepciones (comprobado por la API).
-6. Settings › Collaborators and teams: deja con permiso de escritura solo a quien de verdad empuja (hoy, tu cuenta y la app de Claude). Esta lista la sesión no la puede leer; dile a Claude qué quedó.
+6. Settings › Collaborators and teams: deja con permiso de escritura solo a quien de verdad empuja (hoy, tu cuenta y la app de Claude). Esta lista la sesión no la puede leer; dile a Claude qué quedó. — **✓ hecho (14 dic):** 0 colaboradores, solo la cuenta del fundador.
 
 ---
 
