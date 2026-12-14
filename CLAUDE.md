@@ -49,12 +49,14 @@ todo (salvo El Patio).
    comparación, la pieza no se da por hecha.
 5. **Seguro y rápido siempre.** Revisión de seguridad en todo lo que toque cuenta,
    dinero, permisos o datos personales; presupuesto de velocidad por pantalla y
-   consulta; el servidor decide, el cliente solo muestra.
+   consulta; el servidor decide, el cliente solo muestra. El repositorio es público: ningún hueco de seguridad
+   abierto se escribe en él; va al documento privado del fundador y se arregla antes de abrir (CE).
 6. **Guardianes.** Toda clase de problema **sensible** cazada (dinero, permisos, datos
    personales, migraciones, seguridad, despliegue, CI) deja un guardián automático
    (`guardianes/`) con su «al revés»; lo demás sube con su prueba normal (BH). **«Cazada» es un fallo real que
-   se vio, no una función nueva (CD-2):** una función nueva no trae guardián ni «al revés» propios. Un «listo»
-   sin pasar los guardianes que existen no es listo; ninguno se afloja ni se quita.
+   se vio, no una función nueva (CD-2):** una función nueva no trae guardián ni «al revés» propios, **salvo las de dinero,
+   permisos y datos personales, que nacen con los suyos (CE)**. Un «listo» sin pasar los guardianes que existen no es listo;
+   ninguno se afloja, se quita ni se borra (CE).
    **Antes de abrir se construye lo que el fundador pide (CD-1: no se congela el alcance)**; cada pieza nueva
    lleva en su plan el costo estimado (días y % de los tokens de la semana); lo menor va a `docs/DESPUES-DE-ABRIR.md`.
 7. **Todo sale del sistema de diseño.** Nunca se inventa UI; si falta una pieza, se
@@ -80,17 +82,20 @@ todo (salvo El Patio).
     Fable primero arma el plan profesional (qué hay que construir, cómo, en qué pasos y con qué estructura) y reparte cada tarea al modelo y al
     esfuerzo que alcanzan para hacerla bien; Fable ejecuta solo lo que de verdad lo necesita. Tabla de reparto:
     - **Haiku:** lo mecánico (buscar, leer registros, renombrar, actualizar listas y documentos siguiendo un formato).
-    - **Sonnet:** pantallas, funciones y pruebas que siguen un patrón que ya existe en el repo.
+    - **Sonnet (el modelo por defecto, CE):** pantallas, funciones y pruebas que siguen un patrón que ya existe en el repo.
     - **Opus:** RLS, pagos y dinero, migraciones, seguridad, concurrencia, y cualquier fallo que ya falló una vez con Sonnet.
     - **Fable:** el plan, la arquitectura, decidir entre reglas que chocan, la revisión final de lo delegado, y lo que falló con Opus.
-    Cómo se delega: cada encargo lleva escrito qué se pide, qué archivos toca (y cuáles no), y cómo se comprueba que está hecho. Lo que vuelve
+    Cómo se delega: cada encargo lleva escrito qué se pide, qué archivos toca (y cuáles no), su tope de pasos (al llegar, para y avisa) y cómo se comprueba que está hecho; el revisor lee
+    solo el cambio y su trozo del plan (CE). Lo que vuelve
     **no se da por bueno**: Fable lo revisa y corre él mismo guardianes, tipos y pruebas antes de subirlo (regla 10). Lo sensible (dinero,
-    permisos, datos personales, migraciones) lo revisa un modelo distinto del que lo escribió, **en una sola ronda (CD-3)**; pantallas y textos no
+    permisos, datos personales, migraciones) lo revisa un modelo distinto del que lo escribió, **en una sola ronda (CD-3)**, y en lo sensible revisa antes el plan de una página (CE); pantallas y textos no
     llevan revisión de otro modelo (su prueba y su captura bastan) y Fable no revisa por rutina. Si un modelo falla dos veces en una tarea, se
     sube un nivel en vez de insistir. Lo que cuesta más explicar que hacer (una edición de dos líneas) lo hace quien orquesta. Un solo dueño a
     la vez del servidor local y de cada archivo. En cada reporte al fundador se dice qué hizo cada modelo.
 15. **Velocidad y tokens (CD, 14 dic).** Una sesión por bloque; al arrancar, el estado sale solo (no de memoria). Encargos chicos (≤ 40 líneas,
-    una pieza), que corren tipos, sus pruebas y guardianes **una vez al final** y no esperan en bucles. Lo mecánico lo hace un script. El proceso
+    una pieza), que corren tipos, sus pruebas y guardianes **una vez al final** y no esperan en bucles ni más de 5 min (la memoria de un ayudante dura 5 min: lo largo lo corren el comando de
+    integrar, el CI o la nocturna); las pruebas muestran solo lo que falla; máximo 3 ayudantes a la vez, cada uno con solo sus herramientas
+    (CE). Lo mecánico lo hace un script. El proceso
     está congelado: no se construye más herramienta de proceso ni se propone un cambio sin medir con `scripts/medir/proceso.py` y sin leer
     `docs/VELOCIDAD.md` (diagnóstico del 14 dic, línea base y lo ya hecho o descartado).
 
@@ -102,8 +107,9 @@ condiciones» al fundador → confirmación completa + OK → `produccion` avanz
 **En el sandbox (`main` + `pruebas`)**
 - Los bloques se encadenan sin esperar OK, pero **cada bloque se cierra con el fundador (CD-4):** al servirse, recibe hasta 5 cosas para mirar,
   cada una con su captura y «qué mirar»; da el OK o pide el ajuste. Nada se acumula para «el final».
-- **En cada subida corren tipos, guardianes y las pruebas de lo tocado; «al revés» y la batería completa, de noche y cuando cambia un guardián
-  (CD-2).**
+- **En cada subida corren tipos, guardianes, las pruebas de lo tocado y las 30–40 de los caminos clave; la batería completa, «al revés» y los
+  9 dispositivos, una vez cada noche (y el «al revés» de un guardián, cuando cambia); antes de producción, todo dos veces (CD-2, CE). Nada pasa a
+  la noche mientras la nocturna no esté en verde (CE).**
 - No se para hasta terminar todo. Una decisión pendiente no detiene el trabajo: se elige lo más seguro y reversible, se construye y se anota en
   REVISION; lo de terceros (Stripe, SMS, correo) se deja listo y probado contra simuladores. Sin resúmenes a mitad de camino: una línea de
   avance y al siguiente bloque (AB).
@@ -146,7 +152,7 @@ condiciones» al fundador → confirmación completa + OK → `produccion` avanz
 **Lo que no se vuelve atrás (AM)**
 - La estructura del CI la guardan guardianes: confirmación de un push en ~20 min (punta a punta en 12 partes por `pruebas/reparto.json`, «al
   revés» en 12 partes con árbol idéntico, verificación en paralelo con un solo build, que se reusa si sus entradas no cambiaron: BF). Quitar o aflojar uno es decisión del fundador (lista en
-  DECISIONES, AM).
+  DECISIONES, AM). CE ya decidió qué corre en cada subida; se aplica en el paso 4 de VELOCIDAD, con la nocturna en verde.
 - Un push de solo documentos de trabajo corre solo la señal rápida. Las dirigidas van siempre en partes. Una roja local se repite sobre base nueva.
 - Un cambio del CI se ve correr entero en la rama antes de `main` y va solo. Lo que toca el despliegue sube primero a `main` y después a `pruebas`.
 - Si la confirmación pasa de 25 min o `main` queda rojo por el propio CI, eso se arregla antes que nada.

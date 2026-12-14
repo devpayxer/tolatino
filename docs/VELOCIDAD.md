@@ -91,16 +91,6 @@ Rige desde hoy (CLAUDE.md reglas 6, 14 y 15 y «Flujo»; DECISIONES CD). Las cua
 - **El proceso se congela.** Fuera de las tareas de abajo no se construyen más herramientas de proceso; un cambio de proceso solo sale de
   una medición con `scripts/medir/proceso.py`, comparada con la línea base.
 
-**Tareas del proceso nuevo (primer bloque al retomar, antes que nada; estado aquí)**
-- [x] Plugins ajenos apagados en `.claude/settings.json` (14 dic). Comprobar en la sesión siguiente que ya no salen en la lista de skills
-  y medir el contexto de arranque de un encargo (era 74k).
-- [ ] Estado al arrancar: el gancho de inicio imprime qué está servido, qué falta subir, qué corre en el CI y los worktrees vivos (≤ 20 líneas).
-- [ ] Integrar un encargo con un comando (worktree, merge, guardián nuevo, reparto, tipos, guardianes, pruebas de lo tocado), sin manos.
-- [ ] `guardianes/run.mjs` engancha solo cada `guardianes/fragmentos/*.mjs` y el reparto asigna solo cada prueba nueva: sin parches de
-  `run.mjs` ni conflictos en archivos de un solo dueño.
-- [ ] Archivos de trabajo cortos: lo cerrado y la historia de REVISION, LAUNCH y PROGRESS pasan a `docs/archivo/` (nada se borra; antes, mirar
-  qué guardianes leen esos archivos); queda lo abierto y «Ahora» de PROGRESS ≤ 40 líneas.
-
 **Decidido por el fundador el 14 dic (CD)**
 1. **CD-1 · No se congela el alcance** de la apertura: se sigue construyendo lo que el fundador pide antes de abrir. Cada pieza nueva lleva en
    su plan el costo estimado (días y % de los tokens de la semana), para que decida con el dato.
@@ -114,12 +104,71 @@ Rige desde hoy (CLAUDE.md reglas 6, 14 y 15 y «Flujo»; DECISIONES CD). Las cua
    otro encargo que relee todo) y porque la lista del final ya tenía 1.569 entradas que nadie puede recorrer. Se puede volver a la lista al
    final cuando el fundador lo diga.
 
-**Tareas que salen de CD (después de las del proceso nuevo)**
-- [ ] CI: «al revés» sale de la corrida de cada subida (queda la de un guardián cambiado) y corre de noche entera; `subir.mjs` deja de sumar
-  «al revés» a lo tocado salvo si cambió su guardián. Cambio del CI: va solo, con su corrida entera en la rama, y ajusta los guardianes del
-  CI que exigían «al revés» en cada corrida (aflojarlos lo autorizó CD-2). Opus lo escribe, Sonnet lo revisa.
-- [ ] REVISION: de las 1.569 entradas, sacar con un script lo que de verdad espera la mirada del fundador (≤ 20, con captura) y archivar el resto.
-- [ ] La nocturna en verde de verdad (roja 17 de 21): si no, nadie la mira y CD-2 queda sin red.
+**Decidido por el fundador el 14 dic, noche (CE): la lista final, con la revisión de Fable**
+
+Fable revisó el documento de los 25 pasos, sin leer el repositorio; lo comprobé contra la medida de la tarde. Respuestas del fundador, de a una:
+1. **Alcance: «Seguir igual».** Se abre cuando esté todo; CD-1 sigue. No se adoptan ni la puerta de alcance ni la apertura mínima de Fable.
+2. **Guardianes: «No borrar ninguno».**
+   - En cada subida corren los guardianes de lo tocado, cuando vivan en fragmentos con sus archivos; hasta entonces, todos (~1 min).
+   - De noche y antes de producción corren todos.
+   - Las funciones de dinero, permisos y datos personales nacen con su guardián y su «al revés»; lo demás lo recibe tras un fallo real.
+     Esto ajusta CD-2.
+3. **Pruebas: «Sí» a los caminos clave.**
+   - En cada subida: tipos, guardianes, las pruebas de lo tocado y las 30–40 de los caminos clave (registro, búsqueda, pedido, pago,
+     reembolso, el negocio recibe, el repartidor entrega, escaneo de entrada, el admin aprueba).
+   - Una vez cada noche: la batería completa, «al revés» y los 9 dispositivos.
+   - Antes de producción, todo dos veces, como siempre.
+4. **Primero, la nocturna en verde.** Lo vio Fable: mientras salga roja, mandar algo a la noche es borrarlo.
+5. **Los pendientes de seguridad salen del repositorio público.** También lo vio Fable: unos 25 pendientes abiertos de LAUNCH hablan de
+   seguridad o permisos.
+   - Pasan a un documento privado del fundador, y todos se arreglan antes de abrir.
+   - Desde ahora, ningún hueco abierto se escribe en un archivo público.
+6. **Lo que se toma de Fable sin chocar con ninguna regla:**
+   - Sonnet por defecto. Opus fue el 72 % del consumo de los encargos y, según el título, cerca de la mitad no era trabajo sensible.
+   - Arranque liviano: cada ayudante carga solo sus herramientas y un CLAUDE.md corto. La meta se fija después de medir.
+   - Cada encargo tiene un tope de pasos: al llegar, para y avisa.
+   - Cada encargo trae su lista de archivos.
+   - El revisor lee solo el cambio y su trozo del plan.
+   - En lo sensible, otro modelo revisa el plan de una página antes de construir.
+   - Las pruebas muestran solo lo que falla (≤ 30 líneas).
+   - Una espera que termina sola, nunca un bucle.
+   - Ningún ayudante espera más de 5 min, porque su memoria dura 5 min.
+   - Máximo 3 ayudantes a la vez.
+   - ESTADO.md de ≤ 100 líneas.
+   - Medición automática al cerrar cada bloque.
+7. **Lo que no se hace ahora, con su dato:**
+   - Cambiar `subir.mjs` por lo estándar de GitHub. Subir es menos del 1 % del consumo; la herramienta queda congelada y se revisa después de
+     partir las pruebas.
+   - Una base inicial en lugar de las 356 migraciones. Antes hay que medir cuánto tarda crear una base de prueba.
+   - Borrar pruebas inestables. Sigue la regla: se arreglan, y quitar una es decisión del fundador.
+   - Se descarta la selección de pruebas por pantalla (7b59dce5): en el caso medido no sumó ninguna prueba.
+- Ahorro estimado: 40–60 % menos consumo por el mismo trabajo, sumando la medida de la tarde, Sonnet por defecto y el arranque liviano. Se
+  comprueba con la medición de cada bloque.
+
+**Tareas en orden (CE; el estado se marca aquí)**
+- [x] Plugins ajenos apagados en `.claude/settings.json` (14 dic). Falta comprobar en la sesión siguiente que ya no salen y medir el arranque,
+  que hoy es de 74k.
+- [ ] 1. **Nocturna en verde.** Integrar las pruebas firmes (9ce3dbfc: 24 e2e y su guardián) y arreglar las rojas que queden. Lo hace Sonnet;
+  si falla dos veces, Opus.
+- [ ] 1b. **Seguridad fuera de lo público.** Los pendientes de seguridad abiertos pasan al documento privado; antes se mira qué guardianes leen
+  LAUNCH. Lo hace Opus.
+- [ ] 2. **Arranque y memoria.**
+  - Medir el arranque y bajarlo.
+  - ESTADO.md (≤ 100 líneas) sale solo al arrancar: qué está servido, qué falta subir, qué corre en el CI y qué worktrees siguen vivos.
+  - Lo cerrado de REVISION, LAUNCH y PROGRESS pasa a `docs/archivo/`. Nada se borra.
+  - La medición se hace sola al cerrar cada bloque.
+- [ ] 3. **Integrar con un comando.**
+  - Un solo comando hace todo: worktree, merge, guardián nuevo, reparto, tipos, y guardianes y pruebas de lo tocado.
+  - `run.mjs` engancha solo los `guardianes/fragmentos/*.mjs`, y el reparto asigna solo cada prueba nueva.
+  - Las pruebas muestran solo lo que falla, y la espera termina sola.
+- [ ] 4. **CI.** Va solo y después del paso 1.
+  - En cada subida: lo tocado y los caminos clave.
+  - Una vez cada noche: la batería completa, «al revés» y los dispositivos.
+  - Se ajustan los guardianes del CI que exigían todo en cada corrida; lo autorizan CD-2 y CE.
+  - Lo escribe Opus y lo revisa Sonnet.
+- [ ] 5. **Tres listas de pendientes:** «bloquea abrir», «antes de encender X» y «después de abrir», con su cuenta cada semana. De REVISION
+  quedan como máximo 20 que de verdad esperan al fundador; el resto va al archivo. Lo hace Haiku con un script.
+- [ ] 6. **Retomar lo pausado** (PROGRESS, «14 dic · PAUSA»).
 
 ## Hecho (vigente)
 
