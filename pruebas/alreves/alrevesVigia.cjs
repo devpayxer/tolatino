@@ -6,7 +6,7 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'vigiaPorOidc';
 const NG = 'infra/pruebas/nginx-pruebas.conf', DE = 'infra/pruebas/deploy.sh', DC = 'infra/pruebas/docker-compose.yml', PUB = 'infra/pruebas/access-publicas.json';
-const O = 'apps/web/lib/tiendas/oidc.ts', T = 'apps/web/lib/tiendas/tuberia.ts', MG = 'packages/db/migrations/0455_vigia_oidc.sql';
+const O = 'apps/web/lib/tiendas/oidc.ts', T = 'apps/web/lib/tiendas/tuberia.ts', MG = 'packages/db/migrations/0465_vigia_oidc.sql';
 const WE = '.github/workflows/estado-sandbox.yml', WA = '.github/workflows/ayuda-ediciones.yml';
 const RE = 'apps/web/app/api/vigia/estado/route.ts', RA = 'apps/web/app/api/vigia/ayuda/route.ts';
 let bien = 0, total = 0;

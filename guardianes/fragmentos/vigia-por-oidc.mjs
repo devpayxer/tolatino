@@ -8,7 +8,7 @@
 const G = "vigiaPorOidc";
 export const NOMBRE = G;
 const NG = "infra/pruebas/nginx-pruebas.conf", DE = "infra/pruebas/deploy.sh", DC = "infra/pruebas/docker-compose.yml", PUB = "infra/pruebas/access-publicas.json";
-const O = "apps/web/lib/tiendas/oidc.ts", T = "apps/web/lib/tiendas/tuberia.ts", MG = "packages/db/migrations/0455_vigia_oidc.sql", WF = ".github/workflows";
+const O = "apps/web/lib/tiendas/oidc.ts", T = "apps/web/lib/tiendas/tuberia.ts", MG = "packages/db/migrations/0465_vigia_oidc.sql", WF = ".github/workflows";
 const RV = "apps/web/app/api/vigia";
 const sinAlmohadilla = (t) => t.split("\n").filter((l) => !/^\s*#/.test(l)).map((l) => l.replace(/\s#\s.*$/, "")).join("\n");
 // El cuerpo de una función de primer nivel: desde «function NOMBRE(» hasta la primera llave de cierre en la columna 0.
