@@ -42,7 +42,7 @@ const casos = [
   // el panel muestra «Entregado» propio con el repartidor
   [PM, 'const propio = x.modo !== "delivery" || (D === "camino" && !x.reparto?.rep);', 'const propio = true;'],
   // la base deja cerrar con la prueba del panel
-  [require('../lib/ultima-fn.cjs').archivoUltimaFn('operations_prueba'), "p.kind in ('foto', 'codigo') and p.driver_id = new.driver_id", "p.kind in ('foto', 'codigo', 'negocio')"], // la operations_prueba vigente (13 dic, 0443)
+  [require('../lib/ultima-fn.cjs').archivoUltimaFn('operations_prueba'), "old.status is distinct from 'done'\n     and not exists (select 1 from delivery_proofs p where p.operation_id = new.id and p.kind in ('foto', 'codigo') and p.driver_id = new.driver_id)", "old.status is distinct from 'done'\n     and not exists (select 1 from delivery_proofs p where p.operation_id = new.id and p.kind in ('foto', 'codigo', 'negocio'))"], // la operations_prueba vigente (14 dic, 0463): el «if» del mercado
   // la ruta en vivo no vale para el mercado
   [MIG, "and o.kind in ('order', 'market_order') and coalesce(o.mode, 'pickup') = 'delivery' and o.status = 'confirmed' and coalesce(o.stage, '') <> 'delivered'", "and o.kind = 'order' and coalesce(o.mode, 'pickup') = 'delivery' and o.status = 'confirmed' and coalesce(o.stage, '') <> 'delivered'"],
   // la ruta del mercado no se cierra al entregar

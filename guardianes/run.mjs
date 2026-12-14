@@ -21310,7 +21310,7 @@ const guardianes = {
     }
     if (existsSync(P) && !/const propio = x\.modo !== "delivery" \|\| \(D === "camino" && !x\.reparto\?\.rep\);/.test(sinComent(P))) falla(G, P, 0, "el panel del mercado no muestra «Entregado» propio mientras el repartidor lo tiene");
     const pr = ultimaFn("operations_prueba");
-    if (!/new\.kind = 'market_order' and coalesce\(new\.mode, 'pickup'\) = 'delivery' and new\.driver_id is not null and new\.status = 'done'/.test(pr) || !/p\.kind in \('foto', 'codigo'\) and p\.driver_id = new\.driver_id/.test(pr))
+    if (!/new\.kind = 'market_order' and coalesce\(new\.mode, 'pickup'\) = 'delivery' and new\.driver_id is not null and new\.status = 'done'[^\n]*\n\s*and not exists \(select 1 from delivery_proofs p where p\.operation_id = new\.id and p\.kind in \('foto', 'codigo'\) and p\.driver_id = new\.driver_id\)/.test(pr))
       falla(G, "packages/db/migrations", 0, "la base no deja cerrar un envío del mercado con repartidor sin la prueba de ESE repartidor (operations_prueba)");
     if (!/o\.kind in \('order', 'market_order'\)/.test(ultimaFn("ruta_activa"))) falla(G, "packages/db/migrations", 0, "la ruta en vivo vale para el envío del mercado (ruta_activa)");
     if (!/new\.kind in \('order', 'market_order'\)/.test(ultimaFn("operations_codigos"))) falla(G, "packages/db/migrations", 0, "el envío del mercado recibe sus códigos al aceptarse (operations_codigos)");

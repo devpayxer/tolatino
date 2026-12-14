@@ -68,7 +68,7 @@ const casos = [
   [MIG, "(tg_op = 'INSERT' or new.driver_id is distinct from old.driver_id or new.alcohol is distinct from old.alcohol)", "(tg_op = 'INSERT')", 'reasignar sin comprobar la RAMP', 'se revisa al asignar, al REASIGNAR'],
   [MIG, "  return case when uid is not null and repartidor_puede_alcohol(uid, p_business) then 'repartidor' end;", "  return case when uid is not null then 'repartidor' end;", 'alcohol_quien_lleva_op sin la RAMP del asignado', 'alcohol_quien_lleva_op: con repartidor asignado'],
   // La vuelta sin ID abre una puerta más ancha en la prueba de entrega (cualquier pedido con alcohol se cierra sin foto ni código).
-  [MIG, "  if new.alcohol and new.status_detail is not distinct from 'devuelto' and coalesce(new.stage, '') not in ('delivered', 'picked_up') then\n", '  if new.alcohol then\n', 'saltar la prueba de entrega con alcohol', 'operations_prueba: solo la vuelta sin ID'],
+  [require('../lib/ultima-fn.cjs').archivoUltimaFn('operations_prueba'), "  if new.alcohol and new.status_detail is not distinct from 'devuelto' and coalesce(new.stage, '') not in ('delivered', 'picked_up') then\n", '  if new.alcohol then\n', 'saltar la prueba de entrega con alcohol', 'operations_prueba: solo la vuelta sin ID'],
   // Quitar el disparador después de crearlo.
   [MIG, 'alter table operations validate constraint operations_alcohol_en_mano;\n', 'alter table operations validate constraint operations_alcohol_en_mano;\ndrop trigger if exists operations_alcohol_entregado on operations;\n', 'quitar el disparador de la entrega', 'quita o apaga el disparador operations_alcohol_entregado'],
   // Dejar en la puerta (base y lo que ve el repartidor).
