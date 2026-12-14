@@ -4,6 +4,7 @@ import { mismoOrigen, yo } from "@/lib/cuenta";
 import { db } from "@/lib/db";
 import { pasarela } from "@/lib/pagos/pasarela";
 import { stripe } from "@/lib/pagos/stripe";
+import { qAcceso } from "@/lib/acceso-db";
 
 /* Guardar una tarjeta para la próxima (PaymentMethod): solo la referencia de Stripe, la marca, los últimos 4 y el
    vencimiento. El número completo nunca llega a To'Latino: lo toma Stripe (o, en el sandbox, se queda en el navegador). */
@@ -17,7 +18,7 @@ export async function guardarTarjeta(pm: string, vence: string): Promise<{ ok: t
   if (!u) return no("Entra para guardar tu tarjeta.", "Sign in to save your card.");
   // 8i · Una cuenta de revisión no guarda tarjetas (la base tampoco lo deja).
   if (await (await import("@/lib/tiendas/revision")).esCuentaRevision(u.id)) return no("Esta es una cuenta de revisión: no guarda tarjetas ni paga con tarjeta.", "This is a review account: it does not save cards or pay by card.");
-  const n = (await db().query<{ n: number }>(`select count(*)::int as n from payment_methods where user_id = $1 and status = 'active'`, [u.id])).rows[0]!.n;
+  const n = (await qAcceso<{ n: number }>({ usuario: u.id }, `select count(*)::int as n from payment_methods where user_id = $1 and status = 'active'`, [u.id])).rows[0]!.n;
   if (n >= 10) return no("Tienes 10 tarjetas guardadas. Quita una en Mi cuenta.", "You have 10 saved cards. Remove one in My account.");
   let t: { pm: string; marca: string; l4: string; vence: string; sim: boolean; huella: string | null };
   // 9 dic (modo por cuenta) · El modo es el de la tarjeta que llega: la hoja de un negocio con cuenta simulada manda pm_sim_ aunque haya clave de Stripe
@@ -35,10 +36,10 @@ export async function guardarTarjeta(pm: string, vence: string): Promise<{ ok: t
       t = { pm: x.id, marca: x.card.brand, l4: x.card.last4, vence: `${String(x.card.exp_month).padStart(2, "0")}/${String(x.card.exp_year).slice(-2)}`, sim: false, huella: x.card.fingerprint ?? null };
     } catch { return no("Stripe no pudo guardar la tarjeta. Úsala sin guardar o prueba otra.", "Stripe could not save the card. Use it without saving or try another."); }
   } else return no("El pago con tarjeta no está disponible.", "Card payment is not available.");
-  const ya = (await db().query<{ pm: string }>(`select stripe_pm_id as pm from payment_methods where user_id = $1 and status = 'active' and brand = $2 and last4 = $3 and exp = $4`, [u.id, t.marca, t.l4, t.vence])).rows[0];
+  const ya = (await qAcceso<{ pm: string }>({ usuario: u.id }, `select stripe_pm_id as pm from payment_methods where user_id = $1 and status = 'active' and brand = $2 and last4 = $3 and exp = $4`, [u.id, t.marca, t.l4, t.vence])).rows[0];
   if (ya) return { ok: true, tarjeta: { pm: ya.pm, marca: t.marca, ultimos4: t.l4, vence: t.vence, def: n === 0 } };
   // 9k · La huella de la tarjeta (card.fingerprint): la misma tarjeta en otra cuenta da la misma (máximo por persona y la señal de Confianza).
-  await db().query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated, card_fingerprint) values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+  await qAcceso({ usuario: u.id }, `insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated, card_fingerprint) values ($1, $2, $3, $4, $5, $6, $7, $8)`,
     [u.id, t.pm, t.marca, t.l4, t.vence, n === 0, t.sim, t.huella && /^[A-Za-z0-9_]{6,64}$/.test(t.huella) ? t.huella : null]);
   return { ok: true, tarjeta: { pm: t.pm, marca: t.marca, ultimos4: t.l4, vence: t.vence, def: n === 0 } };
 }
@@ -50,13 +51,13 @@ export async function quitarTarjeta(pm: string): Promise<{ ok: true } | { ok: fa
   const u = await yo();
   if (!u) return no("Entra para ver tus tarjetas.", "Sign in to see your cards.");
   if (!/^pm_[A-Za-z0-9_]{3,200}$/.test(String(pm ?? ""))) return no("Esa tarjeta no existe.", "That card does not exist.");
-  const t = (await db().query<{ id: string; sim: boolean }>(`select id::text, simulated as sim from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [u.id, pm])).rows[0];
+  const t = (await qAcceso<{ id: string; sim: boolean }>({ usuario: u.id }, `select id::text, simulated as sim from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [u.id, pm])).rows[0];
   if (!t) return no("Esa tarjeta no existe.", "That card does not exist.");
   const pro = (await db().query<{ n: string }>(`select b.name as n from subscriptions s join businesses b on b.id = s.business_id where s.card_pm = $1 and s.status in ('trial', 'active', 'canceling', 'past_due') limit 1`, [pm])).rows[0];
   if (pro) return no(`Esta tarjeta paga Pro de ${pro.n}. Cambia primero la tarjeta del plan en el panel.`, `This card pays ${pro.n} Pro. Change the plan's card in the dashboard first.`);
   if (!t.sim && pasarela.modoDe(pm) === "stripe") { try { await stripe("POST", `/v1/payment_methods/${pm}/detach`, {}); } catch { /* ya desligada: se quita igual de la lista */ } }
-  await db().query(`update payment_methods set status = 'removed', is_default = false where id = $1::bigint and status = 'active'`, [t.id]);
-  await db().query(`update payment_methods set is_default = true where id = (select id from payment_methods where user_id = $1 and status = 'active' order by id desc limit 1)
+  await qAcceso({ usuario: u.id }, `update payment_methods set status = 'removed', is_default = false where id = $1::bigint and status = 'active'`, [t.id]);
+  await qAcceso({ usuario: u.id }, `update payment_methods set is_default = true where id = (select id from payment_methods where user_id = $1 and status = 'active' order by id desc limit 1)
                      and not exists (select 1 from payment_methods where user_id = $1 and status = 'active' and is_default)`, [u.id]);
   return { ok: true };
 }

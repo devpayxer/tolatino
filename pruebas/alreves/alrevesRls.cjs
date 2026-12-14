@@ -7,6 +7,9 @@
 // Seguridad · S-02 (tanda 2, 0455): el seguro médico (user_insurances) y los mensajes entre vecinos (dm_threads, dm_messages): sin declarar, nada;
 // cada persona lo suyo y las dos personas de la conversación; otra persona ni ve ni escribe; un mensaje solo a su propio nombre; el equipo y el sistema
 // todo; dm_leido y dm_iniciadas exigen a la persona (lo suyo); datos_vaciar_derivados, datos_purga_pendiente y caso_partes, solo al equipo o al sistema.
+// Seguridad · S-02 (tanda 2, 0466): las tarjetas (payment_methods) y la cuenta de pagos del repartidor (driver_stripe_accounts), solo su dueña; la cuenta
+// de cobro de una silla (member_payout_accounts), la persona de la silla, y su negocio solo la lee; el equipo y el sistema todo; tarjeta_resumen,
+// tarjeta_viva y silla_cuenta_cobro responden solo lo suyo; driver_cobro_ahora exige a la persona y tarjetas_en_varias_cuentas al equipo o al sistema.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync, spawnSync } = require('child_process');
 const R = ENT.RAIZ;
@@ -15,8 +18,26 @@ const J = 'packages/db/rls.json', M1 = 'packages/db/migrations/0391_rls_tablas_d
   MV = 'apps/web/lib/mensajes-vecinos.ts', MS = 'apps/web/lib/mis-seguros.ts', AC = 'apps/web/lib/acceso-db.ts', RP = 'apps/web/lib/repartidor-papeles.ts',
   PA = 'apps/web/lib/papeles-admin.ts', PU = 'apps/web/lib/datos/purgar.ts', FU = 'apps/web/lib/datos/fusionar.ts', EX = 'apps/web/lib/datos/exportar.ts', IN = 'apps/web/lib/inscripciones.ts',
   CF = 'apps/web/lib/citas-flujo.ts', AU = 'apps/web/app/admin/acciones-usuarios.ts', NUEVA = 'packages/db/migrations/0399_zz_alreves_rls.sql',
-  M53 = 'packages/db/migrations/0453_acceso_exigir_persona_cerrada.sql';
+  M53 = 'packages/db/migrations/0453_acceso_exigir_persona_cerrada.sql', M3 = 'packages/db/migrations/0466_rls_tanda2_cuentas_de_pago.sql',
+  PAG = 'apps/web/app/(app)/pago/acciones.ts', SE = 'apps/web/lib/stripe-eventos.ts', CO = 'apps/web/lib/cobros.ts', SI = 'apps/web/lib/sillas.ts';
 const casos = [
+  // Seguridad · S-02 (0466) · tarjetas y cuentas de pago: forzadas, su política, las funciones angostas y cada llamada declara quién pide.
+  [M3, 'alter table payment_methods force row level security;\n', ''],
+  [M3, 'create policy acceso on driver_stripe_accounts to tolatino_app\n  using (acceso_ve_todo() or user_id = acceso_usuario())', 'create policy acceso on driver_stripe_accounts to tolatino_app\n  using (acceso_ve_todo() or true)'],
+  [M3, '  with check (acceso_ve_todo() or exists (select 1 from business_members m where m.id = member_payout_accounts.member_id', '  with check (acceso_ve_todo() or coalesce(business_id = acceso_negocio(), false) or exists (select 1 from business_members m where m.id = member_payout_accounts.member_id'],
+  [M3, 'coalesce(m.user_id = acceso_usuario(), false)))\n  with check', 'm.user_id = acceso_usuario()))\n  with check'],
+  [M3, 'alter function driver_payouts_antes() security definer set search_path = public, pg_temp;\n', ''],
+  [M3, "  perform acceso_exigir_lectura(u, 'driver_cobro_ahora');\n", ''],
+  [M3, "  perform acceso_exigir_ve_todo('tarjetas_en_varias_cuentas');\n", ''],
+  [M3, 'from payment_methods m where m.stripe_pm_id = p_pm $$;', 'from payment_methods m where m.stripe_pm_id = p_pm or m.card_fingerprint = p_pm $$;'],
+  [M3, 'where mp.member_id = p_miembro and mp.charges_enabled $$;', 'where mp.member_id = p_miembro $$;'],
+  [M3, 'revoke execute on function driver_indep_requisitos(uuid), driver_puede_recibir_indep(uuid), tarjeta_resumen(text), ', 'revoke execute on function driver_indep_requisitos(uuid), driver_puede_recibir_indep(uuid), '],
+  [J, '"payment_methods": { "clase": "pago", "politica": "persona"', '"payment_methods": { "clase": "pago", "politica": "sistema"'],
+  [J, '    "member_payout_accounts": { "clase": "pago", "politica": "silla"', '    "zz_member_payout_accounts": { "clase": "pago", "politica": "silla"'],
+  [PAG, 'qAcceso<{ n: number }>({ usuario: u.id }, `select count(*)::int as n from payment_methods', 'db().query<{ n: number }>(`select count(*)::int as n from payment_methods'],
+  [SE, '  await ponerAcceso(c, { sistema: "stripe" });\n', ''],
+  [CO, '  if (x.pm) await ponerAcceso(c as PoolClient, { usuario: x.userId });\n', ''],
+  [SI, 'await qAcceso({ usuario: userId }, `insert into member_payout_accounts', 'await db().query(`insert into member_payout_accounts'],
   // Seguridad · S-02 · la tanda 2: la política de cada tabla es la de su lista, forzada, y cada consulta declara quién pide.
   [M2, 'create policy acceso on dm_threads to tolatino_app\n  using (acceso_ve_todo() or coalesce(acceso_usuario() in (a_user_id, b_user_id), false))', 'create policy acceso on dm_threads to tolatino_app\n  using (true)'],
   [M2, 'alter table user_insurances force row level security;', ''],
@@ -81,7 +102,8 @@ const nuevas = [
   ['create or replace function zz_comillas() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin update "driver_documents" set aviso_dias = 0 where false; end $$;', /acceso_exigir/],
   ["create or replace function zz_copia() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin copy driver_documents (aviso_dias) from '/tmp/x'; end $$;", /acceso_exigir/],
   ["create or replace function zz_tarde() returns void language plpgsql security definer set search_path = public, pg_temp as $$ declare x int; begin x := 1; begin perform acceso_exigir_sistema('zz'); end; delete from driver_documents where false; end $$;", /acceso_exigir/],
-  ["create or replace function driver_papeles_falta(u uuid) returns text language sql stable as $$ select '' from driver_documents limit 0 $$;", /no corre como su dueño/],
+  // Seguridad · S-02 · driver_papeles_falta la redefine 0449 (después de esta migración de prueba, 0399): el caso va con una cuya última definición es anterior.
+  ["create or replace function op_tiene_privado(op bigint) returns boolean language sql stable as $$ select exists (select 1 from op_private p where p.operation_id = op) $$;", /no corre como su dueño/],
   ['create or replace view zz_alreves_docs as select user_id from driver_documents;', /security_invoker/],
   ['alter table op_private no force row level security;', /RLS encendida y forzada/],
   ['drop policy if exists acceso on driver_documents;', /una sola política/],
@@ -145,6 +167,36 @@ insert into follows (follower_user_id, target_kind, target_id) values (current_s
 with t as (insert into dm_threads (a_user_id, b_user_id, city_id, started_by) values (least(current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid), greatest(current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid), 'hzl', current_setting('zz.u1')::uuid) returning id)
 select set_config('zz.dt', (select id::text from t), true) is not null as hilo;
 insert into dm_messages (thread_id, sender_user_id, body) values (current_setting('zz.dt')::bigint, current_setting('zz.u1')::uuid, 'Hola, vecino');
+-- S-02 (0466) · una tarjeta y la cuenta de pagos de u1 (repartidor) y una silla de u2 en el negocio zz.ob con su cuenta de cobro.
+with p as (insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, simulated) values (current_setting('zz.u1')::uuid, 'pm_sim_visa_4242_zz' || substr(md5(random()::text), 1, 8), 'visa', '4242', '12/30', true) returning stripe_pm_id)
+select set_config('zz.pm', (select stripe_pm_id from p), true) is not null as tarjeta;
+insert into driver_stripe_accounts (user_id, city_id, stripe_account_id, simulated) values (current_setting('zz.u1')::uuid, 'hzl', 'acct_sim_drv-' || current_setting('zz.u1'), true);
+with m as (insert into business_members (business_id, kind, display_name, user_id) values (current_setting('zz.ob'), 'renter', 'Silla Rls', current_setting('zz.u2')::uuid) returning id)
+select set_config('zz.mb', (select id::text from m), true) is not null as silla;
+insert into member_payout_accounts (member_id, business_id, stripe_account_id, simulated, charges_enabled) values (current_setting('zz.mb')::uuid, current_setting('zz.ob'), 'acct_sim_m-' || current_setting('zz.mb'), true, true);
+set local session authorization tolatino_app;
+select 't3sin:' || (select count(*) from payment_methods where user_id = current_setting('zz.u1')::uuid) || ':' || (select count(*) from driver_stripe_accounts where user_id = current_setting('zz.u1')::uuid) || ':' || (select count(*) from member_payout_accounts where member_id = current_setting('zz.mb')::uuid);
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u1'), true) is not null;
+select 't3u1:' || (select count(*) from payment_methods where user_id = current_setting('zz.u1')::uuid) || ':' || (select count(*) from payment_methods where user_id <> current_setting('zz.u1')::uuid) || ':' || (select count(*) from driver_stripe_accounts) || ':' || (select count(*) from member_payout_accounts);
+do $w$ begin perform driver_cobro_ahora(current_setting('zz.u1')::uuid); perform set_config('zz.k2', 'paso', true); exception when insufficient_privilege then perform set_config('zz.k2', 'negado', true); when others then perform set_config('zz.k2', 'otro:' || sqlstate, true); end $w$;
+do $w$ begin perform tarjetas_en_varias_cuentas(2); perform set_config('zz.k3', 'paso', true); exception when insufficient_privilege then perform set_config('zz.k3', 'negado', true); when others then perform set_config('zz.k3', 'otro:' || sqlstate, true); end $w$;
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u2'), true) is not null;
+select 't3u2:' || (select count(*) from payment_methods) || ':' || (select count(*) from driver_stripe_accounts) || ':' || (select count(*) from member_payout_accounts where member_id = current_setting('zz.mb')::uuid);
+select set_config('tolatino.acceso', 'negocio:' || current_setting('zz.ob'), true) is not null;
+do $w$ begin update member_payout_accounts set updated_at = updated_at where member_id = current_setting('zz.mb')::uuid; perform set_config('zz.w5', 'paso', true); exception when insufficient_privilege then perform set_config('zz.w5', 'negado', true); when others then perform set_config('zz.w5', 'otro:' || sqlstate, true); end $w$;
+select 't3neg:' || (select count(*) from payment_methods) || ':' || (select count(*) from driver_stripe_accounts) || ':' || (select count(*) from member_payout_accounts where member_id = current_setting('zz.mb')::uuid) || ':' || current_setting('zz.w5', true);
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u3'), true) is not null;
+do $w$ begin insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, simulated) values (current_setting('zz.u1')::uuid, 'pm_sim_visa_1111_zz' || substr(md5(random()::text), 1, 8), 'visa', '1111', '12/30', true); perform set_config('zz.w6', 'paso', true); exception when insufficient_privilege then perform set_config('zz.w6', 'negado', true); when others then perform set_config('zz.w6', 'otro:' || sqlstate, true); end $w$;
+do $w$ begin perform driver_cobro_ahora(current_setting('zz.u1')::uuid); perform set_config('zz.k1', 'paso', true); exception when insufficient_privilege then perform set_config('zz.k1', 'negado', true); when others then perform set_config('zz.k1', 'otro:' || sqlstate, true); end $w$;
+with x as (update payment_methods set is_default = is_default where user_id = current_setting('zz.u1')::uuid returning 1), y as (update driver_stripe_accounts set updated_at = updated_at where user_id = current_setting('zz.u1')::uuid returning 1)
+select 't3u3:' || (select count(*) from payment_methods) || ':' || (select count(*) from driver_stripe_accounts) || ':' || (select count(*) from member_payout_accounts) || ':' || ((select count(*) from x) + (select count(*) from y)) || ':' || current_setting('zz.w6', true);
+select 't3fn:' || tarjeta_viva(current_setting('zz.u1')::uuid, current_setting('zz.pm')) || ':' || tarjeta_viva(current_setting('zz.u3')::uuid, current_setting('zz.pm')) || ':' || (select marca from tarjeta_resumen(current_setting('zz.pm'))) || ':' || (silla_cuenta_cobro(current_setting('zz.mb')::uuid) is not null);
+select set_config('tolatino.acceso', 'equipo:' || gen_random_uuid(), true) is not null;
+do $w$ begin perform tarjetas_en_varias_cuentas(2); perform set_config('zz.k4', 'paso', true); exception when insufficient_privilege then perform set_config('zz.k4', 'negado', true); when others then perform set_config('zz.k4', 'otro:' || sqlstate, true); end $w$;
+select 't3eq:' || (select count(*) from payment_methods where user_id = current_setting('zz.u1')::uuid) || ':' || (select count(*) from driver_stripe_accounts where user_id = current_setting('zz.u1')::uuid) || ':' || (select count(*) from member_payout_accounts where member_id = current_setting('zz.mb')::uuid);
+select 't3exige:' || current_setting('zz.k1', true) || ':' || current_setting('zz.k2', true) || ':' || current_setting('zz.k3', true) || ':' || current_setting('zz.k4', true);
+select set_config('tolatino.acceso', '', true) is not null;
+reset session authorization;
 set local role tolatino_app;
 select 't2sin:' || (select count(*) from user_insurances where user_id in (current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid)) || ':' || (select count(*) from dm_threads where id = current_setting('zz.dt')::bigint) || ':' || (select count(*) from dm_messages where thread_id = current_setting('zz.dt')::bigint);
 select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u2'), true) is not null;
@@ -237,6 +289,7 @@ set local role tolatino_lectura;
 select set_config('tolatino.acceso', 'sistema:alreves', true) is not null;
 select 'lec:' || (select count(*) from driver_documents) || ':' || (select count(*) from op_private) || ':' || (select count(*) from driver_documents_now);
 select 't2lec:' || (select count(*) from user_insurances) || ':' || (select count(*) from dm_threads) || ':' || (select count(*) from dm_messages);
+select 't3lec:' || (select count(*) from payment_methods) || ':' || (select count(*) from driver_stripe_accounts) || ':' || (select count(*) from member_payout_accounts);
 rollback;
 `;
   const r = spawnSync('docker', ['exec', '-i', base, 'psql', '-U', 'tolatino', '-d', 'tolatino', '-qAt'], { input: sql, encoding: 'utf8' });
@@ -262,6 +315,15 @@ rollback;
     ['t2neg', (x) => x === '0:0:0', 'S-02 · un negocio no ve seguros ni mensajes entre vecinos'],
     ['t2exige', (x) => x === 'negado:negado:negado:paso:negado:negado:paso:negado:negado:negado:paso:negado:paso', 'S-02 · exigen quién pide: dm_leido y dm_iniciadas, la persona y solo lo suyo (sin declarar u otra persona, no); datos_vaciar_derivados, datos_purga_pendiente y caso_partes, solo el equipo o el sistema (sin declarar, la persona o un negocio, no)'],
     ['t2lec', (x) => x === '0:0:0', 'S-02 · la lectura no ve seguros ni mensajes aunque declare al sistema'],
+    ['t3sin', (x) => x === '0:0:0', 'S-02 · sin declarar: ninguna tarjeta, ninguna cuenta de pagos ni de cobro'],
+    ['t3u1', (x) => x === '1:0:1:0', 'S-02 · la persona ve su tarjeta (y ninguna otra) y su cuenta de pagos; ninguna cuenta de cobro de una silla ajena'],
+    ['t3u2', (x) => x === '0:0:1', 'S-02 · la persona de la silla ve su cuenta de cobro; ninguna tarjeta ni cuenta de pagos de otra'],
+    ['t3neg', (x) => x === '0:0:1:negado', 'S-02 · el negocio lee la cuenta de cobro de su silla pero no la escribe (with check); ni tarjetas ni cuentas de repartidor'],
+    ['t3u3', (x) => x === '0:0:0:0:negado', 'S-02 · otra persona no ve ni toca tarjetas ni cuentas ajenas (update: 0 filas) ni guarda una tarjeta a nombre de otra (with check)'],
+    ['t3fn', (x) => x === 'true:false:visa:true', 'S-02 · tarjeta_viva responde sí/no (de su dueña sí, de otra no), tarjeta_resumen solo la marca, silla_cuenta_cobro la cuenta con cobros activos'],
+    ['t3eq', (x) => x === '1:1:1', 'S-02 · el equipo ve todo (ya pasó puede() en la app)'],
+    ['t3exige', (x) => x === 'negado:paso:negado:paso', 'S-02 · driver_cobro_ahora: otra persona no, la persona sí; tarjetas_en_varias_cuentas: la persona no, el equipo sí'],
+    ['t3lec', (x) => x === '0:0:0', 'S-02 · la lectura no ve tarjetas ni cuentas aunque declare al sistema'],
     ['lec', (x) => x === '0:0:0', 'la lectura no ve nada aunque declare al sistema (ni por la vista driver_documents_now)'],
   ];
   if (r.status !== 0) { total++; console.log(`  ✗ base: la transacción de prueba no corrió (${r.status}): ${err.trim().slice(0, 300)}`); }

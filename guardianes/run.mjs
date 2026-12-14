@@ -22487,7 +22487,7 @@ const guardianes = {
     const lista = cuerpoFn(sinComent(L), "listaUsuarios");
     if (!lista) falla(G, L, 0, "falta listaUsuarios");
     else if (/from (content_reports|operations)\b/.test(lista)) falla(G, L, 0, "la lista de Usuarios cuenta reportes u operaciones en cada vista: filtra y ordena por user_stats_cache");
-    if (!/const din = !s\.puede\("tx", "ver"\) \? undefined : tab === "din" \? await U\.dinero360\(u\.id\) : null;/.test(sinComent(P))) falla(G, P, 0, "la pestaña Dinero del 360° se lee sin el permiso de transacciones (tx:ver)");
+    if (!/const din = !s\.puede\("tx", "ver"\) \? undefined : tab === "din" \? await U\.dinero360\(u\.id, s\.id\) : null;/.test(sinComent(P))) falla(G, P, 0, "la pestaña Dinero del 360° se lee sin el permiso de transacciones (tx:ver)");
   },
 
   /* 9n-8 · cambioNegocioOtraPersona: fusionar negocios, cambiarles la categoría o el dueño son cambios sensibles: el 360° y «Posibles duplicados» solo
@@ -37246,9 +37246,11 @@ const guardianes = {
     let L = null; try { L = JSON.parse(readFileSync(J, "utf8")); } catch (e) { return falla(G, J, 0, `no se deja leer: ${String(e?.message ?? e).slice(0, 120)}`); }
     const activas = Object.keys(L.activas ?? {}), pend = Object.keys(L.pendientes ?? {}), fuera = Object.keys(L.fuera ?? {});
     for (const t of ["driver_documents", "driver_background_checks", "driver_background_consents", "driver_background_events", "op_private"]) if (!activas.includes(t)) falla(G, J, 0, `${t} sale de «activas»: la tanda 1 de BM no se afloja`);
+    // Seguridad · S-02 · la tanda 2 tampoco se afloja: mensajes entre vecinos y seguro (0455), tarjetas y cuentas de pago (0466).
+    for (const t of ["user_insurances", "dm_threads", "dm_messages", "payment_methods", "driver_stripe_accounts", "member_payout_accounts"]) if (!activas.includes(t)) falla(G, J, 0, `${t} sale de «activas»: la tanda 2 (Seguridad · S-02) no se afloja`);
     const vistas = new Set();
     for (const t of [...activas, ...pend, ...fuera]) { if (!/^[a-z_][a-z0-9_]*$/.test(t)) falla(G, J, 0, `«${t}» no es un nombre de tabla`); if (vistas.has(t)) falla(G, J, 0, `${t} está en dos listas`); vistas.add(t); }
-    for (const t of activas) { const x = L.activas[t]; if (!x?.motivo || !["persona", "operacion", "sistema", "conversacion", "conversacion_mensaje"].includes(x?.politica)) falla(G, J, 0, `${t}: cada activa lleva su motivo y su política (persona, operacion, sistema, conversacion o conversacion_mensaje)`); }
+    for (const t of activas) { const x = L.activas[t]; if (!x?.motivo || !["persona", "operacion", "sistema", "conversacion", "conversacion_mensaje", "silla"].includes(x?.politica)) falla(G, J, 0, `${t}: cada activa lleva su motivo y su política (persona, operacion, sistema, conversacion, conversacion_mensaje o silla)`); }
     for (const t of pend) { const x = L.pendientes[t]; if (!x?.motivo || !Number.isInteger(x?.tanda) || x.tanda < 2) falla(G, J, 0, `${t}: cada pendiente lleva su tanda (2 o más) y su motivo`); }
     for (const t of fuera) if (typeof L.fuera[t] !== "string" || L.fuera[t].length < 10) falla(G, J, 0, `${t}: lo que queda fuera lleva su motivo`);
     if (!existsSync(M1)) falla(G, M1, 0, "falta la migración de RLS de la tanda 1");
@@ -37260,8 +37262,11 @@ const guardianes = {
       operacion: /^\(acceso_ve_todo\(\) or exists \(select 1 from operations o where o\.id = op_private\.operation_id and \(o\.user_id = acceso_usuario\(\) or o\.business_id = acceso_negocio\(\)\)\)\)$/,
       // Seguridad · S-02 · las de dos personas (mensajes entre vecinos), con la comparación cerrada: sin declaración, ninguna fila.
       conversacion: /^\(acceso_ve_todo\(\) or coalesce\(acceso_usuario\(\) in \(a_user_id, b_user_id\), false\)\)$/,
-      conversacion_mensaje: /^\(acceso_ve_todo\(\) or exists \(select 1 from dm_threads t where t\.id = dm_messages\.thread_id and coalesce\(acceso_usuario\(\) in \(t\.a_user_id, t\.b_user_id\), false\)\)\)$/ };
-    const CHK = { conversacion_mensaje: /^\(acceso_ve_todo\(\) or \(coalesce\(sender_user_id = acceso_usuario\(\), false\) and exists \(select 1 from dm_threads t where t\.id = dm_messages\.thread_id and coalesce\(acceso_usuario\(\) in \(t\.a_user_id, t\.b_user_id\), false\)\)\)\)$/ };
+      conversacion_mensaje: /^\(acceso_ve_todo\(\) or exists \(select 1 from dm_threads t where t\.id = dm_messages\.thread_id and coalesce\(acceso_usuario\(\) in \(t\.a_user_id, t\.b_user_id\), false\)\)\)$/,
+      // Seguridad · S-02 · la cuenta de cobro de una silla: la persona de la silla; su negocio, solo al leer. Comparaciones cerradas.
+      silla: /^\(acceso_ve_todo\(\) or coalesce\(business_id = acceso_negocio\(\), false\) or exists \(select 1 from business_members m where m\.id = member_payout_accounts\.member_id and coalesce\(m\.user_id = acceso_usuario\(\), false\)\)\)$/ };
+    const CHK = { silla: /^\(acceso_ve_todo\(\) or exists \(select 1 from business_members m where m\.id = member_payout_accounts\.member_id and coalesce\(m\.user_id = acceso_usuario\(\), false\)\)\)$/,
+      conversacion_mensaje: /^\(acceso_ve_todo\(\) or \(coalesce\(sender_user_id = acceso_usuario\(\), false\) and exists \(select 1 from dm_threads t where t\.id = dm_messages\.thread_id and coalesce\(acceso_usuario\(\) in \(t\.a_user_id, t\.b_user_id\), false\)\)\)\)$/ };
     for (const t of activas) {
       const en = ultimo(`alter table ${t} enable row level security`), fo = ultimo(`alter table ${t} force row level security`), no = ultimo(`alter table ${t} (?:disable|no force) row level security`);
       if (en < 0 || fo < 0 || no > Math.min(en, fo)) falla(G, en < 0 ? J : deArchivo(Math.max(no, 0)), 0, `${t}: RLS encendida y forzada (enable + force; force: tampoco la salta el dueño de la tabla), y nada después la apaga`);
@@ -37378,11 +37383,30 @@ const guardianes = {
       for (const [n, q] of [["antecedentes_aplicar", "sistema"], ["antecedentes_adversa_final", "sistema"], ["antecedentes_cuenta_borrada", "sistema"], ["papeles_barrido", "sistema"],
         ["antecedentes_decidir", "equipo"], ["antecedentes_retirar", "equipo"], ["antecedentes_cancelar", "persona"], ["driver_indep_al_dia", "persona"],
         // Seguridad · S-02 (0455): la persona, lo suyo (marcar leída, contar lo que empezó); solo el equipo o el sistema (la purga, de quién es un caso).
-        ["dm_leido", "persona"], ["dm_iniciadas", "persona"], ["datos_vaciar_derivados", "ve_todo"], ["datos_purga_pendiente", "ve_todo"], ["caso_partes", "ve_todo"]]) {
+        ["dm_leido", "persona"], ["dm_iniciadas", "persona"], ["datos_vaciar_derivados", "ve_todo"], ["datos_purga_pendiente", "ve_todo"], ["caso_partes", "ve_todo"],
+        // Seguridad · S-02 (0466): «Cobrar ahora», la persona (lo suyo), el equipo o el sistema; la misma tarjeta en varias cuentas, solo el equipo o el sistema.
+        ["driver_cobro_ahora", "lectura"], ["tarjetas_en_varias_cuentas", "ve_todo"]]) {
         const d = ult.get(n);
         if (!d) { falla(G, M1, 0, `falta ${n}()`); continue; }
         if (!new RegExp(String.raw`^\s*begin\s+perform\s+acceso_exigir_${q}\s*\(${q === "equipo" ? "p_staff," : ""}`, "i").test(sinCom(d.cuerpo).replace(/^\s*declare\b(?:(?!\bbegin\b)[\s\S])*/i, "")))
           falla(G, deArchivo4(d.k), 0, `${n}() exige quién pide con acceso_exigir_${q}(${q === "equipo" ? "p_staff, …" : "…"}) (${q === "sistema" ? "solo el webhook verificado o el barrido: ni el equipo ni la persona" : q === "equipo" ? "la persona del equipo que decide, la misma que declaró" : q === "ve_todo" ? "solo el equipo o el sistema, nunca la persona ni el negocio" : "la persona, lo suyo"})`);
+      }
+    }
+    // (4d) Seguridad · S-02 · Lo que el panel, los avisos, los cobros y la reserva saben sin ver la fila (0466) responde SOLO eso: marca y últimos 4
+    // (tarjeta_resumen), sí o no (tarjeta_viva) y la cuenta de una silla con cobros activos (silla_cuenta_cobro). Ni la huella, ni el banco, ni de quién es.
+    {
+      const sinC = (c) => c.replace(/--[^\n]*/g, " ").replace(/\s+/g, " ").trim();
+      const angosta = [
+        ["tarjeta_resumen", "select m.brand, m.last4, m.status = 'active' from payment_methods m where m.stripe_pm_id = p_pm"],
+        ["tarjeta_viva", "select coalesce(exists (select 1 from payment_methods m where m.user_id = p_usuario and m.stripe_pm_id = p_pm and m.status = 'active'), false)"],
+        ["silla_cuenta_cobro", "select mp.stripe_account_id from member_payout_accounts mp where mp.member_id = p_miembro and mp.charges_enabled"],
+      ];
+      for (const [n, cuerpo] of angosta) {
+        const re = new RegExp(`create or replace function ${n}\\(([^)]*)\\)([^$]*)\\$\\$([\\s\\S]*?)\\$\\$;`, "g");
+        let d = null; for (const m of todo.matchAll(re)) d = m;
+        if (!d) { falla(G, J, 0, `falta ${n}() (Seguridad · S-02: lo que se sabe sin ver la fila)`); continue; }
+        if (sinC(d[3]) !== cuerpo || !/security definer set search_path = public, pg_temp/.test(d[2])) falla(G, deArchivo(d.index), 0, `${n}() responde solo «${cuerpo}», como su dueño con search_path fijo: ni la huella, ni el banco, ni de quién es (Seguridad · S-02)`);
+        if (ultimo(`revoke execute on function [^;]*\\b${n}\\(`) < d.index || ultimo(`grant execute on function [^;]*\\b${n}\\([^;]*to tolatino_app;`) < d.index) falla(G, deArchivo(d.index), 0, `${n}(): revoke from public y grant solo a tolatino_app después de su última definición (la lectura no la llama)`);
       }
     }
     // (5) «tolatino.acceso» lo pone solo lib/acceso-db.ts, y solo dentro de una transacción.

@@ -93,8 +93,8 @@ export async function contexto(c: Q, negocio: string, cats: string[] = ["NEG-BEL
 export async function gente(c: Q, x: Ctx): Promise<Persona[]> {
   const r = await c.query<{ id: string; nombre: string; kind: Persona["kind"]; silla: number | null; foto: string | null; auto: boolean; resp: number | null; dep: number | null; recibe: boolean; mismo: boolean; wk: Persona["wk"]; macct: string | null }>(
     `select m.id::text, m.display_name as nombre, m.kind, m.chair_seat as silla, m.photo_url as foto, m.chair_auto as auto, m.chair_response_min as resp, m.chair_deposit_cents as dep,
-            m.takes_bookings as recibe, m.same_as_business_hours as mismo, m.weekly_schedule as wk, mp.stripe_account_id as macct
-       from business_members m left join member_payout_accounts mp on mp.member_id = m.id and mp.charges_enabled
+            m.takes_bookings as recibe, m.same_as_business_hours as mismo, m.weekly_schedule as wk, silla_cuenta_cobro(m.id) as macct
+       from business_members m
       where m.business_id = $1 and m.status = 'active' and m.show_on_page and m.hidden_by_admin is null
       order by (m.kind = 'owner') desc, m.chair_seat nulls last, m.sort, m.id`, [x.id]);
   const silla = x.model === "chair";

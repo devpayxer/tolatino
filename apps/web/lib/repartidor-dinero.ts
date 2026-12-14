@@ -7,6 +7,7 @@ import { SIN_RESPUESTA, VIEJO } from "./cobro-fuera";
 import { pasarela } from "./pagos/pasarela";
 import { pideVerificar } from "./pagos/verificacion";
 import { esSuNegocio, esSuPersona } from "./su-persona";
+import { ponerAcceso, qAcceso, type Acceso } from "./acceso-db";
 
 /* 9w-2 · El dinero del repartidor independiente (decisiones AZ y BA, 3 dic; plan repartidor-envios-mandao.md §2.5 y §3; migración 0269). Sin pantallas:
    las del repartidor (Ganancias, «Cobrar ahora») son 9w-8 y las del Super Admin (Pagos a repartidores) 9w-9; este archivo es lo que ellas llaman.
@@ -64,7 +65,7 @@ export const SOLO_INDEP = { es: "Tu pago lo acuerdas con tu negocio: documentos 
 export async function abrirCuentaRepartidor(userId: string): Promise<{ ok: true; enlace: string } | No> {
   if (!UUID.test(userId)) return no("No encontramos tu perfil de repartidor.", "We could not find your driver profile.");
   if (await soloFijo(userId)) return no(SOLO_INDEP.es, SOLO_INDEP.en);
-  const p = (await db().query<{ nombre: string; on: boolean; acct: string | null }>(
+  const p = (await qAcceso<{ nombre: string; on: boolean; acct: string | null }>({ usuario: userId }, 
     `select p.display_name as nombre, repartidor_dinero_on(p.user_id) as on, a.stripe_account_id as acct
        from driver_profiles p left join driver_stripe_accounts a on a.user_id = p.user_id where p.user_id = $1::uuid`, [userId])).rows[0];
   if (!p) return no("No encontramos tu perfil de repartidor.", "We could not find your driver profile.");
@@ -73,9 +74,9 @@ export async function abrirCuentaRepartidor(userId: string): Promise<{ ok: true;
   if (!acct) {
     const nueva = await pasarela.cuentaRepartidorCrear(userId, p.nombre);
     // Dos toques a la vez: la cuenta es la misma (idem acct-drv-<persona>) y la fila, una.
-    await db().query(`insert into driver_stripe_accounts (user_id, city_id, stripe_account_id, simulated) values ($1::uuid, null, $2, $3) on conflict (user_id) do nothing`,
+    await qAcceso({ usuario: userId }, `insert into driver_stripe_accounts (user_id, city_id, stripe_account_id, simulated) values ($1::uuid, null, $2, $3) on conflict (user_id) do nothing`,
       [userId, nueva, nueva.startsWith("acct_sim_")]);
-    acct = (await db().query<{ a: string }>(`select stripe_account_id as a from driver_stripe_accounts where user_id = $1::uuid`, [userId])).rows[0]!.a;
+    acct = (await qAcceso<{ a: string }>({ usuario: userId }, `select stripe_account_id as a from driver_stripe_accounts where user_id = $1::uuid`, [userId])).rows[0]!.a;
   }
   return { ok: true, enlace: await pasarela.cuentaEnlace(acct, "/repartidor?t=pagos&vuelta=1", "/repartidor?t=pagos") };
 }
@@ -85,6 +86,7 @@ export async function abrirCuentaRepartidor(userId: string): Promise<{ ok: true;
 export async function simAltaRepartidor(userId: string, cuenta: string): Promise<string | null> {
   if (pasarela.modoDe(cuenta) !== "simulador" || cuenta !== `acct_sim_drv-${userId}`) return null;
   await tx(async (c) => {
+    await ponerAcceso(c, { usuario: userId }); // Seguridad · S-02 · su propia cuenta de pagos (RLS)
     const u = await c.query(`update driver_stripe_accounts set status = 'enabled', payouts_enabled = true, instant_enabled = true, requirements = '[]'::jsonb, bank_last4 = '6789'
                               where user_id = $1::uuid and stripe_account_id = $2 and simulated and status <> 'enabled' returning city_id`, [userId, cuenta]);
     if (u.rowCount) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, 'repartidor.cuenta_pagos', 'user', $1, $2, '{"modo":"simulador"}'::jsonb)`,
@@ -625,11 +627,11 @@ export async function decidirDevolucionFirma(s: Staff, id: string, aprobar: bool
 async function esDeSuCiudad(s: Staff, userId: string): Promise<boolean> {
   const C = s.cities ?? [];
   if (!C.length) return true;
-  return ((await db().query(`select 1 from driver_profiles where user_id = $1::uuid and city_id = any($2::text[]) union all select 1 from driver_stripe_accounts where user_id = $1::uuid and city_id = any($2::text[])`, [userId, C])).rowCount ?? 0) > 0;
+  return ((await qAcceso({ equipo: s.id }, `select 1 from driver_profiles where user_id = $1::uuid and city_id = any($2::text[]) union all select 1 from driver_stripe_accounts where user_id = $1::uuid and city_id = any($2::text[])`, [userId, C])).rowCount ?? 0) > 0;
 }
 export type Saldo = { saldo: number; disponible: number; retenido: number; cuenta: { estado: string; pagos: boolean; instante: boolean; banco: string | null; pausada: boolean } | null };
-async function saldoDe(userId: string): Promise<Saldo> {
-  const r = (await db().query<{ saldo: string; disp: string; ret: string; estado: string | null; pagos: boolean | null; instante: boolean | null; banco: string | null; pausada: boolean | null }>(
+async function saldoDe(userId: string, quien: Acceso): Promise<Saldo> {
+  const r = (await qAcceso<{ saldo: string; disp: string; ret: string; estado: string | null; pagos: boolean | null; instante: boolean | null; banco: string | null; pausada: boolean | null }>(quien, 
     `select driver_saldo($1::uuid)::text as saldo, driver_disponible($1::uuid)::text as disp, driver_retenido($1::uuid)::text as ret,
             a.status as estado, a.payouts_enabled as pagos, a.instant_enabled as instante, a.bank_last4 as banco, a.payouts_paused as pausada
        from (select 1) x left join driver_stripe_accounts a on a.user_id = $1::uuid`, [userId])).rows[0]!;
@@ -639,14 +641,14 @@ async function saldoDe(userId: string): Promise<Saldo> {
 /* El de la persona misma: `yo` es el id de la sesión y solo ve el suyo (ver el de otro = null). */
 export async function miSaldo(yo: string, de: string = yo): Promise<Saldo | null> {
   if (!UUID.test(yo) || yo !== de) return null;
-  return saldoDe(yo);
+  return saldoDe(yo, { usuario: yo });
 }
 /* El del equipo (Super Admin › Pagos a repartidores, 9w-9): con «Transacciones › ver». */
 export async function saldoRepartidor(s: Staff, userId: string): Promise<Saldo | null> {
   if (!s.puede("tx", "ver") || !UUID.test(userId) || !(await esDeSuCiudad(s, userId))) return null;
   // Seguridad · S-07 · De un fijo sin alta de independiente, el 360° no muestra saldo ni cuenta de pagos: no los tiene.
   if (await soloFijo(userId)) return null;
-  return saldoDe(userId);
+  return saldoDe(userId, { equipo: s.id });
 }
 
 export type Movimiento = { id: string; clase: string; monto: number; tramo: string | null; pago: string | null; nota: string | null; at: string };
@@ -857,6 +859,7 @@ export async function pausarPagos(s: Staff, userId: string, pausar: boolean, mot
   if (m.length < 3 || m.length > 200) return no("Escribe el motivo (de 3 a 200 letras).", "Write the reason (3 to 200 characters).");
   if (!UUID.test(userId)) return no("No encontramos esa cuenta.", "We could not find that account.");
   const n = await tx(async (c) => {
+    await ponerAcceso(c, { equipo: s.id }); // Seguridad · S-02 · la cuenta de pagos del repartidor tiene RLS
     // 9w-9 · Su propia cuenta (o una que se juntó con la suya) la decide otra persona del equipo; y solo las ciudades de su rol.
     if (await esSuPersona(c, s.id, userId)) return "suyo" as const;
     const u = await c.query<{ ciudad: string }>(
@@ -922,7 +925,7 @@ export async function pagarSemana(o: { semana?: string; forzar?: boolean } = {})
   const s = await semanaAPagar();
   if (!s.esDia && !o.forzar) return 0;
   const semana = o.semana && /^\d{4}-W\d{2}$/.test(o.semana) ? o.semana : s.semana;
-  const L = (await db().query<{ u: string }>(
+  const L = (await qAcceso<{ u: string }>({ sistema: "pagos-repartidor" }, 
     `select a.user_id::text as u from driver_stripe_accounts a join driver_balances b on b.user_id = a.user_id
       where a.status = 'enabled' and a.payouts_enabled and not a.payouts_paused and b.balance_cents > 0 and repartidor_dinero_on(a.user_id)
         and not exists (select 1 from driver_payouts p where p.user_id = a.user_id and p.kind = 'weekly' and p.week = $1)
@@ -1049,6 +1052,7 @@ const SIN_SALDO = new Set(["balance_insufficient", "insufficient_funds"]);
    (0141) por el mismo camino que el webhook (la conciliación lo compara; su estado pasa al pago por trigger). Aviso a la persona, una vez. */
 async function adoptarPayout(id: string, p: { u: string; acct: string; monto: number; kind: string }, po: { id: string; estado: string; llega: string | null }): Promise<boolean> {
   const banco = await tx(async (c) => {
+    await ponerAcceso(c, { sistema: "pagos-repartidor" }); // Seguridad · S-02 · el pago ya decidido lee el banco de su cuenta (RLS)
     const u = await c.query<{ banco: string | null }>(`update driver_payouts d set payout_id = $2, status = 'in_transit' where d.id = $1::bigint and d.status = 'created'
                                                         returning (select a.bank_last4 from driver_stripe_accounts a where a.user_id = d.user_id) as banco`, [id, po.id]);
     await (await import("./pagos-banco")).registrarPayout(p.acct, { id: po.id, status: po.estado, amount: p.monto, arrival_date: po.llega ? Date.parse(`${po.llega}T12:00:00Z`) / 1000 : 0 }, c);

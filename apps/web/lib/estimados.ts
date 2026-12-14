@@ -112,7 +112,7 @@ async function retenerFalta(c: PoolClient, o: Op, kind: "estimate" | "extra", se
   const t = await tarjetaDe(o.biz);
   if (!t.on || !t.cuenta) return { ok: true, pi: null };
   if (!pm || !/^pm_[A-Za-z0-9_]{3,200}$/.test(pm)) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
-  const own = (await c.query(`select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [o.uid, pm])).rowCount;
+  const own = (await c.query<{ v: boolean }>(`select tarjeta_viva($1::uuid, $2) as v`, [o.uid, pm])).rows[0]?.v;
   if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
   const fee = Math.min(await comision(c, "cita", falta), falta);
   const cliente = await pasarela.cliente(o.uid, pm).catch(() => null);

@@ -1,5 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { db } from "./db";
 import { pasarela } from "./pagos/pasarela";
 
@@ -42,6 +43,10 @@ export async function registrarPayout(cuenta: string, o: Record<string, unknown>
   if (!/^po_[A-Za-z0-9_-]{3,250}$/.test(id) || !/^acct_[A-Za-z0-9_-]{3,200}$/.test(cuenta)) return false;
   const estado = ["pending", "in_transit", "paid", "failed", "canceled"].includes(st) ? st : "pending";
   const llega = Number(o.arrival_date ?? 0) ? new Date(Number(o.arrival_date) * 1000).toISOString().slice(0, 10) : null;
+  // Seguridad · S-02 · La cuenta de pagos del repartidor tiene RLS: el webhook verificado (o el pago ya decidido) lo declara como sistema, en la
+  // transacción de quien llama o en una propia.
+  if (!c) return txAcceso({ sistema: "stripe" }, (k) => registrarPayout(cuenta, o, k));
+  await ponerAcceso(c, { sistema: "stripe" });
   return !!(await (c ?? db()).query(
     `insert into payouts (stripe_payout_id, stripe_account_id, business_id, city_id, amount_cents, status, arrival_date, failure_code)
      select $1::text, $2::text, a.business_id, coalesce(b.city_id, r.city_id), $3::int, $4::text, $5::date, $6::text from (select 1) x
@@ -85,12 +90,12 @@ export async function sincronizarPausas(): Promise<number> {
       order by payouts_sync_at, business_id limit 50`, [vistos])).rows, (x) => x.b, async (x) => { if (await aplicarPausaEnStripe(x.b)) n++; });
   // E1 (LAUNCH 1957, 0321) · Las cuentas propias de las sillas rentadas (member_payout_accounts) no se pausan, pero su calendario (martes) y
   // debit_negative_balances también se fijan en Stripe: las que ya existían quedaron marcadas (payouts_sync_at) y aquí se le pide a Stripe hasta que conteste.
-  await U.porTandas(B, 50, async (vistos) => (await db().query<{ m: string; acct: string; marca: string }>(
+  await U.porTandas(B, 50, async (vistos) => (await qAcceso<{ m: string; acct: string; marca: string }>({ sistema: "pagos-banco" }, 
     `select member_id::text as m, stripe_account_id as acct, payouts_sync_at::text as marca from member_payout_accounts
       where payouts_sync_at is not null and payouts_sync_at < now() - interval '1 minute' and not (member_id = any($1::uuid[]))
       order by payouts_sync_at, member_id limit 50`, [vistos])).rows, (x) => x.m, async (x) => {
     if (!(await pasarela.cuentaPagos(x.acct, false).catch(() => false))) return; // como las pausas: sigue marcada y se vuelve a pedir en la vuelta siguiente
-    await db().query(`update member_payout_accounts set payouts_sync_at = null where member_id = $1::uuid and payouts_sync_at = $2::timestamptz`, [x.m, x.marca]);
+    await qAcceso({ sistema: "pagos-banco" }, `update member_payout_accounts set payouts_sync_at = null where member_id = $1::uuid and payouts_sync_at = $2::timestamptz`, [x.m, x.marca]);
     n++;
   });
   B.fin();

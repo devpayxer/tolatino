@@ -70,7 +70,8 @@ esquema ni leer datos delicados de otra persona.
 | Mensajes entre vecinos (las dos personas de la conversación) | `dm_threads`, `dm_messages` | tanda 2, primera parte (0455, Seguridad · S-02) |
 | Seguro médico de la persona | `user_insurances` | tanda 2, primera parte (0455, Seguridad · S-02) |
 | Mensajes | `chat_threads`, `chat_messages`, `delivery_messages`, `support_messages`, `compa_messages`, `admin_messages`, `phone_messages` | tanda 2 |
-| Datos de pago y cuentas | `payment_methods`, `payments`, `stripe_accounts`, `driver_stripe_accounts`, `member_payout_accounts` | tanda 2 (después de E2: lo escribe `lib/pagos/*`) |
+| Tarjetas guardadas (su dueña), cuenta de pagos del repartidor (él), cuenta de cobro de una silla (la persona de la silla; su negocio solo lee) | `payment_methods`, `driver_stripe_accounts`, `member_payout_accounts` | tanda 2, segunda parte (0466, Seguridad · S-02) |
+| Datos de pago y cuentas | `payments`, `stripe_accounts` | tanda 2 (después de E2: lo escribe `lib/pagos/*`) |
 
 `driver_background_disclosures` no lleva RLS: es el texto público del aviso FCRA por versión, sin datos de nadie.
 La lista viva (con el motivo de cada tabla que espera) está en `packages/db/rls.json`; el guardián `rlsTablasDelicadas`
