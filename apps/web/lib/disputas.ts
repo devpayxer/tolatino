@@ -1,5 +1,5 @@
 import "server-only";
-import { qAcceso, type Acceso } from "./acceso-db";
+import { type Acceso, hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
 import { pasarela } from "./pagos/pasarela";
@@ -10,7 +10,6 @@ import { pasarela } from "./pagos/pasarela";
    entrega, los mensajes) o acepta la devolución. Estados: needs_response → under_review → won | lost | accepted. */
 type Bi = { es: string; en: string };
 import { usd as money } from "./dinero-comun";
-import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "@/lib/acceso-db";
 export const MOTIVO: Record<string, Bi> = {
   fraudulent: { es: "Dice que no hizo la compra", en: "Says they did not make the purchase" },
   product_not_received: { es: "Dice que no recibió el pedido", en: "Says the order never arrived" },

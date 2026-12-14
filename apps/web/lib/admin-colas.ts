@@ -1,5 +1,5 @@
 import "server-only";
-import { qAcceso } from "./acceso-db";
+import { qAcceso, txAcceso } from "./acceso-db";
 import { hoyEn } from "./fecha-local";
 import { FOTO_AYUDA_SQL } from "./ayuda-cita";
 const MOTIVO_CHAT: Record<string, string> = { spam: "Spam o publicidad", off: "Ofensivo o amenaza", pii: "Pide datos o dinero", otro: "Otra cosa", compa: "Una respuesta de El Compa" };
@@ -16,7 +16,6 @@ import { TEMAS, type Tema } from "./soporte-comun";
 import { enteroONulo, uuidONulo } from "./llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "./su-persona";
 import { ALC_CASO } from "./admin-alcohol-comun";
-import { qAcceso, txAcceso } from "@/lib/acceso-db";
 
 /* ADM-COLAS: lo que espera una decisión. El servidor decide qué ve cada persona: las colas de su rol (lib/colas.ts),
    la matriz (colas:ver) y sus ciudades (staff_members.cities; vacío = todas). La más vieja contra su plazo va primero. */
