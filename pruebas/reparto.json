@@ -106,7 +106,8 @@
    "sqlsq2-novedades",
    "sub-formatos",
    "alc9al7recoger",
-   "alc9al7pausa"
+   "alc9al7pausa",
+   "alc9al13servidor"
   ],
   [
    "em4e",
@@ -354,7 +355,8 @@
    "alc9al1licencia",
    "sqlalcohol-dinero",
    "alc9al5horas",
-   "alc9al6"
+   "alc9al6",
+   "alc9al13"
   ],
   [
    "cuenta2h",
@@ -824,6 +826,8 @@
   "alc9al7rls": 3,
   "alc9al7pausa": 3,
   "alc9al8": 3,
-  "alc9al8servidor": 4
+  "alc9al8servidor": 4,
+  "alc9al13": 4,
+  "alc9al13servidor": 3
  }
 }

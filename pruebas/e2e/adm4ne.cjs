@@ -40,7 +40,7 @@ const NEG = 'la-terraza-night';
   const aud0 = AUD('transacciones.devolver', N, "after->>'noche'");
   await clic(ad.getByRole('button', { name: 'Devolver' }));
   ok(await espera(ad.getByText(`Devolver depósito · noche ${N}`)), 'título «Devolver depósito · noche»');
-  const monto = await vis(ad.getByLabel(/MONTO EN DÓLARES/)) ?? await vis(ad.locator('input').last()); await monto.fill('20');
+  const monto = await vis(ad.getByLabel(/MONTO EN DÓLARES/)); await monto.fill('20');
   await clic(ad.getByText('El local no respetó la mesa.')); await clic(ad.getByRole('button', { name: 'Devolver', exact: true }).last());
   ok(await espera(ad.getByText(/Devueltos \$20\.00/)), 'Devolver desde el Super Admin funciona en una noche');
   ok(sql(`select p.refunded_cents || ':' || p.status from payments p join operations o on o.id = p.operation_id where o.number = '${N}' and p.kind = 'deposit'`) === `${R0 + 2000}:${R0 + 2000 >= 5000 ? 'refunded' : 'partially_refunded'}`, 'devueltos $20 más del depósito de $50');

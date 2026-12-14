@@ -1,0 +1,219 @@
+# Velocidad y tokens — lo que ya se hizo, lo descartado y lo abierto
+
+> **Se lee ANTES de proponer cualquier mejora de tiempo o de tokens** (CLAUDE.md). Lo que está en «Hecho» o en «Descartado»
+> no se vuelve a proponer como nuevo: si algo de ahí no está funcionando, se dice así («X ya existe desde BB y no se está
+> cumpliendo porque…») y se arregla eso. Cada medida nueva se anota aquí el mismo día, con su letra de DECISIONES.
+> El porqué completo de cada una está en `docs/DECISIONES.md`; aquí va una línea.
+
+**Los 25 pasos de una orden nueva, con su veredicto (normal / más de lo normal / no es normal), para que otra IA los revise:** doc
+«Cómo construimos una orden nueva» (claude.ai/artifact/46T3RckJR1w4998YZMEEFa, privado del fundador). 11 normales, que no se tocan; 5 de más; 9
+no normales, que son los que se corrigen.
+
+## Diagnóstico del 14 dic (medido con `python3 -I scripts/medir/proceso.py --desde 2026-12-05`)
+
+Pregunta del fundador: «algo pequeño dura semanas y los tokens del plan no alcanzan la semana; ¿qué hacemos mal?». Datos del 5 al 14 dic:
+
+1. **La meta se mueve (lo que más pesa).** El 7 dic el triaje dejó **11 BLOQUEA** (6 sin 9w) para abrir Hazleton. Desde entonces el tiempo
+   se fue a cosas nuevas: 9w reactivado (BI), la Puerta completa (BK), DoorDash Drive 9dd-0 a 9dd-10 (BN), cargo de servicio (BO), alcohol en
+   13 partes (BQ), Uber Direct (BR), cancelar con motivo (BX), tasa de cancelaciones (BZ). LAUNCH abiertos: **252 (19 nov) → 516 (14 dic)**:
+   cada bloque deja más pendientes de los que cierra.
+2. **La fábrica crece más rápido que el producto.** Cada función se construye con sus pruebas, su guardián, su «al revés», su espejo en panel y
+   admin, su ayuda ES/EN, sus notas y su revisión. En un mes `guardianes/run.mjs` pasó de 0,7 MB a 4,8 MB (×6,7), las suites «al revés» de 40 a
+   325 (×8) y las e2e de 159 a 399; todo eso corre en cada cambio siguiente: cada cambio es más lento que el anterior.
+3. **Los encargos pasan el 84 % de su tiempo en herramientas probando o esperando pruebas** (152 h): e2e 28 %, esperando corridas en segundo
+   plano 28 %, guardianes 15 %, «al revés» 13 %; buscar y leer código 12 %, tipos 3 %. En 9 días los encargos corrieron los guardianes 959
+   veces, e2e 1.642 y «al revés» 1.024 (corregido la tarde del 14: la primera cuenta, ~2.700 / ~4.800 / ~2.100, sumaba como corridas las
+   lecturas y búsquedas dentro de los archivos de prueba).
+4. **Cada paso de un encargo es caro.** Arranca con **74k tokens** cargados antes de hacer nada (instrucciones, herramientas, el encargo y 87
+   skills de 7 plugins de negocio, marketing, legal… que este proyecto no usa) y cada paso relee **211k** de media. 292 encargos, 29.188 pasos,
+   ~6.150 M tokens releídos y 23 M escritos (Opus 66 %, Sonnet 30 %, Fable 4 %). ~117 de los 292 fueron revisiones.
+   El bloque del alcohol: 21 encargos, 3.205 pasos, ~705 M tokens releídos, construido en ~11 h (13 dic 15:46 → 14 dic 02:30).
+5. **El orquestador pierde el hilo.** Una sola sesión desde el 10 dic, **14 compactaciones en 4 días**, 246k de contexto por paso; la memoria vive
+   en archivos que ya nadie puede leer: REVISION 962 KB (1.569 entradas), LAUNCH 1,2 MB, PROGRESS 538 KB. Por eso se re-proponían arreglos.
+6. **Se cambió el proceso 18 veces en 5 semanas** (AA, AD, AF, AG, AL, AM, AN, AR, AU, AV, AY, BB, BC, BD, BE, BF, BH, CC) y cada cambio fue más
+   herramienta que también hay que probar (`scripts/ci/subir.mjs` ya pesa 535 KB). En la semana del 16-22 nov el 70 % de las líneas nuevas
+   fueron pruebas, guardianes y CI.
+7. **El CI no es el cuello de botella.** 167 dirigidas del 3 al 14 dic (64 % verdes, mediana 23 min); 15-24 subidas a `main` por día. La
+   nocturna salió roja 17 de 21 veces (ya nadie la mira: es ruido). GitHub Pro solo sube el tope de trabajos a la vez (20 → 40) y una corrida
+   ya usa 42: no hace las máquinas más rápidas, y el CI es ~25 min de una función que tarda días. Ver «Descartado».
+
+**Línea base para comparar** (repetir la medición una semana después de aplicar el proceso nuevo): 74k al arrancar · 211k por paso · 84 % del
+tiempo de herramientas en pruebas · ~40 % de los encargos son revisiones (19 % del consumo) · 14 compactaciones en 4 días · LAUNCH 516
+abiertos · **semana 7-13 dic: 4.645 M tokens, consumo equivalente a $1.778 a precio de API** (agentes 91 %, orquestador 9 %).
+
+### Medida del 14 dic, tarde: en qué se va el consumo (cada paso pesado por el precio de su modelo)
+
+Pregunta del fundador: «¿qué ganamos, cuánto tiempo y cuántos tokens por semana?». Medido sobre los mismos 9 días. La escritura en la caché
+de un paso se le cobra a la herramienta del paso anterior, que la causó.
+- **Leer y buscar código: 40 %** del consumo de los agentes (leer 24 %, buscar 16 %). Solo leer `guardianes/run.mjs` (4,8 MB) es el **7,3 %**.
+- **Esperar pruebas: 15 %** (bucles 12 %, mirar resultados 3 %). La caché de un encargo dura **5 min** y la del orquestador 1 h. Si un encargo
+  espera más de 5 min, el paso siguiente vuelve a escribir todo su contexto en la caché. Esas reescrituras son el **21 %** de todo el consumo,
+  y 15 puntos de ese 21 % vienen justo después de esperar o correr pruebas.
+- **Correr pruebas: 17 %**. «Al revés» 7,2 %, e2e 5,9 %, guardianes 2,8 %, tipos 1,2 %. Del 61 % al 81 % de esas corridas fueron la tercera
+  vez o más dentro del mismo encargo.
+- **Escribir guardianes y «al revés»: 0,4 %.** Lo caro no es tenerlos: es el archivo gigante donde viven y correrlos una y otra vez.
+- **Revisiones: 19 %** del consumo. Antes conté 40 %, pero ese número era de encargos, no de consumo. 95 de las 117 revisiones eran de cosas
+  sensibles, y esas siguen. Fable fue el 12 % del consumo de los agentes.
+- **Encargos grandes:** 78 de 292 tienen más de 150 pasos y gastan el **67 %**. El 66 % del consumo pasa con más de 200k de contexto.
+- Por tipo de token: relectura de caché 43 %, escritura de caché 40 %, lo que escriben los modelos 18 %.
+- **El CI no se acorta** al sacar «al revés» de la dirigida: tarda 25,7 min con esos 12 trabajos y sin ellos (15 dirigidas verdes). Lo que se
+  gana está en los encargos.
+- Bloque del alcohol: 21 encargos, 3.205 pasos, $319 equivalentes.
+
+**Ahorro estimado de la lista final** (se comprueba con la medición semanal):
+- Agentes: entre −32 % y −47 %.
+  - Esperas: −9 a −12.
+  - Corridas repetidas: −4 a −6.
+  - «Al revés» de cada subida a la noche: −4 a −5.
+  - Guardianes en fragmentos, sin leer `run.mjs`: −5 a −6.
+  - Encargos chicos: −5 a −10.
+  - Revisión única y solo de lo sensible: −3 a −6.
+  - Plugins: hasta −2.
+- Orquestador: entre −30 % y −50 %.
+- En total, **del 30 % al 45 % menos consumo por el mismo trabajo**: el mismo plan rinde entre 1,4 y 1,8 veces.
+- Cada encargo, en alrededor de la mitad del tiempo, porque hoy el 84 % de su tiempo es probar o esperar.
+
+Herramienta de esta medida: `estimar.py`, `causal.py`, `detalle.py` y `ci.py`, en el scratchpad de la sesión. Si la medición semanal la
+necesita, pasa a `scripts/medir/`.
+
+## Proceso nuevo (CD, 14 dic)
+
+Rige desde hoy (CLAUDE.md reglas 6, 14 y 15 y «Flujo»; DECISIONES CD). Las cuatro decisiones del fundador están más abajo.
+
+**Rige desde hoy**
+- **Una sesión por bloque.** Al cerrar un bloque se reescribe «Ahora» de PROGRESS (≤ 40 líneas) y se abre sesión nueva; nunca una sesión de
+  días que se compacta. Al arrancar, el estado (qué está servido, qué falta subir, qué corre) sale solo, sin depender de la memoria.
+- **Encargos chicos.** Encargo ≤ 40 líneas, una pieza, ≤ ~100 pasos. Tipos + sus pruebas + guardianes **una vez, al final** (no en cada
+  paso). Las pruebas largas en primer plano con su tope, o en segundo plano esperando el aviso: nunca bucles de espera que relean contexto.
+- **Lo mecánico lo hace un script, no un modelo:** integrar un encargo, asignar el reparto y enganchar un guardián nuevo.
+- **Plugins que no son de este proyecto, apagados** en `.claude/settings.json` (negocio, marketing, legal, diseño, ingeniería, soporte,
+  productividad: 87 skills cargadas en cada paso).
+- **El proceso se congela.** Fuera de las tareas de abajo no se construyen más herramientas de proceso; un cambio de proceso solo sale de
+  una medición con `scripts/medir/proceso.py`, comparada con la línea base.
+
+**Decidido por el fundador el 14 dic (CD)**
+1. **CD-1 · No se congela el alcance** de la apertura: se sigue construyendo lo que el fundador pide antes de abrir. Cada pieza nueva lleva en
+   su plan el costo estimado (días y % de los tokens de la semana), para que decida con el dato.
+2. **CD-2 · Pruebas proporcionales (sí):** guardián + «al revés» solo tras un fallo real en dinero, permisos, secretos o despliegue (una
+   función nueva no trae los suyos); en cada subida, tipos, guardianes y las pruebas de lo tocado; «al revés» y la batería completa, de noche y
+   cuando cambia un guardián. Nada de lo que existe se quita.
+3. **CD-3 · Una sola revisión (sí):** solo dinero, permisos y migraciones, por el otro modelo (Sonnet ↔ Opus), una ronda; pantallas y textos
+   con su prueba y su captura; Fable no revisa por rutina.
+4. **CD-4 · El fundador revisa cada bloque al terminar** (≤ 5 cosas con captura). El fundador preguntó «¿cómo es mejor, cómo ganamos más
+   tiempo y menos tokens?»: por bloque, porque el fallo se arregla mientras el encargo aún tiene el contexto (arreglarlo semanas después es
+   otro encargo que relee todo) y porque la lista del final ya tenía 1.569 entradas que nadie puede recorrer. Se puede volver a la lista al
+   final cuando el fundador lo diga.
+
+**Decidido por el fundador el 14 dic, noche (CE): la lista final, con la revisión de Fable**
+
+Fable revisó el documento de los 25 pasos, sin leer el repositorio; lo comprobé contra la medida de la tarde. Respuestas del fundador, de a una:
+1. **Alcance: «Seguir igual».** Se abre cuando esté todo; CD-1 sigue. No se adoptan ni la puerta de alcance ni la apertura mínima de Fable.
+2. **Guardianes: «No borrar ninguno».**
+   - En cada subida corren los guardianes de lo tocado, cuando vivan en fragmentos con sus archivos; hasta entonces, todos (~1 min).
+   - De noche y antes de producción corren todos.
+   - Las funciones de dinero, permisos y datos personales nacen con su guardián y su «al revés»; lo demás lo recibe tras un fallo real.
+     Esto ajusta CD-2.
+3. **Pruebas: «Sí» a los caminos clave.**
+   - En cada subida: tipos, guardianes, las pruebas de lo tocado y las 30–40 de los caminos clave (registro, búsqueda, pedido, pago,
+     reembolso, el negocio recibe, el repartidor entrega, escaneo de entrada, el admin aprueba).
+   - Una vez cada noche: la batería completa, «al revés» y los 9 dispositivos.
+   - Antes de producción, todo dos veces, como siempre.
+4. **Primero, la nocturna en verde.** Lo vio Fable: mientras salga roja, mandar algo a la noche es borrarlo.
+5. **Los pendientes de seguridad salen del repositorio público.** También lo vio Fable: unos 25 pendientes abiertos de LAUNCH hablan de
+   seguridad o permisos.
+   - Pasan a un documento privado del fundador, y todos se arreglan antes de abrir.
+   - Desde ahora, ningún hueco abierto se escribe en un archivo público.
+6. **Lo que se toma de Fable sin chocar con ninguna regla:**
+   - Sonnet por defecto. Opus fue el 72 % del consumo de los encargos y, según el título, cerca de la mitad no era trabajo sensible.
+   - Arranque liviano: cada ayudante carga solo sus herramientas y un CLAUDE.md corto. La meta se fija después de medir.
+   - Cada encargo tiene un tope de pasos: al llegar, para y avisa.
+   - Cada encargo trae su lista de archivos.
+   - El revisor lee solo el cambio y su trozo del plan.
+   - En lo sensible, otro modelo revisa el plan de una página antes de construir.
+   - Las pruebas muestran solo lo que falla (≤ 30 líneas).
+   - Una espera que termina sola, nunca un bucle.
+   - Ningún ayudante espera más de 5 min, porque su memoria dura 5 min.
+   - Máximo 3 ayudantes a la vez.
+   - ESTADO.md de ≤ 100 líneas.
+   - Medición automática al cerrar cada bloque.
+7. **Lo que no se hace ahora, con su dato:**
+   - Cambiar `subir.mjs` por lo estándar de GitHub. Subir es menos del 1 % del consumo; la herramienta queda congelada y se revisa después de
+     partir las pruebas.
+   - Una base inicial en lugar de las 356 migraciones. Antes hay que medir cuánto tarda crear una base de prueba.
+   - Borrar pruebas inestables. Sigue la regla: se arreglan, y quitar una es decisión del fundador.
+   - Se descarta la selección de pruebas por pantalla (7b59dce5): en el caso medido no sumó ninguna prueba.
+- Ahorro estimado: 40–60 % menos consumo por el mismo trabajo, sumando la medida de la tarde, Sonnet por defecto y el arranque liviano. Se
+  comprueba con la medición de cada bloque.
+
+**Tareas en orden (CE; el estado se marca aquí)**
+- [x] Plugins ajenos apagados en `.claude/settings.json` (14 dic). Falta comprobar en la sesión siguiente que ya no salen y medir el arranque,
+  que hoy es de 74k.
+- [ ] 1. **Nocturna en verde.** Integrar las pruebas firmes (9ce3dbfc: 24 e2e y su guardián) y arreglar las rojas que queden. Lo hace Sonnet;
+  si falla dos veces, Opus.
+- [ ] 1b. **Seguridad fuera de lo público.** Los pendientes de seguridad abiertos pasan al documento privado; antes se mira qué guardianes leen
+  LAUNCH. Lo hace Opus.
+- [ ] 2. **Arranque y memoria.**
+  - Medir el arranque y bajarlo.
+  - ESTADO.md (≤ 100 líneas) sale solo al arrancar: qué está servido, qué falta subir, qué corre en el CI y qué worktrees siguen vivos.
+  - Lo cerrado de REVISION, LAUNCH y PROGRESS pasa a `docs/archivo/`. Nada se borra.
+  - La medición se hace sola al cerrar cada bloque.
+- [ ] 3. **Integrar con un comando.**
+  - Un solo comando hace todo: worktree, merge, guardián nuevo, reparto, tipos, y guardianes y pruebas de lo tocado.
+  - `run.mjs` engancha solo los `guardianes/fragmentos/*.mjs`, y el reparto asigna solo cada prueba nueva.
+  - Las pruebas muestran solo lo que falla, y la espera termina sola.
+- [ ] 4. **CI.** Va solo y después del paso 1.
+  - En cada subida: lo tocado y los caminos clave.
+  - Una vez cada noche: la batería completa, «al revés» y los dispositivos.
+  - Se ajustan los guardianes del CI que exigían todo en cada corrida; lo autorizan CD-2 y CE.
+  - Lo escribe Opus y lo revisa Sonnet.
+- [ ] 5. **Tres listas de pendientes:** «bloquea abrir», «antes de encender X» y «después de abrir», con su cuenta cada semana. De REVISION
+  quedan como máximo 20 que de verdad esperan al fundador; el resto va al archivo. Lo hace Haiku con un script.
+- [ ] 6. **Retomar lo pausado** (PROGRESS, «14 dic · PAUSA»).
+
+## Hecho (vigente)
+
+| Letra | Fecha | Qué | Dónde vive |
+|---|---|---|---|
+| Z | 5 nov | Modelo por costo de equivocarse; documentos grandes por búsqueda; CLAUDE.md estable (caché); nunca `max` | CLAUDE.md regla 14 |
+| AD | 14 nov | La confirmación completa (~3 h) solo en hitos; por bloque, revisión rápida | CLAUDE.md «En el CI» |
+| AF | 20 nov | El sandbox no espera la confirmación completa | CLAUDE.md |
+| AG | — | Una punta a punta que falla se repite una vez (INESTABLE); al revés y guardianes nunca | CLAUDE.md «En el CI» |
+| AL | 22 nov | Vía rápida de diseño, captura primero, entregar por partes, hasta 4 encargos en paralelo | `scripts/ci/subir.mjs --subir` |
+| AM | 22 nov | Estructura del CI guardada por guardianes; push de solo documentos = señal rápida | `guardianes/run.mjs` |
+| AN | 23 nov | Ajustes de diseño en tandas; pruebas del retoque una vez al cierre de la ronda | CLAUDE.md |
+| AR | 24 nov | Comprobaciones a la vez y sin build local en la vía rápida; la imagen no repite tipos; un ajuste sube solo | `subir.mjs`, `tiposAntesDeLaImagen` |
+| AU | 24 nov | Tras una roja, `--repaso <corrida>` corre solo rojas + lo tocado (no si cambió `.github/` o `pruebas/lib/`) | `subir.mjs --repaso` |
+| AV | 24 nov | Código no sensible por vía rápida — **la parte de código está APAGADA** (no se pudo hacer segura) | CLAUDE.md |
+| AY | 28 nov | El CI sale a la vez que las pruebas locales; roja local cancela la corrida; levanta la base si está caída | `subir.mjs` |
+| BB-2 | 3 dic | La sesión arranca lista (Docker, base, dependencias, aviso de disco) | `.claude/hooks/session-start.sh` |
+| BB-3 | 3 dic | **Varios paquetes revisados y subidos a la vez** (tanda) | `subir.mjs` |
+| BB-5 | 3 dic | Se repiten solos los trabajos caídos por red o máquina | CI |
+| BB-Pro | 3 dic | GitHub Pro activado: tope ~40 trabajos a la vez (una corrida usa 42) | cuenta |
+| BC | 4 dic | Ahorro de tokens: una sola ronda de revisión (lo menor a LAUNCH); sesiones cortas; dejar terminar lo que corre | CLAUDE.md regla 14 |
+| BE | 4 dic | Una sola corrida completa por tanda; el push a `main` reusa el verde del mismo árbol (~3 min) | `ci.yml`, guardián del reuso |
+| BF | 5 dic | Migraciones locales antes de lo tocado; lo tocado suma al revés que nombran el archivo; repaso de partes; al revés en N partes medidas; build reusado; `main` reusa imágenes | `subir.mjs`, `repartir.mjs`, `ci.yml` |
+| CC | 14 dic | Reafirma BB-3/BC para el camino normal (migraciones incluidas); guardián que solo endurece va con su código | CLAUDE.md «Subidas juntas» |
+| — | 14 dic | Al revés reequilibrado con tiempos REALES del CI (`repartir.mjs --alreves --duraciones <logs>`), no los locales (salían 10701 s contra 6028 s reales) | `pruebas/reparto-alreves.json` |
+| — | 14 dic | Volúmenes viejos de Docker borrados (43 GB); el disco lleno frenaba todo | — |
+
+## Descartado o aparcado (no volver a proponer sin dato nuevo)
+
+- **GitHub Pro para acelerar el CI:** no acelera nada en un repo público (los minutos ya son gratis); solo sube el tope de trabajos a la vez. Servidores más grandes piden el plan Team y se pagan por minuto (BF).
+- **Servidor de CI propio en Hetzner:** no (BB-4).
+- **Vista previa en servidor aparte (~€10/mes) o servidor más rápido (+€8,50/mes):** no aprobados (AR).
+- **Cortar la corrida en el primer rojo:** aparcado, choca con el repaso de AU (BB-1).
+- **Vía rápida para código:** apagada; no se pudo hacer segura con alcance útil (AV).
+- **Partir `guardianes/run.mjs`:** no; se aceleran los guardianes lentos (BB).
+
+## Reglas de operación que ahorran (las rompo si no las miro)
+
+- No lanzar una subida mientras `main` corre una corrida completa: se encolan (42 trabajos > tope 40) y se pierden 7–11 min.
+- Pocos mensajes de estado: solo cambios reales.
+- Antes de lanzar una dirigida, correr aquí las pruebas que más probablemente caen (AU): dos rojas de hoy (9al-6, 9al-7) se cazaron solo en el CI, ~1 h perdida.
+- Si la confirmación pasa de 25 min o `main` queda rojo por el propio CI, se arregla antes que nada (CLAUDE.md).
+
+## Abierto (pausado el 14 dic)
+
+- Elegir las pruebas locales por pantalla tocada (`scripts/ci/alcance.mjs`) — encargo en curso.
+- Guardián de pruebas frágiles (campos por posición, texto ambiguo) — encargo en curso.
+- Rojas de la corrida nocturna (roja 7 de 8 noches, 57 min dos veces al día compitiendo por el tope) — encargo en curso.
