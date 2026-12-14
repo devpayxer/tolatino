@@ -2,7 +2,7 @@ import "server-only";
 import { cfgSql, valor } from "./config";
 import { horasTxt } from "./plazo-txt";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
-import { qAcceso } from "./acceso-db";
+import { ponerAcceso, qAcceso } from "./acceso-db";
 import { cobrarOperacion, devolverAlCancelar, soltarRetencion } from "./cobros";
 import { dineroAlNegocio, soltadaO, vistaSoltada, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
 import { cobrarLiquidacion, conEstimado, planLiquidar } from "./estimados";
@@ -44,7 +44,7 @@ const ev = (c: Q, op: string, kind: string, actor: "user" | "member" | "system" 
 
 /* ── Avisos ── */
 async function datos(numero: string) {
-  return (await db().query<{ uid: string; biz: string; negocio: string; dia: string; dia_en: string; hora: string; cliente: string; servicio: string; servicio_en: string; dep: number; pay: string | null; alt_dia: string | null; alt_dia_en: string | null; alt_hora: string | null; rubro: string | null }>(
+  return (await qAcceso<{ uid: string; biz: string; negocio: string; dia: string; dia_en: string; hora: string; cliente: string; servicio: string; servicio_en: string; dep: number; pay: string | null; alt_dia: string | null; alt_dia_en: string | null; alt_hora: string | null; rubro: string | null }>({ sistema: "avisos-citas" }, 
     `select o.details->>'rubro' as rubro, o.user_id::text as uid, o.business_id as biz, b.name as negocio, to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en, to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora,
             coalesce(u.first_name, '') as cliente, coalesce(o.details #>> '{svc,es}', '') as servicio, coalesce(nullif(o.details #>> '{svc,en}', ''), o.details #>> '{svc,es}', '') as servicio_en, o.deposit_cents as dep, p.status as pay,
             to_char((cp.proposed->>'ymd')::date, 'FMDD/FMMM') as alt_dia, to_char((cp.proposed->>'ymd')::date, 'FMMM/FMDD') as alt_dia_en, case when cp.proposed ? 'm' then to_char(make_time(((cp.proposed->>'m')::int / 60), ((cp.proposed->>'m')::int % 60), 0), 'FMHH12:MI AM') end as alt_hora
@@ -199,6 +199,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
   let despues: (() => Promise<void>) | null = null;
   const r = await txAuditada(alGuardar, async (c): Promise<ResC> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
+    await ponerAcceso(c, { negocio });
     const o = await leerCita(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     const ya = no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
@@ -298,6 +299,7 @@ export async function citaCambio(negocio: string, numero: string, que: "aceptar"
   await vencerCitas({ negocio, numero });
   const r = await txAuditada(alGuardar, async (c): Promise<ResC> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
+    await ponerAcceso(c, { negocio });
     const o = await leerCita(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed") return no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
     const p = (await c.query<{ id: string; ymd: string; m: number }>(`select id::text, proposed->>'ymd' as ymd, (proposed->>'m')::int as m from change_proposals where operation_id = $1::bigint and side = 'customer' and status = 'open' order by change_proposals.id desc limit 1`, [o.id])).rows[0];
@@ -332,6 +334,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
   if (!biz) return no("Esa cita no existe.", "That booking does not exist.");
   const r = await tx(async (c): Promise<ResC> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [biz]);
+    await ponerAcceso(c, { usuario: userId });
     const o = await leerCita(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     const ya = no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");

@@ -109,10 +109,11 @@ export async function accionBoletoAdmin(s: Staff, code: string, paso: "reenviar"
 }
 
 /* La ficha del evento en el Super Admin: VENDIDOS · BRUTO · COMISIÓN · DEVUELTOS y las últimas órdenes. */
-export async function ventasEventoAdmin(eventoId: string) {
+/* Seguridad · S-02 · staffId: la persona del equipo que ya pasó requerir("evt", "ver"); los cobros tienen RLS. */
+export async function ventasEventoAdmin(eventoId: string, staffId: string) {
   if (!ID.test(eventoId)) return null;
   const [k, o] = await Promise.all([
-    db().query<{ vendidos: number; bruto: number; comision: number; devuelto: number; ordenes: number; cortesias: number; transferidos: number; espera: number; cancelados: number }>(
+    qAcceso<{ vendidos: number; bruto: number; comision: number; devuelto: number; ordenes: number; cortesias: number; transferidos: number; espera: number; cancelados: number }>({ equipo: staffId }, 
       `select (select count(*)::int from tickets where event_id = $1::bigint and status in ('valid', 'used') and kind = 'paid') as vendidos,
               -- 6d · Cortesías vivas, transferencias recibidas, personas en lista de espera y boletos devueltos.
               (select count(*)::int from tickets where event_id = $1::bigint and status in ('valid', 'used') and kind = 'comp') as cortesias,

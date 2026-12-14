@@ -678,6 +678,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
   const cobros = await import("@/lib/cobros");
   // (1) La intención: el caso bloqueado, la devolución del caso (la que ya tenga o una nueva) y su auditoría, juntas.
   const a = await tx(async (c): Promise<string | { rf: string | null; estado: "pending" | "done" | "manual" | null }> => {
+    await ponerAcceso(c, { equipo: s.id });
     const q = (await c.query<{ hid: string; op: string; num: string; city: string | null; uid: string; cliente: string | null }>(
       `select h.id::text as hid, h.operation_id::text as op, h.number as num, q.city_id as city, h.user_id::text as uid, o.user_id::text as cliente
          from queue_items q join help_requests h on h.id = q.subject_id::bigint left join operations o on o.id = h.operation_id
@@ -925,7 +926,7 @@ export async function decidirDisputa(id: string, accion: "responder" | "aceptar"
   // 30 nov (0258 · cuarta revisión de Fable, I1) · Una disputa de un cobro de su propia persona (quien pagó o el dueño del pedido; su cuenta, una fusionada o
   // la cuenta en que terminó) la decide otra persona del equipo: «Aceptar» le devolvía el dinero a costa del negocio. «Responder» (o «Aceptar») la disputa de un
   // negocio suyo lo cierra abrir() (0260, guardián equipoNoActuaSobreSuNegocio). Guardián equipoNoActuaSobreSuPersona.
-  const dp = (await db().query<{ quien: string | null; cliente: string | null }>(
+  const dp = (await qAcceso<{ quien: string | null; cliente: string | null }>({ equipo: s.id }, 
     `select p.user_id::text as quien, o.user_id::text as cliente from disputes d left join payments p on p.id = d.payment_id left join operations o on o.id = coalesce(d.operation_id, p.operation_id)
       where d.id = $1::bigint`, [q.subject_id])).rows[0];
   if (await esSuPersona(db(), s.id, dp?.quien, dp?.cliente)) return no(E2("Esa disputa es de un cobro tuyo (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.", "That dispute is about a charge of yours (from your account or one merged with yours): another team member decides it."));
