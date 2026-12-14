@@ -1,0 +1,86 @@
+# Seguridad · S-13 · El firewall del proveedor para el SANDBOX (tolatino-pruebas-1, servidor 174559637), además del filtro de nginx: 80 y 443 SOLO
+# desde los rangos de Cloudflare (los del día si llegan completos; si no, infra/comun/cloudflare-rangos.txt) e ICMP para el diagnóstico; nada más
+# entra (tampoco el 22). Reúsa scripts/produccion/firewall.sh (reglas-app cloudflare) y la API de scripts/produccion/hetzner.sh con el token del
+# proyecto de pruebas (entorno «ensayo»). Solo a mano y con confirmación; solo ese servidor (por su id, comprobando su nombre), con su firewall
+# propio «tolatino-pruebas-app» aplicado al servidor por id: nada más del proyecto cambia.
+# · APLICAR: crea o pone al día las reglas y lo aplica al servidor si no lo tenía; después comprueba que /api/salud sigue en 200 por el dominio y,
+#   si no vuelve en un minuto, lo quita solo (vuelta atrás) y falla.
+# · QUITAR: lo desprende del servidor (el rescate por SSH, sandbox-rescate.yml, necesita el 22: QUITAR antes del rescate y APLICAR después).
+# Va aparte de sandbox-rescate.yml: ese flujo tiene exactamente sus dos modos (guardián sandboxSeArreglaSolo).
+name: Firewall del sandbox
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: "APLICAR = 80/443 solo desde Cloudflare en el sandbox · QUITAR = el sandbox sin este firewall (para el rescate por SSH)"
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: sandbox-rescate
+  cancel-in-progress: false
+jobs:
+  firewall:
+    runs-on: ubuntu-latest
+    environment: ensayo
+    timeout-minutes: 10
+    env:
+      HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+      SERVIDOR: "174559637"
+      NOMBRE: tolatino-pruebas-1
+      FW: tolatino-pruebas-app
+    steps:
+      - name: Confirmación
+        env: { CONFIRMAR: "${{ inputs.confirmar }}" }
+        run: |
+          set -euo pipefail
+          case "$CONFIRMAR" in APLICAR|QUITAR) ;; *) echo "::error::Escribe APLICAR o QUITAR en «confirmar» (no se tocó nada)"; exit 1 ;; esac
+          [ -n "$HCLOUD_TOKEN" ] || { echo "::error::Falta el secreto HCLOUD_TOKEN en el entorno «ensayo» (no se tocó nada)"; exit 1; }
+      - uses: actions/checkout@v4
+      - name: Firewall del servidor del sandbox
+        timeout-minutes: 5
+        env: { CONFIRMAR: "${{ inputs.confirmar }}" }
+        run: |
+          set -euo pipefail
+          . scripts/produccion/hetzner.sh
+          N=$(hapi GET "/servers/$SERVIDOR" | jq_ "d['server']['name']")
+          [ "$N" = "$NOMBRE" ] || { echo "::error::El servidor $SERVIDOR se llama «$N», no $NOMBRE: no se toca nada"; exit 1; }
+          id=$(firewall_de "$FW")
+          aplicado() { hapi GET "/firewalls/$1" | jq_ "any(a.get('type') == 'server' and (a.get('server') or {}).get('id') == $SERVIDOR for a in d['firewall']['applied_to'])"; }
+          QUIEN=$(printf '[{"type":"server","server":{"id":%s}}]' "$SERVIDOR")
+          if [ "$CONFIRMAR" = QUITAR ]; then
+            if [ -n "$id" ] && [ "$(aplicado "$id")" = True ]; then hapi POST "/firewalls/$id/actions/remove_from_resources" "{\"remove_from\":$QUIEN}" > /dev/null; echo "✓ $FW quitado de $NOMBRE"
+            else echo "$NOMBRE no tenía $FW (nada que quitar)"; fi
+            exit 0
+          fi
+          reglas=$(bash scripts/produccion/firewall.sh reglas-app cloudflare)
+          # Solo 80 y 443 desde rangos de Cloudflare (nunca 0.0.0.0/0) e ICMP: si no, no se aplica.
+          printf '%s' "$reglas" | python3 -c 'import json, sys
+          r = json.load(sys.stdin); web = [x for x in r if x["protocol"] == "tcp"]
+          ok = sorted(x["port"] for x in web) == ["443", "80"] and all(len(x["source_ips"]) >= 15 and "0.0.0.0/0" not in x["source_ips"] and "::/0" not in x["source_ips"] for x in web) and len(r) == 3
+          sys.exit(0 if ok else 1)' || { echo "::error::Las reglas no son 80/443 solo desde Cloudflare: no se aplica nada"; exit 1; }
+          if [ -z "$id" ]; then
+            id=$(hapi POST /firewalls "$(printf '{"name":"%s","rules":%s,"labels":{"tolatino":"si"}}' "$FW" "$reglas")" | jq_ "d['firewall']['id']")
+            echo "✓ $FW creado ($id)"
+          else firewall_reglas "$id" "$reglas"; echo "✓ $FW con las reglas del día"; fi
+          if [ "$(aplicado "$id")" != True ]; then hapi POST "/firewalls/$id/actions/apply_to_resources" "{\"apply_to\":$QUIEN}" > /dev/null; echo "✓ $FW aplicado a $NOMBRE"; else echo "$FW ya estaba aplicado a $NOMBRE"; fi
+      - name: El sandbox sigue sirviendo (por Cloudflare); si no, vuelta atrás
+        if: inputs.confirmar == 'APLICAR'
+        timeout-minutes: 4
+        run: |
+          set -uo pipefail
+          c=000
+          for _ in 1 2 3; do
+            sleep 20
+            c=$(curl -s -o /dev/null -m 30 -w '%{http_code}' https://pruebas.tolatino.com/api/salud || echo 000)
+            echo "/api/salud $c"; [ "$c" = 200 ] && exit 0
+          done
+          # Vuelta atrás automática: sin salud con el firewall puesto, se quita (como QUITAR) y el flujo falla.
+          echo "::error::/api/salud contestó $c con el firewall puesto: se quita $FW de $NOMBRE (vuelta atrás)"
+          . scripts/produccion/hetzner.sh
+          id=$(firewall_de "$FW") || id=""
+          if [ -n "$id" ] && hapi POST "/firewalls/$id/actions/remove_from_resources" "$(printf '{"remove_from":[{"type":"server","server":{"id":%s}}]}' "$SERVIDOR")" > /dev/null; then
+            echo "✓ $FW quitado de $NOMBRE"
+          else echo "::error::No se pudo quitar $FW: corre este flujo con QUITAR"; fi
+          exit 1
