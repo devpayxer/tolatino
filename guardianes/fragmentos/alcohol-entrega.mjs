@@ -2,7 +2,7 @@
 // LLEVA el alcohol, cuándo se entrega y la vuelta sin ID. Lo integra Fable en guardianes/run.mjs (encargo 9al-9) como parte del guardián de alcohol;
 // mientras tanto corre solo: «node guardianes/fragmentos/alcohol-entrega.mjs» (sale 1 con las líneas «[alcoholLleva] …», el mismo formato de run.mjs).
 // Al revés: pruebas/alreves/alrevesAlcoholLleva.cjs (usa run.mjs --solo alcoholLleva si ya está integrado). De punta a punta: pruebas/e2e/alc9al6.cjs.
-// Se engancha solo: guardianes/run.mjs carga cada guardianes/fragmentos/*.mjs y registra su única función exportada (14 dic).
+// Se engancha solo: guardianes/run.mjs carga cada .mjs de guardianes/fragmentos y registra su única función exportada (14 dic).
 //
 // Afirma:
 // (1) repartidor_puede_alcohol (su ÚLTIMA definición): solo la constancia RAMP «approved», vigente en la fecha de SU ciudad en cada consulta, de un

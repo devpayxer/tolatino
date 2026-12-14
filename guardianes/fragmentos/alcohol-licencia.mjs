@@ -2,7 +2,7 @@
 // el artículo atado a la tienda y la historia de solo inserción. Lo integra Fable en guardianes/run.mjs (encargo 9al-9) como parte de
 // alcoholSoloConLicencia(); mientras tanto corre solo: «node guardianes/fragmentos/alcohol-licencia.mjs» (sale 1 con las líneas «[alcoholSoloConLicencia] …»,
 // el mismo formato de run.mjs). Al revés: pruebas/alreves/alrevesAlcoholLicencia.cjs (usa run.mjs --solo alcoholSoloConLicencia si ya está integrado).
-// Se engancha solo: guardianes/run.mjs carga cada guardianes/fragmentos/*.mjs y registra su única función exportada (14 dic).
+// Se engancha solo: guardianes/run.mjs carga cada .mjs de guardianes/fragmentos y registra su única función exportada (14 dic).
 //
 // Afirma:
 // (1) La ÚLTIMA definición de alcohol_licencia_vigente (ultimaFn) tiene la firma (p_business text, p_at timestamptz default now()) y exige, cada una en su

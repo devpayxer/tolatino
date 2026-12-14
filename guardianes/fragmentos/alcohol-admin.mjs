@@ -1,7 +1,7 @@
 // 9al-7 (BQ, CA; plan docs/diseno/plan/alcohol.md §7.1, §7.2, §7.6) · Fragmento del guardián alcoholPanelYAdmin: el panel del negocio y el Super Admin
 // conectados al alcohol, en lo que toca permisos, dinero o datos personales. Lo integra Fable en guardianes/run.mjs (encargo 9al-9); mientras tanto corre
 // solo: «node guardianes/fragmentos/alcohol-admin.mjs» (sale 1 con las líneas «[alcoholPanelYAdmin] …», el mismo formato de run.mjs).
-// Al revés: pruebas/alreves/alrevesAlcoholAdmin.cjs. Se engancha solo: guardianes/run.mjs carga cada guardianes/fragmentos/*.mjs y registra su única función exportada (14 dic).
+// Al revés: pruebas/alreves/alrevesAlcoholAdmin.cjs. Se engancha solo: guardianes/run.mjs carga cada .mjs de guardianes/fragmentos y registra su única función exportada (14 dic).
 //
 // Afirma:
 // (1) Paso doble: alcohol_confirmaciones (0444) la confirma OTRA persona del equipo activa, dentro de 72 h, sin cambiar lo propuesto, y nada se borra.
