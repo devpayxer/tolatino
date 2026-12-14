@@ -14,7 +14,6 @@
 //      «ok», su renglón de auditoría (panel.alcohol_revision, sin las fechas) y «Lo recogió» entra; quien solo mira no revisa.
 // Uso: DATABASE_URL=… node pruebas/e2e/alc9al7recoger.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
-const { declarar } = require('../lib/acceso-firmado.cjs'); // Seguridad · S-03: quién pide, firmado como lo firma la app
 const path = require('path');
 const { randomUUID } = require('crypto');
 const { cargar } = require('../lib/ts-servidor.cjs');
@@ -37,7 +36,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
   const q = (t, v = []) => enFila(() => conSp(() => C.query(t, v)));
   const v1 = async (t, v = []) => (await q(t, v)).rows[0];
   // Una escritura como la app con la marca de quien pide: el error entero (mensaje y hint), o null si entró.
-  const comoAppErr = async (acc, t, v = []) => { try { await enFila(() => conSp(() => comoApp(async () => { await declarar(C, acc); return C.query(t, v); }))); return null; } catch (e) { return e; } };
+  const comoAppErr = async (acc, t, v = []) => { try { await enFila(() => conSp(() => comoApp(async () => { await C.query(`select set_config('tolatino.acceso', $1, true)`, [acc]); return C.query(t, v); }))); return null; } catch (e) { return e; } };
   const atrasar = (t, v = []) => enFila(() => conSp(async () => { await C.query('set local session_replication_role = replica'); const r = await C.query(t, v); await C.query('set local session_replication_role = origin'); return r; }));
 
   try {

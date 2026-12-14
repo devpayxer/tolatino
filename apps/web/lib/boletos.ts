@@ -48,7 +48,7 @@ export async function filaVenta(q: Q, fecha: string): Promise<FilaVenta | null> 
   return (await q.query<FilaVenta>(
     `select e.id::text as eid, e.slug, e.title, e.status as est, e.entry, b.id as biz, b.name as bname, e.max_per_person as mpp, e.min_age as edad, d.id::text as fid,
             d.local_date::text as ldate, d.city_id as city, ci.timezone as tz, d.listable, d.status as dst, d.ends_at <= now() as pasado, bol_venta_hasta(e, d) <= now() as cerrada,
-            coalesce(st.plan, 'free') = 'pro' as pro, (select k.cuenta from negocio_cuenta_cobro(b.id) k where k.cobra and not k.pausada) as cuenta,
+            coalesce(st.plan, 'free') = 'pro' as pro, (select a.stripe_account_id from stripe_accounts a where a.business_id = b.id and a.charges_enabled and not a.payouts_paused) as cuenta,
             (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
             to_char(bol_venta_hasta(e, d) at time zone ci.timezone, 'FMHH12:MI AM') as hasta, f.dark,
             case when e.venue_mode = 'other' then e.venue_name else b.name end as venue, e.kind, e.span_days as span, e.start_date::text as inicio,

@@ -23,8 +23,6 @@ services:
       DATABASE_URL_ANALISIS: ${DATABASE_URL_ANALISIS:-}
       AUTH_SECRET: ${AUTH_SECRET}
       DATOS_SECRET: ${DATOS_SECRET:-}
-      # Seguridad · S-03 · La llave que firma quién pide para la base (lib/acceso-db.ts); la misma que roles.sh deja en acceso_llave.
-      DB_ACCESO_LLAVE: ${DB_ACCESO_LLAVE:-}
       QR_LLAVE_PRIVADA: ${QR_LLAVE_PRIVADA:-}
       TOLATINO_SMS_MODO: pruebas
       # 9dd-3 · DoorDash Drive del sandbox sin cuenta: el simulador DENTRO de la app (tabla sim_drive). Apagado tras «reparto.drive» como todo Drive.
@@ -75,10 +73,6 @@ services:
       REVISION_CODIGO_NEGOCIO: ${REVISION_CODIGO_NEGOCIO:-}
       REVISION_CODIGO_REPARTIDOR: ${REVISION_CODIGO_REPARTIDOR:-}
       REVISION_CODIGO_PUERTA: ${REVISION_CODIGO_PUERTA:-}
-    # Seguridad · S-12 · La página de estado del servidor (la escriben deploy.sh y tolatino-sync), SOLO lectura: /api/vigia/estado lee de aquí sus
-    # archivos de nombre fijo (lib/vigia.ts) para la vigilancia del CI, que ya no entra por /estado/ (Cloudflare Access delante).
-    volumes:
-      - /var/www/estado:/srv/estado:ro
     networks: [default, interna]
     depends_on:
       db:

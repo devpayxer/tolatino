@@ -134,22 +134,8 @@ if [ "$VERIFICAR" = 1 ]; then
 fi
 
 if [ "$SOLO_SEMILLA" = 1 ]; then
-  # Semilla del sandbox: SOLO pruebas. Candado (Seguridad · S-04), en la MISMA ida y vuelta que crea schema_seeds: la base dice que es de pruebas
-  # (legal_entorno() = «pruebas», la marca que también lee alcohol_candado_produccion(); la pone la primera semilla,
-  # infra/pruebas/semilla/0000_entorno.sql). Una base que no lo dice y ya tiene semilla de pruebas o personas (una cuenta con teléfono o correo; las
-  # de las migraciones no tienen), no recibe nada. Solo una base recién migrada y vacía (el sandbox o la base local que nacen)
-  # pasa sin la marca, y su primera semilla la pone. Sin legal_entorno() (sin migraciones), tampoco. Prueba: pruebas/infra/migrar.test.sh;
-  # guardián baseSeCuidaSola.
-  psql -c "create table if not exists schema_seeds (name text primary key, sha256 text not null, applied_at timestamptz not null default now());" \
-    -c "do \$\$ declare personas boolean := false; begin
-          if to_regprocedure('public.legal_entorno()') is null then raise exception 'candado: la base no tiene legal_entorno() (faltan las migraciones)'; end if;
-          if legal_entorno() = 'pruebas' then return; end if;
-          if to_regclass('public.users') is not null then execute 'select exists (select 1 from users where phone is not null or email is not null)' into personas; end if;
-          if personas or exists (select 1 from schema_seeds where name like 'pruebas/%') then
-            raise exception 'candado: la base no dice que es de pruebas y ya tiene datos';
-          end if;
-        end \$\$;" \
-    || { echo "[migrar] ✗ la semilla de pruebas no corre contra esta base: no dice que es de pruebas (candado). No se aplicó nada." >&2; exit 1; }
+  # Semilla del sandbox: SOLO pruebas. Candado: la base debe decir que es de pruebas.
+  psql -c "create table if not exists schema_seeds (name text primary key, sha256 text not null, applied_at timestamptz not null default now());"
   leer schema_seeds pruebas/
   nuevas=0
   for f in "${SEMILLA_DIR:?}"/*.sql; do

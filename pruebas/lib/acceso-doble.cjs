@@ -13,8 +13,6 @@ module.exports = function accesoDoble(B) {
     declarados, // lo que se declaró, en orden (texto de tolatino.acceso), por si la prueba quiere mirarlo
     textoAcceso: real.textoAcceso,
     ponerAcceso: async (_c, a) => { declarados.push(real.textoAcceso(a)); },
-    // Su tx() no abre una transacción: nunca hay una declaración previa que respetar (quien llama declara siempre, como antes de hayAcceso).
-    hayAcceso: async () => false,
     txAcceso: (a, f) => { declarados.push(real.textoAcceso(a)); return tx(f); },
     qAcceso: (a, texto, valores = []) => { declarados.push(real.textoAcceso(a)); return tx((c) => c.query(texto, valores)); },
   };
