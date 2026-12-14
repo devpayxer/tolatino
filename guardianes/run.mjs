@@ -16717,6 +16717,10 @@ const guardianes = {
     if (!/else if \(e\.estado !== 'quote'\) \{ est = 409; r = ddErr\('duplicate_delivery_id'/.test(sim) || !/else if \(e\.estado !== 'created'\) \{ est = 409; r = ddErr\('cancel_not_allowed'/.test(sim)) falla(G, SIM, 0, "el simulador de Drive contesta como la API: 409 al aceptar dos veces y no deja cancelar después del Dasher");
     const e2e = readFileSync(E2E, "utf8");
     if (!/proveedores-sim\/sim\.cjs/.test(e2e) || !/^const \{ cargar \} = require\('\.\.\/lib\/ts-servidor\.cjs'\);$/m.test(e2e) || !/cargar\('apps\/web\/lib\/drive-proveedor\.ts'[,)]/.test(e2e)) falla(G, E2E, 0, "drv9dd1 ya no prueba el adaptador real contra el simulador");
+    // 14 dic (Seguridad · S-19) · «Probar» cualquier llave pasa por el tope compartido antes de llamar al proveedor.
+    { const lp = readFileSync(LP, "utf8"), f = lp.slice(lp.indexOf("export async function probarLlave"));
+      const t = f.indexOf('if (!(await dentroDelTope("llave_probar", grupoDe(tipo), PRUEBAS_POR_MINUTO, 60))) return { ok: false, resultado: "demasiadas" };'), c = f.indexOf("await llamar(tipo)");
+      if (t < 0 || c < 0 || t > c || !/^const PRUEBAS_POR_MINUTO = [1-9]\d?;$/m.test(lp)) falla(G, LP, 0, "«Probar» una llave pasa antes por su tope compartido (dentroDelTope «llave_probar» por proveedor, pocas por minuto) y después llama"); }
   },
 
   /* 9dd-3 (BN y BO, 11 dic; plan doordash-drive.md §3) · driveWebhookConLlave: el aviso de DoorDash (POST /api/doordash/webhook) entra por UN orden fijo:
