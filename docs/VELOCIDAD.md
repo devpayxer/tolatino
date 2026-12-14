@@ -148,10 +148,8 @@ Fable revisó el documento de los 25 pasos, sin leer el repositorio; lo comprob�
 **Tareas en orden (CE; el estado se marca aquí)**
 - [x] Plugins ajenos apagados en `.claude/settings.json` (14 dic). Falta comprobar en la sesión siguiente que ya no salen y medir el arranque,
   que hoy es de 74k.
-- [x] 1. **Nocturna en verde.** Integrar las pruebas firmes (9ce3dbfc: 24 e2e y su guardián) y arreglar las rojas que queden. Lo hace Sonnet;
-  si falla dos veces, Opus. _Hecho (14 dic): las pruebas firmes subieron con la tanda de las 06:44 (c9531577) y la nocturna de las 09:10 salió
-  entera en verde sobre ese commit (corrida 49251360855: 66 trabajos, al revés en 12 partes, los 9 dispositivos; solo se saltó la confirmación,
-  que es a mano)._
+- [ ] 1. **Nocturna en verde.** Integrar las pruebas firmes (9ce3dbfc: 24 e2e y su guardián) y arreglar las rojas que queden. Lo hace Sonnet;
+  si falla dos veces, Opus.
 - [x] 1b. **Seguridad fuera de lo público.** Los pendientes de seguridad abiertos pasan al documento privado; antes se mira qué guardianes leen
   LAUNCH. Lo hace Opus. _Hecho (14 dic, noche, Opus): de las 516 tareas abiertas de LAUNCH, 161 nombraban algo de seguridad y 20 explicaban un
   hueco abierto; su detalle está en el documento privado del fundador («Seguridad: pendientes privados») y en LAUNCH quedan como «Seguridad · S-01»
@@ -160,12 +158,7 @@ Fable revisó el documento de los 25 pasos, sin leer el repositorio; lo comprob�
   huecosEnPrivado (al revés 10/10): ninguna tarea abierta de LAUNCH ni de DESPUES usa el vocabulario de un ataque. El texto de antes sigue en el
   historial de git (no se reescribe). Por CE se arreglan antes de abrir, también los ocho que el triaje del 7 dic había dejado para después
   (S-10 y S-12 a S-18)._
-- [ ] 2. **Arranque y memoria.** _14 dic, mañana (Opus; Sonnet escribió estado.mjs): medido hoy, arranque de un encargo 74k (igual: los plugins
-  apagados no se notan en una sesión reanudada) y paso del orquestador 255k de media con 17 compactaciones en el día; lo que más pesa es la
-  sesión larga, no el arranque. Hecho: el ESTADO sale solo (scripts/estado.mjs, 3 s), lo cerrado de LAUNCH (920 tareas) y la historia de
-  PROGRESS van a docs/archivo/ (LAUNCH 6462 → 2362 líneas, PROGRESS 3609 → 116), y .claude/agents trae obrero (Sonnet) y buscador (Haiku)
-  con solo archivos y terminal. Falta: medir el arranque en una sesión nueva (plugins y agentes) y la medición sola al cerrar cada bloque,
-  que va con el comando de integrar (paso 3). REVISION se ordena en el paso 5._
+- [ ] 2. **Arranque y memoria.**
   - Medir el arranque y bajarlo.
   - ESTADO.md (≤ 100 líneas) sale solo al arrancar: qué está servido, qué falta subir, qué corre en el CI y qué worktrees siguen vivos.
   - Lo cerrado de REVISION, LAUNCH y PROGRESS pasa a `docs/archivo/`. Nada se borra.

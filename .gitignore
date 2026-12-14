@@ -20,6 +20,3 @@ capturas/
 infra/pruebas/demos/*.sql
 !infra/pruebas/demos/00-ciudades-abiertas.sql
 !infra/pruebas/demos/zz-cupos-demo.sql
-
-# Estado generado al arrancar la sesión (scripts/estado.mjs); nunca se sube.
-ESTADO.md

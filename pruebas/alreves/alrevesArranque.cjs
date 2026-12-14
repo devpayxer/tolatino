@@ -27,9 +27,6 @@ const casos = [
   [H, 'timeout 60 docker start "$c"', 'docker start "$c"'],
   // deja de avisar del disco, o empieza a borrar solo
   [H, "libre=$(df -Pm / | awk 'NR==2 {print $4}')", 'libre=99999'],
-  [H, 'timeout 30 node scripts/estado.mjs 2>/dev/null || true', 'true'],
-  // la prueba de scripts/estado.mjs, que corre dentro del guardián: el estado diría una migración ya usada
-  ['scripts/estado.mjs', '  return { ultima, siguiente: s };', '  return { ultima, siguiente: ultima };'],
   [H, 'cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0', 'cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0\ndocker system prune -f >/dev/null 2>&1'],
   // un exit temprano: todo sigue escrito y nada corre
   [H, 'cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0', 'cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0\nexit 0'],
