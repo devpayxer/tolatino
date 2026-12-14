@@ -43,7 +43,8 @@ export type DatosPlanes = Awaited<ReturnType<typeof datosPlanes>>;
 export async function ingresos(s: Staff) {
   const C = "(cardinality($1::text[]) = 0 or b.city_id = any($1::text[]))";
   const [W, P, K] = await Promise.all([
-    db().query<{ ini: string; fee: number; n: number }>(
+    // Seguridad · S-02 (0471) · Los cobros los ve el equipo declarado (RLS): por db() suelto la base devolvía cero filas y las comisiones salían en $0.
+    qAcceso<{ ini: string; fee: number; n: number }>({ equipo: s.id },
       `with s as (select generate_series(date_trunc('week', now() at time zone 'America/New_York') - interval '7 weeks', date_trunc('week', now() at time zone 'America/New_York'), interval '1 week') as ini)
        select to_char(s.ini, 'YYYY-MM-DD') as ini,
               coalesce(sum(p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / nullif(p.amount_cents, 0)), 0)::int as fee, count(p.id)::int as n

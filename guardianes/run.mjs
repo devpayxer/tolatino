@@ -4062,7 +4062,7 @@ const guardianes = {
       const t = sinComent(x);
       if (!/detectarIdioma\(|traducirTexto\(/.test(t)) continue;
       for (const p of t.split(/\n(?=(?:export )?(?:async )?function )/)) {
-        const iT = p.search(/\btx\(/), iD = p.search(/detectarIdioma\(|traducirTexto\(/);
+        const iT = p.search(/\b(?:tx|txAcceso)\(/), iD = p.search(/detectarIdioma\(|traducirTexto\(/); // S-02: la transacción con quién pide (txAcceso) también cuenta
         if (iD >= 0 && iT >= 0 && iD > iT) falla(G, x, 0, `«${p.slice(0, p.indexOf("(")).replace(/^(export )?(async )?function /, "")}» llama al traductor dentro de una transacción`);
       }
     }
@@ -37639,7 +37639,8 @@ const guardianes = {
     if (!/const UUID = \/\^\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{12\}\$\/i;/.test(ac) || !/const ETIQUETA = \/\^\[a-z0-9\]\[a-z0-9_\.-\]\{0,59\}\$\/;/.test(ac) || !/const NEGOCIO = \/\^\[A-Za-z0-9\]\[A-Za-z0-9_\.-\]\{0,79\}\$\/;/.test(ac) || !/throw new Error\("acceso: quién pide no tiene forma"\);/.test(ac))
       falla(G, AC, 0, "textoAcceso solo declara ids con su forma (uuid, etiqueta, id de negocio; lo mismo que lee la base) y lanza si no");
     // (6) Toda consulta del código a una activa declara quién pide.
-    const tablaSql = new RegExp(`\\b(from|join|into|update|exists \\(select 1 from)\\s+(${activas.join("|")}|driver_documents_now)\\b`);
+    // Seguridad · S-02 (0471) · también la tabla tras un paréntesis («left join (payments p join businesses b …)»): Ingresos la leía por db() suelto y no se veía.
+    const tablaSql = new RegExp(`\\b(from|join|into|update|exists \\(select 1 from)\\s+(?:\\(\\s*)?(${activas.join("|")}|driver_documents_now)\\b`);
     const ACC = /\b(ponerAcceso|txAcceso)\(/;
     // Seguridad · S-02 (revisión de 0470, M1) · también «export default (async) function Page» y lo que va antes del primer bloque (el módulo): sin esto,
     // una página .tsx de apps/web/app sin funciones de primer nivel no tenía bloques y su db() suelto a chat_threads no se veía.

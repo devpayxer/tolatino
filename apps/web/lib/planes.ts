@@ -378,6 +378,9 @@ async function periodoYaPagado(a: import("./cobro-fuera").Intencion): Promise<vo
 }
 /* El pago en el libro (el dinero salió, se haya aplicado o no) y su evento, en la transacción del cierre. */
 async function pagoDelPlan(c: PoolClient, a: import("./cobro-fuera").Intencion, pi: string, marca: string | null, l4: string | null, aplicado: boolean) {
+  // Seguridad · S-02 (0471) · El pago va al libro con quién pide declarado, lo llame quien lo llame (el cierre, o «ya no aplicaba» de noAplica, que antes
+  // lo anotaba sin declarar y la base no lo dejaba escribir). Respeta lo ya declarado.
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" });
   const seq = Number((await c.query<{ n: number }>(`select coalesce(max(seq), 0)::int + 1 as n from payments where operation_id = $1::bigint and kind = 'plan'`, [a.op])).rows[0]!.n);
   await c.query(`insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, captured_at, simulated, payment_method)
                  values ($1::bigint, $2, $3, $4, 'plan', $5, 'card', $6, $7, $7, $8, 'captured', $9, $10, now(), $11, $12) on conflict (stripe_payment_intent) do nothing`,
