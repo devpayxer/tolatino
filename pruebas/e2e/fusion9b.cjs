@@ -499,7 +499,7 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
       } };
       const baseP = { db: () => cli, tx: async (fn) => { const s = `pz${++sp}`; await c.query(`savepoint ${s}`); try { const r = await fn(cli); await c.query(`release savepoint ${s}`); return r; } catch (e) { await c.query(`rollback to savepoint ${s}`); throw e; } } };
       const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': baseP, './medios': medios });
-      const PG = cargar('apps/web/lib/datos/purgar.ts', { '../db': baseP, './mapa': mapaTs, '../mensajes-vecinos': { MENSAJES_DE: (p) => `select x.id from dm_messages x where x.sender_user_id = ${p}` },
+      const PG = cargar('apps/web/lib/datos/purgar.ts', { '../db': baseP, './mapa': mapaTs, '../mensajes-vecinos': { MENSAJES_DE: `select x.id from dm_messages x where x.sender_user_id = $1::uuid` },
         '../medios': medios, '../fotos-variantes': V, '../fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': baseP, './medios': medios, './fotos-variantes': V }) });
       const [D3, H3] = [await cuenta('D3'), await cuenta('H3')];
       const variantes = (k) => V.clavesVariantes(k, 900, null);
@@ -556,7 +556,7 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
       let sp4 = 0;
       const baseP = { db: () => c, tx: async (fn) => { const s = `pw${++sp4}`; await c.query(`savepoint ${s}`); try { const r = await fn(c); await c.query(`release savepoint ${s}`); return r; } catch (e) { await c.query(`rollback to savepoint ${s}`); throw e; } } };
       const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': baseP, './medios': medios });
-      const PG = cargar('apps/web/lib/datos/purgar.ts', { '../db': baseP, './mapa': mapaTs, '../mensajes-vecinos': { MENSAJES_DE: (p) => `select x.id from dm_messages x where x.sender_user_id = ${p}` },
+      const PG = cargar('apps/web/lib/datos/purgar.ts', { '../db': baseP, './mapa': mapaTs, '../mensajes-vecinos': { MENSAJES_DE: `select x.id from dm_messages x where x.sender_user_id = $1::uuid` },
         '../medios': medios, '../fotos-variantes': V, '../fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': baseP, './medios': medios, './fotos-variantes': V }),
         '../barrido-uno': cargar('apps/web/lib/barrido-uno.ts'), '../avisos': { avisar: async (u, tpl, v, o) => {
           // Como avisos.ts: el de un Admin en FALLA no queda (false, una vez); con unaVez, a quien ya lo tiene no se le repite (true sin otro aviso).
@@ -952,7 +952,7 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
       let sp6 = 0;
       const baseP = { db: () => c, tx: async (fn) => { const s = `pf${++sp6}`; await c.query(`savepoint ${s}`); try { const r = await fn(c); await c.query(`release savepoint ${s}`); return r; } catch (e) { await c.query(`rollback to savepoint ${s}`); throw e; } } };
       const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': baseP, './medios': medios6 });
-      const PG = cargar('apps/web/lib/datos/purgar.ts', { '../db': baseP, './mapa': mapaTs, '../mensajes-vecinos': { MENSAJES_DE: (p) => `select x.id from dm_messages x where x.sender_user_id = ${p}` },
+      const PG = cargar('apps/web/lib/datos/purgar.ts', { '../db': baseP, './mapa': mapaTs, '../mensajes-vecinos': { MENSAJES_DE: `select x.id from dm_messages x where x.sender_user_id = $1::uuid` },
         '../medios': medios6, '../fotos-variantes': V, '../fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': baseP, './medios': medios6, './fotos-variantes': V }),
         '../barrido-uno': cargar('apps/web/lib/barrido-uno.ts'), '../avisos': { avisar: async () => true, avisarTelefono: async () => true } });
       const [E6, D6, H6, D7, H7] = [await cuenta('E6'), await cuenta('D6'), await cuenta('H6'), await cuenta('D7'), await cuenta('H7')];

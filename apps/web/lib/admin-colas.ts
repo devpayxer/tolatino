@@ -227,7 +227,7 @@ export async function caso(s: Staff, id: string) {
   // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», (2) y (3)) · De quién es el caso (caso_partes): «suyoP», de su persona (quien lo pidió, de quien
   // trata, quien lo escribió o lo subió, la conversación…); «suyoN», de un negocio suyo. La pantalla no ofrece decidirlo ni «Tomar» (sí «Asignar a…», a
   // otra persona) y lo dice; las acciones lo exigen. Guardián equipoNoActuaSobreSuNegocio.
-  const pk = await partesDelCaso(db(), q.id);
+  const pk = await partesDelCaso(null, s.id, q.id);
   const [suyoP, suyoN] = await Promise.all([esSuPersona(db(), s.id, ...pk.cuentas), esSuNegocio(db(), s.id, ...pk.negocios)]);
   const base = { ...q, esp: espera(q.opened_at, sla), sla, mine: q.assigned_to === s.id, puedeDecidir: s.puede("colas", "aprobar"), suyoP, suyoN, desconocido: pk.desconocido };
   const negocio = q.business_id ? await negocioCorto(q.business_id) : null;
@@ -357,7 +357,7 @@ export async function caso(s: Staff, id: string) {
   }
   if (q.queue === "evtpago") return { ...base, negocio, evtpago: await (await import("./evt-liquidacion")).casoLiquidacion(q.subject_id), puedeSoltar: s.puede("tx", "aprobar") };
   if (q.queue === "apel") {
-    const ap = q.status === "open" ? await (await import("./apelaciones")).apelacionDeCaso(q.subject_id) : null;
+    const ap = q.status === "open" ? await (await import("./apelaciones")).apelacionDeCaso(s.id, q.subject_id) : null;
     // 30 nov (0258) · Con toda su persona (su cuenta, sus fusionadas en cadena o la cuenta en que terminó): «mia», lo ocultó o sancionó ella; «suya», la
     // apelación es de ella. Las dos, sin botones y con su candado (decidirApelacion y la base lo vuelven a exigir). Guardián equipoNoActuaSobreSuPersona.
     const [mia, suya] = ap ? await Promise.all([esSuPersona(db(), s.id, ap.por), esSuPersona(db(), s.id, ap.uid)]) : [false, false];
@@ -463,7 +463,7 @@ export async function caso(s: Staff, id: string) {
   }
   if (q.queue === "chat" && q.subject_kind === "dm_thread") {
     // 5c · Mensajes entre vecinos: solo con el caso y un reporte abiertos (lib/admin-dm.ts; guardián dmSoloConReporte).
-    const dm = q.status === "open" ? await (await import("./admin-dm")).dmReportado(q.subject_id) : null;
+    const dm = q.status === "open" ? await (await import("./admin-dm")).dmReportado(s.id, q.subject_id) : null;
     return { ...base, negocio: null, dm };
   }
   if (q.queue === "chat") {
