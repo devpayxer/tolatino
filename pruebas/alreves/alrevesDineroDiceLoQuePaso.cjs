@@ -356,7 +356,7 @@ const casos = [
   ['liberarSoloPorLaRegla', 'cerrarSin marca released antes de soltar', RR, "    const u = await c.query(`select 1 from payments where id = $1::bigint and status = 'held' for update`, [x.pago]);\n",
     "    const u = await c.query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [x.pago]);\n"],
   // soltarVieja marca soltada sin mirar lo que dijo Stripe.
-  ['liberarSoloPorLaRegla', 'soltarVieja: released sin mirar', RR, '  if (s.e === "liberada") await db().query(`update payments set status = \'released\'', '  await db().query(`update payments set status = \'released\''],
+  ['liberarSoloPorLaRegla', 'soltarVieja: released sin mirar', RR, '  if (s.e === "liberada") await qAcceso({ sistema: "renovar" }, `update payments set status = \'released\'', '  await qAcceso({ sistema: "renovar" }, `update payments set status = \'released\''],
   // Lo mismo por el guardián de la renovación: la vieja se suelta sin su fila (ni 'captured' ni failure_code), el barrido no la sigue soltando, el aviso
   // dice «ya no hay depósito retenido» siempre, «Pagas eso en el negocio» de lo que Stripe ya cobró, y la vieja sin soltar se cobra o cuenta otra vez.
   ['retencionRenovadaComoIntencion', 'soltarVieja sin su fila', RR, '{ ...suelta(v, por), pago: v.pago, luego: "sigue"', '{ ...suelta(v, por), luego: "nadie"'],

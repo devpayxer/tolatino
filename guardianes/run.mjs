@@ -14127,7 +14127,7 @@ const guardianes = {
     {
       const CO = "apps/web/lib/cobro-fuera.ts", MG = "packages/db/migrations/0231_deposito_de_la_intencion.sql", PT = "apps/web/lib/patrocinio.ts";
       const co = existsSync(CO) ? sinComent(CO) : "", sd = cuerpoFn(co, "soltarDepositoDe"), fd = cuerpoFn(co, "finDeposito"), ds = cuerpoFn(co, "depositoSinSoltar"), bc = cuerpoFn(co, "barrerCobrosFuera"), tc = cuerpoFn(co, "terminarCobro");
-      if (!/const tomado = !!\(await db\(\)\.query\(`update offsession_charges c set hold_claim_at = now\(\) where c\.id = \$1::bigint and c\.hold_pi = \$2::text and c\.hold_end is null and c\.hold_claim_at is null\s*and not exists \(select 1 from payments p where p\.stripe_payment_intent = c\.hold_pi\)`/.test(sd)
+      if (!/const tomado = !!\(await qAcceso\(\{ sistema: "cobro-fuera" \}, `update offsession_charges c set hold_claim_at = now\(\) where c\.id = \$1::bigint and c\.hold_pi = \$2::text and c\.hold_end is null and c\.hold_claim_at is null\s*and not exists \(select 1 from payments p where p\.stripe_payment_intent = c\.hold_pi\)`/.test(sd)
         || !/if \(!tomado\) \{[\s\S]*?if \(\(await db\(\)\.query\(`select 1 from offsession_charges where id = \$1::bigint and hold_pi = \$2::text`, \[id, pi\]\)\)\.rowCount\) return null;\s*\}/.test(sd)
         || !/const s = await soltarSuelta\(pi, x\);\s*if \(tomado\) await finDeposito\(id, s\);/.test(sd))
         falla(G, CO, 0, "el depósito de una intención lo suelta UNA vez quien lo toma (hold_claim_at, si nadie lo tomó); quien llega segundo no lo suelta otra vez, y quien lo tomó anota lo que pasó");
@@ -14141,7 +14141,7 @@ const guardianes = {
       if (/soltarSuelta\(a\.hold,/.test(co)) falla(G, CO, 0, "el depósito de una intención se suelta por soltarDepositoDe (lo toma y anota lo que pasó), nunca con soltarSuelta a secas");
       // Revisión (28 nov) · Ninguna vía suelta lo que está en el libro de la renta: soltarDepositoDe no lo toma (la misma sentencia mira payments) y lo anota
       // «booked» antes que nada; cierreRecoger lo anota «booked» en la transacción que lo pone en el libro. Con la base: din9t4 (4), la intención vieja.
-      { const iL = sd.search(/if \(\(await db\(\)\.query\(`select 1 from payments where stripe_payment_intent = \$1::text`, \[pi\]\)\)\.rowCount\) \{\s*await db\(\)\.query\(`update offsession_charges set hold_end = 'booked' where id = \$1::bigint and hold_pi = \$2::text and hold_end is null`, \[id, pi\]\);\s*return null;/), iS = sd.search(/const s = await soltarSuelta\(pi, x\);/);
+      { const iL = sd.search(/if \(\(await qAcceso\(\{ sistema: "cobro-fuera" \}, `select 1 from payments where stripe_payment_intent = \$1::text`, \[pi\]\)\)\.rowCount\) \{\s*await db\(\)\.query\(`update offsession_charges set hold_end = 'booked' where id = \$1::bigint and hold_pi = \$2::text and hold_end is null`, \[id, pi\]\);\s*return null;/), iS = sd.search(/const s = await soltarSuelta\(pi, x\);/);
         if (iL < 0 || iS < iL) falla(G, CO, 0, "un depósito que está en el libro de la renta (payments) nunca se suelta por soltarDepositoDe: no se toma, queda «booked» y vuelve null, venga de quien venga (la intención vieja de otro toque o del barrido)"); }
       if (existsSync(RE)) { const cr = (sinComent(RE).match(/\nfunction cierreRecoger\([\s\S]*?\n\}/) ?? [""])[0], iP = cr.search(/insert into payments \([^)]*\)\s*values \(\$1::bigint, \$2, \$3, \$4, 'security'/), iB = cr.search(/if \(hold\) await c\.query\(`update offsession_charges set hold_end = 'booked' where id = \$1::bigint and hold_pi = \$2::text and hold_end is null`, \[a\.id, hold\.pi\]\);/);
         if (iP < 0 || iB < iP) falla(G, RE, 0, "cierreRecoger anota «booked» el depósito que pone en el libro de la renta, en la MISMA transacción: nadie lo vuelve a tomar para soltarlo"); }
@@ -23806,7 +23806,7 @@ const guardianes = {
     // 21 nov (9t) · Con el estado esperado en el `where` (estadoEnElWhere): la auditoría entra en la transacción tanto si se anotó (cambio: null) como si
     // la disputa ya había cambiado (cambio: ahora: lo que se mandó a Stripe y lo que encontró).
     if (!/disputaResponder\([\s\S]*?return tx\(async \(c\) => \{\n    const u = await c\.query\(`update disputes set status = 'under_review'[\s\S]*?\n      await alGuardar\?\.\(c, \{ cambio: null \}\);\n[\s\S]*?\n    await alGuardar\?\.\(c, \{ cambio: ahora \}\);\n/.test(fn(di, "responderDisputa"))) falla(G, DI, 0, "responderDisputa no escribe la auditoría de quien decide en la transacción que anota la respuesta");
-    if (!/disputaAceptar\([\s\S]*?return tx\(async \(c\) => \{\n    const u = await c\.query\(`update disputes set status = 'accepted'[\s\S]*?failure_code = 'dispute_lost'[^\n]*\n      await alGuardar\?\.\(c, \{ cambio: null \}\);\n[\s\S]*?\n    await alGuardar\?\.\(c, \{ cambio: ahora \}\);\n/.test(fn(di, "aceptarDisputa"))) falla(G, DI, 0, "aceptarDisputa no escribe la auditoría de quien decide en la transacción que anota la aceptación");
+    if (!/disputaAceptar\([\s\S]*?return tx\(async \(c\) => \{\n    if \(!\(await hayAcceso\(c as PoolClient\)\)\) await ponerAcceso\(c as PoolClient, \{ sistema: "disputas" \}\);[^\n]*\n    const u = await c\.query\(`update disputes set status = 'accepted'[\s\S]*?failure_code = 'dispute_lost'[^\n]*\n      await alGuardar\?\.\(c, \{ cambio: null \}\);\n[\s\S]*?\n    await alGuardar\?\.\(c, \{ cambio: ahora \}\);\n/.test(fn(di, "aceptarDisputa"))) falla(G, DI, 0, "aceptarDisputa no escribe la auditoría de quien decide en la transacción que anota la aceptación");
     // La prueba: el renglón de la corrida se mira sin esperar y se dice cuántos hay.
     if (!/const audC = sql\(`select count\(\*\) from audit_entries where action = 'conciliacion\.correr' and after->>'corrida' = '\$\{RUNID\}'`\);\s*ok\(audC === '1', `[^`\n]*\$\{audC\}/.test(d9)) falla(G, D9, 0, "din9k no exige exactamente un renglón «conciliacion.correr» de la corrida diciendo cuántos hay");
     d9.split("\n").forEach((x, i) => { if (/conciliacion\.correr/.test(x) && /\bespera\(/.test(x)) falla(G, D9, i + 1, "la auditoría de la corrida entra con ella: se mira sin esperar"); });
@@ -24307,7 +24307,7 @@ const guardianes = {
     if (!antes(cn, "status = 'held' for update", "await x.nueva(c, r)") || soltarAntes(cn) || /set status = 'released'/.test(cn) || !antes(cn, "const h = await tx(", "await soltarVieja(") || !/status = 'pending' for update/.test(cn) || !/set status = 'dropped'/.test(cn)) falla(G, RR, 0, "cerrarNueva: en una transacción y una vez, la nueva anotada; la vieja se suelta en Stripe DESPUÉS y el libro la dice soltada solo si Stripe la soltó (soltarVieja; y si ya no hacía falta, la nueva se suelta)");
     if (!/where id = \$1::bigint and status = 'pending' returning city_id as ciudad/.test(cs) || soltarAntes(cs) || /set status = 'released'/.test(cs) || !antes(cs, "const h = await tx(", "await soltarVieja(") || !/const s = await soltarVieja\([^\n]*\n\s*await x\.avisar\(m, s\)/.test(cs)) falla(G, RR, 0, "cerrarSin: una vez; la vieja se suelta DESPUÉS (soltarVieja: soltada en el libro solo si Stripe la soltó) y se avisa con el motivo verdadero y con lo que pasó (avisar(m, s))");
     const sv = cuerpoFn(rr, "soltarVieja");
-    if (!/await soltarSuelta\(v\.pi, \{ \.\.\.suelta\(v, por\), pago: v\.pago, luego: "sigue"/.test(sv) || (sv.match(/set status = 'released'/g) ?? []).length !== 1 || !/if \(s\.e === "liberada"\) await db\(\)\.query\(`update payments set status = 'released'/.test(sv))
+    if (!/await soltarSuelta\(v\.pi, \{ \.\.\.suelta\(v, por\), pago: v\.pago, luego: "sigue"/.test(sv) || (sv.match(/set status = 'released'/g) ?? []).length !== 1 || !/if \(s\.e === "liberada"\) await qAcceso\(\{ sistema: "renovar" \}, `update payments set status = 'released'/.test(sv))
       falla(G, RR, 0, "soltarVieja: la vieja se suelta por soltarSuelta con su fila («sigue»: 'captured' si ya estaba cobrada, failure_code y alerta si no se soltó) y se marca 'released' SOLO con «liberada»");
     if (!/return n \+ \(await reintentarViejas\(\)\);/.test(cuerpoFn(rr, "barrerRenovaciones")) || !/h\.status in \('done', 'failed'\)[^\n]*\n\s*where p\.status = 'held'/.test(cuerpoFn(rr, "reintentarViejas")))
       falla(G, RR, 0, "la vieja que Stripe no soltó al cerrar su renovación la sigue soltando el barrido (barrerRenovaciones › reintentarViejas)");
@@ -37619,7 +37619,7 @@ const guardianes = {
     const COD = codigo.filter((f) => /^apps\/web\/.*\.tsx?$/.test(f) && f !== AC);
     // Seguridad · S-02 (0471) · Un nombre se resuelve en SU archivo o por su import real (estático, «* as», import() dinámico o un archivo que lo
     // reexporta): dos archivos con una función o una constante del mismo nombre (leer, SEL, abrir) ya no se confunden. Lo que no se resuelve (un
-    // import que no es «@/…» ni relativo) no cuenta como uso; los alias de tsconfig son solo «@/*» (apps/web/tsconfig.json).
+    // import que no es «@/…» ni relativo) no cuenta como uso; el único alias de tsconfig es «@/» seguido de la ruta (apps/web/tsconfig.json).
     const COD_SET = new Set(COD);
     const modDe = (desde, spec) => {
       const b = spec.startsWith("@/") ? "apps/web/" + spec.slice(2) : spec.startsWith(".") ? join(dirname(desde), spec).split(sep).join("/") : null;
@@ -37641,6 +37641,14 @@ const guardianes = {
       }
       ps.push(bt.slice(ini, k));
       return ps.some((x) => /^\s*c\s*:\s*(PoolClient|Q|Cliente)\b/.test(x));
+    };
+    // Seguridad · S-02 (0471) · La plantilla es el SEGUNDO argumento de una llamada a qAcceso aunque su tipo de fila sea largo (más de 400 caracteres):
+    // desde el último «qAcceso» antes de la plantilla, su tipo <…> balanceado, «(», quién pide («{ … }» o un nombre) y «,»; nada más en medio.
+    const segundoDeQAcceso = (bt, k) => {
+      const i = bt.lastIndexOf("qAcceso", k); if (i < 0 || k - i > 4000) return false;
+      let p = i + 7, d = 0;
+      if (bt[p] === "<") { for (; p < k; p++) { const ch = bt[p]; if (ch === "<") d++; else if (ch === ">" && bt[p - 1] !== "=") { d--; if (!d) { p++; break; } } } if (d) return false; }
+      return /^\(\s*(\{[^{}`]*\}|[A-Za-z_]\w*)\s*,\s*$/.test(bt.slice(p, k));
     };
     const llegaDe = (f2, f0, n) => {
       if (f2 === f0) return true;
@@ -37694,7 +37702,7 @@ const guardianes = {
           if (!tablaSql.test(m[0])) continue;
           const linea = t.slice(0, b.k + m.index).split("\n").length, antes = b.t.slice(Math.max(0, m.index - 400), m.index);
           if (/\bdb\(\)\s*\.query\s*(<[^()]*>)?\(\s*$/.test(antes)) { falla(G, f, linea, `consulta a una tabla con RLS por db() suelto: sin declarar quién pide devuelve CERO filas (qAcceso, o en una transacción con ponerAcceso; lib/acceso-db.ts)`); continue; }
-          if (/\bqAcceso\s*(<[^()]*>)?\(\s*[^`]*,\s*$/.test(antes) || ACC.test(b.t)) continue;
+          if (/\bqAcceso\s*(<[^()]*>)?\(\s*[^`]*,\s*$/.test(antes) || ACC.test(b.t) || segundoDeQAcceso(b.t, m.index)) continue;
           if (recibeC(b.t)) { deQuienLlama.set(`${f}|${b.n}`, f); continue; }
           falla(G, f, linea, `consulta a una tabla con RLS sin declarar quién pide en ${b.n} (qAcceso, txAcceso o ponerAcceso en su transacción)`);
         }

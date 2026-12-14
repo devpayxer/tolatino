@@ -867,6 +867,7 @@ const HORAS_LLAVE = 23;
 /* Paso 1, dentro de la transacción de quien llama. Devuelve la devolución (nueva o la que ya tenía esa llave). */
 export async function anotarDevolucionPago(c: PoolClient, x: InDevolver, alGuardar?: AlGuardar<{ pago: string; centavos: number }>):
   Promise<{ ok: true; id: string; monto: number; estado: "pending" | "done" | "manual" } | { ok: false; msg: Msg }> {
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "cobros" }); // Seguridad · S-02 (0471): el motor de devoluciones; respeta lo ya declarado
   // Primero el candado del cobro; lo pendiente se suma DESPUÉS, en otra consulta: la que espera el candado ve así lo que la otra acaba de anotar
   // (una subconsulta en la misma sentencia del `for update` miraría la foto de antes de esperar).
   const p0 = (await c.query<{ id: string; amount: number; refunded: number; status: string }>(
@@ -1084,7 +1085,7 @@ async function cerrarDelCaso(c: PoolClient, r: { idem: string; amt: number }, co
 }
 
 export async function devolverPago(x: InDevolver, alGuardar?: AlGuardar<{ pago: string; centavos: number }>): Promise<ResDevolucion> {
-  const a = await txAcceso({ sistema: "cobros" }, (c) => anotarDevolucionPago(c, x, alGuardar));
+  const a = await tx((c) => anotarDevolucionPago(c, x, alGuardar));
   if (!a.ok) return a;
   if (a.estado !== "pending") return { ok: true };
   return ejecutarDevolucionPago(a.id, { nadieMira: x.nadieMira });
