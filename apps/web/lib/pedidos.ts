@@ -267,7 +267,7 @@ export async function pedidoNegocio(negocio: string, numero: string): Promise<De
   ]);
   const pago = await pagoDe(o.id);
   const rep9n = o.mode === "delivery" ? await (async () => {
-    const k = (await db().query<{ recogida: string | null; recogido: boolean; pide_rec: boolean; pide_prueba: boolean; prueba: string[] | null; foto: string | null; mensajes: number }>(
+    const k = (await qAcceso<{ recogida: string | null; recogido: boolean; pide_rec: boolean; pide_prueba: boolean; prueba: string[] | null; foto: string | null; mensajes: number }>({ negocio }, 
       `select dc.recogida, dc.recogido_at is not null as recogido, coalesce(s.pickup_code, false) as pide_rec, coalesce(s.proof, false) as pide_prueba,
               (select array_agg(p.kind order by p.kind) from delivery_proofs p where p.operation_id = o.id) as prueba,
               (select p.media_id::text from delivery_proofs p where p.operation_id = o.id and p.kind = 'foto') as foto,

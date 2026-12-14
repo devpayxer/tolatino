@@ -8,7 +8,7 @@ import { auditar, staff, type Staff } from "@/lib/admin";
 import { colasVisibles } from "@/lib/admin-colas";
 import type { Cola } from "@/lib/colas";
 import { db, tx } from "@/lib/db";
-import { ponerAcceso, qAcceso } from "@/lib/acceso-db";
+import { ponerAcceso, qAcceso, txAcceso } from "@/lib/acceso-db";
 import { avisar, avisarNegocio } from "@/lib/avisos";
 import { uuidONulo } from "@/lib/llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
@@ -853,7 +853,7 @@ export async function chatOcultarMensaje(id: string, mensaje: string, motivo: st
   // 30 nov (0260) · los mensajes de lo suyo, en su idioma
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
-  const r = await tx(async (c) => {
+  const r = await txAcceso({ equipo: s.id }, async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "chat") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");

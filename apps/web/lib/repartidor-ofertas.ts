@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { valor } from "./config";
-import { qAcceso, ponerAcceso } from "./acceso-db";
+import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { detPanel, KIND_REPARTO, listoParaRepartoSql, NUM_REPARTO } from "./reparto-comun";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
@@ -196,7 +196,7 @@ export async function escribirCliente(userId: string, numero: string, kind: stri
   const body = kind === "texto" ? textoLimpio(texto) : null;
   if (kind === "texto" && !body) return no("Escribe un mensaje corto, sin números de teléfono ni enlaces.", "Write a short message, without phone numbers or links.");
   const max = await valor("rep_mensajes_max");
-  return tx(async (c) => {
+  return txAcceso({ usuario: userId }, async (c) => {
     const o = (await c.query<{ id: string; city: string; did: string; nombre: string; uid: string }>(
       `select o.id::text, o.city_id as city, d.id::text as did, d.display_name as nombre, o.user_id::text as uid from operations o join delivery_drivers d on d.id = o.driver_id
         where o.number = $2 and d.user_id = $1 and d.status = 'active' and o.kind in ${KIND_REPARTO} and o.status = 'confirmed' for update of o`, [userId, numero])).rows[0];
@@ -209,8 +209,9 @@ export async function escribirCliente(userId: string, numero: string, kind: stri
   });
 }
 /* El pedido del cliente: lo que le escribió su repartidor (el cliente solo ve los de SU pedido: lo filtra quien llama por user_id). */
-export async function mensajesDelPedido(opId: string): Promise<{ t: Bi; at: string }[]> {
-  const r = await db().query<{ kind: string; body: string | null; at: string }>(
+export async function mensajesDelPedido(opId: string, quien: Acceso): Promise<{ t: Bi; at: string }[]> {
+  // Seguridad · S-02 · delivery_messages tiene RLS: quien llama declara al cliente del pedido o a su negocio.
+  const r = await qAcceso<{ kind: string; body: string | null; at: string }>(quien,
     `select kind, body, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from delivery_messages where operation_id = $1::bigint and sender = 'driver' order by at`, [opId]);
   return r.rows.map((x) => ({ t: x.kind === "texto" ? { es: x.body ?? "", en: x.body ?? "" } : FRASES[x.kind as keyof typeof FRASES] ?? { es: "", en: "" }, at: x.at }));
 }

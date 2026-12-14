@@ -1,4 +1,5 @@
 import "server-only";
+import { qAcceso } from "../acceso-db";
 import { cifrar, descifrar, huella } from "../cifrado";
 import { valores } from "../config";
 import { db } from "../db";
@@ -119,7 +120,7 @@ async function cortarPromo(id: string): Promise<EstadoSms> {
                                where id = $1::bigint and status in ('pendiente', 'reintento', 'sin_proveedor')`, [id]);
   if (c.rowCount) {
     await db().query(`update notifications set sms_status = 'sin_promo' where sms_id = $1::bigint and sms_status in ('pendiente', 'pruebas', 'enviado', 'sin_proveedor')`, [id]);
-    await db().query(`update phone_messages set sms_status = 'sin_promo' where sms_id = $1::bigint and sms_status in ('pendiente', 'pruebas', 'enviado', 'sin_proveedor')`, [id]);
+    await qAcceso({ sistema: "sms" }, `update phone_messages set sms_status = 'sin_promo' where sms_id = $1::bigint and sms_status in ('pendiente', 'pruebas', 'enviado', 'sin_proveedor')`, [id]);
     return "sin_promo";
   }
   return ((await db().query<{ s: EstadoSms }>(`select status as s from sms_outbox where id = $1::bigint`, [id])).rows[0]?.s ?? "fallo");
@@ -160,7 +161,7 @@ async function reflejar(id: string): Promise<void> {
   const st = s.status === "entregado" ? "entregado" : s.status === "fallo" || s.status === "vencido" ? "fallo" : s.status === "sin_proveedor" ? "sin_proveedor" : "enviado";
   if (s.provider !== "sim") {
     await db().query(`update notifications set sms_status = $2, sms_at = coalesce(sms_at, now()) where sms_id = $1::bigint and sms_status in ('pendiente', 'enviado', 'sin_proveedor', 'fallo') and sms_status <> $2`, [id, st]);
-    await db().query(`update phone_messages set sms_status = $2, sms_at = coalesce(sms_at, now()) where sms_id = $1::bigint and sms_status in ('pendiente', 'enviado', 'sin_proveedor', 'fallo') and sms_status <> $2`, [id, st]);
+    await qAcceso({ sistema: "sms" }, `update phone_messages set sms_status = $2, sms_at = coalesce(sms_at, now()) where sms_id = $1::bigint and sms_status in ('pendiente', 'enviado', 'sin_proveedor', 'fallo') and sms_status <> $2`, [id, st]);
   }
   // La salida de El Compa solo avanza (pendiente → enviado | falló; enviado → entregado | falló).
   if (s.origin_kind === "compa") {
@@ -183,7 +184,7 @@ export async function reintentarSms(): Promise<{ intentos: number; purgados: num
   const a = (await db().query(
     `update sms_outbox set to_enc = null, body_enc = null, purged_at = now() where id in (select id from sms_outbox where purged_at is null and created_at < now() - make_interval(days => cfg_int('retener_sms_dias'))
         and status in ('entregado', 'fallo', 'vencido', 'sin_proveedor') order by id limit 5000)`)).rowCount ?? 0;
-  const b = (await db().query(
+  const b = (await qAcceso({ sistema: "sms" }, 
     `update phone_messages set phone_enc = null, body = null, purged_at = now() where id in (select id from phone_messages where purged_at is null and created_at < now() - make_interval(days => cfg_int('retener_sms_dias')) order by id limit 5000)`)).rowCount ?? 0;
   return { intentos, purgados: a + b };
 }

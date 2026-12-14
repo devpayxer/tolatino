@@ -1072,7 +1072,11 @@ async function cerrarDelCaso(c: PoolClient, r: { idem: string; amt: number }, co
   const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(r.idem);
   if (ay) { await c.query(`update help_requests set refunded_cents = refunded_cents + $2, updated_at = now() where id = $1::bigint`, [ay[1], r.amt]); return null; }
   // Soporte: lo cierra lib/soporte-equipo (la respuesta guardada, tapada, y el caso) en esta misma transacción.
-  if (/^tk-[0-9a-f-]{36}$/.test(r.idem)) return (await import("./soporte-equipo")).cerrarCasoDevuelto(c, r.idem, r.amt, conRespuesta);
+  if (/^tk-[0-9a-f-]{36}$/.test(r.idem)) {
+    // Seguridad · S-02 · support_messages tiene RLS: si la transacción no trae quién pide (el webhook o el barrido), la devolución la cierra el sistema.
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "devolucion" });
+    return (await import("./soporte-equipo")).cerrarCasoDevuelto(c, r.idem, r.amt, conRespuesta);
+  }
   return null;
 }
 

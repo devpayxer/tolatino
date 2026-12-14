@@ -480,7 +480,7 @@ async function repartoDe(opId: string, numero: string, negocio: string, status: 
        from operations o left join delivery_drivers d on d.id = o.driver_id left join delivery_codes dc on dc.operation_id = o.id left join delivery_settings s on s.business_id = o.business_id
       where o.id = $1::bigint`, [opId])).rows[0]!;
   const vivo = status === "confirmed";
-  const msgs = await (await import("./repartidor-ofertas")).mensajesDelPedido(opId);
+  const msgs = await (await import("./repartidor-ofertas")).mensajesDelPedido(opId, filtro.negocio ? { negocio: filtro.negocio } : { usuario: String(filtro.userId) });
   const of = panel && vivo && !k.rid ? await (await import("./repartidor-ofertas")).ofertaDe(negocio, numero) : null;
   return {
     rep: k.rid && k.rnombre ? { id: k.rid, nombre: panel ? k.rnombre : (k.rnombre.split(" ")[0] ?? k.rnombre) } : null, empezo: k.empezo, llego: k.llego, prueba: k.prueba ?? [], foto: k.foto,
