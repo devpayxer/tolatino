@@ -37,6 +37,7 @@ export type Dur = "week" | "month" | "until_event";
 export type ResPat = { ok: true; id?: string; estado?: "activo" | "reservado"; msg?: Bi; devuelto?: number; devolucion?: "en_camino" | "fallida"; aDevolver?: number } | { ok: false; msg: Bi; sinPuestos?: boolean; verificar?: Verificar };
 const no = (es: string, en: string): ResPat => ({ ok: false, msg: { es, en } });
 import { usd as __usd_money } from "./dinero-comun";
+import { qAcceso } from "./acceso-db";
 export const money = __usd_money;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 export const CLAVE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -85,7 +86,7 @@ export async function fechasPeriodo(c: PoolClient | null, ciudad: string, desde:
 
 /* La tarjeta guardada de quien paga (solo las suyas, vivas). */
 export async function tarjetaDe(userId: string, pm: string) {
-  return (await db().query<{ pm: string; marca: string; l4: string }>(
+  return (await qAcceso<{ pm: string; marca: string; l4: string }>({ usuario: userId }, 
     `select stripe_pm_id as pm, brand as marca, last4 as l4 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [userId, pm])).rows[0] ?? null;
 }
 
@@ -157,7 +158,7 @@ export const renovEnCaminoSql = (T: "sponsorships" | "event_sponsorships", kind:
    ESE intento (quien llama renueva y lo anota en el libro). Si no (venció, su banco la rechazó, o `forzar`: su intento YA cancelado en Stripe): la intención
    rechazada una vez y `sinVerificar` con lo que pasó. */
 export async function cobrar(x: Cobro): Promise<Cobrado> {
-  const t = (await db().query<{ marca: string; l4: string }>(`select brand as marca, last4 as l4 from payment_methods where stripe_pm_id = $1`, [x.pm])).rows[0];
+  const t = (await db().query<{ marca: string; l4: string }>(`select marca, l4 from tarjeta_resumen($1)`, [x.pm])).rows[0];
   const cliente = await pasarela.cliente(x.payer, x.pm).catch(() => null);
   const meta = { ...x.meta, kind: `patrocinio_${x.kind}` };
   if (x.enSesion) {
@@ -827,7 +828,7 @@ export type PatPanel = {
 export type Recibo = { at: string; monto: number; tarjeta: string; razon: string; dias: number | null };
 const FILA = `s.id::text, s.status as estado, s.duration as dur, to_char(s.starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde,
   to_char(s.ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as hasta, s.price_cents as precio, s.auto_renew as renovar,
-  (select upper(pm.brand) || ' ·· ' || pm.last4 from payment_methods pm where pm.stripe_pm_id = s.card_pm) as tarjeta,
+  (select upper(t.marca) || ' ·· ' || t.l4 from tarjeta_resumen(s.card_pm) t) as tarjeta,
   to_char(s.ended_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as fin, s.end_kind as "finKind", s.end_reason as "finMotivo",
   coalesce(st.views, 0)::int as vistas, coalesce(st.entries, 0)::int as entraron, coalesce(st.orders, 0)::int as pedidos,
   greatest(1, ceil(extract(epoch from s.ends_at - s.starts_at) / 86400))::int as dias, least(greatest(1, ceil(extract(epoch from now() - s.starts_at) / 86400))::int, greatest(1, ceil(extract(epoch from s.ends_at - s.starts_at) / 86400))::int) as dia,

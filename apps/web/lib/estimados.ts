@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
+import { hayAcceso, ponerAcceso } from "./acceso-db";
 import { comision, soltarSuelta } from "./cobros";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
@@ -27,7 +28,7 @@ const ev = (c: Q, op: string, kind: string, actor: "user" | "member" | "system",
 /* ¿A qué cuenta va el dinero de la cita? La cuenta de cobro del negocio con cargos habilitados (como el depósito de
    citas.ts: una simulada solo en el sandbox; una real, solo con la clave de Stripe). Sin cuenta, todo se paga en el local. */
 async function tarjetaDe(negocio: string): Promise<{ on: boolean; cuenta: string | null }> {
-  const a = (await db().query<{ acct: string }>(`select stripe_account_id as acct from stripe_accounts where business_id = $1 and charges_enabled`, [negocio])).rows[0]?.acct ?? null;
+  const a = (await db().query<{ acct: string }>(`select cuenta as acct from negocio_cuenta_cobro($1) where cobra`, [negocio])).rows[0]?.acct ?? null;
   const ok = !!pasarela.cuentaUsable(a); // 9 dic (modo por cuenta)
   return { on: ok, cuenta: ok ? a : null };
 }
@@ -112,7 +113,9 @@ async function retenerFalta(c: PoolClient, o: Op, kind: "estimate" | "extra", se
   const t = await tarjetaDe(o.biz);
   if (!t.on || !t.cuenta) return { ok: true, pi: null };
   if (!pm || !/^pm_[A-Za-z0-9_]{3,200}$/.test(pm)) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
-  const own = (await c.query(`select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [o.uid, pm])).rowCount;
+  // Seguridad · S-02 (0466) · tarjeta_viva pregunta por la persona: la transacción la declara si aún no declara a nadie (nunca cambia otra declaración).
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: o.uid });
+  const own = (await c.query<{ v: boolean }>(`select tarjeta_viva($1::uuid, $2) as v`, [o.uid, pm])).rows[0]?.v;
   if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
   const fee = Math.min(await comision(c, "cita", falta), falta);
   const cliente = await pasarela.cliente(o.uid, pm).catch(() => null);

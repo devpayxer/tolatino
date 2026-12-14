@@ -6,6 +6,7 @@
 import { auditar, staff } from "@/lib/admin";
 import { avisarNegocio } from "@/lib/avisos";
 import { db, tx } from "@/lib/db";
+import { ponerAcceso, qAcceso } from "@/lib/acceso-db";
 import type { ResAdm } from "./acciones-colas";
 import { esSuNegocio } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
@@ -17,7 +18,7 @@ export async function pagosPausar(negocio: string, pausar: boolean, motivo: stri
   if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no pausa pagos.", "Your role does not pause payouts.") };
   const m = String(motivo ?? "").trim().slice(0, 300), id = String(negocio ?? "");
   if (m.length < 3) return { ok: false, mensaje: E2("Escribe el motivo: queda en la auditoría.", "Write the reason: it goes in the audit log.") };
-  const a = (await db().query<{ acct: string; paused: boolean; sync: boolean; city: string; name: string }>(
+  const a = (await qAcceso<{ acct: string; paused: boolean; sync: boolean; city: string; name: string }>({ equipo: s.id },
     `select a.stripe_account_id as acct, a.payouts_paused as paused, a.payouts_sync_at is not null as sync, b.city_id as city, b.name from stripe_accounts a join businesses b on b.id = a.business_id
       where a.business_id = $1 and (cardinality($2::text[]) = 0 or b.city_id = any($2::text[]))`, [id, s.cities])).rows[0];
   if (!a) return { ok: false, mensaje: E2("Ese negocio no tiene cuenta de cobro en tus ciudades.", "That business has no payout account in your cities.") };
@@ -29,6 +30,7 @@ export async function pagosPausar(negocio: string, pausar: boolean, motivo: stri
   let hecho = false;
   if (a.paused !== !!pausar) {
     hecho = await tx(async (c) => {
+      await ponerAcceso(c, { equipo: s.id });
       const r = await c.query(`update stripe_accounts set payouts_paused = $2, paused_reason = case when $2 then $3 else null end, paused_at = case when $2 then now() else null end,
                                      paused_by = case when $2 then $4::uuid else null end, payouts_sync_at = now(), updated_at = now() where business_id = $1 and payouts_paused <> $2`, [id, !!pausar, m, s.id]);
       if (!r.rowCount) return false;

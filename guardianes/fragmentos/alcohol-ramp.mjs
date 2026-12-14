@@ -17,8 +17,12 @@
 //     decide la MISMA regla (estadoVuelta → volvioALaTienda con soloMirar), no una copia.
 // (7) Cobros: «no entregados por la identificación» cuenta los devueltos (done + devuelto) además de los cancelados sin revisión en regla.
 // (8) Sin emoji en los archivos nuevos.
+// (10) Seguridad · S-08: negocio, repartidor y vencimiento en la dirección y todo lo que decide (con el tope compartido por persona y hora) ANTES de recibir
+//      el archivo; la foto de la constancia retirada, rechazada o vencida sale del almacén a los 30 días (0451; barrido rampPurga); la que estuvo aprobada
+//      y se retiró, a los 365 días desde que se retiró (0464, decisión del fundador del 14 dic).
 // (9) Revisión de seguridad: lo suyo (rampEsSuya, con esSuNegocio y esSuPersona) antes de ver, aprobar, rechazar o revocar; la vuelta solo para el equipo
 //     del negocio con «Hoy y pedidos» (estadoVuelta); la fecha de vencimiento con ida y vuelta y tope de 5 años antes del archivo; solo las constancias vivas.
+import { readdirSync } from "node:fs";
 export const NOMBRE = "alcoholRamp";
 
 export function alcoholRamp({ readFileSync, existsSync, falla, sinComent }) {
@@ -32,7 +36,7 @@ export function alcoholRamp({ readFileSync, existsSync, falla, sinComent }) {
   const s = arch(SUB);
   if (s) {
     if (!/if \(!\(await mismoOrigen\(\)\)\) return err\(403/.test(s)) falla(G, SUB, 0, "(ramp) la subida exige mismo origen");
-    if (!/const a = await accesoPanel\(String\(f\.textos\.negocio \?\? ""\), "dlv"\);\s*if \(!a \|\| a\.soloVer \|\| a\.yo\.id !== me\.id\) return err\(403/.test(s)) falla(G, SUB, 0, "(ramp) la sube solo una persona del negocio con la parte Entrega (dlv), nunca en solo lectura");
+    if (!/const a = await accesoPanel\(negocio, "dlv"\);\s*if \(!a \|\| a\.soloVer \|\| a\.yo\.id !== me\.id\) return err\(403/.test(s)) falla(G, SUB, 0, "(ramp) la sube solo una persona del negocio con la parte Entrega (dlv), nunca en solo lectura");
     if (!/flag_en_ciudad\('alcohol\.entrega', \$1\)/.test(s) || !/if \(!on\) return err\(403/.test(s)) falla(G, SUB, 0, "(ramp) sin «alcohol.entrega» encendido en la ciudad del negocio no se sube");
     if (!/from delivery_drivers where id = \$1::bigint and business_id = \$2 and kind = 'fixed' and status = 'active'/.test(s)) falla(G, SUB, 0, "(ramp) solo para un repartidor fijo y activo de ESE negocio");
     if (!/guardarRamp\(me\.id, [^\n]*\{ ruta: f\.ruta, bytes: f\.bytes \}/.test(s)) falla(G, SUB, 0, "(ramp) la subida pasa su archivo (f.ruta) a guardarRamp, que lo abre con la pieza");
@@ -120,7 +124,63 @@ export function alcoholRamp({ readFileSync, existsSync, falla, sinComent }) {
     if (!/new Date\(t\)\.toISOString\(\)\.slice\(0, 10\) !== vence\) return false;/.test(l) || !/export const RAMP_MAX_ANOS = 5;/.test(l) || !/if \(!venceRampValido\(vence\)\) return no\(/.test(l))
       falla(G, L, 0, "(ramp) la fecha de vencimiento: un día que existe (ida y vuelta) y como mucho a 5 años, antes de abrir el archivo");
   }
-  if (s && !/antes: async \(f\) => \{[^]{0,200}if \(!venceRampValido\(f\.textos\.vence\)\) return err\(400/.test(s)) falla(G, SUB, 0, "(ramp) la ruta mira la fecha (venceRampValido) antes de abrir el archivo");
+  if (s && !(/if \(!venceRampValido\(vence\)\) return err\(400/.test(s) && s.search(/if \(!venceRampValido\(vence\)\) return err\(400/) < s.indexOf("conFotoSubida(req")))
+    falla(G, SUB, 0, "(ramp) la ruta mira la fecha (venceRampValido) antes de abrir el archivo");
+  // (10) Seguridad · S-08: lo que decide, antes de recibir el archivo; el tope compartido por persona y hora; la foto que ya no vale sale del almacén.
+  if (s) {
+    const iF = s.indexOf("return conFotoSubida(req, {");
+    const antes = iF < 0 ? "" : s.slice(0, iF), despues = iF < 0 ? s : s.slice(iF);
+    if (iF < 0 || !/const q = req\.nextUrl\.searchParams, negocio = q\.get\("negocio"\) \?\? "", repartidor = q\.get\("repartidor"\) \?\? "", vence = q\.get\("vence"\) \?\? "";/.test(antes)
+      || !/accesoPanel\(negocio, "[a-z]+"\)/.test(antes) || !/flag_en_ciudad\('alcohol\.entrega'/.test(antes) || !/from delivery_drivers where id = \$1::bigint/.test(antes)
+      || /\b(antes|textos)\s*:/.test(despues) || /f\.textos|accesoPanel\(|flag_en_ciudad/.test(despues))
+      falla(G, SUB, 0, "(ramp) S-08: el cuerpo solo trae el archivo; negocio, repartidor y vencimiento llegan en la dirección y el permiso, la bandera y el repartidor se miran ANTES de recibirlo (nunca en `antes` ni con lo leído del cuerpo)");
+    if (!/if \(!\(await dentroDelTope\("ramp_subir", me\.id, RAMP_SUBIDAS_HORA, RAMP_VENTANA_S\)\)\)\s*return NextResponse\.json\(\{ ok: false, mensaje: RAMP_TOPE_TEXTO \}, \{ status: 429/.test(antes))
+      falla(G, SUB, 0, "(ramp) S-08: el tope de constancias por persona y hora (dentroDelTope «ramp_subir», compartido entre procesos) se cuenta antes de recibir el archivo y contesta 429 con su texto ES/EN");
+  }
+  if (l) {
+    if (!/export const RAMP_SUBIDAS_HORA = \d{1,3}, RAMP_VENTANA_S = 3600;/.test(l) || !/export const RAMP_TOPE_TEXTO = \{ es: "[^"]{20,}", en: "[^"]{20,}" \} as const;/.test(l))
+      falla(G, L, 0, "(ramp) S-08: el tope de constancias por persona y hora: su valor en una constante (RAMP_SUBIDAS_HORA, ventana de 3600 s) y su texto ES/EN (RAMP_TOPE_TEXTO)");
+    const pr = l.slice(l.indexOf("export async function purgarRamp("));
+    const iB = pr.indexOf("await borrarObjeto(x.object_key);"), iM = pr.indexOf("select alcohol_ramp_purgada($1::bigint)");
+    const iV = pr.indexOf("select alcohol_ramp_vencer(200)");
+    if (iV < 0 || iV > pr.indexOf("alcohol_ramp_por_purgar(")) falla(G, L, 0, "(ramp) S-08: purgarRamp pasa a «expired» las aprobadas vencidas (alcohol_ramp_vencer) antes de buscar qué purgar");
+    if (!/from alcohol_ramp_por_purgar\(200, \$1::bigint\[\]\)/.test(pr) || iB < 0 || iM < 0 || iB > iM || !/await ponerAcceso\(c, BARRIDO_RAMP\);/.test(pr))
+      falla(G, L, 0, "(ramp) S-08: purgarRamp borra del almacén el archivo de cada constancia que espera su purga (alcohol_ramp_por_purgar) y después marca la fila (alcohol_ramp_purgada, como el sistema)");
+    if (!/object_key as clave, user_id::text as repartidor from driver_alcohol_certs where id = \$1::bigint and purged_at is null`/.test(l)
+      || !/`select city_id as ciudad from driver_alcohol_certs where id = \$1::bigint and purged_at is null`/.test(l))
+      falla(G, L, 0, "(ramp) S-08: el enlace del archivo no entrega una constancia purgada");
+  }
+  const BA = "apps/web/lib/barrido.ts", ba = existsSync(BA) ? sinComent(BA) : "";
+  if (!/\["rampPurga", async \(\) => \(await import\("\.\/alcohol-ramp"\)\)\.purgarRamp\(\)\]/.test(ba)) falla(G, BA, 0, "(ramp) S-08: el barrido corre la purga de las constancias que ya no valen (rampPurga)");
+  const TO = "apps/web/lib/topes.ts";
+  if (existsSync(TO) && !/\| "ramp_subir";/.test(sinComent(TO))) falla(G, TO, 0, "(ramp) S-08: el tope de constancias tiene su ventana compartida en lib/topes.ts («ramp_subir»)");
+  {
+    const MIG = "packages/db/migrations", sql = existsSync(MIG) ? readdirSync(MIG).filter((x) => /^\d{4}_.*\.sql$/.test(x)).sort().map((x) => [x, readFileSync(`${MIG}/${x}`, "utf8")]) : [];
+    const ultima = (fn) => { let t = ""; for (const [, x] of sql) { const i = x.indexOf(`create or replace function ${fn}(`); if (i >= 0) t = x.slice(i, (x.indexOf("$$;", x.indexOf("$$", i) + 2) >>> 0) + 3); } return t; };
+    if (!/select interval '30 days'/.test(ultima("alcohol_ramp_retener"))) falla(G, MIG, 0, "(ramp) S-08: la foto de una constancia que ya no vale se guarda 30 días (alcohol_ramp_retener)");
+    if (!/when scope = 'ramp_subir' then interval '70 minutes'/.test(ultima("topes_purgar"))) falla(G, MIG, 0, "(ramp) S-08: topes_purgar guarda la ventana de una hora de «ramp_subir» (70 minutos): si no, el barrido de cada minuto la vacía");
+    const pg = ultima("alcohol_ramp_purgada"), pp = ultima("alcohol_ramp_por_purgar");
+    // 0464 · El plazo de cada constancia sale de alcohol_ramp_purga_desde (la fecha en que dejó de valer más su plazo): el barrido y la marca lo miran los dos.
+    const PLAZO = "alcohol_ramp_purga_desde(r.status, r.reviewed_by, r.ended_at, r.reviewed_at, r.created_at)";
+    if (!/perform acceso_exigir_sistema\('alcohol_ramp_purgada'\)/.test(pg) || !/r\.status not in \('rejected', 'withdrawn', 'expired'\)/.test(pg) || !pg.includes(`or ${PLAZO} >= now() then`)
+      || !/perform acceso_exigir_sistema\('alcohol_ramp_por_purgar'\)/.test(pp) || !/r\.purged_at is null and r\.status in \('rejected', 'withdrawn', 'expired'\)/.test(pp)
+      || !pp.includes(`and ${PLAZO} < now()`))
+      falla(G, MIG, 0, "(ramp) S-08: solo el sistema purga, solo una constancia retirada, rechazada o vencida y solo pasado su plazo (vuelto a mirar con la fila tomada)");
+    // 0464 · Decisión del fundador (14 dic): la que estuvo aprobada (reviewed_by: solo lo pone la revisión) y se retiró guarda su foto 365 días desde que se
+    // retiró; las rechazadas, las vencidas y las retiradas en revisión, 30. El plazo en segundos: sin días de calendario, no depende de la zona de la sesión.
+    const pd = ultima("alcohol_ramp_purga_desde");
+    if (!/select interval '365 days'/.test(ultima("alcohol_ramp_retener_aprobada")) || !/\bimmutable\b/.test(pd) || !pd.includes("select coalesce(p_ended_at, p_reviewed_at, p_created_at)")
+      || !/make_interval\(secs => extract\(epoch from case when p_status = 'withdrawn' and p_reviewed_by is not null then public\.alcohol_ramp_retener_aprobada\(\)\s+else public\.alcohol_ramp_retener\(\) end\)::double precision\)/.test(pd))
+      falla(G, MIG, 0, "(ramp) S-08: la constancia que estuvo aprobada y se retiró guarda su foto 365 días desde que se retiró (alcohol_ramp_retener_aprobada); las rechazadas, las vencidas y las retiradas en revisión, 30 (alcohol_ramp_purga_desde)");
+    const tr = ultima("driver_alcohol_certs_antes");
+    if (!/old\.purged_at is null and new\.purged_at is not null/.test(tr) || !tr.includes("(to_jsonb(new) - 'purged_at') <> (to_jsonb(old) - 'purged_at')")
+      || !/or old\.status not in \('rejected', 'withdrawn', 'expired'\) then/.test(tr))
+      falla(G, MIG, 0, "(ramp) S-08: la regla de escritura de la constancia solo deja poner purged_at una vez, sin cambiar nada más y solo en una retirada, rechazada o vencida");
+    const ve = ultima("alcohol_ramp_vencer");
+    if (!/security definer set search_path = public, pg_temp/.test(ve) || !/perform acceso_exigir_sistema\('alcohol_ramp_vencer'\)/.test(ve)
+      || !/r\.status = 'approved'/.test(ve) || !/r\.expires_on < fecha_en_ciudad\(r\.city_id, now\(\)\)/.test(ve) || !/set status = 'expired'/.test(ve))
+      falla(G, MIG, 0, "(ramp) S-08: alcohol_ramp_vencer (solo el sistema) pasa a «expired» la aprobada cuya fecha ya pasó en la fecha de su ciudad");
+  }
   if (ar) for (const [fn, llama] of [["rampEnlace", "enlaceRamp"], ["rampRevisar", "revisarRamp"], ["rampRevocar", "revocarRamp"]]) {
     const i = ar.indexOf(`export async function ${fn}(`), b = i < 0 ? "" : ar.slice(i, ar.indexOf("\nexport async function", i + 10) >>> 0 || undefined);
     const k = b.search(/if \(await rampEsSuya\(s\.id, String\(id( \?\? "")?\)\)\) return /), j = b.indexOf(`${llama}(`);

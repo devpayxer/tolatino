@@ -2,6 +2,7 @@ import "server-only";
 import { db, tx } from "./db";
 import { usd } from "./dinero-comun";
 import { pasarela } from "./pagos/pasarela";
+import { qAcceso } from "./acceso-db";
 
 /* E1 (LAUNCH 966, 6i) · El saldo negativo de una cuenta conectada. Todo cobro con tarjeta de un negocio es un cobro con destino: el dinero queda en SU saldo de
    Stripe y una devolución (reverse_transfer), una reversión de su liquidación o una disputa se lo llevan de ahí. Si ya se lo había pagado al banco (los
@@ -29,7 +30,7 @@ type Opc = { solo?: string[]; conEspera?: boolean; ahora?: Date; topeMs?: number
    cuentas y, salvo conEspera, sin las esperas (CADA_H horas tras una lectura con respuesta, REINTENTO_MIN minutos tras un intento sin respuesta). */
 export async function cuentasAMirar(o: Opc = {}): Promise<Cuenta[]> {
   const espera = !o.solo || !!o.conEspera;
-  return (await db().query<Cuenta>(
+  return (await qAcceso<Cuenta>({ sistema: "saldo-conectadas" }, 
     `with b as (select p.business_id as biz from refunds r join payments p on p.id = r.payment_id where r.status = 'done' and r.created_at > now() - make_interval(days => $1::int)
                 union select business_id from event_settlement_reversals where created_at > now() - make_interval(days => $1::int)
                 union select business_id from disputes where created_at > now() - make_interval(days => $1::int) and business_id is not null),

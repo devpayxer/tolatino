@@ -246,6 +246,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["posicionIndirecta", async () => (await import("./repartidor-ofertas")).purgarPosicionIndirecta()],
         // 9t · Mensajes: la foto que se subió y no se mandó en 24 h sale del almacén privado (la fila queda con purged_at).
         ["fotosSinEnviar", async () => (await import("./mensajes-purga")).purgarFotosSinEnviar()],
+        // Seguridad · S-08 (9al-13) · La foto de la constancia RAMP retirada, rechazada o vencida sale del almacén privado a los 30 días (0451).
+        ["rampPurga", async () => (await import("./alcohol-ramp")).purgarRamp()],
         // Fotos a la medida (decisión AI): las fotos públicas de antes (o a las que les faltó alguna variante) reciben sus variantes WebP, de a una
         // tanda por minuto (lib/fotos-variantes.ts; guardián fotosConVariantes).
         ["fotosVariantes", async () => (await import("./fotos-variantes")).barrerVariantes()],

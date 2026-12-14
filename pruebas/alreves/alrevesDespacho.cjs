@@ -545,6 +545,8 @@ const extra = (q) => `${ANCLA}\nexport const sembrado = () => \`${q}\`;`;
 const M80 = 'packages/db/migrations/0280_despacho_escala.sql';
 // 9w-12h1 · despacho_candidatos y despacho_aceptar los redefine 0288 (quien pide no lleva lo suyo): sus casos siembran en la última definición.
 const CAND = require('../lib/ultima-fn.cjs').archivoUltimaFn('despacho_candidatos'), ACP = require('../lib/ultima-fn.cjs').archivoUltimaFn('despacho_aceptar');
+// Seguridad · S-02 (0466) · driver_puede_recibir_indep la redefine 0466 (exige quién pide al empezar; la lógica, la de 0271): sus casos siembran ahí.
+const PRI = require('../lib/ultima-fn.cjs').archivoUltimaFn('driver_puede_recibir_indep');
 const TRAMO_CAND = '  select * into l from delivery_legs where id = tramo for update;\n';
 const SEC6 = '-- ════════════════════ (6) La posición del conectado ════════════════════';
 const ACEPTA = "where id = p_offer for update;\n  if f.id is null or f.leg_id is null then raise exception 'despacho: esa oferta no existe'; end if;\n  -- La que esta";
@@ -570,15 +572,15 @@ const casos = [
   ['ofertaVenceEnServidor', 'un «aceptar» encolado acepta', OF, '  if (o.encolado) return nd(', '  if (false && o.encolado) return nd(', true],
   ['ofertaVenceEnServidor', 'el código cierra ofertas con la marca', OF, ANCLA, extra("select set_config('tl.despacho', '1', true)"), true],
   ['ofertaVenceEnServidor', 'control: «Mis ofertas» con otro desempate', OF, 'order by o.expires_at limit 10', 'order by o.expires_at, o.id limit 10', false],
-  ['independienteConPapeles', 'sin la cuenta de cobro', MIG, "     and exists (select 1 from driver_stripe_accounts a where a.user_id = u and a.status = 'enabled' and a.payouts_enabled and not a.payouts_paused)\n", '', true],
-  ['independienteConPapeles', 'sin el hueco de 9w-5', MIG, '     and driver_indep_requisitos(u)            -- ← 9w-5: documentos vigentes y antecedentes\n', '', true],
-  ['independienteConPapeles', 'un «or» que abre la puerta', MIG, '     and repartidor_sancionado(u) is null\n     and driver_indep_requisitos', '     and repartidor_sancionado(u) is null or true\n     and driver_indep_requisitos', true],
+  ['independienteConPapeles', 'sin la cuenta de cobro', PRI, "     and exists (select 1 from driver_stripe_accounts a where a.user_id = u and a.status = 'enabled' and a.payouts_enabled and not a.payouts_paused)\n", '', true],
+  ['independienteConPapeles', 'sin el hueco de 9w-5', PRI, '     and driver_indep_requisitos(u)            -- ← 9w-5: documentos vigentes y antecedentes\n', '', true],
+  ['independienteConPapeles', 'un «or» que abre la puerta', PRI, '     and repartidor_sancionado(u) is null\n     and driver_indep_requisitos', '     and repartidor_sancionado(u) is null or true\n     and driver_indep_requisitos', true],
   ['independienteConPapeles', 'candidatos sin papeles (la rama directa)', CAND, '       and driver_puede_recibir_indep(p.user_id)\n       and not despacho_es_suyo(l.id, p.user_id)),\n  todos as', '       and not despacho_es_suyo(l.id, p.user_id)),\n  todos as', true],
   // 9w-12b · Cada rama de candidatos con su índice: la de los cercanos también.
   ['independienteConPapeles', 'candidatos sin papeles (la rama de los cercanos)', CAND, '           and driver_puede_recibir_indep(p.user_id)\n           and not despacho_es_suyo(l.id, p.user_id)\n         order by p.last_geom <-> l.pickup', '           and not despacho_es_suyo(l.id, p.user_id)\n         order by p.last_geom <-> l.pickup', true],
   ['independienteConPapeles', 'aceptar sin volver a mirar los papeles', ACP, "  if d.kind = 'independent' and not driver_puede_recibir_indep(p_user) then raise exception 'despacho: tus papeles no están al día'; end if;\n", '', true],
   ['independienteConPapeles', 'el servidor decide papeles por su cuenta', OF, ANCLA, extra("select 1 from driver_profiles where indep_status = 'active'"), true],
-  ['independienteConPapeles', 'control: un comentario sobre los papeles', MIG, '-- ← 9w-5: documentos vigentes y antecedentes', '-- ← 9w-5: documentos vigentes y antecedentes (o el seguro)', false],
+  ['independienteConPapeles', 'control: un comentario sobre los papeles', PRI, '-- ← 9w-5: documentos vigentes y antecedentes', '-- ← 9w-5: documentos vigentes y antecedentes (o el seguro)', false],
   ['sinFlotaExterna', 'el plan B a una flota de afuera', MIG, "check (fallback in ('independent', 'wait'));", "check (fallback in ('independent', 'wait', 'uber_direct'));", true],
   ['sinFlotaExterna', 'una audiencia externa', MIG, "and (audience is null or audience in ('fixed', 'independent'))", "and (audience is null or audience in ('fixed', 'independent', 'external'))", true],
   ['sinFlotaExterna', 'el servidor pasa el tramo a Uber', OF, ANCLA, extra('uber direct: crear la entrega'), true],

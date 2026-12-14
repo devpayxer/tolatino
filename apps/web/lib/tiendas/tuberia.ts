@@ -9,7 +9,7 @@ import * as asc from "./asc";
 import { URL_ASC, URL_GITHUB, URL_JWKS, URL_PLAY, URL_PLAY_OAUTH } from "./direcciones";
 import { lanzar } from "./github";
 import { claveAlmacen, leer, type TipoLlave } from "./llavero";
-import { llavesDe, REPO, verificar, type Claims, type Motivo } from "./oidc";
+import { llavesDe, REPO, verificar, verificarVigia, type Claims, type FlujoVigia, type Motivo } from "./oidc";
 import * as play from "./play";
 
 /* 8h · La tubería de las tiendas (fase8-apps.md §3.5, §4 8h; §6 #10–#12). El job de GitHub Actions no guarda ninguna llave: se identifica con su
@@ -38,7 +38,7 @@ export async function ramasPermitidas(): Promise<string[]> {
 export const llegoPorHttps = (req: Request) => (req.headers.get("x-forwarded-proto") ?? "").split(",")[0]!.trim().toLowerCase() === "https";
 
 const runDe = (c: Claims) => `https://github.com/${c.repository}/actions/runs/${c.run_id}`;
-async function anotar(ok: boolean, motivo: MotivoLog, para: Para, c?: Claims, detalle?: string) {
+async function anotar(ok: boolean, motivo: MotivoLog, para: Para | "vigia", c?: Claims, detalle?: string) {
   const v = (x: unknown, re: RegExp, max: number) => (typeof x === "string" && re.test(x) ? x.slice(0, max) : null);
   await db().query(`insert into ci_oidc_log (ok, motivo, para, repo, ref, environment, event_name, run_id, sha, detalle) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
     [ok, motivo, para, v(c?.repository, /^[\w.-]+\/[\w.-]+$/, 140), v(c?.ref, /^refs\/[\w./-]+$/, 200), v(c?.environment, /^[\w.-]+$/, 80), v(c?.event_name, /^[a-z_]+$/, 40),
@@ -54,7 +54,8 @@ export async function autenticar(req: Request, para: Para): Promise<Auth> {
     return { ok: false, status: STATUS[motivo] ?? 401, motivo };
   };
   const tope = await valor("tiendas_oidc_fallos_min");
-  const fallos = (await db().query<{ n: number }>(`select count(*)::int as n from ci_oidc_log where not ok and at > now() - interval '1 minute'`)).rows[0]?.n ?? 0;
+  // Seguridad · S-12 · El tope de las tiendas cuenta solo sus fallos: los de la vigía (otra ruta pública) no lo gastan.
+  const fallos = (await db().query<{ n: number }>(`select count(*)::int as n from ci_oidc_log where not ok and para <> 'vigia' and at > now() - interval '1 minute'`)).rows[0]?.n ?? 0;
   if (fallos >= tope) return no("limite");
   if (!llegoPorHttps(req)) return no("sin_https");
   if (!(await encendido("app.tiendas.tuberia"))) return no("apagado");
@@ -73,6 +74,34 @@ export async function autenticar(req: Request, para: Para): Promise<Auth> {
 }
 
 /* ── Las llaves de cada job (solo esas; nunca APNs, Firebase, Play, Wallet ni el token de GitHub: esas se quedan en el servidor) ── */
+/* Seguridad · S-12 · La puerta de la vigilancia del CI (rutas /api/vigia/*): la misma forma que autenticar() con su audiencia propia
+   (verificarVigia: tolatino-vigia, flujos estado-sandbox.yml o ayuda-ediciones.yml, eventos schedule o workflow_dispatch). Solo en el sandbox
+   (ramas main y pruebas); en producción ninguna rama entra. El tope de fallos por minuto sale del mismo libro (ci_oidc_log), contando solo los de la vigía. El jti se gasta en UNA
+   inserción (para = 'vigia'); cada lectura queda anotada con su flujo y lo que leyó. */
+export type AuthVigia = { ok: true; c: Claims; flujo: FlujoVigia } | { ok: false; status: number; motivo: MotivoLog };
+export const ramasVigia = (): string[] => (PROD ? [] : ["refs/heads/main", "refs/heads/pruebas"]);
+export async function autenticarVigia(req: Request, flujos: readonly FlujoVigia[], que: string): Promise<AuthVigia> {
+  const no = async (motivo: MotivoLog, c?: Claims): Promise<AuthVigia> => {
+    if (motivo !== "limite") await anotar(false, motivo, "vigia", c, que);
+    return { ok: false, status: motivo === "limite" ? 429 : 401, motivo };
+  };
+  const tope = await valor("tiendas_oidc_fallos_min");
+  // Su propio tope: solo los fallos de la vigía (para = 'vigia'); los de las tiendas no la frenan ni ella a las tiendas.
+  const fallos = (await db().query<{ n: number }>(`select count(*)::int as n from ci_oidc_log where not ok and para = 'vigia' and at > now() - interval '1 minute'`)).rows[0]?.n ?? 0;
+  if (fallos >= tope) return no("limite");
+  if (!llegoPorHttps(req)) return no("sin_https");
+  const token = /^Bearer ([A-Za-z0-9._-]{20,8192})$/.exec(req.headers.get("authorization") ?? "")?.[1];
+  if (!token) return no("sin_token");
+  const r = await verificarVigia(token, llavesDe(URL_JWKS()), { ramas: ramasVigia(), flujos });
+  if (!r.ok) return no(r.motivo, r.c);
+  const c = r.c;
+  const nuevo = (await db().query(`insert into ci_oidc_jti (jti, exp, run_id, para) values ($1, to_timestamp($2), $3, 'vigia') on conflict (jti) do nothing returning jti`,
+    [c.jti, c.exp, String(c.run_id)])).rowCount;
+  if (!nuevo) return no("jti_repetido", c);
+  await anotar(true, "ok", "vigia", c, `${r.flujo} · ${que}`);
+  return { ok: true, c, flujo: r.flujo };
+}
+
 export const DEL_JOB = { ios: ["asc_api_key", "ios_dist_cert"], android: ["android_upload_keystore"] } as const satisfies Record<string, readonly TipoLlave[]>;
 export type Job = keyof typeof DEL_JOB;
 export async function llavesDelJob(c: Claims, b: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
