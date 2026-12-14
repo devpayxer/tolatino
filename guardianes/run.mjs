@@ -11592,6 +11592,10 @@ const guardianes = {
     const m = readFileSync(M, "utf8");
     if (!/create unlogged table if not exists rate_counters \(/.test(m) || !/on conflict \(scope, key_hash, window_start\) do update set n = r\.n \+ excluded\.n\s+returning n/.test(m)) falla(G, M, 0, "rate_counters (unlogged) y tope_sumar: sumar y leer en UNA sentencia");
     if (!/huella\(`tope:\$\{k\}`\)/.test(sinComent(T))) falla(G, T, 0, "la clave de un tope es una huella, nunca el dato (dirección, teléfono, token)");
+    // 14 dic · Seguridad · S-15 · Las posiciones del repartidor: una llamada por segundo por token en el contador compartido, ANTES de leer el cuerpo.
+    { const RU = "apps/web/app/api/ruta/posicion/route.ts", r = existsSync(RU) ? cuerpoFn(sinComent(RU), "POST") : "";
+      const i = r.search(/if \(!\(await dentroDelTope\("ruta_pos", token, 1, 1\)\)\) return json\(/), j = r.indexOf("await leer(req)");
+      if (i < 0 || j < 0 || i > j) falla(G, RU, 0, "las posiciones: una por segundo por token en el contador compartido (dentroDelTope «ruta_pos», 1 en 1 s) antes de leer el cuerpo"); }
     for (const f of codigo) {
       if (!/^apps\/web\/(lib|app)\/.*\.tsx?$/.test(f) || f === T) continue;
       const t = sinComent(f);
@@ -16289,7 +16293,8 @@ const guardianes = {
     if (iMig < 0 || iUp < 0 || iMig > iUp || /av_compose|apuntar_nginx/.test(fn.slice(0, Math.max(iMig, 0))))
       falla(G, A, 0, "el azul/verde migra PRIMERO y, si falla, sale (return 1) sin tocar ningún color ni nginx, con el motivo de migrar.sh (MIGRAR_MOTIVO) en el registro y en el incidente");
     const pa = (/\npaso_app\(\) \{\n([\s\S]*?)\n\}/.exec(sinC(readFileSync(D, "utf8"))) ?? [])[1] ?? "";
-    const av = /\n  av_migrar\(\) \{\n    bash "\$REPO\/packages\/db\/migrar\.sh" bash "\$REPO\/infra\/comun\/psql-remoto\.sh" \|\| return 1\n    indexar_docs "\$REPO" "\$\{PSQL\[@\]\}"\n  \}\n/;
+    // Seguridad · S-01 · y, entre migrar e indexar (antes del color nuevo, que entra como tolatino_app), las claves de los roles (roles.sh); si falla, sale.
+    const av = /\n  av_migrar\(\) \{\n    bash "\$REPO\/packages\/db\/migrar\.sh" bash "\$REPO\/infra\/comun\/psql-remoto\.sh" \|\| return 1\n    DB_APP_PASSWORD=\$\(envval DB_APP_PASSWORD\) DB_LECTURA_PASSWORD=\$\(envval DB_LECTURA_PASSWORD\) DB_MONITOR_PASSWORD=\$\(envval DB_MONITOR_PASSWORD\) bash "\$REPO\/packages\/db\/roles\.sh" bash "\$REPO\/infra\/comun\/psql-remoto\.sh" \|\| return 1\n    indexar_docs "\$REPO" "\$\{PSQL\[@\]\}"\n  \}\n/;
     if (!av.test(pa) || (pa.match(/\bindexar_docs\b/g) ?? []).length !== 1 || (pa.match(/packages\/db\/migrar\.sh/g) ?? []).length !== 1 || !/desplegar_azulverde [^\n]* av_migrar \|\| rc=\$\?/.test(pa))
       falla(G, D, 0, "producción: av_migrar corre migrar.sh y, solo si entró, indexa lo del repo (antes de arrancar el color nuevo); ni migrar ni indexar en ningún otro sitio de paso_app (nunca después de la vigilancia ni con las migraciones fallidas)");
     const at = existsSync(AT) ? readFileSync(AT, "utf8") : "", o = existsSync(O) ? readFileSync(O, "utf8") : "";
@@ -18340,6 +18345,26 @@ const guardianes = {
       falla(G, DM, 0, "reviews por user_id y review_helpful por (review_id, user_id): fusionar recalcula el «útil» de las reseñas de toda la persona (user_id = any) mirando sus marcas por la llave");
     if (!/const UTIL = `update reviews r set helpful_count = reviews_utiles\(r\.id\)\s+where r\.user_id = any \(\$2::uuid\[\]\) and exists \(select 1 from review_helpful h where h\.review_id = r\.id and h\.user_id = any \(\$1::uuid\[\]\)\)/.test(fu))
       falla(G, F, 0, "fusionar recalcula el «útil» de la persona por las reseñas de cada lado (r.user_id = any, su índice) y sus marcas por la llave de review_helpful (review_id, user_id = any)");
+    /* 14 dic · Seguridad · S-17 (LAUNCH 0263, M4) · La memoria de cada subida mira también la capa 3: con ese contenido oculto AHORA por reportes y sin
+       decidir, la subida nueva queda retenida para una persona (conReportes: un rechazo manda; con una aprobación anterior también queda retenida). Las dos llamadas a la
+       memoria (revisarSubida y revisarRetenida) pasan por memoriaConReportes; ocultoPorReportes lee media SOLO por media_oculta_por_reportes_sha (0452,
+       parcial por sha256 con el mismo «where»: pocas filas). Al revés: alrevesMemoriaReportes. */
+    {
+      const FD = "apps/web/lib/fotos-decision.ts", fd = existsSync(FD) ? sinComent(FD) : "";
+      const PRED_C3 = "status = 'review' and rev_capa = 'c3' and rev_llave is not null and purged_at is null";
+      if (!/\n\s*const mem = await memoriaConReportes\(x\.sha, x\.userId\);/.test(cuerpoFn(fr, "revisarSubida")) || !/const mem = reportada \? null : await memoriaConReportes\(f\.sha256 \?\? "", f\.uploaded_by\);/.test(cuerpoFn(fr, "revisarRetenida")))
+        falla(G, FR, 0, "S-17: la memoria de cada subida y de cada retenida del barrido pasa por memoriaConReportes (la memoria de siempre y la capa 3): con memoria() sola, un contenido oculto por reportes y sin decidir se publica en una subida nueva");
+      const ocr = cuerpoFn(fr, "ocultoPorReportes"), mcr = cuerpoFn(fr, "memoriaConReportes");
+      if (!ocr.includes(`select exists (select 1 from media where sha256 = $1::text and ${PRED_C3}) as v`) || !/const \[m, oculto\] = await Promise\.all\(\[memoria\(sha, userId, c\), ocultoPorReportes\(sha, c\)\]\);\s*return conReportes\(m, oculto\);/.test(mcr))
+        falla(G, FR, 0, `S-17: ocultoPorReportes pregunta «select exists (… from media where sha256 = $1::text and ${PRED_C3})» (la fila reportada sigue oculta por la capa 3 y sin decidir, por su índice parcial) y memoriaConReportes la junta con la memoria en conReportes`);
+      const cr = cuerpoFn(fd, "conReportes"), dc = cuerpoFn(fd, "decidir");
+      if (!/if \(m\?\.estado === "rechazada" \|\| !ocultoPorReportes\) return m;\s*return \{ estado: "en_revision" \};/.test(cr)
+        || !/if \(e\.memoria\?\.estado === "en_revision"\) return \{ estado: "retenida", capa: "memoria"/.test(dc) || dc.indexOf('"en_revision"') > dc.indexOf("const p ="))
+        falla(G, FD, 0, "S-17: conReportes: con la capa 3 sin decidir la memoria dice «en_revision» (salvo un rechazo, que manda), y decidir la deja retenida (capa memoria) antes de mirar la capa 1");
+      const mig = readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).map((y) => readFileSync(`packages/db/migrations/${y}`, "utf8").replace(/\s+/g, " ")).join("\n");
+      if (!mig.includes(`create index concurrently if not exists media_oculta_por_reportes_sha on media (sha256) where ${PRED_C3};`))
+        falla(G, DM, 0, `S-17: media sin el índice parcial media_oculta_por_reportes_sha (sha256) «where ${PRED_C3}» (0452): la memoria de cada subida recorrería media buscando el contenido oculto por reportes`);
+    }
   },
 
   /* 28 nov · fusionMueveLoQueDice (LAUNCH 9b «La fusión de cuentas falla entera si la cuenta comentó en la Comunidad»): lo que el mapa de datos dice
@@ -29489,6 +29514,7 @@ const guardianes = {
       ["apps/web/lib/repartidor.ts", "select count(*)::int as n from operations o join delivery_drivers d on d.id = o.driver_id where d.id = $1::bigint", "cuenta las entregas activas de ESA fila antes de salir; la salida de abajo se acota a kind = 'fixed'"],
       ["apps/web/lib/admin-tx.ts", "select dd.display_name from delivery_drivers dd where dd.id = o.driver_id", "el nombre de quien lleva ESE pedido, sea fijo o independiente"],
       ["apps/web/lib/repartidor-admin.ts", "update operations o set driver_id = null, updated_at = now() from delivery_drivers d where d.id = o.driver_id and d.user_id = $1", "el baneo suelta lo que la persona tenía asignado en cualquier fuente; el negocio sale del pedido (returning o.business_id)"],
+      ["apps/web/lib/repartidor-ofertas.ts", "(select jsonb_build_object('quitado', d.user_id) from delivery_legs x join delivery_drivers d on d.id = x.driver_id", "Seguridad · S-18: la persona que llevaba ESE tramo (d.id = x.driver_id), valga para fijo o independiente"],
       ["apps/web/lib/repartidor-ofertas.ts", "select o.id::text, o.city_id as city, d.id::text as did, d.display_name as nombre", "el pedido que lleva esa persona (d.id = o.driver_id): la ciudad sale del pedido, valga para fijo o independiente"],
       ["apps/web/lib/repartidor.ts", "coalesce(sum(o.tip_cents), 0)::int as propinas", "Ganancias por día de los pedidos que llevó, en cualquier fuente; lo del independiente que paga To'Latino saldrá del libro (9w-2, 9w-8), no de aquí"],
       ["fn:ruta_activa", "join delivery_drivers d on d.id = o.driver_id", "la ruta en vivo es de quien lleva ESE pedido (d.id = t.driver_id), fijo o independiente; no lee el negocio del repartidor"],
@@ -37129,15 +37155,69 @@ const guardianes = {
     if (iMig < 0 || iRol < 0 || iUp < 0 || !(iMig < iRol && iRol < iUp)) falla(G, D, 0, "deploy.sh corre packages/db/roles.sh después de migrar.sh y ANTES de recrear la app (si falla, la app vieja sigue)");
     if (!/for n in [^\n]*\bDB_APP_PASSWORD\b/.test(d)) falla(G, D, 0, "deploy.sh hace nacer DB_APP_PASSWORD en el servidor (secreto_nace)");
     if (!/DB_APP_PASSWORD\|DB_LECTURA_PASSWORD\) openssl rand -hex 24 ;;/.test(readFileSync("infra/comun/lib.sh", "utf8"))) falla(G, "infra/comun/lib.sh", 0, "falta la receta (hex) de DB_APP_PASSWORD y DB_LECTURA_PASSWORD");
-    // Puerta de apertura (TOLATINO_FASE=9): ningún servicio de producción entra como el dueño de la base. El cambio es de E6 (compose-app, réplica):
-    // hasta entonces, solo aviso.
-    for (const f of codigo.filter((x) => x.startsWith("infra/produccion/"))) {
-      if (!existsSync(f)) continue;
-      const t = readFileSync(f, "utf8").split("\n").map((l) => (/^\s*#/.test(l) ? "" : l)).join("\n");
-      for (const m of t.matchAll(/(\w*DATABASE_URL\w*)\s*[:=]\s*["']?postgres(?:ql)?:\/\/tolatino(?::|@)/g)) {
-        const msg = `${m[1]} de producción entra como el dueño de la base (tolatino): cada servicio con su rol (tolatino_app, tolatino_lectura; E6)`;
-        if (process.env.TOLATINO_FASE === "9") falla(G, f, t.slice(0, m.index).split("\n").length, msg); else avisos.push(`[${G}] ${f} — ${msg} (solo aviso hasta TOLATINO_FASE=9)`);
+    // Seguridad · S-01 · Producción (y el ensayo) entra a la base con un rol propio por servicio, nunca como el dueño (tolatino, superusuario: la RLS
+    // no le aplica). Falla siempre (antes era aviso hasta TOLATINO_FASE=9). Se reconoce el usuario escrito tal cual, por variable (${X} o $X, que se busca
+    // en los archivos de entorno de infra/produccion e infra/ensayo y en lo que deploy.sh escribe con env_poner) o en un archivo de entorno
+    // (DATABASE_URL=… en un .env/.conf): si el usuario no se puede saber, también falla (cada DATABASE_URL de producción nombra su rol).
+    // La app con tolatino_app, Analítica con tolatino_lectura (en compose-app.yml), y pg_hba deja entrar a cada uno donde le toca.
+    {
+      const ROLES_OK = new Set(["tolatino_app", "tolatino_lectura", "tolatino_monitor"]);
+      const sinGato = (f) => readFileSync(f, "utf8").split("\n").map((l) => (/^\s*#/.test(l) ? "" : l)).join("\n");
+      // Los archivos de producción y del ensayo que pueden llevar una conexión: compose, scripts, entorno, unidades de systemd y los sin extensión (tolatino-sync).
+      const prod = archivos.filter((x) => /^infra\/(produccion|ensayo)\/(?:.*\.(ya?ml|sh|conf|env|service)|(?:.*\/)?[^/.]+)$/.test(x) && existsSync(x));
+      // Lo que vale cada variable en los archivos de entorno (CLAVE=valor) y en deploy.sh (env_poner "$ENV_FILE" CLAVE valor).
+      const vale = new Map();
+      for (const f of prod) {
+        const t = sinGato(f);
+        if (/\.(env|conf)$/.test(f) || /(^|\/)entorno[^/]*$/.test(f)) for (const m of t.matchAll(/^\s*(?:export\s+)?([A-Z][A-Z0-9_]*)=["']?([^"'\n]*)/gm)) vale.set(m[1], m[2]);
+        for (const m of t.matchAll(/env_poner\s+"?\$ENV_FILE"?\s+([A-Z][A-Z0-9_]*)\s+["']?([^"'\n]*)/g)) vale.set(m[1], m[2]);
       }
+      const resolver = (v, n = 0) => { const x = /^\$\{?([A-Z][A-Z0-9_]*)(?::?-([^}]*))?\}?$/.exec(v.trim()); if (!x) return v; if (n > 4) return null; const r = vale.get(x[1]) ?? (x[2] || null); return r == null ? null : resolver(r, n + 1); };
+      for (const f of prod) {
+        const t = sinGato(f), linea = (k) => t.slice(0, k).split("\n").length;
+        // DATABASE_URL*, DATA_SOURCE_NAME, *DSN y cualquier *_URL: si lleva (o resuelve a) una conexión postgres, se mira su usuario.
+        for (const m of t.matchAll(/\b(DATA_SOURCE_NAME|\w*DSN\w*|\w*DATABASE_URL\w*|\w*_URL\w*)\s*[:=]\s*["']?([^\s"'#]+)/g)) {
+          const debe = /DATABASE_URL|DATA_SOURCE_NAME|DSN/.test(m[1]);
+          const url = resolver(m[2]);
+          if (!debe && (url == null || !/^postgres(?:ql)?:/.test(url))) continue;
+          if (url != null && /^postgres(?:ql)?:/.test(url) && /[?&](?:user|options)=/i.test(url)) { falla(G, f, linea(m.index), `${m[1]} de producción cambia el usuario o las opciones de la conexión por parámetros (user=/options=): el rol va solo antes de la «@» (Seguridad · S-01)`); continue; }
+          if (url == null) { falla(G, f, linea(m.index), `${m[1]} de producción viene de una variable que no se puede leer aquí (${m[2]}): cada DATABASE_URL nombra su rol (tolatino_app, tolatino_lectura) en el repo (Seguridad · S-01)`); continue; }
+          const u = /^postgres(?:ql)?:\/\/(\$\{[^}]*\}|[^:@/]+)[:@]/.exec(url);
+          if (!u) { falla(G, f, linea(m.index), `${m[1]} de producción sin usuario reconocible (${m[2].slice(0, 40)}): cada DATABASE_URL nombra su rol (Seguridad · S-01)`); continue; }
+          const quien = resolver(decodeURIComponent(u[1]));
+          if (quien == null || !ROLES_OK.has(quien)) falla(G, f, linea(m.index), `${m[1]} de producción entra como ${quien == null ? `un usuario que no se puede saber (${u[1]})` : `«${quien}»`}: cada servicio con su rol (tolatino_app, tolatino_lectura), nunca el dueño de la base (Seguridad · S-01)`);
+        }
+        // PGUSER / POSTGRES_USER para un servicio que no es la base: tampoco el dueño (compose-app*).
+        if (/compose-app/.test(f)) for (const m of t.matchAll(/\b(PGUSER|POSTGRES_USER)\s*[:=]\s*["']?([^\s"'#]+)/g)) { const q = resolver(m[2]); if (q == null || !ROLES_OK.has(q)) falla(G, f, linea(m.index), `${m[1]} de la app de producción es «${m[2]}»: la app nunca entra como el dueño de la base (Seguridad · S-01)`); }
+      }
+      const CA = "infra/produccion/compose-app.yml", DP = "infra/produccion/deploy.sh";
+      const ca = existsSync(CA) ? sinGato(CA) : "", dp = existsSync(DP) ? sinGato(DP) : "";
+      if (!/\n {6}DATABASE_URL: postgres:\/\/tolatino_app:\$\{DB_APP_PASSWORD\}@\$\{DB_HOST\}:5432\/tolatino\n/.test(ca)) falla(G, CA, 0, "la app de producción entra con DATABASE_URL de tolatino_app (Seguridad · S-01)");
+      if (!/\n {6}DATABASE_URL_ANALISIS: postgres:\/\/tolatino_lectura:\$\{DB_LECTURA_PASSWORD\}@\$\{REPLICA_HOST\}:5432\/tolatino\n/.test(ca)) falla(G, CA, 0, "Analítica de producción entra a la réplica con tolatino_lectura (Seguridad · S-01)");
+      if (!/for n in [^\n]*\bDB_APP_PASSWORD DB_LECTURA_PASSWORD\b/.test(dp)) falla(G, DP, 0, "producción hace nacer DB_APP_PASSWORD y DB_LECTURA_PASSWORD en la máquina de la app (secreto_nace; Seguridad · S-01)");
+      if (!/\nhost tolatino tolatino_app \$RED_RED scram-sha-256\n/.test(dp) || !/host tolatino tolatino_lectura %s scram-sha-256/.test(dp)) falla(G, DP, 0, "pg_hba de producción deja entrar a tolatino_app (base) y a tolatino_lectura (réplica) por la red privada (Seguridad · S-01)");
+      // pg_hba se reescribe en cada despliegue y una base que ya corre no lo relee sola (up -d no la recrea): la recarga va DESPUÉS de escribirlo y de
+      // levantar, en la base (psql_local) y en la réplica (exec en su db).
+      for (const [paso, re1, re2, re3] of [
+        ["paso_base", /cat > \/etc\/tolatino\/pg_hba\.conf/, /"\$\{C\[@\]\}" up -d --build --remove-orphans/, /\n {2}psql_local -c "select pg_reload_conf\(\)" >\/dev\/null \|\| log /],
+        ["paso_replica", /> \/etc\/tolatino\/pg_hba\.conf/, /"\$\{C\[@\]\}" up -d --remove-orphans/, /"\$\{C\[@\]\}" exec -T db psql -U tolatino -d tolatino -qAt -c "select pg_reload_conf\(\)"/],
+      ]) {
+        const cu = (new RegExp(String.raw`\n${paso}\(\) \{\n([\s\S]*?)\n\}`).exec(dp) ?? [])[1] ?? "";
+        const a = cu.search(re1), b = cu.search(re2), c = cu.search(re3);
+        if (a < 0 || b < 0 || c < 0 || !(a < b && b < c)) falla(G, DP, 0, `${paso}: después de escribir pg_hba y de levantar, se recarga (select pg_reload_conf()); si no, una base que ya corría sigue con el de antes (Seguridad · S-01)`);
+      }
+      // roles.sh: antes de las claves y en la misma sesión, cada rol de servicio vuelve a su forma y ninguno es dueño de una tabla.
+      { const ro = readFileSync(RO, "utf8").split("\n").filter((l) => !/^\s*#/.test(l)).join("\n"), iPw = ro.indexOf(`sql="$sql alter role tolatino_app password`);
+        for (const r of ["tolatino_app", "tolatino_lectura", "tolatino_monitor"]) { const k = ro.indexOf(`alter role ${r} nosuperuser nobypassrls nocreaterole nocreatedb noreplication;`); if (k < 0 || iPw < 0 || k > iPw) falla(G, RO, 0, `roles.sh devuelve ${r} a su forma (nosuperuser nobypassrls nocreaterole nocreatedb noreplication) antes de las claves, en la misma sesión (Seguridad · S-01)`); }
+        const k = ro.search(/if exists \(select 1 from pg_class c join pg_roles r on r\.oid = c\.relowner where r\.rolname in \('tolatino_app', 'tolatino_lectura', 'tolatino_monitor'\)\) then\s+raise exception/);
+        if (k < 0 || k > iPw) falla(G, RO, 0, "roles.sh se detiene si un rol de servicio es dueño de una tabla, vista o secuencia, antes de las claves (Seguridad · S-01)"); }
+      // El exportador de métricas: con tolatino_monitor y su clave (nace en la base, viaja a la app, roles.sh la pone; pg_hba le abre la red de Docker).
+      { const CB = "infra/produccion/compose-base.yml", cb = existsSync(CB) ? sinGato(CB) : "";
+        if (!/\n {6}DATA_SOURCE_NAME: postgresql:\/\/tolatino_monitor:\$\{DB_MONITOR_PASSWORD\}@db:5432\/tolatino\?sslmode=disable\n/.test(cb)) falla(G, CB, 0, "el exportador de métricas entra con tolatino_monitor (DB_MONITOR_PASSWORD), no como el dueño (Seguridad · S-01)");
+        if (!/for n in [^\n]*\bDB_MONITOR_PASSWORD\b; do secreto_nace/.test(dp) || !/\nhost tolatino tolatino_monitor 172\.16\.0\.0\/12 scram-sha-256\n/.test(dp) || !/DB_MONITOR_PASSWORD=\$\(envval DB_MONITOR_PASSWORD\) bash "\$REPO\/packages\/db\/roles\.sh"/.test(dp))
+          falla(G, DP, 0, "DB_MONITOR_PASSWORD nace en la base, pg_hba deja entrar a tolatino_monitor por la red de Docker y roles.sh la pone en av_migrar (Seguridad · S-01)");
+        const q = existsSync("infra/comun/monitoreo/postgres-consultas.yml") ? readFileSync("infra/comun/monitoreo/postgres-consultas.yml", "utf8") : "";
+        if (!/\n {4}select \* from monitor_cifras\(\)\n/.test(q) || /\bfrom\s+(?!monitor_cifras\b)[a-z_]+/.test(q.replace(/^\s*#.*$/gm, ""))) falla(G, "infra/comun/monitoreo/postgres-consultas.yml", 0, "el exportador solo lee monitor_cifras() (tolatino_monitor no tiene tablas; 0454) (Seguridad · S-01)"); }
     }
     // El servidor de las pruebas: base.sh le pone la clave al rol y anota DATABASE_URL_APP; servir.sh arranca con ella y nunca como dueño.
     const b = sinSh(B);
@@ -37264,6 +37344,24 @@ const guardianes = {
         const d = ult.get(n); if (!d) { falla(G, M1, 0, `falta ${n}()`); continue; }
         if (!d.cab.includes(`set search_path = ${ruta}`) && !(ultimo4(`alter function ${n}\\([^)]*\\) set search_path = ${ruta.replace(/,/g, ",")};`) > d.k))
           falla(G, deArchivo4(d.k), 0, `${n}() sin search_path fijo (${ruta}) después de su última definición: resolvería nombres con la ruta de quien llama (acceso_exigir / quién pide)`);
+      }
+      // (4c) Seguridad · S-21 · Las que exigen quién pide responden siempre sí o no. acceso_usuario() y acceso_negocio() son nulos sin declaración (o con
+      // otra forma): una comparación abierta con ellos («=», «<>», «!=», también con espacios, «( )» o «(select acceso_usuario())») da nulo, y un «if»
+      // con nulo no entra. Por eso: en las acceso_exigir_*, ninguna comparación abierta en todo el cuerpo; en cualquier función (última definición),
+      // ninguna en la condición de un «if not …» (nulo: no levanta) ni en la de un «if/elsif … then raise» (nulo: no levanta). Se compara con
+      // «is (not) distinct from». acceso_exigir_persona, además, con su forma cerrada.
+      {
+        const F = String.raw`(?:\(\s*select\s+)?acceso_(?:usuario|negocio)\s*\(\s*\)(?:\s*\))?`;
+        const ABIERTA = new RegExp(String.raw`${F}\s*(?:=|<>|!=)|(?:=|<>|!=)\s*${F}`);
+        for (const [n, d] of ult) {
+          const c = sinCom(d.cuerpo);
+          if (/^acceso_exigir_/.test(n) && ABIERTA.test(c)) { falla(G, deArchivo4(d.k), 0, `${n}() compara quién pide con «=» (acceso_usuario()/acceso_negocio() son nulos sin declaración): se compara con «is not distinct from» para que la respuesta sea sí o no, nunca nulo (Seguridad · S-21)`); continue; }
+          for (const m of c.matchAll(/\b(?:if|elsif)\s+(not\b)?([\s\S]*?)\bthen(\s+raise\b)?/g))
+            if ((m[1] || m[3]) && ABIERTA.test(m[2])) { falla(G, deArchivo4(d.k), 0, `${n}(): «${m[1] ? "if not" : "if … then raise"}» con una comparación abierta con quién pide (acceso_usuario()/acceso_negocio() con «=» o «<>»): sin declaración da nulo y no levanta; va con «is (not) distinct from» (Seguridad · S-21)`); break; }
+        }
+        const p = ult.get("acceso_exigir_persona");
+        if (p && !/^\s*begin\s+if not coalesce\(acceso_es_dueno\(\) or acceso_ve_todo\(\) or \(p_usuario is not null and acceso_usuario\(\) is not distinct from p_usuario\), false\) then\s+raise exception [^;]*errcode = '42501';/.test(sinCom(p.cuerpo)))
+          falla(G, deArchivo4(p.k), 0, "acceso_exigir_persona() con su forma cerrada: «if not coalesce(acceso_es_dueno() or acceso_ve_todo() or (p_usuario is not null and acceso_usuario() is not distinct from p_usuario), false) then raise … 42501» (sin declaración, no; Seguridad · S-21)");
       }
       // Y cada una con la exigencia que le toca: lo del webhook y el barrido, solo el sistema; lo que decide Confianza, la persona del equipo que declaró.
       for (const [n, q] of [["antecedentes_aplicar", "sistema"], ["antecedentes_adversa_final", "sistema"], ["antecedentes_cuenta_borrada", "sistema"], ["papeles_barrido", "sistema"],
@@ -37401,6 +37499,51 @@ const guardianes = {
     if (!/tag: f\.bloqueado \? E2\("CÓDIGO BLOQUEADO", "CODE LOCKED"\)/.test(sinComent(RV)) || !/\["codigo", `\$\{E2\("Código bloqueado", "Code locked"\)\}/.test(sinComent(RV)) || !/conteoCodigosBloqueados\(s\)/.test(sinComent(PG)))
       falla(G, RV, 0, "la lista del Super Admin: la etiqueta CÓDIGO BLOQUEADO y el filtro «Código bloqueado» con su conteo");
   },
+
+  /* 14 dic · Seguridad · S-07 · Un repartidor fijo de un negocio sin alta de independiente no tiene documentos ni cobros de independiente: el servidor
+     lo decide (lib/repartidor-dinero.ts › soloFijo), no el menú. La pantalla no abre Documentos ni Cobros por dirección, las acciones de la cuenta de
+     pagos y de ver un documento lo vuelven a mirar, la cuenta de pagos no se abre en la base de Stripe y el 360° del Super Admin no muestra su saldo.
+     Al revés: alrevesFijoQuitado y pruebas/e2e/seg14fijo.cjs. */
+  fijoSinDineroIndep() {
+    const G = "fijoSinDineroIndep", D = "apps/web/lib/repartidor-dinero.ts", AC = "apps/web/app/repartidor/acciones.ts", PG = "apps/web/app/repartidor/page.tsx";
+    if (![D, AC, PG].every(existsSync)) return falla(G, D, 0, "faltan la pantalla, las acciones o el dinero del repartidor");
+    const d = sinComent(D), ac = sinComent(AC), pg = sinComent(PG);
+    const sf = cuerpoFn(d, "soloFijo");
+    if (!/d\.kind = 'fixed' and d\.status = 'active'/.test(sf) || !/not exists \(select 1 from driver_profiles p where p\.user_id = \$1::uuid and p\.indep_status <> 'none'\)/.test(sf))
+      falla(G, D, 0, "soloFijo: fijo en un equipo activo y sin alta de independiente (indep_status distinto de «none»)");
+    if (!/if \(await soloFijo\(userId\)\) return no\(/.test(cuerpoFn(d, "abrirCuentaRepartidor"))) falla(G, D, 0, "abrirCuentaRepartidor: un fijo sin alta no abre cuenta de pagos");
+    if (!/if \(await soloFijo\(userId\)\) return null;/.test(cuerpoFn(d, "saldoRepartidor"))) falla(G, D, 0, "saldoRepartidor: el 360° no muestra saldo ni cuenta de pagos de un fijo sin alta");
+    for (const fn of ["repCuentaPagos", "repDocumentoVer", "repCobrarAhora"]) if (!/if \(await soloFijo\(u\.id\)\) return \{ ok: false, msg: SOLO_INDEP \}/.test(cuerpoFn(ac, fn))) falla(G, AC, 0, `${fn}: el servidor lo niega a un fijo sin alta de independiente`);
+    if (!/if \(u && \(await soloFijo\(u\.id\)\)\) return null;/.test(cuerpoFn(ac, "repMovimientos"))) falla(G, AC, 0, "repMovimientos: el servidor lo niega a un fijo sin alta de independiente");
+    for (const fn of ["repAntecedentesAutorizo", "repAntecedentesEnlace"]) if (!/if \(await fijoSinAlta\(u\.id\)\) return \{ ok: false, msg: SOLO_INDEP \}/.test(cuerpoFn(ac, fn))) falla(G, AC, 0, `${fn}: la verificación solo con el alta empezada (fijoSinAlta)`);
+    if (!/not exists \(select 1 from driver_profiles p where p\.user_id = \$1::uuid\) as f/.test(cuerpoFn(d, "fijoSinAlta"))) falla(G, D, 0, "fijoSinAlta: fijo en un equipo activo y sin perfil de repartidor");
+    if (!/const VISTAS_INDEP = new Set\(\["docs", "cobros", "cobrar", "movs"\]\);/.test(pg) || !/const \[fijoSolo, sinAlta\] = equipos\.length > 0 \? await Promise\.all\(\[soloFijo\(u\.id\), fijoSinAlta\(u\.id\)\]\)/.test(pg)
+      || !/const c = fijoSolo && cPedida != null && VISTAS_INDEP\.has\(cPedida\) \? null : cPedida;/.test(pg) || pg.indexOf("const c = fijoSolo") > pg.indexOf("const dentro = c != null"))
+      falla(G, PG, 0, "la pantalla: un fijo sin alta no abre Documentos, Cobros, Cobrar ahora ni Movimientos por dirección (soloFijo, antes de decidir la vista)");
+    if (!/sinAlta \? Promise\.resolve\(null\) : misPapeles\(u\.id\)/.test(pg) || !/&& perfil && !sinAlta \? await miSaldo\(u\.id\)/.test(pg) || !/const cobroAhora = !fijoSolo &&/.test(pg) || !/const movs = !fijoSolo &&/.test(pg))
+      falla(G, PG, 0, "la pantalla: a un fijo sin alta no se le piden papeles, cuenta de pagos, Cobrar ahora ni movimientos");
+    const DOC = "apps/web/app/api/repartidor/documento/[id]/route.ts";
+    if (!existsSync(DOC) || !/if \(!p\.delEquipo && \(await soloFijo\(me\.id\)\)\) return no\(\);/.test(cuerpoFn(sinComent(DOC), "GET"))) falla(G, DOC, 0, "el documento: su dueño fijo sin alta recibe el mismo 404");
+  },
+
+  /* 14 dic · Seguridad · S-18 · Si el negocio o el equipo le quitan un tramo a un repartidor (reasignarTramo), en las rondas siguientes ese repartidor no lo
+     vuelve a recibir solo: «quitado» cuenta como «soltado». reasignarTramo deja a quien lo llevaba en el evento (detail.quitado) y la ÚLTIMA definición de
+     despacho_candidatos pregunta despacho_lo_dejo en sus tres ramas (fijo, cerca, ida). Al revés: alrevesFijoQuitado. */
+  quitadoComoSoltado() {
+    const G = "quitadoComoSoltado", OF = "apps/web/lib/repartidor-ofertas.ts", MIG = "packages/db/migrations";
+    if (!existsSync(OF)) return falla(G, OF, 0, "falta lib/repartidor-ofertas.ts");
+    if (!/tramo_mover\(\$1::bigint, 'searching', \$2::uuid, \$3, null, \$4,\s*\(select jsonb_build_object\('quitado', d\.user_id\) from delivery_legs x join delivery_drivers d on d\.id = x\.driver_id where x\.id = \$1::bigint\)\)/.test(cuerpoFn(sinComent(OF), "reasignarTramo")))
+      falla(G, OF, 0, "reasignarTramo: quien lo llevaba queda en el evento (detail.quitado)");
+    const ultima = (re) => { let f = null; for (const x of readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort()) if (re.test(leerDisco(`${MIG}/${x}`, "utf8"))) f = `${MIG}/${x}`; return f; };
+    const fc = ultima(/create or replace function despacho_candidatos\(/), fd = ultima(/create or replace function despacho_lo_dejo\(/);
+    if (!fd || !/e\.actor_role = 'driver' and e\.actor_id = p_user\)[\s\S]*e\.actor_role in \('business', 'admin'\) and e\.from_status in \('accepted', 'at_pickup'\) and e\.detail->>'quitado' = p_user::text/.test(leerDisco(fd, "utf8")))
+      falla(G, fd ?? MIG, 0, "despacho_lo_dejo: soltado por el repartidor o quitado por el negocio o el equipo");
+    if (!fc) return falla(G, MIG, 0, "falta despacho_candidatos");
+    const t = leerDisco(fc, "utf8"), cuerpo = t.slice(t.lastIndexOf("create or replace function despacho_candidatos("));
+    const def = cuerpo.slice(0, cuerpo.indexOf("$$;"));
+    if ((def.match(/not despacho_lo_dejo\(l\.id, (?:d|p)\.user_id\)/g) ?? []).length < 3 || /e\.actor_role = 'driver' and e\.to_status = 'searching'/.test(def))
+      falla(G, fc, 0, "despacho_candidatos: las tres ramas (fijo, cerca, ida) preguntan despacho_lo_dejo, no solo «lo soltó»");
+  },
 };
 
 /* 4 dic · `node --check` de cada archivo de la lista, de 4 en 4 en un solo proceso auxiliar (la pasada pide el resultado ya hecho, no una promesa). Devuelve
@@ -37452,7 +37595,7 @@ function noticiasComunReal(G, C) {
    nombre, o con un nombre que ya tiene un método de este objeto u otro fragmento, para TODOS los guardianes (código 2, con el motivo), con o sin
    --solo; y un guardián de ORDEN_FRAGMENTOS sin su fragmento, también (un guardián no se quita borrando su archivo). Van donde está el método lugarDeLosFragmentos:
    primero los de ORDEN_FRAGMENTOS en ese orden (el de siempre), después los nuevos por nombre de archivo. Al revés: pruebas/alreves/alrevesFragmentos.cjs. */
-const ORDEN_FRAGMENTOS = Object.freeze(["alcoholDinero", "alcoholVentaDecidida", "alcoholSoloConLicencia", "alcoholLleva", "alcoholPantallas", "alcoholPanelYAdmin", "alcoholFinal", "alcoholRamp", "pruebasFirmes", "huecosEnPrivado"]);
+const ORDEN_FRAGMENTOS = Object.freeze(["alcoholDinero", "alcoholVentaDecidida", "alcoholSoloConLicencia", "alcoholLleva", "alcoholPantallas", "alcoholPanelYAdmin", "alcoholFinal", "alcoholRamp", "pruebasFirmes", "huecosEnPrivado", "baseSeCuidaSola"]);
 const DEPENDENCIAS_DE_FRAGMENTO = () => ({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent, codigo, archivos });
 async function cargarFragmentos() {
   const dir = new URL("./fragmentos/", import.meta.url), problemas = [], cargados = new Map();
