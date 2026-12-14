@@ -12,8 +12,7 @@ const R = ENT.RAIZ, G = 'alcoholRamp';
 const SUB = 'apps/web/app/api/alcohol/ramp/route.ts', VER = 'apps/web/app/api/alcohol/ramp/[id]/route.ts', L = 'apps/web/lib/alcohol-ramp.ts', E = 'apps/web/lib/alcohol-ramp-estado.ts';
 const AR = 'apps/web/app/admin/acciones-ramp.ts', PA = 'apps/web/lib/panel-alcohol.ts', AP = 'apps/web/app/panel/AlcoholPanel.tsx', AC = 'apps/web/app/panel/acciones-alcohol.ts';
 const AE = 'apps/web/lib/alcohol-entrega.ts', RB = 'apps/web/app/repartidor/alcohol-bloques.ts', RP = 'apps/web/app/repartidor/page.tsx', CR = 'apps/web/app/admin/ColasRamp.tsx';
-// 14 dic · Integrado = método en run.mjs o fragmento que run.mjs engancha solo (cargarFragmentos): las dos formas corren con --solo.
-const integrado = ((t) => new RegExp(`\\n  ${G}\\(\\) \\{`).test(t) || /\nawait cargarFragmentos\(\);\n/.test(t))(fs.readFileSync(path.join(R, 'guardianes/run.mjs'), 'utf8'));
+const integrado = new RegExp(`\\n  ${G}\\(\\) \\{`).test(fs.readFileSync(path.join(R, 'guardianes/run.mjs'), 'utf8'));
 const ORDEN = integrado ? `node guardianes/run.mjs --solo ${G}` : 'node guardianes/fragmentos/alcohol-ramp.mjs';
 let bien = 0, total = 0;
 const caso = (ok, que, extra = '') => { total++; if (ok) bien++; console.log(`  ${ok ? '✓' : '✗'} ${que}${extra ? ' → ' + extra : ''}`); };

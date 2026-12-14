@@ -1,7 +1,7 @@
 // 9al-7 (BQ, CA; plan docs/diseno/plan/alcohol.md §7.1, §7.2, §7.6) · Fragmento del guardián alcoholPanelYAdmin: el panel del negocio y el Super Admin
 // conectados al alcohol, en lo que toca permisos, dinero o datos personales. Lo integra Fable en guardianes/run.mjs (encargo 9al-9); mientras tanto corre
 // solo: «node guardianes/fragmentos/alcohol-admin.mjs» (sale 1 con las líneas «[alcoholPanelYAdmin] …», el mismo formato de run.mjs).
-// Al revés: pruebas/alreves/alrevesAlcoholAdmin.cjs. Se engancha solo: guardianes/run.mjs carga cada .mjs de guardianes/fragmentos y registra su única función exportada (14 dic).
+// Al revés: pruebas/alreves/alrevesAlcoholAdmin.cjs. Integrar: dentro del guardián, `alcoholAdmin({ readFileSync, existsSync, falla, ultimaFn, sinComent })`.
 //
 // Afirma:
 // (1) Paso doble: alcohol_confirmaciones (0444) la confirma OTRA persona del equipo activa, dentro de 72 h, sin cambiar lo propuesto, y nada se borra.
@@ -37,7 +37,7 @@ const cuerpoDe = (txt, nombre) => {
   return txt.slice(i, j < 0 ? txt.length : j);
 };
 
-export function alcoholPanelYAdmin({ readFileSync, existsSync, falla, ultimaFn, sinComent }) {
+export function alcoholAdmin({ readFileSync, existsSync, falla, ultimaFn, sinComent }) {
   const G = NOMBRE, M = "packages/db/migrations/0444_alcohol_avisos_colas.sql";
   if (!existsSync(M)) return falla(G, M, 0, "falta la migración de colas y avisos del alcohol (0444)");
   const mig = readFileSync(M, "utf8");
@@ -176,7 +176,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   const falla = (g, f, l, msg) => fallos.push(`[${g}] ${f}${l ? ":" + l : ""} — ${msg}`);
   const sinComent = (f) => fs.readFileSync(f, "utf8").replace(/\/\*(?=["'`])/g, "/_").replace(/\/\*[\s\S]*?\*\//g, (x) => x.replace(/[^\n]/g, " ")).replace(/(^|[^:])\/\/.*$/gm, "$1");
   const ultimaFn = (nombre) => { let b = ""; for (const x of fs.readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort()) { const t = fs.readFileSync(`packages/db/migrations/${x}`, "utf8"); const re = new RegExp(`create or replace function ${nombre}\\([\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$`, "g"); for (const m of t.matchAll(re)) b = m[1]; } return b; };
-  alcoholPanelYAdmin({ readFileSync: fs.readFileSync, existsSync: fs.existsSync, falla, ultimaFn, sinComent });
+  alcoholAdmin({ readFileSync: fs.readFileSync, existsSync: fs.existsSync, falla, ultimaFn, sinComent });
   if (fallos.length) { console.error(`\n✗ ${fallos.length} fallo(s) de guardianes:\n` + fallos.map((x) => "  " + x).join("\n") + "\n"); process.exit(1); }
   console.log(`✓ guardianes: ${NOMBRE} (fragmento del panel y el Super Admin) — sin fallos`);
 }
