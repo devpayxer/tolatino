@@ -9216,15 +9216,18 @@ const guardianes = {
       "bench8c-run": "una medición de velocidad, no una prueba: no se subió (la velocidad entra en la tubería de 9b)",
     };
     if (!existsSync(PR)) return falla(G, PR, 0, "falta docs/PROGRESS.md");
+    // 14 dic (VELOCIDAD, paso 2) · La historia de PROGRESS pasó a docs/archivo/PROGRESS-historia.md: se leen los dos, así nada nombrado allí se escapa.
+    const HI = "docs/archivo/PROGRESS-historia.md";
+    if (!existsSync(HI)) return falla(G, HI, 0, "falta la historia de PROGRESS (docs/archivo/PROGRESS-historia.md)");
     const hay = new Set(["e2e", "alreves"].flatMap((d) => (existsSync(`pruebas/${d}`) ? readdirSync(`pruebas/${d}`) : []).map((f) => f.replace(/\.(cjs|mjs|sh)$/, ""))));
     if (hay.size < 100) falla(G, "pruebas/", 0, `solo ${hay.size} pruebas en pruebas/e2e y pruebas/alreves: ¿se borraron?`);
     const vistos = new Set();
-    readFileSync(PR, "utf8").split("\n").forEach((l, i) => {
+    for (const F of [PR, HI]) readFileSync(F, "utf8").split("\n").forEach((l, i) => {
       for (const m of l.matchAll(/(?<![\w/.-])([a-z]{2,10}\d[a-z]{1,2}(?:-[a-z0-9]+)?)(?![\w/-]|\.\w)/g)) {
         const n = m[1];
         if (vistos.has(n) || hay.has(n) || EXCEPCIONES[n]) continue;
         vistos.add(n);
-        falla(G, PR, i + 1, `PROGRESS nombra la prueba «${n}» y no está en pruebas/e2e ni en pruebas/alreves (súbela, o anótala en EXCEPCIONES con su motivo)`);
+        falla(G, F, i + 1, `PROGRESS nombra la prueba «${n}» y no está en pruebas/e2e ni en pruebas/alreves (súbela, o anótala en EXCEPCIONES con su motivo)`);
       }
     });
   },
@@ -11342,7 +11345,7 @@ const guardianes = {
     // Ninguno lo lee el producto ni una prueba. Se busca el nombre en el código sin comentarios (apps, packages, services, scripts, infra, pruebas).
     const LECTORES = {
       // tub9b lee PROGRESS solo fuera del CI (en el CI vuelve antes: «no se comprueba dentro del propio CI»).
-      "pruebas/alreves/tub9b.cjs": ["docs/PROGRESS.md"],
+      "pruebas/alreves/tub9b.cjs": ["docs/archivo/PROGRESS-historia.md"],
       // alreves9a usa PROGRESS como texto a cambiar («# ») para e2eEnElRepo: que el texto siga ahí lo mira alrevesConSuTexto, que corre siempre.
       "pruebas/alreves/alreves9a.cjs": ["docs/PROGRESS.md"],
     };
