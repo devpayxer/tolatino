@@ -1,6 +1,5 @@
 import "server-only";
 import { origenes } from "./llaves-proveedores";
-import { dentroDelTope } from "./topes";
 import { anotarPrueba, type TipoProveedor } from "./tiendas/llavero";
 
 /* 23 nov · «Probar» de Integraciones › Llaves: comprueba la llave que el servidor USA HOY (la del entorno o la del llavero, por el lector) contra su
@@ -21,9 +20,6 @@ const TRIOS: TipoProveedor[][] = [["doordash_developer_id", "doordash_key_id", "
 const COMPANERA = new Map<TipoProveedor, TipoProveedor[]>([...PARES.flatMap(([a, b]) => [[a, [b]], [b, [a]]] as [TipoProveedor, TipoProveedor[]][]),
   ...TRIOS.flatMap((g) => g.map((x) => [x, g.filter((y) => y !== x)] as [TipoProveedor, TipoProveedor[]]))]);
 export type ResultadoPrueba = { ok: boolean; resultado: string };
-const PRUEBAS_POR_MINUTO = 6;
-/* La llave que da nombre al grupo (la primera, en orden, de ella y sus compañeras): el par y el trío comparten tope. */
-const grupoDe = (tipo: TipoProveedor): string => [tipo, ...(COMPANERA.get(tipo) ?? [])].sort()[0]!;
 
 /* Cada proveedor toma SU llave del lector dentro de su propio archivo: aquí nunca pasa un valor. */
 async function llamar(tipo: TipoProveedor): Promise<ResultadoPrueba> {
@@ -48,9 +44,6 @@ export async function probarLlave(tipo: TipoProveedor, actor: string): Promise<R
   if (!SE_PRUEBA.has(tipo)) return { ok: false, resultado: "no_se_prueba" };
   const todos = await origenes(), o = todos.find((x) => x.tipo === tipo);
   if (!o?.origen || !o.huella) return { ok: false, resultado: "falta" };
-  // 14 dic (Seguridad · S-19) · Tope compartido entre procesos: PRUEBAS_POR_MINUTO por proveedor (las que se prueban juntas cuentan como una), antes
-  // de llamar y sin anotar nada. Cuida el límite de la cuenta de cada proveedor, que es el mismo que usan los cobros, los avisos y las entregas.
-  if (!(await dentroDelTope("llave_probar", grupoDe(tipo), PRUEBAS_POR_MINUTO, 60))) return { ok: false, resultado: "demasiadas" };
   const r = await llamar(tipo);
   await anotarPrueba({ tipo, huella: o.huella, origen: o.origen, ok: r.ok, resultado: r.resultado, actor });
   // Las que se prueban JUNTAS (el token de WhatsApp con el ID de su cuenta; el par de SES) son una sola llamada: el resultado vale para las dos, y se

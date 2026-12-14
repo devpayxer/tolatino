@@ -3,7 +3,7 @@
 //      (0,1 % de la pantalla) pasa; un botón movido, una tarjeta que cambia de tamaño o un color (8 %) y un tamaño distinto FRENAN. Y cada
 //      pantalla × dispositivo tiene su captura aprobada, el CI tiene todas sus partes y el trabajo «tuberia» las exige.
 //  (2) LO QUE SOLO PUEDE PROBAR EL CI: una corrida completa en verde y una corrida que falla por un cambio visual sin aprobar. Esas dos corridas
-//      (sus ids) están en docs/archivo/PROGRESS-historia.md «Fase 9 · 9b-2» (antes en PROGRESS); esta prueba comprueba que están anotadas.
+//      (sus ids) están en docs/PROGRESS.md «Fase 9 · 9b-2»; esta prueba comprueba que están anotadas.
 const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
@@ -37,7 +37,7 @@ const pinta = (p, x0, y0, w, h, c) => { for (let y = y0; y < y0 + h; y++) for (l
   ok(/sin fallos/.test(g), 'el guardián tuberiaNoSeSalta pasa: «tuberia» exige todo y cada carril largo corre entero (en 1 o en 4 partes)');
   // (2) Las dos corridas del CI quedaron anotadas con su id.
   if (process.env.GITHUB_ACTIONS) { console.log('  · (2) no se comprueba dentro del propio CI (sería circular: las corridas se anotan DESPUÉS); se comprueba en la máquina y en la revisión'); return; }
-  const pr = fs.readFileSync(path.join(R, 'docs/archivo/PROGRESS-historia.md'), 'utf8'), sec = pr.slice(pr.indexOf('## Fase 9 · 9b-2'));
+  const pr = fs.readFileSync(path.join(R, 'docs/PROGRESS.md'), 'utf8'), sec = pr.slice(pr.indexOf('## Fase 9 · 9b-2'));
   ok(/corrida completa en verde[^\n]*\d{10,}/i.test(sec), 'PROGRESS anota la corrida completa en verde del CI con su id');
   ok(/frenada por un cambio visual[^\n]*\d{10,}/i.test(sec), 'PROGRESS anota la corrida del CI frenada por un cambio visual sin aprobar con su id');
 })().catch((e) => { console.error('✗', e.message); process.exit(1); });

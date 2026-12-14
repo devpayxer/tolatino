@@ -29,10 +29,6 @@ const casos = [
   // (6) Llavero y «Probar».
   [LV, '  doordash_webhook_auth: { prov: "doordash" },\n', '', 'la llave «doordash_webhook_auth» de DoorDash no está en el llavero'],
   [LP, 'case "doordash_developer_id": case "doordash_key_id": case "doordash_signing_secret": return', 'case "doordash_developer_id": return', '«Probar» de DoorDash prueba las tres de la llave juntas'],
-  // 14 dic (Seguridad · S-19) · el tope de «Probar»: sin él, después de llamar, o demasiado alto
-  [LP, '  if (!(await dentroDelTope("llave_probar", grupoDe(tipo), PRUEBAS_POR_MINUTO, 60))) return { ok: false, resultado: "demasiadas" };\n', '', 'pasa antes por su tope compartido'],
-  [LP, '  if (!(await dentroDelTope("llave_probar", grupoDe(tipo), PRUEBAS_POR_MINUTO, 60))) return { ok: false, resultado: "demasiadas" };\n  const r = await llamar(tipo);', '  const r = await llamar(tipo);\n  if (!(await dentroDelTope("llave_probar", grupoDe(tipo), PRUEBAS_POR_MINUTO, 60))) return { ok: false, resultado: "demasiadas" };', 'pasa antes por su tope compartido'],
-  [LP, 'const PRUEBAS_POR_MINUTO = 6;', 'const PRUEBAS_POR_MINUTO = 600;', 'pasa antes por su tope compartido'],
   // (7) Datos mínimos (BO).
   [DP, '    locale: "es-US",\n', '    locale: "es-US",\n    dropoff_contact_email: p.cliente.telefono,\n', 'cuerpoEntrega manda «dropoff_contact_email» a DoorDash'],
   [DP, '    dropoff_contact_given_name: nombre,\n', '    dropoff_contact_given_name: p.cliente.nombre,\n', 'del cliente sale solo el nombre de pila'],
