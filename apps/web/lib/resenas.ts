@@ -1,6 +1,7 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
+import { ponerAcceso, txAcceso } from "./acceso-db";
 import { valor } from "./config";
 import { detectarIdioma, idiomaTexto } from "./traductor";
 import { hora } from "./pedir";
@@ -349,7 +350,7 @@ export async function paraEscribir(negocio: string, userId: string, numero: stri
   const op = mia ? null : await opParaResena(db(), negocio, userId, numero);
   // El dato del pedido que se va a guardar (se muestra antes de publicar; no se edita).
   const rubro: Rubro = rubroRes(b.cat);
-  const hechos = op?.kind === "order" ? await hechosDe(db(), op.id) : op?.kind === "market_order" || op?.kind === "hold" ? await hechosCompra(db(), op.id) : (op?.kind === "appointment" || op?.kind === "party" || op?.kind === "trip" || op?.kind === "night" || op?.kind === "enrollment" || op?.kind === "visit") && rubro && rubro !== "merc" && rubro !== "tienda" ? await hechosCita(db(), op.id, rubro) : mia ? mia.facts ?? {} : {};
+  const hechos = op?.kind === "order" ? await hechosDe(db(), op.id) : op?.kind === "market_order" || op?.kind === "hold" ? await txAcceso({ usuario: userId }, (c) => hechosCompra(c, op.id)) : (op?.kind === "appointment" || op?.kind === "party" || op?.kind === "trip" || op?.kind === "night" || op?.kind === "enrollment" || op?.kind === "visit") && rubro && rubro !== "merc" && rubro !== "tienda" ? await txAcceso({ usuario: userId }, (c) => hechosCita(c, op.id, rubro)) : mia ? mia.facts ?? {} : {};
   // La visita de Hogar/Auto: el servicio, quién fue y el carro (se muestra en «Tu visita · dato de la visita»).
   const cita = op?.kind === "appointment" && rubro ? (await db().query<{ svc: string | null; svcEn: string | null; quien: string | null; veh: string | null }>(
     `select o.details#>>'{svc,es}' as svc, o.details#>>'{svc,en}' as "svcEn", m.display_name as quien, o.details#>>'{veh,t}' as veh
@@ -566,6 +567,7 @@ export async function guardarResena(userId: string, p: ResenaIn): Promise<Res> {
   const lang = idiomaTexto(await detectarIdioma(body), p.lang);
   let puntos = 0;
   const res = await tx(async (c) => {
+    await ponerAcceso(c, { usuario: userId });
     const b = (await c.query<{ id: string; city_id: string; cat: string }>(`select id, city_id, category_id as cat from businesses where id = $1 and status = 'active' for share`, [p.negocio])).rows[0];
     if (!b) return no("Ese negocio no existe.", "That business does not exist.");
     // Ni escribir ni editar la reseña de tu propio negocio (dueño o equipo activo); la base lo respalda al insertar (0242).

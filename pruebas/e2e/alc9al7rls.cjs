@@ -13,6 +13,7 @@
 //      alcohol_revision_ok).
 // Uso: DATABASE_URL=… node pruebas/e2e/alc9al7rls.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
+const { declarar } = require('../lib/acceso-firmado.cjs'); // Seguridad · S-03: quién pide, firmado como lo firma la app
 const path = require('path');
 const { randomUUID } = require('crypto');
 const tel = require('../lib/telefono-libre.cjs');
@@ -32,7 +33,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
   const q = (t, v = []) => conSp(() => C.query(t, v));
   const v1 = async (t, v = []) => (await q(t, v)).rows[0];
   // Como la app, con la marca de quien pide ('' = sin declarar): el resultado, o el error.
-  const app = async (acc, t, v = []) => { try { return { r: await conSp(() => comoApp(async () => { await C.query(`select set_config('tolatino.acceso', $1, true)`, [acc]); return C.query(t, v); })) }; } catch (e) { return { e: String(e.message) }; } };
+  const app = async (acc, t, v = []) => { try { return { r: await conSp(() => comoApp(async () => { await declarar(C, acc); return C.query(t, v); })) }; } catch (e) { return { e: String(e.message) }; } };
   const atrasar = (t, v = []) => conSp(async () => { await C.query('set local session_replication_role = replica'); const r = await C.query(t, v); await C.query('set local session_replication_role = origin'); return r; });
 
   try {

@@ -11,7 +11,7 @@ import type { PoolClient } from "pg";
 import { auditar, staff, type Accion, type Staff } from "@/lib/admin";
 import { dispositivo } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
-import { ponerAcceso } from "@/lib/acceso-db";
+import { hayAcceso, ponerAcceso } from "@/lib/acceso-db";
 import { ORDEN_SANCIONES, SANCIONES, type Sancion } from "@/lib/sanciones";
 import { aplicarSancion, avisarSancion, textoSiNoAplica } from "@/lib/apelaciones";
 import type { ResAdm } from "./acciones-colas";
@@ -358,6 +358,7 @@ export async function enviarMensaje(id: string, canal: string, texto: string, mo
   const r = await hacer(id, ["editar"], motivo, async (c, s, u, m) => {
     if (canal === "sms" && !u.phone_ok) return E2("Su teléfono no está verificado: manda el mensaje por la app.", "Their phone is not verified: send the message through the app.");
     // El tope se cuenta DENTRO de la transacción y con la persona del equipo bloqueada: dos mensajes a la vez no se pasan del tope.
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { equipo: s.id }); // Seguridad · S-02: admin_messages tiene RLS (el equipo)
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`msg-equipo:${s.id}`]);
     const h = (await c.query<{ n: number }>(`select count(*)::int as n from admin_messages where by_staff = $1 and at > now() - interval '1 hour'`, [s.id])).rows[0]!.n;
     if (h >= MSG_HORA) return E2(`Ya mandaste ${MSG_HORA} mensajes en la última hora. Espera un rato.`, `You already sent ${MSG_HORA} messages in the last hour. Wait a while.`);

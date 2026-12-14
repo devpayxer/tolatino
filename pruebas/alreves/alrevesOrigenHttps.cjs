@@ -12,7 +12,7 @@ const AV = 'apps/web/lib/avisos.ts', W = '.github/workflows/estado-sandbox.yml',
 const casos = [
   // (1)(2) La IP del sandbox, una IP pública por http, nuestro dominio por http.
   [AV, '(process.env.TOLATINO_URL || "https://pruebas.tolatino.com")', '(process.env.TOLATINO_URL || "http://pruebas.tolatino.com")', 'siempre https'],
-  [W, 'curl -s -m 30 https://pruebas.tolatino.com/api/salud', 'curl -s -m 30 http://2.31.196.167/api/salud', 'la IP del sandbox'],
+  [W, 'curl -s -o /dev/null -m 30 -w "/api/salud %{http_code} %{time_total}s\\n" https://pruebas.tolatino.com/api/salud', 'curl -s -o /dev/null -m 30 -w "/api/salud %{http_code} %{time_total}s\\n" http://2.31.196.167/api/salud', 'la IP del sandbox'],
   [NUEVO, null, 'export const B = "http://5.75.1.2/api/salud";\n', 'http:// a una IP pública'],
   [NUEVO, null, 'export const B = "https://2.31.196.167";\n', 'la IP del sandbox'],
   // (3) Las apps y la app del sandbox saben su dirección por https.

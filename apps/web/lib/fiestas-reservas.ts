@@ -4,6 +4,8 @@ import { contexto, type Ctx } from "./citas";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, SWEEP, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
+import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
+type Q = PoolClient | ReturnType<typeof db>;
 import { diasOcupados, recalcularFiltrosFiesta } from "./fiestas";
 import { diaFiesta, EVT, sumarDias, type Bi, type SvcFiesta } from "./fiestas-comun";
 import { PAUSA_COT } from "./modulo-pausa";
@@ -205,20 +207,24 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
 /* ── Datos y avisos ── */
 type Op = { id: string; num: string; biz: string; negocio: string; uid: string; cliente: string | null; status: string; ymd: string; m: number; dur: number; tz: string; city: string;
   det: Record<string, unknown>; dep: number; tot: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; days_to: number; past: boolean };
-const SEL = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid, nullif(u.first_name, '') as cliente, o.status,
+const SEL_FIESTA = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid, nullif(u.first_name, '') as cliente, o.status,
                     (o.scheduled_at at time zone c.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m,
                     o.duration_min as dur, c.timezone as tz, o.city_id as city, o.details as det, o.deposit_cents as dep, o.total_cents as tot, o.pay_status as pay,
                     p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded,
                     ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as days_to, o.scheduled_at < now() as past
                from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
                left join payments p on p.operation_id = o.id and p.kind = 'deposit'`;
-async function leer(c: PoolClient | ReturnType<typeof db>, where: string, args: unknown[], lock = false): Promise<Op | null> {
-  // nosemgrep: tolatino-sql-con-texto-interpolado — leer() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
-  return (await c.query<Op>(`${SEL} where o.kind = 'party' and ${where}${lock ? " for update of o" : ""}`, args)).rows[0] ?? null;
+async function leerFiesta(c: Q, where: string, args: unknown[], lock = false): Promise<Op | null> {
+  // nosemgrep: tolatino-sql-con-texto-interpolado — leerFiesta() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
+  return (await c.query<Op>(`${SEL_FIESTA} where o.kind = 'party' and ${where}${lock ? " for update of o" : ""}`, args)).rows[0] ?? null;
+}
+/* Seguridad · S-02 · Leer fuera de una transacción, con quién pide declarado (el cobro tiene RLS: sin declarar se leería «sin cobro»). */
+async function leerFiestaComo(a: Acceso, where: string, args: unknown[]): Promise<Op | null> {
+  return txAcceso(a, (c) => leerFiesta(c, where, args));
 }
 const hora = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
 async function avisarCliente(numero: string, tpl: string, extra: Record<string, string | Bi> = {}) {
-  const o = await leer(db(), "o.number = $1", [numero]);
+  const o = await leerFiestaComo({ sistema: "avisos-fiestas" }, "o.number = $1", [numero]);
   if (!o) return;
   const { avisar } = await import("./avisos");
   await avisar(o.uid, tpl, { negocio: o.negocio, dia: { es: diaFiesta(o.ymd, true), en: diaFiesta(o.ymd, false) }, hora: hora(o.m), dev: "", dep: "", dinero: "", ...extra }, { href: `/fiesta/${numero}`, ref: ["party", numero] });
@@ -226,7 +232,7 @@ async function avisarCliente(numero: string, tpl: string, extra: Record<string, 
 /* 25 nov (LAUNCH «el dinero dice lo que pasó» e) · Cada valor del aviso al negocio en los dos idiomas: avisos › avisar pone el del dueño que lo recibe
    (antes el servicio, las personas y el día salían en español también en un aviso en inglés). Guardián avisoNegUnIdioma. */
 async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | Bi> = {}) {
-  const o = await leer(db(), "o.number = $1", [numero]);
+  const o = await leerFiestaComo({ sistema: "avisos-fiestas" }, "o.number = $1", [numero]);
   if (!o) return;
   const { avisarNegocio } = await import("./avisos");
   const g = o.det.g as number | null, svc = o.det.svc as Bi | undefined;
@@ -235,7 +241,7 @@ async function avisarNeg(numero: string, tpl: string, extra: Record<string, stri
     { href: `/panel/${o.biz}/hoy?det=fiesta:${numero}`, ref: ["party", numero] });
 }
 export async function avisarFiestaNueva(numero: string) {
-  const o = await leer(db(), "o.number = $1", [numero]);
+  const o = await leerFiestaComo({ sistema: "avisos-fiestas" }, "o.number = $1", [numero]);
   if (o) await avisarNeg(numero, o.det.visit ? "biz_fiesta_visita" : "biz_fiesta");
 }
 async function ev(c: PoolClient, op: string, kind: string, actor: "user" | "member" | "system", actorId: string | null, note?: Bi) {
@@ -248,12 +254,13 @@ type ResF = { ok: true } | { ok: false; msg: Bi };
 export async function responderFecha(negocio: string, numero: string, paso: PasoFiesta, actorId: string, alt?: number): Promise<ResF & { soltada?: SoltadaVista }> {
   if (!NUM_F.test(numero)) return no("Esa fiesta no existe.", "That party does not exist.");
   await barrerFiestas({ negocio, numero });
-  const o0 = await leer(db(), "o.business_id = $1 and o.number = $2", [negocio, numero]);
+  const o0 = await leerFiestaComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o0) return no("Esa fiesta no existe.", "That party does not exist.");
   let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined;
   const r = await tx(async (c): Promise<ResF> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('fiesta:' || $1 || ':' || $2))`, [negocio, o0.ymd]);
-    const o = await leer(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
+    await ponerAcceso(c, { negocio });
+    const o = await leerFiesta(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o) return no("Esa fiesta no existe.", "That party does not exist.");
     // 9v (quinta tanda) · «se liberó» solo si ya no está retenido; si la pasarela no lo soltó todavía, se dice así.
     if (o.status !== "pending") return o.status === "expired" ? (o.pay === "held" ? no("Pasó el tiempo para responder: la solicitud venció. La retención del depósito todavía no se soltó: se sigue soltando sola.", "The time to reply passed: the request expired. The deposit hold has not come off yet: it keeps being released automatically.") : no("Pasó el tiempo para responder: la solicitud venció y se liberó el depósito.", "The time to reply passed: the request expired and the deposit was released.")) : no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.");
@@ -315,7 +322,7 @@ export async function responderFecha(negocio: string, numero: string, paso: Paso
       await cobrarOperacion(o.id);
       await avisarCliente(numero, vis ? "fiesta_visita_ok" : "fiesta_ok", { dep: o.dep ? { es: ` Depósito de ${money(o.dep)} cobrado.`, en: ` ${money(o.dep)} deposit charged.` } : "" });
       for (const n of llenos) {
-        const z = await leer(db(), "o.number = $1", [n]); if (!z) continue;
+        const z = await leerFiestaComo({ negocio }, "o.number = $1", [n]); if (!z) continue;
         const s = await soltarRetencion(z.id, { es: "Ese día se ocupó con otra fiesta", en: "That day was booked by another party" });
         await avisarCliente(n, "fiesta_no", { dev: z.dep ? soltadaO(s, { es: ` Se liberó tu depósito de ${money(z.dep)}.`, en: ` Your ${money(z.dep)} deposit was released.` }) : "" });
       }
@@ -332,12 +339,13 @@ export type QueFiesta = "cancelar" | "aceptar" | "nogracias";
 export async function fiestaCliente(userId: string, numero: string, que: QueFiesta): Promise<ResF & { soltada?: SoltadaVista }> {
   if (!NUM_F.test(numero)) return no("Esa fiesta no existe.", "That party does not exist.");
   await barrerFiestas({ userId, numero });
-  const o0 = await leer(db(), "o.user_id = $1 and o.number = $2", [userId, numero]);
+  const o0 = await leerFiestaComo({ usuario: userId }, "o.user_id = $1 and o.number = $2", [userId, numero]);
   if (!o0) return no("Esa fiesta no existe.", "That party does not exist.");
   let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined;
   const r = await tx(async (c): Promise<ResF> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('fiesta:' || $1 || ':' || $2))`, [o0.biz, o0.ymd]);
-    const o = await leer(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
+    await ponerAcceso(c, { usuario: userId });
+    const o = await leerFiesta(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
     if (!o) return no("Esa fiesta no existe.", "That party does not exist.");
     const ya = no("Esta fiesta ya cambió. Actualiza la pantalla.", "This party already changed. Refresh the screen.");
     if (que === "cancelar") {
@@ -410,13 +418,14 @@ export async function cancelarFechaNegocio(negocio: string, numero: string, moti
   const mot = String(motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 200);
   if (!NUM_F.test(numero)) return no("Esa fiesta no existe.", "That party does not exist.");
   if (mot.length < 4) return no("Escribe el motivo: el cliente lo ve.", "Write the reason: the client sees it.");
-  const o0 = await leer(db(), "o.business_id = $1 and o.number = $2", [negocio, numero]);
+  const o0 = await leerFiestaComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o0) return no("Esa fiesta no existe.", "That party does not exist.");
   let devolucion = sinDevoluciones();
   let despues: (() => Promise<void>) | null = null;
   const r = await tx(async (c): Promise<ResF> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('fiesta:' || $1 || ':' || $2))`, [negocio, o0.ymd]);
-    const o = await leer(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
+    await ponerAcceso(c, { negocio });
+    const o = await leerFiesta(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed" || o.past) return no("Esta fiesta ya cambió. Actualiza la pantalla.", "This party already changed. Refresh the screen.");
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'negocio', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ motivoNeg: mot })]);
     await c.query(`update party_days set removed_at = now() where operation_id = $1::bigint and removed_at is null`, [o.id]);
@@ -437,7 +446,8 @@ export async function cancelarFechaNegocio(negocio: string, numero: string, moti
 export async function terminarFiesta(negocio: string, numero: string, actorId: string | null): Promise<ResF> {
   if (!NUM_F.test(numero)) return no("Esa fiesta no existe.", "That party does not exist.");
   const r = await tx(async (c): Promise<ResF> => {
-    const o = await leer(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
+    await ponerAcceso(c, { negocio });
+    const o = await leerFiesta(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed") return no("Esta fiesta ya cambió. Actualiza la pantalla.", "This party already changed. Refresh the screen.");
     if (!o.past) return no("La fiesta todavía no empieza.", "The party has not started yet.");
     await c.query(`update operations set status = 'done', status_detail = 'done', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
@@ -503,8 +513,8 @@ export type FiestaVista = {
 export async function fiestaVista(userId: string, numero: string): Promise<FiestaVista | null> {
   if (!NUM_F.test(numero)) return null;
   await barrerFiestas({ userId, numero });
-  const o = (await db().query<{ id: string; status: string; detail: string | null; biz: string; nombre: string; phone: string | null; foto: string | null; address: string | null; det: Record<string, unknown>;
-    ymd: string; m: number; dur: number; tot: number; dep: number; pst: string | null; amt: number | null; dev: number | null; marca: string | null; l4: string | null; days_to: number; past: boolean; nota: string | null; hoy: string; tz: string; resena: boolean }>(
+  const o = (await qAcceso<{ id: string; status: string; detail: string | null; biz: string; nombre: string; phone: string | null; foto: string | null; address: string | null; det: Record<string, unknown>;
+    ymd: string; m: number; dur: number; tot: number; dep: number; pst: string | null; amt: number | null; dev: number | null; marca: string | null; l4: string | null; days_to: number; past: boolean; nota: string | null; hoy: string; tz: string; resena: boolean }>({ usuario: userId },
     `select o.id::text, o.status, o.status_detail as detail, o.business_id as biz, b.name as nombre, b.phone, b.logo_url as foto, b.address, o.details as det,
             (o.scheduled_at at time zone c.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m,
             o.duration_min as dur, o.total_cents as tot, o.deposit_cents as dep, p.status as pst, p.amount_cents as amt, p.refunded_cents as dev, p.card_brand as marca, p.card_last4 as l4,
@@ -561,7 +571,7 @@ export async function fiestaPanel(negocio: string, numero: string): Promise<Fies
   if (!NUM_F.test(numero)) return null;
   await barrerFiestas({ negocio, numero });
   const L = (await fiestasHoy(negocio)).find((x) => x.numero === numero);
-  const o = await leer(db(), "o.business_id = $1 and o.number = $2", [negocio, numero]);
+  const o = await leerFiestaComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o) return null;
   const base: FilaFiesta = L ?? { numero, st: o.status, who: o.cliente ?? "Cliente", svc: o.det.svc as Bi, ymd: o.ymd, m: o.m, g: (o.det.g as number | null) ?? null, e: (o.det.e as string | null) ?? null, dep: o.dep, visita: !!o.det.visit, resp: null, mismoDia: 0, pasada: o.past };
   const x = (await contexto(db(), negocio, ["NEG-FIESTA"]))!, aj = await ajustes(db(), negocio);
