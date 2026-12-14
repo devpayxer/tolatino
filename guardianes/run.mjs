@@ -37736,6 +37736,23 @@ const guardianes = {
     // (6c) El barrido de Analítica resume como el sistema: metricas_resumir exige acceso_exigir_ve_todo (0471); sin declarar, los derivados se quedan viejos.
     { const AD = "apps/web/lib/analitica-derivados.ts";
       if (!existsSync(AD) || !/qAcceso<\{ n: number \}>\(\{ sistema: "analitica" \}, `select metricas_al_dia\(\) as n`\)/.test(cuerpoFn(sinComent(AD), "barrerAnalitica"))) falla(G, AD, 0, "barrerAnalitica llama a metricas_al_dia declarando al sistema (qAcceso({ sistema: \"analitica\" }, …)): metricas_resumir exige ve_todo (0471)"); }
+    // (6d) Seguridad · S-02 (0471, revisión M1) · analitica_cobros corre como su dueño y está concedida a la app (sin réplica aparte): con la app
+    // (session_user, nunca current_user: dentro de una definer es el dueño) exige al equipo o al sistema como PRIMERA orden; la lectura no declara.
+    // Devuelve solo sumas: su «returns table» no lleva persona, tarjeta ni referencia de Stripe. Y Analítica la lee por conCobros (en la conexión
+    // principal, txAcceso con el miembro del equipo o el sistema del reporte).
+    { let cab = "", cu = "";
+      for (const x of readdirSync(MD).filter((y) => y.endsWith(".sql")).sort()) for (const m of readFileSync(`${MD}/${x}`, "utf8").matchAll(/create or replace function analitica_cobros\(([^)]*)\)\s*returns table \(([\s\S]*?)\)\s*language (\w+)[^$]*\$\$([\s\S]*?)\$\$/g)) { cab = m[2]; cu = `${m[3]}|${m[4]}`; }
+      if (!cab) falla(G, MD, 0, "falta analitica_cobros (Analítica de los cobros, 0471)");
+      else {
+        if (!/^plpgsql\|\s*begin\s*(?:--[^\n]*\n\s*)*if session_user = 'tolatino_app' then perform acceso_exigir_ve_todo\('analitica_cobros'\); end if;\s*return query\b/.test(cu)) falla(G, MD, 0, "analitica_cobros(): con la app (session_user = 'tolatino_app') exige al equipo o al sistema como primera orden (perform acceso_exigir_ve_todo('analitica_cobros'))");
+        if (/user|persona|cliente|card|tarjeta|marca|brand|last4|ultimos|fingerprint|huella|stripe|intent|payment_method|\bpm\b|\bpi\b/i.test(cab)) falla(G, MD, 0, "analitica_cobros(): devuelve solo sumas por ciudad, negocio, tipo y estado; ni persona, ni tarjeta, ni referencia de Stripe");
+      }
+      const AA = "apps/web/lib/admin-analitica.ts", aa = existsSync(AA) ? sinComent(AA) : "";
+      const usos = (aa.match(/\banalitica_cobros\(/g) ?? []).length, por = (aa.match(/conCobros\(s, \(q\) => q\.query\b/g) ?? []).length;
+      if (!/function conCobros<T>\(s: Alcance, fn: \(q: Pool\) => Promise<T>\): Promise<T> \{\s*return analisisAparte\(\) \? fn\(dbAnalisis\(\)\) : txAcceso\(quienAnalisis\(s\), \(c\) => fn\(c as unknown as Pool\)\);/.test(aa)
+        || !/const quienAnalisis = \(s: Alcance\): Acceso => \(s\.id \? \{ equipo: s\.id \} : \{ sistema: "reportes" \}\);/.test(aa) || usos !== por || !usos)
+        falla(G, AA, 0, `Analítica lee analitica_cobros por conCobros (sin réplica aparte, en una transacción que declara al miembro del equipo o al sistema): ${usos} usos, ${por} por conCobros`);
+    }
     // (7) Los caminos del mapa de datos: si el mapa nombra una activa, cada uno declara quién pide.
     const mapa = existsSync("packages/db/mapa-de-datos.json") ? readFileSync("packages/db/mapa-de-datos.json", "utf8") : "";
     if (activas.some((t) => mapa.includes(`"${t}"`)))

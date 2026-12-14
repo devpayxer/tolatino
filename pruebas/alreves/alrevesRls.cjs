@@ -59,6 +59,11 @@ const casos = [
   ['apps/web/lib/soporte.ts', '({ usuario: userId }, ', '('],
   ['apps/web/app/admin/acciones-tx.ts', 'qAcceso({ equipo: s.id }, `select 1 from payments', 'db().query(`select 1 from payments'],
   ['apps/web/lib/analitica-derivados.ts', '({ sistema: "analitica" }, ', '('],
+  // Seguridad · S-02 (0471) · analitica_cobros: la app declara quién pide (equipo o sistema), no devuelve columnas de persona, tarjeta ni Stripe, y
+  // el Super Admin la lee solo por conCobros.
+  [M71, "  if session_user = 'tolatino_app' then perform acceso_exigir_ve_todo('analitica_cobros'); end if;\n", ''],
+  [M71, ' estado text, perdio boolean,', ' estado text, card_last4 text, perdio boolean,'],
+  ['apps/web/lib/admin-analitica.ts', 'txAcceso(quienAnalisis(s), (c) => fn(c as unknown as Pool))', 'fn(dbAnalisis())'],
   [SE, '  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "stripe" }); // Seguridad · S-02 (0471)', '  // Seguridad · S-02 (0471)'],
   // Seguridad · S-02 (0467) · la cuenta de cobro del negocio: forzada, su política cerrada, el disparador como su dueño, la función angosta y cada
   // llamada declara quién pide (el panel, el negocio; el Super Admin, el equipo); la compra de un cliente lee por negocio_cuenta_cobro.

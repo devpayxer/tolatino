@@ -21,7 +21,8 @@
 -- compatible: ninguna función cambia de firma; refunds_al_banco y metricas_resumir solo exigen quién pide al empezar (su lógica, la de 0266 y 0137).
 -- Mientras dura el cambio, la versión anterior de la app (que no declara quién pide en payments) no ve ningún cobro: ve «sin cobro», no cobra, no
 -- devuelve y los barridos no encuentran nada que hacer (falla cerrada); refunds_al_banco y metricas_resumir le responden 42501. Nunca ve ni escribe el
--- cobro de otro.
+-- cobro de otro. Un cobro que esa app ya autorizó en el proveedor antes de fallar su insert queda como retención sin fila (la conciliación diaria la
+-- marca); en el sandbox es el simulador; en producción no aplica: 0471 y la app que declara salen en el mismo primer paquete.
 -- Vuelta atrás: alter table payments no force row level security, disable row level security; drop policy acceso on payments; las funciones vuelven a
 -- security invoker (y refunds_al_banco y metricas_resumir a su cuerpo de 0266 y 0137); alter view … reset (security_invoker);
 -- drop function acceso_exigir_pago(bigint, text), analitica_cobros(text[], integer). Nada de datos cambia.
@@ -74,7 +75,7 @@ begin
   select coalesce(sum(x.amount_cents), 0)::int into usado from refunds x where x.payment_id = pid and x.chargeback_at is not null;
   for r in select x.id, x.amount_cents from refunds x where x.payment_id = pid and x.status = 'failed' and evt_liq_fallida_abierta(x.id) order by x.created_at, x.id loop
     exit when usado + r.amount_cents > tope;
-    -- (Revisión de Fable de d46aac2, M2) Si alguien la resolvió mientras esperaba su fila (por fuera, a mano), se salta: el cierre de la disputa no se cae.
+    -- (Revisión de Fable de d46aac2, M2) Si alguien la resolvió mientras esperaba su fila (por fuera, a mano), se omite: el cierre de la disputa no se cae.
     update refunds set chargeback_dispute_id = did where id = r.id and outside_at is null and manual_at is null and chargeback_at is null;
     continue when not found;
     insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, reason)
@@ -203,14 +204,19 @@ alter view evp_analitica_dia set (security_invoker = true);
 create or replace function analitica_cobros(p_ciudades text[], p_dias integer)
 returns table (ciudad_op text, ciudad_cobro text, negocio text, tipo_op text, tipo_cobro text, estado text, perdio boolean, no_llegaron boolean, en_envio boolean, en_cobro boolean,
                cobros integer, monto_cents bigint, devuelto_cents bigint)
-language sql stable security definer set search_path = public, pg_temp as $$
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  -- La app (sin réplica aparte) declara quién pide: el equipo o el sistema. session_user, no current_user (aquí dentro es el dueño). La lectura no declara.
+  if session_user = 'tolatino_app' then perform acceso_exigir_ve_todo('analitica_cobros'); end if;
+  return query
   select o.city_id, p.city_id, p.business_id, o.kind, p.kind, p.status, coalesce((o.details->>'perdio')::boolean, false), coalesce(o.status_detail in ('nollegaron', 'noid'), false),
          coalesce(o.sent_at > now() - make_interval(days => p_dias), false), p.created_at > now() - make_interval(days => p_dias),
          count(*)::int, sum(p.amount_cents)::bigint, sum(p.refunded_cents)::bigint
     from payments p join operations o on o.id = p.operation_id
    where (o.sent_at > now() - make_interval(days => p_dias) or p.created_at > now() - make_interval(days => p_dias))
      and (coalesce(cardinality(p_ciudades), 0) = 0 or o.city_id = any(p_ciudades) or p.city_id = any(p_ciudades))
-   group by 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 $$;
+   group by 1, 2, 3, 4, 5, 6, 7, 8, 9, 10;
+end $$;
 revoke execute on function analitica_cobros(text[], integer) from public;
 -- La lectura (réplica); y la app, porque sin DATABASE_URL_ANALISIS (sandbox, pruebas) dbAnalisis() es la conexión principal.
 grant execute on function analitica_cobros(text[], integer) to tolatino_lectura, tolatino_app;

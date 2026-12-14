@@ -265,7 +265,7 @@ export async function pedidoNegocio(negocio: string, numero: string): Promise<De
          from operation_events e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id
         where e.operation_id = $1 order by e.at, e.id`, [o.id]),
   ]);
-  const pago = await pagoDe(o.id);
+  const pago = await pagoDe(o.id, { negocio });
   const rep9n = o.mode === "delivery" ? await (async () => {
     const k = (await db().query<{ recogida: string | null; recogido: boolean; pide_rec: boolean; pide_prueba: boolean; prueba: string[] | null; foto: string | null; mensajes: number }>(
       `select dc.recogida, dc.recogido_at is not null as recogido, coalesce(s.pickup_code, false) as pide_rec, coalesce(s.proof, false) as pide_prueba,

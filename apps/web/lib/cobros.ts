@@ -134,7 +134,7 @@ async function evento(c: Q, opId: string, kind: string, note: { es: string; en: 
 }
 import { usd as money } from "./dinero-comun";
 import { parteDelNegocio } from "./drive-dinero-calculo";
-import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 /* Cómo se nombra y a dónde lleva una operación en los avisos de dinero: pedido #1051 o cita C-4801. */
 const refDe = (kind: string, num: string) => kind === "appointment"
   ? { num, href: `/cita/${num}`, ref: ["appointment", num] as [string, string] }
@@ -1394,8 +1394,9 @@ export async function anotarDevolucionOperacion(c: PoolClient, x: { opId: string
 
 /* El pago de una operación, para mostrarlo (cliente, panel, admin). */
 export type PagoVista = { id: string; estado: string; monto: number; devuelto: number; comision: number; marca: string | null; ultimos4: string | null; simulado: boolean };
-export async function pagoDe(opId: string): Promise<PagoVista | null> {
-  const r = (await qAcceso<PagoVista>({ sistema: "cobros" }, 
+/* Seguridad · S-02 (0471) · quien: el que mira (el panel del negocio, la persona, o el sistema en el cobro de fondo); nunca más de lo necesario. */
+export async function pagoDe(opId: string, quien: Acceso): Promise<PagoVista | null> {
+  const r = (await qAcceso<PagoVista>(quien, 
     `select id::text, status as estado, amount_cents as monto, refunded_cents as devuelto, fee_cents as comision, card_brand as marca, card_last4 as ultimos4, simulated as simulado
        from payments where operation_id = $1::bigint and kind = 'full'`, [opId])).rows[0];
   return r ?? null;

@@ -37,7 +37,7 @@ const CANCELANDO: Bi = { es: "Ya se está cancelando este pedido. Espera un mome
 type Op = { id: string; status: string; stage: string | null; mode: string; ciudad: string; uid: string; negocio: string; drv: string | null; drvUid: string | null;
   recogido: boolean; drive: boolean; pagoApp: boolean; cx: boolean };
 async function leerPedidoCx(negocio: string, numero: string): Promise<Op | null> {
-  return (await db().query<Op>(
+  return (await qAcceso<Op>({ negocio },
     `select o.id::text, o.status, o.stage, coalesce(o.mode, 'pickup') as mode, o.city_id as ciudad, o.user_id::text as uid, b.name as negocio, o.driver_id::text as drv,
             (select d.user_id::text from delivery_drivers d where d.id = o.driver_id) as "drvUid",
             exists (select 1 from delivery_codes k where k.operation_id = o.id and k.recogido_at is not null) as recogido,
