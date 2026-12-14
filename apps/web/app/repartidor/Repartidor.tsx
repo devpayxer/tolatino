@@ -550,7 +550,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
       onClick: () => paso(x.numero, "recogi", E2("El cliente ya sabe que vas en camino.", "The customer knows you are on the way."), undefined, pideRec ? { codigo: codRec } : undefined) }] });
     if (vivo && en && !x.llegue) B.push({ type: "acts", items: [{ l: E2("Llegué", "I'm here"), v: "primary", icon: "pin", off: pend, onClick: () => paso(x.numero, "llegue", E2("Le avisamos al cliente que llegaste.", "We told the customer you arrived.")) }] });
     // 9n · Prueba de entrega: la foto (en la puerta, siempre) o el código que te dice el cliente. Si el negocio la pide, «Entregado» la exige.
-    const puerta = x.entrega?.drop === "puerta", prueba = fotoId ? { foto: fotoId } : codCli.length === 4 ? { codigo: codCli } : undefined, faltaPrueba = (x.pidePrueba && !prueba) || (x.alcohol && !x.revisionOk); // 9al-8 · con alcohol no se entrega sin la revisión de la identificación en regla
+    const puerta = x.entrega?.drop === "puerta", prueba = fotoId ? { foto: fotoId } : codCli.length === 4 ? { codigo: codCli } : undefined, sinEntrega = x.alcohol && (x.vuelta || (rev.res !== "" && rev.res !== "ok")), faltaPrueba = (x.pidePrueba && !prueba) || (x.alcohol && !x.revisionOk); // 9al-8 · con alcohol no se entrega sin la revisión de la identificación en regla
     if (x.alcohol && vivo && en && (x.llegue || x.vuelta)) {
       B.push(...(bloquesRevisionId({ E2, es, x, f: rev, set: setRev, pend,
         guardar: () => run(async () => {
@@ -562,7 +562,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
         }, "", undefined),
         volver: () => run(() => repProblema(x.numero, rev.res, ""), E2("El negocio ya lo sabe. Vuelve a la tienda con el pedido.", "The business knows. Take the order back to the store."), () => setRevF(REV_VACIA)) }) as never[]));
     }
-    if (vivo && en && x.llegue) {
+    if (vivo && en && x.llegue && !sinEntrega) {
       B.push({ type: "group", k: x.mercado ? E2("PRUEBA DE ENTREGA · OBLIGATORIA EN EL MERCADO", "PROOF OF DELIVERY · REQUIRED FOR MARKET ORDERS") : x.pidePrueba ? E2("PRUEBA DE ENTREGA · LA PIDE EL NEGOCIO", "PROOF OF DELIVERY · THE BUSINESS ASKS FOR IT") : E2("PRUEBA DE ENTREGA · OPCIONAL", "PROOF OF DELIVERY · OPTIONAL") });
       B.push({ type: "rows", items: [{ icon: "image", t: fotoId ? E2("Foto de la entrega lista", "Delivery photo ready") : E2("Tomar la foto de la entrega", "Take the delivery photo"),
         s: puerta ? E2("Lo dejas en la puerta: toma la foto del pedido en la puerta. Solo la ven el cliente, el negocio y To’Latino.", "You leave it at the door: photograph the order at the door. Only the customer, the business and To’Latino see it.")
@@ -573,7 +573,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
         help: E2("Lo ve el cliente en su pedido. Pídeselo al darle el pedido.", "The customer sees it in their order. Ask for it when you hand it over.") });
       if (x.codigoAgotado && !fotoId) B.push({ type: "note", tone: "warn", icon: "image", t: E2("El código ya no sirve para este pedido: toma la foto de la entrega.", "The code no longer works for this order: take the delivery photo.") });
     }
-    if (vivo && en && (x.llegue || cobro)) {
+    if (vivo && en && (x.llegue || cobro) && !sinEntrega) {
       if (cash && !cobro) B.push({ type: "acts", items: [{ l: E2(`Cobrar ${money(x.efectivo!)}`, `Collect ${money(x.efectivo!)}`), v: "primary", icon: "dollar", off: pend, onClick: () => setCobro(true) }] });
       else if (cash && cobro) {
         B.push({ type: "note", tone: "warn", icon: "dollar", t: E2(`Cobra exactamente ${money(x.efectivo!)} en efectivo. Si te dan más, da el cambio. Lo que cobras lo entregas al negocio al cerrar.`, `Collect exactly ${money(x.efectivo!)} in cash. Give change if needed. You hand it to the business at the end.`) });

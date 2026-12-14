@@ -130,6 +130,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
   const taxL = C.taxPct != null ? E2(`Impuestos (${C.taxPct}%)`, `Taxes (${C.taxPct}%)`) : E2("Impuestos", "Taxes");
   // No se puede enviar: zona, plato de un solo modo o mínimo (se dice por qué); delivery sin dirección o sin ubicar.
   const sinDir = dl && !dir, sinMapa = dl && !!dir && dir.mi == null;
+  useEffect(() => { if (conAlcohol && pago && payK === "cash") setPayK("card"); }, [conAlcohol, pago, payK]); // 9al-8 · con alcohol, tarjeta
   const faltaEdad = conAlcohol && (!confirmaE || (vigenteE !== true && estadoFecha(fechaN) !== "ok")), pagoAlc = conAlcohol && !conTarjeta;
   const bloqueo = ENT.blk || soloP || (sinMapa ? E2("No encontramos tu dirección en el mapa. Revisa la calle y el número, o pide pickup.", "We couldn't find your address on the map. Check the street and number, or order pickup.") : "");
   const cta = sinDir ? E2("Agrega tu dirección", "Add your address") : ENT.blk ? ENT.blkS : soloP ? E2("Solo para recoger", "Pickup only") : `${E2("Enviar pedido · ", "Place order · ")}${money(total)}`;
@@ -432,7 +433,8 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
             <div className={caja}>
               <div className={K}>{E2("PAGO", "PAYMENT")}</div>
               <div role="tablist" onKeyDown={flechas} className="mt-[11px] flex gap-1.5 rounded-[14px] bg-ink/5 p-1">
-                {(pago ? [["card", "card", E2("Tarjeta", "Card")], ["cash", "dollar", dl ? E2("Efectivo al recibir", "Cash on delivery") : E2("Pagas en el local", "Pay at the store")]] as const
+                {(pago && conAlcohol ? [["card", "card", E2("Tarjeta", "Card")]] as const // 9al-8 · el alcohol solo se paga con tarjeta: no se ofrece efectivo
+                  : pago ? [["card", "card", E2("Tarjeta", "Card")], ["cash", "dollar", dl ? E2("Efectivo al recibir", "Cash on delivery") : E2("Pagas en el local", "Pay at the store")]] as const
                   : [["cash", "dollar", dl ? E2("Efectivo al recibir", "Cash on delivery") : E2("Pagas en el local", "Pay at the store")]] as const).map(([k, ic, l]) => (
                   <button key={k} type="button" role="tab" aria-selected={payK === k} onClick={() => { setPayK(k); setError(null); }}
                     className={`flex h-[38px] min-w-0 flex-1 items-center justify-center gap-[7px] rounded-[11px] text-[12.5px] font-bold ${payK === k ? "bg-white text-ink shadow-[0_1px_4px_rgba(11,14,18,.1)]" : "text-ink/60"}`}><Icon name={ic} size={15} />{l}</button>
