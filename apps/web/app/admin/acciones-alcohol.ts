@@ -85,7 +85,7 @@ export async function licAlcProponer(caso: string, d: DatosLic, motivo: string):
     if (q.status !== "open") return E2("Este caso ya se decidió.", "This case has already been decided.");
     const l = await licDe(c, q.sujeto);
     if (!l) return E2("Esa licencia no es de licor: se decide con el detalle de siempre.", "That license is not a liquor license: decide it with the usual detail.");
-    const k = await partesDelCaso(c, q.id);
+    const k = await partesDelCaso(c, s.id, q.id);
     if (k.desconocido) return E2("No se pudo saber de quién es este caso: lo revisa otra persona del equipo.", "Could not tell whose case this is: another team member reviews it.");
     if (await esSuNegocio(c, s.id, l.negocio, ...k.negocios)) return E2("Este negocio es tuyo: la licencia la verifica otra persona del equipo.", "This business is yours: another team member verifies the license.");
     if ((await c.query(`select 1 from alcohol_confirmaciones where kind = 'licencia_verificar' and subject = $1 and status = 'open' and proposed_at > now() - interval '72 hours'`, [l.id])).rowCount)
@@ -344,7 +344,7 @@ export async function alcCasoCerrar(caso: string, quitar: boolean, clave: string
       `select id::text, subject_id as sujeto, city_id as ciudad, status from queue_items where id = $1::bigint and queue = 'alc' and subject_kind = 'user' for update`, [caso])).rows[0];
     if (!q || !enCiudad(s, q.ciudad)) return E2("Ese caso no existe.", "That case does not exist.");
     if (q.status !== "open") return E2("Este caso ya se decidió.", "This case has already been decided.");
-    const k = await partesDelCaso(c, q.id);
+    const k = await partesDelCaso(c, s.id, q.id);
     if (k.desconocido) return E2("No se pudo saber de quién es este caso: lo decide otra persona del equipo.", "Could not tell whose case this is: another team member decides.");
     if (await esSuPersona(c, s.id, ...k.cuentas)) return E2("Este caso es sobre tu cuenta: lo decide otra persona del equipo.", "This case is about your account: another team member decides.");
     uid = q.sujeto;

@@ -156,7 +156,7 @@ export async function decidirFotoCom(id: string, accion: "mantener" | "quitar", 
     // o de su negocio (caso_partes: la del mensaje con su cliente y su negocio, la de vecinos con las dos personas; revisión de Fable, M5). Guardián
     // equipoNoActuaSobreSuNegocio.
     if (await esSuPersona(c, s.id, f.autor)) return E2("Es tuyo (lo subió tu cuenta, o una que se juntó con la tuya): lo decide otra persona del equipo.", "It’s yours (your account, or one merged with yours, uploaded it): another team member decides it.");
-    const k = await partesDelCaso(c, q.id);
+    const k = await partesDelCaso(c, s.id, q.id);
     if (await esSuPersona(c, s.id, ...k.cuentas)) return E2("Es una conversación tuya (de tu cuenta o de una que se juntó con la tuya): lo decide otra persona del equipo.", "It’s your conversation (your account or one merged with yours): another team member decides it.");
     if (await esSuNegocio(c, s.id, ...k.negocios)) return E2("Es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "It’s about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     const chat = f.owner === "chat" || f.owner === "dm";
@@ -192,7 +192,7 @@ export async function decidirApel(id: string, accion: "lifted" | "upheld", motiv
     if (typeof q === "string") return q;
     // 30 nov (0260 · revisión de Fable, M2) · La apelación de algo de su negocio (el organizador bloqueado, su evento, su foto, la sanción a su negocio, lo
     // que recomienda) la decide otra persona del equipo (caso_partes). Lo de su persona lo exige decidirApelacion (0258). Guardián equipoNoActuaSobreSuNegocio.
-    const k = await partesDelCaso(c, q.id);
+    const k = await partesDelCaso(c, s.id, q.id);
     if (await esSuNegocio(c, s.id, ...k.negocios)) return E2("Esta apelación es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la decide otra persona del equipo.", "This appeal is about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     const d = await decidirApelacion(c, s.id, q.subject_id, accion, m, E2);
     if (d.err || !d.a) return d.err ?? E2("Esa apelación no existe.", "That appeal does not exist.");

@@ -29,7 +29,7 @@ const casos = [
   ['mensajeSoloAQuienTeSigue', MV, "    if (!o.me_sigue && !t?.me_escribio) return { ok: false as const, msg: SOLO_SIGUE };\n", ""],
   ['mensajeSoloAQuienTeSigue', 'packages/db/migrations/0105_configuracion_comunidad.sql', "('com_lim_conversaciones', 1, 100, 10,", "('com_lim_conversaciones', 1, 100, 99,"], // 9a: el de fábrica vive en config_keys (0105)
   ['mensajeSoloAQuienTeSigue', M, "    raise exception 'solo le escribes a quien te sigue';", "    null;"],
-  ['mensajeSoloAQuienTeSigue', 'apps/web/lib/mensajes-vecinos.ts', "  if (t && !cur) await db().query(`select dm_leido($1::bigint, $2::uuid)`, [t.id, viewer]);", "  if (t && !cur) await db().query(`update dm_threads set a_unread = 0 where id = $1`, [t.id]);"],
+  ['mensajeSoloAQuienTeSigue', 'apps/web/lib/mensajes-vecinos.ts', "  if (t && !cur) await qAcceso({ usuario: viewer }, `select dm_leido($1::bigint, $2::uuid)`, [t.id, viewer]);", "  if (t && !cur) await db().query(`update dm_threads set a_unread = 0 where id = $1`, [t.id]);"],
   ['sinFechaDeNacimiento', M, "alter table community_profiles add column if not exists adult boolean;", "alter table community_profiles add column if not exists adult boolean;\nalter table community_profiles add column if not exists birth_date date;"],
   ['sinFechaDeNacimiento', V, "  if (p.adulto !== true && p.adulto !== false) return no(", "  if (false) return no("],
   ['sinFechaDeNacimiento', C, "  const ok = !!r && r.adult === true && r.welcome && r.rules;", "  const ok = !!r && r.welcome && r.rules;"],

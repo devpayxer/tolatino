@@ -18,7 +18,9 @@ export type Scope = "errores" | "errores_dev" | "errores_ip" | "errores_descarta
   // 9dd-3 · «Probar» la llave de DoorDash (pocas por minuto: no gasta el límite de la cuenta que usan las entregas)
   | "drive_probar"
   // 14 dic (Seguridad · S-19) · «Probar» cualquier llave de Integraciones: pocas por minuto por proveedor, compartido entre procesos
-  | "llave_probar";
+  | "llave_probar"
+  // 14 dic (Seguridad · S-08) · constancias RAMP subidas por persona y por hora (ventana de una hora; topes_purgar la guarda 70 min, 0451)
+  | "ramp_subir";
 const clave = (k: string) => huella(`tope:${k}`).slice(0, 40);
 
 /* Suma uno (o n) a la ventana de este minuto (o de ventanaS segundos) y devuelve la cuenta. */
