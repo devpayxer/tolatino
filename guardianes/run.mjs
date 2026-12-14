@@ -26,6 +26,7 @@ import { alcoholLicencia } from "./fragmentos/alcohol-licencia.mjs";
 import { alcoholDinero } from "./fragmentos/alcohol-dinero.mjs";
 import { alcoholVenta } from "./fragmentos/alcohol-venta.mjs";
 import { alcoholEntrega } from "./fragmentos/alcohol-entrega.mjs";
+import { alcoholPantallas } from "./fragmentos/alcohol-pantallas.mjs";
 import { BORRADOR as BORRADOR_LEGAL, CLAVES as CLAVES_LEGALES } from "../scripts/legal/forma.mjs";
 // 23 nov · Los terceros que reciben datos: la lista cerrada (docs/legal/terceros.json) contra el código y los textos.
 import { revisarTerceros } from "../scripts/legal/terceros.mjs";
@@ -3225,6 +3226,12 @@ const guardianes = {
      Al revés: pruebas/alreves/alrevesAlcoholLleva.cjs. De punta a punta: pruebas/e2e/alc9al6.cjs. */
   alcoholLleva() {
     alcoholEntrega({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent });
+  },
+  /* 9al-8 (BQ; plan alcohol.md §4.2–4.5, §7) · Las pantallas del cliente y del repartidor dicen lo de la base en palabras (los 12 motivos, la pausa del
+     equipo, los errores crudos nunca) y no abren una puerta que la base cierra (en la mano, solo tarjeta, la fecha de nacimiento no se guarda, la revisión
+     de ESE repartidor). La lógica vive en guardianes/fragmentos/alcohol-pantallas.mjs. Al revés: pruebas/alreves/alrevesAlcoholPantallas.cjs. */
+  alcoholPantallas() {
+    alcoholPantallas({ readFileSync, existsSync, falla, sinComent });
   },
   alcoholEdadId() {
     const G = "alcoholEdadId", MD = "packages/db/migrations", M = `${MD}/0440_alcohol_edad_id.sql`, E = "apps/web/lib/alcohol-edad.ts", I = "apps/web/lib/alcohol-id.ts";

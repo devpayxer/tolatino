@@ -171,7 +171,8 @@
    "sqlsq2-repartidor",
    "vid001",
    "alc9al5edad",
-   "alc9al5recorrido"
+   "alc9al5recorrido",
+   "alc9al8"
   ],
   [
    "cat1m",
@@ -205,7 +206,8 @@
    "qa4-mandao",
    "tarAK",
    "alc9al5direccion",
-   "alc9al7rls"
+   "alc9al7rls",
+   "alc9al8servidor"
   ],
   [
    "menu2a-f",
@@ -820,6 +822,8 @@
   "alc9al6": 5,
   "alc9al7recoger": 3,
   "alc9al7rls": 3,
-  "alc9al7pausa": 3
+  "alc9al7pausa": 3,
+  "alc9al8": 3,
+  "alc9al8servidor": 4
  }
 }

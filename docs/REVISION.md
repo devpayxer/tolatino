@@ -7541,4 +7541,11 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   del mostrador de los últimos 15 min; el de 9al-7 una revisión en regla): se quedan los dos como doble defensa; (3) hoy una cuenta pausada ve el texto
   de «confirma que tienes 21» y el panel puede decir «ya puedes entregarlo» con una revisión de más de 15 min: los dos textos van a 9al-8;
   (4) falta la captura del bloque de identificación en el pedido de mercado (va con las capturas de 9al-8).
+- 9al-8 integrado (pantallas del cliente y del repartidor con alcohol, apagado): Sonnet lo escribió, Opus lo revisó (LISTO, con 3 arreglos: el
+  formulario de la ID se vaciaba mal entre pedidos, el motivo podía dejar salir la zona sin entrega, el guardián se endureció) y el orquestador revisó
+  el cambio de la decisión (solo deja salir el motivo permitido). Para mirar: (1) la **edad al pagar** (fecha MM/DD/AAAA, solo se guarda «21+»);
+  (2) **solo tarjeta** y **nunca en la puerta** con alcohol; (3) el repartidor **revisa la ID** y, si no pasa, **vuelve a la tienda**; (4) «Tu pedido»
+  con el alcohol devuelto y su reembolso; (5) el panel avisa cuando la revisión de la ID ya no vale; (6) con el negocio pausado por el equipo, el
+  cliente lee «“Cerveza” no se puede pedir ahora» (el catálogo la quita antes de la decisión), no «este negocio no vende alcohol ahora»: se deja así
+  por ser lo más seguro; cambiar el orden es otra decisión.
 - Pendiente del fundador: F6 adenda de alcohol de DoorDash Drive (paso en persona); F7 el ajuste de `driveNoLlevaProhibidos` en 9al-12 necesita su OK (AM).
