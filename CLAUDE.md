@@ -87,6 +87,11 @@ todo (salvo El Patio).
     permisos, datos personales, migraciones) lo revisa un modelo distinto del que lo escribió. Si un modelo falla dos veces en una tarea, se
     sube un nivel en vez de insistir. Lo que cuesta más explicar que hacer (una edición de dos líneas) lo hace quien orquesta. Un solo dueño a
     la vez del servidor local y de cada archivo. En cada reporte al fundador se dice qué hizo cada modelo.
+15. **Velocidad y tokens (CD, 14 dic).** Antes de construir: la pieza está en el alcance de apertura o el fundador la pidió viendo su costo
+    (días y % de los tokens de la semana). Una sesión por bloque; al arrancar, el estado sale solo (no de memoria). Encargos chicos (≤ 40 líneas,
+    una pieza), que corren tipos, sus pruebas y guardianes **una vez al final** y no esperan en bucles. Lo mecánico lo hace un script. El proceso
+    está congelado: no se construye más herramienta de proceso ni se propone un cambio sin medir con `scripts/medir/proceso.py` y sin leer
+    `docs/VELOCIDAD.md` (diagnóstico del 14 dic, línea base y lo ya hecho o descartado).
 
 ## Flujo de cada cambio
 Lo vigente, sin historia: este texto se reescribe, no se enmienda. El porqué y la fecha de cada regla están en `docs/DECISIONES.md` (su letra).

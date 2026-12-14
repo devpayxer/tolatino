@@ -16,6 +16,9 @@ _5 dic 2026 (noche). La sesión que orquesta sigue viva y se compacta (BD); esto
   parche en scratchpad/tlfir/run-mjs.patch, falta registrar alrevesPruebasFirmes ~166 s en reparto-alreves y correr las e2e tocadas);
   selección de pruebas por pantalla tocada; rojas de la corrida nocturna. Si el contenedor se pierde, se rehacen.
 - Antes de proponer cualquier mejora de velocidad: `docs/VELOCIDAD.md`.
+- **Revisión del proceso (14 dic, CD):** diagnóstico medido en `docs/VELOCIDAD.md`; lo que no afloja nada rige ya (CLAUDE.md regla 15);
+  CD-1 a CD-4 esperan el OK del fundador (DECISIONES › Pendientes). Al retomar, PRIMERO las «Tareas del proceso nuevo» de VELOCIDAD,
+  luego las subidas pendientes de arriba.
 
 **13 dic (noche) · estado real (manda sobre lo de abajo):**
 - `main` = `pruebas` = 48983f21, servido. DoorDash de respaldo: 9dd-0 a 9dd-9 hechos; 9dd-9 conciliación diaria (0425, 4 rondas de Fable).

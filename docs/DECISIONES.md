@@ -107,4 +107,8 @@ Las letras siguen la sección 3 de `docs/PLAN.md`.
 | 2026-12-14 | CC | **Subidas juntas y guardián con su código** (fundador, «Ok haz lo que tengas que hacer», tras el diagnóstico de lentitud: 5 subidas en serie de ~30 min y 2 rojas cazadas solo en el CI). **Reafirma BB-3 y BC** (que ya decían que los paquetes listos suben en tanda; no se estaba cumpliendo) y lo extiende a las migraciones. Desde CC, todo lo de velocidad y tokens se lleva en `docs/VELOCIDAD.md`. (1) Varios encargos del camino normal (código, migraciones incluidas) pueden subir en UNA sola subida dirigida, que prueba todo lo tocado por todos; si sale roja, se repasa como siempre. (2) Una regla nueva de guardián que SOLO endurece (más comprobaciones, nunca menos) puede viajar en el mismo commit que el código que vigila, con su «al revés». Siguen solos: los cambios del CI y sus herramientas (workflow, `scripts/ci/`, `pruebas/lib/`, reparto), y cualquier cambio que afloje o quite un guardián (decisión del fundador, AM). Además: se borran las bases de pruebas viejas de Docker que nadie usa (43 GB). | CLAUDE.md «Flujo de cada cambio» |
 
 ## Pendientes de decidir
-_Ninguna al 5 nov 2026._ (K quedó sustituida por las reglas de hoy, formalizadas en `CLAUDE.md`; H quedó dentro de B.)
+- **CD-1 a CD-4 (14 dic), proceso nuevo tras el diagnóstico medido** (`docs/VELOCIDAD.md` › «Diagnóstico del 14 dic» y «Proceso nuevo»):
+  (1) congelar el alcance de apertura; (2) guardián y «al revés» solo tras un fallo real en lo sensible, «al revés» de noche; (3) una sola
+  revisión, solo dinero, permisos y migraciones; (4) el fundador revisa cada bloque al terminar (cambia AA). Lo que no afloja nada ya rige
+  (CLAUDE.md regla 15).
+_Antes: ninguna al 5 nov 2026._ (K quedó sustituida por las reglas de hoy, formalizadas en `CLAUDE.md`; H quedó dentro de B.)

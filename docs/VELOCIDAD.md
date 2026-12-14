@@ -5,6 +5,71 @@
 > cumpliendo porque…») y se arregla eso. Cada medida nueva se anota aquí el mismo día, con su letra de DECISIONES.
 > El porqué completo de cada una está en `docs/DECISIONES.md`; aquí va una línea.
 
+## Diagnóstico del 14 dic (medido con `python3 -I scripts/medir/proceso.py --desde 2026-12-05`)
+
+Pregunta del fundador: «algo pequeño dura semanas y los tokens del plan no alcanzan la semana; ¿qué hacemos mal?». Datos del 5 al 14 dic:
+
+1. **La meta se mueve (lo que más pesa).** El 7 dic el triaje dejó **11 BLOQUEA** (6 sin 9w) para abrir Hazleton. Desde entonces el tiempo
+   se fue a cosas nuevas: 9w reactivado (BI), la Puerta completa (BK), DoorDash Drive 9dd-0 a 9dd-10 (BN), cargo de servicio (BO), alcohol en
+   13 partes (BQ), Uber Direct (BR), cancelar con motivo (BX), tasa de cancelaciones (BZ). LAUNCH abiertos: **252 (19 nov) → 516 (14 dic)**:
+   cada bloque deja más pendientes de los que cierra.
+2. **La fábrica crece más rápido que el producto.** Cada función se construye con sus pruebas, su guardián, su «al revés», su espejo en panel y
+   admin, su ayuda ES/EN, sus notas y su revisión. En un mes `guardianes/run.mjs` pasó de 0,7 MB a 4,8 MB (×6,7), las suites «al revés» de 40 a
+   325 (×8) y las e2e de 159 a 399; todo eso corre en cada cambio siguiente: cada cambio es más lento que el anterior.
+3. **Los encargos pasan el 84 % de su tiempo en herramientas probando o esperando pruebas** (152 h): e2e 28 %, esperando corridas en segundo
+   plano 28 %, guardianes 15 %, «al revés» 13 %; buscar y leer código 12 %, tipos 3 %. En 9 días corrieron los guardianes completos ~2.700 veces,
+   e2e ~4.800 y «al revés» ~2.100.
+4. **Cada paso de un encargo es caro.** Arranca con **74k tokens** cargados antes de hacer nada (instrucciones, herramientas, el encargo y 87
+   skills de 7 plugins de negocio, marketing, legal… que este proyecto no usa) y cada paso relee **211k** de media. 292 encargos, 29.188 pasos,
+   ~6.150 M tokens releídos y 23 M escritos (Opus 66 %, Sonnet 30 %, Fable 4 %). ~117 de los 292 fueron revisiones.
+   El bloque del alcohol: 21 encargos, 3.205 pasos, ~705 M tokens releídos, construido en ~11 h (13 dic 15:46 → 14 dic 02:30).
+5. **El orquestador pierde el hilo.** Una sola sesión desde el 10 dic, **14 compactaciones en 4 días**, 246k de contexto por paso; la memoria vive
+   en archivos que ya nadie puede leer: REVISION 962 KB (1.569 entradas), LAUNCH 1,2 MB, PROGRESS 538 KB. Por eso se re-proponían arreglos.
+6. **Se cambió el proceso 18 veces en 5 semanas** (AA, AD, AF, AG, AL, AM, AN, AR, AU, AV, AY, BB, BC, BD, BE, BF, BH, CC) y cada cambio fue más
+   herramienta que también hay que probar (`scripts/ci/subir.mjs` ya pesa 535 KB). En la semana del 16-22 nov el 70 % de las líneas nuevas
+   fueron pruebas, guardianes y CI.
+7. **El CI no es el cuello de botella.** 167 dirigidas del 3 al 14 dic (64 % verdes, mediana 23 min); 15-24 subidas a `main` por día. La
+   nocturna salió roja 17 de 21 veces (ya nadie la mira: es ruido). GitHub Pro solo sube el tope de trabajos a la vez (20 → 40) y una corrida
+   ya usa 42: no hace las máquinas más rápidas, y el CI es ~25 min de una función que tarda días. Ver «Descartado».
+
+**Línea base para comparar** (repetir la medición una semana después de aplicar el proceso nuevo): 74k al arrancar · 211k por paso · 84 % del
+tiempo de herramientas en pruebas · ~40 % de los encargos son revisiones · 14 compactaciones en 4 días · LAUNCH 516 abiertos.
+
+## Proceso nuevo (CD, 14 dic)
+
+Lo que NO afloja ningún guardián rige desde hoy (CLAUDE.md regla 15). Lo que afloja algo espera el OK del fundador (DECISIONES › Pendientes).
+
+**Rige desde hoy**
+- **Una sesión por bloque.** Al cerrar un bloque se reescribe «Ahora» de PROGRESS (≤ 40 líneas) y se abre sesión nueva; nunca una sesión de
+  días que se compacta. Al arrancar, el estado (qué está servido, qué falta subir, qué corre) sale solo, sin depender de la memoria.
+- **Encargos chicos.** Encargo ≤ 40 líneas, una pieza, ≤ ~100 pasos. Tipos + sus pruebas + guardianes **una vez, al final** (no en cada
+  paso). Las pruebas largas en primer plano con su tope, o en segundo plano esperando el aviso: nunca bucles de espera que relean contexto.
+- **Lo mecánico lo hace un script, no un modelo:** integrar un encargo, asignar el reparto y enganchar un guardián nuevo.
+- **Plugins que no son de este proyecto, apagados** en `.claude/settings.json` (negocio, marketing, legal, diseño, ingeniería, soporte,
+  productividad: 87 skills cargadas en cada paso).
+- **El proceso se congela.** Fuera de las tareas de abajo no se construyen más herramientas de proceso; un cambio de proceso solo sale de
+  una medición con `scripts/medir/proceso.py`, comparada con la línea base.
+
+**Tareas del proceso nuevo (primer bloque al retomar, antes que nada; estado aquí)**
+- [x] Plugins ajenos apagados en `.claude/settings.json` (14 dic). Comprobar en la sesión siguiente que ya no salen en la lista de skills
+  y medir el contexto de arranque de un encargo (era 74k).
+- [ ] Estado al arrancar: el gancho de inicio imprime qué está servido, qué falta subir, qué corre en el CI y los worktrees vivos (≤ 20 líneas).
+- [ ] Integrar un encargo con un comando (worktree, merge, guardián nuevo, reparto, tipos, guardianes, pruebas de lo tocado), sin manos.
+- [ ] `guardianes/run.mjs` engancha solo cada `guardianes/fragmentos/*.mjs` y el reparto asigna solo cada prueba nueva: sin parches de
+  `run.mjs` ni conflictos en archivos de un solo dueño.
+- [ ] Archivos de trabajo cortos: lo cerrado y la historia de REVISION, LAUNCH y PROGRESS pasan a `docs/archivo/` (nada se borra; antes, mirar
+  qué guardianes leen esos archivos); queda lo abierto y «Ahora» de PROGRESS ≤ 40 líneas.
+
+**Espera el OK del fundador (CD-1 a CD-4)**
+1. **Alcance de apertura congelado:** abre lo construido + lo que BLOQUEA (re-triaje); toda idea nueva va a DESPUES-DE-ABRIR salvo que el
+   fundador diga «bloquea la apertura» después de ver su costo (días y % de los tokens de la semana).
+2. **Pruebas proporcionales:** guardián + «al revés» solo tras un fallo real en dinero, permisos, secretos o despliegue (no uno por función);
+   «al revés» corre de noche y cuando cambia un guardián, no en cada subida; en cada subida, las e2e de lo tocado y el resto de noche. Nada de lo
+   que existe se quita.
+3. **Una sola revisión, solo dinero, permisos y migraciones**, por el otro modelo (Sonnet ↔ Opus); pantallas y textos con su prueba y su
+   captura; Fable no revisa por rutina.
+4. **El fundador revisa cada bloque al terminar** (≤ 5 cosas con captura) en vez de una lista al final (cambia AA).
+
 ## Hecho (vigente)
 
 | Letra | Fecha | Qué | Dónde vive |
@@ -47,7 +112,7 @@
 - Antes de lanzar una dirigida, correr aquí las pruebas que más probablemente caen (AU): dos rojas de hoy (9al-6, 9al-7) se cazaron solo en el CI, ~1 h perdida.
 - Si la confirmación pasa de 25 min o `main` queda rojo por el propio CI, se arregla antes que nada (CLAUDE.md).
 
-## Abierto (en curso, 14 dic)
+## Abierto (pausado el 14 dic)
 
 - Elegir las pruebas locales por pantalla tocada (`scripts/ci/alcance.mjs`) — encargo en curso.
 - Guardián de pruebas frágiles (campos por posición, texto ambiguo) — encargo en curso.
