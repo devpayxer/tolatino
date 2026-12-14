@@ -4238,10 +4238,23 @@ const guardianes = {
     const fr = /create or replace function metricas_resumir\(desde date\)[\s\S]*?\$\$([\s\S]*?)\$\$;/.exec(m)?.[1] ?? "";
     if (!/perform set_config\('tl\.metricas_barrido', 'on', true\);/.test(fr) || !/perform set_config\('tl\.metricas_barrido', 'off', true\);\s*return n;/.test(fr)) falla(G, M, 0, "metricas_resumir enciende tl.metricas_barrido al empezar y lo apaga al terminar (dentro de la misma transacción)");
     if ((m.match(/set_config\('tl\.metricas_barrido', 'on'/g) ?? []).length !== 1) falla(G, M, 0, "solo metricas_resumir enciende tl.metricas_barrido");
+    // Seguridad · S-02 (0471) · La definición VIGENTE de metricas_resumir (la última de las migraciones) es la de 0137 con UNA sola línea más, la
+    // exigencia de quién pide al empezar («perform acceso_exigir_ve_todo('metricas_resumir');», rlsTablasDelicadas 4b): misma lógica, mismo encendido y
+    // apagado de tl.metricas_barrido. Solo ese cuerpo, en su migración, queda fuera de la búsqueda de escrituras de abajo; el resto del archivo, no.
+    let vig = null;
+    for (const f of readdirSync("packages/db/migrations").filter((x) => /^\d{4}_.*\.sql$/.test(x)).sort().map((x) => `packages/db/migrations/${x}`)) {
+      let u = null; for (const x of readFileSync(f, "utf8").matchAll(/create or replace function metricas_resumir\(desde date\)[\s\S]*?\$\$([\s\S]*?)\$\$;/g)) u = x;
+      if (u) vig = { f, todo: u[0], cuerpo: u[1] };
+    }
+    if (vig && vig.f !== M) {
+      const pl = (x) => x.replace(/--[^\n]*/g, "").replace(/\s+/g, " ").trim();
+      const sin = vig.cuerpo.replace(/\n  perform acceso_exigir_ve_todo\('metricas_resumir'\);(?=\n)/, "");
+      if (sin === vig.cuerpo || pl(sin) !== pl(fr)) falla(G, vig.f, 0, "la metricas_resumir vigente es la de 0137 con una sola línea más (perform acceso_exigir_ve_todo('metricas_resumir'); al empezar): ni otra lógica ni otro encendido de tl.metricas_barrido");
+    }
     const ESC = new RegExp(`\\b(insert into|update|delete from|truncate)\\s+(${T9.join("|")})\\b`, "i");
     for (const f of archivos) {
       if (f === M || !/^(apps|packages|scripts|services|infra|pruebas)\/.*\.(tsx?|mjs|cjs|js|sql|sh)$/.test(f) || !existsSync(f)) continue;
-      const t = readFileSync(f, "utf8");
+      const t = vig && f === vig.f ? readFileSync(f, "utf8").replace(vig.todo, "") : readFileSync(f, "utf8");
       if (ESC.test(t)) falla(G, f, 0, `escribe ${ESC.exec(t)[2]}: los derivados de Analítica solo los escribe el barrido (metricas_resumir)`);
       if (/tl\.metricas_barrido/.test(t)) falla(G, f, 0, "enciende tl.metricas_barrido: solo metricas_resumir (0137) escribe los derivados");
     }
@@ -37615,6 +37628,20 @@ const guardianes = {
       return null;
     };
     const exporta = (mod, f0, n) => mod === f0 || [...sinComent(mod).matchAll(/export\s+(\*|\{[^}]*\})\s+from\s+["']([^"']+)["']/g)].some((m) => modDe(mod, m[2]) === f0 && (m[1] === "*" || new RegExp(`\\b${n}\\b`).test(m[1])));
+    // Recibe la transacción de quien llama si UNO DE SUS PROPIOS parámetros (los de la función, no los de un callback que recibe) es «c: PoolClient | Q |
+    // Cliente». Antes bastaba con que «(c: PoolClient» apareciera en los primeros 400 caracteres (el tipo de un parámetro alGuardar contaba).
+    const recibeC = (bt) => {
+      const i = bt.indexOf("("); if (i < 0) return false;
+      let d = 0, k = i, ps = [], ini = i + 1;
+      for (; k < bt.length; k++) {
+        const ch = bt[k];
+        if ("(<{[".includes(ch)) d++;
+        else if (")>}]".includes(ch) && !(ch === ">" && bt[k - 1] === "=")) { d--; if (d === 0) break; }
+        else if (ch === "," && d === 1) { ps.push(bt.slice(ini, k)); ini = k + 1; }
+      }
+      ps.push(bt.slice(ini, k));
+      return ps.some((x) => /^\s*c\s*:\s*(PoolClient|Q|Cliente)\b/.test(x));
+    };
     const llegaDe = (f2, f0, n) => {
       if (f2 === f0) return true;
       const t2 = sinComent(f2);
@@ -37644,7 +37671,7 @@ const guardianes = {
                 usos++;
                 if (/\bqAcceso\s*(<[^()]*>)?\(\s*\{[^{}]*\}\s*,\s*$/.test(b2.t.slice(Math.max(0, u.index - 200), u.index)) || ACC.test(b2.t)) continue;
                 // Seguridad · S-02 · Una función que recibe la transacción de quien llama: vale si TODOS sus llamadores declaran (se miran abajo, como en (6)).
-                if (/\(\s*c\s*:\s*(PoolClient|Q|Cliente)\b/.test(b2.t.slice(0, 400))) { deQuienLlama.set(`${f2}|${b2.n}`, f2); continue; }
+                if (recibeC(b2.t)) { deQuienLlama.set(`${f2}|${b2.n}`, f2); continue; }
                 falla(G, f2, t2.slice(0, b2.k + u.index).split("\n").length, `${b2.n} usa ${b.n} (SQL de una tabla con RLS) sin declarar quién pide (qAcceso, txAcceso o ponerAcceso en su transacción)`);
               }
             }
@@ -37652,13 +37679,23 @@ const guardianes = {
           if (!usos) avisos.push(`[${G}] ${f}:${linea} — ${b.n} (SQL de una tabla con RLS) no se usa en apps/web`);
           continue;
         }
+        // Seguridad · S-02 (0471) · Las consultas del archivo de un negocio (datosDeNegocio, lib/datos/exportar.ts) son una lista que corre después,
+        // dentro de armarZip: valen solo si armarZip abre su transacción con ponerAcceso(t, { sistema: "exportar" }), armarADisco la llama sin
+        // transacción ajena (undefined) y datosDeNegocio solo se usa como lista de armarADisco en ese archivo (nadie la importa).
+        if (f === "apps/web/lib/datos/exportar.ts" && b.n === "datosDeNegocio") {
+          const az = bloques(t).find((x) => x.n === "armarZip")?.t ?? "", ad = bloques(t).find((x) => x.n === "armarADisco")?.t ?? "";
+          const usos = [...t.matchAll(/\bdatosDeNegocio\(/g)].length, enDisco = [...t.matchAll(/\barmarADisco\(e\.business_id \? datosDeNegocio\(e\.business_id\) :/g)].length;
+          const fuera = COD.some((f2) => f2 !== f && /\bdatosDeNegocio\b/.test(sinComent(f2)));
+          if (/return tx\(async \(t\) => \{ await t\.query\("set transaction isolation level repeatable read, read only"\); await ponerAcceso\(t, \{ sistema: "exportar" \}\); return hacer\(t\); \}\);/.test(az)
+            && /await armarZip\(consultas, negocio, undefined,/.test(ad) && usos === 2 && enDisco === 1 && !fuera) continue;
+        }
         // SQL en plantillas `…`, y también en comillas simples '…' y dobles "…" (una consulta corta puede ir en cualquiera).
         for (const m of b.t.matchAll(/`[^`]*`|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g)) {
           if (!tablaSql.test(m[0])) continue;
           const linea = t.slice(0, b.k + m.index).split("\n").length, antes = b.t.slice(Math.max(0, m.index - 400), m.index);
           if (/\bdb\(\)\s*\.query\s*(<[^()]*>)?\(\s*$/.test(antes)) { falla(G, f, linea, `consulta a una tabla con RLS por db() suelto: sin declarar quién pide devuelve CERO filas (qAcceso, o en una transacción con ponerAcceso; lib/acceso-db.ts)`); continue; }
           if (/\bqAcceso\s*(<[^()]*>)?\(\s*[^`]*,\s*$/.test(antes) || ACC.test(b.t)) continue;
-          if (/\(\s*c\s*:\s*(PoolClient|Q|Cliente)\b/.test(b.t.slice(0, 400))) { deQuienLlama.set(`${f}|${b.n}`, f); continue; }
+          if (recibeC(b.t)) { deQuienLlama.set(`${f}|${b.n}`, f); continue; }
           falla(G, f, linea, `consulta a una tabla con RLS sin declarar quién pide en ${b.n} (qAcceso, txAcceso o ponerAcceso en su transacción)`);
         }
       }

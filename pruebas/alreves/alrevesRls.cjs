@@ -50,6 +50,11 @@ const casos = [
   [M71, 'alter function evt_liq_calc(bigint) security definer set search_path = public, pg_temp;\n', ''],
   [M71, 'alter view evt_ventas_negocio_dia set (security_invoker = true);\n', ''],
   ['apps/web/lib/barrido.ts', '({ sistema: "barrido" }, ', '('],
+  // Seguridad · S-02 (0471) · El nombre se resuelve en su archivo o por su import real: una consulta sin declarar sigue cayendo aunque su función se
+  // llame como otras de otros archivos (leer), y quien llama por import a una función que recibe la transacción (anotarDevolucionPago de cobros.ts) sin
+  // declarar, también.
+  ['apps/web/lib/devolucion-consulta.ts', 'const leerDevolucion = async (id: string) => (await qAcceso<Dv>({ sistema: "devolucion-consulta" }, SEL_DEVC,', 'const leer = async (id: string) => (await db().query<Dv>(SEL_DEVC,'],
+  ['apps/web/lib/dinero-alertas.ts', '      if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { equipo: s.id }); // Seguridad · S-02 (0471)\n      const r = await anotarDevolucionPago(c,', '      const r = await anotarDevolucionPago(c,'],
   ['apps/web/lib/movimientos.ts', '({ usuario: userId }, ', '('],
   ['apps/web/lib/soporte.ts', '({ usuario: userId }, ', '('],
   ['apps/web/app/admin/acciones-tx.ts', 'qAcceso({ equipo: s.id }, `select 1 from payments', 'db().query(`select 1 from payments'],
@@ -113,7 +118,7 @@ const casos = [
   [J, '"dm_threads": { "clase": "mensajes", "politica": "conversacion"', '"dm_threads": { "clase": "mensajes", "politica": "persona"'],
   [J, '    "op_private": {', '    "zz_op_private": {'],
   [J, '"driver_background_events": { "clase": "antecedentes", "politica": "sistema"', '"driver_background_events": { "clase": "antecedentes", "politica": "persona"'],
-  [J, '    "phone_messages": { "clase": "mensajes", "tanda": 2,', '    "phone_messages": { "clase": "mensajes", "tanda": 1,'],
+  [J, '  "pendientes": {\n', '  "pendientes": {\n    "zz_alreves_pago": { "clase": "pago", "tanda": 1, "motivo": "caso al revés: una pendiente de tanda 1" },\n'],
   [M1, 'alter table op_private force row level security;\n', ''],
   [M1, 'alter table driver_background_events enable row level security;\n', ''],
   [M69, 'create policy acceso on driver_documents to tolatino_app using ((select acceso_ve_todo()) or user_id = (select acceso_usuario()))', 'create policy acceso on driver_documents to tolatino_app using (true)'],

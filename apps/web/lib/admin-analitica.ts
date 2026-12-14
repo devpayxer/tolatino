@@ -112,7 +112,7 @@ export async function mercadosTiendas(s: Alcance, dias: number) {
               count(*) filter (where exists (select 1 from operation_lines l where l.operation_id = o.id and l.weight_final is not null)
                                  and not exists (select 1 from operation_lines l where l.operation_id = o.id and l.weight_final is not null and l.weigh_photo_id is null))::int as confoto,
               coalesce(sum(coalesce((o.details->>'est_cents')::int, o.total_cents)) filter (where o.status = 'done' and o.pay_mode = 'app'), 0)::int as est,
-              coalesce((select sum(p.amount_cents) from payments p join operations o2 on o2.id = p.operation_id where o2.kind = 'market_order' and p.status in ('captured', 'partially_refunded', 'refunded') and o2.sent_at > now() - make_interval(days => $2) and ${scope("o2.city_id")}), 0)::int as cob,
+              coalesce((select sum(x.monto_cents) from analitica_cobros($1, $2) x where x.tipo_op = 'market_order' and x.estado in ('captured', 'partially_refunded', 'refunded') and x.en_envio and ${scope("x.ciudad_op")}), 0)::int as cob,
               (select count(*) filter (where cp.status = 'accepted')::int from change_proposals cp join operations o3 on o3.id = cp.operation_id where o3.kind = 'market_order' and o3.sent_at > now() - make_interval(days => $2) and ${scope("o3.city_id")}) as "sustOk",
               (select count(*)::int from change_proposals cp join operations o3 on o3.id = cp.operation_id where o3.kind = 'market_order' and cp.status in ('accepted', 'declined', 'expired') and o3.sent_at > now() - make_interval(days => $2) and ${scope("o3.city_id")}) as "sustN",
               count(*) filter (where o.status in ('declined', 'expired'))::int as noacep,
@@ -149,11 +149,11 @@ export async function fiestasTransporte(s: Alcance, dias: number) {
               count(*) filter (where o.status = 'done')::int as hechas
          from operations o where o.kind = 'party' and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]),
     dbAnalisis().query<{ ret: number; cob: number; dev: number; quedo: number }>(
-      `select coalesce(sum(p.amount_cents) filter (where p.status = 'held'), 0)::int as ret,
-              coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.status in ('captured', 'partially_refunded')), 0)::int as cob,
-              coalesce(sum(p.refunded_cents), 0)::int as dev,
-              coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.status in ('captured', 'partially_refunded') and coalesce((o.details->>'perdio')::boolean, false)), 0)::int as quedo
-         from payments p join operations o on o.id = p.operation_id where o.kind = 'party' and p.kind = 'deposit' and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]),
+      `select coalesce(sum(x.monto_cents) filter (where x.estado = 'held'), 0)::int as ret,
+              coalesce(sum(x.monto_cents - x.devuelto_cents) filter (where x.estado in ('captured', 'partially_refunded')), 0)::int as cob,
+              coalesce(sum(x.devuelto_cents), 0)::int as dev,
+              coalesce(sum(x.monto_cents - x.devuelto_cents) filter (where x.estado in ('captured', 'partially_refunded') and x.perdio), 0)::int as quedo
+         from analitica_cobros($1, $2) x where x.tipo_op = 'party' and x.tipo_cobro = 'deposit' and x.en_envio and ${scope("x.ciudad_op")}`, [s.cities, dias]),
     dbAnalisis().query<{ n: number; hechos: number; mitad: number; cxSalida: number; cobroMas: number }>(
       `select count(*)::int as n, count(*) filter (where o.status = 'done')::int as hechos,
               count(*) filter (where coalesce((o.details->>'cobroMitad')::int, 0) > 0)::int as mitad,
@@ -189,12 +189,12 @@ export async function noche(s: Alcance, dias: number) {
               count(*) filter (where ${INCIDENTE_SQL.mesa})::int as "noResp"
          from operations o where o.kind = 'night' and o.details->>'k' <> 'lista' and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]),
     dbAnalisis().query<{ ret: number; cob: number; dev: number; quedo: number }>(
-      `select coalesce(sum(p.amount_cents) filter (where p.status = 'held'), 0)::int as ret,
-              coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.status in ('captured', 'partially_refunded')), 0)::int as cob,
-              coalesce(sum(p.refunded_cents), 0)::int as dev,
-              coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.status in ('captured', 'partially_refunded')
-                and (coalesce((o.details->>'perdio')::boolean, false) or o.status_detail in ('nollegaron', 'noid'))), 0)::int as quedo
-         from payments p join operations o on o.id = p.operation_id where o.kind = 'night' and p.kind = 'deposit' and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]),
+      `select coalesce(sum(x.monto_cents) filter (where x.estado = 'held'), 0)::int as ret,
+              coalesce(sum(x.monto_cents - x.devuelto_cents) filter (where x.estado in ('captured', 'partially_refunded')), 0)::int as cob,
+              coalesce(sum(x.devuelto_cents), 0)::int as dev,
+              coalesce(sum(x.monto_cents - x.devuelto_cents) filter (where x.estado in ('captured', 'partially_refunded')
+                and (x.perdio or x.no_llegaron)), 0)::int as quedo
+         from analitica_cobros($1, $2) x where x.tipo_op = 'night' and x.tipo_cobro = 'deposit' and x.en_envio and ${scope("x.ciudad_op")}`, [s.cities, dias]),
     dbAnalisis().query<{ n: number; cerradas: number; entro: number; noches: number }>(
       `select count(*) filter (where o.details->>'k' = 'lista')::int as n,
               count(*) filter (where o.details->>'k' = 'lista' and o.status = 'done')::int as cerradas,
@@ -235,11 +235,11 @@ export async function inscripcionesAnalitica(s: Alcance, dias: number) {
               coalesce(sum(g.seats_total) filter (where g.status in ('open', 'started')), 0)::int as cupos
          from class_groups g where g.purpose = 'insc' and ${scope("g.city_id")}`, [s.cities, dias]),
     dbAnalisis().query<{ ret: number; cob: number; dev: number; quedo: number }>(
-      `select coalesce(sum(p.amount_cents) filter (where p.status = 'held'), 0)::int as ret,
-              coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.status in ('captured', 'partially_refunded')), 0)::int as cob,
-              coalesce(sum(p.refunded_cents), 0)::int as dev,
-              coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.status in ('captured', 'partially_refunded') and coalesce((o.details->>'perdio')::boolean, false)), 0)::int as quedo
-         from payments p join operations o on o.id = p.operation_id where o.kind = 'enrollment' and p.kind = 'deposit' and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]),
+      `select coalesce(sum(x.monto_cents) filter (where x.estado = 'held'), 0)::int as ret,
+              coalesce(sum(x.monto_cents - x.devuelto_cents) filter (where x.estado in ('captured', 'partially_refunded')), 0)::int as cob,
+              coalesce(sum(x.devuelto_cents), 0)::int as dev,
+              coalesce(sum(x.monto_cents - x.devuelto_cents) filter (where x.estado in ('captured', 'partially_refunded') and x.perdio), 0)::int as quedo
+         from analitica_cobros($1, $2) x where x.tipo_op = 'enrollment' and x.tipo_cobro = 'deposit' and x.en_envio and ${scope("x.ciudad_op")}`, [s.cities, dias]),
     dbAnalisis().query<{ esperando: number; dias: number | null; ofrecidas: number; tomadas: number }>(
       `select count(*) filter (where w.status = 'waiting')::int as esperando,
               round(avg(extract(epoch from coalesce(w.updated_at, now()) - w.created_at) / 86400) filter (where w.status in ('accepted', 'waiting')), 1)::float as dias,
@@ -520,8 +520,8 @@ export async function dinero(s: Alcance, dias: number) {
          from (select distinct on (x.city_id) x.city_id, x.dia, x.mrr_cents, x.pro_pagando, x.en_prueba from metricas_pro_dia x
                 where x.mrr_cents is not null and ${scope("x.city_id")} order by x.city_id, x.dia desc) f`, [s.cities]),
     dbAnalisis().query<{ estado: string; monto: number; devuelto: number; n: number }>(
-      `select p.status as estado, coalesce(sum(p.amount_cents - p.refunded_cents), 0)::float8 as monto, coalesce(sum(p.refunded_cents), 0)::float8 as devuelto, count(*)::int as n
-         from payments p where p.created_at > now() - make_interval(days => $2) and ${scope("p.city_id")} group by p.status`, [s.cities, dias]),
+      `select x.estado, coalesce(sum(x.monto_cents - x.devuelto_cents), 0)::float8 as monto, coalesce(sum(x.devuelto_cents), 0)::float8 as devuelto, coalesce(sum(x.cobros), 0)::int as n
+         from analitica_cobros($1, $2) x where x.en_cobro and ${scope("x.ciudad_cobro")} group by x.estado`, [s.cities, dias]),
     // 9k · La conciliación diaria con Stripe (conciliacion_del_dia, 0141) de los días del período: es de toda la plataforma (Stripe no sabe de
     // ciudades), así que solo sale a quien ve todas las ciudades. Días que cuadraron, con diferencias, que fallaron o no corrieron.
     s.cities.length ? Promise.resolve(null) : dbAnalisis().query<{ cuadra: number; diferencias: number; fallo: number; sin_correr: number; sin_dueno: number; diferencia: number; ultimo: string | null }>(

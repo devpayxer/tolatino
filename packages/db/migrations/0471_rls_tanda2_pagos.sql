@@ -15,6 +15,7 @@
 --   acceso_exigir_pago(p, q)   sí o 42501: quien pide puede ver ese cobro (su persona, su negocio, el equipo o el sistema). Forma cerrada.
 --   refunds_al_banco(p)        escribe como su dueño: exige acceso_exigir_pago al empezar (la disputa la cierra el webhook o el equipo; la devolución
 --                              fallida, quien la pidió: la persona, el negocio, el equipo o el sistema).
+--   analitica_cobros(c, d)     solo sumas por ciudad, negocio, tipo y estado (Analítica por la réplica): ni persona ni tarjeta.
 --   metricas_resumir(d)        escribe como su dueño: exige al equipo o al sistema al empezar (el barrido de Analítica declara al sistema).
 -- Las vistas de Analítica de Eventos (0137) leen con los derechos de quien consulta (security_invoker): sus tablas de caché las llena metricas_resumir.
 -- compatible: ninguna función cambia de firma; refunds_al_banco y metricas_resumir solo exigen quién pide al empezar (su lógica, la de 0266 y 0137).
@@ -23,7 +24,7 @@
 -- cobro de otro.
 -- Vuelta atrás: alter table payments no force row level security, disable row level security; drop policy acceso on payments; las funciones vuelven a
 -- security invoker (y refunds_al_banco y metricas_resumir a su cuerpo de 0266 y 0137); alter view … reset (security_invoker);
--- drop function acceso_exigir_pago(bigint, text). Nada de datos cambia.
+-- drop function acceso_exigir_pago(bigint, text), analitica_cobros(text[], integer). Nada de datos cambia.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '2min';
@@ -195,6 +196,24 @@ end $$;
 alter view evt_analitica_dia set (security_invoker = true);
 alter view evt_ventas_negocio_dia set (security_invoker = true);
 alter view evp_analitica_dia set (security_invoker = true);
+
+-- Analítica (Super Admin › Analítica, por la réplica con tolatino_lectura): solo sumas de los cobros por ciudad, negocio, tipo de operación, tipo de
+-- cobro y estado, y si la operación (o el cobro) cae en los últimos p_dias. Ni persona, ni tarjeta, ni referencia de Stripe. Como su dueño: la lectura
+-- no ve los cobros fila a fila (RLS forzada, la política es solo para tolatino_app).
+create or replace function analitica_cobros(p_ciudades text[], p_dias integer)
+returns table (ciudad_op text, ciudad_cobro text, negocio text, tipo_op text, tipo_cobro text, estado text, perdio boolean, no_llegaron boolean, en_envio boolean, en_cobro boolean,
+               cobros integer, monto_cents bigint, devuelto_cents bigint)
+language sql stable security definer set search_path = public, pg_temp as $$
+  select o.city_id, p.city_id, p.business_id, o.kind, p.kind, p.status, coalesce((o.details->>'perdio')::boolean, false), coalesce(o.status_detail in ('nollegaron', 'noid'), false),
+         coalesce(o.sent_at > now() - make_interval(days => p_dias), false), p.created_at > now() - make_interval(days => p_dias),
+         count(*)::int, sum(p.amount_cents)::bigint, sum(p.refunded_cents)::bigint
+    from payments p join operations o on o.id = p.operation_id
+   where (o.sent_at > now() - make_interval(days => p_dias) or p.created_at > now() - make_interval(days => p_dias))
+     and (coalesce(cardinality(p_ciudades), 0) = 0 or o.city_id = any(p_ciudades) or p.city_id = any(p_ciudades))
+   group by 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 $$;
+revoke execute on function analitica_cobros(text[], integer) from public;
+-- La lectura (réplica); y la app, porque sin DATABASE_URL_ANALISIS (sandbox, pruebas) dbAnalisis() es la conexión principal.
+grant execute on function analitica_cobros(text[], integer) to tolatino_lectura, tolatino_app;
 
 revoke execute on function acceso_exigir_pago(bigint, text) from public;
 revoke execute on function refunds_al_banco(bigint), metricas_resumir(date), evt_liq_calc(bigint), evt_liq_retener_nuevo(bigint, text), evt_liq_fallidas(bigint),
