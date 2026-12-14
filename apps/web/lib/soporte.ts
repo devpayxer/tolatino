@@ -1,5 +1,4 @@
 import "server-only";
-import { qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { headers } from "next/headers";
 import { leerRotulo } from "./app-nativa-comun";
 import { tapar } from "./compa/tapar";
@@ -25,9 +24,6 @@ const limpio = (t: unknown, max: number) => String(t ?? "").replace(/[\u0000-\u0
 
 /* Quién mira: la persona y, si es desde el panel, el negocio. */
 export type Quien = { userId: string; negocio?: string | null };
-/* Seguridad · S-02 · support_messages tiene RLS: desde el panel de un negocio declara el negocio (sus casos: VISIBLE ya filtra quién del equipo del
-   negocio los ve); fuera del panel, la persona (sus casos). */
-const quienSop = (q: Quien): Acceso => (q.negocio && NEG.test(q.negocio) ? { negocio: q.negocio } : { usuario: q.userId });
 
 /* Lo que ve: el caso es suyo, o es del negocio del contexto y la persona es su dueña. Sin negocio: solo los suyos sin negocio. */
 const VISIBLE = (u: string, n: string) => `((${n}::text is null and c.business_id is null and c.user_id = ${u})
@@ -83,7 +79,7 @@ const KINDS: Record<string, string[]> = {
 export type OpSop = { num: string; t: Bi; s: string; tema: Tema[] };
 const opLabel = (k: string, num: string, biz: string): Bi => ({ es: `${KIND_L[k]?.es ?? "Operación"} ${num.startsWith("#") || /^\d/.test(num) ? "#" : ""}${num} · ${biz}`, en: `${KIND_L[k]?.en ?? "Operation"} ${/^\d/.test(num) ? "#" : ""}${num} · ${biz}` });
 async function operaciones(userId: string): Promise<OpSop[]> {
-  const L = (await qAcceso<{ num: string; k: string; biz: string; total: number; pagado: boolean; at: string }>({ usuario: userId }, 
+  const L = (await db().query<{ num: string; k: string; biz: string; total: number; pagado: boolean; at: string }>(
     `select o.number as num, o.kind as k, b.name as biz, o.total_cents as total,
             exists (select 1 from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded', 'refunded', 'held')) as pagado,
             ${ISO("coalesce(o.scheduled_at, o.sent_at)")} as at
@@ -106,7 +102,7 @@ function estadoVecino(st: string, asignado: boolean): EstadoVecino {
 }
 export async function misCasos(q: Quien): Promise<CasoFila[]> {
   const n = q.negocio && NEG.test(q.negocio) ? q.negocio : null;
-  const L = (await qAcceso<{ num: string; topic: Tema; status: string; asignado: boolean; titulo: string | null; usender: string | null; ubody: string | null; ufoto: boolean; uat: string | null; ustaff: string | null; umio: boolean; unido: string | null; at: string }>(quienSop(q), 
+  const L = (await db().query<{ num: string; topic: Tema; status: string; asignado: boolean; titulo: string | null; usender: string | null; ubody: string | null; ufoto: boolean; uat: string | null; ustaff: string | null; umio: boolean; unido: string | null; at: string }>(
     `select c.number as num, c.topic, c.status, c.assigned_staff_id is not null as asignado,
             (select left(m.body, 120) from support_messages m where m.case_id = c.id and m.sender = 'user' and not m.internal and m.hidden_at is null order by m.at, m.id limit 1) as titulo,
             u.sender as usender, case when u.hidden_at is null then left(u.body, 120) end as ubody, u.photo_media_id is not null as ufoto, ${ISO("u.at")} as uat, us.first_name as ustaff, coalesce(u.user_id = $1, false) as umio,
@@ -145,7 +141,7 @@ export async function casoVecino(q: Quien, numero: string): Promise<CasoVecino |
        left join businesses b on b.id = c.business_id
       where c.number = $1 and ${VISIBLE("$2", "$3")}`, [numero, q.userId, n])).rows[0];
   if (!c) return null;
-  const M = (await txAcceso(quienSop(q), (t) => t.query<MsjVecino>(HILO_VECINO_SQL, [c.id, q.userId]))).rows;
+  const M = (await db().query<MsjVecino>(HILO_VECINO_SQL, [c.id, q.userId])).rows;
   return {
     num: c.num, tema: c.topic, estado: estadoVecino(c.status, !!c.asignado), status: c.status, titulo: M.find((m) => m.sender === "user" && m.body)?.body?.slice(0, 120) ?? "",
     ref: c.opk && c.opnum && c.opbiz ? opLabel(c.opk, c.opnum, c.opbiz) : null, quienVe: c.asignado, resueltoPor: c.resolved_by, csat: c.csat, puedeReabrir: c.reabrir,
@@ -192,7 +188,7 @@ export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resu
   const disp = o.dispositivo ?? (await dispositivo().catch(() => ({ device: "", version: "web" })));
   let r: ResS & { id?: string } = no("Prueba de nuevo.", "Try again.");
   try {
-    r = await txAcceso(quienSop(q), async (c): Promise<ResS & { id?: string }> => {
+    r = await tx(async (c): Promise<ResS & { id?: string }> => {
       await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`soporte:${q.userId}`]);
       if (clave) {
         const ya = (await c.query<{ number: string }>(`select number from support_cases where user_id = $1 and client_key = $2`, [q.userId, clave])).rows[0];
@@ -271,7 +267,7 @@ export async function escribirCaso(q: Quien, numero: string, texto: string, foto
   if (!crudo && !f) return no("Escribe tu mensaje.", "Write your message.");
   const t = tapar(crudo);
   try {
-    return await txAcceso(quienSop(q), async (c): Promise<ResS> => {
+    return await tx(async (c): Promise<ResS> => {
       const k = await miCaso(c, q, numero);
       if (!k) return no("Ese caso no existe.", "That case does not exist.");
       if (k.status === "merged") return no("Este caso se unió a otro. Escribe ahí.", "This case was merged into another. Write there.");
@@ -296,7 +292,7 @@ export async function escribirCaso(q: Quien, numero: string, texto: string, foto
 }
 /* «Ya se resolvió»: la persona lo cierra. */
 export async function resolverPorVecino(q: Quien, numero: string): Promise<ResS> {
-  return txAcceso(quienSop(q), async (c): Promise<ResS> => {
+  return tx(async (c): Promise<ResS> => {
     const k = await miCaso(c, q, numero);
     if (!k) return no("Ese caso no existe.", "That case does not exist.");
     if (k.status === "resolved" || k.status === "merged") return no("Este caso ya se cerró.", "This case is already closed.");
@@ -307,7 +303,7 @@ export async function resolverPorVecino(q: Quien, numero: string): Promise<ResS>
 }
 /* «¿Se resolvió?» Sí / No (hueco #4). No, dentro de soporte_reabrir_dias: vuelve a la cola (reabierto). Después: abre otro caso enlazado. */
 export async function calificarCaso(q: Quien, numero: string, si: boolean): Promise<ResS & { reabierto?: boolean }> {
-  return txAcceso(quienSop(q), async (c) => {
+  return tx(async (c) => {
     const k = await miCaso(c, q, numero);
     if (!k) return no("Ese caso no existe.", "That case does not exist.");
     const x = (await c.query<{ csat: string | null; reabrir: boolean }>(

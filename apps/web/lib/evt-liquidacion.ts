@@ -3,7 +3,6 @@ import type { PoolClient } from "pg";
 import type { Staff } from "./admin";
 import { cfgSql, valor } from "./config";
 import { db, tx } from "./db";
-import { ponerAcceso, qAcceso } from "./acceso-db";
 import { esSuNegocio, susNegocios } from "./su-persona";
 import { idioma } from "./idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -44,7 +43,7 @@ const MOTIVO_HOLD: Record<string, Bi> = {
 
 /* 1) Cada fecha terminada con cobros de boletos tiene su liquidación (una por fecha; una fecha cancelada, solo con su cancelación hecha). */
 export async function crearLiquidaciones(): Promise<number> {
-  const r = await qAcceso({ sistema: "liquidacion" }, 
+  const r = await db().query(
     `insert into event_settlements (event_date_id)
      select d.id from event_dates d join events e on e.id = d.event_id
       where d.ends_at < now() and d.ends_at > now() - interval '180 days' and not exists (select 1 from event_settlements s where s.event_date_id = d.id)
@@ -68,7 +67,7 @@ export async function liquidar(): Promise<{ pagadas: number; retenidas: number }
   // 2 dic (0266) · «fall»: devoluciones de boletos de la fecha que Stripe dio por fallidas y nadie resolvió (evt_liq_fallidas): el martes espera, retenido
   // con su motivo ('devolucion'), y sale solo al resolverse (devolver otra vez o devuelta por fuera). La base tampoco deja pasar a 'paying' con alguna.
   // Guardián martesMiraFallidas.
-  const L = (await qAcceso<{ id: string; st: string; hk: string | null; eid: string; biz: string; city: string; acc: boolean; modo: boolean; nuevo: boolean; abiertas: number; fall: number; pend: number; held: number; vivos: number }>({ sistema: "evt-liquidacion" },
+  const L = (await db().query<{ id: string; st: string; hk: string | null; eid: string; biz: string; city: string; acc: boolean; modo: boolean; nuevo: boolean; abiertas: number; fall: number; pend: number; held: number; vivos: number }>(
     `select * from (
        select s.id::text, s.id as n, s.pay_on, s.status as st, s.hold_kind as hk, s.event_id::text as eid, s.business_id as biz, s.city_id as city,
               exists (select 1 from stripe_accounts a where a.business_id = s.business_id and a.stripe_account_id is not null and a.payouts_enabled and not a.payouts_paused
@@ -99,7 +98,6 @@ export async function liquidar(): Promise<{ pagadas: number; retenidas: number }
     let ok = false, modo = false;
     try {
       ok = await tx(async (c) => {
-        await ponerAcceso(c, { sistema: "evt-liquidacion" });
         if (s.st === "held") await c.query(`update event_settlements set status = 'pending', hold_kind = null, hold_note = null where id = $1::bigint and status = 'held'`, [s.id]);
         if ((await c.query<{ x: boolean }>(`select exists (select 1 from stripe_accounts a where a.business_id = e.business_id and evt_liq_otro_lado(e.event_date_id, a.stripe_account_id)) as x from event_settlements e where e.id = $1::bigint`, [s.id])).rows[0]?.x) {
           modo = true;
@@ -316,7 +314,7 @@ async function alertaReversionVieja(r: { id: string; amt: number; biz: string; c
 /* 4) Ajustes sin liquidación siguiente: si el organizador debe algo de fechas ya pagadas y en evt_ajuste_dias no tuvo otra liquidación (ni
    tiene fechas por delante con cobros), se revierte de sus transferencias más recientes. */
 export async function revertirDeudas(): Promise<number> {
-  const L = (await qAcceso<{ biz: string }>({ sistema: "liquidacion" }, 
+  const L = (await db().query<{ biz: string }>(
     `select s.business_id as biz from event_settlements s where s.status in ('paid', 'reversed') and s.paid_at < now() - make_interval(days => ${cfgSql("evt_ajuste_dias")})
         and not exists (select 1 from event_settlements z where z.business_id = s.business_id and (z.status in ('pending', 'held', 'paying') or z.paid_at >= now() - make_interval(days => ${cfgSql("evt_ajuste_dias")})))
         and not exists (select 1 from event_dates d join events e on e.id = d.event_id where e.business_id = s.business_id and d.status = 'scheduled' and d.ends_at > now()
@@ -562,7 +560,7 @@ export function liquidacionesCsv(filas: FilaLiqAdm[]): string[][] {
 /* El caso de la cola «Pagos de eventos retenidos» (primer evento grande de un organizador nuevo). */
 export async function casoLiquidacion(id: string) {
   if (!/^\d{1,18}$/.test(id)) return null;
-  const x = (await qAcceso<{ id: string; negocio: string; biz: string; evento: string; eid: string; dia: string; st: string; hk: string | null; bruto: number; neto: number; ordenes: number; devuelto: number; disputas: number; desde: string; eventos: number; verificado: boolean }>({ sistema: "liquidacion" }, 
+  const x = (await db().query<{ id: string; negocio: string; biz: string; evento: string; eid: string; dia: string; st: string; hk: string | null; bruto: number; neto: number; ordenes: number; devuelto: number; disputas: number; desde: string; eventos: number; verificado: boolean }>(
     `select s.id::text, b.name as negocio, b.id as biz, e.title->>'es' as evento, e.id::text as eid, d.local_date::text as dia, s.status as st, s.hold_kind as hk, k.gross as bruto, k.base as neto,
             (select count(*)::int from operations o where o.kind = 'tickets' and o.pay_mode = 'app' and (o.details->>'event_date_id')::bigint = d.id) as ordenes, k.refunded as devuelto,
             (select count(*)::int from disputes z join payments p on p.id = z.payment_id where p.transfer_group = 'evt-' || e.id) as disputas,

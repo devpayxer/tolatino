@@ -1,5 +1,4 @@
 import "server-only";
-import { qAcceso, txAcceso } from "../acceso-db";
 import { auditar, type Staff } from "../admin";
 import { db, tx } from "../db";
 import { ENTORNO } from "../entorno";
@@ -149,13 +148,13 @@ export async function pausaAuto(negocio: string): Promise<{ id: string; motivo: 
       where scope = 'business' and business_id = $1 and lifted_at is null and (use is null or use = 'auto_reply') order by paused_at desc limit 1`, [String(negocio ?? "")])).rows[0] ?? null;
 }
 export async function hiloApagado(hilo: string | number): Promise<boolean> {
-  return !!(await qAcceso({ sistema: "compa-auto" }, `select 1 from chat_threads where id = $1 and compa_off_at is not null`, [Number(hilo) || 0])).rowCount;
+  return !!(await db().query(`select 1 from chat_threads where id = $1 and compa_off_at is not null`, [Number(hilo) || 0])).rowCount;
 }
 export async function apagarEnHilo(s: Staff, hilo: string | number, encender: boolean, motivo: string): Promise<Res> {
   const m = limpiar(motivo);
   if (m.length < 3) return { ok: false, msg: "Escribe el motivo: queda en el historial." };
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  return txAcceso({ equipo: s.id }, async (c): Promise<Res> => {
+  return tx(async (c): Promise<Res> => {
     const t = (await c.query<{ id: string; off: boolean; city: string | null; negocio: string; bid: string }>(
       `select t.id::text, t.compa_off_at is not null as off, t.city_id as city, b.name as negocio, b.id as bid from chat_threads t join businesses b on b.id = t.business_id where t.id = $1 for update of t`, [Number(hilo) || 0])).rows[0];
     if (!t) return { ok: false, msg: "Esa conversación no existe." };

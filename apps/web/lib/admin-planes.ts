@@ -3,7 +3,6 @@ import type { Staff } from "./admin";
 import { db } from "./db";
 import { valor } from "./config";
 import { PRECIO_PRO, PRUEBA_DIAS } from "./plan";
-import { qAcceso } from "@/lib/acceso-db";
 
 /* ADM-PLAN · Planes y suscripciones (Super Admin.dc.html secPlan): MRR, en prueba, cobro fallido, Free al techo; Planes
    (qué incluye cada uno), Suscripciones (estado de cada negocio de tus ciudades) y Comisiones (vigentes y programadas). */
@@ -43,8 +42,7 @@ export type DatosPlanes = Awaited<ReturnType<typeof datosPlanes>>;
 export async function ingresos(s: Staff) {
   const C = "(cardinality($1::text[]) = 0 or b.city_id = any($1::text[]))";
   const [W, P, K] = await Promise.all([
-    // Seguridad · S-02 (0471) · Los cobros los ve el equipo declarado (RLS): por db() suelto la base devolvía cero filas y las comisiones salían en $0.
-    qAcceso<{ ini: string; fee: number; n: number }>({ equipo: s.id },
+    db().query<{ ini: string; fee: number; n: number }>(
       `with s as (select generate_series(date_trunc('week', now() at time zone 'America/New_York') - interval '7 weeks', date_trunc('week', now() at time zone 'America/New_York'), interval '1 week') as ini)
        select to_char(s.ini, 'YYYY-MM-DD') as ini,
               coalesce(sum(p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / nullif(p.amount_cents, 0)), 0)::int as fee, count(p.id)::int as n
@@ -57,7 +55,7 @@ export async function ingresos(s: Staff) {
          from s left join (subscription_events e join businesses b on b.id = e.business_id and ${C})
            on e.kind = 'charged' and date_trunc('week', e.at at time zone 'America/New_York') = s.ini
         group by s.ini order by s.ini`, [s.cities]),
-    qAcceso<{ cat: string; fee: number }>({ equipo: s.id }, 
+    db().query<{ cat: string; fee: number }>(
       `select coalesce(c.name ->> 'es', b.category_id) as cat, sum(p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / nullif(p.amount_cents, 0))::int as fee
          from payments p join businesses b on b.id = p.business_id left join categories c on c.id = b.category_id
         where ${C} and p.status in ('captured', 'partially_refunded') and p.captured_at > now() - interval '90 days'

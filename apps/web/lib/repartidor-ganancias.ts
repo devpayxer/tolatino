@@ -3,7 +3,6 @@ import { db } from "./db";
 import { KIND_REPARTO } from "./reparto-comun";
 import { miSaldo, movimientos, type Movimiento, type Saldo } from "./repartidor-dinero";
 import { terminosDeInvitacion, type Periodo, type Terminos } from "./repartidor-terminos";
-import { qAcceso } from "./acceso-db";
 
 /* 9w-8 · Lo que leen las pantallas de Ganancias y Cuenta de la app del Repartidor. Solo LEE: ni una cifra se calcula en la pantalla ni se escribe nada
    aquí (el dinero se escribe en lib/repartidor-dinero.ts, 9w-2). Cada consulta lleva el user_id de la sesión: nadie ve lo de otra persona.
@@ -36,7 +35,7 @@ const CERO: Resumen = { pago: 0, propinas: 0, total: 0, viajes: 0 };
 
 export async function misGananciasLibro(userId: string): Promise<Ganancias> {
   if (!UUID.test(String(userId))) throw new Error("sin sesión");
-  const H = (await qAcceso<{ z: string; hoy: string; lunes: string; conperfil: boolean }>({ usuario: userId }, 
+  const H = (await db().query<{ z: string; hoy: string; lunes: string; conperfil: boolean }>(
     `select coalesce(c.timezone, 'America/New_York') as z, to_char((now() at time zone coalesce(c.timezone, 'America/New_York'))::date, 'YYYY-MM-DD') as hoy,
             to_char(date_trunc('week', now() at time zone coalesce(c.timezone, 'America/New_York'))::date, 'YYYY-MM-DD') as lunes, p.user_id is not null and (p.indep_status <> 'none' or exists (select 1 from driver_ledger l where l.user_id = p.user_id) or exists (select 1 from driver_stripe_accounts a where a.user_id = p.user_id)) as conperfil
        from (select 1) x left join driver_profiles p on p.user_id = $1::uuid left join cities c on c.id = p.city_id`, [userId])).rows[0]!;
@@ -50,7 +49,7 @@ export async function misGananciasLibro(userId: string): Promise<Ganancias> {
               count(distinct l.leg_id) filter (where l.kind in ('delivery_pay', 'return_pay'))::int as viajes
          from driver_ledger l where l.user_id = $1::uuid and l.kind in ('delivery_pay', 'return_pay', 'cancel_pay', 'tip') and l.created_at >= now() - interval '9 days'
         group by 1`, [userId, H.z]),
-    qAcceso<PagoEnCamino>({ usuario: userId }, 
+    db().query<PagoEnCamino>(
       `select p.id::text, p.amount_cents as monto, p.fee_cents as cargo, p.kind as clase, p.status as estado, a.bank_last4 as banco, ${ISO("p.created_at")} as desde
          from driver_payouts p left join driver_stripe_accounts a on a.user_id = p.user_id where p.user_id = $1::uuid and p.status in ('created', 'in_transit') order by p.created_at desc, p.id desc limit 5`, [userId]),
     db().query<PagoFallido>(
@@ -170,7 +169,7 @@ export async function vistaCobrarAhora(userId: string): Promise<VistaCobro> {
   if (!UUID.test(String(userId))) return { ok: false, razon: "otra", msg: { es: "No se pudo ver. Intenta otra vez.", en: "Could not check. Try again." } };
   const s = await miSaldo(userId);
   if (!s) return { ok: false, razon: "sin_cuenta", msg: TEXTO.sin_cuenta };
-  const f = (await qAcceso<{ razon: string | null; monto: number | null; cargo: number | null; disponible: string; minimo: number | null }>({ usuario: userId }, 
+  const f = (await db().query<{ razon: string | null; monto: number | null; cargo: number | null; disponible: string; minimo: number | null }>(
     `select razon, monto, cargo, disponible::text, minimo from driver_cobro_ahora($1::uuid)`, [userId])).rows[0];
   if (!f) return { ok: false, razon: "otra", msg: { es: "No se pudo ver. Intenta otra vez.", en: "Could not check. Try again." } };
   if (f.razon === "sin_saldo") return { ok: false, razon: "sin_saldo", msg: { es: "No tienes saldo disponible para cobrar ahora.", en: "You have no available balance to cash out now." } };
