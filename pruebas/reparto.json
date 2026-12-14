@@ -279,7 +279,8 @@
    "altfin-noche",
    "ciudad3",
    "fic005",
-   "fic007"
+   "fic007",
+   "seg10"
   ],
   [
    "admin1i",
@@ -358,6 +359,7 @@
    "altfin-visitas",
    "etapa1",
    "fic008",
+   "lla-boton",
    "nov1",
    "sqlalcohol-dinero"
   ],
@@ -799,6 +801,7 @@
   "fic008": 5,
   "fot-purga": 5,
   "lic": 8,
+  "lla-boton": 60,
   "lla-s11": 60,
   "mapa": 9,
   "nov1": 8,
@@ -826,6 +829,7 @@
   "rev1": 14,
   "rsvadmin": 3,
   "rsvpanel": 11,
+  "seg10": 60,
   "sqlalcohol-dinero": 3,
   "sqlsq2-autos": 3,
   "sqlsq2-insc": 4,
