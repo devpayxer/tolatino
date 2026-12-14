@@ -32,6 +32,7 @@ import { alcoholAdmin } from "./fragmentos/alcohol-admin.mjs";
 import { alcoholFinal } from "./fragmentos/alcohol-final.mjs";
 import { pruebasFirmes } from "./fragmentos/pruebas-firmes.mjs";
 import { huecosEnPrivado } from "./fragmentos/huecos-en-privado.mjs";
+import { baseSeCuidaSola } from "./fragmentos/base-se-cuida-sola.mjs";
 import { BORRADOR as BORRADOR_LEGAL, CLAVES as CLAVES_LEGALES } from "../scripts/legal/forma.mjs";
 // 23 nov · Los terceros que reciben datos: la lista cerrada (docs/legal/terceros.json) contra el código y los textos.
 import { revisarTerceros } from "../scripts/legal/terceros.mjs";
@@ -3270,6 +3271,12 @@ const guardianes = {
      pruebas/alreves/alrevesHuecosEnPrivado.cjs. */
   huecosEnPrivado() {
     huecosEnPrivado({ readFileSync, existsSync, falla });
+  },
+  /* 14 dic · Seguridad · S-09, S-20 y S-04: la base se cuida sola (una línea con alcohol conserva su clase y sus ml; las lecturas definer de los papeles
+     exigen quién pide y el despacho declara; la semilla de pruebas solo corre contra una base de pruebas). La lógica vive en
+     guardianes/fragmentos/base-se-cuida-sola.mjs. Al revés: pruebas/alreves/alrevesBaseSeCuidaSola.cjs. */
+  baseSeCuidaSola() {
+    baseSeCuidaSola({ readFileSync, readdirSync, existsSync, falla });
   },
   alcoholEdadId() {
     const G = "alcoholEdadId", MD = "packages/db/migrations", M = `${MD}/0440_alcohol_edad_id.sql`, E = "apps/web/lib/alcohol-edad.ts", I = "apps/web/lib/alcohol-id.ts";
