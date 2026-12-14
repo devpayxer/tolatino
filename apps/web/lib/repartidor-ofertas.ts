@@ -2,7 +2,6 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { valor } from "./config";
-import { qAcceso, ponerAcceso } from "./acceso-db";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { detPanel, KIND_REPARTO, listoParaRepartoSql, NUM_REPARTO } from "./reparto-comun";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
@@ -339,13 +338,11 @@ export async function llegadasDeCorrida(ll: Llegadas, origenes: { lat: number; l
 
 /* Una ronda: la fase que toca, sus candidatos (la base), el orden (aquí) y la oferta (la base la crea si cada uno sigue siendo candidato). Devuelve la
    oferta y a quién avisar, o la fase si no hay a quién ofrecer ('espera', 'agotada'). `ll`: la llegada de la corrida (el barrido la comparte entre rondas). */
-const DESPACHO = { sistema: "despacho" } as const;
 export async function ronda(legId: string, ll: Llegadas = nuevasLlegadas()): Promise<{ oferta: string; avisos: AvisoRep[] } | { fase: string | null }> {
   if (!ID.test(String(legId))) return { fase: null };
-  // Seguridad · S-20 (0449): el despacho lee los papeles de cada candidato; lo declara como el sistema (ronda la llama el barrido y el pedido nuevo).
-  const fase = (await qAcceso<{ f: string | null }>(DESPACHO, `select despacho_fase($1::bigint) as f`, [legId])).rows[0]?.f ?? null;
+  const fase = (await db().query<{ f: string | null }>(`select despacho_fase($1::bigint) as f`, [legId])).rows[0]?.f ?? null;
   if (!fase || fase === "espera" || fase === "agotada") return { fase };
-  const C = (await qAcceso<Candidato & { plat: number; plng: number }>(DESPACHO,
+  const C = (await db().query<Candidato & { plat: number; plng: number }>(
     `select c.driver_id::text as driver, c.user_id::text as uid, c.kind, c.metros, ${ISO8("c.ultima_oferta")} as ultima, c.primero, null::int as eta,
             st_y(l.pickup::geometry) as plat, st_x(l.pickup::geometry) as plng
        from despacho_candidatos($1::bigint, $2) c join delivery_legs l on l.id = $1::bigint`, [legId, fase])).rows;
@@ -361,7 +358,7 @@ export async function ronda(legId: string, ll: Llegadas = nuevasLlegadas()): Pro
     const orden = ordenarCandidatos(C);
     elegidos = fase === "uno" ? orden.slice(0, 1) : orden.slice(0, await valor("despacho_ronda_n"));
   }
-  const r = await atrapa(async () => ({ ok: true as const, id: (await qAcceso<{ id: string }>(DESPACHO,
+  const r = await atrapa(async () => ({ ok: true as const, id: (await db().query<{ id: string }>(
     `select despacho_ofrecer($1::bigint, $2, $3::bigint[], $4::int[])::text as id`, [legId, fase, elegidos.map((x) => x.driver), elegidos.map((x) => x.eta)])).rows[0]!.id }));
   if (!r.ok) return { fase };   // otro proceso ofreció a la vez, o alguien dejó de ser candidato: la próxima vuelta del barrido lo reintenta
   return { oferta: r.id, avisos: await avisosDeOferta(r.id) };
@@ -428,7 +425,7 @@ export async function misOfertasTramo(userId: string): Promise<OfertaTramo[]> {
 export async function aceptarTramo(userId: string, ofertaId: string, o: { encolado?: boolean } = {}): Promise<Bien<{ tramo: string }>> {
   if (o.encolado) return nd("Para aceptar un pedido necesitas conexión.", "You need a connection to accept an order.");
   if (!UUIDT.test(String(userId)) || !ID.test(String(ofertaId))) return nd("Esa oferta no existe.", "That offer does not exist.");
-  return atrapa(() => unaVezMasSiSeTraba(async () => ({ ok: true as const, tramo: (await qAcceso<{ t: string }>({ usuario: userId }, `select despacho_aceptar($1::bigint, $2::uuid)::text as t`, [ofertaId, userId])).rows[0]!.t })));
+  return atrapa(() => unaVezMasSiSeTraba(async () => ({ ok: true as const, tramo: (await db().query<{ t: string }>(`select despacho_aceptar($1::bigint, $2::uuid)::text as t`, [ofertaId, userId])).rows[0]!.t })));
 }
 /* «Rechazar»: anotado con su motivo; ese tramo no se le vuelve a ofrecer. NO sanciona ni baja en la fila. Si todos la rechazaron, sigue la ronda. */
 export async function rechazarTramo(userId: string, ofertaId: string, motivo: string): Promise<Bien> {
@@ -492,11 +489,7 @@ export async function reasignarTramo(quien: { userId: string; negocio?: string |
       if (await esSuPersona(c, quien.userId, l.pide, l.repartidor, l.destino)) return nd("En ese viaje está tu cuenta (lo pidió, lo lleva o se lo darías): lo decide otra persona del equipo.", "Your account is part of that trip (it requested it, delivers it or would get it): another team member decides it.");
       if (await esSuNegocio(c, quien.userId, l.negocio)) return nd("Ese viaje es de un negocio tuyo: lo decide otra persona del equipo.", "That trip belongs to a business of yours: another team member decides it.");
     }
-    // Seguridad · S-18 · Quien lo llevaba queda en el evento (detail.quitado, leído bajo el candado): en las rondas siguientes cuenta como si lo hubiera soltado
-    // (despacho_lo_dejo, 0450). Guardián quitadoComoSoltado.
-    if (["accepted", "at_pickup"].includes(estado)) await c.query(`select (tramo_mover($1::bigint, 'searching', $2::uuid, $3, null, $4,
-        (select jsonb_build_object('quitado', d.user_id) from delivery_legs x join delivery_drivers d on d.id = x.driver_id where x.id = $1::bigint))).id`, [legId, quien.userId, papel, nota]);
-    if (a) await ponerAcceso(c, DESPACHO);   // Seguridad · S-20 (0449): ofrecer revisa los papeles de esa persona
+    if (["accepted", "at_pickup"].includes(estado)) await c.query(`select (tramo_mover($1::bigint, 'searching', $2::uuid, $3, null, $4)).id`, [legId, quien.userId, papel, nota]);
     const oferta = a ? (await c.query<{ id: string }>(`select despacho_ofrecer($1::bigint, 'directa', array[$2::bigint], null, $3::uuid, $4, $5)::text as id`, [legId, a, quien.userId, papel, nota])).rows[0]!.id : null;
     if (quien.staff) await auditar(c, { actor: quien.userId, action: "reparto.reasignar", targetKind: "delivery_leg", targetId: legId, city: l.ciudad, before: { repartidor: l.drv, paso: PASO_ES[estado] ?? "—" }, after: { a }, reason: nota });
     return { ok: true as const, oferta };

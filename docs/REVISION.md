@@ -165,8 +165,6 @@ El código está construido y probado contra simuladores. Lo que falta para abri
   apertura espera a todo 9w. Mientras tanto (lo más seguro y reversible): 9w se sigue construyendo con su interruptor apagado y no frena la apertura.
 0. **Seguridad · S-12 (30 nov, tu pregunta).** DECISIÓN TOMADA: el detalle y qué mirar están en el documento privado del fundador (el repositorio es
    público; CE, 14 dic).
-0a. **Seguridad · S-02 y S-14 (14 dic).** DECISIONES TOMADAS (lo más seguro y reversible): el detalle y qué mirar están en el documento privado del
-   fundador (el repositorio es público; CE, 14 dic).
 0b. **Bloque 9w (repartidor independiente, Envíos y Mandao), 3 dic.** Tus respuestas están en DECISIONES AZ y BA. Estas cuatro las tomé con la
    recomendación del plan (`docs/diseno/plan/repartidor-envios-mandao.md`, «Dudas»), reversibles: (a) la verificación de antecedentes la paga
    To'Latino al final del alta; en la apertura solo carro o moto; sin número fiscal se puede ser fijo pero no independiente; (b) Apple Pay sigue

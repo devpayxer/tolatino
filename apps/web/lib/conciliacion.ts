@@ -3,7 +3,6 @@ import type { Staff } from "./admin";
 import { db, tx, type AlGuardar } from "./db";
 import { aSuNombre, esSuNegocio, susNegocios } from "./su-persona";
 import { pasarela, type LadoStripe } from "./pagos/pasarela";
-import { qAcceso } from "./acceso-db";
 
 /* 9k · El guardián del dinero (HERRAMIENTAS #20; fase9-apertura.md §4 9k): la conciliación diaria Stripe ↔ libro propio.
    Cada día (UTC) se compara, objeto por objeto, lo que dice Stripe (en el sandbox, el simulador) con el libro: PaymentIntents ↔ payments (y los cobros de
@@ -214,7 +213,7 @@ export async function conciliarDia(dia: string, quien: { por: "barrido" } | { po
     // 9w-2 · Y las cuentas de los repartidores independientes (sus payouts los manda To'Latino).
     // 9 dic (modo por cuenta) · Las de los lados que corren (fuera de producción con clave, las dos: delDia pregunta a cada lado por las suyas).
     const L2 = pasarela.lados(), sims = L2 === "simulador" || L2 === "ambos", reales = L2 === "stripe" || L2 === "ambos";
-    const cuentas = (await qAcceso<{ a: string }>(quien.por === "equipo" ? { equipo: quien.staffId } : { sistema: "conciliacion" }, `select a from (select stripe_account_id as a, simulated as s from stripe_accounts where payouts_enabled
+    const cuentas = (await db().query<{ a: string }>(`select a from (select stripe_account_id as a, simulated as s from stripe_accounts where payouts_enabled
                                                         union select stripe_account_id, simulated from driver_stripe_accounts where payouts_enabled) x
                                                       where (x.s and $1::boolean) or (not x.s and $2::boolean) order by a limit 20000`, [sims, reales])).rows.map((x) => x.a);
     const st = await pasarela.delDia(new Date(ini.getTime() - DIA), new Date(fin.getTime() + DIA), cuentas);

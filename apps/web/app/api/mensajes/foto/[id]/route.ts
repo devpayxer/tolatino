@@ -90,7 +90,7 @@ async function fotoDeVecinos(req: Request, id: string) {
       // La foto en «medios» (el modelo la marcó o no respondió) o la conversación reportada con su reporte abierto.
       const med = (await db().query<{ city: string | null }>(
         `select q.city_id as city from queue_items q where q.status = 'open' and q.queue = 'medios' and q.subject_kind = 'media' and q.subject_id = $1 limit 1`, [id])).rows[0];
-      const rep = med && colas.includes("medios") && enCiudad(med.city) ? null : await dmFotoConReporte(s.id, id);
+      const rep = med && colas.includes("medios") && enCiudad(med.city) ? null : await dmFotoConReporte(id);
       const caso = med && colas.includes("medios") && enCiudad(med.city) ? { por: "foto en revisión", city: med.city, msg: null as string | null }
         : rep && colas.includes("chat") && enCiudad(rep.city) ? { por: "conversación reportada", city: rep.city, msg: rep.msg } : null;
       if (caso) {

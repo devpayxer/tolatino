@@ -2,7 +2,6 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { cfgSql } from "./config";
 import { db } from "./db";
-import { qAcceso } from "./acceso-db";
 import { enComunidad, sinBloqueos } from "./comunidad";
 import { FUENTE_TR_DM } from "./mensajes-vecinos";
 import { MOTOR, SinTraductor, traducirTexto } from "./traductor";
@@ -23,7 +22,7 @@ export const huella = (t: string) => createHash("sha256").update(t, "utf8").dige
 const TOPE = cfgSql("com_traduccion_hora"); // 5i · valor de Configuración (lib/config.ts)
 
 /* El texto y su idioma, si quien pide lo puede ver. $1 = la persona (o null), $2 = el id. */
-const FUENTE: Record<Exclude<KindTr, "dm_message">, string> = {
+const FUENTE: Record<KindTr, string> = {
   com_post: `select p.body as texto, p.lang from com_posts p
      where p.id = $2::bigint and p.publish_at <= now() and (p.status = 'visible' or (p.status = 'hidden' and p.author_user_id = $1::uuid))
        and ${sinBloqueos("p.author_user_id", "$1::uuid")}
@@ -48,10 +47,10 @@ const FUENTE: Record<Exclude<KindTr, "dm_message">, string> = {
        and (t.user_id = $1::uuid or exists (select 1 from business_members bm join businesses b on b.id = bm.business_id and b.status <> 'merged'
          where bm.business_id = t.business_id and bm.user_id = $1::uuid and bm.status = 'active' and bm.panel_off_at is null
            and (bm.kind = 'owner' or 'all' = any(bm.panel_access) or 'msg' = any(bm.panel_access))))`,
+  /* 9t (19 nov) · Un mensaje entre vecinos (Comunidad › Mensajes): solo para una de las dos personas, la conversación abierta y sin bloqueo, el mensaje
+     visible y con su idioma guardado. La consulta vive en lib/mensajes-vecinos.ts (solo ese archivo y admin-dm.ts leen esos mensajes). */
+  dm_message: FUENTE_TR_DM,
 };
-/* 9t (19 nov) · Un mensaje entre vecinos (Comunidad › Mensajes): solo para una de las dos personas, la conversación abierta y sin bloqueo, el mensaje
-   visible y con su idioma guardado. La consulta vive en lib/mensajes-vecinos.ts (solo ese archivo y admin-dm.ts leen esos mensajes).
-   Seguridad · S-02 · dm_messages tiene RLS: se lee declarando a quien pide (qAcceso), nunca por db() suelto. */
 // 9t · Mensajes entre vecinos es de la Comunidad: pide cuenta y haber entrado a la Comunidad (como las publicaciones).
 const DE_LA_COMUNIDAD = (k: KindTr) => k === "com_post" || k === "com_comment" || k === "dm_message";
 const CON_CUENTA = (k: KindTr) => DE_LA_COMUNIDAD(k) || k === "chat_message"; // 9t · Mensajes también pide cuenta (y ser una de las partes: FUENTE)
@@ -65,8 +64,7 @@ export async function traducir(kind: unknown, id: unknown, q: Quien, dst: LangTr
   const lim = (await db().query<{ ok: boolean; tope: number }>(`select trad_usar($1, ${TOPE}) as ok, ${TOPE} as tope`, [who])).rows[0]!;
   if (!lim.ok) return no("limite", { es: `Llegaste a ${lim.tope} traducciones en esta hora. Vuelve en un rato.`, en: `You reached ${lim.tope} translations this hour. Come back in a while.` });
 
-  const f = (kind === "dm_message" ? await qAcceso<{ texto: string | null; lang: string }>({ usuario: String(q.userId) }, FUENTE_TR_DM, [q.userId, id])
-    : await db().query<{ texto: string | null; lang: string }>(FUENTE[kind], [q.userId, id])).rows[0];
+  const f = (await db().query<{ texto: string | null; lang: string }>(FUENTE[kind], [q.userId, id])).rows[0];
   const texto = f?.texto?.trim() ?? "";
   if (!f || !texto) return no("no_esta", NO_ESTA);
   const de: LangTr = f.lang === "en" ? "en" : "es";
