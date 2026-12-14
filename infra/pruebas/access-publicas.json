@@ -1,0 +1,19 @@
+{
+  "_": "Seguridad · S-12 / S-13 · Las rutas del sandbox (https://pruebas.tolatino.com) que Cloudflare Access deja pasar sin inicio de sesión: webhooks, salud, la tubería de las tiendas y la vigilancia del CI (/api/vigia/*, por token OIDC de GitHub). Todo lo demás pide inicio de sesión. Un flujo de .github/workflows solo llama al sandbox por estas rutas (guardián vigiaPorOidc). Un «*» final abarca lo que cuelga de esa ruta.",
+  "publicas": [
+    "/api/stripe/webhook",
+    "/api/doordash/webhook",
+    "/api/repartidor/antecedentes/webhook",
+    "/api/llamada/telnyx",
+    "/api/compa/entrada/*",
+    "/api/correo/entrada",
+    "/api/correo/baja",
+    "/api/pases/v1/*",
+    "/api/tiendas/oidc",
+    "/api/tiendas/build",
+    "/api/tiendas/archivo",
+    "/api/salud",
+    "/.well-known/*",
+    "/api/vigia/*"
+  ]
+}

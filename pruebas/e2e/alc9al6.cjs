@@ -21,6 +21,7 @@
 //   8. planCierre (Drive, 9al-12): devuelveLineas devuelve el alcohol al cliente con cargo a la parte del negocio, antes del recobro.
 // Precondiciones propias (corre dos veces seguidas): su negocio, su gente y sus pedidos (sufijo al azar). No está en el reparto del CI (lo registra 9al-9).
 const ENT = require('../lib/entorno.cjs');
+const { declarar } = require('../lib/acceso-firmado.cjs'); // Seguridad · S-03: quién pide, firmado como lo firma la app
 const { cargar } = require('../lib/ts-servidor.cjs');
 const crypto = require('crypto');
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
@@ -42,7 +43,7 @@ const q = async (s, v = []) => (await db.query(s, v)).rows;
 const q1 = async (s, v = []) => (await q(s, v))[0];
 const err = async (s, v = []) => { try { await db.query(s, v); return null; } catch (e) { return String(e.message); } };
 const enApp = async (f) => { const c = await dbApp.connect(); try { await c.query('begin'); const r = await f(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback').catch(() => {}); throw e; } finally { c.release(); } };
-const errApp = async (acc, s, v = []) => { try { await enApp(async (c) => { await c.query(`select set_config('tolatino.acceso', $1, true)`, [acc]); await c.query(s, v); }); return null; } catch (e) { return String(e.message); } };
+const errApp = async (acc, s, v = []) => { try { await enApp(async (c) => { await declarar(c, acc); await c.query(s, v); }); return null; } catch (e) { return String(e.message); } };
 // Pasa el tiempo (como el dueño, sin disparadores: la revisión y la constancia son de solo inserción / solo cambian de estado).
 const atrasar = async (s, v = []) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(s, v); await c.query('commit'); } finally { c.release(); } };
 

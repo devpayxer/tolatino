@@ -11,6 +11,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
 import { avisarCierreDisputa, avisarDisputa, candadoDeDisputa, cerrarDisputaEn, efectosCierreEn, registrarDisputaEn } from "@/lib/disputas";
+import { ponerAcceso } from "@/lib/acceso-db";
 
 /* Los eventos de Stripe (webhook: app/api/stripe/webhook/route.ts, que solo verifica la firma y llama aquí). Cada evento se guarda una vez y se aplica al
    libro propio: la cuenta del negocio, cobros cancelados o capturados fuera de la app, devoluciones (también la que Stripe da por fallida después:
@@ -280,6 +281,8 @@ export async function aplicar(ev: Ev) {
    3 dic (n1) · aplicado = escribió su fila (o, el cierre de una disputa, ya estaba en ese estado: el reintento que vuelve a pedir su aviso). */
 type Estado = { aplicado: boolean; motivo?: string; despues: (() => Promise<void>) | null };
 export async function aplicarEstado(c: PoolClient, ev: Ev): Promise<Estado> {
+  // Seguridad · S-02 · El webhook ya verificado (firma de Stripe) escribe las cuentas de cobro y de pagos (RLS): lo declara el sistema.
+  await ponerAcceso(c, { sistema: "stripe" });
   const o = ev.data.object;
   switch (ev.type) {
     case "account.updated": {
