@@ -40,7 +40,7 @@ Verificación: grep de «- [ ]» en LAUNCH = 439; filas de datos en triaje.tsv =
 - 9w-9: 1 (BLOQUEA 0, TERCERO 0, DESPUES 1, DESCARTAR 0)
 
 ## Lista completa de BLOQUEA por tema
-- [Dinero/seguridad] L5900 (9W) Llamada oculta, antes de encender Telnyx real (revisión 2 de 9w-6, 4 dic; detalle en el in — Llamada oculta antes de Telnyx real: presupuesto de avisos, lista blanca EE. UU. y costos
+- [Dinero/seguridad] L5900 (9W) Seguridad · S-11 — en el documento privado del fundador (el repositorio es público; CE, 14 dic)
 - [Permisos] L41 (base) Código de arranque del primer Admin: — Admin de arranque: huella del sandbox debe cambiarse por una nueva en producción (permisos)
 - [Permisos/privacidad] L3106 (base) Una foto borrada sigue en el borde de Cloudflare: — Foto borrada de una cuenta sigue en caché de Cloudflare hasta un año (privacidad)
 - [Permisos/privacidad] L3161 (base) La foto oculta por reportes sigue en el borde de Cloudflare: — Foto ocultada por reportes sigue servida por Cloudflare hasta un año
