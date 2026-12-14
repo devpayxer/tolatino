@@ -20877,7 +20877,7 @@ const guardianes = {
     const G = "fotoAprobadaAvisa", A = "apps/web/app/admin/acciones-confianza.ts", M = "apps/web/lib/mensajes.ts", V = "apps/web/lib/mensajes-vecinos.ts";
     const a = cuerpoFn(sinComent(A), "decidirFotoCom") ?? "";
     if (!/aprobada: accion === "mantener" && f\.status === "review"/.test(a)) falla(G, A, 0, "solo se avisa de lo que estaba en revisión y se aprueba (aprobada: mantener y status review)");
-    if (!/if \(r\.aprobada && r\.owner === "chat"\) await \(await import\("@\/lib\/mensajes"\)\)\.avisarFotoAprobada\(r\.tid\)/.test(a)) falla(G, A, 0, "decidirFotoCom no avisa al aprobar la foto de Mensajes (avisarFotoAprobada)");
+    if (!/if \(r\.aprobada && r\.owner === "chat"\) await \(await import\("@\/lib\/mensajes"\)\)\.avisarFotoAprobada\(r\.tid, s\.id\)/.test(a)) falla(G, A, 0, "decidirFotoCom no avisa al aprobar la foto de Mensajes (avisarFotoAprobada)");
     if (!/if \(r\.aprobada && r\.owner === "dm"\) await \(await import\("@\/lib\/mensajes-vecinos"\)\)\.avisarFotoDmAprobada\(r\.tid\)/.test(a)) falla(G, A, 0, "decidirFotoCom no avisa al aprobar la foto entre vecinos (avisarFotoDmAprobada)");
     const m = cuerpoFn(sinComent(M), "avisarFotoAprobada") ?? "";
     if (!m) falla(G, M, 0, "falta avisarFotoAprobada");
@@ -37362,10 +37362,19 @@ const guardianes = {
       // Soporte: la persona de su caso o el negocio del caso abierto desde su panel, nunca la nota interna. El Compa: solo la dueña de la conversación.
       chat_hilo: new RegExp(`^${VT} or coalesce\\(user_id = ${US}, false\\) or coalesce\\(business_id = ${NE}, false\\)\\)$`),
       chat_mensaje: new RegExp(`^${VT} or exists \\(select 1 from chat_threads t where t\\.id = chat_messages\\.thread_id and \\(coalesce\\(t\\.user_id = ${US}, false\\) or coalesce\\(t\\.business_id = ${NE}, false\\)\\)\\)\\)$`),
-      reparto_mensaje: new RegExp(`^${VT} or exists \\(select 1 from operations o where o\\.id = delivery_messages\\.operation_id and \\(coalesce\\(o\\.user_id = ${US}, false\\) or coalesce\\(o\\.business_id = ${NE}, false\\) or exists \\(select 1 from delivery_drivers d where d\\.id = o\\.driver_id and coalesce\\(d\\.user_id = ${US}, false\\)\\)\\)\\)\\)$`),
+      reparto_mensaje: new RegExp(`^${VT} or exists \\(select 1 from operations o where o\\.id = delivery_messages\\.operation_id and \\(coalesce\\(o\\.user_id = ${US}, false\\) or coalesce\\(o\\.business_id = ${NE}, false\\) or exists \\(select 1 from delivery_drivers d where d\\.id = o\\.driver_id and d\\.status = 'active' and coalesce\\(d\\.user_id = ${US}, false\\)\\)\\)\\)\\)$`),
       soporte_mensaje: new RegExp(`^${VT} or \\(not internal and exists \\(select 1 from support_cases c where c\\.id = support_messages\\.case_id and \\(coalesce\\(c\\.user_id = ${US}, false\\) or coalesce\\(c\\.business_id = ${NE}, false\\)\\)\\)\\)\\)$`),
       compa_mensaje: new RegExp(`^${VT} or exists \\(select 1 from compa_conversations c where c\\.id = compa_messages\\.conversation_id and coalesce\\(c\\.user_id = ${US}, false\\)\\)\\)$`) };
-    const CHK = { conversacion_mensaje: new RegExp(`^${VT} or \\(coalesce\\(sender_user_id = ${US}, false\\) and exists \\(select 1 from dm_threads t where t\\.id = dm_messages\\.thread_id and coalesce\\(${US} in \\(t\\.a_user_id, t\\.b_user_id\\), false\\)\\)\\)\\)$`) };
+    // Seguridad · S-02 (revisión de 0470, M2) · los cuatro mensajes con autor escriben con la forma EXACTA de 0470 (más estrecha que la que leen): la
+    // persona a su nombre (o la voz que su envío dispara, sin persona), el negocio como negocio, el cliente como 'client' y el repartidor activo con su
+    // driver_id; cualquier otra (la de antes, igual a using) cae.
+    const exacta = (x) => new RegExp(`^${x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
+    const CHK = { conversacion_mensaje: new RegExp(`^${VT} or \\(coalesce\\(sender_user_id = ${US}, false\\) and exists \\(select 1 from dm_threads t where t\\.id = dm_messages\\.thread_id and coalesce\\(${US} in \\(t\\.a_user_id, t\\.b_user_id\\), false\\)\\)\\)\\)$`),
+      chat_mensaje: exacta("((select acceso_ve_todo()) or exists (select 1 from chat_threads t where t.id = chat_messages.thread_id and (coalesce(t.user_id = (select acceso_usuario()) and (chat_messages.sender = 'user' and chat_messages.sender_user_id = (select acceso_usuario()) or chat_messages.sender = 'auto' and not chat_messages.compa and chat_messages.sender_user_id is null), false) or coalesce(t.business_id = (select acceso_negocio()) and chat_messages.sender in ('business', 'system'), false))))"),
+      reparto_mensaje: exacta("((select acceso_ve_todo()) or exists (select 1 from operations o where o.id = delivery_messages.operation_id and delivery_messages.driver_id = o.driver_id and (coalesce(o.user_id = (select acceso_usuario()) and delivery_messages.sender = 'client', false) or delivery_messages.sender = 'driver' and exists (select 1 from delivery_drivers d where d.id = delivery_messages.driver_id and d.status = 'active' and coalesce(d.user_id = (select acceso_usuario()), false)))))"),
+      soporte_mensaje: exacta("((select acceso_ve_todo()) or (not internal and staff_id is null and exists (select 1 from support_cases c where c.id = support_messages.case_id and (coalesce(c.user_id = (select acceso_usuario()) and (support_messages.sender = 'user' and support_messages.user_id = (select acceso_usuario()) or support_messages.sender = 'system' and support_messages.user_id is null), false) or coalesce(c.business_id = (select acceso_negocio()) and (support_messages.sender = 'user' and exists (select 1 from business_members bm where bm.business_id = c.business_id and bm.user_id = support_messages.user_id and bm.status = 'active') or support_messages.sender = 'system' and support_messages.user_id is null), false)))))"),
+      compa_mensaje: exacta("((select acceso_ve_todo()) or exists (select 1 from compa_conversations c where c.id = compa_messages.conversation_id and coalesce(c.user_id = (select acceso_usuario()), false)) and (coalesce(compa_messages.sender = 'user' and compa_messages.user_id = (select acceso_usuario()), false) or compa_messages.sender in ('compa', 'system') and compa_messages.user_id is null))"),
+    };
     // Seguridad · S-03 (0469) · Ninguna política vigente (la última de cada tabla, de cualquier migración) llama a una acceso_*() fuera de «(select …)»:
     // sin el select, la verificación de la firma correría una vez por fila.
     { const vig = new Map();
@@ -37606,7 +37615,9 @@ const guardianes = {
     // (6) Toda consulta del código a una activa declara quién pide.
     const tablaSql = new RegExp(`\\b(from|join|into|update|exists \\(select 1 from)\\s+(${activas.join("|")}|driver_documents_now)\\b`);
     const ACC = /\b(ponerAcceso|txAcceso)\(/;
-    const bloques = (t) => { const ix = [...t.matchAll(/^(?:export )?(?:async )?function (\w+)|^(?:export )?const (\w+) = (?:async )?(?:\(|function)|^(?:export )?const (\w+) = [`'"]/gm)].map((m) => ({ k: m.index, n: m[1] ?? m[2] ?? m[3], sql: !!m[3] })); return ix.map((b, i) => ({ ...b, t: t.slice(b.k, i + 1 < ix.length ? ix[i + 1].k : t.length) })); };
+    // Seguridad · S-02 (revisión de 0470, M1) · también «export default (async) function Page» y lo que va antes del primer bloque (el módulo): sin esto,
+    // una página .tsx de apps/web/app sin funciones de primer nivel no tenía bloques y su db() suelto a chat_threads no se veía.
+    const bloques = (t) => { const ix = [...t.matchAll(/^(?:export )?(?:default )?(?:async )?function(?: (\w+))?\b|^(?:export )?const (\w+) = (?:async )?(?:\(|function)|^(?:export )?const (\w+) = [`'"]/gm)].map((m) => ({ k: m.index, n: m[1] ?? m[2] ?? m[3] ?? "default", sql: !!m[3] })); if (!ix.length || ix[0].k > 0) ix.unshift({ k: 0, n: "__modulo__", sql: false }); return ix.map((b, i) => ({ ...b, t: t.slice(b.k, i + 1 < ix.length ? ix[i + 1].k : t.length) })); };
     const deQuienLlama = new Map();
     const COD = codigo.filter((f) => /^apps\/web\/.*\.tsx?$/.test(f) && f !== AC);
     for (const f of COD) {

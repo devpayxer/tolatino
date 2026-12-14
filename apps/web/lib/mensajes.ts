@@ -366,8 +366,9 @@ export async function reportarChat(userId: string, threadId: string, lado: "user
 /* 9t · La foto que el equipo aprueba (estaba en revisión, cola «medios»): la otra parte recibe el aviso de siempre (biz_msg al equipo que lleva
    Mensajes, msg_user al cliente) con «Foto · Photo», una vez (la decisión cierra el caso). Con la conversación bloqueada, nada. Fuera de la
    transacción de la decisión (como todo aviso). LAUNCH «Mensajes · lo que quedó de 9t» (4). */
-export async function avisarFotoAprobada(media: string): Promise<void> {
-  const x = (await qAcceso<{ tid: string; de: string; user: string; biz: string; negocio: string; cliente: string | null; bloqueado: boolean }>({ sistema: "fotos" }, 
+export async function avisarFotoAprobada(media: string, staffId: string): Promise<void> {
+  // Seguridad · S-02 (revisión de 0470, B1) · lo lee la persona del equipo que decidió (equipo), no el sistema.
+  const x = (await qAcceso<{ tid: string; de: string; user: string; biz: string; negocio: string; cliente: string | null; bloqueado: boolean }>({ equipo: staffId }, 
     `select t.id::text as tid, m.sender as de, t.user_id::text as user, t.business_id as biz, b.name as negocio, t.blocked_at is not null as bloqueado,
             nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as cliente
        from chat_messages m join chat_threads t on t.id = m.thread_id join businesses b on b.id = t.business_id join users u on u.id = t.user_id

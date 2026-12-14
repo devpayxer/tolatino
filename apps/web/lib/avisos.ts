@@ -23,7 +23,7 @@ const porIdioma = (v: Vars, es: boolean): Vars => Object.fromEntries(Object.entr
    «en modo pruebas» (el simulador lleva el recorrido en sms_outbox). */
 const BASE_URL = () => (process.env.TOLATINO_URL || "https://pruebas.tolatino.com").replace(/\/$/, "");
 const DE_SMS: Record<string, string> = { entregado: "entregado", enviado: "enviado", reintento: "enviado", pendiente: "enviado", fallo: "fallo", vencido: "fallo", sin_proveedor: "sin_proveedor", sin_promo: "sin_promo" };
-async function salirSms(tabla: "notifications" | "phone_messages", id: string, tel: string, body: string, tpl: string, ciudad: string | null, pruebas: boolean, href?: string | null): Promise<void> {
+async function salirSms(tabla: "notifications" | "phone_messages", id: string, tel: string, body: string, tpl: string, ciudad: string | null, pruebas: boolean, href?: string | null, fin?: { st?: string }): Promise<void> {
   const texto = `To'Latino: ${body}${href && /^\/[A-Za-z0-9/_?=&.%-]*$/.test(href) ? ` ${BASE_URL()}${href}` : ""}`;
   const r = await enviarSms({ tel, texto, tpl, origen: { kind: tabla === "notifications" ? "aviso" : "telefono", id }, ciudad });
   // 25 nov (revisión de 90170a1) · Anotar el SMS en su aviso se intenta DOS veces: si falla, el aviso quedaría «pendiente» sin su sms_id (lib/sms solo lo
@@ -38,6 +38,7 @@ async function salirSms(tabla: "notifications" | "phone_messages", id: string, t
       : db().query(`update notifications set sms_id = $2::bigint where id = $1::bigint`, [id, sms]))
     : (pm ? qAcceso({ sistema: "avisos" }, `update phone_messages set sms_id = $2::bigint, sms_status = $3, sms_at = now() where id = $1::bigint`, [id, sms, est])
       : db().query(`update notifications set sms_id = $2::bigint, sms_status = $3, sms_at = now() where id = $1::bigint`, [id, sms, est]));
+  if (fin) fin.st = pruebas && !sinPromo ? "pruebas" : est;   // el estado que queda anotado (avisarTelefono lo devuelve)
   await anotar().catch(() => anotar());
 }
 
@@ -133,22 +134,26 @@ export async function smsRespaldo(nid: string): Promise<string | null> {
 /* 6d · Un aviso a un TELÉFONO (el boleto que te mandan o una cortesía): si el número ya tiene cuenta, es un aviso normal (bandeja + SMS
    según la plantilla y sus horas de silencio); si todavía no tiene cuenta, solo el SMS, guardado en phone_messages con el teléfono
    cifrado y su huella (nunca en claro). El silencio es el de la ciudad del evento. Nunca rompe la acción que lo dispara. */
-export async function avisarTelefono(tel: string, tpl: string, v: Vars, o: { href?: string; ref?: [string, string]; city?: string | null; en?: boolean } = {}): Promise<void> {
+/* Devuelve el estado del SMS al teléfono sin cuenta (el que quedó en phone_messages); null si el número tiene cuenta (va por avisar), si la plantilla no
+   lleva SMS o si algo falló. Seguridad · S-02 (revisión de 0470, B1): quien lo dispara usa esto en vez de volver a leer phone_messages. */
+export async function avisarTelefono(tel: string, tpl: string, v: Vars, o: { href?: string; ref?: [string, string]; city?: string | null; en?: boolean } = {}): Promise<string | null> {
   try {
     const u = (await db().query<{ id: string }>(`select id::text from users where phone = $1 and status <> 'deleted' limit 1`, [tel])).rows[0];
-    if (u) { await avisar(u.id, tpl, v, o); return; }
+    if (u) { await avisar(u.id, tpl, v, o); return null; }
     const t = (await db().query<{ grp: string; sms: boolean; body: { es: string; en: string }; silencio: boolean; enlace: boolean }>(
       `select t.grp, t.sms, t.body, t.sms_enlace as enlace, extract(hour from now() at time zone coalesce((select timezone from cities where id = $2), 'America/New_York')) not between 7 and 21 as silencio
          from notif_templates t where t.key = $1`, [tpl, o.city ?? null])).rows[0];
-    if (!t?.sms) return;
+    if (!t?.sms) return null;
     const { cifrar, huella } = await import("./cifrado");
     const body = llenar(o.en ? t.body.en : t.body.es, porIdioma(v, !o.en)).slice(0, 480);
     const st0 = t.grp !== "crit" && t.silencio ? "silencio" : MODO_SMS === "pruebas" ? "pruebas" : "pendiente";
     const st = st0 !== "silencio" && (await enBajaSms(tel)) ? "baja" : st0;   // 7h · STOP al número de To'Latino
     const id = (await qAcceso<{ id: string }>({ sistema: "avisos" }, `insert into phone_messages (phone_enc, phone_hash, city_id, tpl, body, ref_kind, ref_id, sms_status) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id::text`,
       [cifrar(tel), huella(tel), o.city ?? null, tpl, body, o.ref?.[0] ?? null, o.ref?.[1] ?? null, st])).rows[0]!.id;
-    if (st === "pendiente" || st === "pruebas") await salirSms("phone_messages", id, tel, body, tpl, o.city ?? null, st === "pruebas", t.enlace ? o.href : null);
-  } catch { /* un aviso nunca rompe la acción que lo dispara */ }
+    const fin: { st?: string } = {};
+    if (st === "pendiente" || st === "pruebas") await salirSms("phone_messages", id, tel, body, tpl, o.city ?? null, st === "pruebas", t.enlace ? o.href : null, fin);
+    return fin.st ?? st;
+  } catch { /* un aviso nunca rompe la acción que lo dispara */ return null; }
 }
 
 /* El mismo aviso a muchas personas en una sola escritura (p. ej. el resultado de una encuesta a quienes votaron). Solo plantillas

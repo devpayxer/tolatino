@@ -460,7 +460,7 @@ export async function caso(s: Staff, id: string) {
     const archivos = d ? await (await import("./disputas")).evidenciaArchivos(d.id) : [];
     // 30 nov (0258 · cuarta revisión de Fable, I1) · «suya»: la disputa es de un cobro de su propia persona (quien pagó o el dueño del pedido); sin «Responder» ni
     // «Aceptar» y con el candado (decidirDisputa lo exige).
-    return { ...base, negocio, disputa: d ? { ...d, motivo: MOTIVO[d.reason]?.es ?? "Otro motivo del banco" } : null, evidencia: d ? await evidenciaDe(d.id) : null, archivos, puedeDinero: s.puede("tx", "aprobar"),
+    return { ...base, negocio, disputa: d ? { ...d, motivo: MOTIVO[d.reason]?.es ?? "Otro motivo del banco" } : null, evidencia: d ? await evidenciaDe(d.id, s.id) : null, archivos, puedeDinero: s.puede("tx", "aprobar"),
       suya: await esSuPersona(db(), s.id, d?.pagador, d?.uid) };
   }
   if (q.queue === "chat" && q.subject_kind === "dm_thread") {

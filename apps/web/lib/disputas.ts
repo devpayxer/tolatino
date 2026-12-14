@@ -1,5 +1,5 @@
 import "server-only";
-import { qAcceso } from "./acceso-db";
+import { qAcceso, type Acceso } from "./acceso-db";
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
 import { pasarela } from "./pagos/pasarela";
@@ -156,7 +156,10 @@ export async function avisarCierreDisputa(d: { id: string; biz: string | null; o
 
 /* La evidencia que ya tenemos del pedido (diseño «EVIDENCIA QUE TENEMOS»). */
 export type Evidencia = { lineas: string[]; resumen: string; producto: string; cliente: string; fecha: string; envio: string | null };
-export async function evidenciaDe(disputa: string): Promise<Evidencia | null> {
+/* Seguridad · S-02 (revisión de 0470, B1) · Quién lee los mensajes del chat de la evidencia: la persona del equipo que mira o responde la disputa
+   (equipo); el sistema solo en el barrido (sin persona del equipo). */
+const quienDisp = (staffId: string | null | undefined): Acceso => (staffId ? { equipo: staffId } : { sistema: "disputas" });
+export async function evidenciaDe(disputa: string, staffId?: string | null): Promise<Evidencia | null> {
   const o = (await db().query<{ op: string; num: string; mode: string; total: number; cliente: string; negocio: string; enviado: string; dir: string | null; tz: string; tarjeta: string | null; devuelto: number }>(
     `select /* pantalla */ o.id::text as op, o.number as num, case when o.kind = 'tickets' then 'tickets_evt' else o.mode end as mode, o.total_cents as total, b.name as negocio,
             coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Cliente') as cliente,
@@ -172,7 +175,7 @@ export async function evidenciaDe(disputa: string): Promise<Evidencia | null> {
   const [L, E, M] = await Promise.all([
     db().query<{ q: number; n: string }>(`select qty as q, coalesce(name ->> 'es', name::text, '') as n from operation_lines where operation_id = $1::bigint order by id`, [o.op]).catch(() => ({ rows: [] as { q: number; n: string }[] })),
     db().query<{ kind: string; at: string }>(`select kind, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from operation_events where operation_id = $1::bigint order by id`, [o.op]).catch(() => ({ rows: [] as { kind: string; at: string }[] })),
-    qAcceso<{ n: number }>({ sistema: "disputas" }, `select count(*)::int as n from chat_messages m join chat_threads t on t.id = m.thread_id where t.operation_id = $1::bigint`, [o.op]).catch(() => ({ rows: [{ n: 0 }] })),
+    qAcceso<{ n: number }>(quienDisp(staffId), `select count(*)::int as n from chat_messages m join chat_threads t on t.id = m.thread_id where t.operation_id = $1::bigint`, [o.op]).catch(() => ({ rows: [{ n: 0 }] })),
   ]);
   const EV: Record<string, string> = { sent: "El cliente hizo el pedido", accepted: "El negocio lo aceptó", ready: "Listo para recoger", on_the_way: "Salió en camino", driver_picked: "El repartidor lo recogió",
     driver_arrived: "El repartidor llegó", delivered: "Entregado", picked_up: "El cliente lo recogió", cancelled: "Cancelado", declined: "Rechazado" };
@@ -213,8 +216,8 @@ export async function evidenciaDe(disputa: string): Promise<Evidencia | null> {
    dispute_evidence (sha256, bytes) y, si el almacén está, en el privado (privado/disputas/…; nunca por /medios). Idempotente por su sha256. */
 type Archivo = { kind: "recibo" | "conversacion" | "entrega" | "foto_entrega"; cuerpo: Buffer; nombre: string; mime?: "application/pdf" | "image/jpeg" };
 const TEL = /\+?1?\s*\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}/g;
-export async function archivosEvidencia(disputa: string): Promise<Archivo[]> {
-  const e = await evidenciaDe(disputa);
+export async function archivosEvidencia(disputa: string, staffId?: string | null): Promise<Archivo[]> {
+  const e = await evidenciaDe(disputa, staffId);
   if (!e) return [];
   const { pdfTexto } = await import("./pdf-simple");
   const o = (await db().query<{ op: string; num: string; total: number; sub: number; tax: number; env: number; tip: number; negocio: string; dir: string | null }>(
@@ -223,7 +226,7 @@ export async function archivosEvidencia(disputa: string): Promise<Archivo[]> {
        from disputes d join operations o on o.id = d.operation_id join businesses b on b.id = o.business_id where d.id = $1::bigint`, [disputa])).rows[0];
   if (!o) return [];
   const L = (await db().query<{ q: number; n: string; t: number }>(`select qty as q, coalesce(name ->> 'es', name::text, '') as n, line_total_cents as t from operation_lines where operation_id = $1::bigint order by id`, [o.op]).catch(() => ({ rows: [] as { q: number; n: string; t: number }[] }))).rows;
-  const M = (await qAcceso<{ quien: string; t: string; at: string }>({ sistema: "disputas" }, 
+  const M = (await qAcceso<{ quien: string; t: string; at: string }>(quienDisp(staffId), 
     `select case when m.sender = 'user' then 'Cliente' when m.compa then 'Asistente del negocio' else 'Negocio' end as quien, coalesce(m.body, '') as t,
             to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI "UTC"') as at
        from chat_messages m join chat_threads t on t.id = m.thread_id where t.operation_id = $1::bigint and m.hidden_at is null order by m.id limit 400`, [o.op]).catch(() => ({ rows: [] as { quien: string; t: string; at: string }[] }))).rows;
@@ -249,7 +252,7 @@ export async function armarEvidencia(disputa: string, staffId: string | null): P
   const { createHash, randomBytes } = await import("node:crypto");
   const { guardarObjeto, mediosListos } = await import("./medios");
   const out: { id: string; kind: string; cuerpo: Buffer; nombre: string; fileId: string | null; mime?: string }[] = [];
-  for (const a of await archivosEvidencia(disputa)) {
+  for (const a of await archivosEvidencia(disputa, staffId)) {
     const sha = createHash("sha256").update(a.cuerpo).digest("hex");
     const ya = (await db().query<{ id: string; f: string | null }>(`select id::text, stripe_file_id as f from dispute_evidence where dispute_id = $1::bigint and kind = $2::text and sha256 = $3::text`, [disputa, a.kind, sha])).rows[0];
     if (ya) { out.push({ id: ya.id, kind: a.kind, cuerpo: a.cuerpo, nombre: a.nombre, fileId: ya.f, mime: a.mime ?? "application/pdf" }); continue; }
@@ -277,7 +280,7 @@ export async function responderDisputa(disputa: string, staffId: string, texto: 
   const d = (await db().query<{ sid: string; st: string; sim: boolean }>(`select stripe_dispute_id as sid, status as st, simulated as sim from disputes where id = $1::bigint`, [disputa])).rows[0];
   if (!d) return { ok: false, msg: "Esa disputa no existe." };
   if (d.st !== "needs_response") return { ok: false, msg: "Esta disputa ya se respondió o se cerró." };
-  const e = await evidenciaDe(disputa);
+  const e = await evidenciaDe(disputa, staffId);
   if (!e) return { ok: false, msg: "No encontramos el pedido de esta disputa." };
   const A = await armarEvidencia(disputa, staffId);
   const archivos: Record<string, string> = {};
