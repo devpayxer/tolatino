@@ -73,6 +73,8 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)borde$/.test(m)) return DOBLE_BORDE;
     // 9 dic · La lista blanca de formatos de las subidas (lib/formato-imagen.ts: solo sharp) se carga la real, sin stub: un doble la dejaría pasar todo.
     if (/(^|\/)formato-imagen$/.test(m)) return cargar('apps/web/lib/formato-imagen.ts');
+    // 14 dic (Seguridad · S-11) · LA lista blanca de destinos de EE. UU. (lib/destino-eeuu.ts: sin importaciones) se carga la real, sin stub.
+    if (/(^|\/)destino-eeuu$/.test(m)) return cargar('apps/web/lib/destino-eeuu.ts');
     // 10 dic · LA lectura del entorno (lib/entorno.ts: solo server-only) se carga la real, sin stub: lee TOLATINO_ENTORNO al llamarla (entornoActual) y un
     // doble podría decir «local» donde el servidor diría «produccion». Quien necesite otro entorno lo pasa en stubs o cambia la variable.
     if (/(^|\/)entorno$/.test(m)) return cargar('apps/web/lib/entorno.ts');
