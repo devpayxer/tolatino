@@ -85,8 +85,9 @@ const PUENTE = (o) => `if (window === window.top) {
     const st = await errorDirecto(w, { tipo: 'js', nombre: 'TypeError', mensaje: "Prueba 8f: no cargó el pedido 104233 de Marisol: llama al (570) 555-0122 o a marisol@example.com; tarjeta 4242 4242 4242 4242; valor 'Marisol Gómez'",
       stack: 'TypeError: x\n    at cargar (https://pruebas.tolatino.com/pedido/104233?token=abc123def&tel=5705550122:3:14)\n    at ' + ENT.B + '/_next/static/chunks/app/x-1234abcd5678ef90.js:1:2048', ruta: '/pedido/104233?tel=5705550122' }); // GUARDIAN-OK: datos de prueba que el reporte tiene que limpiar
     ok(st === 204, 'POST /api/errores → 204 (no dice qué guardó)');
-    const ev = sql(`select message || '¦' || coalesce(stack, '') || '¦' || coalesce(route_family, '') from app_error_events where message like 'Prueba 8f: no cargó%' order by id desc limit 1`);
-    ok(!!ev, 'quedó guardado');
+    // 14 dic (S-14): se guarda después de responder (after()), así que se espera a que aparezca.
+    let ev = '';
+    ok(await espera(() => !!(ev = sql(`select message || '¦' || coalesce(stack, '') || '¦' || coalesce(route_family, '') from app_error_events where message like 'Prueba 8f: no cargó%' order by id desc limit 1`))), 'quedó guardado');
     ok(!/5705550122|555-0122|marisol@example|4242 4242|104233|Marisol Gómez|token=|\?/.test(ev), `sin teléfono, correo, tarjeta, número de pedido, valor de campo ni «?» (${ev.slice(0, 160)}…)`); // GUARDIAN-OK: lo que NO puede quedar en el reporte
     ok(/\[tel\]/.test(ev) && /\[correo\]/.test(ev) && /\[tapado\]/.test(ev) && /\[url\]/.test(ev) && /'…'/.test(ev), 'quedan las marcas [tel], [correo], [tapado], [url] y \'…\'');
     ok(/\/_next\/static\/chunks\/app\/x-1234abcd5678ef90\.js:1:2048/.test(ev), 'de lo nuestro de /_next/static queda solo la ruta (sin dominio) para simbolizar');
@@ -112,12 +113,35 @@ const PUENTE = (o) => `if (window === window.top) {
     const fuente = (x) => { let y = x.replace(/^webpack:\/\/[^/]*\//, '').replace(/^(\.\.?\/)+/, ''); const i = y.lastIndexOf('node_modules/'); return i >= 0 ? y.slice(i) : y; };
     const [s1, s2] = [segs[Math.floor(segs.length / 3)], segs[Math.floor(segs.length / 2)]];
     const st3 = await errorDirecto(w, { tipo: 'js', nombre: 'TypeError', mensaje: 'Prueba 8f simbolizar', stack: `TypeError: Prueba 8f simbolizar\n    at a (${B}/_next/static/chunks/${chunk}:1:${s1.col + 1})\n    at b (${B}/_next/static/chunks/${chunk}:1:${s2.col + 1})`, ruta: '/' });
-    const sim = sql(`select symbolicated || '¦' || stack from app_error_events where message = 'Prueba 8f simbolizar' order by id desc limit 1`);
+    let sim = ''; ok(await espera(() => !!(sim = sql(`select symbolicated || '¦' || stack from app_error_events where message = 'Prueba 8f simbolizar' order by id desc limit 1`))), 'el error para simbolizar quedó guardado');
     ok(st3 === 204 && sim.startsWith('true¦'), 'simbolizado: sí');
     ok(sim.includes(`${fuente(mapa.sources[s1.src])}:${s1.sl + 1}:${s1.sc + 1}`) && sim.includes(`${fuente(mapa.sources[s2.src])}:${s2.sl + 1}:${s2.sc + 1}`) && !sim.includes('/_next/static/chunks/'),
       `el stack dice el archivo, la línea y la columna originales (${fuente(mapa.sources[s1.src])}:${s1.sl + 1})`);
     const tr = await errorDirecto(w, { tipo: 'js', mensaje: 'Prueba 8f ruta', stack: `    at x (${B}/_next/static/../../../../etc/passwd:1:1)\n    at y (/_next/static/chunks/../../server/app/page.js:1:1)`, ruta: '/' });
-    ok(tr === 204 && sql(`select symbolicated from app_error_events where message = 'Prueba 8f ruta' order by id desc limit 1`) === 'f', 'una ruta con «..» no abre nada fuera de los mapas (sin simbolizar)');
+    ok(tr === 204 && await espera(() => sql(`select symbolicated from app_error_events where message = 'Prueba 8f ruta' order by id desc limit 1`) === 'f'), 'una ruta con «..» no abre nada fuera de los mapas (sin simbolizar)');
+
+    console.log('3b · S-14: solo los mapas de ESTE build (lista cerrada); la respuesta no espera a simbolizar');
+    // Primer cuadro con fuente en la línea 1 de un mapa (para pedir una columna que se pueda simbolizar).
+    const colCon = (m) => { let col = 0; for (const x of (m.mappings.split(';')[0] || '').split(',')) { if (!x) continue; const v = []; let val = 0, sh = 0; for (const ch of x) { const d = B64.indexOf(ch); val += (d & 31) << sh; if (d & 32) sh += 5; else { v.push(val & 1 ? -(val >>> 1) : val >>> 1); val = 0; sh = 0; } } col += v[0]; if (v.length >= 4) return col + 1; } return 0; };
+    const usos = () => Number(sql(`select coalesce(sum(n), 0) from rate_counters where scope = 'errores_mapas' and window_start > now() - interval '10 minutes'`));
+    // Un mapa VÁLIDO puesto en la carpeta después de que el proceso leyó su lista: no es de este build → crudo, sin gastar el tope (no se intenta abrir).
+    const FUERA = 'fuera8f-0123456789abcdef.js';
+    fs.copyFileSync(`${MAPAS}/${chunk}.map`, `${MAPAS}/${FUERA}.map`);
+    try {
+      const u0 = usos();
+      const fu = await errorDirecto(w, { tipo: 'js', nombre: 'TypeError', mensaje: 'Prueba 8f fuera de la lista', stack: `TypeError: x\n    at a (${B}/_next/static/chunks/${FUERA}:1:${s1.col + 1})`, ruta: '/' });
+      let fv = ''; ok(await espera(() => !!(fv = sql(`select symbolicated || '¦' || stack from app_error_events where message = 'Prueba 8f fuera de la lista' order by id desc limit 1`))), 'el de fuera de la lista quedó guardado');
+      ok(fu === 204 && fv.startsWith('false¦') && fv.includes(`/_next/static/chunks/${FUERA}:1:${s1.col + 1}`), 'un archivo fuera de la lista del build queda crudo (con su ruta, línea y columna)');
+      ok(usos() === u0, `y no gastó el tope de mapas nuevos (no se intentó abrir: ${u0} → ${usos()})`);
+    } finally { fs.rmSync(`${MAPAS}/${FUERA}.map`, { force: true }); }
+    // La respuesta sale ANTES de guardar: el error se guarda (at = inicio de su transacción) después de que el teléfono ya tiene el 204, aun abriendo
+    // los tres mapas más grandes del build (~100 ms de decodificar).
+    const grandes = fs.readdirSync(MAPAS).filter((f) => f.endsWith('.js.map') && f !== `${chunk}.map`).map((f) => ({ f, s: fs.statSync(`${MAPAS}/${f}`).size })).sort((a, b) => b.s - a.s).slice(0, 3)
+      .map(({ f }) => ({ js: f.replace(/\.map$/, ''), col: colCon(JSON.parse(fs.readFileSync(`${MAPAS}/${f}`, 'utf8'))) })).filter((x) => x.col > 0);
+    const rr = await w.evaluate(async (st) => { const r = await fetch('/api/errores', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ tipo: 'js', nombre: 'TypeError', mensaje: 'Prueba 8f no espera', stack: st, ruta: '/' }) }); return { st: r.status, t: Date.now() }; },
+      'TypeError: x\n' + grandes.map((g, k) => `    at f${k} (/_next/static/chunks/${g.js}:1:${g.col})`).join('\n'));
+    let at = ''; ok(await espera(() => !!(at = sql(`select (extract(epoch from at) * 1000)::bigint || '¦' || symbolicated from app_error_events where message = 'Prueba 8f no espera' order by id desc limit 1`))), 'el de los mapas grandes quedó guardado');
+    ok(rr.st === 204 && grandes.length >= 2 && at.endsWith('¦true') && Number(at.split('¦')[0]) > rr.t, `la respuesta no espera a simbolizar: 204 a las ${rr.t}, guardado (simbolizado) a las ${at.split('¦')[0]}`);
 
     console.log('4 · 1 000 errores iguales (con otros números) → UN grupo; los topes por minuto se respetan');
     sql(`insert into platform_config (key, value, note) values ('errores_por_minuto', '5000', 'prueba 8f') on conflict (key) do update set value = excluded.value`);
@@ -126,7 +150,7 @@ const PUENTE = (o) => `if (window === window.top) {
       for (let i = 0; i < 1000; i++) L.push(fetch('/api/errores', { method: 'POST', headers: { 'content-type': 'text/plain', 'x-real-ip': `10.8.${Math.floor(i / 20)}.${i % 20}` }, credentials: 'omit',
         body: JSON.stringify({ tipo: 'js', nombre: 'RangeError', mensaje: `Prueba 8f mil: el pedido ${1000 + i} no cargó en ${i} ms`, stack: `RangeError: x\n    at cargarPedido (/_next/static/chunks/app/pedido-abcdef0123456789.js:1:${100 + i})`, ruta: `/pedido/${i}` }) }).then((r) => { if (r.status === 204) ok++; }));
       await Promise.all(L); return ok; });
-    const g1000 = sql(`select count(*) || '|' || coalesce(max(count), 0) || '|' || coalesce(max(id), 0) from app_error_groups where title like 'RangeError: Prueba 8f mil%'`);
+    let g1000 = ''; ok(await espera(() => (g1000 = sql(`select count(*) || '|' || coalesce(max(count), 0) || '|' || coalesce(max(id), 0) from app_error_groups where title like 'RangeError: Prueba 8f mil%'`)).startsWith('1|1000|'), 60000), 'los 1 000 quedaron guardados');
     ok(mil === 1000 && g1000.startsWith('1|1000|'), `1 000 aceptados → un grupo con 1 000 (${g1000})`);
     const G1000 = g1000.split('|')[2];
     sql(`delete from platform_config where key = 'errores_por_minuto'`);
@@ -135,7 +159,7 @@ const PUENTE = (o) => `if (window === window.top) {
     const wt = await pagina('tope', 390, IOS); await wt.goto(B + '/ayuda');
     const tope = await wt.evaluate(async () => { const r = []; for (let i = 0; i < 40; i++) r.push((await fetch('/api/errores', { method: 'POST', headers: { 'x-real-ip': '10.99.0.1' }, body: JSON.stringify({ tipo: 'js', mensaje: 'Prueba 8f tope ' + i, stack: '', ruta: '/' }) })).status); return r; });
     ok(tope.filter((x) => x === 204).length === 30 && tope.filter((x) => x === 429).length === 10, 'un mismo teléfono: 30 por minuto (errores_por_dispositivo), el resto 429 y no toca la base');
-    ok(sql(`select count(*) from app_error_events where message like 'Prueba 8f tope %'`) === '30', 'en la base: solo los 30');
+    ok(await espera(() => sql(`select count(*) from app_error_events where message like 'Prueba 8f tope %'`) === '30'), 'en la base: solo los 30');
     ok(await errorDirecto(w, 'x'.repeat(40 * 1024)) === 413, 'un cuerpo de 40 KB → 413 (antes de leerlo entero)');
     const lento = await w.evaluate(async () => { const t = performance.now(); const r = await fetch('/api/errores', { method: 'POST', headers: { 'x-real-ip': '10.98.0.1' }, body: JSON.stringify({ tipo: 'js', mensaje: 'a'.repeat(1900), stack: ('    at ' + 'b'.repeat(490) + ' (x:1:1)\n').repeat(30) + 'c'.repeat(800), ruta: '/' }) }); return r.status === 204 ? performance.now() - t : 1e9; });
     ok(lento < 400, `16 KB hechos para ser lentos (texto sin espacios, cuadros largos) se tapan en ${Math.round(lento)} ms (sin expresiones cuadráticas)`);
@@ -365,6 +389,22 @@ const PUENTE = (o) => `if (window === window.top) {
     try { sql(`delete from app_error_events where group_id = ${G1000} and message <> 'Prueba 8f viejo'`); ok(false, 'borró lo vigente'); } catch (e) { ok(/solo se purga lo vencido/.test(String(e.stderr)), 'borrar lo que no venció: la base lo impide'); }
     await barrido(pa);
     ok(sql(`select count(*) from app_error_events where message = 'Prueba 8f viejo'`) === '0' && sql(`select count from app_error_groups where id = ${G1000}`) === '1001', 'el barrido borró el de hace 100 días (> errores_retener_dias); el grupo guarda sus cifras');
+
+    console.log('17 · S-14: pasado el tope de mapas NUEVOS por minuto (todos los procesos), la pila se guarda cruda y Salud la cuenta');
+    // La ventana del tope es el minuto del reloj: con menos de 30 s por delante, se empieza en el siguiente.
+    if (60000 - (Date.now() % 60000) < 30000) await dormir(61000 - (Date.now() % 60000)); // ESPERA-FIJA: la ventana del tope es el minuto del reloj (hasta 31 s)
+    const yaUsados = new Set([chunk, ...grandes.map((g) => g.js)]);
+    const lote = fs.readdirSync(MAPAS).filter((f) => f.endsWith('.js.map') && !yaUsados.has(f.replace(/\.map$/, ''))).sort()
+      .map((f) => ({ js: f.replace(/\.map$/, ''), col: colCon(JSON.parse(fs.readFileSync(`${MAPAS}/${f}`, 'utf8'))) })).filter((x) => x.col > 0).slice(0, 28);
+    const wmp = await pagina('mapas', 390, IOS); await wmp.goto(B + '/ayuda'); // un teléfono nuevo: su tope (30 por minuto) no lo gastó nadie
+    const sts = [];
+    for (const [k, g] of lote.entries()) sts.push(await errorDirecto(wmp, { tipo: 'js', nombre: 'TypeError', mensaje: `Prueba 8f mapas ${k}`, stack: `TypeError: x\n    at f (/_next/static/chunks/${g.js}:1:${g.col})`, ruta: '/' }, { h: { 'x-real-ip': `10.97.0.${k}` } }));
+    let cifras = ''; ok(await espera(() => (cifras = sql(`select count(*) || '|' || count(*) filter (where symbolicated) || '|' || count(*) filter (where not symbolicated and stack like '%/_next/static/chunks/%') from app_error_events where message like 'Prueba 8f mapas %'`)).startsWith(`${lote.length}|`), 30000), 'los del lote quedaron guardados');
+    const [nT, nSim, nCrudo] = cifras.split('|').map(Number);
+    ok(lote.length === 28 && sts.every((x) => x === 204) && nT === 28, `28 errores, cada uno con un mapa distinto del build: todos 204 y guardados (${cifras})`);
+    ok(nSim >= 1 && nSim <= 20 && nCrudo === 28 - nSim && nCrudo >= 5, `simbolizados ≤ 20 (MAPAS_NUEVOS_POR_MINUTO); el resto, crudos con su ruta de /_next/static (${nSim} simbolizados, ${nCrudo} crudos)`);
+    await pa.goto(B + '/admin/sistema/apps?v=salud'); await pa.getByText('Salud · errores').first().waitFor();
+    ok(await pa.getByText(/\d+ sin simbolizar \(pila cruda\)/).first().isVisible(), 'Salud cuenta las pilas guardadas crudas (ERRORES · 24 H)');
 
     ok(errs.length === 0, `sin errores de JavaScript en las páginas (${errs.join(' | ').slice(0, 300)})`);
   } finally {

@@ -1,4 +1,5 @@
 import "server-only";
+import { qAcceso } from "../acceso-db";
 import { db } from "../db";
 import type { Lang } from "./modelo";
 import { tapar } from "./tapar";
@@ -66,7 +67,7 @@ export async function contextoPanel(userId: string, negocio: string, lang: Lang)
   const ve = (p: string) => puedeAbrir(partes, p), pay = ve("pay");
   const [ord, msg] = await Promise.all([
     ve("ord") ? db().query<{ n: number }>(`select count(*)::int as n from operations where business_id = $1 and kind <> 'tickets' and status in ('pending', 'change_proposed')`, [m.id]) : null,
-    ve("msg") ? db().query<{ n: number }>(`select count(*)::int as n from chat_threads where business_id = $1 and biz_unread > 0`, [m.id]) : null,
+    ve("msg") ? qAcceso<{ n: number }>({ negocio }, `select count(*)::int as n from chat_threads where business_id = $1 and biz_unread > 0`, [m.id]) : null,
   ]);
   const rol = m.kind === "owner" || partes.includes("all")
     ? (es ? "dueño: ve todo el panel" : "owner: sees the whole dashboard")

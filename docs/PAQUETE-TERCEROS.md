@@ -130,6 +130,14 @@ Lo que hay hoy en Cloudflare (y está escrito en `reglas.json`):
 - Telnyx y Meta pueden mandar su propia respuesta de STOP, duplicada con la nuestra (1157).
 - Si falla el SMS crítico con la app caída, no hay plan: ese camino no se construyó (1801).
 
+**Antes de encender la voz real (llamar sin ver el número; 14 dic, Seguridad · S-11), en la cuenta de Telnyx, desde el teléfono (5 pasos)**
+1. El perfil de llamadas salientes, solo a EE. UU.
+2. Un tope diario de gasto (unos 5 USD) y la tarifa máxima por minuto más baja que deje.
+3. La recarga automática apagada, o con tope igual al del mes, y un aviso de saldo bajo.
+4. La grabación y la transcripción apagadas.
+5. Confirmar cuánto guarda Telnyx el registro de cada llamada: va al aviso de privacidad.
+La app ya pone su propio tope global y solo marca a destinos de EE. UU. validados; esto es la segunda capa, del lado de Telnyx.
+
 ---
 
 ## 3. Meta — WhatsApp Business — Paquete 9-1.3 (1 línea propia; 1150 y 1816 son compartidas)
@@ -524,7 +532,7 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 
 ---
 
-## 12. GitHub — token con permiso de administración (1 línea)
+## 12. GitHub — token con permiso de administración y reglas de las ramas (2 líneas)
 
 **Qué desbloquea**
 - «Seguridad · S-05» (1405): en el documento privado del fundador (CE, 14 dic).
@@ -545,6 +553,14 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 
 **Qué puede salir mal**
 - Hay que no mezclarlo con el token de «Pedir un build», que es otro y de menor poder (1389).
+
+**Además, a mano en GitHub (S-06, 14 dic; el proxy de las sesiones no deja crear reglas por la API)**
+1. En el repositorio: Settings › Rulesets › New ruleset › New branch ruleset.
+2. Nombre «ramas-protegidas», estado «Active».
+3. Target branches › Add target › Include by pattern: `main`, `pruebas` y `produccion` (una a una).
+4. Marca «Restrict deletions» y «Block force pushes». Nada más (la herramienta de subida empuja sin forzar).
+5. Toca «Create». Claude comprueba después que la regla existe y que cubre las tres ramas. — **✓ hecho (14 dic):** activa en las tres, sin excepciones (comprobado por la API).
+6. Settings › Collaborators and teams: deja con permiso de escritura solo a quien de verdad empuja (hoy, tu cuenta y la app de Claude). Esta lista la sesión no la puede leer; dile a Claude qué quedó. — **✓ hecho (14 dic):** 0 colaboradores, solo la cuenta del fundador.
 
 ---
 

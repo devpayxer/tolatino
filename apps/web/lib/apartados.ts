@@ -4,6 +4,7 @@ import type { PoolClient } from "pg";
 import { cfgSql } from "./config";
 import { esAlcoholSql } from "./alcohol-comun";
 import { db, tx, type AlGuardar } from "./db";
+import { qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { populares, ventasSqlDe, type Ventas30 } from "./menu-ventas";
 import { usd as money } from "./dinero-comun";
 import { PUNTO_PUBLICO } from "./punto";
@@ -235,9 +236,10 @@ export type ApartadoVista = { numero: string; st: St; detalle: string | null; bi
   pago: { st: string; monto: number; devuelto: number } | null;
   plan: import("./layaway").PlanVista | null };
 type FilaApt = Omit<ApartadoVista, "cliente"> & { cliente: string | null; op: string; uid: string };
-async function leer(where: string, args: unknown[]): Promise<FilaApt | null> {
-  const x = (await db().query<FilaApt>(
-    // nosemgrep: tolatino-sql-con-texto-interpolado — leer() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
+/* Seguridad · S-02 · quien: la persona (lo suyo) o el panel del negocio; lo retenido, lo cobrado y la tarjeta salen de los cobros, con RLS. */
+async function leerApartado(quien: Acceso, where: string, args: unknown[]): Promise<FilaApt | null> {
+  const x = (await qAcceso<FilaApt>(quien,
+    // nosemgrep: tolatino-sql-con-texto-interpolado — leerApartado() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
     `select o.id::text as op, o.user_id::text as uid, o.number as numero, o.status as st, o.status_detail as detalle, o.business_id as biz, b.name as bname, coalesce(b.address, '') as dir, b.phone as tel, b.logo_url as foto,
             nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente, o.total_cents as tot,
             o.details->>'dia' as dia, (o.details->>'hora')::int as hora, coalesce((o.details->>'sms')::boolean, true) as sms, o.ready_at as hasta, o.respond_by as responde, o.customer_note as nota, o.sent_at as enviado, o.confirmed_at as guardado, o.done_at as recogido, o.cancelled_by as "cxBy", coalesce((o.details->>'hold_hours')::int, 48) as horas,
@@ -254,13 +256,13 @@ async function leer(where: string, args: unknown[]): Promise<FilaApt | null> {
       case when l.variant_id is null then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('id', v.id::text, 'label', v.label, 'quedan', v.stock_left) order by v.sort, v.id) from item_variants v
         where v.item_id = l.item_id and v.id <> l.variant_id and v.removed_at is null and v.stock_left >= l.qty), '[]'::jsonb) end as alt
     from operation_lines l left join items i on i.id = l.item_id where l.operation_id = $1::bigint order by l.id`, [x.op])).rows;
-  x.plan = await (await import("./layaway")).planDe(x.op);
+  x.plan = await (await import("./layaway")).planDe(x.op, quien);
   return x;
 }
 export async function apartadoVista(userId: string, numero: string): Promise<ApartadoVista | null> {
   if (!NUM.test(String(numero))) return null;
   await barrerApartados({ numero });
-  const x = await leer("o.number = $1 and o.user_id = $2", [numero, userId]);
+  const x = await leerApartado({ usuario: userId }, "o.number = $1 and o.user_id = $2", [numero, userId]);
   if (!x) return null;
   const { op: _o, uid: _u, ...v } = x;
   return { ...v, cliente: x.cliente ?? "Cliente" };
@@ -268,7 +270,7 @@ export async function apartadoVista(userId: string, numero: string): Promise<Apa
 export async function apartadoPanel(negocio: string, numero: string): Promise<ApartadoVista | null> {
   if (!NUM.test(String(numero))) return null;
   await barrerApartados({ numero });
-  const x = await leer("o.number = $1 and o.business_id = $2", [numero, negocio]);
+  const x = await leerApartado({ negocio }, "o.number = $1 and o.business_id = $2", [numero, negocio]);
   if (!x) return null;
   const { op: _o, uid: _u, ...v } = x;
   return { ...v, cliente: x.cliente ?? "Cliente" };
@@ -317,7 +319,7 @@ const hastaL = (iso: string, tz: string): Bi => { const f = (l: string) => new D
 
 export type QueClienteApt = { que: "cancelar" } | { que: "quitar" } | { que: "otraTalla" };
 export async function apartadoCliente(userId: string, numero: string, a: QueClienteApt): Promise<Res<{ soltada?: import("./devolucion-cancelar").SoltadaVista }>> {
-  const x = NUM.test(String(numero)) ? await leer("o.number = $1 and o.user_id = $2", [numero, userId]) : null;
+  const x = NUM.test(String(numero)) ? await leerApartado({ usuario: userId }, "o.number = $1 and o.user_id = $2", [numero, userId]) : null;
   if (!x) return no("Ese apartado no existe.", "That hold does not exist.");
   const av = await import("./avisos"), href = { href: `/panel/${x.biz}/hoy?det=apt:${numero}`, ref: ["apartado", numero] as [string, string] };
   if (a?.que === "cancelar" && x.plan && (x.plan.st === "active" || x.plan.st === "late")) {
@@ -387,7 +389,7 @@ export async function apartadoCliente(userId: string, numero: string, a: QueClie
 export type QueNegocioApt = { que: "tengo" | "no" | "recogio" | "entregado" | "pagoTienda" | "cancelarPlan" } | { que: "falta"; linea: string } | { que: "talla"; linea: string; variante: string } | { que: "enviado"; track?: string | null };
 /* 9n · alGuardar: la auditoría de la acción del panel, escrita en la misma transacción que el cambio de cada paso. */
 export async function apartadoNegocio(negocio: string, numero: string, a: QueNegocioApt, actorId: string, alGuardar?: AlGuardar): Promise<Res> {
-  const x = NUM.test(String(numero)) ? await leer("o.number = $1 and o.business_id = $2", [numero, negocio]) : null;
+  const x = NUM.test(String(numero)) ? await leerApartado({ negocio }, "o.number = $1 and o.business_id = $2", [numero, negocio]) : null;
   if (!x) return no("Ese apartado no existe.", "That hold does not exist.");
   const tz = (await db().query<{ tz: string }>(`select ci.timezone as tz from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio])).rows[0]!.tz;
   const av = await import("./avisos"), href = { href: `/apartado/${numero}`, ref: ["apartado", numero] as [string, string], sinSms: !x.sms };
@@ -400,7 +402,7 @@ export async function apartadoNegocio(negocio: string, numero: string, a: QueNeg
       return u;
     });
     if (!u.rowCount) return no("Este apartado ya se respondió.", "This hold was already answered.");
-    if (x.plan) await (await import("./layaway")).activarPlan(x.op);  // cobra el abono y empieza el calendario (avisa lay_abono)
+    if (x.plan) await (await import("./layaway")).activarPlan(x.op, { negocio });  // cobra el abono y empieza el calendario (avisa lay_abono)
     else if (x.ship) await av.avisar(x.uid, "apt_prepara", { negocio: x.bname, dias: x.dias }, href);
     else await av.avisar(x.uid, "apt_ok", { negocio: x.bname, hasta: hastaL(x.hasta, tz), monto: money(x.tot) }, href);
     return { ok: true };
@@ -479,7 +481,7 @@ export async function apartadoNegocio(negocio: string, numero: string, a: QueNeg
       return u;
     });
     if (!u.rowCount) return no("Este pedido no está listo para enviar.", "This order is not ready to ship.");
-    const r = await cobrarApartado(x.op);
+    const r = await cobrarApartado(x.op, { negocio });
     await av.avisar(x.uid, "apt_enviado", { negocio: x.bname, monto: money(r.cobrado) }, href);
     return { ok: true };
   }
@@ -564,9 +566,9 @@ export async function tiendaMia(userId: string | null, negocio: string): Promise
 /* ── Dinero del envío de la tienda (4q-2) ── */
 /* Cobrar al marcar «Enviado»: lo apartado que sigue + el envío, nunca más de lo retenido (la captura parcial libera el resto).
    Comisión del apartado (fee_rules 'apt') solo sobre los artículos. Idempotente: un pago ya cobrado no se toca. */
-export async function cobrarApartado(opId: string): Promise<{ cobrado: number; liberado: number }> {
+export async function cobrarApartado(opId: string, quien: Acceso): Promise<{ cobrado: number; liberado: number }> {
   const cob = await import("./cobros"), { pasarela } = await import("./pagos/pasarela");
-  const p = (await db().query<{ id: string; pi: string; held: number; tot: number; sub: number }>(
+  const p = (await qAcceso<{ id: string; pi: string; held: number; tot: number; sub: number }>(quien,
     `select p.id::text, p.stripe_payment_intent as pi, p.held_cents as held, o.total_cents as tot,
             (select coalesce(sum(l.line_total_cents), 0)::int from operation_lines l where l.operation_id = o.id and l.status = 'ok') as sub
        from payments p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and o.kind = 'hold' and p.kind = 'full' and p.status = 'held'`, [opId])).rows[0];
@@ -575,10 +577,10 @@ export async function cobrarApartado(opId: string): Promise<{ cobrado: number; l
   if (monto <= 0) { const s = await cob.soltarRetencion(opId, { es: "Envío de la tienda sin nada que cobrar", en: "Store shipment with nothing to charge" }); return { cobrado: 0, liberado: s.e === "retenida" || s.e === "cobrada" ? 0 : p.held }; }
   const fee = Math.min(await cob.comision(db(), "apt", Math.min(p.sub, monto)), monto);
   const r = await pasarela.cobrar(p.pi, monto, fee);
-  if (!r.ok) { await db().query(`update payments set failure_code = $2, updated_at = now() where id = $1::bigint`, [p.id, r.codigo ?? "error"]); return { cobrado: 0, liberado: 0 }; }
+  if (!r.ok) { await qAcceso(quien, `update payments set failure_code = $2, updated_at = now() where id = $1::bigint`, [p.id, r.codigo ?? "error"]); return { cobrado: 0, liberado: 0 }; }
   // 25 nov · Ya capturado (reintento o respuesta perdida): se anota lo que Stripe capturó de verdad (r.cobrado), no lo pedido.
   const real = r.cobrado ?? monto;
-  const hecho = await tx(async (c) => {
+  const hecho = await txAcceso(quien, async (c) => {
     const u = await c.query(`update payments set status = 'captured', amount_cents = $2, fee_cents = least($3::int, $2::int), captured_at = now(), failure_code = null, updated_at = now() where id = $1::bigint and status = 'held'`, [p.id, real, fee]);
     if (!u.rowCount) return false;
     await c.query(`update operations set pay_status = 'captured' where id = $1::bigint`, [opId]);
@@ -594,12 +596,13 @@ export async function repararApartados(negocio: string) {
   // 9t9 · El layaway y cada apartado por su cuenta (lib/barrido-uno.ts), lo más viejo primero.
   const B = new (await import("./barrido-uno")).Fallos(`apartados.reparar ${negocio}`);
   await B.uno("layaway", async () => (await import("./layaway")).repararPlanes(negocio));
-  const L = (await db().query<{ op: string; st: string; stage: string }>(
+  const L = (await qAcceso<{ op: string; st: string; stage: string }>({ negocio },
     `select p.operation_id::text as op, o.status as st, o.stage from payments p join operations o on o.id = p.operation_id
       where p.business_id = $1 and p.status = 'held' and p.kind = 'full' and o.kind = 'hold' and (o.stage in ('on_the_way', 'delivered') or o.status in ('declined', 'cancelled', 'expired'))
       order by p.held_at nulls first, p.id limit 20`, [negocio])).rows;
   await B.cada(L, (x) => `op ${x.op}`, async (x) => {
-    if (x.stage === "on_the_way" || x.stage === "delivered") await cobrarApartado(x.op);
+    if (x.stage === "on_the_way" || x.stage === "delivered") await cobrarApartado(x.op, { negocio });
+
     // Sigue retenida: la alerta hold_stuck ya la tiene el equipo (soltarRetencion) y el próximo barrido la vuelve a soltar.
     else { const cob = await import("./cobros"); if ((await cob.soltarRetencion(x.op, cob.SWEEP)).e === "retenida") return; }
   });

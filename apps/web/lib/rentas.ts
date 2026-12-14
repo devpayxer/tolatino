@@ -2,6 +2,7 @@ import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
+import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { comision, soltarSuelta, type ContextoSuelta, type Suelta } from "./cobros";
 import { esCobroRenta, pasarela } from "./pagos/pasarela";
 import { usd as money } from "./dinero-comun";
@@ -42,7 +43,7 @@ const diaCorto = (f: string): Bi => { const d = s2d(f); return { es: `${d.getUTC
 const mins = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 
 async function cuentaDe(c: PoolClient | ReturnType<typeof db>, negocio: string): Promise<string | null> {
-  const a = (await c.query<{ acct: string }>(`select stripe_account_id as acct from stripe_accounts where business_id = $1 and charges_enabled`, [negocio])).rows[0]?.acct ?? null;
+  const a = (await c.query<{ acct: string }>(`select cuenta as acct from negocio_cuenta_cobro($1) where cobra`, [negocio])).rows[0]?.acct ?? null;
   return pasarela.cuentaUsable(a); // 9 dic (modo por cuenta) · la simulada fuera de producción aunque haya clave; la real, con la clave
 }
 const ahoraDe = async (city: string) => (await db().query<{ h: string; m: number }>(`select (now() at time zone timezone)::date::text as h, extract(hour from now() at time zone timezone)::int * 60 + extract(minute from now() at time zone timezone)::int as m from cities where id = $1`, [city])).rows[0]!;
@@ -111,7 +112,9 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
   const r = await tx(async (c): Promise<Res<{ numero: string }>> => {
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
-    const own = (await c.query(`select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [userId, f.pm])).rowCount;
+    // Seguridad · S-02 (0466) · tarjeta_viva pregunta por la persona: la transacción la declara si aún no declara a nadie (nunca cambia otra declaración).
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId });
+    const own = (await c.query<{ v: boolean }>(`select tarjeta_viva($1::uuid, $2) as v`, [userId, f.pm])).rows[0]?.v;
     if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
     // La unidad se toma con el artículo bloqueado: dos personas a la vez por la última → una se la lleva.
     const it = (await c.query<{ n: Bi; p: number; dep: number; left: number; mode: string; city: string; tz: string; bname: string }>(
@@ -173,7 +176,7 @@ export type DepositoSt = "recoger" | "retenido" | "liberado" | "descontado" | "p
 export type RentaVista = Omit<Fila, "rid" | "op" | "uid" | "city" | "pm" | "tz" | "exp" | "dmgAt" | "cliente"> & { cliente: string; tarjeta: string | null; depSt: DepositoSt; depCobrado: number; hoy: string; tardeHoy: number; vence: string; dmgEsperaH: number | null };
 
 async function depositoDe(op: string): Promise<{ st: DepositoSt; cobrado: number }> {
-  const P = (await db().query<{ status: string; amt: number; held: number | null }>(`select status, amount_cents as amt, held_cents as held from payments where operation_id = $1::bigint and kind = 'security' order by seq desc limit 1`, [op])).rows[0];
+  const P = (await qAcceso<{ status: string; amt: number; held: number | null }>({ sistema: "rentas" }, `select status, amount_cents as amt, held_cents as held from payments where operation_id = $1::bigint and kind = 'security' order by seq desc limit 1`, [op])).rows[0];
   if (!P) return { st: "recoger", cobrado: 0 };
   if (P.status === "held") return { st: "retenido", cobrado: 0 };
   if (P.status === "released") return { st: "liberado", cobrado: 0 };
@@ -181,7 +184,7 @@ async function depositoDe(op: string): Promise<{ st: DepositoSt; cobrado: number
   return { st: P.amt >= (P.held ?? P.amt) ? "descontado" : "parcial", cobrado: P.amt };
 }
 async function vista(x: Fila): Promise<RentaVista> {
-  const t = (await db().query<{ marca: string; l4: string }>(`select brand as marca, last4 as l4 from payment_methods where stripe_pm_id = $1 limit 1`, [x.pm])).rows[0];
+  const t = (await db().query<{ marca: string; l4: string }>(`select marca, l4 from tarjeta_resumen($1) limit 1`, [x.pm])).rows[0];
   const sim = /^pm_sim_(visa|mc|amex|disc)_(\d{4})/.exec(x.pm);
   const tarjeta = t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : sim ? `${sim[1]!.toUpperCase()} ·· ${sim[2]}` : null;
   const d = await depositoDe(x.op), now = await ahoraDe(x.city);
@@ -246,7 +249,7 @@ const CAMINO_REVISA: Bi = { es: "Hay otro cobro de esta renta sin respuesta de S
    pasó HORAS_LLAVE (la alerta se abre en ese barrido), y si no CAMINO_LENTO. Lo más avanzado de lo que haya en camino manda. */
 async function caminoOtro(rid: string): Promise<{ ok: false; msg: Bi }> {
   const HL = (await import("./cobros")).HORAS_LLAVE_STRIPE;
-  const s = (await db().query<{ lento: boolean | null; revisa: boolean | null }>(
+  const s = (await qAcceso<{ lento: boolean | null; revisa: boolean | null }>({ sistema: "rentas" }, 
     `select bool_or(x.lento) as lento, bool_or(x.revisa) as revisa from (
        select q.created_at < now() - make_interval(mins => $2::int) as lento,
               q.created_at <= now() - make_interval(hours => $3::int) or exists (select 1 from money_alerts m where m.kind = 'offsession_stuck' and m.subject_id = q.idem_key) as revisa
@@ -263,6 +266,8 @@ const CAMINO_DIA: Bi = { es: "Stripe no contestó. El cobro del día de más que
 type Intencion = import("./cobro-fuera").Intencion;
 const cobroEnCamino = async (rid: string) => !!(await db().query(`select 1 from offsession_charges where kind = 'renta' and ref_id = $1 and status = 'pending'`, [rid])).rowCount;
 async function pagoRenta(c: PoolClient, a: Intencion, pi: string, marca: string | null, l4: string | null) {
+  // Seguridad · S-02 (0471) · Corre en la transacción de cobro-fuera (que no declara): el cobro de la renta lo anota el sistema si nadie declaró.
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "rentas" });
   await c.query(`insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, captured_at, simulated, payment_method)
                  values ($1::bigint, $2, $3, $4, 'rental', $5, 'card', $6, $7, $7, $8, 'captured', $9, $10, now(), $11, $12) on conflict (stripe_payment_intent) do nothing`,
     [a.op, a.payer, a.negocio, a.ciudad, await seqDe(c, a.op!, "rental"), pi, a.monto, a.fee, marca, l4, pi.startsWith("pi_sim_"), a.pm]);
@@ -572,6 +577,7 @@ type Retenido = { pi: string; marca: string | null; ultimos4: string | null } | 
 function cierreRecoger(x: Fila, a: Intencion, hold: Retenido, ap: { v: boolean }) {
   const d = a.detalle as { dep?: number; actor?: string; lic?: boolean; odo?: number | null };
   return async (c: PoolClient, h: { pi: string; marca: string | null; l4: string | null }) => {
+    if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "rentas" }); // Seguridad · S-02 (0471)
     const u = await c.query(`update rentals set status = 'out', out_at = now(), card_failed = false, updated_at = now(),
                              license_checked_by = case when $2 then $3::uuid else license_checked_by end, license_checked_at = case when $2 then now() else license_checked_at end, odometer_out = coalesce($4::int, odometer_out)
                              where id = $1::bigint and status = 'held'`, [x.rid, !!d.lic, d.actor ?? null, d.odo ?? null]);
@@ -651,13 +657,13 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
         const q = await cobroDelBanco(x, a.monto, VC, true);
         if (q.e === "calla" || q.e === "espera") return { ...no(CAMINO_RENTA.es, CAMINO_RENTA.en), enCamino: true };
         await cerrarVerif(VC.pi, q.e === "hecho");
-        const yo = q.e === "hecho" ? await CF.cerrarConfirmado(a, q, (c, h) => pagoRenta(c, a, h.pi, null, null)).then((h) => h.ok && !h.ya) : await CF.rechazarSinCobro(a.id, "renta_no_apartada");
+        const yo = q.e === "hecho" ? await CF.cerrarConfirmado(a, q, async (c, h) => { if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "rentas" }); return pagoRenta(c, a, h.pi, null, null); }).then((h) => h.ok && !h.ya) : await CF.rechazarSinCobro(a.id, "renta_no_apartada");
         if (yo && q.e === "hecho") await CF.alertaSinAplicar(a, { es: `la renta ${x.numero} ya no estaba apartada (${x.st}) cuando el cliente confirmó el cobro con su banco.`, en: `rental ${x.numero} was no longer on hold (${x.st}) when the customer confirmed the charge with their bank.` });
         if (yo) await CF.soltarDeposito(a, { es: `la renta ${x.numero} ya no estaba apartada`, en: `rental ${x.numero} was no longer on hold` });
         return q.e === "hecho" ? { ok: true } : no("Ya no está apartada.", "It is no longer on hold.");
       }
       // La renta ya no está apartada (venció, se canceló o ya salió): lo retenido se suelta y, si la renta se cobró, lo decide el equipo de dinero.
-      const r = await CF.noAplica(a, "renta_no_apartada", { es: `la renta ${x.numero} ya no estaba apartada (${x.st}).`, en: `rental ${x.numero} was no longer on hold (${x.st}).` }, (c, h) => pagoRenta(c, a, h.pi, null, null));
+      const r = await CF.noAplica(a, "renta_no_apartada", { es: `la renta ${x.numero} ya no estaba apartada (${x.st}).`, en: `rental ${x.numero} was no longer on hold (${x.st}).` }, async (c, h) => { if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "rentas" }); return pagoRenta(c, a, h.pi, null, null); });
       await CF.soltarDeposito(a, { es: `la renta ${x.numero} ya no estaba apartada`, en: `rental ${x.numero} was no longer on hold` });
       return r ? { ok: true } : no("Ya no está apartada.", "It is no longer on hold.");
     }
@@ -754,7 +760,7 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
       r = await CF.cerrarConfirmado(a, q, cierre);
     } else {
       if (!espera) {
-        const z = await CF.noAplica(a, "renta_cambio", { es: `la renta ${x.numero} ya no esperaba ese día de más (${x.st}, ${x.dias} días).`, en: `rental ${x.numero} no longer expected that extra day (${x.st}, ${x.dias} days).` }, (c, h) => pagoRenta(c, a, h.pi, null, null));
+        const z = await CF.noAplica(a, "renta_cambio", { es: `la renta ${x.numero} ya no esperaba ese día de más (${x.st}, ${x.dias} días).`, en: `rental ${x.numero} no longer expected that extra day (${x.st}, ${x.dias} days).` }, async (c, h) => { if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "rentas" }); return pagoRenta(c, a, h.pi, null, null); });
         return z ? { ok: true } : no("Solo mientras la tienes.", "Only while you have it.");
       }
       r = await CF.terminarCobro(a, cierre, { verif: { usuario: { id: x.uid, negocio: x.biz, ciudad: x.city }, op: x.op, base: `${a.idem}-cobro`, que: "dia" } });
@@ -888,7 +894,7 @@ async function liquidarDeposito(rid: string): Promise<void> {
   const x = (await db().query<{ op: string; numero: string; uid: string; biz: string; city: string; lateC: number; dmgC: number | null; dmgSt: string | null; st: string }>(
     `select r.operation_id::text as op, o.number as numero, o.user_id::text as uid, o.business_id as biz, o.city_id as city, r.late_cents as "lateC", r.damage_cents as "dmgC", r.damage_status as "dmgSt", r.status as st from rentals r join operations o on o.id = r.operation_id where r.id = $1::bigint`, [rid])).rows[0];
   if (!x || x.st !== "back" || x.dmgSt === "asked" || x.dmgSt === "disputed") return;
-  const P = (await db().query<{ id: string; pi: string; held: number }>(`select id::text, stripe_payment_intent as pi, coalesce(held_cents, amount_cents) as held from payments where operation_id = $1::bigint and kind = 'security' and status = 'held'
+  const P = (await qAcceso<{ id: string; pi: string; held: number }>({ sistema: "rentas" }, `select id::text, stripe_payment_intent as pi, coalesce(held_cents, amount_cents) as held from payments where operation_id = $1::bigint and kind = 'security' and status = 'held'
                 and not exists (select 1 from hold_renewals h where h.payment_id = payments.id and h.status in ('done', 'failed')) order by seq desc limit 1`, [x.op])).rows[0];
   if (!P) return;
   const objetivo = Math.min(P.held, x.lateC + (x.dmgSt === "accepted" || x.dmgSt === "charged" ? x.dmgC ?? 0 : 0));
@@ -899,6 +905,7 @@ async function liquidarDeposito(rid: string): Promise<void> {
     // 25 nov · Ya capturado (reintento o respuesta perdida): se anota lo que Stripe capturó de verdad (r.cobrado), no lo pedido.
     const real = r.cobrado ?? objetivo;
     const tocada = await tx(async (c) => {
+      if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "rentas" }); // Seguridad · S-02 (0471)
       const u = await c.query(`update payments set status = 'captured', amount_cents = $2, fee_cents = least($3::int, $2::int), captured_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [P.id, real, fee]);
       if (!u.rowCount) return false;
       if (x.dmgSt === "accepted") await c.query(`update rentals set damage_status = 'charged', updated_at = now() where id = $1::bigint`, [rid]);
@@ -913,11 +920,12 @@ async function liquidarDeposito(rid: string): Promise<void> {
     // sigue reintentando, ya no en silencio: al tope (SUELTA_INTENTOS) alerta, y la alerta se cierra sola cuando se suelta. Guardián liberarSoloPorLaRegla.
     if ((await soltarSuelta(P.pi, { ...depSuelto(x, P.held, { es: "nada que descontar al cerrar la renta", en: "nothing to deduct when closing the rental" }), pago: P.id, luego: "sigue" })).e !== "liberada") return;
     await tx(async (c) => {
+      if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "rentas" }); // Seguridad · S-02 (0471)
       const u = await c.query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [P.id]);
       if (u.rowCount) await ev(c, x.op, "payment_released", "system", null, { es: "Se liberó el depósito", en: "The deposit was released" });
     });
   }
-  await db().query(`update operations set pay_status = (select case when bool_or(status = 'held') then 'held' when bool_or(status = 'captured') then 'captured' else 'released' end from payments where operation_id = $1::bigint) where id = $1::bigint`, [x.op]);
+  await qAcceso({ sistema: "rentas" }, `update operations set pay_status = (select case when bool_or(status = 'held') then 'held' when bool_or(status = 'captured') then 'captured' else 'released' end from payments where operation_id = $1::bigint) where id = $1::bigint`, [x.op]);
 }
 
 /* ── Lo que hace el cliente ── */
@@ -931,6 +939,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
   const av = await import("./avisos"), href = { href: `/panel/${x.biz}/hoy?det=renta:${numero}`, ref: ["renta", numero] as [string, string] };
   if (que === "cancelar") {
     const ok = await tx(async (c) => {
+      if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId }); // Seguridad · S-02 (0471)
       const u = await c.query(`update rentals set status = 'cancelled', cancelled_at = now(), cancelled_by = 'user', updated_at = now() where id = $1::bigint and status = 'held' and not exists (select 1 from offsession_charges q where q.kind = 'renta' and q.ref_id = rentals.id::text and q.status = 'pending')`, [x.rid]);
       if (!u.rowCount) return false;
       await c.query(`update items set stock_left = stock_left + 1, updated_at = now() where id = $1::bigint and stock_mode = 'qty'`, [x.itemId]);
@@ -944,7 +953,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
   }
   if (que === "tarjeta") {
     if (!/^pm_[A-Za-z0-9_]{3,200}$/.test(String(pm))) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
-    const own = (await db().query(`select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [userId, pm])).rowCount;
+    const own = (await qAcceso<{ v: boolean }>({ usuario: userId }, `select tarjeta_viva($1::uuid, $2) as v`, [userId, pm])).rows[0]?.v; // Seguridad · S-02 (0466): la persona, lo suyo
     if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
     // 29 nov (LAUNCH 9q «dos detalles del "cambia la tarjeta"» (a)) · Si la tarjeta no había pasado se lee con la renta tomada, en la transacción que la
     // cambia (antes, de la lectura de arriba, sin candado): si pedirTarjeta la marcó en ese instante, el negocio, que leyó «cuando lo haga, te avisamos»,
@@ -1176,7 +1185,7 @@ export async function barrerRentas(f: { negocio?: string; userId?: string; numer
   // después se le pregunta a la pasarela. La vieja sigue retenida en el libro mientras la renovación va en camino (este paso la vuelve a recorrer); las que
   // ya se preguntaron hace menos de CADA_MIN esperan su turno sin tapar a las demás.
   const RR = await import("./renovar-retencion");
-  const R = (await db().query<{ id: string }>(
+  const R = (await qAcceso<{ id: string }>({ sistema: "rentas" }, 
     `select p.id::text from payments p join rentals r on r.operation_id = p.operation_id join operations o on o.id = r.operation_id
       where ${W} and p.kind = 'security' and p.status = 'held' and p.held_at < now() - make_interval(hours => ${RR.HORAS_RENOVAR})
         and not exists (select 1 from hold_renewals h where h.payment_id = p.id and h.status in ('done', 'failed'))
@@ -1190,7 +1199,7 @@ export async function barrerRentas(f: { negocio?: string; userId?: string; numer
   });
   // 5. Devueltas con el depósito todavía retenido y nada pendiente (un cobro que falló): se reintenta.
   // 9t6 · (Una renovación en camino no estorba: si la renta vuelve mientras tanto, el depósito viejo se liquida y la nueva, si salió, se suelta sola.)
-  const L = (await db().query<{ rid: string }>(`select r.id::text as rid from rentals r join operations o on o.id = r.operation_id join payments p on p.operation_id = r.operation_id and p.kind = 'security' and p.status = 'held'
+  const L = (await qAcceso<{ rid: string }>({ sistema: "rentas" }, `select r.id::text as rid from rentals r join operations o on o.id = r.operation_id join payments p on p.operation_id = r.operation_id and p.kind = 'security' and p.status = 'held'
         and not exists (select 1 from hold_renewals h where h.payment_id = p.id and h.status in ('done', 'failed'))
       where ${W} and r.status = 'back' and (r.damage_status is null or r.damage_status in ('accepted', 'waived', 'charged')) order by p.held_at, r.id limit 10`, A)).rows;
   await B.cada(L, (x) => `renta ${x.rid}`, (x) => liquidarDeposito(x.rid));
@@ -1214,7 +1223,7 @@ function renovQue(m: import("./renovar-retencion").Motivo, s: Suelta, held: numb
    renovar (Stripe no la tiene, o se soltó la que salió de más). Mientras va en camino no se le avisa nada a nadie. */
 export async function renovacionDeposito(pago: string): Promise<import("./renovar-retencion").Renovar | null> {
   if (!ID.test(String(pago))) return null;
-  const p = (await db().query<{ id: string; op: string; pi: string; held: number; pm: string | null; uid: string; biz: string; city: string; numero: string; n: Bi; cliente: string | null; rid: string }>(
+  const p = (await qAcceso<{ id: string; op: string; pi: string; held: number; pm: string | null; uid: string; biz: string; city: string; numero: string; n: Bi; cliente: string | null; rid: string }>({ sistema: "rentas" }, 
     `select p.id::text, p.operation_id::text as op, p.stripe_payment_intent as pi, coalesce(p.held_cents, p.amount_cents) as held, r.payment_method as pm, r.user_id::text as uid, r.business_id as biz, r.id::text as rid,
             r.city_id as city, o.number as numero, r.item_name as n, nullif(u.first_name, '') as cliente
        from payments p join rentals r on r.operation_id = p.operation_id join operations o on o.id = r.operation_id join users u on u.id = r.user_id
@@ -1228,6 +1237,7 @@ export async function renovacionDeposito(pago: string): Promise<import("./renova
     kind: "renta", pago: p.id, pi: p.pi, op: p.op, negocio: p.biz, ciudad: p.city, uid: p.uid, monto: p.held, fee: 0, destino, pm: p.pm, idem: `renta-renov-${p.id}`, renta: p.rid,
     meta: { rental: p.numero, business_id: p.biz, kind: "security" },
     nueva: async (c, r) => {
+      if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "rentas" }); // Seguridad · S-02 (0471)
       const id = (await c.query<{ id: string }>(
         `insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method, renewed_from)
          values ($1::bigint, $2, $3, $4, 'security', $5, 'card', $6, $7, $7, 0, 'held', coalesce($8, (select v.card_brand from payments v where v.id = $12::bigint)),

@@ -82,6 +82,8 @@ export const DISPUTA_SIN_COBRO_MIN = 15;
    el barrido no crece con el histórico (índice parcial disputes_sin_cobro_creado_idx). Una más vieja que siga sin cobro ya tuvo su alerta. */
 export const DISPUTA_SIN_COBRO_DIAS = 30;
 import { usd as money, motivoDinero, MOTIVO_DEVOLUCION_MAX } from "./dinero-comun";
+import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "@/lib/acceso-db";
+import type { PoolClient } from "pg";
 
 /* Anota la alerta (una vez) y, si es nueva, avisa al equipo de dinero. */
 export async function alertar(kind: TipoAlerta, sujeto: string, x: { monto: number; detalle: Bi; negocio?: string | null; ciudad?: string | null }): Promise<boolean> {
@@ -165,7 +167,7 @@ export async function alertarOtroMonto(tabla: "payments" | "sponsorships" | "eve
 export async function alertarOtroMontoPago(pid: string, pedido: number, cobrado: number | null | undefined): Promise<void> {
   if (cobrado == null || cobrado === pedido) return;
   try {
-    const p = (await db().query<{ num: string | null; biz: string | null; city: string | null }>(
+    const p = (await qAcceso<{ num: string | null; biz: string | null; city: string | null }>({ sistema: "dinero-alertas" }, 
       `select o.number as num, p.business_id as biz, p.city_id as city from payments p left join operations o on o.id = p.operation_id where p.id = $1::bigint`, [pid])).rows[0];
     await alertarOtroMonto("payments", pid, pedido, cobrado, { negocio: p?.biz ?? null, ciudad: p?.city ?? null,
       que: { es: `${p?.num ?? "Cobro"} (cobro ${pid})`, en: `${p?.num ?? "Charge"} (charge ${pid})` } });
@@ -178,7 +180,7 @@ export async function barrerAlertasDinero(): Promise<number> {
   // 9t9 · Cada alerta por su cuenta (lib/barrido-uno.ts): una que no se anota no deja a las demás sin anotar; la tarea sale fallida diciendo cuál. Cada
   // selección con su orden (la más vieja primero; antes sin orden).
   const B = new (await import("./barrido-uno")).Fallos("alertasDinero");
-  const R = (await db().query<{ id: string; amt: number; biz: string | null; city: string | null; n: number; err: string | null }>(
+  const R = (await qAcceso<{ id: string; amt: number; biz: string | null; city: string | null; n: number; err: string | null }>({ sistema: "dinero-alertas" }, 
     `select r.id::text, r.amount_cents as amt, p.business_id as biz, p.city_id as city, r.attempts as n, r.last_error as err from refunds r join payments p on p.id = r.payment_id
       where r.status = 'pending' and r.manual_at is null and r.attempts >= cfg_int('dinero_alerta_intentos')
         and not exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = r.id::text) order by r.created_at, r.id limit 100`)).rows;
@@ -294,7 +296,7 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
   // fallida o hecha muestra la alerta como informativa (antes ofrecía el botón y contestaba «Ya no está pendiente»). Lo decide el servidor.
   // 9t3 (0199) · La base también lo deja cuando lleva 23 h (HORAS_LLAVE) anotada sin un solo intento (nadie la va a mandar ya): la misma regla aquí.
   // 9t5 · La intención de una alerta «sin respuesta» (su tabla, su id y si sigue en camino) y lo último que dijo la consulta a la pasarela.
-  const r = await db().query<Omit<FilaAlerta, "estado" | "aMano" | "preguntar" | "revisar" | "retiene"> & { dias: number | null; monto: string; ult: string | null; mano: boolean; vivo: boolean | null; reciente: boolean; negocio_dinero: string | null }>(
+  const r = await txAcceso({ equipo: s.id }, (c) => c.query<Omit<FilaAlerta, "estado" | "aMano" | "preguntar" | "revisar" | "retiene"> & { dias: number | null; monto: string; ult: string | null; mano: boolean; vivo: boolean | null; reciente: boolean; negocio_dinero: string | null }>(
     `select a.id::text, a.kind, a.subject_id as sujeto, case
               -- 9t8 · La devolución de lo no usado de un patrocinio: en camino (con la regla de la base: sponsorship_refunds_reglas) o rechazada por Stripe; nunca hecha.
               when a.kind = 'refund_stuck' and a.subject_id ~ '^sponsorship_refunds:[0-9]{1,18}$' then exists (select 1 from sponsorship_refunds z where z.id = split_part(a.subject_id, ':', 2)::bigint and z.manual_at is null
@@ -362,7 +364,7 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
        left join lateral (select y.result, y.at, y.stripe_id, y.origin from gateway_checks y where y.subject_kind = o.sk and y.subject_id = o.sid order by y.at desc, y.id desc limit 1) g on true
       where ${CIUD} and ($2::boolean is false or coalesce(x.action, 'reabierta') not in ('resuelta', 'resuelta_a_mano', 'resuelta_sola')) and ($3::bigint is null or a.id < $3::bigint)
         ${solo === "repartidor" ? `and ${SOLO_REPARTIDOR}` : ""}
-      order by a.id desc limit $4::int`, [s.cities, abiertas, antes, n + 1, s.id]);
+      order by a.id desc limit $4::int`, [s.cities, abiertas, antes, n + 1, s.id]));
   // 9t6 · Las gateway_review abiertas: qué se puede elegir (una consulta para todas; el servidor vuelve a decidir al guardar).
   const abiertasRev = r.rows.slice(0, n).filter((x) => x.kind === "gateway_review" && !["resuelta", "resuelta_a_mano", "resuelta_sola"].includes(x.ult ?? ""));
   const rev = abiertasRev.length ? await opcionesDeAlertas(abiertasRev.map((x) => ({ id: x.id, sujeto: x.sujeto }))) : new Map<string, Revisar>();
@@ -451,9 +453,9 @@ export async function notaAlerta(s: Staff, id: string, accion: "me_hago_cargo" |
   // 30 nov (0260 · revisión de Fable, M3) · El negocio de la alerta y el del dinero detrás (el pago de una devolución, la liquidación de una reversión, lo
   // que sobró, el patrocinio): lo de su propio negocio lo decide otra persona del equipo. (N3, 30 nov) Con TODA acción: también «Me hago cargo» (la dejaría
   // «con dueño» a su nombre y el resto del equipo dejaría de mirarla, como no se «toma» un caso suyo en Colas) y «Reabrir». Guardián equipoNoActuaSobreSuNegocio.
-  const a = (await db().query<{ kind: TipoAlerta; sujeto: string; city: string | null; negocio: string | null; negocio_dinero: string | null }>(
+  const a = (await txAcceso({ equipo: s.id }, (c) => c.query<{ kind: TipoAlerta; sujeto: string; city: string | null; negocio: string | null; negocio_dinero: string | null }>(
     `select a.kind, a.subject_id as sujeto, a.city_id as city, a.business_id as negocio, ${NEGOCIO_DEL_DINERO} as negocio_dinero
-       from money_alerts a where a.id = $2::bigint and ${CIUD}`, [s.cities, id])).rows[0];
+       from money_alerts a where a.id = $2::bigint and ${CIUD}`, [s.cities, id]))).rows[0];
   if (!a) return { ok: false, msg: E2("Esa alerta no existe (o no es de tus ciudades).", "That alert doesn’t exist (or isn’t in your cities).") };
   // (Revisión de Fable de 33cd4d9, P1) La única salida sobre lo suyo: si la tiene «con dueño» a su nombre (la última nota es su «Me hago cargo»), la suelta
   // con «Reabrir» (como «Soltar» en Colas); nada más. Guardián equipoNoActuaSobreSuNegocio.
@@ -593,7 +595,7 @@ export async function cerrarAlertaSola(kind: KindSola, sujeto: string, nota: Bi)
 /* 9t7 · Y refund_stuck / transfer_reversal_stuck SOLO cuando la devolución o la reversión quedó hecha (una fallida sigue abierta: si todavía se debe, alguien
    tiene que devolverla otra vez; una resuelta a mano ya tiene su nota). */
 export async function cerrarAlertasResueltas(): Promise<number> {
-  const L = (await db().query<{ kind: KindSola; sujeto: string; st: string }>(
+  const L = (await qAcceso<{ kind: KindSola; sujeto: string; st: string }>({ sistema: "dinero-alertas" }, 
     `select a.kind, a.subject_id as sujeto, o.st from money_alerts a
        join lateral (select z.status as st from subscription_charges z where a.kind = 'charge_stuck' and z.idem_key = a.subject_id
                      union all select z.status from offsession_charges z where a.kind = 'offsession_stuck' and z.idem_key = a.subject_id
@@ -700,7 +702,7 @@ export async function devolverOtraVez(s: Staff, id: string, nota: string, E2: (a
   if (!nm.ok) return { ok: false, msg: E2(nm.msg.es, nm.msg.en) };
   const n = nm.m;
   if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: E2("Esa alerta no existe.", "That alert doesn’t exist.") };
-  const a = (await db().query<{ sujeto: string; city: string | null; op: string | null; num: string | null; pid: string | null; amt: number | null; raiz: string | null; quien: string | null; cliente: string | null; negocio: string | null; negocio_pago: string | null }>(
+  const a = (await qAcceso<{ sujeto: string; city: string | null; op: string | null; num: string | null; pid: string | null; amt: number | null; raiz: string | null; quien: string | null; cliente: string | null; negocio: string | null; negocio_pago: string | null }>({ equipo: s.id }, 
     `select a.subject_id as sujeto, a.city_id as city, p.operation_id::text as op, o.number as num, f.payment_id::text as pid, f.amount_cents as amt, p.user_id::text as quien, o.user_id::text as cliente, a.business_id as negocio, p.business_id as negocio_pago,
             (select split_part(x.idem_key, '~fallida-', 1) from refunds x where x.id = coalesce(f.lines_of, f.id)) as raiz
        from money_alerts a left join refunds f on a.subject_id ~ '^[0-9]{1,18}$' and f.id = a.subject_id::bigint left join payments p on p.id = f.payment_id left join operations o on o.id = p.operation_id
@@ -716,6 +718,7 @@ export async function devolverOtraVez(s: Staff, id: string, nota: string, E2: (a
   let rid: string, estado: string, nueva = false;
   try {
     const x = await tx(async (c) => {
+      if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { equipo: s.id }); // Seguridad · S-02 (0471)
       const r = await anotarDevolucionPago(c, { paymentId: a.pid!, centavos: a.amt!, por: "admin", actorId: s.id, motivo: n, idem: `bol-otra-${a.sujeto}`, otraVezDe: a.sujeto },
         async (c2, h) => {
           nueva = true;
@@ -760,7 +763,7 @@ export async function devueltaPorFuera(s: Staff, id: string, nota: string, E2: (
   if (!nm.ok) return { ok: false, msg: E2(nm.msg.es, nm.msg.en) };
   const n = nm.m;
   if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: E2("Esa alerta no existe.", "That alert doesn’t exist.") };
-  const a = (await db().query<{ sujeto: string; city: string | null; num: string | null; amt: number | null; raiz: string | null; quien: string | null; cliente: string | null; negocio: string | null; negocio_pago: string | null }>(
+  const a = (await qAcceso<{ sujeto: string; city: string | null; num: string | null; amt: number | null; raiz: string | null; quien: string | null; cliente: string | null; negocio: string | null; negocio_pago: string | null }>({ equipo: s.id }, 
     `select a.subject_id as sujeto, a.city_id as city, o.number as num, f.amount_cents as amt, p.user_id::text as quien, o.user_id::text as cliente, a.business_id as negocio, p.business_id as negocio_pago,
             (select split_part(x.idem_key, '~fallida-', 1) from refunds x where x.id = coalesce(f.lines_of, f.id)) as raiz
        from money_alerts a left join refunds f on a.subject_id ~ '^[0-9]{1,18}$' and f.id = a.subject_id::bigint left join payments p on p.id = f.payment_id left join operations o on o.id = p.operation_id
@@ -773,6 +776,7 @@ export async function devueltaPorFuera(s: Staff, id: string, nota: string, E2: (
   const usd = money(a.amt);
   try {
     const hecho = await tx(async (c) => {
+      if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { equipo: s.id }); // Seguridad · S-02 (0471)
       // (Revisión de Fable de c6b39c6, a) El cobro PRIMERO. Depende de que disputes.payment_id tenga su FK a payments (0042): el alta de una disputa toma
       // FOR KEY SHARE sobre el cobro y choca con este FOR UPDATE. Así una disputa que se anota a la vez espera a que esta marca termine, o esta marca la ve
       // (refunds_por_fuera, en la sentencia siguiente) y se rechaza. Sin esa FK esto no bastaría. El mismo orden que refunds_al_banco (cobro, devolución).
@@ -894,7 +898,7 @@ function porCreacion<T extends { creado?: string | null }>(H: T[]): T[] {
 export async function personasDeIntenciones(P: { t: T4; id: string }[]): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>(), L = P.filter((x) => /^\d{1,18}$/.test(x.id));
   if (!L.length) return out;
-  const r = await db().query<{ k: string; u: (string | null)[] | null }>(
+  const r = await qAcceso<{ k: string; u: Array<string | null> | null }>({ sistema: "dinero-alertas" },
     `with x as (select * from unnest($1::text[], $2::bigint[]) as x(t, id))
      select x.t || ':' || x.id as k, case x.t
          when 'refunds' then (select array[p.user_id::text, o.user_id::text, z.actor_id::text] from refunds z join payments p on p.id = z.payment_id left join operations o on o.id = p.operation_id where z.id = x.id)

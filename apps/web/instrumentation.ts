@@ -6,6 +6,12 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NEXT_PHASE !== "phase-production-build") {
     try { (await import("./lib/entorno")).exigirEntorno(); } catch (e) { console.error(String((e as Error)?.message ?? e)); process.exit(1); }
   }
+  // Seguridad · S-03 · En producción, sin la llave que firma quién pide (DB_ACCESO_LLAVE; lib/acceso-db.ts) la app no arranca.
+  if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NEXT_PHASE !== "phase-production-build") {
+    try {
+      if ((await import("./lib/entorno")).entornoActual() === "produccion" && !/^[0-9a-f]{64,128}$/i.test(process.env.DB_ACCESO_LLAVE ?? "")) throw new Error("CANDADO: falta DB_ACCESO_LLAVE (la llave que firma quién pide para la base). La app no arranca.");
+    } catch (e) { console.error(String((e as Error)?.message ?? e)); process.exit(1); }
+  }
   // Misma forma que onRequestError: la condición con NEXT_RUNTIME la resuelve Next al compilar y el borde no arrastra la base.
   if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NEXT_PHASE !== "phase-production-build" && !!process.env.DATABASE_URL) {
     try {

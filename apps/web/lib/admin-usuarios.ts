@@ -4,6 +4,7 @@ import type { Staff } from "./admin";
 import { db } from "./db";
 import { telefonoBonito } from "./panel";
 import { uuidONulo } from "./llave-sql";
+import { qAcceso } from "./acceso-db";
 const APP_NOMBRE: Record<string, string> = Object.fromEntries(DEF_APPS.map((a) => [a.key, a.nombre.es]));
 
 /* ADM-USR · Usuarios: lista con filtros y el 360° de una persona. Acotado a las ciudades de quien mira (Mi ciudad de la
@@ -186,17 +187,17 @@ export type Usuario360 = NonNullable<Awaited<ReturnType<typeof usuario360>>>;
 /* 9n-9 · Usuarios 360° › Dinero (prototipo usrDetail «din»; solo quien ve transacciones, tx:ver): lo cobrado en 90 días, lo retenido ahora y lo
    devuelto; sus tarjetas guardadas (marca y últimos 4: el número completo lo guarda Stripe) y sus últimos cobros con el negocio y el estado.
    El Wallet del prototipo no existe en el código (plan fase 6 §6 #8: solo tarjeta): no se muestra. Después de usuario360() (permiso y ciudad). */
-export async function dinero360(uid: string) {
+export async function dinero360(uid: string, staffId: string) {
   const [k, tarjetas, cobros] = await Promise.all([
-    db().query<{ cobrado: number; retenido: number; devuelto: number; n: number }>(
+    qAcceso<{ cobrado: number; retenido: number; devuelto: number; n: number }>({ equipo: staffId }, 
       `select coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.captured_at > now() - interval '90 days'), 0)::int as cobrado,
               coalesce(sum(p.amount_cents) filter (where p.status = 'held'), 0)::int as retenido,
               coalesce(sum(p.refunded_cents) filter (where p.created_at > now() - interval '90 days'), 0)::int as devuelto,
               count(*)::int as n
          from payments p where p.user_id = $1`, [uid]),
-    db().query<{ brand: string; last4: string; exp: string; def: boolean; sim: boolean }>(
+    qAcceso<{ brand: string; last4: string; exp: string; def: boolean; sim: boolean }>({ equipo: staffId }, 
       `select brand, last4, exp, is_default as def, simulated as sim from payment_methods where user_id = $1 and status = 'active' order by is_default desc, created_at desc limit 10`, [uid]),
-    db().query<{ id: string; negocio: string; biz: string; num: string | null; cents: number; devuelto: number; status: string; kind: string; at: string; last4: string | null }>(
+    qAcceso<{ id: string; negocio: string; biz: string; num: string | null; cents: number; devuelto: number; status: string; kind: string; at: string; last4: string | null }>({ equipo: staffId }, 
       `select p.id::text, b.name as negocio, b.id as biz, o.number as num, p.amount_cents as cents, p.refunded_cents as devuelto, p.status, p.kind, p.created_at as at, p.card_last4 as last4
          from payments p join businesses b on b.id = p.business_id left join operations o on o.id = p.operation_id
         where p.user_id = $1 order by p.created_at desc limit 20`, [uid]),

@@ -35,6 +35,10 @@ const casos = [
   ['sinRetornoTrasEscribir', 'una aceptada con un «return no(» de más (quitarResena)', RE,
     '    await c.query(`select reviews_stats($1)`, [negocio]);\n    return { ok: true, id: r.rows[0].id } as const;',
     '    await c.query(`select reviews_stats($1)`, [negocio]);\n    if (!negocio) return no("x", "x");\n    return { ok: true, id: r.rows[0].id } as const;', true],
+  // Seguridad · S-02 · también dentro de una transacción con quién pide (txAcceso): compartirTelefono devuelve «no» tras escribir el mensaje del sistema.
+  ['sinRetornoTrasEscribir', 'un «no» tras escribir dentro de txAcceso (compartirTelefono)', 'apps/web/lib/mensajes.ts',
+    "    await c.query(`insert into chat_messages (thread_id, sender, sender_user_id, body) values ($1, 'system', $2, $3)`, [t.id, userId, txt]);\n",
+    "    await c.query(`insert into chat_messages (thread_id, sender, sender_user_id, body) values ($1, 'system', $2, $3)`, [t.id, userId, txt]);\n    if (!txt) return no(\"x\", \"x\");\n", true],
   ['sinRetornoTrasEscribir', 'una aceptada sin su porqué', GU, '["apps/web/lib/jobs.ts|aplicar", [1, SIN_FILAS]],', '["apps/web/lib/jobs.ts|aplicar", [1, ""]],', true],
   ['sinRetornoTrasEscribir', 'control: un «no» ANTES de soltar la retención', RS,
     '    if (ii === 0 && hh < x.now + 60) return no(', '    if (pp > 40) return no("x", "x");\n    if (ii === 0 && hh < x.now + 60) return no(', false],
