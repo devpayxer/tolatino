@@ -11,8 +11,9 @@ export type RampRepartidor = { driver: string; nombre: string; estado: EstadoRam
 /* De las constancias de un repartidor en un negocio (más nuevas primero), la que manda: la aprobada (vigente o ya vencida por fecha), si no la que está en
    revisión, si no la última rechazada. Una en revisión al lado de una aprobada es su renovación. Pura (la mide pruebas/e2e/alc9al13.cjs). */
 export function estadoDeRamp(L: Pick<Ramp, "id" | "estado" | "vigente" | "vence" | "rechazo">[]): Omit<RampRepartidor, "driver" | "nombre"> {
-  const ap = L.find((x) => x.estado === "approved"), rev = L.find((x) => x.estado === "review"), rech = L.find((x) => x.estado === "rejected");
-  if (ap) return { estado: ap.vigente ? "aprobada" : "vencida", vence: ap.vence, rechazo: null, renovacion: !!rev, certId: ap.id, revisionId: rev?.id ?? null };
+  // Seguridad · S-08 · La aprobada que el barrido ya pasó a «expired» (0451) se sigue diciendo «vencida», como la aprobada fuera de fecha; ya no se retira.
+  const ap = L.find((x) => x.estado === "approved") ?? L.find((x) => x.estado === "expired"), rev = L.find((x) => x.estado === "review"), rech = L.find((x) => x.estado === "rejected");
+  if (ap) return { estado: ap.vigente ? "aprobada" : "vencida", vence: ap.vence, rechazo: null, renovacion: !!rev, certId: ap.estado === "approved" ? ap.id : null, revisionId: rev?.id ?? null };
   if (rev) return { estado: "revision", vence: rev.vence, rechazo: null, renovacion: false, certId: rev.id, revisionId: rev.id };
   if (rech) return { estado: "rechazada", vence: rech.vence, rechazo: RECHAZOS_RAMP[rech.rechazo ?? ""] ?? null, renovacion: false, certId: null, revisionId: null };
   return { estado: "sin", vence: null, rechazo: null, renovacion: false, certId: null, revisionId: null };
