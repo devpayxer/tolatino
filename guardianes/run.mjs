@@ -37716,7 +37716,7 @@ const guardianes = {
     // (4d) Seguridad · S-02 · Lo que el panel, los avisos, los cobros y la reserva saben sin ver la fila (0466) responde SOLO eso: marca y últimos 4
     // (tarjeta_resumen), sí o no (tarjeta_viva, que además exige a la persona) y la cuenta de una silla con cobros activos (silla_cuenta_cobro). Ni la huella,
     // ni el banco, ni de quién es. El panel, de cada silla suya: estado, últimos 4 del banco y si cobra (sillas_cobro_estado, solo al negocio dueño).
-    // Y la compra de un cliente (0467): de la cuenta de cobro del negocio, solo la cuenta, si cobra y si está en pausa (negocio_cuenta_cobro); ni el banco,
+    // Y la compra de un cliente (0467, 0474): de la cuenta de cobro del negocio, solo la cuenta y si cobra (negocio_cuenta_cobro; «pausada», siempre false); ni el banco,
     // ni lo que pide Stripe, ni el motivo de la pausa ni quién la puso.
     {
       const sinC = (c) => c.replace(/--[^\n]*/g, " ").replace(/\s+/g, " ").trim();
@@ -37725,7 +37725,7 @@ const guardianes = {
         ["tarjeta_viva", "begin perform acceso_exigir_lectura(p_usuario, 'tarjeta_viva'); return coalesce(exists (select 1 from payment_methods m where m.user_id = p_usuario and m.stripe_pm_id = p_pm and m.status = 'active'), false); end"],
         ["sillas_cobro_estado", "begin perform acceso_exigir_negocio(p_negocio, 'sillas_cobro_estado'); return query select mp.member_id, mp.status, mp.bank_last4, mp.charges_enabled from member_payout_accounts mp join business_members m on m.id = mp.member_id where m.business_id = p_negocio; end"],
         ["silla_cuenta_cobro", "select mp.stripe_account_id from member_payout_accounts mp where mp.member_id = p_miembro and mp.charges_enabled"],
-        ["negocio_cuenta_cobro", "select a.stripe_account_id, a.charges_enabled, a.payouts_paused from stripe_accounts a where a.business_id = p_negocio"],
+        ["negocio_cuenta_cobro", "select a.stripe_account_id, a.charges_enabled, false from stripe_accounts a where a.business_id = p_negocio"],
         // Seguridad · S-02 (0470) · la ruta de la foto de un mensaje sabe solo el negocio del hilo de la foto, y solo la persona declarada.
         ["chat_foto_negocio", "begin perform acceso_exigir_persona(p_usuario, 'chat_foto_negocio'); return (select t.business_id from chat_messages m join chat_threads t on t.id = m.thread_id where m.media_id = p_media order by m.id limit 1); end"],
       ];
