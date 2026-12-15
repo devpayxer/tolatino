@@ -406,11 +406,10 @@ function SiteHeader({
         cursor: 'pointer',
         whiteSpace: 'nowrap'
       }
-    }, t.icon ? /*#__PURE__*/React.createElement(__ds_scope.Icon, {
+    }, t.art ? t.art : t.icon ? /*#__PURE__*/React.createElement(__ds_scope.Icon, {
       name: t.icon,
-      size: 20,
-      strokeWidth: 2.1,
-      color: t.hue || 'currentColor'
+      size: 16,
+      strokeWidth: 1.9
     }) : null, t.label);
   })) : null);
 }

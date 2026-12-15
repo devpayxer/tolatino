@@ -92,8 +92,8 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
           searchPlaceholder={desk ? bp?.ph ?? t.searchDesk : t.searchIn}
           loginLabel={t.login}
           publishLabel={t.publish}
-          // 15 dic · Cada sección con su ícono en el color de su módulo (tokens del sistema: Negocios open, Comunidad action, Eventos mod-events).
-          tabs={t.tabs.map((label, i) => ({ id: ["home", "neg", "com", "evt"][i], label, icon: ["home", "store", "users", "ticket"][i], hue: ["var(--tl-ink)", "var(--tl-open)", "var(--tl-action)", "var(--tl-mod-events)"][i] }))}
+          // 15 dic · Cada sección con su ícono ilustrado (IconoSeccion: Creattie estilo G con los colores de To'Latino).
+          tabs={t.tabs.map((label, i) => { const id = (["home", "neg", "com", "evt"] as const)[i]; return { id, label, art: <UI.IconoSeccion id={id} size={30} /> }; })}
           activeTab={activo}
           onTab={ir}
           onHome={() => router.push("/")}
