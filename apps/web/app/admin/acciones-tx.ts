@@ -13,7 +13,6 @@ import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { centavosDeTexto, MONTO_MAL, motivoDinero, MOTIVO_DEVOLUCION_MAX } from "@/lib/dinero-comun";
-import { qAcceso } from "@/lib/acceso-db";
 
 export async function exportarTx(filtros: Record<string, string>): Promise<ResAdm & { archivo?: string; nombre?: string }> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -52,7 +51,7 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni devolver desde un pedido de su propio negocio (el dinero sale de su negocio:
   // lo suyo, desde su panel). Guardián equipoNoActuaSobreSuNegocio.
   if (await esSuNegocio(db(), s.id, o.negocio)) return { ok: false, mensaje: E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
-  const hay = (await qAcceso({ equipo: s.id }, `select 1 from payments where operation_id = $1::bigint and kind = any($2::text[]) and status in ('captured', 'partially_refunded')`, [o.id, KINDS[o.kind] ?? []])).rowCount;
+  const hay = (await db().query(`select 1 from payments where operation_id = $1::bigint and kind = any($2::text[]) and status in ('captured', 'partially_refunded')`, [o.id, KINDS[o.kind] ?? []])).rowCount;
   if (!hay) return { ok: false, mensaje: E2("Ese pedido no se pagó con tarjeta (o no es de tus ciudades).", "That order was not paid by card (or it is not in your cities).") };
   // 20 nov · La auditoría entra con CADA parte devuelta, en la transacción que la anota (devolverOperacion → devolverPago, alGuardar): antes se
   // escribía aparte, después de todas las partes; si el proceso moría en ese hueco quedaba dinero devuelto sin auditoría. Guardián auditoriaDelAdminConElCambio.

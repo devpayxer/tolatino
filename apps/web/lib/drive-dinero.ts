@@ -6,7 +6,6 @@ import { db, tx } from "./db";
 import { usd } from "./dinero-comun";
 import { pasarela } from "./pagos/pasarela";
 import { esSuPersona } from "./su-persona";
-import { hayAcceso, ponerAcceso, qAcceso } from "@/lib/acceso-db";
 import {
   CIERRE_BASE, CIERRE_DE, devolverAlNegocio, planCierre, type Cierre, type ModoCliente, type PlanCierre, type ReglaVigente,
 } from "./drive-dinero-calculo";
@@ -188,7 +187,6 @@ export async function cerrarDrive(x: CierreIn): Promise<{ ok: true; plan: PlanCi
   let r: { op: string; plan: PlanCierre | null; refund: number; conserva: boolean; cierre: Cierre };
   try {
     r = await tx(async (c) => {
-      if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "drive" }); // Seguridad · S-02 (0471)
       // El candado de la entrega (el libro y el recobro de la misma entrega van uno detrás del otro); lo congelado se lee después, sin candado.
       await c.query(`select id from drive_deliveries where id = $1::bigint for update`, [x.entrega]);
       const d = (await c.query<{ id: string; op: string; fee: number | null; tax: number | null; tip: number | null; status: string; aceptada: boolean; returned: boolean; cliente: number; absorbe: boolean }>(
@@ -272,12 +270,12 @@ export async function mandarPartesDevolucion(opId: string): Promise<void> { awai
 export async function ejecutarRecobrosDrive(opId: string, o: { horasLlave?: number } = {}): Promise<{ hechos: number; pendientes: number }> {
   const H = o.horasLlave ?? HORAS_LLAVE_DRIVE;
   // 0432 · La parte de una devolución es un reverso más (de la transferencia del cobro de SU devolución): aquí va como 'reverse', con su marca (parte).
-  const R = (await qAcceso<{ id: string; kind: "reverse" | "return"; parte: boolean; n: number; idem: string; horas: number; ultimo: string | null; pi: string | null; acct: string | null; biz: string | null; city: string | null }>({ sistema: "drive" }, 
+  const R = (await db().query<{ id: string; kind: "reverse" | "return"; parte: boolean; n: number; idem: string; horas: number; ultimo: string | null; pi: string | null; acct: string | null; biz: string | null; city: string | null }>(
     `select r.id::text, case when r.kind = 'refund_share' then 'reverse' else r.kind end as kind, r.kind = 'refund_share' as parte, r.amount_cents as n, r.idem_key as idem, extract(epoch from now() - r.created_at)::float8 / 3600 as horas,
             (select x.code from drive_recovery_results x where x.recovery_id = r.id order by x.id desc limit 1) as ultimo,
             case when r.kind = 'refund_share' then (select p.stripe_payment_intent from refunds k join payments p on p.id = k.payment_id where k.id = r.refund_id)
                  else (select p.stripe_payment_intent from payments p where p.operation_id = r.operation_id and p.kind = 'full' and p.method = 'card' order by p.id desc limit 1) end as pi,
-            (select k.cuenta from negocio_cuenta_cobro(r.business_id) k) as acct, r.business_id as biz, r.city_id as city
+            (select a.stripe_account_id from stripe_accounts a where a.business_id = r.business_id) as acct, r.business_id as biz, r.city_id as city
        from drive_recoveries r
       where r.operation_id = $1::bigint and (r.kind in ('reverse', 'return') or (r.kind = 'refund_share' and exists (select 1 from refunds k where k.id = r.refund_id and (k.status = 'done' or k.manual_at is not null))))
         and not exists (select 1 from drive_recovery_results x where x.recovery_id = r.id and x.outcome = 'done') order by r.id`, [opId])).rows;

@@ -1,5 +1,4 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { qAcceso, txAcceso } from "@/lib/acceso-db";
 import { auditar, staff } from "@/lib/admin";
 import { colasVisibles } from "@/lib/admin-colas";
 import { yo } from "@/lib/cuenta";
@@ -27,40 +26,25 @@ export const dynamic = "force-dynamic";
 // 23 nov · El MISMO 404 para «no tienes permiso», «no existe» y «el archivo no está en el almacén», y nunca se guarda (private, no-store): un
 // navegador o Cloudflare no siguen dando 404 cuando el archivo vuelve. Guardián almacenPrivadoSinQuinientos.
 const no = () => new NextResponse(null, { status: 404, headers: { "cache-control": "private, no-store" } });
-type HiloFoto = { msg: string | null; oculto: boolean; hilo: string | null; vecino: string | null; biz: string | null; city: string | null };
-type Foto = HiloFoto & { url: string; var_widths: number[] | null; subio: string | null; status: string };
-const HILO_FOTO = `select cm.id::text as msg, cm.hidden_at is not null as oculto, t.id::text as hilo, t.user_id::text as vecino, t.business_id as biz, t.city_id as city
-  from chat_messages cm join chat_threads t on t.id = cm.thread_id where cm.media_id = $1::uuid order by cm.id limit 1`;
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return no();
-  const f = (await db().query<{ url: string; var_widths: number[] | null; subio: string | null; status: string }>(
-    `select x.url, x.var_widths, x.uploaded_by::text as subio, x.status from media x
+  const m = (await db().query<{ url: string; var_widths: number[] | null; subio: string | null; status: string; msg: string | null; oculto: boolean; hilo: string | null; vecino: string | null; biz: string | null; city: string | null }>(
+    `select x.url, x.var_widths, x.uploaded_by::text as subio, x.status, cm.id::text as msg, cm.hidden_at is not null as oculto,
+            t.id::text as hilo, t.user_id::text as vecino, t.business_id as biz, t.city_id as city
+       from media x left join chat_messages cm on cm.media_id = x.id left join chat_threads t on t.id = cm.thread_id
       where x.id = $1::uuid and x.owner_kind = 'chat' and x.private and x.purged_at is null and x.status in ('visible', 'review') and x.url like 'privado/m/%'`, [id])).rows[0];
-  if (!f) return fotoDeVecinos(req, id);
+  if (!m) return fotoDeVecinos(req, id);
   const me = await yo();
   if (!me) return no();
-  // Seguridad · S-02 · El hilo de la foto lo filtra la base (chat_messages y chat_threads con RLS): la persona ve el suyo; del negocio, solo después de
-  // accesoPanel («Mensajes») y declarando ese negocio; el equipo, declarado, con su caso abierto abajo. Para saber a qué negocio preguntar, la persona
-  // con sesión recibe solo el id del negocio del hilo (chat_foto_negocio, 0470: como su dueño, exige a la persona declarada).
-  let m: Foto = { ...f, msg: null, oculto: false, hilo: null, vecino: null, biz: null, city: null };
-  const suyo = (await qAcceso<HiloFoto>({ usuario: me.id }, HILO_FOTO, [id])).rows[0];
-  if (suyo) m = { ...f, ...suyo };
-  else {
-    const b = (await txAcceso({ usuario: me.id }, (c) => c.query<{ b: string | null }>(`select chat_foto_negocio($1::uuid, $2::uuid) as b`, [me.id, id]))).rows[0]?.b ?? null;
-    const delNegocio = b && (await accesoPanel(b, "msg")) ? (await qAcceso<HiloFoto>({ negocio: b }, HILO_FOTO, [id])).rows[0] : undefined;
-    if (delNegocio) m = { ...f, ...delNegocio };
-  }
   let ver: Ver | undefined; // el renglón del equipo se deja solo si el archivo existe y sale (entregarPrivado alEntregar)
   let ok = me.id === m.subio;
   const lista = m.status === "visible" && !!m.msg && !m.oculto;
   if (!ok && lista && m.vecino === me.id) ok = true;
   if (!ok && lista && m.biz) ok = !!(await accesoPanel(m.biz, "msg"));
-  if (!ok) {
+  if (!ok && m.hilo) {
     const s = await staff();
-    const delEquipo = s && !m.hilo ? (await qAcceso<HiloFoto>({ equipo: s.id }, HILO_FOTO, [id])).rows[0] : undefined;
-    if (delEquipo) m = { ...f, ...delEquipo };
-    if (s && m.hilo && (!s.cities.length || (m.city && s.cities.includes(m.city)))) {
+    if (s && (!s.cities.length || (m.city && s.cities.includes(m.city)))) {
       const colas = colasVisibles(s);
       const caso = (await db().query<{ q: string }>(
         `select q.queue as q from queue_items q
@@ -106,7 +90,7 @@ async function fotoDeVecinos(req: Request, id: string) {
       // La foto en «medios» (el modelo la marcó o no respondió) o la conversación reportada con su reporte abierto.
       const med = (await db().query<{ city: string | null }>(
         `select q.city_id as city from queue_items q where q.status = 'open' and q.queue = 'medios' and q.subject_kind = 'media' and q.subject_id = $1 limit 1`, [id])).rows[0];
-      const rep = med && colas.includes("medios") && enCiudad(med.city) ? null : await dmFotoConReporte(s.id, id);
+      const rep = med && colas.includes("medios") && enCiudad(med.city) ? null : await dmFotoConReporte(id);
       const caso = med && colas.includes("medios") && enCiudad(med.city) ? { por: "foto en revisión", city: med.city, msg: null as string | null }
         : rep && colas.includes("chat") && enCiudad(rep.city) ? { por: "conversación reportada", city: rep.city, msg: rep.msg } : null;
       if (caso) {

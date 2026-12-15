@@ -87,9 +87,8 @@ const RAMP_TAG: Record<string, [string, string, string]> = { aprobada: ["APROBAD
 const isoDeTecleada = (v: string) => (/^\d{2}\/\d{2}\/\d{4}$/.test(v) ? `${v.slice(6)}-${v.slice(0, 2)}-${v.slice(3, 5)}` : null);
 async function subirConstancia(negocio: string, driver: string, vence: string, archivo: File): Promise<{ ok: boolean; mensaje?: { es: string; en: string } }> {
   const fd = new FormData();
-  // Seguridad · S-08 · negocio, repartidor y vencimiento van en la dirección: el servidor decide antes de recibir el archivo (el cuerpo solo lo lleva a él).
-  fd.append("constancia", archivo, archivo.name || "constancia");
-  const r = await fetch(`/api/alcohol/ramp?${new URLSearchParams({ negocio, repartidor: driver, vence })}`, { method: "POST", body: fd, credentials: "same-origin" }).catch(() => null);
+  fd.append("negocio", negocio); fd.append("repartidor", driver); fd.append("vence", vence); fd.append("constancia", archivo, archivo.name || "constancia");
+  const r = await fetch("/api/alcohol/ramp", { method: "POST", body: fd, credentials: "same-origin" }).catch(() => null);
   const j = r ? ((await r.json().catch(() => null)) as { ok: boolean; mensaje?: { es: string; en: string } } | null) : null;
   return j ?? { ok: false, mensaje: { es: "No se pudo subir. Revisa tu señal e inténtalo otra vez.", en: "Could not upload. Check your signal and try again." } };
 }

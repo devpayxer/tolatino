@@ -18,7 +18,6 @@
 //      equipo: ni sistema:); la app no inserta aunque ponga la marca; el mostrador exige el pedido listo; solo AAAA-MM-DD; la ciudad, la del pedido.
 // Uso: DATABASE_URL=… node pruebas/e2e/alc9al2.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
-const { declarar } = require('../lib/acceso-firmado.cjs'); // Seguridad · S-03: quién pide, firmado como lo firma la app
 const path = require('path'), { spawnSync } = require('child_process');
 const { randomUUID } = require('crypto');
 const { cargar } = require('../lib/ts-servidor.cjs');
@@ -50,10 +49,10 @@ const formas = (x) => [iso(x), us(x), `${x.y}/${p2(x.m)}/${p2(x.d)}`, `${x.y}${p
   const B = { db: () => ({ query: (...a) => enFila(() => conSp(() => comoApp(() => C.query(...a)))) }), tx: (f) => enFila(() => conSp(() => comoApp(() => f(C)))) };
   const q = (t, v = []) => enFila(() => conSp(() => C.query(t, v)));
   const v1 = async (t, v = []) => (await q(t, v)).rows[0];
-  const falla = async (t, v = [], app = null) => { try { await enFila(() => conSp(() => (app ? comoApp(async () => { await declarar(C, app); return C.query(t, v); }) : C.query(t, v)))); return null; } catch (e) { return String(e.message); } };
+  const falla = async (t, v = [], app = null) => { try { await enFila(() => conSp(() => (app ? comoApp(async () => { await C.query(`select set_config('tolatino.acceso', $1, true)`, [app]); return C.query(t, v); }) : C.query(t, v)))); return null; } catch (e) { return String(e.message); } };
   // Con la marca de la app y como la app, una consulta suelta (para mirar lo que la RLS deja ver).
   // La marca dura lo que la transacción (y esta prueba es UNA): sin quien pide se pone vacía a propósito.
-  const comoQuien = (acc, t, v = []) => enFila(() => conSp(() => comoApp(async () => { await declarar(C, acc ?? ''); return C.query(t, v); })));
+  const comoQuien = (acc, t, v = []) => enFila(() => conSp(() => comoApp(async () => { await C.query(`select set_config('tolatino.acceso', $1, true)`, [acc ?? '']); return C.query(t, v); })));
   const atrasar = (t, v = []) => enFila(() => conSp(async () => { await C.query('set local session_replication_role = replica'); const r = await C.query(t, v); await C.query('set local session_replication_role = origin'); return r; }));
 
   try {
@@ -218,7 +217,7 @@ const formas = (x) => [iso(x), us(x), `${x.y}/${p2(x.m)}/${p2(x.d)}`, `${x.y}${p
     // El archivo de «Tus datos» (datosDeCuenta + vistaPrevia, los reales, como el sistema de exportar): el cliente recibe las revisiones de SUS pedidos
     // (por customer_user_id, que el disparador copia del pedido), sin quién revisó ni la ubicación; quien revisó no se lleva las de los pedidos de otros.
     const archivo = (u) => enFila(() => conSp(() => comoApp(async () => {
-      await declarar(C, 'sistema:exportar');
+      await C.query(`select set_config('tolatino.acceso', 'sistema:exportar', true)`);
       return X9.vistaPrevia(await X9.datosDeCuenta(u, C), C, 1000);
     })));
     const parte = (a) => a.find((x) => x.k === 'revisiones_de_identificacion');
@@ -284,7 +283,7 @@ const formas = (x) => [iso(x), us(x), `${x.y}/${p2(x.m)}/${p2(x.d)}`, `${x.y}${p
       ok(/solo quien la hizo/.test(await falla(`select alcohol_id_registrar($1::bigint, $2::uuid, 'repartidor', 'puerta', 'ok', 'licencia', null, true, true, true, true, true, null, null)`, [opE, dario], `equipo:${randomUUID()}`) ?? ''), 'el equipo tampoco');
       // La app no inserta en las dos tablas aunque ponga la marca de la función (no tiene el permiso).
       const conMarca = (marca, t, v) => enFila(() => conSp(() => comoApp(async () => {
-        await declarar(C, `usuario:${gina}`); await C.query(`select set_config($1, '1', true)`, [marca]); return C.query(t, v);
+        await C.query(`select set_config('tolatino.acceso', $1, true), set_config($2, '1', true)`, [`usuario:${gina}`, marca]); return C.query(t, v);
       }))).then(() => null, (e) => String(e.message));
       ok(/permission denied/.test(await conMarca('tl.alc_edad', `insert into age_attestations (user_id, city_id, result, context, terms_version) values ($1::uuid, 'hzl', 'ok', 'checkout', 'alc-edad-2026-12')`, [gina]) ?? ''),
         'la app con la marca tl.alc_edad puesta no inserta una declaración (sin permiso de insert)');

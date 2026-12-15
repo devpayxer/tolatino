@@ -22,8 +22,6 @@ python3 -I -c 'import sys, json, yaml; json.dump(yaml.safe_load(open(sys.argv[1]
 cp "$RAIZ/apps/web/lib/compa/canales-proveedor.ts" "$T/src/compa/"
 # 23 nov · LA regla de las direcciones de simulador, real: TELNYX_API_BASE y WHATSAPP_API_BASE solo valen con TOLATINO_ENTORNO=pruebas y locales.
 cp "$RAIZ/apps/web/lib/origen-pruebas.ts" "$T/src/"
-# 14 dic (Seguridad · S-11) · LA lista blanca de destinos de EE. UU. (lib/destino-eeuu.ts, sin importaciones): la real, sin stub.
-cp "$RAIZ/apps/web/lib/destino-eeuu.ts" "$T/src/"
 echo 'module.exports = {};' > "$T/node_modules/server-only/index.js"
 # 23 nov · El lector de las llaves de los proveedores (lib/llaves-proveedores.ts) en el contrato: SOLO el entorno (el llavero vive en la base, que el
 # contrato no tiene). Es el camino de respaldo del lector real: la variable del entorno manda.

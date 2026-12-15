@@ -1,6 +1,5 @@
 import "server-only";
 import { db } from "./db";
-import { qAcceso } from "@/lib/acceso-db";
 
 /* 9m · Mi cuenta › Pagos y movimientos (L773, L936): todo lo que se cobró, se retuvo, se liberó o se devolvió a la persona, de cada módulo (pedidos,
    citas, mesas, boletos, apartados, rentas…), con su tarjeta (marca y últimos 4) y el enlace a su orden. Solo lo suyo (payments.user_id). Lo
@@ -18,7 +17,7 @@ const RUTA: Record<string, (n: string) => string> = {
 export async function misMovimientos(userId: string, cursor: string | null, n = 30): Promise<{ items: Movimiento[]; mas: string | null }> {
   const [ca, ci] = (cursor ?? "").split("|");
   const desde = ca && /^\d{4}-\d{2}-\d{2}T/.test(ca) ? ca : null;
-  const r = await qAcceso<{ id: string; tipo: Movimiento["tipo"]; at: string; centavos: number; negocio: string | null; numero: string | null; kind: string | null; brand: string | null; last4: string | null; estado: string }>({ usuario: userId }, 
+  const r = await db().query<{ id: string; tipo: Movimiento["tipo"]; at: string; centavos: number; negocio: string | null; numero: string | null; kind: string | null; brand: string | null; last4: string | null; estado: string }>(
     `with m as (
        select 'p' || p.id as id,
               case when p.status = 'failed' then 'fallo' when p.status = 'held' then 'retenido' when p.status = 'released' then 'liberado' else 'cobro' end as tipo,

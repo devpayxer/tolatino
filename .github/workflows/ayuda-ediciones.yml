@@ -1,8 +1,6 @@
 # 9f-5 · La ayuda editada en el Super Admin del sandbox (Textos y páginas › Ayuda › Editar), para pasarla al repo: el repo es la fuente (fase7-compa.md
-# §6 #12). Solo lectura: imprime lo editado y vivo (el texto de lo público; de lo del equipo, solo la sección). Claude lo lee aquí y lo lleva a
-# docs/ayuda/ en su siguiente commit; al desplegarse, la edición queda «Pasó al repo». A mano o una vez al día.
-# Seguridad · S-12 · Con Cloudflare Access delante, lo lee de /api/vigia/ayuda con el token OIDC de GitHub de ESTE flujo (audiencia tolatino-vigia,
-# un token por pedido): sin llaves guardadas. Guardián vigiaPorOidc.
+# §6 #12). Solo lectura: imprime lo editado y vivo (/api/ayuda/ediciones: el texto de lo público; de lo del equipo, solo la sección). Claude lo lee aquí y
+# lo lleva a docs/ayuda/ en su siguiente commit; al desplegarse, la edición queda «Pasó al repo». A mano o una vez al día.
 name: Ayuda editada
 on:
   workflow_dispatch:
@@ -10,7 +8,6 @@ on:
     - cron: '41 9 * * *'
 permissions:
   contents: read
-  id-token: write
 jobs:
   leer:
     runs-on: ubuntu-latest
@@ -18,11 +15,7 @@ jobs:
     steps:
       - name: Ediciones vivas del sandbox
         run: |
-          set -euo pipefail
-          T=$(curl -sS -m 30 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=tolatino-vigia" | python3 -c 'import json, sys; print(json.load(sys.stdin)["value"])')
-          echo "::add-mask::$T"
-          code=$(printf 'Authorization: Bearer %s\n' "$T" | curl -sS -m 30 -H @- -o ed.json -w '%{http_code}' https://pruebas.tolatino.com/api/vigia/ayuda) || code=000
-          [ "$code" = 200 ] || { echo "::error::/api/vigia/ayuda contestó $code (401 = token no aceptado; 302 = la ruta no está abierta en Access)"; exit 1; }
+          curl -s -m 30 https://pruebas.tolatino.com/api/ayuda/ediciones -o ed.json || { echo "sin respuesta"; exit 0; }
           python3 - <<'PY'
           import json
           d = json.load(open("ed.json")).get("ediciones", [])
