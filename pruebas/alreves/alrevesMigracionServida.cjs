@@ -15,19 +15,23 @@ const casos = [
   ['cambia una servida (la última)', ultima, (t) => t + '\n-- zz al revés\n', /cambió de contenido/],
   ['cambia una servida (la primera)', vieja, (t) => t.replace(/;/, '; '), /cambió de contenido/],
   ['borra una servida', ultima, null, /desapareció/],
-  ['una migración nueva no cae', nueva, () => 'select 1;\n', null],
+  // La nueva se marca en git (add -N, como quedaría al hacer commit): así el diff la ve como «A» y el caso mide el filtro DMT (revisión del 15 dic).
+  ['una migración nueva no cae', nueva, () => 'select 1;\n', null, true],
 ];
 let bien = 0, total = 0;
 const correr = () => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return ''; }
   catch (e) { return String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${G}]`)) ?? '?'; }
 };
-for (const [que, f, cambio, esperado] of casos) {
+for (const [que, f, cambio, esperado, enGit] of casos) {
   total++;
   const ruta = path.join(R, f), existia = fs.existsSync(ruta), orig = existia ? fs.readFileSync(ruta, 'utf8') : null;
   let l;
-  try { if (cambio) fs.writeFileSync(ruta, cambio(orig ?? '')); else fs.unlinkSync(ruta); l = correr(); }
-  finally { if (existia) fs.writeFileSync(ruta, orig); else if (fs.existsSync(ruta)) fs.unlinkSync(ruta); }
+  try { if (cambio) fs.writeFileSync(ruta, cambio(orig ?? '')); else fs.unlinkSync(ruta); if (enGit) execSync(`git add -N -- ${f}`, { cwd: R, stdio: 'ignore' }); l = correr(); }
+  finally {
+    if (enGit) try { execSync(`git reset -q -- ${f}`, { cwd: R, stdio: 'ignore' }); } catch {}
+    if (existia) fs.writeFileSync(ruta, orig); else if (fs.existsSync(ruta)) fs.unlinkSync(ruta);
+  }
   const ok = esperado ? esperado.test(l) : l === '';
   console.log(`  ${ok ? '✓' : '✗'} ${G} al revés: ${que} (${f.split('/').pop()})${l ? ' → ' + l.trim().slice(0, 170) : ''}`); if (ok) bien++;
 }
