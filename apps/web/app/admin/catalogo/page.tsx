@@ -46,6 +46,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (tab === "dealer") d.dealer = { ...(await cargoDealer()), admin: s.role === "admin" };
   // 9al-7 · Alcohol: reglas por licencia y direcciones sin alcohol; cada cambio lo confirma otra persona del equipo.
   if (tab === "alc") { const [a, h] = await Promise.all([alcoholCatalogo(s), historial(["alcohol_rule", "alcohol_area"], null)]); d.alc = { ...a, historial: h }; }
-  if (tab === "seg") { const [seg, h] = await Promise.all([segurosAdmin(s.id), historial(["insurer"], null)]); d.seg = { filas: seg, historial: h }; }
+  if (tab === "seg") { const [seg, h] = await Promise.all([segurosAdmin(), historial(["insurer"], null)]); d.seg = { filas: seg, historial: h }; }
   return <Catalogo d={d} />;
 }

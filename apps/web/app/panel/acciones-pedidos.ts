@@ -4,7 +4,6 @@ import { avisarPedido } from "@/lib/avisos";
 import { mismoOrigen } from "@/lib/cuenta";
 import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
-import { qAcceso } from "@/lib/acceso-db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { cambiarPaso, guardarSeguimiento, type Paso } from "@/lib/pedidos";
 import { responderAyuda } from "@/lib/ayuda";
@@ -101,7 +100,7 @@ export async function pedidosAjustes(id: string, p: { prep: number; sched: boole
   const prep = Math.round(Number(p?.prep));
   if (!(prep >= 5 && prep <= 120 && prep % 5 === 0)) return no("El tiempo de preparación va de 5 a 120 minutos.", "Prep time goes from 5 to 120 minutes.");
   // La tarjeta llega con los cobros: cada forma de entrega encendida necesita su efectivo, o nadie podría pagar.
-  const e = (await qAcceso<{ pickup: boolean; delivery: boolean; who: string; cargos: boolean }>({ negocio: a.negocio.id },
+  const e = (await db().query<{ pickup: boolean; delivery: boolean; who: string; cargos: boolean }>(
     `select coalesce(d.pickup, true) as pickup, coalesce(d.delivery, false) as delivery, coalesce(d.who, 'team') as who, coalesce((select charges_enabled from stripe_accounts where business_id = $1), false) as cargos
        from (select $1::text as id) x left join delivery_settings d on d.business_id = x.id`, [a.negocio.id])).rows[0] ?? { pickup: true, delivery: false, who: "team", cargos: false };
   const cashD = !!p.cashD && e.who !== "external"; // con una app externa no se cobra en efectivo al entregar
@@ -190,7 +189,7 @@ export async function pedidoDevolver(id: string, numero: string, centavos: numbe
   if (!mo.ok) return no(mo.msg.es, mo.msg.en);
   const m = mo.m, cents = centavosEnteros(centavos);
   if (cents === null) return no(MONTO_MAL.es, MONTO_MAL.en);
-  const p = (await qAcceso<{ id: string }>({ negocio: a.negocio.id },
+  const p = (await db().query<{ id: string }>(
     `select p.id::text from payments p join operations o on o.id = p.operation_id where o.business_id = $1 and o.number = $2 and o.kind = 'order' and p.kind = 'full'`, [a.negocio.id, String(numero)])).rows[0];
   if (!p) return no("Este pedido no se pagó con tarjeta.", "This order was not paid by card.");
   const { devolverPago } = await import("@/lib/cobros");

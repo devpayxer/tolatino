@@ -1,7 +1,7 @@
 import "server-only";
 import { estadoEstimado, type EstadoEstimado } from "./estimados";
 import { db } from "./db";
-import { qAcceso, txAcceso } from "./acceso-db";
+import { qAcceso } from "./acceso-db";
 import { vencerCitas } from "./citas-flujo";
 import { descifrar } from "./cifrado";
 import { soloLectura } from "./vista-equipo";
@@ -72,8 +72,8 @@ export type CitaPanel = FilaCita & {
 export async function citaPanel(negocio: string, numero: string): Promise<CitaPanel | null> {
   if (!/^C-\d{1,10}$/.test(numero)) return null;
   await vencerCitas({ negocio, numero });
-  const r = (await qAcceso<FilaCita & { id: string; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; fotos: string[]; responde: string | null; tz: string; auto: boolean;
-    alt: { ymd: string; m: number } | null; alt_hasta: string | null; chgp: { ymd: string; m: number } | null; chg_hasta: string | null }>({ negocio }, 
+  const r = (await db().query<FilaCita & { id: string; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; fotos: string[]; responde: string | null; tz: string; auto: boolean;
+    alt: { ymd: string; m: number } | null; alt_hasta: string | null; chgp: { ymd: string; m: number } | null; chg_hasta: string | null }>(
     `select o.id::text, ${COLS}, o.customer_note as nota, o.details as det, o.total_cents as total, p.status as pago, c.timezone as tz,
             coalesce(case when b.svc_model = 'chair' then m.chair_auto end, bp.auto_approve, false) as auto,
             array(select x.url from media x where x.owner_kind = 'appointment' and x.owner_id = o.id::text and x.status = 'visible' order by x.sort) as fotos,
@@ -98,7 +98,7 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
   };
   const d = r.det as { opts?: CitaPanel["opts"]; adds?: CitaPanel["adds"]; para?: string; nombre?: string | null; edad?: string | null; veh?: { t: string; mi?: number | null }; casa?: { dir: string; tenure: string }; w?: string; win?: number; luces?: string[]; area?: string | null; acceso?: string; accesoNota?: string | null; piezas?: boolean; rubro?: string; plan?: string; pre?: { num: string; lo: number; hi: number }; preFotos?: string[] };
   const oficio = d.rubro === "auto" || d.rubro === "hogar";
-  const est = oficio ? await txAcceso({ negocio }, (c) => estadoEstimado(c, r.id)) : null;
+  const est = oficio ? await estadoEstimado(db(), r.id) : null;
   const x4d = oficio ? (await db().query<{ rate: number; tax: number }>(
     `select coalesce((select labor_rate_cents from trade_settings where business_id = o.business_id), 0) as rate,
             coalesce((select parts_bp from tax_rules t join businesses b on b.id = o.business_id where t.city_id = o.city_id and t.category_id = b.category_id and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1), 0) as tax
