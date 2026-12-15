@@ -164,7 +164,7 @@ select compa_mes() is not null, uuid_o_nulo('x') is null, entero_o_nulo('x') is 
     const neg2 = errores(r2).filter((l) => NO.test(l) && /operations/.test(l));
     const ok2 = neg2.length >= 5;
     console.log(`  ${ok2 ? '✓' : '✗'} al revés: sin el select de operations, ${neg2.length} consultas caen por permisos (la revisión de arriba ve lo que mira)`); if (ok2) bien++;
-    const r3 = psql('tolatino', "select has_table_privilege('tolatino_lectura', 'operations', 'SELECT');");
+    const r3 = psql('tolatino', "select has_any_column_privilege('tolatino_lectura', 'operations', 'SELECT');"); // operations va por columnas
     total++;
     const ok3 = String(r3.stdout).trim() === 't';
     console.log(`  ${ok3 ? '✓' : '✗'} base: el select de operations sigue (la transacción del al revés se deshizo)`); if (ok3) bien++;
