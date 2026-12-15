@@ -9,6 +9,7 @@ import { auditar, staff, type Staff } from "@/lib/admin";
 import { normalizarTelefono } from "@/lib/cuenta";
 import { avisar, avisarTelefono } from "@/lib/avisos";
 import { db, tx } from "@/lib/db";
+import { hayAcceso, ponerAcceso } from "@/lib/acceso-db";
 import { devolverQuitada, textoVuelta } from "@/lib/fotos-revision-copia";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { hoyEn } from "@/lib/fecha-local";
@@ -72,6 +73,7 @@ export async function mensajeAlDueno(id: string, canal: string, texto: string, m
     // antes, solo la misma cuenta). Guardián equipoNoActuaSobreSuPersona.
     if (await esSuPersona(c, s.id, o.uid)) return E2("El dueño eres tú (tu cuenta o una que se juntó con la tuya): este mensaje no se manda a uno mismo.", "You’re the owner (your account or one merged with yours): this message isn’t sent to yourself.");
     if (canal === "sms" && !o.ok) return E2("El teléfono del dueño no está verificado: manda el mensaje por la app.", "The owner’s phone is not verified: send the message through the app.");
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { equipo: s.id }); // Seguridad · S-02: admin_messages tiene RLS (el equipo)
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`msg-equipo:${s.id}`]);
     const h = (await c.query<{ n: number }>(`select count(*)::int as n from admin_messages where by_staff = $1 and at > now() - interval '1 hour'`, [s.id])).rows[0]!.n;
     if (h >= MSG_HORA_NEG) return E2(`Ya mandaste ${MSG_HORA_NEG} mensajes en la última hora. Espera un rato.`, `You already sent ${MSG_HORA_NEG} messages in the last hour. Wait a while.`);

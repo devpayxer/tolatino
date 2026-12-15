@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ;
 const A = 'apps/web/app/admin/acciones-confianza.ts', M = 'apps/web/lib/mensajes.ts', V = 'apps/web/lib/mensajes-vecinos.ts', G = 'fotoAprobadaAvisa';
 const casos = [
-  [G, A, 'if (r.aprobada && r.owner === "chat") await (await import("@/lib/mensajes")).avisarFotoAprobada(r.tid).catch(() => undefined);', ''],
+  [G, A, 'if (r.aprobada && r.owner === "chat") await (await import("@/lib/mensajes")).avisarFotoAprobada(r.tid, s.id).catch(() => undefined);', ''],
   [G, A, 'if (r.aprobada && r.owner === "dm") await (await import("@/lib/mensajes-vecinos")).avisarFotoDmAprobada(r.tid).catch(() => undefined);', ''],
   [G, A, 'aprobada: accion === "mantener" && f.status === "review"', 'aprobada: accion === "mantener"'],
   [G, M, 'if (!x || x.bloqueado) return;', 'if (!x) return;'],

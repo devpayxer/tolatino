@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { avisar } from "./avisos";
 import { db, tx } from "./db";
+import { qAcceso, txAcceso } from "./acceso-db";
 import { revisarMensaje } from "./comunidad-filtro";
 import { ISO, UUID, autores, corto, enComunidad, ini, no, sinBloqueo, type Res } from "./comunidad";
 import { efectoSancion, esCrisis, limiteDia, marcar, noPuede } from "./moderacion";
@@ -49,16 +50,16 @@ export async function misConversaciones(viewer: string, cursor: string | null) {
        from dm_threads t where t.${yo}_user_id = $1 and t.last_at is not null and t.closed_at is null and ${sinBloqueo(`t.${otro}_user_id`, "$1")}
         and ($2::timestamptz is null or (t.last_at, t.id) < ($2::timestamptz, $3::bigint))
       order by t.last_at desc, t.id desc limit ${POR_PAGINA_DM + 1})`;
-  const L = (await db().query<{ id: string; otro: string; last_text: string | null; mio: boolean; at: string; unread: number; cur: string }>(
+  const L = (await txAcceso({ usuario: viewer }, (q) => q.query<{ id: string; otro: string; last_text: string | null; mio: boolean; at: string; unread: number; cur: string }>(
     `select x.id::text, x.otro::text, x.last_text, x.last_from = $1 as mio, ${ISO("x.last_at")} as at, x.unread,
             to_char(x.last_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|' || x.id as cur
-       from (${lado("a", "b")} union all ${lado("b", "a")}) x order by x.last_at desc, x.id desc limit ${POR_PAGINA_DM + 1}`, [viewer, c?.[0] ?? null, c?.[1] ?? null])).rows;
+       from (${lado("a", "b")} union all ${lado("b", "a")}) x order by x.last_at desc, x.id desc limit ${POR_PAGINA_DM + 1}`, [viewer, c?.[0] ?? null, c?.[1] ?? null]))).rows;
   const filas = L.slice(0, POR_PAGINA_DM), A = await autores(filas.map((f) => f.otro));
   const items: Conv[] = filas.map((f) => { const a = A(f.otro); return { id: f.id, otro: { id: f.otro, nombre: a.nombre, ini: a.ini, foto: a.foto, rango: a.rango }, last: f.last_text ?? "", oculto: f.last_text === "", mio: f.mio, at: f.at, unread: f.unread }; });
   return { items, mas: L.length > POR_PAGINA_DM ? filas.at(-1)!.cur : null };
 }
 export async function sinLeerVecinos(viewer: string): Promise<number> {
-  return (await db().query<{ n: number }>(
+  return (await qAcceso<{ n: number }>({ usuario: viewer },
     `select coalesce((select sum(t.a_unread) from dm_threads t where t.a_user_id = $1 and t.closed_at is null and ${sinBloqueo("t.b_user_id", "$1")}), 0)::int
           + coalesce((select sum(t.b_unread) from dm_threads t where t.b_user_id = $1 and t.closed_at is null and ${sinBloqueo("t.a_user_id", "$1")}), 0)::int as n`, [viewer])).rows[0]?.n ?? 0;
 }
@@ -72,9 +73,9 @@ export type Conversacion = {
   id: string | null; otro: { id: string; nombre: string; ini: string; foto: string | null; rango: number; zona: Bi | null; meSigue: boolean };
   msjs: MsjV[]; mas: string | null; puede: boolean; motivo: Bi | null;
 };
-const MSJS = (filtro: string) => `select m.id::text, m.sender_user_id = $2 as mio, case when m.hidden_at is null then m.body else '' end as t, m.hidden_at is not null as oculto, ${ISO("m.created_at")} as at,
+const MSJS_DM = `select m.id::text, m.sender_user_id = $2 as mio, case when m.hidden_at is null then m.body else '' end as t, m.hidden_at is not null as oculto, ${ISO("m.created_at")} as at,
        case when m.hidden_at is null then m.lang end as lang, case when m.hidden_at is null then m.media_id::text end as fid, x.status as fst, x.uploaded_by::text as fsub
-  from dm_messages m left join media x on x.id = m.media_id where m.thread_id = $1 ${filtro}`;
+  from dm_messages m left join media x on x.id = m.media_id where m.thread_id = $1`;
 /* Lo que la pantalla recibe de cada foto (nunca quién la subió): la dirección privada solo si la puede ver (revisada, o en revisión y es suya). */
 const URL_FOTO = (id: string) => `/api/mensajes/foto/${id}`;
 function conFoto(L: FilaV[], viewer: string): MsjV[] {
@@ -87,7 +88,7 @@ function conFoto(L: FilaV[], viewer: string): MsjV[] {
   });
 }
 async function hiloDe(viewer: string, otro: string) {
-  return (await db().query<{ id: string; closed: boolean; me_escribio: boolean }>(
+  return (await qAcceso<{ id: string; closed: boolean; me_escribio: boolean }>({ usuario: viewer },
     `select t.id::text, t.closed_at is not null as closed, exists (select 1 from dm_messages m where m.thread_id = t.id and m.sender_user_id = $2) as me_escribio
        from dm_threads t where t.a_user_id = least($1::uuid, $2::uuid) and t.b_user_id = greatest($1::uuid, $2::uuid)`, [viewer, otro])).rows[0] ?? null;
 }
@@ -98,8 +99,8 @@ export async function conversacion(viewer: string, otroId: string, antes: string
   const t = await hiloDe(viewer, o.id);
   if (t?.closed) return null;
   const cur = antes && /^\d{1,18}$/.test(antes) ? antes : null;
-  const L = t ? conFoto((await db().query<FilaV>(`${MSJS(cur ? "and m.id < $3::bigint" : "")} order by m.id desc limit ${MSJS_PAGINA + 1}`, cur ? [t.id, viewer, cur] : [t.id, viewer])).rows, viewer) : [];
-  if (t && !cur) await db().query(`select dm_leido($1::bigint, $2::uuid)`, [t.id, viewer]);
+  const L = t ? conFoto((await txAcceso({ usuario: viewer }, (c) => c.query<FilaV>(`${MSJS_DM} ${cur ? "and m.id < $3::bigint" : ""} order by m.id desc limit ${MSJS_PAGINA + 1}`, cur ? [t.id, viewer, cur] : [t.id, viewer]))).rows, viewer) : [];
+  if (t && !cur) await qAcceso({ usuario: viewer }, `select dm_leido($1::bigint, $2::uuid)`, [t.id, viewer]);
   const yo = await enComunidad(viewer);
   const puede = yo.ok && o.activa && (o.me_sigue || !!t?.me_escribio);
   const n = corto(o.first_name, o.last_name);
@@ -120,8 +121,8 @@ export async function nuevos(viewer: string, otroId: string, desde: string): Pro
   if (!(await otraPersona(viewer, otroId))) return null;
   const t = await hiloDe(viewer, otroId);
   if (!t || t.closed) return t?.closed ? null : [];
-  const L = conFoto((await db().query<FilaV>(`${MSJS("and m.id > $3::bigint")} order by m.id limit 100`, [t.id, viewer, /^\d{1,18}$/.test(desde) ? desde : "0"])).rows, viewer);
-  if (L.length) await db().query(`select dm_leido($1::bigint, $2::uuid)`, [t.id, viewer]);
+  const L = conFoto((await txAcceso({ usuario: viewer }, (c) => c.query<FilaV>(`${MSJS_DM} and m.id > $3::bigint order by m.id limit 100`, [t.id, viewer, /^\d{1,18}$/.test(desde) ? desde : "0"]))).rows, viewer);
+  if (L.length) await qAcceso({ usuario: viewer }, `select dm_leido($1::bigint, $2::uuid)`, [t.id, viewer]);
   return L;
 }
 
@@ -153,7 +154,7 @@ export async function enviar(viewer: string, otroId: string, texto: unknown, ciu
   // 9t · El idioma del texto (para «Ver traducción»), ANTES de abrir la transacción: enviar nunca espera al traductor con la base tomada.
   const app = body ? (await db().query<{ lang: string | null }>(`select lang from users where id = $1`, [viewer])).rows[0]?.lang : null;
   const lang = body ? idiomaTexto(await detectarIdioma(body), app) : null;
-  const r = await tx(async (c) => {
+  const r = await txAcceso({ usuario: viewer }, async (c) => {
     if (!(await enComunidad(viewer, c)).ok) return ENTRA_COM();
     const yo = (await c.query<{ estado: string; f: string | null; l: string | null; home: string | null }>(
       `select cuenta_estado(status, status_until) as estado, first_name as f, last_name as l, home_city_id as home from users where id = $1`, [viewer])).rows[0];
@@ -214,7 +215,7 @@ export const MOTIVOS_DM: Record<string, Bi> = {
 export async function reportarConversacion(viewer: string, otroId: string, motivo: string, nota: string, device: string | null = null): Promise<Res> {
   if (!MOTIVOS_DM[motivo]) return no("Elige un motivo.", "Pick a reason.");
   if (!UUID.test(String(otroId ?? ""))) return NO_ESTA();
-  const t = (await db().query<{ id: string; city: string }>(
+  const t = (await qAcceso<{ id: string; city: string }>({ usuario: viewer },
     `select t.id::text, t.city_id as city from dm_threads t where t.a_user_id = least($1::uuid, $2::uuid) and t.b_user_id = greatest($1::uuid, $2::uuid) and t.last_at is not null`, [viewer, otroId])).rows[0];
   if (!t) return NO_ESTA();
   const n = String(nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 300) || null;
@@ -239,7 +240,7 @@ export async function reportarConversacion(viewer: string, otroId: string, motiv
 /* 5d · Mis mensajes que To'Latino ocultó (Mi cuenta › Avisos de moderación, para apelar): solo los propios, con el motivo; 90 días. */
 export async function mensajesOcultosDe(userId: string, id: string | null) {
   if (id !== null && !/^\d{1,18}$/.test(id)) return [];
-  return (await db().query<{ id: string; motivo: string | null; at: string; texto: string; href: string | null }>(
+  return (await qAcceso<{ id: string; motivo: string | null; at: string; texto: string; href: string | null }>({ usuario: userId },
     `select m.id::text, m.hidden_reason as motivo, m.hidden_at as at, left(m.body, 280) as texto,
             '/comunidad/mensajes/' || (case when t.a_user_id = $1 then t.b_user_id else t.a_user_id end)::text as href
        from dm_messages m join dm_threads t on t.id = m.thread_id
@@ -252,7 +253,7 @@ export async function mensajesOcultosDe(userId: string, id: string | null) {
    revisada ('visible') y el mensaje no está oculto. Si no, la dirección da 404 (no se dice si existe). */
 export async function fotoDmVecino(viewer: string, media: string): Promise<boolean> {
   if (!UUID.test(viewer) || !UUID.test(media)) return false;
-  return !!(await db().query(
+  return !!(await qAcceso({ usuario: viewer },
     `select 1 from dm_messages m join dm_threads t on t.id = m.thread_id join media x on x.id = m.media_id
       where m.media_id = $2::uuid and m.hidden_at is null and x.status = 'visible' and x.owner_kind = 'dm' and t.closed_at is null
         and (t.a_user_id = $1::uuid or t.b_user_id = $1::uuid)
@@ -268,13 +269,13 @@ export const FUENTE_TR_DM = `select m.body as texto, m.lang from dm_messages m j
        and ${sinBloqueo("(case when t.a_user_id = $1::uuid then t.b_user_id else t.a_user_id end)", "$1::uuid")}`;
 
 /* 9t · La purga de una cuenta (lib/datos/purgar.ts): los ids de lo que escribió en Mensajes entre vecinos, para borrar sus traducciones (L680;
-   la caché es derivada). Solo ids, nunca el texto. p = la cuenta. */
-export const MENSAJES_DE = (p: string) => `select x.id from dm_messages x where x.sender_user_id = ${p}`;
+   la caché es derivada). Solo ids, nunca el texto. $1 = la cuenta. */
+export const MENSAJES_DE = `select x.id from dm_messages x where x.sender_user_id = $1::uuid`;
 
 /* 9t · La foto de un mensaje entre vecinos que el equipo aprueba: la otra persona recibe el aviso de siempre (dm_message, «Foto · Photo»), una
    vez. Nunca con la conversación cerrada o con un bloqueo, ni si quien recibe silenció a quien la mandó (igual que al enviar). */
 export async function avisarFotoDmAprobada(media: string): Promise<void> {
-  const x = (await db().query<{ tid: string; de: string; otro: string; f: string | null; l: string | null }>(
+  const x = (await qAcceso<{ tid: string; de: string; otro: string; f: string | null; l: string | null }>({ sistema: "avisos" },
     `select t.id::text as tid, m.sender_user_id::text as de, case when t.a_user_id = m.sender_user_id then t.b_user_id else t.a_user_id end::text as otro, u.first_name as f, u.last_name as l
        from dm_messages m join dm_threads t on t.id = m.thread_id join users u on u.id = m.sender_user_id
       where m.media_id = $1::uuid and t.closed_at is null`, [media])).rows[0];

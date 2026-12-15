@@ -87,17 +87,28 @@ todo (salvo El Patio).
     - **Fable:** el plan, la arquitectura, decidir entre reglas que chocan, la revisión final de lo delegado, y lo que falló con Opus.
     Cómo se delega: cada encargo lleva escrito qué se pide, qué archivos toca (y cuáles no), su tope de pasos (al llegar, para y avisa) y cómo se comprueba que está hecho; el revisor lee
     solo el cambio y su trozo del plan (CE). Lo que vuelve
-    **no se da por bueno**: Fable lo revisa y corre él mismo guardianes, tipos y pruebas antes de subirlo (regla 10). Lo sensible (dinero,
-    permisos, datos personales, migraciones) lo revisa un modelo distinto del que lo escribió, **en una sola ronda (CD-3)**, y en lo sensible revisa antes el plan de una página (CE); pantallas y textos no
+    **no se da por bueno**: lo revisa quien orquesta, y la verificación completa la corre él una vez por mandato antes de subir (reglas 10 y 16). Lo sensible (dinero,
+    permisos, datos personales, migraciones) lo revisa un modelo distinto del que lo escribió, **en una sola ronda por mandato (CD-3, CG)**, y en lo sensible revisa antes el plan de una página (CE); pantallas y textos no
     llevan revisión de otro modelo (su prueba y su captura bastan) y Fable no revisa por rutina. Si un modelo falla dos veces en una tarea, se
     sube un nivel en vez de insistir. Lo que cuesta más explicar que hacer (una edición de dos líneas) lo hace quien orquesta. Un solo dueño a
     la vez del servidor local y de cada archivo. En cada reporte al fundador se dice qué hizo cada modelo.
 15. **Velocidad y tokens (CD, 14 dic).** Una sesión por bloque; al arrancar, el estado sale solo (no de memoria). Encargos chicos (≤ 40 líneas,
-    una pieza), que corren tipos, sus pruebas y guardianes **una vez al final** y no esperan en bucles ni más de 5 min (la memoria de un ayudante dura 5 min: lo largo lo corren el comando de
+    una pieza), que corren solo tipos, sus pruebas y los guardianes de lo tocado, **una vez al final** de la pieza (regla 16), y no esperan en bucles ni más de 5 min (la memoria de un ayudante dura 5 min: lo largo lo corren el comando de
     integrar, el CI o la nocturna); las pruebas muestran solo lo que falla; máximo 3 ayudantes a la vez, cada uno con solo sus herramientas
     (CE). Lo mecánico lo hace un script. El proceso
     está congelado: no se construye más herramienta de proceso ni se propone un cambio sin medir con `scripts/medir/proceso.py` y sin leer
     `docs/VELOCIDAD.md` (diagnóstico del 14 dic, línea base y lo ya hecho o descartado).
+16. **Se construye por mandato y se verifica una sola vez (CG, regla fuerte del 15 dic).** Así se construye de aquí en adelante, sin excepción
+    en el sandbox. Ejemplo del fundador: «si te digo que vamos a agregar DoorDash, creas la función completa y, cuando dices que está lista,
+    hacemos una verificación completa; no una por cada cosita».
+    1. **Plan:** el mandato se planea entero (piezas, orden, archivos, costo, comparación BU) antes de construir.
+    2. **Construir:** las piezas se reparten (regla 14); en serie si tocan lo mismo (CF). Cada pieza pasa SOLO lo barato: tipos, los guardianes
+       de lo tocado (`--solo`) y sus propias pruebas, una vez. **Ninguna pieza sube sola** y nadie repite lo que otro ya corrió.
+    3. **Verificar una vez:** con el mandato completo se junta todo, corren aquí tipos, guardianes enteros y las pruebas de lo tocado por todo
+       el mandato; lo sensible lo revisa otro modelo en una sola ronda; sale **UNA** subida con la verificación completa del CI.
+    4. **Cerrar con el fundador:** al servirse, hasta 5 cosas para mirar, cada una con su captura y «qué mirar»; OK o ajuste.
+    Lo que se rompe en la verificación se arregla dentro del mismo mandato y se repasa solo lo rojo. Se exceptúan solo lo grave con la app
+    abierta (vía urgente, AE) y un `main` rojo por el propio CI. Producción no cambia: confirmación completa dos veces + OK (regla 2).
 
 ## Flujo de cada cambio
 Lo vigente, sin historia: este texto se reescribe, no se enmienda. El porqué y la fecha de cada regla están en `docs/DECISIONES.md` (su letra).
@@ -105,8 +116,10 @@ Lo vigente, sin historia: este texto se reescribe, no se enmienda. El porqué y 
 condiciones» al fundador → confirmación completa + OK → `produccion` avanza → producción se actualiza; vuelta atrás automática si suben los errores.
 
 **En el sandbox (`main` + `pruebas`)**
-- Los bloques se encadenan sin esperar OK, pero **cada bloque se cierra con el fundador (CD-4):** al servirse, recibe hasta 5 cosas para mirar,
-  cada una con su captura y «qué mirar»; da el OK o pide el ajuste. Nada se acumula para «el final».
+- **Por mandato, una sola verificación (CG):** el fundador da un mandato; se planea entero y se reparte en piezas (en serie si tocan lo mismo,
+  CF). Cada pieza pasa solo lo barato aquí (tipos, guardianes, sus pruebas) y NO sube sola. Con el mandato completo se junta, se corren aquí las
+  pruebas de lo tocado por todo el mandato y sale UNA subida con la verificación completa. Al servirse, el mandato se cierra con el fundador
+  (hasta 5 cosas para mirar, cada una con su captura y «qué mirar»; da el OK o pide el ajuste). Nada se acumula más allá del mandato.
 - **En cada subida corren tipos, guardianes, las pruebas de lo tocado y las 30–40 de los caminos clave; la batería completa, «al revés» y los
   9 dispositivos, una vez cada noche (y el «al revés» de un guardián, cuando cambia); antes de producción, todo dos veces (CD-2, CE). Nada pasa a
   la noche mientras la nocturna no esté en verde (CE).**
@@ -119,6 +132,8 @@ condiciones» al fundador → confirmación completa + OK → `produccion` avanz
   tocado desde esa corrida (AU). Nada espera la confirmación completa; lo que esta cace después se arregla antes que nada y se anota en REVISION.
 - **Subidas juntas (CC):** varios encargos del camino normal (migraciones incluidas) suben en UNA dirigida; una regla de guardián que solo endurece va en el
   mismo commit que su código, con su «al revés». Solos siguen: el CI y sus herramientas (workflow, `scripts/ci/`, `pruebas/lib/`, reparto) y lo que afloje un guardián.
+- **Juntas sin choques (CF):** encargos que tocan las mismas tablas, migración o pruebas van en serie, no en paralelo. Antes de subir una junta se
+  corren aquí, sobre la junta, los «al revés» y las de punta a punta de lo tocado por todas sus piezas, con guardianes y tipos; solo en verde sale.
 - **Vía rápida (diseño y código no sensible; AL, AN, AR, AV):** todo lo demás sube con `node scripts/ci/subir.mjs --subir` sin corrida previa del
   CI: la herramienta decide (lista blanca + señales, con su lista y la de `main`; cualquier duda = camino normal), corre a la vez tipos + guardianes
   + textos (~1 min; sin build local: la app la construye el servidor y, si no construye, el sandbox sigue con lo de antes) y, si es código, las

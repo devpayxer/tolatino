@@ -53,7 +53,7 @@ async function parteA() {
   const base = { db: () => ({ query: suelta }), tx: async (f) => { const n = `s${++sp}`; await C.query(`savepoint ${n}`); try { const r = await f(C); await C.query(`release savepoint ${n}`); return r; } catch (e) { await C.query(`rollback to savepoint ${n}`); throw e; } } };
   const RS = cargar('apps/web/lib/ruta-servidor.ts');
   const auditados = [];
-  const RUTA = cargar('apps/web/lib/ruta.ts', { './db': base, './admin': { auditar: async () => {} }, './config': { valores: async () => ({}) }, './reparto-comun': cargar('apps/web/lib/reparto-comun.ts') });
+  const RUTA = cargar('apps/web/lib/ruta.ts', { './db': base, './admin': { auditar: async () => {} }, './config': { valores: async () => ({}) }, './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './ubicacion-senales': { senalesDeUbicacion: () => [], anotarSenales: async () => {} } });
   const T = cargar('apps/web/lib/reparto-tarifas.ts', { './db': base, './ruta-servidor': RS, './ruta': RUTA, './admin': { auditar: async (_c, a) => { auditados.push(a); } } });
   const uid = (await C.query(`select id from users order by created_at, id limit 1`)).rows[0].id;
   const S1 = { id: uid, puede: () => true, cities: [] };

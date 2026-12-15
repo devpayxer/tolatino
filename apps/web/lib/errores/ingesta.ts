@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { cacheConAviso } from "../cache-aviso";
 import { huella as hmac } from "../cifrado";
 import { leerRotulo } from "../app-nativa-comun";
@@ -17,12 +18,20 @@ import { entornoActual } from "../entorno";
    - Solo se guardan campos conocidos (tipo, nombre, mensaje, stack, ruta); lo demás que mande el teléfono se ignora. Nunca el valor de un campo,
      la URL, la persona ni la operación: todo pasa por taparError() y la ruta queda en su familia. La sesión es una huella que cambia cada día.
    - Un cierre o error nativo solo se acepta de una app (rótulo TLApp); de la web, solo «js» y «red».
-   - La huella del grupo sale del texto YA tapado y simbolizado (lib/errores/huella.ts). El grupo y sus cifras los lleva la base (0127). */
+   - La huella del grupo sale del texto YA tapado y simbolizado (lib/errores/huella.ts). El grupo y sus cifras los lleva la base (0127).
+   - 14 dic (Seguridad · S-14) · Como en Sentry, la respuesta al teléfono no espera a simbolizar: recibirError decide lo que dice la respuesta
+     (interruptor, topes, tipo, que traiga algo) y deja tapar, simbolizar y guardar para after(), cuando la respuesta ya salió. La simbolización
+     tiene su lista cerrada y su tope de mapas nuevos (lib/errores/simbolizar.ts). Guardián simbolizarAparte. */
 export type Entrada = { ua: string | null; dev: string | null; ip: string | null; cuerpo: unknown };
-export type Recibido = { ok: true; grupo: string } | { ok: false; por: "apagado" | "limite" | "invalido" | "error" };
+export type Recibido = { ok: true; grupo: string | null } | { ok: false; por: "apagado" | "limite" | "invalido" | "error" };
 
 /* Lo descartado por el tope en las últimas 24 h, entre todos los procesos (Super Admin › Sistema › Apps lo dice). */
 export const descartados = async () => ({ n: await sumaReciente("errores_descartados", "todo", 24), desde: new Date(Date.now() - 86_400_000).toISOString() });
+
+/* Un error que pasó los topes y no se guardó (guardar() lanzó o devolvió ok:false: la base lo rechazó, el tapado lo dejó vacío): se cuenta aparte, 24 h
+   (mismo alcance que lo descartado, otra clave), para que Salud lo muestre. Si ni contarlo se puede, se pierde en silencio: ya no hay más que hacer. */
+const perdido = () => sumarTope("errores_descartados", "perdidos").then(() => undefined, () => undefined);
+export const perdidos = async () => sumaReciente("errores_descartados", "perdidos", 24);
 
 /* Primero lo de quien manda (su teléfono y su conexión: si insiste, sigue afuera); solo lo que pasa eso cuenta para el tope de todo el sistema. */
 async function permitir(dev: string | null, ip: string | null, lim: { global: number; dev: number }): Promise<boolean> {
@@ -59,7 +68,10 @@ export async function recibirError(e: Entrada): Promise<Recibido> {
   if (!TIPOS.has(tipo)) return { ok: false, por: "invalido" };
   const ua = String(e.ua ?? "").slice(0, 600), app = leerRotulo(ua);
   if ((tipo === "cierre" || tipo === "nativo") && !app) return { ok: false, por: "invalido" };
-  return guardar(e, b, tipo, ua, app);
+  if (!texto(b.mensaje, 2000).trim() && !texto(b.stack, 16384).trim()) return { ok: false, por: "invalido" };
+  // Lo caro (tapar 16 KB, abrir mapas) va después de la respuesta; el grupo no se le dice al teléfono (la ruta responde 204 sin cuerpo).
+  after(() => guardar(e, b, tipo, ua, app).then((r) => { if (!r.ok) return perdido(); }, () => perdido()));
+  return { ok: true, grupo: null };
 }
 
 /* 9j · Un error del SERVIDOR (instrumentation.ts › onRequestError: una página, una acción o una ruta que se cayó): el mismo tapado, la misma huella

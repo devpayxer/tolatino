@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac, createPublicKey, timingSafeEqual, verify } from "node:crypto";
+import { destinoEEUU } from "../destino-eeuu";
 import { llave as llaveDe, llaveYa } from "../llaves-proveedores";
 import { origenDePruebas } from "../origen-pruebas";
 
@@ -210,7 +211,7 @@ function cuerpoVoz(o: OrdenVoz, clave: string): Record<string, unknown> | null {
     minimum_digits: 2, maximum_digits: 2, maximum_tries: 1, valid_digits: "0123456789", timeout_millis: 20000, inter_digit_timeout_millis: 5000, client_state: o.estado });
   if (o.accion === "transfer") {
     const de = numeroSms();
-    if (!de || !/^\+1\d{10}$/.test(o.a)) return null;
+    if (!de || !destinoEEUU(o.a)) return null;   // Seguridad · S-11 · solo la lista blanca de EE. UU.
     Object.assign(c, { to: o.a, from: de, timeout_secs: 30, time_limit_secs: Math.max(60, Math.min(o.limiteSeg, 1800)), client_state: o.estado, target_leg_client_state: o.estado });
   }
   return c;

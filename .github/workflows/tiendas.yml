@@ -375,7 +375,7 @@ jobs:
         run: |
           pnpm --filter @tolatino/web build
           cd apps/web && cp -r .next/static .next/standalone/apps/web/.next/ && cp -r public .next/standalone/apps/web/
-          export AUTH_SECRET="$(openssl rand -hex 32)" DATOS_SECRET="$(openssl rand -hex 32)"
+          export AUTH_SECRET="$(openssl rand -hex 32)" DATOS_SECRET="$(openssl rand -hex 32)" DB_ACCESO_LLAVE="$(openssl rand -hex 32)"
           PORT=3100 HOSTNAME=0.0.0.0 DATABASE_URL=postgres://tolatino:ci@127.0.0.1:5432/tolatino TOLATINO_ENTORNO=pruebas TOLATINO_SMS_MODO=pruebas \
             nohup node .next/standalone/apps/web/server.js > "$RUNNER_TEMP/web.log" 2>&1 &
           for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:3100/ && break; sleep 1; done
