@@ -683,6 +683,15 @@ for (const src of archivos) {
     t = t.replace("  onBell,\n  onLogin,", "  onBell,\n  bellLabel,\n  onLogin,");
     t = t.replaceAll("React.createElement(Bell, {\n    unread: unread,\n    onClick: onBell\n  })", "React.createElement(Bell, {\n    unread: unread,\n    onClick: onBell,\n    label: bellLabel || (lang === 'EN' ? (unread ? 'Notifications, unread' : 'Notifications') : unread ? 'Notificaciones, sin leer' : 'Notificaciones')\n  })");
     if (t === b0 || (t.match(/label: bellLabel/g) || []).length !== 2 || !t.includes('"aria-label": label')) throw new Error("parche SiteHeader (campana): el origen cambió, revisar");
+    // 15 dic · Ajuste del fundador (Negocios, inicio en escritorio): las pestañas de sección van centradas en la página, con su ícono en el color
+    // de su módulo (t.hue) y más fuertes: 14 px, ícono de 20, la activa con raya de 3 px. Como el encabezado de Airbnb (pestañas centradas con
+    // ícono) y la barra de categorías de Yelp (ícono de color junto al nombre).
+    const p0 = t;
+    t = t.replace("      gap: 28,\n      overflowX: 'auto',", "      justifyContent: 'center',\n      gap: 44,\n      overflowX: 'auto',");
+    t = t.replace("        gap: 8,\n        padding: '12px 0 13px',\n        font: '800 12.5px ' + mono,", "        gap: 10,\n        padding: '13px 2px 13px',\n        font: '800 14px ' + mono,");
+    t = t.replace(/(color: on \? '[^']+' : )'rgba\(11,14,18,\.42\)',\n(\s+)borderBottom: '2\.5px solid '/, "$1'rgba(11,14,18,.72)',\n$2borderBottom: '3px solid '");
+    t = t.replace("      name: t.icon,\n      size: 16,\n      strokeWidth: 1.9\n", "      name: t.icon,\n      size: 20,\n      strokeWidth: 2.1,\n      color: t.hue || 'currentColor'\n");
+    if (t === p0 || !t.includes("justifyContent: 'center',\n      gap: 44,") || !t.includes("font: '800 14px ' + mono,") || !t.includes("borderBottom: '3px solid '") || !t.includes("color: t.hue || 'currentColor'")) throw new Error("parche SiteHeader (pestañas): el origen cambió, revisar");
   }
 
   // PostCard (VoteBar): votar, comentar, guardar y compartir eran <span> con onClick: sin rol ni teclado. Aquí se vuelven
