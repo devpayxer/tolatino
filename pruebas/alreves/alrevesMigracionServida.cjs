@@ -35,6 +35,27 @@ for (const [que, f, cambio, esperado, enGit] of casos) {
   const ok = esperado ? esperado.test(l) : l === '';
   console.log(`  ${ok ? '✓' : '✗'} ${G} al revés: ${que} (${f.split('/').pop()})${l ? ' → ' + l.trim().slice(0, 170) : ''}`); if (ok) bien++;
 }
+// 15 dic · Sin historia común pero con origin/pruebas (la señal rápida del CI: checkout de 2 commits + un commit de pruebas): un repo aparte que toma los
+// objetos de este (alternates), con HEAD huérfano (el mismo árbol, sin padres) y origin/pruebas; el árbol de trabajo es este. Una servida que cambió
+// cae contra el árbol de origin/pruebas; una que falta aquí no (la rama puede ir atrás). Se borra al final.
+const os = require('os'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alreves-servida-')), GD = path.join(tmp, 'git');
+try {
+  const g = (a, env) => execSync(`git ${a}`, { cwd: R, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env }).trim();
+  const objetos = path.resolve(R, g('rev-parse --git-common-dir'), 'objects'), pr = g('rev-parse refs/remotes/origin/pruebas'), arbol = g('rev-parse HEAD^{tree}');
+  execSync(`git init -q --bare ${GD}`); fs.writeFileSync(path.join(GD, 'objects/info/alternates'), objetos + '\n');
+  const env = { ...process.env, GIT_DIR: GD, GIT_WORK_TREE: R, GIT_AUTHOR_NAME: 'x', GIT_AUTHOR_EMAIL: 'x@x', GIT_COMMITTER_NAME: 'x', GIT_COMMITTER_EMAIL: 'x@x' };
+  g(`update-ref refs/heads/huerfano ${g(`commit-tree ${arbol} -m huerfano`, env)}`, env); g('symbolic-ref HEAD refs/heads/huerfano', env);
+  g(`update-ref refs/remotes/origin/pruebas ${pr}`, env); g('config core.bare false', env); g('read-tree HEAD', env);
+  const correrSin = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe', env }); return ''; } catch (e) { return String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${G}]`)) ?? '?'; } };
+  for (const [que, f, cambio, esperado] of [['sin historia común: cambia una servida', ultima, (x) => x + '\n-- zz al revés\n', /cambió de contenido \(contra el árbol de origin\/pruebas/], ['sin historia común: una que falta aquí no cae (la rama puede ir atrás)', ultima, null, null]]) {
+    total++;
+    const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8');
+    let l; try { if (cambio) fs.writeFileSync(ruta, cambio(orig)); else fs.unlinkSync(ruta); l = correrSin(); } finally { fs.writeFileSync(ruta, orig); }
+    const ok = esperado ? esperado.test(l) : l === '';
+    console.log(`  ${ok ? '✓' : '✗'} ${G} al revés: ${que} (${f.split('/').pop()})${l ? ' → ' + l.trim().slice(0, 170) : ''}`); if (ok) bien++;
+  }
+} catch (e) { total++; console.log(`  ✗ ${G} al revés: no pude armar el clon sin historia común (${String(e.message).split('\n')[0].slice(0, 160)})`); }
+finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 const limpio = require('../lib/alreves-fin.cjs')(R, { mostrar: true });
 console.log(`\n${bien}/${total} casos · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
 process.exit(bien === total && limpio ? 0 : 1);

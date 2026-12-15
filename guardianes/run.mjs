@@ -26675,7 +26675,7 @@ const guardianes = {
     {
       // 5c. 5 dic (decisión BF, «revisión del proceso 2») · Tres clases de tiempo perdido con la herramienta de subida; los casos prueban la lógica, esto vigila
       // el CABLEADO (lo que lee y lanza de verdad). Al revés: alrevesSubir.
-      for (const f of ["lineaDeMigrar", "migrarBaseLocal", "aplicadasDeMigrar", "alRevesQueNombran", "guardianesDeLineas", "lineasDelDiff", "esParteAlReves"]) if (typeof SUBIR[f] !== "function") falla(G, S, 0, `exporta ${f} (BF: sus casos y este guardián la usan)`);
+      for (const f of ["lineaDeMigrar", "migrarBaseLocal", "aplicadasDeMigrar", "lineaDeRoles", "rolesBaseLocal", "faltanSecretos", "alRevesQueNombran", "guardianesDeLineas", "lineasDelDiff", "esParteAlReves"]) if (typeof SUBIR[f] !== "function") falla(G, S, 0, `exporta ${f} (BF: sus casos y este guardián la usan)`);
       const pa = /export async function pruebasAqui\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "", ip = /export function ioPruebas\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "";
       // (1) migracionesAntesDeProbar: una dirigida salió roja aquí con «relation "mandao_contacts" does not exist» (la 0277 sin aplicar en la base local).
       const ib1 = pa.indexOf("await io.base()"), im1 = pa.indexOf("try { mg = await io.migrar(); } catch (e) { mg = no(motivoDe(e)); }"), it1 = pa.indexOf("await cuidarTelefonos("), is1 = pa.indexOf("await servidorListo("), ic1 = pa.indexOf("await io.correr(");
@@ -26694,6 +26694,19 @@ const guardianes = {
       const ih1 = pa.indexOf("const hi = await io.historia();");
       if (!(ih1 > im1 && it1 > ih1 && is1 > ih1 && ic1 > ih1) || !pa.includes("if (!di(hi.ok, hi.ok ?") || !pa.includes("no corrí ninguna prueba (las que leen commits viejos") || !/\n    historia: \(\) => \{\n      try \{\n        if \(git\("rev-parse", "--is-shallow-repository"\)\.trim\(\) !== "true"\) return \{ ok: true, bajada: false \};\n        execFileSync\("git", \["fetch", "-q", "--unshallow", "origin"\]/.test(ip))
         falla(G, S, 0, "historiaAntesDeProbar: pruebasAqui baja la historia entera (io.historia → git fetch --unshallow) si el repo es un clon superficial, tras migrar y ANTES de las pruebas; si no puede, FALTA y no corre ninguna");
+      // (1c, 15 dic) secretosAntesDeProbar: la base de la copia principal era de antes de S-03 (secretos.env sin DB_ACCESO_LLAVE, la llave sin poner) y alrevesRls y
+      // alrevesRolesBase cayeron aquí. Tras migrar y ANTES de la historia y las pruebas, si a secretos.env le falta un secreto de los que base.sh genera
+      // (la lista sale de base.sh: ninguno se queda fuera), base.sh --roles; esa parte de base.sh no migra ni siembra. Los casos prueban la lógica.
+      const ir1 = pa.indexOf("try { ro = await io.roles(); } catch (e) { ro = no(motivoDe(e)); }"), rb = /export function rolesBaseLocal\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "";
+      const genera = [...new Set([...[...bs.matchAll(/^for n in ([A-Z_ ]+); do grep -q "\^\$n=" "\$SEC" \|\| echo/gm)].flatMap((m) => m[1].trim().split(/\s+/)),
+        ...[...bs.matchAll(/grep -q "\^([A-Z_]+)=" "\$SEC" \|\| echo|echo "([A-Z_]+)=[^"\n]*" >> "\$SEC"/g)].map((m) => m[1] ?? m[2])])].filter((n) => n !== "DATABASE_URL").sort();
+      if (!(ir1 > im1 && ih1 > ir1) || !pa.includes("if (!di(lr.ok, lr.linea)) return false;") || !ip.includes("    roles: () => rolesBaseLocal(),\n") || (SUBIR.ORDEN_ROLES ?? []).join(" ") !== "pruebas/servir/base.sh --roles"
+        || !rb.includes("const args = [...ORDEN_ROLES], p = correr(args, env)") || !/spawnSync\("bash", args, \{ cwd: RAIZ, env: e,/.test(rb) || [...(SUBIR.SECRETOS_DE_BASE ?? [])].sort().join() !== genera.join() || genera.length < 4
+        || !/\nif \[ "\$\{1:-\}" != "--roles" \]; then\nbash "\$RAIZ\/packages\/db\/migrar\.sh"[^\n]*\n[^\n]*--semilla-pruebas[^\n]*\nfi\n[\s\S]*packages\/db\/roles\.sh[\s\S]*; echo "DATABASE_URL_APP=[^\n]*\n[^\n]*\n\[ "\$\{1:-\}" = "--roles" \] && exit 0\n/.test(bs))
+        falla(G, S, 0, `secretosAntesDeProbar: tras migrar y ANTES de las pruebas, si a secretos.env le falta un secreto de los que base.sh genera (${genera.join(", ")}), pruebasAqui corre pruebas/servir/base.sh --roles (sin migrar ni siembra, termina tras los roles); si falla, FALTA y no corre ninguna`);
+      const R0 = SUBIR.lineaDeRoles?.({ ok: true, faltaban: [] }), R1 = SUBIR.lineaDeRoles?.({ ok: true, faltaban: ["DB_ACCESO_LLAVE"] }), RF = SUBIR.lineaDeRoles?.({ ok: false, motivo: "m" }), RN = SUBIR.lineaDeRoles?.({ ok: true });
+      if (R0?.linea !== "CORRIÓ: la base local tiene sus secretos (secretos.env) y roles" || !/^CORRIÓ: a secretos\.env de la base local le faltaba DB_ACCESO_LLAVE: lo agregué y puse los roles/.test(R1?.linea ?? "") || RF?.ok !== false || !/^FALTA: /.test(RF?.linea ?? "") || RN?.ok !== false)
+        falla(G, S, 0, "secretosAntesDeProbar: dice «CORRIÓ: a secretos.env de la base local le faltaba X: lo agregué y puse los roles» o «CORRIÓ: la base local tiene sus secretos»; si falla o no sabe, FALTA");
       // (2) alRevesQueNombranLoTocado: un commit cambió pruebas/lib/puertos.cjs, aquí corrió solo alrevesRepartoAdmin y alreves9vc (que muta puertos.cjs) salió roja en el CI.
       const sd = /export function seleccionDirecta\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "", adl2 = /export async function antesDeLanzar\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "", iol2 = /export function ioLanzar\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "";
       if (!sd.includes("for (const { prueba, por } of alRevesQueNombran({ archivos, catalogo, buscar, guardianes })) pon(prueba, por);") || !adl2.includes("const g = await io.guardianes(base, head);") || !adl2.includes("buscar: io.buscar(head), guardianes, primero, migr: io.migr?.(head) ?? null });")
@@ -38165,19 +38178,24 @@ const guardianes = {
 
   /* 15 dic (fallo real: se editó 0472 ya aplicada en el sandbox y nada lo cazó) · migracionServidaIntacta: una migración que ya está en la rama servida
      (la base común de HEAD con origin/pruebas) no cambia de contenido ni desaparece: el sandbox no la vuelve a correr y la base quedaría distinta del
-     repo. Lo nuevo va en una migración nueva. Sin origin/pruebas en el clon (checkout corto), no hay con qué comparar: lo dice como aviso.
-     Al revés: pruebas/alreves/alrevesMigracionServida.cjs. */
+     repo. Lo nuevo va en una migración nueva. Sin origin/pruebas en el clon, no hay con qué comparar: lo dice como aviso. 15 dic · Con origin/pruebas
+     pero sin historia común (la señal rápida del CI: checkout de 2 commits + un commit de pruebas) se compara contra el árbol de origin/pruebas: una
+     migración que está allí y aquí cambió de contenido cae; una que falta aquí no (la rama puede ir atrás). Al revés: pruebas/alreves/alrevesMigracionServida.cjs. */
   migracionServidaIntacta() {
     const G = "migracionServidaIntacta", MD = "packages/db/migrations";
     const git = (a) => execSync(`git ${a}`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     let base = "";
     try { base = git("merge-base HEAD refs/remotes/origin/pruebas"); } catch { base = ""; }
-    if (!/^[0-9a-f]{40}$/.test(base)) { avisos.push(`[${G}] sin origin/pruebas (o sin historia común) en este clon: no se comparó ninguna migración servida`); return; }
-    const cambios = git(`diff --no-renames --name-status --diff-filter=DMT ${base} -- ${MD}/`);
+    let arbol = "";
+    if (!/^[0-9a-f]{40}$/.test(base)) {
+      try { arbol = git("rev-parse -q --verify refs/remotes/origin/pruebas"); } catch { arbol = ""; }
+      if (!/^[0-9a-f]{40}$/.test(arbol)) { avisos.push(`[${G}] sin origin/pruebas en este clon: no se comparó ninguna migración servida`); return; }
+    }
+    const cambios = git(`diff --no-renames --name-status --diff-filter=${arbol ? "MT" : "DMT"} ${arbol || base} -- ${MD}/`);
     for (const l of cambios.split("\n").filter(Boolean)) {
       const [st, f] = l.split("\t");
       if (/^packages\/db\/migrations\/\d{4}_[^/]*\.sql$/.test(f ?? ""))
-        falla(G, f, 0, st === "D" ? "una migración ya servida en el sandbox desapareció: no se borra" : "una migración ya servida en el sandbox cambió de contenido: no se edita; lo nuevo va en una migración nueva");
+        falla(G, f, 0, st === "D" ? "una migración ya servida en el sandbox desapareció: no se borra" : `una migración ya servida en el sandbox cambió de contenido${arbol ? " (contra el árbol de origin/pruebas: sin historia común)" : ""}: no se edita; lo nuevo va en una migración nueva`);
     }
   },
 };
