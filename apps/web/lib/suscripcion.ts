@@ -14,7 +14,6 @@ import { finDePeriodo } from "./periodo-pro";
    - Volver a Pro desde Free: se cobra ese día; no hay segunda prueba. Cortesía (Super Admin): Pro sin cobro hasta una fecha. */
 const D = 86_400_000;
 import { usd as money } from "./dinero-comun";
-import { qAcceso } from "./acceso-db";
 export const PRECIO_CENTAVOS = Math.round(PRECIO_PRO * 100);
 const precio = (cycle: string) => (cycle === "year" ? PRECIO_CENTAVOS * 10 : PRECIO_CENTAVOS);
 type Bi = { es: string; en: string };
@@ -36,7 +35,7 @@ export async function planDe(negocio: string): Promise<Plan> {
   const s = (await db().query<Fila>(`select * from subscriptions where business_id = $1`, [negocio])).rows[0];
   const stats = (await db().query<{ plan: string }>(`select plan from business_stats_cache where business_id = $1`, [negocio])).rows[0];
   const tarjeta = s?.card_pm ? (await db().query<{ pm: string; marca: string; ultimos4: string }>(
-    `select $1::text as pm, marca, l4 as ultimos4 from tarjeta_resumen($1) where activa`, [s.card_pm])).rows[0] ?? null : null;
+    `select stripe_pm_id as pm, brand as marca, last4 as ultimos4 from payment_methods where stripe_pm_id = $1 and status = 'active'`, [s.card_pm])).rows[0] ?? null : null;
   const base = { tarjeta, intentos: s?.failed_attempts ?? 0, ciclo: (s?.cycle ?? "month") as "month" | "year", cobro: precio(s?.cycle ?? "month"), decision: (s?.trial_choice ?? "none") as Plan["decision"],
     pruebaUsada: !!s?.trial_started_at, desde: null as string | null };
   const now = Date.now();
@@ -288,7 +287,7 @@ async function registrarPeriodo(s: Fila, a: Intencion, pi: string) {
       en: `Pro was charged (${money(a.monto)}) while the plan was changing (expected «${s.status}», now «${h.ahora}»): the period was not applied. Decide whether to refund it.` } }).catch(() => undefined);
     return;
   }
-  const t = (await db().query<{ marca: string; l4: string }>(`select marca, l4 from tarjeta_resumen($1)`, [a.pm])).rows[0];
+  const t = (await db().query<{ marca: string; l4: string }>(`select brand as marca, last4 as l4 from payment_methods where stripe_pm_id = $1`, [a.pm])).rows[0];
   await avisarDueño(s.business_id, "pro_charged", { monto: money(a.monto), negocio: await nombre(s.business_id), tarjeta: t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : { es: "tarjeta", en: "card" } });
   await (await import("./correo/recibos")).reciboPro(s.business_id, a.payer, a.monto, hasta, t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : "—", a.idem); // 2q
 }
@@ -393,7 +392,7 @@ export async function completarRenovacion(negocio: string, pi: string, candado =
     return { monto: a.monto, hasta, pm: s.card_pm, payer: s.payer_user_id, idem: a.idem };
   });
   if (!hecho) return true;
-  const t = (await db().query<{ marca: string; l4: string }>(`select marca, l4 from tarjeta_resumen($1)`, [hecho.pm])).rows[0];
+  const t = (await db().query<{ marca: string; l4: string }>(`select brand as marca, last4 as l4 from payment_methods where stripe_pm_id = $1`, [hecho.pm])).rows[0];
   const quedo = await avisarDueño(negocio, "pro_charged", { monto: money(hecho.monto), negocio: await nombre(negocio), tarjeta: t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : { es: "tarjeta", en: "card" } },
     `pro-cobrado-${hecho.idem}`).catch(() => false);
   await (await import("./correo/recibos")).reciboPro(negocio, hecho.payer, hecho.monto, hecho.hasta, t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : "—", hecho.idem);
@@ -473,7 +472,7 @@ async function fallo(s: Fila, verificar = false) {
 
 /* ── Lo que hace el dueño (Cobros y plan) ── */
 async function tarjetaDelDueño(userId: string, pm: string) {
-  return (await qAcceso<{ pm: string }>({ usuario: userId }, `select stripe_pm_id as pm from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [userId, pm])).rows[0]?.pm ?? null;
+  return (await db().query<{ pm: string }>(`select stripe_pm_id as pm from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [userId, pm])).rows[0]?.pm ?? null;
 }
 /* Seguir con Pro (en prueba: el cobro es el día 30) o Volver a Pro (desde Free: se cobra hoy). También cambia la tarjeta. */
 export async function seguirConPro(negocio: string, userId: string, pm: string, ciclo: "month" | "year", alGuardar?: AlGuardar<boolean>): Promise<ResS & { cobrado?: boolean }> {

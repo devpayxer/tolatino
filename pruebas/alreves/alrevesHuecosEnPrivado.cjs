@@ -14,10 +14,9 @@ let bien = 0, total = 0;
 const caso = (ok, que, extra = '') => { total++; if (ok) bien++; console.log(`  ${ok ? '✓' : '✗'} ${que}${extra ? ' → ' + extra : ''}`); };
 const LC = 'docs/LAUNCH-CHECKLIST.md', DA = 'docs/DESPUES-DE-ABRIR.md', MSG = 'una tarea abierta explica un hueco de seguridad';
 const alFinal = (x) => (t) => t.replace(/\n*$/, '\n') + x + '\n';
-// La primera marca S-NN abierta (14 dic: la de S-03 se cerró y el caso no la encontraba): el caso la cambia por una explicación. Si no queda
-// ninguna abierta, el caso se cuenta como fallido (no se salta).
+// La marca S-03 de hoy (aparece UNA vez): el caso la cambia por la explicación que tenía antes del 14 dic.
 // Los textos son inventados: citar los huecos de verdad sería volver a escribirlos en el repositorio.
-const S03 = /^- \[ \] (\*\*→ 9\w+\*\*) · \*\*Seguridad · S-\d+\*\* .*$/m;
+const S03 = /^- \[ \] (\*\*→ 9w\*\*) · \*\*Seguridad · S-03\*\* .*$/m;
 // [archivo, cambio, qué defecto, ¿tiene que caer?]
 const casos = [
   [LC, alFinal('- [ ] **→ 9b** · **Al revés:** un atacante puede leer el buzón de sugerencias.'), 'una tarea abierta nueva con «un atacante»', true],

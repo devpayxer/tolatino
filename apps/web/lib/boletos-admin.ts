@@ -5,7 +5,6 @@ import { verificarFirma } from "./boletos-qr";
 import { db, tx } from "./db";
 import { pasesPronto } from "./pases/pronto";
 import type { Bi } from "./evt-comun";
-import { qAcceso } from "@/lib/acceso-db";
 
 /* 6c · Super Admin › Eventos y boletos › Buscar boleto (ADM-EVT secEvt L1005–1056): por código humano (TL-XXX-0000), por el texto del QR
    (se verifica la firma Ed25519 con la llave pública), por orden (B-…), por teléfono o por nombre; boleto VÁLIDO · USADO · DEVUELTO ·
@@ -56,7 +55,7 @@ export async function boletoAdmin(s: Staff, code: string): Promise<BoletoAdm | n
       where t.code = $2 and ${CIUDAD}`, [s.cities, code])).rows[0];
   if (!b) return null;
   const [P, L, O, H, X, R] = await Promise.all([
-    qAcceso<{ estado: string; monto: number; comision: number; devuelto: number; brand: string | null; l4: string | null; simulado: boolean }>({ equipo: s.id }, 
+    db().query<{ estado: string; monto: number; comision: number; devuelto: number; brand: string | null; l4: string | null; simulado: boolean }>(
       `select status as estado, amount_cents as monto, fee_cents as comision, refunded_cents as devuelto, card_brand as brand, card_last4 as l4, simulated as simulado from payments where operation_id = $1::bigint and kind = 'full'`, [b.op]),
     db().query<{ kind: string; by: string; quien: string | null; reason: string | null; at: string }>(
       `select l.kind, l.by_kind as by, nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien, l.reason, to_char(l.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
@@ -109,11 +108,10 @@ export async function accionBoletoAdmin(s: Staff, code: string, paso: "reenviar"
 }
 
 /* La ficha del evento en el Super Admin: VENDIDOS · BRUTO · COMISIÓN · DEVUELTOS y las últimas órdenes. */
-/* Seguridad · S-02 · staffId: la persona del equipo que ya pasó requerir("evt", "ver"); los cobros tienen RLS. */
-export async function ventasEventoAdmin(eventoId: string, staffId: string) {
+export async function ventasEventoAdmin(eventoId: string) {
   if (!ID.test(eventoId)) return null;
   const [k, o] = await Promise.all([
-    qAcceso<{ vendidos: number; bruto: number; comision: number; devuelto: number; ordenes: number; cortesias: number; transferidos: number; espera: number; cancelados: number }>({ equipo: staffId }, 
+    db().query<{ vendidos: number; bruto: number; comision: number; devuelto: number; ordenes: number; cortesias: number; transferidos: number; espera: number; cancelados: number }>(
       `select (select count(*)::int from tickets where event_id = $1::bigint and status in ('valid', 'used') and kind = 'paid') as vendidos,
               -- 6d · Cortesías vivas, transferencias recibidas, personas en lista de espera y boletos devueltos.
               (select count(*)::int from tickets where event_id = $1::bigint and status in ('valid', 'used') and kind = 'comp') as cortesias,
@@ -133,7 +131,7 @@ export async function ventasEventoAdmin(eventoId: string, staffId: string) {
 }
 /* KPI de la cabecera: BOLETOS EMITIDOS · BRUTO BOLETOS (en las ciudades del equipo). */
 export async function kpiBoletosAdmin(s: Staff) {
-  return (await qAcceso<{ emitidos: number; bruto: number }>({ equipo: s.id }, 
+  return (await db().query<{ emitidos: number; bruto: number }>(
     `select (select count(*)::int from tickets t where t.status in ('valid', 'used') and ${CIUDAD}) as emitidos,
             (select coalesce(sum(p.amount_cents - p.refunded_cents), 0)::int from payments p join operations o on o.id = p.operation_id
               where o.kind = 'tickets' and p.status in ('captured', 'partially_refunded') and (cardinality($1::text[]) = 0 or o.city_id = any($1::text[]))) as bruto`, [s.cities])).rows[0]!;

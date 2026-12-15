@@ -1,5 +1,4 @@
 import "server-only";
-import { qAcceso } from "../acceso-db";
 import { db } from "../db";
 
 /* 7i · La purga por retención (fase7-compa §3 «Retención», §6 #7, D5). «Nada se borra (estados)»: la purga VACÍA el texto y deja la fila, el
@@ -17,7 +16,7 @@ export async function barrerRetencion(lim = 500): Promise<Purga> {
   // no deja borrar ya no deja sin purgar a las de detrás (antes cortaba la tarea; y en la tajada de 50 sin orden, con 50 así, ninguna otra salía nunca).
   // El caso purgado hace más tiempo primero, por tandas de 50 sin repetir en la corrida lo ya visto; la tarea sale fallida diciendo cuál.
   const U = await import("../barrido-uno"), B = new U.Fallos("compaRetencion");
-  const r = (await B.uno("conversaciones y casos", async () => (await qAcceso<{ x: { retencion: number; casos: number; borradas: number } }>({ sistema: "compa-retencion" }, `select compa_purgar($1) as x`, [lim])).rows[0]!.x))
+  const r = (await B.uno("conversaciones y casos", async () => (await db().query<{ x: { retencion: number; casos: number; borradas: number } }>(`select compa_purgar($1) as x`, [lim])).rows[0]!.x))
     ?? { retencion: 0, casos: 0, borradas: 0 };
   // Las fotos de los casos ya purgados (cuenta borrada) que siguen en el almacenamiento.
   const { mediosListos } = await import("../medios");

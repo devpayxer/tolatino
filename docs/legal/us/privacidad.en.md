@@ -1,13 +1,13 @@
 # Privacy policy
 
-_Clave: privacidad. Jurisdicción: us. Idioma: en. Fecha del texto: 14 dic 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Clave: privacidad. Jurisdicción: us. Idioma: en. Fecha del texto: 23 nov 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
 
 What data To'Latino keeps, why, who it is shared with, how long it is kept and what you can do with it. Further down, each piece of data and what happens to it when you delete your account come from the real list of what we keep.
 
 ## What changed
 - First version: it comes from the data inventory and the map of what is exported and deleted.
-- Corrected: doubtful photos go downsized to Anthropic; Cloudflare and Stripe are named. Own covers (23 Nov): Pexels no longer receives data.
-- Added: DoorDash (11 Dec); hidden-number calls and how long Telnyx keeps each record (14 Dec).
+- Corrected: doubtful photos go downsized to Anthropic; Pexels, Cloudflare and what goes to Stripe are named.
+- Corrected (23 Nov): covers are To'Latino photos; Pexels no longer receives data. Added (11 Dec): DoorDash, backup deliveries.
 
 ## What we do not do
 - We do not track you across apps or websites. We do not use the phone's advertising ID.
@@ -46,10 +46,7 @@ The full list, item by item, is below in «The data we use and why».
   - Stripe: card payments and payouts to businesses. On the payment screen, your browser loads Stripe's form (js.stripe.com): Stripe sees your
     browser and your internet address. If a bank disputes a charge, the evidence for that order goes to Stripe: the receipt, the conversation
     with the business (without phone numbers) and the delivery record, with the delivery address and, if there is one, the delivery photo.
-  - Telnyx: text messages (your sign-in code and SMS notifications) and, once they are turned on, calls with a hidden number between customer,
-    business and courier during an active order: nobody sees the other's number and To'Latino does not record the call. Telnyx keeps a record of each
-    call (the numbers, the time and the duration; not the audio). Telnyx publishes that it keeps those records 90 days, but that period can change
-    and is set by Telnyx, not by To'Latino. [pending: the lawyer confirms Telnyx's period against its privacy policy and the contract.]
+  - Telnyx: text messages (your sign-in code and SMS notifications).
   - Meta (WhatsApp): only if you turn on «Talk to El Compa by WhatsApp and SMS».
   - Amazon Web Services (SES): email, if you add your email.
   - Anthropic (AI provider, in the US):
@@ -87,8 +84,6 @@ The full list, item by item, is below in «The data we use and why».
 - Our own analytics: 13 months. App crashes and errors: 90 days.
 - Conversations with El Compa: 12 months. Your Support cases: while open and one year after.
 - Ticket scans at the door: 13 months with detail; after that only the numbers.
-- A call with a hidden number: our record (the time, the duration, the cost and how it ended, without phone numbers) is kept as part of the order;
-  the fingerprint of the caller's phone is erased the next day. [pending: own period for the record, to be set with the lawyer.]
 - What the law requires us to keep about a payment or a receipt is kept as long as it requires, without your name if you deleted your account.
 
 ## What you can do
