@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { recibirError } from "@/lib/errores/ingesta";
 
-/* 8f · Errores de la web y de las apps, y cierres nativos de la vez anterior (fase8-apps.md §4 8f). Sin sesión: cualquiera puede llamar, así que
+/* 8f · Errores de la web y de las apps, y cierres nativos de la vez anterior (fase8-apps.md §4 8f). Sin sesión: la llamada llega desde cualquier página nuestra, así que
    el cuerpo se corta a 32 KB ANTES de leerlo entero, solo desde una página nuestra (mismo host o el origen local de una cáscara), y lib/errores/
    ingesta.ts pone el límite por minuto, tapa todo y descarta lo demás. La respuesta no dice nada de lo guardado (204); un 429 si se pasó del tope. */
 export const dynamic = "force-dynamic";

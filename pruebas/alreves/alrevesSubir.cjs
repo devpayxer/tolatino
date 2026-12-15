@@ -516,6 +516,17 @@ const casos = [
   [S, '  try { mg = await io.migrar(); } catch (e) { mg = no(motivoDe(e)); }\n', '  mg = { ok: true, migraciones: [] };\n', 'migracionesAntesDeProbar: pruebasAqui aplica las migraciones pendientes'],
   [S, '    migrar: () => migrarBaseLocal(),\n', '    migrar: async () => ({ ok: true, migraciones: [], semillas: [] }),\n', 'migracionesAntesDeProbar: pruebasAqui aplica las migraciones pendientes'],
   [S, '  if (!di(lm.ok, lm.linea)) return false;', '  di(lm.ok, lm.linea);', 'migracionesAntesDeProbar: pruebasAqui aplica las migraciones pendientes'],
+  // 15 dic · secretosAntesDeProbar: la base de la copia principal sin DB_ACCESO_LLAVE (de antes de S-03): alrevesRls y alrevesRolesBase cayeron aquí.
+  [S, '  try { ro = await io.roles(); } catch (e) { ro = no(motivoDe(e)); }\n', '  ro = { ok: true, faltaban: [] };\n', 'secretosAntesDeProbar: tras migrar y ANTES de las pruebas'],
+  [S, '    roles: () => rolesBaseLocal(),\n', '    roles: async () => ({ ok: true, faltaban: [] }),\n', 'secretosAntesDeProbar: tras migrar y ANTES de las pruebas'],
+  [S, '  if (!di(lr.ok, lr.linea)) return false;', '  di(lr.ok, lr.linea);', 'secretosAntesDeProbar: tras migrar y ANTES de las pruebas'],
+  [S, '"DB_LECTURA_PASSWORD", "DB_ACCESO_LLAVE", "DATABASE_URL_APP"]);', '"DB_LECTURA_PASSWORD", "DATABASE_URL_APP"]);', 'secretosAntesDeProbar: tras migrar y ANTES de las pruebas'],
+  [BS, 'grep -q "^DB_ACCESO_LLAVE=" "$SEC" || echo', 'grep -q "^DB_ACCESO_LLAVE=" "$SEC" || echo; grep -q "^DB_OTRA=" "$SEC" || echo', 'secretosAntesDeProbar: tras migrar y ANTES de las pruebas'],
+  [BS, '\n[ "${1:-}" = "--roles" ] && exit 0\n', '\n', 'secretosAntesDeProbar: tras migrar y ANTES de las pruebas'],
+  [BS, 'if [ "${1:-}" != "--roles" ]; then\n', 'if true; then\n', 'secretosAntesDeProbar: tras migrar y ANTES de las pruebas'],
+  [S, '  const args = [...ORDEN_ROLES], p = correr(args, env);', '  const args = ["pruebas/servir/base.sh"], p = correr(args, env);', 'secretosAntesDeProbar: tras migrar y ANTES de las pruebas'],
+  [S, ': "CORRIÓ: la base local tiene sus secretos (secretos.env) y roles" };', ': "CORRIÓ: base lista" };', 'secretosAntesDeProbar: dice «CORRIÓ: a secretos.env'],
+  [S, '  return siguen.length ? no(', '  return false ? no(', 'los casos de subir.mjs no pasan'],
   // 5 dic · historiaAntesDeProbar: alreves8a-puente y alreves9vd salieron rojas aquí con un clon superficial.
   [S, '  const hi = await io.historia();\n', '  const hi = { ok: true };\n', 'historiaAntesDeProbar: pruebasAqui baja la historia entera'],
   [S, '        execFileSync("git", ["fetch", "-q", "--unshallow", "origin"]', '        execFileSync("git", ["fetch", "-q", "origin"]', 'historiaAntesDeProbar: pruebasAqui baja la historia entera'],

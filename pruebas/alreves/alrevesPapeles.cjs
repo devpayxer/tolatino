@@ -306,6 +306,7 @@ async function base() {
 
 // ── B. Los guardianes ──
 const M91 = 'packages/db/migrations/0391_rls_tablas_delicadas.sql'; // E5 · su última definición (exige quién pide al empezar; el resto igual)
+const M49 = 'packages/db/migrations/0449_papeles_lecturas_exigen_quien.sql'; // 14 dic · Seguridad · S-20: driver_documentos_vigentes y driver_antecedentes_vigentes, su última definición
 const M84 = 'packages/db/migrations/0284_papeles_antecedentes_cierre.sql'; // 5 dic (9w-12d): papeles_barrido y antecedentes_aplicar, su última definición
 const MIG = 'packages/db/migrations/0272_repartidor_papeles.sql', L = 'apps/web/lib/repartidor-papeles.ts', PR = 'apps/web/lib/antecedentes-proveedor.ts',
   RT = 'apps/web/app/api/repartidor/documento/[id]/route.ts', W = 'apps/web/app/api/repartidor/antecedentes/webhook/route.ts', TE = 'apps/web/lib/repartidor-terminos.ts', BA = 'apps/web/lib/barrido.ts';
@@ -315,21 +316,27 @@ const ANCLA_TE = 'const no = (es: string, en: string) => ({ ok: false as const, 
 const extraTE = (q) => `${ANCLA_TE}\nexport const sembrado = () => \`${q}\`;`;
 const FIN_MIG = 'on conflict (key) do nothing;\n\ncommit;';
 const alFinalMig = (x) => `on conflict (key) do nothing;\n\n${x}\n\ncommit;`;
+// Seguridad · S-02 (0466) · driver_indep_requisitos y driver_puede_recibir_indep las redefine 0466 (exigen quién pide; la lógica, la de 0271 y 0272):
+// sus casos siembran en la última definición, y la que se añade va al final de ese archivo (después de la suya).
+const ULT = require('../lib/ultima-fn.cjs').archivoUltimaFn;
+const REQ = ULT('driver_indep_requisitos'), PRI = ULT('driver_puede_recibir_indep');
+const FIN_PRI = '\n\ncommit;';
+const alFinalPri = (x) => `\n\n${x}\n\ncommit;`;
 // [guardián, forma, archivo, texto a cambiar, defecto, debe caer]
 const casos = [
-  ['documentoVencidoNoRecibe', 'el vencimiento con current_date (no la fecha de la ciudad)', MIG, "d.kind in ('license', 'insurance', 'registration') and d.expires_on >= hoy_en_ciudad(d.city_id)\n$$;", "d.kind in ('license', 'insurance', 'registration') and d.expires_on >= current_date\n$$;", true],
+  ['documentoVencidoNoRecibe', 'el vencimiento con current_date (no la fecha de la ciudad)', M49, "d.kind in ('license', 'insurance', 'registration') and d.expires_on >= hoy_en_ciudad(d.city_id));\nend $$;", "d.kind in ('license', 'insurance', 'registration') and d.expires_on >= current_date);\nend $$;", true],
   ['documentoVencidoNoRecibe', 'los papeles sin los antecedentes', MIG, 'select driver_documentos_vigentes(u) and driver_antecedentes_vigentes(u)', 'select driver_documentos_vigentes(u)', true],
-  ['documentoVencidoNoRecibe', 'lo que exige ser activo, sin los papeles', MIG, '  select driver_papeles_vigentes(u)\n     and exists', '  select true\n     and exists', true],
+  ['documentoVencidoNoRecibe', 'lo que exige ser activo, sin los papeles', REQ, '  return driver_papeles_vigentes(u)\n     and exists', '  return true\n     and exists', true],
   ['documentoVencidoNoRecibe', 'al vencer no se pausa', M91, "    update driver_profiles set indep_status = 'paused', indep_status_reason = falta where user_id = u;\n    return 'paused';", "    return 'paused';", true],
   ['documentoVencidoNoRecibe', 'el barrido sin la red de seguridad', M91, "    if not driver_papeles_vigentes(u) then perform driver_indep_al_dia(u); np := np + 1; end if;", "    if not driver_papeles_vigentes(u) then np := np + 1; end if;", true],
   ['documentoVencidoNoRecibe', 'la red de seguridad sin tope (todos cada minuto)', M91, "tanda integer := least(greatest(coalesce(lim, 500), 1), 200);", "tanda integer := 1000000;", true],
   ['documentoVencidoNoRecibe', 'la red de seguridad sin su cursor (siempre los mismos)', M91, "  update papeles_barrido_marca set ultimo = case when n < tanda then null else ult::text end where k = 'activos';\n", '', true],
-  ['documentoVencidoNoRecibe', 'el despacho (9w-4) sin mirar los papeles', MIG, FIN_MIG, alFinalMig("create or replace function driver_puede_recibir_indep(u uuid) returns boolean language sql stable as $$\n  select exists (select 1 from driver_profiles p where p.user_id = u and p.indep_status = 'active')\n$$;"), true],
-  ['documentoVencidoNoRecibe', 'pedir la renovación pausa al activo', MIG, 'where c.user_id = u and c.completed_at is not null order by c.id desc limit 1', 'where c.user_id = u order by c.id desc limit 1', true],
+  ['documentoVencidoNoRecibe', 'el despacho (9w-4) sin mirar los papeles', PRI, FIN_PRI, alFinalPri("create or replace function driver_puede_recibir_indep(u uuid) returns boolean language sql stable as $$\n  select exists (select 1 from driver_profiles p where p.user_id = u and p.indep_status = 'active')\n$$;"), true],
+  ['documentoVencidoNoRecibe', 'pedir la renovación pausa al activo', M49, 'where c.user_id = u and c.completed_at is not null order by c.id desc limit 1', 'where c.user_id = u order by c.id desc limit 1', true],
   ['documentoVencidoNoRecibe', 'el barrido no activa a quien ya cumple', M91, "    if driver_indep_requisitos(u) and driver_indep_al_dia(u) = 'active' then act := act || u; end if;", "    if false then act := act || u; end if;", true],
   ['documentoVencidoNoRecibe', 'el código activa a mano', L, ANCLA, extra("export const sembrado = () => `update driver_profiles set indep_status = 'active' where user_id = $1`;"), true],
   ['documentoVencidoNoRecibe', 'el barrido central sin los papeles', BA, '        ["papeles", async () => (await import("./repartidor-papeles")).barrerPapeles()],\n', '', true],
-  ['documentoVencidoNoRecibe', 'control: el despacho que llama a driver_papeles_vigentes', MIG, FIN_MIG, alFinalMig("create or replace function driver_puede_recibir_indep(u uuid) returns boolean language sql stable as $$\n  select driver_papeles_vigentes(u) and exists (select 1 from driver_profiles p where p.user_id = u and p.indep_status = 'active')\n$$;"), false],
+  ['documentoVencidoNoRecibe', 'control: el despacho que llama a driver_papeles_vigentes', PRI, FIN_PRI, alFinalPri("create or replace function driver_puede_recibir_indep(u uuid) returns boolean language sql stable as $$\n  select driver_papeles_vigentes(u) and exists (select 1 from driver_profiles p where p.user_id = u and p.indep_status = 'active')\n$$;"), false],
   ['antecedentesSinDatoSensible', 'una columna con el SSN', MIG, '  package            text not null check', '  ssn_last4          text,\n  package            text not null check', true],
   ['antecedentesSinDatoSensible', 'la fecha de nacimiento', MIG, '  package            text not null check', '  date_of_birth      date,\n  package            text not null check', true],
   ['antecedentesSinDatoSensible', 'el evento guarda su cuerpo', MIG, "  outcome     text not null check (outcome in ('aplicado', 'ignorado', 'sin_verificacion')),", "  payload     jsonb,\n  outcome     text not null check (outcome in ('aplicado', 'ignorado', 'sin_verificacion')),", true],

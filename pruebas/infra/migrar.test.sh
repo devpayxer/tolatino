@@ -61,10 +61,25 @@ mig 0043; M; ok "arreglada: entran la 0043 y la 0044" "$?:$(Q "select count(*) f
 sed -i "s/'1'/'2'/" "$T/db/seeds/conf.sql"; M; ok "una semilla que cambió se vuelve a aplicar" "$?:$(Q "select v from conf"):$(grep -c 'semilla conf.sql' "$T/salida")" "0:2:1"
 M; ok "… y sin cambios no" "$?:$(grep -c 'semilla conf.sql' "$T/salida")" "0:0"
 printf 'insert into conf values (%s, %s) on conflict (k) do update set v = excluded.v;\n' "'p'" "'1'" > "$T/semilla/0001_p.sql"
+# Seguridad · S-04 · El candado de la semilla de pruebas: sin legal_entorno() (sin migraciones), nada; una base vacía queda marcada de pruebas.
+SEMILLA_DIR="$T/semilla" M --semilla-pruebas; ok "candado: sin legal_entorno() la semilla de pruebas no corre" "$?:$(Q "select count(*) from schema_seeds where name like 'pruebas/%'")" "1:0"
+Q "create table platform_config (key text primary key, value jsonb not null, note text, updated_at timestamptz not null default now(), updated_by text)" >/dev/null
+Q "create function legal_entorno() returns text language sql stable as \$\$ select coalesce((select value #>> '{}' from platform_config where key = 'entorno'), 'produccion') \$\$" >/dev/null   # como 0135
+printf 'insert into platform_config (key, value) values (%s, %s) on conflict (key) do update set value = excluded.value;\n' "'entorno'" "'\"pruebas\"'" > "$T/semilla/0000_m.sql"   # como infra/pruebas/semilla/0000_entorno.sql
 SEMILLA_DIR="$T/semilla" M --semilla-pruebas; ok "semilla de pruebas: se aplica con su nombre pruebas/…" "$?:$(Q "select count(*) from schema_seeds where name = 'pruebas/0001_p.sql'")" "0:1"
 SEMILLA_DIR="$T/semilla" M --semilla-pruebas; ok "… sin cambios, no se vuelve a aplicar (3 idas y vueltas)" "$?:$(grep -c 'semilla de pruebas pruebas/' "$T/salida"):$(llamadas)" "0:0:3"
 Q "update schema_seeds set sha256 = 'cambiada' where name like 'pruebas/%'" >/dev/null
 SEMILLA_DIR="$T/semilla" M --semilla-pruebas; ok "… con la huella cambiada (lo que hace el CI) se vuelve a aplicar" "$?:$(grep -c 'semilla de pruebas pruebas/0001_p.sql' "$T/salida")" "0:1"
+ok "candado: la base vacía pasó y su primera semilla la marcó de pruebas" "$(Q "select value #>> '{}' from platform_config where key = 'entorno'")" "pruebas"
+sem() { Q "update schema_seeds set sha256 = 'cambiada' where name like 'pruebas/%'" >/dev/null; SEMILLA_DIR="$T/semilla" M --semilla-pruebas; echo "$?:$(grep -c 'semilla de pruebas pruebas/' "$T/salida")"; }
+Q "update platform_config set value = '\"produccion\"' where key = 'entorno'" >/dev/null
+ok "candado: una base que dice otro entorno no recibe la semilla de pruebas" "$(sem)" "1:0"
+Q "delete from platform_config where key = 'entorno'" >/dev/null
+ok "candado: sin la marca y con semilla de pruebas ya aplicada, tampoco" "$(sem)" "1:0"
+Q "delete from schema_seeds where name like 'pruebas/%'; create table users (id int, phone text, email text); insert into users values (1, '+15555550100', null)" >/dev/null
+ok "candado: sin la marca y con una persona, tampoco" "$(sem)" "1:0"
+Q "update users set phone = null" >/dev/null
+ok "candado: las cuentas sin teléfono ni correo (las de las migraciones) no cuentan: pasa y su primera semilla la marca" "$(sem):$(Q "select value #>> '{}' from platform_config where key = 'entorno'")" "0:2:pruebas"
 # 26 nov · El tope de candados (guardián migracionConTope): una migración que choca con la app falla en segundos SIN aplicar nada y se reintenta; si
 # la tabla sigue ocupada, se detiene y lo dice (y deja su motivo en MIGRAR_MOTIVO); un statement_timeout no se reintenta.
 echo "una tabla ocupada por la app (lock_timeout):"
