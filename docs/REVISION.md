@@ -7559,3 +7559,4 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   (3) el botón **Volvió a la tienda** en el pedido; (4) Cobros dice «No entregados por la identificación» (devueltos y cancelados). La ayuda de
   El Compa del alcohol (9al-11, 7 páginas nuevas y 2 reescritas) sube con esto, ya al día con estas pantallas.
 - Pendiente del fundador: F6 adenda de alcohol de DoorDash Drive (paso en persona); F7 el ajuste de `driveNoLlevaProhibidos` en 9al-12 necesita su OK (AM).
+- **15 dic · mandato «seguridad, lo que queda» servido (354aac7c) y con el OK del fundador:** S-01 por columnas (0473), el guardián de tablas delicadas más fino (cazó un cobro de rentas sin declarar, arreglado), puntos menores de S-02, guardián nuevo migracionServidaIntacta (fallo real: se editó una migración servida) y la decisión CH (con los pagos en pausa se sigue vendiendo; 0474 y su ayuda). Regla 16 (CG fuerte) escrita en CLAUDE.md.

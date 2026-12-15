@@ -210,6 +210,7 @@ Fable revisó el documento de los 25 pasos, sin leer el repositorio; lo comprob�
 | — | 14 dic | Volúmenes viejos de Docker borrados (43 GB); el disco lleno frenaba todo | — |
 | CF | 14 dic | Juntas sin choques: piezas que tocan lo mismo van en serie; antes de subir una junta, sus al revés y punta a punta juntos aquí. Línea base del 14 dic: 26 corridas, 12 rojas o canceladas (280 de 628 min de CI, 45 %); de las rojas de la tarde, 4 de 4 fueron choques de la junta. Se mide el 15 dic con `proceso.py --desde 2026-12-15` y las corridas del día | CLAUDE.md «Flujo de cada cambio» |
 | CG | 14 dic | Una sola subida con verificación completa por mandato (no por pieza ni por arreglo). Línea base: el 14 dic, 26 corridas completas (~10,5 h de CI) para ~10 piezas; con CG serían 3–4. Se mide por mandato: corridas, minutos de CI y rojas | CLAUDE.md «En el sandbox» |
+| CG (medida) | 15 dic | Primer mandato con la regla 16 («seguridad, lo que queda»: 3 piezas + decisión CH): 3 corridas del CI (1 cancelada por la base local sin la llave de S-03, 1 dirigida completa en verde a la primera, 1 de `main` en verde) contra 26 corridas y 12 rojas el 14 dic; una sola revisión de otro modelo. Falta: la herramienta de subida ponga al día los secretos de la base local (mandato siguiente) | CLAUDE.md regla 16 |
 
 ## Descartado o aparcado (no volver a proponer sin dato nuevo)
 
