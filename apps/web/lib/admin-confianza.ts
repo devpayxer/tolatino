@@ -10,6 +10,7 @@ import { saludImagen } from "./moderacion-img";
 import { saludTraductor } from "./traductor";
 import { LIMITES, ORDEN_LIMITES, ORDEN_REGLAS, type ReglaKey } from "./moderacion-comun";
 import { SANCIONES, type Sancion } from "./sanciones";
+import { qAcceso } from "./acceso-db";
 
 /* 5d · Super Admin › Confianza y seguridad (ADM-CONF, Super Admin.dc.html secConf) y Contenido › Auto-moderación (secCont «auto»):
    lo que esperan las colas de moderación, el catálogo de sanciones con su efecto en la Comunidad, quién está sancionado, las
@@ -113,7 +114,7 @@ export async function confianza(s: Staff) {
   // 6j · Señales de Eventos (evt_senales: ráfaga de órdenes, transferencias en cadena, entradas duplicadas, contracargos) con su caso.
   const { senalesEvt } = await import("./evt-admin");
   // 9k · La misma tarjeta (por su huella, card.fingerprint) en varias cuentas en 90 días (L938): la señal no sanciona sola; se mira cada cuenta.
-  const tarjetas = (await db().query<{ huella: string; cuentas: number; ultima: string; marca: string | null; l4: string | null; nombres: string[]; uid: string }>(
+  const tarjetas = (await qAcceso<{ huella: string; cuentas: number; ultima: string; marca: string | null; l4: string | null; nombres: string[]; uid: string }>({ equipo: s.id }, 
     `select t.huella, t.cuentas, t.ultima,
             (select m.brand from payment_methods m where m.card_fingerprint = t.huella order by m.id desc limit 1) as marca,
             coalesce((select m.last4 from payment_methods m where m.card_fingerprint = t.huella order by m.id desc limit 1), (select p.card_last4 from payments p where p.card_fingerprint = t.huella order by p.id desc limit 1)) as l4,

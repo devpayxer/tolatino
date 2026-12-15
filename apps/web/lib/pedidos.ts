@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { cobrarOperacion, pagoDe, repararPagos, soltarRetencion, type PagoVista } from "./cobros";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
+import { qAcceso } from "./acceso-db";
 import { vistaSoltada } from "./devolucion-cancelar";
 import type { Lang } from "./idioma";
 import { hora } from "./pedir";
@@ -230,7 +231,7 @@ export type DetallePed = Fila & {
 };
 /* BX · Lo que de verdad pasó con el dinero de un pedido que el negocio canceló ya aceptado (el cobro y sus devoluciones, de la base). */
 async function dineroCxNeg(opId: string): Promise<"efectivo" | "hecha" | "en_camino" | "fallida" | "liberada" | "retenida"> {
-  const p = (await db().query<{ st: string; amt: number; ref: number; pend: boolean; fallo: boolean }>(
+  const p = (await qAcceso<{ st: string; amt: number; ref: number; pend: boolean; fallo: boolean }>({ sistema: "pedidos" }, 
     `select p.status as st, p.amount_cents as amt, p.refunded_cents as ref,
             exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'pending') as pend,
             exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'failed') as fallo
@@ -264,9 +265,9 @@ export async function pedidoNegocio(negocio: string, numero: string): Promise<De
          from operation_events e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id
         where e.operation_id = $1 order by e.at, e.id`, [o.id]),
   ]);
-  const pago = await pagoDe(o.id);
+  const pago = await pagoDe(o.id, { negocio });
   const rep9n = o.mode === "delivery" ? await (async () => {
-    const k = (await db().query<{ recogida: string | null; recogido: boolean; pide_rec: boolean; pide_prueba: boolean; prueba: string[] | null; foto: string | null; mensajes: number }>(
+    const k = (await qAcceso<{ recogida: string | null; recogido: boolean; pide_rec: boolean; pide_prueba: boolean; prueba: string[] | null; foto: string | null; mensajes: number }>({ negocio }, 
       `select dc.recogida, dc.recogido_at is not null as recogido, coalesce(s.pickup_code, false) as pide_rec, coalesce(s.proof, false) as pide_prueba,
               (select array_agg(p.kind order by p.kind) from delivery_proofs p where p.operation_id = o.id) as prueba,
               (select p.media_id::text from delivery_proofs p where p.operation_id = o.id and p.kind = 'foto') as foto,
@@ -426,10 +427,11 @@ export type AjustesPed = {
   drivePausa: boolean; // 9dd-8 (0430) · To'Latino pausó DoorDash para este negocio (el candado del equipo; el motivo es interno y no se muestra)
   stripe: "none" | "pending" | "enabled" | "restricted"; // la cuenta de cobro (Cobros): la tarjeta pide «enabled» o «restricted» con cargos
 };
-export async function ajustesPedidos(negocio: string): Promise<AjustesPed> {
-  const r = await db().query<{ prep: number; sched: boolean; auto: boolean; cashp: boolean; card: boolean; on: boolean; adm: string | null; note: Bi | null; busy: number; last: number;
+type FilaAjustesPed = { prep: number; sched: boolean; auto: boolean; cashp: boolean; card: boolean; on: boolean; adm: string | null; note: Bi | null; busy: number; last: number;
     pickup: boolean; delivery: boolean; cashd: boolean; tip: boolean; zone: number; fee: number; free: number; min: number; travel: number; dend: number; who: "team" | "external"; ext: AjustesPed["ext"]; dadm: string | null; stripe: string | null; cargos: boolean | null;
-    proof: boolean | null; pcode: boolean | null; aoff: boolean | null; ddp: boolean }>(
+    proof: boolean | null; pcode: boolean | null; aoff: boolean | null; ddp: boolean };
+export async function ajustesPedidos(negocio: string): Promise<AjustesPed> {
+  const r = await qAcceso<FilaAjustesPed>({ negocio },
     `select coalesce(d.prep_min, 20) as prep, coalesce(d.scheduled_orders, true) as sched, coalesce(d.auto_accept, false) as auto,
             coalesce(d.pay_cash_pickup, true) as cashp, coalesce(d.pay_card, false) as card, 'pedidos' = any(b.modules_on) as on,
             b.modules_off->'pedidos'->>'reason' as adm, d.pickup_note as note, coalesce(m.busy_min, 0) as busy, coalesce(m.last_min, 15) as last,

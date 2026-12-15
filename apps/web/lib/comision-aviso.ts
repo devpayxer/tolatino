@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { qAcceso } from "./acceso-db";
 
 /* 9dd-10 (LAUNCH «Cargo de servicio (SF, 11 dic)») · El aviso a los negocios cuando se PROGRAMA un cambio de comisión: Super Admin › Planes › Comisiones
    (fee_rules: rige a 30 días, en todas las ciudades) y Márgenes de una ciudad cuando cambia su comisión de pedidos (margin_rules: a 30 días). La pantalla
@@ -58,7 +59,7 @@ async function programados(soloId?: { fuente: "fee" | "margen"; id: string }): P
 /* Los negocios a los que les toca un cambio y todavía no tienen su aviso (por tandas). */
 async function faltan(x: Cambio, k: string): Promise<{ id: string; nombre: string; city: string }[]> {
   const kind = x.kinds[0]!, ops = x.kinds.flatMap((y) => OPS[y] ?? []), cats = x.kinds.map((y) => CAT[y]).filter(Boolean);
-  return (await db().query<{ id: string; nombre: string; city: string }>(
+  return (await qAcceso<{ id: string; nombre: string; city: string }>({ sistema: "comision-aviso" },
     `select b.id, b.name as nombre, b.city_id as city from businesses b join stripe_accounts a on a.business_id = b.id and a.charges_enabled
       where b.status = 'active' and ($1::text is null or b.city_id = $1::text)
         and (b.category_id = any($2::text[]) or exists (select 1 from operations o where o.business_id = b.id and o.kind = any($3::text[])))

@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { ponerAcceso, qAcceso } from "./acceso-db";
 import { uuidONulo } from "./llave-sql";
 
 /* 30 nov (LAUNCH 9b «Fusión 0256: lo que queda», (1); la DECISIÓN TOMADA de REVISION) · Ningún miembro del equipo actúa sobre su propia persona: su
@@ -54,8 +55,13 @@ export async function aSuNombre(c: Pick<PoolClient, "query">, donde: "alerta" | 
 /* De quién es un caso de Colas (caso_partes, 0260): las cuentas y los negocios que toca, según lo que es. «Tomar», «Asignar a…», cada decisión y la
    ficha del caso preguntan con ellas por esSuPersona y esSuNegocio (no se toma ni se asigna a quien es el caso). «desconocido»: un tipo de caso que
    caso_partes no conoce; falla cerrado (nadie lo decide ni lo toma hasta que tenga su rama). */
-export async function partesDelCaso(c: Pick<PoolClient, "query">, casoId: string): Promise<{ cuentas: string[]; negocios: string[]; desconocido: boolean }> {
+export async function partesDelCaso(c: PoolClient | null, staff: string, casoId: string): Promise<{ cuentas: string[]; negocios: string[]; desconocido: boolean }> {
   if (!/^\d{1,18}$/.test(String(casoId))) return { cuentas: [], negocios: [], desconocido: true };
-  const r = (await c.query<{ cuentas: string[] | null; negocios: string[] | null; desconocido: boolean | null }>(`select cuentas::text[] as cuentas, negocios, desconocido from caso_partes($1::bigint)`, [String(casoId)])).rows[0];
+  // Seguridad · S-02 · caso_partes (0455) responde solo al equipo o al sistema declarados: la persona del equipo, en la transacción de quien llama
+  // (c) o en una propia.
+  type P = { cuentas: string[] | null; negocios: string[] | null; desconocido: boolean | null };
+  const sql = `select cuentas::text[] as cuentas, negocios, desconocido from caso_partes($1::bigint)`;
+  if (c) await ponerAcceso(c, { equipo: staff });
+  const r = (await (c ? c.query<P>(sql, [String(casoId)]) : qAcceso<P>({ equipo: staff }, sql, [String(casoId)]))).rows[0];
   return { cuentas: r?.cuentas ?? [], negocios: r?.negocios ?? [], desconocido: r?.desconocido !== false };
 }

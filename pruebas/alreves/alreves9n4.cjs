@@ -134,7 +134,7 @@ const casos = [
   // … (revisión, 28 nov) quien lo toma no mira el libro: otro terminarCobroRenta con la intención vieja suelta el depósito de una renta que ya salió
   ['tresDSecureEnTodos', CO, '\n                                        and not exists (select 1 from payments p where p.stripe_payment_intent = c.hold_pi)`, [id, pi])).rowCount;', '`, [id, pi])).rowCount;'],
   // … lo que está en el libro sin anotar se suelta (no se anota «booked» ni se vuelve antes de soltar)
-  ['tresDSecureEnTodos', CO, '    if ((await db().query(`select 1 from payments where stripe_payment_intent = $1::text`, [pi])).rowCount) {', '    if (false) {'],
+  ['tresDSecureEnTodos', CO, '    if ((await qAcceso({ sistema: "cobro-fuera" }, `select 1 from payments where stripe_payment_intent = $1::text`, [pi])).rowCount) {', '    if (false) {'],
   // … cierreRecoger pone el depósito en el libro sin anotarlo «booked» (queda para que alguien lo tome)
   ['tresDSecureEnTodos', RE, "    if (hold) await c.query(`update offsession_charges set hold_end = 'booked' where id = $1::bigint and hold_pi = $2::text and hold_end is null`, [a.id, hold.pi]);\n", ''],
   // … se anota soltado sin que Stripe lo haya soltado

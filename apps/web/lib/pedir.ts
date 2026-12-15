@@ -6,6 +6,7 @@ import "server-only";
 import { cfgSql } from "./config";
 import type { QueryResult, QueryResultRow } from "pg";
 import { db } from "./db";
+import { ponerAcceso, qAcceso } from "./acceso-db";
 import type { Lang } from "./idioma";
 import { AGOTADO_SQL, QUEDAN_SQL, type Av } from "./menu";
 import { vencer } from "./pedidos";
@@ -333,7 +334,9 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
   const c = await db().connect();
   try {
     await c.query("begin");
+    await ponerAcceso(c, { usuario: userId });
     // Un pedido a la vez por negocio: el techo Free y el inventario no se pasan aunque lleguen dos al mismo tiempo.
+
     await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [p.negocio]);
     const ya = await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, p.clave]);
     if (ya.rows[0]) { await c.query("rollback"); return { ok: true, numero: ya.rows[0].number }; }
@@ -623,7 +626,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
       where e.operation_id = $1 order by e.at, e.id`, [o.id]);
   const tiempos: Record<string, string> = {};
   for (const e of ev.rows) tiempos[e.kind] = hora(hm2m(e.at));
-  const pg = (await db().query<{ st: string; amount: number; refunded: number; brand: string | null; l4: string | null }>(
+  const pg = (await qAcceso<{ st: string; amount: number; refunded: number; brand: string | null; l4: string | null }>({ usuario: userId }, 
     `select status as st, amount_cents as amount, refunded_cents as refunded, card_brand as brand, card_last4 as l4 from payments where operation_id = $1 and kind = 'full'`, [o.id])).rows[0];
   const MARCA: Record<string, string> = { visa: "Visa", mc: "Mastercard", mastercard: "Mastercard", amex: "Amex", disc: "Discover", discover: "Discover" };
   // 9n · El código del cliente (se lo dice al repartidor al recibir), la foto de la entrega y lo que le escribió su repartidor. Solo de SU pedido
@@ -631,7 +634,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
   const k9 = o.mode === "delivery" ? (await db().query<{ codigo: string | null; foto: string | null }>(
     `select case when o.status = 'confirmed' then dc.cliente end as codigo, (select p.media_id::text from delivery_proofs p where p.operation_id = o.id and p.kind = 'foto') as foto
        from operations o left join delivery_codes dc on dc.operation_id = o.id where o.id = $1::bigint`, [o.id])).rows[0] : null;
-  const msgs = o.mode === "delivery" ? await (await import("./repartidor-ofertas")).mensajesDelPedido(o.id) : [];
+  const msgs = o.mode === "delivery" ? await (await import("./repartidor-ofertas")).mensajesDelPedido(o.id, { usuario: userId }) : [];
   return {
     repartidor: o.repartidor ? { nombre: o.repartidor, llego: o.llego } : null,
     rep9n: o.mode === "delivery" ? { codigo: k9?.codigo ?? null, foto: k9?.foto ?? null, mensajes: msgs.map((m) => ({ t: es ? m.t.es : m.t.en, at: m.at })) } : null,

@@ -18,7 +18,7 @@ const casos = [
   ['soporteCasoConSla', PN, 'export async function misNegocios(userId: string) {', "export async function casoAMano() { return db().query(`insert into support_cases (number) values ('TK-1')`); }\nexport async function misNegocios(userId: string) {"],
   // notaInternaNoSale
   ['notaInternaNoSale', L, ' where m.case_id = $1 and not m.internal order by m.at, m.id`;', ' where m.case_id = $1 order by m.at, m.id`;'],
-  ['notaInternaNoSale', L, 'db().query<MsjVecino>(HILO_VECINO_SQL, [c.id, q.userId])', 'db().query<MsjVecino>(`select * from support_messages m where m.case_id = $1 and $2::uuid is not null`, [c.id, q.userId])'],
+  ['notaInternaNoSale', L, 'txAcceso(quienSop(q), (t) => t.query<MsjVecino>(HILO_VECINO_SQL, [c.id, q.userId])', 'txAcceso(quienSop(q), (t) => t.query<MsjVecino>(`select * from support_messages m where m.case_id = $1 and $2::uuid is not null`, [c.id, q.userId])'],
   ['notaInternaNoSale', L, "left join lateral (select m.* from support_messages m where m.case_id = c.id and not m.internal and m.sender <> 'system'", "left join lateral (select m.* from support_messages m where m.case_id = c.id and m.sender <> 'system'"],
   ['notaInternaNoSale', UI, 'import { subirFotoPrivada } from "@/lib/subir-foto";', 'import { subirFotoPrivada } from "@/lib/subir-foto";\nimport type { CasoEquipo } from "@/lib/soporte-equipo";'],
   ['notaInternaNoSale', UI, 'const yo = m.sender === "user" && m.mio;', 'const yo = m.sender === "user" && m.mio && !(m as { internal?: boolean }).internal;'],

@@ -139,6 +139,14 @@ jobs:
         timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      # 15 dic · migracionServidaIntacta compara con la rama servida: sin origin/pruebas en este checkout corto solo avisaba. Un commit de pruebas
+      # (sin historia común) basta: el guardián compara contra su árbol. Tope de 2 min y un segundo intento; si no baja, aviso (no roja: revisión del 15 dic).
+      - name: La rama servida (origin/pruebas, un commit) para migracionServidaIntacta
+        timeout-minutes: 2
+        run: |
+          f() { git fetch --no-tags --depth=1 origin +refs/heads/pruebas:refs/remotes/origin/pruebas; }
+          f || { echo "::warning::no bajó origin/pruebas: segundo intento" >&2; sleep 5; f; } \
+            || echo "::warning::sin origin/pruebas (red o rama inexistente): migracionServidaIntacta solo avisará en esta corrida" >&2
       # Los guardianes llevan dentro los textos de las pruebas al revés (alrevesConSuTexto: node pruebas/alreves/textos.cjs).
       - run: pnpm guardianes
 
