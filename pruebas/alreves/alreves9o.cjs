@@ -47,6 +47,9 @@ const casos = [
   // 22 nov · migracionReversible: la señal rápida (antes «tipos · build · guardianes») vuelve a clonar sin el commit anterior
   ['migracionReversible', '.github/workflows/ci.yml', '      - uses: actions/checkout@v4\n        with: { fetch-depth: 2 }\n      - name: pnpm 10.28.0', '      - uses: actions/checkout@v4\n      - name: pnpm 10.28.0'],
   ['migracionReversible', '.github/workflows/ci.yml', '      - uses: actions/checkout@v4\n        with: { fetch-depth: 2 }\n      - name: pnpm 10.28.0', '      - uses: actions/checkout@v4\n        with: { fetch-depth: 1 }\n      - name: pnpm 10.28.0'],
+  // 15 dic · … o la trae entera pero un fetch de una sola capa la recorta (nocturna 49468630530: pruebas = HEAD)
+  ['migracionReversible', '.github/workflows/ci.yml', 'git fetch --no-tags --depth=2 origin +refs/heads/pruebas', 'git fetch --no-tags --depth=1 origin +refs/heads/pruebas'],
+  ['migracionReversible', '.github/workflows/ci.yml', 'git fetch --no-tags --depth=2 origin +refs/heads/pruebas', 'git fetch --no-tags --depth 1 origin +refs/heads/pruebas'],
   // … la base deja anotar un despliegue de producción sin el OK
   ['produccionSoloAvanza', M, "  check (entorno <> 'produccion' or founder_ok_ref is not null),\n", ''],
   // selladoSoloSuServidor: el servidor abre sobres fuera de la lista cerrada

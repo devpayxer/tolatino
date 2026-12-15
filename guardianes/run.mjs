@@ -16014,7 +16014,10 @@ const guardianes = {
     // trabajo «tipos · build · guardianes» clonaba un solo commit; lo hacía de verdad solo el carril «al revés»). En local, sin historia, sigue.
     if (!previo && process.env.GITHUB_ACTIONS === "true") falla(G, "HEAD~1", 0, "en el CI no se resuelve el commit anterior (HEAD~1): el checkout no trae historia (fetch-depth: 2 o más) y no se puede mirar quién leía lo que una migración borra o renombra");
     { const y = readFileSync(".github/workflows/ci.yml", "utf8"), v = /\n  rapida:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "", d = /\n      - uses: actions\/checkout@v4\n        with: \{ fetch-depth: (\d+) \}\n/.exec(v);
-      if (!d || !(Number(d[1]) === 0 || Number(d[1]) >= 2)) falla(G, ".github/workflows/ci.yml", 0, "«verificación · señal rápida» (donde corren los guardianes) clona con el commit anterior (actions/checkout con fetch-depth: 2, o 0): sin él no se mira quién leía lo que una migración borra"); }
+      if (!d || !(Number(d[1]) === 0 || Number(d[1]) >= 2)) falla(G, ".github/workflows/ci.yml", 0, "«verificación · señal rápida» (donde corren los guardianes) clona con el commit anterior (actions/checkout con fetch-depth: 2, o 0): sin él no se mira quién leía lo que una migración borra");
+      // 15 dic · Un «git fetch --depth=1» en ese trabajo recorta la historia del checkout si la rama traída es HEAD (main = pruebas): HEAD~1 deja de
+      // resolverse y este guardián cae en la nocturna (49468630530), no en la subida que lo trajo. Un fetch ahí trae dos capas o más.
+      for (const m of v.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n").matchAll(/git fetch\b[^\n]*?--depth[= ]+(\d+)/g)) if (Number(m[1]) < 2) falla(G, ".github/workflows/ci.yml", 0, `«verificación · señal rápida» trae una rama con «--depth=${m[1]}»: si esa rama es HEAD recorta la historia y HEAD~1 deja de verse (un fetch ahí trae --depth=2 o más)`); }
     // Quién lo lee: el código del commit anterior (git grep en HEAD~1) y el de ahora (también lo que todavía no está en git).
     const vivos = archivos.filter((f) => /^(apps|services|packages\/db\/seeds|scripts)\//.test(f) && /\.(tsx?|jsx?|mjs|cjs|sql|json|sh)$/.test(f) && !f.includes("node_modules"));
     const lee = (id) => {
