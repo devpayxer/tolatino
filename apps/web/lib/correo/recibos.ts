@@ -4,7 +4,6 @@ import { pedidoDe } from "../pedir";
 import { BASE_URL, encolar } from "./index";
 import { marco, type Fila } from "./plantillas";
 import { usd } from "../dinero-comun";
-import { qAcceso } from "@/lib/acceso-db";
 
 /* Recibos por correo (Mi cuenta › Avisos › «Recibos», encendido por defecto). Solo a un correo confirmado. Uno por pedido,
    por reservación confirmada y por cobro de Pro (idem_key): repetir la acción no manda otro. Nunca rompe el flujo que lo
@@ -89,8 +88,8 @@ export async function reciboBoletos(opId: string) {
 }
 export async function armarReciboBoletos(opId: string): Promise<{ u: Dest; subject: string; html: string; text: string } | null> {
   {
-    const o = (await qAcceso<{ user: string; num: string; title: { es: string; en: string }; venue: string; dia: string; total: number; desc: number; brand: string | null; l4: string | null;
-      l: { name: { es: string; en: string }; qty: number; tot: number }[] }>({ sistema: "recibos" }, 
+    const o = (await db().query<{ user: string; num: string; title: { es: string; en: string }; venue: string; dia: string; total: number; desc: number; brand: string | null; l4: string | null;
+      l: { name: { es: string; en: string }; qty: number; tot: number }[] }>(
       `select o.user_id::text as user, o.number as num, o.details->'title' as title, o.details->>'venue' as venue, o.details->>'local_date' as dia, o.total_cents as total, o.discount_cents as desc,
               p.card_brand as brand, p.card_last4 as l4,
               (select coalesce(json_agg(json_build_object('name', l.name, 'qty', l.qty, 'tot', l.line_total_cents) order by l.id), '[]') from operation_lines l where l.operation_id = o.id) as l

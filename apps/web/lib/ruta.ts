@@ -5,7 +5,6 @@ import { auditar, type Staff } from "./admin";
 import { valores } from "./config";
 import { db, tx } from "./db";
 import { KIND_REPARTO, NUM_REPARTO } from "./reparto-comun";
-import { anotarSenales, senalesDeUbicacion } from "./ubicacion-senales";
 
 /* 8e · La ruta en vivo del repartidor (fase8-apps.md §4 8e, §6 #14). La ubicación es privada: el servidor decide todo y la base lo vuelve a
    imponer (0128: ruta_activa, delivery_positions_antes). ÚNICO archivo que escribe o lee delivery_positions y delivery_tracks (guardianes
@@ -88,7 +87,7 @@ export async function misRutas(userId: string): Promise<{ numero: string; negoci
 }
 
 /* ── Lo que manda el teléfono ── */
-type Cruda = { t?: unknown; lat?: unknown; lng?: unknown; acc?: unknown; vel?: unknown; rumbo?: unknown; sim?: unknown };
+type Cruda = { t?: unknown; lat?: unknown; lng?: unknown; acc?: unknown; vel?: unknown; rumbo?: unknown };
 export type ResPos = { activa: boolean; aceptadas: number; rechazadas: number; cadaS?: number; minM?: number };
 const num = (v: unknown, a: number, b: number) => (typeof v === "number" && Number.isFinite(v) && v >= a && v <= b ? v : null);
 const RT = 6371008.8, rad = (g: number) => (g * Math.PI) / 180;
@@ -111,13 +110,8 @@ export async function guardarPosiciones(token: string, cuerpo: unknown, fuente: 
   const ahora = Date.now(), desde = Date.parse(t.desde) - 5000;
   let ult = t.ultima ? { at: Date.parse(t.ultima), ll: [Number(t.ulat), Number(t.ulng)] as [number, number], acc: t.uacc ?? 0 } : null;
   const ok: { at: number; lat: number; lng: number; acc: number | null; vel: number | null; rumbo: number | null }[] = [];
-  const crudas = lista.map((x) => ({ at: num(x?.t, 1e12, 1e13), lat: num(x?.lat, -90, 90), lng: num(x?.lng, -180, 180), acc: num(x?.acc, 0, 500), vel: num(x?.vel, 0, 100), rumbo: num(x?.rumbo, 0, 359.999), sim: x?.sim === true }))
+  const crudas = lista.map((x) => ({ at: num(x?.t, 1e12, 1e13), lat: num(x?.lat, -90, 90), lng: num(x?.lng, -180, 180), acc: num(x?.acc, 0, 500), vel: num(x?.vel, 0, 100), rumbo: num(x?.rumbo, 0, 359.999) }))
     .sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
-  // Seguridad · S-10 · Las señales de ubicación del lote (saltos, velocidad, precisión, marca de simulada) sobre las lecturas de esta entrega y de esta
-  // ciudad, desde la última aceptada (lib/ubicacion-senales.ts). No cambian qué se guarda: se anotan aparte y piden la prueba al cerrar.
-  const senales = senalesDeUbicacion(crudas.flatMap((x) => x.at != null && x.lat != null && x.lng != null && x.at >= desde && x.at <= ahora + 60_000
-    && metros([x.lat, x.lng], [Number(t.clat), Number(t.clng)]) <= 100_000 ? [{ at: x.at, lat: x.lat, lng: x.lng, acc: x.acc, vel: x.vel, sim: x.sim }] : []),
-    ult ? { at: ult.at, lat: ult.ll[0], lng: ult.ll[1], acc: ult.acc, vel: null } : null, vmax);
   for (const x of crudas) {
     if (x.at == null || x.lat == null || x.lng == null) continue;
     if (x.at < desde || x.at > ahora + 60_000) continue; // de antes de empezar o del futuro
@@ -143,7 +137,6 @@ export async function guardarPosiciones(token: string, cuerpo: unknown, fuente: 
     catch { for (const p of ok) { try { await insertar([p]); aceptadas++; } catch { /* la base la rechazó (otra lectura llegó antes, o terminó) */ } } }
   }
   const rechazadas = lista.length - aceptadas;
-  if (senales.length) await anotarSenales(t.op, null, t.rider, fuente, senales).catch(() => undefined);
   if (rechazadas > 0) await db().query(`update delivery_tracks set rejected_n = rejected_n + $2 where id = $1::bigint`, [t.id, rechazadas]).catch(() => undefined);
   // ¿Sigue activa después de guardar? (la entrega pudo terminar entre medio)
   const sigue = !!(await db().query<{ ok: boolean }>(`select ruta_activa($1::bigint, $2::uuid, $3) as ok`, [t.op, t.rider, t.city])).rows[0]?.ok;
@@ -240,15 +233,6 @@ export async function conRuta(numeros: string[]): Promise<Set<string>> {
 export async function puntoDelRepartidor(userId: string): Promise<{ lat: number; lng: number } | null> {
   return (await db().query<{ lat: number; lng: number }>(
     `select st_y(p.last_geom::geometry) as lat, st_x(p.last_geom::geometry) as lng from driver_profiles p where p.user_id = $1::uuid and p.online and p.last_geom is not null`, [userId])).rows[0] ?? null;
-}
-
-/* Seguridad · S-10 · El último punto con su hora (para comparar con el que llega antes de pisarlo: app/repartidor/turno.ts › guardarPunto). */
-export async function ultimoPuntoConHora(userId: string): Promise<{ lat: number; lng: number; at: number } | null> {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(userId))) return null;
-  const r = (await db().query<{ lat: number; lng: number; at: string }>(
-    `select st_y(p.last_geom::geometry) as lat, st_x(p.last_geom::geometry) as lng, ${ISO("p.last_point_at")} as at from driver_profiles p
-      where p.user_id = $1::uuid and p.online and p.last_geom is not null and p.last_point_at is not null`, [userId])).rows[0];
-  return r ? { lat: Number(r.lat), lng: Number(r.lng), at: Date.parse(r.at) } : null;
 }
 
 /* 9w-4 · Los últimos puntos de varios repartidores EN LÍNEA (una consulta): el despacho los usa para pedir a OSRM la llegada de cada candidato a la

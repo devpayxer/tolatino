@@ -1,7 +1,6 @@
 import "server-only";
 import { db } from "../db";
 import { pasarela, type Retencion, type Verificar } from "./pasarela";
-import { qAcceso } from "@/lib/acceso-db";
 
 /* 9k · 3-D Secure (LAUNCH L355, L382, L759; fase9-apertura.md §4 9k). Cuando el banco pide verificar, el cobro queda en «requires_action» y la
    verificación pendiente queda a nombre de quien paga (payment_actions, migración 0141):
@@ -135,7 +134,7 @@ export async function vencerVerificaciones(): Promise<number> {
   const C = await import("../cobros");
   const U = await import("../barrido-uno"), B = new U.Fallos("verificaciones");
   let n = 0;
-  await U.porTandas(B, 200, async (vistos) => (await qAcceso<{ pi: string; kind: string; uid: string; biz: string | null; city: string | null; amt: number; ultimo: boolean; cobro: boolean }>({ sistema: "verificacion" }, 
+  await U.porTandas(B, 200, async (vistos) => (await db().query<{ pi: string; kind: string; uid: string; biz: string | null; city: string | null; amt: number; ultimo: boolean; cobro: boolean }>(
     `select a.pi, a.kind, a.user_id::text as uid, a.business_id as biz, a.city_id as city, a.amount_cents as amt, a.expires_at < now() - make_interval(mins => $1::int) as ultimo,
             a.kind = 'renta' and a.base_idem like '%-cobro' as cobro from payment_actions a
       where a.expires_at < now() and (a.status = 'pendiente' or (a.status = 'verificada' and a.kind = 'en_sesion'
@@ -146,7 +145,7 @@ export async function vencerVerificaciones(): Promise<number> {
         and not (a.pi = any($2::text[]))
       order by a.expires_at, a.pi limit 200`, [C.SUELTA_ESPERA_MIN, vistos])).rows, (x) => x.pi, async (x) => {
     // Una retención verificada que sí entró al libro después (carrera con el flujo) no se suelta: se vuelve a mirar dentro del update.
-    if (x.kind === "en_sesion" && (await qAcceso({ sistema: "verificacion" }, `select 1 from payments where stripe_payment_intent = $1::text`, [x.pi])).rowCount) return;
+    if (x.kind === "en_sesion" && (await db().query(`select 1 from payments where stripe_payment_intent = $1::text`, [x.pi])).rowCount) return;
     // 28 nov (LAUNCH 9q) · El COBRO de la renta (captura automática) lo resuelve su renta: mira en Stripe primero (confirmado a última hora → la renta sigue
     // con ese cobro; nunca se cancela lo cobrado) y, si no, cancela el intento y aplica su fallo de siempre una vez (rentas › cobroDelBanco, noConfirmoCobro).
     if (x.cobro) { await sigueRenta(x.pi); if ((await fila(x.pi))?.status !== "pendiente") n++; return; }

@@ -1,5 +1,4 @@
 import "server-only";
-import { qAcceso, txAcceso } from "../acceso-db";
 import type { Staff } from "../admin";
 import { valor, valores } from "../config";
 import { db, tx } from "../db";
@@ -108,7 +107,7 @@ export async function turno(q: { userId: string }, x: { conversacion?: string | 
 
   // ── La conversación y el mensaje de la persona (tapado), con los límites, de a uno por persona ──
   type Conv = { id: number; number: string; turns: number };
-  const c0 = await txAcceso({ usuario: q.userId }, async (c): Promise<Conv | { limite: Bi } | { msg: Bi }> => {
+  const c0 = await tx(async (c): Promise<Conv | { limite: Bi } | { msg: Bi }> => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`compa:${q.userId}`]);
     const n = (await c.query<{ h: number; d: number }>(
       `select count(*) filter (where at > now() - interval '1 hour')::int as h, count(*)::int as d from compa_messages where user_id = $1 and sender = 'user' and at > now() - interval '1 day'`, [q.userId])).rows[0]!;
@@ -138,7 +137,7 @@ export async function turno(q: { userId: string }, x: { conversacion?: string | 
   const responder = async (r: { texto: string; tipo: Respuesta["tipo"]; fuente: string; titulo?: Bi; chips: string[]; motor: Motor; p?: Propuesta | null; persona?: TurnoOk["persona"]; porque?: string | null }): Promise<TurnoOk> => {
     const motor = r.motor, slug = r.fuente && r.fuente !== "cuenta" ? r.fuente : null;
     const chips = r.chips.filter((ch) => ch !== PERSONA_CHIP(lang)).slice(0, 3);
-    const acc = await txAcceso({ usuario: q.userId }, async (c) => {
+    const acc = await tx(async (c) => {
       const m = (await c.query<{ id: string }>(
         `insert into compa_messages (conversation_id, city_id, sender, text, source_slug, source_label, chips, engine) values ($1, $2, 'compa', $3, $4, $5, $6, $7) returning id::text`,
         [conv.id, ciudad, tapar(r.texto).texto, slug, slug ? (es ? "SEGÚN EL CENTRO DE AYUDA" : "PER THE HELP CENTER") : null, chips, motor === "claude" ? "modelo" : motor])).rows[0]!;
@@ -149,7 +148,7 @@ export async function turno(q: { userId: string }, x: { conversacion?: string | 
     return { ok: true, conversacion: conv.number, motor, texto: r.texto, tipo: r.tipo, fuente: slug && r.titulo ? { slug, titulo: r.titulo, href: `/ayuda/${slug}` } : null,
       fuenteCuenta: r.fuente === "cuenta", chips, accion: acc, persona: r.persona ?? null, aviso, porque: r.porque ?? null };
   };
-  const historial = async (): Promise<string[]> => (await qAcceso<{ text: string }>({ usuario: q.userId }, 
+  const historial = async (): Promise<string[]> => (await db().query<{ text: string }>(
     `select text from (select text, at, id from compa_messages where conversation_id = $1 and sender = 'user' order by at desc, id desc limit 4) x order by at, id`, [conv.id])).rows.map((r) => r.text);
   const aPersona = async (motivo: Motivo, linea: Bi, porque: string): Promise<TurnoOk> => {
     const p = await pasarAPersona({ userId: q.userId, conversacionId: conv.id, motivo, textos: await historial(), lang, operacion: op?.numero ?? null });
@@ -193,7 +192,7 @@ export async function turno(q: { userId: string }, x: { conversacion?: string | 
   // 28 nov · Quien contesta SOLO con el número («R-1042») a un «¿Cuál quieres cancelar?» de El Compa elige a esa candidata: el servidor sigue lo que se pedía
   // (sin el modelo, que no puede equivocarse de verbo ni de operación) y la acción sale por el mismo camino: validada contra la sesión y con enlace de un uso.
   if (soloReferencia(t.texto)) {
-    const antes = (await qAcceso<{ text: string }>({ usuario: q.userId }, `select text from compa_messages where conversation_id = $1 and sender = 'compa' order by at desc, id desc limit 1`, [conv.id])).rows[0]?.text ?? "";
+    const antes = (await db().query<{ text: string }>(`select text from compa_messages where conversation_id = $1 and sender = 'compa' order by at desc, id desc limit 1`, [conv.id])).rows[0]?.text ?? "";
     const verbo = verboPreguntado(antes);
     if (verbo) return desdeReglas("seguimiento", ordenConReferencia(verbo, t.texto, lang));
   }
@@ -234,7 +233,7 @@ async function consultar(x: Consulta & { verificador?: Verificador<unknown> }): 
   if (!m) return { ok: false, porque: "sin_ia" };
   const id = motor === "simulador" ? "simulador" : await modeloDe(x.uso);
   if (!id) return { ok: false, porque: "sin_modelo" };
-  const mensajes: MensajeModelo[] = x.historial ?? (await qAcceso<{ sender: string; text: string }>(x.userId ? { usuario: x.userId } : { sistema: "compa" }, 
+  const mensajes: MensajeModelo[] = x.historial ?? (await db().query<{ sender: string; text: string }>(
     `select sender, text from (select sender, text, at, id from compa_messages where conversation_id = $1 and sender in ('user', 'compa') order by at desc, id desc limit 12) x order by at, id`, [x.convId]))
     .rows.map((r) => ({ de: r.sender === "user" ? "persona" : "compa", texto: tapar(r.text).texto }));
   const entrada = { uso: x.uso, modelo: id, lang: x.lang, sistema: x.sistema, datos: x.datos, trozos: x.trozos, mensajes, maxTokens: cfg.compa_salida_tokens, esperaMs: cfg.compa_espera_ms, esquema: x.esquema };
@@ -303,7 +302,7 @@ export async function paso(q: { userId: string }, x: { conversacion?: string | n
   if (!d.ok || !dOp.ok) return { ok: false, apagado: true, msg: LINEAS.apagado, ir: op?.ayudaHref ? `${op.ayudaHref}?de=compa` : null };
   const lim = await valores("compa_msgs_hora", "compa_msgs_dia", "compa_turnos_max");
   type Conv = { id: number; number: string; turns: number; op: string | null };
-  const c0 = await txAcceso({ usuario: q.userId }, async (c): Promise<Conv | { limite: Bi } | { msg: Bi }> => {
+  const c0 = await tx(async (c): Promise<Conv | { limite: Bi } | { msg: Bi }> => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`compa:${q.userId}`]);
     const n = (await c.query<{ h: number; d: number }>(
       `select count(*) filter (where at > now() - interval '1 hour')::int as h, count(*)::int as d from compa_messages where user_id = $1 and sender = 'user' and at > now() - interval '1 day'`, [q.userId])).rows[0]!;
@@ -338,7 +337,7 @@ export async function paso(q: { userId: string }, x: { conversacion?: string | n
     }
     const label = slug ? (es ? "SEGÚN EL CENTRO DE AYUDA" : "PER THE HELP CENTER") : o.label ? o.label[lang] : null;
     const r = { texto: t[lang] };
-    const acc = await txAcceso({ usuario: q.userId }, async (c) => {
+    const acc = await tx(async (c) => {
       const m = (await c.query<{ id: string }>(
         `insert into compa_messages (conversation_id, city_id, sender, text, source_slug, source_label, chips, engine, step_key) values ($1, $2, 'compa', $3, $4, $5, '{}', 'reglas', $6) returning id::text`,
         [conv.id, ciudad, tapar(r.texto).texto, slug, label ? label.slice(0, 80) : null, o.step ?? null])).rows[0]!;
@@ -348,7 +347,7 @@ export async function paso(q: { userId: string }, x: { conversacion?: string | n
       fuenteCuenta: false, chips: [], accion: acc, persona: o.persona ?? null, aviso: null, porque: o.porque, ir: o.ir ?? null, etiqueta: label };
   };
   const aPersona = async (motivo: Motivo, linea: Bi, porque: string): Promise<PasoOk> => {
-    const textos = (await qAcceso<{ text: string }>({ usuario: q.userId }, 
+    const textos = (await db().query<{ text: string }>(
       `select text from (select text, at, id from compa_messages where conversation_id = $1 and sender = 'user' order by at desc, id desc limit 4) x order by at, id`, [conv.id])).rows.map((r) => r.text);
     const opNum = op?.numero ?? (conv.op ? (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint and user_id = $2`, [conv.op, q.userId])).rows[0]?.n ?? null : null);
     const grupo = op?.grupo ?? null;
@@ -426,7 +425,7 @@ export async function turnoPanel(q: { userId: string }, x: { negocio: string; co
   const t = tapar(crudo);
   const lim = await valores("compa_msgs_hora", "compa_msgs_dia", "compa_turnos_max");
   type Conv = { id: number; number: string; turns: number };
-  const c0 = await txAcceso({ usuario: q.userId }, async (c): Promise<Conv | { limite: Bi } | { msg: Bi }> => {
+  const c0 = await tx(async (c): Promise<Conv | { limite: Bi } | { msg: Bi }> => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`compa:${q.userId}`]);
     const n = (await c.query<{ h: number; d: number }>(
       `select count(*) filter (where at > now() - interval '1 hour')::int as h, count(*)::int as d from compa_messages where user_id = $1 and sender = 'user' and at > now() - interval '1 day'`, [q.userId])).rows[0]!;
@@ -458,7 +457,7 @@ export async function turnoPanel(q: { userId: string }, x: { negocio: string; co
     const slug = r.fuente && r.fuente !== "cuenta" ? r.fuente : null;
     const label = slug ? (es ? "SEGÚN EL CENTRO DE AYUDA" : "PER THE HELP CENTER") : r.fuente === "cuenta" ? (es ? "SEGÚN TU PANEL" : "PER YOUR DASHBOARD") : null;
     const chips = r.chips.filter((ch) => ch !== PERSONA_CHIP(lang)).slice(0, 3);
-    const acc = await txAcceso({ usuario: q.userId }, async (c) => {
+    const acc = await tx(async (c) => {
       const m = (await c.query<{ id: string }>(
         `insert into compa_messages (conversation_id, city_id, sender, text, source_slug, source_label, chips, engine) values ($1, $2, 'compa', $3, $4, $5, $6, $7) returning id::text`,
         [conv.id, ciudad, tapar(r.texto).texto, slug, label, chips, r.motor === "claude" ? "modelo" : r.motor])).rows[0]!;
@@ -472,7 +471,7 @@ export async function turnoPanel(q: { userId: string }, x: { negocio: string; co
   const aPersona = async (motivo: Motivo, linea: Bi, porque: string): Promise<TurnoOk> => {
     // Lo de cobros lo ve quien tiene Cobros (la misma regla de Soporte del negocio): sin esa parte no se abre un caso de pago.
     if (motivo === "money" && !ctx.pay) return fija(LINEAS.dueno, `${porque}:sin_cobros`);
-    const textos = (await qAcceso<{ text: string }>({ usuario: q.userId }, 
+    const textos = (await db().query<{ text: string }>(
       `select text from (select text, at, id from compa_messages where conversation_id = $1 and sender = 'user' order by at desc, id desc limit 4) x order by at, id`, [conv.id])).rows.map((r) => r.text);
     const p = await pasarAPersona({ userId: q.userId, conversacionId: conv.id, motivo, textos, lang, negocio });
     if (!p.ok) return responder({ texto: p.msg[lang], tipo: "persona", fuente: "", chips: [], motor: "reglas", porque: `persona_fallida:${porque}` });
@@ -542,9 +541,9 @@ export async function hiloPanel(userId: string, negocio: string): Promise<HiloPa
     `select id::text, number from compa_conversations where user_id = $1 and business_id = $2 and use = 'owner' and surface = 'panel' and closed_at is null order by started_at desc limit 1`, [userId, negocio])).rows[0];
   if (!c) return null;
   const [M, A, K, aud] = await Promise.all([
-    qAcceso<{ de: "user" | "compa"; t: string; slug: string | null; label: string | null; motor: string | null }>({ usuario: userId }, 
+    db().query<{ de: "user" | "compa"; t: string; slug: string | null; label: string | null; motor: string | null }>(
       `select sender as de, text as t, source_slug as slug, source_label as label, engine as motor from (select * from compa_messages where conversation_id = $1::bigint and sender in ('user', 'compa') order by at desc, id desc limit 40) x order by at, id`, [c.id]),
-    qAcceso<{ id: string; seccion: string }>({ usuario: userId }, 
+    db().query<{ id: string; seccion: string }>(
       `select id::text, target->>'seccion' as seccion from compa_actions where conversation_id = $1::bigint and user_id = $2 and type = 'go_to_panel' and status = 'proposed' and expires_at > now()
         and message_id = (select max(id) from compa_messages where conversation_id = $1::bigint and sender = 'compa') order by proposed_at desc limit 1`, [c.id, userId]),
     db().query<{ n: string }>(`select k.number as n from compa_handoffs h join support_cases k on k.id = h.support_case_id where h.conversation_id = $1::bigint order by h.at desc, h.id desc limit 1`, [c.id]),
@@ -639,7 +638,7 @@ export async function cuandoContesta(negocio: string, hilo: string | null, userI
   return m.cuando === "no_reply_10m" ? "espera" : "ahora";
 }
 export async function debeContestarAuto(negocio: string, hilo: string | null, userId: string): Promise<boolean> {
-  const r = (await qAcceso<{ on: boolean; pro: boolean; cuando: string; ciudad: string; abierto: boolean; hoy: number }>({ sistema: "compa-auto" }, 
+  const r = (await db().query<{ on: boolean; pro: boolean; cuando: string; ciudad: string; abierto: boolean; hoy: number }>(
     `select coalesce(s.enabled, false) as on, compa_negocio_pro(b.id) as pro, coalesce(s."when", 'closed') as cuando, b.city_id as ciudad,
             coalesce(negocio_abierto(b.id, now() at time zone c.timezone), false) as abierto,
             (select count(*)::int from chat_messages m join chat_threads t on t.id = m.thread_id where t.business_id = b.id and m.compa and m.created_at > now() - interval '1 day') as hoy
@@ -650,7 +649,7 @@ export async function debeContestarAuto(negocio: string, hilo: string | null, us
   const [d, tope, lim, off, n] = await Promise.all([
     disponible({ uso: "auto_reply", canal: "app", ciudad: r.ciudad, negocio }), alTope(), valores("compa_auto_dia_negocio", "compa_msgs_hora", "compa_msgs_dia"),
     hilo ? hiloApagado(hilo) : Promise.resolve(false),
-    qAcceso<{ h: number; d: number }>({ sistema: "compa-auto" }, `select count(*) filter (where at > now() - interval '1 hour')::int as h, count(*)::int as d from compa_messages where user_id = $1 and sender = 'user' and at > now() - interval '1 day'`, [userId]),
+    db().query<{ h: number; d: number }>(`select count(*) filter (where at > now() - interval '1 hour')::int as h, count(*)::int as d from compa_messages where user_id = $1 and sender = 'user' and at > now() - interval '1 day'`, [userId]),
   ]);
   return d.ok && !tope && !off && r.hoy < lim.compa_auto_dia_negocio && (n.rows[0]?.h ?? 0) < lim.compa_msgs_hora && (n.rows[0]?.d ?? 0) < lim.compa_msgs_dia;
 }
@@ -701,7 +700,7 @@ const etiquetaAuto = (a: Auto, n: string, es: boolean) => (a.fuente === "pagina"
 export async function turnoAuto(hilo: string): Promise<{ que: string }> {
   const id = Number(hilo) || 0;
   for (let vuelta = 0; vuelta < 3; vuelta++) {
-    const t = (await qAcceso<HiloAuto>({ sistema: "compa-auto" }, 
+    const t = (await db().query<HiloAuto>(
       `update chat_threads t set compa_pending_until = now() + interval '90 seconds' from businesses b, cities ci, users u
         where t.id = $1 and t.compa_pending_until is not null and t.compa_pending_until <= now() and b.id = t.business_id and ci.id = b.city_id and u.id = t.user_id
         returning t.id::text as id, t.user_id::text as cliente, b.id as negocio, b.name as nombre, b.city_id as ciudad, coalesce(u.lang, 'es') as lang, b.chat_auto_reply as fija,
@@ -722,7 +721,7 @@ type HiloAuto = { id: string; cliente: string; negocio: string; nombre: string; 
 /* Sin El Compa (se apagó, llegó al tope o algo falló entre el mensaje y la respuesta): EXACTAMENTE lo de antes — la respuesta fija de siempre si
    el negocio la tiene encendida, está cerrado y no salió otra fija en 12 horas — y el hilo deja de esperar. */
 async function comoAntes(t: HiloAuto, porque: string): Promise<string> {
-  await txAcceso({ sistema: "compa-auto" }, async (c) => {
+  await tx(async (c) => {
     const x = (await c.query<{ reciente: boolean }>(
       `select exists (select 1 from chat_messages m where m.thread_id = t.id and m.sender = 'auto' and not m.compa and m.created_at > now() - interval '12 hours') as reciente
          from chat_threads t where t.id = $1 for update`, [t.id])).rows[0];
@@ -735,16 +734,16 @@ async function comoAntes(t: HiloAuto, porque: string): Promise<string> {
 async function unaRespuestaAuto(t: HiloAuto): Promise<string> {
   // Lo que el cliente escribió y nadie contestó todavía (lo del negocio o una respuesta automática cierra la tanda).
   // 9t · Un mensaje que es solo la foto llega como «[foto]»: El Compa no ve fotos (y un texto vacío no se le manda al modelo).
-  const M =(await qAcceso<{ id: string; sender: string; body: string; compa: boolean }>({ sistema: "compa-auto" }, 
+  const M =(await db().query<{ id: string; sender: string; body: string; compa: boolean }>(
     `select x.id::text as id, x.sender, case when x.body = '' and x.media_id is not null then '[foto]' else x.body end as body, x.compa from (select * from chat_messages where thread_id = $1 and hidden_at is null order by id desc limit 10) x order by x.id`, [t.id])).rows;
   const iUlt = M.map((m) => m.sender !== "user").lastIndexOf(true), pendientes = M.slice(iUlt + 1).filter((m) => m.sender === "user");
-  if (!pendientes.length) { await qAcceso({ sistema: "compa-auto" }, `update chat_threads set compa_pending_until = null where id = $1`, [t.id]); return "nada"; }
+  if (!pendientes.length) { await db().query(`update chat_threads set compa_pending_until = null where id = $1`, [t.id]); return "nada"; }
   const hasta = pendientes[pendientes.length - 1]!.id;
   // ¿Sigue tocando a El Compa? (se pudo apagar o llegar al tope entre el mensaje y ahora; el negocio pudo abrir).
   if (!(await debeContestarAuto(t.negocio, t.id, t.cliente).catch(() => false))) return comoAntes(t, "ya_no");
   const [lim, seguidas, aj] = await Promise.all([
     valores("compa_auto_hilo_max", "compa_turnos_max"),
-    qAcceso<{ n: number; pasado: boolean; primera: boolean }>({ sistema: "compa-auto" }, 
+    db().query<{ n: number; pasado: boolean; primera: boolean }>(
       `select count(*) filter (where m.compa and m.id > coalesce((select max(id) from chat_messages where thread_id = $1 and sender = 'business'), 0))::int as n,
               exists (select 1 from compa_handoffs h join compa_conversations c on c.id = h.conversation_id where c.chat_thread_id = $1 and h."to" = 'owner'
                        and h.at > coalesce((select max(created_at) from chat_messages where thread_id = $1 and sender = 'business'), '-infinity')) as pasado,
@@ -753,13 +752,13 @@ async function unaRespuestaAuto(t: HiloAuto): Promise<string> {
     ajustesNegocio(t.negocio),
   ]);
   const S = seguidas.rows[0]!;
-  if (S.n >= lim.compa_auto_hilo_max) { await qAcceso({ sistema: "compa-auto" }, `update chat_threads set compa_pending_until = null where id = $1`, [t.id]); return "limite_hilo"; }
+  if (S.n >= lim.compa_auto_hilo_max) { await db().query(`update chat_threads set compa_pending_until = null where id = $1`, [t.id]); return "limite_hilo"; }
   const ultimo = tapar(pendientes.map((m) => m.body).join("\n").slice(0, 800)).texto, lang = idiomaDe(ultimo, t.lang === "en" ? "en" : "es"), es = lang === "es";
   const q = { userId: t.cliente }, ciudad = t.ciudad;
 
   // La conversación de El Compa de este hilo (uso auto_reply, superficie business_chat) y el mensaje del cliente, tapado.
   type Conv = { id: number; number: string };
-  const conv = await txAcceso({ sistema: "compa-auto" }, async (c): Promise<Conv> => {
+  const conv = await tx(async (c): Promise<Conv> => {
     let v = (await c.query<Conv & { turns: number }>(`select id::int, number, turns_n as turns from compa_conversations where chat_thread_id = $1 and use = 'auto_reply' and closed_at is null order by started_at desc limit 1 for update`, [t.id])).rows[0];
     if (v && v.turns >= lim.compa_turnos_max) {
       await c.query(`update compa_conversations set closed_at = now(), outcome = case when outcome = 'open' then 'self_resolved' else outcome end where id = $1`, [v.id]);
@@ -784,7 +783,7 @@ async function unaRespuestaAuto(t: HiloAuto): Promise<string> {
   if ("off" in a) return comoAntes(t, a.porque);
   const resp = a, texto = `${S.primera ? `${LINEAS_AUTO.presentacion(t.nombre)[lang]} ` : ""}${resp.texto}`.slice(0, 1000), label = etiquetaAuto(resp, t.nombre, es);
   const slug = resp.fuente && resp.fuente !== "pagina" ? resp.fuente.slug : null;
-  const otra = await txAcceso({ sistema: "compa-auto" }, async (c) => {
+  const otra = await tx(async (c) => {
     await c.query(`insert into compa_messages (conversation_id, city_id, sender, text, source_slug, source_label, chips, engine) values ($1, $2, 'compa', $3, $4, $5, '{}', $6)`,
       [conv.id, ciudad, tapar(texto).texto, slug, label, resp.motor === "claude" ? "modelo" : resp.motor]);
     const cm = (await c.query<{ id: string }>(`insert into chat_messages (thread_id, sender, body, compa) values ($1, 'auto', $2, true) returning id::text`, [t.id, tapar(texto).texto])).rows[0]!;
@@ -816,7 +815,7 @@ export async function respuestaAutoCanal(x: { negocio: { id: string; nombre: str
   texto: string; lang: Lang; numero: string }): Promise<{ texto: string; pasar: boolean; conversacion: number; numero: string; motor: Motor } | null> {
   const lim = await valores("compa_auto_hilo_max", "compa_turnos_max"), ultimo = tapar(x.texto).texto.slice(0, 800), lang = x.lang, ciudad = x.negocio.ciudad;
   type Conv = { id: number; number: string; seguidas: number; primera: boolean };
-  const conv = await txAcceso({ sistema: "compa-canal" }, async (c): Promise<Conv> => {
+  const conv = await tx(async (c): Promise<Conv> => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`compa-canal:${x.contacto.hash}:${x.negocio.id}`]);
     let v = (await c.query<{ id: number; number: string; turns: number }>(
       `select id::int, number, turns_n as turns from compa_conversations where contact_phone_hash = $1 and business_id = $2 and channel = $3 and use = 'auto_reply' and closed_at is null
@@ -845,7 +844,7 @@ export async function respuestaAutoCanal(x: { negocio: { id: string; nombre: str
   }
   if ("off" in a) return null;
   const resp = a, texto = `${conv.primera ? `${LINEAS_AUTO.presentacion(x.negocio.nombre)[lang]} ` : ""}${resp.texto}`.slice(0, 1000), label = etiquetaAuto(resp, x.negocio.nombre, lang === "es");
-  await txAcceso({ sistema: "compa-canal" }, async (c) => {
+  await tx(async (c) => {
     await c.query(`insert into compa_messages (conversation_id, city_id, sender, text, source_slug, source_label, chips, engine) values ($1, $2, 'compa', $3, $4, $5, '{}', $6)`,
       [conv.id, ciudad, tapar(texto).texto, resp.fuente && resp.fuente !== "pagina" ? resp.fuente.slug : null, label, resp.motor === "claude" ? "modelo" : resp.motor]);
     if (resp.pasar) await c.query(`insert into compa_handoffs (conversation_id, "to", reason, summary) values ($1, 'owner', 'owner', $2)`, [conv.id, ultimo.slice(0, 500) || null]);
@@ -867,7 +866,7 @@ export async function respuestaAutoCanal(x: { negocio: { id: string; nombre: str
 /* 7h · Panel › El Compa › LO QUE CONTESTÓ EL COMPA: lo que contestó por WhatsApp o SMS al número del negocio (solo respuestas automáticas de ESE
    negocio, 30 días, 8 filas), sin el teléfono del cliente. Quien llama (ajustesAuto) ya pidió quién lleva Mensajes. */
 export async function registroCanalNegocio(negocio: string): Promise<{ id: string; quien: string; canal: string; q: string; a: string; paso: boolean; at: string }[]> {
-  return (await qAcceso<{ id: string; quien: string; canal: string; q: string; a: string; paso: boolean; at: string }>({ sistema: "compa-canal" }, 
+  return (await db().query<{ id: string; quien: string; canal: string; q: string; a: string; paso: boolean; at: string }>(
     `select 'c' || m.id::text as id, case when c.channel = 'whatsapp' then 'Cliente en WhatsApp' else 'Cliente en SMS' end as quien, c.channel as canal,
             coalesce((select left(q.text, 140) from compa_messages q where q.conversation_id = m.conversation_id and q.sender = 'user' and q.id < m.id order by q.id desc limit 1), '') as q,
             left(m.text, 220) as a, exists (select 1 from compa_handoffs h where h.conversation_id = m.conversation_id and h."to" = 'owner' and h.at between m.at - interval '5 seconds' and m.at + interval '5 seconds') as paso,
@@ -890,7 +889,7 @@ export async function probarAuto(q: { userId: string }, x: { negocio: string; te
   if (!d.ok || (await alTope())) return { ok: false, apagado: true, msg: { es: "El Compa no está contestando ahora. Mientras tanto, tus clientes reciben tu respuesta de siempre.", en: "El Compa is not replying right now. Meanwhile, your clients get your usual reply." } };
   const t = tapar(crudo), lang = idiomaDe(t.texto, x.lang), lim = await valores("compa_msgs_hora", "compa_msgs_dia", "compa_turnos_max");
   type Conv = { id: number; number: string; turns: number };
-  const c0 = await txAcceso({ usuario: q.userId }, async (c): Promise<Conv | { limite: Bi } | { msg: Bi }> => {
+  const c0 = await tx(async (c): Promise<Conv | { limite: Bi } | { msg: Bi }> => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`compa:${q.userId}`]);
     const n = (await c.query<{ h: number; d: number }>(
       `select count(*) filter (where at > now() - interval '1 hour')::int as h, count(*)::int as d from compa_messages where user_id = $1 and sender = 'user' and at > now() - interval '1 day'`, [q.userId])).rows[0]!;
@@ -913,11 +912,11 @@ export async function probarAuto(q: { userId: string }, x: { negocio: string; te
   const conv = c0, aj = await ajustesNegocio(negocio);
   const ctx = await contextoNegocio(negocio, lang, aj.temas, aj.nota);
   if (!ctx) return { ok: false, msg: NO_NEG };
-  const primera = !(await qAcceso({ usuario: q.userId }, `select 1 from compa_messages where conversation_id = $1 and sender = 'compa'`, [conv.id])).rowCount;
+  const primera = !(await db().query(`select 1 from compa_messages where conversation_id = $1 and sender = 'compa'`, [conv.id])).rowCount;
   const a = await respuestaAuto(q, { borrador: false, convId: conv.id, ciudad, negocio: { id: negocio, nombre: b.nombre }, lang, ultimo: t.texto, historial: null, ctx });
   if ("off" in a) return { ok: false, apagado: true, msg: { es: "El Compa no está contestando ahora. Mientras tanto, tus clientes reciben tu respuesta de siempre.", en: "El Compa is not replying right now. Meanwhile, your clients get your usual reply." } };
   const texto = `${primera ? `${LINEAS_AUTO.presentacion(b.nombre)[lang]} ` : ""}${a.texto}`.slice(0, 1000), label = etiquetaAuto(a, b.nombre, lang === "es");
-  await qAcceso({ usuario: q.userId }, `insert into compa_messages (conversation_id, city_id, sender, text, source_slug, source_label, chips, engine) values ($1, $2, 'compa', $3, $4, $5, '{}', $6)`,
+  await db().query(`insert into compa_messages (conversation_id, city_id, sender, text, source_slug, source_label, chips, engine) values ($1, $2, 'compa', $3, $4, $5, '{}', $6)`,
     [conv.id, ciudad, tapar(texto).texto, a.fuente && a.fuente !== "pagina" ? a.fuente.slug : null, label, a.motor === "claude" ? "modelo" : a.motor]);
   return { ok: true, conversacion: conv.number, texto: tapar(texto).texto, pasa: a.pasar, motor: a.motor, etiqueta: label };
 }
@@ -928,7 +927,7 @@ export async function probarAuto(q: { userId: string }, x: { negocio: string; te
 export type Borrador = { ok: true; texto: string; motor: Motor } | { ok: false; msg: Bi };
 export async function borradorNegocio(q: { userId: string }, x: { negocio: string; hilo: string; lang: Lang }): Promise<Borrador> {
   const negocio = String(x.negocio ?? "");
-  const b = (await qAcceso<{ nombre: string; ciudad: string; pro: boolean; hilo: string | null; lang: string | null }>({ negocio },
+  const b = (await db().query<{ nombre: string; ciudad: string; pro: boolean; hilo: string | null; lang: string | null }>(
     `select b.name as nombre, b.city_id as ciudad, compa_negocio_pro(b.id) as pro, t.id::text as hilo, u.lang
        from businesses b left join chat_threads t on t.id = $2 and t.business_id = b.id left join users u on u.id = t.user_id where b.id = $1`, [negocio, Number(x.hilo) || 0])).rows[0];
   if (!b || !b.hilo) return { ok: false, msg: { es: "No encontramos esa conversación.", en: "We could not find that conversation." } };
@@ -936,14 +935,14 @@ export async function borradorNegocio(q: { userId: string }, x: { negocio: strin
   const ciudad = b.ciudad, NO_DISP: Bi = { es: "El Compa no está disponible ahora. Escribe tu respuesta.", en: "El Compa is not available right now. Write your reply." };
   const d = await disponible({ uso: "owner", canal: "app", ciudad, negocio });
   if (!d.ok || (await alTope())) return { ok: false, msg: NO_DISP };
-  const M = (await qAcceso<{ sender: string; body: string }>({ negocio },
+  const M = (await db().query<{ sender: string; body: string }>(
     `select sender, case when body = '' and media_id is not null then '[foto]' else body end as body from (select * from chat_messages where thread_id = $1 and hidden_at is null and sender in ('user', 'business', 'auto') order by id desc limit 10) x order by id`, [b.hilo])).rows;
   // Lo que va al modelo termina en el último mensaje del cliente (es lo que se contesta).
   const iUser = M.map((m) => m.sender === "user").lastIndexOf(true), ult = iUser >= 0 ? M[iUser] : undefined;
   if (!ult) return { ok: false, msg: { es: "Todavía no hay un mensaje del cliente para contestar.", en: "There is no client message to answer yet." } };
   const ultimo = tapar(ult.body.slice(0, 800)).texto, lang = idiomaDe(ultimo, b.lang === "en" ? "en" : x.lang), lim = await valores("compa_msgs_hora", "compa_msgs_dia");
   type Conv = { id: number; number: string };
-  const c0 = await txAcceso({ usuario: q.userId }, async (c): Promise<Conv | { limite: Bi }> => {
+  const c0 = await tx(async (c): Promise<Conv | { limite: Bi }> => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`compa:${q.userId}`]);
     const n = (await c.query<{ h: number; d: number }>(
       `select count(*) filter (where at > now() - interval '1 hour')::int as h, count(*)::int as d from compa_messages where user_id = $1 and sender = 'user' and at > now() - interval '1 day'`, [q.userId])).rows[0]!;
@@ -962,7 +961,7 @@ export async function borradorNegocio(q: { userId: string }, x: { negocio: strin
   const historial: MensajeModelo[] = M.slice(0, iUser + 1).map((m) => ({ de: m.sender === "user" ? "persona" as const : "compa" as const, texto: tapar(m.body).texto }));
   const a = await respuestaAuto(q, { borrador: true, convId: conv.id, ciudad, negocio: { id: negocio, nombre: b.nombre }, lang, ultimo, historial, ctx });
   if ("off" in a) return { ok: false, msg: NO_DISP };
-  await qAcceso({ usuario: q.userId }, `insert into compa_messages (conversation_id, city_id, sender, text, source_slug, source_label, chips, engine, draft) values ($1, $2, 'compa', $3, $4, $5, '{}', $6, true)`,
+  await db().query(`insert into compa_messages (conversation_id, city_id, sender, text, source_slug, source_label, chips, engine, draft) values ($1, $2, 'compa', $3, $4, $5, '{}', $6, true)`,
     [conv.id, ciudad, tapar(a.texto).texto, a.fuente && a.fuente !== "pagina" ? a.fuente.slug : null, etiquetaAuto(a, b.nombre, lang === "es"), a.motor === "claude" ? "modelo" : a.motor]);
   return { ok: true, texto: tapar(a.texto).texto, motor: a.motor };
 }
@@ -1008,7 +1007,7 @@ export async function borradorCopiloto(s: Staff, x: { caso?: string | null; cola
   if (!d.ok) return { ok: false, apagado: true, msg: NO_DISP_COP[eq] };
   const lim = await valor("compa_copiloto_dia_staff");
   type Conv = { id: number; number: string };
-  const c0 = await txAcceso({ equipo: s.id }, async (c): Promise<Conv | { limite: true }> => {
+  const c0 = await tx(async (c): Promise<Conv | { limite: true }> => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`compa:copiloto:${q.userId}`]);
     const n = (await c.query<{ n: number }>(`select count(*)::int as n from compa_drafts where staff_id = $1 and at > now() - interval '1 day'`, [q.userId])).rows[0]!.n;
     if (n >= lim) return { limite: true };
@@ -1045,7 +1044,7 @@ export async function borradorCopiloto(s: Staff, x: { caso?: string | null; cola
   const t = titulos.get(r.fuente), slug = r.fuente && t ? r.fuente : null;
   const borrador = tapar(r.borrador).texto, mac = ctx.macros.find((m) => m.clave === r.macro) ?? null;
   // Guardar: la respuesta de El Compa en SU conversación (draft) y el borrador. Nada más: ni support_messages, ni el caso, ni la ayuda.
-  const id = await txAcceso({ equipo: s.id }, async (c) => {
+  const id = await tx(async (c) => {
     await c.query(`insert into compa_messages (conversation_id, city_id, sender, text, source_slug, source_label, chips, engine, draft) values ($1, $2, 'compa', $3, $4, $5, '{}', $6, true)`,
       [conv.id, ciudad, tapar(borrador).texto, slug, slug ? "SEGÚN EL CENTRO DE AYUDA" : null, motor === "claude" ? "modelo" : motor]);
     return (await c.query<{ id: string }>(

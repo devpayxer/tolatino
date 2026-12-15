@@ -17,7 +17,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const [rsvp, pub, ventas] = await Promise.all([
     ultimosRsvp(e.id, 20),
     db().query<{ fid: string; van: number }>(`select d.id::text as fid, d.going_n as van from event_dates d where d.event_id = $1::bigint and d.listable order by d.starts_at limit 1`, [e.id]),
-    e.d.entrada === "tickets" ? ventasEventoAdmin(e.id, s.id) : Promise.resolve(null),
+    e.d.entrada === "tickets" ? ventasEventoAdmin(e.id) : Promise.resolve(null),
   ]);
   // 6e · Cambios (cancelación, venta congelada, cambio de fecha) y el dinero por fecha (liquidaciones) de este evento.
   const [cambios, liq] = await Promise.all([(await import("@/lib/evt-cambios")).cambiosPanel(e.org.id, e.id), e.d.entrada === "tickets" ? (await import("@/lib/evt-liquidacion")).liquidacionesPanel(e.org.id, e.id) : Promise.resolve(null)]);

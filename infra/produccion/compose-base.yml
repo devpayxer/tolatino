@@ -84,8 +84,7 @@ services:
     image: quay.io/prometheuscommunity/postgres-exporter:v0.16.0
     restart: unless-stopped
     environment:
-      # Seguridad · S-01 · Con su rol (tolatino_monitor: pg_monitor y solo monitor_cifras(), 0454), nunca el dueño de la base.
-      DATA_SOURCE_NAME: postgresql://tolatino_monitor:${DB_MONITOR_PASSWORD}@db:5432/tolatino?sslmode=disable
+      DATA_SOURCE_NAME: postgresql://tolatino:${POSTGRES_PASSWORD}@db:5432/tolatino?sslmode=disable
     command: ["--extend.query-path=/etc/tolatino/consultas.yml"]
     volumes:
       - ../comun/monitoreo/postgres-consultas.yml:/etc/tolatino/consultas.yml:ro

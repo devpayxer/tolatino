@@ -73,7 +73,7 @@ const casos = [
   // cifrasUsuarioDerivadas (9n-9): la lista vuelve a contar reportes por fila; Dinero sin tx:ver
   ['cifrasUsuarioDerivadas', 'apps/web/lib/admin-usuarios.ts', 'w.push("exists (select 1 from user_stats_cache k2 where k2.user_id = u.id and k2.reportes > 0)");',
     'w.push("exists (select 1 from content_reports x where x.target_kind = \'user\' and x.target_id = u.id::text)");'],
-  ['cifrasUsuarioDerivadas', 'apps/web/app/admin/usuarios/[id]/page.tsx', 'const din = !s.puede("tx", "ver") ? undefined : tab === "din" ? await U.dinero360(u.id, s.id) : null;', 'const din = tab === "din" ? await U.dinero360(u.id, s.id) : null;'],
+  ['cifrasUsuarioDerivadas', 'apps/web/app/admin/usuarios/[id]/page.tsx', 'const din = !s.puede("tx", "ver") ? undefined : tab === "din" ? await U.dinero360(u.id) : null;', 'const din = tab === "din" ? await U.dinero360(u.id) : null;'],
   // calendarioConDiasEspeciales (9n-10): reservaciones vuelve a ignorar los días especiales; citas, la temporada
   ['calendarioConDiasEspeciales', 'apps/web/lib/reservas.ts', '  const de = await diasEspeciales(c as ReturnType<typeof db>, negocio, b.hoy, 60);', '  const de = { esp: [], temporadas: [], cerradoHasta: null };'],
   ['calendarioConDiasEspeciales', 'apps/web/lib/citas.ts', '  if (x.temporadas.length && !x.temporadas.some((t) => t.desde <= ymd && ymd <= t.hasta)) return [];\n', ''],

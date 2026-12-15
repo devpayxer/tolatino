@@ -3,9 +3,6 @@
 _Actualizado: 13 dic 2026 (noche; ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 dic 2026. Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
-- **15 dic, madrugada:** servido 354aac7c (mandato «seguridad, lo que queda» + decisión CH), OK del fundador. Rige la regla 16: por mandato,
-  piezas sin subir y UNA verificación. Sigue: mandato de la herramienta de subida (secretos de la base local; `origin/pruebas` en la señal
-  rápida), que sube solo (CC); después, lo que pida el fundador y los pasos de docs/VELOCIDAD.md.
 - **14 dic, mañana:** servidas las tres subidas de CE (9al-9, el CI, seguridad fuera de lo público: S-01…S-20 en el documento privado). La
   nocturna en verde (paso 1 de VELOCIDAD). Paso 2 en marcha: ESTADO al arrancar, LAUNCH y PROGRESS con lo cerrado en docs/archivo/. Sigue:
   pasos 3 a 6 de docs/VELOCIDAD.md.

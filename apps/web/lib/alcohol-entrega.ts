@@ -1,6 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import { qAcceso, txAcceso } from "./acceso-db";
+import { txAcceso } from "./acceso-db";
 import { RESULTADOS_ID, type ResultadoId } from "./alcohol-id";
 import { db, tx, type AlGuardar } from "./db";
 import { impuestoConDescuento } from "./cupon-seguidores";
@@ -324,7 +324,7 @@ async function dineroDeLaVuelta(opId: string, tragar = true): Promise<number> {
     const cb = await import("./cobros");
     if (o.kind === "market_order") await (await import("./repartidor")).liquidarVueltaMercado(opId);
     else await cb.cobrarOperacion(opId);
-    const t = (await qAcceso<{ held: number; neto: number }>({ sistema: "alcohol-vuelta" }, 
+    const t = (await db().query<{ held: number; neto: number }>(
       `select count(*) filter (where p.status = 'held')::int as held,
               (coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.status in ('captured', 'partially_refunded')), 0)
                + coalesce((select sum(r.amount_cents) from refunds r join payments q on q.id = r.payment_id where q.operation_id = $1::bigint and r.idem_key like 'alc-vuelta-' || $1 || '-p%'), 0))::int as neto
@@ -346,7 +346,7 @@ async function dineroDeLaVuelta(opId: string, tragar = true): Promise<number> {
 
 /* Lo que ya salió (o va en camino) con la llave de la vuelta cubre lo que toca: otro proceso la hizo. */
 async function yaDevuelto(opId: string, m: number): Promise<boolean> {
-  const n = (await qAcceso<{ n: number }>({ sistema: "alcohol-vuelta" }, 
+  const n = (await db().query<{ n: number }>(
     `select coalesce(sum(r.amount_cents), 0)::int as n from refunds r join payments p on p.id = r.payment_id
       where p.operation_id = $1::bigint and r.idem_key like 'alc-vuelta-' || $1 || '-p%' and r.status in ('pending', 'done')`, [opId])).rows[0]!.n;
   return n >= m;

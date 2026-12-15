@@ -1,5 +1,4 @@
 import "server-only";
-import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { registroDelCaso, type RegistroEquipo } from "./reportar";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
@@ -53,7 +52,7 @@ export type FilaSop = {
 export async function listaSoporte(s: Staff, f: { tab: TabSop; q?: string; alta?: boolean; venc?: boolean; tema?: Tema | null; antes?: string | null }) {
   if (!puedeVer(s)) return { filas: [] as FilaSop[], sig: null as string | null };
   const q = limpio(f.q, 60), cur = f.antes && /^\d{1,18}$/.test(f.antes) ? f.antes : null;
-  const L = (await qAcceso<Omit<FilaSop, "suyo"> & { id: string; cuentas: string[]; negocios: string[] }>({ equipo: s.id }, 
+  const L = (await db().query<Omit<FilaSop, "suyo"> & { id: string; cuentas: string[]; negocios: string[] }>(
     `select /* pantalla */ c.id::text, c.number as num, c.topic as tema, c.status, c.priority, c.escalated_to as escalado,
             coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Vecino') as quien, b.name as negocio,
             coalesce((select left(m.body, 100) from support_messages m where m.case_id = c.id and m.sender = 'user' and m.hidden_at is null order by m.at, m.id limit 1), '') as titulo,
@@ -142,12 +141,12 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
       where c.number = $1 and ${CIUDAD("$2")}`, [numero, s.cities, s.id])).rows[0];
   if (!c) return null;
   const [M, P, R, H, mac, U, tope, hs] = await Promise.all([
-    qAcceso<MsjEquipo>({ equipo: s.id }, 
+    db().query<MsjEquipo>(
       `select m.id::text, m.sender, case when m.purged_at is not null then '(Se borró: la cuenta se cerró hace más de 30 días.)' else m.body end as body, m.hidden_at is not null as oculto, m.hidden_reason as "motivoOculto",
               case when m.photo_media_id is not null then '/api/ayuda/foto/' || m.photo_media_id::text end as foto, m.internal, m.sys_key, m.vars, ${ISO("m.at")} as at,
               coalesce(st.first_name, us.first_name) as quien, m.macro_key as macro
          from support_messages m left join users st on st.id = m.staff_id left join users us on us.id = m.user_id where m.case_id = $1 order by m.at, m.id`, [c.id]),
-    qAcceso<{ id: string; status: string; amount: number; devuelto: number; brand: string | null; l4: string | null }>({ equipo: s.id }, 
+    db().query<{ id: string; status: string; amount: number; devuelto: number; brand: string | null; l4: string | null }>(
       `select p.id::text, p.status, p.amount_cents as amount,
               p.refunded_cents + coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int as devuelto, p.card_brand as brand, p.card_last4 as l4
          from support_cases c join payments p on p.operation_id = c.operation_id and p.user_id = c.user_id
@@ -190,7 +189,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
 /* Los casos de una persona o de un negocio (Usuarios 360° y Negocios 360° › Soporte). */
 export async function casosDe(s: Staff, x: { userId?: string; negocio?: string }) {
   if (!puedeVer(s)) return [];
-  return (await qAcceso<{ num: string; tema: Tema; status: string; priority: string; at: string; titulo: string }>({ equipo: s.id }, 
+  return (await db().query<{ num: string; tema: Tema; status: string; priority: string; at: string; titulo: string }>(
     `select c.number as num, c.topic as tema, c.status, c.priority, ${ISO("c.created_at")} as at,
             coalesce((select left(m.body, 80) from support_messages m where m.case_id = c.id and m.sender = 'user' and m.hidden_at is null order by m.at, m.id limit 1), '') as titulo
        from support_cases c where ${CIUDAD("$1")} and ($2::uuid is null or c.user_id = $2::uuid) and ($3::text is null or c.business_id = $3) and ($2::uuid is not null or $3::text is not null)
@@ -294,7 +293,7 @@ export async function responder(s: Staff, numero: string, texto: string, macro?:
   const crudo = limpio(texto, 2000);
   if (crudo.length < 2) return no("Escribe la respuesta.");
   let enviada: { caseId: string; mid: string; texto: string } | null = null;
-  const r = await txAcceso({ equipo: s.id }, async (c): Promise<ResE> => {
+  const r = await tx(async (c): Promise<ResE> => {
     const k = await abrirAjeno(c, s, numero);
     if (typeof k === "string") return no(k);
     if (cerrado(k)) return no(cerrado(k)!);
@@ -324,7 +323,7 @@ export async function notaInterna(s: Staff, numero: string, texto: string): Prom
   if (!puedeEditar(s)) return no("Tu rol solo puede ver Soporte.");
   const t = limpio(texto, 2000);
   if (t.length < 2) return no("Escribe la nota.");
-  return txAcceso({ equipo: s.id }, async (c) => {
+  return tx(async (c) => {
     const k = await abrirAjeno(c, s, numero);
     if (typeof k === "string") return no(k);
     await c.query(`insert into support_messages (case_id, city_id, sender, staff_id, body, internal) values ($1, $2, 'staff', $3, $4, true)`, [k.id, k.city_id, s.id, tapar(t).texto]);
@@ -338,7 +337,7 @@ export async function resolver(s: Staff, numero: string, texto: string, borrador
   if (!puedeEditar(s)) return no("Tu rol solo puede ver Soporte.");
   const crudo = limpio(texto, 2000);
   if (crudo.length < 5) return no("Escribe cómo se resolvió (lo lee la persona).");
-  const r = await txAcceso({ equipo: s.id }, async (c): Promise<ResE> => {
+  const r = await tx(async (c): Promise<ResE> => {
     const k = await abrirAjeno(c, s, numero);
     if (typeof k === "string") return no(k);
     if (cerrado(k)) return no(cerrado(k)!);
@@ -387,7 +386,6 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
     if (!fila && !(cents > 0)) return no("Escribe el monto en dólares.");
     const previa = fila;
     const ins = await tx(async (c): Promise<string | { id: string; pid: string; amount: number; rf: string }> => {
-      if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { equipo: s.id }); // Seguridad · S-02 (0470 y 0471)
       const k = await abrir(c, s, numero);
       if (typeof k === "string") return k;
       if (await esSuPersona(c, s.id, k.user_id)) return E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.");
@@ -445,8 +443,6 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
   const f = fila;
   // El cierre de la devolución (en su transacción) pone la respuesta de esta persona del equipo, con su borrador, antes de «Te devolvimos».
   const d = await cobros.ejecutarDevolucionPago(f.rf!, { alCerrar: async (c) => {
-    // Seguridad · S-02 · la transacción del cierre (cobros) no declara quién pide: esta respuesta la escribe la persona del equipo (support_messages con RLS).
-    if (!(await hayAcceso(c))) await ponerAcceso(c, { equipo: s.id });
     const k = await abrir(c, s, numero);
     if (typeof k === "string") return;
     const t = tapar(crudo).texto, bd = await borradorDe(c, borrador, k.id, s.id);
@@ -461,7 +457,7 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
     }
     // 9t · Stripe no contestó: la devolución sigue en camino (el barrido la termina con la misma llave y cierra el caso solo). La respuesta queda
     // guardada como nota interna (solo la ve el equipo) y sale a la persona cuando la devolución termine. Una vez por devolución.
-    if (nueva) await txAcceso({ equipo: s.id }, async (c) => {
+    if (nueva) await tx(async (c) => {
       const k = await abrir(c, s, numero);
       if (typeof k === "string") return;
       await c.query(`insert into support_messages (case_id, city_id, sender, staff_id, body, internal, vars)
@@ -505,7 +501,7 @@ export async function pasarAFinanzas(s: Staff, numero: string, a: string, motivo
   if (a !== "finanzas" && a !== "admin") return no("Elige a quién se pasa.");
   const m = limpio(motivo, 300);
   if (m.length < 3) return no("Escribe el motivo.");
-  return txAcceso({ equipo: s.id }, async (c) => {
+  return tx(async (c) => {
     const k = await abrirAjeno(c, s, numero);
     if (typeof k === "string") return no(k);
     if (cerrado(k)) return no(cerrado(k)!);
@@ -521,7 +517,7 @@ export async function unir(s: Staff, numero: string, destino: string, motivo: st
   const m = limpio(motivo, 300), dst = limpio(destino, 20).toUpperCase();
   if (m.length < 3) return no("Escribe el motivo.");
   if (!NUM_TK.test(dst) || dst === numero) return no("Escribe el número del otro caso (TK-…).");
-  return txAcceso({ equipo: s.id }, async (c) => {
+  return tx(async (c) => {
     // Los dos con candado, siempre en el mismo orden (nunca se cruzan).
     const [a, b] = [numero, dst].sort();
     // 30 nov («Fusión 0260: lo que queda», (2)) · Los dos con la regla de lo suyo (abrirAjeno): ni el suyo ni uno de un negocio suyo.
@@ -544,7 +540,7 @@ export async function reabrir(s: Staff, numero: string, motivo: string): Promise
   if (!puedeEditar(s)) return no("Tu rol solo puede ver Soporte.");
   const m = limpio(motivo, 300);
   if (m.length < 3) return no("Escribe el motivo.");
-  return txAcceso({ equipo: s.id }, async (c) => {
+  return tx(async (c) => {
     const k = await abrirAjeno(c, s, numero);
     if (typeof k === "string") return no(k);
     if (k.status !== "resolved") return no("Solo se reabre un caso resuelto.");
@@ -561,7 +557,7 @@ export async function ligar(s: Staff, numero: string, ref: string, motivo: strin
   const r = limpio(ref, 24).replace(/^#/, "").toUpperCase(), m = limpio(motivo, 300);
   if (!/^([A-Z]{1,3}-)?\d{1,12}$/.test(r)) return no("Escribe el número del pedido, la cita o la ayuda (por ejemplo 1234, C-5678 o H-90).");
   if (m.length < 3) return no("Escribe el motivo.");
-  return txAcceso({ equipo: s.id }, async (c) => {
+  return tx(async (c) => {
     const k = await abrirAjeno(c, s, numero);
     if (typeof k === "string") return no(k);
     if (k.status === "merged") return no("Este caso se unió a otro.");
@@ -590,7 +586,7 @@ export async function ocultarMensaje(s: Staff, numero: string, id: string, motiv
   const m = limpio(motivo, 300);
   if (m.length < 3) return no("Escribe el motivo.");
   if (!/^\d{1,18}$/.test(String(id))) return no("Ese mensaje no existe.");
-  return txAcceso({ equipo: s.id }, async (c) => {
+  return tx(async (c) => {
     const k = await abrirAjeno(c, s, numero);
     if (typeof k === "string") return no(k);
     const u = await c.query(`update support_messages set hidden_at = now(), hidden_reason = $3, hidden_by = $4 where id = $1::bigint and case_id = $2 and hidden_at is null and sender <> 'system'`, [id, k.id, m, s.id]);
