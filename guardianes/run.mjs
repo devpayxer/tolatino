@@ -37341,7 +37341,7 @@ const guardianes = {
      0472 le quita el select de todo y el privilegio por defecto; desde ahí, sus grant tabla por tabla (y los revoke) dan exactamente la lista; ninguna
      migración después de 0390 le vuelve a dar select en todas las tablas ni privilegios por defecto, ni se le da un rol, ni un grant que no se deja leer.
      (3) Las tablas con datos de personas (PERSONALES) van por columnas: «lee» en la lista = exactamente las columnas que nombran sus consultas (con su
-     alias o sueltas; un select * o alias.* falla) y los grant por columnas de las migraciones dicen lo mismo. (4) El lector ve «"users"» y falla con
+     alias o sueltas; un select * o alias.* falla) y los grant por columnas de las migraciones (0473; vale la última que toca cada tabla) dicen lo mismo. (4) El lector ve «"users"» y falla con
      otro esquema que public; desde 0472 ningún grant ni privilegio por defecto va a public (lo heredaría este rol).
      Al revés: pruebas/alreves/alrevesLectura.cjs (casos sembrados y, contra la base, como tolatino_lectura: lee la lista y nada más; users.phone, negado). */
   lecturaSoloAnalitica() {

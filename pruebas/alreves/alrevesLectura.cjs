@@ -10,7 +10,7 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync, spawnSync } = require('child_process');
 const R = ENT.RAIZ;
 const G = 'lecturaSoloAnalitica';
-const J = 'packages/db/lectura.json', M = 'packages/db/migrations/0472_lectura_solo_analitica.sql', RD = 'apps/web/lib/reporte-diario.ts',
+const J = 'packages/db/lectura.json', M = 'packages/db/migrations/0472_lectura_solo_analitica.sql', M3 = 'packages/db/migrations/0473_lectura_por_columnas.sql', RD = 'apps/web/lib/reporte-diario.ts',
   AA = 'apps/web/lib/admin-analitica.ts', NV = 'apps/web/lib/noche-vigilar.ts';
 function nuevaMigracion() {
   const d = 'packages/db/migrations', u = fs.readdirSync(path.join(R, d)).filter((x) => /^\d{4}_.*\.sql$/.test(x) && !x.includes('_zz_')).sort().pop();
@@ -28,12 +28,14 @@ const casos = [
   [M, 'revoke select on all tables in schema public from tolatino_lectura;\n', '', /le quita a tolatino_lectura el select de todas las tablas/],
   [M, 'alter default privileges in schema public revoke select on tables from tolatino_lectura;\n', '', /el privilegio por defecto/],
   [M, 'app_error_events, ', '', /app_error_events está en .* ninguna migración/],
+  // 0473 sin su revoke: users, sessions… quedarían enteras (la vigente es 0472 + 0473).
+  [M3, 'revoke select on users, sessions, push_tokens, audit_entries, operations, help_requests, onboarding_drafts, staff_members from tolatino_lectura;\n', '', /users: las migraciones le dan la tabla entera/],
   // Por columnas (las tablas con datos de personas): una columna de más en la lista, una consulta que lee una fuera de ella, la tabla entera, select *.
   [J, '"lee": ["created_at", "email", ', '"lee": ["created_at", "phone", "email", ', /users\.phone sobra/],
   [RD, 'u.email::text as email, ', 'u.email::text as email, u.phone::text as tel, ', /Analítica lee users\.phone y no está en sus columnas/],
   [J, /"users": \{ "por": "consulta", "lee": \[[^\]]*\]/, '"users": { "por": "consulta", "lee": "entera"', /users guarda datos de personas/],
   [RD, 'select m.user_id::text as id from staff_members m', 'select m.*, m.user_id::text as id from staff_members m', /lee todas las columnas de staff_members/],
-  [M, '(created_at, email, home_city_id', '(created_at, home_city_id', /users\.email está en .* ninguna migración/],
+  [M3, '(created_at, email, home_city_id', '(created_at, home_city_id', /users\.email está en .* ninguna migración/],
   // El lector ve los nombres entre comillas y no deja pasar otro esquema.
   [RD, 'select count(*)::int as n from evt_sobreventa`', 'select count(*)::int as n from evt_sobreventa, "payment_methods"`', /Analítica lee payment_methods .*no está en/],
   [RD, 'select count(*)::int as n from evt_sobreventa`', 'select count(*)::int as n from evt_sobreventa, otro.payment_methods`', /nombra otro\.payment_methods, fuera del esquema public/],
