@@ -37585,6 +37585,12 @@ const guardianes = {
       const inv = (m[2] && /security_invoker\s*=\s*(true|on)/.test(m[2])) || ultimo(`alter view ${m[1]} set \\(security_invoker = (?:true|on)\\)`) > m.index;
       if (!inv) falla(G, deArchivo(m.index), 0, `la vista ${m[1]} lee una tabla con RLS y no es security_invoker (después de su última definición): leería como su dueño, sin RLS`);
     }
+    // (3b) Seguridad · S-02 · Los permisos de una tabla con RLS los da solo tolatino_privilegios() (a la app, por el esquema entero): un grant suelto sobre
+    // ella en una migración (a la lectura, al monitor, a public, a otro rol, o a la app por fuera) es una puerta nueva que nadie revisó. Al revés: alrevesRls.
+    const actSet = new Set(activas);
+    for (const m of todo.matchAll(/\bgrant\s+(?!execute\b)[^;]*?\bon\s+(?:table\s+)?([a-z0-9_.,\s"]+?)\s+to\s+[^;]*;/g))
+      for (const x of m[1].split(",").map((y) => y.trim().replace(/^(?:public\.)?"?|"$/g, "")))
+        if (actSet.has(x)) falla(G, deArchivo(m.index), 0, `un grant suelto sobre ${x} (tabla con RLS): sus permisos los da solo tolatino_privilegios() (Seguridad · S-02)`);
     // (4) Una función que toca una activa corre como su dueño después de su ÚLTIMA definición.
     const defs = new Map();
     for (const m of todo.matchAll(/create (?:or replace )?function\s+(?:public\.)?(\w+)\s*\(([^)]*)\)([\s\S]*?)\$(\w*)\$([\s\S]*?)\$\4\$([^;]*);/g))
@@ -37710,7 +37716,7 @@ const guardianes = {
     // (4d) Seguridad · S-02 · Lo que el panel, los avisos, los cobros y la reserva saben sin ver la fila (0466) responde SOLO eso: marca y últimos 4
     // (tarjeta_resumen), sí o no (tarjeta_viva, que además exige a la persona) y la cuenta de una silla con cobros activos (silla_cuenta_cobro). Ni la huella,
     // ni el banco, ni de quién es. El panel, de cada silla suya: estado, últimos 4 del banco y si cobra (sillas_cobro_estado, solo al negocio dueño).
-    // Y la compra de un cliente (0467): de la cuenta de cobro del negocio, solo la cuenta, si cobra y si está en pausa (negocio_cuenta_cobro); ni el banco,
+    // Y la compra de un cliente (0467, 0474): de la cuenta de cobro del negocio, solo la cuenta y si cobra (negocio_cuenta_cobro; «pausada», siempre false); ni el banco,
     // ni lo que pide Stripe, ni el motivo de la pausa ni quién la puso.
     {
       const sinC = (c) => c.replace(/--[^\n]*/g, " ").replace(/\s+/g, " ").trim();
@@ -37719,7 +37725,7 @@ const guardianes = {
         ["tarjeta_viva", "begin perform acceso_exigir_lectura(p_usuario, 'tarjeta_viva'); return coalesce(exists (select 1 from payment_methods m where m.user_id = p_usuario and m.stripe_pm_id = p_pm and m.status = 'active'), false); end"],
         ["sillas_cobro_estado", "begin perform acceso_exigir_negocio(p_negocio, 'sillas_cobro_estado'); return query select mp.member_id, mp.status, mp.bank_last4, mp.charges_enabled from member_payout_accounts mp join business_members m on m.id = mp.member_id where m.business_id = p_negocio; end"],
         ["silla_cuenta_cobro", "select mp.stripe_account_id from member_payout_accounts mp where mp.member_id = p_miembro and mp.charges_enabled"],
-        ["negocio_cuenta_cobro", "select a.stripe_account_id, a.charges_enabled, a.payouts_paused from stripe_accounts a where a.business_id = p_negocio"],
+        ["negocio_cuenta_cobro", "select a.stripe_account_id, a.charges_enabled, false from stripe_accounts a where a.business_id = p_negocio"],
         // Seguridad · S-02 (0470) · la ruta de la foto de un mensaje sabe solo el negocio del hilo de la foto, y solo la persona declarada.
         ["chat_foto_negocio", "begin perform acceso_exigir_persona(p_usuario, 'chat_foto_negocio'); return (select t.business_id from chat_messages m join chat_threads t on t.id = m.thread_id where m.media_id = p_media order by m.id limit 1); end"],
       ];
@@ -38155,6 +38161,24 @@ const guardianes = {
     const def = cuerpo.slice(0, cuerpo.indexOf("$$;"));
     if ((def.match(/not despacho_lo_dejo\(l\.id, (?:d|p)\.user_id\)/g) ?? []).length < 3 || /e\.actor_role = 'driver' and e\.to_status = 'searching'/.test(def))
       falla(G, fc, 0, "despacho_candidatos: las tres ramas (fijo, cerca, ida) preguntan despacho_lo_dejo, no solo «lo soltó»");
+  },
+
+  /* 15 dic (fallo real: se editó 0472 ya aplicada en el sandbox y nada lo cazó) · migracionServidaIntacta: una migración que ya está en la rama servida
+     (la base común de HEAD con origin/pruebas) no cambia de contenido ni desaparece: el sandbox no la vuelve a correr y la base quedaría distinta del
+     repo. Lo nuevo va en una migración nueva. Sin origin/pruebas en el clon (checkout corto), no hay con qué comparar: lo dice como aviso.
+     Al revés: pruebas/alreves/alrevesMigracionServida.cjs. */
+  migracionServidaIntacta() {
+    const G = "migracionServidaIntacta", MD = "packages/db/migrations";
+    const git = (a) => execSync(`git ${a}`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    let base = "";
+    try { base = git("merge-base HEAD refs/remotes/origin/pruebas"); } catch { base = ""; }
+    if (!/^[0-9a-f]{40}$/.test(base)) { avisos.push(`[${G}] sin origin/pruebas (o sin historia común) en este clon: no se comparó ninguna migración servida`); return; }
+    const cambios = git(`diff --no-renames --name-status --diff-filter=DMT ${base} -- ${MD}/`);
+    for (const l of cambios.split("\n").filter(Boolean)) {
+      const [st, f] = l.split("\t");
+      if (/^packages\/db\/migrations\/\d{4}_[^/]*\.sql$/.test(f ?? ""))
+        falla(G, f, 0, st === "D" ? "una migración ya servida en el sandbox desapareció: no se borra" : "una migración ya servida en el sandbox cambió de contenido: no se edita; lo nuevo va en una migración nueva");
+    }
   },
 };
 

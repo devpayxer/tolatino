@@ -196,6 +196,9 @@ else {
     ['tolatino_lectura', 'update users set id = id where false;', 'escribir (lectura)'],
     ['tolatino_lectura', 'insert into audit_entries default values;', 'insertar (lectura)'],
     ['tolatino_lectura', 'select app_events_al_dia();', 'crear particiones (lectura)'],
+    // Seguridad · S-01 B4 · las funciones que corren como su dueño no las llama la lectura (salvo analitica_cobros, la suya).
+    ['tolatino_lectura', "select acceso_exigir_pago(1, 'zz');", 'llamar una función de la app que corre como su dueño (acceso_exigir_pago)'],
+    ['tolatino_lectura', "select * from negocio_cuenta_cobro('zz');", 'llamar una función de la app que corre como su dueño (negocio_cuenta_cobro)'],
   ];
   for (const [rol, sql, que] of negado) {
     total++;
@@ -248,6 +251,18 @@ rollback;
     const [pub, defs, upd, esq] = String(q.stdout).trim().split(' ').map(Number);
     const ok = q.status === 0 && pub === 0 && defs >= 3 && upd === 0 && esq === 0;
     console.log(`  ${ok ? '✓' : '✗'} base: ${defs} funciones security definer, ${pub} con execute de PUBLIC; ${upd} tablas de solo inserción con update para la app; ${esq} tablas del esquema escribibles${q.status === 0 ? '' : ' → ' + String(q.stderr).slice(0, 160)}`); if (ok) bien++;
+  }
+  // Seguridad · S-01 B4 · De las funciones que corren como su dueño, la lectura ejecuta solo analitica_cobros y el monitor solo monitor_cifras; ninguna
+  // la ejecuta otro rol que la app (inventario: revoke from public y grant a quien de verdad la llama).
+  {
+    total++;
+    const q = spawnSync('docker', ['exec', '-i', base, 'psql', '-U', 'tolatino', '-d', 'tolatino', '-qAt'], { encoding: 'utf8', input: `
+    select coalesce(string_agg(p.oid::regprocedure::text || '>' || r.rolname, ' ' order by 1), '-') from pg_proc p join pg_namespace n on n.oid = p.pronamespace, aclexplode(p.proacl) a join pg_roles r on r.oid = a.grantee
+     where n.nspname = 'public' and p.prosecdef and a.privilege_type = 'EXECUTE' and r.rolname not in ('tolatino', 'tolatino_app')
+       and (p.oid::regprocedure::text, r.rolname) not in (('analitica_cobros(text[],integer)', 'tolatino_lectura'), ('monitor_cifras()', 'tolatino_monitor'));` });
+    const fuera = String(q.stdout).trim();
+    const ok = q.status === 0 && fuera === '-';
+    console.log(`  ${ok ? '✓' : '✗'} base: las funciones security definer las ejecuta solo la app (la lectura, analitica_cobros; el monitor, monitor_cifras)${ok ? '' : ' → ' + (fuera || String(q.stderr)).slice(0, 200)}`); if (ok) bien++;
   }
   // Ninguna tabla de solo inserción (disparador BEFORE DELETE que solo lanza) queda borrable por la app, y ninguna tabla le da truncate.
   total++;

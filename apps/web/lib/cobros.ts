@@ -126,7 +126,12 @@ export async function registrarRetencion(c: Q, x: { opId: string; userId: string
      x.r.aNombreDe ?? null]);
   await c.query(`update operations set pay_status = 'held' where id = $1::bigint`, [x.opId]);
   // La última tarjeta guardada que pagó queda como predeterminada (la que se rechazó deja de serlo).
-  if (x.pm) await c.query(`update payment_methods set is_default = (stripe_pm_id = $2) where user_id = $1 and status = 'active' and exists (select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2)`, [x.userId, x.pm]);
+  if (!x.pm) return;
+  // Seguridad · S-02 (0466) · La tarjeta es de quien paga (RLS): si la transacción ya declaró a otra identidad (un negocio), la base no deja tocarla y el
+  // update daría 0 filas sin avisar. Se nota en el log de errores (el cobro ya quedó anotado; solo la predeterminada no cambia).
+  const quien = (await c.query<{ ok: boolean }>(`select coalesce(acceso_ve_todo() or acceso_usuario() = $1::uuid, false) as ok`, [x.userId])).rows[0];
+  if (!quien?.ok) { console.error(`[cobro] operación ${x.opId}: la tarjeta de la persona no se marcó como predeterminada (la transacción declara a otra identidad)`); return; }
+  await c.query(`update payment_methods set is_default = (stripe_pm_id = $2) where user_id = $1 and status = 'active' and exists (select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2)`, [x.userId, x.pm]);
 }
 
 async function evento(c: Q, opId: string, kind: string, note: { es: string; en: string }) {
