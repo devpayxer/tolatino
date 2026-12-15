@@ -2011,28 +2011,6 @@ export function migrarBaseLocal({ correr = (args, env) => spawnSync("bash", args
   return { ok: true, migraciones: a.migraciones, semillas: a.semillas };
 }
 
-/* 15 dic (fallo real: la base de la copia principal era de antes de S-03, sin DB_ACCESO_LLAVE en su secretos.env ni la llave en los roles; alrevesRls y
-   alrevesRolesBase cayeron aquí y se canceló la corrida del CI) · Tras migrar, la base local también al día en sus secretos y roles: si a secretos.env le
-   falta alguno de los que base.sh genera, se corre «base.sh --roles» (esa parte de base.sh: agrega los que falten y corre roles.sh; sin migrar ni datos).
-   Nunca se leen ni se dicen los valores, solo los nombres. Guardián subidaConHerramienta (secretosAntesDeProbar); al revés: alrevesSubir. */
-export const SECRETOS_DE_BASE = Object.freeze(["DB_APP_PASSWORD", "DB_LECTURA_PASSWORD", "DB_ACCESO_LLAVE", "DATABASE_URL_APP"]);
-export const ORDEN_ROLES = Object.freeze(["pruebas/servir/base.sh", "--roles"]);
-export const faltanSecretos = (texto) => SECRETOS_DE_BASE.filter((n) => !new RegExp(`^${n}=\\S`, "m").test(String(texto ?? "")));
-export function rolesBaseLocal({ env = process.env, leer = () => readFileSync(secretosDe(env), "utf8"), correr = (args, e) => spawnSync("bash", args, { cwd: RAIZ, env: e, encoding: "utf8", timeout: TOPE_MIGRAR_MS, maxBuffer: 64 * 1024 * 1024 }) } = {}) {
-  const lee = () => { try { return leer(); } catch { return ""; } }, faltan = faltanSecretos(lee());
-  if (!faltan.length) return { ok: true, faltaban: [] };
-  const args = [...ORDEN_ROLES], p = correr(args, env);
-  if (p?.error || p?.status !== 0) return no(`${args.join(" ")} ${p?.error ? `no arrancó o pasó de ${TOPE_MIGRAR_MS / 60_000} min (${motivoDe(p.error)})` : `salió con ${p?.status}`}: ${motivoDe(`${p?.stderr ?? ""}\n${p?.stdout ?? ""}`)}`);
-  const siguen = faltanSecretos(lee());
-  return siguen.length ? no(`después de ${args.join(" ")}, secretos.env sigue sin ${siguen.join(", ")}`) : { ok: true, faltaban: faltan };
-}
-/** → { ok, linea } con el resultado de io.roles() ({ ok, faltaban, motivo }). Nunca CORRIÓ de algo que no corrió. */
-export function lineaDeRoles(r) {
-  if (!r?.ok) return { ok: false, linea: `FALTA: no pude poner al día los secretos y roles de la base local de pruebas (pruebas/servir/base.sh --roles): ${r?.motivo ?? "sin motivo"}; no corrí ninguna prueba (saldrían rojas por una razón equivocada)` };
-  if (!Array.isArray(r.faltaban)) return { ok: false, linea: "FALTA: no sé si la base local de pruebas tiene sus secretos y roles; no corrí ninguna prueba" };
-  return { ok: true, linea: r.faltaban.length ? `CORRIÓ: a secretos.env de la base local le faltaba ${r.faltaban.join(", ")}: lo agregué y puse los roles (pruebas/servir/base.sh --roles)` : "CORRIÓ: la base local tiene sus secretos (secretos.env) y roles" };
-}
-
 /** Lo que pruebasAqui lee y lanza de verdad (inyectable: los casos le dan uno de mentira, como buscarEvidencia con ioReal). */
 export function ioPruebas() {
   return {
@@ -2066,7 +2044,6 @@ export function ioPruebas() {
     anotar: (medidas, cortada) => anotarDuracionesLocales(medidas, { cortada }),
     base: () => asegurarBase(),
     migrar: () => migrarBaseLocal(),
-    roles: () => rolesBaseLocal(),
     historia: () => {
       try {
         if (git("rev-parse", "--is-shallow-repository").trim() !== "true") return { ok: true, bajada: false };
@@ -2220,11 +2197,6 @@ export async function pruebasAqui({ pruebas, cabeza = "HEAD", archivos = [], dec
   try { mg = await io.migrar(); } catch (e) { mg = no(motivoDe(e)); }
   const lm = lineaDeMigrar(mg);
   if (!di(lm.ok, lm.linea)) return false;
-  // 15 dic · Los secretos y roles de la base local (base.sh --roles si a secretos.env le falta uno de los que base.sh genera); si falla, ninguna prueba corre.
-  let ro;
-  try { ro = await io.roles(); } catch (e) { ro = no(motivoDe(e)); }
-  const lr = lineaDeRoles(ro);
-  if (!di(lr.ok, lr.linea)) return false;
   // 5 dic · Las pruebas «al revés» que leen commits viejos (alreves8a-puente, alreves9vd) necesitan la historia entera, como el CI (fetch-depth 0). Con un
   // clon superficial salían rojas por una razón equivocada: se baja la historia sola (git fetch --unshallow); si no se puede, ninguna prueba corre.
   const hi = await io.historia();
@@ -4061,7 +4033,7 @@ async function casos() {
       const reg = { correr: [], migr: [], migrar: 0 };
       return { reg, io: { url: () => "http://127.0.0.1:3199", puertos: () => true, raiz: () => raiz, servidor: () => ({ ok: true, pid: 1, cwd: "/r/t/apps/web", nodeEnv: "development", cadena: DEV }),
         migraciones: (ref) => { reg.migr.push(ref); return ref === s(3) ? 217 : 216; }, salud: async () => SAL(), paginas: () => [], texto: () => "", calentar: async () => ({ hechas: 1, lentas: [], s: 1 }),
-        correr: async (o) => { reg.correr.push(o); return { codigo: 0, salida: RLV(), pasado: false }; }, base: async () => ({ ok: true, hizo: [] }), migrar: async () => { reg.migrar++; return { ok: true, migraciones: [], semillas: [] }; }, roles: async () => { reg.roles = (reg.roles ?? 0) + 1; return { ok: true, faltaban: [] }; }, historia: async () => ({ ok: true, bajada: false }), eco: () => {}, ahora: () => 0, ...y } };
+        correr: async (o) => { reg.correr.push(o); return { codigo: 0, salida: RLV(), pasado: false }; }, base: async () => ({ ok: true, hizo: [] }), migrar: async () => { reg.migrar++; return { ok: true, migraciones: [], semillas: [] }; }, historia: async () => ({ ok: true, bajada: false }), eco: () => {}, ahora: () => 0, ...y } };
     };
     const PA = async (y = {}, pruebas = [{ nombre: "evt6c", carril: "e2e", archivo: PRU }]) => { const q = ioQ(y), dichas = []; const bien = await pruebasAqui({ pruebas, cabeza: s(3), archivos: [APP], decir: (z) => dichas.push(z), io: q.io }); return { bien, dichas, reg: q.reg }; };
     const falto = (q, re) => !q.bien && q.dichas.some((z) => z.ok === false && /^FALTA/.test(z.linea) && re.test(z.linea)) && !q.dichas.some((z) => z.ok && /pruebas de lo tocado aquí \(/.test(z.linea));
@@ -4105,23 +4077,6 @@ async function casos() {
       ok(falto(q, /^FALTA: no sé qué migraciones aplicó/) && !q.reg.correr.length, "BF 1: sin saber qué aplicó → FALTA (nunca CORRIÓ de algo que no se sabe)");
       q = await PA({ base: async () => ({ ok: false, motivo: "x" }) });
       ok(!q.bien && q.reg.migrar === 0, "BF 1: con la base sin contestar no se intenta migrar");
-      // 15 dic · Los secretos y roles de la base local (una base de antes de S-03): tras migrar, base.sh --roles si falta alguno; si falla, ninguna prueba corre.
-      q = await PA({ roles: async () => ({ ok: true, faltaban: ["DB_ACCESO_LLAVE"] }) });
-      ok(q.bien && q.dichas.some((z) => z.ok && z.linea === "CORRIÓ: a secretos.env de la base local le faltaba DB_ACCESO_LLAVE: lo agregué y puse los roles (pruebas/servir/base.sh --roles)"), "secretos: el que faltaba se dice en su CORRIÓ");
-      q = await PA({ roles: async () => ({ ok: false, motivo: "[roles] ✗ x" }) });
-      ok(falto(q, /^FALTA: no pude poner al día los secretos y roles.*\[roles\] ✗ x.*no corrí ninguna prueba/) && !q.reg.correr.length, "secretos: base.sh --roles que falla → FALTA y ninguna prueba corre");
-      q = await PA({ migrar: async () => ({ ok: false, motivo: "m" }) });
-      ok(!q.bien && !q.reg.roles, "secretos: con las migraciones sin aplicar no se ponen los roles (roles.sh pide la 0390)");
-      const TODOS = "DB_APP_PASSWORD=a\nDB_LECTURA_PASSWORD=b\nDB_ACCESO_LLAVE=c\nDATABASE_URL_APP=d\n", vistas = [];
-      let rb = rolesBaseLocal({ env: {}, leer: () => TODOS, correr: (a) => { vistas.push(a); return { status: 0 }; } });
-      ok(rb.ok && !rb.faltaban.length && !vistas.length, "secretos: con todos en secretos.env no se corre base.sh");
-      const lecturas = ["DATABASE_URL=x\nDB_APP_PASSWORD=a\nDB_LECTURA_PASSWORD=b\nDB_ACCESO_LLAVE=\n", TODOS];
-      rb = rolesBaseLocal({ env: { PRUEBAS_DB_CONT: "tl-x-db" }, leer: () => lecturas.shift(), correr: (a, e) => { vistas.push({ a, e }); return { status: 0 }; } });
-      ok(rb.ok && rb.faltaban.join() === "DB_ACCESO_LLAVE,DATABASE_URL_APP" && vistas.length === 1 && vistas[0].a.join(" ") === "pruebas/servir/base.sh --roles" && vistas[0].e.PRUEBAS_DB_CONT === "tl-x-db", "secretos: falta uno (o vacío) → base.sh --roles una vez, con el entorno de este proceso");
-      rb = rolesBaseLocal({ env: {}, leer: () => "DB_APP_PASSWORD=a\n", correr: () => ({ status: 0 }) });
-      ok(!rb.ok && /sigue sin DB_LECTURA_PASSWORD, DB_ACCESO_LLAVE, DATABASE_URL_APP/.test(rb.motivo), "secretos: si base.sh --roles no los dejó, no (nunca CORRIÓ en falso)");
-      rb = rolesBaseLocal({ env: {}, leer: () => "", correr: () => ({ status: 1, stderr: "[roles] ✗ faltan los roles" }) });
-      ok(!rb.ok && /salió con 1: \[roles\] ✗ faltan los roles/.test(rb.motivo), "secretos: base.sh --roles que sale mal → no, con su motivo");
       // 5 dic · Un clon superficial: se baja la historia antes de correr; si no se puede, ninguna prueba corre.
       q = await PA({ historia: async () => ({ ok: true, bajada: true }) });
       ok(q.bien && q.dichas.some((z) => z.ok && /^CORRIÓ: el repo era un clon superficial y bajé la historia entera/.test(z.linea)) && q.reg.correr.length === 1, "historia: clon superficial → se baja la historia, se dice y las pruebas corren");

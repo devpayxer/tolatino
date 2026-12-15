@@ -8,7 +8,6 @@ import { auditar, staff, type Staff } from "@/lib/admin";
 import { colasVisibles } from "@/lib/admin-colas";
 import type { Cola } from "@/lib/colas";
 import { db, tx } from "@/lib/db";
-import { ponerAcceso, qAcceso, txAcceso } from "@/lib/acceso-db";
 import { avisar, avisarNegocio } from "@/lib/avisos";
 import { uuidONulo } from "@/lib/llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
@@ -42,7 +41,7 @@ const DESCONOCIDO = (E2: (a: string, b: string) => string) => E2("Este tipo de c
 async function abrir(c: PoolClient, s: Staff, id: string): Promise<Fila | string> {
   const q = await abrirCaso(c, s, id);
   if (typeof q === "string") return q;
-  const k = await partesDelCaso(c, s.id, q.id), es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const k = await partesDelCaso(c, q.id), es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   // (Revisión de Fable, M5) Un tipo de caso que caso_partes no conoce falla cerrado: no se decide hasta tener su rama.
   if (k.desconocido) return DESCONOCIDO(E2);
   if (await esSuNegocio(c, s.id, ...k.negocios)) return E2("Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This case is about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
@@ -69,7 +68,7 @@ export async function tomarCaso(id: string): Promise<ResAdm> {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     // 30 nov (0260) · Ni lo de su persona (quien lo pidió, de quien trata, quien pagó o escribió…: caso_partes). Guardián equipoNoActuaSobreSuNegocio.
-    const k = await partesDelCaso(c, s.id, q.id);
+    const k = await partesDelCaso(c, q.id);
     if (await esSuPersona(c, s.id, ...k.cuentas)) return TOMAR_SUYO(E2);
     if (q.assigned_to === s.id) return "ok";
     await c.query(`update queue_items set assigned_to = $2, assigned_at = now() where id = $1`, [q.id, s.id]);
@@ -123,7 +122,7 @@ async function repartir(s: Staff, ids: string[], uid: string | null, nota: strin
       // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda») · Ni a quien es el caso: su persona (quien lo pidió, de quien trata…) o un negocio suyo
       // (tampoco «Tomar» en lote, que se lo asigna a sí misma); un tipo de caso que caso_partes no conoce, a nadie. Se salta y se cuenta. Guardián
       // equipoNoActuaSobreSuNegocio.
-      const k = await partesDelCaso(c, s.id, q.id);
+      const k = await partesDelCaso(c, q.id);
       if (k.desconocido) return "desconocido";
       if (await esSuPersona(c, uid, ...k.cuentas)) return "suyo";
       if (await esSuNegocio(c, uid, ...k.negocios)) return "suyo";
@@ -163,8 +162,7 @@ export async function tomarLote(ids: string[]): Promise<ResAdm> {
 export async function equipoDeCola(id: string): Promise<{ id: string; nombre: string }[]> {
   const s = await staff();
   if (!s || !s.puede("colas", "editar") || !/^\d{1,18}$/.test(String(id))) return [];
-  // Seguridad · S-02 · caso_es_de pregunta a caso_partes, que responde solo al equipo declarado.
-  return (await qAcceso<{ id: string; nombre: string }>({ equipo: s.id },
+  return (await db().query<{ id: string; nombre: string }>(
     `select /* pantalla */ m.user_id::text as id, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Alguien') || ' · ' || (r.name->>'es') as nombre
        from queue_items q join staff_members m on m.status = 'active' join users u on u.id = m.user_id join staff_roles r on r.key = m.role
       where q.id = $1::bigint and exists (select 1 from queue_roles x where x.role = m.role and x.queue = q.queue and x.allowed)
@@ -238,7 +236,6 @@ export async function tomarSiguiente(): Promise<ResAdm> {
   const vis = colasVisibles(s);
   const sla = (await import("@/lib/admin-colas")).SLA_SQL;
   const r = await tx(async (c) => {
-    await ponerAcceso(c, { equipo: s.id }); // Seguridad · S-02 · caso_es_de → caso_partes responde solo al equipo declarado
     // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda») · Salta lo suyo (su persona o un negocio suyo: caso_es_de, la misma regla que «Tomar»), entre
     // los 25 más viejos contra su plazo: «top» se materializa, así caso_partes corre a lo sumo 25 veces (revisión de Fable, M8; sin eso Postgres podía
     // evaluarlo antes del límite). Guardián equipoNoActuaSobreSuNegocio.
@@ -328,7 +325,7 @@ export async function decidirMedios(id: string, accion: "mantener" | "quitar", m
     if (q.queue !== "medios") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     if (q.subject_kind === "business_video") return E2("Este caso es un video: apruébalo o no lo apruebes.", "This case is a video: approve it or don’t approve it.");
     // 30 nov (0260) · Moderar lo suyo: su persona (quien lo escribió o lo subió, o la conversación es suya: caso_partes). Guardián equipoNoActuaSobreSuNegocio.
-    const k = await partesDelCaso(c, s.id, q.id);
+    const k = await partesDelCaso(c, q.id);
     if (await esSuPersona(c, s.id, ...k.cuentas)) return MIO(E2);
     // R3 · Una foto que la revisión automática ocultó (capa 3: reportes) ya no está en lo público (su archivo vive en la llave privada). Decidirla es lo
     // mismo que decidir su apelación: «Está bien» la publica y «Quitar foto» la deja rechazada (decisión de una persona, en el libro de veredictos).
@@ -388,7 +385,7 @@ export async function decidirVideo(id: string, accion: "aprobar" | "rechazar", m
     if (typeof q === "string") return q;
     if (q.queue !== "medios" || q.subject_kind !== "business_video") return E2("Ese caso no es un video.", "That case is not a video.");
     // 30 nov (0260) · Moderar lo suyo: su persona (quien lo escribió o lo subió, o la conversación es suya: caso_partes). Guardián equipoNoActuaSobreSuNegocio.
-    const k = await partesDelCaso(c, s.id, q.id);
+    const k = await partesDelCaso(c, q.id);
     if (await esSuPersona(c, s.id, ...k.cuentas)) return MIO(E2);
     const v = (await c.query<{ business_id: string; status: string }>(`select business_id, status from business_videos where id = $1::bigint for update`, [q.subject_id])).rows[0];
     if (!v || v.status !== "revision") return E2("Ese video ya no está en revisión (el negocio lo cambió o lo quitó).", "That video is no longer under review (the business changed or removed it).");
@@ -428,7 +425,7 @@ export async function decidirRec(id: string, accion: "existe" | "descartar", mot
     if (typeof q === "string") return q;
     if (q.queue !== "rec") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     // 30 nov (0260) · Moderar lo suyo: su persona (quien lo escribió o lo subió, o la conversación es suya: caso_partes). Guardián equipoNoActuaSobreSuNegocio.
-    const k = await partesDelCaso(c, s.id, q.id);
+    const k = await partesDelCaso(c, q.id);
     if (await esSuPersona(c, s.id, ...k.cuentas)) return MIO(E2);
     let bid: string | null = null;
     if (accion === "existe") {
@@ -622,7 +619,7 @@ export async function crearSemilla(id: string): Promise<ResAdm> {
     if (typeof q === "string") return q;
     if (q.queue !== "rec") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     // 30 nov (0260) · Ni crear la semilla de su propia recomendación (la misma regla que decidirla). Guardián equipoNoActuaSobreSuNegocio.
-    const k = await partesDelCaso(c, s.id, q.id);
+    const k = await partesDelCaso(c, q.id);
     if (await esSuPersona(c, s.id, ...k.cuentas)) return MIO(E2);
     const rec = (await c.query<{ id: string; business_name: string; category_id: string | null; where: string | null; address: string | null; contact_phone: string | null; contact_kind: string | null }>(
       `select id::text, business_name, category_id, "where", address, contact_phone, contact_kind from recommendations where id = $1::bigint for update`, [q.subject_id])).rows[0];
@@ -678,7 +675,6 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
   const cobros = await import("@/lib/cobros");
   // (1) La intención: el caso bloqueado, la devolución del caso (la que ya tenga o una nueva) y su auditoría, juntas.
   const a = await tx(async (c): Promise<string | { rf: string | null; estado: "pending" | "done" | "manual" | null }> => {
-    await ponerAcceso(c, { equipo: s.id });
     const q = (await c.query<{ hid: string; op: string; num: string; city: string | null; uid: string; cliente: string | null }>(
       `select h.id::text as hid, h.operation_id::text as op, h.number as num, q.city_id as city, h.user_id::text as uid, o.user_id::text as cliente
          from queue_items q join help_requests h on h.id = q.subject_id::bigint left join operations o on o.id = h.operation_id
@@ -690,7 +686,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     if (await esSuPersona(c, s.id, q.uid, q.cliente)) return E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it.");
     // 30 nov (0260) · Ni la ayuda sobre un negocio suyo: resolverla sin devolver (o devolviendo) es decidir a favor o en contra de su negocio. Los
     // negocios del caso salen de caso_partes (el de la cola y el de la ayuda; revisión de Fable, M11). Guardián equipoNoActuaSobreSuNegocio.
-    const k = await partesDelCaso(c, s.id, id);
+    const k = await partesDelCaso(c, id);
     if (await esSuNegocio(c, s.id, ...k.negocios)) return E2("Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This case is about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     const ya = (await c.query<{ id: string; st: string; amt: number; mano: boolean }>(`select id::text, status as st, amount_cents as amt, manual_at is not null as mano from refunds where idem_key = $1`, [idem])).rows[0];
     if (ya) {
@@ -773,7 +769,7 @@ export async function reponerSop(id: string, mensaje: string): Promise<ResAdm> {
     if (await esSuPersona(c, s.id, q.uid, q.cliente)) return no(E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it."));
     // 30 nov (0260) · Ni reponer el pedido de un negocio suyo (la cocina de su negocio hace el pedido de $0); los negocios del caso, de caso_partes
     // (revisión de Fable, M11). Guardián equipoNoActuaSobreSuNegocio.
-    const k = await partesDelCaso(c, s.id, id);
+    const k = await partesDelCaso(c, id);
     if (await esSuNegocio(c, s.id, ...k.negocios)) return no(E2("Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This case is about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it."));
     const { reponerEn } = await import("@/lib/ayuda");
     // 5 dic (9w-9c) · reponerEn ya escribió el pedido de $0 (y sus renglones y eventos): un «no» desde aquí se LANZA para que tx lo deshaga
@@ -814,7 +810,7 @@ export async function decidirRep(id: string, accion: "mantener" | "ocultar", mot
     if (typeof q === "string") return q;
     if (q.queue !== "rep") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     // 30 nov (0260) · Moderar lo suyo: su persona (quien lo escribió o lo subió, o la conversación es suya: caso_partes). Guardián equipoNoActuaSobreSuNegocio.
-    const k = await partesDelCaso(c, s.id, q.id);
+    const k = await partesDelCaso(c, q.id);
     if (await esSuPersona(c, s.id, ...k.cuentas)) return MIO(E2);
     const rv = (await c.query<{ id: string; user_id: string; business_id: string; status: string; estado: string | null; city_id: string }>(
       `select id::text, user_id::text, business_id, status, review_state as estado, city_id from reviews where id = $1::bigint for update`, [q.subject_id])).rows[0];
@@ -854,12 +850,12 @@ export async function chatOcultarMensaje(id: string, mensaje: string, motivo: st
   // 30 nov (0260) · los mensajes de lo suyo, en su idioma
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
-  const r = await txAcceso({ equipo: s.id }, async (c) => {
+  const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "chat") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     // 30 nov (0260) · Moderar lo suyo: su persona (quien lo escribió o lo subió, o la conversación es suya: caso_partes). Guardián equipoNoActuaSobreSuNegocio.
-    const k = await partesDelCaso(c, s.id, q.id);
+    const k = await partesDelCaso(c, q.id);
     if (await esSuPersona(c, s.id, ...k.cuentas)) return MIO(E2);
     if (q.subject_kind === "dm_thread") {
       // 5c · Mensaje entre vecinos: solo con el caso y un reporte abiertos (lib/admin-dm.ts).
@@ -899,7 +895,7 @@ export async function decidirChat(id: string, accion: "mantener" | "resuelto", m
     if (typeof q === "string") return q;
     if (q.queue !== "chat") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     // 30 nov (0260) · Moderar lo suyo: su persona (quien lo escribió o lo subió, o la conversación es suya: caso_partes). Guardián equipoNoActuaSobreSuNegocio.
-    const k = await partesDelCaso(c, s.id, q.id);
+    const k = await partesDelCaso(c, q.id);
     if (await esSuPersona(c, s.id, ...k.cuentas)) return MIO(E2);
     await c.query(`update content_reports set status = $2, decided_by = $3, decided_at = now() where target_kind = $4 and target_id = $1 and status = 'open'`, [q.subject_id, accion === "resuelto" ? "actioned" : "dismissed", s.id, q.subject_kind === "dm_thread" ? "dm" : "chat"]);
     await cerrar(c, q, s, accion, m);
@@ -926,7 +922,7 @@ export async function decidirDisputa(id: string, accion: "responder" | "aceptar"
   // 30 nov (0258 · cuarta revisión de Fable, I1) · Una disputa de un cobro de su propia persona (quien pagó o el dueño del pedido; su cuenta, una fusionada o
   // la cuenta en que terminó) la decide otra persona del equipo: «Aceptar» le devolvía el dinero a costa del negocio. «Responder» (o «Aceptar») la disputa de un
   // negocio suyo lo cierra abrir() (0260, guardián equipoNoActuaSobreSuNegocio). Guardián equipoNoActuaSobreSuPersona.
-  const dp = (await qAcceso<{ quien: string | null; cliente: string | null }>({ equipo: s.id }, 
+  const dp = (await db().query<{ quien: string | null; cliente: string | null }>(
     `select p.user_id::text as quien, o.user_id::text as cliente from disputes d left join payments p on p.id = d.payment_id left join operations o on o.id = coalesce(d.operation_id, p.operation_id)
       where d.id = $1::bigint`, [q.subject_id])).rows[0];
   if (await esSuPersona(db(), s.id, dp?.quien, dp?.cliente)) return no(E2("Esa disputa es de un cobro tuyo (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.", "That dispute is about a charge of yours (from your account or one merged with yours): another team member decides it."));

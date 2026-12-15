@@ -409,7 +409,7 @@ async function base() {
     await entregar(m12.leg);
     // Revisión 4 dic · Abrir el número LANZA (la base o el descifrado fallan después de confirmar la transacción): fallida «error» y rechazada.
     const Llanza = cargar('apps/web/lib/llamada.ts', { './db': X.B, './cifrado': X.CIF, './voz-proveedor': V,
-      './llamada-puente': { numeroParaPuentear: async () => { throw new Error('se cayó la base'); }, destinosDelTramo: async (_l, r) => r, tramosConDestino: async (l) => l, destinoDelPedido: async () => true, pedidosConDestino: async (n) => n }, './dinero-alertas': { alertar: async () => true } });
+      './llamada-puente': { numeroParaPuentear: async () => { throw new Error('se cayó la base'); } }, './dinero-alertas': { alertar: async () => true } });
     const m12b = await mandaoAceptado();
     await Llanza.pedirLlamada({ userId: uIndep }, m12b.leg, 'counterpart');
     a = desde(); s = await Llanza.simularLlamada(telInes);
@@ -425,10 +425,7 @@ async function base() {
     ok(buenos.every((t) => PUr.destinoEEUU(t)), 'control: los de las ciudades (570, 484, 610, 215) y otros de EE. UU. continental, sí');
     await suelta(`update businesses set phone = '+18765550123' where id = $1`, [NEG]);
     const e12b = await envioAceptado();
-    // S-11 (el botón) · El servidor ya no deja el intento con ese destino (lo mira antes); para probar la SEGUNDA mirada, la de la orden de puentear, el intento se deja con la lista del botón abierta.
-    ok(!(await L.pedirLlamada({ userId: uFijo }, e12b.leg, 'business')).ok, 'con ese destino, «Llamar» ya no deja el intento');
-    const Lsegunda = cargar('apps/web/lib/llamada.ts', { './db': X.B, './cifrado': X.CIF, './voz-proveedor': V, './llamada-puente': { ...PUr, destinosDelTramo: async (_l, r) => r }, './dinero-alertas': { alertar: async () => true } });
-    await Lsegunda.pedirLlamada({ userId: uFijo }, e12b.leg, 'business');
+    await L.pedirLlamada({ userId: uFijo }, e12b.leg, 'business');
     a = desde(); s = await marcar(await telDe(uFijo));
     ok((await llamadas(e12b.leg)).at(-1)?.status === 'failed' && (await llamadas(e12b.leg)).at(-1)?.motivo === 'destino' && accs(a) === 'reject',
       `el negocio con un teléfono de Jamaica (876): no se puentea, «fallida (destino)» y rechazada (${accs(a)})`);
@@ -477,8 +474,6 @@ async function base() {
 const QES = require('../lib/ultima-fn.cjs').archivoUltimaFn('llamada_quien_es');
 // 9w-12o1 · 0304 redefine masked_calls_antes y llamada_barrido (el estado «pin»): sus casos siguen a la última definición.
 const MCA = require('../lib/ultima-fn.cjs').archivoUltimaFn('masked_calls_antes'), BRR = require('../lib/ultima-fn.cjs').archivoUltimaFn('llamada_barrido');
-// 14 dic (Seguridad · S-11) · 0460 redefine llamada_sin_intento (el presupuesto de toda la plataforma) y la lista blanca vive en lib/destino-eeuu.ts.
-const SIN = require('../lib/ultima-fn.cjs').archivoUltimaFn('llamada_sin_intento'), DEU = 'apps/web/lib/destino-eeuu.ts';
 // 9w-12o1 (revisión de Sonnet) · 0304 redefine llamada_tomar (solo intentos sin PIN): sus casos van a su ÚLTIMA definición, desde su línea única (la del
 // «m.pin_hash is null»), porque el resto de su texto se repite en llamada_tomar_pin y llamada_pin.
 const TOM = require('../lib/ultima-fn.cjs').archivoUltimaFn('llamada_tomar');
@@ -530,11 +525,6 @@ const casos = [
   ['llamadaSinNumeros', 'la ruta devuelve todo', RT, 'NextResponse.json({ ok: true, numero: r.numero, vence: r.vence, pin: r.pin })', 'NextResponse.json(r)', true],
   ['llamadaSinNumeros', 'otro archivo pide el número para puentear', TE, ANCLA_TE, extraTE('export const sembrado = () => `select tel, enc from llamada_destino($1)`;'), true],
   ['llamadaSinNumeros', 'control: otro archivo lee la duración', TE, ANCLA_TE, extraTE('export const sembrado = () => `select duration_sec from masked_calls where id = $1`;'), false],
-  ['llamadaSinNumeros', 'otro archivo nombra el destino del botón (tramo)', TE, ANCLA_TE, extraTE('export const sembrado = () => `select tel from llamada_destino_tramo($1, $2)`;'), true],
-  ['llamadaSinNumeros', 'otro archivo nombra el destino del botón (pedido)', TE, ANCLA_TE, extraTE('export const sembrado = () => `select llamada_destino_pedido($1, $2)`;'), true],
-  ['llamadaSinNumeros', 'el destino del pedido sale de llamada-puente.ts sin pasar por la lista', PU, 'return r.filter((x) => destinoEEUU(x.t)).map((x) => x.n);', 'return r.filter((x) => x.t).map((x) => x.t as string);', true],
-  ['llamadaSinNumeros', 'una función del destino devuelve el número', PU, 'export async function destinoDelPedido(orderId: string, role: string): Promise<boolean> {', 'export async function destinoDelPedido(orderId: string, role: string): Promise<string | null> {', true],
-  ['llamadaSinNumeros', 'control: el destino del pedido sigue entrando solo a la lista', PU, 'if (!esId(orderId)) return false;', 'if (!esId(orderId)) return false; // sin cambio de fondo', false],
   ['llamadaSinGrabar', 'una orden de grabar', CP, '  | { accion: "hangup" };', '  | { accion: "hangup" }\n  | { accion: "record_start"; estado: string };', true],
   ['llamadaSinGrabar', 'voz-proveedor con sus propias órdenes', V, 'export type Orden = OrdenVoz;', 'export type Orden = OrdenVoz | { accion: "record_start"; estado: string };', true],
   ['llamadaSinGrabar', 'el puente graba', CP, 'timeout_secs: 30, ', 'timeout_secs: 30, record: "record-from-answer", ', true],
@@ -551,7 +541,7 @@ const casos = [
   ['nuncaAlNumeroReal', 'el simulador muestra el número del otro', V, 'muestra: o.accion === "transfer" ? de : null,', 'muestra: o.accion === "transfer" ? o.a : null,', true],
   ['nuncaAlNumeroReal', 'apagado manda igual', V, '  if (m === "apagado" || !de || ', '  if (!de || ', true],
   ['nuncaAlNumeroReal', '«Llamar» sin proveedor', L, '  if (!prov || !numero) return no("Llamar no está disponible ahora. Escríbele por la app.", "Calling isn\'t available right now. Message them in the app.");\n  if (!UUID.test', '  if (!UUID.test', true],
-  ['nuncaAlNumeroReal', 'el puente que no sale queda colgado', L, "      try { await db().query(`select llamada_evento($1::bigint, 'fallo', null, $2)`, [id, motivo]); } catch { try { await db().query(`select llamada_evento($1::bigint, 'fallo', null, $2)`, [id, motivo]); } catch { /* sin base dos veces: el barrido la cierra (sin_aviso) */ } }\n", '', true],
+  ['nuncaAlNumeroReal', 'el puente que no sale queda colgado', L, "      try { await db().query(`select llamada_evento($1::bigint, 'fallo', null, $2)`, [id, motivo]); } catch { /* sin base: el barrido la cierra (sin_aviso) */ }\n", '', true],
   ['nuncaAlNumeroReal', 'el puente que no sale se contesta', L, '      await V.comando(e.llamada, { accion: "reject" }, `tl-${id}-reject`);', '      await V.comando(e.llamada, { accion: "hangup" }, `tl-${id}-hangup`);', true],
   ['nuncaAlNumeroReal', 'abrir el número sin try/catch', L, '    try {\n      const d = await numeroParaPuentear(id);', '    if (id) {\n      const d = await numeroParaPuentear(id);', true],
   ['nuncaAlNumeroReal', 'la llave del simulador en producción', V, '  if (!base || ENTORNO === "produccion") return null;', '  if (!base) return null;', true],
@@ -572,19 +562,19 @@ const casos = [
   ['llamadaWebhookFirmado', 'control: otro archivo lee los eventos', TE, ANCLA_TE, extraTE('export const sembrado = () => `select outcome from masked_call_events where call_id = $1`;'), false],
 ];
 casos.push(
-  ['llamadaSinIntentoNoGasta', 'sin intento y sin huella, se contesta', SIN, "motivo := case when p_hash is null then 'sin_huella'\n                 when", 'motivo := case when', true],
-  ['llamadaSinIntentoNoGasta', 'con el tope del mes, se contesta', SIN, "                 when not llamada_bajo_tope() then 'tope_mes'\n", '', true],
-  ['llamadaSinIntentoNoGasta', 'apagada en todas, se contesta', SIN, "                 when not exists (select 1 from feature_flags f where f.key = 'reparto.llamada_oculta' and f.enabled and (f.scope = 'all' or (f.scope = 'city' and cardinality(f.cities) > 0))) then 'apagada'\n", '', true],
-  ['llamadaSinIntentoNoGasta', 'el que repite, se contesta', SIN, "                 when n >= coalesce(cfg_int('llamada_sin_intento_dia'), 2) then 'repite'\n", '', true],
-  ['llamadaSinIntentoNoGasta', 'la rechazada cuenta en el mes', SIN, "  if motivo = 'contestada' then\n    insert into masked_call_costs", "  if true then\n    insert into masked_call_costs", true],
+  ['llamadaSinIntentoNoGasta', 'sin intento y sin huella, se contesta', MIG, "motivo := case when p_hash is null then 'sin_huella'\n                 when", 'motivo := case when', true],
+  ['llamadaSinIntentoNoGasta', 'con el tope del mes, se contesta', MIG, "                 when not llamada_bajo_tope() then 'tope_mes'\n", '', true],
+  ['llamadaSinIntentoNoGasta', 'apagada en todas, se contesta', MIG, "                 when not exists (select 1 from feature_flags f where f.key = 'reparto.llamada_oculta' and f.enabled and (f.scope = 'all' or (f.scope = 'city' and cardinality(f.cities) > 0))) then 'apagada'\n", '', true],
+  ['llamadaSinIntentoNoGasta', 'el que repite, se contesta', MIG, "                 when n >= coalesce(cfg_int('llamada_sin_intento_dia'), 2) then 'repite'\n", '', true],
+  ['llamadaSinIntentoNoGasta', 'la rechazada cuenta en el mes', MIG, "  if motivo = 'contestada' then\n    insert into masked_call_costs", "  if true then\n    insert into masked_call_costs", true],
   ['llamadaSinIntentoNoGasta', 'las sin intento se borran', MIG, "  if tg_op = 'DELETE' then raise exception 'masked_call_unknowns: nada se borra'; end if;\n", '', true],
   ['llamadaSinIntentoNoGasta', 'el servidor contesta siempre', L, 'if (r === "contestada") { outcome = "sin_intento"; h.aviso = true; } else { outcome = "rechazada"; h.rechazar = true; }', 'outcome = "sin_intento"; h.aviso = true;', true],
   ['llamadaSinIntentoNoGasta', 'rechazar con otra causa', CP, '  if (o.accion === "reject") c.cause = "CALL_REJECTED";', '  if (o.accion === "reject") c.cause = "USER_BUSY";', true],
   ['llamadaSinIntentoNoGasta', 'control: otro archivo cuenta las sin intento', TE, ANCLA_TE, extraTE('export const sembrado = () => `select count(*) from masked_call_unknowns where outcome = $1`;'), false],
-  ['llamadaSoloEEUU', 'el Caribe en la lista blanca', DEU, '/* PA */ "215 ', '/* PA */ "809 215 ', true],
-  ['llamadaSoloEEUU', 'Canadá en la lista blanca', DEU, '/* NY */ "212 ', '/* NY */ "416 212 ', true],
-  ['llamadaSoloEEUU', 'Alaska en la lista blanca', DEU, '/* WY */ "307"', '/* WY */ "307 907"', true],
-  ['llamadaSoloEEUU', 'cualquier +1 pasa', DEU, '  return !!m && AREAS_EEUU.has(m[1]!);', '  return !!m;', true],
+  ['llamadaSoloEEUU', 'el Caribe en la lista blanca', PU, '/* PA */ "215 ', '/* PA */ "809 215 ', true],
+  ['llamadaSoloEEUU', 'Canadá en la lista blanca', PU, '/* NY */ "212 ', '/* NY */ "416 212 ', true],
+  ['llamadaSoloEEUU', 'Alaska en la lista blanca', PU, '/* WY */ "307"', '/* WY */ "307 907"', true],
+  ['llamadaSoloEEUU', 'cualquier +1 pasa', PU, '  return !!m && AREAS_EEUU.has(m[1]!);', '  return !!m;', true],
   ['llamadaSoloEEUU', 'el destino que no pasa sale igual', PU, '  return destinoEEUU(t) ? { a: t } : { motivo: "destino" };', '  return { a: t };', true],
   ['llamadaSoloEEUU', 'el motivo del destino se pierde', L, '} else motivo = d.motivo;', '}', true],
   ['llamadaSoloEEUU', 'control: otro archivo nombra un número del Caribe', TE, ANCLA_TE, extraTE("export const sembrado = () => '+18095550123';"), false],

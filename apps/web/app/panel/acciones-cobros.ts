@@ -3,7 +3,6 @@ import { headers } from "next/headers";
 import { mismoOrigen } from "@/lib/cuenta";
 import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
-import { ponerAcceso, qAcceso } from "@/lib/acceso-db";
 import { actualizarCuenta } from "@/lib/cobros";
 import { pasarela } from "@/lib/pagos/pasarela";
 import { accesoPanel, type Acceso } from "@/lib/panel";
@@ -31,12 +30,11 @@ export async function cobrosConectar(id: string): Promise<Res & { url?: string }
   if (!a) return SIN_ACCESO;
   if (pasarela.modo() === "apagado") return no("Los cobros con tarjeta todavía no están encendidos en To’Latino.", "Card payouts are not on in To’Latino yet.");
   try {
-    let acct = (await qAcceso<{ a: string }>({ negocio: a.negocio.id }, `select stripe_account_id as a from stripe_accounts where business_id = $1`, [a.negocio.id])).rows[0]?.a ?? null;
+    let acct = (await db().query<{ a: string }>(`select stripe_account_id as a from stripe_accounts where business_id = $1`, [a.negocio.id])).rows[0]?.a ?? null;
     if (!acct) {
       acct = await pasarela.cuentaCrear(a.negocio.id, a.negocio.name);
       const cuenta = acct;
       await tx(async (c) => {
-        await ponerAcceso(c, { negocio: a.negocio.id });
         await c.query(`insert into stripe_accounts (business_id, stripe_account_id, simulated) values ($1, $2, $3) on conflict (business_id) do nothing`, [a.negocio.id, cuenta, cuenta.startsWith("acct_sim_")]);
         await auditar(c, a, "cobros.conectar", { cuenta: "creada" });
       });
@@ -61,7 +59,7 @@ export async function cobrosActualizar(id: string): Promise<Res> {
 export async function cobrosStripe(id: string): Promise<Res & { url?: string }> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
-  const acct = (await qAcceso<{ a: string; on: boolean }>({ negocio: a.negocio.id }, `select stripe_account_id as a, charges_enabled as on from stripe_accounts where business_id = $1`, [a.negocio.id])).rows[0];
+  const acct = (await db().query<{ a: string; on: boolean }>(`select stripe_account_id as a, charges_enabled as on from stripe_accounts where business_id = $1`, [a.negocio.id])).rows[0];
   if (!acct) return no("Primero conecta tu cuenta de cobro.", "Connect your payout account first.");
   if (acct.a.startsWith("acct_sim_")) return no("En el sandbox la cuenta es simulada: no hay panel de Stripe.", "In the sandbox the account is simulated: there is no Stripe dashboard.");
   try {
