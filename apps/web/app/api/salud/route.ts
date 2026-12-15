@@ -57,6 +57,13 @@ export async function GET() {
       latidos = { barrido_s: r.rows[0]?.b ?? null, vigia_s: r.rows[0]?.v ?? null };
     } catch { /* sin estas cifras la salud sigue igual */ }
   }
+  // 15 dic · ¿Sirve el mapa? El servidor de teselas (tileserver-gl, servicio «mapa» del compose) está detrás de Access para quien mira desde
+  // fuera; aquí se pregunta desde dentro, con tope corto. No cambia `ok`: sin mapa la app sigue (el mini mapa sale sin calles).
+  let mapa: boolean | null = null;
+  try {
+    const r = await fetch(`${process.env.TESELAS_INTERNA ?? "http://mapa:8080"}/health`, { cache: "no-store", signal: AbortSignal.timeout(800) });
+    mapa = r.ok;
+  } catch { mapa = false; }
   const cuerpo = {
     ok: base.ok && firma.ok,
     app: "tolatino-web",
@@ -66,6 +73,7 @@ export async function GET() {
     base,
     firma,
     ...latidos,
+    mapa,
     ms: Date.now() - inicio,
   };
   return NextResponse.json(cuerpo, { status: base.ok && firma.ok ? 200 : 503, headers: { "cache-control": "no-store" } });
