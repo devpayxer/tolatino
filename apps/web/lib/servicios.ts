@@ -3,6 +3,7 @@ import { db } from "./db";
 import { KINDS_INSC, PLANES, type KindInsc } from "./inscripciones-comun";
 import { herramientaSP } from "./salud-pro";
 import type { HerrSP } from "./salud-pro-comun";
+import { qAcceso } from "./acceso-db";
 
 /* Servicios y reglas de citas (Fase 3 · 3a). Los servicios son `items` con module 'svc' (como el menú): categoría en
    item_sections, duración, tiempo entre citas (el cliente no lo ve), «desde · varía», opciones que cambian precio y
@@ -271,11 +272,11 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
          from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto') order by i.is_extra, i.sort, i.id`, [negocio]),
     db().query<{ item: string; member: string; cents: number | null }>(
       `select s.item_id::text as item, s.member_id::text as member, s.price_cents as cents from staff_services s join items i on i.id = s.item_id where i.business_id = $1`, [negocio]),
-    db().query<Persona>(
+    qAcceso<Persona>({ negocio }, 
       `select m.id::text, m.display_name as nombre, m.kind, m.chair_seat as silla, m.chair_auto as auto, m.chair_response_min as resp, m.chair_deposit_cents as dep,
               m.takes_bookings as recibe, m.show_on_page and m.hidden_by_admin is null as mostrar, m.photo_url as foto,
-              coalesce(mp.status, 'none') as cobro, mp.bank_last4 as banco, m.payout_invited_at is not null as invitado, m.user_id is not null as usuario
-         from business_members m left join member_payout_accounts mp on mp.member_id = m.id where m.business_id = $1 and m.status = 'active' order by (m.kind = 'owner') desc, m.chair_seat nulls last, m.sort, m.id`, [negocio]),
+              coalesce(mp.estado, 'none') as cobro, mp.banco, m.payout_invited_at is not null as invitado, m.user_id is not null as usuario
+         from business_members m left join sillas_cobro_estado($1) mp on mp.miembro = m.id where m.business_id = $1 and m.status = 'active' order by (m.kind = 'owner') desc, m.chair_seat nulls last, m.sort, m.id`, [negocio]),
     db().query<{ auto: boolean; resp: number; dep: number; cxh: number; tol: number; pick: boolean; exp: number; corte: number }>(
       `select auto_approve as auto, response_min as resp, deposit_cents as dep, cancel_free_h as cxh, tolerance_min as tol, staff_pick as pick, expires_h as exp, close_cut_min as corte from booking_policies where business_id = $1`, [negocio]),
   ]);

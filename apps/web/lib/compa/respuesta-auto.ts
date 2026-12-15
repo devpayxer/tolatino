@@ -1,4 +1,5 @@
 import "server-only";
+import { qAcceso } from "../acceso-db";
 import { db, tx } from "../db";
 import { valor } from "../config";
 import { disponible, estadoInterruptores, pausaAuto } from "./interruptores";
@@ -35,12 +36,12 @@ export async function contestarAuto(hilo: string | number): Promise<void> {
 /* Barrido: los hilos que esperan a El Compa (o cuya respuesta se cortó: el reclamo vence a los 90 s). */
 export async function contestarPendientes(): Promise<number> {
   // 9n-7 · «Si no contestas en N min»: la espera venció → le toca a El Compa (el turno no hace nada si el negocio ya contestó).
-  await db().query(`update chat_threads set compa_pending_until = coalesce(compa_pending_until, now()), compa_wait_until = null where compa_wait_until is not null and compa_wait_until <= now()`);
+  await qAcceso({ sistema: "compa-auto" }, `update chat_threads set compa_pending_until = coalesce(compa_pending_until, now()), compa_wait_until = null where compa_wait_until is not null and compa_wait_until <= now()`);
   // 27 nov (9t9, los barridos que no son de dinero, 2ª tanda) · Orden estable (lo que espera desde antes primero) y cada hilo por su cuenta
   // (lib/barrido-uno.ts): uno que lanza no deja sin su respuesta a los de detrás; la tarea sale fallida diciendo cuál. El turno reclama el hilo 90 s
   // (conversacion.ts turnoAuto): uno que falla pasa al final de la fila y no vuelve a ocupar la tajada. Aquí el turno va directo (no por contestarAuto,
   // que traga la falla para la acción del cliente): en el barrido la falla se ve en Sistema › Tareas.
-  const L = (await db().query<{ id: string }>(`select id::text from chat_threads where compa_pending_until is not null and compa_pending_until <= now() order by compa_pending_until, chat_threads.id limit 50`)).rows;
+  const L = (await qAcceso<{ id: string }>({ sistema: "compa-auto" }, `select id::text from chat_threads where compa_pending_until is not null and compa_pending_until <= now() order by compa_pending_until, chat_threads.id limit 50`)).rows;
   const { turnoAuto } = await import("./conversacion");
   await (await import("../barrido-uno")).cadaUno("compaRespuestasAuto", L, (x) => `hilo ${x.id}`, (x) => turnoAuto(x.id));
   return L.length;
@@ -63,7 +64,7 @@ export async function ajustesAuto(negocio: string, partes: string[]): Promise<Au
     db().query<{ pro: boolean }>(`select compa_negocio_pro($1) as pro`, [negocio]),
     pausaAuto(negocio),
     // Lo que contestó El Compa en ESTE negocio (solo quien lleva Mensajes lo ve; son sus conversaciones): la pregunta del cliente y la respuesta.
-    puede ? db().query<AutoPanel["registro"][number]>(
+    puede ? qAcceso<AutoPanel["registro"][number]>({ negocio }, 
       `select m.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1) || '.'), '.'), 'Cliente') as quien,
               coalesce((select left(q.body, 140) from chat_messages q where q.thread_id = m.thread_id and q.sender = 'user' and q.id < m.id and q.hidden_at is null order by q.id desc limit 1), '') as q,
               left(m.body, 220) as a, exists (select 1 from compa_handoffs h where h.chat_message_id = m.id) as paso,
@@ -74,7 +75,7 @@ export async function ajustesAuto(negocio: string, partes: string[]): Promise<Au
     puede ? import("./conversacion").then((m) => m.registroCanalNegocio(negocio)) : null,
     db().query<{ channel: string }>(`select distinct channel from compa_channel_numbers where business_id = $1 and status = 'active'`, [negocio]),
   ]);
-  const s = S.rows[0], k = puede ? await db().query<{ n: number; p: number; nc: number }>(
+  const s = S.rows[0], k = puede ? await qAcceso<{ n: number; p: number; nc: number }>({ negocio }, 
     `select (select count(*)::int from chat_messages m join chat_threads t on t.id = m.thread_id where t.business_id = $1 and m.compa and m.created_at > now() - interval '30 days') as n,
             (select count(*)::int from compa_handoffs h join compa_conversations c on c.id = h.conversation_id where c.business_id = $1 and c.use = 'auto_reply' and (c.chat_thread_id is not null or c.channel in ('whatsapp', 'sms')) and h."to" = 'owner' and h.at > now() - interval '30 days') as p,
             (select count(*)::int from compa_outbound o where o.business_id = $1 and o.kind = 'auto' and o.created_at > now() - interval '30 days') as nc`, [negocio]) : null;
@@ -177,7 +178,7 @@ export async function autoNegocios(negocio?: string | null): Promise<AutoNegocio
   // Las pausas de negocio salen de interruptores.ts (un solo lugar): las del nivel auto_reply o de todo El Compa.
   const P = (await estadoInterruptores()).pausas.filter((p) => p.scope === "business" && (!p.uso || p.uso === "auto_reply"));
   const pausados = [...new Set(P.map((p) => p.donde))];
-  const L = (await db().query<Omit<AutoNegocio, "pausa">>(
+  const L = (await qAcceso<Omit<AutoNegocio, "pausa">>({ sistema: "compa-auto" }, 
     `select b.id, b.name as nombre, ci.name as ciudad, compa_negocio_pro(b.id) as pro, coalesce(s.enabled, false) as enabled,
             (select count(*)::int from chat_messages m join chat_threads t on t.id = m.thread_id where t.business_id = b.id and m.compa and m.created_at > now() - interval '30 days') as "contesto30",
             (select count(*)::int from compa_handoffs h join compa_conversations c on c.id = h.conversation_id where c.business_id = b.id and c.use = 'auto_reply' and h."to" = 'owner' and h.at > now() - interval '30 days') as "paso30",

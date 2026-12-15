@@ -39,6 +39,9 @@ ok "… y no lleva la llave" "$(grep -c PRIVATE "$ORIGEN_ESTADO/csr.txt")" 0
 ok "… el 443 apagado (tolatino-ssl.conf vacío)" "$(wc -c < "$ORIGEN_NGINX/tolatino-ssl.conf")" 0
 ok "… la IP real solo desde los rangos de Cloudflare" "$(grep -c '^set_real_ip_from ' "$ORIGEN_NGINX/tolatino-cloudflare.conf"):$(grep -c '^real_ip_header CF-Connecting-IP;$' "$ORIGEN_NGINX/tolatino-cloudflare.conf")" \
   "$(grep -cE '^[0-9a-f:.]+/[0-9]+$' infra/comun/cloudflare-rangos.txt):1"
+# Seguridad · S-13 · El filtro de origen: el mapa sobre el par real de la conexión, cerrado por omisión, con los mismos rangos y la propia máquina.
+ok "… el filtro de origen: solo los rangos de Cloudflare y la propia máquina, sobre el par real" "$(grep -c '^geo $realip_remote_addr $tolatino_desde_cf {$' "$ORIGEN_NGINX/tolatino-cloudflare.conf"):$(grep -cx '    default 0;' "$ORIGEN_NGINX/tolatino-cloudflare.conf"):$(grep -cE '^    [0-9a-f:.]+/[0-9]+ 1;$' "$ORIGEN_NGINX/tolatino-cloudflare.conf")" \
+  "1:1:$(( $(grep -cE '^[0-9a-f:.]+/[0-9]+$' infra/comun/cloudflare-rangos.txt) + 2 ))"
 HUELLA_LLAVE=$(sha256sum < "$ORIGEN_LLAVE")
 
 # Una autoridad de mentira firma la solicitud que publicó el servidor (en el servidor: Cloudflare Origin CA por el conector o cloudflare.sh origen).

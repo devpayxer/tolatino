@@ -70,7 +70,7 @@ const casos = [
   [G, 'pruebas/e2e/fot9uprivadas.cjs', "'un catálogo rechaza la dirección de una foto privada'", "'un catálogo'"],
   // (k) F3b (22 nov) · Las privadas de las otras rutas (Mensajes, ayuda, entrega, reclamo) con variantes. El quinto dato: el mensaje que debe salir.
   // Variante sin permiso (servida antes del 404, en cada forma de ruta).
-  [G, 'apps/web/app/api/mensajes/foto/[id]/route.ts', '  if (!m) return fotoDeVecinos(req, id);\n', '  if (!m) return fotoDeVecinos(req, id);\n  if (req.nextUrl.searchParams.get("w")) return servir(req, m.url, m.var_widths);\n', 'F3b: la foto de un mensaje'],
+  [G, 'apps/web/app/api/mensajes/foto/[id]/route.ts', '  if (!f) return fotoDeVecinos(req, id);\n', '  if (!f) return fotoDeVecinos(req, id);\n  if (req.nextUrl.searchParams.get("w")) return servir(req, f.url, f.var_widths);\n', 'F3b: la foto de un mensaje'],
   [G, 'apps/web/app/api/ayuda/foto/[id]/route.ts', '  if (!m) return no();\n  const me = await yo();', '  if (!m) return no();\n  if (req.nextUrl.searchParams.get("w")) return entregarPrivado(req, llavesAEntregar(req, m.url, m.var_widths), { "cache-control": "private, no-store" });\n  const me = await yo();', 'F3b: la variante se elige DESPUÉS'],
   [G, 'apps/web/app/api/entrega/foto/[id]/route.ts', '  if (!ok) return no();\n', '', 'F3b: la variante se elige DESPUÉS'],
   [G, 'apps/web/app/api/admin/reclamo/[id]/route.ts', '  if (!r || !r.url.startsWith("privado/")) return no();\n', '', 'F3b: la variante se elige DESPUÉS'],

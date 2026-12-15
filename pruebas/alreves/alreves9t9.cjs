@@ -50,7 +50,7 @@ const casos = [
   // 27 nov · Los barridos que NO son de dinero ya convertidos (lista ND) y revertirDeudas
   [LQ, "    await B.cada(ids, (id) => `reversion ${id}`, async (id) => { if (await ejecutarReversion(id)) n++; });", '    for (const id of ids) if (await ejecutarReversion(id)) n++;', 'revertirDeudas: bucle por elemento a mano'],
   [PU, '  await U.porTandas(B, 200, async (vistos) =>', '  await (async (B, n, traer, idDe, f) => { for (const x of await traer([])) await f(x); })(B, 200, async (vistos) =>', 'barrerPuertaAbre: bucle por elemento a mano'],
-  [EP, '(v) => v.num, (v) => moverDinero(v.num));', '(v) => v.num, (v) => moverDinero(v.num).catch(() => undefined));', 'vencerEvp: un .catch que traga el error'],
+  [EP, '(v) => v.num, (v) => moverDinero(v.num, { sistema: "barrido-evp" }));', '(v) => v.num, (v) => moverDinero(v.num, { sistema: "barrido-evp" }).catch(() => undefined));', 'vencerEvp: un .catch que traga el error'],
   [EP, '  if (!y) B.fin();\n', '', 'vencerEvp: en el barrido central (sin filtro) la tarea sale fallida'],
   [EA, ' order by min(d.starts_at), d.id, t.holder_user_id limit 500', ' limit 500', 'barrerRecordatoriosBoletos: una selección con tope sin orden'],
   [EA, "          and not exists (select 1 from evt_avisos_enviados z where z.kind = 'aforo' and z.ref = d.id::text)\n", '', 'eligen solo lo que aún no se mandó antes del tope'],

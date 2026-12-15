@@ -11,6 +11,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
 import { avisarCierreDisputa, avisarDisputa, candadoDeDisputa, cerrarDisputaEn, efectosCierreEn, registrarDisputaEn } from "@/lib/disputas";
+import { hayAcceso, ponerAcceso, txAcceso } from "@/lib/acceso-db";
 
 /* Los eventos de Stripe (webhook: app/api/stripe/webhook/route.ts, que solo verifica la firma y llama aquí). Cada evento se guarda una vez y se aplica al
    libro propio: la cuenta del negocio, cobros cancelados o capturados fuera de la app, devoluciones (también la que Stripe da por fallida después:
@@ -208,7 +209,7 @@ export async function aplicar(ev: Ev) {
     case "payout.canceled":
       throw new Error(`aplicar no corre ${ev.type}: va por reclamarYAplicar`);
     case "payment_intent.canceled":
-      await tx(async (c) => {
+      await txAcceso({ sistema: "stripe" }, async (c) => {
         const p = (await c.query<{ op: string }>(`update payments set status = 'released', released_at = coalesce(released_at, now()), updated_at = now() where stripe_payment_intent = $1 and status = 'held' returning operation_id::text as op`, [String(o.id)])).rows[0];
         if (p) await c.query(`update operations set pay_status = 'released' where id = $1::bigint`, [p.op]);
       });
@@ -236,7 +237,7 @@ export async function aplicar(ev: Ev) {
         if (a?.kind === "plan") await (await import("@/lib/planes")).trasVerificacionPlan(String(o.id));
         if (a?.kind === "patrocinio") await (await import("@/lib/patrocinio")).trasVerificacionPat(String(o.id));
       }
-      await tx(async (c) => {
+      await txAcceso({ sistema: "stripe" }, async (c) => {
         const p = (await c.query<{ op: string }>(`update payments set status = 'captured', captured_at = coalesce(captured_at, now()), updated_at = now() where stripe_payment_intent = $1 and status = 'held' returning operation_id::text as op`, [String(o.id)])).rows[0];
         if (p) await c.query(`update operations set pay_status = 'captured' where id = $1::bigint`, [p.op]);
       });
@@ -244,7 +245,7 @@ export async function aplicar(ev: Ev) {
     case "charge.refunded": {
       // Una devolución hecha desde Stripe (no desde la app): el libro se pone al día con lo que dice Stripe.
       const pi = String(o.payment_intent ?? ""), dev = Number(o.amount_refunded ?? 0);
-      await tx(async (c) => {
+      await txAcceso({ sistema: "stripe" }, async (c) => {
         const p = (await c.query<{ op: string; st: string }>(
           `update payments set refunded_cents = greatest(refunded_cents, $2), status = case when greatest(refunded_cents, $2) >= amount_cents then 'refunded' else 'partially_refunded' end, updated_at = now()
             where stripe_payment_intent = $1 and status in ('captured', 'partially_refunded') returning operation_id::text as op, status as st`, [pi, dev])).rows[0];
@@ -280,6 +281,8 @@ export async function aplicar(ev: Ev) {
    3 dic (n1) · aplicado = escribió su fila (o, el cierre de una disputa, ya estaba en ese estado: el reintento que vuelve a pedir su aviso). */
 type Estado = { aplicado: boolean; motivo?: string; despues: (() => Promise<void>) | null };
 export async function aplicarEstado(c: PoolClient, ev: Ev): Promise<Estado> {
+  // Seguridad · S-02 · El webhook ya verificado (firma de Stripe) escribe las cuentas de cobro y de pagos (RLS): lo declara el sistema.
+  await ponerAcceso(c, { sistema: "stripe" });
   const o = ev.data.object;
   switch (ev.type) {
     case "account.updated": {
@@ -349,6 +352,7 @@ function avisoDeCierre(ev: Ev, d: { id: string; biz: string | null; op: string |
 /* El aviso de un evento de estado que no se aplica por «superado»: el de la disputa (created / updated) y el de su resultado (closed), con su llave,
    leído de la disputa en el libro. */
 async function avisoDeEstado(c: PoolClient, ev: Ev): Promise<(() => Promise<void>) | null> {
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "stripe" }); // Seguridad · S-02 (0471): lo llama aplicarEstado, que ya declara al sistema
   // n2 · El cierre «superado» (llegó otro evento de la disputa después) también vuelve a pedir el aviso de su resultado, leído del libro.
   // m1 (revisión de Fable de c4a281c) · Y los efectos del cierre de su estado real (idempotentes): si un updated más nuevo la dejó final, quedan aquí.
   if (ev.type === "charge.dispute.closed") {

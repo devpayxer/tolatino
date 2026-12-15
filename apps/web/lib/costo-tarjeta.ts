@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
 import { costoSim, pasarela } from "./pagos/pasarela";
+import { hayAcceso, ponerAcceso, qAcceso } from "@/lib/acceso-db";
 
 /* E1 (LAUNCH 875, §6 #24) · El costo de la tarjeta que To'Latino absorbe cuando devuelve todo (un evento cancelado por el organizador): antes era siempre un
    estimado (2.9 % + 30 ¢ de lo devuelto); ahora es lo que Stripe de verdad se quedó del cobro (balance_transaction.fee, solo «stripe_fee»: Stripe no lo
@@ -20,7 +21,7 @@ export const estimado = costoSim;
 export async function guardarCostos(L: { id: string; costo?: number | null }[]): Promise<number> {
   const v = L.filter((x) => typeof x.costo === "number" && Number.isInteger(x.costo) && x.costo >= 0 && /^pi_[A-Za-z0-9_]{3,200}$/.test(x.id));
   if (!v.length) return 0;
-  return (await db().query(
+  return (await qAcceso({ sistema: "costo-tarjeta" }, 
     `update payments p set stripe_fee_cents = v.fee, stripe_fee_at = now() from unnest($1::text[], $2::int[]) as v(pi, fee)
       where p.stripe_payment_intent = v.pi and p.stripe_fee_cents is null and p.status in ('captured', 'partially_refunded', 'refunded')`,
     [v.map((x) => x.id), v.map((x) => x.costo as number)])).rowCount ?? 0;
@@ -30,19 +31,20 @@ export async function guardarCostos(L: { id: string; costo?: number | null }[]):
    contesta, el costo queda como estimado. */
 export async function leerCostoDeOperacion(op: string): Promise<boolean> {
   try {
-    const p = (await db().query<{ id: string; pi: string }>(
+    const p = (await qAcceso<{ id: string; pi: string }>({ sistema: "costo-tarjeta" }, 
       `select id::text, stripe_payment_intent as pi from payments where operation_id = $1::bigint and kind = 'full' and stripe_fee_cents is null and stripe_payment_intent is not null
           and status in ('captured', 'partially_refunded', 'refunded')`, [op])).rows[0];
     if (!p) return false;
     const r = await pasarela.costoTarjeta(p.pi);
     if (!r.ok || r.centavos === null) return false;
-    return !!(await db().query(`update payments set stripe_fee_cents = $2, stripe_fee_at = now() where id = $1::bigint and stripe_fee_cents is null`, [p.id, r.centavos])).rowCount;
+    return !!(await qAcceso({ sistema: "costo-tarjeta" }, `update payments set stripe_fee_cents = $2, stripe_fee_at = now() where id = $1::bigint and stripe_fee_cents is null`, [p.id, r.centavos])).rowCount;
   } catch { return false; }
 }
 
 /* Lo que To'Latino absorbe de la tarjeta al devolver `devuelto` de la orden `op` (en la transacción de la devolución): lo real del cobro en proporción a lo
    devuelto (todo, si se devuelve todo); sin lo real, el estimado de lo devuelto. real: si salió de Stripe. */
 export async function costoAbsorbido(c: Pick<PoolClient, "query">, op: string, devuelto: number): Promise<{ centavos: number; real: boolean }> {
+  if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "costo-tarjeta" }); // Seguridad · S-02 (0471)
   if (devuelto <= 0) return { centavos: 0, real: false };
   const p = (await c.query<{ fee: number | null; amt: number }>(`select stripe_fee_cents as fee, amount_cents as amt from payments where operation_id = $1::bigint and kind = 'full'`, [op])).rows[0];
   if (p && p.fee !== null && p.amt > 0) return { centavos: Math.round(p.fee * Math.min(1, devuelto / p.amt)), real: true };
