@@ -13,7 +13,7 @@
 // tarjeta_viva, driver_cobro_ahora, driver_indep_requisitos y driver_puede_recibir_indep exigen a la persona (lo suyo), y tarjetas_en_varias_cuentas al
 // equipo o al sistema.
 // Seguridad · S-02 (tanda 2, 0467): la cuenta de cobro del negocio (stripe_accounts), solo el negocio dueño (lee y escribe lo suyo); otra persona nada;
-// el equipo y el sistema todo; negocio_cuenta_cobro responde solo la cuenta y si cobra (0474: «pausada», siempre false).
+// el equipo y el sistema todo; negocio_cuenta_cobro responde solo la cuenta, si cobra y si está en pausa.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync, spawnSync } = require('child_process');
 const R = ENT.RAIZ;
@@ -30,7 +30,7 @@ const J = 'packages/db/rls.json', M1 = 'packages/db/migrations/0391_rls_tablas_d
   CA = 'apps/web/lib/comision-aviso.ts', EL = 'apps/web/lib/evt-liquidacion.ts', PB = 'apps/web/lib/pagos-banco.ts', PE = 'apps/web/lib/pedidos.ts',
   ADI = 'apps/web/lib/admin-dinero.ts', SIM = 'apps/web/app/api/pagos/simulador/alta/route.ts',
   M70 = 'packages/db/migrations/0470_rls_tanda2_mensajes.sql', MJ = 'apps/web/lib/mensajes.ts', SMS = 'apps/web/lib/sms/index.ts',
-  M71 = 'packages/db/migrations/0471_rls_tanda2_pagos.sql', M74 = 'packages/db/migrations/0474_cuenta_cobro_sin_pausa.sql';
+  M71 = 'packages/db/migrations/0471_rls_tanda2_pagos.sql';
 // 14 dic · La migración sembrada es la MÁS NUEVA (un número después de la última), como lo sería una de verdad: con un número fijo viejo (0399), una
 // función que una migración posterior redefine (driver_papeles_falta en 0449) dejaba de ser la «última definición» y el caso ya no medía nada.
 function nuevaMigracion() {
@@ -104,9 +104,8 @@ const casos = [
   [M69, 'using ((select acceso_ve_todo()) or coalesce(business_id = (select acceso_negocio()), false)) with check', 'using ((select acceso_ve_todo()) or business_id = (select acceso_negocio())) with check'],
   [M69, 'with check ((select acceso_ve_todo()) or coalesce(business_id = (select acceso_negocio()), false));', 'with check (true);'],
   [M4, 'alter function event_settlements_antes() security definer set search_path = public, pg_temp;\n', ''],
-  // 0474 · la última definición de negocio_cuenta_cobro (la que mira el guardián) es la de 0474.
-  [M74, 'select a.stripe_account_id, a.charges_enabled, false from stripe_accounts a', 'select a.stripe_account_id, a.charges_enabled, a.payouts_paused from stripe_accounts a'],
-  [M74, 'revoke execute on function negocio_cuenta_cobro(text) from public;\n', ''],
+  [M4, 'select a.stripe_account_id, a.charges_enabled, a.payouts_paused from stripe_accounts a', 'select a.stripe_account_id, a.charges_enabled, a.payouts_paused or a.bank_last4 is null from stripe_accounts a'],
+  [M4, 'revoke execute on function negocio_cuenta_cobro(text) from public;\n', ''],
   [J, '    "stripe_accounts": { "clase": "pago", "politica": "negocio"', '    "zz_stripe_accounts": { "clase": "pago", "politica": "negocio"'],
   [J, '"stripe_accounts": { "clase": "pago", "politica": "negocio"', '"stripe_accounts": { "clase": "pago", "politica": "persona"'],
   [PC, 'qAcceso<{ a: string }>({ negocio: a.negocio.id }, `select stripe_account_id as a from stripe_accounts', 'db().query<{ a: string }>(`select stripe_account_id as a from stripe_accounts'],
@@ -263,8 +262,6 @@ const nuevas = [
   ['create or replace view zz_alreves_cobros as select id, amount_cents from payments;', /la vista zz_alreves_cobros lee una tabla con RLS/],
   ['grant select on payments to tolatino_monitor;', /grant suelto sobre payments/],
   ['grant select (id, amount_cents) on table public.payments, users to tolatino_lectura;', /grant suelto sobre payments/],
-  // Seguridad · S-02 (0474) · la compra vuelve a saber si los pagos del negocio están en pausa.
-  ["create or replace function negocio_cuenta_cobro(p_negocio text) returns table (cuenta text, cobra boolean, pausada boolean) language sql stable security definer set search_path = public, pg_temp as $$ select a.stripe_account_id, a.charges_enabled, a.payouts_paused from stripe_accounts a where a.business_id = p_negocio $$;", /negocio_cuenta_cobro\(\) responde solo/],
   ["create or replace function zz_exige_elsif(p_b text) returns void language plpgsql stable as $$ begin if p_b is null then return; elsif acceso_negocio() != p_b then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
 ];
 let bien = 0, total = 0;

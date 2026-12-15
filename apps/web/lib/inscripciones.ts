@@ -44,7 +44,7 @@ async function contexto(c: Q, negocio: string): Promise<(Ctx & { rubro: RubroIns
   const x = (await c.query<Ctx>(
     `select b.id, b.name, b.city_id as city, ci.timezone as tz, coalesce(st.plan, 'free') as plan, b.modules_on as mods, coalesce(b.modules_off, '{}'::jsonb) as off, b.category_id as cat,
             b.address, b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            (select k.cuenta from negocio_cuenta_cobro(b.id) k where k.cobra) as cuenta,
+            (select k.cuenta from negocio_cuenta_cobro(b.id) k where k.cobra and not k.pausada) as cuenta,
             (now() at time zone ci.timezone)::date::text as hoy,
             coalesce((select array_agg(sc.name->>'es') from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs, s.kind_override as ov,
             coalesce(s.reply_h, ${cfgSql("insc_responder_h")}) as reply, ${cfgSql("fe_responder_h")} as "feReply", coalesce(s.contract_m, 0) as contrato, coalesce(s.cancel_fee_cents, 0) as salir
