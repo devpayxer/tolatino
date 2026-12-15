@@ -37824,6 +37824,52 @@ const guardianes = {
       if (bt[p] === "<") { for (; p < k; p++) { const ch = bt[p]; if (ch === "<") d++; else if (ch === ">" && bt[p - 1] !== "=") { d--; if (!d) { p++; break; } } } if (d) return false; }
       return /^\(\s*(\{[^{}`]*\}|[A-Za-z_]\w*)\s*,\s*$/.test(bt.slice(p, k));
     };
+    // LAUNCH 9w «rlsTablasDelicadas, más fino» (14 dic) · Quién pide se declara en la MISMA función que recibe la transacción con la que se toca la tabla
+    // con RLS: antes bastaba con un ponerAcceso/txAcceso en CUALQUIER parte del bloque, y el callback de noAplica de planes.ts (que recibe su propia `c`
+    // de cobro-fuera) anotaba el pago sin declarar mientras el cierre de al lado sí declaraba. Ahora: la función más interna del bloque que tiene esa
+    // transacción como parámetro llama ponerAcceso(<esa variable>, …) o es el callback directo de txAcceso; si esa función es el bloque mismo, vale si
+    // todos sus llamadores la declaran (deQuienLlama). Si la transacción no es parámetro de nada (const c = await … .connect()), el bloque entero, como antes.
+    const cierraEn = (s, i) => { let d = 0; for (let k = i; k < s.length; k++) { const ch = s[k]; if ("({[".includes(ch)) d++; else if (")}]".includes(ch)) { d--; if (!d) return k; } } return s.length; };
+    const finExpr = (s, i) => { let d = 0; for (let k = i; k < s.length; k++) { const ch = s[k]; if ("({[".includes(ch)) d++; else if (")}]".includes(ch)) { if (!d) return k; d--; } else if (!d && (ch === "," || ch === ";")) return k; } return s.length; };
+    const partir = (x) => { const ps = []; let d = 0, ini = 0; for (let k = 0; k < x.length; k++) { const ch = x[k]; if ("(<{[".includes(ch)) d++; else if (")>}]".includes(ch) && !(ch === ">" && x[k - 1] === "=")) d--; else if (ch === "," && !d) { ps.push(x.slice(ini, k)); ini = k + 1; } } ps.push(x.slice(ini)); return ps; };
+    const nombreDe = (x) => /^\s*(?:\.\.\.)?([A-Za-z_$][\w$]*)/.exec(x)?.[1];
+    // Tras «)», el tipo de lo que devuelve («: Promise<{ … }>», «: { a: T } | null»): hasta «=>» o hasta la «{» del cuerpo (la que no sigue a «:», «|»…).
+    const trasTipo = (s, i) => {
+      let k = i; while (/\s/.test(s[k] ?? "")) k++;
+      if (s[k] !== ":") return k;
+      let d = 0, prev = ":";
+      for (k++; k < s.length; k++) {
+        const ch = s[k]; if (/\s/.test(ch)) continue;
+        if (!d && (s.startsWith("=>", k) || ch === ";" || (ch === "{" && !":|&,<(".includes(prev)))) return k;
+        if ("({[<".includes(ch)) d++; else if (")}]".includes(ch) || (ch === ">" && s[k - 1] !== "=")) { if (!d) return k; d--; }
+        prev = ch;
+      }
+      return k;
+    };
+    const funciones = (s) => {
+      const out = [];
+      for (const m of s.matchAll(/\(/g)) {
+        const a = m.index, z = cierraEn(s, a); if (z >= s.length) continue;
+        let k = trasTipo(s, z + 1), cu = -1;
+        if (s.startsWith("=>", k)) { cu = k + 2; while (/\s/.test(s[cu] ?? "")) cu++; }
+        else if (s[k] === "{" && /\bfunction\s*\*?\s*[\w$]*\s*(?:<[^()]*>)?\s*$/.test(s.slice(Math.max(0, a - 100), a))) cu = k;
+        if (cu < 0) continue;
+        out.push({ a, fin: s[cu] === "{" ? cierraEn(s, cu) : finExpr(s, cu), ps: partir(s.slice(a + 1, z)).map(nombreDe).filter(Boolean) });
+      }
+      for (const m of s.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*=>\s*/g)) { const cu = m.index + m[0].length; out.push({ a: m.index, fin: s[cu] === "{" ? cierraEn(s, cu) : finExpr(s, cu), ps: [m[1]] }); }
+      return out;
+    };
+    // "si" (declara), "llama" (la recibe el bloque mismo: deciden sus llamadores) o "no".
+    const declaraEn = (s, pos, v) => {
+      let F = null; for (const x of funciones(s)) if (x.ps.includes(v) && x.a < pos && pos <= x.fin && (!F || x.a > F.a)) F = x;
+      if (!F) return ACC.test(s) ? "si" : "llama";
+      if (new RegExp(`\\bponerAcceso\\(\\s*${v}\\b`).test(s.slice(F.a, F.fin + 1))) return "si";
+      // El callback directo de txAcceso: el segundo argumento de la última llamada a txAcceso antes de la función.
+      const ti = s.lastIndexOf("txAcceso", F.a), tp = ti < 0 ? -1 : s.indexOf("(", ti);
+      if (ti >= 0 && F.a - ti < 800 && /^txAcceso\s*(?:<[^()]*>)?\($/.test(s.slice(ti, tp + 1))) { const ar = partir(s.slice(tp + 1, F.a)); if (ar.length === 2 && /^\s*(?:async\s*)?(?:function\s*[\w$]*\s*)?$/.test(ar[1])) return "si"; }
+      return F.a === s.indexOf("(") ? "llama" : "no";
+    };
+    const varDeQuery = (antes) => /(?<![\w$.)\]])([A-Za-z_$][\w$]*)\s*\.\s*query\s*(?:<[^()]*>)?\(\s*$/.exec(antes)?.[1];
     const llegaDe = (f2, f0, n) => {
       if (f2 === f0) return true;
       const t2 = sinComent(f2);
@@ -37853,9 +37899,12 @@ const guardianes = {
                 usos++;
                 // Seguridad · S-02 (0470) · por db() suelto nunca, aunque el bloque declare quién pide en otra consulta (la ruta de la foto de un mensaje).
                 if (/\bdb\(\)\s*\.query\s*(<[^()]*>)?\(\s*$/.test(b2.t.slice(Math.max(0, u.index - 200), u.index))) { falla(G, f2, t2.slice(0, b2.k + u.index).split("\n").length, `${b2.n} usa ${b.n} (SQL de una tabla con RLS) por db() suelto: sin declarar quién pide devuelve CERO filas`); continue; }
-                if (/\bqAcceso\s*(<[^()]*>)?\(\s*\{[^{}]*\}\s*,\s*$/.test(b2.t.slice(Math.max(0, u.index - 200), u.index)) || ACC.test(b2.t)) continue;
+                if (/\bqAcceso\s*(<[^()]*>)?\(\s*\{[^{}]*\}\s*,\s*$/.test(b2.t.slice(Math.max(0, u.index - 200), u.index))) continue;
+                // LAUNCH 9w · con la transacción a la vista, la declaración va en la función que la recibe (declaraEn).
+                const v2 = varDeQuery(b2.t.slice(Math.max(0, u.index - 200), u.index)), r2 = v2 ? declaraEn(b2.t, u.index, v2) : ACC.test(b2.t) ? "si" : "llama";
+                if (r2 === "si") continue;
                 // Seguridad · S-02 · Una función que recibe la transacción de quien llama: vale si TODOS sus llamadores declaran (se miran abajo, como en (6)).
-                if (recibeC(b2.t)) { deQuienLlama.set(`${f2}|${b2.n}`, f2); continue; }
+                if (r2 === "llama" && recibeC(b2.t)) { deQuienLlama.set(`${f2}|${b2.n}`, f2); continue; }
                 falla(G, f2, t2.slice(0, b2.k + u.index).split("\n").length, `${b2.n} usa ${b.n} (SQL de una tabla con RLS) sin declarar quién pide (qAcceso, txAcceso o ponerAcceso en su transacción)`);
               }
             }
@@ -37878,9 +37927,12 @@ const guardianes = {
           if (!tablaSql.test(m[0])) continue;
           const linea = t.slice(0, b.k + m.index).split("\n").length, antes = b.t.slice(Math.max(0, m.index - 400), m.index);
           if (/\bdb\(\)\s*\.query\s*(<[^()]*>)?\(\s*$/.test(antes)) { falla(G, f, linea, `consulta a una tabla con RLS por db() suelto: sin declarar quién pide devuelve CERO filas (qAcceso, o en una transacción con ponerAcceso; lib/acceso-db.ts)`); continue; }
-          if (/\bqAcceso\s*(<[^()]*>)?\(\s*[^`]*,\s*$/.test(antes) || ACC.test(b.t) || segundoDeQAcceso(b.t, m.index)) continue;
-          if (recibeC(b.t)) { deQuienLlama.set(`${f}|${b.n}`, f); continue; }
-          falla(G, f, linea, `consulta a una tabla con RLS sin declarar quién pide en ${b.n} (qAcceso, txAcceso o ponerAcceso en su transacción)`);
+          if (/\bqAcceso\s*(<[^()]*>)?\(\s*[^`]*,\s*$/.test(antes) || segundoDeQAcceso(b.t, m.index)) continue;
+          // LAUNCH 9w · con la transacción a la vista («c.query(`…`)»), la declaración va en la función que la recibe (declaraEn).
+          const v = varDeQuery(antes), r = v ? declaraEn(b.t, m.index, v) : ACC.test(b.t) ? "si" : "llama";
+          if (r === "si") continue;
+          if (r === "llama" && recibeC(b.t)) { deQuienLlama.set(`${f}|${b.n}`, f); continue; }
+          falla(G, f, linea, v && r === "no" && ACC.test(b.t) ? `consulta a una tabla con RLS en ${b.n} con «${v}» sin declarar quién pide en la función que recibe esa transacción (ponerAcceso(${v}, …) ahí mismo, o su callback de txAcceso; uno en otra parte del bloque no cuenta)` : `consulta a una tabla con RLS sin declarar quién pide en ${b.n} (qAcceso, txAcceso o ponerAcceso en su transacción)`);
         }
       }
     }
@@ -37916,8 +37968,10 @@ const guardianes = {
               if (cerrada && !conRls.length) continue;
               const antes = b.t.slice(Math.max(0, m.index - 400), m.index), linea = t.slice(0, b.k + m.index).split("\n").length;
               if (/\bdb\(\)\s*\.query\s*(<[^()]*>)?\(\s*$/.test(antes)) { falla(G, f, linea, `«${x[1]} \${${ex}}» ${conRls.length ? `puede ser ${conRls.join(", ")} (tabla con RLS)` : "no se resuelve a una lista cerrada de tablas sin RLS"} y va por db() suelto: sin declarar quién pide devuelve CERO filas (Seguridad · S-02)`); continue; }
-              if (/\bqAcceso\s*(<[^()]*>)?\(\s*[^`]*,\s*$/.test(antes) || ACC.test(b.t)) continue;
-              if (/\(\s*c\s*:\s*(PoolClient|Q|Cliente)\b/.test(b.t.slice(0, 400))) { deQuienLlama.set(`${f}|${b.n}`, f); continue; }
+              if (/\bqAcceso\s*(<[^()]*>)?\(\s*[^`]*,\s*$/.test(antes)) continue;
+              const v = varDeQuery(antes), r = v ? declaraEn(b.t, m.index, v) : ACC.test(b.t) ? "si" : "llama"; // LAUNCH 9w
+              if (r === "si") continue;
+              if (r === "llama" && /\(\s*c\s*:\s*(PoolClient|Q|Cliente)\b/.test(b.t.slice(0, 400))) { deQuienLlama.set(`${f}|${b.n}`, f); continue; }
               falla(G, f, linea, `«${x[1]} \${${ex}}» ${conRls.length ? `puede ser ${conRls.join(", ")} (tabla con RLS)` : "no se resuelve a una lista cerrada de tablas sin RLS"} y no declara quién pide en ${b.n} (qAcceso, txAcceso o ponerAcceso en su transacción; Seguridad · S-02)`);
             }
           }
@@ -37927,13 +37981,26 @@ const guardianes = {
     for (const [k0, f0] of deQuienLlama) {
       const n = k0.slice(f0.length + 1);
       let usos = 0;
+      // LAUNCH 9w · qué argumento lleva la transacción (el parámetro «c» de la función que la recibe).
+      const bt0 = bloques(sinComent(f0)).find((x) => x.n === n)?.t ?? "", p0 = bt0.indexOf("(");
+      const ic = p0 < 0 ? -1 : partir(bt0.slice(p0 + 1, cierraEn(bt0, p0))).findIndex((x) => /^\s*c\s*:/.test(x));
       for (const f of COD) {
         const t = sinComent(f); if (!new RegExp(`\\b${n}\\(`).test(t) || !llegaDe(f, f0, n)) continue;
         for (const b of bloques(t)) {
           if (b.n === n && f === f0) continue;
           if (!new RegExp(`\\b${n}\\(`).test(b.t)) continue;
           usos++;
-          if (!ACC.test(b.t) && !deQuienLlama.has(`${f}|${b.n}`)) falla(G, f, t.slice(0, b.k).split("\n").length, `${b.n} llama ${n}() (toca una tabla con RLS con la transacción de quien llama) sin declarar quién pide (ponerAcceso en esa transacción)`);
+          // LAUNCH 9w · cada llamada: la declaración va en la función que recibe la transacción que se pasa (declaraEn), no en otra parte del bloque.
+          const hay = deQuienLlama.has(`${f}|${b.n}`);
+          for (const u of b.t.matchAll(new RegExp(`\\b${n}\\(`, "g"))) {
+            const ab = u.index + u[0].length - 1, arg = ic < 0 ? "" : partir(b.t.slice(ab + 1, cierraEn(b.t, ab)))[ic] ?? "";
+            const v = /^\s*([A-Za-z_$][\w$]*)\s*(?:as\s[^,]*)?$/.exec(arg)?.[1], r = v ? declaraEn(b.t, u.index, v) : ACC.test(b.t) ? "si" : "llama";
+            if (r === "si" || (r === "llama" && hay)) continue;
+            const linea = t.slice(0, b.k + u.index).split("\n").length;
+            if (v && r === "no" && ACC.test(b.t)) falla(G, f, linea, `${b.n} llama ${n}(${v}, …) (toca una tabla con RLS con la transacción de quien llama) desde una función que recibe «${v}» sin declarar quién pide en ella (ponerAcceso(${v}, …) ahí mismo; uno en otra parte del bloque no cuenta)`);
+            else falla(G, f, linea, `${b.n} llama ${n}() (toca una tabla con RLS con la transacción de quien llama) sin declarar quién pide (ponerAcceso en esa transacción)`);
+            break;
+          }
         }
       }
       if (!usos) avisos.push(`[${G}] ${f0} — ${n}() toca una tabla con RLS con la transacción de quien llama y nadie la llama`);
@@ -37946,7 +38013,18 @@ const guardianes = {
       const t = sinComent(f);
       for (const m of t.matchAll(/\banotarDevolucionPago\(c\b/g)) {
         const i = t.lastIndexOf("tx(async (c", m.index), j = t.lastIndexOf("\n}", m.index);
-        if (!(i > j && /\bponerAcceso\(c\b/.test(t.slice(i, m.index)))) falla(G, f, t.slice(0, m.index).split("\n").length, "anotarDevolucionPago(c, …) en una transacción que no declaró antes quién pide (ponerAcceso(c, …) al abrirla)");
+        if (!(i > j && /\bponerAcceso\(c\b/.test(t.slice(i, m.index)))) { falla(G, f, t.slice(0, m.index).split("\n").length, "anotarDevolucionPago(c, …) en una transacción que no declaró antes quién pide (ponerAcceso(c, …) al abrirla)"); continue; }
+        // Revisión de cobros (B2-1) · Quién pide no es cualquier identificador: el sistema con su etiqueta literal, o un id que sale de la sesión (const x =
+        // await staff()/quien()/yo()/requerir()/entrar()/accesoPanel()/conCuenta() en la misma función) o de la declaración de la función (su parámetro,
+        // que ya viene de la sesión de quien la llama). Un id leído de una fila (el dueño del cobro, el negocio de la operación) no vale: la base dejaría
+        // a cualquiera devolver el cobro de esa persona o ese negocio. Antes bastaba con «ponerAcceso(c» delante.
+        const dq = [...t.slice(i, m.index).matchAll(/\bponerAcceso\(c(?:\s+as\s+\w+)?\s*,\s*\{\s*(usuario|negocio|equipo|sistema)\s*:\s*([^{}]*?)\s*\}\s*\)/g)].pop();
+        const fi = [...t.slice(0, m.index).matchAll(/^(?:export )?(?:async )?function\s+\w+\s*(?:<[^()]*>)?\(/gm)].pop(), fa = fi ? fi.index + fi[0].length - 1 : -1;
+        const params = fa < 0 ? [] : partir(t.slice(fa + 1, cierraEn(t, fa))).map(nombreDe).filter(Boolean), cuerpoF = fa < 0 ? "" : t.slice(fa, m.index);
+        const raiz = dq ? /^([A-Za-z_$][\w$]*)/.exec(dq[2])?.[1] : null;
+        const deSesion = (x) => new RegExp(`\\bconst\\s+${x}\\s*=\\s*await\\s+(?:staff|quien|yo|requerir|entrar|accesoPanel|conCuenta|sesion)\\(`).test(cuerpoF);
+        const bien = dq && (dq[1] === "sistema" ? /^"[a-z0-9][a-z0-9_.-]{0,59}"$/.test(dq[2]) : !!raiz && /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?$/.test(dq[2]) && (params.includes(raiz) || deSesion(raiz)));
+        if (!bien) falla(G, f, t.slice(0, m.index).split("\n").length, `anotarDevolucionPago(c, …): quién pide (${dq ? `{ ${dq[1]}: ${dq[2]} }` : "sin forma { usuario|negocio|equipo|sistema: … }"}) sale de la sesión o de la declaración de la función (su parámetro), o es el sistema con su etiqueta; un id leído de otra parte no vale (revisión de cobros, B2-1)`);
       }
     }
     // (6c) El barrido de Analítica resume como el sistema: metricas_resumir exige acceso_exigir_ve_todo (0471); sin declarar, los derivados se quedan viejos.

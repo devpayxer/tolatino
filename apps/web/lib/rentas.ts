@@ -964,6 +964,9 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     // de la renta (el mismo de cobro-fuera › anotarCobro, que lee la tarjeta de la renta bajo él): una intención nueva y el cambio no se cruzan, y el orden
     // (renta, candado) es el mismo de «La devolvió» (sin bloqueo mutuo).
     const antes = await tx(async (c): Promise<boolean | null | "banco" | "camino"> => {
+      // LAUNCH 9w («rlsTablasDelicadas, más fino») · «¿hay un cobro en camino?» lee payments (RLS) por la renovación del depósito: sin declarar, la base
+      // no veía el cobro y esa parte decía «no» aunque la renovación estuviera en camino. La persona, lo suyo (como su cancelación de arriba).
+      if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId });
       const r = (await c.query<{ cf: boolean }>(`select card_failed as cf from rentals where id = $1::bigint and status in ('held', 'out') for update`, [x.rid])).rows[0];
       if (!r) return null;
       await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:renta:' || $1))`, [x.rid]);

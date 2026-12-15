@@ -301,6 +301,27 @@ for (const [que, cambios, esperado] of interp) {
   const si = esperado ? deAv.some((l) => esperado.test(l)) : deAv.length === 0;
   console.log(`  ${si ? '✓' : '✗'} ${G} (6b): ${que}${si ? '' : ' → ' + (deAv.join(' | ') || r.out || '(el guardián no dijo nada de avisos.ts)').trim().slice(0, 300)}`); if (si) bien++;
 }
+// LAUNCH 9w («rlsTablasDelicadas, más fino») · La declaración cuenta solo en la función que recibe la transacción con la que se toca la tabla con RLS:
+// (a) el callback de noAplica de planes.ts, que recibe su propia `c`, vuelve a anotar el pago sin declarar (pagoDelPlan sin su ponerAcceso) y cae
+// aunque el cierre de al lado sí declare; (b) la transacción de «cambiar la tarjeta» de una renta, sin la suya, cae aunque el bloque declare en otra.
+// Revisión de cobros (B2-1) · (c) quién pide antes de anotarDevolucionPago no es cualquier id: uno leído de una fila (no de la sesión ni del parámetro) cae.
+const finos = [
+  ['el callback de noAplica de planes sin declarar cae', 'apps/web/lib/planes.ts', '  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" });\n  const seq', '  const seq',
+    /planes\.ts:\d+ — terminarCobroPlan llama pagoDelPlan\(c, …\) .*desde una función que recibe «c» sin declarar quién pide en ella/],
+  ['la transacción de la tarjeta de una renta sin declarar cae', 'apps/web/lib/rentas.ts', '      if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId });\n      const r = (await c.query<{ cf: boolean }>(', '      const r = (await c.query<{ cf: boolean }>(',
+    /rentas\.ts:\d+ — consulta a una tabla con RLS en rentaCliente con «c» sin declarar quién pide en la función que recibe esa transacción/],
+  ['quién pide leído de una fila antes de anotarDevolucionPago cae', 'apps/web/app/admin/acciones-colas.ts', '"manual" | null }> => {\n    await ponerAcceso(c, { equipo: s.id });', '"manual" | null }> => {\n    await ponerAcceso(c, { usuario: fila.uid });',
+    /acciones-colas\.ts:\d+ — anotarDevolucionPago\(c, …\): quién pide \(\{ usuario: fila\.uid \}\) sale de la sesión/],
+];
+for (const [que, f, a, b, esperado] of finos) {
+  total++;
+  const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8');
+  if (orig.split(a).length !== 2) { console.log(`  ✗ ${G} (fino): no encontré una sola vez el texto a cambiar en ${f}: ${a.trim().slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  let r; try { r = guardian(); } finally { fs.writeFileSync(ruta, orig); }
+  const si = r.falla && r.lineas.some((l) => esperado.test(l));
+  console.log(`  ${si ? '✓' : '✗'} ${G} (fino): ${que}${si ? '' : ' → ' + (r.lineas.join(' | ') || r.out || '(el guardián no falló)').trim().slice(0, 300)}`); if (si) bien++;
+}
 for (const [sql, esperado] of nuevas) {
   total++;
   const ruta = path.join(R, NUEVA);
