@@ -4,6 +4,7 @@ import type { PoolClient } from "pg";
 import { cfgSql, valores } from "./config";
 import { normalizarTelefono } from "./cuenta";
 import { db, tx, type AlGuardar } from "./db";
+import { ponerAcceso, qAcceso } from "./acceso-db";
 import { YA_CANCELADO, bi, cuandoBi, dinero, type Bi } from "./evt-comun";
 import { pasarela } from "./pagos/pasarela";
 import { pasesPronto } from "./pases/pronto";
@@ -273,12 +274,15 @@ export type PrevioCancelar = {
   abierto: boolean; hasta: string; horas: number; transferirHasta: string; total: number;
   boletos: { code: string; tipo: string; mesa: boolean; precio: number; cargo: number; devuelve: number }[]; extras: { monto: number; cargo: number; devuelve: number } | null;
 };
+/* Hasta cuándo se cancela y se transfiere (texto fijo de la consulta de previoCancelar). */
+const HASTA_CANCELAR = ISO(`d.starts_at - make_interval(hours => ${cfgSql("bol_cancelar_h")})`);
+const HASTA_TRANSFERIR = ISO(`d.starts_at - make_interval(hours => ${cfgSql("bol_transferir_h")})`);
 export async function previoCancelar(userId: string, numero: string, es: boolean): Promise<PrevioCancelar | null> {
   if (!NUM_B.test(String(numero))) return null;
   const c = db();
-  const o = (await c.query<{ id: string; fee: number; abierto: boolean; hasta: string; th: string; pago: string | null }>(
+  const o = (await qAcceso<{ id: string; fee: number; abierto: boolean; hasta: string; th: string; pago: string | null }>({ usuario: userId }, 
     `select o.id::text, coalesce(p.fee_cents, 0) as fee, (${EN_PIE}) and d.starts_at - make_interval(hours => ${cfgSql("bol_cancelar_h")}) > now() as abierto,
-            ${ISO(`d.starts_at - make_interval(hours => ${cfgSql("bol_cancelar_h")})`)} as hasta, ${ISO(`d.starts_at - make_interval(hours => ${cfgSql("bol_transferir_h")})`)} as th, p.status as pago
+            ${HASTA_CANCELAR} as hasta, ${HASTA_TRANSFERIR} as th, p.status as pago
        from operations o join event_dates d on d.id = (o.details->>'event_date_id')::bigint join events e on e.id = d.event_id
        left join payments p on p.operation_id = o.id and p.kind = 'full'
       where o.number = $1 and o.kind = 'tickets' and o.user_id = $2 and o.pay_mode = 'app' and o.status = 'confirmed'`, [numero, userId])).rows[0];
@@ -330,7 +334,7 @@ async function anotarDevolucion(c: Q, x: { op: string; pid: string; city: string
    Stripe ya no recuerda la llave: no se pregunta más (podría devolver dos veces); el barrido alerta al equipo de dinero. */
 export async function ejecutarDevolucion(refundId: string): Promise<boolean> {
   const { HORAS_LLAVE_STRIPE, llaveDe } = await import("./cobros");
-  const r = (await db().query<{ id: string; amt: number; idem: string; kn: number; st: string; pi: string; pg: boolean; mano: boolean; vieja: boolean }>(
+  const r = (await qAcceso<{ id: string; amt: number; idem: string; kn: number; st: string; pi: string; pg: boolean; mano: boolean; vieja: boolean }>({ sistema: "devolucion-boletos" }, 
     `select r.id::text, r.amount_cents as amt, r.idem_key as idem, r.key_n as kn, r.status as st, p.stripe_payment_intent as pi, p.transfer_group is not null as pg,
             r.manual_at is not null as mano, coalesce(r.key_from, r.created_at) <= now() - make_interval(hours => $2::int) as vieja
        from refunds r join payments p on p.id = r.payment_id where r.id = $1::bigint`, [refundId, HORAS_LLAVE_STRIPE])).rows[0];
@@ -378,6 +382,8 @@ export function dineroDevolucion(e: EstadoDev, monto: number): Bi {
 export async function cerrarDevolucionBoletos(refundId: string, stripeId: string | null, porConsulta = false): Promise<boolean> {
   const { devueltoDelLibro } = await import("./cobros");
   await tx(async (c) => {
+    // Seguridad · S-02 · La devolución ya decidida la cierra el sistema (webhook, consulta a Stripe o el envío): el cobro tiene RLS.
+    await ponerAcceso(c, { sistema: "devolucion-boletos" });
     // (Revisión de Fable de c6b39c6, b) El cobro PRIMERO, como fallarDevolucionBoletos y refunds_al_banco: sin él, la devolución y después el cobro
     // (devueltoDelLibro) contra el cobro y después la devolución. Guardián martesMiraFallidas.
     await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.id = $1::bigint) for update`, [refundId]);
@@ -399,6 +405,7 @@ export async function cerrarDevolucionBoletos(refundId: string, stripeId: string
 export async function fallarDevolucionBoletos(refundId: string, codigo: string): Promise<boolean> {
   const nunca = codigo !== "consulta_fallido";
   const h = await tx(async (c) => {
+    await ponerAcceso(c, { sistema: "devolucion-boletos" });
     // (Revisión de Fable de c6b39c6, b) El cobro PRIMERO: al pasar a 'failed', la base (refunds_fallida_al_banco, 0266) pide el cobro; el cierre de una
     // disputa lo toma antes que las devoluciones. Guardián martesMiraFallidas.
     await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.id = $1::bigint) for update`, [refundId]);
@@ -498,6 +505,7 @@ export async function cancelarBoletos(userId: string, numero: string, codesRaw: 
   let hecho: { rf: string; fid: string; title: Bi; n: number; total: number; biz: string; num: string } | null = null;
   try {
     hecho = await tx(async (c) => {
+      await ponerAcceso(c, { usuario: userId });
       const o = (await c.query<{ id: string; city: string; fid: string; biz: string; title: Bi; abierto: boolean; pid: string | null; pst: string | null; fee: number }>(
         `select o.id::text, o.city_id as city, o.details->>'event_date_id' as fid, o.business_id as biz, e.title,
                 (${EN_PIE}) and d.starts_at - make_interval(hours => ${cfgSql("bol_cancelar_h")}) > now() as abierto, p.id::text as pid, p.status as pst, coalesce(p.fee_cents, 0) as fee
@@ -549,6 +557,7 @@ export async function devolverDesdePanel(negocio: string, actorId: string, numer
   let hecho: { rf: string; fid: string; title: Bi; n: number; total: number; uid: string; org: string; holders: string[] } | null = null;
   try {
     hecho = await tx(async (c) => {
+      await ponerAcceso(c, { negocio });
       const o = (await c.query<{ id: string; city: string; fid: string; uid: string; title: Bi; org: string; pid: string | null; pst: string | null; fee: number }>(
         `select o.id::text, o.city_id as city, o.details->>'event_date_id' as fid, o.user_id::text as uid, e.title, b.name as org, p.id::text as pid, p.status as pst, coalesce(p.fee_cents, 0) as fee
            from operations o join event_dates d on d.id = (o.details->>'event_date_id')::bigint join events e on e.id = d.event_id join businesses b on b.id = o.business_id
@@ -687,7 +696,7 @@ export async function despuesPanel(negocio: string, eventoId: string): Promise<D
               ${ISO("o.sent_at")} as at
          from operations o join tickets t on t.operation_id = o.id where o.kind = 'tickets' and o.pay_mode = 'none' and o.business_id = $2 and (o.details->>'event_id')::bigint = $1::bigint
         group by o.id order by o.id desc limit 60`, [eventoId, negocio]),
-    db().query<{ num: string; quien: string; monto: number; boletos: number; por: "buyer" | "business"; estado: string; at: string }>(
+    qAcceso<{ num: string; quien: string; monto: number; boletos: number; por: "buyer" | "business"; estado: string; at: string }>({ negocio }, 
       `select /* pantalla */ o.number as num, ${QUIEN("u")} as quien, r.amount_cents as monto, (select count(*)::int from ticket_refund_lines l where l.refund_id = r.id and l.ticket_id is not null) as boletos,
               r.initiated_by as por, r.status as estado, ${ISO("r.created_at")} as at
          from refunds r join payments p on p.id = r.payment_id join operations o on o.id = p.operation_id join users u on u.id = o.user_id

@@ -7,6 +7,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ;
 const M = 'packages/db/migrations/0137_analitica.sql', AN = 'apps/web/lib/admin-analitica.ts', DA = 'apps/web/lib/db-analisis.ts', DE = 'apps/web/lib/analitica-derivados.ts',
   BA = 'apps/web/lib/barrido.ts', RP = 'apps/web/lib/reportes.ts', RD = 'apps/web/lib/reporte-diario.ts', PG = 'apps/web/app/admin/analitica/page.tsx', CO = 'infra/pruebas/docker-compose.yml';
+const M71 = 'packages/db/migrations/0471_rls_tanda2_pagos.sql';
 const MARCA = 'tl.' + 'metricas_barrido', ESCRIBE = (t) => 'insert ' + 'into ' + t;
 const casos = [
   // analiticaSinPersonas: Dinero devuelve un teléfono, una búsqueda de una sola persona sale, el correo consulta la base, el reporte diario lee personas,
@@ -20,6 +21,10 @@ const casos = [
   ['derivadoNoEditable', M, "array['metricas_dinero_dia', 'metricas_pro_dia', 'metricas_retencion', 'evt_analitica_dia_cache',", "array['metricas_dinero_dia', 'metricas_pro_dia', 'evt_analitica_dia_cache',"],
   ['derivadoNoEditable', M, "if coalesce(current_setting('" + MARCA + "', true), '') <> 'on' then", 'if false then'],
   ['derivadoNoEditable', M, "  perform set_config('" + MARCA + "', 'off', true);\n", ''],
+  // Seguridad · S-02 (0471) · la metricas_resumir vigente (0471) es la de 0137 con solo la exigencia de quién pide: ni sin apagar la marca, ni una
+  // escritura más dentro de su cuerpo (que la búsqueda de escrituras no mira).
+  ['derivadoNoEditable', M71, "  perform set_config('" + MARCA + "', 'off', true);\n", ''],
+  ['derivadoNoEditable', M71, "  perform acceso_exigir_ve_todo('metricas_resumir');\n", "  perform acceso_exigir_ve_todo('metricas_resumir');\n  " + 'delete ' + 'from metricas_retencion where false;\n'],
   ['derivadoNoEditable', BA, '["metricas", async () => (await import("./analitica-derivados")).barrerAnalitica()],', ''],
   ['derivadoNoEditable', DE, 'select metricas_al_dia() as n', 'select 0 as n'],
   ['derivadoNoEditable', AN, 'from compa_analitica_dia_cache a where a.dia >= ${DESDE} and ${scope("a.city_id")} group by a.uso', 'from compa_analitica_dia a where a.dia >= ${DESDE} and ${scope("a.city_id")} group by a.uso'],
