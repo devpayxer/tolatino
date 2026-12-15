@@ -1,71 +1,89 @@
 /* 15 dic · Íconos de las cuatro secciones (Inicio, Negocios, Comunidad, Eventos) para las pestañas del encabezado en escritorio. Decisión del
-   fundador: Creattie, estilo V (licencia de su plan Pro+, sin crédito), con UNA sola paleta de To'Latino para los cuatro (no un color por
-   sección): brand, action y action-hover en los volúmenes, lavanda (ds-eeebff) en lo claro, signal de acento y ink. Origen: Creattie 189146
-   (Home), 190724 (Phone with Store Awning), 190886 (Two Users), 190966 (Museum Ticket); se quitaron trazos de medio píxel que no se ven. */
+   fundador: Creattie, estilo W (dibujo en línea de tinta, licencia de su plan Pro+, sin crédito), con UNA sola paleta de To'Latino para los
+   cuatro: tinta y blanco, brand de acento y signal de segundo acento. Los trazos van 4 veces más gruesos que el original (a 30 px el de 1.3 no
+   se ve). Origen: Creattie 187066 (House), 187081 (Store, sin el letrero «STORE» en inglés), 187266 (Chat Bubbles), 187856 (Balloon Bunch). */
 import type { CSSProperties } from "react";
 
 export type SeccionIcono = "home" | "neg" | "com" | "evt";
 
 export function IconoSeccion({ id, size = 30, style }: { id: SeccionIcono; size?: number; style?: CSSProperties }) {
   return (
-    <svg viewBox="0 0 192 192" width={size} height={size} aria-hidden="true" focusable="false" style={{ flex: "none", ...style }}>
+    <svg viewBox="0 0 192 192" width={size} height={size} aria-hidden="true" focusable="false" style={{ flex: "none", overflow: "visible", ...style }}>
       {id === "home" && <>
-        <polygon fill="var(--tl-brand)" points="171.99 90.78 149.47 90.78 149.47 164.78 113.29 164.78 113.29 132.58 78.68 132.58 78.68 164.78 42.52 164.78 42.52 90.78 20.01 90.78 95.98 27.22 171.99 90.78" />
+        <path fill="var(--tl-ink)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M165.87,91.18c.84,9.07-.44,20.19,0,26.78.43,6.59.79,20.34-2.89,20.46-3.68.13-64.25.48-65.25.5s-8.6-64.4-8.6-64.4l23.99-10.79L165.87,91.18Z" />
+        <path fill="var(--tl-ink)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={2.55} d="M106.32,95.47c-.14.2,0,.47.24.47,4.53.03,34.73.2,40.29,0,6.01-.22,16.48.22,18.24,0,1.3-.16,4.1-1.7,5.48-2.51.26-.14.17-.53-.13-.55l-58.61-5.1c-.1-.01-.21.04-.27.13L106.32,95.47Z" />
+        <path fill="var(--tl-ink)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M66.73,52.7c7.27.64,27.65.79,30.91,1.07,5.5.48,32.35.83,35.61.7,3.25-.12,12.58,11.27,20.36,19.55,5.6,5.96,15.51,18.12,17.76,18.94s-60.46,0-60.46,0C110.91,92.96,67.88,66.1,66.73,52.7Z" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M32.04,88.48c-.1,16.54-.75,32.99-1.09,49.51,0,.44,2.16.49,2.4.53,9.89,1.43,20.58.49,30.55.42,10.83-.09,21.83.32,32.58-.22.71-.03,1.49-.1,2-.6.53-.54.56-1.37.57-2.13.02-7.71.52-15.35.57-23.09.05-8.05.02-16.11-.31-24.16-11.04-10.8-33.57-32.68-33.57-32.68L32.04,88.48Z" />
+        <path fill="var(--tl-brand)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M110.91,92.96c-1.42,1.14-3.5,1.84-4.91,2.98-14.34-10.5-27.78-21.93-39.27-35.59-13.29,13.24-27.2,24.68-42.24,36-1.76-.36-3.29-1.66-3.92-3.36,16.56-11.13,32.26-26.15,46.16-40.3C78.79,67.8,94.83,82.16,110.91,92.96Z" />
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={2.55} d="M53.57,89.9q.02,6.6.04,13.19c0,1,.07,2.14.83,2.79.63.54,1.54.57,2.37.56q9.62-.03,19.25-.05c1.27,0,.93-1.47.87-2.74q-.36-7.05-.72-14.1C69.27,88.32,60.58,89.14,53.57,89.9Z" />
+        <path fill="none" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={2.55} d="M64.97,88.99c.13,4.34,0,11.4.16,17.57" />
+        <path fill="none" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={2.55} d="M54.12,97.77h22.51" />
+        <path fill="none" stroke="var(--tl-white)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M171.37,92.96c2.25.82-60.46,0-60.46,0" />
       </>}
       {id === "neg" && <>
-        <path fill="var(--tl-ink)" d="M140.23,171.96H51.77c-6.24,0-11.3-5.06-11.3-11.31V31.35c0-6.25,5.06-11.31,11.3-11.31h88.46c6.24,0,11.3,5.060,11.3,11.31v129.3C151.53,166.9,146.47,171.96,140.23,171.96Z" />
-        <path fill="var(--tl-brand)" d="M139.18,166.65H52.82c-4.05,0-7.33-3.28-7.33-7.33V32.68c0-4.05,3.28-7.33,7.33-7.33h86.36c4.05,0,7.33,3.28,7.33,7.33v126.64C146.51,163.37,143.23,166.65,139.18,166.65Z" />
-        <rect fill="var(--tl-ds-eeebff)" x="115.02" y="82.74" width="31.49" height="39.03" />
-        <rect fill="var(--tl-ds-eeebff)" x="45.49" y="82.74" width="31.4" height="39.03" />
-        <rect fill="var(--tl-ds-eeebff)" x="80.22" y="82.74" width="31.56" height="39.03" />
-        <path fill="var(--tl-action)" d="M146.51,45.67v-12.99c0-4.05-3.28-7.33-7.33-7.33H52.82c-4.05,0-7.33,3.28-7.33,7.33v12.99H146.51Z" />
-        <path fill="var(--tl-action-hover)" d="M109.37,36.26h-30.23c-1.47,0-2.67-1.2-2.67-2.67h0c0-1.48,1.19-2.68,2.67-2.68h30.230c1.48,0,2.68,1.2,2.68,2.68h0C112.04,35.06,110.85,36.26,109.37,36.26Z" />
-        <polygon fill="var(--tl-signal)" points="47.05 70.24 27.46 70.24 45.53 44.06 59.95 44.06 47.05 70.24" />
-        <polygon fill="var(--tl-ds-eeebff)" points="66.63 70.24 47.05 70.24 59.95 44.06 74.37 44.06 66.63 70.24" />
-        <polygon fill="var(--tl-signal)" points="86.21 70.24 66.63 70.24 74.37 44.06 88.79 44.06 86.21 70.24" />
-        <polygon fill="var(--tl-ds-eeebff)" points="105.79 70.24 86.21 70.24 88.79 44.06 103.21 44.06 105.79 70.24" />
-        <polygon fill="var(--tl-signal)" points="125.37 70.24 105.79 70.24 103.21 44.06 117.63 44.06 125.37 70.24" />
-        <polygon fill="var(--tl-ds-eeebff)" points="144.95 70.24 125.37 70.24 117.63 44.06 132.05 44.06 144.95 70.24" />
-        <polygon fill="var(--tl-signal)" points="164.54 70.24 144.95 70.24 132.05 44.06 146.47 44.06 164.54 70.24" />
-        <rect fill="var(--tl-signal)" x="27.46" y="70.24" width="19.58" height="8.04" />
-        <rect fill="var(--tl-ds-eeebff)" x="47.05" y="70.24" width="19.58" height="8.04" />
-        <rect fill="var(--tl-signal)" x="66.63" y="70.24" width="19.58" height="8.04" />
-        <rect fill="var(--tl-ds-eeebff)" x="86.21" y="70.24" width="19.58" height="8.04" />
-        <rect fill="var(--tl-signal)" x="105.79" y="70.24" width="19.58" height="8.04" />
-        <rect fill="var(--tl-ds-eeebff)" x="125.37" y="70.24" width="19.58" height="8.04" />
-        <rect fill="var(--tl-signal)" x="144.95" y="70.24" width="19.58" height="8.04" />
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} d="M44.02,55.67s2.5,6.55-3.53,6.64c-6.03.09-9.87-5.39-10.43-8.23s-.21-7.37,4.7-8.23,3.02-3.49,8.23-3.58c5.21-.08,9.48,2.93,9.91,7.72.43,4.78-.65,9.22-3.23,9.35C47.08,59.46,44.02,55.67,44.02,55.67Z" />
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} d="M42.12,52.4s.53.29.93,1.19c.41.91.97,2.08.97,2.08" />
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} d="M36.48,52.59s-.08-1.13,1.13-1.89,2.92-.39,2.92-.39" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} d="M38.37,65s2.46-.32,4.14.46,2.55,1.81,2.97,5.33c.42,3.52.71,40.93.52,45.42-.17,3.82,0,22.46.04,27.9.01.88.71,1.6,1.59,1.63,1.14.04,2.57-.05,3.12-.65.37-.41-.84-10.54-1.08-23.65-.08-4.78.52-18.48.43-23.54-.29-16.87-1.15-24.65-.42-26.66,1.55-4.26,3.65-5.36,5.95-5.65,2.29-.3,4.75.06,6.39,2.48l1.65,2.43.39-1.46-1.9-3.33s-2.98-2.68-7.37-1.51-5.05,3.48-5.05,3.48c0,0,.94-3.78,3.53-6.39,2.58-2.62,8.04-6.11,8.04-6.11l-1.16-1.29s-7.04,4.39-9.47,8.24c-2.42,3.84-2.68,5.49-2.68,5.49,0,0,.1-2.84-.62-5.56-.71-2.71-2.55-7.24-2.55-7.24l-2.52-1.61s1.97,4.33,2.81,6.82c.84,2.49,1,4.23,1.26,5.69.26,1.45.1,3,.1,3,0,0-.23-2.94-2.78-4.36s-5.33-.91-5.33-.91v1.55h0Z" />
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} d="M58.35,56.19s-1.81.56-3.27-1.16c-1.47-1.73-1.38-6.47.9-8.75s4.7-4.22,7.48-3.25c2.78.97,2,2.82,3.68,3.88,1.68,1.05,4.37.86,6.51,3.31,2.13,2.46,2.71,4.79,2.56,6.7-.15,1.92-.92,3.26-2.35,3.45-1.42.19-3.1-1.31-3.23-1.53-.13-.21-1.74,2.2-6.14,2.05-4.39-.15-4.83-1.49-5.21-2.11C58.89,58.15,58.35,56.19,58.35,56.19Z" />
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} d="M62.62,52.59s-1.14.54-2.5,1.51-1.77,2.09-1.77,2.09" />
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} d="M66.17,50.42s1.15-.3,2.18-.19,1.87.92,1.87.92" />
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} d="M66.29,50.79s-.86.39-1.56,0-.15-1.52.93-1.37C66.73,49.58,67,50.56,66.29,50.79Z" />
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} d="M70.63,58.84s.95-1.29,2.48-1.96,3.35.04,2.93,1.15" />
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} d="M38.69,64.13s2.97-1.39,1.94-4.14c-1.03-2.74-6.49-5.04-10.57-3.1-4.07,1.94-5.49,2.97-6.82,5.95-1.32,2.97-3.2,3.1-2.55,8.08.65,4.97,2.72,6.49,5.85,6.43,3.13-.07,6.82-3.17,9.63-3.82,2.81-.64,5.19-1.63,5.62-4.52.34-2.28-.39-3.43-.92-3.99C40.34,64.45,38.69,64.13,38.69,64.13Z" />
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} d="M26.38,66.17s.92-.86,2.54-.96c1.61-.09,2.71.83,2.71.83l1.31-.26s.71-.89,2.33-1.36c1.61-.47,3.52-.27,3.52-.27" />
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} d="M32.62,66.49s-.62.69-1.21.32-.3-1.44.4-1.85,1.39-.34,1.47.18C33.37,65.65,32.78,66.33,32.62,66.49Z" />
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} d="M45.83,73.37s1.3-3.62,5.66-2.16c4.36,1.45,7.76,7.53,6.14,11.51-1.62,3.97-.87,4.65-2.94,6.56-2.07,1.9-4.27,4.36-6.82,3.75-2.55-.62-2.23-.55-3.33-.62-1.1-.06-2.16.52-4.91-.03-2.75-.55-6.34-3.39-6.53-8.5s-.42-6.76,1.78-10.15c2.2-3.39,5.3-4.16,7.88-4.01C45.35,69.88,46.01,72.41,45.83,73.37Z" />
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} d="M46.71,83.97s.48-.93-.42-2.07-1.88-2-1.88-2c0,0-.71-1.32.23-3.55s1.3-3.23,1.3-3.23" />
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} d="M39.68,84.8s.13-1.39,1.23-2.82,2.95-1.8,2.95-1.8" />
+        <ellipse fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} cx="44.27" cy="79.84" rx=".97" ry="1.12" />
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} d="M62.42,67.31s-2.84-2.29-.38-4.35,8.31-.91,9.69,2.37,2.46,5.94,3.41,8.57c.94,2.63.3,6.55-1.43,8.15s-2.15,4.22-5.4,5.04c-3.26.82-6.06-.52-8.94-3.88s-6.26-7.89-4.31-12.8C57,65.5,61.17,66.45,62.42,67.31Z" />
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} d="M65.38,71.47s-.49-1.2-1.2-2.34c-.71-1.14-1.93-1.97-1.93-1.97" />
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} d="M66.95,74.01s.56.84,1.23,1.77c.66.92.74,1.76.79,2.39.04.43,0,.97,0,.97" />
+        <ellipse fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeMiterlimit={1.3} cx="67.01" cy="73.47" rx=".88" ry="1.17" transform="translate(-26.44 39.48) rotate(-27.65)" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M157.52,149.57s-5.31-5.19-3.48-6.9c1.82-1.71,3.76.34,3.76.34,0,0-2.11-4.33-.34-5.7s3.53,3.19,3.53,3.19c0,0,.06-5.82,2.57-5.93,2.51-.11,1.09,7.13,1.09,7.13,0,0,.68-6.22,3.42-5.08,2.74,1.14-1.14,6.79-1.14,6.79,0,0,1.42-5.13,3.59-3.88s.05,6.07-1.66,8.92" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M40.49,149.31s-6.25-6.12-4.1-8.13,4.44.4,4.44.4c0,0-2.49-5.1-.41-6.72s4.17,3.77,4.17,3.77c0,0,.06-6.86,3.02-6.99,2.95-.13,1.27,8.4,1.27,8.4,0,0,.81-7.33,4.03-5.98s-1.34,7.99-1.34,7.99c0,0,1.68-6.04,4.23-4.57s2.88,11.24-.93,12.15" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M58.67,149.91c-1.55,0-2.84-1.19-2.97-2.73-.13-1.49-.21-3.65-.11-6.65.23-6.92.21-20.74-.05-25.82-.25-5.09-.08-10.42,0-17.19s-.13-13.63-.13-13.63v-18.1c.94-.25,36.06.3,40.82.3,4.75,0,54.62-.32,56.88-.03,2.26.28,5.7-.5,5.97.06.27.55-.44,39.85,0,48.08.44,8.22-.09,19.43.06,25.57.07,2.84.1,5.14.11,6.81.01,1.64-1.31,2.98-2.96,2.99L58.67,149.91Z" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M70.8,52.23c-2.96,0-5.75,1.35-7.59,3.67l-7.8,9.89s-.34.05.6.09,35.46,0,40.21,0,54.63.05,56.89,0c2.26-.04,5.7.09,5.97,0,.17-.06-4.26-5.85-7.35-9.85-1.83-2.37-4.65-3.76-7.64-3.76L70.8,52.23Z" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M68.11,149.58l-2.05-.03c-.38.02-.24-.14-.24-.28-.03-1.42,0-8.56.2-11.25.23-3,.03-10.86,0-14.01s-.22-12,.11-12.24c.33-.25,14.19.17,18.28,0s12.52-.08,13.17.27c.65.34.44,13.47.3,16.65-.14,3.17.33,10.09.15,11.77-.19,1.67-.04,8.51-.12,9-.04.29-2.43.12-2.43.12h-27.37Z" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M66.05,113.65s-1.89-17.26,17.07-17.23c17.55.02,14.79,17.76,14.79,17.76" />
+        <path fill="var(--tl-ink)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M118.62,127.99s-5.89-35,10.46-34.95c15.12.05,12.74,35.14,12.74,35.14L118.62,127.99Z" />
+        <line fill="none" stroke="var(--tl-white)" strokeWidth={5.2} strokeMiterlimit={1.3} x1="129.76" y1="128.18" x2="129.08" y2="93.04" />
+        <line fill="none" stroke="var(--tl-white)" strokeWidth={5.2} strokeMiterlimit={1.3} x1="118.7" y1="103.6" x2="139.53" y2="103.44" />
+        <path fill="var(--tl-brand)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M50.27,74.96c0-.14-.01-.28.03-.41.08-.22.28-.42.47-.6,2.85-2.65,6.37-5.48,9.4-8.04,17.94.12,35.45-.22,53.54-.19,13.42.03,26.97.29,40.28.19.68.36,3.91,7.02,6.53,9.27" />
+        <path fill="var(--tl-brand)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M75.1,84.74H75.1c-2.77,0-5.02-2.25-5.02-5.02v-4.54h10.05v4.54C80.13,82.49,77.88,84.74,75.1,84.74Z" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M85.15,84.74H85.15c-2.77,0-5.02-2.25-5.02-5.02v-4.54h10.05v4.54C90.18,82.49,87.93,84.74,85.15,84.74Z" />
+        <path fill="var(--tl-brand)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M95.2,84.74H95.2c-2.77,0-5.02-2.25-5.02-5.02v-4.54h10.05v4.54C100.23,82.49,97.98,84.74,95.2,84.74Z" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M105.25,84.74H105.25c-2.78,0-5.02-2.25-5.02-5.02v-4.54h10.04v4.54C110.27,82.49,108.02,84.74,105.25,84.74Z" />
+        <path fill="var(--tl-brand)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M115.3,84.74H115.3c-2.78,0-5.03-2.25-5.03-5.02v-4.54h10.05v4.54C120.32,82.49,118.07,84.74,115.3,84.74Z" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M125.35,84.7c-.5.02-1.01-.05-1.51-.21-2.02-.63-3.52-2.65-3.52-4.77v-4.54h10.05v4.54C130.37,82.4,127.96,84.63,125.35,84.7Z" />
+        <path fill="var(--tl-brand)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M135.39,84.5c-2.51.02-5.02-1.56-5.02-4.78v-4.54h10.05v4.54C140.42,82.88,137.91,84.49,135.39,84.5Z" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M145.44,84.47c-2.51,0-5.02-1.57-5.02-4.75v-4.54h10.05v4.54C150.47,82.87,147.96,84.46,145.44,84.47Z" />
+        <path fill="var(--tl-brand)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M155.49,84.74c-2.77,0-5.02-2.25-5.02-5.02v-4.54h10.05c.3,0-.1,5.5-.27,6.05C159.59,83.31,157.69,84.74,155.49,84.74Z" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M65.45,84.47c2.51,0,5.03-1.57,5.03-4.75v-4.54h-10.05v4.54C60.43,82.87,62.94,84.46,65.45,84.47Z" />
+        <path fill="var(--tl-brand)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M55.4,84.74c2.78,0,5.03-2.25,5.03-5.02v-4.54h-10.05c-.31,0,.09,5.5.27,6.05C51.3,83.31,53.21,84.74,55.4,84.74Z" />
+        <circle fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" cx="92.59" cy="122.73" r="1.21" />
       </>}
       {id === "com" && <>
-        <circle fill="var(--tl-action)" cx="129.17" cy="86.49" r="23.46" />
-        <path fill="var(--tl-action)" d="M171.95,147.08c-6.46-17.38-23.14-29.8-42.77-29.8s-36.32,12.41-42.77,29.8H171.95Z" />
-        <circle fill="var(--tl-action-hover)" cx="72.04" cy="73.44" r="28.51" />
-        <path fill="var(--tl-action-hover)" d="M124.02,147.08c-7.85-21.13-28.13-36.21-51.98-36.21s-44.14,15.08-51.99,36.21H124.02Z" />
+        <path fill="var(--tl-ink)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M71.35,156.32c6.16,6.46,65.29,4.54,79.61,2.05,4.61-.81,18.53,12.66,20.41,10.61.84-.92-6.35-24.09-5.7-27.35,3.06-15.2,4.64-53.29-4.32-55.4-16.11-3.79-57.34-3.39-90.42,0C62.01,87.14,65.59,150.28,71.35,156.32Z" />
+        <circle fill="var(--tl-white)" stroke="var(--tl-white)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" cx="96.05" cy="121.83" r="2.65" />
+        <circle fill="var(--tl-white)" stroke="var(--tl-white)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" cx="115.84" cy="121.83" r="2.65" />
+        <circle fill="var(--tl-white)" stroke="var(--tl-white)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" cx="135.62" cy="121.83" r="2.65" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M120.65,95.6c-6.16,6.46-65.29,4.53-79.61,2.04-4.61-.8-18.53,12.66-20.41,10.61-.84-.92,6.35-24.08,5.7-27.35-3.06-15.2-4.64-53.28,4.32-55.4,16.11-3.79,57.34-3.38,90.42,0C129.99,26.42,126.41,89.55,120.65,95.6Z" />
+        <circle fill="var(--tl-ink)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" cx="95.95" cy="61.1" r="2.65" />
+        <circle fill="var(--tl-ink)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" cx="76.17" cy="61.1" r="2.65" />
+        <circle fill="var(--tl-ink)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" cx="56.38" cy="61.1" r="2.65" />
       </>}
       {id === "evt" && <>
-        <rect fill="var(--tl-brand)" x="33.64" y="52.49" width="124.71" height="87.03" transform="translate(-36.59 66.81) rotate(-32.58)" />
-        <rect fill="var(--tl-action)" x="43.07" y="69.41" width="75.37" height="72.67" transform="translate(-44.23 60.13) rotate(-32.58)" />
-        <rect fill="var(--tl-ds-eeebff)" x="111.12" y="102.32" width="9.77" height="16.45" transform="translate(-41.27 79.87) rotate(-32.58)" />
-        <rect fill="var(--tl-ds-eeebff)" x="62.35" y="121" width="48.85" height="16.45" transform="translate(-55.93 67.07) rotate(-32.58)" />
-        <rect fill="var(--tl-signal)" x="53.18" y="110.88" width="64" height="3.59" transform="translate(-47.27 63.61) rotate(-32.58)" />
-        <rect fill="var(--tl-action-hover)" x="99.44" y="46.99" width="30.13" height="3.62" transform="translate(-8.26 69.34) rotate(-32.58)" />
-        <rect fill="var(--tl-action-hover)" x="102.42" y="51.65" width="30.13" height="3.62" transform="translate(-10.3 71.68) rotate(-32.58)" />
-        <rect fill="var(--tl-action-hover)" x="104.92" y="56.46" width="30.13" height="1.81" transform="translate(-12.01 73.64) rotate(-32.58)" />
-        <rect fill="var(--tl-action-hover)" x="111.17" y="65.34" width="30.13" height="3.62" transform="translate(-16.3 78.55) rotate(-32.58)" />
-        <rect fill="var(--tl-action-hover)" x="114.15" y="70.01" width="30.13" height="3.62" transform="translate(-18.34 80.89) rotate(-32.58)" />
-        <rect fill="var(--tl-action-hover)" x="116.65" y="74.82" width="30.13" height="1.81" transform="translate(-20.05 82.85) rotate(-32.58)" />
-        <rect fill="var(--tl-action-hover)" x="129.54" y="94.08" width="30.13" height="3.62" transform="translate(-28.88 92.96) rotate(-32.58)" />
-        <rect fill="var(--tl-action-hover)" x="132.03" y="98.89" width="30.13" height="1.81" transform="translate(-30.59 94.92) rotate(-32.58)" />
-        <rect fill="var(--tl-action-hover)" x="121.87" y="82.97" width="30.13" height="1.81" transform="translate(-23.62 86.94) rotate(-32.58)" />
-        <rect fill="var(--tl-action-hover)" x="123.86" y="86.1" width="30.13" height="1.81" transform="translate(-24.99 88.51) rotate(-32.58)" />
-        <polygon fill="var(--tl-ds-eeebff)" points="56.48 84.31 46.43 99.68 48.24 102.57 76.52 84.5 74.58 81.47 56.48 84.31" />
-        <polygon fill="var(--tl-white)" points="72.07 84.09 57.41 85.76 49.76 98.35 72.07 84.09" />
-        <rect fill="var(--tl-ds-eeebff)" x="52.43" y="94.3" width="29.98" height="14.25" transform="translate(-44.01 52.27) rotate(-32.58)" />
-        <rect fill="var(--tl-white)" x="57.84" y="98.93" width="4.68" height="14.25" transform="translate(-47.64 49.1) rotate(-32.58)" />
-        <path fill="var(--tl-action-hover)" d="M70.46,99.22l3.96,6.21-6.31,4.03-3.96-6.2c-1.12-1.75-.61-4.06,1.13-5.18h0C67.03,96.97,69.34,97.48,70.46,99.22Z" />
-        <rect fill="var(--tl-white)" x="72.32" y="89.68" width="4.68" height="14.25" transform="translate(-40.38 55.44) rotate(-32.58)" />
-        <path fill="var(--tl-ds-eeebff)" d="M86.57,100.35l-28.17,18-.07-.11c-.64-.99-.35-2.310.65-2.95l24.57-15.71c1-.63,2.32-.34,2.95.65L86.57,100.35Z" />
-        <path fill="var(--tl-ds-eeebff)" d="M75.94,87.53l-24.71,15.8c-.98.63-2.3.34-2.92-.65l-.07-.11,28.28-18.07.07.11C77.22,85.59,76.93,86.9,75.94,87.53Z" />
-        <path fill="var(--tl-ds-eeebff)" d="M89.35,101.26l-31.29,20h0c-.68-1.06-.36-2.47.71-3.15l9.5-6.07,17.93-11.45C87.27,99.9,88.67,100.21,89.35,101.26H89.35Z" />
+        <path fill="var(--tl-ink)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M100.25,72.23c-.02.9-.32,1.79-1.31,1.96-1.06.19-1.66-.89-2.62-1.07-1.53-.29-1.41.79-2.25,1.47-1.96,1.58-2.41-2.02-4.06-2.24-1.14-.15-2.28,1.29-3.24.67-.6-.38-.56-1.25-.38-1.93.66-2.45,2.67-4.36,5.2-4.87,1.62-.33,3.54-.43,5.03.41,1.74.98,3.65,3.5,3.62,5.56C100.25,72.2,100.25,72.21,100.25,72.23Z" />
+        <path fill="var(--tl-ink)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M97.2,20.54c22.54-.53,22.51,34.97,7.57,44.93-6.12,4.07-15.04,3.95-20.39-1.08C71.34,52.13,76.53,21.03,97.2,20.54Z" />
+        <path fill="none" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M96.28,68.36c2.22-.93,4.87.83,5.61,3.12s0,4.8-1.11,6.93c-1.11,2.13-2.61,4.06-3.58,6.26-1.71,3.89-1.59,8.54.33,12.33,1.91,3.79,5.58,6.65,9.72,7.58" />
+        <path fill="none" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M80.19,82.43c1.11,2.92-1.54,6.09-4.51,7.06-2.97.98-6.2.54-9.31.83-3.11.29-6.55,1.71-7.5,4.69-.68,2.13.13,4.46,1.23,6.41,1.1,1.95,2.51,3.75,3.19,5.89.69,2.13.42,4.79-1.36,6.14" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M87.91,88.08c.34.84.4,1.77-.45,2.31-.91.58-1.88-.18-2.83.02-1.52.32-1,1.27-1.52,2.22-1.2,2.21-3-.95-4.61-.52-1.11.3-1.61,2.07-2.73,1.87-.7-.13-1-.95-1.09-1.64-.33-2.52.8-5.06,2.93-6.49,1.37-.93,3.11-1.76,4.81-1.55,1.98.24,4.71,1.83,5.48,3.74C87.9,88.06,87.91,88.07,87.91,88.08Z" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M65.29,41.51c20.61-9.13,34.2,23.67,24.21,38.6-4.09,6.1-12.38,9.4-19.25,6.81C53.51,80.59,46.39,49.88,65.29,41.51Z" />
+        <path fill="none" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M105.15,127.56c-4.06.45-7.91,2.57-10.47,5.75-7.61,9.48,6.35,14.69,12.85,17.5,8.26,3.57,13.95,14.73,4.16,20.65" />
+        <path fill="var(--tl-brand)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M96.53,134.22c-.29.62-.56,1.28-.51,1.96s.52,1.38,1.19,1.47c.61.09,1.17-.31,1.77-.41,1.77-.3,3.13,1.99,4.93,1.86,1.07-.07,1.92-1.04,2.19-2.08.28-1.05.11-2.15-.05-3.21C104.85,126.17,98.98,128.98,96.53,134.22Z" />
+        <path fill="var(--tl-brand)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M82.3,105.06c2.36,2.62,6.27,5.08,6.55,8.73.31,4.05-2.59,9.88-4.45,13.34-.54,1-1.13,1.99-1.38,3.1s-.06,2.39.76,3.18c1.4,1.34,3.69.63,5.47-.16,5.49-2.45,10.77-6.32,16.62-2.8,4.22,2.55,5.92,7.89,10.35,10.21,2.17,1.13,5.03.92,6.53-1.26,4.15-5.99-3.46-15.38,3.92-20.1,2.14-1.38,4.69-2,6.91-3.25,8.83-5.01,2.63-9.63-3.66-12.34-3.91-1.68-7.84-4.05-9.44-8.23-.92-2.4-2.67-18.09-6.65-16.64-4.34,1.58-6.99,6.61-9.69,10.95-1.36,2.17-3.03,4.9-5.21,5.87-1.53.69-3.2.81-4.84.92q-4.51.31-9.02.61c-1.04.07-2.09.15-3.05.64-.95.48-1.78,1.47-1.9,2.7-.15,1.54.82,2.89,1.73,4.01Q82.05,104.78,82.3,105.06Z" />
       </>}
     </svg>
   );
