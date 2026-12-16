@@ -266,7 +266,7 @@ export function FichaEvento({ f, es }: { f: FichaEvt; es: boolean; conSesion: bo
   const [ahora, setAhora] = useState(f.ahoraMin);
   useEffect(() => {
     if (!f.hoy || f.pasado || !f.esp.some((x) => x.hasta != null)) return;
-    const t0 = Date.now(), id = setInterval(() => setAhora((f.ahoraMin + Math.floor((Date.now() - t0) / 60000)) % 1440), 30000);
+    const t0 = Date.now(), id = setInterval(() => setAhora(f.ahoraMin + Math.floor((Date.now() - t0) / 60000)), 30000);
     return () => clearInterval(id);
   }, [f.ahoraMin, f.hoy, f.pasado, f.esp]);
   const resta = (m: number) => { const h = Math.floor(m / 60), mi = m % 60; return h ? `${h} H${mi ? ` ${mi} MIN` : ""}` : `${mi} MIN`; };

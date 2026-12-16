@@ -31,11 +31,14 @@ export function especialesDe(v: unknown): Especial[] {
   return Array.isArray(v) ? (especialesValidos(v.slice(0, MAX_ESPECIALES)) ?? []) : [];
 }
 
-/* Minutos que le quedan hoy a un especial con hora límite (ahora = minuto del día en la ciudad); null si no tiene hora; 0 si ya pasó. Si el evento
-   empieza de noche (inicio) y el especial acaba antes de esa hora («hasta las 2 AM»), se acaba de madrugada: cuenta hasta el día siguiente. */
-export function quedan(e: Especial, ahora: number, inicio: number | null = null): number | null {
+/* Minutos que le quedan a un especial con hora límite; null si no tiene hora; 0 si ya pasó. `ahora` = minuto del día en la ciudad, contado desde
+   la medianoche del día en que empieza el evento (pasada la medianoche sigue creciendo: 1500 = 1:00 AM del día siguiente); `despues` = la página se
+   cargó ya pasada la medianoche de ese día (entonces `ahora` cuenta desde la medianoche nueva). Una hora límite antes de que empiece el evento
+   (`inicio`) y antes del mediodía («hasta las 2 AM» en una fiesta de las 10 PM) acaba de madrugada; antes de que empiece y por la tarde
+   («hasta las 8:30 PM» en una de las 10 PM), es del mismo día. */
+export function quedan(e: Especial, ahora: number, inicio: number | null = null, despues = false): number | null {
   if (e.hasta == null) return null;
-  const fin = inicio != null && e.hasta < inicio ? e.hasta + 1440 : e.hasta;
-  const ya = inicio != null && ahora < inicio && e.hasta < inicio ? ahora + 1440 : ahora;
-  return Math.max(0, fin - ya);
+  const madrugada = inicio != null && e.hasta < inicio && e.hasta < 720;
+  const fin = madrugada ? e.hasta + (despues ? 0 : 1440) : despues ? -1 : e.hasta;
+  return Math.max(0, fin - ahora);
 }

@@ -25,7 +25,7 @@ const sub = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_
 function estado(e: Especial, ev: SemanaEvt, ahora: number, h: H): { t: string; live: boolean; off: boolean } {
   if (e.hasta == null) return { t: "", live: false, off: false };
   if (!ev.hoy) return { t: sub(h.semanaHasta, { h: hora(e.hasta) }), live: false, off: false };
-  const q = quedan(e, ahora, ev.h0) ?? 0;
+  const q = quedan(e, ahora, ev.h0, ev.ayer) ?? 0;
   if (q <= 0) return { t: h.semanaTermino, live: false, off: true };
   const hh = Math.floor(q / 60), mm = q % 60, t = `${hh ? `${hh} H ` : ""}${mm ? `${mm} MIN` : ""}`.trim();
   return { t: sub(h.semanaQuedan, { t }), live: true, off: false };
