@@ -7,7 +7,7 @@
 -- Qué es «de muestra» (sin ambigüedad; lo que creó una persona en el sandbox no se toca):
 --   · Comunidad (semilla 0032): las publicaciones con el texto EXACTO de la semilla (su propia llave), visibles, de un vecino de prueba
 --     (is_test y teléfono +1570555xxxx) o oficiales sin persona del equipo (staff_id nulo); y los comentarios visibles de vecinos de prueba en ellas.
---   · Novedades (semilla 0008): las de un negocio de ejemplo (is_demo) con su título exacto de la semilla y sin autor (created_by nulo); y los
+--   · Novedades (semilla 0008 e infra/pruebas/contenido.sql): las de un negocio de ejemplo (is_demo) con su título exacto de la semilla y sin autor (created_by nulo); y los
 --     comentarios de vecinos de prueba en ellas.
 --   · Eventos (semilla 0035): los de un negocio de ejemplo con su nombre exacto de la semilla, de un día o de varios días, sin cancelar, en su
 --     primera versión, sin cambios pendientes, sin fechas movidas a mano y SIN gente (boletos, RSVP, apartados ni lista de espera). Las series
@@ -40,13 +40,32 @@ declare
       'El mofongo de chicharrón de los jueves es el mejor de Hazleton. Pídelo con el caldo aparte.',
       '¿Quién quita nieve con contrato por todo el invierno? El año pasado me dejaron plantado dos veces.'
   ];
-  -- Novedades (semilla 0008): «negocio|título».
+  -- Novedades (semilla 0008 y infra/pruebas/contenido.sql): «negocio|título».
   nov text[] := array[
       'sabor-dominicano|Mofongo de chicharrón a $10 hoy',
       'sabor-dominicano|¿Qué cocinamos el sábado en la noche?',
       'sabor-dominicano|El lunes 12 de octubre cerramos a las 6 PM',
       'sabor-dominicano|Llegó el flan de leche de doña Rosa',
-      'sabor-dominicano|Estrenamos terraza'
+      'sabor-dominicano|Estrenamos terraza',
+      'barberia-el-primo|Hay sillas libres hasta las 3 PM',
+      'barberia-el-primo|Llegó Yuniel, barbero de fades',
+      'barberia-el-primo|Este sábado abrimos desde las 8 AM',
+      'panaderia-la-espiga|Pan de agua caliente a las 7',
+      'panaderia-la-espiga|Bizcocho de tres leches por encargo',
+      'auto-taller-la-familia|Revisión de frenos sin costo esta semana',
+      'auto-taller-la-familia|Tenemos turno para cambio de aceite hoy',
+      'auto-taller-la-familia|El viernes cerramos a las 4 PM',
+      'cantina-don-beto|Este viernes toca banda en vivo',
+      'cantina-don-beto|Los jueves abrimos hasta las 2 AM',
+      'boutique-yaritza|Llegaron los vestidos de la temporada',
+      'boutique-yaritza|Quedan pocas carteras de la nueva colección',
+      'bodega-don-pepe|Llegó el plátano maduro y la yuca fresca',
+      'bodega-don-pepe|Ya tenemos el queso frito para freír',
+      'bodega-don-pepe|El domingo abrimos de 8 AM a 2 PM',
+      'ingles-para-todos|Abrimos inscripciones para el grupo de las noches',
+      'ingles-para-todos|Quedan 4 lugares en la clase de esta noche',
+      'parroquia-santa-maria|Misa en español el domingo a las 12 del día',
+      'parroquia-santa-maria|Colecta de abrigos para el invierno'
   ];
   -- Eventos (semilla 0035): «negocio|nombre en español».
   evt text[] := array[

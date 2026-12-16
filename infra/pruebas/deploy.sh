@@ -213,6 +213,7 @@ indexar_docs "$REPO" "${PSQL[@]}"
 #     y semanas después Comunidad, «Hoy en el barrio» y «Esta semana» salían vacíos o viejos. Mueve hacia adelante SOLO las filas de muestra (con su
 #     propio candado: una base que no dice que es el sandbox no recibe nada) y otra vuelta no cambia nada. Como la semilla: si falla, aviso y la app
 #     sigue. Y cada día a las 06:20 de Nueva York (temporizador transitorio: un reinicio lo borra y el siguiente despliegue lo vuelve a crear).
+"${PSQL[@]}" < "$REPO/infra/pruebas/contenido.sql" || aviso "el contenido de muestra extra no se cargó (la app sigue; infra/pruebas/contenido.sql)"
 "${PSQL[@]}" < "$REPO/infra/pruebas/vivo.sql" || aviso "el contenido vivo de muestra no se puso al día (la app sigue; infra/pruebas/vivo.sql)"
 if ! systemctl is-active --quiet tolatino-vivo.timer; then
   systemd-run --unit tolatino-vivo --on-calendar '*-*-* 06:20:00 America/New_York' --collect bash -c "${PSQL[*]} < '$REPO/infra/pruebas/vivo.sql'" \
