@@ -59,14 +59,14 @@ const OUT = ENT.S + '/cap/';
   await q.getByText('¿Dónde buscas?').waitFor(); ok(true, 'escritorio: el selector abre desde Negocios');
   await q.waitForTimeout(900);
   await q.screenshot({ path: OUT + 'd1-pop.png' });
-  await q.getByText('The Heights', { exact: true }).click({ timeout: 8000 }).catch(async (e) => {
-  console.log('\nDEPURA', JSON.stringify(await q.evaluate(() => { const els = [...document.querySelectorAll('*')].filter((x) => x.childElementCount === 0 && x.textContent.trim() === 'The Heights');
-    const d = document.querySelector('[data-screen-label="APP-CIUDAD · desktop"]'); const R = (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; };
-    return { vw: innerWidth, vh: innerHeight, dlg: d && R(d), els: els.map((e) => { const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); const s = []; let x = t;
-      while (x && s.length < 6) { s.push((x.getAttribute && x.getAttribute('data-screen-label')) || x.tagName + (x.getAttribute && x.getAttribute('style') ? '[' + x.getAttribute('style').slice(0, 60) + ']' : '')); x = x.parentElement; }
-      return { r: R(e), hit: s.join(' < ') }; }) }; })));
+  await q.getByText('The Heights', { exact: true }).click();
+  await q.getByText('2 mi', { exact: true }).click({ timeout: 8000 }).catch(async (e) => {
+    console.log('\nDEPURA', JSON.stringify(await q.evaluate(() => { const d = document.querySelector('[data-screen-label="APP-CIUDAD · desktop"]'); const R = (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; };
+      const el = [...d.querySelectorAll('*')].find((x) => x.childElementCount === 0 && x.textContent.trim() === '2 mi'); const col = d.firstElementChild.children[1];
+      const hit = (e) => { const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); const s = []; let x = t; while (x && s.length < 5) { s.push(x.tagName + '[' + (x.getAttribute('style') || '').slice(0, 90) + ']'); x = x.parentElement; } return s.join(' < '); };
+      return { vw: innerWidth, vh: innerHeight, dlg: R(d), col: R(col), kids: [...col.children].map((k) => [k.tagName, R(k)]), mapa: [...(col.firstElementChild ? col.firstElementChild.children : [])].map((k) => [k.tagName, R(k), (k.getAttribute('style') || '').slice(0, 80)]),
+        el: el && R(el), hit: el && hit(el), imgs: [...col.querySelectorAll('img')].slice(0, 3).map((i) => [R(i), i.getAttribute('style'), i.naturalWidth]) }; })));
     throw e; });
-  await q.getByText('2 mi', { exact: true }).click();
   await q.waitForTimeout(900);
   await q.screenshot({ path: OUT + 'd2-heights2.png' });
   await q.getByText(/negocios a 2 mi/).last().click();
