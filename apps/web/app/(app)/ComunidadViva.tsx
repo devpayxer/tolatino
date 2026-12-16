@@ -39,13 +39,15 @@ export function ComunidadViva({ d, h, es, conSesion, abrir = null, irCom = "" }:
     <section data-screen-label="APP-HOME · El barrio está hablando" className="px-5 lg:px-0">
       <h2 className="mb-3 font-display text-[19px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink">{h.barrioTitulo}</h2>
       <div className="overflow-hidden rounded-[22px] border border-line bg-white">
-        <div className="flex items-center gap-3 px-4 pb-3 pt-4 lg:px-[18px] lg:py-4">
-          {d.caras.length > 0 && <div className="flex flex-none">{d.caras.map((c, i) => <span key={`${c.ini}${i}`} className="rounded-full border-2 border-white" style={{ marginLeft: i ? -9 : 0 }}><Cara ini={c.ini} foto={c.foto} t={30} /></span>)}</div>}
-          <div className="min-w-0 flex-1 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-3">
-            <div data-activos={d.activos} className="font-display lg:whitespace-nowrap text-[15px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink lg:text-[17px]">{activos}</div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 px-4 pb-3 pt-4 lg:flex-nowrap lg:px-[18px] lg:py-4">
+          {/* 16 dic · En el teléfono, 3 caras y «EN VIVO» arriba, y el conteo debajo a lo ancho (con 5 caras se partía en tres líneas en un iPhone SE);
+              en el escritorio, en una fila: 3 caras y 5 desde 1400 px, y el conteo baja de línea antes que pisar «EN VIVO». */}
+          {d.caras.length > 0 && <div className="flex flex-none">{d.caras.map((c, i) => <span key={`${c.ini}${i}`} className={`rounded-full border-2 border-white${i >= 3 ? " hidden min-[1400px]:inline-block" : ""}`} style={{ marginLeft: i ? -9 : 0 }}><Cara ini={c.ini} foto={c.foto} t={30} /></span>)}</div>}
+          <div className="order-last min-w-0 basis-full lg:order-none lg:flex lg:flex-1 lg:basis-auto lg:flex-wrap lg:items-baseline lg:gap-x-3">
+            <div data-activos={d.activos} className="font-display text-[15px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink lg:text-[17px]">{activos}</div>
             <div data-resp-hoy={d.respHoy} className="mt-[3px] font-mono lg:whitespace-nowrap text-[9.5px] font-bold tracking-[0.1em] text-ink/60 lg:mt-0 lg:text-[10px]">{respHoy}</div>
           </div>
-          <span className="flex flex-none items-center gap-1.5 rounded-full bg-open/10 px-2 py-[5px] font-mono text-[9px] font-extrabold tracking-[0.1em] text-open-text"><span className="h-1.5 w-1.5 rounded-full bg-open" />{h.barrioVivo}</span>
+          <span className="ml-auto flex flex-none items-center gap-1.5 rounded-full bg-open/10 lg:ml-0 px-2 py-[5px] font-mono text-[9px] font-extrabold tracking-[0.1em] text-open-text"><span className="h-1.5 w-1.5 rounded-full bg-open" />{h.barrioVivo}</span>
           <div className="hidden flex-none lg:flex">{conSesion ? <Button variant="soft" size="md" icon="plus" onClick={preguntar}>{h.barrioPreguntar}</Button> : <Button size="md" onClick={unirse}>{h.barrioUnete}</Button>}</div>
         </div>
         {d.hilos.length === 0 && <div data-barrio-vacio className="border-t border-line px-4 py-4 text-pretty text-[13.5px] leading-[1.5] text-text-2">{h.barrioVacio}</div>}
