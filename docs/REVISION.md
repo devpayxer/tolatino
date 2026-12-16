@@ -7560,8 +7560,3 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   El Compa del alcohol (9al-11, 7 páginas nuevas y 2 reescritas) sube con esto, ya al día con estas pantallas.
 - Pendiente del fundador: F6 adenda de alcohol de DoorDash Drive (paso en persona); F7 el ajuste de `driveNoLlevaProhibidos` en 9al-12 necesita su OK (AM).
 - **15 dic · mandato «seguridad, lo que queda» servido (354aac7c) y con el OK del fundador:** S-01 por columnas (0473), el guardián de tablas delicadas más fino (cazó un cobro de rentas sin declarar, arreglado), puntos menores de S-02, guardián nuevo migracionServidaIntacta (fallo real: se editó una migración servida) y la decisión CH (con los pagos en pausa se sigue vendiendo; 0474 y su ayuda). Regla 16 (CG fuerte) escrita en CLAUDE.md.
-- **16 dic · mandato «Negocios › Inicio» (decisión CI) — capturas aprobadas renovadas a propósito:** el Inicio en los 9 dispositivos (la comunidad
-  primero con «El barrio está hablando», el mapa A, Hoy siempre arriba) y Ficha y Buscar en los 3 escritorios (las pestañas centradas con los
-  iconos W). Del escritorio, la corrida 49715968540 (`aprobar=si`); del teléfono y el iPad, la 49713244149 (el teléfono no cambió entre las dos),
-  sacadas del registro en base64 (la red de la sesión no baja artefactos) y vistas una a una. Lo demás siguió dentro de la tolerancia y no se
-  tocó. En teléfonos de 320–375 el conteo «15 vecinos hoy» se parte en tres líneas junto a las 5 caras: ajuste propuesto al fundador.
