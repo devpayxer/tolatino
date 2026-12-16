@@ -209,6 +209,15 @@ fi
 #     red, imprime SQL que psql aplica en una transacción; lo mismo otra vez no cambia nada. Si uno falla, la app sigue con lo de antes.
 PSQL=("${COMPOSE[@]}" exec -T db psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -U tolatino -d tolatino -qAt)
 indexar_docs "$REPO" "${PSQL[@]}"
+# 3c-vivo) 16 dic · El contenido de muestra al día (infra/pruebas/vivo.sql): la semilla se carga cuando su archivo cambia, con las fechas de ese día,
+#     y semanas después Comunidad, «Hoy en el barrio» y «Esta semana» salían vacíos o viejos. Mueve hacia adelante SOLO las filas de muestra (con su
+#     propio candado: una base que no dice que es el sandbox no recibe nada) y otra vuelta no cambia nada. Como la semilla: si falla, aviso y la app
+#     sigue. Y cada día a las 06:20 de Nueva York (temporizador transitorio: un reinicio lo borra y el siguiente despliegue lo vuelve a crear).
+"${PSQL[@]}" < "$REPO/infra/pruebas/vivo.sql" || aviso "el contenido vivo de muestra no se puso al día (la app sigue; infra/pruebas/vivo.sql)"
+if ! systemctl is-active --quiet tolatino-vivo.timer; then
+  systemd-run --unit tolatino-vivo --on-calendar '*-*-* 06:20:00 America/New_York' --collect bash -c "${PSQL[*]} < '$REPO/infra/pruebas/vivo.sql'" \
+    || log "contenido vivo: no se pudo crear el temporizador diario (se reintenta en el próximo despliegue)"
+fi
 
 # 3d) Mapa: teselas propias de Pensilvania. Generarlas tarda minutos: si faltan, se hacen aparte (systemd-run) y al
 #     terminar se enciende el servidor de teselas. El despliegue de la app nunca espera por el mapa.
