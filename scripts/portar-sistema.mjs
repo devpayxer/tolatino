@@ -655,6 +655,10 @@ for (const src of archivos) {
     // limitaba al ancho de su contenedor, que mide 0 a propósito (es el punto central), y cada tesela se pintaba con 0 px de ancho. Las teselas
     // no se encogen nunca.
     t = t.replace(/(\n\s*)width: 256,(\n\s*)height: 256,(\n\s*)display: 'block'/, "$1width: 256,$2height: 256,$2maxWidth: 'none',$3display: 'block'");
+    // Una tesela que no carga (servidor de mapa caído, o el CI sin él) se oculta: sin el icono de «imagen rota» en el mapa; queda el fondo. El `ref`
+    // cubre la que falló antes de que la página cargara su JavaScript (ese error no llega a onError).
+    t = t.replace(/(\n\s*)src: t\.src,(\n\s*)alt: "",/, '$1src: t.src,$2alt: "",$2onError: e => { e.currentTarget.style.visibility = "hidden"; },$2ref: el => { if (el && el.complete && el.naturalWidth === 0) el.style.visibility = "hidden"; },');
+    if (!t.includes('onError: e => { e.currentTarget.style.visibility = "hidden"; }')) throw new Error("parche RadiusMap (tesela rota oculta): el origen cambió, revisar");
     if (!/maxWidth: 'none',\s*display: 'block'/.test(t)) throw new Error("parche RadiusMap (teselas sin max-width): el origen cambió, revisar");
     if (t === r0 || !t.includes("  mapHeight,\n  overlay\n}) {") || !t.includes("height: mapHeight || (desk ? 220 : 200)") || !t.includes("overlay || null, /*#__PURE__*/React.createElement(Credit, null)"))
       throw new Error("parche RadiusMap (alto y capa): el origen cambió, revisar");
