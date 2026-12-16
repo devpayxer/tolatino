@@ -9,6 +9,7 @@ import { __ds_scope } from "../scope.js";
 function SectionHeader({
   title,
   dot,
+  art,
   action,
   onAction,
   size = 17,
@@ -17,7 +18,7 @@ function SectionHeader({
   return /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
-      alignItems: 'baseline',
+      alignItems: art ? 'center' : 'baseline',
       justifyContent: 'space-between',
       gap: 12,
       ...style
@@ -26,9 +27,9 @@ function SectionHeader({
     style: {
       display: 'flex',
       alignItems: 'center',
-      gap: 8
+      gap: art ? 10 : 8
     }
-  }, dot ? /*#__PURE__*/React.createElement("span", {
+  }, art ? art : dot ? /*#__PURE__*/React.createElement("span", {
     style: {
       width: 7,
       height: 7,
@@ -38,7 +39,7 @@ function SectionHeader({
     }
   }) : null, /*#__PURE__*/React.createElement("span", {
     style: {
-      font: '800 ' + size + 'px/1 Sora,sans-serif',
+      font: '800 ' + (art && size === 17 ? 19 : size) + 'px/1 Sora,sans-serif',
       letterSpacing: '-.02em',
       color: 'var(--tl-ink)'
     }

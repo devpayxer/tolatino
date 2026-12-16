@@ -154,7 +154,7 @@ export function EstaSemana({ d, h: h0, es }: { d: SemanaDatos; h: Record<string,
       {resto.length > 0 && <>
         {hero && <div className="px-5 lg:px-0" style={{ ...MONO_S(10, ".14em"), color: "var(--tl-text-3)" }}>{h.semanaResto}</div>}
         <div className="hs flex gap-3 overflow-x-auto px-5 lg:hidden">{resto.map((v, i) => carta(v, i, false))}</div>
-        <div className="hidden gap-3.5 lg:grid lg:grid-cols-3">{resto.map((v, i) => carta(v, i, true))}</div>
+        <div className="hidden gap-x-4 gap-y-8 lg:grid lg:grid-cols-3">{resto.map((v, i) => carta(v, i, true))}</div>
       </>}
       {visor}
       {!x && el}

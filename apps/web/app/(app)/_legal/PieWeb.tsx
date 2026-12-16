@@ -17,5 +17,6 @@ export async function PieWeb() {
   const [lang, u] = await Promise.all([idioma(), yo().catch(() => null)]);
   const [loc, titulos] = await Promise.all([ubicacion(u).catch(() => null), titulosLegales()]);
   const datos = await datosPie(loc?.c.id);
-  return <div data-pie-web><PieLegal datos={datos} en={lang === "en"} ciudad={loc ? `${loc.c.name}, ${loc.c.state}` : "Hazleton, PA"} paginas={titulos.map((t) => ({ k: t.key, t: t.title[lang], g: GRUPO[t.key] }))} /></div>;
+  // 16 dic · Pedido del fundador («todo se ve pegado»): el pie de la web nunca queda pegado a lo último de la página (aire arriba, en todas).
+  return <div data-pie-web className="mt-16 lg:mt-24"><PieLegal datos={datos} en={lang === "en"} ciudad={loc ? `${loc.c.name}, ${loc.c.state}` : "Hazleton, PA"} paginas={titulos.map((t) => ({ k: t.key, t: t.title[lang], g: GRUPO[t.key] }))} /></div>;
 }

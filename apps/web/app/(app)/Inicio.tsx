@@ -34,7 +34,7 @@ export function Inicio({ h, bloques, aviso = null, anuncios = [], semana = null,
   const deCasa = inicio.map((id) => cats.find((c) => c.id === id)).filter((c): c is Cat => !!c);
   const irCat = (c: Cat) => () => router.push(`/c/${c.slug}`);
   return (
-    <div data-pantalla="APP-HOME" className="mx-auto w-full max-w-[1440px] lg:px-6 lg:pt-6">
+    <div data-pantalla="APP-HOME" className="mx-auto w-full max-w-[1440px] lg:px-6 lg:pt-10">
       <div className={`lg:grid lg:gap-8 ${bloqueOn("categorias") ? (bloqueOn("publica") ? "lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_320px]" : "lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)]")
         : bloqueOn("publica") ? "lg:grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_320px]" : "lg:grid-cols-[minmax(0,1fr)]"}`}>
         {/* Escritorio: columna de categorías (prototipo deskCols: 220 → 240 desde 1200) */}
@@ -51,7 +51,7 @@ export function Inicio({ h, bloques, aviso = null, anuncios = [], semana = null,
           </nav>
         </aside>}
 
-        <main className="flex min-w-0 flex-col gap-[26px] lg:gap-[30px]">
+        <main className="flex min-w-0 flex-col gap-9 lg:gap-12">
           {/* 9f · Anuncios de la ciudad (announcements: dentro de sus fechas) y el aviso fijo del Inicio (city_home_config): arriba de todo. InfoCard, la pieza más cercana
               del sistema (REVISION 9f). */}
           {(anuncios.length > 0 || aviso) && (
@@ -73,10 +73,10 @@ export function Inicio({ h, bloques, aviso = null, anuncios = [], semana = null,
           {bloqueOn("hoy") && (
             <div data-bloque="hoy" data-hoy-modo={hoy.length === 0 ? "vacio" : hoySemana ? "semana" : "hoy"} style={{ order: lugarDe("hoy") + 1 }}>
               {hoy.length > 0
-                ? <HoyCarrusel es={es} historias={hoy} titulo={(hoySemana ? h.hoySemana : h.hoy) ?? ""} verTodo="/comunidad/hoy" escritorio />
+                ? <HoyCarrusel es={es} historias={hoy} art={<UI.IconoSeccion id="hoy" size={26} />} titulo={(hoySemana ? h.hoySemana : h.hoy) ?? ""} verTodo="/comunidad/hoy" escritorio />
                 : (
-                  <section data-screen-label="Hoy en el barrio · vacío" className="flex flex-col gap-3 px-5 lg:px-0">
-                    <SectionHeader title={h.hoySemana ?? ""} action={t.seeAll} onAction={() => router.push("/comunidad/hoy")} />
+                  <section data-screen-label="Hoy en el barrio · vacío" className="flex flex-col gap-4 px-5 lg:px-0">
+                    <SectionHeader art={<UI.IconoSeccion id="hoy" size={26} />} title={h.hoySemana ?? ""} action={t.seeAll} onAction={() => router.push("/comunidad/hoy")} />
                     <InfoCard label={h.hoyVacioK}><div data-hoy-vacio className="text-pretty text-[13.5px] leading-[1.5] text-ink">{h.hoyVacio}</div></InfoCard>
                   </section>
                 )}
@@ -84,8 +84,8 @@ export function Inicio({ h, bloques, aviso = null, anuncios = [], semana = null,
           )}
 
           {bloqueOn("abierto") && abierto.length > 0 && (
-            <section data-bloque="abierto" style={{ order: lugarDe("abierto") + 1 }} className="flex flex-col gap-3 px-5 lg:px-0">
-              <SectionHeader title={t.openNow} dot="var(--tl-open)" action={t.seeAll} onAction={() => router.push("/abierto")} />
+            <section data-bloque="abierto" style={{ order: lugarDe("abierto") + 1 }} className="flex flex-col gap-4 px-5 lg:px-0">
+              <SectionHeader art={<UI.IconoSeccion id="abierto" size={26} />} title={t.openNow} action={t.seeAll} onAction={() => router.push("/abierto")} />
               <div className="flex flex-col gap-2.5 lg:grid lg:gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
                 {abierto.map((o, i) => (
                   <div key={o.id} className={i >= 3 ? "hidden grid-cols-[minmax(0,1fr)] lg:grid" : "grid grid-cols-[minmax(0,1fr)]"}>
@@ -99,8 +99,8 @@ export function Inicio({ h, bloques, aviso = null, anuncios = [], semana = null,
           {/* C-016 · Esta semana con flyers («Esta noche primero»): lo de hoy en grande y el resto en cartel 4:5; el visor abre el flyer completo. Solo con
               eventos vivos en el radio. */}
           {bloqueOn("semana") && semana && semana.items.length > 0 && (
-            <section data-screen-label="APP-HOME · Esta semana" data-bloque="semana" style={{ order: lugarDe("semana") + 1 }} className="flex flex-col gap-3">
-              <div className="px-5 lg:px-0"><SectionHeader title={h.semana} dot="var(--tl-mod-events)" action={t.seeAll} onAction={() => router.push("/eventos")} /></div>
+            <section data-screen-label="APP-HOME · Esta semana" data-bloque="semana" style={{ order: lugarDe("semana") + 1 }} className="flex flex-col gap-4">
+              <div className="px-5 lg:px-0"><SectionHeader art={<UI.IconoSeccion id="semana" size={26} />} title={h.semana} action={t.seeAll} onAction={() => router.push("/eventos")} /></div>
               <EstaSemana d={semana} h={h} es={es} />
             </section>
           )}

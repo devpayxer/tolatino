@@ -13,7 +13,7 @@
 --     primera versión, sin cambios pendientes, sin fechas movidas a mano y SIN gente (boletos, RSVP, apartados ni lista de espera). Las series
 --     no se tocan: la base les va creando fechas sola. Un evento con ventas de prueba (el «Jueves de Bachata» de la 0036) se queda donde está.
 -- Cuándo: Comunidad y Novedades, cuando lo más nuevo del grupo tiene más de 12 h (o es de un día anterior y ya pasaron las 6 AM de la ciudad):
--- lo más nuevo queda a 1 h de ahora. Eventos, cuando el primero ya pasó: el primero queda mañana (como en la semilla) y sus fechas se
+-- lo más nuevo queda a 1 h de ahora. Eventos, cuando el primero ya pasó: el primero queda hoy (para que «Esta noche» tenga algo) y sus fechas se
 -- regeneran con evt_sincronizar_fechas, la misma función de la app. Otra vuelta enseguida no cambia nada (idempotente).
 -- Reseñas (0007) y Noche (0023, 0065: night_posts es solo inserción y sus reservas son operaciones) no se mueven: no salen en el Inicio.
 begin;
@@ -142,7 +142,8 @@ begin
             group by e.city_id loop
     select ci.timezone into tz from cities ci where ci.id = c.city_id;
     continue when c.primero >= (ahora at time zone tz)::date;
-    dd := ((ahora at time zone tz)::date + 1) - c.primero;
+    -- 16 dic · El primero queda HOY (por la noche, a su hora): «Esta noche» de Eventos y del Inicio nunca sale vacía en el sandbox.
+    dd := (ahora at time zone tz)::date - c.primero;
     update events e set start_date = e.start_date + dd where e.id = any(c.evs);
     perform evt_sincronizar_fechas(x) from unnest(c.evs) x;
     raise notice 'vivo · eventos %: % movidos % dias', c.city_id, cardinality(c.evs), dd;
