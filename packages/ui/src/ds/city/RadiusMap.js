@@ -39,7 +39,6 @@ const Tiles = ({
     top: t.top,
     width: 256,
     height: 256,
-    maxWidth: 'none',
     display: 'block'
   }
 })));

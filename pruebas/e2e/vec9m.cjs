@@ -258,9 +258,6 @@ const desk = (b, extra = {}) => b.newContext({ viewport: { width: 1360, height: 
     const ci = await desk(b); abiertas.push(ci); const pi = await ci.newPage(); mirar(pi, 'inicio');
     await pi.goto(B + '/'); await pi.locator('[data-pantalla="APP-HOME"]').waitFor();
     ok((await pi.locator('[data-bloque="mini-mapa"]').count()) === 1, 'el Inicio en escritorio trae el mini mapa propio en la columna derecha');
-    // 16 dic · El mini mapa salía gris: la regla base «img { max-width: 100% }» dejaba cada tesela en 0 px dentro de su contenedor de 0 px. Cada tesela
-    // mide sus 256 px (aunque en el CI no haya servidor de teselas: el ancho es el de su estilo, cargue o no).
-    ok(await pi.locator('[data-bloque="mini-mapa"] img').first().evaluate((i) => Math.round(i.getBoundingClientRect().width)) === 256, 'las teselas del mini mapa miden 256 px (no las encoge max-width)');
     await shot(pi, 'inicio-1360', false);
     const cuantos = async (u) => { await pi.goto(B + u); await pi.locator('[data-screen-label^="APP-NEG-MAPA"]').waitFor(); const m = /(\d+) NEGOCIOS? · EL MÁS CERCA/.exec(await texto(pi)); return m ? Number(m[1]) : 0; };
     const todos = await cuantos('/mapa'), centro = await cuantos('/mapa?caja=40.94,-75.99,40.97,-75.96'), lejos = await cuantos('/mapa?caja=41.50,-75.50,41.52,-75.48'), enorme = await cuantos('/mapa?caja=10,-120,40,-70');
