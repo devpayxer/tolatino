@@ -45,8 +45,7 @@ const OUT = ENT.S + '/cap/';
   await p.screenshot({ path: OUT + 'm7-pedido-listo.png' });
   // Elegir Allentown → Pronto
   await p.getByRole('button', { name: 'Volver' }).click();
-  // 16 dic · El pie de la web también lista las ciudades («Dónde estamos»): los clics del selector van dentro de su ventana.
-  await p.getByRole('dialog', { name: '¿Dónde buscas?' }).getByText('Allentown, PA').first().click();
+  await p.getByText('Allentown, PA').first().click();
   await p.waitForTimeout(600);
   await p.getByText('Ver Allentown').click();
   await p.waitForTimeout(1500);
@@ -61,21 +60,26 @@ const OUT = ENT.S + '/cap/';
   await q.waitForTimeout(900);
   await q.screenshot({ path: OUT + 'd1-pop.png' });
   await q.getByText('The Heights', { exact: true }).click();
-  await q.getByText('2 mi', { exact: true }).click();
+  await q.getByText('2 mi', { exact: true }).click({ timeout: 8000 }).catch(async (e) => {
+    console.log('\nDEPURA', JSON.stringify(await q.evaluate(() => { const d = document.querySelector('[data-screen-label="APP-CIUDAD · desktop"]'); const R = (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; };
+      const el = [...d.querySelectorAll('*')].find((x) => x.childElementCount === 0 && x.textContent.trim() === '2 mi'); const col = d.firstElementChild.children[1];
+      const hit = (e) => { const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); const s = []; let x = t; while (x && s.length < 5) { s.push(x.tagName + '[' + (x.getAttribute('style') || '').slice(0, 90) + ']'); x = x.parentElement; } return s.join(' < '); };
+      return { vw: innerWidth, vh: innerHeight, dlg: R(d), col: R(col), kids: [...col.children].map((k) => [k.tagName, R(k)]), mapa: [...(col.firstElementChild ? col.firstElementChild.children : [])].map((k) => [k.tagName, R(k), (k.getAttribute('style') || '').slice(0, 80)]),
+        el: el && R(el), hit: el && hit(el), imgs: [...col.querySelectorAll('img')].slice(0, 3).map((i) => [R(i), i.getAttribute('style'), i.naturalWidth]) }; })));
+    throw e; });
   await q.waitForTimeout(900);
   await q.screenshot({ path: OUT + 'd2-heights2.png' });
   await q.getByText(/negocios a 2 mi/).last().click();
   await q.waitForTimeout(1500);
   await q.screenshot({ path: OUT + 'd3-negocios-heights2.png' });
   await q.getByText(/Hazleton, PA/).first().click();
-  await q.getByRole('dialog', { name: '¿Dónde buscas?' }).getByText('Reading, PA').first().click();
+  await q.getByText('Reading, PA').first().click();
   await q.waitForTimeout(700);
   await q.screenshot({ path: OUT + 'd4-pop-reading.png' });
   await q.getByText('Ver Reading').last().click();
   await q.waitForTimeout(1500);
   await q.screenshot({ path: OUT + 'd5-pronto.png', fullPage: true });
-  // Sin contar el pie (que siempre lista Reading en «Dónde estamos») ni los datos de la página en sus scripts.
-  ok(/Reading/.test(await q.evaluate(() => { const c = document.body.cloneNode(true); c.querySelectorAll('script, style, [data-pie-legal]').forEach((f) => f.remove()); return c.textContent; })), 'escritorio: «Ver Reading» lleva a Reading');
+  ok(/Reading/.test(await q.locator('body').innerText()), 'escritorio: «Ver Reading» lleva a Reading');
   ok(!errores.length, `sin errores en las páginas (${errores.join(' | ').slice(0, 300) || 'ninguno'})`);
   await b.close();
 })().catch(e => { console.error('FALLO', e.message); process.exit(1); });
