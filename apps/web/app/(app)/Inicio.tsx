@@ -11,20 +11,20 @@ import type { Historia } from "@/lib/hoy-comun";
 import type { BarrioHablando } from "@/lib/comunidad-inicio";
 import { ComunidadViva } from "./ComunidadViva";
 import { HoyCarrusel } from "./HoyCarrusel";
-import type { TarjetaEvt } from "@/lib/evt-publico";
-import { dinero } from "@/lib/evt-comun";
+import type { SemanaDatos } from "@/lib/evt-publico";
+import { EstaSemana } from "./EstaSemana";
 import type { Anuncio, BloqueHome } from "@/lib/cms-home";
 import { MapaCercano } from "@/app/_dir/MapaCercano";
 import type { Cercano } from "@/lib/mapa";
 
-type N = "ModuleTile" | "SectionHeader" | "BusinessRow" | "InfoCard" | "Button" | "Eyebrow" | "Icon" | "EventCard";
+type N = "ModuleTile" | "SectionHeader" | "BusinessRow" | "InfoCard" | "Button" | "Eyebrow" | "Icon";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { ModuleTile, SectionHeader, BusinessRow, InfoCard, Button, Eyebrow, Icon, EventCard } = UI as unknown as Record<N, ComponentType<any>>;
+const { ModuleTile, SectionHeader, BusinessRow, InfoCard, Button, Eyebrow, Icon } = UI as unknown as Record<N, ComponentType<any>>;
 
 type Textos = { allCats: string; catsTitle: string; openNow: string; seeAll: string; forBiz: string; publishTitle: string; publishBody: string; publishCta: string };
 
-export function Inicio({ h, bloques, aviso = null, anuncios = [], semana = [], cats, inicio, abierto, t, es, hoy, hoySemana = false, barrio = null, abrir = null, conSesion, mapa = null }: {
-  h: Record<string, string>; bloques: { key: BloqueHome; on: boolean }[]; aviso?: string | null; anuncios?: Anuncio[]; semana?: TarjetaEvt[]; cats: Cat[]; inicio: string[]; abierto: Fila[]; t: Textos; es: boolean; hoy: Historia[]; hoySemana?: boolean; barrio?: BarrioHablando | null; abrir?: string | null; conSesion: boolean;
+export function Inicio({ h, bloques, aviso = null, anuncios = [], semana = null, cats, inicio, abierto, t, es, hoy, hoySemana = false, barrio = null, abrir = null, conSesion, mapa = null }: {
+  h: Record<string, string>; bloques: { key: BloqueHome; on: boolean }[]; aviso?: string | null; anuncios?: Anuncio[]; semana?: SemanaDatos | null; cats: Cat[]; inicio: string[]; abierto: Fila[]; t: Textos; es: boolean; hoy: Historia[]; hoySemana?: boolean; barrio?: BarrioHablando | null; abrir?: string | null; conSesion: boolean;
   mapa?: { centro: [number, number]; puntos: { lat: number; lng: number; pro: boolean }[]; rad: number; cercanos?: Cercano[] } | null;
 }) {
   const router = useRouter();
@@ -96,19 +96,12 @@ export function Inicio({ h, bloques, aviso = null, anuncios = [], semana = [], c
             </section>
           )}
 
-          {/* 6b · Esta semana (prototipo APP-HOME «Esta semana»): EventCard oscura para fiesta o show, con el día y la hora; abre la ficha
-              del evento. Solo con eventos vivos en el radio. */}
-          {bloqueOn("semana") && semana.length > 0 && (
+          {/* C-016 · Esta semana con flyers («Esta noche primero»): lo de hoy en grande y el resto en cartel 4:5; el visor abre el flyer completo. Solo con
+              eventos vivos en el radio. */}
+          {bloqueOn("semana") && semana && semana.items.length > 0 && (
             <section data-screen-label="APP-HOME · Esta semana" data-bloque="semana" style={{ order: lugarDe("semana") + 1 }} className="flex flex-col gap-3">
               <div className="px-5 lg:px-0"><SectionHeader title={h.semana} dot="var(--tl-mod-events)" action={t.seeAll} onAction={() => router.push("/eventos")} /></div>
-              <div className="hs flex gap-3 overflow-x-auto px-5 lg:grid lg:px-0" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}>
-                {semana.map((x) => (
-                  <div key={x.fecha} data-evento={x.id} className="flex flex-none lg:grid">
-                    <div className="lg:hidden"><EventCard dark={x.dark} tag={x.cuando} title={x.title} meta={`${x.free ? h.gratis : x.desde != null ? `${h.desde} ${dinero(x.desde)}` : h.conBoletos}${x.edad ? ` · ${x.edad}+` : ""}`} image={x.img} onClick={() => router.push(x.href)} /></div>
-                    <div className="hidden lg:grid"><EventCard dark={x.dark} width={null} tag={x.cuando} title={x.title} meta={`${x.free ? h.gratis : x.desde != null ? `${h.desde} ${dinero(x.desde)}` : h.conBoletos}${x.edad ? ` · ${x.edad}+` : ""}`} image={x.img} onClick={() => router.push(x.href)} /></div>
-                  </div>
-                ))}
-              </div>
+              <EstaSemana d={semana} h={h} es={es} />
             </section>
           )}
 

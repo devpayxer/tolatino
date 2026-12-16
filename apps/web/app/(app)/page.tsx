@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const cfg = await homeConfig(loc.c.id), on = (k: string) => cfg.bloques.find((b) => b.key === k)?.on !== false;
   const [cats, abierto, hoy, barrio, semana, faltan, anuncios, h, t] = await Promise.all([categorias(lang, loc.ciudad), on("abierto") ? abiertoAhora(loc, lang, 4) : Promise.resolve([]),
     on("hoy") ? hoyOSemana(loc.c.id, loc, 10) : Promise.resolve({ historias: [], semana: false }), on("comunidad") ? barrioHablando(loc.c.id, u?.id ?? null).catch(() => null) : Promise.resolve(null),
-    on("semana") ? eventosSemana(loc, u?.id ?? null, lang === "es", 6) : Promise.resolve([]), u?.first_name ? faltaAceptar(u.id).catch(() => []) : Promise.resolve([]),
+    on("semana") ? eventosSemana(loc, u?.id ?? null, lang === "es", 10) : Promise.resolve(null), u?.first_name ? faltaAceptar(u.id).catch(() => []) : Promise.resolve([]),
     anunciosVivos(loc.c.id, !!u?.first_name, lang), pantalla("APP-HOME", lang), textosT(lang)]);
   // 9m · El mini mapa de la columna derecha (escritorio, L42): los negocios con pin cerca del punto de quien mira; tocarlo abre el Mapa.
   const [puntos, cercanos] = await Promise.all([puntosInicio(loc, 40).catch(() => []), cercanosInicio(loc, lang, 3).catch(() => [])]);

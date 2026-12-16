@@ -4,6 +4,9 @@
 export const HOME = {
   es: {
     hoy: "Hoy en el barrio", hoySemana: "Esta semana en el barrio", hoyVacio: "Todavía no hay avisos de los negocios esta semana.", hoyVacioK: "NOVEDADES", semana: "Esta semana", gratis: "GRATIS", desde: "DESDE ", conBoletos: "CON BOLETOS", comunidad: "Comunidad",
+    semanaNoche: "ESTA NOCHE", semanaResto: "EL RESTO DE LA SEMANA", semanaEsp: "ESPECIALES", semanaQuedan: "QUEDAN {t}", semanaHasta: "HASTA LAS {h}", semanaTermino: "TERMINÓ", semanaMi: "{n} MI",
+    semanaReservar: "Reservar", semanaGuardar: "Guardar", semanaQuitar: "Quitar de guardados", semanaCompartir: "Compartir", semanaCerrar: "Cerrar", semanaAnterior: "Anterior", semanaSiguiente: "Siguiente",
+    semanaLlama: "Llama a {n} para reservar", semanaVerEvento: "Ver el evento", semanaCopiado: "Enlace copiado para compartir.",
     pregunto: "PREGUNTÓ", encuesta: "ENCUESTA", aviso: "AVISO",
     comunidadSub: "La comunidad es para vecinos con cuenta. Entra para leer las respuestas y recomendar.", irComunidad: "Ir a la comunidad", entrar: "Entrar",
     anuncioK: "ANUNCIO", avisoCiudadK: "AVISO DE LA CIUDAD",
@@ -15,6 +18,9 @@ barrioFaltan: "Faltan {n} respuestas", barrioFalta1: "Falta 1 respuesta", barrio
   },
   en: {
     hoy: "Today nearby", hoySemana: "This week in the neighborhood", hoyVacio: "No notices from businesses yet this week.", hoyVacioK: "UPDATES", semana: "This week", gratis: "FREE", desde: "FROM ", conBoletos: "TICKETED", comunidad: "Community",
+    semanaNoche: "TONIGHT", semanaResto: "THE REST OF THE WEEK", semanaEsp: "SPECIALS", semanaQuedan: "{t} LEFT", semanaHasta: "UNTIL {h}", semanaTermino: "ENDED", semanaMi: "{n} MI",
+    semanaReservar: "Reserve", semanaGuardar: "Save", semanaQuitar: "Remove from saved", semanaCompartir: "Share", semanaCerrar: "Close", semanaAnterior: "Previous", semanaSiguiente: "Next",
+    semanaLlama: "Call {n} to reserve", semanaVerEvento: "See the event", semanaCopiado: "Link copied to share.",
     pregunto: "ASKED", encuesta: "POLL", aviso: "NOTICE",
     comunidadSub: "Community is for neighbors with an account. Sign in to read answers and recommend.", irComunidad: "Go to community", entrar: "Sign in",
     anuncioK: "ANNOUNCEMENT", avisoCiudadK: "CITY NOTICE",

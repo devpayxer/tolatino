@@ -6,6 +6,7 @@ import { bi, dinero, diaCorto, hora, mesCorto, repL, spanL, sumarDias, type Bi, 
 import { centroSQL, DIRECCION_EVENTO, PUNTO_EVENTO, radioSQL, type Punto } from "./punto";
 import { ventaFicha, type VentaFicha } from "./boletos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { especialesDe, type Especial } from "./eventos-especiales";
 
 /* 6b · El módulo Eventos del cliente (fase6-eventos.md §4 6b; prototipo «To'Latino Eventos» bqVals / nvVals / lsVals). El servidor decide:
    - Solo sale lo que la base marca `listable` (evento publicado y aprobado, sin ocultar, fecha programada, negocio con el módulo Eventos
@@ -233,12 +234,36 @@ export async function misRsvpN(userId: string | null) {
   return (await db().query<{ n: number }>(`select count(*)::int as n from rsvps r join event_dates d on d.id = r.event_date_id where r.user_id = $1 and r.status = 'going' and d.listable and d.ends_at > now()`, [userId])).rows[0]?.n ?? 0;
 }
 
-/* Inicio › Esta semana: lo de los próximos 7 días en el radio (6 tarjetas). */
-export async function eventosSemana(p: Punto, viewer: string | null, es: boolean, n = 6): Promise<TarjetaEvt[]> {
+/* C-016 · Inicio › Esta semana con flyers (variante C «Esta noche primero»). UNA consulta con límite sobre las fechas vivas de hoy a 7 días en el radio
+   (la primera viva de cada evento: una serie semanal sale una vez, «CADA VIERNES»), con lo que pide la pantalla en la misma fila: flyer (media del evento),
+   especiales (events.specials), lugar, distancia, dirección pública, teléfono del negocio (solo si el lugar es el propio negocio: nunca el de otro lugar),
+   guardados (favoritos del evento: «esta noche» es el de hoy con más) y la hora de la ciudad en minutos (el reloj del cliente parte de ella, no de la del teléfono). */
+export type SemanaEvt = {
+  id: string; fecha: string; href: string; img: string | null; title: string; venue: string; addr: string | null; mi: number | null; ldate: string;
+  dia: string; hoy: boolean; rep: string | null; h0: number; h1: number; desc: string; esp: Especial[]; tel: string | null; gs: number; saved: boolean;
+};
+export type SemanaDatos = { ahora: number; noche: boolean; items: SemanaEvt[] };
+type FilaS = FilaT & { addr: string | null; descr: Bi; esp: unknown; tel: string | null; gs: number; ahora: number };
+export async function eventosSemana(p: Punto, viewer: string | null, es: boolean, n = 10): Promise<SemanaDatos> {
   const centro = centroSQL(p), R = radioSQL(p), D = await diasCiudad(p.ciudad);
-  const r = await db().query<FilaT>(`select ${COLS_T(centro)} ${DESDE_T} where ${VIVO} and d.city_id = $2 and d.local_date <= $3::date and ${EN_RADIO(centro, R)} and ${PRIMERA()}
-                                     order by d.starts_at, d.id limit ${Math.max(1, Math.min(12, n))}`, [viewer, p.ciudad, sumarDias(D.hoy, 6)]);
-  return r.rows.map((x) => tarjeta(x, es, D));
+  const r = await db().query<FilaS>(`select ${COLS_T(centro)}, ${DIRECCION_EVENTO("e", "b")} as addr, e.description as descr, e.specials as esp,
+      case when e.venue_mode = 'own' then b.phone end as tel,
+      (select count(*)::int from favorites v where v.kind = 'event' and v.target_id = e.id::text) as gs,
+      (extract(hour from now() at time zone ci.timezone) * 60 + extract(minute from now() at time zone ci.timezone))::int as ahora
+    ${DESDE_T} where ${VIVO} and d.city_id = $2 and d.local_date <= $3::date and ${EN_RADIO(centro, R)} and ${PRIMERA()}
+    order by d.starts_at, d.id limit ${Math.max(1, Math.min(12, n))}`, [viewer, p.ciudad, sumarDias(D.hoy, 6)]);
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const corto = (iso: string) => { const t = diaCorto(iso, es).split(" "); return `${t[0]} ${es ? t[1] : t[2]}`.toUpperCase(); };
+  const items: SemanaEvt[] = r.rows.map((x) => ({
+    id: x.eid, fecha: x.fid, href: `/eventos/${x.slug}?fecha=${x.fid}`, img: x.img, title: bi(x.title, es), venue: x.venue, addr: x.addr, mi: x.mi, ldate: x.ldate,
+    hoy: x.ldate <= D.hoy, dia: x.ldate <= D.hoy ? E2("HOY", "TODAY") : corto(x.ldate), rep: x.kind === "series" && x.rep ? repL(x.inicio, x.rep, es).toUpperCase() || null : null,
+    h0: x.h0, h1: x.h1, desc: bi(x.descr, es), esp: especialesDe(x.esp), tel: x.tel, gs: x.gs, saved: x.saved,
+  }));
+  // Esta noche = el de hoy con más guardados (a igualdad, el que empieza antes); va primero, el resto sigue por fecha.
+  let k = -1;
+  items.forEach((x, i) => { if (x.ldate <= D.hoy && (k < 0 || x.gs > items[k]!.gs)) k = i; });
+  if (k > 0) items.unshift(...items.splice(k, 1));
+  return { ahora: r.rows[0]?.ahora ?? 0, noche: k >= 0, items };
 }
 
 /* C-003 · La tarjeta de UN evento tal como sale en Patrocinados (la vista previa del panel): su próxima fecha viva. */
