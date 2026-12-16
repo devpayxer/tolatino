@@ -1,7 +1,7 @@
 # Hoy en el barrio · Today nearby
 
 _Pantallas: **Comunidad › Hoy en el barrio** (`/comunidad/hoy`, APP-COM-HOY), y en carrusel en **Inicio**, **Negocios** y el muro de la Comunidad.
-Teléfono y escritorio. **Abierto a todos**, con o sin cuenta: solo sale lo que publican los negocios, nunca nada de un vecino. Versión: 16 dic 2026.
+Teléfono y escritorio. **Abierto a todos**, con o sin cuenta: solo sale lo que publican los negocios, nunca nada de un vecino. Versión: 7 nov 2026.
 Audiencia: vecino. Tema: comunidad._
 
 ## Qué es
@@ -17,8 +17,6 @@ Lo que traen **hoy** los negocios de tu ciudad: ofertas, «hoy hay», avisos y n
 - **Si hoy no hay avisos** (o no de esa categoría), lo dice y te muestra los **Nuevos en el barrio**.
 - En **Inicio** y **Negocios** sale en carrusel (desliza en el teléfono, flechas en escritorio) con «Ver todo». Dentro de la
   Comunidad es una pestaña junto a **Conversación**, y sale también en el muro después de las primeras publicaciones.
-- **En el Inicio va siempre arriba.** Si hoy ningún negocio publicó, muestra lo de los últimos 7 días con el título **«Esta semana en el
-  barrio»** (cada aviso dice hace cuánto: «HACE 3 D»; hasta 3 por negocio). Si en la semana tampoco hay nada, lo dice en una tarjeta.
 - **Si sigues a un negocio**, cuando publica algo que entra a Hoy te llega una vez «Hoy en un negocio que sigues» en la campana
   (sin SMS). Se apaga en Mi cuenta › Avisos › Negocios que guardas › «Lo que traen hoy».
 
@@ -65,8 +63,6 @@ by itself.
 - **If there are no notices today** (or none in that category), it says so and shows you **New in the neighborhood**.
 - In **Home** and **Businesses** it shows as a carousel (swipe on the phone, arrows on desktop) with «See all». Inside the Community it is a tab
   next to **Conversation**, and it also shows in the feed after the first posts.
-- **On Home it is always at the top.** If no business posted today, it shows the last 7 days with the title **"This week in the
-  neighborhood"** (each notice says how long ago: "3 D AGO"; up to 3 per business). If there is nothing that week either, a card says so.
 - **If you follow a business**, when it posts something that enters Today you get «Today at a business you follow» once in the bell (no SMS). You
   turn it off in My account › Notices › Businesses you save › «What they have today».
 

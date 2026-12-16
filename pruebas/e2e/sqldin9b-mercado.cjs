@@ -207,14 +207,14 @@ const avisosDe = (tpl, num, desde = 0) => avisados.slice(desde).filter((a) => a[
               select o.id, $3::uuid, $2, 'hzl', 'full', 'card', $4, 5000, 5000, 0, 'held', 'visa', '4242', now() from o)
         select id::text from o`, [num, BT, UA, pi])).id;
       P.plan.set(pi, () => ({ ok: false, codigo: 'card_declined' }));
-      const r = await APT.cobrarApartado(op, { negocio: BT });
+      const r = await APT.cobrarApartado(op);
       const p = await pago(op, 'full');
       ok(r.cobrado === 0 && r.liberado === 0 && p.st === 'held' && p.fc === 'card_declined' && await evs(op, 'payment_captured') === 0, `nada cobrado; sigue retenido con su código y sin evento (${JSON.stringify(r)}, ${p.st}, ${p.fc})`);
       P.plan.delete(pi);
-      const r2 = await APT.cobrarApartado(op, { negocio: BT });
+      const r2 = await APT.cobrarApartado(op);
       const p2 = await pago(op, 'full');
       ok(r2.cobrado === 4500 && r2.liberado === 500 && p2.st === 'captured' && p2.amt === 4500 && p2.fc === null && await evs(op, 'payment_captured') === 1, `el reintento cobra lo apartado + el envío ($45) y suelta el resto ($5) (${JSON.stringify(r2)})`);
-      const r3 = await APT.cobrarApartado(op, { negocio: BT });
+      const r3 = await APT.cobrarApartado(op);
       ok(r3.cobrado === 0 && P.cobros.filter((c) => c[0] === pi).length === 2, 'otra vez: ya cobrado, no se vuelve a pedir');
     }
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }

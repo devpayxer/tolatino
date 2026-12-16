@@ -7,7 +7,7 @@ import type { Lang } from "./idioma";
    city_home_config (un aviso fijo bajo el lugar y los bloques encendidos y su orden) y los anuncios vivos de la ciudad (announcements: el banner con
    fechas). Sin fila = todo encendido, en el orden de fábrica: nada se ve distinto hasta que alguien lo cambia. Si la base no responde, el Inicio sale
    completo (nunca se corta por esto). Copia de 15 s por ciudad que la base vacía por NOTIFY (canal tl_config). */
-export const BLOQUES = ["categorias", "comunidad", "hoy", "abierto", "semana", "publica"] as const;
+export const BLOQUES = ["categorias", "hoy", "abierto", "semana", "comunidad", "publica"] as const;
 export type BloqueHome = (typeof BLOQUES)[number];
 export type Par = { es: string; en: string };
 export type HomeCfg = { aviso: Par | null; bloques: { key: BloqueHome; on: boolean }[] };

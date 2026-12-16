@@ -382,8 +382,7 @@ function SiteHeader({
     style: {
       padding: '0 30px',
       display: 'flex',
-      justifyContent: 'center',
-      gap: 44,
+      gap: 28,
       overflowX: 'auto',
       scrollbarWidth: 'none'
     }
@@ -397,16 +396,16 @@ function SiteHeader({
         flex: 'none',
         display: 'flex',
         alignItems: 'center',
-        gap: 10,
-        padding: '13px 2px 13px',
-        font: '800 14px ' + mono,
+        gap: 8,
+        padding: '12px 0 13px',
+        font: '800 12.5px ' + mono,
         letterSpacing: '.08em',
-        color: on ? 'var(--tl-ink)' : 'rgba(11,14,18,.72)',
-        borderBottom: '3px solid ' + (on ? 'var(--tl-ink)' : 'transparent'),
+        color: on ? 'var(--tl-ink)' : 'rgba(11,14,18,.6)',
+        borderBottom: '2.5px solid ' + (on ? 'var(--tl-ink)' : 'transparent'),
         cursor: 'pointer',
         whiteSpace: 'nowrap'
       }
-    }, t.art ? t.art : t.icon ? /*#__PURE__*/React.createElement(__ds_scope.Icon, {
+    }, t.icon ? /*#__PURE__*/React.createElement(__ds_scope.Icon, {
       name: t.icon,
       size: 16,
       strokeWidth: 1.9

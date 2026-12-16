@@ -4,7 +4,7 @@ import type { Staff } from "./admin";
 import { huella } from "./cifrado";
 import { usd } from "./dinero-comun";
 import { db, tx } from "./db";
-import { destinoDelPedido, destinosDelTramo, numeroParaPuentear, pedidosConDestino, tramosConDestino } from "./llamada-puente";
+import { numeroParaPuentear } from "./llamada-puente";
 import * as V from "./voz-proveedor";
 
 /* 9w-6 · Llamar con número oculto (decisión AZ; plan repartidor-envios-mandao.md §5.1; migración 0273). Entre el repartidor y la otra parte del tramo:
@@ -40,14 +40,6 @@ function enPalabras(e: unknown): Bi | null {
   return null;
 }
 
-
-/* Seguridad · S-11 (el botón) · «Llamar» solo se ofrece si el servidor va a dejar llamar: además de lo que mira la base (interruptor, entrega activa, tope del
-   mes, par válido), quien llama tiene su teléfono verificado de EE. UU. y el destino de la otra parte es uno de EE. UU. validado (lib/llamada-puente.ts, la
-   misma lista que la orden de puentear). Sin eso, no hay botón y la app ofrece el chat. Una consulta por pantalla, nunca una por fila. */
-const telCliente = (t: string | null | undefined): boolean => /^\+1\d{10}$/.test(String(t ?? ""));
-async function telQueLlama(userId: string): Promise<boolean> {
-  return telCliente((await db().query<{ t: string | null }>(`select phone as t from users where id = $1::uuid and phone_verified_at is not null`, [userId])).rows[0]?.t);
-}
 /* ── ¿Hay botón? ── */
 /* A quién puede llamar esta persona en este tramo (para dibujar «Llamar»). Vacío = sin botón: sin proveedor, con el interruptor apagado, con el tramo no
    activo, con el tope del mes, o si no es parte del tramo. Lo mismo que vuelve a mirar llamada_intentar. */
@@ -55,11 +47,7 @@ export type Quien = { userId: string; negocio?: string | null };
 export async function llamadaDisponible(quien: Quien, legId: string): Promise<Papel[]> {
   if (!V.proveedorVoz() || !UUID.test(String(quien.userId)) || !ID.test(String(legId))) return [];
   const de = await papelDe(quien, legId);
-  if (!de) return [];
-  const roles = await disponibles(legId, de);
-  if (!roles.length || !(await telQueLlama(quien.userId))) return [];
-  const bien = await destinosDelTramo(legId, roles);
-  return roles.filter((a) => bien.includes(a));
+  return de ? disponibles(legId, de) : [];
 }
 async function disponibles(legId: string, de: Papel): Promise<Papel[]> {
   const r = (await db().query<{ a: Papel[] | null }>(
@@ -105,7 +93,6 @@ export async function pedirLlamada(quien: Quien, legId: string, a: string): Prom
   if (!de) return no("No puedes llamar en este viaje.", "You can't call on this trip.");
   const tel = (await db().query<{ t: string | null }>(`select phone as t from users where id = $1::uuid and phone_verified_at is not null`, [quien.userId])).rows[0]?.t ?? null;
   if (!tel || !/^\+1\d{10}$/.test(tel)) return no("Tu cuenta no tiene un teléfono verificado.", "Your account doesn't have a verified phone.");
-  if (!(await destinosDelTramo(legId, [a])).length) return no("Llamar no está disponible ahora. Escríbele por la app.", "Calling isn't available right now. Message them in the app."); // S-11 · el mismo destino que valida el botón
   const h = huella(tel), P = nuevoPin();
   return intentar(() => db().query<{ id: string }>(`select llamada_intentar_pin($1::bigint, $2, $3, $4::uuid, $5, $6, $7, $8)::text as id`, [legId, de, a, quien.userId, h, prov, P.sal, P.h]), numero, P.pin);
 }
@@ -126,17 +113,16 @@ export async function llamadaDisponiblePedido(userId: string, numero: string): P
   const p = await papelEnPedido(userId, numero);
   if (!p) return [];
   const ok = (await db().query<{ ok: boolean }>(`select llamada_pedido_disponible($1::bigint, $2) as ok`, [p.id, p.de])).rows[0]?.ok;
-  return ok && (await telQueLlama(userId)) && (await destinoDelPedido(p.id, p.a)) ? [p.a] : [];
+  return ok ? [p.a] : [];
 }
 /* De estos pedidos activos de la persona como repartidor, en cuáles hay «Llamar» (una consulta; lo mismo que vuelve a mirar llamada_pedido_intentar_pin). */
 export async function pedidosParaLlamar(userId: string, numeros: string[]): Promise<string[]> {
   if (!V.proveedorVoz() || !V.numeroVoz() || !UUID.test(String(userId))) return [];
   const ns = numeros.filter((n) => NUM_PEDIDO.test(String(n))).slice(0, 50);
   if (!ns.length) return [];
-  const activos = (await db().query<{ n: string }>(
+  return (await db().query<{ n: string }>(
     `select o.number as n from operations o join delivery_drivers d on d.id = o.driver_id
       where d.user_id = $2::uuid and o.number = any($1::text[]) and o.kind in ('order', 'market_order') and coalesce(o.mode, 'pickup') = 'delivery' and llamada_pedido_disponible(o.id, 'driver')`, [ns, userId])).rows.map((x) => x.n);
-  return activos.length && (await telQueLlama(userId)) ? pedidosConDestino(activos, "customer") : []; // S-11 · y el destino del cliente, el mismo que valida la ruta
 }
 export async function pedirLlamadaPedido(userId: string, numero: string): Promise<Intento> {
   const prov = V.proveedorVoz(), numeroVoz = V.numeroVoz();
@@ -145,7 +131,6 @@ export async function pedirLlamadaPedido(userId: string, numero: string): Promis
   if (!p) return no("No puedes llamar en este viaje.", "You can't call on this trip.");
   const tel = (await db().query<{ t: string | null }>(`select phone as t from users where id = $1::uuid and phone_verified_at is not null`, [userId])).rows[0]?.t ?? null;
   if (!tel || !/^\+1\d{10}$/.test(tel)) return no("Tu cuenta no tiene un teléfono verificado.", "Your account doesn't have a verified phone.");
-  if (!(await destinoDelPedido(p.id, p.a))) return no("Llamar no está disponible ahora. Escríbele por la app.", "Calling isn't available right now. Message them in the app."); // S-11 · el mismo destino que valida el botón
   const h = huella(tel), P = nuevoPin();
   return intentar(() => db().query<{ id: string }>(`select llamada_pedido_intentar_pin($1::bigint, $2, $3, $4::uuid, $5, $6, $7, $8)::text as id`, [p.id, p.de, p.a, userId, h, prov, P.sal, P.h]), numeroVoz, P.pin);
 }
@@ -155,7 +140,6 @@ export async function pedirLlamadaDesdeLink(token: string, dispositivo: string, 
   const prov = V.proveedorVoz(), numero = V.numeroVoz();
   if (!prov || !numero) return no("Llamar no está disponible ahora. Escríbele por la app.", "Calling isn't available right now. Message them in the app.");
   if (!TOKEN.test(String(token)) || String(dispositivo ?? "").length < 16 || !ID.test(String(legId))) return no("Este link ya no sirve.", "This link no longer works.");
-  if (!(await tramosParaLlamarDesdeLink(token, dispositivo)).includes(String(legId))) return no("Este link ya no sirve.", "This link no longer works."); // S-11 · el link se valida antes que el destino: la misma respuesta con o sin destino válido
   const t = createHash("sha256").update(token).digest("hex"), d = huella(`link:${dispositivo}`), P = nuevoPin();
   return intentar(() => db().query<{ id: string }>(`select llamada_intentar_link_pin($1::bigint, $2, $3, $4, $5, $6)::text as id`, [legId, t, d, prov, P.sal, P.h]), numero, P.pin);
 }
@@ -174,7 +158,7 @@ export async function tramosParaLlamarDesdeLink(token: string, dispositivo: stri
         and x.party_id in (l.pickup_party_id, l.dropoff_party_id)
         and llamada_tramo_activo(l.status) and flag_en_ciudad('reparto.llamada_oculta', l.city_id) and llamada_bajo_tope() and llamada_par_valido(l.id, x.role, 'driver')`,
     [t, d])).rows[0];
-  return tramosConDestino(r?.ids ?? [], "driver"); // S-11 · y el destino del repartidor, el mismo que valida la ruta
+  return r?.ids ?? [];
 }
 /* El intento en la base (una consulta) y, en otra, hasta cuándo vale: una fila que inserta una función no se ve en la misma consulta que la llama. */
 async function intentar(pedir: () => Promise<{ rows: { id: string }[] }>, numero: string, pin: string): Promise<Intento> {
@@ -291,8 +275,7 @@ export async function recibirEventoVoz(cuerpo: Buffer, firma: string | null, hor
       ok = false; motivo = "error";
     }
     if (!ok) {
-      // Seguridad · S-11 · Anotar la fallida con un reintento antes de rechazar: si se perdiera, quedaría puenteando y el barrido la cobraría al tope.
-      try { await db().query(`select llamada_evento($1::bigint, 'fallo', null, $2)`, [id, motivo]); } catch { try { await db().query(`select llamada_evento($1::bigint, 'fallo', null, $2)`, [id, motivo]); } catch { /* sin base dos veces: el barrido la cierra (sin_aviso) */ } }
+      try { await db().query(`select llamada_evento($1::bigint, 'fallo', null, $2)`, [id, motivo]); } catch { /* sin base: el barrido la cierra (sin_aviso) */ }
       await V.comando(e.llamada, { accion: "reject" }, `tl-${id}-reject`);
     }
   } else if (hacer.rechazar) await V.comando(e.llamada, { accion: "reject" }, `tl-${e.id}-reject`);

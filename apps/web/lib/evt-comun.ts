@@ -1,6 +1,5 @@
 import { usd } from "./dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import type { Especial } from "./eventos-especiales";
 /* 6a · Eventos: lo común al cliente y al servidor (fase6-eventos.md §4 6a; prototipo TLEvP en dash2-evt.js y evEdit / evMiss del
    Panel v2). El formato (noche · comida · clase · fe · comunidad) vive en la base (event_formats) y llega aquí como FormatoEvt: el
    editor muestra solo sus campos y sus palabras, y el servidor valida con las mismas reglas (faltaEvt) antes de guardar. Nada de
@@ -40,8 +39,6 @@ export type BorradorEvt = {
   entrada: Entrada; cupo: number; personas: number; contar: boolean;
   boletos: Boleto[]; mesas: Mesa[]; extras: Extra[]; maxP: number; hasta: "start" | "doors" | "day_before";
   lu: Linea[]; gen: string[]; edad: number; pideId: boolean; vest: Bi; ninos: boolean; comidaLocal: boolean; antes: Bi[];
-  /* C-016 · Los especiales («cubetazo 2×$20 hasta las 10»): como «Antes de ir», no van a revisión al cambiar; los valida eventos-especiales.ts. */
-  esp: Especial[];
   /* 6f · Duración: una fecha, una serie (rep) o varios días seguidos (span 2–30, con horario por día dh y aforo por día dcap). */
   rep: Repite; span: number; dh: HorarioDia[] | null; dcap: number;
 };
@@ -83,7 +80,7 @@ export function nuevoBorrador(F: FormatoEvt, hoyIso: string): BorradorEvt {
     fmt: F.key, ti: { es: "", en: "" }, desc: { es: "", en: "" }, fotos: [], dia: sumarDias(hoyIso, 2), h0: F.f.h0, h1: F.f.h0 + F.f.len, puertas: F.f.dr,
     donde: "own", lugar: "", dir: "", cp: "", entrada: F.f.entry, cupo: 0, personas: F.f.party ? 6 : 1, contar: false,
     boletos: F.f.entry === "tickets" ? [{ id: "t1", n: { ...F.f.tk0 }, s: { es: "", en: "" }, p: F.f.p0, cap: F.f.c0, off: false }] : [], mesas: [], extras: [], maxP: 0, hasta: "start",
-    lu: [], gen: [], edad: F.f.age0, pideId: F.f.age0 > 0, vest: { es: "", en: "" }, ninos: F.f.kids === "care", comidaLocal: F.f.payAt, antes: [], esp: [],
+    lu: [], gen: [], edad: F.f.age0, pideId: F.f.age0 > 0, vest: { es: "", en: "" }, ninos: F.f.kids === "care", comidaLocal: F.f.payAt, antes: [],
     rep: { k: "none", days: [], n: 8, skip: [] }, span: 1, dh: null, dcap: 0,
   };
 }

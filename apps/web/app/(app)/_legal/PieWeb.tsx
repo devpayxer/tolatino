@@ -2,7 +2,6 @@ import { pieEnTodas } from "@/lib/cms-home";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { titulosLegales, type ClaveLegal } from "@/lib/legal";
-import { datosPie } from "@/lib/pie-datos";
 import { ubicacion } from "@/lib/ubicacion";
 import { PieLegal } from "./PieLegal";
 
@@ -16,6 +15,5 @@ export async function PieWeb() {
   if (!(await pieEnTodas())) return null;
   const [lang, u] = await Promise.all([idioma(), yo().catch(() => null)]);
   const [loc, titulos] = await Promise.all([ubicacion(u).catch(() => null), titulosLegales()]);
-  const datos = await datosPie(loc?.c.id);
-  return <div data-pie-web><PieLegal datos={datos} en={lang === "en"} ciudad={loc ? `${loc.c.name}, ${loc.c.state}` : "Hazleton, PA"} paginas={titulos.map((t) => ({ k: t.key, t: t.title[lang], g: GRUPO[t.key] }))} /></div>;
+  return <div data-pie-web><PieLegal en={lang === "en"} ciudad={loc ? `${loc.c.name}, ${loc.c.state}` : "Hazleton, PA"} paginas={titulos.map((t) => ({ k: t.key, t: t.title[lang], g: GRUPO[t.key] }))} /></div>;
 }

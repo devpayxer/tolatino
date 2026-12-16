@@ -6,7 +6,6 @@ import { bi, dinero, diaCorto, hora, mesCorto, repL, spanL, sumarDias, type Bi, 
 import { centroSQL, DIRECCION_EVENTO, PUNTO_EVENTO, radioSQL, type Punto } from "./punto";
 import { ventaFicha, type VentaFicha } from "./boletos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { especialesDe, type Especial } from "./eventos-especiales";
 
 /* 6b · El módulo Eventos del cliente (fase6-eventos.md §4 6b; prototipo «To'Latino Eventos» bqVals / nvVals / lsVals). El servidor decide:
    - Solo sale lo que la base marca `listable` (evento publicado y aprobado, sin ocultar, fecha programada, negocio con el módulo Eventos
@@ -234,36 +233,12 @@ export async function misRsvpN(userId: string | null) {
   return (await db().query<{ n: number }>(`select count(*)::int as n from rsvps r join event_dates d on d.id = r.event_date_id where r.user_id = $1 and r.status = 'going' and d.listable and d.ends_at > now()`, [userId])).rows[0]?.n ?? 0;
 }
 
-/* C-016 · Inicio › Esta semana con flyers (variante C «Esta noche primero»). UNA consulta con límite sobre las fechas vivas de hoy a 7 días en el radio
-   (la primera viva de cada evento: una serie semanal sale una vez, «CADA VIERNES»), con lo que pide la pantalla en la misma fila: flyer (media del evento),
-   especiales (events.specials), lugar, distancia, dirección pública, teléfono del negocio (solo si el lugar es el propio negocio: nunca el de otro lugar),
-   guardados (favoritos del evento: «esta noche» es el de hoy con más) y la hora de la ciudad en minutos (el reloj del cliente parte de ella, no de la del teléfono). */
-export type SemanaEvt = {
-  id: string; fecha: string; href: string; img: string | null; title: string; venue: string; addr: string | null; mi: number | null; ldate: string;
-  dia: string; hoy: boolean; ayer: boolean; rep: string | null; h0: number; h1: number; desc: string; esp: Especial[]; tel: string | null; gs: number; saved: boolean;
-};
-export type SemanaDatos = { ahora: number; noche: boolean; items: SemanaEvt[] };
-type FilaS = FilaT & { addr: string | null; descr: Bi; esp: unknown; tel: string | null; gs: number; ahora: number };
-export async function eventosSemana(p: Punto, viewer: string | null, es: boolean, n = 10): Promise<SemanaDatos> {
+/* Inicio › Esta semana: lo de los próximos 7 días en el radio (6 tarjetas). */
+export async function eventosSemana(p: Punto, viewer: string | null, es: boolean, n = 6): Promise<TarjetaEvt[]> {
   const centro = centroSQL(p), R = radioSQL(p), D = await diasCiudad(p.ciudad);
-  const r = await db().query<FilaS>(`select ${COLS_T(centro)}, ${DIRECCION_EVENTO("e", "b")} as addr, e.description as descr, e.specials as esp,
-      case when e.venue_mode = 'own' then b.phone end as tel,
-      (select count(*)::int from favorites v where v.kind = 'event' and v.target_id = e.id::text) as gs,
-      (extract(hour from now() at time zone ci.timezone) * 60 + extract(minute from now() at time zone ci.timezone))::int as ahora
-    ${DESDE_T} where ${VIVO} and d.city_id = $2 and d.local_date <= $3::date and ${EN_RADIO(centro, R)} and ${PRIMERA()}
-    order by d.starts_at, d.id limit ${Math.max(1, Math.min(12, n))}`, [viewer, p.ciudad, sumarDias(D.hoy, 6)]);
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const corto = (iso: string) => { const t = diaCorto(iso, es).split(" "); return `${t[0]} ${es ? t[1] : t[2]}`.toUpperCase(); };
-  const items: SemanaEvt[] = r.rows.map((x) => ({
-    id: x.eid, fecha: x.fid, href: `/eventos/${x.slug}?fecha=${x.fid}`, img: x.img, title: bi(x.title, es), venue: x.venue, addr: x.addr, mi: x.mi, ldate: x.ldate,
-    hoy: x.ldate <= D.hoy, ayer: x.ldate < D.hoy, dia: x.ldate <= D.hoy ? E2("HOY", "TODAY") : corto(x.ldate), rep: x.kind === "series" && x.rep ? repL(x.inicio, x.rep, es).toUpperCase() || null : null,
-    h0: x.h0, h1: x.h1, desc: bi(x.descr, es), esp: especialesDe(x.esp), tel: x.tel, gs: x.gs, saved: x.saved,
-  }));
-  // Esta noche = el de hoy con más guardados (a igualdad, el que empieza antes); va primero, el resto sigue por fecha.
-  let k = -1;
-  items.forEach((x, i) => { if (x.ldate <= D.hoy && (k < 0 || x.gs > items[k]!.gs)) k = i; });
-  if (k > 0) items.unshift(...items.splice(k, 1));
-  return { ahora: r.rows[0]?.ahora ?? 0, noche: k >= 0, items };
+  const r = await db().query<FilaT>(`select ${COLS_T(centro)} ${DESDE_T} where ${VIVO} and d.city_id = $2 and d.local_date <= $3::date and ${EN_RADIO(centro, R)} and ${PRIMERA()}
+                                     order by d.starts_at, d.id limit ${Math.max(1, Math.min(12, n))}`, [viewer, p.ciudad, sumarDias(D.hoy, 6)]);
+  return r.rows.map((x) => tarjeta(x, es, D));
 }
 
 /* C-003 · La tarjeta de UN evento tal como sale en Patrocinados (la vista previa del panel): su próxima fecha viva. */
@@ -310,8 +285,6 @@ export type FichaEvt = {
   title: string; desc: string; img: string | null; gal: string[]; dia: string; ldate: string; h0: number; h1: number; doors: number | null; hoy: boolean; pasado: boolean;
   venue: string; addr: string | null; zona: string | null; lat: number | null; lng: number | null; mi: number | null; ciudad: string; estado: string;
   edad: number; pideId: boolean; vest: string; kids: "fam" | "care" | null; comidaLocal: boolean; antes: string[]; generos: string[];
-  // C-016 · Los especiales de esta noche (texto en el idioma de quien mira, hasta = minuto del día o null) y el minuto de ahora en la ciudad.
-  esp: { t: string; hasta: number | null }[]; ahoraMin: number;
   entry: Entrada; free: boolean; cupo: number; quedan: number | null; partyMax: number; van: number;
   boletos: { n: string; s: string; p: number }[]; mesas: { z: string; seats: number; min: number; dep: number }[];
   lu: { t: string; who: string; role: string }[];
@@ -332,7 +305,7 @@ export type FichaEvt = {
 type FilaF = {
   eid: string; fid: string; slug: string; fmt: FormatoKey; status: "live" | "paused"; title: Bi; description: Bi; ldate: string; h0: number; h1: number; dmin: number; venue_mode: "own" | "other";
   venue: string; addr: string | null; lat: number | null; lng: number | null; mi: number | null; ciudad: string; estado: string; edad: number; pide: boolean; vest: Bi | null; kids: "fam" | "care" | null;
-  comida: boolean; antes: Bi[]; specials: unknown; ahora_min: number; genres: string[]; entry: Entrada; cupo: number; rsvp_n: number; going_n: number; party_max: number; tickets: Boleto[]; mesas: Mesa[];
+  comida: boolean; antes: Bi[]; genres: string[]; entry: Entrada; cupo: number; rsvp_n: number; going_n: number; party_max: number; tickets: Boleto[]; mesas: Mesa[];
   biz: string; bname: string; casa: boolean; verified: boolean; pro: boolean; hoyL: string; pasado: boolean; abierto: boolean; hasta_min: number; start: string; end: string;
   mia: number | null; saved: boolean; city: string; label: Bi; sub: Bi; icon: string; dark: boolean; ages: number[]; fields: FormatoEvt["f"];
   kind: "single" | "series" | "span"; rep: Repite | null; span: number; inicio: string; luo: { h: number; who: string; role: Bi }[] | null; ancla: string | null;
@@ -351,11 +324,10 @@ export async function fichaEvento(slug: string, fecha: string | null, viewer: st
             (extract(epoch from d.starts_at - d.doors_at) / 60)::int as dmin, e.venue_mode,
             case when e.venue_mode = 'other' then e.venue_name else b.name end as venue, ${DIRECCION_EVENTO("e", "b")} as addr, ${PUNTO_EVENTO("e", "b")},
             ${centro ? `case when d.geom is null then null else round((st_distance(d.geom, ${centro}) / 1609.34)::numeric, 1)::float end` : "null::float"} as mi,
-            ci.name as ciudad, ci.state as estado, e.min_age as edad, e.id_required as pide, e.dress_code as vest, e.kids, e.food_paid_at_venue as comida, e.before_you_go as antes, e.specials,
+            ci.name as ciudad, ci.state as estado, e.min_age as edad, e.id_required as pide, e.dress_code as vest, e.kids, e.food_paid_at_venue as comida, e.before_you_go as antes,
             e.genres, e.entry, e.rsvp_capacity as cupo, d.rsvp_n, d.going_n, e.party_max, e.tickets_cfg as tickets, e.tables_cfg as mesas,
             b.id as biz, b.name as bname, b.works_from_home as casa, coalesce(s.verified, false) as verified, coalesce(s.plan, 'free') = 'pro' as pro,
             to_char(now() at time zone ci.timezone, 'YYYY-MM-DD') as "hoyL", d.ends_at <= now() as pasado,
-            (extract(hour from now() at time zone ci.timezone) * 60 + extract(minute from now() at time zone ci.timezone))::int as ahora_min,
             now() < d.doors_at + make_interval(mins => $4::int) as abierto,
             (extract(hour from (d.doors_at + make_interval(mins => $4::int)) at time zone ci.timezone) * 60 + extract(minute from (d.doors_at + make_interval(mins => $4::int)) at time zone ci.timezone))::int as hasta_min,
             to_char(d.starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as start, to_char(d.ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "end",
@@ -396,8 +368,7 @@ export async function fichaEvento(slug: string, fecha: string | null, viewer: st
     title: nm(r.title), desc: nm(r.description), img: G.rows[0]?.url ?? null, gal: G.rows.slice(1).map((x) => x.url), dia: diaCorto(r.ldate, es).toUpperCase(), ldate: r.ldate,
     h0: r.h0, h1: r.h1, doors: r.dmin > 0 ? r.h0 - r.dmin : null, hoy: r.ldate === r.hoyL, pasado: r.pasado,
     venue: r.venue, addr: r.addr, zona, lat: r.lat, lng: r.lng, mi: r.mi, ciudad: r.ciudad, estado: r.estado,
-    edad: r.edad, pideId: r.pide, vest: nm(r.vest), kids: r.kids, comidaLocal: r.comida, antes: (r.antes ?? []).map(nm).filter(Boolean),
-    esp: especialesDe(r.specials).map((x) => ({ t: nm(x.t), hasta: x.hasta })), ahoraMin: r.ahora_min, generos: gen.rows.map((g) => nm(g.label)),
+    edad: r.edad, pideId: r.pide, vest: nm(r.vest), kids: r.kids, comidaLocal: r.comida, antes: (r.antes ?? []).map(nm).filter(Boolean), generos: gen.rows.map((g) => nm(g.label)),
     entry: r.entry, free, cupo: r.cupo, quedan, partyMax: r.party_max, van: r.going_n,
     boletos: free ? [] : (r.tickets ?? []).filter((b) => !b.off).map((b) => ({ n: nm(b.n), s: nm(b.s), p: b.p })),
     mesas: free ? [] : (r.mesas ?? []).map((x) => ({ z: nm(x.z), seats: x.seats, min: x.min, dep: x.dep })),

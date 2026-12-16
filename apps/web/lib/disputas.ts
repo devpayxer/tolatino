@@ -1,5 +1,4 @@
 import "server-only";
-import { type Acceso, hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
 import { pasarela } from "./pagos/pasarela";
@@ -31,7 +30,7 @@ async function abrirCaso(c: PoolClient, disputa: string, negocio: string | null,
    tomada) y avisarDisputa (después del commit). registrarDisputa las une (el simulador). */
 type DatosDisputa = { stripeId: string; pi: string; amount: number; reason: string; dueBy: string | null; status?: string; simulated?: boolean };
 export async function registrarDisputa(x: DatosDisputa) {
-  const r = await txAcceso({ sistema: "disputas" }, (c) => registrarDisputaEn(c, x));
+  const r = await tx((c) => registrarDisputaEn(c, x));
   return { ...r, avisado: await avisarDisputa(r, x.amount) };
 }
 export async function registrarDisputaEn(c: PoolClient, x: DatosDisputa): Promise<{ id: string; nuevo: boolean; biz: string | null; op: string | null; escrito: boolean }> {
@@ -104,7 +103,6 @@ export async function cerrarDisputa(stripeId: string, status: string) {
   if (d) await avisarCierreDisputa(d);
 }
 export async function cerrarDisputaEn(c: PoolClient, stripeId: string, status: string): Promise<Cierre | null> {
-  if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "disputas" }); // Seguridad · S-02 (0471)
   {
     await candadoDeDisputa(c, stripeId);
     const x = (await c.query<{ id: string; biz: string | null; op: string | null; antes: string; city: string | null }>(
@@ -157,11 +155,8 @@ export async function avisarCierreDisputa(d: { id: string; biz: string | null; o
 
 /* La evidencia que ya tenemos del pedido (diseño «EVIDENCIA QUE TENEMOS»). */
 export type Evidencia = { lineas: string[]; resumen: string; producto: string; cliente: string; fecha: string; envio: string | null };
-/* Seguridad · S-02 (revisión de 0470, B1) · Quién lee los mensajes del chat de la evidencia: la persona del equipo que mira o responde la disputa
-   (equipo); el sistema solo en el barrido (sin persona del equipo). */
-const quienDisp = (staffId: string | null | undefined): Acceso => (staffId ? { equipo: staffId } : { sistema: "disputas" });
-export async function evidenciaDe(disputa: string, staffId?: string | null): Promise<Evidencia | null> {
-  const o = (await qAcceso<{ op: string; num: string; mode: string; total: number; cliente: string; negocio: string; enviado: string; dir: string | null; tz: string; tarjeta: string | null; devuelto: number }>(quienDisp(staffId), 
+export async function evidenciaDe(disputa: string): Promise<Evidencia | null> {
+  const o = (await db().query<{ op: string; num: string; mode: string; total: number; cliente: string; negocio: string; enviado: string; dir: string | null; tz: string; tarjeta: string | null; devuelto: number }>(
     `select /* pantalla */ o.id::text as op, o.number as num, case when o.kind = 'tickets' then 'tickets_evt' else o.mode end as mode, o.total_cents as total, b.name as negocio,
             coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Cliente') as cliente,
             to_char(coalesce(o.sent_at, o.confirmed_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as enviado, c.timezone as tz,
@@ -176,7 +171,7 @@ export async function evidenciaDe(disputa: string, staffId?: string | null): Pro
   const [L, E, M] = await Promise.all([
     db().query<{ q: number; n: string }>(`select qty as q, coalesce(name ->> 'es', name::text, '') as n from operation_lines where operation_id = $1::bigint order by id`, [o.op]).catch(() => ({ rows: [] as { q: number; n: string }[] })),
     db().query<{ kind: string; at: string }>(`select kind, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from operation_events where operation_id = $1::bigint order by id`, [o.op]).catch(() => ({ rows: [] as { kind: string; at: string }[] })),
-    qAcceso<{ n: number }>(quienDisp(staffId), `select count(*)::int as n from chat_messages m join chat_threads t on t.id = m.thread_id where t.operation_id = $1::bigint`, [o.op]).catch(() => ({ rows: [{ n: 0 }] })),
+    db().query<{ n: number }>(`select count(*)::int as n from chat_messages m join chat_threads t on t.id = m.thread_id where t.operation_id = $1::bigint`, [o.op]).catch(() => ({ rows: [{ n: 0 }] })),
   ]);
   const EV: Record<string, string> = { sent: "El cliente hizo el pedido", accepted: "El negocio lo aceptó", ready: "Listo para recoger", on_the_way: "Salió en camino", driver_picked: "El repartidor lo recogió",
     driver_arrived: "El repartidor llegó", delivered: "Entregado", picked_up: "El cliente lo recogió", cancelled: "Cancelado", declined: "Rechazado" };
@@ -217,8 +212,8 @@ export async function evidenciaDe(disputa: string, staffId?: string | null): Pro
    dispute_evidence (sha256, bytes) y, si el almacén está, en el privado (privado/disputas/…; nunca por /medios). Idempotente por su sha256. */
 type Archivo = { kind: "recibo" | "conversacion" | "entrega" | "foto_entrega"; cuerpo: Buffer; nombre: string; mime?: "application/pdf" | "image/jpeg" };
 const TEL = /\+?1?\s*\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}/g;
-export async function archivosEvidencia(disputa: string, staffId?: string | null): Promise<Archivo[]> {
-  const e = await evidenciaDe(disputa, staffId);
+export async function archivosEvidencia(disputa: string): Promise<Archivo[]> {
+  const e = await evidenciaDe(disputa);
   if (!e) return [];
   const { pdfTexto } = await import("./pdf-simple");
   const o = (await db().query<{ op: string; num: string; total: number; sub: number; tax: number; env: number; tip: number; negocio: string; dir: string | null }>(
@@ -227,7 +222,7 @@ export async function archivosEvidencia(disputa: string, staffId?: string | null
        from disputes d join operations o on o.id = d.operation_id join businesses b on b.id = o.business_id where d.id = $1::bigint`, [disputa])).rows[0];
   if (!o) return [];
   const L = (await db().query<{ q: number; n: string; t: number }>(`select qty as q, coalesce(name ->> 'es', name::text, '') as n, line_total_cents as t from operation_lines where operation_id = $1::bigint order by id`, [o.op]).catch(() => ({ rows: [] as { q: number; n: string; t: number }[] }))).rows;
-  const M = (await qAcceso<{ quien: string; t: string; at: string }>(quienDisp(staffId), 
+  const M = (await db().query<{ quien: string; t: string; at: string }>(
     `select case when m.sender = 'user' then 'Cliente' when m.compa then 'Asistente del negocio' else 'Negocio' end as quien, coalesce(m.body, '') as t,
             to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI "UTC"') as at
        from chat_messages m join chat_threads t on t.id = m.thread_id where t.operation_id = $1::bigint and m.hidden_at is null order by m.id limit 400`, [o.op]).catch(() => ({ rows: [] as { quien: string; t: string; at: string }[] }))).rows;
@@ -253,7 +248,7 @@ export async function armarEvidencia(disputa: string, staffId: string | null): P
   const { createHash, randomBytes } = await import("node:crypto");
   const { guardarObjeto, mediosListos } = await import("./medios");
   const out: { id: string; kind: string; cuerpo: Buffer; nombre: string; fileId: string | null; mime?: string }[] = [];
-  for (const a of await archivosEvidencia(disputa, staffId)) {
+  for (const a of await archivosEvidencia(disputa)) {
     const sha = createHash("sha256").update(a.cuerpo).digest("hex");
     const ya = (await db().query<{ id: string; f: string | null }>(`select id::text, stripe_file_id as f from dispute_evidence where dispute_id = $1::bigint and kind = $2::text and sha256 = $3::text`, [disputa, a.kind, sha])).rows[0];
     if (ya) { out.push({ id: ya.id, kind: a.kind, cuerpo: a.cuerpo, nombre: a.nombre, fileId: ya.f, mime: a.mime ?? "application/pdf" }); continue; }
@@ -281,7 +276,7 @@ export async function responderDisputa(disputa: string, staffId: string, texto: 
   const d = (await db().query<{ sid: string; st: string; sim: boolean }>(`select stripe_dispute_id as sid, status as st, simulated as sim from disputes where id = $1::bigint`, [disputa])).rows[0];
   if (!d) return { ok: false, msg: "Esa disputa no existe." };
   if (d.st !== "needs_response") return { ok: false, msg: "Esta disputa ya se respondió o se cerró." };
-  const e = await evidenciaDe(disputa, staffId);
+  const e = await evidenciaDe(disputa);
   if (!e) return { ok: false, msg: "No encontramos el pedido de esta disputa." };
   const A = await armarEvidencia(disputa, staffId);
   const archivos: Record<string, string> = {};
@@ -329,7 +324,6 @@ export async function aceptarDisputa(disputa: string, alGuardar?: AlGuardar<{ ca
   // cierra así: charge.dispute.closed llegó antes), el resultado es el mismo (el dinero vuelve al cliente) y no se pisa. Si cambió a otra cosa, no
   // se escribe nada de la disputa y se dice; la auditoría entra igual con el estado que encontró.
   return tx(async (c) => {
-    if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "disputas" }); // Seguridad · S-02 (0471)
     const u = await c.query(`update disputes set status = 'accepted', closed_at = now(), updated_at = now() where id = $1::bigint and status in ('needs_response', 'under_review')`, [disputa]);
     const ahora = u.rowCount ? "accepted" : (await c.query<{ st: string }>(`select status as st from disputes where id = $1::bigint`, [disputa])).rows[0]?.st ?? "";
     if (u.rowCount || ahora === "lost") {
@@ -345,7 +339,7 @@ export async function aceptarDisputa(disputa: string, alGuardar?: AlGuardar<{ ca
 /* Simulador (solo sandbox): abrir una disputa sobre un cobro y decidir el resultado del «banco». */
 export async function simularDisputa(paymentId: string, motivo: string) {
   if (!pasarela.haySimulador()) return { ok: false as const, msg: "Solo en el sandbox." };
-  const p = (await qAcceso<{ pi: string; amount: number }>({ sistema: "disputas" }, `select stripe_payment_intent as pi, amount_cents - refunded_cents as amount from payments where id = $1::bigint and status in ('captured', 'partially_refunded')`, [paymentId])).rows[0];
+  const p = (await db().query<{ pi: string; amount: number }>(`select stripe_payment_intent as pi, amount_cents - refunded_cents as amount from payments where id = $1::bigint and status in ('captured', 'partially_refunded')`, [paymentId])).rows[0];
   if (!p) return { ok: false as const, msg: "Ese cobro no se puede disputar." };
   // 9 dic (modo por cuenta) · Solo sobre un cobro del simulador (con la clave de prueba de Stripe en el sandbox, uno real se disputa en Stripe).
   if (pasarela.modoDe(p.pi) !== "simulador") return { ok: false as const, msg: "Ese cobro no es del simulador: la disputa se ensaya en Stripe." };

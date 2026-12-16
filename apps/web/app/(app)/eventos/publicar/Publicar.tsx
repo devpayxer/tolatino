@@ -24,17 +24,14 @@ export type VistaPub = {
   orgs: { id: string; name: string; cat: string; addr: string | null; foto: string | null; pro: boolean; hoy: string; ciudad: string; formatos: FormatoEvt[]; bloqueado: string | null }[];
 };
 type F = { org: string | null; fmt: string | null; name: string; desc: string; foto: { id: string; url: string } | null; dia: number; h0: number; h1: number; puertas: 0 | 30 | 60;
-  donde: "own" | "other"; lugar: string; dir: string; cp: string; entrada: "free" | "rsvp" | "tickets" | null; precio: string; cupo: string; edad: number;
-  esp: { es: string; hasta: number | null }[] };
-const F0: F = { org: null, fmt: null, name: "", desc: "", foto: null, dia: 2, h0: 1260, h1: 1500, puertas: 0, donde: "own", lugar: "", dir: "", cp: "", entrada: null, precio: "", cupo: "", edad: 0, esp: [] };
+  donde: "own" | "other"; lugar: string; dir: string; cp: string; entrada: "free" | "rsvp" | "tickets" | null; precio: string; cupo: string; edad: number };
+const F0: F = { org: null, fmt: null, name: "", desc: "", foto: null, dia: 2, h0: 1260, h1: 1500, puertas: 0, donde: "own", lugar: "", dir: "", cp: "", entrada: null, precio: "", cupo: "", edad: 0 };
 const DK = "tl-evt-publica-borrador";
 const MONO = "'JetBrains Mono',monospace";
 const K: CSSProperties = { font: `700 10px ${MONO}`, letterSpacing: ".16em", color: "rgba(11,14,18,.6)" };
 const caja: CSSProperties = { padding: 16, borderRadius: 18, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.07)", display: "flex", flexDirection: "column" };
 const entrada: CSSProperties = { height: 48, padding: "0 14px", borderRadius: 14, border: "1.5px solid rgba(11,14,18,.14)", font: "600 15px Manrope,sans-serif", color: "var(--tl-ink)", outline: "none", background: "var(--tl-white)", boxSizing: "border-box", width: "100%" };
 const HRS = Array.from({ length: 15 }, (_, i) => (12 + i) * 60);
-/* C-016 · «Hasta las …» de un especial: de las 12 PM a las 4 AM, cada media hora (minuto del día). */
-const HASTA = [...Array.from({ length: 24 }, (_, i) => 720 + i * 30), ...Array.from({ length: 9 }, (_, i) => i * 30)];
 const WD = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("DOM", "SUN"), E2("LUN", "MON"), E2("MAR", "TUE"), E2("MIÉ", "WED"), E2("JUE", "THU"), E2("VIE", "FRI"), E2("SÁB", "SAT")]; };
 
 function useAncho() {
@@ -75,7 +72,6 @@ export function Publicar({ v }: { v: VistaPub }) {
     if (f.entrada === "tickets" && !(Number(f.precio) >= 1)) m.push(E2("Pon el precio de la entrada", "Set the ticket price"));
     if ((f.entrada === "rsvp" || f.entrada === "tickets") && !(Number(f.cupo) > 0)) m.push(E2("Pon cuántos caben", "Set the capacity"));
     if (f.h1 <= f.h0) m.push(E2("La hora de terminar va después de la de empezar", "End time must be after start time"));
-    if (f.esp.some((x) => x.es.trim() && x.es.trim().length < 2)) m.push(E2("Cada especial lleva al menos 2 letras", "Each special needs at least 2 characters"));
     return m;
   };
   const miss = tried ? faltan() : [];
@@ -85,8 +81,7 @@ export function Publicar({ v }: { v: VistaPub }) {
     if (faltan().length) { setTried(true); return; }
     setEnviando(true); setError(null);
     const r = await publicarEvento({ org: f.org!, fmt: f.fmt!, name: f.name, desc: f.desc, foto: f.foto, dia, h0: f.h0, h1: f.h1, puertas: f.puertas, donde: f.donde, lugar: f.lugar, dir: f.dir, cp: f.cp,
-      entrada: f.entrada!, precio: Math.round(Number(f.precio) * 100), cupo: Number(f.cupo) || 0, edad: f.edad,
-      esp: f.esp.filter((x) => x.es.trim()).map((x) => ({ t: { es: x.es, en: "" }, hasta: x.hasta })) }).catch(() => ({ ok: false as const, error: "otro" as const, msg: undefined }));
+      entrada: f.entrada!, precio: Math.round(Number(f.precio) * 100), cupo: Number(f.cupo) || 0, edad: f.edad }).catch(() => ({ ok: false as const, error: "otro" as const, msg: undefined }));
     setEnviando(false);
     if (r.ok) {
       setSent({ id: r.id, org: r.org, f, at: new Date().toLocaleTimeString(es ? "es-US" : "en-US", { hour: "numeric", minute: "2-digit" }), publicado: r.envio === "publicado" });
@@ -198,21 +193,6 @@ export function Publicar({ v }: { v: VistaPub }) {
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}><span style={{ font: "700 13px Manrope,sans-serif" }}>{E2("Edad", "Age")}</span>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{ages.map((a) => <Chip key={a} variant={f.edad === a ? "selected" : "filter"} onClick={() => up({ edad: a })}>{a ? `${a}+` : E2("Todas las edades", "All ages")}</Chip>)}</div></div>
               <div style={{ padding: "12px 14px", borderRadius: 14, background: "var(--tl-paper)", display: "flex", flexDirection: "column", gap: 4 }}><span style={{ font: `700 9.5px ${MONO}`, letterSpacing: ".14em", color: "rgba(11,14,18,.6)" }}>{E2("SI ALGO CAMBIA", "IF SOMETHING CHANGES")}</span><span style={{ font: "500 12.5px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.7)" }}>{pol}</span></div>
-            </div>
-
-            <div data-screen-label="Publica tu evento · especiales" style={{ ...caja, gap: 12 }}>
-              <span style={K}>{E2("ESPECIALES · OPCIONAL", "SPECIALS · OPTIONAL")}</span>
-              <span style={{ font: "500 12.5px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2("Lo que ofreces esa noche. Con hora, los vecinos ven cuánto le queda.", "What you offer that night. With a time, neighbors see how long is left.")}</span>
-              {f.esp.map((x, i) => (
-                <div key={i} style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: i ? 12 : 0, borderTop: i ? "1px solid rgba(11,14,18,.07)" : 0 }}>
-                  <input value={x.es} onChange={(e) => up({ esp: f.esp.map((y, j) => (j === i ? { ...y, es: e.target.value.slice(0, 80) } : y)) })} placeholder={i === 0 ? E2("Ej.: Alitas 2×1", "E.g. 2-for-1 wings") : E2("Otro especial", "Another special")} aria-label={E2(`Especial ${i + 1}`, `Special ${i + 1}`)} style={entrada} />
-                  <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, alignItems: "center" }}>
-                    <select value={x.hasta == null ? "" : String(x.hasta)} aria-label={E2(`Hasta qué hora · especial ${i + 1}`, `Until what time · special ${i + 1}`)} onChange={(e) => up({ esp: f.esp.map((y, j) => (j === i ? { ...y, hasta: e.target.value === "" ? null : Number(e.target.value) } : y)) })} style={sel}>
-                      <option value="">{E2("Toda la noche", "All night")}</option>{HASTA.map((h) => <option key={h} value={h}>{E2(`Hasta las ${hora(h)}`, `Until ${hora(h)}`)}</option>)}</select>
-                    <Button variant="secondary" size="md" onClick={() => up({ esp: f.esp.filter((_, j) => j !== i) })}>{E2("Quitar", "Remove")}</Button>
-                  </div>
-                </div>))}
-              {f.esp.length < 6 ? <button type="button" onClick={() => up({ esp: [...f.esp, { es: "", hasta: null }] })} style={{ alignSelf: "flex-start", font: "700 13px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer", background: "transparent", border: 0, padding: 0 }}>{E2("+ Agregar especial", "+ Add special")}</button> : null}
             </div>
 
             {!D ? <div style={{ display: "flex", flexDirection: "column", gap: 8 }}><span style={K}>{E2("ASÍ LO VEN LOS VECINOS", "HOW NEIGHBORS SEE IT")}</span><div style={{ display: "flex", justifyContent: "center" }}><EventCard {...pv} width={300} /></div></div> : null}

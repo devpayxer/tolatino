@@ -874,7 +874,7 @@ _Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Envíos (§0 #2)�
 
 **Qué hace hoy To'Latino.** Todavía no está construido: es el plan del bloque 9w (decisión AZ, 3 dic), que se construye primero en el entorno de pruebas con su interruptor apagado. «Llamar» solo funciona con el pedido activo (de «Aceptado» a «Entregado»); nadie ve el número del otro y la llamada no se graba; se guarda solo la duración y el costo (Telnyx Voice). El link le llega a la otra persona por WhatsApp o SMS una vez por pedido, y ella puede decir «no me escriban más» (STOP).
 
-**Qué asumimos.** Que sin grabación no hace falta aviso de la llamada y que el mensaje del link es transaccional. Confirmar también el plazo de Telnyx para su registro de cada llamada (la Privacidad dice 90 días, según la página «Data handling» de Telnyx, que no es su política legal) y fijar el plazo del registro propio de To'Latino.
+**Qué asumimos.** Que sin grabación no hace falta aviso de la llamada y que el mensaje del link es transaccional.
 
 **Qué cambiaría según la respuesta.** Los avisos de la llamada y del link, y qué se guarda del teléfono de la otra persona y cuánto tiempo.
 
@@ -2038,7 +2038,7 @@ _For us: LAUNCH «Abogado y contador del bloque 9w»; «Envíos (§0 #2)»; «Ma
 
 **What To'Latino does today.** Not built yet: it is the plan for block 9w (decision AZ, Dec 3), built first in the test environment with its switch off. "Call" only works while the order is active (from "Accepted" to "Delivered"); nobody sees the other's number and the call is not recorded; only duration and cost are stored (Telnyx Voice). The link reaches the other person by WhatsApp or SMS once per order, and they can say "stop texting me" (STOP).
 
-**What we assume.** That with no recording no call notice is needed and that the link message is transactional. Also confirm Telnyx's period for its record of each call (the Privacy page says 90 days, from Telnyx's "Data handling" page, which is not its legal policy) and set the period for To'Latino's own record.
+**What we assume.** That with no recording no call notice is needed and that the link message is transactional.
 
 **What would change depending on the answer.** The call and link notices, and what is stored of the other person's phone and for how long.
 

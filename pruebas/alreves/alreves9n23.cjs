@@ -23,7 +23,7 @@ const casos = [
   [P, 'tarjetas: acc.soloVer ? [] : await misTarjetas(acc.yo.id) };', 'tarjetas: await misTarjetas(acc.yo.id) };'],
   [P, '!ruta.det && !acc.soloVer ? await faltaAceptar(u.id)', '!ruta.det ? await faltaAceptar(u.id)'],
   // (4) leer no deja huella
-  ['apps/web/lib/mensajes.ts', '  if (t.unread && !soloLectura()) await qAcceso({ negocio }, `update chat_threads set biz_unread = 0', '  if (t.unread) await qAcceso({ negocio }, `update chat_threads set biz_unread = 0'],
+  ['apps/web/lib/mensajes.ts', '  if (t.unread && !soloLectura()) await db().query(`update chat_threads set biz_unread = 0', '  if (t.unread) await db().query(`update chat_threads set biz_unread = 0'],
   ['apps/web/lib/solicitudes.ts', '  if (!soloLectura()) await db().query(`update request_targets set seen_at', '  await db().query(`update request_targets set seen_at'],
   ['apps/web/lib/cobros.ts', 'export async function repararPagos(negocio: string) {\n  if (soloLectura()) return;', 'export async function repararPagos(negocio: string) {\n  void soloLectura;'],
   ['apps/web/lib/estimados.ts', 'export async function repararEstimados(negocio: string): Promise<void> {\n  if (soloLectura()) return;', 'export async function repararEstimados(negocio: string): Promise<void> {\n  void soloLectura;'],

@@ -1,18 +1,13 @@
 # Los eventos en la página del negocio y en el resto de la app · Events on the business page and around the app
 
 _Pantallas: **la página del negocio › Eventos** (`/n/{negocio}?tab=evt`), **Inicio › Esta semana**, **Buscar › Eventos**, **Ciudad**, la pestaña de
-**Noche** (la noche especial) y **Novedades / Hoy en el barrio** («Ver evento»). Teléfono y escritorio. Para vecinos y dueños. Versión: 16 dic 2026.
+**Noche** (la noche especial) y **Novedades / Hoy en el barrio** («Ver evento»). Teléfono y escritorio. Para vecinos y dueños. Versión: 10 nov 2026.
 Audiencia: vecino. Tema: eventos._
 
 ## Qué hace
 - **Página del negocio › Eventos** (solo negocios Pro, y solo si tienen eventos publicados que vienen): **Próximos eventos** con la misma
   tarjeta de Eventos; cada una abre la ficha del evento. Es una réplica: el evento se maneja en el Panel › Eventos.
-- **Inicio › Esta semana**: los eventos de los próximos 7 días en tu radio, con **Ver todo** → Eventos. Arriba, en grande, **Esta noche**:
-  el evento de hoy que más vecinos guardaron, con sus **especiales** y cuánto le queda a cada uno («QUEDAN 1 H 20 MIN», con la hora de la
-  ciudad); el que ya pasó su hora sale tachado con «TERMINÓ». Debajo, **El resto de la semana** en carteles con el día y el corazón para
-  guardar. Tocar un cartel abre el flyer completo: toca a los lados para pasar al siguiente; abajo (al lado en escritorio) están el lugar,
-  la hora, los especiales y **Reservar** (llama al negocio si el evento es en su local; si no, abre la ficha), **Guardar** (te avisa antes)
-  y **Compartir**. Si hoy no hay eventos, empieza por el resto de la semana.
+- **Inicio › Esta semana**: los eventos de los próximos 7 días en tu radio (oscuros los de fiesta o show), con **Ver todo** → Eventos.
 - **Buscar**: en «Todo», la sección **Eventos** (hasta 4, con «Ver los N»); la pestaña **Eventos** trae Todos · Hoy · Este fin de semana ·
   Gratis. Si nada encaja: «No hay eventos con ese filtro.»
 - **Ciudad**: junto a los negocios, cuántos eventos hay en el radio que eliges («120 negocios · 25 eventos»).
@@ -43,12 +38,7 @@ Audiencia: vecino. Tema: eventos._
 ### What it does
 - **Business page › Events** (Pro businesses only, and only if they have upcoming published events): **Upcoming events** with the same card as
   Events; each one opens the event page. It is a replica: the event is managed in Dashboard › Events.
-- **Home › This week**: the events of the next 7 days in your radius, with **See all** → Events. At the top, large, **Tonight**: today's
-  event that the most neighbors saved, with its **specials** and how much time each one has left ("2 H 5 MIN LEFT", in the city's time);
-  one whose time has passed shows crossed out with "ENDED". Below, **The rest of the week** as posters with the day and the heart to save.
-  Tapping a poster opens the full flyer: tap the sides to move to the next one; below it (beside it on desktop) are the venue, the time, the
-  specials and **Reserve** (calls the business if the event is at its own place; otherwise it opens the event page), **Save** (reminds you
-  before) and **Share**. If there are no events today, it starts with the rest of the week.
+- **Home › This week**: the events of the next 7 days in your radius (the party or show ones in dark), with **See all** → Events.
 - **Search**: under "All," the **Events** section (up to 4, with "See all N"); the **Events** tab brings All · Today · This weekend · Free. If
   nothing fits: "No events with that filter."
 - **City**: next to the businesses, how many events there are in the radius you pick ("120 businesses · 25 events").

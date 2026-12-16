@@ -17,7 +17,6 @@ const { chromium } = require('playwright');
 const { execSync } = require('child_process');
 const crypto = require('crypto');
 const { telefonoLibre } = require('../lib/telefono-libre.cjs');
-const { hidratado } = require('../lib/hidratado.cjs');
 const OUT = ENT.OUT, B = ENT.B;
 const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At -v ON_ERROR_STOP=1`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
 const sqlFalla = (q) => { try { sql(q); return null; } catch (e) { return String(e.stderr || e.message); } };
@@ -76,9 +75,6 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     console.log('1 · Buscador global ⌘K');
     const a = await nueva(D, ADM);
     await a.goto(B + '/admin'); ok(await contiene(a, 'SUPER ADMIN · INICIO'), 'el Admin de la corrida entra al Super Admin (segundo factor por staff_mfa_pruebas)');
-    // 15 dic · El atajo lo conecta React al hidratar el marco del Super Admin: apretarlo antes cae en el HTML del servidor (nocturna 49468630530,
-    // ancho iPad, dos veces). Se espera a que el marco esté hidratado, como una persona que ya ve la pantalla.
-    await hidratado(a.locator('main').first());
     await a.keyboard.press('Control+K');
     ok(await espera(() => new URL(a.url()).pathname === '/admin/buscar'), '⌘K (Control K) abre el buscador desde cualquier pantalla del Super Admin');
     const caja = a.locator('input[placeholder^="Buscar negocio"]').first();

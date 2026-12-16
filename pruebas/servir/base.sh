@@ -5,7 +5,6 @@
 # Después aplica las migraciones y la semilla de pruebas (solo esta base local; nunca producción):
 #   bash pruebas/servir/base.sh             contenedores + migraciones + semilla
 #   bash pruebas/servir/base.sh --sin-datos contenedores solamente
-#   bash pruebas/servir/base.sh --roles     contenedores + los secretos que falten y los roles (sin migrar ni datos; lo usa scripts/ci/subir.mjs)
 # Una base NUEVA al lado: PRUEBAS_SALIDA=… PRUEBAS_DB_CONT=otra-db PRUEBAS_DB_PUERTO=5433 PRUEBAS_MEDIOS_CONT=otro-medios PRUEBAS_S3_PUERTO=3910 PRUEBAS_WEB_PUERTO=3912.
 # (PRUEBAS_S3_PUERTO y PRUEBAS_WEB_PUERTO son los de Garage, las fotos; el puerto de la APP lo dice PRUEBAS_URL al servir: pruebas/lib/puertos.cjs.)
 set -euo pipefail
@@ -77,23 +76,16 @@ CONF
 fi
 
 [ "${1:-}" = "--sin-datos" ] && exit 0
-# ── Migraciones y semilla de pruebas (migrar.sh: cada una una sola vez; la semilla solo si cambió); con --roles, no ──
-if [ "${1:-}" != "--roles" ]; then
+# ── Migraciones y semilla de pruebas (migrar.sh: cada una una sola vez; la semilla solo si cambió) ──
 bash "$RAIZ/packages/db/migrar.sh" "$RAIZ/pruebas/fakecompose.sh" x
 SEMILLA_DIR="$RAIZ/infra/pruebas/semilla" bash "$RAIZ/packages/db/migrar.sh" --semilla-pruebas "$RAIZ/pruebas/fakecompose.sh" x
-fi
 # E5 (BM) · El servidor de las pruebas entra con el rol de la app (tolatino_app: sin DDL, sin truncate, sin borrar la auditoría, con RLS), como el sandbox; las
 # pruebas preparan y miran datos con el dueño (DATABASE_URL). La clave nace aquí una vez (fuera del repo) y se le pone al rol en cada corrida (una base
 # recreada la recibe igual); DATABASE_URL_APP es la que usa servir.sh. Guardián rolesMinimoPrivilegio.
 for n in DB_APP_PASSWORD DB_LECTURA_PASSWORD; do grep -q "^$n=" "$SEC" || echo "$n=$(openssl rand -hex 24)" >> "$SEC"; done
-# Seguridad · S-03 · La llave de prueba que firma quién pide (lib/acceso-db.ts): roles.sh la deja en la base; servir.sh se la pasa al servidor y las pruebas
-# la leen del mismo archivo (pruebas/lib/acceso-firmado.cjs).
-grep -q "^DB_ACCESO_LLAVE=" "$SEC" || echo "DB_ACCESO_LLAVE=$(openssl rand -hex 32)" >> "$SEC"
 ( set -a; . "$SEC"; set +a; bash "$RAIZ/packages/db/roles.sh" "$RAIZ/pruebas/fakecompose.sh" x )
 APP_CLAVE=$(sed -n 's/^DB_APP_PASSWORD=//p' "$SEC" | tail -1)
 sed -i '/^DATABASE_URL_APP=/d' "$SEC"; echo "DATABASE_URL_APP=postgres://tolatino_app:$APP_CLAVE@127.0.0.1:$PUERTO/tolatino" >> "$SEC"
-# 15 dic · --roles termina aquí: scripts/ci/subir.mjs lo corre (tras migrar) cuando a $SEC le falta un secreto de los de arriba (una base de antes de S-03).
-[ "${1:-}" = "--roles" ] && exit 0
 # 9b-1 · El Centro de ayuda (docs/ayuda → help_articles / help_chunks), como lo hace el despliegue del sandbox (infra/pruebas/deploy.sh, 3c-bis).
 # Sin esto, una base nueva no tenía ni un artículo y la ayuda, El Compa y sus pruebas (ayu7a, compa7c…) fallaban. Idempotente (sha256).
 node "$RAIZ/scripts/ayuda/indexar.mjs" | docker exec -i "$DB_CONT" psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -U tolatino -d tolatino -qAt > /dev/null

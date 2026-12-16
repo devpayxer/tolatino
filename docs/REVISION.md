@@ -165,8 +165,6 @@ El código está construido y probado contra simuladores. Lo que falta para abri
   apertura espera a todo 9w. Mientras tanto (lo más seguro y reversible): 9w se sigue construyendo con su interruptor apagado y no frena la apertura.
 0. **Seguridad · S-12 (30 nov, tu pregunta).** DECISIÓN TOMADA: el detalle y qué mirar están en el documento privado del fundador (el repositorio es
    público; CE, 14 dic).
-0a. **Seguridad · S-02 (las cinco partes, también mensajes y cobros) y S-14 (14 dic).** DECISIONES TOMADAS (lo más seguro y reversible): el detalle y qué mirar están en el documento privado del
-   fundador (el repositorio es público; CE, 14 dic).
 0b. **Bloque 9w (repartidor independiente, Envíos y Mandao), 3 dic.** Tus respuestas están en DECISIONES AZ y BA. Estas cuatro las tomé con la
    recomendación del plan (`docs/diseno/plan/repartidor-envios-mandao.md`, «Dudas»), reversibles: (a) la verificación de antecedentes la paga
    To'Latino al final del alta; en la apertura solo carro o moto; sin número fiscal se puede ser fijo pero no independiente; (b) Apple Pay sigue
@@ -7559,4 +7557,3 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   (3) el botón **Volvió a la tienda** en el pedido; (4) Cobros dice «No entregados por la identificación» (devueltos y cancelados). La ayuda de
   El Compa del alcohol (9al-11, 7 páginas nuevas y 2 reescritas) sube con esto, ya al día con estas pantallas.
 - Pendiente del fundador: F6 adenda de alcohol de DoorDash Drive (paso en persona); F7 el ajuste de `driveNoLlevaProhibidos` en 9al-12 necesita su OK (AM).
-- **15 dic · mandato «seguridad, lo que queda» servido (354aac7c) y con el OK del fundador:** S-01 por columnas (0473), el guardián de tablas delicadas más fino (cazó un cobro de rentas sin declarar, arreglado), puntos menores de S-02, guardián nuevo migracionServidaIntacta (fallo real: se editó una migración servida) y la decisión CH (con los pagos en pausa se sigue vendiendo; 0474 y su ayuda). Regla 16 (CG fuerte) escrita en CLAUDE.md.

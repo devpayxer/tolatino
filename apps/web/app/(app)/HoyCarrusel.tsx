@@ -28,15 +28,8 @@ export function HoyCarrusel({ es, historias, titulo, sub, verTodo, ancho: a0 = 2
 }) {
   const router = useRouter(), ref = useRef<HTMLDivElement>(null), w = useAnchoComun(); // 9c · sin salto al cargar
   const D = !!escritorio && w >= 1024, ancho = D ? 240 : a0, flechas = D || f0, pad = D ? 0 : p0;
-  const [borde, setBorde] = useState({ ini: true, fin: false }); // flechas: se apagan en el inicio y en el final
-  const medir = () => { const e = ref.current; if (e) setBorde({ ini: e.scrollLeft <= 2, fin: e.scrollLeft + e.clientWidth >= e.scrollWidth - 2 }); };
-  useEffect(() => { medir(); }, [w, historias.length, D]);
   if (!historias.length) return null;
-  const mover = (d: number) => ref.current?.scrollBy({ left: d * (ancho + 10), behavior: "smooth" }); // una tarjeta (ancho + hueco)
-  const flecha = (d: number, apagada: boolean, icon: string, label: string) => (
-    <span aria-disabled={apagada} style={{ display: "flex", opacity: apagada ? 0.35 : 1, pointerEvents: apagada ? "none" : "auto" }}>
-      <IconButton icon={icon} size={36} label={label} onClick={() => !apagada && mover(d)} />
-    </span>);
+  const mover = (d: number) => ref.current?.scrollBy({ left: d * ref.current.clientWidth * 0.85, behavior: "smooth" });
   return (
     <section data-screen-label="Hoy en el barrio · carrusel" style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
       <div style={{ padding: `0 ${pad}px`, display: "flex", alignItems: "center", gap: 8 }}>
@@ -44,14 +37,14 @@ export function HoyCarrusel({ es, historias, titulo, sub, verTodo, ancho: a0 = 2
           <SectionHeader title={titulo} dot={dot} action={verTodo ? (es ? "Ver todo" : "See all") : undefined} onAction={verTodo ? () => router.push(verTodo) : undefined} />
           {sub && <div style={{ marginTop: 6, font: "600 9.5px 'JetBrains Mono',monospace", letterSpacing: ".08em", color: "rgba(11,14,18,.6)" }}>{sub}</div>}
         </div>
-        {flechas && historias.length > 1 && (
+        {flechas && historias.length > 2 && (
           <span style={{ display: "flex", gap: 8, flex: "none" }}>
-            {flecha(-1, borde.ini, "chevronLeft", es ? "Anterior" : "Previous")}
-            {flecha(1, borde.fin, "chevronRight", es ? "Siguiente" : "Next")}
+            <IconButton icon="chevronLeft" size={36} label={es ? "Anterior" : "Previous"} onClick={() => mover(-1)} />
+            <IconButton icon="chevronRight" size={36} label={es ? "Siguiente" : "Next"} onClick={() => mover(1)} />
           </span>
         )}
       </div>
-      <div ref={ref} onScroll={medir} className="hs" style={{ display: "flex", gap: 10, overflowX: "auto", padding: `0 ${pad}px`, scrollSnapType: "x mandatory", scrollPaddingLeft: pad }}>
+      <div ref={ref} className="hs" style={{ display: "flex", gap: 10, overflowX: "auto", padding: `0 ${pad}px`, scrollSnapType: "x mandatory", scrollPaddingLeft: pad }}>
         {historias.map((h) => <TarjetaHoy key={h.id} h={h} es={es} w={ancho} alto={alto} flechas={flechas} />)}
       </div>
     </section>

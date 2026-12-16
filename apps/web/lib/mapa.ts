@@ -75,20 +75,3 @@ export async function puntosInicio(loc: Ubicacion, n = 40): Promise<{ lat: numbe
       order by b.geo <-> c.center limit ${Math.max(1, Math.min(80, n))}`, [loc.ciudad]);
   return r.rows.filter((x) => x.lat != null && x.lng != null).map((x) => ({ lat: Number(x.lat), lng: Number(x.lng), pro: x.pro }));
 }
-
-/* 9m · Los más cercanos del mini mapa del Inicio (opción A): los `n` negocios con pin dentro del radio, el más cerca primero, con su foto, categoría, distancia
-   y si abren ahora (negocio_abierto, la misma regla de horas y zona de la ciudad de toda la app). UNA consulta con límite; sin dirección: la distancia sale del
-   punto real pero el pin de quien trabaja desde casa ya no se expone aquí (solo id, nombre, categoría, distancia, foto y abierto). */
-export type Cercano = { id: string; name: string; cat: string; mi: number | null; photo: string | null; open: boolean };
-export async function cercanosInicio(loc: Ubicacion, lang: Lang, n = 3): Promise<Cercano[]> {
-  // Consulta fija (solo $n y trozos de argumento constante): centro, radio y límite van como parámetros, la zona horaria sale de la ciudad.
-  const r = await db().query<Cercano>(
-    `with c as (select st_setsrid(st_makepoint($3::float8, $4::float8), 4326)::geography as center, $5::float8 as rad, (now() at time zone timezone) as t from cities where id = $1)
-     select b.id, b.name, k.name->>$2 as cat,
-            round((st_distance(b.geo, c.center) / 1609.34)::numeric, 1)::float as mi,
-            negocio_abierto(b.id, c.t) as open, ${FOTO("b")}
-       from businesses b join business_stats_cache s on s.business_id = b.id join categories k on k.id = b.category_id, c
-      where b.city_id = $1 and b.status = 'active' and ${CAT_EN_CIUDAD("b")} and b.geo is not null and st_dwithin(b.geo, c.center, c.rad * 1609.34)
-      order by b.geo <-> c.center, b.id limit $6`, [loc.ciudad, lang, Number(loc.lng.toFixed(6)), Number(loc.lat.toFixed(6)), Math.max(1, Math.min(100, Math.round(loc.rad))), Math.max(1, Math.min(10, n))]);
-  return r.rows.map((x) => conFoto({ ...x, mi: x.mi == null ? null : Number(x.mi) }));
-}

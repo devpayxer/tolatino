@@ -1,7 +1,7 @@
 # Comunidad: el muro · Community: the feed
 
 _Pantallas: **Comunidad › Conversación** (`/comunidad`, APP-COM-FEED), **Publicar** (`/comunidad/nuevo`, APP-COM-NUEVO) y **la publicación**
-(`/comunidad/p/{id}`, APP-COM-POST). Teléfono y escritorio. Solo con cuenta; lo de los vecinos no sale en buscadores. Versión: 16 dic 2026. Audiencia:
+(`/comunidad/p/{id}`, APP-COM-POST). Teléfono y escritorio. Solo con cuenta; lo de los vecinos no sale en buscadores. Versión: 11 dic 2026. Audiencia:
 vecino. Tema: comunidad._
 
 ## Qué hace
@@ -17,12 +17,6 @@ vecino. Tema: comunidad._
     «Invitado · de {ciudad}», hace cuánto, «Editada» o «Resuelta», el texto, fotos, el negocio recomendado («RECOMIENDA ·
     PARA …» y **Ver**), la encuesta, y en **Salud** el aviso: «Una recomendación no reemplaza al médico. Si es una emergencia,
     llama al 911.». Abajo: votos **+ / −**, comentarios, **guardar** y **compartir** (el enlace solo lo abren vecinos con cuenta).
-- **En el Inicio: «El barrio está hablando».** Va primero en el Inicio: cuántos vecinos participan hoy (o esta semana), sus caras y hasta
-  3 preguntas del barrio (las de hoy primero y luego las más votadas de la semana), cada una con su respuesta más votada. Tocar una la abre
-  ahí mismo (hoja en el teléfono, ventana en escritorio). **Sin cuenta** ves la pregunta y la respuesta más votada, «Faltan N respuestas» y
-  **Entrar y leer todo**; con «Únete a tus vecinos» te registras y empiezas con tus monedas de bienvenida. **Con cuenta** lees todas las
-  respuestas, votas, respondes y ves el negocio recomendado; el botón dice **Preguntar**. Nunca salen publicaciones ocultas, de vecinos
-  que bloqueaste o de cuentas suspendidas. El Super Admin lo prende, lo apaga o lo mueve en **Textos › Inicio**.
 - **Publicar:** eliges qué es:
   - **Pregunta** (tema opcional: Comida, Belleza, Autos, Hogar, Salud, Trámites, Fiestas, Niños, Otro).
   - **Recomendación**: buscas el negocio de tu ciudad, confirmas **«No es mi negocio y no trabajo ahí»**, eliges para qué lo
@@ -108,12 +102,6 @@ precios. Así nadie publica el teléfono de una persona.
     {city}», how long ago, «Edited» or «Resolved», the text, photos, the recommended business («RECOMMENDS · FOR …» and **View**), the poll, and
     in **Health** the notice: «A recommendation does not replace a doctor. If it is an emergency, call 911.». At the bottom: **+ / −** votes,
     comments, **save** and **share** (the link opens only for neighbors with an account).
-- **On Home: "The neighborhood is talking."** It comes first on Home: how many neighbors are taking part today (or this week), their faces
-  and up to 3 neighborhood questions (today's first, then the week's top voted), each with its top-voted answer. Tapping one opens it right
-  there (a sheet on the phone, a window on desktop). **Without an account** you see the question and the top answer, "N more answers" and
-  **Sign in and read it all**; with "Join your neighbors" you sign up and start with your welcome coins. **With an account** you read every
-  answer, vote, reply and see the recommended business; the button says **Ask**. Hidden posts, posts from neighbors you blocked and from
-  suspended accounts never show. The Super Admin turns it on, off or moves it in **Texts › Home**.
 - **Post:** you choose what it is:
   - **Question** (optional topic: Food, Beauty, Cars, Home, Health, Paperwork, Parties, Kids, Other).
   - **Recommendation**: you search for the business in your city, confirm **«It is not my business and I don't work there»**, choose what you

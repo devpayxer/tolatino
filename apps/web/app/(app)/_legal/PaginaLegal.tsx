@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { paginaPara, titulosLegales, type ClaveLegal, type VersionLegal } from "@/lib/legal";
-import { datosPie } from "@/lib/pie-datos";
 import { ubicacion } from "@/lib/ubicacion";
 import { Md } from "../ayuda/md";
 import { CambiarIdioma, LadoLegal, PieLegal } from "./PieLegal";
@@ -29,8 +28,7 @@ async function leer(clave: ClaveLegal, sp: Sp) {
   const loc = await ubicacion(u).catch(() => null);
   const ver: "es" | "en" = q.l === "en" || q.l === "es" ? q.l : lang;
   const [p, titulos] = await Promise.all([paginaPara({ userId: u?.id ?? null, ciudad: loc?.c.id ?? null }, clave), titulosLegales()]);
-  const datos = await datosPie(loc?.c.id);
-  return { ver, p, titulos, datos, ciudad: loc ? `${loc.c.name}, ${loc.c.state}` : "Hazleton, PA" };
+  return { ver, p, titulos, ciudad: loc ? `${loc.c.name}, ${loc.c.state}` : "Hazleton, PA" };
 }
 
 export function metadatos(clave: ClaveLegal) {
@@ -71,7 +69,7 @@ function linea(v: VersionLegal, en: boolean): string {
 }
 
 export async function PaginaLegal({ clave, searchParams, children }: { clave: ClaveLegal; searchParams: Sp; children?: ReactNode }) {
-  const { ver, p, titulos, datos, ciudad } = await leer(clave, searchParams);
+  const { ver, p, titulos, ciudad } = await leer(clave, searchParams);
   const en = ver === "en", E2 = (a: string, b: string) => dosIdiomas(!en, a, b), L = (x: Bi) => (en ? x.en : x.es);
   const g = GRUPO[clave], grupo = L(NOMBRE_GRUPO[g]!);
   const mas = titulos.filter((t) => GRUPO[t.key] === g);
@@ -113,6 +111,6 @@ export async function PaginaLegal({ clave, searchParams, children }: { clave: Cl
         </article>
         <div className="sticky top-5 hidden flex-col gap-3.5 lg:flex">{lado}</div>
       </div>
-      <PieLegal datos={datos} en={en} ciudad={ciudad} paginas={titulos.map((t) => ({ k: t.key, t: L(t.title), g: GRUPO[t.key] }))} />
+      <PieLegal en={en} ciudad={ciudad} paginas={titulos.map((t) => ({ k: t.key, t: L(t.title), g: GRUPO[t.key] }))} />
     </div>);
 }

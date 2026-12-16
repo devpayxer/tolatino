@@ -199,9 +199,9 @@ function SiteFooter({
     }
   }, /*#__PURE__*/React.createElement("span", {
     style: {
-      font: '700 15px Manrope,sans-serif',
-      letterSpacing: '-.01em',
-      color: 'var(--tl-white)'
+      font: '700 10.5px ' + mono,
+      letterSpacing: '.18em',
+      color: 'rgba(255,255,255,.72)'
     }
   }, f.title), /*#__PURE__*/React.createElement("span", {
     style: {
@@ -216,10 +216,10 @@ function SiteFooter({
     strokeWidth: 2
   }))), open === i ? /*#__PURE__*/React.createElement("div", {
     style: {
-      padding: '0 0 12px',
-      display: 'grid',
-      gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)',
-      gap: '0 14px'
+      padding: '0 0 16px',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 12
     }
   }, f.links.map((l, j) => /*#__PURE__*/React.createElement(Link, {
     key: j,
@@ -267,10 +267,10 @@ function SiteFooter({
     style: {
       display: 'flex',
       flexWrap: 'wrap',
-      gap: acc ? '0 16px' : '8px 18px',
+      gap: '8px 18px',
       alignItems: 'center',
-      font: acc ? '500 12.5px Manrope,sans-serif' : '600 10.5px ' + mono,
-      letterSpacing: acc ? 'normal' : '.06em'
+      font: '600 10.5px ' + mono,
+      letterSpacing: '.06em'
     }
   }, /*#__PURE__*/React.createElement("span", {
     style: {

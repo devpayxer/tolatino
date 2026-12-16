@@ -136,29 +136,6 @@ const TERRAZA = '5705550366', SABOR = '5705550133', PADRE = '5705550422', ADM = 
     ok(await espera(() => sql(`select version from events where id = ${EV}`) === '2'), 'cambio aprobado: versión 2');
     ok(sql(`select start_min from events where id = ${EV}`) === String(Number(H0) + 30) && sql(`select (starts_at - '${T0}'::timestamptz)::text from event_dates where event_id = ${EV}`) === '00:30:00', 'la hora y la fecha pública se mueven 30 min');
 
-    // ── 5b · C-016 · Especiales: el negocio los pone en el editor (sin revisión, como «Antes de ir»), uno de 1 letra no se guarda, la base no acepta
-    //    más de 6, la ficha pública los muestra con su hora y el Super Admin los ve en la ficha del evento ──
-    await tm.goto(B + `/panel/la-terraza-night/eventos?det=evt:edit:${EV}`);
-    await clic(tm.getByRole('button', { name: '+ Agregar especial' }));
-    const espIn = await vis(tm.locator('input[placeholder="Ej. Alitas 2×1"]'));
-    await espIn.fill('x');
-    ok(await contiene(tm, 'Cada especial lleva de 2 a 80 letras.'), 'un especial de 1 letra: el editor lo avisa y no deja guardar');
-    await espIn.fill(`Alitas 2×1 ${RUN}`);
-    await clic(tm.getByRole('button', { name: 'Hasta una hora' }));
-    ok(await contiene(tm, 'Hasta las'), 'con hora: sale el paso «Hasta las»');
-    await tm.screenshot({ path: OUT + 'e6a-especiales-editor-m.png', fullPage: true });
-    await clic(tm.getByRole('button', { name: 'Guardar', exact: true }));
-    ok(await espera(() => sql(`select coalesce(specials->0->'t'->>'es', '') from events where id = ${EV}`) === `Alitas 2×1 ${RUN}`), 'el especial se guarda al instante (no va a revisión)');
-    ok(sql(`select (specials->0->'t'->>'en') || '|' || (specials->0->>'hasta' is not null)::text || '|' || coalesce(pending_status, '-') from events where id = ${EV}`) === `Alitas 2×1 ${RUN}|true|-`, 'el inglés se copia, lleva su hora y no abre un cambio pendiente');
-    ok(/events_specials_forma/.test(sqlFalla(`update events set specials = (select jsonb_agg(jsonb_build_object('t', jsonb_build_object('es', 'Taco', 'en', 'Taco'), 'hasta', null)) from generate_series(1, 7)) where id = ${EV}`) || ''), 'la base no acepta más de 6 especiales');
-    const SLUG = sql(`select slug from events where id = ${EV}`);
-    const vm = await nueva(390, 844); await vm.goto(B + `/eventos/${SLUG}`);
-    ok(await contiene(vm, 'Especiales') && await contiene(vm, `Alitas 2×1 ${RUN}`) && await contiene(vm, 'HASTA LAS'), 'la ficha pública: «Especiales» con el texto y su hora');
-    await vm.screenshot({ path: OUT + 'e6a-especiales-ficha-m.png', fullPage: true });
-    await vm.context().close();
-    await ad.goto(B + `/admin/eventos/${EV}`);
-    ok(await contiene(ad, 'ESPECIALES') && await contiene(ad, `Alitas 2×1 ${RUN}`), 'el Super Admin ve los especiales en la ficha del evento');
-
     // ── 6 · Ocultar: el panel dice «OCULTO POR TO'LATINO», aviso con la apelación; el dueño apela y OTRA persona la levanta ──
     await ad.goto(B + `/admin/eventos/${EV}`);
     await decidir(ad, 'Ocultar del módulo', null, 'Evento falso o engañoso', 'Ocultar');

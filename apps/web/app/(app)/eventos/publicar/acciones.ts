@@ -9,9 +9,7 @@ import { accesoPanel } from "@/lib/panel";
 /* Publica tu evento (APP-EVT-EDITAR): el formulario corto → el mismo guardarEvento del panel, enviado a revisión (o publicado si el
    organizador está verificado). El servidor revisa quién maneja el negocio, Pro y todo lo del evento. */
 export type PubIn = { org: string; fmt: string; name: string; desc: string; foto: { id: string; url: string } | null; dia: string; h0: number; h1: number; puertas: number;
-  donde: "own" | "other"; lugar: string; dir: string; cp?: string; entrada: "free" | "rsvp" | "tickets"; precio: number; cupo: number; edad: number;
-  /* C-016 · Los especiales (texto en español; el inglés se copia si falta; hasta = minuto del día o null). Los valida guardarEvento. */
-  esp?: { t: { es: string; en?: string }; hasta: number | null }[] };
+  donde: "own" | "other"; lugar: string; dir: string; cp?: string; entrada: "free" | "rsvp" | "tickets"; precio: number; cupo: number; edad: number };
 export type PubRes = { ok: true; id: string; envio: string; org: string } | { ok: false; error: "entrar" | "pro" | "otro"; msg?: Bi };
 
 export async function publicarEvento(x: PubIn): Promise<PubRes> {
@@ -29,7 +27,6 @@ export async function publicarEvento(x: PubIn): Promise<PubRes> {
     h0: Number(x.h0), h1: Number(x.h1), puertas: Number(x.puertas), donde: x.donde === "other" ? "other" : "own", lugar: String(x.lugar ?? ""), dir: String(x.dir ?? ""), cp: String(x.cp ?? ""),
     entrada: x.entrada, cupo: x.entrada === "rsvp" ? cupo : 0, edad: Number(x.edad), pideId: Number(x.edad) > 0,
     boletos: x.entrada === "tickets" ? [{ id: "t1", n: { ...F.f.tk0 }, s: { es: "", en: "" }, p: precio, cap: cupo, off: false }] : [],
-    esp: x.esp ?? [],
   };
   const r = await guardarEvento({ userId: a.yo.id, negocio: a.negocio.id }, null, d, { enviar: true, origen: "publica" });
   if (!r.ok) return { ok: false, error: "otro", msg: r.msg };

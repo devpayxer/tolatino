@@ -16,12 +16,6 @@ teléfono está en «Más»; en el escritorio, en el menú. Versión: 19 nov 202
   siguiente»), puertas, dónde (tu local u otro lugar con dirección), la entrada (**libre sin lista**, **gratis con RSVP** con cupo y
   personas por RSVP, o **boletos** con mesas y extras), line-up o programa, música (hasta 3), edad mínima (el portero pide ID), vestimenta,
   familias o cuidado de niños, «la comida se paga en el local» y «Antes de ir». Abajo: **«Así lo ve el cliente»** y las reglas fijas.
-- **Especiales · opcional** (hasta 6, C-016): lo que ofreces esa noche, como en tu flyer («Alitas 2×1 hasta las 10», «Entrada gratis para damas hasta las 11»,
-  «Tacos a $1 toda la noche»). Cada uno: qué es (2 a 80 letras), en inglés (opcional; si lo dejas vacío sale el español; «Traducir» también los
-  traduce) y **Toda la noche** o **Hasta una hora** (la cambias de media en media hora). Salen en la ficha del evento con su hora; el día del
-  evento, los que tienen hora dicen «QUEDAN 1 H 20 MIN» y, al pasar la hora, salen apagados con «SE ACABÓ». Un especial que se acaba de
-  madrugada («hasta las 2 AM» en una fiesta que empieza a las 10 PM) cuenta hasta esa madrugada. To'Latino no vende nada de esto: es lo que
-  el local ofrece y se paga allí.
 - **Enviar a revisión al guardar** (encendido de fábrica): To'Latino lo revisa en el plazo de Configuración (24 h de fábrica) y te avisa.
   Apagado, queda como **borrador** (solo tú lo ves). Si eres **organizador verificado**, el interruptor dice «Publicar al guardar» y sale
   al instante.
@@ -50,9 +44,6 @@ teléfono está en «Más»; en el escritorio, en el menú. Versión: 19 nov 202
 | To'Latino no lo aprueba | NO APROBADO con el motivo. Puedes **apelar** una vez (lo revisa otra persona del equipo) o «Repetir otro día» y corregirlo. |
 | Cambias el día, la hora, las puertas, el lugar, la edad, la entrada, los boletos, las mesas o los extras (precio o cupo) de un evento publicado | Si no eres verificado, el cambio va a revisión y **sigue en vivo la versión anterior** hasta que se decida («CAMBIO EN REVISIÓN»). Lo demás (texto, fotos, programa, antes de ir) se aplica al guardar. |
 | To'Latino lo oculta | OCULTO POR TO'LATINO con el motivo: no sale en Eventos ni en tu página. Puedes apelar. |
-| Cambias los especiales de un evento publicado | Se aplican al guardar, sin revisión (como «Antes de ir»). To'Latino los ve en la ficha del evento y puede ocultar el evento si algo no cumple. |
-| Un especial tiene lenguaje que ofende, una estafa, el estatus migratorio de alguien o datos personales | No se guarda nada: «Un especial no se guardó…». Reescríbelo; si crees que fue un error, escríbele a Soporte. |
-| Un especial tiene una sola letra o más de 80 | El editor lo avisa y no deja guardar; el servidor también lo rechaza (no lo recorta). Uno vacío no sale. |
 | To'Latino bloquea tus eventos | No puedes enviar ni publicar; el panel lo dice con el motivo y puedes apelar. |
 | Un extra es alcohol, botellas o hookah | No se guarda: la app no vende alcohol. La mesa con consumo mínimo sí (el consumo se paga en el local). |
 | Escribes un precio por encima del tope (boleto $500, mesa $3,000, extra $1,000) | El campo se queda en el tope y «Así lo ve el cliente» dice lo mismo que se guarda: ya no se corta en silencio al guardar. |
@@ -67,8 +58,6 @@ teléfono está en «Más»; en el escritorio, en el menú. Versión: 19 nov 202
 - **¿Cómo dejo de pasar por revisión?** To'Latino marca a los organizadores verificados.
 - **¿Cuándo se venden los boletos?** En cuanto To'Latino aprueba el evento y sale publicado, hasta el corte que elegiste.
 - **¿Se repite cada semana?** Sí: en CUÁNDO elige **Se repite** (ver `panel-eventos-series-y-varios-dias.md`). «Repetir otro día» copia uno solo.
-- **¿Los especiales valen todas las fechas de una serie?** Sí: son del evento; si una noche cambia, edítalos antes.
-- **¿Qué pasa cuando se acaba la hora de un especial?** Sigue en la ficha, apagado y con «SE ACABÓ», para que nadie llegue esperándolo.
 
 ## English
 
@@ -85,11 +74,6 @@ teléfono está en «Más»; en el escritorio, en el menú. Versión: 19 nov 202
   or another place with an address), the entry (**free with no list**, **free with RSVP** with capacity and people per RSVP, or **tickets** with
   tables and extras), line-up or program, music (up to 3), minimum age (door staff ask for ID), dress code, families or childcare, «food is paid
   at the venue» and «Before you go». At the bottom: **«How the customer sees it»** and the fixed rules.
-- **Specials · optional** (up to 6, C-016): what you offer that night, like on your flyer («2-for-1 wings until 10», «Free entry for ladies until 11», «$1 tacos
-  all night»). Each one: what it is (2 to 80 characters), in English (optional; left empty, the Spanish shows; «Translate» translates them too) and
-  **All night** or **Until a time** (changed half an hour at a time). They show on the event page with their time; on the day of the event, the
-  ones with a time say «1 H 20 MIN LEFT» and, once the time passes, show turned off with «ENDED». A special that ends after midnight («until 2 AM»
-  at a party that starts at 10 PM) counts down to that early morning. To'Latino sells none of this: it is what the venue offers and is paid there.
 - **Send for review on save** (on by default): To'Latino reviews it within the time set in Settings (24 h by default) and notifies you. Off, it
   stays a **draft** (only you see it). If you are a **verified organizer**, the switch says «Publish on save» and it goes live instantly.
 - **«To save, add:»** says exactly what is missing (the name, the poster, the place and address, the price and quantity of each ticket…).
@@ -117,9 +101,6 @@ teléfono está en «Más»; en el escritorio, en el menú. Versión: 19 nov 202
 | To'Latino doesn't approve it | NOT APPROVED with the reason. You can **appeal** once (another team member reviews it) or «Repeat another day» and fix it. |
 | You change the day, time, doors, place, age, entry, tickets, tables or extras (price or quantity) of a live event | If you are not verified, the change goes to review and **the previous version stays live** until it is decided («CHANGE UNDER REVIEW»). The rest (text, photos, program, before you go) applies on save. |
 | To'Latino hides it | HIDDEN BY TO'LATINO with the reason: it doesn't show in Events or on your page. You can appeal. |
-| You change the specials of a live event | They apply on save, without review (like «Before you go»). To'Latino sees them on the event page and can hide the event if something breaks the rules. |
-| A special has offensive language, a scam, someone's immigration status or personal data | Nothing is saved: «A special was not saved…». Rewrite it; if you think it was a mistake, write to Support. |
-| A special has a single character or more than 80 | The editor says so and does not let you save; the server rejects it too (it does not cut it). An empty one does not show. |
 | To'Latino blocks your events | You can't send or publish; the dashboard says so with the reason and you can appeal. |
 | An extra is alcohol, bottles or hookah | It isn't saved: the app doesn't sell alcohol. A table with a minimum spend is fine (the spend is paid at the venue). |
 | You type a price above the cap (ticket $500, table $3,000, extra $1,000) | The field stays at the cap and «How the customer sees it» shows what is saved: it is no longer cut silently on save. |
@@ -135,5 +116,3 @@ teléfono está en «Más»; en el escritorio, en el menú. Versión: 19 nov 202
 - **When are tickets sold?** As soon as To'Latino approves the event and it goes live, until the cutoff you chose.
 - **Does it repeat every week?** Yes: under WHEN choose **Repeats** (see `panel-eventos-series-y-varios-dias.md`). «Repeat another day» copies a
   single one.
-- **Do specials apply to every date of a series?** Yes: they belong to the event; if one night changes, edit them before.
-- **What happens when a special's time is up?** It stays on the page, turned off with «ENDED», so nobody shows up expecting it.
