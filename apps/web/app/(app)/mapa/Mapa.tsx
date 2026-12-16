@@ -5,7 +5,7 @@
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type PointerEvent as PE } from "react";
-import { proyectar, TESELAS, vista, type LL } from "@/lib/mapa-geo";
+import { proyectar, TESELA_DENSIDAD, TESELAS, vista, type LL } from "@/lib/mapa-geo";
 import type { FiltroMapa, Pin } from "@/lib/mapa";
 import { contarToque } from "@/lib/contar-toque";
 
@@ -53,14 +53,16 @@ export function Mapa({ v }: { v: VistaMapa }) {
 
   // ── Mapa: zoom para que el radio quepa, desplazamiento y teselas (matemática del prototipo) ──
   const ctr = v.centro, rad = v.rad;
-  const dz0 = desk ? 0 : 0.5, d = dz ?? dz0;
+  // 16 dic · Pedido del fundador («está muy lejos»): se abre a nivel de calles alrededor de ti (3 niveles más cerca que el radio entero); con «Alejar»
+  // se ve todo el radio.
+  const dz0 = 3, d = dz ?? dz0;
   const V = vista(ctr, rad, Math.min(W, H) / 2 - 26);
   const zf = Math.max(3, Math.min(18, V.zf + d)), z = Math.max(3, Math.min(17, Math.floor(zf))), sc = Math.pow(2, zf - z);
   const centro = cen ?? ctr, cw = proyectar(centro, z), hw = W / 2 / sc + 256, hh = H / 2 / sc + 256;
   const tiles: { src: string; left: number; top: number }[] = [];
   for (let x = Math.floor((cw[0] - hw) / 256); x <= Math.floor((cw[0] + hw) / 256); x++)
     for (let y = Math.floor((cw[1] - hh) / 256); y <= Math.floor((cw[1] + hh) / 256); y++)
-      tiles.push({ src: `${TESELAS}/${z}/${x}/${y}.png`, left: Math.round(x * 256 - cw[0]), top: Math.round(y * 256 - cw[1]) });
+      tiles.push({ src: `${TESELAS}/${z}/${x}/${y}${TESELA_DENSIDAD}.png`, left: Math.round(x * 256 - cw[0]), top: Math.round(y * 256 - cw[1]) });
   const scr = (ll: LL) => { const p = proyectar(ll, z); return [(p[0] - cw[0]) * sc, (p[1] - cw[1]) * sc] as const; };
   const rc = scr(ctr), mpp = (156543.03392 * Math.cos((ctr[0] * Math.PI) / 180)) / Math.pow(2, zf), rd = Math.round(((rad * 1609.34) / mpp) * 2);
 
@@ -155,7 +157,7 @@ export function Mapa({ v }: { v: VistaMapa }) {
             ))}
             <div style={{ position: "absolute", left: 12, top: 12, zIndex: 35, padding: "7px 10px", borderRadius: 10, background: "rgba(255,255,255,.94)", font: `700 10px ${MONO}`, letterSpacing: ".08em", pointerEvents: "none" }}>{`${v.adentro}${E2(` A ${rad} MI`, ` WITHIN ${rad} MI`)}`}</div>
             <div style={{ position: "absolute", right: 12, top: 12, display: "flex", flexDirection: "column", gap: 6, zIndex: 35 }} onPointerDown={parar}>
-              <span role="button" aria-label={E2("Acercar", "Zoom in")} onClick={(e) => { e.stopPropagation(); setDz(Math.min(4, d + 1)); }} {...tec((e) => { e.stopPropagation(); setDz(Math.min(4, d + 1)); })} style={boton}><Icon name="plus" size={16} strokeWidth={2} /></span>
+              <span role="button" aria-label={E2("Acercar", "Zoom in")} onClick={(e) => { e.stopPropagation(); setDz(Math.min(6, d + 1)); }} {...tec((e) => { e.stopPropagation(); setDz(Math.min(6, d + 1)); })} style={boton}><Icon name="plus" size={16} strokeWidth={2} /></span>
               <span role="button" aria-label={E2("Alejar", "Zoom out")} onClick={(e) => { e.stopPropagation(); setDz(Math.max(-2, d - 1)); }} {...tec((e) => { e.stopPropagation(); setDz(Math.max(-2, d - 1)); })} style={boton}><Icon name="minus" size={16} strokeWidth={2} /></span>
               <span role="button" aria-label={E2("Volver a mi punto", "Back to my point")} onClick={(e) => { e.stopPropagation(); setDz(null); setCen(null); }} {...tec((e) => { e.stopPropagation(); setDz(null); setCen(null); })} style={boton}><Icon name="pin" size={16} color="var(--tl-action)" /></span>
             </div>
