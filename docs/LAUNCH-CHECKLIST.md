@@ -2385,4 +2385,4 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9n** · Los flyers reales de Cabanas y Fiesta VIP (Hazleton) nunca van al repositorio público: se cargan desde el panel de esos negocios en el sandbox.
 - [ ] **→ 9n** · El Super Admin solo puede ocultar un evento entero; corregir un especial suelto no existe todavía.
 - [ ] **→ 9m** · En «El barrio está hablando», la respuesta más votada no respeta lo que el vecino ocultó para sí en comentarios (`com_hidden_for` de comentarios): es preferencia propia, no seguridad.
-- [ ] **→ 9b** · La e2e de eventos `evt6a` no subió el cartel en el entorno local de la sesión (0/6 y «Enviar a revisión» apagado): mirar en el CI de esta subida.
+- [ ] **→ 9b** · INESTABLE `leg9e` (16 dic, local): en el paso 6 (modo producción simulado) no encontró el «No» de la hoja de publicar a la primera; repetida, 72/72 en verde. Mirar la espera antes de ese clic.

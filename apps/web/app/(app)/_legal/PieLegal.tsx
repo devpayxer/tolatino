@@ -76,8 +76,8 @@ export function PieLegal({ en, paginas, ciudad, datos }: { en: boolean; paginas:
       l(E2("Publicar un evento", "Post an event"), "/eventos/publicar"),
     ] },
     { title: desk ? E2("COMUNIDAD", "COMMUNITY") : E2("Comunidad", "Community"), links: [
-      l(E2("Reglas del barrio", "Neighborhood rules"), "/reglas"), l(E2("Rangos e insignias", "Ranks & badges"), "/comunidad/rango"),
-      l(E2("Tabla del Barrio", "Neighborhood board"), "/comunidad/tabla"), l(E2("Cómo funcionan los votos", "How votes work"), "/votos"),
+      ...pk(["reglas"]), l(E2("Rangos e insignias", "Ranks & badges"), "/comunidad/rango"),
+      l(E2("Tabla del Barrio", "Neighborhood board"), "/comunidad/tabla"), ...pk(["votos"]),
     ] },
     { title: desk ? E2("DÓNDE ESTAMOS", "WHERE WE ARE") : E2("Dónde estamos", "Where we are"), links: dondeEstamos.length ? [...dondeEstamos, l(E2("Avísame en mi zona", "Notify me in my area"), "/ciudad?pedir")] : [] },
     { title: desk ? E2("AYUDA Y CONFIANZA", "HELP & TRUST") : E2("Ayuda y confianza", "Help & trust"), links: [
@@ -86,7 +86,7 @@ export function PieLegal({ en, paginas, ciudad, datos }: { en: boolean; paginas:
       l(E2("Reportar un negocio o publicación", "Report a business or post"), "/soporte/reportar"),
     ] },
   ].filter((s) => s.links.length);
-  const legal = [...pk(paginas.filter((p) => p.g === "legal").map((p) => p.k)), ...pk(["vivienda-justa"])].map((x) => ({ label: desk ? x.label.toUpperCase() : x.label, onClick: x.onClick }));
+  const legal = [...pk(paginas.filter((p) => p.g === "legal").map((p) => p.k)), ...pk(["vivienda-justa"])];  // Cada página legal con su título de verdad (el que publica el Super Admin), en las dos medidas.
   const n = datos?.verificados ?? 0;
   return (
     <footer data-pie-legal data-screen-label="Web · pie">

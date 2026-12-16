@@ -187,7 +187,10 @@ const toast = (p, re) => p.getByRole('status').filter({ hasText: re }).first().w
     await pe.goto(B + '/'); await pe.locator('[data-pantalla="APP-HOME"]').waitFor();
     ok((await pe.locator('[data-aviso-ciudad]').innerText()).includes(`Notice ${TAG}`), 'y en inglés, el aviso en inglés');
     await shot(pp, 'inicio-config-1360', false);
-    // Orden: Comunidad otra vez encendida y dos lugares más arriba.
+    // Orden: Comunidad otra vez encendida y dos lugares más arriba. 16 dic (C-015): de fábrica la comunidad ya va primero; la prueba parte de un orden
+    // fijo (comunidad en el lugar 5) para que mover se vea siempre igual.
+    sql(`update city_home_config set blocks = (select jsonb_agg(e order by array_position(array['categorias','hoy','abierto','semana','comunidad','publica'], e->>'key'))
+      from jsonb_array_elements(blocks) e) where city_id = 'hzl'`);
     await pa.goto(B + '/admin/textos/home?c=hzl'); await pa.locator('[data-home-ciudad="hzl"]').waitFor();
     await pa.getByRole('switch', { name: 'El barrio está hablando' }).click();
     for (const k of [3, 2, 1]) await pa.getByText('Subir', { exact: true }).nth(k).click();

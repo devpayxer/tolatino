@@ -109,8 +109,12 @@ export function faltaEvt(d: BorradorEvt, F: FormatoEvt, o: { enviar: boolean }):
 
 /* Lo que cambió y vuelve a revisión (comparar con lo publicado). Saltar una fecha de la serie no es un cambio que importa (se hace desde
    la ficha, sin revisión: quita una fecha sin gente). */
+/* 16 dic · Se compara la forma, no el orden de las llaves: lo que vuelve de la base (jsonb ordena las llaves a su manera) y lo que manda el editor
+   traen los mismos boletos con las llaves en otro orden, y eso abría una revisión en un evento con boletos aunque no cambiara nada importante. */
+const canon = (x: unknown): unknown => Array.isArray(x) ? x.map(canon)
+  : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, canon((x as Record<string, unknown>)[k])])) : x;
 export function cambiosQueImportan(a: BorradorEvt, b: BorradorEvt): string[] {
-  const v = (d: BorradorEvt, k: (typeof IMPORTA)[number]) => JSON.stringify(k === "rep" ? { ...(d.rep ?? {}), skip: [] } : d[k] ?? null);
+  const v = (d: BorradorEvt, k: (typeof IMPORTA)[number]) => JSON.stringify(canon(k === "rep" ? { ...(d.rep ?? {}), skip: [] } : d[k] ?? null));
   return IMPORTA.filter((k) => v(a, k) !== v(b, k));
 }
 
