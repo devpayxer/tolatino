@@ -1,0 +1,75 @@
+// 16 dic (mandato «Comunidad») · Guardián comunidadEnVivo: la Comunidad en vivo y la edición de comentarios (permisos y datos personales, CE: nace con
+// su guardián y su «al revés»). La clase: un canal en vivo que le cuenta a alguien más de lo que ve la pantalla (el texto, quién, algo de una persona
+// con quien hay un bloqueo, un hilo que no puede abrir) o que pregunta cada N segundos; y una edición que se salta la revisión de un comentario nuevo
+// o que borra lo que decía antes. Reglas:
+//   - La base (0476): los disparadores com_posts_vivo, com_comments_vivo y com_votos_vivo avisan por NOTIFY 'comunidad' sin el texto ni datos de la
+//     persona (el autor va solo como id, para filtrar en el servidor); los cuatro disparadores existen.
+//   - lib/comunidad-vivo.ts: UNA conexión por proceso con LISTEN comunidad; accesoVivo con la regla del hilo (sinBloqueos, com_hidden_for, publicada,
+//     visible u oculta solo para su autor) y sin leer el texto de nada.
+//   - La ruta (app/api/comunidad/vivo/route.ts): sesión + bienvenida (enComunidad), tope por persona, la ciudad que el servidor dice (ubicacion),
+//     accesoVivo; no consulta la base ni manda el autor: lo que sale pasa por publico() con su lista cerrada de campos; filtra ocultos y ocultosCm.
+//   - El cliente (lib/comunidad-vivo-cliente.ts): EventSource con espera creciente, sin intervalos.
+//   - Editar (lib/comunidad-hilo.ts › editarComentario): solo el autor y visible, revisarComentario + efectoSancion + revisarAlEscribir, la versión
+//     anterior en com_edits ('comment') y edited_at; «Ver ediciones» (ediciones) con sinBloqueos y com_hidden_for; las dos acciones piden quien().
+// Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesComunidadVivo.cjs.
+const G = "comunidadEnVivo";
+export const NOMBRE = G;
+
+export function comunidadEnVivo({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent }) {
+  const MIG = "packages/db/migrations/0476_comunidad_en_vivo.sql", L = "apps/web/lib/comunidad-vivo.ts", R = "apps/web/app/api/comunidad/vivo/route.ts",
+    C = "apps/web/lib/comunidad-vivo-cliente.ts", H = "apps/web/lib/comunidad-hilo.ts", A = "apps/web/app/(app)/comunidad/acciones.ts";
+  for (const f of [MIG, L, R, C, H, A]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de la Comunidad en vivo o de editar comentarios");
+
+  // (1) La base: avisos sin texto ni datos de la persona, y sus disparadores.
+  const PROHIBIDO = /new\.(body|old_body|looking_for|poll_options|source_url|source_name|lang)\b|'(body|texto|nombre|name|phone|email)'|first_name|last_name|\bphone\b|\bemail\b/;
+  for (const fn of ["com_posts_vivo", "com_comments_vivo", "com_votos_vivo"]) {
+    const b = ultimaFn(fn);
+    if (!b || !/pg_notify\('comunidad'/.test(b)) { falla(G, "packages/db/migrations", 0, `falta el aviso en vivo ${fn} (NOTIFY 'comunidad')`); continue; }
+    const avisos = [...b.matchAll(/pg_notify\('comunidad',([\s\S]*?)::text\)/g)].map((m) => m[1]).join("\n");
+    if (PROHIBIDO.test(avisos)) falla(G, "packages/db/migrations", 0, `${fn}: el aviso en vivo lleva texto o datos de la persona (solo ids, qué pasó y cifras públicas)`);
+  }
+  const mig = readdirSync("packages/db/migrations").filter((x) => x.endsWith(".sql")).sort().map((x) => readFileSync(`packages/db/migrations/${x}`, "utf8").replace(/--[^\n]*/g, "")).join("\n");
+  for (const re of [/create trigger com_posts_vivo after insert on com_posts for each row execute function com_posts_vivo\(\)/,
+    /create trigger com_comments_vivo after insert or update of body, status on com_comments for each row execute function com_comments_vivo\(\)/,
+    /create trigger com_posts_votos_vivo after update of up_n, down_n on com_posts/, /create trigger com_comments_votos_vivo after update of up_n, down_n on com_comments/])
+    if (!re.test(mig)) falla(G, MIG, 0, `falta un disparador del aviso en vivo (${re.source.slice(15, 60)}…)`);
+
+  // (2) La escucha y el acceso.
+  const l = sinComent(L);
+  if (!/c\.query\("listen comunidad"\)/.test(l)) falla(G, L, 0, "una conexión por proceso con LISTEN comunidad");
+  const ac = l.slice(l.indexOf("export async function accesoVivo("));
+  if (!/sinBloqueos\("p\.author_user_id", "\$1"\)/.test(ac) || !/h\.target_kind = 'post'/.test(ac) || !/p\.publish_at <= now\(\)/.test(ac) || !/p\.status = 'visible' or \(p\.status = 'hidden' and p\.author_user_id = \$1\)/.test(ac))
+    falla(G, L, 0, "accesoVivo no exige la regla del hilo (publicada, visible u oculta solo para su autor, sin bloqueos, sin «ya no lo ves»)");
+  if (!/ub\.user_id = \$1/.test(ac) || !/ub\.kind = 'block' and ub\.target_user_id = \$1/.test(ac) || !/h\.target_kind = 'comment'/.test(ac)) falla(G, L, 0, "accesoVivo no junta a quién esconder (bloqueos y silencios, «ya no lo ves» de comentarios)");
+  if (/\b(body|old_body|first_name|last_name|phone|email)\b/.test(ac)) falla(G, L, 0, "accesoVivo lee texto o datos de personas: solo ids");
+
+  // (3) La ruta: quién puede abrirla y qué sale.
+  const r = sinComent(R);
+  if (!/const u = await yo\(\);\n  if \(!u\) return NO\(\);\n  if \(!\(await enComunidad\(u\.id\)\)\.ok\) return NO\(\);/.test(r)) falla(G, R, 0, "la ruta en vivo pide sesión y la bienvenida de la Comunidad (el invitado no la abre)");
+  if (!/dentroDelTope\("com_vivo", u\.id, 30\)/.test(r)) falla(G, R, 0, "sin tope de conexiones por persona");
+  if (!/if \(ciudad && ciudad !== \(await ubicacion\(u\)\)\.c\.id\) return NO\(\);/.test(r)) falla(G, R, 0, "el muro en vivo solo de la ciudad que el servidor dice que está viendo");
+  if (!/const acc = await accesoVivo\(u\.id, post\);\n  if \(!acc\) return NO\(\);/.test(r)) falla(G, R, 0, "el hilo en vivo sin la regla de acceso del hilo (accesoVivo)");
+  if (!/acc\.ocultos\.has\(x\.a\)/.test(r) || !/acc\.ocultosCm\.has\(x\.c\)/.test(r)) falla(G, R, 0, "reparte lo de personas con bloqueo o silencio, o comentarios que marcó «ya no lo ves»");
+  if (/\bselect\b|\bdb\(\)|\bbody\b|\btexto\b|first_name|\bnombre\b/i.test(r)) falla(G, R, 0, "la ruta en vivo consulta la base o lleva texto: solo qué cambió");
+  if (!/JSON\.stringify\(publico\(x\)\)/.test(r) || (r.match(/JSON\.stringify\(/g) ?? []).length !== 1) falla(G, R, 0, "lo que sale al navegador pasa solo por publico()");
+  const pb = /function publico\(x: AvisoCom\) \{([\s\S]*?)\n\}/.exec(r)?.[1] ?? "";
+  const CAMPOS = new Set(["k", "p", "t", "c", "r", "e", "u", "d", "s"]);
+  for (const m of pb.matchAll(/return \{([^}]*)\}/g)) for (const par of m[1].split(",")) { const k = par.split(":")[0].trim(); if (k && !CAMPOS.has(k)) falla(G, R, 0, `el aviso al navegador lleva «${k}» (lista cerrada: ${[...CAMPOS].join(", ")})`); }
+  if (!pb) falla(G, R, 0, "falta publico(): la lista cerrada de lo que sale al navegador");
+
+  // (4) El cliente: en vivo, nunca preguntando.
+  const c = sinComent(C);
+  if (!/new EventSource\(`\/api\/comunidad\/vivo\?/.test(c) || !/espera = Math\.min\(espera \* 2, 30000\)/.test(c)) falla(G, C, 0, "EventSource a /api/comunidad/vivo con espera creciente al reconectar");
+  if (/setInterval\(/.test(c)) falla(G, C, 0, "un intervalo fijo: la Comunidad es en vivo");
+
+  // (5) Editar un comentario y «Ver ediciones».
+  const h = sinComent(H), ed = h.slice(h.indexOf("export async function editarComentario("), h.indexOf("export async function ediciones(")), ve = h.slice(h.indexOf("export async function ediciones("));
+  if (!ed || !/cm\.author_user_id = \$2 and cm\.status = 'visible' and p\.status = 'visible' for update of cm/.test(ed)) falla(G, H, 0, "editar: solo el autor, el comentario visible en una publicación visible");
+  if (!/revisarComentario\(\{ body, business: x\.business_id \}\)/.test(ed) || !/efectoSancion\(c, userId\)/.test(ed) || !/if \(!ef\.comentar\)/.test(ed) || !/revisarAlEscribir\(c, \{ kind: "com_comment"/.test(ed))
+    falla(G, H, 0, "editar se salta la revisión de un comentario nuevo (filtro, sanción y cuenta, Confianza)");
+  if (!/insert into com_edits \(target_kind, target_id, old_body\) values \('comment', \$1::bigint, \$2\)/.test(ed) || !/edited_at = now\(\)/.test(ed)) falla(G, H, 0, "editar sin guardar la versión anterior (com_edits) o sin marcar «Editado»");
+  if (!/sinBloqueos\("c\.author_user_id", "\$1"\)/.test(ve) || !/sinBloqueos\("p\.author_user_id", "\$1"\)/.test(ve) || !/h\.target_kind = 'comment' and h\.target_id = c\.id/.test(ve) || !/c\.status = 'visible'/.test(ve))
+    falla(G, H, 0, "«Ver ediciones» sin la regla del hilo (visible, sin bloqueos, sin «ya no lo ves»)");
+  const a = sinComent(A);
+  for (const fn of ["comEditarCm", "comEdiciones"]) { const i = a.indexOf(`export async function ${fn}(`), j = a.indexOf("\nexport ", i + 1); if (i < 0 || !/const q = await quien\(\);/.test(a.slice(i, j < 0 ? undefined : j))) falla(G, A, 0, `${fn} sin quien() (sesión, mismo origen y bienvenida)`); }
+}

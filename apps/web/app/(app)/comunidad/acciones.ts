@@ -5,7 +5,7 @@ import { dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
 import { borrar, deshacerBorrar, editar, enComunidad, muro, negociosParaRecomendar, publicar, type Entrada } from "@/lib/comunidad";
 import { bloquear, deshacer, dejarDeSeguir, editarPerfil, perfilVecino, seguidores, seguir, siguiendo, silenciar, bloqueadosYSilenciados } from "@/lib/vecinos";
 import { conversacion, enviar, misConversaciones, nuevos, reportarConversacion } from "@/lib/mensajes-vecinos";
-import { borrarComentario, comentar, guardar, hilo, meSirvio, respuestas, votar, votarEncuesta } from "@/lib/comunidad-hilo";
+import { borrarComentario, comentar, ediciones, editarComentario, guardar, hilo, meSirvio, respuestas, votar, votarEncuesta } from "@/lib/comunidad-hilo";
 import type { Filtros } from "@/lib/comunidad-comun";
 import { ubicacion } from "@/lib/ubicacion";
 import { reportar } from "@/lib/moderacion";
@@ -67,11 +67,20 @@ export async function comComentar(post: string, p: { body?: unknown; business?: 
   if (q.e) return q.e;
   return comentar(q.u.id, texto(post, 20), { body: texto(p?.body, 601), business: p?.business ? texto(p.business, 80) : null, parent: p?.parent ? texto(p.parent, 20) : null, replyTo: p?.replyTo ? texto(p.replyTo, 20) : null }, await dondeEsta(q.u));
 }
+/* 16 dic · Editar un comentario propio (lib/comunidad-hilo.ts › editarComentario: la misma revisión que comentar; la versión anterior queda). */
+export async function comEditarCm(id: string, body: string) { const q = await quien(); return q.e ?? editarComentario(q.u.id, texto(id, 20), texto(body, 601)); }
 export async function comBorrarCm(id: string) { const q = await quien(); return q.e ?? borrarComentario(q.u.id, texto(id, 20)); }
 export async function comMeSirvio(post: string, cm: string) { const q = await quien(); return q.e ?? meSirvio(q.u.id, texto(post, 20), texto(cm, 20)); }
 export async function comEncuesta(id: string, opt: number) { const q = await quien(); return q.e ?? votarEncuesta(q.u.id, texto(id, 20), Number(opt), await dondeEsta(q.u)); }
 export async function comGuardar(id: string) { const q = await quien(); return q.e ?? guardar(q.u.id, texto(id, 20)); }
 
+// solo lectura (con sesión): «Ver ediciones» de un comentario, con las mismas reglas que el hilo (lib/comunidad-hilo.ts › ediciones).
+export async function comEdiciones(id: string) {
+  const q = await quien();
+  if (q.e) return q.e;
+  const v = await ediciones(texto(id, 20), q.u.id);
+  return v ? { ok: true as const, versiones: v } : { ok: false as const, msg: { es: "Ese comentario ya no está.", en: "That comment is gone." } };
+}
 // solo lectura (con sesión): la página siguiente del muro.
 export async function comPagina(f: Filtros, cursor: string) {
   const q = await quien();
