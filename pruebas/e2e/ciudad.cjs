@@ -45,7 +45,8 @@ const OUT = ENT.S + '/cap/';
   await p.screenshot({ path: OUT + 'm7-pedido-listo.png' });
   // Elegir Allentown → Pronto
   await p.getByRole('button', { name: 'Volver' }).click();
-  await p.getByText('Allentown, PA').first().click();
+  // 16 dic · El pie de la web también lista las ciudades («Dónde estamos»): los clics del selector van dentro de su ventana.
+  await p.getByRole('dialog', { name: '¿Dónde buscas?' }).getByText('Allentown, PA').first().click();
   await p.waitForTimeout(600);
   await p.getByText('Ver Allentown').click();
   await p.waitForTimeout(1500);
@@ -67,13 +68,14 @@ const OUT = ENT.S + '/cap/';
   await q.waitForTimeout(1500);
   await q.screenshot({ path: OUT + 'd3-negocios-heights2.png' });
   await q.getByText(/Hazleton, PA/).first().click();
-  await q.getByText('Reading, PA').first().click();
+  await q.getByRole('dialog', { name: '¿Dónde buscas?' }).getByText('Reading, PA').first().click();
   await q.waitForTimeout(700);
   await q.screenshot({ path: OUT + 'd4-pop-reading.png' });
   await q.getByText('Ver Reading').last().click();
   await q.waitForTimeout(1500);
   await q.screenshot({ path: OUT + 'd5-pronto.png', fullPage: true });
-  ok(/Reading/.test(await q.locator('body').innerText()), 'escritorio: «Ver Reading» lleva a Reading');
+  // Sin contar el pie (que siempre lista Reading en «Dónde estamos») ni los datos de la página en sus scripts.
+  ok(/Reading/.test(await q.evaluate(() => { const c = document.body.cloneNode(true); c.querySelectorAll('script, style, [data-pie-legal]').forEach((f) => f.remove()); return c.textContent; })), 'escritorio: «Ver Reading» lleva a Reading');
   ok(!errores.length, `sin errores en las páginas (${errores.join(' | ').slice(0, 300) || 'ninguno'})`);
   await b.close();
 })().catch(e => { console.error('FALLO', e.message); process.exit(1); });
