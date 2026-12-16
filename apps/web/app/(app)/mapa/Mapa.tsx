@@ -53,7 +53,9 @@ export function Mapa({ v }: { v: VistaMapa }) {
 
   // ── Mapa: zoom para que el radio quepa, desplazamiento y teselas (matemática del prototipo) ──
   const ctr = v.centro, rad = v.rad;
-  const dz0 = desk ? 0 : 0.5, d = dz ?? dz0;
+  // 16 dic · Pedido del fundador («está muy lejos»): se abre a nivel de calles alrededor de ti (3 niveles más cerca que el radio entero); con «Alejar»
+  // se ve todo el radio.
+  const dz0 = 3, d = dz ?? dz0;
   const V = vista(ctr, rad, Math.min(W, H) / 2 - 26);
   const zf = Math.max(3, Math.min(18, V.zf + d)), z = Math.max(3, Math.min(17, Math.floor(zf))), sc = Math.pow(2, zf - z);
   const centro = cen ?? ctr, cw = proyectar(centro, z), hw = W / 2 / sc + 256, hh = H / 2 / sc + 256;
@@ -155,7 +157,7 @@ export function Mapa({ v }: { v: VistaMapa }) {
             ))}
             <div style={{ position: "absolute", left: 12, top: 12, zIndex: 35, padding: "7px 10px", borderRadius: 10, background: "rgba(255,255,255,.94)", font: `700 10px ${MONO}`, letterSpacing: ".08em", pointerEvents: "none" }}>{`${v.adentro}${E2(` A ${rad} MI`, ` WITHIN ${rad} MI`)}`}</div>
             <div style={{ position: "absolute", right: 12, top: 12, display: "flex", flexDirection: "column", gap: 6, zIndex: 35 }} onPointerDown={parar}>
-              <span role="button" aria-label={E2("Acercar", "Zoom in")} onClick={(e) => { e.stopPropagation(); setDz(Math.min(4, d + 1)); }} {...tec((e) => { e.stopPropagation(); setDz(Math.min(4, d + 1)); })} style={boton}><Icon name="plus" size={16} strokeWidth={2} /></span>
+              <span role="button" aria-label={E2("Acercar", "Zoom in")} onClick={(e) => { e.stopPropagation(); setDz(Math.min(6, d + 1)); }} {...tec((e) => { e.stopPropagation(); setDz(Math.min(6, d + 1)); })} style={boton}><Icon name="plus" size={16} strokeWidth={2} /></span>
               <span role="button" aria-label={E2("Alejar", "Zoom out")} onClick={(e) => { e.stopPropagation(); setDz(Math.max(-2, d - 1)); }} {...tec((e) => { e.stopPropagation(); setDz(Math.max(-2, d - 1)); })} style={boton}><Icon name="minus" size={16} strokeWidth={2} /></span>
               <span role="button" aria-label={E2("Volver a mi punto", "Back to my point")} onClick={(e) => { e.stopPropagation(); setDz(null); setCen(null); }} {...tec((e) => { e.stopPropagation(); setDz(null); setCen(null); })} style={boton}><Icon name="pin" size={16} color="var(--tl-action)" /></span>
             </div>

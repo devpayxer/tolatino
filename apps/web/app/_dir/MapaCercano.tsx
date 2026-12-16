@@ -34,9 +34,10 @@ export function MapaCercano({ es, centro, puntos, cercanos }: { es: boolean; cen
     ro.observe(el); setW(Math.max(200, Math.round(el.clientWidth)));
     return () => ro.disconnect();
   }, []);
-  /* El zoom más cercano en que caben todos los pines (de 11 a 16), con el centro siempre en tu punto. */
+  /* 16 dic · Pedido del fundador («está muy lejos, debe verse cerca»): a nivel de calles, como «cerca de mí» en Google y Apple Maps. Zoom 15 o 16
+     (16 si todos los pines caben), con el centro siempre en tu punto; los pines que quedan fuera se ven en «Ver mapa completo». */
   const ext = Math.max(1, ...puntos.map((p) => { const q = punto(centro, [p.lat, p.lng], 16, 1); return Math.max(Math.abs(q.left) / (W / 2 - 30), Math.abs(q.top) / (H / 2 - 30)); }));
-  const z = Math.max(11, Math.min(16, 16 - Math.ceil(Math.log2(ext))));
+  const z = Math.max(15, Math.min(16, 16 - Math.ceil(Math.log2(ext))));
   const tiles = teselas(centro, z, W, H, 1);
   const pts = puntos.map((p) => { const q = punto(centro, [p.lat, p.lng], z, 1); return { x: Math.round(q.left), y: Math.round(q.top) }; })
     .filter((d) => Math.abs(d.x) < W / 2 - 8 && Math.abs(d.y) < H / 2 - 8);
