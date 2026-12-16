@@ -11,15 +11,16 @@ import type { Historia } from "@/lib/hoy-comun";
 import type { BarrioHablando } from "@/lib/comunidad-inicio";
 import { ComunidadViva } from "./ComunidadViva";
 import { HoyCarrusel } from "./HoyCarrusel";
+import { AbiertoFila } from "./AbiertoFila";
 import type { SemanaDatos } from "@/lib/evt-publico";
 import { EstaSemana } from "./EstaSemana";
 import type { Anuncio, BloqueHome } from "@/lib/cms-home";
 import { MapaCercano } from "@/app/_dir/MapaCercano";
 import type { Cercano } from "@/lib/mapa";
 
-type N = "ModuleTile" | "SectionHeader" | "BusinessRow" | "InfoCard" | "Button" | "Eyebrow" | "Icon";
+type N = "ModuleTile" | "SectionHeader" | "InfoCard" | "Button" | "Eyebrow" | "Icon";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { ModuleTile, SectionHeader, BusinessRow, InfoCard, Button, Eyebrow, Icon } = UI as unknown as Record<N, ComponentType<any>>;
+const { ModuleTile, SectionHeader, InfoCard, Button, Eyebrow, Icon } = UI as unknown as Record<N, ComponentType<any>>;
 
 type Textos = { allCats: string; catsTitle: string; openNow: string; seeAll: string; forBiz: string; publishTitle: string; publishBody: string; publishCta: string };
 
@@ -86,10 +87,10 @@ export function Inicio({ h, bloques, aviso = null, anuncios = [], semana = null,
           {bloqueOn("abierto") && abierto.length > 0 && (
             <section data-bloque="abierto" style={{ order: lugarDe("abierto") + 1 }} className="flex flex-col gap-4 px-5 lg:px-0">
               <SectionHeader art={<UI.IconoSeccion id="abierto" size={26} />} title={t.openNow} action={t.seeAll} onAction={() => router.push("/abierto")} />
-              <div className="flex flex-col gap-2.5 lg:grid lg:gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
+              <div className="flex flex-col gap-3 lg:grid lg:gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
                 {abierto.map((o, i) => (
                   <div key={o.id} className={i >= 3 ? "hidden grid-cols-[minmax(0,1fr)] lg:grid" : "grid grid-cols-[minmax(0,1fr)]"}>
-                    <BusinessRow name={o.name} meta={o.meta} verified={o.verified} slot={o.slot} image={o.image} onClick={() => router.push(`/n/${o.id}`)} />
+                    <AbiertoFila o={o} es={es} onClick={() => router.push(`/n/${o.id}`)} />
                   </div>
                 ))}
               </div>
