@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { Pool } from "pg";
+import { TESELAS } from "@/lib/mapa-geo";
 import { ENTORNO_NOMBRE } from "@/lib/entorno";
 
 /* Salud del servidor: app, base de datos y commit servido. Lo leen la puerta de salud del despliegue (azul/verde), la vigilancia de la vuelta atrás,
@@ -64,6 +65,15 @@ export async function GET() {
     const r = await fetch(`${process.env.TESELAS_INTERNA ?? "http://mapa:8080"}/health`, { cache: "no-store", signal: AbortSignal.timeout(800) });
     mapa = r.ok;
   } catch { mapa = false; }
+  // 16 dic · El fundador ve el mini mapa gris en el sandbox aunque `mapa` dice true: además de /health, se pide UNA tesela de verdad (la del
+  // centro de Hazleton, zoom 14, por la misma ruta de estilo que usa la app) y se dice qué volvió («200 image/png 41235»). Solo diagnóstico.
+  let tesela: string | null = null;
+  if (mapa) {
+    try {
+      const r = await fetch(`${process.env.TESELAS_INTERNA ?? "http://mapa:8080"}${TESELAS.replace(/^\/teselas/, "")}/14/4734/6145.png`, { cache: "no-store", signal: AbortSignal.timeout(3000) });
+      tesela = `${r.status} ${r.headers.get("content-type") ?? "?"} ${(await r.arrayBuffer()).byteLength}`;
+    } catch (e) { tesela = `error ${e instanceof Error ? e.name : "?"}`; }
+  }
   const cuerpo = {
     ok: base.ok && firma.ok,
     app: "tolatino-web",
@@ -74,6 +84,7 @@ export async function GET() {
     firma,
     ...latidos,
     mapa,
+    tesela,
     ms: Date.now() - inicio,
   };
   return NextResponse.json(cuerpo, { status: base.ok && firma.ok ? 200 : 503, headers: { "cache-control": "no-store" } });

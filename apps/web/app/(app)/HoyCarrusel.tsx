@@ -5,7 +5,7 @@
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { finHoy, tarjetaHoy, type Historia } from "@/lib/hoy-comun";
 
 type N = "SectionHeader" | "IconButton" | "StoryCard";
@@ -23,8 +23,8 @@ export function TarjetaHoy({ h, es, w, alto, flechas }: { h: Historia; es: boole
 }
 
 /* `escritorio`: desde 1024 px cambia a tarjetas de 240 con flechas y sin margen propio (Inicio y Negocios, prototipo car.todayRef). */
-export function HoyCarrusel({ es, historias, titulo, sub, verTodo, ancho: a0 = 230, alto = 300, flechas: f0, pad: p0 = 20, dot, escritorio }: {
-  es: boolean; historias: Historia[]; titulo: string; sub?: string; verTodo?: string; ancho?: number; alto?: number; flechas?: boolean; pad?: number; dot?: string; escritorio?: boolean;
+export function HoyCarrusel({ es, historias, titulo, sub, verTodo, ancho: a0 = 230, alto = 300, flechas: f0, pad: p0 = 20, dot, art, escritorio }: {
+  es: boolean; historias: Historia[]; titulo: string; sub?: string; verTodo?: string; ancho?: number; alto?: number; flechas?: boolean; pad?: number; dot?: string; art?: ReactNode; escritorio?: boolean;
 }) {
   const router = useRouter(), ref = useRef<HTMLDivElement>(null), w = useAnchoComun(); // 9c · sin salto al cargar
   const D = !!escritorio && w >= 1024, ancho = D ? 240 : a0, flechas = D || f0, pad = D ? 0 : p0;
@@ -38,10 +38,10 @@ export function HoyCarrusel({ es, historias, titulo, sub, verTodo, ancho: a0 = 2
       <IconButton icon={icon} size={36} label={label} onClick={() => !apagada && mover(d)} />
     </span>);
   return (
-    <section data-screen-label="Hoy en el barrio · carrusel" style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+    <section data-screen-label="Hoy en el barrio · carrusel" style={{ display: "flex", flexDirection: "column", gap: art ? 16 : 12, minWidth: 0 }}>
       <div style={{ padding: `0 ${pad}px`, display: "flex", alignItems: "center", gap: 8 }}>
         <div style={{ flex: 1, minWidth: 0, display: "grid" }}>
-          <SectionHeader title={titulo} dot={dot} action={verTodo ? (es ? "Ver todo" : "See all") : undefined} onAction={verTodo ? () => router.push(verTodo) : undefined} />
+          <SectionHeader title={titulo} dot={dot} art={art} action={verTodo ? (es ? "Ver todo" : "See all") : undefined} onAction={verTodo ? () => router.push(verTodo) : undefined} />
           {sub && <div style={{ marginTop: 6, font: "600 9.5px 'JetBrains Mono',monospace", letterSpacing: ".08em", color: "rgba(11,14,18,.6)" }}>{sub}</div>}
         </div>
         {flechas && historias.length > 1 && (

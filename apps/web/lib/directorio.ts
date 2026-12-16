@@ -25,18 +25,32 @@ export async function categorias(lang: Lang, ciudad: string | null): Promise<Cat
    archivos propios (/paginas/…): tampoco se tocan. */
 export const foto = (url: string | null, h = 350) => (url && url.includes("images.pexels.com") ? `${url.split("?")[0]}?auto=compress&cs=tinysrgb&h=${h}` : url);
 
-export type Fila = { id: string; name: string; meta: string; verified: boolean; slot: string | null; image: string | null };
+export type Fila = { id: string; name: string; meta: string; verified: boolean; slot: string | null; image: string | null;
+  /* 16 dic · «Abierto ahora» opción A del fundador (fila limpia, estilo Yelp): la meta en minúsculas, la hora de cierre y lo que ofrece como chips con icono. */
+  linea?: string; cierra?: string | null; servicios?: { t: string; icon: string }[] };
+/* «22:00» → «10 PM», «21:30» → «9:30 PM» (la hora de cierre de hoy). */
+const horaCorta = (hm: string | null) => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(hm ?? ""); if (!m) return null;
+  const h = Number(m[1]) % 24, mm = Number(m[2]);
+  return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`;
+};
+/* Lo que ofrece, de su línea de servicio («Pickup 20 min · Delivery», «Sin cita · fila de 3 carros»): cada parte corta es un chip con su icono. */
+const ICONO_SRV: [RegExp, string][] = [[/pickup|recoger/i, "bag"], [/delivery|domicilio|entrega/i, "truck"], [/sin cita|walk/i, "clock"], [/cita|reserva|appointment|book/i, "calendar"]];
+const servicios = (eta: string | null) => (eta ?? "").split(" · ").map((x) => x.trim()).filter((x) => x && x.length <= 24).slice(0, 2)
+  .map((t) => ({ t: (t.charAt(0).toUpperCase() + t.slice(1)).replace(" hasta las ", " hasta ").replace(" until ", " till "), icon: ICONO_SRV.find(([re]) => re.test(t))?.[1] ?? "clock" }));
 
 /* Abierto ahora: Pro, con foto, abierto en este momento; el más cercano de cada categoría en el orden del diseño. */
 export async function abiertoAhora(p: Punto, lang: Lang, n: number): Promise<Fila[]> {
-  const r = await db().query<{ id: string; name: string; cat: string; r: string | null; mi: number; sub: string | null; verified: boolean; eta: string | null; url: string | null }>(
+  const r = await db().query<{ id: string; name: string; cat: string; r: string | null; mi: number; sub: string | null; verified: boolean; eta: string | null; url: string | null; cierra: string | null }>(
     `with c as (select id, ${centroSQL(p)} as center, timezone from cities where id = $1),
           ahora as (select (now() at time zone c.timezone) as t from c)
      select b.id, b.name, b.category_id as cat, s.rating_avg::text as r,
             round((st_distance(b.geo, c.center) / 1609.34)::numeric, 1)::float as mi,
             (select sc.name->>$2 from subcategorias_vivas sc where sc.id = any(b.subcategory_ids) order by array_position(b.subcategory_ids, sc.id) limit 1) as sub,
             s.verified, b.category_attrs->'tarjeta'->'eta'->>$2 as eta,
-            (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as url
+            (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as url,
+            (select g->>1 from jsonb_array_elements(h.ranges) g where (g->>0)::time <= ahora.t::time
+               and ((g->>1)::time > ahora.t::time or (g->>1)::time <= (g->>0)::time) limit 1) as cierra
        from businesses b join business_stats_cache s on s.business_id = b.id, c, ahora
        join business_hours h on true
       where b.city_id = $1 and b.status = 'active' and s.plan = 'pro' and ${DENTRO(radioSQL(p))}
@@ -58,6 +72,8 @@ export async function abiertoAhora(p: Punto, lang: Lang, n: number): Promise<Fil
       id: b.id, name: b.name, verified: b.verified, image: foto(b.url),
       meta: `${b.r ? `★ ${b.r} · ` : ""}${b.mi != null ? `${b.mi} MI` : lang === "en" ? "COMES TO YOU" : "A DOMICILIO"} · ${sub.length > 18 ? (sub.split(" ")[0] ?? sub) : sub}`,
       slot: ((b.eta ?? "").split(" · ")[0] ?? "").replace(" hasta las ", " hasta ").replace(" until ", " till ") || null,
+      linea: [b.r ? `★ ${b.r}` : null, b.mi != null ? `${b.mi} mi` : lang === "en" ? "Comes to you" : "A domicilio", b.sub].filter(Boolean).join(" · "),
+      cierra: horaCorta(b.cierra), servicios: servicios(b.eta),
     });
   }
   return out;

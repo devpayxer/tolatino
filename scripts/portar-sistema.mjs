@@ -274,6 +274,12 @@ const TACTIL = {
     ["      whiteSpace: 'nowrap',\n      flex: 'none',\n      ...style\n    }", `      whiteSpace: 'nowrap',\n      flex: 'none',\n      ...style,\n      ...(onClick ? {\n        minHeight: ${T44},\n        minWidth: ${T44},\n        justifyContent: 'center',\n        boxSizing: 'border-box'\n      } : null)\n    }`],
   ],
   "core/SectionHeader.js": [
+    // 16 dic · Pedido del fundador («iconos en los textos»): `art` es un dibujo (los iconos de sección, estilo W) que va en lugar del punto de color;
+    // con él, título e icono van centrados en su fila y el título sube a 19 px.
+    ["  dot,\n  action,", "  dot,\n  art,\n  action,"],
+    ["      alignItems: 'baseline',\n      justifyContent: 'space-between',\n      gap: 12,", "      alignItems: art ? 'center' : 'baseline',\n      justifyContent: 'space-between',\n      gap: 12,"],
+    ["      alignItems: 'center',\n      gap: 8\n    }\n  }, dot ?", "      alignItems: 'center',\n      gap: art ? 10 : 8\n    }\n  }, art ? art : dot ?"],
+    ["      font: '800 ' + size + 'px/1 Sora,sans-serif',", "      font: '800 ' + (art && size === 17 ? 19 : size) + 'px/1 Sora,sans-serif',"],
     ["    ...__ds_scope.__btn(onAction, undefined, undefined),\n    style: {\n      font: '700 12px Manrope,sans-serif',\n      color: 'var(--tl-action)',\n      cursor: 'pointer'\n    }",
       `    ...__ds_scope.__btn(onAction, undefined, undefined),\n    style: {\n      display: 'inline-flex',\n      alignItems: 'center',\n      justifyContent: 'flex-end',\n      minHeight: ${T44},\n      minWidth: ${T44},\n      flex: 'none',\n      font: '700 12px Manrope,sans-serif',\n      color: 'var(--tl-action)',\n      cursor: 'pointer'\n    }`],
   ],

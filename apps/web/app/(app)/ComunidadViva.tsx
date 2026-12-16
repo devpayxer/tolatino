@@ -37,7 +37,7 @@ export function ComunidadViva({ d, h, es, conSesion, abrir = null, irCom = "" }:
   const bienvenida = con(d.monedas > 0 ? h.barrioBienvenida : h.barrioBienvenidaSin, { n: d.monedas, r: rangoDe(d.rangos[0]!).toUpperCase() });
   return (
     <section data-screen-label="APP-HOME · El barrio está hablando" className="px-5 lg:px-0">
-      <h2 className="mb-3 font-display text-[19px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink">{h.barrioTitulo}</h2>
+      <h2 className="mb-4 flex items-center gap-2.5 font-display text-[19px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink"><UI.IconoSeccion id="com" size={26} />{h.barrioTitulo}</h2>
       <div className="overflow-hidden rounded-[22px] border border-line bg-white">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 px-4 pb-3 pt-4 lg:flex-nowrap lg:px-[18px] lg:py-4">
           {/* 16 dic · En el teléfono, 3 caras y «EN VIVO» arriba, y el conteo debajo a lo ancho (con 5 caras se partía en tres líneas en un iPhone SE);
@@ -51,7 +51,7 @@ export function ComunidadViva({ d, h, es, conSesion, abrir = null, irCom = "" }:
           <div className="hidden flex-none lg:flex">{conSesion ? <Button variant="soft" size="md" icon="plus" onClick={preguntar}>{h.barrioPreguntar}</Button> : <Button size="md" onClick={unirse}>{h.barrioUnete}</Button>}</div>
         </div>
         {d.hilos.length === 0 && <div data-barrio-vacio className="border-t border-line px-4 py-4 text-pretty text-[13.5px] leading-[1.5] text-text-2">{h.barrioVacio}</div>}
-        <div className="lg:grid lg:grid-cols-3">
+        <div className={`lg:grid ${d.hilos.length >= 3 ? "lg:grid-cols-3" : d.hilos.length === 2 ? "lg:grid-cols-2" : "lg:grid-cols-1"}`}>
           {d.hilos.map((x) => (
             <button key={x.id} type="button" data-hilo={x.id} onClick={() => setVer(x.id)} aria-haspopup="dialog"
               className="flex w-full min-w-0 flex-col gap-2.5 border-t border-line bg-white px-4 py-[13px] text-left lg:border-r lg:px-[18px] lg:py-4 lg:last:border-r-0">

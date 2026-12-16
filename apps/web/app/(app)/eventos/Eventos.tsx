@@ -106,7 +106,7 @@ export function Eventos({ es, ciudad, estado, dia, hoy, fin, conEventos, titulo,
   ) : null;
 
   const tarjetas = (L: TarjetaEvt[], desk: boolean) => (
-    <div className={desk ? "mt-[26px] grid gap-x-4 gap-y-[18px]" : "grid grid-cols-2 gap-x-3 gap-y-3.5 px-5 pt-4"} style={desk ? { gridTemplateColumns: "repeat(auto-fill,minmax(230px,1fr))" } : undefined}>
+    <div className={desk ? "mt-8 grid gap-x-5 gap-y-8" : "grid grid-cols-2 gap-x-3 gap-y-6 px-5 pt-5"} style={desk ? { gridTemplateColumns: "repeat(auto-fill,minmax(230px,1fr))" } : undefined}>
       {L.map((k) => <Cartel key={k.fecha} k={k} es={es} desk={desk} saved={!!g.on[k.id]} onLike={(ev) => g.toggle(k.id, ev)} />)}
     </div>
   );
@@ -116,7 +116,7 @@ export function Eventos({ es, ciudad, estado, dia, hoy, fin, conEventos, titulo,
     <section data-screen-label={desk ? "Eventos · Destacados · desktop (9t)" : "Eventos · Destacados (9t)"} data-destacados-evt={dest.length} className={desk ? "mt-[26px] flex flex-col gap-3" : "mt-4 flex flex-col gap-3"}>
       <div className={desk ? "grid" : "grid px-5"}><SectionHeader title={E2(`Destacados en ${ciudad}`, `Featured in ${ciudad}`)} /></div>
       {desk ? (
-        <div className="grid gap-x-4 gap-y-[18px]" style={{ gridTemplateColumns: "repeat(auto-fill,minmax(230px,1fr))" }}>
+        <div className="grid gap-x-5 gap-y-8" style={{ gridTemplateColumns: "repeat(auto-fill,minmax(230px,1fr))" }}>
           {dest.map((k) => <div key={k.fecha} data-destacado-evt={k.id} className="grid"><Cartel k={k} es={es} desk saved={!!g.on[k.id]} onLike={(ev) => g.toggle(k.id, ev)} /></div>)}
         </div>
       ) : (

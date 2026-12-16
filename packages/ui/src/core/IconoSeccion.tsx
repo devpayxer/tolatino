@@ -1,10 +1,13 @@
 /* 15 dic · Íconos de las cuatro secciones (Inicio, Negocios, Comunidad, Eventos) para las pestañas del encabezado en escritorio. Decisión del
    fundador: Creattie, estilo W (dibujo en línea de tinta, licencia de su plan Pro+, sin crédito), con UNA sola paleta de To'Latino para los
    cuatro: tinta y blanco, brand de acento y signal de segundo acento. Los trazos van 4 veces más gruesos que el original (a 30 px el de 1.3 no
-   se ve). Origen: Creattie 187066 (House), 187081 (Store, sin el letrero «STORE» en inglés), 187266 (Chat Bubbles), 187856 (Balloon Bunch). */
+   se ve). Origen: Creattie 187066 (House), 187081 (Store, sin el letrero «STORE» en inglés), 187266 (Chat Bubbles), 187856 (Balloon Bunch).
+   16 dic · Los títulos de las secciones del Inicio, mismo estilo y paleta (pedido del fundador: «iconos en los textos»): 188068 (Megaphone, Hoy en
+   el barrio), 187955 (Open Door, Abierto ahora), 188355 (Desk Calendar, Esta semana), 188840 (Map with Location Pin, Cerca de ti; sin las marcas
+   chiquitas, que a 26 px ensucian). El Barrio está hablando usa el de Comunidad. */
 import type { CSSProperties } from "react";
 
-export type SeccionIcono = "home" | "neg" | "com" | "evt";
+export type SeccionIcono = "home" | "neg" | "com" | "evt" | "hoy" | "abierto" | "semana" | "mapa";
 
 export function IconoSeccion({ id, size = 30, style }: { id: SeccionIcono; size?: number; style?: CSSProperties }) {
   return (
@@ -84,6 +87,43 @@ export function IconoSeccion({ id, size = 30, style }: { id: SeccionIcono; size?
         <path fill="none" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M105.15,127.56c-4.06.45-7.91,2.57-10.47,5.75-7.61,9.48,6.35,14.69,12.85,17.5,8.26,3.57,13.95,14.73,4.16,20.65" />
         <path fill="var(--tl-brand)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M96.53,134.22c-.29.62-.56,1.28-.51,1.96s.52,1.38,1.19,1.47c.61.09,1.17-.31,1.77-.41,1.77-.3,3.13,1.99,4.93,1.86,1.07-.07,1.92-1.04,2.19-2.08.28-1.05.11-2.15-.05-3.21C104.85,126.17,98.98,128.98,96.53,134.22Z" />
         <path fill="var(--tl-brand)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M82.3,105.06c2.36,2.62,6.27,5.08,6.55,8.73.31,4.05-2.59,9.88-4.45,13.34-.54,1-1.13,1.99-1.38,3.1s-.06,2.39.76,3.18c1.4,1.34,3.69.63,5.47-.16,5.49-2.45,10.77-6.32,16.62-2.8,4.22,2.55,5.92,7.89,10.35,10.21,2.17,1.13,5.03.92,6.53-1.26,4.15-5.99-3.46-15.38,3.92-20.1,2.14-1.38,4.69-2,6.91-3.25,8.83-5.01,2.63-9.63-3.66-12.34-3.91-1.68-7.84-4.05-9.44-8.23-.92-2.4-2.67-18.09-6.65-16.64-4.34,1.58-6.99,6.61-9.69,10.95-1.36,2.17-3.03,4.9-5.21,5.87-1.53.69-3.2.81-4.84.92q-4.51.31-9.02.61c-1.04.07-2.09.15-3.05.64-.95.48-1.78,1.47-1.9,2.7-.15,1.54.82,2.89,1.73,4.01Q82.05,104.78,82.3,105.06Z" />
+      </>}
+      {id === "hoy" && <>
+        <polygon fill="var(--tl-ink)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" points="68.44 112.69 94.02 162.64 81.23 171.41 50.42 115.54 68.44 112.69" />
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} d="M68.99,70.84l-36.51,16.31c-4.57,2.05-7.75,6.36-8.23,11.34-.33,3.45-.03,7.68,1.87,12.25,1.73,4.18,4.1,7.41,6.41,9.84,3.86,4.06,9.770,5.44,15.03,3.49l36.84-13.59c2.890-1.07,4.350-4.28,3.250-7.16l-11.25-29.42C75.27,70.95,71.88,69.54,68.99,70.84Z" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M103.42,35.77s-6.33,16.24-14.44,24.56-19.5,12.38-19.5,12.38c0,0-3.36,6.21,1.98,19.39,4.93,12.16,12.99,15.77,12.99,15.77,0,0,10.01-4.16,14.39-4.16s28.67,13.15,28.67,13.15L103.42,35.77Z" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M97.51,64.48c.2,4.36.82,8.84,1.89,13.38,1.21,5.12,2.91,9.92,5.01,14.31,8.93,18.75,24.92,30.09,39.79,26.56,18.36-4.35,28.09-29.71,21.71-56.63-6.38-26.92-26.44-45.22-44.81-40.87C105.84,24.85,96.53,43,97.51,64.48Z" />
+        <path fill="var(--tl-brand)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M97.51,64.48c.2,4.36.82,8.840,1.89,13.38,1.21,5.12,2.91,9.92,5.01,14.31l31.52-14.68-4.69-19.78L97.51,64.48Z" />
+        <ellipse fill="var(--tl-brand)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" cx="133.59" cy="67.49" rx="6.93" ry="10.16" transform="translate(-11.96 32.62) rotate(-13.33)" />
+      </>}
+      {id === "abierto" && <>
+        <polyline fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" points="115.8 171.44 132.59 153.19 97.85 152.48" />
+        <rect fill="var(--tl-ink)" stroke="var(--tl-ink)" strokeWidth={5.2} x="60.68" y="20.56" width="71.9" height="132.37" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M115.8,171.44l-55.15-18.51s-1.24-24.76-1.24-33c0-15.23,1.27-49.46,1.27-64.690,0-9.63-.03-34.68-.03-34.68l55.15,18.51s.85,26.3.93,35.07C116.94,98.47,115.8,171.44,115.8,171.44Z" />
+        <circle fill="var(--tl-brand)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" cx="107.53" cy="99.47" r="3.46" />
+      </>}
+      {id === "semana" && <>
+        <path fill="var(--tl-ink)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M39.16,55.77c-6.74,33.37-18.07,79.73-18.6,82.16-.53,2.43,3.72,3.05,15.23,3.98,11.5.93,50.32.95,50.32.95L39.16,55.77Z" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M151.32,56.52c6.17,22.36,11.14,48.64,17.32,71,.87,3.15,2.35,9.55,2.84,13.66-2.15,1.53-7.68,1.74-10.09,1.74q-26.63-.04-53.26-.07-13.31-.01-26.62-.03c-5.68,0-17.98.97-22.570-1.47-5.37-5.84-9.44-30.08-11.33-39.24q-4.76-22.99-8.45-46.34C74.51,53.44,116.76,54.36,151.32,56.52Z" />
+        <path fill="var(--tl-brand)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M155.16,71.43q-56.83-1.75-113.69-1.69-1.2-6.97-2.31-13.97c35.36-2.33,77.61-1.41,112.16.75C152.65,61.34,153.92,66.33,155.16,71.43Z" />
+        <path fill="none" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M63.99,69.78q2.36,11.5,4.72,23c.02.09.04.17.06.26,0,0,0,0,0,.01q2.51,12.25,5.03,24.49c.01.08.03.17.05.25,0,0,0,.01,0,.02q2.57,12.53,5.15,25.05" />
+        <path fill="none" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M86.66,69.98q2.36,11.49,4.71,22.98c.03.13.06.26.08.38,0,.01,0,.02,0,.03q2.51,12.18,5.01,24.34h0c.02.13.05.26.08.39,0,0,0,.02,0,.03q2.54,12.36,5.08,24.72" />
+        <path fill="none" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M109.35,70.31q2.36,11.47,4.71,22.95c.03.13.06.25.08.38,0,.02,0,.03.01.05q2.5,12.16,5,24.32c.02.13.05.26.07.39,0,.02.01.03.01.05q2.51,12.21,5.02,24.42" />
+        <path fill="none" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M132.13,70.79q2.49,11.45,4.97,22.9c.02.09.04.17.06.26,0,.02,0,.04.01.06q2.65,12.22,5.3,24.44c.02.09.04.18.06.27,0,.02,0,.03.01.05q2.62,12.07,5.24,24.13" />
+        <path fill="none" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M160.49,94.26q-11.69-.32-23.39-.57-11.52-.25-23.04-.43-11.34-.18-22.69-.3t-22.66-.18q-11.5-.06-22.990-.05" />
+        <path fill="none" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M166.39,119.04q-11.95-.33-23.92-.59-11.66-.25-23.32-.44-11.35-.18-22.69-.3h0q-11.34-.12-22.66-.17-11.55-.06-23.09-.06" />
+        <path fill="none" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M67.01,54.98c.67-3.56,4.31-6.3,7.92-5.96s6.67,3.7,6.67,7.32-3.06,6.99-6.67,7.33" />
+        <path fill="none" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M112.72,54.98c.67-3.56,4.31-6.3,7.92-5.96s6.67,3.7,6.67,7.32c0,3.63-3.06,6.99-6.67,7.33" />
+        <path fill="none" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M110.07,96.57q-4.54,7.03-9.08,14.05" />
+        <path fill="none" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M100.99,98.23c4.82,3.06,8.84,7.37,11.56,12.39" />
+      </>}
+      {id === "mapa" && <>
+        <path fill="var(--tl-signal)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M20.84,159.08s-1.35-96,1.91-96.14c3.25-.15,32.09,10.65,34.64,10.54s35.22-11.89,38.63-11.75,36.58,9.61,38.58,9.81c1.99.19,35.08-11.89,36.27-10.52,1.2,1.37,0,100.7-.96,101.59-.95.89-33.8,5.59-36.64,5.28-2.86-.3-32.86-10.48-38.44-9.67-5.57.81-29.78,9.67-35.42,10.48S20.84,159.08,20.84,159.08Z" />
+        <line fill="none" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" x1="57.39" y1="73.48" x2="58.57" y2="168.75" />
+        <line fill="none" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" x1="95.93" y1="62.01" x2="95.72" y2="158.18" />
+        <line fill="none" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" x1="134.6" y1="71.54" x2="133.83" y2="167.91" />
+        <path fill="var(--tl-white)" stroke="var(--tl-ink)" strokeWidth={5.2} d="M103.66,104.79c-1.56-4.01-.45-13.34,6.19-14.93,3.62-.86,8.84,4.26,11.34,7.37,2.05,2.55,7.950,3.4,14.46,2.76,8.83-.87,10.97,2.63,9.27,4.7-1.45,1.76-10.35,5.63-15.01,6.89C125.41,112.81,108.2,116.44,103.66,104.79Z" />
+        <path fill="var(--tl-brand)" stroke="var(--tl-ink)" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round" d="M73.56,24c-11.14-3.13-28.61,3.37-25.38,23.79,1.09,6.83,5.37,15.36,8.6,20.42,5.54,8.7,9,14.15,11.11,15.06,3.76,1.61,14.68-16.31,18.31-29.82C90.24,38.39,84.71,27.13,73.560,24ZM67.56,52.23c-4.61,0-8.34-3.85-8.34-8.61s3.73-8.6,8.34-8.6,8.35,3.850,8.35,8.6S72.17,52.23,67.56,52.23Z" />
       </>}
     </svg>
   );
