@@ -33,6 +33,8 @@ const Tiles = ({
   key: t.src || i,
   src: t.src,
   alt: "",
+  onError: e => { e.currentTarget.style.visibility = "hidden"; },
+  ref: el => { if (el && el.complete && el.naturalWidth === 0) el.style.visibility = "hidden"; },
   style: {
     position: 'absolute',
     left: t.left,
