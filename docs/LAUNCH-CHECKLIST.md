@@ -2376,3 +2376,13 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9s** · (alcohol, antes de encender) **Errores crudos** de la base cuando el disparador niega la entrega en `pasoMercado` y `entregadoPorDoorDash`; `acciones.ts:70` ignora el `tpl`
   de `problemaRepartidor` (→ 9al-8). La RAMP retirada a mitad de viaje no impide «Entregado» de lo que ya salió (a propósito, como cuando vence).
 
+
+## 16 dic · Negocios › Inicio (decisión CI)
+- [ ] **→ 9dd-11** · Validar `events_specials_forma` (0475, `not valid`) en una migración aparte, fuera de la transacción que agrega la columna (junto con la de `items_restricted_clase`, 9dd-11).
+- [ ] **→ 9f** · El pie de la web: las tiendas de apps y las redes sociales salen vacías hasta que el Super Admin tenga dónde ponerlas (falta su lugar en el Super Admin).
+- [ ] **→ 9f** · El pie dejó fuera los enlaces a páginas que todavía no existen: Planes Pro, Cómo cobrar, El Patio, Torneos, Vacantes, Renta de silla, Preguntas frecuentes, «Todo EE. UU.»; se agregan cuando exista cada página.
+- [ ] **→ 9j** · El mapa de «Cerca de ti» en el sandbox: `/api/salud` dice `mapa`; si sale `false`, el servidor de teselas no responde y el mapa sale sin calles.
+- [ ] **→ 9n** · Los flyers reales de Cabanas y Fiesta VIP (Hazleton) nunca van al repositorio público: se cargan desde el panel de esos negocios en el sandbox.
+- [ ] **→ 9n** · El Super Admin solo puede ocultar un evento entero; corregir un especial suelto no existe todavía.
+- [ ] **→ 9m** · En «El barrio está hablando», la respuesta más votada no respeta lo que el vecino ocultó para sí en comentarios (`com_hidden_for` de comentarios): es preferencia propia, no seguridad.
+- [ ] **→ 9b** · La e2e de eventos `evt6a` no subió el cartel en el entorno local de la sesión (0/6 y «Enviar a revisión» apagado): mirar en el CI de esta subida.
