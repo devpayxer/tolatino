@@ -8,28 +8,25 @@ import { useRouter } from "next/navigation";
 import type { ComponentType } from "react";
 import type { Cat, Fila } from "@/lib/directorio";
 import type { Historia } from "@/lib/hoy-comun";
-import type { OficialPortada } from "@/lib/comunidad-portada";
-import { hace } from "@/lib/comunidad-comun";
-import { useAhora } from "@/lib/ahora";
+import type { BarrioHablando } from "@/lib/comunidad-inicio";
+import { ComunidadViva } from "./ComunidadViva";
 import { HoyCarrusel } from "./HoyCarrusel";
 import type { TarjetaEvt } from "@/lib/evt-publico";
 import { dinero } from "@/lib/evt-comun";
 import type { Anuncio, BloqueHome } from "@/lib/cms-home";
 import { MapaCercano } from "@/app/_dir/MapaCercano";
 import type { Cercano } from "@/lib/mapa";
-import { Foto } from "@tolatino/ui";
 
-type N = "ModuleTile" | "SectionHeader" | "BusinessRow" | "InfoCard" | "Button" | "Eyebrow" | "Icon" | "FeedPost" | "EventCard";
+type N = "ModuleTile" | "SectionHeader" | "BusinessRow" | "InfoCard" | "Button" | "Eyebrow" | "Icon" | "EventCard";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { ModuleTile, SectionHeader, BusinessRow, InfoCard, Button, Eyebrow, Icon, FeedPost, EventCard } = UI as unknown as Record<N, ComponentType<any>>;
+const { ModuleTile, SectionHeader, BusinessRow, InfoCard, Button, Eyebrow, Icon, EventCard } = UI as unknown as Record<N, ComponentType<any>>;
 
 type Textos = { allCats: string; catsTitle: string; openNow: string; seeAll: string; forBiz: string; publishTitle: string; publishBody: string; publishCta: string };
 
-export function Inicio({ h, bloques, aviso = null, anuncios = [], semana = [], cats, inicio, abierto, t, es, hoy, hoySemana = false, oficial, conSesion, lugar, mapa = null }: {
-  h: Record<string, string>; bloques: { key: BloqueHome; on: boolean }[]; aviso?: string | null; anuncios?: Anuncio[]; semana?: TarjetaEvt[]; cats: Cat[]; inicio: string[]; abierto: Fila[]; t: Textos; es: boolean; hoy: Historia[]; hoySemana?: boolean; oficial: OficialPortada | null; conSesion: boolean; lugar: string;
+export function Inicio({ h, bloques, aviso = null, anuncios = [], semana = [], cats, inicio, abierto, t, es, hoy, hoySemana = false, barrio = null, abrir = null, conSesion, mapa = null }: {
+  h: Record<string, string>; bloques: { key: BloqueHome; on: boolean }[]; aviso?: string | null; anuncios?: Anuncio[]; semana?: TarjetaEvt[]; cats: Cat[]; inicio: string[]; abierto: Fila[]; t: Textos; es: boolean; hoy: Historia[]; hoySemana?: boolean; barrio?: BarrioHablando | null; abrir?: string | null; conSesion: boolean;
   mapa?: { centro: [number, number]; puntos: { lat: number; lng: number; pro: boolean }[]; rad: number; cercanos?: Cercano[] } | null;
 }) {
-  const ahora = useAhora(); // 4 dic · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx; CI 47199074230, error 418 en com5c)
   const router = useRouter();
   const bloqueOn = (k: BloqueHome) => bloques.find((b) => b.key === k)?.on !== false;
   const orden = bloques.map((b) => b.key);
@@ -115,22 +112,9 @@ export function Inicio({ h, bloques, aviso = null, anuncios = [], semana = [], c
             </section>
           )}
 
-          {/* Comunidad: la pregunta o encuesta de la cuenta oficial de la ciudad (prototipo: FeedPost «To'Latino Hazleton · PREGUNTÓ») y la
-              entrada. Las cifras son las reales; el texto de los vecinos nunca sale aquí. */}
-          {bloqueOn("comunidad") && <section data-screen-label="APP-HOME · Comunidad" data-bloque="comunidad" style={{ order: lugarDe("comunidad") + 1 }} className="flex flex-col gap-3 px-5 lg:px-0">
-            <SectionHeader title={h.comunidad} />
-            <div className="overflow-hidden rounded-[17px] border border-line bg-white">
-              {oficial && (
-                <FeedPost author={es ? oficial.nombre.es : oficial.nombre.en} avatar={<Foto src={oficial.foto} alt="" ancho={40} width={40} height={40} style={{ width: 40, height: 40, borderRadius: 99, flex: "none", display: "block" }} />}
-                  action={oficial.kind === "pregunta" ? h.pregunto : oficial.kind === "encuesta" ? h.encuesta : h.aviso}
-                  time={hace(oficial.at, es, ahora).toUpperCase()} place={lugar} body={oficial.body} stats={[{ icon: "chat", value: oficial.cms }, { icon: "like", value: oficial.up }]} />
-              )}
-              <div className={`flex flex-col gap-2.5 px-5 pb-[18px] lg:flex-row lg:items-center lg:gap-4 ${oficial ? "" : "pt-[18px]"}`}>
-                <div className="flex-1 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{h.comunidadSub}</div>
-                <div className="flex"><Button block size="md" onClick={() => router.push(conSesion ? (oficial ? `/comunidad/p/${oficial.id}` : "/comunidad") : `/entrar?volver=${encodeURIComponent("/comunidad")}`)}>{conSesion ? h.irComunidad : h.entrar}</Button></div>
-              </div>
-            </div>
-          </section>}
+          {/* Comunidad (variante A «El barrio está hablando»): quién está activo hoy y las 3 conversaciones con más votos de la ciudad; va primero, arriba de
+              «Hoy en el barrio» (el orden lo manda city_home_config, bloque «comunidad»). Reemplaza a la pregunta de la cuenta oficial que iba aquí. */}
+          {bloqueOn("comunidad") && barrio && <div data-bloque-nombre={h.comunidad} style={{ order: lugarDe("comunidad") + 1 }}><ComunidadViva d={barrio} h={h} es={es} conSesion={conSesion} abrir={abrir} irCom={h.irComunidad} /></div>}
 
           {/* Por debajo de 1200 la tarjeta va plegada en la columna central (prototipo showFolded) */}
           {bloqueOn("publica") && <section data-bloque="publica" style={{ order: 99 }} className="px-5 pb-4 lg:px-0 xl:hidden">
