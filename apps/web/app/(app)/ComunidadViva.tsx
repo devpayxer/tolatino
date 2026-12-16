@@ -41,9 +41,9 @@ export function ComunidadViva({ d, h, es, conSesion, abrir = null, irCom = "" }:
       <div className="overflow-hidden rounded-[22px] border border-line bg-white">
         <div className="flex items-center gap-3 px-4 pb-3 pt-4 lg:px-[18px] lg:py-4">
           {d.caras.length > 0 && <div className="flex flex-none">{d.caras.map((c, i) => <span key={`${c.ini}${i}`} className="rounded-full border-2 border-white" style={{ marginLeft: i ? -9 : 0 }}><Cara ini={c.ini} foto={c.foto} t={30} /></span>)}</div>}
-          <div className="min-w-0 flex-1 lg:flex lg:items-baseline lg:gap-3">
-            <div data-activos={d.activos} className="font-display text-[15px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink lg:text-[17px]">{activos}</div>
-            <div data-resp-hoy={d.respHoy} className="mt-[3px] font-mono text-[9.5px] font-bold tracking-[0.1em] text-ink/60 lg:mt-0 lg:text-[10px]">{respHoy}</div>
+          <div className="min-w-0 flex-1 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-3">
+            <div data-activos={d.activos} className="whitespace-nowrap font-display text-[15px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink lg:text-[17px]">{activos}</div>
+            <div data-resp-hoy={d.respHoy} className="mt-[3px] whitespace-nowrap font-mono text-[9.5px] font-bold tracking-[0.1em] text-ink/60 lg:mt-0 lg:text-[10px]">{respHoy}</div>
           </div>
           <span className="flex flex-none items-center gap-1.5 rounded-full bg-open/10 px-2 py-[5px] font-mono text-[9px] font-extrabold tracking-[0.1em] text-open-text"><span className="h-1.5 w-1.5 rounded-full bg-open" />{h.barrioVivo}</span>
           <div className="hidden flex-none lg:flex">{conSesion ? <Button variant="soft" size="md" icon="plus" onClick={preguntar}>{h.barrioPreguntar}</Button> : <Button size="md" onClick={unirse}>{h.barrioUnete}</Button>}</div>
