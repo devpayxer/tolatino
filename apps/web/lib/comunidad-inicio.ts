@@ -55,19 +55,29 @@ async function agregadosHoy(ciudad: string): Promise<Ag> {
 export async function barrioHablando(ciudad: string, viewer: string | null): Promise<BarrioHablando> {
   const [H, F, R, M, ag] = await Promise.all([
     db().query<{ id: string; at: string; body: string; autor: string; votos: number; resp: number; t_autor: string | null; t_body: string | null; t_votos: number | null }>(
-      `select p.id::text, ${ISO("p.publish_at")} as at, p.body, p.author_user_id::text as autor, p.score as votos, p.comments_n as resp,
+      // 16 dic · Siempre que haya, 3 preguntas: primero las de la semana (las de hoy arriba, luego las más votadas) y, si faltan (una ciudad que
+      // empieza o una semana tranquila), las más destacadas de antes, con su «hace N días». Dos tramos, cada uno por su índice (recientes y hot).
+      `with base as not materialized (select p.id, p.publish_at, p.score, p.hot from com_posts p join users u on u.id = p.author_user_id and ${ACTIVO("u")}
+          where p.city_id = $1 and p.kind = 'pregunta' and p.author_kind = 'user' and p.status = 'visible' and p.publish_at <= now()
+            and ${sinBloqueos("p.author_user_id", "$2::uuid")}
+            and not exists (select 1 from com_hidden_for h where h.user_id = $2::uuid and h.target_kind = 'post' and h.target_id = p.id)),
+        c as ((select id, 0 as t, (publish_at >= ${HOY}) as hoy, score, publish_at from base where publish_at > ${DESDE_SEM}
+                order by (publish_at >= ${HOY}) desc, score desc, publish_at desc, id desc limit 3)
+              union all
+              (select id, 1, false, score, publish_at from base where publish_at <= ${DESDE_SEM} order by hot desc, id desc limit 3))
+       select p.id::text, ${ISO("p.publish_at")} as at, p.body, p.author_user_id::text as autor, p.score as votos, p.comments_n as resp,
               t.author_user_id::text as t_autor, t.body as t_body, t.score as t_votos
-         from com_posts p join users u on u.id = p.author_user_id and ${ACTIVO("u")}
-         left join lateral (select c.author_user_id, c.body, c.score from com_comments c join users cu on cu.id = c.author_user_id and ${ACTIVO("cu")}
-                             where c.post_id = p.id and c.parent_id is null and c.status = 'visible' and ${sinBloqueos("c.author_user_id", "$2::uuid")}
-                             order by c.score desc, c.id limit 1) t on true
-        where p.city_id = $1 and p.kind = 'pregunta' and p.author_kind = 'user' and p.status = 'visible' and p.publish_at <= now() and p.publish_at > now() - interval '7 days'
-          and ${sinBloqueos("p.author_user_id", "$2::uuid")}
-          and not exists (select 1 from com_hidden_for h where h.user_id = $2::uuid and h.target_kind = 'post' and h.target_id = p.id)
-        order by (p.publish_at >= ${HOY}) desc, p.score desc, p.publish_at desc, p.id desc limit 3`, [ciudad, viewer]),
+         from c join com_posts p on p.id = c.id
+         left join lateral (select x.author_user_id, x.body, x.score from com_comments x join users cu on cu.id = x.author_user_id and ${ACTIVO("cu")}
+                             where x.post_id = p.id and x.parent_id is null and x.status = 'visible' and ${sinBloqueos("x.author_user_id", "$2::uuid")}
+                             order by x.score desc, x.id limit 1) t on true
+        order by c.t, c.hoy desc, c.score desc, c.publish_at desc, p.id desc limit 3`, [ciudad, viewer]),
     db().query<{ autor: string }>(
       `select a.autor::text from (select p.author_user_id as autor, max(p.publish_at) as at
-          from (select author_user_id, publish_at from com_posts where city_id = $1 and status = 'visible' and author_kind = 'user' and publish_at <= now() order by publish_at desc, id desc limit 12) p
+          from (select * from (select author_user_id, publish_at from com_posts where city_id = $1 and status = 'visible' and author_kind = 'user' and publish_at <= now() and publish_at > ${DESDE_SEM}
+                                order by publish_at desc, id desc limit 12) a
+                  union all select * from (select author_user_id, created_at from com_comments where city_id = $1 and status = 'visible' and created_at > ${DESDE_SEM}
+                                order by created_at desc, id desc limit 12) b) p
          group by p.author_user_id) a join users u on u.id = a.autor and ${ACTIVO("u")} where ${sinBloqueos("a.autor", "$2::uuid")} order by a.at desc limit 5`, [ciudad, viewer]),
     db().query<{ level: number; name: Bi }>(`select level, name from ranks where level between 1 and 10`),
     db().query<{ n: number }>(`select case when enabled then coins else 0 end as n from coin_rules where key = 'welcome'`),
@@ -77,7 +87,7 @@ export async function barrioHablando(ciudad: string, viewer: string | null): Pro
   const rangoDe = (n: number): Bi => nombres.get(Math.min(10, Math.max(1, n))) ?? nombres.get(1) ?? { es: "Recluta", en: "Recruit" };
   const A = await autores([...H.rows.flatMap((x) => [x.autor, x.t_autor]), ...F.rows.map((x) => x.autor)].filter((x): x is string => !!x));
   return {
-    activos: ag.n, activosSemana: ag.nSem, respHoy: ag.r, respSemana: ag.rSem, caras: F.rows.map((x) => { const a = A(x.autor); return { ini: a.ini, foto: a.foto }; }), monedas: M.rows[0]?.n ?? 0, rangos: Array.from({ length: 10 }, (_, i) => rangoDe(i + 1)),
+    activos: ag.n, activosSemana: ag.nSem, respHoy: ag.r, respSemana: ag.rSem, caras: F.rows.slice(0, ag.n).map((x) => { const a = A(x.autor); return { ini: a.ini, foto: a.foto }; }), monedas: M.rows[0]?.n ?? 0, rangos: Array.from({ length: 10 }, (_, i) => rangoDe(i + 1)),
     hilos: H.rows.map((x) => { const a = A(x.autor), t = x.t_autor && x.t_body ? A(x.t_autor) : null;
       return { id: x.id, at: x.at, texto: corta(x.body, 240), autor: { nombre: a.nombre, ini: a.ini, foto: a.foto, rango: rangoDe(a.rango), anf: a.anfitrion ?? null }, votos: x.votos, respuestas: x.resp,
         top: t && x.t_body ? { nombre: t.nombre, ini: t.ini, foto: t.foto, rango: rangoDe(t.rango), anf: t.anfitrion ?? null, texto: corta(x.t_body, 300), votos: x.t_votos ?? 0 } : null }; }),
