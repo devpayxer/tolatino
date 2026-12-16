@@ -102,6 +102,33 @@
    "sha256": "aae0b1706646081decda5b8dab0971a0862ea22fceabb7ee35e636856c1d3a4d"
   },
   {
+   "id": "APP-HOME.hoySemana",
+   "screen": "APP-HOME",
+   "es": "Esta semana en el barrio",
+   "en": "This week in the neighborhood",
+   "max_len": 50,
+   "locked": false,
+   "sha256": "a99d0a8ba2c74679ce6ab648a99bc0883539fdcd034358ac0cd5b38dbc079968"
+  },
+  {
+   "id": "APP-HOME.hoyVacio",
+   "screen": "APP-HOME",
+   "es": "Todavía no hay avisos de los negocios esta semana.",
+   "en": "No notices from businesses yet this week.",
+   "max_len": 80,
+   "locked": false,
+   "sha256": "c08ba68118ec2df01c99ef4698507aecd266f12b0a7183aeabc9d6e2e95aebbe"
+  },
+  {
+   "id": "APP-HOME.hoyVacioK",
+   "screen": "APP-HOME",
+   "es": "NOVEDADES",
+   "en": "UPDATES",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "d3cb5f496e6bab40bf42c576dd17204b2ed996d10da9fdf41340b784e78da67d"
+  },
+  {
    "id": "APP-HOME.irComunidad",
    "screen": "APP-HOME",
    "es": "Ir a la comunidad",

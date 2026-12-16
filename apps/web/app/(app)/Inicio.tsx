@@ -25,8 +25,8 @@ const { ModuleTile, SectionHeader, BusinessRow, InfoCard, Button, Eyebrow, Icon,
 
 type Textos = { allCats: string; catsTitle: string; openNow: string; seeAll: string; forBiz: string; publishTitle: string; publishBody: string; publishCta: string };
 
-export function Inicio({ h, bloques, aviso = null, anuncios = [], semana = [], cats, inicio, abierto, t, es, hoy, oficial, conSesion, lugar, mapa = null }: {
-  h: Record<string, string>; bloques: { key: BloqueHome; on: boolean }[]; aviso?: string | null; anuncios?: Anuncio[]; semana?: TarjetaEvt[]; cats: Cat[]; inicio: string[]; abierto: Fila[]; t: Textos; es: boolean; hoy: Historia[]; oficial: OficialPortada | null; conSesion: boolean; lugar: string;
+export function Inicio({ h, bloques, aviso = null, anuncios = [], semana = [], cats, inicio, abierto, t, es, hoy, hoySemana = false, oficial, conSesion, lugar, mapa = null }: {
+  h: Record<string, string>; bloques: { key: BloqueHome; on: boolean }[]; aviso?: string | null; anuncios?: Anuncio[]; semana?: TarjetaEvt[]; cats: Cat[]; inicio: string[]; abierto: Fila[]; t: Textos; es: boolean; hoy: Historia[]; hoySemana?: boolean; oficial: OficialPortada | null; conSesion: boolean; lugar: string;
   mapa?: { centro: [number, number]; puntos: { lat: number; lng: number; pro: boolean }[]; rad: number; cercanos?: Cercano[] } | null;
 }) {
   const ahora = useAhora(); // 4 dic · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx; CI 47199074230, error 418 en com5c)
@@ -72,9 +72,17 @@ export function Inicio({ h, bloques, aviso = null, anuncios = [], semana = [], c
           </div>}
 
           {/* Hoy en el barrio: swipe en el teléfono, flechas en escritorio (prototipo homeToday). */}
-          {bloqueOn("hoy") && hoy.length > 0 && (
-            <div data-bloque="hoy" style={{ order: lugarDe("hoy") + 1 }}>
-              <HoyCarrusel es={es} historias={hoy} titulo={h.hoy ?? ""} verTodo="/comunidad/hoy" escritorio />
+          {/* Siempre sale (si el bloque está encendido): avisos de hoy; si no hay, los de la semana; si tampoco, un vacío sobrio. Nada inventado. */}
+          {bloqueOn("hoy") && (
+            <div data-bloque="hoy" data-hoy-modo={hoy.length === 0 ? "vacio" : hoySemana ? "semana" : "hoy"} style={{ order: lugarDe("hoy") + 1 }}>
+              {hoy.length > 0
+                ? <HoyCarrusel es={es} historias={hoy} titulo={(hoySemana ? h.hoySemana : h.hoy) ?? ""} verTodo="/comunidad/hoy" escritorio />
+                : (
+                  <section data-screen-label="Hoy en el barrio · vacío" className="flex flex-col gap-3 px-5 lg:px-0">
+                    <SectionHeader title={h.hoySemana ?? ""} action={t.seeAll} onAction={() => router.push("/comunidad/hoy")} />
+                    <InfoCard label={h.hoyVacioK}><div data-hoy-vacio className="text-pretty text-[13.5px] leading-[1.5] text-ink">{h.hoyVacio}</div></InfoCard>
+                  </section>
+                )}
             </div>
           )}
 

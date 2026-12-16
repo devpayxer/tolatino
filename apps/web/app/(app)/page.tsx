@@ -6,7 +6,7 @@ import { idioma } from "@/lib/idioma";
 import { pantalla, textosT } from "@/lib/cms";
 import { anunciosVivos, homeConfig } from "@/lib/cms-home";
 import { Inicio } from "./Inicio";
-import { hoyEnElBarrio } from "@/lib/hoy";
+import { hoyOSemana } from "@/lib/hoy";
 import { oficialDeLaSemana } from "@/lib/comunidad-portada";
 import { eventosSemana } from "@/lib/evt-publico";
 import { faltaAceptar } from "@/lib/legal";
@@ -31,13 +31,13 @@ export default async function Page() {
   // código de respaldo). Un bloque apagado ni se consulta. Sin nada editado, sale exactamente como antes.
   const cfg = await homeConfig(loc.c.id), on = (k: string) => cfg.bloques.find((b) => b.key === k)?.on !== false;
   const [cats, abierto, hoy, oficial, semana, faltan, anuncios, h, t] = await Promise.all([categorias(lang, loc.ciudad), on("abierto") ? abiertoAhora(loc, lang, 4) : Promise.resolve([]),
-    on("hoy") ? hoyEnElBarrio(loc.c.id, null, null, loc, 10) : Promise.resolve({ historias: [] }), on("comunidad") ? oficialDeLaSemana(loc.c.id) : Promise.resolve(null),
+    on("hoy") ? hoyOSemana(loc.c.id, loc, 10) : Promise.resolve({ historias: [], semana: false }), on("comunidad") ? oficialDeLaSemana(loc.c.id) : Promise.resolve(null),
     on("semana") ? eventosSemana(loc, u?.id ?? null, lang === "es", 6) : Promise.resolve([]), u?.first_name ? faltaAceptar(u.id).catch(() => []) : Promise.resolve([]),
     anunciosVivos(loc.c.id, !!u?.first_name, lang), pantalla("APP-HOME", lang), textosT(lang)]);
   // 9m · El mini mapa de la columna derecha (escritorio, L42): los negocios con pin cerca del punto de quien mira; tocarlo abre el Mapa.
   const [puntos, cercanos] = await Promise.all([puntosInicio(loc, 40).catch(() => []), cercanosInicio(loc, lang, 3).catch(() => [])]);
   return (<>
-    <Inicio h={h} bloques={cfg.bloques} aviso={cfg.aviso ? cfg.aviso[lang] : null} anuncios={anuncios} semana={semana} cats={cats} inicio={HOME_CATS} abierto={abierto} es={lang === "es"} hoy={hoy.historias} oficial={oficial} conSesion={!!u?.first_name} lugar={`${loc.c.name.toUpperCase()}, ${loc.c.state}`} mapa={{ centro: [loc.lat, loc.lng], puntos, rad: loc.rad, cercanos }}
+    <Inicio h={h} bloques={cfg.bloques} aviso={cfg.aviso ? cfg.aviso[lang] : null} anuncios={anuncios} semana={semana} cats={cats} inicio={HOME_CATS} abierto={abierto} es={lang === "es"} hoy={hoy.historias} hoySemana={hoy.semana} oficial={oficial} conSesion={!!u?.first_name} lugar={`${loc.c.name.toUpperCase()}, ${loc.c.state}`} mapa={{ centro: [loc.lat, loc.lng], puntos, rad: loc.rad, cercanos }}
       t={{ allCats: t.allCats, catsTitle: t.catsTitle, openNow: t.openNow, seeAll: t.seeAll, forBiz: t.forBiz, publishTitle: t.publishTitle, publishBody: t.publishBody, publishCta: t.publishCta }} />
     <PieWeb />
     {faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}
