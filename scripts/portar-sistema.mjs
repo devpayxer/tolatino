@@ -262,6 +262,10 @@ const TACTIL = {
     ["  md: {\n    height: 40,", `  md: {\n    height: ${T44},`],
     ["  sm: {\n    height: 34,", `  sm: {\n    height: ${T44},`],
   ],
+  "core/Icon.js": [
+    // 16 dic (C-015): el candado de la fuente (cuerpo 15 × 11 con un arco bajo) se leía como un maletín; cuerpo más estrecho, arco alto y ojo de llave.
+    ['  "lock": [["p", "M4.5 8.5h15v11h-15zM9 8.5V6a3 3 0 016 0v2.5"]],', '  "lock": [["p", "M6 10.5h12a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1zM8.5 10.5V7a3.5 3.5 0 017 0v3.5M12 14.5v2.5"]],'],
+  ],
   "core/IconButton.js": [
     ["  const r = size >= 50 ? 15 : size >= 42 ? 13 : 12;", `  const z = Math.max(size, ${T44}),\n    r = z >= 50 ? 15 : z >= 42 ? 13 : 12;`],
     ["      width: size,\n      height: size,\n      borderRadius: r,", "      width: z,\n      height: z,\n      borderRadius: r,"],

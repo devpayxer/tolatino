@@ -36,7 +36,7 @@ export function ComunidadViva({ d, h, es, conSesion, abrir = null, irCom = "" }:
   const meta = (x: HiloBarrio) => [x.autor.nombre, (marcaAnfitrion(x.autor.anf, es) ?? rangoDe(x.autor.rango)), x.respuestas === 1 ? h.barrioResp1 : con(h.barrioResp, { n: x.respuestas }), hace(x.at, es, ahora)].join(" · ").toUpperCase();
   const bienvenida = con(d.monedas > 0 ? h.barrioBienvenida : h.barrioBienvenidaSin, { n: d.monedas, r: rangoDe(d.rangos[0]!).toUpperCase() });
   return (
-    <section data-screen-label="APP-HOME · El barrio está hablando" data-bloque="comunidad" className="px-5 lg:px-0">
+    <section data-screen-label="APP-HOME · El barrio está hablando" className="px-5 lg:px-0">
       <h2 className="mb-3 font-display text-[19px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink">{h.barrioTitulo}</h2>
       <div className="overflow-hidden rounded-[22px] border border-line bg-white">
         <div className="flex items-center gap-3 px-4 pb-3 pt-4 lg:px-[18px] lg:py-4">

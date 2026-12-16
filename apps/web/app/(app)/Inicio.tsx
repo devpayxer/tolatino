@@ -107,7 +107,7 @@ export function Inicio({ h, bloques, aviso = null, anuncios = [], semana = null,
 
           {/* Comunidad (variante A «El barrio está hablando»): quién está activo hoy y las 3 conversaciones con más votos de la ciudad; va primero, arriba de
               «Hoy en el barrio» (el orden lo manda city_home_config, bloque «comunidad»). Reemplaza a la pregunta de la cuenta oficial que iba aquí. */}
-          {bloqueOn("comunidad") && barrio && <div data-bloque-nombre={h.comunidad} style={{ order: lugarDe("comunidad") + 1 }}><ComunidadViva d={barrio} h={h} es={es} conSesion={conSesion} abrir={abrir} irCom={h.irComunidad} /></div>}
+          {bloqueOn("comunidad") && barrio && <div data-bloque="comunidad" data-bloque-nombre={h.comunidad} style={{ order: lugarDe("comunidad") + 1 }}><ComunidadViva d={barrio} h={h} es={es} conSesion={conSesion} abrir={abrir} irCom={h.irComunidad} /></div>}
 
           {/* Por debajo de 1200 la tarjeta va plegada en la columna central (prototipo showFolded) */}
           {bloqueOn("publica") && <section data-bloque="publica" style={{ order: 99 }} className="px-5 pb-4 lg:px-0 xl:hidden">
