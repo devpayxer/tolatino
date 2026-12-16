@@ -310,6 +310,8 @@ export type FichaEvt = {
   title: string; desc: string; img: string | null; gal: string[]; dia: string; ldate: string; h0: number; h1: number; doors: number | null; hoy: boolean; pasado: boolean;
   venue: string; addr: string | null; zona: string | null; lat: number | null; lng: number | null; mi: number | null; ciudad: string; estado: string;
   edad: number; pideId: boolean; vest: string; kids: "fam" | "care" | null; comidaLocal: boolean; antes: string[]; generos: string[];
+  // C-016 · Los especiales de esta noche (texto en el idioma de quien mira, hasta = minuto del día o null) y el minuto de ahora en la ciudad.
+  esp: { t: string; hasta: number | null }[]; ahoraMin: number;
   entry: Entrada; free: boolean; cupo: number; quedan: number | null; partyMax: number; van: number;
   boletos: { n: string; s: string; p: number }[]; mesas: { z: string; seats: number; min: number; dep: number }[];
   lu: { t: string; who: string; role: string }[];
@@ -330,7 +332,7 @@ export type FichaEvt = {
 type FilaF = {
   eid: string; fid: string; slug: string; fmt: FormatoKey; status: "live" | "paused"; title: Bi; description: Bi; ldate: string; h0: number; h1: number; dmin: number; venue_mode: "own" | "other";
   venue: string; addr: string | null; lat: number | null; lng: number | null; mi: number | null; ciudad: string; estado: string; edad: number; pide: boolean; vest: Bi | null; kids: "fam" | "care" | null;
-  comida: boolean; antes: Bi[]; genres: string[]; entry: Entrada; cupo: number; rsvp_n: number; going_n: number; party_max: number; tickets: Boleto[]; mesas: Mesa[];
+  comida: boolean; antes: Bi[]; specials: unknown; ahora_min: number; genres: string[]; entry: Entrada; cupo: number; rsvp_n: number; going_n: number; party_max: number; tickets: Boleto[]; mesas: Mesa[];
   biz: string; bname: string; casa: boolean; verified: boolean; pro: boolean; hoyL: string; pasado: boolean; abierto: boolean; hasta_min: number; start: string; end: string;
   mia: number | null; saved: boolean; city: string; label: Bi; sub: Bi; icon: string; dark: boolean; ages: number[]; fields: FormatoEvt["f"];
   kind: "single" | "series" | "span"; rep: Repite | null; span: number; inicio: string; luo: { h: number; who: string; role: Bi }[] | null; ancla: string | null;
@@ -349,10 +351,11 @@ export async function fichaEvento(slug: string, fecha: string | null, viewer: st
             (extract(epoch from d.starts_at - d.doors_at) / 60)::int as dmin, e.venue_mode,
             case when e.venue_mode = 'other' then e.venue_name else b.name end as venue, ${DIRECCION_EVENTO("e", "b")} as addr, ${PUNTO_EVENTO("e", "b")},
             ${centro ? `case when d.geom is null then null else round((st_distance(d.geom, ${centro}) / 1609.34)::numeric, 1)::float end` : "null::float"} as mi,
-            ci.name as ciudad, ci.state as estado, e.min_age as edad, e.id_required as pide, e.dress_code as vest, e.kids, e.food_paid_at_venue as comida, e.before_you_go as antes,
+            ci.name as ciudad, ci.state as estado, e.min_age as edad, e.id_required as pide, e.dress_code as vest, e.kids, e.food_paid_at_venue as comida, e.before_you_go as antes, e.specials,
             e.genres, e.entry, e.rsvp_capacity as cupo, d.rsvp_n, d.going_n, e.party_max, e.tickets_cfg as tickets, e.tables_cfg as mesas,
             b.id as biz, b.name as bname, b.works_from_home as casa, coalesce(s.verified, false) as verified, coalesce(s.plan, 'free') = 'pro' as pro,
             to_char(now() at time zone ci.timezone, 'YYYY-MM-DD') as "hoyL", d.ends_at <= now() as pasado,
+            (extract(hour from now() at time zone ci.timezone) * 60 + extract(minute from now() at time zone ci.timezone))::int as ahora_min,
             now() < d.doors_at + make_interval(mins => $4::int) as abierto,
             (extract(hour from (d.doors_at + make_interval(mins => $4::int)) at time zone ci.timezone) * 60 + extract(minute from (d.doors_at + make_interval(mins => $4::int)) at time zone ci.timezone))::int as hasta_min,
             to_char(d.starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as start, to_char(d.ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "end",
@@ -393,7 +396,8 @@ export async function fichaEvento(slug: string, fecha: string | null, viewer: st
     title: nm(r.title), desc: nm(r.description), img: G.rows[0]?.url ?? null, gal: G.rows.slice(1).map((x) => x.url), dia: diaCorto(r.ldate, es).toUpperCase(), ldate: r.ldate,
     h0: r.h0, h1: r.h1, doors: r.dmin > 0 ? r.h0 - r.dmin : null, hoy: r.ldate === r.hoyL, pasado: r.pasado,
     venue: r.venue, addr: r.addr, zona, lat: r.lat, lng: r.lng, mi: r.mi, ciudad: r.ciudad, estado: r.estado,
-    edad: r.edad, pideId: r.pide, vest: nm(r.vest), kids: r.kids, comidaLocal: r.comida, antes: (r.antes ?? []).map(nm).filter(Boolean), generos: gen.rows.map((g) => nm(g.label)),
+    edad: r.edad, pideId: r.pide, vest: nm(r.vest), kids: r.kids, comidaLocal: r.comida, antes: (r.antes ?? []).map(nm).filter(Boolean),
+    esp: especialesDe(r.specials).map((x) => ({ t: nm(x.t), hasta: x.hasta })), ahoraMin: r.ahora_min, generos: gen.rows.map((g) => nm(g.label)),
     entry: r.entry, free, cupo: r.cupo, quedan, partyMax: r.party_max, van: r.going_n,
     boletos: free ? [] : (r.tickets ?? []).filter((b) => !b.off).map((b) => ({ n: nm(b.n), s: nm(b.s), p: b.p })),
     mesas: free ? [] : (r.mesas ?? []).map((x) => ({ z: nm(x.z), seats: x.seats, min: x.min, dep: x.dep })),

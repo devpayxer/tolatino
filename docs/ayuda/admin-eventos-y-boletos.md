@@ -13,7 +13,8 @@ Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Bu
 - **Eventos:** buscar por nombre, local u organizador; filtros En revisión · Hoy · Con boletos · Entrada libre · Ocultos / cancelados;
   tabla en escritorio, filas en el teléfono; 20 por página con cursor.
 - **Ficha del evento:** cartel y fotos, estado, tipo, cuándo, dónde, entrada, edad, música, versión, texto ES/EN, programa, mesas y
-  extras, «Antes de ir», el organizador (VERIFICADO · BLOQUEADO, eventos enviados y no aprobados) y el libro de la revisión (quién y cuándo).
+  extras, «Antes de ir», **ESPECIALES** (texto, su hora o «Toda la noche» y el otro idioma si es distinto; se aplican sin revisión tras la revisión
+  de texto: si uno no cumple, se oculta el evento con motivo), el organizador (VERIFICADO · BLOQUEADO, eventos enviados y no aprobados) y el libro de la revisión (quién y cuándo).
   Si es un **cambio que importa**, **LO QUE CAMBIA** (antes → después): mientras decides sigue en vivo la versión publicada.
 - **Revisar:** **Aprobar** (sale en Eventos y en su página; aviso al negocio, también por SMS) · **Pedir cambios** (motivo de la lista +
   nota; el negocio lo corrige y lo reenvía) · **No aprobar** (motivo; el negocio lo recibe por SMS y puede apelar). Motivos: falta la edad
@@ -171,7 +172,8 @@ adds payouts by status and cancellations.
   ORGANIZERS.
 - **Events:** search by name, venue or organizer; filters In review · Today · With tickets · Free entry · Hidden / canceled; table on desktop, rows on the
   phone; 20 per page with a cursor.
-- **Event page:** poster and photos, status, type, when, where, entry, age, music, version, ES/EN text, program, tables and extras, «Before you go», the
+- **Event page:** poster and photos, status, type, when, where, entry, age, music, version, ES/EN text, program, tables and extras, «Before you go», **SPECIALS** (text, its time or «All night» and the other language if different; they apply
+  without review after the text check: if one breaks the rules, hide the event with a reason), the
   organizer (VERIFIED · BLOCKED, events sent and not approved) and the review log (who and when). If it is a **change that matters**, **WHAT CHANGES**
   (before → after): while you decide, the published version stays live.
 - **Review:** **Approve** (it shows in Events and on its page; the business is notified, also by SMS) · **Ask for changes** (reason from the list + note; the
