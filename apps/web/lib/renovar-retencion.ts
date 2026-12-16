@@ -42,6 +42,7 @@ export type Renovar = {
 type Fila = { id: string; st: string; enviada: boolean; llave: boolean; viva: boolean; n: number; err: string | null; ciudad: string | null };
 export type Quedo = "hecha" | "fallida" | "no_llego" | "devuelto" | "soltada" | "sigue" | "ya_no_estaba";
 import { usd as money } from "./dinero-comun";
+import { hayAcceso, ponerAcceso, qAcceso } from "@/lib/acceso-db";
 const SEL = `id::text, status as st, sent_at is not null as enviada, coalesce(sent_at > now() - make_interval(hours => ${HORAS_LLAVE}), true) as llave,
              old_held_at + make_interval(hours => ${HORAS_VIVE}) > now() as viva, attempts as n, last_error as err, city_id as ciudad`;
 
@@ -54,6 +55,7 @@ const SEL = `id::text, status as st, sent_at is not null as enviada, coalesce(se
    anterior. pm: la tarjeta con la que se manda (la de la renta, leída bajo el candado; sin renta, la del flujo). */
 async function anotar(x: Renovar): Promise<Fila & { pm: string | null }> {
   return tx(async (c) => {
+    if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "renovar" }); // Seguridad · S-02 (0471)
     let pm = x.pm;
     if (x.renta) {
       const r = (await c.query<{ pm: string | null }>(`select payment_method as pm from rentals where id = $1::bigint for update`, [x.renta])).rows[0];
@@ -73,7 +75,7 @@ export async function renovarRetencion(x: Renovar): Promise<Quedo> {
   const f = await anotar(x);
   if (f.st !== "pending") return "ya_no_estaba";
   // Nunca se mandó y la vieja ya no está retenida en el libro (la renta volvió, la cita se cerró): ya no hace falta; nada salió.
-  if (!f.enviada && !(await db().query(`select 1 from payments where id = $1::bigint and status = 'held'`, [x.pago])).rowCount) {
+  if (!f.enviada && !(await qAcceso({ sistema: "renovar" }, `select 1 from payments where id = $1::bigint and status = 'held'`, [x.pago])).rowCount) {
     await db().query(`update hold_renewals set status = 'failed', last_error = 'ya_no_hacia_falta' where id = $1::bigint and status = 'pending' and sent_at is null`, [f.id]);
     return "ya_no_estaba";
   }
@@ -139,6 +141,7 @@ export async function resolverRenovacion(id: string, o: import("./consulta-pasar
    que se renueva la dejan fuera (rentas › liquidarDeposito y barrerRentas, estimados › planLiquidar, vivoRetenido y renovarRetenciones). */
 async function cerrarNueva(x: Renovar, id: string, r: { pi: string; marca: string | null; l4: string | null; pm?: string | null }, porConsulta: boolean): Promise<Quedo> {
   const h = await tx(async (c) => {
+    if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "renovar" }); // Seguridad · S-02 (0471)
     const f = (await c.query<{ ciudad: string | null }>(`select city_id as ciudad from hold_renewals where id = $1::bigint and status = 'pending' for update`, [id])).rows[0];
     if (!f) return null;
     const v = await c.query(`select 1 from payments where id = $1::bigint and status = 'held' for update`, [x.pago]);
@@ -164,7 +167,7 @@ async function cerrarNueva(x: Renovar, id: string, r: { pi: string; marca: strin
 
 /* 9al-3 · El vendedor de registro de una retención (on_behalf_of; null = To'Latino, lo de siempre). */
 async function vendedorDelPago(pago: string): Promise<string | null> {
-  return (await db().query<{ obo: string | null }>(`select stripe_on_behalf_of as obo from payments where id = $1::bigint`, [pago])).rows[0]?.obo ?? null;
+  return (await qAcceso<{ obo: string | null }>({ sistema: "renovar" }, `select stripe_on_behalf_of as obo from payments where id = $1::bigint`, [pago])).rows[0]?.obo ?? null;
 }
 
 /* 26 nov · De quién es la retención que se suelta y cuánto, para la alerta de cobros › soltarSuelta (nadie más la va a soltar). */
@@ -178,7 +181,7 @@ const suelta = (x: Pick<Renovar, "kind" | "op" | "monto" | "uid" | "negocio" | "
 type Vieja = { pago: string; pi: string; monto: number; uid: string; negocio: string; ciudad: string | null; op: string; kind: "renta" | "estimado" };
 async function soltarVieja(v: Vieja, por: Bi, primera = true): Promise<Suelta> {
   const s = await soltarSuelta(v.pi, { ...suelta(v, por), pago: v.pago, luego: "sigue", ...(primera ? { ultimo: true } : {}) });
-  if (s.e === "liberada") await db().query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [v.pago])
+  if (s.e === "liberada") await qAcceso({ sistema: "renovar" }, `update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [v.pago])
     .catch((e) => console.error(`[renovar] la retención vieja ${v.pi} se soltó en Stripe, pero el libro no la anotó (el barrido lo vuelve a intentar): ${String((e as Error)?.message ?? e).slice(0, 200)}`));
   return s;
 }
@@ -187,6 +190,7 @@ async function soltarVieja(v: Vieja, por: Bi, primera = true): Promise<Suelta> {
    con el motivo verdadero y con lo que pasó con ella (26 nov, LAUNCH (i): el libro la dice soltada solo si Stripe la soltó; el aviso, igual). */
 async function cerrarSin(x: Renovar, id: string, m: Motivo, porConsulta: boolean): Promise<Quedo> {
   const h = await tx(async (c) => {
+    if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "renovar" }); // Seguridad · S-02 (0471)
     const f = (await c.query<{ ciudad: string | null }>(`update hold_renewals set status = 'failed', last_error = coalesce($2, last_error) where id = $1::bigint and status = 'pending' returning city_id as ciudad`,
       [id, m === "banco" ? (porConsulta ? "consulta_fallido" : null) : m])).rows[0];
     if (!f) return null;
@@ -219,7 +223,7 @@ async function flujoDe(kind: "renta" | "estimado", pago: string): Promise<Renova
    siguen 'held' en el libro con su alerta; el barrido las vuelve a soltar (una pasada por minuto, la menos intentada primero) hasta que Stripe las suelta
    (la vieja vence sola en horas) o aparecen cobradas. Las de hace menos de 2 minutos son las que se están cerrando ahora: se dejan a quien las cierra. */
 async function reintentarViejas(): Promise<number> {
-  const V = (await db().query<Vieja>(
+  const V = (await qAcceso<Vieja>({ sistema: "renovar" }, 
     `select p.id::text as pago, p.stripe_payment_intent as pi, coalesce(p.held_cents, p.amount_cents) as monto, p.user_id::text as uid, p.business_id as negocio,
             p.city_id as ciudad, p.operation_id::text as op, h.kind
        from payments p join hold_renewals h on h.payment_id = p.id and h.status in ('done', 'failed') and h.done_at < now() - interval '2 minutes'
@@ -237,7 +241,7 @@ async function reintentarViejas(): Promise<number> {
    y la nueva que haya salido se suelta (dropped). Las demás las recorre su propio barrido (rentas, estimados) cada minuto. */
 export async function barrerRenovaciones(): Promise<number> {
   const K = await import("./consulta-pasarela");
-  const L = (await db().query<{ kind: "renta" | "estimado"; pago: string }>(
+  const L = (await qAcceso<{ kind: "renta" | "estimado"; pago: string }>({ sistema: "renovar" }, 
     `select h.kind, h.payment_id::text as pago from hold_renewals h join payments p on p.id = h.payment_id
        left join lateral (select max(y.at) as ult from gateway_checks y where y.subject_kind = 'hold_renewals' and y.subject_id = h.id) g on true
       where h.status = 'pending' and p.status <> 'held' and h.created_at < now() - interval '2 minutes'

@@ -10,6 +10,9 @@ parte «Eventos» del equipo). Se llena sin sesión; para enviar pide entrar. Ve
 - **Entrada:** **Entrada libre** (sin lista), **Gratis con RSVP** (pones el cupo) o **Boletos en la app** (precio y cuántos caben; el precio
   que pones es el que paga el vecino, cargos incluidos; se compran en la app). Nunca se paga en la puerta. Edad.
 - **Si algo cambia:** si cancelas o cambias la fecha, To'Latino devuelve todo a quien compró.
+- **Especiales · opcional** (hasta 6): lo que ofreces esa noche, como en tu flyer («Alitas 2×1», «Tacos a $1»), cada uno «Toda la noche» o
+  «Hasta las …» (de 12 PM a 4 AM). Salen en la ficha del evento; el día del evento, los que tienen hora dicen cuánto les queda y se apagan al pasar.
+  En inglés se copia el español (lo cambias en Panel › Eventos).
 - **Así lo ven los vecinos** (la tarjeta del evento) y **Te falta** (lo que falta para enviar).
 - **Enviar a revisión** → «Tu evento está en revisión»: Enviado · Revisión de To'Latino (hasta 24 h) · Publicado en Eventos, con **Ver en
   el panel**. Después lo manejas desde **Panel › Eventos** (ahí también tienes todos los campos). El borrador se guarda en tu teléfono
@@ -23,6 +26,8 @@ parte «Eventos» del equipo). Se llena sin sesión; para enviar pide entrar. Ve
 | Eres organizador verificado | Se publica al enviarlo: «Tu evento ya está publicado». |
 | To'Latino bloqueó tus eventos | «No puedes publicar eventos» con el motivo; puedes apelar desde el aviso. |
 | Falta algo | «Te falta» lo dice (negocio, nombre, tipo, cartel, dirección, entrada, precio, cupo). |
+| Un especial tiene una sola letra | «Te falta»: «Cada especial lleva al menos 2 letras». Uno vacío no sale. |
+| Un especial tiene lenguaje que ofende, una estafa o datos personales | No se envía: «Un especial no se guardó…». Reescríbelo. |
 
 ## Preguntas frecuentes
 - **¿Cuesta publicar?** No. Eventos es parte de Pro (la prueba es gratis y sin tarjeta).
@@ -38,6 +43,9 @@ parte «Eventos» del equipo). Se llena sin sesión; para enviar pide entrar. Ve
 - **Entry:** **Free entry** (no list), **Free with RSVP** (you set the capacity) or **Tickets in the app** (price and how many fit; the price you
   set is what the neighbor pays, fees included; they are bought in the app). Payment is never taken at the door. Age.
 - **If something changes:** if you cancel or change the date, To'Latino refunds everything to whoever bought.
+- **Specials · optional** (up to 6): what you offer that night, like on your flyer («2-for-1 wings», «$1 tacos»), each «All night» or «Until …»
+  (12 PM to 4 AM). They show on the event page; on the day of the event, the ones with a time say how long is left and turn off when it passes.
+  The English copies the Spanish (change it in Dashboard › Events).
 - **This is how neighbors see it** (the event card) and **Missing** (what is missing to send).
 - **Send for review** → «Your event is under review»: Sent · To'Latino review (up to 24 hours) · Published in Events, with **See in the
   dashboard**. After that you manage it from **Dashboard › Events** (all the fields are there too). The draft is saved on your phone until you
@@ -51,6 +59,8 @@ parte «Eventos» del equipo). Se llena sin sesión; para enviar pide entrar. Ve
 | You are a verified organizer | It is published when you send it: «Your event is live». |
 | To'Latino blocked your events | «You cannot publish events» with the reason; you can appeal from the notice. |
 | Something is missing | «Missing» says it (business, name, type, poster, address, entry, price, capacity). |
+| A special has a single character | «Missing»: «Each special needs at least 2 characters». An empty one does not show. |
+| A special has offensive language, a scam or personal data | It is not sent: «A special was not saved…». Rewrite it. |
 
 ### FAQ
 - **Does it cost to publish?** No. Events is part of Pro (the trial is free and needs no card).

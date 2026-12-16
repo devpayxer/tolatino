@@ -29,6 +29,7 @@ import { chipsFechas, crearPorDia, duracionBloques, fechaVista, horarioBloques, 
 import { evtAvisarLista, evtBoletosOrden, evtCodigoCambiar, evtCodigoCrear, evtCortesia, evtDevolver, evtEnviar, evtGuardar, evtModulo, evtPasadosMas, evtQuitarCortesia, evtReenviar, evtRepetir, evtTraducir } from "./acciones-eventos";
 import type { Ctx, Editor, Form, Sec } from "./Panel";
 import { uuid } from "@/lib/uuid";
+import { especialesValidos, MAX_ESPECIALES } from "@/lib/eventos-especiales";
 import type { PatEvtPanel } from "@/lib/patrocinio-evento";
 import { patEvtBloques } from "./PatrocinioEvento";
 
@@ -386,11 +387,12 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
     txt(E2("DESCRIPCIÓN · OPCIONAL", "DESCRIPTION · OPTIONAL"), d.desc.es, (v) => set({ desc: { ...d.desc, es: v } }), LIM.desc, { area: true, rows: 3, ph: E2("Lo que va a pasar, en tus palabras.", "What will happen, in your words.") }));
   const traducir = () => {
     if (!d.ti.es.trim()) { c.toast(E2("Escribe primero el nombre en español.", "Write the Spanish name first.")); return; }
-    const T = [d.ti.es, d.desc.es, ...d.antes.map((b) => b.es), ...d.lu.map((l) => l.role.es)];
+    const T = [d.ti.es, d.desc.es, ...d.antes.map((b) => b.es), ...d.lu.map((l) => l.role.es), ...d.esp.map((x) => x.t.es)];
     c.run(() => evtTraducir(biz.id, T), E2("Traducido. Revísalo antes de guardar.", "Translated. Check it before saving."), (r) => {
       const en = (r.en ?? []) as string[]; if (!en.length) return;
-      const a = 2, b = a + d.antes.length;
-      set({ ti: { ...d.ti, en: (en[0] ?? "").slice(0, LIM.titulo) }, desc: { ...d.desc, en: (en[1] ?? "").slice(0, LIM.desc) }, antes: d.antes.map((x, i) => ({ ...x, en: (en[a + i] ?? "").slice(0, LIM.antes) })), lu: d.lu.map((l, i) => ({ ...l, role: { ...l.role, en: (en[b + i] ?? "").slice(0, LIM.rol) } })) });
+      const a = 2, b = a + d.antes.length, ce = b + d.lu.length;
+      set({ ti: { ...d.ti, en: (en[0] ?? "").slice(0, LIM.titulo) }, desc: { ...d.desc, en: (en[1] ?? "").slice(0, LIM.desc) }, antes: d.antes.map((x, i) => ({ ...x, en: (en[a + i] ?? "").slice(0, LIM.antes) })), lu: d.lu.map((l, i) => ({ ...l, role: { ...l.role, en: (en[b + i] ?? "").slice(0, LIM.rol) } })),
+        esp: d.esp.map((x, i) => ({ ...x, t: { ...x.t, en: (en[ce + i] ?? "").slice(0, 80) } })) });
     });
   };
   out.push({ type: "group", k: E2("EN INGLÉS · OPCIONAL", "IN ENGLISH · OPTIONAL"), link: E2("Traducir", "Translate"), onLink: traducir },
@@ -489,6 +491,20 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
   out.push({ type: "group", k: E2("ANTES DE IR · OPCIONAL", "BEFORE YOU GO · OPTIONAL"), link: d.antes.length < LIM.antesN ? E2("+ Agregar", "+ Add") : undefined, onLink: () => set({ antes: [...d.antes, { es: "", en: "" }] }) });
   d.antes.forEach((b, i) => out.push(txt(`${E2("LÍNEA ", "LINE ")}${i + 1}${E2(" · VACÍA NO SALE", " · EMPTY IS HIDDEN")}`, b.es, (v) => set({ antes: d.antes.map((x, j) => (j === i ? { ...x, es: v } : x)) }), LIM.antes, { ph: i === 0 ? E2("Ej. Estacionamiento gratis detrás del local.", "e.g. Free parking behind the venue.") : undefined })));
 
+  // C-016 · Especiales (como en los flyers: «alitas 2×1 hasta las 10», «tacos a $1 toda la noche»): hasta 6, cada uno con su hora límite o sin ella.
+  // Se aplican al guardar, sin esperar revisión; el servidor los valida y les pasa la revisión de texto. Vacío no sale.
+  const upE = (i: number, p: Partial<FormEvt["esp"][number]>) => set({ esp: d.esp.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+  out.push({ type: "group", k: E2("ESPECIALES · OPCIONAL", "SPECIALS · OPTIONAL"), link: d.esp.length < MAX_ESPECIALES ? E2("+ Agregar especial", "+ Add special") : undefined, onLink: () => set({ esp: [...d.esp, { t: { es: "", en: "" }, hasta: null }] }) });
+  if (!d.esp.length) out.push({ type: "note", tone: "info", icon: "star", t: E2("Lo que ofreces esa noche: «Alitas 2×1 hasta las 10», «Tacos a $1 toda la noche». Con hora, los vecinos ven cuánto le queda.", "What you offer that night: «2-for-1 wings until 10», «$1 tacos all night». With a time, neighbors see how long is left.") });
+  d.esp.forEach((x, i) => out.push(
+    { type: "group", k: `${E2("ESPECIAL ", "SPECIAL ")}${i + 1}`, link: E2("Quitar", "Remove"), onLink: () => set({ esp: d.esp.filter((_, j) => j !== i) }) },
+    txt(E2("QUÉ ES", "WHAT IT IS"), x.t.es, (v) => upE(i, { t: { ...x.t, es: v } }), 80, { ph: i === 0 ? E2("Ej. Alitas 2×1", "e.g. 2-for-1 wings") : undefined }),
+    txt(E2("EN INGLÉS · OPCIONAL", "IN ENGLISH · OPTIONAL"), x.t.en, (v) => upE(i, { t: { ...x.t, en: v } }), 80, { ph: E2("Si lo dejas vacío, sale en español.", "Leave empty to show the Spanish one.") }),
+    { type: "chips", k: E2("HASTA", "UNTIL"), items: [{ l: E2("Toda la noche", "All night"), v: x.hasta == null ? "selected" : "filter", onClick: () => upE(i, { hasta: null }) },
+      { l: E2("Hasta una hora", "Until a time"), v: x.hasta != null ? "selected" : "filter", onClick: () => x.hasta == null && upE(i, { hasta: (Math.round(Math.min(d.h1, d.h0 + 120) / 30) * 30) % 1440 }) }] },
+    ...(x.hasta != null ? [{ type: "step", t: E2("Hasta las", "Until"), v: hora(x.hasta), onM: () => upE(i, { hasta: (x.hasta! + 1410) % 1440 }), onP: () => upE(i, { hasta: (x.hasta! + 30) % 1440 }) } as Bloque] : [])));
+  const espBien = especialesValidos(d.esp.filter((x) => x.t.es.trim() || x.t.en.trim())) !== null;
+  if (!espBien) out.push({ type: "note", tone: "warn", t: E2("Cada especial lleva de 2 a 80 letras.", "Each special takes 2 to 80 characters.") });
   out.push(asiLoVe(c, F, d));
   const fee = X.fee ? `${X.fee.bp % 100 ? (X.fee.bp / 100).toFixed(1) : X.fee.bp / 100} % + ${dinero(X.fee.fixed)}` : null;
   out.push({ type: "note", tone: "ink", icon: "shield", t: tix ? E2(`Siempre igual: el precio que ve el cliente es el que paga.${fee ? ` To’Latino cobra ${fee} por boleto, de lo tuyo.` : ""} Si cancelas, devolvemos todo. En la puerta no se venden boletos: el portero solo escanea.`, `Always the same: the price the client sees is what they pay.${fee ? ` To’Latino takes ${fee} per ticket, from your side.` : ""} If you cancel, everyone gets a full refund. No door sales: staff only scan.`)
@@ -500,9 +516,9 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
   if (falta.length && (Fm.dirty || !e0)) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${falta.map((m) => m.es).join(" · ")}.`, `To save, add: ${falta.map((m) => m.en).join(" · ")}.`) });
   let nuevoId: string | null = null;
   const ed: Editor = {
-    F: Fm as Form<any>, always: !e0, valid: !falta.length && !alcohol && !(enviar && X.org.bloqueado),
+    F: Fm as Form<any>, always: !e0, valid: !falta.length && !alcohol && espBien && !(enviar && X.org.bloqueado),
     l: e0 && !puedeEnviar ? E2("Guardar", "Save") : enviar ? (X.org.verificado ? E2("Publicar evento", "Publish event") : E2("Enviar a revisión", "Send for review")) : E2("Guardar borrador", "Save draft"),
-    apply: (x: FormEvt) => { const { enviar: en, ...dd } = x; return evtGuardar(biz.id, e0 ? e0.id : null, dd, puedeEnviar && en); },
+    apply: (x: FormEvt) => { const { enviar: en, ...dd } = x; return evtGuardar(biz.id, e0 ? e0.id : null, { ...dd, esp: dd.esp.filter((y) => y.t.es.trim() || y.t.en.trim()) }, puedeEnviar && en); },
     toast: (r: { id?: string; envio?: string }) => { nuevoId = r.id ?? null; return ENVIO[r.envio ?? "guardado"] ? E2(...ENVIO[r.envio ?? "guardado"]!(X.cfg.revisionH)) : undefined; },
     onDone: () => { if (nuevoId) c.det(`evt:${nuevoId}`); },
   };

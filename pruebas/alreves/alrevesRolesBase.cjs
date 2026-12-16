@@ -84,12 +84,76 @@ for (const [f, txt] of archivosNuevos) {
   const ok = r.falla && r.out.includes(f);
   console.log(`  ${ok ? '✓' : '✗'} ${G} al revés (archivo nuevo ${f} que bloquea una tabla de solo inserción)${r.out ? ' → ' + r.out.trim().slice(0, 150) : ''}`); if (ok) bien++;
 }
-// Puerta de apertura: con TOLATINO_FASE=9, una DATABASE_URL de infra/produccion que entra como el dueño (hoy compose-app; lo cambia E6) hace fallar.
+// Seguridad · S-01 · Producción entra a la base con un rol propio por servicio, nunca como el dueño: escrito tal cual, por variable (con su valor por
+// defecto o en un archivo de entorno), en un archivo de entorno, o con una variable que no se puede leer. Falla siempre (no solo con TOLATINO_FASE=9),
+// y por ESO (el mensaje lo nombra).
+const CA = 'infra/produccion/compose-app.yml', DP = 'infra/produccion/deploy.sh', EC = 'infra/produccion/entorno.conf', EE = 'infra/ensayo/entorno.conf',
+  CB = 'infra/produccion/compose-base.yml', TS = 'infra/produccion/tolatino-sync', PQ = 'infra/comun/monitoreo/postgres-consultas.yml';
+const ANA = '      DATABASE_URL_ANALISIS: postgres://tolatino_lectura:${DB_LECTURA_PASSWORD}@${REPLICA_HOST}:5432/tolatino\n';
+const casosS01 = [
+  [CA, 'DATABASE_URL: postgres://tolatino_app:${DB_APP_PASSWORD}@', 'DATABASE_URL: postgres://tolatino:${POSTGRES_PASSWORD}@', /entra como «tolatino»|DATABASE_URL de tolatino_app/],
+  [CA, 'DATABASE_URL_ANALISIS: postgres://tolatino_lectura:${DB_LECTURA_PASSWORD}@', 'DATABASE_URL_ANALISIS: postgres://tolatino:${POSTGRES_PASSWORD}@', /entra como «tolatino»/],
+  [CA, ANA, ANA + '      DATABASE_URL_RESPALDO: postgres://${DB_USUARIO:-tolatino}:${POSTGRES_PASSWORD}@${DB_HOST}:5432/tolatino\n', /DATABASE_URL_RESPALDO de producción entra como «tolatino»/],
+  [CA, ANA, ANA + '      DATABASE_URL_RESPALDO: postgres://%74olatino:${POSTGRES_PASSWORD}@${DB_HOST}:5432/tolatino\n', /DATABASE_URL_RESPALDO de producción entra como «tolatino»/],
+  [CA, ANA, ANA + '      DATABASE_URL_RESPALDO: ${DATABASE_URL_RESPALDO}\n', /DATABASE_URL_RESPALDO de producción viene de una variable que no se puede leer/],
+  [CA, ANA, ANA + '      PGUSER: tolatino\n', /PGUSER de la app de producción/],
+  [EC, 'TOLATINO_ENTORNO=produccion\n', 'TOLATINO_ENTORNO=produccion\nDATABASE_URL=postgres://tolatino:x@10.40.0.2:5432/tolatino\n', /DATABASE_URL de producción entra como «tolatino»/],
+  [EE, '\n', '\nDATABASE_URL_ANALISIS=postgres://tolatino:x@10.50.0.4:5432/tolatino\n', /DATABASE_URL_ANALISIS de producción entra como «tolatino»/],
+  [DP, '\nhost tolatino tolatino_app $RED_RED scram-sha-256\n', '\n', /pg_hba de producción deja entrar a tolatino_app/],
+  [DP, '\\nhost tolatino tolatino_lectura %s scram-sha-256', '', /pg_hba de producción deja entrar a tolatino_app/],
+  [DP, 'VAPID_PRIVADA DB_APP_PASSWORD DB_LECTURA_PASSWORD \\', 'VAPID_PRIVADA \\', /hace nacer DB_APP_PASSWORD y DB_LECTURA_PASSWORD/],
+  // El usuario o las opciones por parámetros de la URL, y otras formas de nombrar la conexión (DSN, *_URL, DATA_SOURCE_NAME), también en archivos sin extensión.
+  [CA, ANA, ANA + '      DATABASE_URL_RESPALDO: postgres://tolatino_app:${DB_APP_PASSWORD}@${DB_HOST}:5432/tolatino?user=tolatino\n', /user=\/options=/],
+  [CA, ANA, ANA + '      DATABASE_URL_RESPALDO: postgres://tolatino_app:${DB_APP_PASSWORD}@${DB_HOST}:5432/tolatino?sslmode=disable&options=-c%20role%3Dtolatino\n', /user=\/options=/],
+  [CA, ANA, ANA + '      PG_DSN: postgres://tolatino:${POSTGRES_PASSWORD}@${DB_HOST}:5432/tolatino\n', /PG_DSN de producción entra como «tolatino»/],
+  [CA, ANA, ANA + '      RESPALDO_URL: postgresql://tolatino:${POSTGRES_PASSWORD}@${DB_HOST}:5432/tolatino\n', /RESPALDO_URL de producción entra como «tolatino»/],
+  [CB, 'DATA_SOURCE_NAME: postgresql://tolatino_monitor:${DB_MONITOR_PASSWORD}@', 'DATA_SOURCE_NAME: postgresql://tolatino:${POSTGRES_PASSWORD}@', /DATA_SOURCE_NAME de producción entra como «tolatino»/],
+  [TS, '\n', '\nDATABASE_URL=postgres://tolatino:x@10.40.0.2:5432/tolatino\n', /tolatino-sync:\d+ — DATABASE_URL de producción entra como «tolatino»/],
+  // pg_hba se recarga después de escribirlo, en la base y en la réplica.
+  [DP, '  psql_local -c "select pg_reload_conf()" >/dev/null || log "base: pg_hba no se recargó', '  true || log "base: pg_hba no se recargó', /paso_base: después de escribir pg_hba/],
+  [DP, '"${C[@]}" exec -T db psql -U tolatino -d tolatino -qAt -c "select pg_reload_conf()"', '"${C[@]}" exec -T db psql -U tolatino -d tolatino -qAt -c "select 1"', /paso_replica: después de escribir pg_hba/],
+  [DP, '  diag "base antes"\n  "${C[@]}" up -d --build --remove-orphans\n  for _ in $(seq 1 60); do psql_local -c "select 1" >/dev/null 2>&1 && break; sleep 5; done\n', '  diag "base antes"\n  for _ in $(seq 1 60); do psql_local -c "select 1" >/dev/null 2>&1 && break; sleep 5; done\n', /paso_base: después de escribir pg_hba/],
+  // roles.sh: cada rol de servicio vuelve a su forma y ninguno es dueño de una tabla, antes de las claves.
+  ['packages/db/roles.sh', 'alter role tolatino_app nosuperuser nobypassrls nocreaterole nocreatedb noreplication;\n', '', /roles.sh devuelve tolatino_app a su forma/],
+  ['packages/db/roles.sh', 'alter role tolatino_monitor nosuperuser nobypassrls nocreaterole nocreatedb noreplication;\n', 'alter role tolatino_monitor nosuperuser;\n', /roles.sh devuelve tolatino_monitor a su forma/],
+  ['packages/db/roles.sh', "  if exists (select 1 from pg_class c join pg_roles r on r.oid = c.relowner where r.rolname in ('tolatino_app', 'tolatino_lectura', 'tolatino_monitor')) then", "  if exists (select 1 from pg_class c join pg_roles r on r.oid = c.relowner where r.rolname in ('tolatino_lectura')) then", /se detiene si un rol de servicio es dueño/],
+  // El exportador: con tolatino_monitor, su clave y solo monitor_cifras().
+  [DP, '\nhost tolatino tolatino_monitor 172.16.0.0/12 scram-sha-256\n', '\n', /DB_MONITOR_PASSWORD nace en la base/],
+  [DP, 'RESPALDO_LLAVE DB_MONITOR_PASSWORD; do secreto_nace', 'RESPALDO_LLAVE; do secreto_nace', /DB_MONITOR_PASSWORD nace en la base/],
+  [PQ, '    select * from monitor_cifras()\n', '    select count(*)::float8 as push_cola from push_outbox\n', /solo lee monitor_cifras/],
+];
+for (const [f, a, b, esperado] of casosS01) {
+  total++;
+  const ruta = path.join(R, f);
+  if (!fs.existsSync(ruta)) { console.log(`  ✗ ${G}: no existe ${f}`); continue; }
+  const orig = fs.readFileSync(ruta, 'utf8');
+  if (!orig.includes(a)) { console.log(`  ✗ ${G}: no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  let r; try { r = guardian(); } finally { fs.writeFileSync(ruta, orig); }
+  const linea = r.lineas.find((l) => esperado.test(l)), ok = r.falla && !!linea;
+  console.log(`  ${ok ? '✓' : '✗'} ${G} al revés S-01 (${f.split('/').pop()}: ${(b.trim() || a.trim()).slice(-70)})${ok ? ' → ' + linea.trim().slice(0, 150) : ` → no nombra ${esperado}: ${r.out.trim().slice(0, 150)}`}`); if (ok) bien++;
+}
+// Una unidad de systemd nueva en producción con la conexión del dueño (los .service también se miran).
 {
   total++;
-  let r; try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe', env: { ...process.env, TOLATINO_FASE: '9' } }); r = { falla: false, out: '' }; } catch (e) { r = { falla: true, out: String(e.stderr).split('\n').find((l) => l.includes('infra/produccion')) || '' }; }
-  const ok = r.falla && /entra como el dueño de la base/.test(r.out);
-  console.log(`  ${ok ? '✓' : '✗'} ${G} al revés (TOLATINO_FASE=9 con producción entrando como tolatino)${r.out ? ' → ' + r.out.trim().slice(0, 150) : ''}`); if (ok) bien++;
+  const f = 'infra/produccion/zz-alreves.service', ruta = path.join(R, f);
+  if (fs.existsSync(ruta)) console.log(`  ✗ ${G}: ${f} ya existe (no lo piso)`);
+  else {
+    fs.writeFileSync(ruta, '[Service]\nEnvironment=DATABASE_URL=postgres://tolatino:$CLAVE@10.40.0.2:5432/tolatino\n');
+    let r; try { r = guardian(); } finally { fs.unlinkSync(ruta); }
+    const linea = r.lineas.find((l) => l.includes(f) && /entra como «tolatino»/.test(l)), ok = r.falla && !!linea;
+    console.log(`  ${ok ? '✓' : '✗'} ${G} al revés S-01 (unidad .service nueva con la conexión del dueño)${ok ? ' → ' + linea.trim().slice(0, 150) : ' → ' + r.out.trim().slice(0, 150)}`); if (ok) bien++;
+  }
+}
+// Y sin TOLATINO_FASE: ya no es un aviso (la puerta está cerrada siempre). Producción como el dueño falla también sin la variable.
+{
+  total++;
+  const ruta = path.join(R, CA), orig = fs.readFileSync(ruta, 'utf8');
+  fs.writeFileSync(ruta, orig.replace('DATABASE_URL: postgres://tolatino_app:${DB_APP_PASSWORD}@', () => 'DATABASE_URL: postgres://tolatino:${POSTGRES_PASSWORD}@'));
+  let r; const env = { ...process.env }; delete env.TOLATINO_FASE;
+  try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe', env }); r = { falla: false, out: '' }; } catch (e) { r = { falla: true, out: String(e.stderr).split('\n').find((l) => l.includes('infra/produccion')) || '' }; } finally { fs.writeFileSync(ruta, orig); }
+  const ok = r.falla && /Seguridad · S-01/.test(r.out);
+  console.log(`  ${ok ? '✓' : '✗'} ${G} al revés (sin TOLATINO_FASE, producción entrando como tolatino falla igual)${r.out ? ' → ' + r.out.trim().slice(0, 150) : ''}`); if (ok) bien++;
 }
 
 // (2) Contra la base: el rol de verdad no puede. Cada orden va sola (una transacción que se deshace) y se espera el error de permisos.
@@ -98,6 +162,20 @@ if (!base) { total++; console.log(`  ✗ ${G}: sin base de la corrida (PRUEBAS_D
 else {
   const como = (rol, sql) => spawnSync('docker', ['exec', '-i', base, 'psql', '-U', rol, '-d', 'tolatino', '-v', 'ON_ERROR_STOP=1', '-qAt'], { input: `begin;\n${sql}\nrollback;\n`, encoding: 'utf8' });
   const NO = /permission denied|must be owner|must be superuser|must be member|not permitted|no tiene permiso|debe ser dueño/i;
+  // Seguridad · S-01 · roles.sh contra la base: con tolatino_app dueño de una tabla y con createdb, se detiene ANTES de las claves (la de la app no
+  // cambia), y el rol ya volvió a su forma (sin createdb). Se deja todo como estaba (la tabla se borra; la clave nunca se tocó).
+  {
+    const dueno = (sql) => spawnSync('docker', ['exec', '-i', base, 'psql', '-U', 'tolatino', '-d', 'tolatino', '-v', 'ON_ERROR_STOP=1', '-qAt'], { input: sql, encoding: 'utf8' });
+    const huella = () => String(dueno("select md5(coalesce(rolpassword, '')) from pg_authid where rolname = 'tolatino_app';").stdout).trim();
+    const antes = huella();
+    dueno('create table if not exists zz_alreves_de_la_app (id int); alter table zz_alreves_de_la_app owner to tolatino_app; alter role tolatino_app createdb;');
+    let r; try {
+      r = spawnSync('bash', [path.join(R, 'packages/db/roles.sh'), path.join(R, 'pruebas/fakecompose.sh'), 'x'], { cwd: R, encoding: 'utf8', env: { ...process.env, DB_APP_PASSWORD: require('crypto').randomBytes(24).toString('hex'), DB_LECTURA_PASSWORD: '', DB_MONITOR_PASSWORD: '' } });
+    } finally { dueno('drop table if exists zz_alreves_de_la_app; alter role tolatino_app nocreatedb;'); }
+    const forma = String(dueno("select rolcreatedb from pg_roles where rolname = 'tolatino_app';").stdout).trim();
+    const ok = r.status !== 0 && /dueño de una tabla/.test(String(r.stderr)) && huella() === antes && forma === 'f';
+    total++; console.log(`  ${ok ? '✓' : '✗'} base: roles.sh se detiene si tolatino_app es dueño de una tabla, antes de las claves (la clave no cambia), y el rol vuelve a su forma (sin createdb)${ok ? '' : ` → rc ${r.status}, clave igual: ${huella() === antes}, createdb: ${forma}, ${String(r.stderr).trim().slice(0, 200)}`}`); if (ok) bien++;
+  }
   const negado = [
     ['tolatino_app', 'create table zz_alreves_roles (a int);', 'crear una tabla (DDL)'],
     ['tolatino_app', 'create temp table zz_alreves_roles (a int);', 'crear una tabla temporal'],
@@ -118,6 +196,9 @@ else {
     ['tolatino_lectura', 'update users set id = id where false;', 'escribir (lectura)'],
     ['tolatino_lectura', 'insert into audit_entries default values;', 'insertar (lectura)'],
     ['tolatino_lectura', 'select app_events_al_dia();', 'crear particiones (lectura)'],
+    // Seguridad · S-01 B4 · las funciones que corren como su dueño no las llama la lectura (salvo analitica_cobros, la suya).
+    ['tolatino_lectura', "select acceso_exigir_pago(1, 'zz');", 'llamar una función de la app que corre como su dueño (acceso_exigir_pago)'],
+    ['tolatino_lectura', "select * from negocio_cuenta_cobro('zz');", 'llamar una función de la app que corre como su dueño (negocio_cuenta_cobro)'],
   ];
   for (const [rol, sql, que] of negado) {
     total++;
@@ -171,6 +252,18 @@ rollback;
     const ok = q.status === 0 && pub === 0 && defs >= 3 && upd === 0 && esq === 0;
     console.log(`  ${ok ? '✓' : '✗'} base: ${defs} funciones security definer, ${pub} con execute de PUBLIC; ${upd} tablas de solo inserción con update para la app; ${esq} tablas del esquema escribibles${q.status === 0 ? '' : ' → ' + String(q.stderr).slice(0, 160)}`); if (ok) bien++;
   }
+  // Seguridad · S-01 B4 · De las funciones que corren como su dueño, la lectura ejecuta solo analitica_cobros y el monitor solo monitor_cifras; ninguna
+  // la ejecuta otro rol que la app (inventario: revoke from public y grant a quien de verdad la llama).
+  {
+    total++;
+    const q = spawnSync('docker', ['exec', '-i', base, 'psql', '-U', 'tolatino', '-d', 'tolatino', '-qAt'], { encoding: 'utf8', input: `
+    select coalesce(string_agg(p.oid::regprocedure::text || '>' || r.rolname, ' ' order by 1), '-') from pg_proc p join pg_namespace n on n.oid = p.pronamespace, aclexplode(p.proacl) a join pg_roles r on r.oid = a.grantee
+     where n.nspname = 'public' and p.prosecdef and a.privilege_type = 'EXECUTE' and r.rolname not in ('tolatino', 'tolatino_app')
+       and (p.oid::regprocedure::text, r.rolname) not in (('analitica_cobros(text[],integer)', 'tolatino_lectura'), ('monitor_cifras()', 'tolatino_monitor'));` });
+    const fuera = String(q.stdout).trim();
+    const ok = q.status === 0 && fuera === '-';
+    console.log(`  ${ok ? '✓' : '✗'} base: las funciones security definer las ejecuta solo la app (la lectura, analitica_cobros; el monitor, monitor_cifras)${ok ? '' : ' → ' + (fuera || String(q.stderr)).slice(0, 200)}`); if (ok) bien++;
+  }
   // Ninguna tabla de solo inserción (disparador BEFORE DELETE que solo lanza) queda borrable por la app, y ninguna tabla le da truncate.
   total++;
   const q = spawnSync('docker', ['exec', '-i', base, 'psql', '-U', 'tolatino', '-d', 'tolatino', '-qAt'], { encoding: 'utf8', input: `
@@ -194,8 +287,8 @@ rollback;
     const hex = () => crypto.randomBytes(24).toString('hex');
     const sh = (args, opt = {}) => spawnSync(args[0], args.slice(1), { encoding: 'utf8', ...opt });
     const enPg = (sql) => sh(['docker', 'exec', '-i', PG, 'psql', '-h', '127.0.0.1', '-U', 'tolatino', '-d', 'tolatino', '-qAt', '-v', 'ON_ERROR_STOP=1'], { input: sql });
-    const conClave = () => Number(String(enPg("select count(*) from pg_stat_statements where query ilike '%password%';").stdout).trim());
-    const correr = (guion) => sh(['bash', guion, path.join(R, 'pruebas/fakecompose.sh'), 'x'], { cwd: R, env: { ...process.env, PRUEBAS_DB_CONT: PG, DB_APP_PASSWORD: hex(), DB_LECTURA_PASSWORD: '', DB_MONITOR_PASSWORD: '' } });
+    const conClave = () => Number(String(enPg("select count(*) from pg_stat_statements where query ilike '%password%' or query ilike '%acceso_llave%';").stdout).trim()); // Seguridad · S-03: la llave tampoco
+    const correr = (guion) => sh(['bash', guion, path.join(R, 'pruebas/fakecompose.sh'), 'x'], { cwd: R, env: { ...process.env, PRUEBAS_DB_CONT: PG, DB_APP_PASSWORD: hex(), DB_ACCESO_LLAVE: crypto.randomBytes(32).toString('hex'), DB_LECTURA_PASSWORD: '', DB_MONITOR_PASSWORD: '' } });
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tl-alreves-pgss-'));
     total += 2;
     try {
@@ -205,7 +298,7 @@ rollback;
       let listo = false;
       for (let i = 0; i < 90 && !listo; i++) { listo = enPg("select 1 from pg_extension limit 1; select current_setting('shared_preload_libraries');").stdout.includes('pg_stat_statements'); if (!listo) spawnSync('sleep', ['1']); }
       if (!listo) throw new Error('la base aparte no quedó lista en 90 s');
-      const prep = enPg('create extension if not exists pg_stat_statements; create role tolatino_app; create role tolatino_lectura; create role tolatino_monitor; select pg_stat_statements_reset();');
+      const prep = enPg('create extension if not exists pg_stat_statements; create role tolatino_app; create role tolatino_lectura; create role tolatino_monitor; create table acceso_llave (id smallint primary key, llave bytea not null, puesta_en timestamptz not null default now()); select pg_stat_statements_reset();');
       if (prep.status !== 0) throw new Error('preparar: ' + String(prep.stderr).slice(0, 160));
       const r1 = correr(path.join(R, RO));
       const n1 = conClave();

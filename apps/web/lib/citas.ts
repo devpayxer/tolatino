@@ -4,6 +4,7 @@ import { SERVICIO_BELLEZA } from "./visible-publico";
 import { estadoEstimado, type EstadoEstimado } from "./estimados";
 import type { PoolClient } from "pg";
 import { db } from "./db";
+import { qAcceso, txAcceso } from "./acceso-db";
 import { valor } from "./config";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
@@ -68,7 +69,7 @@ export async function contexto(c: Q, negocio: string, cats: string[] = ["NEG-BEL
     `select b.id, b.name, ci.timezone as tz, b.city_id as city, coalesce(st.plan, 'free') as plan, b.address, b.phone, b.logo_url as foto, b.modules_on as mods, b.modules_off as off,
             (now() at time zone ci.timezone)::date::text as hoy, to_char(now() at time zone ci.timezone, 'HH24:MI') as hm, to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes,
             b.svc_model as model, b.subcategory_ids as subs, (b.temp_closed_until at time zone ci.timezone)::date::text as cerrado_hasta, coalesce(b.closed_on = (now() at time zone ci.timezone)::date, false) as cerrado_hoy,
-            to_jsonb(p) as pol, (select a.stripe_account_id from stripe_accounts a where a.business_id = b.id and a.charges_enabled and not a.payouts_paused) as acct
+            to_jsonb(p) as pol, (select k.cuenta from negocio_cuenta_cobro(b.id) k where k.cobra) as acct
        from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache st on st.business_id = b.id left join booking_policies p on p.business_id = b.id
       where b.id = $1 and b.status = 'active' and b.category_id = any($2::text[])`, [negocio, cats])).rows[0]; // el Booking de Belleza pide solo Belleza (Auto y Hogar tienen el suyo, Fase 4)
   if (!b) return null;
@@ -93,8 +94,8 @@ export async function contexto(c: Q, negocio: string, cats: string[] = ["NEG-BEL
 export async function gente(c: Q, x: Ctx): Promise<Persona[]> {
   const r = await c.query<{ id: string; nombre: string; kind: Persona["kind"]; silla: number | null; foto: string | null; auto: boolean; resp: number | null; dep: number | null; recibe: boolean; mismo: boolean; wk: Persona["wk"]; macct: string | null }>(
     `select m.id::text, m.display_name as nombre, m.kind, m.chair_seat as silla, m.photo_url as foto, m.chair_auto as auto, m.chair_response_min as resp, m.chair_deposit_cents as dep,
-            m.takes_bookings as recibe, m.same_as_business_hours as mismo, m.weekly_schedule as wk, mp.stripe_account_id as macct
-       from business_members m left join member_payout_accounts mp on mp.member_id = m.id and mp.charges_enabled
+            m.takes_bookings as recibe, m.same_as_business_hours as mismo, m.weekly_schedule as wk, silla_cuenta_cobro(m.id) as macct
+       from business_members m
       where m.business_id = $1 and m.status = 'active' and m.show_on_page and m.hidden_by_admin is null
       order by (m.kind = 'owner') desc, m.chair_seat nulls last, m.sort, m.id`, [x.id]);
   const silla = x.model === "chair";
@@ -481,13 +482,13 @@ export type CitaVista = {
 };
 export async function citaVista(userId: string, numero: string): Promise<CitaVista | null> {
   if (!/^C-\d{1,10}$/.test(numero)) return null;
-  const r = (await db().query<{
+  const r = (await qAcceso<{
     numero: string; status: string; biz: string; nombre: string; direccion: string | null; telefono: string | null; foto: string | null; model: CitasPublica["model"]; subs: string[];
     con: string | null; silla: number | null; cfoto: string | null; det: Record<string, unknown>; mid: string | null; razon: string | null; mins: number; resena: boolean;
     alt: { ymd: string; m: number } | null; alt_hasta: string | null; chg: { ymd: string; m: number } | null; ymd: string; hm: string; hoy: string; dur: number; total: number; dep: number; nota: string | null;
     enviada: string; contestada: string | null; cxh: number; tol: number; brand: string | null; l4: string | null; pago: string | null; cobro: number | null; devuelto: number | null; auto: boolean; resp: number; exp: number; cx: string | null; fotos: string[];
     ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean; paso: string | null; oid: string; warr: { m: number | null; mi: number | null } | null; seg_hasta: string | null;
-  }>(
+  }>({ usuario: userId }, 
     `select o.number as numero, o.status, b.id as biz, b.name as nombre, b.address as direccion, b.phone as telefono, b.logo_url as foto, b.svc_model as model, b.subcategory_ids as subs,
             m.display_name as con, case when b.svc_model = 'chair' then m.chair_seat end as silla, m.photo_url as cfoto, o.details as det, o.member_id::text as mid, o.cancel_reason as razon,
             floor(extract(epoch from o.scheduled_at - now()) / 60)::int as mins,
@@ -527,7 +528,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     ayuda: r.ayuda, noshow: r.noshow,
     rubro: ((r.det as { rubro?: string }).rubro === "auto" || (r.det as { rubro?: string }).rubro === "hogar" ? (r.det as { rubro: "auto" | "hogar" }).rubro : null), paso: r.paso, veh: (r.det as { veh?: { t: string } }).veh?.t ?? null, casa: (r.det as { casa?: { dir: string } }).casa?.dir ?? null,
     w: (r.det as { w?: string }).w ?? null, win: (r.det as { win?: number }).win ?? null,
-    est: ["auto", "hogar"].includes(String((r.det as { rubro?: string }).rubro)) ? await estadoEstimado(db(), r.oid) : null,
+    est: ["auto", "hogar"].includes(String((r.det as { rubro?: string }).rubro)) ? await txAcceso({ usuario: userId }, (c) => estadoEstimado(c, r.oid)) : null,
     garantia: r.warr?.m ? `${r.warr.m}|${r.warr.mi ?? 0}` : null,
     pre: (r.det as { pre?: { num: string; lo: number; hi: number } }).pre ?? null,
     pro: (r.det as { rubro?: string }).rubro === "pro" ? await (async () => { const z = r.det as { modo?: string; precio?: Bi; legal?: boolean }; const { totalDe } = await import("./total-escrito"); return { modo: z.modo ?? "oficina", precio: z.precio ?? { es: "", en: "" }, legal: !!z.legal, total: await totalDe(r.oid) }; })() : null,

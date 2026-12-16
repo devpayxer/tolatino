@@ -69,7 +69,9 @@ function RadiusMap({
   count,
   towns,
   note,
-  foot
+  foot,
+  mapHeight,
+  overlay
 }) {
   const M = -circle / 2;
   return /*#__PURE__*/React.createElement("div", {
@@ -94,7 +96,7 @@ function RadiusMap({
   }, radius) : null), /*#__PURE__*/React.createElement("div", {
     style: {
       position: 'relative',
-      height: desk ? 220 : 200,
+      height: mapHeight || (desk ? 220 : 200),
       borderRadius: desk ? 16 : 18,
       overflow: 'hidden',
       background: 'var(--tl-photo-bg)'
@@ -157,7 +159,7 @@ function RadiusMap({
       letterSpacing: '.06em',
       color: 'var(--tl-ink)'
     }
-  }, place) : null, /*#__PURE__*/React.createElement(Credit, null)), radii.length ? /*#__PURE__*/React.createElement("div", {
+  }, place) : null, overlay || null, /*#__PURE__*/React.createElement(Credit, null)), radii.length ? /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'grid',
       gridTemplateColumns: 'repeat(' + radii.length + ',minmax(0,1fr))',

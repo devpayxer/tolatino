@@ -262,6 +262,10 @@ const TACTIL = {
     ["  md: {\n    height: 40,", `  md: {\n    height: ${T44},`],
     ["  sm: {\n    height: 34,", `  sm: {\n    height: ${T44},`],
   ],
+  "core/Icon.js": [
+    // 16 dic (C-015): el candado de la fuente (cuerpo 15 × 11 con un arco bajo) se leía como un maletín; cuerpo más estrecho, arco alto y ojo de llave.
+    ['  "lock": [["p", "M4.5 8.5h15v11h-15zM9 8.5V6a3 3 0 016 0v2.5"]],', '  "lock": [["p", "M6 10.5h12a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1zM8.5 10.5V7a3.5 3.5 0 017 0v3.5M12 14.5v2.5"]],'],
+  ],
   "core/IconButton.js": [
     ["  const r = size >= 50 ? 15 : size >= 42 ? 13 : 12;", `  const z = Math.max(size, ${T44}),\n    r = z >= 50 ? 15 : z >= 42 ? 13 : 12;`],
     ["      width: size,\n      height: size,\n      borderRadius: r,", "      width: z,\n      height: z,\n      borderRadius: r,"],
@@ -635,6 +639,14 @@ for (const src of archivos) {
     const antes = t;
     t = t.replace('"\\xA9 Esri \\xB7 OpenStreetMap"', '"\\xA9 OpenMapTiles \\xB7 \\xA9 OpenStreetMap"');
     if (t === antes) throw new Error("parche RadiusMap: el origen cambió, revisar");
+    // 16 dic · La tarjeta «Cerca de ti» del Inicio (opción A del fundador) necesita el mapa más alto y sus pines encima: `mapHeight` cambia el
+    // alto del recuadro (sin él, 220/200 como siempre) y `overlay` se dibuja dentro del recuadro, sobre las teselas (pines, grupos con número).
+    const r0 = t;
+    t = t.replace("  note,\n  foot\n}) {", "  note,\n  foot,\n  mapHeight,\n  overlay\n}) {");
+    t = t.replace("      height: desk ? 220 : 200,\n", "      height: mapHeight || (desk ? 220 : 200),\n");
+    t = t.replace("}, place) : null, /*#__PURE__*/React.createElement(Credit, null))", "}, place) : null, overlay || null, /*#__PURE__*/React.createElement(Credit, null))");
+    if (t === r0 || !t.includes("  mapHeight,\n  overlay\n}) {") || !t.includes("height: mapHeight || (desk ? 220 : 200)") || !t.includes("overlay || null, /*#__PURE__*/React.createElement(Credit, null)"))
+      throw new Error("parche RadiusMap (alto y capa): el origen cambió, revisar");
   }
 
   // SiteHeader: el prototipo tiene un encabezado compacto en el teléfono («APP-HEADER · móvil compacto»: logo, idioma,
@@ -683,6 +695,27 @@ for (const src of archivos) {
     t = t.replace("  onBell,\n  onLogin,", "  onBell,\n  bellLabel,\n  onLogin,");
     t = t.replaceAll("React.createElement(Bell, {\n    unread: unread,\n    onClick: onBell\n  })", "React.createElement(Bell, {\n    unread: unread,\n    onClick: onBell,\n    label: bellLabel || (lang === 'EN' ? (unread ? 'Notifications, unread' : 'Notifications') : unread ? 'Notificaciones, sin leer' : 'Notificaciones')\n  })");
     if (t === b0 || (t.match(/label: bellLabel/g) || []).length !== 2 || !t.includes('"aria-label": label')) throw new Error("parche SiteHeader (campana): el origen cambió, revisar");
+    // 15 dic · Ajuste del fundador (Negocios, inicio en escritorio): las pestañas de sección van centradas en la página, con su ícono ilustrado
+    // (t.art) y más fuertes: 14 px, ícono de 20, la activa con raya de 3 px. Como el encabezado de Airbnb (pestañas centradas con
+    // ícono) y la barra de categorías de Yelp (ícono de color junto al nombre). `art` es el ícono ilustrado de la sección (IconoSeccion, Creattie G).
+    const p0 = t;
+    t = t.replace("      gap: 28,\n      overflowX: 'auto',", "      justifyContent: 'center',\n      gap: 44,\n      overflowX: 'auto',");
+    t = t.replace("        gap: 8,\n        padding: '12px 0 13px',\n        font: '800 12.5px ' + mono,", "        gap: 10,\n        padding: '13px 2px 13px',\n        font: '800 14px ' + mono,");
+    t = t.replace(/(color: on \? '[^']+' : )'rgba\(11,14,18,\.42\)',\n(\s+)borderBottom: '2\.5px solid '/, "$1'rgba(11,14,18,.72)',\n$2borderBottom: '3px solid '");
+    t = t.replace("    }, t.icon ? /*#__PURE__*/React.createElement(__ds_scope.Icon, {", "    }, t.art ? t.art : t.icon ? /*#__PURE__*/React.createElement(__ds_scope.Icon, {");
+    if (t === p0 || !t.includes("justifyContent: 'center',\n      gap: 44,") || !t.includes("font: '800 14px ' + mono,") || !t.includes("borderBottom: '3px solid '") || !t.includes("}, t.art ? t.art : t.icon ?")) throw new Error("parche SiteHeader (pestañas): el origen cambió, revisar");
+  }
+
+  // 16 dic · Pie en el teléfono, opción B del fundador (acordeón limpio, como Apple y Airbnb): el título de cada sección en Manrope 15 px blanco
+  // (no la etiqueta mono), al abrirla sus enlaces en dos columnas, y la fila legal en texto normal y chico (no en mono mayúscula).
+  if (rel.endsWith("layout/SiteFooter.js")) {
+    const f0 = t;
+    t = t.replace("      padding: '15px 0',\n      cursor: 'pointer'\n    }\n  }, /*#__PURE__*/React.createElement(\"span\", {\n    style: {\n      font: '700 10.5px ' + mono,\n      letterSpacing: '.18em',\n      color: 'rgba(255,255,255,.72)'",
+      "      padding: '15px 0',\n      cursor: 'pointer'\n    }\n  }, /*#__PURE__*/React.createElement(\"span\", {\n    style: {\n      font: '700 15px Manrope,sans-serif',\n      letterSpacing: '-.01em',\n      color: 'var(--tl-white)'");
+    t = t.replace("      padding: '0 0 16px',\n      display: 'flex',\n      flexDirection: 'column',\n      gap: 12\n", "      padding: '0 0 12px',\n      display: 'grid',\n      gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)',\n      gap: '0 14px'\n");
+    t = t.replace("      gap: '8px 18px',\n      alignItems: 'center',\n      font: '600 10.5px ' + mono,\n      letterSpacing: '.06em'\n", "      gap: acc ? '0 16px' : '8px 18px',\n      alignItems: 'center',\n      font: acc ? '500 12.5px Manrope,sans-serif' : '600 10.5px ' + mono,\n      letterSpacing: acc ? 'normal' : '.06em'\n");
+    if (t === f0 || !t.includes("font: '700 15px Manrope,sans-serif'") || !t.includes("gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)'") || !t.includes("font: acc ? '500 12.5px Manrope,sans-serif'"))
+      throw new Error("parche SiteFooter (pie en el teléfono): el origen cambió, revisar");
   }
 
   // PostCard (VoteBar): votar, comentar, guardar y compartir eran <span> con onClick: sin rol ni teclado. Aquí se vuelven

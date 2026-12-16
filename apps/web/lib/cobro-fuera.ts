@@ -39,6 +39,7 @@ export const YA_RECHAZADO: Bi = { es: "Tu banco ya rechazó este cobro. Prueba c
 export const NO_LLEGO: Bi = { es: "Ese cobro nunca llegó a Stripe: no se cobró nada. Vuelve a intentarlo.", en: "That charge never reached Stripe: nothing was charged. Try again." };
 export const DEVUELTO: Bi = { es: "Ese cobro salió de más en Stripe y se devuelve: no quedó nada cobrado. Vuelve a intentarlo.", en: "That charge went through more than once at Stripe and is being refunded: nothing stays charged. Try again." };
 import { usd as money } from "./dinero-comun";
+import { qAcceso } from "@/lib/acceso-db";
 const QUE: Record<TipoCobro, Bi> = {
   plan: { es: "el plan", en: "the plan" }, renta: { es: "la renta", en: "the rental" },
   patrocinio_negocio: { es: "la renovación del patrocinio", en: "the sponsorship renewal" }, patrocinio_evento: { es: "la renovación del patrocinio del evento", en: "the event sponsorship renewal" },
@@ -475,10 +476,10 @@ export const GRACIA_DEPOSITO_MIN = 10;
    (rentas › pedirTarjeta). */
 export const TARJETA_ESPERA_MIN = [1, 5, 15, 30];
 export async function soltarDepositoDe(id: string, pi: string, x: ContextoSuelta): Promise<Suelta | null> {
-  const tomado = !!(await db().query(`update offsession_charges c set hold_claim_at = now() where c.id = $1::bigint and c.hold_pi = $2::text and c.hold_end is null and c.hold_claim_at is null
+  const tomado = !!(await qAcceso({ sistema: "cobro-fuera" }, `update offsession_charges c set hold_claim_at = now() where c.id = $1::bigint and c.hold_pi = $2::text and c.hold_end is null and c.hold_claim_at is null
                                         and not exists (select 1 from payments p where p.stripe_payment_intent = c.hold_pi)`, [id, pi])).rowCount;
   if (!tomado) {
-    if ((await db().query(`select 1 from payments where stripe_payment_intent = $1::text`, [pi])).rowCount) {
+    if ((await qAcceso({ sistema: "cobro-fuera" }, `select 1 from payments where stripe_payment_intent = $1::text`, [pi])).rowCount) {
       await db().query(`update offsession_charges set hold_end = 'booked' where id = $1::bigint and hold_pi = $2::text and hold_end is null`, [id, pi]);
       return null;
     }
@@ -504,7 +505,7 @@ async function finDeposito(id: string, s: Suelta) {
      cobró cuando ya no estaba apartada), el equipo de dinero tiene además su offsession_unapplied (alertar no la repite si el flujo ya la abrió).
    true = Stripe lo soltó. */
 async function depositoSinSoltar(id: string): Promise<boolean> {
-  const t = (await db().query<{ hold: string; libro: boolean; ultimo: boolean }>(
+  const t = (await qAcceso<{ hold: string; libro: boolean; ultimo: boolean }>({ sistema: "cobro-fuera" }, 
     `update offsession_charges c set hold_claim_at = now()
       where c.id = $1::bigint and c.hold_pi is not null and c.hold_end is null and c.closed_at < now() - make_interval(mins => $2::int)
         and (c.hold_claim_at is null or c.hold_claim_at < now() - make_interval(mins => $2::int))

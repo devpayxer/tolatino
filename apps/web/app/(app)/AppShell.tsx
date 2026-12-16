@@ -92,7 +92,8 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
           searchPlaceholder={desk ? bp?.ph ?? t.searchDesk : t.searchIn}
           loginLabel={t.login}
           publishLabel={t.publish}
-          tabs={t.tabs.map((label, i) => ({ id: ["home", "neg", "com", "evt"][i], label }))}
+          // 15 dic · Cada sección con su ícono ilustrado (IconoSeccion: Creattie estilo W con los colores de To'Latino).
+          tabs={t.tabs.map((label, i) => { const id = (["home", "neg", "com", "evt"] as const)[i] ?? "home"; return { id, label, art: <UI.IconoSeccion id={id} size={30} /> }; })}
           activeTab={activo}
           onTab={ir}
           onHome={() => router.push("/")}

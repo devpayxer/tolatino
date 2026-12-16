@@ -1,6 +1,7 @@
 /* To'Latino Design System — fuente de verdad en código (decisión L).
    Los componentes se portan desde docs/diseno/design-system/components-web/ (132) en la Fase 0, bloque 2. */
 export { Wordmark } from "./core/Wordmark";
+export { IconoSeccion, type SeccionIcono } from "./core/IconoSeccion";
 export { Esq, EsqTexto, EsqCirculo, EsqZona } from "./core/Esqueleto";
 export { Foto, type FotoProps } from "./core/Foto";
 export { PestanasFicha, type PestanasFichaProps, type PestanaFicha } from "./core/PestanasFicha";
