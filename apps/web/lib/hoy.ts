@@ -59,6 +59,46 @@ export async function hoyEnElBarrio(ciudad: string, cat: string | null, cursor: 
   return { historias, mas: r.rows.length > n ? filas.at(-1)!.cur : null };
 }
 
+/* Respaldo del Inicio: cuando no hay NADA vivo de hoy, las más recientes de los últimos 7 días de la ciudad (una consulta con límite, sin N+1).
+   Mismas reglas de visibilidad que Hoy (post_en_vivo: en vivo, no oculta, ya publicada, sin vencer, negocio activo Pro con Novedades encendido
+   y sin pausa; para todos; no retirada de Hoy), solo que con ventana de 7 días. Cada aviso trae los días que lleva (`dias`) para «HACE 3 D». */
+export async function hoyOSemana(ciudad: string, punto: Punto | null, limite = 10): Promise<PaginaHoy & { semana: boolean }> {
+  const hoy = await hoyEnElBarrio(ciudad, null, null, punto, limite);
+  if (hoy.historias.length) return { ...hoy, semana: false };
+  if (punto) centroSQL(punto); // valida el rango; el centro va como parámetros ($2, $3), la consulta queda fija
+  const n = Math.max(1, Math.min(24, limite));
+  const r = await db().query<{ id: string; nombre: string; logo: string | null; mi: number | null; domicilio: boolean; avisos: { id: string; kind: string; texto: string; at: string; dias: number; foto: string | null; ev: string | null }[] }>(
+    `with v as (
+       select p.id, p.business_id, p.kind, p.title, p.publish_at, p.item_id, p.link_kind, p.event_id,
+              row_number() over (partition by p.business_id order by p.publish_at desc, p.id desc) as rn,
+              max(p.publish_at) over (partition by p.business_id) as ult
+         from business_posts p
+        where p.city_id = $1 and p.audience = 'all' and p.hoy_off_at is null and p.publish_at > now() - interval '7 days'
+          and post_en_vivo(p)),
+     x as (select * from v where rn <= 3)
+     select x.business_id as id, b.name as nombre,
+            coalesce(b.logo_url, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)) as logo,
+            case when $2::float8 is null or b.works_from_home or b.geo is null then null else round((st_distance(b.geo, st_setsrid(st_makepoint($2::float8, $3::float8), 4326)::geography) / 1609.34)::numeric, 1)::float8 end as mi,
+            (b.works_from_home or b.geo is null) as domicilio,
+            json_agg(json_build_object(
+              'id', x.id::text, 'kind', x.kind, 'texto', x.title, 'at', ${ISO("x.publish_at")},
+              'ev', case when x.link_kind = 'event' then (select '/eventos/' || e.slug from events e where e.id = x.event_id) end,
+              'dias', floor(extract(epoch from now() - x.publish_at) / 86400)::int,
+              'foto', coalesce((select m.url from media m where m.owner_kind = 'post' and m.owner_id = x.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1),
+                               (select i.photos[1] from items i where i.id = x.item_id and i.removed_at is null),
+                               (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)))
+              order by x.publish_at desc, x.id desc) as avisos
+       from x join businesses b on b.id = x.business_id
+      group by x.business_id, x.ult, b.id
+      order by x.ult desc, x.business_id desc
+      limit $4::int`, [ciudad, punto ? Number(punto.lng.toFixed(6)) : null, punto ? Number(punto.lat.toFixed(6)) : null, n]);
+  const historias: Historia[] = r.rows.map((h) => ({
+    id: h.id, nombre: h.nombre, logo: h.logo, mi: h.mi, domicilio: h.domicilio,
+    avisos: h.avisos.map((a) => ({ id: a.id, t: a.ev ? "ev" : TIPO_HOY[a.kind] ?? "nv", texto: a.texto, at: a.at, quedan: 0, dias: Math.max(0, a.dias), foto: a.foto, ev: a.ev })),
+  }));
+  return { historias, mas: null, semana: historias.length > 0 };
+}
+
 /* C-001 · El anillo del logo: la historia de Hoy de CADA negocio de una lista (tarjetas de resultados, ficha), con la misma regla que Hoy
    en el barrio (post_en_hoy, < 24 h, hasta 3 avisos, del más nuevo al más viejo; guardián hoySoloEnVivo). Una sola consulta para toda la
    lista (sin N+1). Sin historia, sin anillo. */

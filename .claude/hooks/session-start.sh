@@ -11,6 +11,8 @@ dijo=()
 
 # 1. Docker y los contenedores de pruebas (la base y los medios). Si no existen, los crea la herramienta de pruebas.
 if command -v dockerd >/dev/null 2>&1; then
+  # Al reanudar quedan el docker.pid y el containerd.pid de la máquina anterior apuntando a un proceso que ya no es dockerd, y dockerd se niega a arrancar.
+  pgrep -x dockerd >/dev/null 2>&1 || rm -f /var/run/docker.pid /var/run/docker/containerd/containerd.pid
   if ! timeout 10 docker info >/dev/null 2>&1; then
     (nohup dockerd >/tmp/dockerd.log 2>&1 &)
     for _ in $(seq 1 30); do timeout 5 docker info >/dev/null 2>&1 && break; sleep 1; done

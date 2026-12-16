@@ -20,7 +20,7 @@ const MOVIBLES = new Set(["hoy", "abierto", "semana", "comunidad"]);
 
 export function TextosHome({ d, ciudad, l, editar }: { d: DatosHome; ciudad: CiudadHome; l: L; editar: boolean }) {
   const { E2 } = par(l), cuando = cuandoL(l), router = useRouter(), w = useAncho(), desk = w >= 1024;
-  const NOMBRE: Record<string, [string, string]> = { categorias: ["Categorías", "Categories"], hoy: ["Hoy en el barrio", "Today nearby"], abierto: ["Abierto ahora", "Open now"], semana: ["Esta semana", "This week"], comunidad: ["Comunidad", "Community"], publica: ["Publica tu negocio", "Publish your business"] };
+  const NOMBRE: Record<string, [string, string]> = { categorias: ["Categorías", "Categories"], hoy: ["Hoy en el barrio", "Today nearby"], abierto: ["Abierto ahora", "Open now"], semana: ["Esta semana", "This week"], comunidad: ["El barrio está hablando", "The neighborhood is talking"], publica: ["Publica tu negocio", "Publish your business"] };
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
   const [bl, setBl] = useState(ciudad.bloques), [avEs, setAvEs] = useState(ciudad.aviso?.es ?? ""), [avEn, setAvEn] = useState(ciudad.aviso?.en ?? "");
   const [anEs, setAnEs] = useState(""), [anEn, setAnEn] = useState(""), [aud, setAud] = useState("todos"), [desde, setDesde] = useState(""), [hasta, setHasta] = useState("");

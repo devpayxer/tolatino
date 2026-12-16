@@ -178,8 +178,13 @@ const limpiar = () => {
 
   // ── 6 · Inicio y Negocios con datos reales ──
   await g.goto(B + '/'); await g.locator(`[data-hoy="${CAFE}"]`).first().waitFor();
-  ok(await contiene(g, 'Hoy en el barrio') && await contiene(g, 'arreglan zapatos') && await contiene(g, 'Entrar'), 'Inicio: Hoy en el barrio (real) y Comunidad con la pregunta de la cuenta oficial');
-  const cms = sql(`select comments_n from com_posts where id = ${OP}`); ok(await contiene(g, 'PREGUNTÓ'), `Inicio › Comunidad: cifras reales (comentarios ${cms})`);
+  // C-015 (decisión CI, 16 dic): la comunidad del Inicio es «El barrio está hablando», con preguntas de vecinos (la de la cuenta oficial sigue fijada
+  // arriba del muro, comprobado en el paso 5); sin sesión, la invitación a entrar.
+  ok(await contiene(g, 'Hoy en el barrio') && await contiene(g, 'El barrio está hablando') && await contiene(g, 'Entrar'), 'Inicio: Hoy en el barrio (real) y «El barrio está hablando» con la invitación a entrar');
+  // Lo que sale son preguntas reales de vecinos de la ciudad de los últimos 7 días (o, sin ninguna, el vacío que lo dice).
+  const qs = sql(`select coalesce(string_agg(left(body, 25), '|'), '') from com_posts where city_id = 'hzl' and kind = 'pregunta' and author_kind = 'user' and status = 'visible'
+    and publish_at <= now() and publish_at > now() - interval '7 days'`).split('|').filter(Boolean), tg = await texto(g);
+  ok(qs.length ? qs.some((q) => tg.includes(q)) : tg.includes('Todavía no hay preguntas esta semana'), `Inicio › El barrio está hablando: preguntas reales de vecinos (${qs.length} en la semana)`);
   ok(await sinScroll(g), 'Inicio teléfono sin scroll horizontal'); await shot(g, 'c5e-inicio-m.png', true);
   const gd2 = await esc(); await gd2.goto(B + '/'); await gd2.locator(`[data-hoy="${CAFE}"]`).first().waitFor(); await shot(gd2, 'c5e-inicio-d.png', true);
   // 9b-3 · «Recomendados» elige entre los candidatos del resumen que el barrido rehace cada 10 min: aquí se rehace como lo hace él.

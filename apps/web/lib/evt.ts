@@ -7,6 +7,7 @@ import {
   EXTRA_KINDS, IMPORTA, LIM, cambiosQueImportan, esAlcohol, faltaEvt, fechasSerie, sumarDias,
   type Bi, type BorradorEvt, type Boleto, type Entrada, type EstadoEvt, type Extra, type FormatoEvt, type FormatoKey, type HorarioDia, type Linea, type Mesa, type Repite,
 } from "./evt-comun";
+import { especialesDe, especialesValidos, MAX_ESPECIALES } from "./eventos-especiales";
 
 /* 6a · Eventos del negocio (fase6-eventos.md §4 6a; Panel v2 evtBlocks / evEdit / evDup; Publica tu evento). El servidor decide:
    - formatosDe(categoria): lo que puede publicar cada categoría (event_format_categories) con sus campos y palabras (event_formats).
@@ -95,6 +96,10 @@ function normalizar(raw: unknown, c: Ctx): { ok: true; d: BorradorEvt } | { ok: 
   const gen = F.f.gen ? [...new Set((Array.isArray(r.gen) ? r.gen : []).map(String))].filter((g) => c.generos.includes(g)).slice(0, LIM.gen) : [];
   const edad = F.ages.includes(Number(r.edad)) ? Number(r.edad) : F.f.age0;
   const antes = (Array.isArray(r.antes) ? r.antes : []).slice(0, LIM.antesN).map((x) => bi(x, LIM.antes));
+  // C-016 · Los especiales: sin caracteres de control y con la forma de eventos-especiales.ts; lo que no cumple se rechaza entero (nunca se recorta).
+  const espR = r.esp === undefined || r.esp === null ? [] : r.esp;
+  const esp = especialesValidos(Array.isArray(espR) ? espR.map((x: any) => (x && typeof x === "object" ? { t: { es: txt(x.t?.es, 200), en: txt(x.t?.en, 200) }, hasta: x.hasta } : x)) : espR);
+  if (!esp) return no(`Revisa los especiales: hasta ${MAX_ESPECIALES}, cada uno de 2 a 80 letras y, si tiene, una hora válida.`, `Check the specials: up to ${MAX_ESPECIALES}, each 2 to 80 characters and, if it has one, a valid time.`);
   const fotos = (Array.isArray(r.fotos) ? r.fotos : []).map((f: any) => ({ id: String(f?.id ?? ""), url: String(f?.url ?? "") })).filter((f) => UUID.test(f.id));
   if (fotos.length > c.fotosMax) return no(`Hasta ${c.fotosMax} fotos.`, `Up to ${c.fotosMax} photos.`);
   return { ok: true, d: {
@@ -103,7 +108,7 @@ function normalizar(raw: unknown, c: Ctx): { ok: true; d: BorradorEvt } | { ok: 
     entrada, cupo: entrada === "tickets" ? 0 : ent(r.cupo, 0, 20000, 0), personas: entrada !== "tickets" && F.f.party ? ent(r.personas, 1, 10, 6) : 1, contar: entrada !== "tickets" && !!r.contar,
     boletos, mesas, extras, maxP: tickets ? ent(r.maxP, 0, 50, 0) : 0, hasta: tickets && (r.hasta === "doors" || r.hasta === "day_before") ? r.hasta : "start",
     lu, gen, edad, pideId: edad > 0 ? true : !!r.pideId, vest: F.f.dress ? bi(r.vest, LIM.vest) : { es: "", en: "" }, ninos: !!F.f.kids && !!r.ninos,
-    comidaLocal: F.f.payAt && entrada !== "tickets" && !!r.comidaLocal, antes,
+    comidaLocal: F.f.payAt && entrada !== "tickets" && !!r.comidaLocal, antes, esp,
     rep, span, dh, dcap: span > 1 ? ent(r.dcap, 0, 20000, 0) : 0,
   } };
 }
@@ -111,7 +116,7 @@ function normalizar(raw: unknown, c: Ctx): { ok: true; d: BorradorEvt } | { ok: 
 /* ── Fila ↔ borrador ── */
 type Fila = {
   id: string; slug: string; business_id: string; city_id: string; format: FormatoKey; title: Bi; description: Bi; genres: string[]; min_age: number; id_required: boolean;
-  dress_code: Bi | null; kids: "fam" | "care" | null; food_paid_at_venue: boolean; before_you_go: Bi[]; venue_mode: "own" | "other"; venue_name: string | null; venue_address: string | null; venue_zip: string | null;
+  dress_code: Bi | null; kids: "fam" | "care" | null; food_paid_at_venue: boolean; before_you_go: Bi[]; specials: unknown; venue_mode: "own" | "other"; venue_name: string | null; venue_address: string | null; venue_zip: string | null;
   start_date: string; start_min: number; end_min: number; doors_before_min: 0 | 30 | 60; entry: Entrada; rsvp_capacity: number; party_max: number; door_count: boolean;
   sales_until: "start" | "doors" | "day_before"; max_per_person: number | null; tickets_cfg: Boleto[]; tables_cfg: Mesa[]; addons_cfg: Extra[];
   status: EstadoEvt; hidden_at: string | null; hidden_reason: string | null; review_note: string | null; review_reason_key: string | null; reviewed_at: string | null;
@@ -119,7 +124,7 @@ type Fila = {
   submitted_at: string | null; approved_at: string | null; version: number; origin: "panel" | "publica"; cancel_reason: string | null; created_at: string;
   kind: "single" | "series" | "span"; rep: Repite | null; span_days: number; day_hours: HorarioDia[] | null; day_cap: number;
 };
-const COLS = `e.id::text, e.slug, e.business_id, e.city_id, e.format, e.title, e.description, e.genres, e.min_age, e.id_required, e.dress_code, e.kids, e.food_paid_at_venue, e.before_you_go,
+const COLS = `e.id::text, e.slug, e.business_id, e.city_id, e.format, e.title, e.description, e.genres, e.min_age, e.id_required, e.dress_code, e.kids, e.food_paid_at_venue, e.before_you_go, e.specials,
   e.venue_mode, e.venue_name, e.venue_address, e.venue_zip, e.start_date::text, e.start_min, e.end_min, e.doors_before_min, e.entry, e.rsvp_capacity, e.party_max, e.door_count, e.sales_until,
   e.max_per_person, e.tickets_cfg, e.tables_cfg, e.addons_cfg, e.status, e.hidden_at, e.hidden_reason, e.review_note, e.review_reason_key, e.reviewed_at, e.pending, e.pending_status,
   e.pending_note, e.pending_at, e.submitted_at, e.approved_at, e.version, e.origin, e.cancel_reason, e.created_at, e.kind, e.rep, e.span_days, e.day_hours, e.day_cap`;
@@ -139,7 +144,7 @@ export function aBorrador(e: Fila, x: { lu: Linea[]; fotos: { id: string; url: s
     dia: e.start_date, h0: e.start_min, h1: e.end_min, puertas: e.doors_before_min, donde: e.venue_mode, lugar: e.venue_name ?? "", dir: e.venue_address ?? "", cp: e.venue_zip ?? "",
     entrada: e.entry, cupo: e.rsvp_capacity, personas: e.party_max, contar: e.door_count, boletos: e.tickets_cfg, mesas: e.tables_cfg, extras: e.addons_cfg,
     maxP: e.max_per_person ?? 0, hasta: e.sales_until, gen: e.genres, edad: e.min_age, pideId: e.id_required, vest: e.dress_code ?? { es: "", en: "" },
-    ninos: !!e.kids, comidaLocal: e.food_paid_at_venue, antes: e.before_you_go,
+    ninos: !!e.kids, comidaLocal: e.food_paid_at_venue, antes: e.before_you_go, esp: especialesDe(e.specials),
     rep: e.kind === "series" && e.rep ? { k: e.rep.k, days: e.rep.days ?? [], n: e.rep.n, skip: e.rep.skip ?? [] } : { k: "none", days: [], n: 8, skip: [] },
     span: e.kind === "span" ? e.span_days : 1, dh: e.kind === "span" ? e.day_hours : null, dcap: e.kind === "span" ? e.day_cap : 0,
     lu: e.kind === "span" ? x.lu : x.lu.map(({ dy: _d, ...l }) => l),
@@ -166,6 +171,9 @@ async function escribir(c: PoolClient, id: string, d: BorradorEvt, F: FormatoEvt
              geom = case when $20 = 'own' then $28::geography
                          else (select st_setsrid(st_point(u.lng, u.lat), 4326)::geography from dir_ubicar(coalesce($22, ''), coalesce($29, '')) u limit 1) end`;
   }
+  // C-016 · Los especiales se escriben siempre (como «Antes de ir»): no van a revisión; pasan antes por la revisión de texto (guardarEvento).
+  p.push(JSON.stringify(d.esp ?? []));
+  set += `, specials = $${p.length}::jsonb`;
   await c.query(`update events set ${set} where id = $1::bigint`, p);
 }
 /* Line-up (lo de antes queda con removed_at) y fotos (la primera es el cartel; las quitadas pasan a «removed», nada se borra). */
@@ -205,6 +213,13 @@ export async function guardarEvento(a: { userId: string; negocio: string }, id: 
   const n = normalizar(raw, { F: x.F, generos: x.generos, hoy: x.b.hoy, diasAdelante: x.cfg.evt_dias_adelante, fotosMax: x.cfg.evt_fotos_max, fechasMax: x.cfg.evt_fechas_max, diasMax: Math.min(LIM.diasMax, x.cfg.evt_dias_seguidos_max) });
   if (!n.ok) return n;
   const d = n.d, F = x.F;
+  // C-016 · Los especiales salen al instante, sin esperar revisión (como «Antes de ir»): antes pasan por la revisión de texto de To'Latino (lenguaje
+  // que ofende, estafa, estatus migratorio, datos personales); lo que cae se marca para Confianza y no se guarda.
+  if (d.esp.length) {
+    const rev = await (await import("./moderacion")).revisarTextoSuelto(db(), { texto: d.esp.map((s) => `${s.t.es}\n${s.t.en}`).join("\n"), autor: a.userId, ciudad: x.b.city, donde: `Especiales del evento ${id ?? "nuevo"}` });
+    if (!rev.ok) return no("Un especial no se guardó: tiene algo que las reglas de To'Latino no permiten (lenguaje que ofende, una estafa, el estatus migratorio de alguien o datos personales). Reescríbelo.",
+      "A special was not saved: it has something To'Latino's rules do not allow (offensive language, a scam, someone's immigration status or personal data). Rewrite it.");
+  }
   const org = await organizadorDe(a.negocio);
   let r: Res<{ id: string; envio: Envio; aviso?: string }>;
   try { r = await txAuditada(alGuardar, async (c): Promise<Res<{ id: string; envio: Envio; aviso?: string }>> => {

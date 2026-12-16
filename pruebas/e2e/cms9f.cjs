@@ -56,28 +56,28 @@ const toast = (p, re) => p.getByRole('status').filter({ hasText: re }).first().w
     ok(/Textos y páginas/.test(await texto(pa)) && /CADENAS \d+/.test(await texto(pa)) && /22 fijas|\d+ fijas/.test(await texto(pa)), 'Cadenas: las cifras y las pestañas (Ayuda, Páginas, Cadenas, Rótulos, Home por ciudad)');
     for (const pest of ['Ayuda', 'Páginas', 'Cadenas', 'Rótulos', 'Home por ciudad']) ok(await pa.getByText(pest, { exact: true }).count() > 0, `la pestaña «${pest}»`);
     await shot(pa, 'cadenas-1360', false);
-    await pa.goto(B + '/admin/textos/cadenas?q=APP-HOME.comunidad');
-    await pa.getByText('APP-HOME.comunidad', { exact: true }).first().waitFor();
-    const v0 = Number(sql(`select version from cms_strings where id = 'APP-HOME.comunidad'`));
-    ok(sql(`select edited::text from cms_strings where id = 'APP-HOME.comunidad'`) === 'false', 'antes: sin editar (versión ' + v0 + ')');
+    await pa.goto(B + '/admin/textos/cadenas?q=APP-HOME.barrioTitulo');
+    await pa.getByText('APP-HOME.barrioTitulo', { exact: true }).first().waitFor();
+    const v0 = Number(sql(`select version from cms_strings where id = 'APP-HOME.barrioTitulo'`));
+    ok(sql(`select edited::text from cms_strings where id = 'APP-HOME.barrioTitulo'`) === 'false', 'antes: sin editar (versión ' + v0 + ')');
     await pa.getByText('Editar', { exact: true }).first().click();
     await pa.locator('textarea').first().waitFor();
-    await pa.getByLabel('ESPAÑOL', { exact: true }).fill(`Comunidad ${TAG}`); await pa.getByLabel('INGLÉS', { exact: true }).fill(`Community ${TAG}`);
+    await pa.getByLabel('ESPAÑOL', { exact: true }).fill(`Barrio ${TAG}`); await pa.getByLabel('INGLÉS', { exact: true }).fill(`Neighborhood ${TAG}`);
     await motivo(pa, 'Tono de la marca cms9f');
     await pa.getByText('Guardar el texto', { exact: true }).last().click();
     await toast(pa, /Los vecinos ya lo ven/);
-    ok(sql(`select edited::text || '|' || version || '|' || en_state || '|' || (updated_by = '${UA}') from cms_strings where id = 'APP-HOME.comunidad'`) === `true|${v0 + 1}|traducido|true`, 'la base: editada, una versión más, el inglés «traducido», con quién');
-    ok(sql(`select reason || '|' || (by = '${UA}') || '|' || (text->>'es') from cms_string_versions where string_id = 'APP-HOME.comunidad' and version = ${v0 + 1}`) === `Tono de la marca cms9f ${RUN}|true|Comunidad ${TAG}`, 'la versión nueva queda con su motivo y quién la hizo (la escribe la base)');
-    ok(sql(`select count(*) from audit_entries where action = 'cms.editar' and target_id = 'APP-HOME.comunidad' and actor_id = '${UA}' and reason = 'Tono de la marca cms9f ${RUN}'`) === '1', 'la auditoría: quién, antes → después y el motivo');
+    ok(sql(`select edited::text || '|' || version || '|' || en_state || '|' || (updated_by = '${UA}') from cms_strings where id = 'APP-HOME.barrioTitulo'`) === `true|${v0 + 1}|traducido|true`, 'la base: editada, una versión más, el inglés «traducido», con quién');
+    ok(sql(`select reason || '|' || (by = '${UA}') || '|' || (text->>'es') from cms_string_versions where string_id = 'APP-HOME.barrioTitulo' and version = ${v0 + 1}`) === `Tono de la marca cms9f ${RUN}|true|Barrio ${TAG}`, 'la versión nueva queda con su motivo y quién la hizo (la escribe la base)');
+    ok(sql(`select count(*) from audit_entries where action = 'cms.editar' and target_id = 'APP-HOME.barrioTitulo' and actor_id = '${UA}' and reason = 'Tono de la marca cms9f ${RUN}'`) === '1', 'la auditoría: quién, antes → después y el motivo');
     const pub = await ctxDesk(b), pp = await pub.newPage(); abiertas.push(pub);
     await pp.goto(B + '/'); await pp.locator('[data-pantalla="APP-HOME"]').waitFor();
-    ok((await texto(pp)).includes(`Comunidad ${TAG}`), 'el vecino sin sesión lo ve al instante en el Inicio (ES)');
+    ok((await texto(pp)).includes(`Barrio ${TAG}`), 'el vecino sin sesión lo ve al instante en el Inicio (ES)');
     const pubEn = await enLang(b), pe = await pubEn.newPage(); abiertas.push(pubEn);
     await pe.goto(B + '/'); await pe.locator('[data-pantalla="APP-HOME"]').waitFor();
-    ok((await texto(pe)).includes(`Community ${TAG}`) && !(await texto(pe)).includes(`Comunidad ${TAG}`), 'y en inglés ve el inglés');
+    ok((await texto(pe)).includes(`Neighborhood ${TAG}`) && !(await texto(pe)).includes(`Barrio ${TAG}`), 'y en inglés ve el inglés');
     const tel = await ctxTel(b), pt = await tel.newPage(); abiertas.push(tel);
     await pt.goto(B + '/'); await pt.locator('[data-pantalla="APP-HOME"]').waitFor();
-    ok((await texto(pt)).includes(`Comunidad ${TAG}`), 'en el teléfono (390) también'); await shot(pt, 'inicio-editada-390');
+    ok((await texto(pt)).includes(`Barrio ${TAG}`), 'en el teléfono (390) también'); await shot(pt, 'inicio-editada-390');
 
     // La base no responde: la pantalla sale con el texto del código (sin cortar).
     console.log('1b · Si la base de cadenas no responde, el Inicio sale igual con el texto del código');
@@ -86,33 +86,33 @@ const toast = (p, re) => p.getByRole('status').filter({ hasText: re }).first().w
       await new Promise((r) => setTimeout(r, 600));
       const r = await pp.goto(B + '/'); await pp.locator('[data-pantalla="APP-HOME"]').waitFor();
       const t = await texto(pp);
-      ok(r.status() === 200 && /Comunidad/.test(t) && !t.includes(TAG), 'sin la tabla de cadenas: 200 y el texto del código («Comunidad»)');
+      ok(r.status() === 200 && /El barrio está hablando/.test(t) && !t.includes(TAG), 'sin la tabla de cadenas: 200 y el texto del código («El barrio está hablando»)');
     } finally { sql(`alter table cms_strings_fuera rename to cms_strings`); sql(`select pg_notify('tl_config', 'prueba')`); }
     await new Promise((r) => setTimeout(r, 600));
     await pp.goto(B + '/'); await pp.locator('[data-pantalla="APP-HOME"]').waitFor();
-    ok((await texto(pp)).includes(`Comunidad ${TAG}`), 'y al volver la tabla, otra vez la editada');
+    ok((await texto(pp)).includes(`Barrio ${TAG}`), 'y al volver la tabla, otra vez la editada');
 
     // Dejar en borrador / publicar / volver al código; el historial.
     console.log('1c · Borrador, publicar, volver al código y el historial');
-    await pa.goto(B + '/admin/textos/cadenas?q=APP-HOME.comunidad&estado=editadas');
+    await pa.goto(B + '/admin/textos/cadenas?q=APP-HOME.barrioTitulo&estado=editadas');
     await pa.getByText('Dejar en borrador', { exact: true }).first().click(); await motivo(pa, 'Revisión cms9f'); await pa.getByText('Dejar en borrador', { exact: true }).last().click();
     await toast(pa, /Listo/);
-    ok(sql(`select status from cms_strings where id = 'APP-HOME.comunidad'`) === 'borrador', 'en borrador: la edición se guarda');
+    ok(sql(`select status from cms_strings where id = 'APP-HOME.barrioTitulo'`) === 'borrador', 'en borrador: la edición se guarda');
     await pp.goto(B + '/'); await pp.locator('[data-pantalla="APP-HOME"]').waitFor();
     ok(!(await texto(pp)).includes(TAG), 'en borrador el vecino ve el texto del código');
-    await pa.goto(B + '/admin/textos/cadenas?q=APP-HOME.comunidad&estado=editadas');
+    await pa.goto(B + '/admin/textos/cadenas?q=APP-HOME.barrioTitulo&estado=editadas');
     await pa.getByText('Publicar', { exact: true }).first().click(); await motivo(pa, 'Revisión cms9f'); await pa.getByText('Publicar', { exact: true }).last().click();
     await toast(pa, /Listo/);
     await pp.goto(B + '/'); await pp.locator('[data-pantalla="APP-HOME"]').waitFor();
-    ok((await texto(pp)).includes(`Comunidad ${TAG}`), 'publicada otra vez: el vecino la ve');
-    await pa.goto(B + '/admin/textos/cadenas?q=APP-HOME.comunidad&estado=editadas');
+    ok((await texto(pp)).includes(`Barrio ${TAG}`), 'publicada otra vez: el vecino la ve');
+    await pa.goto(B + '/admin/textos/cadenas?q=APP-HOME.barrioTitulo&estado=editadas');
     await pa.getByText('Volver al código', { exact: true }).first().click(); await motivo(pa, 'La edición no gustó cms9f'); await pa.getByText('Volver al código', { exact: true }).last().click();
     await toast(pa, /Listo/);
-    ok(sql(`select edited::text || '|' || (text = code_text) from cms_strings where id = 'APP-HOME.comunidad'`) === 'false|true', 'volver al código: el texto es el del código y ya no cuenta como editada');
+    ok(sql(`select edited::text || '|' || (text = code_text) from cms_strings where id = 'APP-HOME.barrioTitulo'`) === 'false|true', 'volver al código: el texto es el del código y ya no cuenta como editada');
     await pp.goto(B + '/'); await pp.locator('[data-pantalla="APP-HOME"]').waitFor();
     ok(!(await texto(pp)).includes(TAG), 'el vecino ve el del código');
-    ok(Number(sql(`select count(*) from cms_string_versions where string_id = 'APP-HOME.comunidad'`)) >= 5, 'cada paso quedó como versión (nada se borra)');
-    await pa.goto(B + '/admin/textos/cadenas?h=APP-HOME.comunidad');
+    ok(Number(sql(`select count(*) from cms_string_versions where string_id = 'APP-HOME.barrioTitulo'`)) >= 5, 'cada paso quedó como versión (nada se borra)');
+    await pa.goto(B + '/admin/textos/cadenas?h=APP-HOME.barrioTitulo');
     await pa.getByText('Historial', { exact: true }).first().waitFor();
     ok(/Revisión cms9f/.test(await texto(pa)) && /La edición no gustó cms9f/.test(await texto(pa)) && /Tono de la marca cms9f/.test(await texto(pa)), 'el historial muestra cada versión con su motivo');
 
@@ -176,7 +176,7 @@ const toast = (p, re) => p.getByRole('status').filter({ hasText: re }).first().w
     await pa.locator('[data-home-ciudad="hzl"]').waitFor();
     ok(await pa.getByRole('switch').count() === 6, 'seis bloques: categorías, Hoy en el barrio, Abierto ahora, Esta semana, Comunidad y Publica tu negocio');
     await pa.getByLabel('ESPAÑOL (VACÍO = SIN AVISO)', { exact: true }).fill(`Aviso ${TAG}`); await pa.getByLabel('INGLÉS', { exact: true }).fill(`Notice ${TAG}`);
-    await pa.getByRole('switch', { name: 'Comunidad' }).click();
+    await pa.getByRole('switch', { name: 'El barrio está hablando' }).click();
     await pa.getByText('Guardar el Inicio de la ciudad', { exact: true }).first().click(); await motivo(pa, 'Menos ruido cms9f'); await pa.getByText('Guardar', { exact: true }).last().click();
     await toast(pa, /Listo/);
     ok(sql(`select (notice->>'es') || '|' || (select (e->>'on') from jsonb_array_elements(blocks) e where e->>'key' = 'comunidad') from city_home_config where city_id = 'hzl'`) === `Aviso ${TAG}|false`, 'la base: el aviso y Comunidad apagada');
@@ -187,9 +187,12 @@ const toast = (p, re) => p.getByRole('status').filter({ hasText: re }).first().w
     await pe.goto(B + '/'); await pe.locator('[data-pantalla="APP-HOME"]').waitFor();
     ok((await pe.locator('[data-aviso-ciudad]').innerText()).includes(`Notice ${TAG}`), 'y en inglés, el aviso en inglés');
     await shot(pp, 'inicio-config-1360', false);
-    // Orden: Comunidad otra vez encendida y dos lugares más arriba.
+    // Orden: Comunidad otra vez encendida y dos lugares más arriba. 16 dic (C-015): de fábrica la comunidad ya va primero; la prueba parte de un orden
+    // fijo (comunidad en el lugar 5) para que mover se vea siempre igual.
+    sql(`update city_home_config set blocks = (select jsonb_agg(e order by array_position(array['categorias','hoy','abierto','semana','comunidad','publica'], e->>'key'))
+      from jsonb_array_elements(blocks) e) where city_id = 'hzl'`);
     await pa.goto(B + '/admin/textos/home?c=hzl'); await pa.locator('[data-home-ciudad="hzl"]').waitFor();
-    await pa.getByRole('switch', { name: 'Comunidad' }).click();
+    await pa.getByRole('switch', { name: 'El barrio está hablando' }).click();
     for (const k of [3, 2, 1]) await pa.getByText('Subir', { exact: true }).nth(k).click();
     await pa.getByText('Guardar el Inicio de la ciudad', { exact: true }).first().click(); await motivo(pa, 'Orden cms9f'); await pa.getByText('Guardar', { exact: true }).last().click();
     await toast(pa, /Listo/);

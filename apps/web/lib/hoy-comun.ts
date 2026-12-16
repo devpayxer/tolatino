@@ -17,7 +17,8 @@ export const HOY_CATS: { k: string; cat: string | null; l: Bi }[] = [
 export const catHoy = (k: string | undefined | null) => HOY_CATS.find((c) => c.k === k) ?? HOY_CATS[0]!;
 
 /* 6b · `ev`: la novedad lleva a un evento en vivo (post_en_vivo lo exige); al final de la historia se abre la ficha del evento. */
-export type AvisoHoy = { id: string; t: HoyT; texto: string; at: string; quedan: number; foto: string | null; ev?: string | null };
+export type AvisoHoy = { id: string; t: HoyT; texto: string; at: string; quedan: number; foto: string | null; ev?: string | null; dias?: number };
+/* `dias` solo viene en el respaldo de la semana (Inicio sin avisos de hoy): días desde que se publicó. */
 export type Historia = { id: string; nombre: string; logo: string | null; mi: number | null; domicilio: boolean; avisos: AvisoHoy[] };
 export type PaginaHoy = { historias: Historia[]; mas: string | null };
 
@@ -35,6 +36,7 @@ export function tarjetaHoy(h: Historia, es: boolean, angosta = false) {
   return {
     name: h.nombre, logo: h.logo,
     posts: h.avisos.map((a) => { const t = es ? HOY_T[a.t].es : HOY_T[a.t].en, q = quedanH(a.quedan, es);
+      if (a.dias != null) { const d = es ? `HACE ${a.dias} D` : `${a.dias}D AGO`; return { type: angosta ? `${t} · ${d}` : t, text: a.texto, ago: angosta ? "" : d, image: a.foto }; }
       return { type: angosta ? `${t} · ${q}` : t, text: a.texto, ago: angosta ? "" : q, image: a.foto }; }),
     distance: lugar,
   };

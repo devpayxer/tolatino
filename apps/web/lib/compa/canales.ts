@@ -1,4 +1,5 @@
 import "server-only";
+import { qAcceso } from "../acceso-db";
 import { auditar, type Staff } from "../admin";
 import { cifrar, descifrar, huella } from "../cifrado";
 import { valor } from "../config";
@@ -256,7 +257,7 @@ async function turnoVecino(e: Fila, n: Numero, tel: string, texto: string, lang0
 /* El número de un negocio: sus respuestas automáticas (7f) por ese canal, a quien sea, sin datos de ninguna cuenta. */
 async function turnoNegocio(e: Fila, n: Numero, tel: string, texto: string, lang0: Lang): Promise<{ result: string; conv?: number | null }> {
   const canal = n.channel, negocio = n.business_id!;
-  const b = (await db().query<{ nombre: string; ciudad: string; on: boolean; pro: boolean; cuando: string; canales: string[]; abierto: boolean; hoy: number }>(
+  const b = (await qAcceso<{ nombre: string; ciudad: string; on: boolean; pro: boolean; cuando: string; canales: string[]; abierto: boolean; hoy: number }>({ sistema: "compa-canal" }, 
     `select b.name as nombre, b.city_id as ciudad, coalesce(s.enabled, false) as on, compa_negocio_pro(b.id) as pro, coalesce(s."when", 'closed') as cuando, coalesce(s.channels, '{app}') as canales,
             coalesce(negocio_abierto(b.id, now() at time zone c.timezone), false) as abierto,
             (select count(*)::int from compa_outbound o where o.business_id = b.id and o.kind = 'auto' and o.created_at > now() - interval '1 day') +

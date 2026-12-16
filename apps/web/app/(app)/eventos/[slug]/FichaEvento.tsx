@@ -10,7 +10,8 @@ import { refrescar } from "@/lib/nativo/senal";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useTransition, type ComponentType } from "react";
+import { useEffect, useState, useTransition, type ComponentType } from "react";
+import { quedan as quedanEsp } from "@/lib/eventos-especiales";
 import { dinero, hora } from "@/lib/evt-comun";
 import type { FichaEvt } from "@/lib/evt-publico";
 import { evtCompartir, evtQuitarRsvp, evtRsvp } from "../acciones";
@@ -261,6 +262,33 @@ export function FichaEvento({ f, es }: { f: FichaEvt; es: boolean; conSesion: bo
       {personas}
     </div>
   ) : null;
+  // C-016 · Especiales: «Toda la noche» o «Hasta las 10 PM»; si es hoy, cuánto le queda (cuenta cada medio minuto) y, al pasar la hora, apagado.
+  const [ahora, setAhora] = useState(f.ahoraMin);
+  useEffect(() => {
+    if (!f.hoy || f.pasado || !f.esp.some((x) => x.hasta != null)) return;
+    const t0 = Date.now(), id = setInterval(() => setAhora(f.ahoraMin + Math.floor((Date.now() - t0) / 60000)), 30000);
+    return () => clearInterval(id);
+  }, [f.ahoraMin, f.hoy, f.pasado, f.esp]);
+  const resta = (m: number) => { const h = Math.floor(m / 60), mi = m % 60; return h ? `${h} H${mi ? ` ${mi} MIN` : ""}` : `${mi} MIN`; };
+  const especiales = (d: boolean) => (f.esp.length ? (
+    <div data-screen-label="Ficha del evento · especiales">
+      <H2 d={d}>{E2("Especiales", "Specials")}</H2>
+      <div className="flex flex-col" style={{ marginTop: d ? 14 : 12, gap: 8 }}>
+        {f.esp.map((x, i) => {
+          const q = f.hoy && !f.pasado ? quedanEsp({ t: { es: x.t, en: x.t }, hasta: x.hasta }, ahora, f.h0) : null, off = f.pasado || q === 0;
+          return (
+            <div key={i} className="flex items-center rounded-2xl" style={{ gap: 12, padding: d ? "12px 14px" : "11px 13px", background: w[".05"], border: `1px solid ${w[".08"]}`, opacity: off ? 0.5 : 1 }}>
+              <span style={{ color: off ? w[".45"] : th.ac }}><Icon name="star" size={16} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-bold leading-[1.35]" style={{ fontSize: d ? 14 : 13.5, textDecoration: off ? "line-through" : undefined }}>{x.t}</span>
+                <span className="mt-0.5 block" style={{ font: `600 9.5px ${MONO}`, letterSpacing: ".08em", color: w[".55"] }}>{x.hasta == null ? E2("TODA LA NOCHE", "ALL NIGHT") : E2(`HASTA LAS ${hora(x.hasta)}`, `UNTIL ${hora(x.hasta)}`)}</span>
+              </span>
+              {q != null ? <span className="whitespace-nowrap rounded-full" style={{ padding: "5px 9px", font: `700 9.5px ${MONO}`, letterSpacing: ".06em", background: off ? w[".08"] : th.acT, color: off ? w[".55"] : th.ac }}>{off ? E2("SE ACABÓ", "ENDED") : E2(`QUEDAN ${resta(q)}`, `${resta(q)} LEFT`)}</span> : null}
+            </div>);
+        })}
+      </div>
+    </div>
+  ) : null);
   const lineup = (d: boolean) => (f.lu.length ? (
     <div data-screen-label="Ficha del evento · programa">
       <H2 d={d}>{L(f.F.f.luL)}</H2>
@@ -336,6 +364,7 @@ export function FichaEvento({ f, es }: { f: FichaEvt; es: boolean; conSesion: bo
         {boletos(false) && <div className="px-5 pt-[22px]">{boletos(false)}</div>}
         {mesas(false) && <div className="px-5 pt-[22px]">{mesas(false)}</div>}
         {gratis && <div className="mx-5 mt-[22px]">{gratis}</div>}
+        {especiales(false) && <div className="px-5 pt-[22px]">{especiales(false)}</div>}
         {lineup(false) && <div className="px-5 pt-[22px]">{lineup(false)}</div>}
         {vanB && <div className="px-5 pt-2">{vanB}</div>}
         {galeria(false) && <div className="px-5 pt-[22px]">{galeria(false)}</div>}
@@ -368,6 +397,7 @@ export function FichaEvento({ f, es }: { f: FichaEvt; es: boolean; conSesion: bo
               {rows[3] && <div className="mt-2.5 text-[12.5px]" style={{ color: w[".6"] }}>{`${rows[3].t}: ${rows[3].s}`}</div>}
               {fechas && <div className="mt-[22px]">{fechas}</div>}
               {dias && <div className="mt-[22px]">{dias}</div>}
+              {especiales(true) && <div className="mt-7">{especiales(true)}</div>}
               {lineup(true) && <div className="mt-7">{lineup(true)}</div>}
               {vanB && <div className="mt-2">{vanB}</div>}
               {galeria(true) && <div className="mt-7">{galeria(true)}</div>}

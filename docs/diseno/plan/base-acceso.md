@@ -67,8 +67,12 @@ esquema ni leer datos delicados de otra persona.
 |---|---|---|
 | Documentos y antecedentes del repartidor | `driver_documents` (+ vista `driver_documents_now`), `driver_background_checks`, `driver_background_consents`, `driver_background_events` | tanda 1 (0391) |
 | Niños, salud, consejería, destinatario y dirección de casa (cifrado) | `op_private` | tanda 1 (0391) |
-| Mensajes | `dm_threads`, `dm_messages`, `chat_threads`, `chat_messages`, `delivery_messages`, `support_messages`, `compa_messages`, `admin_messages`, `phone_messages` | tanda 2 |
-| Datos de pago y cuentas | `payment_methods`, `payments`, `stripe_accounts`, `driver_stripe_accounts`, `member_payout_accounts`, `user_insurances` | tanda 2 (después de E2: lo escribe `lib/pagos/*`) |
+| Mensajes entre vecinos (las dos personas de la conversación) | `dm_threads`, `dm_messages` | tanda 2, primera parte (0455, Seguridad · S-02) |
+| Seguro médico de la persona | `user_insurances` | tanda 2, primera parte (0455, Seguridad · S-02) |
+| Mensajes | `chat_threads`, `chat_messages`, `delivery_messages`, `support_messages`, `compa_messages`, `admin_messages`, `phone_messages` | tanda 2 |
+| Tarjetas guardadas (su dueña), cuenta de pagos del repartidor (él), cuenta de cobro de una silla (la persona de la silla; su negocio solo lee) | `payment_methods`, `driver_stripe_accounts`, `member_payout_accounts` | tanda 2, segunda parte (0466, Seguridad · S-02) |
+| Cuenta de cobro del negocio (la cuenta conectada de Stripe: el negocio dueño la ve y la gestiona; la compra de un cliente lee solo la cuenta, si cobra y si está en pausa por `negocio_cuenta_cobro`) | `stripe_accounts` | tanda 2, tercera parte (0467, Seguridad · S-02) |
+| Datos de pago y cuentas | `payments` | tanda 2 (después de E2: lo escribe `lib/pagos/*`) |
 
 `driver_background_disclosures` no lleva RLS: es el texto público del aviso FCRA por versión, sin datos de nadie.
 La lista viva (con el motivo de cada tabla que espera) está en `packages/db/rls.json`; el guardián `rlsTablasDelicadas`
@@ -111,19 +115,38 @@ escribe, o una `language sql` sin `begin`) no se sigue todavía: la exigencia la
 Los disparadores no exigen: solo corren detrás de una escritura que ya pasó la política de su tabla o de una de esas
 funciones. Guardián: `rlsTablasDelicadas` (4b).
 
-**Qué protege la RLS y qué no.** Protege contra lo que el código olvida: una consulta que no declara quién pide
-(cero filas), un IDOR (un id ajeno en una consulta de la persona o del negocio: la política no deja ver ni escribir
-la fila de otro) y una función del dueño llamada sin declarar. **No protege contra una inyección SQL:** quien
-inyecta SQL en la conexión de la app puede fijar `tolatino.acceso` él mismo con `set_config` (el GUC lo puede poner
-cualquier sesión) y verse como el equipo o el sistema. Contra eso siguen las defensas de siempre (consultas con
-parámetros, semgrep, el guardián de `tolatino.acceso` solo en `lib/acceso-db.ts`); el refuerzo es firmar la
-identidad (HMAC con una llave que el rol de la app no lee, verificada en la base), que va a LAUNCH.
+**Qué protege la RLS.** Lo que el código olvida: una consulta que no declara quién pide (cero filas), un IDOR (un id
+ajeno en una consulta de la persona o del negocio: la política no deja ver ni escribir la fila de otro) y una función
+del dueño llamada sin declarar.
 
-Límite conocido (como PostgREST/Supabase, que también confían en una variable puesta por su servidor): una
-inyección SQL dentro de una transacción ya declarada hereda esa identidad, y una inyección fuera de ella podría
-llamar a `set_config` ella misma. Lo primero se acota con consultas con parámetros (semgrep) y transacciones
-cortas; lo segundo, con el guardián que impide `tolatino.acceso` fuera de `lib/acceso-db.ts`. Firmar la identidad
-(HMAC con una llave que el rol de la app no lee) queda propuesto en LAUNCH.
+**Quién pide va firmado (Seguridad · S-03, 0468 y 0469).** La base solo cree una identidad firmada por el servidor. `ponerAcceso`
+pide a la base, en la misma transacción, el pid de la conexión y `now()` en microsegundos (la hora del `begin`) y pone,
+en una sola orden, `tolatino.acceso` y `tolatino.acceso_firma` = HMAC-SHA256 con la llave del entorno (`DB_ACCESO_LLAVE`)
+sobre `<texto>|<pid>|<µs>`. `acceso_texto()` (0469: plpgsql, `security definer`, `search_path = pg_catalog, pg_temp`,
+`parallel restricted`: un trabajador paralelo tiene otro pid) recalcula la firma con la llave de `acceso_llave`, compara
+las dos por su resumen (sha256 de cada lado) y, si no casan, devuelve `''`: `acceso_ve_todo()` falso,
+`acceso_usuario()`/`acceso_negocio()` nulos, las `acceso_exigir_*` niegan y la RLS no deja ver ni escribir nada (cierra
+en falso). La firma vale para ESA transacción de ESA conexión: una firma de otra transacción, de otra conexión, de otra
+llave o de otro texto no sirve. `acceso_llave` la lee solo el dueño (ni `tolatino_app`, ni `tolatino_lectura`, ni
+`tolatino_monitor`; no es un parámetro, que cualquier rol podría leer). La llave nace en el servidor (`secreto_nace`),
+`roles.sh` la deja en la base en cada despliegue (en la orden sin registro) y se detiene si falta; la app la recibe del
+compose. En producción, sin ella la app no arranca (`instrumentation.ts`) y en cualquier entorno `ponerAcceso` lanza antes
+de declarar sin firma. `/api/salud` declara como el sistema, firmado, y falla (`firma.ok: false`, 503) si la base no lo
+cree: con llaves distintas, la puerta del despliegue no da por buena la app nueva y vuelve atrás. Las pruebas que declaran
+a mano firman igual (`pruebas/lib/acceso-firmado.cjs`, con la llave de prueba de `secretos.env`). La identidad declarada
+vale para toda su transacción y solo para ella; las consultas van con parámetros (semgrep) y las transacciones son cortas.
+
+**En dos subidas (ampliar y luego cerrar).** 0468 prepara (la tabla de la llave, `parallel restricted`) y la app que firma
+sube con ella; esa base todavía no mira la firma, así que la app vieja y la nueva ven lo mismo. 0469 (la verificación y las
+políticas con `(select …)`) **se sirve solo cuando el servidor ya sirve la app que firma**; su vuelta atrás es esa misma app.
+
+Cómo lo hacen otros. PostgREST/Supabase: el servidor verifica el JWT y lo deja en `request.jwt.claims` con `set_config`
+local; la base (`auth.uid()`) confía en la variable sin verificarla, como hacíamos antes de 0468. Hasura: pasa las
+variables de sesión (`x-hasura-*`) a la consulta y la base tampoco las verifica. Aquí la base verifica la firma (como
+`pgjwt` verificando un JWT dentro de Postgres), con HMAC simétrico y atada a la transacción en vez de a un vencimiento.
+Costo: unos 6 µs por llamada a `acceso_texto()` (antes 1,5 µs) y una ida y vuelta más por transacción declarada. Las
+políticas (0469) la envuelven en `(select acceso_ve_todo())`, `(select acceso_usuario())`, `(select acceso_negocio())`, como
+recomienda Supabase para `auth.uid()`: se evalúa una vez por sentencia, no por fila (100 000 filas: de 1,5 s a 10 ms).
 
 ## 4. Guardianes
 

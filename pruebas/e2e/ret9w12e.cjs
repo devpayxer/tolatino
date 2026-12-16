@@ -34,7 +34,7 @@ const corto = (e) => (e ? String(e).slice(0, 90) : 'PASÓ');
     // la cuenta de Paz no sube fotos (las de los tramos son del repartidor).
     const mapaTs = cargar('apps/web/lib/datos/mapa.ts', { '../db': B, '../../../../packages/db/mapa-de-datos.json': MAPA_JSON });
     const falso = { mediosListos: () => true, borrarObjeto: async () => undefined, existeObjeto: async () => false };
-    const PG = cargar('apps/web/lib/datos/purgar.ts', { '../db': B, './mapa': mapaTs, '../mensajes-vecinos': { MENSAJES_DE: (p) => `select x.id from dm_messages x where x.sender_user_id = ${p}` },
+    const PG = cargar('apps/web/lib/datos/purgar.ts', { '../db': B, './mapa': mapaTs, '../mensajes-vecinos': { MENSAJES_DE: `select x.id from dm_messages x where x.sender_user_id = $1::uuid` },
       '../medios': falso, '../fotos-variantes': { clavesVariantes: () => [], anchoDeMaestra: () => null }, '../fotos-privadas': { llaveDeUrl: () => null } });
     // purgarCuenta enciende tl.purga con set_config(..., true): dentro de la transacción de la prueba seguiría encendida al volver. Se apaga aquí.
     const purgar = async (u) => { try { return await PG.purgarCuenta(u); } finally { await suelta(`select set_config('tl.purga', '', true)`); } };

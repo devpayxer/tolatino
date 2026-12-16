@@ -30,6 +30,348 @@
    "sha256": "8c4f093c524128b5e9a3c131ed18c628a1347259038c5e290b044613f0a8c3a9"
   },
   {
+   "id": "APP-HOME.barrioAbrir",
+   "screen": "APP-HOME",
+   "es": "Ver la respuesta",
+   "en": "See the answer",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "293315b315734b8fe15e7962f82135563af316dfb6b3e07e30f4755cd426c145"
+  },
+  {
+   "id": "APP-HOME.barrioActivo1",
+   "screen": "APP-HOME",
+   "es": "1 vecino hoy",
+   "en": "1 neighbor today",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "719592652ee89bc52ced5fda25c5a378fe2109387b7b4de64d4b32a278a64dfd"
+  },
+  {
+   "id": "APP-HOME.barrioActivoSem1",
+   "screen": "APP-HOME",
+   "es": "1 vecino esta semana",
+   "en": "1 neighbor this week",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "9826d142e23465fe1ebdb3be3e07ca580c444cac3dd137cc70de8c0e66847ff4"
+  },
+  {
+   "id": "APP-HOME.barrioActivos",
+   "screen": "APP-HOME",
+   "es": "{n} vecinos hoy",
+   "en": "{n} neighbors today",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "14e0659de6fdf1e74d9220453e89bcc0bdebc74dd1a10f6e2af139847de13b4c"
+  },
+  {
+   "id": "APP-HOME.barrioActivosSem",
+   "screen": "APP-HOME",
+   "es": "{n} vecinos esta semana",
+   "en": "{n} neighbors this week",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "201f16764a415b5e8cbe2a9c98eafff3d221d2737d44013006cc58b5b7f77f7d"
+  },
+  {
+   "id": "APP-HOME.barrioBienvenida",
+   "screen": "APP-HOME",
+   "es": "{n} MONEDAS DE BIENVENIDA · RANGO {r}",
+   "en": "{n} WELCOME COINS · {r} RANK",
+   "max_len": 60,
+   "locked": false,
+   "sha256": "2601522901f60d6004b5c9459ea3d7f3b87d021eb37e4f874217ce0611ab9cd1"
+  },
+  {
+   "id": "APP-HOME.barrioBienvenidaSin",
+   "screen": "APP-HOME",
+   "es": "RANGO {r} AL ENTRAR",
+   "en": "{r} RANK WHEN YOU JOIN",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "76fe9319dd60ff2ed40eada45d4cf9833f786d0c7ec93834cb7afac69cdebd5d"
+  },
+  {
+   "id": "APP-HOME.barrioCargando",
+   "screen": "APP-HOME",
+   "es": "Cargando las respuestas…",
+   "en": "Loading answers…",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "d839ef349faa33896749d7c13d5bde92c9b95dd6abe0eec4f09b3bccede46920"
+  },
+  {
+   "id": "APP-HOME.barrioCerrar",
+   "screen": "APP-HOME",
+   "es": "Cerrar",
+   "en": "Close",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "9a75528ef3bba5044207a55aa0b8bfedd30ec0ac851b45bf46a5af7e80c71120"
+  },
+  {
+   "id": "APP-HOME.barrioEntrarLeer",
+   "screen": "APP-HOME",
+   "es": "Entrar y leer todo",
+   "en": "Sign in and read it all",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "deae02ea9b22af0e54aec7dcb8dedb53bf196b06b697a319009d1cf148ec72b2"
+  },
+  {
+   "id": "APP-HOME.barrioEscribe",
+   "screen": "APP-HOME",
+   "es": "Escribe tu respuesta",
+   "en": "Write your answer",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "53fe2c6ddd17d63eeb6181c523bdba460cc27664488975d0e38e8f55c2dbcdeb"
+  },
+  {
+   "id": "APP-HOME.barrioFalla",
+   "screen": "APP-HOME",
+   "es": "No se pudo cargar. Prueba de nuevo.",
+   "en": "Could not load. Try again.",
+   "max_len": 60,
+   "locked": false,
+   "sha256": "27df014f41d7ccbf772c568ba8fbdfc2640caa4b3f7d84c8bb8d1e3b6955cd64"
+  },
+  {
+   "id": "APP-HOME.barrioFalta1",
+   "screen": "APP-HOME",
+   "es": "Falta 1 respuesta",
+   "en": "1 more answer",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "2dc3317661a3b9a8876d0b901460b683ef139062686bf59e2e52cee48acea7a8"
+  },
+  {
+   "id": "APP-HOME.barrioFaltan",
+   "screen": "APP-HOME",
+   "es": "Faltan {n} respuestas",
+   "en": "{n} more answers",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "20198317153ee3ffaae2726b105cc66fac6e42a4e50e3d16f8bb6471f39f0911"
+  },
+  {
+   "id": "APP-HOME.barrioHojaSub",
+   "screen": "APP-HOME",
+   "es": "Teléfono, código y reglas del barrio. Aquí nada se compra: el orden lo ponen los votos de los vecinos.",
+   "en": "Phone, code and neighborhood rules. Nothing is bought here: neighbors' votes set the order.",
+   "max_len": 160,
+   "locked": false,
+   "sha256": "90717e2dc103f7668e2bea2a5e544af19fdc7f629f5c43adfa0fcfa61f0310f6"
+  },
+  {
+   "id": "APP-HOME.barrioMasVotada",
+   "screen": "APP-HOME",
+   "es": "LA MÁS VOTADA · {n} VOTOS",
+   "en": "TOP ANSWER · {n} VOTES",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "9eda3dfd8ffea3340ec05f2f34fd25cf58e39f8971fb44889a2f1ea3250283bb"
+  },
+  {
+   "id": "APP-HOME.barrioMasVotada1",
+   "screen": "APP-HOME",
+   "es": "LA MÁS VOTADA · 1 VOTO",
+   "en": "TOP ANSWER · 1 VOTE",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "1a5a2733ff196f7612103b6328a47a1a27d333a9df474382e170da2c69bca0c2"
+  },
+  {
+   "id": "APP-HOME.barrioMeSirvio",
+   "screen": "APP-HOME",
+   "es": "Me sirvió",
+   "en": "Helpful",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "b1caf2f23675d88a99f180dd4105e6cd4aac4cd7d54dc9c23a15981d1380587a"
+  },
+  {
+   "id": "APP-HOME.barrioOrdenVotos",
+   "screen": "APP-HOME",
+   "es": "LAS MÁS VOTADAS PRIMERO",
+   "en": "MOST VOTED FIRST",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "bffd2f09d84b94a28177d67b6bdde94b33d5bb58e2640e55f3d43daf567a566c"
+  },
+  {
+   "id": "APP-HOME.barrioPreguntaK",
+   "screen": "APP-HOME",
+   "es": "PREGUNTA DE LOS VECINOS",
+   "en": "NEIGHBOR QUESTION",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "7c99f1bfe47e223fc33a522dd3d43bf38a9400310e6e18a341a3e7752ac194f4"
+  },
+  {
+   "id": "APP-HOME.barrioPreguntar",
+   "screen": "APP-HOME",
+   "es": "Preguntar",
+   "en": "Ask",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "105ab9b02673411a7681a0355b210090e791848dd3b5fe7ead73537d81b05424"
+  },
+  {
+   "id": "APP-HOME.barrioResp",
+   "screen": "APP-HOME",
+   "es": "{n} respuestas",
+   "en": "{n} answers",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "c5d7a6a19db220ea452d5ce3a22088f47bbe0f72ba6150bbe1749af55f7ff681"
+  },
+  {
+   "id": "APP-HOME.barrioResp1",
+   "screen": "APP-HOME",
+   "es": "1 respuesta",
+   "en": "1 answer",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "7f523799e41b937b878beeee7a15330d34a09d1dc25062ed725e90ad8a2b6d7f"
+  },
+  {
+   "id": "APP-HOME.barrioRespHoy",
+   "screen": "APP-HOME",
+   "es": "{n} RESPUESTAS HOY",
+   "en": "{n} ANSWERS TODAY",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "7845a6747366c1d2b8e55d2dee358112d531a76e1582a31f5e2624c3fe0da574"
+  },
+  {
+   "id": "APP-HOME.barrioRespHoy1",
+   "screen": "APP-HOME",
+   "es": "1 RESPUESTA HOY",
+   "en": "1 ANSWER TODAY",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "6c007dca955cf2204e45ff99eea6b7f84b4315c0c1ca38af68839287358538d7"
+  },
+  {
+   "id": "APP-HOME.barrioRespSem",
+   "screen": "APP-HOME",
+   "es": "{n} RESPUESTAS ESTA SEMANA",
+   "en": "{n} ANSWERS THIS WEEK",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "a18068894a4c51924c199118bbc99f0ac434d47129b1c26ec726ece96c1014f8"
+  },
+  {
+   "id": "APP-HOME.barrioRespSem1",
+   "screen": "APP-HOME",
+   "es": "1 RESPUESTA ESTA SEMANA",
+   "en": "1 ANSWER THIS WEEK",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "525cb0cf43916c400254be3f12db5198fdac6a48e164daaca7098dfd943cfc35"
+  },
+  {
+   "id": "APP-HOME.barrioResponder",
+   "screen": "APP-HOME",
+   "es": "Responder",
+   "en": "Answer",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "4432b661c0da7c4f805c15237bd1f380500920743c71c91745ba1ec9b00661ea"
+  },
+  {
+   "id": "APP-HOME.barrioSinResp",
+   "screen": "APP-HOME",
+   "es": "Todavía sin respuestas. Sé el primero.",
+   "en": "No answers yet. Be the first.",
+   "max_len": 60,
+   "locked": false,
+   "sha256": "5bca6569c7509bb01e3ba2cbcf58674578217d1499d37979065f65db0d277cbd"
+  },
+  {
+   "id": "APP-HOME.barrioSoloCuenta",
+   "screen": "APP-HOME",
+   "es": "Las respuestas son para vecinos con cuenta.",
+   "en": "Answers are for neighbors with an account.",
+   "max_len": 70,
+   "locked": false,
+   "sha256": "099329d2345e0279b2fe8260018e4d2c6ba8f8b1ccc8e699cbcef2947721b0d4"
+  },
+  {
+   "id": "APP-HOME.barrioTitulo",
+   "screen": "APP-HOME",
+   "es": "El barrio está hablando",
+   "en": "The neighborhood is talking",
+   "max_len": 50,
+   "locked": false,
+   "sha256": "539dfe0fd7fca10ce4518491ed7ed5b2387b82baae9ab36ade110b6b0d4ddcee"
+  },
+  {
+   "id": "APP-HOME.barrioUnete",
+   "screen": "APP-HOME",
+   "es": "Únete a tus vecinos",
+   "en": "Join your neighbors",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "cbb00f54a51cc9edb4e119fdff2d008d731abf4a90a0174c56169173a3a8463e"
+  },
+  {
+   "id": "APP-HOME.barrioVacio",
+   "screen": "APP-HOME",
+   "es": "Todavía no hay preguntas esta semana. Haz la primera.",
+   "en": "No questions yet this week. Ask the first one.",
+   "max_len": 80,
+   "locked": false,
+   "sha256": "d1ecd79fb8651291aff75ce806a89e09ef2494164983a1f041ca2438a9b94f43"
+  },
+  {
+   "id": "APP-HOME.barrioVer",
+   "screen": "APP-HOME",
+   "es": "Ver la conversación",
+   "en": "See the conversation",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "3191954ab794b96f6d0810345e765166bed961f0a8e86ad88107ba5ff734aaa7"
+  },
+  {
+   "id": "APP-HOME.barrioVerNegocio",
+   "screen": "APP-HOME",
+   "es": "Ver",
+   "en": "See",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "26dcf167ff686fde6069ca906b94c6bd3269b05cbda785d6d5f8778b926c68ab"
+  },
+  {
+   "id": "APP-HOME.barrioVivo",
+   "screen": "APP-HOME",
+   "es": "EN VIVO",
+   "en": "LIVE",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "2cb2df42aa27a63b43ca4591713208e6b68c31f3a27fd138de4003f831358927"
+  },
+  {
+   "id": "APP-HOME.barrioVoto1",
+   "screen": "APP-HOME",
+   "es": "1 voto",
+   "en": "1 vote",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "5da42ca56cc3d20aa400e88f55f3e3cafbb0779591e56612db4b9a7b3cbdda73"
+  },
+  {
+   "id": "APP-HOME.barrioVotos",
+   "screen": "APP-HOME",
+   "es": "{n} votos",
+   "en": "{n} votes",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "526929a282e92cd7fbb416c3fcb7d93f1149c067375f7a48d626e79c548aac1c"
+  },
+  {
    "id": "APP-HOME.comunidad",
    "screen": "APP-HOME",
    "es": "Comunidad",
@@ -102,6 +444,33 @@
    "sha256": "aae0b1706646081decda5b8dab0971a0862ea22fceabb7ee35e636856c1d3a4d"
   },
   {
+   "id": "APP-HOME.hoySemana",
+   "screen": "APP-HOME",
+   "es": "Esta semana en el barrio",
+   "en": "This week in the neighborhood",
+   "max_len": 50,
+   "locked": false,
+   "sha256": "a99d0a8ba2c74679ce6ab648a99bc0883539fdcd034358ac0cd5b38dbc079968"
+  },
+  {
+   "id": "APP-HOME.hoyVacio",
+   "screen": "APP-HOME",
+   "es": "Todavía no hay avisos de los negocios esta semana.",
+   "en": "No notices from businesses yet this week.",
+   "max_len": 80,
+   "locked": false,
+   "sha256": "c08ba68118ec2df01c99ef4698507aecd266f12b0a7183aeabc9d6e2e95aebbe"
+  },
+  {
+   "id": "APP-HOME.hoyVacioK",
+   "screen": "APP-HOME",
+   "es": "NOVEDADES",
+   "en": "UPDATES",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "d3cb5f496e6bab40bf42c576dd17204b2ed996d10da9fdf41340b784e78da67d"
+  },
+  {
    "id": "APP-HOME.irComunidad",
    "screen": "APP-HOME",
    "es": "Ir a la comunidad",
@@ -127,6 +496,159 @@
    "max_len": 40,
    "locked": false,
    "sha256": "f2cc8efa152a09c21367a78febc334bdd04a7dc3d3328cf3847bbaa5f6c81867"
+  },
+  {
+   "id": "APP-HOME.semanaAnterior",
+   "screen": "APP-HOME",
+   "es": "Anterior",
+   "en": "Previous",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "efeed51888d97d5974cf5fb1f22a7a24e832488193147ddcfb50f6151a268bf1"
+  },
+  {
+   "id": "APP-HOME.semanaCerrar",
+   "screen": "APP-HOME",
+   "es": "Cerrar",
+   "en": "Close",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "073648aee31dbdca97a74605e3f673119fad92decfa1e8ce7689f6814239c4c0"
+  },
+  {
+   "id": "APP-HOME.semanaCompartir",
+   "screen": "APP-HOME",
+   "es": "Compartir",
+   "en": "Share",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "570e6e00ccd9f4cfaf1f7cb9148227528c9da5da1d3ef1ad20a6ae1842e05201"
+  },
+  {
+   "id": "APP-HOME.semanaCopiado",
+   "screen": "APP-HOME",
+   "es": "Enlace copiado para compartir.",
+   "en": "Link copied to share.",
+   "max_len": 50,
+   "locked": false,
+   "sha256": "da6c477feb9f1b9454cad1e7fbf65a2b071dde235d7e09292380cf7943e827c6"
+  },
+  {
+   "id": "APP-HOME.semanaEsp",
+   "screen": "APP-HOME",
+   "es": "ESPECIALES",
+   "en": "SPECIALS",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "e9a429ab10eccd31c779e29fd997099c1f6a460c7f68b880fc639ebf0feb6102"
+  },
+  {
+   "id": "APP-HOME.semanaGuardar",
+   "screen": "APP-HOME",
+   "es": "Guardar",
+   "en": "Save",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "38e927bff3a7df958fbe92a1c0b4c38334960732750701bd1c8c12ad9035f653"
+  },
+  {
+   "id": "APP-HOME.semanaHasta",
+   "screen": "APP-HOME",
+   "es": "HASTA LAS {h}",
+   "en": "UNTIL {h}",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "4d99fd086d763904df8e601452a34c98d92a4b2d19ac550fc5e69af49000998b"
+  },
+  {
+   "id": "APP-HOME.semanaLlama",
+   "screen": "APP-HOME",
+   "es": "Llama a {n} para reservar",
+   "en": "Call {n} to reserve",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "2d17de0e45180f1c97ff650acdd0796297eb721d82395191b31f9f8d65a55425"
+  },
+  {
+   "id": "APP-HOME.semanaMi",
+   "screen": "APP-HOME",
+   "es": "{n} MI",
+   "en": "{n} MI",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "f537d1c1810c3baa668b2dca0be527953a9ab86b27e95f1f142da3bf7eb2380d"
+  },
+  {
+   "id": "APP-HOME.semanaNoche",
+   "screen": "APP-HOME",
+   "es": "ESTA NOCHE",
+   "en": "TONIGHT",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "875e0d1c8baa9f2cf9717b83831892a6941c2651db98c8f209df27dcfba4ae1b"
+  },
+  {
+   "id": "APP-HOME.semanaQuedan",
+   "screen": "APP-HOME",
+   "es": "QUEDAN {t}",
+   "en": "{t} LEFT",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "818a81d3a26d47555c9d93360828044c6fe755cf65bf1a67103ca582fe9f0ab2"
+  },
+  {
+   "id": "APP-HOME.semanaQuitar",
+   "screen": "APP-HOME",
+   "es": "Quitar de guardados",
+   "en": "Remove from saved",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "7c11ee01c7fc26dc402210e675817c2d93318c4072d44f5f3323ca5078358a40"
+  },
+  {
+   "id": "APP-HOME.semanaReservar",
+   "screen": "APP-HOME",
+   "es": "Reservar",
+   "en": "Reserve",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "5a976bff7c53a3884bb9cdee4c88937fbf739af60ee08e0fd530c4facdce21fc"
+  },
+  {
+   "id": "APP-HOME.semanaResto",
+   "screen": "APP-HOME",
+   "es": "EL RESTO DE LA SEMANA",
+   "en": "THE REST OF THE WEEK",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "762e68fbe95c5f13ee3010a6464b0134cdbaeb633f3c8579973d485cc9a6e011"
+  },
+  {
+   "id": "APP-HOME.semanaSiguiente",
+   "screen": "APP-HOME",
+   "es": "Siguiente",
+   "en": "Next",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "c1ef7d6cbee558fa8339b22aac72d16ca284ccdf1ab4928cd8cc5cf5f38d4874"
+  },
+  {
+   "id": "APP-HOME.semanaTermino",
+   "screen": "APP-HOME",
+   "es": "TERMINÓ",
+   "en": "ENDED",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "890d83a3556e896b86281b05fc456a8a5a3e324e584fc0734fcac7ac06a2ebc4"
+  },
+  {
+   "id": "APP-HOME.semanaVerEvento",
+   "screen": "APP-HOME",
+   "es": "Ver el evento",
+   "en": "See the event",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "62d5cccf325963d1ee86df9fe2872e06058628345c2157764f2f19885b80ffd8"
   },
   {
    "id": "APP-LANDING-PRE.abre",

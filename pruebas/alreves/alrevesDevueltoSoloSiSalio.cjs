@@ -58,7 +58,7 @@ const casos = [
   // La que va en camino se da por hecha.
   ['en camino como hecha', 'apps/web/lib/cobros.ts', 'if (f?.st === "pending") return { e: "en_camino"', 'if (f?.st === "pending") return { e: "hecha"'],
   // La que ni siquiera se anotó no alerta a nadie.
-  ['sin anotar y sin alerta', 'apps/web/lib/cobros.ts', '  if (!f) {\n    const p = (await db()', '  if (false) {\n    const p = (await db()'],
+  ['sin anotar y sin alerta', 'apps/web/lib/cobros.ts', '  if (!f) {\n    const p = (await qAcceso', '  if (false) {\n    const p = (await qAcceso'],
   // El texto «Te devolvimos» para la que va en camino.
   ['en camino dice te devolvimos', 'apps/web/lib/devolucion-cancelar.ts', 'if (d.e === "en_camino") return { es: `La devolución de ${usd(d.monto)} a tu tarjeta va en camino', 'if (d.e === "en_camino") return { es: `Te devolvimos ${usd(d.monto)} a tu tarjeta'],
   // La plantilla de la salida vuelve a «Te devolvemos todo».

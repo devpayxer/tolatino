@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { tx } from "@/lib/db";
+import { ponerAcceso } from "@/lib/acceso-db";
 import { pasarela } from "@/lib/pagos/pasarela";
 import { accesoPanel } from "@/lib/panel";
 import { yo } from "@/lib/cuenta";
@@ -31,6 +32,7 @@ export async function GET(req: NextRequest) {
   if (!a) return new NextResponse("Sin acceso", { status: 403 });
   // 9n · La cuenta habilitada y su auditoría, en la misma transacción (guardián auditoriaEnLaTransaccion).
   const u = await tx(async (c) => {
+    await ponerAcceso(c, { negocio: a.negocio.id });
     const u = await c.query(`update stripe_accounts set status = 'enabled', charges_enabled = true, payouts_enabled = true, requirements = '[]'::jsonb, bank_last4 = '6789', updated_at = now()
                              where business_id = $1 and stripe_account_id = $2 and simulated and not charges_enabled returning business_id`, [a.negocio.id, cuenta]);
     if (u.rowCount) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, 'cobros.activos', 'business', $2, $3, '{"modo":"simulador"}'::jsonb)`, [a.yo.id, a.negocio.id, a.negocio.city_id]);

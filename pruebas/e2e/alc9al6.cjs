@@ -21,6 +21,7 @@
 //   8. planCierre (Drive, 9al-12): devuelveLineas devuelve el alcohol al cliente con cargo a la parte del negocio, antes del recobro.
 // Precondiciones propias (corre dos veces seguidas): su negocio, su gente y sus pedidos (sufijo al azar). No está en el reparto del CI (lo registra 9al-9).
 const ENT = require('../lib/entorno.cjs');
+const { declarar } = require('../lib/acceso-firmado.cjs'); // Seguridad · S-03: quién pide, firmado como lo firma la app
 const { cargar } = require('../lib/ts-servidor.cjs');
 const crypto = require('crypto');
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
@@ -42,42 +43,44 @@ const q = async (s, v = []) => (await db.query(s, v)).rows;
 const q1 = async (s, v = []) => (await q(s, v))[0];
 const err = async (s, v = []) => { try { await db.query(s, v); return null; } catch (e) { return String(e.message); } };
 const enApp = async (f) => { const c = await dbApp.connect(); try { await c.query('begin'); const r = await f(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback').catch(() => {}); throw e; } finally { c.release(); } };
-const errApp = async (acc, s, v = []) => { try { await enApp(async (c) => { await c.query(`select set_config('tolatino.acceso', $1, true)`, [acc]); await c.query(s, v); }); return null; } catch (e) { return String(e.message); } };
+const errApp = async (acc, s, v = []) => { try { await enApp(async (c) => { await declarar(c, acc); await c.query(s, v); }); return null; } catch (e) { return String(e.message); } };
 // Pasa el tiempo (como el dueño, sin disparadores: la revisión y la constancia son de solo inserción / solo cambian de estado).
 const atrasar = async (s, v = []) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(s, v); await c.query('commit'); } finally { c.release(); } };
 
+// Seguridad · S-02 (0471) · Lo que corre como la app declara quién pide DE VERDAD (lib/acceso-db.ts firmado), también los cobros: el doble de
+// ts-servidor no declara y, con RLS en los cobros, la app no los vería.
+const AC = cargar('apps/web/lib/acceso-db.ts', { './db': DA });
 class ErrorStripe extends Error {}
 const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': DA, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
   '../tiendas/revision': { pagoBloqueado: async () => null } }).pasarela;
 const avisados = [];
 const avisos = { avisar: async (_u, t, v) => { avisados.push({ t, v }); return true; }, avisarMuchos: async () => undefined, avisarNegocio: async (_b, t, v) => { avisados.push({ t, v }); return true; },
   avisarPedido: async () => undefined, avisarEntregado: async () => undefined };
-const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': DA, './avisos': avisos, './admin': { auditar: async () => undefined } });
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': DA, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './avisos': avisos, './admin': { auditar: async () => undefined } });
+const cobros = cargar('apps/web/lib/cobros.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {} });
-const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': DA, './cobros': cobros, './dinero-alertas': alertas, './pagos/pasarela': { pasarela: P }, './admin': { auditar: async () => undefined } });
+const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './cobros': cobros, './dinero-alertas': alertas, './pagos/pasarela': { pasarela: P }, './admin': { auditar: async () => undefined } });
 const K = cargar('apps/web/lib/drive-dinero-calculo.ts');
-const MG = cargar('apps/web/lib/margenes.ts', { './db': DA, './admin': { auditar: async () => undefined }, './pagos/pasarela': { pasarela: P } });
-const MER = cargar('apps/web/lib/mercado.ts', { './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': DA, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': {}, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': DA, './menu': { AGOTADO_SQL: 'false' },
+const MG = cargar('apps/web/lib/margenes.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './admin': { auditar: async () => undefined }, './pagos/pasarela': { pasarela: P } });
+const MER = cargar('apps/web/lib/mercado.ts', { './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': {}, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './menu': { AGOTADO_SQL: 'false' },
   './pagos/pasarela': { pasarela: P }, './pagos/verificacion': { bancoPide: () => null, pideVerificar: () => null }, './pedir': {}, './avisos': avisos, './dinero-alertas': alertas, './margenes': MG,
   './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': {} });
 const RC = cargar('apps/web/lib/reparto-comun.ts');
-const AC = cargar('apps/web/lib/acceso-db.ts', { './db': DA });
 const ED = cargar('apps/web/lib/alcohol-edad.ts', { './acceso-db': AC });
 const ID = cargar('apps/web/lib/alcohol-id.ts', { './acceso-db': AC, './alcohol-edad': ED });
 // repartidor ↔ alcohol-entrega se llaman el uno al otro: entran por su nombre. «caer»: el proceso cae después de cerrar la vuelta (una vez).
 let AE = null, RP = null, caer = false;
 const aeNom = { __esModule: true, motivoEntrega: (...a) => AE.motivoEntrega(...a), volverConAlcohol: (...a) => AE.volverConAlcohol(...a) };
 const config = { valor: async (k) => ({ entrega_codigo_intentos: 5, oferta_seg: 60, rep_mensajes_max: 20 })[k] ?? 30, valores: async () => ({}), cfgSql: (k) => `cfg_int('${k}')` };
-RP = cargar('apps/web/lib/repartidor.ts', { './db': DA, './avisos': avisos, './cobros': cobros, './config': config, './correo/recibos': { reciboPedido: async () => undefined },
+RP = cargar('apps/web/lib/repartidor.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './avisos': avisos, './cobros': cobros, './config': config, './correo/recibos': { reciboPedido: async () => undefined },
   './drive-despacho': { driveVivo: async () => false }, './mercado': MER, './repartidor-admin': { incidenciaACola: async () => undefined }, './reparto-comun': RC, './ruta': { empezar: async () => null },
   './alcohol-entrega': aeNom });
 const rpNom = { __esModule: true, liquidarVueltaMercado: async (id) => { if (caer) { caer = false; throw new Error('el proceso cayó'); } return RP.liquidarVueltaMercado(id); } };
-AE = cargar('apps/web/lib/alcohol-entrega.ts', { './acceso-db': AC, './alcohol-id': ID, './db': DA, './reparto-comun': RC, './avisos': avisos, './cobros': cobros, './repartidor': rpNom,
-  './cupon-seguidores': cargar('apps/web/lib/cupon-seguidores.ts', { './db': DA }), './dinero-alertas': alertas });
-const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './config': config, './db': DA, './reparto-comun': RC, './admin': { auditar: async () => undefined }, './ruta': { empezar: async () => null }, './ruta-servidor': {},
+AE = cargar('apps/web/lib/alcohol-entrega.ts', { './alcohol-id': ID, './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './reparto-comun': RC, './avisos': avisos, './cobros': cobros, './repartidor': rpNom,
+  './cupon-seguidores': cargar('apps/web/lib/cupon-seguidores.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC }), './dinero-alertas': alertas });
+const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './config': config, './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './reparto-comun': RC, './admin': { auditar: async () => undefined }, './ruta': { empezar: async () => null }, './ruta-servidor': {},
   './drive-despacho': { driveVivo: async () => false } });
-const PE = cargar('apps/web/lib/pedidos.ts', { './cobros': cobros, './db': DA, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './pedir': { hora: () => '' }, './avisos': avisos,
+const PE = cargar('apps/web/lib/pedidos.ts', { './cobros': cobros, './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './pedir': { hora: () => '' }, './avisos': avisos,
   './correo/recibos': { reciboPedido: async () => undefined }, './drive-panel': {}, './repartidor-ofertas': OF, './resena-pedir': {}, './alcohol-entrega': aeNom });
 
 const PM = 'pm_sim_visa_4242';
@@ -126,14 +129,14 @@ async function main() {
   const TOTAL = POLLO + SIX + TAXC + ENV + SVC + TIP;
   const comida = async (o = {}) => {
     const num = num12();
-    const ret = await cobros.retenerPedido({ negocio: B, cuenta: acct, clave: crypto.randomUUID(), total: TOTAL, subtotal: POLLO + SIX, pm: PM, userId: ana, numero: num, regla, cargos: SVC, alcohol: true }, db);
+    const ret = await D.tx((c) => cobros.retenerPedido({ negocio: B, cuenta: acct, clave: crypto.randomUUID(), total: TOTAL, subtotal: POLLO + SIX, pm: PM, userId: ana, numero: num, regla, cargos: SVC, alcohol: true }, c)); // S-02 (0471): dentro de una transacción (la de la dueña), como en la app
     if (!ret.ok) throw new Error('retener: ' + ret.codigo);
     const op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, pay_mode, client_key, is_test, alcohol, driver_id, subtotal_cents, tax_cents, total_cents,
          delivery_cents, tip_cents, discount_cents, service_fee_cents, small_order_fee_cents, margin_rule_id, details, confirmed_at)
        values ($1, 'order', $2, $3, $4::uuid, 'confirmed', 'on_the_way', 'delivery', 'app', $5::uuid, true, true, $6::bigint, $7, $8, $9, $10, $11, 0, $12, 0, $13::bigint, $14::jsonb, now()) returning id::text`,
       [num, CIU, B, ana, crypto.randomUUID(), o.driver ?? dDario, POLLO + SIX, TAXC, TOTAL, ENV, TIP, SVC, regla, detalles()])).id;
     await lineas(op);
-    await cobros.registrarRetencion(db, { opId: op, userId: ana, negocio: B, city: CIU, total: TOTAL, comision: ret.comision, servicio: ret.servicio, r: ret, pm: PM });
+    await D.tx((c) => cobros.registrarRetencion(c, { opId: op, userId: ana, negocio: B, city: CIU, total: TOTAL, comision: ret.comision, servicio: ret.servicio, r: ret, pm: PM }));
     if (!(await cobros.cobrarOperacion(op))?.ok) throw new Error('cobrar');
     return { op, num };
   };
@@ -141,14 +144,14 @@ async function main() {
   const EST = POLLO + SIX + TAXC + ENV + SVC;
   const mercado = async (det = 'camino') => {
     const num = `M-${crypto.randomInt(1e8, 2e9)}`;
-    const ret = await cobros.retenerPedido({ negocio: B, cuenta: acct, clave: crypto.randomUUID(), total: EST, subtotal: POLLO + SIX, pm: PM, userId: ana, numero: num, tipo: 'merc', regla, cargos: SVC, alcohol: true }, db);
+    const ret = await D.tx((c) => cobros.retenerPedido({ negocio: B, cuenta: acct, clave: crypto.randomUUID(), total: EST, subtotal: POLLO + SIX, pm: PM, userId: ana, numero: num, tipo: 'merc', regla, cargos: SVC, alcohol: true }, c)); // S-02 (0471): dentro de una transacción (la de la dueña), como en la app
     if (!ret.ok) throw new Error('retener mercado: ' + ret.codigo);
     const op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, stage, mode, pay_mode, client_key, is_test, alcohol, driver_id, subtotal_cents, tax_cents, total_cents,
          delivery_cents, tip_cents, discount_cents, service_fee_cents, small_order_fee_cents, margin_rule_id, details, confirmed_at)
        values ($1, 'market_order', $2, $3, $4::uuid, 'confirmed', $14, 'on_the_way', 'delivery', 'app', $5::uuid, true, true, $6::bigint, $7, $8, $9, $10, 0, 0, $11, 0, $12::bigint, $13::jsonb, now()) returning id::text`,
       [num, CIU, B, ana, crypto.randomUUID(), dDario, POLLO + SIX, TAXC, EST, ENV, SVC, regla, JSON.stringify({ ...JSON.parse(detalles()), sub: 'call', est_cents: EST, hold_est_cents: EST, weighed_at: new Date().toISOString() }), det])).id;
     await lineas(op);
-    await cobros.registrarRetencion(db, { opId: op, userId: ana, negocio: B, city: CIU, total: EST, comision: ret.comision, servicio: ret.servicio, r: ret, pm: PM });
+    await D.tx((c) => cobros.registrarRetencion(c, { opId: op, userId: ana, negocio: B, city: CIU, total: EST, comision: ret.comision, servicio: ret.servicio, r: ret, pm: PM }));
     return { op, num };
   };
   const pagos = async (op) => q1(`select coalesce(sum(amount_cents) filter (where status in ('captured', 'partially_refunded', 'refunded')), 0)::int as cobrado, coalesce(sum(refunded_cents), 0)::int as devuelto,
