@@ -224,11 +224,15 @@ fi
 #     terminar se enciende el servidor de teselas. El despliegue de la app nunca espera por el mapa.
 MAPA=/var/lib/tolatino/mapa
 COMPOSE_MAPA=(docker compose --env-file "$ENV_FILE" -f "$REPO/infra/pruebas/docker-compose.yml" --profile mapa)
+# 16 dic · El estilo propio (infra/mapa/estilo) lo lee tileserver-gl al arrancar: su huella va al servicio (MAPA_ESTILO_HUELLA, del compose) y, si
+#     el estilo cambia, `up -d` recrea el contenedor. Sin huella (carpeta ilegible) el mapa sigue con lo de antes.
+MAPA_ESTILO_HUELLA="$(cat "$REPO"/infra/mapa/estilo/*.json 2>/dev/null | sha256sum | cut -c1-16)" || MAPA_ESTILO_HUELLA=""
+export MAPA_ESTILO_HUELLA
 if [ -f "$MAPA/pennsylvania.mbtiles" ]; then
   "${COMPOSE_MAPA[@]}" up -d mapa || log "teselas: el servidor del mapa no arrancó (la app sigue; el mapa sale sin teselas)"
 elif ! systemctl is-active --quiet tolatino-mapa; then
   log "teselas: no existen todavía, se generan aparte"
-  systemd-run --unit tolatino-mapa --collect bash -c "bash '$REPO/infra/mapa/generar.sh' '$MAPA' && ${COMPOSE_MAPA[*]} up -d mapa" || true
+  systemd-run --unit tolatino-mapa --collect bash -c "bash '$REPO/infra/mapa/generar.sh' '$MAPA' && MAPA_ESTILO_HUELLA=$MAPA_ESTILO_HUELLA ${COMPOSE_MAPA[*]} up -d mapa" || true
 fi
 
 # 3f) Moderación de imágenes propia (5d): se construye y se enciende aparte (perfil «moderacion»). Si falla, la app sigue

@@ -5,7 +5,7 @@
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type PointerEvent as PE } from "react";
-import { proyectar, TESELAS, vista, type LL } from "@/lib/mapa-geo";
+import { proyectar, TESELA_DENSIDAD, TESELAS, vista, type LL } from "@/lib/mapa-geo";
 import type { FiltroMapa, Pin } from "@/lib/mapa";
 import { contarToque } from "@/lib/contar-toque";
 
@@ -60,7 +60,7 @@ export function Mapa({ v }: { v: VistaMapa }) {
   const tiles: { src: string; left: number; top: number }[] = [];
   for (let x = Math.floor((cw[0] - hw) / 256); x <= Math.floor((cw[0] + hw) / 256); x++)
     for (let y = Math.floor((cw[1] - hh) / 256); y <= Math.floor((cw[1] + hh) / 256); y++)
-      tiles.push({ src: `${TESELAS}/${z}/${x}/${y}.png`, left: Math.round(x * 256 - cw[0]), top: Math.round(y * 256 - cw[1]) });
+      tiles.push({ src: `${TESELAS}/${z}/${x}/${y}${TESELA_DENSIDAD}.png`, left: Math.round(x * 256 - cw[0]), top: Math.round(y * 256 - cw[1]) });
   const scr = (ll: LL) => { const p = proyectar(ll, z); return [(p[0] - cw[0]) * sc, (p[1] - cw[1]) * sc] as const; };
   const rc = scr(ctr), mpp = (156543.03392 * Math.cos((ctr[0] * Math.PI) / 180)) / Math.pow(2, zf), rd = Math.round(((rad * 1609.34) / mpp) * 2);
 

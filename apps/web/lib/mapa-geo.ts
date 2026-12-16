@@ -2,7 +2,10 @@
    cuadrícula de teselas a pintar. Pura: la usan el servidor y la pantalla. Las teselas son las nuestras
    (OpenStreetMap de Pensilvania servido por tileserver-gl en /teselas, infra/mapa). */
 export type LL = [number, number]; // [lat, lng]
-export const TESELAS = "/teselas/styles/basic-preview";
+/* 16 dic · Estilo propio «tolatino» (infra/mapa/estilo/tolatino.json: tierra cálida, agua azul, calles blancas con borde, avenidas en ámbar). Las
+   teselas se piden a doble densidad (@2x: 512 px pintadas en 256 px de CSS) para que se vean nítidas en el teléfono, como Google o Apple Maps. */
+export const TESELAS = "/teselas/styles/tolatino";
+export const TESELA_DENSIDAD = "@2x";
 
 /* Zoom y escala exactos para que un radio de `rad` millas mida `px` píxeles en pantalla. */
 export function vista(ll: LL, rad: number, px: number) {
@@ -22,7 +25,7 @@ export function teselas(ll: LL, z: number, w: number, h: number, sc: number, bas
   const [cx, cy] = proyectar(ll, z), hw = w / 2 / sc + 256, hh = h / 2 / sc + 256;
   const x0 = Math.floor((cx - hw) / 256), x1 = Math.floor((cx + hw) / 256), y0 = Math.floor((cy - hh) / 256), y1 = Math.floor((cy + hh) / 256);
   const out: { key: string; src: string; left: number; top: number }[] = [];
-  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.push({ key: `${z}/${x}/${y}`, src: `${base}/${z}/${x}/${y}.png`, left: x * 256 - cx, top: y * 256 - cy });
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.push({ key: `${z}/${x}/${y}`, src: `${base}/${z}/${x}/${y}${TESELA_DENSIDAD}.png`, left: x * 256 - cx, top: y * 256 - cy });
   return out;
 }
 
