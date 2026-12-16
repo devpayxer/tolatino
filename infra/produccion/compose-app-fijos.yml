@@ -81,14 +81,9 @@ services:
     image: maptiler/tileserver-gl:v5.6.0
     profiles: ["mapa"]
     restart: unless-stopped
-    # 16 dic · Estilo propio «tolatino» (infra/mapa/estilo: config.json + tolatino.json; sigue sirviendo basic-preview). Con --file solo salía el
-    # estilo de fábrica, muy pálido. MAPA_ESTILO_HUELLA la pone deploy.sh (huella de infra/mapa/estilo): si el estilo cambia, el contenedor se recrea.
-    command: ["-c", "/estilo/config.json", "--public_url", "/teselas/"]
-    environment:
-      MAPA_ESTILO_HUELLA: ${MAPA_ESTILO_HUELLA:-}
+    command: ["--file", "/data/pennsylvania.mbtiles", "--public_url", "/teselas/"]
     volumes:
       - /var/lib/tolatino/mapa:/data:ro
-      - ../mapa/estilo:/estilo:ro
     ports:
       - "127.0.0.1:8080:8080"
 

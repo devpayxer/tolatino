@@ -7572,6 +7572,3 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   corrida 49750138123 (`aprobar=si`, del registro en base64), vistas una a una: en el teléfono, 3 caras y «EN VIVO» arriba y el conteo debajo; en el
   escritorio, una fila (5 caras desde 1400 px). En el sandbox el bloque salía con una sola pregunta (la semilla tiene 40 días): ahora se completa con
   las más destacadas de antes, las columnas siguen a cuántas hay y las caras son de la semana.
-- **16 dic · Inicio pulido (fundador: espacio bajo las pestañas, iconos en los títulos, «Abierto ahora» opción A, más aire):** capturas del Inicio
-  renovadas en los 9 dispositivos desde la corrida 49824460628 (`aprobar=si`, del registro en base64), vistas: iconos W en los títulos, 40 px bajo
-  las pestañas, secciones a 36/48 px. Lo demás siguió dentro de la tolerancia.

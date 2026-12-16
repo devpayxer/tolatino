@@ -216,12 +216,9 @@ paso_app() {
   if ! systemctl is-active --quiet tolatino-traductor; then
     systemd-run --unit tolatino-traductor --collect bash -c "${F[*]} --profile traductor run --rm traductor-modelos && ${F[*]} --profile traductor up -d traductor" || true
   fi
-  # 16 dic · La huella del estilo propio del mapa (infra/mapa/estilo), como en el sandbox: si el estilo cambia, el contenedor se recrea.
-  MAPA_ESTILO_HUELLA="$(cat "$REPO"/infra/mapa/estilo/*.json 2>/dev/null | sha256sum | cut -c1-16)" || MAPA_ESTILO_HUELLA=""
-  export MAPA_ESTILO_HUELLA
   if [ -f /var/lib/tolatino/mapa/pennsylvania.mbtiles ]; then "${F[@]}" --profile mapa up -d mapa
   elif ! systemctl is-active --quiet tolatino-mapa; then
-    systemd-run --unit tolatino-mapa --collect bash -c "bash '$REPO/infra/mapa/generar.sh' /var/lib/tolatino/mapa && MAPA_ESTILO_HUELLA=$MAPA_ESTILO_HUELLA ${F[*]} --profile mapa up -d mapa" || true
+    systemd-run --unit tolatino-mapa --collect bash -c "bash '$REPO/infra/mapa/generar.sh' /var/lib/tolatino/mapa && ${F[*]} --profile mapa up -d mapa" || true
   fi
 
   # El azul/verde: migraciones (por la red privada; terminan antes de arrancar el color nuevo) → color nuevo → puerta de salud → nginx → 10 minutos
