@@ -26,8 +26,15 @@ const corta = (s: string, n: number) => { const t = s.replace(/\s+/g, " ").trim(
 const HOY = `(date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York')`;
 /* Vecinos activos y respuestas de hoy (y, si hoy dan 0, de los últimos 7 días): agregados por ciudad, 60 s en memoria (no cambian por quien mira). */
 const DESDE_SEM = `(now() - interval '7 days')`;
-const VECINOS_HOY = `select count(*)::int as n from users u where u.home_city_id = $1 and u.phone_verified_at is not null and u.last_seen_at >= ${HOY} and ${ACTIVO("u")}`;
-const VECINOS_SEM = `select count(*)::int as n from users u where u.home_city_id = $1 and u.phone_verified_at is not null and u.last_seen_at >= ${DESDE_SEM} and ${ACTIVO("u")}`;
+/* 16 dic · Vecino activo = el que entró a la app en ese plazo o el que preguntó o respondió en la ciudad (antes solo contaba la entrada: con
+   preguntas y respuestas de hoy salía «0 vecinos» si nadie tenía la marca de la última entrada). Solo cuentas activas, cada una una vez. */
+const VECINOS = (desde: string) => `select count(*)::int as n from (
+    select u.id from users u where u.home_city_id = $1 and u.phone_verified_at is not null and u.last_seen_at >= ${desde}
+    union select p.author_user_id from com_posts p where p.city_id = $1 and p.status = 'visible' and p.author_kind = 'user' and p.publish_at >= ${desde} and p.publish_at <= now()
+    union select c.author_user_id from com_comments c where c.city_id = $1 and c.status = 'visible' and c.created_at >= ${desde}
+  ) z join users u on u.id = z.id and ${ACTIVO("u")}`;
+const VECINOS_HOY = VECINOS(HOY);
+const VECINOS_SEM = VECINOS(DESDE_SEM);
 const RESP_HOY = `select count(*)::int as n from com_comments c where c.city_id = $1 and c.status = 'visible' and c.created_at >= ${HOY}`;
 const RESP_SEM = `select count(*)::int as n from com_comments c where c.city_id = $1 and c.status = 'visible' and c.created_at >= ${DESDE_SEM}`;
 type Ag = { at: number; n: number; nSem: boolean; r: number; rSem: boolean };
