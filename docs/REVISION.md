@@ -7565,3 +7565,6 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   iconos W). Del escritorio, la corrida 49715968540 (`aprobar=si`); del teléfono y el iPad, la 49713244149 (el teléfono no cambió entre las dos),
   sacadas del registro en base64 (la red de la sesión no baja artefactos) y vistas una a una. Lo demás siguió dentro de la tolerancia y no se
   tocó. En teléfonos de 320–375 el conteo «15 vecinos hoy» se parte en tres líneas junto a las 5 caras: ajuste propuesto al fundador.
+- **16 dic · «El barrio está hablando» se tapa en la captura del Inicio, como ya se tapaban «Hoy en el barrio» y «Esta semana»:** sus cifras y su orden
+  cambian con la hora de Hazleton («N vecinos hoy» o «esta semana», «hace 2 h», las de hoy primero). Con la captura aprobada a las 11:30 PM y la
+  comparada a las 2 AM salía 0,5–0,9 % distinto en los escritorios (CI 49736906077). Lo que dice y hace lo comprueban com5e y cms9f.
