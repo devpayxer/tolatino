@@ -63,7 +63,7 @@ export function PieLegal({ en, paginas, ciudad, datos }: { en: boolean; paginas:
     tag: { label: c.activa ? E2("ACTIVA", "ACTIVE") : E2("PRONTO", "SOON"), tone: c.activa ? "on" : "off" },
   }));
   const sections = [
-    { title: E2("EXPLORAR", "EXPLORE"), links: [
+    { title: desk ? E2("EXPLORAR", "EXPLORE") : E2("Explorar", "Explore"), links: [
       l(E2("Negocios", "Businesses"), "/negocios"), l(E2("Comunidad", "Community"), "/comunidad"), l(E2("Eventos", "Events"), "/eventos"),
       l(E2("Abierto ahora", "Open now"), "/abierto"), l(E2("Esta noche", "Tonight"), "/eventos/esta-noche"),
       l(E2("Comida dominicana", "Dominican food"), `/buscar?q=${encodeURIComponent(E2("comida dominicana", "dominican food"))}`),
@@ -71,29 +71,30 @@ export function PieLegal({ en, paginas, ciudad, datos }: { en: boolean; paginas:
       l(E2("Colmados y bodegas", "Colmados & bodegas"), `/buscar?q=${encodeURIComponent(E2("bodega", "bodega"))}`),
       l(E2("Iglesias", "Churches"), `/buscar?q=${encodeURIComponent(E2("iglesia", "church"))}`),
     ] },
-    { title: E2("PARA NEGOCIOS", "FOR BUSINESSES"), links: [
+    { title: desk ? E2("PARA NEGOCIOS", "FOR BUSINESSES") : E2("Para negocios", "For businesses"), links: [
       l(E2("Publica tu negocio gratis", "List your business for free"), "/publica"), l(E2("Entrar al panel", "Open the dashboard"), "/panel"),
       l(E2("Publicar un evento", "Post an event"), "/eventos/publicar"),
     ] },
-    { title: E2("COMUNIDAD", "COMMUNITY"), links: [
+    { title: desk ? E2("COMUNIDAD", "COMMUNITY") : E2("Comunidad", "Community"), links: [
       l(E2("Reglas del barrio", "Neighborhood rules"), "/reglas"), l(E2("Rangos e insignias", "Ranks & badges"), "/comunidad/rango"),
       l(E2("Tabla del Barrio", "Neighborhood board"), "/comunidad/tabla"), l(E2("Cómo funcionan los votos", "How votes work"), "/votos"),
     ] },
-    { title: E2("DÓNDE ESTAMOS", "WHERE WE ARE"), links: dondeEstamos.length ? [...dondeEstamos, l(E2("Avísame en mi zona", "Notify me in my area"), "/ciudad?pedir")] : [] },
-    { title: E2("AYUDA Y CONFIANZA", "HELP & TRUST"), links: [
+    { title: desk ? E2("DÓNDE ESTAMOS", "WHERE WE ARE") : E2("Dónde estamos", "Where we are"), links: dondeEstamos.length ? [...dondeEstamos, l(E2("Avísame en mi zona", "Notify me in my area"), "/ciudad?pedir")] : [] },
+    { title: desk ? E2("AYUDA Y CONFIANZA", "HELP & TRUST") : E2("Ayuda y confianza", "Help & trust"), links: [
       l(E2("Centro de ayuda", "Help center"), "/ayuda"), l(E2("Contacto y soporte", "Contact & support"), "/soporte"),
       ...pk(["verificamos", "seguridad"]),
       l(E2("Reportar un negocio o publicación", "Report a business or post"), "/soporte/reportar"),
     ] },
   ].filter((s) => s.links.length);
-  const legal = [...pk(paginas.filter((p) => p.g === "legal").map((p) => p.k)), ...pk(["vivienda-justa"])].map((x) => ({ label: x.label.toUpperCase(), onClick: x.onClick }));
+  const legal = [...pk(paginas.filter((p) => p.g === "legal").map((p) => p.k)), ...pk(["vivienda-justa"])].map((x) => ({ label: desk ? x.label.toUpperCase() : x.label, onClick: x.onClick }));
   const n = datos?.verificados ?? 0;
   return (
     <footer data-pie-legal data-screen-label="Web · pie">
       <SiteFooter layout={desk ? "wide" : "accordion"} assetBase="/assets/" sections={sections} stores={[]} social={[]}
         phrase={E2(`Negocios, eventos y comunidad latina de ${nombre}, en un solo lugar. En español y en inglés.`, `Businesses, events and Latino community in ${nombre}, in one place. In Spanish and English.`)}
         trust={n > 0 ? E2(`${n} NEGOCIOS VERIFICADOS EN ${nombre.toUpperCase()}`, `${n} VERIFIED BUSINESSES IN ${nombre.toUpperCase()}`) : undefined}
-        quick={desk ? [] : [{ label: E2("Términos", "Terms"), onClick: () => ir(rutaLegal("terminos", en)) }, { label: E2("Privacidad", "Privacy"), onClick: () => ir(rutaLegal("privacidad", en)) }, { label: E2("Soporte", "Support"), onClick: () => ir("/soporte") }]}
+        // 16 dic · Teléfono, opción B: sin la fila «Términos · Privacidad · Soporte» de arriba (repetía la fila legal y la sección de ayuda).
+        quick={[]}
         legal={legal}
         langLabel={en ? "ENGLISH · ES" : "ESPAÑOL · EN"} onLang={() => router.replace(`${window.location.pathname}?l=${en ? "es" : "en"}`, { scroll: false })}
         cityLabel={ciudad.toUpperCase()} onCity={() => ir("/?ciudad")} />

@@ -702,6 +702,18 @@ for (const src of archivos) {
     if (t === p0 || !t.includes("justifyContent: 'center',\n      gap: 44,") || !t.includes("font: '800 14px ' + mono,") || !t.includes("borderBottom: '3px solid '") || !t.includes("}, t.art ? t.art : t.icon ?")) throw new Error("parche SiteHeader (pestañas): el origen cambió, revisar");
   }
 
+  // 16 dic · Pie en el teléfono, opción B del fundador (acordeón limpio, como Apple y Airbnb): el título de cada sección en Manrope 15 px blanco
+  // (no la etiqueta mono), al abrirla sus enlaces en dos columnas, y la fila legal en texto normal y chico (no en mono mayúscula).
+  if (rel.endsWith("layout/SiteFooter.js")) {
+    const f0 = t;
+    t = t.replace("      padding: '15px 0',\n      cursor: 'pointer'\n    }\n  }, /*#__PURE__*/React.createElement(\"span\", {\n    style: {\n      font: '700 10.5px ' + mono,\n      letterSpacing: '.18em',\n      color: 'rgba(255,255,255,.72)'",
+      "      padding: '15px 0',\n      cursor: 'pointer'\n    }\n  }, /*#__PURE__*/React.createElement(\"span\", {\n    style: {\n      font: '700 15px Manrope,sans-serif',\n      letterSpacing: '-.01em',\n      color: 'var(--tl-white)'");
+    t = t.replace("      padding: '0 0 16px',\n      display: 'flex',\n      flexDirection: 'column',\n      gap: 12\n", "      padding: '0 0 12px',\n      display: 'grid',\n      gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)',\n      gap: '0 14px'\n");
+    t = t.replace("      gap: '8px 18px',\n      alignItems: 'center',\n      font: '600 10.5px ' + mono,\n      letterSpacing: '.06em'\n", "      gap: acc ? '0 16px' : '8px 18px',\n      alignItems: 'center',\n      font: acc ? '500 12.5px Manrope,sans-serif' : '600 10.5px ' + mono,\n      letterSpacing: acc ? 'normal' : '.06em'\n");
+    if (t === f0 || !t.includes("font: '700 15px Manrope,sans-serif'") || !t.includes("gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)'") || !t.includes("font: acc ? '500 12.5px Manrope,sans-serif'"))
+      throw new Error("parche SiteFooter (pie en el teléfono): el origen cambió, revisar");
+  }
+
   // PostCard (VoteBar): votar, comentar, guardar y compartir eran <span> con onClick: sin rol ni teclado. Aquí se vuelven
   // botones accesibles (role, tabIndex, Enter/Espacio) con su nombre en el idioma de la pantalla (`labels`, ES por defecto).
   if (rel.endsWith("community/PostCard.js")) {
