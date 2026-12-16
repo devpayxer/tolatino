@@ -635,6 +635,14 @@ for (const src of archivos) {
     const antes = t;
     t = t.replace('"\\xA9 Esri \\xB7 OpenStreetMap"', '"\\xA9 OpenMapTiles \\xB7 \\xA9 OpenStreetMap"');
     if (t === antes) throw new Error("parche RadiusMap: el origen cambió, revisar");
+    // 16 dic · La tarjeta «Cerca de ti» del Inicio (opción A del fundador) necesita el mapa más alto y sus pines encima: `mapHeight` cambia el
+    // alto del recuadro (sin él, 220/200 como siempre) y `overlay` se dibuja dentro del recuadro, sobre las teselas (pines, grupos con número).
+    const r0 = t;
+    t = t.replace("  note,\n  foot\n}) {", "  note,\n  foot,\n  mapHeight,\n  overlay\n}) {");
+    t = t.replace("      height: desk ? 220 : 200,\n", "      height: mapHeight || (desk ? 220 : 200),\n");
+    t = t.replace("}, place) : null, /*#__PURE__*/React.createElement(Credit, null))", "}, place) : null, overlay || null, /*#__PURE__*/React.createElement(Credit, null))");
+    if (t === r0 || !t.includes("  mapHeight,\n  overlay\n}) {") || !t.includes("height: mapHeight || (desk ? 220 : 200)") || !t.includes("overlay || null, /*#__PURE__*/React.createElement(Credit, null)"))
+      throw new Error("parche RadiusMap (alto y capa): el origen cambió, revisar");
   }
 
   // SiteHeader: el prototipo tiene un encabezado compacto en el teléfono («APP-HEADER · móvil compacto»: logo, idioma,
