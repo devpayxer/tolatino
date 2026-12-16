@@ -7568,7 +7568,3 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **16 dic · «El barrio está hablando» se tapa en la captura del Inicio, como ya se tapaban «Hoy en el barrio» y «Esta semana»:** sus cifras y su orden
   cambian con la hora de Hazleton («N vecinos hoy» o «esta semana», «hace 2 h», las de hoy primero). Con la captura aprobada a las 11:30 PM y la
   comparada a las 2 AM salía 0,5–0,9 % distinto en los escritorios (CI 49736906077). Lo que dice y hace lo comprueban com5e y cms9f.
-- **16 dic · Ajuste del fundador (3 caras en el teléfono) y el bloque con poca actividad:** capturas del Inicio renovadas en los 9 dispositivos desde la
-  corrida 49750138123 (`aprobar=si`, del registro en base64), vistas una a una: en el teléfono, 3 caras y «EN VIVO» arriba y el conteo debajo; en el
-  escritorio, una fila (5 caras desde 1400 px). En el sandbox el bloque salía con una sola pregunta (la semilla tiene 40 días): ahora se completa con
-  las más destacadas de antes, las columnas siguen a cuántas hay y las caras son de la semana.
