@@ -651,11 +651,6 @@ for (const src of archivos) {
     t = t.replace("  note,\n  foot\n}) {", "  note,\n  foot,\n  mapHeight,\n  overlay\n}) {");
     t = t.replace("      height: desk ? 220 : 200,\n", "      height: mapHeight || (desk ? 220 : 200),\n");
     t = t.replace("}, place) : null, /*#__PURE__*/React.createElement(Credit, null))", "}, place) : null, overlay || null, /*#__PURE__*/React.createElement(Credit, null))");
-    // 16 dic · El mini mapa salía GRIS aunque las teselas llegaban (200, PNG con calles): la regla base de Tailwind «img { max-width: 100% }» las
-    // limitaba al ancho de su contenedor, que mide 0 a propósito (es el punto central), y cada tesela se pintaba con 0 px de ancho. Las teselas
-    // no se encogen nunca.
-    t = t.replace(/(\n\s*)width: 256,(\n\s*)height: 256,(\n\s*)display: 'block'/, "$1width: 256,$2height: 256,$2maxWidth: 'none',$3display: 'block'");
-    if (!/maxWidth: 'none',\s*display: 'block'/.test(t)) throw new Error("parche RadiusMap (teselas sin max-width): el origen cambió, revisar");
     if (t === r0 || !t.includes("  mapHeight,\n  overlay\n}) {") || !t.includes("height: mapHeight || (desk ? 220 : 200)") || !t.includes("overlay || null, /*#__PURE__*/React.createElement(Credit, null)"))
       throw new Error("parche RadiusMap (alto y capa): el origen cambió, revisar");
   }
