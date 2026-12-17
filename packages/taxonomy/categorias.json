@@ -880,48 +880,6 @@
         "orden": 53,
         "es": "Hielo y agua",
         "en": "Ice & bottled water"
-      },
-      {
-        "id": "NEG-FOOD-54",
-        "orden": 54,
-        "es": "Nicaragüense",
-        "en": "Nicaraguan"
-      },
-      {
-        "id": "NEG-FOOD-55",
-        "orden": 55,
-        "es": "Costarricense",
-        "en": "Costa Rican"
-      },
-      {
-        "id": "NEG-FOOD-56",
-        "orden": 56,
-        "es": "Panameña",
-        "en": "Panamanian"
-      },
-      {
-        "id": "NEG-FOOD-57",
-        "orden": 57,
-        "es": "Chilena",
-        "en": "Chilean"
-      },
-      {
-        "id": "NEG-FOOD-58",
-        "orden": 58,
-        "es": "Boliviana",
-        "en": "Bolivian"
-      },
-      {
-        "id": "NEG-FOOD-59",
-        "orden": 59,
-        "es": "Uruguaya",
-        "en": "Uruguayan"
-      },
-      {
-        "id": "NEG-FOOD-60",
-        "orden": 60,
-        "es": "Paraguaya",
-        "en": "Paraguayan"
       }
     ]
   },
