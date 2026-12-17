@@ -252,36 +252,36 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr, alPub }: { es: boolean
   };
 
   /* Lo que el sistema de diseño necesita de cada comentario. */
-  const marca = (c: Cm) => c.autor.anfitrion ? { texto: marcaAnfitrion(c.autor.anfitrion, es)!, oscura: true } : c.autor.rango >= 4 ? { texto: es ? rango(c.autor.rango).es : rango(c.autor.rango).en, oscura: c.autor.rango >= 9 } : null;
+  /* Lo que el sistema de diseño necesita de cada comentario. */
   const quien = (c: Cm) => ({
-    avatar: fondo(c.autor.foto, 38), avatarColor: "var(--tl-desk)", initials: c.autor.foto ? undefined : c.autor.ini, name: c.mia ? `${c.autor.nombre}${E2(" · tú", " · you")}` : c.autor.nombre,
     // AO · La marca de una voz de la casa en el lugar del rango (nunca su rango).
     rank: c.autor.anfitrion ? { label: marcaAnfitrion(c.autor.anfitrion, es)!.toUpperCase(), tone: "ink" } : c.autor.rango >= 4 ? { label: (es ? rango(c.autor.rango).es : rango(c.autor.rango).en).toUpperCase(), tone: c.autor.rango >= 9 ? "ink" : "neutral" } : null,
   });
-  // La destacada (TopAnswer): solo voto a favor, como el resto de los comentarios.
-  const acciones = (c: Cm) => ({
-    lang: es ? "ES" : "EN", vote: { score: String(c.score), onUp: puede ? () => void votar(c, 1) : undefined, upColor: c.miVoto === 1 ? "var(--tl-action)" : undefined, scoreColor: c.miVoto === 1 ? "var(--tl-action)" : "var(--tl-ink)" },
-    replyLabel: E2("Responder", "Reply"), onReply: h.cerrados || !puede ? undefined : () => responder(c, null),
-    solve: h.puedeMarcar && !h.resuelta && !c.mia && c.estado === "visible" ? { label: E2("Me sirvió", "Helped me"), onClick: () => void sirvio(c) } : null,
-    onMenu: c.estado === "visible" || c.mia ? () => menu(c, true) : undefined, menuLabel: E2("Opciones del comentario", "Comment options"),
+  const marca = (c: Cm) => { const r = quien(c).rank; return r ? { texto: r.label, oscura: r.tone === "ink" } : null; };
+  // Solo «Me gusta» (voto a favor) en comentarios; responder pone «@Nombre» y la franja «Respondiendo a X».
+  const acciones = (c: Cm, root: Cm) => ({
+    vote: { onUp: puede ? () => void votar(c, 1) : undefined },
+    onReply: h.cerrados || !puede ? undefined : () => responder(root, c.id === root.id ? null : c),
   });
+  // 5h · El texto del comentario y «Ver traducción» si está en el otro idioma (nunca en lo propio).
   const cuerpo = (c: Cm) => { const t = tr("com_comment", c.id, c.lang, c.body, c.mia); return { body: t.body || undefined, translate: t.translate }; };
-
+    // La destacada (TopAnswer): solo voto a favor, como el resto de los comentarios.
+  
   /* Un comentario (raíz o respuesta) en su burbuja; `hijos` = lo que va debajo, sangrado (sus respuestas). */
-  const fila = (c: Cm, root: Cm, chico: boolean, hijos?: ReactNode): ReactNode => {
+  const fila = (c: Cm, root: Cm, chico: boolean, hijos?: ReactNode, sinMejor = false): ReactNode => {
     if (c.estado !== "visible") return (
       <div key={c.id} id={`c${c.id}`} data-screen-label="Publicación · comentario eliminado" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <div style={{ padding: "10px 14px", borderRadius: 18, background: "var(--tl-paper)", font: "600 13px/1.4 Manrope,sans-serif", color: "rgba(11,14,18,.6)", alignSelf: "flex-start" }}>{c.estado === "hidden" ? E2("Comentario oculto por las reglas del barrio", "Comment hidden under the neighborhood rules") : E2("Comentario eliminado", "Comment deleted")}</div>
         {hijos}
       </div>);
-    const t = tr("com_comment", c.id, c.lang, c.body, c.mia), m = /^(@\S+)\s*([\s\S]*)$/.exec(t.body);
+    const u = cuerpo(c), m = /^(@\S+)\s*([\s\S]*)$/.exec(u.body ?? ""), ac = acciones(c, root);
     return (
       <FilaComentario key={c.id} id={`c${c.id}`} chico={chico} foto={c.autor.foto} ini={c.autor.ini} nombre={c.autor.nombre} tu={c.mia ? E2("tú", "you") : undefined} marca={marca(c)}
-        mejor={c.mejor ? E2("LE SIRVIÓ A QUIEN PREGUNTÓ", "HELPED THE ASKER") : undefined}
-        mencion={m ? m[1] : c.replyTo ? `@${primero(c.replyTo.nombre)}` : undefined} texto={m ? (m[2] ?? "") : t.body} traduccion={t.translate?.label}
+        mejor={c.mejor && !sinMejor ? E2("LE SIRVIÓ A QUIEN PREGUNTÓ", "HELPED THE ASKER") : undefined}
+        mencion={m ? m[1] : c.replyTo ? `@${primero(c.replyTo.nombre)}` : undefined} texto={m ? (m[2] ?? "") : (u.body ?? "")} traduccion={u.translate?.label}
         negocio={c.negocio ? { nombre: c.negocio.nombre, meta: es ? c.negocio.meta.es : c.negocio.meta.en, foto: c.negocio.foto, onAbrir: () => router.push(`/n/${c.negocio!.id}`) } : null}
-        hace={hace(c.at, es, ahora)} meGusta={c.up} meGustaOn={c.miVoto === 1} onMeGusta={puede && !c.mia ? () => void votar(c, 1) : undefined} labelMeGusta={E2("Me gusta", "Like")} labelMeGustaCuenta={E2(`${c.up} Me gusta`, `${c.up} likes`)}
-        labelResponder={E2("Responder", "Reply")} onResponder={h.cerrados || !puede ? undefined : () => responder(root, c.id === root.id ? null : c)}
+        hace={hace(c.at, es, ahora)} meGusta={c.up} meGustaOn={c.miVoto === 1} onMeGusta={c.mia ? undefined : ac.vote.onUp} labelMeGusta={E2("Me gusta", "Like")} labelMeGustaCuenta={E2(`${c.up} Me gusta`, `${c.up} likes`)}
+        labelResponder={E2("Responder", "Reply")} onResponder={ac.onReply}
         me_sirvio={!chico && h.puedeMarcar && !h.resuelta && !c.mia ? { label: E2("Me sirvió", "Helped me"), onClick: () => void sirvio(c) } : undefined}
         editado={c.editado ? E2("Editado", "Edited") : undefined} onEditado={c.editado ? () => void verEdiciones(c) : undefined}
         onMenu={() => menu(c, !chico)} labelMenu={chico ? E2("Opciones de la respuesta", "Reply options") : E2("Opciones del comentario", "Comment options")}>{hijos}</FilaComentario>);
@@ -317,7 +317,7 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr, alPub }: { es: boolean
   const cajaOn = !h.cerrados && !san && puede;
   const irOrden = (k: string) => router.replace(`/comunidad/p/${pub.id}${k === "new" ? "?o=new" : ""}`, { scroll: false });
   const caja = (
-    <CajaComentar modo={D ? "pegajosa" : "fija"} screenLabel={D ? "Publicación · comentar desktop" : "Publicación · comentar"} foto={yo.foto} ini={yo.ini} valor={txt} onCambiar={setTxt} onTecla={tecla} areaRef={area} maxLength={MAX_COMENTARIO}
+    <CajaComentar modo={D ? "enlinea" : "fija"} screenLabel={D ? "Publicación · comentar desktop" : "Publicación · comentar"} foto={yo.foto} ini={yo.ini} valor={txt} onCambiar={setTxt} onTecla={tecla} areaRef={area} maxLength={MAX_COMENTARIO}
       placeholder={ph} labelCampo={dest ? E2("Tu respuesta", "Your reply") : editando ? E2("Editar tu comentario", "Edit your comment") : E2("Tu comentario", "Your comment")}
       labelEnviar={editando ? E2("Guardar cambios", "Save changes") : dest ? E2("Responder", "Reply") : E2("Comentar", "Comment")} onEnviar={() => void enviar()} puedeEnviar={puedeEnviar} ocupado={busy}
       onNegocio={editando ? undefined : elegirNegocio} labelNegocio={E2("Recomendar un negocio", "Recommend a business")}
@@ -330,12 +330,9 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr, alPub }: { es: boolean
   return (
     <div data-screen-label="Publicación · hilo" style={{ display: "flex", flexDirection: "column", gap: 12, padding: D ? 0 : "12px 16px 0", paddingBottom: !D && cajaOn ? 150 : undefined }}>
       {T && (
-        <div id={`c${T.id}`}>
-          <TopAnswer screenLabel="Publicación · la más votada" kicker={kick} {...quien(T)} time={hace(T.at, es, ahora).toUpperCase()} {...cuerpo(T)}
-            business={T.negocio ? { name: T.negocio.nombre, image: fondo(T.negocio.foto, 54), verified: T.negocio.verificado, meta: es ? T.negocio.meta.es : T.negocio.meta.en, cta: E2("Ver", "View"), onOpen: () => router.push(`/n/${T.negocio!.id}`) } : null}
-            actions={acciones(T)}>
-            {respuestasDe(T) ? <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 12 }}>{respuestasDe(T)}</div> : null}
-          </TopAnswer>
+        <div id={`c${T.id}`} data-screen-label="Publicación · la más votada" style={{ borderRadius: 18, border: "1.5px solid rgba(0,229,196,.6)", background: "var(--tl-white)", overflow: "hidden" }}>
+          <div style={{ padding: "8px 14px", background: "rgba(0,229,196,.12)", display: "flex", alignItems: "center", gap: 6, font: `700 9.5px ${MONO}`, letterSpacing: ".12em", color: "var(--tl-open-text)" }}><Icon name="star" size={12} color="var(--tl-open-text)" />{kick}</div>
+          <div style={{ padding: "14px 16px 16px" }}>{fila(T, T, false, respuestasDe(T), true)}</div>
         </div>
       )}
       {h.recs.length > 0 && (
@@ -344,12 +341,15 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr, alPub }: { es: boolean
           items={h.recs.map((b) => ({ name: b.negocio.nombre, meta: (es ? b.negocio.meta.es : b.negocio.meta.en) || E2(`${b.recomiendan} ${b.recomiendan === 1 ? "VECINO LO RECOMIENDA" : "VECINOS LO RECOMIENDAN"}`, `${b.recomiendan} ${b.recomiendan === 1 ? "NEIGHBOR RECOMMENDS IT" : "NEIGHBORS RECOMMEND IT"}`), image: fondo(b.negocio.foto, 36), pct: `${b.pct}%`, count: String(b.votos),
             border: b.miVoto === 1 ? "var(--tl-action)" : undefined, color: b.miVoto === 1 || b.mia ? "var(--tl-action)" : "var(--tl-ink)", onOpen: () => router.push(`/n/${b.negocio.id}`), onVote: puede ? () => void votarRec(b) : undefined }))} />
       )}
-      <div data-screen-label="Publicación · comentarios" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div data-screen-label="Publicación · comentarios" style={{ display: "flex", flexDirection: "column", gap: 10, ...(D ? { padding: "18px 20px 20px", background: "var(--tl-white)", borderRadius: 20, border: "1px solid rgba(11,14,18,.08)" } : {}) }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 4px 8px" }}>
           <span style={{ flex: 1, minWidth: 0, font: "800 18px/1.2 Sora,sans-serif", letterSpacing: "-.03em" }}>{n ? E2(`${n} ${n === 1 ? "comentario" : "comentarios"}`, `${n} ${n === 1 ? "comment" : "comments"}`) : E2("Comentarios", "Comments")}</span>
           <ChipOrden label={E2("Orden de los comentarios", "Comment order")} valor={orden} onElegir={irOrden} opciones={[{ id: "top", label: E2("Más relevantes", "Most relevant") }, { id: "new", label: E2("Más recientes", "Newest") }]} />
         </div>
         {D && alertaSancion}
+        {D && !h.cerrados && !san && puede && (
+          caja
+        )}
         {!h.cerrados && !puede && <div role="note" data-screen-label="Publicación · de otra ciudad" style={{ padding: "12px 14px", borderRadius: 14, background: "var(--tl-paper)", font: "600 13px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.62)" }}>{E2("Solo comentas y votas en la Comunidad de tu ciudad. Esta publicación es de otra ciudad: la puedes leer y compartir.", "You only comment and vote in your own city's Community. This post is from another city: you can read and share it.")}</div>}
         {h.cerrados && <div role="note" style={{ padding: "12px 14px", borderRadius: 14, background: "var(--tl-paper)", font: "600 13px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.62)" }}>{E2("Los comentarios de esta publicación están cerrados.", "Comments on this post are closed.")}</div>}
         {!raices.length && !T ? (
@@ -359,9 +359,6 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr, alPub }: { es: boolean
           </div>
         ) : <div style={{ display: "flex", flexDirection: "column", gap: 20, padding: "0 4px 6px" }}>{raices.map((c) => fila(c, c, false, respuestasDe(c)))}</div>}
         {mas && <div style={{ display: "flex", justifyContent: "center", padding: "4px 0 8px" }}><Button variant="secondary" size="md" disabled={busy} onClick={() => void masRaices()}>{E2("Ver más comentarios", "See more comments")}</Button></div>}
-        {D && !h.cerrados && !san && puede && (
-          caja
-        )}
       </div>
       {!D && alertaSancion && <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 40, background: "rgba(247,246,243,.96)", borderTop: "1px solid rgba(11,14,18,.08)", padding: "10px 14px 26px" }}>{alertaSancion}</div>}
       {!D && !h.cerrados && !san && puede && (

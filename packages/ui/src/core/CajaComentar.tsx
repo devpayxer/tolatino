@@ -1,6 +1,6 @@
 /* 16 dic · CajaComentar — la caja de escribir del hilo (maqueta aprobada el 16 dic): avatar, píldora de texto, botón de negocio y enviar; encima, la
    franja «Respondiendo a X · ✕» o «Editando · ✕» y, si hay, el negocio adjunto. Fija abajo en el teléfono (`modo="fija"`, respeta el área segura) y
-   pegajosa al pie del hilo en escritorio (`modo="pegajosa"`). Comparada con Facebook e Instagram. Los textos llegan traducidos; el servidor
+   en escritorio va en su sitio, en el flujo y sin tapar nada (`modo="enlinea"`; `"pegajosa"` queda para quien la quiera al pie). Comparada con Facebook e Instagram. Los textos llegan traducidos; el servidor
    decide si se publica (aquí solo se muestra y se envía). */
 import type { KeyboardEvent, ReactNode, Ref } from "react";
 import { Icon } from "../ds/index";
@@ -9,7 +9,7 @@ import { fotoFondo } from "../foto";
 const TENUE = "rgba(11,14,18,.6)";
 
 export type CajaComentarProps = {
-  modo: "fija" | "pegajosa"; foto?: string | null; ini: string;
+  modo: "fija" | "enlinea" | "pegajosa"; foto?: string | null; ini: string;
   valor: string; onCambiar: (v: string) => void; onTecla?: (e: KeyboardEvent<HTMLTextAreaElement>) => void; areaRef?: Ref<HTMLTextAreaElement>;
   placeholder: string; labelCampo: string; maxLength?: number; autoFocus?: boolean;
   labelEnviar: string; onEnviar: () => void; puedeEnviar: boolean; ocupado?: boolean;
@@ -21,7 +21,7 @@ export type CajaComentarProps = {
 export function CajaComentar(p: CajaComentarProps) {
   const fija = p.modo === "fija", on = p.puedeEnviar && !p.ocupado;
   const caja = (
-    <div data-tl="CajaComentar" data-screen-label={p.screenLabel} style={{ background: "var(--tl-white)", borderTop: "1px solid rgba(11,14,18,.08)", padding: fija ? "10px 16px calc(12px + env(safe-area-inset-bottom))" : "12px 0 14px" }}>
+    <div data-tl="CajaComentar" data-screen-label={p.screenLabel} style={{ background: "var(--tl-white)", borderTop: p.modo === "enlinea" ? "none" : "1px solid rgba(11,14,18,.08)", padding: fija ? "10px 16px calc(12px + env(safe-area-inset-bottom))" : "12px 0 14px" }}>
       {p.aviso}
       {p.franja && (
         <div style={{ marginBottom: 8, padding: "2px 4px 2px 12px", borderRadius: 10, background: "var(--tl-paper)", display: "flex", alignItems: "center", gap: 8, font: "600 12.5px Manrope,sans-serif", color: TENUE }}>
@@ -40,5 +40,6 @@ export function CajaComentar(p: CajaComentarProps) {
       </div>
       {p.pista && <div style={{ marginTop: 6, paddingLeft: 46, font: "600 10px 'JetBrains Mono',monospace", letterSpacing: ".08em", color: TENUE }}>{p.pista}</div>}
     </div>);
+  if (p.modo === "enlinea") return caja;
   return fija ? <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 60 }}>{caja}</div> : <div style={{ position: "sticky", bottom: 0, zIndex: 5, marginTop: 14, background: "var(--tl-white)" }}>{caja}</div>;
 }
