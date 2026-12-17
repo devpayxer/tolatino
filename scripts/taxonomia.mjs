@@ -51,8 +51,7 @@ for (const bloque of bloques) {
     const partes = txt.split(" / ").map((s) => s.trim());
     const sEs = partes.length > 1 ? partes[partes.length - 1] : txt;
     const sEn = partes.length > 1 ? partes.slice(0, -1).join(" / ") : txt;
-    // El id sale del número escrito en el archivo (fijo para siempre); el orden (sort) es la posición en la lista: una subcategoría nueva puede ir en medio sin tocar ningún id.
-    subs.push({ id: `${id}-${String(m[1]).padStart(2, "0")}`, orden: subs.length + 1, es: sEs, en: sEn });
+    subs.push({ id: `${id}-${String(m[1]).padStart(2, "0")}`, orden: Number(m[1]), es: sEs, en: sEn });
   }
   const [icono, cortoEs, cortoEn, prov] = EXTRA[id] ?? [null, es, en, true];
   const modulos = [...(ALLOW[id] ?? "").split(" ").filter(Boolean), "staff", "eventos", "nov", "jobs"];

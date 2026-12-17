@@ -1,47 +1,38 @@
 # Comunidad: comentar, votar y encuestas · Community: comments, votes and polls
 
 _Pantallas: **la publicación y su hilo** (`/comunidad/p/{id}`, APP-COM-POST). Teléfono y escritorio. Solo con cuenta; lo de los vecinos no sale en
-buscadores. Versión: 16 dic 2026. Audiencia: vecino. Tema: comunidad._
+buscadores. Versión: 11 dic 2026. Audiencia: vecino. Tema: comunidad._
 
 ## Qué hace
 - **El hilo:** debajo de la publicación están los comentarios, **20 a la vez** («Ver más comentarios» trae los siguientes),
-  ordenados por **Más relevantes** (los más votados) o **Más recientes**; los eliges en el botón de arriba (**Más relevantes ⌄**).
+  ordenados por **Más votados** (o **Recientes**, con el botón de arriba).
 - **La destacada:** si quien preguntó marcó **«Me sirvió»**, esa respuesta sale arriba en verde con **«LE SIRVIÓ A {nombre} ·
   N VOTOS»**. Si nadie la marcó, la que tiene **5 votos o más** y es la más votada sale arriba como **«MÁS VOTADA · N VOTOS»**.
   Si recomienda un negocio, el negocio sale en grande con **Ver**.
 - **Recomendados en este hilo:** cada negocio que los vecinos recomendaron en un comentario, con una **barra de %** según sus
   votos y el número de votos. Toca el número para **sumar tu voto** (otra vez para quitarlo). Si la destacada ya trae un
   negocio, ese no se repite y la lista se llama **«También recomiendan»**. Los % los calcula To'Latino y suman 100.
-- **Cada comentario en su burbuja** (como en Facebook): foto, nombre, rango (desde Sargento), el texto y el negocio que recomienda
-  dentro. Debajo: **hace cuánto · Me gusta · Responder · Editado** (este último solo si se editó). El número de «Me gusta» sale en una
-  pastilla en la esquina de la burbuja. El menú **…** trae Editar, Ver ediciones, Borrar, Reportar, Silenciar y Ver perfil, según el caso.
+- **Cada comentario en su tarjeta:** nombre, rango (desde Sargento), hace cuánto, el texto, el negocio que recomienda, votos
+  **+ / −** y **Responder**.
 - **Respuestas:** «Ver N respuestas» (con las caras de quienes respondieron) las abre. Si contestas una respuesta, la tuya sale
   un nivel abajo y empieza con **«@Nombre»**.
 - **Escribir:**
-  - En el **teléfono**, la barra fija de abajo: tu foto, la caja de texto, el botón de tienda para recomendar un negocio y enviar.
-  - En **escritorio**, la misma caja queda pegada al pie del hilo mientras lo recorres: **Ctrl + Enter** envía.
-  - **Responder** pone «@Nombre» en la caja y una franja arriba: «Respondiendo a {nombre} · ✕» (la X o **Esc** lo cancela).
+  - En el **teléfono**, la barra de abajo: el botón de tienda para recomendar un negocio, la caja de texto y enviar. Si estás
+    respondiendo, arriba dice «Respondiendo a {nombre}» (la X lo cancela).
+  - En **escritorio**, la caja está en el mismo hilo: **Ctrl + Enter** envía. Al tocar **Responder**, la caja sale debajo de ese
+    comentario; **Esc** la cancela.
   - Hasta **600 letras**. Puedes mandar solo el negocio, sin texto.
 - **Recomendar un negocio en el comentario:** buscas el negocio de tu ciudad. Si **ya lo recomendaron en este hilo**, te lo
   dice («YA LO RECOMENDARON AQUÍ») y te ofrece **«Sumar mi voto»** (lo sube sin repetirlo) o recomendarlo con tu comentario.
 - **Votos:** un voto por persona en cada publicación y cada comentario. El mismo toque lo quita; el otro lo cambia. Cuando
-  votaste, el botón queda con borde y tinte morado. **En los comentarios y respuestas solo hay «Me gusta»**: un toque es tu voto a favor, otro toque lo quita; no hay voto en contra.
-  Las publicaciones mantienen su voto a favor y en contra.
+  votaste, el botón queda con borde y tinte morado. A las respuestas se les vota solo a favor.
 - **«Me sirvió»** (solo en preguntas y solo quien preguntó): marcas el comentario que te sirvió. La pregunta queda **RESUELTA**
   y esa respuesta sale arriba. Si después otra te sirvió más, en el menú (⌄) de ese comentario está **«Esta me sirvió más»**:
   siempre hay una sola.
 - **Encuestas:** votas una opción y ves los **%** (antes de votar no se ven). Tu voto no se cambia. Al cerrar, todos ven el
   resultado y quien la publicó y quienes votaron reciben un aviso con el resultado (una sola vez).
-- **Tu comentario:** en su menú (**…**):
-  - **Editar comentario:** el texto pasa a la caja con la franja «Editando · ✕»; al guardar sale «Cambios guardados.» y el comentario queda
-    con **Editado**. Pasa por las mismas reglas que al comentar: si no las cumple, sale el motivo y no se guarda. Se puede editar hasta 20 veces.
-  - **Ver ediciones:** **cualquier vecino que ve el comentario** puede abrir **Editado** (o esta opción del menú) y ver la versión actual arriba y
-    las anteriores con su hora. Solo el texto: nada más de quien lo escribió.
-  - **Borrar comentario:** si tenía respuestas, queda «Comentario eliminado» y las respuestas se siguen viendo.
-- **En vivo:** no hace falta recargar. En la publicación abierta, un comentario nuevo de otro vecino aparece solo si ordenas por **Más
-  recientes**; si ordenas por **Más relevantes** sale un aviso discreto, «N comentarios nuevos · Ver» (nada cambia de lugar hasta que lo tocas).
-  Un comentario editado se actualiza, uno borrado se quita y los «Me gusta» y votos cambian al momento. En el muro sale «N publicaciones
-  nuevas · Ver» arriba y, al tocarlo, entran. Si se corta la conexión, al volver se trae una vez lo que faltaba.
+- **Tu comentario:** en su menú (⌄) está **Borrar comentario**. Si tenía respuestas, queda «Comentario eliminado» y las
+  respuestas se siguen viendo.
 
 ## Avisos que llegan (en la campana, sin SMS)
 | Cuándo | A quién | Aviso |
@@ -57,7 +48,6 @@ Nunca te avisamos de lo tuyo, y nunca de alguien con quien hay un bloqueo (en cu
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Editas un comentario con un teléfono, correo o dato de alguien, o ya lo editaste 20 veces | No se guarda; sale el motivo (con 20 ediciones: «puedes borrarlo y comentar otra vez») y tu comentario queda como estaba. |
 | Escribes un teléfono, correo, número de seguro social, tarjeta o dirección exacta | No se publica; el motivo sale al momento (las mismas reglas que al publicar). |
 | Lo escondes: números de ancho completo (５７０…), de otro alfabeto (٥٧٠…), en círculo o de teclado (5️⃣), con espacios invisibles entre los números, con «·», «/», «_» o «—» en medio, o «＠» en vez de «@» | Lo mismo: se lee como lo leería una persona y no se publica. La base también lo rechaza. |
 | Abres por su enlace una publicación de **otra ciudad** (ni la de tu perfil ni la que estás viendo) | La lees entera, con sus comentarios y votos, y la puedes compartir. No sale la caja de comentar, ni «Responder», ni los votos para tocar; abajo dice «Solo comentas y votas en la Comunidad de tu ciudad. Esta publicación es de otra ciudad: la puedes leer y compartir.» Si la llamada llega igual, el servidor contesta lo mismo con el nombre de la ciudad y no guarda nada. |
@@ -78,9 +68,7 @@ Nunca te avisamos de lo tuyo, y nunca de alguien con quien hay un bloqueo (en cu
 | To'Latino oculta tu comentario | Sale del hilo para todos y recibes un aviso con el motivo (sin SMS); si tenía respuestas, queda «Comentario oculto por las reglas del barrio». Si se restaura, vuelve y te avisamos. |
 
 ## Preguntas frecuentes
-**¿Qué orden tienen los comentarios?** «Más relevantes»: por los «Me gusta» y votos de los vecinos; o «Más recientes», si lo eliges. Nadie paga por salir arriba.
-
-**¿Los demás ven que edité mi comentario?** Sí: dice «Editado» y cualquiera que ve el comentario puede abrir «Ver ediciones».
+**¿Qué orden tienen los comentarios?** Por votos de los vecinos (o los más recientes, si lo eliges). Nadie paga por salir arriba.
 
 **¿Por qué mi voto no subió el número?** Si otra cuenta ya votó desde el mismo teléfono, el tuyo queda guardado pero no cuenta.
 
@@ -95,42 +83,33 @@ Nunca te avisamos de lo tuyo, y nunca de alguien con quien hay un bloqueo (en cu
 ## English
 
 ### What it does
-- **The thread:** below the post are the comments, **20 at a time** ("See more comments" brings the next ones), sorted by **Most relevant** (the most voted) or **Newest**; you pick in the button at the top (**Most relevant ⌄**).
+- **The thread:** below the post are the comments, **20 at a time** ("See more comments" brings the next ones), sorted by **Top voted** (or
+  **Newest**, with the button at the top).
 - **The highlighted one:** if the person who asked marked **"Helped me"**, that answer shows at the top in green with **"HELPED {name} · N
   VOTES"**. If nobody marked one, the one with **5 votes or more** that is the top voted shows at the top as **"TOP VOTED · N VOTES"**. If it
   recommends a business, the business shows large with **View**.
 - **Recommended in this thread:** every business that neighbors recommended in a comment, with a **% bar** based on its votes and the number of
   votes. Tap the number to **add your vote** (tap again to remove it). If the highlighted answer already carries a business, that one is not
   repeated and the list is called **"Also recommended"**. To'Latino calculates the % and they add up to 100.
-- **Each comment in its bubble** (like Facebook): photo, name, rank (from Sergeant), the text and the business it recommends inside. Below: **how long
-  ago · Like · Reply · Edited** (the last only if it was edited). The number of likes shows in a pill on the corner of the bubble. The **…** menu has
-  Edit, View edits, Delete, Report, Mute and View profile, as it applies.
+- **Each comment on its card:** name, rank (from Sergeant), how long ago, the text, the business it recommends, **+ / −** votes and **Reply**.
 - **Replies:** "See N replies" (with the faces of those who replied) opens them. If you answer a reply, yours goes one level down and starts with
   **"@Name"**.
 - **Writing:**
-  - On the **phone**, the fixed bar at the bottom: your photo, the text box, the store button to recommend a business and send.
-  - On **desktop**, the same box stays stuck to the bottom of the thread while you scroll: **Ctrl + Enter** sends.
-  - **Reply** puts "@Name" in the box and a strip above it: "Replying to {name} · ✕" (the X or **Esc** cancels it).
+  - On the **phone**, the bar at the bottom: the store button to recommend a business, the text box and send. If you are replying, the top says
+    "Replying to {name}" (the X cancels it).
+  - On **desktop**, the box is in the thread itself: **Ctrl + Enter** sends. When you tap **Reply**, the box appears under that comment; **Esc**
+    cancels it.
   - Up to **600 characters**. You can send just the business, with no text.
 - **Recommending a business in the comment:** you look for the business in your city. If **it was already recommended in this thread**, it tells you
   ("ALREADY RECOMMENDED HERE") and offers **"Add my vote"** (it raises it without repeating it) or recommending it with your comment.
 - **Votes:** one vote per person on each post and each comment. The same tap removes it; the other one changes it. Once you voted, the button
-  keeps a border and a purple tint. **On comments and replies there is only "Like"**: one tap is your upvote, another tap removes it; there is no downvote. Posts keep their up and down vote.
+  keeps a border and a purple tint. Replies can only be voted up.
 - **"Helped me"** (only on questions and only the person who asked): you mark the comment that helped you. The question becomes **RESOLVED** and
   that answer goes to the top. If another one helps you more later, in that comment's menu (⌄) there is **"This one helped me more"**: there is
   always only one.
 - **Polls:** you vote for one option and see the **%** (before voting they are not visible). Your vote cannot be changed. When it closes, everyone
   sees the result, and the person who posted it and those who voted get a notice with the result (only once).
-- **Your comment:** in its menu (**…**):
-  - **Edit comment:** the text goes into the box with the strip "Editing · ✕"; when you save it says "Changes saved." and the comment keeps an
-    **Edited** mark. It goes through the same rules as commenting: if it does not meet them, the reason shows and it is not saved. You can edit up to 20 times.
-  - **View edits:** **any neighbor who can see the comment** can open **Edited** (or this menu option) and see the current version on top and the
-    earlier ones with their time. Only the text: nothing else about who wrote it.
-  - **Delete comment:** if it had replies, it stays as "Comment deleted" and the replies are still shown.
-- **Live:** no need to reload. On an open post, a new comment from another neighbor shows up by itself if you sort by **Newest**; if you sort by **Most
-  relevant** a discreet notice shows, "N new comments · View" (nothing moves until you tap it). An edited comment updates, a deleted one goes away and
-  likes and votes change right away. On the wall, "N new posts · View" shows at the top and, when tapped, they come in. If the connection drops, when
-  it returns it fetches what was missing once.
+- **Your comment:** in its menu (⌄) there is **Delete comment**. If it had replies, it stays as "Comment deleted" and the replies are still shown.
 
 ### Notices you get (in the bell, no SMS)
 | When | Who | Notice |
@@ -146,7 +125,6 @@ We never notify you about your own content, and never about someone you have a b
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| You edit a comment with a phone number, email or someone's details, or you already edited it 20 times | It is not saved; the reason shows (at 20 edits: "you can delete it and comment again") and your comment stays as it was. |
 | You write a phone number, email, Social Security number, card or exact address | It is not posted; the reason shows right away (the same rules as when posting). |
 | You hide it: full-width digits (５７０…), digits from another script (٥٧٠…), circled or keycap digits (5️⃣), invisible spaces between the digits, «·», «/», «_» or «—» in between, or «＠» instead of «@» | Same thing: it is read the way a person would read it and it is not posted. The database rejects it too. |
 | You open a post from **another city** by its link (neither your profile's city nor the one you are viewing) | You read all of it, with its comments and votes, and you can share it. The comment box, «Reply» and the vote buttons do not show; at the bottom it says "You only comment and vote in your own city's Community. This post is from another city: you can read and share it." If the request arrives anyway, the server answers the same, with the city's name, and saves nothing. |
@@ -167,9 +145,7 @@ We never notify you about your own content, and never about someone you have a b
 | To'Latino hides your comment | It leaves the thread for everyone and you get a notice with the reason (no SMS); if it had replies, it stays as "Comment hidden under the neighborhood rules." If it is restored, it comes back and we tell you. |
 
 ### FAQ
-**What order do comments have?** "Most relevant": by neighbors' likes and votes; or "Newest", if you choose. Nobody pays to be at the top.
-
-**Can others see that I edited my comment?** Yes: it says "Edited" and anyone who can see the comment can open "View edits".
+**What order do comments have?** By neighbors' votes (or the newest, if you choose). Nobody pays to be at the top.
 
 **Why did my vote not raise the number?** If another account already voted from the same phone, yours is saved but does not count.
 

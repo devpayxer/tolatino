@@ -23,5 +23,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const f = leerFiltros(sp);
   // 5e · Hoy en el barrio (público, de los negocios) sale dentro del muro en carrusel.
   const [d, hoy] = await Promise.all([muro(s.u.id, s.loc.c.id, s.loc, f, null), hoyEnElBarrio(s.loc.c.id, null, null, s.loc, 8)]);
-  return (<><Muro es={s.es} yo={s.me} ciudad={s.loc.c.name} ciudadId={s.loc.c.id} abierta={s.loc.c.status === "on"} filtros={f} inicial={d} hoy={hoy.historias} /><PieWeb /></>);
+  return (<><Muro es={s.es} yo={s.me} ciudad={s.loc.c.name} abierta={s.loc.c.status === "on"} filtros={f} inicial={d} hoy={hoy.historias} /><PieWeb /></>);
 }
