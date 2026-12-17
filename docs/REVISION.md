@@ -7591,7 +7591,3 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   50044514392 (`aprobar=si`), vistas. El Inicio salía distinto por la hora («El barrio está hablando»: la máscara no encontraba el título con el
   icono al lado; ahora va en su propio elemento). `vec9m` medía la primera tesela mientras la página se armaba (ya había caído en la nocturna de
   main 49952078689): ahora espera a que todas midan 256.
-- **17 dic · C-019 → C-021 (Belleza, Hogar y las 14): capturas aprobadas de /c/belleza y /c/hogar** de la corrida 50115230590 (`aprobar=si`, del
-  registro en base64), vistas; la lista se tapa desde «N resultados» hacia abajo (cambia con la hora), como Comida. Pendiente de ajuste visual: en la
-  fila de iconos de Hogar «Electrodomésticos» se parte en dos («Electrodomést / icos»). Los guardianes del motor nuevo se cambiaron con permiso del
-  fundador (fila CN); por CC lo que afloja un guardián sube solo, pero aquí el código y su guardián no se pueden separar sin dejar main en rojo: van juntos.

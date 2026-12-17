@@ -55,14 +55,8 @@ const sinAcceso = async (p, ruta) => { await p.goto(B + ruta); await p.waitForLo
   sql(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct) select o.id, x.id, x.name, 1, x.price_cents, x.price_cents, 6 from operations o, items x where o.client_key = '${KP}' and x.business_id = '${BIZ}' and x.removed_at is null order by x.id limit 1`);
   const PED_ID = sql(`select id from operations where client_key = '${KP}'`);
   if (!/^\d{1,12}$/.test(PED)) throw new Error(`precondición: el pedido sembrado tiene un número que ?det=ped: no abre (${PED})`);
-  // Precondición propia (CI 50083752591, anchos 1/8): tomaba «el primer repartidor activo» de la semilla, y etapa1 (antes en la misma parte) los quita a
-  // todos: la consulta salía vacía y el SQL siguiente quedaba en «where id = » (syntax error at end of input). Ahora siembra el suyo (se quita en finally). Es de hace 3
-  // semanas (created_at también): no cuenta en el tope de 15 invitaciones del día del negocio (etapa1 invita por la pantalla en la misma parte).
-  const TR = telefonoLibre('5705552');
-  const UR = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ('+1${TR}', now(), 'Rubén', 'Reparto${ID}', 'hzl', 'es', true) returning id`);
-  const REP_ACT = sql(`insert into delivery_drivers (business_id, city_id, user_id, display_name, phone, vehicle, status, online, online_at, accepted_at, created_at) select '${BIZ}', city_id, '${UR}', 'Rubén Reparto${ID}', '+1${TR}', 'moto', 'active', true, now(), now() - interval '20 days', now() - interval '21 days' from businesses where id = '${BIZ}' returning id`);
-  if (!/^\d+$/.test(REP_ACT)) throw new Error(`precondición: no se pudo sembrar el repartidor activo (${REP_ACT})`);
-  const REP_TEL = TR;
+  const REP_ACT = sql(`select id from delivery_drivers where business_id = '${BIZ}' and status = 'active' order by id limit 1`);
+  const REP_TEL = sql(`select phone from delivery_drivers where id = ${REP_ACT}`).replace(/^\+1/, '');
   let REP_INV = '';
   const ayer = sql(`select ((now() at time zone 'America/New_York')::date - 1)::text`);
   const EXTRA = 48213; // una cifra de vistas que no sale por casualidad en ninguna otra parte del HTML
@@ -163,14 +157,10 @@ const sinAcceso = async (p, ruta) => { await p.goto(B + ruta); await p.waitForLo
     await foto(d2, 'ord-hoy-1280');
 
     // ── 2b · Restaurante, solo Hoy y pedidos ({ord}): el despacho de un pedido sin los datos de los repartidores ──
-    // La lista "reps":[…] del flujo de la página (con sus corchetes en pareja; las cadenas de los repartidores no llevan corchetes).
-    const repsDe = (q) => { let t = ''; for (let i = q.indexOf('"reps":['); i >= 0; i = q.indexOf('"reps":[', i + 1)) { let h = 0, k = i + 7; for (; k < q.length; k++) { if (q[k] === '[') h++; else if (q[k] === ']' && --h === 0) break; } t += q.slice(i, k + 1); } return t; };
     const repFugas = (html) => { const q = html.replace(/\\"/g, '"'), f = [];
       if (html.includes(REP_TEL)) f.push('teléfono del repartidor activo'); if (html.includes(T4)) f.push('teléfono del invitado');
       if (html.includes(CODIGO)) f.push('código de invitación'); if (/"efectivo":[1-9]/.test(q)) f.push('efectivo del día');
-      // El vencimiento se busca en la lista de repartidores ("reps"), no en todo el HTML: otras piezas de Hoy traen su propio "vence" (el plazo de una
-      // ayuda de un pedido, que quien tiene pedidos sí debe ver) y la prueba lo tomaba por el de la invitación (salía con una ayuda abierta en el negocio).
-      if (/"vence":"\d/.test(repsDe(q))) f.push('vencimiento de la invitación'); return f; };
+      if (/"vence":"\d/.test(q)) f.push('vencimiento de la invitación'); return f; };
     const c4 = await b.newContext(M), m4 = await c4.newPage(); watch(m4, 'solo-ord-390');
     await entrar(m4, T3);
     await m4.goto(B + '/panel'); await m4.waitForURL('**' + P + '/hoy');
@@ -231,7 +221,6 @@ const sinAcceso = async (p, ruta) => { await p.goto(B + ruta); await p.waitForLo
     sql(`update business_members set status = 'removed', removed_reason = 'owner', removed_at = now(), panel_access = '{}' where business_id = '${NV}'`);
     sql(`update businesses set status = 'closed' where id = '${NV}'`);
     if (REP_INV) sql(`update delivery_drivers set status = 'removed', removed_at = now(), removed_reason = 'prueba', invite_code = null where id = ${REP_INV}`);
-    sql(`update delivery_drivers set status = 'removed', removed_at = now(), removed_reason = 'prueba', online = false where id = ${REP_ACT}`);
     if (PED_ID) sql(`update operations set driver_id = null, cash_collected_cents = null, cash_collected_at = null, status = 'cancelled', cancelled_at = now(), updated_at = now() where id = ${PED_ID}`);
     if (antes) { const [an, au] = antes.split(','); sql(`update business_views_daily set n = ${an}, unicos = ${au} where business_id = '${BIZ}' and day = '${ayer}'`); }
     else sql(`update business_views_daily set n = greatest(n - ${EXTRA}, 0), unicos = greatest(unicos - ${EXTRA}, 0) where business_id = '${BIZ}' and day = '${ayer}'`);

@@ -31,7 +31,6 @@
    "sqldin9b-patrocinio",
    "toque9t",
    "webhook9t",
-   "cat019",
    "qa3-eventos",
    "rec"
   ],
@@ -62,7 +61,6 @@
    "sqldin9b-suscripcion",
    "adm9w12r2",
    "barr",
-   "cat021",
    "mapa",
    "qa1-comunidad",
    "sqlsq2-insc"
@@ -247,7 +245,6 @@
    "adm9w12l2",
    "ana9g",
    "altfin-mesas",
-   "cat020",
    "ciudad",
    "fic006",
    "qa2-pedido-dia",
@@ -799,9 +796,6 @@
   "anfNot": 13,
   "barr": 3,
   "cat018": 60,
-  "cat019": 60,
-  "cat020": 60,
-  "cat021": 60,
   "ciudad": 16,
   "ciudad2": 34,
   "ciudad3": 4,

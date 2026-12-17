@@ -185,10 +185,9 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
       else if (b.radius) p.push({ texto: L(`A domicilio · hasta ${b.radius} mi`, `At your home · up to ${b.radius} mi`), tono: "verde" });
       if (oferta) p.push(oferta);
       const e = tarjetaAttr(b, "eta");
-      /* Sin cita va junto a la espera en UNA píldora («Sin cita · espera 20 min»): con a domicilio y oferta delante, una cuarta se cortaba (cat019). */
-      if (has("walkin")) p.push({ texto: e ? (/sin cita|walk-in/i.test(e) ? e : `${L("Sin cita", "Walk-ins")} · ${e}`) : L("Sin cita", "Walk-ins"), tono: "gris" });
-      else if (e) p.push({ texto: e, tono: "gris" });
-      else if (b.attrs.soloCita === true || has("cita")) p.push({ texto: L("Solo con cita", "By appointment only"), tono: "ambar" });
+      if (e) p.push({ texto: e, tono: "gris" });
+      if (has("walkin")) { if (!e || !/sin cita|walk-in/i.test(e)) p.push({ texto: L("Sin cita", "Walk-ins"), tono: "gris" }); }
+      else if (!e && (b.attrs.soloCita === true || has("cita"))) p.push({ texto: L("Solo con cita", "By appointment only"), tono: "ambar" });
       const fee = tarjetaAttr(b, "fee");
       if (fee) p.push({ texto: fee, tono: "gris" });
       else if (b.desdeCents) p.push({ texto: L(`Desde ${usd(b.desdeCents)}`, `From ${usd(b.desdeCents)}`), tono: "gris" });

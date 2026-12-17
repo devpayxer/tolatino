@@ -52,7 +52,6 @@ const rechazo = (r) => r.st === 200 && /"ok":false/.test(r.t) && /segunda etapa|
 (async () => {
   const etapa0 = sql(`select value #>> '{}' from platform_config where key = 'reparto_etapa'`);
   const flags0 = sql(`select key || '|' || enabled::text || '|' || scope || '|' || coalesce(array_to_string(cities, ','), '') from feature_flags where key in (${LISTA}) order by key`).split('\n').filter(Boolean);
-  const quitados = []; // id|status|online de los repartidores que el paso 5 quita (restaurarBase los devuelve)
   const restaurarBase = () => {
     try {
       setEtapa(Number(etapa0) >= 2 ? 2 : 1); // solo lo justo para devolver los interruptores como estaban
@@ -63,13 +62,6 @@ const rechazo = (r) => r.st === 200 && /"ok":false/.test(r.t) && /segunda etapa|
       sql(`update delivery_settings set delivery=false, pay_cash_delivery=false where business_id='${BIZ}'`); sql(`update business_hours set ranges='[["11:00","21:00"]]'::jsonb where business_id='${BIZ}' and module=''`);
       sql(`update delivery_drivers set status = 'removed', removed_at = coalesce(removed_at, now()), removed_reason = coalesce(removed_reason, 'prueba etapa1'), online = false where phone = '+1${JUAN_TEL}' and status <> 'removed'`);
     } catch {}
-    // Los repartidores que el paso 5 quitó vuelven como estaban (CI 50083752591: perm-panel-miembro, después en la misma parte, no encontraba ningún
-    // repartidor activo de la semilla). Uno por uno: si alguno ya no puede volver (su número se volvió a usar), se dice y siguen los demás.
-    for (const l of quitados) {
-      const [id, st, on] = l.split('|');
-      try { sql(`update delivery_drivers set status = '${st}', removed_at = null, removed_reason = null, online = ${on} where id = ${id} and status = 'removed' and removed_reason = 'prueba etapa1'`); }
-      catch (e) { console.error(`no se pudo devolver el repartidor ${id}`, e.message); }
-    }
   };
   let br = null; const err = [];
   try {
@@ -183,11 +175,8 @@ const rechazo = (r) => r.st === 200 && /"ok":false/.test(r.t) && /segunda etapa|
     sql(`update businesses set modules_off = modules_off - 'delivery' where id='${BIZ}'`);
     sql(`update items set sold_out = false, stock_left = greatest(stock_left, stock_par), stock_day = null where business_id='${BIZ}'`); sql(`update menu_settings set pause_until = null where business_id='${BIZ}'`);
     sql(`update operations set respond_by = now() - interval '1 minute' where user_id = ${MARISOL} and status = 'pending'`);
-    const aQuitar = `status <> 'removed' and (user_id is null or user_id not in (select user_id from review_accounts))`;
-    quitados.push(...sql(`select id || '|' || status || '|' || online::text from delivery_drivers where ${aQuitar} and phone is distinct from '+1${JUAN_TEL}'`).split('\n').filter(Boolean));
-    sql(`update delivery_drivers set status = 'removed', removed_at = now(), removed_reason = 'prueba etapa1', online = false where ${aQuitar}`);
-    // Los envíos (shipment) no: su repartidor sale de su tramo (trip_runs, abajo) y la base no deja cambiarlo aquí (operations_repartidor_tramo).
-    sql(`update operations set driver_id = null where driver_id is not null and kind <> 'shipment'`); sql(`update trip_runs set driver_id = null where driver_id is not null`);
+    sql(`update delivery_drivers set status = 'removed', removed_at = coalesce(removed_at, now()), removed_reason = coalesce(removed_reason, 'prueba etapa1'), online = false where status <> 'removed' and (user_id is null or user_id not in (select user_id from review_accounts))`);
+    sql(`update operations set driver_id = null where driver_id is not null`); sql(`update trip_runs set driver_id = null where driver_id is not null`);
     const dd = await nueva({ ...escritorio, viewport: { width: 1440, height: 900 } }, 'panel'); await entrar(dd, DUENO);
     await dd.goto(B + P + '/entrega'); await dd.getByText(/TUS REPARTIDORES/).first().waitFor();
     await clic(dd.getByText('Invitar repartidor', { exact: true }));

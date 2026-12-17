@@ -11,9 +11,7 @@ const ctx = async (b, movil, en) => {
   p.on('pageerror', (e) => err.push(e.message)); p.on('console', (x) => { if (x.type() === 'error' && !/Failed to load|404|pexels|402|403/.test(x.text())) err.push('console ' + x.text()); });
   return p;
 };
-// La vista (teléfono o escritorio) es la del ancho de la ventana, < 1024 teléfono (nocturna 50083752591: el iPad apaisado, 1194, recibía la de teléfono).
-const vista = (p) => (p.viewportSize().width < 1024 ? 'movil' : 'escritorio');
-const ir = async (p, url) => { await p.goto(B + url); await p.waitForLoadState('networkidle').catch(() => {}); await p.waitForSelector(`[data-pantalla="APP-NEG-CAT"][data-vista="${vista(p)}"]`); await p.waitForSelector('[data-resultados]'); };
+const ir = async (p, url) => { await p.goto(B + url); await p.waitForLoadState('networkidle').catch(() => {}); await p.waitForSelector('[data-resultados]'); };
 const total = (p) => p.locator('[data-resultados]').first().getAttribute('data-resultados').then(Number);
 const tarjetas = (p) => p.locator('[data-tl="TarjetaCategoria"]');
 const aside = (p) => p.locator('aside[data-tl="ColumnaFiltros"]');

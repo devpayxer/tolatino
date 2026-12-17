@@ -5,7 +5,6 @@ import type { Orden } from "@/lib/categoria";
 import { EnlaceCat, EnlacePagina } from "./EnlaceCat";
 import { SemillasComida } from "./SemillasComida";
 import { BuscarEnCategoria } from "./BuscarEnCategoria";
-import { AnchoCorrecto } from "./AnchoCorrecto";
 
 /* C-018 → C-021 · LA CARCASA de la página de categoría (Prototipo APP-NEG-CAT, variante A): una sola vista para las 17 categorías. La columna de filtros
    fija a la izquierda (teléfono: la hoja «Filtros»), el centro limpio —título, cifras, aviso (banda de emergencia), pestañas y fila de iconos—,
@@ -70,7 +69,6 @@ export function Armazon(p: ArmazonProps) {
 
   return (
     <div data-pantalla="APP-NEG-CAT" data-categoria={p.clave} data-vista={movil ? "movil" : "escritorio"} className="mx-auto w-full max-w-[1440px] bg-white pb-[120px] lg:pb-10">
-      <AnchoCorrecto movil={movil} />
       <BuscarEnCategoria ph={p.buscar.ph} slug={p.buscar.slug} label={p.buscar.label} />
       {movil ? (
         <div>

@@ -258,18 +258,13 @@ const desk = (b, extra = {}) => b.newContext({ viewport: { width: 1360, height: 
     const ci = await desk(b); abiertas.push(ci); const pi = await ci.newPage(); mirar(pi, 'inicio');
     await pi.goto(B + '/'); await pi.locator('[data-pantalla="APP-HOME"]').waitFor();
     ok((await pi.locator('[data-bloque="mini-mapa"]').count()) === 1, 'el Inicio en escritorio trae el mini mapa propio en la columna derecha');
-    // CI 50083752591 (anchos): la columna derecha existe desde 1200 (xl, prototipo showRail); el escritorio de 1024 y el iPad apaisado (1194) no la tienen
-    // y el mini mapa queda oculto con ella (sus teselas miden 0). A esos anchos se comprueba eso mismo; desde 1200, que se ve y que sus teselas miden 256.
-    const conRiel = pi.viewportSize().width >= 1200;
-    ok(await pi.locator('[data-bloque="mini-mapa"]').isVisible() === conRiel && await pi.locator('[data-bloque="publica"]').isVisible() === !conRiel,
-      conRiel ? 'desde 1200 el mini mapa se ve en la columna derecha' : `a ${pi.viewportSize().width} px no hay columna derecha: el mini mapa no se ve y «Publica» va plegada en la columna central`);
     // 16 dic · El mini mapa salía gris: la regla base «img { max-width: 100% }» dejaba cada tesela en 0 px dentro de su contenedor de 0 px. Cada tesela
     // mide sus 256 px (aunque en el CI no haya servidor de teselas: el ancho es el de su estilo, cargue o no).
     // 17 dic · Se leía la primera tesela una sola vez, justo al aparecer el Inicio: al hidratar, MapaCercano mide su caja (ResizeObserver), el juego de
     // teselas cambia y React quita la del servidor; leída en ese momento medía 0 (ya fuera de la página). Con la CPU a 4× se reproduce (CI 50035589125
     // y la nocturna 49952078689 de main). Ahora se leen TODAS las teselas en una sola pasada y se espera a que todas midan 256 (más estricto que antes).
     const anchos = () => pi.locator('[data-bloque="mini-mapa"] [data-pieza="mini-mapa"]').evaluate((m) => [...m.querySelectorAll('img')].map((i) => Math.round(i.getBoundingClientRect().width))).catch(() => []);
-    if (conRiel) ok(await espera(async () => { const a = await anchos(); return a.length > 0 && a.every((w) => w === 256); }, 5000, 100), `las teselas del mini mapa miden 256 px (no las encoge max-width): ${JSON.stringify(await anchos())}`);
+    ok(await espera(async () => { const a = await anchos(); return a.length > 0 && a.every((w) => w === 256); }, 5000, 100), `las teselas del mini mapa miden 256 px (no las encoge max-width): ${JSON.stringify(await anchos())}`);
     await shot(pi, 'inicio-1360', false);
     const cuantos = async (u) => { await pi.goto(B + u); await pi.locator('[data-screen-label^="APP-NEG-MAPA"]').waitFor(); const m = /(\d+) NEGOCIOS? · EL MÁS CERCA/.exec(await texto(pi)); return m ? Number(m[1]) : 0; };
     const todos = await cuantos('/mapa'), centro = await cuantos('/mapa?caja=40.94,-75.99,40.97,-75.96'), lejos = await cuantos('/mapa?caja=41.50,-75.50,41.52,-75.48'), enorme = await cuantos('/mapa?caja=10,-120,40,-70');
