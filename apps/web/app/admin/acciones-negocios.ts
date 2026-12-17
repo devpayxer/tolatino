@@ -17,6 +17,7 @@ import type { ResAdm } from "./acciones-colas";
 import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { nivelValido } from "@/lib/precio-nivel";
+import { quienValido } from "@/lib/quien-belleza";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -654,4 +655,22 @@ export async function accesoPanelEquipo(id: string, miembro: string, quitar: boo
   const a = aviso as { dueno: string; persona: string; negocio: string } | null;
   if (r.ok && a) await avisar(a.dueno, quitar ? "biz_equipo_sin_acceso" : "biz_equipo_con_acceso", { persona: a.persona, negocio: a.negocio }, { href: `/panel/${id}/equipo`, ref: ["business", id] }).catch(() => undefined);
   return r;
+}
+
+/* C-019 · Corregir «Para quién atiende» (Belleza: h · m · n · q; vacío = «Sin indicar») con motivo (neg:editar y la ciudad de quien actúa; nada sobre su
+   propio negocio: `hacer`). Lista cerrada de lib/quien-belleza.ts. Queda la marca admin_edits.quien («To’Latino ajustó para quién atiendes» en el panel) hasta
+   que el dueño lo cambie; auditoría con el antes y el después en la misma transacción. */
+export async function quienCorregir(id: string, quien: string[], motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const q = quienValido(quien);
+  if (q === undefined) return no(E2("Elige solo Hombres, Mujeres, Niños o Novias y quince.", "Pick only Men, Women, Kids or Brides and quinceañeras."));
+  return hacer(id, "editar", motivo, async (c, s, b, m) => {
+    const r = (await c.query<{ cat: string; w: unknown }>(`select category_id as cat, category_attrs->'who' as w from businesses where id = $1`, [b.id])).rows[0];
+    if (r?.cat !== "NEG-BELL") return E2("«Para quién atiende» es solo de Belleza.", "“Who they serve” is only for Beauty.");
+    const antes = quienValido(r.w) ?? [];
+    if (JSON.stringify(antes) === JSON.stringify(q)) return E2("Ya tiene esa selección.", "It already has that selection.");
+    await c.query(`update businesses set category_attrs = jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{who}', $2::jsonb, true), admin_edits = admin_edits || jsonb_build_object('quien', jsonb_build_object('at', now(), 'by', $3::text)), updated_at = now() where id = $1`, [b.id, JSON.stringify(q), s.id]);
+    await auditar(c, { actor: s.id, action: "negocio.quien", targetKind: "business", targetId: b.id, city: b.city_id, before: { quien: antes }, after: { quien: q }, reason: m });
+    return null;
+  }, E2("Corregido. El dueño lo ve en su panel.", "Corrected. The owner sees it in their dashboard."));
 }

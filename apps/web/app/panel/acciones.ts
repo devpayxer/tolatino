@@ -280,7 +280,7 @@ export async function aboutGuardar(id: string, x: { es: string; en: string; amen
     await c.query(`update businesses set about = $2::jsonb, amenities = $3, admin_edits = admin_edits - 'about', updated_at = now() where id = $1`, [a.negocio.id, about ? JSON.stringify(about) : null, amen]);
     if (precio !== undefined && precio !== antes?.precio) await c.query(`update businesses set price_level = $2, admin_edits = admin_edits - 'price_level' where id = $1`, [a.negocio.id, precio]);
     if (fundado !== undefined) await c.query(`update businesses set founded_year = $2 where id = $1`, [a.negocio.id, fundado]);
-    if (quien !== undefined) await c.query(`update businesses set category_attrs = jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{who}', $2::jsonb, true) where id = $1`, [a.negocio.id, JSON.stringify(quien)]);
+    if (quien !== undefined) await c.query(`update businesses set category_attrs = jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{who}', $2::jsonb, true)${JSON.stringify(quienValido(antes?.quien) ?? []) !== JSON.stringify(quien) ? " , admin_edits = admin_edits - 'quien'" : ""} where id = $1`, [a.negocio.id, JSON.stringify(quien)]);
     await auditar(c, a, "panel.about", antes, { about, amenities: amen, ...(precio !== undefined ? { precio } : {}), ...(fundado !== undefined ? { fundado } : {}), ...(quien !== undefined ? { quien } : {}) });
   });
   return { ok: true };

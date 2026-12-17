@@ -70,12 +70,29 @@ const enLista = async (p, q, nombre) => {
     const esc = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); await entrarComo(esc, tel);
     await esc.goto(`${B}/panel/${ID}/pagina/about`); await esc.locator('text=PARA QUIÉN ATIENDES').first().waitFor(); await esc.locator('text=PARA QUIÉN ATIENDES').first().scrollIntoViewIfNeeded(); await esc.screenshot({ path: OUT2 + 'panel-para-quien-escritorio.png' });
 
+    // Super Admin corrige con motivo (Hombres + Mujeres, quita Niños): hoja con casillas, motivo obligatorio, auditoría y marca para el dueño.
+    await ad.goto(`${B}/admin/negocios/${ID}?tab=ficha`); await ad.locator('text=LO QUE VE EL CLIENTE').waitFor();
+    await clic(ad.getByText('Para quién atiende', { exact: true }).first().locator("xpath=ancestor::*[.//*[normalize-space(text())='Corregir']][1]").getByText('Corregir', { exact: true }));
+    await clic(ad.getByText('Mujeres', { exact: true })); await clic(ad.getByText('Niños', { exact: true }));
+    const guardar = ad.getByRole('button', { name: 'Guardar', exact: true });
+    ok(await hasta(async () => !!(await vis(guardar)) && await (await vis(guardar)).isDisabled()), 'sin motivo, «Guardar» está apagado');
+    await (await vis(ad.locator('textarea'))).fill(`bel019q ${k}: atiende mujeres, no niños`);
+    await ad.screenshot({ path: OUT2 + 'admin-corregir.png' });
+    await clic(guardar);
+    ok(await hasta(() => who(ID) === '["h","m"]'), 'el Super Admin corrigió: category_attrs.who = ["h","m"]');
+    ok(sql(`select count(*) from audit_entries where action = 'negocio.quien' and target_id = '${ID}' and before->'quien' = '["h","n"]'::jsonb and after->'quien' = '["h","m"]'::jsonb and reason like 'bel019q ${k}:%'`) === '1', 'la corrección quedó en la auditoría con antes, después y motivo');
+    ok(sql(`select (admin_edits ? 'quien')::text from businesses where id = '${ID}'`) === 'true', 'quedó la marca admin_edits.quien');
+    ok(await enLista(lista, 'm', NOMBRE) && !(await enLista(lista, 'n', NOMBRE)), 'ahora sale en Mujeres y ya no en Niños');
+    await p.goto(`${B}/panel/${ID}/pagina/about`);
+    ok(await hasta(async () => (await p.locator('body').innerText()).includes('To’Latino ajustó para quién atiendes')), 'el dueño ve «To’Latino ajustó para quién atiendes»');
+
     // 2 · Desmarcar: deja de salir.
     await p.goto(`${B}/panel/${ID}/pagina/about`); await p.locator('text=PARA QUIÉN ATIENDES').first().waitFor();
-    await clic(p.getByText('Hombres', { exact: true })); await clic(p.getByText('Niños', { exact: true }));
+    await clic(p.getByText('Hombres', { exact: true })); await clic(p.getByText('Mujeres', { exact: true }));
     await clic(p.getByText('Guardar', { exact: true }));
     ok(await hasta(() => who(ID) === '[]'), 'al desmarcar los dos, category_attrs.who = [] («sin indicar»)');
-    ok(!(await enLista(lista, 'h', NOMBRE)) && !(await enLista(lista, 'n', NOMBRE)), 'sin marcar, ya no sale ni en Hombres ni en Niños');
+    ok(sql(`select (admin_edits ? 'quien')::text from businesses where id = '${ID}'`) === 'false', 'al cambiarlo el dueño, la marca de To’Latino se quita');
+    ok(!(await enLista(lista, 'h', NOMBRE)) && !(await enLista(lista, 'm', NOMBRE)), 'sin marcar, ya no sale ni en Hombres ni en Mujeres');
     await ad.goto(`${B}/admin/negocios/${ID}?tab=ficha`);
     ok(await hasta(async () => (await ad.locator('body').innerText()).includes('Sin indicar: no sale al filtrar por')), 'el 360° dice «Sin indicar»');
 
@@ -109,13 +126,29 @@ const enLista = async (p, q, nombre) => {
       const ro = await A.aboutGuardar(bell.id, cuerpo(['h']));
       ok(ro.ok === false && (await w(bell.id)) === '["m"]', 'una petición de otro sitio no se guarda (mismo origen)');
       P.otroOrigen(false); P.sinSesion();
+      // Super Admin (quienCorregir): sin motivo, clave fuera de la lista, y la persona del equipo que es del negocio.
+      const adm = P.accion('app/admin/acciones-negocios'), admId = (await P.q1(`select id::text as id from users where phone = '+15705550199'`)).id;
+      await P.sesion(admId);
+      const r1 = await adm.quienCorregir(bell.id, ['h'], '   ');
+      ok(r1.ok === false && (await w(bell.id)) === '["m"]', 'el Super Admin sin motivo: se rechaza y no cambia nada');
+      const r2 = await adm.quienCorregir(bell.id, ['h', 'zzz'], 'motivo de prueba');
+      ok(r2.ok === false && (await w(bell.id)) === '["m"]', 'el Super Admin con una clave fuera de la lista: se rechaza');
+      const r3 = await adm.quienCorregir(comida.id, ['h'], 'motivo de prueba');
+      ok(r3.ok === false && (await w(comida.id)) === 'null', 'el Super Admin sobre un negocio que no es de Belleza: se rechaza');
+      const suyo = await P.negocio('NEG-BELL', admId, `Barbería del admin ${k}`);
+      const r4 = await adm.quienCorregir(suyo.id, ['h'], 'motivo de prueba');
+      ok(r4.ok === false && (await w(suyo.id)) === 'null', 'el Super Admin que es dueño del negocio no lo corrige desde el 360°');
+      await P.sesion(ajeno);
+      const r6 = await adm.quienCorregir(bell.id, ['q'], 'motivo de prueba');
+      ok(r6.ok === false && (await w(bell.id)) === '["m"]', 'quien no es del equipo del Super Admin no corrige');
+      P.sinSesion();
       const rs = await A.aboutGuardar(bell.id, cuerpo(['h']));
       ok(rs.ok === false && (await w(bell.id)) === '["m"]', 'sin sesión no se guarda');
     } finally { await P.cerrarSesiones(); }
     ok(!err.length, 'sin errores en la página' + (err.length ? ': ' + err.join(' | ') : ''));
   } finally {
     await b.close();
-    sql(`update businesses set status = 'hidden', status_reason = 'bel019q: prueba terminada' where id = '${ID}' or id like 'pn9b-%' and name like '%al revés ${k}'`);
+    sql(`update businesses set status = 'hidden', status_reason = 'bel019q: prueba terminada' where id = '${ID}' or id like 'pn9b-%' and (name like '%al revés ${k}' or name like '%del admin ${k}')`);
   }
   console.log(`bel019q: ${n} comprobaciones`);
   process.exit(0);

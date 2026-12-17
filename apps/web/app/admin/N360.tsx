@@ -16,7 +16,7 @@ import { filasDup } from "./DupFila";
 import { fmtHora } from "@/lib/panel-reglas";
 import { KINDS_LOCAL } from "@/lib/noche-comun";
 import { PuntoAdmin } from "./PuntoAdmin";
-import { cambiarEstado, precioCorregir, tipoNoche, cierreTemporal, editarCampo, foto, licencia, moduloPausar, nota, novedadOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, sello, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
+import { cambiarEstado, precioCorregir, quienCorregir, tipoNoche, cierreTemporal, editarCampo, foto, licencia, moduloPausar, nota, novedadOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, sello, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { N360Dinero } from "./N360Dinero";
@@ -74,7 +74,7 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "comentario.mostrar": E2("volvió a mostrar un comentario en", "showed again a comment on"),
   "negocio.modulo.pausar": E2("pausó un módulo de", "paused a module of"),
   "negocio.modulo.reanudar": E2("reanudó un módulo de", "resumed a module of"),
-  "negocio.noche.tipo": E2("ajustó el tipo de local de", "adjusted the venue type of"), "negocio.precio": E2("corrigió el nivel de precio de", "corrected the price level of"), "negocio.ocultar": E2("ocultó", "hid"),
+  "negocio.noche.tipo": E2("ajustó el tipo de local de", "adjusted the venue type of"), "negocio.precio": E2("corrigió el nivel de precio de", "corrected the price level of"), "negocio.quien": E2("corrigió para quién atiende en", "corrected who they serve at"), "negocio.ocultar": E2("ocultó", "hid"),
   "negocio.suspender": E2("suspendió", "suspended"), "negocio.cerrar": E2("cerró", "closed"), "negocio.restaurar": E2("restauró", "restored"),
   "negocio.cierre_temporal": E2("cerró temporalmente", "temporarily closed"), "negocio.reabrir": E2("reabrió", "reopened"),
   "negocio.dueno.cambiar": E2("cambió el dueño de", "changed the owner of"),
@@ -213,7 +213,12 @@ export function N360({ n, tab, din, oper, operK = "all", evts = null, sop, cpa, 
               nota: "interna", hacer: (m, e) => precioCorregir(n.id, e === "1" || e === "2" || e === "3" ? Number(e) : null, m) }) }] : undefined },
           // C-019 · Para quién atiende (solo Belleza): lo marca el negocio en su panel (Quiénes somos); aquí solo se ve (el filtro «Para quién» de /c/belleza sale de aquí).
           ...(n.cat_id === "NEG-BELL" ? [{ icon: "users", title: E2("Para quién atiende", "Who they serve"), tone: "action",
-            sub: (quienValido(n.who) ?? []).map((k) => { const q = QUIEN_BELLEZA.find((x) => x[0] === k)!; return E2(q[1], q[2]); }).join(" · ") || E2("Sin indicar: no sale al filtrar por «Para quién»", "Not set: doesn’t show when filtering by “For whom”") }] : [])]} />
+            sub: (quienValido(n.who) ?? []).map((k) => { const q = QUIEN_BELLEZA.find((x) => x[0] === k)!; return E2(q[1], q[2]); }).join(" · ") || E2("Sin indicar: no sale al filtrar por «Para quién»", "Not set: doesn’t show when filtering by “For whom”"),
+            tag: n.admin_edits?.quien ? E2("EDITADO POR TO’LATINO", "EDITED BY TO’LATINO") : undefined,
+            actions: P.editar ? [{ label: E2("Corregir", "Correct"), variant: "secondary", onClick: () => setConf({ titulo: E2("Corregir para quién atiende", "Correct who they serve"),
+              sub: E2("Sale en el filtro «Para quién» de Belleza. El dueño ve que To’Latino lo ajustó; el motivo queda en el historial. Sin marcar ninguno = «Sin indicar».", "It shows in Beauty’s “For whom” filter. The owner sees To’Latino adjusted it; the reason stays in the history. None marked = “Not set”."),
+              cta: E2("Guardar", "Save"), elegir: { label: E2("PARA QUIÉN", "FOR WHOM"), multi: true, items: QUIEN_BELLEZA.map((q) => ({ k: q[0], l: E2(q[1], q[2]) })), ini: (quienValido(n.who) ?? []).join(",") },
+              nota: "interna", hacer: (m, e) => quienCorregir(n.id, (e ?? "").split(",").filter(Boolean), m) }) }] : undefined }] : [])]} />
         {/* 9m · El punto en el mapa y «Corregir el punto» (con motivo; el dueño lo ve en su panel). */}
         <PuntoAdmin id={n.id} lat={n.lat} lng={n.lng} centro={[n.clat, n.clng]} fijado={n.geo_fixed} motivoFijado={n.geo_fixed_reason} puede={!!P.editar} />
         <PanelBloques bloques={[{ type: "group", k: E2("HORARIO", "HOURS") }, { type: "kv", cols: 2, items: DIAS(E2).map((d, i) => { const x = n.horas[i]!; return { k: d.toUpperCase(), v: x.on ? `${fmtHora(x.a)} – ${fmtHora(x.b)}${x.two ? ` · ${fmtHora(x.a2)} – ${fmtHora(x.b2)}` : ""}` : E2("Cerrado", "Closed"), fg: x.on ? undefined : "rgba(11,14,18,.6)" }; }) }]} />

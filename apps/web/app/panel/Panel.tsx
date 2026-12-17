@@ -857,6 +857,7 @@ function about(c: Ctx): { blocks: (Bloque | null)[]; ed: Editor } {
   // C-019 · Para quién atiendes (solo Belleza): alimenta el filtro «Para quién» de /c/belleza. Sin marcar = «sin indicar»: no sales al filtrar por quién.
   if (d.quien) {
     out.push({ type: "group", k: E2("PARA QUIÉN ATIENDES", "WHO YOU SERVE") });
+    if (d.quienAdm) out.push({ type: "note", tone: "warn", icon: "edit", t: E2("To’Latino ajustó para quién atiendes. Si lo cambias, se publica lo tuyo.", "To’Latino adjusted who you serve. If you change it, yours is published.") });
     out.push({ type: "chips", k: E2("MARCA TODOS LOS QUE APLIQUEN · SALE EN EL FILTRO «PARA QUIÉN»", "MARK ALL THAT APPLY · SHOWS IN THE “FOR WHOM” FILTER"),
       items: QUIEN_BELLEZA.map(([k, es, en]) => { const on = F.d.quien.includes(k); return { l: E2(es, en), v: on ? "selected" : "filter", onClick: () => F.set({ quien: on ? F.d.quien.filter((q) => q !== k) : QUIEN_BELLEZA.map((q) => q[0]).filter((q) => q === k || F.d.quien.includes(q)) }) }; }) });
     if (!F.d.quien.length) out.push({ type: "note", tone: "info", icon: "users", t: E2("Si no marcas ninguno, no sales cuando alguien filtra por «Para quién». Marca a quién atiendes para que te encuentren.", "If you mark none, you won’t show when someone filters by “For whom”. Mark who you serve so they can find you.") });
