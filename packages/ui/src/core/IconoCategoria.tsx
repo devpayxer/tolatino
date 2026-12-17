@@ -11,7 +11,7 @@ import { createElement, type CSSProperties, type ReactNode } from "react";
 /* 17 dic · El dibujo se arma como elementos de React (nunca HTML crudo: regla semgrep tolatino-html-crudo). Los cuerpos son datos fijos del repo;
    igual, solo pasan estas etiquetas y atributos, y los id de recorte llevan la clave del icono delante (dos iconos en la misma página no chocan). */
 const ETIQUETAS = new Set(["g", "path", "circle", "ellipse", "line", "polygon", "polyline", "rect", "defs", "clipPath"]);
-const ATRIBUTOS = new Set(["d", "points", "cx", "cy", "r", "rx", "ry", "x", "y", "width", "height", "transform", "id", "fill-rule", "style", "clip-path"]);
+const ATRIBUTOS = new Set(["d", "x1", "y1", "x2", "y2", "points", "cx", "cy", "r", "rx", "ry", "x", "y", "width", "height", "transform", "id", "fill-rule", "style", "clip-path"]);
 const camello = (k: string) => k.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 function estilo(css: string, pre: string): CSSProperties {
   const o: Record<string, string> = {};

@@ -155,10 +155,11 @@ const diaCorto = (iso) => { const [, m, d] = iso.split('-').map(Number); return 
     // ── 5 · La página pública: la lista muestra la serie UNA vez con la próxima fecha y «+N FECHAS»; la ficha, FECHAS ──
     // C-003 · La cartelera va por días: la serie sale en el día de su próxima fecha (?dia=), una sola vez.
     const DSW = sql(`select local_date::text from event_dates where id = ${F1}`);
-    await p1.goto(B + `/eventos?dia=${DSW}`);
-    ok(await espera(async () => (await p1.locator(`[data-evento="${SW}"]`).count()) >= 1), 'la serie sale en /eventos (el día de su próxima fecha)');
+    // C-022 · La cartelera pagina (8 en el teléfono, 12 en la computadora): se recorren las páginas del día hasta dar con la serie.
+    const enPaginas = async (p, q, id) => { for (let k = 1; k <= 60; k++) { await p.goto(B + `/eventos?${q}${k > 1 ? `&p=${k}` : ''}`); await espera(async () => (await p.locator('[data-resultados]').count()) > 0); if (await p.locator(`[data-evento="${id}"]`).count()) return k; if (!(await p.locator('[data-tl="Paginacion"] a[rel="next"]').count())) return 0; } return 0; };
+    ok(await enPaginas(p1, `dia=${DSW}`, SW) > 0, 'la serie sale en /eventos (el día de su próxima fecha)');
     ok(await p1.locator(`[data-screen-label="APP-EVT-BUSQ · móvil"] [data-evento="${SW}"]`).count() === 1, '… una sola vez (esa fecha), no una tarjeta por fecha');
-    ok(await contiene(p1, '+5 FECHAS'), 'la tarjeta dice «… · +5 FECHAS»');
+    ok((await p1.locator(`[data-evento="${SW}"]`).getAttribute('href')).includes(`fecha=${F1}`), 'el flyer abre su próxima fecha (la primera viva)');
     await p1.screenshot({ path: OUT + 'e6f-lista-m.png', fullPage: false });
     await p1.goto(B + `/eventos/${SWSLUG}?fecha=${F2}`);
     ok(await contiene(p1, 'FECHAS · CADA') && await contiene(p1, 'Cada fecha tiene sus boletos.'), 'la ficha: «FECHAS · CADA …» con las fechas y «Cada fecha tiene sus boletos.»');
@@ -166,7 +167,7 @@ const diaCorto = (iso) => { const [, m, d] = iso.split('-').map(Number); return 
     await p1.screenshot({ path: OUT + 'e6f-ficha-serie-m.png', fullPage: true });
     const cd = await ctx(1360, 900), pd = await cd.newPage(); await entrar(pd, C1);
     await pd.goto(B + `/eventos/${SWSLUG}?fecha=${F2}`); await contiene(pd, 'FECHAS · CADA'); await pd.screenshot({ path: OUT + 'e6f-ficha-serie-d.png', fullPage: true });
-    await pd.goto(B + `/eventos?dia=${DSW}`); ok(await espera(async () => (await pd.locator(`[data-evento="${SW}"]`).count()) >= 1), 'esperaba: (await pd.locator([data-evento="…"]).count()) >= 1'); await pd.screenshot({ path: OUT + 'e6f-lista-d.png', fullPage: false });
+    ok(await enPaginas(pd, `dia=${DSW}`, SW) > 0, 'esperaba: la serie en alguna página del día'); await pd.screenshot({ path: OUT + 'e6f-lista-d.png', fullPage: false });
     ok(await pd.locator(`[data-evento="${SW}"]`).count() >= 1, 'escritorio: la serie en la lista');
 
     // ── 6 · Panel: FECHA QUE ESTÁS VIENDO, FECHAS (Saltar sin gente; con ventas no), QUIÉN SE PRESENTA, VENDIDOS POR DÍA ──

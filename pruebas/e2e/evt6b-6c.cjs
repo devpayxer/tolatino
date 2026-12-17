@@ -1,5 +1,5 @@
 // 6b · El módulo Eventos del cliente, de punta a punta, en teléfono 390 y escritorio 1360:
-// /eventos (C-003: el calendario de días, el día con su número, sus historias, la fila de tipos, 20 por página con cursor y «Ver más»), /eventos/esta-noche
+// /eventos (C-022: el carrusel de días, los filtros con su número, 8 por página en el teléfono y 12 en la computadora, páginas), /eventos/esta-noche
 // (RSVP desde la historia), la ficha oscura (fiesta) y clara (comida) con su JSON-LD, guardar (corazón, con entrar y volver) → Mi cuenta ›
 // Guardados › Eventos, RSVP con personas, «Ya no voy», «Cupo lleno», 3 personas a la vez por los últimos lugares (una entra) en la
 // pantalla y 10 a la vez en la base (no pasa del cupo), lo oculto / en revisión / de organizador bloqueado / con el módulo apagado o
@@ -88,38 +88,42 @@ const PARR = 'parroquia-santa-maria', CASA = 'taquiza-don-chuy';
     // C-003 · La cartelera por días (calendario): hoy es «Esta noche» con sus historias; cada día trae SU lista y su número.
     const HOY = sql(`select (now() at time zone 'America/New_York')::date::text`), D = (n) => sql(`select ((now() at time zone 'America/New_York')::date + ${n})::text`);
     const diaDe = (id) => sql(`select local_date::text from event_dates where event_id = ${id} and ends_at > now() and status = 'scheduled' order by starts_at limit 1`);
-    const enDia = (d) => (d === HOY ? '/eventos' : `/eventos?dia=${d}`);
+    const enDia = (d) => `/eventos?dia=${d}`;
     const totalDe = (d) => Number(sql(`select count(distinct d.event_id) from event_dates d where d.listable and d.city_id = 'hzl' and d.starts_at > now() - interval '18 hours' and d.ends_at > now() and d.local_date = '${d}'
       and (d.geom is null or st_dwithin(d.geom, (select center from cities where id = 'hzl'), 5 * 1609.34))`));
+    const MV = '[data-screen-label="APP-EVT-BUSQ · móvil"]';
+    // C-022 · La cartelera con filtros: 8 por página en el teléfono, 12 en la computadora; todo el día se lee página por página (sin repetir).
+    const sigue = (p) => p.locator('[data-tl="Paginacion"] a[rel="next"]').count();
+    const eventosDelDia = async (p, q) => { const ids = [], t = []; for (let k = 1; k <= 60; k++) { await p.goto(B + `/eventos?${q}${k > 1 ? `&p=${k}` : ''}`); await espera(async () => (await p.locator('[data-resultados]').count()) > 0); t.push(await texto(p)); ids.push(...(await p.locator('[data-evento]').evaluateAll((xs) => xs.map((x) => x.getAttribute('data-evento'))))); if (!(await sigue(p))) break; } return { ids, texto: t.join(' ') }; };
     await am.goto(B + '/eventos');
-    ok(await espera(async () => (await am.locator('[data-screen-label="APP-EVT-BUSQ · móvil"] [data-titulo-dia]').innerText()) === 'Esta noche'), 'hoy: «Esta noche»');
-    ok(Number(await am.locator('[data-screen-label="APP-EVT-BUSQ · móvil"] [data-historias]').getAttribute('data-historias')) >= 2, 'las historias de hoy (anillos)');
+    ok(await espera(async () => (await am.locator(`${MV} [data-dia]`).count()) === 8), 'el carrusel de días (hoy + 6 + «más») en el teléfono');
     const t0 = await texto(am);
     ok(!t0.includes('VER COMO HISTORIAS') && !t0.includes('EL PRECIO QUE VES ES EL QUE PAGAS') && !t0.includes('ESTE FINDE'), 'sin «Ver como historias», sin la franja del precio y sin la fila de fechas');
     const tHoy = totalDe(HOY);
-    ok(await contiene(am, `${tHoy} ${tHoy === 1 ? 'EVENTO' : 'EVENTOS'}`) && t0.includes('Rosario en la plaza'), `«${tHoy} EVENTOS» de hoy y la lista de hoy`);
-    ok(!t0.includes('Feria 01') && !t0.includes('Taller en casa'), 'hoy no trae lo de otros días');
-    // El día de las ferias: 20 y «Ver más» (cursor dentro del día).
+    await am.goto(B + enDia(HOY));
+    ok(await espera(async () => Number(await am.locator(`${MV} [data-resultados]`).getAttribute('data-resultados')) === tHoy), `hoy: «${tHoy} eventos» (lo que la base marca listable hoy en el radio)`);
+    const hoyLista = await eventosDelDia(am, `dia=${HOY}`);
+    ok(hoyLista.texto.includes('Rosario en la plaza') && !hoyLista.texto.includes('Feria 01') && !hoyLista.texto.includes('Taller en casa'), 'hoy trae la lista de hoy y no lo de otros días');
+    // El día de las ferias: más de 8 → páginas de 8 (teléfono), sin repetir ni perder ninguno.
     const DF = D(3), total = totalDe(DF);
     await am.goto(B + enDia(DF));
-    ok(total > 20 && await contiene(am, `${total} EVENTOS`), `el día de las ferias: «${total} EVENTOS» (lo que la base marca listable ese día en el radio)`);
-    ok((await am.locator('[data-screen-label="APP-EVT-BUSQ · móvil"] [data-evento]').count()) === 20 && await contiene(am, 'Ver más'), 'la primera página trae 20 y «Ver más»');
-    await clic(am.getByRole('button', { name: 'Ver más' }));
-    ok(await espera(async () => (await am.locator('[data-screen-label="APP-EVT-BUSQ · móvil"] [data-evento]').count()) === total), `«Ver más» trae el resto con el cursor: ${total} tarjetas, ninguna repetida`);
-    ok(!(await vis(am.getByRole('button', { name: 'Ver más' }))), 'sin más páginas, sin «Ver más»');
+    ok(total > 12 && await espera(async () => Number(await am.locator(`${MV} [data-resultados]`).getAttribute('data-resultados')) === total), `el día de las ferias: «${total} eventos»`);
+    ok((await am.locator(`${MV} [data-evento]`).count()) === 8 && await sigue(am) === 1, 'la primera página trae 8 y «Siguiente»');
+    const ferias = await eventosDelDia(am, `dia=${DF}`);
+    ok(ferias.ids.length === total && new Set(ferias.ids).size === total, `las páginas traen los ${total}, ninguno repetido`);
+    ok(await sigue(am) === 0, 'la última página no tiene «Siguiente»');
     await am.screenshot({ path: OUT + 'e6b-busq-m.png', fullPage: true });
     // Pasado mañana: lo oculto y lo que está en revisión no salen; lo de quien trabaja desde casa sí.
-    await am.goto(B + enDia(D(2)));
-    const t2 = await texto(am);
+    const t2 = (await eventosDelDia(am, `dia=${D(2)}`)).texto;
     ok(t2.includes('Taller en casa') && !t2.includes('Oculto por To Latino') && !t2.includes('Esperando revision'), 'lo oculto por To’Latino y lo que está en revisión no salen en la lista de su día');
     await ad.goto(B + '/eventos'); await ad.waitForTimeout(600); await ad.screenshot({ path: OUT + 'e6b-busq-d.png', fullPage: true });
-    ok(await contiene(ad, 'Rosario en la plaza'), 'escritorio: la lista de hoy');
+    ok(await espera(async () => (await ad.locator('[data-evento]').count()) === 12), 'escritorio: 12 por página');
     // Filtros (en el día del Jueves de Bachata)
     const DJ = diaDe(EJ);
-    await am.goto(B + enDia(DJ) + (DJ === HOY ? '?' : '&') + 't=boleto'); ok(await contiene(am, 'Jueves de Bachata') && !(await texto(am)).includes('Karaoke latino'), 'Con boleto: solo con boletos');
-    await am.goto(B + enDia(DJ) + (DJ === HOY ? '?' : '&') + 't=bachata'); ok(await contiene(am, 'Jueves de Bachata') && !(await texto(am)).includes('Comedia dominicana'), 'género Bachata');
-    // (copia 6c) la semilla 0035 deja la «Comedia dominicana» (con boletos) HOY desde el 10 nov: el vacío se prueba con un tipo que hoy no tiene nada.
-    await am.goto(B + '/eventos?t=salsa'); ok(await contiene(am, 'Nada con esos filtros'), 'vacío: «Nada con esos filtros»');
+    let r = await eventosDelDia(am, `dia=${DJ}&precio=boleto`); ok(r.texto.includes('Jueves de Bachata') && !r.texto.includes('Karaoke latino'), 'Con boleto: solo con boletos');
+    r = await eventosDelDia(am, `dia=${DJ}&i=bachata`); ok(r.texto.includes('Jueves de Bachata') && !r.texto.includes('Comedia dominicana'), 'icono Bachata');
+    // (copia 6c) la semilla 0035 deja la «Comedia dominicana» (con boletos) HOY desde el 10 nov: el vacío se prueba con un género que hoy no tiene nada.
+    await am.goto(B + `/eventos?dia=${HOY}&i=salsa`); ok(await contiene(am, 'No hay eventos con esos filtros') && await contiene(am, 'Borrar filtros'), 'vacío: «No hay eventos con esos filtros» y «Borrar filtros»');
 
     // ── 2 · Esta noche (historias) y RSVP desde la historia ──
     const c1 = await nueva(390, 844); await entrar(c1, C1);

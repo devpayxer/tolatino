@@ -24,3 +24,6 @@ export { PestanasCategoria, type PestanasCategoriaProps, type PestanaCategoria }
 export { Paginacion, numerosPagina, type PaginacionProps } from "./core/Paginacion";
 export { ChipsMarcados, type ChipsMarcadosProps, type ChipMarcado } from "./core/ChipsMarcados";
 export { OrdenarMenu, type OrdenarMenuProps, type OpcionOrdenCategoria } from "./core/OrdenarMenu";
+
+export { FlyerEvento, type FlyerEventoProps } from "./core/FlyerEvento";
+export { CarruselDias, type CarruselDiasProps, type DiaCarrusel } from "./core/CarruselDias";

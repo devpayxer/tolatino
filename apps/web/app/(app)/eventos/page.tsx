@@ -2,49 +2,51 @@ import type { Metadata } from "next";
 import { after } from "next/server";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
+import { anchoInicial } from "@/lib/ancho";
 import { contexto } from "@/lib/eventos";
-import { DIA_ISO, destacadosEventos, diasConEventos, estaNoche, eventosCiudad, generosFiltro, hoyDeCiudad, misRsvpN, patrocinadosEventos } from "@/lib/evt-publico";
-import { sumarDias } from "@/lib/evt-comun";
+import { carteleraFilas, carteleraTarjetas, misRsvpN, patrocinadosEventos, type TarjetaEvt } from "@/lib/evt-publico";
+import { armarCartelera, filtrosPuestos, leerEstado } from "@/lib/evt-cartelera";
+import { diaCorto, hora } from "@/lib/evt-comun";
 import { misBoletosN } from "@/lib/boletos";
 import { contarVistas } from "@/lib/patrocinio";
 import { ubicacion } from "@/lib/ubicacion";
 import { PantallaPronto } from "../PantallaPronto";
-import { Eventos } from "./Eventos";
+import { Eventos, type FlyerDato } from "./Eventos";
 import { PieWeb } from "../_legal/PieWeb";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Eventos · To'Latino", description: "Fiestas, shows, clases, cultos y eventos de la comunidad cerca de ti, día por día." };
+export const metadata: Metadata = { title: "Eventos · To'Latino", description: "Fiestas, shows, clases, cultos y eventos de la comunidad cerca de ti, con filtros por día, género, precio y edad." };
 
-const WL = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("Domingo", "Sunday"), E2("Lunes", "Monday"), E2("Martes", "Tuesday"), E2("Miércoles", "Wednesday"), E2("Jueves", "Thursday"), E2("Viernes", "Friday"), E2("Sábado", "Saturday")]; };
-const MS = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
-const diasEntre = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
-
-/* APP-EVT-BUSQ · C-003 (canvas tolatino-master+, «Eventos (variantes)» D; prototipo bqVals): Patrocinados (los de la base, pagados y activos) →
-   calendario de días con hoy en el centro (zona de la ciudad) → el día elegido («Esta noche», «Mañana», «Sábado 26») con su número de eventos →
-   sus historias → una fila de tipos → sus eventos (20 por página con cursor). El día va en la dirección (?dia=AAAA-MM-DD; hoy no la lleva): el
-   servidor decide qué sale cada día. */
-export default async function Page({ searchParams }: { searchParams: Promise<{ dia?: string; t?: string }> }) {
-  const [sp, lang, u] = await Promise.all([searchParams, idioma(), yo()]);
+/* APP-EVT-BUSQ · C-022 (canvas, «To'Latino Eventos búsqueda»; reemplaza la de C-003): la cartelera con filtros. El estado vive en la dirección
+   (?dia ?cuando ?i ?precio ?edad ?lugar ?dist ?orden ?p) y el servidor lo valida contra listas cerradas (lib/evt-cartelera.ts · leerEstado). UNA consulta
+   ligera trae una fila por fecha viva de la ciudad (carteleraFilas); de ahí salen los eventos, el número de cada opción y de cada día, sin una consulta por
+   opción; solo las tarjetas de la página se piden completas (carteleraTarjetas). 12 por página en la computadora y 8 en el teléfono (lib/ancho). Patrocinados:
+   los de la base (pagados y activos), solo cuando no se filtra, con su conteo de vistas. */
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [sp, lang, u, ancho] = await Promise.all([searchParams, idioma(), yo(), anchoInicial()]);
   const loc = await ubicacion(u);
   if (loc.c.status !== "on") return <PantallaPronto loc={loc} lang={lang} userId={u?.id ?? null} />;
-  const es = lang === "es", E = (a: string, b: string) => (es ? a : b);
-  const [G, hoy] = await Promise.all([generosFiltro(), hoyDeCiudad(loc.ciudad)]);
-  // El día: de hoy en adelante (hasta 120 días); un día pasado o mal escrito es hoy.
-  const dia = typeof sp.dia === "string" && DIA_ISO.test(sp.dia) && sp.dia >= hoy && sp.dia <= sumarDias(hoy, 120) ? sp.dia : hoy;
-  const t = sp.t === "gratis" || sp.t === "boleto" || sp.t === "comunidad" || G.some((g) => g.key === sp.t) ? String(sp.t) : "todo";
-  // 9t · Destacados de Eventos (lo que fijó el equipo, sin cobro): la fila «Destacados en …» y, en la lista del día, primero (lo decide el servidor).
-  const [lista, historias, spon, misRsvp, misBol, conEventos, ctx, dest] = await Promise.all([
-    eventosCiudad(loc, { dia, t }, null, u?.id ?? null, es), estaNoche(loc, u?.id ?? null, es, 12, dia), patrocinadosEventos(loc, u?.id ?? null, es),
-    misRsvpN(u?.id ?? null), misBoletosN(u?.id ?? null), diasConEventos(loc, sumarDias(hoy, 45)), contexto(), destacadosEventos(loc, u?.id ?? null, es),
+  const es = lang === "es", E2 = (a: string, b: string) => dosIdiomas(es, a, b), movil = ancho < 1024;
+  const { D, filas, fijados } = await carteleraFilas(loc);
+  const s = leerEstado(sp, D.hoy), c = armarCartelera(filas, s, D, movil, fijados), filtrando = filtrosPuestos(s) > 0;
+  const [tarjetas, spon0, misRsvp, misBol, ctx] = await Promise.all([
+    carteleraTarjetas(loc, c.pagina_ids, u?.id ?? null, es),
+    // Patrocinados: solo sin filtros (se esconde al filtrar); la vitrina la decide el servidor, como siempre. Salen 3.
+    filtrando ? Promise.resolve([]) : patrocinadosEventos(loc, u?.id ?? null, es),
+    misRsvpN(u?.id ?? null), misBoletosN(u?.id ?? null), contexto(),
   ]);
+  const spon = spon0.slice(0, 3);
   // Vistas de Patrocinados: una por persona (o dispositivo) y día por patrocinio, después de responder; los robots no cuentan.
   if (spon.length && !ctx.robot) after(() => contarVistas("evento", spon.map((x) => x.sid), u?.id ?? null, u ? null : ctx.dev));
-  // El calendario: hasta 2 días después del último día con eventos (entre 10 y 45 días), y siempre hasta el día elegido.
-  const ultimo = conEventos.at(-1), fin = Math.max(10, Math.min(45, ultimo ? diasEntre(hoy, ultimo) + 2 : 0), diasEntre(hoy, dia));
-  const [y, m, d] = dia.split("-").map(Number), dow = new Date(Date.UTC(y!, m! - 1, d!)).getUTCDay();
-  const titulo = dia === hoy ? E("Esta noche", "Tonight") : dia === sumarDias(hoy, 1) ? E("Mañana", "Tomorrow")
-    : `${WL(es)[dow]!} ${d}${dia.slice(0, 7) !== hoy.slice(0, 7) ? ` ${MS(es)[m! - 1]!}` : ""}`;
-  return (<><Eventos es={es} ciudad={loc.c.name} estado={loc.c.state} dia={dia} hoy={hoy} fin={sumarDias(hoy, fin)} conEventos={conEventos} titulo={titulo} t={t}
-    generos={G.map((g) => ({ k: g.key, l: es ? g.label.es : g.label.en || g.label.es }))} lista={lista} historias={historias} spon={spon} dest={dest} mios={misRsvp} bol={misBol} /><PieWeb /></>);
+
+  // El día del flyer: «HOY» o «VIE 25» (en el idioma de quien mira).
+  const diaDe = (k: TarjetaEvt) => { if (k.ldate === D.hoy) return E2("HOY", "TODAY"); const t = diaCorto(k.ldate, es).split(" "); return `${t[0]} ${es ? t[1] : t[2]}`.toUpperCase(); };
+  const plano = (k: TarjetaEvt): FlyerDato => ({ id: k.id, href: k.href, titulo: k.title, foto: k.img, dia: diaDe(k), edad: k.edad ? `${k.edad}+` : null, precio: k.price, gratis: k.free, hora: hora(k.h0), lugar: k.venue,
+    van: k.van > 0 ? E2(`${k.van} van`, `${k.van} going`) : "" });
+  return (<>
+    <Eventos es={es} movil={movil} ciudad={loc.c.name} estado={loc.c.state} s={s} c={c} hoy={D.hoy} items={tarjetas.map(plano)} bol={misBol} rsvp={misRsvp}
+      spon={spon.map((k) => ({ ...plano(k), sid: k.sid }))} />
+    <PieWeb />
+  </>);
 }
