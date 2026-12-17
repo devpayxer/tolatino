@@ -313,7 +313,7 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr, alPub }: { es: boolean
 
   const T = h.destacada, raices = [...h.raices, ...extra], n = pub.comentarios;
   const kick = T ? `${h.kicker === "mejor" ? E2(`LE SIRVIÓ A ${primero(pub.autor.nombre).toUpperCase()}`, `HELPED ${primero(pub.autor.nombre).toUpperCase()}`) : E2("MÁS VOTADA", "TOP VOTED")} · ${T.up} ${E2(T.up === 1 ? "VOTO" : "VOTOS", T.up === 1 ? "VOTE" : "VOTES")}` : "";
-  const ph = dest ? E2("Escribe tu respuesta…", "Write your reply…") : editando ? E2("Edita tu comentario…", "Edit your comment…") : pub.kind === "pregunta" ? E2("¿Conoces a alguien? Recomiéndalo o cuenta tu experiencia…", "Know someone? Recommend them or share your experience…") : E2("Escribe un comentario…", "Write a comment…");
+  const ph = dest ? E2("Escribe tu respuesta…", "Write your reply…") : editando ? E2("Edita tu comentario…", "Edit your comment…") : pub.kind === "pregunta" ? E2("¿Conoces a alguien? Recomiéndalo…", "Know someone? Recommend them…") : E2("Escribe un comentario…", "Write a comment…");
   const cajaOn = !h.cerrados && !san && puede;
   const irOrden = (k: string) => router.replace(`/comunidad/p/${pub.id}${k === "new" ? "?o=new" : ""}`, { scroll: false });
   const caja = (

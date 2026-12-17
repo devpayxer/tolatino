@@ -59,8 +59,10 @@ const verTr = (l) => l.locator('[data-tr="ver"]');
   await stubArriba(); servidor(STUB);
   const b = await chromium.launch(); const err = [];
   const mira = (pg) => { pg.on('pageerror', (e) => err.push(e.message));
-    // 16 dic · Esta prueba reinicia el servidor a mitad: el canal en vivo del hilo (SSE) se corta y el navegador lo anota; la pantalla se vuelve a conectar sola.
-    pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_TUNNEL_CONNECTION_FAILED|status of 404|ERR_INCOMPLETE_CHUNKED_ENCODING|ERR_CONNECTION_REFUSED|ERR_EMPTY_RESPONSE/.test(m.text())) err.push('console: ' + m.text()); }); };
+    // 16 dic · Esta prueba reinicia el servidor a mitad: el canal en vivo del hilo (SSE, /api/comunidad/vivo) se corta y el navegador lo anota; la pantalla
+    // se vuelve a conectar sola. Solo ese corte se perdona, y solo si viene del canal en vivo: cualquier otro error de red sigue contando.
+    const corteDelVivo = (m) => /ERR_INCOMPLETE_CHUNKED_ENCODING|ERR_CONNECTION_REFUSED|ERR_EMPTY_RESPONSE/.test(m.text()) && /\/api\/comunidad\/vivo/.test((m.location() || {}).url || '');
+    pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_TUNNEL_CONNECTION_FAILED|status of 404/.test(m.text()) && !corteDelVivo(m)) err.push('console: ' + m.text()); }); };
   const tel = async (lang) => { const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }); if (lang) await c.addCookies([{ name: 'tl_lang', value: lang, url: B }]); const p = await c.newPage(); mira(p); return p; };
   const esc = async (lang) => { const c = await b.newContext({ viewport: { width: 1360, height: 900 } }); if (lang) await c.addCookies([{ name: 'tl_lang', value: lang, url: B }]); const p = await c.newPage(); mira(p); return p; };
   try {
