@@ -7595,6 +7595,3 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   registro en base64), vistas; la lista se tapa desde «N resultados» hacia abajo (cambia con la hora), como Comida. Pendiente de ajuste visual: en la
   fila de iconos de Hogar «Electrodomésticos» se parte en dos («Electrodomést / icos»). Los guardianes del motor nuevo se cambiaron con permiso del
   fundador (fila CN); por CC lo que afloja un guardián sube solo, pero aquí el código y su guardián no se pueden separar sin dejar main en rojo: van juntos.
-- **17 dic · Hogar: capturas renovadas** (corrida 50183595884, `aprobar=si`, vistas): «Electrodo-/mésticos» con guion en la fila de iconos (antes se
-  partía a mitad de palabra). Comunidad en vivo en el muro (0481) revisado por otro modelo: sin hallazgos altos ni medios; S-01 a S-03 (lo mío
-  recién publicado) arreglados; S-04 (la cifra de comentarios no se pone al día si moderación devuelve un comentario) queda en LAUNCH.
