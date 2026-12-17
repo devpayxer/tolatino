@@ -37,7 +37,7 @@ export function ComunidadViva({ d, h, es, conSesion, abrir = null, irCom = "" }:
   const bienvenida = con(d.monedas > 0 ? h.barrioBienvenida : h.barrioBienvenidaSin, { n: d.monedas, r: rangoDe(d.rangos[0]!).toUpperCase() });
   return (
     <section data-screen-label="APP-HOME · El barrio está hablando" className="px-5 lg:px-0">
-      <h2 className="mb-4 flex items-center gap-2.5 font-display text-[19px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink"><UI.IconoSeccion id="com" size={26} />{h.barrioTitulo}</h2>
+      <h2 className="mb-4 flex items-center gap-2.5 font-display text-[19px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink"><UI.IconoSeccion id="com" size={26} /><span>{h.barrioTitulo}</span></h2>
       <div className="overflow-hidden rounded-[22px] border border-line bg-white">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 px-4 pb-3 pt-4 lg:flex-nowrap lg:px-[18px] lg:py-4">
           {/* 16 dic · En el teléfono, 3 caras y «EN VIVO» arriba, y el conteo debajo a lo ancho (con 5 caras se partía en tres líneas en un iPhone SE);
