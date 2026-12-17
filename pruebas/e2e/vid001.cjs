@@ -79,7 +79,16 @@ const caso = (vid) => sql(`select id from queue_items where queue = 'medios' and
     ok(await pv.locator('video[data-video-tarjeta]').count() === 0 && await pv.locator('[data-tl="TarjetaCategoria"]').count() > 0, '/c/belleza (C-019): sin tarjetas con video, la misma tarjeta A para todos');
     await pv.screenshot({ path: OUT + 'c001-tarjeta-390.png' });
     // Vitrina (AK): el video se mueve SOLO en la celda grande de la galería y ya no hay anillo sobre un logo.
-    // La tarjeta con vitrina (video en la celda grande, caja HOY) sigue en Buscar: ahí se mira lo mismo.
+    // La tarjeta con vitrina (video en la celda grande, caja HOY) sigue en Buscar: ahí se mira lo mismo, con el video aprobado puesto a una barbería Pro de
+    // Belleza (copia de la fila; al final queda «quitado») y su oferta de hoy.
+    BB = sql(`select b.id from businesses b join business_stats_cache s on s.business_id = b.id where b.category_id = 'NEG-BELL' and b.city_id = 'hzl' and b.status = 'active' and s.plan = 'pro'
+      and not exists (select 1 from business_videos v where v.business_id = b.id and v.status = 'aprobado') order by b.id limit 1`);
+    sql(`insert into business_videos (business_id, city_id, url, poster_url, seconds, width, height, bytes, status, reviewed_by, reviewed_at, uploaded_by)
+         select '${BB}', city_id, url, poster_url, seconds, width, height, bytes, 'aprobado', reviewed_by, now(), uploaded_by from business_videos where id = ${VA}`);
+    NOVB = sql(`select not ('nov' = any(modules_on)) from businesses where id = '${BB}'`) === 't';
+    if (NOVB) sql(`update businesses set modules_on = array_append(modules_on, 'nov') where id = '${BB}'`); // «Novedades» encendido (post_en_vivo lo exige)
+    POSTB = sql(`insert into business_posts (business_id, city_id, kind, title, body, ends_at, created_by, price_now_cents, price_was_cents)
+      select '${BB}', city_id, 'oferta', 'Hoy hay sancocho de la casa', 'Desde las 11.', now() + interval '1 day', '${D0}', 900, 1200 from businesses where id = '${BB}' returning id`).split('\n')[0];
     const NOMBREBB = sql(`select name from businesses where id = '${BB}'`);
     await pv.goto(B + '/buscar?q=' + encodeURIComponent(NOMBREBB)); await pv.waitForLoadState('networkidle').catch(() => {});
     const cartaV = pv.locator('article[data-vitrina="pro"]', { has: pv.locator('video[data-video-tarjeta]'), hasText: NOMBREBB }).first(); // `has` se busca DENTRO de la tarjeta: no puede empezar por `article`

@@ -5,7 +5,7 @@ import { db, tx } from "./db";
 import { HORAS_LLAVE_STRIPE, llaveDe } from "./cobros";
 import { SIN_RESPUESTA } from "./cobro-fuera";
 import { pasarela, type Verificar } from "./pagos/pasarela";
-import { COLUMNAS, CTE, DESDE, EXTRAS, FOTOS, condiciones, conFotos, type ConFotosJ, type PedidoGrupos, type Regla, type Resultado } from "./categoria";
+import { COLUMNAS, CTE, DESDE, EXTRAS, FOTOS, condiciones, conFotos, type ConFotosJ, type Regla, type Resultado } from "./categoria";
 import type { Punto } from "./punto";
 import type { Tarjeta } from "./tarjeta";
 import { llave } from "./llaves-proveedores";
@@ -764,15 +764,14 @@ export async function terminarPorDueno(negocio: string, quien: string, id: strin
 /* ── La vitrina de la página de categoría ── */
 /* Los patrocinios activos de la categoría en la ciudad, con lo que pide la página (país, antojo, filtros) y en el radio de la lista: el negocio
    también sigue en su lugar normal de la lista. Rotan cada hora (nadie sale siempre primero). Una consulta; las tarjetas las arma armarTarjetas. */
-export async function vitrinaCategoria(p: Punto, cat: string, sub: Regla | null, filtros: string[], grupos: PedidoGrupos = {}): Promise<(Resultado & { sid: string })[]> {
+export async function vitrinaCategoria(p: Punto, cat: string, sub: Regla | null, filtros: string[]): Promise<(Resultado & { sid: string })[]> {
   const params: unknown[] = [p.ciudad, cat];
   const extra = condiciones({ sub, filtros }, params);
-  const extraG = condiciones({ sub: null, filtros: [], ...grupos }, params);   // C-019 → C-021: los grupos de la categoría (condiciones ya armadas), sin repetir la regla
   const r = await db().query<Resultado & ConFotosJ & { sid: string; rn?: number }>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — condiciones() solo pone $n; CTE validado
     `${CTE(p)},
           sp as (select id, business_id from sponsorships where city_id = $1 and category_id = $2 and status = 'activo' and starts_at <= now() and ends_at > now()),
-          base as (select ${COLUMNAS}, (select sp.id from sp where sp.business_id = b.id order by sp.id limit 1) as sn ${DESDE} and b.category_id = $2 and b.id in (select business_id from sp)${extra}${extraG}),
+          base as (select ${COLUMNAS}, (select sp.id from sp where sp.business_id = b.id order by sp.id limit 1) as sn ${DESDE} and b.category_id = $2 and b.id in (select business_id from sp)${extra}),
           r as (select *, sn::text as sid, (row_number() over (order by sn) - 1)::int as rk, count(*) over ()::int as nn from base)
      select r.*, ${FOTOS("r")}, ${EXTRAS("r")} from r order by mod(rk + (extract(epoch from now()) / 3600)::bigint, greatest(nn, 1)) limit ${cfgPuestos}`,
     params);

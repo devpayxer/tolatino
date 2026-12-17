@@ -8,7 +8,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
-const L = 'apps/web/lib/patrocinio.ts', A = 'apps/web/app/panel/acciones-patrocinio.ts', PG = 'apps/web/app/(app)/c/[slug]/page.tsx',
+const L = 'apps/web/lib/patrocinio.ts', A = 'apps/web/app/panel/acciones-patrocinio.ts', CO = 'apps/web/app/(app)/c/[slug]/Comida.tsx', CV = 'apps/web/app/(app)/c/[slug]/CategoriaVista.tsx',
   T = 'apps/web/app/(app)/c/[slug]/Patrocinados.tsx', M = 'packages/db/migrations/0173_patrocinios.sql', M5 = 'packages/db/migrations/0175_patrocinio_devoluciones.sql', M7 = 'packages/db/migrations/0207_patrocinio_devolucion_pregunta.sql',
   CZ = 'apps/web/lib/conciliacion.ts';
 const G = 'patrocinioDelServidor';
@@ -29,7 +29,12 @@ const casos = [
   [A, '  if (!(await enLaWeb())) return EN_APP;\n  const dur', '  const dur'],
   [A, '  if (on === true && !(await enLaWeb())) return EN_APP;\n', ''],
   // La página saca Patrocinados sin los filtros; una etiqueta por tarjeta.
-  [PG, 'vitrinaCategoria(loc, c.id, sub ? reglas.get(sub)! : null, elegidos)', 'vitrinaCategoria(loc, c.id, null, [])'],
+  // C-018 → C-021: con algo elegido sale la vitrina igual (sin respetarlo); «filtrando» sin la subcategoría o sin la distancia; las tarjetas de otra lista.
+  [CO, 'filtrando ? Promise.resolve([]) : vitrinaCategoria(loc, cat, null, [])', 'vitrinaCategoria(loc, cat, null, [])'],
+  [CV, 'filtrando ? Promise.resolve([]) : vitrinaCategoria(loc, cat, null, [])', 'vitrinaCategoria(loc, cat, null, [])'],
+  [CO, 'const filtrando = !!sub || f.length > 0 ||', 'const filtrando = f.length > 0 ||'],
+  [CV, 'const filtrando = !!sub || E.dist != null ||', 'const filtrando = !!sub ||'],
+  [CV, 'const patrocinados = spon0.map((x, i) => ({ sid: vit[i]!.sid,', 'const patrocinados = tarjetas.map((x, i) => ({ sid: res.items[i]!.id,'],
   [T, '<span className={`truncate font-display', '<span className="rounded bg-ink/60 px-2">PATROCINADO</span><span className={`truncate font-display'],
   // La base: sin candado o sin tope; se puede cambiar el precio pagado; el libro se edita; las cifras a mano.
   [M, "perform pg_advisory_xact_lock(hashtextextended('pat:' || new.city_id || ':' || new.category_id, 0));", '-- sin candado'],

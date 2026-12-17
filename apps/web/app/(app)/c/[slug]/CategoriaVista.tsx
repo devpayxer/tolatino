@@ -55,7 +55,7 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
     Promise.all(colGrupos.map((g) => contar(loc, cat, regla, condsEstado(grupos, E, g.id), g.opciones.map((o) => o.pred)))),
     contarSubs(loc, cat, null, []),
     contarSubs(loc, cat, regla, condsEstado(grupos, E, "tipo")),
-    filtrando ? Promise.resolve([]) : vitrinaCategoria(loc, cat, null, [], {}),
+    filtrando ? Promise.resolve([]) : vitrinaCategoria(loc, cat, null, []),
   ]);
   const ids = res.items.map((x) => x.id);
   const [tarjetas, tradeNombres, spon0] = await Promise.all([
@@ -179,24 +179,29 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
   const pildorasDe = (b: Resultado, tj: Tarjeta): PildoraCategoria[] => {
     const p: PildoraCategoria[] = [], has = (k: string) => b.tags.includes(k);
     const oferta = b.oferta ? { texto: b.oferta, tono: "oferta" as const } : null;
+    /* Prototipo TLBEL / TLHOG (C-019, C-020): el orden de las píldoras y que una no repita lo que ya dice otra (la espera «Sin cita · 20 min» ya dice «Sin cita»). */
     if (cat === "NEG-BELL") {
       if (b.fromHome) p.push({ texto: L("En su casa", "At their home"), tono: "verde" });   /* nunca la calle: el negocio que trabaja desde casa no publica su dirección */
       else if (b.radius) p.push({ texto: L(`A domicilio · hasta ${b.radius} mi`, `At your home · up to ${b.radius} mi`), tono: "verde" });
       if (oferta) p.push(oferta);
-      if (has("walkin")) p.push({ texto: L("Sin cita", "Walk-ins"), tono: "gris" });
-      else if (b.attrs.soloCita === true || (has("cita") && !has("walkin"))) p.push({ texto: L("Solo con cita", "By appointment only"), tono: "ambar" });
-      if (b.desdeCents) p.push({ texto: L(`Desde ${usd(b.desdeCents)}`, `From ${usd(b.desdeCents)}`), tono: "gris" });
-      const e = tarjetaAttr(b, "eta"); if (e) p.push({ texto: e, tono: "gris" });
+      const e = tarjetaAttr(b, "eta");
+      if (e) p.push({ texto: e, tono: "gris" });
+      if (has("walkin")) { if (!e || !/sin cita|walk-in/i.test(e)) p.push({ texto: L("Sin cita", "Walk-ins"), tono: "gris" }); }
+      else if (!e && (b.attrs.soloCita === true || has("cita"))) p.push({ texto: L("Solo con cita", "By appointment only"), tono: "ambar" });
+      const fee = tarjetaAttr(b, "fee");
+      if (fee) p.push({ texto: fee, tono: "gris" });
+      else if (b.desdeCents) p.push({ texto: L(`Desde ${usd(b.desdeCents)}`, `From ${usd(b.desdeCents)}`), tono: "gris" });
     } else if (cat === "NEG-HOGAR") {
-      const ll = b.llegaHoy;
+      const ll = b.llegaHoy, e = tarjetaAttr(b, "eta"), caliente = (x: string) => /hoy|today|24\/7|emergencia|emergency/i.test(x);
       if (ll?.antesDe != null && has("sameday")) p.push({ texto: L(`Llega hoy · antes de las ${horaCorta(ll.antesDe)}`, `Arrives today · before ${horaCorta(ll.antesDe)}`), tono: "verde" });
       else if (ll?.h24) p.push({ texto: L("Emergencia 24/7", "24/7 emergency"), tono: "verde" });
+      else if (e) p.push({ texto: e, tono: caliente(e) ? "verde" : "gris" });
       if (oferta) p.push(oferta);
-      if (has("presfree")) p.push({ texto: L("Presupuesto gratis", "Free estimate"), tono: "gris" });
+      const fee = tarjetaAttr(b, "fee");
+      if (fee) p.push({ texto: fee, tono: "gris" });
       else if (has("hora") && ll?.tarifaCents) p.push({ texto: L(`${usd(ll.tarifaCents)} por hora`, `${usd(ll.tarifaCents)} per hour`), tono: "gris" });
-      else if (has("trabajo")) p.push({ texto: L("Precio por trabajo", "Price per job"), tono: "gris" });
       if (has("lic") && has("seguro")) p.push({ texto: L("Licencia y seguro", "Licensed and insured"), tono: "ambar" });
-      const e = tarjetaAttr(b, "eta"); if (e && p.length < 3) p.push({ texto: e, tono: "gris" });
+      else if (has("presfree")) p.push({ texto: L("Presupuesto gratis", "Free estimate"), tono: "gris" });
     } else {
       /* Lo que el negocio dijo de sí en su tarjeta (attrs.tarjeta: «eta» y «fee», los que ya salían) y la línea de hoy («Hoy: cover $15 · 18+», «Se acabó por hoy»). */
       const hoy = b.pro ? lineaHoy(tj) : null;
@@ -208,7 +213,8 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
       const claves = [...new Set([P.stats_tag, ...(cfg.quick ?? [])])].filter((k) => k !== "open" && has(k) && etqFiltro.has(k));
       claves.forEach((k, i) => { const x = etqFiltro.get(k)!; if (!p.some((q) => q.texto.toLowerCase().includes(x.toLowerCase()))) p.push({ texto: x, tono: i === 0 ? "verde" : "gris" }); });   /* sin repetir lo que ya dice otra píldora */
     }
-    return p.slice(0, 3);
+    /* Nunca dos píldoras iguales («Presupuesto gratis» como tarifa del negocio y como etiqueta): la primera se queda. */
+    return p.filter((x, i) => p.findIndex((y) => y.texto.toLowerCase() === x.texto.toLowerCase()) === i).slice(0, 3);
   };
   const cards: TarjetaVista[] = res.items.map((b, i) => {
     const tj = tarjetas[i]!, anos = b.anos != null && b.anos >= 1 ? `${b.anos} ${es ? (b.anos === 1 ? "AÑO" : "AÑOS") : b.anos === 1 ? "YEAR" : "YEARS"}` : "";

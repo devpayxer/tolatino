@@ -10,17 +10,14 @@ import { db, tx } from "@/lib/db";
 import { mismoOrigen } from "@/lib/cuenta";
 import { LIMITES_PLAN, MODULOS_POR_CIUDAD, type DiaPlantilla } from "@/lib/admin-catalogo";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
-import { claveMosaico, mosaicosConFoto, type Pagina } from "@/lib/categoria";
 import type { ResAdm } from "./acciones-colas";
-import { esSuNegocio } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const limpio = (m: unknown, max = 500) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 const sinAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const CAT = /^NEG-[A-Z]+$/, SUB = /^NEG-[A-Z]+-\d{2,3}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-class FotoNoAdjunta extends Error {} // lanzada dentro de la transacción: deshace todo el pedido (ni la portada ni la auditoría)
+const CAT = /^NEG-[A-Z]+$/, SUB = /^NEG-[A-Z]+-\d{2,3}$/;
 const listo = () => { revalidatePath("/admin/catalogo"); };
 
 async function hacer(fn: (c: PoolClient, s: Staff) => Promise<string | null>, ok: string): Promise<ResAdm> {
@@ -271,140 +268,6 @@ export async function catEjemplo(cat: string, campo: string, texto: string, moti
       before: { categoria: k.es, ejemplo: `${campo === "ph_nombre" ? "Nombre del negocio" : "Ítem propio"}: ${k.v ? `${k.v.es} / ${k.v.en}` : "—"}` }, after: { ejemplo: `${t.es} / ${t.en}` }, reason: m });
     return null;
   }, E2("Ejemplo guardado. Sale en Publica tu negocio desde ahora.", "Example saved. It shows in List your business from now on."));
-}
-
-/* Portada de la página de una categoría (Catálogo › la categoría › «Portada de la página»): la foto de /c/<categoría>. La foto la sube un Admin por la misma
-   ruta de las fotos públicas (/api/medios: pasa por la revisión automática, decisión AJ; una retenida o rechazada no devuelve id y no llega aquí). Aquí se
-   PONE: todo o nada dentro de una transacción. La foto pedida tiene que ser de quien la pone, visible, pública y de nuestro almacén (/medios/n/…); si no se
-   puede adjuntar (no es suya, ya pasó a privada o a revisión, ya se usó) se lanza y se deshace TODO («Esa foto no existe.», nunca ok sin ella: guardián
-   fotosAdjuntarTodoONada). La foto pasa a ser DE LA CATEGORÍA (media.owner_kind 'category', 0214); la anterior queda «removed/replaced» (nada se borra).
-   categories.page_admin solo lleva la clave «hero» (lo demás de la página sigue de fábrica; la semilla nunca lo toca) y SOLO se escribe aquí (guardián
-   portadaCategoriaDelEquipo). La página lee sin memoria (force-dynamic): el cambio se ve en la siguiente carga. */
-export async function catPortada(cat: string, mediaId: string, motivo: string): Promise<ResAdm> {
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  if (typeof cat !== "string" || !CAT.test(cat)) return no(E2("Esa categoría no existe.", "That category does not exist."));
-  if (typeof mediaId !== "string" || !UUID.test(mediaId)) return no(E2("Esa foto no existe.", "That photo does not exist."));
-  const m = limpio(motivo);
-  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
-  if (!(await mismoOrigen())) return no(E2("No permitido.", "Not allowed."));
-  try {
-    return await hacer(async (c, s) => {
-      const k = (await c.query<{ es: string; fab: string | null; ya: string | null }>(
-        `select name->>'es' as es, page->>'hero' as fab, page_admin->>'hero' as ya from categories where id = $1 and page ? 'title' for update`, [cat])).rows[0];
-      if (!k) return E2("Esa categoría no existe.", "That category does not exist.");
-      // 30 nov (0260 · revisión de Fable, M12b, la DECISIÓN TOMADA «Tu negocio») · Ni una foto de su propio negocio (el mismo contenido, sha256, que una
-      // foto de un negocio suyo: sus_negocios) en la portada o un mosaico de una categoría: sería destacar su negocio. Guardián equipoNoActuaSobreSuNegocio.
-      const suya = (await c.query<{ n: string[] }>(`select array(select distinct x.owner_id from media x where x.owner_kind = 'business' and x.owner_id = any(sus_negocios($2::uuid))
-          and x.sha256 = (select y.sha256 from media y where y.id = $1::uuid)) as n`, [mediaId, s.id])).rows[0]?.n ?? [];
-      if (await esSuNegocio(c, s.id, ...suya)) return E2("Esa foto es de un negocio tuyo (la misma que tiene un negocio del que eres dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la portada de una categoría la pone otra persona del equipo.", "That photo belongs to a business of yours (the same one a business you own or are on the team of has, or an account merged with yours does): another team member sets a category cover.");
-      const f = (await c.query<{ url: string }>(
-        `update media set owner_kind = 'category', owner_id = $1, sort = 0 where id = $2::uuid and owner_kind = 'user' and uploaded_by = $3 and owner_id = $3::text
-            and status = 'visible' and not rev_sin_c2 and not private and purged_at is null and url like '/medios/n/%' returning url`, [cat, mediaId, s.id])).rows[0];
-      if (!f) throw new FotoNoAdjunta();
-      await c.query(`update media set status = 'removed', removed_reason = 'replaced', removed_by = $3, removed_at = now() where owner_kind = 'category' and owner_id = $1 and status in ('visible', 'review') and id <> $2::uuid`, [cat, mediaId, s.id]);
-      await c.query(`update categories set page_admin = jsonb_set(coalesce(page_admin, '{}'::jsonb), '{hero}', to_jsonb($2::text)), updated_at = now() where id = $1`, [cat, f.url]);
-      await auditar(c, { actor: s.id, action: "catalogo.cat.portada", targetKind: "category", targetId: cat,
-        before: { categoria: k.es, portada: k.ya ? `foto del equipo · ${k.ya}` : "de fábrica" }, after: { portada: `foto del equipo · ${f.url}` }, reason: m });
-      return null;
-    }, E2("Portada cambiada. Ya se ve en la página de la categoría.", "Cover changed. It now shows on the category page."));
-  } catch (e) { if (e instanceof FotoNoAdjunta) return no(E2("Esa foto no existe.", "That photo does not exist.")); throw e; }
-}
-
-/* Volver a la portada de fábrica: quita la clave «hero» de page_admin (la página vuelve a categories.page) y deja la foto del equipo «removed/replaced». */
-/* 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · Solo lectura: si la foto recién subida es la de un negocio suyo (el mismo contenido, sha256, que una
-   foto de un negocio suyo), con la MISMA consulta y la misma regla que catPortada y catMosaico. La pantalla no ofrece «Poner de portada» ni «Poner en el
-   mosaico» y lo dice; las dos lo vuelven a exigir al guardar. No escribe nada. Guardián equipoNoActuaSobreSuNegocio. */
-export async function catFotoSuya(mediaId: string): Promise<boolean> {
-  if (typeof mediaId !== "string" || !UUID.test(mediaId)) return false;
-  const s = await staff();
-  if (!s || !s.puede("cat", "editar")) return false;
-  const n = (await db().query<{ n: string[] }>(`select array(select distinct x.owner_id from media x where x.owner_kind = 'business' and x.owner_id = any(sus_negocios($2::uuid))
-      and x.sha256 = (select y.sha256 from media y where y.id = $1::uuid)) as n`, [mediaId, s.id])).rows[0]?.n ?? [];
-  const suya = await esSuNegocio(db(), s.id, ...n);
-  return suya;
-}
-
-export async function catPortadaFabrica(cat: string, motivo: string): Promise<ResAdm> {
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  if (typeof cat !== "string" || !CAT.test(cat)) return no(E2("Esa categoría no existe.", "That category does not exist."));
-  const m = limpio(motivo);
-  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
-  if (!(await mismoOrigen())) return no(E2("No permitido.", "Not allowed."));
-  return hacer(async (c, s) => {
-    const k = (await c.query<{ es: string; ya: string | null }>(`select name->>'es' as es, page_admin->>'hero' as ya from categories where id = $1 for update`, [cat])).rows[0];
-    if (!k) return E2("Esa categoría no existe.", "That category does not exist.");
-    if (!k.ya) return E2("Ya tiene la portada de fábrica.", "It already has the factory cover.");
-    await c.query(`update media set status = 'removed', removed_reason = 'replaced', removed_by = $2, removed_at = now() where owner_kind = 'category' and owner_id = $1 and status in ('visible', 'review')`, [cat, s.id]);
-    await c.query(`update categories set page_admin = coalesce(page_admin, '{}'::jsonb) - 'hero', updated_at = now() where id = $1`, [cat]);
-    await auditar(c, { actor: s.id, action: "catalogo.cat.portada_fabrica", targetKind: "category", targetId: cat,
-      before: { categoria: k.es, portada: `foto del equipo · ${k.ya}` }, after: { portada: "de fábrica" }, reason: m });
-    return null;
-  }, E2("Vuelve la portada de fábrica.", "The factory cover is back."));
-}
-
-/* Mosaicos de la página de una categoría (Catálogo › la categoría › «Mosaicos de la página», 0217): la foto de cada mosaico de subcategoría de
-   /c/<categoría> (filas de fotos y capítulos), incluidos los que salían en gris porque su foto de origen ya no existe. Mismas
-   garantías que la portada: la foto la sube un Admin por la ruta de las fotos públicas (revisión automática, AJ) y aquí se PONE, todo o nada; si no
-   se puede adjuntar (no es suya, pasó a privada o a revisión, ya se usó) se lanza y se deshace TODO («Esa foto no existe.»). La clave del mosaico
-   tiene que ser uno de los mosaicos con foto de ESTA página (la de ?sub=<clave>); la foto pasa a ser DE ESE MOSAICO (media.owner_kind 'category',
-   owner_id '<categoría>/<clave>': no la confunde la portada, que es owner_id = la categoría) y la anterior queda «removed/replaced». En
-   categories.page_admin solo se toca la clave de ese mosaico dentro de «tiles» (la base lo impone: 0217), SOLO aquí (guardián
-   mosaicosCategoriaDelEquipo). La página pinta la del equipo mientras siga visible; si no, la original; sin original, el gris. */
-export async function catMosaico(cat: string, clave: string, mediaId: string, motivo: string): Promise<ResAdm> {
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  if (typeof cat !== "string" || !CAT.test(cat)) return no(E2("Esa categoría no existe.", "That category does not exist."));
-  if (!claveMosaico(clave)) return no(E2("Ese mosaico no existe.", "That tile does not exist."));
-  if (typeof mediaId !== "string" || !UUID.test(mediaId)) return no(E2("Esa foto no existe.", "That photo does not exist."));
-  const m = limpio(motivo);
-  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
-  if (!(await mismoOrigen())) return no(E2("No permitido.", "Not allowed."));
-  try {
-    return await hacer(async (c, s) => {
-      const k = (await c.query<{ es: string; page: Pagina; ya: string | null }>(
-        `select name->>'es' as es, page, page_admin->'tiles'->>$2 as ya from categories where id = $1 and page ? 'title' for update`, [cat, clave])).rows[0];
-      if (!k) return E2("Esa categoría no existe.", "That category does not exist.");
-      const t = mosaicosConFoto(k.page).find((x) => x.key === clave);
-      if (!t) return E2("Ese mosaico no existe.", "That tile does not exist.");
-      // 30 nov (0260 · revisión de Fable, M12b, la DECISIÓN TOMADA «Tu negocio») · Ni una foto de su propio negocio (el mismo contenido, sha256, que una
-      // foto de un negocio suyo: sus_negocios) en la portada o un mosaico de una categoría: sería destacar su negocio. Guardián equipoNoActuaSobreSuNegocio.
-      const suya = (await c.query<{ n: string[] }>(`select array(select distinct x.owner_id from media x where x.owner_kind = 'business' and x.owner_id = any(sus_negocios($2::uuid))
-          and x.sha256 = (select y.sha256 from media y where y.id = $1::uuid)) as n`, [mediaId, s.id])).rows[0]?.n ?? [];
-      if (await esSuNegocio(c, s.id, ...suya)) return E2("Esa foto es de un negocio tuyo (la misma que tiene un negocio del que eres dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la portada de una categoría la pone otra persona del equipo.", "That photo belongs to a business of yours (the same one a business you own or are on the team of has, or an account merged with yours does): another team member sets a category cover.");
-      const f = (await c.query<{ url: string }>(
-        `update media set owner_kind = 'category', owner_id = $1, sort = 0 where id = $2::uuid and owner_kind = 'user' and uploaded_by = $3 and owner_id = $3::text
-            and status = 'visible' and not rev_sin_c2 and not private and purged_at is null and url like '/medios/n/%' returning url`, [`${cat}/${clave}`, mediaId, s.id])).rows[0];
-      if (!f) throw new FotoNoAdjunta();
-      await c.query(`update media set status = 'removed', removed_reason = 'replaced', removed_by = $3, removed_at = now() where owner_kind = 'category' and owner_id = $1 and status in ('visible', 'review') and id <> $2::uuid`, [`${cat}/${clave}`, mediaId, s.id]);
-      await c.query(`update categories set page_admin = jsonb_set(coalesce(page_admin, '{}'::jsonb), '{tiles}', coalesce(page_admin->'tiles', '{}'::jsonb) || jsonb_build_object($2::text, $3::text)), updated_at = now() where id = $1`, [cat, clave, f.url]);
-      await auditar(c, { actor: s.id, action: "catalogo.cat.mosaico", targetKind: "category", targetId: cat,
-        before: { categoria: k.es, mosaico: t.label.es, foto: k.ya ? `foto del equipo · ${k.ya}` : t.photo ? "la original" : "sin foto" }, after: { foto: `foto del equipo · ${f.url}` }, reason: m });
-      return null;
-    }, E2("Mosaico cambiado. Ya se ve en la página de la categoría.", "Tile changed. It now shows on the category page."));
-  } catch (e) { if (e instanceof FotoNoAdjunta) return no(E2("Esa foto no existe.", "That photo does not exist.")); throw e; }
-}
-
-/* Volver a la foto original de un mosaico: quita SOLO la clave de ese mosaico de page_admin.tiles (sin mosaicos del equipo, la clave «tiles» se va
-   y page_admin queda como estaba) y deja su foto del equipo «removed/replaced». Sin original, el mosaico vuelve al gris. */
-export async function catMosaicoOriginal(cat: string, clave: string, motivo: string): Promise<ResAdm> {
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  if (typeof cat !== "string" || !CAT.test(cat)) return no(E2("Esa categoría no existe.", "That category does not exist."));
-  if (!claveMosaico(clave)) return no(E2("Ese mosaico no existe.", "That tile does not exist."));
-  const m = limpio(motivo);
-  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
-  if (!(await mismoOrigen())) return no(E2("No permitido.", "Not allowed."));
-  return hacer(async (c, s) => {
-    const k = (await c.query<{ es: string; page: Pagina | null; ya: string | null }>(
-      `select name->>'es' as es, page, page_admin->'tiles'->>$2 as ya from categories where id = $1 for update`, [cat, clave])).rows[0];
-    if (!k) return E2("Esa categoría no existe.", "That category does not exist.");
-    if (!k.ya) return E2("Ese mosaico ya tiene su foto original.", "That tile already has its original photo.");
-    const t = k.page && "title" in k.page ? mosaicosConFoto(k.page).find((x) => x.key === clave) : undefined;
-    await c.query(`update media set status = 'removed', removed_reason = 'replaced', removed_by = $2, removed_at = now() where owner_kind = 'category' and owner_id = $1 and status in ('visible', 'review')`, [`${cat}/${clave}`, s.id]);
-    await c.query(`update categories set page_admin = case when (page_admin->'tiles') - $2::text = '{}'::jsonb then page_admin - 'tiles'
-                     else jsonb_set(page_admin, '{tiles}', (page_admin->'tiles') - $2::text) end, updated_at = now() where id = $1`, [cat, clave]);
-    await auditar(c, { actor: s.id, action: "catalogo.cat.mosaico_original", targetKind: "category", targetId: cat,
-      before: { categoria: k.es, mosaico: t?.label.es ?? clave, foto: `foto del equipo · ${k.ya}` }, after: { foto: t?.photo ? "la original" : "sin foto" }, reason: m });
-    return null;
-  }, E2("Vuelve la foto original del mosaico.", "The tile’s original photo is back."));
 }
 
 /* Límites Free/Pro por módulo: son valores de Configuración (lib/config.ts, cambiarConfig: límites, auditoría antes → después en la misma

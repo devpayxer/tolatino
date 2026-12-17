@@ -105,7 +105,6 @@ const SOP_SOLTAR = 'Lo tienes asignado, pero no lo atiendes tú: suéltalo para 
 const COP_P = 'Este caso es tuyo (tu cuenta o una que se juntó con la tuya): lo atiende otra persona del equipo; El Compa no te sugiere la respuesta.';
 const COP_N = 'Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo atiende otra persona del equipo; El Compa no te sugiere la respuesta.';
 const SOP_LISTA = 'Los casos tuyos o de un negocio tuyo (tu cuenta o una que se juntó con la tuya, o eres su dueño o de su equipo) salen con el candado: los atiende otra persona del equipo.';
-const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio del que eres dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la portada de una categoría la pone otra persona del equipo.';
 
 (async () => {
   // ── Las cuentas y la fusión (la real, lib/datos/fusionar.ts: Gabi en Hilda; la pide Vero y la aprueba Karla, nadie del equipo todavía) ──
@@ -360,16 +359,7 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
       // (N3, 30 nov) Ni «Me hago cargo» (la dejaría «con dueño» a su nombre y el resto del equipo dejaría de mirarla) ni «Reabrir».
       const rh = [await AK.alertaNota(REV, 'me_hago_cargo', 'Prueba equipo9b2'), await AK.alertaNota(ALF, 'me_hago_cargo', 'Prueba equipo9b2'), await AK.alertaNota(ALF, 'reabierta', 'Prueba equipo9b2')];
       ok(rh.every((x) => !x.ok && x.mensaje === DIN), `«Me hago cargo» y «Reabrir» no se hacen sobre la alerta del dinero de su negocio (la de la alerta o la del pago)${rh.some((x) => x.mensaje !== DIN) ? ` (${JSON.stringify(rh.map((x) => x.mensaje))})` : ''}`);
-      // (M12b · DECISIÓN TOMADA) La portada de una categoría: no con la foto de su negocio (la misma que subió como suya).
-      const ACAT = cargarApp('apps/web/app/admin/acciones-catalogo.ts', STUBS);
-      const pc = await ACAT.catPortada('NEG-FOOD', FOTO, 'Prueba equipo9b2');
-      ok(!pc.ok && pc.mensaje === FOTO_CAT, `Catálogo: la portada de una categoría no lleva la foto de su negocio (${pc.mensaje})`);
-      // (Fusión 0260: lo que queda, (1)) La pantalla pregunta con catFotoSuya (la misma consulta de catPortada) antes de ofrecer «Poner de portada».
-      const fs1 = await ACAT.catFotoSuya(FOTO);
-      SESION.staff = equipo(K);
-      const fs2 = await ACAT.catFotoSuya(FOTO);
-      SESION.staff = equipo(H);
-      ok(fs1 === true && fs2 === false, `Catálogo: catFotoSuya dice si la foto es de un negocio suyo (Hilda: ${fs1}; Karla: ${fs2})`);
+      // (17 dic, decisión del fundador) La portada y los mosaicos de la categoría ya no existen en el Catálogo (ni sus acciones): ese caso se retiró con ellos.
       // (N5, 30 nov) Un caso que caso_partes no conoce: «Asignar a…» lo dice con el texto de abrir(), no con «es de esa persona». Hoy la base no deja insertar un
       // subject_kind sin rama (queue_items_subject_kind_check): partesDelCaso va con un doble que da ESE caso por desconocido; lo demás es real.
       const SPR = cargar('apps/web/lib/su-persona.ts');
@@ -545,11 +535,7 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
         [NH, JSON.stringify({ es: `Cupón ${TAG}`, en: `Coupon ${TAG}` }), H]))).rows[0].id;
       INC = (await crudo((k) => k.query(`insert into delivery_incidents (driver_user, business_id, city_id, kind, note, created_by) values ($1, $2, 'hzl', 'reclamo', $3::jsonb, $4) returning id::text`,
         [U, NH, JSON.stringify({ es: `Prueba ${TAG}`, en: `Test ${TAG}` }), K]))).rows[0].id;
-      const { elegirFoto } = require('../lib/elegir-foto.cjs');
       const { medios } = require('../lib/negocio-nuevo.cjs');
-      const FOTO_ARCH = ENT.rec('fotos') + '/portada.jpg';
-      let shaFoto = null;
-      const subir = (p) => elegirFoto(p, FOTO_ARCH, { ruta: /\/api\/medios$/, toque: (x) => x.getByText('Cambiar foto', { exact: true }).first(), listo: (x) => x.getByText('NUEVA', { exact: true }).first().waitFor({ timeout: 30000 }) });
       const LOCKCASO = 'Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo. No lo tomas';
       // (2 dic · T1) El copiloto encendido para ver «Sugerir respuesta con El Compa» en la ayuda de NM (como adm7i y compa7g: los interruptores del copiloto y
       // de la app, y sin pausa de Hazleton); los interruptores vuelven a como estaban al terminar. La pausa de NH (la de esta prueba) se queda: por eso, NM.
@@ -667,32 +653,6 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
           ok(await contiene(p, `Prueba ${TAG}`) && await contiene(p, LOCK.cpa) && !(await enFila(p, `Prueba ${TAG}`, 'Retirar')), `${w} · El Compa › Canales: el número de su negocio sin «Retirar»`);
           await fila(p, `Prueba ${TAG}`).scrollIntoViewIfNeeded();
           await p.screenshot({ path: `${OUT}eq9b2-compa-numero-${w}.png`, fullPage: false });
-          // Catálogo: la foto que sube es la misma (sha256) que una de NH. La primera vez (control) todavía no lo es: sí ofrece «Poner de portada»; después
-          // NH tiene esa foto y la misma subida ya no lo ofrece.
-          // conf3 (confirmación 48298634315, iPhone SE): la app sube la foto reducida en el teléfono y, si esa no llega (400 de WebKit), la reintenta con el
-          // archivo ORIGINAL (lib/subir-foto.ts, subidaReintenta): el servidor la guarda con otro sha256. NH tiene la foto en las DOS formas en que la app
-          // la puede guardar (la reducida, de la subida de control, y la original, subida aquí desde Node con la sesión de Hilda), así la prueba no depende
-          // de si WebKit dejó pasar la primera subida. Guardián fotoSuyaDosFormas.
-          await p.goto(B + '/admin/catalogo?c=NEG-EDU');
-          await p.locator('text=PORTADA DE LA PÁGINA').first().waitFor();
-          if (!shaFoto) {
-            await subir(p);
-            ok(await boton(p, 'Poner de portada') && !(await texto(p)).includes(FOTO_CAT), 'control: una foto que no es de su negocio sí ofrece «Poner de portada»');
-            shaFoto = (await q1(`select sha256 from media where uploaded_by = $1::uuid and owner_kind = 'user' and url like '/medios/n/%' order by created_at desc limit 1`, [H])).sha256;
-            const { enviar, multipart, LIMITE } = require('../lib/subida-cruda.cjs');
-            const cookie = (await p.context().cookies(B)).map((c) => `${c.name}=${c.value}`).join('; ');
-            const st = await enviar(B + '/api/medios', { cookie, origin: B, 'content-type': `multipart/form-data; boundary=${LIMITE}` }, multipart(require('fs').readFileSync(FOTO_ARCH), 'portada.jpg', 'image/jpeg'), true);
-            const shaOriginal = (await q1(`select sha256 from media where uploaded_by = $1::uuid and owner_kind = 'user' and url like '/medios/n/%' order by created_at desc limit 1`, [H])).sha256;
-            ok(st === 200 && !!shaFoto && !!shaOriginal, `la foto queda en NH en sus dos formas: la reducida en el teléfono y la original (${st}, ${shaFoto === shaOriginal ? 'el mismo sha' : 'dos sha'})`);
-            for (const [k, sha] of [['cat', shaFoto], ['cat-original', shaOriginal]])
-              await crudo((c) => c.query(`insert into media (owner_kind, owner_id, url, uploaded_by, status, sha256) values ('business', $1, $2, $3::uuid, 'visible', $4)`, [NH, `/medios/n/eq9b2-${RUN}-${k}.jpg`, H, sha]));
-            await pulsar(p, 'Descartar');
-          }
-          await subir(p);
-          ok(await contiene(p, FOTO_CAT) && !(await boton(p, 'Poner de portada')) && await boton(p, 'Descartar'), `${w} · Catálogo: la foto de su negocio sin «Poner de portada»`);
-          await p.getByText(FOTO_CAT).first().evaluate((e) => e.scrollIntoView({ block: 'center' }));
-          await p.screenshot({ path: `${OUT}eq9b2-catalogo-${w}.png`, fullPage: false });
-          await pulsar(p, 'Descartar');
           await p.goto(B + `/admin/contenido?q=${encodeURIComponent(TAG)}`);
           ok(await contiene(p, 'Lo que escribió tu cuenta (o una que se juntó con la tuya) y lo de un negocio tuyo sale sin acciones: lo decide otra persona del equipo.') && await contiene(p, `${TAG} de Hilda`),
             `${w} · Contenido: lo suyo sin acciones y lo dice`);

@@ -6,7 +6,7 @@ const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const G = 'buscarEscribeAlMomento';
 const T = 'apps/web/app/(app)/buscar/teclado.tsx', BU = 'apps/web/app/(app)/buscar/Buscar.tsx', AS = 'apps/web/app/(app)/AppShell.tsx';
-const CA = 'apps/web/app/(app)/c/[slug]/Categoria.tsx', DE = 'apps/web/app/(app)/buscar/Desplegable.tsx', GL = 'apps/web/app/globals.css';
+const BC = 'apps/web/app/(app)/c/[slug]/BuscarEnCategoria.tsx', AR = 'apps/web/app/(app)/c/[slug]/Armazon.tsx', SC = 'apps/web/app/(app)/c/[slug]/SemillasComida.tsx', DE = 'apps/web/app/(app)/buscar/Desplegable.tsx', GL = 'apps/web/app/globals.css';
 const NUEVO = 'apps/web/app/(app)/comunidad/CajaPrueba.tsx';
 const casos = [
   // El puente.
@@ -20,8 +20,10 @@ const casos = [
   [T, '(escrito + input.value).slice(0, 120)', '(escrito + "").slice(0, 120)', 'lo tecleado en la caja en ese instante se pierde (no sale del valor de la caja)'],
   // Los toques que llevan a Buscar.
   [AS, 'abrirTeclado(bp?.ph ?? t.searchIn); router.push(bp?.href ?? "/buscar");', 'router.push(bp?.href ?? "/buscar");', 'la barra de arriba navega sin abrir el teclado'],
-  [CA, 'const buscar = () => { abrirTeclado(v.buscarEn); router.push(buscarHref); };', 'const buscar = () => { router.push(buscarHref); };', 'el buscador de la categoría navega sin abrir el teclado'],
-  [CA, 'const buscar = () => { abrirTeclado(v.buscarEn); router.push(buscarHref); };', 'const buscar = () => { router.push(buscarHref); abrirTeclado(v.buscarEn); };', 'el teclado se abre después de navegar'],
+  // C-018 → C-021: en la categoría, el «Buscar» de arriba busca dentro de ella; ninguna pieza de /c/ navega a Buscar por su cuenta.
+  [BC, 'usarBuscadorPagina(ph, `/buscar?cat=${slug}`, { slug, label });', 'usarBuscadorPagina(ph, "/buscar", { slug, label });', 'el «Buscar» de arriba en la categoría ya no busca dentro de ella'],
+  [AR, '<BuscarEnCategoria ph=', '<BuscarEnCategoriaX ph=', 'la carcasa de la categoría no monta su buscador'],
+  [SC, 'onAbrir={() => router.push(`/publica?semilla=${x.id}`)}', 'onAbrir={() => router.push(`/buscar?q=${x.name}`)}', 'una pieza de la categoría navega a Buscar sin abrir el teclado'],
   // La caja que lo recibe.
   [BU, '    const { tomar, evento } = usarTeclado(inRef);', '    const { tomar, evento } = { tomar: () => {}, evento: "x" };', 'la caja de Buscar no toma el foco del puente'],
   [BU, '    window.addEventListener(evento, tomar);', '', 'con Buscar ya abierta (escritorio), tocar «Buscar» no le da el foco'],
