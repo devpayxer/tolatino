@@ -20,7 +20,7 @@ const casos = [
   [C, "and not m.private and m.purged_at is null) q) as fotos_j", "and not m.private) q) as fotos_j", 'ninguna purgada'],
   [C, "m.status = 'visible' and not m.private", "m.status <> 'removed' and not m.private", 'solo las visibles'],
   [C, "filter (where q.rn <= 3)", "filter (where q.rn <= 4)", 'las tres primeras'],
-  [C, 'select r.*, ${FOTOS("r")} from r order by pro desc', 'select r.*, ${FOTO("r")} from r order by pro desc', 'resultados() trae las fotos de la galería con FOTOS()'],
+  [C, 'select r.*, ${FOTOS("r")}, ${EXTRAS("r")} from r order by pro desc', 'select r.*, ${FOTO("r")}, ${EXTRAS("r")} from r order by pro desc', 'resultados() trae las fotos de la galería con FOTOS()'],
   ['apps/web/lib/buscar.ts', 'count(*) over () as total, ${FOTOS("base")} from base', 'count(*) over () as total, ${FOTO("base")} from base', 'la consulta de esta lista trae las fotos de la galería'],
   ['apps/web/lib/tarjetas.ts', 'const ids = items.map((x) => x.id);', 'const ids = items.map((x) => x.id); void db().query("select url from media");', 'armarTarjetas no consulta fotos'],
   ['apps/web/lib/tarjetas.ts', 'fotos: b.fotos ?? ', 'fotos: [] ?? ', 'la tarjeta arma sus fotos y su total'],

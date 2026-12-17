@@ -1,4 +1,5 @@
 import "server-only";
+import { moduloPrecio, sugerirPrecio } from "./precio-nivel";
 import { valor, valores } from "./config";
 import { db } from "./db";
 import { yo, type Yo } from "./cuenta";
@@ -109,14 +110,18 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   if (!acc.soloVer) await (await import("./suscripcion")).procesar(id).catch(() => undefined);
   const b = (await db().query<{
     id: string; name: string; cat: string; city: string; ciudad: string; ciudad_on: boolean; status: string; plan: string; verified: boolean; review_count: number;
-    attrs: Record<string, any>; logo: string | null; about: Bi | null; amen: string[]; op: string; from_home: boolean; mods: string[]; evt_aplica: boolean; pausa_cot: string | null; pausa_staff: string | null;
+    attrs: Record<string, any>; logo: string | null; about: Bi | null; amen: string[]; precio: 1 | 2 | 3 | null; fundado: number | null; precio_prom: number | null; op: string; from_home: boolean; mods: string[]; evt_aplica: boolean; pausa_cot: string | null; pausa_staff: string | null;
     email_ok: boolean; owner: string | null; tz: string; dow: number; hm: string; hoy: string; hora: number; open: boolean; closed_today: boolean; created: string;
     status_reason: string | null; temp_until: string | null; temp_reason: string | null; admin_edits: Record<string, unknown>; phone: string | null; owner_phone: string | null;
     email: string | null; sello: string | null; sello_note: string | null; reclamo_aviso: string | null; sub_until: string | null; sub_days: number | null; sub_used: boolean;
   }>(
     `select b.id, b.name, b.category_id as cat, b.city_id as city, c.name as ciudad, ciudad_abierta_para(c.id, b.owner_user_id) as ciudad_on, b.status, coalesce(s.plan, 'free') as plan,
             coalesce(s.verified, false) as verified, coalesce(s.review_count, 0) as review_count, b.category_attrs as attrs, b.logo_url as logo,
-            b.about, b.amenities as amen, b.operation as op, b.works_from_home as from_home, b.modules_on as mods,
+            b.about, b.amenities as amen, b.price_level as precio, b.founded_year as fundado,
+            -- C-018 · El promedio de lo que vende (módulo principal, solo lo visible) para sugerir su nivel de precio (lib/precio-nivel.ts); solo con «Tu página» ($2).
+            case when $2::boolean then (select round(avg(i.price_cents))::int from items i where i.business_id = b.id and i.module = (case when b.category_id = 'NEG-FOOD' then 'menu' when b.category_id in ('NEG-TIENDA', 'NEG-MERC') then 'shop' else 'svc' end)
+                and i.removed_at is null and i.sell and i.status = 'live' and i.price_cents > 0) end as precio_prom,
+            b.operation as op, b.works_from_home as from_home, b.modules_on as mods,
             b.modules_off->'cot'->>'reason' as pausa_cot, b.modules_off->'staff'->>'reason' as pausa_staff,
             coalesce((select cc.allowed_modules ? 'eventos' from categories cc where cc.id = b.category_id), false) as evt_aplica,
             coalesce(u.email_verified, false) as email_ok, u.first_name as owner, c.timezone as tz,
@@ -255,7 +260,9 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     fuerza: f, duerme: pag || pay ? seDuerme({ galeria: fotos.rows.length, equipo: nEquipo, items, itemsW, itemsFree: lim.free_items, fotosFree: lim.free_fotos }, es) : "",
     itemsFree: lim.free_items, fotosFree: lim.free_fotos,
     video: pag ? await videoPanel(b.id) : { aprobado: null, revision: null, rechazado: null }, // C-001 · Video de presentación (Pro)
-    fotos: fotos.rows, horas: dias, about: pag ? b.about : null, amen: pag ? b.amen : [], amenAll: amen.rows.map((a) => ({ key: a.key, l: a.label[lang] })),
+    fotos: fotos.rows, horas: dias, about: pag ? b.about : null, amen: pag ? b.amen : [],
+    // C-018 · Nivel de precio (lo elige el negocio; la sugerencia sale de su menú o servicios) y el año en que abrió («10 años o más» en su categoría).
+    precio: pag ? b.precio : null, precioSug: pag ? sugerirPrecio(b.precio_prom, moduloPrecio(b.cat)) : null, fundado: pag ? b.fundado : null, precioAdm: !!b.admin_edits?.price_level, amenAll: amen.rows.map((a) => ({ key: a.key, l: a.label[lang] })),
     owner: b.owner, equipo, equipoFree: lim.free_equipo, tope: tope.cap, usadosMes: tope.usados,
     hoy: { fecha: b.hoy, tz: b.tz, dow: b.dow, hm: b.hm, saludo: ahoraHora < 12 ? (es ? "Buenos días" : "Good morning") : ahoraHora < 19 ? (es ? "Buenas tardes" : "Good afternoon") : es ? "Buenas noches" : "Good evening" },
     // Tus licencias (Trámites y profesionales): las del negocio con su estado y las del catálogo que puede agregar.

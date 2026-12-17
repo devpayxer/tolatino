@@ -831,7 +831,7 @@ function especialesBloques(c: Ctx): (Bloque | null)[] {
 
 /* Quiénes somos (sub about). */
 function about(c: Ctx): { blocks: (Bloque | null)[]; ed: Editor } {
-  const { d, E2 } = c, F = c.form<{ es: string; en: string; amen: string[] }>(`about:${d.id}`, { es: d.about?.es ?? "", en: d.about?.en ?? "", amen: d.amen }), out: (Bloque | null)[] = [];
+  const { d, E2 } = c, F = c.form<{ es: string; en: string; amen: string[]; precio: number | null; fundado: string }>(`about:${d.id}`, { es: d.about?.es ?? "", en: d.about?.en ?? "", amen: d.amen, precio: d.precio, fundado: d.fundado ? String(d.fundado) : "" }), out: (Bloque | null)[] = [];
   if (d.adm.about) out.push({ type: "note", tone: "warn", icon: "edit", t: E2("To’Latino editó tu «Quiénes somos». Lo que ves aquí es lo que sale. Si lo cambias, se publica lo tuyo.", "To’Latino edited your “About us”. What you see here is what shows. If you change it, yours is published.") });
   out.push({ type: "field", area: true, rows: 5, max: 300, k: E2("QUIÉNES SOMOS", "ABOUT US"), val: F.d.es, count: `${F.d.es.length}/300`, onChange: (v) => F.set({ es: v }),
     ph: E2("Qué haces, desde cuándo y qué te hace distinto.", "What you do, since when and what makes you different."),
@@ -845,8 +845,16 @@ function about(c: Ctx): { blocks: (Bloque | null)[]; ed: Editor } {
   out.push({ type: "group", k: E2("EN TU NEGOCIO", "AT YOUR PLACE") });
   out.push({ type: "chips", k: E2("MARCA LO QUE HAY · SALE EN «EN EL LOCAL»", "MARK WHAT YOU OFFER · SHOWS UNDER “AT THE PLACE”"),
     items: d.amenAll.map((a) => { const on = F.d.amen.includes(a.key); return { l: a.l, v: on ? "selected" : "filter", onClick: () => F.set({ amen: on ? F.d.amen.filter((k) => k !== a.key) : F.d.amen.concat(a.key) }) }; }) });
+  // C-018 · Nivel de precio: lo elige el negocio (sale en su tarjeta y en el filtro de precio de su categoría); la sugerencia sale de lo que vende.
+  out.push({ type: "group", k: E2("NIVEL DE PRECIO", "PRICE LEVEL") });
+  if (d.precioAdm) out.push({ type: "note", tone: "warn", icon: "edit", t: E2("To’Latino ajustó tu nivel de precio. Si lo cambias, se publica lo tuyo.", "To’Latino adjusted your price level. If you change it, yours is published.") });
+  out.push({ type: "chips", k: E2("SALE EN TU TARJETA Y EN EL FILTRO DE PRECIO", "SHOWS ON YOUR CARD AND IN THE PRICE FILTER"),
+    items: ([[null, E2("Sin indicar", "Not set")], [1, "$"], [2, "$$"], [3, "$$$"]] as const).map(([n, l]) => ({ l, v: F.d.precio === n ? "selected" : "filter", onClick: () => F.set({ precio: n }) })) });
+  if (d.precioSug && d.precioSug !== F.d.precio) out.push({ type: "note", tone: "info", icon: "star", t: E2(`Por el precio promedio de lo que vendes, te sugerimos ${"$".repeat(d.precioSug)}.`, `Based on the average price of what you sell, we suggest ${"$".repeat(d.precioSug)}.`), cta: E2("Usar", "Use"), onCta: () => F.set({ precio: d.precioSug }) });
+  out.push({ type: "field", k: E2("AÑO EN QUE ABRISTE · OPCIONAL", "YEAR YOU OPENED · OPTIONAL"), val: F.d.fundado, max: 4, ph: "2012", onChange: (v) => F.set({ fundado: v.replace(/\D/g, "").slice(0, 4) }),
+    help: E2("Con 10 años o más, sales en el filtro «10 años o más» de tu categoría.", "With 10 years or more, you show in your category’s “10 years or more” filter.") });
   out.push({ type: "kv", items: [{ k: E2("LA PERSONA DETRÁS", "THE PERSON BEHIND IT"), v: d.owner ?? "—" }, { k: E2("SE MUESTRA COMO", "SHOWN AS"), v: E2("Tu nombre, tus palabras y tu equipo", "Your name, your words and your team") }] });
-  return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: true, apply: (x) => aboutGuardar(d.id, x) } };
+  return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: F.d.fundado === "" || F.d.fundado.length === 4, apply: (x) => aboutGuardar(d.id, { ...x, fundado: x.fundado ? Number(x.fundado) : null }) } };
 }
 
 /* Lo que hizo To'Latino con la página (Super Admin): el dueño ve qué pasó y por qué (Panel v2 tempAdm / nameAdm). */

@@ -1,6 +1,7 @@
 "use server";
 import { hoyEn } from "@/lib/fecha-local";
 import { claveAmenidad } from "@/lib/amenidades";
+import { nivelValido } from "@/lib/precio-nivel";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
 import { LIC_LEGAL, NO_HAGO } from "@/lib/no-hago";
 import type { PoolClient } from "pg";
@@ -250,9 +251,16 @@ export async function especialQuitar(id: string, eid: string): Promise<Res> {
 }
 
 /* ── Quiénes somos ── 300 caracteres por idioma; lo que hay en tu negocio = claves del catálogo de su categoría. */
-export async function aboutGuardar(id: string, x: { es: string; en: string; amen: string[] }): Promise<Res> {
+/* C-018 · Con «Quiénes somos» van el nivel de precio ($ · $$ · $$$ o «Sin indicar»: null) y el año en que abrió. Los dos salen en la tarjeta y en los
+   filtros de su categoría (precio; «10 años o más», derivado en la base, 0479). Solo lo que llega se cambia (undefined = no se toca); se valida aquí. */
+export async function aboutGuardar(id: string, x: { es: string; en: string; amen: string[]; precio?: number | null; fundado?: number | null }): Promise<Res> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
+  const precio = x?.precio === undefined ? undefined : nivelValido(x.precio);
+  if (precio === undefined && x?.precio !== undefined) return no("Elige $, $$, $$$ o «Sin indicar».", "Pick $, $$, $$$ or “Not set”.");
+  const anio = new Date().getFullYear();
+  const fundado = x?.fundado === undefined ? undefined : x.fundado === null ? null : Number.isInteger(x.fundado) && x.fundado >= 1900 && x.fundado <= anio ? x.fundado : NaN;
+  if (Number.isNaN(fundado)) return no(`El año en que abriste va de 1900 a ${anio}.`, `The year you opened goes from 1900 to ${anio}.`);
   const t = (s: unknown) => (typeof s === "string" ? s.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim() : "");
   const es = t(x?.es), en = t(x?.en);
   if (es.length > 300 || en.length > 300) return no("Máximo 300 letras.", "300 characters max.");
@@ -260,12 +268,14 @@ export async function aboutGuardar(id: string, x: { es: string; en: string; amen
   const validas = (await db().query<{ key: string }>(
     `select key from amenities where key = any($2::text[]) and (categories = '{}' or $1 = any(categories))`, [a.negocio.category_id, pedidas])).rows.map((r) => r.key);
   const amen = pedidas.filter((k) => validas.includes(k));
-  const antes = (await db().query(`select about, amenities from businesses where id = $1`, [a.negocio.id])).rows[0];
+  const antes = (await db().query(`select about, amenities, price_level as precio, founded_year as fundado from businesses where id = $1`, [a.negocio.id])).rows[0];
   const about = es || en ? { es, en } : null;
-  // Si To'Latino lo había editado, gana lo último: lo del dueño (se quita la marca «EDITADO POR TO'LATINO»).
+  // Si To'Latino lo había editado, gana lo último: lo del dueño (se quita la marca «EDITADO POR TO'LATINO»; la del precio, solo si lo cambia).
   await tx(async (c) => {
     await c.query(`update businesses set about = $2::jsonb, amenities = $3, admin_edits = admin_edits - 'about', updated_at = now() where id = $1`, [a.negocio.id, about ? JSON.stringify(about) : null, amen]);
-    await auditar(c, a, "panel.about", antes, { about, amenities: amen });
+    if (precio !== undefined && precio !== antes?.precio) await c.query(`update businesses set price_level = $2, admin_edits = admin_edits - 'price_level' where id = $1`, [a.negocio.id, precio]);
+    if (fundado !== undefined) await c.query(`update businesses set founded_year = $2 where id = $1`, [a.negocio.id, fundado]);
+    await auditar(c, a, "panel.about", antes, { about, amenities: amen, ...(precio !== undefined ? { precio } : {}), ...(fundado !== undefined ? { fundado } : {}) });
   });
   return { ok: true };
 }
