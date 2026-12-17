@@ -194,6 +194,48 @@
       "flag": "cu"
      },
      {
+      "key": "Nicaragüense",
+      "label": {
+       "es": "Nicaragüense",
+       "en": "Nicaraguan"
+      },
+      "match": {
+       "subs": [
+        "NEG-FOOD-54"
+       ]
+      },
+      "photo": null,
+      "flag": "ni"
+     },
+     {
+      "key": "Costarricense",
+      "label": {
+       "es": "Costarricense",
+       "en": "Costa Rican"
+      },
+      "match": {
+       "subs": [
+        "NEG-FOOD-55"
+       ]
+      },
+      "photo": null,
+      "flag": "cr"
+     },
+     {
+      "key": "Panameña",
+      "label": {
+       "es": "Panameña",
+       "en": "Panamanian"
+      },
+      "match": {
+       "subs": [
+        "NEG-FOOD-56"
+       ]
+      },
+      "photo": null,
+      "flag": "pa"
+     },
+     {
       "key": "Argentina",
       "label": {
        "es": "Argentina",
@@ -208,6 +250,62 @@
       "flag": "ar"
      },
      {
+      "key": "Chilena",
+      "label": {
+       "es": "Chilena",
+       "en": "Chilean"
+      },
+      "match": {
+       "subs": [
+        "NEG-FOOD-57"
+       ]
+      },
+      "photo": null,
+      "flag": "cl"
+     },
+     {
+      "key": "Boliviana",
+      "label": {
+       "es": "Boliviana",
+       "en": "Bolivian"
+      },
+      "match": {
+       "subs": [
+        "NEG-FOOD-58"
+       ]
+      },
+      "photo": null,
+      "flag": "bo"
+     },
+     {
+      "key": "Uruguaya",
+      "label": {
+       "es": "Uruguaya",
+       "en": "Uruguayan"
+      },
+      "match": {
+       "subs": [
+        "NEG-FOOD-59"
+       ]
+      },
+      "photo": null,
+      "flag": "uy"
+     },
+     {
+      "key": "Paraguaya",
+      "label": {
+       "es": "Paraguaya",
+       "en": "Paraguayan"
+      },
+      "match": {
+       "subs": [
+        "NEG-FOOD-60"
+       ]
+      },
+      "photo": null,
+      "flag": "py"
+     },
+     {
       "key": "Brasileña",
       "label": {
        "es": "Brasileña",
@@ -220,20 +318,6 @@
       },
       "photo": "/paginas/food-pais-brasilena.b56c79ef.webp",
       "flag": "br"
-     },
-     {
-      "key": "Española",
-      "label": {
-       "es": "Española",
-       "en": "Spanish"
-      },
-      "match": {
-       "subs": [
-        "NEG-FOOD-22"
-       ]
-      },
-      "photo": "/paginas/food-pais-espanola.e6911bdf.webp",
-      "flag": "es"
      },
      {
       "key": "Fusión latina",
