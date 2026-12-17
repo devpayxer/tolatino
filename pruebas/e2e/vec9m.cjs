@@ -260,7 +260,11 @@ const desk = (b, extra = {}) => b.newContext({ viewport: { width: 1360, height: 
     ok((await pi.locator('[data-bloque="mini-mapa"]').count()) === 1, 'el Inicio en escritorio trae el mini mapa propio en la columna derecha');
     // 16 dic · El mini mapa salía gris: la regla base «img { max-width: 100% }» dejaba cada tesela en 0 px dentro de su contenedor de 0 px. Cada tesela
     // mide sus 256 px (aunque en el CI no haya servidor de teselas: el ancho es el de su estilo, cargue o no).
-    ok(await pi.locator('[data-bloque="mini-mapa"] img').first().evaluate((i) => Math.round(i.getBoundingClientRect().width)) === 256, 'las teselas del mini mapa miden 256 px (no las encoge max-width)');
+    // 17 dic · Se leía la primera tesela una sola vez, justo al aparecer el Inicio: al hidratar, MapaCercano mide su caja (ResizeObserver), el juego de
+    // teselas cambia y React quita la del servidor; leída en ese momento medía 0 (ya fuera de la página). Con la CPU a 4× se reproduce (CI 50035589125
+    // y la nocturna 49952078689 de main). Ahora se leen TODAS las teselas en una sola pasada y se espera a que todas midan 256 (más estricto que antes).
+    const anchos = () => pi.locator('[data-bloque="mini-mapa"] [data-pieza="mini-mapa"]').evaluate((m) => [...m.querySelectorAll('img')].map((i) => Math.round(i.getBoundingClientRect().width))).catch(() => []);
+    ok(await espera(async () => { const a = await anchos(); return a.length > 0 && a.every((w) => w === 256); }, 5000, 100), `las teselas del mini mapa miden 256 px (no las encoge max-width): ${JSON.stringify(await anchos())}`);
     await shot(pi, 'inicio-1360', false);
     const cuantos = async (u) => { await pi.goto(B + u); await pi.locator('[data-screen-label^="APP-NEG-MAPA"]').waitFor(); const m = /(\d+) NEGOCIOS? · EL MÁS CERCA/.exec(await texto(pi)); return m ? Number(m[1]) : 0; };
     const todos = await cuantos('/mapa'), centro = await cuantos('/mapa?caja=40.94,-75.99,40.97,-75.96'), lejos = await cuantos('/mapa?caja=41.50,-75.50,41.52,-75.48'), enorme = await cuantos('/mapa?caja=10,-120,40,-70');
