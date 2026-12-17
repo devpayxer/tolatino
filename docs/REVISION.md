@@ -7581,8 +7581,3 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **17 dic · Comunidad en vivo, editar e hilo nuevo; cocinas junto a los países.** La primera subida salió roja en el CI: com5f buscaba el voto en
   contra de los comentarios (ya no existe: ahora «Me gusta») y com5a pasó el tope de 12 conexiones en vivo cada 10 min (subido a 60 con permiso del
   fundador, CK). Servido en 0175e2b5 (382 migraciones). Pendiente menor: el contorno de foco de la caja de comentar se ve como un rectángulo.
-- **17 dic · C-018 Comida y Bebidas (/c/comida), capturas aprobadas.** Las 9 de `pruebas/visual/categoria-comida/` salen de la corrida 50031999763
-  (`aprobar=si`, del registro en base64), vistas: filtros a la izquierda, pestañas, fila de iconos Creattie Z, tarjetas A. En el CI las fotos de los
-  negocios no existen (se ve el icono de imagen rota, igual en las dos imágenes). La lista se tapa desde «44 resultados» hacia abajo (cambia con la hora).
-  La primera corrida (50028338879) cazó dos cosas, arregladas: axe aria-allowed-attr (aria-pressed en enlaces → aria-current) y semgrep
-  tolatino-html-crudo (los iconos ya no van como HTML crudo).
