@@ -7,6 +7,7 @@
 // «Escanear cupón» con una cámara de prueba (y4m con el QR real del código) → válido; otra vez → no vale. Puerta: «Fijar la Puerta» (Android →
 // TLPantalla.fijar tras confirmar; iPhone → Acceso guiado; navegador → cómo hacerlo). Configuración › Apps con las claves de la ubicación.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
+const { hidratado } = require('../lib/hidratado.cjs');
 const { chromium } = require('playwright'); const { execSync } = require('child_process'); const fs = require('fs'); const crypto = require('crypto');
 const S = ENT.S, OUT = S + '/cap/', B = ENT.B, TOKEN_BARRIDO = ENT.TOK;
 const sharp = require(ENT.RAIZ + '/apps/mobile/node_modules/sharp');
@@ -296,6 +297,8 @@ async function y4m(png, archivo) {
   await brc.close();
 
   // ═══ 7 · Puerta: «Fijar la Puerta en esta pantalla» ═══
+  // 17 dic · El primer clic de cada página espera a que React la conecte (nocturna 50083752591, iPhone SE: el clic cayó en el HTML del servidor y
+  // «EN IPHONE · ACCESO GUIADO» no salió en 30 s; al repetirla pasó).
   const ADMID = uid(ADM), H0 = +sql(`select (extract(hour from now() at time zone 'America/New_York') * 60 + extract(minute from now() at time zone 'America/New_York'))::int`) - 20;
   sql(`update door_sessions set ended_at = now(), ended_by = 'system' where ended_at is null and user_id = ${U(DUENO)}`);
   const EV = sql(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, submitted_at, approved_at, approved_by, doors_before_min, created_by, min_age, tickets_cfg, tables_cfg, rsvp_capacity, party_max, kind, span_days, day_cap)
@@ -304,7 +307,7 @@ async function y4m(png, archivo) {
   const FD = sql(`select id from event_dates where event_id = ${EV} order by starts_at limit 1`);
   const SES = sql(`insert into door_sessions (event_date_id, user_id, member_user_id, door_name) values (${FD}, ${U(DUENO)}, ${U(DUENO)}, 'Principal') returning id`).split('\n')[0];
   const pa = await pagina('puerta android', 390, { ua: AND + rot('checkin', 'android'), puente: true }); await entrar(pa, DUENO);
-  await pa.goto(B + `/puerta/s/${SES}?t=mas`); await clic(pa.getByText('Fijar la Puerta en esta pantalla', { exact: true }));
+  await pa.goto(B + `/puerta/s/${SES}?t=mas`); await clic(await hidratado(pa.getByText('Fijar la Puerta en esta pantalla', { exact: true }).first()));
   await pa.getByText(/La Puerta se queda en esta pantalla/).first().waitFor();
   ok((await llamadas(pa, 'TLPantalla', 'fijar')).length === 0, 'Android: primero la persona confirma (nada se fija antes)');
   await pa.screenshot({ path: OUT + 'e8-puerta-fijar-m.png', fullPage: true });
@@ -312,11 +315,11 @@ async function y4m(png, archivo) {
   ok(await espera(async () => (await llamadas(pa, 'TLPantalla', 'fijar')).length === 1), 'Android: «Fijar la pantalla» → TLPantalla.fijar (startLockTask; el sistema lo vuelve a confirmar)');
   await pa.getByText('Soltar la pantalla', { exact: true }).first().waitFor(); ok(true, 'después: «Soltar la pantalla»');
   const pi = await pagina('puerta iphone', 390, { ua: IOS + rot('checkin', 'ios'), puente: true }); await entrar(pi, DUENO);
-  await pi.goto(B + `/puerta/s/${SES}?t=mas`); await clic(pi.getByText('Fijar la Puerta en esta pantalla', { exact: true }));
+  await pi.goto(B + `/puerta/s/${SES}?t=mas`); await clic(await hidratado(pi.getByText('Fijar la Puerta en esta pantalla', { exact: true }).first()));
   await pi.getByText('EN IPHONE · ACCESO GUIADO').first().waitFor();
   ok((await llamadas(pi, 'TLPantalla', 'fijar')).length === 0, 'iPhone: la ayuda de Acceso guiado (una app no se fija sola)');
   await pi.screenshot({ path: OUT + 'e8-puerta-acceso-guiado-m.png', fullPage: true });
-  const pd = await pagina('puerta escritorio', 1360); await entrar(pd, DUENO); await pd.goto(B + `/puerta/s/${SES}?t=mas`); await clic(pd.getByText('Fijar la Puerta en esta pantalla', { exact: true }));
+  const pd = await pagina('puerta escritorio', 1360); await entrar(pd, DUENO); await pd.goto(B + `/puerta/s/${SES}?t=mas`); await clic(await hidratado(pd.getByText('Fijar la Puerta en esta pantalla', { exact: true }).first()));
   // En un navegador sin puente, la ayuda es la del sistema del aparato: Android en una computadora; Acceso guiado si el navegador es de iOS (la corrida del iPad).
   const ios = /iPhone|iPad|iPod|Macintosh.*Mobile/.test(await pd.evaluate(() => navigator.userAgent));
   await pd.getByText(ios ? 'EN IPHONE · ACCESO GUIADO' : 'EN ANDROID · FIJAR APPS').first().waitFor(); await pd.screenshot({ path: OUT + 'e8-puerta-fijar-d.png' }); ok(true, `en un navegador: cómo hacerlo con el teléfono (${ios ? 'iOS' : 'Android'})`);
