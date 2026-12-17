@@ -32,7 +32,7 @@ const libre = (pre) => { for (;;) { const t = pre + String(Math.floor(Math.rando
 const P_ = libre('5705558'), Q_ = libre('5705558'), N_ = libre('5705558');
 const total = (u) => +sql(`select coalesce((select points_total from community_profiles where user_id = '${u}'), 0)`);
 const hoyBruto = (u) => +sql(`select coalesce(sum(delta), 0) from points_entries e join users x on x.id = e.user_id join cities c on c.id = x.home_city_id where e.user_id = '${u}' and e.motive = 'regla' and e.delta > 0 and e.local_day = (now() at time zone c.timezone)::date`);
-const tarjeta = (p, t) => p.locator('[data-screen-label="Publicación · comentario"], [data-screen-label="Publicación · la más votada"]').filter({ hasText: t }).first();
+const tarjeta = (p, t) => p.locator('[data-tl="FilaComentario"], [data-screen-label="Publicación · la más votada"]').filter({ hasText: t }).first();
 
 (async () => {
   require('../lib/negocio-nuevo.cjs').equipo('5705550188'); // 9b-1 · el equipo de prueba que esta prueba usa (antes lo creaba otra prueba)
@@ -145,8 +145,8 @@ const tarjeta = (p, t) => p.locator('[data-screen-label="Publicación · comenta
   // ── 8 · Tope del día: 100; lo que pasa no se guarda ──
   const bruto = hoyBruto(RP);
   await vp[0].p.goto(B + '/comunidad/p/' + QQ); await tarjeta(vp[0].p, 'plomero de la Wyoming').waitFor();
-  await clic(tarjeta(vp[0].p, 'plomero de la Wyoming').locator('div[style*="height: 34px"], div[style*="height:34px"]').first().locator('> span').first());
-  ok(await espera(() => hoyBruto(RP) === bruto + 1), `voto + en su comentario → +1 (lleva ${bruto + 1} de 100 hoy)`);
+  await clic(tarjeta(vp[0].p, 'plomero de la Wyoming').getByRole('button', { name: 'Me gusta', exact: true }).first());
+  ok(await espera(() => hoyBruto(RP) === bruto + 1), `«Me gusta» en su comentario → +1 (lleva ${bruto + 1} de 100 hoy)`);
   const resto = +sql(`select pts_sumar('${RP}', 'me_sirvio', 'e2e', '${Date.now()}', null, null, 'ans')`);
   ok(resto === 100 - (bruto + 1) && hoyBruto(RP) === 100, `«Me sirvió» de +10 con ${100 - bruto - 1} de espacio → se guardan ${resto} (lo que pasa del tope no se guarda)`);
   const t100 = total(RP);
