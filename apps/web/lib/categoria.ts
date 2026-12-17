@@ -4,6 +4,7 @@ import { centroSQL, DENTRO, PUNTO_PUBLICO, radioSQL, type Punto } from "./punto"
 import { db } from "./db";
 import { foto, slugCat } from "./directorio";
 import type { Lang } from "./idioma";
+import { SERVICIO_BELLEZA } from "./visible-publico";
 
 /* Página de categoría (APP-NEG-CAT). El servidor decide: qué mosaico está elegido, qué filtros existen (solo los
    activos en filter_options), el orden y la página. La configuración sale de categories.page (+ page_admin). */
@@ -211,8 +212,8 @@ export const conFotos = <X extends ConFotosJ>({ fotos_j, ...x }: X) => {
 /* C-018 · Lo de la tarjeta que sale de otras tablas, en UNA subconsulta por negocio de la página (después del límite, como FOTOS; nunca una consulta
    por tarjeta). «desde $N» usa items_biz_idx; «llega hoy», la llave de trade_settings; la oferta, business_posts_negocio_idx. */
 export const EXTRAS = (x: string) =>
-  `case when ${x}.cat = 'NEG-BELL' then (select min(i.price_cents) from items i where i.business_id = ${x}.id and i.module = 'svc' and i.removed_at is null
-                                            and i.sell and i.status = 'live' and i.price_cents > 0) end as "desdeCents",
+  `case when ${x}.cat = 'NEG-BELL' then (select min(i.price_cents) from items i where i.business_id = ${x}.id and ${SERVICIO_BELLEZA("i")}
+                                            and not i.is_extra and i.price_cents > 0) end as "desdeCents",
    case when ${x}.cat in ('NEG-AUTO', 'NEG-HOGAR') then (select jsonb_build_object('antesDe', ts.same_day_cutoff_h, 'h24', ts.h24) from trade_settings ts where ts.business_id = ${x}.id) end as "llegaHoy",
    case when ${x}.pro then (select p.title from business_posts p where ${OFERTA_VIVA("p", `${x}.id`)} order by p.publish_at desc, p.id desc limit 1) end as oferta`;
 

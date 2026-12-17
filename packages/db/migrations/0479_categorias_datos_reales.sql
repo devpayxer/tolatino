@@ -5,7 +5,7 @@
 --     Publica, Super Admin, otro derivador que reescribe filter_values) los deja viejos. filtros_derivados(b) toma lo que el negocio tiene hoy y
 --     devuelve sus filter_values con SOLO estas claves recalculadas (las demás se conservan, en su orden):
 --       todas          y10       founded_year a 10 años o más del año en curso
---       Comida         delivery, pickup, online   delivery_settings (si el negocio ya guardó su Entrega o sus Pedidos; si no, queda lo del alta)
+--       Comida         delivery, pickup, online   delivery_settings, con Pedidos encendido (sin Pedidos, queda lo del alta)
 --                      dinein    módulo de reservaciones de mesa encendido (rsv) — solo suma: nada en el panel dice «no se come aquí»
 --                      catering  subcategoría «Catering y banquetes» (NEG-FOOD-05)
 --                      noche, desayuno   el horario general (business_hours, módulo ''): algún día abre después de las 10 PM / antes de las 9 AM
@@ -16,7 +16,7 @@
 --       Auto           sameday   trade_settings.same_day_cutoff_h (si guardó su herramienta)
 --       Hogar          sameday   lo mismo, solo suma: el panel de Hogar no tiene ese corte
 --     El disparador de businesses recalcula al escribir esas columnas; los de las tablas de configuración tocan el negocio solo si algo cambia.
--- (3) El cálculo inicial para los negocios que ya existen (solo los que cambian).
+-- (3) El cálculo inicial para los negocios que ya existen va aparte (0480): aquí el «add column» bloquea businesses y no debe durar más que el DDL.
 --
 -- compatible: solo agrega (una columna nula, funciones y disparadores); la app anterior no lee price_level y sigue escribiendo filter_values igual.
 -- Vuelta atrás: drop trigger businesses_filtros_derivados on businesses; drop trigger filtros_derivados_tocar on delivery_settings, booking_policies,
@@ -40,7 +40,9 @@ begin
   if b.founded_year is not null and b.founded_year <= extract(year from now())::int - 10 then pone := pone || 'y10'::text; end if;
   if b.category_id = 'NEG-FOOD' then
     select ds.delivery, ds.pickup, ds.pay_card into d from delivery_settings ds where ds.business_id = b.id;
-    if found then
+    -- Solo si recibe pedidos por la app: otras acciones (repartidores, envíos) crean la fila con sus valores por defecto sin que el negocio configure
+    -- su Entrega; sin Pedidos, queda lo del alta (revisión del 17 dic).
+    if found and 'pedidos' = any(b.modules_on) then
       quita := quita || array['delivery', 'pickup', 'online'];
       if d.delivery then pone := pone || 'delivery'::text; end if;
       if d.pickup then pone := pone || 'pickup'::text; end if;
@@ -114,9 +116,6 @@ drop trigger if exists filtros_derivados_tocar on stripe_accounts;
 create trigger filtros_derivados_tocar after insert or delete or update of charges_enabled on stripe_accounts for each row execute function filtros_derivados_tocar();
 drop trigger if exists filtros_derivados_tocar on business_hours;
 create trigger filtros_derivados_tocar after insert or delete or update of open, ranges, module on business_hours for each row execute function filtros_derivados_tocar();
-
--- (3) El cálculo inicial: solo los negocios cuyos filtros cambian.
-update businesses b set filter_values = filtros_derivados(b) where b.filter_values is distinct from filtros_derivados(b);
 
 select tolatino_privilegios();
 
