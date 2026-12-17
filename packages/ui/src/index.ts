@@ -2,6 +2,9 @@
    Los componentes se portan desde docs/diseno/design-system/components-web/ (132) en la Fase 0, bloque 2. */
 export { Wordmark } from "./core/Wordmark";
 export { IconoSeccion, type SeccionIcono } from "./core/IconoSeccion";
+export { FilaComentario, EnlaceRespuestas, type FilaComentarioProps, type FilaComentarioNegocio } from "./core/FilaComentario";
+export { CajaComentar, type CajaComentarProps } from "./core/CajaComentar";
+export { ChipOrden, type OpcionOrden } from "./core/ChipOrden";
 export { Esq, EsqTexto, EsqCirculo, EsqZona } from "./core/Esqueleto";
 export { Foto, type FotoProps } from "./core/Foto";
 export { PestanasFicha, type PestanasFichaProps, type PestanaFicha } from "./core/PestanasFicha";

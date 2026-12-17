@@ -40,6 +40,8 @@ vecino. Tema: comunidad._
   `comunidad-vecinos-seguir-bloquear-y-mensajes.md`.
 - **Comentarios:** en la publicación está el hilo: comentar, responder con «@Nombre», recomendar un negocio en el comentario,
   votar comentarios, «Me sirvió» y las encuestas. Todo en `comunidad-comentar-votar-y-encuestas.md`.
+- **En vivo:** si un vecino publica en tu ciudad mientras miras el muro, arriba sale **«N publicaciones nuevas · Ver»**. Nada se mueve solo: al tocarlo,
+  lo nuevo entra arriba. Si se corta la conexión, al volver se trae una vez lo que faltaba.
 
 ## Las reglas del barrio
 1. Habla de tu ciudad y de lo que pasa aquí.
@@ -133,6 +135,9 @@ precios. Así nadie publica el teléfono de una persona.
   `comunidad-vecinos-seguir-bloquear-y-mensajes.md`.
 - **Comments:** the thread is on the post: comment, reply with «@Name», recommend a business in the comment, vote on comments, «Helped me» and
   the polls. All in `comunidad-comentar-votar-y-encuestas.md`.
+
+- **Live:** if a neighbor posts in your city while you look at the wall, **"N new posts · View"** shows at the top. Nothing moves by itself: when you tap
+  it, the new posts come in at the top. If the connection drops, when it returns it fetches what was missing once.
 
 ### The neighborhood rules
 1. Talk about your city and what happens here.
