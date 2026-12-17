@@ -213,9 +213,8 @@ export async function muro(viewer: string, ciudad: string, punto: Punto, f: Filt
     mias && !cursor
       ? db().query<Fila>(`select ${COLS(centro)} from com_posts p ${JOINS}
            where p.author_user_id = $1 and p.city_id = $2 and p.status = 'visible' and ${sinBloqueos("p.author_user_id", "$1")} and p.publish_at <= now() and p.publish_at > now() - interval '15 minutes'
-             and not exists (select 1 from com_hidden_for h where h.user_id = $1 and h.target_kind = 'post' and h.target_id = p.id)
-             ${fijadaArriba ? "and not coalesce(p.pinned_until > now(), false)" : ""}${f.kind ? " and p.kind = $3" : ""}
-           order by p.publish_at desc, p.id desc limit ${POR_PAGINA}`, f.kind ? [viewer, ciudad, f.kind] : [viewer, ciudad])
+             and not coalesce(p.pinned_until > now(), false)${f.kind ? " and p.kind = $3" : ""}
+           order by p.publish_at desc, p.id desc limit 3`, f.kind ? [viewer, ciudad, f.kind] : [viewer, ciudad])
       : Promise.resolve({ rows: [] as Fila[] }),
   ]);
   const filas = L.rows.slice(0, POR_PAGINA), mas = L.rows.length > POR_PAGINA ? (top ? filas.at(-1)!.cur_top : filas.at(-1)!.cur_new) : null;
