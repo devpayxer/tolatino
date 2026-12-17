@@ -216,87 +216,87 @@ insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-18', '
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
 insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-19', 'NEG-FOOD', 19, '{"es":"Hondureña","en":"Honduran"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-20', 'NEG-FOOD', 20, '{"es":"Argentina","en":"Argentinian"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-54', 'NEG-FOOD', 20, '{"es":"Nicaragüense","en":"Nicaraguan"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-21', 'NEG-FOOD', 21, '{"es":"Brasileña","en":"Brazilian"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-55', 'NEG-FOOD', 21, '{"es":"Costarricense","en":"Costa Rican"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-22', 'NEG-FOOD', 22, '{"es":"Española","en":"Spanish"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-56', 'NEG-FOOD', 22, '{"es":"Panameña","en":"Panamanian"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-23', 'NEG-FOOD', 23, '{"es":"Fusión latina","en":"Latin fusion"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-20', 'NEG-FOOD', 23, '{"es":"Argentina","en":"Argentinian"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-24', 'NEG-FOOD', 24, '{"es":"Americana","en":"American & diner"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-57', 'NEG-FOOD', 24, '{"es":"Chilena","en":"Chilean"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-25', 'NEG-FOOD', 25, '{"es":"China y asiática","en":"Chinese & Asian"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-58', 'NEG-FOOD', 25, '{"es":"Boliviana","en":"Bolivian"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-26', 'NEG-FOOD', 26, '{"es":"Italiana y pizza","en":"Italian & pizza"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-59', 'NEG-FOOD', 26, '{"es":"Uruguaya","en":"Uruguayan"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-27', 'NEG-FOOD', 27, '{"es":"Tacos","en":"Taquería"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-60', 'NEG-FOOD', 27, '{"es":"Paraguaya","en":"Paraguayan"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-28', 'NEG-FOOD', 28, '{"es":"Pupusas","en":"Pupusería"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-21', 'NEG-FOOD', 28, '{"es":"Brasileña","en":"Brazilian"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-29', 'NEG-FOOD', 29, '{"es":"Arepas","en":"Arepas"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-22', 'NEG-FOOD', 29, '{"es":"Española","en":"Spanish"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-30', 'NEG-FOOD', 30, '{"es":"Empanadas","en":"Empanadas"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-23', 'NEG-FOOD', 30, '{"es":"Fusión latina","en":"Latin fusion"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-31', 'NEG-FOOD', 31, '{"es":"Tamales","en":"Tamales"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-24', 'NEG-FOOD', 31, '{"es":"Americana","en":"American & diner"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-32', 'NEG-FOOD', 32, '{"es":"Mariscos","en":"Seafood"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-25', 'NEG-FOOD', 32, '{"es":"China y asiática","en":"Chinese & Asian"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-33', 'NEG-FOOD', 33, '{"es":"Parrilla y carnes","en":"Grill & steakhouse"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-26', 'NEG-FOOD', 33, '{"es":"Italiana y pizza","en":"Italian & pizza"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-34', 'NEG-FOOD', 34, '{"es":"BBQ & asados","en":"BBQ & asados"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-27', 'NEG-FOOD', 34, '{"es":"Tacos","en":"Taquería"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-35', 'NEG-FOOD', 35, '{"es":"Pollo asado","en":"Rotisserie chicken"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-28', 'NEG-FOOD', 35, '{"es":"Pupusas","en":"Pupusería"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-36', 'NEG-FOOD', 36, '{"es":"Pollo frito y alitas","en":"Fried chicken & wings"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-29', 'NEG-FOOD', 36, '{"es":"Arepas","en":"Arepas"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-37', 'NEG-FOOD', 37, '{"es":"Sandwiches & tortas","en":"Sandwiches & tortas"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-30', 'NEG-FOOD', 37, '{"es":"Empanadas","en":"Empanadas"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-38', 'NEG-FOOD', 38, '{"es":"Hamburguesas","en":"Burgers"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-31', 'NEG-FOOD', 38, '{"es":"Tamales","en":"Tamales"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-39', 'NEG-FOOD', 39, '{"es":"Desayunos","en":"Breakfast"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-32', 'NEG-FOOD', 39, '{"es":"Mariscos","en":"Seafood"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-40', 'NEG-FOOD', 40, '{"es":"Buffet","en":"Buffet"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-33', 'NEG-FOOD', 40, '{"es":"Parrilla y carnes","en":"Grill & steakhouse"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-41', 'NEG-FOOD', 41, '{"es":"Vegetariana y vegana","en":"Vegetarian & vegan"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-34', 'NEG-FOOD', 41, '{"es":"BBQ & asados","en":"BBQ & asados"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-42', 'NEG-FOOD', 42, '{"es":"Panadería","en":"Bakery"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-35', 'NEG-FOOD', 42, '{"es":"Pollo asado","en":"Rotisserie chicken"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-43', 'NEG-FOOD', 43, '{"es":"Repostería y pasteles","en":"Cakes & pastry"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-36', 'NEG-FOOD', 43, '{"es":"Pollo frito y alitas","en":"Fried chicken & wings"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-44', 'NEG-FOOD', 44, '{"es":"Decoración de pasteles","en":"Cake decorator"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-37', 'NEG-FOOD', 44, '{"es":"Sandwiches & tortas","en":"Sandwiches & tortas"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-45', 'NEG-FOOD', 45, '{"es":"Postres","en":"Desserts"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-38', 'NEG-FOOD', 45, '{"es":"Hamburguesas","en":"Burgers"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-46', 'NEG-FOOD', 46, '{"es":"Heladería y paletería","en":"Ice cream & paletas"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-39', 'NEG-FOOD', 46, '{"es":"Desayunos","en":"Breakfast"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-47', 'NEG-FOOD', 47, '{"es":"Antojitos y dulces","en":"Snacks & candy"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-40', 'NEG-FOOD', 47, '{"es":"Buffet","en":"Buffet"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-48', 'NEG-FOOD', 48, '{"es":"Jugos y batidos","en":"Juices & smoothies"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-41', 'NEG-FOOD', 48, '{"es":"Vegetariana y vegana","en":"Vegetarian & vegan"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-49', 'NEG-FOOD', 49, '{"es":"Cafetería","en":"Coffee shop"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-42', 'NEG-FOOD', 49, '{"es":"Panadería","en":"Bakery"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-50', 'NEG-FOOD', 50, '{"es":"Bebidas especiales","en":"Bubble tea & specialty drinks"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-43', 'NEG-FOOD', 50, '{"es":"Repostería y pasteles","en":"Cakes & pastry"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-51', 'NEG-FOOD', 51, '{"es":"Aguas frescas & raspados","en":"Aguas frescas & raspados"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-44', 'NEG-FOOD', 51, '{"es":"Decoración de pasteles","en":"Cake decorator"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-52', 'NEG-FOOD', 52, '{"es":"Bartender y barra móvil","en":"Bartender & mobile bar"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-45', 'NEG-FOOD', 52, '{"es":"Postres","en":"Desserts"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-53', 'NEG-FOOD', 53, '{"es":"Hielo y agua","en":"Ice & bottled water"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-46', 'NEG-FOOD', 53, '{"es":"Heladería y paletería","en":"Ice cream & paletas"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-54', 'NEG-FOOD', 54, '{"es":"Nicaragüense","en":"Nicaraguan"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-47', 'NEG-FOOD', 54, '{"es":"Antojitos y dulces","en":"Snacks & candy"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-55', 'NEG-FOOD', 55, '{"es":"Costarricense","en":"Costa Rican"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-48', 'NEG-FOOD', 55, '{"es":"Jugos y batidos","en":"Juices & smoothies"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-56', 'NEG-FOOD', 56, '{"es":"Panameña","en":"Panamanian"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-49', 'NEG-FOOD', 56, '{"es":"Cafetería","en":"Coffee shop"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-57', 'NEG-FOOD', 57, '{"es":"Chilena","en":"Chilean"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-50', 'NEG-FOOD', 57, '{"es":"Bebidas especiales","en":"Bubble tea & specialty drinks"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-58', 'NEG-FOOD', 58, '{"es":"Boliviana","en":"Bolivian"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-51', 'NEG-FOOD', 58, '{"es":"Aguas frescas & raspados","en":"Aguas frescas & raspados"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-59', 'NEG-FOOD', 59, '{"es":"Uruguaya","en":"Uruguayan"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-52', 'NEG-FOOD', 59, '{"es":"Bartender y barra móvil","en":"Bartender & mobile bar"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-60', 'NEG-FOOD', 60, '{"es":"Paraguaya","en":"Paraguayan"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-53', 'NEG-FOOD', 60, '{"es":"Hielo y agua","en":"Ice & bottled water"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
 insert into categories (id, sort, name, short, icon, filter_families, allowed_modules, main_module, short_provisional)
 values ('NEG-HOGAR', 4, '{"es":"Servicios del Hogar","en":"Home Services"}'::jsonb, '{"es":"Hogar","en":"Home"}'::jsonb, 'wrench', '["F-OBRA"]'::jsonb, '["svc","citas","cot","shop","renta","staff","eventos","nov","jobs"]'::jsonb, 'svc', false)

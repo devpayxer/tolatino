@@ -194,7 +194,14 @@ Filtros: F-COMIDA
 17. Salvadoran / Salvadoreña
 18. Guatemalan / Guatemalteca
 19. Honduran / Hondureña
+54. Nicaraguan / Nicaragüense
+55. Costa Rican / Costarricense
+56. Panamanian / Panameña
 20. Argentinian / Argentina
+57. Chilean / Chilena
+58. Bolivian / Boliviana
+59. Uruguayan / Uruguaya
+60. Paraguayan / Paraguaya
 21. Brazilian / Brasileña
 22. Spanish / Española
 23. Latin fusion / Fusión latina
@@ -228,13 +235,6 @@ Filtros: F-COMIDA
 51. Aguas frescas & raspados
 52. Bartender & mobile bar / Bartender y barra móvil
 53. Ice & bottled water / Hielo y agua
-54. Nicaraguan / Nicaragüense
-55. Costa Rican / Costarricense
-56. Panamanian / Panameña
-57. Chilean / Chilena
-58. Bolivian / Boliviana
-59. Uruguayan / Uruguaya
-60. Paraguayan / Paraguaya
 
 **Secciones en la página de categoría (patrón 2h · 11b, solo presentación; la lista de arriba no cambia):**
 - Por país (con bandera, orden por comunidad en Hazleton): Dominicana, Puertorriqueña, Mexicana, Colombiana, Salvadoreña, Guatemalteca, Hondureña, Venezolana, Peruana, Ecuatoriana, Cubana, Nicaragüense, Costarricense, Panameña, Argentina, Chilena, Boliviana, Uruguaya, Paraguaya, Brasileña, Fusión latina (todos los países latinos y solo latinos; «Española» salió de la fila el 17 dic, la subcategoría 22 queda en el catálogo sin mosaico).
@@ -933,3 +933,6 @@ Filtros: F-VEHICULO
 4. Cada categoría declara su **familia de filtros**; los filtros globales
    siempre están presentes.
 5. Toda subcategoría nueva se agrega a este archivo antes de existir en pantalla.
+6. **El número de cada subcategoría es su id fijo (`NEG-XXXX-NN`) y nunca cambia; el orden en pantalla es la posición en la lista** (`sort` = posición). Para
+   meter una subcategoría en medio se pone su línea en el lugar que le toca, con su número propio (el siguiente libre), sin renumerar las demás
+   (Comida: las cocinas 54–60 viven entre los demás países, 17 dic).
