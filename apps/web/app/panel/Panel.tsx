@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type 
 import { traducirBorradas } from "@/lib/textos-cuenta";
 import type { DatosPanel } from "@/lib/panel";
 import { aBase, fmtHora, type DiaPanel } from "@/lib/panel-reglas";
+import { QUIEN_BELLEZA } from "@/lib/quien-belleza";
 import { PRECIO_PRO, dinero } from "@/lib/plan";
 import { subirFoto } from "@/lib/subir-foto";
 import { estado } from "@/lib/tarjeta";
@@ -831,7 +832,7 @@ function especialesBloques(c: Ctx): (Bloque | null)[] {
 
 /* Quiénes somos (sub about). */
 function about(c: Ctx): { blocks: (Bloque | null)[]; ed: Editor } {
-  const { d, E2 } = c, F = c.form<{ es: string; en: string; amen: string[]; precio: number | null; fundado: string }>(`about:${d.id}`, { es: d.about?.es ?? "", en: d.about?.en ?? "", amen: d.amen, precio: d.precio, fundado: d.fundado ? String(d.fundado) : "" }), out: (Bloque | null)[] = [];
+  const { d, E2 } = c, F = c.form<{ es: string; en: string; amen: string[]; precio: number | null; fundado: string; quien: string[] }>(`about:${d.id}`, { es: d.about?.es ?? "", en: d.about?.en ?? "", amen: d.amen, precio: d.precio, fundado: d.fundado ? String(d.fundado) : "", quien: d.quien ?? [] }), out: (Bloque | null)[] = [];
   if (d.adm.about) out.push({ type: "note", tone: "warn", icon: "edit", t: E2("To’Latino editó tu «Quiénes somos». Lo que ves aquí es lo que sale. Si lo cambias, se publica lo tuyo.", "To’Latino edited your “About us”. What you see here is what shows. If you change it, yours is published.") });
   out.push({ type: "field", area: true, rows: 5, max: 300, k: E2("QUIÉNES SOMOS", "ABOUT US"), val: F.d.es, count: `${F.d.es.length}/300`, onChange: (v) => F.set({ es: v }),
     ph: E2("Qué haces, desde cuándo y qué te hace distinto.", "What you do, since when and what makes you different."),
@@ -853,8 +854,15 @@ function about(c: Ctx): { blocks: (Bloque | null)[]; ed: Editor } {
   if (d.precioSug && d.precioSug !== F.d.precio) out.push({ type: "note", tone: "info", icon: "star", t: E2(`Por el precio promedio de lo que vendes, te sugerimos ${"$".repeat(d.precioSug)}.`, `Based on the average price of what you sell, we suggest ${"$".repeat(d.precioSug)}.`), cta: E2("Usar", "Use"), onCta: () => F.set({ precio: d.precioSug }) });
   out.push({ type: "field", k: E2("AÑO EN QUE ABRISTE · OPCIONAL", "YEAR YOU OPENED · OPTIONAL"), val: F.d.fundado, max: 4, ph: "2012", onChange: (v) => F.set({ fundado: v.replace(/\D/g, "").slice(0, 4) }),
     help: E2("Con 10 años o más, sales en el filtro «10 años o más» de tu categoría.", "With 10 years or more, you show in your category’s “10 years or more” filter.") });
+  // C-019 · Para quién atiendes (solo Belleza): alimenta el filtro «Para quién» de /c/belleza. Sin marcar = «sin indicar»: no sales al filtrar por quién.
+  if (d.quien) {
+    out.push({ type: "group", k: E2("PARA QUIÉN ATIENDES", "WHO YOU SERVE") });
+    out.push({ type: "chips", k: E2("MARCA TODOS LOS QUE APLIQUEN · SALE EN EL FILTRO «PARA QUIÉN»", "MARK ALL THAT APPLY · SHOWS IN THE “FOR WHOM” FILTER"),
+      items: QUIEN_BELLEZA.map(([k, es, en]) => { const on = F.d.quien.includes(k); return { l: E2(es, en), v: on ? "selected" : "filter", onClick: () => F.set({ quien: on ? F.d.quien.filter((q) => q !== k) : QUIEN_BELLEZA.map((q) => q[0]).filter((q) => q === k || F.d.quien.includes(q)) }) }; }) });
+    if (!F.d.quien.length) out.push({ type: "note", tone: "info", icon: "users", t: E2("Si no marcas ninguno, no sales cuando alguien filtra por «Para quién». Marca a quién atiendes para que te encuentren.", "If you mark none, you won’t show when someone filters by “For whom”. Mark who you serve so they can find you.") });
+  }
   out.push({ type: "kv", items: [{ k: E2("LA PERSONA DETRÁS", "THE PERSON BEHIND IT"), v: d.owner ?? "—" }, { k: E2("SE MUESTRA COMO", "SHOWN AS"), v: E2("Tu nombre, tus palabras y tu equipo", "Your name, your words and your team") }] });
-  return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: F.d.fundado === "" || F.d.fundado.length === 4, apply: (x) => aboutGuardar(d.id, { ...x, fundado: x.fundado ? Number(x.fundado) : null }) } };
+  return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: F.d.fundado === "" || F.d.fundado.length === 4, apply: (x) => aboutGuardar(d.id, { ...x, fundado: x.fundado ? Number(x.fundado) : null, quien: d.quien ? x.quien : undefined }) } };
 }
 
 /* Lo que hizo To'Latino con la página (Super Admin): el dueño ve qué pasó y por qué (Panel v2 tempAdm / nameAdm). */

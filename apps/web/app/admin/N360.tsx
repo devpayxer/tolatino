@@ -23,6 +23,7 @@ import { N360Dinero } from "./N360Dinero";
 import { N360Oper } from "./N360Oper";
 import { N360Alcohol, type PuedeAlc } from "./N360Alcohol";
 import type { AlcNegocio } from "@/lib/admin-alcohol";
+import { QUIEN_BELLEZA, quienValido } from "@/lib/quien-belleza";
 import { VERBO_ALC } from "@/lib/admin-alcohol-comun";
 import type { Oper360 } from "@/lib/admin-negocio-oper";
 import { compaAutoNegocio } from "./acciones-compa";
@@ -209,7 +210,10 @@ export function N360({ n, tab, din, oper, operK = "all", evts = null, sop, cpa, 
             actions: P.editar ? [{ label: E2("Corregir", "Correct"), variant: "secondary", onClick: () => setConf({ titulo: E2("Corregir el nivel de precio", "Correct the price level"),
               sub: E2("Sale en su tarjeta y en el filtro de precio de su categoría. El dueño ve que To’Latino lo ajustó; el motivo queda en el historial.", "It shows on their card and in their category’s price filter. The owner sees To’Latino adjusted it; the reason stays in the history."),
               cta: E2("Guardar", "Save"), elegir: { label: E2("NIVEL", "LEVEL"), items: [{ k: "0", l: E2("Sin indicar", "Not set") }, { k: "1", l: "$" }, { k: "2", l: "$$" }, { k: "3", l: "$$$" }], ini: String(n.precio ?? 0) },
-              nota: "interna", hacer: (m, e) => precioCorregir(n.id, e === "1" || e === "2" || e === "3" ? Number(e) : null, m) }) }] : undefined }]} />
+              nota: "interna", hacer: (m, e) => precioCorregir(n.id, e === "1" || e === "2" || e === "3" ? Number(e) : null, m) }) }] : undefined },
+          // C-019 · Para quién atiende (solo Belleza): lo marca el negocio en su panel (Quiénes somos); aquí solo se ve (el filtro «Para quién» de /c/belleza sale de aquí).
+          ...(n.cat_id === "NEG-BELL" ? [{ icon: "users", title: E2("Para quién atiende", "Who they serve"), tone: "action",
+            sub: (quienValido(n.who) ?? []).map((k) => { const q = QUIEN_BELLEZA.find((x) => x[0] === k)!; return E2(q[1], q[2]); }).join(" · ") || E2("Sin indicar: no sale al filtrar por «Para quién»", "Not set: doesn’t show when filtering by “For whom”") }] : [])]} />
         {/* 9m · El punto en el mapa y «Corregir el punto» (con motivo; el dueño lo ve en su panel). */}
         <PuntoAdmin id={n.id} lat={n.lat} lng={n.lng} centro={[n.clat, n.clng]} fijado={n.geo_fixed} motivoFijado={n.geo_fixed_reason} puede={!!P.editar} />
         <PanelBloques bloques={[{ type: "group", k: E2("HORARIO", "HOURS") }, { type: "kv", cols: 2, items: DIAS(E2).map((d, i) => { const x = n.horas[i]!; return { k: d.toUpperCase(), v: x.on ? `${fmtHora(x.a)} – ${fmtHora(x.b)}${x.two ? ` · ${fmtHora(x.a2)} – ${fmtHora(x.b2)}` : ""}` : E2("Cerrado", "Closed"), fg: x.on ? undefined : "rgba(11,14,18,.6)" }; }) }]} />

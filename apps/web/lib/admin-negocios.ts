@@ -147,7 +147,7 @@ export async function negocio360(s: Staff, id: string) {
     phone: string | null; address: string | null; email: string | null; about: { es: string; en: string } | null; amen: string[]; logo: string | null;
     created: string; updated: string; plan: string; verified: boolean; rating: number | null; reviews: number; perfil: number; origin: string;
     owner_id: string | null; owner: string | null; owner_phone: string | null; trial_until: string | null; trial_days: number | null;
-    mi: number | null; admin_edits: Record<string, { at: string; by: string }>; staff_hidden: boolean; op: string; from_home: boolean; precio: 1 | 2 | 3 | null; fundado: number | null;
+    mi: number | null; admin_edits: Record<string, { at: string; by: string }>; staff_hidden: boolean; op: string; from_home: boolean; precio: 1 | 2 | 3 | null; fundado: number | null; who: unknown;
     items: number; email_ok: boolean; faqs: number; crit: number; itemsw: [string, string] | null;
     lat: number | null; lng: number | null; clat: number; clng: number; geo_fixed: string | null; geo_fixed_reason: string | null; merged_into: string | null; merged_name: string | null;
   }>(
@@ -163,7 +163,7 @@ export async function negocio360(s: Staff, id: string) {
             case when b.geo is null then null else round((st_distance(b.geo, ci.center) / 1609.34)::numeric, 1)::float end as mi,
             st_y(b.geo::geometry) as lat, st_x(b.geo::geometry) as lng, st_y(ci.center::geometry) as clat, st_x(ci.center::geometry) as clng,
             to_char(b.geo_fixed_at at time zone ci.timezone, 'MM/DD/YYYY') as geo_fixed, b.geo_fixed_reason,
-            b.admin_edits, b.price_level as precio, b.founded_year as fundado, b.staff_hidden, b.operation as op, b.works_from_home as from_home, b.merged_into, (select m.name from businesses m where m.id = b.merged_into) as merged_name,
+            b.admin_edits, b.price_level as precio, b.founded_year as fundado, b.category_attrs->'who' as who, b.staff_hidden, b.operation as op, b.works_from_home as from_home, b.merged_into, (select m.name from businesses m where m.id = b.merged_into) as merged_name,
             case when jsonb_typeof(b.category_attrs->'items') = 'array' then jsonb_array_length(b.category_attrs->'items') else 0 end as items,
             coalesce(u.email_verified, false) as email_ok, (select count(*)::int from faqs f where f.business_id = b.id) as faqs,
             (select count(*)::int from reviews rv where rv.business_id = b.id and rv.status = 'visible' and rv.reply is null and rv.stars <= 3) as crit, null as itemsw
