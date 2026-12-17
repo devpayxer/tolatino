@@ -7575,3 +7575,6 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **16 dic · Inicio pulido (fundador: espacio bajo las pestañas, iconos en los títulos, «Abierto ahora» opción A, más aire):** capturas del Inicio
   renovadas en los 9 dispositivos desde la corrida 49824460628 (`aprobar=si`, del registro en base64), vistas: iconos W en los títulos, 40 px bajo
   las pestañas, secciones a 36/48 px. Lo demás siguió dentro de la tolerancia.
+- **16 dic · Mapas: el gris, el zoom y las teselas rotas.** El mini mapa salía gris porque la regla base «img max-width: 100%» dejaba cada tesela
+  en 0 px (vec9m lo comprueba); a pedido del fundador el mini mapa va a zoom de calles y el mapa completo abre 3 niveles más cerca; una tesela que
+  no carga se oculta. Capturas del Inicio en los 3 escritorios renovadas desde la corrida 49932269157 (`aprobar=si`, vistas).

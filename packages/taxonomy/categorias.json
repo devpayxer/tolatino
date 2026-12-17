@@ -678,206 +678,248 @@
         "en": "Honduran"
       },
       {
-        "id": "NEG-FOOD-20",
+        "id": "NEG-FOOD-54",
         "orden": 20,
+        "es": "Nicaragüense",
+        "en": "Nicaraguan"
+      },
+      {
+        "id": "NEG-FOOD-55",
+        "orden": 21,
+        "es": "Costarricense",
+        "en": "Costa Rican"
+      },
+      {
+        "id": "NEG-FOOD-56",
+        "orden": 22,
+        "es": "Panameña",
+        "en": "Panamanian"
+      },
+      {
+        "id": "NEG-FOOD-20",
+        "orden": 23,
         "es": "Argentina",
         "en": "Argentinian"
       },
       {
+        "id": "NEG-FOOD-57",
+        "orden": 24,
+        "es": "Chilena",
+        "en": "Chilean"
+      },
+      {
+        "id": "NEG-FOOD-58",
+        "orden": 25,
+        "es": "Boliviana",
+        "en": "Bolivian"
+      },
+      {
+        "id": "NEG-FOOD-59",
+        "orden": 26,
+        "es": "Uruguaya",
+        "en": "Uruguayan"
+      },
+      {
+        "id": "NEG-FOOD-60",
+        "orden": 27,
+        "es": "Paraguaya",
+        "en": "Paraguayan"
+      },
+      {
         "id": "NEG-FOOD-21",
-        "orden": 21,
+        "orden": 28,
         "es": "Brasileña",
         "en": "Brazilian"
       },
       {
         "id": "NEG-FOOD-22",
-        "orden": 22,
+        "orden": 29,
         "es": "Española",
         "en": "Spanish"
       },
       {
         "id": "NEG-FOOD-23",
-        "orden": 23,
+        "orden": 30,
         "es": "Fusión latina",
         "en": "Latin fusion"
       },
       {
         "id": "NEG-FOOD-24",
-        "orden": 24,
+        "orden": 31,
         "es": "Americana",
         "en": "American & diner"
       },
       {
         "id": "NEG-FOOD-25",
-        "orden": 25,
+        "orden": 32,
         "es": "China y asiática",
         "en": "Chinese & Asian"
       },
       {
         "id": "NEG-FOOD-26",
-        "orden": 26,
+        "orden": 33,
         "es": "Italiana y pizza",
         "en": "Italian & pizza"
       },
       {
         "id": "NEG-FOOD-27",
-        "orden": 27,
+        "orden": 34,
         "es": "Tacos",
         "en": "Taquería"
       },
       {
         "id": "NEG-FOOD-28",
-        "orden": 28,
+        "orden": 35,
         "es": "Pupusas",
         "en": "Pupusería"
       },
       {
         "id": "NEG-FOOD-29",
-        "orden": 29,
+        "orden": 36,
         "es": "Arepas",
         "en": "Arepas"
       },
       {
         "id": "NEG-FOOD-30",
-        "orden": 30,
+        "orden": 37,
         "es": "Empanadas",
         "en": "Empanadas"
       },
       {
         "id": "NEG-FOOD-31",
-        "orden": 31,
+        "orden": 38,
         "es": "Tamales",
         "en": "Tamales"
       },
       {
         "id": "NEG-FOOD-32",
-        "orden": 32,
+        "orden": 39,
         "es": "Mariscos",
         "en": "Seafood"
       },
       {
         "id": "NEG-FOOD-33",
-        "orden": 33,
+        "orden": 40,
         "es": "Parrilla y carnes",
         "en": "Grill & steakhouse"
       },
       {
         "id": "NEG-FOOD-34",
-        "orden": 34,
+        "orden": 41,
         "es": "BBQ & asados",
         "en": "BBQ & asados"
       },
       {
         "id": "NEG-FOOD-35",
-        "orden": 35,
+        "orden": 42,
         "es": "Pollo asado",
         "en": "Rotisserie chicken"
       },
       {
         "id": "NEG-FOOD-36",
-        "orden": 36,
+        "orden": 43,
         "es": "Pollo frito y alitas",
         "en": "Fried chicken & wings"
       },
       {
         "id": "NEG-FOOD-37",
-        "orden": 37,
+        "orden": 44,
         "es": "Sandwiches & tortas",
         "en": "Sandwiches & tortas"
       },
       {
         "id": "NEG-FOOD-38",
-        "orden": 38,
+        "orden": 45,
         "es": "Hamburguesas",
         "en": "Burgers"
       },
       {
         "id": "NEG-FOOD-39",
-        "orden": 39,
+        "orden": 46,
         "es": "Desayunos",
         "en": "Breakfast"
       },
       {
         "id": "NEG-FOOD-40",
-        "orden": 40,
+        "orden": 47,
         "es": "Buffet",
         "en": "Buffet"
       },
       {
         "id": "NEG-FOOD-41",
-        "orden": 41,
+        "orden": 48,
         "es": "Vegetariana y vegana",
         "en": "Vegetarian & vegan"
       },
       {
         "id": "NEG-FOOD-42",
-        "orden": 42,
+        "orden": 49,
         "es": "Panadería",
         "en": "Bakery"
       },
       {
         "id": "NEG-FOOD-43",
-        "orden": 43,
+        "orden": 50,
         "es": "Repostería y pasteles",
         "en": "Cakes & pastry"
       },
       {
         "id": "NEG-FOOD-44",
-        "orden": 44,
+        "orden": 51,
         "es": "Decoración de pasteles",
         "en": "Cake decorator"
       },
       {
         "id": "NEG-FOOD-45",
-        "orden": 45,
+        "orden": 52,
         "es": "Postres",
         "en": "Desserts"
       },
       {
         "id": "NEG-FOOD-46",
-        "orden": 46,
+        "orden": 53,
         "es": "Heladería y paletería",
         "en": "Ice cream & paletas"
       },
       {
         "id": "NEG-FOOD-47",
-        "orden": 47,
+        "orden": 54,
         "es": "Antojitos y dulces",
         "en": "Snacks & candy"
       },
       {
         "id": "NEG-FOOD-48",
-        "orden": 48,
+        "orden": 55,
         "es": "Jugos y batidos",
         "en": "Juices & smoothies"
       },
       {
         "id": "NEG-FOOD-49",
-        "orden": 49,
+        "orden": 56,
         "es": "Cafetería",
         "en": "Coffee shop"
       },
       {
         "id": "NEG-FOOD-50",
-        "orden": 50,
+        "orden": 57,
         "es": "Bebidas especiales",
         "en": "Bubble tea & specialty drinks"
       },
       {
         "id": "NEG-FOOD-51",
-        "orden": 51,
+        "orden": 58,
         "es": "Aguas frescas & raspados",
         "en": "Aguas frescas & raspados"
       },
       {
         "id": "NEG-FOOD-52",
-        "orden": 52,
+        "orden": 59,
         "es": "Bartender y barra móvil",
         "en": "Bartender & mobile bar"
       },
       {
         "id": "NEG-FOOD-53",
-        "orden": 53,
+        "orden": 60,
         "es": "Hielo y agua",
         "en": "Ice & bottled water"
       }

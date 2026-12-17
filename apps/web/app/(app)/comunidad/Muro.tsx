@@ -17,6 +17,7 @@ import { HoyCarrusel } from "../HoyCarrusel";
 import type { Historia } from "@/lib/hoy-comun";
 import { useVecinoAcciones } from "./vecinoAcciones";
 import { useTraducir } from "../Traducir";
+import { useComunidadVivo } from "@/lib/comunidad-vivo-cliente";
 
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -83,12 +84,28 @@ export function useAccionesPub(es: boolean, ui: ComUi, poner: (id: string, f: (p
   return { votar, encuesta, guardar, compartir, menu };
 }
 
-export function Muro({ es, yo, ciudad, abierta, filtros, inicial, hoy = [] }: { es: boolean; yo: YoCom; ciudad: string; abierta: boolean; filtros: Filtros; inicial: { pubs: Pub[]; mas: string | null }; hoy?: Historia[] }) {
+export function Muro({ es, yo, ciudad, ciudadId, abierta, filtros, inicial, hoy = [] }: { es: boolean; yo: YoCom; ciudad: string; ciudadId?: string; abierta: boolean; filtros: Filtros; inicial: { pubs: Pub[]; mas: string | null }; hoy?: Historia[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ruta = usePathname();
   const ui = useComUi(yo), tr = useTraducir(es);
   const [pubs, setPubs] = useState(inicial.pubs), [mas, setMas] = useState(inicial.mas), [cargando, setCargando] = useState(false);
-  useEffect(() => { setPubs(inicial.pubs); setMas(inicial.mas); }, [inicial]);
+  const [nuevas, setNuevas] = useState<Pub[]>([]); // en vivo: lo nuevo espera su «Ver» (nada salta solo)
+  useEffect(() => { setPubs(inicial.pubs); setMas(inicial.mas); setNuevas([]); }, [inicial]);
+  /* En vivo (16 dic): una publicación nueva en la ciudad → «N publicaciones nuevas · Ver» arriba. Los avisos se juntan 1,5 s y se pide UNA vez la primera
+     página (con los mismos filtros: el servidor decide qué te toca ver); al tocar «Ver» entran arriba. Al reconectar se trae una vez lo perdido. */
+  const vivo = useRef({ pubs, filtros }); vivo.current = { pubs, filtros };
+  const reloj = useRef<ReturnType<typeof setTimeout> | null>(null), primera = useRef(true);
+  const traerNuevas = async () => {
+    reloj.current = null;
+    const r = await comPagina(vivo.current.filtros, "").catch(() => null);
+    if (!r || !r.ok || !("pubs" in r)) return;
+    const hay = new Set(vivo.current.pubs.map((p) => p.id));
+    setNuevas(r.pubs.filter((p) => !hay.has(p.id)));
+  };
+  const juntar = () => { if (reloj.current) clearTimeout(reloj.current); reloj.current = setTimeout(() => void traerNuevas(), 1500); };
+  useComunidadVivo({ ciudad: ciudadId ?? null, on: (x) => { if (x.k === "pub") juntar(); }, listo: () => { if (primera.current) { primera.current = false; return; } juntar(); } });
+  useEffect(() => () => { if (reloj.current) clearTimeout(reloj.current); }, []);
+  const verNuevas = () => { setPubs((L) => [...nuevas, ...L.filter((p) => !nuevas.some((n) => n.id === p.id))]); setNuevas([]); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const poner = (id: string, f: (p: Pub) => Pub | null) => setPubs((L) => L.flatMap((p) => { if (p.id !== id) return [p]; const n = f(p); return n ? [n] : []; }));
   // Lo borrado vuelve a su lugar con «Deshacer».
   const quitados = useRef(new Map<string, number>());
@@ -149,6 +166,11 @@ export function Muro({ es, yo, ciudad, abierta, filtros, inicial, hoy = [] }: { 
             {`${filtros.dist ? E2(`A ${filtros.dist} MI DE TI`, `WITHIN ${filtros.dist} MI`) : ciudad.toUpperCase()} · ${filtros.orden === "new" ? E2("RECIENTES", "NEWEST") : E2("MÁS VOTADOS", "TOP VOTED")}`}
           </div>
         )}
+        {nuevas.length > 0 && (
+          <div style={{ padding: "10px 20px", borderBottom: LINE, display: "flex", justifyContent: "center" }}>
+            <button type="button" data-screen-label="Comunidad · publicaciones nuevas" onClick={verNuevas} style={{ padding: "9px 16px", borderRadius: 99, border: 0, background: "rgba(75,55,245,.1)", color: "var(--tl-action)", font: "700 13px Manrope,sans-serif", cursor: "pointer" }}>
+              {E2(`${nuevas.length} ${nuevas.length === 1 ? "publicación nueva" : "publicaciones nuevas"} · Ver`, `${nuevas.length} new ${nuevas.length === 1 ? "post" : "posts"} · View`)}</button>
+          </div>)}
         {pubs.map((p, i) => (<Fragment key={p.id}>
           {/* 5e · Hoy en el barrio dentro del muro, después de la segunda publicación (prototipo feedV rows.splice(2, 0, hoy)). */}
           {i === 2 && hoyFila}
