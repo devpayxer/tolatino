@@ -28,7 +28,9 @@
     {
       "id": "categoria-comida",
       "ruta": "/c/comida",
-      "cuenta": null
+      "cuenta": null,
+      "desde": "44 resultados",
+      "desde_porque": "17 dic · Las tarjetas cambian con la hora de Hazleton (abierto o cerrado, «Recoge en N min» solo si abre hoy): desde la lista hacia abajo se tapa; arriba quedan los filtros, las pestañas y los iconos."
     },
     {
       "id": "mi-cuenta",
