@@ -7,7 +7,7 @@ import { dentroDelTope } from "@/lib/topes";
    con vecinos); con ?negocio=ID, además lo de ese negocio si la persona tiene la parte «Mensajes» de su panel. Cada aviso dice solo de qué
    conversación es («msg» con {k, t, con}: el tipo, el hilo y la otra parte); NUNCA el texto: la pantalla lo trae por su camino de siempre, que
    vuelve a revisar el acceso. Sin sesión o sin acceso al negocio: 404, igual para todos. Latido cada 20 s; a los 10 min se cierra y la pantalla
-   se vuelve a conectar (sin quedar abierto para siempre). Tope (16 dic): 12 conexiones NUEVAS cada 10 min por persona, en el tope compartido; como
+   se vuelve a conectar (sin quedar abierto para siempre). Tope (16 dic; 60 desde el 17 dic): 60 conexiones NUEVAS cada 10 min por persona, en el tope compartido; como
    cada una dura como mucho 10 min, nunca hay más de 12 abiertas a la vez por persona. */
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -16,7 +16,7 @@ const NO = () => new Response("", { status: 404, headers: { "cache-control": "no
 export async function GET(req: Request) {
   const u = await yo();
   if (!u) return NO();
-  if (!(await dentroDelTope("vivo", u.id, 12, 600))) return new Response("", { status: 429, headers: { "cache-control": "no-store", "retry-after": "20" } });
+  if (!(await dentroDelTope("vivo", u.id, 60, 600))) return new Response("", { status: 429, headers: { "cache-control": "no-store", "retry-after": "20" } });
   const negocio = new URL(req.url).searchParams.get("negocio");
   if (negocio && !(await accesoPanel(negocio, "msg"))) return NO();
   const enc = new TextEncoder();

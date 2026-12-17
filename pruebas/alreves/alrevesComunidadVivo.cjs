@@ -10,7 +10,7 @@ const casos = [
   // ni «ya no lo ves», consultando la base.
   [G, RV, '  const u = await yo();\n  if (!u) return NO();', '  const u = (await yo()) ?? { id: "anon" };'],
   [G, RV, '  if (!(await enComunidad(u.id)).ok) return NO();\n', ''],
-  [G, RV, 'dentroDelTope("com_vivo", u.id, 12, 600)', 'dentroDelTope("com_vivo", u.id, 3000, 600)'],
+  [G, RV, 'dentroDelTope("com_vivo", u.id, 60, 600)', 'dentroDelTope("com_vivo", u.id, 3000, 600)'],
   [G, RV, 'setTimeout(fin, 10 * 60 * 1000)', 'setTimeout(fin, 24 * 60 * 60 * 1000)'],
   [G, RV, '  if (ciudad && ciudad !== (await ubicacion(u)).c.id) return NO();\n', '  void ubicacion;\n'],
   [G, RV, '  const acc = await accesoVivo(u.id, post);\n  if (!acc) return NO();', '  const acc = (await accesoVivo(u.id, null))!;'],

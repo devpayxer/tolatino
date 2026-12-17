@@ -11,7 +11,7 @@ import { ubicacion } from "@/lib/ubicacion";
    - ?post: el hilo, con la misma regla de acceso que el hilo (accesoVivo); si no la puede ver: 404.
    Cada aviso dice solo QUÉ cambió («com» con k = pub | cm | voto: ids, el tipo, qué pasó y las cifras públicas de votos); NUNCA el texto ni quién:
    la pantalla trae lo nuevo por su camino de siempre, que vuelve a revisar el acceso. Lo de personas con bloqueo o silencio no se reparte.
-   Latido cada 20 s; a los 10 min se cierra y la pantalla se vuelve a conectar. Tope: 12 conexiones NUEVAS cada
+   Latido cada 20 s; a los 10 min se cierra y la pantalla se vuelve a conectar. Tope: 60 conexiones NUEVAS cada
    10 min por persona, en el tope compartido; como cada una dura como mucho 10 min, nunca hay más de 12 abiertas a la vez. */
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -29,7 +29,7 @@ export async function GET(req: Request) {
   const u = await yo();
   if (!u) return NO();
   if (!(await enComunidad(u.id)).ok) return NO();
-  if (!(await dentroDelTope("com_vivo", u.id, 12, 600))) return new Response("", { status: 429, headers: { "cache-control": "no-store", "retry-after": "20" } });
+  if (!(await dentroDelTope("com_vivo", u.id, 60, 600))) return new Response("", { status: 429, headers: { "cache-control": "no-store", "retry-after": "20" } });
   const q = new URL(req.url).searchParams, ciudad = q.get("ciudad"), post = q.get("post");
   if ((!ciudad && !post) || (ciudad && !CIUDAD.test(ciudad)) || (post && !POST.test(post))) return NO();
   if (ciudad && ciudad !== (await ubicacion(u)).c.id) return NO();

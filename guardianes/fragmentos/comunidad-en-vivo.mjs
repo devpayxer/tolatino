@@ -47,7 +47,9 @@ export function comunidadEnVivo({ readFileSync, readdirSync, existsSync, falla, 
   const r = sinComent(R);
   if (!/const u = await yo\(\);\n  if \(!u\) return NO\(\);\n  if \(!\(await enComunidad\(u\.id\)\)\.ok\) return NO\(\);/.test(r)) falla(G, R, 0, "la ruta en vivo pide sesión y la bienvenida de la Comunidad (el invitado no la abre)");
   // 16 dic (revisión) · Conexiones nuevas acotadas en una ventana tan larga como la vida de cada una: así también se acotan las ABIERTAS a la vez.
-  if (!/dentroDelTope\("com_vivo", u\.id, 12, 600\)/.test(r) || !/setTimeout\(fin, 10 \* 60 \* 1000\)/.test(r)) falla(G, R, 0, "sin tope de conexiones por persona (12 nuevas cada 10 min y cada una cierra a los 10 min)");
+  // 17 dic · 12 era poco: quien abre más de 12 publicaciones en 10 min perdía el en vivo (com5a en el CI). El tope va de 1 a 60.
+  const tv = /dentroDelTope\("com_vivo", u\.id, (\d+), 600\)/.exec(r);
+  if (!tv || +tv[1] < 1 || +tv[1] > 60 || !/setTimeout\(fin, 10 \* 60 \* 1000\)/.test(r)) falla(G, R, 0, "sin tope de conexiones por persona (hasta 60 nuevas cada 10 min y cada una cierra a los 10 min)");
   if (!/if \(ciudad && ciudad !== \(await ubicacion\(u\)\)\.c\.id\) return NO\(\);/.test(r)) falla(G, R, 0, "el muro en vivo solo de la ciudad que el servidor dice que está viendo");
   if (!/const acc = await accesoVivo\(u\.id, post\);\n  if \(!acc\) return NO\(\);/.test(r)) falla(G, R, 0, "el hilo en vivo sin la regla de acceso del hilo (accesoVivo)");
   if (!/acc\.ocultos\.has\(x\.a\)/.test(r) || !/acc\.ocultosCm\.has\(x\.c\)/.test(r)) falla(G, R, 0, "reparte lo de personas con bloqueo o silencio, o comentarios que marcó «ya no lo ves»");
