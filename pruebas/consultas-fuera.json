@@ -35,7 +35,7 @@
     "apps/web/lib/cms-admin.ts": 1,
     "apps/web/lib/comunidad-hilo.ts": 2,
     "apps/web/lib/comunidad-portada.ts": 2,
-    "apps/web/lib/comunidad.ts": 6,
+    "apps/web/lib/comunidad.ts": 7,
     "apps/web/lib/consulta-pasarela.ts": 1,
     "apps/web/lib/crecimiento/campanas.ts": 3,
     "apps/web/lib/cupones.ts": 1,

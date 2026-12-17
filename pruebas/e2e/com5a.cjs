@@ -92,6 +92,9 @@ const A = '5705550299', BB = '5705550288', Y = '5705550433', ADM = '5705550199';
   ok(sql(`select kind || ':' || topic || ':' || health_notice || ':' || st_equals(p.geom::geometry, c.center::geometry) from com_posts p join cities c on c.id = p.city_id where p.id = ${Q}`) === 'pregunta:salud:true:true',
     'en la base: pregunta de Salud y la ubicación es el centro (la vecina no tiene barrio), nunca su GPS');
   await a.screenshot({ path: OUT + 'c5a-pregunta-m.png', fullPage: true });
+  // 17 dic (fundador: «al volver después de publicar salió en el 4.º lugar») · en «Más relevantes» lo que acabo de publicar va primero para mí.
+  await a.goto(B + '/comunidad'); await a.locator('[data-screen-label="Comunidad · publicación"]').first().waitFor();
+  ok(/vacunan gratis/.test(await a.locator('[data-screen-label="Comunidad · publicación"]').first().innerText()), 'al volver al muro, mi publicación nueva sale primero (Más relevantes)');
 
   // ── 4 · Recomendación con negocio (escritorio, con vista previa) ──
   const ad = await esc(); await entrar(ad, A);
