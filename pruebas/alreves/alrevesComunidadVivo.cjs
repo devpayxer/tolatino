@@ -10,7 +10,8 @@ const casos = [
   // ni «ya no lo ves», consultando la base.
   [G, RV, '  const u = await yo();\n  if (!u) return NO();', '  const u = (await yo()) ?? { id: "anon" };'],
   [G, RV, '  if (!(await enComunidad(u.id)).ok) return NO();\n', ''],
-  [G, RV, 'dentroDelTope("com_vivo", u.id, 30)', 'dentroDelTope("com_vivo", u.id, 3000)'],
+  [G, RV, 'dentroDelTope("com_vivo", u.id, 12, 600)', 'dentroDelTope("com_vivo", u.id, 3000, 600)'],
+  [G, RV, 'setTimeout(fin, 10 * 60 * 1000)', 'setTimeout(fin, 24 * 60 * 60 * 1000)'],
   [G, RV, '  if (ciudad && ciudad !== (await ubicacion(u)).c.id) return NO();\n', '  void ubicacion;\n'],
   [G, RV, '  const acc = await accesoVivo(u.id, post);\n  if (!acc) return NO();', '  const acc = (await accesoVivo(u.id, null))!;'],
   [G, RV, '  if (x.k === "pub") return { k: x.k, p: x.p, t: x.t };', '  if (x.k === "pub") return { k: x.k, p: x.p, t: x.t, a: x.a };'],
@@ -39,7 +40,7 @@ const casos = [
   [G, H, "    await c.query(`insert into com_edits (target_kind, target_id, old_body) values ('comment', $1::bigint, $2)`, [id, x.body]);\n", ''],
   [G, H, "(h.target_kind = 'comment' and h.target_id = c.id) or ", ''],
   [G, H, '        and ${sinBloqueos("c.author_user_id", "$1")} and ${sinBloqueos("p.author_user_id", "$1")}\n        and not exists (select 1 from com_hidden_for h where h.user_id = $1\n', '        and not exists (select 1 from com_hidden_for h where h.user_id = $1\n'],
-  [G, A, 'export async function comEditarCm(id: string, body: string) { const q = await quien();', 'export async function comEditarCm(id: string, body: string) { const q = { e: null, u: { id: String(id) } };'],
+  [G, A, 'export async function comEditarCm(id: string, body: string) {\n  const q = await quien(); if (q.e) return q.e;', 'export async function comEditarCm(id: string, body: string) {\n  const q = { e: null, u: { id: String(id) } }; if (q.e) return q.e;'],
   [G, A, '  const q = await quien();\n  if (q.e) return q.e;\n  const v = await ediciones(', '  const q = { e: null, u: { id: "" } };\n  if (q.e) return q.e;\n  const v = await ediciones('],
 ];
 let bien = 0, total = 0;

@@ -1,6 +1,6 @@
 import { yo } from "@/lib/cuenta";
 import { enComunidad } from "@/lib/comunidad";
-import { accesoVivo, escucharComunidad, type AvisoCom } from "@/lib/comunidad-vivo";
+import { accesoVivo, alReconectarComunidad, escucharComunidad, type AvisoCom } from "@/lib/comunidad-vivo";
 import { dentroDelTope } from "@/lib/topes";
 import { ubicacion } from "@/lib/ubicacion";
 
@@ -11,7 +11,8 @@ import { ubicacion } from "@/lib/ubicacion";
    - ?post: el hilo, con la misma regla de acceso que el hilo (accesoVivo); si no la puede ver: 404.
    Cada aviso dice solo QUÉ cambió («com» con k = pub | cm | voto: ids, el tipo, qué pasó y las cifras públicas de votos); NUNCA el texto ni quién:
    la pantalla trae lo nuevo por su camino de siempre, que vuelve a revisar el acceso. Lo de personas con bloqueo o silencio no se reparte.
-   Latido cada 20 s; a los 30 min se cierra y la pantalla se vuelve a conectar. Tope: 30 conexiones por minuto por persona. */
+   Latido cada 20 s; a los 10 min se cierra y la pantalla se vuelve a conectar. Tope: 12 conexiones NUEVAS cada
+   10 min por persona, en el tope compartido; como cada una dura como mucho 10 min, nunca hay más de 12 abiertas a la vez. */
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const NO = () => new Response("", { status: 404, headers: { "cache-control": "no-store" } });
@@ -28,7 +29,7 @@ export async function GET(req: Request) {
   const u = await yo();
   if (!u) return NO();
   if (!(await enComunidad(u.id)).ok) return NO();
-  if (!(await dentroDelTope("com_vivo", u.id, 30))) return new Response("", { status: 429, headers: { "cache-control": "no-store", "retry-after": "20" } });
+  if (!(await dentroDelTope("com_vivo", u.id, 12, 600))) return new Response("", { status: 429, headers: { "cache-control": "no-store", "retry-after": "20" } });
   const q = new URL(req.url).searchParams, ciudad = q.get("ciudad"), post = q.get("post");
   if ((!ciudad && !post) || (ciudad && !CIUDAD.test(ciudad)) || (post && !POST.test(post))) return NO();
   if (ciudad && ciudad !== (await ubicacion(u)).c.id) return NO();
@@ -41,14 +42,15 @@ export async function GET(req: Request) {
     start(ctl) {
       const fin = () => { if (cerrado) return; cerrado = true; parar(); try { ctl.close(); } catch { /* ya cerrado */ } };
       const mandar = (x: AvisoCom) => {
-        if (cerrado || (x.a && acc.ocultos.has(x.a)) || (x.k !== "pub" && x.c && acc.ocultosCm.has(x.c))) return;
+        if (cerrado || (x.a && acc.ocultos.has(x.a)) || (x.k !== "pub" && x.c && acc.ocultosCm.has(x.c)) || (x.k === "cm" && x.r && acc.ocultosCm.has(x.r))) return;
         try { ctl.enqueue(enc.encode(`event: com\ndata: ${JSON.stringify(publico(x))}\n\n`)); } catch { fin(); }
       };
       if (ciudad) paradas.push(escucharComunidad(`c:${ciudad}`, (x) => { if (x.k === "pub" && x.ci === ciudad) mandar(x); }));
       if (post) paradas.push(escucharComunidad(`p:${post}`, (x) => { if (x.k !== "pub" && x.p === post) mandar(x); }));
       ctl.enqueue(enc.encode(`event: listo\ndata: {}\n\n`));
+      paradas.push(alReconectarComunidad(() => { if (!cerrado) try { ctl.enqueue(enc.encode(`event: listo\ndata: {}\n\n`)); } catch { fin(); } }));
       latido = setInterval(() => { if (!cerrado) try { ctl.enqueue(enc.encode(": ping\n\n")); } catch { fin(); } }, 20000);
-      vence = setTimeout(fin, 30 * 60 * 1000);
+      vence = setTimeout(fin, 10 * 60 * 1000);
       req.signal.addEventListener("abort", fin);
     },
     cancel() { cerrado = true; parar(); },

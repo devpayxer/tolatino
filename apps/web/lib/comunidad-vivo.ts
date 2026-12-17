@@ -33,6 +33,10 @@ function leer(pl: string | undefined): AvisoCom | null {
   } catch { /* un aviso roto no se reparte */ }
   return null;
 }
+/* 16 dic · Si la escucha de la base se cae y vuelve, las pantallas abiertas se perdieron lo de en medio: cada una recibe «listo» para traerlo. */
+let huboCaida = false;
+const alVolver = new Set<() => void>();
+export function alReconectarComunidad(cb: () => void): () => void { alVolver.add(cb); return () => { alVolver.delete(cb); }; }
 function repartir(clave: string, x: AvisoCom) { for (const f of subs.get(clave) ?? []) { try { f(x); } catch { /* una pantalla cerrada no rompe a las demás */ } } }
 
 async function conectar(): Promise<void> {
@@ -47,11 +51,12 @@ async function conectar(): Promise<void> {
         // A quién le toca: la publicación nueva, al muro de su ciudad; lo del hilo (comentarios y votos), a quien mira esa publicación.
         repartir(x.k === "pub" ? `c:${x.ci}` : `p:${x.p}`, x);
       });
-      const caer = () => { if (cliente !== c) return; cliente = null; c.end().catch(() => undefined); if (subs.size) setTimeout(() => void conectar(), espera = Math.min(espera * 2, 30000)); };
+      const caer = () => { if (cliente !== c) return; cliente = null; huboCaida = true; c.end().catch(() => undefined); if (subs.size) setTimeout(() => void conectar(), espera = Math.min(espera * 2, 30000)); };
       c.on("error", caer); c.on("end", caer);
       await c.connect();
       await c.query("listen comunidad");
       cliente = c; espera = 1000;
+      if (huboCaida) { huboCaida = false; for (const f of alVolver) { try { f(); } catch { /* una pantalla cerrada no rompe a las demás */ } } }
       (c as unknown as { connection?: { stream?: { unref?: () => void } } }).connection?.stream?.unref?.();
     } catch {
       setTimeout(() => void conectar(), espera = Math.min(espera * 2, 30000));

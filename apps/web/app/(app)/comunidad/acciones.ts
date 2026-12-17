@@ -1,6 +1,7 @@
 "use server";
 /* Comunidad · acciones del vecino (muro, publicar, la publicación y su hilo). Todo pide sesión y que la llamada venga de nuestra
    página; las reglas las deciden lib/comunidad.ts y lib/comunidad-hilo.ts (filtro, sanciones, límites, negocio propio, rango, bloqueos). */
+import { dentroDelTope } from "@/lib/topes";
 import { dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
 import { borrar, deshacerBorrar, editar, enComunidad, muro, negociosParaRecomendar, publicar, type Entrada } from "@/lib/comunidad";
 import { bloquear, deshacer, dejarDeSeguir, editarPerfil, perfilVecino, seguidores, seguir, siguiendo, silenciar, bloqueadosYSilenciados } from "@/lib/vecinos";
@@ -68,7 +69,12 @@ export async function comComentar(post: string, p: { body?: unknown; business?: 
   return comentar(q.u.id, texto(post, 20), { body: texto(p?.body, 601), business: p?.business ? texto(p.business, 80) : null, parent: p?.parent ? texto(p.parent, 20) : null, replyTo: p?.replyTo ? texto(p.replyTo, 20) : null }, await dondeEsta(q.u));
 }
 /* 16 dic · Editar un comentario propio (lib/comunidad-hilo.ts › editarComentario: la misma revisión que comentar; la versión anterior queda). */
-export async function comEditarCm(id: string, body: string) { const q = await quien(); return q.e ?? editarComentario(q.u.id, texto(id, 20), texto(body, 601)); }
+export async function comEditarCm(id: string, body: string) {
+  const q = await quien(); if (q.e) return q.e;
+  // 16 dic · Tope de ediciones por persona y hora (además de las 20 por comentario): editar sin fin no inunda el hilo de avisos en vivo.
+  if (!(await dentroDelTope("com_editar", q.u.id, 60, 3600))) return { ok: false as const, msg: { es: "Editaste muchos comentarios seguidos. Prueba en un rato.", en: "You edited many comments in a row. Try again in a while." } };
+  return editarComentario(q.u.id, texto(id, 20), texto(body, 601));
+}
 export async function comBorrarCm(id: string) { const q = await quien(); return q.e ?? borrarComentario(q.u.id, texto(id, 20)); }
 export async function comMeSirvio(post: string, cm: string) { const q = await quien(); return q.e ?? meSirvio(q.u.id, texto(post, 20), texto(cm, 20)); }
 export async function comEncuesta(id: string, opt: number) { const q = await quien(); return q.e ?? votarEncuesta(q.u.id, texto(id, 20), Number(opt), await dondeEsta(q.u)); }

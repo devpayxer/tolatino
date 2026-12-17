@@ -23,6 +23,8 @@ export type Scope = "errores" | "errores_dev" | "errores_ip" | "errores_descarta
   | "errores_mapas"
   // 16 dic (mandato «Comunidad») · conexiones a la Comunidad en vivo por persona y minuto (/api/comunidad/vivo)
   | "com_vivo"
+  // 16 dic (revisión del mandato «Comunidad») · ediciones de comentarios por persona y hora (cada edición avisa en vivo a quien mira el hilo)
+  | "com_editar"
   // 14 dic (Seguridad · S-08) · constancias RAMP subidas por persona y por hora (ventana de una hora; topes_purgar la guarda 70 min, 0451)
   | "ramp_subir";
 const clave = (k: string) => huella(`tope:${k}`).slice(0, 40);
