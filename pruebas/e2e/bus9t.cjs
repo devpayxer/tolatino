@@ -366,9 +366,10 @@ const nombres = (r) => (r.filas || []).filter((x) => x.kind === 'item').map((x) 
     // Una falta de escritura se entiende (pedido del fundador: «como Amazon o DoorDash»): «empanda» → empanada.
     await t9.goto(B + '/buscar?q=empanda'); await t9.waitForLoadState('networkidle').catch(() => {});
     ok(!(await t9.locator('[data-pantalla="APP-BUSCAR"]').innerText()).includes('No encontramos'), 'al buscar «empanda» (con una falta) salen resultados de empanada');
-    await t9.goto(B + '/c/comida'); await t9.waitForLoadState('networkidle').catch(() => {});
+    // C-018 · Comida ya usa la página nueva (su buscador es el del header, con la categoría): el toque sobre la portada se mira en otra categoría (Belleza).
+    await t9.goto(B + '/c/belleza'); await t9.waitForLoadState('networkidle').catch(() => {});
     await t9.locator('[data-buscador-categoria]').first().tap();
-    await t9.waitForURL(/\/buscar\?cat=comida/);
+    await t9.waitForURL(/\/buscar\?cat=belleza/);
     ok(await espera(async () => t9.locator('input[data-foco="caja"]').evaluate((e) => e === document.activeElement)), 'desde la página de una categoría, la caja de Buscar llega con el foco');
     const c10 = await desk(b); abiertas.push(c10);
     const e10 = await c10.newPage(); mirar(e10, 'desplegable-sin-anillo');

@@ -16,6 +16,7 @@ import { hoyEn } from "@/lib/fecha-local";
 import type { ResAdm } from "./acciones-colas";
 import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
+import { nivelValido } from "@/lib/precio-nivel";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -380,6 +381,21 @@ async function avisarOculto(tabla: "reviews" | "post_comments", fila: string, ti
   // nosemgrep: tolatino-sql-con-texto-interpolado — tabla es «reviews» o «post_comments»: función privada, las dos llamadas pasan el nombre fijo
   const u = (await db().query<{ uid: string }>(`select user_id::text as uid from ${tabla} where id = $1::bigint`, [fila]).catch(() => ({ rows: [] as { uid: string }[] }))).rows[0];
   if (u) await avisar(u.uid, "mod_hide", { tipo, motivo: String(motivo).trim().slice(0, 140) }, { href, ref: [tabla === "reviews" ? "review" : "comment", fila] });
+}
+
+/* C-018 · Corregir el nivel de precio ($ · $$ · $$$ o «Sin indicar») con motivo (neg:editar y la ciudad de quien actúa). Queda la marca
+   admin_edits.price_level («To’Latino ajustó tu nivel de precio» en el panel) hasta que el dueño lo cambie; auditoría con el antes y el después. */
+export async function precioCorregir(id: string, nivel: number | null, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const n = nivelValido(nivel);
+  if (n === undefined) return no(E2("Elige $, $$, $$$ o «Sin indicar».", "Pick $, $$, $$$ or “Not set”."));
+  return hacer(id, "editar", motivo, async (c, s, b, m) => {
+    const antes = (await c.query<{ p: number | null }>(`select price_level as p from businesses where id = $1`, [b.id])).rows[0]?.p ?? null;
+    if (antes === n) return E2("Ya tiene ese nivel de precio.", "It already has that price level.");
+    await c.query(`update businesses set price_level = $2, admin_edits = admin_edits || jsonb_build_object('price_level', jsonb_build_object('at', now(), 'by', $3::text)), updated_at = now() where id = $1`, [b.id, n, s.id]);
+    await auditar(c, { actor: s.id, action: "negocio.precio", targetKind: "business", targetId: b.id, city: b.city_id, before: { precio: antes ? "$".repeat(antes) : "sin indicar" }, after: { precio: n ? "$".repeat(n) : "sin indicar" }, reason: m });
+    return null;
+  }, E2("Nivel de precio corregido. El dueño lo ve en su panel.", "Price level corrected. The owner sees it in their dashboard."));
 }
 
 /* Pausar o reanudar un módulo (Menú, Pedidos en línea, Reservaciones) con motivo (neg:retirar). */

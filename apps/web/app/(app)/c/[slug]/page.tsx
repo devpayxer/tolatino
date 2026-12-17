@@ -17,10 +17,12 @@ import { contexto, evento } from "@/lib/eventos";
 import { contarVistas, vitrinaCategoria } from "@/lib/patrocinio";
 import type { Tarjeta } from "@/lib/tarjeta";
 import { PieWeb } from "../../_legal/PieWeb";
+import { anchoInicial } from "@/lib/ancho";
+import { ComidaPagina } from "./Comida";
 
 export const dynamic = "force-dynamic";
 
-type SP = { sub?: string; f?: string; orden?: string; p?: string };
+type SP = { sub?: string; f?: string; orden?: string; p?: string; pais?: string; tipo?: string; tab?: string; mas?: string };
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const [{ slug }, lang] = await Promise.all([params, idioma()]);
@@ -41,6 +43,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const ctx = await contexto();
   after(() => evento("ver_categoria", { ref: c.id, ciudad: loc.c.id, userId: u?.id ?? null, props: { filtros: String(sp.f ?? "").slice(0, 80) || null, sub: typeof sp.sub === "string" ? sp.sub.slice(0, 40) : null } }, ctx));
   const t = await textosT(lang), P = c.page, L = (b: { es: string; en: string }) => b[lang];
+  // C-018 · Comida y Bebidas ya usa la página nueva (filtros a la izquierda, tarjetas A, 12 por página; 8 en el teléfono). Las otras categorías siguen con la
+  // de siempre hasta sus piezas (C-019 → C-021): la página elige la vista por categoría.
+  if (c.id === "NEG-FOOD") {
+    const ancho = await anchoInicial();
+    return (<><ComidaPagina slug={slug} cat={c.id} P={P} loc={loc} lang={lang} userId={u?.id ?? null} sp={sp} movil={ancho < 1024} fs={await filtros(c.id, lang)} nombreCiudad={ciudad?.name ?? ""} /><PieWeb /></>);
+  }
 
   // Lo que pide la URL, validado contra lo que la categoría ofrece de verdad.
   const fs = await filtros(c.id, lang);

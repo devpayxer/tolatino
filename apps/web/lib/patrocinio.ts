@@ -5,7 +5,7 @@ import { db, tx } from "./db";
 import { HORAS_LLAVE_STRIPE, llaveDe } from "./cobros";
 import { SIN_RESPUESTA } from "./cobro-fuera";
 import { pasarela, type Verificar } from "./pagos/pasarela";
-import { COLUMNAS, CTE, DESDE, FOTOS, condiciones, conFotos, type ConFotosJ, type Regla, type Resultado } from "./categoria";
+import { COLUMNAS, CTE, DESDE, EXTRAS, FOTOS, condiciones, conFotos, type ConFotosJ, type Regla, type Resultado } from "./categoria";
 import type { Punto } from "./punto";
 import type { Tarjeta } from "./tarjeta";
 import { llave } from "./llaves-proveedores";
@@ -773,7 +773,7 @@ export async function vitrinaCategoria(p: Punto, cat: string, sub: Regla | null,
           sp as (select id, business_id from sponsorships where city_id = $1 and category_id = $2 and status = 'activo' and starts_at <= now() and ends_at > now()),
           base as (select ${COLUMNAS}, (select sp.id from sp where sp.business_id = b.id order by sp.id limit 1) as sn ${DESDE} and b.category_id = $2 and b.id in (select business_id from sp)${extra}),
           r as (select *, sn::text as sid, (row_number() over (order by sn) - 1)::int as rk, count(*) over ()::int as nn from base)
-     select r.*, ${FOTOS("r")} from r order by mod(rk + (extract(epoch from now()) / 3600)::bigint, greatest(nn, 1)) limit ${cfgPuestos}`,
+     select r.*, ${FOTOS("r")}, ${EXTRAS("r")} from r order by mod(rk + (extract(epoch from now()) / 3600)::bigint, greatest(nn, 1)) limit ${cfgPuestos}`,
     params);
   return r.rows.map(({ rn: _rn, ...x }) => (void _rn, conFotos(x)));
 }

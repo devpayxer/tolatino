@@ -2,6 +2,7 @@
 @import "@tolatino/ui/tokens.css";
 @import "@tolatino/ui/esqueleto.css";
 @import "@tolatino/ui/vitrina.css";
+@import "@tolatino/ui/categoria.css";
 
 
 /* Los tokens del sistema (docs/diseno/design-system/tokens) expuestos a Tailwind.

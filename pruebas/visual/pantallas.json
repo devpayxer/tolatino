@@ -26,6 +26,11 @@
       "cuenta": null
     },
     {
+      "id": "categoria-comida",
+      "ruta": "/c/comida",
+      "cuenta": null
+    },
+    {
       "id": "mi-cuenta",
       "ruta": "/cuenta",
       "cuenta": "5705550122"

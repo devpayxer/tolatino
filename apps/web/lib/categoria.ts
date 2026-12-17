@@ -4,6 +4,7 @@ import { centroSQL, DENTRO, PUNTO_PUBLICO, radioSQL, type Punto } from "./punto"
 import { db } from "./db";
 import { foto, slugCat } from "./directorio";
 import type { Lang } from "./idioma";
+import { SERVICIO_BELLEZA } from "./visible-publico";
 
 /* Página de categoría (APP-NEG-CAT). El servidor decide: qué mosaico está elegido, qué filtros existen (solo los
    activos en filter_options), el orden y la página. La configuración sale de categories.page (+ page_admin). */
@@ -24,6 +25,10 @@ export type Filtro = { key: string; group: string; groupLabel: string; label: st
 export const ORDENES = ["rel", "near", "top", "rev"] as const;
 export type Orden = (typeof ORDENES)[number];
 export const POR_PAGINA = 10;
+/* C-018 · La lista de una categoría: 12 tarjetas por página en escritorio y 8 en el teléfono. El tamaño llega como parámetro y el servidor solo acepta
+   estos dos (cualquier otro valor = el de escritorio): nadie pide 500 por la URL. */
+export const POR_PAGINA_CAT = { escritorio: 12, movil: 8 } as const;
+export const porPaginaCat = (x: unknown): number => (Number(x) === POR_PAGINA_CAT.movil ? POR_PAGINA_CAT.movil : POR_PAGINA_CAT.escritorio);
 const PAGINA_MAX = 100; // tope de páginas: nadie navega más allá; protege la base de offsets enormes.
 
 /* 9n · Categoría activa por ciudad (categories.off_cities, Super Admin › Catálogo): una categoría apagada en una ciudad no se ofrece ahí. Toda
@@ -103,17 +108,42 @@ export function mosaicos(p: Pagina): Map<string, Regla> {
   return m;
 }
 
-export type Pedido = { punto: Punto; cat: string; sub: Regla | null; filtros: string[]; orden: Orden; pagina: number };
+/* C-018 · Lo que la página de Comida suma a un pedido: `subGrupos` = grupos de subcategorías (País, Tipo de comida): dentro de un grupo, cualquiera; entre
+   grupos, todos. `tagsOr` = las etiquetas de `filtros` que se suman entre sí (Delivery, Pickup, Comer allí, Catering: «lo que ofrece cualquiera de ellas»). */
+export type PedidoGrupos = { subGrupos?: string[][]; tagsOr?: string[] };
+export type Pedido = { punto: Punto; cat: string; sub: Regla | null; filtros: string[]; orden: Orden; pagina: number; porPagina?: number } & PedidoGrupos;
+/* C-018 · Tipo de lugar de Comida, derivado (sin columna): camión de comida (NEG-FOOD-06/07), hecho en casa (opera desde casa o «Comida casera»),
+   cafetería (49), panadería (42) y restaurante (el resto). La tarjeta lo muestra y el filtro «Tipo de lugar» lo usa: la MISMA expresión. */
+export const LUGARES = ["truck", "casa", "cafe", "panaderia", "restaurante"] as const;
+export type Lugar = (typeof LUGARES)[number];
+export const LUGAR_SQL = (b: string) => `case when ${b}.category_id <> 'NEG-FOOD' then null
+    when ${b}.subcategory_ids && array['NEG-FOOD-06', 'NEG-FOOD-07'] then 'truck'
+    when ${b}.operation = 'casa' or ${b}.subcategory_ids && array['NEG-FOOD-01'] then 'casa'
+    when ${b}.subcategory_ids && array['NEG-FOOD-49'] then 'cafe'
+    when ${b}.subcategory_ids && array['NEG-FOOD-42'] then 'panaderia' else 'restaurante' end`;
+/* La oferta viva de un negocio Pro: su Novedad «oferta» publicada, visible y de las últimas 24 horas (la misma regla que «Hoy en el barrio», lib/hoy.ts,
+   que es la que la tarjeta ya mostraba). Usa business_posts_negocio_idx (business_id, status, publish_at). */
+export const OFERTA_VIVA = (p: string, id: string) => `${p}.business_id = ${id} and ${p}.kind = 'oferta' and ${p}.status = 'live' and ${p}.hidden_at is null
+    and ${p}.hoy_off_at is null and ${p}.publish_at > now() - interval '24 hours' and post_en_hoy(${p})`;
+/* Los filtros de la página que no son etiquetas (filter_values): precio (precio1–3), tipo de lugar (lugar-…), distancia (mi1, mi3, mi5) y «con oferta».
+   Los de un mismo grupo se suman (precio1 + precio2 = $ o $$); entre grupos, todos. La página los acepta con filtroExtra(). */
+export const DISTANCIAS = [1, 3, 5] as const;
+export const filtroExtra = (k: string) => k === "r40" || /^precio[123]$/.test(k) || /^mi[135]$/.test(k) || k === "oferta" || (k.startsWith("lugar-") && (LUGARES as readonly string[]).includes(k.slice(6)));
 export type Resultado = {
   id: string; cat: string; name: string; pro: boolean; verified: boolean; rating: number | null; reviews: number; mi: number | null;
   radius: number | null; fromHome: boolean; phone: string | null; lat: number | null; lng: number | null;
   subs: string[]; tags: string[]; attrs: Record<string, unknown>; open: boolean; photo: string | null;
   // Vitrina (AK) · hasta 3 fotos de la galería (la portada primero) y cuántas fotos públicas tiene en total; salen de FOTOS(), en la misma consulta.
   fotos?: string[]; nfotos?: number;
+  // C-018 · Lo que el negocio configura, para la tarjeta: nivel de precio (1–3, lo elige en su panel), años abierto (founded_year), tipo de lugar
+  // (Comida); y, de EXTRAS() en la misma consulta, «desde $N» (Belleza: su servicio visible más barato), «llega hoy» (Auto/Hogar: antes de qué hora
+  // y si atiende 24/7) y la oferta viva (Pro).
+  precio?: 1 | 2 | 3 | null; anos?: number | null; lugar?: Lugar | null;
+  desdeCents?: number | null; llegaHoy?: { antesDe: number | null; h24: boolean } | null; oferta?: string | null;
 };
 
 /* Condiciones SQL de un mosaico y de los filtros. Los valores siempre van como parámetros. */
-export function condiciones(p: Pick<Pedido, "sub" | "filtros">, params: unknown[]) {
+export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, params: unknown[]) {
   const w: string[] = [];
   const add = (v: unknown) => { params.push(v); return `$${params.length}`; };
   const s = p.sub;
@@ -129,12 +159,27 @@ export function condiciones(p: Pick<Pedido, "sub" | "filtros">, params: unknown[
                      >= coalesce((select events_per_day from fiesta_settings fs where fs.business_id = b.id), 1)))`);
     }
   }
+  const precios: number[] = [], lugares: string[] = [];
+  let mi: number | null = null;
+  const orTags: string[] = [];
   for (const f of p.filtros) {
-    if (f === "open") w.push(`negocio_abierto(b.id, t.t)`);
+    if (/^precio[123]$/.test(f)) precios.push(Number(f.slice(6)));
+    else if (f.startsWith("lugar-") && (LUGARES as readonly string[]).includes(f.slice(6))) lugares.push(f.slice(6));
+    else if (/^mi[135]$/.test(f)) mi = Math.min(mi ?? 99, Number(f.slice(2)));
+    else if (f === "oferta") w.push(`s.plan = 'pro' and exists (select 1 from business_posts p where ${OFERTA_VIVA("p", "b.id")})`);
+    else if (f === "y10") w.push(`b.founded_year <= extract(year from t.t)::int - 10`);
+    else if (f === "open") w.push(`negocio_abierto(b.id, t.t)`);
     else if (f === "verified") w.push(`s.verified`);
     else if (f === "r45") w.push(`s.rating_avg >= 4.5`);
+    else if (f === "r40") w.push(`s.rating_avg >= 4`);
+    else if (p.tagsOr?.includes(f)) orTags.push(f);
     else w.push(`b.filter_values @> array[${add(f)}]::text[]`);
   }
+  if (orTags.length) w.push(`b.filter_values && ${add(orTags)}::text[]`);
+  for (const g of p.subGrupos ?? []) if (g.length) w.push(`b.subcategory_ids && ${add(g)}::text[]`);
+  if (precios.length) w.push(`b.price_level = any(${add([...new Set(precios)])}::smallint[])`);
+  if (lugares.length) w.push(`(${LUGAR_SQL("b")}) = any(${add([...new Set(lugares)])}::text[])`);
+  if (mi != null) w.push(`b.geo is not null and st_dwithin(b.geo, c.center, ${add(mi * 1609.34)}::float8)`);
   return w.length ? " and " + w.join(" and ") : "";
 }
 
@@ -150,6 +195,7 @@ export const COLUMNAS = `b.id, b.category_id as cat, b.name, s.plan = 'pro' as p
                    b.subcategory_ids as subs, b.filter_values as tags, b.category_attrs as attrs,
                    negocio_abierto(b.id, t.t) as open,
                    coalesce(s.rating_avg, 0) * ln(s.review_count + 2) as score,
+                   b.price_level as precio, (extract(year from t.t)::int - b.founded_year) as anos, ${LUGAR_SQL("b")} as lugar,
                    extract(day from t.t)::int as dia`;
 export const DESDE = `from businesses b join business_stats_cache s on s.business_id = b.id, c, t
              where b.city_id = $1 and b.status = 'active' and ${CAT_EN_CIUDAD("b")}
@@ -171,6 +217,14 @@ export const conFotos = <X extends ConFotosJ>({ fotos_j, ...x }: X) => {
   return { ...x, photo: u[0] ?? null, fotos: u, nfotos: Number(fotos_j?.n ?? 0) };
 };
 
+/* C-018 · Lo de la tarjeta que sale de otras tablas, en UNA subconsulta por negocio de la página (después del límite, como FOTOS; nunca una consulta
+   por tarjeta). «desde $N» usa items_biz_idx; «llega hoy», la llave de trade_settings; la oferta, business_posts_negocio_idx. */
+export const EXTRAS = (x: string) =>
+  `case when ${x}.cat = 'NEG-BELL' then (select min(i.price_cents) from items i where i.business_id = ${x}.id and ${SERVICIO_BELLEZA("i")}
+                                            and not i.is_extra and i.price_cents > 0) end as "desdeCents",
+   case when ${x}.cat in ('NEG-AUTO', 'NEG-HOGAR') then (select jsonb_build_object('antesDe', ts.same_day_cutoff_h, 'h24', ts.h24) from trade_settings ts where ts.business_id = ${x}.id) end as "llegaHoy",
+   case when ${x}.pro then (select p.title from business_posts p where ${OFERTA_VIVA("p", `${x}.id`)} order by p.publish_at desc, p.id desc limit 1) end as oferta`;
+
 /* Fiestas (4t): «Libre este sábado» cambia solo a medianoche; la primera vez del día que alguien mira la categoría en una
    ciudad se recalculan sus filtros de fechas (una vez por ciudad y día por proceso). */
 const FIESTAS_HOY = new Map<string, string>();
@@ -188,13 +242,13 @@ async function hoyTrans(ciudad: string) {
   TRANS_HOY.set(ciudad, hoy);
   await (await import("./transporte")).refrescarTransCiudad(ciudad).catch(() => TRANS_HOY.delete(ciudad));
 }
-export async function resultados(p: Pedido): Promise<{ items: Resultado[]; total: number; pagina: number; paginas: number }> {
+export async function resultados(p: Pedido): Promise<{ items: Resultado[]; total: number; pagina: number; paginas: number; porPagina: number }> {
   if (p.cat === "NEG-FIESTA") await fechasFiestas(p.punto.ciudad);
   if (p.cat === "NEG-TRANS") await hoyTrans(p.punto.ciudad);
   const params: unknown[] = [p.punto.ciudad, p.cat];
   const extra = condiciones(p, params);
-  const pagina = Math.max(0, Math.min(p.pagina, PAGINA_MAX - 1));
-  params.push(pagina * POR_PAGINA);
+  const pagina = Math.max(0, Math.min(p.pagina, PAGINA_MAX - 1)), n = porPaginaCat(p.porPagina);
+  params.push(pagina * n);
   const off = `$${params.length}`;
   // Pro primero siempre (prototipo negVals). En «Relevancia» los Pro rotan cada día para repartir la vitrina.
   const orden = {
@@ -211,13 +265,13 @@ export async function resultados(p: Pedido): Promise<{ items: Resultado[]; total
             select *, (row_number() over (partition by pro order by score desc, id) - 1)::int as rn,
                    (count(*) filter (where pro) over ())::int as npro, count(*) over () as total
               from base)
-     select r.*, ${FOTOS("r")} from r order by pro desc, ${orden} limit ${POR_PAGINA} offset ${off}`,
+     select r.*, ${FOTOS("r")}, ${EXTRAS("r")} from r order by pro desc, ${orden} limit ${n} offset ${off}`,
     params,
   );
   const total = Number(r.rows[0]?.total ?? 0);
-  const paginas = Math.max(1, Math.min(PAGINA_MAX, Math.ceil(total / POR_PAGINA)));
+  const paginas = Math.max(1, Math.min(PAGINA_MAX, Math.ceil(total / n)));
   const items = r.rows.map(({ total: _t, ...x }) => conFotos(x));
-  return { items, total, pagina, paginas };
+  return { items, total, pagina, paginas, porPagina: n };
 }
 
 /* Destacados de la ciudad (APP-NEG-HOME): Pro, con foto y abiertos ahora; la vitrina rota cada día.

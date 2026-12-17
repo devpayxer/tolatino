@@ -16,7 +16,7 @@ import { filasDup } from "./DupFila";
 import { fmtHora } from "@/lib/panel-reglas";
 import { KINDS_LOCAL } from "@/lib/noche-comun";
 import { PuntoAdmin } from "./PuntoAdmin";
-import { cambiarEstado, tipoNoche, cierreTemporal, editarCampo, foto, licencia, moduloPausar, nota, novedadOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, sello, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
+import { cambiarEstado, precioCorregir, tipoNoche, cierreTemporal, editarCampo, foto, licencia, moduloPausar, nota, novedadOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, sello, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { N360Dinero } from "./N360Dinero";
@@ -73,7 +73,7 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "comentario.mostrar": E2("volvió a mostrar un comentario en", "showed again a comment on"),
   "negocio.modulo.pausar": E2("pausó un módulo de", "paused a module of"),
   "negocio.modulo.reanudar": E2("reanudó un módulo de", "resumed a module of"),
-  "negocio.noche.tipo": E2("ajustó el tipo de local de", "adjusted the venue type of"), "negocio.ocultar": E2("ocultó", "hid"),
+  "negocio.noche.tipo": E2("ajustó el tipo de local de", "adjusted the venue type of"), "negocio.precio": E2("corrigió el nivel de precio de", "corrected the price level of"), "negocio.ocultar": E2("ocultó", "hid"),
   "negocio.suspender": E2("suspendió", "suspended"), "negocio.cerrar": E2("cerró", "closed"), "negocio.restaurar": E2("restauró", "restored"),
   "negocio.cierre_temporal": E2("cerró temporalmente", "temporarily closed"), "negocio.reabrir": E2("reabrió", "reopened"),
   "negocio.dueno.cambiar": E2("cambió el dueño de", "changed the owner of"),
@@ -202,7 +202,14 @@ export function N360({ n, tab, din, oper, operK = "all", evts = null, sop, cpa, 
             : [{ label: E2("Restaurar", "Restore"), variant: "secondary", onClick: () => setConf({ titulo: E2("¿Por qué vuelve esta foto?", "Why is this photo coming back?"), plantillas: [E2("No rompe las reglas del barrio", "It doesn’t break the neighborhood rules"), E2("El reporte no trae evidencia", "The report has no evidence")], nota: "interna", hacer: (m) => foto(n.id, f.id, false, m) }) }]) : undefined,
         }))} />
         {vis.length === 1 ? <A.AdminNote tone="info" icon="image">{E2("Es la única foto visible: para quitarla, pide al dueño que suba otra.", "It’s the only visible photo: to remove it, ask the owner to upload another.")}</A.AdminNote> : null}
-        <A.AdminList label={E2("LO QUE VE EL CLIENTE", "WHAT THE CUSTOMER SEES")} rows={[campo("name", E2("Nombre", "Name"), n.name), campo("about", E2("Quiénes somos", "About us"), n.about?.es ?? "", true), { icon: "grid", title: E2("Categoría y subcategorías", "Category and subcategories"), sub: `${n.cat}${n.subs ? ` · ${n.subs}` : ""}` }, campo("phone", E2("Teléfono", "Phone"), n.phone), campo("address", E2("Dirección", "Address"), n.address ?? "")]} />
+        <A.AdminList label={E2("LO QUE VE EL CLIENTE", "WHAT THE CUSTOMER SEES")} rows={[campo("name", E2("Nombre", "Name"), n.name), campo("about", E2("Quiénes somos", "About us"), n.about?.es ?? "", true), { icon: "grid", title: E2("Categoría y subcategorías", "Category and subcategories"), sub: `${n.cat}${n.subs ? ` · ${n.subs}` : ""}` }, campo("phone", E2("Teléfono", "Phone"), n.phone), campo("address", E2("Dirección", "Address"), n.address ?? ""),
+          // C-018 · Nivel de precio: lo elige el negocio en su panel; aquí se ve y se corrige con motivo (el dueño ve «To’Latino ajustó tu nivel de precio»).
+          { icon: "edit", title: E2("Nivel de precio", "Price level"), sub: `${n.precio ? "$".repeat(n.precio) : E2("Sin indicar", "Not set")}${n.fundado ? E2(` · abrió en ${n.fundado}`, ` · opened in ${n.fundado}`) : ""}`,
+            tag: n.admin_edits?.price_level ? E2("EDITADO POR TO’LATINO", "EDITED BY TO’LATINO") : undefined, tone: "action",
+            actions: P.editar ? [{ label: E2("Corregir", "Correct"), variant: "secondary", onClick: () => setConf({ titulo: E2("Corregir el nivel de precio", "Correct the price level"),
+              sub: E2("Sale en su tarjeta y en el filtro de precio de su categoría. El dueño ve que To’Latino lo ajustó; el motivo queda en el historial.", "It shows on their card and in their category’s price filter. The owner sees To’Latino adjusted it; the reason stays in the history."),
+              cta: E2("Guardar", "Save"), elegir: { label: E2("NIVEL", "LEVEL"), items: [{ k: "0", l: E2("Sin indicar", "Not set") }, { k: "1", l: "$" }, { k: "2", l: "$$" }, { k: "3", l: "$$$" }], ini: String(n.precio ?? 0) },
+              nota: "interna", hacer: (m, e) => precioCorregir(n.id, e === "1" || e === "2" || e === "3" ? Number(e) : null, m) }) }] : undefined }]} />
         {/* 9m · El punto en el mapa y «Corregir el punto» (con motivo; el dueño lo ve en su panel). */}
         <PuntoAdmin id={n.id} lat={n.lat} lng={n.lng} centro={[n.clat, n.clng]} fijado={n.geo_fixed} motivoFijado={n.geo_fixed_reason} puede={!!P.editar} />
         <PanelBloques bloques={[{ type: "group", k: E2("HORARIO", "HOURS") }, { type: "kv", cols: 2, items: DIAS(E2).map((d, i) => { const x = n.horas[i]!; return { k: d.toUpperCase(), v: x.on ? `${fmtHora(x.a)} – ${fmtHora(x.b)}${x.two ? ` · ${fmtHora(x.a2)} – ${fmtHora(x.b2)}` : ""}` : E2("Cerrado", "Closed"), fg: x.on ? undefined : "rgba(11,14,18,.6)" }; }) }]} />

@@ -68,7 +68,7 @@ export function Publicacion({ es, yo, ciudad, d, h, orden, nueva, editada, crisi
         <div style={{ background: "var(--tl-white)", overflow: "hidden" }} className="lg:rounded-[20px] lg:border lg:border-ink/[.08]">
           <Tarjeta p={pub} es={es} tr={tr} full onMenu={() => acc.menu(pub)} onAuthor={a.id && !a.oficial ? () => router.push(`/comunidad/v/${a.id}`) : undefined} onVote={puede ? (v) => void acc.votar(pub, v) : undefined} onPoll={puede ? (i) => void acc.encuesta(pub, i) : undefined} onSave={() => void acc.guardar(pub)} onShare={() => void acc.compartir(pub)} onBiz={(id) => router.push(`/n/${id}`)} />
         </div>
-        {pub.estado === "visible" && <Hilo es={es} yo={yo} pub={pub} h0={h} orden={orden} ui={ui} D={D} tr={tr} />}
+        {pub.estado === "visible" && <Hilo es={es} yo={yo} pub={pub} h0={h} orden={orden} ui={ui} D={D} tr={tr} alPub={(f) => setPub((x) => (x ? f(x) : x))} />}
       </div>
     </Marco>
   );

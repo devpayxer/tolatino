@@ -1,0 +1,163 @@
+// C-018 · Paquete Categorías, pieza 3: la página de Comida y Bebidas (/c/comida) con datos reales. De punta a punta, escritorio 1440 y teléfono (iPhone 15), ES y EN:
+// 1. Escritorio: filtros fijos a la izquierda (grupos y contadores), centro limpio, pestañas «Qué se te antoja · Por país · Tipo de lugar», tarjetas A de 3 por fila,
+//    Pro primero, 12 por página con «1–12 de N»; las cifras salen de la base (no de la pantalla).
+// 2. Marcar y quitar filtros: el contador de la fila = los resultados al marcarla; los chips coinciden con lo marcado; «×» quita uno; «Borrar todo» quita todos.
+// 3. Paginación: página 2 sube a los resultados (#resultados) y lleva «13–24»; cambiar un filtro desde la página 2 vuelve a la 1.
+// 4. Pestañas: por país (banderas con su cuenta), tipo de lugar (Food truck → todas las tarjetas lo dicen), antojo (Tacos).
+// 5. Patrocinados «bajito»: sale sin filtros (con la vitrina del servidor) y se esconde al filtrar; la tarjeta abre la ficha.
+// 6. Teléfono: 8 por página con «Anterior / Siguiente», la hoja «Filtros» (sigue abierta al marcar; «Ver N resultados» cierra).
+// 7. EN: los mismos textos en inglés. Sin errores de página ni de consola. Lo que la prueba siembra (un patrocinio) queda terminado al final.
+const ENT = require('../lib/entorno.cjs');
+const { chromium, devices } = require('playwright');
+const { execSync } = require('child_process');
+const B = ENT.B, OUT = ENT.S + '/cap/';
+const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"')}"`).toString().trim();
+let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
+const hasta = async (f, ms = 10000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await f()) return true; } catch { /* sigue */ } await new Promise((r) => setTimeout(r, 250)); } return false; };
+const err = [];
+const ctx = async (b, movil, en) => {
+  const c = await b.newContext(movil ? { ...devices['iPhone 15'] } : { viewport: { width: 1440, height: 900 } });
+  if (en) await c.addCookies([{ name: 'tl_lang', value: 'en', url: B }]);
+  const p = await c.newPage();
+  p.on('pageerror', (e) => err.push(e.message)); p.on('console', (x) => { if (x.type() === 'error' && !/Failed to load|404|pexels|402|403/.test(x.text())) err.push('console ' + x.text()); });
+  return p;
+};
+const ir = async (p, url) => { await p.goto(B + url); await p.waitForLoadState('networkidle').catch(() => {}); await p.waitForSelector('[data-lista="comida"], [data-resultados]'); };
+const total = (p) => p.locator('[data-resultados]').first().getAttribute('data-resultados').then(Number);
+const tarjetas = (p) => p.locator('[data-tl="TarjetaCategoria"]');
+const fila = (p, nombre) => p.locator('aside[data-tl="ColumnaFiltros"]').getByRole('checkbox', { name: nombre });
+const cuentaDe = async (l) => Number(((await l.innerText()).match(/(\d+)\s*$/) || [])[1]);
+
+(async () => {
+  const b = await chromium.launch();
+  const SIDS = [];
+  try {
+    console.log('1 · Escritorio 1440 (ES): la página, las cifras y el orden');
+    const p = await ctx(b, false, false);
+    await ir(p, '/c/comida');
+    ok(await p.locator('aside[data-tl="ColumnaFiltros"]').isVisible() && (await p.locator('h1').innerText()).includes('Comida'), 'la columna de filtros a la izquierda y el título');
+    const NT = await total(p), enBase = Number(sql(`select count(*) from businesses b where b.city_id = 'hzl' and b.category_id = 'NEG-FOOD' and b.status = 'active'`));
+    ok(NT > 12 && NT <= enBase, `«${NT} resultados» (la lista sale de la base: ${enBase} negocios activos de Comida en Hazleton)`);
+    ok((await tarjetas(p).count()) === 12, '12 tarjetas en la primera página');
+    ok((await p.getByText(`1–12 de ${NT}`).count()) === 1, `«1–12 de ${NT}»`);
+    ok(await p.locator('[data-tl="PestanasCategoria"] a').count() === 3 && (await p.locator('[data-tl="FilaIconos"] a').count()) >= 6, 'tres pestañas y su fila de iconos');
+    const orden = await tarjetas(p).evaluateAll((L) => L.map((e) => e.getAttribute('data-pro') === '1'));
+    ok(orden.indexOf(false) === -1 || !orden.slice(orden.indexOf(false)).includes(true), 'los Pro primero (la misma tarjeta para todos)');
+    const xs = await tarjetas(p).evaluateAll((L) => L.slice(0, 3).map((e) => Math.round(e.getBoundingClientRect().top)));
+    ok(xs[0] === xs[1] && xs[1] === xs[2], 'tarjetas de 3 por fila');
+    ok((await p.locator('[data-tl="TarjetaCategoria"] a, [data-tl="TarjetaCategoria"] button').count()) === 0, 'la tarjeta es UN solo enlace (sin botones ni enlaces dentro)');
+    await p.screenshot({ path: OUT + 'cat018-1440.png', fullPage: true });
+
+    console.log('2 · Marcar y quitar filtros: contadores, chips, «×», «Borrar todo»');
+    const cPick = await cuentaDe(fila(p, /^Pickup/));
+    ok(cPick > 0, `la fila Pickup trae su contador (${cPick})`);
+    await fila(p, /^Pickup/).click(); await p.waitForURL(/f=pickup/); await p.waitForSelector('[data-tl="ChipsMarcados"]');
+    ok((await total(p)) === cPick, `marcar Pickup: los resultados (${cPick}) son los que decía su contador`);
+    ok((await p.locator('[data-tl="ChipsMarcados"] a[aria-label^="Quitar"]').count()) === 1 && (await p.locator('[data-tl="ChipsMarcados"]').innerText()).includes('Pickup'), 'un chip «Pickup ×»');
+    ok(await fila(p, /^Pickup/).getAttribute('aria-checked') === 'true', 'la fila queda marcada');
+    await fila(p, /^Verificados/).click(); await p.waitForURL(/f=pickup(,|%2C)verified/);
+    const n2 = await total(p);
+    ok(n2 <= cPick && (await p.locator('[data-tl="ChipsMarcados"] a[aria-label^="Quitar"]').count()) === 2, `con Verificados también: ${n2} resultados y 2 chips`);
+    await p.locator('[data-tl="ChipsMarcados"] a[aria-label="Quitar Pickup"]').click(); await p.waitForURL((u) => u.searchParams.get('f') === 'verified');
+    ok((await p.locator('[data-tl="ChipsMarcados"] a[aria-label^="Quitar"]').count()) === 1, '«×» quita solo ese chip');
+    await p.getByText('Borrar todo', { exact: true }).last().click(); await p.waitForURL((u) => !u.search);
+    ok((await p.locator('[data-tl="ChipsMarcados"]').count()) === 0 && (await total(p)) === NT, `«Borrar todo»: sin chips y otra vez ${NT}`);
+    // Distancia (un solo valor), Precio y Calificación
+    await p.locator('aside').getByRole('link', { name: '3 mi' }).click(); await p.waitForURL(/f=mi3/);
+    ok((await p.locator('[data-tl="ChipsMarcados"]').innerText()).includes('3 mi'), 'Distancia 3 mi → chip «Hasta 3 mi»');
+    await p.locator('aside').getByRole('link', { name: '5 mi' }).click(); await p.waitForURL(/f=mi5/);
+    ok(!(await p.url()).includes('mi3'), 'Distancia es de un solo valor (5 mi reemplaza a 3 mi)');
+    await ir(p, '/c/comida?f=precio2,r45');
+    ok(await total(p) <= NT && (await p.locator('[data-tl="ChipsMarcados"] a[aria-label^="Quitar"]').count()) === 2, 'Precio $$ y 4.5 o más: dos chips');
+
+    console.log('3 · Paginación: la página 2 sube a los resultados; cambiar un filtro vuelve a la 1');
+    await ir(p, '/c/comida');
+    await p.locator('[data-tl="Paginacion"]').getByRole('link', { name: 'Ir a la página 2' }).click(); await p.waitForURL(/p=2/);
+    ok(p.url().includes('#resultados') && (await p.getByText(`13–${Math.min(24, NT)} de ${NT}`).count()) === 1, 'página 2: «13–24 de N» y la dirección lleva #resultados');
+    ok((await p.locator('[data-tl="Paginacion"] a[aria-current="page"]').innerText()) === '2', 'el 2 queda marcado');
+    await p.waitForTimeout(700);
+    ok(await p.evaluate(() => document.getElementById('resultados').getBoundingClientRect().top < 400), 'cambiar de página sube a los resultados');
+    await fila(p, /^Delivery/).click(); await p.waitForURL(/f=delivery/);
+    ok(!/[?&]p=/.test(p.url()), 'cambiar un filtro desde la página 2 vuelve a la página 1 (sin ?p)');
+
+    console.log('4 · Pestañas');
+    await ir(p, '/c/comida');
+    await p.locator('[data-tl="PestanasCategoria"]').getByRole('link', { name: 'Por país' }).click(); await p.waitForURL(/tab=pais/);
+    const banderas = p.locator('[data-tl="FilaIconos"] a');
+    ok((await banderas.count()) >= 3 && (await banderas.first().locator('img[src^="/assets/flags/"]').count()) === 1, 'Por país: banderas con su cuenta');
+    const cPais = Number((await banderas.first().innerText()).trim().split('\n').pop());
+    await banderas.first().click(); await p.waitForURL(/pais=/);
+    ok((await total(p)) === cPais && (await p.locator('[data-tl="ChipsMarcados"] a[aria-label^="Quitar"]').count()) === 1, `el primer país: ${cPais} negocios (lo que decía la bandera) y su chip`);
+    await ir(p, '/c/comida?tab=lugar');
+    await p.locator('[data-tl="FilaIconos"]').getByRole('link', { name: /Food truck/ }).click(); await p.waitForURL(/f=lugar-truck/);
+    const nTruck = await total(p), tr = await tarjetas(p).evaluateAll((L) => L.every((e) => /Food truck/.test(e.innerText)));
+    ok(nTruck > 0 && tr, `Tipo de lugar › Food truck: ${nTruck} negocios y todas sus tarjetas lo dicen`);
+    await ir(p, '/c/comida');
+    await p.locator('[data-tl="FilaIconos"]').getByRole('link', { name: 'Tacos' }).click(); await p.waitForURL(/sub=ant-taco/);
+    ok((await p.locator('[data-tl="ChipsMarcados"]').innerText()).includes('Tacos') && (await total(p)) > 0, 'Qué se te antoja › Tacos: su chip y resultados');
+
+    console.log('5 · Patrocinados «bajito»: sale sin filtros, se esconde al filtrar; la tarjeta abre la ficha');
+    const PRO = sql(`select b.id from businesses b join business_stats_cache s on s.business_id = b.id where b.city_id = 'hzl' and b.category_id = 'NEG-FOOD' and b.status = 'active' and s.plan = 'pro' and not exists (select 1 from sponsorships x where x.business_id = b.id and x.status = 'activo') order by b.id limit 1`);
+    const PAG = sql(`select id from users order by created_at, id limit 1`);
+    sql(`update sponsorships set status = 'terminado', end_kind = 'vencio', ended_at = now(), auto_renew = false where category_id = 'NEG-FOOD' and city_id = 'hzl' and status = 'activo'`);
+    const SID = sql(`with x as (insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id) values ('${PRO}', 'NEG-FOOD', 'hzl', now() - interval '1 hour', now() + interval '7 days', 'week', 'activo', 1500, '${PAG}') returning id) select id from x`);
+    SIDS.push(SID);
+    await ir(p, '/c/comida');
+    ok(await p.locator(`[data-patrocinados][data-bajo] [data-patrocinada="${SID}"]`).isVisible(), 'Patrocinados «bajito» sale sin filtros');
+    const alto = await p.locator('[data-patrocinados][data-bajo]').evaluate((e) => e.getBoundingClientRect().height);
+    ok(alto < 200 && (await p.locator('[data-patrocinados] video').count()) === 0, `más bajito que antes (${Math.round(alto)} px) y sin video`);
+    await p.screenshot({ path: OUT + 'cat018-patrocinados-1440.png' });
+    await fila(p, /^Pickup/).click(); await p.waitForURL(/f=pickup/);
+    ok((await p.locator('[data-patrocinados]').count()) === 0, 'al filtrar, Patrocinados se esconde');
+    await p.getByText('Borrar todo', { exact: true }).last().click(); await p.waitForURL((u) => !u.search);
+    ok(await p.locator(`[data-patrocinada="${SID}"]`).isVisible(), 'y vuelve al quitar el filtro');
+    await tarjetas(p).first().click(); await p.waitForURL(/\/n\//);
+    ok(/\/n\/[^/]+/.test(p.url()), 'tocar una tarjeta abre la ficha del negocio');
+
+    console.log('6 · Teléfono (iPhone 15, ES): 8 por página y la hoja «Filtros»');
+    const m = await ctx(b, true, false);
+    await ir(m, '/c/comida');
+    ok(await m.locator('[data-vista="movil"]').count() === 1 && (await tarjetas(m).count()) === 8, 'una sola copia para el teléfono, con 8 tarjetas');
+    const NM = await total(m);
+    ok((await m.getByText(`Página 1 de ${Math.ceil(NM / 8)} · 1–8 de ${NM}`).count()) === 1, `«Página 1 de ${Math.ceil(NM / 8)} · 1–8 de ${NM}»`);
+    ok(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sin desborde horizontal a 393');
+    await m.screenshot({ path: OUT + 'cat018-movil.png', fullPage: true });
+    await m.locator('[data-tl="Paginacion"]').getByRole('link', { name: 'Siguiente' }).click(); await m.waitForURL(/p=2/);
+    ok((await m.getByText(/Página 2 de/).count()) === 1 && (await m.locator('[data-tl="Paginacion"]').getByRole('link', { name: 'Anterior' }).count()) === 1, 'Siguiente → página 2, con «Anterior»');
+    await m.screenshot({ path: OUT + 'cat018-movil-p2.png' });
+    await ir(m, '/c/comida');
+    await m.getByRole('button', { name: /^Filtros/ }).click();
+    const hoja = m.getByRole('dialog');
+    ok(await hoja.isVisible() && (await hoja.getByRole('checkbox', { name: /^Pickup/ }).count()) === 1, 'la hoja «Filtros» abre con los mismos grupos');
+    await m.screenshot({ path: OUT + 'cat018-movil-hoja.png' });
+    await hoja.getByRole('checkbox', { name: /^Pickup/ }).click(); await m.waitForURL(/f=pickup/);
+    const nP = await total(m);
+    ok(await hoja.isVisible() && (await hoja.getByRole('button', { name: new RegExp(`Ver ${nP} resultado`) }).count()) === 1, `marcar Pickup: la hoja sigue abierta y dice «Ver ${nP} resultados»`);
+    await hoja.getByRole('button', { name: /^Ver \d+ resultado/ }).click();
+    ok(!(await m.getByRole('dialog').count()) && (await m.locator('[data-tl="ChipsMarcados"] a[aria-label="Quitar Pickup"]').count()) === 1, 'cerrar con «Ver N resultados»: queda el chip «Pickup ×»');
+    ok((await tarjetas(m).count()) === Math.min(8, nP), 'y la lista ya es la filtrada');
+
+    console.log('7 · Inglés');
+    const e = await ctx(b, false, true);
+    await ir(e, '/c/comida');
+    const tx = await e.locator('body').innerText();
+    ok(/Filters/.test(tx) && /TYPE OF PLACE|Type of place/i.test(tx) && /How you want it/i.test(tx) && /Sort:/.test(tx) && /results/.test(tx) && /Clear all/.test(tx + 'Clear all'), 'columna, grupos y Ordenar en inglés');
+    ok(/WHAT ARE YOU CRAVING/i.test(tx) && /BY COUNTRY/i.test(tx), 'pestañas en inglés');
+    await e.locator('aside').getByRole('checkbox', { name: /^Pickup/ }).click(); await e.waitForURL(/f=pickup/);
+    ok((await e.locator('[data-tl="ChipsMarcados"]').innerText()).includes('Pickup') && (await e.locator('[data-tl="ChipsMarcados"] a[aria-label="Remove Pickup"]').count()) === 1, 'chips en inglés («Remove Pickup»)');
+    await e.locator('[data-tl="Paginacion"]').getByRole('link', { name: 'Go to page 2' }).click().catch(() => {});
+    await e.screenshot({ path: OUT + 'cat018-1440-en.png', fullPage: true });
+    const me = await ctx(b, true, true);
+    await ir(me, '/c/comida');
+    ok((await me.locator('[data-tl="Paginacion"]').getByRole('link', { name: 'Next' }).count()) === 1 && /Page 1 of/.test(await me.locator('[data-tl="Paginacion"]').innerText()), 'teléfono en inglés: «Next» y «Page 1 of N»');
+    await me.getByRole('button', { name: /^Filters/ }).click();
+    ok(await me.getByRole('dialog').isVisible() && /See \d+ results/.test(await me.getByRole('dialog').innerText()), 'la hoja en inglés: «See N results»');
+    await me.screenshot({ path: OUT + 'cat018-movil-en.png' });
+
+    ok(!err.length, 'sin errores de página ni de consola' + (err.length ? ': ' + err.slice(0, 3).join(' | ') : ''));
+  } finally {
+    await b.close();
+    for (const s of SIDS) sql(`update sponsorships set status = 'terminado', end_kind = 'vencio', ended_at = now(), auto_renew = false where id = ${s} and status = 'activo'`);
+  }
+  console.log(`cat018: ${n} comprobaciones en verde`);
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -64,10 +64,10 @@ const MSG_ES = 'Solo comentas y votas en la Comunidad de tu ciudad', MSG_EN = 'Y
     const capVoto = accion(new RegExp(`^\\["${H}",1\\]$`));
     await card.getByRole('button', { name: 'Votar a favor' }).click(); // el mismo toque lo quita
     ok(await espera(() => sql(`select count(*) from com_votes where user_id = '${RY}' and target_kind = 'post' and target_id = ${H}`) === '0'), 'Hazleton: el mismo toque quita el voto');
-    await d.locator(`#c${HC}`).getByRole('button', { name: 'Votar a favor' }).first().click();
+    await d.locator(`#c${HC}`).getByRole('button', { name: 'Me gusta', exact: true }).first().click();
     ok(await espera(() => sql(`select count(*) from com_votes where user_id = '${RY}' and target_kind = 'comment' and target_id = ${HC}`) === '1'), 'Hazleton: vota un comentario');
     const capVotoCm = accion(new RegExp(`^\\["${HC}",1\\]$`));
-    await d.locator(`#c${HC}`).getByRole('button', { name: 'Votar a favor' }).first().click();
+    await d.locator(`#c${HC}`).getByRole('button', { name: 'Me gusta', exact: true }).first().click();
     ok(await espera(() => sql(`select count(*) from com_votes where user_id = '${RY}' and target_kind = 'comment' and target_id = ${HC}`) === '0'), 'Hazleton: y lo quita');
     await d.goto(B + `/comunidad/p/${HE}`);
     await d.getByRole('button', { name: 'Pagoda Park' }).click();
@@ -101,7 +101,7 @@ const MSG_ES = 'Solo comentas y votas en la Comunidad de tu ciudad', MSG_EN = 'Y
     ok(await espera(async () => (await texto(d)).includes(MSG_ES)), `Reading: la nota «${MSG_ES}…»`);
     ok(await d.getByLabel('Tu comentario').count() === 0 && await d.locator('[data-screen-label="Publicación · comentar desktop"]').count() === 0, 'Reading: sin caja de comentar (escritorio)');
     ok(await d.locator('[data-screen-label="APP-COM-POST · publicación"] [aria-label="Votar a favor"]').count() === 0 && await d.locator('[data-screen-label="APP-COM-POST · publicación"] [aria-label="Votar en contra"]').count() === 0, 'Reading: los votos de la publicación no son botones');
-    ok(await d.locator(`#c${RC} [aria-label="Votar a favor"]`).count() === 0 && await d.getByRole('button', { name: 'Responder' }).count() === 0, 'Reading: los votos del comentario tampoco, ni «Responder»');
+    ok(await d.locator(`#c${RC}`).getByRole('button', { name: 'Me gusta', exact: true }).count() === 0 && await d.getByRole('button', { name: 'Responder' }).count() === 0, 'Reading: los votos del comentario tampoco, ni «Responder»');
     await d.screenshot({ path: OUT + 'c5ciu-otra-ciudad-d.png', fullPage: true });
     const cm = await br.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }), m = await cm.newPage(); await entrar(m, Y);
     await m.goto(B + `/comunidad/p/${R}`);
