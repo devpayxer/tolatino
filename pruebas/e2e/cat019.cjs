@@ -36,7 +36,9 @@ const titulos = (p) => aside(p).locator('[role="group"] > div').evaluateAll((E) 
     await sc.click(); await p.waitForURL(/f=walkin/); await p.waitForSelector('[data-resultados]');
     ok(await total(p) === cuenta && cuenta > 0 && cuenta < N0, `«Sin cita» ${cuenta} = resultados (${N0} antes)`);
     ok(await p.locator('[data-tl="ChipsMarcados"], [data-chips]').count() >= 0 && (await p.locator('body').innerText()).includes('Sin cita'), 'chip «Sin cita»');
-    ok(await tarjetas(p).first().innerText().then((x) => /Sin cita/.test(x)), 'las tarjetas dicen «Sin cita»');
+    // 17 dic · tras el clic la lista se repinta: se espera a que la PRIMERA tarjeta de la lista filtrada diga «Sin cita» (en el CI se leía la de antes).
+    { const vio = await tarjetas(p).first().filter({ hasText: /sin cita/i }).waitFor({ timeout: 8000 }).then(() => true, () => false);
+      ok(vio, 'las tarjetas dicen «Sin cita»' + (vio ? '' : ' · la primera dice: ' + (await tarjetas(p).first().innerText()).replace(/\s+/g, ' ').slice(0, 160))); }
     await ir(p, '/c/belleza?tab=lugar'); { const k = await p.locator('[data-tl="FilaIconos"] a').count(); ok(k >= 3 && k <= 5, `pestaña «Tipo de lugar»: ${k} de 5 (los que no tienen ningún negocio no salen)`); }
     await ir(p, '/c/belleza?lugar=barb&quien=h'); ok(await total(p) > 0, 'Barbería + Hombres tiene resultados');
     await ir(p, '/c/belleza?lugar=malo&quien=zzz&f=precio9,walkin'); ok(await total(p) > 0, 'valores inventados en la URL se ignoran (el servidor valida)');
