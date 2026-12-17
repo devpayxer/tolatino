@@ -228,9 +228,16 @@ Filtros: F-COMIDA
 51. Aguas frescas & raspados
 52. Bartender & mobile bar / Bartender y barra móvil
 53. Ice & bottled water / Hielo y agua
+54. Nicaraguan / Nicaragüense
+55. Costa Rican / Costarricense
+56. Panamanian / Panameña
+57. Chilean / Chilena
+58. Bolivian / Boliviana
+59. Uruguayan / Uruguaya
+60. Paraguayan / Paraguaya
 
 **Secciones en la página de categoría (patrón 2h · 11b, solo presentación; la lista de arriba no cambia):**
-- Por país (con bandera, orden por comunidad en Hazleton): Dominicana, Puertorriqueña, Mexicana, Colombiana, Salvadoreña, Guatemalteca, Hondureña, Venezolana, Peruana, Ecuatoriana, Cubana, Argentina, Brasileña, Española, Fusión latina.
+- Por país (con bandera, orden por comunidad en Hazleton): Dominicana, Puertorriqueña, Mexicana, Colombiana, Salvadoreña, Guatemalteca, Hondureña, Venezolana, Peruana, Ecuatoriana, Cubana, Nicaragüense, Costarricense, Panameña, Argentina, Chilena, Boliviana, Uruguaya, Paraguaya, Brasileña, Fusión latina (todos los países latinos y solo latinos; «Española» salió de la fila el 17 dic, la subcategoría 22 queda en el catálogo sin mosaico).
 - Platos: Pollo asado, Tacos, Empanadas, Pupusas, Arepas, Tamales, Mariscos, Parrilla y carnes, BBQ y asados, Pollo frito y alitas, Sandwiches y tortas, Hamburguesas, Italiana y pizza, China y asiática, Americana, Desayunos, Buffet, Vegetariana y vegana.
 - Pan y dulces: Panadería, Repostería y pasteles, Postres, Heladería y paletería, Antojitos y dulces, Decoración de pasteles.
 - Bebidas: Cafetería, Jugos y batidos, Aguas frescas y raspados, Bebidas especiales, Bartender y barra móvil, Hielo y agua.

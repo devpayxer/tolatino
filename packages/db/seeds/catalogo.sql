@@ -284,6 +284,20 @@ insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-52', '
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
 insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-53', 'NEG-FOOD', 53, '{"es":"Hielo y agua","en":"Ice & bottled water"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-54', 'NEG-FOOD', 54, '{"es":"Nicaragüense","en":"Nicaraguan"}'::jsonb)
+on conflict (id) do update set sort = excluded.sort, name = excluded.name;
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-55', 'NEG-FOOD', 55, '{"es":"Costarricense","en":"Costa Rican"}'::jsonb)
+on conflict (id) do update set sort = excluded.sort, name = excluded.name;
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-56', 'NEG-FOOD', 56, '{"es":"Panameña","en":"Panamanian"}'::jsonb)
+on conflict (id) do update set sort = excluded.sort, name = excluded.name;
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-57', 'NEG-FOOD', 57, '{"es":"Chilena","en":"Chilean"}'::jsonb)
+on conflict (id) do update set sort = excluded.sort, name = excluded.name;
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-58', 'NEG-FOOD', 58, '{"es":"Boliviana","en":"Bolivian"}'::jsonb)
+on conflict (id) do update set sort = excluded.sort, name = excluded.name;
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-59', 'NEG-FOOD', 59, '{"es":"Uruguaya","en":"Uruguayan"}'::jsonb)
+on conflict (id) do update set sort = excluded.sort, name = excluded.name;
+insert into subcategories (id, category_id, sort, name) values ('NEG-FOOD-60', 'NEG-FOOD', 60, '{"es":"Paraguaya","en":"Paraguayan"}'::jsonb)
+on conflict (id) do update set sort = excluded.sort, name = excluded.name;
 insert into categories (id, sort, name, short, icon, filter_families, allowed_modules, main_module, short_provisional)
 values ('NEG-HOGAR', 4, '{"es":"Servicios del Hogar","en":"Home Services"}'::jsonb, '{"es":"Hogar","en":"Home"}'::jsonb, 'wrench', '["F-OBRA"]'::jsonb, '["svc","citas","cot","shop","renta","staff","eventos","nov","jobs"]'::jsonb, 'svc', false)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name, icon = excluded.icon,
