@@ -49,6 +49,30 @@
         "tbt": 200
       }
     },
+    "categoria-belleza": {
+      "telefono": {
+        "lcp": 2500,
+        "cls": 0.1,
+        "tbt": 200
+      },
+      "escritorio": {
+        "lcp": 2500,
+        "cls": 0.1,
+        "tbt": 200
+      }
+    },
+    "categoria-hogar": {
+      "telefono": {
+        "lcp": 2500,
+        "cls": 0.1,
+        "tbt": 200
+      },
+      "escritorio": {
+        "lcp": 2500,
+        "cls": 0.1,
+        "tbt": 200
+      }
+    },
     "mi-cuenta": {
       "telefono": {
         "lcp": 2500,

@@ -110,7 +110,10 @@ export function mosaicos(p: Pagina): Map<string, Regla> {
 
 /* C-018 · Lo que la página de Comida suma a un pedido: `subGrupos` = grupos de subcategorías (País, Tipo de comida): dentro de un grupo, cualquiera; entre
    grupos, todos. `tagsOr` = las etiquetas de `filtros` que se suman entre sí (Delivery, Pickup, Comer allí, Catering: «lo que ofrece cualquiera de ellas»). */
-export type PedidoGrupos = { subGrupos?: string[][]; tagsOr?: string[] };
+export type PedidoGrupos = { subGrupos?: string[][]; tagsOr?: string[]; sqls?: Cond[] };
+/* C-019 → C-021 · Una condición ya armada por la vista de la categoría (grupo con «o» dentro, entre grupos «y»): recibe `add` para meter sus valores como parámetros
+   ($n) y devuelve el texto SQL. La vista nunca arma SQL con texto de la URL: solo valores validados contra lo que la categoría ofrece. */
+export type Cond = (add: (v: unknown) => string) => string;
 export type Pedido = { punto: Punto; cat: string; sub: Regla | null; filtros: string[]; orden: Orden; pagina: number; porPagina?: number } & PedidoGrupos;
 /* C-018 · Tipo de lugar de Comida, derivado (sin columna): camión de comida (NEG-FOOD-06/07), hecho en casa (opera desde casa o «Comida casera»),
    cafetería (49), panadería (42) y restaurante (el resto). La tarjeta lo muestra y el filtro «Tipo de lugar» lo usa: la MISMA expresión. */
@@ -139,8 +142,21 @@ export type Resultado = {
   // (Comida); y, de EXTRAS() en la misma consulta, «desde $N» (Belleza: su servicio visible más barato), «llega hoy» (Auto/Hogar: antes de qué hora
   // y si atiende 24/7) y la oferta viva (Pro).
   precio?: 1 | 2 | 3 | null; anos?: number | null; lugar?: Lugar | null;
-  desdeCents?: number | null; llegaHoy?: { antesDe: number | null; h24: boolean } | null; oferta?: string | null;
+  desdeCents?: number | null; llegaHoy?: { antesDe: number | null; h24: boolean; tarifaCents?: number | null } | null; oferta?: string | null;
 };
+
+/* El SQL de UNA clave de filtro simple (no precio, lugar ni distancia): las que no son etiquetas de filter_values y, si no, la etiqueta. */
+export function condicionClave(f: string, add: (v: unknown) => string): string {
+  if (f === "oferta") return `s.plan = 'pro' and exists (select 1 from business_posts p where ${OFERTA_VIVA("p", "b.id")})`;
+  if (f === "y10") return `b.founded_year <= extract(year from t.t)::int - 10`;
+  if (f === "open") return `negocio_abierto(b.id, t.t)`;
+  if (f === "verified") return `s.verified`;
+  if (f === "r45") return `s.rating_avg >= 4.5`;
+  if (f === "r40") return `s.rating_avg >= 4`;
+  return `b.filter_values @> array[${add(f)}]::text[]`;
+}
+/* La distancia (mi1, mi3, mi5) como condición: dentro de N millas del punto elegido. */
+export const condicionDistancia = (mi: number, add: (v: unknown) => string) => `b.geo is not null and st_dwithin(b.geo, c.center, ${add(mi * 1609.34)}::float8)`;
 
 /* Condiciones SQL de un mosaico y de los filtros. Los valores siempre van como parámetros. */
 export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, params: unknown[]) {
@@ -166,15 +182,10 @@ export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, p
     if (/^precio[123]$/.test(f)) precios.push(Number(f.slice(6)));
     else if (f.startsWith("lugar-") && (LUGARES as readonly string[]).includes(f.slice(6))) lugares.push(f.slice(6));
     else if (/^mi[135]$/.test(f)) mi = Math.min(mi ?? 99, Number(f.slice(2)));
-    else if (f === "oferta") w.push(`s.plan = 'pro' and exists (select 1 from business_posts p where ${OFERTA_VIVA("p", "b.id")})`);
-    else if (f === "y10") w.push(`b.founded_year <= extract(year from t.t)::int - 10`);
-    else if (f === "open") w.push(`negocio_abierto(b.id, t.t)`);
-    else if (f === "verified") w.push(`s.verified`);
-    else if (f === "r45") w.push(`s.rating_avg >= 4.5`);
-    else if (f === "r40") w.push(`s.rating_avg >= 4`);
-    else if (p.tagsOr?.includes(f)) orTags.push(f);
-    else w.push(`b.filter_values @> array[${add(f)}]::text[]`);
+    else if (p.tagsOr?.includes(f) && !["oferta", "y10", "open", "verified", "r45", "r40"].includes(f)) orTags.push(f);
+    else w.push(condicionClave(f, add));
   }
+  for (const c of p.sqls ?? []) w.push(c(add));
   if (orTags.length) w.push(`b.filter_values && ${add(orTags)}::text[]`);
   for (const g of p.subGrupos ?? []) if (g.length) w.push(`b.subcategory_ids && ${add(g)}::text[]`);
   if (precios.length) w.push(`b.price_level = any(${add([...new Set(precios)])}::smallint[])`);
@@ -222,7 +233,7 @@ export const conFotos = <X extends ConFotosJ>({ fotos_j, ...x }: X) => {
 export const EXTRAS = (x: string) =>
   `case when ${x}.cat = 'NEG-BELL' then (select min(i.price_cents) from items i where i.business_id = ${x}.id and ${SERVICIO_BELLEZA("i")}
                                             and not i.is_extra and i.price_cents > 0) end as "desdeCents",
-   case when ${x}.cat in ('NEG-AUTO', 'NEG-HOGAR') then (select jsonb_build_object('antesDe', ts.same_day_cutoff_h, 'h24', ts.h24) from trade_settings ts where ts.business_id = ${x}.id) end as "llegaHoy",
+   case when ${x}.cat in ('NEG-AUTO', 'NEG-HOGAR') then (select jsonb_build_object('antesDe', ts.same_day_cutoff_h, 'h24', ts.h24, 'tarifaCents', ts.labor_rate_cents) from trade_settings ts where ts.business_id = ${x}.id) end as "llegaHoy",
    case when ${x}.pro then (select p.title from business_posts p where ${OFERTA_VIVA("p", `${x}.id`)} order by p.publish_at desc, p.id desc limit 1) end as oferta`;
 
 /* Fiestas (4t): «Libre este sábado» cambia solo a medianoche; la primera vez del día que alguien mira la categoría en una
@@ -241,6 +252,11 @@ async function hoyTrans(ciudad: string) {
   if (TRANS_HOY.get(ciudad) === hoy) return;
   TRANS_HOY.set(ciudad, hoy);
   await (await import("./transporte")).refrescarTransCiudad(ciudad).catch(() => TRANS_HOY.delete(ciudad));
+}
+/* Lo del día que se recalcula al primer vistazo (Fiestas: fechas libres; Transporte: «Disponible hoy»): se hace ANTES de contar, para que los contadores y la lista hablen de lo mismo. */
+export async function prepararCategoria(cat: string, ciudad: string) {
+  if (cat === "NEG-FIESTA") await fechasFiestas(ciudad);
+  if (cat === "NEG-TRANS") await hoyTrans(ciudad);
 }
 export async function resultados(p: Pedido): Promise<{ items: Resultado[]; total: number; pagina: number; paginas: number; porPagina: number }> {
   if (p.cat === "NEG-FIESTA") await fechasFiestas(p.punto.ciudad);

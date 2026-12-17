@@ -1,7 +1,6 @@
 import { after } from "next/server";
 import type { ReactNode } from "react";
-import { ChipsMarcados, ColumnaFiltros, FilaIconos, HojaFiltros, Foto, IconoCategoria, OrdenarMenu, Paginacion, PestanasCategoria, TarjetaCategoria,
-  type ChipMarcado, type GrupoFiltro, type ItemIcono, type OpcionSegmento, type PildoraCategoria } from "@tolatino/ui";
+import { Foto, IconoCategoria, type ChipMarcado, type GrupoFiltro, type ItemIcono, type OpcionSegmento, type PildoraCategoria } from "@tolatino/ui";
 import { armarTarjetas } from "@/lib/tarjetas";
 import { dondeTarjeta } from "@/lib/tarjeta";
 import { mosaicos, nombresSub, resultados, ORDENES, filtroExtra, type Orden, type Pagina, type Filtro } from "@/lib/categoria";
@@ -15,8 +14,7 @@ import type { Punto } from "@/lib/punto";
 import type { Tarjeta } from "@/lib/tarjeta";
 import { EnlaceCat, EnlacePagina } from "./EnlaceCat";
 import { Patrocinados } from "./Patrocinados";
-import { SemillasComida } from "./SemillasComida";
-import { BuscarEnCategoria } from "./BuscarEnCategoria";
+import { Armazon, type Atajo, type TarjetaVista } from "./Armazon";
 import { db } from "@/lib/db";
 
 /* C-018 · Comida y Bebidas (APP-NEG-CAT · Comida; Henry eligió A el 17 dic): la columna de filtros fija a la izquierda (teléfono: la hoja «Filtros»), el centro
@@ -154,7 +152,7 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
 
   // ── Las tarjetas: todo viene de la consulta (lo que el negocio configuró); lo que no tiene dato no sale ──
   const pil = (x: PildoraCategoria) => x;
-  const cards = res.items.map((b, i) => {
+  const cards: TarjetaVista[] = res.items.map((b, i) => {
     const tj = tarjetas[i]!, en = entregas.get(b.id);
     const pildoras: PildoraCategoria[] = [];
     if (b.lugar === "truck") pildoras.push(pil({ texto: "Food truck", tono: "ambar" }));
@@ -167,16 +165,13 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
     if (en?.delivery && en.feeCents > 0) pildoras.push(pil({ texto: es ? `${usd(en.feeCents)} envío` : `${usd(en.feeCents)} delivery`, tono: "gris" }));
     const donde = dondeTarjeta(b.cat, b.mi, b.radius, b.fromHome, lang), anos = b.anos != null && b.anos >= 1 ? `${b.anos} ${es ? (b.anos === 1 ? "AÑO" : "AÑOS") : b.anos === 1 ? "YEAR" : "YEARS"}` : b.precio ? "$".repeat(b.precio) : "";
     const meta = [nombresTipo.get(b.subs[0] ?? "") ?? "", donde, anos].filter(Boolean).join(" · ");
-    return <TarjetaCategoria key={b.id} href={`/n/${b.id}`} nombre={b.name} foto={tj.photo} verificado={tj.verified} verificadoEtiqueta={L("Verificado", "Verified")}
-      calificacion={b.reviews > 0 && b.rating ? b.rating.toFixed(1) : L("Nuevo", "New")} resenas={b.reviews > 0 && b.rating ? b.reviews : 0} meta={meta}
-      estado={tj.status.replace(/^(Abierto|Open) · (hasta|until) /, (_m, a: string) => `${a} · ${es ? "cierra" : "closes"} `)} abierto={tj.open} pildoras={pildoras} pro={b.pro} compacta={movil} Enlace={EnlacePagina} />;
+    return { id: b.id, href: `/n/${b.id}`, nombre: b.name, foto: tj.photo, verificado: tj.verified, calificacion: b.reviews > 0 && b.rating ? b.rating.toFixed(1) : L("Nuevo", "New"), resenas: b.reviews > 0 && b.rating ? b.reviews : 0, meta,
+      estado: tj.status.replace(/^(Abierto|Open) · (hasta|until) /, (_m, a: string) => `${a} · ${es ? "cierra" : "closes"} `), abierto: tj.open, pildoras, pro: b.pro };
   });
 
   const n = res.total, resultadosTxt = `${n} ${n === 1 ? t.result : t.results}`, hasta = Math.min(n, res.pagina * porPagina + res.items.length);
   const rango = n ? `${res.pagina * porPagina + 1}–${hasta} ${L("de", "of")} ${n}` : "";
   const mapaHref = `/mapa?${new URLSearchParams({ cat: slug, ctx: "1", ...(sub ? { sub } : {}), ...(f.length ? { f: f.join(",") } : {}) })}`;
-  const ordenar = <OrdenarMenu opciones={ORDENES.map((o) => ({ id: o, label: t.sorts[o], href: href({ orden: o }) }))} valor={orden} prefijo={L("Ordenar:", "Sort:")} ariaLabel={L("Ordenar", "Sort")} compacta={movil} Enlace={EnlaceCat} />;
-  const chipsBloque = <ChipsMarcados chips={chips} etiquetaQuitar={(x) => `${L("Quitar", "Remove")} ${x}`} limpiar={chips.length ? { label: borrar, href: limpiarTodo } : undefined} compacta={movil} Enlace={EnlaceCat} />;
   const lugar = loc.c ? `${loc.c.name.toUpperCase()}, ${loc.c.state}` : nombreCiudad.toUpperCase();
   const cifras = movil ? `${cont.total} ${t.statsBiz} · ${cont.abiertos} ${L("ABIERTOS", "OPEN")} · ${lugar}` : `${cont.total} ${t.statsBiz} · ${cont.abiertos} ${t.statsOpen} · ${lugar}`;
   const vacio = n === 0 && (
@@ -188,68 +183,18 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
         <EnlacePagina href={`/recomendar?cat=${cat}`} className="inline-flex min-h-11 items-center text-[13px] font-bold text-action">{t.invite}</EnlacePagina>
       </div>
     </div>);
-  const pag = <Paginacion pagina={res.pagina + 1} paginas={res.paginas} hrefPagina={(p) => `${href({ p })}#resultados`} rango={rango} etiquetaPagina={L(`Página ${res.pagina + 1} de ${res.paginas}`, `Page ${res.pagina + 1} of ${res.paginas}`)}
-    anterior={t.prev} siguiente={t.next} ariaLabel={L("Páginas", "Pages")} irA={(p) => L(`Ir a la página ${p}`, `Go to page ${p}`)} compacta={movil} Enlace={EnlacePagina} />;
-  const spons = <Patrocinados items={patrocinados} titulo={t.spon} es={es} bajo />;
-  const encabezado = (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <EnlacePagina href="/negocios" className="inline-flex min-h-8 items-center self-start text-[13px] font-bold text-ink/60">‹ {t.allCatsTitle}</EnlacePagina>
-      <h1 className="font-display font-extrabold leading-[1.05] tracking-[-0.045em]" style={{ fontSize: movil ? 30 : 38 }}>{P.title[lang]}</h1>
-      <div className="font-mono font-bold tracking-[0.14em] text-ink/60" style={{ fontSize: movil ? 10.5 : 11 }}>{cifras}</div>
-    </div>);
-  const iconos = <FilaIconos items={items} ariaLabel={L("Elige un antojo, un país o un tipo de lugar", "Pick a craving, a country or a type of place")} compacta={movil} anchoItem={movil ? undefined : anchoItem} Enlace={EnlaceCat} />;
-  const tabs = <PestanasCategoria pestanas={pestanas} ariaLabel={L("Cómo explorar", "How to explore")} Enlace={EnlaceCat} />;
-  const listaVista = (
-    <div id="resultados" data-fc-top="" style={{ scrollMarginTop: 90, display: "flex", flexDirection: "column", gap: 14 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", justifyContent: "space-between" }}>
-        <span className="font-display font-extrabold tracking-[-0.035em]" style={{ fontSize: movil ? 22 : 24 }} data-resultados={n}>{resultadosTxt}</span>
-        <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <EnlacePagina href={mapaHref} className="inline-flex items-center gap-1.5 rounded-full border text-[13px] font-bold" style={{ height: movil ? 44 : 36, padding: "0 14px", borderColor: movil ? "transparent" : "var(--tl-line-strong)" }}>{L("Mapa", "Map")}</EnlacePagina>
-          {ordenar}
-        </span>
-      </div>
-      {chips.length > 0 && (movil ? <div style={{ margin: "0 -18px" }}>{chipsBloque}</div> : chipsBloque)}
-      {vacio}
-      {n > 0 && (movil
-        ? <div data-lista="comida">{cards}</div>
-        : <div data-lista="comida" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14 }}>{cards}</div>)}
-      {pag}
-      <SemillasComida items={semillas} titulo={t.freeTitle.replace("{c}", nombreCiudad)} sub={t.freeSub} sinReclamar={t.seedUnclaimed} esTuyo={t.seedYours} reclamalo={t.seedClaim} llamar={t.call} />
-    </div>);
-  const filtrosCuerpo = { grupos, distancia, precio, Enlace: EnlaceCat };
+  const atajos: Atajo[] = (["pickup", "delivery", "open", "oferta"] as const).filter(activo).map((k) => ({ id: k, on: f.includes(k), href: tf(k),
+    label: k === "open" ? L("Abierto ahora", "Open now") : k === "oferta" ? L("Con oferta", "With a deal") : k === "pickup" ? "Pickup" : "Delivery" }));
 
   return (
-    <div data-pantalla="APP-NEG-CAT" data-categoria="comida" data-vista={movil ? "movil" : "escritorio"} className="mx-auto w-full max-w-[1440px] bg-white pb-[120px] lg:pb-10">
-      <BuscarEnCategoria ph={L(`Buscar en ${P.title.es}`, `Search ${P.title.en}`)} slug={slug} label={P.title[lang]} />
-      {movil ? (
-        <div>
-          <div style={{ padding: "16px 18px 6px" }}>{encabezado}</div>
-          <div style={{ padding: "6px 18px 0" }}>{tabs}</div>
-          {iconos}
-          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 18px 0", overflowX: "auto" }} className="tl-cat-hs">
-            <HojaFiltros abrirEtiqueta={t.filters} cantidad={chips.length} titulo={t.filters} cerrarEtiqueta={L("Cerrar", "Close")} verEtiqueta={n ? t.seeN.replace("{n}", String(n)) : L("Sin resultados", "No results")}
-              limpiar={chips.length ? { label: borrar, href: limpiarTodo } : undefined} {...filtrosCuerpo} />
-            {(["pickup", "delivery", "open", "oferta"] as const).filter(activo).map((k) => {
-              const on = f.includes(k), label = k === "open" ? L("Abierto ahora", "Open now") : k === "oferta" ? L("Con oferta", "With a deal") : k === "pickup" ? "Pickup" : "Delivery";
-              return <EnlaceCat key={k} href={tf(k)} aria-current={on ? "true" : undefined} className="inline-flex flex-none items-center rounded-full border px-3.5 text-[13px] font-bold"
-                style={{ height: 36, borderColor: on ? "var(--tl-ink)" : "var(--tl-line-strong)", background: on ? "var(--tl-ink)" : "var(--tl-white)", color: on ? "var(--tl-white)" : "var(--tl-ink)" }}>{label}</EnlaceCat>;
-            })}
-          </div>
-          {patrocinados.length > 0 && <div style={{ paddingTop: 8 }}>{spons}</div>}
-          <div style={{ padding: "14px 18px 0" }}>{listaVista}</div>
-        </div>
-      ) : (
-        <div style={{ display: "flex", alignItems: "flex-start" }}>
-          <ColumnaFiltros titulo={t.filters} ariaLabel={t.filters} limpiar={chips.length ? { label: borrar, href: limpiarTodo } : undefined} {...filtrosCuerpo}
-            style={{ position: "sticky", top: 0, maxHeight: "100vh", overflowY: "auto" }} />
-          <main style={{ flex: 1, minWidth: 0, padding: "24px 32px 48px", display: "flex", flexDirection: "column", gap: 22 }}>
-            {encabezado}
-            <div>{tabs}{iconos}</div>
-            {patrocinados.length > 0 && spons}
-            {listaVista}
-          </main>
-        </div>
-      )}
-    </div>
+    <Armazon clave="comida" movil={movil} es={es} buscar={{ ph: L(`Buscar en ${P.title.es}`, `Search ${P.title.en}`), slug, label: P.title[lang] }} titulo={P.title[lang]} cifras={cifras} volverHref="/negocios"
+      txt={{ filters: t.filters, seeN: t.seeN.replace("{n}", String(n)), resultados: resultadosTxt, mapa: L("Mapa", "Map"), limpiar: borrar, volver: t.allCatsTitle, prev: t.prev, next: t.next, paginas: L("Páginas", "Pages"),
+        pagina: L(`Página ${res.pagina + 1} de ${res.paginas}`, `Page ${res.pagina + 1} of ${res.paginas}`), irA: (p) => L(`Ir a la página ${p}`, `Go to page ${p}`), quitar: L("Quitar", "Remove"), ordenar: L("Ordenar", "Sort"), sinResultados: L("Sin resultados", "No results") }}
+      pestanas={pestanas} pestanasAria={L("Cómo explorar", "How to explore")} iconos={items} iconosAria={L("Elige un antojo, un país o un tipo de lugar", "Pick a craving, a country or a type of place")} anchoItem={anchoItem}
+      spons={patrocinados.length > 0 ? <Patrocinados items={patrocinados} titulo={t.spon} es={es} bajo /> : null}
+      filtros={{ grupos, distancia, precio, Enlace: EnlaceCat }} chips={chips} limpiarTodo={limpiarTodo} atajos={atajos}
+      n={n} rango={rango} pagina={res.pagina + 1} paginas={res.paginas} hrefPagina={(p) => `${href({ p })}#resultados`} cards={cards}
+      ordenOpciones={ORDENES.map((o) => ({ id: o, label: t.sorts[o], href: href({ orden: o }) }))} orden={orden} mapaHref={mapaHref} vacio={vacio}
+      semillas={{ items: semillas, titulo: t.freeTitle.replace("{c}", nombreCiudad), sub: t.freeSub, sinReclamar: t.seedUnclaimed, esTuyo: t.seedYours, reclamalo: t.seedClaim, llamar: t.call }} />
   );
 }

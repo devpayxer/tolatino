@@ -25,6 +25,7 @@
     "apps/web/lib/buscar-platos.ts": 1,
     "apps/web/lib/buscar.ts": 1,
     "apps/web/lib/categoria-comida.ts": 1,
+    "apps/web/lib/categoria-vista.ts": 2,
     "apps/web/lib/categoria.ts": 5,
     "apps/web/lib/citas-flujo.ts": 2,
     "apps/web/lib/citas-panel.ts": 1,
