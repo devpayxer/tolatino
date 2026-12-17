@@ -23,6 +23,10 @@ const cuenta = async (p, url, re) => { await p.goto(B + url); await p.waitForLoa
     await a.goto(B + '/admin/catalogo?c=NEG-FOOD'); await a.locator('text=SUBCATEGORÍAS').first().waitFor();
     await t(a, 'Restaurar').click(); await a.locator('textarea').last().fill('Una corrida anterior se cortó'); await t(a, 'Restaurar').click(); await a.locator('text=Restaurada.').waitFor();
   }
+  // C-018 · La tarjeta A dice el tipo con la PRIMERA subcategoría del negocio: al restaurar, «Dominicana» vuelve al final de sus listas y ya no siempre es la primera.
+  // Por eso la cuenta exacta se mira donde no depende de ese orden: la pestaña «Por país» (el mosaico y su filtro); en las tarjetas basta con que vuelva a salir.
+  const cuentaPais = async () => { await v.goto(B + '/c/comida?tab=pais'); await v.waitForLoadState('networkidle'); return ((await v.locator('[data-tl="FilaIconos"]').innerText()).match(/dominicana/gi) || []).length; };
+  const paisAntes = await cuentaPais();
   const antes = await cuenta(v, '/c/comida', /dominicana/gi), fichaAntes = await cuenta(v, '/n/' + BID, /dominicana/gi);
   await a.goto(B + '/admin/catalogo?c=NEG-FOOD'); await a.locator('text=SUBCATEGORÍAS').first().waitFor(); await shot(a, 'm2-categoria-d.png');
   await a.getByText('Dominicana', { exact: true }).first().locator("xpath=ancestor::*[contains(normalize-space(.),'Quitar')][1]").getByText('Quitar', { exact: true }).first().click();
@@ -30,10 +34,12 @@ const cuenta = async (p, url, re) => { await p.goto(B + url); await p.waitForLoa
   const NDOM = sql("select count(*) from businesses b where b.subcategory_ids @> array[(select id from subcategories where category_id = 'NEG-FOOD' and name->>'es' = 'Dominicana')] and b.status = 'active'");
   await a.locator(`text=/Afecta a ${NDOM} negocios?/`).waitFor(); console.log(`  ✓ «Quitar» avisa: afecta a ${NDOM} negocios`); await a.locator('textarea').last().fill('Prueba: se junta con Caribeña'); await t(a, 'Quitar').click(); await a.locator('text=/Quitada. Los negocios conservan su ficha./').waitFor();
   const despues = await cuenta(v, '/c/comida', /dominicana/gi), fichaDesp = await cuenta(v, '/n/' + BID, /dominicana/gi);
-  ok(antes > 0 && despues === 0 && fichaDesp < fichaAntes, `«Dominicana» en /c/comida: ${antes} → ${despues} · en la ficha: ${fichaAntes} → ${fichaDesp}`);
+  const paisDesp = await cuentaPais();
+  ok(antes > 0 && despues === 0 && paisAntes > 0 && paisDesp === 0 && fichaDesp < fichaAntes, `«Dominicana» en /c/comida: ${antes} → ${despues} (Por país: ${paisAntes} → ${paisDesp}) · en la ficha: ${fichaAntes} → ${fichaDesp}`);
   await a.goto(B + '/admin/catalogo?c=NEG-FOOD'); await a.locator('text=/QUITADAS · 1/').waitFor(); await shot(a, 'm3-quitada-d.png');
   await t(a, 'Restaurar').click(); await a.locator('textarea').last().fill('Fin de la prueba'); await t(a, 'Restaurar').click(); await a.locator('text=Restaurada.').waitFor();
-  const rest = await cuenta(v, '/c/comida', /dominicana/gi); ok(rest === antes, `restaurada → /c/comida: ${rest}`);
+  const rest = await cuenta(v, '/c/comida', /dominicana/gi), paisRest = await cuentaPais();
+  ok(rest > 0 && paisRest === paisAntes, `restaurada → /c/comida: ${rest} (Por país: ${paisRest}, igual que antes: ${paisAntes})`);
   // Agregar subcategoría
   await t(a, 'Agregar subcategoría').click(); await a.getByLabel('NOMBRE · ES / EN', { exact: true }).fill(`Pupusería ${Date.now() % 10000} / Pupuseria ${Date.now() % 10000}`); await a.locator('textarea').last().fill('La piden los vecinos'); await t(a, 'Agregar').click();
   await a.locator('text=/Agregada/').waitFor(); console.log('nueva:', sql("select id || ' ' || (name->>'es') from subcategories where name->>'es' like 'Pupusería %' order by updated_at desc limit 1"));

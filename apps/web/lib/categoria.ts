@@ -108,7 +108,10 @@ export function mosaicos(p: Pagina): Map<string, Regla> {
   return m;
 }
 
-export type Pedido = { punto: Punto; cat: string; sub: Regla | null; filtros: string[]; orden: Orden; pagina: number; porPagina?: number };
+/* C-018 · Lo que la página de Comida suma a un pedido: `subGrupos` = grupos de subcategorías (País, Tipo de comida): dentro de un grupo, cualquiera; entre
+   grupos, todos. `tagsOr` = las etiquetas de `filtros` que se suman entre sí (Delivery, Pickup, Comer allí, Catering: «lo que ofrece cualquiera de ellas»). */
+export type PedidoGrupos = { subGrupos?: string[][]; tagsOr?: string[] };
+export type Pedido = { punto: Punto; cat: string; sub: Regla | null; filtros: string[]; orden: Orden; pagina: number; porPagina?: number } & PedidoGrupos;
 /* C-018 · Tipo de lugar de Comida, derivado (sin columna): camión de comida (NEG-FOOD-06/07), hecho en casa (opera desde casa o «Comida casera»),
    cafetería (49), panadería (42) y restaurante (el resto). La tarjeta lo muestra y el filtro «Tipo de lugar» lo usa: la MISMA expresión. */
 export const LUGARES = ["truck", "casa", "cafe", "panaderia", "restaurante"] as const;
@@ -125,7 +128,7 @@ export const OFERTA_VIVA = (p: string, id: string) => `${p}.business_id = ${id} 
 /* Los filtros de la página que no son etiquetas (filter_values): precio (precio1–3), tipo de lugar (lugar-…), distancia (mi1, mi3, mi5) y «con oferta».
    Los de un mismo grupo se suman (precio1 + precio2 = $ o $$); entre grupos, todos. La página los acepta con filtroExtra(). */
 export const DISTANCIAS = [1, 3, 5] as const;
-export const filtroExtra = (k: string) => /^precio[123]$/.test(k) || /^mi[135]$/.test(k) || k === "oferta" || (k.startsWith("lugar-") && (LUGARES as readonly string[]).includes(k.slice(6)));
+export const filtroExtra = (k: string) => k === "r40" || /^precio[123]$/.test(k) || /^mi[135]$/.test(k) || k === "oferta" || (k.startsWith("lugar-") && (LUGARES as readonly string[]).includes(k.slice(6)));
 export type Resultado = {
   id: string; cat: string; name: string; pro: boolean; verified: boolean; rating: number | null; reviews: number; mi: number | null;
   radius: number | null; fromHome: boolean; phone: string | null; lat: number | null; lng: number | null;
@@ -140,7 +143,7 @@ export type Resultado = {
 };
 
 /* Condiciones SQL de un mosaico y de los filtros. Los valores siempre van como parámetros. */
-export function condiciones(p: Pick<Pedido, "sub" | "filtros">, params: unknown[]) {
+export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, params: unknown[]) {
   const w: string[] = [];
   const add = (v: unknown) => { params.push(v); return `$${params.length}`; };
   const s = p.sub;
@@ -158,6 +161,7 @@ export function condiciones(p: Pick<Pedido, "sub" | "filtros">, params: unknown[
   }
   const precios: number[] = [], lugares: string[] = [];
   let mi: number | null = null;
+  const orTags: string[] = [];
   for (const f of p.filtros) {
     if (/^precio[123]$/.test(f)) precios.push(Number(f.slice(6)));
     else if (f.startsWith("lugar-") && (LUGARES as readonly string[]).includes(f.slice(6))) lugares.push(f.slice(6));
@@ -167,8 +171,12 @@ export function condiciones(p: Pick<Pedido, "sub" | "filtros">, params: unknown[
     else if (f === "open") w.push(`negocio_abierto(b.id, t.t)`);
     else if (f === "verified") w.push(`s.verified`);
     else if (f === "r45") w.push(`s.rating_avg >= 4.5`);
+    else if (f === "r40") w.push(`s.rating_avg >= 4`);
+    else if (p.tagsOr?.includes(f)) orTags.push(f);
     else w.push(`b.filter_values @> array[${add(f)}]::text[]`);
   }
+  if (orTags.length) w.push(`b.filter_values && ${add(orTags)}::text[]`);
+  for (const g of p.subGrupos ?? []) if (g.length) w.push(`b.subcategory_ids && ${add(g)}::text[]`);
   if (precios.length) w.push(`b.price_level = any(${add([...new Set(precios)])}::smallint[])`);
   if (lugares.length) w.push(`(${LUGAR_SQL("b")}) = any(${add([...new Set(lugares)])}::text[])`);
   if (mi != null) w.push(`b.geo is not null and st_dwithin(b.geo, c.center, ${add(mi * 1609.34)}::float8)`);

@@ -37,6 +37,18 @@
         "tbt": 200
       }
     },
+    "categoria-comida": {
+      "telefono": {
+        "lcp": 2500,
+        "cls": 0.1,
+        "tbt": 200
+      },
+      "escritorio": {
+        "lcp": 2500,
+        "cls": 0.1,
+        "tbt": 200
+      }
+    },
     "mi-cuenta": {
       "telefono": {
         "lcp": 2500,

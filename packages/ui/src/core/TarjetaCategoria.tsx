@@ -15,7 +15,7 @@ export type TarjetaCategoriaProps = {
   foto?: string | null;
   verificado?: boolean;
   verificadoEtiqueta?: string;
-  /* «4.8» ya armada; `resenas` es el número («212»). */
+  /* «4.8» ya armada; `resenas` es el número («212»). Sin reseñas (0): «Nuevo», sin estrella ni paréntesis. */
   calificacion: string;
   resenas: number;
   /* «DOMINICANA · 0.3 MI · 8 AÑOS» o con «$$»; se muestra en mayúsculas. */
@@ -56,7 +56,7 @@ export function TarjetaCategoria({ href, nombre, foto, verificado, verificadoEti
         </span>
         {meta ? <span style={{ font: `600 ${compacta ? 10.5 : 11}px/14px var(--font-mono)`, letterSpacing: compacta ? ".05em" : ".06em", color: "var(--tl-text-3)", textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{meta}</span> : null}
         <span style={{ font: `600 ${compacta ? 12.5 : 13}px/16px var(--font-body)` }}>
-          <span aria-hidden="true" style={{ color: "var(--tl-pro)" }}>★</span> {calificacion} <span style={{ color: "var(--tl-text-3)" }}>({resenas})</span> · <span style={{ color: abierto ? "var(--tl-open-text)" : "var(--tl-danger)" }}>{estado}</span>
+          {resenas > 0 && <><span aria-hidden="true" style={{ color: "var(--tl-pro)" }}>★</span>{" "}</>}{calificacion}{resenas > 0 && <>{" "}<span style={{ color: "var(--tl-text-3)" }}>({resenas})</span></>} · <span style={{ color: abierto ? "var(--tl-open-text)" : "var(--tl-danger)" }}>{estado}</span>
         </span>
         {pildoras.length > 0 && (
           <span style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: compacta ? 3 : 4 }}>

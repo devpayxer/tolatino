@@ -50,7 +50,24 @@ export function TarjetaAlta({ b, es, onOpen, onCta, onRing, chica = false, sid }
   );
 }
 
-export function Patrocinados({ items, titulo, es }: { items: Patrocinada[]; titulo: string; es: boolean }) {
+/* C-018 · La versión «bajita» (Comida): tarjetas horizontales de 84 de foto — nombre, ★ y estado, la oferta — y el botón, de a 3 en escritorio (en el
+   teléfono se deslizan). Sin video (el video de C-001 sigue en las otras categorías). Misma lista del servidor y mismos toques que la alta. */
+function TarjetaBaja({ b, sid, onOpen, onCta }: { b: Tarjeta; sid: string; onOpen: () => void; onCta: () => void }) {
+  return (
+    <div role="link" tabIndex={0} aria-label={b.name} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter") onOpen(); }} data-patrocinada={sid}
+      className="flex min-w-[290px] flex-1 cursor-pointer items-center gap-3.5 rounded-2xl border border-line bg-white p-3 lg:min-w-0">
+      <span className="block size-[84px] flex-none rounded-xl bg-photo-bg bg-cover bg-center" style={b.photo ? { backgroundImage: fotoFondo(b.photo, 168) } : undefined} />
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="truncate text-[15px] font-extrabold">{b.name}</span>
+        <span className="truncate text-[12px] font-semibold text-open-text">{b.reviews >= 5 ? "★ " : ""}{b.rating} · {b.status}</span>
+        {b.offer ? <span className="truncate text-[12px] font-bold text-action">{b.offer}</span> : null}
+      </span>
+      <span onClick={(e) => e.stopPropagation()} className="flex-none"><Button variant="primary" size="sm" onClick={onCta}>{b.cta}</Button></span>
+    </div>
+  );
+}
+
+export function Patrocinados({ items, titulo, es, bajo = false }: { items: Patrocinada[]; titulo: string; es: boolean; bajo?: boolean }) {
   const router = useRouter();
   const [hoy, setHoy] = useState<Tarjeta | null>(null);
   if (!items.length) return null;
@@ -63,6 +80,14 @@ export function Patrocinados({ items, titulo, es }: { items: Patrocinada[]; titu
     if (b.accion === "llegar" && b.lat != null && b.lng != null) { contarToque(b.id, "directions", "patrocinados"); abrirComoLlegar({ lat: b.lat, lng: b.lng }); return; }
     router.push(`/n/${b.id}`);
   };
+  if (bajo) return (
+    <div data-screen-label="Categoría · Patrocinados (C-018)" data-patrocinados={items.length} data-bajo="" className="flex flex-col gap-3">
+      <h2 className="px-[18px] font-display text-[16px] font-extrabold tracking-[-0.03em] lg:px-0 lg:text-[20px]">{titulo}</h2>
+      <div className="hs flex gap-3 overflow-x-auto px-[18px] lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible lg:px-0">
+        {items.slice(0, 3).map((p) => <TarjetaBaja key={p.sid} sid={p.sid} b={p.t} onOpen={abrir(p)} onCta={cta(p)} />)}
+      </div>
+    </div>
+  );
   return (
     <div data-screen-label="Categoría · Patrocinados (C-002)" data-patrocinados={items.length} className="flex flex-col gap-[11px] py-4 lg:gap-3.5 lg:pb-1 lg:pt-[22px]">
       <h2 className="px-5 font-display text-[16px] font-extrabold tracking-[-0.03em] lg:px-[30px] lg:text-[18px]">{titulo}</h2>

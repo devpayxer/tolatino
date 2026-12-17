@@ -1,0 +1,139 @@
+import "server-only";
+import { db } from "./db";
+import { CTE, DESDE, LUGAR_SQL, LUGARES, OFERTA_VIVA, condiciones, type Lugar, type Pagina, type PedidoGrupos, type Regla } from "./categoria";
+import type { Punto } from "./punto";
+
+/* C-018 · Comida y Bebidas: lo que la página nueva necesita del servidor además de resultados() — la configuración de «Qué se te antoja» y «Tipo de lugar»,
+   los grupos de filtros, y los CONTADORES de cada fila (los que ve la persona, con lo ya marcado en los otros grupos: Yelp y DoorDash los cuentan así).
+   Los contadores salen de consultas agregadas (count … filter) sobre la misma base que la lista, un número fijo de consultas por página; nunca una por
+   negocio ni una por fila. El servidor decide: nada de aquí lo calcula el navegador. */
+
+type Bi = { es: string; en: string };
+
+/* «Qué se te antoja»: cada antojo suma las subcategorías de los mosaicos que nombra (Prototipo foodCat, lista ANT). `icono` = id de IconoCategoria. */
+export const ANTOJOS: { id: string; icono: string; label: Bi; mosaicos: string[] }[] = [
+  { id: "taco", icono: "fc-taco", label: { es: "Tacos", en: "Tacos" }, mosaicos: ["Tacos", "Mexicana"] },
+  { id: "bread", icono: "fc-bread", label: { es: "Panadería", en: "Bakery" }, mosaicos: ["Panadería"] },
+  { id: "cake", icono: "fc-cake", label: { es: "Pasteles", en: "Cakes" }, mosaicos: ["Repostería y pasteles", "Postres", "Decoración de pasteles"] },
+  { id: "coffee", icono: "fc-coffee", label: { es: "Café", en: "Coffee" }, mosaicos: ["Cafetería"] },
+  { id: "eggs", icono: "fc-eggs", label: { es: "Desayuno", en: "Breakfast" }, mosaicos: ["Desayunos"] },
+  { id: "steak", icono: "fc-steak", label: { es: "Parrilla", en: "Grill" }, mosaicos: ["Parrilla y carnes", "BBQ y asados"] },
+  { id: "pizza", icono: "fc-pizza", label: { es: "Pizza", en: "Pizza" }, mosaicos: ["Italiana y pizza"] },
+  { id: "fish", icono: "fc-fish", label: { es: "Mariscos", en: "Seafood" }, mosaicos: ["Mariscos"] },
+  { id: "smoothie", icono: "fc-smoothie", label: { es: "Jugos", en: "Juices" }, mosaicos: ["Jugos y batidos", "Aguas frescas y raspados"] },
+  { id: "sundae", icono: "fc-sundae", label: { es: "Helados", en: "Ice cream" }, mosaicos: ["Heladería y paletería"] },
+  { id: "bowl", icono: "fc-bowl", label: { es: "Casera", en: "Homestyle" }, mosaicos: ["Comida casera", "Comida preparada por semana", "Cocina de fin de semana"] },
+  { id: "hotdog", icono: "fc-hotdog", label: { es: "Rápida", en: "Fast food" }, mosaicos: ["Hamburguesas", "Sandwiches y tortas", "Pollo frito y alitas", "Americana"] },
+];
+export const claveAntojo = (id: string) => `ant-${id}`;
+
+/* «Tipo de lugar»: los mismos cinco de LUGAR_SQL (la tarjeta y el filtro usan la misma expresión). */
+export const TIPOS_LUGAR: { id: Lugar; icono: string; label: Bi }[] = [
+  { id: "restaurante", icono: "fc-lugar-rest", label: { es: "Restaurante", en: "Restaurant" } },
+  { id: "truck", icono: "fc-lugar-truck", label: { es: "Food truck", en: "Food truck" } },
+  { id: "casa", icono: "fc-lugar-casa", label: { es: "Hecho en casa", en: "Home-made" } },
+  { id: "cafe", icono: "fc-lugar-cafe", label: { es: "Cafetería", en: "Café" } },
+  { id: "panaderia", icono: "fc-lugar-bakery", label: { es: "Panadería", en: "Bakery" } },
+];
+
+/* Los grupos de `f`: de qué grupo es cada clave (para contar «con lo de los demás grupos» y para sumar las etiquetas de «Cómo lo quieres»). */
+export const ENTREGA = ["delivery", "pickup", "dinein", "catering"] as const;
+export const AHORA = ["open", "oferta", "verified", "noche"] as const;
+export const CALIFICACION = ["r40", "r45"] as const;
+export const grupoDe = (k: string): "entrega" | "ahora" | "calif" | "dist" | "precio" | "lugar" | "otro" =>
+  (ENTREGA as readonly string[]).includes(k) ? "entrega" : (AHORA as readonly string[]).includes(k) ? "ahora"
+    : (CALIFICACION as readonly string[]).includes(k) ? "calif" : /^mi[135]$/.test(k) ? "dist" : /^precio[123]$/.test(k) ? "precio" : k.startsWith("lugar-") ? "lugar" : "otro";
+
+export type EstadoComida = { sub: Regla | null; filtros: string[]; pais: string[]; tipo: string[] };
+export type Contadores = {
+  total: number; abiertos: number;
+  /* Sin ningún filtro: lo que dice cada mosaico de «Qué se te antoja», «Por país» y «Tipo de lugar». */
+  antojo: Record<string, number>; paisTotal: Record<string, number>; lugarTotal: Record<string, number>; tipoTotal: Record<string, number>;
+  /* Con lo marcado en los OTROS grupos. */
+  pais: Record<string, number>; tipo: Record<string, number>; lugar: Record<string, number>; entrega: Record<string, number>; ahora: Record<string, number>;
+};
+
+/* Las subcategorías de un mosaico (por su clave, en las filas y en los capítulos de la página). */
+export function subsDe(P: Pagina, clave: string): string[] {
+  for (const r of P.rows) for (const x of [...r.items, ...r.more]) if (x.key === clave) return x.match?.subs ?? [];
+  for (const g of P.chapters) for (const x of g.items) if (x.key === clave) return x.match?.subs ?? [];
+  return [];
+}
+/* Antojo → regla (el sub de la página). */
+export function reglaAntojo(P: Pagina, id: string): Regla | null {
+  const a = ANTOJOS.find((x) => x.id === id);
+  if (!a) return null;
+  const subs = [...new Set(a.mosaicos.flatMap((m) => subsDe(P, m)))];
+  return subs.length ? { subs } : null;
+}
+
+/* Lo marcado, listo para condiciones(): pais y tipo como grupos de subcategorías; las etiquetas de «Cómo lo quieres» se suman. */
+export function pedidoGrupos(P: Pagina, e: Pick<EstadoComida, "filtros" | "pais" | "tipo">): PedidoGrupos {
+  return {
+    subGrupos: [e.pais.flatMap((k) => subsDe(P, k)), e.tipo.flatMap((k) => subsDe(P, k))].filter((g) => g.length),
+    tagsOr: e.filtros.filter((k) => (ENTREGA as readonly string[]).includes(k)),
+  };
+}
+
+type Col = { sql: string; param?: unknown };
+/* Cuenta, en UNA consulta, cuántos negocios de la categoría cumplen cada columna, con las condiciones de `e` (menos las del grupo que se cuenta). */
+async function contar(punto: Punto, cat: string, P: Pagina, e: EstadoComida, sin: "pais" | "tipo" | "lugar" | "entrega" | "ahora" | "ninguno" | "todo", cols: Col[]): Promise<{ total: number; n: number[] }> {
+  if (!cols.length) return { total: 0, n: [] };
+  const quitar = (k: string) => (sin === "entrega" && grupoDe(k) === "entrega") || (sin === "ahora" && grupoDe(k) === "ahora") || (sin === "lugar" && grupoDe(k) === "lugar");
+  const est: EstadoComida = sin === "todo" ? { sub: null, filtros: [], pais: [], tipo: [] }
+    : { sub: e.sub, filtros: e.filtros.filter((k) => !quitar(k)), pais: sin === "pais" ? [] : e.pais, tipo: sin === "tipo" ? [] : e.tipo };
+  const params: unknown[] = [punto.ciudad, cat];
+  const extra = condiciones({ sub: est.sub, filtros: est.filtros, ...pedidoGrupos(P, est) }, params);
+  const sel = cols.map((c, i) => {
+    let sql = c.sql;
+    if (c.param !== undefined) { params.push(c.param); sql = sql.replace("$?", `$${params.length}`); }
+    return `count(*) filter (where ${sql})::int as c${i}`;
+  });
+  // nosemgrep: tolatino-sql-con-texto-interpolado — condiciones() y las columnas solo ponen $n; CTE validado; ninguna columna lleva texto de la persona
+  const r = await db().query<Record<string, number>>(`${CTE(punto)} select count(*)::int as total, ${sel.join(", ")} ${DESDE} and b.category_id = $2${extra}`, params);
+  const f = r.rows[0] ?? {};
+  return { total: Number(f.total ?? 0), n: cols.map((_, i) => Number(f[`c${i}`] ?? 0)) };
+}
+
+export async function contadoresComida(punto: Punto, cat: string, P: Pagina, e: EstadoComida): Promise<Contadores> {
+  const paises = (P.rows.find((r) => r.key === "pais")?.items ?? []).filter((x) => x.match?.subs?.length);
+  const platos = P.chapters.find((g) => g.key === "platos")?.items ?? [];
+  const porSubs = (xs: { match: Regla | null }[]): Col[] => xs.map((x) => ({ sql: "b.subcategory_ids && $?::text[]", param: x.match?.subs ?? [] }));
+  const lugarCols: Col[] = LUGARES.map((l) => ({ sql: `(${LUGAR_SQL("b")}) = '${l}'` }));
+  const antCols: Col[] = ANTOJOS.map((a) => ({ sql: "b.subcategory_ids && $?::text[]", param: reglaAntojo(P, a.id)?.subs ?? [] }));
+  const [tot, sinPais, sinTipo, sinLugar, sinEntrega, sinAhora] = await Promise.all([
+    // Sin ningún filtro: el total, los abiertos, y los mosaicos de las pestañas.
+    contar(punto, cat, P, e, "todo", [{ sql: "negocio_abierto(b.id, t.t)" }, ...antCols, ...porSubs(paises), ...lugarCols, ...porSubs(platos)]),
+    contar(punto, cat, P, e, "pais", porSubs(paises)),
+    contar(punto, cat, P, e, "tipo", porSubs(platos)),
+    contar(punto, cat, P, e, "lugar", lugarCols),
+    contar(punto, cat, P, e, "entrega", ENTREGA.map((k) => ({ sql: "b.filter_values @> array[$?]::text[]", param: k }))),
+    contar(punto, cat, P, e, "ahora", [
+      { sql: "negocio_abierto(b.id, t.t)" },
+      { sql: `s.plan = 'pro' and exists (select 1 from business_posts p where ${OFERTA_VIVA("p", "b.id")})` },
+      { sql: "s.verified" },
+      { sql: "b.filter_values @> array['noche']::text[]" },
+    ]),
+  ]);
+  const mapa = <T extends { key?: string; id?: string }>(xs: T[], n: number[], desde = 0) => Object.fromEntries(xs.map((x, i) => [x.key ?? x.id ?? String(i), n[desde + i] ?? 0]));
+  return {
+    total: tot.total, abiertos: tot.n[0] ?? 0,
+    antojo: mapa(ANTOJOS, tot.n, 1), paisTotal: mapa(paises, tot.n, 1 + ANTOJOS.length),
+    lugarTotal: Object.fromEntries(LUGARES.map((l, i) => [l, tot.n[1 + ANTOJOS.length + paises.length + i] ?? 0])),
+    tipoTotal: mapa(platos, tot.n, 1 + ANTOJOS.length + paises.length + LUGARES.length),
+    pais: mapa(paises, sinPais.n), tipo: mapa(platos, sinTipo.n),
+    lugar: Object.fromEntries(LUGARES.map((l, i) => [l, sinLugar.n[i] ?? 0])),
+    entrega: Object.fromEntries(ENTREGA.map((k, i) => [k, sinEntrega.n[i] ?? 0])),
+    ahora: Object.fromEntries(AHORA.map((k, i) => [k, sinAhora.n[i] ?? 0])),
+  };
+}
+
+/* Lo de la tarjeta que sale de delivery_settings, en UNA consulta para los negocios de la página: «Entrega hoy», «Recoge en N min», «$N envío».
+   Solo cuenta lo que el negocio configuró (el mismo interruptor que da los filtros Delivery y Pickup). */
+export type Entrega = { delivery: boolean; pickup: boolean; prepMin: number; feeCents: number };
+export async function entregasDe(ids: string[]): Promise<Map<string, Entrega>> {
+  if (!ids.length) return new Map();
+  const r = await db().query<{ business_id: string; delivery: boolean; pickup: boolean; prep_min: number; fee_cents: number }>(
+    `select business_id, delivery, pickup, prep_min, fee_cents from delivery_settings where business_id = any($1::text[])`, [ids]);
+  return new Map(r.rows.map((x) => [x.business_id, { delivery: x.delivery, pickup: x.pickup, prepMin: Number(x.prep_min), feeCents: Number(x.fee_cents) }]));
+}

@@ -7,7 +7,7 @@
 import type { CSSProperties, ElementType, ReactNode } from "react";
 
 export type AccionFiltro = { href?: string; onSelect?: () => void };
-export type FilaFiltro = AccionFiltro & { id: string; label: string; count: number; marcada: boolean; /* círculo en vez de casilla */ radio?: boolean };
+export type FilaFiltro = AccionFiltro & { id: string; label: string; /* sin contador (Calificación): ni número ni atenuado */ count?: number; marcada: boolean; /* círculo en vez de casilla */ radio?: boolean };
 export type GrupoFiltro = { id: string; titulo: string; filas: FilaFiltro[]; verMas?: AccionFiltro & { label: string } };
 export type OpcionSegmento = AccionFiltro & { id: string; label: string; activa: boolean };
 export type CuerpoFiltrosProps = {
@@ -46,10 +46,10 @@ export function CuerpoFiltros({ grupos, distancia, precio, altoFila = 36, Enlace
           <div id={`tl-fg-${g.id}`} style={mono({ marginBottom: 6 })}>{g.titulo}</div>
           {g.filas.map((r) => (
             <Ctl key={r.id} a={r} Enlace={Enlace} rol={r.radio ? "radio" : "checkbox"} marcado={r.marcada}
-              style={{ display: "flex", alignItems: "center", gap: 10, minHeight: altoFila, padding: "0 8px", margin: "0 -8px", borderRadius: 9, boxSizing: "border-box", width: "calc(100% + 16px)", opacity: r.count || r.marcada ? 1 : 0.4, color: "var(--tl-ink)", cursor: "pointer" }}>
+              style={{ display: "flex", alignItems: "center", gap: 10, minHeight: altoFila, padding: "0 8px", margin: "0 -8px", borderRadius: 9, boxSizing: "border-box", width: "calc(100% + 16px)", opacity: r.count === undefined || r.count || r.marcada ? 1 : 0.4, color: "var(--tl-ink)", cursor: "pointer" }}>
               <span aria-hidden="true" style={{ width: 18, height: 18, flex: "none", borderRadius: r.radio ? "50%" : 5, border: `1.6px solid ${r.marcada ? "var(--tl-ink)" : "var(--tl-line-strong)"}`, background: r.marcada ? "var(--tl-ink)" : "var(--tl-white)", display: "grid", placeItems: "center", boxSizing: "border-box" }}>{r.marcada && <Tilde />}</span>
               <span style={{ flex: 1, font: `${r.marcada ? 700 : 500} 14px var(--font-body)` }}>{r.label}</span>
-              <span style={{ font: "600 12px var(--font-mono)", color: "var(--tl-text-3)" }}>{r.count}</span>
+              {r.count !== undefined && <span style={{ font: "600 12px var(--font-mono)", color: "var(--tl-text-3)" }}>{r.count}</span>}
             </Ctl>))}
           {g.verMas && <Ctl a={g.verMas} Enlace={Enlace} style={{ display: "inline-flex", alignItems: "center", minHeight: altoFila, marginTop: 2, font: "700 13px var(--font-body)", color: "var(--tl-action)", cursor: "pointer" }}>{g.verMas.label}</Ctl>}
         </div>))}
