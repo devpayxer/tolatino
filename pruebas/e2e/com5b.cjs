@@ -22,7 +22,7 @@ const uid = (tel) => sql(`select id from users where phone = '+1${tel}'`);
 const TAG = '[c5b]';
 const A = '5705550299', BB = '5705550288', C = '5705550122', Y = '5705550433', ADM = '5705550199';
 const avisos = (u, tpl, ref) => sql(`select count(*) from notifications where user_id = '${u}' and tpl = '${tpl}'${ref ? ` and ref_id = '${ref}'` : ''}`);
-const tarjeta = (p, t) => p.locator('[data-screen-label="Publicación · comentario"], [data-screen-label="Publicación · la más votada"]').filter({ hasText: t }).first();
+const tarjeta = (p, t) => p.locator('[data-tl="FilaComentario"], [data-screen-label="Publicación · la más votada"]').filter({ hasText: t }).first();
 const pill = (card) => card.locator('div[style*="height: 34px"], div[style*="height:34px"]').first();
 
 (async () => {
@@ -83,12 +83,12 @@ const pill = (card) => card.locator('div[style*="height: 34px"], div[style*="hei
   // ── 3 · B contesta la respuesta de C con «@Marisol» (un nivel abajo) → aviso de mención a C y a A ──
   await bp.goto(B + '/comunidad/p/' + Q); await bp.getByText('Ver 1 respuesta').first().waitFor();
   await clic(bp.getByText('Ver 1 respuesta')); await bp.getByText('¿Y abre los domingos?').first().waitFor();
-  const resp = bp.locator('[data-screen-label="Comentario · respuestas"]').first();
+  const resp = bp.locator('[data-tl="FilaComentario"] [data-tl="FilaComentario"]').first(); // la respuesta (sangrada dentro de su raíz)
   await clic(resp.getByText('Responder', { exact: true }));
   ok(await espera(async () => (await bp.getByLabel('Tu respuesta').inputValue()) === '@Marisol ') && await contiene(bp, 'Respondiendo a Marisol P.'), 'responder a una respuesta: «@Marisol» y «Respondiendo a Marisol P.»');
   await bp.getByLabel('Tu respuesta').fill(`@Marisol Sí, de 9 a 1 ${TAG}`);
   // 9c · El «Responder» de cada comentario ahora también es un botón con ese nombre: se toca el de enviar (el de la caja, con su aria-label).
-  await clic(bp.locator('[role=button][aria-label="Responder"]'));
+  await clic(bp.locator('button[aria-label="Responder"]'));
   ok(await espera(() => sql(`select count(*) from com_comments where parent_id = ${CB} and reply_to_id = ${RC1} and author_user_id = '${RB}'`) === '1'), 'la respuesta a la respuesta: misma raíz y reply_to');
   const RB2 = sql(`select id from com_comments where parent_id = ${CB} and reply_to_id = ${RC1}`);
   ok(await espera(() => avisos(RC, 'com_mention', RB2) === '1' && avisos(RA, 'com_comment', RB2) === '1') && sql(`select count(*) from com_mentions where comment_id = ${RB2} and user_id = '${RC}'`) === '1',
@@ -157,11 +157,11 @@ const pill = (card) => card.locator('div[style*="height: 34px"], div[style*="hei
   await clic(yp.getByRole('button', { name: 'Votar en contra' })); ok(await espera(() => post() === `${p0.split(':')[0]}:1:${+p0.split(':')[2] - 1}:true`), 'cambiar a −: down 1, score y hot recalculados en la base');
   const cm = () => sql(`select up_n || ':' || down_n || ':' || score from com_comments where id = ${CB}`);
   const c0 = cm(), cardB = tarjeta(yp, 'Doña Mercedes');
-  await clic(pill(cardB).locator('> span').first()); ok(await espera(() => cm() === `${+c0.split(':')[0] + 1}:0:${+c0.split(':')[2] + 1}`), 'comentario: voto +');
-  await clic(pill(cardB).locator('> span').first()); ok(await espera(() => cm() === c0), 'comentario: el mismo toque lo quita');
-  await clic(pill(cardB).locator('> span').last()); ok(await espera(() => cm() === `${c0.split(':')[0]}:1:${+c0.split(':')[2] - 1}`), 'comentario: cambiar a −');
-  await clic(pill(tarjeta(bp, 'Doña Mercedes')).locator('> span').first());
-  ok(await contiene(bp, 'Lo tuyo lo votan los demás.'), 'lo propio no se vota');
+  const meGusta = (card) => card.getByRole('button', { name: 'Me gusta', exact: true }).first();
+  await clic(meGusta(cardB)); ok(await espera(() => cm() === `${+c0.split(':')[0] + 1}:0:${+c0.split(':')[2] + 1}`), 'comentario: «Me gusta» = voto +');
+  await clic(meGusta(cardB)); ok(await espera(() => cm() === c0), 'comentario: el mismo toque lo quita');
+  ok(await cardB.getByRole('button', { name: 'Votar en contra' }).count() === 0, 'comentario: sin voto en contra (16 dic: un solo «Me gusta»)');
+  ok(await meGusta(tarjeta(bp, 'Doña Mercedes')).count() === 0, 'lo propio no se vota: su comentario no trae «Me gusta» (y la base lo rechaza, abajo)');
 
   // ── 6 · Dos personas votan a la vez (B y C) → contador exacto; 40 votos en paralelo en la base; mismo dispositivo callado ──
   await bp.goto(B + '/comunidad/p/' + Q); await cd.goto(B + '/comunidad/p/' + Q);
@@ -193,7 +193,7 @@ const pill = (card) => card.locator('div[style*="height: 34px"], div[style*="hei
   ok(await contiene(ap, 'LE SIRVIÓ A YARITZA') && await contiene(ap, 'Resuelta'), 'la destacada «LE SIRVIÓ A …» y «Resuelta» en la publicación');
   ok(await espera(() => avisos(RB, 'com_best', CB) === '1') && sql(`select answers_best_n from community_profiles where user_id = '${RB}'`) === String(+bestA + 1), 'B recibe «Tu respuesta le sirvió» y su contador derivado sube');
   await ap.screenshot({ path: OUT + 'c5b-mesirvio-m.png', fullPage: true });
-  await clic(tarjeta(ap, 'La Espiga los hace').locator('span[style*="width: 30px"], span[style*="width:30px"]'));
+  await clic(tarjeta(ap, 'La Espiga los hace').getByRole('button', { name: 'Opciones del comentario' }).first());
   await clic(ap.getByRole('button').filter({ hasText: 'Esta me sirvió más' }));
   ok(await espera(() => sql(`select best_comment_id from com_posts where id = ${Q}`) === CE), 'quien preguntó la cambia: una sola mejor respuesta');
   ok(await espera(() => avisos(RC, 'com_best', CE) === '1') && sql(`select answers_best_n from community_profiles where user_id = '${RB}'`) === bestA && sql(`select answers_best_n from community_profiles where user_id = '${RC}'`) === String(+bestC + 1), 'los contadores derivados pasan de una a otra');
