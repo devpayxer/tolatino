@@ -7586,8 +7586,3 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   negocios no existen (se ve el icono de imagen rota, igual en las dos imágenes). La lista se tapa desde «44 resultados» hacia abajo (cambia con la hora).
   La primera corrida (50028338879) cazó dos cosas, arregladas: axe aria-allowed-attr (aria-pressed en enlaces → aria-current) y semgrep
   tolatino-html-crudo (los iconos ya no van como HTML crudo).
-- **17 dic · Ficha (pixel y galaxy) renovadas por 0479/0480.** La dirigida 50035589125 salió roja: la ficha de Sabor Dominicano ya dice
-  «Pickup o para comer aquí» (su Entrega: pickup sí, delivery no; antes la etiqueta del alta decía delivery); capturas nuevas de la corrida
-  50044514392 (`aprobar=si`), vistas. El Inicio salía distinto por la hora («El barrio está hablando»: la máscara no encontraba el título con el
-  icono al lado; ahora va en su propio elemento). `vec9m` medía la primera tesela mientras la página se armaba (ya había caído en la nocturna de
-  main 49952078689): ahora espera a que todas midan 256.
