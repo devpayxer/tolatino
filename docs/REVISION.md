@@ -7578,3 +7578,6 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **16 dic · Mapas: el gris, el zoom y las teselas rotas.** El mini mapa salía gris porque la regla base «img max-width: 100%» dejaba cada tesela
   en 0 px (vec9m lo comprueba); a pedido del fundador el mini mapa va a zoom de calles y el mapa completo abre 3 niveles más cerca; una tesela que
   no carga se oculta. Capturas del Inicio en los 3 escritorios renovadas desde la corrida 49932269157 (`aprobar=si`, vistas).
+- **17 dic · Comunidad en vivo, editar e hilo nuevo; cocinas junto a los países.** La primera subida salió roja en el CI: com5f buscaba el voto en
+  contra de los comentarios (ya no existe: ahora «Me gusta») y com5a pasó el tope de 12 conexiones en vivo cada 10 min (subido a 60 con permiso del
+  fundador, CK). Servido en 0175e2b5 (382 migraciones). Pendiente menor: el contorno de foco de la caja de comentar se ve como un rectángulo.
