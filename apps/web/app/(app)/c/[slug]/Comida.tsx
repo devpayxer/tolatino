@@ -231,7 +231,7 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
               limpiar={chips.length ? { label: borrar, href: limpiarTodo } : undefined} {...filtrosCuerpo} />
             {(["pickup", "delivery", "open", "oferta"] as const).filter(activo).map((k) => {
               const on = f.includes(k), label = k === "open" ? L("Abierto ahora", "Open now") : k === "oferta" ? L("Con oferta", "With a deal") : k === "pickup" ? "Pickup" : "Delivery";
-              return <EnlaceCat key={k} href={tf(k)} aria-pressed={on} className="inline-flex flex-none items-center rounded-full border px-3.5 text-[13px] font-bold"
+              return <EnlaceCat key={k} href={tf(k)} aria-current={on ? "true" : undefined} className="inline-flex flex-none items-center rounded-full border px-3.5 text-[13px] font-bold"
                 style={{ height: 36, borderColor: on ? "var(--tl-ink)" : "var(--tl-line-strong)", background: on ? "var(--tl-ink)" : "var(--tl-white)", color: on ? "var(--tl-white)" : "var(--tl-ink)" }}>{label}</EnlaceCat>;
             })}
           </div>
