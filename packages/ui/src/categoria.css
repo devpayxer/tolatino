@@ -1,0 +1,18 @@
+/* Página de categoría (C-018 → C-021) · estilos de las piezas de core/ que no caben en línea: foco visible, fondos al pasar el ratón y la fila que se desliza
+   sin barra. Reglas del sistema: sin escala ni elevación al pasar el ratón (solo color de fondo o de borde, fundido .2 s; con «reducir movimiento», sin fundido). */
+.tl-cat-hs { display: flex; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.tl-cat-hs::-webkit-scrollbar { display: none; }
+.tl-cat-fila { transition: background-color .2s ease; }
+.tl-cat-fila:hover { background: var(--tl-paper-2); }
+.tl-cat-tarjeta { transition: border-color .2s ease; }
+.tl-cat-tarjeta:hover { border-color: var(--tl-line-strong); }
+.tl-cat-item { transition: background-color .2s ease; }
+.tl-cat-item:hover { background: var(--tl-paper-2); }
+.tl-cat-item[aria-current="true"]:hover { background: var(--tl-ds-eeebff); }
+.tl-cat-op:hover { background: var(--tl-paper-2); }
+:where(.tl-cat a, .tl-cat button, .tl-cat summary):focus-visible { outline: 2px solid var(--tl-action); outline-offset: 2px; border-radius: 10px; }
+.tl-cat a, .tl-cat button { color: inherit; text-decoration: none; font-family: inherit; }
+.tl-cat button { cursor: pointer; }
+.tl-cat summary { list-style: none; }
+.tl-cat summary::-webkit-details-marker { display: none; }
+@media (prefers-reduced-motion: reduce) { .tl-cat-fila, .tl-cat-tarjeta, .tl-cat-item { transition: none; } }

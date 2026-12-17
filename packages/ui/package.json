@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./tokens.css": "./src/tokens.css",
     "./esqueleto.css": "./src/esqueleto.css",
-    "./vitrina.css": "./src/vitrina.css"
+    "./vitrina.css": "./src/vitrina.css",
+    "./categoria.css": "./src/categoria.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
