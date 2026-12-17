@@ -12,7 +12,9 @@ Es donde el dueño maneja su página de To'Latino. Todo lo que cambia aquí se v
 - **Horario:** la semana con plantillas, de 30 en 30 minutos; con Pro, dos horarios en el mismo día.
 - **Fotos y portada:** portada (siempre la primera foto), logo aparte y la galería; tocar una foto para moverla,
   ponerla de portada o quitarla.
-- **Quiénes somos:** el texto del negocio (300 letras, en español y, si quiere, en inglés) y lo que hay en el local.
+- **Quiénes somos:** el texto del negocio (300 letras, en español y, si quiere, en inglés) y lo que hay en el local. Los negocios de **Belleza** marcan también **Para quién atiendes** (Hombres,
+  Mujeres, Niños, Novias y quince; uno o varios): eso alimenta el filtro «Para quién» de Belleza. Si no marcan ninguno,
+  el negocio no sale cuando alguien filtra por «Para quién» (el panel lo avisa); desmarcar todos los saca del filtro al guardar.
 - **Verificación y sello:** el teléfono, el correo y el sello Verificado. «Solicitar sello» lo manda a revisión del
   equipo (unas 48 h); si piden un dato, «Ya lo mandé» lo devuelve a revisión; se puede cancelar mientras espera.
 - **Avisos de To'Latino:** si el equipo oculta, suspende o cierra la página por unos días, corrige el nombre o
@@ -80,7 +82,9 @@ This is where the owner manages their To'Latino page. Everything that changes he
 - **Today** (only if the business sells or books): greeting, what is waiting for a reply, the day's agenda, what was sold, today's views and **Close for today**.
 - **Hours:** the week with templates, in 30-minute steps; with Pro, two schedules on the same day.
 - **Photos and cover:** cover (always the first photo), logo separate and the gallery; tap a photo to move it, make it the cover or remove it.
-- **About us:** the business's text (300 characters, in Spanish and, if they want, in English) and what there is at the place.
+- **About us:** the business's text (300 characters, in Spanish and, if they want, in English) and what there is at the place. **Beauty** businesses also mark **Who you serve** (Men, Women, Kids,
+  Brides and quinceañeras; one or several): it feeds the "For whom" filter in Beauty. If they mark none, the business
+  doesn't show when someone filters by "For whom" (the dashboard says so); unchecking all removes it from the filter on save.
 - **Verification and badge:** the phone, the email and the Verified badge. «Request badge» sends it to the team's review (about 48 h); if they ask for a detail,
   «I sent it» sends it back to review; it can be canceled while it waits.
 - **Notices from To'Latino:** if the team hides, suspends or closes the page for a few days, corrects the name or «About us», removes a photo or the badge, the

@@ -103,9 +103,46 @@ export function Muro({ es, yo, ciudad, ciudadId, abierta, filtros, inicial, hoy 
     setNuevas(r.pubs.filter((p) => !hay.has(p.id)));
   };
   const juntar = () => { if (reloj.current) clearTimeout(reloj.current); reloj.current = setTimeout(() => void traerNuevas(), 1500); };
-  useComunidadVivo({ ciudad: ciudadId ?? null, on: (x) => { if (x.k === "pub") juntar(); }, listo: () => { if (primera.current) { primera.current = false; return; } juntar(); } });
+  /* 17 dic · Votos y comentarios en vivo (como Facebook, Instagram y Nextdoor): el aviso trae las cifras de una publicación de la ciudad y la tarjeta,
+     si está en pantalla, cambia sus números en su lugar (el voto propio, miVoto, queda igual); nada se reordena ni salta. Las que no están, se ignoran. */
+  const cifras = (id: string, f: (p: Pub) => Pub) => { const g = (L: Pub[]) => (L.some((p) => p.id === id) ? L.map((p) => (p.id === id ? f(p) : p)) : L); setPubs(g); setNuevas(g); };
+  useComunidadVivo({ ciudad: ciudadId ?? null, on: (x) => {
+    if (x.k === "pub") juntar();
+    else if (x.k === "voto" && x.c === null) cifras(x.p, (p) => ({ ...p, up: x.u, dn: x.d, score: x.s }));
+    else if (x.k === "n") cifras(x.p, (p) => ({ ...p, comentarios: x.n }));
+  }, listo: () => { if (primera.current) { primera.current = false; return; } juntar(); } });
   useEffect(() => () => { if (reloj.current) clearTimeout(reloj.current); }, []);
-  const verNuevas = () => { setPubs((L) => [...nuevas, ...L.filter((p) => !nuevas.some((n) => n.id === p.id))]); setNuevas([]); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  /* 17 dic · «N publicaciones nuevas · Ver» flota centrada bajo la barra de arriba mientras la persona baja (como la píldora «New posts» de X y
+     Facebook). «Ver» sube al principio (suave; sin animación si pidió reducir movimiento) y las pone arriba. Si la persona vuelve sola hasta arriba
+     después de haber bajado, entran ahí mismo y la píldora se va (ya está arriba y las ve). */
+  const verNuevas = () => {
+    setPubs((L) => [...nuevas, ...L.filter((p) => !nuevas.some((n) => n.id === p.id))]); setNuevas([]);
+    const quieto = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: quieto ? "auto" : "smooth" });
+  };
+  const bajo = useRef(false), nuevasR = useRef(nuevas); nuevasR.current = nuevas;
+  // Justo debajo del encabezado de la app (su alto cambia: teléfono, escritorio, «letra más grande», el área segura del iPhone): se mide.
+  const [arriba, setArriba] = useState<number | null>(null);
+  useEffect(() => {
+    const h = document.querySelector<HTMLElement>("[data-encabezado-app]");
+    if (!h || typeof ResizeObserver === "undefined") return;
+    const medir = () => setArriba(Math.max(0, Math.round(h.getBoundingClientRect().bottom)) + 10);
+    medir(); const ro = new ResizeObserver(medir); ro.observe(h);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => {
+    const mira = () => {
+      const y = window.scrollY;
+      if (y > 300) bajo.current = true;
+      else if (y < 40 && bajo.current) {
+        bajo.current = false;
+        const N = nuevasR.current;
+        if (N.length) { setPubs((L) => [...N, ...L.filter((p) => !N.some((n) => n.id === p.id))]); setNuevas([]); }
+      }
+    };
+    window.addEventListener("scroll", mira, { passive: true });
+    return () => window.removeEventListener("scroll", mira);
+  }, []);
   const poner = (id: string, f: (p: Pub) => Pub | null) => setPubs((L) => L.flatMap((p) => { if (p.id !== id) return [p]; const n = f(p); return n ? [n] : []; }));
   // Lo borrado vuelve a su lugar con «Deshacer».
   const quitados = useRef(new Map<string, number>());
@@ -166,11 +203,11 @@ export function Muro({ es, yo, ciudad, ciudadId, abierta, filtros, inicial, hoy 
             {`${filtros.dist ? E2(`A ${filtros.dist} MI DE TI`, `WITHIN ${filtros.dist} MI`) : ciudad.toUpperCase()} · ${filtros.orden === "new" ? E2("RECIENTES", "NEWEST") : E2("MÁS VOTADOS", "TOP VOTED")}`}
           </div>
         )}
-        {nuevas.length > 0 && (
-          <div style={{ padding: "10px 20px", borderBottom: LINE, display: "flex", justifyContent: "center" }}>
-            <button type="button" data-screen-label="Comunidad · publicaciones nuevas" onClick={verNuevas} style={{ padding: "9px 16px", borderRadius: 99, border: 0, background: "rgba(75,55,245,.1)", color: "var(--tl-action)", font: "700 13px Manrope,sans-serif", cursor: "pointer" }}>
-              {E2(`${nuevas.length} ${nuevas.length === 1 ? "publicación nueva" : "publicaciones nuevas"} · Ver`, `${nuevas.length} new ${nuevas.length === 1 ? "post" : "posts"} · View`)}</button>
-          </div>)}
+        <div aria-live="polite" style={{ position: "fixed", left: 16, right: 16, top: arriba ?? "calc(133px + env(safe-area-inset-top, 0px))", zIndex: 30, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
+          {nuevas.length > 0 && (
+            <button type="button" data-screen-label="Comunidad · publicaciones nuevas" onClick={verNuevas} style={{ pointerEvents: "auto", minHeight: 44, padding: "0 18px", borderRadius: 99, border: 0, background: "var(--tl-action)", color: "var(--tl-white)", font: "700 13px Manrope,sans-serif", boxShadow: "0 12px 30px -12px rgba(11,14,18,.5)", cursor: "pointer" }}>
+              {E2(`${nuevas.length} ${nuevas.length === 1 ? "publicación nueva" : "publicaciones nuevas"} · Ver`, `${nuevas.length} new ${nuevas.length === 1 ? "post" : "posts"} · View`)}</button>)}
+        </div>
         {pubs.map((p, i) => (<Fragment key={p.id}>
           {/* 5e · Hoy en el barrio dentro del muro, después de la segunda publicación (prototipo feedV rows.splice(2, 0, hoy)). */}
           {i === 2 && hoyFila}

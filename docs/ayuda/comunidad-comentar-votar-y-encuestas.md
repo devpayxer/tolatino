@@ -34,14 +34,17 @@ buscadores. Versión: 16 dic 2026. Audiencia: vecino. Tema: comunidad._
   resultado y quien la publicó y quienes votaron reciben un aviso con el resultado (una sola vez).
 - **Tu comentario:** en su menú (**…**):
   - **Editar comentario:** el texto pasa a la caja con la franja «Editando · ✕»; al guardar sale «Cambios guardados.» y el comentario queda
-    con **Editado**. Pasa por las mismas reglas que al comentar: si no las cumple, sale el motivo y no se guarda. Se puede editar hasta 20 veces.
+    con **Editado**. Pasa por las mismas reglas que al comentar: si no las cumple, sale el motivo y no se guarda. Se puede editar hasta 20 veces y
+    solo en los primeros **30 minutos** después de comentarlo (de fábrica, el mismo plazo que las publicaciones; To'Latino lo ajusta en
+    Configuración). El menú dice hasta qué hora; pasado el plazo, «Editar comentario» queda apagado con «Ya no se puede editar».
   - **Ver ediciones:** **cualquier vecino que ve el comentario** puede abrir **Editado** (o esta opción del menú) y ver la versión actual arriba y
     las anteriores con su hora. Solo el texto: nada más de quien lo escribió.
   - **Borrar comentario:** si tenía respuestas, queda «Comentario eliminado» y las respuestas se siguen viendo.
 - **En vivo:** no hace falta recargar. En la publicación abierta, un comentario nuevo de otro vecino aparece solo si ordenas por **Más
   recientes**; si ordenas por **Más relevantes** sale un aviso discreto, «N comentarios nuevos · Ver» (nada cambia de lugar hasta que lo tocas).
-  Un comentario editado se actualiza, uno borrado se quita y los «Me gusta» y votos cambian al momento. En el muro sale «N publicaciones
-  nuevas · Ver» arriba y, al tocarlo, entran. Si se corta la conexión, al volver se trae una vez lo que faltaba.
+  Un comentario editado se actualiza, uno borrado se quita y los «Me gusta» y votos cambian al momento. En el muro, los votos y la cantidad de
+  comentarios de cada tarjeta cambian solos, sin mover nada de lugar; y cuando hay publicaciones nuevas flota arriba, aunque hayas bajado,
+  «N publicaciones nuevas · Ver»: al tocarlo subes al principio y entran (si vuelves arriba por tu cuenta, entran solas). Si se corta la conexión, al volver se trae una vez lo que faltaba.
 
 ## Avisos que llegan (en la campana, sin SMS)
 | Cuándo | A quién | Aviso |
@@ -58,6 +61,7 @@ Nunca te avisamos de lo tuyo, y nunca de alguien con quien hay un bloqueo (en cu
 | Caso | Qué pasa |
 |---|---|
 | Editas un comentario con un teléfono, correo o dato de alguien, o ya lo editaste 20 veces | No se guarda; sale el motivo (con 20 ediciones: «puedes borrarlo y comentar otra vez») y tu comentario queda como estaba. |
+| Quieres editar un comentario después del plazo (30 min de fábrica) | «Ya no se puede editar»: bórralo y comenta otra vez. «Ver ediciones» sigue igual. |
 | Escribes un teléfono, correo, número de seguro social, tarjeta o dirección exacta | No se publica; el motivo sale al momento (las mismas reglas que al publicar). |
 | Lo escondes: números de ancho completo (５７０…), de otro alfabeto (٥٧٠…), en círculo o de teclado (5️⃣), con espacios invisibles entre los números, con «·», «/», «_» o «—» en medio, o «＠» en vez de «@» | Lo mismo: se lee como lo leería una persona y no se publica. La base también lo rechaza. |
 | Abres por su enlace una publicación de **otra ciudad** (ni la de tu perfil ni la que estás viendo) | La lees entera, con sus comentarios y votos, y la puedes compartir. No sale la caja de comentar, ni «Responder», ni los votos para tocar; abajo dice «Solo comentas y votas en la Comunidad de tu ciudad. Esta publicación es de otra ciudad: la puedes leer y compartir.» Si la llamada llega igual, el servidor contesta lo mismo con el nombre de la ciudad y no guarda nada. |
@@ -81,6 +85,9 @@ Nunca te avisamos de lo tuyo, y nunca de alguien con quien hay un bloqueo (en cu
 **¿Qué orden tienen los comentarios?** «Más relevantes»: por los «Me gusta» y votos de los vecinos; o «Más recientes», si lo eliges. Nadie paga por salir arriba.
 
 **¿Los demás ven que edité mi comentario?** Sí: dice «Editado» y cualquiera que ve el comentario puede abrir «Ver ediciones».
+
+**¿Cuánto tiempo tengo para editar un comentario?** Los primeros 30 minutos después de comentarlo (de fábrica; es el mismo plazo que las
+publicaciones y To'Latino lo ajusta en Configuración). Después, puedes borrarlo y comentar otra vez.
 
 **¿Por qué mi voto no subió el número?** Si otra cuenta ya votó desde el mismo teléfono, el tuyo queda guardado pero no cuenta.
 
@@ -123,13 +130,17 @@ Nunca te avisamos de lo tuyo, y nunca de alguien con quien hay un bloqueo (en cu
   sees the result, and the person who posted it and those who voted get a notice with the result (only once).
 - **Your comment:** in its menu (**…**):
   - **Edit comment:** the text goes into the box with the strip "Editing · ✕"; when you save it says "Changes saved." and the comment keeps an
-    **Edited** mark. It goes through the same rules as commenting: if it does not meet them, the reason shows and it is not saved. You can edit up to 20 times.
+    **Edited** mark. It goes through the same rules as commenting: if it does not meet them, the reason shows and it is not saved. You can edit up to 20 times,
+    and only in the first **30 minutes** after commenting (default, the same window as posts; To'Latino adjusts it in Settings). The menu says until
+    what time; after that, "Edit comment" is turned off with "It can no longer be edited".
   - **View edits:** **any neighbor who can see the comment** can open **Edited** (or this menu option) and see the current version on top and the
     earlier ones with their time. Only the text: nothing else about who wrote it.
   - **Delete comment:** if it had replies, it stays as "Comment deleted" and the replies are still shown.
 - **Live:** no need to reload. On an open post, a new comment from another neighbor shows up by itself if you sort by **Newest**; if you sort by **Most
   relevant** a discreet notice shows, "N new comments · View" (nothing moves until you tap it). An edited comment updates, a deleted one goes away and
-  likes and votes change right away. On the wall, "N new posts · View" shows at the top and, when tapped, they come in. If the connection drops, when
+  likes and votes change right away. On the wall, each card's votes and comment count change by themselves, without moving anything; and when there
+  are new posts, "N new posts · View" floats at the top even if you scrolled down: tap it to go back to the top and they come in (if you scroll back up
+  yourself, they come in on their own). If the connection drops, when
   it returns it fetches what was missing once.
 
 ### Notices you get (in the bell, no SMS)
@@ -147,6 +158,7 @@ We never notify you about your own content, and never about someone you have a b
 | Case | What happens |
 |---|---|
 | You edit a comment with a phone number, email or someone's details, or you already edited it 20 times | It is not saved; the reason shows (at 20 edits: "you can delete it and comment again") and your comment stays as it was. |
+| You want to edit a comment after the window (30 min by default) | "It can no longer be edited": delete it and comment again. "View edits" stays the same. |
 | You write a phone number, email, Social Security number, card or exact address | It is not posted; the reason shows right away (the same rules as when posting). |
 | You hide it: full-width digits (５７０…), digits from another script (٥٧٠…), circled or keycap digits (5️⃣), invisible spaces between the digits, «·», «/», «_» or «—» in between, or «＠» instead of «@» | Same thing: it is read the way a person would read it and it is not posted. The database rejects it too. |
 | You open a post from **another city** by its link (neither your profile's city nor the one you are viewing) | You read all of it, with its comments and votes, and you can share it. The comment box, «Reply» and the vote buttons do not show; at the bottom it says "You only comment and vote in your own city's Community. This post is from another city: you can read and share it." If the request arrives anyway, the server answers the same, with the city's name, and saves nothing. |
@@ -170,6 +182,9 @@ We never notify you about your own content, and never about someone you have a b
 **What order do comments have?** "Most relevant": by neighbors' likes and votes; or "Newest", if you choose. Nobody pays to be at the top.
 
 **Can others see that I edited my comment?** Yes: it says "Edited" and anyone who can see the comment can open "View edits".
+
+**How long do I have to edit a comment?** The first 30 minutes after commenting (default; it is the same window as posts and To'Latino adjusts it
+in Settings). After that, you can delete it and comment again.
 
 **Why did my vote not raise the number?** If another account already voted from the same phone, yours is saved but does not count.
 

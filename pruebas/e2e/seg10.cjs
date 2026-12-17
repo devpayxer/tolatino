@@ -38,6 +38,9 @@ const postRuta = async (req, token, cuerpo) => { for (let i = 0; ; i++) { await 
   sql(`insert into delivery_drivers (business_id, user_id, display_name, phone, vehicle, status, online, online_at, accepted_at) values ('${BIZ}', ${U(JUAN)}, 'Juan Repartidor', '+1${JUAN}', 'moto', 'active', true, now(), now())`);
   if (sql(`select count(*) from user_addresses where user_id = ${U(MARI)} and removed_at is null and is_default`) === '0')
     sql(`insert into user_addresses (user_id, label, street, apt, zip, city_id, is_default, geo, geo_quality) select id, 'casa', '118 E Broad St', '', '18201', 'hzl', true, st_geogfromtext('POINT(-75.9746 40.9584)'), 'numero' from users where phone = '+1${MARI}'`);
+  // Precondición propia (CI 50083752591, anchos 3/8): dlv2f4, antes en la misma parte, deja la Casa de Marisol con «déjalo en la puerta» guardado; el
+  // pedido salía «en la puerta», donde solo vale la foto (sin el campo del código), y la prueba esperaba el código. Aquí se entrega en la mano.
+  sql(`update user_addresses set drop_pref = null where user_id = ${U(MARI)} and removed_at is null and drop_pref is not null`);
   const br = await chromium.launch(), errs = [];
   const pagina = async (k, w, o = {}) => {
     const cx = await br.newContext({ viewport: { width: w, height: w > 500 ? 900 : 844 }, deviceScaleFactor: w > 500 ? 1 : 2, locale: 'es-US', ...(o.geo ? { geolocation: o.geo, permissions: ['geolocation'] } : {}) });

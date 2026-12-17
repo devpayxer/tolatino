@@ -3,7 +3,7 @@
 const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'comunidadEnVivo';
-const M = 'packages/db/migrations/0476_comunidad_en_vivo.sql', L = 'apps/web/lib/comunidad-vivo.ts', RV = 'apps/web/app/api/comunidad/vivo/route.ts',
+const M = 'packages/db/migrations/0476_comunidad_en_vivo.sql', M2 = 'packages/db/migrations/0481_comunidad_vivo_muro.sql', L = 'apps/web/lib/comunidad-vivo.ts', RV = 'apps/web/app/api/comunidad/vivo/route.ts',
   C = 'apps/web/lib/comunidad-vivo-cliente.ts', H = 'apps/web/lib/comunidad-hilo.ts', A = 'apps/web/app/(app)/comunidad/acciones.ts';
 const casos = [
   // La ruta: sin sesión, sin la bienvenida, sin tope, la ciudad que pide el navegador, sin la regla del hilo, mandando el autor, sin filtrar bloqueos
@@ -16,7 +16,7 @@ const casos = [
   [G, RV, '  const acc = await accesoVivo(u.id, post);\n  if (!acc) return NO();', '  const acc = (await accesoVivo(u.id, null))!;'],
   [G, RV, '  if (x.k === "pub") return { k: x.k, p: x.p, t: x.t };', '  if (x.k === "pub") return { k: x.k, p: x.p, t: x.t, a: x.a };'],
   [G, RV, '(x.a && acc.ocultos.has(x.a)) || ', ''],
-  [G, RV, ' || (x.k !== "pub" && x.c && acc.ocultosCm.has(x.c))', ''],
+  [G, RV, '\n          || ((x.k === "cm" || x.k === "voto") && x.c && acc.ocultosCm.has(x.c))', ''],
   [G, RV, 'try { ctl.enqueue(enc.encode(`event: com\\ndata: ${JSON.stringify(publico(x))}\\n\\n`)); }', 'try { ctl.enqueue(enc.encode(`event: com\\ndata: ${JSON.stringify(x)}\\n\\n`)); }'],
   // La base: el texto o un dato de la persona en el aviso; un disparador quitado.
   [G, M, "'e', e, 'a', new.author_user_id)::text);", "'e', e, 'b', new.body, 'a', new.author_user_id)::text);"],
@@ -31,6 +31,27 @@ const casos = [
   // El cliente: espera fija; preguntar cada N segundos.
   [G, C, '        espera = Math.min(espera * 2, 30000);', '        espera = 5000;'],
   [G, C, '  cb.current = o.on; lc.current = o.listo;', '  cb.current = o.on; lc.current = o.listo;\n  useEffect(() => { const t = setInterval(() => lc.current?.(), 5000); return () => clearInterval(t); }, []);'],
+  // 17 dic · El muro en vivo (0481). Aviso sin ciudad o de otra ciudad que llega a un muro: la ruta sin «x.ci === ciudad»; el reparto al muro sin
+  // ciudad o con el voto de un comentario; la base sin la ciudad (o con la de una publicación oculta) o con ciudad en el voto de un comentario.
+  [G, RV, 'if (x.ci === ciudad && (x.k === "pub" ||', 'if ((x.k === "pub" ||'],
+  [G, RV, 'x.k === "n" || (x.k === "voto" && x.c === null))) mandar(x); }));', 'x.k === "n" || x.k === "voto" || x.k === "cm")) mandar(x); }));'],
+  [G, L, 'if (x.k === "voto" && x.ci && x.c === null) repartir(`c:${x.ci}`, x);', 'if (x.k === "voto") repartir(`c:${x.ci}`, x);'],
+  [G, L, 'if (x.k === "cm" && x.ci && x.n != null && x.e !== "e") repartir(`c:${x.ci}`, { k: "n", ci: x.ci, p: x.p, n: x.n, a: x.a, pa: x.pa });', 'if (x.k === "cm" && x.ci) repartir(`c:${x.ci}`, x);'],
+  [G, L, '    if (x.ci != null && !CIUDAD.test(String(x.ci))) return null;\n', ''],
+  [G, M2, "    'ci', ci, 'n', n,", "    'n', n,"],
+  [G, M2, "select case when p.status = 'visible' and p.publish_at <= now() then p.city_id end, p.comments_n,", 'select p.city_id, p.comments_n,'],
+  [G, M2, "json_build_object('k', 'voto', 'ci', null,", "json_build_object('k', 'voto', 'ci', new.city_id,"],
+  // De autor bloqueado o silenciado, o de una publicación que marcó «ya no lo ves»: no llega al muro.
+  [G, RV, '((x.k === "cm" || x.k === "n") && x.pa && acc.ocultos.has(x.pa)) || ', ''],
+  [G, RV, ' || acc.ocultosPub.has(x.p)', ''],
+  [G, L, "    db().query<{ id: string }>(`select h.target_id::text as id from com_hidden_for h where h.user_id = $1 and h.target_kind = 'post' limit ${TOPE_OCULTOS}`, [viewer]),", "    Promise.resolve({ rows: [] as { id: string }[] }),"],
+  // Nunca lleva texto: el comentario en el aviso de la base; el aviso «n» al navegador con más que la cifra (el comentario o quién).
+  [G, M2, "'r', new.parent_id, 'e', e, 'a', new.author_user_id,", "'r', new.parent_id, 'e', e, 'b', new.body, 'a', new.author_user_id,"],
+  [G, RV, 'if (x.k === "n") return { k: x.k, p: x.p, n: x.n };', 'if (x.k === "n") return { k: x.k, p: x.p, n: x.n, a: x.a };'],
+  [G, RV, 'if (x.k === "n") return { k: x.k, p: x.p, n: x.n };', 'if (x.k === "n") return { k: x.k, p: x.p, n: x.n, c: x.pa };'],
+  // Editar un comentario sin plazo: sin la comprobación del servidor, o con el plazo leído fuera de la consulta que bloquea.
+  [G, H, '    if (!x.a_tiempo) { const m = await valor("com_editar_min"); return no(', '    if (false) { const m = await valor("com_editar_min"); return no('],
+  [G, H, ', cm.created_at > now() - make_interval(mins => ${EDITAR}) as a_tiempo\n', ', true as a_tiempo\n'],
   // Editar: sin ser el autor; sin el filtro, la sanción o Confianza; sin guardar la versión anterior; «Ver ediciones» sin «ya no lo ves» ni bloqueos;
   // las acciones sin quien().
   [G, H, "where cm.id = $1::bigint and cm.author_user_id = $2 and cm.status = 'visible'", "where cm.id = $1::bigint and cm.status = 'visible'"],

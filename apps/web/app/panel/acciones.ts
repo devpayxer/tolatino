@@ -2,6 +2,7 @@
 import { hoyEn } from "@/lib/fecha-local";
 import { claveAmenidad } from "@/lib/amenidades";
 import { nivelValido } from "@/lib/precio-nivel";
+import { quienValido } from "@/lib/quien-belleza";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
 import { LIC_LEGAL, NO_HAGO } from "@/lib/no-hago";
 import type { PoolClient } from "pg";
@@ -253,9 +254,13 @@ export async function especialQuitar(id: string, eid: string): Promise<Res> {
 /* ── Quiénes somos ── 300 caracteres por idioma; lo que hay en tu negocio = claves del catálogo de su categoría. */
 /* C-018 · Con «Quiénes somos» van el nivel de precio ($ · $$ · $$$ o «Sin indicar»: null) y el año en que abrió. Los dos salen en la tarjeta y en los
    filtros de su categoría (precio; «10 años o más», derivado en la base, 0479). Solo lo que llega se cambia (undefined = no se toca); se valida aquí. */
-export async function aboutGuardar(id: string, x: { es: string; en: string; amen: string[]; precio?: number | null; fundado?: number | null }): Promise<Res> {
+export async function aboutGuardar(id: string, x: { es: string; en: string; amen: string[]; precio?: number | null; fundado?: number | null; quien?: string[] }): Promise<Res> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
+  // C-019 · «Para quién atiendes» (solo Belleza): lista cerrada h · m · n · q; vacío = «sin indicar». Se valida aquí, no en la pantalla.
+  const quien = x?.quien === undefined ? undefined : quienValido(x.quien);
+  if (x?.quien !== undefined && quien === undefined) return no("Elige solo Hombres, Mujeres, Niños o Novias y quince.", "Pick only Men, Women, Kids or Brides and quinceañeras.");
+  if (quien !== undefined && a.negocio.category_id !== "NEG-BELL") return no("«Para quién atiendes» es solo para Belleza.", "“Who you serve” is only for Beauty.");
   const precio = x?.precio === undefined ? undefined : nivelValido(x.precio);
   if (precio === undefined && x?.precio !== undefined) return no("Elige $, $$, $$$ o «Sin indicar».", "Pick $, $$, $$$ or “Not set”.");
   const anio = new Date().getFullYear();
@@ -268,14 +273,15 @@ export async function aboutGuardar(id: string, x: { es: string; en: string; amen
   const validas = (await db().query<{ key: string }>(
     `select key from amenities where key = any($2::text[]) and (categories = '{}' or $1 = any(categories))`, [a.negocio.category_id, pedidas])).rows.map((r) => r.key);
   const amen = pedidas.filter((k) => validas.includes(k));
-  const antes = (await db().query(`select about, amenities, price_level as precio, founded_year as fundado from businesses where id = $1`, [a.negocio.id])).rows[0];
+  const antes = (await db().query(`select about, amenities, price_level as precio, founded_year as fundado, category_attrs->'who' as quien from businesses where id = $1`, [a.negocio.id])).rows[0];
   const about = es || en ? { es, en } : null;
   // Si To'Latino lo había editado, gana lo último: lo del dueño (se quita la marca «EDITADO POR TO'LATINO»; la del precio, solo si lo cambia).
   await tx(async (c) => {
     await c.query(`update businesses set about = $2::jsonb, amenities = $3, admin_edits = admin_edits - 'about', updated_at = now() where id = $1`, [a.negocio.id, about ? JSON.stringify(about) : null, amen]);
     if (precio !== undefined && precio !== antes?.precio) await c.query(`update businesses set price_level = $2, admin_edits = admin_edits - 'price_level' where id = $1`, [a.negocio.id, precio]);
     if (fundado !== undefined) await c.query(`update businesses set founded_year = $2 where id = $1`, [a.negocio.id, fundado]);
-    await auditar(c, a, "panel.about", antes, { about, amenities: amen, ...(precio !== undefined ? { precio } : {}), ...(fundado !== undefined ? { fundado } : {}) });
+    if (quien !== undefined) await c.query(`update businesses set category_attrs = jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{who}', $2::jsonb, true)${JSON.stringify(quienValido(antes?.quien) ?? []) !== JSON.stringify(quien) ? " , admin_edits = admin_edits - 'quien'" : ""} where id = $1`, [a.negocio.id, JSON.stringify(quien)]);
+    await auditar(c, a, "panel.about", antes, { about, amenities: amen, ...(precio !== undefined ? { precio } : {}), ...(fundado !== undefined ? { fundado } : {}), ...(quien !== undefined ? { quien } : {}) });
   });
   return { ok: true };
 }

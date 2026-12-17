@@ -36,6 +36,10 @@ primero; dentro de cada grupo, el orden es el que eliges.
 - **Precio** ($, $$, $$$) es el **nivel de precio que elige el propio negocio** en su panel (Quiénes somos › Nivel de
   precio). El panel le sugiere uno según lo que vende, pero lo que se publica es lo que él elige. Un negocio que no lo
   indicó no sale cuando filtras por precio. Si To'Latino lo corrige, el dueño lo ve en su panel.
+- En Belleza, **Para quién** (Hombres, Mujeres, Niños, Novias y quince) sale de lo que **el propio negocio marca** en su
+  panel (Quiénes somos › Para quién atiendes); Hombres y Mujeres también salen como atajos en el teléfono. Un negocio
+  que no marcó ninguno no sale cuando filtras por «Para quién»: tiene que marcar a quién atiende. Los marcados se
+  ven en la ficha del negocio en el Super Admin; no se editan desde allí.
 - En Comida, **Por país** y **Tipo de comida** salen de las subcategorías del negocio; en Servicios del Hogar,
   **¿Emergencia en casa?** muestra solo a los que atienden 24/7.
 
@@ -47,6 +51,7 @@ primero; dentro de cada grupo, el orden es el que eliges.
 | Un filtro aparece en gris con 0 | Ningún negocio lo tiene ahora | Probar otro. |
 | Marcaste filtros | Desaparece **Patrocinados**: solo ves lo que pediste | Quitar los filtros para volver a verlo. |
 | Filtraste por precio y falta un negocio | Ese negocio no indicó su nivel de precio | Quitar el filtro de precio. |
+| Filtraste Belleza por «Para quién» y falta un negocio | Ese negocio no marcó a quién atiende | Quitar el filtro; el negocio lo marca en Quiénes somos › Para quién atiendes. |
 | Compartes la dirección de la página | Lleva los mismos filtros, orden y página | Nada. |
 
 ## Preguntas frecuentes
@@ -97,6 +102,10 @@ order is the one you pick.
 - **Price** ($, $$, $$$) is the **price level the business itself picks** in its dashboard (About us › Price level).
   The dashboard suggests one from what it sells, but what's published is what the business picks. A business that
   didn't set it doesn't show when you filter by price. If To'Latino corrects it, the owner sees it in the dashboard.
+- In Beauty, **For whom** (Men, Women, Kids, Brides and quinceañeras) comes from what **the business itself marks** in its
+  dashboard (About us › Who you serve); Men and Women also show as shortcuts on the phone. A business that marked none
+  doesn't show when you filter by "For whom": it has to mark who it serves. What they marked shows on the business's
+  card in the Super Admin; it is not edited from there.
 - In Food, **By country** and **Type of food** come from the business subcategories; in Home Services, **Emergency at
   home?** shows only those that handle 24/7.
 
@@ -108,6 +117,7 @@ order is the one you pick.
 | A filter shows gray with 0 | No business has it right now | Try another one. |
 | You checked filters | **Sponsored** goes away: you only see what you asked for | Remove the filters to see it again. |
 | You filtered by price and a business is missing | That business didn't set its price level | Remove the price filter. |
+| You filtered Beauty by "For whom" and a business is missing | That business didn't mark who it serves | Remove the filter; the business marks it in About us › Who you serve. |
 | You share the page address | It carries the same filters, sort and page | Nothing. |
 
 ### FAQ
@@ -121,4 +131,4 @@ on top. Free come after, with the same card.
 ### For El Compa
 If someone can't find a business in a category, ask which filters are checked and suggest **Clear all**. If a business
 says it doesn't show under a filter, it fixes that in its dashboard (services, hours, what it marked about its place or
-its price level): filters come from there.
+its price level, or in Beauty who it serves): filters come from there.

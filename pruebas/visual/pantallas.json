@@ -35,12 +35,16 @@
     {
       "id": "categoria-belleza",
       "ruta": "/c/belleza",
-      "cuenta": null
+      "cuenta": null,
+      "desde": "34 resultados",
+      "desde_porque": "17 dic · Como categoria-comida: las tarjetas cambian con la hora de Hazleton; desde la lista hacia abajo se tapa."
     },
     {
       "id": "categoria-hogar",
       "ruta": "/c/hogar",
-      "cuenta": null
+      "cuenta": null,
+      "desde": "37 resultados",
+      "desde_porque": "17 dic · Como categoria-comida: las tarjetas cambian con la hora de Hazleton; desde la lista hacia abajo se tapa."
     },
     {
       "id": "mi-cuenta",

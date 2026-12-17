@@ -37,6 +37,8 @@ type Destino = { root: string; to: string | null; nombre: string } | null;
 type Adjunto = { id: string; nombre: string; foto: string | null; meta: string } | null;
 const fondo = (u: string | null, w: number) => (u ? fotoFondo(u, w) : undefined);
 const primero = (n: string) => n.split(/\s+/)[0] ?? n;
+/* «hasta las 7:42 PM»: la hora del teléfono de quien mira (como el menú de una publicación). */
+const horaCorta = (iso: string, es: boolean) => new Date(iso).toLocaleTimeString(es ? "es-US" : "en-US", { hour: "numeric", minute: "2-digit" });
 const JUNTAR_MS = 1500; // los avisos de comentarios se juntan antes de pedir nada: muchos espectadores no piden en cada comentario
 
 export function Hilo({ es, yo, pub, h0, orden, ui, D, tr, alPub }: { es: boolean; yo: YoCom; pub: Pub; h0: H; orden: OrdenHilo; ui: ComUi; D: boolean; tr: Tr; alPub?: (f: (p: Pub) => Pub) => void }) {
@@ -232,8 +234,13 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr, alPub }: { es: boolean
         </div>) });
   };
   const menu = (c: Cm, raiz: boolean) => {
-    const rows: { t: string; s?: string; ic?: string; peligro?: boolean; sep?: boolean; on: () => void }[] = [];
-    if (c.mia && c.estado === "visible" && !h.cerrados) rows.push({ t: E2("Editar comentario", "Edit comment"), s: E2("Los vecinos verán «Editado» y podrán ver los cambios.", "Neighbors will see “Edited” and can view the changes."), ic: "edit", on: () => { ui.setHoja(null); editar(c); } });
+    const rows: { t: string; s?: string; ic?: string; peligro?: boolean; sep?: boolean; off?: boolean; on: () => void }[] = [];
+    // 17 dic · Editar tiene plazo (com_editar_min, el mismo de las publicaciones; el servidor manda): pasado, la fila queda apagada con el porqué.
+    const aTiempo = !!c.editarHasta && new Date(c.editarHasta).getTime() > Date.now();
+    if (c.mia && c.estado === "visible" && !h.cerrados) rows.push({ t: E2("Editar comentario", "Edit comment"), ic: "edit", off: !aTiempo,
+      s: aTiempo ? E2(`Puedes editarlo hasta las ${horaCorta(c.editarHasta!, true).replace(/\.$/, "")}. Los vecinos verán «Editado» y podrán ver los cambios.`, `You can edit it until ${horaCorta(c.editarHasta!, false)}. Neighbors will see “Edited” and can view the changes.`)
+        : E2("Ya no se puede editar: pasó el tiempo. Puedes borrarlo y comentar otra vez.", "It can no longer be edited: the time has passed. You can delete it and comment again."),
+      on: () => { if (!aTiempo) return; ui.setHoja(null); editar(c); } });
     if (c.editado && c.estado === "visible") rows.push({ t: E2("Ver ediciones", "View edits"), ic: "clock", on: () => void verEdiciones(c) });
     if (c.mia) rows.push({ t: E2("Borrar comentario", "Delete comment"), s: E2("Deja de verse en el hilo.", "It stops showing in the thread."), ic: "trash", peligro: true, sep: true, on: () => ui.setHoja({ title: E2("¿Borrar este comentario?", "Delete this comment?"), sub: E2("Si tiene respuestas, queda «Comentario eliminado».", "If it has replies, it shows as «Comment deleted»."), yes: E2("Borrar", "Delete"), peligro: true, onYes: () => void borrarCm(c) }) });
     if (raiz && h.puedeMarcar && h.resuelta && !c.mejor && !c.mia && c.estado === "visible") rows.push({ t: E2("Esta me sirvió más", "This one helped me more"), s: E2("Pasa a ser la respuesta que te sirvió.", "It becomes the answer that helped you."), ic: "check", on: () => { ui.setHoja(null); void sirvio(c); } });

@@ -184,13 +184,17 @@ export async function muro(viewer: string, ciudad: string, punto: Punto, f: Filt
   const fijadaArriba = f.tab === "todo" && !f.kind;
   if (fijadaArriba) w.push("not coalesce(p.pinned_until > now(), false)");
   const top = f.orden === "top";
+  /* 17 dic · Lo que acabo de publicar va primero para mí (como Facebook y Nextdoor): en «Más relevantes» una publicación nueva, sin votos, caía al
+     4.º lugar al volver al muro. Las mías de los últimos 15 minutos salen arriba en la primera página y no se repiten abajo (ni en las siguientes). */
+  const mias = top && f.tab === "todo";
+  if (mias) w.push("not (p.author_user_id = $1 and p.publish_at > now() - interval '15 minutes')");
   if (cursor && /^(-?\d+(\.\d+)?(e[+-]?\d+)?|\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)\|\d{1,18}$/.test(cursor)) {
     const [a, b] = cursor.split("|");
     v.push(a, b);
     w.push(top ? `(p.hot, p.id) < ($${v.length - 1}::float8, $${v.length}::bigint)` : `(p.publish_at, p.id) < ($${v.length - 1}::timestamptz, $${v.length}::bigint)`);
   }
   const orden = top ? "p.hot desc, p.id desc" : "p.publish_at desc, p.id desc";
-  const [L, F] = await Promise.all([
+  const [L, F, M] = await Promise.all([
     // 9b-3 · Primero las 21 publicaciones (solo com_posts y sus índices), después lo demás de esas 21: con todo junto, el plan armaba negocio,
     // barrio y fotos de CADA publicación del radio antes de ordenar (385 ms con 5 mil publicaciones a 5 millas en la carga). «= any(array(…))»: las 21
     // se calculan primero (con «in (…)» el plan hacía un hash de las 21 y recorría el millón de publicaciones con sus uniones: 840 ms).
@@ -206,9 +210,15 @@ export async function muro(viewer: string, ciudad: string, punto: Punto, f: Filt
              and not exists (select 1 from com_hidden_for h where h.user_id = $1 and h.target_kind = 'post' and h.target_id = p.id)
            order by p.publish_at desc, p.id desc limit 1`, [viewer, ciudad])
       : Promise.resolve({ rows: [] as Fila[] }),
+    mias && !cursor
+      ? db().query<Fila>(`select ${COLS(centro)} from com_posts p ${JOINS}
+           where p.author_user_id = $1 and p.city_id = $2 and p.status = 'visible' and ${sinBloqueos("p.author_user_id", "$1")} and p.publish_at <= now() and p.publish_at > now() - interval '15 minutes'
+             and not coalesce(p.pinned_until > now(), false)${f.kind ? " and p.kind = $3" : ""}
+           order by p.publish_at desc, p.id desc limit 3`, f.kind ? [viewer, ciudad, f.kind] : [viewer, ciudad])
+      : Promise.resolve({ rows: [] as Fila[] }),
   ]);
   const filas = L.rows.slice(0, POR_PAGINA), mas = L.rows.length > POR_PAGINA ? (top ? filas.at(-1)!.cur_top : filas.at(-1)!.cur_new) : null;
-  const pubs = await armar([...F.rows, ...filas], viewer);
+  const pubs = await armar([...M.rows, ...F.rows, ...filas], viewer); // lo mío recién publicado, antes que la fijada de la ciudad
   return { pubs, mas };
 }
 export type Muro = Awaited<ReturnType<typeof muro>>;

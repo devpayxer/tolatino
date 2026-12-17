@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { CTE, DESDE, condicionClave, condiciones, type Cond, type Filtro, type Regla } from "./categoria";
 import type { Punto } from "./punto";
+import { QUIEN_BELLEZA } from "./quien-belleza";
 
 /* C-019 → C-021 · EL MOTOR de la página de categoría (Prototipo TLBEL, TLHOG y TLCAT; Comida, C-018, comparte la carcasa visual: Armazon.tsx).
    Cada categoría es UNA configuración (CFGS): sus grupos de filtros —con su forma de sumar: «o» dentro del grupo, «y» entre grupos—, las filas de iconos
@@ -80,7 +81,7 @@ const BELLEZA: Cfg = {
       ["dom", "A domicilio", "At your home", () => ZONA],
       ["casa", "En su casa", "At their home", () => CASA],
     ];
-    const quien: [string, string, string][] = [["h", "Hombres", "Men"], ["m", "Mujeres", "Women"], ["n", "Niños", "Kids"], ["q", "Novias y quince", "Brides and quinceañeras"]];
+    const quien = QUIEN_BELLEZA; // C-019: la misma lista cerrada que marca el negocio en su panel (lib/quien-belleza.ts)
     return [
       { id: "lugar", param: "lugar", titulo: c.L("Tipo de lugar", "Type of place"), mult: "or", columna: true, opciones: lugares.map(([k, es, en, p]) => o(k, c.L(es, en), p, { icono: `bc-lugar-${k === "barb" ? "barb" : k}` })) },
       { id: "quien", param: "quien", titulo: c.L("Para quién", "For whom"), mult: "or", columna: true,

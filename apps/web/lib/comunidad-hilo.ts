@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { avisar, avisarMuchos } from "./avisos";
 import { db, tx } from "./db";
+import { cfgSql, valor } from "./config";
 import { revisarComentario } from "./comunidad-filtro";
 import { nombreConMarca, porcentajes, type Anf, type Pub } from "./comunidad-comun";
 import { ID, ISO, autores, corto, encuesta, esSuNegocio, no, quien, sinBloqueos, type Res } from "./comunidad";
@@ -30,7 +31,10 @@ export type Cm = {
   estado: "visible" | "hidden" | "deleted"; negocio: NegocioCm | null; mejor: boolean;
   respuestas: number; caras: { ini: string; foto: string | null }[]; replyTo: { id: string; nombre: string; anfitrion: Anf } | null;
   editado?: boolean; // 16 dic · «Editado · Ver ediciones» (como Facebook: el historial lo ve cualquiera que vea el comentario; ediciones())
+  editarHasta?: string | null; // 17 dic · hasta cuándo puede editarlo su autor (com_editar_min, como las publicaciones); null si no es suyo o ya pasó
 };
+/* 17 dic · Minutos para editar un comentario: el MISMO valor de Configuración que las publicaciones (com_editar_min), leído por la base. */
+const EDITAR = cfgSql("com_editar_min");
 export type Rec = { negocio: NegocioCm; votos: number; recomiendan: number; pct: number; comentario: string; quien: string; quienAnf: Anf; miVoto: number; mia: boolean };
 export type Hilo = {
   raices: Cm[]; mas: string | null; destacada: Cm | null; kicker: "mejor" | "top" | null; recs: Rec[]; recsTodos: Rec[];
@@ -40,6 +44,7 @@ export type Hilo = {
 /* Columnas de un comentario (una fila; negocio recomendado con su meta y foto en la misma consulta). */
 const CCOLS = `
   c.id::text as id, c.author_user_id::text as autor, c.body, c.lang, ${ISO("c.created_at")} as at, c.up_n as up, c.down_n as dn, c.score, c.status, c.edited_at is not null as editado,
+  case when c.created_at > now() - make_interval(mins => ${EDITAR}) then ${ISO(`c.created_at + make_interval(mins => ${EDITAR})`)} end as editar_hasta,
   c.parent_id::text as parent, c.reply_to_id::text as reply_to, c.score::text || '|' || c.id as cur_top, c.id::text as cur_new,
   b.id as biz_id, b.name as biz_name, coalesce(bs.verified, false) as biz_ver, bs.rating_avg::float8 as biz_rating, bs.review_count as biz_reviews, sc.name as biz_sub,
   coalesce(b.logo_url, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)) as biz_foto`;
@@ -47,7 +52,7 @@ const CJOINS = `left join businesses b on b.id = c.business_id left join busines
 type FilaCm = {
   id: string; autor: string; body: string; lang: Cm["lang"]; at: string; up: number; dn: number; score: number; status: Cm["estado"]; parent: string | null; reply_to: string | null;
   cur_top: string; cur_new: string; biz_id: string | null; biz_name: string | null; biz_ver: boolean; biz_rating: number | null; biz_reviews: number | null; biz_sub: Bi | null; biz_foto: string | null;
-  vivas?: number; caras?: string[] | null; editado?: boolean;
+  vivas?: number; caras?: string[] | null; editado?: boolean; editar_hasta?: string | null;
 };
 const metaNeg = (f: { biz_sub: Bi | null; biz_rating: number | null; biz_reviews: number | null }): Bi => {
   const m = (l: "es" | "en") => [f.biz_sub ? f.biz_sub[l].toUpperCase() : null, f.biz_rating && f.biz_reviews ? `★ ${f.biz_rating.toFixed(1)} (${f.biz_reviews})` : null].filter(Boolean).join(" · ");
@@ -78,6 +83,7 @@ async function armarCm(filas: FilaCm[], viewer: string, mejor: string | null): P
       respuestas: f.vivas ?? 0, caras: (f.caras ?? []).map((u) => { const x = A(u); return { ini: x.ini, foto: x.foto }; }),
       replyTo: f.reply_to && f.reply_to !== f.parent && RT.get(f.reply_to) ? { id: f.reply_to, nombre: A2(RT.get(f.reply_to)!).nombre, anfitrion: A2(RT.get(f.reply_to)!).anfitrion ?? null } : null,
       editado: vivo && !!f.editado,
+      editarHasta: vivo && f.autor === viewer ? f.editar_hasta ?? null : null,
     };
   });
 }
@@ -282,11 +288,13 @@ export async function editarComentario(userId: string, id: string, texto: string
   const body = String(texto ?? "").trim();
   const det = await detectarIdioma(body.replace(/^@\S+\s*/, "")); // 5h: antes de abrir la transacción (como comentar)
   return tx(async (c) => {
-    const x = (await c.query<{ body: string; business_id: string | null; city_id: string; cerrados: boolean }>(
-      `select cm.body, cm.business_id, p.city_id, p.comments_locked_at is not null as cerrados
+    const x = (await c.query<{ body: string; business_id: string | null; city_id: string; cerrados: boolean; a_tiempo: boolean }>(
+      `select cm.body, cm.business_id, p.city_id, p.comments_locked_at is not null as cerrados, cm.created_at > now() - make_interval(mins => ${EDITAR}) as a_tiempo
          from com_comments cm join com_posts p on p.id = cm.post_id
         where cm.id = $1::bigint and cm.author_user_id = $2 and cm.status = 'visible' and p.status = 'visible' for update of cm`, [id, userId])).rows[0];
     if (!x) return no("Ese comentario ya no está.", "That comment is gone.");
+    // 17 dic · Un plazo para editar (com_editar_min, el de las publicaciones): la base lo decide con la fila bloqueada.
+    if (!x.a_tiempo) { const m = await valor("com_editar_min"); return no(`Ya no se puede editar: pasaron ${m} minutos. Puedes borrarlo y comentar otra vez.`, `It can no longer be edited: ${m} minutes have passed. You can delete it and comment again.`); }
     if (x.cerrados) return no("Los comentarios de esta publicación están cerrados.", "Comments on this post are closed.");
     const f = revisarComentario({ body, business: x.business_id });
     if (f) return { ok: false as const, msg: f.msg, campo: f.campo };
