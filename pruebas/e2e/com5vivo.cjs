@@ -3,6 +3,10 @@
 // «Ver ediciones» con las dos versiones (la de ahora primero). En vivo: dos navegadores; A comenta, edita y B vota, y a B le llega cada aviso
 // sin recargar, solo con ids, qué pasó y cifras (nunca el texto ni el autor); una publicación nueva llega al muro de su ciudad; a C, que bloqueó
 // a A, no le llega lo de A; sin sesión o con otra ciudad, 404. Crea sus datos ([c5vivo]) y los deja como estaban (estados: nada se borra).
+// 17 dic · El muro en vivo (0481): A vota y comenta y B, en el muro, ve cambiar los números sin recargar y sin que se mueva el orden (el voto propio
+// de A queda marcado); al muro solo llegan «voto» de la publicación y «n» (k, p, n), de su ciudad y sin lo de quien C bloqueó. La píldora
+// «N publicaciones nuevas · Ver» flota a la vista aunque B haya bajado; «Ver» la sube con la nueva primero. Editar un comentario tiene plazo
+// (com_editar_min): pasado, el servidor lo rechaza y el menú lo muestra apagado. Con CAPTURAS=<carpeta>, deja las capturas de la píldora.
 const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium } = require('playwright'); const { execSync } = require('child_process'); const fs = require('fs');
 const B = ENT.B;
@@ -29,6 +33,8 @@ const estado = (p, qs) => p.evaluate(async (qs) => { const c = new AbortControll
 const TAG = '[c5vivo]';
 const A = '5705550299', BB = '5705550288', C = '5705550122';
 const CAMPOS = new Set(['k', 'p', 't', 'c', 'r', 'e', 'u', 'd', 's']);
+const CAP = process.env.CAPTURAS || '';
+const { norm } = require('../lib/sin-reloj.cjs'); // el orden de las tarjetas sin la hora ni las cifras que cambian
 
 (async () => {
   const RA = uid(A), RB = uid(BB), RC = uid(C), IDS = [RA, RB, RC];
@@ -91,7 +97,7 @@ const CAMPOS = new Set(['k', 'p', 't', 'c', 'r', 'e', 'u', 'd', 's']);
 
     // ── Lo que llegó: solo ids, qué pasó y cifras; nada de C sobre A ──
     const todo = await eventos(bp);
-    ok(todo.every((x) => Object.keys(x).every((k) => CAMPOS.has(k))) && !JSON.stringify(todo).includes(TAG) && !JSON.stringify(todo).includes(RA), 'ningún aviso lleva texto ni quién (lista cerrada de campos)');
+    ok(todo.every((x) => Object.keys(x).every((k) => CAMPOS.has(k) || (x.k === 'n' && k === 'n'))) && !JSON.stringify(todo).includes(TAG) && !JSON.stringify(todo).includes(RA), 'ningún aviso lleva texto ni quién (lista cerrada de campos)');
     ok(!(await eventos(cp)).some((x) => x.c === CM), 'a C, que bloqueó a A, no le llegó nada del comentario de A');
 
     // ── Desde la pantalla (16 dic): editar, «Ver ediciones», «Me gusta», «Respondiendo a», lo nuevo en vivo, el aviso del muro ──
@@ -140,6 +146,81 @@ const CAMPOS = new Set(['k', 'p', 't', 'c', 'r', 'e', 'u', 'd', 's']);
     await bw.getByRole('button', { name: /publicación nueva · Ver/ }).click();
     ok(await ve(bw, 'música en la plaza'), 'muro: al tocar «Ver» entra lo nuevo arriba');
     await bw.close();
+
+    // ── 17 dic · El canal del muro: votos de la publicación y la cifra de comentarios, de su ciudad, sin lo de quien C bloqueó ──
+    await escuchar(bp, 'ciudad=hzl'); await escuchar(cp, 'ciudad=hzl');
+    ok(await espera(() => bp.evaluate(() => window.__listo)) && await espera(() => cp.evaluate(() => window.__listo)), 'B y C escuchan el muro de su ciudad');
+    const P5 = sql(`insert into com_posts (city_id, author_kind, author_user_id, kind, body) values ('hzl', 'user', '${RB}', 'publicacion', 'Alguien tiene escalera para prestar ${TAG}') returning id`).split('\n')[0];
+    ok((await accion(ap, 'comVotar', [P5, 1]))?.ok === true, 'A vota la publicación de B');
+    ok(await llega(bp, (x) => x.k === 'voto' && x.p === P5 && x.c === null && x.u === 1 && x.s === 1), 'al muro de B le llega el voto de la publicación (voto · a favor 1)');
+    const r7 = await accion(ap, 'comComentar', [P5, { body: `Yo tengo una ${TAG}` }]);
+    ok(r7?.ok === true, 'A comenta la publicación de B');
+    ok(await llega(bp, (x) => x.k === 'n' && x.p === P5 && x.n === 1), 'al muro de B le llega la cifra de comentarios («n» · 1), no el comentario');
+    ok(await llega(cp, (x) => x.k === 'voto' && x.p === P5), 'a C también le llega el voto de la publicación de B (no hay bloqueo con B)');
+    ok((await accion(bp, 'comVotar', [P2, 1]))?.ok === true && await llega(bp, (x) => x.k === 'voto' && x.p === P2), 'B vota la pregunta de A y le llega al muro');
+    ok((await accion(bp, 'comVotarCm', [r7.id, 1]))?.ok === true, 'B da «Me gusta» al comentario de A');
+    const PO = sql(`insert into com_posts (city_id, author_kind, author_user_id, kind, body) values ('alw', 'user', '${RB}', 'publicacion', 'En otra ciudad ${TAG}') returning id`).split('\n')[0];
+    sql(`insert into com_comments (post_id, city_id, author_user_id, body) values (${PO}, 'alw', '${RA}', 'Comentario en otra ciudad ${TAG}')`);
+    await bp.waitForTimeout(2500);
+    const mb = await eventos(bp), mc = await eventos(cp);
+    ok(!mb.some((x) => x.p === PO) && !mc.some((x) => x.p === PO), 'lo de otra ciudad no llega a este muro');
+    ok(!mb.some((x) => x.k === 'voto' && x.c !== null) && !mb.some((x) => x.k === 'cm'), 'al muro nunca llega un comentario ni el voto de un comentario');
+    ok(!mc.some((x) => x.k === 'n' && x.p === P5) && !mc.some((x) => x.p === P2), 'a C (bloqueó a A) no le llega la cifra del comentario de A ni nada de la publicación de A');
+    ok(mb.filter((x) => x.k === 'n').every((x) => Object.keys(x).sort().join(',') === 'k,n,p') && [...mb, ...mc].every((x) => Object.keys(x).every((k) => CAMPOS.has(k) || (x.k === 'n' && k === 'n')))
+      && !JSON.stringify([...mb, ...mc]).includes(TAG) && !JSON.stringify([...mb, ...mc]).includes(RA), 'los avisos del muro llevan solo ids y cifras («n»: k, p y n), nunca el texto ni quién');
+
+    // ── 17 dic · Desde la pantalla: dos personas en el muro; A vota y comenta y B ve cambiar los números sin recargar y sin que se mueva nada ──
+    const P6 = sql(`insert into com_posts (city_id, author_kind, author_user_id, kind, body) values ('hzl', 'user', '${RB}', 'publicacion', 'Se busca quien arregle bicicletas ${TAG}') returning id`).split('\n')[0];
+    const bm = await bp.context().newPage(); bm.on('pageerror', (e) => err.push(e.message)); await bm.goto(B + '/comunidad?o=new');
+    const am = await ap.context().newPage(); am.on('pageerror', (e) => err.push(e.message)); await am.goto(B + '/comunidad?o=new');
+    const tarjeta = (p, t) => p.locator('[data-screen-label="Comunidad · publicación"]').filter({ hasText: t }).first();
+    const puntaje = (p, t) => tarjeta(p, t).getByRole('button', { name: 'Votar a favor' }).locator('xpath=following-sibling::span[1]');
+    const orden = async (p) => (await p.locator('[data-screen-label="Comunidad · publicación"]').evaluateAll((L) => L.map((x) => x.innerText || ''))).map((t) => norm(t).slice(0, 60)).join('|');
+    await tarjeta(bm, 'arregle bicicletas').waitFor(); await tarjeta(am, 'arregle bicicletas').waitFor(); await bm.waitForTimeout(2500);
+    const antes = await orden(bm);
+    ok((await puntaje(bm, 'arregle bicicletas').innerText()) === '0', 'B ve la publicación nueva con 0 votos');
+    await tarjeta(am, 'arregle bicicletas').getByRole('button', { name: 'Votar a favor' }).click();
+    ok(await espera(async () => (await puntaje(bm, 'arregle bicicletas').innerText()) === '1', 12000), 'en vivo: A vota y en el muro de B el puntaje pasa a 1 sin recargar');
+    await accion(cp, 'comVotar', [P6, 1]);
+    ok(await espera(async () => (await puntaje(am, 'arregle bicicletas').innerText()) === '2', 12000), 'en vivo: C también vota y A ve 2 sin recargar');
+    ok(/var\(--tl-action\)/.test(await puntaje(am, 'arregle bicicletas').getAttribute('style') ?? ''), 'el voto propio de A sigue marcado después del aviso (miVoto intacto)');
+    await accion(ap, 'comComentar', [P6, { body: `Mi primo arregla bicicletas ${TAG}` }]);
+    ok(await espera(async () => (await tarjeta(bm, 'arregle bicicletas').getByRole('button', { name: 'Comentarios' }).innerText()).trim() === '1', 12000), 'en vivo: A comenta y en el muro de B la cantidad de comentarios pasa a 1 sin recargar');
+    ok((await orden(bm)) === antes, 'nada se movió de lugar en el muro de B');
+
+    // ── 17 dic · La píldora «N publicaciones nuevas · Ver» flota a la vista aunque B haya bajado ──
+    await bm.evaluate(() => window.scrollTo(0, 1400)); await bm.waitForTimeout(600);
+    ok(await bm.evaluate(() => window.scrollY) > 600, 'B bajó por el muro');
+    sql(`insert into com_posts (city_id, author_kind, author_user_id, kind, body) values ('hzl', 'user', '${RA}', 'publicacion', 'Se perdió un perrito café cerca del parque ${TAG}')`);
+    const pild = bm.getByRole('button', { name: /publicación nueva · Ver/ });
+    ok(await espera(() => pild.isVisible(), 12000), 'llega la publicación nueva y sale la píldora');
+    const caja = await pild.boundingBox(), enc = await bm.locator('[data-encabezado-app]').boundingBox();
+    ok(!!caja && !!enc && caja.y >= enc.y + enc.height && caja.y + caja.height <= 844 - 68 && caja.height >= 44, `la píldora flota a la vista bajo el encabezado y sobre la barra de abajo aunque B bajó (y=${caja && Math.round(caja.y)}, alto ${caja && Math.round(caja.height)})`);
+    if (CAP) await bm.screenshot({ path: `${CAP}/telefono-pildora.png` });
+    await pild.click();
+    ok(await espera(() => bm.evaluate(() => window.scrollY < 5), 8000), '«Ver» sube al principio');
+    ok(await espera(async () => ((await bm.locator('[data-screen-label="Comunidad · publicación"]').first().innerText()) ?? '').includes('perrito café'), 8000), 'y la nueva queda primero');
+    ok(await pild.count() === 0, 'la píldora se va al tocar «Ver»');
+    if (CAP) {
+      const dk = await (await b.newContext({ viewport: { width: 1280, height: 900 } })).newPage(); await entrar(dk, BB); await dk.goto(B + '/comunidad?o=new'); await dk.waitForTimeout(2500);
+      await dk.evaluate(() => window.scrollTo(0, 1400)); await dk.waitForTimeout(500);
+      sql(`insert into com_posts (city_id, author_kind, author_user_id, kind, body) values ('hzl', 'user', '${RA}', 'publicacion', 'Venta de garaje el domingo ${TAG}')`);
+      ok(await espera(() => dk.getByRole('button', { name: /publicación nueva · Ver/ }).isVisible(), 12000), 'escritorio: la píldora flota a la vista a mitad del muro');
+      await dk.screenshot({ path: `${CAP}/escritorio-pildora.png` });
+      await dk.context().close();
+    }
+    await bm.close(); await am.close();
+
+    // ── 17 dic · Editar un comentario tiene plazo (com_editar_min): fuera del plazo el servidor rechaza y el menú lo muestra apagado ──
+    sql(`update com_comments set created_at = now() - interval '2 days' where id = ${CM}`);
+    const r6 = await accion(ap, 'comEditarCm', [CM, `Ya es tarde para esto ${TAG}`]);
+    ok(r6?.ok === false && /Ya no se puede editar/.test(r6.msg?.es ?? '') && !sql(`select body from com_comments where id = ${CM}`).includes('tarde para esto'), 'dos días después: el servidor rechaza editar («Ya no se puede editar») y nada cambia');
+    await ap.reload(); await fila(ap, 'mi tía').waitFor();
+    await fila(ap, 'mi tía').getByRole('button', { name: 'Opciones del comentario' }).first().click();
+    const filaEd = ap.locator('[role="button"]').filter({ hasText: 'Editar comentario' }).first();
+    ok(await espera(() => filaEd.isVisible()) && await filaEd.getAttribute('aria-disabled') === 'true' && await ve(ap, 'Ya no se puede editar'), 'el menú ya no deja editar: «Editar comentario» apagado con «Ya no se puede editar»');
+    await filaEd.dispatchEvent('click'); await ap.waitForTimeout(400); // apagado: Playwright no lo toca con click(); el toque igual llega
+    ok(!(await ap.locator('body').innerText()).includes('Editando'), 'tocarlo no abre la edición');
     ok(err.length === 0, 'sin errores en las páginas' + (err.length ? ': ' + err.join(' | ') : ''));
   } finally {
     sql(`update user_blocks set removed_at = now() where removed_at is null and user_id = '${RC}' and target_user_id = '${RA}'`);

@@ -76,7 +76,7 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
   return (
     // 9t · «Letra más grande» (Mi cuenta › Ajustes): toda la app un poco más grande (globals.css [data-letra]); el servidor lo decide por persona.
     <div className="min-h-dvh bg-white" data-letra={letra ? "grande" : undefined}>
-      <div className={`sticky top-0 z-40 ${pantallaCompleta ? "hidden" : ""}`}
+      <div data-encabezado-app className={`sticky top-0 z-40 ${pantallaCompleta ? "hidden" : ""}`}
         onClickCapture={(e) => { let el = e.target as HTMLElement | null; while (el && !(el.tagName === "SPAN" && el.style.padding === "7px 11px")) el = el.parentElement; clic.current = el ? el.getBoundingClientRect() : null;
           // 9t · El campo de búsqueda del encabezado (escritorio): el desplegable se pone encima, con su mismo borde izquierdo.
           let f = e.target as HTMLElement | null; while (f && f.style?.padding !== "12px 14px 12px 16px") f = f.parentElement; clicBuscar.current = f ? f.getBoundingClientRect() : null; }}>
