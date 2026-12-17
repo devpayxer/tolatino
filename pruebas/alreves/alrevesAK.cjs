@@ -7,9 +7,15 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'vitrinaEnLasListas';
-const W = 'apps/web/app/(app)/TarjetaNegocio.tsx', V = 'packages/ui/src/core/Vitrina.tsx', C = 'apps/web/lib/categoria.ts', CSS = 'packages/ui/src/vitrina.css', CAT = 'apps/web/app/(app)/c/[slug]/Categoria.tsx';
+const W = 'apps/web/app/(app)/TarjetaNegocio.tsx', V = 'packages/ui/src/core/Vitrina.tsx', C = 'apps/web/lib/categoria.ts', CSS = 'packages/ui/src/vitrina.css', AR = 'apps/web/app/(app)/c/[slug]/Armazon.tsx', SC = 'apps/web/app/(app)/c/[slug]/SemillasComida.tsx', CV = 'apps/web/app/(app)/c/[slug]/CategoriaVista.tsx';
 const casos = [
-  [CAT, '<TarjetaNegocio es={v.lang === "es"} b={b} origen="categoria"', '<TarjetaNegocio es={v.lang === "es"} una b={b} origen="categoria"', 'volvió la tarjeta «de una línea»'],
+  // CM (17 dic): la tarjeta A para todos, Pro primero en la consulta; ni la tarjeta vieja ni la «de una línea» vuelven.
+  [AR, '<TarjetaCategoria key={b.id}', '<TarjetaNegocio key={b.id}', 'la lista de la categoría pinta la tarjeta A (TarjetaCategoria) para todos'],
+  [AR, 'meta={b.meta} estado={b.estado}', 'meta={b.meta} oneLine estado={b.estado}', 'volvió la tarjeta «de una línea»'],
+  [C, 'from r order by pro desc, ${orden} limit', 'from r order by ${orden} limit', 'pone a los Pro primero en la consulta'],
+  [CV, 'pildoras: pildorasDe(b, tj), pro: b.pro };', 'pildoras: pildorasDe(b, tj), pro: false };', 'cada tarjeta dice si es Pro'],
+  [SC, '<FilaFree nombre={x.name}', '<BusinessCard nombre={x.name}', 'la tarjeta vieja (BusinessCard) volvió a una pantalla'],
+  [SC, '<div className="tl-fila-rejilla">', '<div className="grid gap-2">', 'usan las rejillas del sistema'],
   [W, '<FilaFree nombre={b.name}', '<BusinessCard nombre={b.name}', 'la tarjeta vieja (BusinessCard) volvió a una pantalla'],
   ['apps/web/app/acceso/Landing.tsx', '<FilaFree nombre=', '<BusinessCard plan="free" nombre=', 'la tarjeta vieja (BusinessCard) volvió a una pantalla'],
   [W, 'onOferta={h ? () => setHoy(true) : undefined}', 'onOferta={undefined}', 'la caja HOY de la tarjeta abre «Hoy en el barrio»'],

@@ -81,7 +81,7 @@ const SITIO = (fn, regla, args) => `${fn}: lo suyo se rechaza con la forma exact
 const DEBEN = [['reponerSop', 'esSuNegocio'], ['verNinoCaso', 'esSuNegocio'], ['decidirRec', 'esSuNegocio', 'c, s\\.id, bid'], ['comentarioOcultar', 'esSuPersona'], ['terminarPorAdminEvento', 'esSuNegocio'],
   ['resolverIncidencia', 'esSuPersona'], ['resolverIncidencia', 'esSuNegocio'], ['hacer', 'esSuPersona', 'c, s\\.id, p\\.autor'], ['hacer', 'esSuNegocio', 'c, s\\.id, p\\.negocio'], ['loteOcultarUno', 'esSuPersona'],
   ['loteOcultarUno', 'esSuNegocio'], ['cmComOcultar', 'esSuPersona'], ['cmComOcultar', 'esSuNegocio'], ['pausarEn', 'esSuNegocio'], ['levantarPausa', 'esSuNegocio'], ['apagarEnHilo', 'esSuNegocio'],
-  ['agregarNumero', 'esSuNegocio'], ['retirarNumero', 'esSuNegocio'], ['notaAlerta', 'esSuNegocio'], ['decidirApel', 'esSuNegocio'], ['catPortada', 'esSuNegocio'], ['catMosaico', 'esSuNegocio'],
+  ['agregarNumero', 'esSuNegocio'], ['retirarNumero', 'esSuNegocio'], ['notaAlerta', 'esSuNegocio'], ['decidirApel', 'esSuNegocio'],
   ['notaDiferencia', 'esSuNegocio', 'db\\(\\), s\\.id, d\\.negocio'], ['terminarPorAdminEvento', 'esSuNegocio', 'c, staffId, s\\.negocio, s\\.negocio_pat'],
   ['decidirSop', 'esSuNegocio', 'c, s\\.id, \\.\\.\\.k\\.negocios'], ['reponerSop', 'esSuNegocio', 'c, s\\.id, \\.\\.\\.k\\.negocios'], ['devolverOtraVez', 'esSuNegocio', 'db\\(\\), s\\.id, a\\.negocio, a\\.negocio_pago'],
   // (30 nov · «Fusión 0260: lo que queda», (2)) Soporte sin dinero.
@@ -99,9 +99,10 @@ const mover = (regla, args, escribe) => (cuerpo) => {
 };
 // Cada forma de PANTALLAS: el texto que casa con ella en el archivo tal cual (con comentarios) se quita; el guardián debe decir esa pantalla y esa forma.
 const pantallas = PANTALLAS.flatMap(([f, fn, res, que]) => res.map((re) => [f, fn, new RegExp(re.source, re.flags.replace('g', '')), '', `${que} (falta ${String(re).slice(1, 90)}`, `${que.slice(0, 70)}… sin ${String(re).slice(1, 50)}`]));
-caso(PANTALLAS.length >= 28 && pantallas.length >= 95, `PANTALLAS tiene ${PANTALLAS.length} filas y ${pantallas.length} formas (al menos 28 y 95: no se achica)`);
+// 17 dic · La fila del Catálogo (portada y mosaicos, 2 filas y 7 formas) se fue con la pantalla (decisión del fundador): el piso baja exactamente eso.
+caso(PANTALLAS.length >= 26 && pantallas.length >= 88, `PANTALLAS tiene ${PANTALLAS.length} filas y ${pantallas.length} formas (al menos 26 y 88: no se achica)`);
 // (30 nov · «Fusión 0260: lo que queda», (2)) Y la de ligar (su persona: la clienta de lo que se liga) después de escribir (tras el mensaje «ligado»).
-const movidas = [['pausarEn', 'insert into compa_pauses'], ['notaAlerta', 'insert into money_alert_notes'], ['decidirApel', 'decidirApelacion('], ['catPortada', "update media set owner_kind = 'category'"],
+const movidas = [['pausarEn', 'insert into compa_pauses'], ['notaAlerta', 'insert into money_alert_notes'], ['decidirApel', 'decidirApelacion('],
   ['ligar', 'insert into support_messages']].map(([fn, w]) => {
   const [f, , regla, args] = SITIOS.find(([, x]) => x === fn);
   return [f, fn, forma(regla, args), mover(regla, args, new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))), SITIO(fn, regla, args), `${fn}: la regla movida después de escribir (${w})`];
@@ -159,7 +160,6 @@ const casos = [
   // (Revisión de Fable de 33cd4d9, P2 y P3) La diferencia sin su negocio; el patrocinio de un evento sin el negocio que lo pagó.
   [CO, 'notaDiferencia', 'business_id as negocio from recon_diffs d', 'null::text as negocio from recon_diffs d', DE('notaDiferencia'), 'la diferencia sin su negocio (P2)'],
   [PE, 'terminarPorAdminEvento', ', business_id as negocio_pat from event_sponsorships', ' from event_sponsorships', DE('terminarPorAdminEvento'), 'el patrocinio de un evento sin el negocio que lo pagó (P3)'],
-  [ACG, 'catPortada', 'x.owner_id = any(sus_negocios($2::uuid))', 'x.owner_id = $2', DE('catPortada'), 'la portada sin sus negocios (M12b)'],
   // ── Colas: lo que no conoce, «Tomar siguiente», «Asignar a…», «Soltar» ──
   [ACO, 'abrir', /\n[ \t]*if \(k\.desconocido\) return DESCONOCIDO\(E2\);/, '\n  if (false) return DESCONOCIDO(E2);', 'abrir() y repartir: un caso que caso_partes no conoce', 'abrir() deja decidir lo que no conoce (M5)'],
   [ACO, 'repartir', '      if (k.desconocido) return "desconocido";\n', '', 'abrir() y repartir: un caso que caso_partes no conoce', 'repartir asigna lo que no conoce (M5)'],
@@ -188,9 +188,7 @@ const casos = [
   // (Fusión 0260: lo que queda, (1)) susNegocios sin atajos; catFotoSuya, en la lista; la pantalla de Catálogo pregunta en las dos subidas; casos de la vida real.
   [SP, 'susNegocios', 'select sus_negocios($1::uuid) as n', 'select array(select b.id from businesses b where b.owner_user_id = $1::uuid) as n', 'susNegocios lee sus_negocios', 'susNegocios con su propia consulta (solo la dueña)'],
   [SP, 'susNegocios', '  if (!a) return new Set();\n', '  if (!a) return new Set();\n  if (staffId.length > 40) return new Set();\n', 'susNegocios lee sus_negocios', 'susNegocios con un atajo antes de la base'],
-  [ACG, null, 'export async function catFotoSuya(', 'export async function catFotoDeNegocio(', 'catFotoDeNegocio: acción nueva del Super Admin sin clasificar', 'catFotoSuya con otro nombre: sin clasificar'],
-  [A + 'Catalogo.tsx', null, '    const r = await subirFoto(f);\n    const suya = r.ok && r.id ? await catFotoSuya(r.id).catch(() => false) : false;\n    setSube(false);', '    const r = await subirFoto(f);\n    const suya = false;\n    setSube(false);',
-    'Catálogo: la portada y el mosaico preguntan con catFotoSuya', 'la portada no pregunta si la foto es de su negocio'],
+  [ACG, null, 'export async function catEjemplo(', 'export async function catEjemploDeNegocio(', 'catEjemploDeNegocio: acción nueva del Super Admin sin clasificar', 'catFotoSuya con otro nombre: sin clasificar'],
   [A + 'Liquidaciones.tsx', null, '...(puede.decidir && !x.suyo && x.st === "held"', '...(puede.decidir && x.st === "held"', 'Liquidaciones: la de su negocio sin «Retener» ni «Soltar»', 'Liquidaciones ofrece «Soltar» en su negocio'],
   [A + 'Crecimiento.tsx', null, 'acts: d.puede.editar && vivo && !x.suyo ? [{ l: E2("Terminar"', 'acts: d.puede.editar && vivo ? [{ l: E2("Terminar"', 'Crecimiento: lo de su negocio sin', 'Patrocinios ofrece «Terminar» en su negocio'],
   [A + 'Gamificacion.tsx', null, 'ed = edita && !x.suyo;', 'ed = edita;', 'Cupones: el de su negocio sin aprobar', 'Cupones ofrece aprobar el de su negocio'],
@@ -281,7 +279,6 @@ const casos = [
   [E, null, '«Reabrir» suelta la alerta de su negocio que tenía a su nombre', '«Reabrir» sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin soltar lo suyo (P1)'],
   [E, null, 'Conciliación: no toma, resuelve ni reabre la diferencia de su negocio', 'Conciliación sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin la conciliación (P2)'],
   [E, null, 'Patrocinios: no termina el de un evento que pagó su negocio', 'Patrocinios sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin el patrocinio que pagó (P3)'],
-  [E, null, 'Catálogo: la foto de su negocio sin «Poner de portada»', 'Catálogo sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin la pantalla de Catálogo'],
   // Controles: un comentario que cuenta el defecto no es el defecto; la regla repetida en un comentario después de escribir no es la regla movida.
   [AN, null, 'async function hacer(', '// antes: if (false && await esSuNegocio(c, e.s.id, b.id)) return x;\nasync function hacer(', null, 'control: un comentario con el defecto no es el defecto'],
   [CI, 'pausarEn', 'insert into compa_pauses', 'insert into compa_pauses /* if (await esSuNegocio(c, s.id, neg)) return */', null, 'control: la regla en un comentario dentro de lo que escribe no cuenta'],

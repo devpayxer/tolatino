@@ -10477,9 +10477,9 @@ const guardianes = {
      de la pantalla; solo lib/patrocinio.ts escribe los patrocinios, su libro y sus cifras (derivadas); comprar pide «Cobros» en el panel y no se
      compra dentro de las apps de las tiendas; el título «Patrocinados» es el único aviso (sin etiqueta por tarjeta). Al revés (alrevesC002). */
   patrocinioDelServidor() {
-    const G = "patrocinioDelServidor", L = "apps/web/lib/patrocinio.ts", A = "apps/web/app/panel/acciones-patrocinio.ts", PG = "apps/web/app/(app)/c/[slug]/page.tsx",
+    const G = "patrocinioDelServidor", L = "apps/web/lib/patrocinio.ts", A = "apps/web/app/panel/acciones-patrocinio.ts", CO = "apps/web/app/(app)/c/[slug]/Comida.tsx", CV = "apps/web/app/(app)/c/[slug]/CategoriaVista.tsx",
       T = "apps/web/app/(app)/c/[slug]/Patrocinados.tsx", M = "packages/db/migrations/0173_patrocinios.sql";
-    for (const f of [L, A, PG, T, M]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de Patrocinados (C-002)");
+    for (const f of [L, A, CO, CV, T, M]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de Patrocinados (C-002)");
     const l = sinComent(L), vit = cuerpoFn(l, "vitrinaCategoria");
     if (!/from sponsorships where city_id = \$1 and category_id = \$2 and status = 'activo' and starts_at <= now\(\) and ends_at > now\(\)/.test(vit)) falla(G, L, 0, "la vitrina: solo patrocinios activos de esta ciudad y esta categoría, vivos ahora (status 'activo', starts_at <= now() < ends_at)");
     if (!/b\.category_id = \$2/.test(vit) || !/\$\{DESDE\}/.test(vit)) falla(G, L, 0, "la vitrina: el negocio sigue siendo de esta categoría y está publicado en la ciudad (DESDE)");
@@ -10503,9 +10503,15 @@ const guardianes = {
       if (!/^apps\/web\/(app|lib)\/.*\.tsx?$/.test(f) || f === L) continue;
       readFileSync(f, "utf8").split("\n").forEach((x, i) => { if (/\b(insert into|update|delete from)\s+sponsorship(s|_payments|_stats|_entries|_views)\b/i.test(x)) falla(G, f, i + 1, "escribe patrocinios, su libro o sus cifras por su cuenta: solo lib/patrocinio.ts"); });
     }
-    // La página de categoría saca Patrocinados de la vitrina del servidor, y la tarjeta no lleva una etiqueta propia.
-    const pg = sinComent(PG);
-    if (!/vitrinaCategoria\(loc, c\.id, sub \? reglas\.get\(sub\)! : null, elegidos\)/.test(pg)) falla(G, PG, 0, "Patrocinados sale de vitrinaCategoria con el país, el antojo y los filtros elegidos");
+    // La página de categoría saca Patrocinados de la vitrina del servidor, y la tarjeta no lleva una etiqueta propia. C-018 → C-021 (Comida.tsx y CategoriaVista.tsx,
+    // las 17 categorías): Patrocinados se esconde al filtrar; sin nada elegido sale SOLO de vitrinaCategoria (nunca de otra lista) y cada tarjeta lleva su sid.
+    for (const [f, fil] of [[CO, /const filtrando = !!sub \|\| f\.length > 0 \|\| pais\.length > 0 \|\| tipo\.length > 0;/], [CV, /const filtrando = !!sub \|\| E\.dist != null \|\| E\.precio\.length > 0 \|\| Object\.values\(E\.sel\)\.some\(\(v\) => v\.length > 0\);/]]) {
+      const t = sinComent(f);
+      if (!/filtrando \? Promise\.resolve\(\[\]\) : vitrinaCategoria\(loc, cat, null, \[\]\)/.test(t) || (t.match(/vitrinaCategoria\(/g) ?? []).length !== 1) falla(G, f, 0, "Patrocinados sale solo de vitrinaCategoria y se esconde al filtrar (con un filtro, un antojo, un país o un tipo elegidos no hay vitrina)");
+      if (!fil.test(t)) falla(G, f, 0, "«filtrando» cuenta todo lo que se puede elegir (subcategoría, filtros, distancia, precio, país, tipo): sin uno, la vitrina sale sin respetarlo");
+      if (!/const patrocinados = spon0\.map\(\(x, i\) => \(\{ sid: vit\[i\]!\.sid,/.test(t) || !/<Patrocinados items=\{patrocinados\}/.test(t)) falla(G, f, 0, "las tarjetas de Patrocinados son las de la vitrina (vit), cada una con su sid");
+    }
+    for (const f of codigo) if (/^apps\/web\/app\/.*\.tsx$/.test(f) && f !== CO && f !== CV && f !== T && /<Patrocinados\b/.test(sinComent(f))) falla(G, f, 0, "Patrocinados de la categoría solo lo pintan Comida.tsx y CategoriaVista.tsx (con la vitrina del servidor)");
     const tj = sinComent(T);
     if (/["'>](PATROCINADO|Patrocinado|Anuncio|ANUNCIO|Sponsored ad|AD)["'<]/.test(tj) || /pagan? por salir/i.test(tj)) falla(G, T, 0, "el título «Patrocinados» es el único aviso: sin etiqueta en cada tarjeta ni texto que explique");
     // La base: nunca más que los puestos a la vez (con candado), lo pagado no cambia y las cifras son derivadas.
@@ -19487,7 +19493,6 @@ const guardianes = {
       [CN, "retirarNumero", N, String.raw`c, s\.id, n\.negocio`, /update compa_channel_numbers/],
       [DA, "notaAlerta", N, String.raw`db\(\), s\.id, a\.negocio, a\.negocio_dinero`, /antesDeAMano\(|update \$\{t\}|insert into money_alert_notes/],
       [ACF, "decidirApel", N, String.raw`c, s\.id, \.\.\.k\.negocios`, /decidirApelacion\(/],
-      [ACG, "catPortada", N, String.raw`c, s\.id, \.\.\.suya`, /update media set owner_kind = 'category'/], [ACG, "catMosaico", N, String.raw`c, s\.id, \.\.\.suya`, /update media set owner_kind = 'category'/],
       [SE, "resolverYDevolver", N, String.raw`c, s\.id, k\.business_id, negOp`, /insert into support_refunds/],
       // (30 nov · «Fusión 0260: lo que queda», (2)) Soporte sin dinero: abrirAjeno (de quién es el caso) y ligar (lo que se liga: su clienta y su negocio).
       [SE, "abrirAjeno", P, String.raw`c, s\.id, \.\.\.k\.cuentas`, /\n  return k;\n/], [SE, "abrirAjeno", N, String.raw`c, s\.id, \.\.\.k\.negocios`, /\n  return k;\n/],
@@ -19593,7 +19598,6 @@ const guardianes = {
       [DA, "devueltaPorFuera", /a\.business_id as negocio, p\.business_id as negocio_pago,/, "el negocio de la alerta y el del pago, los dos"],
       [DA, "notaAlerta", /a\.business_id as negocio, \$\{NEGOCIO_DEL_DINERO\} as negocio_dinero\s+from money_alerts a where a\.id = \$2::bigint/, "el negocio de la alerta y el del dinero detrás"],
       [CI, "levantarPausa", /p\.business_id as negocio/, "el negocio de la pausa"], [CN, "retirarNumero", /business_id as negocio from compa_channel_numbers/, "el negocio del número"],
-      [ACG, "catPortada", /x\.owner_id = any\(sus_negocios\(\$2::uuid\)\)\s+and x\.sha256 = \(select y\.sha256 from media y where y\.id = \$1::uuid\)/, "sus negocios con la misma foto (sha256)"],
       [ACF, "decidirRepCom", /t\.author_user_id::text as autor, t\.business_id as negocio/, "el autor y el negocio que recomienda"], [ACM, "hacer", /author_user_id::text as autor, business_id as negocio/, "el autor y el negocio que recomienda"],
       [ATX, "devolverTx", /o\.business_id as negocio from operations o/, "el negocio del pedido"], [RV, "decidirRevision", /a\.business_id as negocio from money_alerts a/, "el negocio de la alerta"],
       [DS, "retirarDestacado", /coalesce\(business_id, \(select e\.business_id from events e where e\.id = featured\.event_id\)\) as negocio/, "el negocio del destacado o el de su evento"],
@@ -19669,7 +19673,7 @@ const guardianes = {
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo"].map((x) => [x, ["hacer"]])),
       [PL]: Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])),
       [AD]: { pagosPausar: [] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
-      [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], devolverOtraVezTx: ["devolverOtraVez"], devueltaPorFueraTx: ["devueltaPorFuera"] }, [ACG]: { catPortada: [], catMosaico: [] },
+      [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], devolverOtraVezTx: ["devolverOtraVez"], devueltaPorFueraTx: ["devueltaPorFuera"] },
       [A + "acciones-alcohol.ts"]: { licAlcProponer: [], licAlcConfirmar: [], licAlcRechazar: [], licAlcRevocar: [], alcNegocioPausa: ["hacer"], alcArticuloPausa: ["hacer"],
         alcCuenta: ["cuentaSinAlcohol"], alcCasoCerrar: ["cuentaSinAlcohol"], alcPropuestaCancelar: [], alcCatalogoConfirmar: [] },
       [AGM]: Object.fromEntries(["gamCuponAprobar", "gamCuponRechazar", "gamCuponCosto", "gamCuponPausar", "gamCuponActivar"].map((x) => [x, []])),
@@ -19722,8 +19726,8 @@ const guardianes = {
       [A + "acciones-apps.ts", ["appBuild", "appPausa", "llaveRetirar", "llaveProbar", "llaveComprobar", "pushCanal", "pushConfig", "pushProbar", "fichasSubir", "revisionCuenta", "revisionInterruptor", "pasoMarcar"], "las apps y sus llaves"],
       [A + "acciones-beta.ts", ["testerInvitar", "testerQuitar", "testerEnPlay", "testerEnlace", "errorEstado", "buildPedir"], "la beta de las apps"],
       [A + "acciones-canales.ts", ["waMandar", "waSimular"], "plantillas de WhatsApp"],
-      [A + "acciones-catalogo.ts", ["subAgregar", "subEstado", "subNombre", "subMover", "subFusionar", "subSeparar", "catCiudad", "modCiudad", "catHorario", "catEjemplo", "catPortadaFabrica",
-        "catMosaicoOriginal", "limiteCambiar", "sinAgregar", "sinActivo", "filtroActivo", "filtrosTodos", "seguroVisible", "fraseAgregar", "fraseActiva", "topeCargoDealer", "catFotoSuya"], "el catálogo de categorías, filtros y frases: de todos los negocios, no de uno (volver a la foto de fábrica no pone la de nadie); catFotoSuya solo lee si la foto es de un negocio suyo (la misma consulta de catPortada) y no escribe nada"],
+      [A + "acciones-catalogo.ts", ["subAgregar", "subEstado", "subNombre", "subMover", "subFusionar", "subSeparar", "catCiudad", "modCiudad", "catHorario", "catEjemplo",
+        "limiteCambiar", "sinAgregar", "sinActivo", "filtroActivo", "filtrosTodos", "seguroVisible", "fraseAgregar", "fraseActiva", "topeCargoDealer"], "el catálogo de categorías, filtros y frases: de todos los negocios, no de uno (volver a la foto de fábrica no pone la de nadie); catFotoSuya solo lee si la foto es de un negocio suyo (la misma consulta de catPortada) y no escribe nada"],
       [A + "dos-pasos/acciones.ts", ["accionEmpezarAlta", "accionConfirmarAlta", "accionCodigo", "accionRecuperacion", "accionSalirParaLlave"], "el segundo factor de quien entra al Super Admin: lo suyo, no un negocio ni un caso"],
       [A + "seguridad/acciones.ts", ["accionCodigosNuevos", "accionEmpezarCambio", "accionConfirmarCambio"], "el segundo factor de quien entra al Super Admin: lo suyo, no un negocio ni un caso"],
       [A + "acciones-ciudades.ts", ["ciudadPaso", "ciudadCancelarAsistente", "ciudadBeta", "ciudadInvitar", "ciudadQuitarInvitacion", "ciudadPedirCierre", "ciudadDecidirCierre", "ciudadRetirarCierre", "ciudadRegla", "ciudadAjuste",
@@ -19835,8 +19839,6 @@ const guardianes = {
       [A + "Repartidor360.tsx", null, [/\.\.\.\(i\.status === "open" && puede\.editar && !i\.suya && !i\.suyoNeg \? \[\{ l: E2\("Resolver"/, /r\.incid\.some\(\(i\) => i\.status === "open" && i\.suyoNeg\)\) B\.push\(\{ type: "note", tone: "warn", icon: "lock"/], "el 360° del repartidor: la incidencia de su negocio sin «Resolver», y lo dice"],
       [A + "compa/page.tsx", null, [/const mios = tab === "ctl" \|\| tab === "can" \? await susNegocios\(db\(\), s\.id\) : null;/, /\.filter\(\(x\) => mios\.has\(x\)\);/, /<ElCompaAdmin suyos=\{suyos\}/], "El Compa: sus negocios una vez por página (las pausas y los números de esta página)"],
       [A + "ElCompaAdmin.tsx", null, [/acts: cambiar && !suyos\.includes\(z\.donde\) \? \[\{ l: E2\("Levantar"/, /acts: cambiar && !\(x\.negocio && suyos\.includes\(x\.negocio\.id\)\) \? \[\{ l: E2\("Retirar"/, /cambiar && I\.pausas\.some\(\(z\) => z\.scope === "business" && suyos\.includes\(z\.donde\)\) \? \[\{ type: "note" as const, tone: "warn" as const, icon: "lock"/, /cambiar && C2\.numeros\.some\(\(x\) => !!x\.negocio && suyos\.includes\(x\.negocio\.id\)\) \? \[\{ type: "note" as const, tone: "warn" as const, icon: "lock"/], "El Compa: la pausa de su negocio sin «Levantar» y su número sin «Retirar», y lo dice"],
-      [ACG, "catFotoSuya", [/x\.owner_id = any\(sus_negocios\(\$2::uuid\)\)\s+and x\.sha256 = \(select y\.sha256 from media y where y\.id = \$1::uuid\)/, /const suya = await esSuNegocio\(db\(\), s\.id, \.\.\.n\);/, /if \(!s \|\| !s\.puede\("cat", "editar"\)\) return false;/], "Catálogo: si la foto es de un negocio suyo, con la MISMA consulta de catPortada y catMosaico"],
-      [A + "Catalogo.tsx", null, [/\.\.\.\(nueva\.suya \? \[\] : \[\{ l: E2\("Poner de portada"/, /\.\.\.\(nv\.suya \? \[\] : \[\{ l: E2\("Poner en el mosaico"/, /nueva\?\.suya && d\.puede \? \{ type: "note", tone: "warn", icon: "lock"/, /nuevaMos\?\.suya && d\.puede \? \[\{ type: "note", tone: "warn", icon: "lock"/], "Catálogo: la foto de su negocio sin «Poner de portada» ni «Poner en el mosaico», y lo dice"],
       // (Revisión de Fable de 33cd4d9, P1 y P2) Planes › Ingresos: la diferencia de la conciliación de un negocio suyo sin acciones, y la alerta o la diferencia
       // que tiene a su nombre, solo con «Reabrir» para soltarla.
       [L + "conciliacion.ts", "diferenciasDelDia", [/susNegocios\(db\(\), s\.id\)/, /suyo: !!x\.negocio && mios\.has\(x\.negocio\)/, /'mia', n\.staff_id = \$5::uuid\)/], "Conciliación: «suyo» por diferencia con sus negocios, y si la última nota es de quien mira"],
@@ -19861,9 +19863,6 @@ const guardianes = {
       const b = fn ? cuerpoFn(sinComent(f), fn) : sinComent(f);
       for (const re of res) if (!re.test(b)) { falla(G, f, 0, `${que} (falta ${String(re).slice(1, 90)}…)`); break; }
     }
-    // Catálogo: la pantalla pregunta por la foto recién subida (portada y mosaico) antes de ofrecer ponerla.
-    if ((sinComent(A + "Catalogo.tsx").match(/const suya = r\.ok && r\.id \? await catFotoSuya\(r\.id\)\.catch\(\(\) => false\) : false;/g) ?? []).length !== 2)
-      falla(G, A + "Catalogo.tsx", 0, "Catálogo: la portada y el mosaico preguntan con catFotoSuya si la foto recién subida es de un negocio suyo");
     const al = cuerpoFn(sinComent(DA), "alertasDinero");
     // (Revisión de Fable, M3) El negocio de la alerta Y el del dinero detrás (NEGOCIO_DEL_DINERO, el mismo que exige notaAlerta): sin «Elegir cuál vale»,
     // «Devolver otra vez», «Resolver a mano» ni «Resuelta».
@@ -19887,15 +19886,15 @@ const guardianes = {
       "${w} · Colas › el caso de su negocio: el candado y sin «Tomar»",
       // Revisión de Fable (M1-M4, M9, M12): El Compa, apelaciones, alertas, portada de categoría, invitada/pidió entrar y «Soltar».
       "El Compa no se pausa, ni se levanta su pausa, ni se retira su número, ni se apaga en una conversación de su negocio", "Apelaciones: no decide la de un evento del negocio donde está en el equipo",
-      "«Resuelta» y «Resolver a mano» no cierran la alerta del dinero de su negocio", "Catálogo: la portada de una categoría no lleva la foto de su negocio", "es_su_negocio: invitada o que pidió entrar",
+      "«Resuelta» y «Resolver a mano» no cierran la alerta del dinero de su negocio", "es_su_negocio: invitada o que pidió entrar",
       "«Soltar»: Hilda suelta el caso de su negocio que tenía asignado aunque no reparta casos", "${w} · Colas › el caso de su negocio que tenía asignado: lo dice y ofrece «Soltar»",
       "${w} · las alertas del dinero: la de su negocio (por el pago) sin «Resuelta» ni «Resolver a mano»",
       // (30 nov · «Fusión 0260: lo que queda», (1), y N3, N5) Las pantallas que todavía ofrecían el botón; «Me hago cargo» y «Reabrir»; lo desconocido al repartir.
-      "«Me hago cargo» y «Reabrir» no se hacen sobre la alerta del dinero de su negocio", "Catálogo: catFotoSuya dice si la foto es de un negocio suyo", "«Asignar a…» con un caso que no conoce dice el texto de abrir()",
+      "«Me hago cargo» y «Reabrir» no se hacen sobre la alerta del dinero de su negocio", "«Asignar a…» con un caso que no conoce dice el texto de abrir()",
       "${w} · Eventos › la ficha de un evento de su negocio: el candado y ninguna acción", "${w} · Eventos › Organizadores: su negocio sin «Verificar» ni «Bloquear publicación»",
       "${w} · Liquidaciones: la de su negocio sin «Retener» ni «Soltar»", "${w} · Crecimiento › Destacados: su negocio sin «Retirar»", "${w} · Crecimiento › Patrocinios: el de su negocio sin «Terminar»",
       "${w} · Gamificación › Cupones: el de su negocio sin acciones", "${w} · Repartidores › Incidencias: la de su negocio sin «Resolver»", "${w} · El Compa: la pausa de su negocio sin «Levantar»",
-      "${w} · El Compa › Canales: el número de su negocio sin «Retirar»", "${w} · Catálogo: la foto de su negocio sin «Poner de portada»",
+      "${w} · El Compa › Canales: el número de su negocio sin «Retirar»",
       // (Revisión de Fable de 33cd4d9, P1-P3) Soltar lo suyo, la conciliación y el patrocinio de un evento que pagó su negocio.
       "«Reabrir» suelta la alerta de su negocio que tenía a su nombre, y nada más", "Conciliación: no toma, resuelve ni reabre la diferencia de su negocio", "«Reabrir» suelta la diferencia de su negocio que tenía a su nombre",
       "Patrocinios: no termina el de un evento que pagó su negocio", "${w} · Conciliación: la diferencia de su negocio sin acciones", "${w} · las alertas del dinero: la de su negocio a su nombre, solo «Reabrir»",
@@ -22748,7 +22747,14 @@ const guardianes = {
     const B = "apps/web/lib/buscar.ts";
     if (existsSync(B) && !/join categories c on c\.id = s\.category_id and not \(\$1 = any\(c\.off_cities\)\)/.test(sinComent(B))) falla(G, B, 0, "Buscar sugiere subcategorías de una categoría apagada en la ciudad");
     const P = "apps/web/app/(app)/c/[slug]/page.tsx";
-    if (existsSync(P)) { const t = sinComent(P), i = t.search(/if \(!\(await categoriaActivaEn\(c\.id, loc\.ciudad\)\)\) notFound\(\);/), j = t.search(/resultados\(\{/); if (i < 0 || j < 0 || i > j) falla(G, P, 0, "la página de la categoría no revisa que esté activa en la ciudad antes de listar"); }
+    if (existsSync(P)) {
+      // C-018 → C-021: la lista la arman Comida.tsx y CategoriaVista.tsx (resultados({…})); page.tsx revisa que la categoría esté activa en la ciudad ANTES
+      // de pintarlas y ninguna otra pantalla las pinta.
+      const t = sinComent(P), i = t.search(/if \(!\(await categoriaActivaEn\(c\.id, loc\.ciudad\)\)\) notFound\(\);/), j = t.search(/<ComidaPagina\b/), k = t.search(/<CategoriaPagina\b/);
+      if (i < 0 || j < 0 || k < 0 || i > j || i > k) falla(G, P, 0, "la página de la categoría no revisa que esté activa en la ciudad antes de listar");
+      for (const f of ["apps/web/app/(app)/c/[slug]/Comida.tsx", "apps/web/app/(app)/c/[slug]/CategoriaVista.tsx"]) if (!existsSync(f) || !/resultados\(\{/.test(sinComent(f))) falla(G, f, 0, "la lista de la categoría sale de resultados() (DESDE quita las categorías apagadas en la ciudad)");
+      for (const f of codigo) if (/^apps\/web\/app\/.*\.tsx?$/.test(f) && f !== P && /<(ComidaPagina|CategoriaPagina)\b/.test(sinComent(f))) falla(G, f, 0, "la página de una categoría se pinta solo desde /c/[slug]/page.tsx (que antes revisa que esté activa en la ciudad)");
+    }
     const A = "apps/web/app/(app)/publica/acciones.ts";
     if (existsSync(A)) { const b = cuerpoFn(sinComent(A), "publicar"), i = b.search(/not \(\$2 = any\(off_cities\)\) as ok/), j = b.search(/for \(const p of SEQ\)/), k = b.search(/if \(d\.cat && !kc\?\.ok\) return no\(/); if (i < 0 || k < 0 || j < 0 || k > j) falla(G, A, 0, "publicar no rechaza una categoría apagada en la ciudad antes de pasar los pasos"); }
     const PB = "apps/web/app/(app)/publica/PasosBC.tsx";
@@ -25041,17 +25047,23 @@ const guardianes = {
       if (!/media=\{b\.video \? <VideoTarjeta\b/.test(w)) falla(G, W, 0, "el video aprobado va como `media` de la tarjeta (la celda grande de la galería)");
       if (!/fotos=\{b\.fotos\} fotosTotal=\{b\.nfotos\}/.test(w)) falla(G, W, 0, "la galería recibe las fotos y el total que trae la consulta de la lista (b.fotos, b.nfotos)");
     }
-    for (const [f, n] of [["apps/web/app/(app)/negocios/Negocios.tsx", 1], ["apps/web/app/(app)/c/[slug]/Categoria.tsx", 1], ["apps/web/app/(app)/buscar/Buscar.tsx", 2], ["apps/web/app/(app)/buscar/Desplegable.tsx", 1], ["apps/web/app/(app)/comunidad/hoy/Hoy.tsx", 2]]) {
+    for (const [f, n] of [["apps/web/app/(app)/negocios/Negocios.tsx", 1], ["apps/web/app/(app)/buscar/Buscar.tsx", 2], ["apps/web/app/(app)/buscar/Desplegable.tsx", 1], ["apps/web/app/(app)/comunidad/hoy/Hoy.tsx", 2]]) {
       const t = leer(f);
       if (!t || (t.match(/<TarjetaNegocio\b/g) ?? []).length < n) falla(G, f, 0, `la lista no pinta sus tarjetas con TarjetaNegocio (la Vitrina), ${n} sitio(s)`);
     }
-    for (const f of ["apps/web/app/(app)/c/[slug]/Categoria.tsx", "apps/web/app/acceso/Landing.tsx"]) {
+    for (const f of ["apps/web/app/(app)/c/[slug]/SemillasComida.tsx", "apps/web/app/acceso/Landing.tsx"]) {
       const t = leer(f);
       if (!t || !/<FilaFree\b/.test(t)) falla(G, f, 0, "las filas Free de esta pantalla (semillas sin reclamar, ejemplo de la landing) usan FilaFree del sistema");
     }
-    { const t = leer("apps/web/app/(app)/c/[slug]/Categoria.tsx") ?? "", b = leer("apps/web/app/(app)/buscar/Buscar.tsx") ?? "";
-      if (!/className="tl-vit-rejilla" data-lista="pro"/.test(t) || !/className="tl-fila-rejilla" data-lista="free"/.test(t) || !/className="tl-vit-rejilla" data-lista="pro"/.test(b))
-        falla(G, "apps/web/app/(app)/c/[slug]/Categoria.tsx", 0, "las listas usan las rejillas del sistema (tl-vit-rejilla para Pro, tl-fila-rejilla para Free): Pro siempre antes que Free"); }
+    /* CM (17 dic, decisión del fundador): las 17 páginas de categoría pintan la tarjeta A (TarjetaCategoria del sistema) para TODOS, Pro primero: la carcasa
+       (Armazon.tsx) es la única que pinta la lista, Comida.tsx y CategoriaVista.tsx le pasan cada tarjeta con si es Pro, y la consulta (resultados) ordena
+       «pro desc» antes que cualquier orden elegido. Las semillas y Buscar siguen con las rejillas del sistema. */
+    { const AR = "apps/web/app/(app)/c/[slug]/Armazon.tsx", SC = "apps/web/app/(app)/c/[slug]/SemillasComida.tsx", BU = "apps/web/app/(app)/buscar/Buscar.tsx", CL = "apps/web/lib/categoria.ts";
+      const a = leer(AR) ?? "", s = leer(SC) ?? "", b = leer(BU) ?? "", cl = leer(CL) ?? "";
+      if ((a.match(/<TarjetaCategoria\b/g) ?? []).length !== 1 || /<(TarjetaNegocio|TarjetaVitrina|FilaFree)\b/.test(a)) falla(G, AR, 0, "la lista de la categoría pinta la tarjeta A (TarjetaCategoria) para todos, Pro y Free (decisión CM)");
+      for (const f of ["apps/web/app/(app)/c/[slug]/Comida.tsx", "apps/web/app/(app)/c/[slug]/CategoriaVista.tsx"]) { const t = leer(f) ?? ""; if (!/<Armazon\b/.test(t) || !/, pro: b\.pro \};/.test(t)) falla(G, f, 0, "la categoría pinta su lista con la carcasa (Armazon) y cada tarjeta dice si es Pro"); }
+      if (!/select r\.\*, \$\{FOTOS\("r"\)\}, \$\{EXTRAS\("r"\)\} from r order by pro desc, \$\{orden\} limit/.test(cuerpoFn(cl, "resultados"))) falla(G, CL, 0, "la lista de la categoría pone a los Pro primero en la consulta (order by pro desc, antes del orden elegido)");
+      if (!/className="tl-fila-rejilla"/.test(s) || !/className="tl-vit-rejilla" data-lista="pro"/.test(b)) falla(G, SC, 0, "las semillas de la categoría y Buscar usan las rejillas del sistema (tl-fila-rejilla, tl-vit-rejilla)"); }
     // (2) las fotos, en la misma consulta
     const C = "apps/web/lib/categoria.ts", c = leer(C) ?? "", TJ = "apps/web/lib/tarjetas.ts", tj = leer(TJ) ?? "";
     const fo = (c.match(/export const FOTOS = \(x: string\) =>[\s\S]*?as fotos_j`;/) ?? [])[0] ?? "";
@@ -25213,130 +25225,65 @@ const guardianes = {
     // lanza dentro de la transacción y deshace TODO (ni page_admin ni la auditoría), y se rechaza con «Esa foto no existe.»; nunca ok sin ella.
     const CT = "apps/web/app/admin/acciones-catalogo.ts";
     if (!existsSync(CT)) return falla(G, CT, 0, "falta el archivo de las acciones del Catálogo");
-    const ct = sinComent(CT), cp = cuerpoFn(ct, "catPortada");
-    if (!/class FotoNoAdjunta extends Error/.test(ct)) falla(G, CT, 0, "catPortada: falta la clase que se lanza dentro de la transacción (FotoNoAdjunta)");
-    if (!/\(await c\.query<\{ url: string \}>\(\s*`update media set owner_kind = 'category', owner_id = \$1, sort = 0 where id = \$2::uuid and owner_kind = 'user' and uploaded_by = \$3 and owner_id = \$3::text\s+and status = 'visible' and not rev_sin_c2 and not private and purged_at is null and url like '\/medios\/n\/%' returning url`/.test(cp)) falla(G, CT, 0, "catPortada: la foto se adjunta solo si es de quien la pone, visible, pública y de nuestro almacén (y pasa a ser de la categoría: una foto no es portada de dos)");
-    const iThrow = cp.indexOf("if (!f) throw new FotoNoAdjunta();"), iPA = cp.indexOf("update categories set page_admin"), iAud = cp.indexOf("await auditar(");
-    if (iThrow < 0 || iPA < iThrow || iAud < iThrow) falla(G, CT, 0, "catPortada: si la foto no se adjunta, lanza dentro de la transacción ANTES de escribir page_admin y la auditoría (todo o nada)");
-    if (!/catch \(e\) \{ if \(e instanceof FotoNoAdjunta\) return no\(E2\("Esa foto no existe\.", "That photo does not exist\."\)\); throw e; \}/.test(cp)) falla(G, CT, 0, "catPortada: la foto que no se puede adjuntar se rechaza con «Esa foto no existe.» (como perfil y logo), nunca ok");
+    const ct = sinComent(CT); // 17 dic · la portada salió del Catálogo (decisión del fundador): queda la regla por clase de abajo
     // Por clase: un update media a negocio / equipo / evento cuyo resultado nadie lee ignora en silencio lo que no adjuntó.
     for (const [x, t] of [[A, a], [Q, q], [E, e], [I, i], [PB, pb], [CT, ct]]) for (const m of t.matchAll(/^[ \t]*await [a-z]+\.query\(\s*`update media(?: [a-z])? set owner_kind = '(?:business|member|event|logo|category)'/gm))
       falla(G, x, t.slice(0, m.index).split("\n").length + 1, "un update media a negocio / equipo / evento sin leer su resultado: si no adjunta la foto no se entera nadie (usa rowCount o returning y rechaza)");
   },
 
-  /* portadaCategoriaDelEquipo (23 nov): la portada de /c/<categoría> la puede cambiar el Super Admin (Catálogo › la categoría › «Portada de la página»): categories.page_admin solo lo
-     escribe esa acción (catPortada y catPortadaFabrica, apps/web/app/admin/acciones-catalogo.ts) y solo la clave «hero»; la semilla nunca lo toca. Cada una: sesión de Admin con el permiso
-     del Catálogo (hacer), mismo origen, motivo obligatorio, la categoría bloqueada (for update) y su renglón de auditoría con antes → después y motivo en la MISMA transacción (hacer). La
-     portada puesta es siempre una foto de NUESTRO almacén: la acción recibe el id de una foto subida (nunca una dirección), escribe la dirección que devolvió la base y la base lo impone
-     (categories_page_admin_portada_propia, 0214: solo «hero» y /medios/n/<uuid>.jpg). La pantalla solo manda el id de la foto que subió por la ruta de las fotos públicas (revisión automática).
-     Al revés: alrevesPortadaCategoria; punta a punta: cat9n3. La parte de todo o nada (foto que no se adjunta) la mira fotosAdjuntarTodoONada. */
+  /* portadaCategoriaDelEquipo (23 nov; 17 dic, decisión del fundador): la página nueva de la categoría (C-018 → C-021) ya no lleva portada ni fotos en los mosaicos,
+     así que el Catálogo del Super Admin ya NO las ofrece ni tiene sus acciones, y lo que el equipo subió se GUARDA (categories.page_admin y sus fotos en media:
+     nada se borra). Lo que sigue cuidado: (1) nadie escribe categories.page_admin (ni la app, ni scripts, ni semillas): sin acción, cualquier camino nuevo se
+     saltaría el permiso, el motivo y la auditoría; (2) la portada y los mosaicos no vuelven al Catálogo sin sus acciones (y este guardián se reescribe con ellas);
+     (3) el Catálogo nunca borra una foto ni lo guardado; (4) la base sigue imponiendo que page_admin solo lleve «hero» y «tiles» con fotos de nuestro almacén
+     (0214/0217). Al revés: alrevesPortadaCategoria; punta a punta: cat9n3. */
   portadaCategoriaDelEquipo() {
     const G = "portadaCategoriaDelEquipo", CT = "apps/web/app/admin/acciones-catalogo.ts", UI = "apps/web/app/admin/Catalogo.tsx", MG = "packages/db/migrations/0214_portada_de_categoria.sql";
-    for (const x of [CT, UI, MG]) if (!existsSync(x)) return falla(G, x, 0, "falta un archivo de la portada de la categoría");
-    // 1 · Nadie más escribe page_admin (código de la app, scripts y semillas; las migraciones ya aplicadas y las pruebas no se miran).
+    for (const x of [CT, UI, MG]) if (!existsSync(x)) return falla(G, x, 0, "falta un archivo del Catálogo de categorías");
+    // 1 · Nadie escribe page_admin (código de la app, scripts y semillas; las migraciones ya aplicadas y las pruebas no se miran).
     for (const f of archivos) {
-      if (f === CT || /^packages\/db\/migrations\//.test(f) || !/\.(tsx?|mjs|cjs|js|sql|sh)$/.test(f) || !/^(apps|packages|scripts|services|infra)\//.test(f)) continue;
+      if (/^packages\/db\/migrations\//.test(f) || !/\.(tsx?|mjs|cjs|js|sql|sh)$/.test(f) || !/^(apps|packages|scripts|services|infra)\//.test(f)) continue;
       const t = /\.sql$/.test(f) ? readFileSync(f, "utf8").split("\n").map((l) => l.replace(/--.*$/, "")).join("\n") : sinComent(f);
-      for (const m of t.matchAll(/\bpage_admin\b\s*=(?!=)/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "categories.page_admin solo lo escribe catPortada / catPortadaFabrica (Super Admin › Catálogo): un segundo camino se salta el permiso, el motivo y la auditoría");
+      for (const m of t.matchAll(/\bpage_admin\b\s*=(?!=)/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "categories.page_admin ya no lo escribe nadie (la portada y los mosaicos no salen en la página): un camino nuevo se salta el permiso, el motivo y la auditoría");
       if (/^packages\/db\/seeds\//.test(f) && /\bpage_admin\b/.test(t)) falla(G, f, 0, "la semilla nunca toca page_admin (lo del equipo no se pisa con una semilla nueva)");
     }
-    const ct = sinComent(CT), cp = cuerpoFn(ct, "catPortada"), cf = cuerpoFn(ct, "catPortadaFabrica");
-    if (!cp || !cf) return falla(G, CT, 0, "faltan catPortada y catPortadaFabrica");
-    // 24 nov · Los mosaicos (0217) también escriben page_admin: catMosaico y catMosaicoOriginal (los mira mosaicosCategoriaDelEquipo).
-    const resto = [cp, cf, cuerpoFn(ct, "catMosaico"), cuerpoFn(ct, "catMosaicoOriginal")].filter(Boolean).reduce((t, x) => t.replace(x, ""), ct);
-    for (const m of resto.matchAll(/\bpage_admin\b\s*=(?!=)/g)) falla(G, CT, resto.slice(0, m.index).split("\n").length, "page_admin se escribe SOLO dentro de catPortada, catPortadaFabrica, catMosaico y catMosaicoOriginal");
-    // 2 · Cada una: Admin con el permiso, mismo origen, motivo, categoría bloqueada, auditoría con antes/después/motivo, todo dentro de hacer (la transacción).
-    for (const [n, c, acc] of [["catPortada", cp, "catalogo.cat.portada"], ["catPortadaFabrica", cf, "catalogo.cat.portada_fabrica"]]) {
-      if (!/if \(!\(await mismoOrigen\(\)\)\) return no\(E2\("No permitido\.", "Not allowed\."\)\);/.test(c)) falla(G, CT, 0, `${n}: pide el mismo origen (mismoOrigen) antes de tocar nada`);
-      if (!/const m = limpio\(motivo\);\n\s*if \(!m\) return no\(E2\("Escribe el motivo\.", "Write the reason\."\)\);/.test(c)) falla(G, CT, 0, `${n}: el motivo es obligatorio`);
-      if (!/return (?:await )?hacer\(async \(c, s\) => \{/.test(c)) falla(G, CT, 0, `${n}: todo va dentro de hacer (sesión de Admin con el permiso del Catálogo y una transacción)`);
-      if (!/from categories where id = \$1[^`]*for update`/.test(c)) falla(G, CT, 0, `${n}: bloquea la categoría (for update) antes de leer y escribir (dos Admin a la vez no se pisan)`);
-      const iH = c.indexOf("hacer(async"), iW = c.search(/\bpage_admin\b\s*=(?!=)/), iA = c.indexOf("await auditar(c, {");
-      if (iW < iH || iA < iW) falla(G, CT, 0, `${n}: escribe page_admin dentro de hacer y deja su auditoría DESPUÉS, en la misma transacción`);
-      const au = c.slice(iA, c.indexOf("});", iA));
-      if (!au.includes(`action: "${acc}"`) || !/targetKind: "category", targetId: cat/.test(au) || !/before: \{/.test(au) || !/after: \{/.test(au) || !/reason: m/.test(au)) falla(G, CT, 0, `${n}: la auditoría lleva la acción «${acc}», la categoría, antes, después y el motivo`);
-    }
-    const hc = (/async function hacer\([\s\S]*?\n\}/.exec(ct) ?? [""])[0];
-    if (!/!s\.puede\("cat", "editar"\)/.test(hc) || !/await tx\(\(c\) => fn\(c, s\)\)/.test(hc)) falla(G, CT, 0, "hacer: exige cat:editar y corre la acción dentro de una transacción");
-    // 3 · La portada es una foto del almacén propio: la acción recibe un id (nunca una dirección), escribe la dirección que devolvió la base y la base lo impone.
-    if (!/export async function catPortada\(cat: string, mediaId: string, motivo: string\): Promise<ResAdm>/.test(ct) || !/!UUID\.test\(mediaId\)/.test(cp)) falla(G, CT, 0, "catPortada recibe el id de una foto subida (un uuid), nunca una dirección");
-    if (!/jsonb_set\(coalesce\(page_admin, '\{\}'::jsonb\), '\{hero\}', to_jsonb\(\$2::text\)\)[^`]*`, \[cat, f\.url\]/.test(cp)) falla(G, CT, 0, "catPortada escribe en page_admin solo la clave «hero» con la dirección que devolvió la base (f.url), nunca lo que mandó la pantalla");
-    if (!/page_admin = coalesce\(page_admin, '\{\}'::jsonb\) - 'hero'/.test(cf)) falla(G, CT, 0, "catPortadaFabrica quita solo la clave «hero» de page_admin (lo demás de la página sigue de fábrica)");
+    // 2 · Ni las acciones ni la pantalla vuelven sin su guardián.
+    const ct = sinComent(CT), ui = sinComent(UI);
+    for (const fn of ["catPortada", "catPortadaFabrica", "catMosaico", "catMosaicoOriginal", "catFotoSuya"]) if (new RegExp(`export async function ${fn}\\(`).test(ct)) falla(G, CT, 0, `${fn} volvió: la portada y los mosaicos no salen en la página (17 dic); si vuelven, con su permiso, motivo y auditoría, y este guardián se reescribe con ellos`);
+    if (/PORTADA DE LA PÁGINA|MOSAICOS DE LA PÁGINA|\bsubirFoto\(|\bcat(Portada|Mosaico)\w*\(/.test(ui)) falla(G, UI, 0, "el Catálogo volvió a ofrecer la portada o los mosaicos de la página (17 dic: no salen en la página nueva)");
+    // 3 · Nada se borra.
+    if (/delete\s+from\s+media/i.test(ct) || /page_admin\s*-\s*'(hero|tiles)'/.test(ct)) falla(G, CT, 0, "el Catálogo nunca borra una foto ni lo que el equipo dejó guardado en page_admin");
+    // 4 · La base: page_admin solo con «hero» y una foto de /medios/n/ (0214; 0217 suma «tiles», lo mira mosaicosCategoriaDelEquipo).
     const mg = readFileSync(MG, "utf8").split("\n").map((l) => l.replace(/--.*$/, "")).join("\n");
     if (!/add constraint categories_page_admin_portada_propia check \(\s*jsonb_typeof\(page_admin\) = 'object' and \(page_admin - 'hero'\) = '\{\}'::jsonb\s*and \(not \(page_admin \? 'hero'\) or page_admin->>'hero' ~ '\^\/medios\/n\/\[0-9a-f\]\{8\}/.test(mg)) falla(G, MG, 0, "la base impone que page_admin solo lleve «hero» y una foto de /medios/n/ (0214: categories_page_admin_portada_propia)");
-    if (/delete\s+from\s+media/i.test(ct)) falla(G, CT, 0, "el Catálogo nunca borra una foto (nada se borra: «removed/replaced»)");
-    if (!/update media set owner_kind = 'category', owner_id = \$1/.test(cp) || !/set status = 'removed', removed_reason = 'replaced'/.test(cp) || !/set status = 'removed', removed_reason = 'replaced'/.test(cf)) falla(G, CT, 0, "la portada pasa a ser de la categoría y la foto anterior (o la devuelta a la de fábrica) queda «removed/replaced»: nada se borra");
-    // 24 nov · También la que está en revisión por reportes («review»): si no, queda viva sin dueño y al aprobarse vuelve a la página.
-    for (const [n, c] of [["catPortada", cp], ["catPortadaFabrica", cf]]) if (!/set status = 'removed', removed_reason = 'replaced', removed_by = \$\d, removed_at = now\(\) where owner_kind = 'category' and owner_id = \$1 and status in \('visible', 'review'\)/.test(c)) falla(G, CT, 0, `${n}: la foto que deja la portada queda «removed/replaced» esté visible o en revisión (status in ('visible', 'review'))`);
-    // 4 · La pantalla: solo manda el id de la foto que subió por la ruta de las fotos públicas.
-    const ui = sinComent(UI);
-    // 24 nov · Mirado en elegirPortada: la de los mosaicos (elegirMosaico) también llama a subirFoto y no debe tapar una portada que no lo haga.
-    const ep = (/const elegirPortada = async \(f: File \| undefined\) => \{[\s\S]*?\n  \};/.exec(ui) ?? [""])[0];
-    if (!/import \{ subirFoto \} from "@\/lib\/subir-foto";/.test(ui) || !/await subirFoto\(f\)/.test(ep)) falla(G, UI, 0, "la portada se sube por subirFoto (la ruta de las fotos públicas, con su revisión automática)");
-    if (!/hacer: \(m\) => catPortada\(c\.id, nueva\.id, m\)/.test(ui) || /catPortada\([^)]*(?:url|valor|\bv\b)/.test(ui)) falla(G, UI, 0, "la pantalla manda a catPortada el ID de la foto subida (nunca una dirección ni un texto escrito)");
-    if (!/hacer: \(m\) => catPortadaFabrica\(c\.id, m\)/.test(ui)) falla(G, UI, 0, "la pantalla ofrece «Volver a la de fábrica» con su motivo");
+    for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql") && y > "0217")) {
+      const t = readFileSync(`packages/db/migrations/${x}`, "utf8").split("\n").map((l) => l.replace(/--.*$/, "")).join("\n");
+      if (/drop constraint[^;]*categories_page_admin_portada_propia/.test(t) && !/add constraint categories_page_admin_portada_propia/.test(t)) falla(G, `packages/db/migrations/${x}`, 0, "nadie quita la regla de la base sobre page_admin (categories_page_admin_portada_propia)");
+    }
   },
 
-  /* mosaicosCategoriaDelEquipo (24 nov): cada mosaico de subcategoría de /c/<categoría> (filas de fotos y capítulos; también los que salían
-     en gris) lo puede cambiar el Super Admin (Catálogo › la categoría › «Mosaicos de la página»), con las MISMAS garantías que la portada: catMosaico y
-     catMosaicoOriginal (apps/web/app/admin/acciones-catalogo.ts) piden sesión de Admin con el permiso del Catálogo (hacer), mismo origen, motivo, una clave
-     válida y la categoría bloqueada (for update), y dejan su auditoría (antes, después, motivo) en la MISMA transacción. La foto es el id de una foto subida
-     por la ruta de las fotos públicas (revisión AJ): se adjunta solo si es de quien la pone, visible, pública y de nuestro almacén, pasa a ser DE ESE
-     MOSAICO (owner_id '<categoría>/<clave>') y, si no se adjunta, se lanza ANTES de escribir (todo o nada, «Esa foto no existe.»); la anterior queda
-     «removed/replaced». La clave tiene que ser un mosaico con foto de esa página; solo se toca su clave dentro de page_admin.tiles y la base lo impone
-     (0217). La página pública mezcla en la MISMA consulta de la categoría (nunca una consulta por mosaico): la del equipo mientras su foto siga visible,
-     pública y sin purgar → la original → gris. La ayuda del Super Admin lo explica (ES/EN). Al revés: alrevesMosaicosCategoria; punta a punta: cat9n3. */
+  /* mosaicosCategoriaDelEquipo (24 nov; 17 dic, decisión del fundador): las fotos de los mosaicos que ponía el equipo (page_admin.tiles, 0217) ya no salen
+     en la página (la página nueva pinta iconos y banderas) y el Catálogo no las ofrece. Lo que sigue cuidado: (1) la página no las lee ni gasta una consulta
+     en ellas (categoriaPorSlug sin «tiles»); (2) el Super Admin no vuelve a calcularlas; (3) la base sigue imponiendo «tiles» solo con fotos de nuestro almacén
+     y claves sin caracteres de control (0217); (4) la ayuda del Catálogo dice que ya no se ofrecen y que lo subido se guarda (ES/EN).
+     Al revés: alrevesMosaicosCategoria; punta a punta: cat9n3. */
   mosaicosCategoriaDelEquipo() {
-    const G = "mosaicosCategoriaDelEquipo", CT = "apps/web/app/admin/acciones-catalogo.ts", UI = "apps/web/app/admin/Catalogo.tsx", MG = "packages/db/migrations/0217_mosaicos_de_categoria.sql",
-      CA = "apps/web/lib/categoria.ts", AC = "apps/web/lib/admin-catalogo.ts", AY = "docs/ayuda/admin-catalogo.md";
-    for (const x of [CT, UI, MG, CA, AC, AY]) if (!existsSync(x)) return falla(G, x, 0, "falta un archivo de los mosaicos de la categoría");
-    const ct = sinComent(CT), cm = cuerpoFn(ct, "catMosaico"), co = cuerpoFn(ct, "catMosaicoOriginal");
-    if (!cm || !co) return falla(G, CT, 0, "faltan catMosaico y catMosaicoOriginal");
-    // 1 · Cada una: Admin con el permiso (hacer), mismo origen, motivo, la clave válida, la categoría bloqueada, page_admin y su auditoría en la misma transacción.
-    for (const [n, c, acc] of [["catMosaico", cm, "catalogo.cat.mosaico"], ["catMosaicoOriginal", co, "catalogo.cat.mosaico_original"]]) {
-      if (!/if \(!\(await mismoOrigen\(\)\)\) return no\(E2\("No permitido\.", "Not allowed\."\)\);/.test(c)) falla(G, CT, 0, `${n}: pide el mismo origen (mismoOrigen) antes de tocar nada`);
-      if (!/const m = limpio\(motivo\);\n\s*if \(!m\) return no\(E2\("Escribe el motivo\.", "Write the reason\."\)\);/.test(c)) falla(G, CT, 0, `${n}: el motivo es obligatorio`);
-      if (!/if \(!claveMosaico\(clave\)\) return no\(E2\("Ese mosaico no existe\.", "That tile does not exist\."\)\);/.test(c)) falla(G, CT, 0, `${n}: la clave del mosaico se valida (texto de 1 a 80, sin caracteres de control) antes de tocar la base`);
-      if (!/return (?:await )?hacer\(async \(c, s\) => \{/.test(c)) falla(G, CT, 0, `${n}: todo va dentro de hacer (sesión de Admin con el permiso del Catálogo y una transacción)`);
-      if (!/from categories where id = \$1[^`]*for update`/.test(c)) falla(G, CT, 0, `${n}: bloquea la categoría (for update) antes de leer y escribir (dos Admin a la vez no se pisan)`);
-      const iH = c.indexOf("hacer(async"), iW = c.search(/\bpage_admin\b\s*=(?!=)/), iA = c.indexOf("await auditar(c, {");
-      if (iW < iH || iA < iW) falla(G, CT, 0, `${n}: escribe page_admin dentro de hacer y deja su auditoría DESPUÉS, en la misma transacción`);
-      const au = iA < 0 ? "" : c.slice(iA, c.indexOf("});", iA));
-      if (!au.includes(`action: "${acc}"`) || !/targetKind: "category", targetId: cat/.test(au) || !/before: \{/.test(au) || !/after: \{/.test(au) || !/reason: m/.test(au)) falla(G, CT, 0, `${n}: la auditoría lleva la acción «${acc}», la categoría, antes, después y el motivo`);
-      if (!/update media set status = 'removed', removed_reason = 'replaced', removed_by = \$\d, removed_at = now\(\) where owner_kind = 'category' and owner_id = \$1 and status in \('visible', 'review'\)[^`]*`, \[`\$\{cat\}\/\$\{clave\}`, /.test(c)) falla(G, CT, 0, `${n}: la foto que deja el mosaico queda «removed/replaced» (nada se borra) esté visible o en revisión, y solo la de ESE mosaico (owner_id '<categoría>/<clave>')`);
-    }
-    // 2 · catMosaico: un mosaico con foto de ESTA página, una foto subida (id) que se adjunta todo o nada, y en page_admin solo SU clave con la dirección que devolvió la base.
-    if (!/export async function catMosaico\(cat: string, clave: string, mediaId: string, motivo: string\): Promise<ResAdm>/.test(ct) || !/!UUID\.test\(mediaId\)/.test(cm)) falla(G, CT, 0, "catMosaico recibe el id de una foto subida (un uuid), nunca una dirección");
-    if (!/const t = mosaicosConFoto\(k\.page\)\.find\(\(x\) => x\.key === clave\);\n\s*if \(!t\) return E2\("Ese mosaico no existe\.", "That tile does not exist\."\);/.test(cm)) falla(G, CT, 0, "catMosaico: la clave tiene que ser un mosaico con foto de ESTA página (mosaicosConFoto); si no, «Ese mosaico no existe.»");
-    if (!/\(await c\.query<\{ url: string \}>\(\s*`update media set owner_kind = 'category', owner_id = \$1, sort = 0 where id = \$2::uuid and owner_kind = 'user' and uploaded_by = \$3 and owner_id = \$3::text\s+and status = 'visible' and not rev_sin_c2 and not private and purged_at is null and url like '\/medios\/n\/%' returning url`, \[`\$\{cat\}\/\$\{clave\}`, mediaId, s\.id\]\)\)\.rows\[0\];/.test(cm)) falla(G, CT, 0, "catMosaico: la foto se adjunta solo si es de quien la pone, visible, pública y de nuestro almacén, y pasa a ser DE ESE MOSAICO (owner_id '<categoría>/<clave>')");
-    const iT = cm.indexOf("if (!f) throw new FotoNoAdjunta();"), iP = cm.indexOf("update categories set page_admin"), iU = cm.indexOf("await auditar(");
-    if (iT < 0 || iP < iT || iU < iT) falla(G, CT, 0, "catMosaico: si la foto no se adjunta, lanza dentro de la transacción ANTES de escribir page_admin y la auditoría (todo o nada)");
-    if (!/catch \(e\) \{ if \(e instanceof FotoNoAdjunta\) return no\(E2\("Esa foto no existe\.", "That photo does not exist\."\)\); throw e; \}/.test(cm)) falla(G, CT, 0, "catMosaico: la foto que no se puede adjuntar se rechaza con «Esa foto no existe.», nunca ok");
-    if (!/jsonb_set\(coalesce\(page_admin, '\{\}'::jsonb\), '\{tiles\}', coalesce\(page_admin->'tiles', '\{\}'::jsonb\) \|\| jsonb_build_object\(\$2::text, \$3::text\)\)[^`]*`, \[cat, clave, f\.url\]/.test(cm)) falla(G, CT, 0, "catMosaico escribe en page_admin solo la clave de ESE mosaico dentro de «tiles», con la dirección que devolvió la base (f.url)");
-    if (!/\(page_admin->'tiles'\) - \$2::text = '\{\}'::jsonb then page_admin - 'tiles'/.test(co) || !/jsonb_set\(page_admin, '\{tiles\}', \(page_admin->'tiles'\) - \$2::text\)/.test(co)) falla(G, CT, 0, "catMosaicoOriginal quita solo la clave de ESE mosaico (y «tiles» si queda vacío): lo demás de page_admin no se toca");
-    if (!/if \(!k\.ya\) return E2\("Ese mosaico ya tiene su foto original\.", "That tile already has its original photo\."\);/.test(co)) falla(G, CT, 0, "catMosaicoOriginal: sin foto del equipo puesta no hace nada (ni auditoría)");
-    // 3 · La base: «tiles» solo con fotos de nuestro almacén y claves sin caracteres de control (0217).
+    const G = "mosaicosCategoriaDelEquipo", MG = "packages/db/migrations/0217_mosaicos_de_categoria.sql", CA = "apps/web/lib/categoria.ts", AC = "apps/web/lib/admin-catalogo.ts", AY = "docs/ayuda/admin-catalogo.md";
+    for (const x of [MG, CA, AC, AY]) if (!existsSync(x)) return falla(G, x, 0, "falta un archivo de los mosaicos de la categoría");
+    // 1 · La página no lee las fotos del equipo (ni una consulta por mosaico ni una por categoría).
+    const ca = sinComent(CA), ps = cuerpoFn(ca, "categoriaPorSlug");
+    if (!ps || /tiles|MOSAICOS_EQUIPO|conMosaicos/.test(ps.replace("k.page_admin - 'tiles' as page_admin", "")) || !/k\.page_admin - 'tiles' as page_admin/.test(ps)) falla(G, CA, 0, "categoriaPorSlug no lee las fotos de los mosaicos del equipo (page_admin.tiles): no salen en la página (17 dic)");
+    // 2 · El Super Admin no las calcula.
+    if (/tiles|MOSAICOS_EQUIPO|mosaicosConFoto/.test(sinComent(AC))) falla(G, AC, 0, "el Catálogo no calcula los mosaicos de la página: ya no se ofrecen (17 dic)");
+    // 3 · La base: «tiles» solo con fotos de /medios/n/ y claves sin control (0217).
     const mg = readFileSync(MG, "utf8").split("\n").map((l) => l.replace(/--.*$/, "")).join("\n");
     if (!/^begin;/m.test(mg) || !/^commit;/m.test(mg) || !/set local lock_timeout = '3s';/.test(mg)) falla(G, MG, 0, "0217 va en una transacción y acota lo que espera el candado (lock_timeout)");
     if (!/add constraint categories_page_admin_portada_propia check \(\s*jsonb_typeof\(page_admin\) = 'object' and \(page_admin - 'hero' - 'tiles'\) = '\{\}'::jsonb/.test(mg)
       || !/not jsonb_path_exists\(page_admin->'tiles', '\$\.keyvalue\(\) \? \(@\.value\.type\(\) != "string" \|\| !\(@\.value like_regex "\^\/medios\/n\/\[0-9a-f\]\{8\}/.test(mg)
       || !/!\(@\.key like_regex "\^\[\^\[:cntrl:\]\]\{1,80\}\$"\)/.test(mg) || !/jsonb_typeof\(page_admin->'tiles'\) = 'object'/.test(mg)) falla(G, MG, 0, "la base impone que page_admin.tiles sea un objeto con solo fotos de /medios/n/ y claves de 1 a 80 caracteres sin control (0217)");
-    // 4 · La página: la mezcla por mosaico en la MISMA consulta (sin N+1) y solo con la foto todavía visible, pública y sin purgar.
-    const ca = sinComent(CA), ps = cuerpoFn(ca, "categoriaPorSlug"), me = (/export const MOSAICOS_EQUIPO = [\s\S]*?\)\)`;/.exec(ca) ?? [""])[0];
-    if (!/`select \$\{MOSAICOS_EQUIPO\("k"\)\} as tiles from categories k where k\.id = \$1`, \[c\.id\]/.test(ps) || (ps.match(/MOSAICOS_EQUIPO\(/g) ?? []).length !== 1 || !/conMosaicos\(\{ \.\.\.c\.page, \.\.\.c\.page_admin \} as Pagina, mt\.rows\[0\]\?\.tiles\)/.test(ps) || !/k\.page_admin - 'tiles' as page_admin/.test(ps)) falla(G, CA, 0, "categoriaPorSlug calcula los mosaicos del equipo (MOSAICOS_EQUIPO) solo de la categoría elegida, en UNA consulta (no para las 17), y los mezcla con conMosaicos; «tiles» no entra a la página tal cual");
-    if (!/m\.owner_kind = 'category' and m\.owner_id = \$\{k\}\.id \|\| '\/' \|\| t\.key and m\.url = t\.value/.test(me) || !/m\.status = 'visible' and m\.purged_at is null and not m\.private\)\)`;/.test(me)) falla(G, CA, 0, "MOSAICOS_EQUIPO: solo la foto de ESE mosaico que sigue visible, pública y sin purgar (si la revisión la bajó, vuelve la original)");
-    const cmo = cuerpoFn(ca, "conMosaicos");
-    if (!cmo || /\b(db|query|await)\b/.test(cmo) || !/photo: tiles\[x\.key\]!/.test(cmo)) falla(G, CA, 0, "conMosaicos solo reparte lo que trajo la consulta (sin una consulta por mosaico): la del equipo → la original → gris");
-    if (!/\$\{MOSAICOS_EQUIPO\("k"\)\} as tiles_equipo/.test(sinComent(AC))) falla(G, AC, 0, "el Super Admin muestra la misma foto que pinta la página (MOSAICOS_EQUIPO)");
-    // 5 · La pantalla: sube por la ruta de las fotos públicas y manda solo el id; «Volver a la original» con motivo.
-    const ui = sinComent(UI);
-    // (30 nov · «Fusión 0260: lo que queda», (1)) Entre subirla y ofrecerla, la pantalla pregunta si es la de un negocio suyo (catFotoSuya: equipoNoActuaSobreSuNegocio).
-    if (!/const r = await subirFoto\(f\);\n\s*const suya = r\.ok && r\.id \? await catFotoSuya\(r\.id\)\.catch\(\(\) => false\) : false;\n\s*setSubeMos\(null\);\n\s*if \(r\.ok && r\.id && r\.url\) setNuevaMos\(\{ key, id: r\.id, url: r\.url, suya \}\);/.test(ui)) falla(G, UI, 0, "la foto del mosaico se sube por subirFoto (la ruta de las fotos públicas, con su revisión)");
-    if (!/hacer: \(m\) => catMosaico\(c\.id, x\.key, nv\.id, m\)/.test(ui) || /catMosaico\([^)]*(?:url|valor|\bv\b)/.test(ui)) falla(G, UI, 0, "la pantalla manda a catMosaico el ID de la foto subida (nunca una dirección ni un texto escrito)");
-    if (!/hacer: \(m\) => catMosaicoOriginal\(c\.id, x\.key, m\)/.test(ui)) falla(G, UI, 0, "la pantalla ofrece «Volver a la original» con su motivo");
-    // 6 · La ayuda de El Compa (regla 9).
+    // 4 · La ayuda lo dice, en los dos idiomas.
     const ay = readFileSync(AY, "utf8");
-    if (!/\*\*Mosaicos de la página:\*\*/.test(ay) || !/\*\*Page tiles:\*\*/.test(ay) || !/Poner en el mosaico/.test(ay) || !/Use on the tile/.test(ay)) falla(G, AY, 0, "la ayuda del Super Admin (ES y EN) explica los mosaicos de la página");
+    if (!/ya no salen en la página de la categoría/.test(ay) || !/no longer show on the category page/.test(ay) || !/se guarda/.test(ay) || !/kept/.test(ay)) falla(G, AY, 0, "la ayuda del Catálogo dice (ES/EN) que la portada y los mosaicos ya no salen en la página y que lo subido se guarda");
   },
 
   /* fotosRevisionPrivacidad: a la segunda opinión (Claude con visión) solo van fotos destinadas a lo público. lib/fotos-segunda-opinion.ts lo
@@ -26423,8 +26370,8 @@ const guardianes = {
      al revés: alrevesBuscarAlMomento · punta a punta: bus9t (7). */
   buscarEscribeAlMomento() {
     const G = "buscarEscribeAlMomento", T = "apps/web/app/(app)/buscar/teclado.tsx", BU = "apps/web/app/(app)/buscar/Buscar.tsx", AS = "apps/web/app/(app)/AppShell.tsx",
-      CA = "apps/web/app/(app)/c/[slug]/Categoria.tsx", DE = "apps/web/app/(app)/buscar/Desplegable.tsx", GL = "apps/web/app/globals.css";
-    for (const f of [T, BU, AS, CA, DE, GL]) if (!existsSync(f)) return falla(G, f, 0, "falta (el toque que abre el teclado o la caja que lo recibe)");
+      BC = "apps/web/app/(app)/c/[slug]/BuscarEnCategoria.tsx", AR = "apps/web/app/(app)/c/[slug]/Armazon.tsx", DE = "apps/web/app/(app)/buscar/Desplegable.tsx", GL = "apps/web/app/globals.css";
+    for (const f of [T, BU, AS, BC, AR, DE, GL]) if (!existsSync(f)) return falla(G, f, 0, "falta (el toque que abre el teclado o la caja que lo recibe)");
     const t = sinComent(T);
     if (!/document\.body\.appendChild\(el\);\s*el\.focus\(\{ preventScroll: true \}\);/.test(t)) falla(G, T, 0, "el puente se enfoca en el mismo toque (appendChild y focus seguidos, sin esperar): fuera del toque iOS no abre el teclado");
     if (!/font-size:16px/.test(t) || !/opacity:0/.test(t) || !/pointer-events:none/.test(t)) falla(G, T, 0, "el puente mide 16 px (con menos, iOS acerca la página al enfocarlo), no se ve y no recibe toques");
@@ -26435,11 +26382,15 @@ const guardianes = {
     // cae entre el cuadro y el repintado, el onChange de esa tecla trae el valor del campo sin lo del puente y lo pisa (tecleando «pollo» mientras llegaba la página, quedaba «lo»).
     if (!/new Event\("input", \{ bubbles: true \}\)/.test(t) || /\bponer\b/.test(t) || /setQ|setState/.test(t)) falla(G, T, 0, "lo del puente entra a la caja por su valor y el evento «input» (nunca por un setState con el estado viejo: una tecla en medio lo pisa)");
     // 3. Cada toque que lleva a Buscar abre el teclado antes de navegar.
-    for (const [f, re] of [[AS, /router\.push\(bp\?\.href \?\? "\/buscar"\)/], [CA, /router\.push\(buscarHref\)/]]) {
+    for (const [f, re] of [[AS, /router\.push\(bp\?\.href \?\? "\/buscar"\)/]]) {
       const lineas = readFileSync(f, "utf8").split("\n"), i = lineas.findIndex((l) => re.test(l));
       if (i < 0) falla(G, f, 0, "no encuentro el toque que lleva a Buscar (si cambió, este guardián se actualiza con él)");
       else if (!/abrirTeclado\([^;]*\);\s*router\.push\(/.test(lineas[i])) falla(G, f, i + 1, "el toque que lleva a Buscar llama abrirTeclado(…) justo antes de navegar: sin eso hay que volver a tocar la caja para escribir");
     }
+    // C-018 → C-021: la página de la categoría no tiene caja propia; el «Buscar» de arriba (AppShell: abre el teclado y navega) busca DENTRO de la categoría
+    // (BuscarEnCategoria, montado por la carcasa) y ninguna pieza de /c/ navega a Buscar por su cuenta (sin abrir el teclado).
+    if (!/usarBuscadorPagina\(ph, `\/buscar\?cat=\$\{slug\}`, \{ slug, label \}\);/.test(sinComent(BC)) || !/<BuscarEnCategoria ph=/.test(sinComent(AR))) falla(G, BC, 0, "en la categoría, el «Buscar» de arriba (que abre el teclado) busca dentro de ella: la carcasa monta BuscarEnCategoria con /buscar?cat=<categoría>");
+    for (const f of codigo) if (f.startsWith("apps/web/app/(app)/c/") && /router\.push\([^)]*\/buscar/.test(sinComent(f))) falla(G, f, 0, "una pieza de la categoría navega a Buscar sin abrir el teclado (el toque de Buscar es el de arriba)");
     const bu = sinComent(BU);
     if (!/usarTeclado\(inRef\)/.test(bu) || !/window\.addEventListener\(evento, tomar\)/.test(bu)) falla(G, BU, 0, "la caja de Buscar toma el foco del puente al montarse y cada vez que se toca «Buscar» (usarTeclado(inRef) y su evento)");
     // 4. El anillo global de foco: una sola excepción.
@@ -37139,7 +37090,7 @@ const guardianes = {
       if (!/for \(const \[k, sha\] of \[\['cat', shaFoto\], \['cat-original', shaOriginal\]\]\)/.test(t) || !/ok\(st === 200 && !!shaFoto && !!shaOriginal, /.test(t))
         falla(G, f, 0, "la foto de su negocio no queda sembrada en sus dos formas (la reducida y la original), o no se comprueba");
     }
-    if (vistos < 1) falla(G, "pruebas/e2e", 0, "esperaba ver equipo9b2 (elige una foto y siembra su sha): ¿el guardián dejó de mirar?");
+    void vistos; // 17 dic · equipo9b2 ya no siembra la foto del Catálogo (la portada de la categoría se retiró); la prueba que vuelva a sembrar por sha cae aquí.
     if (!/if \(x\.st === 0 \|\| x\.st === 400\) x = await una\(file\.size > 0 && file\.size <= TOPE_FOTO \? file : f\);/.test(s))
       falla(G, F, 0, "el reintento de la subida cambió: revisa si «la misma foto» sigue teniendo dos formas (y este guardián con ella)");
   },

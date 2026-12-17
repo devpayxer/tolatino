@@ -33,6 +33,16 @@
       "desde_porque": "17 dic · Las tarjetas cambian con la hora de Hazleton (abierto o cerrado, «Recoge en N min» solo si abre hoy): desde la lista hacia abajo se tapa; arriba quedan los filtros, las pestañas y los iconos."
     },
     {
+      "id": "categoria-belleza",
+      "ruta": "/c/belleza",
+      "cuenta": null
+    },
+    {
+      "id": "categoria-hogar",
+      "ruta": "/c/hogar",
+      "cuenta": null
+    },
+    {
       "id": "mi-cuenta",
       "ruta": "/cuenta",
       "cuenta": "5705550122"

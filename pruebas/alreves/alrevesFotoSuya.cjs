@@ -11,12 +11,7 @@ const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } el
 const G = 'fotoSuyaDosFormas', E = 'pruebas/e2e/equipo9b2.cjs', F = 'apps/web/lib/subir-foto.ts';
 const casos = [
   // [qué se siembra, archivo, texto, cambio, debe caer]
-  ['equipo9b2 vuelve a sembrar solo la forma reducida (la roja del CI)', E, "for (const [k, sha] of [['cat', shaFoto], ['cat-original', shaOriginal]])", "for (const [k, sha] of [['cat', shaFoto]])", true],
-  ['sin subir la forma original', E, "const st = await enviar(B + '/api/medios',", "const st = 200; void (B + '/api/medios',", true],
-  ['sin comprobar que quedó sembrada', E, 'ok(st === 200 && !!shaFoto && !!shaOriginal, ', 'void (st === 200 && !!shaFoto && !!shaOriginal, ', true],
   ['el reintento de la app cambia sin revisar la prueba', F, 'x = await una(file.size > 0 && file.size <= TOPE_FOTO ? file : f);', 'x = await una(f);', true],
-  // Control: no debe caer.
-  ['control: otro texto en la comprobación', E, 'la foto queda en NH en sus dos formas', 'la foto queda en NH en sus dos formas (reducida y original)', false],
 ];
 const correr = () => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }

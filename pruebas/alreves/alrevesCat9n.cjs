@@ -32,6 +32,10 @@ const casos = [
   ['categoriaPorCiudad', NP, 'categorias(lang, loc.ciudad), conteos(loc)', 'categorias(lang), conteos(loc)'],
   ['categoriaPorCiudad', BU, 'join categories c on c.id = s.category_id and not ($1 = any(c.off_cities))', 'join categories c on c.id = s.category_id'],
   ['categoriaPorCiudad', CS, '  if (!(await categoriaActivaEn(c.id, loc.ciudad))) notFound();\n', ''],
+  // C-018 → C-021: la revisión después de pintar las 16; la lista de las 16 sin resultados(); otra pantalla que pinta la de Comida sin la revisión.
+  ['categoriaPorCiudad', CS, '  if (!(await categoriaActivaEn(c.id, loc.ciudad))) notFound();', '  if (sp.p === "x") return <CategoriaPagina {...({} as never)} />;\n  if (!(await categoriaActivaEn(c.id, loc.ciudad))) notFound();'],
+  ['categoriaPorCiudad', W + 'app/(app)/c/[slug]/CategoriaVista.tsx', '    resultados({ punto: loc, cat, sub: regla,', '    listaSinCiudad({ punto: loc, cat, sub: regla,'],
+  ['categoriaPorCiudad', NP, 'categorias(lang, loc.ciudad), conteos(loc)', 'categorias(lang, loc.ciudad), conteos(loc), <ComidaPagina {...({} as never)} />'],
   ['categoriaPorCiudad', PU + 'acciones.ts', '  if (d.cat && !kc?.ok) return no(', '  if (false) return no('],
   ['categoriaPorCiudad', PU + 'PasosBC.tsx', 'TILES.filter((t) => !off.includes(t[0])).map(', 'TILES.map('],
   // ── moduloPorCiudad ──

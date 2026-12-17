@@ -74,12 +74,13 @@ const caso = (vid) => sql(`select id from queue_items where queue = 'medios' and
     // El botón dice «▶» hasta que el video arranca (evento «play»: VideoPortada › mueve); isVisible() no espera. Se espera a que lo diga (CI 49034016627).
     ok(await espera(async () => await pv.getByText('SIN SONIDO').first().isVisible(), 20000), 'con «SIN SONIDO · TOCA»');
     await pv.screenshot({ path: OUT + 'c001-ficha-390.png' });
-    // 21 nov · En «Relevancia» los negocios Pro ROTAN cada día (lib/categoria.ts) y la lista trae 10 por página: el negocio de la prueba no siempre
-    // cae en la primera (el 21 nov no caía: CI 44866551623 y 44872463837). Se busca su tarjeta página por página, hasta la que hoy le toca.
-    // C-018 · La página de Comida ya no lleva tarjetas con video (la tarjeta A es igual para todos): se comprueba eso. El video de la tarjeta sigue en las otras
-    // categorías: se mira en Belleza con el mismo video aprobado puesto a una barbería Pro (copia de la fila; al final queda «quitado»).
-    await pv.goto(B + '/c/comida'); await pv.waitForLoadState('networkidle').catch(() => {});
-    ok(await pv.locator('video[data-video-tarjeta]').count() === 0 && await pv.locator('[data-tl="TarjetaCategoria"]').count() > 0, '/c/comida (C-018): sin tarjetas con video');
+    // C-019 · Belleza ya usa la tarjeta A para todos (decisión del fundador, 17 dic): sin video ni vitrina de 3 fotos en la lista; el video de C-001 sigue en Patrocinados de las demás pantallas.
+    await pv.goto(B + '/c/belleza'); await pv.waitForLoadState('networkidle').catch(() => {});
+    ok(await pv.locator('video[data-video-tarjeta]').count() === 0 && await pv.locator('[data-tl="TarjetaCategoria"]').count() > 0, '/c/belleza (C-019): sin tarjetas con video, la misma tarjeta A para todos');
+    await pv.screenshot({ path: OUT + 'c001-tarjeta-390.png' });
+    // Vitrina (AK): el video se mueve SOLO en la celda grande de la galería y ya no hay anillo sobre un logo.
+    // La tarjeta con vitrina (video en la celda grande, caja HOY) sigue en Buscar: ahí se mira lo mismo, con el video aprobado puesto a una barbería Pro de
+    // Belleza (copia de la fila; al final queda «quitado») y su oferta de hoy.
     BB = sql(`select b.id from businesses b join business_stats_cache s on s.business_id = b.id where b.category_id = 'NEG-BELL' and b.city_id = 'hzl' and b.status = 'active' and s.plan = 'pro'
       and not exists (select 1 from business_videos v where v.business_id = b.id and v.status = 'aprobado') order by b.id limit 1`);
     sql(`insert into business_videos (business_id, city_id, url, poster_url, seconds, width, height, bytes, status, reviewed_by, reviewed_at, uploaded_by)
@@ -88,20 +89,8 @@ const caso = (vid) => sql(`select id from queue_items where queue = 'medios' and
     if (NOVB) sql(`update businesses set modules_on = array_append(modules_on, 'nov') where id = '${BB}'`); // «Novedades» encendido (post_en_vivo lo exige)
     POSTB = sql(`insert into business_posts (business_id, city_id, kind, title, body, ends_at, created_by, price_now_cents, price_was_cents)
       select '${BB}', city_id, 'oferta', 'Hoy hay sancocho de la casa', 'Desde las 11.', now() + interval '1 day', '${D0}', 900, 1200 from businesses where id = '${BB}' returning id`).split('\n')[0];
-    // 21 nov · En «Relevancia» los negocios Pro ROTAN cada día y la lista trae una página a la vez: se busca su tarjeta página por página, hasta la que hoy le toca.
     const NOMBREBB = sql(`select name from businesses where id = '${BB}'`);
-    const tarjeta = pv.locator('article[data-vitrina]', { hasText: NOMBREBB }).locator('video[data-video-tarjeta]').first();
-    let conVideo = false;
-    for (let pg = 1; pg <= 8 && !conVideo; pg++) {
-      await pv.goto(B + `/c/belleza${pg > 1 ? `?p=${pg}` : ''}`);
-      conVideo = await espera(async () => (await tarjeta.count()) > 0, pg === 1 ? 6000 : 4000);
-    }
-    ok(conVideo, 'la tarjeta de la página de categoría (Belleza) lleva el video');
-    await tarjeta.scrollIntoViewIfNeeded();
-    // Chromium de Playwright no trae H.264: se comprueba que esta es LA elegida para moverse (solo una a la vez), no que reproduzca.
-    ok(await espera(async () => pv.evaluate(() => document.querySelectorAll('video[data-video-tarjeta][data-centro]').length === 1)), 'y es la única elegida para moverse (la del centro)');
-    await pv.screenshot({ path: OUT + 'c001-tarjeta-390.png' });
-    // Vitrina (AK): el video se mueve SOLO en la celda grande de la galería y ya no hay anillo sobre un logo.
+    await pv.goto(B + '/buscar?q=' + encodeURIComponent(NOMBREBB)); await pv.waitForLoadState('networkidle').catch(() => {});
     const cartaV = pv.locator('article[data-vitrina="pro"]', { has: pv.locator('video[data-video-tarjeta]'), hasText: NOMBREBB }).first(); // `has` se busca DENTRO de la tarjeta: no puede empezar por `article`
     ok(await cartaV.locator('[data-celda="grande"] video[data-video-tarjeta]').count() === 1 && await cartaV.locator('[data-celda="chica"] video').count() === 0, 'el video está en la celda GRANDE de la galería (y en ninguna otra)');
     ok(await cartaV.locator('[data-anillo]').count() === 0, 'la tarjeta ya no lleva el anillo del logo');

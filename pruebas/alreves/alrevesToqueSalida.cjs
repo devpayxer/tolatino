@@ -19,7 +19,7 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'toqueSobreviveSalida';
 const FI = 'apps/web/app/(app)/n/[id]/Ficha.tsx', FN = 'apps/web/app/(app)/n/[id]/FichaNueva.tsx', TN = 'apps/web/app/(app)/TarjetaNegocio.tsx',
-  CA = 'apps/web/app/(app)/c/[slug]/Categoria.tsx', MA = 'apps/web/app/(app)/mapa/Mapa.tsx', AC = 'apps/web/app/(app)/acciones.ts',
+  CA = 'apps/web/app/(app)/c/[slug]/SemillasComida.tsx', MA = 'apps/web/app/(app)/mapa/Mapa.tsx', AC = 'apps/web/app/(app)/acciones.ts',
   CT = 'apps/web/lib/contar-toque.ts', RT = 'apps/web/app/api/toque/route.ts', LT = 'apps/web/lib/toques.ts',
   AR = 'apps/web/app/_cascara/Arranque.tsx', PT = 'apps/web/app/(app)/c/[slug]/Patrocinados.tsx', PE = 'apps/web/app/(app)/eventos/PatrocinadosEventos.tsx',
   LP = 'apps/web/lib/patrocinio-entrada.ts', LD = 'apps/web/lib/patrocinio.ts', TK = 'pruebas/e2e/tarAK.cjs', PK = 'pruebas/e2e/pat002.cjs',

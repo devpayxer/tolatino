@@ -24,7 +24,7 @@ const casos = [
   // las pantallas
   [G, 'apps/web/app/(app)/n/[id]/Kit4i.tsx', "backgroundImage: fotoFondo(u, w),", "backgroundImage: `url(${u})`,"],
   [G, 'apps/web/app/(app)/eventos/Eventos.tsx', '<Foto src={s.img} alt="" ancho={78} className', '<img src={s.img} alt="" className'],
-  [G, 'apps/web/app/(app)/c/[slug]/Categoria.tsx', "backgroundImage: fotoFondo(url, w),", "backgroundImage: `url(${url})`,"],
+  [G, 'apps/web/app/(app)/c/[slug]/Patrocinados.tsx', "style={b.photo ? { backgroundImage: fotoFondo(b.photo, 168) } : undefined}", "style={b.photo ? { backgroundImage: `url(${b.photo})` } : undefined}"],
   [G, 'apps/web/app/(app)/publica/PasosFH.tsx', "`${fotoFondo(foto(d.cover, 600), 540)} center/cover, var(--tl-photo-bg)`", "`url(\"${foto(d.cover, 600)}\") center/cover, var(--tl-photo-bg)`"],
   [G, 'apps/web/app/admin/HiloAdmin.tsx', "background: `${fotoFondo(u, 360)} center/cover`", "background: `url(${u}) center/cover`"],
   [G, 'apps/web/app/panel/Panel.tsx', "backgroundImage: fotoCss(bz.ph, n),", "backgroundImage: bz.ph,"],

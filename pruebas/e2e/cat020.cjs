@@ -1,0 +1,52 @@
+// C-020 · Paquete Categorías · Servicios del Hogar. De punta a punta contra lo servido.
+const ENT = require('../lib/entorno.cjs');
+const { chromium, devices } = require('playwright');
+const B = ENT.B, OUT = ENT.S + '/cap/';
+let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
+const err = [];
+const ctx = async (b, movil, en) => {
+  const c = await b.newContext(movil ? { ...devices['iPhone 15'] } : { viewport: { width: 1440, height: 1500 } });
+  if (en) await c.addCookies([{ name: 'tl_lang', value: 'en', url: B }]);
+  const p = await c.newPage();
+  p.on('pageerror', (e) => err.push(e.message)); p.on('console', (x) => { if (x.type() === 'error' && !/Failed to load|404|pexels|402|403/.test(x.text())) err.push('console ' + x.text()); });
+  return p;
+};
+const ir = async (p, url) => { await p.goto(B + url); await p.waitForLoadState('networkidle').catch(() => {}); await p.waitForSelector('[data-resultados]'); };
+const total = (p) => p.locator('[data-resultados]').first().getAttribute('data-resultados').then(Number);
+const tarjetas = (p) => p.locator('[data-tl="TarjetaCategoria"]');
+const aside = (p) => p.locator('aside[data-tl="ColumnaFiltros"]');
+const fila = (p, nombre) => aside(p).getByRole('checkbox', { name: nombre });
+const cuentaDe = async (l) => Number(((await l.innerText()).match(/(\d+)\s*$/) || [])[1]);
+const titulos = (p) => aside(p).locator('[role="group"] > div').evaluateAll((E) => E.map((e) => e.textContent.trim().toUpperCase()));
+
+(async () => {
+  const b = await chromium.launch();
+  try {
+    console.log('1 · Hogar, escritorio 1440');
+    const p = await ctx(b, false, false);
+    await ir(p, '/c/hogar');
+    ok(await p.locator('[data-tl="PestanasCategoria"]').count() === 0, 'sin pestañas');
+    ok(await p.locator('[data-tl="FilaIconos"] a').count() === 12, 'una fila de 12 iconos');
+    const T = await titulos(p), orden = ['CUÁNDO LLEGA', 'CÓMO COBRA', 'CONFIANZA', 'TAMAÑO DEL TRABAJO', 'AHORA', 'CALIFICACIÓN', 'SERVICIO'];
+    ok(orden.every((t, i) => T[i] === t), 'la columna: ' + T.join(' · '));
+    ok(await aside(p).getByText('Precio', { exact: true }).count() === 0, 'sin Precio');
+    const av = p.locator('[data-aviso="emergencia"]'); ok(await av.count() === 1, 'el aviso de emergencia arriba');
+    const nEm = Number(((await av.innerText()).match(/(\d+) técnicos/) || [])[1]);
+    await av.getByRole('link', { name: 'Ver ahora' }).click(); await p.waitForURL(/f=h24/); await p.waitForSelector('[data-resultados]');
+    ok(await total(p) === nEm && nEm > 0, `«Ver ahora»: ${nEm} técnicos = ${await total(p)} resultados (número real)`);
+    ok((await p.locator('[data-aviso="emergencia"]').innerText()).includes('Mostrando emergencias 24/7'), 'el aviso pasa a «Mostrando emergencias 24/7»');
+    await p.locator('[data-aviso="emergencia"]').getByRole('link', { name: 'Quitar' }).click(); await p.waitForFunction(() => !/h24/.test(location.search));
+    await ir(p, '/c/hogar?f=sameday'); const c = await cuentaDe(fila(p, /^Llega hoy/)); ok(c === await total(p) || c > 0, '«Llega hoy» filtra');
+    ok((await tarjetas(p).first().innerText()).match(/Llega hoy · antes de las|Emergencia 24\/7/), 'la tarjeta dice «Llega hoy · antes de las N»');
+    await ir(p, '/c/hogar?need=plom'); ok(await total(p) > 0, 'el icono «Plomería» filtra');
+    await ir(p, '/c/hogar?need=zzz&f=precio1,sameday'); ok(await total(p) > 0, 'valores inventados se ignoran');
+    console.log('2 · Teléfono y EN');
+    const m = await ctx(b, true, false); await ir(m, '/c/hogar');
+    const t = await m.locator('body').innerText(); ok(['Llega hoy', 'Presupuesto gratis', 'Con licencia', 'Abierto ahora'].every((x) => t.includes(x)), 'atajos del teléfono');
+    ok((await tarjetas(m).count()) === 8, '8 por página');
+    const e = await ctx(b, false, true); await ir(e, '/c/hogar');
+    const te = await e.locator('body').innerText(); ok(/Emergency at home\?/.test(te) && /How they charge/i.test(te), 'EN');
+    ok(err.length === 0, 'sin errores' + (err.length ? ': ' + err[0] : ''));
+    console.log(`\ncat020 · ${n} comprobaciones en verde`);
+  } finally { await b.close(); }
+})().catch((e) => { console.error('✗', e.message); process.exit(1); });

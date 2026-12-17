@@ -43,41 +43,12 @@ export async function categoriaPorSlug(slug: string) {
     `select k.id, k.short->>'es' as es, k.page, k.page_admin - 'tiles' as page_admin from categories k where k.status = 'on' order by k.sort`);
   const c = r.rows.find((x) => slugCat(x.es) === slug);
   if (!c || !c.page || !("title" in c.page)) return null;
-  // Los mosaicos del equipo, solo de ESTA categoría (una consulta, a la par de las subcategorías vivas; nunca una por mosaico).
-  const [sv, mt] = await Promise.all([
-    db().query<{ id: string }>(`select id from subcategorias_vivas where category_id = $1`, [c.id]),
-    db().query<{ tiles: Record<string, string> }>(`select ${MOSAICOS_EQUIPO("k")} as tiles from categories k where k.id = $1`, [c.id]),
-  ]);
+  // 17 dic · Las fotos de los mosaicos que ponía el equipo (page_admin.tiles, 0217) ya no salen: la página nueva (C-018 → C-021) pinta iconos y banderas.
+  // Lo subido sigue guardado (nada se borra); aquí solo no se lee.
+  const sv = await db().query<{ id: string }>(`select id from subcategorias_vivas where category_id = $1`, [c.id]);
   const vivas = new Set(sv.rows.map((x) => x.id));
-  return { id: c.id, page: sinApagadas(conMosaicos({ ...c.page, ...c.page_admin } as Pagina, mt.rows[0]?.tiles), vivas) };
+  return { id: c.id, page: sinApagadas({ ...c.page, ...c.page_admin } as Pagina, vivas) };
 }
-
-/* Mosaicos con foto del equipo (Super Admin › Catálogo › la categoría › «Mosaicos de la página», 0217). categories.page_admin.tiles guarda
-   { <clave del mosaico>: "/medios/n/<uuid>.jpg" }; aquí salen solo los que tienen su foto TODAVÍA visible, pública y sin purgar (media owner_kind
-   'category', owner_id '<categoría>/<clave>'): si la revisión la bajó después, vuelve la original. Va DENTRO de la consulta de la categoría (una
-   subconsulta por categoría, con media_owner_idx), nunca una consulta por mosaico. La página lee sin memoria (force-dynamic): se ve en la siguiente carga. */
-export const MOSAICOS_EQUIPO = (k: string) =>
-  `(select coalesce(jsonb_object_agg(t.key, t.value), '{}'::jsonb) from jsonb_each_text(coalesce(${k}.page_admin->'tiles', '{}'::jsonb)) t
-     where exists (select 1 from media m where m.owner_kind = 'category' and m.owner_id = ${k}.id || '/' || t.key and m.url = t.value
-                     and m.status = 'visible' and m.purged_at is null and not m.private))`;
-/* La foto de cada mosaico: la del equipo (aprobada y visible) → la original de la página → sin foto (el gris de siempre). */
-export function conMosaicos(p: Pagina, tiles: Record<string, string> | null | undefined): Pagina {
-  if (!tiles || !Object.keys(tiles).length) return p;
-  const t = (x: Mosaico): Mosaico => (Object.hasOwn(tiles, x.key) ? { ...x, photo: tiles[x.key]! } : x);
-  return { ...p, rows: p.rows.map((r) => (r.kind === "photo" ? { ...r, items: r.items.map(t), more: r.more.map(t) } : r)), chapters: p.chapters.map((g) => ({ ...g, items: g.items.map(t) })) };
-}
-/* Los mosaicos que muestran foto (filas de fotos y capítulos; las filas de chips y la lista de «Ver todas» no llevan foto), una vez por clave y en el
-   orden de la página: los que el Super Admin puede cambiar. `donde` = el título de la fila o del capítulo donde sale primero. */
-export type MosaicoFoto = { key: string; label: Bi; photo: string | null; donde: Bi };
-export function mosaicosConFoto(p: Pagina): MosaicoFoto[] {
-  const out = new Map<string, MosaicoFoto>();
-  const add = (x: Mosaico, donde: Bi) => { if (!out.has(x.key)) out.set(x.key, { key: x.key, label: x.label, photo: x.photo, donde }); };
-  for (const r of p.rows ?? []) if (r.kind === "photo") for (const x of r.items) add(x, r.title);
-  for (const g of p.chapters ?? []) for (const x of g.items) add(x, g.title);
-  return [...out.values()];
-}
-/* La clave de un mosaico tal como la guarda la base (0217: de 1 a 80 caracteres, sin caracteres de control). */
-export const claveMosaico = (x: unknown): x is string => typeof x === "string" && x.length >= 1 && x.length <= 80 && !/[\u0000-\u001F\u007F]/.test(x);
 
 /* Una subcategoría que el equipo quitó (Super Admin › Catálogo) no sale como mosaico ni como capítulo: la regla de
    cada mosaico pierde esa subcategoría y, si no le queda ninguna, el mosaico sale de la página. */
@@ -110,7 +81,10 @@ export function mosaicos(p: Pagina): Map<string, Regla> {
 
 /* C-018 · Lo que la página de Comida suma a un pedido: `subGrupos` = grupos de subcategorías (País, Tipo de comida): dentro de un grupo, cualquiera; entre
    grupos, todos. `tagsOr` = las etiquetas de `filtros` que se suman entre sí (Delivery, Pickup, Comer allí, Catering: «lo que ofrece cualquiera de ellas»). */
-export type PedidoGrupos = { subGrupos?: string[][]; tagsOr?: string[] };
+export type PedidoGrupos = { subGrupos?: string[][]; tagsOr?: string[]; sqls?: Cond[] };
+/* C-019 → C-021 · Una condición ya armada por la vista de la categoría (grupo con «o» dentro, entre grupos «y»): recibe `add` para meter sus valores como parámetros
+   ($n) y devuelve el texto SQL. La vista nunca arma SQL con texto de la URL: solo valores validados contra lo que la categoría ofrece. */
+export type Cond = (add: (v: unknown) => string) => string;
 export type Pedido = { punto: Punto; cat: string; sub: Regla | null; filtros: string[]; orden: Orden; pagina: number; porPagina?: number } & PedidoGrupos;
 /* C-018 · Tipo de lugar de Comida, derivado (sin columna): camión de comida (NEG-FOOD-06/07), hecho en casa (opera desde casa o «Comida casera»),
    cafetería (49), panadería (42) y restaurante (el resto). La tarjeta lo muestra y el filtro «Tipo de lugar» lo usa: la MISMA expresión. */
@@ -139,8 +113,19 @@ export type Resultado = {
   // (Comida); y, de EXTRAS() en la misma consulta, «desde $N» (Belleza: su servicio visible más barato), «llega hoy» (Auto/Hogar: antes de qué hora
   // y si atiende 24/7) y la oferta viva (Pro).
   precio?: 1 | 2 | 3 | null; anos?: number | null; lugar?: Lugar | null;
-  desdeCents?: number | null; llegaHoy?: { antesDe: number | null; h24: boolean } | null; oferta?: string | null;
+  desdeCents?: number | null; llegaHoy?: { antesDe: number | null; h24: boolean; tarifaCents?: number | null } | null; oferta?: string | null;
 };
+
+/* El SQL de UNA clave de filtro simple (no precio, lugar ni distancia): las que no son etiquetas de filter_values y, si no, la etiqueta. */
+export function condicionClave(f: string, add: (v: unknown) => string): string {
+  if (f === "oferta") return `s.plan = 'pro' and exists (select 1 from business_posts p where ${OFERTA_VIVA("p", "b.id")})`;
+  if (f === "y10") return `b.founded_year <= extract(year from t.t)::int - 10`;
+  if (f === "open") return `negocio_abierto(b.id, t.t)`;
+  if (f === "verified") return `s.verified`;
+  if (f === "r45") return `s.rating_avg >= 4.5`;
+  if (f === "r40") return `s.rating_avg >= 4`;
+  return `b.filter_values @> array[${add(f)}]::text[]`;
+}
 
 /* Condiciones SQL de un mosaico y de los filtros. Los valores siempre van como parámetros. */
 export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, params: unknown[]) {
@@ -166,15 +151,10 @@ export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, p
     if (/^precio[123]$/.test(f)) precios.push(Number(f.slice(6)));
     else if (f.startsWith("lugar-") && (LUGARES as readonly string[]).includes(f.slice(6))) lugares.push(f.slice(6));
     else if (/^mi[135]$/.test(f)) mi = Math.min(mi ?? 99, Number(f.slice(2)));
-    else if (f === "oferta") w.push(`s.plan = 'pro' and exists (select 1 from business_posts p where ${OFERTA_VIVA("p", "b.id")})`);
-    else if (f === "y10") w.push(`b.founded_year <= extract(year from t.t)::int - 10`);
-    else if (f === "open") w.push(`negocio_abierto(b.id, t.t)`);
-    else if (f === "verified") w.push(`s.verified`);
-    else if (f === "r45") w.push(`s.rating_avg >= 4.5`);
-    else if (f === "r40") w.push(`s.rating_avg >= 4`);
-    else if (p.tagsOr?.includes(f)) orTags.push(f);
-    else w.push(`b.filter_values @> array[${add(f)}]::text[]`);
+    else if (p.tagsOr?.includes(f) && !["oferta", "y10", "open", "verified", "r45", "r40"].includes(f)) orTags.push(f);
+    else w.push(condicionClave(f, add));
   }
+  for (const c of p.sqls ?? []) w.push(c(add));
   if (orTags.length) w.push(`b.filter_values && ${add(orTags)}::text[]`);
   for (const g of p.subGrupos ?? []) if (g.length) w.push(`b.subcategory_ids && ${add(g)}::text[]`);
   if (precios.length) w.push(`b.price_level = any(${add([...new Set(precios)])}::smallint[])`);
@@ -222,7 +202,7 @@ export const conFotos = <X extends ConFotosJ>({ fotos_j, ...x }: X) => {
 export const EXTRAS = (x: string) =>
   `case when ${x}.cat = 'NEG-BELL' then (select min(i.price_cents) from items i where i.business_id = ${x}.id and ${SERVICIO_BELLEZA("i")}
                                             and not i.is_extra and i.price_cents > 0) end as "desdeCents",
-   case when ${x}.cat in ('NEG-AUTO', 'NEG-HOGAR') then (select jsonb_build_object('antesDe', ts.same_day_cutoff_h, 'h24', ts.h24) from trade_settings ts where ts.business_id = ${x}.id) end as "llegaHoy",
+   case when ${x}.cat in ('NEG-AUTO', 'NEG-HOGAR') then (select jsonb_build_object('antesDe', ts.same_day_cutoff_h, 'h24', ts.h24, 'tarifaCents', ts.labor_rate_cents) from trade_settings ts where ts.business_id = ${x}.id) end as "llegaHoy",
    case when ${x}.pro then (select p.title from business_posts p where ${OFERTA_VIVA("p", `${x}.id`)} order by p.publish_at desc, p.id desc limit 1) end as oferta`;
 
 /* Fiestas (4t): «Libre este sábado» cambia solo a medianoche; la primera vez del día que alguien mira la categoría en una
@@ -241,6 +221,11 @@ async function hoyTrans(ciudad: string) {
   if (TRANS_HOY.get(ciudad) === hoy) return;
   TRANS_HOY.set(ciudad, hoy);
   await (await import("./transporte")).refrescarTransCiudad(ciudad).catch(() => TRANS_HOY.delete(ciudad));
+}
+/* Lo del día que se recalcula al primer vistazo (Fiestas: fechas libres; Transporte: «Disponible hoy»): se hace ANTES de contar, para que los contadores y la lista hablen de lo mismo. */
+export async function prepararCategoria(cat: string, ciudad: string) {
+  if (cat === "NEG-FIESTA") await fechasFiestas(ciudad);
+  if (cat === "NEG-TRANS") await hoyTrans(ciudad);
 }
 export async function resultados(p: Pedido): Promise<{ items: Resultado[]; total: number; pagina: number; paginas: number; porPagina: number }> {
   if (p.cat === "NEG-FIESTA") await fechasFiestas(p.punto.ciudad);
