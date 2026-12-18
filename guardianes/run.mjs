@@ -27708,6 +27708,8 @@ const guardianes = {
     // Los avisos llevan la marca junto al nombre de quien los provoca (en el idioma de quien los recibe).
     const H = "apps/web/lib/comunidad-hilo.ts";
     if (existsSync(H) && (sinComent(H).match(/\{ nombre: nombreConMarca\(yo\.nombre, yo\.anfitrion\)/g) ?? []).length < 2) falla(G, H, 0, "el aviso de un comentario o de «Me sirvió» pinta el nombre sin la marca de anfitrión");
+    // 18 dic (0483) · Cada aviso agrupado de la Comunidad (avisarCom: comentarios, respuestas, menciones, Me gusta) también lleva la marca.
+    if (existsSync(H)) for (const m of sinComent(H).matchAll(/avisarCom\([^{]*\{ nombre: ([^,]+?),/g)) if (!/^nombreConMarca\(yo\.nombre$/.test(m[1])) falla(G, H, 0, "un aviso de la Comunidad (avisarCom) pinta el nombre sin la marca de anfitrión");
     // Por clase: cada pantalla que pinta a un autor de la Comunidad usa marcaAnfitrion().
     // 5b · Publicacion.tsx: el lado «Quien publica» del escritorio pintaba el rango (Recluta) de una voz en vez de su marca (cazado en las capturas).
     const SITIOS = ["apps/web/app/(app)/comunidad/Tarjeta.tsx", "apps/web/app/(app)/comunidad/p/[id]/Hilo.tsx", "apps/web/app/(app)/comunidad/p/[id]/Publicacion.tsx", "apps/web/app/(app)/comunidad/v/[id]/Vecino.tsx",
