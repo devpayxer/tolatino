@@ -4,6 +4,8 @@ import { catalogoConfig, cfgSql } from "./config";
 import { db } from "./db";
 import { qAcceso } from "./acceso-db";
 import { slugCat } from "./directorio";
+import { perfilesDe, plantillasDe, type Perfil, type Plantilla } from "./catalogo-sub";
+import { KINDS, rubroDe } from "./oficios";
 
 /* ADM-CAT · Catálogo (Super Admin.dc.html secCat / catDetail / filtDetail): las 17 categorías con sus subcategorías,
    los sinónimos de Buscar, lo que se busca sin oferta, los filtros de cada categoría y los módulos. Todo sale de la
@@ -38,9 +40,12 @@ export async function categoriaAdmin(id: string) {
      ofrece. Lo subido sigue guardado (categories.page_admin y sus fotos, nada se borra). */
   const [subs, negocios, rapidos, hist, ciudades, otras] = await Promise.all([
     // 9n · Las fusionadas salen con el nombre de la que las recibió (Separar las devuelve).
-    db().query<{ id: string; es: string; en: string; status: string; n: number; equipo: boolean; reason: string | null; into_id: string | null; into_es: string | null }>(
+    db().query<{ id: string; es: string; en: string; status: string; n: number; equipo: boolean; reason: string | null; into_id: string | null; into_es: string | null; plantillas: number; perfil: boolean }>(
       `select s.id, s.name->>'es' as es, s.name->>'en' as en, s.status, s.created_by is not null as equipo, s.status_reason as reason,
               s.merged_into as into_id, d.name->>'es' as into_es,
+              -- A2 · cuántas plantillas encendidas tiene y si tiene perfil propio (dos subconsultas por fila, sin N+1 desde el código)
+              (select count(*)::int from service_templates t where t.subcategory_id = s.id and t.status = 'on') as plantillas,
+              exists (select 1 from subcategory_profiles p where p.subcategory_id = s.id) as perfil,
               case when s.status = 'merged' then coalesce((select cardinality(m.business_ids) from subcategory_merges m where m.from_id = s.id and m.undone_at is null), 0)
                    else (select count(*)::int from businesses b where b.subcategory_ids @> array[s.id] and b.status = 'active') end as n
          from subcategories s left join subcategories d on d.id = s.merged_into where s.category_id = $1 order by s.sort, s.id`, [id]),
@@ -200,4 +205,22 @@ export async function cargoDealer() {
             (select count(*)::int from dealer_settings where doc_fee_cents >= ${cfgSql("dealer_doc_fee_cap_cents")}) as "enTope",
             (select count(*)::int from vehicle_listings where status in ('lot', 'pending')) as carros`)).rows[0]!;
   return { ...x, historial: await historial(["platform_config"], "dealer_doc_fee_cap_cents") };
+}
+
+
+/* A2 · Catálogo › una subcategoría › «Experiencia y servicios»: su perfil (cómo se comporta) y sus plantillas de servicios, encendidas y apagadas, cada una con
+   cuántos servicios de negocios la usan (una sola consulta agregada). `kinds` = las formas de cobrar que permite el rubro de su categoría (lib/oficios.ts). */
+export type PlantillaAdmin = Plantilla & { usos: number };
+export async function subExperiencia(id: string) {
+  if (!/^NEG-[A-Z]+-\d{2,3}$/.test(id)) return null;
+  const s = (await db().query<{ id: string; cat: string; catEs: string; catEn: string; es: string; en: string; status: string }>(
+    `select s.id, s.category_id as cat, k.name->>'es' as "catEs", k.name->>'en' as "catEn", s.name->>'es' as es, coalesce(s.name->>'en', s.name->>'es') as en, s.status
+       from subcategories s join categories k on k.id = s.category_id where s.id = $1`, [id])).rows[0];
+  if (!s) return null;
+  const rubro = rubroDe(s.cat), [perfiles, plantillas, hist] = await Promise.all([perfilesDe([id]), plantillasDe([id], false), historial(["subcategory"], id)]);
+  const ids = plantillas.map((t) => t.id);
+  const usos = new Map((ids.length ? (await db().query<{ id: string; n: number }>(
+    `select template_id::text as id, count(*)::int as n from items where template_id = any($1::bigint[]) group by template_id`, [ids])).rows : []).map((x) => [x.id, x.n]));
+  const perfil: Perfil | null = perfiles.get(id) ?? null;
+  return { ...s, rubro, kinds: rubro ? KINDS[rubro] : [], perfil, plantillas: plantillas.map((t) => ({ ...t, usos: usos.get(t.id) ?? 0 })) as PlantillaAdmin[], historial: hist };
 }
