@@ -13,6 +13,7 @@ import { recalcularFiltrosSP } from "@/lib/salud-pro";
 import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { rubroDe } from "@/lib/oficios";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const limpio = (m: unknown, max = 500) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -126,6 +127,9 @@ export async function subMover(id: string, cat: string, motivo: string): Promise
     if (!x) return E2("Esa subcategoría no existe.", "That subcategory does not exist.");
     if (x.status === "merged") return E2("Está fusionada: sepárala antes de moverla.", "It is merged: split it before moving it.");
     if (x.cat === cat) return E2("Ya está en esa categoría.", "It is already in that category.");
+    // Una subcategoría con perfil (sus servicios sugeridos y formas de cobrar, 0484) solo se mueve dentro de su rubro: en otro, sus formas de cobrar no existen.
+    const perfil = (await c.query(`select 1 from subcategory_profiles where subcategory_id = $1`, [id])).rowCount;
+    if (perfil && rubroDe(cat) !== rubroDe(x.cat)) return E2("Tiene servicios sugeridos y formas de cobrar de su rubro: solo se mueve a una categoría del mismo rubro.", "It has suggested services and ways to charge from its trade: it can only move to a category of the same trade.");
     const d = (await c.query<{ es: string }>(`select name->>'es' as es from categories where id = $1 for update`, [cat])).rows[0];
     if (!d) return E2("Esa categoría no existe.", "That category does not exist.");
     const ya = (await c.query(`select 1 from subcategories where category_id = $1 and status <> 'merged' and (lower(unaccent(name->>'es')) = lower(unaccent($2)) or lower(unaccent(name->>'en')) = lower(unaccent($3)))`, [cat, x.es, x.en])).rowCount;

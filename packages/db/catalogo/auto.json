@@ -121,7 +121,7 @@
      ]
     },
     {
-     "key": "diagnostico_de_luz_de_motor",
+     "key": "diag_de_luz_de_motor",
      "es": "Diagnóstico de luz de motor",
      "en": "Check engine light diagnosis",
      "desc": {
@@ -317,7 +317,7 @@
    },
    "servicios": [
     {
-     "key": "diagnostico_a_domicilio",
+     "key": "diag_a_domicilio",
      "es": "Diagnóstico a domicilio",
      "en": "Mobile diagnosis",
      "desc": {
@@ -767,7 +767,7 @@
    },
    "servicios": [
     {
-     "key": "diagnostico_de_luz_de_motor",
+     "key": "diag_de_luz_de_motor",
      "es": "Diagnóstico de luz de motor",
      "en": "Check engine light diagnosis",
      "desc": {
@@ -807,7 +807,7 @@
      ]
     },
     {
-     "key": "diagnostico_electrico",
+     "key": "diag_electrico",
      "es": "Diagnóstico eléctrico",
      "en": "Electrical diagnosis",
      "desc": {
@@ -827,7 +827,7 @@
      ]
     },
     {
-     "key": "diagnostico_de_falla_de_arranque",
+     "key": "diag_de_falla_de_arranque",
      "es": "Diagnóstico de falla de arranque",
      "en": "No-start diagnosis",
      "desc": {
@@ -847,7 +847,7 @@
      ]
     },
     {
-     "key": "diagnostico_de_ruidos",
+     "key": "diag_de_ruidos",
      "es": "Diagnóstico de ruidos",
      "en": "Noise diagnosis",
      "desc": {
@@ -867,7 +867,7 @@
      ]
     },
     {
-     "key": "diagnostico_de_sobrecalentamiento",
+     "key": "diag_de_sobrecalentamiento",
      "es": "Diagnóstico de sobrecalentamiento",
      "en": "Overheating diagnosis",
      "desc": {
@@ -927,7 +927,7 @@
      ]
     },
     {
-     "key": "diagnostico_de_vibracion_o_direccion",
+     "key": "diag_de_vibracion_o_direccion",
      "es": "Diagnóstico de vibración o dirección",
      "en": "Vibration or steering diagnosis",
      "desc": {
@@ -947,7 +947,7 @@
      ]
     },
     {
-     "key": "diagnostico_de_transmision",
+     "key": "diag_de_transmision",
      "es": "Diagnóstico de transmisión",
      "en": "Transmission diagnosis",
      "desc": {
@@ -967,7 +967,7 @@
      ]
     },
     {
-     "key": "diagnostico_de_fugas",
+     "key": "diag_de_fugas",
      "es": "Diagnóstico de fugas",
      "en": "Leak diagnosis",
      "desc": {
@@ -987,7 +987,7 @@
      ]
     },
     {
-     "key": "diagnostico_de_frenos",
+     "key": "diag_de_frenos",
      "es": "Diagnóstico de frenos",
      "en": "Brake diagnosis",
      "desc": {
@@ -1202,7 +1202,7 @@
      ]
     },
     {
-     "key": "diagnostico_de_luz_de_abs",
+     "key": "diag_de_luz_de_abs",
      "es": "Diagnóstico de luz de ABS",
      "en": "ABS light diagnosis",
      "desc": {
@@ -1561,7 +1561,7 @@
      ]
     },
     {
-     "key": "diagnostico_de_transmision",
+     "key": "diag_de_transmision",
      "es": "Diagnóstico de transmisión",
      "en": "Transmission diagnosis",
      "desc": {
@@ -1783,7 +1783,7 @@
    },
    "servicios": [
     {
-     "key": "diagnostico_de_motor",
+     "key": "diag_de_motor",
      "es": "Diagnóstico de motor",
      "en": "Engine diagnosis",
      "desc": {
@@ -2051,7 +2051,7 @@
      ]
     },
     {
-     "key": "diagnostico_electrico",
+     "key": "diag_electrico",
      "es": "Diagnóstico eléctrico",
      "en": "Electrical diagnosis",
      "desc": {
@@ -2304,7 +2304,7 @@
      ]
     },
     {
-     "key": "diagnostico_de_aire_acondicionado",
+     "key": "diag_de_aire_acondicionado",
      "es": "Diagnóstico de aire acondicionado",
      "en": "A/C diagnosis",
      "desc": {
@@ -2550,7 +2550,7 @@
      }
     },
     {
-     "key": "diagnostico_de_sobrecalentamiento",
+     "key": "diag_de_sobrecalentamiento",
      "es": "Diagnóstico de sobrecalentamiento",
      "en": "Overheating diagnosis",
      "desc": {
@@ -2824,7 +2824,7 @@
      }
     },
     {
-     "key": "diagnostico_de_ruido_de_escape",
+     "key": "diag_de_ruido_de_escape",
      "es": "Diagnóstico de ruido de escape",
      "en": "Exhaust noise diagnosis",
      "desc": {
@@ -3277,7 +3277,7 @@
      ]
     },
     {
-     "key": "diagnostico_de_vibracion",
+     "key": "diag_de_vibracion",
      "es": "Diagnóstico de vibración",
      "en": "Vibration diagnosis",
      "desc": {
@@ -6537,7 +6537,7 @@
    },
    "servicios": [
     {
-     "key": "diagnostico_de_motor_diesel",
+     "key": "diag_de_motor_diesel",
      "es": "Diagnóstico de motor diésel",
      "en": "Diesel engine diagnosis",
      "desc": {
@@ -6924,7 +6924,7 @@
      ]
     },
     {
-     "key": "diagnostico_de_vehiculos_de_la_flota",
+     "key": "diag_de_vehiculos_de_la_flota",
      "es": "Diagnóstico de vehículos de la flota",
      "en": "Fleet diagnostics",
      "desc": {
@@ -7092,7 +7092,7 @@
      }
     },
     {
-     "key": "diagnostico_de_falla",
+     "key": "diag_de_falla",
      "es": "Diagnóstico de falla",
      "en": "Fault diagnosis",
      "desc": {
@@ -7981,7 +7981,7 @@
      }
     },
     {
-     "key": "diagnostico_de_carro_que_no_enciende",
+     "key": "diag_de_carro_que_no_enciende",
      "es": "Diagnóstico de carro que no enciende",
      "en": "No-start diagnosis",
      "desc": {

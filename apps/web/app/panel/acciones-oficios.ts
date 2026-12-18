@@ -8,6 +8,7 @@ import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
 import { limpiarOficio, recalcularFiltros, rubroDe, type Attrs } from "@/lib/oficios";
+import { perfilesDe } from "@/lib/catalogo-sub";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
 
@@ -35,7 +36,9 @@ async function auditar(c: PoolClient, a: Acceso, action: string, before: unknown
 }
 
 /* ── Un servicio (dash2-asv asvDet · Hogar con sus formas de cobrar) ── */
-export type OficioForm = { name: string; en: string; desc: string; descEn: string; sec: string; newSec: string; k: string; cents: number; dur: number | null; a: Attrs; foto: string | null; visible: boolean };
+export type OficioForm = { name: string; en: string; desc: string; descEn: string; sec: string; newSec: string; k: string; cents: number; dur: number | null; a: Attrs; foto: string | null; visible: boolean;
+  /* De qué subcategoría del negocio y de qué servicio sugerido sale (0484). Sin el campo, al editar se conserva lo que tenía; null lo quita. */
+  subcategory_id?: string | null; template_id?: string | null };
 export async function oficioGuardar(negocio: string, itemId: string, p: OficioForm): Promise<Res & { id?: string }> {
   let nuevoId: string | undefined;
   const r = await hacer(negocio, async (c, a, cat) => {
@@ -43,6 +46,32 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     if (name.length < 2) return no("Escribe el nombre del servicio.", "Type the service name.");
     const v = limpiarOficio(rubroDe(cat)!, { k: p?.k, cents: p?.cents, dur: p?.dur, a: p?.a });
     if (!v.ok) return no(v.es, v.en);
+    // De qué subcategoría y plantilla sale: la subcategoría es del negocio y la plantilla, de esa subcategoría (y encendida si es nueva).
+    const SUBID = /^NEG-[A-Z]+-\d{2,3}$/;
+    const antes = itemId === "new" ? null : ID.test(itemId)
+      ? (await c.query<{ k: string | null; sub: string | null; tpl: string | null }>(`select svc_kind as k, subcategory_id as sub, template_id::text as tpl from items where id = $1 and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0] ?? null
+      : null;
+    if (itemId !== "new" && !antes) return no("Ese servicio ya no está.", "That service is gone.");
+    let sub: string | null = p?.subcategory_id === undefined ? antes?.sub ?? null : p.subcategory_id === null ? null : String(p.subcategory_id);
+    let tpl: string | null = p?.template_id === undefined ? antes?.tpl ?? null : p.template_id === null ? null : String(p.template_id);
+    if (sub !== null && !SUBID.test(sub)) return no("Esa subcategoría no existe.", "That subcategory does not exist.");
+    if (tpl !== null && !ID.test(tpl)) return no("Ese servicio sugerido no existe.", "That suggested service does not exist.");
+    if (tpl !== null) {
+      // Una plantilla nueva tiene que estar encendida; la que ya tenía se conserva aunque el Super Admin la haya apagado después.
+      const t = (await c.query<{ sub: string; on: boolean }>(`select subcategory_id as sub, status = 'on' as on from service_templates where id = $1`, [tpl])).rows[0];
+      if (!t || (tpl !== antes?.tpl && !t.on) || (p?.subcategory_id != null && t.sub !== sub)) return no("Ese servicio sugerido no es de esta especialidad.", "That suggested service is not from this specialty.");
+      sub = t.sub;
+    }
+    if (sub !== null && sub !== antes?.sub) {
+      const es = (await c.query(`select 1 from businesses where id = $1 and subcategory_ids @> array[$2]`, [a.negocio.id, sub])).rowCount;
+      if (!es) return no("Tu negocio no tiene esa especialidad.", "Your business does not have that specialty.");
+    }
+    if (tpl !== null && sub === null) tpl = null;
+    // La forma de cobrar sale de las de la subcategoría, solo al crear o al cambiarla y solo si la subcategoría tiene perfil (Hogar y lo ya creado siguen igual).
+    if (sub !== null && (itemId === "new" || antes?.k !== v.v.k)) {
+      const perfil = (await perfilesDe([sub], c)).get(sub);
+      if (perfil && !perfil.kinds.includes(v.v.k)) return no("Esa forma de cobrar no va con esta especialidad.", "That way to charge does not fit this specialty.");
+    }
     const foto = typeof p?.foto === "string" && /^(https?:\/\/|\/)[^\s"']{1,500}$/.test(p.foto) ? p.foto : null;
     // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).
     if (!(await fotosDeCatalogoOk(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] }))) return no("Vuelve a subir la foto.", "Upload the photo again.");
@@ -55,15 +84,15 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     const x = v.v, vals = [a.negocio.id, sec, JSON.stringify({ es: name, en }), JSON.stringify({ es: desc, en: descEn }), x.cents, x.dur, ["desde", "cotiza", "pres"].includes(x.k), x.k, JSON.stringify(x.a), foto ? [foto] : [], p?.visible !== false];
     if (itemId === "new") {
       nuevoId = (await c.query<{ id: string }>(
-        `insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, photos, sell, sort)
-         values ($1, 'svc', $2, $3::jsonb, $4::jsonb, $5, $6, $7, $8, $9::jsonb, $10, $11, (select coalesce(max(sort), -1) + 1 from items where business_id = $1 and module = 'svc')) returning id::text`, vals)).rows[0]!.id;
+        `insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, photos, sell, sort, subcategory_id, template_id)
+         values ($1, 'svc', $2, $3::jsonb, $4::jsonb, $5, $6, $7, $8, $9::jsonb, $10, $11, (select coalesce(max(sort), -1) + 1 from items where business_id = $1 and module = 'svc'), $12, $13) returning id::text`, [...vals, sub, tpl])).rows[0]!.id;
     } else {
-      if (!ID.test(itemId)) return no("Ese servicio no existe.", "That service does not exist.");
-      const u = await c.query(`update items set section_id = $2, name = $3::jsonb, descr = $4::jsonb, price_cents = $5, duration_min = $6, price_from = $7, svc_kind = $8, svc_attrs = $9::jsonb, photos = $10, sell = $11, updated_at = now()
-                               where id = $12 and business_id = $1 and module = 'svc' and removed_at is null`, [...vals, itemId]);
+      const u = await c.query(`update items set section_id = $2, name = $3::jsonb, descr = $4::jsonb, price_cents = $5, duration_min = $6, price_from = $7, svc_kind = $8, svc_attrs = $9::jsonb, photos = $10, sell = $11,
+                                 subcategory_id = $13, template_id = $14, updated_at = now()
+                               where id = $12 and business_id = $1 and module = 'svc' and removed_at is null`, [...vals, itemId, sub, tpl]);
       if (!u.rowCount) return no("Ese servicio ya no está.", "That service is gone.");
     }
-    await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", null, { servicio: name, cobra: x.k, precio: usd(x.cents), dura: x.a.days ? `${x.a.days[0]}–${x.a.days[1]} días` : x.dur ? `${x.dur} min` : "—" });
+    await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", null, { servicio: name, cobra: x.k, precio: usd(x.cents), dura: x.a.days ? `${x.a.days[0]}–${x.a.days[1]} días` : x.dur ? `${x.dur} min` : "—", ...(sub ? { especialidad: sub } : {}) });
     return null;
   });
   return { ...r, id: nuevoId };
