@@ -20,7 +20,8 @@ const casos = [
   ['eventosConCursor', EP, "order by d.starts_at, d.id limit ${K}`, vv)", "order by d.starts_at, d.id limit ${K} offset 0`, vv)"],
   ['eventosConCursor', EP, "ww.push(`(d.starts_at, d.id) > ($${vv.length - 1}::timestamptz, $${vv.length}::bigint)`)", "ww.push(`d.starts_at > $${vv.length - 1}::timestamptz and $${vv.length}::bigint > 0`)"],
   ['eventosConCursor', EP, "export const POR_PAGINA_EVT = 20;", "export const POR_PAGINA_EVT = 200;"],
-  ['eventosConCursor', EV, "const verMas = async () => {", "const saltar = (n: number) => `offset ${n}`; void saltar;\n  const verMas = async () => {"],
+  // C-022: la cartelera ya no tiene «Ver más» (pagina armarCartelera en el servidor); el defecto es el mismo (un offset en la pantalla de Eventos).
+  ['eventosConCursor', EV, "const misHref = bol > 0", "const saltar = (n: number) => `offset ${n}`; void saltar;\n  const misHref = bol > 0"],
   // rsvpConCupo (nuevo)
   // 9a · la última definición de cada función es la que vive (0112 redefine el cupo del día): ahí se rompe.
   ['rsvpConCupo', M7, "  select * into d from event_dates where id = new.event_date_id for update;", "  select * into d from event_dates where id = new.event_date_id;"],

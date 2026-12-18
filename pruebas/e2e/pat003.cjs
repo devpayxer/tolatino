@@ -75,39 +75,36 @@ const totalDe = (d) => Number(sql(`select count(distinct d.event_id) from event_
   };
   const M = '[data-screen-label="APP-EVT-BUSQ · móvil"]';
   try {
-    console.log('1 · El calendario (390): hoy, otro día, las historias y un evento de varios días');
+    console.log('1 · El carrusel de días (390): hoy + 6 + «más», con su número de eventos; tocar filtra, otra vez lo quita; un evento de varios días sale en cada uno');
     const pv = await nueva(390, 844);
     await pv.goto(B + '/eventos');
-    ok(await espera(async () => (await pv.locator(`${M} [data-titulo-dia]`).innerText()) === 'Esta noche'), 'hoy: «Esta noche»');
-    ok(await pv.locator(`${M} [data-dia="${HOY}"][data-dia-on]`).count() === 1 && (await pv.locator(`${M} [data-dia="${HOY}"]`).innerText()).includes('HOY'), 'el calendario marca HOY');
-    ok(await pv.locator(`${M} [data-dia="${D(-1)}"]`).isDisabled() && await pv.locator(`${M} [data-dia="${D(-3)}"]`).isDisabled(), 'los días pasados están atenuados y no se tocan');
-    ok(Number(await pv.locator(`${M} [data-conteo-dia]`).getAttribute('data-conteo-dia')) === totalDe(HOY), `el número de hoy (${totalDe(HOY)}) es el de la base`);
-    ok(await pv.locator(`${M} [data-evento="${HOYE}"]`).count() === 1 && await pv.locator(`${M} [data-evento="${SPAN}"]`).count() === 0, 'la lista de hoy trae lo de hoy (y no lo de otros días)');
+    ok(await espera(async () => (await pv.locator(`${M} [data-dia]`).count()) === 8), 'el carrusel trae 8 casillas: hoy, 6 días y «MÁS»');
+    ok((await pv.locator(`${M} [data-dia="${HOY}"]`).innerText()).includes('HOY') && await pv.locator(`${M} [data-dia-on]`).count() === 0, 'la primera es HOY y al abrir no hay día marcado');
+    ok(await pv.locator(`${M} [data-dia="${D(7)}"], ${M} [data-dia="mas"]`).count() === 1 && (await pv.locator(`${M} [data-dia="mas"]`).innerText()).includes('MÁS'), 'la última es «MÁS»');
+    const cuenta = async (d) => Number(((await pv.locator(`${M} [data-dia="${d}"]`).getAttribute('aria-label')) || '').match(/(\d+) evento/)?.[1] ?? 0);
+    ok(await cuenta(HOY) === totalDe(HOY) && await cuenta(D(2)) === totalDe(D(2)), `el número de eventos de hoy (${totalDe(HOY)}) y de ${D(2)} (${totalDe(D(2))}) es el de la base`);
+    ok(await pv.locator(`${M} [data-evento="${HOYE}"]`).count() === 1 && await pv.locator(`${M} [data-evento="${SPAN}"]`).count() === 1, 'sin filtrar salen los dos (los de hoy y los de otros días)');
     const t0 = await texto(pv);
     ok(!t0.includes('VER COMO HISTORIAS') && !t0.includes('EL PRECIO QUE VES') && !t0.includes('ESTE FINDE'), 'sin «Ver como historias», sin la franja del precio y sin la fila de fechas');
-    const anillo = await pv.locator(`${M} [data-historias] [data-historia]`).evaluateAll((xs) => xs.map((x) => getComputedStyle(x.firstElementChild).backgroundImage + '|' + getComputedStyle(x.firstElementChild).backgroundColor));
-    ok(anillo.length >= 1 && anillo.every((x) => x.startsWith('none|') && !x.endsWith('rgba(0, 0, 0, 0)')), 'el anillo es morado sólido (sin degradado)');
     await pv.screenshot({ path: OUT + 'pat003-hoy-390.png', fullPage: true });
-    const iHoy = await pv.locator(`${M} [data-historia]`).evaluateAll((xs, id) => xs.findIndex((x) => x.getAttribute('data-historia') === id), HOYE);
-    await pv.locator(`${M} [data-historia="${HOYE}"]`).click();
-    ok(await espera(async () => pv.url().includes(`/eventos/esta-noche?i=${iHoy}`)), 'una historia de hoy abre «Esta noche» en esa historia');
-    await pv.goto(B + '/eventos');
     await pv.locator(`${M} [data-dia="${D(2)}"]`).click();
-    ok(await espera(async () => pv.url().includes(`dia=${D(2)}`) && (await pv.locator(`${M} [data-titulo-dia]`).innerText()) === tituloDe(D(2))), `tocar otro día: «${tituloDe(D(2))}» y la dirección lleva el día`);
-    ok(await espera(async () => Number(await pv.locator(`${M} [data-conteo-dia]`).getAttribute('data-conteo-dia')) === totalDe(D(2))), 'su número');
-    ok(await pv.locator(`${M} [data-evento="${SPAN}"]`).count() === 1 && await pv.locator(`${M} [data-evento="${HOYE}"]`).count() === 0, 'su lista');
+    ok(await espera(async () => pv.url().includes(`dia=${D(2)}`) && await pv.locator(`${M} [data-dia="${D(2)}"][data-dia-on]`).count() === 1), 'tocar un día lo marca y la dirección lleva el día');
+    ok(await espera(async () => (await pv.locator(`${M} [data-evento="${SPAN}"]`).count()) === 1 && await pv.locator(`${M} [data-evento="${HOYE}"]`).count() === 0), 'su lista: lo de ese día, no lo de hoy');
+    ok(Number(await pv.locator(`${M} [data-resultados]`).getAttribute('data-resultados')) === totalDe(D(2)), 'el «N eventos» de la lista es el del día');
     await pv.screenshot({ path: OUT + 'pat003-otro-dia-390.png', fullPage: true });
-    await pv.locator(`${M} [data-historia="${SPAN}"]`).click();
-    ok(await espera(async () => pv.url().includes(`/eventos/${slug(SPAN)}`)), 'una historia de otro día abre la página del evento');
+    await pv.locator(`${M} [data-dia="${D(2)}"]`).click();
+    ok(await espera(async () => !pv.url().includes('dia=') && await pv.locator(`${M} [data-dia-on]`).count() === 0), 'tocarlo otra vez lo quita');
+    await pv.locator(`${M} [data-evento="${SPAN}"]`).click();
+    ok(await espera(async () => pv.url().includes(`/eventos/${slug(SPAN)}`)), 'un flyer abre la ficha del evento');
     for (const d of [D(2), D(3), D(4)]) {
       await pv.goto(B + `/eventos?dia=${d}`);
       ok(await espera(async () => (await pv.locator(`${M} [data-evento="${SPAN}"]`).count()) === 1), `el evento de 3 días sale el ${d}`);
     }
     await pv.goto(B + `/eventos?dia=${D(5)}`);
     ok((await pv.locator(`${M} [data-evento="${SPAN}"]`).count()) === 0, '… y no el día después');
-    ok(await pv.locator(`${M} [data-dia="${D(3)}"]`).evaluate((x) => getComputedStyle(x.lastElementChild).backgroundColor !== 'rgba(0, 0, 0, 0)'), 'el día con eventos lleva su punto');
+    ok(await pv.locator(`${M} [data-dia="${D(3)}"]`).getAttribute('aria-disabled') === null, 'el día con eventos se puede tocar');
     await pv.goto(B + `/eventos?dia=${D(-2)}`);
-    ok((await pv.locator(`${M} [data-titulo-dia]`).innerText()) === 'Esta noche', 'un día pasado en la dirección es hoy');
+    ok(await pv.locator(`${M} [data-dia-on]`).count() === 0, 'un día pasado en la dirección no filtra');
 
     console.log('2 · El dueño compra 1 semana (Panel › Eventos › el evento › Patrocinar, 1360)');
     const pd = await nueva(1360, 900, DUENO);
@@ -140,8 +137,8 @@ const totalDe = (d) => Number(sql(`select count(distinct d.event_id) from event_
     await new Promise((r) => setTimeout(r, 1500)); const V0 = vistas();
     await pw.goto(B + '/eventos');
     const card = pw.locator(`${M} [data-patrocinado-evt="${SA}"]`);
-    ok(await espera(async () => (await card.count()) > 0), '390: el Patrocinado grande');
-    ok((await pw.locator(`${M} [data-screen-label="Eventos · Patrocinado (C-003)"]`).innerText()).includes('PATROCINADO'), '390: dice PATROCINADO (no hay título de sección)');
+    ok(await espera(async () => (await card.count()) > 0), '390: el Patrocinado (flyer ancho)');
+    ok((await pw.locator(`${M} [data-screen-label="Eventos · Patrocinados (C-022)"]`).innerText()).includes('PATROCINADO'), '390: la insignia dice PATROCINADO');
     ok(await espera(async () => vistas() === V0 + 1), 'cuenta una vista');
     await pw.screenshot({ path: OUT + 'pat003-vitrina-390.png' });
     await pw.reload(); await pw.waitForTimeout(1500);
@@ -149,7 +146,7 @@ const totalDe = (d) => Number(sql(`select count(distinct d.event_id) from event_
     const pc = await nueva(1360, 900);
     await pc.goto(B + '/eventos');
     ok(await espera(async () => (await pc.locator(`[data-screen-label="APP-EVT-BUSQ · desktop"] [data-patrocinado-evt="${SA}"]`).count()) > 0), '1360: la fila «Patrocinados»');
-    ok((await pc.locator('[data-screen-label="Eventos · Patrocinados · desktop (C-003)"] h2').innerText()) === 'Patrocinados', '1360: con el título «Patrocinados»');
+    ok((await pc.locator('[data-screen-label="Eventos · Patrocinados (C-022)"] h2').innerText()) === 'Patrocinados', '1360: con el título «Patrocinados»');
     ok(await espera(async () => vistas() === V0 + 2), 'otro visitante (sin cuenta): una vista más');
     await pc.screenshot({ path: OUT + 'pat003-vitrina-1360.png', fullPage: true });
     // 0175 · El organizador (y su equipo) mira Eventos: su patrocinio sale, pero no suma una vista.
@@ -158,7 +155,8 @@ const totalDe = (d) => Number(sql(`select count(distinct d.event_id) from event_
     await pd.waitForTimeout(2500);
     ok(vistas() === V0 + 2, 'el organizador no suma una vista a su propio patrocinio (ni su equipo)');
     await pc.goto(B + `/eventos?dia=${D(4)}`);
-    ok(await pc.locator(`[data-screen-label="APP-EVT-BUSQ · desktop"] [data-patrocinado-evt="${SA}"]`).count() === 1, 'la vitrina sale igual en cualquier día');
+    ok(await espera(async () => (await pc.locator('[data-fc-top]').count()) > 0) && await pc.locator(`[data-screen-label="APP-EVT-BUSQ · desktop"] [data-patrocinado-evt="${SA}"]`).count() === 0, 'con un filtro (un día) Patrocinados se esconde');
+    ok(vistas() === V0 + 2, '… y escondido no cuenta vistas');
     await pc.screenshot({ path: OUT + 'pat003-otro-dia-1360.png', fullPage: true });
     await card.first().click();
     await pw.waitForURL(new RegExp(`/eventos/${slug(A)}`));

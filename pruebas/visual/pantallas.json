@@ -47,6 +47,13 @@
       "desde_porque": "17 dic · Como categoria-comida: las tarjetas cambian con la hora de Hazleton; desde la lista hacia abajo se tapa."
     },
     {
+      "id": "eventos",
+      "ruta": "/eventos",
+      "cuenta": null,
+      "desde": "Cartelera",
+      "desde_porque": "17 dic · C-022: la cartelera cambia con el día y la hora de Hazleton (los días del carrusel, cuántos eventos tiene cada uno, qué flyers salen): desde el carrusel hacia abajo se tapa; arriba quedan el título y la columna de filtros (en el teléfono, el aviso de Mis boletos)."
+    },
+    {
       "id": "mi-cuenta",
       "ruta": "/cuenta",
       "cuenta": "5705550122"

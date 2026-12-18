@@ -7,6 +7,7 @@ import { centroSQL, DIRECCION_EVENTO, PUNTO_EVENTO, radioSQL, type Punto } from 
 import { ventaFicha, type VentaFicha } from "./boletos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { especialesDe, type Especial } from "./eventos-especiales";
+import { DIAS_ADELANTE, FILAS_MAX, type DiasCartelera, type FilaCartelera } from "./evt-cartelera";
 
 /* 6b · El módulo Eventos del cliente (fase6-eventos.md §4 6b; prototipo «To'Latino Eventos» bqVals / nvVals / lsVals). El servidor decide:
    - Solo sale lo que la base marca `listable` (evento publicado y aprobado, sin ocultar, fecha programada, negocio con el módulo Eventos
@@ -32,6 +33,8 @@ export type TarjetaEvt = {
   serie: string | null;
   /* 9t · Lo fijó el equipo (Destacados de Eventos, featured 'eventos'): sale primero. */
   destacado: boolean;
+  /* C-022 · El día (de la ciudad; una fecha que ya empezó y sigue viva cuenta como hoy) y la hora de la fecha: el flyer de la cartelera dice «HOY / VIE 25 · 10 PM». */
+  ldate: string; h0: number;
 };
 
 type FilaT = {
@@ -90,6 +93,7 @@ function tarjeta(x: FilaT, es: boolean, D: Dias, destacado = false): TarjetaEvt 
     id: x.eid, fecha: x.fid, href: `/eventos/${x.slug}?fecha=${x.fid}`, img: x.img, bm: mesCorto(x.ldate, es), bd: Number(x.ldate.slice(8, 10)), title: bi(x.title, es),
     meta: `${x.venue} · ${hora(x.h0)}`.toUpperCase(), price: free ? E2("Gratis", "Free") : x.desde != null ? `${E2("Desde ", "From ")}${dinero(x.desde)}` : E2("Con boletos", "Ticketed"),
     tag, dark: x.dark, saved: x.saved, going: x.going, g, cuando, venue: x.venue, mi: x.mi, edad: x.edad, free, fmt: x.fmt, van: x.van, desde: x.desde, serie, destacado,
+    ldate: x.ldate < D.hoy ? D.hoy : x.ldate, h0: x.h0,
   };
 }
 
@@ -161,6 +165,40 @@ export async function eventosCiudad(p: Punto, f: FiltroDia, cursor: string | nul
   const pos = new Map(arriba.map((x, i) => [x, i]));
   const primero = L.rows.filter((x) => pos.has(x.fid)).sort((a, b) => pos.get(a.fid)! - pos.get(b.fid)!), demas = L.rows.filter((x) => !pos.has(x.fid)), filas = demas.slice(0, POR_PAGINA_EVT);
   return { items: [...primero.map((x) => tarjeta(x, es, D, true)), ...filas.map((x) => tarjeta(x, es, D))], mas: demas.length > POR_PAGINA_EVT ? filas.at(-1)!.cur : null, total: T?.rows[0]?.n ?? 0 };
+}
+
+/* C-022 · La cartelera con filtros (APP-EVT-BUSQ): UNA consulta ligera con una fila por fecha viva de la ciudad en el radio (hasta DIAS_ADELANTE días y FILAS_MAX
+   filas, en orden (starts_at, id) sobre el índice (city_id, starts_at, id) where listable) con lo que cada filtro necesita; lib/evt-cartelera.ts filtra, cuenta,
+   ordena y pagina sobre ellas (sin una consulta por opción) y solo las tarjetas de la página se piden completas (carteleraTarjetas). Más los eventos que fijó
+   el equipo (Destacados, 9t), que salen primero en el orden por fecha. */
+export async function carteleraFilas(p: Punto): Promise<{ D: DiasCartelera; filas: FilaCartelera[]; fijados: string[] }> {
+  const centro = centroSQL(p), R = radioSQL(p), D = await diasCiudad(p.ciudad);
+  const [r, fx] = await Promise.all([
+    db().query<Omit<FilaCartelera, "free" | "at"> & { entry: Entrada; at: number }>(
+      // nosemgrep: tolatino-sql-con-texto-interpolado — centro y radio validados en lib/punto.ts
+      `select d.id::text as did, d.event_id::text as eid, greatest(d.local_date, $2::date)::text as ldate,
+              (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
+              extract(epoch from d.starts_at)::float8 as at, e.entry, e.min_age as edad, e.genres, e.format as fmt,
+              case when e.entry = 'tickets' then (select min((x->>'p')::int) from jsonb_array_elements(e.tickets_cfg) x where not coalesce((x->>'off')::boolean, false)) end as desde,
+              (e.kind = 'series' and e.rep->>'k' = 'w') as "repW", jsonb_array_length(e.tables_cfg) > 0 as mesas,
+              exists (select 1 from event_lineup l where l.event_id = e.id and l.removed_at is null) as vivo,
+              ((coalesce(e.title->>'es', '') || ' ' || coalesce(e.title->>'en', '')) ~* 'karaok') as karaoke,
+              ((coalesce(e.title->>'es', '') || ' ' || coalesce(e.title->>'en', '')) ~* 'comedia|comedy|stand-?up') as comedia,
+              d.going_n as van, case when d.geom is null then null else round((st_distance(d.geom, ${centro}) / 1609.34)::numeric, 1)::float end as mi
+         from event_dates d join events e on e.id = d.event_id join cities ci on ci.id = d.city_id
+        where ${VIVO} and d.city_id = $1 and e.status <> 'cancelled' and d.local_date <= $3::date and ${EN_RADIO(centro, R)}
+        order by d.starts_at, d.id limit ${FILAS_MAX}`, [p.ciudad, D.hoy, sumarDias(D.hoy, DIAS_ADELANTE)]),
+    db().query<{ ev: string }>(`select f.event_id::text as ev from featured f where ${FIJADO_VIVO} order by f.id limit ${cfgFijadosEvt}`, [p.ciudad]),
+  ]);
+  return { D, filas: r.rows.map((x) => ({ ...x, free: x.entry !== "tickets" })), fijados: fx.rows.map((x) => x.ev) };
+}
+/* Las tarjetas completas de la página (en el orden de `ids`: fechas vivas ya elegidas por carteleraFilas). */
+export async function carteleraTarjetas(p: Punto, ids: string[], viewer: string | null, es: boolean): Promise<TarjetaEvt[]> {
+  if (!ids.length) return [];
+  const centro = centroSQL(p), D = await diasCiudad(p.ciudad);
+  const r = await db().query<FilaT>(`select ${COLS_T(centro)} ${DESDE_T} where ${VIVO} and d.city_id = $3 and d.id = any($2::bigint[])`, [viewer, ids.filter((x) => /^\d{1,18}$/.test(x)), p.ciudad]);
+  const pos = new Map(ids.map((x, i) => [x, i]));
+  return r.rows.sort((a, b) => pos.get(a.fid)! - pos.get(b.fid)!).map((x) => tarjeta(x, es, D));
 }
 
 /* «Esta noche» (historias y la pantalla APP-EVT-NOCHE): lo de hoy en la ciudad, en el radio. C-003: también las historias de otro día del

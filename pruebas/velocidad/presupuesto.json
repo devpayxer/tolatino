@@ -108,6 +108,18 @@
         "cls": 0.1,
         "tbt": 200
       }
+    },
+    "eventos": {
+      "telefono": {
+        "lcp": 2500,
+        "cls": 0.1,
+        "tbt": 200
+      },
+      "escritorio": {
+        "lcp": 2500,
+        "cls": 0.1,
+        "tbt": 200
+      }
     }
   }
 }

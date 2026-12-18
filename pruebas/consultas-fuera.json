@@ -50,7 +50,7 @@
     "apps/web/lib/evt-admin.ts": 2,
     "apps/web/lib/evt-avisos.ts": 1,
     "apps/web/lib/evt-cambios.ts": 4,
-    "apps/web/lib/evt-publico.ts": 17,
+    "apps/web/lib/evt-publico.ts": 19,
     "apps/web/lib/evt-revision.ts": 2,
     "apps/web/lib/evt.ts": 1,
     "apps/web/lib/fe.ts": 1,

@@ -87,21 +87,21 @@ const retirarVivos = (ADMID) => sql(`update featured set retired_at = now(), ret
     ok((await texto(pa)).includes('Fijados a la vez: 1 de 4'), 'Fijados a la vez: 1 de 4');
     await pa.screenshot({ path: OUT + 'evt9t-admin-1360.png', fullPage: true });
 
-    console.log('2 · La página de Eventos: «Destacados en Hazleton» y primero en la lista de su día');
+    console.log('2 · La página de Eventos (C-022): lo que fijó el equipo sale primero en la lista (la fila «Destacados en …» ya no está en la cartelera)');
     const pv = await nueva(390, 844);
-    await pv.goto(B + '/eventos');
-    ok(await espera(async () => (await pv.locator(`${M} [data-destacados-evt] [data-destacado-evt="${A}"]`).count()) === 1), '390: A en «Destacados en Hazleton»');
-    ok((await pv.locator(`${M} [data-destacados-evt]`).innerText()).includes('Destacados en Hazleton'), 'con su título (SectionHeader, como Negocios › Destacados)');
-    ok(await pv.locator(`${M} [data-destacados-evt] [data-destacado-evt="${C}"]`).count() === 0, 'lo no fijado no sale ahí');
-    await pv.screenshot({ path: OUT + 'evt9t-eventos-390.png', fullPage: true });
+    const lista = (q) => q.locator('[data-lista="eventos"] [data-evento]').evaluateAll((xs) => xs.map((x) => x.getAttribute('data-evento')));
     await pv.goto(B + `/eventos?dia=${D(1)}`);
     ok(await espera(async () => (await pv.locator(`${M} [data-evento="${C}"]`).count()) === 1), 'el día de A: también sale C');
-    const orden = await pv.locator(`${M} > div.grid [data-evento]`).evaluateAll((xs) => xs.map((x) => x.getAttribute('data-evento')));
+    const orden = await lista(pv);
     ok(orden[0] === A && orden.indexOf(C) > 0, `A sale primero en la lista del día aunque C empiece antes (${orden.slice(0, 4).join(', ')})`);
     ok(orden.filter((x) => x === A).length === 1, 'A no se repite en la lista');
+    ok(await pv.locator('[data-destacados-evt]').count() === 0, 'la cartelera de C-022 no tiene la fila «Destacados en …»: lo fijado vive en el orden de la lista');
+    await pv.goto(B + '/eventos');
+    ok(await espera(async () => (await lista(pv))[0] === A), '390: sin filtros, A (fijado) abre la primera página');
+    await pv.screenshot({ path: OUT + 'evt9t-eventos-390.png', fullPage: true });
     const pd1 = await nueva(1360, 900);
     await pd1.goto(B + '/eventos');
-    ok(await espera(async () => (await pd1.locator(`${DK} [data-destacados-evt] [data-destacado-evt="${A}"]`).count()) === 1), '1360: A en «Destacados en Hazleton»');
+    ok(await espera(async () => (await lista(pd1))[0] === A), '1360: A (fijado) abre la primera página');
     await pd1.screenshot({ path: OUT + 'evt9t-eventos-1360.png', fullPage: true });
 
     console.log('3 · El espejo: el panel del organizador y la ficha del Super Admin');
@@ -123,7 +123,7 @@ const retirarVivos = (ADMID) => sql(`update featured set retired_at = now(), ret
     await pa.goto(B + '/admin/crecimiento?t=feat&c=hzl'); await pa.getByText('EVENTOS FIJADOS').waitFor();
     ok((await texto(pa)).includes('PROGRAMADO'), 'el Super Admin: PROGRAMADO');
     await pv.goto(B + '/eventos');
-    ok(await espera(async () => (await pv.locator(`${M} [data-destacado-evt="${A}"]`).count()) === 1) && await pv.locator(`${M} [data-destacado-evt="${BE}"]`).count() === 0, 'hoy no sale B (empieza mañana)');
+    ok(await espera(async () => (await lista(pv))[0] === A) && (await lista(pv)).indexOf(BE) !== 1, 'hoy A va primero y B no (B empieza mañana)');
 
     console.log('5 · El tope (2) y lo que se cae solo');
     ponerCfg(2); await configLista();
@@ -132,7 +132,9 @@ const retirarVivos = (ADMID) => sql(`update featured set retired_at = now(), ret
     ok(sql(`select count(*) from featured where event_id = ${DE}`) === '0', 'el tercero no entra (lo impone la base)');
     sql(`update events set hidden_at = now(), hidden_by = '${ADMID}', hidden_reason = 'evt9t ${RUN}' where id = ${A}`);
     await pv.goto(B + '/eventos');
-    ok(await espera(async () => (await pv.locator(`${M} [data-destacado-evt="${A}"]`).count()) === 0), 'A oculto: deja de salir solo (el servidor decide)');
+    ok(await espera(async () => (await lista(pv))[0] !== A), 'A oculto: deja de ir primero solo (el servidor decide)');
+    await pv.goto(B + `/eventos?dia=${D(1)}`);
+    ok(await espera(async () => (await pv.locator(`${M} [data-resultados]`).count()) > 0) && !(await lista(pv)).includes(A), 'A oculto: no sale en la lista');
     await pa.goto(B + '/admin/crecimiento?t=feat&c=hzl'); await pa.getByText('EVENTOS FIJADOS').waitFor();
     ok((await texto(pa)).includes('NO SALE'), 'el Super Admin: A · NO SALE');
     await fijarDesdeCrecimiento(pa, DE, HOY, D(4), 'Campaña de la ciudad');
@@ -147,7 +149,7 @@ const retirarVivos = (ADMID) => sql(`update featured set retired_at = now(), ret
     await motivo(pa, 'Ya no hace falta'); await pa.getByText('Retirar', { exact: true }).last().click(); await toast(pa, /ya no sale en Destacados de Eventos/);
     ok(sql(`select (retired_at is not null)::text from featured where id = ${FD}`) === 'true' && sql(`select count(*) from audit_entries where action = 'mkt.destacado_evt.retirar' and target_id = '${DE}' and reason = 'Ya no hace falta ${RUN}'`) === '1', 'retirado (nada se borra), con su auditoría');
     await pv.goto(B + '/eventos');
-    ok(await espera(async () => (await pv.locator(`${M} [data-destacado-evt="${DE}"]`).count()) === 0), 'D ya no sale');
+    ok(await espera(async () => (await lista(pv))[0] !== DE), 'D ya no va primero');
 
     console.log('7 · La ficha del evento en el Super Admin: «Destacar en Eventos»');
     sql(`update featured set retired_at = now(), retired_by = '${ADMID}', retired_reason = 'evt9t ${RUN}' where id in (${FA}, ${FB}) and retired_at is null`);

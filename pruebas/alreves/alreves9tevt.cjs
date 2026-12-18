@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ;
 const MIG = 'packages/db/migrations/0183_destacar_eventos.sql', L = 'apps/web/lib/crecimiento/destacados.ts', EP = 'apps/web/lib/evt-publico.ts', PG = 'apps/web/app/(app)/eventos/page.tsx',
   EV = 'apps/web/app/(app)/eventos/Eventos.tsx', AC = 'apps/web/app/admin/acciones-crecimiento.ts', CR = 'apps/web/app/admin/Crecimiento.tsx', EA = 'apps/web/app/admin/EventosAdmin.tsx',
-  LE = 'apps/web/lib/evt.ts', PA = 'apps/web/app/panel/EventosPanel.tsx', OTRO = 'apps/web/lib/patrocinio-evento.ts';
+  LE = 'apps/web/lib/evt.ts', PA = 'apps/web/app/panel/EventosPanel.tsx', OTRO = 'apps/web/lib/patrocinio-evento.ts', CT = 'apps/web/lib/evt-cartelera.ts';
 const T = 'destacarEventosDelServidor';
 // 30 nov · featured_reglas se redefinió en la 0260 (el equipo no destaca su negocio) y el guardián lee la ÚLTIMA definición (ultimaFn): los defectos de
 // la función van en el archivo que la define hoy, no en la 0183 (la dirigida 46409050605 cazó que seguían mutando la vieja). La restricción y
@@ -34,9 +34,18 @@ const casos = [
   [T, EP, "select * from x order by x.fijo::bigint limit ${cfgFijadosEvt}", "select * from x order by x.fijo::bigint limit 50"],
   // la lista del día: lo destacado se repite en otra página
   [T, EP, "x.primera && !fijados.has(x.ev) && ids.length <= POR_PAGINA_EVT", "x.primera && ids.length <= POR_PAGINA_EVT"],
-  [T, PG, "destacadosEventos(loc, u?.id ?? null, es)", "Promise.resolve([])"],
-  // la pieza: un título inventado en vez de SectionHeader
-  [T, EV, "<SectionHeader title={E2(`Destacados en ${ciudad}`, `Featured in ${ciudad}`)} />", "<h2>{E2(`Destacados en ${ciudad}`, `Featured in ${ciudad}`)}</h2>"],
+  // C-022 (18 dic): sin fila «Destacados en …»; lo fijado sale primero en la cartelera por fecha. Defectos: la página no le pasa lo fijado a
+  // armarCartelera, carteleraFilas trae lo retirado o lo programado (sin FIJADO_VIVO) y sin tope, armarCartelera sin el bloque que lo pone primero,
+  // armarCartelera lo repite (lo agrega delante sin sacarlo del resto) y la pantalla decide qué va primero.
+  [T, PG, "armarCartelera(filas, s, D, movil, fijados)", "armarCartelera(filas, s, D, movil)"],
+  [T, EP, "from featured f where ${FIJADO_VIVO} order by f.id limit ${cfgFijadosEvt}`, [p.ciudad]),\n  ]);", "from featured f where f.city_id = $1 and f.placement = 'eventos' order by f.id`, [p.ciudad]),\n  ]);"],
+  [T, CT, `  if (s.orden === "fecha" && fijados.length) {
+    const pos = new Map(fijados.map((e, i) => [e, i]));
+    lista = [...lista.filter((f) => pos.has(f.eid)).sort((a, b) => pos.get(a.eid)! - pos.get(b.eid)!), ...lista.filter((f) => !pos.has(f.eid))];
+  }
+`, ""],
+  [T, CT, "...lista.filter((f) => !pos.has(f.eid))];", "...lista];"],
+  [T, EV, "const misHref = bol > 0", "const fijadosArriba = true; void fijadosArriba;\n  const misHref = bol > 0"],
   // otro archivo escribe featured
   [T, OTRO, '/* «Avísame si se libera un puesto» (Eventos de la ciudad). */', '/* «Avísame si se libera un puesto» (Eventos de la ciudad). */\nconst _x = "update featured set retired_at = now()";'],
   // fijar: sin permiso, sin la ciudad de quien fija, sin motivo, más de 30 días, sin auditoría; la ciudad desde la pantalla

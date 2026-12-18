@@ -1,28 +1,28 @@
 # Eventos: buscar y ver un evento · Events: browse and view an event
 
 _Pantallas: **Eventos** (`/eventos`), **Esta noche** (`/eventos/esta-noche`) y **la ficha del evento** (`/eventos/{evento}`). Teléfono y escritorio.
-Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión: 19 nov 2026. Audiencia: vecino. Tema: eventos._
+Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión: 18 dic 2026. Audiencia: vecino. Tema: eventos._
 
 ## Qué hace
 - **Series y varios días:** un evento que se repite sale **una vez** en la lista (su próxima fecha) con «CADA JUEVES · +N FECHAS»; en su página eliges la fecha (FECHAS · …: «Cada fecha tiene sus boletos.»). Un evento de varios días dice «VIE 20 NOV – DOM 22 NOV · 3 DÍAS» y DÍAS Y HORARIO; cada boleto dice para qué día vale.
-- **Eventos** muestra los eventos de la ciudad que estás viendo, dentro de tu radio (el mismo que eliges en Ciudad para Negocios y Buscar):
-  - **Mis boletos y RSVP**: si tienes boletos o RSVP a eventos que vienen, te lleva a Mi cuenta.
-  - **Patrocinados**: arriba de todo, los eventos que sus organizadores patrocinan. En el teléfono, un cartel grande que se desliza con
-    la palabra PATROCINADO; en la computadora, una fila «Patrocinados». Ver `patrocinados.md`.
-  - **Destacados en {tu ciudad}**: debajo, los eventos que **To'Latino** eligió para la ciudad (una fiesta patria, un evento de la comunidad…),
-    como los Destacados de Negocios. Nadie paga por salir aquí. Tocas uno y abre su página. En la lista de su día salen **primero**. Si no hay
-    ninguno, la fila no sale.
-  - **El calendario**: los días con **HOY** en el centro. Los días que ya pasaron se ven atenuados y no se tocan; un punto marca los
-    días que tienen eventos. Desliza para ver los días que vienen. Toca un día y cambian el título, las historias y la lista.
-  - **El día**: «Esta noche» (hoy), «Mañana» o el día («Sábado 26») con **cuántos eventos** hay ese día.
-  - **Las historias del día** (anillos): las de hoy abren **Esta noche** (historias a pantalla completa); las de otro día abren la página
-    del evento.
-  - **Una fila de tipos**: Todo · Gratis · Con boleto · los géneros · Comunidad.
-  - **Los eventos de ese día**. Un evento de varios días sale en cada día que dura.
-  - Cada tarjeta: el cartel, la fecha en una caja, el corazón (guardar) y una etiqueta: **VAS** (tienes RSVP), **ESTA NOCHE** u **HOY**,
-    **QUEDAN N** (cupo de 20 o menos), **CUPO LLENO** o **GRATIS**. Abajo: nombre, día, hora y lugar, y el precio («Gratis» o «Desde $X»).
-  - Salen **20 a la vez**; **Ver más** trae los siguientes.
-  - **¿Tu negocio tiene un evento?** → Publica tu evento.
+- **Eventos** (la cartelera, C-022) muestra los eventos de la ciudad que estás viendo, dentro de tu radio (el mismo que eliges en Ciudad para Negocios y Buscar):
+  - **Arriba**: «Eventos en {ciudad}» con las cifras (N EVENTOS · N HOY · N GRATIS ESTA SEMANA) y los botones **Mis boletos** y **Publica tu evento**
+    (en el teléfono, un aviso negro de Mis boletos y RSVP, solo si tienes).
+  - **Los días**: HOY, los 6 días que siguen y **MÁS**, cada uno con cuántos eventos tiene. Toca uno para ver solo ese día; tócalo otra vez para quitarlo.
+    Un día sin eventos se ve apagado.
+  - **11 iconos**: Bachata, Salsa, Merengue y típico, Reguetón y dembow, Banda y norteño, Karaoke, Comedia, Comida, Comunidad, Fe y Clases. Puedes marcar varios;
+    el marcado se ve con fondo lila. Los de arriba salen del género o el tipo del evento.
+  - **Filtros** (columna a la izquierda; en el teléfono, el botón **Filtros** abre una hoja con «Ver N eventos»): Cuándo (Hoy, Esta noche, Este fin de semana,
+    Próximos 7 días; una sola), Precio (Gratis, Con boleto, Hasta $20), Edad (Todas las edades, Desde 18, 21 o más), En el lugar (Mesas y VIP, Con artistas en vivo,
+    Se repite cada semana) y Distancia (Todo, 1 mi, 3 mi). Cada opción dice cuántos eventos daría; las que darían 0 se ven apagadas. Lo marcado sale como chips con
+    «×» y **Borrar todo**. En el teléfono, atajos: Esta noche, Gratis, 21+ y Mesas y VIP.
+  - **Patrocinados**: 3 flyers anchos con la palabra PATROCINADO (en el teléfono se deslizan). Solo salen cuando no hay filtros puestos. Ver `patrocinados.md`.
+  - **Los eventos**: «N eventos» y **Ordenar** (Fecha, Más cerca, Más populares). Cada flyer trae el día (HOY, VIE 25), la edad (18+, 21+), el precio («Desde $15»
+    o «Gratis» en verde), el nombre, la hora y el lugar, y cuántos van. Tocas un flyer y abre su página. Un evento que se repite o dura varios días sale **una vez**.
+    Lo que **To'Latino** fijó para la ciudad (Destacados) sale primero cuando ordenas por fecha.
+  - **Páginas**: 12 por página en la computadora («1–12 de 360» y ‹ 1 … 4 5 6 … 30 ›) y 8 en el teléfono (Anterior / Siguiente). Cambiar un filtro te lleva a la página 1;
+    cambiar de página te sube a los resultados.
+  - **¿Organizas un evento?** → Publica tu evento.
 - **Esta noche** (historias): una por evento de hoy, con cuándo, el lugar y la distancia, cuántos van, el corazón y **Enviar**. El botón dice
   **Voy · Gratis** (eventos con RSVP: guarda tu lugar para 1 persona; las personas se cambian en la ficha), **Entrada libre** o **Boletos**
   (abre la ficha). En escritorio, una a la vez con flechas.
@@ -35,8 +35,8 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
 | Caso | Qué pasa |
 |---|---|
 | No hay eventos en tu ciudad | «Publica el primer evento» para los negocios. |
-| El tipo no encuentra nada ese día | «Nada con esos filtros · Prueba otro día u otro tipo de plan». |
-| El día no tiene eventos | «Nada publicado para ese día»; elige otro día (los que tienen eventos llevan un punto). |
+| Los filtros no encuentran nada | «No hay eventos con esos filtros» y **Borrar filtros**. |
+| Un día no tiene eventos | Ese día se ve apagado en los días de arriba; elige otro. |
 | Hoy no hay eventos | No salen historias; la pantalla de historias dice «Hoy no hay eventos en {ciudad}». |
 | El evento tiene boletos | Se ven los tipos, precios (cargos incluidos) y mesas; la barra dice «Desde $X» y su botón abre la compra. Agotado, venta pausada o cerrada lo dice el botón. |
 | Entrada libre (sin lista) | No hace falta RSVP: llegas y entras. El botón es **Invita**. |
@@ -50,7 +50,7 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
 ### Destacados en tu ciudad
 | Caso | Qué pasa |
 |---|---|
-| To'Latino destacó un evento | Sale en «Destacados en {ciudad}» y, el día del evento, primero en la lista de ese día. |
+| To'Latino destacó un evento | Sale primero en la lista cuando ordenas por fecha (la fila «Destacados en» ya no está en la cartelera). |
 | El evento se cancela, se oculta o ya pasó | Deja de salir solo, al momento. |
 | El evento ya sale en Patrocinados | No se repite en Destacados (sale arriba, en Patrocinados). |
 | El evento queda fuera de tu radio | No sale en tu fila de Destacados (cambia el radio en Ciudad). |
@@ -58,7 +58,7 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
 
 ## Preguntas frecuentes
 - **¿El precio es el final?** Sí: el precio que ves es el que pagas, cargos incluidos.
-- **¿Cómo veo lo del fin de semana?** Toca el sábado o el domingo en el calendario.
+- **¿Cómo veo lo del fin de semana?** Marca «Este fin de semana» en Filtros, o toca el sábado o el domingo en los días.
 - **¿Por qué no veo un evento que me pasaron?** Puede estar fuera de tu radio (cámbialo en Ciudad), en revisión o ya no publicado.
 - **¿Puedo comprar boletos?** Sí, en la app con tarjeta (ver `comprar-boletos.md`). En la puerta no se venden boletos en To'Latino.
 - **¿Me avisan de un evento que guardé?** Sí: el día antes te llega «Un evento que guardaste es mañana».
@@ -69,23 +69,23 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
 - **Series and multi-day events:** an event that repeats shows **once** in the list (its next date) with «EVERY THURSDAY · +N DATES»; on its page you pick the date
   (DATES · …: «Each date has its own tickets.»). A multi-day event says «FRI NOV 20 – SUN NOV 22 · 3 DAYS» and DAYS AND SCHEDULE; each ticket says which day it is
   valid for.
-- **Events** shows the events of the city you are viewing, within your radius (the same one you choose in City for Businesses and Search):
-  - **My tickets and RSVPs**: if you have tickets or RSVPs to upcoming events, it takes you to My account.
-  - **Sponsored**: at the very top, the events their organizers sponsor. On the phone, a large poster that slides with the word
-    SPONSORED; on a computer, a «Sponsored» row. See `patrocinados.md`.
-  - **Featured in {your city}**: below, the events **To'Latino** picked for the city (a heritage celebration, a community event…), like
-    Featured in Businesses. Nobody pays to show here. Tap one to open its page. In their day's list they show **first**. If there are none,
-    the row does not show.
-  - **The calendar**: the days with **TODAY** in the center. Past days look faded and cannot be tapped; a dot marks the days that have
-    events. Swipe to see the days ahead. Tap a day and the title, the stories and the list change.
-  - **The day**: «Tonight» (today), «Tomorrow» or the day («Saturday 26») with **how many events** there are that day.
-  - **The day's stories** (rings): today's open **Tonight** (full-screen stories); another day's open the event page.
-  - **One row of types**: All · Free · Ticketed · the genres · Community.
-  - **That day's events**. A multi-day event shows on every day it lasts.
-  - Each card: the poster, the date in a box, the heart (save) and a label: **YOU'RE GOING** (you have an RSVP), **TONIGHT** or **TODAY**, **N LEFT**
-    (capacity of 20 or fewer), **FULL** or **FREE**. Below: name, day, time and place, and the price («Free» or «From $X»).
-  - **20 at a time** show; **See more** brings the next ones.
-  - **Does your business have an event?** → Publish your event.
+- **Events** (the listings, C-022) shows the events of the city you are viewing, within your radius (the same one you choose in City for Businesses and Search):
+  - **At the top**: «Events in {city}» with the numbers (N EVENTS · N TODAY · N FREE THIS WEEK) and the **My tickets** and **Publish your event** buttons
+    (on the phone, a black My tickets and RSVPs notice, only if you have some).
+  - **The days**: TODAY, the next 6 days and **MORE**, each with how many events it has. Tap one to see only that day; tap it again to remove it. A day with no events looks faded.
+  - **11 icons**: Bachata, Salsa, Merengue & típico, Reggaeton & dembow, Banda & norteño, Karaoke, Comedy, Food, Community, Faith and Classes. You can mark several;
+    the marked ones have a lilac background. They come from the event's genre or type.
+  - **Filters** (a column on the left; on the phone, the **Filters** button opens a sheet with «See N events»): When (Today, Tonight, This weekend, Next 7 days; only one),
+    Price (Free, Ticketed, Up to $20), Age (All ages, 18 and up, 21 and over), At the venue (Tables & VIP, Live artists, Repeats weekly) and Distance (All, 1 mi, 3 mi).
+    Each option says how many events it would give; the ones that would give 0 look faded. What you mark shows as chips with «×» and **Clear all**. On the phone,
+    shortcuts: Tonight, Free, 21+ and Tables & VIP.
+  - **Sponsored**: 3 wide flyers with the word SPONSORED (on the phone they slide). They only show when no filter is on. See `patrocinados.md`.
+  - **The events**: «N events» and **Sort** (Date, Closest, Most popular). Each flyer shows the day (TODAY, FRI 25), the age (18+, 21+), the price («From $15» or a green «Free»),
+    the name, the time and place, and how many are going. Tap a flyer to open its page. An event that repeats or lasts several days shows **once**. What **To'Latino**
+    pinned for the city (Featured) shows first when you sort by date.
+  - **Pages**: 12 per page on a computer («1–12 of 360» and ‹ 1 … 4 5 6 … 30 ›) and 8 on the phone (Previous / Next). Changing a filter takes you back to page 1;
+    changing page scrolls up to the results.
+  - **Do you organize an event?** → Publish your event.
 - **Tonight** (stories): one per event today, with when, the place and the distance, how many are going, the heart and **Share**. The button says
   **I'm going · Free** (events with RSVP: it saves your spot for 1 person; you change the number of people on the event page), **Free entry** or **Tickets**
   (opens the event page). On desktop, one at a time with arrows.
@@ -98,8 +98,8 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
 | Case | What happens |
 |---|---|
 | There are no events in your city | «Publish the first event» for businesses. |
-| The type finds nothing that day | «Nothing with those filters · Try another day or another kind of plan». |
-| The day has no events | «Nothing listed for that day»; pick another day (days with events have a dot). |
+| The filters find nothing | «No events with those filters» and **Clear filters**. |
+| A day has no events | That day looks faded in the days at the top; pick another. |
 | There are no events today | No stories show; the stories screen says «There are no events today in {city}». |
 | The event has tickets | You see the types, prices (fees included) and tables; the bar says «From $X» and its button opens the purchase. Sold out, sales paused or closed is shown on the button. |
 | Free entry (no list) | No RSVP needed: you arrive and get in. The button is **Invite**. |
@@ -113,7 +113,7 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
 #### Featured in your city
 | Case | What happens |
 |---|---|
-| To'Latino featured an event | It shows in «Featured in {city}» and, on the event's day, first in that day's list. |
+| To'Latino featured an event | It shows first in the list when you sort by date (the «Featured in» row is no longer on the listings). |
 | The event is cancelled, hidden or over | It stops showing on its own, right away. |
 | The event already shows in Sponsored | It is not repeated in Featured (it shows at the top, in Sponsored). |
 | The event is outside your radius | It does not show in your Featured row (change the radius in City). |
@@ -121,7 +121,7 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
 
 ### FAQ
 - **Is the price final?** Yes: the price you see is the price you pay, fees included.
-- **How do I see the weekend?** Tap Saturday or Sunday in the calendar.
+- **How do I see the weekend?** Mark «This weekend» in Filters, or tap Saturday or Sunday in the days.
 - **Why don't I see an event someone sent me?** It may be outside your radius (change it in City), in review or no longer published.
 - **Can I buy tickets?** Yes, in the app with a card (see `comprar-boletos.md`). Tickets are not sold at the door at To'Latino.
 - **Will I be notified about an event I saved?** Yes: the day before, you get «An event you saved is tomorrow».
