@@ -11,7 +11,6 @@
     "fijo",
     "desde",
     "diag",
-    "insp",
     "cotiza"
    ],
    "ask": {
@@ -64,7 +63,7 @@
       "es": "Revisión de frenos, llantas, luces, fluidos y suspensión con informe.",
       "en": "Check of brakes, tires, lights, fluids and suspension with a report."
      },
-     "kind": "insp",
+     "kind": "fijo",
      "dur": 60,
      "attrs": {
       "w": "espera"
@@ -270,7 +269,7 @@
       "es": "Revisión completa de un carro usado antes de que lo compre, con informe.",
       "en": "Full check of a used car before you buy it, with a report."
      },
-     "kind": "insp",
+     "kind": "fijo",
      "dur": 90,
      "attrs": {
       "w": "deja"
@@ -294,8 +293,7 @@
     "desde",
     "diag",
     "cotiza",
-    "grua",
-    "insp"
+    "grua"
    ],
    "ask": {
     "veh": "req",
@@ -522,7 +520,7 @@
       "es": "El mecánico va a donde está el carro usado y lo revisa antes de que lo compre, con informe.",
       "en": "The mechanic goes to the used car and checks it before you buy, with a report."
      },
-     "kind": "insp",
+     "kind": "fijo",
      "dur": 60,
      "attrs": {
       "w": "dom"
@@ -543,8 +541,7 @@
    "cta": "reservar",
    "kinds": [
     "fijo",
-    "desde",
-    "insp"
+    "desde"
    ],
    "ask": {
     "veh": "req",
@@ -712,7 +709,7 @@
       "es": "Revisión de frenos, llantas, luces, correas y líquidos con informe.",
       "en": "Check of brakes, tires, lights, belts and fluids with a report."
      },
-     "kind": "insp",
+     "kind": "fijo",
      "dur": 20,
      "attrs": {
       "w": "espera"
@@ -742,7 +739,6 @@
    "kinds": [
     "diag",
     "fijo",
-    "insp",
     "desde"
    ],
    "ask": {
@@ -914,7 +910,7 @@
       "es": "Escaneo y revisión completa de un carro usado, con informe.",
       "en": "Scan and full check of a used car, with a report."
      },
-     "kind": "insp",
+     "kind": "fijo",
      "dur": 90,
      "attrs": {
       "w": "deja"
@@ -1016,7 +1012,6 @@
    "kinds": [
     "desde",
     "fijo",
-    "insp",
     "diag"
    ],
    "ask": {
@@ -1089,7 +1084,7 @@
       "es": "Medición de pastillas, discos y líquido, con informe.",
       "en": "Measurement of pads, rotors and fluid, with a report."
      },
-     "kind": "insp",
+     "kind": "fijo",
      "dur": 30,
      "attrs": {
       "w": "espera"
@@ -1246,7 +1241,6 @@
     "goma",
     "desde",
     "fijo",
-    "insp",
     "diag",
     "cotiza"
    ],
@@ -1480,7 +1474,7 @@
       "es": "Revisión de piezas gastadas con informe.",
       "en": "Check of worn parts with a report."
      },
-     "kind": "insp",
+     "kind": "fijo",
      "dur": 30,
      "attrs": {
       "w": "espera"
@@ -2490,7 +2484,6 @@
     "desde",
     "fijo",
     "diag",
-    "insp",
     "cotiza"
    ],
    "ask": {
@@ -2619,7 +2612,7 @@
       "es": "Prueba de presión para ubicar fugas, con resultado.",
       "en": "Pressure test to locate leaks, with a result."
      },
-     "kind": "insp",
+     "kind": "fijo",
      "dur": 30,
      "attrs": {
       "w": "espera"
@@ -2690,7 +2683,6 @@
     "desde",
     "fijo",
     "diag",
-    "insp",
     "cotiza"
    ],
    "ask": {
@@ -2851,7 +2843,7 @@
       "es": "Revisión de tubos, soportes y mofle con informe.",
       "en": "Check of pipes, hangers and muffler with a report."
      },
-     "kind": "insp",
+     "kind": "fijo",
      "dur": 30,
      "attrs": {
       "w": "espera"
@@ -2907,7 +2899,6 @@
    "kinds": [
     "goma",
     "fijo",
-    "insp",
     "desde"
    ],
    "ask": {
@@ -3121,7 +3112,7 @@
       "es": "Se revisa desgaste, presión y daños, con resultado por llanta.",
       "en": "Wear, pressure and damage checked, with a result per tire."
      },
-     "kind": "insp",
+     "kind": "fijo",
      "dur": 15,
      "attrs": {
       "w": "espera"
@@ -3495,7 +3486,8 @@
    "cta": "cotizar",
    "kinds": [
     "cotiza",
-    "desde"
+    "desde",
+    "fijo"
    ],
    "ask": {
     "veh": "req",
@@ -3768,7 +3760,8 @@
    "cta": "cotizar",
    "kinds": [
     "cotiza",
-    "desde"
+    "desde",
+    "fijo"
    ],
    "ask": {
     "veh": "req",
@@ -3992,7 +3985,8 @@
    "cta": "cotizar",
    "kinds": [
     "cotiza",
-    "desde"
+    "desde",
+    "fijo"
    ],
    "ask": {
     "veh": "req",
@@ -6513,8 +6507,7 @@
     "desde",
     "diag",
     "cotiza",
-    "fijo",
-    "insp"
+    "fijo"
    ],
    "ask": {
     "veh": "req",
@@ -6612,7 +6605,7 @@
       "es": "Revisión completa de frenos, luces, llantas y suspensión con informe de resultado.",
       "en": "Full check of brakes, lights, tires and suspension with a written result."
      },
-     "kind": "insp",
+     "kind": "fijo",
      "dur": 120,
      "attrs": {
       "w": "deja"
@@ -6787,8 +6780,8 @@
    "cta": "cotizar",
    "kinds": [
     "cotiza",
-    "insp",
-    "diag"
+    "diag",
+    "fijo"
    ],
    "ask": {
     "veh": "opt",
@@ -6863,7 +6856,7 @@
       "es": "Revisión de cada vehículo con informe de su estado.",
       "en": "Check of each vehicle with a condition report."
      },
-     "kind": "insp",
+     "kind": "fijo",
      "dur": null,
      "attrs": {
       "w": "deja"
@@ -7239,7 +7232,6 @@
     "diag",
     "cotiza",
     "fijo",
-    "insp",
     "goma"
    ],
    "ask": {
@@ -7270,7 +7262,7 @@
       "es": "Revisión de estructura, techo, sistemas y neumáticos con informe de resultado.",
       "en": "Check of structure, roof, systems and tires with a written report."
      },
-     "kind": "insp",
+     "kind": "fijo",
      "dur": 120,
      "attrs": {
       "w": "deja"
@@ -7677,7 +7669,8 @@
    "cta": "pedir",
    "kinds": [
     "grua",
-    "cotiza"
+    "cotiza",
+    "fijo"
    ],
    "ask": {
     "veh": "req",
@@ -8759,7 +8752,8 @@
    "familia": "flota",
    "cta": "cotizar",
    "kinds": [
-    "cotiza"
+    "cotiza",
+    "fijo"
    ],
    "ask": {
     "veh": "req",
@@ -8968,7 +8962,6 @@
    "familia": "rapido",
    "cta": "reservar",
    "kinds": [
-    "insp",
     "fijo",
     "desde"
    ],
@@ -8998,7 +8991,7 @@
       "es": "Revisión de motor, frenos, suspensión, carrocería y electrónica con informe escrito.",
       "en": "Check of engine, brakes, suspension, body and electronics with a written report."
      },
-     "kind": "insp",
+     "kind": "fijo",
      "dur": 120,
      "attrs": {
       "w": "deja"
@@ -9022,7 +9015,7 @@
       "es": "Revisión visual, prueba de manejo y lectura de códigos.",
       "en": "Visual check, test drive and code scan."
      },
-     "kind": "insp",
+     "kind": "fijo",
      "dur": 60,
      "attrs": {
       "w": "deja"
@@ -9036,7 +9029,7 @@
       "es": "El inspector va a donde está el carro que quiere comprar.",
       "en": "The inspector goes to where the car you want to buy is."
      },
-     "kind": "insp",
+     "kind": "fijo",
      "dur": 90,
      "attrs": {
       "w": "dom"
@@ -9070,7 +9063,7 @@
       "es": "Revisión de vehículos grandes con chasis, tracción y remolque.",
       "en": "Check of larger vehicles including frame, drivetrain and towing."
      },
-     "kind": "insp",
+     "kind": "fijo",
      "dur": 120,
      "attrs": {
       "w": "deja"
@@ -9084,7 +9077,7 @@
       "es": "Búsqueda de golpes, reparaciones previas y daño en el chasis.",
       "en": "Search for past hits, repairs and frame damage."
      },
-     "kind": "insp",
+     "kind": "fijo",
      "dur": 90,
      "attrs": {
       "w": "deja"
@@ -9112,7 +9105,7 @@
       "es": "Revisión de motos y cuatrimotos antes de pagarlas.",
       "en": "Check of motorcycles and ATVs before paying."
      },
-     "kind": "insp",
+     "kind": "fijo",
      "dur": 60,
      "attrs": {
       "w": "deja"
