@@ -19,7 +19,7 @@ const casos = [
   ['saldoDerivado', M8, "  if not com_derivados_ok() then raise exception 'com_thread_recs es derivado: solo lo escribe com_recs_recalcular()'; end if;", ''],
   ['bloqueoAlEscribir', H, '    const t = kind === "post" ? await tocable(c, userId, id) : await comentarioTocable(c, userId, id);', '    const t = { autor: null as string | null, body: "" };'],
   ['bloqueoAlEscribir', H, '        and ${sinBloqueos("u.id", "$1")} and ${sinBloqueos("$1", "u.id")}`,', '        `,'],
-  ['bloqueoAlEscribir', H, '  for (const a of r.avisos) await avisar(a.id, a.tpl,', '  if (r.post) await avisar(userId, "com_comment", { nombre: "", texto: "" });\n  for (const a of r.avisos) await avisar(a.id, a.tpl,'],
+  ['bloqueoAlEscribir', H, '  for (const a of r.avisos) await avisarCom(a.id, a.tpl,', '  if (r.post) await avisar(userId, "com_comment", { nombre: "", texto: "" });\n  for (const a of r.avisos) await avisarCom(a.id, a.tpl,'],
   ['bloqueoAlEscribir', H, 'where v.post_id = $1::bigint and ${sinBloqueos("$2::uuid", "v.user_id")}`', 'where v.post_id = $1::bigint and $2::uuid is not distinct from $2::uuid`'],
   ['avisoComunidadSinSms', M8, "('com_reply', 'tx', null, false,", "('com_reply', 'tx', null, true,"],
   ['comunidadSinTelefonos', H, '  const f = revisarComentario({ body: e.body, business: e.business });\n  if (f) return { ok: false, msg: f.msg, campo: f.campo };\n', ''],

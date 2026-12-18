@@ -89,6 +89,29 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr, alPub }: { es: boolean
     if (!r.ok || !("items" in r)) return fallo(r);
     setResp((m) => ({ ...m, [root]: { items: r.items, mas: r.mas, abierta: true } }));
   };
+  /* 18 dic · Desde un aviso (la campana o el push): «#c<id>» lleva justo a ese comentario. Si es una respuesta, «?r=<raíz>» abre antes sus respuestas.
+     Se baja hasta él (sin animación si se pidió menos movimiento) y queda marcado un momento, como en Facebook. */
+  useEffect(() => {
+    const m = /^#c(\d{1,18})$/.exec(window.location.hash), r = new URLSearchParams(window.location.search).get("r");
+    if (!m) return;
+    let vivo = true;
+    void (async () => {
+      if (r && /^\d{1,18}$/.test(r) && r !== m[1]) await abrir(r, true);
+      for (let i = 0; i < 20 && vivo; i++) {
+        const el = document.getElementById(`c${m[1]}`);
+        if (el) {
+          const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+          el.scrollIntoView({ block: "center", behavior: quieto ? "auto" : "smooth" });
+          el.dataset.marcado = "1"; el.style.transition = "background-color .6s"; el.style.borderRadius = "14px"; el.style.backgroundColor = "rgba(75,55,245,.08)";
+          setTimeout(() => { el.style.backgroundColor = ""; delete el.dataset.marcado; }, 2500);
+          return;
+        }
+        await new Promise((x) => setTimeout(x, 100));
+      }
+    })();
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pub.id]);
   const masResp = async (root: string) => {
     const ya = resp[root]; if (!ya?.mas) return;
     const r = await comRespuestas(root, ya.mas).catch(() => red);

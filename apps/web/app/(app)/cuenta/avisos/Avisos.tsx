@@ -1,7 +1,7 @@
 "use client";
 /* USR-AVISOS (diseño «To'Latino Mi cuenta» · notifV): lo que siempre te llega, pedidos y reservas, empleos, negocios que
    guardas, correo y horas de silencio. 8c: «En este teléfono» (hueco #8 del plan de la Fase 8: el interruptor de este teléfono o navegador,
-   bloqueado → «Abrir Ajustes», no disponible → por qué) y «Tus teléfonos con avisos» (apagar uno); cada tipo vale para el push y el SMS. Comunidad (5i): respuestas y votos, resumen diario y mensajes de vecinos.
+   bloqueado → «Abrir Ajustes», no disponible → por qué) y «Tus teléfonos con avisos» (apagar uno); cada tipo vale para el push y el SMS. Comunidad (5i): respuestas y votos, resumen diario y mensajes de vecinos; 18 dic: por tipo y «al teléfono».
    Eventos (6j, grupo `events`): boletos y cambios, recordatorios (a la hora de Configuración) y eventos que guardas; lo crítico (tu boleto,
    una cancelación, un cambio de fecha u hora, el boleto que te mandan) no se apaga.
    Soporte (7i, grupo `support`): lo de tus casos (lo recibimos, te respondieron, quedó resuelto, El Compa te pasó con una persona) no se apaga; el
@@ -49,7 +49,12 @@ export function Avisos({ p, es, yo, horaResumen, horaRecordatorio, horarioEquipo
   const G: [string, [keyof P, string, string][]][] = [
     [E2("PEDIDOS Y RESERVAS", "ORDERS AND BOOKINGS"), [["ord", E2("Cómo va tu pedido", "Order updates"), E2("ACEPTADO · EN CAMINO · LISTO", "ACCEPTED · ON THE WAY · READY")], ["cit", E2("Respuesta a tus reservaciones", "Booking replies"), E2("CONFIRMADA · OTRA HORA · NO PUDO", "CONFIRMED · NEW TIME · DECLINED")]]],
     // 5i · Comunidad (prototipo notifV): respuestas y votos, un resumen al día (a la hora de Configuración) y mensajes de vecinos.
-    [E2("COMUNIDAD", "COMMUNITY"), [["com", E2("Respuestas y votos", "Replies and votes"), E2("LO QUE PUBLICAS", "ON WHAT YOU POST")],
+    // 18 dic (0483) · Por tipo, como Facebook e Instagram: comentarios, respuestas y menciones, Me gusta; y si van al teléfono o solo a la campana.
+    [E2("COMUNIDAD", "COMMUNITY"), [["comcm", E2("Comentarios en lo que publicas", "Comments on your posts"), E2("AGRUPADOS · «ANA Y 3 MÁS COMENTARON»", "GROUPED · «ANA AND 3 OTHERS COMMENTED»")],
+      ["comrs", E2("Respuestas y menciones", "Replies and mentions"), E2("A TUS COMENTARIOS · CUANDO TE NOMBRAN", "TO YOUR COMMENTS · WHEN YOU ARE NAMED")],
+      ["comrx", E2("Me gusta y votos", "Likes and votes"), E2("AGRUPADOS · NUNCA UN AVISO POR CADA UNO", "GROUPED · NEVER ONE ALERT EACH")],
+      ["com", E2("Lo demás de la Comunidad", "Everything else in the Community"), E2("TE SIRVIÓ · SEGUIDORES · ENCUESTAS · TU RANGO", "HELPED · FOLLOWERS · POLLS · YOUR RANK")],
+      ["compush", E2("Avisos de la Comunidad al teléfono", "Community notifications on your phone"), E2("APAGADO: SOLO EN LA CAMPANA", "OFF: ONLY IN THE BELL")],
       ["dig", E2("Un resumen al día en vez de cada aviso", "One daily digest instead of each alert"), E2(`A LAS ${hora12(horaResumen)}`, `AT ${hora12(horaResumen)}`)],
       ["msg", E2("Mensajes de vecinos", "Messages from neighbors"), E2("SOLO DE QUIEN TE SIGUE", "ONLY FROM PEOPLE WHO FOLLOW YOU")]]],
     // 6j · Eventos (grupo `events`): lo que no es crítico de tus boletos y RSVP, los recordatorios y los eventos que guardas.

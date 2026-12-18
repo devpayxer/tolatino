@@ -67,7 +67,27 @@ function Bell({
   }, /*#__PURE__*/React.createElement(__ds_scope.Icon, {
     name: "bell",
     size: 18
-  }), unread ? /*#__PURE__*/React.createElement("span", {
+  }), typeof unread === 'number' && unread > 0 ? /*#__PURE__*/React.createElement("span", {
+    // 18 dic · Con un número (la campana en vivo de la app): el contador, como Facebook e Instagram; «99+» desde 100.
+    "data-campana-n": unread,
+    "aria-hidden": true,
+    style: {
+      position: 'absolute',
+      top: 4,
+      right: 3,
+      minWidth: 18,
+      height: 18,
+      padding: '0 5px',
+      boxSizing: 'border-box',
+      borderRadius: 99,
+      background: 'var(--tl-mod-events)',
+      border: '1.5px solid var(--tl-white)',
+      color: 'var(--tl-white)',
+      display: 'grid',
+      placeItems: 'center',
+      font: "700 10px/1 'JetBrains Mono',monospace"
+    }
+  }, unread > 99 ? '99+' : String(unread)) : unread ? /*#__PURE__*/React.createElement("span", {
     style: {
       position: 'absolute',
       top: 11,
@@ -201,7 +221,7 @@ function SiteHeader({
   }), /*#__PURE__*/React.createElement(Bell, {
     unread: unread,
     onClick: onBell,
-    label: bellLabel || (lang === 'EN' ? (unread ? 'Notifications, unread' : 'Notifications') : unread ? 'Notificaciones, sin leer' : 'Notificaciones')
+    label: bellLabel || (typeof unread === 'number' && unread > 0 ? (lang === 'EN' ? `Notifications, ${unread} unread` : `Notificaciones, ${unread} sin leer`) : lang === 'EN' ? (unread ? 'Notifications, unread' : 'Notifications') : unread ? 'Notificaciones, sin leer' : 'Notificaciones')
   }), auth || /*#__PURE__*/React.createElement(__ds_scope.Button, {
     size: "sm",
     onClick: onLogin
@@ -370,7 +390,7 @@ function SiteHeader({
   }), /*#__PURE__*/React.createElement(Bell, {
     unread: unread,
     onClick: onBell,
-    label: bellLabel || (lang === 'EN' ? (unread ? 'Notifications, unread' : 'Notifications') : unread ? 'Notificaciones, sin leer' : 'Notificaciones')
+    label: bellLabel || (typeof unread === 'number' && unread > 0 ? (lang === 'EN' ? `Notifications, ${unread} unread` : `Notificaciones, ${unread} sin leer`) : lang === 'EN' ? (unread ? 'Notifications, unread' : 'Notifications') : unread ? 'Notificaciones, sin leer' : 'Notificaciones')
   }), auth || /*#__PURE__*/React.createElement(__ds_scope.Button, {
     variant: "secondary",
     size: "md",

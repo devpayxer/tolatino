@@ -1,7 +1,7 @@
 # Notificaciones · Notifications
 
 _Pantallas: la campana del encabezado, `/avisos` (APP-NOTIF, la bandeja), Mi cuenta › Avisos (qué llega por teléfono) y Super Admin › Notificaciones
-(ADM-NOTIF). Versión: 14 nov 2026. Audiencia: vecino. Tema: cuenta._
+(ADM-NOTIF). Versión: 18 dic 2026. Audiencia: vecino. Tema: cuenta._
 
 ## Qué hace
 - Cuando pasa algo con lo tuyo, To'Latino te avisa: **el negocio aceptó o no tu pedido, está listo, va en camino; confirmó
@@ -9,16 +9,29 @@ _Pantallas: la campana del encabezado, `/avisos` (APP-NOTIF, la bandeja), Mi cue
   un pedido; ocultamos algo que escribiste** (con el motivo).
 - Al **negocio** le avisamos: un pedido o una reservación nueva, un cliente que pide ayuda con un pedido, alguien que aplicó a
   una vacante.
-- Cada aviso queda en la **bandeja** (la campana: un punto cuando hay nuevos). Tocar un aviso te lleva al pedido, la
-  reservación o la solicitud. Abrir la bandeja los marca como leídos.
+- Cada aviso queda en la **bandeja** (la campana). La campana muestra **cuántos avisos nuevos** tienes y el número cambia **solo, sin
+  recargar**, apenas llega uno. Al abrir la bandeja el número se apaga; los avisos que no has tocado siguen en **«Nuevas»** (marcados «NUEVA») y
+  los demás en **«Anteriores»**. Tocar un aviso lo marca leído y te lleva justo a lo suyo: el pedido, la reservación, la solicitud o **el
+  comentario exacto** en la Comunidad. **«Marcar todo como leído»** los pasa todos a «Anteriores».
 - Además del aviso en la app, te llega **al teléfono**: primero como **aviso push** (en los teléfonos y navegadores donde encendiste
   «Avisos en este teléfono») y, si no tienes avisos encendidos o el push no llega, como **mensaje de texto** cuando ese aviso lo lleva. Lo
   crítico (una cancelación o un cambio de fecha u hora de tu evento) llega siempre también por texto. Todo en tu idioma. Más en «Avisos en tu
   teléfono».
 
 ### Comunidad
-- En **Mi cuenta › Avisos › Comunidad**: **Respuestas y votos** (comentarios, respuestas, menciones, «Me sirvió», 10 votos, encuestas
-  cerradas, seguidores nuevos y tu rango) y **Mensajes de vecinos** se apagan: apagados, **no llegan** a la campana. **Un resumen al día en vez
+- Te avisamos cuando **comentan tu publicación**, **responden tu comentario**, **te mencionan** («@Nombre») y cuando a alguien **le gusta**
+  (un voto a favor) tu publicación o tu comentario.
+- **Agrupados, como Facebook:** no te llegan 20 avisos sueltos. Hay **un solo aviso por publicación y tipo** que se pone al día mientras no
+  lo leas: «Ana y 3 más comentaron tu publicación», «A Luis y 2 más les gustó tu comentario». Cuando lo lees, lo siguiente empieza un aviso
+  nuevo.
+- **Al teléfono:** los comentarios, respuestas y menciones pueden llegarte como aviso push (si encendiste «Avisos en este teléfono»). Los
+  **Me gusta nunca te mandan un push por cada uno**: solo el primero de cada publicación o comentario; los demás se suman en la campana. Y hay
+  un **tope por hora** de avisos de la Comunidad al teléfono (8 de fábrica, en Configuración): pasado, llegan solo a la campana.
+- **Nunca** te avisamos de algo tuyo, de alguien con quien hay un bloqueo o un silencio (en cualquier sentido) ni de algo oculto o borrado.
+  Si algo se oculta después, su aviso deja de verse y de contar.
+- En **Mi cuenta › Avisos › Comunidad** apagas cada tipo: **Comentarios en lo que publicas**, **Respuestas y menciones**, **Me gusta y
+  votos**, **Lo demás de la Comunidad** («Me sirvió», seguidores nuevos, encuestas cerradas y tu rango) y **Mensajes de vecinos**: apagados,
+  **no llegan** a la campana. **Avisos de la Comunidad al teléfono** apagado: siguen llegando a la campana, nunca al teléfono. **Un resumen al día en vez
   de cada aviso**: lo de la Comunidad se guarda y llega **uno** a la hora de Configuración (7 PM de tu ciudad de fábrica), p. ej. «Hoy en la
   Comunidad: 3 respuestas y 1 seguidor nuevo.» Una vez al día. Lo de alguien con quien hay un bloqueo no se cuenta.
 - Lo de moderación (ocultamos, sanción, apelación) y las monedas **siempre llegan**. Nada de la Comunidad va con SMS.
@@ -33,6 +46,12 @@ _Pantallas: la campana del encabezado, `/avisos` (APP-NOTIF, la bandeja), Mi cue
 | Encendiste «Novedades de To'Latino» en Mi cuenta › Avisos | Te llegan las campañas de To'Latino de tu ciudad: nunca de 10 PM a 7 AM y con tope por semana. Apagado de fábrica. Por ahora no llegan por mensaje de texto (la fila dice «SIN SMS»): en la campana, por push y por correo. Más en «Mensajes de texto de promoción». |
 | Sandbox (pruebas) | Ningún mensaje de texto sale: queda «en modo pruebas» y se ve en Super Admin › Notificaciones › Envíos. |
 | Sin proveedor de mensajes | Queda «sin proveedor» en Envíos; la bandeja funciona igual. |
+| Tres vecinos comentan tu publicación antes de que la veas | Un solo aviso: «Ana y 2 más comentaron tu publicación». Lleva al último comentario. |
+| Veinte Me gusta a tu publicación | Un solo aviso que se pone al día; un solo push (el primero), nunca uno por cada Me gusta. |
+| Muchos avisos de la Comunidad en una hora | Pasado el tope por hora (Configuración › Comunidad), llegan a la campana y no al teléfono. |
+| Alguien con quien hay un bloqueo comenta o le da Me gusta | No te llega nada; lo suyo que ya estaba deja de verse. |
+| Ocultamos el comentario que provocó un aviso | El aviso deja de verse y de contar en la campana. |
+| No diste permiso de avisos en este teléfono | Todo llega a la campana; ningún push. |
 
 ## Super Admin › Notificaciones
 - **Cifras de 24 h:** avisos, mensajes enviados, frenados (por los avisos de la persona o el silencio) y con problema.
@@ -103,16 +122,29 @@ motivo. En **Reglas**: «Soporte: lo del caso siempre llega».
   confirmed your table, proposes another time or could not give you a table; replied to your job application; replied to or resolved your order
   help; we hid something you wrote** (with the reason).
 - We notify the **business** about: a new order or booking, a customer asking for help with an order, someone who applied to a job opening.
-- Each notice stays in the **inbox** (the bell: a dot when there are new ones). Tapping a notice takes you to the order, the booking or the
-  request. Opening the inbox marks them as read.
+- Each notice stays in the **inbox** (the bell). The bell shows **how many new notices** you have and the number changes **by itself, without
+  reloading**, as soon as one arrives. Opening the inbox clears the number; notices you have not tapped stay under **"New"** (marked "NEW") and the
+  rest under **"Earlier"**. Tapping a notice marks it read and takes you right to it: the order, the booking, the request or **the exact
+  comment** in the Community. **"Mark all as read"** moves them all to "Earlier".
 - Besides the notice in the app, it reaches **your phone**: first as a **push notification** (on the phones and browsers where you turned on
   "Notifications on this phone") and, if you have no notifications on or the push does not arrive, as a **text message** when that notice carries
   one. The critical ones (a cancellation or a change of date or time of your event) always also arrive by text. All in your language. More in
   "Notifications on your phone."
 
 #### Community
-- In **My account › Notifications › Community**: **Replies and votes** (comments, replies, mentions, "Helped me," 10 votes, closed polls, new
-  followers and your rank) and **Messages from neighbors** can be turned off: when off, **they do not reach** the bell. **One summary a day
+- We let you know when someone **comments on your post**, **replies to your comment**, **mentions you** ("@Name") and when someone **likes**
+  (an upvote) your post or your comment.
+- **Grouped, like Facebook:** you do not get 20 separate notices. There is **one notice per post and type** that keeps updating while you have
+  not read it: "Ana and 3 others commented on your post," "Luis and 2 others liked your comment." Once you read it, the next one starts a new
+  notice.
+- **On your phone:** comments, replies and mentions can reach you as a push notification (if you turned on "Notifications on this phone").
+  **Likes never send one push each**: only the first one for each post or comment; the rest add up in the bell. There is also an **hourly
+  limit** on Community phone notifications (8 by default, in Configuration): past it, they reach the bell only.
+- We **never** notify you about something of your own, from someone you have a block or a mute with (either way) or about something hidden or
+  deleted. If something is hidden later, its notice stops showing and counting.
+- In **My account › Notifications › Community** you turn each type off: **Comments on your posts**, **Replies and mentions**, **Likes and
+  votes**, **Everything else in the Community** ("Helped me," new followers, closed polls and your rank) and **Messages from neighbors**: when
+  off, **they do not reach** the bell. **Community notifications on your phone** off: they keep reaching the bell, never your phone. **One summary a day
   instead of each notice**: Community items are saved and **one** arrives at the hour in Configuration (7 PM your city's time by default), e.g.
   "Today in Community: 3 replies and 1 new follower." Once a day. Anything from someone you have a block with is not counted.
 - Moderation items (we hid, sanction, appeal) and coins **always arrive**. Nothing from Community goes by SMS.
@@ -127,6 +159,12 @@ motivo. En **Reglas**: «Soporte: lo del caso siempre llega».
 | You turned on "To'Latino updates" in My account › Notifications | You get To'Latino campaigns for your city: never from 10 PM to 7 AM and with a weekly cap. Off by default. For now they do not come by text message (the row says «NO TEXTS»): in the bell, by push and by email. More in «Promotional text messages». |
 | Sandbox (testing) | No text message goes out: it stays "in test mode" and shows in Super Admin › Notifications › Sends. |
 | No message provider | It stays "no provider" in Sends; the inbox works the same. |
+| Three neighbors comment on your post before you see it | One notice: "Ana and 2 others commented on your post." It takes you to the latest comment. |
+| Twenty likes on your post | One notice that keeps updating; one push (the first), never one per like. |
+| Many Community notices in one hour | Past the hourly limit (Configuration › Community), they reach the bell, not your phone. |
+| Someone you have a block with comments or likes | Nothing reaches you; what they had sent stops showing. |
+| We hid the comment that triggered a notice | The notice stops showing and counting in the bell. |
+| You did not allow notifications on this phone | Everything reaches the bell; no push. |
 
 ### Super Admin › Notifications
 - **24-hour numbers:** notices, messages sent, held back (by the person's notice settings or quiet hours) and with a problem.

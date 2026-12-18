@@ -17,6 +17,8 @@ import { esBajoPisoCobrarAhora, pctBp, usd } from "./dinero-comun";
 export type ClaveConfig =
   | "com_lim_publicaciones" | "com_lim_comentarios" | "com_lim_votos" | "com_lim_conversaciones" | "com_lim_reportes"
   | "com_editar_min" | "com_apelar_dias" | "com_encuesta_dias_max" | "com_traduccion_hora" | "com_resumen_hora" | "cup_dias_def"
+  // 18 dic · tope de avisos al teléfono de la Comunidad por persona y hora (0483, lib/avisos-comunidad.ts)
+  | "com_push_hora"
   // C-007 · la ficha nueva para los Pro (0170)
   | "ficha_nueva_pro"
   // C-001 · cuánto dura como mucho el video de presentación (0172)

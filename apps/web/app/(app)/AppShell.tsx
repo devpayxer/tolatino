@@ -11,6 +11,7 @@ import { CiudadSelector } from "./CiudadSelector";
 import { ProveedorBuscador, type BuscadorPagina } from "./BuscadorPagina";
 import { Desplegable, type AnclaBuscar } from "./buscar/Desplegable";
 import { abrirTeclado } from "./buscar/teclado";
+import { useAvisosVivo } from "@/lib/avisos-vivo-cliente";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { SiteHeader, BottomNav } = UI as unknown as Record<"SiteHeader" | "BottomNav", ComponentType<any>>;
@@ -39,6 +40,10 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
   const ruta = usePathname();
   const sp = useSearchParams();
   const [, pasar] = useTransition();
+  // 18 dic · La campana con su número en vivo (como Facebook e Instagram): arranca con el del servidor y cambia sin recargar (/api/avisos/vivo).
+  const [avisos, setAvisos] = useState(yo?.avisos ?? 0);
+  useEffect(() => { setAvisos(yo?.avisos ?? 0); }, [yo?.avisos]);
+  useAvisosVivo(setAvisos, !yo);
   // APP-CIUDAD: hoja en el teléfono, ventana bajo el botón de ciudad en escritorio. /ciudad y ?ciudad la abren.
   const [sel, setSel] = useState<{ pedir: boolean } | null>(null);
   const [ancla, setAncla] = useState<{ left: number; top: number } | null>(null);
@@ -106,7 +111,7 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
           onLang={() => pasar(async () => { await cambiarIdioma(lang === "es" ? "en" : "es"); refrescar(router); })}
           onLogin={() => router.push("/entrar")}
           onAvatar={() => router.push("/cuenta")}
-          unread={!!yo?.avisos && ruta !== "/avisos"}
+          unread={yo && ruta !== "/avisos" ? avisos : 0}
           onBell={() => router.push(yo ? "/avisos" : "/entrar?volver=%2Favisos")}
           onPublish={() => router.push("/publica")}
           assetBase="/assets/"
