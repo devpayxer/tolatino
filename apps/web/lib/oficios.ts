@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
+import { perfilesDe, plantillasDe, type Perfil, type Plantilla } from "./catalogo-sub";
 
 /* Servicios de Auto y Hogar (Fase 4 · 4a). Diseño: dash2-asv.js (Servicios de Auto, una sola lista para panel, ficha,
    Booking y Super Admin), neg-hogar-listing.js / neg-hogar-book.js (Hogar), dash2-cat.js blocksB (Tu herramienta).
@@ -21,6 +22,8 @@ export type Attrs = {
 export type Oficio = {
   id: string; sec: string | null; name: Bi; desc: Bi; k: string; cents: number; dur: number | null; a: Attrs; opts: { t: Bi; o: { n: Bi; p: number; m: number }[] }[];
   foto: string | null; oculto: boolean; adm: string | null; sort: number;
+  /* De qué subcategoría del negocio y de qué servicio sugerido sale (0484); null en los propios y en Hogar. */
+  sub: string | null; tpl: string | null;
 };
 export type Herramienta = { rate: number; warrM: number | null; warrMi: number | null; cut: number | null; zone: number | null; h24: boolean; eta: number; bays: number | null };
 export type PolOficio = { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; exp: number; kinds: string[]; bigOver: number | null; big: number | null; min: number | null };
@@ -28,6 +31,8 @@ export type OfiPanel = {
   rubro: Rubro; secciones: { id: string; name: Bi; sort: number }[]; servicios: Oficio[]; tool: Herramienta; pol: PolOficio; on: boolean;
   off: { svc: string | null; citas: string | null }; model: string;
   rentas: { id: string; n: Bi; p: number; dep: number; on: boolean; quedan: number }[];
+  /* Especialidades del negocio (en el orden de businesses.subcategory_ids), sus perfiles y sus servicios sugeridos encendidos. Solo hay algo si alguna subcategoría tiene perfil. */
+  espec: { id: string; name: Bi }[]; perfiles: Record<string, Perfil>; sug: Plantilla[];
 };
 export const rubroDe = (cat: string): Rubro | null => (cat === "NEG-AUTO" ? "auto" : cat === "NEG-HOGAR" ? "hogar" : null);
 export const TOOL_DEF: Herramienta = { rate: 9500, warrM: 12, warrMi: 12000, cut: 14, zone: 20, h24: false, eta: 60, bays: null };
@@ -36,11 +41,11 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
   const rubro = rubroDe(cat);
   if (!rubro) return null;
   const [b, S, I, T, P, R] = await Promise.all([
-    db().query<{ mods: string[]; off: Record<string, { reason?: string }> | null; zone: number | null; model: string }>(`select modules_on as mods, modules_off as off, service_radius_mi as zone, svc_model as model from businesses where id = $1`, [negocio]),
+    db().query<{ mods: string[]; off: Record<string, { reason?: string }> | null; zone: number | null; model: string; subs: string[] }>(`select subcategory_ids as subs, modules_on as mods, modules_off as off, service_radius_mi as zone, svc_model as model from businesses where id = $1`, [negocio]),
     db().query<{ id: string; name: Bi; sort: number }>(`select id::text, name, sort from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<Oficio>(
       `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
-              i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, not i.sell as oculto, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort
+              i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, not i.sell as oculto, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort, i.subcategory_id as sub, i.template_id::text as tpl
          from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and not i.is_extra order by i.sort, i.id`, [negocio]),
     db().query<Herramienta>(`select labor_rate_cents as rate, warranty_months as "warrM", warranty_miles as "warrMi", same_day_cutoff_h as cut, h24, emergency_eta_min as eta, bays from trade_settings where business_id = $1`, [negocio]),
     db().query<PolOficio>(
@@ -52,8 +57,18 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
   const x = b.rows[0];
   if (!x) return null;
   const off = x.off ?? {};
+  // Catálogo por subcategoría: una consulta de perfiles y, solo si alguna tiene perfil, una de plantillas y una de nombres (sin N+1). Sin perfil, nada cambia.
+  const perfiles = await perfilesDe(x.subs ?? []);
+  let espec: { id: string; name: Bi }[] = [], sug: Plantilla[] = [];
+  if (perfiles.size) {
+    const [P, N] = await Promise.all([
+      plantillasDe([...perfiles.keys()]),
+      db().query<{ id: string; name: Bi }>(`select s.id, s.name from unnest($1::text[]) with ordinality u(id, n) join subcategories s on s.id = u.id order by u.n`, [x.subs]),
+    ]);
+    sug = P; espec = N.rows;
+  }
   return {
-    rubro, secciones: S.rows, servicios: I.rows, model: x.model, rentas: R.rows,
+    rubro, secciones: S.rows, servicios: I.rows, model: x.model, rentas: R.rows, espec, perfiles: Object.fromEntries(perfiles), sug,
     tool: { ...TOOL_DEF, ...(rubro === "hogar" ? { warrM: null, warrMi: null, cut: null } : {}), ...(T.rows[0] ?? {}), zone: x.zone ?? (rubro === "hogar" ? 20 : null) },
     pol: P.rows[0] ?? { auto: false, resp: 30, dep: 0, cxh: 2, pick: true, exp: 2, kinds: [], bigOver: null, big: null, min: null },
     on: (x.mods ?? []).includes("citas"), off: { svc: off.svc ? off.svc.reason ?? "" : null, citas: off.citas ? off.citas.reason ?? "" : null },
