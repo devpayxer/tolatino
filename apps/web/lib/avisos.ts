@@ -275,6 +275,10 @@ export async function avisarMesa(numero: string, tpl: "rsv_ok" | "rsv_alt" | "rs
    sentido) deja de verse y de contar, aunque haya llegado antes del bloqueo (guardián bloqueoMutuo). */
 const SIN_BLOQUEO_AVISO = `(n.actor_user_id is null or not exists (select 1 from user_blocks ub where ub.removed_at is null and ub.kind = 'block'
   and ((ub.user_id = n.user_id and ub.target_user_id = n.actor_user_id) or (ub.user_id = n.actor_user_id and ub.target_user_id = n.user_id))))`;
+/* 18 dic (0483, revisión) · Un aviso agrupado nombra a varias personas (actor_ids): con un bloqueo con CUALQUIERA de ellas, en cualquier sentido, el aviso
+   deja de verse y de contar (sus nombres ya van en el texto). El siguiente del grupo ya sale sin esa persona (avisarCom la saca). */
+const SIN_BLOQUEO_GRUPO = `(n.actor_ids is null or not exists (select 1 from user_blocks ub where ub.removed_at is null and ub.kind = 'block'
+  and ((ub.user_id = n.user_id and ub.target_user_id = any(n.actor_ids)) or (ub.target_user_id = n.user_id and ub.user_id = any(n.actor_ids)))))`;
 /* 18 dic (0483) · Lo de la Comunidad que se ocultó o se borró después de avisar deja de verse y de contar (comentario y su publicación, o la publicación). */
 const VISIBLE_AVISO = `(n.tpl not in ('com_comment', 'com_reply', 'com_mention', 'com_react') or n.ref_id !~ '^[0-9]{1,18}$' or exists (
   select 1 from com_comments c join com_posts p on p.id = c.post_id where n.ref_kind = 'com_comment' and c.id = case when n.ref_id ~ '^[0-9]{1,18}$' then n.ref_id::bigint end and c.status = 'visible' and p.status = 'visible'
@@ -285,14 +289,14 @@ export async function misAvisos(userId: string, antes: string | null) {
   const cur = antes && /^\d{1,18}$/.test(antes) ? antes : null;
   const L = (await db().query<{ id: string; tpl: string; title: string; body: string; href: string | null; at: string; leido: boolean }>(
     `select id::text, tpl, title, body, href, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, read_at is not null as leido
-       from notifications n where n.user_id = $1 and not n.held_digest and n.merged_into is null and ($2::bigint is null or n.id < $2::bigint) and ${VISIBLE_AVISO} and ${SIN_BLOQUEO_AVISO}
+       from notifications n where n.user_id = $1 and not n.held_digest and n.merged_into is null and ($2::bigint is null or n.id < $2::bigint) and ${VISIBLE_AVISO} and ${SIN_BLOQUEO_GRUPO} and ${SIN_BLOQUEO_AVISO}
       order by n.id desc limit 31`, [userId, cur])).rows;
   return { filas: L.slice(0, 30), sig: L.length > 30 ? L[29]!.id : null };
 }
 /* El número de la campana: lo que llegó y todavía no se vio (abrir la campana lo apaga; cada aviso sigue «Nueva» hasta tocarlo). Por el índice de los sin
    leer de la persona (notifications_unread_idx). */
 export async function noLeidos(userId: string) {
-  return (await db().query<{ n: number }>(`select count(*)::int as n from notifications n where n.user_id = $1 and n.read_at is null and n.seen_at is null and not n.held_digest and ${SIN_BLOQUEO_AVISO} and ${VISIBLE_AVISO}`, [userId])).rows[0]?.n ?? 0;
+  return (await db().query<{ n: number }>(`select count(*)::int as n from notifications n where n.user_id = $1 and n.read_at is null and n.seen_at is null and not n.held_digest and ${SIN_BLOQUEO_AVISO} and ${SIN_BLOQUEO_GRUPO} and ${VISIBLE_AVISO}`, [userId])).rows[0]?.n ?? 0;
 }
 /* Abrir la campana: todo lo que llegó queda visto (el número se apaga). */
 export async function marcarVistos(userId: string) {
