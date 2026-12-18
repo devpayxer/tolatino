@@ -156,7 +156,7 @@ const diaCorto = (iso) => { const [, m, d] = iso.split('-').map(Number); return 
     // C-003 · La cartelera va por días: la serie sale en el día de su próxima fecha (?dia=), una sola vez.
     const DSW = sql(`select local_date::text from event_dates where id = ${F1}`);
     // C-022 · La cartelera pagina (8 en el teléfono, 12 en la computadora): se recorren las páginas del día hasta dar con la serie.
-    const enPaginas = async (p, q, id) => { for (let k = 1; k <= 60; k++) { await p.goto(B + `/eventos?${q}${k > 1 ? `&p=${k}` : ''}`); await espera(async () => (await p.locator('[data-resultados]').count()) > 0); if (await p.locator(`[data-evento="${id}"]`).count()) return k; if (!(await p.locator('[data-tl="Paginacion"] a[rel="next"]').count())) return 0; } return 0; };
+    const enPaginas = async (p, q, id) => { for (let k = 1; k <= 60; k++) { await p.goto(B + `/eventos?${q}${k > 1 ? `&p=${k}` : ''}`); ok(await espera(async () => (await p.locator('[data-resultados]').count()) > 0), 'la cartelera pintó'); if (await p.locator(`[data-evento="${id}"]`).count()) return k; if (!(await p.locator('[data-tl="Paginacion"] a[rel="next"]').count())) return 0; } return 0; };
     ok(await enPaginas(p1, `dia=${DSW}`, SW) > 0, 'la serie sale en /eventos (el día de su próxima fecha)');
     ok(await p1.locator(`[data-screen-label="APP-EVT-BUSQ · móvil"] [data-evento="${SW}"]`).count() === 1, '… una sola vez (esa fecha), no una tarjeta por fecha');
     ok((await p1.locator(`[data-evento="${SW}"]`).getAttribute('href')).includes(`fecha=${F1}`), 'el flyer abre su próxima fecha (la primera viva)');

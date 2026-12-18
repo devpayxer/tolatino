@@ -94,7 +94,7 @@ const PARR = 'parroquia-santa-maria', CASA = 'taquiza-don-chuy';
     const MV = '[data-screen-label="APP-EVT-BUSQ · móvil"]';
     // C-022 · La cartelera con filtros: 8 por página en el teléfono, 12 en la computadora; todo el día se lee página por página (sin repetir).
     const sigue = (p) => p.locator('[data-tl="Paginacion"] a[rel="next"]').count();
-    const eventosDelDia = async (p, q) => { const ids = [], t = []; for (let k = 1; k <= 60; k++) { await p.goto(B + `/eventos?${q}${k > 1 ? `&p=${k}` : ''}`); await espera(async () => (await p.locator('[data-resultados]').count()) > 0); t.push(await texto(p)); ids.push(...(await p.locator('[data-evento]').evaluateAll((xs) => xs.map((x) => x.getAttribute('data-evento'))))); if (!(await sigue(p))) break; } return { ids, texto: t.join(' ') }; };
+    const eventosDelDia = async (p, q) => { const ids = [], t = []; for (let k = 1; k <= 60; k++) { await p.goto(B + `/eventos?${q}${k > 1 ? `&p=${k}` : ''}`); ok(await espera(async () => (await p.locator('[data-resultados]').count()) > 0), 'la cartelera pintó: ' + q); t.push(await texto(p)); ids.push(...(await p.locator('[data-evento]').evaluateAll((xs) => xs.map((x) => x.getAttribute('data-evento'))))); if (!(await sigue(p))) break; } return { ids, texto: t.join(' ') }; };
     await am.goto(B + '/eventos');
     ok(await espera(async () => (await am.locator(`${MV} [data-dia]`).count()) === 8), 'el carrusel de días (hoy + 6 + «más») en el teléfono');
     const t0 = await texto(am);

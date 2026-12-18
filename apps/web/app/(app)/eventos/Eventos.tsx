@@ -100,7 +100,7 @@ export async function Eventos({ es, movil, ciudad, estado, s, c, hoy, items, spo
     <div id="resultados" data-fc-top="" style={{ scrollMarginTop: 90, display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <span className="font-display font-extrabold tracking-[-0.035em]" style={{ fontSize: movil ? 18 : 20 }} data-resultados={n}>{resultados}</span>
-        {!movil && <ChipsMarcados chips={chips} etiquetaQuitar={(x) => `${E2("Quitar", "Remove")} ${x}`} Enlace={EnlaceCat} />}
+        {!movil && <ChipsMarcados chips={chips} etiquetaQuitar={(x) => `${E2("Quitar", "Remove")} ${x}`} limpiar={limpiar} Enlace={EnlaceCat} />}
         <span style={{ flex: 1 }} />
         {movil && chips.length > 0 && <EnlaceCat href={limpiarTodo} className="inline-flex min-h-11 items-center text-[13px] font-bold text-action">{E2("Borrar", "Clear")}</EnlaceCat>}
         <OrdenarMenu opciones={ordenOpciones} valor={s.orden} prefijo={E2("Ordenar:", "Sort:")} ariaLabel={E2("Ordenar", "Sort")} compacta={movil} Enlace={EnlaceCat} />
@@ -163,7 +163,7 @@ export async function Eventos({ es, movil, ciudad, estado, s, c, hoy, items, spo
             <section data-screen-label="APP-EVT-BUSQ · cartelera" style={{ display: "flex", flexDirection: "column", gap: 22 }}>
               <h2 className="sr-only">{E2("Cartelera", "Listings")}</h2>
               <CarruselDias dias={dias} ariaLabel={E2("Días", "Days")} Enlace={EnlaceCat} />
-              <FilaIconos items={iconos} ariaLabel={E2("Géneros y tipos de evento", "Genres and event types")} Enlace={EnlaceCat} />
+              <FilaIconos items={iconos} ariaLabel={E2("Géneros y tipos de evento", "Genres and event types")} anchoItem={92} Enlace={EnlaceCat} />
               {patrocinados}
               {lista}
               {publicar}
