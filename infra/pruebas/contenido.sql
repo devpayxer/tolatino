@@ -254,4 +254,156 @@ begin
   end loop;
 end $lleno$;
 
+-- ── 18 dic · A4 · Servicios de Auto de ejemplo (plan: docs/diseno/plan/auto-por-subcategoria.md). Solo negocios de ejemplo (is_demo) de NEG-AUTO y vecinos de prueba
+--    (+15705557xxx). Todo repetible: 1) liga los servicios que ya existen con su subcategoría y plantilla (mismo nombre); 2) completa cada subcategoría del negocio
+--    hasta 5-8 servicios desde sus plantillas encendidas, con precios deterministas (hash del negocio y la clave) válidos según limpiarOficio (lib/oficios.ts);
+--    3) vehículos de ejemplo; 4) citas en cada paso del taller y dos pre-estimados con fotos (el patrón de semilla/0011_citas.sql y 0055_analitica.sql), SIN pagos,
+--    depósitos ni retenciones (pay_mode 'local', deposit 0, nada en payments). Las fechas de 4) las pone al día vivo.sql (details.a4 guarda el día y la hora).
+do $auto$
+declare
+  b record; s record; t record; sec bigint; h int; kind text; cents int; lo int; p int; a jsonb; dur int; need int; hay int; pv boolean; n int;
+  marcas jsonb := $j$[
+    ["Toyota","Corolla","c",2016,"205/55R16"],["Honda","Civic","c",2018,"215/55R16"],["Toyota","Camry","c",2015,"215/60R16"],["Nissan","Altima","c",2017,"215/60R16"],
+    ["Honda","Accord","c",2014,"225/50R17"],["Hyundai","Elantra","c",2019,"205/55R16"],["Chevrolet","Malibu","c",2013,"235/50R17"],["Ford","Fusion","c",2012,"235/45R18"],
+    ["Honda","CR-V","s",2017,"235/65R17"],["Toyota","RAV4","s",2020,"225/65R17"],["Nissan","Rogue","s",2016,"225/65R17"],["Ford","Escape","s",2015,"235/55R17"],
+    ["Ford","F-150","d",2014,"265/70R17"],["Chevrolet","Silverado","d",2016,"265/65R18"],["Toyota","Tacoma","d",2012,"265/70R16"],["Dodge","Grand Caravan","v",2013,"225/65R17"],
+    ["Honda","Odyssey","v",2016,"235/65R18"],["Jeep","Wrangler","s",2011,"255/75R17"]]$j$;
+  u record; v jsonb; fam text; est record; usr record; num text; rid bigint; opid bigint; pre jsonb; ph record;
+  -- Citas: paso · estado · detalle · día (0 = hoy) · minuto del día · evento (como lib/citas-flujo.ts)
+  pasos jsonb := $j$[["pendiente","pending",null,2,600,null],["confirmada","confirmed",null,1,540,"confirmed"],["recibido","confirmed","in",0,480,"received"],
+                      ["trabajo","confirmed","work",0,450,"started"],["listo","confirmed","ready",0,420,"ready"],["terminada","done","done",-1,540,"done"]]$j$;
+  x jsonb; i int; hoy date; ev text;
+begin
+  if to_regprocedure('public.legal_entorno()') is null or legal_entorno() <> 'pruebas' then
+    raise exception 'candado: esta base no dice que es el sandbox (legal_entorno() <> pruebas); el contenido de Auto no corre aqui';
+  end if;
+
+  -- 1) Ligar lo que ya existe: mismo nombre (sin mayúsculas) que una plantilla encendida de una subcategoría del negocio.
+  update items i set subcategory_id = m.sub, template_id = m.tid, updated_at = now()
+    from (select distinct on (i2.id) i2.id as iid, t2.subcategory_id as sub, t2.id as tid
+            from items i2 join businesses z on z.id = i2.business_id and z.is_demo and z.category_id = 'NEG-AUTO'
+            join service_templates t2 on t2.status = 'on' and t2.subcategory_id = any(z.subcategory_ids) and lower(t2.name->>'es') = lower(i2.name->>'es')
+           where i2.module = 'svc' and i2.removed_at is null and i2.template_id is null
+           order by i2.id, t2.sort, t2.id) m
+   where i.id = m.iid and i.template_id is null;
+
+  -- 2) Completar cada subcategoría del negocio hasta 5 a 8 servicios ligados.
+  for b in select z.id, sc as sub from businesses z cross join lateral unnest(z.subcategory_ids) sc
+            where z.is_demo and z.category_id = 'NEG-AUTO' and z.status = 'active' and sc like 'NEG-AUTO-%' order by z.id, sc loop
+    hay := (select count(*) from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.subcategory_id = b.sub);
+    continue when hay >= 5;
+    need := 5 + abs(hashtext(b.id || b.sub)) % 4 - hay;
+    sec := (select e.id from item_sections e join subcategories sb on sb.id = b.sub where e.business_id = b.id and e.module = 'svc' and e.removed_at is null and e.name = sb.name limit 1);
+    if sec is null then
+      insert into item_sections (business_id, module, name, sort)
+      select b.id, 'svc', sb.name, coalesce((select max(e.sort) + 1 from item_sections e where e.business_id = b.id and e.module = 'svc'), 0) from subcategories sb where sb.id = b.sub
+      returning id into sec;
+    end if;
+    for t in select pt.* from service_templates pt
+              where pt.subcategory_id = b.sub and pt.status = 'on'
+                and not exists (select 1 from items i where i.business_id = b.id and i.template_id = pt.id and i.removed_at is null)
+              order by pt.sort, pt.id limit need loop
+      h := abs(hashtext(b.id || ':' || t.key)); kind := t.svc_kind; a := coalesce(t.attrs, '{}'::jsonb); pv := false; dur := t.duration_min;
+      if kind = 'fijo' then cents := (25 + h % 176) * 100;
+      elsif kind = 'desde' then cents := (30 + h % 271) * 100; pv := true;
+      elsif kind = 'goma' then cents := (12 + h % 49) * 100;
+      elsif kind = 'insp' then cents := (20 + h % 41) * 100;
+      elsif kind = 'diag' then cents := (39 + h % 110) * 100; a := a || '{"cred": true}';
+      elsif kind = 'grua' then cents := (65 + h % 86) * 100; a := (a - 'days') || '{"w": "call"}'; dur := null;
+      elsif kind = 'cotiza' then
+        lo := (150 + h % 651) * 100; cents := lo; pv := true;
+        a := a || jsonb_build_object('rng', jsonb_build_array(lo, ((lo / 100) * (15 + h % 11) / 10) * 100));
+      elsif kind = 'lav' then
+        p := (15 + h % 36) * 100; cents := p;
+        a := a || jsonb_build_object('sz', jsonb_build_array(p, ((p / 100) * 13 / 10) * 100, ((p / 100) * 16 / 10) * 100));
+      else continue; end if;
+      if kind <> 'grua' and not (a ? 'days') then dur := coalesce(dur, 60); end if;
+      if a ? 'days' then dur := null; end if;
+      insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, sort, subcategory_id, template_id)
+      values (b.id, 'svc', sec, t.name, t.descr, cents, dur, pv, kind, a,
+              coalesce((select max(i.sort) + 1 from items i where i.business_id = b.id and i.module = 'svc' and i.section_id = sec), 0), b.sub, t.id);
+    end loop;
+  end loop;
+
+  -- 3) Vehículos de ejemplo: uno o dos por vecino de prueba (+15705557xxx) que no tiene ninguno (ni quitado).
+  for u in select us2.id, abs(hashtext(us2.id::text)) as h from users us2
+            where us2.is_test and us2.phone like '+15705557%' and not exists (select 1 from user_vehicles v where v.user_id = us2.id) loop
+    for i in 0..(u.h % 2) loop
+      v := marcas -> ((u.h / 7 + i * 5) % jsonb_array_length(marcas));
+      insert into user_vehicles (user_id, year, make, model, mileage, veh_type, size, tire_size, is_default)
+      values (u.id, (v->>3)::int + (u.h / 3 + i) % 5, v->>0, v->>1, 15000 + ((u.h / 11 + i * 37) % 160) * 1000,
+              case when v->>2 = 'v' then 's' else v->>2 end, v->>2, v->>4, i = 0);
+    end loop;
+  end loop;
+
+  -- 4) Citas: en un negocio por familia (el servicio de precio fijo o desde de una subcategoría de esa familia), una por paso del taller.
+  for fam in select distinct sp.family from subcategory_profiles sp where sp.subcategory_id like 'NEG-AUTO-%' order by 1 loop
+    select i.id, i.name, i.business_id, i.duration_min, i.price_cents, z.city_id, c.timezone as tz into est
+      from items i join businesses z on z.id = i.business_id and z.is_demo and z.category_id = 'NEG-AUTO' and z.status = 'active'
+      join cities c on c.id = z.city_id join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id and sp.family = fam
+     where i.module = 'svc' and i.removed_at is null and i.svc_kind in ('fijo', 'desde', 'lav', 'goma', 'insp') and i.price_cents > 0 and i.duration_min is not null
+     order by md5(fam || i.business_id || i.id::text) limit 1;
+    continue when not found;
+    hoy := (now() at time zone est.tz)::date;
+    for x in select value from jsonb_array_elements(pasos) loop
+      num := 'a4-' || fam || '-' || (x->>0);
+      continue when exists (select 1 from operations o where o.kind = 'appointment' and o.details->>'a4' = num);
+      select us2.id, vv.id as vid, vv.year || ' ' || vv.make || ' ' || vv.model as vt into usr
+        from users us2 join user_vehicles vv on vv.user_id = us2.id and vv.is_default and vv.removed_at is null
+       where us2.is_test and us2.phone like '+15705557%' order by md5(num || us2.id::text) limit 1;
+      continue when not found;
+      insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, duration_min, buffer_min, details, subtotal_cents, total_cents,
+                              pay_mode, sent_at, answered_at, confirmed_at, done_at, respond_by, client_key, is_test)
+      values ('C-' || nextval('operations_appt_seq'), 'appointment', est.city_id, est.business_id, usr.id, x->>1, x->>2,
+              ((hoy + (x->>3)::int) + make_interval(mins => (x->>4)::int)) at time zone est.tz, greatest(est.duration_min, 15), 0,
+              jsonb_build_object('rubro', 'auto', 'svc', est.name, 'svcId', est.id::text, 'opts', '[]'::jsonb, 'adds', '[]'::jsonb, 'para', 'me', 'sms', true, 'base', est.price_cents,
+                                 'veh', jsonb_build_object('id', usr.vid::text, 't', usr.vt), 'a4', num, 'a4d', (x->>3)::int, 'a4m', (x->>4)::int),
+              est.price_cents, est.price_cents, 'local', now() - interval '3 hours', case when x->>1 <> 'pending' then now() - interval '2 hours' end,
+              case when x->>1 <> 'pending' then now() - interval '2 hours' end, case when x->>1 = 'done' then now() - interval '20 hours' end,
+              case when x->>1 = 'pending' then now() + interval '20 hours' end, gen_random_uuid(), true)
+      returning id into opid;
+      insert into operation_events (operation_id, kind, actor, at) values (opid, 'sent', 'user', now() - interval '3 hours');
+      if x->>1 <> 'pending' then insert into operation_events (operation_id, kind, actor, at) values (opid, 'confirmed', 'business', now() - interval '2 hours'); end if;
+      if x->>2 in ('in', 'work', 'ready', 'done') then insert into operation_events (operation_id, kind, actor, at) values (opid, 'received', 'member', now() - interval '90 minutes'); end if;
+      if x->>2 in ('work', 'ready', 'done') then insert into operation_events (operation_id, kind, actor, at) values (opid, 'started', 'member', now() - interval '60 minutes'); end if;
+      if x->>2 in ('ready', 'done') then insert into operation_events (operation_id, kind, actor, at) values (opid, 'ready', 'member', now() - interval '30 minutes'); end if;
+      if x->>2 = 'done' then insert into operation_events (operation_id, kind, actor, at) values (opid, 'done', 'member', now() - interval '20 hours'); end if;
+    end loop;
+  end loop;
+
+  -- Dos pre-estimados con fotos (mode 'pre'): uno respondido con rango (se cotiza) y otro sin responder (precio «desde»).
+  for pre in select value from jsonb_array_elements($j$[["a4-pre-respondido","cotiza","cotiza"],["a4-pre-sin-responder","desde","taller"]]$j$) loop
+    num := pre->>0;
+    continue when exists (select 1 from service_requests r where r.form->>'a4' = num);
+    select i.id, i.name, i.svc_kind, i.business_id, z.city_id into est
+      from items i join businesses z on z.id = i.business_id and z.is_demo and z.category_id = 'NEG-AUTO' and z.status = 'active'
+      join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id and sp.family = pre->>2
+     where i.module = 'svc' and i.removed_at is null and i.svc_kind = pre->>1 and (select count(*) from media m where m.owner_kind = 'business' and m.owner_id = i.business_id and m.status = 'visible') >= 2
+     order by md5(num || i.id::text) limit 1;
+    continue when not found;
+    select us2.id, vv.id as vid, vv.year || ' ' || vv.make || ' ' || vv.model as vt into usr
+      from users us2 join user_vehicles vv on vv.user_id = us2.id and vv.is_default and vv.removed_at is null
+     where us2.is_test and us2.phone like '+15705557%' order by md5(num || us2.id::text) limit 1;
+    continue when not found;
+    insert into service_requests (number, mode, user_id, city_id, category_id, rubro, vehicle_id, form, status, respond_by, valid_until, created_at, updated_at)
+    values ('P-' || nextval('service_request_seq'), 'pre', usr.id, est.city_id, 'NEG-AUTO', 'auto', usr.vid,
+            jsonb_build_object('a4', num, 'clave', md5(num), 'svc', est.name, 'k', est.svc_kind, 'luces', jsonb_build_array('s:luz', 's:arranca'), 'code', null, 'area', null, 'marca', null, 'edad', null, 'casa', null,
+                               'cuando', 'esta semana', 'veh', jsonb_build_object('id', usr.vid::text, 't', usr.vt),
+                               'nota', case when num = 'a4-pre-respondido' then 'Se golpeó el costado en el estacionamiento: la puerta no cierra bien y la pintura está rota.'
+                                            else 'Hace un ruido al arrancar en frío y se enciende la luz del motor de vez en cuando.' end),
+            case when num = 'a4-pre-respondido' then 'answered' else 'sent' end, now() + interval '20 hours', case when num = 'a4-pre-respondido' then now() + interval '5 days' end,
+            now() - interval '5 hours', now() - interval '4 hours')
+    returning id into rid;
+    insert into request_targets (request_id, business_id, item_id, status, reply, answered_at, notified_at)
+    values (rid, est.business_id, est.id, case when num = 'a4-pre-respondido' then 'rng' else 'sent' end,
+            case when num = 'a4-pre-respondido' then '{"lo": 45000, "hi": 90000, "inc": ["Mano de obra", "Masilla y lijado"], "chg": ["Pintura si se daña más al abrir"], "nota": "Por las fotos se ve arreglable sin cambiar la puerta. Tráelo para confirmarlo.", "visita": null, "dias": "2 a 3 dias"}'::jsonb end,
+            case when num = 'a4-pre-respondido' then now() - interval '4 hours' end, now() - interval '5 hours');
+    -- Las fotos: las del propio negocio, como las de la semilla (owner_kind 'request' = el id de la solicitud).
+    for ph in select m.url, m.w, m.h, row_number() over (order by m.sort, m.created_at) as rn from media m
+               where m.owner_kind = 'business' and m.owner_id = est.business_id and m.status = 'visible' order by m.sort, m.created_at limit 2 loop
+      insert into media (owner_kind, owner_id, url, w, h, status, sort, uploaded_by) values ('request', rid::text, ph.url, ph.w, ph.h, 'visible', (ph.rn - 1)::smallint, usr.id);
+    end loop;
+  end loop;
+end $auto$;
+
 commit;

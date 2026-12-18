@@ -258,6 +258,16 @@ begin
       exception when others then raise notice 'vivo · patrocinio de negocio omitido (%): %', r.business_id, sqlerrm; end;
     end loop;
   end loop;
+  -- 18 dic · 7) Citas y pre-estimados de Auto de ejemplo (contenido.sql, A4; sin pagos). Cada cita guarda su día y su hora (details.a4d, a4m): se vuelve a
+  --    poner en el día de hoy a la misma hora, para que «recibido», «en trabajo» y «listo» sigan siendo de hoy y la pendiente y la confirmada, de los próximos días.
+  --    El pre-estimado sin responder recupera su plazo y el respondido, su vigencia. Solo lo que ya no cuadra se toca: otra vuelta no cambia nada.
+  update operations o set scheduled_at = (((now() at time zone ci.timezone)::date + (o.details->>'a4d')::int) + make_interval(mins => (o.details->>'a4m')::int)) at time zone ci.timezone,
+                          respond_by = case when o.status = 'pending' then ahora + interval '20 hours' else o.respond_by end, updated_at = now()
+    from cities ci
+   where ci.id = o.city_id and o.kind = 'appointment' and o.is_test and o.details ? 'a4' and o.details ? 'a4d'
+     and (o.scheduled_at is distinct from (((now() at time zone ci.timezone)::date + (o.details->>'a4d')::int) + make_interval(mins => (o.details->>'a4m')::int)) at time zone ci.timezone);
+  update service_requests sreq set respond_by = ahora + interval '20 hours', updated_at = now() where sreq.form ? 'a4' and sreq.status = 'sent' and sreq.respond_by < ahora + interval '8 hours';
+  update service_requests sreq set valid_until = ahora + interval '5 days', updated_at = now() where sreq.form ? 'a4' and sreq.status = 'answered' and (sreq.valid_until is null or sreq.valid_until < ahora + interval '2 days');
 end $vivo$;
 
 commit;
