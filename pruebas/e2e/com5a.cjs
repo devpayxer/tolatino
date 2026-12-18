@@ -27,6 +27,9 @@ const A = '5705550299', BB = '5705550288', Y = '5705550433', ADM = '5705550199';
   sql(`update com_posts set status = 'deleted', deleted_at = coalesce(deleted_at, now()) where body like '%${TAG}%' and status <> 'deleted'`);
   const RA = uid(A), RB = uid(BB), RY = uid(Y);
   const IDS = [RA, RB, RY];
+  // 18 dic · Lo que OTRAS pruebas publicaron con estas cuentas y ya borraron (com5vivo, com5avisos…) tampoco cuenta en el límite del día: si corren antes en
+  // la misma base, A llegaba a sus 10 publicaciones y la recomendación de abajo no se publicaba.
+  sql(`update com_posts set created_at = created_at - interval '2 days', publish_at = publish_at - interval '2 days' where author_user_id in ('${RA}', '${RB}', '${RY}') and status = 'deleted' and created_at > now() - interval '2 days'`);
   // 5c: la Comunidad pide la bienvenida (reglas + «Tengo 18 años o más»): las cuentas de prueba la tienen hecha.
   for (const u of IDS) sql(`insert into community_profiles (user_id) values ('${u}') on conflict do nothing`);
   sql(`update community_profiles set rules_version = 1, rules_ok_at = coalesce(rules_ok_at, now()), adult = true, adult_ok_at = coalesce(adult_ok_at, now()), welcome_at = coalesce(welcome_at, now()) where user_id in (${IDS.map((x) => `'${x}'`).join(', ')})`);
@@ -105,7 +108,7 @@ const A = '5705550299', BB = '5705550288', Y = '5705550433', ADM = '5705550199';
   await clic(a.getByRole('button', { name: 'Volver' })); await a.waitForURL((u) => new URL(u).pathname === '/comunidad', { waitUntil: 'commit' });
   ok(await espera(miPrimera), 'teléfono · «Volver» de la publicación: mi publicación nueva sale primero');
   await clic(a.getByRole('button', { name: 'To’Latino' })); await a.waitForURL((u) => new URL(u).pathname === '/', { waitUntil: 'commit' });
-  { const bn = a.getByRole('button', { name: 'Comunidad', exact: true }); let x = null;   // la barra de abajo (la última visible)
+  { const bn = a.getByRole('button', { name: /^comunidad$/i }); let x = null;   // la barra de abajo (la última visible)
     ok(await espera(async () => { for (let i = (await bn.count()) - 1; i >= 0 && !x; i--) if (await bn.nth(i).isVisible()) x = bn.nth(i); return !!x; }), 'teléfono · la barra de abajo con «Comunidad»'); await x.click(); }
   await a.waitForURL((u) => new URL(u).pathname === '/comunidad', { waitUntil: 'commit' });
   ok(await espera(miPrimera), 'teléfono · el menú de abajo (Comunidad): mi publicación nueva sale primero (Más relevantes)');

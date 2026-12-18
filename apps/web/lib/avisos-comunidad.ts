@@ -1,6 +1,8 @@
 import "server-only";
 import { avisar } from "./avisos";
+import { autores } from "./comunidad";
 import { nombreConMarca } from "./comunidad-comun";
+import { valor } from "./config";
 import { db } from "./db";
 
 /* 18 dic · Avisos de la Comunidad como Facebook, Instagram y Nextdoor (fundador: «algo que funcione profesional»). Migración 0483.
@@ -49,9 +51,6 @@ export async function avisarCom(para: string | null, tpl: TplCom, actor: string,
         `select a::text from unnest($1::uuid[]) with ordinality as t(a, i) where a = $3::uuid or not exists (select 1 from user_blocks ub where ub.removed_at is null and ((ub.user_id = $2 and ub.target_user_id = a) or (ub.user_id = a and ub.target_user_id = $2))) order by i`,
         [actores, para, actor])).rows.map((r) => r.a);
     }
-    // Sin import de arriba (lib/comunidad y lib/config): este archivo lo carga lib/comunidad-hilo, y con ellos arriba el orden de carga del barrido
-    // quedaba en un ciclo («Cannot access 'cfgSql' before initialization»).
-    const { autores } = await import("./comunidad"), { valor } = await import("./config");
     const n = actores.length, A = await autores(actores.slice(1, 2)), nom = (id: string) => nombreConMarca(A(id).nombre, A(id).anfitrion ?? undefined);
     const n0 = x.nombre, n1 = n === 2 ? nom(actores[1]!) : null;
     const quien: Bi = n === 1 ? n0 : n === 2 ? { es: `${n0.es} y ${n1!.es}`, en: `${n0.en} and ${n1!.en}` }

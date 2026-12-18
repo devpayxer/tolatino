@@ -37,7 +37,9 @@ const SHOT = process.env.CAPTURAS_AVISOS || OUT;
   sql(`update com_posts set status = 'deleted', deleted_at = coalesce(deleted_at, now()) where body like '%${TAG}%' and status <> 'deleted'`);
   // Los comentarios y votos de esta prueba no chocan con el límite del día de corridas anteriores.
   sql(`update com_comments set created_at = created_at - interval '2 days' where body like '%${TAG}%' and created_at > now() - interval '2 days'`);
-  const POST = sql(`insert into com_posts (city_id, author_kind, author_user_id, kind, body) values ('hzl', 'user', '${RA}', 'publicacion', '¿Quién recomienda una buena panadería en el centro? ${TAG}') returning id`).split('\n')[0];
+  // La publicación de A nace «de hace 2 días»: no cuenta en su límite de publicaciones del día (com5a y otras publican con A después).
+  sql(`update com_posts set created_at = created_at - interval '2 days', publish_at = publish_at - interval '2 days' where author_user_id = '${RA}' and body like '%${TAG}%' and created_at > now() - interval '2 days'`);
+  const POST = sql(`insert into com_posts (city_id, author_kind, author_user_id, kind, body, created_at, publish_at) values ('hzl', 'user', '${RA}', 'publicacion', '¿Quién recomienda una buena panadería en el centro? ${TAG}', now() - interval '2 days', now() - interval '2 days') returning id`).split('\n')[0];
   const vivos = (tpl) => sql(`select count(*) from notifications where user_id = '${RA}' and tpl = '${tpl}' and read_at is null and merged_into is null and ref_id in (select id::text from com_comments where post_id = ${POST} union select '${POST}')`);
   const ult = (tpl) => sql(`select body || '|' || push_status || '|' || coalesce(href, '') from notifications where user_id = '${RA}' and tpl = '${tpl}' and merged_into is null order by id desc limit 1`);
 
