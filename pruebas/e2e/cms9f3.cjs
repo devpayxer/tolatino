@@ -26,7 +26,7 @@ const CAT = JSON.parse(fs.readFileSync(ENT.RAIZ + '/apps/web/lib/cms-cadenas-e2.
 const de = (es, en) => CAT.find((c) => c.es === es && c.en === en) ?? (() => { throw new Error(`no está en cms-cadenas-e2.json: ${es} / ${en}`); })();
 const CLI = de('Publica tu evento', 'Publish your event');            // componente de cliente (app/(app)/eventos/Eventos.tsx y Publicar.tsx)
 const SRV = de('Los datos que usamos y para qué', 'The data we use and why'); // componente del servidor (app/(app)/privacidad/page.tsx)
-const OTRA = de('¿Tu negocio tiene un evento?', 'Does your business have an event?'); // en la misma pantalla, sin editar
+const OTRA = de('¿Organizas un evento?', 'Do you organize an event?'); // en la misma pantalla, sin editar (18 dic: C-022 cambió el texto de la tarjeta)
 const FIJA = CAT.find((c) => c.locked && /911/.test(c.es));
 const HUERFANA = 'APP-EVENTOS.e2-000000000000';
 const limpiar = () => {
