@@ -184,7 +184,7 @@ export async function carteleraFilas(p: Punto): Promise<{ D: DiasCartelera; fila
               exists (select 1 from event_lineup l where l.event_id = e.id and l.removed_at is null) as vivo,
               ((coalesce(e.title->>'es', '') || ' ' || coalesce(e.title->>'en', '')) ~* 'karaok') as karaoke,
               ((coalesce(e.title->>'es', '') || ' ' || coalesce(e.title->>'en', '')) ~* 'comedia|comedy|stand-?up') as comedia,
-              d.going_n as van, case when d.geom is null then null else round((st_distance(d.geom, ${centro}) / 1609.34)::numeric, 1)::float end as mi
+              d.going_n as van, case when d.geom is null then null else (st_distance(d.geom, ${centro}) / 1609.34)::float end as mi
          from event_dates d join events e on e.id = d.event_id join cities ci on ci.id = d.city_id
         where ${VIVO} and d.city_id = $1 and e.status <> 'cancelled' and d.local_date <= $3::date and ${EN_RADIO(centro, R)}
         order by d.starts_at, d.id limit ${FILAS_MAX}`, [p.ciudad, D.hoy, sumarDias(D.hoy, DIAS_ADELANTE)]),
