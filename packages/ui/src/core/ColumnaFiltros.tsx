@@ -28,7 +28,10 @@ export type ColumnaFiltrosProps = CuerpoFiltrosProps & {
 const mono = (extra?: CSSProperties): CSSProperties => ({ font: "700 10px var(--font-mono)", letterSpacing: ".18em", color: "var(--tl-text-3)", textTransform: "uppercase", ...extra });
 
 /* Un control: enlace con href, o botón. */
-function Ctl({ a, Enlace, children, style, rol, marcado, pressed, current, label }: { a: AccionFiltro; Enlace: ElementType; children: ReactNode; style: CSSProperties; rol?: "checkbox" | "radio"; marcado?: boolean; pressed?: boolean; current?: boolean; label?: string }) {
+function Ctl({ a, Enlace, children, style, rol, marcado, pressed, current, label, apagado }: { a: AccionFiltro; Enlace: ElementType; children: ReactNode; style: CSSProperties; rol?: "checkbox" | "radio"; marcado?: boolean; pressed?: boolean; current?: boolean; label?: string; apagado?: boolean }) {
+  /* 18 dic · Una opción que daría 0 resultados (y no está marcada) va apagada: no es un enlace ni un botón, y lo dice (aria-disabled). Atenuada
+     sin decirlo, axe la contaba como texto con poco contraste (/eventos en el CI). */
+  if (apagado) return <span role={rol} aria-checked={rol ? false : undefined} aria-disabled="true" aria-label={label} style={{ ...style, cursor: "default" }}>{children}</span>;
   if (a.href != null) {
     const L = Enlace as ElementType;
     return <L href={a.href} role={rol} aria-checked={rol ? !!marcado : undefined} aria-current={!rol && current ? "true" : undefined} aria-label={label} style={style}>{children}</L>;
@@ -45,7 +48,7 @@ export function CuerpoFiltros({ grupos, distancia, precio, altoFila = 36, Enlace
         <div key={g.id} role="group" aria-labelledby={`tl-fg-${g.id}`} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <div id={`tl-fg-${g.id}`} style={mono({ marginBottom: 6 })}>{g.titulo}</div>
           {g.filas.map((r) => (
-            <Ctl key={r.id} a={r} Enlace={Enlace} rol={r.radio ? "radio" : "checkbox"} marcado={r.marcada}
+            <Ctl key={r.id} a={r} Enlace={Enlace} rol={r.radio ? "radio" : "checkbox"} marcado={r.marcada} apagado={r.count === 0 && !r.marcada}
               style={{ display: "flex", alignItems: "center", gap: 10, minHeight: altoFila, padding: "0 8px", margin: "0 -8px", borderRadius: 9, boxSizing: "border-box", width: "calc(100% + 16px)", opacity: r.count === undefined || r.count || r.marcada ? 1 : 0.4, color: "var(--tl-ink)", cursor: "pointer" }}>
               <span aria-hidden="true" style={{ width: 18, height: 18, flex: "none", borderRadius: r.radio ? "50%" : 5, border: `1.6px solid ${r.marcada ? "var(--tl-ink)" : "var(--tl-line-strong)"}`, background: r.marcada ? "var(--tl-ink)" : "var(--tl-white)", display: "grid", placeItems: "center", boxSizing: "border-box" }}>{r.marcada && <Tilde />}</span>
               <span style={{ flex: 1, font: `${r.marcada ? 700 : 500} 14px var(--font-body)` }}>{r.label}</span>
