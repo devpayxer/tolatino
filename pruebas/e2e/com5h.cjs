@@ -64,7 +64,7 @@ const verTr = (l) => l.locator('[data-tr="ver"]');
     // 17 dic · WebKit (iPhone SE e iPad de la nocturna 50083752591) dice el mismo corte con otras palabras: «Connection terminated unexpectedly» o «Could
     // not connect to …». Las mismas condiciones: solo del canal en vivo. Cada error que cuenta lleva su dirección, para saber de dónde vino.
     const urlDe = (m) => (m.location() || {}).url || '';
-    const corteDelVivo = (m) => /ERR_INCOMPLETE_CHUNKED_ENCODING|ERR_CONNECTION_REFUSED|ERR_EMPTY_RESPONSE|Connection terminated unexpectedly|Could not connect to /.test(m.text()) && /\/api\/comunidad\/vivo/.test(urlDe(m));
+    const corteDelVivo = (m) => /ERR_INCOMPLETE_CHUNKED_ENCODING|ERR_CONNECTION_REFUSED|ERR_EMPTY_RESPONSE|Connection terminated unexpectedly|Could not connect to /.test(m.text()) && /\/api\/(comunidad|avisos)\/vivo/.test(urlDe(m)); // 18 dic · también la campana en vivo (0483): el mismo corte del reinicio
     pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_TUNNEL_CONNECTION_FAILED|status of 404/.test(m.text()) && !corteDelVivo(m)) err.push('console: ' + m.text() + ' (' + (urlDe(m) || 'sin dirección') + ')'); }); };
   const tel = async (lang) => { const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }); if (lang) await c.addCookies([{ name: 'tl_lang', value: lang, url: B }]); const p = await c.newPage(); mira(p); return p; };
   const esc = async (lang) => { const c = await b.newContext({ viewport: { width: 1360, height: 900 } }); if (lang) await c.addCookies([{ name: 'tl_lang', value: lang, url: B }]); const p = await c.newPage(); mira(p); return p; };
