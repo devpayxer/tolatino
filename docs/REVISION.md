@@ -7598,7 +7598,3 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **17 dic · Hogar: capturas renovadas** (corrida 50183595884, `aprobar=si`, vistas): «Electrodo-/mésticos» con guion en la fila de iconos (antes se
   partía a mitad de palabra). Comunidad en vivo en el muro (0481) revisado por otro modelo: sin hallazgos altos ni medios; S-01 a S-03 (lo mío
   recién publicado) arreglados; S-04 (la cifra de comentarios no se pone al día si moderación devuelve un comentario) queda en LAUNCH.
-- **18 dic · C-022 Eventos: capturas aprobadas de /eventos** (corrida 50202782960, `aprobar=si`, vistas). Esa corrida cazó axe color-contrast en
-  las opciones de filtro en 0 (atenuadas sin decirlo): ahora van apagadas de verdad (`aria-disabled`, sin enlace) en ColumnaFiltros. Los conteos
-  cambian con la hora: se tapan la columna de filtros («Filtros») y desde el carrusel hacia abajo. Revisión de otro modelo (0482 y guardianes):
-  sin hallazgos medios ni altos; un fijado que además es patrocinado puede salir en Patrocinados y primero en la lista (coherente con C-022).

@@ -22,7 +22,7 @@ set local statement_timeout = '60s';
 
 do $vivo$
 declare
-  ahora timestamptz := now(); r record; sid bigint; tz text; hoy0 timestamptz; nuevo timestamptz; d interval; dd int; c record; ids bigint[]; n int;
+  ahora timestamptz := now(); tz text; hoy0 timestamptz; nuevo timestamptz; d interval; dd int; c record; ids bigint[]; n int;
   -- Comunidad (semilla 0032, Hazleton): el texto exacto de cada publicación, su propia llave en la semilla.
   com text[] := array[
       'Pregunta de la semana: ¿quién conoce un buen sastre en Hazleton? Cuéntanos a quién vas y qué te arregló.',
@@ -147,32 +147,6 @@ begin
     update events e set start_date = e.start_date + dd where e.id = any(c.evs);
     perform evt_sincronizar_fechas(x) from unnest(c.evs) x;
     raise notice 'vivo · eventos %: % movidos % dias', c.city_id, cardinality(c.evs), dd;
-  end loop;
-
-  -- 18 dic (fundador: «¿y dónde quedaron los eventos patrocinados?») · Patrocinados de Eventos de muestra: los de la semilla (k20) vencen a la
-  -- semana o al mes y la cartelera se quedaba sin su fila. En cada ciudad con menos de 3 vivos se compran (simulado, como la semilla: pago
-  -- pi_sim_vivo_pat_…) semanas para eventos de negocios de ejemplo (is_demo) con una fecha listable por venir y sin patrocinio vivo. Lo que compró
-  -- una persona en el sandbox no se toca; el barrido de siempre los termina al vencer.
-  for c in select ci.id as city_id from cities ci loop
-    n := (select count(*) from event_sponsorships s where s.city_id = c.city_id and s.status = 'activo' and s.starts_at <= ahora and s.ends_at > ahora);
-    continue when n >= 3;
-    for r in select e.id, e.business_id, e.city_id, (select m.user_id from business_members m where m.business_id = e.business_id and m.kind = 'owner' and m.status = 'active' limit 1) as payer
-               from events e join businesses b on b.id = e.business_id
-              where e.city_id = c.city_id and e.status = 'live' and b.is_demo
-                and exists (select 1 from event_dates x where x.event_id = e.id and x.listable and x.ends_at > ahora + interval '1 day')
-                and not exists (select 1 from event_sponsorships s where s.event_id = e.id and s.status in ('reservado', 'activo'))
-              order by (select min(x.starts_at) from event_dates x where x.event_id = e.id and x.listable and x.ends_at > ahora), e.id
-              limit 3 - n loop
-      continue when r.payer is null;
-      begin
-        insert into event_sponsorships (event_id, business_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, created_at)
-        values (r.id, r.business_id, r.city_id, ahora, ahora + interval '7 days', 'week', 'activo', cfg_int('patrocinio_evt_semana_cents'), r.payer, 'pm_sim_vivo', ahora)
-        returning id into sid;
-        insert into sponsorship_payments (kind, ref_id, business_id, city_id, payer_user_id, amount_cents, pi, idem_key, card_brand, card_last4, reason, created_at)
-        values ('evento', sid, r.business_id, r.city_id, r.payer, cfg_int('patrocinio_evt_semana_cents'), 'pi_sim_vivo_pat_' || sid, 'pat-evento-' || r.id || '-vivo-' || to_char(ahora, 'YYYYMMDD'), 'visa', '4242', 'compra', ahora);
-        raise notice 'vivo · patrocinio de evento %: %', r.city_id, r.id;
-      exception when others then raise notice 'vivo · patrocinio de evento omitido (%): %', r.id, sqlerrm; end;
-    end loop;
   end loop;
 end $vivo$;
 
