@@ -110,10 +110,8 @@ const DIAS_FILA = (d) => `d.local_date = '${d}'`;
     ok(JSON.stringify(nombres) === JSON.stringify(['Bachata', 'Salsa', 'Merengue y típico', 'Reguetón y dembow', 'Banda y norteño', 'Karaoke', 'Comedia', 'Comida', 'Comunidad', 'Fe', 'Clases']), `en este orden: ${nombres.join(' · ')}`);
     ok((await fila.evaluateAll((xs) => xs.every((x) => /^tge-/.test(x.querySelector('svg')?.getAttribute('data-icono') || '')))), 'cada uno es un icono tge-* dibujado en línea (compilado)');
     const html = await (await pd.request.get(B + '/eventos')).text();
-    // El logo del marco (normal y el blanco del pie) no es de la fila; nada más. 18 dic: en el CI salía el blanco y la prueba no decía cuál era.
-    const suelto = (u) => /\.svg(\?|$)/i.test(u) && !/logo-tolatino(-white)?\.svg/.test(u);
-    const malos = [...(html.match(/<use[ >][^>]*/g) || []), ...(html.match(/[^"'(]+\.svg/g) || []).filter(suelto), ...svgs.filter(suelto)];
-    ok(malos.length === 0, 'ningún .svg suelto: ni archivos pedidos ni <use> a un sprite' + (malos.length ? ' · ' + malos.slice(0, 5).join(' ') : ''));
+    const suelto = (u) => /\.svg(\?|$)/i.test(u) && !/logo-tolatino\.svg/.test(u); // el logo del marco no es de la fila
+    ok(!/<use[ >]/.test(html) && !(html.match(/[^"'(]+\.svg/g) || []).some(suelto) && !svgs.some(suelto), 'ningún .svg suelto: ni archivos pedidos ni <use> a un sprite');
     await fila.nth(0).click();
     ok(await espera(async () => pd.url().includes('i=bachata') && (await fila.nth(0).getAttribute('aria-current')) === 'true'), 'Bachata: marcado');
     ok((await fila.nth(0).evaluate((x) => getComputedStyle(x).backgroundColor)) !== 'rgba(0, 0, 0, 0)', '… con fondo lila');
@@ -143,16 +141,10 @@ const DIAS_FILA = (d) => `d.local_date = '${d}'`;
     const apagadas = await pd.locator('aside [role="checkbox"], aside [role="radio"]').evaluateAll((xs) => xs.map((x) => [x.innerText.replace(/\s+/g, ' '), getComputedStyle(x).opacity]));
     ok(apagadas.every(([t, o]) => (/ 0$/.test(t) ? o === '0.4' : o === '1')), 'las opciones que darían 0 van apagadas');
     ok(await pd.locator('aside [role="radio"]').count() === 4 && await pd.locator('aside [role="checkbox"]').count() === 9, 'Cuándo es de una sola (círculos); Precio, Edad y En el lugar se suman (casillas)');
-    // 18 dic · Cuántos hay «Hoy» o «Esta noche» depende de la hora de Hazleton (a las 11 PM ya no queda nada y esas filas van apagadas, sin
-    // enlace): se toman las dos primeras opciones de Cuándo que tienen eventos ahora, y la prueba de «una sola» es la misma.
-    const CUANDO = [['Hoy', 'hoy'], ['Esta noche', 'noche'], ['Este fin de semana', 'finde'], ['Próximos 7 días', 'semana']];
-    const conAlgo = []; for (const [l, k] of CUANDO) if ((await numFila(pd, l)) > 0) conAlgo.push([l, k]);
-    ok(conAlgo.length >= 2, `Cuándo: al menos dos opciones con eventos ahora (${conAlgo.map((x) => x[0]).join(', ')})`);
-    const [[l1, k1], [l2, k2]] = conAlgo;
-    await filaDe(pd, l1).click();
-    ok(await espera(async () => pd.url().includes('cuando=' + k1)), 'Cuándo: ' + l1);
-    await filaDe(pd, l2).click();
-    ok(await espera(async () => pd.url().includes('cuando=' + k2) && !pd.url().includes('cuando=' + k1)), `Cuándo es de una sola: ${l2} quita ${l1}`);
+    await filaDe(pd, 'Hoy').click();
+    ok(await espera(async () => pd.url().includes('cuando=hoy')), 'Cuándo: Hoy');
+    await filaDe(pd, 'Esta noche').click();
+    ok(await espera(async () => pd.url().includes('cuando=noche') && !pd.url().includes('cuando=hoy')), 'Cuándo es de una sola: Esta noche quita Hoy');
     await alDia(pd, '?precio=gratis&edad=21');
     const gratis21 = cuenta(`e.entry <> 'tickets' and e.min_age = 21`);
     ok((await resultados(pd)) === gratis21, `Gratis + 21 o más: ${gratis21}`);
@@ -165,8 +157,7 @@ const DIAS_FILA = (d) => `d.local_date = '${d}'`;
     await pd.locator('[data-tl="ChipsMarcados"] a').filter({ hasText: 'Borrar todo' }).click();
     ok(await espera(async () => new URL(pd.url()).search === ''), '«Borrar todo» deja la cartelera sin filtros');
     await alDia(pd, '?dist=1');
-    { const vis = await resultados(pd), base = cuenta(`d.geom is not null and st_dwithin(d.geom, ${CENTRO}, 1609.34)`);
-      ok(vis === base, `Distancia 1 mi: los que están a menos de 1 mi (pantalla ${vis}, base ${base})`); }
+    ok((await resultados(pd)) === cuenta(`d.geom is not null and st_dwithin(d.geom, ${CENTRO}, 1609.34)`), 'Distancia 1 mi: los que están a menos de 1 mi');
     await alDia(pd, '?dist=3');
     ok((await resultados(pd)) === cuenta(`d.geom is not null and st_dwithin(d.geom, ${CENTRO}, 3 * 1609.34)`) && await pd.locator('aside [aria-current="true"]').first().innerText() === '3 mi', 'Distancia 3 mi (los de 2 mi entran)');
     await alDia(pd, '?orden=cerca');

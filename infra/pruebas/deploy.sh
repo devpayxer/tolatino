@@ -215,12 +215,9 @@ indexar_docs "$REPO" "${PSQL[@]}"
 #     sigue. Y cada día a las 06:20 de Nueva York (temporizador transitorio: un reinicio lo borra y el siguiente despliegue lo vuelve a crear).
 "${PSQL[@]}" < "$REPO/infra/pruebas/contenido.sql" || aviso "el contenido de muestra extra no se cargó (la app sigue; infra/pruebas/contenido.sql)"
 "${PSQL[@]}" < "$REPO/infra/pruebas/vivo.sql" || aviso "el contenido vivo de muestra no se puso al día (la app sigue; infra/pruebas/vivo.sql)"
-#     18 dic · Cada HORA (a los :20): una oferta de muestra vive 24 h y la que pasa de 12 h vuelve a 1 h; una vez al día dejaba un hueco antes de las 6:20.
-#     vivo.sql solo mueve lo que ya está viejo: una vuelta de más no cambia nada. El temporizador viejo (diario, «tolatino-vivo») se apaga.
-systemctl stop tolatino-vivo.timer 2>/dev/null || true
-if ! systemctl is-active --quiet tolatino-vivo-hora.timer; then
-  systemd-run --unit tolatino-vivo-hora --on-calendar '*-*-* *:20:00 America/New_York' --collect bash -c "${PSQL[*]} < '$REPO/infra/pruebas/vivo.sql'" \
-    || log "contenido vivo: no se pudo crear el temporizador de cada hora (se reintenta en el próximo despliegue)"
+if ! systemctl is-active --quiet tolatino-vivo.timer; then
+  systemd-run --unit tolatino-vivo --on-calendar '*-*-* 06:20:00 America/New_York' --collect bash -c "${PSQL[*]} < '$REPO/infra/pruebas/vivo.sql'" \
+    || log "contenido vivo: no se pudo crear el temporizador diario (se reintenta en el próximo despliegue)"
 fi
 
 # 3d) Mapa: teselas propias de Pensilvania. Generarlas tarda minutos: si faltan, se hacen aparte (systemd-run) y al
