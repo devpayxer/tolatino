@@ -143,10 +143,16 @@ const DIAS_FILA = (d) => `d.local_date = '${d}'`;
     const apagadas = await pd.locator('aside [role="checkbox"], aside [role="radio"]').evaluateAll((xs) => xs.map((x) => [x.innerText.replace(/\s+/g, ' '), getComputedStyle(x).opacity]));
     ok(apagadas.every(([t, o]) => (/ 0$/.test(t) ? o === '0.4' : o === '1')), 'las opciones que darían 0 van apagadas');
     ok(await pd.locator('aside [role="radio"]').count() === 4 && await pd.locator('aside [role="checkbox"]').count() === 9, 'Cuándo es de una sola (círculos); Precio, Edad y En el lugar se suman (casillas)');
-    await filaDe(pd, 'Hoy').click();
-    ok(await espera(async () => pd.url().includes('cuando=hoy')), 'Cuándo: Hoy');
-    await filaDe(pd, 'Esta noche').click();
-    ok(await espera(async () => pd.url().includes('cuando=noche') && !pd.url().includes('cuando=hoy')), 'Cuándo es de una sola: Esta noche quita Hoy');
+    // 18 dic · Cuántos hay «Hoy» o «Esta noche» depende de la hora de Hazleton (a las 11 PM ya no queda nada y esas filas van apagadas, sin
+    // enlace): se toman las dos primeras opciones de Cuándo que tienen eventos ahora, y la prueba de «una sola» es la misma.
+    const CUANDO = [['Hoy', 'hoy'], ['Esta noche', 'noche'], ['Este fin de semana', 'finde'], ['Próximos 7 días', 'semana']];
+    const conAlgo = []; for (const [l, k] of CUANDO) if ((await numFila(pd, l)) > 0) conAlgo.push([l, k]);
+    ok(conAlgo.length >= 2, `Cuándo: al menos dos opciones con eventos ahora (${conAlgo.map((x) => x[0]).join(', ')})`);
+    const [[l1, k1], [l2, k2]] = conAlgo;
+    await filaDe(pd, l1).click();
+    ok(await espera(async () => pd.url().includes('cuando=' + k1)), 'Cuándo: ' + l1);
+    await filaDe(pd, l2).click();
+    ok(await espera(async () => pd.url().includes('cuando=' + k2) && !pd.url().includes('cuando=' + k1)), `Cuándo es de una sola: ${l2} quita ${l1}`);
     await alDia(pd, '?precio=gratis&edad=21');
     const gratis21 = cuenta(`e.entry <> 'tickets' and e.min_age = 21`);
     ok((await resultados(pd)) === gratis21, `Gratis + 21 o más: ${gratis21}`);
@@ -159,7 +165,8 @@ const DIAS_FILA = (d) => `d.local_date = '${d}'`;
     await pd.locator('[data-tl="ChipsMarcados"] a').filter({ hasText: 'Borrar todo' }).click();
     ok(await espera(async () => new URL(pd.url()).search === ''), '«Borrar todo» deja la cartelera sin filtros');
     await alDia(pd, '?dist=1');
-    ok((await resultados(pd)) === cuenta(`d.geom is not null and st_dwithin(d.geom, ${CENTRO}, 1609.34)`), 'Distancia 1 mi: los que están a menos de 1 mi');
+    { const vis = await resultados(pd), base = cuenta(`d.geom is not null and st_dwithin(d.geom, ${CENTRO}, 1609.34)`);
+      ok(vis === base, `Distancia 1 mi: los que están a menos de 1 mi (pantalla ${vis}, base ${base})`); }
     await alDia(pd, '?dist=3');
     ok((await resultados(pd)) === cuenta(`d.geom is not null and st_dwithin(d.geom, ${CENTRO}, 3 * 1609.34)`) && await pd.locator('aside [aria-current="true"]').first().innerText() === '3 mi', 'Distancia 3 mi (los de 2 mi entran)');
     await alDia(pd, '?orden=cerca');
