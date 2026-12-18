@@ -46,7 +46,7 @@ const KEYS = ['com_editar_min', 'com_resumen_hora'];
   for (const u of IDS) sql(`insert into community_profiles (user_id) values ('${u}') on conflict do nothing`);
   sql(`update community_profiles set rules_version = 1, rules_ok_at = coalesce(rules_ok_at, now()), adult = true, adult_ok_at = coalesce(adult_ok_at, now()), welcome_at = coalesce(welcome_at, now()) where user_id in (${q()})`);
   sql(`update users set status = 'active', status_until = null where id in (${q()})`);
-  sql(`update users set notif_prefs = notif_prefs - 'dig' - 'com' - 'comcm' - 'msg' where id = '${RB}'`);
+  sql(`update users set notif_prefs = notif_prefs - 'dig' - 'com' - 'msg' where id = '${RB}'`);
   for (const k of KEYS) sql(`delete from platform_config where key = '${k}'`); // de fábrica: 30 min y 7 PM (el catálogo)
 
   const b = await chromium.launch(); const err = [];
@@ -217,8 +217,8 @@ const KEYS = ['com_editar_min', 'com_resumen_hora'];
     ok(await espera(() => sql(`select count(*) from notifications where user_id = '${RB}' and tpl = 'com_comment' and held_digest and digest_id is null and actor_user_id = '${RA}'`) === '1'), 'un aviso nuevo guardado al día siguiente (lo de C sigue sin contarse)');
     barrer();
     ok(await espera(() => dig() === '2'), 'con el reloj movido un día, llega el resumen del día nuevo (uno)');
-    // «Respuestas y votos» apagado: ni a la campana ni al resumen. 18 dic (0483): ese interruptor se partió por tipo; el de los comentarios es «comcm».
-    sql(`update users set notif_prefs = notif_prefs || '{"comcm": false}'::jsonb where id = '${RB}'`);
+    // «Respuestas y votos» apagado: ni a la campana ni al resumen.
+    sql(`update users set notif_prefs = notif_prefs || '{"com": false}'::jsonb where id = '${RB}'`);
     const antes = sql(`select count(*) from notifications where user_id = '${RB}' and tpl = 'com_comment'`);
     await comentar(ap, `Y en la frutería de la Broad ${TAG}`);
     await new Promise((r) => setTimeout(r, 1500));
