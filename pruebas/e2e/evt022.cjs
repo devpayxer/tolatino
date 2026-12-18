@@ -110,8 +110,10 @@ const DIAS_FILA = (d) => `d.local_date = '${d}'`;
     ok(JSON.stringify(nombres) === JSON.stringify(['Bachata', 'Salsa', 'Merengue y típico', 'Reguetón y dembow', 'Banda y norteño', 'Karaoke', 'Comedia', 'Comida', 'Comunidad', 'Fe', 'Clases']), `en este orden: ${nombres.join(' · ')}`);
     ok((await fila.evaluateAll((xs) => xs.every((x) => /^tge-/.test(x.querySelector('svg')?.getAttribute('data-icono') || '')))), 'cada uno es un icono tge-* dibujado en línea (compilado)');
     const html = await (await pd.request.get(B + '/eventos')).text();
-    const suelto = (u) => /\.svg(\?|$)/i.test(u) && !/logo-tolatino\.svg/.test(u); // el logo del marco no es de la fila
-    ok(!/<use[ >]/.test(html) && !(html.match(/[^"'(]+\.svg/g) || []).some(suelto) && !svgs.some(suelto), 'ningún .svg suelto: ni archivos pedidos ni <use> a un sprite');
+    // El logo del marco (normal y el blanco del pie) no es de la fila; nada más. 18 dic: en el CI salía el blanco y la prueba no decía cuál era.
+    const suelto = (u) => /\.svg(\?|$)/i.test(u) && !/logo-tolatino(-white)?\.svg/.test(u);
+    const malos = [...(html.match(/<use[ >][^>]*/g) || []), ...(html.match(/[^"'(]+\.svg/g) || []).filter(suelto), ...svgs.filter(suelto)];
+    ok(malos.length === 0, 'ningún .svg suelto: ni archivos pedidos ni <use> a un sprite' + (malos.length ? ' · ' + malos.slice(0, 5).join(' ') : ''));
     await fila.nth(0).click();
     ok(await espera(async () => pd.url().includes('i=bachata') && (await fila.nth(0).getAttribute('aria-current')) === 'true'), 'Bachata: marcado');
     ok((await fila.nth(0).evaluate((x) => getComputedStyle(x).backgroundColor)) !== 'rgba(0, 0, 0, 0)', '… con fondo lila');
