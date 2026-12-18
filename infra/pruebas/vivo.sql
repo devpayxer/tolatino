@@ -2,7 +2,7 @@
 -- La semilla del sandbox (infra/pruebas/semilla) se aplica cuando su archivo cambia y sus fechas («now() - interval …», «hoy + n») son las del día
 -- en que se cargó: semanas después, Comunidad, «Hoy en el barrio» y «Esta semana» salen vacíos o viejos aunque nada esté roto. Este archivo
 -- PONE AL DÍA las filas de muestra: mueve sus fechas hacia adelante con UN solo delta por grupo (conserva el orden y los espacios entre ellas).
--- Lo corre infra/pruebas/deploy.sh después de la semilla y un temporizador diario (tolatino-vivo, 06:20 de Nueva York). El CI no lo corre.
+-- Lo corre infra/pruebas/deploy.sh después de la semilla y un temporizador cada hora (tolatino-vivo-hora, a los :20 de Nueva York). El CI no lo corre.
 --
 -- Qué es «de muestra» (sin ambigüedad; lo que creó una persona en el sandbox no se toca):
 --   · Comunidad (semilla 0032): las publicaciones con el texto EXACTO de la semilla (su propia llave), visibles, de un vecino de prueba
@@ -16,6 +16,10 @@
 -- lo más nuevo queda a 1 h de ahora. Eventos, cuando el primero ya pasó: el primero queda hoy (para que «Esta noche» tenga algo) y sus fechas se
 -- regeneran con evt_sincronizar_fechas, la misma función de la app. Otra vuelta enseguida no cambia nada (idempotente).
 -- Reseñas (0007) y Noche (0023, 0065: night_posts es solo inserción y sus reservas son operaciones) no se mueven: no salen en el Inicio.
+-- 18 dic (fundador: «necesito full de data para visualizar todo el tiempo») · También: las ofertas de muestra de infra/pruebas/contenido.sql (una oferta vive
+-- 24 h: la que pasa de 12 h vuelve a 1 h), las series semanales de muestra (su primera fecha avanza de semana en semana para que nunca se acaben sus 52, y
+-- sus fechas RSVP de los próximos 7 días reciben vecinos de prueba: «van») y los Patrocinados de NEGOCIOS (hasta 2 por categoría y ciudad, simulados
+-- como los de eventos: pago pi_sim_vivo_neg_…). El temporizador corre cada hora (deploy.sh): una oferta de muestra nunca pasa de las 24 h.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
@@ -67,6 +71,13 @@ declare
       'parroquia-santa-maria|Misa en español el domingo a las 12 del día',
       'parroquia-santa-maria|Colecta de abrigos para el invierno'
   ];
+  -- Series semanales de muestra (infra/pruebas/contenido.sql, bloque F): su nombre en español (la llave en la ciudad).
+  ser text[] := array[
+      'Domingo de salsa y son', 'Liga de dominó del barrio', 'Lunes de karaoke latino', 'Clase de bachata para principiantes', 'Martes de tacos y norteño',
+      'Noche de comedia en español', 'Miércoles de reguetón viejo', 'Círculo de oración y alabanza', 'Jueves de merengue típico',
+      'Inglés para el trabajo · clase abierta', 'Viernes de banda en vivo', 'Viernes de dembow', 'Sábado de salsa y bachata', 'Mercadito latino del sábado'
+  ];
+  hoy date; sr record; fx record; g int;
   -- Eventos (semilla 0035): «negocio|nombre en español».
   evt text[] := array[
       'la-terraza-night|Jueves de Bachata en Vivo',
@@ -172,6 +183,73 @@ begin
         values ('evento', sid, r.business_id, r.city_id, r.payer, cfg_int('patrocinio_evt_semana_cents'), 'pi_sim_vivo_pat_' || sid, 'pat-evento-' || r.id || '-vivo-' || to_char(ahora, 'YYYYMMDD'), 'visa', '4242', 'compra', ahora);
         raise notice 'vivo · patrocinio de evento %: %', r.city_id, r.id;
       exception when others then raise notice 'vivo · patrocinio de evento omitido (%): %', r.id, sqlerrm; end;
+    end loop;
+  end loop;
+
+  -- 18 dic · 4) Ofertas de muestra (contenido.sql, bloque D; «con oferta» y la píldora de oferta en cada categoría): una oferta vive 24 h. La que pasó de
+  --    12 h vuelve a 1 h; con el temporizador de cada hora nunca se apaga. Llave: el cuerpo exacto, en un negocio de ejemplo y sin autor.
+  update business_posts p set publish_at = ahora - interval '1 hour', created_at = ahora - interval '1 hour'
+    from businesses b
+   where b.id = p.business_id and b.is_demo and p.kind = 'oferta' and p.created_by is null and p.body = 'Precio especial de hoy, hasta agotar.'
+     and p.status = 'live' and p.hidden_at is null and p.hoy_off_at is null and p.publish_at < ahora - interval '12 hours';
+  get diagnostics n = row_count;
+  if n > 0 then raise notice 'vivo · ofertas de muestra: % al día', n; end if;
+
+  -- 18 dic · 5) Series semanales de muestra (contenido.sql, bloque F). Su regla cuenta 52 fechas desde la primera: la primera avanza de semana en semana
+  --    (mismo día de la semana y hora; la base regenera las fechas con evt_sincronizar_fechas). Las fechas con gente no se tocan (la base las respeta).
+  for sr in select e.id, e.start_date, ci.timezone from events e join businesses b on b.id = e.business_id join cities ci on ci.id = e.city_id
+            where e.title->>'es' = any(ser) and b.is_demo and e.kind = 'series' and e.rep->>'k' = 'w' and e.status = 'live' and e.version = 1 and e.pending is null loop
+    hoy := (ahora at time zone sr.timezone)::date;
+    continue when sr.start_date >= hoy - 7;
+    dd := ((hoy - 7 - sr.start_date) / 7 + 1) * 7;
+    update events set start_date = start_date + dd where id = sr.id;
+    perform evt_sincronizar_fechas(sr.id);
+    raise notice 'vivo · serie de muestra %: primera fecha + % dias', sr.id, dd;
+  end loop;
+  --    «van» (going_n): cada fecha RSVP de una serie de muestra en los próximos 7 días sin ningún RSVP recibe de 4 a 12 vecinos de prueba (de a 1 a 3
+  --    personas), por la tabla rsvps y sus disparadores (cupo, derivados rsvp_n / going_n), como el generador r2-eventos-gratis.
+  for fx in select d.id, d.event_id, d.city_id, d.doors_at, e.party_max, e.rsvp_capacity from event_dates d join events e on e.id = d.event_id join businesses b on b.id = e.business_id
+            where e.title->>'es' = any(ser) and b.is_demo and e.kind = 'series' and e.entry = 'rsvp' and e.status = 'live' and e.min_age = 0
+              and d.status = 'scheduled' and d.listable and d.doors_at > ahora and d.starts_at < ahora + interval '7 days'
+              and not exists (select 1 from rsvps v where v.event_date_id = d.id) loop
+    g := 4 + abs(hashtext('van' || fx.id::text)) % 9;
+    begin
+      insert into rsvps (event_date_id, event_id, city_id, user_id, party, hold_until, door_code)
+      select fx.id, fx.event_id, fx.city_id, u.id, least(1 + abs(hashtext(fx.id::text || u.id::text)) % 3, greatest(fx.party_max, 1)),
+             fx.doors_at + make_interval(mins => cfg_int('rsvp_guarda_min')), translate(upper(substr(md5('vivo-van' || fx.id::text || u.id::text), 1, 6)), '01', 'GH')
+        from users u
+       where u.is_test and u.phone like '+1570555%' and u.status = 'active'
+         and not exists (select 1 from business_members m join events e on e.business_id = m.business_id where e.id = fx.event_id and m.user_id = u.id)
+       order by md5(fx.id::text || u.id::text) limit g;
+      get diagnostics n = row_count;
+      raise notice 'vivo · van: fecha % con % RSVP', fx.id, n;
+    exception when others then raise notice 'vivo · van omitido (fecha %): %', fx.id, sqlerrm; end;
+  end loop;
+
+  -- 18 dic · 6) Patrocinados de NEGOCIOS (0173; la vitrina de /c/<categoría>): en cada categoría y ciudad con menos de 2 vivos se compran (simulado, como
+  --    los de eventos: pago pi_sim_vivo_neg_…) semanas para negocios de ejemplo activos, con foto y dueño, sin patrocinio en esa categoría. Lo que compró una
+  --    persona no se toca; el trigger revisa los puestos y que no se cruce; el barrido de siempre los termina al vencer.
+  for c in select ci.id as city_id, cg.id as cat from cities ci cross join categories cg
+            where cg.status = 'on' and not (ci.id = any(cg.off_cities)) and exists (select 1 from businesses z where z.city_id = ci.id and z.is_demo) loop
+    n := (select count(*) from sponsorships s where s.city_id = c.city_id and s.category_id = c.cat and s.status = 'activo' and s.starts_at <= ahora and s.ends_at > ahora);
+    continue when n >= 2;
+    for r in select z.id as business_id, (select m.user_id from business_members m where m.business_id = z.id and m.kind = 'owner' and m.status = 'active' order by m.user_id limit 1) as payer
+               from businesses z join business_stats_cache st on st.business_id = z.id join cities ci on ci.id = z.city_id
+              where z.city_id = c.city_id and z.category_id = c.cat and z.status = 'active' and z.is_demo
+                and (z.geo is null or st_dwithin(z.geo, ci.center, ci.default_radius * 1609.34))
+                and exists (select 1 from media m where m.owner_kind = 'business' and m.owner_id = z.id and m.status = 'visible')
+                and exists (select 1 from business_members m where m.business_id = z.id and m.kind = 'owner' and m.status = 'active')
+                and not exists (select 1 from sponsorships s where s.business_id = z.id and s.category_id = c.cat and s.status in ('reservado', 'activo'))
+              order by (st.plan = 'pro') desc, md5(z.id || to_char(ahora, 'IYYYIW')) limit 2 - n loop
+      begin
+        insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, created_at)
+        values (r.business_id, c.cat, c.city_id, ahora, ahora + interval '7 days', 'week', 'activo', cfg_int('patrocinio_semana_cents'), r.payer, 'pm_sim_vivo', ahora)
+        returning id into sid;
+        insert into sponsorship_payments (kind, ref_id, business_id, city_id, payer_user_id, amount_cents, pi, idem_key, card_brand, card_last4, reason, created_at)
+        values ('negocio', sid, r.business_id, c.city_id, r.payer, cfg_int('patrocinio_semana_cents'), 'pi_sim_vivo_neg_' || sid,
+                'pat-negocio-' || r.business_id || '-' || c.cat || '-vivo-' || to_char(ahora, 'YYYYMMDD'), 'visa', '4242', 'compra', ahora);
+        raise notice 'vivo · patrocinio de negocio %/%: %', c.city_id, c.cat, r.business_id;
+      exception when others then raise notice 'vivo · patrocinio de negocio omitido (%): %', r.business_id, sqlerrm; end;
     end loop;
   end loop;
 end $vivo$;
