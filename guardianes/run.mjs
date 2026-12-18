@@ -23148,15 +23148,16 @@ const guardianes = {
      EVENTOS), distinto de Patrocinado (C-003, lo pagado). La base: un evento de esa ciudad, no cancelado y con una fecha publicada por delante; uno vivo
      por evento; nunca más que destacados_evt_por_ciudad a la vez (con candado por ciudad; lo cancelado, oculto o pasado no ocupa puesto); solo «fijar»;
      nada se borra ni se edita. La vitrina pública: vivo AHORA, de esta ciudad, VIVO (listable) y no cancelado, una vez por evento, sin repetir lo que ya sale
-     en Patrocinados, con tope de Configuración; en la lista del día salen primero y ninguna página los repite. Solo lib/crecimiento/destacados.ts escribe
+     en Patrocinados, con tope de Configuración; en la lista del día salen primero y ninguna página los repite. C-022 (18 dic): ya no hay fila
+     «Destacados en …»; en la cartelera lo fijado sale primero cuando se ordena por fecha (carteleraFilas → armarCartelera, en el servidor). Solo lib/crecimiento/destacados.ts escribe
      featured; fijar pide mkt:editar, la ciudad de quien fija, motivo, máx. 30 días y auditoría en la misma transacción (la ciudad sale del evento, nunca
      de la pantalla). Espejo: el panel del organizador lo dice (lib/evt.ts → EventosPanel) y el Super Admin lo lista y lo controla (Crecimiento y la ficha
      del evento). Al revés: alreves9tevt. */
   destacarEventosDelServidor() {
     const G = "destacarEventosDelServidor", M = "packages/db/migrations/0183_destacar_eventos.sql", L = "apps/web/lib/crecimiento/destacados.ts", EP = "apps/web/lib/evt-publico.ts",
       PG = "apps/web/app/(app)/eventos/page.tsx", EV = "apps/web/app/(app)/eventos/Eventos.tsx", AC = "apps/web/app/admin/acciones-crecimiento.ts", CR = "apps/web/app/admin/Crecimiento.tsx",
-      EA = "apps/web/app/admin/EventosAdmin.tsx", LE = "apps/web/lib/evt.ts", PA = "apps/web/app/panel/EventosPanel.tsx";
-    for (const f of [M, L, EP, PG, EV, AC, CR, EA, LE, PA]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de Destacados de Eventos (9t)");
+      EA = "apps/web/app/admin/EventosAdmin.tsx", LE = "apps/web/lib/evt.ts", PA = "apps/web/app/panel/EventosPanel.tsx", CT = "apps/web/lib/evt-cartelera.ts";
+    for (const f of [M, L, EP, PG, EV, AC, CR, EA, LE, PA, CT]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de Destacados de Eventos (9t)");
     // La base.
     const m = readFileSync(M, "utf8"), reg = ultimaFn("featured_reglas"), alv = ultimaFn("destacados_evt_a_la_vez");
     if (!/placement = 'eventos' and event_id is not null and business_id is null and mode = 'fijar'/.test(m)) falla(G, M, 0, "featured 'eventos': lleva el evento (nunca un negocio) y solo «fijar»");
@@ -23173,9 +23174,14 @@ const guardianes = {
     if (!/limit \$\{cfgFijadosEvt\}/.test(vit) || !/const cfgFijadosEvt = "\(select cfg_int\('destacados_evt_por_ciudad'\)\)";/.test(ep)) falla(G, EP, 0, "Destacados de Eventos nunca muestra más que destacados_evt_por_ciudad (limit cfg_int)");
     if (!/const FIJADO_VIVO = "f\.city_id = \$1 and f\.placement = 'eventos' and f\.retired_at is null and f\.from_at <= now\(\) and f\.to_at > now\(\)";/.test(ep)) falla(G, EP, 0, "FIJADO_VIVO: lo fijado vivo ahora de esta ciudad");
     if (!/const arriba = !cursor && fx\.length \?/.test(ec) || !/x\.primera && !fijados\.has\(x\.ev\) && ids\.length <= POR_PAGINA_EVT/.test(ec)) falla(G, EP, 0, "eventosCiudad: lo destacado sale primero en la primera página y ninguna página lo repite");
-    if (!/destacadosEventos\(loc, u\?\.id \?\? null, es\)/.test(sinComent(PG))) falla(G, PG, 0, "la cartelera saca Destacados de destacadosEventos (el servidor)");
-    const ev = sinComent(EV);
-    if (!/<SectionHeader title=\{E2\(`Destacados en \$\{ciudad\}`, `Featured in \$\{ciudad\}`\)\} \/>/.test(ev) || !/<Cartel k=\{k\}/.test(cuerpoFn(ev, "Eventos"))) falla(G, EV, 0, "«Destacados en …» es la pieza de Negocios › Destacados (SectionHeader) con la tarjeta del evento de siempre (Cartel)");
+    // C-022 (18 dic, decisión del fundador): «Destacados en …» deja de ser fila aparte; lo fijado sale PRIMERO en la cartelera cuando se ordena por fecha.
+    // El servidor lo decide: carteleraFilas trae lo fijado vivo (FIJADO_VIVO, con tope), page.tsx se lo pasa a armarCartelera y armarCartelera lo pone
+    // delante (una vez por evento: es un reparto de la misma lista, ninguna página lo repite); la pantalla (Eventos.tsx) no decide qué va primero.
+    const pg = sinComent(PG), cf = cuerpoFn(ep, "carteleraFilas"), ct = cuerpoFn(sinComent(CT), "armarCartelera");
+    if (!/const \{ D, filas, fijados \} = await carteleraFilas\(loc\);/.test(pg) || !/armarCartelera\(filas, s, D, movil, fijados\)/.test(pg)) falla(G, PG, 0, "la cartelera saca lo fijado de carteleraFilas(loc) (el servidor) y se lo pasa a armarCartelera");
+    if (!/from featured f where \$\{FIJADO_VIVO\} order by f\.id limit \$\{cfgFijadosEvt\}/.test(cf) || !/fijados: fx\.rows\.map\(\(x\) => x\.ev\)/.test(cf)) falla(G, EP, 0, "carteleraFilas: lo fijado es lo vivo AHORA de esta ciudad (FIJADO_VIVO), con el tope de Configuración (cfgFijadosEvt)");
+    if (!/if \(s\.orden === "fecha" && fijados\.length\) \{/.test(ct) || !/lista = \[\.\.\.lista\.filter\(\(f\) => pos\.has\(f\.eid\)\)\.sort\(\(a, b\) => pos\.get\(a\.eid\)! - pos\.get\(b\.eid\)!\), \.\.\.lista\.filter\(\(f\) => !pos\.has\(f\.eid\)\)\];/.test(ct)) falla(G, CT, 0, "armarCartelera: en el orden por fecha lo fijado sale primero, una sola vez (ninguna página lo repite)");
+    if (/\bfijad/i.test(sinComent(EV))) falla(G, EV, 0, "la pantalla no decide qué va primero: lo fijado lo ordena el servidor (armarCartelera)");
     // Solo lib/crecimiento/destacados.ts escribe featured.
     for (const f of codigo) {
       if (!/^apps\/web\/(app|lib)\/.*\.tsx?$/.test(f) || f === L) continue;

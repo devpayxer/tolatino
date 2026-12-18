@@ -10,7 +10,9 @@ const casos = [
   ['apps/web/app/(app)/pedido/[num]/Pedido.tsx', 'className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-bold text-action"', 'className="inline-flex items-center gap-1.5 text-[13px] font-bold text-action"'],
   ['apps/web/app/(app)/n/[id]/reservar/Detalles.tsx', 'className="inline-flex min-h-11 items-center mt-2 text-[12.5px] font-bold text-action"', 'className="mt-2 text-[12.5px] font-bold text-action underline"'],
   // un <span role="link"> con onClick de flecha antes del className (lo que el primer guardián no veía: «Mis boletos y RSVP» 130 × 19)
-  ['apps/web/app/(app)/eventos/Eventos.tsx', 'className="flex min-h-11 cursor-pointer items-center gap-[7px] text-[12px] font-bold text-action"', 'className="flex cursor-pointer items-center gap-[7px] text-[12px] font-bold text-action"'],
+  // C-022: «Mis boletos y RSVP» de Eventos ya es un enlace (EnlacePagina); el caso sigue en Eventos.tsx: entra un <span role="link"> nuevo, con el
+  // onClick de flecha antes del className y sin alto.
+  ['apps/web/app/(app)/eventos/Eventos.tsx', '{hay && <EnlaceCat href={limpiarTodo}', '{hay && <span role="link" onClick={() => void 0} className="flex cursor-pointer items-center gap-[7px] text-[12px] font-bold text-action">x</span>}\n      {hay && <EnlaceCat href={limpiarTodo}'],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {
