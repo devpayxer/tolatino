@@ -1,7 +1,7 @@
 # Eventos: buscar y ver un evento · Events: browse and view an event
 
 _Pantallas: **Eventos** (`/eventos`), **Esta noche** (`/eventos/esta-noche`) y **la ficha del evento** (`/eventos/{evento}`). Teléfono y escritorio.
-Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión: 18 dic 2026 (C-022). Audiencia: vecino. Tema: eventos._
+Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión: 18 dic 2026. Audiencia: vecino. Tema: eventos._
 
 ## Qué hace
 - **Series y varios días:** un evento que se repite sale **una vez** en la lista (su próxima fecha) con «CADA JUEVES · +N FECHAS»; en su página eliges la fecha (FECHAS · …: «Cada fecha tiene sus boletos.»). Un evento de varios días dice «VIE 20 NOV – DOM 22 NOV · 3 DÍAS» y DÍAS Y HORARIO; cada boleto dice para qué día vale.

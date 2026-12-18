@@ -32,6 +32,9 @@ const DIAS_FILA = (d) => `d.local_date = '${d}'`;
 
 (async () => {
   await lejosDeMedianoche();
+  // Lo que dejó una corrida cortada a la mitad (sin llegar a su finally): sus eventos [e22 …] se cancelan antes de sembrar (nada se borra).
+  const limpiar = (tag) => sql(`update events set status = 'cancelled', cancelled_at = now(), cancelled_by = 'admin', cancel_reason = 'prueba' where title->>'es' like '%${tag}' and status <> 'cancelled'`);
+  limpiar('[e22 %]');
   const ADMID = sql(`select id from users where phone = '+1${ADMIN}'`);
   sql(`update businesses set modules_on = array(select distinct x from unnest(modules_on || array['eventos']) x), modules_off = modules_off - 'eventos' where id = '${NEG}'`);
   // ── La siembra: 100 eventos con géneros, formatos, precios, edades, mesas, artistas y series; fechas de hoy a +13 días ──
@@ -49,7 +52,7 @@ const DIAS_FILA = (d) => `d.local_date = '${d}'`;
       case k when 0 then 1500 when 1 then 3000 when 2 then 1000 when 3 then 800 when 8 then 2500 when 9 then 500 else 0 end as p,
       case k when 0 then 21 when 1 then 21 when 2 then 18 when 3 then 21 when 8 then 18 when 9 then 21 else 0 end as age,
       (k = 0) as mesa,
-      case k when 0 then array['bachata'] when 1 then array['salsa'] when 2 then array['merengue'] when 3 then array['reggaeton'] when 8 then array['dembow'] when 9 then array['variado'] else array[]::text[] end as gen) z`);
+      case k when 0 then array['bachata'] when 1 then array['salsa'] when 2 then array['merengue'] when 3 then array['reggaeton'] when 8 then array['dembow'] when 9 then (case when i % 40 = 9 then array['banda'] when i % 40 = 19 then array['norteno'] else array['variado'] end) else array[]::text[] end as gen) z`);
   // Tres series semanales (Se repite cada semana) y artistas en vivo para los Dembow.
   sql(`update events set kind = 'series', rep = '{"k":"w","days":[],"n":4,"skip":[]}'::jsonb where title->>'es' like 'Noche variada %${TAG}' and (regexp_replace(title->>'es', '\\D', '', 'g'))::int % 30 = 9`);
   sql(`select evt_sincronizar_fechas(id) from events where title->>'es' like '%${TAG}'`);
@@ -116,6 +119,9 @@ const DIAS_FILA = (d) => `d.local_date = '${d}'`;
     await fila.nth(1).click();
     ok(await espera(async () => pd.url().includes('i=bachata%2Csalsa') && (await resultados(pd)) === cuenta(`e.genres && array['bachata','salsa']`)), 'selección múltiple: Bachata + Salsa');
     await pd.screenshot({ path: OUT + 'escritorio-2-iconos-1440.png', fullPage: true });
+    // Banda y norteño: los géneros de la 0482 (claves banda y norteno del catálogo) encienden el icono.
+    await alDia(pd, '?i=banda');
+    ok((await resultados(pd)) === cuenta(`e.genres && array['banda','norteno']`) && (await resultados(pd)) > 0, 'Banda y norteño sale de los géneros banda y norteno (0482)');
     await alDia(pd, '?i=karaoke');
     ok((await resultados(pd)) === cuenta(`(e.title->>'es' ~* 'karaok')`) && (await resultados(pd)) > 0, 'Karaoke sale del nombre del evento');
     await alDia(pd, '?i=comunidad');
@@ -267,8 +273,9 @@ const DIAS_FILA = (d) => `d.local_date = '${d}'`;
     console.log(`\n${n} comprobaciones`);
   } finally {
     sql(`update event_sponsorships set status = 'terminado', end_kind = 'vencio', ended_at = now(), auto_renew = false where city_id = 'hzl' and status in ('activo', 'reservado')`);
-    sql(`update events set status = 'cancelled', cancelled_at = now(), cancelled_by = 'admin', cancel_reason = 'prueba' where title->>'es' like '%${TAG}' and status <> 'cancelled'`);
+    limpiar(TAG);
     for (const c of abiertas) await c.close().catch(() => {});
     await b.close();
   }
-})().catch((e) => { console.error('FALLO', e.message); process.exit(1); });
+// Un fallo antes del try (en la siembra o al abrir el navegador) tampoco deja eventos [e22 …] vivos.
+})().catch((e) => { try { sql(`update events set status = 'cancelled', cancelled_at = now(), cancelled_by = 'admin', cancel_reason = 'prueba' where title->>'es' like '%${TAG}' and status <> 'cancelled'`); } catch { /* sigue */ } console.error('FALLO', e.message); process.exit(1); });

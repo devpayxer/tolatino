@@ -102,7 +102,7 @@ export async function Eventos({ es, movil, ciudad, estado, s, c, hoy, items, spo
         <span className="font-display font-extrabold tracking-[-0.035em]" style={{ fontSize: movil ? 18 : 20 }} data-resultados={n}>{resultados}</span>
         {!movil && <ChipsMarcados chips={chips} etiquetaQuitar={(x) => `${E2("Quitar", "Remove")} ${x}`} limpiar={limpiar} Enlace={EnlaceCat} />}
         <span style={{ flex: 1 }} />
-        {movil && chips.length > 0 && <EnlaceCat href={limpiarTodo} className="inline-flex min-h-11 items-center text-[13px] font-bold text-action">{E2("Borrar", "Clear")}</EnlaceCat>}
+        {movil && chips.length > 0 && <EnlaceCat href={limpiarTodo} className="inline-flex min-h-11 min-w-11 items-center justify-center text-[13px] font-bold text-action">{E2("Borrar", "Clear")}</EnlaceCat>}
         <OrdenarMenu opciones={ordenOpciones} valor={s.orden} prefijo={E2("Ordenar:", "Sort:")} ariaLabel={E2("Ordenar", "Sort")} compacta={movil} Enlace={EnlaceCat} />
       </div>
       {vacio}
@@ -139,8 +139,10 @@ export async function Eventos({ es, movil, ciudad, estado, s, c, hoy, items, spo
           <div className="tl-cat-hs" style={{ gap: 8, margin: "0 -16px", padding: "0 16px", alignItems: "center" }}>
             <HojaFiltros abrirEtiqueta={E2("Filtros", "Filters")} cantidad={filtrosPuestos(s)} titulo={E2("Filtros", "Filters")} cerrarEtiqueta={E2("Cerrar", "Close")} verEtiqueta={verN} limpiar={limpiar} {...filtros} />
             {atajos.map((a) => (
-              <EnlaceCat key={a.id} href={a.href} aria-current={a.on ? "true" : undefined} className="inline-flex flex-none items-center rounded-full border px-3.5 text-[13px] font-bold"
-                style={{ height: 36, borderColor: a.on ? "var(--tl-ink)" : "var(--tl-line-strong)", background: a.on ? "var(--tl-ink)" : "var(--tl-white)", color: a.on ? "var(--tl-white)" : "var(--tl-ink)" }}>{a.label}</EnlaceCat>))}
+              // La píldora se ve de 36 (como en las categorías) y se toca en 44 (a11y9c: en el teléfono cada control de /eventos mide 44 × 44 o más).
+              <EnlaceCat key={a.id} href={a.href} aria-current={a.on ? "true" : undefined} className="inline-flex min-h-11 flex-none items-center text-[13px] font-bold">
+                <span className="inline-flex items-center rounded-full border px-3.5"
+                  style={{ height: 36, borderColor: a.on ? "var(--tl-ink)" : "var(--tl-line-strong)", background: a.on ? "var(--tl-ink)" : "var(--tl-white)", color: a.on ? "var(--tl-white)" : "var(--tl-ink)" }}>{a.label}</span></EnlaceCat>))}
           </div>
           {chips.length > 0 && <div style={{ margin: "0 -16px" }}><ChipsMarcados chips={chips} etiquetaQuitar={(x) => `${E2("Quitar", "Remove")} ${x}`} compacta Enlace={EnlaceCat} /></div>}
           {patrocinados}
