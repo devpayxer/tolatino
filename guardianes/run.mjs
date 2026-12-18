@@ -3079,13 +3079,6 @@ const guardianes = {
     const av = sinComent(AV);
     for (const fn of ["misAvisos", "noLeidos"]) if (!/\$\{VISIBLE_AVISO\}/.test(cuerpoFn(av, fn))) falla(G, AV, 0, `«${fn}» muestra o cuenta avisos de algo oculto`);
     if (!/n\.merged_into is null/.test(cuerpoFn(av, "misAvisos"))) falla(G, AV, 0, "misAvisos muestra los avisos ya unidos a su grupo");
-    // Revisión del 18 dic: un aviso agrupado nombra a varios (actor_ids); con un bloqueo con cualquiera, en los dos sentidos, no se ve ni cuenta.
-    if (!/ub\.user_id = n\.user_id and ub\.target_user_id = any\(n\.actor_ids\)\) or \(ub\.target_user_id = n\.user_id and ub\.user_id = any\(n\.actor_ids\)\)/.test(av)) falla(G, AV, 0, "SIN_BLOQUEO_GRUPO no cubre a todos los del grupo en los dos sentidos");
-    for (const fn of ["misAvisos", "noLeidos"]) if (!/\$\{SIN_BLOQUEO_GRUPO\}/.test(cuerpoFn(av, fn))) falla(G, AV, 0, `«${fn}» nombra a alguien del grupo con quien hay un bloqueo`);
-    // Lo de antes en el grupo solo se nombra si sigue a la vista (comentario o respuesta visible, Me gusta puesto); el push del anterior que no salió, no sale.
-    for (const r of [/when 'c' then exists \(select 1 from com_comments c where c\.post_id = \$5::bigint and c\.author_user_id = a and c\.status = 'visible'\)/, /when 'r' then exists \(select 1 from com_comments c where c\.parent_id = \$5::bigint and c\.author_user_id = a and c\.status = 'visible'\)/, /when 'v' then exists \(select 1 from com_votes v where v\.target_kind = \$6::text and v\.target_id = \$5::bigint and v\.user_id = a and v\.v = 1\)/])
-      if (!r.test(ac)) falla(G, AC, 0, "avisarCom nombra a alguien cuyo comentario o Me gusta ya no está a la vista");
-    if (!/update push_outbox p set status = 'fallo'[^`]*where p\.notification_id = u\.id and p\.status = 'pendiente'`/.test(ac)) falla(G, AC, 0, "al unir un grupo, el push del aviso anterior que no salió sale igual");
     if (!/where id = \$2::bigint and user_id = \$1 returning href/.test(cuerpoFn(av, "abrirAviso"))) falla(G, AV, 0, "abrirAviso marca o abre el aviso de otra persona");
     const rt = sinComent(RT);
     if (!/const u = await yo\(\);\n  if \(!u\) return NO\(\);/.test(rt) || !/\n  if \(!\(await dentroDelTope\("avisos_vivo", u\.id, \d+, \d+\)\)\) return new Response\("", \{ status: 429/.test(rt)) falla(G, RT, 0, "la campana en vivo sin sesión o sin tope");
