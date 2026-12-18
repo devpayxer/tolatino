@@ -17,7 +17,7 @@
 -- compatible: columnas nuevas sin valor de fábrica ni restricciones (la app anterior no las lee ni las escribe); plantillas y claves nuevas que la app
 -- anterior no usa; las plantillas existentes cambian su texto y su interruptor (la app anterior pasa {nombre} y {texto}, que siguen; {quien} y {accion}
 -- quedan con su llave escrita solo en un aviso de la app anterior durante el despliegue) y el disparador nuevo solo avisa (pg_notify, sin escribir).
--- Vuelta atrás: drop trigger notifications_vivo (lo demás lo ignora la app anterior).
+-- Vuelta atrás: drop trigger notifications_vivo y notifications_vivo_cambio (lo demás lo ignora la app anterior).
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '2min';
@@ -57,7 +57,11 @@ begin
   return null;
 end $$;
 drop trigger if exists notifications_vivo on notifications;
-create trigger notifications_vivo after insert or update of read_at, seen_at on notifications for each row execute function notifications_vivo();
+drop trigger if exists notifications_vivo_cambio on notifications;
+-- Solo al llegar uno nuevo o cuando de verdad cambia lo leído o lo visto (un update que deja el mismo valor no avisa).
+create trigger notifications_vivo after insert on notifications for each row execute function notifications_vivo();
+create trigger notifications_vivo_cambio after update of read_at, seen_at on notifications for each row
+  when (old.read_at is distinct from new.read_at or old.seen_at is distinct from new.seen_at) execute function notifications_vivo();
 
 select tolatino_privilegios();
 
