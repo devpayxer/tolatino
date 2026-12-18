@@ -82,6 +82,22 @@ declare
     {"t": {"es": "Sábado de salsa y bachata", "en": "Salsa and bachata Saturday"}, "dow": 6, "cat": "NEG-NOCHE", "f": "noche", "g": ["salsa", "bachata"], "en": "tickets", "age": 21, "h0": 1260, "h1": 1560, "p": 1800, "mesas": true, "lu": [[1320, "Grupo Sabor Latino", {"es": "Orquesta", "en": "Live band"}], [1440, "DJ Kelvin", {"es": "DJ", "en": "DJ"}]]},
     {"t": {"es": "Mercadito latino del sábado", "en": "Saturday Latin market"}, "dow": 6, "cat": "NEG-MERC", "f": "comunidad", "g": [], "en": "rsvp", "age": 0, "h0": 600, "h1": 840}
   ]$j$;
+  -- Ofertas de muestra (bloque D), escritas a mano: categoría · subcategorías que encajan (expresión sobre su nombre) · título ES/EN · cuerpo · antes y ahora (¢).
+  -- No llevan oferta: Iglesias, Bienes Raíces, Venta de Autos, Educación y Transporte (ahí una «oferta del día» no suena a nada real).
+  ofe jsonb := $j$[
+    {"cat": "NEG-FOOD", "sub": "dominicana|cubana|puertorrique|colombiana|fusión latina", "es": "Almuerzo del día con jugo a $9.99", "en": "Lunch special with juice for $9.99", "body": "Arroz, habichuelas, la carne del día y jugo natural. Hasta las 3 PM.", "was": 1299, "now": 999},
+    {"cat": "NEG-MERC", "sub": "carnicería", "es": "Pernil para hornear a $2.49 la libra", "en": "Pork shoulder for roasting, $2.49/lb", "body": "Del corte de hoy. Si lo pides, te lo dejamos adobado.", "was": 329, "now": 249},
+    {"cat": "NEG-TIENDA", "sub": "colchones|mueblería", "es": "Colchón full con base a $299 hoy", "en": "Full mattress and base for $299 today", "body": "Entrega gratis en la ciudad. Pregunta por el plan de pagos.", "was": 39900, "now": 29900},
+    {"cat": "NEG-BELL", "sub": "barbería", "es": "Corte y barba a $20 hoy", "en": "Haircut and beard for $20 today", "body": "Sin cita, hasta las 6 PM.", "was": 2800, "now": 2000},
+    {"cat": "NEG-AUTO", "sub": "cambio de aceite", "es": "Cambio de aceite y filtro a $39.99 hoy", "en": "Oil and filter change for $39.99 today", "body": "Aceite semisintético, hasta 5 cuartos. Sin cita.", "was": 5499, "now": 3999},
+    {"cat": "NEG-HOGAR", "sub": "calentadores de agua|plomer", "es": "Limpieza de calentador de agua a $79 hoy", "en": "Water heater flush for $79 today", "body": "Lo vaciamos, revisamos el ánodo y te decimos cómo está.", "was": 12000, "now": 7900},
+    {"cat": "NEG-SALUD", "sub": "dentista", "es": "Limpieza dental a $59 sin seguro", "en": "Dental cleaning for $59, no insurance", "body": "Incluye revisión y radiografías. Pregunta por cita para hoy.", "was": 9500, "now": 5900},
+    {"cat": "NEG-FIESTA", "sub": "globos|decoración", "es": "Arco de globos a $120 si reservas hoy", "en": "Balloon arch for $120 if you book today", "body": "Los colores que quieras, montado en tu salón.", "was": 16000, "now": 12000},
+    {"cat": "NEG-NOCHE", "sub": "coctelería|bar|lounge|cantina", "es": "2x1 en cócteles hasta las 10 PM", "en": "2-for-1 cocktails until 10 PM", "body": "Mojitos, piña colada y margaritas. Solo mayores de 21.", "was": 1600, "now": 800},
+    {"cat": "NEG-DEPORTE", "sub": "gimnasio|clases grupales|crossfit", "es": "Primer mes a $29 si te inscribes hoy", "en": "First month for $29 if you sign up today", "body": "Sin contrato. Incluye una clase con entrenador.", "was": 4500, "now": 2900},
+    {"cat": "NEG-PRO", "sub": "contador|contabilidad|impuestos", "es": "Consulta inicial con contador a $25", "en": "Initial meeting with an accountant for $25", "body": "Te decimos qué papeles traer para tus taxes.", "was": 5000, "now": 2500},
+    {"cat": "NEG-NINOS", "sub": "guardería|cuidado", "es": "Primera semana de guardería a $160", "en": "First week of daycare for $160", "body": "Con comida incluida. Cupo limitado.", "was": 20000, "now": 16000}
+  ]$j$;
   -- Vacantes de muestra por categoría (la Ficha: «Empleos»). Una por negocio.
   vac jsonb := $j${
     "NEG-FOOD": ["Cocinero de línea", "Line cook", 1600, 1900, true], "NEG-NOCHE": ["Bartender de fin de semana", "Weekend bartender", 1400, 1600, true],
@@ -107,6 +123,12 @@ begin
             having count(*) > 0),
            1 + abs(hashtext(bz.id)) % 3)
    where bz.is_demo and bz.price_level is null and bz.category_id not in ('NEG-FE', 'NEG-INMUEBLE', 'NEG-DEALER');
+
+  -- 18 dic (ajuste) · Las ofertas de muestra de la primera versión (título armado del nombre del artículo: «Hora extra a $60 hoy») se retiran (estado;
+  -- nada se borra). Solo las suyas: cuerpo exacto, negocio de ejemplo, sin autor. Las escritas a mano del bloque D las reemplazan.
+  update business_posts p set status = 'removed' from businesses z
+   where z.id = p.business_id and z.is_demo and p.kind = 'oferta' and p.created_by is null and p.status <> 'removed'
+     and p.body = 'Precio especial de hoy, hasta agotar.';
 
   for c in select ci.id, ci.timezone from cities ci where exists (select 1 from businesses z where z.city_id = ci.id and z.is_demo and z.status = 'active') loop
     hoy := (now() at time zone c.timezone)::date;
@@ -140,23 +162,22 @@ begin
       end loop;
     end loop;
 
-    -- D) Ofertas de muestra (Novedad de oferta, solo Pro): una por categoría, de un negocio Pro con un artículo propio; el «antes» es su precio y el «ahora», 20 % menos.
-    --    Llave: el cuerpo exacto de abajo en un negocio de ejemplo y sin autor; vivo.sql las pone al día (una oferta vive 24 h). Iglesias no: no venden.
-    for k in select cg.id from categories cg where cg.status = 'on' and not (c.id = any(cg.off_cities)) and cg.id <> 'NEG-FE' loop
-      continue when exists (select 1 from business_posts p join businesses z on z.id = p.business_id where z.city_id = c.id and z.category_id = k.id and z.is_demo
-                              and p.kind = 'oferta' and p.created_by is null and p.status = 'live' and p.body = 'Precio especial de hoy, hasta agotar.');
-      select z.id as bid, i.id as iid, i.price_cents, coalesce(i.name->>'es', '') as nombre into it
-        from businesses z join business_stats_cache s on s.business_id = z.id join items i on i.business_id = z.id
-       where z.city_id = c.id and z.category_id = k.id and z.status = 'active' and z.is_demo and s.plan = 'pro' and i.removed_at is null and i.price_cents between 500 and 15000 and i.module <> 'renta'
-         and not (i.module = 'shop' and i.age_min > 0) and i.restricted is null and i.alcohol_class is null and i.hidden_reason is null and char_length(coalesce(i.name->>'es', '')) between 3 and 40
-       order by exists (select 1 from media m where m.owner_kind = 'business' and m.owner_id = z.id and m.status = 'visible') desc, md5(z.id), i.sort, i.id limit 1;
+    -- D) Ofertas de muestra (Novedad de oferta, solo Pro; 18 dic, ajuste: títulos escritos a mano). Solo donde una oferta tiene sentido (ofe, arriba),
+    --    en un negocio Pro de ejemplo cuya subcategoría encaja con la oferta (el mofongo en un restaurante latino, la limpieza dental en un dentista…).
+    --    Sin artículo enlazado: el precio de antes y de ahora es el de la plantilla. Llave: su título exacto en un negocio de ejemplo y sin autor
+    --    (vivo.sql las pone al día: una oferta vive 24 h). El título se guarda en español (business_posts no lleva inglés; el traductor de la app lo hace).
+    for x in select value as v from jsonb_array_elements(ofe) loop
+      continue when exists (select 1 from business_posts p join businesses z on z.id = p.business_id where z.city_id = c.id and z.is_demo
+                              and p.kind = 'oferta' and p.created_by is null and p.status = 'live' and p.title = x.v->>'es');
+      select z.id into b from businesses z join business_stats_cache s on s.business_id = z.id
+       where z.city_id = c.id and z.category_id = x.v->>'cat' and z.status = 'active' and z.is_demo and s.plan = 'pro' and z.name !~* 'demo'
+         and exists (select 1 from subcategorias_vivas sc where sc.id = any(z.subcategory_ids) and sc.name->>'es' ~* (x.v->>'sub'))
+       order by exists (select 1 from media m where m.owner_kind = 'business' and m.owner_id = z.id and m.status = 'visible') desc, md5(z.id) limit 1;
       continue when not found;
-      update businesses set modules_on = array(select distinct m from unnest(modules_on || array['nov']) m) where id = it.bid and not ('nov' = any(modules_on));
-      insert into business_posts (business_id, city_id, kind, title, body, link_kind, item_id, price_was_cents, price_now_cents, publish_at, created_at)
-      values (it.bid, c.id, 'oferta', left(it.nombre, 48) || ' a $' || to_char(round(it.price_cents * 0.8 / 100.0), 'FM990') || ' hoy',
-              'Precio especial de hoy, hasta agotar.', 'item', it.iid, it.price_cents, (round(it.price_cents * 0.8 / 100.0) * 100)::int, now() - interval '2 hours', now() - interval '2 hours');
+      update businesses set modules_on = array(select distinct m from unnest(modules_on || array['nov']) m) where id = b.id and not ('nov' = any(modules_on));
+      insert into business_posts (business_id, city_id, kind, title, body, link_kind, price_was_cents, price_now_cents, publish_at, created_at)
+      values (b.id, c.id, 'oferta', x.v->>'es', x.v->>'body', 'none', (x.v->>'was')::int, (x.v->>'now')::int, now() - interval '2 hours', now() - interval '2 hours');
     end loop;
-
     -- E) Vacantes de muestra (Ficha · Empleos): en cada categoría con plantilla, el primer negocio Pro de ejemplo sin vacante publicada; además, los
     --    organizadores de los eventos de muestra (su ficha sale completa: novedad, evento, vacante y reseñas).
     for b in (select distinct on (z.category_id) z.id, z.category_id from businesses z join business_stats_cache s on s.business_id = z.id

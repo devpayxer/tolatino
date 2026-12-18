@@ -48,7 +48,7 @@ with cc as (select ci.id as c, ci.timezone as tz, (now() at time zone ci.timezon
        union all select cc.c, '2 Negocios ' || k.id, 'oferta viva (Pro)', (select count(distinct b.id) from neg b join business_posts p on p.business_id = b.id
               where b.ciudad = cc.c and b.category_id = k.id and b.plan = 'pro' and p.kind = 'oferta' and p.status = 'live' and p.hidden_at is null
                 and p.hoy_off_at is null and p.publish_at > now() - interval '24 hours' and post_en_hoy(p)), 1
-         from cc cross join categories k where k.status = 'on' and k.id <> 'NEG-FE'   -- iglesias: sin ofertas
+         from cc cross join categories k where k.status = 'on' and k.id not in ('NEG-FE', 'NEG-INMUEBLE', 'NEG-DEALER', 'NEG-EDU', 'NEG-TRANS')   -- ahí no hay oferta de muestra
        union all select cc.c, '2 Negocios ' || k.id, 'abierto ahora', (select count(*) from neg b where b.ciudad = cc.c and b.category_id = k.id and negocio_abierto(b.id, b.t)), 1
          from cc cross join categories k where k.status = 'on'
        union all select cc.c, '2 Negocios ' || k.id, 'abierto a toda hora (24/7)', (select count(*) from neg b where b.ciudad = cc.c and b.category_id = k.id

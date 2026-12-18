@@ -77,6 +77,12 @@ declare
       'Noche de comedia en español', 'Miércoles de reguetón viejo', 'Círculo de oración y alabanza', 'Jueves de merengue típico',
       'Inglés para el trabajo · clase abierta', 'Viernes de banda en vivo', 'Viernes de dembow', 'Sábado de salsa y bachata', 'Mercadito latino del sábado'
   ];
+  -- Ofertas de muestra (contenido.sql, bloque D): su título exacto.
+  ofe text[] := array[
+      'Almuerzo del día con jugo a $9.99', 'Pernil para hornear a $2.49 la libra', 'Colchón full con base a $299 hoy', 'Corte y barba a $20 hoy',
+      'Cambio de aceite y filtro a $39.99 hoy', 'Limpieza de calentador de agua a $79 hoy', 'Limpieza dental a $59 sin seguro', 'Arco de globos a $120 si reservas hoy',
+      '2x1 en cócteles hasta las 10 PM', 'Primer mes a $29 si te inscribes hoy', 'Consulta inicial con contador a $25', 'Primera semana de guardería a $160'
+  ];
   hoy date; sr record; fx record; g int;
   -- Eventos (semilla 0035): «negocio|nombre en español».
   evt text[] := array[
@@ -187,10 +193,10 @@ begin
   end loop;
 
   -- 18 dic · 4) Ofertas de muestra (contenido.sql, bloque D; «con oferta» y la píldora de oferta en cada categoría): una oferta vive 24 h. La que pasó de
-  --    12 h vuelve a 1 h; con el temporizador de cada hora nunca se apaga. Llave: el cuerpo exacto, en un negocio de ejemplo y sin autor.
+  --    12 h vuelve a 1 h; con el temporizador de cada hora nunca se apaga. Llave: su título exacto (lista ofe), en un negocio de ejemplo y sin autor.
   update business_posts p set publish_at = ahora - interval '1 hour', created_at = ahora - interval '1 hour'
     from businesses b
-   where b.id = p.business_id and b.is_demo and p.kind = 'oferta' and p.created_by is null and p.body = 'Precio especial de hoy, hasta agotar.'
+   where b.id = p.business_id and b.is_demo and p.kind = 'oferta' and p.created_by is null and p.title = any(ofe)
      and p.status = 'live' and p.hidden_at is null and p.hoy_off_at is null and p.publish_at < ahora - interval '12 hours';
   get diagnostics n = row_count;
   if n > 0 then raise notice 'vivo · ofertas de muestra: % al día', n; end if;
