@@ -391,6 +391,7 @@
   "internas": {
     "$fuente": "22 nov · Columnas que NO salen en «Descargar mis datos» aunque la fila sea de la persona: lo que dice de OTRA persona o de cómo está armado por dentro el servicio. tabla.columna → ve (por qué no sale). La lee apps/web/lib/datos/mapa.ts (columnaInterna) y limpiar() de lib/datos/exportar.ts las quita de cada archivo (JSON y CSV); guardián notaInternaFueraDelArchivo; la prueba contra la base, nota9u2. Aquí no entran las notas (van en «notas») ni lo que nunca sale por su nombre (NUNCA_SE_EXPORTA).",
     "tickets.door_name": {"ve": "el texto de búsqueda de la puerta (en minúsculas y sin acentos: el nombre del invitado que escribió el negocio, el del titular y el de su cuenta, juntos): es un derivado para buscar, trae el nombre que escribió OTRA persona (el negocio) y la persona ya recibe su propio nombre en el archivo"},
+    "notifications.actor_ids": {"ve": "los ids de las OTRAS personas que provocaron un aviso agrupado («Ana y 3 más», 0483): son de otras personas y cómo se arma el grupo por dentro; la persona ya tiene el texto del aviso"},
     "media.rev_llave": {"ve": "la ruta interna de la copia de revisión de la foto en el almacén: no es del usuario y no sirve fuera del servicio"},
     "leg_charges.pi": {"ve": "el id del intento de cobro en Stripe (9w-2): es cómo está armado el cobro por dentro; la persona tiene su recibo con el monto, la tarjeta y la fecha"},
     "leg_charges.idem_key": {"ve": "la llave de idempotencia del cobro del tramo (9w-2): interna, no sirve fuera del servicio"},
@@ -498,7 +499,7 @@
     "com_saves": {"sale": ["post_id", "user_id", "created_at"], "no": {}},
     "onboarding_drafts": {"sale": ["user_id", "step", "answers", "imported_from", "promo_code", "started_at", "completed_at", "business_id"], "no": {}},
     "onboarding_drafts_done": {"sale": ["id", "user_id", "step", "answers", "imported_from", "promo_code", "started_at", "completed_at", "business_id", "archived_at"], "no": {}},
-    "notifications": {"sale": ["id", "user_id", "city_id", "tpl", "title", "body", "href", "ref_kind", "ref_id", "read_at", "sms_status", "sms_to", "sms_at", "created_at", "held_digest", "digest_id", "push_status", "push_at", "opened_at", "opened_via", "sms_id"], "no": {"actor_user_id": "otra"}},
+    "notifications": {"sale": ["id", "user_id", "city_id", "tpl", "title", "body", "href", "ref_kind", "ref_id", "read_at", "sms_status", "sms_to", "sms_at", "created_at", "held_digest", "digest_id", "push_status", "push_at", "opened_at", "opened_via", "sms_id", "group_key", "merged_into", "seen_at"], "no": {"actor_user_id": "otra", "actor_ids": "interna"}},
     "referral_codes": {"sale": ["user_id", "code", "created_at"], "no": {}},
     "referrals": {"sale": ["id", "promoter_user_id", "status", "at", "active_at"], "no": {"referred_user_id": "otra"}},
     "city_waitlist": {"sale": ["id", "city_id", "city_name", "user_id", "contact", "wants", "source", "created_at", "notified_at", "removed_at", "device", "ip", "notice_result", "notice_launch_id"], "no": {}},

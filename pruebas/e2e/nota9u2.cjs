@@ -212,6 +212,8 @@ const ADM = '5705550199';
     const libres = internas.filter((k) => !['business_members.removed_reason', 'follows.ended_reason', 'business_referrals.reason', 'compa_conversations.handoff_reason', 'push_tokens.revoked_reason', 'support_email_in.reason', 'media.removed_reason'].includes(k));
     ok(libres.every((k) => INTERNAS_TEXTO.includes(k)), `cada interna de texto libre tiene su nota única (${libres.length}): ${libres.filter((k) => !INTERNAS_TEXTO.includes(k)).join(', ') || 'todas'}`);
 
+    // 18 dic (0483) · Un aviso agrupado de la persona: actor_ids (los ids de OTRAS personas, «internas») no sale; la fila sí.
+    sql(`insert into notifications (user_id, tpl, title, body, group_key, actor_ids) values ('${UA}', 'com_react', 'Les gustó lo que publicaste', 'A Vecina y 2 más les gustó tu publicación', 'v:post:0', array['${UA}']::uuid[])`);
     // 22 nov · Un boleto de la persona con su texto de búsqueda de la puerta (door_name lo arma la base con el nombre del titular; copia de un boleto de la semilla).
     const TKN = sql(`insert into tickets (event_date_id, event_id, city_id, ticket_type_id, operation_id, holder_user_id, holder_name, admits, kind, price_cents, fee_cents, discount_cents)
       select event_date_id, event_id, city_id, ticket_type_id, operation_id, '${UA}', 'Invitada ${tag('PUE')}', 1, kind, price_cents, fee_cents, discount_cents from tickets order by id limit 1 returning id`).split('\n')[0];

@@ -85,7 +85,7 @@ export function Nuevo({ es, yo, ciudad, abierta, k, texto, editar, diasEnc }: {
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not do it. Check your connection." } }));
     setBusy(false);
     // 5d · «crisis» = el texto habla de hacerse daño: la publicación abre con la línea del 988.
-    if (r.ok && "id" in r) { const x = "crisis" in r && r.crisis ? "&ayuda=988" : ""; router.push(ed ? `/comunidad/p/${r.id}?editada=1${x}` : `/comunidad/p/${r.id}?nueva=1${x}`); return; }
+    if (r.ok && "id" in r) { const x = "crisis" in r && r.crisis ? "&ayuda=988" : ""; router.replace(ed ? `/comunidad/p/${r.id}?editada=1${x}` : `/comunidad/p/${r.id}?nueva=1${x}`); return; } // 18 dic · replace: «atrás» vuelve al muro, no al formulario ya enviado
     if ("entrar" in r && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent("/comunidad/nuevo")}`); return; }
     if (!r.ok) setErr(r.msg);
   };

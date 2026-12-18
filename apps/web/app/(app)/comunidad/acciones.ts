@@ -1,6 +1,7 @@
 "use server";
 /* Comunidad · acciones del vecino (muro, publicar, la publicación y su hilo). Todo pide sesión y que la llamada venga de nuestra
    página; las reglas las deciden lib/comunidad.ts y lib/comunidad-hilo.ts (filtro, sanciones, límites, negocio propio, rango, bloqueos). */
+import { revalidatePath } from "next/cache";
 import { dentroDelTope } from "@/lib/topes";
 import { dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
 import { borrar, deshacerBorrar, editar, enComunidad, muro, negociosParaRecomendar, publicar, type Entrada } from "@/lib/comunidad";
@@ -43,7 +44,12 @@ export async function comPublicar(p: Partial<Entrada>) {
   const q = await quien();
   if (q.e) return q.e;
   const loc = await ubicacion(q.u);
-  return publicar(q.u.id, loc.c.id, entrada(p));
+  const r = await publicar(q.u.id, loc.c.id, entrada(p));
+  /* 18 dic (fundador: «en el móvil el post nuevo se queda en el 4.º lugar») · En el teléfono se vuelve con «atrás» (el gesto del iPhone), y el router de
+     Next restauraba el muro de su caché, el de ANTES de publicar. Revalidar en la misma acción vacía esa caché del cliente: al volver, el muro se pide otra
+     vez al servidor y lo recién publicado sale primero (muro › mias). */
+  if (r.ok) revalidatePath("/comunidad");
+  return r;
 }
 export async function comEditar(id: string, p: Partial<Entrada>) {
   const q = await quien();

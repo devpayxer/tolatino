@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { avisar, avisarMuchos } from "./avisos";
+import { avisarCom } from "./avisos-comunidad";
 import { db, tx } from "./db";
 import { cfgSql, valor } from "./config";
 import { revisarComentario } from "./comunidad-filtro";
@@ -264,9 +265,11 @@ export async function comentar(userId: string, postId: string, e: EntradaCm, don
     throw err;
   });
   if (!r.ok || !("avisos" in r)) return r;
-  // Después de guardar (los avisos nunca rompen el comentario).
+  // Después de guardar (los avisos nunca rompen el comentario). 18 dic · Agrupados como Facebook (lib/avisos-comunidad.ts): los comentarios por
+  // publicación, las respuestas por comentario; las menciones, una por una. Llevan justo al comentario (#c<id>).
   const yo = (await autores([userId]))(userId), texto = (e.body.trim() || "").slice(0, 80) || "—";
-  for (const a of r.avisos) await avisar(a.id, a.tpl, { nombre: nombreConMarca(yo.nombre, yo.anfitrion), texto }, { href: `/comunidad/p/${r.post}#c${r.id}`, ref: ["com_comment", r.id], actor: userId });
+  for (const a of r.avisos) await avisarCom(a.id, a.tpl, userId, { nombre: nombreConMarca(yo.nombre, yo.anfitrion), texto, grupo: a.tpl === "com_comment" ? `c:${r.post}` : a.tpl === "com_reply" && e.parent ? `r:${e.parent}` : null,
+    href: `/comunidad/p/${r.post}${e.parent ? `?r=${e.parent}` : ""}#c${r.id}`, ref: ["com_comment", r.id] });
   return { ok: true, id: r.id, crisis: r.crisis };
 }
 
@@ -377,6 +380,14 @@ export async function votar(userId: string, kind: "post" | "comment", id: string
       await avisar(r.autor, "com_votes_10", { que: { es: kind === "post" ? "publicación" : "comentario", en: kind === "post" ? "post" : "comment" }, texto: (r.body || "").slice(0, 60) },
         { href: `/comunidad/p/${kind === "post" ? id : (await db().query<{ p: string }>(`select post_id::text as p from com_comments where id = $1::bigint`, [id])).rows[0]?.p ?? ""}`, ref: ["com_votos", ref] });
     }
+  }
+  // 18 dic · Me gusta (un voto a favor) a lo tuyo: un aviso agrupado por publicación o comentario («A Ana y 3 más les gustó tu publicación»), sin un push
+  // por cada uno (lib/avisos-comunidad.ts). Quitar el voto no avisa.
+  if (r.miVoto === 1 && r.autor) {
+    const cm = kind === "post" ? null : (await db().query<{ p: string; r: string | null }>(`select post_id::text as p, parent_id::text as r from com_comments where id = $1::bigint`, [id])).rows[0];
+    const yo = (await autores([userId]))(userId);
+    await avisarCom(r.autor, "com_react", userId, { nombre: nombreConMarca(yo.nombre, yo.anfitrion), grupo: `v:${kind}:${id}`, texto: (r.body || "").slice(0, 60), que: kind === "post" ? { es: "publicación", en: "post" } : { es: "comentario", en: "comment" },
+      href: kind === "post" ? `/comunidad/p/${id}` : `/comunidad/p/${cm?.p ?? ""}${cm?.r ? `?r=${cm.r}` : ""}#c${id}`, ref: [kind === "post" ? "com_post" : "com_comment", id] });
   }
   return { ok: true, score: r.score, up: r.up, miVoto: r.miVoto };
 }

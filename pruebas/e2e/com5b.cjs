@@ -246,7 +246,11 @@ const pill = (card) => card.locator('div[style*="height: 34px"], div[style*="hei
   ok(await espera(() => sql(`select status from com_comments where id = ${CJ}`) === 'visible') && sql(`select recs_n from com_thread_recs where post_id = ${Q} and business_id = 'frenos-jimenez'`) === '1', 'restaurar → vuelve al hilo y a los recomendados');
 
   // ── 11 · El hilo usa su índice; teléfono y escritorio sin scroll horizontal ──
-  const plan = execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "set enable_seqscan = off; explain select id from com_comments c where c.post_id = ${Q} and c.parent_id is null and (c.status = 'visible' or c.replies_n > 0) order by c.score desc, c.id limit 21"`).toString();
+  // 18 dic · Con pocos comentarios en la base (el sandbox local), ordenar aparte las 2–3 raíces de com_comments_hilo_new_idx le cuesta al plan lo mismo que
+  // leerlas en orden de com_comments_hilo_idx, y elegía uno u otro según las estadísticas del momento: la misma roja en negocios-15dic justo después de
+  // com5a, verde al repetir. Se pregunta lo que importa: con el orden aparte vetado (enable_sort = off, como enable_seqscan), ¿el índice del hilo da las
+  // raíces ya ordenadas? Si no pudiera, el plan seguiría con su Sort.
+  const plan = execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "set enable_seqscan = off; set enable_sort = off; explain select id from com_comments c where c.post_id = ${Q} and c.parent_id is null and (c.status = 'visible' or c.replies_n > 0) order by c.score desc, c.id limit 21"`).toString();
   ok(/Index (Only )?Scan using com_comments_hilo_idx/.test(plan) && !/Sort/.test(plan), 'las raíces del hilo salen de com_comments_hilo_idx sin ordenar aparte');
   ok(await ap.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1) && await cd.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sin scroll horizontal (teléfono y escritorio)');
   await ap.goto(B + '/comunidad/p/' + Q); await ap.getByLabel('Tu comentario').waitFor(); await ap.screenshot({ path: OUT + 'c5b-hilo-m.png' });

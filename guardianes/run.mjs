@@ -3063,6 +3063,29 @@ const guardianes = {
     if (/from com_poll_votes/.test(b) && !/from com_poll_votes v where [^`]*sinBloqueos\(/.test(b)) falla("bloqueoAlEscribir", H, 0, "el resultado de una encuesta no se avisa a quien tiene un bloqueo con su autor");
   },
 
+  /* 18 dic (0483) · avisosComunidadAgrupados: los avisos de la Comunidad agrupados y la campana en vivo nacen con su guardián (datos personales). (1) avisarCom
+     nunca avisa por algo propio, de algo oculto o borrado (visible()) ni con un bloqueo o un silencio en cualquier sentido, y los Me gusta después del primero
+     de su grupo no dan push; (2) la campana esconde y no cuenta lo unido a un grupo ni lo oculto (VISIBLE_AVISO en misAvisos y noLeidos); (3) /api/avisos/vivo
+     pide sesión, tiene tope y solo manda el número (nunca el texto ni de quién); (4) el disparador notifications_vivo avisa solo el id de la persona; (5)
+     tocar un aviso lleva a SU href guardado y solo de la propia persona. Al revés: alrevesAvisosComunidad. */
+  avisosComunidadAgrupados() {
+    const G = "avisosComunidadAgrupados", AC = "apps/web/lib/avisos-comunidad.ts", AV = "apps/web/lib/avisos.ts", RT = "apps/web/app/api/avisos/vivo/route.ts", M = "packages/db/migrations/0483_avisos_comunidad_agrupados.sql";
+    for (const f of [AC, AV, RT, M]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de los avisos de la Comunidad agrupados");
+    const ac = cuerpoFn(sinComent(AC), "avisarCom");
+    if (!/if \(!para \|\| para === actor\) return;/.test(ac)) falla(G, AC, 0, "avisarCom avisa a la persona por algo suyo");
+    if (!/if \(!\(await visible\(x\.ref\)\)\) return;/.test(ac) || !/c\.status = 'visible' and p\.status = 'visible'/.test(cuerpoFn(sinComent(AC), "visible"))) falla(G, AC, 0, "avisarCom avisa de algo oculto o borrado");
+    if (!/from user_blocks ub where ub\.removed_at is null and \(\(ub\.user_id = \$1 and ub\.target_user_id = \$2\) or \(ub\.user_id = \$2 and ub\.target_user_id = \$1\)\)/.test(ac) || !/if \(ub\) return;/.test(ac)) falla(G, AC, 0, "avisarCom avisa con un bloqueo o un silencio de por medio (los dos sentidos)");
+    if (!/let sinPush = tpl === "com_react" && !!prev;/.test(ac)) falla(G, AC, 0, "un Me gusta que no es el primero de su grupo daría un push");
+    const av = sinComent(AV);
+    for (const fn of ["misAvisos", "noLeidos"]) if (!/\$\{VISIBLE_AVISO\}/.test(cuerpoFn(av, fn))) falla(G, AV, 0, `«${fn}» muestra o cuenta avisos de algo oculto`);
+    if (!/n\.merged_into is null/.test(cuerpoFn(av, "misAvisos"))) falla(G, AV, 0, "misAvisos muestra los avisos ya unidos a su grupo");
+    if (!/where id = \$2::bigint and user_id = \$1 returning href/.test(cuerpoFn(av, "abrirAviso"))) falla(G, AV, 0, "abrirAviso marca o abre el aviso de otra persona");
+    const rt = sinComent(RT);
+    if (!/const u = await yo\(\);\n  if \(!u\) return NO\(\);/.test(rt) || !/\n  if \(!\(await dentroDelTope\("avisos_vivo", u\.id, \d+, \d+\)\)\) return new Response\("", \{ status: 429/.test(rt)) falla(G, RT, 0, "la campana en vivo sin sesión o sin tope");
+    if (!/event: n\\ndata: \$\{JSON\.stringify\(\{ n \}\)\}/.test(rt) || (rt.match(/ctl\.enqueue\(/g) ?? []).length !== 2) falla(G, RT, 0, "la campana en vivo manda algo más que el número");
+    if (!/perform pg_notify\('avisos', new\.user_id::text\);/.test(readFileSync(M, "utf8"))) falla(G, M, 0, "notifications_vivo manda algo más que el id de la persona");
+  },
+
   /* 5b. Ningún aviso de la Comunidad sale por SMS (§3): toda plantilla com_* de notif_templates va con sms = false. */
   avisoComunidadSinSms() {
     const dir = "packages/db/migrations";

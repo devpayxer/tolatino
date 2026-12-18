@@ -67,10 +67,13 @@ const restaurar = () => { try { sql(`update business_hours set ranges='[["11:00"
   await m.screenshot({ path: OUT + 'j1-campana-m.png' });
   await clic(m.getByRole('button', { name: /Notificaciones|Avisos|Notifications/ }));
   await m.waitForURL(/\/avisos$/); await m.getByText('Pedido aceptado').first().waitFor();
-  ok(!!(await vis(m.getByText('NUEVO').first())), 'bandeja: los nuevos con NUEVO');
+  ok(!!(await vis(m.getByText('NUEVA').first())) && !!(await vis(m.getByText('Nuevas', { exact: true }).first())), 'bandeja: los nuevos en «Nuevas», con NUEVA');
   await m.screenshot({ path: OUT + 'j2-bandeja-m.png', fullPage: true });
-  ok(await espera(() => sql(`select count(*) from notifications where user_id = ${MARISOL} and read_at is null`), '0') === '0', 'abrir la bandeja los marca leídos');
+  // 18 dic · Como Facebook: abrir la bandeja apaga el número (vistos); cada aviso sigue sin leer hasta tocarlo.
+  ok(await espera(() => sql(`select count(*) from notifications where user_id = ${MARISOL} and read_at is null and seen_at is null`), '0') === '0'
+    && sql(`select count(*) from notifications where user_id = ${MARISOL} and read_at is null`) === '2', 'abrir la bandeja los deja vistos (el número se apaga); siguen sin leer');
   await clic(m.getByText('Tu pedido está listo', { exact: true })); await m.waitForURL(new RegExp(`/pedido/${n1}$`)); ok(true, 'tocar el aviso lleva al pedido');
+  ok(sql(`select count(*) from notifications where user_id = ${MARISOL} and read_at is null`) === '1', 'y ese aviso queda leído (el otro, no)');
   // Admin: plantillas, editar, probar, envíos
   const a = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); watch(a, 'admin'); globalThis.__p.push(a);
   await entrar(a, '5705550199'); await a.goto(B + '/admin/notificaciones'); await a.getByText('PEDIDOS, RESERVACIONES Y SOLICITUDES').first().waitFor();
