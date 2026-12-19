@@ -37,7 +37,18 @@ export const RAICES_QUE_SE_LEEN = ["casa", "to", "pickup", "donde", "emer", "svc
 export const rutasQuita = (v) => (typeof v === "string" && v.startsWith("quita:") ? v.slice(6).split(",") : []);
 const quitaSql = (c, v) => `"${c}" = "${c}"${rutasQuita(v).map((r) => ` #- '{${r.split(".").join(",")}}'`).join("")}`;
 const quitaPend = (c, v) => rutasQuita(v).map((r) => `("${c}" #> '{${r.split(".").join(",")}}') is not null`).join(" or ");
-const DONDE = /^[a-z_]+ in \('[a-z_]+'(, '[a-z_]+')*\)$/;
+/* 19 dic · Una condición sobre columnas de la misma fila: «columna in ('a', 'b')», o dos unidas por « and ». */
+const COND = "[a-z_]+ in \\('[a-z_]+'(, '[a-z_]+')*\\)";
+const DONDE = new RegExp(`^${COND}( and ${COND})?$`);
+/* 19 dic · «por»: la regla de una tabla que no tiene columna de persona y cuelga de un padre que sí la tiene (la nota privada de una cita, la línea
+   de un pedido, un evento, la versión anterior de una publicación, un mensaje al repartidor). Forma cerrada: de 1 a 3 ramas { tabla, id, persona, si? }
+   y el generador escribe el predicado fijo «("si" and) "col" = any (array(select x."id" from "tabla" x where x."persona" = $1::uuid))», con las ramas
+   unidas por « or » (por_sql). Solo «vaciar» con su set y su pendiente, sin exportar ni mover al fusionar. En data_map la fila va con rol «equipo»
+   (ROL_POR): la versión anterior de la app solo aplica las filas de rol persona y telefono, y la deja pasar; la app la lee por por_sql
+   (apps/web/lib/datos/mapa.ts) y la purga la aplica con su paso por el padre. */
+export const ROL_POR = "equipo";
+const ramaSql = (col, b) => `(${b.si ? `${b.si} and ` : ""}"${col}" = any (array(select x."${b.id}" from "${b.tabla}" x where x."${b.persona}" = $1::uuid)))`;
+export const porSql = (r) => (r.por ? r.por.map((b) => ramaSql(r.col, b)).join(" or ") : null);
 const literal = (v) => /^(null|true|false)$/.test(v) || new RegExp(`^${TEXTO}(::jsonb)?$`).test(v);
 
 export const leer = (raiz = RAIZ) => JSON.parse(readFileSync(join(raiz, MAPA), "utf8"));
@@ -58,7 +69,7 @@ export function filas(m = leer()) {
         return null;
       }).filter(Boolean) : [];
       out.push({
-        tabla, columna: r.col, rol: r.telefono ? "telefono" : "persona", accion: r.accion,
+        tabla, columna: r.col, rol: r.por ? ROL_POR : r.telefono ? "telefono" : "persona", accion: r.accion, por_sql: porSql(r),
         set_sql: set ? Object.entries(set).map(([c, v]) => (QUITA.test(v) ? quitaSql(c, v) : `"${c}" = ${v}`)).join(", ") : null,
         pendiente_sql: pend.length ? pend.join(" or ") : null,
         porque: r.porque ? m.porques[r.porque] ?? null : null, porqueK: r.porque ?? null, exporta: r.exporta ?? null, fusion: r.fusion ?? "no",
@@ -67,7 +78,7 @@ export function filas(m = leer()) {
     }
     for (const c of t.equipo ?? []) {
       orden += 10;
-      out.push({ tabla, columna: c, rol: "equipo", accion: "guardar", set_sql: null, pendiente_sql: null, donde_sql: null, porque: m.porques.equipo, porqueK: "equipo", exporta: null, fusion: "no", fn: null, derivados: false, orden, set: null });
+      out.push({ tabla, columna: c, rol: "equipo", accion: "guardar", por_sql: null, set_sql: null, pendiente_sql: null, donde_sql: null, porque: m.porques.equipo, porqueK: "equipo", exporta: null, fusion: "no", fn: null, derivados: false, orden, set: null });
     }
   }
   return out;
@@ -101,7 +112,21 @@ export function problemas(m = leer()) {
         for (const r of R) if (!r.includes(".") && RAICES_QUE_SE_LEEN.includes(r)) P.push(`${k}: set ${c} quita «${r}» entero (la app lo lee sin «?.»: quita su clave hija)`);
         const co = /^(?:coalesce|least)\(([a-z_]+),/.exec(v ?? ""); if (co && co[1] !== c) P.push(`${k}: ${c} = ${v} (coalesce/least solo de la misma columna)`);
       }
-      if (r.donde && !DONDE.test(r.donde)) P.push(`${k}: donde «${r.donde}» (solo «columna in ('a', 'b')»)`);
+      if (r.donde && !DONDE.test(r.donde)) P.push(`${k}: donde «${r.donde}» (solo «columna in ('a', 'b')», o dos unidas por « and »)`);
+      if (r.por !== undefined) {
+        const padres = Array.isArray(r.por) ? r.por : [];
+        if (!padres.length || padres.length > 3) P.push(`${k}: «por» lleva de 1 a 3 padres`);
+        if (r.accion !== "vaciar" || !r.set || !Object.keys(r.set).length) P.push(`${k}: «por» solo vacía (accion vaciar con su set)`);
+        if (r.exporta || r.donde || r.derivados || r.telefono || t.fn || (r.fusion && r.fusion !== "no")) P.push(`${k}: «por» no exporta, no lleva donde, derivados, teléfono ni fn, y no se mueve al fusionar`);
+        if (t.equipo?.includes(r.col)) P.push(`${k}: la columna de «por» no es del equipo`);
+        for (const b of padres) {
+          const ks = Object.keys(b ?? {});
+          if (ks.some((x) => !["tabla", "id", "persona", "si"].includes(x)) || ![b?.tabla, b?.id, b?.persona].every((x) => ID.test(x ?? ""))) { P.push(`${k}: un padre de «por» es { tabla, id, persona, si? } con nombres simples`); continue; }
+          if (b.si !== undefined && !DONDE.test(b.si)) P.push(`${k}: si «${b.si}» (solo «columna in ('a', 'b')», o dos unidas por « and »)`);
+          const pr = (m.tablas?.[b.tabla]?.reglas ?? []).find((x) => x.col === b.persona);
+          if (!pr || pr.por || pr.telefono || pr.accion === "borrar") P.push(`${k}: el padre ${b.tabla}.${b.persona} tiene que estar en el mapa como columna de la persona (y su fila no se borra)`);
+        }
+      }
       if (r.exporta && !/^[a-z0-9_]{2,40}$/.test(r.exporta)) P.push(`${k}: exporta «${r.exporta}» (minúsculas y _)`);
       if (r.fusion && !["mover", "no"].includes(r.fusion)) P.push(`${k}: fusion «${r.fusion}» (mover | no)`);
       if (r.fusion === "mover" && r.accion === "guardar") P.push(`${k}: lo que se guarda por su porqué no se mueve al fusionar`);
@@ -130,14 +155,15 @@ const q = (v) => (v == null ? "null" : `'${String(v).replace(/'/g, "''")}'`);
 /* La semilla repetible (packages/db/seeds/mapa_datos.sql). */
 export function semilla(m = leer()) {
   const F = filas(m);
-  const vals = F.map((f) => `  (${[q(f.tabla), q(f.columna), q(f.rol), q(f.accion), q(f.set_sql), q(f.pendiente_sql), q(f.donde_sql), f.porque ? `${q(JSON.stringify(f.porque))}::jsonb` : "null", q(f.exporta), q(f.fusion), q(f.fn), f.derivados, f.orden].join(", ")})`);
+  const vals = F.map((f) => `  (${[q(f.tabla), q(f.columna), q(f.rol), q(f.accion), q(f.set_sql), q(f.pendiente_sql), q(f.donde_sql), f.porque ? `${q(JSON.stringify(f.porque))}::jsonb` : "null", q(f.exporta), q(f.fusion), q(f.fn), f.derivados, f.orden, q(f.por_sql)].join(", ")})`);
   return `-- 9d · El mapa de datos (data_map). GENERADO por scripts/datos/mapa.mjs desde packages/db/mapa-de-datos.json: no se edita a mano
 -- (el guardián mapaDeDatos compara este archivo con lo que sale del mapa). Configuración real, no datos de ejemplo: corre en todos los entornos.
 begin;
-insert into data_map (tabla, columna, rol, accion, set_sql, pendiente_sql, donde_sql, porque, exporta, fusion, fn, derivados, orden) values
+insert into data_map (tabla, columna, rol, accion, set_sql, pendiente_sql, donde_sql, porque, exporta, fusion, fn, derivados, orden, por_sql) values
 ${vals.join(",\n")}
 on conflict (tabla, columna) do update set rol = excluded.rol, accion = excluded.accion, set_sql = excluded.set_sql, pendiente_sql = excluded.pendiente_sql, donde_sql = excluded.donde_sql,
-  porque = excluded.porque, exporta = excluded.exporta, fusion = excluded.fusion, fn = excluded.fn, derivados = excluded.derivados, orden = excluded.orden;
+  porque = excluded.porque, exporta = excluded.exporta, fusion = excluded.fusion, fn = excluded.fn, derivados = excluded.derivados, orden = excluded.orden,
+  por_sql = excluded.por_sql;
 -- Lo que salió del mapa sale de la tabla (es configuración: el mapa es la fuente).
 delete from data_map d where not exists (select 1 from (values
 ${F.map((f) => `  (${q(f.tabla)}, ${q(f.columna)})`).join(",\n")}

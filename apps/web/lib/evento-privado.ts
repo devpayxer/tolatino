@@ -431,7 +431,8 @@ export async function pedirCambioEvp(userId: string, numero: string, f: CambioIn
         [o.id, conf ? "change" : "counter", p, fecha, m, o.m, o.tz, nota, userId]);
       if (conf) await c.query(`update operations set status_detail = 'change_req', updated_at = now() where id = $1::bigint`, [o.id]);
       else await c.query(`update operations set status_detail = 'counter', updated_at = now() where id = $1::bigint`, [o.id]);
-      await ev(c, o.id, conf ? "change_asked" : "counter", "user", userId, { es: `Pidió un cambio: ${nota}`, en: `Asked for a change: ${nota}` });
+      // El texto de lo que pidió vive en private_event_asks (arriba); el evento lleva solo su texto fijo.
+      await ev(c, o.id, conf ? "change_asked" : "counter", "user", userId, { es: "Pidió un cambio", en: "Asked for a change" });
       return { ok: true };
     });
     if (r.ok) {

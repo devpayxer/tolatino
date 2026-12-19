@@ -268,6 +268,7 @@ export async function alertarFotosAtascadas(tanda = ALERTA_TANDA): Promise<{ abi
 
 /* Un paso del mapa, por partes de purga_lote filas (ctid) hasta terminar. Devuelve cuántas filas tocó. */
 async function paso(c: PoolClient, f: FilaMapa, cuenta: string, tel: string | null, lote: number): Promise<number> {
+  if (f.por_sql) return pasoPorPadre(c, f, cuenta, lote);
   const T = ident(f.tabla), K = ident(f.columna), donde = f.donde_sql ?? "true";
   const valor = f.rol === "telefono" ? tel : cuenta;
   if (valor == null) return 0;
@@ -283,6 +284,21 @@ async function paso(c: PoolClient, f: FilaMapa, cuenta: string, tel: string | nu
       : await c.query(`update ${T} set ${f.set_sql} where ctid in (select ctid from ${T} where ${K} = $1::${tipo} and (${donde}) and (${f.pendiente_sql ?? "true"}) limit $2::int)`, [valor, lote]);
     total += r.rowCount ?? 0;
     if ((r.rowCount ?? 0) < lote || !f.pendiente_sql && f.accion !== "borrar") break;
+  }
+  return total;
+}
+
+/* 19 dic (0490) · Una regla «por padre» (la tabla no tiene columna de persona; mapa.ts › POR_SQL): vacía lo que dice su set en las filas cuyo padre es
+   de la cuenta, por partes de purga_lote filas (ctid), hasta que no quede nada pendiente. La fila se queda. */
+async function pasoPorPadre(c: PoolClient, f: FilaMapa, cuenta: string, lote: number): Promise<number> {
+  const T = ident(f.tabla);
+  if (!f.por_sql || f.accion !== "vaciar" || !f.set_sql || !f.pendiente_sql) throw new Error(`purga: ${f.tabla}.${f.columna} no es una regla «por padre»`);
+  let total = 0;
+  for (;;) {
+    // nosemgrep: tolatino-sql-con-texto-interpolado — fragmentos de data_map: solo los escribe la semilla, validados por scripts/datos/mapa.mjs y mapa() (POR_SQL); nombres por ident()
+    const r = await c.query(`update ${T} set ${f.set_sql} where ctid in (select ctid from ${T} where (${f.por_sql}) and (${f.pendiente_sql}) limit $2::int)`, [cuenta, lote]);
+    total += r.rowCount ?? 0;
+    if ((r.rowCount ?? 0) < lote) break;
   }
   return total;
 }
@@ -304,7 +320,7 @@ export async function repasarPurgadas(tanda = REPASO_TANDA): Promise<number> {
   // Las reglas que cambiaron vuelven a empezar (su huella nueva, sin avance).
   await db().query(
     `insert into purga_repaso (regla, version, desde, hecho_at)
-     select d.tabla || '.' || d.columna, md5(coalesce(d.set_sql, '') || '|' || coalesce(d.pendiente_sql, '')), null, null from data_map d
+     select d.tabla || '.' || d.columna, md5(coalesce(d.set_sql, '') || '|' || coalesce(d.pendiente_sql, '') || coalesce('|' || d.por_sql, '')), null, null from data_map d
       where d.tabla || '.' || d.columna = any($1::text[])
      on conflict (regla) do update set version = excluded.version, desde = null, hecho_at = null, updated_at = now()
       where purga_repaso.version is distinct from excluded.version`, [claves]);
@@ -458,7 +474,9 @@ async function purgarUna(c: PoolClient, M: FilaMapa[], lote: number, cuenta: str
     items.push({ tabla: f.tabla, columna: f.columna, accion: "seudonimizar", filas: n });
   }
   // Comprobación: lo que el mapa dice que se borra o se vacía y todavía está (con su teléfono de antes).
-  const pend = (await c.query<{ tabla: string; columna: string; n: string }>(`select tabla, columna, n::text from datos_purga_pendiente($1::uuid, $2::text)`, [cuenta, u.phone])).rows;
+  // 19 dic (0490) · Y lo de las reglas «por padre» (datos_purga_pendiente_hijas).
+  const pend = [...(await c.query<{ tabla: string; columna: string; n: string }>(`select tabla, columna, n::text from datos_purga_pendiente($1::uuid, $2::text)`, [cuenta, u.phone])).rows,
+    ...(await c.query<{ tabla: string; columna: string; n: string }>(`select tabla, columna, n::text from datos_purga_pendiente_hijas($1::uuid)`, [cuenta])).rows];
   const pendientes = pend.reduce((a, x) => a + Number(x.n), 0) + otras;
   const run = (await c.query<{ id: string }>(
     `insert into purge_runs (user_id, city_id, delete_at, started_at, tables_n, rows_n, pending_n, businesses_n, media_n, ok, is_test)
