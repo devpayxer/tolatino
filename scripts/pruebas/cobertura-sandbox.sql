@@ -110,21 +110,6 @@ with cc as (select ci.id as c, ci.timezone as tz, (now() at time zone ci.timezon
        union all select cc.c, '5 Comunidad', 'encuesta abierta', (select count(*) from com_posts p where p.city_id = cc.c and p.status = 'visible' and p.kind = 'encuesta'
               and p.publish_at <= now() and p.poll_ends_at > now() and p.poll_closed_at is null), 1 from cc
        union all select cc.c, '5 Comunidad', 'fijada', (select count(*) from com_posts p where p.city_id = cc.c and p.status = 'visible' and p.pinned_until > now()), 1 from cc
-       -- ── Auto por subcategoría (A4, 18 dic): negocios, servicios ligados a su plantilla, y citas y solicitudes de ejemplo de las familias de cada una ──
-       union all select cc.c, '6 Auto ' || s.id, 'negocios de la subcategoría', (select count(*) from neg b where b.ciudad = cc.c and b.category_id = 'NEG-AUTO' and s.id = any(b.subcategory_ids)), 1
-         from cc cross join subcategories s where s.category_id = 'NEG-AUTO' and s.status = 'on'
-       union all select cc.c, '6 Auto ' || s.id, 'servicios ligados (un negocio con 5 o más)', coalesce((select max(n) from (select count(*) as n from items i join neg b on b.id = i.business_id
-              where b.ciudad = cc.c and i.module = 'svc' and i.removed_at is null and i.status = 'live' and i.subcategory_id = s.id and i.template_id is not null group by i.business_id) q), 0), 5
-         from cc cross join subcategories s where s.category_id = 'NEG-AUTO' and s.status = 'on'
-       union all select cc.c, '6 Auto ' || s.id, 'citas de ejemplo de su familia (cualquier paso)', (select count(*) from operations o join neg b on b.id = o.business_id
-              where b.ciudad = cc.c and o.kind = 'appointment' and o.details->>'rubro' = 'auto' and o.details ? 'a4'
-                and exists (select 1 from items i join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id where i.id = (o.details->>'svcId')::bigint
-                              and sp.family = (select p2.family from subcategory_profiles p2 where p2.subcategory_id = s.id))), 1
-         from cc cross join subcategories s where s.category_id = 'NEG-AUTO' and s.status = 'on'
-       union all select cc.c, '6 Auto ' || s.id, 'solicitudes pre-estimado de ejemplo (negocio con esa subcategoría)', (select count(distinct r.id) from service_requests r join request_targets t on t.request_id = r.id
-              join neg b on b.id = t.business_id where b.ciudad = cc.c and r.mode = 'pre' and r.rubro = 'auto' and r.form ? 'a4' and s.id = any(b.subcategory_ids)), 0
-         from cc cross join subcategories s where s.category_id = 'NEG-AUTO' and s.status = 'on'
-       union all select cc.c, '6 Auto', 'vehículos de ejemplo (vecinos de prueba)', (select count(*) from user_vehicles v join users u on u.id = v.user_id where u.is_test and u.phone like '+1570555%' and v.removed_at is null), 1 from cc
      )
 select ciudad, pantalla, pieza, hay, meta, case when hay >= meta then 'ok' else 'FALTA' end as estado
   from filas order by ciudad, pantalla, (hay >= meta), pieza;

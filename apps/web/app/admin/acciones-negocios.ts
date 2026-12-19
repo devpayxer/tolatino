@@ -18,7 +18,6 @@ import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { nivelValido } from "@/lib/precio-nivel";
 import { quienValido } from "@/lib/quien-belleza";
-import { validarEspecialidades } from "@/lib/admin-especialidades";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -209,24 +208,6 @@ export async function editarCampo(id: string, campo: keyof typeof CAMPOS, valor:
     await auditar(c, { actor: s.id, action: "negocio.editar", targetKind: "business", targetId: b.id, city: b.city_id, before: { [campo]: antes }, after: { [campo]: despues }, reason: m });
     return null;
   }, E2("Guardado. El dueño lo ve en su panel.", "Saved. The owner sees it in their panel."));
-}
-
-/* A6 · Cambiar las especialidades (subcategorías) de un negocio: la lista ordenada (la primera es la principal y da el rótulo). La regla vive en
-   lib/especialidades.ts (de su categoría, encendidas, sin repetir, de 1 al tope). Los servicios ligados a una que se quita NO se tocan. El buscador
-   se actualiza solo (el trigger del documento de búsqueda corre en este mismo update). */
-export async function especialidadesCambiar(id: string, subs: string[], motivo: string): Promise<ResAdm> {
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  return hacer(id, "editar", motivo, async (c, s, b, m) => {
-    const x = (await c.query<{ cat: string; subs: string[] }>(`select category_id as cat, subcategory_ids as subs from businesses where id = $1`, [b.id])).rows[0]!;
-    const v = await validarEspecialidades(c, x.cat, subs);
-    if (!v.ok) return E2(v.es, v.en);
-    if (v.ids.join(",") === x.subs.join(",")) return E2("Ya tiene esas especialidades en ese orden.", "It already has those specialties in that order.");
-    const nombres = async (ids: string[]) => ids.length ? (await c.query<{ n: string }>(`select string_agg(s.name->>'es', ' · ' order by array_position($1::text[], s.id)) as n from subcategories s where s.id = any($1::text[])`, [ids])).rows[0]!.n : "";
-    const antes = await nombres(x.subs), despues = await nombres(v.ids);
-    await c.query(`update businesses set subcategory_ids = $2::text[], admin_edits = admin_edits || jsonb_build_object('subcategory_ids', jsonb_build_object('at', now(), 'by', $3::text)) where id = $1`, [b.id, v.ids, s.id]);
-    await auditar(c, { actor: s.id, action: "negocio.especialidades", targetKind: "business", targetId: b.id, city: b.city_id, before: { especialidades: antes, ids: x.subs }, after: { especialidades: despues, ids: v.ids }, reason: m });
-    return null;
-  }, E2("Guardado. La página y Buscar la usan en menos de un minuto.", "Saved. The page and Search use it in under a minute."));
 }
 
 /* Fotos: quitar (nunca la única visible) o restaurar una que quitó el equipo. */

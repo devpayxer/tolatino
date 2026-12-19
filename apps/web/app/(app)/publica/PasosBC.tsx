@@ -1,7 +1,6 @@
 "use client";
 /* Publica tu negocio v2 · paso 1 (ONB-NEG-B1 · tu negocio) y paso 2 (ONB-NEG-C1 · lo propio de tu categoría).
    Tal cual el diseño; las reglas vienen del prototipo (lib/onb/datos.ts). */
-import { TOPE_SUBS } from "@/lib/especialidades-comun";
 import * as UI from "@tolatino/ui";
 import type { ComponentType, CSSProperties } from "react";
 import { cap, F, Fl, opOf, own, phDe, TILES, X, ZERO, money, type Borrador } from "./logica";
@@ -24,7 +23,7 @@ export function PasoB1({ d, up, ui, setUi, es, desk, dup, onClaim, toast, off }:
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), q = ui.q || "", kc = d.cat ? X.cat(d.cat) : null;
   const res: { cat: string; sub: string; en: string }[] = q.trim().length >= 2 ? X.search(q).filter((r: { cat: string; sub?: string }) => r.sub && r.sub.length < 60 && !/\*\*/.test(r.sub) && !off.includes(r.cat)) : [];
   const setCat = (c: string) => { if (c !== d.cat) up({ cat: c, subs: [], own: {}, sel: {}, cust: [], op: null, days: null, tpl: null, cita: false, join: null, joinName: "", via: "list" }); setUi({ allCats: false, moreSubs: false, q: "" }); };
-  const togSub = (sub: string) => { const S = d.subs || []; if (S.includes(sub)) return up({ subs: S.filter((x) => x !== sub), sel: {} }); if (S.length >= TOPE_SUBS) return toast(E2(`Hasta ${TOPE_SUBS}. Quita una para cambiarla.`, `Up to ${TOPE_SUBS}. Remove one to change it.`)); up({ subs: S.concat([sub]), sel: {} }); };
+  const togSub = (sub: string) => { const S = d.subs || []; if (S.includes(sub)) return up({ subs: S.filter((x) => x !== sub), sel: {} }); if (S.length >= 3) return toast(E2("Hasta 3. Quita una para cambiarla.", "Up to 3. Remove one to change it.")); up({ subs: S.concat([sub]), sel: {} }); };
   const inT = TILES.some((t) => t[0] === d.cat);
   const tile = (code: string | null, l: string, ic: string, onClick: () => void, on: boolean, soft = false) => (
     <div key={l} role="button" onClick={onClick} {...tec(onClick)} style={{ height: 76, boxSizing: "border-box", minWidth: 0, borderRadius: 16, background: on ? "var(--tl-ink)" : soft ? "rgba(75,55,245,.08)" : "var(--tl-white)", color: on ? "var(--tl-white)" : soft ? "var(--tl-action)" : "var(--tl-ink)", border: `1px solid ${on ? "var(--tl-ink)" : soft ? "rgba(75,55,245,.35)" : "rgba(11,14,18,.1)"}`, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 7, cursor: "pointer" }}>
@@ -69,7 +68,7 @@ export function PasoB1({ d, up, ui, setUi, es, desk, dup, onClaim, toast, off }:
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, font: `700 10px ${MONO}`, letterSpacing: ".14em" }}>
               <span style={{ color: "rgba(11,14,18,.6)" }}>{((kc ? (es ? kc[1] : kc[2]) : "") + E2(" · ¿QUÉ HACES?", " · WHAT DO YOU DO?")).toUpperCase()}</span>
-              <span style={{ flex: "none", color: (d.subs || []).length ? "var(--tl-action)" : "rgba(11,14,18,.6)" }}>{(d.subs || []).length ? (d.subs || []).length + E2(` DE ${TOPE_SUBS}`, ` OF ${TOPE_SUBS}`) : E2(`HASTA ${TOPE_SUBS}`, `UP TO ${TOPE_SUBS}`)}</span>
+              <span style={{ flex: "none", color: (d.subs || []).length ? "var(--tl-action)" : "rgba(11,14,18,.6)" }}>{(d.subs || []).length ? (d.subs || []).length + E2(" DE 3", " OF 3") : E2("HASTA 3", "UP TO 3")}</span>
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
               {extra.concat(top).map((t: string[]) => <Chip key={t[2]} variant={(d.subs || []).includes(t[2]!) ? "selected" : "filter"} onClick={() => togSub(t[2]!)}>{es ? t[0] : t[1]}</Chip>)}

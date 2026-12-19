@@ -2,7 +2,6 @@ import "server-only";
 import { db, tx } from "./db";
 import { SERVICIO_VIVO } from "./visible-publico";
 import { enPausa } from "./modulo-pausa";
-import { MARCAS } from "./catalogo-sub-comun";
 import type { Attrs, Bi } from "./oficios";
 
 /* La ficha de un taller (Auto) o un servicio del hogar (Hogar) para el cliente (Fase 4 · 4b). Diseño: neg-auto-book.js
@@ -74,8 +73,10 @@ export function depositoDe(pol: PolPub, s: Pick<OficioPub, "k" | "a">, precio: n
 export async function misVehiculos(userId: string): Promise<Vehiculo[]> {
   return (await db().query<Vehiculo>(`select id::text, year, make, model, mileage, size, tire_size as tire, is_default as def from user_vehicles where user_id = $1 and removed_at is null order by is_default desc, created_at desc limit 10`, [userId])).rows;
 }
-/* La lista de marcas es la misma para el vehículo del cliente y para «Marcas que atiendes» del negocio (lib/catalogo-sub-comun.ts). */
-export { MARCAS };
+export const MARCAS: [string, string][] = [["acura", "Acura"], ["alfa", "Alfa Romeo"], ["audi", "Audi"], ["bmw", "BMW"], ["buick", "Buick"], ["cadillac", "Cadillac"], ["chevy", "Chevrolet"], ["chrysler", "Chrysler"], ["dodge", "Dodge"], ["fiat", "Fiat"],
+  ["ford", "Ford"], ["freightliner", "Freightliner"], ["genesis", "Genesis"], ["gmc", "GMC"], ["hino", "Hino"], ["honda", "Honda"], ["hyundai", "Hyundai"], ["infiniti", "Infiniti"], ["international", "International"], ["isuzu", "Isuzu"], ["jaguar", "Jaguar"], ["jeep", "Jeep"],
+  ["kenworth", "Kenworth"], ["kia", "Kia"], ["landrover", "Land Rover"], ["lexus", "Lexus"], ["lincoln", "Lincoln"], ["mack", "Mack"], ["mazda", "Mazda"], ["mercedes", "Mercedes-Benz"], ["mini", "Mini"], ["mitsubishi", "Mitsubishi"], ["nissan", "Nissan"],
+  ["peterbilt", "Peterbilt"], ["porsche", "Porsche"], ["ram", "Ram"], ["subaru", "Subaru"], ["tesla", "Tesla"], ["toyota", "Toyota"], ["vw", "Volkswagen"], ["volvo", "Volvo"], ["otra", "Otra marca"]];
 export type VehiculoIn = { year: number; make: string; model: string; mileage?: number | null; size: string; tire?: string | null };
 type Res = { ok: true; id: string } | { ok: false; msg: Bi };
 export async function guardarVehiculo(userId: string, p: VehiculoIn): Promise<Res> {

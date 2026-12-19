@@ -82,7 +82,7 @@ insert into subcategories (id, category_id, sort, name) values ('NEG-AUTO-36', '
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
 insert into subcategories (id, category_id, sort, name) values ('NEG-AUTO-37', 'NEG-AUTO', 37, '{"es":"Repuestos y autopartes","en":"Auto parts"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
-insert into subcategories (id, category_id, sort, name) values ('NEG-AUTO-38', 'NEG-AUTO', 38, '{"es":"Deshuesadero","en":"Salvage yard / Yonke"}'::jsonb)
+insert into subcategories (id, category_id, sort, name) values ('NEG-AUTO-38', 'NEG-AUTO', 38, '{"es":"deshuesadero","en":"Salvage yard / Yonke"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
 insert into subcategories (id, category_id, sort, name) values ('NEG-AUTO-39', 'NEG-AUTO', 39, '{"es":"Traslado de vehículos","en":"Auto transport"}'::jsonb)
 on conflict (id) do update set sort = excluded.sort, name = excluded.name;
