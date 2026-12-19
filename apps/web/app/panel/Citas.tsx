@@ -9,7 +9,7 @@ import type { CitaPanel, FilaCita, FiltroCita, citasLista } from "@/lib/citas-pa
 import { citaAyudaResponder, citaCambioResponder, citaResponder } from "./acciones-citas";
 import { proPaso, totalMandar } from "./acciones-total";
 import type { Ctx, Editor } from "./Panel";
-import type { EmFila, SolFila, SolPanel } from "@/lib/solicitudes";
+import type { EmFila, SolFila, SolPanel, SolRespondida } from "@/lib/solicitudes";
 import type { PlanPanelFila } from "@/lib/planes";
 import type { RentaFila, RentaVista } from "@/lib/rentas";
 import type { ApartadoFila, ApartadoVista } from "@/lib/apartados";
@@ -19,7 +19,7 @@ import { uuid } from "@/lib/uuid";
 import { diasTxt, horasTxt } from "@/lib/plazo-txt";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
-export type CitasData = { apartados?: ApartadoFila[]; aptDet?: ApartadoVista | null; rentas?: RentaFila[]; rentaDet?: RentaVista | null; planes?: PlanPanelFila[]; em?: EmFila[]; emDet?: EmFila | null; sol?: SolFila[]; solDet?: SolPanel | null; vivas?: FilaCita[]; lista?: Awaited<ReturnType<typeof citasLista>>; f?: FiltroCita; q?: string; det?: CitaPanel | null; ayuda?: AyudaCitaPanel | null; ayudas?: Awaited<ReturnType<typeof ayudasCitasNegocio>> };
+export type CitasData = { apartados?: ApartadoFila[]; aptDet?: ApartadoVista | null; rentas?: RentaFila[]; rentaDet?: RentaVista | null; planes?: PlanPanelFila[]; em?: EmFila[]; emDet?: EmFila | null; sol?: SolFila[]; solDet?: SolPanel | null; resp?: { filas: SolRespondida[]; sigue: string | null }; vivas?: FilaCita[]; lista?: Awaited<ReturnType<typeof citasLista>>; f?: FiltroCita; q?: string; det?: CitaPanel | null; ayuda?: AyudaCitaPanel | null; ayudas?: Awaited<ReturnType<typeof ayudasCitasNegocio>> };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Paso = "confirmar" | "otra" | "nopuedo" | "llego" | "nollego" | "terminada" | "noseguro" | "recibido" | "camino" | "llegue" | "empezar" | "listo" | "entregado" | "nadie";
 const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };

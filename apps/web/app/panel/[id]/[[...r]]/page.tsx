@@ -7,7 +7,7 @@ import type { PedPanel } from "../../Pedidos";
 import { mesaDetalle, mesasPanel, mesasPendientes, rsvAjustes, type FiltroMesa } from "@/lib/reservas";
 import { citaPanel, citasLista, citasVivas, type FiltroCita } from "@/lib/citas-panel";
 import { repararEstimados } from "@/lib/estimados";
-import { emergenciasPanel, solicitudPanel, solicitudesPanel } from "@/lib/solicitudes";
+import { emergenciasPanel, solicitudPanel, solicitudesPanel, solicitudesRespondidas } from "@/lib/solicitudes";
 import { planesNegocio } from "@/lib/planes";
 import { rentaPanel, rentasNegocio } from "@/lib/rentas";
 import { apartadoPanel, apartadosNegocio } from "@/lib/apartados";
@@ -303,7 +303,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     vivas: conCitas && ruta.sec === "hoy" ? await citasVivas(d.id) : undefined,
     // 4e: pre-estimados y presupuestos que esperan su rango (Hoy) y su detalle.
     sol: oficio && ruta.sec === "hoy" ? await solicitudesPanel(d.id) : undefined,
-    solDet: oficio && /^sol:[PQ]-/.test(ruta.det ?? "") ? await solicitudPanel(d.id, ruta.det!.slice(4)) : undefined,
+    resp: oficio && ruta.sec === "hoy" ? await solicitudesRespondidas(d.id) : undefined,
+    solDet: oficio && /^sol:[PQZ]-/.test(ruta.det ?? "") ? await solicitudPanel(d.id, ruta.det!.slice(4)) : undefined,
     // Emergencias 24/7 abiertas que puede tomar (arriba en Hoy) y el detalle de una.
     em: oficio && ruta.sec === "hoy" ? await emergenciasPanel(d.id) : undefined,
     planes: oficio && ruta.sec === "hoy" ? await planesNegocio(d.id) : undefined,
