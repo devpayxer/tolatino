@@ -13,6 +13,14 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
 const vis = async (l) => { const n = await l.count(); for (let i = 0; i < n; i++) if (await l.nth(i).isVisible()) return l.nth(i); return null; };
 const clic = async (l) => { for (let i = 0; i < 24; i++) { const x = await vis(l); if (x) return x.click(); await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l); };
 const espera = async (f, v) => { for (let i = 0; i < 80; i++) { if (f() === v) return v; await new Promise((r) => setTimeout(r, 250)); } return f(); };
+// Lo que la pantalla nunca manda se prueba repitiendo la petición de guardar que la pantalla sí hizo, con el cuerpo cambiado, como llamada directa a la
+// acción del servidor (no alterándola con route(): WebKit no deja cambiar el cuerpo de un fetch en route() y el guardado válido pasaría sin la alteración).
+const repetir = async (p, g, cambia) => {
+  const args = JSON.parse(g.body); cambia(args);
+  const r = await p.evaluate(async ([id, c]) => { const x = await fetch(location.pathname + location.search, { method: 'POST', headers: { 'Next-Action': id, 'Content-Type': 'text/plain;charset=UTF-8', Accept: 'text/x-component' }, body: c }); return await x.text(); }, [g.id, JSON.stringify(args)]);
+  const l = r.split('\n').find((x) => /^1:/.test(x));
+  try { return l ? JSON.parse(l.slice(2)) : null; } catch { return null; }
+};
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 const TIPOS = ['Remolque', 'Ponchadura', 'Sin gasolina', 'Paso de corriente', 'Abrir el carro'];
 const item = sql(`select id from items where business_id = '${G}' and module = 'svc' and svc_kind = 'grua' and removed_at is null order by id limit 1`);
@@ -75,25 +83,19 @@ const restaurar = () => {
 
   // ── El servidor rechaza una «u:» inventada ──
   const inv = await nuevo('inventada', 1440, 900); await entrar(inv, DUENO);
-  let modo = 'inventada';
-  await inv.route('**/*', async (r) => { const q = r.request(), pd = q.postData() || '';
-    if (q.method() === 'POST' && q.headers()['next-action'] && modo === 'inventada' && pd.includes('u:grua')) return r.continue({ postData: pd.replace('"u:grua"', '"u:zzzz","u:grua"') });
-    return r.continue(); });
   await inv.goto(URL(G) + item); await esperaBloque(inv);
-  await clic(inv.getByRole('button', { name: 'Remolque', exact: true })); await clic(inv.getByRole('button', { name: 'Guardar', exact: true }));
-  ok(await espera(sym, 's:bateria,u:grua') === 's:bateria,u:grua', 'una «u:» inventada se descarta en el servidor y la válida sí se guarda');
+  const rInv = await repetir(inv, guardar, (a) => { a[2].a.sym = ['s:bateria', 'u:zzzz', 'u:grua']; });
+  ok(!!rInv && rInv.ok === true && await espera(sym, 's:bateria,u:grua') === 's:bateria,u:grua', 'una «u:» inventada se descarta en el servidor y la válida sí se guarda');
 
   // ── Escritorio 1440 ──
-  await inv.goto(URL(G) + item); await esperaBloque(inv); modo = '';
+  await inv.goto(URL(G) + item); await esperaBloque(inv);
   (await vis(inv.getByText('QUÉ URGENCIAS ATIENDES'))).scrollIntoViewIfNeeded(); await pausa(400);
   await inv.screenshot({ path: OUT + 'panel-urgencias-desk.png' });
 
   // ── Un servicio que no es grúa no muestra el bloque, y la petición con una «u:» no la guarda ──
-  let tocada = false;
+  let guardaT = null;
   const t = await nuevo('taller', 1440, 900); await entrar(t, TD);
-  await t.route('**/*', async (r) => { const q = r.request(), pd = q.postData() || '';
-    if (q.method() === 'POST' && q.headers()['next-action'] && pd.includes('"a":{')) { tocada = true; return r.continue({ postData: pd.replace('"a":{', '"a":{"sym":["u:grua"],') }); }
-    return r.continue(); });
+  t.on('request', (q) => { if (q.method() === 'POST' && q.headers()['next-action'] && (q.postData() || '').includes('"a":{')) guardaT = { id: q.headers()['next-action'], body: q.postData() }; });
   await t.goto(URL(T) + tItem); await t.getByText('CÓMO LO COBRAS').first().waitFor();
   ok(!(await vis(t.getByText('QUÉ URGENCIAS ATIENDES'))), 'un servicio que no es grúa no muestra «Qué urgencias atiendes»');
   const nom = await vis(t.getByRole('textbox').first());
@@ -101,7 +103,9 @@ const restaurar = () => {
   await clic(t.getByRole('button', { name: 'Guardar', exact: true }));
   // Antes de mirar sym: el guardado sí se aplicó (el nombre cambió), para distinguir «descartó la u:» de «rechazó todo».
   ok(await espera(() => sql(`select name::text <> '${tNom0.replace(/'/g, "''")}' from items where id = ${tItem}`), 't') === 't', 'el guardado del taller sí se aplicó (el nombre cambió)');
-  ok(tocada, 'la petición de guardar del taller salió con la «u:» añadida');
+  ok(!!guardaT, 'se vio la petición de guardar del taller');
+  const rT = await repetir(t, guardaT, (a) => { a[2].a.sym = ['u:grua']; a[2].name = 'Prueba urgencias'; a[2].en = 'Prueba urgencias'; });
+  ok(!!rT && rT.ok === true && await espera(() => sql(`select name->>'es' from items where id = ${tItem}`), 'Prueba urgencias') === 'Prueba urgencias', 'la petición con la «u:» añadida sí se aplicó (el nombre cambió)');
   ok(sql(`select coalesce(svc_attrs->>'sym', '') not like '%u:%' from items where id = ${tItem}`) === 't', 'una petición con una «u:» sobre un servicio que no es grúa no la guarda');
 
   // ── El equipo en solo lectura no puede guardar ──
