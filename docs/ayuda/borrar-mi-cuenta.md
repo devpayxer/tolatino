@@ -15,9 +15,6 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
     «Cuenta borrada». Lo de tus tarjetas lo guarda Stripe, el procesador de pagos.
   - **Tus negocios**: si eres el único dueño, el negocio queda **sin dueño** («sin reclamar») y alguien puede reclamarlo; si hay otro dueño, sigue con él.
   - Tus casos de Soporte y tus conversaciones con El Compa se vacían.
-  - También se vacía lo que escribiste dentro de un pedido, una cita o una publicación: las instrucciones de tus productos, tus notas privadas de una
-    cita (aunque siga abierta), lo que escribiste antes de editar, tus mensajes al repartidor, tus pedidos de cambio y tus notas de recomendaciones.
-    Los avisos de tu teléfono se apagan. El pedido o la cita se queda, con sus montos y estados, sin lo tuyo.
 - Si vuelves con **el mismo teléfono**, es **una cuenta nueva**: no trae nada de la anterior.
 
 ## Cómo se usa
@@ -72,9 +69,6 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
   - **Your businesses**: if you are the only owner, the business is left **without an owner** ("unclaimed") and someone can claim it; if there is
     another owner, it stays with them.
   - Your Support cases and your El Compa conversations are emptied.
-  - What you wrote inside an order, an appointment or a post is also emptied: your item instructions, your private notes on an appointment (even if
-    it is still open), what you wrote before editing, your messages to the driver, your change requests and your notes on recommendations. Your phone
-    notifications are turned off. The order or appointment stays, with its amounts and statuses, without your part.
 - If you come back with **the same phone**, it is **a new account**: nothing from the old one comes back.
 
 ### How to use it

@@ -89,7 +89,7 @@ export function EstadoEvp({ x, es, pago }: { x: EvpVista; es: boolean; pago: { m
       `DESCRIPTION:${E2("Evento privado #", "Private event #")}${x.numero}${ac ? ` · ${E2("Resta ", "Left ")}${dinero(Math.max(0, ac.tot - ac.dep))}` : ""}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/calendar" })); a.download = `${x.numero}.ics`; a.click();
   };
-  const llegar = !x.negocio.alConfirmar && x.negocio.lat != null && x.negocio.lng != null ? () => abrirComoLlegar({ lat: x.negocio.lat, lng: x.negocio.lng }) : null;
+  const llegar = x.negocio.lat != null && x.negocio.lng != null ? () => abrirComoLlegar({ lat: x.negocio.lat, lng: x.negocio.lng }) : null;
   const otraVez = () => router.push(`/n/${x.negocio.id}/evento-privado?p=${x.p}`);
 
   // Pasos
@@ -224,7 +224,7 @@ export function EstadoEvp({ x, es, pago }: { x: EvpVista; es: boolean; pago: { m
       <div className="mx-auto grid max-w-[1180px] grid-cols-1 items-start gap-12 px-5 pb-10 pt-4 lg:grid-cols-[minmax(0,1fr)_372px] lg:px-[30px] lg:pb-16 lg:pt-[22px]">
         {izq}
         <div data-sticky-rail="1" className="hidden flex-col gap-3.5 lg:sticky lg:top-6 lg:flex">
-          <BusinessRow name={B} meta={(x.negocio.direccion ?? (x.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : "")).toUpperCase()} image={x.negocio.foto ?? undefined} />
+          <BusinessRow name={B} meta={(x.negocio.direccion ?? "").toUpperCase()} image={x.negocio.foto ?? undefined} />
           <div className={`flex flex-col gap-[9px] px-[18px] py-4 ${CAJA}`}><span className="font-mono text-[10px] font-extrabold tracking-[0.12em] text-ink/60">{E2("TU EVENTO", "YOUR EVENT")}</span>
             {resumen.map(([ic, t]) => <div key={ic} className="flex items-center gap-2.5 text-[13.5px] font-semibold leading-[1.4]"><Icon name={ic} size={15} color="rgba(11,14,18,.6)" /><span className="min-w-0 flex-1">{t}</span></div>)}</div>
         </div>
