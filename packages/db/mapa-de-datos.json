@@ -156,7 +156,7 @@
     "shipment_prohibited_lists": { "equipo": ["created_by"] },
     "delivery_leg_code_opens": { "equipo": ["opened_by"] },
     "shipments": { "reglas": [ { "col": "requested_by", "accion": "seudonimizar", "porque": "ley", "exporta": "envios_y_mandaos", "fusion": "no" } ] },
-    "shipment_parties": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "ley", "fusion": "no", "set": { "name": "'Cuenta borrada'", "street": "null", "apt": "null", "zip": "null", "instructions": "null", "geo": "null", "address_by": "null" } } ] },
+    "shipment_parties": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "ley", "fusion": "no", "set": { "name": "'Cuenta borrada'", "street": "null", "apt": "null", "zip": "null", "instructions": "null", "geo": "null", "address_by": "null" } }, { "col": "operation_id", "accion": "vaciar", "fusion": "no", "por": [ { "tabla": "shipments", "id": "operation_id", "persona": "requested_by", "si": "role in ('counterpart', 'origin')" } ], "set": { "name": "'Cuenta borrada'", "phone_enc": "null", "phone_hash": "null", "phone_last2": "null", "street": "null", "apt": "null", "zip": "null", "instructions": "null", "geo": "null", "address_by": "null" } } ] },
     "delivery_leg_events": { "reglas": [ { "col": "actor_id", "accion": "guardar", "porque": "auditoria", "fusion": "no" } ] },
     "delivery_offer_targets": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "auditoria", "exporta": "ofertas_recibidas", "fusion": "no" } ] },
     "delivery_leg_proofs": { "reglas": [ { "col": "actor_id", "accion": "guardar", "porque": "ley", "fusion": "no" } ] },

@@ -38,7 +38,7 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 | Pasaron los 30 días | Ya no entras: la cuenta se borra en esos minutos. |
 | Tienes un negocio y eres el único dueño | El negocio queda sin dueño y su plan Pro termina; alguien puede reclamarlo después. |
 | Tenías un archivo de tus datos sin bajar | Se va con la cuenta. |
-| Pediste un Envío o un Mandao | El viaje queda como «Cuenta borrada» (lo que costó, las horas y las fotos de entrega, para recibos y reclamos), sin tu dirección ni los puntos del viaje. La dirección de la otra persona no es tuya y no se toca. |
+| Pediste un Envío o un Mandao | El viaje queda como «Cuenta borrada» (lo que costó, las horas y las fotos de entrega, para recibos y reclamos), sin tu dirección ni los puntos del viaje. Los datos de la otra persona de un envío ya terminado (nombre, teléfono y dirección, que escribiste tú) también se vacían; en uno que sigue en curso se guardan hasta que termine. |
 | Tienes un Mandao en camino (buscando repartidor o ya con uno) | Sigue hasta entregarse y se cobra como siempre. Tu dirección se guarda mientras ese viaje la necesite; cuando termina o se cancela, se vacía sola. |
 | Tienes un Mandao programado para después | Mientras tu cuenta se está borrando no sale ni se cobra: cuando llega su hora (o al cumplirse los 30 días) se cancela sin cargo y se suelta lo que estaba retenido en tu tarjeta. Si cancelas el borrado antes de su hora, sale como lo pediste. |
 | Quieres programar un Mandao, o repetir uno cada semana, con el borrado pedido | No se puede: «Tu cuenta se está borrando. Cancela el borrado en Mi cuenta para programar un Mandao.» Uno para «ahora» sí. |
@@ -95,7 +95,7 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 | 30 days passed | You can no longer sign in: the account is deleted within minutes. |
 | You have a business and are the only owner | The business is left without an owner and its Pro plan ends; someone can claim it later. |
 | You had a data file not yet downloaded | It goes with the account. |
-| You requested a Delivery or a Mandao | The trip stays as "Cuenta borrada" (Deleted account) (what it cost, the times and the delivery photos, for receipts and claims), without your address or the trip's points. The other person's address is not yours and is not touched. |
+| You requested a Delivery or a Mandao | The trip stays as "Cuenta borrada" (Deleted account) (what it cost, the times and the delivery photos, for receipts and claims), without your address or the trip's points. The other person's details on a delivery that already ended (name, phone and address, which you typed) are erased too; on one still in progress they are kept until it ends. |
 | You have a Mandao on its way (looking for a driver or already with one) | It continues until delivered and is charged as usual. Your address is kept while that trip needs it; when it ends or is cancelled, it is erased on its own. |
 | You have a Mandao scheduled for later | While your account is being deleted it is not dispatched or charged: when its time comes (or when the 30 days are up) it is cancelled at no charge and the hold on your card is released. If you cancel the deletion before its time, it goes out as you ordered it. |
 | You want to schedule a Mandao, or repeat one every week, with the deletion requested | You can't: "Your account is being deleted. Cancel the deletion in My account to schedule a Mandao." One for "now" works. |
