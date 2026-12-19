@@ -65,7 +65,7 @@ const DIAS_FILA = (d) => `d.local_date = '${d}'`;
   sql('analyze event_dates');
   const b = await chromium.launch(); const abiertas = [], err = [], svgs = [];
   const nueva = async (w, h, o = {}) => {
-    const c = await b.newContext(w < 600 ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA_TEL } : { viewport: { width: w, height: h }, userAgent: UA_PC });
+    const c = await b.newContext(w < 600 ? { viewport: ENT.anchoPropio(w, h), deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA_TEL } : { viewport: { width: w, height: h }, userAgent: UA_PC });
     abiertas.push(c); await medios(c); if (o.en) await c.addCookies([{ name: 'tl_lang', value: 'en', url: B }]);
     const p = await c.newPage();
     p.on('pageerror', (e) => err.push(`${p.url().replace(B, '')}: ${e.message}`));
@@ -117,7 +117,7 @@ const DIAS_FILA = (d) => `d.local_date = '${d}'`;
     ok(malos.length === 0, 'ningún .svg suelto: ni archivos pedidos ni <use> a un sprite' + (malos.length ? ' · ' + malos.slice(0, 5).join(' ') : ''));
     await fila.nth(0).click();
     ok(await espera(async () => pd.url().includes('i=bachata') && (await fila.nth(0).getAttribute('aria-current')) === 'true'), 'Bachata: marcado');
-    ok((await fila.nth(0).evaluate((x) => getComputedStyle(x).backgroundColor)) !== 'rgba(0, 0, 0, 0)', '… con fondo lila');
+    ok(await espera(async () => (await fila.nth(0).evaluate((x) => getComputedStyle(x).backgroundColor)) !== 'rgba(0, 0, 0, 0)'), '… con fondo lila'); // el color entra con una transición: se espera a que llegue
     ok(await espera(async () => (await resultados(pd)) === cuenta(`e.genres && array['bachata']`)), 'Bachata filtra: el número es el de la base');
     await fila.nth(1).click();
     ok(await espera(async () => pd.url().includes('i=bachata%2Csalsa') && (await resultados(pd)) === cuenta(`e.genres && array['bachata','salsa']`)), 'selección múltiple: Bachata + Salsa');
@@ -194,7 +194,9 @@ const DIAS_FILA = (d) => `d.local_date = '${d}'`;
     await alDia(pd, '?p=3');
     await filaDe(pd, 'Gratis').click();
     ok(await espera(async () => pd.url().includes('precio=gratis') && !pd.url().includes('p=')), 'cambiar un filtro vuelve a la página 1');
-    await alDia(pd, '?precio=boleto&edad=18&lugar=rep');
+    // Una combinación que ningún evento cumple (los de otra siembra incluidos: series semanales con boleto y 18+ de un género que no es el de ellos).
+    const VACIA = '?precio=boleto&edad=18&lugar=rep&i=banda';
+    await alDia(pd, VACIA);
     ok(await pd.getByText('No hay eventos con esos filtros').count() === 1 && await pd.getByRole('link', { name: 'Borrar filtros' }).count() === 1, 'sin nada: «No hay eventos con esos filtros» y Borrar filtros');
     await alDia(pd);
     await pd.screenshot({ path: OUT + 'escritorio-1440.png', fullPage: true });
@@ -224,7 +226,7 @@ const DIAS_FILA = (d) => `d.local_date = '${d}'`;
     ok(await espera(async () => sql(`select coalesce((select entries from sponsorship_stats where kind = 'evento' and ref_id = ${sid}), 0)`) === '1'), 'tocar un Patrocinado abre la ficha y cuenta «entraron» 1');
     sql(`update event_sponsorships set status = 'terminado', end_kind = 'vencio', ended_at = now(), auto_renew = false where id in (${SPS.join(',')})`);
 
-    console.log('7 · El teléfono (iPhone 15)');
+    console.log('7 · El teléfono (iPhone 15)'); // a 393 de ancho (anchoPropio): en una tableta el carrusel de 8 días cabe entero y no se desliza
     const pm = await nueva(393, 852);
     await alDia(pm);
     ok(await espera(async () => (await pm.locator('[data-vista="movil"]').count()) === 1), 'la vista del teléfono (una sola copia)');
@@ -277,7 +279,7 @@ const DIAS_FILA = (d) => `d.local_date = '${d}'`;
     await alDia(pe, '?precio=gratis&cuando=hoy');
     ok((await texto(pe)).includes('Clear all') && (await pe.locator('[data-tl="ChipsMarcados"]').innerText()).includes('Free'), 'chips y «Clear all» en inglés');
     await pe.screenshot({ path: OUT + 'escritorio-en-1440.png', fullPage: true });
-    await alDia(pe, '?precio=boleto&edad=18&lugar=rep');
+    await alDia(pe, VACIA);
     ok(await pe.getByText('No events with those filters').count() === 1 && await pe.getByRole('link', { name: 'Clear filters' }).count() === 1, 'vacío en inglés');
     ok(err.length === 0, `sin errores de la página (${err.slice(0, 2).join(' | ')})`);
     console.log(`\n${n} comprobaciones`);
