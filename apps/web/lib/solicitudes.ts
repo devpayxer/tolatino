@@ -7,7 +7,8 @@ import { horasTxt } from "./plazo-txt";
 import { soloLectura } from "./vista-equipo";
 import { askServicio, pidePlacaVin, respuestasDe, type Pide, type Respuesta } from "./catalogo-sub";
 import { PRE_K, puedePre } from "./oficios-texto";
-import { lugarDe, type EntradaLugar, type Lugar } from "./lugar-auto";
+import { entradaLugar, lugarCita, lugarDe, lugarMio, type EntradaLugar, type Lugar, type LugarVista } from "./lugar-auto";
+import { ZONA_PUNTO } from "./punto";
 
 /* Solicitudes de servicio (Fase 4 · bloque 4e). Un solo motor para tres cosas del diseño:
    - pre: pre-estimado con fotos (neg-auto-pre.js / neg-hogar-pre.js): un negocio responde con un RANGO (rng), «hay que
@@ -214,8 +215,9 @@ export async function responderSolicitud(negocio: string, numero: string, actorI
 export async function solicitudCliente(userId: string, numero: string, que: "cancelar" | "reenviar"): Promise<Res> {
   if (!NUM.test(numero)) return no("Esa solicitud no existe.", "That request does not exist.");
   await vencerSolicitudes({ userId });
-  const r = await tx(async (c): Promise<Res & { biz?: string[]; mode?: string; svc?: { es: string; en: string }; cl?: string }> => {
-    const s = (await c.query<{ id: string; st: string; mode: string; svc: string; svc_en: string; cl: string | null }>(`select r.id::text, r.status as st, r.mode, coalesce(r.form#>>'{svc,es}', '') as svc, coalesce(nullif(r.form#>>'{svc,en}', ''), r.form#>>'{svc,es}', '') as svc_en, nullif(u.first_name, '') as cl
+  const r = await tx(async (c): Promise<Res & { biz?: string[]; mode?: string; svc?: { es: string; en: string }; cl?: string; mi?: Record<string, string> }> => {
+    const s = (await c.query<{ id: string; st: string; mode: string; svc: string; svc_en: string; cl: string | null; rubro: string; ek: string; lat: number | null; lng: number | null; ciudad: string }>(`select r.id::text, r.status as st, r.mode, coalesce(r.form#>>'{svc,es}', '') as svc, coalesce(nullif(r.form#>>'{svc,en}', ''), r.form#>>'{svc,es}', '') as svc_en, nullif(u.first_name, '') as cl,
+      r.rubro, coalesce(r.form->>'ek', '') as ek, st_y(r.address_geom::geometry) as lat, st_x(r.address_geom::geometry) as lng, r.city_id as ciudad
       from service_requests r join users u on u.id = r.user_id where r.user_id = $1 and r.number = $2 for update of r`, [userId, numero])).rows[0];
     if (!s) return no("Esa solicitud no existe.", "That request does not exist.");
     if (que === "cancelar") {
@@ -225,11 +227,33 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
       return { ok: true };
     }
     if (!(s.st === "expired" || (s.mode === "em" && s.st === "nobody"))) return no("Solo se manda otra vez lo que venció.", "Only an expired request can be sent again.");
+    // Urgencia de Auto: cuenta para el tope del día y los candidatos se calculan otra vez (quien ya no cumple no recibe el aviso; entra quien ahora sí).
+    if (s.mode === "em" && s.rubro === "auto") {
+      await c.query(`select pg_advisory_xact_lock(hashtext('em:' || $1::text))`, [userId]);
+      if ((await c.query(`select 1 from service_requests where user_id = $1 and mode = 'em' and status = 'sent' and respond_by > now()`, [userId])).rowCount) return no("Ya tienes una urgencia buscando quién vaya.", "You already have an emergency looking for help.");
+      const tope = await valor("sol_em_dia");
+      if ((await urgenciasHoy(c, userId)) >= tope) return topeDia(tope);
+      const L = s.lat != null && s.lng != null ? await candEm(c, userId, s.ek, { lat: Number(s.lat), lng: Number(s.lng), ciudad: s.ciudad }) : [];
+      if (!L.length) return NADIE_AUTO;
+      await c.query(`update service_requests set status = 'sent', respond_by = now() + make_interval(mins => ${cfgSql("sol_em_min")}), updated_at = now(),
+                       form = jsonb_set(form, '{re}', (case when jsonb_typeof(form->'re') = 'array' then form->'re' else '[]'::jsonb end) || to_jsonb(now())) where id = $1::bigint`, [s.id]);
+      let k = (await c.query<{ n: number }>(`select count(*)::int as n from request_targets where request_id = $1::bigint`, [s.id])).rows[0]!.n;
+      const B: string[] = [];
+      for (const x of L) {
+        const u = await c.query(`update request_targets set status = 'sent', notified_at = now(), item_id = $3::bigint where request_id = $1::bigint and business_id = $2 and status = 'expired'`, [s.id, x.id, x.item]);
+        if (!u.rowCount) {
+          const n = await c.query(`insert into request_targets (request_id, business_id, item_id, sort) select $1::bigint, $2, $3::bigint, $4 where not exists (select 1 from request_targets where request_id = $1::bigint and business_id = $2)`, [s.id, x.id, x.item, k++]);
+          if (!n.rowCount) continue;
+        }
+        B.push(x.id);
+      }
+      return { ok: true, biz: B, mode: s.mode, svc: { es: s.svc, en: s.svc_en }, cl: s.cl ?? undefined, mi: Object.fromEntries(L.map((x) => [x.id, x.millas != null ? String(x.millas) : "—"])) };
+    }
     await c.query(`update service_requests set status = 'sent', respond_by = now() + case when mode = 'pq' then make_interval(hours => ${cfgSql("sol_pq_h")}) when mode = 'em' then make_interval(mins => ${cfgSql("sol_em_min")}) else make_interval(hours => ${cfgSql("sol_pre_h")}) end, updated_at = now() where id = $1::bigint`, [s.id]);
     const B = (await c.query<{ b: string }>(`update request_targets set status = 'sent', notified_at = now() where request_id = $1::bigint and status = 'expired' returning business_id as b`, [s.id])).rows.map((x) => x.b);
     return { ok: true, biz: B, mode: s.mode, svc: { es: s.svc, en: s.svc_en }, cl: s.cl ?? undefined };
   });
-  if (r.ok && "biz" in r && r.biz?.length) for (const b of r.biz) await (await import("./avisos")).avisarNegocio(b, r.mode === "pq" ? "biz_pq" : r.mode === "em" ? "biz_em" : "biz_preest", { cliente: r.cl ?? { es: "Un cliente", en: "A customer" }, svc: r.svc ?? { es: "", en: "" }, que: r.svc ?? { es: "", en: "" }, mi: "—", ...(r.mode === "pq" ? await plazoPq() : {}) }, { href: `/panel/${b}/hoy?det=sol:${numero}`, ref: ["request", numero] });
+  if (r.ok && "biz" in r && r.biz?.length) for (const b of r.biz) await (await import("./avisos")).avisarNegocio(b, r.mode === "pq" ? "biz_pq" : r.mode === "em" ? "biz_em" : "biz_preest", { cliente: r.cl ?? { es: "Un cliente", en: "A customer" }, svc: r.svc ?? { es: "", en: "" }, que: r.svc ?? { es: "", en: "" }, mi: ("mi" in r && r.mi?.[b]) || "—", ...(r.mode === "pq" ? await plazoPq() : {}) }, { href: `/panel/${b}/hoy?det=sol:${numero}`, ref: ["request", numero] });
   return r.ok ? { ok: true } : r;
 }
 
@@ -242,8 +266,12 @@ export type SolicitudVista = {
   plazo: number;
   form: { nota: string; luces: string[]; code: string | null; cuando: string; area: string | null; marca: string | null; edad: string | null; veh: { t: string; mi: number | null } | null; casa: { dir: string } | null; areas?: string[]; medidas?: string | null; acceso?: string | null; ek?: string | null;
     /* B3 · respuestas a las preguntas del servicio y «va por seguro» (null = no se preguntó); placa y VIN: la copia guardada al pedirla (solo si el perfil los pide); la persona siempre ve los suyos, el negocio solo mientras su destino sigue vivo. */
-    resp?: Respuesta[]; seguro?: boolean | null; placa?: string | null; vin?: string | null };
+    resp?: Respuesta[]; seguro?: boolean | null; placa?: string | null; vin?: string | null;
+    /* Urgencia de Auto: el destino del remolque (texto corto, sin teléfonos). */
+    dest?: string | null };
   linea911: Bi;
+  /* Auto: dónde está el carro (la persona dueña lo ve completo; lugarMio). */
+  lugar?: Lugar | null;
   fotos: string[]; destinos: Destino[]; otros: { id: string; nombre: string; foto: string | null; meta: string }[]; cita: string | null;
 };
 export async function solicitudVista(userId: string, numero: string): Promise<SolicitudVista | null> {
@@ -280,8 +308,9 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
   return { numero, mode: s.mode, rubro: s.rubro, st: s.st, enviada: s.enviada, plazo: s.mode === "em" ? P.sol_em_min : s.mode === "pq" ? P.sol_pq_h : P.sol_pre_h, vence: fechaBi(s.vence, s.tz, true), valida: fechaBi(s.valida, s.tz, false), svc: (f.svc as unknown as Bi) ?? { es: "", en: "" }, k: String(f.k ?? ""),
     form: { nota: String(f.nota ?? ""), luces: (f.luces as unknown as string[]) ?? [], code: (f.code as unknown as string) ?? null, cuando: String(f.cuando ?? "sem"), area: (f.area as unknown as string) ?? null, marca: (f.marca as unknown as string) ?? null, edad: (f.edad as unknown as string) ?? null,
       veh: (f.veh as unknown as { t: string; mi: number | null }) ?? null, casa: (f.casa as unknown as { dir: string }) ?? null, areas: (f.areas as unknown as string[]) ?? [], medidas: (f.medidas as unknown as string) ?? null, acceso: (f.acceso as unknown as string) ?? null, ek: (f.ek as unknown as string) ?? null,
-      resp: s.resp ?? [], seguro: typeof f.seguro === "boolean" ? f.seguro : null, placa: s.placa, vin: s.vin },
-    linea911: LINE911,
+      resp: s.resp ?? [], seguro: typeof f.seguro === "boolean" ? f.seguro : null, placa: s.placa, vin: s.vin, dest: (f.dest as unknown as string) ?? null },
+    linea911: s.rubro === "auto" && s.mode === "em" ? LINE911_AUTO : LINE911,
+    lugar: s.rubro === "auto" ? await lugarMio(db(), userId, { solicitudId: s.id }) : null,
     fotos, destinos: D.map(({ bid: _b, k: _k, svc: _s, ...d }) => d), otros, cita: s.cita };
 }
 
@@ -426,10 +455,13 @@ export async function pedirPq(userId: string, f: PqIn): Promise<Res<{ numero: st
   return r;
 }
 
-/* ── Emergencia 24/7 (Hogar). Diseño neg-hogar-mas.js: a TODOS los Pro con 24 h que hacen ese trabajo y llegan a tu casa;
-   el primero que acepta la toma (update … where accepted_business_id is null: gana uno, sin carreras) y se vuelve una visita
-   «va en camino»; nadie en 15 min → «nadie disponible». La línea del 911 nunca se suaviza. ── */
+/* ── Emergencia 24/7: un solo motor para Hogar y Auto. Diseño neg-hogar-mas.js (Hogar) y, para Auto, como Urgently y Honk (la grúa o el auxilio
+   que llega a donde está el carro; el candidato ve la zona y las millas, el punto exacto solo el que acepta) y el despacho de Uber (los más cerca
+   primero, el primero que acepta la toma). A TODOS los Pro con 24/7 que hacen ese trabajo y llegan al lugar; el primero que acepta la toma
+   (update … where accepted_business_id is null: gana uno, sin carreras) y se vuelve una visita «va en camino»; nadie a tiempo → «nadie disponible».
+   No se retiene tarjeta: se paga al negocio al terminar, al precio de su servicio. La línea del 911 nunca se suaviza. ── */
 export const LINE911: Bi = { es: "Si huele a gas, hay chispas o humo, sal de la casa y llama al 911.", en: "If you smell gas, see sparks or smoke, leave the house and call 911." };
+export const LINE911_AUTO: Bi = { es: "Si hay heridos o el carro estorba en la vía, llama primero al 911.", en: "If anyone is hurt or the car is blocking traffic, call 911 first." };
 export const EMER: Record<string, [string, string, string[]]> = {
   "e:fuga": ["Fuga que no para", "Leak that won’t stop", ["NEG-HOGAR-02", "NEG-HOGAR-03", "NEG-HOGAR-04"]],
   "e:calef": ["Sin calefacción", "No heat", ["NEG-HOGAR-06", "NEG-HOGAR-07"]],
@@ -438,10 +470,51 @@ export const EMER: Record<string, [string, string, string[]]> = {
   "e:cerrado": ["Te quedaste afuera", "Locked out", ["NEG-HOGAR-52"]],
   "e:tormenta": ["Daño por tormenta", "Storm damage", ["NEG-HOGAR-01", "NEG-HOGAR-23", "NEG-HOGAR-36"]],
 };
+/* Urgencias de Auto: la clave (el negocio las marca en su servicio de grúa con svc_attrs.sym), el rótulo y las subcategorías que las atienden. */
+export const EMER_AUTO: Record<string, [string, string, string[]]> = {
+  "u:grua": ["Remolque", "Tow", ["NEG-AUTO-34", "NEG-AUTO-39"]],
+  "u:ponch": ["Ponchadura", "Flat tire", ["NEG-AUTO-35"]],
+  "u:gas": ["Sin gasolina", "Out of gas", ["NEG-AUTO-35"]],
+  "u:corr": ["Paso de corriente", "Jump start", ["NEG-AUTO-15", "NEG-AUTO-35"]],
+  "u:llave": ["Abrir el carro", "Car lockout", ["NEG-AUTO-33"]],
+};
+/* El registro del motor por rubro: el rubro sale del prefijo de la clave del tipo («e:» Hogar, «u:» Auto). */
+export type RubroEm = "hogar" | "auto";
+export const MOTOR_EM: Record<RubroEm, { cat: string; k: string; tipos: Record<string, [string, string, string[]]>; linea: Bi; lugar: "casa" | "punto" }> = {
+  hogar: { cat: "NEG-HOGAR", k: "emer", tipos: EMER, linea: LINE911, lugar: "casa" },
+  auto: { cat: "NEG-AUTO", k: "grua", tipos: EMER_AUTO, linea: LINE911_AUTO, lugar: "punto" },
+};
+export const rubroEm = (ek: unknown): RubroEm | null => {
+  const k = String(ek ?? "");
+  return k.startsWith("e:") && EMER[k] ? "hogar" : k.startsWith("u:") && EMER_AUTO[k] ? "auto" : null;
+};
+const tipoEm = (ek: string) => { const r = rubroEm(ek); return r ? MOTOR_EM[r].tipos[ek]! : null; };
+const NADIE_AUTO = no("Nadie 24/7 llega a donde estás. Llama directo.", "No 24/7 business reaches where you are. Call one directly.");
+
 export type CandEm = { id: string; nombre: string; foto: string | null; telefono: string | null; item: string; salida: number; recargo: number; eta: number; millas: number | null };
-async function candEm(c: Q, userId: string, ek: string): Promise<CandEm[]> {
-  const e = EMER[ek];
-  if (!e) return [];
+type PuntoEm = { lat: number; lng: number; ciudad: string | null };
+async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null): Promise<CandEm[]> {
+  const r = rubroEm(ek);
+  if (!r) return [];
+  if (r === "auto") {
+    // Auto: activos, Pro, con 24/7, con ubicación, de la misma ciudad que el punto, cuya zona lo cubre y con un servicio de grúa vivo que atiende
+    // ese tipo (sus claves «u:»; sin ninguna, los de sus subcategorías). Los más cerca primero, luego el tiempo estimado; como mucho sol_em_max_neg.
+    if (!punto?.ciudad) return [];
+    return (await c.query<CandEm>(
+      `with p as (select st_setsrid(st_point($1::float8, $2::float8), 4326)::geography as g)
+       select b.id, b.name as nombre, b.logo_url as foto, b.phone as telefono, i.id::text as item, i.price_cents as salida, coalesce((i.svc_attrs->>'sur')::int, 0) as recargo,
+              coalesce(t.emergency_eta_min, 60) as eta, round((ST_Distance(p.g, b.geo) / 1609.344)::numeric, 1)::float as millas
+         from p, businesses b join trade_settings t on t.business_id = b.id left join business_stats_cache st on st.business_id = b.id
+         join lateral (select i.id, i.price_cents, i.svc_attrs from items i
+                        where i.business_id = b.id and i.module = 'svc' and i.svc_kind = 'grua' and i.removed_at is null and i.sell and i.status = 'live'
+                          and case when exists (select 1 from jsonb_array_elements_text(case when jsonb_typeof(i.svc_attrs->'sym') = 'array' then i.svc_attrs->'sym' else '[]'::jsonb end) s where s like 'u:%')
+                                   then i.svc_attrs->'sym' ? $3 else b.subcategory_ids && $4::text[] end
+                        order by (coalesce(i.svc_attrs->'sym', '[]'::jsonb) ? $3) desc, i.price_cents limit 1) i on true
+        where b.category_id = 'NEG-AUTO' and b.status = 'active' and t.h24 and coalesce(st.plan, 'free') = 'pro' and b.geo is not null and b.city_id = $5
+          and ST_DWithin(p.g, b.geo, coalesce(b.service_radius_mi, 20) * 1609.344)
+        order by millas, eta, b.id limit ${cfgSql("sol_em_max_neg")}`, [punto.lng, punto.lat, ek, EMER_AUTO[ek]![2], punto.ciudad])).rows;
+  }
+  const e = EMER[ek]!;
   return (await c.query<CandEm>(
     `with casa as (select a.geo, a.city_id from user_homes h join user_addresses a on a.id = h.address_id where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1)
      select b.id, b.name as nombre, b.logo_url as foto, b.phone as telefono, i.id::text as item, i.price_cents as salida, coalesce((i.svc_attrs->>'sur')::int, 0) as recargo, coalesce(t.emergency_eta_min, 60) as eta,
@@ -453,22 +526,67 @@ async function candEm(c: Q, userId: string, ek: string): Promise<CandEm[]> {
         and exists (select 1 from casa a where a.geo is null or b.geo is null or ST_DWithin(a.geo, b.geo, coalesce(b.service_radius_mi, 20) * 1609.344))
       order by eta, salida limit 20`, [userId, ek, e[2]])).rows;
 }
-export async function candidatosEm(userId: string | null, ek: string): Promise<CandEm[]> { return userId && EMER[ek] ? candEm(db(), userId, ek) : []; }
+/* Para la pantalla: los candidatos de un tipo. En Auto hace falta el punto (sin él, ninguno: la pantalla lo pide primero). */
+export async function candidatosEm(userId: string | null, ek: string, punto?: PuntoEm | null): Promise<CandEm[]> { return userId && rubroEm(ek) ? candEm(db(), userId, ek, punto) : []; }
 
-export type EmIn = { ek: string; nota?: string; acceso?: string; cuando: string; fotos?: string[]; clave: string };
+/* Cuántas urgencias de Auto pidió la persona en el último día, contando cada «mandar otra vez» (form.re guarda cuándo se reenvió). */
+async function urgenciasHoy(c: Q, userId: string): Promise<number> {
+  return (await c.query<{ n: number }>(
+    `select coalesce(sum((r.created_at > now() - interval '1 day')::int
+              + (select count(*) from jsonb_array_elements_text(case when jsonb_typeof(r.form->'re') = 'array' then r.form->'re' else '[]'::jsonb end) x where x::timestamptz > now() - interval '1 day')), 0)::int as n
+       from service_requests r where r.user_id = $1 and r.mode = 'em' and r.rubro = 'auto' and r.updated_at > now() - interval '1 day'`, [userId])).rows[0]!.n;
+}
+const topeDia = (n: number) => no(`Llegaste a ${n} urgencias de auto hoy. Si es grave, llama al 911 o a un negocio directo.`, `You reached ${n} roadside requests today. If it is serious, call 911 or a business directly.`);
+
+export type EmIn = { ek: string; nota?: string; acceso?: string; cuando: string; fotos?: string[]; clave: string;
+  /* Auto: dónde está el carro (mapa o dirección, con referencia corta), el vehículo (uno suyo; si no llega, el de siempre) y el destino del remolque. */
+  lugar?: EntradaLugar | null; veh?: string | null; dest?: string | null };
 export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: string }>> {
-  if (!UUID.test(String(f?.clave)) || !EMER[String(f?.ek)]) return no("Elige qué pasa.", "Pick what is going on.");
-  const nota = String(f.nota ?? "").trim().replace(/\s+/g, " ").slice(0, 300), acceso = String(f.acceso ?? "").trim().slice(0, 80);
-  if (TEL.test(nota) || TEL.test(acceso)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
+  const rubro = rubroEm(f?.ek);
+  if (!UUID.test(String(f?.clave)) || !rubro) return no("Elige qué pasa.", "Pick what is going on.");
+  const tipo = MOTOR_EM[rubro].tipos[f.ek]!;
+  const nota = String(f.nota ?? "").trim().replace(/\s+/g, " ").slice(0, 300), acceso = rubro === "hogar" ? String(f.acceso ?? "").trim().slice(0, 80) : "";
+  const dest = rubro === "auto" ? String(f.dest ?? "").trim().replace(/\s+/g, " ").slice(0, 120) : "";
+  if (TEL.test(nota) || TEL.test(acceso) || TEL.test(dest)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
   const fotos = Array.isArray(f.fotos) ? [...new Set(f.fotos.map(String).filter((x) => UUID.test(x)))] : [];
   if (fotos.length > 3) return no("Hasta 3 fotos.", "Up to 3 photos.");
+  const entrada = rubro === "auto" ? entradaLugar(f.lugar) : null;
+  if (rubro === "auto" && !entrada) return no("Dinos dónde está tu carro.", "Tell us where your car is.");
   let numero = "", L: CandEm[] = [];
   const r = await tx(async (c): Promise<Res<{ numero: string }>> => {
+    // Un candado por persona: dos toques seguidos no crean dos urgencias (se libera al terminar la transacción).
+    await c.query(`select pg_advisory_xact_lock(hashtext('em:' || $1::text))`, [userId]);
     const ya = (await c.query<{ number: string }>(`select number from service_requests where user_id = $1 and form->>'clave' = $2`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
     // Una emergencia abierta a la vez: si ya hay una buscando, se abre esa.
     const abierta = (await c.query<{ number: string }>(`select number from service_requests where user_id = $1 and mode = 'em' and status = 'sent' and respond_by > now()`, [userId])).rows[0];
     if (abierta) return { ok: true, numero: abierta.number };
+    if (rubro === "auto") {
+      const tope = await valor("sol_em_dia");
+      if ((await urgenciasHoy(c, userId)) >= tope) return topeDia(tope);
+      const l = await lugarDe(c, userId, entrada!);
+      if (!l.ok) return l;
+      const v = (await c.query<{ id: string; t: string; mi: number | null }>(
+        `select id::text, year || ' ' || make || ' ' || model as t, mileage as mi from user_vehicles where user_id = $1 and removed_at is null and ($2::uuid is null or id = $2::uuid)
+          order by is_default desc, created_at desc limit 1`, [userId, f.veh && UUID.test(String(f.veh)) ? f.veh : null])).rows[0] ?? null;
+      if (f.veh && !v) return no("Ese vehículo no está en tu cuenta.", "That vehicle is not in your account.");
+      L = await candEm(c, userId, f.ek, l.lugar);
+      if (!L.length) return NADIE_AUTO;
+      numero = `E-${(await c.query<{ n: string }>(`select nextval('service_request_seq')::text as n`)).rows[0]!.n}`;
+      // El lugar va en las columnas de la solicitud (el borrado de cuenta las anula), nunca dentro de form.
+      const form = { clave: f.clave, svc: { es: tipo[0], en: tipo[1] }, k: "grua", ek: f.ek, nota, dest: dest || null, cuando: "now", veh: v ? { t: v.t, mi: v.mi } : null };
+      const id = (await c.query<{ id: string }>(
+        `insert into service_requests (number, mode, user_id, city_id, category_id, rubro, vehicle_id, form, respond_by, address_text, address_ref, address_geom)
+         values ($1, 'em', $2, $3, 'NEG-AUTO', 'auto', $4::uuid, $5::jsonb, now() + make_interval(mins => ${cfgSql("sol_em_min")}), $6, $7, st_setsrid(st_point($8::float8, $9::float8), 4326)::geography) returning id::text`,
+        [numero, userId, l.lugar.ciudad, v?.id ?? null, JSON.stringify(form), l.lugar.texto, l.lugar.ref, l.lugar.lng, l.lugar.lat])).rows[0]!.id;
+      let k = 0;
+      for (const x of L) await c.query(`insert into request_targets (request_id, business_id, item_id, sort) values ($1::bigint, $2, $3::bigint, $4)`, [id, x.id, x.item, k++]);
+      if (fotos.length) {
+        const ok = await c.query(`update media set owner_kind = 'request', owner_id = $1, sort = array_position($3::uuid[], id) where id = any($3::uuid[]) and uploaded_by = $2 and owner_kind = 'user' and status = 'visible'`, [id, userId, fotos]);
+        if (ok.rowCount !== fotos.length) { await c.query("rollback"); return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again."); }
+      }
+      return { ok: true, numero };
+    }
     const casa = (await c.query<{ id: string; dir: string; tenure: string; city: string | null }>(
       `select h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, h.tenure, a.city_id as city from user_homes h join user_addresses a on a.id = h.address_id
         where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1`, [userId])).rows[0];
@@ -477,7 +595,7 @@ export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: st
     if (!L.length) return no("Nadie 24/7 llega hasta tu casa para esto. Llama a uno directo.", "No 24/7 business reaches your home for this. Call one directly.");
     const city = casa.city ?? (await c.query<{ c: string }>(`select city_id as c from businesses where id = $1`, [L[0]!.id])).rows[0]!.c;
     numero = `E-${(await c.query<{ n: string }>(`select nextval('service_request_seq')::text as n`)).rows[0]!.n}`;
-    const form = { clave: f.clave, svc: { es: EMER[f.ek]![0], en: EMER[f.ek]![1] }, k: "emer", ek: f.ek, nota, acceso: acceso || null, cuando: f.cuando === "3h" ? "3h" : "now", casa: { dir: casa.dir, tenure: casa.tenure } };
+    const form = { clave: f.clave, svc: { es: tipo[0], en: tipo[1] }, k: "emer", ek: f.ek, nota, acceso: acceso || null, cuando: f.cuando === "3h" ? "3h" : "now", casa: { dir: casa.dir, tenure: casa.tenure } };
     const id = (await c.query<{ id: string }>(
       `insert into service_requests (number, mode, user_id, city_id, category_id, rubro, home_id, form, respond_by) values ($1, 'em', $2, $3, 'NEG-HOGAR', 'hogar', $4::uuid, $5::jsonb, now() + make_interval(mins => ${cfgSql("sol_em_min")})) returning id::text`,
       [numero, userId, city, casa.id, JSON.stringify(form)])).rows[0]!.id;
@@ -489,11 +607,13 @@ export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: st
     }
     return { ok: true, numero };
   });
-  if (r.ok && numero) for (const x of L) await (await import("./avisos")).avisarNegocio(x.id, "biz_em", { que: { es: EMER[f.ek]![0], en: EMER[f.ek]![1] }, mi: x.millas != null ? String(x.millas) : "—" }, { href: `/panel/${x.id}/hoy?det=sol:${numero}`, ref: ["request", numero] });
+  // El aviso al negocio dice el tipo y las millas, nunca el lugar.
+  if (r.ok && numero) for (const x of L) await (await import("./avisos")).avisarNegocio(x.id, "biz_em", { que: { es: tipo[0], en: tipo[1] }, mi: x.millas != null ? String(x.millas) : "—" }, { href: `/panel/${x.id}/hoy?det=sol:${numero}`, ref: ["request", numero] });
   return r;
 }
 
-/* El negocio acepta: gana el primero. Se crea la visita (confirmada, «va en camino») con la salida como precio. */
+/* El negocio acepta: gana el primero, y solo si sigue activo, Pro y con 24/7. Se crea la visita (confirmada, «va en camino») con el precio de su
+   servicio; sin depósito ni pasarela: se paga al negocio al terminar. En Auto el lugar se copia de la solicitud a la cita en la misma transacción. */
 export async function aceptarEm(negocio: string, numero: string, actorId: string, entorno: string, alGuardar?: AlGuardar<{ ok: true; cita: string }>): Promise<Res<{ cita: string }>> {
   if (!/^E-\d{1,10}$/.test(numero)) return no("Esa emergencia no existe.", "That emergency does not exist.");
   await vencerEmergencias();
@@ -502,12 +622,20 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
     const t = (await c.query<{ rid: string; tid: string; item: string; st: string }>(
       `select r.id::text as rid, t.id::text as tid, t.item_id::text as item, t.status as st from request_targets t join service_requests r on r.id = t.request_id where t.business_id = $1 and r.number = $2 and r.mode = 'em'`, [negocio, numero])).rows[0];
     if (!t) return no("Esa emergencia no existe.", "That emergency does not exist.");
-    const gana = (await c.query<{ uid: string; home: string; form: Record<string, unknown>; city: string }>(
+    const gana = (await c.query<{ uid: string; home: string | null; veh: string | null; form: Record<string, unknown>; city: string; rubro: RubroEm }>(
       `update service_requests set accepted_business_id = $2, accepted_at = now(), status = 'taken', updated_at = now()
-        where id = $1::bigint and accepted_business_id is null and status = 'sent' and respond_by > now() returning user_id::text as uid, home_id::text as home, form, city_id as city`, [t.rid, negocio])).rows[0];
+        where id = $1::bigint and accepted_business_id is null and status = 'sent' and respond_by > now()
+          and exists (select 1 from businesses b join trade_settings ts on ts.business_id = b.id left join business_stats_cache st on st.business_id = b.id
+                       where b.id = $2 and b.status = 'active' and ts.h24 and coalesce(st.plan, 'free') = 'pro')
+        returning user_id::text as uid, home_id::text as home, vehicle_id::text as veh, form, city_id as city, rubro`, [t.rid, negocio])).rows[0];
     if (!gana) {
-      const x = (await c.query<{ st: string; acc: string | null }>(`select status as st, accepted_business_id as acc from service_requests where id = $1::bigint`, [t.rid])).rows[0]!;
+      const x = (await c.query<{ st: string; acc: string | null; puede: boolean }>(
+        `select r.status as st, r.accepted_business_id as acc,
+                exists (select 1 from businesses b join trade_settings ts on ts.business_id = b.id left join business_stats_cache st on st.business_id = b.id
+                         where b.id = $2 and b.status = 'active' and ts.h24 and coalesce(st.plan, 'free') = 'pro') as puede
+           from service_requests r where r.id = $1::bigint`, [t.rid, negocio])).rows[0]!;
       if (x.acc) return no("Ya la tomó otro negocio.", "Another business already took it.");
+      if (!x.puede) return no("Para tomar urgencias necesitas el plan Pro con 24/7 encendido.", "To take emergencies you need the Pro plan with 24/7 on.");
       const m = await valor("sol_em_min");
       return no(`Pasaron los ${m} minutos: la emergencia se cerró.`, `The ${m} minutes passed: the emergency closed.`);
     }
@@ -518,14 +646,25 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
               (extract(hour from now() at time zone ci.timezone) * 60 + extract(minute from now() at time zone ci.timezone))::int as m
          from items i join businesses b on b.id = i.business_id join cities ci on ci.id = b.city_id left join trade_settings ts on ts.business_id = b.id where i.id = $1::bigint`, [t.item, negocio, actorId])).rows[0]!;
     const mem = it.mem ?? (await c.query<{ id: string }>(`select id::text from business_members where business_id = $1 and kind = 'owner' and status = 'active' limit 1`, [negocio])).rows[0]?.id ?? null;
-    const f = gana.form as { ek: string; nota: string; acceso: string | null; casa: { dir: string; tenure: string } };
     const cita = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
-    const det = { rubro: "hogar", svc: it.name, svcId: t.item, k: "emer", sel: {}, opts: [], adds: [], sms: true, emer: { num: numero, ek: f.ek, eta: it.eta },
-      casa: { id: gana.home, dir: f.casa.dir, tenure: f.casa.tenure }, win: Math.min(1439, it.m + it.eta), area: null, acceso: f.acceso ? "llave" : "casa", accesoNota: f.acceso, landlord: f.casa.tenure === "inq" ? true : null };
+    let det: Record<string, unknown>;
+    if (gana.rubro === "auto") {
+      const f = gana.form as { ek: string; nota: string; dest: string | null };
+      const veh = gana.veh ? (await c.query<{ id: string; t: string; size: string; mi: number | null }>(
+        `select id::text, year || ' ' || make || ' ' || model as t, size, mileage as mi from user_vehicles where id = $1::uuid`, [gana.veh])).rows[0] ?? null : null;
+      det = { rubro: "auto", svc: it.name, svcId: t.item, k: "grua", w: "dom", dom: true, sel: {}, opts: [], adds: [], sms: true, emer: { num: numero, ek: f.ek, eta: it.eta },
+        ...(veh ? { veh: { id: veh.id, t: veh.t, size: veh.size, mi: veh.mi } } : {}), ...(f.dest ? { dest: f.dest } : {}), win: Math.min(1439, it.m + it.eta) };
+    } else {
+      const f = gana.form as { ek: string; nota: string; acceso: string | null; casa: { dir: string; tenure: string } };
+      det = { rubro: "hogar", svc: it.name, svcId: t.item, k: "emer", sel: {}, opts: [], adds: [], sms: true, emer: { num: numero, ek: f.ek, eta: it.eta },
+        casa: { id: gana.home, dir: f.casa.dir, tenure: f.casa.tenure }, win: Math.min(1439, it.m + it.eta), area: null, acceso: f.acceso ? "llave" : "casa", accesoNota: f.acceso, landlord: f.casa.tenure === "inq" ? true : null };
+    }
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, member_id, status, status_detail, scheduled_at, duration_min, buffer_min, customer_note, details, subtotal_cents, total_cents, deposit_cents, pay_mode, confirmed_at, answered_at, client_key, is_test)
        values ($1, 'appointment', $2, $3, $4, $5, 'confirmed', 'road', now(), 120, 0, nullif($6, ''), $7::jsonb, $8, $8, 0, 'local', now(), now(), gen_random_uuid(), $9) returning id::text`,
-      [cita, gana.city, negocio, gana.uid, mem, f.nota ?? "", JSON.stringify(det), it.cents, entorno !== "produccion"])).rows[0]!.id;
+      [cita, gana.city, negocio, gana.uid, mem, String(gana.form.nota ?? ""), JSON.stringify(det), it.cents, entorno !== "produccion"])).rows[0]!.id;
+    // Auto: el lugar del carro pasa de la solicitud a la cita en sus columnas (la misma transacción; nunca dentro de details).
+    if (gana.rubro === "auto") await c.query(`update operations o set address_text = r.address_text, address_ref = r.address_ref, address_geom = r.address_geom from service_requests r where o.id = $1::bigint and r.id = $2::bigint`, [op, t.rid]);
     await c.query(`update service_requests set operation_id = $2::bigint where id = $1::bigint`, [t.rid, op]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'sent', 'user', $2, $3::jsonb), ($1::bigint, 'accepted', 'member', $4, $5::jsonb), ($1::bigint, 'on_the_way', 'member', $4, null)`,
       [op, gana.uid, JSON.stringify({ es: `Emergencia ${numero}`, en: `Emergency ${numero}` }), actorId, JSON.stringify({ es: "Tomó la emergencia", en: "Took the emergency" })]);
@@ -542,7 +681,7 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
   return r;
 }
 
-/* Nadie aceptó en 15 minutos: «nadie disponible» (no se cobró nada). */
+/* Nadie aceptó a tiempo: «nadie disponible» (no se cobró nada). */
 export async function vencerEmergencias(f: { userId?: string } = {}) {
   const L = (await db().query<{ id: string; number: string; uid: string }>(
     `update service_requests set status = 'nobody', updated_at = now() where mode = 'em' and status = 'sent' and respond_by < now() ${f.userId ? "and user_id = $1" : ""}
@@ -553,16 +692,32 @@ export async function vencerEmergencias(f: { userId?: string } = {}) {
   }
 }
 
-/* El panel: las emergencias abiertas que este negocio puede tomar (arriba en Hoy). */
-export type EmFila = { numero: string; que: Bi; ek: string; casa: string; millas: number | null; min: number; nota: string; acceso: string | null; fotos: string[]; salida: number; st: string; cita: string | null; quien: string };
+/* El panel: las emergencias abiertas que este negocio puede tomar (arriba en Hoy) y el detalle. Antes de aceptar: la zona aproximada y las millas
+   (ZONA_PUNTO), nunca la dirección, el punto, la referencia, el acceso ni el destino. Después, y solo para el que la tomó, todo (Auto por lugarCita).
+   La vista de solo lectura del equipo nunca recibe el lugar exacto, la referencia, la nota, el acceso ni el destino. */
+export type EmFila = { numero: string; rubro: RubroEm; que: Bi; ek: string; casa: string; zona: { lat: number; lng: number } | null; lugar: LugarVista | null; millas: number | null; min: number;
+  nota: string; acceso: string | null; dest: string | null; veh: string | null; fotos: string[]; salida: number; st: string; cita: string | null; quien: string };
 export async function emergenciasPanel(negocio: string, numero?: string): Promise<EmFila[]> {
   await vencerEmergencias();
-  return (await db().query<EmFila>(
-    `select /* pantalla */ r.number as numero, r.form->'svc' as que, r.form->>'ek' as ek, coalesce(r.form#>>'{casa,dir}', '') as casa, greatest(0, ceil(extract(epoch from r.respond_by - now()) / 60))::int as min,
-            coalesce(r.form->>'nota', '') as nota, r.form->>'acceso' as acceso, t.status as st, (select number from operations where id = r.operation_id) as cita,
+  const ro = soloLectura();
+  const L = (await db().query<Omit<EmFila, "zona" | "lugar"> & { id: string; zona_lat: number | null; zona_lng: number | null }>(
+    `select /* pantalla */ r.id::text, r.number as numero, r.rubro, r.form->'svc' as que, r.form->>'ek' as ek,
+            case when x.ok and r.rubro = 'hogar' then coalesce(r.form#>>'{casa,dir}', '') else '' end as casa, greatest(0, ceil(extract(epoch from r.respond_by - now()) / 60))::int as min,
+            case when $3::boolean then '' else coalesce(r.form->>'nota', '') end as nota, case when x.ok then r.form->>'acceso' end as acceso, case when x.ok then r.form->>'dest' end as dest,
+            r.form#>>'{veh,t}' as veh, t.status as st, (select number from operations where id = r.operation_id) as cita,
             coalesce(nullif(u.first_name, ''), 'Cliente') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as quien, i.price_cents as salida,
-            (select round((ST_Distance(a.geo, b.geo) / 1609.344)::numeric, 1)::float from user_homes h join user_addresses a on a.id = h.address_id where h.id = r.home_id and a.geo is not null and b.geo is not null) as millas,
+            case when p.g is not null and b.geo is not null then round((ST_Distance(p.g, b.geo) / 1609.344)::numeric, 1)::float end as millas, ${ZONA_PUNTO("p.g")},
             array(select m.url from media m where m.owner_kind = 'request' and m.owner_id = r.id::text and m.status = 'visible' order by m.sort) as fotos
        from request_targets t join service_requests r on r.id = t.request_id join businesses b on b.id = t.business_id join users u on u.id = r.user_id left join items i on i.id = t.item_id
-      where t.business_id = $1 and r.mode = 'em' and ${numero ? "r.number = $2" : "t.status = 'sent' and r.status = 'sent'"} order by r.respond_by limit 10`, numero ? [negocio, numero] : [negocio])).rows;
+       cross join lateral (select not $3::boolean and r.accepted_business_id = $1 and t.status = 'taken' as ok) x
+       left join lateral (select coalesce(r.address_geom, (select a.geo from user_homes h join user_addresses a on a.id = h.address_id where h.id = r.home_id)) as g) p on true
+      where t.business_id = $1 and r.mode = 'em' and ${numero ? "r.number = $2" : "t.status = 'sent' and r.status = 'sent' and $2::text is null"} order by r.respond_by limit 10`, [negocio, numero ?? null, ro])).rows;
+  const out: EmFila[] = [];
+  for (const { id, zona_lat, zona_lng, ...x } of L) {
+    const zona = zona_lat != null && zona_lng != null ? { lat: Number(zona_lat), lng: Number(zona_lng) } : null;
+    // El detalle (una sola fila) de una urgencia de Auto: el lugar sale de lugarCita (exacto solo para el que la tomó y fuera de la vista del equipo).
+    const lugar = x.rubro !== "auto" ? null : numero ? await lugarCita(db(), { negocio, solicitudId: id }) : zona ? { exacto: false as const, zona, millas: x.millas } : null;
+    out.push({ ...x, casa: lugar?.exacto ? lugar.texto : x.casa, zona, lugar });
+  }
+  return out;
 }
