@@ -79,7 +79,9 @@ export type CitaPanel = FilaCita & {
     respuestas: Array<import("./catalogo-sub").Respuesta>; seguro: boolean | null; placa: string | null; vin: string | null;
     /* Auto C1 · A domicilio (el mecánico va a donde está el carro) y el lugar por lib/lugar-auto.ts lugarCita: exacto solo con la cita confirmada y fuera
        de la vista de solo lectura; si no, la zona aproximada y las millas. */
-    dom: boolean; lugar: LugarVista | null } | null;
+    dom: boolean; lugar: LugarVista | null;
+    /* La cita nació de una urgencia (se paga al negocio al terminar: sin estimado ni «algo más» en Auto). */
+    emer: boolean } | null;
   // Doctores (4j · §3): lo ve solo el consultorio de esta cita, con acceso a «Hoy y pedidos». La nota se descifra aquí y se borra a los sp_notas_purga_dias (Configuración).
   prof: { modo: string; sit: string | null; nota: string | null; precio: Bi; paso: string | null; honorario: number; gov: number; hrs: string | null; total: import("./total-escrito").TotalVista | null; totalDias: number } | null; // Profesionales (4l): situación (clave), nota cifrada, cómo
   sal: { seguro: Bi; acepta: boolean; ninguno: boolean; last4: string | null; para: string; motivo: string | null; nota: string | null; interp: boolean; tele: boolean; precio: Bi; segH: number } | null;
@@ -145,6 +147,6 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
     })() : null,
     of: d.veh || d.casa || d.rubro === "auto" ? { veh: d.veh?.t ?? null, mi: d.veh?.mi ?? null, casa: d.casa?.dir ?? null, inq: d.casa?.tenure === "inq", w: d.w ?? null, win: d.win ?? null, luces: d.luces ?? [], area: d.area ?? null, acceso: d.acceso ?? null, accesoNota: d.accesoNota ?? null, piezas: !!d.piezas,
       respuestas: r.resp ?? [], seguro: typeof (r.det as { seguro?: unknown }).seguro === "boolean" ? (r.det as { seguro: boolean }).seguro : null, placa: r.placa, vin: r.vin,
-      dom: d.dom === true, lugar: d.dom === true ? await lugarCita(db(), { negocio, opId: r.id }) : null } : null,
+      dom: d.dom === true, lugar: d.dom === true ? await lugarCita(db(), { negocio, opId: r.id }) : null, emer: !!(r.det as { emer?: unknown }).emer } : null,
   };
 }

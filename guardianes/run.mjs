@@ -3218,8 +3218,9 @@ const guardianes = {
     for (const c of ["texto", "ref"]) if ((la.match(new RegExp(`case when x\\.ok then x\\.address_${c === "texto" ? "text" : "ref"} end as ${c}`, "g")) ?? []).length !== 2 || new RegExp(`[^n] x\\.address_${c === "texto" ? "text" : "ref"} as`).test(la)) falla(G, LA, 0, `lugarCita entrega «${c}» sin la condición de quién puede verlo`);
     if (!/from operations o where o\.id = \$1::bigint and o\.user_id = \$2::uuid and o\.address_geom is not null/.test(la) || !/from service_requests s where s\.id = \$1::bigint and s\.user_id = \$2::uuid and s\.address_geom is not null/.test(la)) falla(G, LA, 0, "lugarMio entrega el lugar de una cita o solicitud que no es de esa persona");
     const ep = cuerpoFn(sol, "emergenciasPanel");
-    if (!/cross join lateral \(select not \$3::boolean and r\.accepted_business_id = \$1 and t\.status = 'taken' as ok\) x/.test(ep) || !/\[negocio, numero \?\? null, ro\]/.test(ep) || !/const ro = soloLectura\(\);/.test(ep))
-      falla(G, S, 0, "emergenciasPanel: lo exacto es solo para el negocio que tomó la urgencia y nunca para la vista de solo lectura");
+    if (!/cross join lateral \(select not \$3::boolean and r\.accepted_business_id = \$1 and t\.status = 'taken'\s*and exists \(select 1 from operations o where o\.id = r\.operation_id and o\.business_id = \$1 and o\.status = 'confirmed'\) as ok\) x/.test(ep) || !/\[negocio, numero \?\? null, ro\]/.test(ep) || !/const ro = soloLectura\(\);/.test(ep))
+      falla(G, S, 0, "emergenciasPanel: lo exacto es solo para el negocio que tomó la urgencia, mientras su cita sigue confirmada, y nunca para la vista de solo lectura");
+    if (!/\$2::text is null and b\.status = 'active'\s*and exists \(select 1 from trade_settings ts left join business_stats_cache st on st\.business_id = ts\.business_id where ts\.business_id = b\.id and ts\.h24 and coalesce\(st\.plan, 'free'\) = 'pro'\)/.test(ep)) falla(G, S, 0, "la lista de urgencias de «Hoy» es solo para negocios que siguen activos, Pro y con 24/7");
     if (!/case when x\.ok and r\.rubro = 'hogar' then coalesce\(r\.form#>>'\{casa,dir\}', ''\) else '' end as casa/.test(ep) || !/case when x\.ok then r\.form->>'acceso' end as acceso, case when x\.ok then r\.tow_dest end as dest/.test(ep) || !/case when \$3::boolean then '' else coalesce\(r\.form->>'nota', ''\) end as nota/.test(ep))
       falla(G, S, 0, "un candidato ve la casa, el acceso o el destino antes de aceptar, o el equipo ve la nota en su vista de solo lectura");
     // (4) Urgencias: sin dinero, con candado y tope, pocos negocios, y Pro con 24/7 también al aceptar.
@@ -3230,8 +3231,14 @@ const guardianes = {
     if (!/const tope = await valor\("sol_em_dia"\);/.test(pe)) falla(G, S, 0, "el tope del día de urgencias sale de Configuración (sol_em_dia)");
     if ((ce.match(/limit \$\{cfgSql\("sol_em_max_neg"\)\}/g) ?? []).length !== 2 || /limit 20\b/.test(ce)) falla(G, S, 0, "los negocios avisados por urgencia salen de Configuración (sol_em_max_neg) en los dos rubros");
     if ((ce.match(/b\.status = 'active' and t\.h24 and coalesce\(st\.plan, 'free'\) = 'pro'/g) ?? []).length !== 2 || !/and b\.geo is not null and b\.city_id = \$5/.test(ce)) falla(G, S, 0, "reciben una urgencia solo negocios activos, Pro y con 24/7 (en Auto, además con ubicación y de la misma ciudad)");
-    if (!/where id = \$1::bigint and accepted_business_id is null and status = 'sent' and respond_by > now\(\)\s*and exists \(select 1 from businesses b join trade_settings ts on ts\.business_id = b\.id left join business_stats_cache st on st\.business_id = b\.id\s*where b\.id = \$2 and b\.status = 'active' and ts\.h24 and coalesce\(st\.plan, 'free'\) = 'pro'\)/.test(ae))
-      falla(G, S, 0, "aceptarEm debe volver a exigir, en la misma sentencia, que el negocio siga activo, Pro y con 24/7");
+    if (!/where id = \$1::bigint and accepted_business_id is null and status = 'sent' and respond_by > now\(\)\s*and exists \(select 1 from request_targets t where t\.request_id = \$1::bigint and t\.business_id = \$2 and t\.status = 'sent'\)\s*and exists \(select 1 from businesses b join trade_settings ts on ts\.business_id = b\.id left join business_stats_cache st on st\.business_id = b\.id\s*where b\.id = \$2 and b\.status = 'active' and ts\.h24 and coalesce\(st\.plan, 'free'\) = 'pro'\)/.test(ae))
+      falla(G, S, 0, "aceptarEm debe exigir, en la misma sentencia, que el aviso de ese negocio siga vivo y que el negocio siga activo, Pro y con 24/7");
+    // Una urgencia de Auto no entra al estimado ni a «algo más» (dinero): la guardia vive en un solo sitio y todos los caminos pasan por ella.
+    const ES = "apps/web/lib/estimados.ts", es0 = existsSync(ES) ? sinComent(ES) : "";
+    if (!/if \(o\.det\.rubro === "auto" && o\.det\.emer\) return URGENCIA_AUTO;/.test(cuerpoFn(es0, "abrirEstimado")) || (es0.match(/if \("msg" in o\) return o;/g) ?? []).length < 5)
+      falla(G, ES, 0, "la cita que nace de una urgencia de Auto no lleva estimado ni extras en la app (se paga al negocio al terminar): abrirEstimado la rechaza y sus cinco caminos devuelven ese rechazo");
+    if (!/i\.svc_kind = 'grua' and i\.removed_at is null and i\.sell and i\.status = 'live' and i\.price_cents > 0/.test(ce)) falla(G, S, 0, "una grúa sin precio de salida no recibe urgencias (la urgencia nacería sin precio)");
+    if ((sol.match(/where user_id = \$1 and mode = 'em' and rubro = \$2 and status = 'sent' and respond_by > now\(\)/g) ?? []).length !== 2 || /where user_id = \$1 and mode = 'em' and status = 'sent'/.test(sol)) falla(G, S, 0, "«una urgencia abierta a la vez» se mira por rubro, al pedir y al mandar otra vez");
     const sc = cuerpoFn(sol, "solicitudCliente");
     if (!/select pg_advisory_xact_lock\(hashtext\('em:' \|\| \$1::text\)\)/.test(sc) || !/if \(\(await urgenciasHoy\(c, userId, rEm\)\) >= tope\) return topeDia\(tope, rEm\);/.test(sc)) falla(G, S, 0, "«mandar otra vez» una urgencia cuenta para el tope del día y lleva el candado por persona");
     // (5) Los pasos de la cita según a dónde va.
@@ -3239,7 +3246,7 @@ const guardianes = {
     if (!/if \(paso === "camino"\) \{ if \(!dom \|\| d\) return ya;/.test(cf) || !/if \(paso === "recibido"\) \{ if \(rubro !== "auto" \|\| dom \|\| d\) return ya;/.test(cf)) falla(G, CF, 0, "«en camino» vale solo en la cita que va a donde está el cliente y «recibido» solo en la de taller");
     // (6) Las claves «u:» y el despacho los decide el servidor.
     if (!/const uOk = rubro === "auto" && k === "grua";/.test(o) || !/\(!z\.startsWith\("u:"\) \|\| \(uOk && Object\.hasOwn\(EMER_AUTO, z\)\)\)/.test(o)) falla(G, O, 0, "una clave «u:» solo se guarda en un servicio de grúa de Auto y si existe en la lista de tipos");
-    if (!/if \(rubro !== "auto" \|\| s\.k !== "grua" \|\| b\.plan !== "pro" \|\| !h24 \|\| !b\.ubic\) return false;/.test(op)) falla(G, OP, 0, "«desp» se calcula en el servidor con la condición del despacho (Auto, grúa, Pro, 24/7 y ubicación)");
+    if (!/if \(rubro !== "auto" \|\| s\.k !== "grua" \|\| !\(s\.cents > 0\) \|\| b\.plan !== "pro" \|\| !h24 \|\| !b\.ubic\) return false;/.test(op)) falla(G, OP, 0, "«desp» se calcula en el servidor con la condición del despacho (Auto, grúa con precio, Pro, 24/7 y ubicación)");
     if (!/const desp = auto && s\.k === "grua" && op\.can && s\.desp === true;/.test(fi)) falla(G, FI, 0, "la ficha ofrece «Pedir ahora» por lo que deduce la pantalla y no por el dato del servidor");
     // (7) El borrado de cuenta.
     const m = readFileSync(M, "utf8");
@@ -3267,9 +3274,11 @@ const guardianes = {
       falla(G, GEN, 0, "«quita:» se traduce a «col #- '{ruta}'» y a su pendiente en el generador (nunca SQL escrito en el mapa)");
     const T = J.tablas ?? {}, valor = (t, c) => (T[t]?.reglas ?? []).map((x) => x.set?.[c]).find((x) => typeof x === "string") ?? "";
     const rutas = (t, c) => (valor(t, c).startsWith("quita:") ? valor(t, c).slice(6).split(",") : []);
-    const MIN = { "operations.details": ["casa.dir", "accesoNota", "nombre", "edad", "otherName", "pickup.t", "drop", "donde.t", "terms.ip", "team_name", "to.label", "to.street", "to.apt", "to.zip", "trade_in", "seguro.insurer", "seguro.plan", "seguro.last4", "seguro.nombre"],
+    const MIN = { "operations.details": ["casa.dir", "accesoNota", "nombre", "otherName", "pickup.t", "drop", "donde.t", "terms.ip", "team_name", "to.label", "to.street", "to.apt", "to.zip", "trade_in", "seguro.insurer", "seguro.plan", "seguro.last4", "seguro.nombre"],
       "service_requests.form": ["nota", "acceso", "medidas", "casa.dir"] };
     for (const [k, L] of Object.entries(MIN)) { const [t, c] = k.split("."), R = rutas(t, c); for (const r of L) if (!R.includes(r)) falla(G, MAPA, 0, `al borrar la cuenta debe salir ${k} › ${r}`); }
+    // «edad» se queda: en Noche es la regla de la puerta del local (18 o 21) y la app la lee; sin el nombre no identifica a nadie (jsonQueda lo dice).
+    if (rutas("operations", "details").includes("edad") || !J.jsonQueda?.["operations.details.edad"]) falla(G, MAPA, 0, "operations.details › edad no se quita (la lee Noche): se queda con su porqué en jsonQueda");
     // (3) El repaso de las ya borradas.
     if (!/await B\.uno\("repaso", \(\) => repasarPurgadas\(\)\);/.test(pu)) falla(G, P, 0, "el barrido de la purga no repasa las cuentas ya borradas cuando cambia el mapa");
     const rp = cuerpoFn(pu, "repasarPurgadas");

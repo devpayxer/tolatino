@@ -9,6 +9,7 @@ const casos = [
   [G, GEN, 'export const RAICES_QUE_SE_LEEN = ["casa", "to",', 'export const RAICES_QUE_SE_LEEN = ["to",'], // quitar la casa entera
   [G, GEN, '!(VALORES.some((re) => re.test(v)) || QUITA.test(v))', '!(VALORES.some((re) => re.test(v)) || v.startsWith("quita:") || v.includes("#-"))'], // SQL escrito en el mapa
   [G, MAPA, '"details": "quita:casa.dir,accesoNota,', '"details": "quita:accesoNota,'], // la dirección de la casa queda en la cita
+  [G, MAPA, '"details": "quita:casa.dir,accesoNota,nombre,', '"details": "quita:casa.dir,accesoNota,nombre,edad,'], // se quita la regla de edad de la puerta que lee Noche
   [G, MAPA, 'to.label,to.street,to.apt,to.zip,', 'to.label,to.apt,to.zip,'], // la calle de entrega queda en el pedido
   [G, MAPA, 'seguro.insurer,seguro.plan,seguro.last4,seguro.nombre', 'seguro.insurer,seguro.plan,seguro.nombre'], // el seguro médico queda
   [G, MAPA, '"form": "quita:nota,acceso,medidas,casa.dir"', '"form": "quita:acceso,medidas,casa.dir"'], // la nota de la solicitud queda

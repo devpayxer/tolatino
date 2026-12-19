@@ -160,7 +160,7 @@ export function citaDetalle(c: Ctx): Sec {
   // Auto y Hogar (4c): recibido · en camino / llegué · empezar · listo · entregado · no había nadie.
   if (x.rubro) {
     const b = (l: string, p: Paso, v = "primary", icon: string | null = "check") => ({ l, v, icon, off: c.pending, onClick: () => paso(c, who, p) });
-    const auto = x.rubro === "auto", dom = !!x.of?.dom, urg = auto && !!(x.of as { emer?: boolean } | null)?.emer, A = (L: ReturnType<typeof b>[]) => out.push({ type: "acts", items: L });
+    const auto = x.rubro === "auto", dom = !!x.of?.dom, urg = auto && !!x.of?.emer, A = (L: ReturnType<typeof b>[]) => out.push({ type: "acts", items: L });
     if (x.st === "ok" && x.dia <= 0) A(auto && !dom ? [b(E2("Recibí el carro", "Car received"), "recibido")] : [b(E2("Voy en camino", "On my way"), "camino", "primary", "truck"), b(E2("Llegué", "I arrived"), "llegue", "secondary", null), b(E2("No había nadie", "Nobody home"), "nadie", "secondary", null)]);
     if (x.st === "road") A([b(E2("Llegué", "I arrived"), "llegue"), b(E2("No había nadie", "Nobody home"), "nadie", "secondary", null)]);
     // 4d: el estimado (o el precio completo) y «algo más».

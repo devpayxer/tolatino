@@ -108,7 +108,7 @@ const LAT = 40.95613, LNG = -75.97987, CALLE = '200 N Wyoming St', REF = 'Frente
         await pn.getByText('Aceptar · salgo ahora').first().waitFor({ timeout: 60000 }).catch(() => {});
         const antes = await texto();
         ok(/Zona aproximada · [\d.]+ mi/.test(antes) && !antes.includes(CALLE) && !antes.includes(REF) && !antes.includes(DEST), 'el candidato ve «Zona aproximada» y no la dirección, la referencia ni el destino');
-        await pn.getByText('Aceptar · salgo ahora').first().click();
+        await pn.locator('[data-screen-label="Panel v2 · detalle"]').getByText('Aceptar · salgo ahora').first().click();
         await pn.getByText('La tomaste tú.').first().waitFor({ timeout: 60000 }).catch(() => {});
         const despues = await texto();
         ok(despues.includes(CALLE) && despues.includes(REF) && /Honda Civic/.test(despues) && despues.includes(DEST), 'el negocio que aceptó ve la dirección, la referencia, el vehículo y el destino');

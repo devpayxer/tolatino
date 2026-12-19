@@ -385,10 +385,11 @@ export async function ligarCita(numero: string, opNumero: string) {
 }
 
 /* Para el Booking: el pre-estimado o presupuesto vigente que la persona trae (solo lectura; usarPre lo confirma al enviar). */
-export async function preVigente(userId: string, numero: string, negocio: string): Promise<{ num: string; lo: number; hi: number; nota: string; mode: string } | null> {
+export async function preVigente(userId: string, numero: string, negocio: string): Promise<{ num: string; lo: number; hi: number; nota: string; mode: string; lugar: boolean } | null> {
   if (!NUM.test(numero)) return null;
-  return (await db().query<{ num: string; lo: number; hi: number; nota: string; mode: string }>(
-    `select r.number as num, (t.reply->>'lo')::int as lo, (t.reply->>'hi')::int as hi, coalesce(r.form->>'nota', '') as nota, r.mode from service_requests r join request_targets t on t.request_id = r.id
+  // lugar: el pre-estimado ya trae dónde está el carro (a domicilio); al reservar con él, el servidor lo reutiliza (usarPre) y la pantalla no lo vuelve a pedir.
+  return (await db().query<{ num: string; lo: number; hi: number; nota: string; mode: string; lugar: boolean }>(
+    `select r.number as num, (t.reply->>'lo')::int as lo, (t.reply->>'hi')::int as hi, coalesce(r.form->>'nota', '') as nota, r.mode, (r.address_geom is not null) as lugar from service_requests r join request_targets t on t.request_id = r.id
       where r.user_id = $1 and r.number = $2 and t.business_id = $3 and t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now()`, [userId, numero, negocio])).rows[0] ?? null;
 }
 

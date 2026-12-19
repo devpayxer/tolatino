@@ -18,7 +18,13 @@ const casos = [
   [G, V, '...(dom ? { dom: true } : {}),', '...(dom ? { dom: true, dir: lugar?.texto } : {}),'], // la dirección dentro de details
   [G, V, 'else { await c.query("rollback"); return no("Dinos dónde está tu carro.", "Tell us where your car is."); }', 'else { lugar = null; }'], // una cita a domicilio sin lugar
   [G, S, 'const l = await lugarDe(c, userId, f.lugar, f.negocio);', 'const l = await lugarDe(c, userId, f.lugar);'], // el pre-estimado sin la zona del negocio
-  [G, S, "cross join lateral (select not $3::boolean and r.accepted_business_id = $1 and t.status = 'taken' as ok) x", 'cross join lateral (select true as ok) x'], // todo candidato ve lo exacto
+  [G, S, "and exists (select 1 from operations o where o.id = r.operation_id and o.business_id = $1 and o.status = 'confirmed') as ok) x", 'as ok) x'], // lo exacto de la urgencia para siempre, aunque la cita terminó
+  [G, S, "cross join lateral (select not $3::boolean and r.accepted_business_id = $1 and t.status = 'taken'", 'cross join lateral (select true'], // todo candidato ve lo exacto
+  [G, S, "          and exists (select 1 from request_targets t where t.request_id = $1::bigint and t.business_id = $2 and t.status = 'sent')\n", ''], // acepta un negocio cuyo aviso ya no está vivo
+  [G, S, "and i.sell and i.status = 'live' and i.price_cents > 0", "and i.sell and i.status = 'live'"], // una grúa sin precio recibe urgencias
+  [G, S, "where user_id = $1 and mode = 'em' and rubro = $2 and status = 'sent' and respond_by > now()", "where user_id = $1 and mode = 'em' and status = 'sent' and respond_by > now()"], // una de Hogar abierta se traga la de Auto
+  [G, S, "$2::text is null and b.status = 'active'", '$2::text is null'], // la lista de Hoy para un negocio que ya no puede aceptar
+  [G, 'apps/web/lib/estimados.ts', 'if (o.det.rubro === "auto" && o.det.emer) return URGENCIA_AUTO;', ''], // la urgencia de Auto entra al estimado y a «algo más»
   [G, S, "case when x.ok then r.form->>'acceso' end as acceso, case when x.ok then r.tow_dest end as dest", "r.form->>'acceso' as acceso, r.tow_dest as dest"], // el acceso y el destino antes de aceptar
   [G, S, "case when $3::boolean then '' else coalesce(r.form->>'nota', '') end as nota", "coalesce(r.form->>'nota', '') as nota"], // la nota a la vista del equipo
   [G, S, 'if ((await urgenciasHoy(c, userId, rubro)) >= tope) return topeDia(tope, rubro);', 'if (false) return topeDia(tope, rubro);'], // sin tope por día
@@ -30,7 +36,7 @@ const casos = [
   [G, CF, 'if (paso === "recibido") { if (rubro !== "auto" || dom || d) return ya;', 'if (paso === "recibido") { if (rubro !== "auto" || d) return ya;'], // «recibido» en una cita a domicilio
   [G, O, '(!z.startsWith("u:") || (uOk && Object.hasOwn(EMER_AUTO, z)))', '(!z.startsWith("u:") || uOk)'], // un tipo de urgencia inventado
   [G, O, 'const uOk = rubro === "auto" && k === "grua";', 'const uOk = true;'], // tipos de urgencia en cualquier servicio
-  [G, OP, 'if (rubro !== "auto" || s.k !== "grua" || b.plan !== "pro" || !h24 || !b.ubic) return false;', 'if (rubro !== "auto" || s.k !== "grua") return false;'], // «Pedir ahora» sin despacho
+  [G, OP, 'if (rubro !== "auto" || s.k !== "grua" || !(s.cents > 0) || b.plan !== "pro" || !h24 || !b.ubic) return false;', 'if (rubro !== "auto" || s.k !== "grua") return false;'], // «Pedir ahora» sin despacho
   [G, FI, 'const desp = auto && s.k === "grua" && op.can && s.desp === true;', 'const desp = auto && s.k === "grua" && op.can && (a.sym ?? []).some((z) => z.startsWith("u:"));'], // la pantalla lo deduce
   [G, M, "or (rubro = 'auto' and (address_geom is not null or status not in ('sent', 'answered'))))", "or (rubro = 'auto' and address_geom is not null))"], // la regla que no deja anular el punto al borrar la cuenta
   [G, MAPA, '"address_geom": "null", "tow_dest": "null", "form"', '"address_geom": "null", "form"'], // el destino queda al borrar la cuenta
