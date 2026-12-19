@@ -8,11 +8,12 @@ import { useRef, useState, type ComponentType } from "react";
 import type { OficiosPublico } from "@/lib/oficios-publico";
 import type { AskServicio } from "@/lib/catalogo-sub";
 import { subirFoto } from "@/lib/subir-foto";
-import { HojaCasa, HojaVehiculo, PreguntasServicio, casaMeta, compatCasa, compatVeh, useOficio, vehMeta, vehName } from "../Oficios";
+import { HojaCasa, HojaVehiculo, PreguntasServicio, SZ, casaMeta, compatCasa, compatVeh, useOficio, vehMeta, vehName } from "../Oficios";
 import { pedirPreEstimado } from "./acciones";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { usd as dinero } from "@/lib/dinero-comun";
 
 type N = "Icon" | "Button" | "Chip";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -29,14 +30,17 @@ export function PreEstimado({ op, svcId, es, yo, pide = null }: { op: OficiosPub
   const [luces, setLuces] = useState<string[]>([]), [area, setArea] = useState<string | null>(null), [nota, setNota] = useState(""), [code, setCode] = useState("");
   const [marca, setMarca] = useState(""), [edad, setEdad] = useState(""), [cuando, setCuando] = useState("sem");
   const [fotos, setFotos] = useState<{ id: string; url: string }[]>([]), [subiendo, setSubiendo] = useState(false), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
-  const [rps, setRps] = useState<string[]>([]), [seguro, setSeguro] = useState<boolean | null>(null);
+  const [rps, setRps] = useState<string[]>([]), [seguro, setSeguro] = useState<boolean | null>(null), [zSel, setZSel] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null), clave = useRef(uuid());
-  const cp = auto ? compatVeh(op, v.veh, es) : compatCasa(op, v.casa, es), dato = auto ? v.veh : v.casa;
+  // B3 · Con el vehículo «no se pide», el vehículo guardado no cuenta (ni para el precio ni para la compatibilidad): si el precio va por tamaño, se elige aquí y se manda z.
+  const P = auto ? pide : null, vehM = P ? P.ask.veh ?? "req" : "req", vehU = auto && vehM === "no" ? null : v.veh;
+  const cp = auto ? (vehM === "no" ? null : compatVeh(op, v.veh, es)) : compatCasa(op, v.casa, es), dato = auto ? vehU : v.casa;
+  const pideTam = auto && !!s.a?.sz && !vehU;
   const resp = op.pol.resp * 3 >= 60 ? `${Math.round((op.pol.resp * 3) / 60)} h` : `${Math.max(30, op.pol.resp * 3)} min`;
   // B3 · Con perfil de subcategoría (solo Auto): vehículo, fotos y luces según el perfil; sin perfil, como siempre (el servidor exige lo mismo).
-  const P = auto ? pide : null, vehM = P ? P.ask.veh ?? "req" : "req", fotosM = P ? P.ask.fotos ?? "opt" : "req", luzM = !P || P.ask.sintomas !== false, pideVin = !!P && !!P.ask.vin && P.ask.vin !== "no";
+  const fotosM = P ? P.ask.fotos ?? "opt" : "req", luzM = !P || P.ask.sintomas !== false, pideVin = !!P && !!P.ask.vin && P.ask.vin !== "no";
   const okSym = auto && luzM ? luces.length > 0 || nota.trim().length >= 10 : nota.trim().length >= 10;
-  const miss = [!dato && vehM === "req" ? (auto ? E2("Agrega tu vehículo", "Add your vehicle") : E2("Agrega tu casa", "Add your home")) : null, dato && cp && !cp.ok ? cp.t : null, !auto && !area ? E2("Elige dónde es", "Choose where it is") : null,
+  const miss = [!dato && vehM === "req" ? (auto ? E2("Agrega tu vehículo", "Add your vehicle") : E2("Agrega tu casa", "Add your home")) : null, dato && cp && !cp.ok ? cp.t : null, !auto && !area ? E2("Elige dónde es", "Choose where it is") : null, pideTam && zSel == null ? E2("Elige el tamaño de tu vehículo", "Choose your vehicle size") : null,
     fotosM === "req" && !fotos.length ? E2("Agrega al menos una foto", "Add at least one photo") : null, !okSym ? (auto ? (luzM ? E2("Cuéntanos qué le pasa", "Tell us what is wrong") : E2("Cuéntanos qué necesitas (al menos 10 letras)", "Tell us what you need (at least 10 characters)")) : E2("Cuéntanos qué pasa (al menos 10 letras)", "Tell us what is going on (at least 10 characters)")) : null].filter(Boolean) as string[];
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   const subir = async (file: File | undefined) => {
@@ -49,7 +53,7 @@ export function PreEstimado({ op, svcId, es, yo, pide = null }: { op: OficiosPub
     if (!yo) return entrar();
     if (miss.length || ocupado) return;
     setOcupado(true); setError(null);
-    const r = await pedirPreEstimado({ negocio: op.negocio.id, svc: s.id, luces, nota, code, cuando, area, marca, edad, fotos: fotos.map((f) => f.id), clave: clave.current,
+    const r = await pedirPreEstimado({ negocio: op.negocio.id, svc: s.id, luces, nota, code, cuando, area, marca, edad, fotos: fotos.map((f) => f.id), clave: clave.current, ...(pideTam && zSel != null ? { z: zSel } : {}),
       ...(P ? { resp: rps.slice(0, P.preguntas.length), seguro: P.ask.seguro ? seguro : null } : {}) }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
     if (r.ok) router.push(`/pre/${r.numero}`); else setError(es ? r.msg.es : r.msg.en);
@@ -74,12 +78,16 @@ export function PreEstimado({ op, svcId, es, yo, pide = null }: { op: OficiosPub
           <span className="grid h-[42px] w-[42px] flex-none place-items-center rounded-[13px] bg-ink"><Icon name={auto ? "car" : "home"} size={20} color="var(--tl-white)" /></span>
           <span className="min-w-0 flex-1">
             <span className="block font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{dato ? (auto ? E2("TU VEHÍCULO", "YOUR VEHICLE") : E2("TU CASA", "YOUR HOME")) : vehM === "opt" ? E2("OPCIONAL", "OPTIONAL") : E2("OBLIGATORIO", "REQUIRED")}</span>
-            <span className="mt-1 block text-[14.5px] font-bold leading-[1.3]">{auto ? (v.veh ? vehName(v.veh, es) : E2("Agrega tu vehículo", "Add your vehicle")) : v.casa ? v.casa.dir : E2("Agrega tu casa", "Add your home")}</span>
-            {dato && <span className="mt-[3px] block font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">{auto && v.veh ? vehMeta(v.veh, es) : v.casa ? casaMeta(v.casa, es) : ""}</span>}
+            <span className="mt-1 block text-[14.5px] font-bold leading-[1.3]">{auto ? (vehU ? vehName(vehU, es) : E2("Agrega tu vehículo", "Add your vehicle")) : v.casa ? v.casa.dir : E2("Agrega tu casa", "Add your home")}</span>
+            {dato && <span className="mt-[3px] block font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">{auto && vehU ? vehMeta(vehU, es) : v.casa ? casaMeta(v.casa, es) : ""}</span>}
             {cp && <span className="mt-1.5 flex items-center gap-[5px] text-[11.5px] font-bold" style={{ color: cp.ok ? "var(--tl-open-text)" : "var(--tl-danger)" }}><Icon name={cp.ok ? "check" : "warning"} size={13} color="currentColor" />{cp.t}</span>}
           </span>
           <span className="flex-none text-[12.5px] font-bold text-action">{dato ? E2("Cambiar", "Change") : E2("Agregar", "Add")}</span>
         </button>
+      </div>}
+      {pideTam && <div className={`flex flex-col gap-3 p-4 ${caja}`} role="group" aria-labelledby="pre-tam">
+        <div id="pre-tam" className={K}>{E2("TAMAÑO DE TU CARRO", "YOUR CAR SIZE")}</div>
+        <div className="flex flex-wrap gap-2">{(["c", "s", "v"] as const).map((k, n) => <Chip key={k} variant={zSel === n ? "selected" : "filter"} onClick={() => setZSel(n)}>{`${SZ(es)[k]!}${s.a?.sz?.[n] ? ` · ${dinero(s.a.sz[n]!)}` : ""}`}</Chip>)}</div>
       </div>}
       <div className={`flex flex-col gap-4 p-4 ${caja}`}>
         <div><div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{auto ? (luzM ? E2("¿Qué le pasa?", "What is wrong?") : E2("¿Qué necesitas?", "What do you need?")) : E2("¿Qué pasa?", "What is going on?")}</div>

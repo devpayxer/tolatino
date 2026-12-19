@@ -1,15 +1,17 @@
 // B1 · Servicios de Auto › la página de categoría por familia (fila «Qué necesitas», «Desde $», filtros sin conteo 0 escondidos). Patrón de cat021.cjs.
-// Solo lectura: no cambia datos. Se corre con PRUEBAS_URL=… PRUEBAS_DB_CONT=… (como of-auto-sug.cjs).
+// «Desde $» con la regla de la ficha (lib/oficios-texto.ts desdeDe). Solo lectura: no cambia datos. Se corre con PRUEBAS_URL=… PRUEBAS_DB_CONT=… (como of-auto-sug.cjs).
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
 const B = ENT.B, OUT = process.env.CAP_DIR ? process.env.CAP_DIR + '/' : ENT.S + '/cap/';
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
 let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
 const err = [];
+// Solo se descarta lo que falla en OTRO origen (fotos externas) o el favicon, mirando la dirección del mensaje; un aviso de la propia página (hidratación incluida) cuenta.
+const ajeno = (x) => { try { const u = new URL(x.location().url); return u.origin !== new URL(B).origin || /\/favicon/.test(u.pathname); } catch { return false; } };
 const ctx = async (b, movil) => {
   const c = await b.newContext(movil ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   const p = await c.newPage();
-  p.on('pageerror', (e) => err.push(e.message)); p.on('console', (x) => { if (x.type() === 'error' && !/Failed to load|404|pexels|402|403/.test(x.text())) err.push('console ' + x.text()); });
+  p.on('pageerror', (e) => err.push(e.message)); p.on('console', (x) => { if (x.type() === 'error' && !ajeno(x)) err.push('console ' + x.text()); });
   return p;
 };
 const vista = (p) => (p.viewportSize().width < 1024 ? 'movil' : 'escritorio');
@@ -46,12 +48,12 @@ const desborda = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
     const SIEMPRE = /Abierto ahora|Open now|Verificados|Verified|o más|& up/; // las que el código marca «siempre»
     const ceros = conteos.filter((c) => c.n === '0' && !c.marcado && !SIEMPRE.test(c.t));
     ok(conteos.length > 0 && ceros.length === 0, `con la familia elegida no queda ningún filtro en 0 (${conteos.length} a la vista)` + (ceros.length ? ': ' + JSON.stringify(ceros.slice(0, 3)) : ''));
-    // «Desde $» = el servicio visible más barato (SQL).
+    // «Desde $» = lo mismo que calcula la ficha: el servicio visible más barato con precio, sin lo que se cotiza, por hora, planes, grúa y emergencia; el lavado cuenta con su precio chico (SQL).
     await ir(p, '/c/auto');
     const tj = await p.locator('[data-tl="TarjetaCategoria"]').evaluateAll((ts) => ts.map((t) => ({ id: (t.getAttribute('href') || '').slice(3).split('?')[0], d: (t.textContent.match(/Desde \$([\d,.]+)/) || [])[1] })).filter((x) => x.d));
     ok(tj.length > 0, `hay tarjetas con «Desde $» (${tj.length})`);
-    const mal = tj.filter((x) => Math.round(parseFloat(x.d.replace(/,/g, '')) * 100) !== Number(sql(`select min(i.price_cents) from items i where i.business_id = '${x.id}' and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and i.price_cents > 0`)));
-    ok(mal.length === 0, `«Desde $» = el mínimo de sus servicios visibles (${tj.length} tarjetas, distintas: ${mal.length})`);
+    const mal = tj.filter((x) => Math.round(parseFloat(x.d.replace(/,/g, '')) * 100) !== Number(sql(`select min(d.c) from (select case when i.svc_kind = 'lav' and jsonb_typeof(i.svc_attrs->'sz') = 'array' then (i.svc_attrs->'sz'->>0)::int else i.price_cents end as c from items i where i.business_id = '${x.id}' and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and coalesce(i.svc_kind, 'fijo') <> all(array['cotiza', 'hora', 'plan', 'grua', 'emer'])) d where d.c > 0`)));
+    ok(mal.length === 0, `«Desde $» = el de la ficha (el mínimo de sus servicios visibles con la regla común) (${tj.length} tarjetas, distintas: ${mal.length})`);
     ok(!(await desborda(p)), 'escritorio 1440: sin desborde');
     // Otra categoría sigue con su fila de siempre.
     await ir(p, '/c/hogar');

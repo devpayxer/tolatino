@@ -38,10 +38,26 @@ const accion = async (p, id, args) => {
   const dep0 = sql(`select deposit_cents from booking_policies where business_id = '${T}'`);
   const tpl = sql(`select id from service_templates where subcategory_id = 'NEG-AUTO-16' and jsonb_array_length(questions) > 0 order by id limit 1`);
   const preguntaEs = sql(`select questions->0->>'es' from service_templates where id = ${tpl}`);
-  const otro = sql(`select b.id from businesses b join business_members m on m.business_id = b.id and m.kind = 'owner' and m.status = 'active' join users u on u.id = m.user_id where u.phone = '+15705556668' and b.status = 'active' limit 1`);
+  // Otro negocio de la semilla, con su dueño (distinto del taller y de su dueño): la prueba no da por hecho ninguna cuenta fija.
+  const [otro, otroTel] = (sql(`select b.id || '|' || substr(u.phone, 3) from businesses b join business_members m on m.business_id = b.id and m.kind = 'owner' and m.status = 'active' join users u on u.id = m.user_id
+    where b.status = 'active' and b.id <> '${T}' and u.phone <> '+1${DUENO}' and u.phone like '+1570555____' order by b.id limit 1`) || '|').split('|');
   const tel = telPropio();
   const yo = sql(`insert into users (phone, first_name, last_name) values ('+1${tel}', 'Prueba', 'AutoAsk') returning id`).split('\n')[0];
   sql(`insert into user_vehicles (user_id, year, make, model, veh_type, size, is_default) values ('${yo}', 2018, 'honda', 'Civic', 's', 's', true)`);
+  // La base como estaba (también si el proceso se corta): el servicio y el depósito del taller; lo de la corrida, cancelado y quitado (nada se borra);
+  // las fotos de la corrida (con una dirección que no existe) dejan de estar visibles.
+  let restaurado = false;
+  const restaurar = () => {
+    if (restaurado) return; restaurado = true;
+    const [sub, tp] = antes.split('|');
+    sql(`update items set subcategory_id = ${sub ? `'${sub}'` : 'null'}, template_id = ${tp || 'null'} where id = ${item}`);
+    sql(`update booking_policies set deposit_cents = ${dep0} where business_id = '${T}'`);
+    sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where user_id = '${yo}' and status in ('pending', 'confirmed')`);
+    sql(`update user_vehicles set removed_at = now() where user_id = '${yo}' and removed_at is null`);
+    sql(`update media set status = 'removed' where uploaded_by = '${yo}' and status <> 'removed'`);
+  };
+  process.on('exit', restaurar);
+for (const sg of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sg, () => process.exit(130));
   const br = await chromium.launch(); const ctx = await br.newContext(); const p = await ctx.newPage();
   try {
     console.log('Auto · reservar con lo que pide el servicio (servidor)');
@@ -95,9 +111,9 @@ const accion = async (p, id, args) => {
     const h1 = await d.content();
     ok(h1.includes(marca) && !h1.includes('ABC1234') && !h1.includes('1HGCM82633A004352'), 'el negocio ve la respuesta y no ve placa ni VIN que el perfil no pide');
     await ctx2.close();
-    if (otro) {
+    if (otro && otroTel) {
       const ctx3 = await br.newContext(); const o = await ctx3.newPage();
-      await entrar(o, '5705556668');
+      await entrar(o, otroTel);
       await o.goto(B + `/panel/${otro}/hoy?det=cita:${C}`, { waitUntil: 'domcontentloaded', timeout: 180000 });
       await o.waitForLoadState('load', { timeout: 90000 }).catch(() => undefined); await o.waitForTimeout(3000);
       const h2 = await o.content();
@@ -113,12 +129,7 @@ const accion = async (p, id, args) => {
     ok(r6 && r6.ok === true, `sin subcategoría reserva igual que hoy (${r6 && (r6.numero || r6.msg && r6.msg.es)})`);
     if (r6 && r6.ok) ok(sql(`select (customer_answers is null and not details ? 'seguro')::text from operations where number = '${r6.numero}'`) === 'true', 'sin perfil no guarda respuestas ni «va por seguro»');
   } catch (e) { fallas++; console.log('  ✗ excepción:', (e && e.stack) || e); }
-  // La base como estaba: el servicio y el depósito del taller; lo de la corrida, cancelado y quitado (nada se borra).
-  const [sub, tp] = antes.split('|');
-  sql(`update items set subcategory_id = ${sub ? `'${sub}'` : 'null'}, template_id = ${tp || 'null'} where id = ${item}`);
-  sql(`update booking_policies set deposit_cents = ${dep0} where business_id = '${T}'`);
-  sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where user_id = '${yo}' and status in ('pending', 'confirmed')`);
-  sql(`update user_vehicles set removed_at = now() where user_id = '${yo}' and removed_at is null`);
+  restaurar();
   await br.close();
   console.log(`\n${fallas ? '✗' : '✓'} vi-auto-ask: ${n - fallas}/${n}`);
   process.exit(fallas ? 1 : 0);

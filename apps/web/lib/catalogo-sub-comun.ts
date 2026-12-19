@@ -52,6 +52,12 @@ export const ESP: Record<string, EspClave> = {
   inspector_pa: { es: "Inspector autorizado de PA", en: "PA authorized inspector", tipo: "otro", donde: { es: "Es una etiqueta de tu negocio; hoy no se cambia desde el panel.", en: "A tag on your business; it is not changed from the panel today." } },
   seguro_choques: { es: "Trabaja con seguros", en: "Works with insurance", tipo: "otro", donde: { es: "Es una etiqueta de tu negocio; hoy no se cambia desde el panel.", en: "A tag on your business; it is not changed from the panel today." } },
 };
+/* Rótulos PÚBLICOS de los interruptores de la especialidad: así le habla la tarjeta y la ficha al cliente (el panel conserva los suyos, en segunda persona). */
+export const ESP_PUB: Record<string, Bi2> = {
+  espera_sala: { es: "Sala de espera", en: "Waiting room" }, transporte_cortesia: { es: "Transporte de cortesía", en: "Courtesy ride" }, vende_piezas: { es: "Vende piezas", en: "Sells parts" },
+  instala: { es: "Instala lo que vende", en: "Installs what it sells" }, pago_plazos: { es: "Pago a plazos", en: "Payment plans" },
+};
+export const espPublica = (k: string, en: boolean) => { const x = ESP_PUB[k]; return x ? (en ? x.en : x.es) : espEtiqueta(k, en); };
 export const ESP_GUARDA = Object.keys(ESP).filter((k) => ESP[k]!.tipo !== "otro"); // las que se guardan en category_attrs.esp
 export const espEtiqueta = (k: string, en: boolean) => { const x = ESP[k]; return x ? (en ? x.en : x.es) : k; };
 export const TIPO_ETIQ: Record<EspTipo, Bi2> = { interruptor: { es: "Interruptor", en: "Switch" }, lista: { es: "Lista de opciones", en: "List of options" }, otro: { es: "Ya vive en otro lado", en: "Lives elsewhere" } };
@@ -84,3 +90,12 @@ export const ASK_ETIQ: Record<"veh" | "vin" | "fotos" | "ubic" | "sintomas" | "s
   veh: { es: "Vehículo", en: "Vehicle" }, vin: { es: "Placa o VIN", en: "Plate or VIN" }, fotos: { es: "Fotos", en: "Photos" }, ubic: { es: "Ubicación", en: "Location" },
   sintomas: { es: "Síntomas", en: "Symptoms" }, seguro: { es: "Seguro", en: "Insurance" },
 };
+
+/* El botón del negocio patrocinado de la categoría con la MISMA regla que la ficha (n/[id]/Oficios.tsx accionDe): pedir y llamar llaman; piezas llama salvo que el negocio
+   tenga tienda; sin citas en línea (o sin teléfono para llamar) queda el botón de siempre (null). Nunca «Pedir ahora»: ese flujo llega con otro mandato. */
+export function ctaPatrocinado(cta: string, o: { cita: boolean; tienda: boolean; tel: boolean }): "reservar" | "cotizar" | "llamar" | "piezas" | null {
+  if (!o.cita) return null;
+  if (cta === "reservar" || cta === "cotizar") return cta;
+  if (cta === "piezas" && o.tienda) return "piezas";
+  return o.tel ? "llamar" : null;
+}

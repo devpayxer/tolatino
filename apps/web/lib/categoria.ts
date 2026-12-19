@@ -118,7 +118,7 @@ export type Resultado = {
   desdeCents?: number | null; llegaHoy?: { antesDe: number | null; h24: boolean; tarifaCents?: number | null } | null; oferta?: string | null;
   // Auto (mandato B): el botón y la familia del perfil de su subcategoría PRINCIPAL (la primera de subcategory_ids); null sin perfil. «desdeCents» en Auto
   // = su servicio visible (SERVICIO_VIVO) más barato con precio.
-  perfilSub?: { cta: Cta; familia: Familia } | null;
+  perfilSub?: { cta: Cta; familia: Familia; cita: boolean } | null;
 };
 
 /* El SQL de UNA clave de filtro simple (no precio, lugar ni distancia): las que no son etiquetas de filter_values y, si no, la etiqueta. */
@@ -212,7 +212,7 @@ export const EXTRAS = (x: string) =>
                                             and not i.is_extra and i.price_cents > 0)
         when ${x}.cat = 'NEG-AUTO' then (select min(d.c) from (select case when i.svc_kind = 'lav' and jsonb_typeof(i.svc_attrs->'sz') = 'array' then (i.svc_attrs->'sz'->>0)::int else i.price_cents end as c
                                            from items i where i.business_id = ${x}.id and ${SERVICIO_VIVO("i")} and coalesce(i.svc_kind, 'fijo') <> all(${SIN_DESDE_SQL})) d where d.c > 0) end as "desdeCents",
-   case when ${x}.cat = 'NEG-AUTO' then (select case when p.subcategory_id is not null then jsonb_build_object('cta', p.cta, 'familia', p.family) end
+   case when ${x}.cat = 'NEG-AUTO' then (select case when p.subcategory_id is not null then jsonb_build_object('cta', p.cta, 'familia', p.family, 'cita', (select 'citas' = any(bb.modules_on) and coalesce(bb.modules_off->'citas', 'null'::jsonb) in ('null'::jsonb, 'false'::jsonb) from businesses bb where bb.id = ${x}.id)) end
                                            from unnest(${x}.subs) with ordinality u(id, n) join subcategorias_vivas sv on sv.id = u.id
                                            left join subcategory_profiles p on p.subcategory_id = sv.id order by u.n limit 1) end as "perfilSub",
    case when ${x}.cat in ('NEG-AUTO', 'NEG-HOGAR') then (select jsonb_build_object('antesDe', ts.same_day_cutoff_h, 'h24', ts.h24, 'tarifaCents', ts.labor_rate_cents) from trade_settings ts where ts.business_id = ${x}.id) end as "llegaHoy",

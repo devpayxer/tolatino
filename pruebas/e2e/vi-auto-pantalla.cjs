@@ -23,7 +23,10 @@ const vis = async (l) => { const k = await l.count(); for (let i = 0; i < k; i++
 const clic = async (l) => { for (let i = 0; i < 120; i++) { const x = await vis(l); if (x) return x.click(); await new Promise((r) => setTimeout(r, 500)); } throw new Error('no visible: ' + l); };
 const sinOcupado = async (p) => { await p.waitForTimeout(400); await p.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 120000 }); };
 const err = [];
-const vigila = (p, nombre) => { p.on('pageerror', (e) => err.push(nombre + ' ' + e.message)); p.on('console', (x) => { if (x.type() === 'error' && !/Failed to load|404|pexels|ERR_|favicon|hydrated but some attributes/.test(x.text())) err.push(nombre + ' console ' + x.text()); }); };
+// Solo se descarta lo que falla en OTRO origen (fotos externas) o el favicon, mirando la dirección del mensaje; un aviso de la propia página (hidratación incluida) cuenta.
+const ajeno = (x) => { try { const u = new URL(x.location().url); return u.origin !== new URL(B).origin || /\/favicon/.test(u.pathname); } catch { return false; } };
+// (el único 429 propio que se tolera: el freno de pedir código, que entrar() reintenta a propósito)
+const vigila = (p, nombre) => { p.on('pageerror', (e) => err.push(nombre + ' ' + e.message)); p.on('console', (x) => { if (x.type() === 'error' && !ajeno(x) && !(/\b429\b/.test(x.text()) && x.location().url.endsWith('/api/cuenta/codigo'))) err.push(nombre + ' console ' + x.text() + ' ' + x.location().url); }); };
 const GO = { waitUntil: 'domcontentloaded', timeout: 240000 };
 
 (async () => {
@@ -37,6 +40,20 @@ const GO = { waitUntil: 'domcontentloaded', timeout: 240000 };
   const preg = JSON.parse(sql(`select questions::text from service_templates where id = ${tpl}`));
   const tel = telPropio();
   const yo = sql(`insert into users (phone, first_name, last_name) values ('+1${tel}', 'Prueba', 'AutoPantalla') returning id`).split('\n')[0];
+  // La base como estaba (también si el proceso se corta).
+  let restaurado = false;
+  const restaurar = () => {
+    if (restaurado) return; restaurado = true;
+    const [sub, tp] = antes.split('|'), [sub2, tp2] = antesPre.split('|');
+    sql(`update items set subcategory_id = ${sub ? `'${sub}'` : 'null'}, template_id = ${tp || 'null'} where id = ${item}`);
+    sql(`update items set subcategory_id = ${sub2 ? `'${sub2}'` : 'null'}, template_id = ${tp2 || 'null'} where id = ${pre}`);
+    sql(`update subcategory_profiles set ask = '${askAntes}'::jsonb where subcategory_id = '${SUB}'`);
+    sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where user_id = '${yo}' and status in ('pending', 'confirmed')`);
+    sql(`update user_vehicles set removed_at = now() where user_id = '${yo}' and removed_at is null`);
+    sql(`update media set status = 'removed' where uploaded_by = '${yo}' and status <> 'removed'`);
+  };
+  process.on('exit', restaurar);
+for (const sg of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sg, () => process.exit(130));
   const br = await chromium.launch();
   const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); const m = await ctx.newPage(); vigila(m, 'móvil');
   const perfil = (o) => sql(`update subcategory_profiles set ask = '${JSON.stringify({ veh: 'req', vin: 'opt', ubic: 'no', fotos: 'opt', seguro: true, sintomas: false, ...o })}'::jsonb where subcategory_id = '${SUB}'`);
@@ -137,14 +154,7 @@ const GO = { waitUntil: 'domcontentloaded', timeout: 240000 };
     ok(sql(`select (customer_answers is null and not details ? 'seguro')::text from operations where number = '${C2}'`) === 'true', `${C2}: sin perfil no guarda respuestas ni seguro`);
     ok(err.length === 0, 'sin errores de consola: ' + err.join(' | '));
   } catch (e) { fallas++; console.log('  ✗ excepción:', (e && e.stack) || e); try { await m.screenshot({ path: OUT + 'fallo-m.png', fullPage: true }); } catch {} }
-  // La base como estaba.
-  const [sub, tp] = antes.split('|');
-  sql(`update items set subcategory_id = ${sub ? `'${sub}'` : 'null'}, template_id = ${tp || 'null'} where id = ${item}`);
-  const [sub2, tp2] = antesPre.split('|');
-  sql(`update items set subcategory_id = ${sub2 ? `'${sub2}'` : 'null'}, template_id = ${tp2 || 'null'} where id = ${pre}`);
-  sql(`update subcategory_profiles set ask = '${askAntes}'::jsonb where subcategory_id = '${SUB}'`);
-  sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where user_id = '${yo}' and status in ('pending', 'confirmed')`);
-  sql(`update user_vehicles set removed_at = now() where user_id = '${yo}' and removed_at is null`);
+  restaurar();
   await br.close();
   console.log(`\n${fallas ? '✗' : '✓'} vi-auto-pantalla: ${n - fallas}/${n}`);
   process.exit(fallas ? 1 : 0);

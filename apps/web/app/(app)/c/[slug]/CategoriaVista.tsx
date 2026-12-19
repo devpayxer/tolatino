@@ -7,7 +7,7 @@ import { CFGS, condsEstado, contar, contarSubs, contextoVista, leerEstado, type 
 import { contarVistas, vitrinaCategoria } from "@/lib/patrocinio";
 import { textosT } from "@/lib/cms";
 import { usd } from "@/lib/dinero-comun";
-import { ctaEtiqueta, ESP, espEtiqueta } from "@/lib/catalogo-sub-comun";
+import { ctaEtiqueta, ctaPatrocinado, ESP, espPublica } from "@/lib/catalogo-sub-comun";
 import { contexto } from "@/lib/eventos";
 import { diaFiesta } from "@/lib/fiestas-comun";
 import type { Lang } from "@/lib/idioma";
@@ -72,7 +72,10 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
 
   const lineaHoy = (b: Tarjeta) => { const c = b.chips.find((x) => x.variant === "slot")?.label ?? "", m = /^(Hoy|Tonight):\s*/.exec(c); return m ? c.slice(m[0].length) : /^(Se acabó por hoy|Out for today)\b/.test(c) ? c : null; };
   /* Auto: el botón de cada patrocinado es el de su subcategoría principal (perfilSub.cta); sin perfil, el de siempre. */
-  const botonDe = (v: { perfilSub?: { cta: string } | null }) => (cat === "NEG-AUTO" && v.perfilSub ? ctaEtiqueta(v.perfilSub.cta, !es) : "") || cfg.boton[lang];
+  const botonDe = (v: { perfilSub?: { cta: string; cita?: boolean } | null; tags: string[]; phone: string | null }) => {
+    const c = cat === "NEG-AUTO" && v.perfilSub ? ctaPatrocinado(v.perfilSub.cta, { cita: v.perfilSub.cita !== false, tienda: v.tags.includes("tienda"), tel: !!v.phone }) : null;
+    return (c ? ctaEtiqueta(c, !es) : "") || cfg.boton[lang];
+  };
   const patrocinados = spon0.map((x, i) => ({ sid: vit[i]!.sid, t: { ...x, cta: botonDe(vit[i]!), offer: x.historia?.avisos.find((a) => a.t === "of")?.texto ?? null } as Tarjeta }));
   if (patrocinados.length && !ctxEv.robot) after(() => contarVistas("negocio", patrocinados.map((x) => x.sid), userId, userId ? null : ctxEv.dev));
   const semillas = res.pagina === 0 && !filtrando ? (await db().query<{ id: string; name: string; address: string | null; phone: string | null }>(
@@ -214,11 +217,12 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
       const hoy = b.pro ? lineaHoy(tj) : null, ll = b.llegaHoy;
       if (hoy) p.push({ texto: hoy, tono: /^(Se acabó|Out for)/.test(hoy) ? "ambar" : "verde" });
       if (oferta) p.push(oferta);
+      if (has("walkin")) p.push({ texto: L("Sin cita", "Walk-ins"), tono: "gris" });
       if (b.desdeCents) p.push({ texto: L(`Desde ${usd(b.desdeCents)}`, `From ${usd(b.desdeCents)}`), tono: "gris" });
       if (ll?.antesDe != null && has("sameday")) p.push({ texto: L(`Listo hoy · antes de las ${horaCorta(ll.antesDe)}`, `Same day · before ${horaCorta(ll.antesDe)}`), tono: "verde" });
       else if (ll?.h24) p.push({ texto: L("Atiende 24/7", "Open 24/7"), tono: "verde" });
       const esp = (b.attrs.esp ?? {}) as Record<string, unknown>;
-      Object.keys(ESP).filter((k) => ESP[k]!.tipo === "interruptor" && esp[k] === true).slice(0, 2).forEach((k) => p.push({ texto: espEtiqueta(k, !es), tono: "gris" }));
+      Object.keys(ESP).filter((k) => ESP[k]!.tipo === "interruptor" && esp[k] === true).slice(0, 2).forEach((k) => p.push({ texto: espPublica(k, !es), tono: "gris" }));
     } else {
       /* Lo que el negocio dijo de sí en su tarjeta (attrs.tarjeta: «eta» y «fee», los que ya salían) y la línea de hoy («Hoy: cover $15 · 18+», «Se acabó por hoy»). */
       const hoy = b.pro ? lineaHoy(tj) : null;
