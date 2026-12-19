@@ -16,19 +16,24 @@
 --   · Avisos de la pieza, con la forma de biz_pq / pq_resp / pq_cerrado: biz_pz (al negocio), pz_resp (a la persona) y pz_cerrado (al negocio).
 --   · La lista «Respondidas» del panel (cursor por answered_at, id) sale de las filas de destino de ese negocio: su índice. request_targets no es
 --     tabla grande (guardianes/run.mjs TABLAS_GRANDES): va aquí, dentro de la transacción.
+--   · La cola del equipo (Super Admin › Colas › Cotizaciones, cursor por created_at, id): su índice parcial sobre las cotizaciones y piezas.
+--     service_requests tampoco es tabla grande: va aquí, dentro de la transacción.
 --   · La clave de doble toque (form->>'clave') pasa a ser única por persona en la 0495 (índice concurrente en su propio archivo). Para que ese índice
---     no falle a ciegas, aquí se apartan las repetidas viejas: de cada (persona, clave) con más de una solicitud se queda la primera con su clave y
---     las demás la guardan como «clave_rep» (la misma clave, fuera del alcance del índice). Nada se borra. En la base local no hay ninguna; la app
+--     no falle a ciegas, aquí se apartan las repetidas viejas: de cada (persona, clave) con más de una solicitud conserva su clave la viva (enviada
+--     o respondida) y, entre iguales, la primera; las demás la guardan como «clave_rep» (la misma clave, fuera del alcance del índice). Nada se borra. En la base local no hay ninguna; la app
 --     que sirve ya devuelve la existente antes de crear otra, así que en el sandbox solo podría haberlas por dos toques simultáneos.
 --
 -- compatible: solo amplía. Los checks nuevos admiten todo lo que inserta la app anterior (P-/Q-/E- con su modo; Hogar con casa; los pre-estimados y
--- urgencias de Auto como hoy); el disparador solo niega «ten» y «con» (que la app anterior no escribe) y la forma de una pieza (que no existe aún);
--- las llaves, los avisos y el índice son nuevos y la app anterior no los lee. Las claves repetidas apartadas no las vuelve a buscar nadie (la app
--- anterior busca la clave de la solicitud que está mandando, que es nueva).
--- Vuelta atrás: la app anterior ignora todo esto; puede quedarse. Para quitarlo: drop trigger request_targets_forma, drop function
--- request_targets_forma y pieza_entero, el check de estados de request_targets y los de service_requests a los de antes (mode in ('pre','pq','em'),
--- number '^[PQE]-\d{1,10}$', lugar como en la 0488), drop constraint service_requests_auto_al_taller_chk y service_requests_pz_chk, drop index
--- request_targets_respondidas_idx; las llaves y los avisos pueden quedarse (nadie más los lee). Las claves apartadas («clave_rep») se quedan.
+-- urgencias de Auto como hoy); el disparador solo niega «ten» y «con» (que la app anterior no escribe) y la forma de una pieza; las llaves, los
+-- avisos y los índices son nuevos y la app anterior no los lee. Las claves repetidas apartadas no las vuelve a buscar nadie (la app anterior busca
+-- la clave de la solicitud que está mandando, que es nueva). Mientras no haya piezas («pz») vivas, la app anterior sirve igual. Con piezas vivas,
+-- la app anterior no las vence ni las muestra en el panel: antes de volver a ella, una orden aparte las cierra sin borrar nada (service_requests y
+-- sus request_targets vivos de mode 'pz' a 'expired'), y la persona las ve vencidas.
+-- Vuelta atrás: los checks ampliados (mode, number, pz_chk, lugar_chk, auto_al_taller_chk y los estados de request_targets) se quedan: solo
+-- amplían y la app anterior los cumple. Restaurar los de antes solo se puede sin filas «pz», sin destinos «ten»/«con» y sin cotizaciones de Auto
+-- vivas; nada se borra para lograrlo. Lo nuevo que sí se quita: drop trigger request_targets_forma, drop function request_targets_forma y
+-- pieza_entero, drop index request_targets_respondidas_idx y service_requests_cola_cot_idx; las llaves y los avisos pueden quedarse (nadie más los
+-- lee). Las claves apartadas («clave_rep») se quedan.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -53,9 +58,10 @@ alter table service_requests add constraint service_requests_auto_al_taller_chk 
   or (home_id is null and address_text is null and address_ref is null and address_geom is null and tow_dest is null));
 
 -- ════════════════════ La clave de doble toque: las repetidas viejas se apartan (para la 0495) ════════════════════
--- Repetible: solo toca las que todavía tienen «clave» y no son la primera de su (persona, clave).
-update service_requests s set form = (s.form - 'clave') || jsonb_build_object('clave_rep', s.form->'clave'), updated_at = now()
-  from (select id, row_number() over (partition by user_id, form->>'clave' order by created_at, id) as n from service_requests where form ? 'clave') d
+-- Repetible: solo toca las que todavía tienen «clave» y no son la que la conserva (la viva primero; entre iguales, la más vieja). No toca updated_at.
+update service_requests s set form = (s.form - 'clave') || jsonb_build_object('clave_rep', s.form->'clave')
+  from (select id, row_number() over (partition by user_id, form->>'clave' order by (status in ('sent', 'answered')) desc, created_at, id) as n
+          from service_requests where form ? 'clave') d
  where d.id = s.id and d.n > 1;
 
 -- ════════════════════ request_targets: la respuesta de una pieza ════════════════════
@@ -102,6 +108,9 @@ create trigger request_targets_forma before insert or update of status, reply, r
 
 -- La lista «Respondidas» del panel: las filas de destino de un negocio, por cursor (answered_at, id).
 create index if not exists request_targets_respondidas_idx on request_targets (business_id, answered_at desc, id desc) where answered_at is not null;
+
+-- La cola del equipo: cotizaciones y piezas, las más nuevas primero, por cursor (created_at, id).
+create index if not exists service_requests_cola_cot_idx on service_requests (created_at desc, id desc) where mode in ('pq', 'pz');
 
 -- ════════════════════ Configuración (Hogar y Auto) ════════════════════
 insert into config_keys (key, min, max, def, unit, section, label, help, editable, bloqueo, edit_in, sort) values

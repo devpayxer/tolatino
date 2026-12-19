@@ -98,7 +98,7 @@ export async function pedirPre(userId: string, f: PreIn): Promise<Res<{ numero: 
   if (fotos.length > 6) return no("Hasta 6 fotos.", "Up to 6 photos.");
   const cuando = CUANDO.includes(String(f.cuando)) ? String(f.cuando) : "sem";
   let numero = "", biz = "", svcN: { es: string; en: string } = { es: "", en: "" };
-  const r = await tx(async (c): Promise<Res<{ numero: string }>> => {
+  const r = await laQueYaExiste(userId, f.clave, () => tx(async (c): Promise<Res<{ numero: string }>> => {
     const ya = (await c.query<{ number: string }>(`select number from service_requests where user_id = $1 and form->>'clave' = $2`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
     const s = (await c.query<{ id: string; k: string; name: Bi; cat: string; city: string; bstatus: string; pausa: boolean; w: string | null }>(
@@ -154,8 +154,8 @@ export async function pedirPre(userId: string, f: PreIn): Promise<Res<{ numero: 
     if (ok.rowCount !== fotos.length) { await c.query("rollback"); return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again."); }
     biz = f.negocio; svcN = { es: s.name.es, en: s.name.en || s.name.es };
     return { ok: true, numero };
-  });
-  if (r.ok && biz) {
+  }));
+  if (r.ok && biz && r.numero === numero) {
     const cl = (await db().query<{ n: string }>(`select nullif(first_name, '') as n from users where id = $1`, [userId])).rows[0]?.n || { es: "Un cliente", en: "A customer" };
     await (await import("./avisos")).avisarNegocio(biz, "biz_preest", { cliente: cl, svc: svcN }, { href: `/panel/${biz}/hoy?det=sol:${r.numero}`, ref: ["request", r.numero] });
   }
@@ -271,8 +271,12 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
   if (!NUM.test(numero)) return no("Esa solicitud no existe.", "That request does not exist.");
   await vencerSolicitudes({ userId });
   const r = await tx(async (c): Promise<Res & { biz?: string[]; mode?: string; svc?: { es: string; en: string }; cl?: string; mi?: Record<string, string> }> => {
-    const s = (await c.query<{ id: string; st: string; mode: string; svc: string; svc_en: string; cl: string | null; rubro: string; ek: string; lat: number | null; lng: number | null; ciudad: string }>(`select r.id::text, r.status as st, r.mode, coalesce(r.form#>>'{svc,es}', '') as svc, coalesce(nullif(r.form#>>'{svc,en}', ''), r.form#>>'{svc,es}', '') as svc_en, nullif(u.first_name, '') as cl,
-      r.rubro, coalesce(r.form->>'ek', '') as ek, st_y(r.address_geom::geometry) as lat, st_x(r.address_geom::geometry) as lng, r.city_id as ciudad
+    const s = (await c.query<{ id: string; st: string; mode: string; svc: string; svc_en: string; cl: string | null; rubro: string; ek: string; lat: number | null; lng: number | null; ciudad: string;
+      origen: string | null; pieza: string | null; z: number | null; neg: string | null }>(`select r.id::text, r.status as st, r.mode, coalesce(r.form#>>'{svc,es}', '') as svc, coalesce(nullif(r.form#>>'{svc,en}', ''), r.form#>>'{svc,es}', '') as svc_en, nullif(u.first_name, '') as cl,
+      r.rubro, coalesce(r.form->>'ek', '') as ek, st_y(r.address_geom::geometry) as lat, st_x(r.address_geom::geometry) as lng, r.city_id as ciudad,
+      case when r.form->>'origen' ~ '^[0-9]{1,18}$' then r.form->>'origen' end as origen, r.form->>'pieza' as pieza,
+      case when r.form->>'z' ~ '^[0-2]$' then (r.form->>'z')::int end as z,
+      (select i.business_id from items i where r.form->>'origen' ~ '^[0-9]{1,18}$' and i.id = (r.form->>'origen')::bigint) as neg
       from service_requests r join users u on u.id = r.user_id where r.user_id = $1 and r.number = $2 for update of r`, [userId, numero])).rows[0];
     if (!s) return no("Esa solicitud no existe.", "That request does not exist.");
     if (que === "cancelar") {
@@ -307,8 +311,27 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
       }
       return { ok: true, biz: B, mode: s.mode, svc: { es: s.svc, en: s.svc_en }, cl: s.cl ?? undefined, mi: Object.fromEntries(L.map((x) => [x.id, x.millas != null ? String(x.millas) : "—"])) };
     }
-    await c.query(`update service_requests set status = 'sent', respond_by = now() + case when mode = 'pq' then make_interval(hours => ${cfgSql("sol_pq_h")}) when mode = 'pz' then make_interval(hours => ${cfgSql("sol_pz_h")}) when mode = 'em' then make_interval(mins => ${cfgSql("sol_em_min")}) else make_interval(hours => ${cfgSql("sol_pre_h")}) end, updated_at = now() where id = $1::bigint`, [s.id]);
-    const B = (await c.query<{ b: string }>(`update request_targets set status = 'sent', notified_at = now() where request_id = $1::bigint and status = 'expired' returning business_id as b`, [s.id])).rows.map((x) => x.b);
+    // Cotizar a hasta 3 y piezas: el mismo candado por persona que al pedir («pq:»).
+    if (s.mode === "pq" || s.mode === "pz") await c.query(`select pg_advisory_xact_lock(hashtext('pq:' || $1::text))`, [userId]);
+    // Auto (cotización o pieza): lo mismo que al pedir. Interruptor global, una abierta por servicio (y por pieza), los topes de la persona (abiertas y
+    // al día: el envío de nuevo cuenta en el día) y solo vuelven a recibirla los negocios que hoy siguen siendo candidatos (activos, cotizaciones sin
+    // pausa, bajo su tope del día, plan y vehículo); si no queda ninguno, lo mismo que al pedir.
+    let solo: string[] | null = null;
+    const pqAuto = s.rubro === "auto" && (s.mode === "pq" || s.mode === "pz");
+    if (pqAuto) {
+      const pz = s.mode === "pz";
+      if ((await valor(pz ? "sol_pz" : "sol_pq_auto")) !== 1) return pz ? PZ_APAGADO : PQ_APAGADO;
+      if (!s.origen || !s.neg) return pz ? SIN_TIENDA_PZ : SIN_TALLER;
+      if (await abiertaDe(c, userId, pz ? "pz" : "pq", s.origen, pz ? s.pieza ?? "" : null, s.id)) return YA_ABIERTA;
+      const T = await valores("sol_pq_abiertas", "sol_pq_dia"), cuenta = await cuentaPq(c, userId);
+      if (cuenta.abiertas >= T.sol_pq_abiertas) return (pz ? topePzAbiertas : topePqAbiertas)(T.sol_pq_abiertas);
+      if (cuenta.hoy >= T.sol_pq_dia) return (pz ? topePzDia : topePqDia)(T.sol_pq_dia);
+      solo = (await candAuto(c, userId, s.neg, s.origen, pz ? "pz" : "pq", s.z)).map((x) => x.id);
+      if (!(await c.query(`select 1 from request_targets where request_id = $1::bigint and status = 'expired' and business_id = any($2::text[])`, [s.id, solo])).rowCount) return pz ? SIN_TIENDA_PZ : SIN_TALLER;
+    }
+    await c.query(`update service_requests set status = 'sent', respond_by = now() + case when mode = 'pq' then make_interval(hours => ${cfgSql("sol_pq_h")}) when mode = 'pz' then make_interval(hours => ${cfgSql("sol_pz_h")}) when mode = 'em' then make_interval(mins => ${cfgSql("sol_em_min")}) else make_interval(hours => ${cfgSql("sol_pre_h")}) end, updated_at = now(),
+                     form = case when $2::boolean then jsonb_set(form, '{re}', (case when jsonb_typeof(form->'re') = 'array' then form->'re' else '[]'::jsonb end) || to_jsonb(now())) else form end where id = $1::bigint`, [s.id, pqAuto]);
+    const B = (await c.query<{ b: string }>(`update request_targets set status = 'sent', notified_at = now() where request_id = $1::bigint and status = 'expired' and ($2::text[] is null or business_id = any($2::text[])) returning business_id as b`, [s.id, solo])).rows.map((x) => x.b);
     return { ok: true, biz: B, mode: s.mode, svc: { es: s.svc, en: s.svc_en }, cl: s.cl ?? undefined };
   });
   const millasDe: Record<string, string> = (r.ok && "mi" in r && r.mi) || {};
@@ -483,14 +506,18 @@ export async function solicitudesRespondidas(negocio: string, cursor: string | n
 }
 
 /* ── Reservar con el pre-estimado (lo llama el Booking dentro de su transacción): debe ser de la persona, de ese negocio,
-   con rango o «hay que verlo», y vigente. Marca la solicitud como usada y deja el rango en la cita. ── */
-export async function usarPre(c: PoolClient, userId: string, numero: string, negocio: string): Promise<{ num: string; lo: number; hi: number; fotos: string[]; nota: string; lugar: Lugar | null } | null> {
-  if (!NUM.test(numero)) return null;
+   con rango o «hay que verlo», y vigente, y la cita es del servicio cotizado (o, con «hay que verlo», del diagnóstico o la visita de ese negocio).
+   Marca la solicitud como usada y deja el rango en la cita. ── */
+/* El servicio de la cita ($4) es el del destino cotizado, o con «hay que verlo» un diagnóstico o visita vivo del mismo negocio. */
+const MISMO_SERVICIO = `(t.item_id = $4::bigint or (t.status = 'see' and exists (select 1 from items d where d.id = $4::bigint and d.business_id = t.business_id and d.module = 'svc'
+  and d.svc_kind in ('diag', 'visita') and d.removed_at is null)))`;
+export async function usarPre(c: PoolClient, userId: string, numero: string, negocio: string, svc: string): Promise<{ num: string; lo: number; hi: number; fotos: string[]; nota: string; lugar: Lugar | null } | null> {
+  if (!NUM.test(numero) || !/^\d{1,18}$/.test(String(svc))) return null;
   // Auto C1 · El lugar del carro de un pre-estimado a domicilio viaja a la cita (de la persona dueña: es la misma solicitud).
   const t = (await c.query<{ rid: string; tid: string; reply: { lo: number; hi: number }; nota: string; texto: string | null; ref: string | null; lat: number | null; lng: number | null; ciudad: string | null }>(
     `select r.id::text as rid, t.id::text as tid, t.reply, coalesce(r.form->>'nota', '') as nota, r.address_text as texto, r.address_ref as ref,
             st_y(r.address_geom::geometry) as lat, st_x(r.address_geom::geometry) as lng, r.city_id as ciudad from service_requests r join request_targets t on t.request_id = r.id
-      where r.user_id = $1 and r.number = $2 and t.business_id = $3 and t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now() for update of r, t`, [userId, numero, negocio])).rows[0];
+      where r.user_id = $1 and r.number = $2 and t.business_id = $3 and t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now() and ${MISMO_SERVICIO} for update of r, t`, [userId, numero, negocio, svc])).rows[0];
   if (!t) return null;
   await c.query(`update request_targets set status = 'used' where id = $1::bigint`, [t.tid]);
   await c.query(`update service_requests set status = 'used', updated_at = now() where id = $1::bigint`, [t.rid]);
@@ -508,12 +535,12 @@ export async function ligarCita(numero: string, opNumero: string) {
 }
 
 /* Para el Booking: el pre-estimado o presupuesto vigente que la persona trae (solo lectura; usarPre lo confirma al enviar). */
-export async function preVigente(userId: string, numero: string, negocio: string): Promise<{ num: string; lo: number; hi: number; nota: string; mode: string; lugar: boolean } | null> {
-  if (!NUM.test(numero)) return null;
+export async function preVigente(userId: string, numero: string, negocio: string, svc: string): Promise<{ num: string; lo: number; hi: number; nota: string; mode: string; lugar: boolean } | null> {
+  if (!NUM.test(numero) || !/^\d{1,18}$/.test(String(svc))) return null;
   // lugar: el pre-estimado ya trae dónde está el carro (a domicilio); al reservar con él, el servidor lo reutiliza (usarPre) y la pantalla no lo vuelve a pedir.
   return (await db().query<{ num: string; lo: number; hi: number; nota: string; mode: string; lugar: boolean }>(
     `select r.number as num, (t.reply->>'lo')::int as lo, (t.reply->>'hi')::int as hi, coalesce(r.form->>'nota', '') as nota, r.mode, (r.address_geom is not null) as lugar from service_requests r join request_targets t on t.request_id = r.id
-      where r.user_id = $1 and r.number = $2 and t.business_id = $3 and t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now()`, [userId, numero, negocio])).rows[0] ?? null;
+      where r.user_id = $1 and r.number = $2 and t.business_id = $3 and t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now() and ${MISMO_SERVICIO}`, [userId, numero, negocio, svc])).rows[0] ?? null;
 }
 
 /* ── Presupuesto a hasta 3 (pq): Hogar (servicios «presupuesto») y, C-2a (19 dic), cotizar un trabajo de Auto a hasta 3 talleres. Un solo motor; qué
@@ -563,11 +590,15 @@ const lugarGuardado = (u: string) => `select a.geo from user_addresses a left jo
 const CAND_ORIGEN = { pq: "i.svc_kind = 'cotiza' and sp.cta = 'cotizar'", pz: "sp.cta = 'piezas'" } as const;
 const CAND_SERVICIO = { pq: "i.svc_kind = 'cotiza' and i.subcategory_id = o.sub",
   pz: "exists (select 1 from subcategory_profiles s2 where s2.subcategory_id = i.subcategory_id and s2.cta = 'piezas')" } as const;
-async function candAuto(c: Q, userId: string | null, negocio: string, svc: string, modo: "pq" | "pz" = "pq"): Promise<CandPq[]> {
+/* z: sin vehículo guardado, el tamaño que eligió la persona (0 carro, 1 SUV o pickup, 2 van) pasa la misma regla de clase con TODOS los candidatos.
+   El tope del día por negocio (sol_pq_max_neg) se cuenta sin candado por negocio: entre personas que piden a la vez al mismo negocio puede pasarse
+   por pocas (un tope aproximado, que no promete exactitud). */
+async function candAuto(c: Q, userId: string | null, negocio: string, svc: string, modo: "pq" | "pz" = "pq", z: number | null = null): Promise<CandPq[]> {
   return (await c.query<CandPq>(
     `with o as (select i.subcategory_id as sub, b.city_id, coalesce(sp.ask->>'veh', 'no') as veh from businesses b join items i on i.business_id = b.id join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id
                  where b.id = $1 and i.id = $2::bigint and b.category_id = 'NEG-AUTO' and ${CAND_ORIGEN[modo]}),
-          v as (select case when size = 'v' then 's' else size end as cls, make from user_vehicles where user_id = $3::uuid and removed_at is null order by is_default desc, created_at desc limit 1),
+          v0 as (select case when size = 'v' then 's' else size end as cls, make from user_vehicles where user_id = $3::uuid and removed_at is null order by is_default desc, created_at desc limit 1),
+          v as (select cls, make from v0 union all select case when $4::int = 0 then 'c' else 's' end, 'otra' where $4::int is not null and not exists (select 1 from v0)),
           lg as (${lugarGuardado("$3")})
      select b.id, b.name as nombre, b.logo_url as foto, p.id::text as item, p.price_cents as visita, true as ok,
             (select round((ST_Distance(l.geo, b.geo_publico) / 1609.344)::numeric, 1)::float from lg l where b.geo_publico is not null) as millas,
@@ -580,16 +611,16 @@ async function candAuto(c: Q, userId: string | null, negocio: string, svc: strin
               where t.business_id = b.id and t.notified_at > now() - interval '1 day' and r.mode in ('pq', 'pz')) < ${cfgSql("sol_pq_max_neg")}
         and (o.veh = 'no' or not exists (select 1 from v where (jsonb_typeof(b.category_attrs->'veh') = 'array' and not (b.category_attrs->'veh' ? v.cls))
                                                          or (jsonb_typeof(b.category_attrs->'mk') = 'array' and v.make <> 'otra' and not (b.category_attrs->'mk' ? v.make))))
-      order by (b.id = $1) desc, millas nulls last, b.name, b.id limit 12`, [negocio, svc, userId])).rows;
+      order by (b.id = $1) desc, millas nulls last, b.name, b.id limit 12`, [negocio, svc, userId, z])).rows;
 }
 
 /* Los candidatos de un servicio: Hogar como siempre; Auto solo con el interruptor global encendido (sol_pq_auto) y un servicio que admitePq. */
-export async function candidatosPq(userId: string | null, negocio: string, svc: string): Promise<CandPq[]> {
+export async function candidatosPq(userId: string | null, negocio: string, svc: string, z: number | null = null): Promise<CandPq[]> {
   if (!/^\d{1,18}$/.test(svc) || typeof negocio !== "string") return [];
   const o = await origenPq(db(), negocio, svc);
   if (o && rubroDe(o.cat) === "auto") {
     if (!admitePq("auto", o.k, o) || o.pausa || o.bstatus !== "active" || (await valor("sol_pq_auto")) !== 1) return [];
-    return candAuto(db(), userId, negocio, svc);
+    return candAuto(db(), userId, negocio, svc, "pq", z);
   }
   return candHogar(userId, negocio, svc);
 }
@@ -606,9 +637,36 @@ const claveRepetida = (e: unknown) => (e as { code?: string; constraint?: string
 async function yaPorClave(userId: string, clave: string): Promise<string | null> {
   return (await db().query<{ number: string }>(`select number from service_requests where user_id = $1 and form->>'clave' = $2 order by created_at, id limit 1`, [userId, clave])).rows[0]?.number ?? null;
 }
-/* Abierta = esperando respuesta, o ya respondida y su precio vale todavía. Una por servicio y persona; topes por persona (sol_pq_abiertas a la vez y
-   sol_pq_dia al día, cotizaciones y piezas de Auto). */
-const ABIERTA_PQ = "(r.status = 'sent' or (r.status = 'answered' and r.valid_until > now()))";
+/* Toda solicitud con clave (pre-estimado, cotización, pieza, urgencia): dos toques con la misma clave al mismo tiempo dejan una sola; el otro recibe la que
+   ya existe, sin error. */
+async function laQueYaExiste(userId: string, clave: string, pedir: () => Promise<Res<{ numero: string }>>): Promise<Res<{ numero: string }>> {
+  try {
+    return await pedir();
+  } catch (e) {
+    if (!claveRepetida(e)) throw e;
+    const ya = await yaPorClave(userId, clave);
+    if (!ya) throw e;
+    return { ok: true, numero: ya };
+  }
+}
+/* Abierta = esperando respuesta, o ya respondida y su precio vale todavía, o respondida (también solo con «no») mientras otro destino puede contestar
+   dentro de su plazo. Una por servicio y persona (en una pieza, por la misma pieza); topes por persona (sol_pq_abiertas a la vez y sol_pq_dia al día,
+   cotizaciones y piezas de Auto; cada «Mandar otra vez» cuenta en el día como un envío). */
+const ABIERTA_PQ = "(r.status = 'sent' or (r.status = 'answered' and (r.valid_until > now() or (r.respond_by > now() and exists (select 1 from request_targets x where x.request_id = r.id and x.status = 'sent')))))";
+const ENVIOS_HOY = "((r.created_at > now() - interval '1 day')::int + (select count(*) from jsonb_array_elements_text(case when jsonb_typeof(r.form->'re') = 'array' then r.form->'re' else '[]'::jsonb end) e(v) where e.v::timestamptz > now() - interval '1 day'))";
+async function cuentaPq(c: Q, userId: string): Promise<{ abiertas: number; hoy: number }> {
+  return (await c.query<{ abiertas: number; hoy: number }>(
+    `select count(*) filter (where ${ABIERTA_PQ})::int as abiertas, coalesce(sum(${ENVIOS_HOY}), 0)::int as hoy
+       from service_requests r where r.user_id = $1 and r.mode in ('pq', 'pz') and r.rubro = 'auto' and (r.created_at > now() - interval '60 days' or r.status in ('sent', 'answered'))`, [userId])).rows[0]!;
+}
+/* La abierta de ese servicio (y, en una pieza, de esa misma pieza: el texto sin mayúsculas), sin contar la solicitud que se está mandando otra vez. */
+async function abiertaDe(c: Q, userId: string, modo: "pq" | "pz", origen: string, pieza: string | null, sin: string | null): Promise<string | null> {
+  return (await c.query<{ number: string }>(
+    `select r.number from service_requests r where r.user_id = $1 and r.mode = $2 and r.rubro = 'auto' and r.form->>'origen' = $3
+        and ($4::text is null or lower(r.form->>'pieza') = lower($4::text)) and ($5::bigint is null or r.id <> $5::bigint) and ${ABIERTA_PQ}
+      order by r.created_at desc, r.id desc limit 1`, [userId, modo, origen, pieza, sin])).rows[0]?.number ?? null;
+}
+const YA_ABIERTA = no("Ya tienes una abierta para lo mismo. Espera sus respuestas.", "You already have an open one for the same thing. Wait for its replies.");
 const topePqAbiertas = (n: number) => no(`Ya tienes ${n} cotizaciones abiertas. Espera sus respuestas o cancela una para pedir otra.`, `You already have ${n} open quote requests. Wait for their replies or cancel one to send another.`);
 const topePqDia = (n: number) => no(`Llegaste a ${n} cotizaciones hoy. Vuelve a intentarlo mañana.`, `You reached ${n} quote requests today. Try again tomorrow.`);
 
@@ -685,8 +743,10 @@ async function pedirPqAuto(userId: string, f: PqIn): Promise<Res<{ numero: strin
   if ((await valor("sol_pq_auto")) !== 1) return PQ_APAGADO;
   // Lo que ya venció deja de contar como abierta.
   await vencerSolicitudes({ userId });
-  const nota = String(f.nota ?? "").trim().replace(/\s+/g, " ").slice(0, 500);
-  if (TEL.test(nota)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
+  // El filtro de teléfonos mira el texto entero, antes de recortarlo.
+  const nota0 = String(f.nota ?? "").trim().replace(/\s+/g, " ");
+  if (TEL.test(nota0)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
+  const nota = nota0.slice(0, 500);
   if (nota.length < 10) return no("Cuéntales qué quieres hacer (al menos 10 letras).", "Tell them what you want done (at least 10 characters).");
   const fotos0 = Array.isArray(f.fotos) ? [...new Set(f.fotos.map(String).filter((x) => UUID.test(x)))] : [];
   if (fotos0.length > 6) return no("Hasta 6 fotos.", "Up to 6 photos.");
@@ -707,13 +767,9 @@ async function pedirPqAuto(userId: string, f: PqIn): Promise<Res<{ numero: strin
     if (s.pausa) return no(PAUSA_COT.es, PAUSA_COT.en);
     if (!admitePq("auto", s.k, s)) return no("Ese servicio no se cotiza con varios talleres.", "That service cannot be quoted by several shops.");
     // Una abierta por servicio y persona: si ya la pediste y sigue abierta, se abre esa.
-    const abierta = (await c.query<{ number: string }>(
-      `select r.number from service_requests r where r.user_id = $1 and r.mode = 'pq' and r.rubro = 'auto' and r.form->>'origen' = $2 and ${ABIERTA_PQ} order by r.created_at desc, r.id desc limit 1`, [userId, s.id])).rows[0];
-    if (abierta) return { ok: true, numero: abierta.number };
-    const T = await valores("sol_pq_abiertas", "sol_pq_dia");
-    const cuenta = (await c.query<{ abiertas: number; hoy: number }>(
-      `select count(*) filter (where ${ABIERTA_PQ})::int as abiertas, count(*) filter (where r.created_at > now() - interval '1 day')::int as hoy
-         from service_requests r where r.user_id = $1 and r.mode in ('pq', 'pz') and r.rubro = 'auto' and r.created_at > now() - interval '60 days'`, [userId])).rows[0]!;
+    const abierta = await abiertaDe(c, userId, "pq", s.id, null, null);
+    if (abierta) return { ok: true, numero: abierta };
+    const T = await valores("sol_pq_abiertas", "sol_pq_dia"), cuenta = await cuentaPq(c, userId);
     if (cuenta.abiertas >= T.sol_pq_abiertas) return topePqAbiertas(T.sol_pq_abiertas);
     if (cuenta.hoy >= T.sol_pq_dia) return topePqDia(T.sol_pq_dia);
     // Lo que pide el perfil de la subcategoría del servicio (del servidor, nunca del cliente).
@@ -725,11 +781,12 @@ async function pedirPqAuto(userId: string, f: PqIn): Promise<Res<{ numero: strin
     const u = await suyo(c, userId, f.negocio, "auto", A?.ask.veh ?? "req", z);
     if (!u.ok) return u;
     // Los elegidos, contra los candidatos de este momento (dentro de la transacción: tope del día, pausa, plan y vehículo).
-    const C = await candAuto(c, userId, f.negocio, s.id);
+    const C = await candAuto(c, userId, f.negocio, s.id, "pq", u.veh ? null : z);
     const elegidos = sel.map((id) => C.find((x) => x.id === id));
     if (elegidos.some((x) => !x)) return SIN_TALLER;
     numero = `Q-${(await c.query<{ n: string }>(`select nextval('service_request_seq')::text as n`)).rows[0]!.n}`;
-    const form = { clave: f.clave, svc: s.name, k: s.k, origen: s.id, nota, cuando: "sem", veh: u.veh,
+    // z: el tamaño elegido sin vehículo guardado (para volver a calcular los candidatos al mandarla otra vez).
+    const form = { clave: f.clave, svc: s.name, k: s.k, origen: s.id, nota, cuando: "sem", veh: u.veh, z: u.veh ? null : z,
       ...(A?.ask.seguro && typeof f.seguro === "boolean" ? { seguro: f.seguro } : {}) };
     // Respuestas, placa y VIN en sus columnas (el borrado de cuenta las anula); la placa y el VIN, solo si el perfil los pide.
     const pv = pidePlacaVin(A) ? u.pv : { placa: null, vin: null };
@@ -755,11 +812,11 @@ async function pedirPqAuto(userId: string, f: PqIn): Promise<Res<{ numero: strin
    topes por persona (sol_pq_abiertas, sol_pq_dia), a cuántos va (sol_pq_n, nunca más de 3), interruptor global (sol_pz) y plazo de respuesta (sol_pz_h).
    Comparado con car-part.com, LKQ y eBay Motors (pieza por vehículo o VIN, condición y garantía) y AutoZone (apartar y recoger en la tienda). La
    pregunta «va a la tienda»: no guarda casa, dirección ni punto. El VIN va en su columna (customer_vin), nunca en form. ── */
-export async function candidatosPz(userId: string | null, negocio: string, svc: string): Promise<CandPq[]> {
+export async function candidatosPz(userId: string | null, negocio: string, svc: string, z: number | null = null): Promise<CandPq[]> {
   if (!/^\d{1,18}$/.test(svc) || typeof negocio !== "string") return [];
   const o = await origenPq(db(), negocio, svc);
   if (!o || rubroDe(o.cat) !== "auto" || !admitePz(o) || o.pausa || o.bstatus !== "active" || (await valor("sol_pz")) !== 1) return [];
-  return candAuto(db(), userId, negocio, svc, "pz");
+  return candAuto(db(), userId, negocio, svc, "pz", z);
 }
 
 /* Lo que manda la persona: qué pieza (3-80), número de parte (hasta 40), lado o posición (lista cerrada), VIN (opcional, validado), nota (hasta 300),
@@ -819,14 +876,10 @@ async function pedirPzTx(userId: string, f: PzIn): Promise<Res<{ numero: string 
     if (!s || s.bstatus !== "active" || rubroDe(s.cat) !== "auto") return no("Ese servicio ya no está.", "That service is no longer available.");
     if (s.pausa) return no(PAUSA_COT.es, PAUSA_COT.en);
     if (!admitePz(s)) return no("Ese servicio no recibe preguntas por piezas.", "That service does not take part requests.");
-    // Una abierta por servicio y persona: si ya la pediste y sigue abierta, se abre esa.
-    const abierta = (await c.query<{ number: string }>(
-      `select r.number from service_requests r where r.user_id = $1 and r.mode = 'pz' and r.rubro = 'auto' and r.form->>'origen' = $2 and ${ABIERTA_PQ} order by r.created_at desc, r.id desc limit 1`, [userId, s.id])).rows[0];
-    if (abierta) return { ok: true, numero: abierta.number };
-    const T = await valores("sol_pq_abiertas", "sol_pq_dia");
-    const cuenta = (await c.query<{ abiertas: number; hoy: number }>(
-      `select count(*) filter (where ${ABIERTA_PQ})::int as abiertas, count(*) filter (where r.created_at > now() - interval '1 day')::int as hoy
-         from service_requests r where r.user_id = $1 and r.mode in ('pq', 'pz') and r.rubro = 'auto' and r.created_at > now() - interval '60 days'`, [userId])).rows[0]!;
+    // Una abierta por servicio, persona y pieza: si ya preguntaste por esa misma pieza y sigue abierta, se abre esa; otra pieza va aparte (con los topes).
+    const abierta = await abiertaDe(c, userId, "pz", s.id, pieza, null);
+    if (abierta) return { ok: true, numero: abierta };
+    const T = await valores("sol_pq_abiertas", "sol_pq_dia"), cuenta = await cuentaPq(c, userId);
     if (cuenta.abiertas >= T.sol_pq_abiertas) return topePzAbiertas(T.sol_pq_abiertas);
     if (cuenta.hoy >= T.sol_pq_dia) return topePzDia(T.sol_pq_dia);
     // Lo que pide el perfil de la subcategoría del servicio (del servidor, nunca del cliente).
@@ -838,11 +891,11 @@ async function pedirPzTx(userId: string, f: PzIn): Promise<Res<{ numero: string 
     const u = await suyo(c, userId, f.negocio, "auto", A?.ask.veh ?? "req", z);
     if (!u.ok) return u;
     // Los elegidos, contra los candidatos de este momento (dentro de la transacción: tope del día, pausa, plan y vehículo).
-    const C = await candAuto(c, userId, f.negocio, s.id, "pz");
+    const C = await candAuto(c, userId, f.negocio, s.id, "pz", u.veh ? null : z);
     const elegidos = sel.map((id) => C.find((x) => x.id === id));
     if (elegidos.some((x) => !x)) return SIN_TIENDA_PZ;
     numero = `Z-${(await c.query<{ n: string }>(`select nextval('service_request_seq')::text as n`)).rows[0]!.n}`;
-    const form = { clave: f.clave, svc: s.name, k: s.k, origen: s.id, pieza, parte: parte || null, lado, nota, cuando: "sem", veh: u.veh };
+    const form = { clave: f.clave, svc: s.name, k: s.k, origen: s.id, pieza, parte: parte || null, lado, nota, cuando: "sem", veh: u.veh, z: u.veh ? null : z };
     // El VIN que escribe la persona, o la copia del vehículo si el perfil la pide; la placa, solo si el perfil la pide. En sus columnas (el borrado
     // de cuenta las anula), nunca en form.
     const pv = pidePlacaVin(A) ? u.pv : { placa: null, vin: null };
@@ -968,7 +1021,7 @@ export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: st
   const entrada = rubro === "auto" ? entradaLugar(f.lugar) : null;
   if (rubro === "auto" && !entrada) return no("Dinos dónde está tu carro.", "Tell us where your car is.");
   let numero = "", L: CandEm[] = [];
-  const r = await tx(async (c): Promise<Res<{ numero: string }>> => {
+  const r = await laQueYaExiste(userId, f.clave, () => tx(async (c): Promise<Res<{ numero: string }>> => {
     // Un candado por persona: dos toques seguidos no crean dos urgencias (se libera al terminar la transacción).
     await c.query(`select pg_advisory_xact_lock(hashtext('em:' || $1::text))`, [userId]);
     const ya = (await c.query<{ number: string }>(`select number from service_requests where user_id = $1 and form->>'clave' = $2`, [userId, f.clave])).rows[0];
@@ -1023,9 +1076,9 @@ export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: st
       if (ok.rowCount !== fotos.length) { await c.query("rollback"); return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again."); }
     }
     return { ok: true, numero };
-  });
+  }));
   // El aviso al negocio dice el tipo y las millas, nunca el lugar.
-  if (r.ok && numero) for (const x of L) await (await import("./avisos")).avisarNegocio(x.id, "biz_em", { que: { es: tipo[0], en: tipo[1] }, mi: x.millas != null ? String(x.millas) : "—" }, { href: `/panel/${x.id}/hoy?det=sol:${numero}`, ref: ["request", numero] });
+  if (r.ok && numero && r.numero === numero) for (const x of L) await (await import("./avisos")).avisarNegocio(x.id, "biz_em", { que: { es: tipo[0], en: tipo[1] }, mi: x.millas != null ? String(x.millas) : "—" }, { href: `/panel/${x.id}/hoy?det=sol:${numero}`, ref: ["request", numero] });
   return r;
 }
 

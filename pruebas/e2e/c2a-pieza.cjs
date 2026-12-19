@@ -34,8 +34,19 @@ const UUID = () => require('crypto').randomUUID();
   // La base dice que no: el error que da (o null si entró).
   const niega = async (t, p) => { try { await q(t, p); return null; } catch (e) { return e.code || 'error'; } };
   // lib/db.ts dentro de la transacción de la prueba: cada tx() es un savepoint.
-  const tx = (f) => conSp(() => f(C));
-  const B = { db: () => ({ query: q, connect: async () => ({ query: q, release() {} }) }), tx, txAuditada: (al, f) => tx(async (c) => { const r = await f(c); if (r.ok && al) await al(c, r); return r; }) };
+  // El doble toque que esperó el candado: lo que el segundo toque leyó antes, fuera de la transacción (grabado), y la búsqueda de su clave que hizo dentro
+  // antes de tomar el candado (ocultaTx: cuántas de esas no ven el apartado del primero).
+  let graba = null, repite = null, ocultaTx = 0;
+  const PV = (t) => /r\.mode = 'pz' and r\.status = 'answered'/.test(t) && !/for update/.test(t);
+  const qDb = async (t, p) => {
+    if (repite && /client_key = \$2::uuid/.test(t)) return { rows: [], rowCount: 0 };
+    if (repite && PV(t)) return repite;
+    const r = await q(t, p);
+    if (graba && PV(t)) graba.push(r);
+    return r;
+  };
+  const tx = (f) => conSp(() => f(ocultaTx ? { query: (t, p) => (ocultaTx && /client_key = \$2::uuid/.test(t) ? (ocultaTx--, Promise.resolve({ rows: [], rowCount: 0 })) : C.query(t, p)) } : C));
+  const B = { db: () => ({ query: qDb, connect: async () => ({ query: qDb, release() {} }) }), tx, txAuditada: (al, f) => tx(async (c) => { const r = await f(c); if (r.ok && al) await al(c, r); return r; }) };
   const avisos = [];
   const AV = { avisarNegocio: async (b, k, d, o) => { avisos.push({ b, k, d, o }); }, avisar: async (u, k, d, o) => { avisos.push({ u, k, d, o }); } };
   const CFG = { cfgSql: (k) => `cfg_int('${k}')`, valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v),
@@ -89,6 +100,8 @@ const UUID = () => require('crypto').randomUUID();
       await q(`insert into business_hours (business_id, module, weekday, open, ranges) select $1, '', d, true, '[["00:00","24:00"]]'::jsonb from generate_series(0, 6) d`, [b]);
       await q(`update special_hours set status = 'removed' where business_id = $1 and status = 'active'`, [b]).catch(() => {});
     }
+    // Lo que estos negocios recibieron hoy fuera de la prueba no cuenta para su tope del día (dentro de la transacción que se deshace).
+    await q(`update request_targets set notified_at = notified_at - interval '2 days' where business_id = any($1::text[]) and notified_at > now() - interval '1 day'`, [[P1, P2, P3, F]]);
 
     parte('1. Candidatos de una pieza');
     let L = await S.candidatosPz(ana.id, F, sv[0]), ids = L.map((x) => x.id);
@@ -137,6 +150,10 @@ const UUID = () => require('crypto').randomUUID();
     ok(otraVez.ok && otraVez.numero === Z1, 'doble toque con la misma clave: la misma');
     const mismoSvc = await S.pedirPz(ana.id, { ...base, negocios: [P1], clave: UUID() });
     ok(mismoSvc.ok && mismoSvc.numero === Z1, 'otra del mismo servicio: devuelve la abierta');
+    const mayus = await S.pedirPz(ana.id, { ...base, pieza: 'ALTERNADOR', negocios: [P1], clave: UUID() });
+    ok(mayus.ok && mayus.numero === Z1, 'la misma pieza escrita con mayúsculas: devuelve la abierta');
+    const otraPieza = await S.pedirPz(ana.id, { ...base, pieza: 'Espejo derecho', negocios: [P1], clave: UUID() });
+    ok(otraPieza.ok && otraPieza.numero !== Z1, `otra pieza en el mismo servicio va aparte (${otraPieza.ok ? otraPieza.numero : otraPieza.msg.es})`);
     await pon('sol_pq_abiertas', 1);
     const rAb = await S.pedirPz(ana.id, { ...base, svc: sv[1], negocios: [P1], clave: UUID() });
     ok(!rAb.ok && /1 cotizaciones o preguntas por piezas abiertas/.test(rAb.msg.es), `tope de abiertas, contado con cotizar (${rAb.ok ? 'ENTRÓ' : rAb.msg.es})`);
@@ -216,9 +233,13 @@ const UUID = () => require('crypto').randomUUID();
     const antesDe = await ap(ana.id, P2, { dia: hoy, hora: dia1.horas[0] });
     ok(!antesDe.ok && /desde/.test(antesDe.msg.es), `con «con» 5 días, recoger hoy se niega (${antesDe.ok ? 'ENTRÓ' : antesDe.msg.es})`);
     ok((await ap(ana.id, P3)).ok === false, 'apartar una «no» se niega');
+    const telLargo = await ap(ana.id, P3, { nota: 'x'.repeat(195) + ' 570-555-0142' });
+    ok(!telLargo.ok && /sin teléfonos/.test(telLargo.msg.es), `un teléfono al final de una nota larga se niega (${telLargo.ok ? 'ENTRÓ' : telLargo.msg.es})`);
     ok((await ap(beto.id, P1)).ok === false, 'apartar la de otra persona se niega');
     const K2 = UUID();
+    graba = [];
     const okA = await ap(ana.id, P1, { clave: K2, precio: 1, lineas: [{ precio: 1 }] });
+    const leido = graba[0]; graba = null;
     ok(okA.ok && /^A-\d+$/.test(okA.numero), `apartar con «la tengo» entra (${okA.ok ? okA.numero : okA.msg.es})`);
     const A1 = okA.ok ? okA.numero : '';
     const o = await v1(`select o.id::text as id, o.kind, o.status, o.mode, o.pay_mode, o.total_cents as tot, o.subtotal_cents as sub, o.details, extract(epoch from o.ready_at - o.scheduled_at) / 3600 as guarda, o.business_id as b,
@@ -226,7 +247,7 @@ const UUID = () => require('crypto').randomUUID();
                           from operations o where o.number = $1`, [A1]);
     ok(o && o.kind === 'hold' && o.status === 'pending' && o.mode === 'pickup' && o.pay_mode === 'local' && o.b === P1, 'un apartado de recoger y pagar en el negocio');
     ok(o && o.tot === 12500 && o.sub === 12500 && o.L.length === 1 && o.L[0].p === 12500 && o.L[0].t === 12500 && o.L[0].q === 1, 'el precio es el de la RESPUESTA (el cliente mandó otro)');
-    ok(o && o.L[0].item === null && o.L[0].n.es === 'Alternador', 'una línea con el nombre de la pieza, sin artículo de la tienda');
+    ok(o && o.L[0].item === null && o.L[0].n.es === 'Pieza' && o.L[0].n.en === 'Part' && o.details.pieza === 'Alternador', 'una línea «Pieza», sin artículo de la tienda; lo que escribió la persona, en details.pieza');
     ok(o && o.details.pz === Z1 && o.details.hold_hours === 48 && Number(o.guarda) === 48, 'se guarda sol_pz_vale_h horas desde la hora elegida');
     const sr = await v1(`select r.status, r.operation_id::text as op from service_requests r where r.number = $1`, [Z1]);
     ok(sr.status === 'used' && sr.op === o?.id, 'la solicitud queda usada y ligada al apartado');
@@ -239,6 +260,11 @@ const UUID = () => require('crypto').randomUUID();
     ok(dEl && dEl.vivo && dEl.form.pieza === 'Alternador' && dEl.form.vin === VIN, 'el elegido ve la pieza y el VIN');
     const mismaK = await AP.apartarPieza(ana.id, { numero: Z1, negocio: P1, dia: dia1.f, hora: dia1.horas[0], clave: K2 }, 'pruebas');
     ok(mismaK.ok && mismaK.numero === A1, 'doble toque con la misma clave: el mismo apartado');
+    // El segundo toque leyó la respuesta vigente antes de que el primero confirmara y esperó el candado: recibe el mismo apartado.
+    repite = leido; ocultaTx = 1;
+    const tarde = await AP.apartarPieza(ana.id, { numero: Z1, negocio: P1, dia: dia1.f, hora: dia1.horas[0], clave: K2 }, 'pruebas').catch((e) => ({ ok: false, msg: { es: e.message } }));
+    repite = null; ocultaTx = 0;
+    ok(leido && tarde.ok && tarde.numero === A1, `doble toque que esperó el candado: el mismo apartado (${tarde.ok ? tarde.numero : tarde.msg.es})`);
     ok((await ap(ana.id, P1)).ok === false, 'apartar dos veces se niega');
     ok(n2 && (await ap(ana.id, P2, { dia: n2.f, hora: n2.horas[0] })).ok === false, 'apartar la de un destino cerrado se niega');
     const vistaP = await AP.apartadoPanel(P1, A1);
@@ -248,6 +274,13 @@ const UUID = () => require('crypto').randomUUID();
     ok(dCerr && !dCerr.vivo && dCerr.quien === '' && dCerr.form.pieza == null && dCerr.form.veh == null && dCerr.fotos.length === 0 && dCerr.form.vin == null && dCerr.form.placa == null && dCerr.reply?.precio === 9900, 'el destino cerrado: su respuesta, nada de la persona');
     const resP = await S.solicitudesRespondidas(P1), resP2 = await S.solicitudesRespondidas(P2);
     ok(resP.filas.find((x) => x.numero === Z1)?.estado === 'elegida' && resP2.filas.find((x) => x.numero === Z1)?.estado === 'cerrada', '«Respondidas»: elegida y cerrada');
+    ok((await AP.apartadosActivos(ana.id, 'es')).find((x) => x.numero === A1)?.items?.[0] === 'Alternador', 'en Mi cuenta, el apartado dice la pieza');
+    // Al borrar la cuenta (la regla del mapa de datos para operations, la que aplica la purga): el texto de la pieza ya no queda en el apartado.
+    const setOp = (await v1(`select set_sql from data_map where tabla = 'operations' and columna = 'user_id'`)).set_sql;
+    await q(`update operations set ${setOp} where number = $1`, [A1]);
+    const resto = await v1(`select o.details::text || coalesce((select string_agg(l.name::text, ' ' order by l.id) from operation_lines l where l.operation_id = o.id), '') as t from operations o where o.number = $1`, [A1]);
+    const trasP = await AP.apartadoPanel(P1, A1);
+    ok(resto && !resto.t.includes('Alternador') && trasP?.lineas[0]?.n.es === 'Pieza', 'al borrar la cuenta, el texto de la pieza no queda en el apartado (la línea dice «Pieza»)');
 
     parte('5. Una vencida y otro plazo de Configuración');
     await pon('sol_pz_vale_h', 12);
@@ -266,10 +299,52 @@ const UUID = () => require('crypto').randomUUID();
     ok(rV2?.estado === 'vencida' && rV2?.quien === '', '«Respondidas»: vencida y sin el nombre');
     const dV2 = await S.solicitudPanel(P1, Z2);
     ok(dV2 && !dV2.vivo && dV2.quien === '' && dV2.form.pieza == null && dV2.form.veh == null && dV2.fotos.length === 0 && dV2.form.vin == null && dV2.reply?.precio === 20000, 'vencido su precio: el negocio ve su respuesta y nada de la persona');
+    // Respondida solo con «no» mientras otro destino puede contestar: sigue abierta (la misma pieza devuelve esa).
+    const rc = await S.pedirPz(cris.id, { ...base, pieza: 'Bomba de agua', negocios: [P1, P2], clave: UUID() });
+    const Zc = rc.ok ? rc.numero : '';
+    ok(rc.ok && (await S.responderSolicitud(P2, Zc, actor.id, { que: 'no' })).ok, `una pieza con un «no» y otro destino esperando (${Zc || (rc.ok ? '' : rc.msg.es)})`);
+    const sigue = await S.pedirPz(cris.id, { ...base, pieza: 'Bomba de agua', negocios: [P1], clave: UUID() });
+    ok(sigue.ok && sigue.numero === Zc, `respondida solo con «no» y con plazo para los demás: sigue abierta (${sigue.ok ? sigue.numero : sigue.msg.es})`);
     // Cancelar cierra los destinos que respondieron.
     const cx = await S.solicitudCliente(beto.id, Z2, 'cancelar');
     const stc = (await q(`select t.status from request_targets t join service_requests r on r.id = t.request_id where r.number = $1 order by t.sort, t.id`, [Z2])).rows.map((x) => x.status);
     ok(cx.ok && stc.every((x) => x === 'cancelled'), `cancelar cierra los destinos, también los que respondieron (${stc.join(', ')})`);
+
+    parte('6. Mandar otra vez una pieza vencida: lo mismo que al pedir');
+    const rr = await S.pedirPz(cris.id, { ...base, pieza: 'Radiador', negocios: [P1, P2], clave: UUID() });
+    const Zr = rr.ok ? rr.numero : '';
+    ok(rr.ok, `pregunta (${Zr || (rr.ok ? '' : rr.msg.es)})`);
+    const vence = () => q(`update service_requests set respond_by = now() - interval '1 minute' where number = $1`, [Zr]);
+    const destR = async () => Object.fromEntries((await q(`select t.business_id as b, t.status from request_targets t join service_requests r on r.id = t.request_id where r.number = $1 order by t.sort, t.id`, [Zr])).rows.map((x) => [x.b, x.status]));
+    await vence();
+    await pon('sol_pz', 0);
+    const reOff = await S.solicitudCliente(cris.id, Zr, 'reenviar');
+    ok(!reOff.ok && /no se puede preguntar por una pieza/.test(reOff.msg.es), `interruptor apagado: no se manda otra vez (${reOff.ok ? 'ENTRÓ' : reOff.msg.es})`);
+    await quita('sol_pz');
+    await q(`update businesses set modules_off = '{"cot": {"motivo": "prueba"}}'::jsonb where id = $1`, [P2]);
+    const nAv = avisos.length;
+    const re1 = await S.solicitudCliente(cris.id, Zr, 'reenviar');
+    const d1r = await destR();
+    ok(re1.ok && d1r[P1] === 'sent' && d1r[P2] === 'expired', `otra vez: solo al que sigue siendo candidato; el que pausó, no (${JSON.stringify(d1r)})`);
+    ok(avisos.slice(nAv).filter((x) => x.k === 'biz_pz').map((x) => x.b).join(',') === P1, 'y solo él recibe el aviso');
+    await vence();
+    await pon('sol_pq_dia', 3);
+    const reDia = await S.solicitudCliente(cris.id, Zr, 'reenviar');
+    ok(!reDia.ok && /Llegaste a 3/.test(reDia.msg.es), `mandarla otra vez cuenta en el tope del día (${reDia.ok ? 'ENTRÓ' : reDia.msg.es})`);
+    await quita('sol_pq_dia');
+    const rr2 = await S.pedirPz(cris.id, { ...base, pieza: 'Radiador', negocios: [P1], clave: UUID() });
+    ok(rr2.ok && rr2.numero !== Zr, 'vencida, la misma pieza se puede pedir de nuevo');
+    const reAb = await S.solicitudCliente(cris.id, Zr, 'reenviar');
+    ok(!reAb.ok && /Ya tienes una abierta para lo mismo/.test(reAb.msg.es) && /already have an open one/.test(reAb.msg.en), `con otra abierta de la misma pieza, no se manda otra vez (${reAb.ok ? 'ENTRÓ' : reAb.msg.es})`);
+    if (rr2.ok) await S.solicitudCliente(cris.id, rr2.numero, 'cancelar');
+    await pon('sol_pq_abiertas', 1);
+    const reTope = await S.solicitudCliente(cris.id, Zr, 'reenviar');
+    ok(!reTope.ok && /1 cotizaciones o preguntas por piezas abiertas/.test(reTope.msg.es), `tope de abiertas al mandarla otra vez (${reTope.ok ? 'ENTRÓ' : reTope.msg.es})`);
+    await quita('sol_pq_abiertas');
+    await q(`update businesses set modules_off = '{"cot": {"motivo": "prueba"}}'::jsonb where id = $1`, [P1]);
+    const reNadie = await S.solicitudCliente(cris.id, Zr, 'reenviar');
+    ok(!reNadie.ok && /ya no recibe preguntas por piezas/.test(reNadie.msg.es), `ninguno sigue siendo candidato: lo mismo que al pedir (${reNadie.ok ? 'ENTRÓ' : reNadie.msg.es})`);
+    ok(Object.values(await destR()).every((x) => x === 'expired') && (await v1(`select status from service_requests where number = $1`, [Zr])).status === 'expired', 'lo negado no la vuelve a mandar');
   } catch (e) {
     fallas++; console.log(`  ✗ ${e.stack || e.message}`);
   } finally {

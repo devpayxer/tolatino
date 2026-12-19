@@ -176,7 +176,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     // Lo que puede rechazar la cita va ANTES de retener la tarjeta (B3): respuestas, fotos obligatorias y el pre-estimado. Si una foto desaparece entre
     // subirla y enviar, se sigue soltando la retención como siempre (más abajo).
-    const pre = f.pre ? await usarPre(c, userId, String(f.pre), negocio) : null;
+    const pre = f.pre ? await usarPre(c, userId, String(f.pre), negocio, s.id) : null;
     if (f.pre && !pre) { await c.query("rollback"); return no("Ese pre-estimado ya no está vigente. Pídelo otra vez o reserva sin él.", "That pre-estimate is no longer valid. Ask again or book without it."); }
     // Auto C1 · A domicilio: dónde está el carro, ANTES de retener la tarjeta. Lo que manda el cliente pasa por lugarDe (suya o nueva, dentro de la zona del
     // negocio); si no manda nada y reserva con su pre-estimado a domicilio, viaja el lugar del pre-estimado (ya revisado con este negocio). Va en las columnas

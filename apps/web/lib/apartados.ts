@@ -233,6 +233,9 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
    días. Todo en UNA transacción con candado sobre la solicitud y el destino: la solicitud queda «used» y ligada al apartado (operation_id), y los
    demás destinos se cierran con su aviso (pz_cerrado). Se guarda sol_pz_vale_h horas desde la hora elegida. ── */
 const NUM_PZ = /^Z-\d{1,10}$/;
+const LINEA_PIEZA: Bi = { es: "Pieza", en: "Part" };
+/* El nombre de una línea al leerla: en la línea sin artículo de un apartado de pieza, la pieza de details.pieza (si sigue ahí); si no, el de la línea. */
+const NOMBRE_LINEA = `case when l.item_id is null and o.details ? 'pz' and nullif(o.details->>'pieza', '') is not null then jsonb_build_object('es', o.details->>'pieza', 'en', o.details->>'pieza') else l.name end`;
 type PiezaVigente = { rid: string; tid: string; pieza: string; precio: number; dias: number };
 async function piezaVigente(c: PoolClient | ReturnType<typeof db>, userId: string, numero: string, negocio: string, bloquear: boolean): Promise<PiezaVigente | null> {
   return (await c.query<PiezaVigente>(
@@ -255,8 +258,10 @@ export type ApartarPiezaIn = { numero: string; negocio: string; dia: string; hor
 const NO_PIEZA = no("Esa respuesta ya no se puede apartar: venció, se cerró o ya la apartaste.", "That reply can no longer be held: it expired, closed or you already held it.");
 export async function apartarPieza(userId: string, f: ApartarPiezaIn, entorno: string): Promise<Res<{ numero: string }>> {
   if (!UUID.test(String(f?.clave)) || !NUM_PZ.test(String(f?.numero)) || typeof f.negocio !== "string" || !YMD.test(String(f?.dia)) || !Number.isInteger(f?.hora)) return no("Revisa tu apartado y vuelve a intentarlo.", "Check your hold and try again.");
-  const nota = String(f.nota ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
-  if (/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/.test(nota)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
+  // El filtro de teléfonos mira la nota entera, antes de recortarla.
+  const nota0 = String(f.nota ?? "").replace(/\s+/g, " ").trim();
+  if (/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/.test(nota0)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
+  const nota = nota0.slice(0, 200);
   // Doble toque: el apartado que ya salió con esta clave.
   const ya0 = (await db().query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
   if (ya0) return { ok: true, numero: ya0.number };
@@ -270,17 +275,23 @@ export async function apartarPieza(userId: string, f: ApartarPiezaIn, entorno: s
     if (ya) return { ok: true, numero: ya.number };
     // El candado sobre la solicitud y el destino: dos toques, o dos respuestas a la vez, apartan una sola vez.
     const v = await piezaVigente(c, userId, f.numero, f.negocio, true);
-    if (!v || v.precio !== o.precio || v.dias !== o.desde) return NO_PIEZA;
+    if (!v) {
+      // El otro toque con la misma clave pudo apartarla mientras este esperaba el candado: se devuelve ese apartado.
+      const ya2 = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
+      return ya2 ? { ok: true, numero: ya2.number } : NO_PIEZA;
+    }
+    if (v.precio !== o.precio || v.dias !== o.desde) return NO_PIEZA;
     if (Number((await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and business_id = $2 and kind = 'hold' and status in ('pending', 'change_proposed', 'confirmed')`, [userId, f.negocio])).rows[0]!.n) >= 3)
       return no("Ya tienes 3 apartados abiertos en este negocio.", "You already have 3 open holds at this business.");
     const b = (await c.query<{ city: string; tz: string }>(`select b.city_id as city, ci.timezone as tz from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [f.negocio])).rows[0]!;
     const numero = `A-${(await c.query<{ n: string }>(`select nextval('hold_seq')::text as n`)).rows[0]!.n}`;
-    const det = { dia: f.dia, hora: f.hora, sms: f.sms !== false, como: "tienda", hold_hours: o.horas, pz: f.numero };
+    // La pieza que escribió la persona va en details.pieza (sale al borrar la cuenta: mapa de datos); la línea lleva el nombre fijo LINEA_PIEZA.
+    const det = { dia: f.dia, hora: f.hora, sms: f.sms !== false, como: "tienda", hold_hours: o.horas, pz: f.numero, pieza: v.pieza };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, respond_by, customer_note, details, subtotal_cents, total_cents, pay_mode, client_key, is_test)
        values ($1, 'hold', $2, $3, $4, 'pending', 'sent', 'pickup', $5::timestamptz, $5::timestamptz + make_interval(hours => $11::int), greatest(now() + interval '30 minutes', $5::timestamptz - interval '30 minutes'), nullif($6, ''), $7::jsonb, $8, $8, 'local', $9::uuid, $10) returning id::text`,
       [numero, b.city, f.negocio, userId, (await c.query<{ t: string }>(`select (($1::date + make_interval(mins => $2::int)) at time zone $3)::text as t`, [f.dia, f.hora, b.tz])).rows[0]!.t, nota, JSON.stringify(det), v.precio, f.clave, entorno !== "produccion", o.horas])).rows[0]!.id;
-    await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct) values ($1::bigint, null, $2::jsonb, 1, $3, $3, 0)`, [op, JSON.stringify({ es: v.pieza, en: v.pieza }), v.precio]);
+    await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct) values ($1::bigint, null, $2::jsonb, 1, $3, $3, 0)`, [op, JSON.stringify(LINEA_PIEZA), v.precio]);
     await ev(c, op, "sent", "user", userId, { es: `Apartó la pieza de la solicitud ${f.numero}`, en: `Held the part from request ${f.numero}` });
     await c.query(`update request_targets set status = 'used' where id = $1::bigint`, [v.tid]);
     await c.query(`update service_requests set status = 'used', operation_id = $2::bigint, updated_at = now() where id = $1::bigint`, [v.rid, op]);
@@ -324,11 +335,11 @@ async function leerApartado(quien: Acceso, where: string, args: unknown[]): Prom
             (select jsonb_build_object('st', p.status, 'monto', case when p.status in ('captured', 'partially_refunded', 'refunded') then p.amount_cents else coalesce(p.held_cents, p.amount_cents) end, 'devuelto', p.refunded_cents) from payments p where p.operation_id = o.id and p.kind in ('full', 'deposit') order by p.id desc limit 1) as pago
        from operations o join businesses b on b.id = o.business_id join users u on u.id = o.user_id where o.kind = 'hold' and ${where}`, args)).rows[0];
   if (!x) return null;
-  x.lineas = (await db().query<LineaApartado>(`select l.id::text, l.item_id::text as item, l.name as n, l.qty, l.unit_price_cents as precio, l.line_total_cents as total, l.status as st, i.photos[1] as foto, l.variant_label as talla,
+  x.lineas = (await db().query<LineaApartado>(`select l.id::text, l.item_id::text as item, ${NOMBRE_LINEA} as n, l.qty, l.unit_price_cents as precio, l.line_total_cents as total, l.status as st, i.photos[1] as foto, l.variant_label as talla,
       (select jsonb_build_object('prop', cp.id::text, 'label', cp.proposed->>'label') from change_proposals cp where cp.line_id = l.id and cp.kind = 'items' and cp.status = 'open' order by cp.id desc limit 1) as otra,
       case when l.variant_id is null then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('id', v.id::text, 'label', v.label, 'quedan', v.stock_left) order by v.sort, v.id) from item_variants v
         where v.item_id = l.item_id and v.id <> l.variant_id and v.removed_at is null and v.stock_left >= l.qty), '[]'::jsonb) end as alt
-    from operation_lines l left join items i on i.id = l.item_id where l.operation_id = $1::bigint order by l.id`, [x.op])).rows;
+    from operation_lines l join operations o on o.id = l.operation_id left join items i on i.id = l.item_id where l.operation_id = $1::bigint order by l.id`, [x.op])).rows;
   x.plan = await (await import("./layaway")).planDe(x.op, quien);
   return x;
 }
@@ -368,7 +379,7 @@ export async function apartadosActivos(userId: string, lang: "es" | "en"): Promi
   return (await db().query<ApartadoCuenta>(
     `select o.number as numero, o.status as st, o.business_id as biz, b.name as bname,
             coalesce((select i.photos[1] from operation_lines l join items i on i.id = l.item_id where l.operation_id = o.id and l.status = 'ok' and i.photos[1] is not null order by l.id limit 1), b.logo_url) as foto,
-            coalesce((select array_agg(case when l.qty > 1 then l.qty || ' × ' else '' end || coalesce(nullif(l.name->>$2, ''), l.name->>'es') order by l.id) from operation_lines l where l.operation_id = o.id and l.status = 'ok'), '{}') as items,
+            coalesce((select array_agg(case when l.qty > 1 then l.qty || ' × ' else '' end || coalesce(nullif((${NOMBRE_LINEA})->>$2, ''), (${NOMBRE_LINEA})->>'es') order by l.id) from operation_lines l where l.operation_id = o.id and l.status = 'ok'), '{}') as items,
             o.total_cents as tot, case when o.status = 'confirmed' then o.ready_at end as hasta, c.timezone as tz, o.mode = 'delivery' as ship,
             (select lp.status from layaway_plans lp where lp.operation_id = o.id and lp.status not in ('cancelled', 'declined')) as plan,
             ${PUNTO_PUBLICO("b")}, case when b.works_from_home then null else b.address end as dir

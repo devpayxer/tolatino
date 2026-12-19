@@ -32,7 +32,9 @@ const UUID = () => require('crypto').randomUUID();
   const q = (t, p) => conSp(() => C.query(t, p));
   const v1 = async (t, p) => (await q(t, p)).rows[0];
   // lib/db.ts dentro de la transacción de la prueba: cada tx() es un savepoint.
-  const tx = (f) => conSp(() => f(C));
+  // oculta: las búsquedas que el segundo de dos toques simultáneos no ve todavía (la fila del primero sin confirmar).
+  let oculta = null;
+  const tx = (f) => conSp(() => f(oculta ? { query: (t, p) => (oculta.test(t) ? Promise.resolve({ rows: [], rowCount: 0 }) : C.query(t, p)) } : C));
   const B = { db: () => ({ query: q, connect: async () => ({ query: q, release() {} }) }), tx, txAuditada: (al, f) => tx(async (c) => { const r = await f(c); if (r.ok && al) await al(c, r); return r; }) };
   const avisos = [];
   const AV = { avisarNegocio: async (b, k, d, o) => { avisos.push({ b, k, d, o }); }, avisar: async (u, k, d, o) => { avisos.push({ u, k, d, o }); } };
@@ -89,6 +91,8 @@ const UUID = () => require('crypto').randomUUID();
     await q(`update businesses set category_attrs = jsonb_set(category_attrs, '{veh}', '["s","d"]'::jsonb) where id = $1`, [T.H]);
     await q(`update businesses set status = 'active', modules_off = coalesce(modules_off, '{}'::jsonb) - 'cot' where id = $1`, [FICHA]);
     await q(`insert into business_stats_cache (business_id, plan) values ($1, 'free') on conflict (business_id) do update set plan = 'free'`, [FICHA]);
+    // Lo que estos talleres recibieron hoy fuera de la prueba no cuenta para su tope del día (dentro de la transacción que se deshace).
+    await q(`update request_targets set notified_at = notified_at - interval '2 days' where business_id = any($1::text[]) and notified_at > now() - interval '1 day'`, [[...Object.values(T), FICHA]]);
 
     parte('1. Candidatos de una cotización de Auto');
     let L = await S.candidatosPq(ana.id, FICHA, svc17), ids = L.map((x) => x.id);
@@ -98,6 +102,9 @@ const UUID = () => require('crypto').randomUUID();
     ok(L.every((x) => x.ok === true) && L.length <= 12, 'todos se pueden elegir; hasta 12');
     ok(L.filter((x) => x.millas != null).length > 0, 'millas desde el lugar guardado de la persona');
     ok((await S.candidatosPq(cris.id, FICHA, svc17)).every((x) => x.millas == null), 'sin lugar guardado, sin millas');
+    // Sin vehículo guardado, el tamaño elegido (0 carro, 2 van) pasa la regla de clase con TODOS los candidatos (H atiende SUV y van, no carros).
+    const zVan = (await S.candidatosPq(cris.id, FICHA, svc17, 2)).map((x) => x.id), zCarro = (await S.candidatosPq(cris.id, FICHA, svc17, 0)).map((x) => x.id);
+    ok(zVan.includes(T.H) && !zCarro.includes(T.H) && zCarro.includes(T.A), 'sin vehículo guardado, el tamaño elegido filtra a todos los candidatos');
     // Otra subcategoría del mismo negocio: solo la ficha (nadie más cotiza la 16 en la semilla de prueba).
     ok(!(await S.candidatosPq(ana.id, FICHA, svc16)).some((x) => x.id === T.A), 'la subcategoría es la del servicio, no la del negocio');
     // El tope del día: con 1, el que ya recibió una hoy deja de salir.
@@ -117,6 +124,8 @@ const UUID = () => require('crypto').randomUUID();
     ok(Number((await v1(`select count(*)::int as n from service_requests where user_id = $1::uuid`, [ana.id])).n) === antes, 'y no queda nada');
     const sinFoto = await S.pedirPq(ana.id, { ...base, negocios: [T.A], fotos: [], clave: UUID() });
     ok(!sinFoto.ok && /foto/.test(sinFoto.msg.es), 'el perfil pide fotos: sin foto se niega');
+    const telLargo = await S.pedirPq(ana.id, { ...base, nota: 'x'.repeat(495) + ' 570-555-0142', negocios: [T.D], fotos: [await foto(ana.id)], clave: UUID() });
+    ok(!telLargo.ok && /sin teléfonos/.test(telLargo.msg.es), `un teléfono al final de una nota larga se niega (${telLargo.ok ? 'ENTRÓ' : telLargo.msg.es})`);
     const K1 = UUID(), f1 = await foto(ana.id);
     const r3 = await S.pedirPq(ana.id, { ...base, negocios: [T.A, T.Bz, T.Cq], fotos: [f1], clave: K1 });
     ok(r3.ok && /^Q-\d+$/.test(r3.numero), `a 3 entra (${r3.ok ? r3.numero : r3.msg.es})`);
@@ -158,6 +167,15 @@ const UUID = () => require('crypto').randomUUID();
     const rOff = await S.pedirPq(cris.id, { ...base, negocios: [T.A], fotos: [await foto(cris.id)], clave: UUID() });
     ok(!rOff.ok && /no se puede pedir cotización/.test(rOff.msg.es), 'interruptor apagado: se niega');
     await quita('sol_pq_auto');
+    // Pre-estimado: dos toques con la misma clave al mismo tiempo (el segundo no ve aún la fila del primero): una sola, y el segundo recibe esa.
+    const KP = UUID(), pre = { negocio: FICHA, svc: svc17, nota: 'Un golpe en la puerta, quiero un estimado.', cuando: 'sem', resp: ['Puerta'] };
+    const p1 = await S.pedirPre(beto.id, { ...pre, fotos: [await foto(beto.id)], clave: KP });
+    oculta = /form->>'clave' = \$2|r\.mode = 'pre' and r\.status = 'sent'/;
+    const fp2 = await foto(beto.id);
+    const p2 = await S.pedirPre(beto.id, { ...pre, fotos: [fp2], clave: KP }).catch((e) => ({ ok: false, msg: { es: e.code || e.message } }));
+    oculta = null;
+    ok(p1.ok && p2.ok && p2.numero === p1.numero, `pre-estimado con la misma clave a la vez: la misma, sin error (${p1.ok ? p1.numero : p1.msg.es} / ${p2.ok ? p2.numero : p2.msg.es})`);
+    ok(Number((await v1(`select count(*)::int as n from service_requests where user_id = $1::uuid and form->>'clave' = $2`, [beto.id, KP])).n) === 1, 'y queda una sola');
 
     parte('3. Cada taller responde y lo que ve');
     const rA = await S.responderSolicitud(T.A, Q1, actor.id, { que: 'rng', lo: 15000, hi: 25000, inc: ['Pintura'], nota: 'Incluye pulido.' });
@@ -201,7 +219,14 @@ const UUID = () => require('crypto').randomUUID();
     ok(vis && vis.destinos.length === 3 && vis.destinos.some((x) => x.millas != null), 'la persona compara con millas');
 
     parte('4. Al elegir uno, los demás se cierran');
-    const usado = await tx((c) => S.usarPre(c, ana.id, Q1, T.A));
+    // «Reservar con este» liga la cita solo si es del servicio cotizado (o, con «hay que verlo», del diagnóstico de ese taller).
+    const itemDe = async (b) => (await v1(`select t.item_id::text as i from request_targets t join service_requests r on r.id = t.request_id where r.number = $1 and t.business_id = $2`, [Q1, b])).i;
+    const nuevo = async (b, k) => (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', '{"es":"Otro C-2a","en":"Other C-2a"}'::jsonb, 5000, $2, 'NEG-AUTO-17', true, 'live') returning id::text as id`, [b, k])).id;
+    const itA = await itemDe(T.A), otroA = await nuevo(T.A, 'fijo'), diagA = await nuevo(T.A, 'diag'), diagB = await nuevo(T.Bz, 'diag');
+    ok((await tx((c) => S.usarPre(c, ana.id, Q1, T.A, otroA))) === null && (await S.preVigente(ana.id, Q1, T.A, otroA)) === null, 'la cita de otro servicio del taller no lleva la cotización');
+    ok((await S.preVigente(ana.id, Q1, T.A, diagA)) === null && (await S.preVigente(ana.id, Q1, T.Bz, diagB))?.num === Q1 && (await S.preVigente(ana.id, Q1, T.A, itA))?.num === Q1,
+      'con rango, solo el servicio cotizado; con «hay que verlo», también su diagnóstico');
+    const usado = await tx((c) => S.usarPre(c, ana.id, Q1, T.A, itA));
     ok(usado && usado.lo === 15000 && usado.hi === 25000, 'reservar con el rango del elegido');
     const st = (await q(`select t.business_id as b, t.status from request_targets t join service_requests r on r.id = t.request_id where r.number = $1 order by t.sort, t.id`, [Q1])).rows;
     ok(st.find((x) => x.b === T.A)?.status === 'used' && st.find((x) => x.b === T.Bz)?.status === 'closed' && st.find((x) => x.b === T.Cq)?.status === 'no', 'elegido «used», el otro «closed»');
@@ -265,6 +290,33 @@ const UUID = () => require('crypto').randomUUID();
     const cx = rh.ok ? await S.solicitudCliente(cris.id, rh.numero, 'cancelar') : { ok: false };
     const dh2 = rh.ok ? await S.solicitudPanel(hog.b, rh.numero) : null;
     ok(cx.ok && dh2 && !dh2.vivo && dh2.casa == null && dh2.fotos.length === 0 && dh2.quien === '', 'Hogar cancelado: su detalle ya no trae nada de la persona');
+
+    parte('7. Mandar otra vez una cotización de Auto vencida: lo mismo que al pedir');
+    const dani = await usuario('Dani'); await vehDe(dani.id);
+    for (const b of [T.A, T.Bz]) await q(`update businesses set modules_off = coalesce(modules_off, '{}'::jsonb) - 'cot' where id = $1`, [b]);
+    const rq = await S.pedirPq(dani.id, { ...base, negocios: [T.A, T.Bz], fotos: [await foto(dani.id)], clave: UUID() });
+    const Qr = rq.ok ? rq.numero : '';
+    ok(rq.ok, `cotización (${Qr || (rq.ok ? '' : rq.msg.es)})`);
+    const vence = () => q(`update service_requests set respond_by = now() - interval '1 minute' where number = $1`, [Qr]);
+    const destQ = async () => Object.fromEntries((await q(`select t.business_id as b, t.status from request_targets t join service_requests r on r.id = t.request_id where r.number = $1 order by t.sort, t.id`, [Qr])).rows.map((x) => [x.b, x.status]));
+    await vence(); await pon('sol_pq_auto', 0);
+    const reOff = await S.solicitudCliente(dani.id, Qr, 'reenviar');
+    ok(!reOff.ok && /no se puede pedir cotización/.test(reOff.msg.es), `interruptor apagado: no se manda otra vez (${reOff.ok ? 'ENTRÓ' : reOff.msg.es})`);
+    await quita('sol_pq_auto');
+    await q(`update businesses set modules_off = '{"cot": {"motivo": "prueba"}}'::jsonb where id = $1`, [T.Bz]);
+    const nAv = avisos.length;
+    const re1 = await S.solicitudCliente(dani.id, Qr, 'reenviar'), d1q = await destQ();
+    ok(re1.ok && d1q[T.A] === 'sent' && d1q[T.Bz] === 'expired', `otra vez: solo al que sigue siendo candidato (${JSON.stringify(d1q)})`);
+    ok(avisos.slice(nAv).filter((x) => x.k === 'biz_pq').map((x) => x.b).join(',') === T.A, 'y solo él recibe el aviso');
+    await vence(); await q(`update businesses set modules_off = '{"cot": {"motivo": "prueba"}}'::jsonb where id = $1`, [T.A]);
+    const reNadie = await S.solicitudCliente(dani.id, Qr, 'reenviar');
+    ok(!reNadie.ok && /ya no recibe cotizaciones/.test(reNadie.msg.es) && Object.values(await destQ()).every((x) => x === 'expired'), `ninguno sigue siendo candidato: lo mismo que al pedir (${reNadie.ok ? 'ENTRÓ' : reNadie.msg.es})`);
+    // Hogar: mandarlo otra vez da lo mismo que antes (con el candado de la persona).
+    const rh2 = await S.pedirPq(cris.id, { negocio: hog.b, svc: hog.i, negocios: [hog.b], areas: ['cocina'], nota: 'Arreglar la puerta del gabinete.', fotos: [await foto(cris.id)], clave: UUID() });
+    if (rh2.ok) await q(`update service_requests set respond_by = now() - interval '1 minute' where number = $1`, [rh2.numero]);
+    const reH = rh2.ok ? await S.solicitudCliente(cris.id, rh2.numero, 'reenviar') : { ok: false };
+    const sH = rh2.ok ? await v1(`select r.status, (select string_agg(t.status, ',' order by t.id) from request_targets t where t.request_id = r.id) as t from service_requests r where r.number = $1`, [rh2.numero]) : null;
+    ok(reH.ok && sH?.status === 'sent' && sH?.t === 'sent', 'Hogar: se manda otra vez como antes');
   } catch (e) {
     fallas++; console.log(`  ✗ ${e.stack || e.message}`);
   } finally {

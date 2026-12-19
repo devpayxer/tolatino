@@ -165,8 +165,10 @@ const VIN = '1HGCM82633A004352';
         A = (p.url().match(/A-\d+/) || [''])[0];
         ok(!!A, `confirma y llega a su apartado (${A})`);
         await p.waitForLoadState('networkidle'); await cap('cliente-pieza-apartado'); await desk(`/apartado/${A}`, 'cliente-pieza-apartado');
-        const op = sql(`select (select count(*) from operation_lines l where l.operation_id = o.id and l.name::text like '%Alternador%') || '|' || o.total_cents from operations o where o.number = '${A}'`);
-        ok(/^1\|12500$/.test(op), `el apartado lleva la línea de la pieza y el precio de la respuesta (${op})`);
+        // La línea lleva el nombre fijo «Pieza»; lo que escribió la persona va en details.pieza (sale al borrar la cuenta) y la pantalla lo muestra.
+        const op = sql(`select (select count(*) from operation_lines l where l.operation_id = o.id and l.item_id is null and l.name->>'es' = 'Pieza') || '|' || coalesce(o.details->>'pieza', '') || '|' || o.total_cents from operations o where o.number = '${A}'`);
+        ok(/^1\|Alternador\|12500$/.test(op), `el apartado lleva la línea de la pieza y el precio de la respuesta (${op})`);
+        ok(((await p.textContent('body')) || '').includes('Alternador'), 'la pantalla del apartado dice la pieza');
         ok(sql(`select status from service_requests where number = '${Z}'`) === 'used', 'la solicitud quedó usada y ligada');
         await p.goto(`${B}/pre/${Z}`, { waitUntil: 'networkidle' });
         ok(await p.getByText('LA APARTASTE').first().isVisible() && await p.getByRole('button', { name: 'Ver tu apartado' }).isVisible(), 'la solicitud dice «La apartaste» y lleva al apartado');
