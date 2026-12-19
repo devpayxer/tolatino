@@ -21,6 +21,8 @@ const dol = (c: number | null | undefined) => (c ? String(c / 100) : "");
 const cts = (v: string) => Math.round((parseFloat(String(v).replace(/[^0-9.]/g, "")) || 0) * 100);
 const num = (v: string) => v.replace(/[^0-9.]/g, "").slice(0, 8);
 const O = (c: Ctx): OfiPanel => c.ofi!;
+/* Lo que se guarda en sym: las claves que no son «u:» (p. ej. «s:») se conservan tal cual y las «u:» son solo las marcadas. */
+const symDe = (viejo: string[] | undefined, urg: string[]): string[] | undefined => { const r = [...(viejo ?? []).filter((z) => !z.startsWith("u:")), ...urg]; return r.length ? r : undefined; };
 const UNIT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { pie2: E2("pie²", "sq ft"), cuarto: E2("cuarto", "room"), salida: E2("salida", "vent") }; };
 
 /* Las formas de cobrar (Auto: asvK del diseño; Hogar: compuesto con los tipos de neg-hogar-listing). */
@@ -124,7 +126,7 @@ function sugeridosBloques(c: Ctx): Bloque[] {
 
 /* ── Un servicio (asvDet) ── */
 type FOf = { name: string; en: string; desc: string; descEn: string; sec: string; newSec: string; k: string; price: string; dur: number; dias: boolean; days: [number, number]; w: string; walk: boolean; per: string;
-  cred: boolean; alt: string; free: boolean; mh: number; u: string; min: string; sur: string; fr: string; rng: [string, string]; sz: [string, string, string]; inc: string[][]; no: string[][]; x: { n: string; en: string; p: string; m: number }[]; foto: string | null; visible: boolean; sub: string; tpl: string };
+  cred: boolean; alt: string; free: boolean; mh: number; u: string; min: string; sur: string; fr: string; rng: [string, string]; sz: [string, string, string]; inc: string[][]; no: string[][]; x: { n: string; en: string; p: string; m: number }[]; urg: string[]; foto: string | null; visible: boolean; sub: string; tpl: string };
 export function oficioDetalle(c: Ctx, id: string): Sec {
   const { E2, es, ui } = c, X = O(c), auto = X.rubro === "auto", isNew = id === "new" || id.startsWith("new:") || id.startsWith("sug:"), s0 = X.servicios.find((x) => x.id === id), tp = id.startsWith("sug:") ? X.sug.find((t) => t.id === id.slice(4)) : undefined, back = () => c.closeDet();
   if ((!isNew && !s0) || (id.startsWith("sug:") && !tp)) return { blocks: [{ type: "head", t: E2("Ya no está", "No longer here"), onBack: back }], ed: null };
@@ -135,9 +137,9 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
   const base: FOf = src ? {
     name: src.name.es, en: src.name.en, desc: src.desc.es, descEn: src.desc.en, sec: s0 ? s0.sec ?? "" : X.secciones[0]?.id ?? "", newSec: !s0 && !X.secciones.length ? "Taller" : "", k: src.k, price: dol(src.cents), dur: src.dur ?? 60, dias: !!a0.days, days: a0.days ?? [1, 2], w: a0.w ?? "espera", walk: !!a0.walk, per: a0.per ?? "",
     cred: !!a0.cred, alt: dol(a0.alt), free: !!a0.free, mh: a0.mh ?? 1, u: a0.u ?? "pie2", min: dol(a0.min), sur: dol(a0.sur), fr: a0.fr ?? "mes", rng: [dol(a0.rng?.[0]), dol(a0.rng?.[1])], sz: [dol(a0.sz?.[0]), dol(a0.sz?.[1]), dol(a0.sz?.[2])],
-    inc: (a0.inc ?? []).map((z) => [z.es, z.en]), no: (a0.no ?? []).map((z) => [z.es, z.en]), x: (a0.x ?? []).map((z) => ({ n: z.n.es, en: z.n.en, p: dol(z.p), m: z.m })), foto: src.foto, visible: !src.oculto, sub: src.sub ?? "", tpl: src.tpl ?? "",
+    inc: (a0.inc ?? []).map((z) => [z.es, z.en]), no: (a0.no ?? []).map((z) => [z.es, z.en]), x: (a0.x ?? []).map((z) => ({ n: z.n.es, en: z.n.en, p: dol(z.p), m: z.m })), urg: (a0.sym ?? []).filter((z) => z.startsWith("u:")), foto: src.foto, visible: !src.oculto, sub: src.sub ?? "", tpl: src.tpl ?? "",
   } : { name: "", en: "", desc: "", descEn: "", sec: id.startsWith("new:") ? id.slice(4) : X.secciones[0]?.id ?? "", newSec: X.secciones.length ? "" : auto ? "Taller" : E2("Servicios", "Services"), k: auto ? (lavB ? "lav" : "fijo") : "visita", price: auto ? "50" : "89",
-    dur: 60, dias: false, days: [1, 2], w: domB ? "dom" : "espera", walk: false, per: "", cred: !auto, alt: "", free: false, mh: 1, u: "pie2", min: "", sur: "", fr: "mes", rng: auto ? ["500", "900"] : ["", ""], sz: ["20", "25", "30"], inc: [], no: [], x: [], foto: null, visible: true,
+    dur: 60, dias: false, days: [1, 2], w: domB ? "dom" : "espera", walk: false, per: "", cred: !auto, alt: "", free: false, mh: 1, u: "pie2", min: "", sur: "", fr: "mes", rng: auto ? ["500", "900"] : ["", ""], sz: ["20", "25", "30"], inc: [], no: [], x: [], urg: [], foto: null, visible: true,
     sub: X.espec.find((e) => perf(e.id))?.id ?? "", tpl: "" };
   if (!base.sub) base.sub = "";
   if (isNew && !tp && base.sub && !perf(base.sub)!.kinds.includes(base.k)) base.k = perf(base.sub)!.kinds[0]!;
@@ -181,6 +183,8 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
   if (d.k === "area") out.push({ type: "chips", k: E2("POR", "PER"), items: Object.entries(UNIT(es)).map(([k, l]) => ({ l, v: d.u === k ? "selected" : "filter", onClick: () => setF({ u: k }) })) }, usd(E2("MÍNIMO · OPCIONAL", "MINIMUM · OPTIONAL"), d.min, (v) => setF({ min: v })));
   if (d.k === "emer") out.push(usd(E2("RECARGO INCLUIDO · OPCIONAL", "SURCHARGE INCLUDED · OPTIONAL"), d.sur, (v) => setF({ sur: v }), E2("El cliente ve que la salida ya lo incluye.", "Clients see the call-out already includes it.")));
   if (d.k === "plan") out.push({ type: "chips", k: E2("SE COBRA", "BILLED"), items: ([["mes", E2("Cada mes", "Monthly")], ["temp", E2("Por temporada", "Per season")]] as [string, string][]).map(([k, l]) => ({ l, v: d.fr === k ? "selected" : "filter", onClick: () => setF({ fr: k }) })) });
+  if (auto && d.k === "grua") out.push({ type: "chips", k: E2("QUÉ URGENCIAS ATIENDES", "WHICH ROADSIDE JOBS YOU TAKE"), help: E2("Si no marcas ninguna, recibes las de tus especialidades.", "If you mark none, you get the ones for your specialties."),
+    items: X.urgAuto.map((t) => { const on = d.urg.includes(t.k); return { l: es ? t.es : t.en, v: on ? "selected" : "filter", onClick: () => setF({ urg: on ? d.urg.filter((y) => y !== t.k) : [...d.urg, t.k] }) }; }) });
   if (d.k !== "grua") {
     const MS = [15, 20, 30, 45, 60, 90, 120, 180, 240];
     out.push({ type: "group", k: E2("TIEMPO", "TIME") }, { type: "chips", items: ([[false, E2("En minutos u horas", "Minutes or hours")], [true, E2("En días", "In days")]] as [boolean, string][]).map(([k, l]) => ({ l, v: d.dias === k ? "selected" : "filter", onClick: () => setF({ dias: k }) })) });
@@ -220,7 +224,7 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
     ...(d.dias && d.k !== "grua" ? { days: d.days } : {}), ...(auto ? { w: d.k === "grua" ? "call" : d.w as Attrs["w"], ...(d.walk && d.k !== "grua" ? { walk: true } : {}), ...(["fijo", "desde", "goma"].includes(d.k) && d.per ? { per: d.per as Attrs["per"] } : {}) } : {}),
     ...(d.cred ? { cred: true } : {}), ...(d.free && d.k === "visita" ? { free: true } : {}), ...(d.k === "diag" && !cts(d.price) ? { alt: cts(d.alt) } : {}), ...(d.k === "hora" ? { mh: d.mh } : {}), ...(d.k === "area" ? { u: d.u as Attrs["u"], ...(cts(d.min) ? { min: cts(d.min) } : {}) } : {}),
     ...(d.k === "emer" && cts(d.sur) ? { sur: cts(d.sur) } : {}), ...(d.k === "plan" ? { fr: d.fr as Attrs["fr"] } : {}), ...((d.k === "cotiza" || d.k === "pres") && cts(d.rng[0]) && cts(d.rng[1]) ? { rng: [cts(d.rng[0]), cts(d.rng[1])] as [number, number] } : {}),
-    ...(d.k === "lav" ? { sz: d.sz.map(cts) as [number, number, number] } : {}), ...(a0.sym ? { sym: a0.sym } : {}),
+    ...(d.k === "lav" ? { sz: d.sz.map(cts) as [number, number, number] } : {}), ...(symDe(a0.sym, d.k === "grua" && auto ? d.urg : []) ? { sym: symDe(a0.sym, d.k === "grua" && auto ? d.urg : [])! } : {}),
     inc: d.inc.filter((z) => (z[0] ?? "").trim()).map((z): Bi => ({ es: z[0]!.trim(), en: (z[1] ?? "").trim() })), no: d.no.filter((z) => (z[0] ?? "").trim()).map((z): Bi => ({ es: z[0]!.trim(), en: (z[1] ?? "").trim() })),
     x: d.x.filter((z) => z.n.trim()).map((z) => ({ n: { es: z.n.trim(), en: z.en.trim() }, p: cts(z.p), m: z.m })),
   });

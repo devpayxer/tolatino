@@ -24,8 +24,10 @@ export function textoLugar(v: EntradaLugar | null, dirs: DirGuardada[]): string 
   return `${v.street.trim()}, ${v.zip}${ref}`;
 }
 
-export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, titulo, onEntrar }: {
+export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, titulo, ayuda, onEntrar }: {
   es: boolean; dirs: DirGuardada[]; valor: EntradaLugar | null; onValor: (v: EntradaLugar | null) => void; centro?: [number, number] | null; error?: string; titulo?: { es: string; en: string };
+  /* Reemplaza la línea de ayuda de abajo del título (la emergencia no manda a un mecánico: manda ayuda). */
+  ayuda?: { es: string; en: string };
   /* Sin cuenta se puede mirar; al elegir el lugar se manda a entrar (lo decide quien la usa). */
   onEntrar?: () => void;
 }) {
@@ -63,7 +65,7 @@ export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, tit
     <div data-pieza="lugar-carro" className="flex flex-col gap-3.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
       <div>
         <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{titulo ? (es ? titulo.es : titulo.en) : E2("Dónde está tu carro", "Where your car is")}</div>
-        <div className="mt-1 text-[12px] font-medium leading-[1.45] text-ink/60">{E2("El mecánico va a donde está. Elige una dirección tuya o escribe otra.", "The mechanic comes to where it is. Pick one of your addresses or type another.")}</div>
+        <div className="mt-1 text-[12px] font-medium leading-[1.45] text-ink/60">{ayuda ? (es ? ayuda.es : ayuda.en) : E2("El mecánico va a donde está. Elige una dirección tuya o escribe otra.", "The mechanic comes to where it is. Pick one of your addresses or type another.")}</div>
       </div>
       <div role="radiogroup" aria-label={titulo ? (es ? titulo.es : titulo.en) : E2("Dónde está tu carro", "Where your car is")} className="flex flex-col gap-2">
         {dirs.map((d) => {

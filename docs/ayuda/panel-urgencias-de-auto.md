@@ -16,6 +16,13 @@ Tu negocio debe cumplir todo esto; si falta algo, no te llegan:
   Cada urgencia llega solo a quien atiende ese tipo.
 - Se avisa a los negocios más cercanos primero, hasta el tope que fija To'Latino.
 
+## Qué urgencias atiendes
+En **Lo que vendes › Servicios**, abre tu servicio de grúa. Verás **Qué urgencias atiendes** con cinco opciones: **Remolque**, **Ponchadura**,
+**Sin gasolina**, **Paso de corriente** y **Abrir el carro**. Toca las que haces; las marcadas se ven resaltadas. Toca otra vez para quitar una. Al
+guardar el servicio, solo te llegan urgencias de esos tipos.
+- **Si no marcas ninguna**, recibes las de tus especialidades (por ejemplo, un negocio de llantas recibe Ponchadura).
+- Este bloque solo sale en el servicio de grúa; en los demás servicios no hay nada que marcar.
+
 ## Cómo se usa
 1. La urgencia sale **arriba en Hoy, en rojo**: «EMERGENCIA #{n}», el tipo, las millas hasta el carro y cuántos minutos quedan. Te llega también el aviso
    «EMERGENCIA cerca». Toca **Ver y aceptar**.
@@ -73,6 +80,13 @@ Your business must meet all of this; if something is missing, they do not reach 
 - A live **tow service** on sale, with the **types** it handles: Tow, Flat tire, Out of gas, Jump start or Car lockout. Each emergency goes only
   to those that handle that type.
 - The closest businesses are notified first, up to the limit To'Latino sets.
+
+### Which emergencies you take
+In **What you sell › Services**, open your tow service. You will see **Which roadside jobs you take** with five options: **Tow**, **Flat tire**,
+**Out of gas**, **Jump start** and **Car lockout**. Tap the ones you do; the marked ones are highlighted. Tap again to remove one. When you save the
+service, you only get emergencies of those types.
+- **If you mark none**, you get the ones for your specialties (for example, a tire shop gets Flat tire).
+- This block only shows on the tow service; other services have nothing to mark.
 
 ### How to use it
 1. The emergency shows **at the top of Today, in red**: «EMERGENCY #{n}», the type, the miles to the car and how many minutes are left. You also get the

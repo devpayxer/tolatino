@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { db } from "./db";
 import { perfilesDe, plantillasDe, type Perfil, type Plantilla } from "./catalogo-sub";
 import { ESP_FILTRO, VEH_FILTRO } from "./catalogo-sub-comun";
+import { EMER_AUTO } from "./solicitudes";
 
 /* Servicios de Auto y Hogar (Fase 4 · 4a). Diseño: dash2-asv.js (Servicios de Auto, una sola lista para panel, ficha,
    Booking y Super Admin), neg-hogar-listing.js / neg-hogar-book.js (Hogar), dash2-cat.js blocksB (Tu herramienta).
@@ -38,6 +39,8 @@ export type OfiPanel = {
   esp: Record<string, unknown>;
   /* Nombre de toda subcategoría a la que está ligado algún servicio del negocio (aunque ya no sea una de sus especialidades vivas): la pantalla nunca muestra el id. */
   subNombres: Record<string, Bi>;
+  /* Los tipos de auxilio que el motor de urgencias de Auto sabe avisar (una sola fuente: EMER_AUTO); el panel los muestra en el servicio de grúa. Vacío en Hogar. */
+  urgAuto: { k: string; es: string; en: string }[];
 };
 export const rubroDe = (cat: string): Rubro | null => (cat === "NEG-AUTO" ? "auto" : cat === "NEG-HOGAR" ? "hogar" : null);
 /* Especialidades VIVAS del negocio (subcategoría y categoría encendidas), en el orden de businesses.subcategory_ids. Una apagada en el catálogo no pide ni
@@ -81,7 +84,7 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
   if (perfiles.size) { sug = await plantillasDe([...perfiles.keys()]); espec = V; }
   const subNombres = SN;
   return {
-    rubro, secciones: S.rows, servicios: I.rows, model: x.model, esp: x.esp ?? {}, rentas: R.rows, espec, perfiles: Object.fromEntries(perfiles), sug, subNombres,
+    rubro, secciones: S.rows, servicios: I.rows, model: x.model, esp: x.esp ?? {}, rentas: R.rows, espec, perfiles: Object.fromEntries(perfiles), sug, subNombres, urgAuto: rubro === "auto" ? Object.entries(EMER_AUTO).map(([k, t]) => ({ k, es: t[0], en: t[1] })) : [],
     tool: { ...TOOL_DEF, ...(rubro === "hogar" ? { warrM: null, warrMi: null, cut: null } : {}), ...(T.rows[0] ?? {}), zone: x.zone ?? (rubro === "hogar" ? 20 : null) },
     pol: P.rows[0] ?? { auto: false, resp: 30, dep: 0, cxh: 2, pick: true, exp: 2, kinds: [], bigOver: null, big: null, min: null },
     on: (x.mods ?? []).includes("citas"), off: { svc: off.svc ? off.svc.reason ?? "" : null, citas: off.citas ? off.citas.reason ?? "" : null },
@@ -114,7 +117,12 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
   const inc = L(s.inc, 5, 90), no = L(s.no, 4, 90);
   if (inc.length) a.inc = inc;
   if (no.length) a.no = no;
-  if (Array.isArray(s.sym)) a.sym = s.sym.map(String).filter((z) => /^[a-z]:[a-z0-9]{2,12}$/.test(z)).slice(0, 8);
+  if (Array.isArray(s.sym)) {
+    // Las claves «u:» (urgencias de Auto) solo valen en el servicio de grúa de Auto y solo si son un tipo que existe; en cualquier otro servicio se quitan.
+    const uOk = rubro === "auto" && k === "grua";
+    const sym = [...new Set(s.sym.map(String).filter((z) => /^[a-z]:[a-z0-9]{2,12}$/.test(z) && (!z.startsWith("u:") || (uOk && Object.hasOwn(EMER_AUTO, z)))))].slice(0, 8);
+    if (sym.length) a.sym = sym;
+  }
   if (k !== "grua" && Array.isArray(s.x)) {
     const x = s.x.slice(0, 6).map((z) => { const o = (z ?? {}) as Record<string, unknown>, n = bi(o.n, 50); return n ? { n, p: ent(o.p, 0, 200000) ?? 0, m: ent(o.m, 0, 240) ?? 0 } : null; }).filter((z): z is Extra => !!z);
     if (x.length) a.x = x;
