@@ -14,7 +14,8 @@ export async function solicitudResponder(id: string, numero: string, f: RespIn):
   // 9n · La auditoría entra en la misma transacción que la respuesta (guardián auditoriaEnLaTransaccion).
   const r = await responderSolicitud(a.negocio.id, String(numero ?? ""), a.yo.id, f, (c) => c.query(
     `insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, 'solicitud.responder', 'business', $2, $3, null, $4::jsonb)`,
-    [a.yo.id, a.negocio.id, a.negocio.city_id, JSON.stringify({ solicitud: numero, respuesta: { rng: "Rango", see: "Hay que verlo", no: "No lo hace" }[String(f?.que)] ?? f?.que, desde: f?.lo ?? null, hasta: f?.hi ?? null })]));
+    [a.yo.id, a.negocio.id, a.negocio.city_id, JSON.stringify({ solicitud: numero, respuesta: { rng: "Rango", see: "Hay que verlo", no: "No lo hace", ten: "La tiene", con: "La consigue" }[String(f?.que)] ?? f?.que, desde: f?.lo ?? null, hasta: f?.hi ?? null,
+      ...(f?.pz && typeof f.pz === "object" ? { precio: f.pz.precio ?? null, condicion: f.pz.cond ?? null, garantia: f.pz.gar ?? null, dias: f.pz.dias ?? null } : {}) })]));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
 }

@@ -1,7 +1,7 @@
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
-import { cfgSql } from "./config";
+import { cfgSql, valor } from "./config";
 import { esAlcoholSql } from "./alcohol-comun";
 import { db, tx, type AlGuardar } from "./db";
 import { qAcceso, txAcceso, type Acceso } from "./acceso-db";
@@ -86,15 +86,16 @@ export const envioCosto = (e: EnvioTienda, sub: number) => (e.free > 0 && sub >=
 export async function horasApartado(negocio: string): Promise<number> {
   return Number((await db().query<{ h: number }>(`select coalesce((select r.hold_hours from retail_settings r join businesses b on b.id = r.business_id where r.business_id = $1 and b.category_id = 'NEG-TIENDA'), ${cfgSql("apartado_h")})::int as h`, [negocio])).rows[0]!.h);
 }
-async function diasDe(negocio: string, city: string): Promise<DiaApartar[]> {
+/* desde: el primer día que se ofrece, contado desde hoy (C-2a · una pieza que el negocio consigue en N días no se recoge antes de hoy + N). */
+async function diasDe(negocio: string, city: string, desde = 0): Promise<DiaApartar[]> {
   const now = (await db().query<{ h: string; m: number }>(`select (now() at time zone timezone)::date::text as h, extract(hour from now() at time zone timezone)::int * 60 + extract(minute from now() at time zone timezone)::int as m from cities where id = $1`, [city])).rows[0]!;
   const H = (await db().query<{ weekday: number; open: boolean; ranges: [string, string][] }>(`select weekday, open, ranges from business_hours where business_id = $1 and module = ''`, [negocio])).rows;
-  const de = await diasEspeciales(db(), negocio, now.h, 3); // 9n-10 · feriados, días propios y temporada
+  const de = await diasEspeciales(db(), negocio, addD(now.h, desde), 3); // 9n-10 · feriados, días propios y temporada
   return ([0, 1, 2] as const).map((i) => {
-    const f = addD(now.h, i), horas: number[] = [];
+    const f = addD(now.h, desde + i), horas: number[] = [];
     for (const [a, z] of rangosDia(H, de, f)) {
       const ini = mins(a), fin = z === "00:00" || z === "24:00" ? 1440 : mins(z);
-      let m = i === 0 ? Math.max(ini + 60, Math.ceil((now.m + 60) / 30) * 30) : ini + 60;
+      let m = desde + i === 0 ? Math.max(ini + 60, Math.ceil((now.m + 60) / 30) * 30) : ini + 60;
       for (; m + 30 <= fin && horas.length < 16; m += 60) horas.push(m);
     }
     return { f, k: (["hoy", "man", "pas"] as const)[i], horas };
@@ -222,6 +223,78 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
     if (retenido) await (await import("./cobros")).soltarSuelta(retenido.pi, retenido);
     throw e;
   }
+}
+
+/* ── C-2a · Apartar una pieza con la respuesta de un negocio («Apartar con este»). El mismo apartado de la tienda: se recoge en el negocio, se paga en
+   la caja, sin pago en línea; el negocio confirma, dice que falta o que no la tiene (apartadoNegocio), y vence igual (barrerApartados). El precio sale
+   SOLO de la respuesta del negocio (request_targets.reply), nunca del cliente. Una línea sin artículo de la tienda (item_id null: la pieza no es un
+   artículo del catálogo y no se crea ninguno): el nombre es la pieza que preguntó la persona, el precio el de la respuesta, cantidad 1. Se aparta solo
+   con una respuesta «ten» o «con» cuyo precio vale todavía, de la propia persona y de un negocio activo; con «con», la recogida no es antes de hoy + N
+   días. Todo en UNA transacción con candado sobre la solicitud y el destino: la solicitud queda «used» y ligada al apartado (operation_id), y los
+   demás destinos se cierran con su aviso (pz_cerrado). Se guarda sol_pz_vale_h horas desde la hora elegida. ── */
+const NUM_PZ = /^Z-\d{1,10}$/;
+type PiezaVigente = { rid: string; tid: string; pieza: string; precio: number; dias: number };
+async function piezaVigente(c: PoolClient | ReturnType<typeof db>, userId: string, numero: string, negocio: string, bloquear: boolean): Promise<PiezaVigente | null> {
+  return (await c.query<PiezaVigente>(
+    `select r.id::text as rid, t.id::text as tid, coalesce(r.form->>'pieza', '') as pieza, (t.reply->>'precio')::int as precio, coalesce((t.reply->>'dias')::int, 0) as dias
+       from service_requests r join request_targets t on t.request_id = r.id join businesses b on b.id = t.business_id
+      where r.user_id = $1 and r.number = $2 and r.mode = 'pz' and r.status = 'answered' and t.business_id = $3 and t.status in ('ten', 'con')
+        and (t.reply->>'hasta')::timestamptz > now() and b.status = 'active' ${bloquear ? "for update of r, t" : ""}`, [userId, numero, negocio])).rows[0] ?? null;
+}
+export type OpcionesPieza = { numero: string; negocio: { id: string; nombre: string; dir: string; alConfirmar: boolean; foto: string | null }; pieza: string; precio: number; desde: number; dias: DiaApartar[]; horas: number };
+/* Para la pantalla «Apartar con este»: la pieza, el precio de la respuesta, los días y horas en que se puede pasar y cuántas horas se guarda. */
+export async function opcionesPieza(userId: string, numero: string, negocio: string): Promise<OpcionesPieza | null> {
+  if (!NUM_PZ.test(String(numero)) || typeof negocio !== "string") return null;
+  const v = await piezaVigente(db(), userId, numero, negocio, false);
+  if (!v) return null;
+  const b = (await db().query<{ nombre: string; dir: string; alConfirmar: boolean; city: string; foto: string | null }>(`select name as nombre, coalesce(case when works_from_home then null else address end, '') as dir, (works_from_home and address is not null) as "alConfirmar", city_id as city, logo_url as foto from businesses where id = $1 and status = 'active'`, [negocio])).rows[0];
+  if (!b) return null;
+  return { numero, negocio: { id: negocio, nombre: b.nombre, dir: b.dir, alConfirmar: b.alConfirmar, foto: b.foto }, pieza: v.pieza, precio: v.precio, desde: v.dias, dias: await diasDe(negocio, b.city, v.dias), horas: await valor("sol_pz_vale_h") };
+}
+export type ApartarPiezaIn = { numero: string; negocio: string; dia: string; hora: number; nota?: string; sms?: boolean; clave: string };
+const NO_PIEZA = no("Esa respuesta ya no se puede apartar: venció, se cerró o ya la apartaste.", "That reply can no longer be held: it expired, closed or you already held it.");
+export async function apartarPieza(userId: string, f: ApartarPiezaIn, entorno: string): Promise<Res<{ numero: string }>> {
+  if (!UUID.test(String(f?.clave)) || !NUM_PZ.test(String(f?.numero)) || typeof f.negocio !== "string" || !YMD.test(String(f?.dia)) || !Number.isInteger(f?.hora)) return no("Revisa tu apartado y vuelve a intentarlo.", "Check your hold and try again.");
+  const nota = String(f.nota ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  if (/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/.test(nota)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
+  // Doble toque: el apartado que ya salió con esta clave.
+  const ya0 = (await db().query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
+  if (ya0) return { ok: true, numero: ya0.number };
+  const o = await opcionesPieza(userId, f.numero, f.negocio);
+  if (!o) return NO_PIEZA;
+  const dia = o.dias.find((d) => d.f === f.dia);
+  if (!dia || !dia.horas.includes(f.hora)) return no(o.desde ? `Elige cuándo pasas: desde ${diaApartado(o.dias[0]!.f)}, cuando la tengan.` : "Elige cuándo pasas de las horas que se ofrecen.", o.desde ? `Pick when you come: from ${o.dias[0]!.f}, once they have it.` : "Pick when you come from the offered times.");
+  let aviso: { cliente: string | Bi; cerrados: string[] } | null = null;
+  const r = await tx(async (c): Promise<Res<{ numero: string }>> => {
+    const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
+    if (ya) return { ok: true, numero: ya.number };
+    // El candado sobre la solicitud y el destino: dos toques, o dos respuestas a la vez, apartan una sola vez.
+    const v = await piezaVigente(c, userId, f.numero, f.negocio, true);
+    if (!v || v.precio !== o.precio || v.dias !== o.desde) return NO_PIEZA;
+    if (Number((await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and business_id = $2 and kind = 'hold' and status in ('pending', 'change_proposed', 'confirmed')`, [userId, f.negocio])).rows[0]!.n) >= 3)
+      return no("Ya tienes 3 apartados abiertos en este negocio.", "You already have 3 open holds at this business.");
+    const b = (await c.query<{ city: string; tz: string }>(`select b.city_id as city, ci.timezone as tz from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [f.negocio])).rows[0]!;
+    const numero = `A-${(await c.query<{ n: string }>(`select nextval('hold_seq')::text as n`)).rows[0]!.n}`;
+    const det = { dia: f.dia, hora: f.hora, sms: f.sms !== false, como: "tienda", hold_hours: o.horas, pz: f.numero };
+    const op = (await c.query<{ id: string }>(
+      `insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, respond_by, customer_note, details, subtotal_cents, total_cents, pay_mode, client_key, is_test)
+       values ($1, 'hold', $2, $3, $4, 'pending', 'sent', 'pickup', $5::timestamptz, $5::timestamptz + make_interval(hours => $11::int), greatest(now() + interval '30 minutes', $5::timestamptz - interval '30 minutes'), nullif($6, ''), $7::jsonb, $8, $8, 'local', $9::uuid, $10) returning id::text`,
+      [numero, b.city, f.negocio, userId, (await c.query<{ t: string }>(`select (($1::date + make_interval(mins => $2::int)) at time zone $3)::text as t`, [f.dia, f.hora, b.tz])).rows[0]!.t, nota, JSON.stringify(det), v.precio, f.clave, entorno !== "produccion", o.horas])).rows[0]!.id;
+    await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct) values ($1::bigint, null, $2::jsonb, 1, $3, $3, 0)`, [op, JSON.stringify({ es: v.pieza, en: v.pieza }), v.precio]);
+    await ev(c, op, "sent", "user", userId, { es: `Apartó la pieza de la solicitud ${f.numero}`, en: `Held the part from request ${f.numero}` });
+    await c.query(`update request_targets set status = 'used' where id = $1::bigint`, [v.tid]);
+    await c.query(`update service_requests set status = 'used', operation_id = $2::bigint, updated_at = now() where id = $1::bigint`, [v.rid, op]);
+    // Los demás negocios se cierran (y se les avisa después).
+    const cerrados = (await c.query<{ b: string }>(`update request_targets set status = 'closed' where request_id = $1::bigint and id <> $2::bigint and status in ('sent', 'ten', 'con') returning business_id as b`, [v.rid, v.tid])).rows.map((x) => x.b);
+    aviso = { cliente: (await c.query<{ n: string }>(`select coalesce(nullif(first_name, ''), '') as n from users where id = $1`, [userId])).rows[0]?.n || { es: "Un cliente", en: "A customer" }, cerrados };
+    return { ok: true, numero };
+  });
+  if (r.ok && aviso) {
+    const a = aviso as { cliente: string | Bi; cerrados: string[] }, av = await import("./avisos"), d = s2d(f.dia);
+    await av.avisarNegocio(f.negocio, "biz_apartado", { cliente: a.cliente, que: { es: `apartó la pieza «${o.pieza}» para el ${DIA[d.getUTCDay()]} ${d.getUTCDate()} a las ${horaL(f.hora)} · confirma que la tienes`, en: `put the part “${o.pieza}” on hold for ${DIA_EN[d.getUTCDay()]} ${d.getUTCDate()} at ${horaL(f.hora)} · confirm you have it` } }, { href: `/panel/${f.negocio}/hoy?det=apt:${r.numero}`, ref: ["apartado", r.numero] });
+    for (const b of a.cerrados) await av.avisarNegocio(b, "pz_cerrado", { cliente: a.cliente, num: f.numero }, { ref: ["request", f.numero] });
+  }
+  return r;
 }
 
 /* ── Lectura ── */
