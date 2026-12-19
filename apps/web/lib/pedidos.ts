@@ -294,7 +294,8 @@ export async function pedidoNegocio(negocio: string, numero: string): Promise<De
     ...fila(o), nota: o.customer_note, listo: (o.programado ?? o.listo) ? hora(hm2m((o.programado ?? o.listo)!)) : "—", sub: o.subtotal_cents, tax: o.tax_cents, envio: o.delivery_cents, propina: o.tip_cents, servicio: o.service_fee_cents + o.small_order_fee_cents, cupon: o.discount_cents > 0 ? { code: o.cupon ?? "", cents: o.discount_cents } : null,
     // El teléfono del cliente solo en delivery (para avisar al llegar).
     telCliente: o.mode === "delivery" ? o.phone : null,
-    entrega: o.mode === "delivery" ? { to: o.details?.to ?? null, drop: o.details?.drop ?? null, ext: o.details?.ext ?? null, seguimiento: o.details?.tracking ?? null,
+    entrega: o.mode === "delivery" ? { to: o.details?.to?.street ? o.details.to : null, // al borrar la cuenta, la calle sale de details.to: sin calle, sin dirección
+      drop: o.details?.drop ?? null, ext: o.details?.ext ?? null, seguimiento: o.details?.tracking ?? null,
       llega: o.details?.eta ? `${hora(o.details.eta.d1)}–${hora(o.details.eta.d2)}` : null } : null,
     lineas: ls.rows.map((l) => ({ q: l.q, name: l.name, opts: (Array.isArray(l.options) ? l.options : []).map((x) => x.o), nota: l.instructions, cents: l.total })),
     tl: ev.rows.map((e) => ({ t: (T[e.kind] ?? (() => e.note ?? { es: e.kind, en: e.kind }))(e.quien), at: hora(hm2m(e.at)) })),

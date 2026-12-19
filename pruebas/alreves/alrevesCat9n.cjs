@@ -27,7 +27,7 @@ const casos = [
   // ── categoriaPorCiudad ──
   ['categoriaPorCiudad', CA, "where b.city_id = $1 and b.status = 'active' and ${CAT_EN_CIUDAD(\"b\")}\n               and ${DENTRO", "where b.city_id = $1 and b.status = 'active'\n               and ${DENTRO"],
   ['categoriaPorCiudad', CA, "where b.city_id = $1 and b.status = 'active' and ${CAT_EN_CIUDAD(\"b\")} and ${DENTRO(\"c.default_radius\")} group by", "where b.city_id = $1 and b.status = 'active' and ${DENTRO(\"c.default_radius\")} group by"],
-  ['categoriaPorCiudad', MA, "where b.city_id = $1 and b.status = 'active' and ${CAT_EN_CIUDAD(\"b\")} and b.geo is not null", "where b.city_id = $1 and b.status = 'active' and b.geo is not null"],
+  ['categoriaPorCiudad', MA, "where b.city_id = $1 and b.status = 'active' and ${CAT_EN_CIUDAD(\"b\")} and b.geo_publico is not null", "where b.city_id = $1 and b.status = 'active' and b.geo_publico is not null"],
   ['categoriaPorCiudad', DI, "where status = 'on' and ($2::text is null or not ($2 = any(off_cities))) order by sort", "where status = 'on' order by sort"],
   ['categoriaPorCiudad', NP, 'categorias(lang, loc.ciudad), conteos(loc)', 'categorias(lang), conteos(loc)'],
   ['categoriaPorCiudad', BU, 'join categories c on c.id = s.category_id and not ($1 = any(c.off_cities))', 'join categories c on c.id = s.category_id'],

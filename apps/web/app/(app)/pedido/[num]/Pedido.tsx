@@ -65,7 +65,7 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
     [E2("Pedido enviado", "Order sent"), (p.respondeHasta ? E2(`${p.negocio.nombre} lo confirma antes de las ${p.respondeHasta}.`, `${p.negocio.nombre} confirms it before ${p.respondeHasta}.`) : E2(`${p.negocio.nombre} lo confirma en unos minutos.`, `${p.negocio.nombre} will confirm it in a few minutes.`))],
     [E2("Pedido aceptado", "Order accepted"), E2("La cocina ya lo tiene.", "The kitchen has it.")],
     [E2("En la cocina", "In the kitchen"), (p.listo ? E2(`Estará listo a las ${p.listo}.`, `It will be ready at ${p.listo}.`) : E2("Te avisamos cuando esté listo.", "We will let you know when it is ready."))],
-    [E2("Listo para recoger", "Ready for pickup"), `${E2("Pasa por ", "Go to ")}${p.negocio.direccion ?? p.negocio.nombre}. ${p.pickupNote || E2("Di tu número de pedido.", "Give your order number.")}`],
+    [E2("Listo para recoger", "Ready for pickup"), `${E2("Pasa por ", "Go to ")}${p.negocio.direccion ?? (p.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : p.negocio.nombre)}. ${p.pickupNote || E2("Di tu número de pedido.", "Give your order number.")}`],
     [E2("Recogido", "Picked up"), E2("Buen provecho.", "Enjoy your meal.")],
   ] as const;
   // 9v (sexta tanda) · Lo que de verdad pasó con la tarjeta (el cobro, de la base): la retención que la pasarela no soltó todavía se dice así, nunca
@@ -148,7 +148,7 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
   ) : (
     <div className={`${caja} px-4 py-3.5`}>
       <div className={K}>{E2("RECOGES EN", "PICK UP AT")}</div>
-      <div className="mt-2 text-[13.5px] font-bold">{p.negocio.direccion ?? p.negocio.nombre}</div>
+      <div className="mt-2 text-[13.5px] font-bold">{p.negocio.direccion ?? (p.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : p.negocio.nombre)}</div>
       {p.pickupNote && <div className="mt-1 text-[12px] font-medium leading-[1.45] text-ink/60">{p.pickupNote}</div>}
       {p.nota && <div className="mt-1 text-pretty text-[12px] font-medium leading-[1.45] text-ink/60">“{p.nota}”</div>}
     </div>

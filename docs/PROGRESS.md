@@ -3,6 +3,12 @@
 _Actualizado: 13 dic 2026 (noche; ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 dic 2026. Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
+- **19 dic:** decisión CR, «cada categoría de negocios por subcategoría», empezando por Autos y Servicios. Plan en
+  `docs/diseno/plan/auto-por-subcategoria.md` (5 mandatos: A base y catálogo · B página pública · C flujos que faltan · D cuenta del usuario ·
+  E cierre de las tres puntas). Servidos y con OK del fundador: A y B. **C-1 (lo que va con la ubicación del cliente: a domicilio y auxilio en
+  carretera con despacho, migraciones 0488 y 0489, guardianes `lugarDelCarro` y `purgaDentroDeJson`)** subido el 19 dic; su cierre con el
+  fundador y lo que queda, en REVISION y LAUNCH «mandato C-1». Sigue: Seguridad · S-22 y S-23 (pieza corta), C-2 (cotizar a hasta 3 talleres,
+  preguntar por una pieza, llantas por medida, flotas), D y E. La ficha del negocio no cambia de diseño sin «LISTO PARA CÓDIGO» en el lienzo.
 - **16 dic, madrugada:** mandato «Negocios › Inicio» (decisión CI) cerrado por el fundador y subido en UNA subida (regla 16): pestañas con
   iconos, mapa A, Hoy siempre arriba, pie, C-015 y C-016 (0475 `events.specials`). Lo diferido, en LAUNCH «16 dic · Negocios › Inicio». Sigue: cerrar
   con el fundador (capturas del sandbox) y la siguiente sección que pida.

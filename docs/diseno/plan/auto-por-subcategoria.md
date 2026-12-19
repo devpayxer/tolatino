@@ -57,3 +57,25 @@ Piezas y orden:
 Iconos de la fila: se reusan los que ya están compilados (provisionales, como otros nueve); si el fundador quiere propios, van por Creattie.
 Comparado (BU): Yelp y Thumbtack (fila de necesidades y «Request a quote» o «Book» según el negocio), RepairPal (precio «desde» por servicio), Fresha y Perfil de Negocio de Google (servicios agrupados por categoría), YourMechanic y Safelite (preguntas por servicio, placa o VIN).
 Costo estimado: 1.5 a 2 días.
+
+## Mandato C · Los flujos que faltan (plan del 19 dic)
+Se parte en dos, cada uno con su verificación y su subida.
+
+### C-1 · Lo que va con la ubicación del cliente
+Decisiones (lo más seguro y reversible; el fundador las puede cambiar):
+- **Dinero en las urgencias:** como Hogar: no se retiene tarjeta al pedir ni al aceptar; se paga al negocio al terminar, al precio que puso a ese servicio. Sin precio por milla en este mandato; el remolque largo sigue por cotización. Una urgencia nunca entra al flujo de estimado ni de extras.
+- **Quién recibe el despacho:** negocios de Auto activos, Pro, con 24/7, con ubicación, de la misma ciudad, con un servicio de grúa vivo que atienda ese tipo y cuya zona cubra el punto. Los demás siguen con «Llamar».
+- **Ubicación del carro:** los candidatos ven la zona aproximada y las millas; el punto exacto, la referencia y el destino, solo el que acepta; el equipo en solo lectura no los ve.
+
+Piezas:
+- **Base y lugar (Opus):** migración 0488 (dirección, referencia y punto en columnas propias de `service_requests` y `operations`, que el borrado de cuenta anula; los checks de `service_requests` aceptan una urgencia de Auto con punto y un pre-estimado sin vehículo cuando el perfil no lo pide; plantillas de aviso de Auto a domicilio; topes `sol_em_dia` y `sol_em_max_neg`), mapa de datos, y `lib/lugar-auto.ts` como única puerta del lugar (`lugarDe`, `lugarCita`).
+- **A domicilio (Opus):** una sola fuente, el servicio (`svc_attrs.w = 'dom'`; el perfil `ask.ubic` manda en el panel). `enviarVisita` y `pedirPre` validan dirección propia, con coordenadas y dentro de la zona; franja de 2 h como Hogar; nada de dirección en `details` ni en `form`.
+- **Pasos de la cita (Sonnet):** «en camino», «llegué» y «no había nadie» para la cita que va a donde está el cliente; «recibido» solo para la de taller; avisos y textos de Auto a domicilio.
+- **Urgencias con despacho (Opus):** el motor de emergencias con el rubro por parámetro (tipos `u:` de Auto: remolque, ponchadura, sin gasolina, paso de corriente, abrir el carro), candado por persona, tope por día, menos negocios avisados, y la misma regla de zona aproximada para todos los candidatos.
+- **Pantallas (Sonnet)**, **ayuda para El Compa**, guardianes, una ronda de revisión por otro modelo, verificación completa y una subida.
+
+Comparado (BU): Urgently y Honk (despacho con punto, tiempo estimado y precio antes de aceptar), AAA (tipos de auxilio), YourMechanic y Spiffy (a domicilio con dirección, franja y «en camino»), Safelite (taller o domicilio).
+Costo estimado: 1.5 a 2 días.
+
+### C-2 · Cotizar y piezas (después)
+Cotización a hasta 3 talleres en Auto, «preguntar por una pieza», llantas por medida y cantidad, flotas.
