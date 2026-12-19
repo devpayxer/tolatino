@@ -9,7 +9,7 @@
 //   6. El pre-estimado a domicilio por la pantalla: la solicitud guarda el lugar en sus columnas (form sin dirección).
 // Las sugerencias del buscador se contestan desde el navegador (la base local no trae calles); el punto de «Otra dirección» lo resuelve el servidor con una fila
 // de prueba en geo_points, que se quita al final. Pensada para una base recién sembrada: crea su cliente por vista (teléfono 555 libre), su vehículo y sus
-// direcciones; el servicio «Cambio de aceite» (Booking) y «Cambio de pastillas de freno» (pre-estimado) del taller de la semilla pasan a domicilio solo durante la
+// direcciones; el servicio «Cambio de aceite» (Booking) y «Pastillas de freno» (pre-estimado) del taller de la semilla pasan a domicilio solo durante la
 // prueba y vuelven a como estaban; las citas y solicitudes de la corrida quedan canceladas (nada se borra).
 // Uso: PRUEBAS_URL=http://localhost:32xx PRUEBAS_DB_CONT=… node pruebas/e2e/vi-auto-dom-ui.cjs [carpeta de capturas]
 const ENT = require('../lib/entorno.cjs');
@@ -24,9 +24,9 @@ const dir = (u, street, lat, lng) => sql(`insert into user_addresses (user_id, l
 const VISTAS = [{ k: 'movil', w: 390, h: 844, dsf: 2, mobile: true }, { k: 'desk', w: 1440, h: 900, dsf: 1, mobile: false }];
 
 (async () => {
-  const item = sql(`select id from items where business_id = '${T}' and name->>'es' = 'Cambio de aceite' and removed_at is null limit 1`);
-  const itemPre = sql(`select id from items where business_id = '${T}' and name->>'es' = 'Cambio de pastillas de freno' and removed_at is null limit 1`);
-  const itemTaller = sql(`select id from items where business_id = '${T}' and name->>'es' = 'Revisión de ruidos y suspensión' and removed_at is null limit 1`);
+  const item = sql(`select id from items where business_id = '${T}' and name->>'es' = 'Cambio de aceite' and removed_at is null order by id limit 1`);
+  const itemPre = sql(`select id from items where business_id = '${T}' and name->>'es' = 'Pastillas de freno' and removed_at is null order by id limit 1`);
+  const itemTaller = sql(`select id from items where business_id = '${T}' and name->>'es' = 'Revisión de ruidos y suspensión' and removed_at is null order by id limit 1`);
   const attrs = (id) => sql(`select coalesce(svc_attrs::text, 'null') from items where id = ${id}`);
   const attrs0 = attrs(item), attrsP0 = attrs(itemPre);
   const dep0 = sql(`select deposit_cents from booking_policies where business_id = '${T}'`);
@@ -154,8 +154,11 @@ const VISTAS = [{ k: 'movil', w: 390, h: 844, dsf: 2, mobile: true }, { k: 'desk
       await elige(enBloque(`[data-lugar="${dentro}"]`));
       await enBloque('input[maxlength="80"]').fill(`Detrás de la tienda ${marca}`);
       await p.getByRole('button', { name: 'Check engine' }).filter({ visible: true }).first().click();
-      await foto('5-preestimado');
+      // El servicio de la semilla pide al menos una foto: se elige como la elige una persona (el botón abre el selector).
+      const fc = p.waitForEvent('filechooser'); await p.getByRole('button', { name: /^Foto$/ }).filter({ visible: true }).first().click(); await (await fc).setFiles(ENT.rec('fotos') + '/portada.jpg');
       const envio = p.getByRole('button', { name: /Enviar para pre-estimado/ }).filter({ visible: true }).first();
+      for (let i = 0; i < 160 && (await envio.isDisabled()); i++) await new Promise((r) => setTimeout(r, 250)); // la foto termina de subir
+      await foto('5-preestimado');
       ok(!(await envio.isDisabled()), 'el pre-estimado queda listo con el lugar elegido');
       await envio.click();
       await p.waitForURL(/\/pre\/P-/, { timeout: 120000 }).catch(() => undefined);

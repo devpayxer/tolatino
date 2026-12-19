@@ -13,13 +13,22 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
 const op = (n, cols) => sql(`select ${cols} from operations where number = '${n}'`);
 const aviso = (tpl, n) => sql(`select count(*) from notifications where tpl = '${tpl}' and ref_id = '${n}'`);
 const textoAviso = (tpl, n) => sql(`select title || ' | ' || body from notifications where tpl = '${tpl}' and ref_id = '${n}' order by id desc limit 1`);
-const MOLDE = sql(`select number from operations where business_id = '${BIZ}' and kind = 'appointment' and details->>'rubro' = 'auto' order by id limit 1`);
+// El molde de las citas de la prueba: una cita de Auto del taller, de un cliente propio de la prueba, ya cancelada (no ocupa agenda). La prueba la crea
+// (una base recién sembrada no trae ninguna): el servicio es «Cambio de aceite», de la semilla.
+const ITEM = sql(`select id from items where business_id = '${BIZ}' and module = 'svc' and name->>'es' = 'Cambio de aceite' and removed_at is null order by id limit 1`);
+const telPropio = () => { for (let i = 0; i < 300; i++) { const t = '570555' + String(require('crypto').randomInt(10000)).padStart(4, '0'); if (!require('../lib/telefonos-fijos.cjs').esFijo(t) && sql(`select count(*) from users where phone = '+1${t}'`) === '0') return t; } throw new Error('no hay un teléfono 555 libre'); };
+const CLIENTE = sql(`insert into users (phone, first_name, last_name) values ('+1${telPropio()}', 'Prueba', 'Pasos') returning id`).split('\n')[0];
+const MOLDE = 'C-8' + String(Math.floor(Math.random() * 90000) + 10000);
+sql(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, details, subtotal_cents, total_cents, deposit_cents, pay_mode, client_key, cancelled_at, cancelled_by)
+     select '${MOLDE}', 'appointment', b.city_id, b.id, '${CLIENTE}', (select m.id from business_members m where m.business_id = b.id order by m.id limit 1), 'cancelled', now(), 60, 0,
+            jsonb_build_object('rubro', 'auto', 'k', 'fijo', 'w', 'espera', 'sel', '{}'::jsonb, 'sms', false, 'svc', (select name from items where id = ${ITEM}), 'svcId', '${ITEM}', 'veh', jsonb_build_object('t', '2019 Honda Accord', 'size', 's', 'mi', null), 'adds', '[]'::jsonb, 'opts', '[]'::jsonb, 'luces', '[]'::jsonb, 'piezas', false),
+            8900, 8900, 0, 'local', gen_random_uuid(), now(), 'system' from businesses b where b.id = '${BIZ}'`);
 const creadas = [];
 // Una cita confirmada de hoy, copia de MOLDE: tipo 'dom' (Auto a domicilio, con su lugar en las columnas), 'taller' (Auto) o 'hogar'.
 const crear = (tipo) => {
   const n = 'C-9' + String(Math.floor(Math.random() * 90000) + 10000);
-  const det = tipo === 'hogar' ? `jsonb_build_object('rubro','hogar','svcId','28','svc',o.details->'svc','para','me','sms',true)`
-    : tipo === 'dom' ? `(o.details || jsonb_build_object('svcId','28','dom',true,'w','dom'))` : `(o.details || jsonb_build_object('svcId','28'))`;
+  const det = tipo === 'hogar' ? `jsonb_build_object('rubro','hogar','svcId','${ITEM}','svc',o.details->'svc','para','me','sms',true)`
+    : tipo === 'dom' ? `(o.details || jsonb_build_object('svcId','${ITEM}','dom',true,'w','dom'))` : `(o.details || jsonb_build_object('svcId','${ITEM}'))`;
   const lugar = tipo === 'dom' ? `, 'address_text', 'Calle de prueba 12, Hazleton', 'address_ref', 'Portón azul', 'address_geom', 'SRID=4326;POINT(-75.97 40.95)'` : '';
   sql(`insert into operations overriding system value select (jsonb_populate_record(null::operations, to_jsonb(o) || jsonb_build_object('id', nextval(pg_get_serial_sequence('operations','id')), 'number', '${n}', 'client_key', gen_random_uuid(), 'status', 'confirmed', 'status_detail', null, 'scheduled_at', to_char(now() - interval '10 minutes', 'YYYY-MM-DD"T"HH24:MI:SSOF'), 'done_at', null, 'cancelled_at', null, 'cancelled_by', null, 'details', ${det}${lugar}))).* from operations o where o.number = '${MOLDE}'`);
   creadas.push(n); return n;
