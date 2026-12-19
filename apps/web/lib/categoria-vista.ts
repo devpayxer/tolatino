@@ -3,6 +3,8 @@ import { db } from "./db";
 import { CTE, DESDE, condicionClave, condiciones, type Cond, type Filtro, type Regla } from "./categoria";
 import type { Punto } from "./punto";
 import { QUIEN_BELLEZA } from "./quien-belleza";
+import type { Familia } from "./catalogo-sub";
+import { familiaPub } from "./catalogo-sub-comun";
 
 /* C-019 → C-021 · EL MOTOR de la página de categoría (Prototipo TLBEL, TLHOG y TLCAT; Comida, C-018, comparte la carcasa visual: Armazon.tsx).
    Cada categoría es UNA configuración (CFGS): sus grupos de filtros —con su forma de sumar: «o» dentro del grupo, «y» entre grupos—, las filas de iconos
@@ -25,8 +27,12 @@ export type Cfg = {
   grupos: (c: Ctx) => Grupo[]; pestanas: (c: Ctx) => Pestana[]; atajos: (c: Ctx) => Atajo[];
   precio?: boolean; emergencia?: boolean; /* el servicio de la fila de iconos usa su propio grupo; el grupo de subcategorías de la columna */ tipoTitulo: Bi; tipoExcluir?: string[]; tipoTop?: string[];
   /* los atajos (QUICK del Prototipo) de las 14; Belleza y Hogar traen los suyos */ quick?: string[];
+  /* Auto: con una familia o una subcategoría elegida, las opciones de la columna sin negocios se esconden (no solo se atenúan). */
+  ocultarEnCero?: boolean;
 };
-export type Ctx = { lang: "es" | "en"; L: (a: string, b: string) => string; fs: Filtro[]; nombre: Map<string, string>; subs: Map<string, string[]>; /* id de cada subcategoría viva por su nombre en español */ activo: (k: string) => boolean };
+export type Ctx = { lang: "es" | "en"; L: (a: string, b: string) => string; fs: Filtro[]; nombre: Map<string, string>; subs: Map<string, string[]>; /* id de cada subcategoría viva por su nombre en español */ activo: (k: string) => boolean;
+  /* Familia de experiencia (subcategory_profiles.family) → ids de sus subcategorías VIVAS, en el orden del catálogo. Vacío en las categorías sin perfiles. */
+  familias: Map<Familia, string[]> };
 
 /* ── Piezas de condición ── */
 export const etiqueta = (k: string): Cond => (add) => condicionClave(k, add);
@@ -130,7 +136,6 @@ const CATORCE: Record<string, { boton: Bi; top: string[]; quick: string[] }> = {
   "NEG-SALUD": { boton: { es: "Pedir cita", en: "Book a visit" }, top: ["Medicina general", "Clínica sin cita y urgencias", "Pediatría", "Dentista", "Ginecología y obstetricia", "Optometría", "Psicología y consejería", "Farmacia"], quick: ["medicaid", "medesp", "hoy"] },
   "NEG-MERC": { boton: { es: "Ver", en: "View" }, top: ["Supermercado latino", "Carnicería", "Bodega de la esquina", "Pescadería", "Frutas y verduras", "Productos dominicanos", "Delicatessen y comida lista", "Mayorista"], quick: ["pesa", "ebt", "envio"] },
   "NEG-NOCHE": { boton: { es: "Reservar", en: "Reserve" }, top: ["Discoteca", "Club de salsa y bachata", "Bar", "Lounge", "Bar deportivo", "Karaoke", "Cantina", "Terraza"], quick: ["sincover", "fila", "lista"] },
-  "NEG-AUTO": { boton: { es: "Cotizar", en: "Get a quote" }, top: ["Mecánico general", "Diagnóstico y escáner", "Frenos", "Cambio de aceite", "Llantas y rines", "Inspección estatal y emisiones", "Mecánico a domicilio", "Transmisión"], quick: ["walkin", "sameday", "open"] },
   "NEG-PRO": { boton: { es: "Consultar", en: "Consult" }, top: ["Abogado de inmigración", "Ayuda con documentos de inmigración", "Preparación de impuestos", "Solicitud de ITIN", "Notario público", "Traducción certificada", "Accidentes y lesiones", "Seguros de auto"], quick: ["lic", "gratis", "esp"] },
   "NEG-TIENDA": { boton: { es: "Ver", en: "View" }, top: ["Ropa de mujer", "Zapatería", "Tenis y ropa urbana", "Tienda de celulares y planes", "Mueblería", "Ferretería", "Productos de belleza", "Joyería"], quick: ["apartado", "layaway", "envio"] },
   "NEG-TRANS": { boton: { es: "Cotizar", en: "Get a quote" }, top: ["Camioneta de larga distancia", "Traslado al aeropuerto", "Envíos a Latinoamérica", "Camión de mudanza con chofer", "Viajes locales", "Traslados médicos y de adultos mayores", "Transporte de empleados", "Grúas"], quick: ["cerrado", "hoy", "24h"] },
@@ -142,8 +147,7 @@ const CATORCE: Record<string, { boton: Bi; top: string[]; quick: string[] }> = {
   "NEG-DEALER": { boton: { es: "Ver autos", en: "See cars" }, top: ["Lote de autos usados", "Financiamiento con ITIN", "Compre aquí pague aquí", "Camionetas y pickups", "SUVs", "Vans y minivans", "Placas, título y registro", "Compra de autos en efectivo"], quick: ["itin", "sincredito", "limpio"] },
   "NEG-FIESTA": { boton: { es: "Cotizar", en: "Get a quote" }, top: ["Salón de fiestas", "Renta de mesas y sillas", "DJ", "Decoración con globos", "Organizador de quinceañeras", "Fotógrafo", "Brincolines e inflables", "Pastel y postres de evento"], quick: ["d:sab", "paquete", "traslado"] },
 };
-function catorce(cat: string): Cfg {
-  const d = CATORCE[cat]!;
+function catorce(cat: string, d: { boton: Bi; top: string[]; quick: string[] } = CATORCE[cat]!): Cfg {
   const cfg: Cfg = {
     cat, boton: d.boton, tipoTitulo: { es: "Tipo de negocio", en: "Type of business" }, tipoTop: d.top, quick: d.quick,
     pestanas: (c) => [{ id: "tipo", titulo: c.L("Tipo de negocio", "Type of business"), grupo: "tipo" }],
@@ -166,17 +170,36 @@ function catorce(cat: string): Cfg {
   return cfg;
 }
 
-export const CFGS: Record<string, Cfg> = { "NEG-BELL": BELLEZA, "NEG-HOGAR": HOGAR, ...Object.fromEntries(Object.keys(CATORCE).map((k) => [k, catorce(k)])) };
+/* ── Auto (B1): como las 14, más «Qué necesitas» al frente: una opción por FAMILIA de experiencia con negocios (Ctx.familias, leído de la base; nunca una lista a mano).
+   Yelp y Thumbtack eligen primero la necesidad; el rótulo es el público de la familia (familiaPub). Los íconos «ac-<familia>» son provisionales (alias en el paquete de íconos). ── */
+const AUTO_FAMILIAS = ["taller", "rapido", "domicilio", "llantas", "estetica", "cotiza", "cristales", "urgencia", "piezas", "flota"] as const;
+const AUTO_TOP = ["Mecánico general", "Diagnóstico y escáner", "Frenos", "Cambio de aceite", "Llantas y rines", "Inspección estatal y emisiones", "Mecánico a domicilio", "Transmisión"];
+function auto(): Cfg {
+  const base = catorce("NEG-AUTO", { boton: { es: "Cotizar", en: "Get a quote" }, top: AUTO_TOP, quick: ["walkin", "sameday", "open"] });
+  return {
+    ...base, boton: { es: "Cotizar", en: "Get a quote" }, tipoTop: AUTO_TOP, quick: ["walkin", "sameday", "open"], ocultarEnCero: true,
+    pestanas: (c) => [{ id: "need", titulo: c.L("Qué necesitas", "What do you need"), grupo: "need" }, ...base.pestanas(c)],
+    grupos: (c) => [...base.grupos(c), { id: "need", param: "need", titulo: c.L("Qué necesitas", "What do you need"), mult: "or", columna: false,
+      opciones: AUTO_FAMILIAS.filter((f) => (c.familias.get(f) ?? []).length > 0).map((f) => o(f, familiaPub(f, c.lang === "en"), deSubs(c.familias.get(f)!), { icono: `ac-${f}` })) }],
+  };
+}
+
+export const CFGS: Record<string, Cfg> = { "NEG-BELL": BELLEZA, "NEG-HOGAR": HOGAR, "NEG-AUTO": auto(), ...Object.fromEntries(Object.keys(CATORCE).map((k) => [k, catorce(k)])) };
 export const tieneVista = (cat: string) => cat === "NEG-FOOD" || cat in CFGS;
 
 /* ── Contexto: filter_options activos (en el idioma pedido) y las subcategorías vivas por nombre ── */
 export async function contextoVista(cat: string, lang: "es" | "en", fs: Filtro[]): Promise<Ctx> {
-  const r = await db().query<{ id: string; es: string; n: string }>(`select id, name->>'es' as es, name->>$2 as n from subcategorias_vivas where category_id = $1 order by id`, [cat, lang]);
-  const subs = new Map<string, string[]>(), nombre = new Map<string, string>();
-  for (const x of r.rows) { (subs.get(x.es) ?? subs.set(x.es, []).get(x.es)!).push(x.id); nombre.set(x.id, x.n); }
+  /* La familia de cada subcategoría viene en la MISMA consulta (left join a subcategory_profiles por su llave): sin perfiles, no cuesta nada más. */
+  const r = await db().query<{ id: string; es: string; n: string; fam: Familia | null }>(
+    `select v.id, v.name->>'es' as es, v.name->>$2 as n, p.family as fam from subcategorias_vivas v left join subcategory_profiles p on p.subcategory_id = v.id where v.category_id = $1 order by v.id`, [cat, lang]);
+  const subs = new Map<string, string[]>(), nombre = new Map<string, string>(), familias = new Map<Familia, string[]>();
+  for (const x of r.rows) {
+    (subs.get(x.es) ?? subs.set(x.es, []).get(x.es)!).push(x.id); nombre.set(x.id, x.n);
+    if (x.fam) (familias.get(x.fam) ?? familias.set(x.fam, []).get(x.fam)!).push(x.id);
+  }
   /* Lo que el Super Admin apagó en filter_options (active = false) no se ofrece ni se acepta; lo que no está en esa tabla (oferta, r40) siempre se acepta. */
   const apagados = new Set((await db().query<{ key: string }>(`select key from filter_options where category_id = $1 and not active`, [cat])).rows.map((x) => x.key));
-  return { lang, L: (a, b) => (lang === "es" ? a : b), fs, nombre, subs, activo: (k) => !apagados.has(k) };
+  return { lang, L: (a, b) => (lang === "es" ? a : b), fs, nombre, subs, activo: (k) => !apagados.has(k), familias };
 }
 /* ── Estado de la URL, validado ── */
 export type Sel = Record<string, string[]>;

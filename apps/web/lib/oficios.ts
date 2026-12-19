@@ -1,6 +1,8 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
+import { perfilesDe, plantillasDe, type Perfil, type Plantilla } from "./catalogo-sub";
+import { ESP_FILTRO, VEH_FILTRO } from "./catalogo-sub-comun";
 
 /* Servicios de Auto y Hogar (Fase 4 · 4a). Diseño: dash2-asv.js (Servicios de Auto, una sola lista para panel, ficha,
    Booking y Super Admin), neg-hogar-listing.js / neg-hogar-book.js (Hogar), dash2-cat.js blocksB (Tu herramienta).
@@ -21,6 +23,8 @@ export type Attrs = {
 export type Oficio = {
   id: string; sec: string | null; name: Bi; desc: Bi; k: string; cents: number; dur: number | null; a: Attrs; opts: { t: Bi; o: { n: Bi; p: number; m: number }[] }[];
   foto: string | null; oculto: boolean; adm: string | null; sort: number;
+  /* De qué subcategoría del negocio y de qué servicio sugerido sale (0484); null en los propios y en Hogar. */
+  sub: string | null; tpl: string | null;
 };
 export type Herramienta = { rate: number; warrM: number | null; warrMi: number | null; cut: number | null; zone: number | null; h24: boolean; eta: number; bays: number | null };
 export type PolOficio = { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; exp: number; kinds: string[]; bigOver: number | null; big: number | null; min: number | null };
@@ -28,19 +32,31 @@ export type OfiPanel = {
   rubro: Rubro; secciones: { id: string; name: Bi; sort: number }[]; servicios: Oficio[]; tool: Herramienta; pol: PolOficio; on: boolean;
   off: { svc: string | null; citas: string | null }; model: string;
   rentas: { id: string; n: Bi; p: number; dep: number; on: boolean; quedan: number }[];
+  /* Especialidades del negocio (en el orden de businesses.subcategory_ids), sus perfiles y sus servicios sugeridos encendidos. Solo hay algo si alguna subcategoría tiene perfil. */
+  espec: { id: string; name: Bi }[]; perfiles: Record<string, Perfil>; sug: Plantilla[];
+  /* «Datos de tu especialidad»: lo que el negocio guardó en category_attrs.esp (interruptores true/false y listas cerradas). */
+  esp: Record<string, unknown>;
+  /* Nombre de toda subcategoría a la que está ligado algún servicio del negocio (aunque ya no sea una de sus especialidades vivas): la pantalla nunca muestra el id. */
+  subNombres: Record<string, Bi>;
 };
 export const rubroDe = (cat: string): Rubro | null => (cat === "NEG-AUTO" ? "auto" : cat === "NEG-HOGAR" ? "hogar" : null);
+/* Especialidades VIVAS del negocio (subcategoría y categoría encendidas), en el orden de businesses.subcategory_ids. Una apagada en el catálogo no pide ni
+   acepta datos: los perfiles que cuentan son solo los de estas. Una consulta. */
+export async function especialidadesVivas(negocio: string, c: Pick<PoolClient, "query"> = db()): Promise<{ id: string; name: Bi }[]> {
+  return (await c.query<{ id: string; name: Bi }>(
+    `select s.id, s.name from businesses b cross join lateral unnest(b.subcategory_ids) with ordinality u(id, n) join subcategorias_vivas s on s.id = u.id where b.id = $1 order by u.n`, [negocio])).rows;
+}
 export const TOOL_DEF: Herramienta = { rate: 9500, warrM: 12, warrMi: 12000, cut: 14, zone: 20, h24: false, eta: 60, bays: null };
 
 export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPanel | null> {
   const rubro = rubroDe(cat);
   if (!rubro) return null;
-  const [b, S, I, T, P, R] = await Promise.all([
-    db().query<{ mods: string[]; off: Record<string, { reason?: string }> | null; zone: number | null; model: string }>(`select modules_on as mods, modules_off as off, service_radius_mi as zone, svc_model as model from businesses where id = $1`, [negocio]),
+  const [b, S, I, T, P, R, V, SN] = await Promise.all([
+    db().query<{ mods: string[]; off: Record<string, { reason?: string }> | null; zone: number | null; model: string; esp: Record<string, unknown> }>(`select coalesce(category_attrs->'esp', '{}'::jsonb) as esp, modules_on as mods, modules_off as off, service_radius_mi as zone, svc_model as model from businesses where id = $1`, [negocio]),
     db().query<{ id: string; name: Bi; sort: number }>(`select id::text, name, sort from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<Oficio>(
       `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
-              i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, not i.sell as oculto, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort
+              i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, not i.sell as oculto, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort, i.subcategory_id as sub, i.template_id::text as tpl
          from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and not i.is_extra order by i.sort, i.id`, [negocio]),
     db().query<Herramienta>(`select labor_rate_cents as rate, warranty_months as "warrM", warranty_miles as "warrMi", same_day_cutoff_h as cut, h24, emergency_eta_min as eta, bays from trade_settings where business_id = $1`, [negocio]),
     db().query<PolOficio>(
@@ -48,12 +64,24 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
               deposit_big_over_cents as "bigOver", deposit_big_cents as big, deposit_min_price_cents as min from booking_policies where business_id = $1`, [negocio]),
     // 4f-2: lo que renta (Tu herramienta › RENTA DE HERRAMIENTA · APARTADA 48 H, encendido por artículo).
     db().query<{ id: string; n: Bi; p: number; dep: number; on: boolean; quedan: number }>(`select id::text, name as n, price_cents as p, deposit_cents as dep, sell as on, stock_left as quedan from items where business_id = $1 and module = 'renta' and removed_at is null order by sort, items.id`, [negocio]),
+    especialidadesVivas(negocio),
+    // Nombres de las subcategorías VIVAS a las que están ligados sus servicios (aunque ya no sean una de sus especialidades). Una apagada o fusionada no se
+    // nombra: la pantalla no muestra nada (guardián subcategoriasVivas: fuera del admin solo se leen las vivas).
+    db().query<{ id: string; es: string | null; en: string | null }>(
+      `select s.id, s.name->>'es' as es, s.name->>'en' as en from subcategorias_vivas s
+        where s.id in (select i.subcategory_id from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and i.subcategory_id is not null)`, [negocio])
+      .then((r) => Object.fromEntries(r.rows.filter((z) => z.es).map((z) => [z.id, { es: z.es!, en: z.en || z.es! }]))),
   ]);
   const x = b.rows[0];
   if (!x) return null;
   const off = x.off ?? {};
+  // Catálogo por subcategoría: solo las especialidades vivas cuentan. Una consulta de perfiles y, solo si alguna tiene perfil, una de plantillas (sin N+1). Sin perfil, nada cambia.
+  const perfiles = await perfilesDe(V.map((v) => v.id));
+  let espec: { id: string; name: Bi }[] = [], sug: Plantilla[] = [];
+  if (perfiles.size) { sug = await plantillasDe([...perfiles.keys()]); espec = V; }
+  const subNombres = SN;
   return {
-    rubro, secciones: S.rows, servicios: I.rows, model: x.model, rentas: R.rows,
+    rubro, secciones: S.rows, servicios: I.rows, model: x.model, esp: x.esp ?? {}, rentas: R.rows, espec, perfiles: Object.fromEntries(perfiles), sug, subNombres,
     tool: { ...TOOL_DEF, ...(rubro === "hogar" ? { warrM: null, warrMi: null, cut: null } : {}), ...(T.rows[0] ?? {}), zone: x.zone ?? (rubro === "hogar" ? 20 : null) },
     pol: P.rows[0] ?? { auto: false, resp: 30, dep: 0, cxh: 2, pick: true, exp: 2, kinds: [], bigOver: null, big: null, min: null },
     on: (x.mods ?? []).includes("citas"), off: { svc: off.svc ? off.svc.reason ?? "" : null, citas: off.citas ? off.citas.reason ?? "" : null },
@@ -121,14 +149,17 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
 
 /* Los filtros que salen de los datos (nunca se editan a mano): se recalculan al guardar servicios o Tu herramienta.
    Auto: walkin · cita · domicilio · diagfree · garantia · h24 · grua · online · deposit. Hogar: cita · h24 · presfree · hora ·
-   trabajo · plan · deposit · online · garantia. Las etiquetas que no salen de aquí (lic, seguro, ase…) se conservan. */
+   trabajo · plan · deposit · online · garantia. Las etiquetas que no salen de aquí (lic, seguro, ase…) se conservan.
+   Mandato B · Además, las de «Datos de tu especialidad» (category_attrs.esp; ESP_FILTRO y VEH_FILTRO de lib/catalogo-sub-comun.ts): cortesia, tienda,
+   financia, espera y veh-moto/diesel/rv/pesado. No van en DERIVADAS (esas se rehacen siempre): se ponen o se quitan solo cuando su clave está EXPLÍCITA
+   en esp (true la pone, false la quita, ausente no toca), para no borrar lo que ya traen los negocios. */
 const DERIVADAS = ["walkin", "cita", "domicilio", "diagfree", "presfree", "hora", "trabajo", "plan", "h24", "grua", "online", "deposit", "garantia"];
 export async function recalcularFiltros(c: PoolClient, negocio: string) {
   const r = (await c.query(
-    `select b.category_id as cat, b.filter_values as fv, b.modules_on as mods, coalesce(t.h24, false) as h24, coalesce(t.warranty_months, 0) as warr, coalesce(p.deposit_cents, 0) as dep,
+    `select b.category_id as cat, b.filter_values as fv, coalesce(b.category_attrs->'esp', '{}'::jsonb) as esp, b.modules_on as mods, coalesce(t.h24, false) as h24, coalesce(t.warranty_months, 0) as warr, coalesce(p.deposit_cents, 0) as dep,
             coalesce((select jsonb_agg(jsonb_build_object('k', i.svc_kind, 'c', i.price_cents, 'a', i.svc_attrs)) from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live'), '[]') as svc
        from businesses b left join trade_settings t on t.business_id = b.id left join booking_policies p on p.business_id = b.id where b.id = $1`, [negocio])).rows[0] as
-    { cat: string; fv: string[]; mods: string[]; h24: boolean; warr: number; dep: number; svc: { k: string; c: number; a: Attrs }[] } | undefined;
+    { cat: string; fv: string[]; esp: Record<string, unknown>; mods: string[]; h24: boolean; warr: number; dep: number; svc: { k: string; c: number; a: Attrs }[] } | undefined;
   if (!r || !rubroDe(r.cat)) return;
   const S = r.svc, on = (r.mods ?? []).includes("citas"), F = new Set<string>();
   if (S.some((s) => s.a?.walk)) F.add("walkin");
@@ -143,6 +174,9 @@ export async function recalcularFiltros(c: PoolClient, negocio: string) {
   if (r.h24 || S.some((s) => s.k === "emer")) F.add("h24");
   if (r.dep > 0 && on) F.add("deposit");
   if (r.warr > 0) F.add("garantia");
-  const fv = [...(r.fv ?? []).filter((x) => !DERIVADAS.includes(x)), ...F];
+  const fv0 = new Set([...(r.fv ?? []).filter((x) => !DERIVADAS.includes(x)), ...F]), e = r.esp && typeof r.esp === "object" && !Array.isArray(r.esp) ? r.esp : {};
+  for (const [k, t] of Object.entries(ESP_FILTRO)) { if (e[k] === true) fv0.add(t); else if (e[k] === false) fv0.delete(t); }
+  if (Array.isArray(e.tipos_veh)) for (const [k, t] of Object.entries(VEH_FILTRO)) { if ((e.tipos_veh as unknown[]).includes(k)) fv0.add(t); else fv0.delete(t); }
+  const fv = [...fv0];
   await c.query(`update businesses set filter_values = $2, updated_at = now() where id = $1`, [negocio, fv]);
 }

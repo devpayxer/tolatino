@@ -124,6 +124,10 @@ export function citaDetalle(c: Ctx): Sec {
     const o = x.of, it = (k: string, v: string) => ({ k, v });
     out.push({ type: "kv", items: [
       ...(o.veh ? [it(E2("VEHÍCULO", "VEHICLE"), `${o.veh}${o.mi ? ` · ${o.mi.toLocaleString("en-US")} mi` : ""}`), it(E2("EL CLIENTE", "THE CLIENT"), o.w === "deja" ? E2("Lo deja y le avisas", "Drops it off; you text them") : o.w === "dom" ? E2("Vas donde está el carro", "You go to the car") : E2("Espera en el taller", "Waits at the shop"))] : []),
+      // B3 · placa y VIN del vehículo de la cita, «va por seguro» y las respuestas a las preguntas del servicio (lo que el cliente puso al reservar).
+      ...(o.placa ? [it(E2("PLACA", "PLATE"), o.placa)] : []), ...(o.vin ? [it("VIN", o.vin)] : []),
+      ...(o.seguro != null ? [it(E2("VA POR SEGURO", "INSURANCE CLAIM"), o.seguro ? E2("Sí", "Yes") : E2("No", "No"))] : []),
+      ...o.respuestas.map((x) => it(es ? x.q.es : x.q.en || x.q.es, x.a)),
       ...(o.luces.length ? [it(E2("LUCES ENCENDIDAS", "LIGHTS ON"), o.luces.map((k) => (L[k] ?? [k, k])[es ? 0 : 1]).join(" · "))] : []),
       ...(o.casa ? [it(E2("CASA", "HOME"), `${o.casa}${o.inq ? E2(" · inquilino con permiso del landlord", " · renter with landlord’s permission") : ""}`), it(E2("FRANJA", "WINDOW"), `${hora(x.m)} – ${hora(o.win ?? x.m + 120)}`)] : []),
       ...(o.area ? [it(E2("DÓNDE", "WHERE"), (A[o.area] ?? [o.area, o.area])[es ? 0 : 1])] : []),

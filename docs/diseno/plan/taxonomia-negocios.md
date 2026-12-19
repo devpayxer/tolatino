@@ -124,7 +124,7 @@ Filtros: F-CITA + F-OBRA
 35. Roadside assistance / Auxilio en carretera
 36. State inspection & emissions / Inspección estatal y emisiones
 37. Auto parts / Repuestos y autopartes
-38. Salvage yard / Yonke / deshuesadero
+38. Salvage yard / Yonke / Deshuesadero
 39. Auto transport / Traslado de vehículos
 40. Pre-purchase inspection / Revisión antes de comprar
 

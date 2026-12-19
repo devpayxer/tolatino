@@ -81,7 +81,7 @@ export function Ficha({ f, t, menu, rsv, svc, ofi, salud, prof, merc, fiesta, tr
   // Servicios y citas (Belleza): pestaña en Pro, lista en el Resumen, columna en escritorio, la hoja y la barra.
   const sv = useSvc(svc, es, silla?.miembro ?? null);
   // Servicios de Auto y Hogar (Fase 4 · 4b): la misma pestaña, la hoja con Tu vehículo o Tu casa.
-  const ov = useOficio(ofi ?? null, es, sesion);
+  const ov = useOficio(ofi ?? null, es, sesion, tienda && (tienda.L.length || tienda.V.length) ? () => setTab("shop") : undefined);
   // Doctores (Fase 4 · 4i): la misma pestaña con «Tu seguro» y el precio según el seguro de la persona.
   const sa = useSalud(salud ?? null, es);
   // Profesionales (Fase 4 · 4k): la misma pestaña con el total y la licencia.
