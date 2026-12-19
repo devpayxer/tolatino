@@ -166,7 +166,7 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
       [E2("SEGURO", "INSURANCE"), nm(sal.seguro)], [E2("PACIENTE", "PATIENT"), PA[sal.para] ?? ""], [E2("DÓNDE", "WHERE"), sal.tele ? E2("Por video", "By video") : c.negocio.direccion ?? c.negocio.nombre], [E2("EN LA CONSULTA", "AT THE VISIT"), nm(sal.precio)]);
   }
   const rest = c.total - c.dep, tarjeta = c.tarjeta ?? E2("tu tarjeta", "your card");
-  const restW = silla && c.con ? E2(`en la silla de ${c.con.corto}`, `at ${c.con.corto}'s chair`) : E2("en el local", "at the shop");
+  const restW = silla && c.con ? E2(`en la silla de ${c.con.corto}`, `at ${c.con.corto}'s chair`) : aDom ? E2("al terminar la visita", "when the visit is done") : E2("en el local", "at the shop");
   const plata: [string, string, string, string, string][] = [];
   if (c.dep) {
     // 25 nov (restos de la clase) · Un cobro que no se hizo (failed) dice eso en cualquier estado, nunca «cobrado» ni «pagado»; mientras espera respuesta,
