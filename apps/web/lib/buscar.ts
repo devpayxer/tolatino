@@ -105,7 +105,7 @@ export const tsq = (grupos: Grupo[], y: boolean, vivo = false) =>
 /* Intenciones que filtran negocios (prototipo BZ). */
 const FILTRO: Record<string, string> = {
   open: `negocio_abierto(b.id, t.t)`,
-  near: `(b.geo is not null and st_dwithin(b.geo, c.center, 1609.34))`,
+  near: `(b.geo_publico is not null and st_dwithin(b.geo_publico, c.center, 1609.34))`,
   ver: `s.verified`,
   dlv: `b.filter_values && array['delivery','envio']`,
   pk: `b.filter_values @> array['pickup']`,

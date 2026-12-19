@@ -226,7 +226,7 @@ export function condsEstado(grupos: Grupo[], e: EstadoVista, salvo?: string): Co
     if (!ps.length) continue;
     cs.push(g.mult === "or" ? (add) => `(${ps.map((p) => p(add)).join(" or ")})` : (add) => ps.map((p) => `(${p(add)})`).join(" and "));
   }
-  if (e.dist != null && salvo !== "dist") cs.push((add) => `b.geo is not null and st_dwithin(b.geo, c.center, ${add(e.dist! * 1609.34)}::float8)`);
+  if (e.dist != null && salvo !== "dist") cs.push((add) => `b.geo_publico is not null and st_dwithin(b.geo_publico, c.center, ${add(e.dist! * 1609.34)}::float8)`);
   if (e.precio.length && salvo !== "precio") cs.push((add) => `b.price_level = any(${add(e.precio)}::smallint[])`);
   return cs;
 }
