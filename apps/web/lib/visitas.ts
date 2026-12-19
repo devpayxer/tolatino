@@ -159,12 +159,10 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     if (rubro === "hogar" && calc.cents > 100000) dep = Math.min(dep, Math.floor(calc.cents / 3));
     const auto = pol.auto, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
-    // Todo lo que puede rechazar la cita va ANTES de retener la tarjeta: el pre-estimado y que las fotos sigan siendo suyas (B3).
+    // Lo que puede rechazar la cita va ANTES de retener la tarjeta (B3): respuestas, fotos obligatorias y el pre-estimado. Si una foto desaparece entre
+    // subirla y enviar, se sigue soltando la retención como siempre (más abajo).
     const pre = f.pre ? await usarPre(c, userId, String(f.pre), negocio) : null;
     if (f.pre && !pre) { await c.query("rollback"); return no("Ese pre-estimado ya no está vigente. Pídelo otra vez o reserva sin él.", "That pre-estimate is no longer valid. Ask again or book without it."); }
-    if (fotos.length && (await c.query<{ n: number }>(`select count(*)::int as n from media where id = any($2::uuid[]) and uploaded_by = $1 and owner_kind = 'user' and status = 'visible'`, [userId, fotos])).rows[0]!.n !== fotos.length) {
-      await c.query("rollback"); return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again.");
-    }
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (dep > 0) {
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;

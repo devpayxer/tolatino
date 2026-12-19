@@ -33,7 +33,8 @@
    "webhook9t",
    "cat019",
    "qa3-eventos",
-   "rec"
+   "rec",
+   "vi-auto-ask"
   ],
   [
    "silla3d",
@@ -216,6 +217,7 @@
    "sub9t2",
    "adm9w12i4",
    "altfin-insc",
+   "fic-auto-esp",
    "publica",
    "qa4-mandao",
    "tarAK"
@@ -328,6 +330,7 @@
    "stripe9conn",
    "usr9n9",
    "altfin-viajes",
+   "cat-auto-fam",
    "lic",
    "qa2-chat-y-horas",
    "qa2-fiesta-decimal",
@@ -809,6 +812,7 @@
   "anfAO": 23,
   "anfNot": 13,
   "barr": 3,
+  "cat-auto-fam": 60,
   "cat018": 60,
   "cat019": 60,
   "cat020": 60,
@@ -819,6 +823,7 @@
   "dlvsrv": 4,
   "etapa1": 45,
   "evt022": 90,
+  "fic-auto-esp": 60,
   "fic005": 6,
   "fic006": 8,
   "fic007": 8,
@@ -864,6 +869,7 @@
   "sqlsq2-repartidor": 4,
   "sub-formatos": 16,
   "tarAK": 63,
+  "vi-auto-ask": 60,
   "vid001": 14
  }
 }

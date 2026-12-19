@@ -3134,6 +3134,35 @@ const guardianes = {
     }
   },
 
+  /* 19 dic (0487, decisión CR, mandato B) · reservaPorServicio: la reserva que pide lo que dice el perfil de la subcategoría nace con su guardián (datos
+     personales y dinero). (1) El servidor lee el perfil y las preguntas del servicio de la base (nunca del cliente) y copia la pregunta de la plantilla
+     junto a cada respuesta; las respuestas van recortadas, sin teléfonos y como mucho tres; (2) todo lo que puede rechazar la cita va ANTES de retener la
+     tarjeta; (3) la placa y el VIN viven solo en el vehículo de la persona: nunca se copian a la cita ni a la solicitud; (4) al borrar la cuenta, placa y
+     VIN se vacían y las respuestas se anulan (mapa de datos), y la base rechaza un VIN o una placa con otra forma. Al revés: alrevesReservaServicio. */
+  reservaPorServicio() {
+    const G = "reservaPorServicio", V = "apps/web/lib/visitas.ts", S = "apps/web/lib/solicitudes.ts", L = "apps/web/lib/catalogo-sub.ts", M = "packages/db/migrations/0487_auto_reserva_por_servicio.sql", MAPA = "packages/db/mapa-de-datos.json";
+    for (const f of [V, S, L, M, MAPA]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de la reserva por servicio");
+    const v = sinComent(V), sol = sinComent(S), l = sinComent(L);
+    if (!/const A = await askServicio\(negocio, s\.id, c\)/.test(v) || !/const A = await askServicio\(f\.negocio, s\.id, c\)/.test(sol)) falla(G, V, 0, "el perfil del servicio no sale de la base (askServicio con el negocio y el servicio del servidor)");
+    for (const [f, t] of [[V, v], [S, sol]]) if (!/respuestasDe\(f\.resp, A\?\.preguntas \?\? \[\]\)/.test(t)) falla(G, f, 0, "las respuestas no se arman con las preguntas de la plantilla que leyó el servidor");
+    const a = cuerpoFn(l, "askServicio"), r = cuerpoFn(l, "respuestasDe");
+    if (!/where i\.id = \$1::bigint and i\.business_id = \$2/.test(a)) falla(G, L, 0, "askServicio lee un servicio que no es de ese negocio");
+    if (!/preguntas\.slice\(0, 3\)/.test(r) || !/const a = txt\(L\[i\], 200\);/.test(r) || !/if \(TEL_R\.test\(a\)\) return \{ ok: false,/.test(r) || !/out\.push\(\{ q: \{ es: q\.es, en: q\.en \|\| q\.es \}, a \}\);/.test(r))
+      falla(G, L, 0, "respuestasDe debe recortar a 3 respuestas de 200 letras, sin teléfonos, y copiar la pregunta de la plantilla");
+    const iRet = v.indexOf("pasarela.retener("), antes = iRet < 0 ? "" : v.slice(0, iRet);
+    if (iRet < 0) falla(G, V, 0, "no encuentro dónde se retiene el depósito");
+    else for (const [re, que] of [[/respuestasDe\(f\.resp/, "las respuestas"], [/A\?\.ask\.fotos === "req" && !fotos\.length/, "las fotos obligatorias"], [/await usarPre\(c, userId/, "el pre-estimado"]])
+      if (!re.test(antes)) falla(G, V, 0, `se valida ${que} después de retener la tarjeta (una retención sin cita)`);
+    if (/\b(plate|vin|placa)\b/i.test(v)) falla(G, V, 0, "la placa o el VIN se copian a la cita: viven solo en el vehículo de la persona");
+    if (/'(plate|vin|placa)'|"(plate|vin|placa)":/.test(cuerpoFn(sol, "pedirPre"))) falla(G, S, 0, "la placa o el VIN se copian a la solicitud: viven solo en el vehículo de la persona");
+    const m = readFileSync(M, "utf8");
+    if (!/check \(plate is null or plate ~ '\^\[A-Z0-9\]\{2,10\}\$'\)/.test(m) || !/check \(vin is null or vin_valido\(vin\)\)/.test(m) || !/jsonb_array_length\(customer_answers\) between 1 and 3/.test(m)) falla(G, M, 0, "la base debe rechazar una placa o un VIN con otra forma y más de tres respuestas");
+    const mapa = JSON.parse(readFileSync(MAPA, "utf8")).tablas ?? {};
+    const set = (t) => (mapa[t]?.reglas ?? []).map((x) => x.set ?? {}).reduce((o, x) => ({ ...o, ...x }), {});
+    if (set("user_vehicles").plate !== "null" || set("user_vehicles").vin !== "null") falla(G, MAPA, 0, "al borrar la cuenta, la placa y el VIN deben vaciarse");
+    if (set("operations").customer_answers !== "null") falla(G, MAPA, 0, "al borrar la cuenta, las respuestas del cliente deben anularse");
+  },
+
   /* 5b. Ningún aviso de la Comunidad sale por SMS (§3): toda plantilla com_* de notif_templates va con sms = false. */
   avisoComunidadSinSms() {
     const dir = "packages/db/migrations";

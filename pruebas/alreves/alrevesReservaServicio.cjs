@@ -1,0 +1,32 @@
+// Prueba al revés de reservaPorServicio (19 dic, 0487, decisión CR, mandato B): se inyecta el defecto, el guardián debe fallar; se restaura.
+const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
+const fs = require('fs'), { execSync } = require('child_process');
+const R = ENT.RAIZ;
+const V = 'apps/web/lib/visitas.ts', S = 'apps/web/lib/solicitudes.ts', L = 'apps/web/lib/catalogo-sub.ts', M = 'packages/db/migrations/0487_auto_reserva_por_servicio.sql', MAPA = 'packages/db/mapa-de-datos.json';
+const G = 'reservaPorServicio';
+const casos = [
+  [G, V, 'const A = await askServicio(negocio, s.id, c)', 'const A = await askServicio(negocio, String(f.svc), c)'], // el servicio que diga el cliente
+  [G, S, 'respuestasDe(f.resp, A?.preguntas ?? [])', 'respuestasDe(f.resp, (f as { preguntas?: Bi[] }).preguntas ?? [])'], // las preguntas que mande el cliente
+  [G, L, '    const a = txt(L[i], 200);', '    const a = String(L[i] ?? "");'], // respuestas sin recortar
+  [G, L, '    if (TEL_R.test(a)) return { ok: false,', '    if (false) return { ok: false,'], // teléfonos en las respuestas
+  [G, L, '    out.push({ q: { es: q.es, en: q.en || q.es }, a });', '    out.push({ q: (L[i] as Respuesta).q, a });'], // la pregunta que mande el cliente
+  [G, L, 'where i.id = $1::bigint and i.business_id = $2', 'where i.id = $1::bigint'], // el servicio de otro negocio
+  [G, V, 'if (A?.ask.fotos === "req" && !fotos.length) {', 'if (false) {'], // fotos obligatorias sin validar antes de retener
+  [G, V, '...(veh ? { veh: { id: veh.id, t: veh.t, size: veh.size, mi: veh.mileage } } : {}),', '...(veh ? { veh: { id: veh.id, t: veh.t, size: veh.size, mi: veh.mileage, vin: (veh as { vin?: string }).vin } } : {}),'], // el VIN copiado a la cita
+  [G, MAPA, '"plate": "null", "vin": "null", ', ''], // placa y VIN quedan al borrar la cuenta
+  [G, MAPA, '"customer_note": "null", "customer_answers": "null"', '"customer_note": "null"'], // las respuestas quedan al borrar la cuenta
+  [G, M, 'check (vin is null or vin_valido(vin))', 'check (true)'], // cualquier VIN
+];
+let bien = 0;
+for (const [g, f, a, b] of casos) {
+  const ruta = `${R}/${f}`, orig = fs.readFileSync(ruta, 'utf8');
+  if (!orig.includes(a)) { console.log(`  ✗ ${g}: no encontré el texto a cambiar en ${f}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  let falla = false, out = '';
+  try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); } catch (e) { falla = true; out = String(e.stderr).split('\n').find((l) => l.includes('[')) || ''; }
+  fs.writeFileSync(ruta, orig);
+  console.log(`  ${falla ? '✓' : '✗'} ${g} al revés (${f.split('/').pop()})${out ? ' → ' + out.trim().slice(0, 130) : ''}`); if (falla) bien++;
+}
+let limpio = require('../lib/alreves-fin.cjs')(R);
+console.log(`${bien}/${casos.length} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+process.exit(bien === casos.length && limpio ? 0 : 1);
