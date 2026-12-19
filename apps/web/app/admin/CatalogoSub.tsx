@@ -2,6 +2,7 @@
 /* A2 · Catálogo › una subcategoría › «Experiencia y servicios». Dos bloques: «Cómo se comporta» (el perfil: familia, botón, formas de cobrar, qué se le pide
    al cliente, datos del negocio, nombre del equipo) y «Servicios sugeridos» (las plantillas, en orden, con cuántos negocios las usan). Todo se compone con
    los bloques del Panel (PanelBloques); el borrador vive en Catalogo (se conserva al pasar por la hoja del motivo) y el servidor valida y audita. */
+import { useAhora } from "@/lib/ahora";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import * as UI from "@tolatino/ui";
 import type { ComponentType, Dispatch, SetStateAction } from "react";
@@ -41,7 +42,7 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "catalogo.sub.plantilla_orden": E2("cambió el orden de un servicio", "changed a service’s order"),
 });
 const val = (x: unknown) => (x && typeof x === "object" ? Object.values(x as Record<string, unknown>).filter((v) => typeof v === "string" || typeof v === "number").join(" · ") : String(x ?? "—"));
-const hace = (iso: string, E2: EF) => { const h = (Date.now() - new Date(iso).getTime()) / 3_600_000; return h < 1 ? E2("hace un momento", "just now") : h < 24 ? E2(`hace ${Math.floor(h)} h`, `${Math.floor(h)} h ago`) : E2(`hace ${Math.floor(h / 24)} d`, `${Math.floor(h / 24)} d ago`); };
+const hace = (iso: string, ahora: number, E2: EF) => { const h = (ahora - new Date(iso).getTime()) / 3_600_000; return h < 1 ? E2("hace un momento", "just now") : h < 24 ? E2(`hace ${Math.floor(h)} h`, `${Math.floor(h)} h ago`) : E2(`hace ${Math.floor(h / 24)} d`, `${Math.floor(h / 24)} d ago`); };
 
 const draftPerfil = (p: Perfil | null, kinds: string[]): DraftPerfil => ({
   familia: p?.familia ?? "taller", cta: p?.cta ?? "reservar", kinds: p?.kinds ?? kinds.slice(0, 1), veh: p?.ask.veh ?? "no", vin: p?.ask.vin ?? "no", fotos: p?.ask.fotos ?? "no", ubic: p?.ask.ubic ?? "no",
@@ -57,6 +58,7 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
   desk: boolean; volver: () => void;
 }) {
   const { E2 } = useE2(), en = E2("", "x") === "x";
+  const ahora = useAhora(); // «hace N h»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const F = FAM(E2), C = CTA(E2), K = KIND(E2), P = PIDE(E2), kn = (k: string) => K[k] ?? k;
   const nombre = en ? d.en || d.es : d.es, catN = en ? d.catEn || d.catEs : d.catEs;
   const sinPermiso = () => setToast(E2("Tu rol no edita el catálogo.", "Your role can’t edit the catalog."));
@@ -71,9 +73,9 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
     const f = ed.f, set = (x: Partial<DraftPerfil>) => setEd({ t: "perfil", f: { ...f, ...x } });
     const bizN = f.biz.split(",").map((x) => x.trim()).filter(Boolean);
     const enviar = () => setConf({
-      titulo: p ? E2(`Experiencia de «${d.es}»`, `Experience of “${nombre}”`) : E2(`Crear la experiencia de «${d.es}»`, `Create the experience of “${nombre}”`), cta: E2("Guardar", "Save"), nota: "interna",
+      titulo: p ? E2(`Experiencia de «${d.es}»`, `Experience of “${nombre}”`) : E2(`Crear la experiencia de «${d.es}»`, `Create the experience of “${nombre}”`), cta: E2("Guardar", "Save"), 
       sub: E2("Cambia lo que ve el cliente y lo que pide el panel en esta subcategoría. Queda en la auditoría.", "It changes what the customer sees and what the panel asks for in this subcategory. It stays in the audit log."),
-      hacer: (m) => perfilGuardar(d.id, { familia: f.familia, cta: f.cta, kinds: f.kinds, ask: { veh: f.veh, vin: f.vin, fotos: f.fotos, ubic: f.ubic, sintomas: f.sintomas, seguro: f.seguro }, biz: bizN,
+      nota: "interna", hacer: (m) => perfilGuardar(d.id, { familia: f.familia, cta: f.cta, kinds: f.kinds, ask: { veh: f.veh, vin: f.vin, fotos: f.fotos, ubic: f.ubic, sintomas: f.sintomas, seguro: f.seguro }, biz: bizN,
         equipo: f.esEs.trim() ? { es: f.esEs.trim(), en: f.esEn.trim() || f.esEs.trim() } : null }, m),
     });
     const yn = (k: string, v: boolean, on: (b: boolean) => void): Bloque => ({ type: "chips", k, items: [chip(E2("Sí", "Yes"), v, () => on(true)), chip(E2("No", "No"), !v, () => on(false))] });
@@ -104,9 +106,9 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
     const preguntas = q.filter((x) => x[0].trim()).map((x) => ({ es: x[0].trim(), en: x[1].trim() || x[0].trim() }));
     const a = { ...f.a } as Record<string, unknown>; if (f.w) a.w = f.w; else delete a.w;
     const enviar = () => setConf({
-      titulo: f.id ? E2(`Servicio «${f.nameEs}»`, `Service “${f.nameEs}”`) : E2("Nuevo servicio sugerido", "New suggested service"), cta: E2("Guardar", "Save"), nota: "interna",
+      titulo: f.id ? E2(`Servicio «${f.nameEs}»`, `Service “${f.nameEs}”`) : E2("Nuevo servicio sugerido", "New suggested service"), cta: E2("Guardar", "Save"),
       sub: f.id ? E2("Los servicios que cada negocio ya creó con este no cambian. Queda en la auditoría.", "Services each business already created from this one don’t change. It stays in the audit log.") : E2("Entra al final de la lista y los negocios lo ven como sugerido. Sin precio: lo pone cada negocio.", "It goes at the end of the list and businesses see it as suggested. No price: each business sets its own."),
-      hacer: (m) => { const datos = { name: { es: f.nameEs, en: f.nameEn.trim() || f.nameEs }, desc: { es: f.descEs, en: f.descEn }, k: f.k, dur: f.dur.trim(), a, preguntas, coordina: f.coordina };
+      nota: "interna", hacer: (m) => { const datos = { name: { es: f.nameEs, en: f.nameEn.trim() || f.nameEs }, desc: { es: f.descEs, en: f.descEn }, k: f.k, dur: f.dur.trim(), a, preguntas, coordina: f.coordina };
         return f.id ? plantillaEditar(f.id, datos, m) : plantillaAgregar(d.id, datos, m); },
     });
     return (
@@ -130,8 +132,8 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
 
   /* ── La ficha ── */
   const apagar = (t: PlantillaAdmin) => (!puede ? sinPermiso : t.on
-    ? () => setConf({ titulo: E2(`¿Apagar «${t.name.es}»?`, `Turn off “${en ? t.name.en || t.name.es : t.name.es}”?`), cta: E2("Apagar", "Turn off"), nota: "interna", peligro: t.usos > 0,
-        sub: t.usos ? E2(`${nNeg(t.usos)} lo usan: lo que ya crearon se queda; deja de sugerirse a los demás.`, `${nNeg(t.usos)} use it: what they already created stays; it stops being suggested to others.`) : E2("Nadie lo usa hoy. Deja de sugerirse.", "No one uses it today. It stops being suggested."), hacer: (m) => plantillaEstado(t.id, false, m) })
+    ? () => setConf({ titulo: E2(`¿Apagar «${t.name.es}»?`, `Turn off “${en ? t.name.en || t.name.es : t.name.es}”?`), cta: E2("Apagar", "Turn off"), peligro: t.usos > 0,
+        sub: t.usos ? E2(`${nNeg(t.usos)} lo usan: lo que ya crearon se queda; deja de sugerirse a los demás.`, `${nNeg(t.usos)} use it: what they already created stays; it stops being suggested to others.`) : E2("Nadie lo usa hoy. Deja de sugerirse.", "No one uses it today. It stops being suggested."), nota: "interna", hacer: (m) => plantillaEstado(t.id, false, m) })
     : () => setConf({ titulo: E2(`¿Por qué vuelve «${t.name.es}»?`, `Why is “${en ? t.name.en || t.name.es : t.name.es}” coming back?`), cta: E2("Encender", "Turn on"), nota: "interna", hacer: (m) => plantillaEstado(t.id, true, m) }));
   const mover = (t: PlantillaAdmin, dir: 1 | -1) => () => setConf({ titulo: E2(`${dir < 0 ? "Subir" : "Bajar"} «${t.name.es}»`, `Move “${en ? t.name.en || t.name.es : t.name.es}” ${dir < 0 ? "up" : "down"}`), cta: E2("Cambiar el orden", "Change the order"), nota: "interna", hacer: (m) => plantillaMover(t.id, dir, m) });
   const dondeL = Object.fromEntries(DONDE(E2));
@@ -157,12 +159,12 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
             t.name.en && t.name.en !== t.name.es ? (en ? t.name.es : t.name.en) : "", t.usos ? nNeg(t.usos) : E2("sin negocios", "no businesses")].filter(Boolean).join(" · "),
           tag: t.on ? null : E2("APAGADO", "OFF"), tone: "danger",
           acts: puede ? [{ l: E2("Editar", "Edit"), icon: "edit", onClick: () => setEd({ t: "pl", f: draftPl(t, p.kinds) }) },
-            ...(i > 0 ? [{ l: E2("Subir", "Up"), icon: "chevronUp", onClick: mover(t, -1) }] : []), ...(i < d.plantillas.length - 1 ? [{ l: E2("Bajar", "Down"), icon: "chevronDown", onClick: mover(t, 1) }] : [])] : undefined,
+            ...(i > 0 ? [{ l: E2("Subir", "Up"), onClick: mover(t, -1) }] : []), ...(i < d.plantillas.length - 1 ? [{ l: E2("Bajar", "Down"), icon: "chevronDown", onClick: mover(t, 1) }] : [])] : undefined,
         })) }]} /> : <PanelBloques bloques={[{ type: "empty", icon: "grid", t: E2("Sin servicios sugeridos", "No suggested services"), s: E2("Agrega el primero.", "Add the first one.") }]} />}
       </> : null}
       <PanelBloques bloques={[{ type: "group", k: E2("HISTORIAL RECIENTE", "RECENT HISTORY") }]} />
       {d.historial.length
-        ? <A.AuditLog rows={d.historial.slice(0, 8).map((x) => ({ who: x.quien ?? E2("Equipo", "Team"), initials: (x.quien ?? "E").slice(0, 1), action: VERBO(E2)[x.action] ?? x.action, before: val(x.before), after: val(x.after), why: x.reason ?? undefined, when: hace(x.at, E2) }))} />
+        ? <A.AuditLog rows={d.historial.slice(0, 8).map((x) => ({ who: x.quien ?? E2("Equipo", "Team"), initials: (x.quien ?? "E").slice(0, 1), action: VERBO(E2)[x.action] ?? x.action, before: val(x.before), after: val(x.after), why: x.reason ?? undefined, when: hace(x.at, ahora, E2) }))} />
         : <A.AdminNote tone="info" icon="folder">{E2("Nadie del equipo ha hecho cambios aquí todavía.", "No one on the team has made changes here yet.")}</A.AdminNote>}
     </div>);
 }

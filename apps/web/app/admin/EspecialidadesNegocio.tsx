@@ -5,7 +5,7 @@
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import * as UI from "@tolatino/ui";
 import type { ComponentType } from "react";
-import type { Opcion } from "@/lib/especialidades";
+import type { Opcion } from "@/lib/admin-especialidades";
 import { useE2 } from "./idioma-admin";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -65,7 +65,7 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
   if (perfiles.size) {
     const [P, N] = await Promise.all([
       plantillasDe([...perfiles.keys()]),
-      db().query<{ id: string; name: Bi }>(`select s.id, s.name from unnest($1::text[]) with ordinality u(id, n) join subcategories s on s.id = u.id order by u.n`, [x.subs]),
+      db().query<{ id: string; name: Bi }>(`select s.id, s.name from unnest($1::text[]) with ordinality u(id, n) join subcategorias_vivas s on s.id = u.id order by u.n`, [x.subs]),
     ]);
     sug = P; espec = N.rows;
   }

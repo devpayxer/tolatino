@@ -141,7 +141,7 @@ export async function plantillaMover(id: string, dir: number, motivo: string): P
     const x = (await c.query<{ sub: string; es: string }>(`select subcategory_id as sub, name->>'es' as es from service_templates where id = $1`, [id])).rows[0];
     if (!x) return E2("Ese servicio no existe.", "That service does not exist.");
     await verK(c, x.sub);
-    const orden = (await c.query<{ id: string }>(`select id::text from service_templates where subcategory_id = $1 order by sort, id for update`, [x.sub])).rows.map((r) => r.id);
+    const orden = (await c.query<{ id: string }>(`select id::text from service_templates where subcategory_id = $1 order by sort, service_templates.id for update`, [x.sub])).rows.map((r) => r.id);
     const i = orden.indexOf(id), j = i + dir;
     if (j < 0 || j >= orden.length) return E2("Ya está en ese extremo.", "It is already at that end.");
     [orden[i], orden[j]] = [orden[j]!, orden[i]!];

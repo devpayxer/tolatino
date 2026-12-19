@@ -534,9 +534,9 @@ export function N360({ n, tab, din, oper, operK = "all", evts = null, sop, cpa, 
   if (espSel && !conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
       <EspecialidadesNegocio esp={n.esp} sel={espSel} setSel={setEspSel} q={espQ} setQ={setEspQ} onBack={() => setEspSel(null)}
-        onSeguir={() => setConf({ titulo: E2("¿Por qué se cambian las especialidades?", "Why are the specialties being changed?"), nota: "interna", cta: E2("Guardar", "Save"),
+        onSeguir={() => setConf({ titulo: E2("¿Por qué se cambian las especialidades?", "Why are the specialties being changed?"), cta: E2("Guardar", "Save"),
           sub: E2("Cambia los servicios sugeridos y el flujo del negocio; lo que ya vende no se toca. El dueño lo ve en su panel y el motivo queda en el historial.", "It changes the business’s suggested services and flow; what it already sells is untouched. The owner sees it in their dashboard and the reason stays in the history."),
-          hacer: (m) => especialidadesCambiar(n.id, espSel, m) })} />
+          nota: "interna", hacer: (m) => especialidadesCambiar(n.id, espSel, m) })} />
       <Toast t={toast} desk={desk} />
     </div>);
   if (conf) return (

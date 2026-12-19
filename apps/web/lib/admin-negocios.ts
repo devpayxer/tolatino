@@ -16,7 +16,7 @@ import { TLOnbNeg } from "./onb/datos";
 import { licenciasTodas } from "./licencias";
 import { telefonoBonito } from "./panel";
 import { esSuNegocio } from "./su-persona";
-import { opcionesEspecialidades } from "./especialidades";
+import { opcionesEspecialidades } from "./admin-especialidades";
 
 /* ADM-NEG · Negocios: lista con filtros y el 360° de un negocio. Todo acotado a las ciudades de la persona
    (staff_members.cities; vacío = todas). 9n-3: paginado POR CURSOR (de a 14; el cursor es la llave de orden de la última fila, sin OFFSET ni tope de
