@@ -68,6 +68,7 @@ const LAT = 40.95613, LNG = -75.97987, CALLE = '200 N Wyoming St', REF = 'Frente
     for (const x of ['gruas-hazleton-24', 'gruas-don-pepe', 'auxilio-movil-rivera']) ok(!T1.includes(x), `no la recibe ${x}`);
     ok(T1.length <= MAXN, `como mucho ${MAXN} negocios`);
     ok(sql(`select (address_text = '${CALLE}, 18201') || '|' || (address_ref = '${REF}') || '|' || (address_geom is not null) || '|' || (form ? 'lugar') || '|' || (form::text like '%${CALLE}%') || '|' || rubro || '|' || category_id from service_requests where number = '${E1}'`) === 'true|true|true|false|false|auto|NEG-AUTO', 'el lugar en sus columnas, nada de dirección en form');
+    ok(sql(`select (tow_dest = '${DEST}') || '|' || (form ? 'dest') || '|' || (form::text like '%${DEST}%') from service_requests where number = '${E1}'`) === 'true|false|false', 'el destino del remolque en su columna (tow_dest), nunca en form');
     ok(+sql(`select count(*) from notifications where tpl = 'biz_em' and ref_id = '${E1}'`) >= 1, 'aviso EMERGENCIA a los negocios');
     ok(sql(`select count(*) from notifications where ref_id = '${E1}' and (body::text like '%${CALLE}%' or body::text like '%${REF}%')`) === '0', 'el aviso no dice el lugar');
 
@@ -90,6 +91,7 @@ const LAT = 40.95613, LNG = -75.97987, CALLE = '200 N Wyoming St', REF = 'Frente
     const C = sql(`select o.number from operations o join service_requests r on r.operation_id = o.id where r.number = '${E1}'`);
     ok(sql(`select status || '|' || status_detail || '|' || deposit_cents || '|' || pay_mode || '|' || (details->>'k') || '|' || (details->>'dom') || '|' || (details#>>'{emer,num}') || '|' || (details->>'rubro') from operations where number = '${C}'`) === `confirmed|road|0|local|grua|true|${E1}|auto`, `${C}: va en camino, sin depósito, pago local, grúa a domicilio`);
     ok(sql(`select (address_text = '${CALLE}, 18201') || '|' || (address_ref = '${REF}') || '|' || (address_geom is not null) || '|' || (details::text like '%${CALLE}%') || '|' || (details::text like '%${REF}%') from operations where number = '${C}'`) === 'true|true|true|false|false', 'el lugar copiado a sus columnas, nada en details');
+    ok(sql(`select (tow_dest = '${DEST}') || '|' || (details ? 'dest') || '|' || (details::text like '%${DEST}%') from operations where number = '${C}'`) === 'true|false|false', 'el destino copiado a su columna en la cita, nada en details');
     for (const t of ['payments', 'payment_actions', 'offsession_charges']) ok(sql(`select count(*) from ${t} where operation_id = (select id from operations where number = '${C}')`) === '0', `nada en ${t}`);
     const hg = await servido(PG, `/panel/${GANA}/hoy?det=sol:${E1}`);
     ok(hg.includes(CALLE) && hg.includes(REF) && hg.includes(DEST), `${GANA} (el que tomó) ve la calle, la referencia y el destino`);

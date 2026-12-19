@@ -2,7 +2,7 @@
 // dos negocios aceptan a la vez → gana uno; nadie en 15 min → nadie disponible → mandarla otra vez.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
-const OUT = ENT.S + '/cap/', B = ENT.B, H = 'plomeria-rodriguez', T = 'taller-hermanos-pena';
+const OUT = ENT.S + '/cap/', B = ENT.B, H = 'plomeria-rodriguez', T = 'hermanos-diaz-multiservicios'; // T: otro de Hogar, Pro y con 24/7 (semilla), para que la carrera sea entre dos que pueden tomarla
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
 const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql('delete from otp_codes'); const a = await api(p, '/api/cuenta/codigo', { telefono: tel }); await api(p, '/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba }); };
@@ -45,9 +45,12 @@ const limpiar = () => { sql(`update service_requests set status = 'cancelled' wh
   await h.goto(B + `/panel/${H}/hoy`); await h.getByText(`EMERGENCIA #${E}`, { exact: false }).first().waitFor(); ok(true, 'panel: la emergencia arriba en Hoy');
   await h.screenshot({ path: OUT + 'e3-panel-hoy-emergencia-d.png', fullPage: true });
   await clic(h.getByRole('button', { name: 'Ver y aceptar' }));
-  const ht = h.locator('[data-screen-label="Panel v2 · detalle"]'); await ht.getByText('Puerta del lado').waitFor();
+  // El acceso y la casa solo los ve quien acepta: antes de aceptar, el botón sí y «Puerta del lado» no.
+  const ht = h.locator('[data-screen-label="Panel v2 · detalle"]'); await ht.getByRole('button', { name: 'Aceptar · salgo ahora' }).waitFor();
+  ok(!(await vis(ht.getByText(/Puerta del lado/))), 'antes de aceptar: sin el acceso a la casa');
   await clic(ht.getByRole('button', { name: 'Aceptar · salgo ahora' }));
   await h.waitForURL(/det=cita%3AC-|det=cita:C-/, { timeout: 15000 }); ok(true, 'aceptó → abre la visita');
+  await h.locator('[data-screen-label="Panel v2 · detalle"]').getByText(/Puerta del lado/).first().waitFor(); ok(true, 'después de aceptar: ve cómo entrar');
   const C = sql(`select o.number from operations o join service_requests r on r.operation_id = o.id where r.number = '${E}'`);
   ok(sql(`select status || '|' || status_detail || '|' || (details->>'k') || '|' || subtotal_cents from operations where number = '${C}'`) === `confirmed|road|emer|${sql(`select price_cents from items where business_id = '${H}' and svc_kind = 'emer' and removed_at is null limit 1`)}`, 'visita confirmada «va en camino» con la salida como precio');
   ok(sql(`select r.status || '|' || r.accepted_business_id from service_requests r where r.number = '${E}'`) === `taken|${H}`, 'la tomó la plomería');
@@ -60,9 +63,10 @@ const limpiar = () => { sql(`update service_requests set status = 'cancelled' wh
   const casa = sql(`select id from user_homes where user_id = ${MARISOL} and removed_at is null order by is_default desc limit 1`);
   const E2n = 'E-' + sql(`select nextval('service_request_seq')`);
   const rid = sql(`insert into service_requests (number, mode, user_id, city_id, category_id, rubro, home_id, form, respond_by) values ('${E2n}', 'em', ${MARISOL}, 'hzl', 'NEG-HOGAR', 'hogar', '${casa}', '{"svc":{"es":"Fuga que no para","en":"Leak"},"k":"emer","ek":"e:fuga","nota":"","cuando":"now","casa":{"dir":"112 W Oak St, 18201","tenure":"dueno"}}'::jsonb, now() + interval '15 minutes') returning id`).split('\n')[0];
-  const itemH = sql(`select id from items where business_id = '${H}' and svc_kind = 'emer' and removed_at is null limit 1`);
-  sql(`insert into request_targets (request_id, business_id, item_id, sort) values (${rid}, '${H}', ${itemH}, 0), (${rid}, '${T}', ${itemH}, 1)`);
-  const r2 = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); globalThis.__p.push(r2); await entrar(r2, '5705550211');
+  const itemH = sql(`select id from items where business_id = '${H}' and svc_kind = 'emer' and removed_at is null limit 1`), itemT = sql(`select id from items where business_id = '${T}' and svc_kind = 'emer' and removed_at is null limit 1`);
+  ok(sql(`select (ts.h24 and coalesce(st.plan, 'free') = 'pro' and b.status = 'active')::text from businesses b join trade_settings ts on ts.business_id = b.id left join business_stats_cache st on st.business_id = b.id where b.id = '${T}'`) === 'true' && !!itemT, 'el segundo negocio de la carrera es de Hogar, Pro, con 24/7 y servicio de emergencia');
+  sql(`insert into request_targets (request_id, business_id, item_id, sort) values (${rid}, '${H}', ${itemH}, 0), (${rid}, '${T}', ${itemT}, 1)`);
+  const r2 = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); globalThis.__p.push(r2); await entrar(r2, '5705550233');
   await h.goto(B + `/panel/${H}/hoy?det=sol:${E2n}`); await r2.goto(B + `/panel/${T}/hoy?det=sol:${E2n}`);
   const bH = h.locator('[data-screen-label="Panel v2 · detalle"]').getByRole('button', { name: 'Aceptar · salgo ahora' }), bT = r2.locator('[data-screen-label="Panel v2 · detalle"]').getByRole('button', { name: 'Aceptar · salgo ahora' });
   await bH.waitFor(); await bT.waitFor();

@@ -61,7 +61,7 @@ const accionesPend = (c: Ctx, x: { numero: string; who: string }) => [
 /* Fila de una cita (reqRow k='cita'). */
 export function citaRow(c: Ctx, x: FilaCita, conActs = true): Fila {
   const { E2, es } = c, tg = x.chg ? [E2("PIDE CAMBIO", "CHANGE ASKED"), "action"] as const : x.late && x.st === "ok" ? [E2(`LLEGA ${x.late} MIN TARDE`, `${x.late} MIN LATE`), "action"] as const
-    : x.st === "in" && x.rubro ? [x.rubro === "auto" ? E2("EN EL TALLER", "AT THE SHOP") : E2("EN LA CASA", "AT THE HOME"), "action"] as const : x.st === "nos" && x.rubro === "hogar" ? [E2("NO HABÍA NADIE", "NOBODY HOME"), "danger"] as const : TG(E2)[x.st];
+    : x.st === "in" && x.rubro ? [x.rubro === "auto" && !x.dom ? E2("EN EL TALLER", "AT THE SHOP") : E2("EN LA CASA", "AT THE HOME"), "action"] as const : x.st === "nos" && x.rubro === "hogar" ? [E2("NO HABÍA NADIE", "NOBODY HOME"), "danger"] as const : TG(E2)[x.st];
   const svc = es ? x.svc.es : x.svc.en || x.svc.es;
   return {
     icon: "calendar", t: `${E2("Cita", "Booking")} #${x.numero}`, s: `${x.who} · ${svc} · ${diaL(c, x.ymd, x.dia)} · ${hora(x.m)}${x.con ? ` · ${E2("con", "with")} ${x.con.split(" ")[0]}` : ""}`,

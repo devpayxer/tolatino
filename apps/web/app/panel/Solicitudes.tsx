@@ -36,6 +36,8 @@ export function solicitudDetalle(c: Ctx): Sec {
       ...(f.seguro != null ? [{ k: E2("VA POR SEGURO", "INSURANCE CLAIM"), v: f.seguro ? E2("Sí", "Yes") : E2("No", "No") }] : []),
       ...(f.resp ?? []).map((r) => ({ k: nm(r.q), v: r.a })),
       ...(f.casa ? [{ k: E2("CASA", "HOME"), v: f.casa.dir }] : []),
+      // Auto C1 · A domicilio: dónde está el carro, como en la cita (exacto con la cita confirmada; antes, la zona y las millas).
+      ...(x.lugar ? [{ k: E2("DÓNDE ESTÁ EL CARRO", "WHERE THE CAR IS"), v: x.lugar.exacto ? `${x.lugar.texto}${x.lugar.ref ? ` · ${x.lugar.ref}` : ""}` : x.lugar.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${x.lugar.millas} mi` : E2("La dirección se ve al confirmar", "The address shows once you confirm") }] : []),
       ...(f.area ? [{ k: E2("DÓNDE", "WHERE"), v: (AREAS(es)[f.area] ?? f.area) }] : []),
       ...(f.luces.length ? [{ k: E2("LUCES", "LIGHTS"), v: f.luces.map((k) => (LIGHTS(es)[k] ?? k)).join(" · ") }] : []),
       ...(f.code ? [{ k: E2("CÓDIGO", "CODE"), v: f.code }] : []),
@@ -80,18 +82,20 @@ export function solicitudDetalle(c: Ctx): Sec {
 /* Emergencias 24/7 (plan §1 hueco #4: el diseño no trae esta pantalla del panel). Arriba en Hoy, en rojo, con lo que se
    necesita para decidir rápido; «Aceptar · salgo ahora» la toma si nadie la tomó antes (gana el primero). */
 const EK = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { "e:fuga": E2("Fuga que no para", "Leak that won’t stop"), "e:calef": E2("Sin calefacción", "No heat"), "e:luz": E2("Chispas o sin luz", "Sparks or no power"), "e:tapado": E2("Inodoro o drenaje desbordado", "Toilet or drain overflowing"), "e:cerrado": E2("Te quedaste afuera", "Locked out"), "e:tormenta": E2("Daño por tormenta", "Storm damage") }; };
+/* El tipo de una urgencia: las de Auto («u:…») traen su nombre bilingüe del servidor (x.que); las de Hogar, el mapa EK. */
+const tipoEm = (es: unknown, x: EmFila) => (x.ek.startsWith("u:") ? (es ? x.que.es : x.que.en || x.que.es) : (EK(es)[x.ek] ?? x.ek));
 export function hoyEmergencias(c: Ctx): Bloque[] {
   const { E2, es } = c, L = c.citas?.em ?? [];
-  return L.map((x: EmFila): Bloque => ({ type: "note", tone: "danger", icon: "warning", t: `${E2("EMERGENCIA", "EMERGENCY")} #${x.numero} · ${(EK(es)[x.ek] ?? x.ek)}${x.millas != null ? ` · ${x.millas} mi` : ""} · ${E2(`quedan ${x.min} min`, `${x.min} min left`)}. ${E2("El primero que acepta la toma.", "First to accept takes it.")}`,
+  return L.map((x: EmFila): Bloque => ({ type: "note", tone: "danger", icon: "warning", t: `${E2("EMERGENCIA", "EMERGENCY")} #${x.numero} · ${tipoEm(es, x)}${x.millas != null ? ` · ${x.millas} mi` : ""} · ${E2(`quedan ${x.min} min`, `${x.min} min left`)}. ${E2("El primero que acepta la toma.", "First to accept takes it.")}`,
     cta: E2("Ver y aceptar", "View and accept"), onCta: () => c.det(`sol:${x.numero}`) }));
 }
 export function emergenciaDetalle(c: Ctx): Sec {
   const { E2, es } = c, x = c.citas?.emDet;
   if (!x) return { blocks: [{ type: "head", t: E2("Emergencia no encontrada", "Emergency not found"), onBack: c.closeDet }, { type: "empty", icon: "warning", t: E2("Esa emergencia no es para ti", "That emergency is not for you"), s: E2("Solo la ven los negocios a los que se mandó.", "Only the businesses it was sent to see it.") }], ed: null };
   const out: (Bloque | null)[] = [
-    { type: "head", eye: `${E2("EMERGENCIA", "EMERGENCY")} · ${x.quien.toUpperCase()}`, t: `#${x.numero}`, s: (EK(es)[x.ek] ?? x.ek), onBack: c.closeDet },
+    { type: "head", eye: `${E2("EMERGENCIA", "EMERGENCY")} · ${x.quien.toUpperCase()}`, t: `#${x.numero}`, s: tipoEm(es, x), onBack: c.closeDet },
     { type: "kv", items: [
-      { k: E2("QUÉ PASA", "WHAT HAPPENED"), v: (EK(es)[x.ek] ?? x.ek) }, { k: E2("CASA", "HOME"), v: `${x.casa}${x.millas != null ? ` · ${x.millas} mi` : ""}` },
+      { k: E2("QUÉ PASA", "WHAT HAPPENED"), v: tipoEm(es, x) }, { k: E2("CASA", "HOME"), v: `${x.casa}${x.millas != null ? ` · ${x.millas} mi` : ""}` },
       { k: E2("TU SALIDA", "YOUR CALL-OUT"), v: money(x.salida) }, ...(x.acceso ? [{ k: E2("CÓMO ENTRAR", "ACCESS"), v: x.acceso }] : []),
     ] },
     x.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${x.nota}»` } : null,

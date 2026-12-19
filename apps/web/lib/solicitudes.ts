@@ -8,7 +8,7 @@ import { soloLectura } from "./vista-equipo";
 import { askServicio, pidePlacaVin, respuestasDe, type Pide, type Respuesta } from "./catalogo-sub";
 import { PRE_K, puedePre } from "./oficios-texto";
 import { entradaLugar, lugarCita, lugarDe, lugarMio, type EntradaLugar, type Lugar, type LugarVista } from "./lugar-auto";
-import { ZONA_PUNTO } from "./punto";
+import { ZONA_GRADOS } from "./punto";
 
 /* Solicitudes de servicio (Fase 4 · bloque 4e). Un solo motor para tres cosas del diseño:
    - pre: pre-estimado con fotos (neg-auto-pre.js / neg-hogar-pre.js): un negocio responde con un RANGO (rng), «hay que
@@ -253,7 +253,8 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
     const B = (await c.query<{ b: string }>(`update request_targets set status = 'sent', notified_at = now() where request_id = $1::bigint and status = 'expired' returning business_id as b`, [s.id])).rows.map((x) => x.b);
     return { ok: true, biz: B, mode: s.mode, svc: { es: s.svc, en: s.svc_en }, cl: s.cl ?? undefined };
   });
-  if (r.ok && "biz" in r && r.biz?.length) for (const b of r.biz) await (await import("./avisos")).avisarNegocio(b, r.mode === "pq" ? "biz_pq" : r.mode === "em" ? "biz_em" : "biz_preest", { cliente: r.cl ?? { es: "Un cliente", en: "A customer" }, svc: r.svc ?? { es: "", en: "" }, que: r.svc ?? { es: "", en: "" }, mi: ("mi" in r && r.mi?.[b]) || "—", ...(r.mode === "pq" ? await plazoPq() : {}) }, { href: `/panel/${b}/hoy?det=sol:${numero}`, ref: ["request", numero] });
+  const millasDe: Record<string, string> = (r.ok && "mi" in r && r.mi) || {};
+  if (r.ok && "biz" in r && r.biz?.length) for (const b of r.biz) await (await import("./avisos")).avisarNegocio(b, r.mode === "pq" ? "biz_pq" : r.mode === "em" ? "biz_em" : "biz_preest", { cliente: r.cl ?? { es: "Un cliente", en: "A customer" }, svc: r.svc ?? { es: "", en: "" }, que: r.svc ?? { es: "", en: "" }, mi: millasDe[b] ?? "—", ...(r.mode === "pq" ? await plazoPq() : {}) }, { href: `/panel/${b}/hoy?det=sol:${numero}`, ref: ["request", numero] });
   return r.ok ? { ok: true } : r;
 }
 
@@ -267,7 +268,7 @@ export type SolicitudVista = {
   form: { nota: string; luces: string[]; code: string | null; cuando: string; area: string | null; marca: string | null; edad: string | null; veh: { t: string; mi: number | null } | null; casa: { dir: string } | null; areas?: string[]; medidas?: string | null; acceso?: string | null; ek?: string | null;
     /* B3 · respuestas a las preguntas del servicio y «va por seguro» (null = no se preguntó); placa y VIN: la copia guardada al pedirla (solo si el perfil los pide); la persona siempre ve los suyos, el negocio solo mientras su destino sigue vivo. */
     resp?: Respuesta[]; seguro?: boolean | null; placa?: string | null; vin?: string | null;
-    /* Urgencia de Auto: el destino del remolque (texto corto, sin teléfonos). */
+    /* Urgencia de Auto: el destino del remolque (texto corto, sin teléfonos), de su columna (service_requests.tow_dest). */
     dest?: string | null };
   linea911: Bi;
   /* Auto: dónde está el carro (la persona dueña lo ve completo; lugarMio). */
@@ -279,10 +280,10 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
   await vencerSolicitudes({ userId });
   await vencerEmergencias({ userId });
   const s = (await db().query<{ id: string; mode: SolicitudVista["mode"]; rubro: SolicitudVista["rubro"]; st: string; enviada: string; vence: Date | null; valida: Date | null; tz: string; form: Record<string, unknown>; cat: string; city: string; cita: string | null;
-    resp: Respuesta[] | null; placa: string | null; vin: string | null }>(
+    resp: Respuesta[] | null; placa: string | null; vin: string | null; dest: string | null }>(
     `select r.id::text, r.mode, r.rubro, r.status as st, to_char(r.created_at at time zone c.timezone, 'FMHH12:MI AM') as enviada,
             r.respond_by as vence, r.valid_until as valida, c.timezone as tz, r.form, r.category_id as cat, r.city_id as city,
-            r.customer_answers as resp, r.customer_plate as placa, r.customer_vin as vin,
+            r.customer_answers as resp, r.customer_plate as placa, r.customer_vin as vin, r.tow_dest as dest,
             (select number from operations where id = r.operation_id) as cita
        from service_requests r join cities c on c.id = r.city_id where r.user_id = $1 and r.number = $2`, [userId, numero])).rows[0];
   if (!s) return null;
@@ -308,7 +309,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
   return { numero, mode: s.mode, rubro: s.rubro, st: s.st, enviada: s.enviada, plazo: s.mode === "em" ? P.sol_em_min : s.mode === "pq" ? P.sol_pq_h : P.sol_pre_h, vence: fechaBi(s.vence, s.tz, true), valida: fechaBi(s.valida, s.tz, false), svc: (f.svc as unknown as Bi) ?? { es: "", en: "" }, k: String(f.k ?? ""),
     form: { nota: String(f.nota ?? ""), luces: (f.luces as unknown as string[]) ?? [], code: (f.code as unknown as string) ?? null, cuando: String(f.cuando ?? "sem"), area: (f.area as unknown as string) ?? null, marca: (f.marca as unknown as string) ?? null, edad: (f.edad as unknown as string) ?? null,
       veh: (f.veh as unknown as { t: string; mi: number | null }) ?? null, casa: (f.casa as unknown as { dir: string }) ?? null, areas: (f.areas as unknown as string[]) ?? [], medidas: (f.medidas as unknown as string) ?? null, acceso: (f.acceso as unknown as string) ?? null, ek: (f.ek as unknown as string) ?? null,
-      resp: s.resp ?? [], seguro: typeof f.seguro === "boolean" ? f.seguro : null, placa: s.placa, vin: s.vin, dest: (f.dest as unknown as string) ?? null },
+      resp: s.resp ?? [], seguro: typeof f.seguro === "boolean" ? f.seguro : null, placa: s.placa, vin: s.vin, dest: s.dest },
     linea911: s.rubro === "auto" && s.mode === "em" ? LINE911_AUTO : LINE911,
     lugar: s.rubro === "auto" ? await lugarMio(db(), userId, { solicitudId: s.id }) : null,
     fotos, destinos: D.map(({ bid: _b, k: _k, svc: _s, ...d }) => d), otros, cita: s.cita };
@@ -326,7 +327,9 @@ export async function solicitudesPanel(negocio: string): Promise<SolFila[]> {
       where t.business_id = $1 and t.status = 'sent' and r.status in ('sent', 'answered') and r.mode in ('pre', 'pq') order by r.respond_by limit 30`, [negocio])).rows
     .map(({ tz, vence, ...x }) => ({ ...x, vence: fechaBi(vence, tz, true)! }));
 }
-export type SolPanel = SolFila & { form: SolicitudVista["form"]; fotos: string[]; reply: Destino["reply"]; otros: number };
+/* Auto C1 · lugar: dónde está el carro de un pre-estimado a domicilio, por lugarCita (zona aproximada y millas; exacto solo con la cita confirmada de
+   este negocio y fuera de la vista del equipo). null = no es a domicilio. */
+export type SolPanel = SolFila & { form: SolicitudVista["form"]; fotos: string[]; reply: Destino["reply"]; otros: number; lugar: LugarVista | null };
 export async function solicitudPanel(negocio: string, numero: string): Promise<SolPanel | null> {
   if (!NUM.test(numero)) return null;
   await vencerSolicitudes({ negocio });
@@ -345,8 +348,9 @@ export async function solicitudPanel(negocio: string, numero: string): Promise<S
   if (!soloLectura()) await db().query(`update request_targets set seen_at = coalesce(seen_at, now()) where business_id = $1 and request_id = $2::bigint`, [negocio, r.id]);
   const f = r.form as Record<string, never>;
   const fotos = (await db().query<{ url: string }>(`select url from media where owner_kind = 'request' and owner_id = $1 and status = 'visible' order by sort`, [r.id])).rows.map((x) => x.url);
+  const lugar = r.mode === "pre" ? await lugarCita(db(), { negocio, solicitudId: r.id }) : null;
   const { id: _i, form: _f, tz, vence, resp, placa, vin, ...rest } = r;
-  return { ...rest, vence: fechaBi(vence, tz, true)!, fotos, form: { nota: String(f.nota ?? ""), luces: (f.luces as unknown as string[]) ?? [], code: (f.code as unknown as string) ?? null, cuando: String(f.cuando ?? "sem"), area: (f.area as unknown as string) ?? null, marca: (f.marca as unknown as string) ?? null, edad: (f.edad as unknown as string) ?? null,
+  return { ...rest, vence: fechaBi(vence, tz, true)!, fotos, lugar, form: { nota: String(f.nota ?? ""), luces: (f.luces as unknown as string[]) ?? [], code: (f.code as unknown as string) ?? null, cuando: String(f.cuando ?? "sem"), area: (f.area as unknown as string) ?? null, marca: (f.marca as unknown as string) ?? null, edad: (f.edad as unknown as string) ?? null,
     veh: (f.veh as unknown as { t: string; mi: number | null }) ?? null, casa: (f.casa as unknown as { dir: string }) ?? null,
     // 9n-23 · En la vista del equipo (solo lectura) las respuestas libres no salen, como la nota privada.
     resp: soloLectura() ? [] : resp ?? [], seguro: typeof f.seguro === "boolean" ? f.seguro : null, placa, vin } };
@@ -574,11 +578,12 @@ export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: st
       if (!L.length) return NADIE_AUTO;
       numero = `E-${(await c.query<{ n: string }>(`select nextval('service_request_seq')::text as n`)).rows[0]!.n}`;
       // El lugar va en las columnas de la solicitud (el borrado de cuenta las anula), nunca dentro de form.
-      const form = { clave: f.clave, svc: { es: tipo[0], en: tipo[1] }, k: "grua", ek: f.ek, nota, dest: dest || null, cuando: "now", veh: v ? { t: v.t, mi: v.mi } : null };
+      // El destino del remolque también es dato personal: va en su columna (tow_dest), no en form.
+      const form = { clave: f.clave, svc: { es: tipo[0], en: tipo[1] }, k: "grua", ek: f.ek, nota, cuando: "now", veh: v ? { t: v.t, mi: v.mi } : null };
       const id = (await c.query<{ id: string }>(
-        `insert into service_requests (number, mode, user_id, city_id, category_id, rubro, vehicle_id, form, respond_by, address_text, address_ref, address_geom)
-         values ($1, 'em', $2, $3, 'NEG-AUTO', 'auto', $4::uuid, $5::jsonb, now() + make_interval(mins => ${cfgSql("sol_em_min")}), $6, $7, st_setsrid(st_point($8::float8, $9::float8), 4326)::geography) returning id::text`,
-        [numero, userId, l.lugar.ciudad, v?.id ?? null, JSON.stringify(form), l.lugar.texto, l.lugar.ref, l.lugar.lng, l.lugar.lat])).rows[0]!.id;
+        `insert into service_requests (number, mode, user_id, city_id, category_id, rubro, vehicle_id, form, respond_by, address_text, address_ref, address_geom, tow_dest)
+         values ($1, 'em', $2, $3, 'NEG-AUTO', 'auto', $4::uuid, $5::jsonb, now() + make_interval(mins => ${cfgSql("sol_em_min")}), $6, $7, st_setsrid(st_point($8::float8, $9::float8), 4326)::geography, nullif($10, '')) returning id::text`,
+        [numero, userId, l.lugar.ciudad, v?.id ?? null, JSON.stringify(form), l.lugar.texto, l.lugar.ref, l.lugar.lng, l.lugar.lat, dest])).rows[0]!.id;
       let k = 0;
       for (const x of L) await c.query(`insert into request_targets (request_id, business_id, item_id, sort) values ($1::bigint, $2, $3::bigint, $4)`, [id, x.id, x.item, k++]);
       if (fotos.length) {
@@ -649,11 +654,11 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
     const cita = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     let det: Record<string, unknown>;
     if (gana.rubro === "auto") {
-      const f = gana.form as { ek: string; nota: string; dest: string | null };
+      const f = gana.form as { ek: string; nota: string };
       const veh = gana.veh ? (await c.query<{ id: string; t: string; size: string; mi: number | null }>(
         `select id::text, year || ' ' || make || ' ' || model as t, size, mileage as mi from user_vehicles where id = $1::uuid`, [gana.veh])).rows[0] ?? null : null;
       det = { rubro: "auto", svc: it.name, svcId: t.item, k: "grua", w: "dom", dom: true, sel: {}, opts: [], adds: [], sms: true, emer: { num: numero, ek: f.ek, eta: it.eta },
-        ...(veh ? { veh: { id: veh.id, t: veh.t, size: veh.size, mi: veh.mi } } : {}), ...(f.dest ? { dest: f.dest } : {}), win: Math.min(1439, it.m + it.eta) };
+        ...(veh ? { veh: { id: veh.id, t: veh.t, size: veh.size, mi: veh.mi } } : {}), win: Math.min(1439, it.m + it.eta) };
     } else {
       const f = gana.form as { ek: string; nota: string; acceso: string | null; casa: { dir: string; tenure: string } };
       det = { rubro: "hogar", svc: it.name, svcId: t.item, k: "emer", sel: {}, opts: [], adds: [], sms: true, emer: { num: numero, ek: f.ek, eta: it.eta },
@@ -663,8 +668,8 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
       `insert into operations (number, kind, city_id, business_id, user_id, member_id, status, status_detail, scheduled_at, duration_min, buffer_min, customer_note, details, subtotal_cents, total_cents, deposit_cents, pay_mode, confirmed_at, answered_at, client_key, is_test)
        values ($1, 'appointment', $2, $3, $4, $5, 'confirmed', 'road', now(), 120, 0, nullif($6, ''), $7::jsonb, $8, $8, 0, 'local', now(), now(), gen_random_uuid(), $9) returning id::text`,
       [cita, gana.city, negocio, gana.uid, mem, String(gana.form.nota ?? ""), JSON.stringify(det), it.cents, entorno !== "produccion"])).rows[0]!.id;
-    // Auto: el lugar del carro pasa de la solicitud a la cita en sus columnas (la misma transacción; nunca dentro de details).
-    if (gana.rubro === "auto") await c.query(`update operations o set address_text = r.address_text, address_ref = r.address_ref, address_geom = r.address_geom from service_requests r where o.id = $1::bigint and r.id = $2::bigint`, [op, t.rid]);
+    // Auto: el lugar del carro y el destino del remolque pasan de la solicitud a la cita en sus columnas (la misma transacción; nunca dentro de details).
+    if (gana.rubro === "auto") await c.query(`update operations o set address_text = r.address_text, address_ref = r.address_ref, address_geom = r.address_geom, tow_dest = r.tow_dest from service_requests r where o.id = $1::bigint and r.id = $2::bigint`, [op, t.rid]);
     await c.query(`update service_requests set operation_id = $2::bigint where id = $1::bigint`, [t.rid, op]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'sent', 'user', $2, $3::jsonb), ($1::bigint, 'accepted', 'member', $4, $5::jsonb), ($1::bigint, 'on_the_way', 'member', $4, null)`,
       [op, gana.uid, JSON.stringify({ es: `Emergencia ${numero}`, en: `Emergency ${numero}` }), actorId, JSON.stringify({ es: "Tomó la emergencia", en: "Took the emergency" })]);
@@ -697,16 +702,19 @@ export async function vencerEmergencias(f: { userId?: string } = {}) {
    La vista de solo lectura del equipo nunca recibe el lugar exacto, la referencia, la nota, el acceso ni el destino. */
 export type EmFila = { numero: string; rubro: RubroEm; que: Bi; ek: string; casa: string; zona: { lat: number; lng: number } | null; lugar: LugarVista | null; millas: number | null; min: number;
   nota: string; acceso: string | null; dest: string | null; veh: string | null; fotos: string[]; salida: number; st: string; cita: string | null; quien: string };
+/* La zona aproximada (~500 m, el redondeo de ZONA_PUNTO) del punto de la urgencia, escrita fija para que la consulta se pueda comprobar de antemano. */
+const ZONA_PG = `case when p.g is null then null else round(st_y(p.g::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} end as zona_lat,
+   case when p.g is null then null else round(st_x(p.g::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} end as zona_lng`;
 export async function emergenciasPanel(negocio: string, numero?: string): Promise<EmFila[]> {
   await vencerEmergencias();
   const ro = soloLectura();
   const L = (await db().query<Omit<EmFila, "zona" | "lugar"> & { id: string; zona_lat: number | null; zona_lng: number | null }>(
     `select /* pantalla */ r.id::text, r.number as numero, r.rubro, r.form->'svc' as que, r.form->>'ek' as ek,
             case when x.ok and r.rubro = 'hogar' then coalesce(r.form#>>'{casa,dir}', '') else '' end as casa, greatest(0, ceil(extract(epoch from r.respond_by - now()) / 60))::int as min,
-            case when $3::boolean then '' else coalesce(r.form->>'nota', '') end as nota, case when x.ok then r.form->>'acceso' end as acceso, case when x.ok then r.form->>'dest' end as dest,
+            case when $3::boolean then '' else coalesce(r.form->>'nota', '') end as nota, case when x.ok then r.form->>'acceso' end as acceso, case when x.ok then r.tow_dest end as dest,
             r.form#>>'{veh,t}' as veh, t.status as st, (select number from operations where id = r.operation_id) as cita,
             coalesce(nullif(u.first_name, ''), 'Cliente') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as quien, i.price_cents as salida,
-            case when p.g is not null and b.geo is not null then round((ST_Distance(p.g, b.geo) / 1609.344)::numeric, 1)::float end as millas, ${ZONA_PUNTO("p.g")},
+            case when p.g is not null and b.geo is not null then round((ST_Distance(p.g, b.geo) / 1609.344)::numeric, 1)::float end as millas, ${ZONA_PG},
             array(select m.url from media m where m.owner_kind = 'request' and m.owner_id = r.id::text and m.status = 'visible' order by m.sort) as fotos
        from request_targets t join service_requests r on r.id = t.request_id join businesses b on b.id = t.business_id join users u on u.id = r.user_id left join items i on i.id = t.item_id
        cross join lateral (select not $3::boolean and r.accepted_business_id = $1 and t.status = 'taken' as ok) x

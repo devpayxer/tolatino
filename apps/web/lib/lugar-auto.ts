@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { puntoFinal, PIN_MAX_M } from "./direcciones";
-import { ZONA_PUNTO } from "./punto";
+import { ZONA_GRADOS } from "./punto";
 import { soloLectura } from "./vista-equipo";
 
 /* Servicios de Auto a domicilio y urgencias en carretera (mandato C, migración 0488): el lugar donde está el carro. ÚNICA puerta que lee
@@ -23,6 +23,10 @@ export type ResLugar = { ok: true; lugar: Lugar } | { ok: false; msg: Bi };
 const MAX_TEXTO = 160, MAX_REF = 80, MILLA_M = 1609.344, RADIO_DEF_MI = 20;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ID = /^\d{1,18}$/;
+/* La zona aproximada (~500 m, el mismo redondeo que ZONA_PUNTO de lib/punto.ts) del lugar guardado, escrita fija para que la consulta se pueda
+   comprobar de antemano: zona_lat y zona_lng. */
+const ZONA_X = `case when x.address_geom is null then null else round(st_y(x.address_geom::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} end as zona_lat,
+   case when x.address_geom is null then null else round(st_x(x.address_geom::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} end as zona_lng`;
 const limpio = (s: unknown, max: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const enRango = (lat: number, lng: number) => Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
 
@@ -80,7 +84,7 @@ export async function lugarDe(c: Q, userId: string, entrada: EntradaLugar, negoc
 }
 
 /* Lo que el negocio ve del lugar de una cita o de una solicitud. Exacto (dirección, referencia y punto) solo si es el negocio de esa cita
-   confirmada (o en curso) o el que tomó la urgencia, y no es la vista de solo lectura del equipo. Si no: la zona aproximada y las millas.
+   confirmada (o en curso), el que tomó la urgencia o el de la cita confirmada que nació de ese pre-estimado, y no es la vista de solo lectura del equipo. Si no: la zona aproximada y las millas.
    Un negocio que no es de esa cita ni recibió esa solicitud no ve nada (null). La condición vive en la consulta: lo exacto no sale de la base
    si no toca. */
 export type LugarVista =
@@ -99,20 +103,20 @@ export async function lugarCita(c: Q, q: { negocio: string; opId: string | numbe
                    where o.id = $1::bigint and o.business_id = $2 and o.address_geom is not null)
        select x.ok, case when x.ok then x.address_text end as texto, case when x.ok then x.address_ref end as ref,
               case when x.ok then st_y(x.address_geom::geometry) end as lat, case when x.ok then st_x(x.address_geom::geometry) end as lng,
-              ${ZONA_PUNTO("x.address_geom")}, round((st_distance(x.address_geom, x.bgeo) / ${MILLA_M})::numeric, 1) as millas from x`,
+              ${ZONA_X}, round((st_distance(x.address_geom, x.bgeo) / ${MILLA_M})::numeric, 1) as millas from x`,
       [String(q.opId), q.negocio, puede])).rows[0];
   } else {
     if (!ID.test(String(q.solicitudId))) return null;
     f = (await c.query<FilaVista>(
       `with x as (select sr.address_text, sr.address_ref, sr.address_geom, b.geo as bgeo,
-                         ($3::boolean and sr.accepted_business_id = $2 and (sr.status = 'taken'
+                         ($3::boolean and ((sr.accepted_business_id = $2 and sr.status = 'taken')
                            or exists (select 1 from operations o where o.id = sr.operation_id and o.business_id = $2 and o.status = 'confirmed'))) as ok
                     from service_requests sr join businesses b on b.id = $2
                    where sr.id = $1::bigint and sr.address_geom is not null
                      and (sr.accepted_business_id = $2 or exists (select 1 from request_targets t where t.request_id = sr.id and t.business_id = $2)))
        select x.ok, case when x.ok then x.address_text end as texto, case when x.ok then x.address_ref end as ref,
               case when x.ok then st_y(x.address_geom::geometry) end as lat, case when x.ok then st_x(x.address_geom::geometry) end as lng,
-              ${ZONA_PUNTO("x.address_geom")}, round((st_distance(x.address_geom, x.bgeo) / ${MILLA_M})::numeric, 1) as millas from x`,
+              ${ZONA_X}, round((st_distance(x.address_geom, x.bgeo) / ${MILLA_M})::numeric, 1) as millas from x`,
       [String(q.solicitudId), q.negocio, puede])).rows[0];
   }
   if (!f) return null;

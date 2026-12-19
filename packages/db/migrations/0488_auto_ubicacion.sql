@@ -7,9 +7,13 @@
 --     referencia, el punto nunca sale, y al borrar la cuenta se anulan los tres (packages/db/mapa-de-datos.json).
 --     operations es tabla grande: las columnas van solas y sus checks «not valid» (las filas existentes son todas nulas; las nuevas se revisan).
 --     service_requests es chica: sus checks van validados.
+--   · operations.tow_dest y service_requests.tow_dest: el destino del remolque de una urgencia de Auto (hasta 120 caracteres), dato personal en su
+--     columna (nunca en form ni en details): solo lo ve el negocio que la tomó; «Mis datos» lo descarga y el borrado de cuenta lo anula.
 --   · service_requests: las dos reglas de casa y vehículo (de la 0150, con nombre generado) pasan a tener nombre propio:
 --     (i) una solicitud que no es pre-estimado necesita casa, o, si es de Auto, el punto donde está el carro;
 --     (ii) un pre-estimado de Hogar sigue sin vehículo; uno de Auto ya no lo exige (hay perfiles de subcategoría con el vehículo opcional).
+--   · service_templates: las plantillas de las subcategorías cuyo perfil pide la ubicación (ask.ubic = 'req') pasan a «a domicilio» (w = 'dom'),
+--     salvo la grúa (w = 'call'); el Super Admin ya no deja guardar otra (lib/catalogo-sub.ts wPlantilla).
 --   · Avisos nuevos para Auto a domicilio (los de Hogar no cambian): cita_camino_auto, cita_nadie_auto y cita_listo_dom.
 --   · Configuración (Hogar y Auto): sol_em_dia (urgencias que una persona puede pedir por día, contando los reenvíos) y sol_em_max_neg (cuántos
 --     negocios reciben cada urgencia).
@@ -17,8 +21,9 @@
 -- compatible: solo agrega columnas nulas, checks que las filas de hoy cumplen (la regla de casa y vehículo queda igual o más amplia), avisos y
 -- llaves de Configuración nuevas; la app anterior no las lee ni las escribe.
 -- Vuelta atrás: la app anterior las ignora; pueden quedarse. Para quitarlas: drop constraint de los checks nuevos, volver a poner los dos checks de
--- la 0150 («(rubro = 'auto') = (vehicle_id is not null) or mode <> 'pre'» y «mode = 'pre' or home_id is not null»), drop column de las seis columnas,
--- y borrar las tres plantillas y las dos llaves (nadie las usa todavía).
+-- la 0150 («(rubro = 'auto') = (vehicle_id is not null) or mode <> 'pre'» y «mode = 'pre' or home_id is not null»), drop column de las ocho columnas,
+-- y borrar las tres plantillas y las dos llaves (nadie las usa todavía). El «dónde se hace» de las plantillas de catálogo no se
+-- devuelve (el valor de antes queda en packages/db/catalogo/auto.json).
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -38,9 +43,18 @@ do $$ begin
   end if;
 end $$;
 
+-- El destino del remolque (hasta 120 caracteres): dato personal en su columna, como la dirección; lo ve solo el negocio que tomó la urgencia.
+alter table operations add column if not exists tow_dest text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'operations_tow_dest_chk') then
+    alter table operations add constraint operations_tow_dest_chk check (tow_dest is null or (char_length(tow_dest) between 1 and 120 and btrim(tow_dest) <> '')) not valid;
+  end if;
+end $$;
+
 alter table service_requests add column if not exists address_text text;
 alter table service_requests add column if not exists address_ref text;
 alter table service_requests add column if not exists address_geom geography(Point, 4326);
+alter table service_requests add column if not exists tow_dest text;
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'service_requests_address_text_chk') then
     alter table service_requests add constraint service_requests_address_text_chk check (address_text is null or (char_length(address_text) between 1 and 160 and btrim(address_text) <> ''));
@@ -50,6 +64,9 @@ do $$ begin
   end if;
   if not exists (select 1 from pg_constraint where conname = 'service_requests_address_par_chk') then
     alter table service_requests add constraint service_requests_address_par_chk check ((address_geom is null) = (address_text is null) and (address_ref is null or address_geom is not null));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'service_requests_tow_dest_chk') then
+    alter table service_requests add constraint service_requests_tow_dest_chk check (tow_dest is null or (char_length(tow_dest) between 1 and 120 and btrim(tow_dest) <> ''));
   end if;
 end $$;
 
@@ -64,6 +81,12 @@ do $$ begin
     alter table service_requests add constraint service_requests_vehiculo_chk check (mode <> 'pre' or rubro = 'auto' or vehicle_id is null);
   end if;
 end $$;
+
+-- Catálogo coherente: las plantillas de una subcategoría cuyo perfil pide la ubicación obligatoria (ask.ubic = 'req') van a domicilio
+-- (w = 'dom'); la grúa (w = 'call') no cambia. Repetible: solo las que todavía no lo tienen.
+update service_templates t set attrs = coalesce(t.attrs, '{}'::jsonb) || '{"w":"dom"}'::jsonb, updated_at = now()
+  from subcategory_profiles p
+ where p.subcategory_id = t.subcategory_id and p.ask->>'ubic' = 'req' and coalesce(t.attrs->>'w', '') not in ('dom', 'call');
 
 -- Avisos de Auto a domicilio: mismo grupo y canales que sus hermanas de Hogar (cita_camino, cita_nadie, cita_listo).
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, sms_enlace, title, body) values

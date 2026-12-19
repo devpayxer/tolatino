@@ -77,6 +77,15 @@ export function validarPerfil(kindsRubro: readonly string[], p: { familia?: unkn
   return { ok: true, v: { familia, cta, kinds, ask, biz, equipo } };
 }
 
+/* Auto C1 · Dónde se hace un servicio sugerido, coherente con su perfil (ask.ubic), igual que wPorPerfil en lib/oficios.ts para el negocio:
+   «req» = va a donde está el carro (w = 'dom'; la grúa, w = 'call', también); «no» = nunca a domicilio; «opt» o sin perfil = cualquiera.
+   La usa el Super Admin junto con validarPlantilla al agregar o editar una plantilla. */
+export function wPlantilla(ubic: Pide | undefined, w: Attrs["w"] | undefined): { ok: true } | { ok: false; es: string; en: string } {
+  if (ubic === "req" && w !== "dom" && w !== "call") return { ok: false, es: "Esta subcategoría siempre va a donde está el carro: elige «a domicilio».", en: "This subcategory always goes to where the car is: pick “at your location”." };
+  if (ubic === "no" && w === "dom") return { ok: false, es: "Esta subcategoría no se hace a domicilio: elige otro lugar.", en: "This subcategory is not done at the customer's location: pick another place." };
+  return { ok: true };
+}
+
 export function validarPlantilla(kindsPerfil: readonly string[], p: { key?: unknown; name?: unknown; desc?: unknown; k?: unknown; dur?: unknown; a?: unknown; preguntas?: unknown; coordina?: unknown }): Res<Omit<Plantilla, "id" | "sub" | "sort" | "on">> {
   const key = String(p?.key ?? "");
   if (!/^[a-z0-9_]{2,40}$/.test(key)) return { ok: false, es: "La clave va en minúsculas, números y «_» (2 a 40).", en: "The key uses lowercase, digits and “_” (2 to 40)." };
