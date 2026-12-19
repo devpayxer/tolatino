@@ -121,7 +121,13 @@ export function Muro({ es, yo, ciudad, ciudadId, abierta, filtros, inicial, hoy 
     const raiz = document.documentElement; raiz.style.overflowAnchor = "none";
     const soltar = () => { raiz.style.overflowAnchor = ""; window.removeEventListener("scrollend", soltar); };
     window.addEventListener("scrollend", soltar);
-    setTimeout(() => { soltar(); if (window.scrollY > 4) window.scrollTo({ top: 0, behavior: "auto" }); }, 2000); // si algo cortó el desplazamiento suave, sube igual
+    // Si algo cortó el desplazamiento suave, sube igual; pero nunca a quien ya volvió a mover la pantalla por su cuenta (dedo o rueda).
+    let mano = false; const tomo = () => { mano = true; };
+    window.addEventListener("touchstart", tomo, { passive: true, once: true }); window.addEventListener("wheel", tomo, { passive: true, once: true });
+    setTimeout(() => {
+      soltar(); window.removeEventListener("touchstart", tomo); window.removeEventListener("wheel", tomo);
+      if (!mano && window.scrollY > 4) window.scrollTo({ top: 0, behavior: "auto" });
+    }, 2000);
     setPubs((L) => [...nuevas, ...L.filter((p) => !nuevas.some((n) => n.id === p.id))]); setNuevas([]);
     const quieto = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: quieto ? "auto" : "smooth" });

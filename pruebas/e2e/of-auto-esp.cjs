@@ -18,6 +18,9 @@ const idDe = (nombre, archivo) => {
   const e = Object.entries(M).find(([, v]) => v.exportedName === nombre && (!archivo || JSON.stringify(v).includes(archivo)));
   if (!e) throw new Error('acción sin id: ' + nombre); return e[0];
 };
+// Y lo que la persona VE cuando el servidor rechaza: toca algo válido en la pantalla y la petición sale cambiada desde la propia página (fetch envuelto:
+// vale en todos los motores). Solo el último cambio queda puesto; se va al navegar.
+const cambiarCuerpo = (p, de, a) => p.evaluate(([de, a]) => { const f = window.__tlFetch || (window.__tlFetch = window.fetch.bind(window)); window.fetch = (u, o) => (o && typeof o.body === 'string' && o.body.includes(de) ? f(u, { ...o, body: o.body.replace(de, a) }) : f(u, o)); }, [de, a]);
 const accion = async (p, id, args) => {
   const r = await p.evaluate(async ([id, args]) => { const x = await fetch(location.pathname + location.search, { method: 'POST', headers: { 'Next-Action': id, 'Content-Type': 'text/plain;charset=UTF-8', Accept: 'text/x-component' }, body: JSON.stringify(args) }); return await x.text(); }, [id, args]);
   const l = r.split('\n').find((x) => /^1:/.test(x));
@@ -62,6 +65,12 @@ const URL_T = B + `/panel/${T}/vendes/herramienta`;
   const GUARDAR = idDe('especialidadGuardar', 'acciones-oficios');
   const m = await d.context().newPage(); globalThis.__p.push(m);
   await m.goto(URL_T); await m.getByText('DATOS DE TU ESPECIALIDAD').first().waitFor();
+  await cambiarCuerpo(m, '"vende_piezas"', '"instala"'); await clic(m.getByRole('switch', { name: 'Vendes piezas', exact: true }));
+  await m.getByText('Tu especialidad no pide ese dato.', { exact: false }).first().waitFor({ timeout: 10000 }).catch(() => {});
+  ok(esp() === antes && !!(await vis(m.getByText('Tu especialidad no pide ese dato.', { exact: false }))), 'en la pantalla, una clave que su especialidad no pide no se guarda y le dice por qué');
+  await cambiarCuerpo(m, '"nissan"', '"zzz"'); await clic(m.getByRole('button', { name: 'Nissan', exact: true }));
+  await m.getByText('Elige solo de la lista.', { exact: false }).first().waitFor({ timeout: 10000 }).catch(() => {});
+  ok(esp() === antes && !!(await vis(m.getByText('Elige solo de la lista.', { exact: false }))), 'en la pantalla, una marca fuera de la lista no se guarda y le dice por qué');
   const r1 = await accion(m, GUARDAR, [T, { instala: true }]); await new Promise((r) => setTimeout(r, 500));
   ok(esp() === antes && !!r1 && r1.ok === false, 'una clave que su especialidad no pide («instala») se rechaza en el servidor: no se guardó');
   ok(!!r1 && /Tu especialidad no pide ese dato\./.test(r1.mensaje?.es || ''), 'y le dice por qué');

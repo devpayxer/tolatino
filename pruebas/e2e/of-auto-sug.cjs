@@ -19,6 +19,9 @@ const idDe = (nombre, archivo) => {
   const e = Object.entries(M).find(([, v]) => v.exportedName === nombre && (!archivo || JSON.stringify(v).includes(archivo)));
   if (!e) throw new Error('acción sin id: ' + nombre); return e[0];
 };
+// Y lo que la persona VE cuando el servidor rechaza: toca algo válido en la pantalla y la petición sale cambiada desde la propia página (fetch envuelto:
+// vale en todos los motores). Solo el último cambio queda puesto; se va al navegar.
+const cambiarCuerpo = (p, de, a) => p.evaluate(([de, a]) => { const f = window.__tlFetch || (window.__tlFetch = window.fetch.bind(window)); window.fetch = (u, o) => (o && typeof o.body === 'string' && o.body.includes(de) ? f(u, { ...o, body: o.body.replace(de, a) }) : f(u, o)); }, [de, a]);
 const accion = async (p, id, args) => {
   const r = await p.evaluate(async ([id, args]) => { const x = await fetch(location.pathname + location.search, { method: 'POST', headers: { 'Next-Action': id, 'Content-Type': 'text/plain;charset=UTF-8', Accept: 'text/x-component' }, body: JSON.stringify(args) }); return await x.text(); }, [id, args]);
   const l = r.split('\n').find((x) => /^1:/.test(x));
@@ -80,6 +83,10 @@ const filasSug = (p) => p.evaluate(() => {
   const m = await d.context().newPage(); globalThis.__p.push(m);
   await m.goto(B + `/panel/${T}/vendes/servicios?det=of:new`); await m.getByText('Nuevo servicio').first().waitFor();
   ok(!(await vis(m.getByText('Montaje, balanceo o ponchadura.', { exact: true }))), 'la forma «Por goma» no se ofrece: no es de la especialidad');
+  await llenar(m, 'NOMBRE', 'Prueba rechazo'); await clic(m.getByText('Precio cerrado', { exact: true })); await llenar(m, 'PRECIO', '40');
+  await cambiarCuerpo(m, '"k":"fijo"', '"k":"goma"'); await clic(m.getByRole('button', { name: 'Agregar', exact: true }).last());
+  await m.getByText('Esa forma de cobrar no va con esta especialidad.').first().waitFor({ timeout: 10000 }).catch(() => {});
+  ok(sql(`select count(*) from items where business_id = '${T}' and name->>'es' = 'Prueba rechazo' and removed_at is null`) === '0' && !!(await vis(m.getByText('Esa forma de cobrar no va con esta especialidad.', { exact: false }))), 'en la pantalla, la forma de cobrar de otra especialidad no se guarda y le dice por qué');
   const SEC = sql(`select id from item_sections where business_id = '${T}' and module = 'svc' and removed_at is null order by id limit 1`);
   const forma = (o) => ({ name: 'Prueba rechazo', en: 'Prueba rechazo', desc: '', descEn: '', sec: SEC, newSec: '', k: 'fijo', cents: 4000, dur: 30, a: {}, foto: null, visible: true, subcategory_id: 'NEG-AUTO-04', template_id: null, ...o });
   const GUARDAR = idDe('oficioGuardar', 'acciones-oficios');
@@ -96,6 +103,9 @@ const filasSug = (p) => p.evaluate(() => {
   ok(!!(await vis(g.getByText('Para guardar falta: el precio', { exact: false }))), 'el sugerido de grúa no deja guardar sin precio');
   ok((await g.getByRole('button', { name: 'Agregar', exact: true }).last().getAttribute('aria-disabled')) === 'true', 'el botón «Agregar» está apagado mientras falta el precio');
   ok(sql(`select count(*) from items where business_id = '${T}' and template_id = ${GRUA} and removed_at is null`) === '0', 'y sin precio no se guardó');
+  await llenar(g, 'REMOLQUE HASTA 10 MILLAS', '35'); await cambiarCuerpo(g, '"cents":3500', '"cents":0'); await clic(g.getByRole('button', { name: 'Agregar', exact: true }).last());
+  await g.getByText('Ponle tu precio.').first().waitFor({ timeout: 10000 }).catch(() => {});
+  ok(!!(await vis(g.getByText('Ponle tu precio.', { exact: false }))) && sql(`select count(*) from items where business_id = '${T}' and template_id = ${GRUA} and removed_at is null`) === '0', 'en la pantalla, un sugerido de grúa con precio 0 no se guarda y le dice por qué');
   const r2 = await accion(g, GUARDAR, [T, 'new', forma({ name: 'Prueba grua', en: 'Prueba grua', k: 'grua', cents: 0, dur: null, subcategory_id: 'NEG-AUTO-34', template_id: GRUA })]); await new Promise((r) => setTimeout(r, 500));
   ok(!!r2 && r2.ok === false && /Ponle tu precio\./.test(r2.mensaje?.es || ''), 'el servidor rechaza un sugerido de grúa con precio 0 y se lo dice');
   ok(sql(`select count(*) from items where business_id = '${T}' and template_id = ${GRUA} and removed_at is null`) === '0', 'con la petición forzada a precio 0 tampoco se guardó');
