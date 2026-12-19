@@ -75,7 +75,7 @@ export function Solicitud({ s, es }: { s: SolicitudVista; es: boolean }) {
     : st === "see" ? d.diag ? { l: `${auto ? E2("Reservar el diagnóstico · ", "Book the diagnosis · ") : E2("Reservar la visita · ", "Book the visit · ")}${d.diag.cents ? dinero(d.diag.cents) : E2("gratis", "free")}`, on: () => reservar(d.diag!.id) } : { l: E2("Reservar para que lo vean", "Book an inspection"), on: () => reservar(d.item ?? "") } : null;
   const filas: [string, string][] = [
     ...(s.form.veh ? [[E2("VEHÍCULO", "VEHICLE"), `${s.form.veh.t}${s.form.veh.mi ? ` · ${s.form.veh.mi.toLocaleString("en-US")} mi` : ""}`] as [string, string]] : []),
-    ...(s.form.casa ? [[E2("CASA", "HOME"), s.form.casa.dir] as [string, string]] : []),
+    ...(s.form.casa?.dir ? [[E2("CASA", "HOME"), s.form.casa.dir] as [string, string]] : []),
     ...(auto && em && s.lugar ? [[E2("DÓNDE ESTÁ TU CARRO", "WHERE YOUR CAR IS"), s.lugar.ref ? `${s.lugar.texto} · ${s.lugar.ref}` : s.lugar.texto] as [string, string]] : []),
     ...(auto && em && s.form.dest ? [[E2("DESTINO", "DESTINATION"), s.form.dest] as [string, string]] : []),
     [em ? E2("QUÉ PASA", "WHAT HAPPENED") : E2("SERVICIO", "SERVICE"), nm(s.svc)],

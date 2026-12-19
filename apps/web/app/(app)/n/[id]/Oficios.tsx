@@ -93,8 +93,9 @@ export function modoDe(op: OficiosPublico, s: OficioPub, tienda: boolean) {
   const auto = op.rubro === "auto", a = s.a ?? {}, acc = accionDe(op, s, tienda);
   const tiendaGo = acc === "piezas" && tienda, cotizarSolo = acc === "cotizar";
   const emer = s.k === "emer" && op.tool.h24, plan = s.k === "plan" && (!a.fr || a.fr === "mes") && !auto;
-  // Auto C1 · Una grúa de un negocio 24/7 con tipos de urgencia marcados (svc_attrs.sym «u:…») se pide ahora en /emergencia?r=auto; el servidor decide quién llega (Pro, zona, 24/7).
-  const desp = auto && s.k === "grua" && op.tool.h24 && op.can && (a.sym ?? []).some((z) => z.startsWith("u:"));
+  // Auto C1 · Una grúa que el despacho de urgencias puede elegir (s.desp: lo calcula el servidor con la misma condición del motor) se pide ahora en
+  // /emergencia?r=auto; el servidor decide quién llega (Pro, zona, 24/7).
+  const desp = auto && s.k === "grua" && op.can && s.desp === true;
   const llamar = (s.k === "grua" && !desp) || (s.k === "emer" && !emer) || (s.k === "plan" && !plan) || !op.can || acc === "llamar" || (acc === "piezas" && !tiendaGo);
   return { acc, tiendaGo, cotizarSolo, emer, desp, plan, llamar };
 }

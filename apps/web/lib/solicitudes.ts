@@ -227,14 +227,17 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
       return { ok: true };
     }
     if (!(s.st === "expired" || (s.mode === "em" && s.st === "nobody"))) return no("Solo se manda otra vez lo que venció.", "Only an expired request can be sent again.");
-    // Urgencia de Auto: cuenta para el tope del día y los candidatos se calculan otra vez (quien ya no cumple no recibe el aviso; entra quien ahora sí).
-    if (s.mode === "em" && s.rubro === "auto") {
+    // Urgencia (Hogar o Auto, MOTOR_EM): cuenta para el tope del día y los candidatos se calculan otra vez (quien ya no cumple no recibe el aviso; entra
+    // quien ahora sí). En Auto desde el punto de la solicitud; en Hogar desde la casa de la persona.
+    const rEm = s.mode === "em" ? rubroEm(s.ek) : null;
+    if (s.mode === "em" && rEm && rEm === s.rubro) {
       await c.query(`select pg_advisory_xact_lock(hashtext('em:' || $1::text))`, [userId]);
       if ((await c.query(`select 1 from service_requests where user_id = $1 and mode = 'em' and status = 'sent' and respond_by > now()`, [userId])).rowCount) return no("Ya tienes una urgencia buscando quién vaya.", "You already have an emergency looking for help.");
       const tope = await valor("sol_em_dia");
-      if ((await urgenciasHoy(c, userId)) >= tope) return topeDia(tope);
-      const L = s.lat != null && s.lng != null ? await candEm(c, userId, s.ek, { lat: Number(s.lat), lng: Number(s.lng), ciudad: s.ciudad }) : [];
-      if (!L.length) return NADIE_AUTO;
+      if ((await urgenciasHoy(c, userId, rEm)) >= tope) return topeDia(tope, rEm);
+      const L = MOTOR_EM[rEm].lugar === "casa" ? await candEm(c, userId, s.ek)
+        : s.lat != null && s.lng != null ? await candEm(c, userId, s.ek, { lat: Number(s.lat), lng: Number(s.lng), ciudad: s.ciudad }) : [];
+      if (!L.length) return rEm === "auto" ? NADIE_AUTO : NADIE_HOGAR;
       await c.query(`update service_requests set status = 'sent', respond_by = now() + make_interval(mins => ${cfgSql("sol_em_min")}), updated_at = now(),
                        form = jsonb_set(form, '{re}', (case when jsonb_typeof(form->'re') = 'array' then form->'re' else '[]'::jsonb end) || to_jsonb(now())) where id = $1::bigint`, [s.id]);
       let k = (await c.query<{ n: number }>(`select count(*)::int as n from request_targets where request_id = $1::bigint`, [s.id])).rows[0]!.n;
@@ -528,19 +531,23 @@ async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null):
                        and (not (i.svc_attrs ? 'sym') or i.svc_attrs->'sym' ? $2) order by i.price_cents limit 1) i on true
       where b.category_id = 'NEG-HOGAR' and b.status = 'active' and t.h24 and coalesce(st.plan, 'free') = 'pro' and b.subcategory_ids && $3::text[]
         and exists (select 1 from casa a where a.geo is null or b.geo is null or ST_DWithin(a.geo, b.geo, coalesce(b.service_radius_mi, 20) * 1609.344))
-      order by eta, salida limit 20`, [userId, ek, e[2]])).rows;
+      order by eta, salida limit ${cfgSql("sol_em_max_neg")}`, [userId, ek, e[2]])).rows;
 }
 /* Para la pantalla: los candidatos de un tipo. En Auto hace falta el punto (sin él, ninguno: la pantalla lo pide primero). */
 export async function candidatosEm(userId: string | null, ek: string, punto?: PuntoEm | null): Promise<CandEm[]> { return userId && rubroEm(ek) ? candEm(db(), userId, ek, punto) : []; }
 
-/* Cuántas urgencias de Auto pidió la persona en el último día, contando cada «mandar otra vez» (form.re guarda cuándo se reenvió). */
-async function urgenciasHoy(c: Q, userId: string): Promise<number> {
+/* Cuántas urgencias de ese rubro (Hogar o Auto) pidió la persona en el último día, contando cada «mandar otra vez» (form.re guarda cuándo se reenvió).
+   El tope (sol_em_dia) vale igual para los dos rubros, cada uno con su cuenta. */
+async function urgenciasHoy(c: Q, userId: string, rubro: RubroEm): Promise<number> {
   return (await c.query<{ n: number }>(
     `select coalesce(sum((r.created_at > now() - interval '1 day')::int
               + (select count(*) from jsonb_array_elements_text(case when jsonb_typeof(r.form->'re') = 'array' then r.form->'re' else '[]'::jsonb end) x where x::timestamptz > now() - interval '1 day')), 0)::int as n
-       from service_requests r where r.user_id = $1 and r.mode = 'em' and r.rubro = 'auto' and r.updated_at > now() - interval '1 day'`, [userId])).rows[0]!.n;
+       from service_requests r where r.user_id = $1 and r.mode = 'em' and r.rubro = $2 and r.updated_at > now() - interval '1 day'`, [userId, rubro])).rows[0]!.n;
 }
-const topeDia = (n: number) => no(`Llegaste a ${n} urgencias de auto hoy. Si es grave, llama al 911 o a un negocio directo.`, `You reached ${n} roadside requests today. If it is serious, call 911 or a business directly.`);
+const topeDia = (n: number, rubro: RubroEm) => rubro === "auto"
+  ? no(`Llegaste a ${n} urgencias de auto hoy. Si es grave, llama al 911 o a un negocio directo.`, `You reached ${n} roadside requests today. If it is serious, call 911 or a business directly.`)
+  : no(`Llegaste a ${n} urgencias del hogar hoy. Si es grave, llama al 911 o a un negocio directo.`, `You reached ${n} home emergency requests today. If it is serious, call 911 or a business directly.`);
+const NADIE_HOGAR = no("Nadie 24/7 llega hasta tu casa para esto. Llama a uno directo.", "No 24/7 business reaches your home for this. Call one directly.");
 
 export type EmIn = { ek: string; nota?: string; acceso?: string; cuando: string; fotos?: string[]; clave: string;
   /* Auto: dónde está el carro (mapa o dirección, con referencia corta), el vehículo (uno suyo; si no llega, el de siempre) y el destino del remolque. */
@@ -565,9 +572,10 @@ export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: st
     // Una emergencia abierta a la vez: si ya hay una buscando, se abre esa.
     const abierta = (await c.query<{ number: string }>(`select number from service_requests where user_id = $1 and mode = 'em' and status = 'sent' and respond_by > now()`, [userId])).rows[0];
     if (abierta) return { ok: true, numero: abierta.number };
+    // El tope por persona y día vale para los dos rubros (MOTOR_EM), contando los reenvíos.
+    const tope = await valor("sol_em_dia");
+    if ((await urgenciasHoy(c, userId, rubro)) >= tope) return topeDia(tope, rubro);
     if (rubro === "auto") {
-      const tope = await valor("sol_em_dia");
-      if ((await urgenciasHoy(c, userId)) >= tope) return topeDia(tope);
       const l = await lugarDe(c, userId, entrada!);
       if (!l.ok) return l;
       const v = (await c.query<{ id: string; t: string; mi: number | null }>(
@@ -597,7 +605,7 @@ export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: st
         where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1`, [userId])).rows[0];
     if (!casa) return no("Agrega tu casa.", "Add your home.");
     L = await candEm(c, userId, f.ek);
-    if (!L.length) return no("Nadie 24/7 llega hasta tu casa para esto. Llama a uno directo.", "No 24/7 business reaches your home for this. Call one directly.");
+    if (!L.length) return NADIE_HOGAR;
     const city = casa.city ?? (await c.query<{ c: string }>(`select city_id as c from businesses where id = $1`, [L[0]!.id])).rows[0]!.c;
     numero = `E-${(await c.query<{ n: string }>(`select nextval('service_request_seq')::text as n`)).rows[0]!.n}`;
     const form = { clave: f.clave, svc: { es: tipo[0], en: tipo[1] }, k: "emer", ek: f.ek, nota, acceso: acceso || null, cuando: f.cuando === "3h" ? "3h" : "now", casa: { dir: casa.dir, tenure: casa.tenure } };

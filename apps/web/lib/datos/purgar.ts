@@ -59,6 +59,8 @@ export async function purgarVencidas(max = 5): Promise<ResPurga[]> {
   await B.uno("fotos", async () => { const r = await sacarAnotadas(null); if (r.fallidas) throw new Error(`${r.fallidas} foto(s) no salieron del almacén: se reintentan solas`); return r.hechas; });
   // 29 nov (0248) · La que pasa de purga_foto_alerta_intentos intentos avisa al equipo (una vez por foto) y su alerta se cierra sola cuando sale.
   await B.uno("fotosAlerta", () => alertarFotosAtascadas());
+  // 19 dic (0489) · Las cuentas ya purgadas, con las reglas del mapa que cambiaron desde su purga (repasarPurgadas).
+  await B.uno("repaso", () => repasarPurgadas());
   const out: ResPurga[] = [];
   await U.porTandas(B, max, async (vistos) => out.length >= max ? [] : (await db().query<{ id: string }>(
     `select u.id::text from users u
@@ -283,6 +285,57 @@ async function paso(c: PoolClient, f: FilaMapa, cuenta: string, tel: string | nu
     if ((r.rowCount ?? 0) < lote || !f.pendiente_sql && f.accion !== "borrar") break;
   }
   return total;
+}
+
+/* 19 dic (0489) · El repaso de las cuentas YA purgadas cuando cambia lo que una regla del mapa escribe (p. ej. las claves «quita:» de
+   operations.details y service_requests.form). Esas cuentas tienen purged_at y su corrida completa, así que purgarCuenta no vuelve a pasar por ellas.
+   Por regla (tabla.columna) se guarda en purga_repaso la huella de su set_sql y pendiente_sql; las que cambiaron (o no tienen fila) se repasan desde
+   el principio, en orden de id, REPASO_TANDA cuentas por vuelta del barrido. Cada cuenta va en su transacción corta, con el mismo candado que la purga
+   («purga:<id>»), tl.purga, acceso de sistema y lock_timeout de 2 s; aplica paso() (idempotente: solo filas suyas con algo pendiente, por user_id y
+   ctid). Solo las reglas de persona que vacían o seudonimizan columnas: nunca las del teléfono, los derivados, fotos, El Compa, traducciones ni users
+   (esas siguen su propio camino). Un candado que vence termina la vuelta: esa cuenta se repite en la siguiente. Al llegar al final, hecho_at. */
+export const REPASO_TANDA = 50;
+const REPASABLE = (f: FilaMapa) => f.rol === "persona" && (f.accion === "vaciar" || f.accion === "seudonimizar") && !!f.set_sql && !!f.pendiente_sql
+  && !f.derivados && f.fn !== "fotos" && f.fn !== "compa" && f.fn !== "traducciones" && f.tabla !== "users";
+export async function repasarPurgadas(tanda = REPASO_TANDA): Promise<number> {
+  const M = (await mapa()).filter(REPASABLE);
+  if (!M.length) return 0;
+  const claves = M.map((f) => `${f.tabla}.${f.columna}`);
+  // Las reglas que cambiaron vuelven a empezar (su huella nueva, sin avance).
+  await db().query(
+    `insert into purga_repaso (regla, version, desde, hecho_at)
+     select d.tabla || '.' || d.columna, md5(coalesce(d.set_sql, '') || '|' || coalesce(d.pendiente_sql, '')), null, null from data_map d
+      where d.tabla || '.' || d.columna = any($1::text[])
+     on conflict (regla) do update set version = excluded.version, desde = null, hecho_at = null, updated_at = now()
+      where purga_repaso.version is distinct from excluded.version`, [claves]);
+  const P = (await db().query<{ regla: string; desde: string | null }>(
+    `select regla, desde::text from purga_repaso where regla = any($1::text[]) and hecho_at is null`, [claves])).rows;
+  if (!P.length) return 0;
+  const enRepaso = new Set(P.map((x) => x.regla)), R = M.filter((f) => enRepaso.has(`${f.tabla}.${f.columna}`));
+  // Todas las reglas en repaso avanzan juntas desde la más atrasada (paso() no toca lo que ya no tiene pendiente).
+  const desde = P.some((x) => x.desde == null) ? null : P.map((x) => x.desde!).sort()[0]!;
+  const U = (await db().query<{ id: string }>(
+    `select id::text from users where purged_at is not null and ($1::uuid is null or id > $1::uuid) order by id limit $2::int`, [desde, tanda])).rows;
+  let hechas = 0;
+  for (const u of U) {
+    try {
+      await tx(async (c) => {
+        await c.query(`set local lock_timeout = '2s'`);
+        await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`purga:${u.id}`]);
+        await ponerAcceso(c, { sistema: "purga" });
+        await c.query(`select set_config('tl.purga', 'si', true)`);
+        const lote = (await c.query<{ n: number }>(`select cfg_int('purga_lote') as n`)).rows[0]!.n;
+        for (const f of R) await paso(c, f, u.id, null, lote);
+        await c.query(`update purga_repaso set desde = $2::uuid, updated_at = now() where regla = any($1::text[])`, [[...enRepaso], u.id]);
+      });
+      hechas++;
+    } catch (e) {
+      if ((e as { code?: string })?.code === "55P03") break; // el candado venció: la cuenta se repite en la siguiente vuelta
+      throw e;
+    }
+  }
+  if (U.length < tanda && hechas === U.length) await db().query(`update purga_repaso set hecho_at = now(), updated_at = now() where regla = any($1::text[]) and hecho_at is null`, [[...enRepaso]]);
+  return hechas;
 }
 
 /* Sus negocios: si tiene otro dueño activo, solo sale ella; si no, el negocio queda sin dueño («sin reclamar», L188): nadie entra a su panel

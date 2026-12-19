@@ -5,7 +5,8 @@
 // (3) aceptan los dos a la vez: uno gana y el otro recibe «ya la tomó otro»; (4) la cita nace en camino, sin depósito, sin nada en tablas de dinero,
 // con el lugar en sus columnas y sin dirección en details; el que tomó ve el punto exacto y el equipo en solo lectura no; (5) segunda urgencia con la
 // primera abierta → la misma; al pasar el tope del día → rechazo; (6) nadie acepta → vence sola con su aviso y «mandar otra vez» cuenta para el tope;
-// (7) una emergencia de Hogar sigue de punta a punta (la casa y el acceso solo al que acepta). Restaura lo que toca.
+// (7) una emergencia de Hogar sigue de punta a punta (la casa y el acceso solo al que acepta), con como mucho sol_em_max_neg negocios; (8) Hogar
+// tiene el mismo tope del día que Auto (sol_em_dia, contando «mandar otra vez», su propia cuenta y su texto). Restaura lo que toca.
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
@@ -139,6 +140,30 @@ const LAT = 40.95613, LNG = -75.97987, CALLE = '200 N Wyoming St', REF = 'Frente
     ok(sql(`select status || '|' || status_detail || '|' || (details->>'k') || '|' || deposit_cents || '|' || (address_geom is null) from operations where number = '${ah.cita}'`) === 'confirmed|road|emer|0|true', 'visita en camino, sin depósito, como siempre');
     const h1 = await servido(to, `/panel/plomeria-rodriguez/hoy?det=sol:${EH}`);
     ok(h1.includes('112 W Oak St') && h1.includes('Puerta del lado'), 'después de aceptar: la casa y el acceso');
+    ok(+sql(`select count(*) from request_targets t join service_requests r on r.id = t.request_id where r.number = '${EH}'`) <= MAXN, `Hogar: como mucho ${MAXN} negocios (sol_em_max_neg)`);
+
+    console.log('8 · Hogar: el mismo tope del día, contando «mandar otra vez», con su texto');
+    // Hogar lleva su propia cuenta (las de Auto de arriba no cuentan): ya pidió 1 (la que tomó la plomería).
+    let usadasH = 1, EHn = null;
+    const vencerH = async () => { sql(`update service_requests set respond_by = now() - interval '1 minute' where number = '${EHn}'`); await cl.goto(B + `/pre/${EHn}`); };
+    while (usadasH < TOPE) {
+      if (!EHn) {
+        const rn = await llamar(cl, '/emergencia', ...PEDIR, { ek: 'e:fuga', clave: uuid(), cuando: 'now', nota: 'Gotea el calentador.' });
+        ok(rn.ok === true && /^E-\d+$/.test(rn.numero), `Hogar: otra urgencia (${usadasH + 1} de ${TOPE} hoy)`);
+        EHn = rn.numero;
+      } else {
+        const rr = await llamar(cl, `/pre/${EHn}`, ...CLIENTE, [EHn, 'reenviar']);
+        ok(rr.ok === true && sql(`select status from service_requests where number = '${EHn}'`) === 'sent', `Hogar: mandada otra vez con los candidatos de ahora (${usadasH + 1} de ${TOPE} hoy)`);
+        ok(sql(`select count(*) from request_targets t join service_requests r on r.id = t.request_id where r.number = '${EHn}' and t.status = 'sent'`) !== '0', 'Hogar: el reenvío avisa a quien cumple hoy');
+      }
+      usadasH++;
+      await vencerH();
+      ok(sql(`select status from service_requests where number = '${EHn}'`) === 'nobody', `${EHn}: nadie disponible`);
+    }
+    const rxh = await llamar(cl, `/pre/${EHn}`, ...CLIENTE, [EHn, 'reenviar']);
+    ok(rxh.ok === false && /urgencias del hogar hoy/.test(JSON.stringify(rxh)) && sql(`select status from service_requests where number = '${EHn}'`) === 'nobody', 'Hogar: pasado el tope, «mandar otra vez» se rechaza con el texto de Hogar');
+    const r5 = await llamar(cl, '/emergencia', ...PEDIR, { ek: 'e:fuga', clave: uuid(), cuando: 'now', nota: 'Otra fuga en la cocina.' });
+    ok(r5.ok === false && new RegExp(`Llegaste a ${TOPE} urgencias del hogar`).test(JSON.stringify(r5)), 'Hogar: pasado el tope, una nueva se rechaza con el número de Configuración');
     console.log(`OK (${n})`);
   } finally { limpiar(); await br.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

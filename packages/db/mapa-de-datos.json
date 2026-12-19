@@ -22,6 +22,22 @@
     "support_case_logs": { "es": "El registro técnico de un caso de Soporte: se vacía con su caso cuando la cuenta se borra (soporte_purgar_casos).", "en": "The technical log of a Support case: emptied with its case when the account is deleted (soporte_purgar_casos)." },
     "app_error_events": { "es": "Cierres y errores de la app, sin la persona (solo una huella de la sesión); se borran a los 90 días (errores_retener_dias).", "en": "App crashes and errors, without the person (only a session fingerprint); deleted after 90 days (errores_retener_dias)." }
   },
+  "jsonQueda": {
+    "operations.details.address": { "es": "La dirección del negocio en un pedido para recoger: es del negocio, no de la persona.", "en": "The business address on a pickup order: it belongs to the business, not the person." },
+    "operations.details.to.mi": { "es": "Las millas de la entrega: una cifra para el cobro y la paga del repartidor, sin la dirección.", "en": "The delivery miles: a figure for the charge and the driver pay, without the address." },
+    "operations.details.to.addressId": { "es": "El id de la dirección: la dirección misma (user_addresses) se vacía con su propia regla.", "en": "The address id: the address itself (user_addresses) is emptied by its own rule." },
+    "operations.details.casa.id": { "es": "El id de la casa: la casa misma (user_homes) se vacía con su propia regla.", "en": "The home id: the home itself (user_homes) is emptied by its own rule." },
+    "operations.details.casa.tenure": { "es": "Dueño o inquilino: un enumerado que el negocio necesita para la cita, sin la dirección.", "en": "Owner or renter: an enumerated value the business needs for the visit, without the address." },
+    "operations.details.veh.t": { "es": "Año, marca y modelo del vehículo: lo que el taller necesita para el trabajo; no nombra a la persona.", "en": "Vehicle year, make and model: what the shop needs for the job; it does not name the person." },
+    "operations.details.terms.cancel": { "es": "La política de cancelación aceptada: es del negocio y explica el cobro.", "en": "The accepted cancellation policy: it belongs to the business and explains the charge." },
+    "operations.details.seguro.kind": { "es": "Si va por seguro o paga por su cuenta: un enumerado, sin la aseguradora ni el número.", "en": "Insurance or self-pay: an enumerated value, without the insurer or the number." },
+    "operations.details.seguro.acepta": { "es": "Si el negocio acepta ese seguro: dato del negocio.", "en": "Whether the business takes that insurance: business data." },
+    "service_requests.form.casa.tenure": { "es": "Dueño o inquilino: un enumerado que el negocio necesita para cotizar, sin la dirección.", "en": "Owner or renter: an enumerated value the business needs to quote, without the address." },
+    "service_requests.form.veh.t": { "es": "Año, marca y modelo del vehículo: lo que el taller necesita para cotizar; no nombra a la persona.", "en": "Vehicle year, make and model: what the shop needs to quote; it does not name the person." },
+    "service_requests.form.marca": { "es": "La marca del aparato que falla: lo que el negocio necesita para cotizar; no nombra a la persona.", "en": "The brand of the broken appliance: what the business needs to quote; it does not name the person." },
+    "service_requests.form.edad": { "es": "La edad del aparato que falla, no de la persona.", "en": "The age of the broken appliance, not of the person." },
+    "service_requests.form.code": { "es": "El código de falla del tablero: dato del vehículo.", "en": "The dashboard trouble code: vehicle data." }
+  },
   "tablas": {
     "users": { "fn": "usuario", "reglas": [
       { "col": "id", "accion": "seudonimizar", "porque": "auditoria", "exporta": "perfil", "fusion": "no",
@@ -77,13 +93,13 @@
     "passkey_log": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
     "webauthn_challenges": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "vence", "fusion": "no" } ] },
     "payment_methods": { "reglas": [ { "col": "user_id", "accion": "vaciar", "exporta": "tarjetas", "fusion": "no", "set": { "status": "'removed'", "is_default": "false", "card_fingerprint": "null" } } ] },
-    "operations": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "ley", "exporta": "pedidos_citas_y_reservas", "fusion": "mover", "set": { "customer_note": "null", "customer_answers": "null", "customer_plate": "null", "customer_vin": "null", "address_text": "null", "address_ref": "null", "address_geom": "null", "tow_dest": "null" } } ] },
+    "operations": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "ley", "exporta": "pedidos_citas_y_reservas", "fusion": "mover", "set": { "customer_note": "null", "customer_answers": "null", "customer_plate": "null", "customer_vin": "null", "address_text": "null", "address_ref": "null", "address_geom": "null", "tow_dest": "null", "details": "quita:casa.dir,accesoNota,nombre,edad,otherName,pickup.t,drop,donde.t,terms.ip,team_name,to.label,to.street,to.apt,to.zip,trade_in,seguro.insurer,seguro.plan,seguro.last4,seguro.nombre" } } ] },
     "payments": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "pagos", "fusion": "mover" } ] },
     "payment_actions": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "fusion": "no" } ] },
     "rentals": { "equipo": ["license_checked_by"], "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "rentas", "fusion": "mover" } ] },
     "plan_subscriptions": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "planes", "fusion": "mover", "set": { "note": "null", "access": "null" } } ] },
     "reservation_holds": { "reglas": [ { "col": "user_id", "accion": "borrar", "fusion": "no" } ] },
-    "service_requests": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "negocio", "exporta": "solicitudes", "fusion": "mover", "set": { "customer_answers": "null", "customer_plate": "null", "customer_vin": "null", "address_text": "null", "address_ref": "null", "address_geom": "null", "tow_dest": "null" } } ] },
+    "service_requests": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "negocio", "exporta": "solicitudes", "fusion": "mover", "set": { "customer_answers": "null", "customer_plate": "null", "customer_vin": "null", "address_text": "null", "address_ref": "null", "address_geom": "null", "tow_dest": "null", "form": "quita:nota,acceso,medidas,casa.dir", "status": "case when status in ('sent', 'answered') then 'cancelled' else status end" } } ] },
     "tax_rules": { "equipo": ["created_by"] },
     "waitlist_entries": { "equipo": ["offered_by"], "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "negocio", "exporta": "listas_de_espera", "fusion": "mover" } ] },
     "help_requests": { "equipo": ["reply_by", "resolved_by"], "reglas": [ { "col": "user_id", "accion": "vaciar", "exporta": "ayudas_con_pedidos", "fusion": "mover", "set": { "body": "null" } } ] },

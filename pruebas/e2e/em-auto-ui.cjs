@@ -108,6 +108,12 @@ const LAT = 40.95613, LNG = -75.97987, CALLE = '200 N Wyoming St', REF = 'Frente
       ok((await p.locator('[data-pieza="lugar-carro"]').count()) === 0, 'Hogar no trae «Dónde está tu carro»');
       await p.goto(B + '/n/gruas-el-primo?tab=svc', { waitUntil: 'networkidle' });
       ok((await p.getByText('Pedir ahora').count()) > 0, 'la ficha de una grúa con despacho dice «Pedir ahora»');
+      // 19 dic · «Pedir ahora» solo donde el despacho existe (el servidor lo decide con la condición del motor): ni el Free, ni el Pro sin 24/7, ni el
+      // que no tiene ubicación (los tres que em-auto.cjs comprueba que no reciben la urgencia) lo ofrecen.
+      for (const x of ['gruas-hazleton-24', 'gruas-don-pepe', 'auxilio-movil-rivera']) {
+        await p.goto(B + `/n/${x}?tab=svc`, { waitUntil: 'networkidle' });
+        ok((await p.getByText('Pedir ahora').count()) === 0, `la ficha de ${x} (sin despacho) no dice «Pedir ahora»`);
+      }
       ok(errores.length === 0, `sin errores de consola propios${errores.length ? ': ' + errores.join(' | ') : ''}`);
       await c.close();
     }

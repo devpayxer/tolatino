@@ -10,7 +10,8 @@
 --   · operations.tow_dest y service_requests.tow_dest: el destino del remolque de una urgencia de Auto (hasta 120 caracteres), dato personal en su
 --     columna (nunca en form ni en details): solo lo ve el negocio que la tomó; «Mis datos» lo descarga y el borrado de cuenta lo anula.
 --   · service_requests: las dos reglas de casa y vehículo (de la 0150, con nombre generado) pasan a tener nombre propio:
---     (i) una solicitud que no es pre-estimado necesita casa, o, si es de Auto, el punto donde está el carro;
+--     (i) una solicitud que no es pre-estimado necesita casa, o, si es de Auto, el punto donde está el carro mientras está abierta (enviada o
+--         contestada); al borrar la cuenta el punto se anula y sus solicitudes abiertas pasan a canceladas (mapa de datos), así que la regla las deja;
 --     (ii) un pre-estimado de Hogar sigue sin vehículo; uno de Auto ya no lo exige (hay perfiles de subcategoría con el vehículo opcional).
 --   · service_templates: las plantillas de las subcategorías cuyo perfil pide la ubicación (ask.ubic = 'req') pasan a «a domicilio» (w = 'dom'),
 --     salvo la grúa (w = 'call'); el Super Admin ya no deja guardar otra (lib/catalogo-sub.ts wPlantilla).
@@ -75,7 +76,8 @@ alter table service_requests drop constraint if exists service_requests_check;
 alter table service_requests drop constraint if exists service_requests_check1;
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'service_requests_lugar_chk') then
-    alter table service_requests add constraint service_requests_lugar_chk check (mode = 'pre' or home_id is not null or (rubro = 'auto' and address_geom is not null));
+    alter table service_requests add constraint service_requests_lugar_chk check (mode = 'pre' or home_id is not null
+      or (rubro = 'auto' and (address_geom is not null or status not in ('sent', 'answered'))));
   end if;
   if not exists (select 1 from pg_constraint where conname = 'service_requests_vehiculo_chk') then
     alter table service_requests add constraint service_requests_vehiculo_chk check (mode <> 'pre' or rubro = 'auto' or vehicle_id is null);
