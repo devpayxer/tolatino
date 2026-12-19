@@ -9,6 +9,7 @@ import { tx } from "@/lib/db";
 import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
 import { limpiarOficio, recalcularFiltros, rubroDe, type Attrs } from "@/lib/oficios";
 import { perfilesDe } from "@/lib/catalogo-sub";
+import { ESP, ESP_GUARDA, MARCAS_TALLER, TIPOS_VEH_IDS } from "@/lib/catalogo-sub-comun";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
 
@@ -107,8 +108,8 @@ export async function herramientaGuardar(negocio: string, p: HerramientaIn): Pro
     if (p?.rate !== undefined) { const r = Math.round(Number(p.rate)); if (!(r >= 4000 && r <= 25000 && r % 500 === 0)) return no("La tarifa va de $40 a $250, de 5 en 5.", "The rate goes from $40 to $250, in steps of 5."); put("labor_rate_cents", r, "tarifa", `$${r / 100}/h`); }
     if (auto && p?.warr !== undefined) { const w = Array.isArray(p.warr) ? [Number(p.warr[0]), Number(p.warr[1])] : []; if (![[3, 3000], [12, 12000], [24, 24000]].some((x) => x[0] === w[0] && x[1] === w[1])) return no("Elige la garantía.", "Pick the warranty."); put("warranty_months", w[0], "garantia", `${w[0]} meses · ${w[1]} mi`); vals.push(w[1]); set.push(`warranty_miles = $${vals.length}`); }
     if (auto && p?.cut !== undefined) { const h = Number(p.cut); if (![11, 12, 14, 15].includes(h)) return no("Elige la hora.", "Pick the time."); put("same_day_cutoff_h", h, "mismo_dia_antes_de", `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`); }
-    if (!auto && p?.h24 !== undefined) put("h24", !!p.h24, "emergencias_24h", p.h24 ? "sí" : "no");
-    if (!auto && p?.zone !== undefined) {
+    if (p?.h24 !== undefined) put("h24", !!p.h24, "emergencias_24h", p.h24 ? "sí" : "no");
+    if (p?.zone !== undefined) {
       const z = Number(p.zone); if (![10, 15, 20, 30].includes(z)) return no("Elige hasta dónde vas.", "Pick how far you go.");
       await c.query(`update businesses set service_radius_mi = $2, updated_at = now() where id = $1`, [a.negocio.id, z]); after.zona = `${z} mi`;
     }
@@ -117,6 +118,31 @@ export async function herramientaGuardar(negocio: string, p: HerramientaIn): Pro
     if (set.length) await c.query(`update trade_settings set ${set.join(", ")}, updated_by = $${vals.length + 1}, updated_at = now() where business_id = $1`, [...vals, a.yo.id]);
     if (!Object.keys(after).length) return no("Nada que guardar.", "Nothing to save.");
     await auditar(c, a, "herramienta.guardar", null, after);
+    return null;
+  });
+}
+
+/* ── Datos de tu especialidad (category_attrs.esp): solo las claves que piden las subcategorías del negocio, cada valor contra su lista cerrada.
+   Las que ya viven en otro lado (zona, 24 h, garantía) se editan en su sitio (Tu herramienta) y aquí se rechazan. No pisa otras claves de category_attrs. ── */
+export async function especialidadGuardar(negocio: string, esp: Record<string, unknown>): Promise<Res> {
+  return hacer(negocio, async (c, a) => {
+    const e = esp && typeof esp === "object" && !Array.isArray(esp) ? esp : null, ks = e ? Object.keys(e) : [];
+    if (!e || !ks.length || ks.length > ESP_GUARDA.length) return no("No hay nada que guardar.", "Nothing to save.");
+    const subs = (await c.query<{ s: string[] | null }>(`select subcategory_ids as s from businesses where id = $1`, [a.negocio.id])).rows[0]?.s ?? [];
+    const pedidas = new Set([...(await perfilesDe(subs, c)).values()].flatMap((x) => x.biz));
+    const out: Record<string, boolean | string[]> = {};
+    for (const k of ks) {
+      const x = ESP[k], v = e[k];
+      if (!x || x.tipo === "otro" || !ESP_GUARDA.includes(k)) return no("Ese dato no se guarda aquí.", "That field is not saved here.");
+      if (!pedidas.has(k)) return no("Tu especialidad no pide ese dato.", "Your specialty does not ask for that field.");
+      if (x.tipo === "interruptor") { if (typeof v !== "boolean") return no("Ese dato es sí o no.", "That field is yes or no."); out[k] = v; continue; }
+      const ok = k === "marcas" ? MARCAS_TALLER.map((m) => m[0]) : TIPOS_VEH_IDS;
+      const l = Array.isArray(v) ? [...new Set(v.map(String))] : null;
+      if (!l || l.length > ok.length || l.some((y) => !ok.includes(y))) return no("Elige solo de la lista.", "Pick only from the list.");
+      out[k] = ok.filter((y) => l.includes(y));
+    }
+    await c.query(`update businesses set category_attrs = jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{esp}', coalesce(category_attrs->'esp', '{}'::jsonb) || $2::jsonb, true), updated_at = now() where id = $1`, [a.negocio.id, JSON.stringify(out)]);
+    await auditar(c, a, "especialidad.datos", null, Object.fromEntries(Object.entries(out).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") || "—" : v ? "sí" : "no"])));
     return null;
   });
 }

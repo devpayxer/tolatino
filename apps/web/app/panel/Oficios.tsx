@@ -9,7 +9,8 @@ import { subirFoto } from "@/lib/subir-foto";
 import type { Attrs, Bi, OfiPanel, Oficio, Rubro } from "@/lib/oficios";
 import type { Plantilla } from "@/lib/catalogo-sub";
 import { cuandoL, detalleL, precioL } from "@/lib/oficios-texto";
-import { citasOficioGuardar, herramientaGuardar, oficioGuardar, type CitasOficioIn, type OficioForm } from "./acciones-oficios";
+import { ESP, MARCAS_TALLER, TIPOS_VEH, TIPOS_VEH_IDS } from "@/lib/catalogo-sub-comun";
+import { citasOficioGuardar, especialidadGuardar, herramientaGuardar, oficioGuardar, type CitasOficioIn, type OficioForm } from "./acciones-oficios";
 import { citasModulo, servicioMover, servicioQuitar, servicioVisible } from "./acciones-servicios";
 import { filasRenta } from "./RentaArticulo";
 import type { Ctx, Sec } from "./Panel";
@@ -254,7 +255,8 @@ export function herramientaBloques(c: Ctx): Sec {
       { type: "rows", k: E2("REGLAS DEL ESTIMADO · NO SE APAGAN", "ESTIMATE RULES · ALWAYS ON"), cols: cols2, items: [lock(E2("Línea por línea", "Line by line"), E2("Necesario · recomendado · puede esperar, con pieza y mano de obra.", "Needed · recommended · can wait, with part and labor.")),
         lock(E2("Nada extra sin su OK", "Nothing extra without their OK"), E2("Cada extra va con foto y precio; si dice que no, no se hace.", "Each extra comes with a photo and price; if they say no, it is not done.")),
         lock(E2("Impuesto solo en piezas", "Tax on parts only"), E2("6 % de PA sobre las piezas, no sobre la mano de obra.", "6% PA tax on parts, not on labor.")), lock(E2("Piezas viejas", "Old parts"), E2("Se le entregan al cliente al recoger.", "Handed to the customer at pickup."))] },
-      { type: "note", tone: "info", icon: "info", t: E2("El diagnóstico se descuenta del trabajo si el cliente lo aprueba.", "The diagnosis is credited if the customer approves the work.") });
+      { type: "note", tone: "info", icon: "info", t: E2("El diagnóstico se descuenta del trabajo si el cliente lo aprueba.", "The diagnosis is credited if the customer approves the work.") },
+      ...espBloques(c, save));
   } else {
     out.push({ type: "chips", k: E2("HASTA DÓNDE VAS", "HOW FAR YOU GO"), items: [10, 15, 20, 30].map((z) => ({ l: `${z} mi`, v: S.zone === z ? "selected" : "filter", onClick: () => save({ zone: z }) })) },
       { type: "rows", items: [{ icon: "emergency", t: E2("Emergencias 24 h", "24 h emergencies"), s: E2("Sale en «Emergencia en casa» con su precio.", "Shows under “Home emergency” with its price."), tgOn: S.h24, onTg: () => save({ h24: !S.h24 }) }] },
@@ -266,6 +268,30 @@ export function herramientaBloques(c: Ctx): Sec {
         lock(E2("La visita se descuenta", "The visit is credited"), E2("Si el cliente aprueba el trabajo.", "If the customer approves the work.")), lock(E2("Impuesto solo en materiales", "Tax on materials only"), E2("6 % de PA sobre materiales.", "6% PA tax on materials."))] });
   }
   return { blocks: out, ed: null };
+}
+
+/* ── Datos de tu especialidad (Auto): lo que piden las subcategorías del negocio, y nada más. Cada toque se guarda. Zona y 24 h viven en trade_settings /
+   businesses.service_radius_mi (se editan aquí con la misma acción de Tu herramienta); la garantía ya está arriba; lo demás va en category_attrs.esp. ── */
+function espBloques(c: Ctx, save: (p: Parameters<typeof herramientaGuardar>[1]) => void): Bloque[] {
+  const { E2 } = c, X = O(c), S = X.tool, es = c.es;
+  const pide = new Set(Object.values(X.perfiles).flatMap((p) => p.biz));
+  if (!pide.size || !["marcas", "tipos_veh", "espera_sala", "transporte_cortesia", "vende_piezas", "instala", "pago_plazos", "zona", "h24"].some((k) => pide.has(k))) return [];
+  const e = X.esp, L = (k: string) => (es ? ESP[k]!.es : ESP[k]!.en), A = (k: string) => (es ? ESP[k]!.ayuda!.es : ESP[k]!.ayuda!.en);
+  const lista = (k: "marcas" | "tipos_veh"): string[] => (Array.isArray(e[k]) ? (e[k] as unknown[]).map(String) : []);
+  const guardar = (p: Record<string, boolean | string[]>) => c.run(() => especialidadGuardar(c.d.id, p), E2("Guardado · tu página ya lo dice.", "Saved · your page says so now."));
+  const out: Bloque[] = [{ type: "group", k: E2("DATOS DE TU ESPECIALIDAD", "YOUR SPECIALTY DETAILS") },
+    { type: "note", tone: "info", icon: "info", t: E2("Solo lo que pide lo que haces. Se muestra en tu página y ayuda a que te encuentren.", "Only what your kind of work asks for. It shows on your page and helps people find you.") }];
+  if (pide.has("zona")) out.push({ type: "chips", k: E2("ZONA QUE CUBRES · HASTA DÓNDE VAS", "AREA YOU COVER · HOW FAR YOU GO"), items: [10, 15, 20, 30].map((z) => ({ l: `${z} mi`, v: S.zone === z ? "selected" : "filter", onClick: () => save({ zone: z }) })) });
+  const sw = ["espera_sala", "transporte_cortesia", "vende_piezas", "instala", "pago_plazos"].filter((k) => pide.has(k)),
+    filas = [...sw.map((k): Fila => ({ icon: "check", t: L(k), s: A(k), tgOn: e[k] === true, onTg: () => guardar({ [k]: e[k] !== true }) })),
+      ...(pide.has("h24") ? [{ icon: "emergency", t: L("h24"), s: E2("Sale en tu página como atención las 24 horas.", "Shows on your page as 24-hour service."), tgOn: S.h24, onTg: () => save({ h24: !S.h24 }) } as Fila] : [])];
+  if (filas.length) out.push({ type: "rows", cols: c.desk ? "repeat(2,minmax(0,1fr))" : undefined, items: filas });
+  if (pide.has("tipos_veh")) out.push({ type: "chips", k: L("tipos_veh").toUpperCase(), items: TIPOS_VEH_IDS.map((v) => { const on = lista("tipos_veh").includes(v);
+    return { l: es ? TIPOS_VEH[v]!.es : TIPOS_VEH[v]!.en, v: on ? "selected" : "filter", onClick: () => guardar({ tipos_veh: on ? lista("tipos_veh").filter((y) => y !== v) : [...lista("tipos_veh"), v] }) }; }) });
+  if (pide.has("marcas")) out.push({ type: "chips", k: L("marcas").toUpperCase(), help: E2("Sin marcas marcadas, atiendes todas.", "None marked means you work on all."), items: MARCAS_TALLER.map(([v, n]) => { const on = lista("marcas").includes(v);
+    return { l: n, v: on ? "selected" : "filter", onClick: () => guardar({ marcas: on ? lista("marcas").filter((y) => y !== v) : [...lista("marcas"), v] }) }; }) });
+  if (pide.has("garantia")) out.push({ type: "note", tone: "info", icon: "check", t: E2("La garantía del trabajo la pones arriba, en «Garantía del trabajo».", "You set the work warranty above, in “Work warranty”.") });
+  return out;
 }
 
 /* ── Citas de un taller o servicio del hogar (Panel v2 · citas, con el depósito de DEP: por forma, trabajo grande y mínimo) ── */
