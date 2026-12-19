@@ -17,6 +17,7 @@ const contiene = (p, t, ms) => espera(async () => (await texto(p)).includes(t), 
 const LIGADO = sql(`select id::text || '|' || coalesce(subcategory_id, '') from items where business_id = '${T}' and module = 'svc' and removed_at is null and subcategory_id is null order by id limit 1`).split('|');
 const subs = () => sql(`select array_to_string(subcategory_ids, ',') from businesses where id = '${T}'`);
 (async () => {
+  require('../lib/negocio-nuevo.cjs').equipo('5705550693'); // Lucía (Solo lectura) no es de la semilla: la prueba la crea (en el CI la base es nueva)
   ok(!!LIGADO[0], 'hay un servicio del negocio sin especialidad para ligarlo a la que se quita');
   sql(`update items set subcategory_id = 'NEG-AUTO-05' where id = ${LIGADO[0]}`);
   const S0 = subs(), E0 = sql(`select admin_edits::text from businesses where id = '${T}'`);

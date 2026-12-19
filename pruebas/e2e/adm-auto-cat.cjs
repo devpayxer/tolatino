@@ -16,6 +16,7 @@ const contiene = (p, t, ms) => espera(async () => (await texto(p)).includes(t), 
 const ADM = '5705550199', LECTURA = '5705550693', SUB = 'NEG-AUTO-03', OTRA = 'NEG-HOGAR-01', MOT = 'Prueba A2 [adm-auto-cat]';
 
 (async () => {
+  require('../lib/negocio-nuevo.cjs').equipo('5705550693'); // Lucía (Solo lectura) no es de la semilla: la prueba la crea (en el CI la base es nueva)
   const T = sql(`select id::text || '|' || (name->>'es') || '|' || (name->>'en') || '|' || status from service_templates where subcategory_id = '${SUB}' order by sort, id limit 1`).split('|');
   const [ID, ES0, EN0, ST0] = T; const SORT0 = sql(`select string_agg(id::text, ',' order by sort, id) from service_templates where subcategory_id = '${SUB}'`);
   const N0 = sql(`select count(*) from audit_entries where reason = '${MOT}'`);
