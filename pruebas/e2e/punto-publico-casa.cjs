@@ -88,7 +88,7 @@ const metaDe = async (q, p, r) => { const j = JSON.parse(await get(`/api/buscar?
     ok(!(await get(`/mapa?caja=${caja(E, 0.0006)}`, loc(Q))).includes('Cocina Punto Celda'), 'un recuadro con el punto y sin la celda no lo muestra');
     ok((await get(`/mapa?caja=${caja(C, 0.0006)}`, loc(Q))).includes('Cocina Punto Celda'), 'un recuadro con la celda lo muestra');
     const ficha = await get(`/n/${ID}`, loc(Q));
-    ok(new RegExp(`\\\\?"mi\\\\?":${mC}[,}]`).test(ficha) && !new RegExp(`\\\\?"mi\\\\?":${mE}[,}]`).test(ficha), `la ficha lleva ${mC} mi (la celda), no ${mE}: ${(ficha.match(/"mi\\?":[0-9.]+/g) ?? []).join(' ')}`);
+    ok(ficha.includes(`${mC} MI`) && !ficha.includes(`${mE} MI`), `la ficha lleva ${mC} MI (la celda), no ${mE}: ${[...new Set(ficha.match(/[0-9.]+ MI\b/g) ?? [])].join(' · ')}`); // la ficha pinta las millas como texto («1.3 MI»)
 
     console.log('4 · Pedir y 5 · Panel');
     const D = cargar('apps/web/lib/db.ts'), P = cargar('apps/web/lib/punto.ts');
