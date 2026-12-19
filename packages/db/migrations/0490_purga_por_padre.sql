@@ -13,9 +13,17 @@
 -- compatible: la app anterior no lee por_sql ni datos_purga_pendiente_hijas; las filas «por» de la semilla van con rol 'equipo', que la purga anterior
 --   no aplica ni cuenta (datos_purga_pendiente sigue igual). Las reglas que cambian por su columna de persona (private_event_asks, recommendations,
 --   push_tokens) las puede aplicar también la app anterior: sus disparadores ya las dejan pasar. Orden: esta migración, la semilla del mapa, la app.
--- Vuelta atrás: la app anterior sigue sirviendo con esto aplicado. Para quitarlo: delete from data_map where por_sql is not null; alter table data_map
---   drop column por_sql; drop function datos_purga_pendiente_hijas(uuid); los disparadores vuelven a su cuerpo anterior (0097, 0058, 0114, push) y el
---   trigger delivery_messages_no_cambia a negocio_solo_insercion(). Los checks de push_tokens pueden quedarse (solo admiten además el token vaciado).
+-- Vuelta atrás: la app anterior sigue sirviendo con esto aplicado (deja la migración puesta). Lo que la app anterior ya aplicaba del mapa: las reglas
+--   de rol persona y telefono (con la semilla nueva, también las de private_event_asks, recommendations y push_tokens de arriba); las de rol equipo
+--   (las «por») no. Para quitarla, en este orden y en una transacción: (a) volver a sembrar el packages/db/seeds/mapa_datos.sql anterior a esta
+--   migración (su «delete … where not exists» quita las filas «por» y devuelve private_event_asks a guardar y push_tokens y recommendations a su set
+--   anterior: los disparadores de antes rechazan esos cambios y la purga fallaría); (b) alter table data_map drop constraint data_map_por, drop column
+--   por_sql; drop function datos_purga_pendiente_hijas(uuid); (c) los disparadores a su cuerpo anterior: com_edits_inmutable (0097),
+--   operation_events_inmutable (0023), private_event_asks_antes (0114), push_tokens_antes (0126), y el trigger delivery_messages_no_cambia a
+--   negocio_solo_insercion() (drop function delivery_messages_inmutable()); (d) tolatino_privilegios() al cuerpo de la 0390 y revoke update (old_body)
+--   on com_edits, (note) on operation_events, (body) on delivery_messages from tolatino_app (con los disparadores de antes, la 0390 ya les quita el
+--   update de la tabla). push_tokens.token_enc queda nullable: set not null solo si no hay nulos (los tokens ya vaciados lo impiden), y entonces
+--   también el check (provider = 'webpush') = (webpush_keys_enc is not null) de la 0126; push_tokens_vaciado y push_tokens_llaves pueden quedarse.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -118,10 +126,82 @@ begin
   return new;
 end $$;
 
--- La app (la purga) cambia en esas tres tablas solo esa columna: el permiso de update va por columna (el resto lo sigue frenando el disparador).
-grant update (old_body) on com_edits to tolatino_app;
-grant update (note) on operation_events to tolatino_app;
-grant update (body) on delivery_messages to tolatino_app;
+-- (5) Los permisos: la app cambia en esas tres tablas solo esa columna. Los da tolatino_privilegios() (el cuerpo de la 0390 y una excepción con
+-- nombre, por columna); su refresco en migrar.sh los mantiene. Corre como su dueño (nombra una tabla con RLS): solo el dueño que migra o el sistema.
+create or replace function tolatino_privilegios() returns integer language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  r record;
+  n integer := 0;
+begin
+  perform acceso_exigir_sistema('tolatino_privilegios');
+  -- truncate no pasa por los disparadores; references y trigger son del esquema: nunca para la app ni la lectura.
+  for r in select c.oid, c.oid::regclass::text as t from pg_class c join pg_namespace s on s.oid = c.relnamespace
+            where s.nspname = 'public' and c.relkind in ('r', 'p')
+              and (has_table_privilege('tolatino_app', c.oid, 'TRUNCATE') or has_table_privilege('tolatino_app', c.oid, 'REFERENCES') or has_table_privilege('tolatino_app', c.oid, 'TRIGGER')
+                or has_table_privilege('tolatino_lectura', c.oid, 'TRUNCATE') or has_table_privilege('tolatino_lectura', c.oid, 'REFERENCES') or has_table_privilege('tolatino_lectura', c.oid, 'TRIGGER')
+                or has_table_privilege('tolatino_lectura', c.oid, 'INSERT') or has_table_privilege('tolatino_lectura', c.oid, 'UPDATE') or has_table_privilege('tolatino_lectura', c.oid, 'DELETE'))
+  loop
+    execute format('revoke truncate, references, trigger on %s from tolatino_app', r.t);
+    execute format('revoke insert, update, delete, truncate, references, trigger on %s from tolatino_lectura', r.t);
+    n := n + 1;
+  end loop;
+  -- Solo inserción: un disparador BEFORE … DELETE por fila, encendido, cuya función solo rechaza (begin raise exception …; end). El update lo sigue
+  -- frenando el disparador (la app no es dueña: no lo puede apagar) y el permiso se queda para select … for update y on conflict.
+  for r in select distinct c.oid, c.oid::regclass::text as t
+             from pg_trigger g join pg_class c on c.oid = g.tgrelid join pg_namespace s on s.oid = c.relnamespace join pg_proc p on p.oid = g.tgfoid
+            where s.nspname = 'public' and not g.tgisinternal and g.tgenabled <> 'D' and (g.tgtype & 1) <> 0 and (g.tgtype & 2) <> 0 and (g.tgtype & 8) <> 0
+              and p.prosrc ~* '^\s*begin\s+raise\s+exception[^;]*;\s*end;?\s*$'
+              and has_table_privilege('tolatino_app', c.oid, 'DELETE')
+  loop
+    execute format('revoke delete on %s from tolatino_app', r.t);
+    n := n + 1;
+  end loop;
+  -- …y si su disparador también rechaza el update, sin update: la app no puede ni intentarlo (update … where false incluido). Salvo las que el código
+  -- bloquea con for update (eso pide el permiso de update); el guardián rolesMinimoPrivilegio exige que cada for update / do update sobre una tabla de
+  -- solo inserción esté en esta lista.
+  for r in select distinct c.oid, c.oid::regclass::text as t
+             from pg_trigger g join pg_class c on c.oid = g.tgrelid join pg_namespace s on s.oid = c.relnamespace join pg_proc p on p.oid = g.tgfoid
+            where s.nspname = 'public' and not g.tgisinternal and g.tgenabled <> 'D' and (g.tgtype & 1) <> 0 and (g.tgtype & 2) <> 0 and (g.tgtype & 8) <> 0 and (g.tgtype & 16) <> 0
+              and p.prosrc ~* '^\s*begin\s+raise\s+exception[^;]*;\s*end;?\s*$'
+              and c.relname <> all (array['delivery_rates', 'event_changes', 'money_alerts', 'operation_trip_splits', 'purge_runs', 'subscription_events', 'tax_rules'])
+              and has_table_privilege('tolatino_app', c.oid, 'UPDATE')
+  loop
+    execute format('revoke update on %s from tolatino_app', r.t);
+    n := n + 1;
+  end loop;
+  -- Excepción con nombre (0490): en tres tablas de solo inserción la purga (tl.purga) vacía una sola columna a su valor fijo. La app tiene update solo
+  -- en esa columna (ni el de la tabla ni el de otra columna); el resto lo sigue frenando el disparador.
+  for r in select c.oid::regclass::text as t, x.col
+             from (values ('com_edits', 'old_body'), ('operation_events', 'note'), ('delivery_messages', 'body')) as x (tabla, col)
+             join pg_class c on c.relname = x.tabla join pg_namespace s on s.oid = c.relnamespace
+            where s.nspname = 'public'
+              and (has_table_privilege('tolatino_app', c.oid, 'UPDATE') or not has_column_privilege('tolatino_app', c.oid, x.col, 'UPDATE')
+                or exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped and a.attname <> x.col
+                             and has_column_privilege('tolatino_app', c.oid, a.attnum, 'UPDATE')))
+  loop
+    execute format('revoke update on %s from tolatino_app', r.t);
+    execute format('grant update (%I) on %s to tolatino_app', r.col, r.t);
+    n := n + 1;
+  end loop;
+  -- Las tablas del esquema (qué migraciones y semillas corrieron; la de PostGIS): la app solo las lee.
+  for r in select c.oid::regclass::text as t from pg_class c join pg_namespace s on s.oid = c.relnamespace
+            where s.nspname = 'public' and c.relname in ('schema_migrations', 'schema_seeds', 'spatial_ref_sys')
+              and (has_table_privilege('tolatino_app', c.oid, 'INSERT') or has_table_privilege('tolatino_app', c.oid, 'UPDATE') or has_table_privilege('tolatino_app', c.oid, 'DELETE'))
+  loop
+    execute format('revoke insert, update, delete on %s from tolatino_app', r.t);
+    n := n + 1;
+  end loop;
+  -- Una función security definer corre como su dueño: nunca la ejecuta PUBLIC (cada migración la revoca y la da a quien la llama; esto es la red).
+  for r in select p.oid::regprocedure::text as f from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+            where s.nspname = 'public' and p.prosecdef and has_function_privilege('public', p.oid, 'EXECUTE')
+              and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
+  loop
+    execute format('revoke execute on function %s from public', r.f);
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+revoke execute on function tolatino_privilegios() from public;
 
 select tolatino_privilegios();
 commit;

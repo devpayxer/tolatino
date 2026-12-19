@@ -6,7 +6,7 @@
    Uso: node scripts/datos/mapa.mjs           escribe la semilla
         node scripts/datos/mapa.mjs --revisar  solo revisa (sale con 1 si hay problemas)
    El guardián mapaDeDatos importa filas(), semilla() y problemas() de aquí: lo que revisa es exactamente lo que se aplica. */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -51,6 +51,30 @@ const ramaSql = (col, b) => `(${b.si ? `${b.si} and ` : ""}"${col}" = any (array
 export const porSql = (r) => (r.por ? r.por.map((b) => ramaSql(r.col, b)).join(" or ") : null);
 const literal = (v) => /^(null|true|false)$/.test(v) || new RegExp(`^${TEXTO}(::jsonb)?$`).test(v);
 
+/* 19 dic · Las columnas de cada tabla según las migraciones (packages/db/migrations, en orden): las de «create table», «alter table … add column»,
+   «rename column … to» y «drop column». Para que el padre de una regla «por» nombre columnas que existen (el guardián mapaDeDatos lee las suyas
+   con su propio lector; este va aquí para que el error salga al generar). Sin comentarios ni textos entre comillas. → Map tabla → Set columnas. */
+const SIN_COL = /^(primary|unique|check|foreign|constraint|exclude|like)$/;
+export function columnas(raiz = RAIZ) {
+  const dir = join(raiz, "packages/db/migrations"), cols = new Map(), de = (t) => cols.get(t) ?? cols.set(t, new Set()).get(t);
+  const partes = (x) => { const r = []; let d = 0, a = ""; for (const ch of x) { if (ch === "(") d++; if (ch === ")") d--; if (ch === "," && d === 0) { r.push(a.trim()); a = ""; } else a += ch; } if (a.trim()) r.push(a.trim()); return r; };
+  for (const f of readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) {
+    const t = readFileSync(join(dir, f), "utf8").replace(/--[^\n]*/g, "").replace(/'(?:[^']|'')*'/g, "''").toLowerCase();
+    for (const m of t.matchAll(/create (?:unlogged )?table (?:if not exists )?(?:public\.)?"?([a-z_][a-z0-9_]*)"?\s*\(/g)) {
+      let d = 0, k = m.index + m[0].length - 1; for (; k < t.length; k++) { if (t[k] === "(") d++; else if (t[k] === ")" && !--d) break; }
+      for (const x of partes(t.slice(m.index + m[0].length, k))) { const c = /^"?([a-z_][a-z0-9_]*)"?\s+[a-z]/.exec(x); if (c && !SIN_COL.test(c[1])) de(m[1]).add(c[1]); }
+    }
+    for (const m of t.matchAll(/alter table (?:if exists )?(?:only )?(?:public\.)?"?([a-z_][a-z0-9_]*)"?\s+([^;]*)/g))
+      for (const acc of partes(m[2].replace(/\s+/g, " "))) {
+        let k;
+        if ((k = /^add (?:column )?(?:if not exists )?"?([a-z_][a-z0-9_]*)"? [a-z]/.exec(acc)) && !SIN_COL.test(k[1])) de(m[1]).add(k[1]);
+        else if ((k = /^rename (?:column )?"?([a-z_][a-z0-9_]*)"? to "?([a-z_][a-z0-9_]*)"?/.exec(acc)) && !/^(constraint|to)$/.test(k[1])) { de(m[1]).delete(k[1]); de(m[1]).add(k[2]); }
+        else if ((k = /^drop (?:column )?(?:if exists )?"?([a-z_][a-z0-9_]*)"?/.exec(acc)) && !/^(constraint|default|not|expression|identity)$/.test(k[1])) de(m[1]).delete(k[1]);
+      }
+  }
+  return cols;
+}
+
 export const leer = (raiz = RAIZ) => JSON.parse(readFileSync(join(raiz, MAPA), "utf8"));
 
 /* Las filas de data_map, en el orden del archivo (la purga va en ese orden). */
@@ -85,7 +109,7 @@ export function filas(m = leer()) {
 }
 
 /* Lo que está mal en el mapa (sin mirar la base): nombres, acciones, valores, porqués, una columna dos veces. */
-export function problemas(m = leer()) {
+export function problemas(m = leer(), cols = columnas()) {
   const P = [], vistos = new Set();
   if (!m.porques?.equipo) P.push("falta el porqué «equipo»");
   for (const [k, v] of Object.entries(m.porques ?? {})) if (!v?.es || !v?.en) P.push(`el porqué «${k}» necesita es y en`);
@@ -125,6 +149,7 @@ export function problemas(m = leer()) {
           if (b.si !== undefined && !DONDE.test(b.si)) P.push(`${k}: si «${b.si}» (solo «columna in ('a', 'b')», o dos unidas por « and »)`);
           const pr = (m.tablas?.[b.tabla]?.reglas ?? []).find((x) => x.col === b.persona);
           if (!pr || pr.por || pr.telefono || pr.accion === "borrar") P.push(`${k}: el padre ${b.tabla}.${b.persona} tiene que estar en el mapa como columna de la persona (y su fila no se borra)`);
+          for (const c of [b.id, b.persona]) if (!cols.get(b.tabla)?.has(c)) P.push(`${k}: el padre ${b.tabla}.${c} no existe en las migraciones`);
         }
       }
       if (r.exporta && !/^[a-z0-9_]{2,40}$/.test(r.exporta)) P.push(`${k}: exporta «${r.exporta}» (minúsculas y _)`);
