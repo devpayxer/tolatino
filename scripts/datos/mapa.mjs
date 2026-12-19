@@ -27,6 +27,16 @@ const VALORES = [
   /^case when status = '[a-z_]+' then '[a-z_]+' else status end$/,
   /^case when private then 'privado\/borrada' else 'borrada' end$/,
 ];
+/* 19 dic · «quita:ruta,ruta»: al borrar la cuenta se quitan esas claves de una columna jsonb (texto libre de la persona o dónde vive, dentro de
+   operations.details y service_requests.form), y el resto del objeto (montos, pasos, servicio) se queda. Solo rutas de nombres simples, hasta 3 niveles
+   y 25 rutas, sin repetir; nunca una raíz que la app lee sin «?.» (se quita la clave hija, no el objeto). Se traduce a «col #- '{a,b}'» y su pendiente a
+   «(col #> '{a,b}') is not null»: un valor fijo que no viene de una persona. */
+const SEG = "[A-Za-z][A-Za-z0-9_]{0,30}";
+export const QUITA = new RegExp(`^quita:${SEG}(\\.${SEG}){0,2}(,${SEG}(\\.${SEG}){0,2}){0,24}$`);
+export const RAICES_QUE_SE_LEEN = ["casa", "to", "pickup", "donde", "emer", "svc", "opts", "adds", "sel", "terms"];
+export const rutasQuita = (v) => (typeof v === "string" && v.startsWith("quita:") ? v.slice(6).split(",") : []);
+const quitaSql = (c, v) => `"${c}" = "${c}"${rutasQuita(v).map((r) => ` #- '{${r.split(".").join(",")}}'`).join("")}`;
+const quitaPend = (c, v) => rutasQuita(v).map((r) => `("${c}" #> '{${r.split(".").join(",")}}') is not null`).join(" or ");
 const DONDE = /^[a-z_]+ in \('[a-z_]+'(, '[a-z_]+')*\)$/;
 const literal = (v) => /^(null|true|false)$/.test(v) || new RegExp(`^${TEXTO}(::jsonb)?$`).test(v);
 
@@ -41,6 +51,7 @@ export function filas(m = leer()) {
       orden += 10;
       const set = r.set ?? null;
       const pend = set ? Object.entries(set).map(([c, v]) => {
+        if (QUITA.test(v)) return quitaPend(c, v);
         if (literal(v)) return v === "null" ? `"${c}" is not null` : `"${c}" is distinct from ${v}`;
         const co = /^coalesce\(([a-z_]+), /.exec(v); if (co && co[1] === c) return `"${c}" is null`;
         const le = /^least\(([a-z_]+), now\(\)\)$/.exec(v); if (le && le[1] === c) return `"${c}" > now()`;
@@ -48,7 +59,7 @@ export function filas(m = leer()) {
       }).filter(Boolean) : [];
       out.push({
         tabla, columna: r.col, rol: r.telefono ? "telefono" : "persona", accion: r.accion,
-        set_sql: set ? Object.entries(set).map(([c, v]) => `"${c}" = ${v}`).join(", ") : null,
+        set_sql: set ? Object.entries(set).map(([c, v]) => (QUITA.test(v) ? quitaSql(c, v) : `"${c}" = ${v}`)).join(", ") : null,
         pendiente_sql: pend.length ? pend.join(" or ") : null,
         porque: r.porque ? m.porques[r.porque] ?? null : null, porqueK: r.porque ?? null, exporta: r.exporta ?? null, fusion: r.fusion ?? "no",
         fn: t.fn ?? null, derivados: !!r.derivados, orden, set, donde_sql: r.donde ?? null,
@@ -84,7 +95,10 @@ export function problemas(m = leer()) {
       if (r.set && (r.accion === "borrar" || r.accion === "guardar")) P.push(`${k}: ${r.accion} no lleva set`);
       for (const [c, v] of Object.entries(r.set ?? {})) {
         if (!ID.test(c)) P.push(`${k}: set con columna inválida «${c}»`);
-        if (typeof v !== "string" || !VALORES.some((re) => re.test(v))) P.push(`${k}: set ${c} = «${v}» no es un valor permitido`);
+        if (typeof v !== "string" || !(VALORES.some((re) => re.test(v)) || QUITA.test(v))) P.push(`${k}: set ${c} = «${v}» no es un valor permitido`);
+        const R = rutasQuita(v);
+        if (new Set(R).size !== R.length) P.push(`${k}: set ${c} repite una ruta de «quita:»`);
+        for (const r of R) if (!r.includes(".") && RAICES_QUE_SE_LEEN.includes(r)) P.push(`${k}: set ${c} quita «${r}» entero (la app lo lee sin «?.»: quita su clave hija)`);
         const co = /^(?:coalesce|least)\(([a-z_]+),/.exec(v ?? ""); if (co && co[1] !== c) P.push(`${k}: ${c} = ${v} (coalesce/least solo de la misma columna)`);
       }
       if (r.donde && !DONDE.test(r.donde)) P.push(`${k}: donde «${r.donde}» (solo «columna in ('a', 'b')»)`);
@@ -99,6 +113,14 @@ export function problemas(m = leer()) {
     if (m.tablas?.[t]) P.push(`${t}: está en tablas y en sinPersona`);
   }
   for (const f of filas(m)) if (f.set && (f.accion === "vaciar" || f.accion === "seudonimizar") && !f.pendiente_sql) P.push(`${f.tabla}.${f.columna}: lo que escribe no se puede comprobar (usa al menos un valor fijo o coalesce/least de la misma columna)`);
+  // 19 dic · Las claves con nombre de dato personal que se QUEDAN en un jsonb (tabla.columna.ruta → por qué, es y en).
+  for (const [k, v] of Object.entries(m.jsonQueda ?? {})) {
+    const [t, c, ...ruta] = k.split(".");
+    if (!m.tablas?.[t] || !ID.test(c ?? "") || !ruta.length || !ruta.every((x) => new RegExp(`^${SEG}$`).test(x))) P.push(`jsonQueda «${k}»: tabla.columna.ruta`);
+    if (!v?.es || !v?.en) P.push(`jsonQueda «${k}»: necesita es y en (por qué se queda)`);
+    const R = (m.tablas?.[t]?.reglas ?? []).flatMap((r) => rutasQuita(r.set?.[c]));
+    if (R.includes(ruta.join("."))) P.push(`jsonQueda «${k}»: también está en «quita:»`);
+  }
   const ex = filas(m).filter((f) => f.exporta).map((f) => f.exporta);
   for (const e of new Set(ex)) if (ex.filter((x) => x === e).length > 1) P.push(`exporta «${e}» está en dos tablas`);
   return P;
