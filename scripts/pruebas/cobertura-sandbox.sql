@@ -125,6 +125,13 @@ with cc as (select ci.id as c, ci.timezone as tz, (now() at time zone ci.timezon
               join neg b on b.id = t.business_id where b.ciudad = cc.c and r.mode = 'pre' and r.rubro = 'auto' and r.form ? 'a4' and s.id = any(b.subcategory_ids)), 0
          from cc cross join subcategories s where s.category_id = 'NEG-AUTO' and s.status = 'on'
        union all select cc.c, '6 Auto', 'vehículos de ejemplo (vecinos de prueba)', (select count(*) from user_vehicles v join users u on u.id = v.user_id where u.is_test and u.phone like '+1570555%' and v.removed_at is null), 1 from cc
+       -- ── Auto · Mandato B (19 dic): «Datos de tu especialidad», etiquetas de filtro nuevas, placa y VIN, y respuestas a las preguntas del servicio ──
+       union all select cc.c, '6 Auto', 'negocios con «Datos de tu especialidad» (esp)', (select count(*) from neg b where b.ciudad = cc.c and b.category_id = 'NEG-AUTO' and b.category_attrs ? 'esp'), 1 from cc
+       union all select cc.c, '6 Auto', 'negocios con la etiqueta de filtro «' || f.tag || '»', (select count(*) from neg b where b.ciudad = cc.c and b.category_id = 'NEG-AUTO' and f.tag = any(b.filter_values)), 1
+         from cc cross join (values ('cortesia'), ('tienda'), ('financia'), ('espera'), ('veh-moto'), ('veh-diesel'), ('veh-rv'), ('veh-pesado')) f(tag)
+       union all select cc.c, '6 Auto', 'vehículos de ejemplo con placa', (select count(*) from user_vehicles v join users u on u.id = v.user_id where u.is_test and u.phone like '+1570555%' and v.removed_at is null and v.plate is not null), 1 from cc
+       union all select cc.c, '6 Auto', 'vehículos de ejemplo con VIN válido', (select count(*) from user_vehicles v join users u on u.id = v.user_id where u.is_test and u.phone like '+1570555%' and v.removed_at is null and v.vin is not null and vin_valido(v.vin)), 1 from cc
+       union all select cc.c, '6 Auto', 'citas de ejemplo con respuestas a las preguntas del servicio', (select count(*) from operations o join neg b on b.id = o.business_id where b.ciudad = cc.c and o.kind = 'appointment' and o.details ? 'a4' and o.customer_answers is not null), 1 from cc
      )
 select ciudad, pantalla, pieza, hay, meta, case when hay >= meta then 'ok' else 'FALTA' end as estado
   from filas order by ciudad, pantalla, (hay >= meta), pieza;

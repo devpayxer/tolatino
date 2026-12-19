@@ -406,6 +406,141 @@ begin
       insert into media (owner_kind, owner_id, url, w, h, status, sort, uploaded_by) values ('request', rid::text, ph.url, ph.w, ph.h, 'visible', (ph.rn - 1)::smallint, usr.id);
     end loop;
   end loop;
+  -- ── 19 dic · B4 · Datos de ejemplo para la página pública de Auto (Mandato B). Solo negocios is_demo de NEG-AUTO, vecinos de prueba (+15705557xxx) y citas a4.
+  --    Todo determinista (hashtext del id, nunca al azar) y repetible: la segunda corrida deja todo igual. ──
+  declare
+    guarda constant text[] := array['marcas','tipos_veh','espera_sala','transporte_cortesia','vende_piezas','instala','pago_plazos']; -- ESP_GUARDA (lib/catalogo-sub-comun.ts)
+    todas_marcas constant text[] := array['acura','alfa','audi','bmw','buick','cadillac','chevy','chrysler','dodge','fiat','ford','freightliner','genesis','gmc','hino','honda','hyundai',
+      'infiniti','international','isuzu','jaguar','jeep','kenworth','kia','landrover','lexus','lincoln','mack','mazda','mercedes','mini','mitsubishi','nissan','peterbilt','porsche','ram',
+      'subaru','tesla','toyota','vw','volvo'];
+    todos_tipos constant text[] := array['carro','suv','van','moto','diesel','rodante','pesado'];
+    pedidas text[]; e jsonb; quitar text[]; poner jsonb; fv text[]; subs text[]; tv text[]; mk text[]; vcod text[]; k text; tag text; hz bigint; pct int; sel text[];
+    ytab constant text := 'ABCDEFGHJKLMNPRSTVWXY123456789'; alfa constant text := 'ABCDEFGHJKLMNPRSTUVWXYZ0123456789'; letras constant text := 'ABCDEFGHJKLMNPRSTUVWXYZ';
+    pesos constant int[] := array[8,7,6,5,4,3,2,10,0,9,8,7,6,5,4,3,2]; vals constant text := '12345678123457923456789';
+    ve record; vinx text; pl text; wmi text; sm int; ch text; nn int; rr int; hv bigint; op record; ans jsonb; pregs jsonb; nq int; j int; txt text; qq jsonb;
+  begin
+    -- 5) «Datos de tu especialidad» (category_attrs.esp): solo las claves que piden los perfiles de sus especialidades vivas, y lo que deriva de ellas con la misma regla de
+    --    especialidadGuardar (mk y veh) y de recalcularFiltros (etiquetas de filtro, solo las de claves explícitas).
+    for b in select z.id, z.subcategory_ids as sids from businesses z where z.is_demo and z.category_id = 'NEG-AUTO' and z.status = 'active' order by z.id loop
+      subs := coalesce((select array_agg(u2.sid) from unnest(b.sids) u2(sid) join subcategorias_vivas sv on sv.id = u2.sid), '{}');
+      pedidas := coalesce((select array_agg(distinct k2) from subcategory_profiles sp cross join lateral unnest(sp.biz_fields) k2 where sp.subcategory_id = any(subs) and k2 = any(guarda)), '{}');
+      continue when cardinality(pedidas) = 0;
+      e := '{}'::jsonb; quitar := '{}'; poner := '{}'::jsonb;
+      -- Interruptores (con variedad: unos sí, otros no).
+      for k, pct in select * from (values ('espera_sala', 55), ('transporte_cortesia', 35), ('vende_piezas', 45), ('instala', 55), ('pago_plazos', 30)) v(a, b2) loop
+        continue when not k = any(pedidas);
+        hz := abs(hashtext(b.id || ':esp:' || k)::bigint);
+        e := e || jsonb_build_object(k, (hz % 100) < pct);
+      end loop;
+      if e ? 'instala' and e ? 'vende_piezas' and not (e->>'vende_piezas')::boolean then e := e || '{"instala": false}'; end if;
+      -- Tipos de vehículo: los de su especialidad (motos, diésel y pesado, casas rodantes, flotas, traslado) o carro y SUV.
+      if 'tipos_veh' = any(pedidas) then
+        hz := abs(hashtext(b.id || ':esp:tipos_veh')::bigint);
+        sel := case when 'NEG-AUTO-32' = any(subs) then array['rodante'] || case when hz % 2 = 0 then array['van'] else '{}'::text[] end
+                    when 'NEG-AUTO-29' = any(subs) then array['diesel','pesado'] || case when hz % 2 = 0 then array['suv'] else '{}'::text[] end
+                    when 'NEG-AUTO-31' = any(subs) then array['carro','suv','moto']
+                    when 'NEG-AUTO-30' = any(subs) then array['carro','suv','van'] || case when hz % 2 = 0 then array['pesado'] else '{}'::text[] end
+                    when 'NEG-AUTO-39' = any(subs) then array['carro','suv','van'] || case when hz % 3 = 0 then array['moto'] else '{}'::text[] end
+                    else array['carro','suv'] || case when hz % 3 > 0 then array['van'] else '{}'::text[] end end;
+        tv := array(select w from unnest(todos_tipos) w where w = any(sel));
+        e := e || jsonb_build_object('tipos_veh', to_jsonb(tv));
+        vcod := array(select cc2 from (select case w when 'carro' then 'c' when 'suv' then 's' when 'van' then 's' when 'moto' then 'm' when 'diesel' then 'd' when 'pesado' then 'd' end as cc2, min(pos) as ord
+                                          from unnest(tv) with ordinality tt(w, pos) group by 1) q where cc2 is not null order by ord);
+        if cardinality(vcod) > 0 then poner := poner || jsonb_build_object('veh', to_jsonb(vcod)); else quitar := array_append(quitar, 'veh'); end if;
+      end if;
+      -- Marcas: todas (lista vacía, se quita mk), o un grupo creíble.
+      if 'marcas' = any(pedidas) then
+        hz := abs(hashtext(b.id || ':esp:marcas')::bigint);
+        if 'NEG-AUTO-29' = any(subs) then sel := array['freightliner','hino','international','isuzu','kenworth','mack','peterbilt','ford','ram','chevy'];
+        else
+          sel := case hz % 5 when 1 then array['acura','honda','infiniti','lexus','mazda','mitsubishi','nissan','subaru','toyota']
+                             when 2 then array['buick','cadillac','chevy','chrysler','dodge','ford','gmc','jeep','lincoln','ram']
+                             when 3 then array['genesis','honda','hyundai','kia','nissan','toyota']
+                             when 4 then array['audi','bmw','jaguar','landrover','mercedes','mini','porsche','volvo','vw']
+                             else '{}'::text[] end;
+        end if;
+        mk := array(select w from unnest(todas_marcas) w where w = any(sel));
+        e := e || jsonb_build_object('marcas', to_jsonb(mk));
+        if cardinality(mk) > 0 then poner := poner || jsonb_build_object('mk', to_jsonb(mk)); else quitar := array_append(quitar, 'mk'); end if;
+      end if;
+      -- Etiquetas de filtro (recalcularFiltros): true la pone, false la quita; tipos_veh decide las cuatro de vehículo.
+      select b2.filter_values into fv from businesses b2 where b2.id = b.id;
+      fv := coalesce(fv, '{}');
+      for k, tag in select * from (values ('transporte_cortesia','cortesia'), ('vende_piezas','tienda'), ('pago_plazos','financia'), ('espera_sala','espera')) v(a, b2) loop
+        if e ? k then
+          if (e->>k)::boolean then if not tag = any(fv) then fv := fv || tag; end if; else fv := array_remove(fv, tag); end if;
+        end if;
+      end loop;
+      if e ? 'tipos_veh' then
+        for k, tag in select * from (values ('moto','veh-moto'), ('diesel','veh-diesel'), ('rodante','veh-rv'), ('pesado','veh-pesado')) v(a, b2) loop
+          if k = any(tv) then if not tag = any(fv) then fv := fv || tag; end if; else fv := array_remove(fv, tag); end if;
+        end loop;
+      end if;
+      update businesses z set category_attrs = (jsonb_set(coalesce(z.category_attrs, '{}'::jsonb), '{esp}', coalesce(z.category_attrs->'esp', '{}'::jsonb) || e, true) - quitar) || poner,
+                              filter_values = fv, updated_at = now()
+       where z.id = b.id and (z.category_attrs is null or z.filter_values is distinct from fv
+              or (jsonb_set(coalesce(z.category_attrs, '{}'::jsonb), '{esp}', coalesce(z.category_attrs->'esp', '{}'::jsonb) || e, true) - quitar) || poner is distinct from z.category_attrs);
+    end loop;
+
+    -- 6) Vehículos de ejemplo de los vecinos de prueba: placa de Pensilvania (tres letras y cuatro dígitos) y, en uno de cada tres, un VIN válido (el dígito verificador se calcula aquí con la regla de vin_valido).
+    for ve in select v.id, v.year, v.make, v.plate as p0, v.vin as v0, abs(hashtext(v.id::text)::bigint) as h from user_vehicles v join users uu on uu.id = v.user_id
+               where uu.is_test and uu.phone like '+15705557%' and v.removed_at is null and (v.plate is null or (v.vin is null and abs(hashtext(v.id::text)::bigint) % 3 = 0)) loop
+      pl := ve.p0;
+      if pl is null then
+        hv := abs(hashtext(ve.id::text || ':placa')::bigint);
+        pl := substr(letras, (hv % 23)::int + 1, 1) || substr(letras, ((hv / 23) % 23)::int + 1, 1) || substr(letras, ((hv / 529) % 23)::int + 1, 1) || lpad(((hv / 12167) % 10000)::text, 4, '0');
+      end if;
+      vinx := ve.v0;
+      if vinx is null and ve.h % 3 = 0 then
+        wmi := case ve.make when 'Toyota' then '4T1' when 'Honda' then '1HG' when 'Nissan' then '1N4' when 'Hyundai' then '5NP' when 'Chevrolet' then '1G1' when 'Ford' then '1FA'
+                            when 'Dodge' then '2C3' when 'Jeep' then '1C4' else '1FT' end;
+        hv := abs(hashtext(ve.id::text || ':vin')::bigint);
+        vinx := wmi || substr(alfa, (hv % 33)::int + 1, 1) || substr(alfa, ((hv / 33) % 33)::int + 1, 1) || substr(alfa, ((hv / 1089) % 33)::int + 1, 1) || substr(alfa, ((hv / 35937) % 33)::int + 1, 1)
+               || substr(alfa, ((hv / 1185921) % 33)::int + 1, 1) || '0' || substr(ytab, (((ve.year - 2010) % 30 + 30) % 30) + 1, 1) || substr('ABCDEFGHJKLMNPRSTUVWXYZ', ((hv / 39135393) % 23)::int + 1, 1)
+               || lpad(((hv / 902) % 1000000)::text, 6, '0');
+        sm := 0;
+        for j in 1..17 loop
+          ch := substr(vinx, j, 1);
+          nn := case when ch ~ '[0-9]' then ch::int else substr(vals, strpos(letras, ch), 1)::int end;
+          sm := sm + nn * pesos[j];
+        end loop;
+        rr := sm % 11;
+        vinx := substr(vinx, 1, 8) || case when rr = 10 then 'X' else rr::text end || substr(vinx, 10);
+      end if;
+      update user_vehicles set plate = pl, vin = vinx, updated_at = now() where id = ve.id;
+    end loop;
+
+    -- 7) Citas de ejemplo con las preguntas de la plantilla de su servicio (una o dos respuestas, la pregunta copiada ES/EN) y, en la mitad de las de carrocería, «va por seguro».
+    for op in select po.id, po.details->>'a4' as num, pt.questions as qs from operations po join items pi on pi.id = (po.details->>'svcId')::bigint join service_templates pt on pt.id = pi.template_id
+               where po.kind = 'appointment' and po.is_test and po.details ? 'a4' and po.customer_answers is null and jsonb_typeof(pt.questions) = 'array' and jsonb_array_length(pt.questions) > 0 order by po.id loop
+      hz := abs(hashtext(op.num)::bigint);
+      nq := least(jsonb_array_length(op.qs), 1 + (hz % 2)::int, 3);
+      ans := '[]'::jsonb;
+      for j in 0..nq - 1 loop
+        qq := op.qs -> j; txt := lower(qq->>'es');
+        ans := ans || jsonb_build_array(jsonb_build_object('q', jsonb_build_object('es', qq->>'es', 'en', coalesce(qq->>'en', qq->>'es')),
+          'a', case when txt like '%ruido%' then 'Sí, un chillido al frenar, sobre todo por la mañana.'
+                    when txt like '%medida%' then 'La que dice el costado de la llanta: 215/55R16.'
+                    when txt like '%sistemas%' then 'Alerta de carril y cámara de reversa.'
+                    when txt like '%las trae%' then 'No, las compro con ustedes.'
+                    when txt like '%cuántas%' or txt like '%cuantas%' then 'Cuatro.'
+                    when txt like '%dónde está%' or txt like '%donde esta%' then 'En el estacionamiento de mi trabajo, en el centro.'
+                    when txt like '%aceite%' then 'Sintético, el que recomienda el fabricante.'
+                    when txt like '%delantera o trasera%' then 'La trasera.'
+                    when txt like '%óxido%' or txt like '%oxido%' then 'Un poco de óxido en la parte baja de la puerta.'
+                    when txt like '%rayones%' then 'Como tres, en la puerta trasera.'
+                    when txt like '%pelada%' then 'Está pelada en una esquina.'
+                    when txt like '%quemacocos%' then 'No tiene.'
+                    when txt like '%pieza%' then 'La puerta delantera del lado del conductor.'
+                    when txt like '%preocupe%' then 'Me preocupa un ruido al arrancar en frío.'
+                    else 'Prefiero explicarlo en persona al llegar.' end));
+      end loop;
+      update operations set customer_answers = ans where id = op.id and customer_answers is null;
+    end loop;
+    update operations o set details = o.details || '{"seguro": true}'::jsonb
+     where o.kind = 'appointment' and o.is_test and o.details ? 'a4' and split_part(o.details->>'a4', '-', 2) = 'cotiza' and coalesce(o.details->>'seguro', '') <> 'true'
+       and abs(hashtext(o.details->>'a4')::bigint) % 2 = 0;
+  end;
 end $auto$;
 
 commit;
