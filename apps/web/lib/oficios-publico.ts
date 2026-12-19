@@ -4,7 +4,7 @@ import { SERVICIO_VIVO } from "./visible-publico";
 import { enPausa } from "./modulo-pausa";
 import { ESP_GUARDA, MARCAS } from "./catalogo-sub-comun";
 import { limpiarVin, vinValido } from "./autos-comun";
-import type { Cta } from "./catalogo-sub";
+import type { Ask, Cta, Pide } from "./catalogo-sub";
 import type { Attrs, Bi } from "./oficios";
 
 /* La ficha de un taller (Auto) o un servicio del hogar (Hogar) para el cliente (Fase 4 · 4b). Diseño: neg-auto-book.js
@@ -13,7 +13,12 @@ import type { Attrs, Bi } from "./oficios";
 export type Rubro = "auto" | "hogar";
 export type OficioPub = { id: string; sec: string | null; name: Bi; desc: Bi; k: string; cents: number; dur: number | null; a: Attrs; opts: { t: Bi; o: { n: Bi; p: number; m: number }[] }[]; foto: string | null;
   /* Mandato B · de qué subcategoría y servicio sugerido sale (null en los propios y en Hogar) y el botón del perfil de SU subcategoría (undefined sin subcategoría o sin perfil: la pantalla sigue con la lógica de hoy). */
-  sub: string | null; tpl: string | null; cta?: Cta };
+  sub: string | null; tpl: string | null; cta?: Cta;
+  /* Lo que pide el perfil de SU subcategoría, ya resuelto con los mismos valores de fábrica que aplica el servidor al reservar (lib/visitas.ts y
+     lib/solicitudes.ts): vehículo «req», placa y VIN «no», fotos «opt», síntomas sí, seguro no. undefined = sin perfil (la hoja sigue como hoy). */
+  ask?: AskPub };
+export type AskPub = { veh: Pide; vin: Pide; fotos: Pide; ubic: Pide | null; sintomas: boolean; seguro: boolean };
+const askPub = (a: Ask | null): AskPub => ({ veh: a?.veh ?? "req", vin: a?.vin ?? "no", fotos: a?.fotos ?? "opt", ubic: a?.ubic ?? null, sintomas: a?.sintomas !== false, seguro: a?.seguro === true });
 export type Vehiculo = { id: string; year: number; make: string; model: string; mileage: number | null; size: string; tire: string | null; def: boolean;
   /* B3 · placa y VIN, opcionales (los pide el perfil de algunos servicios; con ellos el taller da con la pieza exacta). */
   placa: string | null; vin: string | null };
@@ -45,9 +50,9 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
   if (!mods.includes("svc") || off.svc) return null;
   const [S, I, T, P, U, E] = await Promise.all([
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
-    db().query<Omit<OficioPub, "cta"> & { cta: Cta | null }>(
+    db().query<Omit<OficioPub, "cta" | "ask"> & { cta: Cta | null; perfil: boolean; ask: Ask | null }>(
       `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
-              i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, i.subcategory_id as sub, i.template_id::text as tpl, sp.cta
+              i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, i.subcategory_id as sub, i.template_id::text as tpl, sp.cta, sp.subcategory_id is not null as perfil, sp.ask
          from items i left join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id where i.business_id = $1 and ${SERVICIO_VIVO("i")} order by i.sort, i.id`, [negocio]),
     db().query<OficiosPublico["tool"]>(`select labor_rate_cents as rate, warranty_months as "warrM", warranty_miles as "warrMi", same_day_cutoff_h as cut, h24, emergency_eta_min as eta, null::int as zone from trade_settings where business_id = $1`, [negocio]),
     db().query<PolPub>(`select auto_approve as auto, response_min as resp, deposit_cents as dep, cancel_free_h as cxh, expires_h as exp, deposit_kinds as kinds, deposit_big_over_cents as "bigOver", deposit_big_cents as big, deposit_min_price_cents as min from booking_policies where business_id = $1`, [negocio]),
@@ -68,7 +73,7 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
   // Con quién trabaja (Hogar): si el negocio marca solo dueños o landlords, el inquilino no puede pedir.
   const tenure = rubro === "hogar" && (fv.includes("dueno") || fv.includes("land") || fv.includes("inq")) ? ["inq", "dueno", "land"].filter((x) => fv.includes(x)) : null;
   return {
-    rubro, negocio: { id: b.id, nombre: b.name, direccion: b.address, telefono: b.phone, foto: b.foto }, secciones: S.rows, servicios: I.rows.map(({ cta, ...s }) => ({ ...s, opts: Array.isArray(s.opts) ? s.opts : [], ...(cta ? { cta } : {}) })),
+    rubro, negocio: { id: b.id, nombre: b.name, direccion: b.address, telefono: b.phone, foto: b.foto }, secciones: S.rows, servicios: I.rows.map(({ cta, perfil, ask, ...s }) => ({ ...s, opts: Array.isArray(s.opts) ? s.opts : [], ...(cta ? { cta } : {}), ...(perfil ? { ask: askPub(ask) } : {}) })),
     pol: P.rows[0] ?? { auto: false, resp: 30, dep: 0, cxh: 2, exp: 2, kinds: [], bigOver: null, big: null, min: null }, can: offC === null, off: offC, cotOff: enPausa(off, "cot"),
     tool: { ...(T.rows[0] ?? { rate: 9500, warrM: null, warrMi: null, cut: null, h24: false, eta: 60 }), zone: b.zone },
     compat: { veh: Array.isArray(at.veh) ? (at.veh as string[]) : null, mk: Array.isArray(at.mk) ? (at.mk as string[]) : null, tenure },

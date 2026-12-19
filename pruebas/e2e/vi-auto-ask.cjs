@@ -5,7 +5,8 @@
 //   2. Una respuesta con un teléfono se rechaza.
 //   3. Un VIN inválido se rechaza; placa y VIN válidos se guardan con el vehículo.
 //   4. Las respuestas se guardan con la pregunta copiada de la plantilla (no la que mande el cliente) y «va por seguro» queda en la cita.
-//   5. El negocio ve las respuestas, la placa y el VIN en el detalle de su cita; otro negocio no.
+//   5. El negocio ve las respuestas en el detalle de su cita; otro negocio no. El perfil de NEG-AUTO-16 no pide placa ni VIN (ask.vin «no»):
+//      no se copian a la cita y el negocio no los ve (la copia solo se guarda con ask.vin «req» u «opt»).
 //   6. Un servicio sin subcategoría reserva igual que hoy (sin fotos, sin respuestas).
 // Precondiciones propias (corre dos veces seguidas): su cliente (teléfono 555 libre) y sus vehículos; el servicio «Diagnóstico con escáner» del taller de
 // la semilla se cuelga de la subcategoría NEG-AUTO-16 solo durante la prueba y el depósito del taller se sube solo en el paso 1: los dos vuelven a como
@@ -79,12 +80,12 @@ const accion = async (p, id, args) => {
     const r4 = await accion(p, PEDIR, [T, base({ fotos: [foto], resp: [marca, 'de más'], seguro: true, preguntas: [{ es: 'FALSA', en: 'FAKE' }] })]);
     ok(r4 && r4.ok === true && /^C-/.test(r4.numero), `con foto y respuesta se reserva (${r4 && (r4.numero || r4.msg && r4.msg.es)})`);
     const C = r4 && r4.numero;
-    const g = JSON.parse(sql(`select json_build_object('a', customer_answers, 'seg', details->'seguro', 'veh', details#>>'{veh,id}', 'placa', details#>>'{veh,placa}') from operations where number = '${C}'`) || '{}');
+    const g = JSON.parse(sql(`select json_build_object('a', customer_answers, 'seg', details->'seguro', 'veh', details#>>'{veh,id}', 'placa', details#>>'{veh,placa}', 'copia', coalesce(customer_plate, customer_vin)) from operations where number = '${C}'`) || '{}');
     const Pq = JSON.parse(sql(`select questions::text from service_templates where id = ${tpl}`));
     ok(Array.isArray(g.a) && g.a.length === Math.min(2, Pq.length) && g.a[0].a === marca && g.a.every((x, k) => x.q.es === Pq[k].es && x.q.es !== 'FALSA'),
       `las respuestas se guardan por posición con la pregunta copiada de la plantilla («${preguntaEs}»), no la que manda el cliente`);
     ok(g.seg === true, '«va por seguro» queda en la cita');
-    ok(g.veh && !g.placa && !sql(`select details::text from operations where number = '${C}'`).includes('ABC1234'), 'la placa no se copia a la cita (solo el id del vehículo)');
+    ok(g.veh && !g.placa && !g.copia && !sql(`select details::text from operations where number = '${C}'`).includes('ABC1234'), 'con un perfil que no pide placa ni VIN no se copian a la cita (solo el id del vehículo)');
 
     // 5. El negocio la ve; otro negocio no.
     const ctx2 = await br.newContext(); const d = await ctx2.newPage();
@@ -92,7 +93,7 @@ const accion = async (p, id, args) => {
     await d.goto(B + `/panel/${T}/hoy?det=cita:${C}`, { waitUntil: 'domcontentloaded', timeout: 180000 });
     await d.getByText(marca).first().waitFor({ timeout: 90000 }).catch(() => undefined);
     const h1 = await d.content();
-    ok(h1.includes(marca) && h1.includes('ABC1234') && h1.includes('1HGCM82633A004352'), 'el negocio ve la respuesta, la placa y el VIN en el detalle de su cita');
+    ok(h1.includes(marca) && !h1.includes('ABC1234') && !h1.includes('1HGCM82633A004352'), 'el negocio ve la respuesta y no ve placa ni VIN que el perfil no pide');
     await ctx2.close();
     if (otro) {
       const ctx3 = await br.newContext(); const o = await ctx3.newPage();

@@ -45,7 +45,8 @@ export async function plantillasDe(subIds: readonly string[], soloEncendidas = t
 
 /* ── Validación (a mano, como limpiarOficio): lo que entra del Super Admin. ── */
 type Res<T> = { ok: true; v: T } | { ok: false; es: string; en: string };
-const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
+/* El recorte es por caracteres completos (Array.from): un acento compuesto o un carácter de dos unidades no se parte a la mitad. */
+const txt = (v: unknown, max: number) => (typeof v === "string" ? Array.from(v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim()).slice(0, max).join("").trim() : "");
 const bi = (v: unknown, min: number, max: number): Bi | null => {
   const o = (v ?? {}) as Partial<Bi>, es = txt(o.es, max + 1), en = txt(o.en, max + 1);
   return es.length >= min && es.length <= max && en.length <= max ? { es, en } : null;
@@ -67,7 +68,12 @@ export function validarPerfil(kindsRubro: readonly string[], p: { familia?: unkn
   const biz = [...new Set((Array.isArray(p?.biz) ? p.biz : []).map(String))];
   if (biz.length > 20 || biz.some((x) => !/^[a-z0-9_]{2,40}$/.test(x) || !Object.prototype.hasOwnProperty.call(ESP, x))) return { ok: false, es: "Los datos del negocio no son válidos.", en: "The business fields are not valid." };
   let equipo: Bi | null = null;
-  if (p?.equipo != null && p.equipo !== "") { equipo = bi(p.equipo, 2, 40); if (!equipo) return { ok: false, es: "El nombre del equipo va de 2 a 40 letras.", en: "The team name goes from 2 to 40 letters." }; }
+  if (p?.equipo != null && p.equipo !== "") {
+    equipo = bi(p.equipo, 2, 40);
+    if (!equipo) return { ok: false, es: "El nombre del equipo va de 2 a 40 letras.", en: "The team name goes from 2 to 40 letters." };
+    // La ficha en inglés muestra el rótulo en inglés: con el español, el inglés también es obligatorio (2 a 40).
+    if (equipo.en.length < 2) return { ok: false, es: "Escribe también el nombre del equipo en inglés (2 a 40 letras).", en: "Also type the team name in English (2 to 40 letters)." };
+  }
   return { ok: true, v: { familia, cta, kinds, ask, biz, equipo } };
 }
 
@@ -99,6 +105,11 @@ export function validarPlantilla(kindsPerfil: readonly string[], p: { key?: unkn
 export type AskServicio = { ask: Ask; preguntas: Bi[] };
 /* Una respuesta guardada: la pregunta copiada de la plantilla al reservar (si la plantilla cambia después, la cita conserva lo que se preguntó). */
 export type Respuesta = { q: Bi; a: string };
+/* Si el perfil del servicio pide placa y VIN («req» u «opt»): solo entonces el servidor guarda su copia en la cita o la solicitud. */
+export const pidePlacaVin = (A: AskServicio | null): boolean => A?.ask.vin === "req" || A?.ask.vin === "opt";
+/* El tope de la base para las respuestas con sus preguntas (0487: octet_length(customer_answers::text) <= 8000). La base escribe el jsonb con un
+   espacio tras cada «:» y «,»: se cuenta con margen para que el rechazo salga aquí, con su mensaje, y no de la base. */
+export const RESPUESTAS_MAX_BYTES = 8000;
 export async function askServicio(negocio: string, svc: string, c: Q = db()): Promise<AskServicio | null> {
   if (!/^\d{1,18}$/.test(String(svc))) return null;
   const r = (await c.query<{ ask: Ask | null; preguntas: unknown }>(
@@ -122,5 +133,7 @@ export function respuestasDe(raw: unknown, preguntas: readonly Bi[]): { ok: true
     if (TEL_R.test(a)) return { ok: false, msg: { es: "Por seguridad, sin teléfonos en tus respuestas.", en: "For safety, no phone numbers in your answers." } };
     out.push({ q: { es: q.es, en: q.en || q.es }, a });
   }
+  if (out.length && new TextEncoder().encode(JSON.stringify(out)).length + 16 * out.length > RESPUESTAS_MAX_BYTES)
+    return { ok: false, msg: { es: "Tus respuestas son muy largas. Acórtalas un poco.", en: "Your answers are too long. Shorten them a bit." } };
   return { ok: true, v: out.length ? out : null };
 }

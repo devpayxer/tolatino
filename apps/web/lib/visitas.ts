@@ -6,7 +6,7 @@ import { contexto, fecha, gente, horaL, huecos, ocupadas, type Ctx, type Hueco, 
 import { depositoDe, type OficioPub, type PolPub } from "./oficios-publico";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
-import { askServicio, respuestasDe } from "./catalogo-sub";
+import { askServicio, pidePlacaVin, respuestasDe } from "./catalogo-sub";
 
 /* El Booking de un taller (Auto) o un servicio del hogar (Hogar) — Fase 4 · 4b. Diseño: neg-auto-flow.js (TLAutoFlow,
    APP-NEG-AUTO-BOOKING: Tu carro → Día y hora + cómo te lo devuelven → Revisa y envía) y neg-hogar-flow.js (TLHogarFlow,
@@ -122,9 +122,9 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     if (!R.ok) { await c.query("rollback"); return { ok: false, msg: R.msg }; }
     if (A?.ask.fotos === "req" && !fotos.length) { await c.query("rollback"); return no("Agrega al menos una foto.", "Add at least one photo."); }
     const attrs = (await c.query<{ at: Record<string, unknown>; fv: string[]; zone: number | null }>(`select category_attrs as at, filter_values as fv, service_radius_mi as zone from businesses where id = $1`, [negocio])).rows[0]!;
-    let veh: { id: string; t: string; size: string; make: string; mileage: number | null } | null = null, casa: { id: string; dir: string; tenure: string; access: string | null; enZona: boolean } | null = null;
+    let veh: { id: string; t: string; size: string; make: string; mileage: number | null; plate: string | null; vin: string | null } | null = null, casa: { id: string; dir: string; tenure: string; access: string | null; enZona: boolean } | null = null;
     if (rubro === "auto" && pideVeh !== "no") {
-      veh = (await c.query<{ id: string; t: string; size: string; make: string; mileage: number | null }>(`select id::text, year || ' ' || make || ' ' || model as t, size, make, mileage from user_vehicles where user_id = $1 and removed_at is null order by is_default desc, created_at desc limit 1`, [userId])).rows[0] ?? null;
+      veh = (await c.query<{ id: string; t: string; size: string; make: string; mileage: number | null; plate: string | null; vin: string | null }>(`select id::text, year || ' ' || make || ' ' || model as t, size, make, mileage, plate, vin from user_vehicles where user_id = $1 and removed_at is null order by is_default desc, created_at desc limit 1`, [userId])).rows[0] ?? null;
       if (!veh && pideVeh === "req") { await c.query("rollback"); return no("Agrega tu vehículo.", "Add your vehicle."); }
     }
     if (veh) {
@@ -144,6 +144,13 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     }
     // Sin vehículo guardado (perfil «opcional» o «no se pide»): el tamaño sale de lo que eligió en la pantalla (z), con el mismo cálculo.
     if (rubro === "auto" && !veh && s.a?.sz && (q.z == null || !s.a.sz[q.z])) { await c.query("rollback"); return no("Elige el tamaño de tu vehículo.", "Choose your vehicle size."); }
+    // Y la misma compatibilidad por tipo de vehículo del negocio: el tamaño (0 carro, 1 SUV o pickup, 2 van) se traduce a su clase.
+    if (rubro === "auto" && !veh && q.z != null) {
+      const tam = (["c", "s", "v"] as const)[q.z], cls = tam === "v" ? "s" : tam, V = attrs.at?.veh as string[] | undefined;
+      if (cls && V && !V.includes(cls)) { await c.query("rollback"); return no(`${x.name} no trabaja con tu vehículo.`, `${x.name} does not work on your vehicle.`); }
+    }
+    // La copia de placa y VIN va en la cita solo si el perfil del servicio los pide y el vehículo los tiene (el negocio no lee el vehículo en vivo).
+    const pv = veh && pidePlacaVin(A) ? { plate: veh.plate, vin: veh.vin } : { plate: null, vin: null };
     const calc = calcularVisita(s, q, veh?.size ?? null);
     if (!calc) { await c.query("rollback"); return no("Elige las opciones del servicio.", "Choose the service options."); }
     if (rubro === "auto" && s.a?.w === "ambos" && !q.w) { await c.query("rollback"); return no("Elige si esperas o lo dejas.", "Choose whether you wait or drop it off."); }
@@ -188,11 +195,11 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, customer_note, details,
-                               subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, confirmed_at, answered_at, free_quota_month, client_key, is_test, customer_answers)
+                               subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, confirmed_at, answered_at, free_quota_month, client_key, is_test, customer_answers, customer_plate, customer_vin)
        values ($1, 'appointment', $2, $3, $4, $5, $6, ($7::date + make_interval(mins => $8::int)) at time zone $9, $10, 0, nullif($11, ''), $12::jsonb,
                $13, $13, $14, $15, case when $6 = 'pending' then least(now() + make_interval(hours => $16::int), ($7::date + make_interval(mins => $8::int)) at time zone $9) end,
-               case when $6 = 'confirmed' then now() end, case when $6 = 'confirmed' then now() end, $17, $18, $19, $20::jsonb) returning id::text`,
-      [numero, x.city, x.id, userId, quien.id, auto ? "confirmed" : "pending", ymd, m, x.tz, dur, nota, JSON.stringify(det), warr ? 0 : calc.cents, dep, warr ? "none" : dep > 0 ? "app" : "local", pol.exp, x.plan === "pro" || warr ? null : x.mes, f.clave, entorno !== "produccion", R.v ? JSON.stringify(R.v) : null])).rows[0]!.id;
+               case when $6 = 'confirmed' then now() end, case when $6 = 'confirmed' then now() end, $17, $18, $19, $20::jsonb, $21, $22) returning id::text`,
+      [numero, x.city, x.id, userId, quien.id, auto ? "confirmed" : "pending", ymd, m, x.tz, dur, nota, JSON.stringify(det), warr ? 0 : calc.cents, dep, warr ? "none" : dep > 0 ? "app" : "local", pol.exp, x.plan === "pro" || warr ? null : x.mes, f.clave, entorno !== "produccion", R.v ? JSON.stringify(R.v) : null, pv.plate, pv.vin])).rows[0]!.id;
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, 1, $4, $4, 0, $5::jsonb)`,
       [op, s.id, JSON.stringify(s.name), warr ? 0 : calc.cents - calc.al.reduce((n, a) => n + a.cents, 0), JSON.stringify(calc.ol.map((o) => ({ g: o.g, o: o.o, cents: warr ? 0 : o.p })))]);
     for (const a of calc.al) await c.query(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2::jsonb, 1, $3, $3, 0, '[]'::jsonb)`, [op, JSON.stringify(a.n), warr ? 0 : a.cents]);

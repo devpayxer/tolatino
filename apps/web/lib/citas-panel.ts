@@ -58,6 +58,11 @@ export async function citasLista(negocio: string, f: FiltroCita, q: string, ante
   return { filas: filas.map(({ id: _id, ...x }) => x), mas: r.rows.length > 30 ? filas[filas.length - 1]!.id : null, pend: await citasPendientes(negocio) };
 }
 
+/* Placa y VIN de la cita para el negocio: mientras está abierta y hasta PV_DIAS días después de cerrarse (terminada, no se presentó, cancelada,
+   rechazada o vencida). El cierre es el momento de ese estado: done_at, cancelled_at o, en las rechazadas y vencidas, la respuesta o el plazo. */
+export const PV_DIAS = 30;
+const PV_VISIBLE = `(o.status not in ('done', 'cancelled', 'declined', 'expired')
+              or coalesce(o.done_at, o.cancelled_at, case when o.status in ('declined', 'expired') then coalesce(o.answered_at, o.respond_by) end, o.updated_at) > now() - interval '${PV_DIAS} days')`;
 /* El detalle de una cita para el negocio. */
 export type CitaPanel = FilaCita & {
   tel: string | null; nota: string | null; para: string; nombre: string | null; edad: string | null; opts: { g: Bi; o: Bi; p: number }[]; adds: { name: Bi; cents: number }[];
@@ -66,7 +71,8 @@ export type CitaPanel = FilaCita & {
   est: EstadoEstimado | null; rate: number; taxBp: number; pre: { num: string; lo: number; hi: number } | null; plan: string | null; // 4d: el estimado, la tarifa y el impuesto de piezas (para ver el total mientras se arma)
   of: { veh: string | null; mi: number | null; casa: string | null; inq: boolean; w: string | null; win: number | null; luces: string[]; area: string | null; acceso: string | null; accesoNota: string | null; piezas: boolean;
     /* B3 · las respuestas a las preguntas del servicio (con la pregunta copiada al reservar), «va por seguro» (null = no se preguntó) y la placa y el VIN
-       del vehículo de la cita, leídos del vehículo mientras exista (no se copian a la cita). */
+       de la COPIA guardada al reservar (solo si el perfil los pide): el negocio los ve mientras la cita está abierta y hasta PV_DIAS después de cerrarse.
+       En la vista del equipo (solo lectura) ni placa, ni VIN, ni respuestas libres. */
     respuestas: Array<import("./catalogo-sub").Respuesta>; seguro: boolean | null; placa: string | null; vin: string | null } | null;
   // Doctores (4j · §3): lo ve solo el consultorio de esta cita, con acceso a «Hoy y pedidos». La nota se descifra aquí y se borra a los sp_notas_purga_dias (Configuración).
   prof: { modo: string; sit: string | null; nota: string | null; precio: Bi; paso: string | null; honorario: number; gov: number; hrs: string | null; total: import("./total-escrito").TotalVista | null; totalDias: number } | null; // Profesionales (4l): situación (clave), nota cifrada, cómo
@@ -77,7 +83,8 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
   await vencerCitas({ negocio, numero });
   const r = (await qAcceso<FilaCita & { id: string; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; fotos: string[]; responde: string | null; tz: string; auto: boolean; resp: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
     alt: { ymd: string; m: number } | null; alt_hasta: string | null; chgp: { ymd: string; m: number } | null; chg_hasta: string | null }>({ negocio }, 
-    `select o.id::text, ${COLS}, o.customer_note as nota, o.details as det, o.customer_answers as resp, v.plate as placa, v.vin, o.total_cents as total, p.status as pago, c.timezone as tz,
+    `select o.id::text, ${COLS}, o.customer_note as nota, o.details as det, case when not $3::boolean then o.customer_answers end as resp,
+            case when not $3::boolean and ${PV_VISIBLE} then o.customer_plate end as placa, case when not $3::boolean and ${PV_VISIBLE} then o.customer_vin end as vin, o.total_cents as total, p.status as pago, c.timezone as tz,
             coalesce(case when b.svc_model = 'chair' then m.chair_auto end, bp.auto_approve, false) as auto,
             array(select x.url from media x where x.owner_kind = 'appointment' and x.owner_id = o.id::text and x.status = 'visible' order by x.sort) as fotos,
             to_char(o.respond_by at time zone c.timezone, 'FMHH12:MI AM') as responde,
@@ -86,8 +93,7 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
             (select q.proposed from change_proposals q where q.operation_id = o.id and q.side = 'customer' and q.status = 'open' order by q.id desc limit 1) as chgp,
             (select to_char(q.respond_by at time zone c.timezone, 'FMHH12:MI AM') from change_proposals q where q.operation_id = o.id and q.side = 'customer' and q.status = 'open' order by q.id desc limit 1) as chg_hasta
        ${DESDE} join businesses b on b.id = o.business_id left join booking_policies bp on bp.business_id = o.business_id left join payments p on p.operation_id = o.id and p.kind = 'deposit'
-       left join user_vehicles v on v.id = uuid_o_nulo(o.details#>>'{veh,id}') and v.user_id = o.user_id and v.removed_at is null
-      where o.business_id = $1 and o.number = $2 and o.kind = 'appointment'`, [negocio, numero])).rows[0];
+      where o.business_id = $1 and o.number = $2 and o.kind = 'appointment'`, [negocio, numero, soloLectura()])).rows[0];
   if (!r) return null;
   const tl = (await db().query<{ kind: string; note: Bi | null; at: string }>(
     `select e.kind, e.note, to_char(e.at at time zone $2, 'FMHH12:MI AM · FMDD/FMMM') as at from operation_events e where e.operation_id = $1::bigint order by e.at, e.id`, [r.id, r.tz])).rows;

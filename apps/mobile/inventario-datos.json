@@ -143,7 +143,7 @@
       "propositos": ["funcionamiento", "seguridad"],
       "ligado": true, "opcional": true,
       "apps": ["cliente", "negocio", "delivery", "checkin"],
-      "tablas": ["operations.user_id", "operations.customer_answers", "user_vehicles.plate", "user_vehicles.vin"],
+      "tablas": ["operations.user_id", "operations.customer_answers", "operations.customer_plate", "operations.customer_vin", "service_requests.customer_answers", "service_requests.customer_plate", "service_requests.customer_vin", "user_vehicles.plate", "user_vehicles.vin"],
       "guarda": { "es": "Lo que la ley pide para recibos y disputas; al borrar tu cuenta, ya no queda ligado a ti.", "en": "What the law requires for receipts and disputes; when you delete your account, it is no longer linked to you." }
     },
     {

@@ -473,7 +473,7 @@ export type CitaVista = {
   ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean;
   // Auto y Hogar (4b–4c): el rubro, el paso en curso y el vehículo o la casa.
   rubro: "auto" | "hogar" | null; paso: string | null; veh: string | null; casa: string | null; w: string | null; win: number | null;
-  // B3 · las respuestas a las preguntas del servicio, «va por seguro» (null = no se preguntó) y la placa y el VIN de su vehículo (mientras exista).
+  // B3 · las respuestas a las preguntas del servicio, «va por seguro» (null = no se preguntó) y la placa y el VIN que se copiaron al reservar (solo si el perfil los pide).
   respuestas: Array<import("./catalogo-sub").Respuesta>; seguro: boolean | null; placa: string | null; vin: string | null;
   // 4d: el estimado, «algo más» y el dinero (lo calcula el servidor).
   est: EstadoEstimado | null; garantia: string | null;
@@ -508,10 +508,9 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
             array(select x.url from media x where x.owner_kind = 'appointment' and x.owner_id = o.id::text and x.status = 'visible' order by x.sort) as fotos,
             (select jsonb_build_object('n', h.number, 'st', h.status) from help_requests h where h.operation_id = o.id) as ayuda, coalesce(o.status_detail = 'noshow', false) as noshow, o.status_detail as paso, o.id::text as oid,
             (select jsonb_build_object('m', t.warranty_months, 'mi', t.warranty_miles) from trade_settings t where t.business_id = o.business_id) as warr,
-            to_char(o.respond_by at time zone c.timezone, 'FMHH12:MI AM') as seg_hasta, o.customer_answers as answers, v.plate as placa, v.vin
+            to_char(o.respond_by at time zone c.timezone, 'FMHH12:MI AM') as seg_hasta, o.customer_answers as answers, o.customer_plate as placa, o.customer_vin as vin
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id left join business_members m on m.id = o.member_id
        left join booking_policies bp on bp.business_id = o.business_id left join payments p on p.operation_id = o.id and p.kind = 'deposit'
-       left join user_vehicles v on v.id = uuid_o_nulo(o.details#>>'{veh,id}') and v.user_id = o.user_id and v.removed_at is null
       where o.number = $1 and o.user_id = $2 and o.kind = 'appointment'`, [numero, userId])).rows[0];
   if (!r) return null;
   const ST: Record<string, CitaVista["st"]> = { pending: "pend", change_proposed: "alt", confirmed: "ok", declined: "no", expired: "exp", cancelled: "cx", done: "done" };

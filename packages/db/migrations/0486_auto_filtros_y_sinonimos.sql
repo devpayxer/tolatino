@@ -15,7 +15,7 @@ set local lock_timeout = '5s';
 set local statement_timeout = '1min';
 
 insert into filter_options (category_id, group_key, group_label, key, label, quick, active, sort) values
-  ('NEG-AUTO', 'extras', '{"es": "EXTRAS", "en": "EXTRAS"}', 'espera', '{"es": "Sala de espera", "en": "Waiting room"}', false, true, 15),
+  ('NEG-AUTO', 'extras', '{"es": "EXTRAS", "en": "EXTRAS"}', 'espera', '{"es": "Sala de espera", "en": "Waiting room"}', false, true, 16),
   ('NEG-AUTO', 'atiende', '{"es": "Qué atiende", "en": "What they service"}', 'veh-moto', '{"es": "Motos y cuatrimotos", "en": "Motorcycles and ATVs"}', false, true, 19),
   ('NEG-AUTO', 'atiende', '{"es": "Qué atiende", "en": "What they service"}', 'veh-diesel', '{"es": "Diésel", "en": "Diesel"}', false, true, 20),
   ('NEG-AUTO', 'atiende', '{"es": "Qué atiende", "en": "What they service"}', 'veh-rv', '{"es": "Casas rodantes y tráileres", "en": "RVs and trailers"}', false, true, 21),

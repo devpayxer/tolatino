@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, type ComponentType, type MouseEvent } from "react";
 import type { Casa, OficioPub, OficiosPublico, Vehiculo } from "@/lib/oficios-publico";
 import type { AskServicio } from "@/lib/catalogo-sub";
-import { detalleL, precioL } from "@/lib/oficios-texto";
+import { desdeDe, detalleL, precioL } from "@/lib/oficios-texto";
 import { casaElegir, casaGuardar, vehiculoElegir, vehiculoGuardar } from "./acciones-oficio";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -123,7 +123,8 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
     : ["shield", E2("Precio completo antes de empezar. Si algo cambia, te pregunta primero.", "Full price before starting. If something changes, they ask you first.")]);
   for (const k of ESP_NOTA) if (op.esp[k] === true) notes.push(["check", espEtiqueta(k, !es)]);
   if (!op.can) notes.push(["clock", op.off === "tope" ? E2("Llama para pedir tu cita o pasa por el negocio.", "Call to book or stop by.") : E2("Por ahora no toma citas en línea: llama al negocio.", "Not taking online bookings right now: call the business.")]);
-  const precios = op.servicios.filter((s) => s.k !== "cotiza" && s.cents > 0).map((s) => (s.k === "lav" && s.a.sz ? s.a.sz[0] : s.cents));
+  // «Desde $N»: la misma regla que la tarjeta de la categoría (lib/oficios-texto.ts desdeDe).
+  const precios = op.servicios.map(desdeDe).filter((n): n is number => n != null);
   const desde = precios.length ? Math.min(...precios) : 0;
   const dep = op.pol.dep;
   const riel = auto ? [

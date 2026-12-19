@@ -537,6 +537,13 @@ begin
       end loop;
       update operations set customer_answers = ans where id = op.id and customer_answers is null;
     end loop;
+    -- 8) La copia de placa y VIN en las citas de ejemplo: solo si el perfil de su servicio los pide (ask.vin «req» u «opt») y el vehículo los tiene
+    --    (lo mismo que hace lib/visitas.ts al reservar).
+    update operations o set customer_plate = v.plate, customer_vin = v.vin
+      from items pi join subcategory_profiles sp on sp.subcategory_id = pi.subcategory_id, user_vehicles v
+     where o.kind = 'appointment' and o.is_test and o.details ? 'a4' and pi.id = (o.details->>'svcId')::bigint and coalesce(sp.ask->>'vin', 'no') in ('req', 'opt')
+       and v.id = uuid_o_nulo(o.details#>>'{veh,id}') and v.user_id = o.user_id and (v.plate is not null or v.vin is not null)
+       and o.customer_plate is null and o.customer_vin is null;
     update operations o set details = o.details || '{"seguro": true}'::jsonb
      where o.kind = 'appointment' and o.is_test and o.details ? 'a4' and split_part(o.details->>'a4', '-', 2) = 'cotiza' and coalesce(o.details->>'seguro', '') <> 'true'
        and abs(hashtext(o.details->>'a4')::bigint) % 2 = 0;
