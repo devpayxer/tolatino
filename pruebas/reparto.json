@@ -32,6 +32,7 @@
    "toque9t",
    "webhook9t",
    "cat019",
+   "purga-hijas",
    "qa3-eventos",
    "rec",
    "vi-auto-ask"
@@ -222,6 +223,7 @@
    "altfin-insc",
    "fic-auto-esp",
    "publica",
+   "punto-publico-casa",
    "qa4-mandao",
    "tarAK"
   ],
@@ -857,7 +859,9 @@
   "perm-panel-miembro": 24,
   "pre-auto-dom": 60,
   "publica": 19,
+  "punto-publico-casa": 60,
   "purga-citas-hogar": 60,
+  "purga-hijas": 60,
   "qa1-comunidad": 25,
   "qa2-chat-y-horas": 4,
   "qa2-fiesta-decimal": 7,

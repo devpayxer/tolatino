@@ -97,7 +97,7 @@ const metaDe = async (q, p, r) => { const j = JSON.parse(await get(`/api/buscar?
     const reales = { './db': D, './punto': P }, REALES = ['./acceso-db', './dinero-comun', './pedido-cancelar-comun', './config', './dias-especiales'];
     const stubs = new Proxy({}, { has: () => true, get: (_, m) => m.startsWith('node:') ? require(m) : reales[m] ?? (REALES.includes(m) ? (reales[m] = cargar(`apps/web/lib/${m.slice(2)}.ts`, stubs)) : vacio) });
     const PED = cargar('apps/web/lib/pedir.ts', stubs), DN = cargar('apps/web/lib/direccion-negocio.ts', { './db': D });
-    const yo = sql(`select id from users where phone like '+1570555%' and purged_at is null order by created_at limit 1`);
+    const yo = sql(`select id from users where phone like '+1570555%' and purged_at is null order by created_at, id limit 1`);
     dirId = sql(`insert into user_addresses (user_id, label, street, zip, city_id, geo, geo_quality) values ('${yo}', 'otra', '1 Prueba St', '18201', 'hzl', ${PT(Q)}, 'numero') returning id`).split('\n')[0];
     const b = await PED.base(D.db(), ID);
     ok(Math.abs(b.lat - C.lat) < 1e-9 && Math.abs(b.lng - C.lng) < 1e-9, 'pedir: la ficha de pedir da la celda');

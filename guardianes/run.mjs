@@ -3305,6 +3305,149 @@ const guardianes = {
     }
   },
 
+  /* 19 dic (0490, Seguridad · S-22) · purgaPorPadre: al borrar la cuenta se vacía también lo de la persona que vive en tablas SIN columna de persona
+     (cuelgan de su pedido, su cita o su publicación). (1) El mapa lo dice con una forma cerrada («por»: de 1 a 3 padres, solo vaciar, sin exportar ni
+     mover) y el generador escribe un predicado fijo; el padre y sus columnas tienen que existir; en data_map la fila va con el rol que la versión
+     anterior de la app deja pasar; (2) la app valida esa forma al leer el mapa, la purga la aplica por su paso propio y no cierra con hijas pendientes;
+     (3) las reglas de la clase están (nota privada de una cita, instrucciones de una línea, la nota de pedir un cambio, la versión anterior de una
+     publicación o un comentario, el texto del cliente al repartidor, las llaves de avisos del aparato); (4) cada tabla de solo inserción deja pasar
+     ÚNICAMENTE el cambio de la purga: su marca, una columna, un valor fijo, y el resto de la fila igual; (5) la app tiene permiso de cambiar solo esa
+     columna y lo da la función de permisos vigente, que conserva todo lo que hacía; (6) lo pendiente de las hijas solo lo ve la purga o el equipo.
+     Al revés: alrevesPurgaPadre. */
+  purgaPorPadre() {
+    const G = "purgaPorPadre", GEN = "scripts/datos/mapa.mjs", MAPA = "packages/db/mapa-de-datos.json", LM = "apps/web/lib/datos/mapa.ts", P = "apps/web/lib/datos/purgar.ts", EV = "apps/web/lib/evento-privado.ts",
+      M = "packages/db/migrations/0490_purga_por_padre.sql", M0 = "packages/db/migrations/0390_roles_minimo_privilegio.sql";
+    for (const f of [GEN, MAPA, LM, P, EV, M, M0]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del borrado por padre");
+    const gen = readFileSync(GEN, "utf8"), lm = readFileSync(LM, "utf8"), pu = sinComent(P), ev = sinComent(EV), J = JSON.parse(readFileSync(MAPA, "utf8"));
+    const pide = (t, f, L, msg) => { for (const s of [].concat(L)) if (!t.includes(s)) { falla(G, f, 0, msg); return; } };
+    // (1) El generador.
+    pide(gen, GEN, ['export const ROL_POR = "equipo";', 'rol: r.por ? ROL_POR : r.telefono ? "telefono" : "persona"'], "una regla «por» va en data_map con el rol que la versión anterior de la app deja pasar");
+    pide(gen, GEN, 'const ramaSql = (col, b) => `(${b.si ? `${b.si} and ` : ""}"${col}" = any (array(select x."${b.id}" from "${b.tabla}" x where x."${b.persona}" = $1::uuid)))`;', "el predicado «por» tiene una sola forma, escrita por el generador");
+    pide(gen, GEN, ['if (!padres.length || padres.length > 3) P.push(', 'if (r.accion !== "vaciar" || !r.set || !Object.keys(r.set).length) P.push(', 'if (r.exporta || r.donde || r.derivados || r.telefono || t.fn || (r.fusion && r.fusion !== "no")) P.push(',
+      'if (b.si !== undefined && !DONDE.test(b.si)) P.push(', 'if (!pr || pr.por || pr.telefono || pr.accion === "borrar") P.push(', "for (const c of [b.id, b.persona]) if (!cols.get(b.tabla)?.has(c)) P.push("],
+      "el generador debe rechazar una regla «por» que no sea solo vaciar, que exporte o se mueva, con una condición libre, o cuyo padre no exista o no sea de persona");
+    // (2) La app.
+    pide(lm, LM, ['export const POR_SQL = new RegExp(`^${RAMA_POR}(?: or ${RAMA_POR}){0,2}$`);', 'if (f.por_sql && (!POR_SQL.test(f.por_sql) || f.accion !== "vaciar" || !f.set_sql || !f.pendiente_sql || f.exporta || f.fusion !== "no")) throw',
+      "case when por_sql is not null then 'persona' else rol end as rol", 'if (f.rol !== "telefono" && !f.por_sql)'], "la app valida la forma cerrada de «por» al leer el mapa y no toma su columna por una columna de persona");
+    if (!/const RAMA_POR = String\.raw`\\\(\(\?:\[a-z_\]\+ in /.test(lm) || !lm.includes(String.raw`" = any \(array\(select x\."[a-z_][a-z0-9_]*" from "[a-z_][a-z0-9_]*" x where x\."[a-z_][a-z0-9_]*" = \$1::uuid\)\)\)` + "`;")) falla(G, LM, 0, "RAMA_POR es la forma única del predicado (condiciones «in», la columna, y el padre por la persona)");
+    pide(pu, P, ["if (f.por_sql) return pasoPorPadre(c, f, cuenta, lote);", "where ctid in (select ctid from ${T} where (${f.por_sql}) and (${f.pendiente_sql}) limit $2::int)", "from datos_purga_pendiente_hijas($1::uuid)", "coalesce('|' || d.por_sql, '')"],
+      "la purga aplica las reglas «por» por su paso propio (por lotes, con su pendiente), no cierra con hijas pendientes y el repaso las tiene en su huella");
+    // (3) Las reglas de la clase.
+    const T = J.tablas ?? {}, regla = (t, col) => (T[t]?.reglas ?? []).find((r) => r.col === col), igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const OP = [{ tabla: "operations", id: "id", persona: "user_id" }];
+    const POR = [["op_private", "operation_id", OP, { note_enc: "null", purge_at: "coalesce(purge_at, now())" }], ["operation_lines", "operation_id", OP, { instructions: "null" }],
+      ["operation_events", "operation_id", [{ ...OP[0], si: "kind in ('change_asked', 'counter')" }], { note: `'{"es": "Pidió un cambio", "en": "Asked for a change"}'::jsonb` }],
+      ["com_edits", "target_id", [{ tabla: "com_posts", id: "id", persona: "author_user_id", si: "target_kind in ('post')" }, { tabla: "com_comments", id: "id", persona: "author_user_id", si: "target_kind in ('comment')" }], { old_body: "''" }],
+      ["delivery_messages", "operation_id", [{ ...OP[0], si: "sender in ('client') and kind in ('texto')" }], { body: "''" }]];
+    for (const [t, col, por, set] of POR) { const r = regla(t, col); if (!r || r.accion !== "vaciar" || !igual(r.por, por) || !igual(r.set, set)) falla(G, MAPA, 0, `al borrar la cuenta, ${t} se vacía por su padre (y solo lo de la persona): la regla «por» de ${t}.${col} no es la esperada`); }
+    const pt = regla("push_tokens", "user_id")?.set ?? {}, pa = regla("private_event_asks", "user_id") ?? {}, rc = regla("recommendations", "by_user_id")?.set ?? {};
+    if (pt.token_enc !== "null" || pt.webpush_keys_enc !== "null") falla(G, MAPA, 0, "al borrar la cuenta, las llaves de avisos del aparato (push_tokens) se anulan");
+    if (pa.accion !== "seudonimizar" || pa.set?.note !== "'Cuenta borrada'") falla(G, MAPA, 0, "al borrar la cuenta, la nota de pedir un cambio (private_event_asks) queda «Cuenta borrada»");
+    if (rc.note !== "null") falla(G, MAPA, 0, "al borrar la cuenta, la nota de una recomendación se anula");
+    if (!ev.includes('"user", userId, { es: "Pidió un cambio", en: "Asked for a change" });')) falla(G, EV, 0, "el historial de un evento privado no guarda el texto libre de pedir un cambio (ese texto vive en su tabla, que la purga alcanza)");
+    // (4) Solo inserción, con la única excepción de la purga.
+    const fn = (n) => ultimaFn(n);
+    const EXC = [["com_edits_inmutable", ["  if tg_op = 'UPDATE' and current_setting('tl.purga', true) = 'si' and new.old_body = '' and (to_jsonb(new) - 'old_body') = (to_jsonb(old) - 'old_body') then return new; end if;\n  raise exception 'com_edits es solo de inserción';"]],
+      ["operation_events_inmutable", ["  if tg_op = 'UPDATE' and current_setting('tl.purga', true) = 'si' and old.kind in ('change_asked', 'counter')\n     and new.note = '{\"es\": \"Pidió un cambio\", \"en\": \"Asked for a change\"}'::jsonb and (to_jsonb(new) - 'note') = (to_jsonb(old) - 'note') then\n    return new;\n  end if;\n  raise exception 'operation_events es solo de inserción (% no permitido)', tg_op;"]],
+      ["delivery_messages_inmutable", ["  if tg_op = 'UPDATE' and current_setting('tl.purga', true) = 'si' and old.sender = 'client' and old.kind = 'texto' and new.body = ''\n     and (to_jsonb(new) - 'body') = (to_jsonb(old) - 'body') then\n    return new;\n  end if;\n  raise exception '% es solo de inserción', tg_table_name;"]],
+      ["private_event_asks_antes", ["  if tg_op = 'UPDATE' and current_setting('tl.purga', true) = 'si' and new.note = 'Cuenta borrada' and (to_jsonb(new) - 'note') = (to_jsonb(old) - 'note') then return new; end if;\n  if tg_op <> 'INSERT' then raise exception 'private_event_asks es solo de inserción'; end if;"]],
+      ["push_tokens_antes", ["  if tg_op = 'DELETE' then raise exception 'un token de push no se borra (se revoca, con motivo)'; end if;", "    if new.token_enc is null then raise exception 'un token nace con su token'; end if;",
+        "  if current_setting('tl.purga', true) = 'si' and new.token_enc is null and new.webpush_keys_enc is null and new.revoked_at is not null and new.revoked_reason is not null\n     and (to_jsonb(new) - array['token_enc', 'webpush_keys_enc', 'revoked_at', 'revoked_reason']) = (to_jsonb(old) - array['token_enc', 'webpush_keys_enc', 'revoked_at', 'revoked_reason'])\n     and (old.revoked_at is null or (new.revoked_at = old.revoked_at and new.revoked_reason = old.revoked_reason)) then",
+        "  if old.revoked_at is not null then raise exception 'push_tokens: un token revocado ya no cambia'; end if;"]]];
+    for (const [n, L] of EXC) { const b = fn(n); if (!b) { falla(G, M, 0, `no encuentro la función ${n}`); continue; } for (const s of L) if (!b.includes(s)) { falla(G, M, 0, `${n}: la tabla es de solo inserción y deja pasar ÚNICAMENTE el cambio de la purga (su marca, una columna, un valor fijo y el resto de la fila igual)`); break; }
+      if ((b.match(/current_setting\('tl\.purga', true\) = 'si'/g) ?? []).length !== 1) falla(G, M, 0, `${n}: una sola excepción de la purga`); }
+    const m = readFileSync(M, "utf8");
+    if (!m.includes("create or replace trigger delivery_messages_no_cambia before update or delete on delivery_messages for each row execute function delivery_messages_inmutable();")) falla(G, M, 0, "delivery_messages sigue siendo de solo inserción (su disparador frena todo update y delete salvo el de la purga)");
+    // (5) Los permisos: solo esa columna, dados por la función vigente, que conserva lo que hacía la anterior.
+    const pv = fn("tolatino_privilegios"), p0 = (/create or replace function tolatino_privilegios\(\)[\s\S]*?\$\$([\s\S]*?)\$\$/.exec(readFileSync(M0, "utf8")) ?? [])[1] ?? "";
+    if (!pv.includes("from (values ('com_edits', 'old_body'), ('operation_events', 'note'), ('delivery_messages', 'body')) as x (tabla, col)") || !pv.includes("    execute format('revoke update on %s from tolatino_app', r.t);\n    execute format('grant update (%I) on %s to tolatino_app', r.col, r.t);")
+      || !pv.includes("  perform acceso_exigir_sistema('tolatino_privilegios');") || (pv.match(/grant /g) ?? []).length !== 1)
+      falla(G, M, 0, "la app cambia en com_edits, operation_events y delivery_messages solo la columna de la purga: lo da tolatino_privilegios() con su lista cerrada, y nada más concede");
+    let i = 0; const L0 = p0.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("--")), LV = pv.split("\n").map((l) => l.trim());
+    for (const l of L0) { const k = LV.indexOf(l, i); if (k < 0) { falla(G, M, 0, `tolatino_privilegios() vigente perdió una línea de la anterior (0390): «${l.slice(0, 90)}»`); break; } i = k + 1; }
+    if (!p0) falla(G, M0, 0, "no encuentro el cuerpo de tolatino_privilegios() de la 0390");
+    if (/\bgrant\s+(update|delete|all)\b[^;]*\bon\s+(com_edits|operation_events|delivery_messages|private_event_asks)\b/i.test(m.replace(/execute format\([^)]*\)/g, ""))) falla(G, M, 0, "un permiso suelto sobre una tabla de solo inserción (los da solo tolatino_privilegios())");
+    // (6) Lo pendiente de las hijas: solo la purga o el equipo.
+    const ph = fn("datos_purga_pendiente_hijas");
+    if (!/^\s*declare m record; k bigint;\s*begin\s*perform acceso_exigir_ve_todo\('datos_purga_pendiente_hijas'\);/.test(ph) || !m.includes("revoke execute on function datos_purga_pendiente_hijas(uuid) from public;") || !/datos_purga_pendiente_hijas\(cuenta uuid\)[^$]*security definer\s*set search_path = public, pg_temp/.test(m))
+      falla(G, M, 0, "datos_purga_pendiente_hijas exige ver todo antes de nada, corre con ruta fija y no es pública");
+    if (!m.includes("check (por_sql is null or (rol = 'equipo' and accion = 'vaciar'")) falla(G, M, 0, "la base solo admite una fila «por» con el rol que la versión anterior deja pasar y solo para vaciar");
+  },
+
+  /* 19 dic (0491 y 0492, Seguridad · S-23) · puntoPublicoEnTodo: el punto y la dirección exactos de un negocio que trabaja desde casa los ve solo el
+     propio negocio, el equipo y un cliente con su operación confirmada. (1) La base mantiene un solo «punto público» por negocio (geo_publico: el
+     exacto, o el centro de su zona si trabaja desde casa), que nadie más escribe, y lo llevan también sus eventos «en mi local» y sus fechas; (2) toda
+     mención al punto exacto del negocio (b.geo) en la app está en una lista CERRADA con su motivo: lo demás calcula con el punto público; (3) la
+     dirección escrita sale con su guarda (nula antes de confirmar si trabaja desde casa) y toda consulta que la lee sin guarda está en otra lista
+     cerrada (panel, equipo, repartidor de un pedido aceptado, despacho); (4) el buscador no indexa esa dirección y los locales que rentan espacio no
+     incluyen casas; (5) el punto de un cliente que el negocio ve antes de confirmar se mide desde su zona. Al revés: alrevesPuntoPublico. */
+  puntoPublicoEnTodo() {
+    const G = "puntoPublicoEnTodo", M = "packages/db/migrations/0491_geo_publico.sql", MI = "packages/db/migrations/0492_geo_publico_idx.sql", P = "apps/web/lib/punto.ts", EVT = "apps/web/lib/evt.ts",
+      LA = "apps/web/lib/lugar-auto.ts", S = "apps/web/lib/solicitudes.ts", AN = "apps/web/app/(app)/publica/acciones.ts";
+    for (const f of [M, MI, P, EVT, LA, S, AN]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del punto público");
+    const m = readFileSync(M, "utf8"), pide = (t, f, L, msg) => { for (const s of [].concat(L)) if (!t.includes(s)) { falla(G, f, 0, msg); return; } };
+    // (1) La base.
+    pide(m, M, ["when casa then st_setsrid(st_makepoint(round(st_x(g::geometry) / 0.005) * 0.005, round(st_y(g::geometry) / 0.005) * 0.005), 4326)::geography", "  new.geo_publico := negocio_geo_publico(new.geo, new.works_from_home);",
+      "create trigger businesses_geo_publico before insert or update on businesses for each row execute function businesses_geo_publico();"], "geo_publico lo calcula siempre la base (en cada insert y update, sin lista de columnas): la zona si trabaja desde casa");
+    if (!/export const ZONA_GRADOS = 0\.005\b/.test(readFileSync(P, "utf8"))) falla(G, P, 0, "la zona de la app y la de la base son la misma (0.005°)");
+    pide(m, M, ["create trigger businesses_geo_publico_eventos after update on businesses for each row", "    new.geom := (select b.geo_publico from businesses b where b.id = new.business_id for share);",
+      "create trigger events_punto_publico before insert or update on events for each row execute function events_punto_publico();", "create trigger event_dates_punto_publico before insert or update of geom, event_id on event_dates for each row execute function event_dates_punto_publico();"],
+      "un evento «en mi local» y sus fechas llevan siempre el punto público del negocio (lo pone la base, no cada escritor)");
+    pide(m, M, "case when new.works_from_home then null else new.address end", "el buscador no indexa la dirección de quien trabaja desde casa");
+    pide(readFileSync(MI, "utf8"), MI, "create index concurrently if not exists businesses_geo_publico_gix on businesses using gist (geo_publico);", "el punto público tiene su índice (las listas por distancia lo usan)");
+    const app = archivos.filter((x) => /^apps\/web\/(lib|app)\/.*\.(ts|tsx)$/.test(x) && !x.startsWith("apps/web/lib/datos/"));
+    for (const f of archivos.filter((x) => /^(apps|packages)\//.test(x) && /\.(ts|tsx|mjs|cjs|js|sql)$/.test(x) && !x.startsWith("packages/db/migrations/"))) if (/geo_publico\s*=(?!=)/.test(sinComent(f))) falla(G, f, 0, "geo_publico lo escribe solo la base (su disparador): la app no lo toca");
+    // (2) El punto exacto, en lista cerrada. Cada entrada: archivo → los fragmentos EXACTOS que pueden nombrar b.geo, con su motivo.
+    const CONF_GEO = "(case when o.status in ('confirmed', 'done') then b.geo else b.geo_publico end)::geometry";
+    const EXACTO = {
+      "apps/web/lib/inmuebles.ts": ["and not b.works_from_home and b.geo is not null", "st_dwithin(pl.geom, b.geo, 60)"], // el panel del negocio, al guardar su propiedad
+      "apps/web/lib/admin-negocios.ts": ["st_distance(b.geo, ci.center)", "st_y(b.geo::geometry) as lat, st_x(b.geo::geometry) as lng"], // Super Admin
+      "apps/web/app/admin/acciones-negocios.ts": ["st_y(b.geo::geometry) as lat, st_x(b.geo::geometry) as lng"], // Super Admin
+      "apps/web/lib/direccion-negocio.ts": ["st_y(b.geo::geometry) as lat, st_x(b.geo::geometry) as lng"], // el panel del propio negocio
+      "apps/web/lib/evt.ts": ["x.b.geo)", ", true, b.geo)"], // una propiedad del código que ya trae el punto público (regla de abajo)
+      "apps/web/lib/reparto-envios.ts": ["if (!b.geo)"], // una propiedad del código, en el panel de envíos del negocio
+      "apps/web/lib/oficios-publico.ts": ["b.geo is not null as ubic"], "apps/web/app/(app)/publica/acciones.ts": ["and b.geo is not null and not b.works_from_home"], // solo si tiene punto
+      "apps/web/lib/lugar-auto.ts": ["(b.geo is not null and st_dwithin(", "b.geo as bgeo"], // solo si tiene punto; y el propio negocio en su panel
+      "apps/web/lib/solicitudes.ts": ["and b.geo is not null and b.city_id = $5", "case when p.g is not null and b.geo is not null then round((ST_Distance(case when x.ok then p.g else ${ZONA_PG_GEO} end, b.geo) / 1609.344)"], // el propio negocio en su panel
+      "apps/web/lib/pedir.ts": [`st_y(${CONF_GEO}) as lat, st_x(${CONF_GEO}) as lng`], "apps/web/lib/reservas.ts": [`st_y(${CONF_GEO}) as lat, st_x(${CONF_GEO}) as lng`], "apps/web/lib/evento-privado.ts": [`st_y(${CONF_GEO}) as lat, st_x(${CONF_GEO}) as lng`], // exacto solo con la operación confirmada
+    };
+    for (const f of app) {
+      let t = sinComent(f);
+      if (!/\b(b|o|bz|neg)\.geo\b(?!_)/.test(t)) continue;
+      for (const s of EXACTO[f] ?? []) t = t.split(s).join(" ");
+      t.split("\n").forEach((l, i) => { if (/\b(b|o|bz|neg)\.geo\b(?!_)(?!\s+is\s+(not\s+)?null)/.test(l)) falla(G, f, i + 1, "nombra el punto exacto del negocio (b.geo): lo que sale a terceros se calcula con b.geo_publico; si es del propio negocio, del equipo o de una operación confirmada, va a la lista cerrada del guardián con su motivo"); });
+    }
+    for (const [f, L] of Object.entries(EXACTO)) if (existsSync(f)) { const t = sinComent(f); for (const s of L) if (!t.includes(s)) falla(G, f, 0, `la lista cerrada del punto exacto nombra un fragmento que ya no está («${s.slice(0, 60)}»): actualizarla`); }
+    const evt = sinComent(EVT);
+    if (!evt.includes("b.geo_publico::text as geo") || !evt.includes("geo_publico::text as geo from businesses") || /\bgeo::text as geo\b/.test(evt.replace(/geo_publico::text as geo/g, ""))) falla(G, EVT, 0, "el evento nace con el punto público del negocio");
+    pide(sinComent(P), P, ["st_dwithin(b.geo_publico, c.center, ${rad} * 1609.34)", "st_dwithin(b.geo_publico, c.center, b.service_radius_mi * 1609.34)"], "la zona de servicio y «a menos de N millas» se miden desde el punto público");
+    // (3) La dirección escrita: con su guarda, o en la lista cerrada de quien la puede leer sin ella.
+    const GUARDA = /then null else $/, QUEDA = {
+      "apps/web/lib/admin-colas.ts": null, "apps/web/lib/admin-negocios.ts": null, "apps/web/lib/admin-negocios-dup.ts": null, "apps/web/lib/disputas.ts": null, // el equipo
+      "apps/web/lib/compa/contexto-negocio.ts": null, "apps/web/lib/direccion-negocio.ts": null, "apps/web/app/(app)/eventos/publicar/page.tsx": null, "apps/web/lib/visitas-inm.ts": "select case when works_from_home then null else address end as d from businesses", // el propio negocio (y lo que sale al cliente, con guarda)
+      "apps/web/lib/repartidor.ts": null, "apps/web/lib/repartidor-ofertas.ts": null, "apps/web/lib/reparto-envios.ts": null, "apps/web/lib/drive-despacho.ts": null, // la recogida de un pedido aceptado y el despacho
+      "apps/web/lib/pedir.ts": "direccion: b.casa ? null : b.address, alConfirmar: b.casa && !!b.address,", "apps/web/lib/fiestas-publico.ts": "direccion: b.casa ? null : b.address", "apps/web/lib/trans-publico.ts": "direccion: b.casa ? null : b.address", // el servidor la lee; a la pantalla va con su guarda
+      "apps/web/app/(app)/publica/acciones.ts": "and b.geo is not null and not b.works_from_home", // la lista no incluye casas
+    };
+    for (const f of app) {
+      const L = sinComent(f).split("\n");
+      L.forEach((l, i) => { for (const x of l.matchAll(/\b(b|o)\.address\b/g)) {
+        const antes = l.slice(0, x.index), desp = l.slice(x.index + x[0].length);
+        if (/[:?!(]\s*$/.test(antes) || /^\s*(\?|\.|\)|&&|\|\||!==|===)/.test(desp) || /^ is (not )?null/.test(desp)) continue; // una propiedad del código, o solo si existe
+        if (GUARDA.test(antes) && /^ end/.test(desp)) { if (!/case when (b|o)\.works_from_home( and o\.status not in \('confirmed', 'done'\))? then null else $/.test(antes)) falla(G, f, i + 1, "la guarda de la dirección es «trabaja desde casa» (antes de confirmar) o «trabaja desde casa y la operación no está confirmada ni terminada»"); continue; }
+        if (!(f in QUEDA)) falla(G, f, i + 1, "lee la dirección escrita del negocio sin su guarda: «case when b.works_from_home then null else b.address end» (o, con la operación, «… and o.status not in ('confirmed', 'done') …»); si es del propio negocio, del equipo o de un pedido ya aceptado, va a la lista cerrada del guardián");
+      } });
+    }
+    for (const [f, s] of Object.entries(QUEDA)) if (s && existsSync(f) && !sinComent(f).includes(s)) falla(G, f, 0, `lee la dirección del negocio y ya no trae su guarda hacia la pantalla («${s.slice(0, 60)}»)`);
+    for (const [f, s] of [["apps/web/lib/rentas.ts", "coalesce(case when works_from_home then null else address end, '') as dir"], ["apps/web/lib/apartados.ts", "coalesce(case when works_from_home then null else address end, '') as dir"], ["apps/web/lib/mercado.ts", 'dir: b.casa ? "" : b.address ?? "", alConfirmar: b.casa && !!b.address,']])
+      if (existsSync(f) && !sinComent(f).includes(s)) falla(G, f, 0, "antes de contratar o apartar, la dirección de quien trabaja desde casa no sale");
+    // (5) El punto del cliente, antes de confirmar, desde su zona.
+    const la = sinComent(LA), sol = sinComent(S);
+    if ((la.match(/st_distance\(case when x\.ok then x\.address_geom else \$\{ZONA_X_GEO\} end, x\.bgeo\)/g) ?? []).length !== 2 || !la.includes("const ZONA_X_GEO = `st_setsrid(st_makepoint(round(st_x(x.address_geom::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS}, round(st_y(x.address_geom::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS}), 4326)::geography`;"))
+      falla(G, LA, 0, "las millas que el negocio ve antes de confirmar se miden desde la zona del cliente, no desde su punto");
+    if (!sol.includes("const ZONA_PG_GEO = `st_setsrid(st_makepoint(round(st_x(p.g::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS}, round(st_y(p.g::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS}), 4326)::geography`;")) falla(G, S, 0, "las millas de una urgencia antes de aceptar se miden desde la zona del cliente");
+  },
+
   /* 5b. Ningún aviso de la Comunidad sale por SMS (§3): toda plantilla com_* de notif_templates va con sms = false. */
   avisoComunidadSinSms() {
     const dir = "packages/db/migrations";
