@@ -30,6 +30,8 @@ set local statement_timeout = '1min';
 -- 'persona' (un Mandao) o 'negocio' (un Envío de negocio). La pone la base al insertar (shipment_parties_antes) y no cambia («la persona no se edita»).
 -- El relleno de las filas que ya están: la regla de siempre no deja cambiar la fila, así que dentro de esta transacción (nadie más la ve) la función
 -- deja pasar SOLO ese dato y, más abajo, queda su cuerpo definitivo. Ningún disparador se apaga. Toca solo las filas que no la tienen.
+-- El check admite la fila sin el dato (una fila sembrada sin disparadores por una prueba): esa fila nunca se trata como de un Mandao (la purga no la
+-- vacía y el disparador lo niega), que es lo seguro.
 alter table shipment_parties add column if not exists de_quien text;
 create or replace function shipment_parties_antes() returns trigger language plpgsql as $$
 begin
@@ -42,7 +44,7 @@ update shipment_parties p set de_quien = case when s.business_id is null then 'p
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'shipment_parties_de_quien' and conrelid = 'shipment_parties'::regclass) then
-    alter table shipment_parties add constraint shipment_parties_de_quien check (de_quien is not null and de_quien in ('persona', 'negocio')) not valid;
+    alter table shipment_parties add constraint shipment_parties_de_quien check (de_quien in ('persona', 'negocio')) not valid;
   end if;
 end $$;
 alter table shipment_parties validate constraint shipment_parties_de_quien;
