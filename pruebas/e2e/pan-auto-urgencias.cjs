@@ -65,7 +65,7 @@ const restaurar = () => {
   ok(await espera(sym, 's:bateria,u:corr,u:grua,u:llave') === 's:bateria,u:corr,u:grua,u:llave', 'guardó exactamente las «u:» marcadas y conservó la «s:»');
   ok(!!guardar, 'se vio la petición de guardar');
   ok(sql(`select name::text || '|' || price_cents || '|' || sell from items where id = ${item}`) === fila0, 'el resto del servicio no cambió');
-  await m.reload(); await esperaBloque(m);
+  await m.goto(URL(G) + item); await esperaBloque(m); // al guardar el editor se cierra: se vuelve a abrir (no depende de cuándo navega la pantalla)
   ok(await marcado(m, 'Remolque') === true && await marcado(m, 'Ponchadura') === false && await marcado(m, 'Paso de corriente') === true && await marcado(m, 'Abrir el carro') === true, 'recargando, la selección sigue ahí');
 
   // ── Sin marcar ninguna: se guarda sin «u:» y la «s:» queda ──
@@ -84,7 +84,7 @@ const restaurar = () => {
   ok(await espera(sym, 's:bateria,u:grua') === 's:bateria,u:grua', 'una «u:» inventada se descarta en el servidor y la válida sí se guarda');
 
   // ── Escritorio 1440 ──
-  await inv.reload(); await esperaBloque(inv); modo = '';
+  await inv.goto(URL(G) + item); await esperaBloque(inv); modo = '';
   (await vis(inv.getByText('QUÉ URGENCIAS ATIENDES'))).scrollIntoViewIfNeeded(); await pausa(400);
   await inv.screenshot({ path: OUT + 'panel-urgencias-desk.png' });
 

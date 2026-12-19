@@ -106,11 +106,11 @@ const LAT = 40.95613, LNG = -75.97987, CALLE = '200 N Wyoming St', REF = 'Frente
         const texto = async () => (await pn.locator('body').innerText()).replace(/\s+/g, ' ');
         await pn.goto(B + `/panel/gruas-el-primo/hoy?det=sol:${num}`, { waitUntil: 'networkidle' });
         await pn.getByText('Aceptar · salgo ahora').first().waitFor({ timeout: 60000 }).catch(() => {});
-        const antes = await texto();
+        const antes = await texto(); if (FOTOS) await pn.screenshot({ path: `${FOTOS}/panel-candidato-${V.k}.png`, fullPage: true });
         ok(/Zona aproximada · [\d.]+ mi/.test(antes) && !antes.includes(CALLE) && !antes.includes(REF) && !antes.includes(DEST), 'el candidato ve «Zona aproximada» y no la dirección, la referencia ni el destino');
-        await pn.locator('[data-screen-label="Panel v2 · detalle"]').getByText('Aceptar · salgo ahora').first().click();
+        await require('../lib/detalle.cjs').detalleOPagina(pn).getByText('Aceptar · salgo ahora').first().click();
         await pn.getByText('La tomaste tú.').first().waitFor({ timeout: 60000 }).catch(() => {});
-        const despues = await texto();
+        const despues = await texto(); if (FOTOS) await pn.screenshot({ path: `${FOTOS}/panel-acepto-${V.k}.png`, fullPage: true });
         ok(despues.includes(CALLE) && despues.includes(REF) && /Honda Civic/.test(despues) && despues.includes(DEST), 'el negocio que aceptó ve la dirección, la referencia, el vehículo y el destino');
         sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now(), updated_at = now() where id = (select operation_id from service_requests where number = '${num}') and status in ('pending','confirmed')`);
         await cn.close();
