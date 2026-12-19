@@ -3338,7 +3338,8 @@ const guardianes = {
     const POR = [["op_private", "operation_id", OP, { note_enc: "null", purge_at: "coalesce(purge_at, now())" }], ["operation_lines", "operation_id", OP, { instructions: "null" }],
       ["operation_events", "operation_id", [{ ...OP[0], si: "kind in ('change_asked', 'counter')" }], { note: `'{"es": "Pidió un cambio", "en": "Asked for a change"}'::jsonb` }],
       ["com_edits", "target_id", [{ tabla: "com_posts", id: "id", persona: "author_user_id", si: "target_kind in ('post')" }, { tabla: "com_comments", id: "id", persona: "author_user_id", si: "target_kind in ('comment')" }], { old_body: "''" }],
-      ["delivery_messages", "operation_id", [{ ...OP[0], si: "sender in ('client') and kind in ('texto')" }], { body: "''" }]];
+      ["delivery_messages", "operation_id", [{ ...OP[0], si: "sender in ('client') and kind in ('texto')" }], { body: "''" }],
+      ["shipment_parties", "operation_id", [{ tabla: "shipments", id: "operation_id", persona: "requested_by", si: "role in ('counterpart', 'origin') and de_quien in ('persona')" }], { name: "'Cuenta borrada'", phone_enc: "null", phone_hash: "null", phone_last2: "null", street: "null", apt: "null", zip: "null", instructions: "null", geo: "null", address_by: "null" }]];
     for (const [t, col, por, set] of POR) { const r = regla(t, col); if (!r || r.accion !== "vaciar" || !igual(r.por, por) || !igual(r.set, set)) falla(G, MAPA, 0, `al borrar la cuenta, ${t} se vacía por su padre (y solo lo de la persona): la regla «por» de ${t}.${col} no es la esperada`); }
     const pt = regla("push_tokens", "user_id")?.set ?? {}, pa = regla("private_event_asks", "user_id") ?? {}, rc = regla("recommendations", "by_user_id")?.set ?? {};
     if (pt.token_enc !== "null" || pt.webpush_keys_enc !== "null") falla(G, MAPA, 0, "al borrar la cuenta, las llaves de avisos del aparato (push_tokens) se anulan");
@@ -31257,13 +31258,24 @@ const guardianes = {
     if (JSON.stringify(mr?.set ?? null) !== JSON.stringify({ status: "'ended'" })) falla(G, MAPA, 0, "mandao_recurrences.user_id: la purga termina el «cada semana» (status 'ended')");
     // (2) La rama de la purga en shipment_parties_antes, ANTES de las reglas de la dirección.
     const pa = sc(ultimaFn("shipment_parties_antes"));
-    const COLS = "- 'name' - 'street' - 'apt' - 'zip' - 'instructions' - 'geo' - 'address_by'";
-    const rama = pa.indexOf("if tg_op = 'UPDATE' and current_setting('tl.purga', true) = 'si' and old.role = 'requester' then");
+    // 0493 (decisión CS) · La otra persona de un Mandao se vacía por el envío de quien pidió; la de un Envío de negocio es del negocio. De quién es el
+    // envío lo pone la base al insertar la fila y no cambia.
+    const so = mapa.tablas?.shipment_parties?.reglas?.find((r) => r.col === "operation_id");
+    const SO = { ...SP, phone_enc: "null", phone_hash: "null", phone_last2: "null" };
+    if (so?.accion !== "vaciar" || JSON.stringify(so.por ?? null) !== JSON.stringify([{ tabla: "shipments", id: "operation_id", persona: "requested_by", si: "role in ('counterpart', 'origin') and de_quien in ('persona')" }])
+        || JSON.stringify(Object.entries(so.set ?? {}).sort()) !== JSON.stringify(Object.entries(SO).sort()))
+      falla(G, MAPA, 0, "shipment_parties.operation_id: la otra persona se vacía por el envío de quien pidió («Cuenta borrada», sin teléfono ni dirección), solo en sus Mandaos (de_quien 'persona'), nunca en un Envío de negocio");
+    if (!/if tg_op = 'INSERT' then[\s\S]*?new\.de_quien := case when s\.business_id is null then 'persona' else 'negocio' end;[\s\S]*?return new;\s+end if;/.test(pa) || (pa.match(/de_quien/g) ?? []).length !== 2)
+      falla(G, MIG, 0, "shipment_parties_antes: de quién es el envío (de_quien) lo pone la base al insertar, por shipments.business_id, y nada más lo escribe ni lo deja cambiar");
+    if (!/if new\.role <> 'requester' and new\.phone_enc is null then raise exception/.test(pa) || !/if new\.role <> 'requester' and new\.user_id is not null then raise exception/.test(pa))
+      falla(G, MIG, 0, "shipment_parties_antes: la otra persona nace con su teléfono y sin cuenta (la purga la vacía por el envío de quien pidió)");
+    const COLS = "- 'name' - 'phone_enc' - 'phone_hash' - 'phone_last2' - 'street' - 'apt' - 'zip' - 'instructions' - 'geo' - 'address_by'";
+    const rama = pa.indexOf("if tg_op = 'UPDATE' and current_setting('tl.purga', true) = 'si' then");
     const una = pa.indexOf("la dirección se pone una vez");
     if (rama < 0 || una < 0 || rama > una || !pa.includes(`if (to_jsonb(new) ${COLS}) <> (to_jsonb(old) ${COLS})`)
-        || !/or new\.name is distinct from 'Cuenta borrada' or new\.street is not null or new\.apt is not null or new\.zip is not null or new\.instructions is not null\s+or new\.geo is not null or new\.address_by is not null then\s+raise exception 'shipment_parties: la purga solo vacía/.test(pa)
-        || !/raise exception 'shipment_parties: la purga solo vacía el lugar de quien pidió';\s+end if;\s+if tramo_necesita_direccion\(old\.operation_id\) then return null; end if;\s+return new;\s+end if;/.test(pa))
-      falla(G, MIG, 0, "shipment_parties_antes: con la marca de la purga, solo el lugar de quien pidió queda «Cuenta borrada» y sin dirección (lo demás igual), antes que «la dirección se pone una vez», y espera (return null) si el envío todavía la necesita");
+        || !/or new\.name is distinct from 'Cuenta borrada' or new\.street is not null or new\.apt is not null or new\.zip is not null or new\.instructions is not null\s+or new\.geo is not null or new\.address_by is not null or new\.phone_enc is not null or new\.phone_hash is not null or new\.phone_last2 is not null then\s+raise exception 'shipment_parties: la purga solo vacía/.test(pa)
+        || !/raise exception 'shipment_parties: la purga solo vacía el nombre, el teléfono y el lugar';\s+end if;\s+if old\.role <> 'requester' and old\.de_quien is distinct from 'persona' then raise exception 'shipment_parties: la otra persona de un Envío de negocio es del negocio'; end if;\s+if tramo_necesita_direccion\(old\.operation_id\) then return null; end if;\s+return new;\s+end if;/.test(pa))
+      falla(G, MIG, 0, "shipment_parties_antes: con la marca de la purga, la fila queda «Cuenta borrada», sin teléfono ni dirección (lo demás igual), antes que «la dirección se pone una vez»; nunca la otra persona de un Envío de negocio; y espera (return null) si el envío todavía la necesita");
     // (3) ¿El envío todavía necesita la dirección?
     const nd = sc(ultimaFn("tramo_necesita_direccion"));
     const EN_CURSO = ["searching", "offered", "accepted", "at_pickup", "picked_up", "at_dropoff", "returning"];
@@ -31272,24 +31284,24 @@ const guardianes = {
       falla(G, MIG, 0, `tramo_necesita_direccion: un tramo en curso (${EN_CURSO.join(", ")}) o programado y cotizado (el despacho lo abrirá) necesita la dirección`);
     // (4) tramo_puntos_vaciar y el trigger que la llama.
     const pv = sc(ultimaFn("tramo_puntos_vaciar"));
-    if (!/select operation_id into op from shipment_parties where id = p_party and role = 'requester' and geo is null;\s+if op is null then return 0; end if;/.test(pv)
+    if (!/select operation_id into op from shipment_parties where id = p_party and geo is null and phone_enc is null;\s+if op is null then return 0; end if;/.test(pv)
         || !/perform set_config\('tl\.tramo_puntos_purga', '1', true\);[\s\S]*update delivery_quotes q set pickup = null, dropoff = null, purged_at = now\(\)\s+from delivery_legs l where l\.operation_id = op and \(l\.pickup_party_id = p_party or l\.dropoff_party_id = p_party\)\s+and q\.leg_id = l\.id and q\.purged_at is null returning 1[\s\S]*update delivery_legs l set pickup = null, dropoff = null\s+where l\.operation_id = op and \(l\.pickup_party_id = p_party or l\.dropoff_party_id = p_party\) and \(l\.pickup is not null or l\.dropoff is not null\) returning 1[\s\S]*perform set_config\('tl\.tramo_puntos_purga', '', true\);/.test(pv)
         || (pv.match(/\bupdate\b/g) ?? []).length !== 2)
-      falla(G, MIG, 0, "tramo_puntos_vaciar: solo con un lugar de quien pidió ya vacío; con su marca, vacía los puntos de las cotizaciones atadas y de los tramos de ese lugar (nada más) y la apaga");
+      falla(G, MIG, 0, "tramo_puntos_vaciar: solo con un lugar ya vaciado por la purga (sin punto y sin teléfono); con su marca, vacía los puntos de las cotizaciones atadas y de los tramos de ese lugar (nada más) y la apaga");
     const migs = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => [`${MIG}/${x}`, sc(readFileSync(`${MIG}/${x}`, "utf8"))]);
     const todo = migs.map(([, t]) => t).join("\n");
     const trg = [...todo.matchAll(/create trigger shipment_parties_purga ([^;]*);/g)].pop()?.[1] ?? "";
-    if (!/^after update of geo on shipment_parties for each row\s+when \(old\.role = 'requester' and old\.geo is not null and new\.geo is null\) execute function shipment_parties_purga\(\)$/.test(trg)
+    if (!/^after update of geo on shipment_parties for each row\s+when \(old\.geo is not null and new\.geo is null\) execute function shipment_parties_purga\(\)$/.test(trg)
         || !/perform tramo_puntos_vaciar\(new\.id\);/.test(sc(ultimaFn("shipment_parties_purga"))))
-      falla(G, MIG, 0, "shipment_parties_purga: al vaciarse el lugar de quien pidió, en la misma transacción, tramo_puntos_vaciar");
+      falla(G, MIG, 0, "shipment_parties_purga: al vaciarse un lugar, en la misma transacción, tramo_puntos_vaciar");
     // (5) Las ramas de los tramos y de las cotizaciones.
     const la = sc(ultimaFn("delivery_legs_antes"));
     const rl = la.indexOf("if tg_op = 'UPDATE' and current_setting('tl.tramo_puntos_purga', true) = '1' then");
     if (rl < 0 || rl > la.indexOf("tl.tramo_mover") || rl > la.indexOf("if tg_op = 'INSERT'")
-        || !/if new\.pickup is null and new\.dropoff is null and \(old\.pickup is not null or old\.dropoff is not null\)\s+and \(to_jsonb\(new\) - 'pickup' - 'dropoff'\) = \(to_jsonb\(old\) - 'pickup' - 'dropoff'\)\s+and not tramo_necesita_direccion\(old\.operation_id\)\s+and exists \(select 1 from shipment_parties p where p\.id in \(old\.pickup_party_id, old\.dropoff_party_id\) and p\.role = 'requester' and p\.geo is null\) then\s+return new;\s+end if;\s+raise exception 'tramo: la purga solo vacía los dos puntos/.test(la))
-      falla(G, MIG, 0, "delivery_legs_antes: con la marca de tramo_puntos_vaciar, solo los dos puntos (lo demás igual), del lugar de quien pidió ya vacío y si el envío ya no los necesita; si no, lanza. Antes que las demás reglas");
+        || !/if new\.pickup is null and new\.dropoff is null and \(old\.pickup is not null or old\.dropoff is not null\)\s+and \(to_jsonb\(new\) - 'pickup' - 'dropoff'\) = \(to_jsonb\(old\) - 'pickup' - 'dropoff'\)\s+and not tramo_necesita_direccion\(old\.operation_id\)\s+and exists \(select 1 from shipment_parties p where p\.id in \(old\.pickup_party_id, old\.dropoff_party_id\) and p\.geo is null and p\.phone_enc is null\) then\s+return new;\s+end if;\s+raise exception 'tramo: la purga solo vacía los dos puntos/.test(la))
+      falla(G, MIG, 0, "delivery_legs_antes: con la marca de tramo_puntos_vaciar, solo los dos puntos (lo demás igual), de un lugar ya vaciado por la purga (sin punto y sin teléfono) y si el envío ya no los necesita; si no, lanza. Antes que las demás reglas");
     const qa = sc(ultimaFn("delivery_quotes_antes"));
-    if (!/if tg_op = 'UPDATE' and current_setting\('tl\.tramo_puntos_purga', true\) = '1' and old\.leg_id is not null and new\.leg_id = old\.leg_id\s+and old\.purged_at is null and new\.pickup is null and new\.dropoff is null and new\.purged_at = now\(\)\s+and \(to_jsonb\(new\) - 'pickup' - 'dropoff' - 'purged_at'\) = \(to_jsonb\(old\) - 'pickup' - 'dropoff' - 'purged_at'\)\s+and exists \(select 1 from delivery_legs l join shipment_parties p on p\.id in \(l\.pickup_party_id, l\.dropoff_party_id\)\s+where l\.id = old\.leg_id and p\.role = 'requester' and p\.geo is null and not tramo_necesita_direccion\(l\.operation_id\)\) then return new; end if;/.test(qa))
+    if (!/if tg_op = 'UPDATE' and current_setting\('tl\.tramo_puntos_purga', true\) = '1' and old\.leg_id is not null and new\.leg_id = old\.leg_id\s+and old\.purged_at is null and new\.pickup is null and new\.dropoff is null and new\.purged_at = now\(\)\s+and \(to_jsonb\(new\) - 'pickup' - 'dropoff' - 'purged_at'\) = \(to_jsonb\(old\) - 'pickup' - 'dropoff' - 'purged_at'\)\s+and exists \(select 1 from delivery_legs l join shipment_parties p on p\.id in \(l\.pickup_party_id, l\.dropoff_party_id\)\s+where l\.id = old\.leg_id and p\.geo is null and p\.phone_enc is null and not tramo_necesita_direccion\(l\.operation_id\)\) then return new; end if;/.test(qa))
       falla(G, MIG, 0, "delivery_quotes_antes: con la marca de tramo_puntos_vaciar, una cotización atada pierde sus puntos una vez (purged_at; lo demás igual) solo si su tramo es de un lugar ya vacío que el envío ya no necesita");
     // (6) El check de los puntos del tramo, su ÚLTIMA definición.
     const ck = [...todo.matchAll(/add constraint delivery_legs_puntos (check \([\s\S]*?\)\)\)?)(?: not valid)?;/g)].pop()?.[1] ?? "";

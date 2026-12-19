@@ -5,7 +5,8 @@
 -- envíos ya terminados: la fila queda «Cuenta borrada», sin teléfono (cifrado, huella y dos dígitos) ni dirección. Es la misma regla que la 0286 aplica
 -- al lugar de quien pidió. Un Envío de negocio es del negocio: su otra persona no cambia al borrar la cuenta del empleado que lo creó.
 -- - shipment_parties.de_quien ('persona' | 'negocio'): de quién es el envío de esa fila; la pone la base al insertarla (por shipments.business_id) y
---   no cambia; aquí se rellena la de las filas que ya están (repetible: solo las que no la tienen bien);
+--   no cambia; aquí se rellena la de las filas que ya están (repetible: solo las que no la tienen). Con la base ya grande, ese relleno iría por lotes
+--   en su propia migración; hoy la tabla solo tiene datos de ejemplo y producción nace vacía;
 -- - el mapa de datos (packages/db/mapa-de-datos.json) añade la regla «por padre» shipment_parties.operation_id (por shipments.requested_by, solo
 --   counterpart y origin con de_quien 'persona'); la aplica la purga de la app (lib/datos/purgar.ts, 0490);
 -- - shipment_parties_antes deja ese cambio con la marca tl.purga y nada más, y nunca en la otra persona de un Envío de negocio; mientras el envío sigue
@@ -27,22 +28,24 @@ set local statement_timeout = '1min';
 
 -- ════════════════════ De quién es el envío ════════════════════
 -- 'persona' (un Mandao) o 'negocio' (un Envío de negocio). La pone la base al insertar (shipment_parties_antes) y no cambia («la persona no se edita»).
--- El relleno de las filas que ya están va con shipment_parties_antes apagado en esta transacción (su regla no deja cambiar la fila) y toca solo las
--- que no la tienen bien.
+-- El relleno de las filas que ya están: la regla de siempre no deja cambiar la fila, así que dentro de esta transacción (nadie más la ve) la función
+-- deja pasar SOLO ese dato y, más abajo, queda su cuerpo definitivo. Ningún disparador se apaga. Toca solo las filas que no la tienen.
 alter table shipment_parties add column if not exists de_quien text;
-alter table shipment_parties disable trigger shipment_parties_antes;
+create or replace function shipment_parties_antes() returns trigger language plpgsql as $$
+begin
+  if tg_op = 'UPDATE' and old.de_quien is null and (to_jsonb(new) - 'de_quien') = (to_jsonb(old) - 'de_quien') then return new; end if;
+  raise exception 'shipment_parties: en migración (0493)';
+end $$;
 update shipment_parties p set de_quien = case when s.business_id is null then 'persona' else 'negocio' end
   from shipments s
- where s.operation_id = p.operation_id and p.de_quien is distinct from case when s.business_id is null then 'persona' else 'negocio' end;
-alter table shipment_parties enable trigger shipment_parties_antes;
+ where s.operation_id = p.operation_id and p.de_quien is null;
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'shipment_parties_de_quien' and conrelid = 'shipment_parties'::regclass) then
-    alter table shipment_parties add constraint shipment_parties_de_quien check (de_quien in ('persona', 'negocio')) not valid;
+    alter table shipment_parties add constraint shipment_parties_de_quien check (de_quien is not null and de_quien in ('persona', 'negocio')) not valid;
   end if;
 end $$;
 alter table shipment_parties validate constraint shipment_parties_de_quien;
-drop function if exists envio_negocio_abierto(bigint);
 
 -- ════════════════════ El teléfono de la otra persona ════════════════════
 do $$
