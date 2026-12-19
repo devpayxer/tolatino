@@ -115,6 +115,9 @@ jobs:
       - name: Lo nativo es lo que sale de apps.json
         run: node apps/mobile/scripts/generar.mjs --verificar
       - name: La web (las islas salen de su build)
+        # 19 dic · En el runner de macOS (7 GB) Node deja ~2 GB de montón y el build de la web ya no cabe: «JavaScript heap out of memory» al revisar
+        # tipos, en todas las corridas desde el 11 dic. Android (Linux, 16 GB) no lo necesita. Se sube el montón solo para este paso.
+        env: { NODE_OPTIONS: "--max-old-space-size=4096" }
         run: pnpm --filter @tolatino/web build
       - name: Islas, íconos y splash
         env: { TL_BUILD: "${{ github.run_number }}" }

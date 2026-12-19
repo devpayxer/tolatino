@@ -5,6 +5,8 @@ import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { PAUSA_COT } from "./modulo-pausa";
 import { horasTxt } from "./plazo-txt";
 import { soloLectura } from "./vista-equipo";
+import { askServicio, pidePlacaVin, respuestasDe, type Pide, type Respuesta } from "./catalogo-sub";
+import { PRE_K, puedePre } from "./oficios-texto";
 
 /* Solicitudes de servicio (Fase 4 · bloque 4e). Un solo motor para tres cosas del diseño:
    - pre: pre-estimado con fotos (neg-auto-pre.js / neg-hogar-pre.js): un negocio responde con un RANGO (rng), «hay que
@@ -32,23 +34,34 @@ const money = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 export const LUCES = ["ce", "bat", "temp", "abs", "oil", "tpms"];
 export const AREAS = ["cocina", "bano", "sotano", "cuarto", "sala", "afuera", "toda"];
 export const CUANDO = ["hoy", "sem", "nada"];
-/* Qué servicios admiten pre-estimado (diseño: Auto «desde» y «se cotiza»; Hogar visita, por hora y por medida). */
-export const PRE_K: Record<string, string[]> = { auto: ["desde", "cotiza"], hogar: ["visita", "hora", "area"] };
+/* Qué servicios admiten pre-estimado: la regla común vive en lib/oficios-texto.ts (PRE_K y puedePre, sin server-only). */
+export { PRE_K };
 const TEL = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/;
 
 /* El plazo del presupuesto para el aviso al negocio (biz_pq: «responde en {horas}» / «reply within {hours}»). */
 async function plazoPq() { const h = await valor("sol_pq_h"); return { horas: horasTxt(h, true), hours: horasTxt(h, false) }; }
 
 /* ── El vehículo o la casa de la persona, y que el negocio trabaje con ellos (lo mismo que el Booking) ── */
-async function suyo(c: Q, userId: string, negocio: string, rubro: "auto" | "hogar"): Promise<Res<{ veh: { id: string; t: string; mi: number | null } | null; casa: { id: string; dir: string; tenure: string } | null }>> {
+type CopiaPV = { placa: string | null; vin: string | null };
+async function suyo(c: Q, userId: string, negocio: string, rubro: "auto" | "hogar", pideVeh: Pide = "req", z: number | null = null): Promise<Res<{ veh: { id: string; t: string; mi: number | null } | null; casa: { id: string; dir: string; tenure: string } | null; pv: CopiaPV }>> {
   const at = (await c.query<{ at: Record<string, unknown> | null; fv: string[] | null; name: string }>(`select category_attrs as at, filter_values as fv, name from businesses where id = $1`, [negocio])).rows[0];
   if (!at) return no("Ese negocio no existe.", "That business does not exist.");
+  const sinPV: CopiaPV = { placa: null, vin: null };
   if (rubro === "auto") {
-    const v = (await c.query<{ id: string; t: string; size: string; make: string; mi: number | null }>(`select id::text, year || ' ' || make || ' ' || model as t, size, make, mileage as mi from user_vehicles where user_id = $1 and removed_at is null order by is_default desc, created_at desc limit 1`, [userId])).rows[0];
-    if (!v) return no("Agrega tu vehículo.", "Add your vehicle.");
-    const cls = v.size === "v" ? "s" : v.size, V = at.at?.veh as string[] | undefined, MK = at.at?.mk as string[] | undefined;
-    if ((V && !V.includes(cls)) || (MK && v.make !== "otra" && !MK.includes(v.make))) return no(`${at.name} no trabaja con tu vehículo.`, `${at.name} does not work on your vehicle.`);
-    return { ok: true, veh: { id: v.id, t: v.t, mi: v.mi }, casa: null };
+    const V = at.at?.veh as string[] | undefined, MK = at.at?.mk as string[] | undefined, noTrabaja = no(`${at.name} no trabaja con tu vehículo.`, `${at.name} does not work on your vehicle.`);
+    // B3 · El perfil de la subcategoría del servicio puede pedir el vehículo como opcional o no pedirlo (si no lo pide, no se liga).
+    const v = pideVeh === "no" ? undefined : (await c.query<{ id: string; t: string; size: string; make: string; mi: number | null; placa: string | null; vin: string | null }>(
+      `select id::text, year || ' ' || make || ' ' || model as t, size, make, mileage as mi, plate as placa, vin from user_vehicles where user_id = $1 and removed_at is null order by is_default desc, created_at desc limit 1`, [userId])).rows[0];
+    if (!v) {
+      if (pideVeh === "req") return no("Agrega tu vehículo.", "Add your vehicle.");
+      // Sin vehículo guardado: el tamaño que eligió (z: 0 carro, 1 SUV o pickup, 2 van) se traduce a su clase y pasa la misma compatibilidad del negocio.
+      const tam = z != null ? (["c", "s", "v"] as const)[z] : undefined, cls = tam === "v" ? "s" : tam;
+      if (cls && V && !V.includes(cls)) return noTrabaja;
+      return { ok: true, veh: null, casa: null, pv: sinPV };
+    }
+    const cls = v.size === "v" ? "s" : v.size;
+    if ((V && !V.includes(cls)) || (MK && v.make !== "otra" && !MK.includes(v.make))) return noTrabaja;
+    return { ok: true, veh: { id: v.id, t: v.t, mi: v.mi }, casa: null, pv: { placa: v.placa, vin: v.vin } };
   }
   const h = (await c.query<{ id: string; dir: string; tenure: string; enZona: boolean }>(
     `select h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, h.tenure,
@@ -59,18 +72,21 @@ async function suyo(c: Q, userId: string, negocio: string, rubro: "auto" | "hoga
   if (!h.enZona) return no(`Tu casa queda fuera de la zona de ${at.name}.`, `Your home is outside ${at.name}'s area.`);
   const fv = at.fv ?? [];
   if (h.tenure === "inq" && (fv.includes("dueno") || fv.includes("land")) && !fv.includes("inq")) return no(`${at.name} solo trabaja con dueños de casa.`, `${at.name} only works with homeowners.`);
-  return { ok: true, veh: null, casa: { id: h.id, dir: h.dir, tenure: h.tenure } };
+  return { ok: true, veh: null, casa: { id: h.id, dir: h.dir, tenure: h.tenure }, pv: sinPV };
 }
 
 /* ── Pedir un pre-estimado ── */
-export type PreIn = { negocio: string; svc: string; luces?: string[]; nota: string; code?: string; cuando: string; area?: string | null; marca?: string; edad?: string; fotos: string[]; clave: string };
+export type PreIn = { negocio: string; svc: string; luces?: string[]; nota: string; code?: string; cuando: string; area?: string | null; marca?: string; edad?: string; fotos: string[]; clave: string;
+  /* B3 · Con perfil de subcategoría: las respuestas a las preguntas del servicio, por posición (la pregunta la pone el servidor), y «va por seguro». */
+  resp?: string[]; seguro?: boolean | null;
+  /* Sin vehículo guardado: el tamaño elegido en la hoja (0 carro, 1 SUV o pickup, 2 van), para la compatibilidad con el negocio. */
+  z?: number | null };
 export async function pedirPre(userId: string, f: PreIn): Promise<Res<{ numero: string }>> {
   if (!UUID.test(String(f?.clave)) || !/^\d{1,18}$/.test(String(f?.svc)) || typeof f.negocio !== "string") return no("Revisa tu solicitud y vuelve a intentarlo.", "Check your request and try again.");
   const nota = String(f.nota ?? "").trim().replace(/\s+/g, " ").slice(0, 400);
   if (TEL.test(nota)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
-  const luces = (Array.isArray(f.luces) ? f.luces : []).map(String).filter((z) => LUCES.includes(z)).slice(0, 6);
+  const luces0 = (Array.isArray(f.luces) ? f.luces : []).map(String).filter((z) => LUCES.includes(z)).slice(0, 6);
   const fotos = Array.isArray(f.fotos) ? [...new Set(f.fotos.map(String).filter((x) => UUID.test(x)))] : [];
-  if (!fotos.length) return no("Agrega al menos una foto o video.", "Add at least one photo or video.");
   if (fotos.length > 6) return no("Hasta 6 fotos.", "Up to 6 photos.");
   const cuando = CUANDO.includes(String(f.cuando)) ? String(f.cuando) : "sem";
   let numero = "", biz = "", svcN: { es: string; en: string } = { es: "", en: "" };
@@ -84,11 +100,18 @@ export async function pedirPre(userId: string, f: PreIn): Promise<Res<{ numero: 
     // 9n · Cotizaciones en pausa (Negocios 360° o el Catálogo por ciudad): el servidor no recibe la solicitud aunque la pantalla vieja siga abierta.
     if (s.pausa) return no(PAUSA_COT.es, PAUSA_COT.en);
     const rubro = s.cat === "NEG-AUTO" ? "auto" : s.cat === "NEG-HOGAR" ? "hogar" : null;
-    if (!rubro || !PRE_K[rubro]!.includes(s.k)) return no("Ese servicio tiene precio: resérvalo directo.", "That service has a price: book it directly.");
+    if (!rubro || !puedePre(rubro, s.k)) return no("Ese servicio tiene precio: resérvalo directo.", "That service has a price: book it directly.");
+    // B3 · Lo que pide el perfil de la subcategoría del servicio (del servidor). Sin perfil, como antes: fotos obligatorias y luces del tablero.
+    const A = await askServicio(f.negocio, s.id, c);
+    if ((A ? A.ask.fotos === "req" : true) && !fotos.length) return no("Agrega al menos una foto o video.", "Add at least one photo or video.");
+    const R = respuestasDe(f.resp, A?.preguntas ?? []);
+    if (!R.ok) return R;
+    const luces = A?.ask.sintomas === false ? [] : luces0;
     if (rubro === "auto" ? !luces.length && nota.length < 10 : nota.length < 10) return no("Cuéntanos qué pasa (al menos 10 letras).", "Tell us what is going on (at least 10 characters).");
     const area = rubro === "hogar" && AREAS.includes(String(f.area)) ? String(f.area) : null;
     if (rubro === "hogar" && !area) return no("Elige dónde es.", "Choose where it is.");
-    const u = await suyo(c, userId, f.negocio, rubro);
+    const z = Number.isInteger(f.z) && (f.z as number) >= 0 && (f.z as number) <= 2 ? (f.z as number) : null;
+    const u = await suyo(c, userId, f.negocio, rubro, A?.ask.veh ?? "req", z);
     if (!u.ok) return u;
     // Uno abierto por servicio: si ya lo pediste y está esperando, se abre ese.
     const abierto = (await c.query<{ number: string }>(
@@ -97,11 +120,15 @@ export async function pedirPre(userId: string, f: PreIn): Promise<Res<{ numero: 
     numero = `P-${(await c.query<{ n: string }>(`select nextval('service_request_seq')::text as n`)).rows[0]!.n}`;
     const form = { clave: f.clave, svc: s.name, k: s.k, nota, luces, code: rubro === "auto" ? String(f.code ?? "").toUpperCase().replace(/[^A-Z0-9 ,]/g, "").slice(0, 20) || null : null, cuando, area,
       marca: rubro === "hogar" ? String(f.marca ?? "").trim().slice(0, 40) || null : null, edad: rubro === "hogar" ? String(f.edad ?? "").trim().slice(0, 20) || null : null,
-      veh: u.veh, casa: u.casa ? { dir: u.casa.dir, tenure: u.casa.tenure } : null };
+      veh: u.veh, casa: u.casa ? { dir: u.casa.dir, tenure: u.casa.tenure } : null,
+      ...(A?.ask.seguro && typeof f.seguro === "boolean" ? { seguro: f.seguro } : {}) };
+    // Las respuestas y la copia de placa y VIN van en sus columnas (no dentro de form): el borrado de cuenta las anula (mapa de datos). La copia, solo
+    // si el perfil del servicio las pide y el vehículo las tiene.
+    const pv = pidePlacaVin(A) ? u.pv : { placa: null, vin: null };
     const id = (await c.query<{ id: string }>(
-      `insert into service_requests (number, mode, user_id, city_id, category_id, rubro, vehicle_id, home_id, form, respond_by)
-       values ($1, 'pre', $2, $3, $4, $5, $6::uuid, $7::uuid, $8::jsonb, now() + make_interval(hours => ${cfgSql("sol_pre_h")})) returning id::text`,
-      [numero, userId, s.city, s.cat, rubro, u.veh?.id ?? null, u.casa?.id ?? null, JSON.stringify(form)])).rows[0]!.id;
+      `insert into service_requests (number, mode, user_id, city_id, category_id, rubro, vehicle_id, home_id, form, respond_by, customer_answers, customer_plate, customer_vin)
+       values ($1, 'pre', $2, $3, $4, $5, $6::uuid, $7::uuid, $8::jsonb, now() + make_interval(hours => ${cfgSql("sol_pre_h")}), $9::jsonb, $10, $11) returning id::text`,
+      [numero, userId, s.city, s.cat, rubro, u.veh?.id ?? null, u.casa?.id ?? null, JSON.stringify(form), R.v ? JSON.stringify(R.v) : null, pv.placa, pv.vin])).rows[0]!.id;
     await c.query(`insert into request_targets (request_id, business_id, item_id) values ($1::bigint, $2, $3::bigint)`, [id, f.negocio, s.id]);
     const ok = await c.query(`update media set owner_kind = 'request', owner_id = $1, sort = array_position($3::uuid[], id) where id = any($3::uuid[]) and uploaded_by = $2 and owner_kind = 'user' and status = 'visible'`, [id, userId, fotos]);
     if (ok.rowCount !== fotos.length) { await c.query("rollback"); return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again."); }
@@ -198,7 +225,9 @@ export type SolicitudVista = {
   numero: string; mode: "pre" | "pq" | "em"; rubro: "auto" | "hogar"; st: string; enviada: string; vence: Bi | null; valida: Bi | null; svc: Bi; k: string;
   /* 9n-6 · El plazo de Configuración de este tipo (pre y pq en horas, em en minutos): «Nadie respondió en 48 h», «Nadie aceptó en 15 minutos». */
   plazo: number;
-  form: { nota: string; luces: string[]; code: string | null; cuando: string; area: string | null; marca: string | null; edad: string | null; veh: { t: string; mi: number | null } | null; casa: { dir: string } | null; areas?: string[]; medidas?: string | null; acceso?: string | null; ek?: string | null };
+  form: { nota: string; luces: string[]; code: string | null; cuando: string; area: string | null; marca: string | null; edad: string | null; veh: { t: string; mi: number | null } | null; casa: { dir: string } | null; areas?: string[]; medidas?: string | null; acceso?: string | null; ek?: string | null;
+    /* B3 · respuestas a las preguntas del servicio y «va por seguro» (null = no se preguntó); placa y VIN: la copia guardada al pedirla (solo si el perfil los pide); la persona siempre ve los suyos, el negocio solo mientras su destino sigue vivo. */
+    resp?: Respuesta[]; seguro?: boolean | null; placa?: string | null; vin?: string | null };
   linea911: Bi;
   fotos: string[]; destinos: Destino[]; otros: { id: string; nombre: string; foto: string | null; meta: string }[]; cita: string | null;
 };
@@ -206,9 +235,11 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
   if (!NUM.test(numero)) return null;
   await vencerSolicitudes({ userId });
   await vencerEmergencias({ userId });
-  const s = (await db().query<{ id: string; mode: SolicitudVista["mode"]; rubro: SolicitudVista["rubro"]; st: string; enviada: string; vence: Date | null; valida: Date | null; tz: string; form: Record<string, unknown>; cat: string; city: string; cita: string | null }>(
+  const s = (await db().query<{ id: string; mode: SolicitudVista["mode"]; rubro: SolicitudVista["rubro"]; st: string; enviada: string; vence: Date | null; valida: Date | null; tz: string; form: Record<string, unknown>; cat: string; city: string; cita: string | null;
+    resp: Respuesta[] | null; placa: string | null; vin: string | null }>(
     `select r.id::text, r.mode, r.rubro, r.status as st, to_char(r.created_at at time zone c.timezone, 'FMHH12:MI AM') as enviada,
             r.respond_by as vence, r.valid_until as valida, c.timezone as tz, r.form, r.category_id as cat, r.city_id as city,
+            r.customer_answers as resp, r.customer_plate as placa, r.customer_vin as vin,
             (select number from operations where id = r.operation_id) as cita
        from service_requests r join cities c on c.id = r.city_id where r.user_id = $1 and r.number = $2`, [userId, numero])).rows[0];
   if (!s) return null;
@@ -233,7 +264,8 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
   const P = await valores("sol_pre_h", "sol_pq_h", "sol_em_min");
   return { numero, mode: s.mode, rubro: s.rubro, st: s.st, enviada: s.enviada, plazo: s.mode === "em" ? P.sol_em_min : s.mode === "pq" ? P.sol_pq_h : P.sol_pre_h, vence: fechaBi(s.vence, s.tz, true), valida: fechaBi(s.valida, s.tz, false), svc: (f.svc as unknown as Bi) ?? { es: "", en: "" }, k: String(f.k ?? ""),
     form: { nota: String(f.nota ?? ""), luces: (f.luces as unknown as string[]) ?? [], code: (f.code as unknown as string) ?? null, cuando: String(f.cuando ?? "sem"), area: (f.area as unknown as string) ?? null, marca: (f.marca as unknown as string) ?? null, edad: (f.edad as unknown as string) ?? null,
-      veh: (f.veh as unknown as { t: string; mi: number | null }) ?? null, casa: (f.casa as unknown as { dir: string }) ?? null, areas: (f.areas as unknown as string[]) ?? [], medidas: (f.medidas as unknown as string) ?? null, acceso: (f.acceso as unknown as string) ?? null, ek: (f.ek as unknown as string) ?? null },
+      veh: (f.veh as unknown as { t: string; mi: number | null }) ?? null, casa: (f.casa as unknown as { dir: string }) ?? null, areas: (f.areas as unknown as string[]) ?? [], medidas: (f.medidas as unknown as string) ?? null, acceso: (f.acceso as unknown as string) ?? null, ek: (f.ek as unknown as string) ?? null,
+      resp: s.resp ?? [], seguro: typeof f.seguro === "boolean" ? f.seguro : null, placa: s.placa, vin: s.vin },
     linea911: LINE911,
     fotos, destinos: D.map(({ bid: _b, k: _k, svc: _s, ...d }) => d), otros, cita: s.cita };
 }
@@ -254,20 +286,26 @@ export type SolPanel = SolFila & { form: SolicitudVista["form"]; fotos: string[]
 export async function solicitudPanel(negocio: string, numero: string): Promise<SolPanel | null> {
   if (!NUM.test(numero)) return null;
   await vencerSolicitudes({ negocio });
-  const r = (await db().query<Omit<SolFila, "vence"> & { vence: Date; tz: string; id: string; form: Record<string, unknown>; reply: Destino["reply"]; otros: number }>(
+  const r = (await db().query<Omit<SolFila, "vence"> & { vence: Date; tz: string; id: string; form: Record<string, unknown>; reply: Destino["reply"]; otros: number; resp: Respuesta[] | null; placa: string | null; vin: string | null }>(
     `select /* pantalla */ r.id::text, r.number as numero, r.mode, coalesce(nullif(u.first_name, ''), 'Cliente') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as quien, r.form->'svc' as svc, t.status as st,
             floor(extract(epoch from now() - t.notified_at) / 60)::int as hace, r.respond_by as vence, ci.timezone as tz,
-            r.form#>>'{veh,t}' as veh, r.form#>>'{casa,dir}' as casa, r.form, t.reply, (select count(*)::int - 1 from request_targets x where x.request_id = r.id) as otros
+            r.form#>>'{veh,t}' as veh, r.form#>>'{casa,dir}' as casa, r.form, t.reply, (select count(*)::int - 1 from request_targets x where x.request_id = r.id) as otros,
+            r.customer_answers as resp,
+            -- La copia de placa y VIN solo para el negocio cuyo destino sigue vivo (no el que quedó cerrado, vencido o fuera) y nunca en la vista del equipo.
+            case when t.status in ('sent', 'rng', 'see') and not $3::boolean then r.customer_plate end as placa,
+            case when t.status in ('sent', 'rng', 'see') and not $3::boolean then r.customer_vin end as vin
        from request_targets t join service_requests r on r.id = t.request_id join users u on u.id = r.user_id join cities ci on ci.id = r.city_id
-      where t.business_id = $1 and r.number = $2 and r.mode in ('pre', 'pq')`, [negocio, numero])).rows[0];
+      where t.business_id = $1 and r.number = $2 and r.mode in ('pre', 'pq')`, [negocio, numero, soloLectura()])).rows[0];
   if (!r) return null;
   // 9n-23 · En la vista del equipo (solo lectura) mirarla no la marca vista por el negocio.
   if (!soloLectura()) await db().query(`update request_targets set seen_at = coalesce(seen_at, now()) where business_id = $1 and request_id = $2::bigint`, [negocio, r.id]);
   const f = r.form as Record<string, never>;
   const fotos = (await db().query<{ url: string }>(`select url from media where owner_kind = 'request' and owner_id = $1 and status = 'visible' order by sort`, [r.id])).rows.map((x) => x.url);
-  const { id: _i, form: _f, tz, vence, ...rest } = r;
+  const { id: _i, form: _f, tz, vence, resp, placa, vin, ...rest } = r;
   return { ...rest, vence: fechaBi(vence, tz, true)!, fotos, form: { nota: String(f.nota ?? ""), luces: (f.luces as unknown as string[]) ?? [], code: (f.code as unknown as string) ?? null, cuando: String(f.cuando ?? "sem"), area: (f.area as unknown as string) ?? null, marca: (f.marca as unknown as string) ?? null, edad: (f.edad as unknown as string) ?? null,
-    veh: (f.veh as unknown as { t: string; mi: number | null }) ?? null, casa: (f.casa as unknown as { dir: string }) ?? null } };
+    veh: (f.veh as unknown as { t: string; mi: number | null }) ?? null, casa: (f.casa as unknown as { dir: string }) ?? null,
+    // 9n-23 · En la vista del equipo (solo lectura) las respuestas libres no salen, como la nota privada.
+    resp: soloLectura() ? [] : resp ?? [], seguro: typeof f.seguro === "boolean" ? f.seguro : null, placa, vin } };
 }
 
 /* ── Reservar con el pre-estimado (lo llama el Booking dentro de su transacción): debe ser de la persona, de ese negocio,

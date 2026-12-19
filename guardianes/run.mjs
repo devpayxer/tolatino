@@ -3079,11 +3079,99 @@ const guardianes = {
     const av = sinComent(AV);
     for (const fn of ["misAvisos", "noLeidos"]) if (!/\$\{VISIBLE_AVISO\}/.test(cuerpoFn(av, fn))) falla(G, AV, 0, `«${fn}» muestra o cuenta avisos de algo oculto`);
     if (!/n\.merged_into is null/.test(cuerpoFn(av, "misAvisos"))) falla(G, AV, 0, "misAvisos muestra los avisos ya unidos a su grupo");
+    // Revisión del 18 dic: un aviso agrupado nombra a varios (actor_ids); con un bloqueo con cualquiera, en los dos sentidos, no se ve ni cuenta.
+    if (!/ub\.user_id = n\.user_id and ub\.target_user_id = any\(n\.actor_ids\)\) or \(ub\.target_user_id = n\.user_id and ub\.user_id = any\(n\.actor_ids\)\)/.test(av)) falla(G, AV, 0, "SIN_BLOQUEO_GRUPO no cubre a todos los del grupo en los dos sentidos");
+    for (const fn of ["misAvisos", "noLeidos"]) if (!/\$\{SIN_BLOQUEO_GRUPO\}/.test(cuerpoFn(av, fn))) falla(G, AV, 0, `«${fn}» nombra a alguien del grupo con quien hay un bloqueo`);
+    // Lo de antes en el grupo solo se nombra si sigue a la vista (comentario o respuesta visible, Me gusta puesto); el push del anterior que no salió, no sale.
+    for (const r of [/when 'c' then exists \(select 1 from com_comments c where c\.post_id = \$5::bigint and c\.author_user_id = a and c\.status = 'visible'\)/, /when 'r' then exists \(select 1 from com_comments c where c\.parent_id = \$5::bigint and c\.author_user_id = a and c\.status = 'visible'\)/, /when 'v' then exists \(select 1 from com_votes v where v\.target_kind = \$6::text and v\.target_id = \$5::bigint and v\.user_id = a and v\.v = 1\)/])
+      if (!r.test(ac)) falla(G, AC, 0, "avisarCom nombra a alguien cuyo comentario o Me gusta ya no está a la vista");
+    if (!/update push_outbox p set status = 'fallo'[^`]*where p\.notification_id = u\.id and p\.status = 'pendiente'`/.test(ac)) falla(G, AC, 0, "al unir un grupo, el push del aviso anterior que no salió sale igual");
     if (!/where id = \$2::bigint and user_id = \$1 returning href/.test(cuerpoFn(av, "abrirAviso"))) falla(G, AV, 0, "abrirAviso marca o abre el aviso de otra persona");
     const rt = sinComent(RT);
     if (!/const u = await yo\(\);\n  if \(!u\) return NO\(\);/.test(rt) || !/\n  if \(!\(await dentroDelTope\("avisos_vivo", u\.id, \d+, \d+\)\)\) return new Response\("", \{ status: 429/.test(rt)) falla(G, RT, 0, "la campana en vivo sin sesión o sin tope");
     if (!/event: n\\ndata: \$\{JSON\.stringify\(\{ n \}\)\}/.test(rt) || (rt.match(/ctl\.enqueue\(/g) ?? []).length !== 2) falla(G, RT, 0, "la campana en vivo manda algo más que el número");
     if (!/perform pg_notify\('avisos', new\.user_id::text\);/.test(readFileSync(M, "utf8"))) falla(G, M, 0, "notifications_vivo manda algo más que el id de la persona");
+  },
+
+  /* 18 dic (0484, decisión CR) · catalogoPorSubcategoria: la experiencia por subcategoría nace con su guardián (permisos del equipo y datos del negocio).
+     (1) Los servicios sugeridos NO llevan precio (el fundador: ningún dato «del aire»; el precio lo pone el negocio); (2) cada acción del Super Admin
+     sobre perfiles y plantillas pasa por hacer() (permiso del Catálogo), valida en el servidor, deja su renglón de auditoría y no borra nada; (3) el
+     panel solo liga un servicio a una subcategoría del PROPIO negocio y a una forma de cobrar de su perfil; (4) la lectura del catálogo es solo de
+     servidor; (5) la migración de contenido es la que sale de packages/db/catalogo/<rubro>.json (nadie la edita a mano). Al revés: alrevesCatalogoSub. */
+  catalogoPorSubcategoria() {
+    const G = "catalogoPorSubcategoria", M = "packages/db/migrations/0484_catalogo_por_subcategoria.sql", AS = "apps/web/app/admin/acciones-catalogo-sub.ts", AO = "apps/web/app/panel/acciones-oficios.ts", L = "apps/web/lib/catalogo-sub.ts", GEN = "scripts/catalogo/generar.mjs";
+    for (const f of [M, AS, AO, L, GEN]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del catálogo por subcategoría");
+    const m = readFileSync(M, "utf8").replace(/^\s*--.*$/gm, ""), tabla = /create table if not exists service_templates \(([\s\S]*?)\n\);/.exec(m)?.[1] ?? "";
+    if (!tabla) falla(G, M, 0, "no encuentro la tabla service_templates");
+    if (/\b(price|cents|precio)\w*\b/i.test(tabla)) falla(G, M, 0, "un servicio sugerido no lleva precio: el precio lo pone el negocio");
+    if (!/status\s+text not null default 'on' check \(status in \('on', 'off'\)\)/.test(tabla)) falla(G, M, 0, "una plantilla se apaga (status), no se borra");
+    const as = sinComent(AS), h = cuerpoFn(as, "hacer");
+    if (!/if \(!s \|\| !s\.puede\("cat", "editar"\)\) return no\(/.test(h) || !/await tx\(/.test(h)) falla(G, AS, 0, "hacer() debe exigir el permiso del Catálogo y correr en una transacción");
+    if (/\bdelete\s+from\b/i.test(as)) falla(G, AS, 0, "el catálogo no borra: apaga");
+    const acciones = [...as.matchAll(/\nexport async function (\w+)\(/g)].map((x) => x[1]);
+    if (acciones.length < 5) falla(G, AS, 0, "faltan acciones del catálogo por subcategoría (perfil, agregar, editar, estado, orden)");
+    for (const a of acciones) {
+      const c = cuerpoFn(as, a);
+      if (!/return hacer\(async \(c, s/.test(c)) falla(G, AS, 0, `«${a}» no pasa por hacer(): sin permiso del Catálogo`);
+      if (!/await auditar\(c, \{ actor: s\.id,/.test(c)) falla(G, AS, 0, `«${a}» cambia el catálogo sin su renglón de auditoría`);
+      if (!/motivo/.test(c.split("\n")[1] ?? "")) falla(G, AS, 0, `«${a}» no pide motivo`);
+    }
+    if (!/validarPerfil\(KINDS\[rubro\], /.test(cuerpoFn(as, "perfilGuardar"))) falla(G, AS, 0, "perfilGuardar no valida el perfil en el servidor con las formas de cobrar del rubro");
+    for (const a of ["plantillaAgregar", "plantillaEditar"]) if (!/validarPlantilla\(p\.kinds, /.test(cuerpoFn(as, a))) falla(G, AS, 0, `«${a}» no valida la plantilla con las formas de cobrar del perfil`);
+    const ao = sinComent(AO);
+    if (!/from businesses where id = \$1 and subcategory_ids @> array\[\$2\]/.test(ao)) falla(G, AO, 0, "un servicio se liga a una subcategoría que no es del negocio");
+    if (!/if \(perfil && !perfil\.kinds\.includes\(v\.v\.k\)\) return no\(/.test(ao)) falla(G, AO, 0, "un servicio nuevo acepta una forma de cobrar que no es de su subcategoría");
+    if (!/if \(!t \|\| !t\.on \|\| \(p\?\.subcategory_id != null && t\.sub !== sub && !t\.fusionada\)\) return no\(/.test(ao)) falla(G, AO, 0, "un servicio se liga a una plantilla apagada o de otra subcategoría");
+    // Revisión del 18 dic: un servicio que nace de una plantilla trae SU precio (el servidor lo exige), y solo se liga a una especialidad encendida.
+    if (!/return no\("Ponle tu precio\.", "Set your price\."\)/.test(ao)) falla(G, AO, 0, "un servicio sugerido se guarda sin precio");
+    if (!/from subcategorias_vivas where id = \$1 for share/.test(ao)) falla(G, AO, 0, "un servicio se liga a una especialidad apagada");
+    // El Super Admin: encender una plantilla respeta las formas de cobrar del perfil, y la experiencia por subcategoría solo existe en las categorías habilitadas.
+    if (!/CATEGORIAS_CON_EXPERIENCIA/.test(cuerpoFn(as, "perfilGuardar")) || !/CATEGORIAS_CON_EXPERIENCIA/.test(cuerpoFn(as, "plantillaAgregar"))) falla(G, AS, 0, "se puede crear una experiencia por subcategoría en una categoría que no la tiene habilitada");
+    if (!/^import "server-only";/.test(readFileSync(L, "utf8"))) falla(G, L, 0, "la lectura del catálogo por subcategoría es solo de servidor");
+    for (const j of readdirSync("packages/db/catalogo").filter((x) => x.endsWith(".json"))) {
+      const r = lanzar(process.execPath, [GEN, j.replace(/\.json$/, ""), "--revisar"], { encoding: "utf8" });
+      if (r.status !== 0) falla(G, `packages/db/catalogo/${j}`, 0, `la migración de contenido no es la que sale del JSON: ${String(r.stderr || r.stdout).trim().split("\n").pop().slice(0, 160)}`);
+    }
+  },
+
+  /* 19 dic (0487, decisión CR, mandato B) · reservaPorServicio: la reserva que pide lo que dice el perfil de la subcategoría nace con su guardián (datos
+     personales y dinero). (1) El servidor lee el perfil y las preguntas del servicio de la base (nunca del cliente) y copia la pregunta de la plantilla
+     junto a cada respuesta; las respuestas van recortadas, sin teléfonos y como mucho tres; (2) todo lo que puede rechazar la cita va ANTES de retener la
+     tarjeta; (3) la placa y el VIN se copian a la cita o a la solicitud SOLO si el perfil del servicio los pide, en columnas propias (nunca dentro de
+     details ni de form); el negocio los ve mientras la cita está abierta y hasta 30 días después de cerrarse (en una solicitud, solo el destino vivo) y el
+     equipo, en su vista de solo lectura, no ve placa, VIN ni respuestas; (4) al borrar la cuenta, placa, VIN y respuestas se anulan en el vehículo, la cita
+     y la solicitud (mapa de datos), y la base rechaza un VIN o una placa con otra forma. Al revés: alrevesReservaServicio. */
+  reservaPorServicio() {
+    const G = "reservaPorServicio", V = "apps/web/lib/visitas.ts", S = "apps/web/lib/solicitudes.ts", L = "apps/web/lib/catalogo-sub.ts", M = "packages/db/migrations/0487_auto_reserva_por_servicio.sql", MAPA = "packages/db/mapa-de-datos.json";
+    for (const f of [V, S, L, M, MAPA]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de la reserva por servicio");
+    const v = sinComent(V), sol = sinComent(S), l = sinComent(L);
+    if (!/const A = await askServicio\(negocio, s\.id, c\)/.test(v) || !/const A = await askServicio\(f\.negocio, s\.id, c\)/.test(sol)) falla(G, V, 0, "el perfil del servicio no sale de la base (askServicio con el negocio y el servicio del servidor)");
+    for (const [f, t] of [[V, v], [S, sol]]) if (!/respuestasDe\(f\.resp, A\?\.preguntas \?\? \[\]\)/.test(t)) falla(G, f, 0, "las respuestas no se arman con las preguntas de la plantilla que leyó el servidor");
+    const a = cuerpoFn(l, "askServicio"), r = cuerpoFn(l, "respuestasDe");
+    if (!/where i\.id = \$1::bigint and i\.business_id = \$2/.test(a)) falla(G, L, 0, "askServicio lee un servicio que no es de ese negocio");
+    if (!/preguntas\.slice\(0, 3\)/.test(r) || !/const a = txt\(L\[i\], 200\);/.test(r) || !/if \(TEL_R\.test\(a\)\) return \{ ok: false,/.test(r) || !/out\.push\(\{ q: \{ es: q\.es, en: q\.en \|\| q\.es \}, a \}\);/.test(r))
+      falla(G, L, 0, "respuestasDe debe recortar a 3 respuestas de 200 letras, sin teléfonos, y copiar la pregunta de la plantilla");
+    const iRet = v.indexOf("pasarela.retener("), antes = iRet < 0 ? "" : v.slice(0, iRet);
+    if (iRet < 0) falla(G, V, 0, "no encuentro dónde se retiene el depósito");
+    else for (const [re, que] of [[/respuestasDe\(f\.resp/, "las respuestas"], [/A\?\.ask\.fotos === "req" && !fotos\.length/, "las fotos obligatorias"], [/await usarPre\(c, userId/, "el pre-estimado"]])
+      if (!re.test(antes)) falla(G, V, 0, `se valida ${que} después de retener la tarjeta (una retención sin cita)`);
+    // Revisión del 19 dic: la copia de placa y VIN solo si el perfil los pide, en sus columnas, con plazo para el negocio y nunca para el equipo.
+    const CP = "apps/web/lib/citas-panel.ts", cp = existsSync(CP) ? sinComent(CP) : "";
+    if (!/export const pidePlacaVin = \(A: AskServicio \| null\): boolean => A\?\.ask\.vin === "req" \|\| A\?\.ask\.vin === "opt";/.test(l)) falla(G, L, 0, "pidePlacaVin debe decir que sí solo cuando el perfil pide la placa o el VIN");
+    if (!/const pv = veh && pidePlacaVin\(A\) \? \{ plate: veh\.plate, vin: veh\.vin \} : \{ plate: null, vin: null \};/.test(v)) falla(G, V, 0, "la cita copia la placa y el VIN aunque el perfil del servicio no los pida");
+    if (!/const pv = pidePlacaVin\(A\) \? u\.pv : \{ placa: null, vin: null \};/.test(sol)) falla(G, S, 0, "la solicitud copia la placa y el VIN aunque el perfil del servicio no los pida");
+    if (!/veh: \{ id: veh\.id, t: veh\.t, size: veh\.size, mi: veh\.mileage \} \}/.test(v)) falla(G, V, 0, "la placa o el VIN van dentro de details: su sitio son las columnas que el borrado de cuenta anula");
+    if (/\buser_vehicles\b/.test(cp)) falla(G, CP, 0, "el panel del negocio lee la placa y el VIN en vivo del vehículo del cliente (los ve aunque el servicio no los pida y sin plazo)");
+    if (!/export const PV_DIAS = 30;/.test(cp) || !/case when not \$3::boolean and \$\{PV_VISIBLE\} then o\.customer_plate end as placa, case when not \$3::boolean and \$\{PV_VISIBLE\} then o\.customer_vin end as vin/.test(cp) || !/\[negocio, numero, soloLectura\(\)\]/.test(cp))
+      falla(G, CP, 0, "el negocio ve la placa y el VIN sin plazo, o el equipo los ve en su vista de solo lectura");
+    if (!/case when t\.status in \('sent', 'rng', 'see'\) and not \$3::boolean then r\.customer_plate end as placa,\s*case when t\.status in \('sent', 'rng', 'see'\) and not \$3::boolean then r\.customer_vin end as vin/.test(sol) || !/resp: soloLectura\(\) \? \[\] : /.test(sol))
+      falla(G, S, 0, "un negocio cuyo destino ya no está vivo, o el equipo en solo lectura, ve la placa, el VIN o las respuestas de la solicitud");
+    const m = readFileSync(M, "utf8");
+    if (!/check \(plate is null or plate ~ '\^\[A-Z0-9\]\{2,10\}\$'\)/.test(m) || !/check \(vin is null or vin_valido\(vin\)\)/.test(m) || !/jsonb_array_length\(customer_answers\) between 1 and 3/.test(m)) falla(G, M, 0, "la base debe rechazar una placa o un VIN con otra forma y más de tres respuestas");
+    const mapa = JSON.parse(readFileSync(MAPA, "utf8")).tablas ?? {};
+    const set = (t) => (mapa[t]?.reglas ?? []).map((x) => x.set ?? {}).reduce((o, x) => ({ ...o, ...x }), {});
+    if (set("user_vehicles").plate !== "null" || set("user_vehicles").vin !== "null") falla(G, MAPA, 0, "al borrar la cuenta, la placa y el VIN deben vaciarse");
+    for (const t of ["operations", "service_requests"]) for (const c of ["customer_answers", "customer_plate", "customer_vin"]) if (set(t)[c] !== "null") falla(G, MAPA, 0, `al borrar la cuenta, ${t}.${c} debe anularse`);
   },
 
   /* 5b. Ningún aviso de la Comunidad sale por SMS (§3): toda plantilla com_* de notif_templates va con sms = false. */
@@ -19691,7 +19779,7 @@ const guardianes = {
     // (4) La clase entera: cada acción exportada del Super Admin pasa por su sitio (CAMINOS: llama a la función, o es ella) o va en SIN_NEGOCIO con su
     // motivo. POR SITIO (archivo + función); una nueva sin clasificar cae y una que ya no existe, también.
     const CAMINOS = {
-      [AN]: Object.fromEntries(["mensajeAlDueno", "invitarReclamar", "cambiarEstado", "restaurar", "cierreTemporal", "reabrir", "sello", "editarCampo", "foto", "staffPagina", "nota", "licencia", "platoOcultar",
+      [AN]: Object.fromEntries(["mensajeAlDueno", "invitarReclamar", "cambiarEstado", "restaurar", "cierreTemporal", "reabrir", "sello", "editarCampo", "especialidadesCambiar", "foto", "staffPagina", "nota", "licencia", "platoOcultar",
         "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoNoche", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado",
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo"].map((x) => [x, ["hacer"]])),
       [PL]: Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])),
@@ -19723,6 +19811,7 @@ const guardianes = {
     };
     const SIN_NEGOCIO = [
       [AN, ["exportarNegocios"], "exporta la lista (lectura con motivo y auditoría): no cambia ningún negocio"],
+      ["apps/web/app/admin/acciones-catalogo-sub.ts", ["perfilGuardar", "plantillaAgregar", "plantillaEditar", "plantillaEstado", "plantillaMover"], "el catálogo por subcategoría (perfil y servicios sugeridos de toda la plataforma, 0484): no recibe ni cambia un negocio"],
       [PL, ["comisionProgramar", "impuestoProgramar", "ingresosCsv", "margenGuardar", "margenAnular", "margenSimular"], "reglas de toda la ciudad (comisiones, impuestos y Márgenes, con su simulador) o un CSV: no son de un negocio"],
       [ACP, ["compaInterruptor", "compaTope", "compaSimular", "compaMarcar", "compaDesmarcar", "compaNoSupo"], "interruptores y topes de toda la plataforma, el simulador del sandbox y las marcas de calidad de una respuesta (no cambian un negocio); pausar, levantar, la conversación y los números pasan por la regla"],
       [AGM, ["gamRenombrar", "gamCondicion", "gamRegla", "gamTope", "gamExcluir", "gamCerrarMes", "usrAjustarPuntos", "usrPisoRango", "gamMonedaRegla", "usrAjustarMonedas"], "reglas de puntos y rangos o lo de una persona (su persona: equipoNoActuaSobreSuPersona)"],
@@ -27701,6 +27790,8 @@ const guardianes = {
     // Los avisos llevan la marca junto al nombre de quien los provoca (en el idioma de quien los recibe).
     const H = "apps/web/lib/comunidad-hilo.ts";
     if (existsSync(H) && (sinComent(H).match(/\{ nombre: nombreConMarca\(yo\.nombre, yo\.anfitrion\)/g) ?? []).length < 2) falla(G, H, 0, "el aviso de un comentario o de «Me sirvió» pinta el nombre sin la marca de anfitrión");
+    // 18 dic (0483) · Cada aviso agrupado de la Comunidad (avisarCom: comentarios, respuestas, menciones, Me gusta) también lleva la marca.
+    if (existsSync(H)) for (const m of sinComent(H).matchAll(/avisarCom\([^{]*\{ nombre: ([^,]+?),/g)) if (!/^nombreConMarca\(yo\.nombre$/.test(m[1])) falla(G, H, 0, "un aviso de la Comunidad (avisarCom) pinta el nombre sin la marca de anfitrión");
     // Por clase: cada pantalla que pinta a un autor de la Comunidad usa marcaAnfitrion().
     // 5b · Publicacion.tsx: el lado «Quien publica» del escritorio pintaba el rango (Recluta) de una voz en vez de su marca (cazado en las capturas).
     const SITIOS = ["apps/web/app/(app)/comunidad/Tarjeta.tsx", "apps/web/app/(app)/comunidad/p/[id]/Hilo.tsx", "apps/web/app/(app)/comunidad/p/[id]/Publicacion.tsx", "apps/web/app/(app)/comunidad/v/[id]/Vecino.tsx",
