@@ -42,3 +42,18 @@ E. Cierre del triángulo (analítica y colas por subcategoría, ayuda ES/EN, gua
 4. La lista de servicios se revisó antes de cargarla: aprobada (428 servicios, 40 subcategorías). Sin precios: el negocio pone el suyo.
 
 BU: RepairPal, YourMechanic, Jiffy Lube, Valvoline, Safelite, Caliber, Spiffy, Discount Tire, Urgently/Honk, Yelp, Openbay (4 confirmadas en web hoy; el resto se verifica con captura antes de citarlo como base).
+
+## Mandato B · La página pública (plan del 19 dic)
+La ficha conserva su diseño (decisión del fundador): solo cambian la página de categoría y la pestaña de servicios, con las piezas que ya existen.
+
+Piezas y orden:
+- **B0 · servidor y datos (Opus):** familias en el contexto de la categoría; «desde» real de los servicios y botón de la subcategoría principal por tarjeta; `oficiosPublico` con subcategoría, plantilla, botón, especialidades y `esp`; una sola fuente de compatibilidad (marcas y tipos); filtros derivados de `esp`; migración 0486 (filtros «Sala de espera» y «Qué atiende», sinónimos de búsqueda como «polarizado»).
+- **B1 · página de categoría (Sonnet):** fila «Qué necesitas» con las 10 familias (salen de la base), píldoras de la tarjeta desde servicios reales y `esp`, filtros que no aplican escondidos al elegir una familia, botón de Patrocinados por familia.
+- **B2 · ficha › servicios (Sonnet):** servicios agrupados por especialidad cuando hay más de una, botón de cada servicio según su familia (con la lógica de hoy como respaldo), datos de la especialidad en las notas, rótulo del equipo.
+- **B3 · reserva por servicio (Opus el servidor, Sonnet la pantalla):** el paso «Tu carro» pide lo que dice el perfil de la subcategoría (vehículo, placa o VIN opcional, fotos, qué le pasa, seguro) y hace las preguntas de la plantilla; las respuestas se guardan en la cita y se ven en el panel, en Mi cuenta y en la vista de solo lectura del equipo. La ubicación del cliente queda para el mandato C (a domicilio y urgencias).
+- **Datos de ejemplo (Sonnet):** `esp` en los negocios de ejemplo y respuestas en las citas de ejemplo.
+- Una ronda de revisión por otro modelo, verificación completa y una subida.
+
+Iconos de la fila: se reusan los que ya están compilados (provisionales, como otros nueve); si el fundador quiere propios, van por Creattie.
+Comparado (BU): Yelp y Thumbtack (fila de necesidades y «Request a quote» o «Book» según el negocio), RepairPal (precio «desde» por servicio), Fresha y Perfil de Negocio de Google (servicios agrupados por categoría), YourMechanic y Safelite (preguntas por servicio, placa o VIN).
+Costo estimado: 1.5 a 2 días.
