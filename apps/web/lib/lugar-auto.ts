@@ -83,14 +83,15 @@ export async function lugarDe(c: Q, userId: string, entrada: EntradaLugar, negoc
   return { ok: true, lugar: { texto, ref, lat, lng, ciudad } };
 }
 
-/* Lo que el negocio ve del lugar de una cita o de una solicitud. Exacto (dirección, referencia y punto) solo si es el negocio de esa cita
-   confirmada (o en curso), el que tomó la urgencia o el de la cita confirmada que nació de ese pre-estimado, y no es la vista de solo lectura del equipo. Si no: la zona aproximada y las millas.
+/* Lo que el negocio ve del lugar de una cita o de una solicitud. Exacto (dirección, referencia, punto y destino del remolque) solo si es el negocio
+   de esa cita mientras está confirmada (o en curso), o el de la cita confirmada que nació de esa urgencia o de ese pre-estimado, y no es la vista de
+   solo lectura del equipo. Cuando la cita termina o se cancela, lo exacto deja de salir. Si no: la zona aproximada y las millas.
    Un negocio que no es de esa cita ni recibió esa solicitud no ve nada (null). La condición vive en la consulta: lo exacto no sale de la base
    si no toca. */
 export type LugarVista =
-  | { exacto: true; texto: string; ref: string | null; lat: number; lng: number; millas: number | null }
+  | { exacto: true; texto: string; ref: string | null; dest: string | null; lat: number; lng: number; millas: number | null }
   | { exacto: false; zona: { lat: number; lng: number }; millas: number | null };
-type FilaVista = { ok: boolean; texto: string | null; ref: string | null; lat: number | null; lng: number | null; zona_lat: number | null; zona_lng: number | null; millas: string | null };
+type FilaVista = { ok: boolean; texto: string | null; ref: string | null; dest: string | null; lat: number | null; lng: number | null; zona_lat: number | null; zona_lng: number | null; millas: string | null };
 
 export async function lugarCita(c: Q, q: { negocio: string; opId: string | number } | { negocio: string; solicitudId: string | number }): Promise<LugarVista | null> {
   const puede = !soloLectura();
@@ -98,30 +99,29 @@ export async function lugarCita(c: Q, q: { negocio: string; opId: string | numbe
   if ("opId" in q) {
     if (!ID.test(String(q.opId))) return null;
     f = (await c.query<FilaVista>(
-      `with x as (select o.address_text, o.address_ref, o.address_geom, b.geo as bgeo, ($3::boolean and o.status = 'confirmed') as ok
+      `with x as (select o.address_text, o.address_ref, o.address_geom, o.tow_dest, b.geo as bgeo, ($3::boolean and o.status = 'confirmed') as ok
                     from operations o join businesses b on b.id = o.business_id
                    where o.id = $1::bigint and o.business_id = $2 and o.address_geom is not null)
-       select x.ok, case when x.ok then x.address_text end as texto, case when x.ok then x.address_ref end as ref,
+       select x.ok, case when x.ok then x.address_text end as texto, case when x.ok then x.address_ref end as ref, case when x.ok then x.tow_dest end as dest,
               case when x.ok then st_y(x.address_geom::geometry) end as lat, case when x.ok then st_x(x.address_geom::geometry) end as lng,
               ${ZONA_X}, round((st_distance(x.address_geom, x.bgeo) / ${MILLA_M})::numeric, 1) as millas from x`,
       [String(q.opId), q.negocio, puede])).rows[0];
   } else {
     if (!ID.test(String(q.solicitudId))) return null;
     f = (await c.query<FilaVista>(
-      `with x as (select sr.address_text, sr.address_ref, sr.address_geom, b.geo as bgeo,
-                         ($3::boolean and ((sr.accepted_business_id = $2 and sr.status = 'taken')
-                           or exists (select 1 from operations o where o.id = sr.operation_id and o.business_id = $2 and o.status = 'confirmed'))) as ok
+      `with x as (select sr.address_text, sr.address_ref, sr.address_geom, sr.tow_dest, b.geo as bgeo,
+                         ($3::boolean and exists (select 1 from operations o where o.id = sr.operation_id and o.business_id = $2 and o.status = 'confirmed')) as ok
                     from service_requests sr join businesses b on b.id = $2
                    where sr.id = $1::bigint and sr.address_geom is not null
                      and (sr.accepted_business_id = $2 or exists (select 1 from request_targets t where t.request_id = sr.id and t.business_id = $2)))
-       select x.ok, case when x.ok then x.address_text end as texto, case when x.ok then x.address_ref end as ref,
+       select x.ok, case when x.ok then x.address_text end as texto, case when x.ok then x.address_ref end as ref, case when x.ok then x.tow_dest end as dest,
               case when x.ok then st_y(x.address_geom::geometry) end as lat, case when x.ok then st_x(x.address_geom::geometry) end as lng,
               ${ZONA_X}, round((st_distance(x.address_geom, x.bgeo) / ${MILLA_M})::numeric, 1) as millas from x`,
       [String(q.solicitudId), q.negocio, puede])).rows[0];
   }
   if (!f) return null;
   const millas = f.millas == null ? null : Number(f.millas);
-  if (f.ok && f.texto != null && f.lat != null && f.lng != null) return { exacto: true, texto: f.texto, ref: f.ref, lat: Number(f.lat), lng: Number(f.lng), millas };
+  if (f.ok && f.texto != null && f.lat != null && f.lng != null) return { exacto: true, texto: f.texto, ref: f.ref, dest: f.dest, lat: Number(f.lat), lng: Number(f.lng), millas };
   if (f.zona_lat == null || f.zona_lng == null) return null;
   return { exacto: false, zona: { lat: Number(f.zona_lat), lng: Number(f.zona_lng) }, millas };
 }
