@@ -60,7 +60,7 @@ export function Solicitud({ s, es }: { s: SolicitudVista; es: boolean }) {
   const em = s.mode === "em", acc = s.destinos.find((x) => x.st === "taken");
   const stE = s.st === "cancelled" ? "cx" : s.st === "nobody" ? "exp" : s.st === "taken" ? "used" : "sent";
   if (em) {
-    H.sent = ["warning", "bg-danger/10", "var(--tl-danger)", E2("BUSCANDO QUIEN VAYA", "FINDING SOMEONE"), E2(`Se lo mandamos a ${n} ${n === 1 ? "negocio" : "negocios"} 24/7`, `Sent to ${n} ${n === 1 ? "business" : "businesses"} on 24/7 call`), E2("El primero que acepta, va. Suele tardar menos de 5 minutos. Hoy no se cobra nada.", "The first to accept comes. Usually under 5 minutes. Nothing is charged now.")];
+    H.sent = ["warning", "bg-danger/10", "var(--tl-danger)", E2("BUSCANDO QUIEN VAYA", "FINDING SOMEONE"), E2(`Se lo mandamos a ${n} ${n === 1 ? "negocio" : "negocios"} 24/7`, `Sent to ${n} ${n === 1 ? "business" : "businesses"} on 24/7 call`), auto ? E2("El primero que acepta, va a donde está tu carro. Suele tardar menos de 5 minutos. Hoy no se cobra nada.", "The first to accept comes to where your car is. Usually under 5 minutes. Nothing is charged now.") : E2("El primero que acepta, va. Suele tardar menos de 5 minutos. Hoy no se cobra nada.", "The first to accept comes. Usually under 5 minutes. Nothing is charged now.")];
     H.used = ["truck", "bg-action/10", "var(--tl-action)", E2("ACEPTÓ · VA EN CAMINO", "ACCEPTED · ON THE WAY"), acc?.negocio.nombre ?? "", acc ? E2(`Llega en unos ${acc.eta ?? 60} min. Salida ${dinero(acc.precio ?? 0)}${acc.recargo ? `, con el recargo de ${dinero(acc.recargo)} incluido` : ""}.`, `Arrives in about ${acc.eta ?? 60} min. Call-out ${dinero(acc.precio ?? 0)}${acc.recargo ? `, ${dinero(acc.recargo)} surcharge included` : ""}.`) : ""];
     H.exp = ["warning", "bg-danger/10", "var(--tl-danger)", E2("NADIE DISPONIBLE", "NOBODY AVAILABLE"), E2(`Nadie aceptó en ${minTxt(s.plazo, true)}`, `Nobody accepted in ${minTxt(s.plazo, false)}`), E2("No se cobró nada. Mándalo otra vez o llama directo a uno.", "Nothing was charged. Send it again or call one directly.")];
     H.cx = ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADA", "CANCELLED"), E2("Ya no la necesitas", "No longer needed"), E2("No se cobró nada.", "Nothing was charged.")];
@@ -76,6 +76,8 @@ export function Solicitud({ s, es }: { s: SolicitudVista; es: boolean }) {
   const filas: [string, string][] = [
     ...(s.form.veh ? [[E2("VEHÍCULO", "VEHICLE"), `${s.form.veh.t}${s.form.veh.mi ? ` · ${s.form.veh.mi.toLocaleString("en-US")} mi` : ""}`] as [string, string]] : []),
     ...(s.form.casa ? [[E2("CASA", "HOME"), s.form.casa.dir] as [string, string]] : []),
+    ...(auto && em && s.lugar ? [[E2("DÓNDE ESTÁ TU CARRO", "WHERE YOUR CAR IS"), s.lugar.ref ? `${s.lugar.texto} · ${s.lugar.ref}` : s.lugar.texto] as [string, string]] : []),
+    ...(auto && em && s.form.dest ? [[E2("DESTINO", "DESTINATION"), s.form.dest] as [string, string]] : []),
     [em ? E2("QUÉ PASA", "WHAT HAPPENED") : E2("SERVICIO", "SERVICE"), nm(s.svc)],
     ...(s.form.area ? [[E2("DÓNDE", "WHERE"), (AREAS(es)[s.form.area] ?? s.form.area)] as [string, string]] : []),
     ...(s.form.areas?.length ? [[E2("DÓNDE", "WHERE"), s.form.areas.map((k) => (AREAS(es)[k] ?? k)).join(" · ")] as [string, string]] : []),
@@ -97,7 +99,7 @@ export function Solicitud({ s, es }: { s: SolicitudVista; es: boolean }) {
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
         <button type="button" aria-label={E2("Volver al negocio", "Back to the business")} onClick={() => router.push(`/n/${d.negocio.id}?tab=svc`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
         <div className="min-w-0 flex-1"><div className="truncate font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{nm(s.svc)}</div>
-          <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${em ? E2("EMERGENCIA #", "EMERGENCY #") : pq ? E2("PRESUPUESTOS #", "ESTIMATES #") : E2("PRE-ESTIMADO #", "PRE-ESTIMATE #")}${s.numero} · ${pq || em ? s.form.casa?.dir ?? "" : d.negocio.nombre}`.toUpperCase()}</div></div>
+          <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${em ? E2("EMERGENCIA #", "EMERGENCY #") : pq ? E2("PRESUPUESTOS #", "ESTIMATES #") : E2("PRE-ESTIMADO #", "PRE-ESTIMATE #")}${s.numero} · ${pq || em ? (auto && em ? s.lugar?.texto : s.form.casa?.dir) ?? "" : d.negocio.nombre}`.toUpperCase()}</div></div>
       </div>
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
         {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
