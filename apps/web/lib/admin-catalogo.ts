@@ -208,15 +208,6 @@ export async function cargoDealer() {
 }
 
 
-/* Nombre (es/en) de toda subcategoría a la que está ligado algún servicio de un negocio, viva o no (apagada o fusionada): el panel del propio negocio la
-   nombra en vez de mostrar su id. Nunca se usa en lo público (eso lee subcategorias_vivas). Una consulta. */
-export async function nombresSubDeServicios(negocio: string): Promise<Record<string, { es: string; en: string }>> {
-  const r = await db().query<{ id: string; es: string | null; en: string | null }>(
-    `select s.id, s.name->>'es' as es, s.name->>'en' as en from subcategories s
-      where s.id in (select i.subcategory_id from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and i.subcategory_id is not null)`, [negocio]);
-  return Object.fromEntries(r.rows.map((x) => [x.id, { es: x.es || x.id, en: x.en || x.es || x.id }]));
-}
-
 /* A2 · Catálogo › una subcategoría › «Experiencia y servicios»: su perfil (cómo se comporta) y sus plantillas de servicios, encendidas y apagadas, cada una con
    cuántos servicios de negocios la usan (una sola consulta agregada). `kinds` = las formas de cobrar que permite el rubro de su categoría (lib/oficios.ts). */
 export type PlantillaAdmin = Plantilla & { usos: number };

@@ -14,7 +14,10 @@ const casos = [
   [G, AS, '    await auditar(c, { actor: s.id, action: encender ? "catalogo.sub.plantilla_encender" : "catalogo.sub.plantilla_apagar",', '    void ({ actor: s.id, action: encender ? "catalogo.sub.plantilla_encender" : "catalogo.sub.plantilla_apagar",'], // sin auditoría
   [G, AO, 'from businesses where id = $1 and subcategory_ids @> array[$2]', 'from businesses where id = $1'], // la subcategoría de otro negocio
   [G, AO, '      if (perfil && !perfil.kinds.includes(v.v.k)) return no(', '      if (false && perfil && !perfil.kinds.includes(v.v.k)) return no('], // cualquier forma de cobrar
-  [G, AO, "      if (!t || (tpl !== antes?.tpl && !t.on) || (p?.subcategory_id != null && t.sub !== sub)) return no(", "      if (!t) return no("], // una plantilla apagada o ajena
+  [G, AO, "      if (!t || !t.on || (p?.subcategory_id != null && t.sub !== sub && !t.fusionada)) return no(", "      if (!t) return no("], // una plantilla apagada o ajena
+  [G, AO, '!(v.v.cents > 0)) return no("Ponle tu precio.", "Set your price.");', '!(v.v.cents > 0)) void 0;'], // un sugerido sin precio
+  [G, AO, 'from subcategorias_vivas where id = $1 for share', 'from subcategorias_vivas where id = $1'], // una especialidad que se apaga mientras se guarda
+  [G, AS, '    if (!CATEGORIAS_CON_EXPERIENCIA.includes(x.cat)) return sinExperiencia(E2);', ''], // experiencia de Auto en otra categoría
   [G, L, 'import "server-only";', ''], // el catálogo en el navegador
   [G, J, '"key": "cambio_de_aceite_convencional"', '"key": "cambio_de_aceite_normal"'], // el JSON ya no es la migración
 ];

@@ -64,8 +64,12 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
     // 4f-2: lo que renta (Tu herramienta › RENTA DE HERRAMIENTA · APARTADA 48 H, encendido por artículo).
     db().query<{ id: string; n: Bi; p: number; dep: number; on: boolean; quedan: number }>(`select id::text, name as n, price_cents as p, deposit_cents as dep, sell as on, stock_left as quedan from items where business_id = $1 and module = 'renta' and removed_at is null order by sort, items.id`, [negocio]),
     especialidadesVivas(negocio),
-    // Nombres de las subcategorías de sus servicios, vivas o no (las no vivas solo las lee la lib del catálogo; aquí es el panel del propio negocio).
-    import("./admin-catalogo").then((m) => m.nombresSubDeServicios(negocio)),
+    // Nombres de las subcategorías VIVAS a las que están ligados sus servicios (aunque ya no sean una de sus especialidades). Una apagada o fusionada no se
+    // nombra: la pantalla no muestra nada (guardián subcategoriasVivas: fuera del admin solo se leen las vivas).
+    db().query<{ id: string; es: string | null; en: string | null }>(
+      `select s.id, s.name->>'es' as es, s.name->>'en' as en from subcategorias_vivas s
+        where s.id in (select i.subcategory_id from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and i.subcategory_id is not null)`, [negocio])
+      .then((r) => Object.fromEntries(r.rows.filter((z) => z.es).map((z) => [z.id, { es: z.es!, en: z.en || z.es! }]))),
   ]);
   const x = b.rows[0];
   if (!x) return null;

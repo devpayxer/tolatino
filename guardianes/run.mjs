@@ -3121,7 +3121,12 @@ const guardianes = {
     const ao = sinComent(AO);
     if (!/from businesses where id = \$1 and subcategory_ids @> array\[\$2\]/.test(ao)) falla(G, AO, 0, "un servicio se liga a una subcategoría que no es del negocio");
     if (!/if \(perfil && !perfil\.kinds\.includes\(v\.v\.k\)\) return no\(/.test(ao)) falla(G, AO, 0, "un servicio nuevo acepta una forma de cobrar que no es de su subcategoría");
-    if (!/if \(!t \|\| \(tpl !== antes\?\.tpl && !t\.on\) \|\| \(p\?\.subcategory_id != null && t\.sub !== sub\)\) return no\(/.test(ao)) falla(G, AO, 0, "un servicio se liga a una plantilla apagada o de otra subcategoría");
+    if (!/if \(!t \|\| !t\.on \|\| \(p\?\.subcategory_id != null && t\.sub !== sub && !t\.fusionada\)\) return no\(/.test(ao)) falla(G, AO, 0, "un servicio se liga a una plantilla apagada o de otra subcategoría");
+    // Revisión del 18 dic: un servicio que nace de una plantilla trae SU precio (el servidor lo exige), y solo se liga a una especialidad encendida.
+    if (!/return no\("Ponle tu precio\.", "Set your price\."\)/.test(ao)) falla(G, AO, 0, "un servicio sugerido se guarda sin precio");
+    if (!/from subcategorias_vivas where id = \$1 for share/.test(ao)) falla(G, AO, 0, "un servicio se liga a una especialidad apagada");
+    // El Super Admin: encender una plantilla respeta las formas de cobrar del perfil, y la experiencia por subcategoría solo existe en las categorías habilitadas.
+    if (!/CATEGORIAS_CON_EXPERIENCIA/.test(cuerpoFn(as, "perfilGuardar")) || !/CATEGORIAS_CON_EXPERIENCIA/.test(cuerpoFn(as, "plantillaAgregar"))) falla(G, AS, 0, "se puede crear una experiencia por subcategoría en una categoría que no la tiene habilitada");
     if (!/^import "server-only";/.test(readFileSync(L, "utf8"))) falla(G, L, 0, "la lectura del catálogo por subcategoría es solo de servidor");
     for (const j of readdirSync("packages/db/catalogo").filter((x) => x.endsWith(".json"))) {
       const r = lanzar(process.execPath, [GEN, j.replace(/\.json$/, ""), "--revisar"], { encoding: "utf8" });
