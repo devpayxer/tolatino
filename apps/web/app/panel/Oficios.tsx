@@ -84,7 +84,7 @@ export function oficiosBloques(c: Ctx): Sec {
       tools: [{ l: E2("Ver página", "View page"), icon: "search", onClick: () => window.open(`/n/${c.d.id}?tab=svc`, "_blank", "noopener") }, { l: E2("Agregar", "Add"), icon: "plus", onClick: () => c.det("of:new") }, { l: ord ? E2("Listo", "Done") : E2("Ordenar", "Reorder"), icon: ord ? "check" : "filter", onClick: () => c.setUi({ ofOrd: !ord }) }] });
   }
   out.push(...sugeridosBloques(c));
-  const row = (s: Oficio): Fila => ({ key: s.id, ...(s.foto ? { img: `url("${s.foto}")` } : { imgIni: (s.name.es || "?").slice(0, 1).toUpperCase() }), imgW: "44px", t: s.name.es || E2("Sin nombre", "Untitled"), s: `${detalleL(X.rubro, s, es)}${X.espec.length > 1 && s.sub ? ` · ${espNombre(X, s.sub, es)}` : ""}`, r: precioL(s, es),
+  const row = (s: Oficio): Fila => ({ key: s.id, ...(s.foto ? { img: `url("${s.foto}")` } : { imgIni: (s.name.es || "?").slice(0, 1).toUpperCase() }), imgW: "44px", t: s.name.es || E2("Sin nombre", "Untitled"), s: `${detalleL(X.rubro, s, es)}${s.sub && espNombre(X, s.sub, es) && (X.espec.length > 1 || !X.espec.some((e) => e.id === s.sub)) ? ` · ${espNombre(X, s.sub, es)}` : ""}`, r: precioL(s, es),
     tag: s.adm != null ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : s.oculto ? E2("OCULTO", "HIDDEN") : null, tone: s.adm != null ? "danger" : "neutral", dim: s.oculto || s.adm != null, tgOn: !s.oculto,
     onTg: () => c.run(() => servicioVisible(c.d.id, s.id, s.oculto), s.oculto ? E2(`«${s.name.es}» ya sale en tu página.`, `“${s.name.es}” now shows on your page.`) : E2(`«${s.name.es}» oculto: no sale ni se reserva.`, `“${s.name.es}” hidden: not shown or booked.`)),
     onClick: () => c.det(`of:${s.id}`), acts: ord ? [{ l: E2("Subir", "Up"), onClick: () => c.run(() => servicioMover(c.d.id, s.id, -1)) }, { l: E2("Bajar", "Down"), onClick: () => c.run(() => servicioMover(c.d.id, s.id, 1)) }] : [] });
@@ -98,7 +98,8 @@ export function oficiosBloques(c: Ctx): Sec {
 }
 
 /* ── Sugeridos para tu negocio (0484): lo que suele hacer cada especialidad; el negocio marca lo que hace y pone SU precio (nunca se le sugiere uno) ── */
-const espNombre = (X: OfiPanel, id: string, es: boolean) => { const n = X.espec.find((e) => e.id === id)?.name; return n ? (es ? n.es : n.en || n.es) : id; };
+/* Nombre de la especialidad de un servicio: la viva, o el de la subcategoría que ya no está entre las suyas (subNombres); sin nombre, nada (nunca un id). */
+const espNombre = (X: OfiPanel, id: string, es: boolean) => { const n = X.espec.find((e) => e.id === id)?.name ?? X.subNombres[id]; return n ? (es ? n.es : n.en || n.es) || n.es || "" : ""; };
 function sugeridosBloques(c: Ctx): Bloque[] {
   const { E2, es, ui } = c, X = O(c);
   const grupos = X.espec.filter((e) => X.sug.some((t) => t.sub === e.id));
@@ -143,7 +144,7 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
   const F = c.form<FOf>(`det:of:${id}`, base), d = F.d, setF = F.set, out: (Bloque | null)[] = [];
   if (s0?.adm != null) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`To’Latino ocultó este servicio: no sale en tu página. Motivo: ${s0.adm}`, `To’Latino hid this service: it is not on your page. Reason: ${s0.adm}`) });
   const secName = X.secciones.find((s) => s.id === d.sec)?.name.es ?? d.newSec;
-  out.push({ type: "head", eye: `${E2("SERVICIO", "SERVICE")}${secName ? ` · ${secName.toUpperCase()}` : ""}${X.espec.length > 1 && d.sub ? ` · ${espNombre(X, d.sub, es).toUpperCase()}` : ""}`, t: isNew ? (d.tpl ? d.name || E2("Nuevo servicio", "New service") : E2("Nuevo servicio", "New service")) : s0!.name.es,
+  out.push({ type: "head", eye: `${E2("SERVICIO", "SERVICE")}${secName ? ` · ${secName.toUpperCase()}` : ""}${d.sub && espNombre(X, d.sub, es) && (X.espec.length > 1 || !X.espec.some((e) => e.id === d.sub)) ? ` · ${espNombre(X, d.sub, es).toUpperCase()}` : ""}`, t: isNew ? (d.tpl ? d.name || E2("Nuevo servicio", "New service") : E2("Nuevo servicio", "New service")) : s0!.name.es,
     s: isNew ? (d.tpl ? E2("Ya viene lleno: pon tu precio y guarda.", "It comes filled in: set your price and save.") : E2("Con nombre, cómo lo cobras y el tiempo ya se puede reservar.", "Name, how you charge and the time are enough to book.")) : undefined, onBack: back });
   out.push({ type: "photos", k: E2("FOTO · LA VE EL CLIENTE EN SERVICIOS Y AL RESERVAR", "PHOTO · CLIENTS SEE IT IN SERVICES AND WHEN BOOKING"), count: `${d.foto ? 1 : 0}/1`, cols: 3, items: d.foto ? [{ key: d.foto, bg: `url("${d.foto}")`, onClick: () => setF({ foto: null }) }] : [],
     addL: E2("Subir foto", "Upload photo"), onAdd: d.foto ? undefined : () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fs[0]!); if (r.ok && r.url) setF({ foto: r.url }); else c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); }) });
@@ -230,7 +231,7 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
   const miss = [d.name.trim().length < 2 ? E2("el nombre", "the name") : null, !d.sec && !d.newSec.trim() ? E2("la sección", "the section") : null,
     d.k === "cotiza" ? (!(cts(d.rng[0]) > 0 && cts(d.rng[1]) >= cts(d.rng[0])) ? E2("el rango", "the range") : null) : d.k === "lav" ? (!d.sz.every((v) => cts(v) > 0) ? E2("el precio de cada tamaño", "the price for each size") : null)
       : d.k === "diag" ? (!(cts(d.price) > 0 || cts(d.alt) > 0) ? E2("el precio si no hace el arreglo contigo", "the price if they do not repair with you") : null)
-      : (["desde", "hora", "area", "emer", "plan"].includes(d.k) || (!!d.tpl && !s0 && ["fijo", "insp", "goma"].includes(d.k))) && !cts(d.price) ? E2("el precio", "the price") : null].filter(Boolean);
+      : (["desde", "hora", "area", "emer", "plan"].includes(d.k) || (!!d.tpl && !s0 && ["fijo", "insp", "goma", "grua"].includes(d.k))) && !cts(d.price) ? E2("el precio", "the price") : null].filter(Boolean);
   if (miss.length && (F.dirty || isNew)) out.push({ type: "note", tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${miss.join(" · ")}.` });
   const tail = s0 ? [ui.ofDel === s0.id ? { l: E2(`Sí, quitar «${s0.name.es}»`, `Yes, remove “${s0.name.es}”`), v: "danger", icon: "trash", onClick: () => c.run(() => servicioQuitar(c.d.id, s0.id), E2("Quitado. Las citas ya hechas lo conservan.", "Removed. Bookings already made keep it."), () => { c.setUi({ ofDel: null }); back(); }) }
     : { l: E2("Quitar servicio", "Remove service"), v: "secondary", icon: "trash", onClick: () => c.setUi({ ofDel: s0.id }) }, ...(ui.ofDel === s0.id ? [{ l: "No", v: "secondary", onClick: () => c.setUi({ ofDel: null }) }] : [])] : [];
@@ -243,7 +244,7 @@ export function herramientaBloques(c: Ctx): Sec {
   const { E2 } = c, X = O(c), A = X.rubro === "auto", S = X.tool;
   const lock = (t: string, s: string): Fila => ({ icon: "lock", ibg: "rgba(11,14,18,.06)", ifg: "var(--tl-ink)", t, s, compact: true });
   const cols2 = c.desk ? "repeat(2,minmax(0,1fr))" : undefined;
-  const save = (p: Parameters<typeof herramientaGuardar>[1]) => c.run(() => herramientaGuardar(c.d.id, p), E2("Guardado · tu página ya lo dice.", "Saved · your page says so now."));
+  const save = (p: Parameters<typeof herramientaGuardar>[1]) => c.run(() => herramientaGuardar(c.d.id, p), E2("Guardado", "Saved"));
   const planesL = X.servicios.filter((s) => s.k === "plan" && s.adm == null);
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("LO QUE VENDES · TU HERRAMIENTA", "WHAT YOU SELL · YOUR TOOL"), t: A ? E2("Taller y estimados", "Shop and estimates") : E2("Visitas, planes y renta", "Visits, plans and rentals"),
     s: A ? E2("Tu tarifa, la garantía y a qué hora entregas el mismo día. El estimado le llega al cliente línea por línea y nada se hace sin su OK.", "Your rate, warranty and same-day cutoff. Customers get the estimate line by line and nothing is done without their OK.")
@@ -278,9 +279,9 @@ function espBloques(c: Ctx, save: (p: Parameters<typeof herramientaGuardar>[1]) 
   if (!pide.size || !["marcas", "tipos_veh", "espera_sala", "transporte_cortesia", "vende_piezas", "instala", "pago_plazos", "zona", "h24"].some((k) => pide.has(k))) return [];
   const e = X.esp, L = (k: string) => (es ? ESP[k]!.es : ESP[k]!.en), A = (k: string) => (es ? ESP[k]!.ayuda!.es : ESP[k]!.ayuda!.en);
   const lista = (k: "marcas" | "tipos_veh"): string[] => (Array.isArray(e[k]) ? (e[k] as unknown[]).map(String) : []);
-  const guardar = (p: Record<string, boolean | string[]>) => c.run(() => especialidadGuardar(c.d.id, p), E2("Guardado · tu página ya lo dice.", "Saved · your page says so now."));
+  const guardar = (p: Record<string, boolean | string[]>) => c.run(() => especialidadGuardar(c.d.id, p), E2("Guardado", "Saved"));
   const out: Bloque[] = [{ type: "group", k: E2("DATOS DE TU ESPECIALIDAD", "YOUR SPECIALTY DETAILS") },
-    { type: "note", tone: "info", icon: "info", t: E2("Solo lo que pide lo que haces. Se muestra en tu página y ayuda a que te encuentren.", "Only what your kind of work asks for. It shows on your page and helps people find you.") }];
+    { type: "note", tone: "info", icon: "info", t: E2("Con esto preparamos tu página y Buscar.", "We use this to set up your page and Search.") }];
   if (pide.has("zona")) out.push({ type: "chips", k: E2("ZONA QUE CUBRES · HASTA DÓNDE VAS", "AREA YOU COVER · HOW FAR YOU GO"), items: [10, 15, 20, 30].map((z) => ({ l: `${z} mi`, v: S.zone === z ? "selected" : "filter", onClick: () => save({ zone: z }) })) });
   const sw = ["espera_sala", "transporte_cortesia", "vende_piezas", "instala", "pago_plazos"].filter((k) => pide.has(k)),
     filas = [...sw.map((k): Fila => ({ icon: "check", t: L(k), s: A(k), tgOn: e[k] === true, onTg: () => guardar({ [k]: e[k] !== true }) })),

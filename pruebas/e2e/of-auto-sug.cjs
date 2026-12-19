@@ -3,7 +3,7 @@
 // que no es de la especialidad se rechaza en el servidor; un negocio de Hogar no ve el bloque. Deja la base como estaba (salvo las líneas de auditoría, que son de solo inserción).
 const ENT = require('../lib/entorno.cjs');
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
-const OUT = ENT.S + '/cap/', B = ENT.B, T = 'taller-hermanos-pena', H = 'plomeria-rodriguez', TPL = '466'; // «Lectura de códigos con escáner» (NEG-AUTO-04 · fijo)
+const OUT = process.env.CAP_DIR ? process.env.CAP_DIR + '/' : ENT.S + '/cap/', B = ENT.B, T = 'taller-hermanos-pena', H = 'plomeria-rodriguez';
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
 const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql('delete from otp_codes'); const a = await api(p, '/api/cuenta/codigo', { telefono: tel }); await api(p, '/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba }); };
@@ -12,10 +12,21 @@ const vis = async (l) => { const n = await l.count(); for (let i = 0; i < n; i++
 const clic = async (l) => { for (let i = 0; i < 24; i++) { const x = await vis(l); if (x) return x.click(); await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l + ' · la página dice: ' + (await l.page().locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)); };
 const espera = async (f, v) => { for (let i = 0; i < 40; i++) { if (f() === v) return v; await new Promise((r) => setTimeout(r, 250)); } return f(); };
 const llenar = async (p, label, v) => { const re = new RegExp('^' + label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '( \\d+/\\d+)?$'); const x = await vis(p.getByLabel(label, { exact: true })); if (!x) throw new Error('sin campo ' + label); await x.fill(v); };
-const t0 = sql('select now()');
+// Las plantillas se buscan por (subcategoría, clave), nunca por un id fijo.
+const tpl = (sub, key) => sql(`select id from service_templates where subcategory_id = '${sub}' and key = '${key}'`);
+const TPL = tpl('NEG-AUTO-04', 'lectura_de_codigos_con_escaner'); // «Lectura de códigos con escáner» (fijo)
+const GRUA = tpl('NEG-AUTO-34', 'remolque_local'); // «Remolque local» (grúa)
+const SUBS0 = sql(`select subcategory_ids::text from businesses where id = '${T}'`);
 const limpiar = () => {
-  sql(`delete from items where business_id = '${T}' and module = 'svc' and (template_id = ${TPL} or name->>'es' like 'Prueba %')`);
+  sql(`delete from items where business_id = '${T}' and module = 'svc' and (template_id in (${TPL}, ${GRUA}) or name->>'es' like 'Prueba %')`);
+  sql(`update businesses set subcategory_ids = '${SUBS0}'::text[] where id = '${T}'`);
 };
+// Las filas del bloque de sugeridos: cada etiqueta «AGREGAR» o «YA LO OFRECES» con el texto de su fila (el ancestro más grande que solo lleva esa etiqueta).
+const filasSug = (p) => p.evaluate(() => {
+  const etiq = (n) => /^(AGREGAR|YA LO OFRECES)$/.test((n.textContent || '').trim());
+  const hojas = [...document.querySelectorAll('body *')].filter((n) => n.children.length === 0 && etiq(n) && n.offsetParent !== null);
+  return hojas.map((h) => { let x = h; while (x.parentElement && [...x.parentElement.querySelectorAll('*')].filter((n) => n.children.length === 0 && etiq(n)).length === 1) x = x.parentElement; return { tag: h.textContent.trim(), texto: (x.textContent || '').replace(/\s+/g, ' ').trim() }; });
+});
 (async () => {
   limpiar();
   const antes = sql(`select count(*) from items where business_id = '${T}' and module = 'svc' and removed_at is null`);
@@ -28,7 +39,8 @@ const limpiar = () => {
   ok(!!(await vis(d.getByText('SUGERIDOS PARA TU NEGOCIO'))), 'el bloque «Sugeridos para tu negocio» sale arriba de la lista');
   ok(!!(await vis(d.getByText('El precio es solo tuyo: no te sugerimos ninguno.', { exact: false }))), 'dice que el precio es del negocio');
   for (const n of ['Mecánico general', 'Diagnóstico y escáner', 'Frenos']) ok(!!(await vis(d.getByText(new RegExp('^' + n + ' · \\d+$')))), `una sección por especialidad: ${n}`);
-  ok(!(await vis(d.getByText(/\$\d/, { exact: false }).filter({ hasText: /Sugeridos/ }))), 'los sugeridos no traen precio');
+  const filas0 = await filasSug(d);
+  ok(filas0.length > 0 && filas0.every((x) => !x.texto.includes('$')), `los sugeridos no traen precio (${filas0.length} filas leídas)`);
   await d.screenshot({ path: OUT + 'sug1-lista-d.png', fullPage: true });
   // ── Agrega uno poniendo SU precio ──
   await clic(d.getByText(/^Diagnóstico y escáner · \d+$/));
@@ -49,7 +61,8 @@ const limpiar = () => {
   ok(!!(await vis(d.getByText(/· Diagnóstico y escáner$/).first())), 'la lista muestra su especialidad (tiene más de una)');
   await clic(d.getByText(/^Diagnóstico y escáner · \d+$/));
   ok(!!(await vis(d.getByText('YA LO OFRECES').first())), 'el que ya tiene sale marcado «Ya lo ofreces»');
-  ok((await d.getByRole('button', { name: 'Agregar', exact: true }).evaluateAll((l) => l.map((x) => x.closest('[data-fila], div')?.textContent || '').filter((t) => t.includes('Lectura de códigos con escáner') && t.includes('Agregar') && !t.includes('YA LO OFRECES')).length)) === 0, 'ya no sale como sugerido para agregar');
+  const filas1 = await filasSug(d);
+  ok(filas1.filter((x) => x.tag === 'AGREGAR' && x.texto.includes('Lectura de códigos con escáner')).length === 0 && filas1.filter((x) => x.tag === 'YA LO OFRECES' && x.texto.includes('Lectura de códigos con escáner')).length === 1, 'ya no sale como sugerido para agregar (una sola fila: «Ya lo ofreces»)');
   await d.screenshot({ path: OUT + 'sug3-despues-d.png', fullPage: true });
   // ── Una forma de cobrar que no es de la especialidad se rechaza en el servidor ──
   const m = await d.context().newPage(); globalThis.__p.push(m);
@@ -64,6 +77,25 @@ const limpiar = () => {
   await new Promise((r) => setTimeout(r, 1500));
   ok(sql(`select count(*) from items where business_id = '${T}' and name->>'es' = 'Prueba rechazo' and removed_at is null`) === '0', 'el servidor rechaza la forma de cobrar de otra especialidad: no se guardó');
   ok(!!(await vis(m.getByText('Esa forma de cobrar no va con esta especialidad.', { exact: false }))), 'y le dice por qué');
+  // ── Un sugerido de grúa también pide su precio: sin precio no se guarda (la pantalla lo avisa y el servidor lo rechaza) ──
+  sql(`update businesses set subcategory_ids = array_append('${SUBS0}'::text[], 'NEG-AUTO-34') where id = '${T}'`);
+  const g = await d.context().newPage(); globalThis.__p.push(g);
+  let sinPrecio = false;
+  await g.route('**/*', async (r) => { const q = r.request(); const pd = q.postData() || '';
+    if (sinPrecio && q.method() === 'POST' && q.headers()['next-action'] && pd.includes('"cents":3500')) return r.continue({ postData: pd.replace('"cents":3500', '"cents":0') });
+    return r.continue(); });
+  await g.goto(B + `/panel/${T}/vendes/servicios`); await g.getByText('SUGERIDOS PARA TU NEGOCIO').first().waitFor();
+  await clic(g.getByText(/^Grúas · \d+$/));
+  await g.getByText('Remolque local', { exact: true }).first().click();
+  await g.getByText('Ya viene lleno: pon tu precio y guarda.').first().waitFor();
+  ok(!!(await vis(g.getByText('Para guardar falta: el precio', { exact: false }))), 'el sugerido de grúa no deja guardar sin precio');
+  ok((await g.getByRole('button', { name: 'Agregar', exact: true }).last().getAttribute('aria-disabled')) === 'true', 'el botón «Agregar» está apagado mientras falta el precio');
+  ok(sql(`select count(*) from items where business_id = '${T}' and template_id = ${GRUA} and removed_at is null`) === '0', 'y sin precio no se guardó');
+  await llenar(g, 'REMOLQUE HASTA 10 MILLAS', '35'); sinPrecio = true;
+  await clic(g.getByRole('button', { name: 'Agregar', exact: true }).last());
+  await g.getByText('Ponle tu precio.').first().waitFor({ timeout: 10000 }).catch(() => {});
+  ok(!!(await vis(g.getByText('Ponle tu precio.', { exact: false }))), 'el servidor rechaza un sugerido de grúa con precio 0 y se lo dice');
+  ok(sql(`select count(*) from items where business_id = '${T}' and template_id = ${GRUA} and removed_at is null`) === '0', 'con la petición forzada a precio 0 tampoco se guardó');
   // ── Hogar no ve el bloque ──
   const h = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); globalThis.__p.push(h); h.on('pageerror', e => err.push('hogar ' + e.message));
   await entrar(h, '5705550222');

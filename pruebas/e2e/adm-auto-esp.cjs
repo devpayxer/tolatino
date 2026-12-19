@@ -1,7 +1,8 @@
 // A6 · Super Admin › Negocio › «Cambiar especialidades». El equipo cambia las especialidades de un negocio de Auto (quita la última, agrega «Escape y mofles»):
 // queda en la auditoría con motivo y antes → después, la página y Buscar la usan, el panel del dueño muestra los sugeridos de la especialidad nueva y NO toca
-// los servicios que ya tenía; una subcategoría de otra categoría, una repetida y una lista vacía las rechaza el servidor; un rol de solo lectura no ve cómo cambiarlas.
-// Patrón de adm-auto-cat.cjs. Deja la base como estaba (la auditoría es de solo inserción).
+// los servicios que ya tenía (uno de prueba ligado a la especialidad que se quita sigue ligado); una subcategoría de otra categoría, una repetida y una lista vacía las rechaza el servidor;
+// un rol de solo lectura no ve cómo cambiarlas y, si repite la petición del equipo, el servidor la rechaza.
+// Patrón de adm-auto-cat.cjs. Lee el estado inicial y lo restaura (la auditoría es de solo inserción).
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
 const B = ENT.B, T = 'taller-hermanos-pena', ADM = '5705550199', LECTURA = '5705550693', DUENO = '5705550211', MOT = 'Prueba A6 [adm-auto-esp]';
@@ -12,8 +13,12 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
 const espera = async (f, ms = 12000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
 const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
 const contiene = (p, t, ms) => espera(async () => (await texto(p)).includes(t), ms);
+// Un servicio de prueba ligado a la especialidad que se quita (NEG-AUTO-05): se toma uno sin especialidad y al final vuelve a como estaba.
+const LIGADO = sql(`select id::text || '|' || coalesce(subcategory_id, '') from items where business_id = '${T}' and module = 'svc' and removed_at is null and subcategory_id is null order by id limit 1`).split('|');
 const subs = () => sql(`select array_to_string(subcategory_ids, ',') from businesses where id = '${T}'`);
 (async () => {
+  ok(!!LIGADO[0], 'hay un servicio del negocio sin especialidad para ligarlo a la que se quita');
+  sql(`update items set subcategory_id = 'NEG-AUTO-05' where id = ${LIGADO[0]}`);
   const S0 = subs(), E0 = sql(`select admin_edits::text from businesses where id = '${T}'`);
   const N0 = Number(sql(`select count(*) from audit_entries where target_id = '${T}' and action = 'negocio.especialidades'`));
   const SV0 = sql(`select count(*) || '|' || coalesce(string_agg(id::text || ':' || coalesce(subcategory_id, '-'), ',' order by id), '') from items where business_id = '${T}' and module = 'svc' and removed_at is null`);
@@ -34,6 +39,7 @@ const subs = () => sql(`select array_to_string(subcategory_ids, ',') from busine
   };
   try {
     const ad = await nueva(1360, 900); await entrar(ad, ADM);
+    let cap = null; ad.on('request', (q) => { if (q.method() === 'POST' && q.headers()['next-action'] && (q.postData() || '').includes(MOT)) cap = { id: q.headers()['next-action'], body: q.postData(), url: q.url() }; });
     await ad.goto(B + `/admin/negocios/${T}?tab=ficha`);
     ok(await contiene(ad, 'Categoría y especialidades') && await contiene(ad, 'Mecánico general'), 'la ficha 360 muestra las especialidades del negocio');
     await cambiar(ad);
@@ -43,6 +49,7 @@ const subs = () => sql(`select array_to_string(subcategory_ids, ',') from busine
     const a = sql(`select (before->>'ids') || '>' || (after->>'ids') from audit_entries where target_id = '${T}' and action = 'negocio.especialidades' and reason = '${MOT}' order by id desc limit 1`);
     ok(Number(sql(`select count(*) from audit_entries where target_id = '${T}' and action = 'negocio.especialidades'`)) === N0 + 1 && a === '["NEG-AUTO-01", "NEG-AUTO-04", "NEG-AUTO-05"]>["NEG-AUTO-01", "NEG-AUTO-04", "NEG-AUTO-12"]', 'quedó en la auditoría con motivo, antes y después');
     ok(sql(`select count(*) || '|' || coalesce(string_agg(id::text || ':' || coalesce(subcategory_id, '-'), ',' order by id), '') from items where business_id = '${T}' and module = 'svc' and removed_at is null`) === SV0, 'los servicios del negocio no se tocaron (ni los de la especialidad que se quitó)');
+    ok(sql(`select subcategory_id from items where id = ${LIGADO[0]}`) === 'NEG-AUTO-05', 'el servicio ligado a la especialidad que se quitó sigue ligado a ella');
     // El panel del dueño: sugeridos de la especialidad nueva.
     const du = await nueva(1440, 900); await entrar(du, DUENO);
     await du.goto(B + `/panel/${T}/vendes/servicios`, { timeout: 150000 }); await du.getByText('SUGERIDOS PARA TU NEGOCIO').first().waitFor({ timeout: 60000 });
@@ -68,9 +75,16 @@ const subs = () => sql(`select array_to_string(subcategory_ids, ',') from busine
     const le = await nueva(1360, 900); await entrar(le, LECTURA); await le.goto(B + `/admin/negocios/${T}?tab=ficha`);
     ok(await contiene(le, 'Categoría y especialidades'), 'lectura: ve las especialidades');
     ok((await le.getByRole('button', { name: 'Cambiar especialidades' }).count()) === 0, 'lectura: sin cómo cambiarlas');
+    // Un rol de solo lectura que repite la petición del equipo: el servidor la rechaza y no cambia nada.
+    ok(!!cap, 'se tomó la petición del equipo para repetirla con el rol de lectura');
+    const N1 = sql(`select count(*) from audit_entries where target_id = '${T}' and action = 'negocio.especialidades'`);
+    const dice = await le.evaluate(async (c) => (await fetch(c.url, { method: 'POST', headers: { 'next-action': c.id, 'content-type': 'text/plain;charset=UTF-8', accept: 'text/x-component' }, body: c.body })).text(), cap);
+    await new Promise((r) => setTimeout(r, 800));
+    ok(subs() === 'NEG-AUTO-01,NEG-AUTO-04,NEG-AUTO-05' && sql(`select count(*) from audit_entries where target_id = '${T}' and action = 'negocio.especialidades'`) === N1, 'lectura: el servidor rechaza el cambio (no cambió nada ni se audita)' + (/rol|permiso|permission/i.test(dice) ? '' : ' [sin texto de permiso en la respuesta]'));
     if (err.length) throw new Error('errores de página: ' + err.join(' | '));
     console.log('adm-auto-esp OK');
   } finally {
+    sql(`update items set subcategory_id = ${LIGADO[1] ? `'${LIGADO[1]}'` : 'null'} where id = ${LIGADO[0]}`);
     sql(`update businesses set subcategory_ids = '{${S0}}', admin_edits = '${E0.replace(/'/g, "''")}'::jsonb where id = '${T}'`);
     await b.close();
   }

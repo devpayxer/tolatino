@@ -14,7 +14,7 @@ const espera = async (f, v) => { for (let i = 0; i < 40; i++) { if (f() === v) r
 const esp = () => sql(`select coalesce(category_attrs->'esp', '{}'::jsonb)::text from businesses where id = '${T}'`);
 const resto = () => sql(`select (category_attrs - 'esp')::text from businesses where id = '${T}'`);
 const orig = sql(`select coalesce(category_attrs::text, 'null') from businesses where id = '${T}'`);
-const subs0 = sql(`select subcategory_ids::text from businesses where id = '${T}'`); // «{NEG-AUTO-01,NEG-AUTO-04,NEG-AUTO-12}»
+const subs0 = sql(`select subcategory_ids::text from businesses where id = '${T}'`); // «{NEG-AUTO-01,NEG-AUTO-04,NEG-AUTO-05}» (Mecánico general, Diagnóstico y escáner y Frenos)
 const restaurar = () => sql(`update businesses set category_attrs = '${orig.replace(/'/g, "''")}'::jsonb, subcategory_ids = '${subs0}'::text[] where id = '${T}'`);
 const URL_T = B + `/panel/${T}/vendes/herramienta`;
 (async () => {

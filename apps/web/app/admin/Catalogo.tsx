@@ -16,6 +16,7 @@ import { CatalogoAlcohol } from "./CatalogoAlcohol";
 import { SubFicha, type Edicion, type SubExp } from "./CatalogoSub";
 import type { AlcCatalogo } from "@/lib/admin-alcohol";
 import { VERBO_ALC } from "@/lib/admin-alcohol-comun";
+import { VERBO_SUB } from "./catalogo-verbos";
 
 import { tec } from "@/lib/tec";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -51,10 +52,7 @@ const TX = (E2: EF): Record<string, string> => ({ order: E2("Pedido", "Order"), 
 const FP = (items: number): [string, string, boolean, boolean][] => [["Página con pestañas", "Page with tabs", false, true], [`Hasta ${items} ítems / carta completa`, `Up to ${items} items / full menu`, true, true], ["Pedidos y citas en línea", "Online orders and appointments", true, true], ["Techo mensual en línea", "Monthly online cap", true, false],
   ["Novedades y Hoy en el barrio", "Updates and Today in the neighborhood", false, true], ["Staff, Relacionados, Jobs", "Staff, Related, Jobs", false, true], ["Responder reseñas", "Reply to reviews", false, true], ["Destacado en la categoría", "Featured in the category", false, true], ["Insights", "Insights", false, true]];
 const VERBO = (E2: EF): Record<string, string> => ({
-  "catalogo.sub.agregar": E2("agregó la subcategoría", "added the subcategory"), "catalogo.sub.quitar": E2("quitó la subcategoría", "removed the subcategory"), "catalogo.sub.restaurar": E2("restauró la subcategoría", "restored the subcategory"),
   "catalogo.sinonimo.agregar": E2("agregó un sinónimo", "added a synonym"), "catalogo.sinonimo.apagar": E2("apagó un sinónimo", "turned off a synonym"), "catalogo.sinonimo.encender": E2("encendió un sinónimo", "turned on a synonym"),
-  "catalogo.sub.nombre": E2("cambió el nombre de la subcategoría", "renamed the subcategory"), "catalogo.sub.mover": E2("movió la subcategoría", "moved the subcategory"),
-  "catalogo.sub.fusionar": E2("fusionó la subcategoría", "merged the subcategory"), "catalogo.sub.separar": E2("separó la subcategoría", "split the subcategory"),
   "catalogo.cat.ciudad_apagar": E2("apagó la categoría en una ciudad", "turned off the category in a city"), "catalogo.cat.ciudad_encender": E2("encendió la categoría en una ciudad", "turned on the category in a city"),
   "catalogo.modulo.ciudad_apagar": E2("apagó el módulo en una ciudad", "turned off the module in a city"), "catalogo.modulo.ciudad_encender": E2("encendió el módulo en una ciudad", "turned on the module in a city"),
   "catalogo.cat.horario": E2("cambió la plantilla de horario", "changed the hours template"), "catalogo.cat.ejemplo": E2("cambió un ejemplo de Publica tu negocio", "changed a List your business example"),
@@ -69,7 +67,7 @@ const hace = (iso: string, ahora: number, E2: EF) => { const h = (ahora - new Da
 export function Catalogo({ d }: { d: DatosCatalogo }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), w = useAncho(), desk = w >= 1024, { E2 } = useE2();
-  const en = E2("", "x") === "x", tx = TX(E2), verbo = { ...VERBO_ALC(E2), ...VERBO(E2) };
+  const en = E2("", "x") === "x", tx = TX(E2), verbo = { ...VERBO_ALC(E2), ...VERBO(E2), ...VERBO_SUB(E2) };
   const [toast, setToast] = useToast();
   const [conf, setConf] = useState<Confirmar | null>(null);
   const [ed, setEd] = useState<Edicion>(null); // A2 · el borrador de la ficha de una subcategoría: sobrevive a la hoja del motivo
@@ -150,7 +148,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
         <PanelBloques bloques={[{ type: "rows", cols: desk ? "repeat(auto-fill,minmax(340px,1fr))" : undefined, items: vivas.map((s) => ({
           key: s.id, icon: "grid", t: sN(s), s: `${s.n} ${s.n === 1 ? E2("negocio", "business") : E2("negocios", "businesses")}${s.en !== s.es ? ` · ${en ? s.es : s.en}` : ""}${s.equipo ? E2(" · agregada por el equipo", " · added by the team") : ""}${s.id.startsWith(`${c.id}-`) ? "" : ` · ${s.id}`}${s.perfil ? ` · ${s.plantillas} ${s.plantillas === 1 ? E2("servicio sugerido", "suggested service") : E2("servicios sugeridos", "suggested services")}` : ""}`,
           m: s.n === 0 ? E2("SIN OFERTA", "NO LISTINGS") : undefined, mFg: "var(--tl-pro-ink)",
-          acts: d.puede ? accionesSub(s) : undefined,
+          acts: d.puede ? accionesSub(s) : accionesSub(s).slice(0, 1),
         })) }]} />
         {quitadas.length ? <PanelBloques bloques={[{ type: "group", k: `${E2("QUITADAS", "REMOVED")} · ${quitadas.length}` }, { type: "rows", items: quitadas.map((s) => ({
           key: s.id, icon: "ban", t: sN(s), s: `${s.reason ?? E2("Quitada", "Removed")} · ${s.n} ${s.n === 1 ? E2("negocio la tiene", "business has it") : E2("negocios la tienen", "businesses have it")}`, dim: true,

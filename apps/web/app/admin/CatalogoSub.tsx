@@ -11,7 +11,8 @@ import { useE2 } from "./idioma-admin";
 import { perfilGuardar, plantillaAgregar, plantillaEditar, plantillaEstado, plantillaMover } from "./acciones-catalogo-sub";
 import type { Familia, Cta, Pide, Perfil } from "@/lib/catalogo-sub";
 import type { PlantillaAdmin } from "@/lib/admin-catalogo";
-import { ASK_ETIQ, DONDE_ETIQ, ESP, KIND_ETIQ, TIPO_ETIQ } from "@/lib/catalogo-sub-comun";
+import { ASK_ETIQ, CATEGORIAS_CON_EXPERIENCIA, DONDE_ETIQ, ESP, KIND_ETIQ, TIPO_ETIQ } from "@/lib/catalogo-sub-comun";
+import { VERBO_SUB } from "./catalogo-verbos";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"AuditLog" | "AdminNote", ComponentType<any>>;
@@ -35,12 +36,6 @@ const ASK: ("veh" | "vin" | "fotos" | "ubic")[] = ["veh", "vin", "fotos", "ubic"
 const askL = (k: keyof typeof ASK_ETIQ, en: boolean) => (en ? ASK_ETIQ[k].en : ASK_ETIQ[k].es);
 const claveL = (k: string, en: boolean) => (ESP[k] ? (en ? ESP[k]!.en : ESP[k]!.es) : k);
 const claveTipo = (k: string, en: boolean) => (ESP[k] ? (en ? TIPO_ETIQ[ESP[k]!.tipo].en : TIPO_ETIQ[ESP[k]!.tipo].es) : "");
-const VERBO = (E2: EF): Record<string, string> => ({
-  "catalogo.sub.perfil": E2("cambió la experiencia de la subcategoría", "changed the subcategory experience"), "catalogo.sub.perfil_crear": E2("creó la experiencia de la subcategoría", "created the subcategory experience"),
-  "catalogo.sub.plantilla_agregar": E2("agregó un servicio sugerido", "added a suggested service"), "catalogo.sub.plantilla_editar": E2("editó un servicio sugerido", "edited a suggested service"),
-  "catalogo.sub.plantilla_apagar": E2("apagó un servicio sugerido", "turned off a suggested service"), "catalogo.sub.plantilla_encender": E2("encendió un servicio sugerido", "turned on a suggested service"),
-  "catalogo.sub.plantilla_orden": E2("cambió el orden de un servicio", "changed a service’s order"),
-});
 const val = (x: unknown) => (x && typeof x === "object" ? Object.values(x as Record<string, unknown>).filter((v) => typeof v === "string" || typeof v === "number").join(" · ") : String(x ?? "—"));
 const hace = (iso: string, ahora: number, E2: EF) => { const h = (ahora - new Date(iso).getTime()) / 3_600_000; return h < 1 ? E2("hace un momento", "just now") : h < 24 ? E2(`hace ${Math.floor(h)} h`, `${Math.floor(h)} h ago`) : E2(`hace ${Math.floor(h / 24)} d`, `${Math.floor(h / 24)} d ago`); };
 
@@ -63,6 +58,8 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
   const nombre = en ? d.en || d.es : d.es, catN = en ? d.catEn || d.catEs : d.catEs;
   const sinPermiso = () => setToast(E2("Tu rol no edita el catálogo.", "Your role can’t edit the catalog."));
   const nNeg = (n: number) => `${n} ${n === 1 ? E2("negocio", "business") : E2("negocios", "businesses")}`;
+  const nUsan = (n: number) => n === 1 ? E2("1 negocio lo usa", "1 business uses it") : E2(`${n} negocios lo usan`, `${n} businesses use it`);
+  const conExp = CATEGORIAS_CON_EXPERIENCIA.includes(d.cat);
   const p = d.perfil, kindsOk = d.kinds;
   const cabeza: Bloque = { type: "head", eye: E2("EXPERIENCIA Y SERVICIOS", "EXPERIENCE AND SERVICES"), t: nombre, s: `${d.id} · ${catN}`, onBack: volver, h1: desk ? 26 : 22 };
   const chip = (l: string, on: boolean, onClick: () => void) => ({ l, v: on ? "selected" : "filter", onClick: puede ? onClick : sinPermiso });
@@ -141,13 +138,13 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
     { k: E2("FAMILIA", "FAMILY"), v: F[p.familia] ?? p.familia }, { k: E2("BOTÓN PRINCIPAL", "MAIN BUTTON"), v: C[p.cta] ?? p.cta }, { k: E2("CÓMO SE COBRA", "HOW IT IS CHARGED"), v: p.kinds.map(kn).join(" · ") },
     { k: E2("QUÉ SE LE PIDE AL CLIENTE", "WHAT THE CUSTOMER IS ASKED"), v: [...ASK.map((k) => `${askL(k, en)}: ${P[p.ask[k] ?? "no"].toLowerCase()}`), p.ask.sintomas ? askL("sintomas", en) : "", p.ask.seguro ? askL("seguro", en) : ""].filter(Boolean).join(" · ") },
     { k: E2("DATOS QUE LLENA EL NEGOCIO", "WHAT THE BUSINESS FILLS IN"), v: p.biz.map((k) => claveL(k, en)).join(" · ") || "—" }, { k: E2("QUIÉN ATIENDE", "WHO SERVES"), v: p.equipo ? (en ? p.equipo.en || p.equipo.es : p.equipo.es) : "—" }] } : null;
-  const crear = d.rubro ? () => setEd({ t: "perfil", f: draftPerfil(null, kindsOk) }) : undefined;
+  const crear = d.rubro && conExp ? () => setEd({ t: "perfil", f: draftPerfil(null, kindsOk) }) : undefined;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 1120 }}>
       <PanelBloques bloques={[cabeza, { type: "group", k: E2("CÓMO SE COMPORTA", "HOW IT BEHAVES"), first: true },
         ...(perfilKv ? [perfilKv, ...(puede ? [{ type: "acts", items: [{ l: E2("Editar cómo se comporta", "Edit how it behaves"), v: "action", icon: "edit", onClick: () => setEd({ t: "perfil", f: draftPerfil(p, kindsOk) }) }] } as Bloque] : [])]
           : [{ type: "empty", icon: "grid", t: E2("Sin experiencia propia: se comporta como la categoría", "No experience of its own: it behaves like the category"),
-              s: d.rubro ? E2("Puedes crearla: elige su familia, su botón y cómo se cobra.", "You can create it: pick its family, its button and how it is charged.") : E2("Esta categoría todavía no tiene servicios sugeridos.", "This category does not have suggested services yet."),
+              s: !conExp ? E2("Esta categoría todavía no tiene experiencia por subcategoría.", "This category does not have experience by subcategory yet.") : d.rubro ? E2("Puedes crearla: elige su familia, su botón y cómo se cobra.", "You can create it: pick its family, its button and how it is charged.") : E2("Esta categoría todavía no tiene servicios sugeridos.", "This category does not have suggested services yet."),
               ...(puede && crear ? { cta: E2("Crear experiencia", "Create experience"), onCta: crear } : {}) } as Bloque])]} />
       {p ? <>
         <PanelBloques bloques={[{ type: "group", k: `${E2("SERVICIOS SUGERIDOS", "SUGGESTED SERVICES")} · ${d.plantillas.filter((t) => t.on).length}/${d.plantillas.length}` },
@@ -156,7 +153,7 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
         {d.plantillas.length ? <PanelBloques bloques={[{ type: "rows", cols: desk ? "repeat(auto-fill,minmax(420px,1fr))" : undefined, items: d.plantillas.map((t, i) => ({
           key: t.id, icon: "grid", t: en ? t.name.en || t.name.es : t.name.es, dim: !t.on, tgOn: t.on, onTg: apagar(t), chev: false,
           s: [kn(t.k), t.dur ? `${t.dur} min` : "", t.a.w ? dondeL[t.a.w] ?? "" : "", t.preguntas.length ? `${t.preguntas.length} ${t.preguntas.length === 1 ? E2("pregunta", "question") : E2("preguntas", "questions")}` : "",
-            t.name.en && t.name.en !== t.name.es ? (en ? t.name.es : t.name.en) : "", t.usos ? nNeg(t.usos) : E2("sin negocios", "no businesses")].filter(Boolean).join(" · "),
+            t.name.en && t.name.en !== t.name.es ? (en ? t.name.es : t.name.en) : "", t.usos ? nUsan(t.usos) : E2("sin negocios", "no businesses")].filter(Boolean).join(" · "),
           tag: t.on ? null : E2("APAGADO", "OFF"), tone: "danger",
           acts: puede ? [{ l: E2("Editar", "Edit"), icon: "edit", onClick: () => setEd({ t: "pl", f: draftPl(t, p.kinds) }) },
             ...(i > 0 ? [{ l: E2("Subir", "Up"), onClick: mover(t, -1) }] : []), ...(i < d.plantillas.length - 1 ? [{ l: E2("Bajar", "Down"), icon: "chevronDown", onClick: mover(t, 1) }] : [])] : undefined,
@@ -164,7 +161,7 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
       </> : null}
       <PanelBloques bloques={[{ type: "group", k: E2("HISTORIAL RECIENTE", "RECENT HISTORY") }]} />
       {d.historial.length
-        ? <A.AuditLog rows={d.historial.slice(0, 8).map((x) => ({ who: x.quien ?? E2("Equipo", "Team"), initials: (x.quien ?? "E").slice(0, 1), action: VERBO(E2)[x.action] ?? x.action, before: val(x.before), after: val(x.after), why: x.reason ?? undefined, when: hace(x.at, ahora, E2) }))} />
+        ? <A.AuditLog rows={d.historial.slice(0, 8).map((x) => ({ who: x.quien ?? E2("Equipo", "Team"), initials: (x.quien ?? "E").slice(0, 1), action: VERBO_SUB(E2)[x.action] ?? x.action, before: val(x.before), after: val(x.after), why: x.reason ?? undefined, when: hace(x.at, ahora, E2) }))} />
         : <A.AdminNote tone="info" icon="folder">{E2("Nadie del equipo ha hecho cambios aquí todavía.", "No one on the team has made changes here yet.")}</A.AdminNote>}
     </div>);
 }
