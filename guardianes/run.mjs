@@ -3093,6 +3093,42 @@ const guardianes = {
     if (!/perform pg_notify\('avisos', new\.user_id::text\);/.test(readFileSync(M, "utf8"))) falla(G, M, 0, "notifications_vivo manda algo más que el id de la persona");
   },
 
+  /* 18 dic (0484, decisión CR) · catalogoPorSubcategoria: la experiencia por subcategoría nace con su guardián (permisos del equipo y datos del negocio).
+     (1) Los servicios sugeridos NO llevan precio (el fundador: ningún dato «del aire»; el precio lo pone el negocio); (2) cada acción del Super Admin
+     sobre perfiles y plantillas pasa por hacer() (permiso del Catálogo), valida en el servidor, deja su renglón de auditoría y no borra nada; (3) el
+     panel solo liga un servicio a una subcategoría del PROPIO negocio y a una forma de cobrar de su perfil; (4) la lectura del catálogo es solo de
+     servidor; (5) la migración de contenido es la que sale de packages/db/catalogo/<rubro>.json (nadie la edita a mano). Al revés: alrevesCatalogoSub. */
+  catalogoPorSubcategoria() {
+    const G = "catalogoPorSubcategoria", M = "packages/db/migrations/0484_catalogo_por_subcategoria.sql", AS = "apps/web/app/admin/acciones-catalogo-sub.ts", AO = "apps/web/app/panel/acciones-oficios.ts", L = "apps/web/lib/catalogo-sub.ts", GEN = "scripts/catalogo/generar.mjs";
+    for (const f of [M, AS, AO, L, GEN]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del catálogo por subcategoría");
+    const m = readFileSync(M, "utf8").replace(/^\s*--.*$/gm, ""), tabla = /create table if not exists service_templates \(([\s\S]*?)\n\);/.exec(m)?.[1] ?? "";
+    if (!tabla) falla(G, M, 0, "no encuentro la tabla service_templates");
+    if (/\b(price|cents|precio)\w*\b/i.test(tabla)) falla(G, M, 0, "un servicio sugerido no lleva precio: el precio lo pone el negocio");
+    if (!/status\s+text not null default 'on' check \(status in \('on', 'off'\)\)/.test(tabla)) falla(G, M, 0, "una plantilla se apaga (status), no se borra");
+    const as = sinComent(AS), h = cuerpoFn(as, "hacer");
+    if (!/if \(!s \|\| !s\.puede\("cat", "editar"\)\) return no\(/.test(h) || !/await tx\(/.test(h)) falla(G, AS, 0, "hacer() debe exigir el permiso del Catálogo y correr en una transacción");
+    if (/\bdelete\s+from\b/i.test(as)) falla(G, AS, 0, "el catálogo no borra: apaga");
+    const acciones = [...as.matchAll(/\nexport async function (\w+)\(/g)].map((x) => x[1]);
+    if (acciones.length < 5) falla(G, AS, 0, "faltan acciones del catálogo por subcategoría (perfil, agregar, editar, estado, orden)");
+    for (const a of acciones) {
+      const c = cuerpoFn(as, a);
+      if (!/return hacer\(async \(c, s/.test(c)) falla(G, AS, 0, `«${a}» no pasa por hacer(): sin permiso del Catálogo`);
+      if (!/await auditar\(c, \{ actor: s\.id,/.test(c)) falla(G, AS, 0, `«${a}» cambia el catálogo sin su renglón de auditoría`);
+      if (!/motivo/.test(c.split("\n")[1] ?? "")) falla(G, AS, 0, `«${a}» no pide motivo`);
+    }
+    if (!/validarPerfil\(KINDS\[rubro\], /.test(cuerpoFn(as, "perfilGuardar"))) falla(G, AS, 0, "perfilGuardar no valida el perfil en el servidor con las formas de cobrar del rubro");
+    for (const a of ["plantillaAgregar", "plantillaEditar"]) if (!/validarPlantilla\(p\.kinds, /.test(cuerpoFn(as, a))) falla(G, AS, 0, `«${a}» no valida la plantilla con las formas de cobrar del perfil`);
+    const ao = sinComent(AO);
+    if (!/from businesses where id = \$1 and subcategory_ids @> array\[\$2\]/.test(ao)) falla(G, AO, 0, "un servicio se liga a una subcategoría que no es del negocio");
+    if (!/if \(perfil && !perfil\.kinds\.includes\(v\.v\.k\)\) return no\(/.test(ao)) falla(G, AO, 0, "un servicio nuevo acepta una forma de cobrar que no es de su subcategoría");
+    if (!/if \(!t \|\| \(tpl !== antes\?\.tpl && !t\.on\) \|\| \(p\?\.subcategory_id != null && t\.sub !== sub\)\) return no\(/.test(ao)) falla(G, AO, 0, "un servicio se liga a una plantilla apagada o de otra subcategoría");
+    if (!/^import "server-only";/.test(readFileSync(L, "utf8"))) falla(G, L, 0, "la lectura del catálogo por subcategoría es solo de servidor");
+    for (const j of readdirSync("packages/db/catalogo").filter((x) => x.endsWith(".json"))) {
+      const r = lanzar(process.execPath, [GEN, j.replace(/\.json$/, ""), "--revisar"], { encoding: "utf8" });
+      if (r.status !== 0) falla(G, `packages/db/catalogo/${j}`, 0, `la migración de contenido no es la que sale del JSON: ${String(r.stderr || r.stdout).trim().split("\n").pop().slice(0, 160)}`);
+    }
+  },
+
   /* 5b. Ningún aviso de la Comunidad sale por SMS (§3): toda plantilla com_* de notif_templates va con sms = false. */
   avisoComunidadSinSms() {
     const dir = "packages/db/migrations";

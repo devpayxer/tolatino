@@ -85,6 +85,8 @@ do $$ begin
   end if;
 end $$;
 create index if not exists items_subcategory_idx on items (subcategory_id) where subcategory_id is not null;
+-- Cuántos servicios de negocios salieron de cada plantilla (ficha de la subcategoría en el Super Admin): por índice, sin recorrer items.
+create index if not exists items_template_idx on items (template_id) where template_id is not null;
 
 -- ── Fusionar y Separar también llevan los servicios ─────────────────────────────────────────────────────────────────────────────────
 alter table subcategory_merges add column if not exists item_ids bigint[] not null default '{}';
