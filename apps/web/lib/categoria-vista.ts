@@ -3,6 +3,7 @@ import { db } from "./db";
 import { CTE, DESDE, condicionClave, condiciones, type Cond, type Filtro, type Regla } from "./categoria";
 import type { Punto } from "./punto";
 import { QUIEN_BELLEZA } from "./quien-belleza";
+import type { Familia } from "./catalogo-sub";
 
 /* C-019 → C-021 · EL MOTOR de la página de categoría (Prototipo TLBEL, TLHOG y TLCAT; Comida, C-018, comparte la carcasa visual: Armazon.tsx).
    Cada categoría es UNA configuración (CFGS): sus grupos de filtros —con su forma de sumar: «o» dentro del grupo, «y» entre grupos—, las filas de iconos
@@ -26,7 +27,9 @@ export type Cfg = {
   precio?: boolean; emergencia?: boolean; /* el servicio de la fila de iconos usa su propio grupo; el grupo de subcategorías de la columna */ tipoTitulo: Bi; tipoExcluir?: string[]; tipoTop?: string[];
   /* los atajos (QUICK del Prototipo) de las 14; Belleza y Hogar traen los suyos */ quick?: string[];
 };
-export type Ctx = { lang: "es" | "en"; L: (a: string, b: string) => string; fs: Filtro[]; nombre: Map<string, string>; subs: Map<string, string[]>; /* id de cada subcategoría viva por su nombre en español */ activo: (k: string) => boolean };
+export type Ctx = { lang: "es" | "en"; L: (a: string, b: string) => string; fs: Filtro[]; nombre: Map<string, string>; subs: Map<string, string[]>; /* id de cada subcategoría viva por su nombre en español */ activo: (k: string) => boolean;
+  /* Familia de experiencia (subcategory_profiles.family) → ids de sus subcategorías VIVAS, en el orden del catálogo. Vacío en las categorías sin perfiles. */
+  familias: Map<Familia, string[]> };
 
 /* ── Piezas de condición ── */
 export const etiqueta = (k: string): Cond => (add) => condicionClave(k, add);
@@ -171,12 +174,17 @@ export const tieneVista = (cat: string) => cat === "NEG-FOOD" || cat in CFGS;
 
 /* ── Contexto: filter_options activos (en el idioma pedido) y las subcategorías vivas por nombre ── */
 export async function contextoVista(cat: string, lang: "es" | "en", fs: Filtro[]): Promise<Ctx> {
-  const r = await db().query<{ id: string; es: string; n: string }>(`select id, name->>'es' as es, name->>$2 as n from subcategorias_vivas where category_id = $1 order by id`, [cat, lang]);
-  const subs = new Map<string, string[]>(), nombre = new Map<string, string>();
-  for (const x of r.rows) { (subs.get(x.es) ?? subs.set(x.es, []).get(x.es)!).push(x.id); nombre.set(x.id, x.n); }
+  /* La familia de cada subcategoría viene en la MISMA consulta (left join a subcategory_profiles por su llave): sin perfiles, no cuesta nada más. */
+  const r = await db().query<{ id: string; es: string; n: string; fam: Familia | null }>(
+    `select v.id, v.name->>'es' as es, v.name->>$2 as n, p.family as fam from subcategorias_vivas v left join subcategory_profiles p on p.subcategory_id = v.id where v.category_id = $1 order by v.id`, [cat, lang]);
+  const subs = new Map<string, string[]>(), nombre = new Map<string, string>(), familias = new Map<Familia, string[]>();
+  for (const x of r.rows) {
+    (subs.get(x.es) ?? subs.set(x.es, []).get(x.es)!).push(x.id); nombre.set(x.id, x.n);
+    if (x.fam) (familias.get(x.fam) ?? familias.set(x.fam, []).get(x.fam)!).push(x.id);
+  }
   /* Lo que el Super Admin apagó en filter_options (active = false) no se ofrece ni se acepta; lo que no está en esa tabla (oferta, r40) siempre se acepta. */
   const apagados = new Set((await db().query<{ key: string }>(`select key from filter_options where category_id = $1 and not active`, [cat])).rows.map((x) => x.key));
-  return { lang, L: (a, b) => (lang === "es" ? a : b), fs, nombre, subs, activo: (k) => !apagados.has(k) };
+  return { lang, L: (a, b) => (lang === "es" ? a : b), fs, nombre, subs, activo: (k) => !apagados.has(k), familias };
 }
 /* ── Estado de la URL, validado ── */
 export type Sel = Record<string, string[]>;

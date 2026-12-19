@@ -56,6 +56,29 @@ export const ESP_GUARDA = Object.keys(ESP).filter((k) => ESP[k]!.tipo !== "otro"
 export const espEtiqueta = (k: string, en: boolean) => { const x = ESP[k]; return x ? (en ? x.en : x.es) : k; };
 export const TIPO_ETIQ: Record<EspTipo, Bi2> = { interruptor: { es: "Interruptor", en: "Switch" }, lista: { es: "Lista de opciones", en: "List of options" }, otro: { es: "Ya vive en otro lado", en: "Lives elsewhere" } };
 
+/* Rótulo PÚBLICO corto de cada familia de experiencia (fila de iconos «Qué necesitas» de la página de categoría). El Super Admin conserva aparte sus
+   rótulos largos (app/admin/CatalogoSub.tsx FAM). Las claves son las de subcategory_profiles.family (lib/catalogo-sub.ts FAMILIAS). */
+export const FAMILIA_PUB: Record<"taller" | "rapido" | "domicilio" | "cotiza" | "cristales" | "estetica" | "llantas" | "urgencia" | "piezas" | "flota", Bi2> = {
+  taller: { es: "Mecánica", en: "Mechanic" }, rapido: { es: "Servicio rápido", en: "Quick service" }, domicilio: { es: "A domicilio", en: "Mobile service" },
+  cotiza: { es: "Carrocería y accesorios", en: "Body and accessories" }, cristales: { es: "Cristales", en: "Auto glass" }, estetica: { es: "Lavado y estética", en: "Wash and detailing" },
+  llantas: { es: "Llantas", en: "Tires" }, urgencia: { es: "Grúa y auxilio", en: "Towing and roadside" }, piezas: { es: "Repuestos", en: "Parts" }, flota: { es: "Flotas y traslado", en: "Fleets and transport" },
+};
+export const familiaPub = (f: string, en = false) => { const x = (FAMILIA_PUB as Record<string, Bi2>)[f]; return x ? (en ? x.en : x.es) : ""; };
+/* Rótulo del botón principal de cada perfil (subcategory_profiles.cta), en la tarjeta de la lista y en cada servicio de la ficha. */
+export const CTA_ETIQ: Record<"reservar" | "cotizar" | "pedir" | "llamar" | "piezas", Bi2> = {
+  reservar: { es: "Reservar", en: "Book" }, cotizar: { es: "Cotizar", en: "Get a quote" }, pedir: { es: "Pedir ahora", en: "Request now" }, llamar: { es: "Llamar", en: "Call" },
+  piezas: { es: "Preguntar por una pieza", en: "Ask for a part" },
+};
+export const ctaEtiqueta = (c: string, en = false) => { const x = (CTA_ETIQ as Record<string, Bi2>)[c]; return x ? (en ? x.en : x.es) : ""; };
+
+/* Compatibilidad por tipo de vehículo: «Tipos de vehículo» del panel (esp.tipos_veh) → los códigos de tamaño del vehículo del cliente (user_vehicles.size,
+   la van cuenta como «s») que leen la ficha y el Booking en category_attrs.veh. «rodante» no tiene código del lado del cliente: se guarda solo en esp. */
+export const VEH_COMPAT: Record<string, string> = { carro: "c", suv: "s", van: "s", moto: "m", diesel: "d", pesado: "d" };
+/* Las etiquetas de filtro que salen de «Datos de tu especialidad» (category_attrs.esp). Una etiqueta solo se pone o se quita cuando su clave está
+   EXPLÍCITA en esp (true la pone, false la quita, ausente no toca); para los tipos de vehículo, cuando esp.tipos_veh es una lista. */
+export const ESP_FILTRO: Record<string, string> = { transporte_cortesia: "cortesia", vende_piezas: "tienda", pago_plazos: "financia", espera_sala: "espera" };
+export const VEH_FILTRO: Record<string, string> = { moto: "veh-moto", diesel: "veh-diesel", rodante: "veh-rv", pesado: "veh-pesado" };
+
 /* Lo que se le pide al cliente (subcategory_profiles.ask), en claro. */
 export const ASK_ETIQ: Record<"veh" | "vin" | "fotos" | "ubic" | "sintomas" | "seguro", Bi2> = {
   veh: { es: "Vehículo", en: "Vehicle" }, vin: { es: "Placa o VIN", en: "Plate or VIN" }, fotos: { es: "Fotos", en: "Photos" }, ubic: { es: "Ubicación", en: "Location" },

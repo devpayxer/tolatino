@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
 import { perfilesDe, plantillasDe, type Perfil, type Plantilla } from "./catalogo-sub";
+import { ESP_FILTRO, VEH_FILTRO } from "./catalogo-sub-comun";
 
 /* Servicios de Auto y Hogar (Fase 4 · 4a). Diseño: dash2-asv.js (Servicios de Auto, una sola lista para panel, ficha,
    Booking y Super Admin), neg-hogar-listing.js / neg-hogar-book.js (Hogar), dash2-cat.js blocksB (Tu herramienta).
@@ -148,14 +149,17 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
 
 /* Los filtros que salen de los datos (nunca se editan a mano): se recalculan al guardar servicios o Tu herramienta.
    Auto: walkin · cita · domicilio · diagfree · garantia · h24 · grua · online · deposit. Hogar: cita · h24 · presfree · hora ·
-   trabajo · plan · deposit · online · garantia. Las etiquetas que no salen de aquí (lic, seguro, ase…) se conservan. */
+   trabajo · plan · deposit · online · garantia. Las etiquetas que no salen de aquí (lic, seguro, ase…) se conservan.
+   Mandato B · Además, las de «Datos de tu especialidad» (category_attrs.esp; ESP_FILTRO y VEH_FILTRO de lib/catalogo-sub-comun.ts): cortesia, tienda,
+   financia, espera y veh-moto/diesel/rv/pesado. No van en DERIVADAS (esas se rehacen siempre): se ponen o se quitan solo cuando su clave está EXPLÍCITA
+   en esp (true la pone, false la quita, ausente no toca), para no borrar lo que ya traen los negocios. */
 const DERIVADAS = ["walkin", "cita", "domicilio", "diagfree", "presfree", "hora", "trabajo", "plan", "h24", "grua", "online", "deposit", "garantia"];
 export async function recalcularFiltros(c: PoolClient, negocio: string) {
   const r = (await c.query(
-    `select b.category_id as cat, b.filter_values as fv, b.modules_on as mods, coalesce(t.h24, false) as h24, coalesce(t.warranty_months, 0) as warr, coalesce(p.deposit_cents, 0) as dep,
+    `select b.category_id as cat, b.filter_values as fv, coalesce(b.category_attrs->'esp', '{}'::jsonb) as esp, b.modules_on as mods, coalesce(t.h24, false) as h24, coalesce(t.warranty_months, 0) as warr, coalesce(p.deposit_cents, 0) as dep,
             coalesce((select jsonb_agg(jsonb_build_object('k', i.svc_kind, 'c', i.price_cents, 'a', i.svc_attrs)) from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live'), '[]') as svc
        from businesses b left join trade_settings t on t.business_id = b.id left join booking_policies p on p.business_id = b.id where b.id = $1`, [negocio])).rows[0] as
-    { cat: string; fv: string[]; mods: string[]; h24: boolean; warr: number; dep: number; svc: { k: string; c: number; a: Attrs }[] } | undefined;
+    { cat: string; fv: string[]; esp: Record<string, unknown>; mods: string[]; h24: boolean; warr: number; dep: number; svc: { k: string; c: number; a: Attrs }[] } | undefined;
   if (!r || !rubroDe(r.cat)) return;
   const S = r.svc, on = (r.mods ?? []).includes("citas"), F = new Set<string>();
   if (S.some((s) => s.a?.walk)) F.add("walkin");
@@ -170,6 +174,9 @@ export async function recalcularFiltros(c: PoolClient, negocio: string) {
   if (r.h24 || S.some((s) => s.k === "emer")) F.add("h24");
   if (r.dep > 0 && on) F.add("deposit");
   if (r.warr > 0) F.add("garantia");
-  const fv = [...(r.fv ?? []).filter((x) => !DERIVADAS.includes(x)), ...F];
+  const fv0 = new Set([...(r.fv ?? []).filter((x) => !DERIVADAS.includes(x)), ...F]), e = r.esp && typeof r.esp === "object" && !Array.isArray(r.esp) ? r.esp : {};
+  for (const [k, t] of Object.entries(ESP_FILTRO)) { if (e[k] === true) fv0.add(t); else if (e[k] === false) fv0.delete(t); }
+  if (Array.isArray(e.tipos_veh)) for (const [k, t] of Object.entries(VEH_FILTRO)) { if ((e.tipos_veh as unknown[]).includes(k)) fv0.add(t); else fv0.delete(t); }
+  const fv = [...fv0];
   await c.query(`update businesses set filter_values = $2, updated_at = now() where id = $1`, [negocio, fv]);
 }

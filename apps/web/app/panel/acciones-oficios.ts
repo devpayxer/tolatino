@@ -9,7 +9,7 @@ import { tx } from "@/lib/db";
 import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
 import { especialidadesVivas, limpiarOficio, recalcularFiltros, rubroDe, type Attrs } from "@/lib/oficios";
 import { perfilesDe } from "@/lib/catalogo-sub";
-import { ESP, ESP_GUARDA, MARCAS_TALLER, TIPOS_VEH_IDS } from "@/lib/catalogo-sub-comun";
+import { ESP, ESP_GUARDA, MARCAS_TALLER, TIPOS_VEH_IDS, VEH_COMPAT } from "@/lib/catalogo-sub-comun";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
 
@@ -157,7 +157,13 @@ export async function especialidadGuardar(negocio: string, esp: Record<string, u
       if (!l || l.length > ok.length || l.some((y) => !ok.includes(y))) return no("Elige solo de la lista.", "Pick only from the list.");
       out[k] = ok.filter((y) => l.includes(y));
     }
-    await c.query(`update businesses set category_attrs = jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{esp}', coalesce(category_attrs->'esp', '{}'::jsonb) || $2::jsonb, true), updated_at = now() where id = $1`, [a.negocio.id, JSON.stringify(out)]);
+    /* Una sola regla de compatibilidad: lo que se marca aquí es lo que la ficha y el Booking leen (category_attrs.mk y .veh, lib/visitas.ts y
+       lib/solicitudes.ts). Solo si la lista vino en este guardado; vacía = atiende todas (se quita la llave). «rodante» no tiene código: solo en esp. */
+    const quitar: string[] = [], poner: Record<string, string[]> = {};
+    if (Array.isArray(out.marcas)) { if (out.marcas.length) poner.mk = out.marcas; else quitar.push("mk"); }
+    if (Array.isArray(out.tipos_veh)) { const v = [...new Set(out.tipos_veh.map((t) => VEH_COMPAT[t]).filter((t): t is string => !!t))]; if (v.length) poner.veh = v; else quitar.push("veh"); }
+    await c.query(`update businesses set category_attrs = (jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{esp}', coalesce(category_attrs->'esp', '{}'::jsonb) || $2::jsonb, true) - $3::text[]) || $4::jsonb, updated_at = now() where id = $1`,
+      [a.negocio.id, JSON.stringify(out), quitar, JSON.stringify(poner)]);
     const claro = (v: unknown) => (v === undefined || v === null ? "—" : Array.isArray(v) ? v.join(", ") || "—" : v === true ? "sí" : v === false ? "no" : String(v));
     await auditar(c, a, "especialidad.datos", Object.fromEntries(Object.keys(out).map((k) => [k, claro(previo[k])])), Object.fromEntries(Object.entries(out).map(([k, v]) => [k, claro(v)])));
     return null;

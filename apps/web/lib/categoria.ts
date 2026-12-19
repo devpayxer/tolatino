@@ -4,7 +4,8 @@ import { centroSQL, DENTRO, PUNTO_PUBLICO, radioSQL, type Punto } from "./punto"
 import { db } from "./db";
 import { foto, slugCat } from "./directorio";
 import type { Lang } from "./idioma";
-import { SERVICIO_BELLEZA } from "./visible-publico";
+import { SERVICIO_BELLEZA, SERVICIO_VIVO } from "./visible-publico";
+import type { Cta, Familia } from "./catalogo-sub";
 
 /* Página de categoría (APP-NEG-CAT). El servidor decide: qué mosaico está elegido, qué filtros existen (solo los
    activos en filter_options), el orden y la página. La configuración sale de categories.page (+ page_admin). */
@@ -114,6 +115,9 @@ export type Resultado = {
   // y si atiende 24/7) y la oferta viva (Pro).
   precio?: 1 | 2 | 3 | null; anos?: number | null; lugar?: Lugar | null;
   desdeCents?: number | null; llegaHoy?: { antesDe: number | null; h24: boolean; tarifaCents?: number | null } | null; oferta?: string | null;
+  // Auto (mandato B): el botón y la familia del perfil de su subcategoría PRINCIPAL (la primera de subcategory_ids); null sin perfil. «desdeCents» en Auto
+  // = su servicio visible (SERVICIO_VIVO) más barato con precio.
+  perfilSub?: { cta: Cta; familia: Familia } | null;
 };
 
 /* El SQL de UNA clave de filtro simple (no precio, lugar ni distancia): las que no son etiquetas de filter_values y, si no, la etiqueta. */
@@ -198,10 +202,12 @@ export const conFotos = <X extends ConFotosJ>({ fotos_j, ...x }: X) => {
 };
 
 /* C-018 · Lo de la tarjeta que sale de otras tablas, en UNA subconsulta por negocio de la página (después del límite, como FOTOS; nunca una consulta
-   por tarjeta). «desde $N» usa items_biz_idx; «llega hoy», la llave de trade_settings; la oferta, business_posts_negocio_idx. */
+   por tarjeta). «desde $N» usa items_biz_idx (Belleza y Auto); el perfil de la principal, la llave de subcategory_profiles; «llega hoy», la llave de trade_settings; la oferta, business_posts_negocio_idx. */
 export const EXTRAS = (x: string) =>
   `case when ${x}.cat = 'NEG-BELL' then (select min(i.price_cents) from items i where i.business_id = ${x}.id and ${SERVICIO_BELLEZA("i")}
-                                            and not i.is_extra and i.price_cents > 0) end as "desdeCents",
+                                            and not i.is_extra and i.price_cents > 0)
+        when ${x}.cat = 'NEG-AUTO' then (select min(i.price_cents) from items i where i.business_id = ${x}.id and ${SERVICIO_VIVO("i")} and i.price_cents > 0) end as "desdeCents",
+   case when ${x}.cat = 'NEG-AUTO' then (select jsonb_build_object('cta', p.cta, 'familia', p.family) from subcategory_profiles p where p.subcategory_id = ${x}.subs[1]) end as "perfilSub",
    case when ${x}.cat in ('NEG-AUTO', 'NEG-HOGAR') then (select jsonb_build_object('antesDe', ts.same_day_cutoff_h, 'h24', ts.h24, 'tarifaCents', ts.labor_rate_cents) from trade_settings ts where ts.business_id = ${x}.id) end as "llegaHoy",
    case when ${x}.pro then (select p.title from business_posts p where ${OFERTA_VIVA("p", `${x}.id`)} order by p.publish_at desc, p.id desc limit 1) end as oferta`;
 
