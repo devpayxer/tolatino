@@ -130,6 +130,8 @@ export function citaDetalle(c: Ctx): Sec {
       ...o.respuestas.map((x) => it(es ? x.q.es : x.q.en || x.q.es, x.a)),
       ...(o.luces.length ? [it(E2("LUCES ENCENDIDAS", "LIGHTS ON"), o.luces.map((k) => (L[k] ?? [k, k])[es ? 0 : 1]).join(" · "))] : []),
       ...(o.casa ? [it(E2("CASA", "HOME"), `${o.casa}${o.inq ? E2(" · inquilino con permiso del landlord", " · renter with landlord’s permission") : ""}`), it(E2("FRANJA", "WINDOW"), `${hora(x.m)} – ${hora(o.win ?? x.m + 120)}`)] : []),
+      // Auto C1 · A domicilio: dónde está el carro (exacto con la cita confirmada; antes, la zona y las millas) y la franja de 2 h.
+      ...(o.dom ? [it(E2("DÓNDE ESTÁ EL CARRO", "WHERE THE CAR IS"), o.lugar?.exacto ? `${o.lugar.texto}${o.lugar.ref ? ` · ${o.lugar.ref}` : ""}` : o.lugar?.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${o.lugar.millas} mi` : E2("La dirección se ve al confirmar", "The address shows once you confirm")), it(E2("FRANJA", "WINDOW"), `${hora(x.m)} – ${hora(x.m + 120)}`)] : []),
       ...(o.area ? [it(E2("DÓNDE", "WHERE"), (A[o.area] ?? [o.area, o.area])[es ? 0 : 1])] : []),
       ...(o.casa ? [it(E2("CÓMO ENTRAR", "ACCESS"), o.acceso === "llave" ? `${E2("No estará: ", "Not home: ")}${o.accesoNota ?? ""}` : E2("Estará en casa", "Will be home"))] : []),
       ...(o.piezas ? [it(E2("PIEZAS VIEJAS", "OLD PARTS"), E2("Las quiere de vuelta", "Wants them back"))] : []),

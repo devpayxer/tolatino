@@ -16,6 +16,8 @@ type Bi = { es: string; en: string };
 
 export type EntradaLugar = ({ dir: string } | { street: string; zip: string; pin?: { lat: number; lng: number } | null }) & { ref?: string | null };
 export type Lugar = { texto: string; ref: string | null; lat: number; lng: number; ciudad: string | null };
+/* Las direcciones guardadas que la pantalla ofrece para «dónde está tu carro»: sin el punto (el punto no sale del servidor; lugarDe lo lee al enviar). */
+export type DirGuardada = { id: string; label: "casa" | "trabajo" | "otra"; street: string; apt: string | null; zip: string; conPunto: boolean };
 export type ResLugar = { ok: true; lugar: Lugar } | { ok: false; msg: Bi };
 
 const MAX_TEXTO = 160, MAX_REF = 80, MILLA_M = 1609.344, RADIO_DEF_MI = 20;
@@ -27,6 +29,18 @@ const enRango = (lat: number, lng: number) => Number.isFinite(lat) && Number.isF
 const SIN_LUGAR: Bi = { es: "Dinos dónde está tu carro.", en: "Tell us where your car is." };
 const NO_EXISTE: Bi = { es: "Esa dirección no existe.", en: "That address does not exist." };
 const fuera = (negocio: string): Bi => ({ es: `Queda fuera de la zona de ${negocio}.`, en: `It is outside ${negocio}'s service area.` });
+
+/* Lo que llega de la pantalla, con forma cerrada: solo { dir, ref } o { street, zip, pin, ref }, cada campo con su tipo y largo; lo demás se descarta.
+   Cualquier otra forma = sin lugar (lugarDe lo rechaza con «Dinos dónde está tu carro.»). */
+export function entradaLugar(v: unknown): EntradaLugar | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>, ref = typeof o.ref === "string" ? o.ref.slice(0, 200) : null;
+  if (typeof o.dir === "string") return { dir: o.dir.slice(0, 36), ref };
+  if (typeof o.street !== "string" || typeof o.zip !== "string") return null;
+  const p = o.pin && typeof o.pin === "object" ? (o.pin as Record<string, unknown>) : null;
+  const pin = p && typeof p.lat === "number" && typeof p.lng === "number" ? { lat: p.lat, lng: p.lng } : null;
+  return { street: o.street.slice(0, 200), zip: o.zip.slice(0, 10), pin, ref };
+}
 
 /* El lugar del carro que manda el cliente: una dirección guardada SUYA (con punto) o una nueva (calle, código postal y, si movió el pin, el pin),
    resuelta en el servidor. Si llega el negocio, el punto tiene que quedar dentro de su zona (estricto: sin punto del negocio, no atiende ahí). */

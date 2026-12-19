@@ -17,6 +17,7 @@ import { horasDeVisita, pedirVisita } from "./acciones";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { AskServicio } from "@/lib/catalogo-sub";
+import type { DirGuardada } from "@/lib/lugar-auto";
 import { fotoFondo } from "@tolatino/ui";
 
 type N = "Icon" | "Button" | "Chip" | "StepHeader" | "DateStrip" | "TimeSlots" | "PaymentSummary" | "DepositOutcomes";
@@ -36,6 +37,7 @@ const AREAS = (es: unknown): [string, string][] => { const E2 = (a: string, b: s
 export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = null, pide = null }: {
   op: OficiosPublico; svcId: string; inicial: { opts: Record<string, number>; adds: number[]; w: string | null; z: number | null }; es: boolean;
   pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; yo: boolean; pre?: { num: string; lo: number; hi: number; nota: string; mode: string } | null; warr?: string | null;
+  dom?: boolean; dirs?: DirGuardada[]; // Auto C1 · servicio a domicilio y las direcciones guardadas (sin punto) para «dónde está tu carro»
   pide?: AskServicio | null; // B3 · lo que pide el perfil de la subcategoría del servicio (null = sin perfil: todo como siempre)
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);

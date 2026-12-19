@@ -93,6 +93,15 @@ const ent = (v: unknown, min: number, max: number) => { const n = Math.round(Num
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 const bi = (v: unknown, max: number): Bi | null => { const o = (v ?? {}) as Partial<Bi>; const es = txt(o.es, max); return es ? { es, en: txt(o.en, max) } : null; };
 export type OficioIn = { k: string; cents: number; dur: number | null; a: Attrs };
+/* Auto C1 · Dónde se hace un servicio de Auto lo manda el perfil de su subcategoría (ask.ubic): «req» = siempre a domicilio (el servidor guarda
+   w = 'dom' sin opción), «no» = nunca a domicilio, «opt» o sin perfil = lo elige el negocio. La grúa (w = 'call') no cambia. Se aplica al crear el
+   servicio o al cambiar dónde se hace: lo ya guardado no se rompe. */
+export function wPorPerfil(ubic: "req" | "opt" | "no" | undefined, a: Attrs): { ok: true } | { ok: false; es: string; en: string } {
+  if (a.w === "call" || !ubic || ubic === "opt") return { ok: true };
+  if (ubic === "req") { a.w = "dom"; return { ok: true }; }
+  if (a.w === "dom") return { ok: false, es: "Esta especialidad no se hace a domicilio.", en: "This specialty is not done at the customer's location." };
+  return { ok: true };
+}
 export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; dur?: unknown; a?: unknown }): { ok: true; v: OficioIn } | { ok: false; es: string; en: string } {
   const k = String(p?.k ?? "");
   if (!KINDS[rubro].includes(k)) return { ok: false, es: "Elige cómo lo cobras.", en: "Pick how you charge." };

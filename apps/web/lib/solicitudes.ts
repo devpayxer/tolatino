@@ -7,6 +7,7 @@ import { horasTxt } from "./plazo-txt";
 import { soloLectura } from "./vista-equipo";
 import { askServicio, pidePlacaVin, respuestasDe, type Pide, type Respuesta } from "./catalogo-sub";
 import { PRE_K, puedePre } from "./oficios-texto";
+import { lugarDe, type EntradaLugar, type Lugar } from "./lugar-auto";
 
 /* Solicitudes de servicio (Fase 4 · bloque 4e). Un solo motor para tres cosas del diseño:
    - pre: pre-estimado con fotos (neg-auto-pre.js / neg-hogar-pre.js): un negocio responde con un RANGO (rng), «hay que
@@ -80,7 +81,9 @@ export type PreIn = { negocio: string; svc: string; luces?: string[]; nota: stri
   /* B3 · Con perfil de subcategoría: las respuestas a las preguntas del servicio, por posición (la pregunta la pone el servidor), y «va por seguro». */
   resp?: string[]; seguro?: boolean | null;
   /* Sin vehículo guardado: el tamaño elegido en la hoja (0 carro, 1 SUV o pickup, 2 van), para la compatibilidad con el negocio. */
-  z?: number | null };
+  z?: number | null;
+  /* Auto C1 · Servicio a domicilio: dónde está el carro (una dirección guardada suya o una nueva); el servidor la resuelve y mira la zona del negocio. */
+  lugar?: EntradaLugar | null };
 export async function pedirPre(userId: string, f: PreIn): Promise<Res<{ numero: string }>> {
   if (!UUID.test(String(f?.clave)) || !/^\d{1,18}$/.test(String(f?.svc)) || typeof f.negocio !== "string") return no("Revisa tu solicitud y vuelve a intentarlo.", "Check your request and try again.");
   const nota = String(f.nota ?? "").trim().replace(/\s+/g, " ").slice(0, 400);
@@ -93,8 +96,8 @@ export async function pedirPre(userId: string, f: PreIn): Promise<Res<{ numero: 
   const r = await tx(async (c): Promise<Res<{ numero: string }>> => {
     const ya = (await c.query<{ number: string }>(`select number from service_requests where user_id = $1 and form->>'clave' = $2`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
-    const s = (await c.query<{ id: string; k: string; name: Bi; cat: string; city: string; bstatus: string; pausa: boolean }>(
-      `select i.id::text, coalesce(i.svc_kind, 'fijo') as k, i.name, b.category_id as cat, b.city_id as city, b.status as bstatus, coalesce(b.modules_off, '{}'::jsonb) ? 'cot' as pausa from items i join businesses b on b.id = i.business_id
+    const s = (await c.query<{ id: string; k: string; name: Bi; cat: string; city: string; bstatus: string; pausa: boolean; w: string | null }>(
+      `select i.id::text, coalesce(i.svc_kind, 'fijo') as k, i.name, i.svc_attrs->>'w' as w, b.category_id as cat, b.city_id as city, b.status as bstatus, coalesce(b.modules_off, '{}'::jsonb) ? 'cot' as pausa from items i join businesses b on b.id = i.business_id
         where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live'`, [f.svc, f.negocio])).rows[0];
     if (!s || s.bstatus !== "active") return no("Ese servicio ya no está.", "That service is no longer available.");
     // 9n · Cotizaciones en pausa (Negocios 360° o el Catálogo por ciudad): el servidor no recibe la solicitud aunque la pantalla vieja siga abierta.
@@ -113,6 +116,15 @@ export async function pedirPre(userId: string, f: PreIn): Promise<Res<{ numero: 
     const z = Number.isInteger(f.z) && (f.z as number) >= 0 && (f.z as number) <= 2 ? (f.z as number) : null;
     const u = await suyo(c, userId, f.negocio, rubro, A?.ask.veh ?? "req", z);
     if (!u.ok) return u;
+    // Auto C1 · A domicilio (lo dice el servicio): dónde está el carro, resuelto en el servidor y dentro de la zona del negocio. Va en las columnas de la
+    // solicitud (el borrado de cuenta las anula), nunca dentro de form.
+    let lugar: Lugar | null = null;
+    if (rubro === "auto" && s.w === "dom") {
+      if (!f.lugar) return no("Dinos dónde está tu carro.", "Tell us where your car is.");
+      const l = await lugarDe(c, userId, f.lugar, f.negocio);
+      if (!l.ok) return l;
+      lugar = l.lugar;
+    }
     // Uno abierto por servicio: si ya lo pediste y está esperando, se abre ese.
     const abierto = (await c.query<{ number: string }>(
       `select r.number from service_requests r join request_targets t on t.request_id = r.id where r.user_id = $1 and r.mode = 'pre' and r.status = 'sent' and t.item_id = $2::bigint`, [userId, s.id])).rows[0];
@@ -126,9 +138,12 @@ export async function pedirPre(userId: string, f: PreIn): Promise<Res<{ numero: 
     // si el perfil del servicio las pide y el vehículo las tiene.
     const pv = pidePlacaVin(A) ? u.pv : { placa: null, vin: null };
     const id = (await c.query<{ id: string }>(
-      `insert into service_requests (number, mode, user_id, city_id, category_id, rubro, vehicle_id, home_id, form, respond_by, customer_answers, customer_plate, customer_vin)
-       values ($1, 'pre', $2, $3, $4, $5, $6::uuid, $7::uuid, $8::jsonb, now() + make_interval(hours => ${cfgSql("sol_pre_h")}), $9::jsonb, $10, $11) returning id::text`,
-      [numero, userId, s.city, s.cat, rubro, u.veh?.id ?? null, u.casa?.id ?? null, JSON.stringify(form), R.v ? JSON.stringify(R.v) : null, pv.placa, pv.vin])).rows[0]!.id;
+      `insert into service_requests (number, mode, user_id, city_id, category_id, rubro, vehicle_id, home_id, form, respond_by, customer_answers, customer_plate, customer_vin,
+                                     address_text, address_ref, address_geom)
+       values ($1, 'pre', $2, $3, $4, $5, $6::uuid, $7::uuid, $8::jsonb, now() + make_interval(hours => ${cfgSql("sol_pre_h")}), $9::jsonb, $10, $11,
+               $12, $13, case when $14::float8 is not null then st_setsrid(st_point($14::float8, $15::float8), 4326)::geography end) returning id::text`,
+      [numero, userId, s.city, s.cat, rubro, u.veh?.id ?? null, u.casa?.id ?? null, JSON.stringify(form), R.v ? JSON.stringify(R.v) : null, pv.placa, pv.vin,
+       lugar?.texto ?? null, lugar?.ref ?? null, lugar?.lng ?? null, lugar?.lat ?? null])).rows[0]!.id;
     await c.query(`insert into request_targets (request_id, business_id, item_id) values ($1::bigint, $2, $3::bigint)`, [id, f.negocio, s.id]);
     const ok = await c.query(`update media set owner_kind = 'request', owner_id = $1, sort = array_position($3::uuid[], id) where id = any($3::uuid[]) and uploaded_by = $2 and owner_kind = 'user' and status = 'visible'`, [id, userId, fotos]);
     if (ok.rowCount !== fotos.length) { await c.query("rollback"); return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again."); }
@@ -310,10 +325,12 @@ export async function solicitudPanel(negocio: string, numero: string): Promise<S
 
 /* ── Reservar con el pre-estimado (lo llama el Booking dentro de su transacción): debe ser de la persona, de ese negocio,
    con rango o «hay que verlo», y vigente. Marca la solicitud como usada y deja el rango en la cita. ── */
-export async function usarPre(c: PoolClient, userId: string, numero: string, negocio: string): Promise<{ num: string; lo: number; hi: number; fotos: string[]; nota: string } | null> {
+export async function usarPre(c: PoolClient, userId: string, numero: string, negocio: string): Promise<{ num: string; lo: number; hi: number; fotos: string[]; nota: string; lugar: Lugar | null } | null> {
   if (!NUM.test(numero)) return null;
-  const t = (await c.query<{ rid: string; tid: string; reply: { lo: number; hi: number }; nota: string }>(
-    `select r.id::text as rid, t.id::text as tid, t.reply, coalesce(r.form->>'nota', '') as nota from service_requests r join request_targets t on t.request_id = r.id
+  // Auto C1 · El lugar del carro de un pre-estimado a domicilio viaja a la cita (de la persona dueña: es la misma solicitud).
+  const t = (await c.query<{ rid: string; tid: string; reply: { lo: number; hi: number }; nota: string; texto: string | null; ref: string | null; lat: number | null; lng: number | null; ciudad: string | null }>(
+    `select r.id::text as rid, t.id::text as tid, t.reply, coalesce(r.form->>'nota', '') as nota, r.address_text as texto, r.address_ref as ref,
+            st_y(r.address_geom::geometry) as lat, st_x(r.address_geom::geometry) as lng, r.city_id as ciudad from service_requests r join request_targets t on t.request_id = r.id
       where r.user_id = $1 and r.number = $2 and t.business_id = $3 and t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now() for update of r, t`, [userId, numero, negocio])).rows[0];
   if (!t) return null;
   await c.query(`update request_targets set status = 'used' where id = $1::bigint`, [t.tid]);
@@ -321,7 +338,8 @@ export async function usarPre(c: PoolClient, userId: string, numero: string, neg
   // Presupuesto: los otros negocios se cierran (y se les avisa después).
   await c.query(`update request_targets set status = 'closed' where request_id = $1::bigint and id <> $2::bigint and status in ('sent', 'rng', 'see')`, [t.rid, t.tid]);
   const fotos = (await c.query<{ url: string }>(`select url from media where owner_kind = 'request' and owner_id = $1 and status = 'visible' order by sort`, [t.rid])).rows.map((x) => x.url);
-  return { num: numero, lo: t.reply.lo, hi: t.reply.hi, fotos, nota: t.nota };
+  const lugar = t.texto != null && t.lat != null && t.lng != null ? { texto: t.texto, ref: t.ref, lat: Number(t.lat), lng: Number(t.lng), ciudad: t.ciudad } : null;
+  return { num: numero, lo: t.reply.lo, hi: t.reply.hi, fotos, nota: t.nota, lugar };
 }
 export async function ligarCita(numero: string, opNumero: string) {
   await db().query(`update service_requests set operation_id = (select id from operations where number = $2) where number = $1`, [numero, opNumero]);
