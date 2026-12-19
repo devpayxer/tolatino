@@ -3168,6 +3168,13 @@ const guardianes = {
     if (!/export const pidePlacaVin = \(A: AskServicio \| null\): boolean => A\?\.ask\.vin === "req" \|\| A\?\.ask\.vin === "opt";/.test(l)) falla(G, L, 0, "pidePlacaVin debe decir que sí solo cuando el perfil pide la placa o el VIN");
     if (!/const pv = veh && pidePlacaVin\(A\) \? \{ plate: veh\.plate, vin: veh\.vin \} : \{ plate: null, vin: null \};/.test(v)) falla(G, V, 0, "la cita copia la placa y el VIN aunque el perfil del servicio no los pida");
     if (!/const pv = pidePlacaVin\(A\) \? u\.pv : \{ placa: null, vin: null \};/.test(sol)) falla(G, S, 0, "la solicitud copia la placa y el VIN aunque el perfil del servicio no los pida");
+    // C-2a (19 dic) · Las TRES puertas de la solicitud de Auto (pre-estimado, cotizar a hasta 3 y preguntar por una pieza), no alguna: cada una lee el
+    // perfil del servidor, arma las respuestas con sus preguntas y copia placa y VIN solo si el perfil los pide. Toda llamada es de esa forma.
+    { const n = (t) => sol.split(t).length - 1;
+      for (const [exacta, toda, que] of [["const A = await askServicio(f.negocio, s.id, c);", "askServicio(", "el perfil del servicio sale de la base"],
+        ["respuestasDe(f.resp, A?.preguntas ?? [])", "respuestasDe(", "las respuestas se arman con las preguntas que leyó el servidor"],
+        ["const pv = pidePlacaVin(A) ? u.pv : { placa: null, vin: null };", "pidePlacaVin(", "la placa y el VIN se copian solo si el perfil los pide"]])
+        if (n(exacta) !== 3 || n(toda) !== 3) falla(G, S, 0, `en las tres puertas de la solicitud de Auto ${que} (${n(exacta)} de 3; ${n(toda)} llamadas)`); }
     if (!/veh: \{ id: veh\.id, t: veh\.t, size: veh\.size, mi: veh\.mileage \} \}/.test(v)) falla(G, V, 0, "la placa o el VIN van dentro de details: su sitio son las columnas que el borrado de cuenta anula");
     if (/\buser_vehicles\b/.test(cp)) falla(G, CP, 0, "el panel del negocio lee la placa y el VIN en vivo del vehículo del cliente (los ve aunque el servicio no los pida y sin plazo)");
     if (!/export const PV_DIAS = 30;/.test(cp) || !/case when not \$3::boolean and \$\{PV_VISIBLE\} then o\.customer_plate end as placa, case when not \$3::boolean and \$\{PV_VISIBLE\} then o\.customer_vin end as vin/.test(cp) || !/\[negocio, numero, soloLectura\(\)\]/.test(cp))
@@ -23265,6 +23272,14 @@ const guardianes = {
   moduloPorCiudad() {
     const G = "moduloPorCiudad", MIG = "packages/db/migrations/0179_catalogo_completo.sql", L = "apps/web/lib/admin-catalogo.ts", N = "apps/web/app/admin/acciones-negocios.ts";
     if (!existsSync(MIG)) return;
+    // C-2a (19 dic) · «cot» en pausa en CADA puerta de lib/solicitudes.ts, no en alguna: pedir un pre-estimado, cotizar a hasta 3 talleres y preguntar por
+    // una pieza lo revisan dentro de su transacción; los candidatos de Hogar y de Auto dejan fuera al negocio en pausa; y las dos listas de candidatos
+    // de Auto no ofrecen nada si el negocio de la ficha la tiene en pausa. (Antes bastaba con encontrar cada texto una vez.)
+    { const SO = "apps/web/lib/solicitudes.ts", so = existsSync(SO) ? sinComent(SO) : "", n = (t) => so.split(t).length - 1;
+      for (const [t, k, que] of [["if (s.pausa) return no(PAUSA_COT.es, PAUSA_COT.en);", 3, "pedir (pre-estimado, cotización de Auto y pieza) revisa la pausa de «cot»"],
+        ["and not (coalesce(b.modules_off, '{}'::jsonb) ? 'cot') and (b.id = $1", 2, "los candidatos (Hogar y Auto) dejan fuera al negocio con «cot» en pausa"],
+        ["|| o.pausa || o.bstatus !== \"active\" ||", 2, "las listas de candidatos de Auto (cotizar y pieza) no ofrecen nada con «cot» en pausa"]])
+        if (n(t) !== k) falla(G, SO, 0, `«cot» se apaga por ciudad pero no en todas las puertas: ${que} (${n(t)} de ${k})`); }
     const m = readFileSync(MIG, "utf8");
     if (!/create trigger businesses_modulos_ciudad before insert or update of city_id on businesses/.test(m)) falla(G, MIG, 0, "un negocio nuevo (o que se muda) de una ciudad con el módulo apagado no recibe la pausa (trigger businesses_modulos_ciudad)");
     const f = ultimaFn("catalogo_modulo_ciudad");

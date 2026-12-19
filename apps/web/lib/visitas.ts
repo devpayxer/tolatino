@@ -6,7 +6,7 @@ import { contexto, fecha, gente, horaL, huecos, ocupadas, type Ctx, type Hueco, 
 import { depositoDe, type OficioPub, type PolPub } from "./oficios-publico";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
-import { askServicio, pidePlacaVin, respuestasDe } from "./catalogo-sub";
+import { askServicio, pidePlacaVin, respuestasDe, vehiculoTexto } from "./catalogo-sub";
 import { lugarDe, type EntradaLugar, type Lugar } from "./lugar-auto";
 
 /* El Booking de un taller (Auto) o un servicio del hogar (Hogar) — Fase 4 · 4b. Diseño: neg-auto-flow.js (TLAutoFlow,
@@ -130,9 +130,10 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     if (!R.ok) { await c.query("rollback"); return { ok: false, msg: R.msg }; }
     if (A?.ask.fotos === "req" && !fotos.length) { await c.query("rollback"); return no("Agrega al menos una foto.", "Add at least one photo."); }
     const attrs = (await c.query<{ at: Record<string, unknown>; fv: string[]; zone: number | null }>(`select category_attrs as at, filter_values as fv, service_radius_mi as zone from businesses where id = $1`, [negocio])).rows[0]!;
-    let veh: { id: string; t: string; size: string; make: string; mileage: number | null; plate: string | null; vin: string | null } | null = null, casa: { id: string; dir: string; tenure: string; access: string | null; enZona: boolean } | null = null;
+    let veh: { id: string; t: string; y: string; md: string; size: string; make: string; mileage: number | null; plate: string | null; vin: string | null } | null = null, casa: { id: string; dir: string; tenure: string; access: string | null; enZona: boolean } | null = null;
     if (rubro === "auto" && pideVeh !== "no") {
-      veh = (await c.query<{ id: string; t: string; size: string; make: string; mileage: number | null; plate: string | null; vin: string | null }>(`select id::text, year || ' ' || make || ' ' || model as t, size, make, mileage, plate, vin from user_vehicles where user_id = $1 and removed_at is null order by is_default desc, created_at desc limit 1`, [userId])).rows[0] ?? null;
+      veh = (await c.query<{ id: string; t: string; y: string; md: string; size: string; make: string; mileage: number | null; plate: string | null; vin: string | null }>(`select id::text, year::text as y, model as md, size, make, mileage, plate, vin from user_vehicles where user_id = $1 and removed_at is null order by is_default desc, created_at desc limit 1`, [userId])).rows[0] ?? null;
+      if (veh) veh.t = vehiculoTexto(veh.y, veh.make, veh.md);
       if (!veh && pideVeh === "req") { await c.query("rollback"); return no("Agrega tu vehículo.", "Add your vehicle."); }
     }
     if (veh) {

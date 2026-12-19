@@ -2,7 +2,9 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
 import type { Attrs, Bi } from "./oficios";
-import { ESP } from "./catalogo-sub-comun";
+import { ESP, vehiculoTexto as _vehiculoTexto } from "./catalogo-sub-comun";
+/* Para el servidor (solicitudes y citas), que ya lee este archivo: el texto de un vehículo con el nombre de su marca. */
+export const vehiculoTexto = _vehiculoTexto;
 
 /* Catálogo por subcategoría (0484): el perfil de cada subcategoría (familia de flujo, botón principal, formas de cobrar, qué se le pregunta al
    cliente, datos propios del negocio y cómo se llama su equipo) y sus servicios sugeridos (service_templates, SIN precio: el precio lo pone el

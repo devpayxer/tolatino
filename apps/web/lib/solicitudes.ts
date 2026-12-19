@@ -5,7 +5,7 @@ import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { PAUSA_COT } from "./modulo-pausa";
 import { horasTxt } from "./plazo-txt";
 import { soloLectura } from "./vista-equipo";
-import { askServicio, pidePlacaVin, respuestasDe, type Pide, type Respuesta } from "./catalogo-sub";
+import { askServicio, pidePlacaVin, respuestasDe, vehiculoTexto, type Pide, type Respuesta } from "./catalogo-sub";
 import { PRE_K, puedePre } from "./oficios-texto";
 import { admitePq, admitePz, formaPz, PZ_COND, PZ_COND_ETIQ, PZ_DIAS, PZ_ESTADOS, PZ_FOTOS_MAX, PZ_GAR_MAX, PZ_LADOS, PZ_NOTA_MAX, PZ_PARTE_MAX, PZ_PIEZA, PZ_PRECIO_MAX, type PzCond, type PzEstado, type PzRespuesta } from "./solicitudes-comun";
 import { entradaLugar, lugarCita, lugarDe, lugarMio, type EntradaLugar, type Lugar, type LugarVista } from "./lugar-auto";
@@ -56,8 +56,9 @@ async function suyo(c: Q, userId: string, negocio: string, rubro: "auto" | "hoga
   if (rubro === "auto") {
     const V = at.at?.veh as string[] | undefined, MK = at.at?.mk as string[] | undefined, noTrabaja = no(`${at.name} no trabaja con tu vehículo.`, `${at.name} does not work on your vehicle.`);
     // B3 · El perfil de la subcategoría del servicio puede pedir el vehículo como opcional o no pedirlo (si no lo pide, no se liga).
-    const v = pideVeh === "no" ? undefined : (await c.query<{ id: string; t: string; size: string; make: string; mi: number | null; placa: string | null; vin: string | null }>(
-      `select id::text, year || ' ' || make || ' ' || model as t, size, make, mileage as mi, plate as placa, vin from user_vehicles where user_id = $1 and removed_at is null order by is_default desc, created_at desc limit 1`, [userId])).rows[0];
+    const v = pideVeh === "no" ? undefined : (await c.query<{ id: string; t: string; y: string; md: string; size: string; make: string; mi: number | null; placa: string | null; vin: string | null }>(
+      `select id::text, year::text as y, model as md, size, make, mileage as mi, plate as placa, vin from user_vehicles where user_id = $1 and removed_at is null order by is_default desc, created_at desc limit 1`, [userId])).rows[0];
+    if (v) v.t = vehiculoTexto(v.y, v.make, v.md);
     if (!v) {
       if (pideVeh === "req") return no("Agrega tu vehículo.", "Add your vehicle.");
       // Sin vehículo guardado: el tamaño que eligió (z: 0 carro, 1 SUV o pickup, 2 van) se traduce a su clase y pasa la misma compatibilidad del negocio.
@@ -1035,9 +1036,10 @@ export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: st
     if (rubro === "auto") {
       const l = await lugarDe(c, userId, entrada!);
       if (!l.ok) return l;
-      const v = (await c.query<{ id: string; t: string; mi: number | null }>(
-        `select id::text, year || ' ' || make || ' ' || model as t, mileage as mi from user_vehicles where user_id = $1 and removed_at is null and ($2::uuid is null or id = $2::uuid)
+      const v = (await c.query<{ id: string; t: string; y: string; make: string; md: string; mi: number | null }>(
+        `select id::text, year::text as y, make, model as md, mileage as mi from user_vehicles where user_id = $1 and removed_at is null and ($2::uuid is null or id = $2::uuid)
           order by is_default desc, created_at desc limit 1`, [userId, f.veh && UUID.test(String(f.veh)) ? f.veh : null])).rows[0] ?? null;
+      if (v) v.t = vehiculoTexto(v.y, v.make, v.md);
       if (f.veh && !v) return no("Ese vehículo no está en tu cuenta.", "That vehicle is not in your account.");
       L = await candEm(c, userId, f.ek, l.lugar);
       if (!L.length) return NADIE_AUTO;
@@ -1123,8 +1125,9 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
     let det: Record<string, unknown>;
     if (gana.rubro === "auto") {
       const f = gana.form as { ek: string; nota: string };
-      const veh = gana.veh ? (await c.query<{ id: string; t: string; size: string; mi: number | null }>(
-        `select id::text, year || ' ' || make || ' ' || model as t, size, mileage as mi from user_vehicles where id = $1::uuid`, [gana.veh])).rows[0] ?? null : null;
+      const veh = gana.veh ? (await c.query<{ id: string; t: string; y: string; make: string; md: string; size: string; mi: number | null }>(
+        `select id::text, year::text as y, make, model as md, size, mileage as mi from user_vehicles where id = $1::uuid`, [gana.veh])).rows[0] ?? null : null;
+      if (veh) veh.t = vehiculoTexto(veh.y, veh.make, veh.md);
       det = { rubro: "auto", svc: it.name, svcId: t.item, k: "grua", w: "dom", dom: true, sel: {}, opts: [], adds: [], sms: true, emer: { num: numero, ek: f.ek, eta: it.eta },
         ...(veh ? { veh: { id: veh.id, t: veh.t, size: veh.size, mi: veh.mi } } : {}), win: Math.min(1439, it.m + it.eta) };
     } else {
