@@ -43,7 +43,7 @@ export function apartadoDetalle(c: Ctx): Sec {
   ];
   const acc = (a: Parameters<typeof apartadoAccionPanel>[2], ok: string, after?: () => void) => c.run(() => apartadoAccionPanel(c.d.id, x.numero, a), ok, after);
   if (x.st === "pending") {
-    const resp = new Date(x.responde), hh = Math.max(0, Math.round((resp.getTime() - Date.now()) / 60000));
+    const hh = x.faltan; // los minutos que quedan los cuenta el servidor: lo que pinta el navegador al cargar es lo mismo que mandó
     out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Confirma que lo tienes ${hh >= 60 ? `en las próximas ${Math.floor(hh / 60)} h` : `en ${hh} min`}; si no, vence y ${nombre} lo sabe. Las unidades ya están reservadas.`, `Confirm you have it ${hh >= 60 ? `within ${Math.floor(hh / 60)} h` : `within ${hh} min`}; otherwise it expires and ${nombre} is told. The units are already reserved.`) });
     const eligiendo = !!c.ui.aptF && !x.plan, conTalla = x.plan ? [] : vivas.filter((l) => l.talla && l.alt.length), tl = conTalla.find((l) => l.id === c.ui.aptT);
     if (x.plan) out.push({ type: "note", tone: "info", icon: "info", t: E2(`Es un plan: al confirmar se cobra el abono de ${money(x.plan.abono)} y empieza el calendario (${x.plan.n} pagos cada ${x.plan.cada} días). Guárdalo mientras paga.`, `It is a layaway: confirming charges the ${money(x.plan.abono)} down payment and starts the schedule (${x.plan.n} payments every ${x.plan.cada} days). Keep it while they pay.`) });

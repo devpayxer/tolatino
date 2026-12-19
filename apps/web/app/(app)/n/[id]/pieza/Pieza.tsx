@@ -12,7 +12,7 @@ import { PZ_FOTOS_MAX, PZ_LADOS, PZ_LADO_ETIQ, PZ_NOTA_MAX, PZ_PARTE_MAX, PZ_PIE
 import { horasTxt } from "@/lib/plazo-txt";
 import { subirFoto } from "@/lib/subir-foto";
 import { HojaVehiculo, PreguntasServicio, SZ, compatVeh, useOficio, vehMeta, vehName } from "../Oficios";
-import { preguntarPieza } from "../presupuestos/acciones";
+import { negociosPorTamano, preguntarPieza } from "../presupuestos/acciones";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
@@ -24,13 +24,16 @@ const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const campo = "mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-[13px] text-[13px] font-medium outline-none";
 
-export function Pieza({ op, svcId, cands, es, yo, maxN, pide = null, plazoH, valeH, apagado = false }: { op: OficiosPublico; svcId: string; cands: CandPq[]; es: boolean; yo: boolean; maxN: number; pide?: AskServicio | null; plazoH: number; valeH: number; apagado?: boolean }) {
+export function Pieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, plazoH, valeH, apagado = false }: { op: OficiosPublico; svcId: string; cands: CandPq[]; es: boolean; yo: boolean; maxN: number; pide?: AskServicio | null; plazoH: number; valeH: number; apagado?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const v = useOficio(op, es, yo)!;
   const s = op.servicios.find((x) => x.id === svcId)!, nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [pieza, setPieza] = useState(""), [parte, setParte] = useState(""), [lado, setLado] = useState<string | null>(null), [vin, setVin] = useState(""), [nota, setNota] = useState("");
   const [rps, setRps] = useState<string[]>([]), [zSel, setZSel] = useState<number | null>(null);
-  const [sel, setSel] = useState<string[]>(cands.filter((c) => c.id === op.negocio.id && c.ok).map((c) => c.id));
+  const [cands, setCands] = useState<CandPq[]>(cands0);
+  const [sel, setSel] = useState<string[]>(cands0.filter((c) => c.id === op.negocio.id && c.ok).map((c) => c.id));
+  // Sin vehículo guardado: al elegir el tamaño, la lista se vuelve a pedir con él y sale de la selección quien no lo atiende.
+  const tamano = (i: number) => { setZSel(i); void negociosPorTamano(op.negocio.id, svcId, i, true).then((L) => { if (!L) return; setCands(L); setSel((x) => x.filter((id) => L.some((c) => c.id === id && c.ok))); }).catch(() => {}); };
   const [fotos, setFotos] = useState<{ id: string; url: string }[]>([]), [subiendo, setSubiendo] = useState(false), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null), clave = useRef(uuid());
   const P = pide, vehM = P ? P.ask.veh ?? "req" : "req", vehU = vehM === "no" ? null : v.veh;
@@ -82,7 +85,7 @@ export function Pieza({ op, svcId, cands, es, yo, maxN, pide = null, plazoH, val
       </div>}
       {pideTam && <div className={`flex flex-col gap-3 p-4 ${caja}`} role="group" aria-labelledby="pz-tam">
         <div id="pz-tam" className={K}>{E2("TAMAÑO DE TU CARRO", "YOUR CAR SIZE")}</div>
-        <div className="flex flex-wrap gap-2">{(["c", "s", "v"] as const).map((k, i) => <Chip key={k} variant={zSel === i ? "selected" : "filter"} onClick={() => setZSel(i)}>{SZ(es)[k]!}</Chip>)}</div>
+        <div className="flex flex-wrap gap-2">{(["c", "s", "v"] as const).map((k, i) => <Chip key={k} variant={zSel === i ? "selected" : "filter"} onClick={() => tamano(i)}>{SZ(es)[k]!}</Chip>)}</div>
       </div>}
       <div className={`flex flex-col gap-4 p-4 ${caja}`}>
         <div><div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("¿Qué pieza buscas?", "Which part do you need?")}</div>

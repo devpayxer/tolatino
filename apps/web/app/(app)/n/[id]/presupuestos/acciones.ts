@@ -1,6 +1,6 @@
 "use server";
 import { mismoOrigen, yo } from "@/lib/cuenta";
-import { pedirPq, pedirPz, type PqIn, type PzIn } from "@/lib/solicitudes";
+import { candidatosPq, candidatosPz, pedirPq, pedirPz, type CandPq, type PqIn, type PzIn } from "@/lib/solicitudes";
 
 /* Pedir presupuesto a hasta 3. El servidor revisa los negocios (que tengan presupuesto y lleguen a tu casa) y las fotos. */
 type Bi = { es: string; en: string };
@@ -17,4 +17,13 @@ export async function preguntarPieza(f: PzIn): Promise<{ ok: true; numero: strin
   const u = await yo();
   if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
   return pedirPz(u.id, f);
+}
+
+/* C-2a · Sin vehículo guardado, la persona elige el tamaño de su carro en la hoja: la lista de negocios se vuelve a pedir con ese tamaño (los que no lo
+   atienden salen de la lista). Solo lectura; el servidor vuelve a decidir al enviar. */
+export async function negociosPorTamano(negocio: string, svc: string, z: number, pieza: boolean): Promise<CandPq[] | null> {
+  if (typeof negocio !== "string" || typeof svc !== "string" || ![0, 1, 2].includes(z)) return null;
+  if (!(await mismoOrigen())) return null;
+  const u = await yo();
+  return pieza ? candidatosPz(u?.id ?? null, negocio, svc, z) : candidatosPq(u?.id ?? null, negocio, svc, z);
 }

@@ -4,7 +4,7 @@ import { qAcceso } from "./acceso-db";
 import type { Respuesta } from "./catalogo-sub";
 
 /* C-2a (19 dic) · Super Admin: las cotizaciones (pq, Hogar y Auto) y las preguntas por una pieza (pz) de una ciudad, para moderar. Lo más nuevo
-   primero, por cursor (created_at, id) sobre service_requests_city_idx. Acceso como las colas: «Colas › ver» y las ciudades del rol (vacío = todas).
+   primero, por cursor (created_at, id) sobre service_requests_cola_cot_idx. Acceso como las colas: «Colas › ver» y las ciudades del rol (vacío = todas).
    Lo que ve el equipo (plan C-2a §3): nombre e inicial, el vehículo (año, marca, modelo), la nota, las respuestas, «va por seguro», las fotos y lo que
    respondió cada negocio. Nunca el teléfono, la dirección, la casa, la zona o el punto de la persona, ni su placa o su VIN. */
 type Bi = { es: string; en: string };
