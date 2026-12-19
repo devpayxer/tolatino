@@ -66,7 +66,7 @@ const choca = (m: number, d: number, L: { m: number; d: number }[], perDay: numb
 
 /* ── El Booking (APP-NEG-FIESTA-BOOKING): lo que la pantalla necesita para pedir la fecha. ── */
 export type BookingFiesta = {
-  negocio: { id: string; nombre: string; foto: string | null; ciudad: string; direccion: string | null; telefono: string | null };
+  negocio: { id: string; nombre: string; foto: string | null; ciudad: string; direccion: string | null; alConfirmar: boolean; telefono: string | null };
   svc: SvcFiesta; dur: number; aj: Ajustes; depositoEnApp: boolean; hoy: string; hasta: string; ocupadas: string[];
   tomadas: Record<string, { m: number; d: number }[]>; zone: number | null; va: boolean; salones: { id: string; nombre: string; dir: string | null }[];
   dirs: { id: string; t: string; enZona: boolean; def: boolean }[]; booking: boolean;
@@ -87,13 +87,13 @@ export async function bookingFiesta(negocio: string, svcId: string, userId: stri
   for (const t of T) (tom[t.dia] ??= []).push({ m: t.m, d: t.d });
   const va = (b.zone ?? 0) > 0 && s.k !== "visita";
   const S = await (va ? c.query<{ id: string; nombre: string; dir: string | null }>(
-      `select b.id, b.name as nombre, b.address as dir from businesses b where b.city_id = $1 and b.category_id = 'NEG-FIESTA' and b.status = 'active' and b.subcategory_ids && array['NEG-FIESTA-07']::text[] and b.id <> $2 order by b.name limit 40`, [x.city, negocio]) : Promise.resolve({ rows: [] }));
+      `select b.id, b.name as nombre, case when b.works_from_home then null else b.address end as dir from businesses b where b.city_id = $1 and b.category_id = 'NEG-FIESTA' and b.status = 'active' and b.subcategory_ids && array['NEG-FIESTA-07']::text[] and b.id <> $2 order by b.name limit 40`, [x.city, negocio]) : Promise.resolve({ rows: [] }));
   const A = await (va && userId ? c.query<{ id: string; t: string; enZona: boolean; def: boolean }>(
       `select a.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as t, a.is_default as def,
-              coalesce(a.geo is null or bz.geo is null or st_dwithin(a.geo, bz.geo, bz.service_radius_mi * 1609.344), true) as "enZona"
+              coalesce(a.geo is null or bz.geo_publico is null or st_dwithin(a.geo, bz.geo_publico, bz.service_radius_mi * 1609.344), true) as "enZona"
          from user_addresses a, businesses bz where bz.id = $2 and a.user_id = $1 and a.removed_at is null order by a.is_default desc, a.created_at limit 10`, [userId, negocio]) : Promise.resolve({ rows: [] }));
   return {
-    negocio: { id: x.id, nombre: x.name, foto: x.foto, ciudad: b.ciudad, direccion: x.address, telefono: x.phone },
+    negocio: { id: x.id, nombre: x.name, foto: x.foto, ciudad: b.ciudad, direccion: x.address, alConfirmar: x.alConfirmar, telefono: x.phone },
     svc: s, dur: calcularFiesta(s, null, {}).dur, aj, depositoEnApp: !!x.cuenta, hoy: x.hoy, hasta, ocupadas: D.filter((d) => d.ocupada).map((d) => d.day), tomadas: tom,
     zone: b.zone, va, salones: S.rows, dirs: A.rows, booking: x.mods.includes("citas") && !x.off.citas && !x.off.svc && !(s.k === "cotiza" && x.off.cot),
   };
@@ -150,12 +150,12 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
       if (!d || !["casa", "salon"].includes(d.k) || !d.id) { await c.query("rollback"); return no("Elige dónde es la fiesta.", "Pick where the party is."); }
       const r = d.k === "casa"
         ? (await c.query<{ t: string; mi: number | null; ok: boolean }>(
-          `select concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as t, case when a.geo is null or b.geo is null then null else round((st_distance(a.geo, b.geo) / 1609.344)::numeric, 1)::float end as mi,
-                  coalesce(a.geo is null or b.geo is null or st_dwithin(a.geo, b.geo, $3::int * 1609.344), true) as ok
+          `select concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as t, case when a.geo is null or b.geo_publico is null then null else round((st_distance(a.geo, b.geo_publico) / 1609.344)::numeric, 1)::float end as mi,
+                  coalesce(a.geo is null or b.geo_publico is null or st_dwithin(a.geo, b.geo_publico, $3::int * 1609.344), true) as ok
              from user_addresses a, businesses b where a.id = $1::uuid and a.user_id = $2 and a.removed_at is null and b.id = $4`, [uuidONulo(d.id), userId, zone, negocio])).rows[0]
         : (await c.query<{ t: string; mi: number | null; ok: boolean }>(
-          `select v.name || coalesce(' · ' || v.address, '') as t, case when v.geo is null or b.geo is null then null else round((st_distance(v.geo, b.geo) / 1609.344)::numeric, 1)::float end as mi,
-                  coalesce(v.geo is null or b.geo is null or st_dwithin(v.geo, b.geo, $2::int * 1609.344), true) as ok
+          `select v.name || coalesce(' · ' || v.address, '') as t, case when v.geo is null or b.geo_publico is null then null else round((st_distance(v.geo, b.geo_publico) / 1609.344)::numeric, 1)::float end as mi,
+                  coalesce(v.geo is null or b.geo_publico is null or st_dwithin(v.geo, b.geo_publico, $2::int * 1609.344), true) as ok
              from businesses v, businesses b where v.id = $1 and v.status = 'active' and v.category_id = 'NEG-FIESTA' and b.id = $3`, [d.id, zone, negocio])).rows[0];
       if (!r) { await c.query("rollback"); return no("Esa dirección ya no está. Elige otra.", "That address is gone. Pick another."); }
       if (!r.ok) { await c.query("rollback"); return no(`Queda fuera de la zona de ${x.name} (hasta ${zone} millas).`, `It is outside ${x.name}'s area (up to ${zone} miles).`); }
@@ -504,7 +504,7 @@ export async function barrerFiestas(f: { negocio?: string; userId?: string; nume
 export type FiestaVista = {
   // 9v · Las devoluciones que no están hechas: en camino o que no salieron (cobros › devolucionesDe).
   devolucion: { camino: number; fallida: number };
-  numero: string; status: string; detalle: string | null; negocio: { id: string; nombre: string; telefono: string | null; foto: string | null; direccion: string | null };
+  numero: string; status: string; detalle: string | null; negocio: { id: string; nombre: string; telefono: string | null; foto: string | null; direccion: string | null; alConfirmar: boolean };
   svc: Bi; svcId: string; k: string; visita: boolean; ymd: string; m: number; dur: number; e: string | null; g: number | null; qty: number; horas: number | null; donde: { k: string; t: string; mi: number | null } | null;
   tot: number; dep: number; pago: { st: string | null; monto: number; devuelto: number; marca: string | null; l4: string | null }; cancelDias: number; diasFaltan: number; pasada: boolean;
   alt: { m: number; hasta: string } | null; libres: string[]; motivoNeg: string | null; perdio: boolean; inc: Bi[]; nota: string | null;
@@ -513,9 +513,9 @@ export type FiestaVista = {
 export async function fiestaVista(userId: string, numero: string): Promise<FiestaVista | null> {
   if (!NUM_F.test(numero)) return null;
   await barrerFiestas({ userId, numero });
-  const o = (await qAcceso<{ id: string; status: string; detail: string | null; biz: string; nombre: string; phone: string | null; foto: string | null; address: string | null; det: Record<string, unknown>;
+  const o = (await qAcceso<{ id: string; status: string; detail: string | null; biz: string; nombre: string; phone: string | null; foto: string | null; address: string | null; alConfirmar: boolean; det: Record<string, unknown>;
     ymd: string; m: number; dur: number; tot: number; dep: number; pst: string | null; amt: number | null; dev: number | null; marca: string | null; l4: string | null; days_to: number; past: boolean; nota: string | null; hoy: string; tz: string; resena: boolean }>({ usuario: userId },
-    `select o.id::text, o.status, o.status_detail as detail, o.business_id as biz, b.name as nombre, b.phone, b.logo_url as foto, b.address, o.details as det,
+    `select o.id::text, o.status, o.status_detail as detail, o.business_id as biz, b.name as nombre, b.phone, b.logo_url as foto, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", o.details as det,
             (o.scheduled_at at time zone c.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m,
             o.duration_min as dur, o.total_cents as tot, o.deposit_cents as dep, p.status as pst, p.amount_cents as amt, p.refunded_cents as dev, p.card_brand as marca, p.card_last4 as l4,
             ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as days_to, o.scheduled_at < now() as past, o.customer_note as nota,
@@ -538,7 +538,7 @@ export async function fiestaVista(userId: string, numero: string): Promise<Fiest
   }
   const det = o.det;
   return {
-    numero, status: o.status, detalle: o.detail, negocio: { id: o.biz, nombre: o.nombre, telefono: o.phone, foto: o.foto, direccion: o.address },
+    numero, status: o.status, detalle: o.detail, negocio: { id: o.biz, nombre: o.nombre, telefono: o.phone, foto: o.foto, direccion: o.address, alConfirmar: o.alConfirmar },
     svc: det.svc as Bi, svcId: String(det.svcId ?? ""), k: String(det.k ?? ""), visita: !!det.visit, ymd: o.ymd, m: o.m, dur: o.dur, e: (det.e as string | null) ?? null, g: (det.g as number | null) ?? null,
     qty: Number(det.qty ?? 1), horas: (det.horas as number | null) ?? null, donde: (det.donde as FiestaVista["donde"]) ?? null,
     tot: o.tot, dep: o.dep, pago: { st: o.pst, monto: o.amt ?? o.dep, devuelto: o.dev ?? 0, marca: o.marca, l4: o.l4 }, cancelDias: Number((det.terms as { cancel?: number } | undefined)?.cancel ?? 30),

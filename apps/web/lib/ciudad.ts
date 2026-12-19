@@ -25,10 +25,10 @@ export async function medir(p: Punto, c: Ciudad): Promise<Medida> {
     db().query<{ lat: number; lng: number; pro: boolean; dentro: boolean }>(
       `with c as (select ${centro} as center)
        select ${PUNTO_PUBLICO("b")},
-              s.plan = 'pro' as pro, st_dwithin(b.geo, c.center, ${R} * 1609.34) as dentro
+              s.plan = 'pro' as pro, st_dwithin(b.geo_publico, c.center, ${R} * 1609.34) as dentro
          from businesses b join business_stats_cache s on s.business_id = b.id, c
-        where b.city_id = $1 and b.status = 'active' and b.geo is not null and st_dwithin(b.geo, c.center, ${R} * 2.6 * 1609.34)
-        order by st_distance(b.geo, c.center) limit 600`, [p.ciudad]),
+        where b.city_id = $1 and b.status = 'active' and b.geo_publico is not null and st_dwithin(b.geo_publico, c.center, ${R} * 2.6 * 1609.34)
+        order by st_distance(b.geo_publico, c.center) limit 600`, [p.ciudad]),
     // 6b · «lo que ves en Negocios, Eventos y Buscar»: los eventos vivos en el radio (solo lo que sale al público).
     eventosEnRadio(p),
   ]);
@@ -42,7 +42,7 @@ export async function resumenCiudades(cs: Ciudad[]) {
   const r = await db().query<{ id: string; biz: number; espera: number; listos: number }>(
     `select c.id,
             (select count(*)::int from businesses b where b.city_id = c.id and b.status = 'active'
-               and (b.geo is null or st_dwithin(b.geo, c.center, 30 * 1609.34))) as biz,
+               and (b.geo_publico is null or st_dwithin(b.geo_publico, c.center, 30 * 1609.34))) as biz,
             (select count(*)::int from city_waitlist w where w.city_id = c.id and w.removed_at is null) as espera,
             (select count(*)::int from businesses b where b.city_id = c.id and b.status = 'active') as listos
        from cities c where c.id = any($1::text[])`, [cs.map((c) => c.id)]);

@@ -46,7 +46,7 @@ const casos = [
   // libroSoloInsercion (ampliado)
   ['libroSoloInsercion', M, "  if tg_op <> 'INSERT' then raise exception 'private_event_quotes es solo de inserción'; end if;\n", "  if tg_op = 'DELETE' then raise exception 'no'; end if;\n"],
   ['libroSoloInsercion', M, "  if tg_op <> 'INSERT' then raise exception 'private_event_acceptances es solo de inserción'; end if;\n", ''],
-  ['libroSoloInsercion', M, "  if tg_op <> 'INSERT' then raise exception 'private_event_asks es solo de inserción'; end if;\n", ''],
+  ['libroSoloInsercion', require('../lib/ultima-fn.cjs').archivoUltimaFn('private_event_asks_antes'), "  if tg_op <> 'INSERT' then raise exception 'private_event_asks es solo de inserción'; end if;\n", ''], // la definición vigente (la 0490 le añadió la excepción de la purga)
   ['libroSoloInsercion', L, "export const areaEvpL =", "export async function borrarAsks(id: string) { await db().query(`delete from private_event_asks where operation_id = $1`, [id]); }\nexport const areaEvpL ="],
   // prefijosAyuda (ampliado a dos letras): la lista de ayudas de Hoy no reconoce EP-
   ['prefijosAyuda', CI, ' n.startsWith("EP-") ? ["evp", E2("Evento privado", "Private event")] :', ''],

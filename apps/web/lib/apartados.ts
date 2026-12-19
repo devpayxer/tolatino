@@ -66,7 +66,7 @@ export async function tiendaVenta(negocio: string, userId: string | null = null)
 /* ── Cuándo pasas: hoy, mañana y pasado; horas en que abre (desde una hora después de abrir; hoy, desde dentro de una hora) ── */
 export type DiaApartar = { f: string; k: "hoy" | "man" | "pas"; horas: number[] };
 export type EnvioTienda = { fee: number; free: number; dias: string };
-export type OpcionesApartar = { negocio: { id: string; nombre: string; dir: string; foto: string | null }; dias: DiaApartar[]; arts: ArticuloVenta[]; horas: number; envio: EnvioTienda | null; plan: import("./layaway-comun").ReglaPlan | null };
+export type OpcionesApartar = { negocio: { id: string; nombre: string; dir: string; alConfirmar: boolean; foto: string | null }; dias: DiaApartar[]; arts: ArticuloVenta[]; horas: number; envio: EnvioTienda | null; plan: import("./layaway-comun").ReglaPlan | null };
 /* El envío de la tienda (Tu herramienta de Tiendas) solo si la tienda cobra con tarjeta ahora (Preguntas #10). */
 async function envioDe(negocio: string): Promise<EnvioTienda | null> {
   const r = (await db().query<{ fee: number; free: number; dias: string }>(`select d.ship_fee_cents as fee, coalesce(d.ship_free_over_cents, 0) as free, coalesce(nullif(d.ship_days, ''), '3-5') as dias
@@ -101,11 +101,11 @@ async function diasDe(negocio: string, city: string): Promise<DiaApartar[]> {
   });
 }
 export async function opcionesApartar(negocio: string, userId: string | null = null): Promise<OpcionesApartar | null> {
-  const b = (await db().query<{ nombre: string; dir: string; city: string; foto: string | null }>(`select name as nombre, coalesce(address, '') as dir, city_id as city, logo_url as foto from businesses where id = $1 and status = 'active'`, [negocio])).rows[0];
+  const b = (await db().query<{ nombre: string; dir: string; alConfirmar: boolean; city: string; foto: string | null }>(`select name as nombre, coalesce(case when works_from_home then null else address end, '') as dir, (works_from_home and address is not null) as "alConfirmar", city_id as city, logo_url as foto from businesses where id = $1 and status = 'active'`, [negocio])).rows[0];
   if (!b) return null;
   const arts = await tiendaVenta(negocio, userId);
   if (!arts.length) return null;
-  return { negocio: { id: negocio, nombre: b.nombre, dir: b.dir, foto: b.foto }, dias: await diasDe(negocio, b.city), arts, horas: await horasApartado(negocio), envio: await envioDe(negocio), plan: await (await import("./layaway")).reglaPlan(negocio) };
+  return { negocio: { id: negocio, nombre: b.nombre, dir: b.dir, alConfirmar: b.alConfirmar, foto: b.foto }, dias: await diasDe(negocio, b.city), arts, horas: await horasApartado(negocio), envio: await envioDe(negocio), plan: await (await import("./layaway")).reglaPlan(negocio) };
 }
 
 /* ── Apartar ── */
@@ -228,7 +228,7 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
 type St = "pending" | "change_proposed" | "confirmed" | "declined" | "expired" | "cancelled" | "done";
 export type LineaApartado = { id: string; item: string | null; n: Bi; qty: number; precio: number; total: number; st: "ok" | "out" | "removed"; foto: string | null; talla: string | null;
   otra: { prop: string; label: string } | null; alt: { id: string; label: string; quedan: number }[] };
-export type ApartadoVista = { numero: string; st: St; detalle: string | null; biz: string; bname: string; dir: string; tel: string | null; foto: string | null; cliente: string; tot: number; lineas: LineaApartado[];
+export type ApartadoVista = { numero: string; st: St; detalle: string | null; biz: string; bname: string; dir: string; alConfirmar: boolean; tel: string | null; foto: string | null; cliente: string; tot: number; lineas: LineaApartado[];
   dia: string; hora: number; sms: boolean; hasta: string; responde: string; nota: string | null; enviado: string; guardado: string | null; recogido: string | null; cxBy: string | null; horas: number;
   // Envío de la tienda (4q-2): a dónde, cuánto, en cuántos días, seguimiento, cuándo salió y el dinero (retenido / cobrado).
   ship: boolean; envio: number; to: string | null; dias: string; track: string | null; salio: string | null; etapa: string; retenido: number | null; cobrado: number | null; tarjeta: string | null;
@@ -240,7 +240,7 @@ type FilaApt = Omit<ApartadoVista, "cliente"> & { cliente: string | null; op: st
 async function leerApartado(quien: Acceso, where: string, args: unknown[]): Promise<FilaApt | null> {
   const x = (await qAcceso<FilaApt>(quien,
     // nosemgrep: tolatino-sql-con-texto-interpolado — leerApartado() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
-    `select o.id::text as op, o.user_id::text as uid, o.number as numero, o.status as st, o.status_detail as detalle, o.business_id as biz, b.name as bname, coalesce(b.address, '') as dir, b.phone as tel, b.logo_url as foto,
+    `select o.id::text as op, o.user_id::text as uid, o.number as numero, o.status as st, o.status_detail as detalle, o.business_id as biz, b.name as bname, coalesce(case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, b.logo_url as foto,
             nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente, o.total_cents as tot,
             o.details->>'dia' as dia, (o.details->>'hora')::int as hora, coalesce((o.details->>'sms')::boolean, true) as sms, o.ready_at as hasta, o.respond_by as responde, o.customer_note as nota, o.sent_at as enviado, o.confirmed_at as guardado, o.done_at as recogido, o.cancelled_by as "cxBy", coalesce((o.details->>'hold_hours')::int, 48) as horas,
             o.mode = 'delivery' as ship, coalesce(o.delivery_cents, 0) as envio, nullif(concat_ws(' · ', o.details->'to'->>'label', o.details->'to'->>'street'), '') as "to", coalesce(o.details->>'ship_days', '3-5') as dias,

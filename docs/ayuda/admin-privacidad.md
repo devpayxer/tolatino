@@ -17,6 +17,12 @@ Audiencia: equipo. Tema: equipo._
   - **Borrado a los 30 días**: si hay un borrado programado, la fecha y quién lo pidió; cuando ya corrió, **la purga**: cuándo, si quedó completa,
     cuántas filas, cuántas tablas se revisaron, cuántos negocios quedaron sin dueño, cuántas fotos salieron del almacenamiento y **cada tabla** con
     sus filas borradas, vaciadas o seudonimizadas.
+  - **Lo que se vacía aunque no lleve su nombre**: la purga también vacía lo que la persona escribió en filas de su pedido, su cita o su
+    publicación: las instrucciones de cada producto de un pedido, la nota privada de una cita (aunque la cita siga abierta), la versión anterior de
+    una publicación o un comentario que editó, lo que le escribió al repartidor, la nota de un pedido de cambio de un evento privado («Cuenta
+    borrada»), la nota de una recomendación y las llaves de los avisos de su teléfono (el aviso queda apagado). **Se queda**, porque es del negocio o
+    del dinero: la fila de cada pedido, línea y evento con sus montos, cantidades y estados; lo que el negocio y el repartidor escribieron; y los
+    demás eventos del pedido (por ejemplo, el precio que mandó el negocio).
   - **Ver como (solo lectura)**: lo mismo que trae su archivo, las primeras filas de cada parte, sin poder cambiar nada. Pide motivo y queda en la
     auditoría **antes** de ver.
   - **Términos que aceptó**, con versión y fecha.
@@ -220,6 +226,12 @@ Audiencia: equipo. Tema: equipo._
   - **Deletion after 30 days**: if a deletion is scheduled, the date and who requested it; once it ran, **the purge**: when, whether it was complete,
     how many rows, how many tables were checked, how many businesses were left without an owner, how many photos left storage and **each table**
     with its deleted, emptied or pseudonymized rows.
+  - **What is emptied even without their name on it**: the purge also empties what the person wrote in rows of their order, appointment or post:
+    the instructions on each item of an order, the private note of an appointment (even if the appointment is still open), the previous version of a
+    post or comment they edited, what they wrote to the driver, the note of a change request for a private event ("Cuenta borrada"), the note of a
+    recommendation and the keys of their phone notifications (the notification is turned off). **It stays**, because it belongs to the business or
+    to the money: the row of each order, line and event with its amounts, quantities and statuses; what the business and the driver wrote; and the
+    other events of the order (for example, the price the business sent).
   - **View as (read-only)**: the same as their file, the first rows of each part, without being able to change anything. It asks for a reason that
     goes into the audit log **before** viewing.
   - **Terms they accepted**, with version and date.

@@ -19,7 +19,7 @@ export async function solicitudResponder(id: string, numero: string, f: RespIn):
   return { ok: true };
 }
 
-/* Emergencia 24/7: el primero que acepta la toma; se crea la visita «va en camino». */
+/* Emergencia 24/7 (Hogar y Auto): el primero que acepta la toma (si sigue activo, Pro y con 24/7); se crea la visita «va en camino», sin depósito. */
 export async function emergenciaAceptar(id: string, numero: string): Promise<Res & { cita?: string }> {
   if (!(await mismoOrigen())) return { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
   const a = typeof id === "string" ? await accesoPanel(id, "ord") : null;
