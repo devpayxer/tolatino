@@ -114,6 +114,16 @@ export const ICONO_CUERPOS: Record<string, string> = {
   "tge-book": "<g><path style=\"stroke-width:2px;stroke-linecap:round;stroke-linejoin:round;fill:#fff;stroke:#f7e9cc\" d=\"M151.74,121.5s-8.23,3.49-30.51,5.82c-22.27,2.33-27.41,2.91-27.41,2.91,0,0-36.35,18.61-47.49,21.28-11.14,2.68-25.28-1.22-25.28-1.22,0,0,9.43-40.64,14.31-56.81s6.98-27.79,6.98-27.79c0,0,28.18-7.6,43.16-7.26,14.98.35,19.94,6.69,19.94,6.69,0,0,18.83-14.14,32.41-19.26s33.1-7.17,33.1-7.17c0,0-9.81,36.5-13.06,52.67C154.63,107.54,151.74,121.5,151.74,121.5Z\"/><path style=\"stroke:#fff;stroke-width:2px;stroke-linecap:round;stroke-linejoin:round;fill:none\" d=\"M47.09,70.87s18.09-12.19,34.94-11.6,23.46,6.42,23.46,6.42c0,0,10.78-11.8,26.76-17.38s32.77-5.37,32.77-5.37l-18.05,82.41s-13.85,3.02-27.2,3.49-25.96,1.39-25.96,1.39c0,0-8.47,4.07-30.63,8.85s-27.49,4.94-27.49,4.94C35.69,144.02,43.53,79.24,47.09,70.87Z\"/><path style=\"stroke-width:2px;stroke-linecap:round;stroke-linejoin:round;fill:#e54d42;stroke:#e54d42\" d=\"M87.89,153.31s-58.01-.27-61.11-2.01c-3.1-1.75,17.96-77.79,20.31-80.44s30.04-5.82,42.35-5.63c12.32.19,16.05.46,16.05.46,0,0,10.6-5.68,31.43-14.06s32.35-8.38,33.36-7.86c1,.53-13.83,82.04-18.2,86.58C147.71,134.9,87.89,153.31,87.89,153.31Z\"/><line style=\"stroke-width:2px;fill:none;stroke:#020202;stroke-miterlimit:6.42\" x1=\"31.7\" y1=\"149.06\" x2=\"53.11\" y2=\"67.03\"/><line style=\"stroke-width:2px;fill:none;stroke:#020202;stroke-miterlimit:6.42\" x1=\"105.49\" y1=\"65.69\" x2=\"87.89\" y2=\"153.31\"/></g>", // GUARDIAN-OK ilustración de Creattie: los colores del dibujo no son tokens
 };
 export const ICONO_ALIAS: Record<string, string> = {
+  "ac-taller": "wrench",
+  "ac-rapido": "jerrycan",
+  "ac-domicilio": "bc-lugar-dom",
+  "ac-llantas": "steering",
+  "ac-estetica": "dropper",
+  "ac-cotiza": "hammer",
+  "ac-cristales": "car",
+  "ac-urgencia": "truck",
+  "ac-piezas": "gear",
+  "ac-flota": "forklift",
   "bc-lugar-barb": "bc-corte",
   "bc-lugar-spa": "bathtub",
   "fc-bowl": "bowl",

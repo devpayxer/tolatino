@@ -7,6 +7,7 @@ import { CFGS, condsEstado, contar, contarSubs, contextoVista, leerEstado, type 
 import { contarVistas, vitrinaCategoria } from "@/lib/patrocinio";
 import { textosT } from "@/lib/cms";
 import { usd } from "@/lib/dinero-comun";
+import { ctaEtiqueta, ESP, espEtiqueta } from "@/lib/catalogo-sub-comun";
 import { contexto } from "@/lib/eventos";
 import { diaFiesta } from "@/lib/fiestas-comun";
 import type { Lang } from "@/lib/idioma";
@@ -43,6 +44,8 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
   const filtrando = !!sub || E.dist != null || E.precio.length > 0 || Object.values(E.sel).some((v) => v.length > 0);
   const porPagina = movil ? 8 : 12;
   const conds = condsEstado(grupos, E);
+  /* Auto: con una familia o una subcategoría elegida, lo que no aplica (conteo 0) se esconde de la columna. */
+  const escondeCeros = !!cfg.ocultarEnCero && (!!sub || (E.sel.need?.length ?? 0) > 0 || (E.sel.tipo?.length ?? 0) > 0);
   const colGrupos = grupos.filter((g) => g.columna && g.id !== "tipo" && !g.sinContador);
 
   // ── Datos: la lista, las cifras y los contadores (consultas agregadas: un número fijo por página) ──
@@ -68,7 +71,9 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
   const cuentaCol = (g: string, k: string) => { const gi = colGrupos.findIndex((x) => x.id === g); return gi < 0 ? undefined : porGrupo[gi]!.n[gd(g)!.opciones.findIndex((o) => o.id === k)]; };
 
   const lineaHoy = (b: Tarjeta) => { const c = b.chips.find((x) => x.variant === "slot")?.label ?? "", m = /^(Hoy|Tonight):\s*/.exec(c); return m ? c.slice(m[0].length) : /^(Se acabó por hoy|Out for today)\b/.test(c) ? c : null; };
-  const patrocinados = spon0.map((x, i) => ({ sid: vit[i]!.sid, t: { ...x, cta: cfg.boton[lang], offer: x.historia?.avisos.find((a) => a.t === "of")?.texto ?? null } as Tarjeta }));
+  /* Auto: el botón de cada patrocinado es el de su subcategoría principal (perfilSub.cta); sin perfil, el de siempre. */
+  const botonDe = (v: { perfilSub?: { cta: string } | null }) => (cat === "NEG-AUTO" && v.perfilSub ? ctaEtiqueta(v.perfilSub.cta, !es) : "") || cfg.boton[lang];
+  const patrocinados = spon0.map((x, i) => ({ sid: vit[i]!.sid, t: { ...x, cta: botonDe(vit[i]!), offer: x.historia?.avisos.find((a) => a.t === "of")?.texto ?? null } as Tarjeta }));
   if (patrocinados.length && !ctxEv.robot) after(() => contarVistas("negocio", patrocinados.map((x) => x.sid), userId, userId ? null : ctxEv.dev));
   const semillas = res.pagina === 0 && !filtrando ? (await db().query<{ id: string; name: string; address: string | null; phone: string | null }>(
     `select id::text, name, address, phone from seed_listings where city_id = $1 and category_id = $2 and status = 'shown' order by created_at desc limit 10`, [loc.ciudad, cat])).rows : [];
@@ -100,13 +105,13 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
   const columna: GrupoFiltro[] = [];
   for (const g of grupos.filter((x) => x.columna)) {
     if (g.id === "tipo") {
-      const vivas = g.opciones.filter((o) => (subsTodas.get(o.id) ?? 0) > 0 || E.sel.tipo!.includes(o.id));
+      const vivas = g.opciones.filter((o) => E.sel.tipo!.includes(o.id) || ((subsTodas.get(o.id) ?? 0) > 0 && (!escondeCeros || (subsAhora.get(o.id) ?? 0) > 0)));
       const ver = mas.includes("tipo") ? vivas : vivas.slice(0, g.visibles ?? 8);
       if (vivas.length) columna.push({ id: g.id, titulo: g.titulo, filas: ver.map((o) => fila(`tipo-${o.id}`, o.label, subsAhora.get(o.id) ?? 0, E.sel.tipo!.includes(o.id), tog(g, o.id))),
         verMas: vivas.length > (g.visibles ?? 8) ? { href: href({ mas: alt(mas, "tipo") }), label: mas.includes("tipo") ? L("Ver menos", "See less") : L(`Ver los ${vivas.length}`, `See all ${vivas.length}`) } : undefined });
       continue;
     }
-    const vis = g.opciones.filter((o) => o.siempre || g.sinContador || cuenta(g.id, o.id) > 0 || E.sel[g.id]!.includes(o.id));
+    const vis = g.opciones.filter((o) => o.siempre || g.sinContador || E.sel[g.id]!.includes(o.id) || (cuenta(g.id, o.id) > 0 && (!escondeCeros || (cuentaCol(g.id, o.id) ?? 0) > 0)));
     if (!vis.length) continue;
     const filas = vis.map((o) => fila(`${g.id}-${o.id}`, o.label, g.sinContador ? undefined : cuentaCol(g.id, o.id), E.sel[g.id]!.includes(o.id), tog(g, o.id), g.mult === "uno"));
     if (g.mult === "uno") filas.unshift(fila(`${g.id}-cualquiera`, L("Cualquiera", "Any"), undefined, !E.sel[g.id]!.length, href({ sel: { ...E.sel, [g.id]: [] } }), true));
@@ -203,6 +208,17 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
       else if (has("hora") && ll?.tarifaCents) p.push({ texto: L(`${usd(ll.tarifaCents)} por hora`, `${usd(ll.tarifaCents)} per hour`), tono: "gris" });
       if (has("lic") && has("seguro")) p.push({ texto: L("Licencia y seguro", "Licensed and insured"), tono: "ambar" });
       else if (has("presfree")) p.push({ texto: L("Presupuesto gratis", "Free estimate"), tono: "gris" });
+    } else if (cat === "NEG-AUTO") {
+      /* Auto (B1): datos reales, nada escrito a mano. «Desde» = su servicio visible más barato; la llegada, de trade_settings; hasta dos datos de la especialidad que el
+         negocio marcó (interruptores en esp). Sin dato no sale nada. Oferta viva y «Hoy» de los Pro siguen primero. */
+      const hoy = b.pro ? lineaHoy(tj) : null, ll = b.llegaHoy;
+      if (hoy) p.push({ texto: hoy, tono: /^(Se acabó|Out for)/.test(hoy) ? "ambar" : "verde" });
+      if (oferta) p.push(oferta);
+      if (b.desdeCents) p.push({ texto: L(`Desde ${usd(b.desdeCents)}`, `From ${usd(b.desdeCents)}`), tono: "gris" });
+      if (ll?.antesDe != null && has("sameday")) p.push({ texto: L(`Listo hoy · antes de las ${horaCorta(ll.antesDe)}`, `Same day · before ${horaCorta(ll.antesDe)}`), tono: "verde" });
+      else if (ll?.h24) p.push({ texto: L("Atiende 24/7", "Open 24/7"), tono: "verde" });
+      const esp = (b.attrs.esp ?? {}) as Record<string, unknown>;
+      Object.keys(ESP).filter((k) => ESP[k]!.tipo === "interruptor" && esp[k] === true).slice(0, 2).forEach((k) => p.push({ texto: espEtiqueta(k, !es), tono: "gris" }));
     } else {
       /* Lo que el negocio dijo de sí en su tarjeta (attrs.tarjeta: «eta» y «fee», los que ya salían) y la línea de hoy («Hoy: cover $15 · 18+», «Se acabó por hoy»). */
       const hoy = b.pro ? lineaHoy(tj) : null;
