@@ -10,7 +10,7 @@ const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino 
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
 const ok0 = ok;
 // El mapa de la ficha pide teselas al borde (nginx; no hay uno en el servidor local): se sirven de mentira, sin tocar el filtro de errores.
-const PNG1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+const TESELA = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'; // una tesela de mentira (dibujo vacío): la prueba no sale a internet
 // Solo se descarta lo que falla en OTRO origen (fotos externas) o el favicon, mirando la dirección del mensaje; un aviso de la propia página (hidratación incluida) cuenta.
 const ajeno = (x) => { try { const u = new URL(x.location().url); return u.origin !== new URL(B).origin || /\/favicon/.test(u.pathname); } catch { return false; } };
 const vis = async (l) => { const n = await l.count(); for (let i = 0; i < n; i++) if (await l.nth(i).isVisible()) return l.nth(i); return null; };
@@ -51,7 +51,7 @@ const abrirServicios = async (p, id) => { await p.goto(B + `/n/${id}?tab=svc`); 
   throw new Error('no salió la lista de servicios de ' + id); };
 (async () => {
   const b = await chromium.launch(); const err = [];
-  const ctx = async (w, h, m) => { const c = await b.newContext(m ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: w, height: h } }); await require('../lib/negocio-nuevo.cjs').medios(c); await c.route('**/teselas/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG1 })); const p = await c.newPage();
+  const ctx = async (w, h, m) => { const c = await b.newContext(m ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: w, height: h } }); await require('../lib/negocio-nuevo.cjs').medios(c); await c.route('**/teselas/**', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: TESELA })); const p = await c.newPage();
     p.on('pageerror', (e) => err.push('pageerror ' + e.message)); p.on('console', (x) => { if (x.type() === 'error' && !ajeno(x)) err.push('console ' + x.text() + ' ' + x.location().url); }); return p; };
   try {
     // ── Preparar: taller Pro en dos especialidades (mecánica general y carrocería, que cotiza) ──
