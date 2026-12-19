@@ -4,6 +4,7 @@ import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { oficiosPublico } from "@/lib/oficios-publico";
+import { askServicio } from "@/lib/catalogo-sub";
 import { preVigente } from "@/lib/solicitudes";
 import { Visita } from "./Visita";
 import { llave } from "@/lib/llaves-proveedores";
@@ -31,5 +32,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const pre = u && sp.pre ? await preVigente(u.id, sp.pre, id) : null;
   // 9n-4 · La visita de garantía a $0 (?warr=H-…): la pantalla no cobra ni pide tarjeta; el servidor vuelve a mirar que la garantía es suya y sigue libre.
   const warr = sp.warr && /^H-\d{1,12}$/.test(sp.warr) ? sp.warr : null;
-  return <Visita op={op} svcId={s.id} inicial={{ opts, adds, w, z }} es={lang === "es"} pago={pago} yo={!!u} pre={pre} warr={warr} />;
+  // B3 · Lo que pide el perfil de la subcategoría de este servicio y las preguntas de su plantilla (null = sin perfil: el paso sigue como hoy).
+  const pide = await askServicio(id, s.id);
+  return <Visita op={op} svcId={s.id} inicial={{ opts, adds, w, z }} es={lang === "es"} pago={pago} yo={!!u} pre={pre} warr={warr} pide={pide} />;
 }
