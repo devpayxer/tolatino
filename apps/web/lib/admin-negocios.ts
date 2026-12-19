@@ -16,6 +16,7 @@ import { TLOnbNeg } from "./onb/datos";
 import { licenciasTodas } from "./licencias";
 import { telefonoBonito } from "./panel";
 import { esSuNegocio } from "./su-persona";
+import { opcionesEspecialidades } from "./admin-especialidades";
 
 /* ADM-NEG · Negocios: lista con filtros y el 360° de un negocio. Todo acotado a las ciudades de la persona
    (staff_members.cities; vacío = todas). 9n-3: paginado POR CURSOR (de a 14; el cursor es la llave de orden de la última fila, sin OFFSET ni tope de
@@ -280,6 +281,8 @@ export async function negocio360(s: Staff, id: string) {
     // ningún permiso y el candado arriba (hacer() lo exige en cada acción). Guardián equipoNoActuaSobreSuNegocio.
     puede: suyo ? { editar: false, retirar: false, cerrar: false, destacar: false } : { editar: s.puede("neg", "editar"), retirar: s.puede("neg", "retirar"), cerrar: s.puede("neg", "retirar") && s.role === "admin", destacar: s.puede("mkt", "editar") },
     suyo,
+    // A6 · Especialidades (subcategorías): la lista ordenada, las que se pueden elegir y qué trae cada una (perfil y servicios del negocio ligados).
+    esp: await opcionesEspecialidades(b.id, b.cat_id),
     // Contenido · reseñas (las 8 más recientes, visibles u ocultas; el caso abierto si alguien la reportó).
     resenas: (await db().query<{ id: string; name: string; stars: number; body: string; reply: boolean; status: string; hidden_reason: string | null; caso: string | null }>(
       `select r.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1), '')), ''), 'Vecino') as name, r.stars, r.body,

@@ -25,7 +25,7 @@ async function conectar(): Promise<void> {
       cliente = c; espera = 1000;
       (c as unknown as { connection?: { stream?: { unref?: () => void } } }).connection?.stream?.unref?.();
     } catch {
-      setTimeout(() => void conectar(), espera = Math.min(espera * 2, 30000));
+      if (subs.size) setTimeout(() => void conectar(), espera = Math.min(espera * 2, 30000));
     } finally { conectando = null; }
   })();
   return conectando;

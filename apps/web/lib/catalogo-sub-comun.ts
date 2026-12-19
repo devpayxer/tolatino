@@ -1,0 +1,63 @@
+/* Parte común (cliente y servidor) del catálogo por subcategoría: cómo se llama cada dato propio que pide una subcategoría al negocio (biz_fields),
+   de qué tipo es y dónde vive, y cómo se llama cada cosa que se le pide al cliente. Sin «server-only»: el Super Admin y el Panel muestran estas
+   mismas etiquetas, y el servidor valida con las mismas listas. */
+export type Bi2 = { es: string; en: string };
+
+/* Categorías con experiencia por subcategoría habilitada (perfil y servicios sugeridos). Una sola lista: el servidor la usa para aceptar o no un perfil
+   o una plantilla nueva. Hoy solo Servicios de Auto. */
+export const CATEGORIAS_CON_EXPERIENCIA: readonly string[] = ["NEG-AUTO"];
+
+/* Formas de cobrar (svc_kind) en claro: el Super Admin las muestra y la auditoría las guarda así («Precio fijo», no «fijo»). */
+export const KIND_ETIQ: Record<string, Bi2> = {
+  fijo: { es: "Precio fijo", en: "Fixed price" }, desde: { es: "Desde", en: "Starting at" }, cotiza: { es: "Cotización", en: "Quote" }, diag: { es: "Diagnóstico", en: "Diagnosis" },
+  lav: { es: "Lavado", en: "Wash" }, goma: { es: "Por llanta", en: "Per tire" }, insp: { es: "Inspección", en: "Inspection" }, grua: { es: "Grúa", en: "Tow" }, visita: { es: "Visita", en: "Visit" },
+  hora: { es: "Por hora", en: "Hourly" }, area: { es: "Por área", en: "By area" }, pres: { es: "Presupuesto", en: "Estimate" }, emer: { es: "Emergencia", en: "Emergency" }, plan: { es: "Plan", en: "Plan" },
+};
+export const kindEtiqueta = (k: string, en = false) => { const x = KIND_ETIQ[k]; return x ? (en ? x.en : x.es) : k; };
+
+/* Dónde se hace un servicio sugerido (attrs.w), en claro. */
+export const DONDE_ETIQ: Record<string, Bi2> = {
+  "": { es: "Sin indicar", en: "Not set" }, espera: { es: "Se espera ahí", en: "Wait on site" }, deja: { es: "Se deja el vehículo", en: "Drop off" }, ambos: { es: "Las dos", en: "Either" },
+  dom: { es: "A domicilio", en: "On location" }, call: { es: "Por teléfono", en: "By phone" },
+};
+
+/* Las marcas son las del vehículo del cliente (Mi vehículo): una sola lista. «Otra marca» no es una marca que un taller atienda. */
+export const MARCAS: [string, string][] = [["acura", "Acura"], ["alfa", "Alfa Romeo"], ["audi", "Audi"], ["bmw", "BMW"], ["buick", "Buick"], ["cadillac", "Cadillac"], ["chevy", "Chevrolet"], ["chrysler", "Chrysler"], ["dodge", "Dodge"], ["fiat", "Fiat"],
+  ["ford", "Ford"], ["freightliner", "Freightliner"], ["genesis", "Genesis"], ["gmc", "GMC"], ["hino", "Hino"], ["honda", "Honda"], ["hyundai", "Hyundai"], ["infiniti", "Infiniti"], ["international", "International"], ["isuzu", "Isuzu"], ["jaguar", "Jaguar"], ["jeep", "Jeep"],
+  ["kenworth", "Kenworth"], ["kia", "Kia"], ["landrover", "Land Rover"], ["lexus", "Lexus"], ["lincoln", "Lincoln"], ["mack", "Mack"], ["mazda", "Mazda"], ["mercedes", "Mercedes-Benz"], ["mini", "Mini"], ["mitsubishi", "Mitsubishi"], ["nissan", "Nissan"],
+  ["peterbilt", "Peterbilt"], ["porsche", "Porsche"], ["ram", "Ram"], ["subaru", "Subaru"], ["tesla", "Tesla"], ["toyota", "Toyota"], ["vw", "Volkswagen"], ["volvo", "Volvo"], ["otra", "Otra marca"]];
+export const MARCAS_TALLER = MARCAS.filter((m) => m[0] !== "otra");
+
+/* Tipos de vehículo que atiende un negocio: lista cerrada. */
+export const TIPOS_VEH: Record<string, Bi2> = { carro: { es: "Carro", en: "Car" }, suv: { es: "SUV o camioneta", en: "SUV or pickup" }, van: { es: "Van", en: "Van" }, moto: { es: "Moto", en: "Motorcycle" }, diesel: { es: "Diésel", en: "Diesel" },
+  rodante: { es: "Casa rodante o tráiler", en: "RV or trailer" }, pesado: { es: "Camión pesado", en: "Heavy truck" } };
+export const TIPOS_VEH_IDS = Object.keys(TIPOS_VEH);
+
+/* Cada clave de biz_fields: «interruptor» (sí o no, se guarda en category_attrs.esp), «lista» (opciones cerradas, en esp) u «otro» (ya vive en otro lado y aquí solo se muestra o se enlaza). */
+export type EspTipo = "interruptor" | "lista" | "otro";
+export type EspClave = { es: string; en: string; tipo: EspTipo; donde?: Bi2; ayuda?: Bi2 };
+export const ESP: Record<string, EspClave> = {
+  marcas: { es: "Marcas que atiendes", en: "Makes you work on", tipo: "lista", ayuda: { es: "Las mismas marcas que el cliente elige en Mi vehículo. Sin marcas marcadas, atiendes todas.", en: "The same makes customers pick in My vehicle. With none marked, you work on all." } },
+  tipos_veh: { es: "Tipos de vehículo", en: "Vehicle types", tipo: "lista", ayuda: { es: "Qué tipos de vehículo recibes.", en: "Which vehicle types you take." } },
+  espera_sala: { es: "Sala de espera", en: "Waiting room", tipo: "interruptor", ayuda: { es: "El cliente puede esperar en tu local.", en: "Customers can wait at your shop." } },
+  transporte_cortesia: { es: "Transporte de cortesía", en: "Courtesy ride", tipo: "interruptor", ayuda: { es: "Llevas o prestas un vehículo mientras trabajas el suyo.", en: "You give a ride or a loaner while you work on theirs." } },
+  vende_piezas: { es: "Vendes piezas", en: "You sell parts", tipo: "interruptor", ayuda: { es: "Tienes piezas a la venta, aparte del servicio.", en: "You have parts for sale, apart from the service." } },
+  instala: { es: "Instalas lo que vendes", en: "You install what you sell", tipo: "interruptor", ayuda: { es: "Lo que vendes lo puedes instalar tú.", en: "You can install what you sell." } },
+  pago_plazos: { es: "Pago a plazos", en: "Pay in installments", tipo: "interruptor", ayuda: { es: "Ofreces pagar el trabajo en partes.", en: "You offer paying for the job in parts." } },
+  zona: { es: "Zona que cubres", en: "Area you cover", tipo: "otro", donde: { es: "Se cambia aquí mismo, en Tu herramienta (hasta dónde vas).", en: "Changed right here, in Your tool (how far you go)." } },
+  h24: { es: "Atiendes las 24 horas", en: "Open 24 hours", tipo: "otro", donde: { es: "Se cambia aquí mismo, en Tu herramienta (emergencias 24 h).", en: "Changed right here, in Your tool (24 h emergencies)." } },
+  garantia: { es: "Garantía del trabajo", en: "Work warranty", tipo: "otro", donde: { es: "Se pone arriba, en Tu herramienta (garantía del trabajo).", en: "Set above, in Your tool (work warranty)." } },
+  grua_propia: { es: "Grúa propia", en: "Own tow truck", tipo: "otro", donde: { es: "Sale de tus servicios: agrega uno que se cobre como grúa.", en: "Comes from your services: add one charged as a tow." } },
+  ase: { es: "Certificación ASE", en: "ASE certification", tipo: "otro", donde: { es: "Es una etiqueta de tu negocio; hoy no se cambia desde el panel.", en: "A tag on your business; it is not changed from the panel today." } },
+  inspector_pa: { es: "Inspector autorizado de PA", en: "PA authorized inspector", tipo: "otro", donde: { es: "Es una etiqueta de tu negocio; hoy no se cambia desde el panel.", en: "A tag on your business; it is not changed from the panel today." } },
+  seguro_choques: { es: "Trabaja con seguros", en: "Works with insurance", tipo: "otro", donde: { es: "Es una etiqueta de tu negocio; hoy no se cambia desde el panel.", en: "A tag on your business; it is not changed from the panel today." } },
+};
+export const ESP_GUARDA = Object.keys(ESP).filter((k) => ESP[k]!.tipo !== "otro"); // las que se guardan en category_attrs.esp
+export const espEtiqueta = (k: string, en: boolean) => { const x = ESP[k]; return x ? (en ? x.en : x.es) : k; };
+export const TIPO_ETIQ: Record<EspTipo, Bi2> = { interruptor: { es: "Interruptor", en: "Switch" }, lista: { es: "Lista de opciones", en: "List of options" }, otro: { es: "Ya vive en otro lado", en: "Lives elsewhere" } };
+
+/* Lo que se le pide al cliente (subcategory_profiles.ask), en claro. */
+export const ASK_ETIQ: Record<"veh" | "vin" | "fotos" | "ubic" | "sintomas" | "seguro", Bi2> = {
+  veh: { es: "Vehículo", en: "Vehicle" }, vin: { es: "Placa o VIN", en: "Plate or VIN" }, fotos: { es: "Fotos", en: "Photos" }, ubic: { es: "Ubicación", en: "Location" },
+  sintomas: { es: "Síntomas", en: "Symptoms" }, seguro: { es: "Seguro", en: "Insurance" },
+};
