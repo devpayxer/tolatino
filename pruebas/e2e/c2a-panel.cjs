@@ -5,8 +5,10 @@
 //   1. El taller ve una cotización de Auto (vehículo, nota; sin «Visita para medir», sin teléfono ni dirección de la persona) y responde con un rango.
 //   2. Ve una pieza (qué pieza, parte, lado) y responde «la tengo»: un precio 0 se rechaza en pantalla con su mensaje; con precio, condición y garantía entra.
 //   3. «La consigo» pide los días; la respuesta de la pieza queda con la forma de la regla única.
-//   4. Las respondidas pasan a «Respondidas» con su estado (vista, elegida, cerrada), paginadas con «Ver más» (por cursor).
-//   5. Al cerrarse una (la persona la cancela), su detalle ya no muestra nada de la persona: «Esta solicitud ya se cerró.» y su propia respuesta.
+//   4. Las respondidas pasan a «Respondidas» con su estado (vista, elegida, vencida, cerrada y el «no» con su propio rótulo), con lo que respondió («en 5 días»,
+//      garantía) sin salirse de la pantalla, paginadas con «Ver más» (por cursor) sin repetir filas.
+//   5. Al cerrarse una (la persona la cancela) o al vencer su respuesta, su detalle ya no muestra nada de la persona: el estado y su propia respuesta.
+//      «Hay que verlo» en Auto se cierra con el diagnóstico en el taller, sin hablar de visita.
 //   6. El apartado de una pieza se ve donde el panel muestra los apartados, con el nombre de la pieza.
 //   7. Un negocio de Hogar sigue viendo «Visita para medir».
 // Uso: PRUEBAS_URL=http://localhost:32xx PRUEBAS_DB_CONT=… node pruebas/e2e/c2a-panel.cjs [carpeta de capturas]
@@ -22,7 +24,7 @@ const { execSync } = require('child_process');
 const B = ENT.B, FOTOS = process.argv[2] || process.env.PRUEBAS_CAPTURAS || '';
 const NEG = 'taller-hermanos-pena', DUENO = '5705550211', HOGAR = 'plomeria-rodriguez', DUENO_HOGAR = '5705550222';
 const FICHA = 'hojalateria-el-chino', YONKE = 'autopartes-yonke-el-cibaeno';
-const VISTAS = [{ k: 'movil', w: 390, h: 844, dsf: 2, mobile: true }, { k: 'desk', w: 1440, h: 900, dsf: 2, mobile: false }];
+const VISTAS = [{ k: 'telefono', w: 390, h: 844, dsf: 2, mobile: true }, { k: 'escritorio', w: 1440, h: 900, dsf: 2, mobile: false }];
 let fallas = 0, checks = 0;
 const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
 const parte = (m) => console.log(`\n${m}`);
@@ -139,7 +141,31 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       p.on('pageerror', (e) => errores.push(String(e.message || e)));
       p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|tile|maplibre|favicon|404/i.test(m.text())) errores.push(m.text().slice(0, 200)); });
       await entrar(p, DUENO);
-      const cap = async (nom) => { if (FOTOS) await p.screenshot({ path: `${FOTOS}/${nom}-${V.k}.png`, fullPage: true }); };
+      // Otras tres que el taller ya contestó por el servidor: una pieza con su precio vencido, una cotización «no lo hacemos» y una «hay que verlo».
+      const dora = await usuario('Dora'), eli = await usuario('Eli'), fer = await usuario('Fer');
+      const nD = await S.pedirPz(dora.id, { negocio: YONKE, svc: svPz[2], negocios: [NEG], pieza: 'Bomba de agua', nota: 'Para el mismo carro.', clave: UUID() });
+      const nE = await S.pedirPq(eli.id, { negocio: FICHA, svc: svCot, negocios: [NEG], nota: 'Rayones en la tapa.', fotos: [await foto(eli.id)], clave: UUID(), resp: [] });
+      const nF = await S.pedirPq(fer.id, { negocio: FICHA, svc: svCot, negocios: [NEG], nota: 'Ruido raro al frenar.', fotos: [await foto(fer.id)], clave: UUID(), resp: [] });
+      ok(nD.ok && nE.ok && nF.ok, `el servidor crea otras tres (${nD.numero}, ${nE.numero}, ${nF.numero})`);
+      if (!(nD.ok && nE.ok && nF.ok)) { console.log(nD, nE, nF); continue; }
+      const actor = (await v1(`select m.user_id::text as id from business_members m where m.business_id = $1 order by m.user_id limit 1`, [NEG])).id;
+      const rD = await S.responderSolicitud(NEG, nD.numero, actor, { que: 'ten', pz: { precio: 5000, cond: 'usada', gar: 10 } });
+      const rE = await S.responderSolicitud(NEG, nE.numero, actor, { que: 'no' });
+      const rF = await S.responderSolicitud(NEG, nF.numero, actor, { que: 'see', lo: 10000, hi: 40000, nota: 'Hay que revisarlo.' });
+      ok(rD.ok && rE.ok && rF.ok, 'el taller las contesta (la tengo, no lo hacemos, hay que verlo)');
+      await q(`update request_targets t set reply = jsonb_set(t.reply, '{hasta}', to_jsonb(to_char(now() - interval '2 hours', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))) from service_requests r where r.id = t.request_id and r.number = $1`, [nD.numero]);
+      // La captura de la página entera con el viewport alto (la barra de abajo y la cabecera fijas quedan donde van: abajo y arriba) y sin la insignia del servidor de desarrollo.
+      const cap = async (nom) => {
+        if (!FOTOS) return;
+        await p.addStyleTag({ content: 'nextjs-portal { display: none !important; }' }).catch(() => {});
+        const alto = await p.evaluate(() => Math.ceil(document.documentElement.scrollHeight));
+        await p.setViewportSize({ width: V.w, height: Math.min(Math.max(alto, V.h), 6000) });
+        await p.waitForTimeout(250); // un respiro corto para que el diseño se acomode al nuevo alto
+        await p.screenshot({ path: `${FOTOS}/${nom}-${V.k}.png`, fullPage: true });
+        await p.setViewportSize({ width: V.w, height: V.h });
+      };
+      // En el teléfono, el contenido ancho agranda el viewport: se compara con el ancho del dispositivo, no con innerWidth.
+      const sinDesborde = async () => p.evaluate((w) => document.documentElement.scrollWidth <= w, V.w);
       const abrir = async (num) => { await p.goto(`${B}/panel/${NEG}/hoy?det=sol:${num}`, { waitUntil: 'networkidle' }); await detalleOPagina(p).getByText(`#${num}`).first().waitFor({ timeout: 60000 }); };
       const D = () => detalleOPagina(p);
       const texto = async () => (await D().innerText()).replace(/\s+/g, ' ');
@@ -159,6 +185,7 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       await cap('panel-cotizacion-form');
       await D().getByLabel('DESDE · DÓLARES').fill('180'); await D().getByLabel('HASTA · DÓLARES').fill('260');
       await D().getByLabel('LO QUE INCLUYE · UNA COSA POR LÍNEA').fill('Reparar la puerta\nPintura');
+      await cap('panel-cotizacion');
       await manda();
       await p.waitForLoadState('networkidle');
       await abrir(nA.numero);
@@ -181,6 +208,7 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       await D().getByLabel('PRECIO EXACTO · DÓLARES').fill('85.50');
       await D().getByRole('button', { name: 'Usada' }).click();
       await D().getByLabel('TU MENSAJE · OPCIONAL').fill('Es la original, la aparto con gusto.');
+      await cap('panel-pieza');
       ok(await D().getByRole('button', { name: 'Mandar respuesta' }).isEnabled(), 'con precio, condición y garantía se puede mandar');
       await manda();
       await p.waitForLoadState('networkidle');
@@ -205,17 +233,30 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       parte('4 · Respondidas');
       await p.goto(`${B}/panel/${NEG}/hoy`, { waitUntil: 'networkidle' });
       await p.getByText('RESPONDIDAS').first().waitFor({ timeout: 60000 });
+      ok(await sinDesborde(), 'Hoy no se sale del ancho de la pantalla (sin desplazamiento de lado)');
       const n1 = await p.getByText(/^(Pieza|Presupuesto|Pre-estimado) #[PQZ]-\d+$/).count();
       ok(n1 >= 20, `la primera página trae 20 (${n1})`);
       ok(await p.getByRole('button', { name: 'Ver más' }).isVisible(), 'hay «Ver más»');
       const prim = await p.getByText(/^(Pieza|Presupuesto|Pre-estimado) #[PQZ]-\d+$/).first().innerText();
       ok(prim.endsWith(nC.numero), `lo más nuevo primero (${prim})`);
       ok(await p.getByText('VISTA').first().isVisible(), 'una respondida dice «VISTA»');
+      const lineas = (await p.locator('body').innerText()).split('\n').map((x) => x.trim()).filter(Boolean);
+      const iC = lineas.findIndex((x) => x === `Pieza #${nC.numero}`);
+      const filaC = lineas.slice(iC, iC + 6).join(' ');
+      ok(iC >= 0 && /en 5 días/.test(filaC) && /\$40/.test(filaC), `«la consigo» dice «en 5 días» y su precio en su fila (${filaC})`);
       await cap('panel-respondidas');
+      await p.getByRole('button', { name: 'Ver más' }).scrollIntoViewIfNeeded();
       await p.getByRole('button', { name: 'Ver más' }).click();
       await p.waitForFunction((n) => document.body.innerText.match(/(Pieza|Presupuesto|Pre-estimado) #[PQZ]-\d+/g)?.length > n, n1, { timeout: 60000 });
       const n2 = await p.getByText(/^(Pieza|Presupuesto|Pre-estimado) #[PQZ]-\d+$/).count();
       ok(n2 > n1, `«Ver más» trae la página siguiente (${n1} → ${n2})`);
+      const nums = (await p.getByText(/^(Pieza|Presupuesto|Pre-estimado) #[PQZ]-\d+$/).allInnerTexts()).map((x) => x.split('#')[1]);
+      ok(new Set(nums).size === nums.length, `«Ver más» no repite filas (${nums.length} filas, ${new Set(nums).size} distintas)`);
+      const cuerpo = await p.locator('body').innerText();
+      ok(/NO LA TIENES/.test(cuerpo), 'lo que respondió «no» a una pieza dice «NO LA TIENES»');
+      ok(/NO LO HACES/.test(cuerpo), 'lo que respondió «no» a una cotización dice «NO LO HACES»');
+      ok(/VENCIDA/.test(cuerpo), 'la pieza con el precio vencido dice «VENCIDA»');
+      ok(await sinDesborde(), 'la lista completa tampoco se sale del ancho');
       await cap('panel-respondidas-mas');
 
       parte('5 · Se cierra una: su detalle ya no muestra a la persona');
@@ -230,6 +271,20 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       await p.goto(`${B}/panel/${NEG}/hoy`, { waitUntil: 'networkidle' });
       await p.getByText('RESPONDIDAS').first().waitFor({ timeout: 60000 });
       ok(await p.getByText('CERRADA').first().isVisible(), '«Respondidas» la marca «CERRADA»');
+
+      await abrir(nD.numero);
+      t = await texto();
+      ok(/Vencida/.test(t) && /Tu respuesta ya venció/.test(t), 'la pieza con el precio vencido dice «Vencida» y «Tu respuesta ya venció.»');
+      ok(/\$50 · Usada/.test(t) && !/Dora/.test(t) && !/Bomba de agua/.test(t) && !/Para el mismo carro/.test(t) && !/honda/i.test(t) && !/C2P123/.test(t), 'queda su propia respuesta y nada de la persona (nombre, pieza, nota, vehículo, placa)');
+      await cap('panel-vencida');
+      await abrir(nE.numero);
+      t = await texto();
+      ok(/Dijiste que no/.test(t) && !/Eli/.test(t) && !/Rayones/.test(t) && !/honda/i.test(t), 'la que dijo «no lo hacemos» queda cerrada y sin nada de la persona');
+      await abrir(nF.numero);
+      t = await texto();
+      ok(/Se cierra con el diagnóstico en tu taller\./.test(t) && !/visita/i.test(t), '«Hay que verlo» en Auto: «Se cierra con el diagnóstico en tu taller.», sin hablar de visita');
+      ok(/Ruido raro al frenar/.test(t), 'con su respuesta vigente sigue viendo lo de la persona');
+      await cap('panel-hay-que-verlo');
 
       parte('6 · El apartado de la pieza');
       const dias = (await AP.opcionesPieza(beto.id, nB.numero, NEG));
@@ -271,7 +326,7 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       await detalleOPagina(p).getByText(`#${nH.numero}`).first().waitFor({ timeout: 60000 });
       const t = (await detalleOPagina(p).innerText()).replace(/\s+/g, ' ');
       ok(/VISITA PARA MEDIR/i.test(t), 'el negocio de Hogar ve «Visita para medir»');
-      if (FOTOS) await p.screenshot({ path: `${FOTOS}/panel-hogar-movil.png`, fullPage: true });
+      if (FOTOS) await p.screenshot({ path: `${FOTOS}/panel-hogar-telefono.png`, fullPage: true });
       await c.close();
     }
     if (gh) await q(`update businesses set modules_off = $2::jsonb where id = $1`, [HOGAR, JSON.stringify(gh.modules_off ?? {})]);

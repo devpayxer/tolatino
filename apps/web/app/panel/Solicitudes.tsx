@@ -24,22 +24,23 @@ const entero = (s: string) => (/^\d{1,5}$/.test(s) ? Number(s) : null);
 export function solicitudFila(c: Ctx, x: SolFila): Fila {
   const { E2, es } = c, pz = x.mode === "pz";
   const detalle = pz ? [x.pieza, x.veh].filter(Boolean).join(" · ") : `${es ? x.svc.es : x.svc.en || x.svc.es}${x.veh ? ` · ${x.veh}` : x.casa ? ` · ${x.casa}` : ""}`;
-  return { key: x.numero, icon: pz ? "bag" : x.mode === "pq" ? "document" : "image", t: `${pz ? E2("Pieza", "Part") : x.mode === "pq" ? E2("Presupuesto", "Quote") : E2("Pre-estimado", "Pre-estimate")} #${x.numero}`,
+  return { key: x.numero, icon: pz ? "bag" : x.mode === "pq" ? "dollar" : "image", t: `${pz ? E2("Pieza", "Part") : x.mode === "pq" ? E2("Presupuesto", "Quote") : E2("Pre-estimado", "Pre-estimate")} #${x.numero}`,
     s: `${x.quien} · ${detalle} · ${E2("responde antes del ", "reply by ")}${es ? x.vence.es : x.vence.en}`,
     tag: pz ? E2("ESPERA TU RESPUESTA", "AWAITING YOUR REPLY") : E2("ESPERA TU RANGO", "AWAITING RANGE"), tone: "action", chev: true, onClick: () => c.det(`sol:${x.numero}`) };
 }
 
 /* Lo que este negocio respondió, con el precio de la pieza o el rango, para el detalle y para «Respondidas». */
 type Reply = NonNullable<SolRespondida["reply"]>;
-const resumenReply = (c: Ctx, st: string, r: Reply | null): string => {
+const partesReply = (c: Ctx, st: string, r: Reply | null): string[] => {
   const { E2 } = c;
   if (st === "ten" || st === "con") {
     const cond = r?.cond ? PZ_COND_ETIQ[r.cond as PzCond] : null;
     return [r?.precio != null ? money2(r.precio) : null, cond ? (c.es ? cond.es : cond.en) : null, r?.gar != null ? (r.gar ? E2(`garantía ${r.gar} días`, `${r.gar}-day warranty`) : E2("sin garantía", "no warranty")) : null,
-      st === "con" && r?.dias != null ? E2(`en ${r.dias} días`, `in ${r.dias} days`) : null].filter(Boolean).join(" · ");
+      st === "con" && r?.dias != null ? E2(`en ${r.dias} días`, `in ${r.dias} days`) : null].filter((z): z is string => !!z);
   }
-  return r?.lo ? `${money(r.lo)}–${money(r.hi ?? r.lo)}` : "";
+  return r?.lo ? [`${money(r.lo)}–${money(r.hi ?? r.lo)}`] : [];
 };
+const resumenReply = (c: Ctx, st: string, r: Reply | null): string => partesReply(c, st, r).join(" · ");
 
 export function solicitudDetalle(c: Ctx): Sec {
   if (c.ruta.det?.startsWith("sol:E-")) return emergenciaDetalle(c);
@@ -53,14 +54,16 @@ export function solicitudDetalle(c: Ctx): Sec {
     t: x.st === "no" ? (pz ? E2("Respondiste que no la tienes.", "You replied you don’t have it.") : E2("Respondiste que no lo haces.", "You replied you don’t do it."))
       : x.st === "expired" ? E2("Pasó el plazo sin respuesta.", "The time passed without a reply.")
         : x.st === "closed" || x.st === "lost" || x.st === "cancelled" ? E2("Esta solicitud ya se cerró.", "This request is already closed.")
-          : `${x.st === "see" ? E2("Respondiste: hay que verlo", "You replied: needs an inspection") : x.st === "ten" ? E2("Respondiste: la tienes", "You replied: you have it") : x.st === "con" ? E2("Respondiste: la consigues", "You replied: you can get it") : x.st === "used" ? E2("Tu respuesta", "Your reply") : E2("Mandaste el rango", "You sent the range")} ${resumenReply(c, x.st, r)}${x.st === "used" ? (pz ? E2(" · la apartó con él", " · they held it with you") : E2(" · reservó con él", " · they booked with it")) : ""}.` };
+          : `${x.st === "see" ? E2("Respondiste: hay que verlo", "You replied: needs an inspection") : x.st === "ten" ? E2("Respondiste: la tienes", "You replied: you have it") : x.st === "con" ? E2("Respondiste: la consigues", "You replied: you can get it") : x.st === "used" ? E2("Tu respuesta", "Your reply") : E2("Mandaste el rango", "You sent the range")} ${resumenReply(c, x.st, r)}${x.st === "used" ? (pz ? E2(" · la apartó con él", " · they held it with you") : E2(" · reservó con él", " · they booked with it")) : ""}.${x.st === "see" && auto ? E2(" Se cierra con el diagnóstico en tu taller.", " It is settled with the diagnosis at your shop.") : ""}` };
   // Un destino que ya no está vivo (cerrado, vencido o cancelado): solo el estado, el número, la fecha y su propia respuesta; nada de la persona.
   if (!x.vivo) {
-    const st = x.st === "expired" ? E2("Vencida", "Expired") : x.st === "no" ? E2("Dijiste que no", "You said no") : E2("Cerrada", "Closed");
+    // «Vencida»: el plazo o el precio de su respuesta ya pasó (la solicitud no se cerró por otra causa); «Cerrada»: la cerró la persona, el equipo o se eligió otro negocio.
+    const venc = ["sent", "rng", "see", "ten", "con", "expired"].includes(x.st);
+    const st = venc ? E2("Vencida", "Expired") : x.st === "no" ? E2("Dijiste que no", "You said no") : E2("Cerrada", "Closed");
     return { blocks: [
       { type: "head", eye: tipo, t: `#${x.numero}`, s: nm(x.svc), onBack: c.closeDet },
       { type: "kv", items: [{ k: E2("ESTADO", "STATUS"), v: st }, { k: E2("NÚMERO", "NUMBER"), v: x.numero }, { k: E2("PLAZO", "DEADLINE"), v: es ? x.vence.es : x.vence.en }] },
-      { type: "note", tone: "info", icon: "info", t: E2("Esta solicitud ya se cerró.", "This request is already closed.") },
+      { type: "note", tone: "info", icon: "info", t: venc ? (x.st === "sent" || x.st === "expired" ? E2("Esta solicitud ya venció.", "This request has expired.") : E2("Tu respuesta ya venció.", "Your reply has expired.")) : E2("Esta solicitud ya se cerró.", "This request is already closed.") },
       x.st === "closed" || x.st === "lost" || x.st === "cancelled" ? null : mia,
     ], ed: null };
   }
@@ -110,7 +113,7 @@ export function solicitudDetalle(c: Ctx): Sec {
   const malo = que !== "no" && (!cents(lo) || cents(hi) < cents(lo));
   out.push({ type: "note", tone: malo ? "warn" : "info", t: malo ? E2("Pon desde y hasta (el «hasta» no puede ser menor).", "Enter from and to (“to” cannot be lower).")
     : que === "rng" ? E2("Es un rango, no un precio final. El precio real va en el estimado, después de verlo; nada se hace ni se cobra sin su OK.", "It is a range, not a final price. The real price goes in the estimate after you see it; nothing is done or charged without their OK.")
-      : que === "see" ? E2("El cliente ve el rango amplio y puede reservar el diagnóstico o la visita.", "The client sees the wide range and can book the diagnosis or visit.") : E2("El cliente ve otros negocios de la ciudad que sí lo hacen.", "The client sees other businesses in the city that do it.") });
+      : que === "see" ? (auto ? E2("El cliente ve el rango amplio y puede reservar el diagnóstico en tu taller.", "The client sees the wide range and can book the diagnosis at your shop.") : E2("El cliente ve el rango amplio y puede reservar el diagnóstico o la visita.", "The client sees the wide range and can book the diagnosis or visit.")) : E2("El cliente ve otros negocios de la ciudad que sí lo hacen.", "The client sees other businesses in the city that do it.") });
   out.push({ type: "acts", items: [{ l: E2("Mandar respuesta", "Send reply"), v: "primary", icon: "check", off: malo || c.pending,
     onClick: () => c.run(() => solicitudResponder(c.d.id, x.numero, { que, lo: cents(lo), hi: cents(hi), inc: L(inc), chg: L(chg), nota, visita: conVisita && vis !== "" ? cents(vis) : null, dias: dias || null }),
       E2(`${x.quien.split(" ")[0]} ya tiene tu respuesta.`, `${x.quien.split(" ")[0]} has your reply.`), () => c.setUi({ solQ: null, solLo: "", solHi: "", solInc: "", solChg: "", solN: "", solV: "", solD: "" })) }] });
@@ -158,10 +161,13 @@ export function hoyRespondidas(c: Ctx): Bloque[] {
   const filas = [...vistas.values()], sigue = c.ui.respSig !== undefined ? (c.ui.respSig as string | null) : R.sigue;
   if (!filas.length) return [];
   const EST = { vista: E2("VISTA", "SEEN"), elegida: E2("ELEGIDA", "CHOSEN"), vencida: E2("VENCIDA", "EXPIRED"), cerrada: E2("CERRADA", "CLOSED") };
-  const out: Bloque[] = [{ type: "group", k: E2("RESPONDIDAS", "ANSWERED") }, { type: "rows", items: filas.map((x): Fila => ({ key: `r${x.numero}`, icon: x.mode === "pz" ? "bag" : x.mode === "pq" ? "document" : "image",
+  // Lo que el negocio respondió «no» tiene su propio rótulo (el servidor puede mandarlo como estado propio o como «cerrada» con el estado «no» del destino).
+  const etiqueta = (x: SolRespondida) => ((x.estado as string) === "no" || x.st === "no" ? (x.mode === "pz" ? E2("NO LA TIENES", "YOU DON’T HAVE IT") : E2("NO LO HACES", "YOU DON’T DO IT")) : EST[x.estado]);
+  const out: Bloque[] = [{ type: "group", k: E2("RESPONDIDAS", "ANSWERED") }, { type: "rows", items: filas.map((x): Fila => ({ key: `r${x.numero}`, icon: x.mode === "pz" ? "bag" : x.mode === "pq" ? "dollar" : "image",
     t: `${x.mode === "pz" ? E2("Pieza", "Part") : x.mode === "pq" ? E2("Presupuesto", "Quote") : E2("Pre-estimado", "Pre-estimate")} #${x.numero}`,
-    s: `${x.quien ? `${x.quien} · ` : ""}${es ? x.svc.es : x.svc.en || x.svc.es} · ${es ? x.at.es : x.at.en}`, r: resumenReply(c, x.st, x.reply) || undefined,
-    tag: EST[x.estado], tone: x.estado === "elegida" ? "signal" : "neutral", chev: true, onClick: () => c.det(`sol:${x.numero}`) })) }];
+    // Precio o rango a la derecha (corto); condición, garantía y días en el renglón de abajo, que sí baja de línea.
+    s: [x.quien, es ? x.svc.es : x.svc.en || x.svc.es, es ? x.at.es : x.at.en, ...partesReply(c, x.st, x.reply).slice(1)].filter(Boolean).join(" · "), r: partesReply(c, x.st, x.reply)[0],
+    tag: etiqueta(x), tone: x.estado === "elegida" ? "signal" : "neutral", chev: true, onClick: () => c.det(`sol:${x.numero}`) })) }];
   if (sigue) out.push({ type: "acts", items: [{ l: E2("Ver más", "Show more"), v: "secondary", icon: "plus", off: c.pending,
     onClick: () => c.run(() => solicitudesRespondidasMas(c.d.id, sigue), undefined, (r: { filas?: SolRespondida[]; sigue?: string | null }) => c.setUi({ respMas: [...filas.filter((z) => !R.filas.some((q) => q.numero === z.numero)), ...(r?.filas ?? [])], respSig: r?.sigue ?? null })) }] });
   return out;
