@@ -107,6 +107,7 @@
    "adm9w9b",
    "adm-auto-cat",
    "ciudad2",
+   "em-auto-ui",
    "lla-s11",
    "pan-hoy",
    "qa2-panel-sin-red",
@@ -294,7 +295,8 @@
    "fic005",
    "fic007",
    "of-auto-esp",
-   "seg10"
+   "seg10",
+   "vi-auto-dom-ui"
   ],
   [
    "admin1i",
@@ -378,6 +380,7 @@
    "fic008",
    "lla-boton",
    "nov1",
+   "pre-auto-dom",
    "sqlalcohol-dinero"
   ],
   [
@@ -826,6 +829,7 @@
   "ciudad2": 34,
   "ciudad3": 4,
   "dlvsrv": 4,
+  "em-auto-ui": 60,
   "em-auto": 60,
   "etapa1": 45,
   "evt022": 90,
@@ -848,6 +852,7 @@
   "pat003": 41,
   "pednull": 4,
   "perm-panel-miembro": 24,
+  "pre-auto-dom": 60,
   "publica": 19,
   "qa1-comunidad": 25,
   "qa2-chat-y-horas": 4,
@@ -876,6 +881,7 @@
   "sub-formatos": 16,
   "tarAK": 63,
   "vi-auto-ask": 60,
+  "vi-auto-dom-ui": 60,
   "vi-auto-dom": 60,
   "vi-auto-pantalla": 60,
   "vid001": 14

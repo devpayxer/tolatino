@@ -7893,6 +7893,7 @@
   {"id":"APP-CITA-ESTADO.e2-808ce13880ac","es":"Cancelar cita","en":"Cancel booking","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
   {"id":"APP-CITA-ESTADO.e2-80f675615f5f","es":"El estimado te llega aquí antes de tocar nada.","en":"The estimate arrives here before anything is touched.","max_len":80,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
   {"id":"APP-CITA-ESTADO.e2-8260d2f00fe0","es":"Por video","en":"By video","max_len":40,"locked":false,"n":4,"donde":["app/(app)/cita/[num]/Estado.tsx","app/panel/Citas.tsx","app/panel/Servicios.tsx"]},
+  {"id":"APP-CITA-ESTADO.e2-85c5230daf37","es":"al terminar la visita","en":"when the visit is done","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
   {"id":"APP-CITA-ESTADO.e2-86b5765ab3fa","es":"¿Cancelar la solicitud?","en":"Cancel the request?","max_len":40,"locked":false,"n":2,"donde":["app/(app)/cita/[num]/Estado.tsx","app/(app)/privado/[num]/EstadoEvp.tsx"]},
   {"id":"APP-CITA-ESTADO.e2-886dbeea8fd8","es":"tu tarjeta","en":"your card","max_len":40,"locked":false,"n":3,"donde":["app/(app)/cita/[num]/Estado.tsx","app/(app)/privado/[num]/EstadoEvp.tsx","app/(app)/renta/[num]/RentaEstado.tsx"]},
   {"id":"APP-CITA-ESTADO.e2-89272e9e052a","es":"PRECIO COMPLETO · TU OK","en":"FULL PRICE · YOUR OK","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
