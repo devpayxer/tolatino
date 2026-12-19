@@ -7,13 +7,15 @@
 //      persona de A (envío terminado) también queda «Cuenta borrada», sin teléfono ni dirección. Termina su «cada semana». B y C esperan (el despacho los
 //      abrirá o ya buscan): su lugar y el de su otra persona siguen enteros, la purga queda incompleta (sin marca) y lo dicen datos_purga_pendiente y
 //      datos_purga_pendiente_hijas. Una cuenta ajena (Lía) con su Mandao entregado queda intacta. D: un Envío «Ida y vuelta» de un negocio, pedido por la
-//      cuenta de un empleado (Teo), con la ida entregada y la vuelta programada: su otra persona y los puntos de la vuelta esperan (envio_negocio_abierto).
+//      cuenta de un empleado (Teo), con la ida entregada y la vuelta programada: el envío es del negocio (de_quien 'negocio'), su otra persona queda
+//      entera y la purga de Teo cierra completa (sin hijas pendientes).
 //   2. Lo que la base niega (0286, 0493): vaciar sin la marca de la purga; con la marca, cambiar otra cosa; la otra persona de un envío en curso
-//      espera; insertar la otra persona sin teléfono o con cuenta; vaciar los puntos de un tramo cuyo lugar sigue
+//      espera; con la marca, vaciar la otra persona de un Envío de negocio; insertar la otra persona sin teléfono o con cuenta; vaciar los puntos de un tramo cuyo lugar sigue
 //      entero, o cambiar su estado de paso; vaciar una cotización atada sin la marca de tramo_puntos_vaciar o de un tramo que todavía la necesita; un
 //      tramo buscando repartidor sin sus puntos (delivery_legs_puntos); borrar.
 //   3. Cuando ya no hace falta (B y C cancelados), el barrido repite la purga y queda completa: los lugares (de Paz y de la otra persona), los tramos y
-//      las cotizaciones de B y C sin sus puntos, y nada pendiente. Una segunda vez no toca nada. D, al cancelar la vuelta, también queda vacío.
+//      las cotizaciones de B y C sin sus puntos, y nada pendiente. Una segunda vez no toca nada. D, ya terminado (la vuelta cancelada): la purga de Teo
+//      otra vez no toca a su otra persona y no deja nada pendiente.
 // Al revés de los guardianes: pruebas/alreves/alreves9w12e.cjs.
 // Uso: node pruebas/e2e/ret9w12e.cjs   (lee la base de pruebas como las demás: pruebas/lib/entorno.cjs)
 const ENT = require('../lib/entorno.cjs');
@@ -123,12 +125,20 @@ const corto = (e) => (e ? String(e).slice(0, 90) : 'PASÓ');
     ok((await hijas(paz)) === 2, `datos_purga_pendiente_hijas: la otra persona de B y C, pendiente (${await hijas(paz)})`);
     ok(!(await v1(`select 1 as x from purge_runs where user_id = $1::uuid and ok`, [paz])), 'sin la marca de purga completa');
     ok(await entera(x.id, x1.id), 'Lía (cuenta ajena): su Mandao queda intacto');
-    // D: la cuenta de Teo se borra con la vuelta del negocio todavía abierta.
+    // D: la cuenta de Teo (empleado) se borra con la vuelta del Envío de negocio todavía abierta. El envío es del negocio: su otra persona no cambia.
+    const otraD0 = await lugarDe(d.id, 'counterpart');
+    const quienD = await v1(`select string_agg(distinct de_quien, ',') as q from shipment_parties where operation_id = $1::bigint`, [d.id]);
+    const quienA = await v1(`select string_agg(distinct de_quien, ',') as q from shipment_parties where operation_id = $1::bigint`, [a.id]);
+    ok(quienD.q === 'negocio' && quienA.q === 'persona', `de quién es cada envío lo pone la base (D ${quienD.q}, A ${quienA.q})`);
     await atrasar(`update users set delete_at = now() - interval '1 day', delete_reason = 'priv' where id = $1::uuid`, [teo]);
     const rd1 = await purgar(teo);
     const otraD1 = await lugarDe(d.id, 'counterpart'), td1 = await tramo(d2.id);
-    ok(otraD1.name === 'Ana Ruiz' && otraD1.tel && otraD1.punto && td1.rec && td1.ent, 'D (vuelta abierta): la otra persona y los puntos de la vuelta esperan');
-    ok(!rd1.ok && (await hijas(teo)) === 1, `D: la purga de Teo queda incompleta (datos_purga_pendiente_hijas ${await hijas(teo)})`);
+    const igualD = (n) => n.name === 'Ana Ruiz' && n.name === otraD0.name && n.street === otraD0.street && n.apt === otraD0.apt && n.zip === otraD0.zip
+      && n.instructions === otraD0.instructions && n.punto && n.tel && n.phone_last2 === otraD0.phone_last2 && n.address_by === otraD0.address_by;
+    ok(igualD(otraD1) && td1.rec && td1.ent, 'D (Envío de negocio, vuelta abierta): la otra persona queda entera y la vuelta con sus puntos');
+    ok(rd1.ok && rd1.pendientes === 0 && (await hijas(teo)) === 0 && (await pendiente(teo)) === 0,
+      `D: la purga de Teo cierra completa (${rd1.pendientes} pendientes; hijas ${await hijas(teo)})`);
+    ok(!!(await v1(`select 1 as x from purge_runs where user_id = $1::uuid and ok`, [teo])), 'D: con la marca de purga completa');
 
     parte('2. Lo que la base niega');
     const conMarca = (marca, q, p) => B.tx(async (cx) => { await cx.query(`select set_config($1, $2, true)`, marca); const r = await cx.query(q, p); await cx.query(`select set_config($1, '', true)`, [marca[0]]); return r; })
@@ -170,6 +180,11 @@ const corto = (e) => (e ? String(e).slice(0, 90) : 'PASÓ');
     ok(e === 'sin filas' && otraC2.name === otraC0.name && otraC2.tel && otraC2.punto, `con la marca, la otra persona de C (buscando) espera: no cambia (${e ?? 'cambió'})`);
     e = await conMarca(PURGA, `update shipment_parties set name = 'Cuenta borrada', street = null, apt = null, zip = null, instructions = null, geo = null, address_by = null where id = $1::bigint`, [otraB0.id]);
     ok(/la purga solo vacía el nombre, el teléfono y el lugar/.test(e ?? ''), `con la marca, vaciar la otra persona de B y dejar su teléfono se niega → ${corto(e)}`);
+    e = await conMarca(PURGA, `update shipment_parties set name = 'Cuenta borrada', phone_enc = null, phone_hash = null, phone_last2 = null, street = null, apt = null, zip = null,
+                                 instructions = null, geo = null, address_by = null where id = $1::bigint`, [otraD0.id]);
+    ok(/Envío de negocio es del negocio/.test(e ?? '') && igualD(await lugarDe(d.id, 'counterpart')), `con la marca, vaciar la otra persona de un Envío de negocio se niega → ${corto(e)}`);
+    e = await falla(`update shipment_parties set de_quien = 'persona' where id = $1::bigint`, [otraD0.id]);
+    ok(/no se edita/.test(e ?? ''), `de quién es el envío no cambia → ${corto(e)}`);
     e = await falla(`insert into shipment_parties (operation_id, role, name) values ($1::bigint, 'counterpart', 'Rosa Gómez')`, [c.id]);
     ok(/va con su teléfono/.test(e ?? ''), `insertar la otra persona sin teléfono se niega → ${corto(e)}`);
     e = await falla(`insert into shipment_parties (operation_id, role, name, phone_enc, phone_hash, phone_last2, user_id)
@@ -198,13 +213,12 @@ const corto = (e) => (e ? String(e).slice(0, 90) : 'PASÓ');
     ok(Number((await v1(`select tramo_puntos_vaciar($1::bigint) as n`, [pa.id])).n) === 0 && Number((await v1(`select tramo_puntos_vaciar($1::bigint) as n`, [otraA0.id])).n) === 0,
       'otra vez: nada que vaciar (una sola vez)');
     ok(await entera(x.id, x1.id), 'Lía (cuenta ajena): su Mandao sigue intacto');
-    // D: el negocio cancela la vuelta; el barrido repite la purga de Teo y queda completa.
+    // D: el negocio cancela la vuelta (el envío ya terminó); la purga de Teo otra vez no toca a su otra persona ni deja nada pendiente.
     ok((await E.moverTramo({ userId: null, papel: 'system' }, d2.id, 'cancelled', { nota: 'Prueba: ya no' })).ok, 'D: la vuelta se cancela');
-    const rd2 = await purgar(teo);
-    const otraD2 = await lugarDe(d.id, 'counterpart'), td2 = await tramo(d2.id), td1b = await tramo(d1.id);
-    ok(rd2.ok && (await hijas(teo)) === 0 && (await pendiente(teo)) === 0, `D: la purga de Teo queda completa (${rd2.pendientes} pendientes)`);
-    ok(otraD2.name === 'Cuenta borrada' && !otraD2.tel && !otraD2.punto && otraD2.street === null && !td2.rec && !td2.ent && !td1b.rec && !td1b.ent,
-      'D: la otra persona, sin teléfono ni dirección, y los dos tramos sin puntos');
+    await purgar(teo);
+    const otraD2 = await lugarDe(d.id, 'counterpart'), td1b = await tramo(d1.id);
+    ok((await hijas(teo)) === 0 && (await pendiente(teo)) === 0, `D (terminado): nada pendiente en la purga de Teo (hijas ${await hijas(teo)})`);
+    ok(igualD(otraD2) && td1b.rec && td1b.ent, 'D (terminado): la otra persona del Envío de negocio sigue entera, y la ida con sus puntos');
   } catch (e) {
     ok(false, `se cortó: ${e.stack || e.message}`);
   } finally {

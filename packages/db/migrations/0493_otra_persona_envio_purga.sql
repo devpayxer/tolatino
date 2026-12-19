@@ -1,32 +1,48 @@
--- 0493 · 19 dic · La otra persona de un envío al borrar la cuenta de quien lo pidió (decisión del fundador, 19 dic). Datos personales; regla 12: nada
+-- 0493 · 19 dic · La otra persona de un Mandao al borrar la cuenta de quien lo pidió (decisión del fundador, 19 dic). Datos personales; regla 12: nada
 -- se borra, la purga vacía campos.
--- En un envío (Mandao o Envío de negocio), quien lo pide escribe el nombre, el teléfono y la dirección de la otra persona (shipment_parties con role
--- 'counterpart' u 'origin'). Al borrar su cuenta quien lo pidió (shipments.requested_by), esos datos se vacían en los envíos ya terminados: la fila
--- queda «Cuenta borrada», sin teléfono (cifrado, huella y dos dígitos) ni dirección. Es la misma regla que la 0286 aplica al lugar de quien pidió:
+-- En un Mandao (un envío personal: shipments.business_id null), quien lo pide escribe el nombre, el teléfono y la dirección de la otra persona
+-- (shipment_parties con role 'counterpart' u 'origin'). Al borrar su cuenta quien lo pidió (shipments.requested_by), esos datos se vacían en los
+-- envíos ya terminados: la fila queda «Cuenta borrada», sin teléfono (cifrado, huella y dos dígitos) ni dirección. Es la misma regla que la 0286 aplica
+-- al lugar de quien pidió. Un Envío de negocio es del negocio: su otra persona no cambia al borrar la cuenta del empleado que lo creó.
+-- - shipment_parties.de_quien ('persona' | 'negocio'): de quién es el envío de esa fila; la pone la base al insertarla (por shipments.business_id) y
+--   no cambia; aquí se rellena la de las filas que ya están (repetible: solo las que no la tienen bien);
 -- - el mapa de datos (packages/db/mapa-de-datos.json) añade la regla «por padre» shipment_parties.operation_id (por shipments.requested_by, solo
---   counterpart y origin); la aplica la purga de la app (lib/datos/purgar.ts, 0490);
--- - shipment_parties_antes deja ese cambio con la marca tl.purga y nada más; mientras el envío sigue en curso la fila espera (no cambia, la purga
---   queda incompleta y el barrido la repite): tramo_necesita_direccion como en la 0286 y, para la otra persona de un Envío de negocio (el negocio
---   sigue con él aunque la cuenta del empleado que lo creó se borre), envio_negocio_abierto (algún tramo sin terminar);
+--   counterpart y origin con de_quien 'persona'); la aplica la purga de la app (lib/datos/purgar.ts, 0490);
+-- - shipment_parties_antes deja ese cambio con la marca tl.purga y nada más, y nunca en la otra persona de un Envío de negocio; mientras el envío sigue
+--   en curso (tramo_necesita_direccion, como en la 0286) la fila espera: no cambia, la purga queda incompleta y el barrido la repite;
 -- - en la misma transacción, shipment_parties_purga → tramo_puntos_vaciar vacía los puntos de sus tramos y de sus cotizaciones atadas (ahora en los
 --   tres roles: «lugar ya vaciado por la purga» = sin punto y sin teléfono); delivery_legs_antes y delivery_quotes_antes lo admiten igual;
 -- - el check del teléfono pasa a shipment_parties_tel: la otra persona lleva teléfono, salvo ya vaciada por la purga; y al insertarla, con teléfono
 --   y sin cuenta.
--- compatible: la app que sirve aplica la regla nueva solo después de la semilla; la anterior a la 0490 no aplica las filas de rol equipo; el check
--- nuevo admite todo lo que inserta la app anterior (la otra persona siempre con teléfono y sin user_id); los lectores (reparto-envios.ts) muestran
--- 'Cuenta borrada' y '••' || null = null. Orden: 0493 y después la semilla.
+-- compatible: la app que sirve aplica la regla nueva solo después de la semilla (su «si» tiene la forma cerrada de siempre: dos condiciones «in»); la
+-- anterior a la 0490 no aplica las filas de rol equipo; el check nuevo admite todo lo que inserta la app anterior (la otra persona siempre con teléfono
+-- y sin user_id; de_quien la pone la base); los lectores (reparto-envios.ts) muestran 'Cuenta borrada' y '••' || null = null. Orden: 0493 y después
+-- la semilla.
 -- Vuelta atrás: (a) volver a sembrar el mapa anterior (quita shipment_parties.operation_id); (b) los cuatro cuerpos y el when del trigger a los de
--- la 0286; drop function envio_negocio_abierto; (c) el check nuevo se queda (el viejo no valida con filas ya vaciadas).
+-- la 0286; (c) alter table shipment_parties drop constraint shipment_parties_de_quien, drop column de_quien; (d) el check del teléfono se queda (el
+-- viejo no valida con filas ya vaciadas).
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
 
--- ════════════════════ ¿El Envío de negocio sigue abierto? ════════════════════
--- Sí mientras algún tramo no terminó (programado, esperando, buscando, en camino o sin repartidor): el negocio todavía puede sacarlo.
-create or replace function envio_negocio_abierto(p_op bigint) returns boolean language sql stable as $$
-  select exists (select 1 from shipments s join delivery_legs l on l.operation_id = s.operation_id
-                  where s.operation_id = p_op and s.business_id is not null and not tramo_terminado(l.status))
-$$;
+-- ════════════════════ De quién es el envío ════════════════════
+-- 'persona' (un Mandao) o 'negocio' (un Envío de negocio). La pone la base al insertar (shipment_parties_antes) y no cambia («la persona no se edita»).
+-- El relleno de las filas que ya están va con shipment_parties_antes apagado en esta transacción (su regla no deja cambiar la fila) y toca solo las
+-- que no la tienen bien.
+alter table shipment_parties add column if not exists de_quien text;
+alter table shipment_parties disable trigger shipment_parties_antes;
+update shipment_parties p set de_quien = case when s.business_id is null then 'persona' else 'negocio' end
+  from shipments s
+ where s.operation_id = p.operation_id and p.de_quien is distinct from case when s.business_id is null then 'persona' else 'negocio' end;
+alter table shipment_parties enable trigger shipment_parties_antes;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'shipment_parties_de_quien' and conrelid = 'shipment_parties'::regclass) then
+    alter table shipment_parties add constraint shipment_parties_de_quien check (de_quien in ('persona', 'negocio')) not valid;
+  end if;
+end $$;
+alter table shipment_parties validate constraint shipment_parties_de_quien;
+drop function if exists envio_negocio_abierto(bigint);
 
 -- ════════════════════ El teléfono de la otra persona ════════════════════
 do $$
@@ -47,16 +63,17 @@ declare s shipments;
 begin
   if tg_op = 'DELETE' then raise exception 'shipment_parties: nada se borra'; end if;
   -- 9w-12e (0286) y 0493 · La purga de la cuenta de quien pidió (lib/datos/purgar.ts por el mapa de datos, marca tl.purga): su lugar y el de la otra
-  -- persona de sus envíos (counterpart, origin) quedan «Cuenta borrada» y sin teléfono ni dirección (calle, apto, ZIP, indicaciones, punto y quién la
-  -- puso), y nada más cambia. Mientras el envío sigue en curso (tramo_necesita_direccion; y para la otra persona de un Envío de negocio,
-  -- envio_negocio_abierto), la fila espera: no cambia, la purga queda incompleta y el barrido la repite.
+  -- persona de sus Mandaos (counterpart, origin; de_quien 'persona') quedan «Cuenta borrada» y sin teléfono ni dirección (calle, apto, ZIP,
+  -- indicaciones, punto y quién la puso), y nada más cambia. La otra persona de un Envío de negocio es del negocio: no cambia. Mientras el envío sigue
+  -- en curso (tramo_necesita_direccion), la fila espera: no cambia, la purga queda incompleta y el barrido la repite.
   if tg_op = 'UPDATE' and current_setting('tl.purga', true) = 'si' then
     if (to_jsonb(new) - 'name' - 'phone_enc' - 'phone_hash' - 'phone_last2' - 'street' - 'apt' - 'zip' - 'instructions' - 'geo' - 'address_by') <> (to_jsonb(old) - 'name' - 'phone_enc' - 'phone_hash' - 'phone_last2' - 'street' - 'apt' - 'zip' - 'instructions' - 'geo' - 'address_by')
        or new.name is distinct from 'Cuenta borrada' or new.street is not null or new.apt is not null or new.zip is not null or new.instructions is not null
        or new.geo is not null or new.address_by is not null or new.phone_enc is not null or new.phone_hash is not null or new.phone_last2 is not null then
       raise exception 'shipment_parties: la purga solo vacía el nombre, el teléfono y el lugar';
     end if;
-    if tramo_necesita_direccion(old.operation_id) or (old.role <> 'requester' and envio_negocio_abierto(old.operation_id)) then return null; end if;
+    if old.role <> 'requester' and old.de_quien is distinct from 'persona' then raise exception 'shipment_parties: la otra persona de un Envío de negocio es del negocio'; end if;
+    if tramo_necesita_direccion(old.operation_id) then return null; end if;
     return new;
   end if;
   if tg_op = 'INSERT' then
@@ -68,6 +85,7 @@ begin
     if new.role = 'requester' and new.user_id is distinct from s.requested_by then raise exception 'shipment_parties: el lugar de quien pide es de quien pide'; end if;
     if new.role = 'origin' and (s.type <> 'between' or new.geo is null) then raise exception 'envio: el origen es de «De una persona a otra» y con su dirección guardada'; end if;
     new.city_id := s.city_id; new.created_at := now();
+    new.de_quien := case when s.business_id is null then 'persona' else 'negocio' end;
     new.address_at := case when new.geo is null then null else now() end;
     return new;
   end if;
