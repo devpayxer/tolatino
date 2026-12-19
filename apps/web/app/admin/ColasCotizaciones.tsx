@@ -82,7 +82,8 @@ export function CotizacionesAdmin({ filas, sigue, nombres, puedeCerrar }: { fila
     if (f.fotos.length) B.push({ type: "photos", k: E2("FOTOS", "PHOTOS"), cols: 4, items: f.fotos.map((u) => ({ key: u, bg: fotoFondo(u, 240), onClick: () => window.open(u, "_blank", "noopener") })) });
     B.push(f.destinos.length ? { type: "rows", k: E2("LO QUE RESPONDIÓ CADA NEGOCIO", "WHAT EACH BUSINESS REPLIED"), items: f.destinos.map((d, i): Fila => ({ key: `d${i}`, icon: "store", t: d.nombre, s: resumen(d, E2), chev: false })) }
       : { type: "empty", icon: "store", t: E2("Sin negocios", "No businesses"), s: E2("Esta solicitud no tiene destinos.", "This request has no recipients.") });
-    if (abierta(f) && puedeCerrar) B.push({ type: "acts", items: [{ l: E2("Cerrar la solicitud", "Close the request"), v: "danger", icon: "close", onClick: () => cerrar(f) }] });
+    if (abierta(f) && f.suyo) B.push({ type: "note", tone: "info", icon: "lock", t: E2("Esta solicitud es tuya o va a un negocio tuyo: lo decide otra persona del equipo.", "This request is yours or goes to a business of yours: another team member decides it.") });
+    else if (abierta(f) && puedeCerrar) B.push({ type: "acts", items: [{ l: E2("Cerrar la solicitud", "Close the request"), v: "danger", icon: "close", onClick: () => cerrar(f) }] });
     else if (abierta(f)) B.push({ type: "note", tone: "info", icon: "lock", t: E2("Tu rol ve la solicitud, pero no la cierra: lo hace quien modera.", "Your role sees the request but does not close it: whoever moderates does.") });
     else B.push({ type: "note", tone: "info", icon: "check", t: E2("Esta solicitud ya no está abierta: no hay nada que cerrar.", "This request is no longer open: there is nothing to close.") });
     B.push({ type: "note", tone: "info", icon: "shield", t: E2("El equipo ve el nombre con inicial, el vehículo, las respuestas, la nota y las fotos. Nunca el teléfono, la dirección, la placa ni el VIN.", "The team sees the first name and initial, the vehicle, the answers, the note and the photos. Never the phone, the address, the plate or the VIN.") });
@@ -94,7 +95,7 @@ export function CotizacionesAdmin({ filas, sigue, nombres, puedeCerrar }: { fila
   ];
   B.push(filas.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: filas.map((x): Fila => ({ key: x.id, icon: x.mode === "pz" ? "store" : "quote", t: `${x.numero} · ${tipo(x)} · ${rubro(x)}`,
     s: [svc(x), ciu(x.ciudad), E2(`${x.destinos.length} ${x.destinos.length === 1 ? "negocio" : "negocios"} · respondieron ${resp(x)}`, `${x.destinos.length} ${x.destinos.length === 1 ? "business" : "businesses"} · ${resp(x)} replied`), cuando(x.at, en)].join(" · "),
-    tag: ESTADO[x.st]?.t ?? x.st, tone: ESTADO[x.st]?.tone, onClick: () => setSel(x.id) })) }
+    tag: x.suyo ? E2("TUYA", "YOURS") : ESTADO[x.st]?.t ?? x.st, tone: x.suyo ? "neutral" : ESTADO[x.st]?.tone, onClick: () => setSel(x.id) })) }
     : { type: "empty", icon: "quote", t: E2("Nada por aquí", "Nothing here"), s: E2("Cuando alguien pida una cotización o pregunte por una pieza, aparece aquí.", "When someone asks for a quote or a part, it shows here.") });
   if (sigue) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => router.push(`/admin/colas/cotizaciones?despues=${encodeURIComponent(sigue)}`) }] });
   return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={B} h1={desk ? 26 : 22} /><Toast t={toast} desk={desk} /></div>;

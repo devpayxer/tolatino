@@ -12,6 +12,9 @@ export type CotAdminDestino = { negocio: string; nombre: string; st: string; rep
 export type CotAdminFila = {
   id: string; numero: string; mode: "pq" | "pz"; rubro: string; ciudad: string; st: string; at: string; quien: string; svc: Bi; veh: string | null;
   nota: string; resp: Respuesta[]; seguro: boolean | null; pieza: string | null; fotos: string[]; destinos: CotAdminDestino[];
+  /* La pidió su persona o va a un negocio suyo (la regla de lib/su-persona.ts: cuenta_que_queda y sus_negocios, leída una vez por página): la decide
+     otra persona del equipo. Solo para mostrar; cerrar vuelve a preguntar con esSuPersona y esSuNegocio. */
+  suyo: boolean;
 };
 export const COT_ADMIN_POR_PAGINA = 30;
 export async function cotizacionesAdmin(s: Staff, f: { ciudad?: string | null; cursor?: string | null }): Promise<{ filas: CotAdminFila[]; sigue: string | null } | null> {
@@ -27,11 +30,13 @@ export async function cotizacionesAdmin(s: Staff, f: { ciudad?: string | null; c
             r.form->'svc' as svc, r.form#>>'{veh,t}' as veh, coalesce(r.form->>'nota', '') as nota, coalesce(r.customer_answers, '[]'::jsonb) as resp,
             case when jsonb_typeof(r.form->'seguro') = 'boolean' then (r.form->>'seguro')::boolean end as seguro, r.form->>'pieza' as pieza,
             coalesce((select jsonb_agg(jsonb_build_object('negocio', t.business_id, 'nombre', b.name, 'st', t.status, 'reply', t.reply) order by t.sort, t.id)
-                        from request_targets t join businesses b on b.id = t.business_id where t.request_id = r.id), '[]'::jsonb) as destinos
+                        from request_targets t join businesses b on b.id = t.business_id where t.request_id = r.id), '[]'::jsonb) as destinos,
+            (cuenta_que_queda(r.user_id) = yo.cuenta or exists (select 1 from request_targets t where t.request_id = r.id and t.business_id = any(yo.negocios))) as suyo
        from service_requests r join users u on u.id = r.user_id
+       cross join (select cuenta_que_queda($5::uuid) as cuenta, sus_negocios($5::uuid) as negocios) yo
       where r.mode in ('pq', 'pz') and ($1::text is null or r.city_id = $1) and (cardinality($2::text[]) = 0 or r.city_id = any($2::text[]))
         and ($3::timestamptz is null or (r.created_at, r.id) < ($3::timestamptz, $4::bigint))
-      order by r.created_at desc, r.id desc limit ${COT_ADMIN_POR_PAGINA + 1}`, [ciudad, s.cities, m ? m[1] : null, m ? m[2] : null])).rows;
+      order by r.created_at desc, r.id desc limit ${COT_ADMIN_POR_PAGINA + 1}`, [ciudad, s.cities, m ? m[1] : null, m ? m[2] : null, s.id])).rows;
   const filas = L.slice(0, COT_ADMIN_POR_PAGINA), u = filas[filas.length - 1];
   // Las fotos de la página en una sola consulta (sin una por fila).
   const F = filas.length ? (await qAcceso<{ o: string; url: string }>({ equipo: s.id },

@@ -124,14 +124,15 @@ insert into config_keys (key, min, max, def, unit, section, label, help, editabl
 on conflict (key) do nothing;
 
 -- ════════════════════ Avisos de la pieza (forma de biz_pq, pq_resp y pq_cerrado) ════════════════════
+-- Los avisos al negocio no llevan el texto que escribió la persona: la pieza se lee en el detalle (?det=sol:Z-…), que sale mientras su destino sigue vivo.
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, sms_enlace, biz_pref, title, body) values
   ('biz_pz', 'biz', null, true, 'sin_push', true, false, 'negocio', false, 'citas', '{"es":"Te preguntan por una pieza","en":"A part request"}',
-    '{"es":"{cliente} pregunta por {pieza}. Lo preguntó a hasta 3 negocios: responde en {horas}.","en":"{cliente} asks for {pieza} from up to 3 businesses: reply within {hours}."}'),
+    '{"es":"{cliente} pregunta por una pieza. Lo preguntó a hasta 3 negocios: responde en {horas}.","en":"{cliente} asks for a part from up to 3 businesses: reply within {hours}."}'),
   ('pz_resp', 'tx', null, true, 'sin_push', true, false, 'cliente', false, null, '{"es":"Respondieron por tu pieza","en":"Part reply"}',
     '{"es":"{negocio} respondió tu pregunta {num}.","en":"{negocio} replied to request {num}."}'),
   ('pz_cerrado', 'biz', null, false, 'nunca', true, false, 'negocio', false, null, '{"es":"Eligieron a otro negocio","en":"They chose another business"}',
     '{"es":"{cliente} apartó la pieza de la solicitud {num} con otro negocio.","en":"{cliente} held the part for request {num} with another business."}')
-on conflict (key) do nothing;
+on conflict (key) do update set title = excluded.title, body = excluded.body;
 
 select tolatino_privilegios();
 commit;

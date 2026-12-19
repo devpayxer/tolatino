@@ -10,6 +10,7 @@ import { PRE_K, puedePre } from "./oficios-texto";
 import { admitePq, admitePz, formaPz, PZ_COND, PZ_COND_ETIQ, PZ_DIAS, PZ_ESTADOS, PZ_FOTOS_MAX, PZ_GAR_MAX, PZ_LADOS, PZ_NOTA_MAX, PZ_PARTE_MAX, PZ_PIEZA, PZ_PRECIO_MAX, type PzCond, type PzEstado, type PzRespuesta } from "./solicitudes-comun";
 import { entradaLugar, lugarCita, lugarDe, lugarMio, type EntradaLugar, type Lugar, type LugarVista } from "./lugar-auto";
 import { ZONA_GRADOS } from "./punto";
+import { DESTINO_VIVO } from "./fotos-privadas";
 
 /* Solicitudes de servicio (Fase 4 · bloque 4e). Un solo motor para tres cosas del diseño:
    - pre: pre-estimado con fotos (neg-auto-pre.js / neg-hogar-pre.js): un negocio responde con un RANGO (rng), «hay que
@@ -269,8 +270,8 @@ async function responderPieza(negocio: string, numero: string, actorId: string, 
 export async function solicitudCliente(userId: string, numero: string, que: "cancelar" | "reenviar"): Promise<Res> {
   if (!NUM.test(numero)) return no("Esa solicitud no existe.", "That request does not exist.");
   await vencerSolicitudes({ userId });
-  const r = await tx(async (c): Promise<Res & { biz?: string[]; mode?: string; svc?: { es: string; en: string }; cl?: string; mi?: Record<string, string>; pieza?: string }> => {
-    const s = (await c.query<{ id: string; st: string; mode: string; svc: string; svc_en: string; cl: string | null; rubro: string; ek: string; lat: number | null; lng: number | null; ciudad: string; pieza: string }>(`select r.id::text, r.status as st, r.mode, coalesce(r.form#>>'{svc,es}', '') as svc, coalesce(nullif(r.form#>>'{svc,en}', ''), r.form#>>'{svc,es}', '') as svc_en, nullif(u.first_name, '') as cl, coalesce(r.form->>'pieza', '') as pieza,
+  const r = await tx(async (c): Promise<Res & { biz?: string[]; mode?: string; svc?: { es: string; en: string }; cl?: string; mi?: Record<string, string> }> => {
+    const s = (await c.query<{ id: string; st: string; mode: string; svc: string; svc_en: string; cl: string | null; rubro: string; ek: string; lat: number | null; lng: number | null; ciudad: string }>(`select r.id::text, r.status as st, r.mode, coalesce(r.form#>>'{svc,es}', '') as svc, coalesce(nullif(r.form#>>'{svc,en}', ''), r.form#>>'{svc,es}', '') as svc_en, nullif(u.first_name, '') as cl,
       r.rubro, coalesce(r.form->>'ek', '') as ek, st_y(r.address_geom::geometry) as lat, st_x(r.address_geom::geometry) as lng, r.city_id as ciudad
       from service_requests r join users u on u.id = r.user_id where r.user_id = $1 and r.number = $2 for update of r`, [userId, numero])).rows[0];
     if (!s) return no("Esa solicitud no existe.", "That request does not exist.");
@@ -308,10 +309,10 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
     }
     await c.query(`update service_requests set status = 'sent', respond_by = now() + case when mode = 'pq' then make_interval(hours => ${cfgSql("sol_pq_h")}) when mode = 'pz' then make_interval(hours => ${cfgSql("sol_pz_h")}) when mode = 'em' then make_interval(mins => ${cfgSql("sol_em_min")}) else make_interval(hours => ${cfgSql("sol_pre_h")}) end, updated_at = now() where id = $1::bigint`, [s.id]);
     const B = (await c.query<{ b: string }>(`update request_targets set status = 'sent', notified_at = now() where request_id = $1::bigint and status = 'expired' returning business_id as b`, [s.id])).rows.map((x) => x.b);
-    return { ok: true, biz: B, mode: s.mode, svc: { es: s.svc, en: s.svc_en }, cl: s.cl ?? undefined, pieza: s.pieza };
+    return { ok: true, biz: B, mode: s.mode, svc: { es: s.svc, en: s.svc_en }, cl: s.cl ?? undefined };
   });
   const millasDe: Record<string, string> = (r.ok && "mi" in r && r.mi) || {};
-  if (r.ok && "biz" in r && r.biz?.length) for (const b of r.biz) await (await import("./avisos")).avisarNegocio(b, r.mode === "pq" ? "biz_pq" : r.mode === "pz" ? "biz_pz" : r.mode === "em" ? "biz_em" : "biz_preest", { cliente: r.cl ?? { es: "Un cliente", en: "A customer" }, svc: r.svc ?? { es: "", en: "" }, que: r.svc ?? { es: "", en: "" }, mi: millasDe[b] ?? "—", ...(r.mode === "pq" ? await plazoPq() : r.mode === "pz" ? { pieza: ("pieza" in r && r.pieza) || "", ...(await plazoPz()) } : {}) }, { href: `/panel/${b}/hoy?det=sol:${numero}`, ref: ["request", numero] });
+  if (r.ok && "biz" in r && r.biz?.length) for (const b of r.biz) await (await import("./avisos")).avisarNegocio(b, r.mode === "pq" ? "biz_pq" : r.mode === "pz" ? "biz_pz" : r.mode === "em" ? "biz_em" : "biz_preest", { cliente: r.cl ?? { es: "Un cliente", en: "A customer" }, svc: r.svc ?? { es: "", en: "" }, que: r.svc ?? { es: "", en: "" }, mi: millasDe[b] ?? "—", ...(r.mode === "pq" ? await plazoPq() : r.mode === "pz" ? await plazoPz() : {}) }, { href: `/panel/${b}/hoy?det=sol:${numero}`, ref: ["request", numero] });
   return r.ok ? { ok: true } : r;
 }
 
@@ -342,6 +343,12 @@ export type SolicitudVista = {
   /* Auto: dónde está el carro (la persona dueña lo ve completo; lugarMio). */
   lugar?: Lugar | null;
   fotos: string[]; destinos: Destino[]; otros: { id: string; nombre: string; foto: string | null; meta: string }[]; cita: string | null;
+  /* C-2a · La cerró el equipo de To'Latino (no la persona): la clave del motivo de la lista cerrada (MOTIVOS_CIERRE, lib/admin-cotizaciones-comun.ts). */
+  cierre: { por: "equipo"; motivo: string | null } | null;
+};
+const cierreDe = (st: string, c: unknown): SolicitudVista["cierre"] => {
+  const x = c && typeof c === "object" ? (c as Record<string, unknown>) : null;
+  return st === "cancelled" && x?.por === "equipo" ? { por: "equipo", motivo: typeof x.motivo === "string" ? x.motivo : null } : null;
 };
 export async function solicitudVista(userId: string, numero: string): Promise<SolicitudVista | null> {
   if (!NUM.test(numero)) return null;
@@ -395,7 +402,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
       pieza: (f.pieza as unknown as string) ?? null, parte: (f.parte as unknown as string) ?? null, lado: (f.lado as unknown as string) ?? null },
     linea911: s.rubro === "auto" && s.mode === "em" ? LINE911_AUTO : LINE911,
     lugar: s.rubro === "auto" ? await lugarMio(db(), userId, { solicitudId: s.id }) : null,
-    fotos, destinos: D.map(({ bid: _b, k: _k, svc: _s, ...d }) => ({ ...d, pz: pzDe(d) })), otros, cita: s.cita };
+    fotos, destinos: D.map(({ bid: _b, k: _k, svc: _s, ...d }) => ({ ...d, pz: pzDe(d) })), otros, cita: s.cita, cierre: cierreDe(s.st, f.cierre) };
 }
 
 /* ── El panel: las que esperan respuesta (Hoy) y el detalle ── */
@@ -414,10 +421,10 @@ export async function solicitudesPanel(negocio: string): Promise<SolFila[]> {
 /* Auto C1 · lugar: dónde está el carro de un pre-estimado a domicilio, por lugarCita (zona aproximada y millas; exacto solo con la cita confirmada de
    este negocio y fuera de la vista del equipo). null = no es a domicilio.
    C-2a (19 dic) · Lo de la persona (nombre, vehículo, nota, respuestas, «va por seguro», fotos, placa y VIN) sale SOLO mientras el destino de este negocio
-   sigue vivo: esperando su respuesta o ya respondido con la solicitud abierta (DESTINO_VIVO), o elegido (su cita o su apartado ya lo tiene). Un destino
-   cerrado, vencido, cancelado o que dijo «no lo hacemos» ve el estado, el número, la fecha y su propia respuesta; nada de la persona. Vale para todos
-   los rubros (es la misma función). La vista del equipo (solo lectura) ve lo mismo que el negocio, sin placa, VIN ni respuestas libres. */
-const DESTINO_VIVO = "((t.status in ('sent', 'rng', 'see', 'ten', 'con') and r.status in ('sent', 'answered')) or t.status = 'used')";
+   sigue vivo (DESTINO_VIVO, lib/fotos-privadas.ts, la misma regla que sus fotos): el aviso sin responder dentro de su plazo, la respuesta mientras su
+   precio vale, o el elegido (su cita o su apartado ya lo tiene). Un destino cerrado, vencido, cancelado o que dijo «no lo hacemos» ve el estado, el
+   número, la fecha y su propia respuesta; nada de la persona. Vale para todos los rubros (es la misma función). La vista del equipo (solo lectura) ve lo
+   mismo que el negocio, sin placa, VIN ni respuestas libres. */
 export type SolPanel = SolFila & { form: SolicitudVista["form"]; fotos: string[]; reply: Destino["reply"]; otros: number; lugar: LugarVista | null; vivo: boolean };
 export async function solicitudPanel(negocio: string, numero: string): Promise<SolPanel | null> {
   if (!NUM.test(numero)) return null;
@@ -427,9 +434,9 @@ export async function solicitudPanel(negocio: string, numero: string): Promise<S
             floor(extract(epoch from now() - t.notified_at) / 60)::int as hace, r.respond_by as vence, ci.timezone as tz,
             case when x.vivo then r.form#>>'{veh,t}' end as veh, case when x.vivo then r.form#>>'{casa,dir}' end as casa, case when x.vivo then r.form->>'pieza' end as pieza, case when x.vivo then r.form end as form, t.reply, (select count(*)::int - 1 from request_targets x2 where x2.request_id = r.id) as otros,
             case when x.vivo then r.customer_answers end as resp, x.vivo,
-            -- La copia de placa y VIN solo para el negocio cuyo destino sigue vivo (no el que quedó cerrado, vencido o fuera) y nunca en la vista del equipo.
-            case when t.status in ('sent', 'rng', 'see') and not $3::boolean then r.customer_plate end as placa,
-            case when t.status in ('sent', 'rng', 'see') and not $3::boolean then r.customer_vin end as vin
+            -- La copia de placa y VIN (solo existe si el perfil la pide) para el negocio con el destino vivo, y nunca en la vista del equipo.
+            case when x.vivo and not $3::boolean then r.customer_plate end as placa,
+            case when x.vivo and not $3::boolean then r.customer_vin end as vin
        from request_targets t join service_requests r on r.id = t.request_id join users u on u.id = r.user_id join cities ci on ci.id = r.city_id
        cross join lateral (select ${DESTINO_VIVO} as vivo) x
       where t.business_id = $1 and r.number = $2 and r.mode in ('pre', 'pq', 'pz')`, [negocio, numero, soloLectura()])).rows[0];
@@ -449,7 +456,8 @@ export async function solicitudPanel(negocio: string, numero: string): Promise<S
 
 /* C-2a · «Respondidas» del panel: lo que este negocio ya contestó (pre-estimados, cotizaciones y piezas), lo más nuevo primero, por cursor
    (answered_at, id) con su índice (request_targets_respondidas_idx). Sale SOLO de las filas de destino de ese negocio. Estado: «vista» (la persona la
-   tiene para comparar), «elegida», «vencida» o «cerrada» (eligió otro, canceló o pasó el plazo). El nombre de la persona, solo con el destino vivo. */
+   tiene para comparar), «elegida», «vencida» o «cerrada» (respondió que no, eligió otro, canceló o pasó el plazo). El nombre de la persona, solo con el
+   destino vivo (DESTINO_VIVO). */
 export type EstadoRespondida = "vista" | "elegida" | "vencida" | "cerrada";
 export type SolRespondida = { numero: string; mode: string; rubro: string; svc: Bi; st: string; estado: EstadoRespondida; quien: string; at: Bi; reply: Destino["reply"] | null };
 export const RESPONDIDAS_POR_PAGINA = 20;
@@ -460,7 +468,7 @@ export async function solicitudesRespondidas(negocio: string, cursor: string | n
     `select /* pantalla */ t.id::text, r.number as numero, r.mode, r.rubro, r.form->'svc' as svc, t.status as st, t.reply, ci.timezone as tz, t.answered_at as ans,
             to_char(t.answered_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as iso,
             case when t.status = 'used' then 'elegida'
-                 when t.status in ('closed', 'lost', 'cancelled') or r.status in ('cancelled', 'used', 'taken') then 'cerrada'
+                 when t.status in ('no', 'closed', 'lost', 'cancelled') or r.status in ('cancelled', 'used', 'taken') then 'cerrada'
                  when t.status = 'expired' or r.status = 'expired' or (r.status = 'answered' and r.valid_until <= now())
                       or (t.status in ('ten', 'con') and (t.reply->>'hasta')::timestamptz <= now()) then 'vencida'
                  else 'vista' end as estado,
@@ -853,7 +861,7 @@ async function pedirPzTx(userId: string, f: PzIn): Promise<Res<{ numero: string 
   });
   if (r.ok && numero) {
     const cl = (await db().query<{ n: string }>(`select nullif(first_name, '') as n from users where id = $1`, [userId])).rows[0]?.n || { es: "Un cliente", en: "A customer" };
-    for (const b of B) await (await import("./avisos")).avisarNegocio(b, "biz_pz", { cliente: cl, pieza, ...(await plazoPz()) }, { href: `/panel/${b}/hoy?det=sol:${numero}`, ref: ["request", numero] });
+    for (const b of B) await (await import("./avisos")).avisarNegocio(b, "biz_pz", { cliente: cl, ...(await plazoPz()) }, { href: `/panel/${b}/hoy?det=sol:${numero}`, ref: ["request", numero] });
   }
   return r;
 }

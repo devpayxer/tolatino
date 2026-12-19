@@ -39,10 +39,13 @@ const UUID = () => require('crypto').randomUUID();
   const CFG = { cfgSql: (k) => `cfg_int('${k}')`, valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v),
     valores: async (...ks) => { const o = {}; for (const k of ks) o[k] = Number((await v1(`select cfg_int($1) as v`, [k])).v); return o; } };
   const comun = cargar('apps/web/lib/solicitudes-comun.ts');
+  // Las fotos privadas (el permiso de /api/medios/privada) y la regla del destino vivo, la real.
+  const FP = cargar('apps/web/lib/fotos-privadas.ts', { './db': {}, './medios': {}, './fotos-variantes': {} });
   const S = cargar('apps/web/lib/solicitudes.ts', {
     './config': CFG, './db': B, './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'), './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),
     './vista-equipo': { soloLectura: () => SOLO }, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './db': B, './catalogo-sub-comun': cargar('apps/web/lib/catalogo-sub-comun.ts') }),
     './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './solicitudes-comun': comun,
+    './fotos-privadas': FP,
     './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null },
     './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
@@ -173,6 +176,27 @@ const UUID = () => require('crypto').randomUUID();
     SOLO = false;
     ok(dEq && dEq.form.vin == null && dEq.form.placa == null && dEq.form.resp.length === 0, 'la vista del equipo: sin placa, VIN ni respuestas');
     ok((await S.solicitudPanel(T.D, Q1)) === null, 'un taller al que no le tocó no la abre');
+    const rC2 = await S.solicitudesRespondidas(T.Cq);
+    ok(rC2.filas.find((x) => x.numero === Q1)?.estado === 'cerrada', '«Respondidas»: la que respondió «no lo hacemos» sale cerrada, no vista');
+    // Las fotos de la solicitud por /api/medios/privada: quien la pidió siempre; cada negocio con su destino vivo; el equipo de Colas en su ciudad.
+    await q(`update media set private = true, url = '/api/medios/privada/' || id::text where id = $1::uuid`, [f1]);
+    const miembro = async (b) => { const u = await usuario('Miembro'); await q(`insert into business_members (business_id, user_id, kind, display_name, panel_access, status) values ($1, $2::uuid, 'staff', 'Prueba', '{ord}', 'active')`, [b, u.id]); return u.id; };
+    const mA = await miembro(T.A), mB = await miembro(T.Bz), mC = await miembro(T.Cq);
+    const permiso = async (u, eq) => { const p = await FP.permisoFotoPrivada({ query: q }, f1, { userId: u, equipo: eq ? async () => eq : undefined }); return p.ok ? p.por : 'no'; };
+    ok(await permiso(ana.id) === 'subio' && await permiso(mA) === 'negocio' && await permiso(mB) === 'negocio', 'foto: quien la pidió y los negocios con el destino vivo');
+    ok(await permiso(mC) === 'no', 'foto: el que respondió «no lo hacemos» no la ve');
+    const eqHzl = { id: beto.id, colas: ['sop'], ciudades: ['hzl'], vidrio: async () => false };
+    const pEq = await FP.permisoFotoPrivada({ query: q }, f1, { userId: beto.id, equipo: async () => eqHzl });
+    ok(pEq.ok && pEq.por === 'equipo' && pEq.caso.ciudad === 'hzl' && pEq.caso.kind === 'service_request' && pEq.caso.cola === 'cot' && pEq.staff === beto.id, 'foto: el equipo de Colas con la ciudad de la solicitud la ve (con su caso para la constancia)');
+    ok(await permiso(beto.id, { ...eqHzl, ciudades: ['alw'] }) === 'no' && await permiso(beto.id, { ...eqHzl, colas: [] }) === 'no', 'foto: el equipo de otra ciudad o sin Colas no la ve');
+    // Vencida: el precio de la cotización dejó de valer (valid_until pasó) y la solicitud sigue «answered»: lo de la persona ya no sale.
+    const vu = (await v1(`select valid_until::text as v from service_requests where number = $1`, [Q1])).v;
+    await q(`update service_requests set valid_until = now() - interval '1 minute' where number = $1`, [Q1]);
+    const dV = await S.solicitudPanel(T.A, Q1), rV = await S.solicitudesRespondidas(T.A);
+    ok(dV && !dV.vivo && dV.quien === '' && dV.form.veh == null && dV.fotos.length === 0 && dV.form.vin == null && dV.form.placa == null && dV.form.resp.length === 0 && dV.reply?.lo === 15000, 'vencida: el taller ve su respuesta y nada de la persona (ni placa ni VIN)');
+    ok(rV.filas.find((x) => x.numero === Q1)?.estado === 'vencida' && rV.filas.find((x) => x.numero === Q1)?.quien === '', '«Respondidas»: vencida y sin el nombre');
+    ok(await permiso(mA) === 'no' && await permiso(ana.id) === 'subio', 'vencida: la foto ya no sale al taller; a quien la pidió, sí');
+    await q(`update service_requests set valid_until = $2::timestamptz where number = $1`, [Q1, vu]);
     const vis = await S.solicitudVista(ana.id, Q1);
     ok(vis && vis.destinos.length === 3 && vis.destinos.some((x) => x.millas != null), 'la persona compara con millas');
 
@@ -185,7 +209,8 @@ const UUID = () => require('crypto').randomUUID();
     ok(dB && !dB.vivo && dB.quien === '' && dB.form.veh == null && dB.fotos.length === 0 && dB.form.vin == null && dB.form.placa == null && dB.form.resp.length === 0, 'el cerrado ya no ve nada de la persona');
     ok(dB && dB.numero === Q1 && dB.reply?.lo === 10000 && dB.vence != null, 'el cerrado ve el número, la fecha y su respuesta');
     const dU = await S.solicitudPanel(T.A, Q1);
-    ok(dU && dU.vivo && dU.form.veh != null && dU.form.vin == null, 'el elegido ve el vehículo; la placa y el VIN, por su cita');
+    ok(dU && dU.vivo && dU.form.veh != null && dU.form.vin === VIN && dU.form.placa === PLACA, 'el elegido ve el vehículo, la placa y el VIN (el perfil los pide)');
+    ok(await permiso(mA) === 'negocio' && await permiso(mB) === 'no', 'foto: el elegido sí; el cerrado, no');
 
     parte('5. «Respondidas» del panel y la lista del Super Admin');
     // 23 respondidas de prueba para el taller X (más las que tenga la base local): se recorren todas por cursor.

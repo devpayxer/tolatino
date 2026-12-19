@@ -10,6 +10,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 import type { SolicitudVista } from "@/lib/solicitudes";
+import { MOTIVOS_CIERRE } from "@/lib/admin-cotizaciones-comun";
 import { solicitudAccion } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
@@ -65,6 +66,9 @@ export function Solicitud({ s, es }: { s: SolicitudVista; es: boolean }) {
     H.exp = ["warning", "bg-danger/10", "var(--tl-danger)", E2("NADIE DISPONIBLE", "NOBODY AVAILABLE"), E2(`Nadie aceptó en ${minTxt(s.plazo, true)}`, `Nobody accepted in ${minTxt(s.plazo, false)}`), E2("No se cobró nada. Mándalo otra vez o llama directo a uno.", "Nothing was charged. Send it again or call one directly.")];
     H.cx = ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADA", "CANCELLED"), E2("Ya no la necesitas", "No longer needed"), E2("No se cobró nada.", "Nothing was charged.")];
   }
+  // La cerró el equipo de To'Latino (no la persona): lo dice, con el motivo de la lista cerrada.
+  const mc = s.cierre?.motivo && Object.hasOwn(MOTIVOS_CIERRE, s.cierre.motivo) ? MOTIVOS_CIERRE[s.cierre.motivo]! : null;
+  if (s.cierre) H.cx = ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CERRADA", "CLOSED"), E2("La cerró el equipo de To'Latino", "Closed by the To'Latino team"), mc ? E2(`Motivo: ${mc.es}. No se cobró nada.`, `Reason: ${mc.en}. Nothing was charged.`) : E2("No se cobró nada.", "Nothing was charged.")];
   const h = (em ? H[stE] : pq ? H[stQ] : H[st]) ?? H.sent!;
   const steps = em ? [{ label: E2(`Enviada a ${n}`, `Sent to ${n}`), time: s.enviada, state: "done" }, { label: `${E2("Aceptó ", "Accepted by ")}${acc ? acc.negocio.nombre : "…"}`, time: acc?.at ?? "", state: stE === "used" ? "done" : stE === "sent" ? "current" : "next" },
     { label: E2("En camino", "On the way"), time: "", state: stE === "used" ? "current" : "next" }] : pq ? [{ label: E2(`Enviada a ${n}`, `Sent to ${n}`), time: s.enviada, state: "done" }, { label: `${E2("Respuestas", "Replies")} · ${s.destinos.filter((x) => !["sent", "expired"].includes(x.st)).length}/${n}`, time: got.at(-1)?.at ?? "", state: ["all", "used"].includes(stQ) ? "done" : "current" },

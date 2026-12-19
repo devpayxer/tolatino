@@ -35,6 +35,7 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
     './config': CFG, './db': B, './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'), './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),
     './vista-equipo': { soloLectura: () => false }, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './db': B, './catalogo-sub-comun': cargar('apps/web/lib/catalogo-sub-comun.ts') }),
     './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './solicitudes-comun': cargar('apps/web/lib/solicitudes-comun.ts'),
+    './fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': {}, './medios': {}, './fotos-variantes': {} }),
     './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null },
     './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
@@ -133,7 +134,7 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
     await p.getByText(rq.numero).first().click();
     await p.getByText('LO QUE RESPONDIÓ CADA NEGOCIO').waitFor({ timeout: 20000 });
     txt = await p.locator('body').innerText();
-    ok(/\$150\.00 – \$200\.00/.test(txt) || /\$150\.00/.test(txt), 'sale lo que respondió el negocio (el rango)');
+    ok(/\$150(\.00)? – \$200(\.00)?/.test(txt), 'sale lo que respondió el negocio (el rango, con la regla única del dinero)');
     ok(!txt.toUpperCase().includes(PLACA) && !(txt.replace(/\D/g, '')).includes(ana.digitos), 'la cotización tampoco trae teléfono ni placa');
 
     parte('Cierra la cotización con motivo');
@@ -150,6 +151,8 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
     await p.getByText(/Solicitud cerrada|Request closed/).first().waitFor({ timeout: 40000 }).catch(async () => { console.log('  (pantalla: ' + (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(-400) + ')'); });
     const s1 = await v1(`select r.status, (select count(*)::int from request_targets t where t.request_id = r.id and t.status = 'closed') as cerrados, (select count(*)::int from request_targets t where t.request_id = r.id and t.status not in ('closed')) as otros from service_requests r where r.number = $1`, [rq.numero]);
     ok(s1.status === 'cancelled' && s1.cerrados === 1 && s1.otros === 0, `la solicitud queda cerrada y sus destinos también (${JSON.stringify(s1)})`);
+    const vq = await S.solicitudVista(ana.id, rq.numero);
+    ok(vq && vq.cierre?.por === 'equipo' && vq.cierre?.motivo === 'repetida', `la solicitud dice que la cerró el equipo y con qué motivo (${JSON.stringify(vq?.cierre)})`);
     const au = (await q(`select actor_id, target_kind, reason, after::text as a from audit_entries where action = 'solicitud.cerrar' and target_id = (select id::text from service_requests where number = $1) order by id`, [rq.numero])).rows;
     ok(au.length === 1 && au[0].target_kind === 'service_request' && /Está repetida · Prueba de cierre del equipo/.test(au[0].reason) && Number((await v1(`select count(*)::int as n from audit_entries where action = 'solicitud.cerrar'`)).n) === antes + 1, 'queda UNA fila de auditoría con el motivo y la nota');
     const dn = await dueno(TALLER);
@@ -162,6 +165,50 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
     await p.getByText(rq.numero).first().waitFor({ timeout: 20000 });
     ok(/CERRADA/.test(await p.locator('body').innerText()), 'la lista la muestra cerrada');
     await p.screenshot({ path: path.join(ENT.S, 'cap', 'admin-cotizaciones-cerrada-escritorio.png') });
+
+    parte('Lo suyo y lo vencido no se cierran');
+    const staffId = (await v1(`select id::text as id from users where phone = $1`, ['+1' + STAFF])).id;
+    const abrirCierre = async () => {
+      await p.getByText(rz.numero).first().click();
+      await p.getByText('LO QUE RESPONDIÓ CADA NEGOCIO').waitFor({ timeout: 20000 });
+      await p.getByRole('button', { name: 'Cerrar la solicitud' }).first().click();
+      await p.getByText('MOTIVO PARA LA PERSONA Y LOS NEGOCIOS').waitFor({ timeout: 20000 });
+      await p.getByText('Está repetida').first().click();
+      await p.locator('textarea').first().fill('Prueba de lo suyo y lo vencido');
+    };
+    const confirmar = async (re) => {
+      await p.getByRole('button', { name: 'Cerrar la solicitud' }).last().click();
+      return p.getByText(re).first().waitFor({ timeout: 40000 }).then(() => true, () => false);
+    };
+    // El negocio de la pieza pasa a ser de la persona del equipo (miembro con panel): el servidor no la deja cerrar.
+    await abrirCierre();
+    const mb = (await v1(`insert into business_members (business_id, user_id, kind, display_name, panel_access, status) values ($1, $2::uuid, 'staff', 'Prueba equipo', '{ord}', 'active') returning id::text as id`, [PIEZAS, staffId])).id;
+    let ok1 = false;
+    try {
+      ok1 = await confirmar(/va a un negocio tuyo/);
+      ok(ok1 && (await v1(`select status from service_requests where number = $1`, [rz.numero])).status === 'sent', 'una solicitud que va a un negocio suyo: «lo decide otra persona del equipo» y no se cierra');
+      await p.goto(B0 + '/admin/colas/cotizaciones', { timeout: 180000 });
+      await p.getByText(rz.numero).first().waitFor({ timeout: 60000 });
+      ok(/TUYA/.test(await p.locator('body').innerText()), 'la cola la marca como tuya');
+    } finally { await q(`delete from business_members where id = $1::uuid`, [mb]); }
+    // Vencida (su plazo pasó y nadie la venció todavía): no se cierra.
+    const rb0 = (await v1(`select respond_by::text as r from service_requests where number = $1`, [rz.numero])).r;
+    await p.reload({ timeout: 180000 }); await p.getByText(rz.numero).first().waitFor({ timeout: 60000 });
+    await abrirCierre();
+    await q(`update service_requests set respond_by = now() - interval '1 minute' where number = $1`, [rz.numero]);
+    try {
+      ok(await confirmar(/ya venció/) && (await v1(`select status from service_requests where number = $1`, [rz.numero])).status === 'sent', 'una solicitud vencida: «ya venció» y no se cierra');
+    } finally { await q(`update service_requests set respond_by = $2::timestamptz where number = $1`, [rz.numero, rb0]); }
+
+    parte('La persona ve que la cerró el equipo');
+    const ctx3 = await b.newContext({ viewport: { width: 390, height: 844 } }), p3 = await ctx3.newPage();
+    await entrar(p3, ana.tel.replace(/^\+1/, ''));
+    await p3.goto(B0 + '/pre/' + rq.numero, { timeout: 180000 });
+    await p3.getByText(/La cerró el equipo de To'Latino/).first().waitFor({ timeout: 60000 }).catch(() => {});
+    const t3 = await p3.locator('body').innerText();
+    ok(/La cerró el equipo de To'Latino/.test(t3) && /Motivo: Está repetida/.test(t3) && !/Ya no la necesitas/.test(t3), '/pre/Q-…: «La cerró el equipo de To\'Latino» con el motivo, no «Ya no la necesitas»');
+    await p3.screenshot({ path: path.join(ENT.S, 'cap', 'pre-cerrada-por-el-equipo-movil.png') });
+    await ctx3.close();
 
     parte('Interruptor de piezas');
     await q(`insert into platform_config (key, value) values ('sol_pz', to_jsonb(0)) on conflict (key) do update set value = excluded.value`);

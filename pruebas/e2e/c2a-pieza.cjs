@@ -44,6 +44,7 @@ const UUID = () => require('crypto').randomUUID();
     './config': CFG, './db': B, './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'), './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),
     './vista-equipo': { soloLectura: () => false }, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './db': B, './catalogo-sub-comun': cargar('apps/web/lib/catalogo-sub-comun.ts') }),
     './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './solicitudes-comun': cargar('apps/web/lib/solicitudes-comun.ts'),
+    './fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': {}, './medios': {}, './fotos-variantes': {} }),
     './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null },
     './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
@@ -129,7 +130,9 @@ const UUID = () => require('crypto').randomUUID();
     ok(fila && fila.vin === VIN && !JSON.stringify(fila.form).includes(VIN) && !('vin' in fila.form), 'el VIN en su columna (limpio) y nunca en form');
     ok(fila && fila.form.pieza === 'Alternador' && fila.form.parte === 'AL-1234' && fila.form.lado === 'izq' && fila.form.veh?.t === '2016 honda Civic', 'la pieza, la parte, el lado y el vehículo');
     ok(fila && Number(fila.plazo) === 24, `plazo de respuesta sol_pz_h (24 h): ${fila?.plazo}`);
-    ok(avisos.filter((x) => x.k === 'biz_pz' && x.o?.ref?.[1] === Z1 && x.d?.pieza === 'Alternador' && x.d?.horas).length === 3, 'aviso de pieza a los tres negocios');
+    ok(avisos.filter((x) => x.k === 'biz_pz' && x.o?.ref?.[1] === Z1 && x.d?.horas && !JSON.stringify(x.d).includes('Alternador')).length === 3, 'aviso de pieza a los tres negocios, sin el texto que escribió la persona');
+    const tpz = await v1(`select body::text as b from notif_templates where key = 'biz_pz'`);
+    ok(tpz && !tpz.b.includes('{pieza}') && /una pieza/.test(tpz.b) && /a part/.test(tpz.b), 'la plantilla del aviso dice «una pieza» (ES/EN), sin el texto libre');
     const otraVez = await S.pedirPz(ana.id, { ...base, negocios: [P1, P2, P3], clave: K1 });
     ok(otraVez.ok && otraVez.numero === Z1, 'doble toque con la misma clave: la misma');
     const mismoSvc = await S.pedirPz(ana.id, { ...base, negocios: [P1], clave: UUID() });
@@ -195,6 +198,8 @@ const UUID = () => require('crypto').randomUUID();
     ok(dV && dV.vivo && dV.quien === 'Ana P.' && dV.form.pieza === 'Alternador' && dV.form.veh?.t === '2016 honda Civic' && dV.fotos.length === 1, 'el negocio vivo ve la pieza, el vehículo y la foto');
     const dNo = await S.solicitudPanel(P3, Z1);
     ok(dNo && !dNo.vivo && dNo.quien === '' && dNo.pieza == null && dNo.form.pieza == null && dNo.form.veh == null && dNo.fotos.length === 0 && dNo.form.vin == null && dNo.reply?.nota === 'No trabajamos esa marca.', '«no la tengo»: su respuesta, nada de la persona');
+    ok(dV && dV.form.vin === VIN, 'el negocio vivo («la tengo») ve el VIN que escribió la persona');
+    ok((await S.solicitudesRespondidas(P3)).filas.find((x) => x.numero === Z1)?.estado === 'cerrada', '«Respondidas»: la que respondió «no la tengo» sale cerrada, no vista');
     const otraR = await resp(P1, { que: 'no' });
     ok(!otraR.ok, 'responder dos veces se niega');
 
@@ -228,6 +233,10 @@ const UUID = () => require('crypto').randomUUID();
     const st2 = (await q(`select t.business_id as b, t.status from request_targets t join service_requests r on r.id = t.request_id where r.number = $1 order by t.sort, t.id`, [Z1])).rows;
     ok(st2.find((x) => x.b === P1)?.status === 'used' && st2.find((x) => x.b === P2)?.status === 'closed' && st2.find((x) => x.b === P3)?.status === 'no', 'el elegido «used», el otro «closed», el «no» sigue');
     ok(avisos.some((x) => x.k === 'pz_cerrado' && x.b === P2 && x.d?.num === Z1) && !avisos.some((x) => x.k === 'pz_cerrado' && x.b === P3) && avisos.some((x) => x.k === 'biz_apartado' && x.b === P1), 'aviso al cerrado y al elegido');
+    const avA = avisos.find((x) => x.k === 'biz_apartado' && x.b === P1);
+    ok(avA && avA.d?.que?.es.includes(`una pieza de la solicitud ${Z1}`) && avA.d?.que?.en.includes(`a part from request ${Z1}`) && !JSON.stringify(avA.d).includes('Alternador'), 'el aviso de apartar dice el número de la solicitud, sin el texto que escribió la persona');
+    const dEl = await S.solicitudPanel(P1, Z1);
+    ok(dEl && dEl.vivo && dEl.form.pieza === 'Alternador' && dEl.form.vin === VIN, 'el elegido ve la pieza y el VIN');
     const mismaK = await AP.apartarPieza(ana.id, { numero: Z1, negocio: P1, dia: dia1.f, hora: dia1.horas[0], clave: K2 }, 'pruebas');
     ok(mismaK.ok && mismaK.numero === A1, 'doble toque con la misma clave: el mismo apartado');
     ok((await ap(ana.id, P1)).ok === false, 'apartar dos veces se niega');
@@ -253,7 +262,10 @@ const UUID = () => require('crypto').randomUUID();
     const vb = await S.solicitudVista(beto.id, Z2);
     ok(vb?.destinos.find((x) => x.negocio.id === P1)?.pz?.apartar === false, 'vencido el precio, la persona ya no lo puede apartar');
     ok((await AP.apartarPieza(beto.id, { numero: Z2, negocio: P1, dia: dia1.f, hora: dia1.horas[0], clave: UUID() }, 'pruebas')).ok === false, 'apartar una vencida se niega');
-    ok((await S.solicitudesRespondidas(P1)).filas.find((x) => x.numero === Z2)?.estado === 'vencida', '«Respondidas»: vencida');
+    const rV2 = (await S.solicitudesRespondidas(P1)).filas.find((x) => x.numero === Z2);
+    ok(rV2?.estado === 'vencida' && rV2?.quien === '', '«Respondidas»: vencida y sin el nombre');
+    const dV2 = await S.solicitudPanel(P1, Z2);
+    ok(dV2 && !dV2.vivo && dV2.quien === '' && dV2.form.pieza == null && dV2.form.veh == null && dV2.fotos.length === 0 && dV2.form.vin == null && dV2.reply?.precio === 20000, 'vencido su precio: el negocio ve su respuesta y nada de la persona');
     // Cancelar cierra los destinos que respondieron.
     const cx = await S.solicitudCliente(beto.id, Z2, 'cancelar');
     const stc = (await q(`select t.status from request_targets t join service_requests r on r.id = t.request_id where r.number = $1 order by t.sort, t.id`, [Z2])).rows.map((x) => x.status);
