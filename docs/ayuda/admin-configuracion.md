@@ -144,9 +144,6 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
   horas para responder** (`sol_pq_h`, 48 h; 12–120), **Emergencia 24/7 · minutos para que alguien acepte** (`sol_em_min`, 15 min; 5–60) y
   **Apartado en Auto y Hogar · horas que se guarda** (`apartado_h`, 48 h; 12–168; las Tiendas eligen las suyas en su herramienta). Cada
   solicitud y cada apartado guardan el plazo con que se enviaron: un cambio solo toca los nuevos. Las pantallas y los avisos dicen el valor.
-  Para las urgencias en carretera de Auto (grúa, auxilio, cerrajero): **Urgencias · cuántas puede pedir una persona por día** (`sol_em_dia`, 3;
-  1–10; cuenta también los reenvíos cuando nadie aceptó) y **Urgencias · cuántos negocios reciben cada una** (`sol_em_max_neg`, 8; 1–20; los más
-  cercanos que atienden en ese punto y a esa hora; el primero que acepta la toma).
 - **Dinero › Plan Free · pedidos o citas en línea al mes** (`free_ops_cap`, 10; 0–1000): el techo de un negocio Free (pedidos, citas,
   reservas y solicitudes en línea, por mes de su ciudad). Al llegar, su página muestra Llamar. El panel (Plan, Menú, Servicios) y el Super
   Admin (Planes, Catálogo) dicen el valor.
@@ -291,9 +288,6 @@ notices show the value from here.
   to reply** (`sol_pq_h`, 48 hours; 12–120), **24/7 emergency · minutes for someone to accept** (`sol_em_min`, 15 minutes; 5–60) and **Hold in
   Auto and Home · hours it is held** (`apartado_h`, 48 hours; 12–168; Stores choose their own in their tool). Each request and each hold keep
   the deadline they were sent with: a change only affects new ones. The screens and notices state the value.
-  For Auto roadside emergencies (towing, roadside help, locksmith): **Emergencies · how many one person can request a day** (`sol_em_dia`, 3;
-  1–10; resends after nobody accepted also count) and **Emergencies · how many businesses get each one** (`sol_em_max_neg`, 8; 1–20; the
-  closest ones that serve that spot at that time; the first to accept takes it).
 - **Money › Free plan · online orders or appointments per month** (`free_ops_cap`, 10; 0–1000): the ceiling for a Free business (online
   orders, appointments, reservations and requests, per month of its city). When it is reached, its page shows Call. The dashboard (Plan, Menu,
   Services) and the Super Admin (Plans, Catalog) state the value.

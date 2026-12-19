@@ -6,7 +6,6 @@ import { ESP_GUARDA, MARCAS } from "./catalogo-sub-comun";
 import { limpiarVin, vinValido } from "./autos-comun";
 import type { Ask, Cta, Pide } from "./catalogo-sub";
 import type { Attrs, Bi } from "./oficios";
-import { EMER_AUTO } from "./solicitudes";
 
 /* La ficha de un taller (Auto) o un servicio del hogar (Hogar) para el cliente (Fase 4 · 4b). Diseño: neg-auto-book.js
    (TLAutoBook: svcs, sheetVals, compat, depOf, Mi vehículo) y neg-hogar-book.js (TLHogarBook: Mi casa, zona, inquilino).
@@ -17,11 +16,7 @@ export type OficioPub = { id: string; sec: string | null; name: Bi; desc: Bi; k:
   sub: string | null; tpl: string | null; cta?: Cta;
   /* Lo que pide el perfil de SU subcategoría, ya resuelto con los mismos valores de fábrica que aplica el servidor al reservar (lib/visitas.ts y
      lib/solicitudes.ts): vehículo «req», placa y VIN «no», fotos «opt», síntomas sí, seguro no. undefined = sin perfil (la hoja sigue como hoy). */
-  ask?: AskPub;
-  /* Auto C1 · Grúa: true si el despacho de urgencias de Auto (lib/solicitudes.ts candEm) puede elegir este servicio: negocio activo, Pro, 24/7
-     encendido, con ubicación y la grúa viva; atiende los tipos de sus claves «u:» o, sin ninguna, los de las subcategorías del negocio. Lo decide el
-     servidor con la misma condición del motor; la pantalla solo lo muestra («Pedir ahora»). */
-  desp?: boolean };
+  ask?: AskPub };
 export type AskPub = { veh: Pide; vin: Pide; fotos: Pide; ubic: Pide | null; sintomas: boolean; seguro: boolean };
 const askPub = (a: Ask | null): AskPub => ({ veh: a?.veh ?? "req", vin: a?.vin ?? "no", fotos: a?.fotos ?? "opt", ubic: a?.ubic ?? null, sintomas: a?.sintomas !== false, seguro: a?.seguro === true });
 export type Vehiculo = { id: string; year: number; make: string; model: string; mileage: number | null; size: string; tire: string | null; def: boolean;
@@ -45,10 +40,9 @@ export type OficiosPublico = {
 
 export async function oficiosPublico(negocio: string, userId: string | null): Promise<OficiosPublico | null> {
   const b = (await db().query<{ id: string; name: string; cat: string; address: string | null; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; attrs: Record<string, unknown>;
-    fv: string[]; plan: string; hoy: string; mes: string; zone: number | null; ubic: boolean; subs: string[] | null }>(
+    fv: string[]; plan: string; hoy: string; mes: string; zone: number | null }>(
     `select b.id, b.name, b.category_id as cat, b.address, b.phone, b.logo_url as foto, b.modules_on as mods, b.modules_off as off, b.category_attrs as attrs, b.filter_values as fv,
-            coalesce(st.plan, 'free') as plan, (now() at time zone ci.timezone)::date::text as hoy, to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes, b.service_radius_mi as zone,
-            b.geo is not null as ubic, b.subcategory_ids as subs
+            coalesce(st.plan, 'free') as plan, (now() at time zone ci.timezone)::date::text as hoy, to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes, b.service_radius_mi as zone
        from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache st on st.business_id = b.id
       where b.id = $1 and b.status = 'active' and b.category_id in ('NEG-AUTO', 'NEG-HOGAR')`, [negocio])).rows[0];
   if (!b) return null;
@@ -71,13 +65,6 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
          left join subcategory_profiles p on p.subcategory_id = s.id where b.id = $1 order by u.n`, [negocio]),
   ]);
   if (!I.rows.length) return null;
-  // La grúa que el despacho puede elegir (la misma condición que candEm, con precio de salida, salvo la zona y la ciudad, que dependen de dónde está el carro).
-  const h24 = !!T.rows[0]?.h24, subs = b.subs ?? [], tiposSub = Object.values(EMER_AUTO).some((t) => t[2].some((x) => subs.includes(x)));
-  const despacha = (s: { k: string; a: Attrs | null; cents: number }) => {
-    if (rubro !== "auto" || s.k !== "grua" || !(s.cents > 0) || b.plan !== "pro" || !h24 || !b.ubic) return false;
-    const sym = Array.isArray((s.a as { sym?: unknown } | null)?.sym) ? ((s.a as { sym: unknown[] }).sym).map(String) : [];
-    return sym.some((z) => z.startsWith("u:")) ? sym.some((z) => !!EMER_AUTO[z]) : tiposSub;
-  };
   const offC: OficiosPublico["off"] = !mods.includes("citas") ? "apagado" : off.citas ? "pausa" : b.plan !== "pro" && !!U.rows[0] && U.rows[0].usados >= U.rows[0].cap ? "tope" : null;
   const at = b.attrs ?? {}, fv = b.fv ?? [];
   const conPerfil = E.rows.some((x) => x.perfil), espRaw = (at.esp && typeof at.esp === "object" && !Array.isArray(at.esp) ? at.esp : {}) as Record<string, unknown>;
@@ -86,7 +73,7 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
   // Con quién trabaja (Hogar): si el negocio marca solo dueños o landlords, el inquilino no puede pedir.
   const tenure = rubro === "hogar" && (fv.includes("dueno") || fv.includes("land") || fv.includes("inq")) ? ["inq", "dueno", "land"].filter((x) => fv.includes(x)) : null;
   return {
-    rubro, negocio: { id: b.id, nombre: b.name, direccion: b.address, telefono: b.phone, foto: b.foto }, secciones: S.rows, servicios: I.rows.map(({ cta, perfil, ask, ...s }) => ({ ...s, opts: Array.isArray(s.opts) ? s.opts : [], ...(cta ? { cta } : {}), ...(perfil ? { ask: askPub(ask) } : {}), ...(s.k === "grua" ? { desp: despacha(s) } : {}) })),
+    rubro, negocio: { id: b.id, nombre: b.name, direccion: b.address, telefono: b.phone, foto: b.foto }, secciones: S.rows, servicios: I.rows.map(({ cta, perfil, ask, ...s }) => ({ ...s, opts: Array.isArray(s.opts) ? s.opts : [], ...(cta ? { cta } : {}), ...(perfil ? { ask: askPub(ask) } : {}) })),
     pol: P.rows[0] ?? { auto: false, resp: 30, dep: 0, cxh: 2, exp: 2, kinds: [], bigOver: null, big: null, min: null }, can: offC === null, off: offC, cotOff: enPausa(off, "cot"),
     tool: { ...(T.rows[0] ?? { rate: 9500, warrM: null, warrMi: null, cut: null, h24: false, eta: 60 }), zone: b.zone },
     compat: { veh: Array.isArray(at.veh) ? (at.veh as string[]) : null, mk: Array.isArray(at.mk) ? (at.mk as string[]) : null, tenure },

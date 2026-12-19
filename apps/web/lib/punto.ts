@@ -27,14 +27,6 @@ export const PUNTO_PUBLICO = (x: string) =>
   `case when ${x}.geo is null then null when ${x}.works_from_home then round(st_y(${x}.geo::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} else st_y(${x}.geo::geometry) end as lat,
    case when ${x}.geo is null then null when ${x}.works_from_home then round(st_x(${x}.geo::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} else st_x(${x}.geo::geometry) end as lng`;
 
-/* La zona aproximada (~500 m, el mismo redondeo de PUNTO_PUBLICO) de una columna geography, para dar «por dónde» sin el punto exacto:
-   ZONA_PUNTO("sr.address_geom") da dos columnas, zona_lat y zona_lng. La usa lib/lugar-auto.ts con el negocio que todavía no acepta. */
-export const ZONA_PUNTO = (col: string) => {
-  if (!/^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/.test(col)) throw new Error("columna no válida");
-  return `case when ${col} is null then null else round(st_y(${col}::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} end as zona_lat,
-   case when ${col} is null then null else round(st_x(${col}::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} end as zona_lng`;
-};
-
 /* 6b · El punto de un evento en lo público. «Otro lugar» (un salón, un parque) es un lugar público: su punto geocodificado. En el local
    del organizador sale el punto público del negocio (PUNTO_PUBLICO): si trabaja desde casa, la zona redondeada; nunca su casa. */
 export const PUNTO_EVENTO = (e: string, b: string) =>
