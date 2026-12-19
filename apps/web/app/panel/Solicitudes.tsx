@@ -31,10 +31,6 @@ export function solicitudDetalle(c: Ctx): Sec {
     { type: "kv", items: [
       { k: E2("CLIENTE", "CLIENT"), v: x.quien },
       ...(f.veh ? [{ k: E2("VEHÍCULO", "VEHICLE"), v: `${f.veh.t}${f.veh.mi ? ` · ${f.veh.mi.toLocaleString("en-US")} mi` : ""}` }] : []),
-      // B3 · placa y VIN del vehículo ligado, «va por seguro» y las respuestas a las preguntas del servicio.
-      ...(f.placa ? [{ k: E2("PLACA", "PLATE"), v: f.placa }] : []), ...(f.vin ? [{ k: "VIN", v: f.vin }] : []),
-      ...(f.seguro != null ? [{ k: E2("VA POR SEGURO", "INSURANCE CLAIM"), v: f.seguro ? E2("Sí", "Yes") : E2("No", "No") }] : []),
-      ...(f.resp ?? []).map((r) => ({ k: nm(r.q), v: r.a })),
       ...(f.casa ? [{ k: E2("CASA", "HOME"), v: f.casa.dir }] : []),
       ...(f.area ? [{ k: E2("DÓNDE", "WHERE"), v: (AREAS(es)[f.area] ?? f.area) }] : []),
       ...(f.luces.length ? [{ k: E2("LUCES", "LIGHTS"), v: f.luces.map((k) => (LIGHTS(es)[k] ?? k)).join(" · ") }] : []),

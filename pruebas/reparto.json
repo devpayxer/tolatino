@@ -33,8 +33,7 @@
    "webhook9t",
    "cat019",
    "qa3-eventos",
-   "rec",
-   "vi-auto-ask"
+   "rec"
   ],
   [
    "silla3d",
@@ -104,7 +103,6 @@
    "segent9b",
    "sqldin9b-viajes-planes",
    "adm9w9b",
-   "adm-auto-cat",
    "ciudad2",
    "lla-s11",
    "pan-hoy",
@@ -217,7 +215,6 @@
    "sub9t2",
    "adm9w12i4",
    "altfin-insc",
-   "fic-auto-esp",
    "publica",
    "qa4-mandao",
    "tarAK"
@@ -257,8 +254,7 @@
    "fic006",
    "qa2-pedido-dia",
    "qa2-sin-red-pedido",
-   "rec2",
-   "vi-auto-pantalla"
+   "rec2"
   ],
   [
    "a11y9c",
@@ -291,7 +287,6 @@
    "ciudad3",
    "fic005",
    "fic007",
-   "of-auto-esp",
    "seg10"
   ],
   [
@@ -331,7 +326,6 @@
    "stripe9conn",
    "usr9n9",
    "altfin-viajes",
-   "cat-auto-fam",
    "lic",
    "qa2-chat-y-horas",
    "qa2-fiesta-decimal",
@@ -370,7 +364,6 @@
    "plat9t",
    "sis9j",
    "sqldin9b-evento-privado",
-   "adm-auto-esp",
    "altfin-visitas",
    "etapa1",
    "fic008",
@@ -411,7 +404,6 @@
    "adm9w12n2",
    "adm9w12q1",
    "dlvsrv",
-   "of-auto-sug",
    "panel",
    "pat002",
    "perm-panel-miembro"
@@ -801,8 +793,6 @@
   "adm9w12r2": 60,
   "adm9w9b": 14,
   "ana9g": 21,
-  "adm-auto-cat": 60,
-  "adm-auto-esp": 60,
   "altfin-evp": 1,
   "altfin-fiestas": 1,
   "altfin-insc": 1,
@@ -813,7 +803,6 @@
   "anfAO": 23,
   "anfNot": 13,
   "barr": 3,
-  "cat-auto-fam": 60,
   "cat018": 60,
   "cat019": 60,
   "cat020": 60,
@@ -824,7 +813,6 @@
   "dlvsrv": 4,
   "etapa1": 45,
   "evt022": 90,
-  "fic-auto-esp": 60,
   "fic005": 6,
   "fic006": 8,
   "fic007": 8,
@@ -835,8 +823,6 @@
   "lla-s11": 60,
   "mapa": 9,
   "nov1": 8,
-  "of-auto-esp": 60,
-  "of-auto-sug": 60,
   "pan-hoy": 48,
   "panel": 28,
   "pat002": 47,
@@ -870,8 +856,6 @@
   "sqlsq2-repartidor": 4,
   "sub-formatos": 16,
   "tarAK": 63,
-  "vi-auto-ask": 60,
-  "vi-auto-pantalla": 60,
   "vid001": 14
  }
 }

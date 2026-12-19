@@ -3,8 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { oficiosPublico } from "@/lib/oficios-publico";
-import { puedePre } from "@/lib/oficios-texto";
-import { askServicio } from "@/lib/catalogo-sub";
+import { PRE_K } from "@/lib/solicitudes";
 import { PreEstimado } from "./PreEstimado";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +16,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const op = await oficiosPublico(id, u?.id ?? null);
   if (!op) notFound();
   const s = op.servicios.find((x) => x.id === sp.s);
-  if (!op.can || op.cotOff || !s || !puedePre(op.rubro, s.k)) redirect(`/n/${id}?tab=svc`);
-  // B3 · Lo que pide el perfil de la subcategoría de este servicio y las preguntas de su plantilla (null = sin perfil: como hoy).
-  return <PreEstimado op={op} svcId={s.id} es={lang === "es"} yo={!!u} pide={await askServicio(id, s.id)} />;
+  if (!op.can || op.cotOff || !s || !PRE_K[op.rubro]!.includes(s.k)) redirect(`/n/${id}?tab=svc`);
+  return <PreEstimado op={op} svcId={s.id} es={lang === "es"} yo={!!u} />;
 }

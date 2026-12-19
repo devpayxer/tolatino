@@ -1,5 +1,4 @@
 "use server";
-import { TOPE_SUBS } from "@/lib/especialidades-comun";
 import { claveAmenidad } from "@/lib/amenidades";
 import { db, tx } from "@/lib/db";
 import { puntoFinal, sugerir } from "@/lib/direcciones";
@@ -125,7 +124,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   if (!dIn || typeof dIn !== "object" || JSON.stringify(dIn).length > MAX) return no("No se pudo publicar.", "Couldn’t publish.");
   const corto = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
   const d = { ...dIn, name: corto(dIn.name, 48), addr: corto(dIn.addr, 120), ref: corto(dIn.ref, 50), joinName: corto(dIn.joinName, 60),
-    subs: (Array.isArray(dIn.subs) ? dIn.subs : []).slice(0, TOPE_SUBS).map((s) => corto(s, 80)),
+    subs: (Array.isArray(dIn.subs) ? dIn.subs : []).slice(0, 3).map((s) => corto(s, 80)),
     cust: (Array.isArray(dIn.cust) ? dIn.cust : []).slice(0, 60).map((c) => ({ n: corto(c?.n, 60), p: Math.max(0, Math.min(1e6, Number(c?.p) || 0)), u: "fijo", dur: 0 })).filter((c) => c.n.length >= 2),
     join: typeof dIn.join === "string" && /^[a-z0-9-]{2,80}$/.test(dIn.join) ? dIn.join : null } as Borrador;
   // 9n · La categoría tiene que estar activa en la ciudad de quien publica (Super Admin › Catálogo › activa por ciudad) y, si no tocó su

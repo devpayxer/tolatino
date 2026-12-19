@@ -16,11 +16,10 @@ import { filasDup } from "./DupFila";
 import { fmtHora } from "@/lib/panel-reglas";
 import { KINDS_LOCAL } from "@/lib/noche-comun";
 import { PuntoAdmin } from "./PuntoAdmin";
-import { cambiarEstado, precioCorregir, quienCorregir, tipoNoche, cierreTemporal, editarCampo, especialidadesCambiar, foto, licencia, moduloPausar, nota, novedadOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, sello, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
+import { cambiarEstado, precioCorregir, quienCorregir, tipoNoche, cierreTemporal, editarCampo, foto, licencia, moduloPausar, nota, novedadOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, sello, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { N360Dinero } from "./N360Dinero";
-import { EspecialidadesNegocio } from "./EspecialidadesNegocio";
 import { N360Oper } from "./N360Oper";
 import { N360Alcohol, type PuedeAlc } from "./N360Alcohol";
 import type { AlcNegocio } from "@/lib/admin-alcohol";
@@ -88,7 +87,7 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "negocio.sello.quitar": E2("quitó el sello a", "removed the badge from"),
   "negocio.sello.aprobar": E2("aprobó el sello de", "approved the badge for"),
   "negocio.sello.pedir_dato": E2("pidió un dato a", "asked for information from"),
-  "negocio.sello.rechazar": E2("no aprobó el sello de", "didn’t approve the badge for"), "negocio.editar": E2("editó", "edited"), "negocio.especialidades": E2("cambió las especialidades de", "changed the specialties of"),
+  "negocio.sello.rechazar": E2("no aprobó el sello de", "didn’t approve the badge for"), "negocio.editar": E2("editó", "edited"),
   "negocio.punto": E2("corrigió el punto en el mapa de", "corrected the map pin of"),
   "negocio.foto.quitar": E2("quitó una foto de", "removed a photo from"), "negocio.foto.restaurar": E2("restauró una foto de", "restored a photo of"),
   "negocio.staff.quitar": E2("quitó de la página a alguien de", "removed from the page someone at"),
@@ -139,9 +138,8 @@ export function N360({ n, tab, din, oper, operK = "all", evts = null, sop, cpa, 
   const klT = KL(E2), kl = (k: string, l: string) => klT[k] ?? l;
   const [toast, setToast] = useToast();
   const [conf, setConf] = useState<Confirmar | null>(null);
-  const [espSel, setEspSel] = useState<string[] | null>(null), [espQ, setEspQ] = useState("");
   const [pend] = useTransition();
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); setEspSel(null); refrescar(router); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const P = n.puede, ir = (t: string) => router.push(`/admin/negocios/${n.id}${t === "resumen" ? "" : `?tab=${t}`}`, { scroll: false });
   const malo = ["oculto", "susp", "cerrado"].includes(n.estado);
   const stL = n.estado === "susp" ? E2("SUSPENDIDO", "SUSPENDED") : n.estado === "oculto" ? E2("OCULTO", "HIDDEN") : n.estado === "cerrado" ? E2("CERRADO", "CLOSED") : n.plan === "pro" ? (n.verified ? E2("PRO · VERIFICADO", "PRO · VERIFIED") : E2("PRO · SIN SELLO", "PRO · NO BADGE")) : "FREE";
@@ -205,8 +203,7 @@ export function N360({ n, tab, din, oper, operK = "all", evts = null, sop, cpa, 
             : [{ label: E2("Restaurar", "Restore"), variant: "secondary", onClick: () => setConf({ titulo: E2("¿Por qué vuelve esta foto?", "Why is this photo coming back?"), plantillas: [E2("No rompe las reglas del barrio", "It doesn’t break the neighborhood rules"), E2("El reporte no trae evidencia", "The report has no evidence")], nota: "interna", hacer: (m) => foto(n.id, f.id, false, m) }) }]) : undefined,
         }))} />
         {vis.length === 1 ? <A.AdminNote tone="info" icon="image">{E2("Es la única foto visible: para quitarla, pide al dueño que suba otra.", "It’s the only visible photo: to remove it, ask the owner to upload another.")}</A.AdminNote> : null}
-        <A.AdminList label={E2("LO QUE VE EL CLIENTE", "WHAT THE CUSTOMER SEES")} rows={[campo("name", E2("Nombre", "Name"), n.name), campo("about", E2("Quiénes somos", "About us"), n.about?.es ?? "", true), { icon: "grid", title: E2("Categoría y especialidades", "Category and specialties"), sub: `${n.cat}${n.esp.actuales.length ? ` · ${n.esp.actuales.map((id) => { const o = n.esp.opciones.find((x) => x.id === id); return o ? (en ? o.en : o.es) : id; }).join(" · ")}` : ""}`,
-            actions: P.editar && n.status !== "merged" ? [{ label: E2("Cambiar especialidades", "Change specialties"), variant: "secondary", onClick: () => { setEspSel(n.esp.actuales); setEspQ(""); } }] : undefined }, campo("phone", E2("Teléfono", "Phone"), n.phone), campo("address", E2("Dirección", "Address"), n.address ?? ""),
+        <A.AdminList label={E2("LO QUE VE EL CLIENTE", "WHAT THE CUSTOMER SEES")} rows={[campo("name", E2("Nombre", "Name"), n.name), campo("about", E2("Quiénes somos", "About us"), n.about?.es ?? "", true), { icon: "grid", title: E2("Categoría y subcategorías", "Category and subcategories"), sub: `${n.cat}${n.subs ? ` · ${n.subs}` : ""}` }, campo("phone", E2("Teléfono", "Phone"), n.phone), campo("address", E2("Dirección", "Address"), n.address ?? ""),
           // C-018 · Nivel de precio: lo elige el negocio en su panel; aquí se ve y se corrige con motivo (el dueño ve «To’Latino ajustó tu nivel de precio»).
           { icon: "edit", title: E2("Nivel de precio", "Price level"), sub: `${n.precio ? "$".repeat(n.precio) : E2("Sin indicar", "Not set")}${n.fundado ? E2(` · abrió en ${n.fundado}`, ` · opened in ${n.fundado}`) : ""}`,
             tag: n.admin_edits?.price_level ? E2("EDITADO POR TO’LATINO", "EDITED BY TO’LATINO") : undefined, tone: "action",
@@ -531,14 +528,6 @@ export function N360({ n, tab, din, oper, operK = "all", evts = null, sop, cpa, 
       </>);
   }
 
-  if (espSel && !conf) return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      <EspecialidadesNegocio esp={n.esp} sel={espSel} setSel={setEspSel} q={espQ} setQ={setEspQ} onBack={() => setEspSel(null)}
-        onSeguir={() => setConf({ titulo: E2("¿Por qué se cambian las especialidades?", "Why are the specialties being changed?"), cta: E2("Guardar", "Save"),
-          sub: E2("Cambia los servicios sugeridos y el flujo del negocio; lo que ya vende no se toca. El dueño lo ve en su panel y el motivo queda en el historial.", "It changes the business’s suggested services and flow; what it already sells is untouched. The owner sees it in their dashboard and the reason stays in the history."),
-          nota: "interna", hacer: (m) => especialidadesCambiar(n.id, espSel, m) })} />
-      <Toast t={toast} desk={desk} />
-    </div>);
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
       <ConfirmarMotivo objeto={n.name} c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
