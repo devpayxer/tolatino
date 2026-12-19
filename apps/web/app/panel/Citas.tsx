@@ -160,8 +160,8 @@ export function citaDetalle(c: Ctx): Sec {
   // Auto y Hogar (4c): recibido · en camino / llegué · empezar · listo · entregado · no había nadie.
   if (x.rubro) {
     const b = (l: string, p: Paso, v = "primary", icon: string | null = "check") => ({ l, v, icon, off: c.pending, onClick: () => paso(c, who, p) });
-    const auto = x.rubro === "auto", A = (L: ReturnType<typeof b>[]) => out.push({ type: "acts", items: L });
-    if (x.st === "ok" && x.dia <= 0) A(auto ? [b(E2("Recibí el carro", "Car received"), "recibido")] : [b(E2("Voy en camino", "On my way"), "camino", "primary", "truck"), b(E2("Llegué", "I arrived"), "llegue", "secondary", null), b(E2("No había nadie", "Nobody home"), "nadie", "secondary", null)]);
+    const auto = x.rubro === "auto", dom = !!x.of?.dom, A = (L: ReturnType<typeof b>[]) => out.push({ type: "acts", items: L });
+    if (x.st === "ok" && x.dia <= 0) A(auto && !dom ? [b(E2("Recibí el carro", "Car received"), "recibido")] : [b(E2("Voy en camino", "On my way"), "camino", "primary", "truck"), b(E2("Llegué", "I arrived"), "llegue", "secondary", null), b(E2("No había nadie", "Nobody home"), "nadie", "secondary", null)]);
     if (x.st === "road") A([b(E2("Llegué", "I arrived"), "llegue"), b(E2("No había nadie", "Nobody home"), "nadie", "secondary", null)]);
     // 4d: el estimado (o el precio completo) y «algo más».
     const conEst = !!x.est?.conEst, armando = !!c.ui.estOpen && ["in", "est"].includes(x.st), xt = !!c.ui.xtOpen && x.st === "work";
@@ -170,13 +170,13 @@ export function citaDetalle(c: Ctx): Sec {
     if (armando) out.push(...estimadoArmar(c, x));
     else if (xt) out.push(...estimadoArmar(c, x, true));
     else {
-      if (x.st === "in") A(conEst ? [estB, b(auto ? E2("Listo para recoger", "Ready for pickup") : E2("Terminé", "Done"), "listo", "secondary", null)] : [b(E2("Empezar", "Start"), "empezar", "primary", "wrench"), b(auto ? E2("Listo para recoger", "Ready for pickup") : E2("Terminé", "Done"), "listo", "secondary", null)]);
+      if (x.st === "in") A(conEst ? [estB, b(auto && !dom ? E2("Listo para recoger", "Ready for pickup") : E2("Terminé", "Done"), "listo", "secondary", null)] : [b(E2("Empezar", "Start"), "empezar", "primary", "wrench"), b(auto && !dom ? E2("Listo para recoger", "Ready for pickup") : E2("Terminé", "Done"), "listo", "secondary", null)]);
       if (x.st === "est") { out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`${n} está revisando ${auto ? "el estimado" : "el precio completo"}. Nada se hace hasta que apruebe.`, `${n} is reviewing the ${auto ? "estimate" : "full price"}. Nothing is done until they approve.`) }); A([estB]); }
-      if (x.st === "work") { A([b(auto ? E2("Listo para recoger", "Ready for pickup") : E2("Terminé", "Done"), "listo"), { l: E2("Encontré algo más", "Found something else"), v: "secondary", icon: "warning", off: c.pending, onClick: () => abrirEstimado(c, x, true) }]); out.push(...loFinal(c, x)); }
+      if (x.st === "work") { A([b(auto && !dom ? E2("Listo para recoger", "Ready for pickup") : E2("Terminé", "Done"), "listo"), { l: E2("Encontré algo más", "Found something else"), v: "secondary", icon: "warning", off: c.pending, onClick: () => abrirEstimado(c, x, true) }]); out.push(...loFinal(c, x)); }
       if (x.st === "xtra") out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`Paraste hasta que ${n} decida lo que encontraste. Si dice que no, no se hace ni se cobra.`, `You stopped until ${n} decides. If they say no, it is not done or charged.`) });
-      if (x.st === "ready") { A([b(auto ? E2("Lo entregué", "Handed back") : E2("Cerrar la visita", "Close the visit"), "entregado")]); out.push(...loFinal(c, x)); }
+      if (x.st === "ready") { A([b(auto && !dom ? E2("Lo entregué", "Handed back") : E2("Cerrar la visita", "Close the visit"), "entregado")]); out.push(...loFinal(c, x)); }
     }
-    if (!x.est?.estimado && !x.est?.extras.length && ["ok", "road", "in", "work", "ready"].includes(x.st)) out.push({ type: "note", tone: "info", t: auto
+    if (!x.est?.estimado && !x.est?.extras.length && ["ok", "road", "in", "work", "ready"].includes(x.st)) out.push({ type: "note", tone: "info", t: auto && !dom
       ? E2(`Nada se hace ni se cobra sin su OK. Cobras el resto en el taller${x.dep ? ` (el depósito de ${money(x.dep)} ya está pagado)` : ""}.`, `Nothing is done or charged without their OK. Collect the rest at the shop${x.dep ? ` (the ${money(x.dep)} deposit is already paid)` : ""}.`)
       : E2(`Precio completo antes de empezar; si algo cambia, le preguntas primero. Cobras el resto al terminar${x.dep ? ` (el depósito de ${money(x.dep)} ya está pagado)` : ""}.`, `Full price before starting; if something changes, ask first. Collect the rest when done${x.dep ? ` (the ${money(x.dep)} deposit is already paid)` : ""}.`) });
     out.push({ type: "acts", items: [{ l: E2("Escribirle", "Message"), icon: "chat", v: "secondary", onClick: () => c.nav(`/panel/${c.d.id}/mensajes`) }] });
