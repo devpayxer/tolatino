@@ -654,7 +654,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
     servicio: o.service_fee_cents ? money(o.service_fee_cents) : null, pequeno: o.small_order_fee_cents ? money(o.small_order_fee_cents) : null,
     servicioL: es ? "Cargo de servicio (To'Latino)" : "Service fee (To'Latino)", pequenoL: es ? "Pedido pequeño (To'Latino)" : "Small order fee (To'Latino)",
     cupon: o.discount_cents > 0 ? { code: o.cupon ?? "", monto: money(o.discount_cents) } : null,
-    entrega: o.mode === "delivery" ? { to: o.det?.to ?? null, drop: o.det?.drop ?? null, ext: o.det?.ext === "doordash" ? "DoorDash" : o.det?.ext === "uber_eats" ? "Uber Eats" : o.det?.ext ? (es ? "una app externa" : "an external app") : null,
+    entrega: o.mode === "delivery" ? { to: o.det?.to?.street ? o.det.to : null, drop: o.det?.drop ?? null, ext: o.det?.ext === "doordash" ? "DoorDash" : o.det?.ext === "uber_eats" ? "Uber Eats" : o.det?.ext ? (es ? "una app externa" : "an external app") : null,
       seguimiento: o.det?.tracking ?? null, llega: o.det?.eta ? `${hora(o.det.eta.d1)}–${hora(o.det.eta.d2)}` : null } : null,
   };
 }

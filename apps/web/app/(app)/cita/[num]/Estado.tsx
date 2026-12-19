@@ -87,15 +87,17 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
   // Auto y Hogar (diseño neg-auto-flow / neg-hogar-flow): en camino · en el taller o en tu casa · trabajando · listo · no había nadie.
   const auto = c.rubro === "auto", hogar = c.rubro === "hogar", carro = c.veh ? c.veh.split(" ").slice(2).join(" ") : E2("carro", "car");
   const hl = (m: number) => { const h = Math.floor(m / 60) % 24; return `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`; };
-  const win = hogar ? `${hl(c.m)}–${hl(c.win ?? c.m + 120)}` : "";
+  // La cita va a donde está el cliente: Hogar siempre, y Auto cuando se pidió a domicilio.
+  const aDom = hogar || (auto && c.dom), autoDom = auto && c.dom;
+  const win = aDom ? `${hl(c.m)}–${hl(c.win ?? c.m + 120)}` : "";
   if (c.rubro && c.st === "ok" && c.paso) {
     const R: Record<string, [string, string, string, string, string, string, string, string]> = {
       road: ["truck", "bg-action/10", "var(--tl-action)", E2(`${c.negocio.nombre} va en camino`, `${c.negocio.nombre} is on the way`), E2(`Llega dentro de tu franja de ${win}.`, `Arrives within your ${win} window.`), E2("VA EN CAMINO", "ON THE WAY"), "bg-action/10", "var(--tl-action)"],
       in: [auto ? "wrench" : "home", "bg-action/10", "var(--tl-action)", auto ? E2(`Revisando tu ${carro}`, `Inspecting your ${carro}`) : E2(`${c.negocio.nombre} está revisando`, `${c.negocio.nombre} is checking`),
-        auto ? E2("Nada se hace ni se cobra sin tu OK.", "Nothing is done or charged without your OK.") : E2("Precio completo antes de empezar. Si algo cambia, te pregunta primero.", "Full price before starting. If something changes, they ask you first."), auto ? E2("EN EL TALLER", "AT THE SHOP") : E2("EN TU CASA", "AT YOUR HOME"), "bg-action/10", "var(--tl-action)"],
+        auto ? E2("Nada se hace ni se cobra sin tu OK.", "Nothing is done or charged without your OK.") : E2("Precio completo antes de empezar. Si algo cambia, te pregunta primero.", "Full price before starting. If something changes, they ask you first."), autoDom ? E2("DONDE ESTÁ TU CARRO", "WHERE YOUR CAR IS") : auto ? E2("EN EL TALLER", "AT THE SHOP") : E2("EN TU CASA", "AT YOUR HOME"), "bg-action/10", "var(--tl-action)"],
       work: ["wrench", "bg-action/10", "var(--tl-action)", auto ? E2(`Arreglando tu ${carro}`, `Working on your ${carro}`) : E2(`${c.negocio.nombre} está trabajando`, `${c.negocio.nombre} is working`), E2("Te avisamos cuando esté listo.", "We let you know when it is ready."), E2("TRABAJANDO", "IN PROGRESS"), "bg-action/10", "var(--tl-action)"],
       ready: ["check", "bg-signal/[.18]", "var(--tl-open-text)", auto ? (c.w === "dom" ? E2("Tu carro está listo", "Your car is ready") : E2("Listo para recoger", "Ready for pickup")) : E2("Revisa el trabajo antes de pagar", "Check the work before paying"),
-        `${auto ? E2(`Pasa por tu ${carro} a ${c.negocio.nombre}.`, `Pick up your ${carro} at ${c.negocio.nombre}.`) : E2("Si todo quedó bien, confírmalo.", "If everything is fine, confirm it.")}${c.total - c.dep > 0 ? E2(` Pagas ${dinero(c.total - c.dep)} ${auto ? "al recogerlo" : "al terminar"}${c.dep ? ` (el depósito de ${dinero(c.dep)} ya está pagado)` : ""}.`, ` You pay ${dinero(c.total - c.dep)} ${auto ? "at pickup" : "when done"}${c.dep ? ` (the ${dinero(c.dep)} deposit is already paid)` : ""}.`) : ""}`,
+        `${autoDom ? E2(`${c.negocio.nombre} terminó el servicio donde estaba tu ${carro}. Revisa el trabajo y confírmalo.`, `${c.negocio.nombre} finished the service where your ${carro} was. Check the work and confirm it.`) : auto ? E2(`Pasa por tu ${carro} a ${c.negocio.nombre}.`, `Pick up your ${carro} at ${c.negocio.nombre}.`) : E2("Si todo quedó bien, confírmalo.", "If everything is fine, confirm it.")}${c.total - c.dep > 0 ? E2(` Pagas ${dinero(c.total - c.dep)} ${auto && !autoDom ? "al recogerlo" : "al terminar"}${c.dep ? ` (el depósito de ${dinero(c.dep)} ya está pagado)` : ""}.`, ` You pay ${dinero(c.total - c.dep)} ${auto && !autoDom ? "at pickup" : "when done"}${c.dep ? ` (the ${dinero(c.dep)} deposit is already paid)` : ""}.`) : ""}`,
         auto ? E2("LISTO", "READY") : E2("TERMINADO", "DONE"), "bg-signal/20", "var(--tl-open-text)"],
     };
     // 4d: el estimado (o el precio completo) espera tu OK; «algo más» paró el trabajo hasta que decidas.
@@ -104,9 +106,9 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
     if (c.paso === "in" && c.est?.conEst) R.in = [R.in![0], R.in![1], R.in![2], R.in![3], auto ? E2("El estimado te llega aquí antes de tocar nada.", "The estimate arrives here before anything is touched.") : E2("El precio completo te llega aquí antes de empezar.", "The full price reaches you here before they start."), R.in![5], R.in![6], R.in![7]];
     if (R[c.paso]) H.ok = R[c.paso]!;
   }
-  if (hogar && c.st === "done" && c.noshow) H.done = ["warning", "bg-danger/10", "var(--tl-danger)", E2("No había nadie", "Nobody home"), `${E2(`${c.negocio.nombre} llegó y no pudo entrar. `, `${c.negocio.nombre} arrived and could not get in. `)}${c.dep && cobrado && queda > 0 ? E2(`El depósito de ${dinero(queda)} se queda con el negocio.`, `The ${dinero(queda)} deposit stays with the business.`) : E2("No se cobró nada.", "Nothing was charged.")}`, E2("NO HABÍA NADIE", "NOBODY HOME"), "bg-danger/10", "var(--tl-danger)"];
-  if (c.rubro && c.st === "ok" && !c.paso) H.ok = ["check", "bg-signal/[.18]", "var(--tl-open-text)", hogar ? E2("Visita confirmada", "Visit confirmed") : E2("Cita confirmada", "Booking confirmed"),
-    hogar ? E2(`${cap(diaL)}: llega entre ${win}.`, `${cap(diaL)}: arrives between ${win}.`) : `${cap(diaL)}${E2(" a las ", " at ")}${horaL(c.m)}${c.veh ? ` · ${c.veh}` : ""}.`, E2("CONFIRMADA", "CONFIRMED"), "bg-signal/20", "var(--tl-open-text)"];
+  if (aDom && c.st === "done" && c.noshow) H.done = ["warning", "bg-danger/10", "var(--tl-danger)", E2("No había nadie", "Nobody home"), `${autoDom ? E2(`${c.negocio.nombre} llegó a donde está tu carro y no encontró a nadie. `, `${c.negocio.nombre} arrived where your car is and found no one. `) : E2(`${c.negocio.nombre} llegó y no pudo entrar. `, `${c.negocio.nombre} arrived and could not get in. `)}${c.dep && cobrado && queda > 0 ? E2(`El depósito de ${dinero(queda)} se queda con el negocio.`, `The ${dinero(queda)} deposit stays with the business.`) : E2("No se cobró nada.", "Nothing was charged.")}`, E2("NO HABÍA NADIE", "NOBODY HOME"), "bg-danger/10", "var(--tl-danger)"];
+  if (c.rubro && c.st === "ok" && !c.paso) H.ok = ["check", "bg-signal/[.18]", "var(--tl-open-text)", aDom ? E2("Visita confirmada", "Visit confirmed") : E2("Cita confirmada", "Booking confirmed"),
+    aDom ? E2(`${cap(diaL)}: llega entre ${win}.`, `${cap(diaL)}: arrives between ${win}.`) : `${cap(diaL)}${E2(" a las ", " at ")}${horaL(c.m)}${c.veh ? ` · ${c.veh}` : ""}.`, E2("CONFIRMADA", "CONFIRMED"), "bg-signal/20", "var(--tl-open-text)"];
   // Doctores (4j): el seguro manda en los textos; nada se cobra en la app.
   const sal = c.salud;
   if (sal) {
@@ -135,9 +137,9 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
     ...(dead ? [] : [{ label: E2("Tu cita", "Your appointment"), time: `${diaS} ${horaL(c.m)}`.toUpperCase(), state: done ? "done" : ok ? "current" : "next" }, { label: `${E2("Calificas a ", "You rate ")}${who1}`, time: "", state: done ? "current" : "next" }])];
   // Auto y Hogar: el camino de la visita (diseño: en camino → en tu casa / en el taller → trabajando → listo).
   if (c.rubro && (ok || done) && !c.noshow) {
-    const ce = !!c.est?.conEst, ORD = [...(hogar ? ["road", "in"] : ["in"]), ...(ce ? ["est"] : []), "work", "ready"], k = done ? ORD.length : c.paso ? ORD.indexOf(c.paso === "xtra" ? "work" : c.paso) : -1;
-    const LB: Record<string, string> = { road: E2("Va en camino", "On the way"), in: auto ? E2("En el taller", "At the shop") : E2("En tu casa", "At your home"), est: auto ? E2("Estimado aprobado", "Estimate approved") : E2("Precio aprobado", "Price approved"), work: E2("Trabajando", "In progress"), ready: auto ? E2("Listo para recoger", "Ready for pickup") : E2("Terminado · revisa el trabajo", "Done · check the work") };
-    steps.splice(2, steps.length - 2, ...ORD.map((p, j) => ({ label: LB[p]!, time: j === 0 && !c.paso && !done ? `${diaS} ${hogar ? win : horaL(c.m)}`.toUpperCase() : "", state: j < k ? "done" : j === k ? (done ? "done" : "current") : "next" })),
+    const ce = !!c.est?.conEst, ORD = [...(aDom ? ["road", "in"] : ["in"]), ...(ce ? ["est"] : []), "work", "ready"], k = done ? ORD.length : c.paso ? ORD.indexOf(c.paso === "xtra" ? "work" : c.paso) : -1;
+    const LB: Record<string, string> = { road: E2("Va en camino", "On the way"), in: autoDom ? E2("Donde está tu carro", "Where your car is") : auto ? E2("En el taller", "At the shop") : E2("En tu casa", "At your home"), est: auto ? E2("Estimado aprobado", "Estimate approved") : E2("Precio aprobado", "Price approved"), work: E2("Trabajando", "In progress"), ready: auto && !autoDom ? E2("Listo para recoger", "Ready for pickup") : E2("Terminado · revisa el trabajo", "Done · check the work") };
+    steps.splice(2, steps.length - 2, ...ORD.map((p, j) => ({ label: LB[p]!, time: j === 0 && !c.paso && !done ? `${diaS} ${aDom ? win : horaL(c.m)}`.toUpperCase() : "", state: j < k ? "done" : j === k ? (done ? "done" : "current") : "next" })),
       { label: `${E2("Calificas a ", "You rate ")}${who1}`, time: "", state: done ? "current" : "next" });
   }
   // Profesionales (4l): consulta → total por escrito → contratado → terminado.
@@ -152,7 +154,7 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
     [E2("CON", "WITH"), withL], ...(c.veh ? [[E2("VEHÍCULO", "VEHICLE"), c.veh]] : []),
     // B3 · placa y VIN de tu vehículo, «va por seguro» y tus respuestas a las preguntas del servicio.
     ...(c.placa ? [[E2("PLACA", "PLATE"), c.placa]] : []), ...(c.vin ? [["VIN", c.vin]] : []), ...(c.seguro != null ? [[E2("VA POR SEGURO", "INSURANCE CLAIM"), c.seguro ? E2("Sí", "Yes") : E2("No", "No")]] : []),
-    ...c.respuestas.map((x) => [nm(x.q), x.a]), [E2("DÓNDE", "WHERE"), c.casa ?? c.negocio.direccion ?? c.negocio.nombre], ...(c.rubro ? [] : [[E2("PARA", "FOR"), paraL]]), ...(c.nota ? [[E2("NOTA", "NOTE"), c.nota]] : []), ["TOTAL", dinero(c.est && (c.est.estimado || c.est.extras.length) ? c.est.dinero.final : c.total)]];
+    ...c.respuestas.map((x) => [nm(x.q), x.a]), [E2("DÓNDE", "WHERE"), c.casa ?? (c.lugar ? `${c.lugar.texto}${c.lugar.ref ? ` · ${c.lugar.ref}` : ""}` : null) ?? c.negocio.direccion ?? c.negocio.nombre], ...(c.rubro ? [] : [[E2("PARA", "FOR"), paraL]]), ...(c.nota ? [[E2("NOTA", "NOTE"), c.nota]] : []), ["TOTAL", dinero(c.est && (c.est.estimado || c.est.extras.length) ? c.est.dinero.final : c.total)]];
   if (prof) {
     const MO: Record<string, string> = { oficina: E2("En la oficina", "At the office"), video: E2("Por video", "By video"), telefono: E2("Por teléfono", "By phone") };
     rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), nm(c.svc)], [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`], [E2("CÓMO", "HOW"), MO[prof.modo] ?? ""],
@@ -164,7 +166,7 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
       [E2("SEGURO", "INSURANCE"), nm(sal.seguro)], [E2("PACIENTE", "PATIENT"), PA[sal.para] ?? ""], [E2("DÓNDE", "WHERE"), sal.tele ? E2("Por video", "By video") : c.negocio.direccion ?? c.negocio.nombre], [E2("EN LA CONSULTA", "AT THE VISIT"), nm(sal.precio)]);
   }
   const rest = c.total - c.dep, tarjeta = c.tarjeta ?? E2("tu tarjeta", "your card");
-  const restW = silla && c.con ? E2(`en la silla de ${c.con.corto}`, `at ${c.con.corto}'s chair`) : E2("en el local", "at the shop");
+  const restW = silla && c.con ? E2(`en la silla de ${c.con.corto}`, `at ${c.con.corto}'s chair`) : aDom ? E2("al terminar la visita", "when the visit is done") : E2("en el local", "at the shop");
   const plata: [string, string, string, string, string][] = [];
   if (c.dep) {
     // 25 nov (restos de la clase) · Un cobro que no se hizo (failed) dice eso en cualquier estado, nunca «cobrado» ni «pagado»; mientras espera respuesta,
@@ -202,20 +204,20 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
   const ics = () => {
     const p = (n: number) => String(n).padStart(2, "0"), ymd = c.ymd.replace(/-/g, ""), f = (m: number) => `${ymd}T${p(Math.floor(m / 60))}${p(m % 60)}00`;
     const txt = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//To'Latino//Citas//ES", "BEGIN:VEVENT", `UID:${c.numero}@tolatino`, `DTSTART:${f(c.m)}`, `DTEND:${f(c.m + c.dur)}`,
-      `SUMMARY:${nm(c.svc)} · ${c.negocio.nombre}`, `LOCATION:${(c.negocio.direccion ?? "").replace(/[,;]/g, " ")}`, `DESCRIPTION:${E2("Cita", "Booking")} ${c.numero} · ${withL}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+      `SUMMARY:${nm(c.svc)} · ${c.negocio.nombre}`, `LOCATION:${((c.dom && c.lugar ? c.lugar.texto : c.negocio.direccion) ?? "").replace(/[,;]/g, " ")}`, `DESCRIPTION:${E2("Cita", "Booking")} ${c.numero} · ${withL}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/calendar" })); a.download = `${c.numero}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   const llegar = () => abrirComoLlegar({ dir: c.negocio.direccion ?? c.negocio.nombre });
   // Hogar: el profesional va a la casa; el cliente no se mueve (sin «Cómo llegar» ni «Voy tarde»).
   const enCurso = !!c.rubro && ok && !!c.paso;
-  const acts: [string, string, () => void][] = enCurso ? [["pin", E2("Cómo llegar", "Directions"), llegar]] as [string, string, () => void][]
-    : ok ? [["calendar", E2("Al calendario", "Add to calendar"), ics], ["pin", E2("Cómo llegar", "Directions"), llegar],
+  const acts: [string, string, () => void][] = enCurso && autoDom ? [] : enCurso ? [["pin", E2("Cómo llegar", "Directions"), llegar]] as [string, string, () => void][]
+    : ok ? [["calendar", E2("Al calendario", "Add to calendar"), ics], ...(autoDom ? [] : [["pin", E2("Cómo llegar", "Directions"), llegar] as [string, string, () => void]]),
       ["clock", E2("Voy tarde", "Running late"), () => (lateOk ? setHoja("late") : aviso(c.late ? E2(`Ya avisaste: llegas ${c.late} min tarde`, `Already sent: ${c.late} min late`) : E2("Disponible 2 h antes de tu cita", "Available 2 h before your booking")))],
       ["edit", E2("Cambiar hora", "Change time"), () => (c.chg ? aviso(E2("Ya pediste un cambio: espera la respuesta", "You already asked for a change: wait for the reply")) : router.push(`/n/${c.negocio.id}/cita?cambiar=${c.numero}`))]]
     : done ? [["calendar", E2("Volver a reservar", "Book again"), () => router.push(otra)], ["help", c.rubro === "hogar" ? E2("Ayuda con la visita", "Visit help") : prof ? E2("Ayuda con el trámite", "Case help") : E2("Ayuda con la cita", "Appointment help"), () => router.push(`/cita/${c.numero}/ayuda`)]]
       : pend ? [["edit", E2("Cambiar", "Change"), () => router.push(`/n/${c.negocio.id}/cita?cambiar=${c.numero}`)], ["close", E2("Cancelar solicitud", "Cancel request"), () => setHoja("cx")]] : [];
   // Doctores: cambiar = cancelar gratis y pedir otra (el consultorio revisa el seguro de nuevo); por video, sin «Cómo llegar».
-  const actsV = prof ? (c.paso && c.st === "ok" ? (c.paso === "hired" && !c.ayuda ? [["help", E2("Ayuda con el trámite", "Case help"), () => router.push(`/cita/${c.numero}/ayuda`)]] as [string, string, () => void][] : []) : acts.filter(([i]) => i !== "edit" && !(prof.modo !== "oficina" && i === "pin"))) : sal ? acts.filter(([i]) => i !== "edit" && !(sal.tele && i === "pin")) : hogar && ok ? acts.filter(([i]) => i !== "pin" && i !== "clock") : acts;
+  const actsV = prof ? (c.paso && c.st === "ok" ? (c.paso === "hired" && !c.ayuda ? [["help", E2("Ayuda con el trámite", "Case help"), () => router.push(`/cita/${c.numero}/ayuda`)]] as [string, string, () => void][] : []) : acts.filter(([i]) => i !== "edit" && !(prof.modo !== "oficina" && i === "pin"))) : sal ? acts.filter(([i]) => i !== "edit" && !(sal.tele && i === "pin")) : hogar && ok ? acts.filter(([i]) => i !== "pin" && i !== "clock") : autoDom && ok ? acts.filter(([i]) => i !== "clock") : acts;
   // Doctores · «No aceptan tu seguro»: la hora sigue guardada (Configuración · sp_seguro_guardar_h); el paciente elige.
   const segOpc = sal?.seg && pend ? (
     <div data-screen-label="Cita · no aceptan tu seguro" className="flex flex-col gap-2.5 rounded-[20px] border-[1.5px] border-ink bg-white p-4">

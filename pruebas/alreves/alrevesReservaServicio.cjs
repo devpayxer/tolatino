@@ -22,7 +22,7 @@ const casos = [
   [G, S, 'resp: soloLectura() ? [] : ', 'resp: '], // las respuestas a la vista del equipo
   [G, MAPA, '"plate": "null", "vin": "null", ', ''], // placa y VIN quedan al borrar la cuenta
   [G, MAPA, '"customer_note": "null", "customer_answers": "null", ', '"customer_note": "null", '], // las respuestas de la cita quedan al borrar la cuenta
-  [G, MAPA, '"set": { "customer_answers": "null", "customer_plate": "null", "customer_vin": "null" }', '"set": { "customer_answers": "null", "customer_plate": "null" }'], // el VIN de la solicitud queda al borrar la cuenta
+  [G, MAPA, '"set": { "customer_answers": "null", "customer_plate": "null", "customer_vin": "null", "address_text"', '"set": { "customer_answers": "null", "customer_plate": "null", "address_text"'], // el VIN de la solicitud queda al borrar la cuenta
   [G, M, 'check (vin is null or vin_valido(vin))', 'check (true)'], // cualquier VIN
 ];
 let bien = 0;
