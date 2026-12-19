@@ -12,7 +12,8 @@ const vis = async (l) => { const n = await l.count(); for (let i = 0; i < n; i++
 const clic = async (l) => { for (let i = 0; i < 24; i++) { const x = await vis(l); if (x) return x.click(); await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l + ' · la página dice: ' + (await l.page().locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)); };
 const espera = async (f, v) => { for (let i = 0; i < 40; i++) { if (f() === v) return v; await new Promise((r) => setTimeout(r, 250)); } return f(); };
 const esp = () => sql(`select coalesce(category_attrs->'esp', '{}'::jsonb)::text from businesses where id = '${T}'`);
-const resto = () => sql(`select (category_attrs - 'esp')::text from businesses where id = '${T}'`);
+// «mk» y «veh» (la compatibilidad de la ficha y del Booking) salen de las marcas y los tipos de la especialidad: cambian con ella a propósito.
+const resto = () => sql(`select (category_attrs - 'esp' - 'mk' - 'veh')::text from businesses where id = '${T}'`);
 const orig = sql(`select coalesce(category_attrs::text, 'null') from businesses where id = '${T}'`);
 const subs0 = sql(`select subcategory_ids::text from businesses where id = '${T}'`); // «{NEG-AUTO-01,NEG-AUTO-04,NEG-AUTO-05}» (Mecánico general, Diagnóstico y escáner y Frenos)
 const restaurar = () => sql(`update businesses set category_attrs = '${orig.replace(/'/g, "''")}'::jsonb, subcategory_ids = '${subs0}'::text[] where id = '${T}'`);
@@ -38,7 +39,7 @@ const URL_T = B + `/panel/${T}/vendes/herramienta`;
   await clic(d.getByRole('switch', { name: 'Pago a plazos', exact: true })); ok(await espera(() => sql(`select category_attrs->'esp'->>'pago_plazos' from businesses where id = '${T}'`), 'true') === 'true', 'el interruptor «Pago a plazos» se guarda');
   await clic(d.getByRole('button', { name: 'Toyota', exact: true })); ok(await espera(() => sql(`select category_attrs->'esp'->'marcas'->>0 from businesses where id = '${T}'`), 'toyota') === 'toyota', 'la marca Toyota se guarda'); ok(await marcada('Toyota'), 'y la pantalla la muestra marcada');
   await clic(d.getByRole('button', { name: 'Honda', exact: true })); ok(await espera(() => sql(`select jsonb_array_length(category_attrs->'esp'->'marcas') from businesses where id = '${T}'`), '2') === '2', 'la marca Honda se suma');
-  ok(resto() === antesResto, 'no pisó las otras claves de category_attrs');
+  ok(resto() === antesResto, 'no pisó las otras claves de category_attrs (fuera de la compatibilidad, que sale de aquí)');
   // ── Recargando siguen ahí ──
   await d.reload(); await d.getByText('DATOS DE TU ESPECIALIDAD').first().waitFor();
   ok(await marcada('Toyota') && await marcada('Honda'), 'recargando, Toyota y Honda siguen marcadas y Nissan no');

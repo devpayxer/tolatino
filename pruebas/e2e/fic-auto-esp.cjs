@@ -24,9 +24,10 @@ const guardado = {
 };
 // Los servicios se buscan por negocio y nombre (nunca por id fijo: en una base nueva los ids son otros).
 const idSvc = (neg, nombre) => { const r = sql(`select id from items where business_id = '${neg}' and name->>'es' = '${q1(nombre)}' and removed_at is null order by id limit 1`); if (!r) throw new Error(`no existe el servicio «${nombre}» de ${neg}`); return r; };
-const SPAST = idSvc(PRO, 'Cambio de pastillas delanteras'), SLECT = idSvc(PRO, 'Lectura de códigos con escáner'), SDET = idSvc(FREE, 'Detallado completo'), SDESDE = idSvc(PRO, 'Afinación');
+// Solo servicios de la semilla (una base recién sembrada no trae los de ejemplo del sandbox): un «desde», un diagnóstico de precio fijo y uno fijo del taller; un lavado del Free.
+const SPAST = idSvc(PRO, 'Pastillas de freno'), SLECT = idSvc(PRO, 'Diagnóstico con escáner'), SACEITE = idSvc(PRO, 'Cambio de aceite'), SDET = idSvc(FREE, 'Por dentro y por fuera'), SDESDE = idSvc(PRO, 'Afinación');
 ok0(sql(`select svc_kind from items where id = ${SDESDE}`) === 'desde', 'Afinación es un servicio «desde»');
-const ITEMS = [SPAST, SLECT, SDET];
+const ITEMS = [SPAST, SLECT, SDET, SACEITE];
 const itemsOrig = ITEMS.map((i) => [i, sql(`select coalesce(subcategory_id, '') || '|' || coalesce(template_id::text, '') from items where id = ${i}`)]);
 let restaurado = false;
 const kindOrig = sql(`select svc_kind from items where id = ${SDET}`);
@@ -57,6 +58,7 @@ const abrirServicios = async (p, id) => { await p.goto(B + `/n/${id}?tab=svc`); 
     // ── Preparar: taller Pro en dos especialidades (mecánica general y carrocería, que cotiza) ──
     sql(`update businesses set subcategory_ids = array['NEG-AUTO-01','NEG-AUTO-16'], category_attrs = coalesce(category_attrs, '{}'::jsonb) || '{"esp":{"espera_sala":true,"pago_plazos":true}}'::jsonb where id = '${PRO}'`);
     sql(`update items set subcategory_id = 'NEG-AUTO-16', template_id = null where id in (${SPAST}, ${SLECT})`);
+    sql(`update items set subcategory_id = 'NEG-AUTO-01', template_id = null where id = ${SACEITE}`);
     sql(`update businesses set subcategory_ids = array['NEG-AUTO-23','NEG-AUTO-16'] where id = '${FREE}'`);
     sql(`update items set subcategory_id = 'NEG-AUTO-16', template_id = null, svc_kind = 'desde' where id = ${SDET}`); // «desde» solo durante la prueba (se restaura): lo que se cotiza
     const n01 = nom('NEG-AUTO-01').toUpperCase(), n16 = nom('NEG-AUTO-16').toUpperCase(); 
@@ -75,18 +77,18 @@ const abrirServicios = async (p, id) => { await p.goto(B + `/n/${id}?tab=svc`); 
         ok(esp > 0 && (await filas(nombre)) === esp, `${nombre}: sus ${esp} servicios van juntos bajo un solo título (sin subtítulos)`);
       }
       ok(t[0] === n01 && t[1] === n16, 'los dos títulos de especialidad van primero; lo que no tiene especialidad sigue con sus secciones de siempre: ' + t.join(' · '));
-      ok((await botonDe(p, 'Cambio de aceite y filtro')) === 'Reservar', 'un servicio de taller ofrece «Reservar»');
-      ok((await botonDe(p, 'Cambio de pastillas delanteras')) === 'Cotizar', 'un servicio de carrocería (cotiza) ofrece «Cotizar»');
+      ok((await botonDe(p, 'Cambio de aceite')) === 'Reservar', 'un servicio de taller ofrece «Reservar»');
+      ok((await botonDe(p, 'Pastillas de freno')) === 'Cotizar', 'un servicio de carrocería (cotiza) ofrece «Cotizar»');
       ok(!!(await vis(p.getByText('Sala de espera', { exact: true }))) && !!(await vis(p.getByText('Pago a plazos', { exact: true }))), 'los datos de la especialidad salen como notas');
       ok(!(await vis(p.getByText('espera_sala'))), 'ninguna clave cruda a la vista');
       await alLista(p); await p.screenshot({ path: OUT + `fic-auto-pro-${tag}.png` });
       // Cotizar con fotos
-      await clic(p.getByText('Cambio de pastillas delanteras', { exact: true }));
+      await clic(p.getByText('Pastillas de freno', { exact: true }));
       await clic(p.getByRole('dialog').getByRole('button', { name: 'Cotizar', exact: true }));
       await p.waitForURL(new RegExp(`/preestimado\\?s=${SPAST}`), { timeout: 15000 }); ok(true, '«Cotizar» lleva al pre-estimado con fotos');
       // Un servicio de precio fijo (aunque su especialidad cotice) NO ofrece el pre-estimado: solo se reserva (la página del pre-estimado lo rebotaría).
       await abrirServicios(p, PRO);
-      await clic(p.getByText('Lectura de códigos con escáner', { exact: true }));
+      await clic(p.getByText('Diagnóstico con escáner', { exact: true }));
       ok(!(await vis(p.getByRole('dialog').getByRole('button', { name: 'Pedir pre-estimado' }))), 'con precio fijo no existe «Pedir pre-estimado»');
       ok(!!(await vis(p.getByRole('dialog').getByRole('button', { name: /Agrega tu vehículo|Elegir día y hora|Reservar/ }))), 'con precio fijo la hoja ofrece la reserva normal');
       await p.screenshot({ path: OUT + `fic-auto-hoja-${tag}.png` });
@@ -102,7 +104,7 @@ const abrirServicios = async (p, id) => { await p.goto(B + `/n/${id}?tab=svc`); 
       await f.goto(B + `/n/${FREE}`); await f.waitForLoadState('networkidle');
       for (let i = 0; i < 40 && !(await titulos(f, RES)); i++) await new Promise((r) => setTimeout(r, 250));
       ok(!(await vis(f.getByRole('button', { name: /^servicios$/i }))), `Free (${nombre}): la ficha de siempre no tiene la pestaña de servicios (no cambió)`);
-      ok((await botonDe(f, 'Detallado completo', RES)) === 'Cotizar', 'Free: en el resumen, lo de cotización ofrece «Cotizar»');
+      ok((await botonDe(f, 'Por dentro y por fuera', RES)) === 'Cotizar', 'Free: en el resumen, lo de cotización ofrece «Cotizar»');
       ok((await botonDe(f, 'Lavado exterior', RES)) === 'Reservar', 'Free: lo de estética ofrece «Reservar»');
       await alLista(f, RES); await f.screenshot({ path: OUT + `fic-auto-free-${tag}.png` });
       await f.close();

@@ -10,8 +10,9 @@ const err = [];
 const ajeno = (x) => { try { const u = new URL(x.location().url); return u.origin !== new URL(B).origin || /\/favicon/.test(u.pathname); } catch { return false; } };
 const ctx = async (b, movil) => {
   const c = await b.newContext(movil ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  await require('../lib/negocio-nuevo.cjs').medios(c); // las fotos de los negocios no están en el servidor de la prueba: se sirven de mentira (no se toca el filtro de errores)
   const p = await c.newPage();
-  p.on('pageerror', (e) => err.push(e.message)); p.on('console', (x) => { if (x.type() === 'error' && !ajeno(x)) err.push('console ' + x.text()); });
+  p.on('pageerror', (e) => err.push(e.message)); p.on('console', (x) => { if (x.type() === 'error' && !ajeno(x)) err.push('console ' + x.text() + ' ' + ((x.location() || {}).url || '')); });
   return p;
 };
 const vista = (p) => (p.viewportSize().width < 1024 ? 'movil' : 'escritorio');
