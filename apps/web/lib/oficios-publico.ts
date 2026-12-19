@@ -71,10 +71,10 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
          left join subcategory_profiles p on p.subcategory_id = s.id where b.id = $1 order by u.n`, [negocio]),
   ]);
   if (!I.rows.length) return null;
-  // La grúa que el despacho puede elegir (la misma condición que candEm, salvo la zona y la ciudad, que dependen de dónde está el carro).
+  // La grúa que el despacho puede elegir (la misma condición que candEm, con precio de salida, salvo la zona y la ciudad, que dependen de dónde está el carro).
   const h24 = !!T.rows[0]?.h24, subs = b.subs ?? [], tiposSub = Object.values(EMER_AUTO).some((t) => t[2].some((x) => subs.includes(x)));
-  const despacha = (s: { k: string; a: Attrs | null }) => {
-    if (rubro !== "auto" || s.k !== "grua" || b.plan !== "pro" || !h24 || !b.ubic) return false;
+  const despacha = (s: { k: string; a: Attrs | null; cents: number }) => {
+    if (rubro !== "auto" || s.k !== "grua" || !(s.cents > 0) || b.plan !== "pro" || !h24 || !b.ubic) return false;
     const sym = Array.isArray((s.a as { sym?: unknown } | null)?.sym) ? ((s.a as { sym: unknown[] }).sym).map(String) : [];
     return sym.some((z) => z.startsWith("u:")) ? sym.some((z) => !!EMER_AUTO[z]) : tiposSub;
   };

@@ -36,6 +36,7 @@
     "service_requests.form.veh.t": { "es": "Año, marca y modelo del vehículo: lo que el taller necesita para cotizar; no nombra a la persona.", "en": "Vehicle year, make and model: what the shop needs to quote; it does not name the person." },
     "service_requests.form.marca": { "es": "La marca del aparato que falla: lo que el negocio necesita para cotizar; no nombra a la persona.", "en": "The brand of the broken appliance: what the business needs to quote; it does not name the person." },
     "service_requests.form.edad": { "es": "La edad del aparato que falla, no de la persona.", "en": "The age of the broken appliance, not of the person." },
+    "operations.details.edad": { "es": "La edad mínima de la puerta del local (18 o 21) en una reserva de noche: es una regla del negocio, no la edad de la persona.", "en": "The venue door age rule (18 or 21) on a night reservation: it is a business rule, not the person's age." },
     "service_requests.form.code": { "es": "El código de falla del tablero: dato del vehículo.", "en": "The dashboard trouble code: vehicle data." }
   },
   "tablas": {
@@ -93,7 +94,7 @@
     "passkey_log": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
     "webauthn_challenges": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "vence", "fusion": "no" } ] },
     "payment_methods": { "reglas": [ { "col": "user_id", "accion": "vaciar", "exporta": "tarjetas", "fusion": "no", "set": { "status": "'removed'", "is_default": "false", "card_fingerprint": "null" } } ] },
-    "operations": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "ley", "exporta": "pedidos_citas_y_reservas", "fusion": "mover", "set": { "customer_note": "null", "customer_answers": "null", "customer_plate": "null", "customer_vin": "null", "address_text": "null", "address_ref": "null", "address_geom": "null", "tow_dest": "null", "details": "quita:casa.dir,accesoNota,nombre,edad,otherName,pickup.t,drop,donde.t,terms.ip,team_name,to.label,to.street,to.apt,to.zip,trade_in,seguro.insurer,seguro.plan,seguro.last4,seguro.nombre" } } ] },
+    "operations": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "ley", "exporta": "pedidos_citas_y_reservas", "fusion": "mover", "set": { "customer_note": "null", "customer_answers": "null", "customer_plate": "null", "customer_vin": "null", "address_text": "null", "address_ref": "null", "address_geom": "null", "tow_dest": "null", "details": "quita:casa.dir,accesoNota,nombre,otherName,pickup.t,drop,donde.t,terms.ip,team_name,to.label,to.street,to.apt,to.zip,trade_in,seguro.insurer,seguro.plan,seguro.last4,seguro.nombre" } } ] },
     "payments": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "pagos", "fusion": "mover" } ] },
     "payment_actions": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "fusion": "no" } ] },
     "rentals": { "equipo": ["license_checked_by"], "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "rentas", "fusion": "mover" } ] },

@@ -1,7 +1,7 @@
 // 19 dic · Al borrar la cuenta, lo personal que una cita o una solicitud guardan DENTRO de operations.details y service_requests.form también sale
 // (packages/db/mapa-de-datos.json, valores «quita:»): la dirección de la casa (casa.dir), cómo entrar (accesoNota / acceso), las notas libres (nota,
 // medidas). El resto (monto, servicio, pasos, casa.id, casa.tenure) se queda y el panel del negocio abre esa cita sin error. Una cuenta de prueba
-// (570-555) con una cita de Hogar, una solicitud de Hogar con nota y una urgencia de Auto con lugar y destino; se borra por el camino real (Mi cuenta ›
+// (570-555) con una cita de Hogar, una solicitud de Hogar con nota y una urgencia de Auto ABIERTA con lugar y destino (al borrar queda cancelada); se borra por el camino real (Mi cuenta ›
 // Ajustes › Borrar, con el código), pasan los 30 días (reloj movido) y corre el barrido. Después, el repaso de las cuentas YA purgadas (purga_repaso,
 // 0489): una cuenta purgada con el formato viejo queda limpia y una segunda pasada no toca nada. Teléfono 390 y escritorio 1360. Base recién sembrada:
 // crea lo que necesita y nada depende de otra prueba.
@@ -41,8 +41,9 @@ const LUGAR = `200 N Wyoming St ${TAG}`, REF = `Frente a la farmacia ${TAG}`, DE
   const E = 'E-' + sql(`select nextval('service_request_seq')`);
   const FE = JSON.stringify({ clave: require('crypto').randomUUID(), svc: { es: 'Grúa', en: 'Tow' }, k: 'grua', ek: 'u:grua', nota: NOTA, cuando: 'now', veh: { t: '2015 Toyota Corolla', mi: 90000 } });
   sql(`insert into service_requests (number, mode, user_id, city_id, category_id, rubro, form, respond_by, status, address_text, address_ref, address_geom, tow_dest)
-       values ('${E}', 'em', '${U}', 'hzl', 'NEG-AUTO', 'auto', '${FE}'::jsonb, now() - interval '1 minute', 'cancelled', '${LUGAR}', '${REF}', st_setsrid(st_point(-75.97987, 40.95613), 4326)::geography, '${DEST}')`);
+       values ('${E}', 'em', '${U}', 'hzl', 'NEG-AUTO', 'auto', '${FE}'::jsonb, now() + interval '1 day', 'sent', '${LUGAR}', '${REF}', st_setsrid(st_point(-75.97987, 40.95613), 4326)::geography, '${DEST}')`);
   ok(sql(`select count(*) from operations where user_id = '${U}' and details ? 'accesoNota'`) === '1' && sql(`select count(*) from service_requests where user_id = '${U}' and (form ? 'nota')`) === '2', `la cuenta ${T.slice(-4)} tiene su cita ${C}, su solicitud ${Q} y su urgencia ${E}`);
+  ok(sql(`select status || '|' || (respond_by > now()) from service_requests where number = '${E}'`) === 'sent|true', `la urgencia ${E} está abierta (buscando quién vaya)`);
 
   const br = await chromium.launch(); const err = [];
   try {
@@ -75,6 +76,7 @@ const LUGAR = `200 N Wyoming St ${TAG}`, REF = `Frente a la farmacia ${TAG}`, DE
     const fe = JSON.parse(sql(`select form from service_requests where number = '${E}'`));
     ok(!('nota' in fe) && fe.ek === 'u:grua' && fe.svc.es === 'Grúa' && fe.veh.t === '2015 Toyota Corolla', 'la urgencia de Auto: sin la nota, con el tipo, el servicio y el vehículo');
     ok(sql(`select (address_text is null and address_ref is null and address_geom is null and tow_dest is null)::text from service_requests where number = '${E}'`) === 'true', 'la urgencia de Auto: lugar, referencia, punto y destino anulados');
+    ok(sql(`select status from service_requests where number = '${E}'`) === 'cancelled', 'la urgencia de Auto que estaba abierta queda cancelada');
     for (const x of [CALLE, ACCESO, NOTA, MEDIDAS, LUGAR, REF, DEST, TAG]) ok(sql(`select count(*) from operations where user_id = '${U}' and (details::text like '%${x}%' or coalesce(customer_note, '') like '%${x}%')`) === '0'
       && sql(`select count(*) from service_requests where user_id = '${U}' and (form::text || coalesce(address_text, '') || coalesce(address_ref, '') || coalesce(tow_dest, '')) like '%${x}%'`) === '0', `ningún texto suyo queda: «${x}»`);
     ok(sql(`select count(*) from datos_purga_pendiente('${U}', null)`) === '0', 'datos_purga_pendiente: nada pendiente (las claves «quita:» incluidas)');
@@ -110,5 +112,5 @@ const LUGAR = `200 N Wyoming St ${TAG}`, REF = `Frente a la farmacia ${TAG}`, DE
     ok(sql(`select xmin::text from operations where number = '${CB}'`) === x0, 'una segunda pasada del repaso no toca la fila (sin nada pendiente)');
     ok(err.length === 0, 'sin errores en las páginas: ' + err.join(' | '));
     console.log(`OK (${n})`);
-  } finally { await br.close(); }
+  } finally { sql(`update service_requests set status = 'cancelled', updated_at = now() where number = '${E}' and status = 'sent'`); await br.close(); } // si la corrida se corta antes del borrado, la urgencia abierta no queda viva
 })().catch((e) => { console.error(e); process.exit(1); });

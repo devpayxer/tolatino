@@ -6,7 +6,9 @@
 // con el lugar en sus columnas y sin dirección en details; el que tomó ve el punto exacto y el equipo en solo lectura no; (5) segunda urgencia con la
 // primera abierta → la misma; al pasar el tope del día → rechazo; (6) nadie acepta → vence sola con su aviso y «mandar otra vez» cuenta para el tope;
 // (7) una emergencia de Hogar sigue de punta a punta (la casa y el acceso solo al que acepta), con como mucho sol_em_max_neg negocios; (8) Hogar
-// tiene el mismo tope del día que Auto (sol_em_dia, contando «mandar otra vez», su propia cuenta y su texto). Restaura lo que toca.
+// tiene el mismo tope del día que Auto (sol_em_dia, contando «mandar otra vez», su propia cuenta y su texto). Además: la cita de una urgencia de Auto
+// rechaza el estimado y «algo más»; lo exacto deja de salir cuando la cita termina o se cancela; una grúa sin precio de salida no recibe; el aviso de
+// otra ronda no puede tomarla; una urgencia de Hogar abierta no impide pedir auxilio para el carro. Restaura lo que toca.
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
@@ -28,6 +30,8 @@ const respuesta = (t) => { for (const l of t.split('\n').reverse()) { const m = 
 const llamar = async (p, ruta, archivo, nombre, args) => respuesta(await p.evaluate(async ([r, id, a]) => (await fetch(r, { method: 'POST', headers: { 'Next-Action': id, 'Content-Type': 'text/plain;charset=UTF-8', Accept: 'text/x-component' }, body: JSON.stringify(a) })).text(), [ruta, accion(archivo, nombre), Array.isArray(args) ? args : [args]]));
 const servido = async (p, url) => p.evaluate(async (u) => (await fetch(u)).text(), url);
 const PEDIR = ['emergencia/acciones.ts', 'pedirEmergencia'], ACEPTAR = ['panel/acciones-solicitudes.ts', 'emergenciaAceptar'], CLIENTE = ['pre/[num]/acciones.ts', 'solicitudAccion'];
+const ESTIMADO = ['panel/acciones-estimado.ts', 'estimadoMandar'], EXTRA = ['panel/acciones-estimado.ts', 'extraPedir'], XDECIDIR = ['cita/[num]/acciones.ts', 'extraDecidir'];
+const SIN_DINERO = /no lleva estimado ni extras en la app/;
 const uuid = () => require('crypto').randomUUID();
 // El punto del carro (exacto) y su zona (~500 m): la zona se redondea a 0.005°.
 const LAT = 40.95613, LNG = -75.97987, CALLE = '200 N Wyoming St', REF = 'Frente a la farmacia azul', DEST = 'Taller Hermanos Peña en la calle 9';
@@ -101,12 +105,48 @@ const LAT = 40.95613, LNG = -75.97987, CALLE = '200 N Wyoming St', REF = 'Frente
     ok(!he.includes(CALLE) && !he.includes(REF) && !he.includes(DEST) && !he.includes(String(LAT)), 'el equipo en solo lectura no ve la calle, la referencia, el destino ni el punto');
     ok(sql(`select count(*) from notifications where tpl = 'em_ok' and ref_id = '${C}'`) === '1', 'aviso al cliente: va en camino');
 
-    console.log('5 · Una abierta a la vez; el tope del día');
+    console.log('4b · Sin estimado ni «algo más» en la cita de la urgencia; lo exacto se apaga cuando la cita termina o se cancela');
+    const LIN = { urg: 'soon', t: 'Cambio de batería', why: 'La batería no carga', horas: 1 };
+    const re = await llamar(PG, `/panel/${GANA}/hoy`, ...ESTIMADO, [GANA, C, [LIN]]);
+    ok(re.ok === false && SIN_DINERO.test(JSON.stringify(re)), 'el estimado se rechaza');
+    const rxa = await llamar(PG, `/panel/${GANA}/hoy`, ...EXTRA, [GANA, C, { ...LIN, foto: uuid() }]);
+    ok(rxa.ok === false && SIN_DINERO.test(JSON.stringify(rxa)), '«algo más» se rechaza');
+    await cl.goto(B + `/cita/${C}`);
+    const rxd = await llamar(cl, `/cita/${C}`, ...XDECIDIR, [C, true, null]);
+    ok(rxd.ok === false && SIN_DINERO.test(JSON.stringify(rxd)), 'el cliente tampoco puede aprobar un «algo más»');
+    ok(sql(`select (select count(*) from estimates e where e.operation_id = o.id) || '|' || (select count(*) from estimate_lines l where l.operation_id = o.id) || '|' || o.status_detail from operations o where o.number = '${C}'`) === '0|0|road', 'nada en estimados; la cita sigue en camino');
+    for (const [st, set] of [['terminada', `status = 'done', done_at = now()`], ['cancelada', `status = 'cancelled', done_at = null, cancelled_by = 'system', cancelled_at = now()`]]) {
+      sql(`update operations set ${set} where number = '${C}'`);
+      const hx = await servido(PG, `/panel/${GANA}/hoy?det=sol:${E1}`);
+      ok(hx.includes(E1) && !hx.includes(CALLE) && !hx.includes(REF) && !hx.includes(DEST) && !hx.includes(String(LAT)) && !hx.includes(String(LNG)), `con la cita ${st}, el detalle ya no trae la calle, la referencia, el destino ni el punto`);
+    }
+
+    console.log('5 · Una abierta a la vez por rubro; sin precio no recibe; el aviso de otra ronda no la toma; el tope del día');
+    sql(`insert into user_addresses (user_id, label, street, zip, geo, geo_quality, city_id, is_default) values ('${CL}', 'casa', '112 W Oak St', '18201', st_setsrid(st_point(-75.9775, 40.9584), 4326)::geography, 'numero', 'hzl', false);
+         insert into user_homes (user_id, address_id, kind, tenure, is_default) select '${CL}', id, 'casa', 'dueno', true from user_addresses where user_id = '${CL}' and label = 'casa' and removed_at is null;`);
+    const rha = await llamar(cl, '/emergencia', ...PEDIR, { ek: 'e:fuga', clave: uuid(), cuando: 'now', nota: 'Gotea bajo el fregadero.' });
+    ok(rha.ok === true && /^E-\d+$/.test(rha.numero), `una de Hogar abierta: ${rha.numero ?? JSON.stringify(rha)}`);
+    const EHA = rha.numero;
+    // La grúa de gruas-el-primo (la única que atiende ponchaduras aquí) sin precio de salida: no recibe. Se restaura su precio en el acto.
+    const [GI, GP] = sql(`select id || '|' || price_cents from items where business_id = 'gruas-el-primo' and module = 'svc' and svc_kind = 'grua' and removed_at is null order by id limit 1`).split('|');
+    sql(`update items set price_cents = 0 where id = ${GI}`);
+    let r0; try { r0 = await llamar(cl, '/emergencia', ...PEDIR, { ek: 'u:ponch', clave: uuid(), cuando: 'now', lugar: { dir: DIR } }); } finally { sql(`update items set price_cents = ${GP} where id = ${GI}`); }
+    ok(r0.ok === false && /Nadie 24\/7 llega/.test(JSON.stringify(r0)), 'una grúa sin precio de salida no recibe la urgencia');
     const r2 = await llamar(cl, '/emergencia', ...PEDIR, { ek: 'u:ponch', clave: uuid(), cuando: 'now', lugar: { dir: DIR } });
-    ok(r2.ok === true && r2.numero !== E1, `segunda urgencia: ${r2.numero}`);
+    ok(r2.ok === true && r2.numero !== E1 && r2.numero !== EHA, `con una de Hogar abierta, la de Auto sale aparte: ${r2.numero}`);
     const E2 = r2.numero;
     const r3 = await llamar(cl, '/emergencia', ...PEDIR, { ek: 'u:grua', clave: uuid(), cuando: 'now', lugar: { dir: DIR } });
     ok(r3.ok === true && r3.numero === E2, 'con la segunda abierta, otra petición abre la misma');
+    // El aviso de una ronda anterior (su destino ya no está en «enviada») no puede tomar la urgencia abierta.
+    const TP = `business_id = 'gruas-el-primo' and request_id = (select id from service_requests where number = '${E2}')`;
+    ok(sql(`select status from request_targets where ${TP}`) === 'sent', 'gruas-el-primo recibe la ponchadura');
+    sql(`update request_targets set status = 'expired' where ${TP}`);
+    let ra; try { ra = await llamar(pr, '/panel/gruas-el-primo/hoy', ...ACEPTAR, ['gruas-el-primo', E2]); } finally { sql(`update request_targets set status = 'sent' where ${TP}`); }
+    ok(ra.ok === false && /ya no está disponible para tu negocio/.test(JSON.stringify(ra)), 'el aviso de otra ronda no la toma');
+    ok(sql(`select status || '|' || (operation_id is null) || '|' || (accepted_business_id is null) from service_requests where number = '${E2}'`) === 'sent|true|true', `${E2} sigue abierta, sin cita`);
+    await cl.goto(B + `/pre/${EHA}`);
+    const rc = await llamar(cl, `/pre/${EHA}`, ...CLIENTE, [EHA, 'cancelar']);
+    ok(rc.ok === true && sql(`select status from service_requests where number = '${EHA}'`) === 'cancelled', `la de Hogar ${EHA} se cancela`);
 
     console.log('6 · Nadie acepta: vence sola, «mandar otra vez» cuenta para el tope');
     const vencer = async () => { sql(`update service_requests set respond_by = now() - interval '1 minute' where number = '${E2}'`); await cl.goto(B + `/pre/${E2}`); };
@@ -126,8 +166,6 @@ const LAT = 40.95613, LNG = -75.97987, CALLE = '200 N Wyoming St', REF = 'Frente
     ok(r4.ok === false && new RegExp(`Llegaste a ${TOPE} urgencias`).test(JSON.stringify(r4)), 'pasado el tope, una nueva se rechaza con el número de Configuración');
 
     console.log('7 · Hogar sigue de punta a punta (la casa y el acceso solo al que acepta)');
-    sql(`insert into user_addresses (user_id, label, street, zip, geo, geo_quality, city_id, is_default) values ('${CL}', 'casa', '112 W Oak St', '18201', st_setsrid(st_point(-75.9775, 40.9584), 4326)::geography, 'numero', 'hzl', false);
-         insert into user_homes (user_id, address_id, kind, tenure, is_default) select '${CL}', id, 'casa', 'dueno', true from user_addresses where user_id = '${CL}' and label = 'casa' and removed_at is null;`);
     const rh = await llamar(cl, '/emergencia', ...PEDIR, { ek: 'e:fuga', clave: uuid(), cuando: 'now', nota: 'Se reventó un tubo en el sótano.', acceso: 'Puerta del lado' });
     ok(rh.ok === true && /^E-\d+$/.test(rh.numero), `Hogar pedida: ${rh.numero ?? JSON.stringify(rh)}`);
     const EH = rh.numero;
@@ -143,8 +181,8 @@ const LAT = 40.95613, LNG = -75.97987, CALLE = '200 N Wyoming St', REF = 'Frente
     ok(+sql(`select count(*) from request_targets t join service_requests r on r.id = t.request_id where r.number = '${EH}'`) <= MAXN, `Hogar: como mucho ${MAXN} negocios (sol_em_max_neg)`);
 
     console.log('8 · Hogar: el mismo tope del día, contando «mandar otra vez», con su texto');
-    // Hogar lleva su propia cuenta (las de Auto de arriba no cuentan): ya pidió 1 (la que tomó la plomería).
-    let usadasH = 1, EHn = null;
+    // Hogar lleva su propia cuenta (las de Auto de arriba no cuentan): ya pidió 2 (la que canceló en el paso 5 y la que tomó la plomería).
+    let usadasH = 2, EHn = null;
     const vencerH = async () => { sql(`update service_requests set respond_by = now() - interval '1 minute' where number = '${EHn}'`); await cl.goto(B + `/pre/${EHn}`); };
     while (usadasH < TOPE) {
       if (!EHn) {
