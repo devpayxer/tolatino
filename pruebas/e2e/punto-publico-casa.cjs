@@ -110,11 +110,10 @@ const metaDe = async (q, p, r) => { const j = JSON.parse(await get(`/api/buscar?
     const RSV = cargar('apps/web/lib/reservas.ts', stubs);
     const ESTADOS = ['pending', 'cancelled', 'confirmed', 'done'];
     const op = (kind, numero, st) => {
+      // La operación la crea la prueba con sus columnas (no copia la de otra prueba: una base recién sembrada puede no traer ninguna, o traer una con otros cargos).
       if (!sql(`select 1 from operations where number = '${numero}'`))
-        sql(`begin; create temp table o on commit drop as select * from operations where kind = '${kind}' order by id desc limit 1;
-          update o set id = nextval(pg_get_serial_sequence('operations', 'id')), number = '${numero}', business_id = '${ID}', user_id = '${yo}', city_id = 'hzl', status = '${st}',
-            status_detail = null, client_key = gen_random_uuid(), respond_by = now() + interval '2 hours', scheduled_at = now() + interval '3 days';
-          insert into operations overriding system value select * from o; commit;`);
+        sql(`insert into operations (number, kind, mode, city_id, business_id, user_id, status, pay_mode, client_key, subtotal_cents, total_cents, details, scheduled_at, respond_by)
+             values ('${numero}', '${kind}', ${kind === 'order' ? "'pickup'" : 'null'}, 'hzl', '${ID}', '${yo}', '${st}', '${kind === 'order' ? 'local' : 'none'}', gen_random_uuid(), ${kind === 'order' ? 1000 : 0}, ${kind === 'order' ? 1000 : 0}, '{}'::jsonb, now() + interval '3 days', now() + interval '2 hours')`);
       ok(sql(`select status from operations where number = '${numero}'`) === st, `${kind} ${numero} en ${st}`);
     };
     const calle = sql(`select address from businesses where id = '${ID}'`);
