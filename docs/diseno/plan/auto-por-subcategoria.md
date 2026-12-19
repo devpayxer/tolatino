@@ -77,5 +77,23 @@ Piezas:
 Comparado (BU): Urgently y Honk (despacho con punto, tiempo estimado y precio antes de aceptar), AAA (tipos de auxilio), YourMechanic y Spiffy (a domicilio con dirección, franja y «en camino»), Safelite (taller o domicilio).
 Costo estimado: 1.5 a 2 días.
 
-### C-2 · Cotizar y piezas (después)
-Cotización a hasta 3 talleres en Auto, «preguntar por una pieza», llantas por medida y cantidad, flotas.
+### C-2 · Cotizar, piezas, llantas y flotas (plan del 19 dic)
+Las 15 subcategorías que hoy terminan en «Llamar» o en un formulario que no es el suyo: cotiza (16, 17, 18, 21, 25, 26, 27, 28) y cristales (19); piezas (37, 38); llantas (13, 14); flota (30, 39). Se parte en dos, cada uno con su verificación y su subida.
+
+**C-2a · Cotizar a hasta 3 y preguntar por una pieza** (un solo motor: el de «presupuesto a hasta 3» de Hogar, con el rubro por parámetro)
+- **Base y reglas (Opus):** migración (la regla del lugar admite una cotización de Auto que va al taller, sin casa ni punto; la respuesta de una pieza con su forma validada: precio, condición nueva / usada / reconstruida, garantía en días, «la tengo» / «la consigo en N días» / «no la tengo»; llaves de Configuración: cuántos negocios reciben una cotización y cuántas puede tener abiertas una persona). Una sola regla de qué servicio admite «Pedir a hasta 3» (por la forma de cobrar del servicio y el perfil de su subcategoría), que leen el servidor, la página y la ficha.
+- **Cotizar un trabajo (Opus):** candidatos por la subcategoría del SERVICIO (no la del negocio), misma ciudad y zona, Pro (más el negocio de la ficha aunque sea Free), cotizaciones no pausadas y vehículo compatible con lo que el taller atiende; se manda lo que el perfil pide (vehículo, respuestas, fotos, «va por seguro»); placa y VIN solo si el perfil los pide y solo al negocio cuyo aviso sigue vivo; una abierta por servicio; al elegir una respuesta se reserva con ese rango y las demás se cierran con su aviso.
+- **Preguntar por una pieza (Opus):** el mismo motor con el formulario de la pieza (qué pieza, número de parte si lo sabe, lado o posición, VIN opcional, fotos); la respuesta lleva precio exacto, condición y garantía; con «la tengo» el cliente la aparta (el taller se la guarda 48 h y se paga en caja, como la tienda de Auto de hoy; sin pago en línea).
+- **Pantallas del cliente (Sonnet):** el formulario de cotización de Auto, la comparación de respuestas (precio, qué incluye, cuánto tarda, garantía, millas) con «Reservar con este», el formulario y las respuestas de una pieza, y las entradas en la ficha («Pedir a hasta 3», «Preguntar por una pieza»). Con las piezas del sistema de diseño y capturas de teléfono y escritorio.
+- **Panel del negocio (Sonnet):** responder una cotización de Auto (sin «visita para medir») y una pieza, y la lista de las ya respondidas con su estado (vista, elegida, vencida), que hoy desaparecen al contestar.
+- **Ayuda, guardianes con su «al revés», una ronda de revisión por otro modelo, verificación y una subida.**
+
+**C-2b · Llantas por medida y cantidad, flotas y traslado**
+- **Llantas (Opus el cálculo, Sonnet las pantallas):** en un servicio «por llanta» el Booking pide cuántas (1 a 6) y la medida (sale de Mis vehículos y se guarda ahí); el total lo calcula el servidor (precio × cantidad) y el depósito va sobre ese total; el negocio ve cantidad y medida en la cita. Las llantas nuevas o usadas, cuyo precio depende de la medida, entran por «Preguntar precio» (la solicitud de pieza con medida y cantidad) y se reserva con la respuesta.
+- **Traslado de vehículos (39):** recogida y entrega con «Dónde está tu carro» dos veces, fecha deseada, si enciende y rueda; cotización a hasta 3; al elegir, la cita lleva los dos lugares en sus columnas (la misma puerta del lugar del C-1).
+- **Mantenimiento de flotas (30):** cotización con cuántos vehículos, de qué tipo y cada cuánto; sin cuentas de empresa ni facturación (queda fuera).
+- **Ayuda, guardianes, revisión, verificación y una subida.**
+
+Decisiones (lo más seguro y reversible; el fundador las puede cambiar): (1) reciben una cotización los negocios Pro y el de la ficha aunque sea Free, como en Hogar; (2) una pieza se aparta y se paga en caja, sin pago en línea; (3) en llantas el precio por cantidad se calcula al reservar, y el de llantas nuevas se pregunta antes; (4) flotas es solo cotización; (5) el traslado no lleva precio por milla.
+Comparado (BU): RepairPal y Openbay (cotizar una reparación a varios talleres, comparar precio y garantía, y reservar), Thumbtack (hasta tres profesionales responden), car-part.com, LKQ y eBay Motors (pieza por año, marca, modelo o VIN, con condición y garantía), AutoZone (apartar y recoger en tienda), Discount Tire, Tire Rack y Costco (medida o vehículo, cantidad, y cita de instalación), uShip y Montway (traslado con origen, destino, fecha y si rueda; varias cotizaciones), YourMechanic Fleet y Fleetio (flotas: cuántos vehículos y servicio recurrente).
+Costo estimado: C-2a 1.5 a 2 días; C-2b 1 a 1.5 días.
