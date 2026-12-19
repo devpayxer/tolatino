@@ -1,21 +1,15 @@
 import { notFound } from "next/navigation";
 import { requerir } from "@/lib/admin";
-import { categoriaAdmin, categoriasAdmin, subExperiencia, filtrosAdmin, frasesViviendaJusta, cargoDealer, historial, historialModulos, limitesPlan, moduloAdmin, modulosAdmin, segurosAdmin, SIN_POR_PAGINA, sinOferta, sinonimos } from "@/lib/admin-catalogo";
+import { categoriaAdmin, categoriasAdmin, filtrosAdmin, frasesViviendaJusta, cargoDealer, historial, historialModulos, limitesPlan, moduloAdmin, modulosAdmin, segurosAdmin, SIN_POR_PAGINA, sinOferta, sinonimos } from "@/lib/admin-catalogo";
 import { alcoholCatalogo } from "@/lib/admin-alcohol";
 import { Catalogo, type DatosCatalogo } from "../Catalogo";
 
-/* ADM-CAT · Catálogo. ?tab= cats | syn | nosup | filt | mod | seg | vj | dealer | alc · ?c= detalle de una categoría · ?s= la experiencia y los servicios de una subcategoría · ?f= sus filtros · ?m= un módulo. */
+/* ADM-CAT · Catálogo. ?tab= cats | syn | nosup | filt | mod | seg | vj | dealer | alc · ?c= detalle de una categoría · ?f= sus filtros · ?m= un módulo. */
 const TABS = new Set(["cats", "syn", "nosup", "filt", "mod", "seg", "vj", "dealer", "alc"]);
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await requerir("cat", "ver");
   const sp = await searchParams;
   const puede = s.puede("cat", "editar");
-  // A2 · «Experiencia y servicios» de una subcategoría: ?s= (la categoría sigue en ?c= para volver).
-  if (sp.s) {
-    const sub = await subExperiencia(sp.s);
-    if (!sub) notFound();
-    return <Catalogo d={{ tab: "cats", puede, sub }} />;
-  }
   if (sp.c) {
     const cat = await categoriaAdmin(sp.c);
     if (!cat) notFound();
