@@ -257,7 +257,8 @@
    "fic006",
    "qa2-pedido-dia",
    "qa2-sin-red-pedido",
-   "rec2"
+   "rec2",
+   "vi-auto-pantalla"
   ],
   [
    "a11y9c",
@@ -870,6 +871,7 @@
   "sub-formatos": 16,
   "tarAK": 63,
   "vi-auto-ask": 60,
+  "vi-auto-pantalla": 60,
   "vid001": 14
  }
 }

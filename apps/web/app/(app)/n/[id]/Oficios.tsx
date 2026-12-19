@@ -294,7 +294,7 @@ export function OfHoja({ v }: { v: Of }) {
             <div className="mt-3 flex"><Button variant="secondary" size="md" icon="image" block onClick={() => router.push(`/n/${op.negocio.id}/presupuestos?s=${s.id}`)}>{E2("Pedir a hasta 3", "Ask up to 3")}</Button></div>
           </div>
         )}
-        {((auto ? ["desde", "cotiza"] : ["visita", "hora", "area"]).includes(s.k) || (acc === "cotizar" && !cotizarSolo)) && op.can && !op.cotOff && !cotizarSolo && (
+        {(((auto ? ["desde", "cotiza"] : ["visita", "hora", "area"]).includes(s.k) && op.can && !op.cotOff) || (acc === "cotizar" && op.can && !op.cotOff)) && !cotizarSolo && (
           <div data-screen-label="Servicio · pre-estimado" className="mt-[18px] rounded-2xl border-[1.5px] border-dashed border-action/35 bg-action/[.04] p-3.5">
             <div className="flex items-start gap-[11px]">
               <span className="grid h-9 w-9 flex-none place-items-center rounded-[11px] bg-action/[.12]"><Icon name="image" size={18} color="var(--tl-action)" /></span>
