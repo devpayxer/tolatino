@@ -9,7 +9,7 @@ import { useEffect, useId, useState, type ComponentType, type MouseEvent } from 
 import type { Casa, OficioPub, OficiosPublico, Vehiculo } from "@/lib/oficios-publico";
 import type { AskServicio } from "@/lib/catalogo-sub";
 import { PRE_K, desdeDe, detalleL, precioL, puedePre } from "@/lib/oficios-texto";
-import { admitePq } from "@/lib/solicitudes-comun";
+import { admitePq, admitePz } from "@/lib/solicitudes-comun";
 import { casaElegir, casaGuardar, vehiculoElegir, vehiculoGuardar } from "./acciones-oficio";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -312,14 +312,24 @@ export function OfHoja({ v }: { v: Of }) {
             <div className="mt-[11px] flex flex-col gap-2">{extras.map((x, i) => <div key={i} className="grid"><AddOnRow label={`${v.nm(x.n)}${x.m ? ` · +${x.m} min` : ""}`} price={`+${dinero(x.p)}`} checked={q.adds.includes(i)} onToggle={() => up({ adds: q.adds.includes(i) ? q.adds.filter((z) => z !== i) : [...q.adds, i] })} /></div>)}</div>
           </div>
         )}
-        {!auto && admitePq(op.rubro, s.k, null) && op.can && !op.cotOff && (
+        {admitePq(op.rubro, s.k, { cta: s.cta }) && op.can && !op.cotOff && (!auto || !op.solOff.pq) && (
           <div data-screen-label="Servicio · presupuesto a hasta 3" className="mt-[18px] rounded-2xl border-[1.5px] border-dashed border-action/35 bg-action/[.04] p-3.5">
             <div className="flex items-start gap-[11px]">
               <span className="grid h-9 w-9 flex-none place-items-center rounded-[11px] bg-action/[.12]"><Icon name="image" size={18} color="var(--tl-action)" /></span>
               <div className="min-w-0 flex-1"><div className="text-[14px] font-extrabold leading-[1.3]">{E2("¿Quieres comparar?", "Want to compare?")}</div>
-                <div className="mt-[3px] text-pretty text-[12px] font-medium leading-[1.5] text-ink/65">{E2("Manda la misma solicitud a hasta 3 negocios y compara los presupuestos en la app.", "Send the same request to up to 3 businesses and compare estimates in the app.")}</div></div>
+                <div className="mt-[3px] text-pretty text-[12px] font-medium leading-[1.5] text-ink/65">{auto ? E2("Manda lo mismo a hasta 3 talleres y compara precio, qué incluye y cuánto tardan, en la app.", "Send the same request to up to 3 shops and compare price, what is included and how long it takes, in the app.") : E2("Manda la misma solicitud a hasta 3 negocios y compara los presupuestos en la app.", "Send the same request to up to 3 businesses and compare estimates in the app.")}</div></div>
             </div>
             <div className="mt-3 flex"><Button variant="secondary" size="md" icon="image" block onClick={() => router.push(`/n/${op.negocio.id}/presupuestos?s=${s.id}`)}>{E2("Pedir a hasta 3", "Ask up to 3")}</Button></div>
+          </div>
+        )}
+        {auto && admitePz({ cta: s.cta }) && op.can && !op.cotOff && !op.solOff.pz && (
+          <div data-screen-label="Servicio · preguntar por una pieza" className="mt-[18px] rounded-2xl border-[1.5px] border-dashed border-action/35 bg-action/[.04] p-3.5">
+            <div className="flex items-start gap-[11px]">
+              <span className="grid h-9 w-9 flex-none place-items-center rounded-[11px] bg-action/[.12]"><Icon name="search" size={18} color="var(--tl-action)" /></span>
+              <div className="min-w-0 flex-1"><div className="text-[14px] font-extrabold leading-[1.3]">{E2("¿Buscas una pieza?", "Looking for a part?")}</div>
+                <div className="mt-[3px] text-pretty text-[12px] font-medium leading-[1.5] text-ink/65">{E2("Pregunta por tu vehículo a hasta 3 negocios de piezas. Te dicen si la tienen, el precio y la garantía, y la apartas.", "Ask up to 3 parts businesses about your vehicle. They tell you if they have it, the price and the warranty, and you hold it.")}</div></div>
+            </div>
+            <div className="mt-3 flex"><Button variant="secondary" size="md" icon="search" block onClick={() => router.push(`/n/${op.negocio.id}/pieza?s=${s.id}`)}>{E2("Preguntar por una pieza", "Ask about a part")}</Button></div>
           </div>
         )}
         {(PRE_K[op.rubro] ?? []).includes(s.k) && op.can && !op.cotOff && !cotizarSolo && ( // la misma lista de la regla común del servidor (puedePre)
