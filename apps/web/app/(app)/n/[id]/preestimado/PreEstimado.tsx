@@ -6,6 +6,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
 import type { OficiosPublico } from "@/lib/oficios-publico";
+import type { AskServicio } from "@/lib/catalogo-sub";
 import { subirFoto } from "@/lib/subir-foto";
 import { HojaCasa, HojaVehiculo, casaMeta, compatCasa, compatVeh, useOficio, vehMeta, vehName } from "../Oficios";
 import { pedirPreEstimado } from "./acciones";
@@ -21,7 +22,7 @@ const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const LIGHTS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["ce", E2("Check engine", "Check engine")], ["bat", E2("Batería", "Battery")], ["temp", E2("Temperatura", "Temperature")], ["abs", E2("Frenos o ABS", "Brakes or ABS")], ["oil", E2("Aceite", "Oil")], ["tpms", E2("Presión de gomas", "Tire pressure")]]; };
 const AREAS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["cocina", E2("Cocina", "Kitchen")], ["bano", E2("Baño", "Bathroom")], ["sotano", E2("Sótano", "Basement")], ["cuarto", E2("Cuarto", "Bedroom")], ["sala", E2("Sala", "Living room")], ["afuera", E2("Afuera", "Outside")], ["toda", E2("Toda la casa", "Whole house")]]; };
 
-export function PreEstimado({ op, svcId, es, yo }: { op: OficiosPublico; svcId: string; es: boolean; yo: boolean }) {
+export function PreEstimado({ op, svcId, es, yo }: { op: OficiosPublico; svcId: string; es: boolean; yo: boolean; pide?: AskServicio | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const v = useOficio(op, es, yo)!;
   const s = op.servicios.find((x) => x.id === svcId)!, auto = op.rubro === "auto", nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);

@@ -91,3 +91,36 @@ export function validarPlantilla(kindsPerfil: readonly string[], p: { key?: unkn
   if (preguntas.some((x) => !x)) return { ok: false, es: "Cada pregunta va de 2 a 200 letras.", en: "Each question goes from 2 to 200 letters." };
   return { ok: true, v: { key, name, desc, k, dur, a, preguntas: preguntas as Bi[], coordina: p?.coordina === true } };
 }
+
+/* ── B3 · La reserva por servicio (Booking y pre-estimado de Auto) ──
+   Lo que el perfil de la subcategoría del servicio pide al cliente (ask) y las preguntas de su plantilla (hasta 3, ES/EN). Se lee por
+   items.subcategory_id e items.template_id, nunca de lo que manda la pantalla. null = el servicio no tiene subcategoría o ella no tiene perfil:
+   la reserva sigue exactamente como antes. La misma lectura la usan la página (para mostrar) y el servidor (para validar). */
+export type AskServicio = { ask: Ask; preguntas: Bi[] };
+/* Una respuesta guardada: la pregunta copiada de la plantilla al reservar (si la plantilla cambia después, la cita conserva lo que se preguntó). */
+export type Respuesta = { q: Bi; a: string };
+export async function askServicio(negocio: string, svc: string, c: Q = db()): Promise<AskServicio | null> {
+  if (!/^\d{1,18}$/.test(String(svc))) return null;
+  const r = (await c.query<{ ask: Ask | null; preguntas: unknown }>(
+    `select sp.ask, coalesce(case when t.subcategory_id = i.subcategory_id then t.questions end, '[]'::jsonb) as preguntas
+       from items i join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id left join service_templates t on t.id = i.template_id
+      where i.id = $1::bigint and i.business_id = $2`, [svc, negocio])).rows[0];
+  if (!r) return null;
+  const preguntas = (Array.isArray(r.preguntas) ? r.preguntas : []).slice(0, 3)
+    .filter((x): x is Bi => !!x && typeof x === "object" && typeof (x as Bi).es === "string")
+    .map((x) => ({ es: x.es, en: typeof x.en === "string" && x.en ? x.en : x.es }));
+  return { ask: r.ask ?? {}, preguntas };
+}
+/* Las respuestas que manda el cliente, por posición (una por pregunta, vacía = sin responder): recortadas a 200, sin teléfonos (el mismo filtro
+   que la nota) y con la pregunta de la plantilla copiada aquí. Las posiciones de más se ignoran. null = ninguna respuesta. */
+const TEL_R = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/;
+export function respuestasDe(raw: unknown, preguntas: readonly Bi[]): { ok: true; v: Respuesta[] | null } | { ok: false; msg: Bi } {
+  const L = Array.isArray(raw) ? raw : [], out: Respuesta[] = [];
+  for (const [i, q] of preguntas.slice(0, 3).entries()) {
+    const a = txt(L[i], 200);
+    if (!a) continue;
+    if (TEL_R.test(a)) return { ok: false, msg: { es: "Por seguridad, sin teléfonos en tus respuestas.", en: "For safety, no phone numbers in your answers." } };
+    out.push({ q: { es: q.es, en: q.en || q.es }, a });
+  }
+  return { ok: true, v: out.length ? out : null };
+}

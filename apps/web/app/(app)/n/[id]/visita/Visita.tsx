@@ -16,6 +16,7 @@ import { HojaCasa, HojaVehiculo, casaMeta, compatCasa, compatVeh, depositoVer, u
 import { horasDeVisita, pedirVisita } from "./acciones";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import type { AskServicio } from "@/lib/catalogo-sub";
 import { fotoFondo } from "@tolatino/ui";
 
 type N = "Icon" | "Button" | "Chip" | "StepHeader" | "DateStrip" | "TimeSlots" | "PaymentSummary" | "DepositOutcomes";
@@ -35,6 +36,7 @@ const AREAS = (es: unknown): [string, string][] => { const E2 = (a: string, b: s
 export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = null }: {
   op: OficiosPublico; svcId: string; inicial: { opts: Record<string, number>; adds: number[]; w: string | null; z: number | null }; es: boolean;
   pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; yo: boolean; pre?: { num: string; lo: number; hi: number; nota: string; mode: string } | null; warr?: string | null;
+  pide?: AskServicio | null; // B3 · lo que pide el perfil de la subcategoría del servicio (null = sin perfil); la pantalla lo usa en la pieza siguiente
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
