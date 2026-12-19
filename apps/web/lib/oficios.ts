@@ -35,15 +35,23 @@ export type OfiPanel = {
   espec: { id: string; name: Bi }[]; perfiles: Record<string, Perfil>; sug: Plantilla[];
   /* «Datos de tu especialidad»: lo que el negocio guardó en category_attrs.esp (interruptores true/false y listas cerradas). */
   esp: Record<string, unknown>;
+  /* Nombre de toda subcategoría a la que está ligado algún servicio del negocio (aunque ya no sea una de sus especialidades vivas): la pantalla nunca muestra el id. */
+  subNombres: Record<string, Bi>;
 };
 export const rubroDe = (cat: string): Rubro | null => (cat === "NEG-AUTO" ? "auto" : cat === "NEG-HOGAR" ? "hogar" : null);
+/* Especialidades VIVAS del negocio (subcategoría y categoría encendidas), en el orden de businesses.subcategory_ids. Una apagada en el catálogo no pide ni
+   acepta datos: los perfiles que cuentan son solo los de estas. Una consulta. */
+export async function especialidadesVivas(negocio: string, c: Pick<PoolClient, "query"> = db()): Promise<{ id: string; name: Bi }[]> {
+  return (await c.query<{ id: string; name: Bi }>(
+    `select s.id, s.name from businesses b cross join lateral unnest(b.subcategory_ids) with ordinality u(id, n) join subcategorias_vivas s on s.id = u.id where b.id = $1 order by u.n`, [negocio])).rows;
+}
 export const TOOL_DEF: Herramienta = { rate: 9500, warrM: 12, warrMi: 12000, cut: 14, zone: 20, h24: false, eta: 60, bays: null };
 
 export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPanel | null> {
   const rubro = rubroDe(cat);
   if (!rubro) return null;
-  const [b, S, I, T, P, R] = await Promise.all([
-    db().query<{ mods: string[]; off: Record<string, { reason?: string }> | null; zone: number | null; model: string; subs: string[]; esp: Record<string, unknown> }>(`select coalesce(category_attrs->'esp', '{}'::jsonb) as esp, subcategory_ids as subs, modules_on as mods, modules_off as off, service_radius_mi as zone, svc_model as model from businesses where id = $1`, [negocio]),
+  const [b, S, I, T, P, R, V, SN] = await Promise.all([
+    db().query<{ mods: string[]; off: Record<string, { reason?: string }> | null; zone: number | null; model: string; esp: Record<string, unknown> }>(`select coalesce(category_attrs->'esp', '{}'::jsonb) as esp, modules_on as mods, modules_off as off, service_radius_mi as zone, svc_model as model from businesses where id = $1`, [negocio]),
     db().query<{ id: string; name: Bi; sort: number }>(`select id::text, name, sort from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<Oficio>(
       `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
@@ -55,22 +63,20 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
               deposit_big_over_cents as "bigOver", deposit_big_cents as big, deposit_min_price_cents as min from booking_policies where business_id = $1`, [negocio]),
     // 4f-2: lo que renta (Tu herramienta › RENTA DE HERRAMIENTA · APARTADA 48 H, encendido por artículo).
     db().query<{ id: string; n: Bi; p: number; dep: number; on: boolean; quedan: number }>(`select id::text, name as n, price_cents as p, deposit_cents as dep, sell as on, stock_left as quedan from items where business_id = $1 and module = 'renta' and removed_at is null order by sort, items.id`, [negocio]),
+    especialidadesVivas(negocio),
+    // Nombres de las subcategorías de sus servicios, vivas o no (las no vivas solo las lee la lib del catálogo; aquí es el panel del propio negocio).
+    import("./admin-catalogo").then((m) => m.nombresSubDeServicios(negocio)),
   ]);
   const x = b.rows[0];
   if (!x) return null;
   const off = x.off ?? {};
-  // Catálogo por subcategoría: una consulta de perfiles y, solo si alguna tiene perfil, una de plantillas y una de nombres (sin N+1). Sin perfil, nada cambia.
-  const perfiles = await perfilesDe(x.subs ?? []);
+  // Catálogo por subcategoría: solo las especialidades vivas cuentan. Una consulta de perfiles y, solo si alguna tiene perfil, una de plantillas (sin N+1). Sin perfil, nada cambia.
+  const perfiles = await perfilesDe(V.map((v) => v.id));
   let espec: { id: string; name: Bi }[] = [], sug: Plantilla[] = [];
-  if (perfiles.size) {
-    const [P, N] = await Promise.all([
-      plantillasDe([...perfiles.keys()]),
-      db().query<{ id: string; name: Bi }>(`select s.id, s.name from unnest($1::text[]) with ordinality u(id, n) join subcategorias_vivas s on s.id = u.id order by u.n`, [x.subs]),
-    ]);
-    sug = P; espec = N.rows;
-  }
+  if (perfiles.size) { sug = await plantillasDe([...perfiles.keys()]); espec = V; }
+  const subNombres = SN;
   return {
-    rubro, secciones: S.rows, servicios: I.rows, model: x.model, esp: x.esp ?? {}, rentas: R.rows, espec, perfiles: Object.fromEntries(perfiles), sug,
+    rubro, secciones: S.rows, servicios: I.rows, model: x.model, esp: x.esp ?? {}, rentas: R.rows, espec, perfiles: Object.fromEntries(perfiles), sug, subNombres,
     tool: { ...TOOL_DEF, ...(rubro === "hogar" ? { warrM: null, warrMi: null, cut: null } : {}), ...(T.rows[0] ?? {}), zone: x.zone ?? (rubro === "hogar" ? 20 : null) },
     pol: P.rows[0] ?? { auto: false, resp: 30, dep: 0, cxh: 2, pick: true, exp: 2, kinds: [], bigOver: null, big: null, min: null },
     on: (x.mods ?? []).includes("citas"), off: { svc: off.svc ? off.svc.reason ?? "" : null, citas: off.citas ? off.citas.reason ?? "" : null },

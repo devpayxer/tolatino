@@ -261,7 +261,7 @@ end $lleno$;
 --    depósitos ni retenciones (pay_mode 'local', deposit 0, nada en payments). Las fechas de 4) las pone al día vivo.sql (details.a4 guarda el día y la hora).
 do $auto$
 declare
-  b record; s record; t record; sec bigint; h int; kind text; cents int; lo int; p int; a jsonb; dur int; need int; hay int; pv boolean; n int;
+  b record; s record; t record; sec bigint; h bigint; kind text; cents int; lo int; p int; a jsonb; dur int; need int; hay int; pv boolean; n int;
   marcas jsonb := $j$[
     ["Toyota","Corolla","c",2016,"205/55R16"],["Honda","Civic","c",2018,"215/55R16"],["Toyota","Camry","c",2015,"215/60R16"],["Nissan","Altima","c",2017,"215/60R16"],
     ["Honda","Accord","c",2014,"225/50R17"],["Hyundai","Elantra","c",2019,"205/55R16"],["Chevrolet","Malibu","c",2013,"235/50R17"],["Ford","Fusion","c",2012,"235/45R18"],
@@ -272,7 +272,7 @@ declare
   -- Citas: paso · estado · detalle · día (0 = hoy) · minuto del día · evento (como lib/citas-flujo.ts)
   pasos jsonb := $j$[["pendiente","pending",null,2,600,null],["confirmada","confirmed",null,1,540,"confirmed"],["recibido","confirmed","in",0,480,"received"],
                       ["trabajo","confirmed","work",0,450,"started"],["listo","confirmed","ready",0,420,"ready"],["terminada","done","done",-1,540,"done"]]$j$;
-  x jsonb; i int; hoy date; ev text;
+  x jsonb; i int; hoy date; ev text; o interval;
 begin
   if to_regprocedure('public.legal_entorno()') is null or legal_entorno() <> 'pruebas' then
     raise exception 'candado: esta base no dice que es el sandbox (legal_entorno() <> pruebas); el contenido de Auto no corre aqui';
@@ -292,7 +292,7 @@ begin
             where z.is_demo and z.category_id = 'NEG-AUTO' and z.status = 'active' and sc like 'NEG-AUTO-%' order by z.id, sc loop
     hay := (select count(*) from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.subcategory_id = b.sub);
     continue when hay >= 5;
-    need := 5 + abs(hashtext(b.id || b.sub)) % 4 - hay;
+    need := 5 + abs(hashtext(b.id || b.sub)::bigint) % 4 - hay;
     sec := (select e.id from item_sections e join subcategories sb on sb.id = b.sub where e.business_id = b.id and e.module = 'svc' and e.removed_at is null and e.name = sb.name limit 1);
     if sec is null then
       insert into item_sections (business_id, module, name, sort)
@@ -303,7 +303,7 @@ begin
               where pt.subcategory_id = b.sub and pt.status = 'on'
                 and not exists (select 1 from items i where i.business_id = b.id and i.template_id = pt.id and i.removed_at is null)
               order by pt.sort, pt.id limit need loop
-      h := abs(hashtext(b.id || ':' || t.key)); kind := t.svc_kind; a := coalesce(t.attrs, '{}'::jsonb); pv := false; dur := t.duration_min;
+      h := abs(hashtext(b.id || ':' || t.key)::bigint); kind := t.svc_kind; a := coalesce(t.attrs, '{}'::jsonb); pv := false; dur := t.duration_min;
       if kind = 'fijo' then cents := (25 + h % 176) * 100;
       elsif kind = 'desde' then cents := (30 + h % 271) * 100; pv := true;
       elsif kind = 'goma' then cents := (12 + h % 49) * 100;
@@ -326,10 +326,10 @@ begin
   end loop;
 
   -- 3) Vehículos de ejemplo: uno o dos por vecino de prueba (+15705557xxx) que no tiene ninguno (ni quitado).
-  for u in select us2.id, abs(hashtext(us2.id::text)) as h from users us2
+  for u in select us2.id, abs(hashtext(us2.id::text)::bigint) as h from users us2
             where us2.is_test and us2.phone like '+15705557%' and not exists (select 1 from user_vehicles v where v.user_id = us2.id) loop
     for i in 0..(u.h % 2) loop
-      v := marcas -> ((u.h / 7 + i * 5) % jsonb_array_length(marcas));
+      v := marcas -> ((u.h / 7 + i * 5) % jsonb_array_length(marcas))::int;
       insert into user_vehicles (user_id, year, make, model, mileage, veh_type, size, tire_size, is_default)
       values (u.id, (v->>3)::int + (u.h / 3 + i) % 5, v->>0, v->>1, 15000 + ((u.h / 11 + i * 37) % 160) * 1000,
               case when v->>2 = 'v' then 's' else v->>2 end, v->>2, v->>4, i = 0);
@@ -352,22 +352,24 @@ begin
         from users us2 join user_vehicles vv on vv.user_id = us2.id and vv.is_default and vv.removed_at is null
        where us2.is_test and us2.phone like '+15705557%' order by md5(num || us2.id::text) limit 1;
       continue when not found;
+      -- La línea de tiempo va en orden (enviada < confirmada < recibido < en trabajo < listo < terminada); la terminada se corre 27 h atrás: se envió hace más de un día.
+      o := case when x->>1 = 'done' then interval '27 hours' else interval '0' end;
       insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, duration_min, buffer_min, details, subtotal_cents, total_cents,
                               pay_mode, sent_at, answered_at, confirmed_at, done_at, respond_by, client_key, is_test)
       values ('C-' || nextval('operations_appt_seq'), 'appointment', est.city_id, est.business_id, usr.id, x->>1, x->>2,
               ((hoy + (x->>3)::int) + make_interval(mins => (x->>4)::int)) at time zone est.tz, greatest(est.duration_min, 15), 0,
               jsonb_build_object('rubro', 'auto', 'svc', est.name, 'svcId', est.id::text, 'opts', '[]'::jsonb, 'adds', '[]'::jsonb, 'para', 'me', 'sms', true, 'base', est.price_cents,
                                  'veh', jsonb_build_object('id', usr.vid::text, 't', usr.vt), 'a4', num, 'a4d', (x->>3)::int, 'a4m', (x->>4)::int),
-              est.price_cents, est.price_cents, 'local', now() - interval '3 hours', case when x->>1 <> 'pending' then now() - interval '2 hours' end,
-              case when x->>1 <> 'pending' then now() - interval '2 hours' end, case when x->>1 = 'done' then now() - interval '20 hours' end,
+              est.price_cents, est.price_cents, 'local', now() - interval '3 hours' - o, case when x->>1 <> 'pending' then now() - interval '2 hours' - o end,
+              case when x->>1 <> 'pending' then now() - interval '2 hours' - o end, case when x->>1 = 'done' then now() - interval '20 minutes' - o end,
               case when x->>1 = 'pending' then now() + interval '20 hours' end, gen_random_uuid(), true)
       returning id into opid;
-      insert into operation_events (operation_id, kind, actor, at) values (opid, 'sent', 'user', now() - interval '3 hours');
-      if x->>1 <> 'pending' then insert into operation_events (operation_id, kind, actor, at) values (opid, 'confirmed', 'business', now() - interval '2 hours'); end if;
-      if x->>2 in ('in', 'work', 'ready', 'done') then insert into operation_events (operation_id, kind, actor, at) values (opid, 'received', 'member', now() - interval '90 minutes'); end if;
-      if x->>2 in ('work', 'ready', 'done') then insert into operation_events (operation_id, kind, actor, at) values (opid, 'started', 'member', now() - interval '60 minutes'); end if;
-      if x->>2 in ('ready', 'done') then insert into operation_events (operation_id, kind, actor, at) values (opid, 'ready', 'member', now() - interval '30 minutes'); end if;
-      if x->>2 = 'done' then insert into operation_events (operation_id, kind, actor, at) values (opid, 'done', 'member', now() - interval '20 hours'); end if;
+      insert into operation_events (operation_id, kind, actor, at) values (opid, 'sent', 'user', now() - interval '3 hours' - o);
+      if x->>1 <> 'pending' then insert into operation_events (operation_id, kind, actor, at) values (opid, 'confirmed', 'business', now() - interval '2 hours' - o); end if;
+      if x->>2 in ('in', 'work', 'ready', 'done') then insert into operation_events (operation_id, kind, actor, at) values (opid, 'received', 'member', now() - interval '90 minutes' - o); end if;
+      if x->>2 in ('work', 'ready', 'done') then insert into operation_events (operation_id, kind, actor, at) values (opid, 'started', 'member', now() - interval '60 minutes' - o); end if;
+      if x->>2 in ('ready', 'done') then insert into operation_events (operation_id, kind, actor, at) values (opid, 'ready', 'member', now() - interval '30 minutes' - o); end if;
+      if x->>2 = 'done' then insert into operation_events (operation_id, kind, actor, at) values (opid, 'done', 'member', now() - interval '20 minutes' - o); end if;
     end loop;
   end loop;
 

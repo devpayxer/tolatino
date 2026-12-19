@@ -3,6 +3,24 @@
    mismas etiquetas, y el servidor valida con las mismas listas. */
 export type Bi2 = { es: string; en: string };
 
+/* Categorías con experiencia por subcategoría habilitada (perfil y servicios sugeridos). Una sola lista: el servidor la usa para aceptar o no un perfil
+   o una plantilla nueva. Hoy solo Servicios de Auto. */
+export const CATEGORIAS_CON_EXPERIENCIA: readonly string[] = ["NEG-AUTO"];
+
+/* Formas de cobrar (svc_kind) en claro: el Super Admin las muestra y la auditoría las guarda así («Precio fijo», no «fijo»). */
+export const KIND_ETIQ: Record<string, Bi2> = {
+  fijo: { es: "Precio fijo", en: "Fixed price" }, desde: { es: "Desde", en: "Starting at" }, cotiza: { es: "Cotización", en: "Quote" }, diag: { es: "Diagnóstico", en: "Diagnosis" },
+  lav: { es: "Lavado", en: "Wash" }, goma: { es: "Por llanta", en: "Per tire" }, insp: { es: "Inspección", en: "Inspection" }, grua: { es: "Grúa", en: "Tow" }, visita: { es: "Visita", en: "Visit" },
+  hora: { es: "Por hora", en: "Hourly" }, area: { es: "Por área", en: "By area" }, pres: { es: "Presupuesto", en: "Estimate" }, emer: { es: "Emergencia", en: "Emergency" }, plan: { es: "Plan", en: "Plan" },
+};
+export const kindEtiqueta = (k: string, en = false) => { const x = KIND_ETIQ[k]; return x ? (en ? x.en : x.es) : k; };
+
+/* Dónde se hace un servicio sugerido (attrs.w), en claro. */
+export const DONDE_ETIQ: Record<string, Bi2> = {
+  "": { es: "Sin indicar", en: "Not set" }, espera: { es: "Se espera ahí", en: "Wait on site" }, deja: { es: "Se deja el vehículo", en: "Drop off" }, ambos: { es: "Las dos", en: "Either" },
+  dom: { es: "A domicilio", en: "On location" }, call: { es: "Por teléfono", en: "By phone" },
+};
+
 /* Las marcas son las del vehículo del cliente (Mi vehículo): una sola lista. «Otra marca» no es una marca que un taller atienda. */
 export const MARCAS: [string, string][] = [["acura", "Acura"], ["alfa", "Alfa Romeo"], ["audi", "Audi"], ["bmw", "BMW"], ["buick", "Buick"], ["cadillac", "Cadillac"], ["chevy", "Chevrolet"], ["chrysler", "Chrysler"], ["dodge", "Dodge"], ["fiat", "Fiat"],
   ["ford", "Ford"], ["freightliner", "Freightliner"], ["genesis", "Genesis"], ["gmc", "GMC"], ["hino", "Hino"], ["honda", "Honda"], ["hyundai", "Hyundai"], ["infiniti", "Infiniti"], ["international", "International"], ["isuzu", "Isuzu"], ["jaguar", "Jaguar"], ["jeep", "Jeep"],

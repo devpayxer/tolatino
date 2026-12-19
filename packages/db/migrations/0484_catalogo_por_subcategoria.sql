@@ -38,7 +38,7 @@ create table if not exists subcategory_profiles (
                    and coalesce(ask->>'fotos', 'no') in ('req', 'opt', 'no') and coalesce(ask->>'ubic', 'no') in ('req', 'opt', 'no')
                    and coalesce(jsonb_typeof(ask->'sintomas'), 'boolean') = 'boolean' and coalesce(jsonb_typeof(ask->'seguro'), 'boolean') = 'boolean'),
   biz_fields     text[] not null default '{}' check (cardinality(biz_fields) <= 20 and array_to_string(biz_fields, ',') ~ '^([a-z0-9_]{2,40}(,|$))*$'),
-  staff_label    jsonb check (staff_label is null or (jsonb_typeof(staff_label) = 'object' and char_length(staff_label->>'es') between 2 and 40
+  staff_label    jsonb check (staff_label is null or (jsonb_typeof(staff_label) = 'object' and coalesce(char_length(staff_label->>'es'), 0) between 2 and 40
                    and char_length(coalesce(staff_label->>'en', '')) <= 40 and (staff_label - array['es', 'en']) = '{}'::jsonb)),
   updated_at     timestamptz not null default now(),
   updated_by     uuid references users (id)
@@ -50,7 +50,8 @@ create table if not exists service_templates (
   subcategory_id text not null references subcategories (id),
   key            text not null check (key ~ '^[a-z0-9_]{2,40}$'),
   sort           smallint not null default 0,
-  name           jsonb not null check (char_length(name->>'es') between 2 and 60 and char_length(coalesce(name->>'en', '')) <= 60),
+  -- coalesce: sin «es» (o con un nombre que no es objeto) el check falla, no pasa con NULL.
+  name           jsonb not null check (coalesce(char_length(name->>'es'), 0) between 2 and 60 and char_length(coalesce(name->>'en', '')) <= 60),
   descr          jsonb not null default '{}' check (jsonb_typeof(descr) = 'object' and char_length(coalesce(descr->>'es', '')) <= 200 and char_length(coalesce(descr->>'en', '')) <= 200),
   svc_kind       text not null check (svc_kind = any (array[
                    'fijo', 'desde', 'cotiza', 'diag', 'lav', 'goma', 'insp', 'grua', 'visita', 'hora', 'area', 'pres', 'emer', 'plan',
@@ -61,8 +62,10 @@ create table if not exists service_templates (
   -- Solo las claves de Attrs (apps/web/lib/oficios.ts).
   attrs          jsonb not null default '{}' check (jsonb_typeof(attrs) = 'object' and (attrs - array['rng', 'sz', 'days', 'w', 'walk', 'per', 'cred', 'alt', 'free', 'mh',
                    'u', 'min', 'sur', 'fr', 'cls', 'sym', 'inc', 'no', 'x']) = '{}'::jsonb),
-  -- Hasta 3 preguntas al cliente ({es, en}).
-  questions      jsonb not null default '[]' check (jsonb_typeof(questions) = 'array' and jsonb_array_length(questions) <= 3),
+  -- Hasta 3 preguntas al cliente: cada una un objeto {es, en} con «es» de 2 letras o más (un número, una lista o un objeto sin «es» fallan).
+  questions      jsonb not null default '[]' check (jsonb_typeof(questions) = 'array' and jsonb_array_length(questions) <= 3
+                   and not jsonb_path_exists(questions, 'strict $[*] ? (@.type() != "object")')
+                   and not jsonb_path_exists(questions, 'lax $[*] ? (!(@.es.type() == "string" && @.es like_regex "\\S.*\\S" flag "s"))')),
   -- true = se coordina por teléfono (no se reserva en línea).
   coordina       boolean not null default false,
   status         text not null default 'on' check (status in ('on', 'off')),
@@ -146,6 +149,10 @@ declare m subcategory_merges; n integer;
 begin
   select * into m from subcategory_merges where from_id = a and undone_at is null for update;
   if m.id is null then raise exception 'catalogo_separar: no está fusionada' using errcode = 'check_violation'; end if;
+  -- Si su destino B se fusionó a su vez en otra, los servicios irían a parar a la subcategoría equivocada: primero se separa B.
+  if exists (select 1 from subcategories where id = m.into_id and status = 'merged') then
+    raise exception 'catalogo_separar: separa primero la otra' using errcode = 'check_violation';
+  end if;
   update subcategories set status = 'on', merged_into = null, status_reason = null, status_at = now(), updated_at = now() where id = a and status = 'merged';
   perform set_config('tolatino.solo_doc', 'on', true);
   with u as (

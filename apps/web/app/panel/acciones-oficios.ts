@@ -7,7 +7,7 @@ import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
-import { limpiarOficio, recalcularFiltros, rubroDe, type Attrs } from "@/lib/oficios";
+import { especialidadesVivas, limpiarOficio, recalcularFiltros, rubroDe, type Attrs } from "@/lib/oficios";
 import { perfilesDe } from "@/lib/catalogo-sub";
 import { ESP, ESP_GUARDA, MARCAS_TALLER, TIPOS_VEH_IDS } from "@/lib/catalogo-sub-comun";
 import { accesoPanel, type Acceso } from "@/lib/panel";
@@ -57,15 +57,21 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     let tpl: string | null = p?.template_id === undefined ? antes?.tpl ?? null : p.template_id === null ? null : String(p.template_id);
     if (sub !== null && !SUBID.test(sub)) return no("Esa subcategoría no existe.", "That subcategory does not exist.");
     if (tpl !== null && !ID.test(tpl)) return no("Ese servicio sugerido no existe.", "That suggested service does not exist.");
-    if (tpl !== null) {
-      // Una plantilla nueva tiene que estar encendida; la que ya tenía se conserva aunque el Super Admin la haya apagado después.
-      const t = (await c.query<{ sub: string; on: boolean }>(`select subcategory_id as sub, status = 'on' as on from service_templates where id = $1`, [tpl])).rows[0];
-      if (!t || (tpl !== antes?.tpl && !t.on) || (p?.subcategory_id != null && t.sub !== sub)) return no("Ese servicio sugerido no es de esta especialidad.", "That suggested service is not from this specialty.");
-      sub = t.sub;
+    if (tpl !== null && tpl !== antes?.tpl) {
+      // Una plantilla NUEVA tiene que estar encendida y ser de la especialidad elegida o de una fusionada en ella. La que el servicio ya tenía se conserva
+      // tal cual (aunque el Super Admin la haya apagado o su subcategoría se haya fusionado en otra después): no se vuelve a comparar.
+      const t = (await c.query<{ sub: string; on: boolean; fusionada: boolean }>(
+        `select t.subcategory_id as sub, t.status = 'on' as on,
+                exists (select 1 from subcategory_merges m where m.from_id = t.subcategory_id and m.into_id = $2 and m.undone_at is null) as fusionada
+           from service_templates t where t.id = $1`, [tpl, sub])).rows[0];
+      if (!t || !t.on || (p?.subcategory_id != null && t.sub !== sub && !t.fusionada)) return no("Ese servicio sugerido no es de esta especialidad.", "That suggested service is not from this specialty.");
+      if (p?.subcategory_id == null) sub = t.sub;
     }
     if (sub !== null && sub !== antes?.sub) {
       const es = (await c.query(`select 1 from businesses where id = $1 and subcategory_ids @> array[$2]`, [a.negocio.id, sub])).rowCount;
       if (!es) return no("Tu negocio no tiene esa especialidad.", "Your business does not have that specialty.");
+      // Y que siga encendida en el catálogo (se lee «for share»: nadie la apaga ni la fusiona mientras se guarda).
+      if (!(await c.query(`select 1 from subcategorias_vivas where id = $1 for share`, [sub])).rowCount) return no("Esa especialidad ya no está disponible.", "That specialty is no longer available.");
     }
     if (tpl !== null && sub === null) tpl = null;
     // La forma de cobrar sale de las de la subcategoría, solo al crear o al cambiarla y solo si la subcategoría tiene perfil (Hogar y lo ya creado siguen igual).
@@ -73,6 +79,8 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
       const perfil = (await perfilesDe([sub], c)).get(sub);
       if (perfil && !perfil.kinds.includes(v.v.k)) return no("Esa forma de cobrar no va con esta especialidad.", "That way to charge does not fit this specialty.");
     }
+    // Un servicio que nace de un servicio sugerido trae su precio (el sugerido no lo tiene: lo pone el negocio).
+    if (itemId === "new" && tpl !== null && ["fijo", "insp", "goma", "grua"].includes(v.v.k) && !(v.v.cents > 0)) return no("Ponle tu precio.", "Set your price.");
     const foto = typeof p?.foto === "string" && /^(https?:\/\/|\/)[^\s"']{1,500}$/.test(p.foto) ? p.foto : null;
     // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).
     if (!(await fotosDeCatalogoOk(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] }))) return no("Vuelve a subir la foto.", "Upload the photo again.");
@@ -104,6 +112,12 @@ export type HerramientaIn = { rate?: number; warr?: [number, number]; cut?: numb
 export async function herramientaGuardar(negocio: string, p: HerramientaIn): Promise<Res> {
   return hacer(negocio, async (c, a, cat) => {
     const auto = cat === "NEG-AUTO", set: string[] = [], vals: unknown[] = [a.negocio.id], after: Record<string, string> = {};
+    // Auto: la zona y las 24 horas solo se aceptan si alguna especialidad viva del negocio las pide (biz_fields). Hogar sigue igual.
+    if (auto && (p?.zone !== undefined || p?.h24 !== undefined)) {
+      const pide = new Set([...(await perfilesDe((await especialidadesVivas(a.negocio.id, c)).map((e) => e.id), c)).values()].flatMap((x) => x.biz));
+      if (p?.zone !== undefined && !pide.has("zona")) return no("Tu especialidad no pide la zona que cubres.", "Your specialty does not ask for the area you cover.");
+      if (p?.h24 !== undefined && !pide.has("h24")) return no("Tu especialidad no pide si atiendes las 24 horas.", "Your specialty does not ask whether you are open 24 hours.");
+    }
     const put = (col: string, v: unknown, l: string, txtV: string) => { vals.push(v); set.push(`${col} = $${vals.length}`); after[l] = txtV; };
     if (p?.rate !== undefined) { const r = Math.round(Number(p.rate)); if (!(r >= 4000 && r <= 25000 && r % 500 === 0)) return no("La tarifa va de $40 a $250, de 5 en 5.", "The rate goes from $40 to $250, in steps of 5."); put("labor_rate_cents", r, "tarifa", `$${r / 100}/h`); }
     if (auto && p?.warr !== undefined) { const w = Array.isArray(p.warr) ? [Number(p.warr[0]), Number(p.warr[1])] : []; if (![[3, 3000], [12, 12000], [24, 24000]].some((x) => x[0] === w[0] && x[1] === w[1])) return no("Elige la garantía.", "Pick the warranty."); put("warranty_months", w[0], "garantia", `${w[0]} meses · ${w[1]} mi`); vals.push(w[1]); set.push(`warranty_miles = $${vals.length}`); }
@@ -128,8 +142,10 @@ export async function especialidadGuardar(negocio: string, esp: Record<string, u
   return hacer(negocio, async (c, a) => {
     const e = esp && typeof esp === "object" && !Array.isArray(esp) ? esp : null, ks = e ? Object.keys(e) : [];
     if (!e || !ks.length || ks.length > ESP_GUARDA.length) return no("No hay nada que guardar.", "Nothing to save.");
-    const subs = (await c.query<{ s: string[] | null }>(`select subcategory_ids as s from businesses where id = $1`, [a.negocio.id])).rows[0]?.s ?? [];
+    // Solo las especialidades vivas: una apagada en el catálogo no pide ni acepta datos.
+    const subs = (await especialidadesVivas(a.negocio.id, c)).map((x) => x.id);
     const pedidas = new Set([...(await perfilesDe(subs, c)).values()].flatMap((x) => x.biz));
+    const previo = (await c.query<{ e: Record<string, unknown> | null }>(`select category_attrs->'esp' as e from businesses where id = $1`, [a.negocio.id])).rows[0]?.e ?? {};
     const out: Record<string, boolean | string[]> = {};
     for (const k of ks) {
       const x = ESP[k], v = e[k];
@@ -142,7 +158,8 @@ export async function especialidadGuardar(negocio: string, esp: Record<string, u
       out[k] = ok.filter((y) => l.includes(y));
     }
     await c.query(`update businesses set category_attrs = jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{esp}', coalesce(category_attrs->'esp', '{}'::jsonb) || $2::jsonb, true), updated_at = now() where id = $1`, [a.negocio.id, JSON.stringify(out)]);
-    await auditar(c, a, "especialidad.datos", null, Object.fromEntries(Object.entries(out).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") || "—" : v ? "sí" : "no"])));
+    const claro = (v: unknown) => (v === undefined || v === null ? "—" : Array.isArray(v) ? v.join(", ") || "—" : v === true ? "sí" : v === false ? "no" : String(v));
+    await auditar(c, a, "especialidad.datos", Object.fromEntries(Object.keys(out).map((k) => [k, claro(previo[k])])), Object.fromEntries(Object.entries(out).map(([k, v]) => [k, claro(v)])));
     return null;
   });
 }

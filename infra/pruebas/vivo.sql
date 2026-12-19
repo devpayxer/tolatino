@@ -266,6 +266,11 @@ begin
     from cities ci
    where ci.id = o.city_id and o.kind = 'appointment' and o.is_test and o.details ? 'a4' and o.details ? 'a4d'
      and (o.scheduled_at is distinct from (((now() at time zone ci.timezone)::date + (o.details->>'a4d')::int) + make_interval(mins => (o.details->>'a4m')::int)) at time zone ci.timezone);
+  -- La cita «pendiente» de ejemplo nunca se queda vencida: vuelve a pendiente y su plazo se renueva cada hora (solo si le quedan menos de 19 h, así otra
+  -- vuelta en la misma hora no cambia nada).
+  update operations o set status = 'pending', status_detail = null, respond_by = ahora + interval '20 hours', updated_at = now()
+   where o.kind = 'appointment' and o.is_test and o.details->>'a4' like 'a4-%-pendiente'
+     and (o.status = 'expired' or (o.status = 'pending' and (o.respond_by is null or o.respond_by < ahora + interval '19 hours')));
   update service_requests sreq set respond_by = ahora + interval '20 hours', updated_at = now() where sreq.form ? 'a4' and sreq.status = 'sent' and sreq.respond_by < ahora + interval '8 hours';
   update service_requests sreq set valid_until = ahora + interval '5 days', updated_at = now() where sreq.form ? 'a4' and sreq.status = 'answered' and (sreq.valid_until is null or sreq.valid_until < ahora + interval '2 days');
 end $vivo$;

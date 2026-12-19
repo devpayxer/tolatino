@@ -173,11 +173,14 @@ export async function subSeparar(id: string, motivo: string): Promise<ResAdm> {
   const m = limpio(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   return hacer(async (c, s) => {
-    const x = (await c.query<{ es: string; into_es: string | null; viva: boolean }>(
-      `select s.name->>'es' as es, d.name->>'es' as into_es, exists (select 1 from subcategory_merges m where m.from_id = s.id and m.undone_at is null) as viva
+    const x = (await c.query<{ es: string; into_es: string | null; viva: boolean; destino_fusionado: boolean }>(
+      `select s.name->>'es' as es, d.name->>'es' as into_es, exists (select 1 from subcategory_merges m where m.from_id = s.id and m.undone_at is null) as viva,
+              coalesce(d.status = 'merged', false) as destino_fusionado
          from subcategories s left join subcategories d on d.id = s.merged_into where s.id = $1 for update of s`, [id])).rows[0];
     if (!x) return E2("Esa subcategoría no existe.", "That subcategory does not exist.");
     if (!x.viva) return E2("No está fusionada.", "It is not merged.");
+    // Su destino también está fusionado en otra: separar esta primero dejaría sus servicios en la subcategoría equivocada (catalogo_separar lo repite).
+    if (x.destino_fusionado) return E2(`«${x.into_es ?? "La otra"}» también está fusionada: separa primero la otra.`, `“${x.into_es ?? "The other one"}” is merged too: split the other one first.`);
     const n = (await c.query<{ n: number }>(`select catalogo_separar($1, $2::uuid, $3) as n`, [id, s.id, m])).rows[0]!.n;
     await auditar(c, { actor: s.id, action: "catalogo.sub.separar", targetKind: "subcategory", targetId: id,
       before: { subcategoria: x.es, estado: `fusionada en ${x.into_es ?? "otra"}` }, after: { estado: "en la página", negocios: negociosTxt(n) }, reason: m });

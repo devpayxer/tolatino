@@ -11,7 +11,7 @@ import { useE2 } from "./idioma-admin";
 import { perfilGuardar, plantillaAgregar, plantillaEditar, plantillaEstado, plantillaMover } from "./acciones-catalogo-sub";
 import type { Familia, Cta, Pide, Perfil } from "@/lib/catalogo-sub";
 import type { PlantillaAdmin } from "@/lib/admin-catalogo";
-import { ASK_ETIQ, ESP, TIPO_ETIQ } from "@/lib/catalogo-sub-comun";
+import { ASK_ETIQ, DONDE_ETIQ, ESP, KIND_ETIQ, TIPO_ETIQ } from "@/lib/catalogo-sub-comun";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"AuditLog" | "AdminNote", ComponentType<any>>;
@@ -27,9 +27,9 @@ export type Edicion = { t: "perfil"; f: DraftPerfil } | { t: "pl"; f: DraftPl } 
 
 const FAM = (E2: EF): Record<string, string> => ({ taller: E2("Taller con cita y estimado", "Shop with appointment and estimate"), rapido: E2("Servicio rápido de precio fijo", "Quick fixed-price service"), domicilio: E2("A domicilio", "At the customer’s place"), cotiza: E2("Cotización con fotos", "Quote with photos"), cristales: E2("Cristales", "Glass"), estetica: E2("Estética y lavado", "Detailing and wash"), llantas: E2("Llantas y rines", "Tires and wheels"), urgencia: E2("Urgencias en carretera", "Roadside emergencies"), piezas: E2("Repuestos y yonke", "Parts and salvage"), flota: E2("Flotas y traslado", "Fleets and transport") });
 const CTA = (E2: EF): Record<string, string> => ({ reservar: E2("Reservar", "Book"), cotizar: E2("Pedir cotización", "Request a quote"), pedir: E2("Pedir ahora", "Order now"), llamar: E2("Llamar", "Call"), piezas: E2("Buscar la pieza", "Find the part") });
-const KIND = (E2: EF): Record<string, string> => ({ fijo: E2("Precio fijo", "Fixed price"), desde: E2("Desde", "Starting at"), cotiza: E2("Cotización", "Quote"), diag: E2("Diagnóstico", "Diagnosis"), lav: E2("Lavado", "Wash"), goma: E2("Por llanta", "Per tire"), insp: E2("Inspección", "Inspection"), grua: E2("Grúa", "Tow"), visita: E2("Visita", "Visit"), hora: E2("Por hora", "Hourly"), area: E2("Por área", "By area"), pres: E2("Presupuesto", "Estimate"), emer: E2("Emergencia", "Emergency"), plan: E2("Plan", "Plan") });
+const KIND = (E2: EF): Record<string, string> => Object.fromEntries(Object.entries(KIND_ETIQ).map(([k, v]) => [k, E2(v.es, v.en)]));
 const PIDE = (E2: EF): Record<Pide, string> => ({ req: E2("Obligatorio", "Required"), opt: E2("Opcional", "Optional"), no: E2("No se pide", "Not asked") });
-const DONDE = (E2: EF): [string, string][] => [["", E2("Sin indicar", "Not set")], ["espera", E2("Se espera ahí", "Wait on site")], ["deja", E2("Se deja el vehículo", "Drop off")], ["ambos", E2("Las dos", "Either")], ["dom", E2("A domicilio", "On location")], ["call", E2("Por teléfono", "By phone")]];
+const DONDE = (E2: EF): [string, string][] => Object.entries(DONDE_ETIQ).map(([k, v]) => [k, E2(v.es, v.en)]);
 const ASK: ("veh" | "vin" | "fotos" | "ubic")[] = ["veh", "vin", "fotos", "ubic"];
 /* Etiquetas en claro (lib/catalogo-sub-comun.ts): «Placa o VIN», «Marcas que atiendes»… y, para una clave que no conocemos, la clave tal cual. */
 const askL = (k: keyof typeof ASK_ETIQ, en: boolean) => (en ? ASK_ETIQ[k].en : ASK_ETIQ[k].es);

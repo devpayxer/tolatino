@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
 import type { Attrs, Bi } from "./oficios";
+import { ESP } from "./catalogo-sub-comun";
 
 /* Catálogo por subcategoría (0484): el perfil de cada subcategoría (familia de flujo, botón principal, formas de cobrar, qué se le pregunta al
    cliente, datos propios del negocio y cómo se llama su equipo) y sus servicios sugeridos (service_templates, SIN precio: el precio lo pone el
@@ -64,7 +65,7 @@ export function validarPerfil(kindsRubro: readonly string[], p: { familia?: unkn
   for (const k of ASK3) if (s[k] !== undefined) { if (!["req", "opt", "no"].includes(String(s[k]))) return { ok: false, es: "Di si cada dato es obligatorio, opcional o no se pide.", en: "Say whether each field is required, optional or not asked." }; ask[k] = String(s[k]) as Pide; }
   for (const k of ASKB) if (s[k] !== undefined) ask[k] = s[k] === true;
   const biz = [...new Set((Array.isArray(p?.biz) ? p.biz : []).map(String))];
-  if (biz.length > 20 || biz.some((x) => !/^[a-z0-9_]{2,40}$/.test(x))) return { ok: false, es: "Los datos del negocio no son válidos.", en: "The business fields are not valid." };
+  if (biz.length > 20 || biz.some((x) => !/^[a-z0-9_]{2,40}$/.test(x) || !Object.prototype.hasOwnProperty.call(ESP, x))) return { ok: false, es: "Los datos del negocio no son válidos.", en: "The business fields are not valid." };
   let equipo: Bi | null = null;
   if (p?.equipo != null && p.equipo !== "") { equipo = bi(p.equipo, 2, 40); if (!equipo) return { ok: false, es: "El nombre del equipo va de 2 a 40 letras.", en: "The team name goes from 2 to 40 letters." }; }
   return { ok: true, v: { familia, cta, kinds, ask, biz, equipo } };

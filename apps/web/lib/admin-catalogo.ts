@@ -208,6 +208,15 @@ export async function cargoDealer() {
 }
 
 
+/* Nombre (es/en) de toda subcategoría a la que está ligado algún servicio de un negocio, viva o no (apagada o fusionada): el panel del propio negocio la
+   nombra en vez de mostrar su id. Nunca se usa en lo público (eso lee subcategorias_vivas). Una consulta. */
+export async function nombresSubDeServicios(negocio: string): Promise<Record<string, { es: string; en: string }>> {
+  const r = await db().query<{ id: string; es: string | null; en: string | null }>(
+    `select s.id, s.name->>'es' as es, s.name->>'en' as en from subcategories s
+      where s.id in (select i.subcategory_id from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and i.subcategory_id is not null)`, [negocio]);
+  return Object.fromEntries(r.rows.map((x) => [x.id, { es: x.es || x.id, en: x.en || x.es || x.id }]));
+}
+
 /* A2 · Catálogo › una subcategoría › «Experiencia y servicios»: su perfil (cómo se comporta) y sus plantillas de servicios, encendidas y apagadas, cada una con
    cuántos servicios de negocios la usan (una sola consulta agregada). `kinds` = las formas de cobrar que permite el rubro de su categoría (lib/oficios.ts). */
 export type PlantillaAdmin = Plantilla & { usos: number };
@@ -220,7 +229,7 @@ export async function subExperiencia(id: string) {
   const rubro = rubroDe(s.cat), [perfiles, plantillas, hist] = await Promise.all([perfilesDe([id]), plantillasDe([id], false), historial(["subcategory"], id)]);
   const ids = plantillas.map((t) => t.id);
   const usos = new Map((ids.length ? (await db().query<{ id: string; n: number }>(
-    `select template_id::text as id, count(*)::int as n from items where template_id = any($1::bigint[]) group by template_id`, [ids])).rows : []).map((x) => [x.id, x.n]));
+    `select template_id::text as id, count(distinct business_id)::int as n from items where template_id = any($1::bigint[]) and removed_at is null group by template_id`, [ids])).rows : []).map((x) => [x.id, x.n]));
   const perfil: Perfil | null = perfiles.get(id) ?? null;
   return { ...s, rubro, kinds: rubro ? KINDS[rubro] : [], perfil, plantillas: plantillas.map((t) => ({ ...t, usos: usos.get(t.id) ?? 0 })) as PlantillaAdmin[], historial: hist };
 }

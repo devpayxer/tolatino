@@ -10,7 +10,8 @@ import { tx } from "@/lib/db";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { KINDS, rubroDe } from "@/lib/oficios";
-import { perfilesDe, validarPerfil, validarPlantilla } from "@/lib/catalogo-sub";
+import { perfilesDe, validarPerfil, validarPlantilla, type Ask } from "@/lib/catalogo-sub";
+import { ASK_ETIQ, CATEGORIAS_CON_EXPERIENCIA, DONDE_ETIQ, espEtiqueta, kindEtiqueta } from "@/lib/catalogo-sub-comun";
 import type { ResAdm } from "./acciones-colas";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
@@ -30,6 +31,19 @@ async function hacer(fn: (c: PoolClient, s: Staff, E2: (a: string, b: string) =>
 const claveDe = (es: string) => es.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
 const verK = (c: PoolClient, sub: string) => c.query<{ cat: string; es: string }>(`select category_id as cat, name->>'es' as es from subcategories where id = $1 for update`, [sub]);
 const eq = (a: unknown) => JSON.stringify(a);
+/* La auditoría guarda todo en claro: las formas de cobrar con su etiqueta, lo que se le pide al cliente y los datos del negocio con su nombre. */
+const PIDE_TXT: Record<string, string> = { req: "obligatorio", opt: "opcional", no: "no se pide" };
+const askTxt = (a: Ask) => Object.entries(a ?? {}).map(([k, v]) => `${ASK_ETIQ[k as keyof typeof ASK_ETIQ]?.es ?? k}: ${typeof v === "boolean" ? (v ? "sí" : "no") : PIDE_TXT[String(v)] ?? String(v)}`).join(", ") || "—";
+const bizTxt = (b: string[]) => (b ?? []).map((k) => espEtiqueta(k, false)).join(", ") || "—";
+const cobraTxt = (k: string[]) => k.map((x) => kindEtiqueta(x)).join(", ");
+const dondeTxt = (w: unknown) => DONDE_ETIQ[typeof w === "string" ? w : ""]?.es ?? String(w);
+/* Solo lo que de verdad cambió (más lo que siempre identifica el renglón). */
+function cambios(antes: Record<string, unknown>, despues: Record<string, unknown>, siempre: Record<string, unknown> = {}) {
+  const b: Record<string, unknown> = { ...siempre }, a: Record<string, unknown> = {};
+  for (const k of Object.keys({ ...antes, ...despues })) if (eq(antes[k]) !== eq(despues[k])) { b[k] = antes[k] ?? "—"; a[k] = despues[k] ?? "—"; }
+  return { before: b, after: a };
+}
+const sinExperiencia = (E2: (a: string, b: string) => string) => E2("Esta categoría todavía no tiene experiencia por subcategoría.", "This category does not have a per-subcategory experience yet.");
 
 /* Guardar (o crear) el perfil: cómo se comporta la subcategoría. */
 export async function perfilGuardar(sub: string, datos: Datos, motivo: string): Promise<ResAdm> {
@@ -40,6 +54,7 @@ export async function perfilGuardar(sub: string, datos: Datos, motivo: string): 
   return hacer(async (c, s) => {
     const x = (await verK(c, sub)).rows[0];
     if (!x) return E2("Esa subcategoría no existe.", "That subcategory does not exist.");
+    if (!CATEGORIAS_CON_EXPERIENCIA.includes(x.cat)) return sinExperiencia(E2);
     const rubro = rubroDe(x.cat);
     if (!rubro) return E2("Esta categoría todavía no tiene servicios sugeridos.", "This category does not have suggested services yet.");
     const v = validarPerfil(KINDS[rubro], datos ?? {});
@@ -54,9 +69,11 @@ export async function perfilGuardar(sub: string, datos: Datos, motivo: string): 
        on conflict (subcategory_id) do update set family = excluded.family, cta = excluded.cta, kinds = excluded.kinds, ask = excluded.ask, biz_fields = excluded.biz_fields,
          staff_label = excluded.staff_label, updated_at = now(), updated_by = excluded.updated_by`,
       [sub, v.v.familia, v.v.cta, v.v.kinds, JSON.stringify(v.v.ask), v.v.biz, v.v.equipo ? JSON.stringify(v.v.equipo) : null, s.id]);
+    const claro = (p: { familia: string; cta: string; kinds: string[]; ask: Ask; biz: string[]; equipo: { es: string } | null }) =>
+      ({ familia: p.familia, boton: p.cta, cobra: cobraTxt(p.kinds), pide_al_cliente: askTxt(p.ask), datos_del_negocio: bizTxt(p.biz), equipo: p.equipo?.es ?? "—" });
+    const d = antes ? cambios(claro(antes), claro(v.v), { subcategoria: x.es }) : { before: { perfil: "—" }, after: claro(v.v) };
     await auditar(c, { actor: s.id, action: antes ? "catalogo.sub.perfil" : "catalogo.sub.perfil_crear", targetKind: "subcategory", targetId: sub,
-      before: antes ? { familia: antes.familia, boton: antes.cta, cobra: antes.kinds.join(", "), equipo: antes.equipo?.es ?? "—" } : { perfil: "—" },
-      after: { familia: v.v.familia, boton: v.v.cta, cobra: v.v.kinds.join(", "), equipo: v.v.equipo?.es ?? "—" }, reason: m });
+      before: d.before, after: d.after, reason: m });
     return null;
   }, E2("Guardado. La página y el panel lo leen al instante.", "Saved. The page and the panel read it right away."));
 }
@@ -69,7 +86,9 @@ export async function plantillaAgregar(sub: string, datos: Datos, motivo: string
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   const nombre = limpio((datos?.name as { es?: unknown } | undefined)?.es, 80);
   return hacer(async (c, s) => {
-    if (!(await verK(c, sub)).rows[0]) return E2("Esa subcategoría no existe.", "That subcategory does not exist.");
+    const k = (await verK(c, sub)).rows[0];
+    if (!k) return E2("Esa subcategoría no existe.", "That subcategory does not exist.");
+    if (!CATEGORIAS_CON_EXPERIENCIA.includes(k.cat)) return sinExperiencia(E2);
     const p = (await perfilesDe([sub], c)).get(sub);
     if (!p) return E2("Primero crea la experiencia de esta subcategoría.", "First create this subcategory’s experience.");
     // La clave sale del nombre en español; si ya existe en esta subcategoría se le suma un número. No cambia al renombrar.
@@ -84,7 +103,7 @@ export async function plantillaAgregar(sub: string, datos: Datos, motivo: string
       `insert into service_templates (subcategory_id, key, sort, name, descr, svc_kind, duration_min, attrs, questions, coordina, updated_by)
        values ($1, $2, (select coalesce(max(sort), 0) + 1 from service_templates where subcategory_id = $1), $3::jsonb, $4::jsonb, $5, $6, $7::jsonb, $8::jsonb, $9, $10) returning id::text`,
       [sub, t.key, JSON.stringify(t.name), JSON.stringify(t.desc), t.k, t.dur, JSON.stringify(t.a), JSON.stringify(t.preguntas), t.coordina, s.id])).rows[0]!.id;
-    await auditar(c, { actor: s.id, action: "catalogo.sub.plantilla_agregar", targetKind: "subcategory", targetId: sub, before: { servicio: "—" }, after: { servicio: t.name.es, clave: t.key, cobra: t.k, plantilla: id }, reason: m });
+    await auditar(c, { actor: s.id, action: "catalogo.sub.plantilla_agregar", targetKind: "subcategory", targetId: sub, before: { servicio: "—" }, after: { servicio: t.name.es, clave: t.key, cobra: kindEtiqueta(t.k), plantilla: id }, reason: m });
     return null;
   }, E2("Servicio agregado. Los negocios lo ven como sugerido.", "Service added. Businesses see it as suggested."));
 }
@@ -96,7 +115,11 @@ export async function plantillaEditar(id: string, datos: Datos, motivo: string):
   const m = limpio(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   return hacer(async (c, s) => {
-    const x = (await c.query<{ sub: string; key: string; name: { es: string; en: string }; descr: unknown; k: string; dur: number | null; a: unknown; q: unknown; coordina: boolean }>(
+    // Primero se bloquea la subcategoría (como al agregar y al mover), después la plantilla.
+    const de = (await c.query<{ sub: string }>(`select subcategory_id as sub from service_templates where id = $1`, [id])).rows[0];
+    if (!de) return E2("Ese servicio no existe.", "That service does not exist.");
+    await verK(c, de.sub);
+    const x = (await c.query<{ sub: string; key: string; name: { es: string; en: string }; descr: { es?: string; en?: string } | null; k: string; dur: number | null; a: { w?: unknown } | null; q: { es: string }[] | null; coordina: boolean }>(
       `select subcategory_id as sub, key, name, descr, svc_kind as k, duration_min as dur, attrs as a, questions as q, coordina from service_templates where id = $1 for update`, [id])).rows[0];
     if (!x) return E2("Ese servicio no existe.", "That service does not exist.");
     const p = (await perfilesDe([x.sub], c)).get(x.sub);
@@ -107,8 +130,13 @@ export async function plantillaEditar(id: string, datos: Datos, motivo: string):
     if (eq([x.name, x.descr, x.k, x.dur, x.a, x.q, x.coordina]) === eq([t.name, t.desc, t.k, t.dur, t.a, t.preguntas, t.coordina])) return E2("No cambió nada.", "Nothing changed.");
     await c.query(`update service_templates set name = $2::jsonb, descr = $3::jsonb, svc_kind = $4, duration_min = $5, attrs = $6::jsonb, questions = $7::jsonb, coordina = $8, updated_at = now(), updated_by = $9 where id = $1`,
       [id, JSON.stringify(t.name), JSON.stringify(t.desc), t.k, t.dur, JSON.stringify(t.a), JSON.stringify(t.preguntas), t.coordina, s.id]);
+    const claro = (p: { name: { es: string; en?: string }; desc: { es?: string } | null; k: string; dur: number | null; a: { w?: unknown } | null; q: { es: string }[] | null; coordina: boolean }) => ({
+      servicio: p.name.es, nombre_en: p.name.en || "—", descripcion: p.desc?.es || "—", cobra: kindEtiqueta(p.k), minutos: p.dur ?? "—", donde: dondeTxt(p.a?.w ?? ""),
+      preguntas: (p.q ?? []).map((y) => y.es).join(" · ") || "—", se_coordina: p.coordina ? "sí" : "no" });
+    const d = cambios(claro({ name: x.name, desc: x.descr, k: x.k, dur: x.dur, a: x.a, q: x.q, coordina: x.coordina }), claro({ name: t.name, desc: t.desc, k: t.k, dur: t.dur, a: t.a, q: t.preguntas, coordina: t.coordina }),
+      { servicio: x.name.es, plantilla: id });
     await auditar(c, { actor: s.id, action: "catalogo.sub.plantilla_editar", targetKind: "subcategory", targetId: x.sub,
-      before: { servicio: x.name.es, cobra: x.k, minutos: x.dur ?? "—", plantilla: id }, after: { servicio: t.name.es, cobra: t.k, minutos: t.dur ?? "—", plantilla: id }, reason: m });
+      before: d.before, after: d.after, reason: m });
     return null;
   }, E2("Guardado. Los servicios que ya creó cada negocio no cambian.", "Saved. The services each business already created don’t change."));
 }
@@ -120,13 +148,23 @@ export async function plantillaEstado(id: string, encender: boolean, motivo: str
   const m = limpio(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   return hacer(async (c, s) => {
-    const x = (await c.query<{ sub: string; es: string; status: string }>(`select subcategory_id as sub, name->>'es' as es, status from service_templates where id = $1 for update`, [id])).rows[0];
+    // Primero se bloquea la subcategoría (como al agregar y al mover), después la plantilla.
+    const de = (await c.query<{ sub: string }>(`select subcategory_id as sub from service_templates where id = $1`, [id])).rows[0];
+    if (!de) return E2("Ese servicio no existe.", "That service does not exist.");
+    await verK(c, de.sub);
+    const x = (await c.query<{ sub: string; es: string; status: string; k: string }>(`select subcategory_id as sub, name->>'es' as es, status, svc_kind as k from service_templates where id = $1 for update`, [id])).rows[0];
     if (!x) return E2("Ese servicio no existe.", "That service does not exist.");
     if ((x.status === "on") === (encender === true)) return encender ? E2("Ya está encendido.", "It is already on.") : E2("Ya está apagado.", "It is already off.");
-    const n = (await c.query<{ n: number }>(`select count(*)::int as n from items where template_id = $1`, [id])).rows[0]!.n;
+    if (encender) {
+      // Al encender, su forma de cobrar tiene que seguir en la experiencia de la subcategoría.
+      const p = (await perfilesDe([x.sub], c)).get(x.sub);
+      if (!p || !p.kinds.includes(x.k)) return E2("Esa forma de cobrar ya no está en la experiencia de esta subcategoría: cambia primero cómo se cobra.", "That way to charge is no longer in this subcategory’s experience: change how it is charged first.");
+    }
+    // Cuántos negocios lo usan (no cuántos servicios): cada negocio cuenta una vez y lo quitado no cuenta.
+    const n = (await c.query<{ n: number }>(`select count(distinct business_id)::int as n from items where template_id = $1 and removed_at is null`, [id])).rows[0]!.n;
     await c.query(`update service_templates set status = $2, updated_at = now(), updated_by = $3 where id = $1`, [id, encender ? "on" : "off", s.id]);
     await auditar(c, { actor: s.id, action: encender ? "catalogo.sub.plantilla_encender" : "catalogo.sub.plantilla_apagar", targetKind: "subcategory", targetId: x.sub,
-      before: { servicio: x.es, estado: x.status === "on" ? "sugerido" : "apagado", plantilla: id }, after: { estado: encender ? "sugerido" : "apagado", negocios: `${n} ${n === 1 ? "servicio de negocio" : "servicios de negocios"}` }, reason: m });
+      before: { servicio: x.es, estado: x.status === "on" ? "sugerido" : "apagado", plantilla: id }, after: { estado: encender ? "sugerido" : "apagado", negocios: `${n} ${n === 1 ? "negocio lo usa" : "negocios lo usan"}` }, reason: m });
     return null;
   }, encender ? E2("Encendido: vuelve a sugerirse.", "On: it is suggested again.") : E2("Apagado: ya no se sugiere. Lo que los negocios ya crearon se queda.", "Off: no longer suggested. What businesses already created stays."));
 }

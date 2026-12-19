@@ -5,7 +5,11 @@
        (apps/web/lib/oficios.ts), «ask» con sus claves y valores cerrados, biz_fields y equipo;
      · cada servicio: key único en su subcategoría (^[a-z0-9_]{2,40}$), nombre ES 2–60 y EN ≤ 60, forma de cobrar dentro de los kinds de su
        subcategoría, duración 5–480 o nula, attrs solo con claves de Attrs (oficios.ts) y «w» válido, máximo 3 preguntas {es, en}.
+     · «servicios» es una lista; cada biz_fields es una clave de ESP (apps/web/lib/catalogo-sub-comun.ts); cada subcategoría existe en
+       packages/db/seeds/catalogo.sql.
    «coordina»: true = se coordina por teléfono. Sin precio: el precio lo pone el negocio.
+   Corregir un texto que ya está servido (un nombre, una descripción, una pregunta) NO se hace aquí: como esta migración solo inserta lo que falta,
+   la corrección va como UPDATE en una migración aparte, escrita a mano y con su vuelta atrás.
    La migración se llama NNNN_catalogo_<rubro>_v<version>.sql (NNNN: el siguiente número libre). Una migración servida no se edita: si ya existe
    la de esa versión y el contenido cambió, falla (sube «version» en el JSON: la nueva solo inserta lo que falta, «on conflict … do nothing»).
    Uso: node scripts/catalogo/generar.mjs [auto]        escribe (o confirma) la migración
@@ -32,6 +36,14 @@ const attrsTxt = /export type Attrs = \{([\s\S]*?)\n\};/.exec(of)?.[1];
 if (!attrsTxt) throw new Error("no encuentro el tipo Attrs en apps/web/lib/oficios.ts");
 const ATTRS = [...attrsTxt.matchAll(/([a-z]+)\?:/g)].map((m) => m[1]);
 
+// Las claves de los datos del negocio (biz_fields) salen de ESP; las subcategorías, de la semilla del catálogo.
+const comun = readFileSync(join(RAIZ, "apps/web/lib/catalogo-sub-comun.ts"), "utf8");
+const espTxt = /export const ESP: Record<string, EspClave> = \{([\s\S]*?)\n\};/.exec(comun)?.[1];
+if (!espTxt) throw new Error("no encuentro ESP en apps/web/lib/catalogo-sub-comun.ts");
+const ESP = [...espTxt.matchAll(/^\s{2}([a-z0-9_]+): \{/gm)].map((m) => m[1]);
+const semilla = readFileSync(join(RAIZ, "packages/db/seeds/catalogo.sql"), "utf8");
+const SUBS = new Set([...semilla.matchAll(/'(NEG-[A-Z]+-\d{2,3})'/g)].map((m) => m[1]));
+
 const fuente = join(RAIZ, `packages/db/catalogo/${rubro}.json`);
 const d = JSON.parse(readFileSync(fuente, "utf8"));
 const errores = [];
@@ -46,6 +58,7 @@ for (const s of d.subcategorias ?? []) {
   const id = String(s.id ?? ""), w = id || "(sin id)";
   if (!new RegExp(`^${cat}-\\d{2,3}$`).test(id)) mal(w, `el id no es ${cat}-NN`);
   if (vistos.has(id)) mal(w, "subcategoría repetida");
+  if (!SUBS.has(id)) mal(w, "no existe en packages/db/seeds/catalogo.sql");
   vistos.add(id);
   if (!FAMILIAS.includes(s.familia)) mal(w, `familia «${s.familia}» fuera de ${FAMILIAS.join(", ")}`);
   if (!CTAS.includes(s.cta)) mal(w, `cta «${s.cta}» fuera de ${CTAS.join(", ")}`);
@@ -58,9 +71,11 @@ for (const s of d.subcategorias ?? []) {
     else mal(w, `ask.${k}: clave fuera de ${[...ASK3, ...ASKB].join(", ")}`);
   }
   if (!Array.isArray(s.biz_fields) || s.biz_fields.length > 20 || s.biz_fields.some((x) => !/^[a-z0-9_]{2,40}$/.test(x))) mal(w, "biz_fields: hasta 20 claves ^[a-z0-9_]{2,40}$");
+  else for (const x of s.biz_fields) if (!ESP.includes(x)) mal(w, `biz_fields: «${x}» no es una clave de ESP (${ESP.join(", ")})`);
+  if (!Array.isArray(s.servicios)) mal(w, "servicios tiene que ser una lista");
   if (s.equipo != null && !bi(s.equipo, 2, 40)) mal(w, "equipo: {es 2–40, en ≤ 40}");
   const keys = new Set();
-  (s.servicios ?? []).forEach((t, i) => {
+  (Array.isArray(s.servicios) ? s.servicios : []).forEach((t, i) => {
     const q = `${w} · servicio ${i + 1} (${t.key ?? "sin key"})`;
     if (!/^[a-z0-9_]{2,40}$/.test(String(t.key ?? ""))) mal(q, "key ^[a-z0-9_]{2,40}$");
     if (keys.has(t.key)) mal(q, "key repetida en la subcategoría");
