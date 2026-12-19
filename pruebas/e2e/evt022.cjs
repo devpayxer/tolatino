@@ -38,14 +38,13 @@ const DIAS_FILA = (d) => `d.local_date = '${d}'`;
   const ADMID = sql(`select id from users where phone = '+1${ADMIN}'`);
   sql(`update businesses set modules_on = array(select distinct x from unnest(modules_on || array['eventos']) x), modules_off = modules_off - 'eventos' where id = '${NEG}'`);
   // ── La siembra: 100 eventos con géneros, formatos, precios, edades, mesas, artistas y series; fechas de hoy a +13 días ──
-  // Son «en otro lugar»: un evento «en mi local» lleva siempre el punto de su negocio (lo pone la base) y aquí se reparten por el mapa.
   const tk = (p) => JSON.stringify([{ id: 'gen', n: { es: 'General', en: 'General' }, s: { es: '', en: '' }, p, cap: 50, off: false }]);
   const mesas = JSON.stringify([{ id: 'm1', z: { es: 'VIP', en: 'VIP' }, seats: 4, min: 10000, dep: 2000, cap: 5 }]);
-  sql(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, submitted_at, approved_at, approved_by, doors_before_min, created_by, min_age, tickets_cfg, tables_cfg, genres, kind, span_days, venue_mode, venue_name, venue_address)
+  sql(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, submitted_at, approved_at, approved_by, doors_before_min, created_by, min_age, tickets_cfg, tables_cfg, genres, kind, span_days)
     select '', 'hzl', '${NEG}', fmt, jsonb_build_object('es', tit || ' ' || i || ' ${TAG}', 'en', tit || ' ' || i || ' ${TAG}'), (now() at time zone 'America/New_York')::date + ((i * 3) % 14), 1200 + (i % 4) * 15, 1320 + (i % 4) * 15,
       case when p > 0 then 'tickets' else 'free' end, 'live', now(), now(), '${ADMID}', 0, '${ADMID}', age,
       case when p > 0 then ('[{"id":"gen","n":{"es":"General","en":"General"},"s":{"es":"","en":""},"p":' || p || ',"cap":50,"off":false}]')::jsonb else '[]'::jsonb end,
-      case when mesa then '${mesas}'::jsonb else '[]'::jsonb end, gen, 'single', 1, 'other', 'Lugar de prueba', '100 Calle de Prueba'
+      case when mesa then '${mesas}'::jsonb else '[]'::jsonb end, gen, 'single', 1
     from (select i, (i % 10) as k from generate_series(1, 100) i) s
     cross join lateral (select case k when 0 then 'noche' when 1 then 'noche' when 2 then 'noche' when 3 then 'noche' when 4 then 'comunidad' when 5 then 'comida' when 6 then 'fe' when 7 then 'clase' when 8 then 'noche' else 'noche' end as fmt,
       case k when 0 then 'Bachata en vivo' when 1 then 'Noche de salsa' when 2 then 'Merengue y típico' when 3 then 'Reguetón y dembow' when 4 then 'Fiesta de la comunidad' when 5 then (case when i % 20 = 5 then 'Karaoke y cena' else 'Cena latina' end)
