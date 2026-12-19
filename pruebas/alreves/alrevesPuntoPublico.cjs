@@ -14,7 +14,8 @@ const casos = [
   [G, P, 'st_dwithin(b.geo_publico, c.center, b.service_radius_mi * 1609.34)', 'st_dwithin(b.geo, c.center, b.service_radius_mi * 1609.34)'], // la zona de servicio con el punto exacto
   [G, L + 'ficha.ts', 'st_distance(b.geo_publico, ${desde})', 'st_distance(b.geo, ${desde})'], // las millas de la ficha
   [G, L + 'mapa.ts', 'st_intersects(b.geo_publico::geometry', 'st_intersects(b.geo::geometry'], // el recuadro del mapa
-  [G, L + 'categoria.ts', 'b.geo_publico', 'b.geo'], // las millas de la lista por categoría
+  [G, L + 'categoria.ts', 'st_distance(b.geo_publico, c.center)', 'st_distance(b.geo, c.center)'], // las millas de la lista por categoría
+  [G, L + 'categoria.ts', 'st_dwithin(b.geo_publico, c.center, ${add(mi * 1609.34)}::float8)', 'st_dwithin(b.geo, c.center, ${add(mi * 1609.34)}::float8)'], // el filtro «a menos de N millas»
   [G, L + 'evt.ts', 'b.geo_publico::text as geo', 'b.geo::text as geo'], // el evento nace con el punto exacto
   [G, L + 'pedir.ts', "st_y((case when o.status in ('confirmed', 'done') then b.geo else b.geo_publico end)::geometry) as lat", 'st_y(b.geo::geometry) as lat'], // el punto exacto de un pedido sin confirmar
   [G, L + 'reservas.ts', "(case when o.status in ('confirmed', 'done') then b.geo else b.geo_publico end)::geometry) as lat", "(case when o.status <> 'cancelled' then b.geo else b.geo_publico end)::geometry) as lat"], // exacto con la reserva pendiente
