@@ -5,7 +5,9 @@
 -- SOLO la base (disparador antes de cada insert o update; un update directo de geo_publico se vuelve a calcular) y nunca la app. businesses.geo
 -- (el exacto) queda para el panel del negocio, el Super Admin y la logística después de confirmar.
 -- El evento «en mi local» (venue_mode = 'own') se ubica en el punto público de su negocio: lo pone un disparador en events (cualquier escritor) y
--- otro en businesses cuando ese punto cambia; events_despues (0106) lo copia a event_dates.
+-- otro en businesses cuando ese punto cambia; events_despues (0106) lo copia a event_dates, y cada fecha de un evento «en mi local» toma al
+-- escribirse el punto de su evento (disparador antes de insert o update en event_dates). El disparador de events lee el punto del negocio con
+-- «for share»: un cambio simultáneo del negocio espera a que el evento quede escrito, y su disparador lo mueve después.
 -- El texto de búsqueda (search_doc) del negocio que trabaja desde casa no lleva su dirección.
 -- businesses no es tabla grande (TABLAS_GRANDES): el relleno va aquí, en una sola sentencia; el índice va aparte, concurrente (0492).
 --
@@ -13,7 +15,8 @@
 -- events.geom para un evento «en mi local» lo reemplaza el disparador por el punto público; search_doc solo deja de llevar la dirección de quien
 -- trabaja desde casa.
 -- Vuelta atrás: la app anterior ignora geo_publico y sigue sirviendo con estos disparadores puestos. Para quitarlo (en otra migración): drop trigger
--- events_punto_publico on events, businesses_geo_publico_eventos y businesses_geo_publico on businesses, y la columna cuando ningún código la lea.
+-- events_punto_publico on events, event_dates_punto_publico on event_dates, businesses_geo_publico_eventos y businesses_geo_publico on businesses,
+-- y la columna cuando ningún código la lea.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -48,12 +51,23 @@ create trigger businesses_geo_publico_eventos after update on businesses for eac
 create or replace function events_punto_publico() returns trigger language plpgsql as $$
 begin
   if new.venue_mode = 'own' then
-    new.geom := (select b.geo_publico from businesses b where b.id = new.business_id);
+    new.geom := (select b.geo_publico from businesses b where b.id = new.business_id for share);
   end if;
   return new;
 end $$;
 drop trigger if exists events_punto_publico on events;
 create trigger events_punto_publico before insert or update on events for each row execute function events_punto_publico();
+
+-- Cada fecha de un evento «en mi local» lleva el punto de su evento, la escriba quien la escriba.
+create or replace function event_dates_punto_publico() returns trigger language plpgsql as $$
+declare g geography;
+begin
+  select e.geom into g from events e where e.id = new.event_id and e.venue_mode = 'own';
+  if found then new.geom := g; end if;
+  return new;
+end $$;
+drop trigger if exists event_dates_punto_publico on event_dates;
+create trigger event_dates_punto_publico before insert or update of geom, event_id on event_dates for each row execute function event_dates_punto_publico();
 
 -- El texto de búsqueda: el cuerpo de 0020/0179 sin la dirección cuando el negocio trabaja desde casa.
 create or replace function businesses_search_doc() returns trigger language plpgsql as $$

@@ -111,7 +111,7 @@ export async function guardarAjustesEvp(negocio: string, actorId: string, p: Aju
 
 /* ── La pantalla de pedir (APP-NEG-EVENTO-PRIVADO, formulario) ── */
 export type PaginaEvp = {
-  negocio: { id: string; nombre: string; foto: string | null; direccion: string | null; ciudad: string };
+  negocio: { id: string; nombre: string; foto: string | null; direccion: string | null; alConfirmar: boolean; ciudad: string };
   aj: AjustesEvp; desde: string; hasta: string; hoy: string; yo: { nombre: string; tel4: string } | null; pendientes: number; maxPend: number;
 };
 export async function paginaEvp(negocio: string, userId: string | null): Promise<PaginaEvp | null> {
@@ -125,7 +125,7 @@ export async function paginaEvp(negocio: string, userId: string | null): Promise
     `select coalesce(nullif(trim(coalesce(first_name, '') || ' ' || coalesce(last_name, '')), ''), '') as nombre, right(phone, 4) as tel4,
             (select count(*)::int from operations where user_id = $1 and kind = 'private_event' and status in ('pending', 'change_proposed')) as n from users where id = $1`, [userId])).rows[0] : null;
   return {
-    negocio: { id: x.id, nombre: x.name, foto: x.foto, direccion: x.address, ciudad }, aj, hoy: x.hoy,
+    negocio: { id: x.id, nombre: x.name, foto: x.foto, direccion: x.address, alConfirmar: x.alConfirmar, ciudad }, aj, hoy: x.hoy,
     desde: masDias(x.hoy, Math.max(aj.leadDays, cfg.evp_anticipacion_dias)), hasta: masDias(x.hoy, cfg.evp_dias_adelante),
     yo: u ? { nombre: u.nombre, tel4: u.tel4 } : null, pendientes: u?.n ?? 0, maxPend: cfg.evp_pendientes_max,
   };
@@ -676,7 +676,7 @@ const menuDe = (d: Record<string, unknown>) => { const m = (d.menu ?? {}) as { k
 const extrasDe = (d: Record<string, unknown>) => ((d.ext as { k?: string; es: string; en: string; cents?: number | null }[] | undefined) ?? []).map((z) => ({ k: String(z.k ?? ""), es: z.es, en: z.en, cents: z.cents ?? null }));
 /* ── El cliente: su solicitud (/privado/[num]) ── */
 export type EvpVista = {
-  numero: string; status: string; detalle: string | null; negocio: { id: string; nombre: string; foto: string | null; direccion: string | null; telefono: string | null; lat: number | null; lng: number | null };
+  numero: string; status: string; detalle: string | null; negocio: { id: string; nombre: string; foto: string | null; direccion: string | null; alConfirmar: boolean; telefono: string | null; lat: number | null; lng: number | null };
   pedido: { occ: string; personas: number; area: string; ymd: string; m: number; horas: number; menu: Bi & { k: string; cents: number | null }; bud: string; ext: (Bi & { k: string; cents: number | null })[]; nota: string | null };
   ymd: string; m: number; dur: number; p: number; quote: Quote | null; acuerdo: Quote | null; cambio: Quote | null; pago: { st: string | null; monto: number; devuelto: number; marca: string | null; l4: string | null };
   /* 9v · Lo que de la devolución no está hecho (cobros › devolucionesDe): en camino o que no salió; la pantalla nunca dice «Te devolvemos» sin mirar. */
@@ -693,10 +693,10 @@ export async function evpVista(userId: string, numero: string): Promise<EvpVista
     propuestas(db(), o.id),
     db().query<{ at: number; kind: string; note: Bi | null }>(`select (extract(epoch from at) * 1000)::float8 as at, kind, note from operation_events where operation_id = $1::bigint order by id`, [o.id]),
     db().query<{ kind: string; nota: string; at: number }>(`select kind, note as nota, (extract(epoch from created_at) * 1000)::float8 as at from private_event_asks where operation_id = $1::bigint order by id`, [o.id]),
-    qAcceso<{ foto: string | null; dir: string | null; tel: string | null; lat: number | null; lng: number | null; marca: string | null; l4: string | null; resena: boolean }>({ usuario: userId },
-      `select b.logo_url as foto, b.address as dir, b.phone as tel, st_y(b.geo::geometry) as lat, st_x(b.geo::geometry) as lng,
+    qAcceso<{ foto: string | null; dir: string | null; alConfirmar: boolean; tel: string | null; lat: number | null; lng: number | null; marca: string | null; l4: string | null; resena: boolean }>({ usuario: userId },
+      `select b.logo_url as foto, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, st_y((case when o.status in ('confirmed', 'done') then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when o.status in ('confirmed', 'done') then b.geo else b.geo_publico end)::geometry) as lng,
               (select p.card_brand from payments p where p.operation_id = $2::bigint and p.kind = 'deposit') as marca, (select p.card_last4 from payments p where p.operation_id = $2::bigint and p.kind = 'deposit') as l4,
-              exists (select 1 from reviews r where r.operation_id = $2::bigint) as resena from businesses b where b.id = $1`, [o.biz, o.id]),
+              exists (select 1 from reviews r where r.operation_id = $2::bigint) as resena from businesses b join operations o on o.id = $2::bigint where b.id = $1`, [o.biz, o.id]),
     db().query<{ nombre: string; tel4: string }>(`select coalesce(nullif(trim(coalesce(first_name, '') || ' ' || coalesce(last_name, '')), ''), '') as nombre, right(phone, 4) as tel4 from users where id = $1`, [userId]),
     valores("evp_cancelar_h", "evp_cambios_max"),
   ]);
@@ -708,7 +708,7 @@ export async function evpVista(userId: string, numero: string): Promise<EvpVista
       where s.is_on and b.status = 'active' and b.city_id = $1 and b.id <> $2 and s.capacity >= $3 order by b.name limit 2`, [o.city, o.biz, o.p])).rows : [];
   const d = o.det as Record<string, unknown>, bb = b.rows[0]!;
   return {
-    numero, status: o.status, detalle: o.detail, negocio: { id: o.biz, nombre: o.negocio, foto: bb.foto, direccion: bb.dir, telefono: bb.tel, lat: bb.lat, lng: bb.lng },
+    numero, status: o.status, detalle: o.detail, negocio: { id: o.biz, nombre: o.negocio, foto: bb.foto, direccion: bb.dir, alConfirmar: bb.alConfirmar, telefono: bb.tel, lat: bb.lat, lng: bb.lng },
     pedido: { occ: String(d.occ ?? ""), personas: o.p, area: String(d.area ?? "salon"), ymd: o.ymd, m: o.m, horas: Number(d.horas ?? Math.round(o.dur / 60)), menu: menuDe(d), bud: String(d.bud ?? ""), ext: extrasDe(d), nota: o.nota },
     ymd: o.ymd, m: o.m, dur: o.dur, p: o.p, quote, acuerdo, cambio, pago: { st: o.pst, monto: o.amount ?? 0, devuelto: o.refunded ?? 0, marca: bb.marca, l4: bb.l4 },
     devolucion: o.status === "cancelled" ? await devolucionesDe(o.id) : { camino: 0, fallida: 0 },
