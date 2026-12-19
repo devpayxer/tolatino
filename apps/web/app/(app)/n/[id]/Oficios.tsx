@@ -5,8 +5,9 @@
    (Ficha · servicios / Servicio · opciones), compuestas con el sistema de diseño. El servidor recalcula todo al enviar. */
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ComponentType, type MouseEvent } from "react";
+import { useEffect, useId, useState, type ComponentType, type MouseEvent } from "react";
 import type { Casa, OficioPub, OficiosPublico, Vehiculo } from "@/lib/oficios-publico";
+import type { AskServicio } from "@/lib/catalogo-sub";
 import { detalleL, precioL } from "@/lib/oficios-texto";
 import { casaElegir, casaGuardar, vehiculoElegir, vehiculoGuardar } from "./acciones-oficio";
 import { abrirComoLlegar } from "@/lib/como-llegar";
@@ -45,7 +46,7 @@ const WH = (es: unknown): [string, string][] => { const E2 = (a: string, b: stri
 const AGE = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["5", E2("Menos de 5 años", "Under 5 years")], ["10", E2("5 a 10", "5 to 10")], ["20", E2("10 a 20", "10 to 20")], ["mas", E2("Más de 20", "Over 20")], ["ns", E2("No sé", "Not sure")]]; };
 const lab = (L: [string, string][], k: string | null) => L.find((z) => z[0] === k)?.[1] ?? "";
 export const vehName = (v: Vehiculo, es: boolean) => `${v.year} ${mkName(v.make, es)} ${v.model}`;
-export const vehMeta = (v: Vehiculo, es: boolean) => `${SZ(es)[v.size] ?? ""}${v.mileage ? ` · ${v.mileage.toLocaleString("en-US")} mi` : ""}${v.tire ? `${es ? " · gomas " : " · tires "}${v.tire}` : ""}`.toUpperCase();
+export const vehMeta = (v: Vehiculo, es: boolean) => `${SZ(es)[v.size] ?? ""}${v.mileage ? ` · ${v.mileage.toLocaleString("en-US")} mi` : ""}${v.tire ? `${es ? " · gomas " : " · tires "}${v.tire}` : ""}${v.placa ? `${es ? " · placa " : " · plate "}${v.placa}` : ""}${v.vin ? ` · VIN …${v.vin.slice(-6)}` : ""}`.toUpperCase();
 export const casaMeta = (c: Casa, es: boolean) => [lab(TIPO(es), c.kind), c.beds != null ? `${c.beds}${es ? " cuartos" : " bedrooms"}` : "", c.baths ? `${c.baths}${es ? " baños" : " baths"}` : "", lab(OWN(es), c.tenure)].filter(Boolean).join(" · ").toUpperCase();
 
 /* ¿Trabajan con tu vehículo o llegan a tu casa? (diseño compat; el servidor lo vuelve a revisar al enviar). */
@@ -145,7 +146,7 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
 export type Of = NonNullable<ReturnType<typeof useOficio>>;
 
 function Fila({ v, it, tarjeta }: { v: Of; it: Of["top"][number]; tarjeta?: boolean }) {
-  const cta = !v.op.can || it.k === "grua" ? v.E2("Llamar", "Call") : it.walk ? v.E2("Ver", "See") : it.acc ? ctaEtiqueta(ACC_ETIQ[it.acc], !v.es) : "Booking";
+  const cta = !v.op.can || it.k === "grua" ? v.E2("Llamar", "Call") : it.walk ? v.E2("Ver", "See") : it.acc ? ctaEtiqueta(ACC_ETIQ[it.acc], !v.es) : v.auto ? v.E2("Reservar", "Book") : "Booking";
   return (
     <div className={tarjeta ? "flex items-center gap-[13px] rounded-[18px] border border-ink/[.08] bg-white p-3.5" : "flex items-center gap-[13px] border-b border-ink/[.07] py-3.5"}>
       <button type="button" onClick={(e) => v.abrir(it.id, e)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-[13px] text-left">
@@ -351,16 +352,40 @@ const Chips = ({ k, items, help }: { k: string; items: { l: string; on: boolean;
   <div><div className={K}>{k}</div><div className="mt-2 flex flex-wrap gap-2">{items.map((x) => <Chip key={x.l} variant={x.on ? "selected" : "filter"} onClick={x.onClick}>{x.l}</Chip>)}</div>{help && <div className="mt-2 rounded-[12px] bg-pro/[.14] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-pro-ink">{help}</div>}</div>
 );
 
-export function HojaVehiculo({ v }: { v: Of }) {
+/* B3 · Lo que el perfil del servicio le pide al cliente en la reserva y en el pre-estimado, aparte del vehículo y las fotos: «¿va por seguro?» (sin prometer
+   cobertura) y las preguntas propias del servicio (hasta 3, texto corto, opcionales). Lo comparten Booking y Pre-estimado; el servidor vuelve a validar todo. */
+export function PreguntasServicio({ es, pide, resp, setResp, seguro, setSeguro }: { es: boolean; pide: AskServicio; resp: string[]; setResp: (r: string[]) => void; seguro: boolean | null; setSeguro: (x: boolean | null) => void }) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), uid = useId();
+  return (
+    <>
+      {pide.ask.seguro && (
+        <div role="group" aria-labelledby={`${uid}s`}><div id={`${uid}s`} className={K}>{E2("¿VA POR SEGURO? · OPCIONAL", "IS INSURANCE INVOLVED? · OPTIONAL")}</div>
+          <div className="mt-2 flex flex-wrap gap-2">{([[true, E2("Sí, va por seguro", "Yes, insurance")], [false, E2("No", "No")]] as const).map(([k, l]) => <Chip key={String(k)} variant={seguro === k ? "selected" : "filter"} onClick={() => setSeguro(seguro === k ? null : k)}>{l}</Chip>)}</div>
+          <div className="mt-2 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("El negocio confirma con tu aseguradora; aquí no se promete cobertura.", "The business confirms with your insurer; no coverage is promised here.")}</div></div>
+      )}
+      {pide.preguntas.slice(0, 3).map((q, i) => (
+        <div key={i}><label htmlFor={`${uid}q${i}`} className="block text-[13px] font-bold leading-[1.4]">{nm(q)}</label>
+          <input id={`${uid}q${i}`} value={resp[i] ?? ""} maxLength={200} onChange={(e) => setResp(pide.preguntas.slice(0, 3).map((_, j) => (j === i ? e.target.value.slice(0, 200) : resp[j] ?? "")))} placeholder={E2("Opcional", "Optional")}
+            className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 text-[13px] font-medium outline-none" /></div>
+      ))}
+    </>
+  );
+}
+
+export function HojaVehiculo({ v, vin = false }: { v: Of; vin?: boolean }) {
   const { E2, es } = v;
   const [modo, setModo] = useState<"list" | "form">(v.vehs.length ? "list" : "form");
-  const [f, setF] = useState<{ mk: string; model: string; other: string; y: number | null; mi: string; sz: string; tire: string; mkOpen: boolean }>({ mk: "", model: "", other: "", y: null, mi: "", sz: "", tire: "", mkOpen: false });
-  const [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  const [f, setF] = useState<{ mk: string; model: string; other: string; y: number | null; mi: string; sz: string; tire: string; mkOpen: boolean; placa: string; vin: string }>({ mk: "", model: "", other: "", y: null, mi: "", sz: "", tire: "", mkOpen: false, placa: "", vin: "" });
+  const [err, setErr] = useState(""), [errC, setErrC] = useState<{ placa?: string; vin?: string }>({}), [busy, setBusy] = useState(false);
   if (v.sheet !== "veh") return null;
   const M = MODELOS[f.mk], modelo = M ? f.model : f.other.trim(), can = !!(f.mk && f.y && f.sz && modelo.length >= 1);
-  const guardar = async () => { if (!can || busy) return; setBusy(true); setErr("");
-    const r = await vehiculoGuardar({ year: f.y!, make: f.mk, model: modelo, mileage: f.mi ? Number(f.mi) : null, size: f.sz, tire: f.tire || null }).catch(() => null); setBusy(false);
-    if (r?.ok) { v.setVehs(r.lista); v.setSheet(null); } else setErr(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo guardar.", "Could not save.")); };
+  const guardar = async () => { if (!can || busy) return; setBusy(true); setErr(""); setErrC({});
+    const r = await vehiculoGuardar({ year: f.y!, make: f.mk, model: modelo, mileage: f.mi ? Number(f.mi) : null, size: f.sz, tire: f.tire || null, ...(vin ? { placa: f.placa || null, vin: f.vin || null } : {}) }).catch(() => null); setBusy(false);
+    if (r?.ok) { v.setVehs(r.lista); v.setSheet(null); } else if (r && !r.ok) {
+      const m = es ? r.msg.es : r.msg.en;
+      const campo = vin && /VIN/.test(r.msg.es) ? "vin" : vin && /placa/i.test(r.msg.es) ? "placa" : null;
+      if (campo) { setErrC({ [campo]: m }); setTimeout(() => document.getElementById(`veh-${campo}-e`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 60); } else setErr(m);
+    } else setErr(E2("No se pudo guardar.", "Could not save.")); };
   const elegir = async (id: string) => { const r = await vehiculoElegir(id).catch(() => null); if (r?.ok) v.setVehs(r.lista); };
   const lista = modo === "list" && v.vehs.length > 0;
   return (
@@ -381,6 +406,13 @@ export function HojaVehiculo({ v }: { v: Of }) {
         <Chips k={E2("AÑO", "YEAR")} items={Array.from({ length: 27 }, (_, i) => new Date().getFullYear() - i).map((y) => ({ l: String(y), on: f.y === y, onClick: () => setF({ ...f, y }) }))} />
         <div><div className={K}>{E2("MILLAJE · OPCIONAL", "MILEAGE · OPTIONAL")}</div><input aria-label={E2("Millaje", "Mileage")} inputMode="numeric" value={f.mi} onChange={(e) => setF({ ...f, mi: e.target.value.replace(/\D/g, "").slice(0, 7) })} placeholder={E2("Ej.: 84200", "E.g. 84200")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" /></div>
         <Chips k={E2("TIPO", "TYPE")} items={(["c", "s", "v", "m", "d"] as const).map((k) => ({ l: SZ(es)[k]!, on: f.sz === k, onClick: () => setF({ ...f, sz: k }) }))} />
+        {vin && <>
+          <div><label htmlFor="veh-placa" className={K}>{E2("PLACA · OPCIONAL", "PLATE · OPTIONAL")}</label><input id="veh-placa" value={f.placa} aria-invalid={!!errC.placa} aria-describedby={errC.placa ? "veh-placa-e" : undefined} onChange={(e) => setF({ ...f, placa: e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, "").slice(0, 12) })} placeholder={E2("Ej.: ABC1234", "E.g. ABC1234")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
+            {errC.placa && <div id="veh-placa-e" role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{errC.placa}</div>}</div>
+          <div><label htmlFor="veh-vin" className={K}>{E2("VIN (17 CARACTERES) · OPCIONAL", "VIN (17 CHARACTERS) · OPTIONAL")}</label><input id="veh-vin" value={f.vin} aria-invalid={!!errC.vin} aria-describedby={errC.vin ? "veh-vin-e" : undefined} onChange={(e) => setF({ ...f, vin: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 17) })} placeholder="1HGCM82633A004352" className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
+            {errC.vin && <div id="veh-vin-e" role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{errC.vin}</div>}
+            <div className="mt-1.5 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Con la placa o el VIN, el taller da con la pieza exacta.", "With the plate or VIN, the shop finds the exact part.")}</div></div>
+        </>}
         <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Se guarda en tu cuenta. El precio, el estimado y la garantía van con tu vehículo.", "Saved to your account. The price, estimate and warranty go with your vehicle.")}</div>
       </>)}
     </Marco>

@@ -12,7 +12,7 @@ import type { HorasVisita } from "@/lib/visitas";
 import { subirFoto } from "@/lib/subir-foto";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { useVerificacion } from "../../../pago/Verificacion";
-import { HojaCasa, HojaVehiculo, casaMeta, compatCasa, compatVeh, depositoVer, useOficio, vehMeta, vehName } from "../Oficios";
+import { HojaCasa, HojaVehiculo, PreguntasServicio, casaMeta, compatCasa, compatVeh, depositoVer, useOficio, vehMeta, vehName } from "../Oficios";
 import { horasDeVisita, pedirVisita } from "./acciones";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -33,10 +33,10 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const LIGHTS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["ce", E2("Check engine", "Check engine")], ["bat", E2("Batería", "Battery")], ["temp", E2("Temperatura", "Temperature")], ["abs", E2("Frenos o ABS", "Brakes or ABS")], ["oil", E2("Aceite", "Oil")], ["tpms", E2("Presión de gomas", "Tire pressure")]]; };
 const AREAS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["cocina", E2("Cocina", "Kitchen")], ["bano", E2("Baño", "Bathroom")], ["sotano", E2("Sótano", "Basement")], ["cuarto", E2("Cuarto", "Bedroom")], ["sala", E2("Sala", "Living room")], ["afuera", E2("Afuera", "Outside")], ["toda", E2("Toda la casa", "Whole house")]]; };
 
-export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = null }: {
+export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = null, pide = null }: {
   op: OficiosPublico; svcId: string; inicial: { opts: Record<string, number>; adds: number[]; w: string | null; z: number | null }; es: boolean;
   pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; yo: boolean; pre?: { num: string; lo: number; hi: number; nota: string; mode: string } | null; warr?: string | null;
-  pide?: AskServicio | null; // B3 · lo que pide el perfil de la subcategoría del servicio (null = sin perfil); la pantalla lo usa en la pieza siguiente
+  pide?: AskServicio | null; // B3 · lo que pide el perfil de la subcategoría del servicio (null = sin perfil: todo como siempre)
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
@@ -44,6 +44,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const s = op.servicios.find((x) => x.id === svcId)!, a = s.a ?? {}, auto = op.rubro === "auto", nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [paso, setPaso] = useState(0), [i, setI] = useState(0), [hSel, setH] = useState<number | null>(null), [H, setHoras] = useState<HorasVisita | null>(null), [cargando, setCargando] = useState(true);
   const [luces, setLuces] = useState<string[]>([]), [area, setArea] = useState<string | null>(null), [nota, setNota] = useState(pre?.nota ?? ""), [fotos, setFotos] = useState<{ id: string; url: string }[]>([]), [subiendo, setSubiendo] = useState(false);
+  const [resp, setResp] = useState<string[]>([]), [seguro, setSeguro] = useState<boolean | null>(null);
   const [acceso, setAcceso] = useState<"casa" | "llave">("casa"), [accNota, setAccNota] = useState(""), [landlord, setLandlord] = useState(false), [piezas, setPiezas] = useState(false), [sms, setSms] = useState(true);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null);
   const [hoja, setHoja] = useState(false), [declinada, setDeclinada] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
@@ -64,8 +65,12 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   if (warr) total = 0;
   let dep = warr ? 0 : depositoVer(op, s, total);
   if (!auto && total > 100000) dep = Math.min(dep, Math.floor(total / 3));
-  const cp = auto ? compatVeh(op, v.veh, es) : compatCasa(op, v.casa, es), dato = auto ? v.veh : v.casa, ok0 = !!dato && !!cp?.ok;
+  const cp = auto ? compatVeh(op, v.veh, es) : compatCasa(op, v.casa, es), dato = auto ? v.veh : v.casa;
   const inq = !auto && v.casa?.tenure === "inq", desdeK = ["desde", "cotiza", "pres", "diag", "visita", "hora", "area"].includes(s.k);
+  // B3 · Con perfil de subcategoría (solo Auto) el paso pide lo que el perfil dice; sin perfil, como siempre. El servidor vuelve a validar.
+  const P = auto ? pide : null, vehM = P ? P.ask.veh ?? "req" : "req", fotosM = P ? P.ask.fotos ?? (desdeK ? "opt" : "no") : desdeK ? "opt" : "no", sinto = P ? !!P.ask.sintomas : true;
+  const okVeh = vehM === "no" || (vehM === "opt" && !dato) || (!!dato && !!cp?.ok), okFoto = fotosM !== "req" || fotos.length > 0, ok0 = okVeh && okFoto;
+  const pideVin = !!P && !!P.ask.vin && P.ask.vin !== "no", verPlaca = !!P && P.ask.vin !== "no" && !!(v.veh?.placa || v.veh?.vin);
   const precioL = s.k === "cotiza" ? E2("Se cotiza", "Quoted") : `${["desde", "pres"].includes(s.k) ? E2("Desde ", "From ") : ""}${s.k === "hora" ? `${dinero(total)}/h` : total ? dinero(total) : E2("Gratis", "Free")}`;
   const ymd = H?.dias[i]?.ymd ?? op.hoy, dowN = new Date(`${ymd}T12:00:00Z`).getUTCDay(), diaL = `${DL(es)[dowN]} ${Number(ymd.slice(8))}`;
   const dias = (H?.dias ?? []).map((d) => ({ id: `d${d.i}`, dow: d.i === 0 ? E2("HOY", "TODAY") : DOW(es)[d.dow], num: d.num, off: d.off }));
@@ -83,7 +88,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   };
   const necesitaTarjeta = dep > 0;
   const listo = ok0 && hSel != null && (!inq || landlord) && (!necesitaTarjeta || !!tarjeta);
-  const falta = !dato ? (auto ? E2("Agrega tu vehículo", "Add your vehicle") : E2("Agrega tu casa", "Add your home")) : !cp?.ok ? cp?.t ?? "" : hSel == null ? (auto ? E2("Elige día y hora", "Choose day and time") : E2("Elige la franja", "Choose the window"))
+  const falta = !okVeh ? (!dato ? (auto ? E2("Agrega tu vehículo", "Add your vehicle") : E2("Agrega tu casa", "Add your home")) : cp?.t ?? "") : !okFoto ? E2("Agrega al menos una foto", "Add at least one photo") : hSel == null ? (auto ? E2("Elige día y hora", "Choose day and time") : E2("Elige la franja", "Choose the window"))
     : inq && !landlord ? E2("Confirma el permiso de tu landlord", "Confirm your landlord’s permission") : necesitaTarjeta && !tarjeta ? E2("Elige la tarjeta para el depósito", "Choose the card for the deposit") : "";
   const okPaso = paso === 0 ? ok0 : paso === 1 ? hSel != null : listo;
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
@@ -92,7 +97,8 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
     if (!listo || ocupado || hSel == null) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await pedirVisita(op.negocio.id, { ...q, i, m: hSel, nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), pre: pre?.num ?? null, warr, luces, area, acceso: auto ? null : acceso, accesoNota: accNota, landlord, piezas })
+    const r = await pedirVisita(op.negocio.id, { ...q, i, m: hSel, nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), pre: pre?.num ?? null, warr, luces, area, acceso: auto ? null : acceso, accesoNota: accNota, landlord, piezas,
+      ...(P ? { resp: resp.slice(0, P.preguntas.length), seguro: P.ask.seguro ? seguro : null } : {}) })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/cita/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
@@ -123,17 +129,17 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
       {pre && <div data-screen-label="Booking · con tu pre-estimado" className="flex items-start gap-2.5 rounded-[14px] bg-signal/[.14] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="dollar" size={16} color="var(--tl-open-text)" /></span>
         <span className="text-pretty text-[12.5px] font-bold leading-[1.45] text-open-text">{pre.mode === "pq" ? E2(`Con tu presupuesto ${pre.num}: ${rangoPre}. Tus fotos ya van en la cita.`, `With your quote ${pre.num}: ${rangoPre}. Your photos go with the booking.`)
           : E2(`Con tu pre-estimado ${pre.num}: ${rangoPre}. Tus fotos ya van en la cita.`, `With your pre-estimate ${pre.num}: ${rangoPre}. Your photos go with the booking.`)}</span></div>}
-      <button type="button" onClick={() => v.setSheet(auto ? "veh" : "casa")} className="flex w-full items-center gap-3 rounded-[15px] bg-paper px-3.5 py-[13px] text-left">
+      {vehM !== "no" && <button type="button" onClick={() => v.setSheet(auto ? "veh" : "casa")} className="flex w-full items-center gap-3 rounded-[15px] bg-paper px-3.5 py-[13px] text-left">
         <span className="grid h-[42px] w-[42px] flex-none place-items-center rounded-[13px] bg-ink"><Icon name={auto ? "car" : "home"} size={20} color="var(--tl-white)" /></span>
         <span className="min-w-0 flex-1">
-          <span className="block font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{auto ? E2("TU VEHÍCULO", "YOUR VEHICLE") : E2("VA A TU CASA", "COMING TO YOUR HOME")}</span>
+          <span className="block font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{auto ? (vehM === "opt" ? E2("TU VEHÍCULO · OPCIONAL", "YOUR VEHICLE · OPTIONAL") : E2("TU VEHÍCULO", "YOUR VEHICLE")) : E2("VA A TU CASA", "COMING TO YOUR HOME")}</span>
           <span className="mt-1 block text-[14.5px] font-bold leading-[1.3]">{auto ? (v.veh ? vehName(v.veh, es) : E2("Agrega tu vehículo", "Add your vehicle")) : v.casa ? v.casa.dir : E2("Agrega tu casa", "Add your home")}</span>
           {dato && <span className="mt-[3px] block font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">{auto && v.veh ? vehMeta(v.veh, es) : v.casa ? casaMeta(v.casa, es) : ""}</span>}
           {cp && <span className="mt-1.5 flex items-center gap-[5px] text-[11.5px] font-bold" style={{ color: cp.ok ? ("warn" in cp && cp.warn ? "var(--tl-pro-ink)" : "var(--tl-open-text)") : "var(--tl-danger)" }}><Icon name={cp.ok && !("warn" in cp && cp.warn) ? "check" : "warning"} size={13} color="currentColor" />{cp.t}</span>}
         </span>
         <span className="flex-none text-[12.5px] font-bold text-action">{dato ? E2("Cambiar", "Change") : E2("Agregar", "Add")}</span>
-      </button>
-      {auto && ["diag", "desde", "cotiza"].includes(s.k) && (
+      </button>}
+      {auto && sinto && ["diag", "desde", "cotiza"].includes(s.k) && (
         <div><div className={K}>{E2("¿QUÉ LUCES ESTÁN ENCENDIDAS? · OPCIONAL", "WHICH LIGHTS ARE ON? · OPTIONAL")}</div>
           <div className="mt-2 flex flex-wrap gap-2">{LIGHTS(es).map(([k, l1]) => <Chip key={k} variant={luces.includes(k) ? "selected" : "filter"} onClick={() => setLuces(luces.includes(k) ? luces.filter((z) => z !== k) : [...luces, k])}>{l1}</Chip>)}</div></div>
       )}
@@ -141,20 +147,21 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
         <div><div className={K}>{E2("¿DÓNDE ES?", "WHERE IS IT?")}</div>
           <div className="mt-2 flex flex-wrap gap-2">{AREAS(es).map(([k, l1]) => <Chip key={k} variant={area === k ? "selected" : "filter"} onClick={() => setArea(area === k ? null : k)}>{l1}</Chip>)}</div></div>
       )}
-      <div>
+      {sinto && <div>
         <div className="flex justify-between gap-2.5"><span className={K}>{auto ? E2("¿QUÉ LE PASA? · OPCIONAL", "WHAT IS WRONG? · OPTIONAL") : E2("¿QUÉ PASA? · OPCIONAL", "WHAT IS HAPPENING? · OPTIONAL")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{nota.length}/400</span></div>
         <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 400))} rows={3} aria-label={auto ? E2("Qué le pasa", "What is wrong") : E2("Qué pasa", "What is happening")}
           placeholder={auto ? E2("Ej.: chilla al frenar y el timón tiembla", "E.g. squeals when braking and the wheel shakes") : E2("Ej.: gotea debajo del fregadero desde ayer", "E.g. leaking under the sink since yesterday")}
           className="mt-2 box-border w-full resize-none rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13px] font-medium leading-[1.5] outline-none" />
-      </div>
-      {desdeK && (
-        <div><div className={K}>{E2("FOTOS · OPCIONAL", "PHOTOS · OPTIONAL")}</div>
+      </div>}
+      {fotosM !== "no" && (
+        <div><div className={K}>{fotosM === "req" ? E2("FOTOS · AL MENOS UNA", "PHOTOS · AT LEAST ONE") : E2("FOTOS · OPCIONAL", "PHOTOS · OPTIONAL")}</div>
           <div className="mt-[9px] flex flex-wrap gap-2.5">
             {fotos.map((f) => <span key={f.id} className="relative h-[68px] w-[68px] rounded-[13px] bg-photo-bg" style={{ backgroundImage: fotoFondo(f.url, 68), backgroundSize: "cover" }}><button type="button" aria-label={E2("Quitar foto", "Remove photo")} onClick={() => setFotos((L) => L.filter((z) => z.id !== f.id))} className="absolute -right-1.5 -top-1.5 grid h-[22px] w-[22px] place-items-center rounded-full bg-ink"><Icon name="close" size={10} color="var(--tl-white)" strokeWidth={2.6} /></button></span>)}
             {fotos.length < 6 && <button type="button" disabled={subiendo} onClick={() => fileRef.current?.click()} className="box-border flex h-[68px] w-[68px] flex-col items-center justify-center gap-1 rounded-[13px] border-[1.5px] border-dashed border-ink/[.22] text-ink/60"><Icon name="image" size={18} color="rgba(11,14,18,.6)" /><span className="text-[10.5px] font-bold">{subiendo ? "…" : E2("Agregar", "Add")}</span></button>}
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void subir(e.target.files?.[0]); e.target.value = ""; }} />
           </div></div>
       )}
+      {P && <PreguntasServicio es={es} pide={P} resp={resp} setResp={setResp} seguro={seguro} setSeguro={setSeguro} />}
     </div>
   );
   const bloqueHora = (
@@ -178,7 +185,10 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
       )}
     </div>
   );
-  const filas: [string, string][] = [[E2("SERVICIO", "SERVICE"), nm(s.name)], [auto ? E2("VEHÍCULO", "VEHICLE") : E2("CASA", "HOME"), auto && v.veh ? vehName(v.veh, es) : v.casa?.dir ?? "—"],
+  const resR: [string, string][] = P ? [...(P.ask.seguro && seguro != null ? [[E2("SEGURO", "INSURANCE"), seguro ? E2("Sí, va por seguro", "Yes, insurance") : E2("No", "No")] as [string, string]] : []),
+    ...P.preguntas.slice(0, 3).flatMap((q, i) => (resp[i]?.trim() ? [[nm(q), resp[i]!.trim()] as [string, string]] : []))] : [];
+  const filas: [string, string][] = [[E2("SERVICIO", "SERVICE"), nm(s.name)], ...(vehM === "no" || (vehM === "opt" && !v.veh) ? [] : [[auto ? E2("VEHÍCULO", "VEHICLE") : E2("CASA", "HOME"), auto && v.veh ? vehName(v.veh, es) : v.casa?.dir ?? "—"] as [string, string]]),
+    ...(verPlaca && v.veh ? [[E2("PLACA O VIN", "PLATE OR VIN"), [v.veh.placa, v.veh.vin].filter(Boolean).join(" · ")] as [string, string]] : []), ...resR,
     [E2("CUÁNDO", "WHEN"), cuandoL], ...(auto ? [[E2("TU CARRO", "YOUR CAR"), a.days ? E2(`En el taller ${a.days[0]}–${a.days[1]} días`, `At the shop ${a.days[0]}–${a.days[1]} days`) : wL] as [string, string]] : [[E2("DÓNDE", "WHERE"), area ? (AREAS(es).find((z) => z[0] === area)?.[1] ?? "") : E2("Tu casa", "Your home")] as [string, string]]),
     [E2("NEGOCIO", "BUSINESS"), op.negocio.nombre]];
   // Cómo se cobra (diseño payNote): hoy · al llegar o al dejarlo · al terminar.
@@ -268,7 +278,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
           </aside>
         </div>
       </div>
-      <HojaVehiculo v={v} />
+      <HojaVehiculo v={v} vin={pideVin} />
       <HojaCasa v={v} />
       {V.hoja}
       {hoja && pago && (

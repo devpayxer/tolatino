@@ -8,7 +8,7 @@ import { useRef, useState, type ComponentType } from "react";
 import type { OficiosPublico } from "@/lib/oficios-publico";
 import type { AskServicio } from "@/lib/catalogo-sub";
 import { subirFoto } from "@/lib/subir-foto";
-import { HojaCasa, HojaVehiculo, casaMeta, compatCasa, compatVeh, useOficio, vehMeta, vehName } from "../Oficios";
+import { HojaCasa, HojaVehiculo, PreguntasServicio, casaMeta, compatCasa, compatVeh, useOficio, vehMeta, vehName } from "../Oficios";
 import { pedirPreEstimado } from "./acciones";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -22,19 +22,22 @@ const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const LIGHTS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["ce", E2("Check engine", "Check engine")], ["bat", E2("Batería", "Battery")], ["temp", E2("Temperatura", "Temperature")], ["abs", E2("Frenos o ABS", "Brakes or ABS")], ["oil", E2("Aceite", "Oil")], ["tpms", E2("Presión de gomas", "Tire pressure")]]; };
 const AREAS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["cocina", E2("Cocina", "Kitchen")], ["bano", E2("Baño", "Bathroom")], ["sotano", E2("Sótano", "Basement")], ["cuarto", E2("Cuarto", "Bedroom")], ["sala", E2("Sala", "Living room")], ["afuera", E2("Afuera", "Outside")], ["toda", E2("Toda la casa", "Whole house")]]; };
 
-export function PreEstimado({ op, svcId, es, yo }: { op: OficiosPublico; svcId: string; es: boolean; yo: boolean; pide?: AskServicio | null }) {
+export function PreEstimado({ op, svcId, es, yo, pide = null }: { op: OficiosPublico; svcId: string; es: boolean; yo: boolean; pide?: AskServicio | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const v = useOficio(op, es, yo)!;
   const s = op.servicios.find((x) => x.id === svcId)!, auto = op.rubro === "auto", nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [luces, setLuces] = useState<string[]>([]), [area, setArea] = useState<string | null>(null), [nota, setNota] = useState(""), [code, setCode] = useState("");
   const [marca, setMarca] = useState(""), [edad, setEdad] = useState(""), [cuando, setCuando] = useState("sem");
   const [fotos, setFotos] = useState<{ id: string; url: string }[]>([]), [subiendo, setSubiendo] = useState(false), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
+  const [rps, setRps] = useState<string[]>([]), [seguro, setSeguro] = useState<boolean | null>(null);
   const fileRef = useRef<HTMLInputElement>(null), clave = useRef(uuid());
   const cp = auto ? compatVeh(op, v.veh, es) : compatCasa(op, v.casa, es), dato = auto ? v.veh : v.casa;
   const resp = op.pol.resp * 3 >= 60 ? `${Math.round((op.pol.resp * 3) / 60)} h` : `${Math.max(30, op.pol.resp * 3)} min`;
-  const okSym = auto ? luces.length > 0 || nota.trim().length >= 10 : nota.trim().length >= 10;
-  const miss = [!dato ? (auto ? E2("Agrega tu vehículo", "Add your vehicle") : E2("Agrega tu casa", "Add your home")) : null, cp && !cp.ok ? cp.t : null, !auto && !area ? E2("Elige dónde es", "Choose where it is") : null,
-    !fotos.length ? E2("Agrega al menos una foto", "Add at least one photo") : null, !okSym ? (auto ? E2("Cuéntanos qué le pasa", "Tell us what is wrong") : E2("Cuéntanos qué pasa (al menos 10 letras)", "Tell us what is going on (at least 10 characters)")) : null].filter(Boolean) as string[];
+  // B3 · Con perfil de subcategoría (solo Auto): vehículo, fotos y luces según el perfil; sin perfil, como siempre (el servidor exige lo mismo).
+  const P = auto ? pide : null, vehM = P ? P.ask.veh ?? "req" : "req", fotosM = P ? P.ask.fotos ?? "opt" : "req", luzM = !P || P.ask.sintomas !== false, pideVin = !!P && !!P.ask.vin && P.ask.vin !== "no";
+  const okSym = auto && luzM ? luces.length > 0 || nota.trim().length >= 10 : nota.trim().length >= 10;
+  const miss = [!dato && vehM === "req" ? (auto ? E2("Agrega tu vehículo", "Add your vehicle") : E2("Agrega tu casa", "Add your home")) : null, dato && cp && !cp.ok ? cp.t : null, !auto && !area ? E2("Elige dónde es", "Choose where it is") : null,
+    fotosM === "req" && !fotos.length ? E2("Agrega al menos una foto", "Add at least one photo") : null, !okSym ? (auto ? (luzM ? E2("Cuéntanos qué le pasa", "Tell us what is wrong") : E2("Cuéntanos qué necesitas (al menos 10 letras)", "Tell us what you need (at least 10 characters)")) : E2("Cuéntanos qué pasa (al menos 10 letras)", "Tell us what is going on (at least 10 characters)")) : null].filter(Boolean) as string[];
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 6) return;
@@ -46,7 +49,8 @@ export function PreEstimado({ op, svcId, es, yo }: { op: OficiosPublico; svcId: 
     if (!yo) return entrar();
     if (miss.length || ocupado) return;
     setOcupado(true); setError(null);
-    const r = await pedirPreEstimado({ negocio: op.negocio.id, svc: s.id, luces, nota, code, cuando, area, marca, edad, fotos: fotos.map((f) => f.id), clave: clave.current }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    const r = await pedirPreEstimado({ negocio: op.negocio.id, svc: s.id, luces, nota, code, cuando, area, marca, edad, fotos: fotos.map((f) => f.id), clave: clave.current,
+      ...(P ? { resp: rps.slice(0, P.preguntas.length), seguro: P.ask.seguro ? seguro : null } : {}) }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
     if (r.ok) router.push(`/pre/${r.numero}`); else setError(es ? r.msg.es : r.msg.en);
   };
@@ -64,23 +68,23 @@ export function PreEstimado({ op, svcId, es, yo }: { op: OficiosPublico; svcId: 
           <div className="mt-[5px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{op.negocio.nombre.toUpperCase()}</div>
           <span className="mt-2 inline-block rounded-[9px] bg-signal/20 px-2 py-1 font-mono text-[9px] font-bold tracking-[0.1em] text-open-text">{E2("GRATIS · NO TE COMPROMETE", "FREE · NO COMMITMENT")}</span></div>
       </div>
-      <div className={`flex flex-col gap-4 p-4 ${caja}`}>
+      {vehM !== "no" && <div className={`flex flex-col gap-4 p-4 ${caja}`}>
         <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{auto ? E2("Tu vehículo", "Your vehicle") : E2("Tu casa", "Your home")}</div>
         <button type="button" onClick={() => v.setSheet(auto ? "veh" : "casa")} className="flex w-full items-center gap-3 rounded-[15px] bg-paper px-3.5 py-[13px] text-left">
           <span className="grid h-[42px] w-[42px] flex-none place-items-center rounded-[13px] bg-ink"><Icon name={auto ? "car" : "home"} size={20} color="var(--tl-white)" /></span>
           <span className="min-w-0 flex-1">
-            <span className="block font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{dato ? (auto ? E2("TU VEHÍCULO", "YOUR VEHICLE") : E2("TU CASA", "YOUR HOME")) : E2("OBLIGATORIO", "REQUIRED")}</span>
+            <span className="block font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{dato ? (auto ? E2("TU VEHÍCULO", "YOUR VEHICLE") : E2("TU CASA", "YOUR HOME")) : vehM === "opt" ? E2("OPCIONAL", "OPTIONAL") : E2("OBLIGATORIO", "REQUIRED")}</span>
             <span className="mt-1 block text-[14.5px] font-bold leading-[1.3]">{auto ? (v.veh ? vehName(v.veh, es) : E2("Agrega tu vehículo", "Add your vehicle")) : v.casa ? v.casa.dir : E2("Agrega tu casa", "Add your home")}</span>
             {dato && <span className="mt-[3px] block font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">{auto && v.veh ? vehMeta(v.veh, es) : v.casa ? casaMeta(v.casa, es) : ""}</span>}
             {cp && <span className="mt-1.5 flex items-center gap-[5px] text-[11.5px] font-bold" style={{ color: cp.ok ? "var(--tl-open-text)" : "var(--tl-danger)" }}><Icon name={cp.ok ? "check" : "warning"} size={13} color="currentColor" />{cp.t}</span>}
           </span>
           <span className="flex-none text-[12.5px] font-bold text-action">{dato ? E2("Cambiar", "Change") : E2("Agregar", "Add")}</span>
         </button>
-      </div>
+      </div>}
       <div className={`flex flex-col gap-4 p-4 ${caja}`}>
-        <div><div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{auto ? E2("¿Qué le pasa?", "What is wrong?") : E2("¿Qué pasa?", "What is going on?")}</div>
+        <div><div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{auto ? (luzM ? E2("¿Qué le pasa?", "What is wrong?") : E2("¿Qué necesitas?", "What do you need?")) : E2("¿Qué pasa?", "What is going on?")}</div>
           <div className="mt-1 text-[12px] font-medium text-ink/60">{E2("Mientras más detalle, más cerrado el rango.", "The more detail, the tighter the range.")}</div></div>
-        {auto ? (
+        {auto && !luzM ? null : auto ? (
           <div><div className={K}>{E2("LUCES ENCENDIDAS", "WARNING LIGHTS ON")}</div>
             <div className="mt-2 flex flex-wrap gap-2">{LIGHTS(es).map(([k, l1]) => <Chip key={k} variant={luces.includes(k) ? "selected" : "filter"} onClick={() => setLuces(luces.includes(k) ? luces.filter((z) => z !== k) : [...luces, k])}>{l1}</Chip>)}</div></div>
         ) : (
@@ -104,15 +108,19 @@ export function PreEstimado({ op, svcId, es, yo }: { op: OficiosPublico; svcId: 
           </div>
         )}
       </div>
-      <div className={`flex flex-col gap-3 p-4 ${caja}`}>
-        <div className="flex items-baseline justify-between gap-2.5"><span className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("Fotos", "Photos")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{fotos.length} / 6</span></div>
+      {fotosM !== "no" && <div className={`flex flex-col gap-3 p-4 ${caja}`}>
+        <div className="flex items-baseline justify-between gap-2.5"><span className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{fotosM === "opt" ? E2("Fotos · opcional", "Photos · optional") : E2("Fotos", "Photos")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{fotos.length} / 6</span></div>
         <div className="text-[12px] font-medium leading-[1.5] text-ink/60">{auto ? E2("La pieza, la luz del tablero o donde suena.", "The part, the dash light or where the noise is.") : E2("Lo que se ve: la fuga, el equipo, la pared o la medida.", "What you can see: the leak, the equipment, the wall or the size.")}</div>
         <div className="flex flex-wrap gap-2.5">
           {fotos.map((f) => <span key={f.id} className="relative h-[76px] w-[76px] rounded-[13px] bg-photo-bg" style={{ backgroundImage: fotoFondo(f.url, 76), backgroundSize: "cover" }}><button type="button" aria-label={E2("Quitar foto", "Remove photo")} onClick={() => setFotos((L) => L.filter((z) => z.id !== f.id))} className="absolute -right-1.5 -top-1.5 grid h-[22px] w-[22px] place-items-center rounded-full bg-ink"><Icon name="close" size={10} color="var(--tl-white)" strokeWidth={2.6} /></button></span>)}
           {fotos.length < 6 && <button type="button" disabled={subiendo} onClick={() => (yo ? fileRef.current?.click() : entrar())} className="box-border flex h-[76px] w-[76px] flex-col items-center justify-center gap-1 rounded-[13px] border-[1.5px] border-dashed border-ink/[.22] text-ink/60"><Icon name="image" size={18} color="rgba(11,14,18,.6)" /><span className="text-[10.5px] font-bold">{subiendo ? E2("Subiendo…", "Uploading…") : E2("Foto", "Photo")}</span></button>}
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void subir(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
-      </div>
+      </div>}
+      {P && (P.ask.seguro || P.preguntas.length > 0) && <div className={`flex flex-col gap-4 p-4 ${caja}`}>
+        <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("Sobre tu servicio", "About your service")}</div>
+        <PreguntasServicio es={es} pide={P} resp={rps} setResp={setRps} seguro={seguro} setSeguro={setSeguro} />
+      </div>}
       <div className={`flex flex-col gap-2.5 p-4 ${caja}`} role="radiogroup" aria-label={E2("¿Para cuándo?", "When do you need it?")}>
         <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("¿Para cuándo?", "When do you need it?")}</div>
         {WHEN.map(([k, l, sub]) => { const on = cuando === k; return (
@@ -144,7 +152,7 @@ export function PreEstimado({ op, svcId, es, yo }: { op: OficiosPublico; svcId: 
       </div>
       <div className="mx-auto max-w-[620px] px-4 pt-4">{cuerpo}<div className="mt-4 hidden lg:block">{barra}</div></div>
       <div data-screen-label="Pre-estimado · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px] lg:hidden">{barra}</div>
-      <HojaVehiculo v={v} />
+      <HojaVehiculo v={v} vin={pideVin} />
       <HojaCasa v={v} />
     </div>
   );
