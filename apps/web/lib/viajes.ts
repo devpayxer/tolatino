@@ -93,7 +93,7 @@ export async function bookingViaje(negocio: string, svcId: string, userId: strin
   }
   const dirs = s.k !== "asiento" && userId ? (await c.query<{ id: string; t: string; enZona: boolean; def: boolean }>(
     `select a.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as t, a.is_default as def,
-            coalesce(a.geo is null or bz.geo is null or bz.service_radius_mi is null or st_dwithin(a.geo, bz.geo, bz.service_radius_mi * 1609.344), true) as "enZona"
+            coalesce(a.geo is null or bz.geo_publico is null or bz.service_radius_mi is null or st_dwithin(a.geo, bz.geo_publico, bz.service_radius_mi * 1609.344), true) as "enZona"
        from user_addresses a, businesses bz where bz.id = $2 and a.user_id = $1 and a.removed_at is null order by a.is_default desc, a.created_at limit 10`, [userId, negocio])).rows : [];
   return { negocio: { id: x.id, nombre: x.name, foto: x.foto, ciudad: b.ciudad, direccion: x.address }, svc: s, hoy: x.hoy, dias, aj: await ajustes(c, negocio), enApp: !!x.cuenta,
     booking: x.plan === "pro" && x.mods.includes("citas") && !x.off.citas && !x.off.svc && !(s.k === "cotiza" && x.off.cot) && await licOk(c, negocio), zone: b.zone, dirs };
@@ -177,7 +177,7 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
       if (!f.pickup || !UUID.test(String(f.pickup))) { await c.query("rollback"); return no("Elige dónde te recogen.", "Pick where they pick you up."); }
       const p = (await c.query<{ t: string; ok: boolean }>(
         `select concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as t,
-                coalesce(a.geo is null or b.geo is null or b.service_radius_mi is null or st_dwithin(a.geo, b.geo, b.service_radius_mi * 1609.344), true) as ok
+                coalesce(a.geo is null or b.geo_publico is null or b.service_radius_mi is null or st_dwithin(a.geo, b.geo_publico, b.service_radius_mi * 1609.344), true) as ok
            from user_addresses a, businesses b where a.id = $1::uuid and a.user_id = $2 and a.removed_at is null and b.id = $3`, [f.pickup, userId, negocio])).rows[0];
       if (!p) { await c.query("rollback"); return no("Esa dirección ya no está.", "That address is gone."); }
       if (!p.ok) { await c.query("rollback"); return no(`Esa dirección queda fuera de la zona de ${x.name}.`, `That address is outside ${x.name}'s area.`); }

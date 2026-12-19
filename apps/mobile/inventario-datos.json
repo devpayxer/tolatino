@@ -289,6 +289,7 @@
     "businesses.address_ref": "La referencia pública de la dirección del negocio.",
     "businesses.phone": "El teléfono público del negocio.",
     "businesses.email": "El correo de contacto del negocio.",
+    "businesses.geo_publico": "El punto público del negocio (derivado por la base: su punto, o el centro de su zona de ~500 m si trabaja desde casa); es lo que sale en su página y en las listas.",
     "seed_listings.address": "Directorio de negocios sembrado (datos públicos del negocio).",
     "seed_listings.phone": "Directorio de negocios sembrado (teléfono público del negocio).",
     "zones.streets": "Calles de una zona de entrega del negocio (mapa).",

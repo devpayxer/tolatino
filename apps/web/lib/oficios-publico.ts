@@ -151,8 +151,8 @@ export async function misCasas(userId: string, negocio: string | null): Promise<
   return (await db().query<Casa>(
     `select h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, a.label, h.kind, h.tenure, h.beds, h.baths::float as baths, h.sqft, h.year_band as year, h.pets, h.heat, h.heat_age as "heatAge",
             h.water_heater as wh, h.wh_age as "whAge", h.access_note as access, h.is_default as def,
-            case when b.geo is not null and a.geo is not null then round((ST_Distance(a.geo, b.geo) / 1609.344)::numeric, 1)::float end as millas,
-            coalesce(b.id is null or a.geo is null or b.geo is null or ST_DWithin(a.geo, b.geo, coalesce(b.service_radius_mi, 20) * 1609.344), true) as "enZona"
+            case when b.geo_publico is not null and a.geo is not null then round((ST_Distance(a.geo, b.geo_publico) / 1609.344)::numeric, 1)::float end as millas,
+            coalesce(b.id is null or a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344), true) as "enZona"
        from user_homes h join user_addresses a on a.id = h.address_id left join businesses b on b.id = $2
       where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 10`, [userId, negocio])).rows;
 }

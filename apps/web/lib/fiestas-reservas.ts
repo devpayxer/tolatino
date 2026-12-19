@@ -90,7 +90,7 @@ export async function bookingFiesta(negocio: string, svcId: string, userId: stri
       `select b.id, b.name as nombre, b.address as dir from businesses b where b.city_id = $1 and b.category_id = 'NEG-FIESTA' and b.status = 'active' and b.subcategory_ids && array['NEG-FIESTA-07']::text[] and b.id <> $2 order by b.name limit 40`, [x.city, negocio]) : Promise.resolve({ rows: [] }));
   const A = await (va && userId ? c.query<{ id: string; t: string; enZona: boolean; def: boolean }>(
       `select a.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as t, a.is_default as def,
-              coalesce(a.geo is null or bz.geo is null or st_dwithin(a.geo, bz.geo, bz.service_radius_mi * 1609.344), true) as "enZona"
+              coalesce(a.geo is null or bz.geo_publico is null or st_dwithin(a.geo, bz.geo_publico, bz.service_radius_mi * 1609.344), true) as "enZona"
          from user_addresses a, businesses bz where bz.id = $2 and a.user_id = $1 and a.removed_at is null order by a.is_default desc, a.created_at limit 10`, [userId, negocio]) : Promise.resolve({ rows: [] }));
   return {
     negocio: { id: x.id, nombre: x.name, foto: x.foto, ciudad: b.ciudad, direccion: x.address, telefono: x.phone },
@@ -150,12 +150,12 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
       if (!d || !["casa", "salon"].includes(d.k) || !d.id) { await c.query("rollback"); return no("Elige dónde es la fiesta.", "Pick where the party is."); }
       const r = d.k === "casa"
         ? (await c.query<{ t: string; mi: number | null; ok: boolean }>(
-          `select concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as t, case when a.geo is null or b.geo is null then null else round((st_distance(a.geo, b.geo) / 1609.344)::numeric, 1)::float end as mi,
-                  coalesce(a.geo is null or b.geo is null or st_dwithin(a.geo, b.geo, $3::int * 1609.344), true) as ok
+          `select concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as t, case when a.geo is null or b.geo_publico is null then null else round((st_distance(a.geo, b.geo_publico) / 1609.344)::numeric, 1)::float end as mi,
+                  coalesce(a.geo is null or b.geo_publico is null or st_dwithin(a.geo, b.geo_publico, $3::int * 1609.344), true) as ok
              from user_addresses a, businesses b where a.id = $1::uuid and a.user_id = $2 and a.removed_at is null and b.id = $4`, [uuidONulo(d.id), userId, zone, negocio])).rows[0]
         : (await c.query<{ t: string; mi: number | null; ok: boolean }>(
-          `select v.name || coalesce(' · ' || v.address, '') as t, case when v.geo is null or b.geo is null then null else round((st_distance(v.geo, b.geo) / 1609.344)::numeric, 1)::float end as mi,
-                  coalesce(v.geo is null or b.geo is null or st_dwithin(v.geo, b.geo, $2::int * 1609.344), true) as ok
+          `select v.name || coalesce(' · ' || v.address, '') as t, case when v.geo is null or b.geo_publico is null then null else round((st_distance(v.geo, b.geo_publico) / 1609.344)::numeric, 1)::float end as mi,
+                  coalesce(v.geo is null or b.geo_publico is null or st_dwithin(v.geo, b.geo_publico, $2::int * 1609.344), true) as ok
              from businesses v, businesses b where v.id = $1 and v.status = 'active' and v.category_id = 'NEG-FIESTA' and b.id = $3`, [d.id, zone, negocio])).rows[0];
       if (!r) { await c.query("rollback"); return no("Esa dirección ya no está. Elige otra.", "That address is gone. Pick another."); }
       if (!r.ok) { await c.query("rollback"); return no(`Queda fuera de la zona de ${x.name} (hasta ${zone} millas).`, `It is outside ${x.name}'s area (up to ${zone} miles).`); }

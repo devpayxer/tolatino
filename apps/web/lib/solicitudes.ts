@@ -67,7 +67,7 @@ async function suyo(c: Q, userId: string, negocio: string, rubro: "auto" | "hoga
   }
   const h = (await c.query<{ id: string; dir: string; tenure: string; enZona: boolean }>(
     `select h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, h.tenure,
-            coalesce(a.geo is null or b.geo is null or ST_DWithin(a.geo, b.geo, coalesce(b.service_radius_mi, 20) * 1609.344), true) as "enZona"
+            coalesce(a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344), true) as "enZona"
        from user_homes h join user_addresses a on a.id = h.address_id join businesses b on b.id = $2
       where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1`, [userId, negocio])).rows[0];
   if (!h) return no("Agrega tu casa.", "Add your home.");
@@ -404,8 +404,8 @@ export async function candidatosPq(userId: string | null, negocio: string, svc: 
     `with o as (select b.subcategory_ids as subs, b.city_id from businesses b join items i on i.business_id = b.id where b.id = $1 and i.id = $2::bigint and i.svc_kind = 'pres' and b.category_id = 'NEG-HOGAR'),
           casa as (select a.geo from user_homes h join user_addresses a on a.id = h.address_id where h.user_id = $3::uuid and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1)
      select b.id, b.name as nombre, b.logo_url as foto, p.id::text as item, p.price_cents as visita,
-            coalesce((select a.geo is null or b.geo is null or ST_DWithin(a.geo, b.geo, coalesce(b.service_radius_mi, 20) * 1609.344) from casa a), true) as ok,
-            (select round((ST_Distance(a.geo, b.geo) / 1609.344)::numeric, 1)::float from casa a where a.geo is not null and b.geo is not null) as millas,
+            coalesce((select a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344) from casa a), true) as ok,
+            (select round((ST_Distance(a.geo, b.geo_publico) / 1609.344)::numeric, 1)::float from casa a where a.geo is not null and b.geo_publico is not null) as millas,
             case when p.svc_attrs ? 'days' then array[(p.svc_attrs->'days'->>0)::int, (p.svc_attrs->'days'->>1)::int] end as dias
        from o, businesses b left join business_stats_cache st on st.business_id = b.id
        join lateral (select i.id, i.price_cents, i.svc_attrs from items i where i.business_id = b.id and i.module = 'svc' and i.svc_kind = 'pres' and i.removed_at is null and i.sell and i.status = 'live'
@@ -511,7 +511,7 @@ async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null):
     return (await c.query<CandEm>(
       `with p as (select st_setsrid(st_point($1::float8, $2::float8), 4326)::geography as g)
        select b.id, b.name as nombre, b.logo_url as foto, b.phone as telefono, i.id::text as item, i.price_cents as salida, coalesce((i.svc_attrs->>'sur')::int, 0) as recargo,
-              coalesce(t.emergency_eta_min, 60) as eta, round((ST_Distance(p.g, b.geo) / 1609.344)::numeric, 1)::float as millas
+              coalesce(t.emergency_eta_min, 60) as eta, round((ST_Distance(p.g, b.geo_publico) / 1609.344)::numeric, 1)::float as millas
          from p, businesses b join trade_settings t on t.business_id = b.id left join business_stats_cache st on st.business_id = b.id
          join lateral (select i.id, i.price_cents, i.svc_attrs from items i
                         where i.business_id = b.id and i.module = 'svc' and i.svc_kind = 'grua' and i.removed_at is null and i.sell and i.status = 'live' and i.price_cents > 0
@@ -519,19 +519,19 @@ async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null):
                                    then i.svc_attrs->'sym' ? $3 else b.subcategory_ids && $4::text[] end
                         order by (coalesce(i.svc_attrs->'sym', '[]'::jsonb) ? $3) desc, i.price_cents limit 1) i on true
         where b.category_id = 'NEG-AUTO' and b.status = 'active' and t.h24 and coalesce(st.plan, 'free') = 'pro' and b.geo is not null and b.city_id = $5
-          and ST_DWithin(p.g, b.geo, coalesce(b.service_radius_mi, 20) * 1609.344)
+          and ST_DWithin(p.g, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344)
         order by millas, eta, b.id limit ${cfgSql("sol_em_max_neg")}`, [punto.lng, punto.lat, ek, EMER_AUTO[ek]![2], punto.ciudad])).rows;
   }
   const e = EMER[ek]!;
   return (await c.query<CandEm>(
     `with casa as (select a.geo, a.city_id from user_homes h join user_addresses a on a.id = h.address_id where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1)
      select b.id, b.name as nombre, b.logo_url as foto, b.phone as telefono, i.id::text as item, i.price_cents as salida, coalesce((i.svc_attrs->>'sur')::int, 0) as recargo, coalesce(t.emergency_eta_min, 60) as eta,
-            (select round((ST_Distance(a.geo, b.geo) / 1609.344)::numeric, 1)::float from casa a where a.geo is not null and b.geo is not null) as millas
+            (select round((ST_Distance(a.geo, b.geo_publico) / 1609.344)::numeric, 1)::float from casa a where a.geo is not null and b.geo_publico is not null) as millas
        from businesses b join trade_settings t on t.business_id = b.id left join business_stats_cache st on st.business_id = b.id
        join lateral (select i.id, i.price_cents, i.svc_attrs from items i where i.business_id = b.id and i.module = 'svc' and i.svc_kind = 'emer' and i.removed_at is null and i.sell and i.status = 'live'
                        and (not (i.svc_attrs ? 'sym') or i.svc_attrs->'sym' ? $2) order by i.price_cents limit 1) i on true
       where b.category_id = 'NEG-HOGAR' and b.status = 'active' and t.h24 and coalesce(st.plan, 'free') = 'pro' and b.subcategory_ids && $3::text[]
-        and exists (select 1 from casa a where a.geo is null or b.geo is null or ST_DWithin(a.geo, b.geo, coalesce(b.service_radius_mi, 20) * 1609.344))
+        and exists (select 1 from casa a where a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344))
       order by eta, salida limit ${cfgSql("sol_em_max_neg")}`, [userId, ek, e[2]])).rows;
 }
 /* Para la pantalla: los candidatos de un tipo. En Auto hace falta el punto (sin él, ninguno: la pantalla lo pide primero). */
@@ -718,6 +718,8 @@ export type EmFila = { numero: string; rubro: RubroEm; que: Bi; ek: string; casa
 /* La zona aproximada (~500 m, el redondeo de ZONA_PUNTO) del punto de la urgencia, escrita fija para que la consulta se pueda comprobar de antemano. */
 const ZONA_PG = `case when p.g is null then null else round(st_y(p.g::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} end as zona_lat,
    case when p.g is null then null else round(st_x(p.g::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} end as zona_lng`;
+/* Las millas que ve el negocio antes de confirmar se miden desde esa misma zona (su centro), no desde el punto exacto. */
+const ZONA_PG_GEO = `st_setsrid(st_makepoint(round(st_x(p.g::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS}, round(st_y(p.g::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS}), 4326)::geography`;
 export async function emergenciasPanel(negocio: string, numero?: string): Promise<EmFila[]> {
   await vencerEmergencias();
   const ro = soloLectura();
@@ -727,7 +729,7 @@ export async function emergenciasPanel(negocio: string, numero?: string): Promis
             case when $3::boolean then '' else coalesce(r.form->>'nota', '') end as nota, case when x.ok then r.form->>'acceso' end as acceso, case when x.ok then r.tow_dest end as dest,
             r.form#>>'{veh,t}' as veh, t.status as st, (select number from operations where id = r.operation_id) as cita,
             coalesce(nullif(u.first_name, ''), 'Cliente') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as quien, i.price_cents as salida,
-            case when p.g is not null and b.geo is not null then round((ST_Distance(p.g, b.geo) / 1609.344)::numeric, 1)::float end as millas, ${ZONA_PG},
+            case when p.g is not null and b.geo is not null then round((ST_Distance(case when x.ok then p.g else ${ZONA_PG_GEO} end, b.geo) / 1609.344)::numeric, 1)::float end as millas, ${ZONA_PG},
             array(select m.url from media m where m.owner_kind = 'request' and m.owner_id = r.id::text and m.status = 'visible' order by m.sort) as fotos
        from request_targets t join service_requests r on r.id = t.request_id join businesses b on b.id = t.business_id join users u on u.id = r.user_id left join items i on i.id = t.item_id
        cross join lateral (select not $3::boolean and r.accepted_business_id = $1 and t.status = 'taken'

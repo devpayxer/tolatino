@@ -15,10 +15,11 @@ export function radioSQL(p: Punto) {
 }
 
 /* Negocios que salen desde un punto y radio (c.center): los que están dentro, los que van a domicilio sin dirección y
-   los que llegan hasta ahí con su radio de servicio («los que van a domicilio salen si llegan hasta tu zona»). */
+   los que llegan hasta ahí con su radio de servicio («los que van a domicilio salen si llegan hasta tu zona»). Todo lo público mide desde
+   businesses.geo_publico (0491): el punto del negocio, o el centro de su celda de ~500 m si trabaja desde casa; lo mantiene solo la base. */
 export const DENTRO = (rad: string) =>
-  `(b.geo is null or st_dwithin(b.geo, c.center, ${rad} * 1609.34)
-     or (b.service_radius_mi is not null and st_dwithin(b.geo, c.center, b.service_radius_mi * 1609.34)))`;
+  `(b.geo_publico is null or st_dwithin(b.geo_publico, c.center, ${rad} * 1609.34)
+     or (b.service_radius_mi is not null and st_dwithin(b.geo_publico, c.center, b.service_radius_mi * 1609.34)))`;
 
 /* El punto de un negocio en lo público (lista, ficha, mapa, Ciudad). Quien trabaja desde casa (o renta un cuarto en su casa)
    sale como zona aproximada: el servidor redondea a ~500 m y el punto exacto nunca sale de aquí (guardián puntoPublico). */

@@ -3,6 +3,7 @@ import { diasEspeciales, diasEspecialesVarios, horasDelDia, type DiasEsp } from 
 import type { PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { foto } from "./directorio";
+import { PUNTO_PUBLICO } from "./punto";
 import type { Lang } from "./idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
@@ -40,7 +41,7 @@ type FilaCtx = {
   off: Record<string, { reason?: string }>; hoy: string; dow: number; hm: string; s: Record<string, unknown> | null; cerrado_hasta: string | null; cerrado_hoy: boolean;
 };
 /* Las columnas del negocio que arman su contexto (una o varias filas: «Otros restaurantes con mesa» las lee juntas). */
-const COLS_CTX = `b.id, b.name, ci.timezone as tz, coalesce(st.plan, 'free') as plan, b.phone, b.address, st_y(b.geo::geometry) as lat, st_x(b.geo::geometry) as lng,
+const COLS_CTX = `b.id, b.name, ci.timezone as tz, coalesce(st.plan, 'free') as plan, b.phone, b.address, ${PUNTO_PUBLICO("b")},
             b.modules_on as mods, b.modules_off as off,
             (now() at time zone ci.timezone)::date::text as hoy, extract(dow from now() at time zone ci.timezone)::int as dow, to_char(now() at time zone ci.timezone, 'HH24:MI') as hm,
             to_jsonb(rs) as s, (b.temp_closed_until at time zone ci.timezone)::date::text as cerrado_hasta, coalesce(b.closed_on = (now() at time zone ci.timezone)::date, false) as cerrado_hoy`;
@@ -452,7 +453,7 @@ export async function rsvDe(userId: string | null, numero: string, negocio?: str
     ymd: string; hm: string; party: number; dur: number; details: Record<string, unknown>; customer_note: string | null; sent: string; answered: string | null; tz: string; hoy: string;
     late: number | null; faltan: number; first_name: string | null; last_name: string | null; s: Record<string, number> | null; resp: string | null;
   }>(
-    `select o.id::text, o.number, o.business_id, b.name, b.phone, b.address, st_y(b.geo::geometry) as lat, st_x(b.geo::geometry) as lng, o.status, o.status_detail as detail,
+    `select o.id::text, o.number, o.business_id, b.name, b.phone, b.address, st_y((case when o.status in ('confirmed', 'done') then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when o.status in ('confirmed', 'done') then b.geo else b.geo_publico end)::geometry) as lng, o.status, o.status_detail as detail,
             (o.scheduled_at at time zone c.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hm, o.party_size as party, coalesce(o.duration_min, 90) as dur,
             o.details, o.customer_note, to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as sent, to_char(o.answered_at at time zone c.timezone, 'HH24:MI') as answered, c.timezone as tz,
             (now() at time zone c.timezone)::date::text as hoy, (o.details->>'late')::int as late, floor(extract(epoch from o.scheduled_at - now()) / 60)::int as faltan,
@@ -758,16 +759,16 @@ export async function otrosConMesa(negocio: string, ymd: string, h: number, p: n
   const ok = (n: number, a: number) => Number.isFinite(n) && Math.abs(n) <= a;
   const pt = desde && ok(desde.lat, 90) && ok(desde.lng, 180) ? desde : null;
   const r = await db().query<FilaCtx & { r: string | null; mi: number | null; sub: string | null; url: string | null }>(
-    `with o as (select city_id, category_id, case when $2::float8 is null or $5::text is distinct from city_id then geo else st_setsrid(st_makepoint($3::float8, $2::float8), 4326)::geography end as g
+    `with o as (select city_id, category_id, case when $2::float8 is null or $5::text is distinct from city_id then geo_publico else st_setsrid(st_makepoint($3::float8, $2::float8), 4326)::geography end as g
                 from businesses where id = $1)
      select ${COLS_CTX}, st.rating_avg::text as r,
-            case when b.geo is null or o.g is null then null else round((st_distance(b.geo, o.g) / 1609.34)::numeric, 1)::float end as mi,
+            case when b.geo_publico is null or o.g is null then null else round((st_distance(b.geo_publico, o.g) / 1609.34)::numeric, 1)::float end as mi,
             (select sc.name->>$4 from subcategorias_vivas sc where sc.id = any(b.subcategory_ids) order by array_position(b.subcategory_ids, sc.id) limit 1) as sub,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as url
        from o join businesses b on b.city_id = o.city_id join cities ci on ci.id = b.city_id join business_stats_cache st on st.business_id = b.id
        left join reservation_settings rs on rs.business_id = b.id
       where b.id <> $1 and b.category_id = o.category_id and b.status = 'active' and st.plan = 'pro' and 'rsv' = any(b.modules_on) and not (coalesce(b.modules_off, '{}'::jsonb) ? 'rsv')
-      order by b.geo <-> o.g nulls last, b.id limit ${OTROS_CANDIDATOS}`, [negocio, pt?.lat ?? null, pt?.lng ?? null, lang === "en" ? "en" : "es", pt?.ciudad ?? null]);
+      order by b.geo_publico <-> o.g nulls last, b.id limit ${OTROS_CANDIDATOS}`, [negocio, pt?.lat ?? null, pt?.lng ?? null, lang === "en" ? "en" : "es", pt?.ciudad ?? null]);
   if (!r.rows.length) return [];
   const ids = r.rows.map((b) => b.id), hoy = r.rows[0]!.hoy;
   const [hrs, de, occ, blk] = await Promise.all([

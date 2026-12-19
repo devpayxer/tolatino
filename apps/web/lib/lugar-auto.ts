@@ -27,6 +27,8 @@ const ID = /^\d{1,18}$/;
    comprobar de antemano: zona_lat y zona_lng. */
 const ZONA_X = `case when x.address_geom is null then null else round(st_y(x.address_geom::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} end as zona_lat,
    case when x.address_geom is null then null else round(st_x(x.address_geom::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} end as zona_lng`;
+/* Las millas que ve el negocio antes de confirmar se miden desde esa misma zona (su centro), no desde el punto exacto. */
+const ZONA_X_GEO = `st_setsrid(st_makepoint(round(st_x(x.address_geom::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS}, round(st_y(x.address_geom::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS}), 4326)::geography`;
 const limpio = (s: unknown, max: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const enRango = (lat: number, lng: number) => Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
 
@@ -75,7 +77,7 @@ export async function lugarDe(c: Q, userId: string, entrada: EntradaLugar, negoc
   if (!enRango(lat, lng)) return { ok: false, msg: SIN_LUGAR };
   if (negocio !== undefined) {
     const b = (await c.query<{ name: string; dentro: boolean }>(
-      `select b.name, (b.geo is not null and st_dwithin(st_setsrid(st_point($2::float8, $3::float8), 4326)::geography, b.geo, coalesce(b.service_radius_mi, ${RADIO_DEF_MI}) * ${MILLA_M})) as dentro
+      `select b.name, (b.geo is not null and st_dwithin(st_setsrid(st_point($2::float8, $3::float8), 4326)::geography, b.geo_publico, coalesce(b.service_radius_mi, ${RADIO_DEF_MI}) * ${MILLA_M})) as dentro
          from businesses b where b.id = $1`, [negocio, lng, lat])).rows[0];
     if (!b) return { ok: false, msg: { es: "Ese negocio no existe.", en: "That business does not exist." } };
     if (!b.dentro) return { ok: false, msg: fuera(b.name) };
@@ -104,7 +106,7 @@ export async function lugarCita(c: Q, q: { negocio: string; opId: string | numbe
                    where o.id = $1::bigint and o.business_id = $2 and o.address_geom is not null)
        select x.ok, case when x.ok then x.address_text end as texto, case when x.ok then x.address_ref end as ref, case when x.ok then x.tow_dest end as dest,
               case when x.ok then st_y(x.address_geom::geometry) end as lat, case when x.ok then st_x(x.address_geom::geometry) end as lng,
-              ${ZONA_X}, round((st_distance(x.address_geom, x.bgeo) / ${MILLA_M})::numeric, 1) as millas from x`,
+              ${ZONA_X}, round((st_distance(case when x.ok then x.address_geom else ${ZONA_X_GEO} end, x.bgeo) / ${MILLA_M})::numeric, 1) as millas from x`,
       [String(q.opId), q.negocio, puede])).rows[0];
   } else {
     if (!ID.test(String(q.solicitudId))) return null;
@@ -116,7 +118,7 @@ export async function lugarCita(c: Q, q: { negocio: string; opId: string | numbe
                      and (sr.accepted_business_id = $2 or exists (select 1 from request_targets t where t.request_id = sr.id and t.business_id = $2)))
        select x.ok, case when x.ok then x.address_text end as texto, case when x.ok then x.address_ref end as ref, case when x.ok then x.tow_dest end as dest,
               case when x.ok then st_y(x.address_geom::geometry) end as lat, case when x.ok then st_x(x.address_geom::geometry) end as lng,
-              ${ZONA_X}, round((st_distance(x.address_geom, x.bgeo) / ${MILLA_M})::numeric, 1) as millas from x`,
+              ${ZONA_X}, round((st_distance(case when x.ok then x.address_geom else ${ZONA_X_GEO} end, x.bgeo) / ${MILLA_M})::numeric, 1) as millas from x`,
       [String(q.solicitudId), q.negocio, puede])).rows[0];
   }
   if (!f) return null;

@@ -2,6 +2,7 @@ import { diasEspeciales, horasDelDia } from "./dias-especiales";
 import { VENTAS_SQL, populares, type Ventas30 } from "./menu-ventas";
 import { PLATO_VIVO, SECCION_MENU_VISIBLE } from "./visible-publico";
 import { platosGuardadosDe } from "./platos-guardados";
+import { PUNTO_PUBLICO } from "./punto";
 import "server-only";
 import { cfgSql } from "./config";
 import type { QueryResult, QueryResultRow } from "pg";
@@ -86,7 +87,7 @@ type Base = {
 
 export async function base(c: Q, negocio: string) {
   const r = await c.query<Base>(
-    `select b.id, b.name, b.category_id as cat, s.plan, b.address, b.phone, st_y(b.geo::geometry) as lat, st_x(b.geo::geometry) as lng, b.city_id as city,
+    `select b.id, b.name, b.category_id as cat, s.plan, b.address, b.phone, ${PUNTO_PUBLICO("b")}, b.city_id as city,
             ci.timezone as tz, extract(dow from now() at time zone ci.timezone)::int as dow, to_char(now() at time zone ci.timezone, 'HH24:MI') as hm,
             (now() at time zone ci.timezone)::date::text as hoy, to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes,
             negocio_abierto(b.id, now() at time zone ci.timezone) as open,
@@ -276,7 +277,7 @@ export async function menuPublico(negocio: string, lang: Lang, userId?: string |
 export async function dirEntrega(c: Q, userId: string, negocio: string, zona: number, id: string | null): Promise<DirEntrega | null> {
   const r = await c.query<{ id: string; label: string; street: string; apt: string | null; zip: string; mi: number | null; drop_pref: DropPref | null }>(
     `select a.id::text, a.label, a.street, a.apt, a.zip, a.drop_pref,
-            case when a.geo is null or b.geo is null then null else round((st_distance(a.geo, b.geo) / 1609.344)::numeric, 1)::float end as mi
+            case when a.geo is null or b.geo_publico is null then null else round((st_distance(a.geo, b.geo_publico) / 1609.344)::numeric, 1)::float end as mi
        from user_addresses a, businesses b
       where a.user_id = $1 and a.removed_at is null and b.id = $2 and ($3::uuid is null or a.id = $3::uuid)
       order by ($3::uuid is not null and a.id = $3::uuid) desc, a.is_default desc, a.created_at limit 1`, [userId, negocio, id]);
@@ -602,7 +603,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
     subtotal_cents: number; tax_cents: number; total_cents: number; pickup_note: Bi | null; cancelled_by: string | null;
     mode: string | null; delivery_cents: number; tip_cents: number; discount_cents: number; service_fee_cents: number; small_order_fee_cents: number; cupon: string | null; repartidor: string | null; llego: boolean; det: { to?: { label: string; street: string; apt: string | null; zip: string }; drop?: DropPref; ext?: string | null; tracking?: string | null; eta?: { d1: number; d2: number }; cxNeg?: { m: string; t: string | null } } | null;
   }>(
-    `select o.id::text, o.number, o.business_id, b.name, b.address, b.phone, st_y(b.geo::geometry) as lat, st_x(b.geo::geometry) as lng,
+    `select o.id::text, o.number, o.business_id, b.name, b.address, b.phone, st_y((case when o.status in ('confirmed', 'done') then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when o.status in ('confirmed', 'done') then b.geo else b.geo_publico end)::geometry) as lng,
             o.status, o.stage, (o.status = 'pending' and o.respond_by <= now()) as vencido,
             to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as enviado, to_char(o.ready_at at time zone c.timezone, 'HH24:MI') as listo,
             to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as programado, to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as responde,
