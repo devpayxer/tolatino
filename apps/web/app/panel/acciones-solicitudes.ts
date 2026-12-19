@@ -1,7 +1,7 @@
 "use server";
 import { mismoOrigen } from "@/lib/cuenta";
 import { accesoPanel } from "@/lib/panel";
-import { aceptarEm, responderSolicitud, type RespIn } from "@/lib/solicitudes";
+import { aceptarEm, responderSolicitud, solicitudesRespondidas, type RespIn, type SolRespondida } from "@/lib/solicitudes";
 import type { Res } from "./acciones";
 import { ENTORNO } from "@/lib/entorno";
 
@@ -29,4 +29,13 @@ export async function emergenciaAceptar(id: string, numero: string): Promise<Res
     [a.yo.id, a.negocio.id, a.negocio.city_id, JSON.stringify({ emergencia: numero, cita: x.cita })]));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true, cita: r.cita };
+}
+
+/* C-2a · «Respondidas»: la página siguiente (cursor answered_at|id). Solo las filas de destino de ESE negocio; pide «Hoy y pedidos» (ord). */
+export async function solicitudesRespondidasMas(id: string, cursor: string): Promise<Res & { filas?: SolRespondida[]; sigue?: string | null }> {
+  if (!(await mismoOrigen())) return { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
+  const a = typeof id === "string" ? await accesoPanel(id, "ord") : null;
+  if (!a) return { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
+  const r = await solicitudesRespondidas(a.negocio.id, typeof cursor === "string" ? cursor : null);
+  return { ok: true, filas: r.filas, sigue: r.sigue };
 }
