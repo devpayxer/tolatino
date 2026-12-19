@@ -39,17 +39,3 @@ export function detalleL(r: "auto" | "hogar", s: S, es: boolean) {
   return L.filter(Boolean).join(" · ");
 }
 
-
-/* Qué servicios admiten pre-estimado (diseño: Auto «desde» y «se cotiza»; Hogar visita, por hora y por medida). Una sola regla para el servidor
-   (lib/solicitudes.ts pedirPre), la página del pre-estimado y la hoja del servicio. */
-export const PRE_K: Record<string, string[]> = { auto: ["desde", "cotiza"], hogar: ["visita", "hora", "area"] };
-export const puedePre = (rubro: string | null | undefined, k: string): boolean => !!rubro && (PRE_K[rubro] ?? []).includes(k);
-
-/* El «desde $N» de un taller (la ficha y la tarjeta de la categoría, lib/categoria.ts EXTRAS): fuera lo que se cotiza, lo que va por hora, los
-   planes, la grúa y la emergencia; el lavado cuenta con su precio del tamaño chico (a.sz[0]). null = ese servicio no cuenta. */
-export const SIN_DESDE = ["cotiza", "hora", "plan", "grua", "emer"];
-export function desdeDe(s: Pick<S, "k" | "cents" | "a">): number | null {
-  if (SIN_DESDE.includes(s.k)) return null;
-  const c = s.k === "lav" && Array.isArray(s.a?.sz) ? Number(s.a.sz[0] ?? 0) : s.cents;
-  return c > 0 ? c : null;
-}

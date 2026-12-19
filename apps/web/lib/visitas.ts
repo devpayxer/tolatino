@@ -6,7 +6,6 @@ import { contexto, fecha, gente, horaL, huecos, ocupadas, type Ctx, type Hueco, 
 import { depositoDe, type OficioPub, type PolPub } from "./oficios-publico";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
-import { askServicio, pidePlacaVin, respuestasDe } from "./catalogo-sub";
 
 /* El Booking de un taller (Auto) o un servicio del hogar (Hogar) — Fase 4 · 4b. Diseño: neg-auto-flow.js (TLAutoFlow,
    APP-NEG-AUTO-BOOKING: Tu carro → Día y hora + cómo te lo devuelven → Revisa y envía) y neg-hogar-flow.js (TLHogarFlow,
@@ -81,8 +80,6 @@ export type VisitaIn = PedidoVisita & {
   luces?: string[]; area?: string | null; acceso?: "casa" | "llave" | null; accesoNota?: string; landlord?: boolean; piezas?: boolean;
   pre?: string | null; // 4e: reservar con un pre-estimado o un presupuesto (P-/Q-)
   warr?: string | null; // 9n-4: la visita de garantía a $0 de una ayuda aceptada («que vuelva sin cargo»): el número de la solicitud (H-…)
-  // B3 · Con perfil de subcategoría: las respuestas a las preguntas del servicio, por posición (la pregunta la pone el servidor), y «va por seguro».
-  resp?: string[]; seguro?: boolean | null;
 };
 type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; tarjeta?: true; hora?: true; verificar?: import("./pagos/pasarela").Verificar };
 const no = (es: string, en: string, extra?: { tarjeta?: true; hora?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
@@ -116,21 +113,14 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     const off0 = await puedeVisita(c, x), off = warr && off0 === "tope" ? null : off0;
     if (off) { await c.query("rollback"); return off === "tope" ? no(`${x.name} no recibe más citas en línea este mes. Llama para pedir tu cita.`, `${x.name} takes no more online bookings this month. Call to book.`) : no(`${x.name} no toma citas en línea por ahora: llama al negocio.`, `${x.name} is not taking online bookings right now: call the business.`); }
     // El vehículo o la casa: suyos, y que el negocio trabaje con ellos (el servidor decide, no la pantalla).
-    // B3 · Lo que pide el perfil de la subcategoría del servicio (del servidor: items.subcategory_id y template_id). Sin perfil, como antes.
-    const A = await askServicio(negocio, s.id, c), pideVeh = A?.ask.veh ?? "req";
-    const R = respuestasDe(f.resp, A?.preguntas ?? []);
-    if (!R.ok) { await c.query("rollback"); return { ok: false, msg: R.msg }; }
-    if (A?.ask.fotos === "req" && !fotos.length) { await c.query("rollback"); return no("Agrega al menos una foto.", "Add at least one photo."); }
     const attrs = (await c.query<{ at: Record<string, unknown>; fv: string[]; zone: number | null }>(`select category_attrs as at, filter_values as fv, service_radius_mi as zone from businesses where id = $1`, [negocio])).rows[0]!;
-    let veh: { id: string; t: string; size: string; make: string; mileage: number | null; plate: string | null; vin: string | null } | null = null, casa: { id: string; dir: string; tenure: string; access: string | null; enZona: boolean } | null = null;
-    if (rubro === "auto" && pideVeh !== "no") {
-      veh = (await c.query<{ id: string; t: string; size: string; make: string; mileage: number | null; plate: string | null; vin: string | null }>(`select id::text, year || ' ' || make || ' ' || model as t, size, make, mileage, plate, vin from user_vehicles where user_id = $1 and removed_at is null order by is_default desc, created_at desc limit 1`, [userId])).rows[0] ?? null;
-      if (!veh && pideVeh === "req") { await c.query("rollback"); return no("Agrega tu vehículo.", "Add your vehicle."); }
-    }
-    if (veh) {
+    let veh: { id: string; t: string; size: string; make: string; mileage: number | null } | null = null, casa: { id: string; dir: string; tenure: string; access: string | null; enZona: boolean } | null = null;
+    if (rubro === "auto") {
+      veh = (await c.query<{ id: string; t: string; size: string; make: string; mileage: number | null }>(`select id::text, year || ' ' || make || ' ' || model as t, size, make, mileage from user_vehicles where user_id = $1 and removed_at is null order by is_default desc, created_at desc limit 1`, [userId])).rows[0] ?? null;
+      if (!veh) { await c.query("rollback"); return no("Agrega tu vehículo.", "Add your vehicle."); }
       const cls = veh.size === "v" ? "s" : veh.size, V = attrs.at?.veh as string[] | undefined, MK = attrs.at?.mk as string[] | undefined;
       if ((V && !V.includes(cls)) || (MK && veh.make !== "otra" && !MK.includes(veh.make))) { await c.query("rollback"); return no(`${x.name} no trabaja con tu vehículo.`, `${x.name} does not work on your vehicle.`); }
-    } else if (rubro === "hogar") {
+    } else {
       casa = (await c.query<{ id: string; dir: string; tenure: string; access: string | null; enZona: boolean }>(
         `select h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, h.tenure, h.access_note as access,
                 coalesce(a.geo is null or b.geo is null or ST_DWithin(a.geo, b.geo, coalesce(b.service_radius_mi, 20) * 1609.344), true) as "enZona"
@@ -142,15 +132,6 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
       if (casa.tenure === "inq" && (fv.includes("dueno") || fv.includes("land")) && !fv.includes("inq")) { await c.query("rollback"); return no(`${x.name} solo trabaja con dueños de casa.`, `${x.name} only works with homeowners.`); }
       if (casa.tenure === "inq" && !f.landlord) { await c.query("rollback"); return no("Confirma que tienes el permiso de tu landlord.", "Confirm you have your landlord's permission."); }
     }
-    // Sin vehículo guardado (perfil «opcional» o «no se pide»): el tamaño sale de lo que eligió en la pantalla (z), con el mismo cálculo.
-    if (rubro === "auto" && !veh && s.a?.sz && (q.z == null || !s.a.sz[q.z])) { await c.query("rollback"); return no("Elige el tamaño de tu vehículo.", "Choose your vehicle size."); }
-    // Y la misma compatibilidad por tipo de vehículo del negocio: el tamaño (0 carro, 1 SUV o pickup, 2 van) se traduce a su clase.
-    if (rubro === "auto" && !veh && q.z != null) {
-      const tam = (["c", "s", "v"] as const)[q.z], cls = tam === "v" ? "s" : tam, V = attrs.at?.veh as string[] | undefined;
-      if (cls && V && !V.includes(cls)) { await c.query("rollback"); return no(`${x.name} no trabaja con tu vehículo.`, `${x.name} does not work on your vehicle.`); }
-    }
-    // La copia de placa y VIN va en la cita solo si el perfil del servicio los pide y el vehículo los tiene (el negocio no lee el vehículo en vivo).
-    const pv = veh && pidePlacaVin(A) ? { plate: veh.plate, vin: veh.vin } : { plate: null, vin: null };
     const calc = calcularVisita(s, q, veh?.size ?? null);
     if (!calc) { await c.query("rollback"); return no("Elige las opciones del servicio.", "Choose the service options."); }
     if (rubro === "auto" && s.a?.w === "ambos" && !q.w) { await c.query("rollback"); return no("Elige si esperas o lo dejas.", "Choose whether you wait or drop it off."); }
@@ -166,10 +147,6 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     if (rubro === "hogar" && calc.cents > 100000) dep = Math.min(dep, Math.floor(calc.cents / 3));
     const auto = pol.auto, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
-    // Lo que puede rechazar la cita va ANTES de retener la tarjeta (B3): respuestas, fotos obligatorias y el pre-estimado. Si una foto desaparece entre
-    // subirla y enviar, se sigue soltando la retención como siempre (más abajo).
-    const pre = f.pre ? await usarPre(c, userId, String(f.pre), negocio) : null;
-    if (f.pre && !pre) { await c.query("rollback"); return no("Ese pre-estimado ya no está vigente. Pídelo otra vez o reserva sin él.", "That pre-estimate is no longer valid. Ask again or book without it."); }
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (dep > 0) {
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;
@@ -181,25 +158,25 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
       retenido = { pi: ret.pi, que: { es: `Visita ${numero} (se retuvo el depósito y no se guardó)`, en: `Visit ${numero} (deposit held and not saved)` }, monto: dep, persona: userId, negocio: x.id, ciudad: x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
     }
-    // Con un pre-estimado o un presupuesto (ya revisado arriba): queda en la cita (y se compara con el estimado). Sin «qué le pasa» en el perfil, sin luces.
-    const luces = A?.ask.sintomas === false ? [] : (Array.isArray(f.luces) ? f.luces : []).map(String).filter((z) => LUCES.includes(z)).slice(0, 8);
+    // Con un pre-estimado o un presupuesto: debe ser suyo, de este negocio y vigente; queda en la cita (y se compara con el estimado).
+    const pre = f.pre ? await usarPre(c, userId, String(f.pre), negocio) : null;
+    if (f.pre && !pre) { await c.query("rollback"); if (retenido) { await soltarSuelta(retenido.pi, retenido); retenido = null; } return no("Ese pre-estimado ya no está vigente. Pídelo otra vez o reserva sin él.", "That pre-estimate is no longer valid. Ask again or book without it."); }
+    const luces = (Array.isArray(f.luces) ? f.luces : []).map(String).filter((z) => LUCES.includes(z)).slice(0, 8);
     const area = AREAS.includes(String(f.area)) ? String(f.area) : null;
     const det = {
       ...(warr ? { warr: warr.h, garantiaDe: warr.de } : {}),
       ...(pre ? { pre: { num: pre.num, lo: pre.lo, hi: pre.hi }, preFotos: pre.fotos } : {}),
       svc: s.name, svcId: s.id, k: s.k, opts: calc.ol, adds: calc.al.map((a) => ({ name: a.n, cents: a.cents })), sel: q.opts, rubro, sms: f.sms !== false,
-      ...(veh ? { veh: { id: veh.id, t: veh.t, size: veh.size, mi: veh.mileage } } : {}),
-      ...(rubro === "auto" ? { w: q.w ?? s.a?.w ?? "espera", luces, piezas: !!f.piezas } : {}),
-      ...(A?.ask.seguro && typeof f.seguro === "boolean" ? { seguro: f.seguro } : {}),
+      ...(veh ? { veh: { id: veh.id, t: veh.t, size: veh.size, mi: veh.mileage }, w: q.w ?? s.a?.w ?? "espera", luces, piezas: !!f.piezas } : {}),
       ...(casa ? { casa: { id: casa.id, dir: casa.dir, tenure: casa.tenure }, win: m + 120, area, acceso: f.acceso === "llave" ? "llave" : "casa", accesoNota: String(f.accesoNota ?? casa.access ?? "").slice(0, 120) || null, landlord: casa.tenure === "inq" ? true : null, piezas: !!f.piezas } : {}),
     };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, customer_note, details,
-                               subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, confirmed_at, answered_at, free_quota_month, client_key, is_test, customer_answers, customer_plate, customer_vin)
+                               subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, confirmed_at, answered_at, free_quota_month, client_key, is_test)
        values ($1, 'appointment', $2, $3, $4, $5, $6, ($7::date + make_interval(mins => $8::int)) at time zone $9, $10, 0, nullif($11, ''), $12::jsonb,
                $13, $13, $14, $15, case when $6 = 'pending' then least(now() + make_interval(hours => $16::int), ($7::date + make_interval(mins => $8::int)) at time zone $9) end,
-               case when $6 = 'confirmed' then now() end, case when $6 = 'confirmed' then now() end, $17, $18, $19, $20::jsonb, $21, $22) returning id::text`,
-      [numero, x.city, x.id, userId, quien.id, auto ? "confirmed" : "pending", ymd, m, x.tz, dur, nota, JSON.stringify(det), warr ? 0 : calc.cents, dep, warr ? "none" : dep > 0 ? "app" : "local", pol.exp, x.plan === "pro" || warr ? null : x.mes, f.clave, entorno !== "produccion", R.v ? JSON.stringify(R.v) : null, pv.plate, pv.vin])).rows[0]!.id;
+               case when $6 = 'confirmed' then now() end, case when $6 = 'confirmed' then now() end, $17, $18, $19) returning id::text`,
+      [numero, x.city, x.id, userId, quien.id, auto ? "confirmed" : "pending", ymd, m, x.tz, dur, nota, JSON.stringify(det), warr ? 0 : calc.cents, dep, warr ? "none" : dep > 0 ? "app" : "local", pol.exp, x.plan === "pro" || warr ? null : x.mes, f.clave, entorno !== "produccion"])).rows[0]!.id;
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, 1, $4, $4, 0, $5::jsonb)`,
       [op, s.id, JSON.stringify(s.name), warr ? 0 : calc.cents - calc.al.reduce((n, a) => n + a.cents, 0), JSON.stringify(calc.ol.map((o) => ({ g: o.g, o: o.o, cents: warr ? 0 : o.p })))]);
     for (const a of calc.al) await c.query(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2::jsonb, 1, $3, $3, 0, '[]'::jsonb)`, [op, JSON.stringify(a.n), warr ? 0 : a.cents]);

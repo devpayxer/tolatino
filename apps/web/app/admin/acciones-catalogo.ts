@@ -13,7 +13,6 @@ import { recalcularFiltrosSP } from "@/lib/salud-pro";
 import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { rubroDe } from "@/lib/oficios";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const limpio = (m: unknown, max = 500) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -127,9 +126,6 @@ export async function subMover(id: string, cat: string, motivo: string): Promise
     if (!x) return E2("Esa subcategoría no existe.", "That subcategory does not exist.");
     if (x.status === "merged") return E2("Está fusionada: sepárala antes de moverla.", "It is merged: split it before moving it.");
     if (x.cat === cat) return E2("Ya está en esa categoría.", "It is already in that category.");
-    // Una subcategoría con perfil (sus servicios sugeridos y formas de cobrar, 0484) solo se mueve dentro de su rubro: en otro, sus formas de cobrar no existen.
-    const perfil = (await c.query(`select 1 from subcategory_profiles where subcategory_id = $1`, [id])).rowCount;
-    if (perfil && rubroDe(cat) !== rubroDe(x.cat)) return E2("Tiene servicios sugeridos y formas de cobrar de su rubro: solo se mueve a una categoría del mismo rubro.", "It has suggested services and ways to charge from its trade: it can only move to a category of the same trade.");
     const d = (await c.query<{ es: string }>(`select name->>'es' as es from categories where id = $1 for update`, [cat])).rows[0];
     if (!d) return E2("Esa categoría no existe.", "That category does not exist.");
     const ya = (await c.query(`select 1 from subcategories where category_id = $1 and status <> 'merged' and (lower(unaccent(name->>'es')) = lower(unaccent($2)) or lower(unaccent(name->>'en')) = lower(unaccent($3)))`, [cat, x.es, x.en])).rowCount;
@@ -173,14 +169,11 @@ export async function subSeparar(id: string, motivo: string): Promise<ResAdm> {
   const m = limpio(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   return hacer(async (c, s) => {
-    const x = (await c.query<{ es: string; into_es: string | null; viva: boolean; destino_fusionado: boolean }>(
-      `select s.name->>'es' as es, d.name->>'es' as into_es, exists (select 1 from subcategory_merges m where m.from_id = s.id and m.undone_at is null) as viva,
-              coalesce(d.status = 'merged', false) as destino_fusionado
+    const x = (await c.query<{ es: string; into_es: string | null; viva: boolean }>(
+      `select s.name->>'es' as es, d.name->>'es' as into_es, exists (select 1 from subcategory_merges m where m.from_id = s.id and m.undone_at is null) as viva
          from subcategories s left join subcategories d on d.id = s.merged_into where s.id = $1 for update of s`, [id])).rows[0];
     if (!x) return E2("Esa subcategoría no existe.", "That subcategory does not exist.");
     if (!x.viva) return E2("No está fusionada.", "It is not merged.");
-    // Su destino también está fusionado en otra: separar esta primero dejaría sus servicios en la subcategoría equivocada (catalogo_separar lo repite).
-    if (x.destino_fusionado) return E2(`«${x.into_es ?? "La otra"}» también está fusionada: separa primero la otra.`, `“${x.into_es ?? "The other one"}” is merged too: split the other one first.`);
     const n = (await c.query<{ n: number }>(`select catalogo_separar($1, $2::uuid, $3) as n`, [id, s.id, m])).rows[0]!.n;
     await auditar(c, { actor: s.id, action: "catalogo.sub.separar", targetKind: "subcategory", targetId: id,
       before: { subcategoria: x.es, estado: `fusionada en ${x.into_es ?? "otra"}` }, after: { estado: "en la página", negocios: negociosTxt(n) }, reason: m });

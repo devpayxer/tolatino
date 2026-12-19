@@ -29,7 +29,6 @@ export const ICONO_DE_SUBCATEGORIA: Record<string, string> = {
   "Frenos": "steering",
   "Cambio de aceite": "jerrycan",
   "Llantas y rines": "car",
-  "Baterías y paso de corriente": "battery",
   "Inspección estatal y emisiones": "badge",
   "Mecánico a domicilio": "van",
   "Transmisión": "gear",

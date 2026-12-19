@@ -30,7 +30,7 @@ const CATS = ['doctores', 'mercados', 'noche', 'auto', 'profesionales', 'tiendas
       console.log('· /c/' + s);
       await ir(p, '/c/' + s);
       ok((await p.locator('h1').innerText()).length > 2 && await aside(p).count() === 1, `${s}: título y columna de filtros`);
-      const nIc = await p.locator('[data-tl="FilaIconos"] a').count(); ok(nIc >= 1 && nIc <= (s === 'auto' ? 10 : 8), `${s}: fila de iconos (${nIc})`);
+      const nIc = await p.locator('[data-tl="FilaIconos"] a').count(); ok(nIc >= 1 && nIc <= 8, `${s}: fila de iconos (${nIc})`);
       const N0 = await total(p), f = aside(p).getByRole('checkbox').first(); const cu = await cuentaDe(f);
       if (cu > 0 && cu < N0) { await f.click(); await p.waitForFunction((u) => location.href !== u, p.url()); await p.waitForSelector('[data-resultados]'); ok(await total(p) === cu, `${s}: el primer filtro (${cu}) = los resultados (${await total(p)})`); }
       else ok(true, `${s}: filtro sin efecto con ${cu} de ${N0} (se salta)`);
