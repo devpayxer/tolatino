@@ -80,7 +80,8 @@ export function citaDetalle(c: Ctx): Sec {
   const { E2, es } = c, x = c.citas?.det;
   if (!x) return { blocks: [{ type: "head", t: E2("Cita no encontrada", "Booking not found"), onBack: c.closeDet }, { type: "empty", icon: "calendar", t: E2("Esa cita no existe", "That booking does not exist"), s: E2("Puede ser de otro negocio.", "It may belong to another business.") }], ed: null };
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), who = { numero: x.numero, who: x.who }, n = x.who.split(" ")[0];
-  const cuando = `${diaL(c, x.ymd, x.dia)} · ${hora(x.m)} – ${hora(x.m + x.dur)}`, tg = TG(E2)[x.st];
+  // La cita que nació de una urgencia dice una sola ventana: la de llegada (of.win), la misma de «FRANJA»; las demás, su duración.
+  const cuando = `${diaL(c, x.ymd, x.dia)} · ${hora(x.m)} – ${hora(x.of?.emer && x.of.win != null ? x.of.win : x.m + x.dur)}`, tg = TG(E2)[x.st];
   const out: (Bloque | null)[] = [
     { type: "head", eye: `${E2("CITA", "BOOKING")} · ${x.who.toUpperCase()}`, t: `${E2("Cita", "Booking")} #${x.numero}`, s: `${nm(x.svc)} · ${cuando}${tg ? ` · ${tg[0]}` : x.st === "pend" ? E2(" · POR CONFIRMAR", " · TO CONFIRM") : ""}`, onBack: c.closeDet },
     { type: "kv", items: [
