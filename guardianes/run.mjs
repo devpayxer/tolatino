@@ -3196,7 +3196,7 @@ const guardianes = {
     const la = sinComent(LA), v = sinComent(V), sol = sinComent(S), cf = sinComent(CF), o = sinComent(O), op = sinComent(OP), fi = sinComent(FI);
     // (1) Una puerta, con lo suyo, dentro de la zona y antes de la tarjeta.
     if (!/from user_addresses a where a\.id = \$1::uuid and a\.user_id = \$2::uuid and a\.removed_at is null/.test(la)) falla(G, LA, 0, "lugarDe acepta una dirección guardada que no es de esa persona o ya quitada");
-    if (!/\(b\.geo is not null and st_dwithin\(st_setsrid\(st_point\(\$2::float8, \$3::float8\), 4326\)::geography, b\.geo, coalesce\(b\.service_radius_mi, \$\{RADIO_DEF_MI\}\) \* \$\{MILLA_M\}\)\) as dentro/.test(la) || !/if \(!b\.dentro\) return \{ ok: false, msg: fuera\(b\.name\) \};/.test(la))
+    if (!/\(b\.geo is not null and st_dwithin\(st_setsrid\(st_point\(\$2::float8, \$3::float8\), 4326\)::geography, b\.geo_publico, coalesce\(b\.service_radius_mi, \$\{RADIO_DEF_MI\}\) \* \$\{MILLA_M\}\)\) as dentro/.test(la) || !/if \(!b\.dentro\) return \{ ok: false, msg: fuera\(b\.name\) \};/.test(la))
       falla(G, LA, 0, "lugarDe con negocio debe exigir que el punto quede dentro de su zona (sin punto del negocio, no atiende ahí)");
     const iRet = v.indexOf("pasarela.retener("), iLug = v.indexOf("const l = await lugarDe(c, userId, f.lugar, negocio);");
     if (iLug < 0) falla(G, V, 0, "la cita a domicilio no pasa el lugar por lugarDe con el negocio");
