@@ -315,7 +315,7 @@ export async function repasarPurgadas(tanda = REPASO_TANDA): Promise<number> {
   // Todas las reglas en repaso avanzan juntas desde la más atrasada (paso() no toca lo que ya no tiene pendiente).
   const desde = P.some((x) => x.desde == null) ? null : P.map((x) => x.desde!).sort()[0]!;
   const U = (await db().query<{ id: string }>(
-    `select id::text from users where purged_at is not null and ($1::uuid is null or id > $1::uuid) order by id limit $2::int`, [desde, tanda])).rows;
+    `select u.id::text from users u where u.purged_at is not null and ($1::uuid is null or u.id > $1::uuid) order by u.id limit $2::int`, [desde, tanda])).rows;
   let hechas = 0;
   for (const u of U) {
     try {

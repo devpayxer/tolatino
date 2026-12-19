@@ -337,6 +337,7 @@
    "altfin-viajes",
    "cat-auto-fam",
    "lic",
+   "purga-citas-hogar",
    "qa2-chat-y-horas",
    "qa2-fiesta-decimal",
    "qa4-gente"
@@ -417,6 +418,7 @@
    "adm9w12q1",
    "dlvsrv",
    "of-auto-sug",
+   "pan-auto-urgencias",
    "panel",
    "pat002",
    "perm-panel-miembro"
@@ -846,6 +848,7 @@
   "nov1": 8,
   "of-auto-esp": 60,
   "of-auto-sug": 60,
+  "pan-auto-urgencias": 60,
   "pan-hoy": 48,
   "panel": 28,
   "pat002": 47,
@@ -854,6 +857,7 @@
   "perm-panel-miembro": 24,
   "pre-auto-dom": 60,
   "publica": 19,
+  "purga-citas-hogar": 60,
   "qa1-comunidad": 25,
   "qa2-chat-y-horas": 4,
   "qa2-fiesta-decimal": 7,

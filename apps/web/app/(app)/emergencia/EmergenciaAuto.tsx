@@ -69,7 +69,7 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
   };
   const como = [E2(`Se lo mandamos a ${o?.n ? `${o.n} negocios` : "los negocios"} 24/7 que llegan a donde está tu carro.`, `We send it to ${o?.n ? `${o.n} businesses` : "the businesses"} on 24/7 call that can reach your car.`),
     E2("El primero que acepta, va. Ves su nombre, su precio de salida y cuándo llega.", "The first to accept comes. You see their name, call-out price and arrival time."),
-    E2("Hoy no se cobra nada. La salida se paga al terminar; lo demás te lo cotizan antes en la app.", "Nothing is charged now. The call-out is paid when done; anything else is quoted in the app first.")];
+    E2("Hoy no se cobra nada. Le pagas al negocio al terminar, al precio de salida que ves antes de pedir.", "Nothing is charged now. You pay the business when the job is done, at the call-out price you see before requesting.")];
   const barra = (
     <div className="flex flex-col gap-2">
       {miss.length > 0 && <div data-pieza="falta" className="text-[12px] font-semibold leading-[1.45] text-ink/60"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("TE FALTA · ", "STILL NEEDED · ")}</span>{miss.join(" · ")}</div>}

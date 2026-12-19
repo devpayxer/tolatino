@@ -26,4 +26,5 @@ insert into purga_repaso (regla, version, desde, hecho_at)
 select tabla || '.' || columna, md5(coalesce(set_sql, '') || '|' || coalesce(pendiente_sql, '')), null, now() from data_map
 on conflict (regla) do nothing;
 
+select tolatino_privilegios();
 commit;
