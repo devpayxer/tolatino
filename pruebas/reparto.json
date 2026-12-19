@@ -38,6 +38,7 @@
    "vi-auto-ask"
   ],
   [
+   "c2a-base",
    "silla3d",
    "inm4ib",
    "noc4b",
@@ -72,6 +73,7 @@
   ],
   [
    "usr1l",
+   "c2a-panel",
    "dlv2f3",
    "msg2p",
    "autos4ic",
@@ -118,6 +120,7 @@
    "sub-formatos"
   ],
   [
+   "c2a-cotizar",
    "em4e",
    "merc4p",
    "of4a",
@@ -154,6 +157,7 @@
    "sqlsq2-puerta"
   ],
   [
+   "c2a-cliente-cot",
    "ing2s",
    "merc4o",
    "seg14fijo",
@@ -228,6 +232,7 @@
    "tarAK"
   ],
   [
+   "c2a-admin",
    "menu2a-f",
    "planes2n",
    "edu4a",
@@ -345,6 +350,7 @@
    "qa4-gente"
   ],
   [
+   "c2a-pieza",
    "menu2a",
    "cit3b",
    "fi4b",
@@ -426,6 +432,7 @@
    "perm-panel-miembro"
   ],
   [
+   "c2a-cliente-pieza",
    "din2o",
    "dir2f",
    "cit3c",
@@ -470,6 +477,13 @@
   "usr1l": 43,
   "avisos2j": 11,
   "ayuda2i": 8,
+  "c2a-admin": 60,
+  "c2a-base": 60,
+  "c2a-cliente-cot": 60,
+  "c2a-cliente-pieza": 60,
+  "c2a-cotizar": 60,
+  "c2a-panel": 60,
+  "c2a-pieza": 60,
   "cambio2k": 15,
   "correo2q": 7,
   "cuenta2h": 7,

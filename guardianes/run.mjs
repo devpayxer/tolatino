@@ -793,7 +793,10 @@ const guardianes = {
       "apps/web/app/panel/Equipo.tsx": ["equipo_invitado"], "apps/web/app/panel/acciones-equipo.ts": ["equipo_invitado"],
       // 9n-2 · «Pedir reseña» en un pedido entregado: el cliente recibe «¿Cómo estuvo?» (campana y, si no abre la app, SMS).
       "apps/web/app/panel/Pedidos.tsx": ["resena_pedir"],
-      "apps/web/lib/textos.ts": ["foto_rep_quitada", "foto_rep_queda"], "apps/web/app/panel/Menu.tsx": ["biz_quedan_pocos"], "apps/web/app/(app)/n/[id]/apartar/Apartar.tsx": ["lay_listo", "lay_pronto"],
+      "apps/web/lib/textos.ts": ["foto_rep_quitada", "foto_rep_queda"], "apps/web/app/panel/Menu.tsx": ["biz_quedan_pocos"], "apps/web/app/(app)/n/[id]/apartar/Apartar.tsx": ["lay_listo", "lay_pronto"], 
+      // C-2a · Apartar una pieza usa el motor de apartados (lib/apartados.ts): el SMS es el de «te la confirmaron» (apt_ok, que respeta el interruptor de SMS del apartado); lo de antes de vencer se
+      // avisa en la app y la pantalla lo dice así.
+      "apps/web/app/(app)/pre/[num]/apartar/ApartarPieza.tsx": ["apt_ok"],
       // Lo que explica el camino del SMS (el respaldo del push, lo crítico, el código): lo cumple el SMS del código para entrar (crit, siempre) y el único camino.
       "apps/web/app/(app)/cuenta/avisos/Avisos.tsx": ["cuenta_codigo"], "apps/web/app/admin/IntegracionesPush.tsx": ["cuenta_codigo"], "apps/web/lib/push/admin.ts": ["cuenta_codigo"],
       "apps/web/app/admin/Notificaciones.tsx": ["cuenta_codigo"], "apps/web/app/admin/U360.tsx": ["cuenta_codigo", "msg_equipo_sms"], "apps/web/app/admin/acciones-usuarios.ts": ["msg_equipo_sms"],
@@ -23179,7 +23182,7 @@ const guardianes = {
             R(LIB + "fiestas-reservas.ts", /if \(s\.k === "cotiza" && x\.off\.cot\) \{ await c\.query\("rollback"\); return no\(PAUSA_COT/), R(LIB + "fiestas-reservas.ts", /!\(s\.k === "cotiza" && x\.off\.cot\)/),
             R(LIB + "oficios-publico.ts", /cotOff: enPausa\(off, "cot"\)/), R(LIB + "trans-publico.ts", /cotOff: enPausa\(b\.off, "cot"\)/), R(LIB + "fiestas-publico.ts", /cotOff: enPausa\(b\.off, "cot"\)/),
             R(AP + "preestimado/page.tsx", /!op\.can \|\| op\.cotOff/), R(AP + "presupuestos/page.tsx", /!op\.can \|\| op\.cotOff/),
-            R(AP + "Oficios.tsx", /s\.k === "pres" && op\.can && !op\.cotOff/), R(AP + "Oficios.tsx", /\.includes\(s\.k\) && op\.can && !op\.cotOff/),
+            R(AP + "Oficios.tsx", /admitePq\(op\.rubro, s\.k, [^)]*\) && op\.can && !op\.cotOff/), R(AP + "Oficios.tsx", /\.includes\(s\.k\) && op\.can && !op\.cotOff/),
             R(AP + "Viaje.tsx", /tp\.booking && !\(cot && tp\.cotOff\)/), R(AP + "Fiesta.tsx", /s\.k === "cotiza" && fp\.cotOff/)],
           shop: [R(LIB + "apartados.ts", /modules_off \? 'shop'/)],
           renta: [R(LIB + "rentas.ts", /modules_off \? 'renta'/)],
@@ -25728,7 +25731,7 @@ const guardianes = {
       falla(G, SF, 0, "subirFoto manda el destino «privado» cuando la pantalla lo pide");
     // Cada pantalla que sube con subirFoto está clasificada: lo que solo ve un negocio o el equipo, «privado» (ante la duda, privado).
     const PRIV_FOTO = ["apps/web/app/(app)/cita/[num]/ayuda/AyudaCita.tsx", "apps/web/app/(app)/emergencia/Emergencia.tsx", "apps/web/app/(app)/emergencia/EmergenciaAuto.tsx", "apps/web/app/(app)/n/[id]/cita/Booking.tsx",
-      "apps/web/app/(app)/n/[id]/viaje/ViajeBooking.tsx", "apps/web/app/(app)/n/[id]/presupuestos/Presupuestos.tsx", "apps/web/app/(app)/n/[id]/preestimado/PreEstimado.tsx",
+      "apps/web/app/(app)/n/[id]/viaje/ViajeBooking.tsx", "apps/web/app/(app)/n/[id]/presupuestos/Presupuestos.tsx", "apps/web/app/(app)/n/[id]/presupuestos/PresupuestosAuto.tsx", "apps/web/app/(app)/n/[id]/pieza/Pieza.tsx", "apps/web/app/(app)/n/[id]/preestimado/PreEstimado.tsx",
       "apps/web/app/(app)/n/[id]/visita/Visita.tsx", "apps/web/app/panel/MercadoPanel.tsx", "apps/web/app/panel/Rentas.tsx", "apps/web/app/panel/Estimado.tsx", "apps/web/app/(app)/mandao/Mandao.tsx"];
     const PUB_FOTO = ["apps/web/app/e/[code]/AceptarEquipo.tsx", "apps/web/app/(app)/cuenta/perfil/Perfil.tsx", "apps/web/app/(app)/eventos/publicar/Publicar.tsx",
       "apps/web/app/(app)/comunidad/nuevo/Nuevo.tsx", "apps/web/app/(app)/n/[id]/resena/Escribir.tsx", "apps/web/app/panel/Equipo.tsx", "apps/web/app/panel/EventosPanel.tsx",

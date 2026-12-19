@@ -20,7 +20,7 @@ const tel = require('../lib/telefono-libre.cjs');
 const { Client } = require(path.join(__dirname, '..', '..', 'apps/web/node_modules/pg'));
 
 let fallas = 0, checks = 0;
-const ok = (c, m) => { checks++; if (!c) { fallas++; console.log(`  ✗ ${m}`); } };
+const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
 const parte = (m) => console.log(m);
 const UUID = () => require('crypto').randomUUID();
 

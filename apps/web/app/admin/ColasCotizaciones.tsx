@@ -6,6 +6,7 @@
    Comparado con Yelp (el equipo ve una solicitud de cotización con sus respuestas y la quita con un motivo) y Thumbtack (la solicitud y las respuestas de
    los profesionales en una sola vista de soporte, sin datos de contacto del cliente). */
 import { refrescar } from "@/lib/nativo/senal";
+import { usd as usdComun } from "@/lib/dinero-comun";
 import { PanelBloques, fotoFondo, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -27,7 +28,7 @@ const destinoDe = (E2: EF): Record<string, string> => ({
   ten: E2("Tiene la pieza", "Has the part"), con: E2("La consigue", "Can get it"), expired: E2("Sin respuesta a tiempo", "No reply in time"), closed: E2("Cerrada", "Closed"),
   used: E2("Elegido", "Chosen"), taken: E2("Tomada", "Taken"), lost: E2("No elegido", "Not chosen"), cancelled: E2("Cancelada", "Cancelled"),
 });
-const usd = (c: unknown) => typeof c === "number" ? `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null;
+const usd = (c: unknown) => typeof c === "number" ? usdComun(c) : null;
 /* Lo que respondió un negocio, en una línea (rango de una cotización o precio, condición y garantía de una pieza); solo cifras y la nota que escribió. */
 function resumen(d: CotAdminFila["destinos"][number], E2: EF): string {
   const r = d.reply ?? {}, partes: string[] = [destinoDe(E2)[d.st] ?? d.st];

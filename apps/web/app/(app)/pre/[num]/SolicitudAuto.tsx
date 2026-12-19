@@ -4,6 +4,7 @@
    (?pre=) o «Apartar con este» a la pantalla de recoger la pieza. Todo lo decide el servidor (el precio, si todavía se puede apartar); aquí solo
    se muestra. Se actualiza solo mientras espera. */
 import { refrescar } from "@/lib/nativo/senal";
+import { usd } from "@/lib/dinero-comun";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
@@ -17,7 +18,7 @@ type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<any>>;
 const dinero = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
-const exacto = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const exacto = (c: number) => usd(c); // la regla única del dinero: «$99», «$99.50»
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";

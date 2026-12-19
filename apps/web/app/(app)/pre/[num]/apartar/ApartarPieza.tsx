@@ -3,6 +3,7 @@
    en N días», desde ese día) y confirmar. No se cobra nada en la app: la recoges y pagas en caja; el negocio confirma, propone otra hora o dice que no.
    Compuesto con las piezas del Apartado de la Tienda. */
 import * as UI from "@tolatino/ui";
+import { usd } from "@/lib/dinero-comun";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
 import type { OpcionesPieza } from "@/lib/apartados";
@@ -16,7 +17,7 @@ type N = "Icon" | "Button" | "DateStrip" | "TimeSlots";
 const { Icon, Button, DateStrip, TimeSlots } = UI as unknown as Record<N, ComponentType<any>>;
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
-const exacto = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const exacto = (c: number) => usd(c); // la regla única del dinero: «$99», «$99.50»
 const DOW = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("DOM", "SUN"), E2("LUN", "MON"), E2("MAR", "TUE"), E2("MIÉ", "WED"), E2("JUE", "THU"), E2("VIE", "FRI"), E2("SÁB", "SAT")]; };
 const hL = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`; };
 
@@ -61,7 +62,7 @@ export function ApartarPieza({ o, es }: { o: OpcionesPieza; es: boolean }) {
         <div><div className="flex justify-between gap-2.5"><span className="font-display text-[16px] font-extrabold tracking-[-0.03em]">{E2("Nota para el negocio", "Note for the business")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{nota.length} / 200</span></div>
           <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 200))} rows={2} aria-label={E2("Nota para el negocio", "Note for the business")} placeholder={E2("Ej.: llego después del trabajo…", "E.g. I come after work…")} className="mt-2 box-border w-full resize-none rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13px] font-medium leading-[1.5] outline-none" /></div>
         <div className="flex items-center gap-3">
-          <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{E2("Avisos por SMS", "Text updates")}</span><span className="mt-0.5 block text-[12px] font-medium text-ink/60">{E2("Cuando esté lista y antes de que venza.", "When it is ready and before it expires.")}</span></span>
+          <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{E2("Avisos por SMS", "Text updates")}</span><span className="mt-0.5 block text-[12px] font-medium text-ink/60">{E2("Cuando el negocio te la confirme. Antes de que venza te avisamos en la app.", "When the business confirms it. Before it expires we let you know in the app.")}</span></span>
           <span role="switch" aria-checked={sms} aria-label={E2("Avisos por SMS", "Text updates")} tabIndex={0} onClick={() => setSms(!sms)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSms(!sms); } }} className="relative h-6 w-[42px] flex-none cursor-pointer rounded-full" style={{ background: sms ? "var(--tl-ink)" : "rgba(11,14,18,.15)" }}><span className="absolute top-[3px] h-[18px] w-[18px] rounded-full bg-white transition-[left]" style={{ left: sms ? 21 : 3 }} /></span>
         </div>
       </div>

@@ -3,6 +3,7 @@
    estructurada): se compone con los bloques del panel. Lo que el negocio manda es lo que el cliente ve en su solicitud
    (neg-auto-pre.js / neg-hogar-pre.js › stVals): rango, qué incluye, qué puede cambiarlo y su respuesta. */
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
+import { usd } from "@/lib/dinero-comun";
 import type { EmFila, SolFila, SolRespondida } from "@/lib/solicitudes";
 import { PZ_COND, PZ_COND_ETIQ, PZ_DIAS, PZ_GAR_MAX, PZ_LADO_ETIQ, PZ_NOTA_MAX, PZ_PRECIO_MAX, formaPz, type PzCond, type PzLado } from "@/lib/solicitudes-comun";
 import { emergenciaAceptar, solicitudResponder, solicitudesRespondidasMas } from "./acciones-solicitudes";
@@ -15,7 +16,7 @@ const AREAS = (es: unknown): Record<string, string> => { const E2 = (a: string, 
 const cents = (s: string) => Math.round((Number(String(s).replace(/[^\d.]/g, "")) || 0) * 100);
 const money = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 
-const money2 = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money2 = (c: number) => usd(c);
 /* C-2a · Dólares escritos → centavos enteros (la regla única de la pieza pide enteros; el servidor y la base la vuelven a revisar). */
 const centsExact = (s: string) => { const n = Number(String(s).replace(/[^\d.]/g, "")); return Number.isFinite(n) ? Math.round(n * 100) : 0; };
 const entero = (s: string) => (/^\d{1,5}$/.test(s) ? Number(s) : null);
@@ -125,7 +126,7 @@ function respuestaPieza(c: Ctx, numero: string, quien: string): Bloque[] {
   const precio = centsExact(precioT), gar = entero(garT), dias = entero(diasT), con = que === "con", sin = que === "no";
   const resp = sin ? (nota ? { nota } : null) : { precio, cond, gar: gar ?? -1, ...(con ? { dias: dias ?? -1 } : {}), ...(nota ? { nota } : {}) };
   const falta = sin ? null
-    : !(precio >= 1 && precio <= PZ_PRECIO_MAX) ? E2("Pon el precio exacto: de $0.01 a $50,000.", "Enter the exact price: from $0.01 to $50,000.")
+    : !(precio >= 1 && precio <= PZ_PRECIO_MAX) ? E2(`Pon el precio exacto: más de cero y hasta ${usd(PZ_PRECIO_MAX)}.`, `Enter the exact price: above zero and up to ${usd(PZ_PRECIO_MAX)}.`)
       : gar == null || gar > PZ_GAR_MAX ? E2(`La garantía va de 0 a ${PZ_GAR_MAX.toLocaleString("en-US")} días (0 = sin garantía).`, `The warranty goes from 0 to ${PZ_GAR_MAX.toLocaleString("en-US")} days (0 = none).`)
         : con && (dias == null || dias < PZ_DIAS.min || dias > PZ_DIAS.max) ? E2(`Los días para conseguirla van de ${PZ_DIAS.min} a ${PZ_DIAS.max}.`, `Days to get it go from ${PZ_DIAS.min} to ${PZ_DIAS.max}.`) : null;
   const malo = !!falta || !formaPz(que, resp);

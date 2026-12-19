@@ -120,7 +120,7 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       for (const sv of svPz) {
         const r = await S.pedirPz(u.id, { negocio: YONKE, svc: sv, negocios: [NEG], pieza: `Relleno ${i} ${sv.slice(-2)}`, clave: UUID() });
         if (!r.ok) throw new Error('no se pudo crear el relleno: ' + r.msg.es);
-        const rr = await S.responderSolicitud(NEG, r.numero, (await v1(`select user_id::text as id from business_members where business_id = $1 order by id limit 1`, [NEG])).id, { que: 'no' });
+        const rr = await S.responderSolicitud(NEG, r.numero, (await v1(`select m.user_id::text as id from business_members m where m.business_id = $1 order by m.user_id limit 1`, [NEG])).id, { que: 'no' });
         if (!rr.ok) throw new Error('no se pudo responder el relleno: ' + rr.msg.es);
       }
     }

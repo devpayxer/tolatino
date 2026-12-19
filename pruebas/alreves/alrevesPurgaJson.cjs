@@ -12,7 +12,8 @@ const casos = [
   [G, MAPA, '"details": "quita:casa.dir,accesoNota,nombre,', '"details": "quita:casa.dir,accesoNota,nombre,edad,'], // se quita la regla de edad de la puerta que lee Noche
   [G, MAPA, 'to.label,to.street,to.apt,to.zip,', 'to.label,to.apt,to.zip,'], // la calle de entrega queda en el pedido
   [G, MAPA, 'seguro.insurer,seguro.plan,seguro.last4,seguro.nombre', 'seguro.insurer,seguro.plan,seguro.nombre'], // el seguro médico queda
-  [G, MAPA, '"form": "quita:nota,acceso,medidas,casa.dir"', '"form": "quita:acceso,medidas,casa.dir"'], // la nota de la solicitud queda
+  [G, MAPA, '"form": "quita:nota,acceso,medidas,casa.dir,pieza,parte,lado"', '"form": "quita:acceso,medidas,casa.dir,pieza,parte,lado"'], // la nota de la solicitud queda
+  [G, MAPA, '"form": "quita:nota,acceso,medidas,casa.dir,pieza,parte,lado"', '"form": "quita:nota,acceso,medidas,casa.dir,parte,lado"'], // C-2a: la pieza que escribió la persona queda
   [G, P, 'await B.uno("repaso", () => repasarPurgadas());', ''], // las cuentas ya borradas no se repasan
   [G, P, "await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`purga:${u.id}`]);\n", ''], // el repaso sin el candado de la purga
   [G, V, '...(dom ? { dom: true } : {}),', '...(dom ? { dom: true } : {}), telefono: String(f.clave),'], // un dato personal nuevo dentro de details, sin clasificar
