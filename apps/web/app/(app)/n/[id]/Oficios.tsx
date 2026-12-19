@@ -9,6 +9,7 @@ import { useEffect, useId, useState, type ComponentType, type MouseEvent } from 
 import type { Casa, OficioPub, OficiosPublico, Vehiculo } from "@/lib/oficios-publico";
 import type { AskServicio } from "@/lib/catalogo-sub";
 import { PRE_K, desdeDe, detalleL, precioL, puedePre } from "@/lib/oficios-texto";
+import { admitePq } from "@/lib/solicitudes-comun";
 import { casaElegir, casaGuardar, vehiculoElegir, vehiculoGuardar } from "./acciones-oficio";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -311,7 +312,7 @@ export function OfHoja({ v }: { v: Of }) {
             <div className="mt-[11px] flex flex-col gap-2">{extras.map((x, i) => <div key={i} className="grid"><AddOnRow label={`${v.nm(x.n)}${x.m ? ` · +${x.m} min` : ""}`} price={`+${dinero(x.p)}`} checked={q.adds.includes(i)} onToggle={() => up({ adds: q.adds.includes(i) ? q.adds.filter((z) => z !== i) : [...q.adds, i] })} /></div>)}</div>
           </div>
         )}
-        {!auto && s.k === "pres" && op.can && !op.cotOff && (
+        {!auto && admitePq(op.rubro, s.k, null) && op.can && !op.cotOff && (
           <div data-screen-label="Servicio · presupuesto a hasta 3" className="mt-[18px] rounded-2xl border-[1.5px] border-dashed border-action/35 bg-action/[.04] p-3.5">
             <div className="flex items-start gap-[11px]">
               <span className="grid h-9 w-9 flex-none place-items-center rounded-[11px] bg-action/[.12]"><Icon name="image" size={18} color="var(--tl-action)" /></span>

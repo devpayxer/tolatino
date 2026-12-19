@@ -147,6 +147,12 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
   Para las urgencias en carretera de Auto (grúa, auxilio, cerrajero): **Urgencias · cuántas puede pedir una persona por día** (`sol_em_dia`, 3;
   1–10; cuenta también los reenvíos cuando nadie aceptó) y **Urgencias · cuántos negocios reciben cada una** (`sol_em_max_neg`, 8; 1–20; los más
   cercanos que atienden en ese punto y a esa hora; el primero que acepta la toma).
+  Para cotizar a hasta 3 talleres y preguntar por una pieza (Auto): **a cuántos negocios va** (`sol_pq_n`, 3; 1–3, nunca más de 3),
+  **cuántas abiertas por persona** (`sol_pq_abiertas`, 3; 1–10), **cuántas pide una persona al día** (`sol_pq_dia`, 5; 1–20), **cuántas recibe
+  un negocio al día** (`sol_pq_max_neg`, 20; 1–200; el que llegó a su tope no sale como candidato), **Preguntar por una pieza · horas para
+  responder** (`sol_pz_h`, 24 h; 2–72) y **· horas que vale el precio** (`sol_pz_vale_h`, 48 h; 12–168; también lo que se guarda apartada). Los
+  interruptores **Auto · cotizar a hasta 3 talleres** (`sol_pq_auto`) y **Auto · preguntar por una pieza** (`sol_pz`): 1 = encendido, 0 =
+  apagado al momento; lo ya pedido sigue su curso.
 - **Dinero › Plan Free · pedidos o citas en línea al mes** (`free_ops_cap`, 10; 0–1000): el techo de un negocio Free (pedidos, citas,
   reservas y solicitudes en línea, por mes de su ciudad). Al llegar, su página muestra Llamar. El panel (Plan, Menú, Servicios) y el Super
   Admin (Planes, Catálogo) dicen el valor.
@@ -294,6 +300,12 @@ notices show the value from here.
   For Auto roadside emergencies (towing, roadside help, locksmith): **Emergencies · how many one person can request a day** (`sol_em_dia`, 3;
   1–10; resends after nobody accepted also count) and **Emergencies · how many businesses get each one** (`sol_em_max_neg`, 8; 1–20; the
   closest ones that serve that spot at that time; the first to accept takes it).
+  To quote from up to 3 shops and ask for a part (Auto): **how many businesses get it** (`sol_pq_n`, 3; 1–3, never more than 3), **how many
+  open per person** (`sol_pq_abiertas`, 3; 1–10), **how many one person can send a day** (`sol_pq_dia`, 5; 1–20), **how many one business
+  gets a day** (`sol_pq_max_neg`, 20; 1–200; a business at its cap does not show as a choice), **Ask for a part · hours to reply**
+  (`sol_pz_h`, 24 hours; 2–72) and **· hours the price is good for** (`sol_pz_vale_h`, 48 hours; 12–168; also how long the part is held). The
+  switches **Auto · quote from up to 3 shops** (`sol_pq_auto`) and **Auto · ask for a part** (`sol_pz`): 1 = on, 0 = off right away; requests
+  already sent carry on.
 - **Money › Free plan · online orders or appointments per month** (`free_ops_cap`, 10; 0–1000): the ceiling for a Free business (online
   orders, appointments, reservations and requests, per month of its city). When it is reached, its page shows Call. The dashboard (Plan, Menu,
   Services) and the Super Admin (Plans, Catalog) state the value.

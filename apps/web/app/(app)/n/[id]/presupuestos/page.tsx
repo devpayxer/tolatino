@@ -5,6 +5,7 @@ import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { oficiosPublico } from "@/lib/oficios-publico";
 import { candidatosPq } from "@/lib/solicitudes";
+import { admitePq } from "@/lib/solicitudes-comun";
 import { Presupuestos } from "./Presupuestos";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const op = await oficiosPublico(id, u?.id ?? null);
   if (!op) notFound();
   const s = op.servicios.find((x) => x.id === sp.s);
-  if (!op.can || op.cotOff || op.rubro !== "hogar" || !s || s.k !== "pres") redirect(`/n/${id}?tab=svc`);
+  if (!op.can || op.cotOff || op.rubro !== "hogar" || !s || !admitePq(op.rubro, s.k, null)) redirect(`/n/${id}?tab=svc`);
   const cands = await candidatosPq(u?.id ?? null, id, s.id);
   return <Presupuestos op={op} svcId={s.id} cands={cands} es={lang === "es"} yo={!!u} plazoH={await valor("sol_pq_h")} />;
 }
