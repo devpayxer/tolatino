@@ -99,6 +99,22 @@ const LAT = 40.95613, LNG = -75.97987, CALLE = '200 N Wyoming St', REF = 'Frente
       ok(!/tu casa/i.test(t), 'no dice «tu casa»');
       await cap('pre');
       if (num) ok(sql(`select (address_text = '${CALLE}, 18201') || '|' || (address_ref = '${REF}') || '|' || (address_geom is not null) || '|' || (form::text like '%${CALLE}%') || '|' || (form->>'ek') from service_requests where number = '${num}'`) === 'true|true|true|false|u:grua', 'el lugar quedó en sus columnas, no en form');
+      // El panel de un negocio al que se mandó: antes de aceptar ve la zona aproximada y no la dirección; el que acepta ve dirección, referencia, vehículo y destino.
+      if (num) {
+        const cn = await br.newContext({ viewport: { width: V.w, height: V.h }, deviceScaleFactor: V.dsf, isMobile: V.mobile, hasTouch: V.mobile, locale: 'es-US' }); cn.setDefaultNavigationTimeout(180000);
+        const pn = await cn.newPage(); await entrar(pn, '5705550234');
+        const texto = async () => (await pn.locator('body').innerText()).replace(/\s+/g, ' ');
+        await pn.goto(B + `/panel/gruas-el-primo/hoy?det=sol:${num}`, { waitUntil: 'networkidle' });
+        await pn.getByText('Aceptar · salgo ahora').first().waitFor({ timeout: 60000 }).catch(() => {});
+        const antes = await texto();
+        ok(/Zona aproximada · [\d.]+ mi/.test(antes) && !antes.includes(CALLE) && !antes.includes(REF) && !antes.includes(DEST), 'el candidato ve «Zona aproximada» y no la dirección, la referencia ni el destino');
+        await pn.getByText('Aceptar · salgo ahora').first().click();
+        await pn.getByText('La tomaste tú.').first().waitFor({ timeout: 60000 }).catch(() => {});
+        const despues = await texto();
+        ok(despues.includes(CALLE) && despues.includes(REF) && /Honda Civic/.test(despues) && despues.includes(DEST), 'el negocio que aceptó ve la dirección, la referencia, el vehículo y el destino');
+        sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now(), updated_at = now() where id = (select operation_id from service_requests where number = '${num}') and status in ('pending','confirmed')`);
+        await cn.close();
+      }
       sql(`update service_requests set status = 'cancelled' where number = '${num || 'x'}'; update service_requests set created_at = created_at - interval '2 days', updated_at = updated_at - interval '2 days' where user_id = '${CL}';`);
 
       console.log('5 · Hogar y la ficha');

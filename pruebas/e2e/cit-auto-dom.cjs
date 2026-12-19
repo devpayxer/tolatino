@@ -27,6 +27,8 @@ const crear = (tipo) => {
 const limpiar = () => { for (const n of creadas) sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now(), updated_at = now() where number = '${n}' and status in ('pending','confirmed')`); };
 const vis = async (l) => { for (let i = 0; i < 40; i++) { const n = await l.count(); for (let j = 0; j < n; j++) if (await l.nth(j).isVisible()) return l.nth(j); await new Promise((r) => setTimeout(r, 250)); } return null; };
 const paso = async (p, nombre) => { const b = await vis(p.getByRole('button', { name: nombre })); if (!b) throw new Error('no hay botón ' + nombre + ' · ' + (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300)); await b.click(); await p.waitForTimeout(1500); };
+// Un paso que el servidor debe rechazar: se espera la respuesta de la acción (petición con cabecera next-action), no un tiempo fijo.
+const pasoRechazado = async (p, nombre) => { const b = await vis(p.getByRole('button', { name: nombre })); if (!b) throw new Error('no hay botón ' + nombre); const r = p.waitForResponse((x) => x.request().method() === 'POST' && !!x.request().headers()['next-action']); await b.click(); await r; };
 const hay = async (p, nombre) => !!(await (async () => { const l = p.getByRole('button', { name: nombre }); for (let j = 0; j < (await l.count()); j++) if (await l.nth(j).isVisible()) return true; return false; })());
 const abrir = async (p, n) => { await p.goto(B + `/panel/${BIZ}/hoy?det=cita:${n}`); await p.waitForLoadState('networkidle'); await p.getByText(n).first().waitFor().catch(() => {}); };
 const espera = async (f, v) => { for (let i = 0; i < 40; i++) { if (f() === v) return v; await new Promise((r) => setTimeout(r, 250)); } return f(); };
@@ -74,16 +76,16 @@ const espera = async (f, v) => { for (let i = 0; i < 40; i++) { if (f() === v) r
       ok((await hay(p, /Recibí el carro/)) && !(await hay(p, /Voy en camino/)), 'de taller: ofrece «Recibí el carro» y no «Voy en camino»');
       await p.screenshot({ path: PASOS + `taller-confirmada-${nombre}.png` });
       sql(`update operations set details = details || '{"dom":true,"w":"dom"}'::jsonb where number = '${T}'`);
-      await paso(p, /Recibí el carro/); await p.waitForTimeout(1500);
-      ok(op(T, 'coalesce(status_detail, \'\')') === '', 'recibido en una cita que pasó a domicilio: el servidor lo rechaza');
+      const antesT = op(T, 'coalesce(status_detail, \'\')'); await pasoRechazado(p, /Recibí el carro/);
+      ok(op(T, 'coalesce(status_detail, \'\')') === '' && antesT === '', 'recibido en una cita que pasó a domicilio: el servidor lo rechaza');
       sql(`update operations set details = details - 'dom' - 'w' where number = '${T}'`);
       await abrir(p, T); await paso(p, /Recibí el carro/); ok(await espera(() => op(T, 'status_detail'), 'in') === 'in', 'de taller: «recibido» pasa a in');
       ok((await espera(() => aviso('cita_recibido', T), '1')) === '1', 'y avisa cita_recibido');
       // ── «En camino» en la de taller se rechaza (pantalla vieja de una cita a domicilio que pasó a taller) ──
       const T2 = crear('dom'); await abrir(p, T2);
       sql(`update operations set details = details - 'dom' - 'w' where number = '${T2}'`);
-      await paso(p, /Voy en camino/); await p.waitForTimeout(1500);
-      ok(op(T2, 'coalesce(status_detail, \'\')') === '' && aviso('cita_camino_auto', T2) === '0' && aviso('cita_camino', T2) === '0', 'en camino en una cita de taller: el servidor lo rechaza, sin aviso');
+      const antesT2 = op(T2, 'coalesce(status_detail, \'\')'); await pasoRechazado(p, /Voy en camino/);
+      ok(antesT2 === '' && op(T2, 'coalesce(status_detail, \'\')') === '' && aviso('cita_camino_auto', T2) === '0' && aviso('cita_camino', T2) === '0', 'en camino en una cita de taller: el servidor lo rechaza, sin aviso');
       // ── No había nadie (a domicilio) ──
       const N = crear('dom'); await abrir(p, N); await paso(p, /No había nadie/);
       ok(await espera(() => op(N, 'status_detail'), 'noshow') === 'noshow', 'a domicilio: «No había nadie» → noshow');

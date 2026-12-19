@@ -11,14 +11,14 @@ Pides ayuda para tu carro en el lugar donde está y se la mandamos a los negocio
 - **Dónde está tu carro** va primero: una dirección tuya guardada u **Otra dirección**, con pin y una referencia opcional (hasta 80 letras).
 - **¿Qué pasa?** Eliges uno: **Remolque**, **Ponchadura**, **Sin gasolina**, **Paso de corriente** o **Abrir el carro**. Solo reciben tu pedido los
   negocios que hacen ese trabajo.
-- **Tu vehículo**, si tienes guardado más de uno. **¿A dónde lo llevamos?** (opcional) solo sale con **Remolque**.
+- **Tu vehículo**, si tienes uno guardado. **¿A dónde lo llevamos?** (opcional) solo sale con **Remolque**.
 - **Cuéntales** (opcional, hasta 300 letras; sin teléfonos) y hasta **3 fotos**.
 - **Antes de pedir** ves cuántos negocios 24/7 pueden ir y el **rango de su salida** (el precio que cada uno puso a ese servicio).
 - **Hoy no se cobra nada.** Se paga al negocio **al terminar**, al precio de su servicio. No se retiene ni se cobra tarjeta al pedir ni al aceptar.
-  El remolque largo y lo que haga falta después te lo cotizan antes en la app.
+  No hay estimados ni extras en la app: el precio es el de salida que ves antes de pedir.
 
 ## Cómo se usa
-1. En la ficha de un negocio con grúa de urgencias, toca el botón del servicio; o abre **Auxilio en carretera**.
+1. En la ficha de un negocio con grúa de urgencias, toca **Pedir ahora** en el servicio.
 2. Di dónde está tu carro y elige qué pasa. La pantalla busca quién llega y te dice «Pueden ir {n} negocios 24/7» con la salida.
 3. Toca **Pedir ayuda ahora**. Se manda a los negocios que llegan, los más cercanos primero.
 4. En tu estado ves «Buscando quién vaya». Cuando uno acepta, ves su nombre, su precio de salida y cuándo llega, y tu urgencia se vuelve una visita
@@ -41,7 +41,7 @@ destino los ve **solo el negocio que acepta**. Se guardan en campos propios y se
 una) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
-**¿Cuánto cuesta?** La salida que ves antes de pedir. Se paga al terminar, al negocio.
+**¿Cuánto cuesta y cómo se paga?** La salida que ves antes de pedir. Se paga al negocio, al terminar, a ese precio.
 **¿Por qué no aparece un negocio?** Solo reciben urgencias los negocios de Auto con plan Pro y atención 24/7, con ubicación, con un servicio de grúa
 que atiende ese tipo y cuya zona cubre tu carro.
 **¿Y si estoy herido o estorbo el tráfico?** Llama primero al 911.
@@ -56,14 +56,14 @@ You ask for help for your car where it is and we send it to the 24/7 Auto busine
 - **Where your car is** comes first: one of your saved addresses or **Another address**, with a pin and an optional reference (up to 80 characters).
 - **What is going on?** You pick one: **Tow**, **Flat tire**, **Out of gas**, **Jump start** or **Car lockout**. Only businesses that do that job get your
   request.
-- **Your vehicle**, if you have more than one saved. **Where do we take it?** (optional) only shows with **Tow**.
+- **Your vehicle**, if you have one saved. **Where do we take it?** (optional) only shows with **Tow**.
 - **Tell them** (optional, up to 300 characters; no phone numbers) and up to **3 photos**.
 - **Before asking** you see how many 24/7 businesses can come and the **range of their call-out** (the price each one set for that service).
 - **Nothing is charged now.** You pay the business **when it is done**, at the price of its service. No card is held or charged when you ask or when
-  someone accepts. A long tow and anything needed afterward is quoted to you in the app first.
+  someone accepts. There are no estimates or extras in the app: the price is the call-out you see before asking.
 
 ### How to use it
-1. On the page of a business with an emergency tow service, tap the service button; or open **Roadside help**.
+1. On the page of a business with an emergency tow service, tap **Request now** on the service.
 2. Say where your car is and pick what is going on. The screen finds who can reach you and says «{n} 24/7 businesses can come» with the call-out.
 3. Tap **Get help now**. It goes to the businesses that can reach you, the closest first.
 4. Your status says «Finding someone». When one accepts, you see its name, its call-out price and when it arrives, and your request becomes an
@@ -86,7 +86,7 @@ destination are seen **only by the business that accepts**. They are stored in t
 get each one) are today's: To'Latino sets them in its Settings and the screen always shows the one in force at that moment.
 
 ### FAQ
-**How much does it cost?** The call-out you see before asking. It is paid to the business when it is done.
+**How much does it cost and how do I pay?** The call-out you see before asking. You pay the business, when it is done, at that price.
 **Why doesn't a business show up?** Only Auto businesses with the Pro plan and 24/7 service, with a location, with a tow service that handles that type
 and whose area covers your car receive requests.
 **What if I am hurt or blocking traffic?** Call 911 first.

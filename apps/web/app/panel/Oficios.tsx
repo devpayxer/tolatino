@@ -289,7 +289,7 @@ function espBloques(c: Ctx, save: (p: Parameters<typeof herramientaGuardar>[1]) 
   if (pide.has("zona")) out.push({ type: "chips", k: E2("ZONA QUE CUBRES · HASTA DÓNDE VAS", "AREA YOU COVER · HOW FAR YOU GO"), items: [10, 15, 20, 30].map((z) => ({ l: `${z} mi`, v: S.zone === z ? "selected" : "filter", onClick: () => save({ zone: z }) })) });
   const sw = ["espera_sala", "transporte_cortesia", "vende_piezas", "instala", "pago_plazos"].filter((k) => pide.has(k)),
     filas = [...sw.map((k): Fila => ({ icon: "check", t: L(k), s: A(k), tgOn: e[k] === true, onTg: () => guardar({ [k]: e[k] !== true }) })),
-      ...(pide.has("h24") ? [{ icon: "emergency", t: L("h24"), s: E2("Sale en tu página como atención las 24 horas.", "Shows on your page as 24-hour service."), tgOn: S.h24, onTg: () => save({ h24: !S.h24 }) } as Fila] : [])];
+      ...(pide.has("h24") ? [{ icon: "emergency", t: L("h24"), s: E2("Sale en tu página como atención las 24 horas y, con el plan Pro, recibes urgencias en carretera.", "Shows on your page as 24-hour service and, with the Pro plan, you receive roadside emergencies."), tgOn: S.h24, onTg: () => save({ h24: !S.h24 }) } as Fila] : [])];
   if (filas.length) out.push({ type: "rows", cols: c.desk ? "repeat(2,minmax(0,1fr))" : undefined, items: filas });
   if (pide.has("tipos_veh")) out.push({ type: "chips", k: L("tipos_veh").toUpperCase(), items: TIPOS_VEH_IDS.map((v) => { const on = lista("tipos_veh").includes(v);
     return { l: es ? TIPOS_VEH[v]!.es : TIPOS_VEH[v]!.en, v: on ? "selected" : "filter", onClick: () => guardar({ tipos_veh: on ? lista("tipos_veh").filter((y) => y !== v) : [...lista("tipos_veh"), v] }) }; }) });

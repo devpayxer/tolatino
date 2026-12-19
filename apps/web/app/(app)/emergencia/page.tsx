@@ -8,7 +8,11 @@ import { Emergencia, type OpcionEm } from "./Emergencia";
 import { EmergenciaAuto } from "./EmergenciaAuto";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Emergencia en casa · To'Latino" };
+/* El título sigue al rubro: Auto («?r=auto» o un tipo «u:») es «Auxilio en carretera»; Hogar conserva «Emergencia en casa». */
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ ek?: string; r?: string }> }): Promise<Metadata> {
+  const sp = await searchParams;
+  return { title: sp.r === "auto" || rubroEm(sp.ek) === "auto" ? "Auxilio en carretera · To'Latino" : "Emergencia en casa · To'Latino" };
+}
 
 /* APP-NEG-HOGAR-EMERGENCIA: desde la ficha de un negocio con emergencias 24/7 (?b=negocio&ek=tipo) o sola. Ver no pide
    cuenta; mandar sí. Para cada tipo: cuántos negocios 24/7 llegan a tu casa y el rango de sus salidas (el servidor decide). */

@@ -35,7 +35,7 @@ export function solicitudDetalle(c: Ctx): Sec {
       ...(f.placa ? [{ k: E2("PLACA", "PLATE"), v: f.placa }] : []), ...(f.vin ? [{ k: "VIN", v: f.vin }] : []),
       ...(f.seguro != null ? [{ k: E2("VA POR SEGURO", "INSURANCE CLAIM"), v: f.seguro ? E2("Sí", "Yes") : E2("No", "No") }] : []),
       ...(f.resp ?? []).map((r) => ({ k: nm(r.q), v: r.a })),
-      ...(f.casa ? [{ k: E2("CASA", "HOME"), v: f.casa.dir }] : []),
+      ...(f.casa?.dir ? [{ k: E2("CASA", "HOME"), v: f.casa.dir }] : []),
       // Auto C1 · A domicilio: dónde está el carro, como en la cita (exacto con la cita confirmada; antes, la zona y las millas).
       ...(x.lugar ? [{ k: E2("DÓNDE ESTÁ EL CARRO", "WHERE THE CAR IS"), v: x.lugar.exacto ? `${x.lugar.texto}${x.lugar.ref ? ` · ${x.lugar.ref}` : ""}` : x.lugar.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${x.lugar.millas} mi` : E2("La dirección se ve al confirmar", "The address shows once you confirm") }] : []),
       ...(f.area ? [{ k: E2("DÓNDE", "WHERE"), v: (AREAS(es)[f.area] ?? f.area) }] : []),
@@ -92,10 +92,16 @@ export function hoyEmergencias(c: Ctx): Bloque[] {
 export function emergenciaDetalle(c: Ctx): Sec {
   const { E2, es } = c, x = c.citas?.emDet;
   if (!x) return { blocks: [{ type: "head", t: E2("Emergencia no encontrada", "Emergency not found"), onBack: c.closeDet }, { type: "empty", icon: "warning", t: E2("Esa emergencia no es para ti", "That emergency is not for you"), s: E2("Solo la ven los negocios a los que se mandó.", "Only the businesses it was sent to see it.") }], ed: null };
+  const auto = x.rubro === "auto";
   const out: (Bloque | null)[] = [
     { type: "head", eye: `${E2("EMERGENCIA", "EMERGENCY")} · ${x.quien.toUpperCase()}`, t: `#${x.numero}`, s: tipoEm(es, x), onBack: c.closeDet },
     { type: "kv", items: [
-      { k: E2("QUÉ PASA", "WHAT HAPPENED"), v: tipoEm(es, x) }, { k: E2("CASA", "HOME"), v: `${x.casa}${x.millas != null ? ` · ${x.millas} mi` : ""}` },
+      { k: E2("QUÉ PASA", "WHAT HAPPENED"), v: tipoEm(es, x) },
+      ...(auto ? [
+        { k: E2("DÓNDE ESTÁ EL CARRO", "WHERE THE CAR IS"), v: x.lugar?.exacto ? `${x.lugar.texto}${x.lugar.ref ? ` · ${x.lugar.ref}` : ""}` : x.lugar?.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${x.lugar.millas} mi` : E2("Zona aproximada", "Approximate area") },
+        ...(x.veh ? [{ k: E2("VEHÍCULO", "VEHICLE"), v: x.veh }] : []),
+        ...((x.dest ?? (x.lugar?.exacto ? x.lugar.dest : null)) ? [{ k: E2("A DÓNDE LO LLEVA", "TOW TO"), v: (x.dest ?? (x.lugar?.exacto ? x.lugar.dest : null)) as string }] : []),
+      ] : [{ k: E2("CASA", "HOME"), v: x.casa ? `${x.casa}${x.millas != null ? ` · ${x.millas} mi` : ""}` : x.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${x.millas} mi` : E2("Zona aproximada", "Approximate area") }]),
       { k: E2("TU SALIDA", "YOUR CALL-OUT"), v: money(x.salida) }, ...(x.acceso ? [{ k: E2("CÓMO ENTRAR", "ACCESS"), v: x.acceso }] : []),
     ] },
     x.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${x.nota}»` } : null,

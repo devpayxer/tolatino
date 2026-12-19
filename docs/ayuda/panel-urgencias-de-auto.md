@@ -10,7 +10,7 @@ retiene tarjeta al pedir ni al aceptar.
 ## Para recibir urgencias de Auto
 Tu negocio debe cumplir todo esto; si falta algo, no te llegan:
 - Negocio de Auto **activo**, con **plan Pro**.
-- **Emergencias 24 h** encendido en Tu herramienta (24/7).
+- **Atiendes las 24 horas** encendido, en Tu herramienta › Datos de tu especialidad (24/7).
 - **Ubicación** puesta, en la misma ciudad que el carro; tu zona de servicio debe cubrir el punto.
 - Un **servicio de grúa** vivo y en venta, con los **tipos** que atiende: Remolque, Ponchadura, Sin gasolina, Paso de corriente o Abrir el carro.
   Cada urgencia llega solo a quien atiende ese tipo.
@@ -75,7 +75,7 @@ done; no card is held when it is requested or accepted.
 ### To receive Auto emergencies
 Your business must meet all of this; if something is missing, they do not reach you:
 - An **active** Auto business, on the **Pro plan**.
-- **24 h emergencies** turned on in Your tool (24/7).
+- **Open 24 hours** turned on, in Your tool › Your specialty details (24/7).
 - A **location** set, in the same city as the car; your service area must cover the spot.
 - A live **tow service** on sale, with the **types** it handles: Tow, Flat tire, Out of gas, Jump start or Car lockout. Each emergency goes only
   to those that handle that type.

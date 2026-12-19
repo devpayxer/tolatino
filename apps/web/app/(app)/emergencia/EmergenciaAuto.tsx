@@ -51,7 +51,7 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
 
   const o = alcance?.find((x) => x.ek === ek) ?? null, nadie = !!o && !o.n;
   const miss = [!lugar ? E2("Dinos dónde está tu carro", "Tell us where your car is") : null, !ek ? E2("Elige qué pasa", "Pick what is going on") : null,
-    lugar && ek && buscando ? E2("Buscando quién llega…", "Finding who can reach you…") : null, lugar && ek && nadie ? E2("Nadie 24/7 llega a donde estás. Llama directo.", "No 24/7 business reaches where you are. Call one directly.") : null].filter(Boolean) as string[];
+    lugar && ek && errLugar ? errLugar : null, lugar && ek && !errLugar && buscando ? E2("Buscando quién llega…", "Finding who can reach you…") : null, lugar && ek && nadie ? E2("Nadie 24/7 llega a donde estás. Llama directo.", "No 24/7 business reaches where you are. Call one directly.") : null].filter(Boolean) as string[];
   const rango = o?.n ? (o.lo === o.hi ? dinero(o.lo) : `${dinero(o.lo)}–${dinero(o.hi)}`) : "";
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 3) return;
@@ -94,11 +94,11 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
             <div className="mt-2 flex flex-wrap gap-2">{tipos.map((x) => <Chip key={x.ek} variant={ek === x.ek ? "selected" : "filter"} onClick={() => setEk(ek === x.ek ? null : x.ek)}>{es ? x.t.es : x.t.en}</Chip>)}</div></div>
           {lugar && ek && (
             <div data-pieza="alcance" role="status" className="rounded-[14px] bg-paper px-3.5 py-3 text-[13px] font-bold leading-[1.4]">
-              {buscando || !o ? <span className="text-ink/60">{E2("Buscando quién llega…", "Finding who can reach you…")}</span>
+              {errLugar ? <span data-pieza="error-alcance" className="text-danger">{errLugar}</span> : buscando || !o ? <span className="text-ink/60">{E2("Buscando quién llega…", "Finding who can reach you…")}</span>
                 : o.n ? <><span className="block">{E2(`Pueden ir ${o.n} ${o.n === 1 ? "negocio" : "negocios"} 24/7`, `${o.n} 24/7 ${o.n === 1 ? "business" : "businesses"} can come`)}</span>
                   <span className="mt-0.5 block font-mono text-[10.5px] font-semibold tracking-[0.04em] text-ink/60">{`${E2("SALIDA ", "CALL-OUT ")}${rango}`}</span></>
                 : <span data-pieza="sin-alcance" className="text-danger">{E2("Nadie 24/7 llega a donde estás. Llama directo.", "No 24/7 business reaches where you are. Call one directly.")}</span>}
-              {o && !o.n && telefono && <a href={`tel:${telefono}`} className="mt-1.5 block text-[12.5px] font-bold text-action">{E2("Llamar al negocio", "Call the business")}</a>}
+              {!errLugar && o && !o.n && telefono && <a href={`tel:${telefono}`} className="mt-1.5 block text-[12.5px] font-bold text-action">{E2("Llamar al negocio", "Call the business")}</a>}
             </div>)}
           {vehiculos.length > 0 && <div><div className={K}>{E2("TU VEHÍCULO", "YOUR VEHICLE")}</div>
             <div className="mt-2 flex flex-wrap gap-2">{vehiculos.map((x) => <Chip key={x.id} variant={veh === x.id ? "selected" : "filter"} onClick={() => setVeh(x.id)}>{x.t}</Chip>)}</div></div>}

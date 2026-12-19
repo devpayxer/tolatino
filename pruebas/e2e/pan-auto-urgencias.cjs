@@ -21,9 +21,10 @@ const attrs0 = sql(`select svc_attrs::text from items where id = ${item}`);
 const fila0 = sql(`select name::text || '|' || price_cents || '|' || sell from items where id = ${item}`);
 const tItem = sql(`select id from items where business_id = '${T}' and module = 'svc' and svc_kind <> 'grua' and removed_at is null order by id limit 1`);
 const tAttrs0 = sql(`select svc_attrs::text from items where id = ${tItem}`);
+const tNom0 = sql(`select name::text from items where id = ${tItem}`); // el nombre original del servicio que la prueba cambia: se restaura al terminar
 const restaurar = () => {
   sql(`update items set svc_attrs = '${attrs0.replace(/'/g, "''")}'::jsonb where id = ${item}`);
-  sql(`update items set svc_attrs = '${tAttrs0.replace(/'/g, "''")}'::jsonb where id = ${tItem}`);
+  sql(`update items set svc_attrs = '${tAttrs0.replace(/'/g, "''")}'::jsonb, name = '${tNom0.replace(/'/g, "''")}'::jsonb where id = ${tItem}`);
 };
 (async () => {
   if (sym() !== 'u:grua,u:ponch') throw new Error('la base no está recién sembrada: sym = ' + sym());
@@ -97,7 +98,9 @@ const restaurar = () => {
   ok(!(await vis(t.getByText('QUÉ URGENCIAS ATIENDES'))), 'un servicio que no es grúa no muestra «Qué urgencias atiendes»');
   const nom = await vis(t.getByRole('textbox').first());
   await nom.fill((await nom.inputValue()) + ' '); await nom.fill((await nom.inputValue()).trim() + 'x'); await pausa(300);
-  await clic(t.getByRole('button', { name: 'Guardar', exact: true })); await pausa(2500);
+  await clic(t.getByRole('button', { name: 'Guardar', exact: true }));
+  // Antes de mirar sym: el guardado sí se aplicó (el nombre cambió), para distinguir «descartó la u:» de «rechazó todo».
+  ok(await espera(() => sql(`select name::text <> '${tNom0.replace(/'/g, "''")}' from items where id = ${tItem}`), 't') === 't', 'el guardado del taller sí se aplicó (el nombre cambió)');
   ok(tocada, 'la petición de guardar del taller salió con la «u:» añadida');
   ok(sql(`select coalesce(svc_attrs->>'sym', '') not like '%u:%' from items where id = ${tItem}`) === 't', 'una petición con una «u:» sobre un servicio que no es grúa no la guarda');
 
@@ -110,6 +113,6 @@ const restaurar = () => {
   ok(sym() === antesRo && !/u:llave/.test(sym()), 'el miembro de solo lectura del equipo no guarda: svc_attrs.sym queda igual');
 
   restaurar();
-  ok(sql(`select svc_attrs::text from items where id = ${item}`) === attrs0 && sql(`select svc_attrs::text from items where id = ${tItem}`) === tAttrs0, 'la base queda como estaba');
+  ok(sql(`select svc_attrs::text from items where id = ${item}`) === attrs0 && sql(`select svc_attrs::text from items where id = ${tItem}`) === tAttrs0 && sql(`select name::text from items where id = ${tItem}`) === tNom0, 'la base queda como estaba');
   ok(err.length === 0, 'sin errores de consola propios: ' + err.join(' | ')); await b.close(); console.log('OK');
 })().catch(async (e) => { console.error(e); try { for (const p of globalThis.__p || []) await p.screenshot({ path: OUT + 'fail-' + Math.random().toString(36).slice(2, 6) + '.png', fullPage: true }); } catch {} try { restaurar(); } catch {} process.exit(1); });

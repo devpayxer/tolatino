@@ -90,8 +90,8 @@ export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, tit
       )}
       <div>
         <div className="flex justify-between gap-2.5"><label htmlFor={idRef} className={K}>{E2("REFERENCIA · OPCIONAL", "REFERENCE · OPTIONAL")}</label><span className="font-mono text-[9.5px] font-semibold text-ink/60">{ref.length}/{REF_MAX}</span></div>
-        <input id={idRef} value={ref} maxLength={REF_MAX} onChange={(e) => { const x = e.target.value.slice(0, REF_MAX); setRef(x); emitir(sel, nueva, x); }}
-          onFocus={() => { if (onEntrar) onEntrar(); }}
+        <input id={idRef} value={ref} maxLength={REF_MAX} onChange={(e) => { if (onEntrar) return onEntrar(); const x = e.target.value.slice(0, REF_MAX); setRef(x); emitir(sel, nueva, x); }}
+          onPointerDown={() => { if (onEntrar) onEntrar(); }}
           placeholder={E2("Ej.: frente al portón azul, nivel 2 del parqueo", "E.g. in front of the blue gate, level 2 of the parking")}
           className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-[13px] text-[13px] font-medium outline-none" />
       </div>

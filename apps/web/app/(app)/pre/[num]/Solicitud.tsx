@@ -76,7 +76,7 @@ export function Solicitud({ s, es }: { s: SolicitudVista; es: boolean }) {
   const filas: [string, string][] = [
     ...(s.form.veh ? [[E2("VEHÍCULO", "VEHICLE"), `${s.form.veh.t}${s.form.veh.mi ? ` · ${s.form.veh.mi.toLocaleString("en-US")} mi` : ""}`] as [string, string]] : []),
     ...(s.form.casa?.dir ? [[E2("CASA", "HOME"), s.form.casa.dir] as [string, string]] : []),
-    ...(auto && em && s.lugar ? [[E2("DÓNDE ESTÁ TU CARRO", "WHERE YOUR CAR IS"), s.lugar.ref ? `${s.lugar.texto} · ${s.lugar.ref}` : s.lugar.texto] as [string, string]] : []),
+    ...(auto && s.lugar ? [[E2("DÓNDE ESTÁ TU CARRO", "WHERE YOUR CAR IS"), s.lugar.ref ? `${s.lugar.texto} · ${s.lugar.ref}` : s.lugar.texto] as [string, string]] : []),
     ...(auto && em && s.form.dest ? [[E2("DESTINO", "DESTINATION"), s.form.dest] as [string, string]] : []),
     [em ? E2("QUÉ PASA", "WHAT HAPPENED") : E2("SERVICIO", "SERVICE"), nm(s.svc)],
     ...(s.form.area ? [[E2("DÓNDE", "WHERE"), (AREAS(es)[s.form.area] ?? s.form.area)] as [string, string]] : []),
