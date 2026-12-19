@@ -53,14 +53,14 @@
     {
       "key": "direccion",
       "label": { "es": "Tus direcciones de entrega", "en": "Your delivery addresses" },
-      "uso": { "es": "Para llevarte un pedido a domicilio. Solo las ve el negocio y el repartidor de ese pedido.", "en": "To deliver an order to you. Only the business and driver of that order see them." },
+      "uso": { "es": "Para llevarte un pedido a domicilio o para que un servicio de Auto llegue a donde está tu carro. Solo las ve el negocio y el repartidor de ese pedido; el punto exacto de tu carro, solo el negocio que acepta.", "en": "To deliver an order to you or for an Auto service to reach where your car is. Only the business and driver of that order see them; the exact spot of your car, only the business that accepts." },
       "apple": { "categoria": "Contact Info", "tipo": "NSPrivacyCollectedDataTypePhysicalAddress" },
       "google": { "categoria": "Personal info", "tipo": "PSL_ADDRESS" },
       "propositos": ["funcionamiento"],
       "ligado": true, "opcional": true,
       "apps": ["cliente", "delivery"],
-      "tablas": ["user_addresses.street", "user_homes.address_id", "shipment_parties.street", "mandao_contacts.street"],
-      "guarda": { "es": "Mientras las tengas guardadas; las borras en Mi cuenta › Direcciones. La de un Envío o un Mandao queda con ese viaje (recibos y reclamos) y se vacía, con los puntos del viaje, al borrar tu cuenta.", "en": "While you keep them saved; delete them in My account › Addresses. The one on a Delivery or a Mandao stays with that trip (receipts and claims) and is erased, along with the trip's points, when you delete your account." }
+      "tablas": ["user_addresses.street", "user_homes.address_id", "shipment_parties.street", "mandao_contacts.street", "operations.address_text", "operations.address_ref", "operations.address_geom", "service_requests.address_text", "service_requests.address_ref", "service_requests.address_geom"],
+      "guarda": { "es": "Mientras las tengas guardadas; las borras en Mi cuenta › Direcciones. La de un Envío, un Mandao o un servicio de Auto queda con ese viaje o esa cita (recibos y reclamos) y se vacía, con sus puntos, al borrar tu cuenta.", "en": "While you keep them saved; delete them in My account › Addresses. The one on a Delivery, a Mandao or an Auto service stays with that trip or booking (receipts and claims) and is erased, along with its points, when you delete your account." }
     },
     {
       "key": "ubicacion_vecino",
