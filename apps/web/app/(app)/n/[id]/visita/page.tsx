@@ -5,6 +5,7 @@ import { idioma } from "@/lib/idioma";
 import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { oficiosPublico } from "@/lib/oficios-publico";
 import { askServicio } from "@/lib/catalogo-sub";
+import { misDirecciones } from "@/lib/direcciones";
 import { preVigente } from "@/lib/solicitudes";
 import { Visita } from "./Visita";
 import { llave } from "@/lib/llaves-proveedores";
@@ -34,5 +35,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const warr = sp.warr && /^H-\d{1,12}$/.test(sp.warr) ? sp.warr : null;
   // B3 · Lo que pide el perfil de la subcategoría de este servicio y las preguntas de su plantilla (null = sin perfil: el paso sigue como hoy).
   const pide = await askServicio(id, s.id);
-  return <Visita op={op} svcId={s.id} inicial={{ opts, adds, w, z }} es={lang === "es"} pago={pago} yo={!!u} pre={pre} warr={warr} pide={pide} />;
+  // Auto C1 · Servicio a domicilio (lo dice el servicio): la pantalla ofrece las direcciones guardadas, sin su punto (el servidor lo lee al enviar).
+  const dom = op.rubro === "auto" && s.a?.w === "dom", dirs = dom && u ? (await misDirecciones(u.id)).map((d) => ({ id: d.id, label: d.label, street: d.street, apt: d.apt, zip: d.zip, conPunto: d.lat != null })) : [];
+  return <Visita op={op} svcId={s.id} inicial={{ opts, adds, w, z }} es={lang === "es"} pago={pago} yo={!!u} pre={pre} warr={warr} pide={pide} dom={dom} dirs={dirs} />;
 }
