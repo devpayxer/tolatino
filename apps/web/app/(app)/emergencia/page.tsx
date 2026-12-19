@@ -1,40 +1,24 @@
 import type { Metadata } from "next";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
-import { misCasas, misVehiculos, oficiosPublico } from "@/lib/oficios-publico";
-import { misDirecciones } from "@/lib/direcciones";
-import { MOTOR_EM, candidatosEm, rubroEm } from "@/lib/solicitudes";
+import { misCasas, oficiosPublico } from "@/lib/oficios-publico";
+import { EMER, LINE911, candidatosEm } from "@/lib/solicitudes";
 import { Emergencia, type OpcionEm } from "./Emergencia";
-import { EmergenciaAuto } from "./EmergenciaAuto";
 
 export const dynamic = "force-dynamic";
-/* El título sigue al rubro: Auto («?r=auto» o un tipo «u:») es «Auxilio en carretera»; Hogar conserva «Emergencia en casa». */
-export async function generateMetadata({ searchParams }: { searchParams: Promise<{ ek?: string; r?: string }> }): Promise<Metadata> {
-  const sp = await searchParams;
-  return { title: sp.r === "auto" || rubroEm(sp.ek) === "auto" ? "Auxilio en carretera · To'Latino" : "Emergencia en casa · To'Latino" };
-}
+export const metadata: Metadata = { title: "Emergencia en casa · To'Latino" };
 
 /* APP-NEG-HOGAR-EMERGENCIA: desde la ficha de un negocio con emergencias 24/7 (?b=negocio&ek=tipo) o sola. Ver no pide
    cuenta; mandar sí. Para cada tipo: cuántos negocios 24/7 llegan a tu casa y el rango de sus salidas (el servidor decide). */
-export default async function Page({ searchParams }: { searchParams: Promise<{ b?: string; ek?: string; r?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ b?: string; ek?: string }> }) {
   const [sp, lang, u] = await Promise.all([searchParams, idioma(), yo()]);
-  // Auto C1 · El mismo motor con el rubro por parámetro: ?r=auto (o un tipo «u:») da los tipos de Auto y su línea del 911. En Auto los candidatos
-  // dependen del punto donde está el carro: sin él, la cuenta sale en cero y la pantalla pide el lugar primero.
-  const rubro = sp.r === "auto" || rubroEm(sp.ek) === "auto" ? "auto" : "hogar", M = MOTOR_EM[rubro];
   const b = typeof sp.b === "string" && /^[a-z0-9-]{1,80}$/.test(sp.b) ? sp.b : null;
   const op = b ? await oficiosPublico(b, u?.id ?? null) : null;
-  if (rubro === "auto") {
-    // Auto: el lugar va primero y de él salen los que llegan (acción alcanceEmergencia); la página entrega los tipos, la línea del 911, las direcciones y los vehículos.
-    const [dirs, vehs] = u ? await Promise.all([misDirecciones(u.id), misVehiculos(u.id)]) : [[], []];
-    const tipos = Object.entries(M.tipos).map(([ek, [es, en]]) => ({ ek, t: { es, en } }));
-    return <EmergenciaAuto tipos={tipos} es={lang === "es"} yo={!!u} desde={op?.rubro === "auto" ? b : null} ek0={typeof sp.ek === "string" && M.tipos[sp.ek] ? sp.ek : null} linea911={M.linea} telefono={op?.rubro === "auto" ? op.negocio.telefono : null}
-      dirs={dirs.map((d) => ({ id: d.id, label: d.label, street: d.street, apt: d.apt, zip: d.zip, conPunto: d.lat != null }))} vehiculos={vehs.map((x) => ({ id: x.id, t: `${x.year} ${x.make} ${x.model}`, def: x.def }))} />;
-  }
   const casa = u ? (await misCasas(u.id, op?.rubro === "hogar" ? b : null))[0] ?? null : null;
-  const opciones: OpcionEm[] = await Promise.all(Object.entries(M.tipos).map(async ([ek, [es, en]]) => {
+  const opciones: OpcionEm[] = await Promise.all(Object.entries(EMER).map(async ([ek, [es, en]]) => {
     const L = await candidatosEm(u?.id ?? null, ek), P = L.map((x) => x.salida);
     return { ek, t: { es, en }, n: L.length, lo: P.length ? Math.min(...P) : 0, hi: P.length ? Math.max(...P) : 0 };
   }));
-  const ek0 = typeof sp.ek === "string" && M.tipos[sp.ek] ? sp.ek : null;
-  return <Emergencia opciones={opciones} casa={casa} es={lang === "es"} yo={!!u} desde={op?.rubro === "hogar" ? b : null} ek0={ek0} linea911={M.linea} op={op?.rubro === "hogar" ? op : null} />;
+  const ek0 = typeof sp.ek === "string" && EMER[sp.ek] ? sp.ek : null;
+  return <Emergencia opciones={opciones} casa={casa} es={lang === "es"} yo={!!u} desde={op?.rubro === "hogar" ? b : null} ek0={ek0} linea911={LINE911} op={op?.rubro === "hogar" ? op : null} />;
 }
