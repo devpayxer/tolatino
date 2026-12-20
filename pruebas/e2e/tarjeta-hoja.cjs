@@ -70,7 +70,7 @@ const ronda = async (b, nombre, vp) => {
     ok(await debajo(h, 'Número inválido (doble)', bloque) && await bloque.evaluate((e) => /border-danger/.test(e.className)), `${nombre} · Stripe: el error del número sale bajo el bloque de la tarjeta, que se marca en rojo`);
     await p.screenshot({ path: OUT + `hoja-stripe-error-${nombre}.png` });
     await e.fill('4242424242424242'); await h.locator('input[data-doble="cardExpiry"]').fill('1230'); await h.locator('input[data-doble="cardCvc"]').fill('123');
-    ok(await h.getByText('VISA', { exact: true }).count() === 1, `${nombre} · Stripe: la insignia de la marca sale del evento change`);
+    ok(await bloque.getByText('VISA', { exact: true }).count() === 1, `${nombre} · Stripe: la insignia de la marca sale del evento change, dentro del bloque`);
     ok(await h.getByText('Falta: el código postal', { exact: true }).count() === 1, `${nombre} · Stripe: el botón dice exactamente qué falta`);
     await h.getByLabel('Código postal').fill('18201'); await h.getByLabel('Nombre en la tarjeta').fill('Pedro Prueba');
     await p.screenshot({ path: OUT + `hoja-stripe-${nombre}.png` });
