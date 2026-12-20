@@ -129,7 +129,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
   );
   const filas: [string, string][] = [[E2("SEGURO", "INSURANCE"), segRef ? nombreSeguro(segRef, sa.cat, es) : "—"], [E2("PACIENTE", "PATIENT"), PARA.find((z) => z[0] === para)?.[es ? 1 : 2] ?? "—"], [E2("CUÁNDO", "WHEN"), cuandoL],
     [E2("CON", "WITH"), prof?.nombre ?? E2("El primero libre", "First available")], [E2("IDIOMA", "LANGUAGE"), hablaEs ? E2("Español", "Spanish") : E2("Inglés · intérprete gratis", "English · free interpreter")],
-    [E2("DÓNDE", "WHERE"), tele ? E2("Por video · el enlace te llega a tus Avisos", "By video · the link arrives in your Alerts") : sa.negocio.direccion ?? (sa.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : sa.negocio.nombre)]];
+    [E2("DÓNDE", "WHERE"), tele ? E2("Por video · el enlace te llega a tus Avisos", "By video · the link arrives in your Alerts") : sa.negocio.direccion ?? sa.negocio.nombre]];
   const resumen = (
     <div className={`overflow-hidden ${caja}`}>
       <div className="border-b border-ink/[.07] px-[15px] py-3.5"><div className={K}>{E2("TU CITA", "YOUR VISIT")}</div><div className="mt-[5px] font-display text-[15px] font-extrabold leading-[1.2] tracking-[-0.02em]">{nm(s.name)} · {sa.negocio.nombre}</div></div>

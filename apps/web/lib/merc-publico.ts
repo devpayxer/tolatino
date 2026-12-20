@@ -22,7 +22,7 @@ type Bi = { es: string; en: string };
 export type ProdMerc = { id: string; sec: string | null; name: Bi; desc: Bi; foto: string | null; cents: number; was: number | null; k: "peso" | "unid" | "plato"; ebt: boolean; edad: number;
   tienda: boolean; ago: boolean; opc: { t: Bi; o: Bi[] } | null; alcohol: boolean };
 export type MercPublico = {
-  negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
+  negocio: { id: string; nombre: string; direccion: string | null; telefono: string | null; foto: string | null };
   pro: boolean; ord: boolean; secciones: { id: string; name: Bi }[]; prods: ProdMerc[]; h: HerrMerc; edad21: boolean;
   /* C-008 · «Lo más pedido»: los que el mercado fija y los más pedidos en 30 días (pedidos terminados), como en el menú de Comida. */
   pop: string[];
@@ -30,8 +30,8 @@ export type MercPublico = {
 };
 
 export async function mercPublico(negocio: string, userId: string | null = null): Promise<MercPublico | null> {
-  const b = (await db().query<{ id: string; name: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; cat: string; pro: boolean; tz: string }>(
-    `select b.id, b.name, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
+  const b = (await db().query<{ id: string; name: string; address: string | null; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; cat: string; pro: boolean; tz: string }>(
+    `select b.id, b.name, b.address, b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             b.modules_on as mods, b.modules_off as off, b.category_id as cat, coalesce(s.plan, 'free') = 'pro' as pro, ci.timezone as tz
        from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache s on s.business_id = b.id where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-MERC" || (b.off ?? {}).menu) return null;
@@ -56,6 +56,6 @@ export async function mercPublico(negocio: string, userId: string | null = null)
   const ord = b.pro && (h.pk || h.env) && (b.mods ?? []).includes("pedidos") && !(b.off ?? {}).pedidos;
   const ventas: Ventas30 = Object.fromEntries(V.rows.map((r) => [r.id, { pedidos: r.pedidos, uds: r.uds, cents: r.cents }]));
   const vende = (id: string) => prods.some((p) => p.id === id && !p.ago && !p.tienda);
-  return { negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto }, pro: b.pro, ord, secciones: S.rows, prods, h, edad21: prods.some((p) => p.edad === 21),
+  return { negocio: { id: b.id, nombre: b.name, direccion: b.address, telefono: b.phone, foto: b.foto }, pro: b.pro, ord, secciones: S.rows, prods, h, edad21: prods.some((p) => p.edad === 21),
     pop: populares(ventas, F.rows.map((r) => r.id).filter(vende), vende), guardados: G };
 }
