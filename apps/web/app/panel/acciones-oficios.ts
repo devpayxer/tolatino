@@ -7,7 +7,7 @@ import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
-import { especialidadesVivas, limpiarOficio, recalcularFiltros, rubroDe, wPorPerfil, type Attrs } from "@/lib/oficios";
+import { especialidadesVivas, limpiarOficio, recalcularFiltros, rubroDe, type Attrs } from "@/lib/oficios";
 import { perfilesDe } from "@/lib/catalogo-sub";
 import { ESP, ESP_GUARDA, MARCAS_TALLER, TIPOS_VEH_IDS, VEH_COMPAT } from "@/lib/catalogo-sub-comun";
 import { accesoPanel, type Acceso } from "@/lib/panel";
@@ -50,7 +50,7 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     // De qué subcategoría y plantilla sale: la subcategoría es del negocio y la plantilla, de esa subcategoría (y encendida si es nueva).
     const SUBID = /^NEG-[A-Z]+-\d{2,3}$/;
     const antes = itemId === "new" ? null : ID.test(itemId)
-      ? (await c.query<{ k: string | null; sub: string | null; tpl: string | null; w: string | null }>(`select svc_kind as k, subcategory_id as sub, template_id::text as tpl, svc_attrs->>'w' as w from items where id = $1 and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0] ?? null
+      ? (await c.query<{ k: string | null; sub: string | null; tpl: string | null }>(`select svc_kind as k, subcategory_id as sub, template_id::text as tpl from items where id = $1 and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0] ?? null
       : null;
     if (itemId !== "new" && !antes) return no("Ese servicio ya no está.", "That service is gone.");
     let sub: string | null = p?.subcategory_id === undefined ? antes?.sub ?? null : p.subcategory_id === null ? null : String(p.subcategory_id);
@@ -78,11 +78,6 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     if (sub !== null && (itemId === "new" || antes?.k !== v.v.k)) {
       const perfil = (await perfilesDe([sub], c)).get(sub);
       if (perfil && !perfil.kinds.includes(v.v.k)) return no("Esa forma de cobrar no va con esta especialidad.", "That way to charge does not fit this specialty.");
-    }
-    // Auto C1 · Dónde se hace (a domicilio o no) lo manda el perfil de la subcategoría, al crear el servicio o al cambiar dónde se hace (lib/oficios.ts wPorPerfil).
-    if (cat === "NEG-AUTO" && sub !== null && (itemId === "new" || (antes?.w ?? null) !== (v.v.a.w ?? null))) {
-      const w = wPorPerfil((await perfilesDe([sub], c)).get(sub)?.ask.ubic, v.v.a);
-      if (!w.ok) return no(w.es, w.en);
     }
     // Un servicio que nace de un servicio sugerido trae su precio (el sugerido no lo tiene: lo pone el negocio).
     if (itemId === "new" && tpl !== null && ["fijo", "insp", "goma", "grua"].includes(v.v.k) && !(v.v.cents > 0)) return no("Ponle tu precio.", "Set your price.");

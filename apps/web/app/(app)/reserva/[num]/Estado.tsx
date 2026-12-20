@@ -104,7 +104,7 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
     const t = `${E2("Mesa en ", "Table at ")}${n} · ${dL} · ${T} · ${P(r.p)}`, url = `${location.origin}/n/${r.negocio.id}`;
     if ((await compartirNativo({ titulo: n, texto: t, url, copiar: `${t}\n${url}` })) === "copiado") setFlash(E2("Copiamos los datos de tu mesa.", "We copied your table details."));
   };
-  const llegar = !r.negocio.alConfirmar && r.negocio.lat != null && r.negocio.lng != null ? () => abrirComoLlegar({ lat: r.negocio.lat, lng: r.negocio.lng }) : null;
+  const llegar = r.negocio.lat != null && r.negocio.lng != null ? () => abrirComoLlegar({ lat: r.negocio.lat, lng: r.negocio.lng }) : null;
   const llamar = r.negocio.telefono ? () => { location.href = `tel:${r.negocio.telefono}`; } : null;
   const acts = ok ? ([["calendar", E2("Calendario", "Calendar"), ics], ["share", E2("Compartir", "Share"), compartir], ["pin", E2("Cómo llegar", "Directions"), llegar], ["phone", E2("Llamar", "Call"), llamar]] as const).filter((a) => a[2]) : [];
 
