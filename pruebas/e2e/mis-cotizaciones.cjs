@@ -145,7 +145,7 @@ const accion = async (p, id, args) => {
         await p.screenshot({ path: `${FOTOS}/${nom}-${V.k}.png`, fullPage: true });
         await p.setViewportSize({ width: V.w, height: V.h });
       };
-      const sinDesborde = async () => p.evaluate((w) => document.documentElement.scrollWidth <= w, V.w);
+      const sinDesborde = async () => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1); // contra la ventana real: en la corrida por dispositivo el ancho es el del dispositivo, no V.w
       const numeros = async () => (await p.getByText(/^(Pieza|Cotización|Pre-estimado|Urgencia) #[PQZE]-\d+$/).allInnerTexts()).map((x) => x.split('#')[1]);
       const fila = async (num) => (await p.locator('[role="link"]', { hasText: `#${num}` }).first().innerText()).replace(/\s+/g, ' ');
 

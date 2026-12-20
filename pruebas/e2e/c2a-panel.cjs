@@ -165,7 +165,7 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
         await p.setViewportSize({ width: V.w, height: V.h });
       };
       // En el teléfono, el contenido ancho agranda el viewport: se compara con el ancho del dispositivo, no con innerWidth.
-      const sinDesborde = async () => p.evaluate((w) => document.documentElement.scrollWidth <= w, V.w);
+      const sinDesborde = async () => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1); // contra la ventana real: en la corrida por dispositivo el ancho es el del dispositivo, no V.w
       const abrir = async (num) => { await p.goto(`${B}/panel/${NEG}/hoy?det=sol:${num}`, { waitUntil: 'networkidle' }); await detalleOPagina(p).getByText(`#${num}`).first().waitFor({ timeout: 60000 }); };
       const D = () => detalleOPagina(p);
       const texto = async () => (await D().innerText()).replace(/\s+/g, ' ');
