@@ -83,9 +83,9 @@ const UUID = () => require('crypto').randomUUID();
 
     // La ficha: el negocio de piezas de la semilla (Free) y dos de sus servicios de piezas.
     const F = 'autopartes-yonke-el-cibaeno';
-    const sv = (await q(`select i.id::text as id from items i join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id where i.business_id = $1 and sp.cta = 'piezas'
-                           and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' order by i.sort, i.id limit 3`, [F])).rows.map((x) => x.id);
-    if (sv.length < 3) throw new Error('falta la semilla: autopartes-yonke-el-cibaeno con servicios de piezas (NEG-AUTO-37 y 38)');
+    // Sus tres servicios de piezas (la transacción se deshace): la semilla no trae servicios con subcategoría.
+    const sv = [];
+    for (const L of ['A', 'B', 'C']) sv.push((await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 0, 'cotiza', 'NEG-AUTO-37', true, 'live') returning id::text as id`, [F, JSON.stringify({ es: `Prueba de piezas ${L}`, en: `Parts test ${L}` })])).id);
     await q(`update businesses set status = 'active', city_id = 'hzl', modules_off = coalesce(modules_off, '{}'::jsonb) - 'cot' where id = $1`, [F]);
     await q(`insert into business_stats_cache (business_id, plan) values ($1, 'free') on conflict (business_id) do update set plan = 'free'`, [F]);
     // Tres negocios de la semilla con un servicio de repuestos (estado de la prueba): Pro, activos, de Hazleton, para carros Honda y con horario todo el día.

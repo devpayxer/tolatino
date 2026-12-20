@@ -73,10 +73,10 @@ const UUID = () => require('crypto').randomUUID();
 
     // La ficha: un servicio que se cotiza (perfil «cotizar») de un taller Free de la semilla, de la subcategoría NEG-AUTO-17 (el perfil pide el VIN como opcional).
     const FICHA = 'hojalateria-el-chino';
-    const svc17 = (await v1(`select i.id::text as id from items i join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id where i.business_id = $1 and i.subcategory_id = 'NEG-AUTO-17' and i.svc_kind = 'cotiza' and sp.cta = 'cotizar' and i.removed_at is null and i.sell and i.status = 'live' order by i.id limit 1`, [FICHA]))?.id;
-    const svc16 = (await v1(`select i.id::text as id from items i where i.business_id = $1 and i.subcategory_id = 'NEG-AUTO-16' and i.svc_kind = 'cotiza' and i.removed_at is null and i.sell and i.status = 'live' order by i.id limit 1`, [FICHA]))?.id;
-    const svc18 = (await v1(`select i.id::text as id from items i where i.business_id = $1 and i.subcategory_id = 'NEG-AUTO-18' and i.svc_kind = 'cotiza' and i.removed_at is null and i.sell and i.status = 'live' order by i.id limit 1`, [FICHA]))?.id;
-    if (!svc17 || !svc16 || !svc18) throw new Error('falta la semilla: hojalateria-el-chino con servicios que se cotizan (NEG-AUTO-16, 17 y 18)');
+    // Sus servicios propios (la transacción se deshace): la semilla no trae servicios con subcategoría; cada uno con la plantilla de su subcategoría que trae UNA pregunta (la de «Bumper trasero»).
+    const nuevoFicha = async (sub) => (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, template_id, sell, status) values ($1, 'svc', $2::jsonb, 0, 'cotiza', $3, (select t.id from service_templates t where t.subcategory_id = $3 and t.status = 'on' and jsonb_array_length(t.questions) = 1 order by t.id limit 1), true, 'live') returning id::text as id`, [FICHA, JSON.stringify({ es: `Prueba C-2a ficha ${sub}`, en: `C-2a test ${sub}` }), sub])).id;
+    const svc17 = await nuevoFicha('NEG-AUTO-17'), svc16 = await nuevoFicha('NEG-AUTO-16'), svc18 = await nuevoFicha('NEG-AUTO-18');
+    ok((await v1(`select count(*)::int as n from subcategory_profiles where subcategory_id = 'NEG-AUTO-17' and cta = 'cotizar'`)).n === 1, 'la subcategoría 17 tiene el perfil «cotizar»');
     // Talleres de la semilla con un servicio de prueba de la MISMA subcategoría (17). Los tres primeros, Pro y para carros Honda: candidatos.
     const T = { A: 'taller-hermanos-pena', Bz: 'lube-express-hazleton', Cq: 'quisqueya-auto-repair', D: 'frenos-jimenez', E: 'mecanica-los-compadres', F: 'llantera-el-cibao', G: 'radiadores-don-nelson', H: 'auto-taller-la-familia', X: 'electro-auto-diagnostico' };
     for (const b of Object.values(T)) {

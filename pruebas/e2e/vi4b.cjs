@@ -47,7 +47,7 @@ const limpiar = () => {
   await m.screenshot({ path: OUT + 'v3-auto-revisa-m.png', fullPage: true });
   await barra.getByRole('button', { name: /Enviar solicitud|Confirmar cita/ }).click(); await m.waitForURL(/\/cita\/C-\d+/);
   const A = m.url().split('/').pop();
-  ok(sql(`select status || '|' || (details->'veh'->>'t') || '|' || (details->>'piezas') || '|' || total_cents from operations where number = '${A}'`) === 'pending|2016 honda CR-V|true|5500', `${A}: solicitud pendiente con su CR-V, piezas viejas, $55 (aceite + mezcla)`);
+  ok(sql(`select status || '|' || (details->'veh'->>'t') || '|' || (details->>'piezas') || '|' || total_cents from operations where number = '${A}'`) === 'pending|2016 Honda CR-V|true|5500', `${A}: solicitud pendiente con su CR-V, piezas viejas, $55 (aceite + mezcla)`);
   ok(sql(`select to_char(scheduled_at at time zone 'America/New_York', 'FMHH12:MI AM') from operations where number = '${A}'`) === hora, `a la hora elegida (${hora})`);
   ok(sql(`select count(*) from notifications where tpl = 'biz_cita' and ref_id = '${A}'`) === '1', 'aviso al taller: nueva solicitud');
   // ── Panel del taller: Hoy y Confirmar ──

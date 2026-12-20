@@ -35,10 +35,10 @@ const NOMBRE = { [FICHA]: 'Hojalatería y Pintura El Chino', [TA]: 'Taller Herma
   const snap = COL(`select coalesce(jsonb_agg(jsonb_build_object('id', id, 'status', status, 'city', city_id, 'mods', modules_off, 'attrs', category_attrs)), '[]') from businesses where id in ('${FICHA}', '${TA}', '${TB}')`);
   const planes = COL(`select coalesce(jsonb_agg(jsonb_build_object('id', business_id, 'plan', plan)), '[]') from business_stats_cache where business_id in ('${FICHA}', '${TA}', '${TB}')`);
   const cfg0 = COL(`select coalesce(jsonb_agg(jsonb_build_object('key', key, 'value', value)), '[]') from platform_config where key in ('sol_pq_auto', 'sol_pq_n', 'sol_pq_abiertas', 'sol_pq_dia', 'sol_pq_max_neg')`);
-  const svc17 = sql(`select i.id from items i join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id where i.business_id = '${FICHA}' and i.subcategory_id = 'NEG-AUTO-17' and i.svc_kind = 'cotiza' and sp.cta = 'cotizar' and i.removed_at is null and i.sell and i.status = 'live' order by i.id limit 1`);
-  const svcN = sql(`select name->>'es' from items where id = ${svc17 || 0}`);
-  if (!svc17) throw new Error('falta la semilla: hojalateria-el-chino con un servicio que se cotiza (NEG-AUTO-17)');
-  const nuevos = [];
+  // Su servicio de la ficha (la semilla no trae servicios con subcategoría): se retira al terminar; su nombre propio se afirma en la hoja.
+  const svcN = 'Prueba C-2a cotizar la ficha';
+  const svc17 = sql(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ('${FICHA}', 'svc', '{"es":"${svcN}","en":"C-2a quote test (listing)"}'::jsonb, 0, 'cotiza', 'NEG-AUTO-17', true, 'live') returning id`).split('\n')[0];
+  const nuevos = [svc17];
   for (const b of [TA, TB]) nuevos.push(sql(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ('${b}', 'svc', '{"es":"Prueba C-2a cliente","en":"C-2a client test"}'::jsonb, 0, 'cotiza', 'NEG-AUTO-17', true, 'live') returning id`).split('\n')[0]);
   for (const b of [FICHA, TA, TB]) sql(`update businesses set status = 'active', city_id = 'hzl', modules_off = coalesce(modules_off, '{}'::jsonb) - 'cot' where id = '${b}'`);
   for (const b of [TA, TB]) sql(`update businesses set category_attrs = jsonb_set(jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{veh}', '["c","s"]'::jsonb), '{mk}', '["honda","toyota"]'::jsonb) where id = '${b}';

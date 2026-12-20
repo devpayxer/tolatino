@@ -40,7 +40,7 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
     './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
   const dueno = async (n) => (await v1(`select user_id::text as u from business_members where business_id = $1 and status = 'active' and kind = 'owner' order by user_id limit 1`, [n]))?.u;
-  const hechos = { users: [], reqs: [] };
+  const hechos = { users: [], reqs: [], items: [] };
   let b;
   try {
     // Lo de fábrica, sin lo que la base local tenga guardado.
@@ -59,9 +59,9 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
 
     // El taller de cristales (semilla, Pro) para la cotización y el negocio de piezas (semilla, ficha Free) para la pieza.
     const TALLER = 'cristales-hazleton', PIEZAS = 'autopartes-yonke-el-cibaeno';
-    const svT = (await v1(`select i.id::text as id from items i join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id where i.business_id = $1 and sp.cta = 'cotizar' and i.svc_kind = 'cotiza' and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' order by i.sort, i.id limit 1`, [TALLER]))?.id;
-    const svP = (await v1(`select i.id::text as id from items i join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id where i.business_id = $1 and sp.cta = 'piezas' and i.svc_kind = 'cotiza' and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' order by i.sort, i.id limit 1`, [PIEZAS]))?.id;
-    if (!svT || !svP) throw new Error('falta la semilla: cristales-hazleton (cotizar) y autopartes-yonke-el-cibaeno (piezas)');
+    // Sus dos servicios (la semilla no trae servicios con subcategoría): uno de cotizar en el taller de cristales (NEG-AUTO-19) y uno de piezas (NEG-AUTO-37); se retiran al terminar.
+    const nuevo = async (neg, sub, nom) => { const id = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 0, 'cotiza', $3, true, 'live') returning id::text as id`, [neg, JSON.stringify({ es: nom, en: nom }), sub])).id; hechos.items.push(id); return id; };
+    const svT = await nuevo(TALLER, 'NEG-AUTO-19', 'Prueba C-2a admin cotizar'), svP = await nuevo(PIEZAS, 'NEG-AUTO-37', 'Prueba C-2a admin piezas');
     const rq = await S.pedirPq(ana.id, { negocio: TALLER, svc: svT, negocios: [TALLER], nota: 'El parabrisas tiene una grieta larga del lado del chofer.', fotos: [await foto(ana.id)], clave: UUID(), resp: [] });
     ok(rq.ok && /^Q-/.test(rq.numero), `el servidor crea la cotización (${rq.ok ? rq.numero : rq.msg.es})`);
     const rz = await S.pedirPz(ana.id, { negocio: PIEZAS, svc: svP, negocios: [PIEZAS], pieza: 'Alternador', parte: 'AL-1234', lado: 'na', vin: VIN, nota: 'Es para el motor 1.8.', fotos: [await foto(ana.id)], clave: UUID() });
@@ -242,6 +242,7 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
         await q(`delete from user_vehicles where user_id = any($1::uuid[])`, [hechos.users]);
         await q(`delete from users where id = any($1::uuid[])`, [hechos.users]).catch(() => {});
       }
+      if (hechos.items.length) await q(`update items set sell = false, removed_at = now() where id = any($1::bigint[])`, [hechos.items]);
       await q(`delete from platform_config where key = 'sol_pz'`);
     } catch (e) { console.log('  (limpieza: ' + String(e.message).slice(0, 160) + ')'); }
     if (b) await b.close().catch(() => {});
