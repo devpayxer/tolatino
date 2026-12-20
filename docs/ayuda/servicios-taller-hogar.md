@@ -1,14 +1,13 @@
 # Servicios de un taller o del hogar · Auto and home services
 
 _Pantallas: Panel › Lo que vendes › **Servicios**, **Taller y estimados** (Auto) o **Visitas, planes y renta** (Hogar) y **Citas**; Super Admin ›
-Negocios › Lo que vende. Versión: 20 dic 2026. Audiencia: negocio. Tema: panel._
+Negocios › Lo que vende. Versión: 6 nov 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Servicios:** cada servicio dice **cómo se cobra**, y eso es lo que el cliente ve:
   - Auto: precio cerrado · desde (el final va en el estimado) · se cotiza (con un rango típico) · diagnóstico (se puede
     descontar si lo arreglan ahí, o gratis con el arreglo) · por goma · inspección de PA · por tamaño de carro (lavado:
     carro, SUV o van) · grúa (no se reserva: el cliente llama).
-  - Un servicio **por goma** (o por sensor o por eje) lo cobra por unidad: el cliente elige la cantidad al reservar y el total es precio × cantidad.
   - Hogar: visita y diagnóstico (se descuenta o es gratis con el arreglo) · precio cerrado · por hora (con mínimo) · por
     medida (pie², cuarto o salida, con mínimo) · presupuesto en tu casa · emergencia 24/7 (con el recargo incluido) · plan
     (cada mes o por temporada).
@@ -50,7 +49,6 @@ Negocios › Lo que vende. Versión: 20 dic 2026. Audiencia: negocio. Tema: pane
 - **Services:** each service says **how it is charged**, and that is what the customer sees:
   - Auto: fixed price · from (the final price goes in the estimate) · quoted (with a typical range) · diagnosis (it can be deducted if they fix it
     there, or free with the repair) · per tire · PA inspection · by car size (wash: car, SUV or van) · towing (it isn't booked: the customer calls).
-  - A **per tire** service (or per sensor or per axle) is charged per unit: the customer picks the quantity when booking and the total is price × quantity.
   - Home: visit and diagnosis (deducted or free with the repair) · fixed price · hourly (with a minimum) · by measure (sq ft, room or outlet, with
     a minimum) · estimate at your home · 24/7 emergency (with the surcharge included) · plan (every month or by season).
   - Also: how long it takes (in minutes or hours, or in days), how the customer leaves it (Auto: waits, drops off, at home, walk-in only), what is

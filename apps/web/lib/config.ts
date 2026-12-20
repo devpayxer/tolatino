@@ -120,9 +120,7 @@ export type ClaveConfig =
   | "cola_sla_vivienda" | "cola_sla_repusr" | "cola_sla_apel" | "cola_sla_evtcx" | "cola_sla_evtpago" | "cola_sla_rec" | "cola_sla_entrega"
   | "cola_sla_firmar"
   // 9n-6 · Hogar y Auto: pre-estimado, presupuesto, emergencia y apartado (0150; Configuración › Hogar y Auto) y el techo de Free (Configuración › Dinero)
-  | "sol_pre_h" | "sol_pq_h" | "sol_em_min" | "sol_em_dia" | "sol_em_max_neg" | "apartado_h" | "free_ops_cap"
-  // C-2a · cotizar a hasta 3 en Auto y preguntar por una pieza: topes, plazos e interruptores (0494; Configuración › Hogar y Auto)
-  | "sol_pq_n" | "sol_pq_abiertas" | "sol_pq_dia" | "sol_pq_max_neg" | "sol_pz_h" | "sol_pz_vale_h" | "sol_pq_auto" | "sol_pz"
+  | "sol_pre_h" | "sol_pq_h" | "sol_em_min" | "apartado_h" | "free_ops_cap"
   // 9n · Límites del plan Free/Pro por módulo (0179; Catálogo › Módulos y Free/Pro y Configuración › Negocios)
   | "free_items" | "free_fotos" | "pro_fotos" | "free_equipo"
   // 9t · «Avísame si se libera» de una mesa: cuántos minutos se guarda la mesa que se libera (0180; Configuración › Avisos)

@@ -195,7 +195,7 @@ async function lineupYFotos(c: PoolClient, id: string, d: BorradorEvt, userId: s
 
 async function contexto(negocio: string, fmt: unknown, nuevo = true) {
   const b = (await db().query<{ cat: string; city: string; geo: string | null; hoy: string }>(
-    `select b.category_id as cat, b.city_id as city, b.geo_publico::text as geo, to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy
+    `select b.category_id as cat, b.city_id as city, b.geo::text as geo, to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy
        from businesses b join cities c on c.id = b.city_id where b.id = $1`, [negocio])).rows[0];
   if (!b) return null;
   const [Fs, G, cfg] = await Promise.all([formatosDe(b.cat, negocio), generos(), valores("evt_dias_adelante", "evt_fotos_max", "evt_revision_h", "evt_fechas_max", "evt_dias_seguidos_max")]);
@@ -493,7 +493,7 @@ export async function fechasDe(q: Pick<PoolClient, "query">, eventoId: string): 
 export async function aplicarPendiente(c: PoolClient, id: string) {
   const e = await filaEvento(c, id, null, true);
   if (!e?.pending) return false;
-  const b = (await c.query<{ cat: string; geo: string | null }>(`select category_id as cat, geo_publico::text as geo from businesses where id = $1`, [e.business_id])).rows[0]!;
+  const b = (await c.query<{ cat: string; geo: string | null }>(`select category_id as cat, geo::text as geo from businesses where id = $1`, [e.business_id])).rows[0]!;
   const F = (await formatosDe(b.cat, e.business_id)).find((x) => x.key === e.format);
   if (!F) return false;
   const d = conPendiente(aBorrador(e, await lineasYFotos(c, id)), e.pending);

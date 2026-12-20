@@ -62,7 +62,7 @@ export function BookingFiestaV({ b, es, pago, yo, inicial }: {
   const dias = Array.from({ length: Math.min(60, Math.max(1, Math.round((Date.parse(b.hasta) - Date.parse(b.hoy)) / 864e5))) }, (_, k) => sumarDias(b.hoy, k + 1))
     .map((d) => ({ id: d, dow: DOW(es)[new Date(`${d}T12:00:00Z`).getUTCDay()], num: String(Number(d.slice(8))), off: !libre(d) }));
   const lejos = !dias.some((x) => x.id === dia) ? dia : "";
-  const dondeL = !b.va ? (b.negocio.direccion ?? (b.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : b.negocio.nombre)) : donde ? (donde.k === "casa" ? b.dirs.find((d) => d.id === donde.id)?.t : b.salones.find((x) => x.id === donde.id)?.nombre) ?? "—" : "—";
+  const dondeL = !b.va ? (b.negocio.direccion ?? b.negocio.nombre) : donde ? (donde.k === "casa" ? b.dirs.find((d) => d.id === donde.id)?.t : b.salones.find((x) => x.id === donde.id)?.nombre) ?? "—" : "—";
   const evL = EVT.find((z) => z[0] === ev);
   const ok0 = (vis || !!ev) && !capBad;
   const ok1 = libreHoy && hSel != null && !slots.find((z) => z.m === hSel)?.taken && (!b.va || !!donde);

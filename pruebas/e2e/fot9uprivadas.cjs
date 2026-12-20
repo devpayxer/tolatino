@@ -125,11 +125,10 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     ok(await por(subio, R) === 'no' && await por(subio, PUB) === 'no' && await por(subio, OTRA) === 'no', 'una retenida, una pública o una con otra dirección no salen por la ruta privada');
     await c.query(`update media set purged_at = now(), status = 'removed' where id = $1::uuid`, [A]);
     ok(await por(subio) === 'no' && await por(dueno) === 'no', 'una foto purgada → nadie');
-    // La solicitud: cada negocio con su destino vivo (aquí, el elegido), y quien la pidió. Las demás vigencias: pruebas/e2e/c2a-cotizar.cjs.
+    // La solicitud: cada negocio al que se mandó, y quien la pidió.
     const s = await q1(`select id::text, user_id::text as u from service_requests where user_id <> $1::uuid order by service_requests.id limit 1`, [ajeno]);
     if (s) {
       await c.query(`insert into request_targets (request_id, business_id) values ($1::bigint, $2) on conflict do nothing`, [s.id, op.negocio]);
-      await c.query(`update request_targets set status = 'used' where request_id = $1::bigint and business_id = $2`, [s.id, op.negocio]);
       const S = await foto({ kind: 'request', owner: s.id, subio: s.u });
       ok(await por(s.u, S) === 'subio' && await por(dueno, S) === 'negocio' && await por(otro.u, S) === 'no' && await por(ajeno, S) === 'no',
         'la foto de una solicitud: quien la pidió y el negocio al que se mandó sí; otro negocio y otra persona no');
