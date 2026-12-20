@@ -496,7 +496,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
       {V.hoja}
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
-          nota={`${E2("PARA TU PEDIDO DE ", "FOR YOUR ORDER OF ")}${money(total)}${auto ? E2(" · SE COBRA AL ENVIAR", " · CHARGED WHEN YOU ORDER") : E2(" · SE RETIENE AL ENVIAR", " · HELD WHEN YOU ORDER")}`}
+          nota={`${E2("Para tu pedido de ", "For your order of ")}${money(total)}. ${auto ? E2("Se cobra al enviar.", "Charged when you order.") : E2("Se retiene al enviar.", "Held when you order.")}`}
           onClose={() => setHoja(false)}
           onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (declinada && t.pm !== declinada) setError(null); }} />
       )}

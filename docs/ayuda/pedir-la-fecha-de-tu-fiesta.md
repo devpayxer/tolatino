@@ -1,7 +1,7 @@
 # Pedir la fecha de tu fiesta · Requesting your party date
 
 _Pantallas: la hoja del servicio › «Pedir la fecha», el Booking de Fiestas (3 pasos), «Tu fiesta» (F-…), Panel › Hoy › Fiestas que esperan tu
-respuesta y su detalle. Versión: 25 nov 2026. Audiencia: vecino. Tema: citas._
+respuesta y su detalle. Versión: 20 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 **La fecha no es tuya hasta que te la confirmen.**
@@ -14,6 +14,7 @@ respuesta y su detalle. Versión: 25 nov 2026. Audiencia: vecino. Tema: citas._
    por escrito) y qué pasa con tu depósito en cada caso.
 
 **El depósito** se **retiene** en tu tarjeta al enviar y se **cobra cuando el negocio confirma**. El negocio responde en 24 h.
+- **Sin tarjeta guardada:** la fila de la tarjeta dice «Agregar tarjeta» y el botón principal dice **Agregar tarjeta** (abre la hoja; no queda apagado). Con tarjetas guardadas dice **Elegir tarjeta**. Al elegirla vuelve a su rótulo de siempre.
 
 **Para el negocio (Panel › Hoy):** «Fiestas que esperan tu respuesta» con qué celebran, invitados, dónde y el depósito.
 **Confirmar** ocupa el día en tu calendario, cobra el depósito y deja el acuerdo por escrito (el paquete como se pidió).
@@ -51,6 +52,7 @@ respuesta y su detalle. Versión: 25 nov 2026. Audiencia: vecino. Tema: citas._
    agreement says) and what happens to your deposit in each case.
 
 **The deposit** is **held** on your card when you send and **charged when the business confirms**. The business replies within 24 hours.
+- **No saved card:** the card row says «Add a card» and the main button says **Add card** (it opens the sheet; it is not greyed out). With saved cards it says **Choose card**. Once chosen it goes back to its usual label.
 
 **For the business (Dashboard › Today):** «Parties awaiting your answer» with what they are celebrating, guests, where and the deposit.
 **Confirm** takes the day on your calendar, charges the deposit and leaves the agreement in writing (the package as it was requested).

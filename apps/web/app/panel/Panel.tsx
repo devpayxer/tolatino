@@ -413,18 +413,18 @@ function PanelBase({ cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, 
       {/* C-002 · La tarjeta del patrocinio (elegir o agregar): la misma hoja de pago; solo en la web (como Pro). */}
       {ui.patHoja && pat && pat.modo !== "apagado" && compraPro ? (
         <MetodoPago es={es} tarjetas={pat.tarjetas} sel={(ui.patPm as string | null) ?? pat.tarjetas.find((t) => t.def)?.pm ?? null} declinada={null} modo={pat.modo} pk={pat.pk} guardarSiempre
-          nota={E2("PATROCINIO · SE COBRA AL PAGAR", "SPONSORSHIP · CHARGED WHEN YOU PAY")} onClose={() => setUi({ patHoja: false })}
+          nota={E2("Patrocinio. Se cobra al pagar.", "Sponsorship. Charged when you pay.")} onClose={() => setUi({ patHoja: false })}
           onUsar={(t) => { setUi({ patHoja: false, patPm: t.pm }); refrescar(router); }} />
       ) : null}
       {/* C-003 · La tarjeta del patrocinio de un evento (Eventos › el evento › Patrocinar): la misma hoja de pago; solo en la web. */}
       {ui.peHoja && evt?.pat && evt.pat.modo !== "apagado" && compraPro ? (
         <MetodoPago es={es} tarjetas={evt.pat.tarjetas} sel={(ui.pePm as string | null) ?? evt.pat.tarjetas.find((t) => t.def)?.pm ?? null} declinada={null} modo={evt.pat.modo} pk={evt.pat.pk} guardarSiempre
-          nota={E2("PATROCINIO DEL EVENTO · SE COBRA AL PAGAR", "EVENT SPONSORSHIP · CHARGED WHEN YOU PAY")} onClose={() => setUi({ peHoja: false })}
+          nota={E2("Patrocinio del evento. Se cobra al pagar.", "Event sponsorship. Charged when you pay.")} onClose={() => setUi({ peHoja: false })}
           onUsar={(t) => { setUi({ peHoja: false, pePm: t.pm }); refrescar(router); }} />
       ) : null}
       {ui.planHoja && plan && plan.modo !== "apagado" && compraPro ? (
         <MetodoPago es={es} tarjetas={plan.tarjetas} sel={plan.plan.tarjeta?.pm ?? null} declinada={null} modo={plan.modo} pk={plan.pk} guardarSiempre
-          nota={plan.plan.st === "trial" ? E2(`PRO · ${(ui.planHoja as { ciclo: string }).ciclo === "year" ? "ANUAL" : "MENSUAL"} · HOY NO SE COBRA`, `PRO · ${(ui.planHoja as { ciclo: string }).ciclo === "year" ? "YEARLY" : "MONTHLY"} · NOTHING CHARGED TODAY`) : E2("PRO · SE COBRA HOY", "PRO · CHARGED TODAY")}
+          nota={plan.plan.st === "trial" ? E2(`Plan Pro ${(ui.planHoja as { ciclo: string }).ciclo === "year" ? "anual" : "mensual"}. Hoy no se cobra nada.`, `${(ui.planHoja as { ciclo: string }).ciclo === "year" ? "Yearly" : "Monthly"} Pro plan. Nothing is charged today.`) : E2("Plan Pro. Se cobra hoy.", "Pro plan. Charged today.")}
           onClose={() => setUi({ planHoja: null })}
           onUsar={(t) => { const ciclo = (ui.planHoja as { ciclo: "month" | "year" }).ciclo; setUi({ planHoja: null }); run(async () => { const r = await planSeguir(d.id, t.pm, ciclo); if (!r.ok && V.pide(r, () => { refrescar(router); })) return { ok: true, verificando: true } as Res; return r; }, (r) => (r?.verificando ? undefined : r?.cobrado ? E2("Listo: ya tienes Pro. Te mandamos el recibo.", "Done: you have Pro. We sent the receipt.") : E2("Listo: sigues con Pro. El primer cobro es el día 30.", "Done: you keep Pro. The first charge is on day 30."))); }} />
       ) : null}

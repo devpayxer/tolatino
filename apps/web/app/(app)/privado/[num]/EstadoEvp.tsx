@@ -175,8 +175,8 @@ export function EstadoEvp({ x, es, pago }: { x: EvpVista; es: boolean; pago: { m
         <button type="button" onClick={() => setHoja(true)} className="flex items-center gap-3 rounded-[14px] border border-ink/10 px-3.5 py-3 text-left">
           <Icon name="card" size={17} color="rgba(11,14,18,.6)" />
           <span className="min-w-0 flex-1"><span className="block font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("TARJETA DEL DEPÓSITO · SE COBRA AL ACEPTAR", "DEPOSIT CARD · CHARGED WHEN YOU ACCEPT")}</span>
-            <span className="mt-0.5 block text-[13.5px] font-bold">{tarjeta ? tarjetaL(tarjeta) : E2("Elige tu tarjeta", "Choose your card")}</span></span>
-          <span className="flex-none text-[12px] font-bold text-action">{tarjeta ? E2("Cambiar", "Change") : E2("Elegir", "Choose")}</span>
+            <span className="mt-0.5 block text-[13.5px] font-bold">{tarjeta ? tarjetaL(tarjeta) : tarjetas.length === 0 ? E2("Agrega tu tarjeta", "Add your card") : E2("Elige tu tarjeta", "Choose your card")}</span></span>
+          <span className="flex-none text-[12px] font-bold text-action">{tarjeta ? E2("Cambiar", "Change") : tarjetas.length === 0 ? E2("Agregar", "Add") : E2("Elegir", "Choose")}</span>
         </button>)}
     </div>
   );
@@ -265,7 +265,7 @@ export function EstadoEvp({ x, es, pago }: { x: EvpVista; es: boolean; pago: { m
       {V.hoja}
       {hoja && pago && q && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk}
-          nota={`${E2("DEPÓSITO DE ", "DEPOSIT OF ")}${dinero(q.dep)} · ${E2("SE COBRA AL ACEPTAR", "CHARGED WHEN YOU ACCEPT")}`}
+          nota={`${E2("Depósito de ", "Deposit of ")}${dinero(q.dep)}. ${E2("Se cobra al aceptar.", "Charged when you accept.")}`}
           onClose={() => setHoja(false)}
           onUsar={(t, nueva) => { if (nueva && !tarjetas.some((z) => z.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); setRechazo(false); setError(null); }} />
       )}

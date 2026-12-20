@@ -1,13 +1,18 @@
 # Pagar con tarjeta · Paying by card
 
 _Pantallas: Finalizar pedido (APP-NEG-CHECKOUT · PAGO y la hoja «Método de pago»), la página del pedido, Panel › Cobros (DASH-COBROS), Panel › Lo que
-vendes › Pedidos (Tarjeta en la app), el detalle del pedido en el panel («Devolver dinero») y Super Admin › Transacciones, la hoja «Tu banco pide confirmar» (3-D Secure) y Mi cuenta › Ajustes › Pagos. Versión: 28 nov 2026.
+vendes › Pedidos (Tarjeta en la app), el detalle del pedido en el panel («Devolver dinero») y Super Admin › Transacciones, la hoja «Tu banco pide confirmar» (3-D Secure) y Mi cuenta › Ajustes › Pagos. Versión: 20 dic 2026.
 Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - **El cliente** elige **Tarjeta** o **Pagas en el local / Efectivo al recibir**. Con tarjeta elige una guardada o agrega
   una (número, vence, CVC, código postal, nombre; «Guardar para la próxima»). To'Latino nunca ve el número completo: lo
   toma Stripe; solo guardamos la marca y los últimos 4.
+- **La hoja «Agregar tarjeta»** (abajo en el teléfono, ventana al centro en la computadora): cada dato en su campo con su etiqueta.
+  El número, la fecha y el CVC van en los campos seguros de Stripe; el código postal y el nombre los pide la hoja y viajan con la
+  tarjeta a Stripe. La marca (VISA, MC, AMEX, DISC) sale al escribir el número. Si algo está mal, el aviso sale debajo de ese campo,
+  y el botón dice exactamente qué falta («Falta: el número», «la fecha», «CVC», «el código postal», «el nombre») hasta que todo
+  está listo («Usar esta tarjeta»). Arriba, una frase dice para qué es la tarjeta (por ejemplo, el depósito que se retiene hoy).
 - Al enviar, **se retiene el total** en la tarjeta. **Se cobra cuando el negocio acepta**; si no lo acepta en 10 minutos, lo
   rechaza o el cliente lo cancela antes, **se libera completo**. Si el negocio acepta pedidos al instante, se cobra al
   enviar. El pedido muestra RETENIDO, PAGADO, LIBERADO o DEVUELTO.
@@ -39,6 +44,10 @@ Audiencia: vecino. Tema: pedidos._
 | Devolución mayor a lo que queda | No deja: «Puedes devolver hasta $X». |
 | Stripe no contesta al devolver | La devolución queda **en camino** y se termina sola en unos minutos con la misma llave (nunca sale dos veces): «Stripe no contestó… no la repitas». Si Stripe dice que no, queda fallida y se puede intentar otra vez. |
 | Otra devolución de ese cobro va en camino | Espera a que termine: «Hay una devolución de $X en camino para este cobro». |
+| El pago seguro se está cargando | La hoja dice «Cargando el pago seguro…» y el botón queda apagado hasta que los campos están listos. |
+| El pago seguro no carga (sin conexión, o tarda más de 10 segundos) | «No se pudo cargar el pago seguro. Revisa tu conexión y vuelve a intentarlo.» con **Reintentar**. Nunca queda una caja vacía sin explicación. |
+| El pago con tarjeta no está disponible (falta configurarlo) | «El pago con tarjeta no está disponible en este momento.» con **Reintentar**; no se puede agregar la tarjeta. |
+| Sandbox con las llaves de prueba de Stripe | La hoja lo dice: «Sandbox de Stripe: usa 4242 4242 4242 4242, una fecha futura y cualquier CVC. No se cobra nada real.» |
 | Sandbox (pruebas) | Todo corre contra el simulador de To'Latino: 4242 4242 4242 4242 aprueba, 4000 0000 0000 0002 rechaza, 4000 0000 0000 9995 sin fondos, 4000 0027 6000 3184 pide confirmar (el «banco» de pruebas contesta en la hoja). Nada real se cobra. |
 
 ## Preguntas frecuentes
@@ -55,6 +64,11 @@ devoluciones siguen llegando a esa tarjeta. La que paga el Pro de tu negocio se 
 ### What it does
 - **The customer** picks **Card** or **Pay at the store / Cash on delivery**. With a card they pick a saved one or add one (number, expiry, CVC,
   ZIP code, name; «Save for next time»). To'Latino never sees the full number: Stripe takes it; we only keep the brand and the last 4 digits.
+- **The «Add a card» sheet** (at the bottom on a phone, a centered window on a computer): each detail in its own labeled field. The number,
+  expiry and CVC go in Stripe's secure fields; the sheet asks for the ZIP code and the name, and they travel with the card to Stripe. The brand
+  (VISA, MC, AMEX, DISC) shows as you type the number. If something is wrong, the message shows under that field, and the button says exactly
+  what is missing («Missing: number», «expiry», «CVC», «ZIP code», «name») until everything is ready («Use this card»). At the top, a sentence
+  says what the card is for (for example, the deposit that is held today).
 - When you send, **the total is held** on the card. **It is charged when the business accepts**; if the business doesn't accept it within 10
   minutes, declines it, or the customer cancels before, **it is released in full**. If the business accepts orders instantly, it is charged on
   send. The order shows HELD, PAID, RELEASED or REFUNDED.
@@ -86,6 +100,10 @@ devoluciones siguen llegando a esa tarjeta. La que paga el Pro de tu negocio se 
 | Refund larger than what remains | It doesn't allow it: «You can refund up to $X». |
 | Stripe does not answer a refund | The refund stays **on its way** and finishes by itself in a few minutes with the same key (it never goes out twice): «Stripe did not answer… do not repeat it». If Stripe says no, it is marked failed and can be tried again. |
 | Another refund of that charge is on its way | Wait for it to finish: «A $X refund is on its way for this charge». |
+| Secure payment is loading | The sheet says «Loading secure payment…» and the button stays off until the fields are ready. |
+| Secure payment does not load (no connection, or more than 10 seconds) | «Could not load secure payment. Check your connection and try again.» with **Try again**. A box is never left empty without an explanation. |
+| Card payment is not available (not set up yet) | «Card payment is not available right now.» with **Try again**; the card cannot be added. |
+| Sandbox with Stripe's test keys | The sheet says so: «Stripe sandbox: use 4242 4242 4242 4242, any future date and any CVC. Nothing real is charged.» |
 | Sandbox (testing) | Everything runs against To'Latino's simulator: 4242 4242 4242 4242 approves, 4000 0000 0000 0002 declines, 4000 0000 0000 9995 insufficient funds, 4000 0027 6000 3184 asks to confirm (the test «bank» answers in the sheet). Nothing real is charged. |
 
 ### FAQ
