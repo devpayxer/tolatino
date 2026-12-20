@@ -26,7 +26,7 @@ import { menuBloques, menuDetalle, vendesBloques } from "./Menu";
 import { hoyAyudas, clientesBloques, hoyPedidos, pedidoDetalle, pedidosModBloques, type PedPanel } from "./Pedidos";
 import { clientesMesas, reservasModBloques, rsvDetalle, type RsvPanel } from "./Reservas";
 import { citaDetalle, clientesCitas, hoyAyudasCitas, hoyPlanes, type CitasData } from "./Citas";
-import { hoyEmergencias, hoyRespondidas, solicitudDetalle } from "./Solicitudes";
+import { hoyEmergencias, solicitudDetalle } from "./Solicitudes";
 import { hoyRentas, rentaDetalle } from "./Rentas";
 import { apartadoDetalle, hoyApartados } from "./Apartados";
 import { hoyMercado, mercadoDetalle, type MercPanel } from "./MercadoPanel";
@@ -639,7 +639,6 @@ function hoy(c: Ctx): (Bloque | null)[] {
   out.push(...hoyVis(c));
   out.push(...hoyMercado(c));
   out.push(...hoyApartados(c));
-  out.push(...hoyRespondidas(c));
   out.push(...hoyRentas(c));
   out.push(...hoyJobs(c));
   out.push({ type: "group", k: E2("ACCIONES RÁPIDAS", "QUICK ACTIONS") });

@@ -2,9 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
 import type { Attrs, Bi } from "./oficios";
-import { ESP, vehiculoTexto as _vehiculoTexto } from "./catalogo-sub-comun";
-/* Para el servidor (solicitudes y citas), que ya lee este archivo: el texto de un vehículo con el nombre de su marca. */
-export const vehiculoTexto = _vehiculoTexto;
+import { ESP } from "./catalogo-sub-comun";
 
 /* Catálogo por subcategoría (0484): el perfil de cada subcategoría (familia de flujo, botón principal, formas de cobrar, qué se le pregunta al
    cliente, datos propios del negocio y cómo se llama su equipo) y sus servicios sugeridos (service_templates, SIN precio: el precio lo pone el
@@ -77,15 +75,6 @@ export function validarPerfil(kindsRubro: readonly string[], p: { familia?: unkn
     if (equipo.en.length < 2) return { ok: false, es: "Escribe también el nombre del equipo en inglés (2 a 40 letras).", en: "Also type the team name in English (2 to 40 letters)." };
   }
   return { ok: true, v: { familia, cta, kinds, ask, biz, equipo } };
-}
-
-/* Auto C1 · Dónde se hace un servicio sugerido, coherente con su perfil (ask.ubic), igual que wPorPerfil en lib/oficios.ts para el negocio:
-   «req» = va a donde está el carro (w = 'dom'; la grúa, w = 'call', también); «no» = nunca a domicilio; «opt» o sin perfil = cualquiera.
-   La usa el Super Admin junto con validarPlantilla al agregar o editar una plantilla. */
-export function wPlantilla(ubic: Pide | undefined, w: Attrs["w"] | undefined): { ok: true } | { ok: false; es: string; en: string } {
-  if (ubic === "req" && w !== "dom" && w !== "call") return { ok: false, es: "Esta subcategoría siempre va a donde está el carro: elige «a domicilio».", en: "This subcategory always goes to where the car is: pick “at your location”." };
-  if (ubic === "no" && w === "dom") return { ok: false, es: "Esta subcategoría no se hace a domicilio: elige otro lugar.", en: "This subcategory is not done at the customer's location: pick another place." };
-  return { ok: true };
 }
 
 export function validarPlantilla(kindsPerfil: readonly string[], p: { key?: unknown; name?: unknown; desc?: unknown; k?: unknown; dur?: unknown; a?: unknown; preguntas?: unknown; coordina?: unknown }): Res<Omit<Plantilla, "id" | "sub" | "sort" | "on">> {

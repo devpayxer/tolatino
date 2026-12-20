@@ -123,7 +123,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar }: {
   const pFoto = silla && quien ? quien.foto : cp.negocio.foto;
   const whoCard = {
     name: silla && quien ? quien.nombre : cp.negocio.nombre,
-    line: (silla && quien ? `${w.silla} ${quien.silla ?? ""} · ${cp.negocio.nombre}` : cp.negocio.direccion ?? (cp.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : "")).toUpperCase(),
+    line: (silla && quien ? `${w.silla} ${quien.silla ?? ""} · ${cp.negocio.nombre}` : cp.negocio.direccion ?? "").toUpperCase(),
     apr: aprL({ auto, resp }, es), aprC: aprC({ auto }),
   };
 
@@ -151,7 +151,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar }: {
   const restW = silla && quien ? E2(`en la silla de ${quien.corto}`, `at ${quien.corto}'s chair`) : E2("en el local", "at the shop");
   const filas = [[E2("SERVICIO", "SERVICE"), `${nm(s.name)}${optL ? ` · ${optL}` : ""}`], ...(addL ? [[E2("EXTRAS", "EXTRAS"), addL]] : []),
     [E2("CUÁNDO", "WHEN"), hSel != null ? `${cap(diaLargo(cp.hoy, i, es))} · ${horaL(hSel)} – ${horaL(end!)}` : E2("Elige día y hora", "Choose day and time")],
-    [E2("CON", "WITH"), conL], [E2("DÓNDE", "WHERE"), cp.negocio.direccion ?? (cp.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : cp.negocio.nombre)], [E2("PARA", "FOR"), paraL]];
+    [E2("CON", "WITH"), conL], [E2("DÓNDE", "WHERE"), cp.negocio.direccion ?? cp.negocio.nombre], [E2("PARA", "FOR"), paraL]];
   const baseCents = (own ? s.hacen.find((z) => z.id === own)?.cents : null) ?? s.cents;
   const optD = ol.reduce((n, x) => n + x.o.p, 0), optG = ol.map((x) => `${nm(x.g.t)}: ${nm(x.o.n).toLowerCase()}`).join(" · ");
   const lineas = [{ label: nm(s.name), sub: optG || undefined, value: dinero(baseCents + optD) }, ...al.map((a) => ({ label: nm(a.name), value: dinero(own ? a.hacen.find((z) => z.id === own)?.cents ?? a.cents : a.cents) }))];

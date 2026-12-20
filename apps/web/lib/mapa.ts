@@ -42,20 +42,20 @@ export async function negociosMapa(loc: Ubicacion, o: { cat: string | null; sub:
     // nosemgrep: tolatino-sql-con-texto-interpolado — CTE validado; condiciones(), add() y la caja solo ponen $n
     `${CTE(loc)}
      select b.id, b.name, s.plan = 'pro' as pro, s.verified, s.rating_avg::float as rating, s.review_count as reviews,
-            case when b.geo_publico is null then null else round((st_distance(b.geo_publico, c.center) / 1609.34)::numeric, 1)::float end as mi,
+            case when b.geo is null then null else round((st_distance(b.geo, c.center) / 1609.34)::numeric, 1)::float end as mi,
             ${PUNTO_PUBLICO("b")},
-            (b.geo_publico is not null and b.works_from_home) as casa, (b.service_radius_mi is not null) as domicilio,
-            (b.geo_publico is null or st_dwithin(b.geo_publico, c.center, c.default_radius * 1609.34)) as dentro,
+            (b.geo is not null and b.works_from_home) as casa, (b.service_radius_mi is not null) as domicilio,
+            (b.geo is null or st_dwithin(b.geo, c.center, c.default_radius * 1609.34)) as dentro,
             (select sc.name->>$2 from subcategorias_vivas sc where sc.id = any(b.subcategory_ids) order by array_position(b.subcategory_ids, sc.id) limit 1) as sub,
             b.category_attrs->'tarjeta'->'eta'->>$2 as eta, ${FOTO("b")},
             count(*) over () as total,
-            count(*) filter (where b.geo_publico is not null and st_dwithin(b.geo_publico, c.center, c.default_radius * 1609.34)) over () as adentro,
-            count(*) filter (where b.geo_publico is null) over () as sinpin
+            count(*) filter (where b.geo is not null and st_dwithin(b.geo, c.center, c.default_radius * 1609.34)) over () as adentro,
+            count(*) filter (where b.geo is null) over () as sinpin
        from businesses b join business_stats_cache s on s.business_id = b.id, c, t
       where b.city_id = $1 and b.status = 'active' and ${CAT_EN_CIUDAD("b")}
-        and ${caja ? `b.geo_publico is not null and st_intersects(b.geo_publico::geometry, ${caja})` : `(${DENTRO("c.default_radius")} or st_dwithin(b.geo_publico, c.center, c.default_radius * 2.6 * 1609.34))`}
+        and ${caja ? `b.geo is not null and st_intersects(b.geo::geometry, ${caja})` : `(${DENTRO("c.default_radius")} or st_dwithin(b.geo, c.center, c.default_radius * 2.6 * 1609.34))`}
         ${w.length ? "and " + w.join(" and ") : ""}${extra}
-      order by b.geo_publico is null, ${caja ? `b.geo_publico::geometry <-> st_centroid(${caja})` : "st_distance(b.geo_publico, c.center)"}, b.id
+      order by b.geo is null, ${caja ? `b.geo::geometry <-> st_centroid(${caja})` : "st_distance(b.geo, c.center)"}, b.id
       limit ${MAPA_MAX}`, params);
   const x = r.rows[0];
   return {
@@ -71,8 +71,8 @@ export async function puntosInicio(loc: Ubicacion, n = 40): Promise<{ lat: numbe
     `${CTE(loc)}
      select ${PUNTO_PUBLICO("b")}, s.plan = 'pro' as pro
        from businesses b join business_stats_cache s on s.business_id = b.id, c, t
-      where b.city_id = $1 and b.status = 'active' and ${CAT_EN_CIUDAD("b")} and b.geo_publico is not null and st_dwithin(b.geo_publico, c.center, c.default_radius * 1609.34)
-      order by b.geo_publico <-> c.center limit ${Math.max(1, Math.min(80, n))}`, [loc.ciudad]);
+      where b.city_id = $1 and b.status = 'active' and ${CAT_EN_CIUDAD("b")} and b.geo is not null and st_dwithin(b.geo, c.center, c.default_radius * 1609.34)
+      order by b.geo <-> c.center limit ${Math.max(1, Math.min(80, n))}`, [loc.ciudad]);
   return r.rows.filter((x) => x.lat != null && x.lng != null).map((x) => ({ lat: Number(x.lat), lng: Number(x.lng), pro: x.pro }));
 }
 
@@ -85,10 +85,10 @@ export async function cercanosInicio(loc: Ubicacion, lang: Lang, n = 3): Promise
   const r = await db().query<Cercano>(
     `with c as (select st_setsrid(st_makepoint($3::float8, $4::float8), 4326)::geography as center, $5::float8 as rad, (now() at time zone timezone) as t from cities where id = $1)
      select b.id, b.name, k.name->>$2 as cat,
-            round((st_distance(b.geo_publico, c.center) / 1609.34)::numeric, 1)::float as mi,
+            round((st_distance(b.geo, c.center) / 1609.34)::numeric, 1)::float as mi,
             negocio_abierto(b.id, c.t) as open, ${FOTO("b")}
        from businesses b join business_stats_cache s on s.business_id = b.id join categories k on k.id = b.category_id, c
-      where b.city_id = $1 and b.status = 'active' and ${CAT_EN_CIUDAD("b")} and b.geo_publico is not null and st_dwithin(b.geo_publico, c.center, c.rad * 1609.34)
-      order by b.geo_publico <-> c.center, b.id limit $6`, [loc.ciudad, lang, Number(loc.lng.toFixed(6)), Number(loc.lat.toFixed(6)), Math.max(1, Math.min(100, Math.round(loc.rad))), Math.max(1, Math.min(10, n))]);
+      where b.city_id = $1 and b.status = 'active' and ${CAT_EN_CIUDAD("b")} and b.geo is not null and st_dwithin(b.geo, c.center, c.rad * 1609.34)
+      order by b.geo <-> c.center, b.id limit $6`, [loc.ciudad, lang, Number(loc.lng.toFixed(6)), Number(loc.lat.toFixed(6)), Math.max(1, Math.min(100, Math.round(loc.rad))), Math.max(1, Math.min(10, n))]);
   return r.rows.map((x) => conFoto({ ...x, mi: x.mi == null ? null : Number(x.mi) }));
 }

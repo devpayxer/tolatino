@@ -117,18 +117,8 @@ export type PermisoFoto =
 
 /* Los dos lados de la operación a la que quedó adjunta la foto (cliente, negocio, operación), según su dueño en media:
    appointment / trip → la operación · line → la línea del pedido del mercado · estimate_line → la línea del estimado · help → la ayuda ·
-   request → la solicitud (quien la pidió, siempre) y cada negocio cuyo destino sigue vivo (DESTINO_VIVO) · user → todavía de quien la subió, o el
-   daño de una renta (rentals.damage_photo). Todas por llave primaria o índice (owner_id numérico → bigint; rentals_dano_foto_idx de 0197): una
-   pasada, sin N+1. */
-/* «Destino vivo» de una solicitud (C-2a, 19 dic), en UN solo lugar: lo leen el detalle y la lista «Respondidas» del panel (lib/solicitudes.ts), el
-   cierre del equipo (app/admin/acciones-cotizaciones.ts) y las fotos de la solicitud (aquí). Con alias t = request_targets y r = service_requests.
-   Vivo es: el aviso sin responder dentro de su plazo (respond_by); la respuesta de una cotización o un pre-estimado («rng», «hay que verlo») mientras
-   su precio vale (valid_until); la de una pieza («ten», «con») mientras vale su precio (reply.hasta); y el elegido (su cita, su apartado o la
-   urgencia que tomó). Con esa misma condición salen lo de la persona, su placa y su VIN, y sus fotos. */
-export const DESTINO_VIVO = `((t.status = 'sent' and r.status in ('sent', 'answered') and r.respond_by > now())
-  or (t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now())
-  or (t.status in ('ten', 'con') and r.status = 'answered' and (t.reply->>'hasta')::timestamptz > now())
-  or t.status in ('used', 'taken'))`;
+   request → la solicitud y cada negocio al que se mandó · user → todavía de quien la subió, o el daño de una renta (rentals.damage_photo).
+   Todas por llave primaria o índice (owner_id numérico → bigint; rentals_dano_foto_idx de 0197): una pasada, sin N+1. */
 const LADOS = `
   m as (select x.id, x.owner_kind, x.uploaded_by, x.var_widths, case when x.owner_id ~ '^[0-9]{1,18}$' then x.owner_id::bigint end as nid
           from media x where x.id = $1::uuid and x.private and x.status = 'visible' and x.purged_at is null and x.url = '/api/medios/privada/' || $1::text),
@@ -138,9 +128,7 @@ const LADOS = `
     union all select o.user_id, o.business_id, o.id from m join estimate_lines e on m.owner_kind = 'estimate_line' and e.id = m.nid join operations o on o.id = e.operation_id
     union all select h.user_id, h.business_id, h.operation_id from m join help_requests h on m.owner_kind = 'help' and h.id = m.nid
     union all select r.user_id, r.business_id, r.operation_id from m join rentals r on m.owner_kind = 'user' and r.damage_photo = m.id
-    union all select r.user_id, null::text, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid
-    union all select null::uuid, t.business_id, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid join request_targets t on t.request_id = r.id
-      where ${DESTINO_VIVO})`;
+    union all select s.user_id, t.business_id, s.operation_id from m join service_requests s on m.owner_kind = 'request' and s.id = m.nid join request_targets t on t.request_id = s.id)`;
 const COLAS_AYUDA = ["sop", "cuidado", "salir", "estafa"];
 
 export async function permisoFotoPrivada(q: Q, id: string, quien: { userId: string | null; equipo?: () => Promise<EquipoFoto | null> }): Promise<PermisoFoto> {
@@ -161,14 +149,6 @@ export async function permisoFotoPrivada(q: Q, id: string, quien: { userId: stri
   // El equipo: solo con un caso ABIERTO de esa operación en una cola que ve y en su ciudad (Ayuda con… o el daño de una renta).
   const e = quien.equipo ? await quien.equipo() : null;
   if (!e || !e.colas.length) return { ok: false };
-  // C-2a · Una cotización o una pieza (pq, pz): el equipo que ve Colas (colasVisibles no vacío) y tiene la ciudad de la solicitud entre las suyas, para
-  // moderarla (Colas › Cotizaciones y piezas). La ruta deja la constancia de «vio la foto» como en los demás casos del equipo.
-  const S = (await q.query<{ ref: string; ciudad: string }>(
-    `select r.id::text as ref, r.city_id as ciudad from media x join service_requests r on x.owner_kind = 'request' and x.owner_id ~ '^[0-9]{1,18}$' and r.id = x.owner_id::bigint
-      where x.id = $1::uuid and r.mode in ('pq', 'pz')`, [id])).rows[0];
-  if (S) return !e.ciudades.length || e.ciudades.includes(S.ciudad)
-    ? { ok: true, por: "equipo", ...base, caso: { cola: "cot", ciudad: S.ciudad, kind: "service_request", ref: S.ref, salud: false }, staff: e.id }
-    : { ok: false };
   const C = (await q.query<CasoFoto>(
     `with ${LADOS}
      select q.queue as cola, q.city_id as ciudad, q.subject_kind as kind, q.subject_id as ref,
