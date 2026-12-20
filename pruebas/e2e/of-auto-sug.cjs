@@ -33,7 +33,8 @@ const TPL = tpl('NEG-AUTO-04', 'lectura_de_codigos_con_escaner'); // «Lectura d
 const GRUA = tpl('NEG-AUTO-34', 'remolque_local'); // «Remolque local» (grúa)
 const SUBS0 = sql(`select subcategory_ids::text from businesses where id = '${T}'`);
 const limpiar = () => {
-  sql(`delete from items where business_id = '${T}' and module = 'svc' and (template_id in (${TPL}, ${GRUA}) or name->>'es' like 'Prueba %')`);
+  // Solo lo suyo (los dos que crea por nombre y los que agrega desde sus dos plantillas) y solo si nadie lo pidió ni lo reservó: los «Prueba …» de otras pruebas del mismo taller no son de esta.
+  sql(`delete from items i where i.business_id = '${T}' and i.module = 'svc' and (i.template_id in (${TPL}, ${GRUA}) or i.name->>'es' in ('Prueba rechazo', 'Prueba grua')) and not exists (select 1 from request_targets t where t.item_id = i.id) and not exists (select 1 from operation_lines l where l.item_id = i.id)`);
   sql(`update businesses set subcategory_ids = '${SUBS0}'::text[] where id = '${T}'`);
 };
 // Las filas del bloque de sugeridos: cada etiqueta «AGREGAR» o «YA LO OFRECES» con el texto de su fila (el ancestro más grande que solo lleva esa etiqueta).

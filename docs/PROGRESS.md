@@ -8,10 +8,11 @@ _Actualizado: 13 dic 2026 (noche; ver «Ahora»). Antes: 11 dic 2026 (noche). An
   (CLAUDE.md reglas 14-16 y `docs/VELOCIDAD.md` «Diagnóstico del 20 dic»): una sesión por mandato, pruebas nuevas en la base limpia
   (`bash pruebas/servir/limpia.sh`), todos los guardianes al final de cada pieza, lista de comprobaciones de lo sensible y revisión de dos
   miradas, mapas por motor en `docs/mapas/`, dos carriles, arreglos juntos, lo común una vez.
-  **En curso (sin subir): C-2b, primera parte** (`docs/diseno/plan/auto-c2b.md`): cantidad en servicios por llanta, migración 0496 (plantillas
-  sin dirección en texto libre), «Respondidas» de 5 en 5 y «Mis cotizaciones» en la cuenta.
+  **C-2b, primera parte, subida el 20 dic** (REVISION «C-2b, primera parte»; migraciones 0496 y 0497): cantidad en servicios por llanta,
+  plantillas sin dirección, «Respondidas» de 5 en 5 y «Mis cotizaciones» en la cuenta. Si el estado del arranque no muestra el sandbox con 401
+  migraciones, lo primero es terminar esa subida. Falta su cierre con el fundador (capturas y OK).
   **Sigue, en este orden:** (1) **C-2b, segunda parte, completa** (llantas por medida con «Preguntar precio», traslado con dos lugares, flotas con
-  formulario: el plan revisado y sus 14 cambios están en `auto-c2b.md`; antes de construir, comprobar que la base resuelve direcciones fuera de
+  formulario: el plan revisado y sus 14 cambios están en `auto-c2b.md`; migraciones desde la 0498; antes de construir, comprobar que la base resuelve direcciones fuera de
   PA); (2) cierre de las tres puntas de Auto (mandato E); (3) abrir la base del catálogo a cualquier categoría (mapa en
   `docs/mapas/catalogo-por-subcategoria.md`); (4) catálogo de las 16 categorías (datos, tres a la vez, el fundador aprueba cada lista); (5) los
   cuatro flujos compartidos; (6) los flujos propios de cada categoría (`docs/diseno/plan/categorias-por-subcategoria.md`). **Pendiente del

@@ -131,10 +131,10 @@ const UUID = () => require('crypto').randomUUID();
       const h = await V.horasVisita(NEG, pedir(gomaId, n), DIA, 'c');
       const e = await enviar(gomaId, n);
       const guardada = await v1(`select count(*)::int as n from operations where client_key = $1`, [e.clave]);
-      ok(h?.cents === null && !e.r.ok && guardada.n === 0, `n = ${que}: la pantalla no da total y no se envía${e.r.ok ? '' : ` («${e.r.msg.es}»)`}`);
+      ok(h === null && !e.r.ok && guardada.n === 0, `n = ${que}: la pantalla no da horas ni total y no se envía${e.r.ok ? '' : ` («${e.r.msg.es}»)`}`);
     }
     const hF = await V.horasVisita(NEG, pedir(fijoId, 2), DIA, 'c'), eF = await enviar(fijoId, 2);
-    ok(hF?.cents === null && !eF.r.ok, 'n = 2 en un servicio sin unidad: no calcula ni envía');
+    ok(hF === null && !eF.r.ok, 'n = 2 en un servicio sin unidad: no calcula ni envía');
     const eF1 = await enviar(fijoId, 1);
     const cF1 = eF1.r.ok ? await cita(eF1.r.numero) : null;
     ok(cF1?.total === 3000 && cF1?.det && !('n' in cF1.det) && !('u' in cF1.det), 'sin unidad, n = 1: $30 y la cita no guarda cantidad');
@@ -143,10 +143,10 @@ const UUID = () => require('crypto').randomUUID();
 
     parte('4. Sensor de 1 a 6 y eje de 1 a 3');
     ok((await V.horasVisita(NEG, pedir(sensorId, 6), DIA, 'c'))?.cents === 24000, 'seis sensores: $240');
-    ok((await V.horasVisita(NEG, pedir(sensorId, 7), DIA, 'c'))?.cents === null, 'siete sensores: no');
+    ok((await V.horasVisita(NEG, pedir(sensorId, 7), DIA, 'c')) === null, 'siete sensores: no');
     ok((await V.horasVisita(NEG, pedir(ejeId, 3), DIA, 'c'))?.cents === 18000, 'tres ejes: $180');
     const eE4 = await enviar(ejeId, 4);
-    ok((await V.horasVisita(NEG, pedir(ejeId, 4), DIA, 'c'))?.cents === null && !eE4.r.ok, 'cuatro ejes: no calcula ni envía');
+    ok((await V.horasVisita(NEG, pedir(ejeId, 4), DIA, 'c')) === null && !eE4.r.ok, 'cuatro ejes: no calcula ni envía');
     const eS2 = await enviar(sensorId, 2), cS2 = eS2.r.ok ? await cita(eS2.r.numero) : null;
     ok(cS2?.total === 8000 && cS2?.det?.n === 2 && cS2?.det?.u === 'sensor', `dos sensores enviados: $80 y la cita dice 2 sensores (${cS2?.total})`);
 

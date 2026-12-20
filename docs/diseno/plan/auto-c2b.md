@@ -14,6 +14,8 @@
 
 ## Segunda parte (el mandato siguiente, en sesión nueva: llantas por medida, traslado y flotas)
 Lo que sigue es el plan revisado. De su parte «1 · LLANTAS» ya está hecha la cantidad; queda la medida, «precio según la medida» y «Preguntar precio».
+**Números de migración:** la primera parte ocupó 0496 (plantillas sin dirección) y 0497 (catálogo de Auto versión 2). Donde este plan dice
+«0496» y «0497» para la segunda parte, léase **0498** y **0499**.
 
 REGLAS QUE SE QUEDAN
 - El servidor calcula todo el dinero; la pantalla solo muestra lo que devuelve calcularVisita (la misma función al mostrar y al enviar).
