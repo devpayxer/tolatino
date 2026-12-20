@@ -99,6 +99,13 @@ const VISTAS = [{ k: 'telefono', w: 390, h: 844, mobile: true }, { k: 'escritori
       ok(r4 && r4.ok === false && /no existe/.test(r4.msg.es) && r4.fuera === false, `la dirección de OTRA persona contesta «no existe» (${r4 && r4.msg && r4.msg.es})`);
       const r5 = await accion(p, Z, [T, { dir: 'no-es-un-id' }]);
       ok(r5 && r5.ok === false && /no existe/.test(r5.msg.es), 'un id que no es de una dirección contesta «no existe»');
+      // Solo de un negocio público: de uno que no se ve (o que no existe) no se dice nada, ni su nombre; las dos respuestas son idénticas.
+      let rOculto, rNada;
+      sql(`update businesses set status = 'hidden' where id = '${T}'`);
+      try { rOculto = await accion(p, Z, [T, { dir: fuera }]); rNada = await accion(p, Z, ['negocio-que-no-existe-zz', { dir: fuera }]); }
+      finally { sql(`update businesses set status = 'active' where id = '${T}'`); }
+      ok(rOculto && rOculto.ok === false && rOculto.fuera === false && rOculto.msg.es === 'Ese negocio no existe.' && !JSON.stringify(rOculto).includes(nombre), `de un negocio que no es público no contesta la zona ni su nombre (${rOculto && rOculto.msg && rOculto.msg.es})`);
+      ok(JSON.stringify(rOculto) === JSON.stringify(rNada), 'y contesta lo mismo que para un negocio que no existe');
       // Mismo origen: con la sesión de la persona pero desde otro origen, no contesta.
       const x = await ctx.request.post(B + `/n/${T}/visita?s=${item}`, { headers: { 'Next-Action': Z, 'Content-Type': 'text/plain;charset=UTF-8', Accept: 'text/x-component', Origin: 'https://otro.example' }, data: JSON.stringify([T, { dir: dentro }]) });
       const r6 = leer(await x.text());
@@ -169,9 +176,14 @@ const VISTAS = [{ k: 'telefono', w: 390, h: 844, mobile: true }, { k: 'escritori
       await bloque().scrollIntoViewIfNeeded();
       await foto(`nueva-fuera-${V.k}`);
 
-      // c · Una nueva dentro de la zona: deja seguir y la cita se envía.
+      // c · Una nueva dentro de la zona: deja seguir y la cita se envía. Antes, sin señal: la comprobación no llega, lo dice y «Reintentar» la repite.
       await enBloque('input[role=combobox]').fill('');
-      await escribir(cerca);
+      await escribir(cerca); await p.context().setOffline(true); // la comprobación espera 450 ms tras elegir: se corta la señal antes
+      const reint = enBloque('[data-zona-reintentar]');
+      await reint.waitFor({ timeout: 30000 }).catch(() => undefined);
+      ok(await reint.isVisible() && await bloque().getByRole('alert').filter({ hasText: 'No se pudo comprobar la zona' }).count() === 1, 'sin señal: dice que no pudo comprobar la zona y ofrece «Reintentar»');
+      await p.context().setOffline(false);
+      await reint.click();
       const dentroL = enBloque('[data-zona="ok"]');
       await dentroL.waitFor({ timeout: 30000 }).catch(() => undefined);
       ok(await dentroL.isVisible() && await bloque().getByRole('alert').count() === 0, 'una nueva dentro de la zona lo dice y el aviso se va');

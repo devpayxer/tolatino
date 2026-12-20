@@ -22,7 +22,7 @@ const VACIA: ValorDir = { calle: "", zip: "", lugar: null, estado: null, origen:
 
 /* El estado de la zona de UN lugar (k = claveLugar de ese lugar; la referencia no cuenta). Quien la usa lo compara con el lugar que tiene: si no es el mismo,
    está sin comprobar. */
-export type ZonaLugar = { k: string; e: "comprobando" } | { k: string; e: "ok" } | { k: string; e: "no"; msg: string; fuera: boolean };
+export type ZonaLugar = { k: string; e: "comprobando" } | { k: string; e: "ok" } | { k: string; e: "no"; msg: string; fuera: boolean; red?: boolean };
 export const claveLugar = (v: EntradaLugar | null): string => (!v ? "" : "dir" in v ? `d:${v.dir}` : JSON.stringify([v.street.trim(), v.zip, v.pin ? [v.pin.lat, v.pin.lng] : null]));
 const ESPERA_MS = 450;
 
@@ -59,6 +59,7 @@ export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, tit
   const zRef = useRef(zona); zRef.current = zona;
   const [estado, setEstado] = useState<ZonaLugar | null>(null);
   const seq = useRef(0);
+  const [otraVez, setOtraVez] = useState(0); // «Reintentar» cuando la comprobación no llegó al servidor (sin señal): la dirección no cambió, pero se vuelve a preguntar
   const completa = sel === OTRA && nueva.calle.trim().length >= 4 && /\d/.test(nueva.calle) && /^\d{5}$/.test(nueva.zip);
   const kNueva = completa ? claveLugar({ street: nueva.calle.trim(), zip: nueva.zip, pin: nueva.pin ? { lat: nueva.pin[0], lng: nueva.pin[1] } : null }) : "";
   const conZona = !!zona;
@@ -73,11 +74,11 @@ export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, tit
       const [street, zip, pin] = JSON.parse(kNueva) as [string, string, [number, number] | null];
       void z.comprobar({ street, zip, pin: pin ? { lat: pin[0], lng: pin[1] } : null, ref: null })
         .then((r) => poner(r.ok ? { k: kNueva, e: "ok" } : { k: kNueva, e: "no", fuera: r.fuera, msg: es ? r.msg.es : r.msg.en }))
-        .catch(() => poner({ k: kNueva, e: "no", fuera: false, msg: E2("No se pudo comprobar la zona. Revisa tu conexión.", "Could not check the area. Check your connection.") }));
+        .catch(() => poner({ k: kNueva, e: "no", fuera: false, red: true, msg: E2("No se pudo comprobar la zona. Revisa tu conexión.", "Could not check the area. Check your connection.") }));
     }, ESPERA_MS);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conZona, sel, kNueva, es]);
+  }, [conZona, sel, kNueva, es, otraVez]);
 
   // Lo que se entrega: una guardada con su referencia, o una nueva completa (calle con número y código postal de 5 números); si falta algo, nada.
   const emitir = (s: string | null, n: ValorDir, r: string) => {
@@ -135,6 +136,9 @@ export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, tit
       {sel === OTRA && (
         <DireccionCampo es={es} v={nueva} onV={(x) => { setNueva(x); emitir(OTRA, x, ref); }} centro={centro} marco="Dónde está tu carro · otra dirección"
           etiqueta={E2("CALLE Y NÚMERO DONDE ESTÁ EL CARRO", "STREET AND NUMBER WHERE THE CAR IS")} err={zona && estado?.e === "no" && estado.k === kNueva ? estado.msg : undefined} />
+      )}
+      {zona && sel === OTRA && kNueva && estado?.k === kNueva && estado.e === "no" && estado.red && (
+        <button type="button" data-zona-reintentar onClick={() => setOtraVez((x) => x + 1)} className="min-h-11 self-start px-1 text-[13px] font-bold text-action">{E2("Reintentar", "Try again")}</button>
       )}
       {zona && sel === OTRA && kNueva && estado?.k === kNueva && estado.e !== "no" && (
         <div data-zona={estado.e} aria-live="polite" className={`flex items-center gap-[5px] px-1 text-[11.5px] font-bold ${estado.e === "ok" ? "text-open-text" : "text-ink/60"}`}>

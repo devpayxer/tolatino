@@ -34,6 +34,7 @@ const enRango = (lat: number, lng: number) => Number.isFinite(lat) && Number.isF
 
 const SIN_LUGAR: Bi = { es: "Dinos dónde está tu carro.", en: "Tell us where your car is." };
 const NO_EXISTE: Bi = { es: "Esa dirección no existe.", en: "That address does not exist." };
+const NO_NEGOCIO: Bi = { es: "Ese negocio no existe.", en: "That business does not exist." };
 const fuera = (negocio: string): Bi => ({ es: `Queda fuera de la zona de ${negocio}.`, en: `It is outside ${negocio}'s service area.` });
 
 /* Lo que llega de la pantalla, con forma cerrada: solo { dir, ref } o { street, zip, pin, ref }, cada campo con su tipo y largo; lo demás se descarta.
@@ -85,7 +86,7 @@ async function zonaNegocio(c: Q, negocio: string, lat: number, lng: number): Pro
     const b = (await c.query<{ name: string; dentro: boolean }>(
       `select b.name, (b.geo is not null and st_dwithin(st_setsrid(st_point($2::float8, $3::float8), 4326)::geography, b.geo_publico, coalesce(b.service_radius_mi, ${RADIO_DEF_MI}) * ${MILLA_M})) as dentro
          from businesses b where b.id = $1`, [negocio, lng, lat])).rows[0];
-    if (!b) return { ok: false, msg: { es: "Ese negocio no existe.", en: "That business does not exist." }, fuera: false };
+    if (!b) return { ok: false, msg: NO_NEGOCIO, fuera: false };
     if (!b.dentro) return { ok: false, msg: fuera(b.name) };
     return { ok: true };
 }
@@ -96,6 +97,12 @@ async function zonaNegocio(c: Q, negocio: string, lat: number, lng: number): Pro
 export type ResZona = { ok: true } | { ok: false; msg: Bi; fuera: boolean };
 export async function zonaLugar(c: Q, userId: string, entrada: EntradaLugar | null, negocio: string): Promise<ResZona> {
   if (!entrada) return { ok: false, msg: SIN_LUGAR, fuera: false };
+  // Solo de un negocio público que atiende servicios (activo, de Auto u Hogar, con algún servicio a la venta): de cualquier otro no se dice nada, ni su nombre
+  // (la misma respuesta que si no existiera). El envío ya lo exige por su lado (el servicio vivo de ese negocio).
+  const publico = (await c.query(
+    `select 1 from businesses b where b.id = $1 and b.status = 'active' and b.category_id in ('NEG-AUTO', 'NEG-HOGAR')
+        and exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live')`, [negocio])).rowCount;
+  if (!publico) return { ok: false, msg: NO_NEGOCIO, fuera: false };
   const l = await lugarDe(c, userId, entrada);
   if (!l.ok) return { ok: false, msg: l.msg, fuera: false };
   const z = await zonaNegocio(c, negocio, l.lugar.lat, l.lugar.lng);
