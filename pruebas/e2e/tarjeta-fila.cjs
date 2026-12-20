@@ -105,7 +105,8 @@ const agregar4242 = async (p) => {
     // 4 · tarjetas guardadas y ninguna elegida: «Elegir tarjeta» (la tarjeta de la cuenta existe pero se quita de la selección con «Cambiar»)
     if (!desk) {
       const q = await nueva(b, { ...devices['iPhone 13'] }, 'Carla'); globalThis.__p.push(q.p); q.p.on('pageerror', (e) => err.push(e.message));
-      NN.tarjeta(q.tel, '4242'); sql(`update payment_methods set is_default = false where user_id = '${q.uid}'`);
+      // Su PROPIA tarjeta guardada, con un id que sale de su teléfono: NN.tarjeta le daría el id fijo que vi4b, cit3c, cit3e y silla3d reservan para Marisol, y en una base nueva se lo quitaría.
+      sql(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated) values ('${q.uid}', 'pm_sim_visa_4242_${require('crypto').createHash('md5').update('fila' + q.tel).digest('hex').slice(0, 8)}', 'visa', '4242', '12/30', false, true)`);
       await hastaRevisa(q.p, false, sid, true);
       const f2 = (await (await vis(q.p.locator('[data-screen-label="Booking · método de pago"]'))).innerText()).replace(/\s+/g, ' ');
       ok(/4242/.test(f2) && /Cambiar/.test(f2), `con una tarjeta guardada se elige sola y la fila dice «Cambiar» (${f2})`);
