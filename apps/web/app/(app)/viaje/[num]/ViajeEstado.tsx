@@ -143,8 +143,8 @@ export function ViajeEstado({ x, es, pago }: { x: ViajeVista; es: boolean; pago:
           <div data-screen-label="Mudanza · precio cerrado" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
             <div className="text-[13.5px] font-bold">{E2(`${B} te manda el precio cerrado: ${dinero(P.cents)}. Al aceptarlo se cobra con tu tarjeta.`, `${B} sends the fixed price: ${dinero(P.cents)}. When you accept it, your card is charged.`)}</div>
             {pago && <button type="button" onClick={() => setHoja(true)} className="flex items-center gap-3 rounded-[14px] border border-ink/10 px-3.5 py-3 text-left">
-              <Icon name="card" size={16} /><span className="min-w-0 flex-1 text-[13px] font-bold">{tarjeta ? tarjetaL(tarjeta) : E2("Elige la tarjeta", "Choose the card")}{tarjeta ? <span className="ml-1.5 font-mono text-[9.5px] text-ink/60">{marcaB(tarjeta.marca)}</span> : null}</span><span className="text-[12px] font-bold text-action">{tarjeta ? E2("Cambiar", "Change") : E2("Elegir", "Choose")}</span></button>}
-            <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado || (!!pago && !tarjeta)} onClick={() => void precio("aceptar")}>{`${E2("Aceptar", "Accept")} ${dinero(P.cents)}`}</Button></div>
+              <Icon name="card" size={16} /><span className="min-w-0 flex-1 text-[13px] font-bold">{tarjeta ? tarjetaL(tarjeta) : tarjetas.length === 0 ? E2("Agrega tu tarjeta", "Add your card") : E2("Elige la tarjeta", "Choose the card")}{tarjeta ? <span className="ml-1.5 font-mono text-[9.5px] text-ink/60">{marcaB(tarjeta.marca)}</span> : null}</span><span className="text-[12px] font-bold text-action">{tarjeta ? E2("Cambiar", "Change") : tarjetas.length === 0 ? E2("Agregar", "Add") : E2("Elegir", "Choose")}</span></button>}
+            <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon={!!pago && !tarjeta ? "card" : "check"} disabled={ocupado} onClick={() => (!!pago && !tarjeta ? setHoja(true) : void precio("aceptar"))}>{!!pago && !tarjeta ? (tarjetas.length === 0 ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card")) : `${E2("Aceptar", "Accept")} ${dinero(P.cents)}`}</Button></div>
               <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void precio("no")}>{E2("No, gracias", "No, thanks")}</Button></div></div>
           </div>)}
         {steps.length > 0 && <div className="grid"><OrderTracker steps={steps} /></div>}
@@ -182,7 +182,7 @@ export function ViajeEstado({ x, es, pago }: { x: ViajeVista; es: boolean; pago:
       {V.hoja}
       {hoja && pago && P && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk}
-          nota={`${E2("PARA TU MUDANZA DE ", "FOR YOUR MOVE OF ")}${dinero(P.cents)} · ${E2("SE COBRA AL ACEPTAR", "CHARGED WHEN YOU ACCEPT")}`}
+          nota={`${E2("Para tu mudanza de ", "For your move of ")}${dinero(P.cents)}. ${E2("Se cobra al aceptar.", "Charged when you accept.")}`}
           onClose={() => setHoja(false)}
           onUsar={(t, nueva) => { if (nueva && !tarjetas.some((z) => z.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); }} />
       )}

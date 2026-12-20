@@ -18,11 +18,11 @@ const casos = [
   [G, L, 'A?.ask.vin === "req" || A?.ask.vin === "opt";', 'A?.ask.vin !== undefined;'], // «no» también copia
   [G, 'apps/web/lib/citas-panel.ts', 'case when not $3::boolean and ${PV_VISIBLE} then o.customer_plate end as placa', 'o.customer_plate as placa'], // sin plazo y a la vista del equipo
   [G, 'apps/web/lib/citas-panel.ts', 'export const PV_DIAS = 30;', 'export const PV_DIAS = 3650;'], // diez años a la vista
-  [G, S, "case when t.status in ('sent', 'rng', 'see') and not $3::boolean then r.customer_vin end as vin", 'r.customer_vin as vin'], // el VIN al negocio que ya no tiene la solicitud
+  [G, S, "case when x.vivo and not $3::boolean then r.customer_vin end as vin", 'r.customer_vin as vin'], // el VIN al negocio que ya no tiene la solicitud
   [G, S, 'resp: soloLectura() ? [] : ', 'resp: '], // las respuestas a la vista del equipo
   [G, MAPA, '"plate": "null", "vin": "null", ', ''], // placa y VIN quedan al borrar la cuenta
   [G, MAPA, '"customer_note": "null", "customer_answers": "null", ', '"customer_note": "null", '], // las respuestas de la cita quedan al borrar la cuenta
-  [G, MAPA, '"set": { "customer_answers": "null", "customer_plate": "null", "customer_vin": "null" }', '"set": { "customer_answers": "null", "customer_plate": "null" }'], // el VIN de la solicitud queda al borrar la cuenta
+  [G, MAPA, '"set": { "customer_answers": "null", "customer_plate": "null", "customer_vin": "null", "address_text"', '"set": { "customer_answers": "null", "customer_plate": "null", "address_text"'], // el VIN de la solicitud queda al borrar la cuenta
   [G, M, 'check (vin is null or vin_valido(vin))', 'check (true)'], // cualquier VIN
 ];
 let bien = 0;

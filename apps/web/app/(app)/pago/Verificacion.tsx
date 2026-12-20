@@ -39,7 +39,7 @@ export function Verificacion({ es, v, modo, pk, onListo, onCerrar }: { es: boole
     try {
       if (modo === "simulador") { await despues(await bancoSimulado(v.pi, true)); return; }
       if (!pk) { setError(E2("El pago seguro no está disponible ahora.", "Secure payment is not available right now.")); return; }
-      const s = await cargarStripe(pk);
+      const s = await cargarStripe(pk, es ? "es" : "en");
       const r = conTarjeta(v) && v.pm ? await s.confirmCardPayment(v.secreto, { payment_method: v.pm }) : await s.handleNextAction({ clientSecret: v.secreto });
       if (r.error) { setError(r.error.message); return; }
       await despues(await verificarPago(v.pi));
