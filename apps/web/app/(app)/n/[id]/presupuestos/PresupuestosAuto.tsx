@@ -93,6 +93,7 @@ export function PresupuestosAuto({ op, svcId, cands: cands0, es, yo, plazoH, max
           <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 500))} rows={4} aria-label={E2("Qué necesitas", "What you need")}
             placeholder={E2("Ej.: cambiar pastillas y rotores delanteros; chilla al frenar desde hace una semana…", "E.g. replace front pads and rotors; it squeals when braking for a week…")}
             className="mt-2 box-border w-full resize-none rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13px] font-medium leading-[1.5] outline-none" />
+          <div className="mt-1.5 text-[11.5px] font-medium leading-[1.45] text-ink/60">{E2("No escribas direcciones ni teléfonos: la dirección se pide al reservar.", "Don't write addresses or phone numbers: the address is asked for when you book.")}</div>
         </div>
       </div>
       {P && (P.ask.seguro || P.preguntas.length > 0) && <div className={`flex flex-col gap-4 p-4 ${caja}`}>
