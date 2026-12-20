@@ -8,9 +8,9 @@ _Actualizado: 13 dic 2026 (noche; ver «Ahora»). Antes: 11 dic 2026 (noche). An
   (CLAUDE.md reglas 14-16 y `docs/VELOCIDAD.md` «Diagnóstico del 20 dic»): una sesión por mandato, pruebas nuevas en la base limpia
   (`bash pruebas/servir/limpia.sh`), todos los guardianes al final de cada pieza, lista de comprobaciones de lo sensible y revisión de dos
   miradas, mapas por motor en `docs/mapas/`, dos carriles, arreglos juntos, lo común una vez.
-  **C-2b, primera parte, subida el 20 dic** (REVISION «C-2b, primera parte»; migraciones 0496 y 0497): cantidad en servicios por llanta,
-  plantillas sin dirección, «Respondidas» de 5 en 5 y «Mis cotizaciones» en la cuenta. Si el estado del arranque no muestra el sandbox con 401
-  migraciones, lo primero es terminar esa subida. Falta su cierre con el fundador (capturas y OK).
+  **C-2b, primera parte, servida y cerrada el 20 dic con el OK del fundador** (REVISION «C-2b, primera parte»; migraciones 0496 y 0497;
+  sandbox con 401 migraciones): cantidad en servicios por llanta, plantillas sin dirección, «Respondidas» de 5 en 5 y «Mis cotizaciones».
+  **Esta sesión arranca con el mandato (1) de abajo.**
   **Sigue, en este orden:** (1) **C-2b, segunda parte, completa** (llantas por medida con «Preguntar precio», traslado con dos lugares, flotas con
   formulario: el plan revisado y sus 14 cambios están en `auto-c2b.md`; migraciones desde la 0498; antes de construir, comprobar que la base resuelve direcciones fuera de
   PA); (2) cierre de las tres puntas de Auto (mandato E); (3) abrir la base del catálogo a cualquier categoría (mapa en
