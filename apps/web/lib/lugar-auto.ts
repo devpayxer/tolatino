@@ -17,7 +17,7 @@ type Bi = { es: string; en: string };
 export type EntradaLugar = ({ dir: string } | { street: string; zip: string; pin?: { lat: number; lng: number } | null }) & { ref?: string | null };
 export type Lugar = { texto: string; ref: string | null; lat: number; lng: number; ciudad: string | null };
 /* Las direcciones guardadas que la pantalla ofrece para «dónde está tu carro»: sin el punto (el punto no sale del servidor; lugarDe lo lee al enviar). */
-export type DirGuardada = { id: string; label: "casa" | "trabajo" | "otra"; street: string; apt: string | null; zip: string; conPunto: boolean };
+export type DirGuardada = { id: string; label: "casa" | "trabajo" | "otra"; street: string; apt: string | null; zip: string; conPunto: boolean; enZona?: boolean };
 export type ResLugar = { ok: true; lugar: Lugar } | { ok: false; msg: Bi };
 
 const MAX_TEXTO = 160, MAX_REF = 80, MILLA_M = 1609.344, RADIO_DEF_MI = 20;
@@ -34,6 +34,7 @@ const enRango = (lat: number, lng: number) => Number.isFinite(lat) && Number.isF
 
 const SIN_LUGAR: Bi = { es: "Dinos dónde está tu carro.", en: "Tell us where your car is." };
 const NO_EXISTE: Bi = { es: "Esa dirección no existe.", en: "That address does not exist." };
+const NO_NEGOCIO: Bi = { es: "Ese negocio no existe.", en: "That business does not exist." };
 const fuera = (negocio: string): Bi => ({ es: `Queda fuera de la zona de ${negocio}.`, en: `It is outside ${negocio}'s service area.` });
 
 /* Lo que llega de la pantalla, con forma cerrada: solo { dir, ref } o { street, zip, pin, ref }, cada campo con su tipo y largo; lo demás se descarta.
@@ -75,14 +76,49 @@ export async function lugarDe(c: Q, userId: string, entrada: EntradaLugar, negoc
     ciudad = (await c.query<{ id: string }>(`select id from cities where $1 = any(zips) limit 1`, [zip])).rows[0]?.id ?? null;
   }
   if (!enRango(lat, lng)) return { ok: false, msg: SIN_LUGAR };
-  if (negocio !== undefined) {
+  if (negocio !== undefined) { const z = await zonaNegocio(c, negocio, lat, lng); if (!z.ok) return { ok: false, msg: z.msg }; }
+  return { ok: true, lugar: { texto, ref, lat, lng, ciudad } };
+}
+
+/* LA regla de la zona del negocio (estricta: sin punto del negocio, no atiende ahí). La usan lugarDe al enviar y zonaLugar al elegir: una sola regla. */
+async function zonaNegocio(c: Q, negocio: string, lat: number, lng: number): Promise<{ ok: true } | { ok: false; msg: Bi; fuera?: false }> {
+  // Sin «fuera: false» = el negocio existe y el punto queda fuera de su zona.
     const b = (await c.query<{ name: string; dentro: boolean }>(
       `select b.name, (b.geo is not null and st_dwithin(st_setsrid(st_point($2::float8, $3::float8), 4326)::geography, b.geo_publico, coalesce(b.service_radius_mi, ${RADIO_DEF_MI}) * ${MILLA_M})) as dentro
          from businesses b where b.id = $1`, [negocio, lng, lat])).rows[0];
-    if (!b) return { ok: false, msg: { es: "Ese negocio no existe.", en: "That business does not exist." } };
+    if (!b) return { ok: false, msg: NO_NEGOCIO, fuera: false };
     if (!b.dentro) return { ok: false, msg: fuera(b.name) };
+    return { ok: true };
+}
+
+/* Zona al ELEGIR (como DoorDash y Uber Eats marcan la dirección fuera del área antes del pago; YourMechanic y Spiffy miran el código postal en el
+   primer paso): solo lectura, por la misma puerta (lugarDe resuelve; zonaNegocio compara). No devuelve el punto ni la dirección: solo si queda dentro
+   y, si no, el mismo mensaje del envío. «fuera» = resolvió la dirección y queda fuera de la zona (la pantalla lo dice así en la línea de «falta»). */
+export type ResZona = { ok: true } | { ok: false; msg: Bi; fuera: boolean };
+export async function zonaLugar(c: Q, userId: string, entrada: EntradaLugar | null, negocio: string): Promise<ResZona> {
+  if (!entrada) return { ok: false, msg: SIN_LUGAR, fuera: false };
+  // Solo de un negocio público que atiende servicios (activo, de Auto u Hogar, con algún servicio a la venta): de cualquier otro no se dice nada, ni su nombre
+  // (la misma respuesta que si no existiera). El envío ya lo exige por su lado (el servicio vivo de ese negocio).
+  const publico = (await c.query(
+    `select 1 from businesses b where b.id = $1 and b.status = 'active' and b.category_id in ('NEG-AUTO', 'NEG-HOGAR')
+        and exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live')`, [negocio])).rowCount;
+  if (!publico) return { ok: false, msg: NO_NEGOCIO, fuera: false };
+  const l = await lugarDe(c, userId, entrada);
+  if (!l.ok) return { ok: false, msg: l.msg, fuera: false };
+  const z = await zonaNegocio(c, negocio, l.lugar.lat, l.lugar.lng);
+  return z.ok ? { ok: true } : { ok: false, msg: z.msg, fuera: z.fuera !== false };
+}
+
+/* Las direcciones guardadas de esa persona para «dónde está tu carro» de ESTE negocio: sin el punto, y con enZona (la misma regla de zonaLugar).
+   Son pocas (Mis direcciones guarda hasta 20) y casi siempre 1 a 3. */
+export async function dirsCarro(c: Q, userId: string, negocio: string, dirs: { id: string; label: DirGuardada["label"]; street: string; apt: string | null; zip: string; lat: number | null }[]): Promise<DirGuardada[]> {
+  const out: DirGuardada[] = [];
+  for (const d of dirs.slice(0, 20)) {
+    const conPunto = d.lat != null;
+    const enZona = conPunto ? (await zonaLugar(c, userId, { dir: d.id }, negocio)).ok : false;
+    out.push({ id: d.id, label: d.label, street: d.street, apt: d.apt, zip: d.zip, conPunto, enZona });
   }
-  return { ok: true, lugar: { texto, ref, lat, lng, ciudad } };
+  return out;
 }
 
 /* Lo que el negocio ve del lugar de una cita o de una solicitud. Exacto (dirección, referencia, punto y destino del remolque) solo si es el negocio

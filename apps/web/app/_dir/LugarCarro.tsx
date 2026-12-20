@@ -3,11 +3,15 @@
    nueva con sugerencias, «usar mi ubicación» y el pin ajustable (DireccionCampo, el buscador propio); como YourMechanic y Wrench, el mecánico va a donde está
    el carro: la dirección y una referencia corta de dónde está estacionado. Entrega EXACTAMENTE la forma EntradaLugar ({ dir, ref } o { street, zip, pin, ref });
    el servidor la resuelve y valida la zona (lib/lugar-auto.ts lugarDe). Nada se guarda en Mis direcciones. Las guardadas llegan sin su punto: las que no lo
-   tienen salen deshabilitadas. */
+   tienen salen deshabilitadas.
+   Zona al ELEGIR (opcional, prop «zona»; la emergencia no la usa porque va a varios negocios): como DoorDash y Uber Eats (la dirección fuera del área se marca
+   al elegirla, antes del pago) y YourMechanic y Spiffy (la zona se mira en el primer paso). Una guardada fuera de la zona sale marcada y no se elige; una
+   nueva se comprueba sola al quedar completa (y otra vez si mueve el pin), con espera corta, y la última respuesta manda. Quien la usa recibe el estado
+   con onZona y no deja seguir hasta que esa misma dirección quede dentro. El envío lo vuelve a mirar en el servidor. */
 import * as UI from "@tolatino/ui";
-import { useEffect, useId, useState, type ComponentType } from "react";
+import { useEffect, useId, useRef, useState, type ComponentType } from "react";
 import { DireccionCampo, type ValorDir } from "./DireccionCampo";
-import type { DirGuardada, EntradaLugar } from "@/lib/lugar-auto";
+import type { DirGuardada, EntradaLugar, ResZona } from "@/lib/lugar-auto";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -15,6 +19,12 @@ const { Icon } = UI as unknown as Record<"Icon", ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const REF_MAX = 80, OTRA = "otra";
 const VACIA: ValorDir = { calle: "", zip: "", lugar: null, estado: null, origen: null, pin: null, calidad: null };
+
+/* El estado de la zona de UN lugar (k = claveLugar de ese lugar; la referencia no cuenta). Quien la usa lo compara con el lugar que tiene: si no es el mismo,
+   está sin comprobar. */
+export type ZonaLugar = { k: string; e: "comprobando" } | { k: string; e: "ok" } | { k: string; e: "no"; msg: string; fuera: boolean; red?: boolean };
+export const claveLugar = (v: EntradaLugar | null): string => (!v ? "" : "dir" in v ? `d:${v.dir}` : JSON.stringify([v.street.trim(), v.zip, v.pin ? [v.pin.lat, v.pin.lng] : null]));
+const ESPERA_MS = 450;
 
 /* Lo que se muestra de una dirección elegida (para el resumen de quien la usa): la calle y el código postal, y la referencia si hay. */
 export function textoLugar(v: EntradaLugar | null, dirs: DirGuardada[]): string {
@@ -24,12 +34,14 @@ export function textoLugar(v: EntradaLugar | null, dirs: DirGuardada[]): string 
   return `${v.street.trim()}, ${v.zip}${ref}`;
 }
 
-export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, titulo, ayuda, onEntrar }: {
+export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, titulo, ayuda, onEntrar, zona }: {
   es: boolean; dirs: DirGuardada[]; valor: EntradaLugar | null; onValor: (v: EntradaLugar | null) => void; centro?: [number, number] | null; error?: string; titulo?: { es: string; en: string };
   /* Reemplaza la línea de ayuda de abajo del título (la emergencia no manda a un mecánico: manda ayuda). */
   ayuda?: { es: string; en: string };
   /* Sin cuenta se puede mirar; al elegir el lugar se manda a entrar (lo decide quien la usa). */
   onEntrar?: () => void;
+  /* La zona de UN negocio: su nombre, la comprobación del servidor (solo lectura) y a quién avisar del estado. */
+  zona?: { negocio: string; comprobar: (v: EntradaLugar) => Promise<ResZona>; onZona: (z: ZonaLugar | null) => void };
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [sel, setSel] = useState<string | null>(valor && "dir" in valor ? valor.dir : valor ? OTRA : null);
@@ -39,6 +51,34 @@ export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, tit
   const idRef = useId();
   const [volver, setVolver] = useState("");
   useEffect(() => { setVolver(encodeURIComponent(location.pathname + location.search)); }, []);
+  const fueraZona = (d: DirGuardada) => !!zona && d.conPunto && d.enZona === false;
+  const usables = dirs.filter((d) => d.conPunto && !fueraZona(d)).length;
+
+  // La zona del lugar elegido: una guardada ya llega sabiéndolo; una nueva completa se pregunta al servidor tras una espera corta. «seq» descarta
+  // la respuesta vieja (la última manda); la clave no incluye la referencia (escribirla no vuelve a preguntar).
+  const zRef = useRef(zona); zRef.current = zona;
+  const [estado, setEstado] = useState<ZonaLugar | null>(null);
+  const seq = useRef(0);
+  const [otraVez, setOtraVez] = useState(0); // «Reintentar» cuando la comprobación no llegó al servidor (sin señal): la dirección no cambió, pero se vuelve a preguntar
+  const completa = sel === OTRA && nueva.calle.trim().length >= 4 && /\d/.test(nueva.calle) && /^\d{5}$/.test(nueva.zip);
+  const kNueva = completa ? claveLugar({ street: nueva.calle.trim(), zip: nueva.zip, pin: nueva.pin ? { lat: nueva.pin[0], lng: nueva.pin[1] } : null }) : "";
+  const conZona = !!zona;
+  useEffect(() => {
+    if (!conZona) return;
+    const n = ++seq.current, z = zRef.current!;
+    const poner = (x: ZonaLugar | null) => { if (n !== seq.current) return; setEstado(x); zRef.current?.onZona(x); };
+    if (sel && sel !== OTRA) { const d = dirs.find((x) => x.id === sel); poner(d ? (d.conPunto && d.enZona !== false ? { k: `d:${d.id}`, e: "ok" } : { k: `d:${d.id}`, e: "no", fuera: true, msg: E2(`Queda fuera de la zona de ${z.negocio}.`, `It is outside ${z.negocio}'s service area.`) }) : null); return; }
+    if (!kNueva) { poner(null); return; }
+    poner({ k: kNueva, e: "comprobando" });
+    const t = window.setTimeout(() => {
+      const [street, zip, pin] = JSON.parse(kNueva) as [string, string, [number, number] | null];
+      void z.comprobar({ street, zip, pin: pin ? { lat: pin[0], lng: pin[1] } : null, ref: null })
+        .then((r) => poner(r.ok ? { k: kNueva, e: "ok" } : { k: kNueva, e: "no", fuera: r.fuera, msg: es ? r.msg.es : r.msg.en }))
+        .catch(() => poner({ k: kNueva, e: "no", fuera: false, red: true, msg: E2("No se pudo comprobar la zona. Revisa tu conexión.", "Could not check the area. Check your connection.") }));
+    }, ESPERA_MS);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conZona, sel, kNueva, es, otraVez]);
 
   // Lo que se entrega: una guardada con su referencia, o una nueva completa (calle con número y código postal de 5 números); si falta algo, nada.
   const emitir = (s: string | null, n: ValorDir, r: string) => {
@@ -72,7 +112,10 @@ export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, tit
           const sub = `${d.street}${d.apt ? `, ${d.apt}` : ""}, ${d.zip}`;
           return (
             <div key={d.id} className="flex flex-col gap-1">
-              {fila(d.id, rotulo(d.label), sub, d.label === "casa" ? "home" : "pin", !d.conPunto)}
+              {fila(d.id, rotulo(d.label), sub, d.label === "casa" ? "home" : "pin", !d.conPunto || fueraZona(d))}
+              {fueraZona(d) && zona && (
+                <div data-fuera-zona={d.id} className="flex items-center gap-[5px] px-1 text-[11.5px] font-bold text-danger"><Icon name="warning" size={13} color="currentColor" />{E2(`Fuera de la zona de ${zona.negocio}`, `Outside ${zona.negocio}'s area`)}</div>
+              )}
               {!d.conPunto && (
                 <div className="flex flex-wrap items-center gap-x-2 px-1 text-[12px] font-medium leading-[1.45] text-ink/60">
                   <span>{E2("Falta ubicarla en el mapa.", "It still needs to be placed on the map.")}</span>
@@ -82,11 +125,25 @@ export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, tit
             </div>
           );
         })}
+        {zona && dirs.some((d) => fueraZona(d)) && usables === 0 && sel !== OTRA && (
+          <div data-ninguna-zona className="flex flex-wrap items-center gap-x-2 px-1 text-[12px] font-medium leading-[1.45] text-ink/60">
+            <span>{dirs.length === 1 ? E2(`Tu dirección guardada queda fuera de la zona de ${zona.negocio}.`, `Your saved address is outside ${zona.negocio}'s area.`) : E2(`Tus direcciones guardadas quedan fuera de la zona de ${zona.negocio}.`, `Your saved addresses are outside ${zona.negocio}'s area.`)}</span>
+            <button type="button" onClick={() => elegir(OTRA)} className="inline-flex min-h-11 items-center text-[12px] font-bold text-action">{E2("Escribir otra dirección", "Type another address")}</button>
+          </div>
+        )}
         {fila(OTRA, E2("Otra dirección", "Another address"), E2("Escribe la dirección donde está el carro", "Type the address where the car is"), "pin")}
       </div>
       {sel === OTRA && (
         <DireccionCampo es={es} v={nueva} onV={(x) => { setNueva(x); emitir(OTRA, x, ref); }} centro={centro} marco="Dónde está tu carro · otra dirección"
-          etiqueta={E2("CALLE Y NÚMERO DONDE ESTÁ EL CARRO", "STREET AND NUMBER WHERE THE CAR IS")} />
+          etiqueta={E2("CALLE Y NÚMERO DONDE ESTÁ EL CARRO", "STREET AND NUMBER WHERE THE CAR IS")} err={zona && estado?.e === "no" && estado.k === kNueva ? estado.msg : undefined} />
+      )}
+      {zona && sel === OTRA && kNueva && estado?.k === kNueva && estado.e === "no" && estado.red && (
+        <button type="button" data-zona-reintentar onClick={() => setOtraVez((x) => x + 1)} className="min-h-11 self-start px-1 text-[13px] font-bold text-action">{E2("Reintentar", "Try again")}</button>
+      )}
+      {zona && sel === OTRA && kNueva && estado?.k === kNueva && estado.e !== "no" && (
+        <div data-zona={estado.e} aria-live="polite" className={`flex items-center gap-[5px] px-1 text-[11.5px] font-bold ${estado.e === "ok" ? "text-open-text" : "text-ink/60"}`}>
+          {estado.e === "ok" ? <><Icon name="check" size={13} color="currentColor" />{E2(`Dentro de la zona de ${zona.negocio}`, `Inside ${zona.negocio}'s area`)}</> : E2("Comprobando la zona…", "Checking the area…")}
+        </div>
       )}
       <div>
         <div className="flex justify-between gap-2.5"><label htmlFor={idRef} className={K}>{E2("REFERENCIA · OPCIONAL", "REFERENCE · OPTIONAL")}</label><span className="font-mono text-[9.5px] font-semibold text-ink/60">{ref.length}/{REF_MAX}</span></div>
