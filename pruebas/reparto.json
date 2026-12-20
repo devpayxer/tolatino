@@ -35,6 +35,7 @@
    "purga-hijas",
    "qa3-eventos",
    "rec",
+   "tarjeta-fila",
    "vi-auto-ask"
   ],
   [
@@ -269,6 +270,7 @@
    "qa2-pedido-dia",
    "qa2-sin-red-pedido",
    "rec2",
+   "tarjeta-hoja",
    "vi-auto-pantalla"
   ],
   [
@@ -910,6 +912,8 @@
   "sqlsq2-repartidor": 4,
   "sub-formatos": 16,
   "tarAK": 63,
+  "tarjeta-fila": 60,
+  "tarjeta-hoja": 60,
   "vi-auto-ask": 60,
   "vi-auto-dom-ui": 60,
   "vi-auto-dom": 60,
