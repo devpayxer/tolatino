@@ -3,12 +3,18 @@
 _Actualizado: 13 dic 2026 (noche; ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 dic 2026. Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
-- **19 dic, noche:** servidos Seguridad · S-22 y S-23, la decisión CS (migración 0493: la otra persona de un Mandao al borrar la cuenta) y los arreglos
-  de la nocturna de anchos (WebKit sí está en la máquina de trabajo: `node pruebas/correr.mjs --dispositivo iphone-se <prueba>`, HERRAMIENTAS).
-  **C-2 aprobado por el fundador; C-2a (cotizar a hasta 3 talleres y preguntar por una pieza; 0494 y 0495; guardianes `detalleSoloDestinoVivo`,
-  `cotizaAutoSinLugar`, `piezaRespuestaForma`, `pqTopesYUnaAbierta`) construido, revisado y verificado aquí:** su subida, su cierre con el fundador y
-  lo que queda, en REVISION y LAUNCH «mandato C-2a». Sigue: C-2b (llantas por medida y cantidad, traslado, flotas), D (cuenta del usuario, con
-  «Mis cotizaciones») y E. Pendiente del fundador: confirmar el alcance de CS y las cuatro decisiones de Seguridad · S-24.
+- **20 dic (léelo primero al abrir sesión):** servido el mandato **C-2a** de Auto (cotizar a hasta 3 talleres y preguntar por una pieza; sandbox
+  02df558c, migraciones 399; OK del fundador). **Decisión CT: se hace TODO y se adelanta mejorando el procedimiento; decisión CU: nueve cambios**
+  (CLAUDE.md reglas 14-16 y `docs/VELOCIDAD.md` «Diagnóstico del 20 dic»): una sesión por mandato, pruebas nuevas en la base limpia
+  (`bash pruebas/servir/limpia.sh`), todos los guardianes al final de cada pieza, lista de comprobaciones de lo sensible y revisión de dos
+  miradas, mapas por motor en `docs/mapas/`, dos carriles, arreglos juntos, lo común una vez.
+  **En curso (sin subir):** el cierre corto de Auto (plan al final de `docs/diseno/plan/auto-por-subcategoria.md`): cantidad en servicios por
+  llanta, migración 0496 (plantillas sin dirección en texto libre), «Respondidas» de 5 en 5, y «Mis cotizaciones» en la cuenta.
+  **Sigue, en este orden** (`docs/diseno/plan/categorias-por-subcategoria.md`): (2) abrir la base del catálogo a cualquier categoría; (3) catálogo de
+  las 16 categorías (datos, tres a la vez, el fundador aprueba cada lista); (4) cuatro flujos compartidos (a domicilio, pedir a hasta 3,
+  documentos antes de la cita, despacho); (5) los flujos propios de cada categoría y lo que queda del C-2b (traslado, flotas, llantas por
+  medida: su plan y su revisión ya están hechos). **Pendiente del fundador:** confirmar el alcance de CS (solo los Mandaos) y las cuatro
+  decisiones de Seguridad · S-24.
 - **19 dic:** decisión CR, «cada categoría de negocios por subcategoría», empezando por Autos y Servicios. Plan en
   `docs/diseno/plan/auto-por-subcategoria.md` (5 mandatos: A base y catálogo · B página pública · C flujos que faltan · D cuenta del usuario ·
   E cierre de las tres puntas). Servidos y con OK del fundador: A y B. **C-1 (lo que va con la ubicación del cliente: a domicilio y auxilio en

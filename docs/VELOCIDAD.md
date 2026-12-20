@@ -97,7 +97,7 @@ Del 18 dic 23:00 al 20 dic 03:00 se hicieron los mandatos A, B, C-1 y C-2a de Au
    perdido fuerza, una migración que apagaba un disparador, un check de más); y el catálogo de una categoría (40 subcategorías, 428 servicios)
    sale en hora y media.
 
-**Cambios propuestos al fundador (20 dic; ninguno construye una herramienta nueva salvo el 2, de unas 10 líneas):**
+**Cambios aprobados por el fundador el 20 dic (decisión CU: «Si, aplica los cambios»); rigen desde el mandato siguiente al cierre corto de Auto:**
 1. **Sesión nueva por mandato.** Al cerrar cada mandato se reescribe «Ahora» de PROGRESS y el fundador abre sesión nueva.
 2. **Las pruebas nuevas de un mandato corren sobre una base recién sembrada antes de subir** (`pruebas/servir/base.sh` con sus variables;
    un guion corto lo deja en una orden). Los encargos dicen ya que la semilla no trae servicios con subcategoría.
@@ -250,6 +250,7 @@ Fable revisó el documento de los 25 pasos, sin leer el repositorio; lo comprob�
 | CF | 14 dic | Juntas sin choques: piezas que tocan lo mismo van en serie; antes de subir una junta, sus al revés y punta a punta juntos aquí. Línea base del 14 dic: 26 corridas, 12 rojas o canceladas (280 de 628 min de CI, 45 %); de las rojas de la tarde, 4 de 4 fueron choques de la junta. Se mide el 15 dic con `proceso.py --desde 2026-12-15` y las corridas del día | CLAUDE.md «Flujo de cada cambio» |
 | CG | 14 dic | Una sola subida con verificación completa por mandato (no por pieza ni por arreglo). Línea base: el 14 dic, 26 corridas completas (~10,5 h de CI) para ~10 piezas; con CG serían 3–4. Se mide por mandato: corridas, minutos de CI y rojas | CLAUDE.md «En el sandbox» |
 | CG (medida) | 15 dic | Primer mandato con la regla 16 («seguridad, lo que queda»: 3 piezas + decisión CH): 3 corridas del CI (1 cancelada por la base local sin la llave de S-03, 1 dirigida completa en verde a la primera, 1 de `main` en verde) contra 26 corridas y 12 rojas el 14 dic; una sola revisión de otro modelo. Falta: la herramienta de subida ponga al día los secretos de la base local (mandato siguiente) | CLAUDE.md regla 16 |
+| CU | 20 dic | Nueve cambios tras medir los dos días de Auto (línea base: 6 de 13 dirigidas rojas, 28 compactaciones y 538k de contexto de quien orquesta, 40 % del tiempo de los ayudantes en leer y buscar, C-2a en 5 h 20): sesión por mandato, pruebas nuevas en base limpia, todos los guardianes al final de cada pieza, lista de comprobaciones de lo sensible y revisión de dos miradas, nada después de la revisión sin las pruebas de su tabla, mapas por motor, dos carriles, arreglos juntos, lo común una vez | CLAUDE.md reglas 14-16, `pruebas/servir/limpia.sh`, `docs/mapas/` |
 
 ## Descartado o aparcado (no volver a proponer sin dato nuevo)
 
