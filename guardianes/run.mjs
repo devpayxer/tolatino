@@ -10953,6 +10953,10 @@ const guardianes = {
       const s = readFileSync(`pruebas/e2e/${f}`, "utf8");
       const m = /documentElement\.scrollWidth\);[^\n]{0,80}?(?:<=|>)\s*(?:\d{3,4}|w \+ 1)\b/.exec(s) ?? /\b\w+ (?:<=|>) (?:\d{3,4}|w \+ 1)\)[^\n]{0,60}scroll de lado/.exec(s);
       if (m) falla(G, `pruebas/e2e/${f}`, s.slice(0, m.index).split("\n").length, "«sin scroll de lado» contra un número fijo: mide scrollWidth - window.innerWidth (el dispositivo cambia el ancho)");
+      // 20 dic (nocturna de anchos: c2a-panel y mis-cotizaciones rojas en el iPad) · Tampoco contra un ancho que la prueba pasa por parámetro («scrollWidth <= w», con
+      // w = el viewport que pidió): scrollWidth se compara con innerWidth o con un clientWidth, que son los de la ventana real.
+      const m2 = /scrollWidth\s*(?:<=|>=|<|>)\s*(?!window\.innerWidth\b|innerWidth\b|[\w.]*clientWidth\b)[\w.$]+/.exec(s);
+      if (m2) falla(G, `pruebas/e2e/${f}`, s.slice(0, m2.index).split("\n").length, `«${m2[0]}»: el desborde se mide contra la ventana real (window.innerWidth o un clientWidth), no contra un ancho que trae la prueba`);
     }
   },
   /* Anchos · Una ruta que lleva a otra página no arma la dirección con req.url ni req.nextUrl.origin: en el servidor independiente de Next dicen el
