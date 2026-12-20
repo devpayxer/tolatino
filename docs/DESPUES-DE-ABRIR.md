@@ -57,6 +57,12 @@ Lo menor que una revisión caza y no bloquea la apertura (decisión BG): sin lí
 - **Cobrar ahora (revisión final, 9 dic) · menores:** no hay prueba de punta a punta con dos conexiones a la vez (la concurrencia se probó a mano con psql, sin bloqueos mutuos); el mensaje de Configuración usa el mínimo mayor de cada ciudad; si el rechazo viene de otra tarifa el mensaje es genérico; la llave del candado usa `hashtext` de 32 bits (choque posible, solo serializa de más).
 - **Modo por cuenta (revisión final, 9 dic) · notas del sandbox:** un repartidor con saldo mezclado queda frenado hasta que se arregle a mano; los asientos negativos del libro no se restan (falsos positivos del freno); un cobro devuelto entero se excluye pero su crédito queda; el barrido deja una fila de auditoría por pasada y con tope de 500 puede dejar atrás a los últimos; el aviso no dice que el pago pudo haber salido; din9mc secciones 6 y 7 dejan 2 negocios y 1 evento por corrida; Mandao, panel y patrocinio no muestran las tarjetas simuladas cuando hay llave puesta.
 
+## Auto por subcategoría, lo recortado del C-2b (decisión CT, 20 dic)
+
+- **DA-29** · Traslado de vehículos (NEG-AUTO-39) con dos lugares (recoger y entregar por la puerta del lugar, fecha, si enciende y rueda) y lo que ve cada transportista antes de ser elegido. Hoy va como cotización a hasta 3 «al taller», sin direcciones. _Origen: plan `auto-por-subcategoria.md` §C-2b y su revisión (14 hallazgos, 4 altos, en el plan)._
+- **DA-30** · Mantenimiento de flotas (NEG-AUTO-30) con formulario propio (cuántos vehículos, de qué tipo, cada cuánto) y candidatos por las clases que atienden. Hoy va como cotización a hasta 3 con la nota libre. _Origen: plan §C-2b._
+- **DA-31** · Llantas nuevas o usadas con precio según la medida: «Preguntar precio» (la solicitud de pieza con medida y cantidad) y apartar con el precio por llanta × cantidad; medidas LT y de flotación. Hoy esos servicios se reservan al precio «por llanta» que puso el negocio, con la cantidad. _Origen: plan §C-2b._
+
 ## Fuera de la apertura por decisión (plan de la Fase 9, §3.9)
 
 El Patio (decisión G) · Apple Pay / Google Pay nativos · grabación de sesiones con rrweb (fase8 §6 #16) · lotes del repartidor (la oferta sí
