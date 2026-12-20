@@ -106,6 +106,9 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const listo = ok0 && hSel != null && (!inq || landlord) && (!necesitaTarjeta || !!tarjeta);
   const falta = !okVeh ? (!dato ? (auto ? E2("Agrega tu vehículo", "Add your vehicle") : E2("Agrega tu casa", "Add your home")) : cp?.t ?? "") : !okTam ? E2("Elige el tamaño de tu vehículo", "Choose your vehicle size") : !okLugar ? E2("Dinos dónde está tu carro", "Tell us where your car is") : !okFoto ? E2("Agrega al menos una foto", "Add at least one photo") : hSel == null ? (hora ? E2("Elige día y hora", "Choose day and time") : E2("Elige la franja", "Choose the window"))
     : inq && !landlord ? E2("Confirma el permiso de tu landlord", "Confirm your landlord’s permission") : necesitaTarjeta && !tarjeta ? E2("Elige la tarjeta para el depósito", "Choose the card for the deposit") : "";
+  // Solo falta la tarjeta (con sesión): el botón no se apaga, abre la hoja para agregarla o elegirla.
+  const soloTarjeta = !!yo && !!pago && necesitaTarjeta && !tarjeta && ok0 && hSel != null && (!inq || landlord);
+  const sinGuardadas = tarjetas.length === 0;
   const okPaso = paso === 0 ? ok0 : paso === 1 ? hSel != null : listo;
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   const volver = () => router.push(`/n/${op.negocio.id}?tab=svc`);
@@ -238,9 +241,9 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
     totalLabel: desdeK ? E2("Desde", "From") : E2("Total del servicio", "Service total"), total: s.k === "cotiza" ? E2("Se cotiza", "Quoted") : dinero(total), howLabel: E2("CÓMO SE COBRA", "HOW YOU PAY"),
     bar: dep > 0 && rest > 0 ? { a: dep, b: rest } : null,
     rows: como.map(([label, sub], k) => ({ label, sub, value: k === 0 ? dinero(dep) : k === 2 && !desdeK ? dinero(rest) : "—", dot: k === 0 && dep ? "var(--tl-ink)" : "rgba(11,14,18,.18)", color: "var(--tl-ink)" })),
-    card: necesitaTarjeta ? { screenLabel: "Booking · método de pago", kind: yo && tarjeta ? "brand" : "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: yo && tarjeta ? tarjetaL(tarjeta) : E2("Tu tarjeta", "Your card"),
+    card: necesitaTarjeta ? { screenLabel: "Booking · método de pago", kind: yo && tarjeta ? "brand" : "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: yo && tarjeta ? tarjetaL(tarjeta) : yo && sinGuardadas ? E2("Agrega tu tarjeta", "Add your card") : E2("Tu tarjeta", "Your card"),
       sub: !yo ? E2("ENTRA PARA ELEGIRLA", "SIGN IN TO CHOOSE IT") : declinada && tarjeta?.pm === declinada ? E2("TU BANCO LA RECHAZÓ · CAMBIA DE TARJETA", "YOUR BANK DECLINED IT · CHANGE CARD") : op.pol.auto ? E2("EL DEPÓSITO SE COBRA AL CONFIRMAR", "DEPOSIT CHARGED ON CONFIRMATION") : E2("EL DEPÓSITO SE RETIENE AL ENVIAR", "DEPOSIT HELD WHEN YOU SEND"),
-      change: yo && tarjeta ? E2("Cambiar", "Change") : E2("Elegir", "Choose"), onClick: () => (yo ? setHoja(true) : entrar()) } : null,
+      change: yo && tarjeta ? E2("Cambiar", "Change") : yo && sinGuardadas ? E2("Agregar", "Add") : E2("Elegir", "Choose"), onClick: () => (yo ? setHoja(true) : entrar()) } : null,
   };
   const dev = `${E2("Te devolvemos ", "We refund ")}${dinero(dep)}`, GR = "var(--tl-open-text)";
   const salidas = dep > 0 ? { screenLabel: "Booking · tu depósito", title: `${E2("Tu depósito de ", "Your deposit of ")}${dinero(dep)}`.toUpperCase(),
@@ -264,6 +267,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   // Auto C1 · A domicilio: un mensaje del servidor (fuera de la zona, etc.) llega a la vista aunque la barra fija lo tape.
   useEffect(() => { if (error && dom) requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>('[data-pieza="error-envio"]')].find((e) => e.offsetParent)?.scrollIntoView({ block: "center" })); }, [error, dom]);
   const errorBox = error ? <div role="alert" data-pieza="error-envio" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const tarjetaL2 = sinGuardadas ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
   const enviarL = op.pol.auto ? E2("Confirmar cita", "Confirm booking") : E2("Enviar solicitud", "Send request");
   const payK = dep ? E2("HOY PAGAS", "TODAY YOU PAY") : E2("HOY", "TODAY"), payV = dinero(dep);
   const label = auto ? "APP-NEG-AUTO-BOOKING" : "APP-NEG-HOGAR-BOOKING";
@@ -281,9 +285,9 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
         <div data-screen-label="Booking · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px]">
           <div className="flex items-center gap-3.5">
             <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{paso === 2 ? payK : desdeK ? E2("DESDE", "FROM") : "TOTAL"}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{paso === 2 ? payV : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : dinero(total)}</div></div>
-            <div className="flex min-w-0 flex-1"><Button block disabled={!okPaso || ocupado} onClick={sigue}>{paso === 2 ? (ocupado ? E2("Enviando…", "Sending…") : enviarL) : E2("Continuar", "Continue")}</Button></div>
+            <div className="flex min-w-0 flex-1"><Button block disabled={(!okPaso && !(paso === 2 && soloTarjeta)) || ocupado} onClick={paso === 2 && soloTarjeta ? () => setHoja(true) : sigue}>{paso === 2 ? (ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : enviarL) : E2("Continuar", "Continue")}</Button></div>
           </div>
-          {!okPaso && falta && <div className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-pro-ink">{falta.toUpperCase()}</div>}
+          {!okPaso && falta && !(paso === 2 && soloTarjeta) && <div className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-pro-ink">{falta.toUpperCase()}</div>}
         </div>
       </div>
       <div data-screen-label={`${label} · desktop`} className="mx-auto hidden max-w-[1180px] px-[30px] pb-[60px] pt-[22px] lg:block">
@@ -298,10 +302,10 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
           <aside className="sticky top-[96px] flex flex-col gap-3">
             {resumen}<PaymentSummary {...pay} />
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
-              {!listo && <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div>}
+              {!listo && !soloTarjeta && <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div>}
               <div className="flex items-center gap-3.5">
                 <div className="flex-none pl-0.5"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{payK}</div><div className="mt-1 font-display text-[21px] font-extrabold leading-none tracking-[-0.02em]">{payV}</div></div>
-                <div className="flex min-w-0 flex-1"><Button variant="primary" block disabled={!listo || ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : enviarL}</Button></div>
+                <div className="flex min-w-0 flex-1"><Button variant="primary" block disabled={(!listo && !soloTarjeta) || ocupado} onClick={() => (soloTarjeta ? setHoja(true) : void enviar())}>{ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : enviarL}</Button></div>
               </div>
               {errorBox}
             </div>

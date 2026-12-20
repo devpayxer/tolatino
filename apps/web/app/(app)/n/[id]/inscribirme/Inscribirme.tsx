@@ -58,6 +58,9 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
     : s.lvl && !nivel ? E2("Elige el nivel", "Pick the level") : s.team && equipo.trim().length < 2 ? E2("Escribe el nombre del equipo", "Write the team name")
     : !ok1 && b.fecha ? (!fecha ? E2("Elige la fecha", "Pick the date") : E2("Elige la franja", "Pick the time of day")) : !ok1 ? (sinCupo ? E2("No hay cupo: anótate en la lista de espera", "No openings: join the waitlist") : usaBanda ? E2("Elige la edad", "Pick the age") : E2(`Elige el ${V.grupo.es}`, `Pick the ${V.grupo.en}`))
     : mat && !tarjeta ? E2("Elige la tarjeta de la matrícula", "Choose the card for the fee") : plan && !acepto ? E2("Acepta el plan por escrito", "Accept the written plan") : "";
+  // Solo falta la tarjeta (con sesión): el botón no se apaga, abre la hoja para agregarla o elegirla.
+  const soloTarjeta = !!yo && !!pago && !!(mat > 0) && !tarjeta && ok0 && ok1 && (!plan || acepto) && !b.tope;
+  const sinGuardadas = tarjetas.length === 0, tarjetaL2 = sinGuardadas ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
   const okPaso = paso === 0 ? ok0 : paso === 1 ? ok1 : listo;
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   const volver = () => router.push(`/n/${b.negocio.id}?tab=svc`);
@@ -197,9 +200,9 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
     rows: [[E2("Hoy, al enviar", "Today, on sending"), mat ? E2(`Se retienen ${usdI(mat)} de ${nm(V.mat).toLowerCase()} en tu tarjeta; se cobran cuando confirman y se descuentan del total. Si no confirman, se liberan completos.`, `${usdI(mat)} ${nm(V.mat).toLowerCase()} is held on your card; charged when they confirm and taken off the total. If they do not confirm, it is fully released.`) : E2("No se cobra nada ni se pide tarjeta.", "Nothing is charged and no card is needed."), mat],
       [E2("En el lugar", "At the place"), enLugar, null]]
       .map(([label, sub, v], k) => ({ label, sub, value: v == null ? E2("En el lugar", "At the place") : usdI(Number(v)), dot: k === 0 && mat ? "var(--tl-ink)" : "rgba(11,14,18,.18)", color: "var(--tl-ink)" })),
-    card: mat > 0 ? { screenLabel: "Inscripción · método de pago", kind: yo && tarjeta ? "brand" : "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: yo && tarjeta ? tarjetaL(tarjeta) : E2("Tu tarjeta", "Your card"),
+    card: mat > 0 ? { screenLabel: "Inscripción · método de pago", kind: yo && tarjeta ? "brand" : "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: yo && tarjeta ? tarjetaL(tarjeta) : yo && tarjetas.length === 0 ? E2("Agrega tu tarjeta", "Add your card") : E2("Tu tarjeta", "Your card"),
       sub: !yo ? E2("ENTRA PARA ELEGIRLA", "SIGN IN TO CHOOSE IT") : declinada && tarjeta?.pm === declinada ? E2("TU BANCO LA RECHAZÓ · CAMBIA DE TARJETA", "YOUR BANK DECLINED IT · CHANGE CARD") : E2("SE RETIENE AL ENVIAR", "HELD WHEN YOU SEND"),
-      change: yo && tarjeta ? E2("Cambiar", "Change") : E2("Elegir", "Choose"), onClick: () => (yo ? setHoja(true) : entrar()) } : null,
+      change: yo && tarjeta ? E2("Cambiar", "Change") : yo && tarjetas.length === 0 ? E2("Agregar", "Add") : E2("Elegir", "Choose"), onClick: () => (yo ? setHoja(true) : entrar()) } : null,
   };
   const ini = G && !G.empezo ? fechaCorta(G.inicio, es) : null, GR = "var(--tl-open-text)", RD = "var(--tl-danger)";
   const salidas = mat > 0 ? { screenLabel: "Inscripción · tu matrícula", title: `${E2("Tu ", "Your ")}${nm(V.mat).toLowerCase()}${E2(" de ", " of ")}${usdI(mat)}`.toUpperCase(),
@@ -261,9 +264,9 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
         <div data-screen-label="Inscripción · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px]">
           <div className="flex items-center gap-3.5">
             <div className="min-w-0 flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{payK}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{usdI(mat)}</div><div className="mt-1 max-w-[140px] truncate font-mono text-[8.5px] font-semibold tracking-[0.06em] text-ink/60">{barSub}</div></div>
-            <div className="flex min-w-0 flex-1"><Button block disabled={!okPaso || ocupado} onClick={sigue}>{paso === 2 ? (ocupado ? E2("Enviando…", "Sending…") : enviarL) : E2("Continuar", "Continue")}</Button></div>
+            <div className="flex min-w-0 flex-1"><Button block disabled={(!okPaso && !(paso === 2 && soloTarjeta)) || ocupado} onClick={paso === 2 && soloTarjeta ? () => setHoja(true) : sigue}>{paso === 2 ? (ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : enviarL) : E2("Continuar", "Continue")}</Button></div>
           </div>
-          {!okPaso && falta && <div className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-pro-ink">{falta.toUpperCase()}</div>}
+          {!okPaso && falta && !(paso === 2 && soloTarjeta) && <div className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-pro-ink">{falta.toUpperCase()}</div>}
         </div>
       </div>
       <div data-screen-label="APP-NEG-EDU-INSCRIPCION · desktop" className="mx-auto hidden max-w-[1180px] px-[30px] pb-[60px] pt-[22px] lg:block">
@@ -278,10 +281,10 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
           <aside className="sticky top-[96px] flex flex-col gap-3">
             {resumen}<PaymentSummary {...pay} />
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
-              {!listo && <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div>}
+              {!listo && !soloTarjeta && <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div>}
               <div className="flex items-center gap-3.5">
                 <div className="flex-none pl-0.5"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{payK}</div><div className="mt-1 font-display text-[21px] font-extrabold leading-none tracking-[-0.02em]">{usdI(mat)}</div></div>
-                <div className="flex min-w-0 flex-1"><Button variant="primary" block disabled={!listo || ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : enviarL}</Button></div>
+                <div className="flex min-w-0 flex-1"><Button variant="primary" block disabled={(!listo && !soloTarjeta) || ocupado} onClick={() => (soloTarjeta ? setHoja(true) : void enviar())}>{ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : enviarL}</Button></div>
               </div>
               <div className="text-center font-mono text-[9.5px] font-semibold tracking-[0.08em] text-ink/60">{barSub}</div>
               {errorBox}

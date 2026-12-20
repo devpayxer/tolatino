@@ -49,6 +49,9 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
   const listo = ok0 && ok1 && (!dep || !!tarjeta);
   const falta = !ok0 ? E2("¿Cuántos van?", "How many are going?") : ya ? E2("Ya estás en la lista de esa noche", "You are already on that night's list") : !N || !elegible(N) ? E2("Esa noche no se puede. Elige otra.", "That night is not available. Pick another.")
     : llega == null ? E2("Elige a qué hora llegan", "Pick when you arrive") : dep && !tarjeta ? E2("Elige la tarjeta del depósito", "Choose the deposit card") : "";
+  // Solo falta la tarjeta (con sesión): el botón no se apaga, abre la hoja para agregarla o elegirla.
+  const soloTarjeta = !!yo && !!pago && !!(dep > 0) && !tarjeta && ok0 && ok1;
+  const sinGuardadas = tarjetas.length === 0, tarjetaL2 = sinGuardadas ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
   const okPaso = paso === 0 ? ok0 : paso === 1 ? ok1 : listo;
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   const volver = () => router.push(`/n/${b.negocio.id}?tab=svc`);
@@ -139,9 +142,9 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
     rows: [[lista ? E2("Anotarte", "Joining") : E2("Hoy, al enviar · depósito", "Today, on sending · deposit"), lista ? E2("Anotarte no cobra nada.", "Joining costs nothing.") : dep ? E2("Se retiene en tu tarjeta y se cobra cuando confirmen; se descuenta de tu cuenta. Si no confirman, se libera completo.", "Held on your card and charged when they confirm; it comes off your bill. If they do not confirm, it is fully released.") : E2("No pide depósito ni tarjeta.", "No deposit or card needed."), dep],
       [E2("En el local", "At the venue"), lista ? puerta : E2(`${puerta}. El mínimo es consumo, no un cargo aparte.`, `${puerta}. The minimum is spend, not an extra fee.`), null]]
       .map(([label, sub, v], k) => ({ label, sub, value: v == null ? E2("En el local", "At the venue") : usdN(Number(v)), dot: k === 0 && dep ? "var(--tl-ink)" : "rgba(11,14,18,.18)", color: "var(--tl-ink)" })),
-    card: dep > 0 ? { screenLabel: "Reserva · método de pago", kind: yo && tarjeta ? "brand" : "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: yo && tarjeta ? tarjetaL(tarjeta) : E2("Tu tarjeta", "Your card"),
+    card: dep > 0 ? { screenLabel: "Reserva · método de pago", kind: yo && tarjeta ? "brand" : "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: yo && tarjeta ? tarjetaL(tarjeta) : yo && tarjetas.length === 0 ? E2("Agrega tu tarjeta", "Add your card") : E2("Tu tarjeta", "Your card"),
       sub: !yo ? E2("ENTRA PARA ELEGIRLA", "SIGN IN TO CHOOSE IT") : declinada && tarjeta?.pm === declinada ? E2("TU BANCO LA RECHAZÓ · CAMBIA DE TARJETA", "YOUR BANK DECLINED IT · CHANGE CARD") : E2("TARJETA DEL DEPÓSITO · SE RETIENE AL ENVIAR", "DEPOSIT CARD · HELD WHEN YOU SEND"),
-      change: yo && tarjeta ? E2("Cambiar", "Change") : E2("Elegir", "Choose"), onClick: () => (yo ? setHoja(true) : entrar()) } : null,
+      change: yo && tarjeta ? E2("Cambiar", "Change") : yo && tarjetas.length === 0 ? E2("Agregar", "Add") : E2("Elegir", "Choose"), onClick: () => (yo ? setHoja(true) : entrar()) } : null,
   };
   const corte = hNoche(llega != null ? Math.max(0, Math.min(b.corte, llega - 120)) : b.corte), GR = "var(--tl-open-text)", RD = "var(--tl-danger)", dev = `${E2("Se libera ", "Released ")}${usdN(dep)}`;
   const salidas = dep > 0 ? { screenLabel: "Reserva · tu depósito", title: `${E2("Tu depósito de ", "Your deposit of ")}${usdN(dep)}`.toUpperCase(),
@@ -184,9 +187,9 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
         <div data-screen-label="Reserva · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px]">
           <div className="flex items-center gap-3.5">
             <div className="min-w-0 flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{payK}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{usdN(dep)}</div><div className="mt-1 max-w-[140px] truncate font-mono text-[8.5px] font-semibold tracking-[0.06em] text-ink/60">{barSub}</div></div>
-            <div className="flex min-w-0 flex-1"><Button block disabled={!okPaso || ocupado} onClick={sigue}>{paso === 2 ? (ocupado ? E2("Enviando…", "Sending…") : enviarL) : E2("Continuar", "Continue")}</Button></div>
+            <div className="flex min-w-0 flex-1"><Button block disabled={(!okPaso && !(paso === 2 && soloTarjeta)) || ocupado} onClick={paso === 2 && soloTarjeta ? () => setHoja(true) : sigue}>{paso === 2 ? (ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : enviarL) : E2("Continuar", "Continue")}</Button></div>
           </div>
-          {!okPaso && falta && <div className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-pro-ink">{falta.toUpperCase()}</div>}
+          {!okPaso && falta && !(paso === 2 && soloTarjeta) && <div className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-pro-ink">{falta.toUpperCase()}</div>}
         </div>
       </div>
       <div data-screen-label="APP-NEG-NOCHE-RESERVA · desktop" className="mx-auto hidden max-w-[1180px] px-[30px] pb-[60px] pt-[22px] lg:block">
@@ -201,10 +204,10 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
           <aside className="sticky top-[96px] flex flex-col gap-3">
             {resumen}<PaymentSummary {...pay} />
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
-              {!listo && <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div>}
+              {!listo && !soloTarjeta && <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div>}
               <div className="flex items-center gap-3.5">
                 <div className="flex-none pl-0.5"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{payK}</div><div className="mt-1 font-display text-[21px] font-extrabold leading-none tracking-[-0.02em]">{usdN(dep)}</div></div>
-                <div className="flex min-w-0 flex-1"><Button variant="primary" block disabled={!listo || ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : enviarL}</Button></div>
+                <div className="flex min-w-0 flex-1"><Button variant="primary" block disabled={(!listo && !soloTarjeta) || ocupado} onClick={() => (soloTarjeta ? setHoja(true) : void enviar())}>{ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : enviarL}</Button></div>
               </div>
               <div className="text-center font-mono text-[9.5px] font-semibold tracking-[0.08em] text-ink/60">{barSub}</div>
               {errorBox}

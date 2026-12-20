@@ -86,9 +86,9 @@ export function Pagar({ p, es, pago }: { p: PantallaPago; es: boolean; pago: { m
     totalLabel: E2("TOTAL", "TOTAL"), total: dinero(p.total), notes: [{ text: E2("CARGOS INCLUIDOS · NADA MÁS EN LA PUERTA", "FEES INCLUDED · NOTHING EXTRA AT THE DOOR") }],
     howLabel: E2("CÓMO SE PAGA", "HOW YOU PAY"), bar: null,
     rows: [{ label: E2("Hoy, al pagar", "Today, when you pay"), sub: E2("Se cobra ahora en tu tarjeta.", "Charged now to your card."), value: dinero(p.total), dot: "var(--tl-ink)", color: "var(--tl-ink)" }],
-    card: { screenLabel: "Pago · método de pago", kind: tarjeta ? "brand" : "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: tarjeta ? tarjetaL(tarjeta) : E2("Tu tarjeta", "Your card"),
+    card: { screenLabel: "Pago · método de pago", kind: tarjeta ? "brand" : "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: tarjeta ? tarjetaL(tarjeta) : tarjetas.length === 0 ? E2("Agrega tu tarjeta", "Add your card") : E2("Tu tarjeta", "Your card"),
       sub: declinada && tarjeta?.pm === declinada ? E2("TU BANCO LA RECHAZÓ · CAMBIA DE TARJETA", "YOUR BANK DECLINED IT · CHANGE CARD") : E2("SE COBRA AHORA", "CHARGED NOW"),
-      change: tarjeta ? E2("Cambiar", "Change") : E2("Elegir", "Choose"), onClick: () => setHoja(true) },
+      change: tarjeta ? E2("Cambiar", "Change") : tarjetas.length === 0 ? E2("Agregar", "Add") : E2("Elegir", "Choose"), onClick: () => setHoja(true) },
   };
   const antes = (
     <div data-screen-label="Pago · antes de pagar" className={`flex flex-col gap-2.5 p-4 ${caja}`}>
@@ -110,6 +110,8 @@ export function Pagar({ p, es, pago }: { p: PantallaPago; es: boolean; pago: { m
   const errorBox = error && !fin ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const cta = ocupado ? E2("Pagando…", "Paying…") : `${E2("Pagar", "Pay")} ${dinero(p.total)}`;
   const listo = !!tarjeta && !fin;
+  // Solo falta la tarjeta: el botón no se apaga, abre la hoja para agregarla o elegirla.
+  const soloTarjeta = !tarjeta && !fin, tarjetaL2 = tarjetas.length === 0 ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
 
   return (
     <div data-pantalla="APP-EVT-PAGO" className="min-h-[100dvh] bg-paper">
@@ -117,8 +119,7 @@ export function Pagar({ p, es, pago }: { p: PantallaPago; es: boolean; pago: { m
         <div className="sticky top-[57px] z-20 grid"><StepHeader title={E2("Pago", "Payment")} step={2} total={2} backLabel={E2("Volver", "Back")} onBack={() => void cambiar()} /></div>
         <div className="flex flex-col gap-3 px-4 pt-4">{guardado}{evento}{nombresB}<PaymentSummary {...pay} />{antes}{errorBox}</div>
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px]">
-          <Button block disabled={!listo || ocupado} onClick={() => void pagar()}>{cta}</Button>
-          {!tarjeta && !fin && <div className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-pro-ink">{E2("ELIGE LA TARJETA", "CHOOSE THE CARD")}</div>}
+          <Button block disabled={(!listo && !soloTarjeta) || ocupado} onClick={() => (soloTarjeta ? setHoja(true) : void pagar())}>{soloTarjeta ? tarjetaL2 : cta}</Button>
         </div>
       </div>
       <div data-screen-label="APP-EVT-PAGO · desktop" className="mx-auto hidden max-w-[1180px] px-[30px] pb-[60px] pt-[22px] lg:block">
@@ -129,7 +130,7 @@ export function Pagar({ p, es, pago }: { p: PantallaPago; es: boolean; pago: { m
           <aside className="sticky top-[96px] flex flex-col gap-3">
             <PaymentSummary {...pay} />
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
-              <Button variant="primary" block disabled={!listo || ocupado} onClick={() => void pagar()}>{cta}</Button>
+              <Button variant="primary" block disabled={(!listo && !soloTarjeta) || ocupado} onClick={() => (soloTarjeta ? setHoja(true) : void pagar())}>{soloTarjeta ? tarjetaL2 : cta}</Button>
               {errorBox}
             </div>
           </aside>

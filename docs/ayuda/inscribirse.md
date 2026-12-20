@@ -1,7 +1,7 @@
 # Inscribirte en un curso, programa o membresía · Enrolling in a course, program or membership
 
 _Pantallas: la página del lugar › hoja del curso › «Inscribirme» / «Pedir cupo» (3 pasos); Tu inscripción (`/insc/I-…`); Mi cuenta › Citas y reservas.
-Versión: 25 nov 2026. Audiencia: vecino. Tema: citas._
+Versión: 20 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 Te inscribes desde el teléfono en un curso (inglés, CDL, barbería…), un programa de niños (guardería, after school, campamento) o
@@ -17,6 +17,7 @@ en el lugar** antes de enviar. El lugar confirma tu inscripción.
 
 ## Qué pasa en cada caso
 - **Matrícula de un curso:** hoy se **retiene** en tu tarjeta; se **cobra cuando el lugar confirma** y se descuenta del total.
+- **Sin tarjeta guardada:** la fila de la tarjeta dice «Agrega tu tarjeta · Agregar» y el botón principal dice **Agregar tarjeta** (abre la hoja; no queda apagado). Con tarjetas guardadas dice **Elegir tarjeta**. Al elegirla vuelve a su rótulo de siempre.
 - **No hay cupo, no contestan a tiempo o te proponen otro grupo que no te sirve:** no se cobra nada; pedimos que se suelte la retención de la matrícula. Si te proponen otro grupo y no contestas a tiempo, la inscripción se cancela sola y te avisamos («Venció el otro grupo»), igual que al lugar.
 - **Cancelas antes de empezar:** es gratis; pedimos la devolución de la matrícula (o que se suelte la retención, si no se había cobrado). **Después de empezar:** la matrícula se queda con la escuela. Antes de confirmar, la hoja te dice qué vamos a pedir con tu tarjeta; lo que pasó lo ves después en la pantalla y en Avisos.
 - **El grupo no abre o el lugar cancela:** pedimos la devolución de todo lo cobrado (o que se suelte la retención, si no se había cobrado), siempre, con el motivo. Lo que pasó lo ves en la pantalla y en Avisos.
@@ -56,6 +57,7 @@ sending. The place confirms your enrollment.
 
 ### What happens in each case
 - **A course's enrollment fee:** today it is **held** on your card; it is **charged when the place confirms** and deducted from the total.
+- **No saved card:** the card row says «Add your card · Add» and the main button says **Add card** (it opens the sheet; it is not greyed out). With saved cards it says **Choose card**. Once chosen it goes back to its usual label.
 - **There is no spot, they don't reply in time or they offer you another group that doesn't work for you:** nothing is charged; if they offer another group and you do not answer in time, the enrollment is cancelled on its own and we tell you («The other group expired»), and we tell the place too; we ask for the hold on the enrollment fee
   to come off.
 - **You cancel before it starts:** it is free; we request a refund of the enrollment fee (or that the hold comes off, if it was not charged). **After it starts:** the school keeps the enrollment fee. Before you confirm, the sheet tells you what we will request with your card; what happened shows afterwards on the screen and in Notifications.

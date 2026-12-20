@@ -1,7 +1,7 @@
 # Pedir una cita · Booking an appointment
 
 _Pantallas: página del negocio › **Servicios** (por servicio / por barbero), la hoja del servicio, **Booking** (`/n/{negocio}/cita`: Día y hora →
-Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 6 nov 2026. Audiencia: vecino. Tema: citas._
+Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 20 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 - **Servicios:** cada servicio con su tiempo y su precio. Si el local renta sillas, ves el rango («$22–$28») y cuántos
@@ -23,6 +23,7 @@ Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 6 nov 20
 | Pide depósito | Se retiene en tu tarjeta al enviar, se cobra cuando confirman y se descuenta del total. Si no confirman o no contestan en 2 h, se libera. |
 | Confirma al instante | La cita queda confirmada y el depósito se cobra en ese momento. |
 | Tu banco rechaza la tarjeta | No hay cita ni cobro: «Tu tarjeta fue rechazada». Usa otra. |
+| Aún no tienes tarjeta y piden depósito | La fila dice «Agrega tu tarjeta · Agregar» y el botón de abajo dice **Agregar tarjeta** (no queda apagado): te abre la hoja para agregarla. Con tarjetas guardadas dice **Elegir tarjeta**. Al elegirla vuelve a su rótulo de siempre. |
 | Otra persona tomó esa hora mientras elegías | «Esa hora ya no está libre. Elige otra.» y vuelves a Día y hora. |
 | No quedan horas en 14 días | «Avísame si se libera una hora»: te avisamos en Avisos y por SMS si lo tienes encendido. |
 | Tienes 3 solicitudes sin respuesta | No se puede pedir otra hasta que te contesten. |
@@ -55,6 +56,7 @@ Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 6 nov 20
 | It asks for a deposit | It is held on your card when you send, charged when they confirm and deducted from the total. If they don't confirm or don't reply within 2 h, it is released. |
 | It confirms instantly | The appointment is confirmed and the deposit is charged at that moment. |
 | Your bank declines the card | There is no appointment or charge: «Your card was declined». Use another one. |
+| You have no card yet and a deposit is asked | The row says «Add your card · Add» and the button below says **Add card** (it is not greyed out): it opens the sheet to add one. With saved cards it says **Choose card**. Once chosen it goes back to its usual label. |
 | Someone else took that time while you were choosing | «That time is no longer free. Choose another.» and you go back to Day and time. |
 | No times left in 14 days | «Tell me if a time opens up»: we notify you in Alerts and by SMS if you have it turned on. |
 | You have 3 requests without a reply | You can't request another until they reply. |

@@ -55,11 +55,13 @@ export function Rentar({ o, es, yo, pago }: { o: OpcionesRenta; es: boolean; yo:
     how.push(E2("Lleva tu licencia vigente: tienes que tener 21 años o más. Te la revisan al entregarla.", "Bring your valid license: you must be 21 or older. They check it at pickup."));
     if (a.veh.mpd) how.push(E2(`Incluye ${a.veh.mpd} millas por día. La milla de más cuesta ${dinero(a.veh.mi ?? 0)} y se descuenta del depósito: te enseñan la foto del odómetro antes.`, `Includes ${a.veh.mpd} miles per day. Each extra mile costs ${dinero(a.veh.mi ?? 0)}, deducted from the deposit: they show you the odometer photo first.`));
   }
+  // Solo falta la tarjeta (con sesión): el botón no se apaga, abre la hoja para agregarla o elegirla.
+  const soloTarjeta = !!yo && !!pago && o.tarjeta && !tarjeta && !!pick, tarjetaL2 = tarjetas.length === 0 ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
   const barra = (
     <div className="flex flex-col gap-2">
-      {miss.length > 0 && <div className="text-[12px] font-semibold leading-[1.45] text-ink/60"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("TE FALTA · ", "STILL NEEDED · ")}</span>{miss.join(" · ")}</div>}
+      {miss.length > 0 && !soloTarjeta && <div className="text-[12px] font-semibold leading-[1.45] text-ink/60"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("TE FALTA · ", "STILL NEEDED · ")}</span>{miss.join(" · ")}</div>}
       <span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-open-text">{E2("HOY NO SE COBRA NADA", "NOTHING IS CHARGED TODAY")}</span>
-      <div className="grid"><Button block disabled={miss.length > 0 || ocupado || !o.tarjeta} onClick={enviar}>{ocupado ? E2("Apartando…", "Holding…") : `${E2("Apartar · ", "Hold · ")}${dinero(cost)}${E2(" al recoger", " at pickup")}`}</Button></div>
+      <div className="grid"><Button block icon={soloTarjeta ? "card" : undefined} disabled={(miss.length > 0 && !soloTarjeta) || ocupado || !o.tarjeta} onClick={soloTarjeta ? () => setHoja(true) : enviar}>{ocupado ? E2("Apartando…", "Holding…") : soloTarjeta ? tarjetaL2 : `${E2("Apartar · ", "Hold · ")}${dinero(cost)}${E2(" al recoger", " at pickup")}`}</Button></div>
     </div>
   );
   return (
@@ -100,9 +102,9 @@ export function Rentar({ o, es, yo, pago }: { o: OpcionesRenta; es: boolean; yo:
           <button type="button" data-screen-label="Rentar · tarjeta" onClick={() => (yo ? setHoja(true) : entrar())} className={`flex w-full items-center gap-3 p-4 text-left ${caja}`}>
             <span className="grid h-9 w-9 flex-none place-items-center rounded-[11px] bg-ink/5"><Icon name="card" size={16} /></span>
             <span className="min-w-0 flex-1"><span className="block font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{E2("SE COBRA AL RECOGER CON", "CHARGED AT PICKUP TO")}</span>
-              <span className="mt-1 block text-[14px] font-bold">{tarjeta ? tarjetaL(tarjeta) : E2("Elige tu tarjeta", "Choose your card")}</span>
+              <span className="mt-1 block text-[14px] font-bold">{tarjeta ? tarjetaL(tarjeta) : tarjetas.length === 0 ? E2("Agrega tu tarjeta", "Add your card") : E2("Elige tu tarjeta", "Choose your card")}</span>
               <span className="mt-0.5 block font-mono text-[9.5px] font-semibold text-ink/60">{declinada && tarjeta?.pm === declinada ? E2("TU BANCO LA RECHAZÓ · CAMBIA DE TARJETA", "YOUR BANK DECLINED IT · CHANGE CARD") : E2("HOY NO SE COBRA NADA", "NOTHING IS CHARGED TODAY")}</span></span>
-            <span className="text-[12px] font-bold text-action">{E2("Cambiar", "Change")}</span>
+            <span className="text-[12px] font-bold text-action">{tarjeta ? E2("Cambiar", "Change") : tarjetas.length === 0 ? E2("Agregar", "Add") : E2("Elegir", "Choose")}</span>
           </button>
         ) : <div className="rounded-[14px] bg-pro/[.14] px-3.5 py-3 text-[12.5px] font-semibold text-pro-ink">{E2("Este negocio todavía no renta en la app. Llámalo para apartarla.", "This business does not take rentals in the app yet. Call them to hold it.")}</div>}
         <div className={`p-4 ${caja}`}>

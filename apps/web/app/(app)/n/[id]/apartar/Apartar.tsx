@@ -49,6 +49,8 @@ export function Apartar({ o, es, yo, pago = null, dir = null }: { o: OpcionesApa
   const dia = o.dias[i] ?? null, dL = (k: string, f: string) => { const d = new Date(`${f}T12:00:00Z`); return k === "hoy" ? E2("Hoy", "Today") : k === "man" ? E2("Mañana", "Tomorrow") : `${DOW(es)[d.getUTCDay()]!.charAt(0)}${DOW(es)[d.getUTCDay()]!.slice(1).toLowerCase()} ${d.getUTCDate()}`; };
   const whenL = dia && h != null ? `${dL(dia.k, dia.f)} · ${hL(h)}` : "—";
   const miss = [!L.length ? E2("Tu apartado está vacío", "Your hold is empty") : null, conPlan ? (!tarjeta ? E2("Tu tarjeta", "Your card") : !acepto ? E2("Acepta el acuerdo del plan", "Accept the plan agreement") : null) : envio ? (!dir ? E2("La dirección del envío", "The shipping address") : !tarjeta ? E2("Tu tarjeta", "Your card") : null) : h == null ? E2("Elige cuándo pasas", "Pick when you come") : null].filter(Boolean) as string[];
+  // Solo falta la tarjeta (con sesión): el botón no se apaga, abre la hoja para agregarla o elegirla.
+  const soloTarjeta = !!yo && !!pago && !tarjeta && miss.length === 1 && (conPlan || (envio && !!dir)), tarjetaL2 = tarjetas.length === 0 ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
   const okPaso = paso === 0 ? L.length > 0 : miss.length === 0;
   // 9k · 3-D Secure: la hoja del banco y, al confirmar, el mismo apartado otra vez con la misma clave.
   const V = useVerificacion(es, pago?.modo, pago?.pk);
@@ -178,9 +180,9 @@ export function Apartar({ o, es, yo, pago = null, dir = null }: { o: OpcionesApa
           <div className="flex items-center gap-3.5">
             <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{hoyL}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{hoyV}</div>
               <div className="mt-1 font-mono text-[8.5px] font-semibold tracking-[0.08em] text-ink/60">{conPlan ? E2("SE COBRA AL CONFIRMAR", "CHARGED ON CONFIRMATION") : envio ? E2("SE COBRA AL ENVIARLO", "CHARGED WHEN IT SHIPS") : `${E2("EN LA CAJA ", "AT THE REGISTER ")}${dinero(tot)}`}</div></div>
-            <div className="flex min-w-0 flex-1"><Button block disabled={!okPaso || ocupado} onClick={sigue}>{paso === 2 ? (ocupado ? E2("Apartando…", "Holding…") : botonL) : E2("Continuar", "Continue")}</Button></div>
+            <div className="flex min-w-0 flex-1"><Button block disabled={(!okPaso && !(paso === 2 && soloTarjeta)) || ocupado} onClick={paso === 2 && soloTarjeta ? () => setHojaT(true) : sigue}>{paso === 2 ? (ocupado ? E2("Apartando…", "Holding…") : soloTarjeta ? tarjetaL2 : botonL) : E2("Continuar", "Continue")}</Button></div>
           </div>
-          {!okPaso && miss[0] && <div className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-pro-ink">{(paso === 0 ? miss[0] : miss[miss.length - 1]!).toUpperCase()}</div>}
+          {!okPaso && miss[0] && !(paso === 2 && soloTarjeta) && <div className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-pro-ink">{(paso === 0 ? miss[0] : miss[miss.length - 1]!).toUpperCase()}</div>}
         </div>
       </div>
       <div data-screen-label="APP-NEG-TIENDA-APARTADO · desktop" className="mx-auto hidden max-w-[1180px] px-[30px] pb-[60px] pt-[22px] lg:block">
@@ -195,10 +197,10 @@ export function Apartar({ o, es, yo, pago = null, dir = null }: { o: OpcionesApa
           <aside className="sticky top-[96px] flex flex-col gap-3">
             {resumen}<PaymentSummary {...pay} />
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
-              {miss.length > 0 && <div className="text-center text-[12px] font-bold text-pro-ink">{miss[0]}</div>}
+              {miss.length > 0 && !soloTarjeta && <div className="text-center text-[12px] font-bold text-pro-ink">{miss[0]}</div>}
               <div className="flex items-center gap-3.5">
                 <div className="flex-none pl-0.5"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{hoyL}</div><div className="mt-1 font-display text-[21px] font-extrabold leading-none tracking-[-0.02em]">{hoyV}</div></div>
-                <div className="flex min-w-0 flex-1"><Button variant="primary" block disabled={miss.length > 0 || ocupado} onClick={() => void enviar()}>{ocupado ? E2("Apartando…", "Holding…") : botonL}</Button></div>
+                <div className="flex min-w-0 flex-1"><Button variant="primary" block disabled={(miss.length > 0 && !soloTarjeta) || ocupado} onClick={() => (soloTarjeta ? setHojaT(true) : void enviar())}>{ocupado ? E2("Apartando…", "Holding…") : soloTarjeta ? tarjetaL2 : botonL}</Button></div>
               </div>
               {errorBox}
             </div>

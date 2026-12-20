@@ -1,6 +1,6 @@
 # Reservar un viaje (Transporte) · Booking a trip (Transportation)
 
-_Pantallas: la página de un negocio de Transporte › Servicios › **Reservar** (`/n/{negocio}/viaje`) y tu viaje (`/viaje/{V-…}`). Versión: 25 nov 2026.
+_Pantallas: la página de un negocio de Transporte › Servicios › **Reservar** (`/n/{negocio}/viaje`) y tu viaje (`/viaje/{V-…}`). Versión: 20 dic 2026.
 Audiencia: vecino. Tema: citas._
 
 ## Qué hace
@@ -15,6 +15,7 @@ precio cerrado por fotos se piden llamando hasta que lleguen a la app.
    cobra. En vehículo completo: cuántas personas y dónde te recogen (tus direcciones dentro de su zona).
 3. **Día y hora:** hoy y los 6 días siguientes; cada salida dice cuántos asientos quedan.
 4. **Revisa y envía:** el precio cerrado, la tarjeta y lo que pasa si cancelas. **Reservar.**
+- **Sin tarjeta guardada:** la fila de la tarjeta dice «Agrega tu tarjeta · Agregar» y el botón principal dice **Agregar tarjeta** (abre la hoja; no queda apagado). Con tarjetas guardadas dice **Elegir tarjeta**. Al elegirla vuelve a su rótulo de siempre.
 
 ## Qué pasa con tu dinero
 | Momento | Tu dinero |
@@ -71,6 +72,7 @@ requested by phone until they are available in the app.
    them. For the whole vehicle: how many people and where they pick you up (your addresses within their zone).
 3. **Day and time:** today and the next 6 days; each departure says how many seats are left.
 4. **Review and send:** the fixed price, the card and what happens if you cancel. **Book.**
+- **No saved card:** the card row says «Add your card · Add» and the main button says **Add card** (it opens the sheet; it is not greyed out). With saved cards it says **Choose card**. Once chosen it goes back to its usual label.
 
 ### What happens with your money
 | Moment | Your money |
