@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Booking · To'Latino" };
 /* APP-NEG-AUTO-BOOKING y APP-NEG-HOGAR-BOOKING (diseño neg-auto-flow.js / neg-hogar-flow.js): llega desde la hoja del
    servicio con lo elegido (?s=servicio&o=opciones&a=extras&w=espera|deja&z=tamaño). Ver las horas no pide cuenta;
    enviar sí. Lo que no se reserva en línea (grúa, sin cita, emergencia, plan) vuelve a la ficha. */
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ s?: string; o?: string; a?: string; w?: string; z?: string; pre?: string; warr?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ s?: string; o?: string; a?: string; w?: string; z?: string; n?: string; pre?: string; warr?: string }> }) {
   const [{ id }, sp, lang, u] = await Promise.all([params, searchParams, idioma(), yo()]);
   const op = await oficiosPublico(id, u?.id ?? null);
   if (!op) notFound();
@@ -27,6 +27,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (s.opts.some((_, gi) => opts[String(gi)] == null)) redirect(`/n/${id}?tab=svc${sp.pre && /^[PQ]-\d{1,10}$/.test(sp.pre) ? `&of=${s.id}&pre=${sp.pre}` : ""}`);
   const adds = [...new Set(String(sp.a ?? "").split(",").filter((x) => /^[0-5]$/.test(x)).map(Number))].filter((i) => !!s.a?.x?.[i]);
   const w = sp.w === "espera" || sp.w === "deja" ? sp.w : null, z = /^[0-2]$/.test(sp.z ?? "") ? Number(sp.z) : null;
+  const nU = /^[1-6]$/.test(sp.n ?? "") ? Number(sp.n) : null; // la cantidad de una cita anterior («Reservar otra vez»); el servidor la valida al calcular
   const modo = await modoDeNegocio(id); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id, modo) : [] } : null;
   // 4e: con un pre-estimado o presupuesto vigente (P-/Q-), la cita lo lleva; la nota sale de lo que mandaste.
@@ -37,5 +38,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const pide = await askServicio(id, s.id);
   // Auto C1 · Servicio a domicilio (lo dice el servicio): la pantalla ofrece las direcciones guardadas, sin su punto (el servidor lo lee al enviar).
   const dom = op.rubro === "auto" && s.a?.w === "dom", dirs = dom && u ? (await misDirecciones(u.id)).map((d) => ({ id: d.id, label: d.label, street: d.street, apt: d.apt, zip: d.zip, conPunto: d.lat != null })) : [];
-  return <Visita op={op} svcId={s.id} inicial={{ opts, adds, w, z }} es={lang === "es"} pago={pago} yo={!!u} pre={pre} warr={warr} pide={pide} dom={dom} dirs={dirs} />;
+  return <Visita op={op} svcId={s.id} inicial={{ opts, adds, w, z, n: nU }} es={lang === "es"} pago={pago} yo={!!u} pre={pre} warr={warr} pide={pide} dom={dom} dirs={dirs} />;
 }

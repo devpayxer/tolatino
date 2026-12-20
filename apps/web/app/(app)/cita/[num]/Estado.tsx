@@ -13,6 +13,7 @@ import { horasTxt } from "@/lib/plazo-txt";
 import { EstimadoCliente, type PagoEst } from "./EstimadoCliente";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { cantidadTexto } from "@/lib/oficios-texto";
 import { fotoFondo } from "@tolatino/ui";
 
 type N = "Icon" | "Button" | "OrderTracker";
@@ -150,7 +151,8 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
   }
   const optL = c.opts.map((o) => nm(o.o)).join(" · "), addL = c.adds.map((a) => nm(a.name)).join(" · ");
   const paraL = c.para === "me" ? yo : `${c.nombre ?? E2("Otra persona", "Someone else")}${c.para === "kid" && c.edad ? ` · ${c.edad}${E2(" años", " yrs")}` : ""}`;
-  const rows = [[E2("SERVICIO", "SERVICE"), `${nm(c.svc)}${optL ? ` · ${optL}` : ""}`], ...(addL ? [["EXTRAS", addL]] : []), [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`],
+  const cantL = cantidadTexto(c.cant, es);
+  const rows = [[E2("SERVICIO", "SERVICE"), `${nm(c.svc)}${cantL ? ` · ${cantL}` : ""}${optL ? ` · ${optL}` : ""}`], ...(addL ? [["EXTRAS", addL]] : []), [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`],
     [E2("CON", "WITH"), withL], ...(c.veh ? [[E2("VEHÍCULO", "VEHICLE"), c.veh]] : []),
     // B3 · placa y VIN de tu vehículo, «va por seguro» y tus respuestas a las preguntas del servicio.
     ...(c.placa ? [[E2("PLACA", "PLATE"), c.placa]] : []), ...(c.vin ? [["VIN", c.vin]] : []), ...(c.seguro != null ? [[E2("VA POR SEGURO", "INSURANCE CLAIM"), c.seguro ? E2("Sí", "Yes") : E2("No", "No")]] : []),
@@ -198,7 +200,7 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
   const foto = silla && c.con?.foto ? c.con.foto : c.negocio.foto;
   const llamar = () => { if (c.negocio.telefono) location.href = `tel:${c.negocio.telefono}`; };
   const DLs = (i: number, ymd: string) => { const z = new Date(`${ymd}T12:00:00Z`); return i === 0 ? E2("hoy", "today") : i === 1 ? E2("mañana", "tomorrow") : `${(DS(es)[z.getUTCDay()] ?? "").toLowerCase()} ${z.getUTCDate()}`; };
-  const otra = prof ? `/n/${c.negocio.id}/tramite?s=${c.svcId ?? ""}` : sal ? `/n/${c.negocio.id}/consulta?s=${c.svcId ?? ""}` : `/n/${c.negocio.id}/cita?${new URLSearchParams({ s: c.svcId ?? "", ...(c.optIdx ? { o: c.optIdx } : {}), ...(c.addIds.length ? { a: c.addIds.join(",") } : {}), con: c.mid ?? "any" })}`;
+  const otra = prof ? `/n/${c.negocio.id}/tramite?s=${c.svcId ?? ""}` : sal ? `/n/${c.negocio.id}/consulta?s=${c.svcId ?? ""}` : c.cant.u ? `/n/${c.negocio.id}/visita?${new URLSearchParams({ s: c.svcId ?? "", ...(c.optIdx ? { o: c.optIdx } : {}), ...(c.addIds.length ? { a: c.addIds.join(",") } : {}), n: String(c.cant.n) })}` : `/n/${c.negocio.id}/cita?${new URLSearchParams({ s: c.svcId ?? "", ...(c.optIdx ? { o: c.optIdx } : {}), ...(c.addIds.length ? { a: c.addIds.join(",") } : {}), con: c.mid ?? "any" })}`;
   const aTiempo = c.mins >= c.cxh * 60, lateOk = ok && !c.late && c.mins <= 120 && c.mins > -15;
   // «Al calendario»: un .ics con la hora de la cita (hora local del negocio).
   const ics = () => {

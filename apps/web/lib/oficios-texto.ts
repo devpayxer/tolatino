@@ -69,6 +69,17 @@ export function cantidadDe(det: unknown): { n: number; u: Unidad | null } {
   return { n: u && typeof d.n === "number" && Number.isInteger(d.n) && d.n >= 1 && d.n <= TOPE_UNIDAD[u] ? d.n : 1, u };
 }
 
+/* El texto de una cantidad («4 llantas», «1 eje», «2 sensores»; en EN «4 tires», «1 axle»): la cita del cliente, el panel, el Super Admin y el Booking. Sin unidad, vacío. */
+const U_TXT: Record<Unidad, [[string, string], [string, string]]> = { goma: [["llanta", "llantas"], ["tire", "tires"]], sensor: [["sensor", "sensores"], ["sensor", "sensors"]], eje: [["eje", "ejes"], ["axle", "axles"]] };
+export function cantidadTexto(c: { n: number; u: Unidad | null } | null | undefined, es: unknown): string {
+  if (!c || !c.u) return "";
+  const [e, i] = U_TXT[c.u];
+  return `${c.n} ${dosIdiomas(es, c.n === 1 ? e[0] : e[1], c.n === 1 ? i[0] : i[1])}`;
+}
+/* El rótulo de la pregunta del Booking («¿Cuántas llantas?») y la cantidad de partida (4 llantas, 4 sensores, 1 eje; Discount Tire y Costco Tire parten de 4). */
+export const cantidadPregunta = (u: Unidad, es: unknown): string => dosIdiomas(es, u === "goma" ? "¿CUÁNTAS LLANTAS?" : u === "sensor" ? "¿CUÁNTOS SENSORES?" : "¿CUÁNTOS EJES?", u === "goma" ? "HOW MANY TIRES?" : u === "sensor" ? "HOW MANY SENSORS?" : "HOW MANY AXLES?");
+export const cantidadInicial = (u: Unidad | null): number => (u === "goma" || u === "sensor" ? 4 : 1);
+
 /* El «desde $N» de un taller (la ficha y la tarjeta de la categoría, lib/categoria.ts EXTRAS): fuera lo que se cotiza, lo que va por hora, los
    planes, la grúa y la emergencia; el lavado cuenta con su precio del tamaño chico (a.sz[0]). null = ese servicio no cuenta. */
 export const SIN_DESDE = ["cotiza", "hora", "plan", "grua", "emer"];
