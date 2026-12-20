@@ -59,6 +59,8 @@ export async function purgarVencidas(max = 5): Promise<ResPurga[]> {
   await B.uno("fotos", async () => { const r = await sacarAnotadas(null); if (r.fallidas) throw new Error(`${r.fallidas} foto(s) no salieron del almacén: se reintentan solas`); return r.hechas; });
   // 29 nov (0248) · La que pasa de purga_foto_alerta_intentos intentos avisa al equipo (una vez por foto) y su alerta se cierra sola cuando sale.
   await B.uno("fotosAlerta", () => alertarFotosAtascadas());
+  // 19 dic (0489) · Las cuentas ya purgadas, con las reglas del mapa que cambiaron desde su purga (repasarPurgadas).
+  await B.uno("repaso", () => repasarPurgadas());
   const out: ResPurga[] = [];
   await U.porTandas(B, max, async (vistos) => out.length >= max ? [] : (await db().query<{ id: string }>(
     `select u.id::text from users u
@@ -266,6 +268,7 @@ export async function alertarFotosAtascadas(tanda = ALERTA_TANDA): Promise<{ abi
 
 /* Un paso del mapa, por partes de purga_lote filas (ctid) hasta terminar. Devuelve cuántas filas tocó. */
 async function paso(c: PoolClient, f: FilaMapa, cuenta: string, tel: string | null, lote: number): Promise<number> {
+  if (f.por_sql) return pasoPorPadre(c, f, cuenta, lote);
   const T = ident(f.tabla), K = ident(f.columna), donde = f.donde_sql ?? "true";
   const valor = f.rol === "telefono" ? tel : cuenta;
   if (valor == null) return 0;
@@ -283,6 +286,72 @@ async function paso(c: PoolClient, f: FilaMapa, cuenta: string, tel: string | nu
     if ((r.rowCount ?? 0) < lote || !f.pendiente_sql && f.accion !== "borrar") break;
   }
   return total;
+}
+
+/* 19 dic (0490) · Una regla «por padre» (la tabla no tiene columna de persona; mapa.ts › POR_SQL): vacía lo que dice su set en las filas cuyo padre es
+   de la cuenta, por partes de purga_lote filas (ctid), hasta que no quede nada pendiente. La fila se queda. */
+async function pasoPorPadre(c: PoolClient, f: FilaMapa, cuenta: string, lote: number): Promise<number> {
+  const T = ident(f.tabla);
+  if (!f.por_sql || f.accion !== "vaciar" || !f.set_sql || !f.pendiente_sql) throw new Error(`purga: ${f.tabla}.${f.columna} no es una regla «por padre»`);
+  let total = 0;
+  for (;;) {
+    // nosemgrep: tolatino-sql-con-texto-interpolado — fragmentos de data_map: solo los escribe la semilla, validados por scripts/datos/mapa.mjs y mapa() (POR_SQL); nombres por ident()
+    const r = await c.query(`update ${T} set ${f.set_sql} where ctid in (select ctid from ${T} where (${f.por_sql}) and (${f.pendiente_sql}) limit $2::int)`, [cuenta, lote]);
+    total += r.rowCount ?? 0;
+    if ((r.rowCount ?? 0) < lote) break;
+  }
+  return total;
+}
+
+/* 19 dic (0489) · El repaso de las cuentas YA purgadas cuando cambia lo que una regla del mapa escribe (p. ej. las claves «quita:» de
+   operations.details y service_requests.form). Esas cuentas tienen purged_at y su corrida completa, así que purgarCuenta no vuelve a pasar por ellas.
+   Por regla (tabla.columna) se guarda en purga_repaso la huella de su set_sql y pendiente_sql; las que cambiaron (o no tienen fila) se repasan desde
+   el principio, en orden de id, REPASO_TANDA cuentas por vuelta del barrido. Cada cuenta va en su transacción corta, con el mismo candado que la purga
+   («purga:<id>»), tl.purga, acceso de sistema y lock_timeout de 2 s; aplica paso() (idempotente: solo filas suyas con algo pendiente, por user_id y
+   ctid). Solo las reglas de persona que vacían o seudonimizan columnas: nunca las del teléfono, los derivados, fotos, El Compa, traducciones ni users
+   (esas siguen su propio camino). Un candado que vence termina la vuelta: esa cuenta se repite en la siguiente. Al llegar al final, hecho_at. */
+export const REPASO_TANDA = 50;
+const REPASABLE = (f: FilaMapa) => f.rol === "persona" && (f.accion === "vaciar" || f.accion === "seudonimizar") && !!f.set_sql && !!f.pendiente_sql
+  && !f.derivados && f.fn !== "fotos" && f.fn !== "compa" && f.fn !== "traducciones" && f.tabla !== "users";
+export async function repasarPurgadas(tanda = REPASO_TANDA): Promise<number> {
+  const M = (await mapa()).filter(REPASABLE);
+  if (!M.length) return 0;
+  const claves = M.map((f) => `${f.tabla}.${f.columna}`);
+  // Las reglas que cambiaron vuelven a empezar (su huella nueva, sin avance).
+  await db().query(
+    `insert into purga_repaso (regla, version, desde, hecho_at)
+     select d.tabla || '.' || d.columna, md5(coalesce(d.set_sql, '') || '|' || coalesce(d.pendiente_sql, '') || coalesce('|' || d.por_sql, '')), null, null from data_map d
+      where d.tabla || '.' || d.columna = any($1::text[])
+     on conflict (regla) do update set version = excluded.version, desde = null, hecho_at = null, updated_at = now()
+      where purga_repaso.version is distinct from excluded.version`, [claves]);
+  const P = (await db().query<{ regla: string; desde: string | null }>(
+    `select regla, desde::text from purga_repaso where regla = any($1::text[]) and hecho_at is null`, [claves])).rows;
+  if (!P.length) return 0;
+  const enRepaso = new Set(P.map((x) => x.regla)), R = M.filter((f) => enRepaso.has(`${f.tabla}.${f.columna}`));
+  // Todas las reglas en repaso avanzan juntas desde la más atrasada (paso() no toca lo que ya no tiene pendiente).
+  const desde = P.some((x) => x.desde == null) ? null : P.map((x) => x.desde!).sort()[0]!;
+  const U = (await db().query<{ id: string }>(
+    `select u.id::text from users u where u.purged_at is not null and ($1::uuid is null or u.id > $1::uuid) order by u.id limit $2::int`, [desde, tanda])).rows;
+  let hechas = 0;
+  for (const u of U) {
+    try {
+      await tx(async (c) => {
+        await c.query(`set local lock_timeout = '2s'`);
+        await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`purga:${u.id}`]);
+        await ponerAcceso(c, { sistema: "purga" });
+        await c.query(`select set_config('tl.purga', 'si', true)`);
+        const lote = (await c.query<{ n: number }>(`select cfg_int('purga_lote') as n`)).rows[0]!.n;
+        for (const f of R) await paso(c, f, u.id, null, lote);
+        await c.query(`update purga_repaso set desde = $2::uuid, updated_at = now() where regla = any($1::text[])`, [[...enRepaso], u.id]);
+      });
+      hechas++;
+    } catch (e) {
+      if ((e as { code?: string })?.code === "55P03") break; // el candado venció: la cuenta se repite en la siguiente vuelta
+      throw e;
+    }
+  }
+  if (U.length < tanda && hechas === U.length) await db().query(`update purga_repaso set hecho_at = now(), updated_at = now() where regla = any($1::text[]) and hecho_at is null`, [[...enRepaso]]);
+  return hechas;
 }
 
 /* Sus negocios: si tiene otro dueño activo, solo sale ella; si no, el negocio queda sin dueño («sin reclamar», L188): nadie entra a su panel
@@ -405,7 +474,9 @@ async function purgarUna(c: PoolClient, M: FilaMapa[], lote: number, cuenta: str
     items.push({ tabla: f.tabla, columna: f.columna, accion: "seudonimizar", filas: n });
   }
   // Comprobación: lo que el mapa dice que se borra o se vacía y todavía está (con su teléfono de antes).
-  const pend = (await c.query<{ tabla: string; columna: string; n: string }>(`select tabla, columna, n::text from datos_purga_pendiente($1::uuid, $2::text)`, [cuenta, u.phone])).rows;
+  // 19 dic (0490) · Y lo de las reglas «por padre» (datos_purga_pendiente_hijas).
+  const pend = [...(await c.query<{ tabla: string; columna: string; n: string }>(`select tabla, columna, n::text from datos_purga_pendiente($1::uuid, $2::text)`, [cuenta, u.phone])).rows,
+    ...(await c.query<{ tabla: string; columna: string; n: string }>(`select tabla, columna, n::text from datos_purga_pendiente_hijas($1::uuid)`, [cuenta])).rows];
   const pendientes = pend.reduce((a, x) => a + Number(x.n), 0) + otras;
   const run = (await c.query<{ id: string }>(
     `insert into purge_runs (user_id, city_id, delete_at, started_at, tables_n, rows_n, pending_n, businesses_n, media_n, ok, is_test)

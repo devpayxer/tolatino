@@ -18,7 +18,7 @@ export async function recuperar(id: string, userId: string | null, lang: Lang) {
     id: string; name: string; address: string | null; ciudad: string; phone: string | null; owner: string | null; cover: string | null;
     rating: number | null; reviews: number; sub: string | null; verified: boolean;
   }>(
-    `select b.id, b.name, b.address, c.name as ciudad, b.phone, b.owner_user_id as owner,
+    `select b.id, b.name, case when b.works_from_home then null else b.address end as address, c.name as ciudad, b.phone, b.owner_user_id as owner,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as cover,
             s.rating_avg::float as rating, coalesce(s.review_count, 0) as reviews, coalesce(s.verified, false) as verified,
             (select sc.name->>$2 from subcategorias_vivas sc where sc.id = any(b.subcategory_ids) order by array_position(b.subcategory_ids, sc.id) limit 1) as sub
@@ -41,7 +41,7 @@ export async function candidatos(q: string, ciudad: string) {
   const t = q.trim().slice(0, 80);
   if (t.length < 2) return [];
   return (await db().query<{ id: string; name: string; address: string | null; cover: string | null }>(
-    `select b.id, b.name, b.address, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as cover
+    `select b.id, b.name, case when b.works_from_home then null else b.address end as address, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as cover
        from businesses b where b.city_id = $2 and b.status = 'active' and similarity(lower(b.name), lower($1)) > 0.3
       order by similarity(lower(b.name), lower($1)) desc limit 4`, [t, ciudad])).rows;
 }

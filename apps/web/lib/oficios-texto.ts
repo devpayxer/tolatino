@@ -45,6 +45,41 @@ export function detalleL(r: "auto" | "hogar", s: S, es: boolean) {
 export const PRE_K: Record<string, string[]> = { auto: ["desde", "cotiza"], hogar: ["visita", "hora", "area"] };
 export const puedePre = (rubro: string | null | undefined, k: string): boolean => !!rubro && (PRE_K[rubro] ?? []).includes(k);
 
+/* Cierre de Auto (decisión CT) · La cantidad de un servicio que se cobra por unidad: por goma (svc_kind 'goma' sin otra unidad, o per 'goma'), por
+   sensor o por eje (per, solo en fijo, desde y goma, como lo guarda lib/oficios.ts). Una sola regla para la pantalla y el servidor (lib/visitas.ts
+   calcularVisita). Sin unidad, la cantidad es 1. Comparado: Discount Tire y Costco Tire (se elige cuántas, precio por llanta instalada). */
+export type Unidad = "goma" | "sensor" | "eje";
+export const TOPE_UNIDAD: Record<Unidad, number> = { goma: 6, sensor: 6, eje: 3 };
+export function unidadDe(s: Pick<S, "k" | "a">): Unidad | null {
+  const per = s.a?.per;
+  if (!["fijo", "desde", "goma"].includes(s.k)) return null;
+  if (per === "goma" || per === "sensor" || per === "eje") return per;
+  return s.k === "goma" ? "goma" : null;
+}
+/* La cantidad vale si es un número entero de 1 al tope de su unidad (sin unidad, solo 1). Un texto, un decimal o NaN no valen. */
+export function cantidadValida(s: Pick<S, "k" | "a">, n: unknown): n is number {
+  const u = unidadDe(s);
+  return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= (u ? TOPE_UNIDAD[u] : 1);
+}
+/* La cantidad guardada en una cita (details.n y details.u, que escribe lib/visitas.ts solo si hay unidad), para la cita del cliente, el panel y el
+   Super Admin. Una cita sin unidad, o de antes de la cantidad, se lee como 1. */
+export function cantidadDe(det: unknown): { n: number; u: Unidad | null } {
+  const d = (det && typeof det === "object" ? det : {}) as { n?: unknown; u?: unknown };
+  const u = d.u === "goma" || d.u === "sensor" || d.u === "eje" ? d.u : null;
+  return { n: u && typeof d.n === "number" && Number.isInteger(d.n) && d.n >= 1 && d.n <= TOPE_UNIDAD[u] ? d.n : 1, u };
+}
+
+/* El texto de una cantidad («4 llantas», «1 eje», «2 sensores»; en EN «4 tires», «1 axle»): la cita del cliente, el panel, el Super Admin y el Booking. Sin unidad, vacío. */
+const U_TXT: Record<Unidad, [[string, string], [string, string]]> = { goma: [["llanta", "llantas"], ["tire", "tires"]], sensor: [["sensor", "sensores"], ["sensor", "sensors"]], eje: [["eje", "ejes"], ["axle", "axles"]] };
+export function cantidadTexto(c: { n: number; u: Unidad | null } | null | undefined, es: unknown): string {
+  if (!c || !c.u) return "";
+  const [e, i] = U_TXT[c.u];
+  return `${c.n} ${dosIdiomas(es, c.n === 1 ? e[0] : e[1], c.n === 1 ? i[0] : i[1])}`;
+}
+/* El rótulo de la pregunta del Booking («¿Cuántas llantas?») y la cantidad de partida (4 llantas, 4 sensores, 1 eje; Discount Tire y Costco Tire parten de 4). */
+export const cantidadPregunta = (u: Unidad, es: unknown): string => dosIdiomas(es, u === "goma" ? "¿CUÁNTAS LLANTAS?" : u === "sensor" ? "¿CUÁNTOS SENSORES?" : "¿CUÁNTOS EJES?", u === "goma" ? "HOW MANY TIRES?" : u === "sensor" ? "HOW MANY SENSORS?" : "HOW MANY AXLES?");
+export const cantidadInicial = (u: Unidad | null): number => (u === "goma" || u === "sensor" ? 4 : 1);
+
 /* El «desde $N» de un taller (la ficha y la tarjeta de la categoría, lib/categoria.ts EXTRAS): fuera lo que se cotiza, lo que va por hora, los
    planes, la grúa y la emergencia; el lavado cuenta con su precio del tamaño chico (a.sz[0]). null = ese servicio no cuenta. */
 export const SIN_DESDE = ["cotiza", "hora", "plan", "grua", "emer"];

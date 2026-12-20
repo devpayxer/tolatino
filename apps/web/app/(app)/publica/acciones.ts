@@ -96,7 +96,7 @@ export async function anfitriones(q: string, cat: string | null) {
     `select b.id, b.name, b.address,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto
        from businesses b
-      where b.city_id = $1 and b.status = 'active' and b.geo is not null
+      where b.city_id = $1 and b.status = 'active' and b.geo is not null and not b.works_from_home
         and ($2 = '' or lower(unaccent(b.name)) like '%' || $2 || '%')
       order by (b.category_id = $3) desc, b.name limit $4`, [loc.ciudad, t, cat, t ? 6 : 4]);
   return r.rows.map((x) => ({ id: x.id, name: x.name, addr: (x.address ?? "").replace(/, Hazleton.*$/i, ""), foto: x.foto }));
