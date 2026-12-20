@@ -39,7 +39,8 @@ const titulos = (p) => aside(p).locator('[role="group"] > div').evaluateAll((E) 
     ok((await p.locator('[data-aviso="emergencia"]').innerText()).includes('Mostrando emergencias 24/7'), 'el aviso pasa a «Mostrando emergencias 24/7»');
     await p.locator('[data-aviso="emergencia"]').getByRole('link', { name: 'Quitar' }).click(); await p.waitForFunction(() => !/h24/.test(location.search));
     await ir(p, '/c/hogar?f=sameday'); const c = await cuentaDe(fila(p, /^Llega hoy/)); ok(c === await total(p) || c > 0, '«Llega hoy» filtra');
-    ok((await tarjetas(p).first().innerText()).match(/Llega hoy · antes de las|Emergencia 24\/7/), 'la tarjeta dice «Llega hoy · antes de las N»');
+    // Todas las tarjetas del filtro, no solo la primera: el orden de la lista cambia con el día y la hora (quién está abierto), y la primera no es siempre la misma.
+    { const T = await tarjetas(p).allInnerTexts(), mal = T.filter((x) => !/Llega hoy|Hoy · |Emergencia 24\/7/.test(x)); ok(T.length > 0 && mal.length === 0, `cada tarjeta de «Llega hoy» dice que llega hoy o que atiende emergencias 24/7 (${T.length} tarjetas${mal.length ? '; sin decirlo: ' + mal[0].replace(/\s+/g, ' ').slice(0, 80) : ''})`); }
     await ir(p, '/c/hogar?need=plom'); ok(await total(p) > 0, 'el icono «Plomería» filtra');
     await ir(p, '/c/hogar?need=zzz&f=precio1,sameday'); ok(await total(p) > 0, 'valores inventados se ignoran');
     console.log('2 · Teléfono y EN');
