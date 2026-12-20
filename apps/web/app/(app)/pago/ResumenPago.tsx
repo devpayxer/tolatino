@@ -10,7 +10,7 @@ import type { ComponentType, ReactNode } from "react";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, DepositNote } = UI as unknown as Record<"Icon" | "DepositNote", ComponentType<any>>;
-const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/55";
+const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
 const tiene = (v: unknown) => v !== undefined && v !== null && v !== "" && v !== false && v !== "—";
 
 export type LineaPago = { label: ReactNode; sub?: ReactNode; value: ReactNode };

@@ -1,5 +1,5 @@
 "use client";
-/* Método de pago (prototipo pay-methods.js · TLPay): hoja en el teléfono, ventana de 520 en escritorio (UN solo diálogo: el campo seguro se monta en lo que se ve). TUS TARJETAS (la
+/* Método de pago (prototipo pay-methods.js · TLPay): hoja en el teléfono, ventana de 560 en escritorio (UN solo diálogo: el campo seguro se monta en lo que se ve). TUS TARJETAS (la
    elegida, la predeterminada, «TU BANCO LA RECHAZÓ HACE UN MOMENTO»), «Agregar tarjeta de crédito o débito» y el
    formulario (número, vence, CVC, código postal, nombre, «Guardar para la próxima»).
    Un solo cuerpo y un solo diálogo: el mismo contenedor es hoja abajo en el teléfono y ventana centrada desde lg (los campos
@@ -29,7 +29,7 @@ const brandOf = (n: string) => (/^4/.test(n) ? "visa" : /^(5[1-5]|2[2-7])/.test(
 const dg = (x: string) => x.replace(/\D/g, "");
 const K = "font-mono text-[10px] font-bold tracking-[0.16em] text-ink/60";
 // Una celda del bloque de la tarjeta: entrada propia (CELDA) o la caja de un campo seguro de Stripe (CELDA_S), con la misma altura y letra.
-const CELDA = "h-[52px] w-full min-w-0 bg-transparent px-3.5 text-[15px] font-semibold outline-none placeholder:font-medium placeholder:text-ink/40";
+const CELDA = "h-[52px] w-full min-w-0 bg-transparent px-3.5 text-[15px] font-semibold outline-none placeholder:font-medium placeholder:text-ink/60";
 const CELDA_S = "flex h-[52px] min-w-0 flex-1 items-center px-3.5";
 
 // Stripe.js (solo con Stripe de verdad): se carga una vez desde Stripe, como exige su norma de seguridad (PCI). Una sola instancia.
@@ -99,7 +99,7 @@ export function MetodoPago({ es, tarjetas, sel, declinada, nota, modo, pk, onUsa
       if (!vivo || cajas.some((c) => !c)) return;
       // El iframe de Stripe no lee variables CSS: se le pasan los colores del sistema ya resueltos.
       const css = getComputedStyle(document.documentElement), ink = css.getPropertyValue("--tl-ink").trim(), danger = css.getPropertyValue("--tl-danger").trim();
-      const style = { base: { fontFamily: "Manrope, sans-serif", fontSize: "15px", fontWeight: "600", color: ink, "::placeholder": { color: "rgba(11,14,18,.38)" } }, invalid: { color: danger } };
+      const style = { base: { fontFamily: "Manrope, sans-serif", fontSize: "15px", fontWeight: "600", color: ink, "::placeholder": { color: "rgba(11,14,18,.6)" } }, invalid: { color: danger } };
       const els = s.elements({ locale: es ? "es" : "en" });
       ([["cardNumber", "n"], ["cardExpiry", "e"], ["cardCvc", "c"]] as const).forEach(([t, k], i) => {
         const e = els.create(t, t === "cardNumber" ? { style, showIcon: false, placeholder: es ? "Número de la tarjeta" : "Card number" } : { style });
@@ -202,10 +202,10 @@ export function MetodoPago({ es, tarjetas, sel, declinada, nota, modo, pk, onUsa
           )}
           <div>
             <div className="flex items-center justify-between gap-3"><span className={K}>{E2("TARJETA", "CARD")}</span>
-              <span aria-hidden className="flex gap-1">{["visa", "mc", "amex", "disc"].map((m) => <span key={m} className="rounded-[4px] bg-ink/[.07] px-1.5 py-[3px] font-mono text-[8px] font-extrabold tracking-[0.04em] text-ink/55">{marcaB(m)}</span>)}</span></div>
+              <span aria-hidden className="flex gap-1">{["visa", "mc", "amex", "disc"].map((m) => <span key={m} className="rounded-[4px] bg-ink/[.07] px-1.5 py-[3px] font-mono text-[8px] font-extrabold tracking-[0.04em] text-ink/60">{marcaB(m)}</span>)}</span></div>
             <div data-bloque-tarjeta className={`mt-2 overflow-hidden rounded-[14px] bg-white focus-within:ring-2 focus-within:ring-action/25 ${errBloque ? "border-[1.5px] border-danger" : "border border-ink/[.14]"} ${cargando ? "animate-pulse" : ""}`}>
               <div className="flex items-center">
-                <span aria-hidden className="grid flex-none pl-3.5"><Icon name="card" size={18} color="rgba(11,14,18,.45)" /></span>
+                <span aria-hidden className="grid flex-none pl-3.5"><Icon name="card" size={18} color="rgba(11,14,18,.6)" /></span>
                 {stripe
                   ? <div className={`${CELDA_S} pl-2.5`}><div ref={rN} aria-label={E2("Número de la tarjeta", "Card number")} data-stripe="numero" className="min-w-0 flex-1" /></div>
                   : <input value={f.n} onChange={(e) => { const d = dg(e.target.value); uf({ n: fmtN(d.slice(0, brandOf(d) === "amex" ? 15 : 16)) }); }} inputMode="numeric" autoComplete="cc-number" placeholder={E2("Número de la tarjeta", "Card number")} aria-label={E2("Número de la tarjeta", "Card number")} className={`${CELDA} pl-2.5`} />}
@@ -234,16 +234,16 @@ export function MetodoPago({ es, tarjetas, sel, declinada, nota, modo, pk, onUsa
             <div className="flex"><Button variant="primary" block disabled={!ok || ocupado} onClick={usarNueva}>{ocupado ? E2("Guardando…", "Saving…") : E2("Usar esta tarjeta", "Use this card")}</Button></div>
             {!ok && !ocupado && <div className="mt-2 text-center text-[12.5px] font-semibold text-ink/60">{`${E2("Falta: ", "Missing: ")}${falta}`}</div>}
           </div>
-          <div className="flex items-center justify-center gap-1.5 text-[12px] font-medium text-ink/55"><Icon name="lock" size={13} color="rgba(11,14,18,.5)" />{E2("Cifrado por Stripe. To'Latino no ve tu número.", "Encrypted by Stripe. To'Latino never sees your number.")}</div>
+          <div className="flex items-center justify-center gap-1.5 text-[12px] font-medium text-ink/60"><Icon name="lock" size={13} color="rgba(11,14,18,.6)" />{E2("Cifrado por Stripe. To'Latino no ve tu número.", "Encrypted by Stripe. To'Latino never sees your number.")}</div>
         </>
       )}
     </div>
   );
-  // Un solo diálogo: hoja abajo en el teléfono, ventana de 520 centrada desde lg.
+  // Un solo diálogo: hoja abajo en el teléfono, ventana de 560 centrada desde lg.
   return (
     <div data-screen-label="Método de pago" className="fixed inset-0 z-[95]">
       <button type="button" aria-label={E2("Cerrar", "Close")} onClick={onClose} className="absolute inset-0 bg-ink/50 lg:bg-ink/45" />
-      <div role="dialog" aria-modal="true" aria-label={E2("Método de pago", "Payment method")} className="absolute inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto rounded-t-[26px] bg-paper px-5 pb-7 pt-3 lg:inset-x-auto lg:bottom-auto lg:left-1/2 lg:top-[10vh] lg:max-h-[80dvh] lg:w-[520px] lg:-translate-x-1/2 lg:rounded-[24px] lg:p-7 lg:shadow-[0_30px_60px_-20px_rgba(11,14,18,.5)]">
+      <div role="dialog" aria-modal="true" aria-label={E2("Método de pago", "Payment method")} className="absolute inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto rounded-t-[26px] bg-paper px-5 pb-7 pt-3 lg:inset-x-auto lg:bottom-auto lg:left-1/2 lg:top-[10vh] lg:max-h-[80dvh] lg:w-[560px] lg:-translate-x-1/2 lg:rounded-[24px] lg:p-7 lg:shadow-[0_30px_60px_-20px_rgba(11,14,18,.5)]">
         <div className="mx-auto mb-4 h-1 w-[38px] rounded-full bg-ink/15 lg:hidden" />{cuerpo}
       </div>
     </div>

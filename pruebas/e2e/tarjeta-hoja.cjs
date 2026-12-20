@@ -57,6 +57,8 @@ const ronda = async (b, nombre, vp) => {
   if (await h.getByText('Agregar tarjeta de crédito o débito').count()) await h.getByText('Agregar tarjeta de crédito o débito').click();
   const stripe = await h.locator('[data-stripe="numero"]').count() > 0;
   const num = stripe ? h.locator('[data-stripe="numero"]') : h.getByLabel('Número de la tarjeta');
+  // Número, vence, CVC y código postal van en UN bloque: el error sale pegado bajo el bloque (como en la hoja de pago de Stripe), no bajo cada celda.
+  const bloque = h.locator('[data-bloque-tarjeta]');
   await p.screenshot({ path: OUT + `hoja-vacia-${nombre}.png` });
   if (stripe) {
     const e = h.locator('input[data-doble="cardNumber"]'); await e.waitFor({ timeout: 15000 });
@@ -65,7 +67,7 @@ const ronda = async (b, nombre, vp) => {
     ok(await h.locator('input[data-doble="cardExpiry"]').isVisible() && await h.locator('input[data-doble="cardCvc"]').isVisible(), `${nombre} · Stripe: vence y CVC, cada uno en su caja`);
     ok(await h.getByText(/Sandbox de Stripe: usa 4242/).count() === 1, `${nombre} · Stripe: la nota del sandbox de Stripe (llave pk_test_)`);
     await e.fill('1234'); await h.getByText('Número inválido (doble)').waitFor();
-    ok(await debajo(h, 'Número inválido (doble)', num), `${nombre} · Stripe: el error del número sale bajo su campo`);
+    ok(await debajo(h, 'Número inválido (doble)', bloque) && await bloque.evaluate((e) => /border-danger/.test(e.className)), `${nombre} · Stripe: el error del número sale bajo el bloque de la tarjeta, que se marca en rojo`);
     await p.screenshot({ path: OUT + `hoja-stripe-error-${nombre}.png` });
     await e.fill('4242424242424242'); await h.locator('input[data-doble="cardExpiry"]').fill('1230'); await h.locator('input[data-doble="cardCvc"]').fill('123');
     ok(await h.getByText('VISA', { exact: true }).count() === 1, `${nombre} · Stripe: la insignia de la marca sale del evento change`);
@@ -77,10 +79,10 @@ const ronda = async (b, nombre, vp) => {
     ok(pm.pm && pm.pm.tipo === 'card' && pm.pm.postal === '18201' && pm.pm.nombre === 'Pedro Prueba' && pm.locale === 'es', `${nombre} · Stripe: el PaymentMethod lleva el nombre y el código postal; Stripe en español`);
   } else {
     await num.fill('1234567890123456'); await h.getByText('No reconocemos esta tarjeta. Revisa el número.').waitFor();
-    ok(await debajo(h, 'No reconocemos esta tarjeta. Revisa el número.', num), `${nombre}: el error del número sale bajo su campo`);
+    ok(await debajo(h, 'No reconocemos esta tarjeta. Revisa el número.', bloque) && await bloque.evaluate((e) => /border-danger/.test(e.className)), `${nombre}: el error del número sale bajo el bloque de la tarjeta, que se marca en rojo`);
     ok(await h.getByText('Falta: el número', { exact: true }).count() === 1, `${nombre}: el botón dice «Falta: el número»`);
     await num.fill('4242424242424242'); await h.getByLabel('Vence').fill('1330'); await h.getByText('El mes va del 01 al 12.').waitFor();
-    ok(await debajo(h, 'El mes va del 01 al 12.', h.getByLabel('Vence')), `${nombre}: el error de la fecha sale bajo su campo`);
+    ok(await debajo(h, 'El mes va del 01 al 12.', h.getByLabel('Vence')) && await bloque.evaluate((e) => /border-danger/.test(e.className)), `${nombre}: el error de la fecha sale bajo su campo y el bloque se marca en rojo`);
     await p.screenshot({ path: OUT + `hoja-error-${nombre}.png` });
     await h.getByLabel('Vence').fill('1230'); await h.getByLabel('CVC').fill('123');
     ok(await h.getByText('Falta: el código postal', { exact: true }).count() === 1, `${nombre}: «Falta: el código postal»`);

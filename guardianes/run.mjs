@@ -3613,6 +3613,38 @@ const guardianes = {
       if (!existsSync(f) || !sinComent(f).includes('E2("No escribas direcciones ni teléfonos: ')) falla(G, f, 0, "el formulario dice bajo la nota que no se escriban direcciones ni teléfonos");
   },
 
+  /* 20 dic (tarjeta; el fundador en el sandbox, con las llaves de prueba de Stripe: la caja «TARJETA» vacía en el teléfono) · campoSeguroUnaVez (dinero): la hoja
+     de la tarjeta pintaba su cuerpo DOS veces (una copia para el teléfono y otra para escritorio) con una sola referencia, y el campo seguro de Stripe se montaba
+     en la copia oculta. (1) MetodoPago.tsx pinta {cuerpo} una vez, en un solo role="dialog", sin la variante «hidden lg:block». (2) Cada campo seguro tiene UNA caja
+     (ref={rN}, ref={rE}, ref={rC}) y ahí se monta. (3) Sin llave pública, o si Stripe no carga, se dice y se puede reintentar: nunca una caja vacía muda; y el botón
+     no se enciende hasta que los campos están listos. (4) La clase: en apps/web/app, un archivo que monta algo en una referencia (.mount() no pinta dos veces un
+     trozo de pantalla que lleva ref. Lo que pasa de verdad en el navegador: pruebas/e2e/tarjeta-hoja.cjs. Al revés: alrevesTarjeta. */
+  campoSeguroUnaVez() {
+    const G = "campoSeguroUnaVez", F = "apps/web/app/(app)/pago/MetodoPago.tsx";
+    if (!existsSync(F)) return falla(G, F, 0, "falta la hoja de la tarjeta");
+    const t = sinComent(F), n = (re) => (t.match(re) ?? []).length;
+    if (n(/\{cuerpo\}/g) !== 1) falla(G, F, 0, `la hoja pinta su cuerpo ${n(/\{cuerpo\}/g)} veces: tiene que ser UNA (con dos copias, el campo seguro se monta en la que no se ve)`);
+    if (n(/role="dialog"/g) !== 1) falla(G, F, 0, "la hoja de la tarjeta es UN solo diálogo (hoja abajo en el teléfono, ventana centrada en escritorio)");
+    if (/hidden lg:block/.test(t)) falla(G, F, 0, "la hoja no lleva una copia solo de escritorio («hidden lg:block»): un contenedor, dos formas");
+    for (const r of ["rN", "rE", "rC"]) if (n(new RegExp(`ref=\\{${r}\\}`, "g")) !== 1) falla(G, F, 0, `el campo seguro ${r} tiene exactamente una caja (ref={${r}})`);
+    if (!t.includes("e.mount(cajas[i]!)") || !t.includes("const cajas = [rN.current, rE.current, rC.current];")) falla(G, F, 0, "cada campo seguro de Stripe se monta en su caja (número, vence, CVC)");
+    if (!t.includes('if (!pk) { setSt("fallo"); return; }')) falla(G, F, 0, "sin llave pública la hoja lo dice (estado «fallo»): nunca una caja vacía sin explicación");
+    if (!t.includes("data-pago-fallo") || !t.includes("onClick={reintentar}")) falla(G, F, 0, "si el pago seguro no carga, sale el aviso con «Reintentar»");
+    if (!t.includes('const ok = (stripe ? st === "listo" : true) && nOk && eOk && cOk && zDone && nm.length > 1;')) falla(G, F, 0, "con Stripe el botón solo se enciende con los campos seguros listos y completos, el código postal y el nombre");
+    if (!t.includes("if (!ok || enCurso.current) return;")) falla(G, F, 0, "un segundo toque no vuelve a usar la tarjeta (enCurso)");
+    // (4) La clase, en cualquier pantalla que monte algo en una referencia.
+    for (const f of archivos.filter((x) => x.startsWith("apps/web/app/") && x.endsWith(".tsx"))) {
+      const s = sinComent(f);
+      if (!s.includes(".mount(")) continue;
+      for (const m of s.matchAll(/const (\w+) = \(\s*</g)) {
+        let i = s.indexOf("(", m.index), d = 0, j = i;
+        for (; j < s.length; j++) { if (s[j] === "(") d++; else if (s[j] === ")" && --d === 0) break; }
+        const usos = ((s.slice(0, m.index) + s.slice(j)).match(new RegExp(`\\{${m[1]}\\}`, "g")) ?? []).length;
+        if (usos >= 2 && s.slice(i, j).includes("ref={")) falla(G, f, 0, `«${m[1]}» lleva una referencia donde se monta un campo y se pinta ${usos} veces: la referencia queda en la última copia (la que puede estar oculta)`);
+      }
+    }
+  },
+
   /* 5b. Ningún aviso de la Comunidad sale por SMS (§3): toda plantilla com_* de notif_templates va con sms = false. */
   avisoComunidadSinSms() {
     const dir = "packages/db/migrations";
