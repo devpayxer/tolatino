@@ -40,10 +40,9 @@ Tamaños: S hasta medio día · M un día · L dos días o más. En total el bar
 2. **Base del catálogo para cualquier categoría** (punto 1 de arriba): 1 a 2 días.
 3. **Catálogo de las 16 categorías** (730 subcategorías; datos): tres categorías a la vez, el fundador aprueba cada lista; 4 a 5 días, en parte a la vez que el bloque 4.
 4. **Los cuatro flujos compartidos** (puntos 2 a 5): 3 a 4 días.
-5. **Flujos propios que el fundador elija antes de abrir** (cada uno ≈ un día): recomendados por alcance y porque reusan lo construido: cancha por hora (Deporte), tutoría uno a uno (Educación), comprar y pagar en línea para recoger (Tiendas), encargo con anticipación y personalización (Comida), visita a la guardería (Niños), aviso de velorio (Iglesias), oferta por tu carro (Venta de Autos).
-6. **Después de abrir, salvo decisión:** telemedicina con sala de video, calendario y tabla de ligas, camión de comida con ubicación del día, financiamiento en línea, solicitud de renta en línea, búsquedas guardadas, paquetes y membresías de sesiones, pase del socio, remesas con tipo de cambio, mayoristas.
+5. **Los flujos propios de cada categoría, todos** (decisión CT: se hace todo), agrupados por motor y en este orden: los que reusan lo construido (cancha por hora, tutoría uno a uno, pagar en línea para recoger, encargo con anticipación, visita a la guardería, aviso de velorio, oferta por tu carro, turno de despensa, sala o mesa por tiempo, mayoristas, pedido a la medida, renta con entrega, lo que queda del C-2b de Auto) y después los grandes (telemedicina con sala de video, calendario y tabla de ligas, camión de comida con ubicación del día, financiamiento y reserva de un carro, solicitud de renta en línea, búsquedas guardadas, paquetes y membresías de sesiones, pase del socio, remesas con tipo de cambio). Cada uno ≈ un día; los grandes, dos o más.
 
-Con los bloques 1 a 4, las 17 categorías quedan «por subcategoría» en las tres puntas en unas dos semanas; cada flujo propio del bloque 5 suma alrededor de un día.
+Los bloques 1 a 4 dejan las 17 categorías «por subcategoría» en las tres puntas en unas dos semanas. El bloque 5 completo son unos 28 flujos más los 3 de Auto: a un carril, unas cinco o seis semanas más; con dos carriles a la vez (motores distintos), alrededor de tres. Es una estimación: se mide al cerrar cada mandato.
 
 ## Lo sensible que obliga a revisión, por categoría
 
