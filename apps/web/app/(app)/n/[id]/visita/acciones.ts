@@ -5,8 +5,6 @@ import { mismoOrigen, yo } from "@/lib/cuenta";
 import { avisarCitaNueva } from "@/lib/citas";
 import { enviarVisita, horasVisita, type PedidoVisita, type VisitaIn } from "@/lib/visitas";
 import { ENTORNO } from "@/lib/entorno";
-import { entradaLugar, zonaLugar, type ResZona } from "@/lib/lugar-auto";
-import { db } from "@/lib/db";
 
 // solo lectura
 export async function horasDeVisita(negocio: string, q: PedidoVisita, i: number, tam: string | null) {
@@ -16,18 +14,7 @@ export async function pedirVisita(negocio: string, f: VisitaIn) {
   if (!(await mismoOrigen())) return { ok: false as const, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
   const u = await yo();
   if (!u) return { ok: false as const, msg: { es: "Entra para enviar.", en: "Sign in to send." }, entrar: true as const };
-  // Auto C1 · El lugar del carro (servicio a domicilio) entra con forma cerrada; el servidor lo resuelve y mira la zona.
-  const r = await enviarVisita(u.id, String(negocio ?? ""), { ...f, lugar: entradaLugar(f?.lugar) }, ENTORNO);
+  const r = await enviarVisita(u.id, String(negocio ?? ""), f, ENTORNO);
   if (r.ok) await avisarCitaNueva(r.numero, u.first_name ?? "").catch(() => undefined);
   return r;
-}
-
-/* Al ELEGIR el lugar del carro (antes de pagar): ¿queda en la zona de este negocio? Solo lectura; no devuelve el punto ni la dirección. Pide sesión
-   (solo así se leen las direcciones guardadas de esa persona) y el envío lo vuelve a mirar igual. */
-export async function zonaCarro(negocio: string, lugar: unknown): Promise<ResZona> {
-  if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." }, fuera: false };
-  const u = await yo();
-  if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." }, fuera: false };
-  if (typeof negocio !== "string" || !negocio || negocio.length > 64) return { ok: false, msg: { es: "Ese negocio no existe.", en: "That business does not exist." }, fuera: false };
-  return zonaLugar(db(), u.id, entradaLugar(lugar), negocio);
 }

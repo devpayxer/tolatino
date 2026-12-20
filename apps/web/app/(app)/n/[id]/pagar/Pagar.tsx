@@ -337,7 +337,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
                 <div className="mt-[11px] flex items-center gap-[11px]">
                   <span className="grid size-9 flex-none place-items-center rounded-[11px] bg-action/10"><Icon name="store" size={17} color="var(--tl-action)" /></span>
                   <div className="min-w-0 flex-1">
-                    <div className="text-[13.5px] font-bold">{E2("Recoges en ", "Pick up at ")}{m.negocio.direccion ?? (m.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : m.negocio.nombre)}</div>
+                    <div className="text-[13.5px] font-bold">{E2("Recoges en ", "Pick up at ")}{m.negocio.direccion ?? m.negocio.nombre}</div>
                     <div className="mt-0.5 text-[11.5px] font-medium text-ink/60">{m.negocio.pickupNote || E2("Di tu número de pedido.", "Give your order number.")}</div>
                   </div>
                   {m.negocio.lat != null && m.negocio.lng != null && (
@@ -496,7 +496,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
       {V.hoja}
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
-          nota={`${E2("Para tu pedido de ", "For your order of ")}${money(total)}. ${auto ? E2("Se cobra al enviar.", "Charged when you order.") : E2("Se retiene al enviar.", "Held when you order.")}`}
+          nota={`${E2("PARA TU PEDIDO DE ", "FOR YOUR ORDER OF ")}${money(total)}${auto ? E2(" · SE COBRA AL ENVIAR", " · CHARGED WHEN YOU ORDER") : E2(" · SE RETIENE AL ENVIAR", " · HELD WHEN YOU ORDER")}`}
           onClose={() => setHoja(false)}
           onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (declinada && t.pm !== declinada) setError(null); }} />
       )}

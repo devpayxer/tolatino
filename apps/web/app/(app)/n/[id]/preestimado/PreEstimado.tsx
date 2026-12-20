@@ -7,11 +7,9 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
 import type { OficiosPublico } from "@/lib/oficios-publico";
 import type { AskServicio } from "@/lib/catalogo-sub";
-import type { DirGuardada, EntradaLugar } from "@/lib/lugar-auto";
-import { LugarCarro, claveLugar, type ZonaLugar } from "../../../../_dir/LugarCarro";
 import { subirFoto } from "@/lib/subir-foto";
 import { HojaCasa, HojaVehiculo, PreguntasServicio, SZ, casaMeta, compatCasa, compatVeh, useOficio, vehMeta, vehName } from "../Oficios";
-import { pedirPreEstimado, zonaCarro } from "./acciones";
+import { pedirPreEstimado } from "./acciones";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
@@ -25,9 +23,7 @@ const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const LIGHTS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["ce", E2("Check engine", "Check engine")], ["bat", E2("Batería", "Battery")], ["temp", E2("Temperatura", "Temperature")], ["abs", E2("Frenos o ABS", "Brakes or ABS")], ["oil", E2("Aceite", "Oil")], ["tpms", E2("Presión de gomas", "Tire pressure")]]; };
 const AREAS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["cocina", E2("Cocina", "Kitchen")], ["bano", E2("Baño", "Bathroom")], ["sotano", E2("Sótano", "Basement")], ["cuarto", E2("Cuarto", "Bedroom")], ["sala", E2("Sala", "Living room")], ["afuera", E2("Afuera", "Outside")], ["toda", E2("Toda la casa", "Whole house")]]; };
 
-export function PreEstimado({ op, svcId, es, yo, pide = null, dom = false, dirs = [] }: { op: OficiosPublico; svcId: string; es: boolean; yo: boolean; pide?: AskServicio | null;
-  /* Auto C1 · servicio a domicilio y las direcciones guardadas (sin punto) para «dónde está tu carro». */
-  dom?: boolean; dirs?: DirGuardada[] }) {
+export function PreEstimado({ op, svcId, es, yo, pide = null }: { op: OficiosPublico; svcId: string; es: boolean; yo: boolean; pide?: AskServicio | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const v = useOficio(op, es, yo)!;
   const s = op.servicios.find((x) => x.id === svcId)!, auto = op.rubro === "auto", nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
@@ -35,7 +31,6 @@ export function PreEstimado({ op, svcId, es, yo, pide = null, dom = false, dirs 
   const [marca, setMarca] = useState(""), [edad, setEdad] = useState(""), [cuando, setCuando] = useState("sem");
   const [fotos, setFotos] = useState<{ id: string; url: string }[]>([]), [subiendo, setSubiendo] = useState(false), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
   const [rps, setRps] = useState<string[]>([]), [seguro, setSeguro] = useState<boolean | null>(null), [zSel, setZSel] = useState<number | null>(null);
-  const [lugar, setLugar] = useState<EntradaLugar | null>(null), [zona, setZona] = useState<ZonaLugar | null>(null);
   const fileRef = useRef<HTMLInputElement>(null), clave = useRef(uuid());
   // B3 · Con el vehículo «no se pide», el vehículo guardado no cuenta (ni para el precio ni para la compatibilidad): si el precio va por tamaño, se elige aquí y se manda z.
   const P = auto ? pide : null, vehM = P ? P.ask.veh ?? "req" : "req", vehU = auto && vehM === "no" ? null : v.veh;
@@ -45,16 +40,9 @@ export function PreEstimado({ op, svcId, es, yo, pide = null, dom = false, dirs 
   // B3 · Con perfil de subcategoría (solo Auto): vehículo, fotos y luces según el perfil; sin perfil, como siempre (el servidor exige lo mismo).
   const fotosM = P ? P.ask.fotos ?? "opt" : "req", luzM = !P || P.ask.sintomas !== false, pideVin = !!P && !!P.ask.vin && P.ask.vin !== "no";
   const okSym = auto && luzM ? luces.length > 0 || nota.trim().length >= 10 : nota.trim().length >= 10;
-  const miss = [!dato && vehM === "req" ? (auto ? E2("Agrega tu vehículo", "Add your vehicle") : E2("Agrega tu casa", "Add your home")) : null, dato && cp && !cp.ok ? cp.t : null, !auto && !area ? E2("Elige dónde es", "Choose where it is") : null, pideTam && zSel == null ? E2("Elige el tamaño de tu vehículo", "Choose your vehicle size") : null, dom ? faltaLugar() : null,
+  const miss = [!dato && vehM === "req" ? (auto ? E2("Agrega tu vehículo", "Add your vehicle") : E2("Agrega tu casa", "Add your home")) : null, dato && cp && !cp.ok ? cp.t : null, !auto && !area ? E2("Elige dónde es", "Choose where it is") : null, pideTam && zSel == null ? E2("Elige el tamaño de tu vehículo", "Choose your vehicle size") : null,
     fotosM === "req" && !fotos.length ? E2("Agrega al menos una foto", "Add at least one photo") : null, !okSym ? (auto ? (luzM ? E2("Cuéntanos qué le pasa", "Tell us what is wrong") : E2("Cuéntanos qué necesitas (al menos 10 letras)", "Tell us what you need (at least 10 characters)")) : E2("Cuéntanos qué pasa (al menos 10 letras)", "Tell us what is going on (at least 10 characters)")) : null].filter(Boolean) as string[];
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
-  // A domicilio: el lugar deja seguir solo cuando ESA dirección quedó dentro de la zona (se comprueba al elegirla, no al enviar).
-  function faltaLugar() {
-    if (!lugar) return E2("Dinos dónde está tu carro", "Tell us where your car is");
-    if (!zona || zona.k !== claveLugar(lugar) || zona.e === "comprobando") return E2("Comprobando la zona…", "Checking the area…");
-    if (zona.e === "no") return zona.fuera ? E2(`Esa dirección queda fuera de la zona de ${op.negocio.nombre}`, `That address is outside ${op.negocio.nombre}'s area`) : zona.msg;
-    return "";
-  }
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 6) return;
     if (!yo) return entrar();
@@ -65,7 +53,7 @@ export function PreEstimado({ op, svcId, es, yo, pide = null, dom = false, dirs 
     if (!yo) return entrar();
     if (miss.length || ocupado) return;
     setOcupado(true); setError(null);
-    const r = await pedirPreEstimado({ negocio: op.negocio.id, svc: s.id, luces, nota, code, cuando, area, marca, edad, fotos: fotos.map((f) => f.id), clave: clave.current, ...(pideTam && zSel != null ? { z: zSel } : {}), ...(dom ? { lugar } : {}),
+    const r = await pedirPreEstimado({ negocio: op.negocio.id, svc: s.id, luces, nota, code, cuando, area, marca, edad, fotos: fotos.map((f) => f.id), clave: clave.current, ...(pideTam && zSel != null ? { z: zSel } : {}),
       ...(P ? { resp: rps.slice(0, P.preguntas.length), seguro: P.ask.seguro ? seguro : null } : {}) }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
     if (r.ok) router.push(`/pre/${r.numero}`); else setError(es ? r.msg.es : r.msg.en);
@@ -97,8 +85,6 @@ export function PreEstimado({ op, svcId, es, yo, pide = null, dom = false, dirs 
           <span className="flex-none text-[12.5px] font-bold text-action">{dato ? E2("Cambiar", "Change") : E2("Agregar", "Add")}</span>
         </button>
       </div>}
-      {dom && <LugarCarro es={es} dirs={dirs} valor={lugar} onValor={setLugar} onEntrar={yo ? undefined : entrar}
-        zona={{ negocio: op.negocio.nombre, comprobar: (x) => zonaCarro(op.negocio.id, x), onZona: setZona }} />}
       {pideTam && <div className={`flex flex-col gap-3 p-4 ${caja}`} role="group" aria-labelledby="pre-tam">
         <div id="pre-tam" className={K}>{E2("TAMAÑO DE TU CARRO", "YOUR CAR SIZE")}</div>
         <div className="flex flex-wrap gap-2">{(["c", "s", "v"] as const).map((k, n) => <Chip key={k} variant={zSel === n ? "selected" : "filter"} onClick={() => setZSel(n)}>{`${SZ(es)[k]!}${s.a?.sz?.[n] ? ` · ${dinero(s.a.sz[n]!)}` : ""}`}</Chip>)}</div>

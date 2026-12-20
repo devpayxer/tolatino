@@ -5,9 +5,6 @@ import { idioma } from "@/lib/idioma";
 import { oficiosPublico } from "@/lib/oficios-publico";
 import { puedePre } from "@/lib/oficios-texto";
 import { askServicio } from "@/lib/catalogo-sub";
-import { misDirecciones } from "@/lib/direcciones";
-import { dirsCarro } from "@/lib/lugar-auto";
-import { db } from "@/lib/db";
 import { PreEstimado } from "./PreEstimado";
 
 export const dynamic = "force-dynamic";
@@ -22,8 +19,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const s = op.servicios.find((x) => x.id === sp.s);
   if (!op.can || op.cotOff || !s || !puedePre(op.rubro, s.k)) redirect(`/n/${id}?tab=svc`);
   // B3 · Lo que pide el perfil de la subcategoría de este servicio y las preguntas de su plantilla (null = sin perfil: como hoy).
-  // Auto C1 · Servicio a domicilio (lo dice el servicio): la pantalla ofrece las direcciones guardadas, sin su punto (el servidor lo lee al enviar) y
-  // sabiendo si quedan en la zona de ESTE negocio (enZona, la misma regla del envío): la que queda fuera se marca y no se elige.
-  const dom = op.rubro === "auto" && s.a?.w === "dom", dirs = dom && u ? await dirsCarro(db(), u.id, id, await misDirecciones(u.id)) : [];
-  return <PreEstimado op={op} svcId={s.id} es={lang === "es"} yo={!!u} pide={await askServicio(id, s.id)} dom={dom} dirs={dirs} />;
+  return <PreEstimado op={op} svcId={s.id} es={lang === "es"} yo={!!u} pide={await askServicio(id, s.id)} />;
 }

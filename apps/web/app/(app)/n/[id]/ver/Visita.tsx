@@ -17,11 +17,10 @@ import { pedirVisitaAccion } from "./acciones";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
-import { ResumenPago } from "../../../pago/ResumenPago";
 
-type N = "Icon" | "Button" | "Chip" | "StepHeader";
+type N = "Icon" | "Button" | "Chip" | "StepHeader" | "PaymentSummary";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { Icon, Button, Chip, StepHeader } = UI as unknown as Record<N, ComponentType<any>>;
+const { Icon, Button, Chip, StepHeader, PaymentSummary } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const campo = "box-border w-full rounded-[13px] border border-ink/[.12] bg-white px-[13px] py-[11px] text-[14px] font-medium outline-none";
@@ -199,7 +198,7 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
         <div className="sticky top-[57px] z-20 grid lg:top-0"><StepHeader title={TT[paso]} step={paso + 1} total={2} backLabel={E2("Volver", "Back")} onBack={paso > 0 ? () => { setPaso(0); window.scrollTo({ top: 0 }); } : volver} /></div>
         <div className="flex flex-col gap-3 px-4 pt-4">
           {paso === 0 && <>{tarjetaItem}{bloqueHora}</>}
-          {paso === 1 && <>{resumen}<ResumenPago {...pay} />{bueno}{extras}{it.que === "visita" && pie(es)}</>}
+          {paso === 1 && <>{resumen}<PaymentSummary {...pay} />{bueno}{extras}{it.que === "visita" && pie(es)}</>}
           {errorBox}
         </div>
         {!bloqueado && <div data-screen-label="Visita · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px]">
@@ -219,7 +218,7 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
             {!bloqueado && <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Antes de enviar", "Before you send")}</div><div className="flex flex-col gap-3">{bueno}{extras}{it.que === "visita" && pie(es)}</div></div>}
           </div>
           <aside className="sticky top-[96px] flex flex-col gap-3">
-            {resumen}<ResumenPago {...pay} />
+            {resumen}<PaymentSummary {...pay} />
             {!bloqueado && <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
               {!listo && <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div>}
               <div className="flex items-center gap-3.5">

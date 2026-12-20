@@ -140,7 +140,7 @@ export function PedirEvp({ x, es, p0 }: { x: PaginaEvp; es: boolean; p0: number 
           {llenoB}{sec1}{sec2}{sec3}
         </div>
         <div data-sticky-rail="1" className="sticky top-6 flex flex-col gap-3.5">
-          <BusinessRow name={B} meta={`${x.negocio.ciudad}${x.negocio.direccion ? ` · ${x.negocio.direccion}` : x.negocio.alConfirmar ? ` · ${E2("La dirección se ve al confirmar", "The address shows once confirmed")}` : ""}`.toUpperCase()} image={x.negocio.foto ?? undefined} />
+          <BusinessRow name={B} meta={`${x.negocio.ciudad}${x.negocio.direccion ? ` · ${x.negocio.direccion}` : ""}`.toUpperCase()} image={x.negocio.foto ?? undefined} />
           <div className={`flex flex-col gap-[9px] px-[18px] py-4 ${CAJA}`}><span className="font-mono text-[10px] font-extrabold tracking-[0.12em] text-ink/60">{E2("TU EVENTO", "YOUR EVENT")}</span>
             {resumen.map(([ic, t]) => <div key={ic} className="flex items-center gap-2.5 text-[13.5px] font-semibold leading-[1.4]"><Icon name={ic} size={15} color="rgba(11,14,18,.6)" /><span className="min-w-0 flex-1">{t}</span></div>)}</div>
           {errorB}

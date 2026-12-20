@@ -39,11 +39,11 @@ const limpio = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\
 
 /* ── El negocio y el servicio ── */
 type Ctx = { id: string; name: string; city: string; tz: string; plan: string; mods: string[]; off: Record<string, unknown>; cuenta: string | null; hoy: string; cat: string; subs: string[];
-  ov: string | null; reply: number; feReply: number; contrato: number; salir: number; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null };
+  ov: string | null; reply: number; feReply: number; contrato: number; salir: number; address: string | null; phone: string | null; foto: string | null };
 async function contexto(c: Q, negocio: string): Promise<(Ctx & { rubro: RubroInsc; neutro: boolean; kn: KindNinos | null }) | null> {
   const x = (await c.query<Ctx>(
     `select b.id, b.name, b.city_id as city, ci.timezone as tz, coalesce(st.plan, 'free') as plan, b.modules_on as mods, coalesce(b.modules_off, '{}'::jsonb) as off, b.category_id as cat,
-            case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
+            b.address, b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             (select k.cuenta from negocio_cuenta_cobro(b.id) k where k.cobra) as cuenta,
             (now() at time zone ci.timezone)::date::text as hoy,
             coalesce((select array_agg(sc.name->>'es') from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs, s.kind_override as ov,
@@ -784,7 +784,7 @@ export type InscVista = {
   numero: string; estado: string; detalle: string | null; rubro: RubroInsc; k: KindInsc; svc: Bi; grupo: Bi | null; inicio: string | null; fin: string | null; cuando: Bi;
   para: Para; nivel: Nivel | null; equipo: string | null; precio: number; mat: number; matLocal: number; pago: string | null; monto: number; devuelto: number; plan: { cal: { n: number; cents: number; due: string }[]; pagadas: number[]; texto: Bi } | null;
   cert: Bi | null; oficial: boolean; certDado: boolean; contrato: number; salir: number; g1: boolean; vence: string | null; alt: { label: Bi; inicio: string } | null; perdio: boolean;
-  cancelo: string | null; motivoNeg: string | null; bajaPedida: string | null; negocio: { id: string; nombre: string; foto: string | null; telefono: string | null; direccion: string | null; alConfirmar: boolean };
+  cancelo: string | null; motivoNeg: string | null; bajaPedida: string | null; negocio: { id: string; nombre: string; foto: string | null; telefono: string | null; direccion: string | null };
   nino: { nombre: string } | null; enviada: string; pasos: { k: string; t: Bi; hecho: boolean }[]; resena: boolean; hoy: string;
   // 4ie · Iglesias: fecha deseada y franja, neutro (consejería) y la fecha propuesta.
   fecha: boolean; franja: string | null; neutro: boolean; altFranja: string | null; plazos: PlazosInsc;
@@ -797,8 +797,8 @@ export async function inscVista(userId: string, numero: string): Promise<InscVis
   return vista(o, true);
 }
 async function vista(o: Op, cliente: boolean): Promise<InscVista> {
-  const x = (await db().query<{ foto: string | null; phone: string | null; address: string | null; alConfirmar: boolean; vence: string | null; cxr: string | null; mn: string | null; resena: boolean }>(
-    `select (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto, b.phone, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar",
+  const x = (await db().query<{ foto: string | null; phone: string | null; address: string | null; vence: string | null; cxr: string | null; mn: string | null; resena: boolean }>(
+    `select (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto, b.phone, b.address,
             o.respond_by::text as vence, o.cancel_reason as cxr, o.details->>'motivoNeg' as mn,
             exists (select 1 from reviews r where r.operation_id = o.id) as resena
        from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint`, [o.id])).rows[0]!;
@@ -817,7 +817,7 @@ async function vista(o: Op, cliente: boolean): Promise<InscVista> {
     plan: t ? { cal: t.schedule, pagadas, texto: t.text } : null, cert: (o.det.cert as Bi) ?? null, oficial: !!o.det.oficial, certDado: !!o.det.cert_given,
     contrato: Number(o.det.contract_m ?? 0), salir: Number(o.det.cancel_fee_cents ?? 0), g1: !!o.det.g1, vence: x.vence, alt: alt ? { label: alt.label, inicio: alt.starts_on } : null,
     perdio: !!o.det.perdio, cancelo: x.cxr, motivoNeg: x.mn, bajaPedida: o.detail === "cancel_req" ? o.cxReq : null,
-    negocio: { id: o.biz, nombre: o.negocio, foto: x.foto, telefono: x.phone, direccion: x.address, alConfirmar: x.alConfirmar }, nino: nino ? { nombre: nino.nombre } : null, enviada: o.sent,
+    negocio: { id: o.biz, nombre: o.negocio, foto: x.foto, telefono: x.phone, direccion: x.address }, nino: nino ? { nombre: nino.nombre } : null, enviada: o.sent,
     pasos: [
       { k: "enviada", t: { es: "Enviada", en: "Sent" }, hecho: true },
       { k: "confirmada", t: { es: "Confirmada", en: "Confirmed" }, hecho: conf },

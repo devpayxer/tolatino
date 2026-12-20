@@ -13,15 +13,15 @@ type Bi = { es: string; en: string };
 export type SvcPub = { id: string; sec: string | null; name: Bi; desc: Bi; cents: number; dur: number; k: string; esc: boolean; rem: boolean; no: Bi[]; foto: string | null; who: string[] };
 export type ProfPub = { id: string; nombre: string; rol: Bi | null; foto: string | null; langs: string[]; lic: Bi };
 export type SaludPublico = {
-  negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
+  negocio: { id: string; nombre: string; direccion: string | null; telefono: string | null; foto: string | null };
   secciones: { id: string; name: Bi }[]; servicios: SvcPub[]; gente: ProfPub[];
   clinica: Clinica; h: Omit<HerrSalud, "cat">; espera: { min: number; hace: number } | null; tags: string[];
   cat: CatSeguro[]; segs: Seguro[]; sesion: boolean; can: boolean; booking: boolean;
 };
 
 export async function saludPublico(negocio: string, userId: string | null): Promise<SaludPublico | null> {
-  const b = (await db().query<{ id: string; name: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; fv: string[]; cat: string }>(
-    `select b.id, b.name, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
+  const b = (await db().query<{ id: string; name: string; address: string | null; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; fv: string[]; cat: string }>(
+    `select b.id, b.name, b.address, b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             b.modules_on as mods, b.modules_off as off, b.filter_values as fv, b.category_id as cat
        from businesses b where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-SALUD") return null;
@@ -54,7 +54,7 @@ export async function saludPublico(negocio: string, userId: string | null): Prom
   const espera = h.walk && w?.wait != null && w.hace != null && w.hace <= 180 ? { min: w.wait, hace: w.hace } : null;
   const usados = new Set(I.rows.map((s) => s.sec));
   return {
-    negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto },
+    negocio: { id: b.id, nombre: b.name, direccion: b.address, telefono: b.phone, foto: b.foto },
     secciones: S.rows.filter((s) => usados.has(s.id)), servicios: I.rows, gente: G.rows,
     clinica: { ins: h.ins, sin: h.sin, cash: h.cash, escala: h.escala }, h, espera, tags: b.fv ?? [], cat, segs, sesion: !!userId,
     can: (b.mods ?? []).includes("citas") && !off.citas && h.nuevos,
