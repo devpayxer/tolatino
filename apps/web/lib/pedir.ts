@@ -2,7 +2,6 @@ import { diasEspeciales, horasDelDia } from "./dias-especiales";
 import { VENTAS_SQL, populares, type Ventas30 } from "./menu-ventas";
 import { PLATO_VIVO, SECCION_MENU_VISIBLE } from "./visible-publico";
 import { platosGuardadosDe } from "./platos-guardados";
-import { PUNTO_PUBLICO } from "./punto";
 import "server-only";
 import { cfgSql } from "./config";
 import type { QueryResult, QueryResultRow } from "pg";
@@ -69,7 +68,7 @@ export type PEstado = {
 export type DirEntrega = { id: string; label: string; street: string; apt: string | null; zip: string; mi: number | null; dentro: boolean; drop: DropPref | null };
 export type DropPref = { drop: "mano" | "puerta"; at: string[]; note: string };
 export type MenuPublico = {
-  negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; pickupNote: string; lat: number | null; lng: number | null; pro: boolean };
+  negocio: { id: string; nombre: string; direccion: string | null; telefono: string | null; pickupNote: string; lat: number | null; lng: number | null; pro: boolean };
   secs: PSec[]; items: Record<string, PItem>; grps: Record<string, PGrp>; pop: string[]; estado: PEstado; desde: number; vacio: boolean;
   dir: DirEntrega | null; // la dirección predeterminada de la persona y si este negocio llega
   guardados: string[];     // 9t · los platos de este menú que la persona guardó (el corazón de la hoja del plato; lib/platos-guardados.ts)
@@ -77,17 +76,17 @@ export type MenuPublico = {
 };
 
 type Base = {
-  id: string; name: string; cat: string; plan: string; address: string | null; alConfirmar: boolean; phone: string | null; lat: number | null; lng: number | null; city: string;
+  id: string; name: string; cat: string; plan: string; address: string | null; phone: string | null; lat: number | null; lng: number | null; city: string;
   tz: string; dow: number; hm: string; hoy: string; mes: string; open: boolean; cerrado: boolean; off: Record<string, { reason?: string }>; mods: string[];
   last_min: number; pause_until: string | null; busy_min: number; low_alert: number;
-  pickup: boolean; pay_cash_pickup: boolean; pay_card: boolean; prep_min: number; scheduled_orders: boolean; auto_accept: boolean; pickup_note: Bi | null; casa: boolean;
+  pickup: boolean; pay_cash_pickup: boolean; pay_card: boolean; prep_min: number; scheduled_orders: boolean; auto_accept: boolean; pickup_note: Bi | null;
   delivery: boolean; pay_cash_delivery: boolean; ask_tip: boolean; zone_mi: number; fee_cents: number; free_over_cents: number; min_order_cents: number;
   travel_min: number; last_delivery_min: number; who: string; external_app: string | null;
 };
 
 export async function base(c: Q, negocio: string) {
   const r = await c.query<Base>(
-    `select b.id, b.name, b.category_id as cat, s.plan, b.address, b.works_from_home as casa, b.phone, ${PUNTO_PUBLICO("b")}, b.city_id as city,
+    `select b.id, b.name, b.category_id as cat, s.plan, b.address, b.phone, st_y(b.geo::geometry) as lat, st_x(b.geo::geometry) as lng, b.city_id as city,
             ci.timezone as tz, extract(dow from now() at time zone ci.timezone)::int as dow, to_char(now() at time zone ci.timezone, 'HH24:MI') as hm,
             (now() at time zone ci.timezone)::date::text as hoy, to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes,
             negocio_abierto(b.id, now() at time zone ci.timezone) as open,
@@ -267,7 +266,7 @@ export async function menuPublico(negocio: string, lang: Lang, userId?: string |
   const est = calcEstado(b, R, tope.usados, tope.cap, es);
   const m = armar(b, F, est, es);
   return {
-    negocio: { id: b.id, nombre: b.name, direccion: b.casa ? null : b.address, alConfirmar: b.casa && !!b.address, telefono: b.phone, pickupNote: tx(b.pickup_note, es), lat: b.lat, lng: b.lng, pro: b.plan === "pro" },
+    negocio: { id: b.id, nombre: b.name, direccion: b.address, telefono: b.phone, pickupNote: tx(b.pickup_note, es), lat: b.lat, lng: b.lng, pro: b.plan === "pro" },
     ...m, estado: est, dir: userId && est.dlv ? await dirEntrega(db(), userId, b.id, est.dlv.zone, null) : null, guardados,
     cargos: await reglaCargos(db(), b.city).then(({ comisionBp: _c, ...r }) => r),
   };
@@ -277,7 +276,7 @@ export async function menuPublico(negocio: string, lang: Lang, userId?: string |
 export async function dirEntrega(c: Q, userId: string, negocio: string, zona: number, id: string | null): Promise<DirEntrega | null> {
   const r = await c.query<{ id: string; label: string; street: string; apt: string | null; zip: string; mi: number | null; drop_pref: DropPref | null }>(
     `select a.id::text, a.label, a.street, a.apt, a.zip, a.drop_pref,
-            case when a.geo is null or b.geo_publico is null then null else round((st_distance(a.geo, b.geo_publico) / 1609.344)::numeric, 1)::float end as mi
+            case when a.geo is null or b.geo is null then null else round((st_distance(a.geo, b.geo) / 1609.344)::numeric, 1)::float end as mi
        from user_addresses a, businesses b
       where a.user_id = $1 and a.removed_at is null and b.id = $2 and ($3::uuid is null or a.id = $3::uuid)
       order by ($3::uuid is not null and a.id = $3::uuid) desc, a.is_default desc, a.created_at limit 1`, [userId, negocio, id]);
@@ -573,7 +572,7 @@ async function quedanPocos(negocio: string, nombre: string, L: { id: string; ant
 
 /* ── El pedido (APP-NEG-PEDIDO): solo lo ve quien lo hizo. ── */
 export type PedidoVista = {
-  numero: string; negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; lat: number | null; lng: number | null };
+  numero: string; negocio: { id: string; nombre: string; direccion: string | null; telefono: string | null; lat: number | null; lng: number | null };
   status: string; stage: string | null; sinRespuesta: boolean; enviado: string | null; listo: string | null; programado: string | null; respondeHasta: string | null;
   lineas: { q: number; name: string; sum: string; price: string; img: string | null }[]; nota: string | null; pickupNote: string;
   sub: string; tax: string; total: string; taxL: string; count: number; subC: number; taxC: number;
@@ -598,12 +597,12 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
   const es = lang === "es";
   await vencer({ userId, numero });
   const r = await db().query<{
-    id: string; number: string; business_id: string; name: string; address: string | null; alConfirmar: boolean; phone: string | null; lat: number | null; lng: number | null;
+    id: string; number: string; business_id: string; name: string; address: string | null; phone: string | null; lat: number | null; lng: number | null;
     status: string; stage: string | null; vencido: boolean; enviado: string | null; listo: string | null; programado: string | null; responde: string | null; customer_note: string | null;
     subtotal_cents: number; tax_cents: number; total_cents: number; pickup_note: Bi | null; cancelled_by: string | null;
     mode: string | null; delivery_cents: number; tip_cents: number; discount_cents: number; service_fee_cents: number; small_order_fee_cents: number; cupon: string | null; repartidor: string | null; llego: boolean; det: { to?: { label: string; street: string; apt: string | null; zip: string }; drop?: DropPref; ext?: string | null; tracking?: string | null; eta?: { d1: number; d2: number }; cxNeg?: { m: string; t: string | null } } | null;
   }>(
-    `select o.id::text, o.number, o.business_id, b.name, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone, st_y((case when o.status in ('confirmed', 'done') then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when o.status in ('confirmed', 'done') then b.geo else b.geo_publico end)::geometry) as lng,
+    `select o.id::text, o.number, o.business_id, b.name, b.address, b.phone, st_y(b.geo::geometry) as lat, st_x(b.geo::geometry) as lng,
             o.status, o.stage, (o.status = 'pending' and o.respond_by <= now()) as vencido,
             to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as enviado, to_char(o.ready_at at time zone c.timezone, 'HH24:MI') as listo,
             to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as programado, to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as responde,
@@ -640,7 +639,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
     repartidor: o.repartidor ? { nombre: o.repartidor, llego: o.llego } : null,
     rep9n: o.mode === "delivery" ? { codigo: k9?.codigo ?? null, foto: k9?.foto ?? null, mensajes: msgs.map((m) => ({ t: es ? m.t.es : m.t.en, at: m.at })) } : null,
     pago: pg ? { estado: pg.st, monto: money(pg.amount), devuelto: pg.refunded ? money(pg.refunded) : null, tarjeta: pg.brand && pg.l4 ? `${MARCA[pg.brand] ?? pg.brand} ·· ${pg.l4}` : null } : null,
-    numero: o.number, negocio: { id: o.business_id, nombre: o.name, direccion: o.address, alConfirmar: o.alConfirmar, telefono: o.phone, lat: o.lat, lng: o.lng },
+    numero: o.number, negocio: { id: o.business_id, nombre: o.name, direccion: o.address, telefono: o.phone, lat: o.lat, lng: o.lng },
     status: o.status, stage: o.stage, sinRespuesta: o.vencido, enviado: horaO(o.enviado), listo: horaO(o.listo), programado: horaO(o.programado),
     respondeHasta: horaO(o.responde),
     lineas: ls.rows.map((l) => ({
@@ -655,7 +654,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
     servicio: o.service_fee_cents ? money(o.service_fee_cents) : null, pequeno: o.small_order_fee_cents ? money(o.small_order_fee_cents) : null,
     servicioL: es ? "Cargo de servicio (To'Latino)" : "Service fee (To'Latino)", pequenoL: es ? "Pedido pequeño (To'Latino)" : "Small order fee (To'Latino)",
     cupon: o.discount_cents > 0 ? { code: o.cupon ?? "", monto: money(o.discount_cents) } : null,
-    entrega: o.mode === "delivery" ? { to: o.det?.to?.street ? o.det.to : null, drop: o.det?.drop ?? null, ext: o.det?.ext === "doordash" ? "DoorDash" : o.det?.ext === "uber_eats" ? "Uber Eats" : o.det?.ext ? (es ? "una app externa" : "an external app") : null,
+    entrega: o.mode === "delivery" ? { to: o.det?.to ?? null, drop: o.det?.drop ?? null, ext: o.det?.ext === "doordash" ? "DoorDash" : o.det?.ext === "uber_eats" ? "Uber Eats" : o.det?.ext ? (es ? "una app externa" : "an external app") : null,
       seguimiento: o.det?.tracking ?? null, llega: o.det?.eta ? `${hora(o.det.eta.d1)}–${hora(o.det.eta.d2)}` : null } : null,
   };
 }

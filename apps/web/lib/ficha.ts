@@ -60,9 +60,9 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
   }>(
     `select b.id, b.category_id as cat, b.city_id as city, b.name, s.plan, s.verified, s.rating_avg::float as rating, s.review_count as reviews,
             b.subcategory_ids as subs, b.filter_values as tags, b.category_attrs as attrs, b.about, b.founded_year as founded, b.phone,
-            case when b.works_from_home then null else b.address end as address, b.service_radius_mi as radius, b.works_from_home as from_home,
+            b.address, b.service_radius_mi as radius, b.works_from_home as from_home,
             ${PUNTO_PUBLICO("b")},
-            case when b.geo_publico is null then null else round((st_distance(b.geo_publico, ${desde}) / 1609.34)::numeric, 1)::float end as mi,
+            case when b.geo is null then null else round((st_distance(b.geo, ${desde}) / 1609.34)::numeric, 1)::float end as mi,
             negocio_abierto(b.id, now() at time zone c.timezone) as open,
             exists (select 1 from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active') as chat,
             c.name as ciudad, c.state as estado,
@@ -228,8 +228,8 @@ async function relacionados(id: string, lang: Lang, desde: string) {
   const r = await db().query<{ id: string; kind: string; nota: string | null; name: string; verified: boolean; rating: number | null; reviews: number; mi: number | null; address: string | null; open: boolean; foto: string | null; tags: string[]; subs: string | null; radius: number | null; from_home: boolean; lat: number | null; lng: number | null; phone: string | null }>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — desde es centroSQL(p) (números validados) o «c.center»
     `select o.id, l.kind, case when l.a_id = $1 then l.note_a->>$2 else l.note_b->>$2 end as nota, o.name, s.verified, s.rating_avg::float as rating,
-            s.review_count as reviews, case when o.geo_publico is null then null else round((st_distance(o.geo_publico, ${desde}) / 1609.34)::numeric, 1)::float end as mi,
-            case when o.works_from_home then null else o.address end as address, negocio_abierto(o.id, now() at time zone c.timezone) as open, o.filter_values as tags,
+            s.review_count as reviews, case when o.geo is null then null else round((st_distance(o.geo, ${desde}) / 1609.34)::numeric, 1)::float end as mi,
+            o.address, negocio_abierto(o.id, now() at time zone c.timezone) as open, o.filter_values as tags,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = o.id and m.status = 'visible' order by m.sort limit 1) as foto,
             (select string_agg(x.n, ' · ' order by x.p) from (select sc.name->>$2 as n, array_position(o.subcategory_ids, sc.id) as p from subcategorias_vivas sc where sc.id = any(o.subcategory_ids) order by 2 limit 2) x) as subs,
             o.service_radius_mi as radius, o.works_from_home as from_home, ${PUNTO_PUBLICO("o")}, o.phone
