@@ -48,7 +48,7 @@ export async function reciboPedido(opId: string) {
 export async function reciboMesa(numero: string) {
   try {
     const o = (await db().query<{ id: string; user: string; negocio: string; dir: string | null; at: string; tz: string; hora: string; n: number }>(
-      `select o.id::text, o.user_id::text as user, b.name as negocio, b.address as dir, o.party_size as n,
+      `select o.id::text, o.user_id::text as user, b.name as negocio, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as dir, o.party_size as n,
               to_char(o.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, c.timezone as tz,
               to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora
          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.number = $1 and o.kind = 'table' and o.status = 'confirmed'`, [numero])).rows[0];

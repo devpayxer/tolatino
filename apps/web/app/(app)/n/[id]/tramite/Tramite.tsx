@@ -104,7 +104,7 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
   );
   const modoL = MODO.find((z) => z[0] === modo)?.[es ? 1 : 2] ?? "—";
   const filas: [string, string][] = [[E2("SERVICIO", "SERVICE"), nm(s.name)], [E2("CUÁNDO", "WHEN"), cuandoL], [E2("CÓMO", "HOW"), modoL], [E2("CON", "WITH"), prof?.nombre ?? E2("El primero libre", "First available")],
-    ...(licL ? [[E2("LICENCIA", "LICENSE"), licL] as [string, string]] : []), [E2("DÓNDE", "WHERE"), remoto ? E2("El enlace o la llamada te llegan a tus Avisos", "The link or call arrives in your Alerts") : pp.negocio.direccion ?? pp.negocio.nombre]];
+    ...(licL ? [[E2("LICENCIA", "LICENSE"), licL] as [string, string]] : []), [E2("DÓNDE", "WHERE"), remoto ? E2("El enlace o la llamada te llegan a tus Avisos", "The link or call arrives in your Alerts") : pp.negocio.direccion ?? (pp.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : pp.negocio.nombre)]];
   const como: [string, string][] = [[E2("Hoy, al enviar", "Today, when you send"), "$0"],
     ...(s.k === "cons" ? [[E2("La consulta, en la oficina", "The consultation, at the office"), s.cents ? usd(s.cents) : E2("Gratis", "Free")] as [string, string]] : []),
     ...(s.k === "pct" ? [[E2("Solo si ganas", "Only if you win"), E2(`${s.cents / 100} %. Si no ganas, no pagas nada.`, `${s.cents / 100}%. If you do not win, you pay nothing.`)] as [string, string]] : []),

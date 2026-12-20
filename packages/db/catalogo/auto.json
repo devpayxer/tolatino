@@ -1,6 +1,6 @@
 {
  "categoria": "NEG-AUTO",
- "version": 1,
+ "version": 2,
  "subcategorias": [
   {
    "id": "NEG-AUTO-01",
@@ -6911,8 +6911,8 @@
      },
      "preguntas": [
       {
-       "es": "¿Dónde están los vehículos?",
-       "en": "Where are the vehicles located?"
+       "es": "¿En qué ciudad están los vehículos?",
+       "en": "Which city are the vehicles in?"
       }
      ]
     },
@@ -8786,8 +8786,8 @@
      "coordina": true,
      "preguntas": [
       {
-       "es": "¿Dónde se recoge y a dónde se lleva?",
-       "en": "Pickup and drop-off locations?"
+       "es": "¿De qué ciudad a qué ciudad?",
+       "en": "From which city to which city?"
       },
       {
        "es": "¿El vehículo enciende y rueda?",
@@ -8913,8 +8913,8 @@
      "coordina": true,
      "preguntas": [
       {
-       "es": "¿Qué subasta o ubicación?",
-       "en": "Which auction or location?"
+       "es": "¿Qué subasta y en qué ciudad?",
+       "en": "Which auction, and in which city?"
       }
      ]
     },

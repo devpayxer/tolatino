@@ -164,7 +164,7 @@ export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, p
   for (const g of p.subGrupos ?? []) if (g.length) w.push(`b.subcategory_ids && ${add(g)}::text[]`);
   if (precios.length) w.push(`b.price_level = any(${add([...new Set(precios)])}::smallint[])`);
   if (lugares.length) w.push(`(${LUGAR_SQL("b")}) = any(${add([...new Set(lugares)])}::text[])`);
-  if (mi != null) w.push(`b.geo is not null and st_dwithin(b.geo, c.center, ${add(mi * 1609.34)}::float8)`);
+  if (mi != null) w.push(`b.geo_publico is not null and st_dwithin(b.geo_publico, c.center, ${add(mi * 1609.34)}::float8)`);
   return w.length ? " and " + w.join(" and ") : "";
 }
 
@@ -174,7 +174,7 @@ export const CTE = (p: Punto) => `with c as (select ${centroSQL(p)} as center, t
           t as (select (now() at time zone c.timezone) as t from c)`;
 export const COLUMNAS = `b.id, b.category_id as cat, b.name, s.plan = 'pro' as pro, s.verified, s.rating_avg::float as rating,
                    s.review_count as reviews,
-                   case when b.geo is null then null else round((st_distance(b.geo, c.center) / 1609.34)::numeric, 1)::float end as mi,
+                   case when b.geo_publico is null then null else round((st_distance(b.geo_publico, c.center) / 1609.34)::numeric, 1)::float end as mi,
                    b.service_radius_mi as radius, b.works_from_home as "fromHome", b.phone,
                    ${PUNTO_PUBLICO("b")},
                    b.subcategory_ids as subs, b.filter_values as tags, b.category_attrs as attrs,

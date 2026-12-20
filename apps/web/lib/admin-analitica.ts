@@ -620,14 +620,17 @@ export async function contactosYVistas(s: Alcance, dias: number) {
 }
 
 /* Hogar y Auto (fase 4g, LAUNCH L452): aprobado contra cobrado del estimado, llegó en la franja (Hogar: «Llegué» antes del final de la franja de 2 h),
-   tiempo de respuesta a las emergencias y cuántos pre-estimados y presupuestos terminan en cita. Solo cifras. */
+   tiempo de respuesta a las emergencias y cuántos pre-estimados y presupuestos terminan en cita. C-2a: los presupuestos (pq) se cuentan por rubro (Hogar y Auto
+   por separado) y las preguntas por una pieza (pz) aparte, con las que terminan en apartado. Solo cifras. */
 export async function hogarAuto(s: Alcance, dias: number) {
   const [sol, vis, est] = await Promise.all([
-    dbAnalisis().query<{ pre: number; pre_cita: number; em: number; em_ok: number; em_min: number | null; pq: number; pq_cita: number }>(
+    dbAnalisis().query<{ pre: number; pre_cita: number; em: number; em_ok: number; em_min: number | null; pq: number; pq_cita: number; pq_auto: number; pq_auto_cita: number; pz: number; pz_apartada: number }>(
       `select count(*) filter (where r.mode = 'pre')::int as pre, count(*) filter (where r.mode = 'pre' and r.operation_id is not null)::int as pre_cita,
               count(*) filter (where r.mode = 'em')::int as em, count(*) filter (where r.mode = 'em' and r.accepted_at is not null)::int as em_ok,
               round(avg(extract(epoch from r.accepted_at - r.created_at) / 60) filter (where r.mode = 'em' and r.accepted_at is not null))::int as em_min,
-              count(*) filter (where r.mode = 'pq')::int as pq, count(*) filter (where r.mode = 'pq' and r.operation_id is not null)::int as pq_cita
+              count(*) filter (where r.mode = 'pq' and r.rubro = 'hogar')::int as pq, count(*) filter (where r.mode = 'pq' and r.rubro = 'hogar' and r.operation_id is not null)::int as pq_cita,
+              count(*) filter (where r.mode = 'pq' and r.rubro = 'auto')::int as pq_auto, count(*) filter (where r.mode = 'pq' and r.rubro = 'auto' and r.operation_id is not null)::int as pq_auto_cita,
+              count(*) filter (where r.mode = 'pz')::int as pz, count(*) filter (where r.mode = 'pz' and r.operation_id is not null)::int as pz_apartada
          from service_requests r where r.created_at > now() - make_interval(days => $2) and ${scope("r.city_id")}`, [s.cities, dias]),
     dbAnalisis().query<{ rubro: string; visitas: number; llegaron: number; en_franja: number; no_llego: number }>(
       `select case b.category_id when 'NEG-HOGAR' then 'hogar' else 'auto' end as rubro, count(*)::int as visitas,
