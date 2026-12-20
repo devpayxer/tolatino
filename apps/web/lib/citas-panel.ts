@@ -7,6 +7,7 @@ import { descifrar } from "./cifrado";
 import { soloLectura } from "./vista-equipo";
 import { valor } from "./config";
 import { lugarCita, type LugarVista } from "./lugar-auto";
+import { cantidadDe, type Unidad } from "./oficios-texto";
 
 /* Citas en el panel del negocio (Panel v2 · reqRow/detBlocks k='cita', Hoy y Clientes). El servidor decide el estado:
    antes de leer se vencen las que nadie contestó. Con sillas rentadas cada barbero ve las suyas y el dueño todas. */
@@ -71,6 +72,7 @@ export type CitaPanel = FilaCita & {
   tel: string | null; nota: string | null; para: string; nombre: string | null; edad: string | null; opts: { g: Bi; o: Bi; p: number }[]; adds: { name: Bi; cents: number }[];
   total: number; pago: string | null; fotos: string[]; responde: string | null; alt: { ymd: string; m: number; hasta: string } | null; cambio: { ymd: string; m: number; hasta: string } | null;
   tl: { t: Bi; at: string }[]; auto: boolean;
+  cant: { n: number; u: Unidad | null }; // Cierre de Auto (CT) · cuántas unidades (por goma, sensor o eje); sin unidad o de antes, 1
   est: EstadoEstimado | null; rate: number; taxBp: number; pre: { num: string; lo: number; hi: number } | null; plan: string | null; // 4d: el estimado, la tarifa y el impuesto de piezas (para ver el total mientras se arma)
   of: { veh: string | null; mi: number | null; casa: string | null; inq: boolean; w: string | null; win: number | null; luces: string[]; area: string | null; acceso: string | null; accesoNota: string | null; piezas: boolean;
     /* B3 · las respuestas a las preguntas del servicio (con la pregunta copiada al reservar), «va por seguro» (null = no se preguntó) y la placa y el VIN
@@ -127,7 +129,7 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
     tel, nota: r.nota, para: d.para ?? "me", nombre: d.nombre ?? null, edad: d.edad ?? null, opts: d.opts ?? [], adds: d.adds ?? [], total: r.total, pago: r.pago, fotos: [...(r.fotos ?? []), ...(d.preFotos ?? [])], responde: r.responde, auto: r.auto,
     alt: r.alt ? { ymd: r.alt.ymd, m: r.alt.m, hasta: r.alt_hasta ?? "" } : null, cambio: r.chgp ? { ymd: r.chgp.ymd, m: r.chgp.m, hasta: r.chg_hasta ?? "" } : null,
     tl: tl.map((e) => ({ t: e.note ?? K[e.kind] ?? { es: e.kind, en: e.kind }, at: e.at })),
-    est, rate: x4d.rate, taxBp: x4d.tax, pre: d.pre ?? null, plan: d.plan ?? null,
+    est, rate: x4d.rate, taxBp: x4d.tax, pre: d.pre ?? null, plan: d.plan ?? null, cant: cantidadDe(r.det),
     prof: d.rubro === "pro" ? await (async () => {
       const z = r.det as { modo?: string; precio?: Bi; honorario?: number; gov?: number; hrs?: string | null; k?: string };
       const p = (await qAcceso<{ reason: string | null; note_enc: Buffer | null; paso: string | null }>({ negocio }, `select p.reason, p.note_enc, o.status_detail as paso from op_private p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint`, [r.id])).rows[0];

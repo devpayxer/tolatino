@@ -58,7 +58,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   // si el precio va por tamaño, se elige aquí y se manda z (el servidor calcula con lo mismo que ve la persona).
   const P = auto ? pide : null, vehM = P ? P.ask.veh ?? "req" : "req";
   const vehU = auto && vehM === "no" ? null : v.veh;
-  const q = useMemo(() => ({ svc: svcId, opts: inicial.opts, adds: inicial.adds, z: zSel, w: inicial.w }), [svcId, inicial, zSel]);
+  const q = useMemo(() => ({ svc: svcId, opts: inicial.opts, adds: inicial.adds, z: zSel, w: inicial.w, n: 1 }), [svcId, inicial, zSel]);
   const tam = vehU?.size ?? null;
   useEffect(() => { let vivo = true; setCargando(true); void horasDeVisita(op.negocio.id, q, i, tam).then((x) => { if (!vivo) return; setHoras(x); setCargando(false); if (x && i === 0 && !x.sl.some((h) => h.free) && x.sig) setI(x.sig.i); }); return () => { vivo = false; }; }, [op.negocio.id, q, i, tam]);
 
