@@ -63,9 +63,6 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
     !local && !tarjeta ? E2("Tu tarjeta", "Your card") : null,
     conAlcohol && local ? E2("Pagar el alcohol con tarjeta", "Pay for the alcohol by card") : null,
     conAlcohol && (!confirmaE || (vigenteE !== true && estadoFecha(fechaN) !== "ok")) ? E2("Confirmar tu edad (21 o más)", "Confirm your age (21 or older)") : null].filter((x): x is string => !!x);
-  // Solo falta la tarjeta (con sesión): el botón no se apaga, abre la hoja para agregarla o elegirla.
-  const soloTarjeta = yo && !!pago && !local && !tarjeta && miss.length === 1, tarjetaL2 = tarjetas.length === 0 ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
-  const enviarO = () => (soloTarjeta ? setHoja(true) : void enviar());
   // 9k · 3-D Secure: la hoja del banco y, al confirmar, el mismo pedido otra vez con la misma clave.
   const V = useVerificacion(es, pago?.modo, pago?.pk);
   const enviar = async () => {
@@ -109,7 +106,7 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
         : <div className="mt-2 text-[13px] font-medium text-ink/60">{E2("Tu pedido está vacío. Agrega productos en la página del mercado.", "Your order is empty. Add products on the market page.")}</div>}
       <div className="mt-4"><div className={K}>{E2("¿CÓMO LO RECIBES?", "HOW DO YOU GET IT?")}</div>
         <div role="radiogroup" aria-label={E2("Cómo lo recibes", "How you get it")} className="mt-2 flex flex-col gap-2">
-          {o.pk && <button type="button" role="radio" aria-checked={modo === "pickup"} onClick={() => setModo("pickup")} className={opcion(modo === "pickup")}><span className={radio(modo === "pickup")} /><span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{E2("Pickup en el mercado", "Pickup at the market")}</span><span className="block text-[12px] font-medium text-ink/60">{o.negocio.dir || (o.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : "")}</span></span><span className="text-[12.5px] font-bold">{E2("Gratis", "Free")}</span></button>}
+          {o.pk && <button type="button" role="radio" aria-checked={modo === "pickup"} onClick={() => setModo("pickup")} className={opcion(modo === "pickup")}><span className={radio(modo === "pickup")} /><span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{E2("Pickup en el mercado", "Pickup at the market")}</span><span className="block text-[12px] font-medium text-ink/60">{o.negocio.dir}</span></span><span className="text-[12.5px] font-bold">{E2("Gratis", "Free")}</span></button>}
           {o.env && <button type="button" role="radio" aria-checked={modo === "delivery"} onClick={() => setModo("delivery")} className={opcion(modo === "delivery")}><span className={radio(modo === "delivery")} /><span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{E2("Envío a tu casa", "Delivery to your home")}</span><span className="block text-[12px] font-medium text-ink/60">{o.min ? E2(`El envío pide un mínimo de ${money(o.min)}`, `Delivery needs a ${money(o.min)} minimum`) : E2("Sin mínimo", "No minimum")}</span></span><span className="text-[12.5px] font-bold">{o.fee ? money(o.fee) : E2("Gratis", "Free")}</span></button>}
         </div>
         {modo === "delivery" && (o.dir ? <div className={`mt-2 rounded-[13px] px-3.5 py-2.5 text-[12.5px] font-semibold ${o.dir.dentro ? "bg-paper text-ink/70" : "bg-danger/[.08] text-danger"}`}>{o.dir.dentro ? `${E2("A ", "To ")}${o.dir.label} · ${o.dir.street}` : E2(`Tu dirección queda a ${o.dir.mi ?? "?"} mi y el mercado lleva hasta ${o.zona} mi. Elige pickup.`, `Your address is ${o.dir.mi ?? "?"} mi away; the market delivers up to ${o.zona} mi. Choose pickup.`)}</div>
@@ -153,7 +150,7 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
       {conAlcohol && local && <AvisoAlcohol tono="info" icon="card" id="pago-tarjeta" t={es ? TEXTO_MOTIVO.pago.es : TEXTO_MOTIVO.pago.en} />}
       {pago && <div><div className={K}>{E2("CÓMO PAGAS", "HOW YOU PAY")}</div>
         <div role="radiogroup" aria-label={E2("Cómo pagas", "How you pay")} className="mt-2 flex flex-col gap-2">
-          <button type="button" role="radio" aria-checked={!enMercado} onClick={() => setEnMercado(false)} className={opcion(!enMercado)}><span className={radio(!enMercado)} /><span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{E2("Tarjeta", "Card")}</span><span className="block text-[12px] font-medium text-ink/60">{tarjeta ? tarjetaL(tarjeta) : E2("Agrega una tarjeta", "Add a card")}</span></span>{!enMercado && <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); setHoja(true); }} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-action">{tarjeta ? E2("Cambiar", "Change") : tarjetas.length === 0 ? E2("Agregar", "Add") : E2("Elegir", "Choose")}</span>}</button>
+          <button type="button" role="radio" aria-checked={!enMercado} onClick={() => setEnMercado(false)} className={opcion(!enMercado)}><span className={radio(!enMercado)} /><span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{E2("Tarjeta", "Card")}</span><span className="block text-[12px] font-medium text-ink/60">{tarjeta ? tarjetaL(tarjeta) : E2("Agrega una tarjeta", "Add a card")}</span></span>{!enMercado && <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); setHoja(true); }} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-action">{E2("Cambiar", "Change")}</span>}</button>
           {modo === "pickup" && <button type="button" role="radio" aria-checked={enMercado} onClick={() => setEnMercado(true)} className={opcion(enMercado)}><span className={radio(enMercado)} /><span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{E2("Pagar en el mercado", "Pay at the market")}</span><span className="block text-[12px] font-medium text-ink/60">{o.ebt ? E2("EBT, efectivo o tarjeta al recoger", "EBT, cash or card at pickup") : E2("Efectivo o tarjeta al recoger", "Cash or card at pickup")}</span></span></button>}
         </div></div>}
       {!local && <div><div className={K}>{E2("CÓMO SE COBRA", "HOW YOU ARE CHARGED")}</div>
@@ -163,8 +160,8 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
         {[E2("Lo que va por peso se pesa delante de ti y se cobra el peso real.", "What goes by weight is weighed in front of you and you pay the real weight."), E2("Si algo no hay, te preguntan antes; si no contestas en 10 minutos, se quita y no se cobra.", "If something is out, they ask first; if you do not answer in 10 minutes, it is removed and not charged."),
           E2("Si el mercado no acepta el pedido en 10 minutos, se libera la retención.", "If the market does not accept within 10 minutes, the hold is released."), ...(o.ebt ? [E2("¿Pagas con EBT? Elige pagar en el mercado al recoger.", "Paying with EBT? Choose to pay at the market at pickup.")] : [])].map((t) => <div key={t} className="mt-1.5 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/75">{t}</div>)}</div>
       {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
-      {miss.length > 0 && !soloTarjeta && <div className="rounded-[14px] bg-pro/[.14] px-3.5 py-3"><div className={K}>{E2("TE FALTA", "STILL NEEDED")}</div>{miss.map((m) => <div key={m} className="mt-1 text-[12.5px] font-semibold text-pro-ink">{m}</div>)}</div>}
-      <div className="hidden lg:flex"><Button block icon={soloTarjeta ? "card" : "bag"} disabled={(miss.length > 0 && !soloTarjeta) || ocupado} onClick={enviarO}>{ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : yo ? E2("Enviar pedido", "Send order") : E2("Entra para enviar", "Sign in to send")}</Button></div>
+      {miss.length > 0 && <div className="rounded-[14px] bg-pro/[.14] px-3.5 py-3"><div className={K}>{E2("TE FALTA", "STILL NEEDED")}</div>{miss.map((m) => <div key={m} className="mt-1 text-[12.5px] font-semibold text-pro-ink">{m}</div>)}</div>}
+      <div className="hidden lg:flex"><Button block icon="bag" disabled={miss.length > 0 || ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : yo ? E2("Enviar pedido", "Send order") : E2("Entra para enviar", "Sign in to send")}</Button></div>
     </div>);
 
   return (
@@ -181,11 +178,11 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
       </div>
       <div data-screen-label="Pedido del mercado · barra" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-ink/[.08] bg-paper/95 px-5 pb-[22px] pt-3 backdrop-blur-[14px] lg:hidden">
         <div className="min-w-0 flex-1"><div className="font-mono text-[9.5px] font-bold tracking-[0.1em] text-ink/60">{local ? E2("PAGAS EN EL MERCADO", "YOU PAY AT THE MARKET") : E2("HOY SE RETIENE", "HELD TODAY")}</div><div className="mt-1 font-display text-[18px] font-extrabold leading-none tracking-[-0.02em]">{money(local ? total : retener)}</div></div>
-        <Button icon={soloTarjeta ? "card" : "bag"} disabled={(yo && miss.length > 0 && !soloTarjeta) || ocupado} onClick={enviarO}>{ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : yo ? E2("Enviar pedido", "Send order") : E2("Entra para enviar", "Sign in to send")}</Button>
+        <Button icon="bag" disabled={(yo && miss.length > 0) || ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : yo ? E2("Enviar pedido", "Send order") : E2("Entra para enviar", "Sign in to send")}</Button>
       </div>
       {V.hoja}
       {hoja && pago && (
-        <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk} nota={`${E2("Se retienen ", "Holding ")}${money(retener)}. ${E2("Se cobra lo que pese.", "You pay what it weighs.")}`}
+        <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk} nota={`${E2("SE RETIENEN ", "HOLDING ")}${money(retener)} · ${E2("SE COBRA LO QUE PESE", "YOU PAY WHAT IT WEIGHS")}`}
           onClose={() => setHoja(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); setEnMercado(false); }} />)}
     </div>
   );

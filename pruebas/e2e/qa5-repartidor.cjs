@@ -104,32 +104,9 @@ async function parteC() {
   const { chromium } = require('playwright');
   const sql = (q) => require('child_process').execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At -v ON_ERROR_STOP=1`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
   const api = (pg, u, b) => pg.evaluate(async ([u, b]) => { const r = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b ?? {}) }); return { st: r.status, ...(await r.json().catch(() => ({}))) }; }, [u, b]);
-  // El pedido en camino con repartidor lo crea la prueba (no depende de la semilla ni de lo que otras pruebas hayan entregado o soltado antes);
-  // al final lo deja como lo encontró: su pedido se va.
-  const CK = 'c0e1c6b0-0a05-4000-8000-0000000000c5';
-  const DRV = sql(`select d.id || '|' || d.user_id from delivery_drivers d where d.business_id = 'sabor-dominicano' and d.status = 'active' order by d.id limit 1`).split('|');
-  const CLI = sql(`select id from users where phone = '+15705550210'`) || sql(`select id from users where phone <> '' order by created_at, id limit 1`);
-  // Nada se borra (estados): si una corrida anterior dejó su pedido, se reutiliza; al terminar queda cancelado.
-  const PREV = sql(`select id || '|' || number from operations where client_key = '${CK}'`).split('|');
-  const NUM = PREV[1] || sql(`select nextval('operations_order_seq')::text`);
-  let OPID = '';
-  if (DRV[0] && PREV[0]) { sql(`update operations set status = 'confirmed', stage = 'on_the_way', driver_id = ${DRV[0]} where id = ${PREV[0]}`); OPID = PREV[0]; }
-  else if (DRV[0]) OPID = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, pay_mode, subtotal_cents, tax_cents, total_cents, sent_at, answered_at, confirmed_at, ready_at, client_key, driver_id, is_test, details)
-    values ('${NUM}', 'order', 'hzl', 'sabor-dominicano', '${CLI}', 'confirmed', 'on_the_way', 'delivery', 'entrega', 900, 54, 1254, now() - interval '35 minutes', now() - interval '33 minutes', now() - interval '33 minutes', now() - interval '15 minutes', '${CK}', ${DRV[0]}, true, '{"to":{"street":"701 N Wyoming St","zip":"18201"}}'::jsonb) returning id`).split('\n')[0];
-  if (OPID && sql(`select count(*) from delivery_tracks where operation_id = ${OPID}`) === '0') {
-    sql(`insert into delivery_tracks (operation_id, city_id, business_id, rider_user_id, driver_id, started_step, sharing_from, customer_from, is_test) values (${OPID}, 'hzl', 'sabor-dominicano', '${DRV[1]}', ${DRV[0]}, 'recogi', now() - interval '8 minutes', now() - interval '8 minutes', true)`);
-  }
-  const op = OPID ? NUM : '';
-  ok(!!op, `la prueba prepara un pedido de Sabor Dominicano en camino con repartidor (${op || 'ninguno'})`);
-  const limpiar = () => { if (OPID) sql(`update operations set status = 'cancelled' where id = ${OPID}`); };
+  const op = sql(`select o.number from operations o join delivery_drivers d on d.id = o.driver_id where o.business_id = 'sabor-dominicano' and o.status = 'confirmed' and o.stage = 'on_the_way' and d.status = 'active' order by o.id limit 1`);
+  ok(!!op, `la semilla trae un pedido de Sabor Dominicano en camino con repartidor (${op || 'ninguno'})`);
   if (!op) return;
-  try { await panelC(op); } finally { limpiar(); }
-}
-
-async function panelC(op) {
-  const { chromium } = require('playwright');
-  const sql = (q) => require('child_process').execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At -v ON_ERROR_STOP=1`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
-  const api = (pg, u, b) => pg.evaluate(async ([u, b]) => { const r = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b ?? {}) }); return { st: r.status, ...(await r.json().catch(() => ({}))) }; }, [u, b]);
   const dueno = sql(`select right(u.phone, 10) from businesses b join users u on u.id = b.owner_user_id where b.id = 'sabor-dominicano'`);
   const br = await chromium.launch();
   try {
@@ -139,9 +116,8 @@ async function panelC(op) {
     const ac = await api(pg, '/api/cuenta/codigo', { telefono: dueno });
     await api(pg, '/api/cuenta/verificar', { telefono: dueno, codigo: ac.codigoPrueba });
     // 11 dic · Hoy va por pestañas: el pedido en camino está en «En camino» (con el buscador por su número, aunque haya más de 20).
-    await pg.goto(ENT.B + `/panel/sabor-dominicano/hoy?h=camino&q=${op}`);
-    await pg.getByText(`Pedido #${op}`).first().click({ timeout: 30000 });
-    await pg.getByText('REPARTIDOR').first().waitFor({ timeout: 30000 }).catch(() => {});
+    await pg.goto(ENT.B + `/panel/sabor-dominicano/hoy?h=camino&q=${op}`); await pg.waitForTimeout(2000);
+    await pg.getByText(`Pedido #${op}`).first().click(); await pg.waitForTimeout(2000);
     const t = (await pg.locator('body').innerText()).replace(/\s+/g, ' ');
     ok(/REPARTIDOR/.test(t) && /Va en camino/.test(t), 'el detalle muestra al repartidor «Va en camino»');
     ok(!/Sin repartidores en la app/.test(t), 'y no dice «Sin repartidores en la app»');

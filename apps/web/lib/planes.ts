@@ -111,7 +111,7 @@ export async function empezarPlan(userId: string, f: PlanIn, entorno: string): P
          from items i join businesses b on b.id = i.business_id join cities ci on ci.id = b.city_id, users u where i.id = $1::bigint and u.id = $2`, [f.svc, userId])).rows[0]!;
     const casa = (await c.query<{ id: string; dir: string; tenure: string; enZona: boolean }>(
       `select h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, h.tenure,
-              coalesce(a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344), true) as "enZona"
+              coalesce(a.geo is null or b.geo is null or ST_DWithin(a.geo, b.geo, coalesce(b.service_radius_mi, 20) * 1609.344), true) as "enZona"
          from user_homes h join user_addresses a on a.id = h.address_id join businesses b on b.id = $2
         where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1`, [userId, f.negocio])).rows[0];
     if (!casa) return no("Agrega tu casa.", "Add your home.");

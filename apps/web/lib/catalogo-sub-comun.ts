@@ -27,10 +27,6 @@ export const MARCAS: [string, string][] = [["acura", "Acura"], ["alfa", "Alfa Ro
   ["kenworth", "Kenworth"], ["kia", "Kia"], ["landrover", "Land Rover"], ["lexus", "Lexus"], ["lincoln", "Lincoln"], ["mack", "Mack"], ["mazda", "Mazda"], ["mercedes", "Mercedes-Benz"], ["mini", "Mini"], ["mitsubishi", "Mitsubishi"], ["nissan", "Nissan"],
   ["peterbilt", "Peterbilt"], ["porsche", "Porsche"], ["ram", "Ram"], ["subaru", "Subaru"], ["tesla", "Tesla"], ["toyota", "Toyota"], ["vw", "Volkswagen"], ["volvo", "Volvo"], ["otra", "Otra marca"]];
 export const MARCAS_TALLER = MARCAS.filter((m) => m[0] !== "otra");
-/* El texto de un vehículo en una solicitud, una cita o una urgencia («2016 Honda Civic»): la marca se guarda por su clave (MARCAS) y se escribe con su
-   nombre; «otra» no se escribe (el modelo ya lo dice). */
-export const vehiculoTexto = (anio: number | string, marca: string, modelo: string): string =>
-  [String(anio ?? ""), marca === "otra" ? "" : MARCAS.find((m) => m[0] === marca)?.[1] ?? String(marca ?? ""), String(modelo ?? "")].map((x) => x.trim()).filter(Boolean).join(" ");
 
 /* Tipos de vehículo que atiende un negocio: lista cerrada. */
 export const TIPOS_VEH: Record<string, Bi2> = { carro: { es: "Carro", en: "Car" }, suv: { es: "SUV o camioneta", en: "SUV or pickup" }, van: { es: "Van", en: "Van" }, moto: { es: "Moto", en: "Motorcycle" }, diesel: { es: "Diésel", en: "Diesel" },

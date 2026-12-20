@@ -184,15 +184,6 @@ SMS · WhatsApp API · envío de correo (SES) · Stripe · tiendas Apple ($99/a�
   `telNuevo(q1)`) es el único generador: saca los libres con una consulta, avisa al pasar del 90 % ocupado (una vez por proceso) y su error final dice la orden
   que recrea la base local: `docker rm -f <base> && docker volume rm <base>-data && <variables PRUEBAS_*> bash pruebas/servir/base.sh`. Los números de
   cuentas purgadas o fusionadas ya salen libres (su `users.phone` queda vacío). Guardián `telefonoPruebaAvisaLlena`; al revés: `alreves9btel`.
-- **Una prueba en un iPhone o un iPad de verdad (WebKit), aquí (19 dic).** El WebKit de Playwright está instalado en la máquina de trabajo (junto al
-  Chromium): `node pruebas/correr.mjs --dispositivo iphone-se <prueba>` (o `ipad`, `escritorio-1024`…) corre esa prueba con el motor y el ancho del
-  dispositivo, contra el servidor ya servido (`bash pruebas/servir/servir.sh completo`). Un fallo de la nocturna de anchos se reproduce así antes de
-  arreglarlo (rojo antes, verde después); ya no se infiere del registro. Una prueba que necesita cambiar lo que la pantalla manda envuelve `fetch` en la
-  página (`cambiarCuerpo` en `of-auto-esp.cjs`): cambiar el cuerpo con `route()` no actúa en WebKit.
-- **La base limpia, como la del CI (20 dic, decisión CU).** `bash pruebas/servir/limpia.sh levantar` crea al lado una base recién sembrada (migraciones y
-  semilla, sin el contenido de muestra) y sirve ahí el build ya hecho en :3120; `… correr <prueba>…` corre las pruebas NUEVAS de un mandato contra
-  ella; `… quitar` la apaga. Es un paso de la verificación única del mandato: una prueba que solo pasa con los datos de la base de trabajo sale roja
-  en el CI media hora después.
 
 ## La sesión arranca lista (3 dic, decisión del fundador, punto 2)
 - `.claude/hooks/session-start.sh` corre al arrancar o reanudar cada sesión en la nube (`.claude/settings.json`, SessionStart; solo con
