@@ -1,0 +1,103 @@
+# Mapa · Catálogo por subcategoría
+
+Mapa del 20 dic (commit 458a61bf). Si el código cambió, manda el código: actualiza este mapa en el mismo commit.
+
+## 1. Tablas (base local, `pg_constraint`)
+| Pieza | Nace en | Contenido hoy |
+|---|---|---|
+| `subcategory_profiles` | `0484_catalogo_por_subcategoria.sql:24` | PK `subcategory_id` (FK `subcategories`), `family`, `cta`, `kinds text[]`, `ask jsonb`, `biz_fields text[]`, `staff_label jsonb`, `updated_at/by`. 40 filas, todas `NEG-AUTO-*` |
+| `service_templates` | `0484…:48` | `id`, `subcategory_id`, `key`, `sort`, `name`, `descr`, `svc_kind`, `duration_min`, `attrs`, `questions`, `coordina`, `status`, `updated_*`; único `(subcategory_id, key)`. 428 filas. Sin columna de precio |
+| `items.subcategory_id`, `items.template_id` | `0484…:80-81` | Columnas nulas; FK `items_subcategory_fk` e `items_template_fk` (`not valid`, :84-87) |
+| `subcategory_merges.item_ids` | `0484…:95` | Fusionar/separar (`catalogo_fusionar`, `catalogo_separar`, :104-154) mueven `items.subcategory_id` |
+| `businesses.subcategory_ids`, `businesses.category_attrs` (`->'esp'`) | previas | Las lee `lib/oficios.ts` (esp) y las consultas de categoría; 0486 solo agrega filtros y sinónimos de Auto |
+
+Otras migraciones del motor (solo Auto): 0485 carga de contenido; 0486 `filter_options` y `synonyms` de NEG-AUTO; 0487 placa/VIN/respuestas (`user_vehicles`, `operations`, `service_requests`; tope `octet_length(customer_answers::text) <= 8000`); 0488 dirección del carro; 0494 modos `pq`/`pz` y lugar «al taller».
+
+Checks vigentes (consulta `pg_get_constraintdef`):
+| Columna | Valores permitidos | ¿Cerrado a Auto? |
+|---|---|---|
+| `family` | taller, rapido, domicilio, cotiza, cristales, estetica, llantas, urgencia, piezas, flota | Sí: son las familias de Auto |
+| `cta` | reservar, cotizar, pedir, llamar, piezas | No (genéricos; «piezas» es de Auto) |
+| `kinds` / `svc_kind` | lista de 35 formas (fijo, desde, cotiza, diag, lav, goma, insp, grua, visita, hora, area, pres, emer, plan, cons, tele, walk, free, proc, pct, pack, unid, asiento, priv, caja, cover, lista, mesa, vip, evento, fecha, curso, mes, semana, clase); `kinds` con ≥ 1 | No: ya incluye las de otros rubros |
+| `ask` | solo claves veh, vin, fotos, ubic (req/opt/no), sintomas, seguro (booleanos) | Sí en las claves (vocabulario de vehículo) |
+| `biz_fields` | ≤ 20, cada clave `^[a-z0-9_]{2,40}$` (la lista de claves vive en el servidor, ESP) | No en la base |
+| `staff_label` | nulo u objeto `{es,en}`, es 2–40, en ≤ 40 | No |
+| `attrs` | claves rng, sz, days, w, walk, per, cred, alt, free, mh, u, min, sur, fr, cls, sym, inc, no, x | No |
+| `questions` | arreglo ≤ 3 de objetos con `es` | No |
+| `status` | on, off | No |
+Ningún check de estas tablas nombra `NEG-AUTO` (consulta `pg_get_constraintdef ilike '%NEG-AUTO%'`: 0 filas).
+
+## 2. Fuente y guardián
+- Fuente: `packages/db/catalogo/auto.json` (único archivo). Forma: `{categoria:"NEG-AUTO", version:1, subcategorias:[{id, nombre, familia, cta, kinds[], ask{}, biz_fields[], equipo{es,en}, servicios:[{key, es, en, desc{es,en}, kind, dur, attrs{}, preguntas[{es,en}], coordina?}]}]}`.
+- Generador: `scripts/catalogo/generar.mjs` (`[rubro] [--revisar]`); rubro por defecto `auto` (:23); lee `KINDS.<rubro>` de `lib/oficios.ts` (:32-34) y valida contra él (:66, :85); escribe `NNNN_catalogo_<rubro>_v<version>.sql` (hoy 0485). Solo inserta lo que falta (`on conflict do nothing`).
+- Guardián `catalogoPorSubcategoria` (`guardianes/run.mjs:3109`) fija: sin precio en la plantilla; `status` on/off sin borrar; `hacer()` exige permiso `cat/editar` y transacción; cada acción de `acciones-catalogo-sub.ts` audita y pide motivo; `validarPerfil(KINDS[rubro]…)` y `validarPlantilla(p.kinds…)` en el servidor; `acciones-oficios.ts` liga solo a subcategorías del negocio, formas de cobrar del perfil, plantilla encendida y precio; `CATEGORIAS_CON_EXPERIENCIA` presente en `perfilGuardar` y `plantillaAgregar`; `server-only` en `catalogo-sub.ts`; y corre `generar.mjs <rubro> --revisar` por cada JSON de `packages/db/catalogo/`.
+- Guardián hermano `reservaPorServicio` (`run.mjs:3152`): ask/preguntas/placa/VIN de la reserva.
+
+## 3. Servidor
+`apps/web/lib/catalogo-sub.ts` (150 líneas, `server-only`):
+| Export | Qué hace |
+|---|---|
+| `FAMILIAS`:13, `CTAS`:14 | listas cerradas (espejo de los checks). FAMILIAS = **fijo de Auto** |
+| `Familia, Cta, Pide, Ask, Perfil, Plantilla` | tipos |
+| `perfilesDe(subIds)`:28 | perfiles por subcategoría, una consulta |
+| `plantillasDe(subIds, soloEncendidas)`:38 | plantillas, una consulta |
+| `validarPerfil(kindsRubro, p)`:60 | valida familia, cta, kinds, ask (ASK3/ASKB :56), biz contra `ESP`, equipo. Usa **ESP** (Auto) |
+| `wPlantilla(ubic, w)`:85 | coherencia lugar/`ask.ubic`; textos «a donde está el carro» (Auto) |
+| `validarPlantilla(kindsPerfil, p)`:91 | valida plantilla; `ATTRS`:57, `W`:58 |
+| `askServicio(negocio, svc)`:124 | `{ask, preguntas}` leídos de `items`→`subcategory_profiles`/`service_templates`; null sin perfil |
+| `pidePlacaVin`:120, `respuestasDe`:139, `RESPUESTAS_MAX_BYTES`:123, `vehiculoTexto`:7 | reserva: placa/VIN, respuestas (≤ 3, sin teléfonos), texto de vehículo (**Auto**) |
+
+`apps/web/lib/catalogo-sub-comun.ts` (105 líneas, cliente y servidor):
+| Export | Línea | ¿Fijo de Auto? |
+|---|---|---|
+| `CATEGORIAS_CON_EXPERIENCIA` | 8 | `["NEG-AUTO"]` |
+| `KIND_ETIQ`, `kindEtiqueta` | 11,16 | 14 formas con rótulo (no las 35 del check) |
+| `DONDE_ETIQ` | 19 | genérico (w) |
+| `MARCAS`, `MARCAS_TALLER` | 25,29 | marcas de vehículo |
+| `vehiculoTexto` | 32 | vehículo |
+| `TIPOS_VEH`, `TIPOS_VEH_IDS` | 36-38 | vehículo |
+| `ESP`, `ESP_PUB`, `espPublica`, `ESP_GUARDA`, `espEtiqueta`, `TIPO_ETIQ` | 43-67 | 13 claves de `biz_fields`: todas de taller/vehículo |
+| `FAMILIA_PUB`, `familiaPub` | 71-76 | 10 familias de Auto |
+| `CTA_ETIQ`, `ctaEtiqueta` | 78 | «piezas» es de Auto |
+| `VEH_COMPAT`, `ESP_FILTRO`, `VEH_FILTRO` | 86-90 | vehículo / filtros de NEG-AUTO |
+| `ASK_ETIQ` | 93 | veh, vin, fotos, ubic, sintomas, seguro |
+| `ctaPatrocinado` | 100 | regla de botón del patrocinado |
+
+Importan `catalogo-sub` o `-comun` (25 archivos): `lib/{admin-catalogo,admin-cotizaciones,categoria-vista,categoria,citas-panel,citas,oficios-publico,oficios,solicitudes,visitas}.ts`; `app/admin/{CatalogoSub.tsx,acciones-catalogo-sub.ts}`; `app/panel/{Oficios.tsx,acciones-oficios.ts}`; `app/(app)/c/[slug]/CategoriaVista.tsx`; `app/(app)/n/[id]/{Oficios.tsx, pieza/{Pieza,page}, preestimado/{PreEstimado,page}, presupuestos/{PresupuestosAuto,page}, visita/{Visita,page}}`.
+Lectores de `askServicio`: `lib/solicitudes.ts:114,777,887`, `lib/visitas.ts:128`, las 4 `page.tsx` de `n/[id]`. Lectores de `perfilesDe`/`plantillasDe`: `lib/oficios.ts:82-84`, `lib/admin-catalogo.ts:220`, `acciones-catalogo-sub.ts:62,92,127,164`, `acciones-oficios.ts:79,84,122,152`.
+
+## 4. Las tres puntas
+**(a) Super Admin › Catálogo** (`app/admin/Catalogo.tsx:16` importa `SubFicha`; `app/admin/CatalogoSub.tsx:51`): rótulos `FAM`:29, `CTA`:30, `KIND`:31, `PIDE`:32; `conExp`:62 = `CATEGORIAS_CON_EXPERIENCIA.includes(cat)`. Datos: `lib/admin-catalogo.ts:215-225` (`kinds = KINDS[rubroDe(cat)]`, `[]` si no es auto/hogar). Acciones `app/admin/acciones-catalogo-sub.ts`: `perfilGuardar`:49 (familia, botón, formas, ask, datos del negocio, equipo), `plantillaAgregar`:82, `plantillaEditar`:114, `plantillaEstado`:149, `plantillaMover`:177; todas con motivo, auditoría y permiso.
+**(b) Panel del negocio**: datos `oficiosPanel` (`lib/oficios.ts:53`; perfiles y sugeridas :82-84). «Sugeridos para tu negocio» = `app/panel/Oficios.tsx:102` (crea el servicio con `oficioGuardar`, `acciones-oficios.ts:43`; valida subcategoría propia y kind del perfil :79-84). «Datos de tu especialidad» = `Oficios.tsx:278` → `especialidadGuardar` (`acciones-oficios.ts:146`; valida contra `ESP`, `MARCAS_TALLER`, `TIPOS_VEH_IDS`; escribe `category_attrs.esp` y recalcula filtros, `oficios.ts:170-195`). Otras: `herramientaGuardar`:117, `citasOficioGuardar`:180.
+**(c) Página pública**: ficha `app/(app)/n/[id]/Oficios.tsx`: `accionDe`:85 (cta del perfil → reservar/cotizar/piezas/llamar), `ctaEtiqueta`:109-111; `lib/oficios-publico.ts:62-64` trae `sp.cta` y `sp.ask` por servicio. Lista de categoría: `lib/categoria.ts:215` arma `perfilSub {cta, familia, cita}` (solo si `cat = 'NEG-AUTO'`); `CategoriaVista.tsx:76` usa `ctaPatrocinado`; `lib/categoria-vista.ts:175-183` fila «Qué necesitas» con `AUTO_FAMILIAS` y `familiaPub`. Pantallas que leen `ask`: `visita/Visita.tsx:59-110`, `pieza/Pieza.tsx:39`, `preestimado/PreEstimado.tsx:41-134`, `presupuestos/PresupuestosAuto.tsx`; servidor `visitas.ts:128`, `solicitudes.ts:114,777,887`.
+
+## 5. «Tipo de negocio» deducido hoy fuera de los perfiles (apps/web/lib)
+| Mapa | Archivo:línea | Clave | Tipos |
+|---|---|---|---|
+| `proKind` + `PK` | salud-pro-comun.ts:8,11 | rango del id `NEG-PRO-NN` | 6 (9 rangos) |
+| `KS` | noche.ts:16 | nombre ES de la subcategoría | 14 (23 pares) |
+| `KS_INM` | inmuebles-comun.ts:14 | nombre | 8 (45 pares) |
+| `KS_FE` | fe-comun.ts:11 | nombre | 9 (43 pares) |
+| `KS_EDU` | inscripciones-publico.ts:27 | nombre | 3 (12 pares) |
+| `KS` | transporte.ts:14 | nombre | 12 (29 pares) |
+| `KS_AUTOS` | autos-comun.ts:14 | nombre | 15 (39 pares) |
+| `KS_DEP`, `kindDepDe` | deporte-comun.ts:8,17 | nombre (+ override) | 11 (46 pares) |
+| `KS_NINOS`, `KINDS_NINOS`, `kindNinosDe` | ninos-comun.ts:8,14,16 | nombre (+ override) | 10 (26 pares) |
+| `LUGAR_SQL` | categoria.ts:95 | ids `NEG-FOOD-01/06/07/42/49`, `operation` | 5 (truck, casa, cafe, panaderia, restaurante) |
+Otros comparados por texto: `fe-comun.ts:59`, `fe-publico.ts:66,135`, `fe.ts:40`, `inmuebles-comun.ts:81`, `autos.ts:395`. `merc-publico.ts` no deduce tipo por subcategoría (usa `items.shop_kind`).
+
+## 6. Pruebas y guardianes
+- Guardianes: `catalogoPorSubcategoria` (run.mjs:3109), `reservaPorServicio` (:3152); «al revés» `pruebas/alreves/alrevesCatalogoSub.cjs` (reparto-alreves.json: parte 2) y `alrevesReservaServicio.cjs`.
+- e2e (`pruebas/e2e/`): `adm-auto-cat`, `of-auto-sug`, `cat-auto-fam`, `vi-auto-ask`, `vi-auto-pantalla`, `c2a-admin`, `c2a-panel`, `c2a-pieza`, `c2a-cotizar`, `c2a-cliente-pieza`, `c2a-cliente-cot` (todos `.cjs`).
+
+## 7. Sitios cerrados a Auto dentro del motor
+1. `lib/catalogo-sub-comun.ts:8` `CATEGORIAS_CON_EXPERIENCIA = ["NEG-AUTO"]` (lo leen `acciones-catalogo-sub.ts:57,91` y `CatalogoSub.tsx:62`).
+2. `lib/oficios.ts:13-16` `Rubro = "auto"|"hogar"` y `KINDS` (auto 8, hogar 7); `:45` `rubroDe`; `:110`, `:122`, `:130` ramas `rubro === "auto"`.
+3. `lib/admin-catalogo.ts:220,225` (`kinds` vacío fuera de auto/hogar); `acciones-catalogo-sub.ts:60` `KINDS[rubro]`.
+4. `app/panel/acciones-oficios.ts:83` (`cat === "NEG-AUTO"`, w por perfil), `:119` (`auto`), `:185` (`K` de citas de Auto).
+5. `lib/categoria.ts:213,215` (`perfilSub` solo `NEG-AUTO`); `CategoriaVista.tsx:76`; `categoria-vista.ts:175-187` (`AUTO_FAMILIAS`, `catorce("NEG-AUTO"…)`).
+6. `lib/oficios-publico.ts:56,58` (`category_id in ('NEG-AUTO','NEG-HOGAR')`, rubro auto/hogar); `lib/visitas.ts:57,61`; `lib/solicitudes.ts:111,562,600,610,796,905`.
+7. `catalogo-sub-comun.ts`: `FAMILIA_PUB`:71, `CTA_ETIQ`:78, `ESP`:43, `MARCAS`:25, `TIPOS_VEH`:36, `VEH_COMPAT`/`ESP_FILTRO`/`VEH_FILTRO`:86-90, `ASK_ETIQ`:93; `catalogo-sub.ts:13` `FAMILIAS`.
+8. Base: check `family` de `subcategory_profiles` (0484:26) y claves de `ask` (0484:34).
+9. Fuente: `scripts/catalogo/generar.mjs:23` (rubro por defecto `auto`) y `:32-34` (lee `KINDS.<rubro>`); solo existe `packages/db/catalogo/auto.json`.
+10. Guardián `run.mjs:3110` (rutas fijas, `KINDS[rubro]`, `CATEGORIAS_CON_EXPERIENCIA`).

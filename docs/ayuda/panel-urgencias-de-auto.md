@@ -1,0 +1,132 @@
+# Urgencias de Auto y citas a domicilio en tu panel · Auto emergencies and at-location appointments in your dashboard
+
+_Pantallas: Panel › Hoy (arriba, en rojo, **Ver y aceptar**), el detalle de la urgencia, Panel › Citas (el detalle de la cita a domicilio), Tu herramienta y
+Lo que vendes › **Servicios**. Versión: 19 dic 2026. Audiencia: negocio. Tema: panel._
+
+## Qué hace
+Recibes urgencias en carretera de gente cercana y atiendes las citas de Auto que van a donde está el carro. La urgencia se paga al terminar; no se
+retiene tarjeta al pedir ni al aceptar.
+
+## Para recibir urgencias de Auto
+Tu negocio debe cumplir todo esto; si falta algo, no te llegan:
+- Negocio de Auto **activo**, con **plan Pro**.
+- **Atiendes las 24 horas** encendido, en Tu herramienta › Datos de tu especialidad (24/7).
+- **Ubicación** puesta, en la misma ciudad que el carro; tu zona de servicio debe cubrir el punto.
+- Un **servicio de grúa** vivo y en venta, con los **tipos** que atiende: Remolque, Ponchadura, Sin gasolina, Paso de corriente o Abrir el carro.
+  Cada urgencia llega solo a quien atiende ese tipo.
+- Se avisa a los negocios más cercanos primero, hasta el tope que fija To'Latino.
+
+## Qué urgencias atiendes
+En **Lo que vendes › Servicios**, abre tu servicio de grúa. Verás **Qué urgencias atiendes** con cinco opciones: **Remolque**, **Ponchadura**,
+**Sin gasolina**, **Paso de corriente** y **Abrir el carro**. Toca las que haces; las marcadas se ven resaltadas. Toca otra vez para quitar una. Al
+guardar el servicio, solo te llegan urgencias de esos tipos.
+- **Si no marcas ninguna**, recibes las de tus especialidades (por ejemplo, un negocio de llantas recibe Ponchadura).
+- Este bloque solo sale en el servicio de grúa; en los demás servicios no hay nada que marcar.
+
+## Cómo se usa
+1. La urgencia sale **arriba en Hoy, en rojo**: «EMERGENCIA #{n}», el tipo, las millas hasta el carro y cuántos minutos quedan. Te llega también el aviso
+   «EMERGENCIA cerca». Toca **Ver y aceptar**.
+2. **Antes de aceptar** ves el tipo, **tus millas hasta el carro** y **tu salida** (el precio que pusiste a ese servicio). La dirección, la referencia,
+   el punto y el destino **no se muestran**: el servidor solo te da la zona aproximada.
+3. **Aceptar · salgo ahora** la toma si nadie la tomó antes (gana el primero). Te dice «Es tuya. El cliente ya sabe que vas en camino.»
+4. **Después de aceptar** ves la dirección exacta y puedes abrir **Ver la visita**: la cita muestra **Dónde está el carro** con la dirección, la
+   referencia y la franja. Solo la ve el negocio que aceptó, y no la vista de solo lectura del equipo.
+5. Si otro negocio aceptó primero, ves «Ya la tomó otro negocio». Si pasaron los minutos, «Se cerró sin que nadie la tomara».
+
+## Pasos de la cita a domicilio
+La cita de Auto que va a donde está el cliente (por la urgencia o porque reservó un servicio a domicilio) usa los mismos pasos que Hogar. La cita de
+taller sigue con **Recibí el carro** y **Lo entregué**, sin cambios.
+
+| Cuándo | Botones |
+|---|---|
+| Cita confirmada, el día de la cita | **Voy en camino** (le llega el aviso «Va en camino»), **Llegué**, **No había nadie** |
+| Ya estás donde está el carro | **Empezar**, o **Terminé** |
+| Con estimado | El estimado y luego **Terminé**; **Encontré algo más** para agregar |
+| Terminaste | **Cerrar la visita**; el cliente recibe «Servicio terminado» y revisa el trabajo |
+
+- **No había nadie** solo se puede marcar **desde que empieza la franja**. La cita se cierra como «No había nadie» y el cliente recibe «No te
+  encontraron». Si hubo depósito, se queda contigo; si no, no se cobra nada.
+- El cierre de una cita a domicilio no dice que se entregó o recogió el carro.
+- En el detalle de la cita ves **Vehículo**, **El cliente: Vas donde está el carro**, **Dónde está el carro** y **Franja**. Antes de confirmar, esta fila
+  dice «Zona aproximada · {n} mi» o «La dirección se ve al confirmar».
+
+## Qué pasa en cada caso
+| Caso | Qué pasa |
+|---|---|
+| Dos negocios aceptan a la vez | Gana uno; el otro ve «Ya la tomó otro negocio» y le llega el aviso. |
+| Pasaron los minutos | «Pasaron los {n} minutos: la emergencia se cerró.» |
+| Tu plan no es Pro o el 24/7 está apagado | «Para tomar urgencias necesitas el plan Pro con 24/7 encendido.» |
+| El cliente reserva un servicio a domicilio fuera de tu zona | No lo puede enviar: «Queda fuera de la zona de {tu negocio}». |
+
+**Los plazos y topes** (cuántos minutos hay para aceptar, cuántas urgencias pide una persona por día y a cuántos negocios llega cada una) los fija
+To'Latino en su Configuración; la pantalla siempre dice el que vale en ese momento.
+
+## Preguntas frecuentes
+**¿Por qué no veo la dirección antes de aceptar?** Es una regla de privacidad: solo el que acepta la ve.
+**¿Cobro dentro de la app?** La urgencia se paga al terminar, al precio de tu servicio; no se retiene tarjeta antes.
+**¿Se puede reservar un servicio a domicilio en línea?** Sí, con plan Pro y tus horas puestas; el cliente elige una franja de 2 horas.
+
+## English
+
+### What it does
+You receive roadside emergencies from nearby people and handle the Auto appointments that go to where the car is. The emergency is paid when it is
+done; no card is held when it is requested or accepted.
+
+### To receive Auto emergencies
+Your business must meet all of this; if something is missing, they do not reach you:
+- An **active** Auto business, on the **Pro plan**.
+- **Open 24 hours** turned on, in Your tool › Your specialty details (24/7).
+- A **location** set, in the same city as the car; your service area must cover the spot.
+- A live **tow service** on sale, with the **types** it handles: Tow, Flat tire, Out of gas, Jump start or Car lockout. Each emergency goes only
+  to those that handle that type.
+- The closest businesses are notified first, up to the limit To'Latino sets.
+
+### Which emergencies you take
+In **What you sell › Services**, open your tow service. You will see **Which roadside jobs you take** with five options: **Tow**, **Flat tire**,
+**Out of gas**, **Jump start** and **Car lockout**. Tap the ones you do; the marked ones are highlighted. Tap again to remove one. When you save the
+service, you only get emergencies of those types.
+- **If you mark none**, you get the ones for your specialties (for example, a tire shop gets Flat tire).
+- This block only shows on the tow service; other services have nothing to mark.
+
+### How to use it
+1. The emergency shows **at the top of Today, in red**: «EMERGENCY #{n}», the type, the miles to the car and how many minutes are left. You also get the
+   notice «EMERGENCY nearby». Tap **View and accept**.
+2. **Before accepting** you see the type, **your miles to the car** and **your call-out** (the price you set on that service). The address, the reference,
+   the point and the destination **are not shown**: the server only gives you the approximate area.
+3. **Accept · leaving now** takes it if nobody took it first (the first one wins). It says «It is yours. The client knows you are on the way.»
+4. **After accepting** you see the exact address and can open **See the visit**: the appointment shows **Where the car is** with the address, the
+   reference and the window. Only the business that accepted sees it, and not the read-only team view.
+5. If another business accepted first, you see «Another business took it». If the minutes passed, «It closed without anyone taking it».
+
+### Steps of the at-location appointment
+An Auto appointment that goes to where the customer is (from the emergency or because they booked an at-location service) uses the same steps as Home.
+The shop appointment keeps **Car received** and **Handed back**, unchanged.
+
+| When | Buttons |
+|---|---|
+| Confirmed appointment, on the day | **On my way** (the customer gets the notice «On the way»), **I arrived**, **Nobody home** |
+| You are where the car is | **Start**, or **Done** |
+| With an estimate | The estimate and then **Done**; **Found something else** to add |
+| You finished | **Close the visit**; the customer gets «Service done» and checks the work |
+
+- **Nobody home** can only be marked **once the window has started**. The appointment closes as «Nobody home» and the customer gets «They could not find
+  you». If there was a deposit, you keep it; if not, nothing is charged.
+- The closing of an at-location appointment does not say the car was handed back or picked up.
+- In the appointment detail you see **Vehicle**, **The client: You go to the car**, **Where the car is** and **Window**. Before you confirm, that row
+  says «Approximate area · {n} mi» or «The address shows once you confirm».
+
+### What happens in each case
+| Case | What happens |
+|---|---|
+| Two businesses accept at the same time | One wins; the other sees «Another business took it» and gets the notice. |
+| The minutes passed | «The {n} minutes passed: the emergency closed.» |
+| Your plan is not Pro or 24/7 is off | «To take emergencies you need the Pro plan with 24/7 on.» |
+| A customer books an at-location service outside your area | They cannot send it: «It is outside {your business}'s service area». |
+
+**The time limits and caps** (how many minutes to accept, how many emergencies one person can request per day and how many businesses get each one) are
+set by To'Latino in its Settings; the screen always shows the one in force at that moment.
+
+### FAQ
+**Why don't I see the address before accepting?** It is a privacy rule: only the one that accepts sees it.
+**Do I charge inside the app?** The emergency is paid when it is done, at the price of your service; no card is held beforehand.
+**Can an at-location service be booked online?** Yes, with the Pro plan and your hours set; the customer picks a 2-hour window.

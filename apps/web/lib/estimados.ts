@@ -37,7 +37,7 @@ async function tarjetaDe(negocio: string): Promise<{ on: boolean; cuenta: string
 const EST_K: Record<string, string[]> = { auto: ["diag", "desde", "cotiza"], hogar: ["visita", "pres", "hora", "area"] };
 export const conEstimado = (rubro: string | null | undefined, k: string | null | undefined) => !!rubro && !!k && (EST_K[rubro] ?? []).includes(k);
 
-type Op = { id: string; numero: string; biz: string; city: string; cat: string; uid: string; status: string; detail: string | null; det: { rubro?: string; svcId?: string } | null; sub: number; k: string | null; a: { cred?: boolean; free?: boolean } | null };
+type Op = { id: string; numero: string; biz: string; city: string; cat: string; uid: string; status: string; detail: string | null; det: { rubro?: string; svcId?: string; emer?: unknown } | null; sub: number; k: string | null; a: { cred?: boolean; free?: boolean } | null };
 const SEL = `select o.id::text, o.number as numero, o.business_id as biz, o.city_id as city, b.category_id as cat, o.user_id::text as uid, o.status, o.status_detail as detail, o.details as det,
                     o.subtotal_cents as sub, i.svc_kind as k, i.svc_attrs as a
                from operations o join businesses b on b.id = o.business_id left join items i on i.id = entero_o_nulo(o.details->>'svcId')
@@ -180,10 +180,15 @@ async function insertarLineas(c: PoolClient, o: Op, estId: string, L: LineaOk[],
   return true;
 }
 
-async function abrirEstimado(c: PoolClient, negocio: string, numero: string, porCliente: string | null): Promise<Op | null> {
+/* Una urgencia de auxilio de Auto (la cita que nace de aceptarEm) se paga al negocio al terminar, al precio de salida: nunca lleva estimado ni
+   «algo más» en la app. La de Hogar sí (lo que haga falta después de la salida se cotiza en la app). La regla vive solo aquí. */
+const URGENCIA_AUTO = no("Una urgencia de auxilio no lleva estimado ni extras en la app: se paga al negocio al terminar.", "A roadside emergency has no estimate or extras in the app: it is paid to the business when the job is done.");
+async function abrirEstimado(c: PoolClient, negocio: string, numero: string, porCliente: string | null): Promise<Op | typeof URGENCIA_AUTO | null> {
   await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
   const o = (await c.query<Op>(`${SEL} and o.business_id = $1 and o.number = $2 ${porCliente ? "and o.user_id = $3" : ""} for update of o`, porCliente ? [negocio, numero, porCliente] : [negocio, numero])).rows[0] ?? null;
-  return o && (o.det?.rubro === "auto" || o.det?.rubro === "hogar") ? o : null;
+  if (!o || !(o.det?.rubro === "auto" || o.det?.rubro === "hogar")) return null;
+  if (o.det.rubro === "auto" && o.det.emer) return URGENCIA_AUTO;
+  return o;
 }
 const YA = no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
 const negocioDe = async (numero: string, userId: string) => (await db().query<{ b: string }>(`select business_id as b from operations where number = $1 and user_id = $2 and kind = 'appointment'`, [numero, userId])).rows[0]?.b ?? null;
@@ -208,6 +213,7 @@ export async function mandarEstimado(negocio: string, numero: string, actorId: s
   const r = await txAuditada(alGuardar, async (c): Promise<Res> => {
     const o = await abrirEstimado(c, negocio, numero, null);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
+    if ("msg" in o) return o;
     if (o.status !== "confirmed" || !["in", "est"].includes(o.detail ?? "")) return YA;
     if (!conEstimado(o.det?.rubro, o.k)) return no("Este servicio tiene precio cerrado: lo que encuentres va como «Algo más».", "This service has a set price: anything you find goes as “Something else”.");
     if ((await c.query(`select 1 from estimates where operation_id = $1::bigint and status = 'answered'`, [o.id])).rowCount) return no("Ya respondió el estimado: lo nuevo va como «Algo más».", "They already answered: anything new goes as “Something else”.");
@@ -243,6 +249,7 @@ export async function decidirEstimado(userId: string, numero: string, ids: unkno
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId }); // Seguridad · S-02 (0471)
     const o = await abrirEstimado(c, biz, numero, userId);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
+    if ("msg" in o) return o;
     if (o.status !== "confirmed" || o.detail !== "est") return YA;
     const e = (await c.query<{ id: string; v: number }>(`select id::text, version as v from estimates where operation_id = $1::bigint and status = 'sent' order by version desc limit 1`, [o.id])).rows[0];
     if (!e) return YA;
@@ -276,6 +283,7 @@ export async function pedirExtra(negocio: string, numero: string, actorId: strin
   const r = await txAuditada(alGuardar, async (c): Promise<Res> => {
     const o = await abrirEstimado(c, negocio, numero, null);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
+    if ("msg" in o) return o;
     if (o.status !== "confirmed" || o.detail !== "work") return no("«Algo más» se pide mientras trabajas.", "“Something else” is asked while working.");
     if ((await c.query(`select 1 from estimate_lines where operation_id = $1::bigint and is_extra and decision is null`, [o.id])).rowCount) return no("Ya hay una pregunta esperando al cliente.", "A question is already waiting for the client.");
     // Un precio cerrado no trae estimado: «algo más» cuelga de un estimado sin líneas propias (con su tarifa e impuesto).
@@ -307,6 +315,7 @@ export async function decidirExtra(userId: string, numero: string, si: boolean, 
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId }); // Seguridad · S-02 (0471)
     const o = await abrirEstimado(c, biz, numero, userId);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
+    if ("msg" in o) return o;
     if (o.status !== "confirmed" || o.detail !== "xtra") return YA;
     const l = (await c.query<{ id: string; t: Bi; tot: number }>(`select id::text, title as t, line_total_cents as tot from estimate_lines where operation_id = $1::bigint and is_extra and decision is null`, [o.id])).rows[0];
     if (!l) return YA;
@@ -336,6 +345,7 @@ export async function ajustarFinal(negocio: string, numero: string, actorId: str
   return txAuditada(alGuardar, async (c): Promise<Res> => {
     const o = await abrirEstimado(c, negocio, numero, null);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
+    if ("msg" in o) return o;
     if (o.status !== "confirmed" || !["work", "ready"].includes(o.detail ?? "")) return YA;
     let baja = 0;
     for (const [id, v] of F) {

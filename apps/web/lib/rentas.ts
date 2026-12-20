@@ -75,12 +75,12 @@ export async function articulosRentaPanel(negocio: string): Promise<ArtPanel[]> 
 
 /* ── Opciones para apartar: el artículo, los días para recoger (hoy si sigue abierto, mañana y el sábado) ── */
 export type DiaRecoger = { f: string; k: "hoy" | "man" | "dia"; a: string; z: string; h24: boolean };
-export type OpcionesRenta = { art: ArticuloRenta; dias: DiaRecoger[]; tarjeta: boolean; negocio: { id: string; nombre: string; dir: string } };
+export type OpcionesRenta = { art: ArticuloRenta; dias: DiaRecoger[]; tarjeta: boolean; negocio: { id: string; nombre: string; dir: string; alConfirmar: boolean } };
 export async function opcionesRenta(negocio: string, itemId: string): Promise<OpcionesRenta | null> {
   if (!ID.test(String(itemId))) return null;
   const art = (await tiendaPublica(negocio)).find((x) => x.id === itemId);
   if (!art) return null;
-  const b = (await db().query<{ nombre: string; dir: string; city: string }>(`select name as nombre, coalesce(address, '') as dir, city_id as city from businesses where id = $1`, [negocio])).rows[0]!;
+  const b = (await db().query<{ nombre: string; dir: string; alConfirmar: boolean; city: string }>(`select name as nombre, coalesce(case when works_from_home then null else address end, '') as dir, (works_from_home and address is not null) as "alConfirmar", city_id as city from businesses where id = $1`, [negocio])).rows[0]!;
   const H = (await db().query<{ weekday: number; open: boolean; ranges: [string, string][] }>(`select weekday, open, ranges from business_hours where business_id = $1 and module = ''`, [negocio])).rows;
   const now = await ahoraDe(b.city), dias: DiaRecoger[] = [];
   const de = await diasEspeciales(db(), negocio, now.h, 8); // 9n-10 · feriados, días propios y temporada
@@ -94,7 +94,7 @@ export async function opcionesRenta(negocio: string, itemId: string): Promise<Op
     if (k === "dia" && dow !== 6 && H.find((x) => x.weekday === 6)?.open && !dias.some((d) => s2d(d.f).getUTCDay() === 6)) continue;
     dias.push({ f, k, a, z, h24 });
   }
-  return { art, dias, tarjeta: !!(await cuentaDe(db(), negocio)), negocio: { id: negocio, nombre: b.nombre, dir: b.dir } };
+  return { art, dias, tarjeta: !!(await cuentaDe(db(), negocio)), negocio: { id: negocio, nombre: b.nombre, dir: b.dir, alConfirmar: b.alConfirmar } };
 }
 
 /* ── Apartar ── */
@@ -152,7 +152,7 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
 /* ── Lectura ── */
 type Fila = { rid: string; op: string; numero: string; biz: string; uid: string; city: string; st: "held" | "out" | "back" | "cancelled" | "expired"; n: Bi; p: number; dep: number; dias: number; week: boolean; rent: number;
   pick: string; due: string; exp: string; pm: string; cardFailed: boolean; lateD: number; lateC: number; dmgC: number | null; dmgNota: string | null; dmgFoto: string | null; dmgSt: string | null; dmgAt: string | null;
-  outAt: string | null; backAt: string | null; at: string; cxBy: string | null; foto: string | null; itemId: string; bname: string; dir: string; tel: string | null; close: string | null; cliente: string | null; tz: string;
+  outAt: string | null; backAt: string | null; at: string; cxBy: string | null; foto: string | null; itemId: string; bname: string; dir: string; alConfirmar: boolean; tel: string | null; close: string | null; cliente: string | null; tz: string;
   // 4y-4: vehículo (Transporte): millas incluidas por día, precio de la milla de más, licencia revisada y odómetro.
   vehiculo: boolean; mpd: number | null; mi: number | null; lic: boolean; odoOut: number | null; odoIn: number | null;
   // 27 nov (LAUNCH 9q) · Apartada y esperando que el cliente confirme el depósito con su banco (3-D Secure al recoger): el intento y los minutos que le quedan.
@@ -162,7 +162,7 @@ type Fila = { rid: string; op: string; numero: string; biz: string; uid: string;
 const SEL = `select r.id::text as rid, r.operation_id::text as op, o.number as numero, r.business_id as biz, r.user_id::text as uid, r.city_id as city, r.status as st, r.item_name as n, r.price_cents as p, r.deposit_cents as dep,
     r.days as dias, r.week, r.rent_cents as rent, r.pick_on::text as pick, r.due_on::text as due, r.expires_at as exp, r.payment_method as pm, r.card_failed as "cardFailed", r.late_days as "lateD", r.late_cents as "lateC",
     r.damage_cents as "dmgC", r.damage_note as "dmgNota", m.url as "dmgFoto", r.damage_status as "dmgSt", r.damage_asked_at as "dmgAt", r.out_at as "outAt", r.back_at as "backAt", r.created_at as at, r.cancelled_by as "cxBy",
-    i.photos[1] as foto, r.item_id::text as "itemId", b.name as bname, coalesce(b.address, '') as dir, b.phone as tel, ci.timezone as tz,
+    i.photos[1] as foto, r.item_id::text as "itemId", b.name as bname, coalesce(case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, ci.timezone as tz,
     (select h.ranges->-1->>1 from business_hours h where h.business_id = r.business_id and h.module = '' and h.weekday = extract(dow from r.due_on)::int and h.open) as close,
     nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente,
     b.category_id = 'NEG-TRANS' as vehiculo, (i.svc_attrs->>'mpd')::int as mpd, (i.svc_attrs->>'mi')::int as mi, r.license_checked_at is not null as lic, r.odometer_out as "odoOut", r.odometer_in as "odoIn",
