@@ -101,8 +101,8 @@ export function solicitudDetalle(c: Ctx): Sec {
   out.push({ type: "group", k: E2("TU RESPUESTA · LA VE EN SU SOLICITUD", "YOUR REPLY · SHOWN ON THEIR REQUEST") });
   out.push({ type: "chips", items: ([["rng", E2("Mandar un rango", "Send a range")], ["see", E2("Hay que verlo", "Needs an inspection")], ["no", E2("No lo hacemos", "We don’t do it")]] as const).map(([k, l]) => ({ l, v: que === k ? "selected" : "filter", onClick: () => c.setUi({ solQ: k }) })) });
   if (que !== "no") {
-    out.push({ type: "field", k: E2("DESDE · DÓLARES", "FROM · DOLLARS"), val: lo, pre: "$", im: "decimal", ph: "180", onChange: (v) => c.setUi({ solLo: v.replace(/[^\d.]/g, "").slice(0, 8) }) });
-    out.push({ type: "field", k: E2("HASTA · DÓLARES", "TO · DOLLARS"), val: hi, pre: "$", im: "decimal", ph: "260", onChange: (v) => c.setUi({ solHi: v.replace(/[^\d.]/g, "").slice(0, 8) }) });
+    out.push({ type: "field", k: E2("DESDE · DÓLARES", "FROM · DOLLARS"), val: lo, pre: "$", im: "decimal", ph: "180", onChange: (v) => c.setUi({ solLo: v.replace(/[^\d.]/g, "").slice(0, 8), solT: true }) });
+    out.push({ type: "field", k: E2("HASTA · DÓLARES", "TO · DOLLARS"), val: hi, pre: "$", im: "decimal", ph: "260", onChange: (v) => c.setUi({ solHi: v.replace(/[^\d.]/g, "").slice(0, 8), solT: true }) });
     if (que === "rng") out.push({ type: "field", area: true, rows: 3, max: 600, k: E2("LO QUE INCLUYE · UNA COSA POR LÍNEA", "WHAT IT COVERS · ONE PER LINE"), val: inc, ph: E2("Pastillas delanteras\nMano de obra", "Front pads\nLabor"), onChange: (v) => c.setUi({ solInc: v.slice(0, 600) }) });
     out.push({ type: "field", area: true, rows: 3, max: 600, k: E2("LO QUE PUEDE CAMBIARLO · UNA POR LÍNEA", "WHAT CAN CHANGE IT · ONE PER LINE"), val: chg, ph: E2("Si los discos están bajo la medida mínima", "If the rotors are under minimum thickness"), onChange: (v) => c.setUi({ solChg: v.slice(0, 600) }) });
     if (conVisita) out.push({ type: "field", k: E2("VISITA PARA MEDIR · DÓLARES (0 = GRATIS)", "MEASURING VISIT · DOLLARS (0 = FREE)"), val: vis, pre: "$", im: "decimal", ph: "0", onChange: (v) => c.setUi({ solV: v.replace(/[^\d.]/g, "").slice(0, 7) }) });
@@ -111,12 +111,14 @@ export function solicitudDetalle(c: Ctx): Sec {
   out.push({ type: "field", area: true, rows: 3, max: 300, k: E2("TU MENSAJE · OPCIONAL", "YOUR MESSAGE · OPTIONAL"), val: nota, count: `${nota.length}/300`, ph: que === "see" ? E2("Con las fotos no puedo decirte bien. Hay que ponerlo en el elevador.", "I cannot tell from the photos. It needs to go on the lift.") : que === "no" ? E2("No hacemos ese trabajo.", "We don’t do that job.") : E2("Por las fotos, sale en ese rango. Te lo confirmo antes de tocar nada.", "From the photos it falls in that range. I confirm before touching anything."), onChange: (v) => c.setUi({ solN: v.slice(0, 300) }) });
   const L = (t: string) => t.split("\n").map((z) => z.trim()).filter(Boolean);
   const malo = que !== "no" && (!cents(lo) || cents(hi) < cents(lo));
-  out.push({ type: "note", tone: malo ? "warn" : "info", t: malo ? E2("Pon desde y hasta (el «hasta» no puede ser menor).", "Enter from and to (“to” cannot be lower).")
+  // El aviso sale al intentar mandar o cuando ya se tocó el desde o el hasta; el formulario vacío no empieza con un aviso.
+  const avisa = malo && (!!ui.solI || !!ui.solT);
+  out.push({ type: "note", tone: avisa ? "warn" : "info", t: avisa ? E2("Pon desde y hasta (el «hasta» no puede ser menor).", "Enter from and to (“to” cannot be lower).")
     : que === "rng" ? E2("Es un rango, no un precio final. El precio real va en el estimado, después de verlo; nada se hace ni se cobra sin su OK.", "It is a range, not a final price. The real price goes in the estimate after you see it; nothing is done or charged without their OK.")
       : que === "see" ? (auto ? E2("El cliente ve el rango amplio y puede reservar el diagnóstico en tu taller.", "The client sees the wide range and can book the diagnosis at your shop.") : E2("El cliente ve el rango amplio y puede reservar el diagnóstico o la visita.", "The client sees the wide range and can book the diagnosis or visit.")) : E2("El cliente ve otros negocios de la ciudad que sí lo hacen.", "The client sees other businesses in the city that do it.") });
-  out.push({ type: "acts", items: [{ l: E2("Mandar respuesta", "Send reply"), v: "primary", icon: "check", off: malo || c.pending,
-    onClick: () => c.run(() => solicitudResponder(c.d.id, x.numero, { que, lo: cents(lo), hi: cents(hi), inc: L(inc), chg: L(chg), nota, visita: conVisita && vis !== "" ? cents(vis) : null, dias: dias || null }),
-      E2(`${x.quien.split(" ")[0]} ya tiene tu respuesta.`, `${x.quien.split(" ")[0]} has your reply.`), () => c.setUi({ solQ: null, solLo: "", solHi: "", solInc: "", solChg: "", solN: "", solV: "", solD: "" })) }] });
+  out.push({ type: "acts", items: [{ l: E2("Mandar respuesta", "Send reply"), v: "primary", icon: "check", off: c.pending,
+    onClick: () => malo ? c.setUi({ solI: true }) : c.run(() => solicitudResponder(c.d.id, x.numero, { que, lo: cents(lo), hi: cents(hi), inc: L(inc), chg: L(chg), nota, visita: conVisita && vis !== "" ? cents(vis) : null, dias: dias || null }),
+      E2(`${x.quien.split(" ")[0]} ya tiene tu respuesta.`, `${x.quien.split(" ")[0]} has your reply.`), () => c.setUi({ solQ: null, solLo: "", solHi: "", solInc: "", solChg: "", solN: "", solV: "", solD: "", solT: null, solI: null })) }] });
   return { blocks: out, ed: null };
 }
 
@@ -128,27 +130,30 @@ function respuestaPieza(c: Ctx, numero: string, quien: string): Bloque[] {
   const garT = (ui.pzG as string | undefined) ?? "", diasT = (ui.pzD as string | undefined) ?? "", nota = (ui.pzN as string | undefined) ?? "";
   const precio = centsExact(precioT), gar = entero(garT), dias = entero(diasT), con = que === "con", sin = que === "no";
   const resp = sin ? (nota ? { nota } : null) : { precio, cond, gar: gar ?? -1, ...(con ? { dias: dias ?? -1 } : {}), ...(nota ? { nota } : {}) };
-  const falta = sin ? null
-    : !(precio >= 1 && precio <= PZ_PRECIO_MAX) ? E2(`Pon el precio exacto: más de cero y hasta ${usd(PZ_PRECIO_MAX)}.`, `Enter the exact price: above zero and up to ${usd(PZ_PRECIO_MAX)}.`)
-      : gar == null || gar > PZ_GAR_MAX ? E2(`La garantía va de 0 a ${PZ_GAR_MAX.toLocaleString("en-US")} días (0 = sin garantía).`, `The warranty goes from 0 to ${PZ_GAR_MAX.toLocaleString("en-US")} days (0 = none).`)
-        : con && (dias == null || dias < PZ_DIAS.min || dias > PZ_DIAS.max) ? E2(`Los días para conseguirla van de ${PZ_DIAS.min} a ${PZ_DIAS.max}.`, `Days to get it go from ${PZ_DIAS.min} to ${PZ_DIAS.max}.`) : null;
-  const malo = !!falta || !formaPz(que, resp);
+  // Cada aviso lleva su campo: sale al intentar mandar (pzI) o cuando ese campo ya se tocó (pzT); el formulario vacío no empieza con un aviso.
+  const tocados = (ui.pzT as string | undefined) ?? "", intento = !!ui.pzI;
+  const faltaDe = sin ? null
+    : !(precio >= 1 && precio <= PZ_PRECIO_MAX) ? ["P", E2(`Pon el precio exacto: más de cero y hasta ${usd(PZ_PRECIO_MAX)}.`, `Enter the exact price: above zero and up to ${usd(PZ_PRECIO_MAX)}.`)] as const
+      : gar == null || gar > PZ_GAR_MAX ? ["G", E2(`La garantía va de 0 a ${PZ_GAR_MAX.toLocaleString("en-US")} días (0 = sin garantía).`, `The warranty goes from 0 to ${PZ_GAR_MAX.toLocaleString("en-US")} days (0 = none).`)] as const
+        : con && (dias == null || dias < PZ_DIAS.min || dias > PZ_DIAS.max) ? ["D", E2(`Los días para conseguirla van de ${PZ_DIAS.min} a ${PZ_DIAS.max}.`, `Days to get it go from ${PZ_DIAS.min} to ${PZ_DIAS.max}.`)] as const : null;
+  const falta = faltaDe && (intento || tocados.includes(faltaDe[0])) ? faltaDe[1] : null;
+  const malo = !!faltaDe || !formaPz(que, resp);
   const out: Bloque[] = [
     { type: "group", k: E2("TU RESPUESTA · LA VE EN SU SOLICITUD", "YOUR REPLY · SHOWN ON THEIR REQUEST") },
     { type: "chips", items: ([["ten", E2("La tengo", "I have it")], ["con", E2("La consigo", "I can get it")], ["no", E2("No la tengo", "I don’t have it")]] as const).map(([k, l]) => ({ l, v: que === k ? "selected" : "filter", onClick: () => c.setUi({ pzQ: k }) })) },
   ];
   if (!sin) {
-    out.push({ type: "field", k: E2("PRECIO EXACTO · DÓLARES", "EXACT PRICE · DOLLARS"), val: precioT, pre: "$", im: "decimal", ph: "85.00", onChange: (v) => c.setUi({ pzP: v.replace(/[^\d.]/g, "").slice(0, 8) }) });
+    out.push({ type: "field", k: E2("PRECIO EXACTO · DÓLARES", "EXACT PRICE · DOLLARS"), val: precioT, pre: "$", im: "decimal", ph: "85.00", onChange: (v) => c.setUi({ pzP: v.replace(/[^\d.]/g, "").slice(0, 8), pzT: tocados.includes("P") ? tocados : `${tocados}P` }) });
     out.push({ type: "chips", k: E2("CONDICIÓN", "CONDITION"), items: PZ_COND.map((k) => ({ l: es ? PZ_COND_ETIQ[k].es : PZ_COND_ETIQ[k].en, v: cond === k ? "selected" : "filter", onClick: () => c.setUi({ pzC: k }) })) });
-    out.push({ type: "field", k: E2("GARANTÍA · DÍAS", "WARRANTY · DAYS"), val: garT, im: "numeric", ph: "30", max: 4, onChange: (v) => c.setUi({ pzG: v.replace(/\D/g, "").slice(0, 4) }) });
-    if (con) out.push({ type: "field", k: E2("DÍAS PARA CONSEGUIRLA", "DAYS TO GET IT"), val: diasT, im: "numeric", ph: "3", max: 2, onChange: (v) => c.setUi({ pzD: v.replace(/\D/g, "").slice(0, 2) }) });
+    out.push({ type: "field", k: E2("GARANTÍA · DÍAS", "WARRANTY · DAYS"), val: garT, im: "numeric", ph: "30", max: 4, onChange: (v) => c.setUi({ pzG: v.replace(/\D/g, "").slice(0, 4), pzT: tocados.includes("G") ? tocados : `${tocados}G` }) });
+    if (con) out.push({ type: "field", k: E2("DÍAS PARA CONSEGUIRLA", "DAYS TO GET IT"), val: diasT, im: "numeric", ph: "3", max: 2, onChange: (v) => c.setUi({ pzD: v.replace(/\D/g, "").slice(0, 2), pzT: tocados.includes("D") ? tocados : `${tocados}D` }) });
   }
   out.push({ type: "field", area: true, rows: 3, max: PZ_NOTA_MAX, k: E2("TU MENSAJE · OPCIONAL", "YOUR MESSAGE · OPTIONAL"), val: nota, count: `${nota.length}/${PZ_NOTA_MAX}`, ph: sin ? E2("Esa no la manejamos.", "We don’t carry that one.") : E2("Es la original; te la aparto con gusto.", "It is the original; happy to hold it for you."), onChange: (v) => c.setUi({ pzN: v.slice(0, PZ_NOTA_MAX) }) });
-  out.push({ type: "note", tone: malo ? "warn" : "info", icon: malo ? "warning" : "info", t: falta ?? (sin ? E2("El cliente ve que no la tienes y sigue con los otros negocios.", "The client sees you don’t have it and goes on with the other businesses.")
+  out.push({ type: "note", tone: falta ? "warn" : "info", icon: falta ? "warning" : "info", t: falta ?? (sin ? E2("El cliente ve que no la tienes y sigue con los otros negocios.", "The client sees you don’t have it and goes on with the other businesses.")
     : E2("El precio vale unas horas desde que respondes; con él, el cliente puede apartarla y recogerla en tu negocio. Se paga en caja.", "The price is good for a few hours after you reply; with it, the client can hold the part and pick it up at your business. It is paid at the register.")) });
-  out.push({ type: "acts", items: [{ l: E2("Mandar respuesta", "Send reply"), v: "primary", icon: "check", off: malo || c.pending,
-    onClick: () => c.run(() => solicitudResponder(c.d.id, numero, { que, pz: resp }),
-      E2(`${quien.split(" ")[0]} ya tiene tu respuesta.`, `${quien.split(" ")[0]} has your reply.`), () => c.setUi({ pzQ: null, pzP: "", pzC: null, pzG: "", pzD: "", pzN: "" })) }] });
+  out.push({ type: "acts", items: [{ l: E2("Mandar respuesta", "Send reply"), v: "primary", icon: "check", off: c.pending,
+    onClick: () => malo ? c.setUi({ pzI: true }) : c.run(() => solicitudResponder(c.d.id, numero, { que, pz: resp }),
+      E2(`${quien.split(" ")[0]} ya tiene tu respuesta.`, `${quien.split(" ")[0]} has your reply.`), () => c.setUi({ pzQ: null, pzP: "", pzC: null, pzG: "", pzD: "", pzN: "", pzT: null, pzI: null })) }] });
   return out;
 }
 

@@ -484,7 +484,7 @@ export async function solicitudPanel(negocio: string, numero: string): Promise<S
    destino vivo (DESTINO_VIVO). */
 export type EstadoRespondida = "vista" | "elegida" | "vencida" | "cerrada";
 export type SolRespondida = { numero: string; mode: string; rubro: string; svc: Bi; st: string; estado: EstadoRespondida; quien: string; at: Bi; reply: Destino["reply"] | null };
-export const RESPONDIDAS_POR_PAGINA = 20;
+export const RESPONDIDAS_POR_PAGINA = 5;
 export async function solicitudesRespondidas(negocio: string, cursor: string | null = null): Promise<{ filas: SolRespondida[]; sigue: string | null }> {
   const m = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z)\|(\d{1,18})$/.exec(String(cursor ?? ""));
   await vencerSolicitudes({ negocio });

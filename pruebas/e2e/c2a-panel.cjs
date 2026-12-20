@@ -3,10 +3,10 @@
 // la base de la prueba) y lo que el taller hace sale de lo que se ve y se toca en la página. Crea sus cuentas y sus servicios; al terminar deja la base
 // como estaba (estados: nada se borra).
 //   1. El taller ve una cotización de Auto (vehículo, nota; sin «Visita para medir», sin teléfono ni dirección de la persona) y responde con un rango.
-//   2. Ve una pieza (qué pieza, parte, lado) y responde «la tengo»: un precio 0 se rechaza en pantalla con su mensaje; con precio, condición y garantía entra.
+//   2. Ve una pieza (qué pieza, parte, lado) y responde «la tengo»: el formulario vacío no trae avisos; un precio 0 se rechaza en pantalla con su mensaje; con precio, condición y garantía entra.
 //   3. «La consigo» pide los días; la respuesta de la pieza queda con la forma de la regla única.
 //   4. Las respondidas pasan a «Respondidas» con su estado (vista, elegida, vencida, cerrada y el «no» con su propio rótulo), con lo que respondió («en 5 días»,
-//      garantía) sin salirse de la pantalla, paginadas con «Ver más» (por cursor) sin repetir filas.
+//      garantía) sin salirse de la pantalla, de 5 en 5 con «Ver más» (por cursor), lo más nuevo primero y sin repetir filas.
 //   5. Al cerrarse una (la persona la cancela) o al vencer su respuesta, su detalle ya no muestra nada de la persona: el estado y su propia respuesta.
 //      «Hay que verlo» en Auto se cierra con el diagnóstico en el taller, sin hablar de visita.
 //   6. El apartado de una pieza se ve donde el panel muestra los apartados, con el nombre de la pieza.
@@ -169,6 +169,18 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       const abrir = async (num) => { await p.goto(`${B}/panel/${NEG}/hoy?det=sol:${num}`, { waitUntil: 'networkidle' }); await detalleOPagina(p).getByText(`#${num}`).first().waitFor({ timeout: 60000 }); };
       const D = () => detalleOPagina(p);
       const texto = async () => (await D().innerText()).replace(/\s+/g, ' ');
+      const PAG = 5; // «Respondidas» muestra 5 y cada «Ver más» trae 5 más
+      const filasResp = () => p.getByText(/^(Pieza|Presupuesto|Pre-estimado) #[PQZ]-\d+$/);
+      // Abre las primeras páginas de «Respondidas» (cada «Ver más» trae PAG más): las de esta corrida son las más nuevas y caben en las primeras tres.
+      const abrirTodas = async (paginas = 2) => {
+        for (let i = 0; i < paginas; i++) {
+          const b = p.getByRole('button', { name: 'Ver más' }); // GUARDIAN-OK: «Ver más» de «Respondidas» es de Hoy, sin detalle abierto
+          if (!(await b.count())) return;
+          const n = await filasResp().count();
+          await b.first().scrollIntoViewIfNeeded(); await b.first().click();
+          await p.waitForFunction((k) => (document.body.innerText.match(/(Pieza|Presupuesto|Pre-estimado) #[PQZ]-\d+/g) ?? []).length > k, n, { timeout: 60000 });
+        }
+      };
       const manda = async () => { const r = p.waitForResponse((x) => x.request().method() === 'POST' && !!x.request().headers()['next-action'], { timeout: 60000 }); await D().getByRole('button', { name: 'Mandar respuesta' }).click(); await r; };
 
       parte('1 · Hoy y la cotización de Auto');
@@ -183,6 +195,10 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       ok(!/VISITA PARA MEDIR/i.test(t) && !/DÓNDE\b/.test(t) && !/CASA/.test(t), 'sin «Visita para medir», sin áreas ni casa');
       ok(!/\b570\d{7}\b|\(570\)/.test(t) && !/Calle|Street/i.test(t), 'sin teléfono ni dirección de la persona');
       await cap('panel-cotizacion-form');
+      ok(!/Pon desde y hasta/.test(t), 'el formulario del rango, vacío, no trae aviso');
+      await D().getByRole('button', { name: 'Mandar respuesta' }).click();
+      ok(/Pon desde y hasta/.test(await texto()), 'al intentar mandar vacío sale «Pon desde y hasta»');
+      ok(sql(`select t.status from request_targets t join service_requests r on r.id = t.request_id where r.number = '${nA.numero}' and t.business_id = '${NEG}'`) === 'sent', 'y no se mandó nada: el destino sigue «sent»');
       await D().getByLabel('DESDE · DÓLARES').fill('180'); await D().getByLabel('HASTA · DÓLARES').fill('260');
       await D().getByLabel('LO QUE INCLUYE · UNA COSA POR LÍNEA').fill('Reparar la puerta\nPintura');
       await cap('panel-cotizacion');
@@ -199,11 +215,16 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       t = await texto();
       ok(/Alternador/.test(t) && /AL-1234/.test(t) && /Izquierdo/.test(t), 've qué pieza, su número de parte y el lado');
       ok(/Es para el motor 1\.8/.test(t), 've la nota');
+      ok(!/Pon el precio exacto/.test(await texto()), 'el formulario de la pieza, vacío, no trae el aviso «Pon el precio exacto»');
       await cap('panel-pieza-form');
+      await D().getByRole('button', { name: 'Mandar respuesta' }).click();
+      ok(/Pon el precio exacto/.test(await texto()), 'al intentar mandar vacío sale «Pon el precio exacto»');
+      ok(sql(`select t.status from request_targets t join service_requests r on r.id = t.request_id where r.number = '${nB.numero}' and t.business_id = '${NEG}'`) === 'sent', 'y no se mandó nada: el destino sigue «sent»');
       await D().getByLabel('PRECIO EXACTO · DÓLARES').fill('0');
       await D().getByLabel('GARANTÍA · DÍAS').fill('30');
       ok(/Pon el precio exacto/.test(await texto()), 'con precio 0 sale el mensaje «Pon el precio exacto»');
-      ok(await D().getByRole('button', { name: 'Mandar respuesta' }).isDisabled(), 'y «Mandar respuesta» queda deshabilitado');
+      await D().getByRole('button', { name: 'Mandar respuesta' }).click();
+      ok(/Pon el precio exacto/.test(await texto()) && sql(`select t.status from request_targets t join service_requests r on r.id = t.request_id where r.number = '${nB.numero}' and t.business_id = '${NEG}'`) === 'sent', 'con precio 0, «Mandar respuesta» no manda y el mensaje sigue');
       await cap('panel-pieza-precio-cero');
       await D().getByLabel('PRECIO EXACTO · DÓLARES').fill('85.50');
       await D().getByRole('button', { name: 'Usada' }).click();
@@ -222,8 +243,10 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       await D().getByRole('button', { name: 'La consigo' }).click();
       await D().getByLabel('PRECIO EXACTO · DÓLARES').fill('40');
       await D().getByLabel('GARANTÍA · DÍAS').fill('90');
-      ok(await D().getByRole('button', { name: 'Mandar respuesta' }).isDisabled(), 'sin los días, «Mandar respuesta» está deshabilitado');
-      ok(/Los días para conseguirla van de 1 a 60/.test(await texto()), 'y dice cuántos días caben');
+      ok(!/Los días para conseguirla van de/.test(await texto()), 'el campo de los días, sin tocar, no trae su aviso todavía');
+      await D().getByRole('button', { name: 'Mandar respuesta' }).click();
+      ok(/Los días para conseguirla van de 1 a 60/.test(await texto()), 'al intentar mandar sin los días dice cuántos días caben');
+      ok(sql(`select t.status from request_targets t join service_requests r on r.id = t.request_id where r.number = '${nC.numero}' and t.business_id = '${NEG}'`) === 'sent', 'y sin los días no se manda: el destino sigue «sent»');
       await D().getByLabel('DÍAS PARA CONSEGUIRLA').fill('5');
       await manda();
       await p.waitForLoadState('networkidle');
@@ -234,10 +257,10 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       await p.goto(`${B}/panel/${NEG}/hoy`, { waitUntil: 'networkidle' });
       await p.getByText('RESPONDIDAS').first().waitFor({ timeout: 60000 });
       ok(await sinDesborde(), 'Hoy no se sale del ancho de la pantalla (sin desplazamiento de lado)');
-      const n1 = await p.getByText(/^(Pieza|Presupuesto|Pre-estimado) #[PQZ]-\d+$/).count();
-      ok(n1 >= 20, `la primera página trae 20 (${n1})`);
+      const n1 = await filasResp().count();
+      ok(n1 === PAG, `la primera página trae ${PAG} (${n1})`);
       ok(await p.getByRole('button', { name: 'Ver más' }).isVisible(), 'hay «Ver más»');
-      const prim = await p.getByText(/^(Pieza|Presupuesto|Pre-estimado) #[PQZ]-\d+$/).first().innerText();
+      const prim = await filasResp().first().innerText();
       ok(prim.endsWith(nC.numero), `lo más nuevo primero (${prim})`);
       ok(await p.getByText('VISTA').first().isVisible(), 'una respondida dice «VISTA»');
       const lineas = (await p.locator('body').innerText()).split('\n').map((x) => x.trim()).filter(Boolean);
@@ -248,10 +271,14 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       await p.getByRole('button', { name: 'Ver más' }).scrollIntoViewIfNeeded();
       await p.getByRole('button', { name: 'Ver más' }).click();
       await p.waitForFunction((n) => document.body.innerText.match(/(Pieza|Presupuesto|Pre-estimado) #[PQZ]-\d+/g)?.length > n, n1, { timeout: 60000 });
-      const n2 = await p.getByText(/^(Pieza|Presupuesto|Pre-estimado) #[PQZ]-\d+$/).count();
-      ok(n2 > n1, `«Ver más» trae la página siguiente (${n1} → ${n2})`);
-      const nums = (await p.getByText(/^(Pieza|Presupuesto|Pre-estimado) #[PQZ]-\d+$/).allInnerTexts()).map((x) => x.split('#')[1]);
+      const n2 = await filasResp().count();
+      ok(n2 === n1 + PAG, `«Ver más» trae ${PAG} más (${n1} → ${n2})`);
+      const nums = (await filasResp().allInnerTexts()).map((x) => x.split('#')[1]);
       ok(new Set(nums).size === nums.length, `«Ver más» no repite filas (${nums.length} filas, ${new Set(nums).size} distintas)`);
+      const dbOrden = sql(`select r.number from request_targets t join service_requests r on r.id = t.request_id where t.business_id = '${NEG}' and t.answered_at is not null and r.mode in ('pre', 'pq', 'pz') order by t.answered_at desc, t.id desc limit ${nums.length}`).split('\n');
+      ok(JSON.stringify(dbOrden) === JSON.stringify(nums), 'las dos páginas van en el orden de la base: lo más nuevo primero');
+      await abrirTodas(1);
+      ok((await filasResp().count()) === 3 * PAG, `la tercera página trae otras ${PAG} (${await filasResp().count()})`);
       const cuerpo = await p.locator('body').innerText();
       ok(/NO LA TIENES/.test(cuerpo), 'lo que respondió «no» a una pieza dice «NO LA TIENES»');
       ok(/NO LO HACES/.test(cuerpo), 'lo que respondió «no» a una cotización dice «NO LO HACES»');
@@ -270,6 +297,7 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       await cap('panel-cerrada');
       await p.goto(`${B}/panel/${NEG}/hoy`, { waitUntil: 'networkidle' });
       await p.getByText('RESPONDIDAS').first().waitFor({ timeout: 60000 });
+      await abrirTodas();
       ok(await p.getByText('CERRADA').first().isVisible(), '«Respondidas» la marca «CERRADA»');
 
       await abrir(nD.numero);
@@ -302,6 +330,8 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
         ok(/Alternador/.test(t) && /Pieza/.test(t) && /\$85\.50/.test(t), 'el detalle del apartado lleva el nombre de la pieza y su precio');
         await cap('panel-apartado-pieza');
         await p.goto(`${B}/panel/${NEG}/hoy`, { waitUntil: 'networkidle' });
+        await p.getByText('RESPONDIDAS').first().waitFor({ timeout: 60000 });
+        await abrirTodas();
         await p.getByText('ELEGIDA').first().waitFor({ timeout: 60000 });
         ok(true, '«Respondidas» marca la pieza «ELEGIDA»');
       }
