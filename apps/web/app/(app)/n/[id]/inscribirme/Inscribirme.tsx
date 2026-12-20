@@ -15,15 +15,16 @@ import { contratoTexto } from "@/lib/deporte-comun";
 import { GRADOS } from "@/lib/ninos-comun";
 import type { BookingInsc, Nivel, Para } from "@/lib/inscripciones";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
+import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
 import { useVerificacion } from "../../../pago/Verificacion";
 import { esperaAccion, inscribirmeAccion } from "./acciones";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 
-type N = "Icon" | "Button" | "Chip" | "StepHeader" | "PaymentSummary" | "DepositOutcomes";
+type N = "Icon" | "Button" | "Chip" | "StepHeader";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { Icon, Button, Chip, StepHeader, PaymentSummary, DepositOutcomes } = UI as unknown as Record<N, ComponentType<any>>;
+const { Icon, Button, Chip, StepHeader } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const campo = "box-border w-full rounded-[13px] border border-ink/[.12] bg-white px-[13px] py-[11px] text-[14px] font-medium outline-none";
@@ -200,8 +201,8 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
     rows: [[E2("Hoy, al enviar", "Today, on sending"), mat ? E2(`Se retienen ${usdI(mat)} de ${nm(V.mat).toLowerCase()} en tu tarjeta; se cobran cuando confirman y se descuentan del total. Si no confirman, se liberan completos.`, `${usdI(mat)} ${nm(V.mat).toLowerCase()} is held on your card; charged when they confirm and taken off the total. If they do not confirm, it is fully released.`) : E2("No se cobra nada ni se pide tarjeta.", "Nothing is charged and no card is needed."), mat],
       [E2("En el lugar", "At the place"), enLugar, null]]
       .map(([label, sub, v], k) => ({ label, sub, value: v == null ? E2("En el lugar", "At the place") : usdI(Number(v)), dot: k === 0 && mat ? "var(--tl-ink)" : "rgba(11,14,18,.18)", color: "var(--tl-ink)" })),
-    card: mat > 0 ? { screenLabel: "Inscripción · método de pago", kind: yo && tarjeta ? "brand" : "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: yo && tarjeta ? tarjetaL(tarjeta) : yo && tarjetas.length === 0 ? E2("Agrega tu tarjeta", "Add your card") : E2("Tu tarjeta", "Your card"),
-      sub: !yo ? E2("ENTRA PARA ELEGIRLA", "SIGN IN TO CHOOSE IT") : declinada && tarjeta?.pm === declinada ? E2("TU BANCO LA RECHAZÓ · CAMBIA DE TARJETA", "YOUR BANK DECLINED IT · CHANGE CARD") : E2("SE RETIENE AL ENVIAR", "HELD WHEN YOU SEND"),
+    card: mat > 0 ? { screenLabel: "Inscripción · método de pago", kind: (yo && tarjeta ? "brand" : "none") as "brand" | "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: yo && tarjeta ? tarjetaL(tarjeta) : !yo ? E2("Tu tarjeta", "Your card") : tarjetas.length === 0 ? E2("Agregar tarjeta", "Add a card") : E2("Elegir tarjeta", "Choose a card"),
+      sub: !yo ? E2("Entra para elegir tu tarjeta", "Sign in to choose your card") : declinada && tarjeta?.pm === declinada ? E2("Tu banco la rechazó. Cambia de tarjeta.", "Your bank declined it. Change card.") : tarjeta ? E2("Se retiene al enviar", "Held when you send") : E2("Crédito o débito. Se retiene al enviar.", "Credit or debit. Held when you send."),
       change: yo && tarjeta ? E2("Cambiar", "Change") : yo && tarjetas.length === 0 ? E2("Agregar", "Add") : E2("Elegir", "Choose"), onClick: () => (yo ? setHoja(true) : entrar()) } : null,
   };
   const ini = G && !G.empezo ? fechaCorta(G.inicio, es) : null, GR = "var(--tl-open-text)", RD = "var(--tl-danger)";
@@ -257,7 +258,7 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
         <div className="flex flex-col gap-3 px-4 pt-4">
           {paso === 0 && <>{tarjetaSvc}{bloquePara}</>}
           {paso === 1 && bloqueGrupo}
-          {paso === 2 && <>{resumen}<PaymentSummary {...pay} />{salidas && <DepositOutcomes {...salidas} />}{bloquePlan}{bueno}{extras}</>}
+          {paso === 2 && <>{resumen}<ResumenPago {...pay} />{salidas && <SalidasDeposito {...salidas} />}{bloquePlan}{bueno}{extras}</>}
           {b.tope && <div role="alert" className="rounded-[14px] bg-pro/[.14] px-3.5 py-3 text-[12.5px] font-semibold text-pro-ink">{E2(`${b.negocio.nombre} ya recibió las solicitudes de este mes en la app: llama a la oficina.`, `${b.negocio.nombre} already got this month's in-app requests: call the office.`)}</div>}
           {errorBox}
         </div>
@@ -276,10 +277,10 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
           <div className="flex min-w-0 flex-col gap-[26px]">
             <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{TT[0]}</div><div className="flex flex-col gap-3">{tarjetaSvc}{bloquePara}</div></div>
             <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{TT[1]}</div>{bloqueGrupo}</div>
-            <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Antes de enviar", "Before you send")}</div><div className="flex flex-col gap-3">{salidas && <DepositOutcomes {...salidas} />}{bloquePlan}{bueno}{extras}</div></div>
+            <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Antes de enviar", "Before you send")}</div><div className="flex flex-col gap-3">{salidas && <SalidasDeposito {...salidas} />}{bloquePlan}{bueno}{extras}</div></div>
           </div>
           <aside className="sticky top-[96px] flex flex-col gap-3">
-            {resumen}<PaymentSummary {...pay} />
+            {resumen}<ResumenPago {...pay} />
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
               {!listo && !soloTarjeta && <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div>}
               <div className="flex items-center gap-3.5">
@@ -295,7 +296,7 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
       {VB.hoja}
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
-          nota={`${E2("PARA TU MATRÍCULA DE ", "FOR YOUR ")}${usdI(mat)}${E2("", " FEE")} · ${E2("SE RETIENE AL ENVIAR · SE COBRA AL CONFIRMAR", "HELD WHEN YOU SEND · CHARGED ON CONFIRMATION")}`}
+          nota={`${E2("Para tu matrícula de ", "For your ")}${usdI(mat)}${E2(". ", " fee. ")}${E2("Se retiene al enviar y se cobra al confirmar.", "Held when you send and charged on confirmation.")}`}
           onClose={() => setHoja(false)}
           onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (declinada && t.pm !== declinada) setError(null); }} />
       )}

@@ -265,7 +265,7 @@ export function EstadoEvp({ x, es, pago }: { x: EvpVista; es: boolean; pago: { m
       {V.hoja}
       {hoja && pago && q && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk}
-          nota={`${E2("DEPÓSITO DE ", "DEPOSIT OF ")}${dinero(q.dep)} · ${E2("SE COBRA AL ACEPTAR", "CHARGED WHEN YOU ACCEPT")}`}
+          nota={`${E2("Depósito de ", "Deposit of ")}${dinero(q.dep)}. ${E2("Se cobra al aceptar.", "Charged when you accept.")}`}
           onClose={() => setHoja(false)}
           onUsar={(t, nueva) => { if (nueva && !tarjetas.some((z) => z.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); setRechazo(false); setError(null); }} />
       )}

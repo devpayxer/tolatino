@@ -185,7 +185,7 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
       </div>
       {V.hoja}
       {hoja && pago && (
-        <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk} nota={`${E2("SE RETIENEN ", "HOLDING ")}${money(retener)} · ${E2("SE COBRA LO QUE PESE", "YOU PAY WHAT IT WEIGHS")}`}
+        <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk} nota={`${E2("Se retienen ", "Holding ")}${money(retener)}. ${E2("Se cobra lo que pese.", "You pay what it weighs.")}`}
           onClose={() => setHoja(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); setEnMercado(false); }} />)}
     </div>
   );

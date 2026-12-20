@@ -1,5 +1,5 @@
 // 20 dic · La fila de la tarjeta y el botón principal en «Revisa y envía» (Visita de Hogar con depósito), en teléfono y en escritorio:
-//   1. Sin tarjetas guardadas, con sesión: la fila dice «Agrega tu tarjeta» y «Agregar» (no «Tu tarjeta» ni «Elegir»), el botón dice «Agregar tarjeta»
+//   1. Sin tarjetas guardadas, con sesión: la fila dice «Agregar tarjeta» (no «Tu tarjeta» ni «Elegir»), el botón dice «Agregar tarjeta»
 //      y NO está apagado, la línea «ELIGE LA TARJETA PARA EL DEPÓSITO» ya no sale.
 //   2. El botón abre la hoja del método de pago (no envía nada: no hay cita ni cobro).
 //   3. Con 4242 agregada, el botón vuelve a «Enviar solicitud», la fila dice «Cambiar» y la solicitud se envía con el depósito retenido.
@@ -73,15 +73,15 @@ const agregar4242 = async (p) => {
     ok(sql(`select count(*) from payment_methods where user_id = '${uid}'`) === '0', `la cuenta nueva no tiene tarjetas${R}`);
     // 5 · falta el landlord: nada cambia (botón apagado y la línea de lo que falta)
     let { c, barra } = await hastaRevisa(p, desk, sid, false);
-    ok(!!(await vis(c.getByText('HOY PAGAS').or(p.getByText('HOY PAGAS')))), `llegó a «Revisa y envía» con depósito${R}`);
+    ok(!!(await vis(c.getByText('HOY SE RETIENE').or(p.getByText('HOY SE RETIENE')))), `llegó a «Revisa y envía» con depósito${R}`);
     const sinPermiso = await vis(barra.getByRole('button', { name: /Enviar solicitud|Confirmar cita/ }));
     ok(!!sinPermiso && await sinPermiso.isDisabled(), `falta el permiso del landlord: «Enviar solicitud» queda apagado${R}`);
-    ok(!(await vis(barra.getByRole('button', { name: /Agregar tarjeta|Elegir tarjeta/ }))), `falta otra cosa: el botón no ofrece la tarjeta${R}`);
+    ok(!(await vis(barra.getByRole('button', { name: /^(Agregar|Elegir) tarjeta$/ }))), `falta otra cosa: el botón no ofrece la tarjeta${R}`);
     // 1 · solo falta la tarjeta
     await clic(c.getByRole('switch', { name: 'Tengo el permiso de mi landlord' }));
     const fila = p.locator('[data-screen-label="Booking · método de pago"]');
     const filaT = (await (await vis(fila)).innerText()).replace(/\s+/g, ' ');
-    ok(/Agrega tu tarjeta/.test(filaT) && /Agregar/.test(filaT) && !/Elegir/.test(filaT) && !/Tu tarjeta/.test(filaT) && /EL DEPÓSITO SE RETIENE AL ENVIAR/.test(filaT), `sin tarjetas: la fila dice «Agrega tu tarjeta» · «Agregar» y conserva el aviso del depósito (${filaT})${R}`);
+    ok(/Agregar tarjeta/.test(filaT) && !/Elegir/.test(filaT) && !/Tu tarjeta/.test(filaT) && /El depósito se retiene al enviar/.test(filaT), `sin tarjetas: la fila dice «Agregar tarjeta» y conserva el aviso del depósito (${filaT})${R}`);
     const principal = await vis(barra.getByRole('button', { name: 'Agregar tarjeta', exact: true }));
     ok(!!principal && await principal.isEnabled(), `el botón principal dice «Agregar tarjeta» y no está apagado${R}`);
     ok(!(await vis(p.getByText(/ELIGE LA TARJETA PARA EL DEPÓSITO/i))), `ya no sale la línea «ELIGE LA TARJETA PARA EL DEPÓSITO»${R}`);
@@ -95,8 +95,8 @@ const agregar4242 = async (p) => {
     const enviar = await vis(barra.getByRole('button', { name: 'Enviar solicitud', exact: true }));
     ok(!!enviar && await enviar.isEnabled(), `con la tarjeta puesta, el botón vuelve a «Enviar solicitud»${R}`);
     const filaOk = (await (await vis(fila)).innerText()).replace(/\s+/g, ' ');
-    ok(/Cambiar/.test(filaOk) && /4242/.test(filaOk) && !/Agrega tu tarjeta/.test(filaOk), `la fila muestra la tarjeta y «Cambiar» (${filaOk})${R}`);
-    ok(!(await vis(barra.getByRole('button', { name: /Agregar tarjeta|Elegir tarjeta/ }))), `ya no hay botón de tarjeta${R}`);
+    ok(/Cambiar/.test(filaOk) && /4242/.test(filaOk) && !/Agregar tarjeta/.test(filaOk), `la fila muestra la tarjeta y «Cambiar» (${filaOk})${R}`);
+    ok(!(await vis(barra.getByRole('button', { name: /^(Agregar|Elegir) tarjeta$/ }))), `ya no hay botón de tarjeta${R}`);
     if (CAP) await p.screenshot({ path: `${CAP}visita-con-tarjeta-${lado}.png`, fullPage: true });
     await enviar.click(); await p.waitForURL(/\/cita\/C-\d+/, { timeout: 30000 });
     const num = p.url().split('/').pop();

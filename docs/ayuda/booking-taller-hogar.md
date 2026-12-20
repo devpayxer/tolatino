@@ -36,7 +36,8 @@ APP-NEG-HOGAR-BOOKING). Versión: 20 dic 2026. Audiencia: vecino. Tema: citas._
 | Eres inquilino y el negocio solo trabaja con dueños | No deja seguir. |
 | Alguien tomó la hora mientras enviabas | «Esa hora ya no está libre»: vuelves a elegir. |
 | Tarjeta rechazada | No se crea la cita ni se cobra nada. |
-| Aún no tienes tarjeta y piden depósito | La fila dice «Agrega tu tarjeta · Agregar» y el botón de abajo dice **Agregar tarjeta** (no queda apagado): te abre la hoja para agregarla. Con tarjetas guardadas dice **Elegir tarjeta**. Al elegirla vuelve a su rótulo de siempre. |
+| Aún no tienes tarjeta y piden depósito | La fila dice «Agregar tarjeta» y el botón de abajo dice **Agregar tarjeta** (no queda apagado): te abre la hoja para agregarla. Con tarjetas guardadas dice **Elegir tarjeta**. Al elegirla vuelve a su rótulo de siempre. |
+| Revisas y envías con depósito (el negocio confirma a mano) | En la barra de abajo el rótulo dice **HOY SE RETIENE**: el depósito se aparta de tu tarjeta al enviar y se cobra cuando el negocio confirma. Si confirma al instante, dice **HOY PAGAS**. |
 | Trabajo de Hogar de más de $1,000 | El depósito nunca pasa de un tercio del precio. |
 | Tienes 3 solicitudes esperando | No deja enviar otra hasta que contesten. |
 | Quieres más del tope de la cantidad | El selector se detiene en el tope (6 llantas, 6 sensores o 3 ejes). |
@@ -82,7 +83,8 @@ APP-NEG-HOGAR-BOOKING). Versión: 20 dic 2026. Audiencia: vecino. Tema: citas._
 | You are a renter and the business only works with owners | It does not let you continue. |
 | Someone took the time while you were sending | «That time is no longer free»: you choose again. |
 | Card declined | The appointment is not created and nothing is charged. |
-| You have no card yet and a deposit is asked | The row says «Add your card · Add» and the button below says **Add card** (it is not greyed out): it opens the sheet to add one. With saved cards it says **Choose card**. Once chosen it goes back to its usual label. |
+| You have no card yet and a deposit is asked | The row says «Add a card» and the button below says **Add card** (it is not greyed out): it opens the sheet to add one. With saved cards it says **Choose card**. Once chosen it goes back to its usual label. |
+| You review and send with a deposit (the business confirms by hand) | The bottom bar says **HELD TODAY**: the deposit is held on your card when you send and charged when the business confirms. If it confirms instantly, it says **TODAY YOU PAY**. |
 | Home job over $1,000 | The deposit never goes over a third of the price. |
 | You have 3 requests waiting | It does not let you send another until they reply. |
 | You want more than the quantity limit | The selector stops at the limit (6 tires, 6 sensors or 3 axles). |

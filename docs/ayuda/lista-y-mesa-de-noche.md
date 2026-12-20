@@ -14,7 +14,7 @@ es consumo, no un cargo aparte. To'Latino **nunca cobra el cover, los tragos ni 
    las horas que todavía se pueden pedir: la lista, desde 15 minutos después de ahora; la mesa, desde 20 minutos (el local necesita tiempo
    para contestar).
 3. **Revisa y envía:** lo que pagas en la puerta, la edad (con identificación) y, si la mesa pide depósito, tu tarjeta.
-- **Sin tarjeta guardada:** la fila de la tarjeta dice «Agrega tu tarjeta · Agregar» y el botón principal dice **Agregar tarjeta** (abre la hoja; no queda apagado). Con tarjetas guardadas dice **Elegir tarjeta**. Al elegirla vuelve a su rótulo de siempre.
+- **Sin tarjeta guardada:** la fila de la tarjeta dice «Agregar tarjeta» y el botón principal dice **Agregar tarjeta** (abre la hoja; no queda apagado). Con tarjetas guardadas dice **Elegir tarjeta**. Al elegirla vuelve a su rótulo de siempre.
 
 ## Qué pasa en cada caso
 - **Lista:** queda al instante. Tu **código de 4 cifras** sale en «Tu noche» (Mi cuenta › Citas y reservas). Di tu nombre y el código
@@ -54,7 +54,7 @@ charge. To'Latino **never charges the cover, drinks or the minimum**: those are 
    Tonight only shows times you can still request: the list, from 15 minutes from now; a table, from 20 minutes (the venue needs time to
    answer).
 3. **Review and send:** what you pay at the door, the age (with ID) and, if the table asks for a deposit, your card.
-- **No saved card:** the card row says «Add your card · Add» and the main button says **Add card** (it opens the sheet; it is not greyed out). With saved cards it says **Choose card**. Once chosen it goes back to its usual label.
+- **No saved card:** the card row says «Add a card» and the main button says **Add card** (it opens the sheet; it is not greyed out). With saved cards it says **Choose card**. Once chosen it goes back to its usual label.
 
 ### What happens in each case
 - **Guest list:** instant. Your **4-digit code** shows in «Your night» (My account › Bookings). Give your name and code at the door. You can

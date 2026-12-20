@@ -10,15 +10,16 @@ import type { OpcionesApartar } from "@/lib/apartados";
 import { guardarCarrito, leerCarrito, lineaValida, llaveLinea, type Carrito } from "../Tienda";
 import { mandarApartado } from "./acciones";
 import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
+import { ResumenPago } from "../../../pago/ResumenPago";
 import { useVerificacion } from "../../../pago/Verificacion";
 import { cuotas, terminos } from "@/lib/layaway-comun";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 
-type N = "Icon" | "Button" | "StepHeader" | "DateStrip" | "TimeSlots" | "PaymentSummary";
+type N = "Icon" | "Button" | "StepHeader" | "DateStrip" | "TimeSlots";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { Icon, Button, StepHeader, DateStrip, TimeSlots, PaymentSummary } = UI as unknown as Record<N, ComponentType<any>>;
+const { Icon, Button, StepHeader, DateStrip, TimeSlots } = UI as unknown as Record<N, ComponentType<any>>;
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 import { usd as dinero } from "@/lib/dinero-comun";
@@ -173,7 +174,7 @@ export function Apartar({ o, es, yo, pago = null, dir = null }: { o: OpcionesApa
         <div className="flex flex-col gap-3 px-4 pt-4">
           {paso === 0 && <>{tarjetaAp}{lineas}{planB}{comoB}{notaB}</>}
           {paso === 1 && (conPlan ? acuerdoB : envio ? adonde : cuando)}
-          {paso === 2 && <>{resumen}<PaymentSummary {...pay} />{bueno}</>}
+          {paso === 2 && <>{resumen}<ResumenPago {...pay} />{bueno}</>}
           {errorBox}
         </div>
         <div data-screen-label="Apartado · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px]">
@@ -195,7 +196,7 @@ export function Apartar({ o, es, yo, pago = null, dir = null }: { o: OpcionesApa
             <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Antes de enviar", "Before you send")}</div>{bueno}</div>
           </div>
           <aside className="sticky top-[96px] flex flex-col gap-3">
-            {resumen}<PaymentSummary {...pay} />
+            {resumen}<ResumenPago {...pay} />
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
               {miss.length > 0 && !soloTarjeta && <div className="text-center text-[12px] font-bold text-pro-ink">{miss[0]}</div>}
               <div className="flex items-center gap-3.5">
@@ -209,7 +210,7 @@ export function Apartar({ o, es, yo, pago = null, dir = null }: { o: OpcionesApa
       </div>
       {V.hoja}
       {hojaT && pago && (
-        <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk} nota={conPlan && cu ? `${E2("SE RETIENE EL ABONO ", "HOLDING DOWN PAYMENT ")}${dinero(cu.abono)}` : `${E2("SE RETIENEN ", "HOLDING ")}${dinero(tot)} · ${E2("SE COBRA AL ENVIARLO", "CHARGED WHEN IT SHIPS")}`}
+        <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk} nota={conPlan && cu ? `${E2("Se retiene el abono de ", "Holding the down payment of ")}${dinero(cu.abono)}.` : `${E2("Se retienen ", "Holding ")}${dinero(tot)}. ${E2("Se cobra al enviarlo.", "Charged when it ships.")}`}
           onClose={() => setHojaT(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((Z) => [nueva, ...Z]); setTarjeta(t); setHojaT(false); }} />)}
     </div>
   );

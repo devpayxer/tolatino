@@ -80,7 +80,7 @@ const limpiar = () => {
   await m.screenshot({ path: OUT + 'b5-detalles-m.png', fullPage: true });
   await m.locator('[data-screen-label="Booking · barra"]').getByRole('button', { name: 'Continuar' }).click();
   await bk.getByText('ANTES DE ENVIAR').waitFor();
-  ok(!!(await vis(m.getByText('HOY PAGAS'))) && !!(await vis(m.locator('[data-screen-label="Booking · barra"]').getByText('$10'))), 'Revisa y envía: hoy pagas $10');
+  ok(!!(await vis(m.getByText('HOY SE RETIENE'))) && !!(await vis(m.locator('[data-screen-label="Booking · barra"]').getByText('$10'))), 'Revisa y envía: hoy se retiene $10');
   ok(!!(await vis(bk.getByText(/TU DEPÓSITO DE \$10/))) && !!(await vis(bk.getByText('Se queda con Luis'))), 'qué pasa con tu depósito');
   ok(!!(await vis(bk.getByText(/Luis tiene 2 h para contestar/))), 'Luis tiene 2 h para contestar');
   await m.screenshot({ path: OUT + 'b6-revisa-m.png', fullPage: true });

@@ -182,7 +182,7 @@ export function ViajeEstado({ x, es, pago }: { x: ViajeVista; es: boolean; pago:
       {V.hoja}
       {hoja && pago && P && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk}
-          nota={`${E2("PARA TU MUDANZA DE ", "FOR YOUR MOVE OF ")}${dinero(P.cents)} · ${E2("SE COBRA AL ACEPTAR", "CHARGED WHEN YOU ACCEPT")}`}
+          nota={`${E2("Para tu mudanza de ", "For your move of ")}${dinero(P.cents)}. ${E2("Se cobra al aceptar.", "Charged when you accept.")}`}
           onClose={() => setHoja(false)}
           onUsar={(t, nueva) => { if (nueva && !tarjetas.some((z) => z.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); }} />
       )}
