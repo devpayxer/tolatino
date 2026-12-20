@@ -3563,6 +3563,56 @@ const guardianes = {
       falla(G, S, 0, "el choque de la clave única devuelve la solicitud que ya existe, sin error, en las cuatro formas de pedir (pre-estimado, cotización, pieza y urgencia)");
   },
 
+  /* 20 dic (C-2b, primera parte) · llantaPorCantidad (dinero): un servicio de Auto «por llanta», «por sensor» o «por eje» se cobra por la cantidad que
+     pide la persona, y la cuenta es UNA: la valida y la hace calcularVisita (lo que la pantalla muestra y lo que se envía sale de ahí), con sus topes en
+     la regla común; los extras van una vez; el depósito va sobre el total; la línea de la cita lleva la cantidad y el precio unitario; con garantía es
+     una sola unidad; y las vistas leen la cantidad por la misma puerta (una cita de antes es 1). Al revés: alrevesC2b1. */
+  llantaPorCantidad() {
+    const G = "llantaPorCantidad", OT = "apps/web/lib/oficios-texto.ts", V = "apps/web/lib/visitas.ts";
+    const una = (t) => t.replace(/\s+/g, " ");
+    const ot = una(sinComent(OT)), v = una(sinComent(V)), n = (t, x) => x.split(t).length - 1;
+    for (const [t, que] of [["export const TOPE_UNIDAD: Record<Unidad, number> = { goma: 6, sensor: 6, eje: 3 };", "los topes de la cantidad: 6 llantas, 6 sensores, 3 ejes"],
+      ['return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= (u ? TOPE_UNIDAD[u] : 1);', "la cantidad vale solo si es un número entero dentro del tope de su unidad, y 1 si el servicio no tiene unidad"],
+      ['return { n: u && typeof d.n === "number" && Number.isInteger(d.n) && d.n >= 1 && d.n <= TOPE_UNIDAD[u] ? d.n : 1, u };', "leer la cantidad de una cita: dentro de su tope, y 1 si falta o no vale"]])
+      if (!ot.includes(t)) falla(G, OT, 0, que);
+    const i0 = v.indexOf("export function calcularVisita("), i1 = v.indexOf("if (!cantidadValida(s, n)) return null;", i0), i2 = v.indexOf("return { cents: Math.max(0, unit * n + ext), unit, n, u, dur: Math.max(15, Math.min(600, dur)), ol, al };", i0);
+    if (i0 < 0 || i1 < i0 || i2 < i1 || n("return { cents:", v.slice(i0, i2 + 20)) !== 1)
+      falla(G, V, 0, "calcularVisita valida la cantidad ADENTRO (si no vale, no calcula) y cobra (precio + opciones) × cantidad con los extras una sola vez; la duración no se multiplica");
+    if (n("calcularVisita(", v) !== 3) falla(G, V, 0, "calcularVisita se llama desde dos sitios (mostrar y enviar): un tercero es otra cuenta del mismo dinero");
+    for (const f of codigo.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x) && x !== V)) if (/\bcalcularVisita\(/.test(sinComent(f))) falla(G, f, 0, "el total de una cita lo calcula lib/visitas.ts (mostrar y enviar): aquí no se vuelve a calcular");
+    if (!v.includes("n: f.n === undefined ? 1 : f.n };")) falla(G, V, 0, "la cantidad llega a calcularVisita tal cual la mandó la pantalla (sin convertirla): un texto o un decimal no calculan");
+    if (!v.includes('if (warr && calc.n !== 1) { await c.query("rollback"); return no(')) falla(G, V, 0, "la visita sin cargo por garantía es de una sola unidad");
+    if (!v.includes("depositoDe(pol, s, calc.cents)") || /depositoDe\(pol, s, calc\.unit/.test(v)) falla(G, V, 0, "el depósito va sobre el total de la cita, no sobre una unidad");
+    if (!v.includes("values ($1, $2, $3::jsonb, $6::int, $4::int, $4::int * $6::int, 0, $5::jsonb)`, [op, s.id, JSON.stringify(s.name), warr ? 0 : calc.unit,") || !/\), calc\.n\]\);/.test(v))
+      falla(G, V, 0, "la línea de la cita lleva la cantidad, el precio unitario y su total (unidad × cantidad)");
+    if (!v.includes("...(calc.u ? { n: calc.n, u: calc.u } : {}),")) falla(G, V, 0, "la cita guarda la cantidad y su unidad (solo si el servicio tiene unidad)");
+    for (const [f, t] of [["apps/web/lib/citas.ts", "cant: cantidadDe(r.det)"], ["apps/web/lib/citas-panel.ts", "cant: cantidadDe(r.det)"], ["apps/web/lib/admin-tx.ts", "cant: x.cant ? cantidadDe(x.cant) : null"]])
+      if (!una(sinComent(f)).includes(t)) falla(G, f, 0, "la cantidad de una cita se lee con cantidadDe (una cita de antes, o un valor fuera de regla, es 1)");
+  },
+
+  /* 20 dic (C-2b, primera parte) · plantillaSinDireccion (datos personales): los servicios sugeridos de una subcategoría que se COTIZA o de piezas
+     no preguntan un lugar exacto (lo que la persona responde llega a varios negocios antes de elegir): piden ciudades; la dirección se pide por la
+     puerta del lugar al reservar, y el formulario lo dice. Mira la fuente del catálogo (la base la compara catalogoPorSubcategoria). Al revés: alrevesC2b1. */
+  plantillaSinDireccion() {
+    const G = "plantillaSinDireccion", DIR = "packages/db/catalogo";
+    const ES = /d[oó]nde se (recoge|lleva|entrega|deja)|a d[oó]nde|d[oó]nde est[aá]n?\b|direcci[oó]n|\bcalle\b|domicilio|ubicaci[oó]n|c[oó]digo postal|\bzip\b/i;
+    const EN = /\baddress|\bstreet\b|pick-?up|drop-?off|\blocat(ion|ions|ed)\b|where (is|are) (the|your)\b|\bzip\b/i;
+    let vistas = 0;
+    for (const a of existsSync(DIR) ? readdirSync(DIR).filter((x) => x.endsWith(".json")) : []) {
+      let d; try { d = JSON.parse(readFileSync(`${DIR}/${a}`, "utf8")); } catch { falla(G, `${DIR}/${a}`, 0, "el catálogo no se pudo leer"); continue; }
+      for (const s of d.subcategorias ?? []) {
+        if (!["cotizar", "piezas"].includes(s.cta)) continue;
+        for (const sv of s.servicios ?? []) for (const p of sv.preguntas ?? []) {
+          vistas++;
+          if (ES.test(String(p.es ?? "")) || EN.test(String(p.en ?? ""))) falla(G, `${DIR}/${a}`, 0, `${s.id} › ${sv.key}: una pregunta de un servicio que se cotiza pide un lugar exacto («${String(p.es).slice(0, 60)}»): se piden ciudades; la dirección va por la puerta del lugar`);
+        }
+      }
+    }
+    if (vistas < 50) falla(G, DIR, 0, `el guardián miró ${vistas} preguntas de servicios que se cotizan: son menos de las que hay (¿cambió la forma del catálogo?)`);
+    for (const f of ["apps/web/app/(app)/n/[id]/presupuestos/PresupuestosAuto.tsx", "apps/web/app/(app)/n/[id]/pieza/Pieza.tsx"])
+      if (!existsSync(f) || !sinComent(f).includes('E2("No escribas direcciones ni teléfonos: ')) falla(G, f, 0, "el formulario dice bajo la nota que no se escriban direcciones ni teléfonos");
+  },
+
   /* 5b. Ningún aviso de la Comunidad sale por SMS (§3): toda plantilla com_* de notif_templates va con sms = false. */
   avisoComunidadSinSms() {
     const dir = "packages/db/migrations";

@@ -162,7 +162,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
       {uni && (
         <div className="flex items-center justify-between gap-3"><div className="min-w-0"><div className={K}>{cantidadPregunta(uni, es)}</div>
           <div data-cant-total className="mt-1 text-[11.5px] font-medium text-ink/60">{unitL ? `${cant} × ${unitL} = ${dinero(total - extraT)}` : E2(`Hasta ${tope}`, `Up to ${tope}`)}</div></div>
-          <div data-cant className="flex-none"><QtyStepper decLabel={E2("Uno menos", "One less")} incLabel={E2("Uno más", "One more")} value={cant} onDec={() => { setCant(Math.max(1, cant - 1)); setH(null); }} onInc={() => { if (cant < tope) { setCant(cant + 1); setH(null); } }} /></div></div>
+          <div data-cant className="flex-none"><QtyStepper decLabel={E2("Uno menos", "One less")} incLabel={E2("Uno más", "One more")} value={cant} onDec={() => { setCant(Math.max(1, cant - 1)); setH(null); setHoras(null); }} onInc={() => { if (cant < tope) { setCant(cant + 1); setH(null); setHoras(null); } }} /></div></div>
       )}
       {auto && sinto && ["diag", "desde", "cotiza"].includes(s.k) && (
         <div><div className={K}>{E2("¿QUÉ LUCES ESTÁN ENCENDIDAS? · OPCIONAL", "WHICH LIGHTS ARE ON? · OPTIONAL")}</div>

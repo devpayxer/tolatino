@@ -78,7 +78,9 @@ export type HorasVisita = { dias: { i: number; ymd: string; dow: number; num: st
 export async function horasVisita(negocio: string, q: PedidoVisita, i0: number, tam: string | null): Promise<HorasVisita | null> {
   const c = db(), P = await preparar(c, negocio, q);
   if (!P || !P.G.length) return null;
-  const calc = calcularVisita(P.s, q, tam), dur = ocupa(P.rubro, P.s, calc?.dur ?? 60, q.w);
+  const calc = calcularVisita(P.s, q, tam);
+  if (!calc && !cantidadValida(P.s, q.n)) return null; // una cantidad que no vale no trae horas ni total (como un pedido que no vale)
+  const dur = ocupa(P.rubro, P.s, calc?.dur ?? 60, q.w);
   const dom = aDomicilio(P.rubro, P.s), L = (k: number) => { const h = huecos(P.x, P.G, k, dur, 0, P.occ); return dom ? franjas(h) : h; };
   const i = Math.max(0, Math.min(DIAS_V - 1, Math.floor(i0) || 0));
   const dias = Array.from({ length: DIAS_V }, (_, k) => { const ymd = fecha(P.x.hoy, k); return { i: k, ymd, dow: new Date(`${ymd}T12:00:00Z`).getUTCDay(), num: String(Number(ymd.slice(8))), off: !L(k).some((h) => h.free) }; });
