@@ -32,11 +32,13 @@
    "toque9t",
    "webhook9t",
    "cat019",
+   "purga-hijas",
    "qa3-eventos",
    "rec",
    "vi-auto-ask"
   ],
   [
+   "c2a-base",
    "silla3d",
    "inm4ib",
    "noc4b",
@@ -64,12 +66,14 @@
    "adm9w12r2",
    "barr",
    "cat021",
+   "cit-auto-dom",
    "mapa",
    "qa1-comunidad",
    "sqlsq2-insc"
   ],
   [
    "usr1l",
+   "c2a-panel",
    "dlv2f3",
    "msg2p",
    "autos4ic",
@@ -106,6 +110,7 @@
    "adm9w9b",
    "adm-auto-cat",
    "ciudad2",
+   "em-auto-ui",
    "lla-s11",
    "pan-hoy",
    "qa2-panel-sin-red",
@@ -115,6 +120,7 @@
    "sub-formatos"
   ],
   [
+   "c2a-cotizar",
    "em4e",
    "merc4p",
    "of4a",
@@ -151,6 +157,7 @@
    "sqlsq2-puerta"
   ],
   [
+   "c2a-cliente-cot",
    "ing2s",
    "merc4o",
    "seg14fijo",
@@ -181,6 +188,7 @@
    "sql9u",
    "adm9dd8",
    "altfin-fiestas",
+   "em-auto",
    "sqlsq2-repartidor",
    "vid001"
   ],
@@ -218,11 +226,14 @@
    "adm9w12i4",
    "altfin-insc",
    "fic-auto-esp",
+   "plantillas-sin-direccion",
    "publica",
+   "punto-publico-casa",
    "qa4-mandao",
    "tarAK"
   ],
   [
+   "c2a-admin",
    "menu2a-f",
    "planes2n",
    "edu4a",
@@ -291,8 +302,10 @@
    "ciudad3",
    "fic005",
    "fic007",
+   "llanta-cantidad-ui",
    "of-auto-esp",
-   "seg10"
+   "seg10",
+   "vi-auto-dom-ui"
   ],
   [
    "admin1i",
@@ -333,11 +346,14 @@
    "altfin-viajes",
    "cat-auto-fam",
    "lic",
+   "mis-cotizaciones",
+   "purga-citas-hogar",
    "qa2-chat-y-horas",
    "qa2-fiesta-decimal",
    "qa4-gente"
   ],
   [
+   "c2a-pieza",
    "menu2a",
    "cit3b",
    "fi4b",
@@ -376,6 +392,7 @@
    "fic008",
    "lla-boton",
    "nov1",
+   "pre-auto-dom",
    "sqlalcohol-dinero"
   ],
   [
@@ -411,12 +428,15 @@
    "adm9w12n2",
    "adm9w12q1",
    "dlvsrv",
+   "llanta-cantidad",
    "of-auto-sug",
+   "pan-auto-urgencias",
    "panel",
    "pat002",
    "perm-panel-miembro"
   ],
   [
+   "c2a-cliente-pieza",
    "din2o",
    "dir2f",
    "cit3c",
@@ -448,7 +468,8 @@
    "anfNot",
    "pat003",
    "pednull",
-   "rsvpanel"
+   "rsvpanel",
+   "vi-auto-dom"
   ]
  ],
  "seg": {
@@ -460,6 +481,13 @@
   "usr1l": 43,
   "avisos2j": 11,
   "ayuda2i": 8,
+  "c2a-admin": 60,
+  "c2a-base": 60,
+  "c2a-cliente-cot": 60,
+  "c2a-cliente-pieza": 60,
+  "c2a-cotizar": 60,
+  "c2a-panel": 60,
+  "c2a-pieza": 60,
   "cambio2k": 15,
   "correo2q": 7,
   "cuenta2h": 7,
@@ -818,10 +846,13 @@
   "cat019": 60,
   "cat020": 60,
   "cat021": 60,
+  "cit-auto-dom": 60,
   "ciudad": 16,
   "ciudad2": 34,
   "ciudad3": 4,
   "dlvsrv": 4,
+  "em-auto-ui": 60,
+  "em-auto": 60,
   "etapa1": 45,
   "evt022": 90,
   "fic-auto-esp": 60,
@@ -833,17 +864,26 @@
   "lic": 8,
   "lla-boton": 60,
   "lla-s11": 60,
+  "llanta-cantidad-ui": 60,
+  "llanta-cantidad": 60,
   "mapa": 9,
+  "mis-cotizaciones": 60,
   "nov1": 8,
   "of-auto-esp": 60,
   "of-auto-sug": 60,
+  "pan-auto-urgencias": 60,
   "pan-hoy": 48,
   "panel": 28,
   "pat002": 47,
   "pat003": 41,
   "pednull": 4,
   "perm-panel-miembro": 24,
+  "plantillas-sin-direccion": 60,
+  "pre-auto-dom": 60,
   "publica": 19,
+  "punto-publico-casa": 60,
+  "purga-citas-hogar": 60,
+  "purga-hijas": 60,
   "qa1-comunidad": 25,
   "qa2-chat-y-horas": 4,
   "qa2-fiesta-decimal": 7,
@@ -871,6 +911,8 @@
   "sub-formatos": 16,
   "tarAK": 63,
   "vi-auto-ask": 60,
+  "vi-auto-dom-ui": 60,
+  "vi-auto-dom": 60,
   "vi-auto-pantalla": 60,
   "vid001": 14
  }
