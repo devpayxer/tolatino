@@ -3645,6 +3645,40 @@ const guardianes = {
     }
   },
 
+  /* 20 dic (el fundador en el sandbox: «Queda fuera de la zona» salía al tocar «Enviar solicitud», después de poner la tarjeta) · zonaAlElegir (datos personales): la zona del
+     negocio se comprueba al ELEGIR el lugar del carro, por la misma puerta del lugar. (1) UNA regla de zona en lib/lugar-auto.ts (un solo st_dwithin, en zonaNegocio): la usan
+     lugarDe al enviar y zonaLugar al elegir. (2) zonaLugar contesta solo «dentro» o el mensaje, nunca el punto ni la dirección; y solo de un negocio público con servicios a
+     la venta: de cualquier otro, lo mismo que si no existiera. (3) Las acciones zonaCarro (cita y pre-estimado) piden mismo origen y sesión y pasan la entrada por su forma
+     cerrada. (4) La pantalla no deja seguir con un lugar sin comprobar o fuera de la zona, la última respuesta manda y, si la comprobación no llega, se puede reintentar.
+     (5) Las direcciones guardadas llegan con «enZona» calculado en el servidor, sin el punto. El envío conserva su guarda (lugarDelCarro). Lo que pasa de verdad:
+     pruebas/e2e/zona-al-elegir.cjs. Al revés: alrevesZona. */
+  zonaAlElegir() {
+    const G = "zonaAlElegir", LA = "apps/web/lib/lugar-auto.ts", LC = "apps/web/app/_dir/LugarCarro.tsx", V = "apps/web/app/(app)/n/[id]/visita", P = "apps/web/app/(app)/n/[id]/preestimado";
+    for (const f of [LA, LC, `${V}/Visita.tsx`, `${V}/acciones.ts`, `${V}/page.tsx`, `${P}/PreEstimado.tsx`, `${P}/acciones.ts`, `${P}/page.tsx`]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de la zona al elegir");
+    const la = sinComent(LA);
+    if ((la.match(/st_dwithin\(/g) ?? []).length !== 1) falla(G, LA, 0, "la zona del negocio se compara en UN solo sitio (zonaNegocio): dos reglas acaban diciendo cosas distintas al elegir y al enviar");
+    if (!la.includes("const z = await zonaNegocio(c, negocio, lat, lng); if (!z.ok) return { ok: false, msg: z.msg };")) falla(G, LA, 0, "lugarDe (el envío) usa la regla de zona zonaNegocio");
+    if (!la.includes("export type ResZona = { ok: true } | { ok: false; msg: Bi; fuera: boolean };") || !la.includes("return z.ok ? { ok: true } : { ok: false, msg: z.msg, fuera: z.fuera !== false };"))
+      falla(G, LA, 0, "zonaLugar contesta solo { ok } o { ok: false, msg, fuera }: nunca el punto, la dirección ni la distancia");
+    const iz = la.indexOf("export async function zonaLugar("), ip = la.indexOf("if (!publico) return { ok: false, msg: NO_NEGOCIO, fuera: false };", iz), il = la.indexOf("const l = await lugarDe(c, userId, entrada);", iz);
+    if (iz < 0 || ip < 0 || il < 0 || ip > il || !la.slice(iz, ip).includes("b.status = 'active' and b.category_id in ('NEG-AUTO', 'NEG-HOGAR')") || !la.slice(iz, ip).includes("i.sell and i.status = 'live'"))
+      falla(G, LA, 0, "zonaLugar solo contesta por un negocio público con servicios a la venta, y lo mira ANTES de resolver la dirección; de cualquier otro, la respuesta de «no existe»");
+    if (!la.includes("out.push({ id: d.id, label: d.label, street: d.street, apt: d.apt, zip: d.zip, conPunto, enZona });")) falla(G, LA, 0, "las direcciones guardadas salen con enZona y sin el punto");
+    for (const d of [V, P]) {
+      const a = sinComent(`${d}/acciones.ts`);
+      if (!/export async function zonaCarro\(negocio: string, lugar: unknown\): Promise<ResZona> \{\s*if \(!\(await mismoOrigen\(\)\)\) return [^\n]+\n\s*const u = await yo\(\);\s*if \(!u\) return [^\n]+\n[^\n]*\n\s*return zonaLugar\(db\(\), u\.id, entradaLugar\(lugar\), negocio\);/.test(a))
+        falla(G, `${d}/acciones.ts`, 0, "zonaCarro: mismo origen, sesión y la entrada por su forma cerrada (entradaLugar) antes de preguntar la zona");
+      if (!sinComent(`${d}/page.tsx`).includes("await dirsCarro(db(), u.id, id, await misDirecciones(u.id))")) falla(G, `${d}/page.tsx`, 0, "las direcciones guardadas llegan a la pantalla por dirsCarro (con enZona de este negocio)");
+    }
+    if (!sinComent(`${V}/Visita.tsx`).includes('zonaOk = !!lugar && zona?.k === claveLugar(lugar) && zona.e === "ok", okLugar = !dom || !!pre?.lugar || zonaOk'))
+      falla(G, `${V}/Visita.tsx`, 0, "el primer paso no deja seguir sin la zona comprobada para ESE lugar (zonaOk dentro de okLugar)");
+    if (!sinComent(`${P}/PreEstimado.tsx`).includes('if (!zona || zona.k !== claveLugar(lugar) || zona.e === "comprobando") return'))
+      falla(G, `${P}/PreEstimado.tsx`, 0, "el pre-estimado no deja enviar con la zona sin comprobar para ese lugar");
+    const lc = sinComent(LC);
+    if (!lc.includes("if (n !== seq.current) return;")) falla(G, LC, 0, "la última respuesta de la zona manda: una vieja no pisa a la nueva (seq)");
+    if (!lc.includes("data-zona-reintentar") || !lc.includes("}, [conZona, sel, kNueva, es, otraVez]);")) falla(G, LC, 0, "si la comprobación no llega al servidor, «Reintentar» la repite");
+  },
+
   /* 5b. Ningún aviso de la Comunidad sale por SMS (§3): toda plantilla com_* de notif_templates va con sms = false. */
   avisoComunidadSinSms() {
     const dir = "packages/db/migrations";

@@ -12,7 +12,8 @@ _Actualizado: 13 dic 2026 (noche; ver «Ahora»). Antes: 11 dic 2026 (noche). An
   sandbox con 401 migraciones): cantidad en servicios por llanta, plantillas sin dirección, «Respondidas» de 5 en 5 y «Mis cotizaciones».
   **Mandato «Tarjeta: que funcione y se entienda» (decisión CV), subido el 20 dic** con el pago de «Revisa y envía» rediseñado (REVISION «Tarjeta»);
   queda que el fundador lo pruebe en el sandbox con la 4242 de Stripe (LAUNCH «Tarjeta»). Si el arranque no lo muestra servido, lo primero es
-  terminar esa subida. **Después, esta sesión arranca con el mandato (1) de abajo.**
+  terminar esa subida. **También del 20 dic:** la zona del negocio se avisa al elegir la dirección (cita a domicilio y pre-estimado; REVISION «La
+  zona se avisa al elegir») y la nocturna de anchos corregida. **Después, esta sesión arranca con el mandato (1) de abajo.**
   **Sigue, en este orden:** (1) **C-2b, segunda parte, completa** (llantas por medida con «Preguntar precio», traslado con dos lugares, flotas con
   formulario: el plan revisado y sus 14 cambios están en `auto-c2b.md`; migraciones desde la 0498; antes de construir, comprobar que la base resuelve direcciones fuera de
   PA); (2) cierre de las tres puntas de Auto (mandato E); (3) abrir la base del catálogo a cualquier categoría (mapa en

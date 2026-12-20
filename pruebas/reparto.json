@@ -70,7 +70,8 @@
    "cit-auto-dom",
    "mapa",
    "qa1-comunidad",
-   "sqlsq2-insc"
+   "sqlsq2-insc",
+   "zona-al-elegir"
   ],
   [
    "usr1l",
@@ -918,6 +919,7 @@
   "vi-auto-dom-ui": 60,
   "vi-auto-dom": 60,
   "vi-auto-pantalla": 60,
-  "vid001": 14
+  "vid001": 14,
+  "zona-al-elegir": 60
  }
 }
