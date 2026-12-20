@@ -3,7 +3,7 @@
 // y lo que queda en la base:
 //   1. Con una dirección guardada dentro de la zona: la reserva sale y la cita guarda la dirección en su columna (address_text); details no lleva la dirección.
 //   2. Con «Otra dirección» (sugerencia del buscador, mapa) y una referencia: la reserva sale, con la referencia en su columna.
-//   3. Fuera de la zona: la pantalla muestra el mensaje del servidor y no se crea nada.
+//   3. Fuera de la zona: la guardada sale marcada al elegir (no al enviar) y no se crea nada.
 //   4. Una dirección guardada sin punto sale deshabilitada, con su aviso.
 //   5. Un servicio de taller del mismo negocio NO muestra «Dónde está tu carro».
 //   6. El pre-estimado a domicilio por la pantalla: la solicitud guarda el lugar en sus columnas (form sin dirección).
@@ -133,14 +133,13 @@ const VISTAS = [{ k: 'movil', w: 390, h: 844, dsf: 2, mobile: true }, { k: 'desk
       ok(g2.txt && g2.txt.includes(calleOtra) && g2.ref === `Nivel 2 del parqueo ${marca}` && g2.geo === true && !g2.det.includes(marca), 'la otra dirección y su referencia quedan en sus columnas y no en details');
       const antes = cuenta();
 
-      // 3. Fuera de zona: el mensaje del servidor, tal cual, y nada se crea.
+      // 3. Fuera de zona (20 dic: se avisa al ELEGIR, no al enviar): la guardada fuera sale marcada y deshabilitada, y nada se crea. La guarda del envío
+      //    la comprueban vi-auto-dom.cjs (paso 3) y zona-al-elegir.cjs.
       await abrir();
-      await elige(enBloque(`[data-lugar="${lejos}"]`));
-      await franja();
-      await mandar();
-      await p.getByRole('alert').filter({ hasText: /fuera de la zona/ }).first().waitFor({ timeout: 60000 }).catch(() => undefined);
+      await enBloque(`[data-fuera-zona="${lejos}"]`).waitFor({ timeout: 60000 }).catch(() => undefined);
       await foto('4-error-fuera-de-zona');
-      ok(await p.getByText(/fuera de la zona de/).filter({ visible: true }).count() > 0, 'fuera de la zona se ve el mensaje del servidor');
+      ok(await p.getByText(/fuera de la zona de/i).filter({ visible: true }).count() > 0, 'fuera de la zona se ve el aviso');
+      ok(await enBloque(`[data-lugar="${lejos}"]`).isDisabled(), 'la guardada fuera de la zona no se puede elegir');
       ok(cuenta() === antes, 'y no se crea nada');
 
       // 5. Un servicio de taller del mismo negocio no pregunta dónde está el carro.

@@ -1,7 +1,8 @@
 "use server";
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { pedirPre, type PreIn } from "@/lib/solicitudes";
-import { entradaLugar } from "@/lib/lugar-auto";
+import { entradaLugar, zonaLugar, type ResZona } from "@/lib/lugar-auto";
+import { db } from "@/lib/db";
 
 /* Pedir un pre-estimado con fotos. El servidor revisa todo (servicio, vehículo o casa, zona, fotos suyas). */
 type Bi = { es: string; en: string };
@@ -11,4 +12,14 @@ export async function pedirPreEstimado(f: PreIn): Promise<{ ok: true; numero: st
   if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
   // Auto C1 · El lugar del carro (servicio a domicilio) entra con forma cerrada; el servidor lo resuelve y mira la zona.
   return pedirPre(u.id, { ...f, lugar: entradaLugar(f?.lugar) });
+}
+
+/* Al ELEGIR el lugar del carro (antes de pagar): ¿queda en la zona de este negocio? Solo lectura; no devuelve el punto ni la dirección. Pide sesión
+   (solo así se leen las direcciones guardadas de esa persona) y el envío lo vuelve a mirar igual. */
+export async function zonaCarro(negocio: string, lugar: unknown): Promise<ResZona> {
+  if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." }, fuera: false };
+  const u = await yo();
+  if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." }, fuera: false };
+  if (typeof negocio !== "string" || !negocio || negocio.length > 64) return { ok: false, msg: { es: "Ese negocio no existe.", en: "That business does not exist." }, fuera: false };
+  return zonaLugar(db(), u.id, entradaLugar(lugar), negocio);
 }
