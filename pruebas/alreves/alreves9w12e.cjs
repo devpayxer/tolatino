@@ -4,7 +4,8 @@
 //     lugar vacío o sin terminar el «cada semana»; shipment_parties_antes que no espera o deja cambiar más; tramo_necesita_direccion sin un estado en
 //     curso o sin el programado y cotizado; tramo_puntos_vaciar sin mirar que el lugar ya se vació o tocando más; el trigger que la llama sin su
 //     condición; las ramas de delivery_legs_antes y delivery_quotes_antes que dejan más; delivery_legs_puntos que deja un tramo en curso sin puntos; la
-//     marca puesta fuera de su función.
+//     marca puesta fuera de su función. Desde la 0493 (decisión CS): la otra persona de un Mandao se vacía por el envío de quien pidió y la de un Envío de
+//     negocio no; de quién es el envío lo pone la base y no se edita; la otra persona nace con teléfono y sin cuenta.
 //   · tramoConEstadoValido y tarifaSoloInsercion: un update de delivery_legs o de delivery_quotes en otra función de la migración nueva sigue cayendo.
 //   · pruebaConfirmaSoloEnSuBase (LAUNCH, revisión de Fable a 9w-7b): la batería de El Compa o la carga que vuelven a leer process.env.DATABASE_URL; la
 //     prueba que se guarda y sube fotos sin sacarlas del almacén antes de cerrar().
@@ -20,7 +21,7 @@ const R = ENT.RAIZ;
 let bien = 0, total = 0;
 const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } else console.log(`  ✗ ${m}`); };
 
-const M = 'packages/db/migrations/0286_retencion_envios_mandao.sql', MAPA = 'packages/db/mapa-de-datos.json', LE = 'apps/web/lib/reparto-envios.ts';
+const M = 'packages/db/migrations/0286_retencion_envios_mandao.sql', N = 'packages/db/migrations/0493_otra_persona_envio_purga.sql', MAPA = 'packages/db/mapa-de-datos.json', LE = 'apps/web/lib/reparto-envios.ts';
 const BAT = 'scripts/compa/bateria/servidor.mjs', CARGA = 'scripts/carga/lib/comun.mjs', SUBIR = 'scripts/ci/subir.mjs', DLV = 'pruebas/e2e/dlv9w7.cjs';
 const ANCLA = 'import { ENTORNO } from "./entorno";';
 const extra = (q) => `${ANCLA}\nexport const sembrado = () => \`${q}\`;`;
@@ -31,25 +32,41 @@ const casos = [
   // ── retencionDelViaje ──
   ['retencionDelViaje', 'el mapa deja el punto del lugar de quien pidió', MAPA, '"instructions": "null", "geo": "null", "address_by": "null" } } ] },', '"instructions": "null", "address_by": "null" } } ] },', true],
   ['retencionDelViaje', 'el mapa no termina el «cada semana»', MAPA, '"exporta": "mandao_cada_semana", "fusion": "no", "set": { "status": "\'ended\'" } }', '"exporta": "mandao_cada_semana", "fusion": "no" }', true],
-  ['retencionDelViaje', 'la purga vacía el lugar aunque el envío lo necesite', M, '    if tramo_necesita_direccion(old.operation_id) then return null; end if;\n', '', true],
-  ['retencionDelViaje', 'la purga del lugar deja cambiar el teléfono', M, "if (to_jsonb(new) - 'name' - 'street' - 'apt' - 'zip' - 'instructions' - 'geo' - 'address_by') <>", "if (to_jsonb(new) - 'name' - 'street' - 'apt' - 'zip' - 'instructions' - 'geo' - 'address_by' - 'phone_last2') <>", true],
-  ['retencionDelViaje', 'la purga del lugar deja otro nombre', M, "       or new.name is distinct from 'Cuenta borrada' or new.street is not null", "       or new.street is not null", true],
+  ['retencionDelViaje', 'la purga vacía el lugar aunque el envío lo necesite', N, '    if tramo_necesita_direccion(old.operation_id) then return null; end if;\n', '', true],
+  ['retencionDelViaje', 'la purga deja cambiar de quién es la fila', N, "if (to_jsonb(new) - 'name' - 'phone_enc' - 'phone_hash' - 'phone_last2' - 'street' - 'apt' - 'zip' - 'instructions' - 'geo' - 'address_by') <>", "if (to_jsonb(new) - 'name' - 'phone_enc' - 'phone_hash' - 'phone_last2' - 'street' - 'apt' - 'zip' - 'instructions' - 'geo' - 'address_by' - 'user_id') <>", true],
+  ['retencionDelViaje', 'la purga deja el teléfono de la otra persona', N, ' or new.phone_enc is not null or new.phone_hash is not null or new.phone_last2 is not null then', ' then', true],
+  ['retencionDelViaje', 'la purga vacía la otra persona de un Envío de negocio', N, "    if old.role <> 'requester' and old.de_quien is distinct from 'persona' then raise exception 'shipment_parties: la otra persona de un Envío de negocio es del negocio'; end if;\n", '', true],
+  ['retencionDelViaje', 'la purga vuelve a ser solo de quien pidió', N, "if tg_op = 'UPDATE' and current_setting('tl.purga', true) = 'si' then\n    if (to_jsonb(new) - 'name'", "if tg_op = 'UPDATE' and current_setting('tl.purga', true) = 'si' and old.role = 'requester' then\n    if (to_jsonb(new) - 'name'", true],
+  ['retencionDelViaje', 'la base ya no pone de quién es el envío', N, "    new.de_quien := case when s.business_id is null then 'persona' else 'negocio' end;\n", '', true],
+  ['retencionDelViaje', 'de quién es el envío se puede editar', N, "if (to_jsonb(new) - 'street' - 'apt' - 'zip' - 'instructions' - 'geo' - 'address_by' - 'address_at') <>", "if (to_jsonb(new) - 'street' - 'apt' - 'zip' - 'instructions' - 'geo' - 'address_by' - 'address_at' - 'de_quien') <>", true],
+  ['retencionDelViaje', 'la otra persona puede nacer sin teléfono', N, "    if new.role <> 'requester' and new.phone_enc is null then raise exception 'shipment_parties: la otra persona va con su teléfono'; end if;\n", '', true],
+  ['retencionDelViaje', 'la otra persona puede nacer con cuenta', N, "    if new.role <> 'requester' and new.user_id is not null then raise exception 'shipment_parties: la otra persona va sin cuenta'; end if;\n", '', true],
+  ['retencionDelViaje', 'el mapa vacía también la otra persona de un Envío de negocio', MAPA, `"si": "role in ('counterpart', 'origin') and de_quien in ('persona')"`, `"si": "role in ('counterpart', 'origin')"`, true],
+  ['purgaPorPadre', 'el mapa vacía también la otra persona de un Envío de negocio', MAPA, `"si": "role in ('counterpart', 'origin') and de_quien in ('persona')"`, `"si": "role in ('counterpart', 'origin')"`, true],
+  ['retencionDelViaje', 'el mapa deja el teléfono de la otra persona', MAPA, `"set": { "name": "'Cuenta borrada'", "phone_enc": "null", "phone_hash": "null", "phone_last2": "null", "street"`, `"set": { "name": "'Cuenta borrada'", "phone_hash": "null", "phone_last2": "null", "street"`, true],
+  ['purgaPorPadre', 'el mapa deja el nombre de la otra persona', MAPA, `"set": { "name": "'Cuenta borrada'", "phone_enc": "null", "phone_hash": "null", "phone_last2": "null", "street"`, `"set": { "phone_enc": "null", "phone_hash": "null", "phone_last2": "null", "street"`, true],
+  ['retencionDelViaje', 'la purga del lugar deja otro nombre', N, "       or new.name is distinct from 'Cuenta borrada' or new.street is not null", "       or new.street is not null", true],
   ['retencionDelViaje', 'un tramo recogido ya no necesita la dirección', M, "'accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning')", "'accepted', 'at_pickup', 'at_dropoff', 'returning')", true],
   ['retencionDelViaje', 'el programado y cotizado ya no necesita la dirección', M, "                        or (l.status = 'scheduled' and l.seq = 1 and l.quote_id is not null)))", ')', true],
-  ['retencionDelViaje', 'tramo_puntos_vaciar sin mirar que el lugar ya se vació', M, "where id = p_party and role = 'requester' and geo is null;", "where id = p_party and role = 'requester';", true],
-  ['retencionDelViaje', 'tramo_puntos_vaciar cambia también el estado del tramo', M, "  with u as (update delivery_legs l set pickup = null, dropoff = null\n", "  with u as (update delivery_legs l set pickup = null, dropoff = null, status = 'cancelled'\n", true],
-  ['retencionDelViaje', 'tramo_puntos_vaciar sin su marca', M, "  perform set_config('tl.tramo_puntos_purga', '1', true);\n", '', true],
-  ['retencionDelViaje', 'el trigger que la llama sin su condición', M, "  when (old.role = 'requester' and old.geo is not null and new.geo is null) execute function shipment_parties_purga();", '  execute function shipment_parties_purga();', true],
-  ['retencionDelViaje', 'el tramo pierde sus puntos aunque el envío los necesite', M, "       and not tramo_necesita_direccion(old.operation_id)\n       and exists (select 1 from shipment_parties p where p.id in (old.pickup_party_id, old.dropoff_party_id)", "       and exists (select 1 from shipment_parties p where p.id in (old.pickup_party_id, old.dropoff_party_id)", true],
-  ['retencionDelViaje', 'con la marca, el tramo deja cambiar más que los puntos', M, "       and (to_jsonb(new) - 'pickup' - 'dropoff') = (to_jsonb(old) - 'pickup' - 'dropoff')\n", '', true],
-  ['retencionDelViaje', 'la cotización atada se vacía sin la marca de tramo_puntos_vaciar', M, "  if tg_op = 'UPDATE' and current_setting('tl.tramo_puntos_purga', true) = '1' and old.leg_id is not null", "  if tg_op = 'UPDATE' and old.leg_id is not null", true],
-  ['retencionDelViaje', 'la cotización atada se vacía con el lugar entero', M, "                  where l.id = old.leg_id and p.role = 'requester' and p.geo is null and not tramo_necesita_direccion", "                  where l.id = old.leg_id and p.role = 'requester' and not tramo_necesita_direccion", true],
+  ['retencionDelViaje', 'tramo_puntos_vaciar sin mirar que el lugar ya se vació', N, "where id = p_party and geo is null and phone_enc is null;", "where id = p_party;", true],
+  ['retencionDelViaje', 'tramo_puntos_vaciar con la otra persona que todavía no puso su dirección', N, "where id = p_party and geo is null and phone_enc is null;", "where id = p_party and geo is null;", true],
+  ['retencionDelViaje', 'tramo_puntos_vaciar cambia también el estado del tramo', N, "  with u as (update delivery_legs l set pickup = null, dropoff = null\n", "  with u as (update delivery_legs l set pickup = null, dropoff = null, status = 'cancelled'\n", true],
+  ['retencionDelViaje', 'tramo_puntos_vaciar sin su marca', N, "  perform set_config('tl.tramo_puntos_purga', '1', true);\n", '', true],
+  ['retencionDelViaje', 'el trigger que la llama sin su condición', N, "  when (old.geo is not null and new.geo is null) execute function shipment_parties_purga();", '  execute function shipment_parties_purga();', true],
+  ['retencionDelViaje', 'el tramo pierde sus puntos aunque el envío los necesite', N, "       and not tramo_necesita_direccion(old.operation_id)\n       and exists (select 1 from shipment_parties p where p.id in (old.pickup_party_id, old.dropoff_party_id)", "       and exists (select 1 from shipment_parties p where p.id in (old.pickup_party_id, old.dropoff_party_id)", true],
+  ['retencionDelViaje', 'con la marca, el tramo deja cambiar más que los puntos', N, "       and (to_jsonb(new) - 'pickup' - 'dropoff') = (to_jsonb(old) - 'pickup' - 'dropoff')\n", '', true],
+  ['retencionDelViaje', 'la cotización atada se vacía sin la marca de tramo_puntos_vaciar', N, "  if tg_op = 'UPDATE' and current_setting('tl.tramo_puntos_purga', true) = '1' and old.leg_id is not null", "  if tg_op = 'UPDATE' and old.leg_id is not null", true],
+  ['retencionDelViaje', 'la cotización atada se vacía con el lugar entero', N, "                  where l.id = old.leg_id and p.geo is null and p.phone_enc is null and not tramo_necesita_direccion", "                  where l.id = old.leg_id and not tramo_necesita_direccion", true],
+  ['retencionDelViaje', 'el tramo se vacía con la otra persona que todavía no puso su dirección', N, "where p.id in (old.pickup_party_id, old.dropoff_party_id) and p.geo is null and p.phone_enc is null) then", "where p.id in (old.pickup_party_id, old.dropoff_party_id) and p.geo is null) then", true],
   ['retencionDelViaje', 'delivery_legs_puntos deja un tramo en curso sin puntos', M, "  or (status in ('delivered', 'returned', 'no_driver') and pickup is null and dropoff is null)) not valid;", "  or (pickup is null and dropoff is null)) not valid;", true],
   ['retencionDelViaje', 'otro archivo pone la marca de la retención', LE, ANCLA, extra("select set_config('tl.tramo_puntos_purga', '1', true)"), true],
   ['retencionDelViaje', 'control: un comentario en la migración nombra la marca', M, 'commit;', "-- tl.tramo_puntos_purga: solo tramo_puntos_vaciar la pone\ncommit;", false],
+  ['retencionDelViaje', 'control: un comentario en la 0493 nombra de quién es el envío', N, 'commit;', "-- de_quien: la pone la base al insertar\ncommit;", false],
   ['retencionDelViaje', 'control: otro archivo solo lee la marca', LE, ANCLA, extra("select current_setting('tl.tramo_puntos_purga', true) = '1'"), false],
   // ── tramoConEstadoValido y tarifaSoloInsercion: la excepción es SOLO tramo_puntos_vaciar ──
   ['tramoConEstadoValido', 'otra función de la migración cambia los tramos', M, 'commit;', "create or replace function tramo_otra(p bigint) returns void language sql as $$ update delivery_legs set pickup = null where id = p $$;\ncommit;", true],
+  ['tramoConEstadoValido', 'otra función de la 0493 cambia los tramos', N, 'select tolatino_privilegios();\ncommit;', "create or replace function tramo_otra(p bigint) returns void language sql as $$ update delivery_legs set pickup = null where id = p $$;\nselect tolatino_privilegios();\ncommit;", true],
+  ['tarifaSoloInsercion', 'otra función de la 0493 cambia las cotizaciones', N, 'select tolatino_privilegios();\ncommit;', "create or replace function cotizacion_otra(p bigint) returns void language sql as $$ update delivery_quotes set pickup = null where id = p $$;\nselect tolatino_privilegios();\ncommit;", true],
   ['tarifaSoloInsercion', 'otra función de la migración cambia las cotizaciones', M, 'commit;', "create or replace function cotizacion_otra(p bigint) returns void language sql as $$ update delivery_quotes set pickup = null where id = p $$;\ncommit;", true],
   // ── pruebaConfirmaSoloEnSuBase: también scripts/ ──
   ['pruebaConfirmaSoloEnSuBase', 'la batería de El Compa vuelve a la DATABASE_URL del proceso', BAT, '  _pg = new Pool({ connectionString: url, max: 2 });', '  _pg = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });', true],

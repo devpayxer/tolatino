@@ -6,6 +6,7 @@ import type { PoolClient } from "pg";
 import { db } from "./db";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { valor } from "./config";
+import { lugarMio, type Lugar } from "./lugar-auto";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { cobrarOperacion, comision, devolucionesDe, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
@@ -47,14 +48,14 @@ export type PersonaPub = {
 };
 export type MiaCita = { numero: string; st: "pend" | "ok" | "alt"; svc: { es: string; en: string }; ymd: string; i: number; m: number; con: string; resp: number };
 export type CitasPublica = {
-  negocio: { id: string; nombre: string; direccion: string | null; telefono: string | null; foto: string | null };
+  negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   model: "emp" | "comm" | "chair"; secciones: { id: string; name: Bi }[]; servicios: ServicioPub[]; extras: ServicioPub[]; gente: PersonaPub[];
   w: { uno: Bi; varios: Bi; silla: Bi }; // barbero/silla o estilista/estación (prototipo CH)
   pol: Politica; can: boolean; off: "pausa" | "tope" | "apagado" | null; mia: MiaCita | null; hoy: string;
 };
 
 export type Ctx = {
-  id: string; name: string; tz: string; city: string; plan: string; address: string | null; phone: string | null; foto: string | null; mods: string[];
+  id: string; name: string; tz: string; city: string; plan: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[];
   off: Record<string, { reason?: string }>; hoy: string; now: number; model: CitasPublica["model"]; mes: string;
   horas: Record<number, [number, number][]>; especiales: { desde: string; hasta: string; closed: boolean; ranges: [number, number][] }[]; temporadas: { desde: string; hasta: string }[];
   cerradoHasta: string | null; cerradoHoy: boolean; pol: Politica; cuenta: string | null; barberia: boolean;
@@ -63,10 +64,10 @@ export type Persona = PersonaPub & { recibe: boolean; mismo: boolean; wk: ([numb
 
 export async function contexto(c: Q, negocio: string, cats: string[] = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR"]): Promise<Ctx | null> {
   const b = (await c.query<{
-    id: string; name: string; tz: string; city: string; plan: string; address: string | null; phone: string | null; foto: string | null; mods: string[]; off: Record<string, { reason?: string }> | null;
+    id: string; name: string; tz: string; city: string; plan: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, { reason?: string }> | null;
     hoy: string; hm: string; mes: string; model: CitasPublica["model"] | null; cerrado_hasta: string | null; cerrado_hoy: boolean; pol: Record<string, unknown> | null; acct: string | null; subs: string[];
   }>(
-    `select b.id, b.name, ci.timezone as tz, b.city_id as city, coalesce(st.plan, 'free') as plan, b.address, b.phone, b.logo_url as foto, b.modules_on as mods, b.modules_off as off,
+    `select b.id, b.name, ci.timezone as tz, b.city_id as city, coalesce(st.plan, 'free') as plan, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, b.logo_url as foto, b.modules_on as mods, b.modules_off as off,
             (now() at time zone ci.timezone)::date::text as hoy, to_char(now() at time zone ci.timezone, 'HH24:MI') as hm, to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes,
             b.svc_model as model, b.subcategory_ids as subs, (b.temp_closed_until at time zone ci.timezone)::date::text as cerrado_hasta, coalesce(b.closed_on = (now() at time zone ci.timezone)::date, false) as cerrado_hoy,
             to_jsonb(p) as pol, (select k.cuenta from negocio_cuenta_cobro(b.id) k where k.cobra) as acct
@@ -85,7 +86,7 @@ export async function contexto(c: Q, negocio: string, cats: string[] = ["NEG-BEL
   // Cuenta de cobro para depósitos: una simulada solo en el sandbox (aunque haya clave: 9 dic, modo por cuenta); una real, solo con la clave de Stripe.
   const cuenta = pasarela.cuentaUsable(b.acct);
   return {
-    id: b.id, name: b.name, tz: b.tz, city: b.city, plan: b.plan, address: b.address, phone: b.phone, foto: b.foto, mods: b.mods ?? [], off: b.off ?? {}, hoy: b.hoy, now: hm2m(b.hm), mes: b.mes,
+    id: b.id, name: b.name, tz: b.tz, city: b.city, plan: b.plan, address: b.address, alConfirmar: b.alConfirmar, phone: b.phone, foto: b.foto, mods: b.mods ?? [], off: b.off ?? {}, hoy: b.hoy, now: hm2m(b.hm), mes: b.mes,
     model: b.model ?? "emp", horas, especiales: e.esp.map((x) => ({ desde: x.desde, hasta: x.hasta, closed: x.closed, ranges: rng(x.ranges ?? []) })), temporadas: e.temporadas,
     cerradoHasta: b.cerrado_hasta, cerradoHoy: b.cerrado_hoy, pol, cuenta, barberia: (b.subs ?? []).includes("NEG-BELL-01"),
   };
@@ -151,7 +152,7 @@ export async function citasPublica(negocio: string, userId: string | null): Prom
   if (!S.length) return null;
   const usados = new Set(S.flatMap((s) => s.hacen.map((h) => h.id)));
   return {
-    negocio: { id: x.id, nombre: x.name, direccion: x.address, telefono: x.phone, foto: x.foto }, model: x.model, secciones: secciones.filter((s) => S.some((v) => v.sec === s.id)),
+    negocio: { id: x.id, nombre: x.name, direccion: x.address, alConfirmar: x.alConfirmar, telefono: x.phone, foto: x.foto }, model: x.model, secciones: secciones.filter((s) => S.some((v) => v.sec === s.id)),
     servicios: S, extras, gente: G.filter((p) => p.recibe && usados.has(p.id)).map(({ recibe: _r, mismo: _m, wk: _w, cuenta: _c, ...p }) => p),
     pol: x.pol, can: off === null, off, mia, hoy: x.hoy,
     w: x.barberia ? { uno: { es: "barbero", en: "barber" }, varios: { es: "barberos", en: "barbers" }, silla: { es: "Silla", en: "Chair" } }
@@ -460,7 +461,7 @@ export async function avisarCitaNueva(numero: string, cliente: string) {
 
 /* ── La cita (APP-NEG-CITA): solo la ve quien la pidió. ── */
 export type CitaVista = {
-  numero: string; st: "pend" | "ok" | "alt" | "no" | "exp" | "cx" | "done"; negocio: { id: string; nombre: string; direccion: string | null; telefono: string | null; foto: string | null };
+  numero: string; st: "pend" | "ok" | "alt" | "no" | "exp" | "cx" | "done"; negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   model: CitasPublica["model"]; con: { nombre: string; corto: string; silla: number | null; foto: string | null } | null; silla: Bi;
   svc: Bi; opts: { g: Bi; o: Bi; p: number }[]; adds: { name: Bi; cents: number }[]; ymd: string; i: number; m: number; dur: number; total: number; dep: number;
   para: "me" | "other" | "kid"; nombre: string | null; edad: string | null; nota: string | null; fotos: string[]; auto: boolean; resp: number; exp: number;
@@ -473,6 +474,8 @@ export type CitaVista = {
   ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean;
   // Auto y Hogar (4b–4c): el rubro, el paso en curso y el vehículo o la casa.
   rubro: "auto" | "hogar" | null; paso: string | null; veh: string | null; casa: string | null; w: string | null; win: number | null;
+  // Auto C1 · A domicilio: dónde está el carro (lo suyo, completo, por lib/lugar-auto.ts lugarMio).
+  dom: boolean; lugar: Lugar | null;
   // B3 · las respuestas a las preguntas del servicio, «va por seguro» (null = no se preguntó) y la placa y el VIN que se copiaron al reservar (solo si el perfil los pide).
   respuestas: Array<import("./catalogo-sub").Respuesta>; seguro: boolean | null; placa: string | null; vin: string | null;
   // 4d: el estimado, «algo más» y el dinero (lo calcula el servidor).
@@ -485,14 +488,14 @@ export type CitaVista = {
 export async function citaVista(userId: string, numero: string): Promise<CitaVista | null> {
   if (!/^C-\d{1,10}$/.test(numero)) return null;
   const r = (await qAcceso<{
-    numero: string; status: string; biz: string; nombre: string; direccion: string | null; telefono: string | null; foto: string | null; model: CitasPublica["model"]; subs: string[];
+    numero: string; status: string; biz: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null; model: CitasPublica["model"]; subs: string[];
     con: string | null; silla: number | null; cfoto: string | null; det: Record<string, unknown>; mid: string | null; razon: string | null; mins: number; resena: boolean;
     alt: { ymd: string; m: number } | null; alt_hasta: string | null; chg: { ymd: string; m: number } | null; ymd: string; hm: string; hoy: string; dur: number; total: number; dep: number; nota: string | null;
     enviada: string; contestada: string | null; cxh: number; tol: number; brand: string | null; l4: string | null; pago: string | null; cobro: number | null; devuelto: number | null; auto: boolean; resp: number; exp: number; cx: string | null; fotos: string[];
     ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean; paso: string | null; oid: string; warr: { m: number | null; mi: number | null } | null; seg_hasta: string | null;
     answers: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
   }>({ usuario: userId }, 
-    `select o.number as numero, o.status, b.id as biz, b.name as nombre, b.address as direccion, b.phone as telefono, b.logo_url as foto, b.svc_model as model, b.subcategory_ids as subs,
+    `select o.number as numero, o.status, b.id as biz, b.name as nombre, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as direccion, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as telefono, b.logo_url as foto, b.svc_model as model, b.subcategory_ids as subs,
             m.display_name as con, case when b.svc_model = 'chair' then m.chair_seat end as silla, m.photo_url as cfoto, o.details as det, o.member_id::text as mid, o.cancel_reason as razon,
             floor(extract(epoch from o.scheduled_at - now()) / 60)::int as mins,
             exists (select 1 from reviews r where r.user_id = o.user_id and r.business_id = o.business_id and r.status <> 'removed') as resena,
@@ -519,7 +522,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
   const BR: Record<string, string> = { visa: "Visa", mastercard: "Mastercard", mc: "Mastercard", amex: "Amex", discover: "Discover", disc: "Discover" };
   const barberia = (r.subs ?? []).includes("NEG-BELL-01");
   return {
-    numero: r.numero, st: ST[r.status] ?? "pend", negocio: { id: r.biz, nombre: r.nombre, direccion: r.direccion, telefono: r.telefono, foto: r.foto }, model: r.model,
+    numero: r.numero, st: ST[r.status] ?? "pend", negocio: { id: r.biz, nombre: r.nombre, direccion: r.direccion, alConfirmar: r.alConfirmar, telefono: r.telefono, foto: r.foto }, model: r.model,
     con: r.con ? { nombre: r.con, corto: r.con.split(" ")[0] ?? r.con, silla: r.silla, foto: r.cfoto } : null, silla: barberia ? { es: "Silla", en: "Chair" } : { es: "Estación", en: "Station" },
     svc: d.svc ?? { es: "", en: "" }, opts: d.opts ?? [], adds: d.adds ?? [], ymd: r.ymd, i: Math.round((Date.parse(r.ymd) - Date.parse(r.hoy)) / 864e5), m: hm2m(r.hm), dur: r.dur,
     total: r.total, dep: r.dep, para: d.para ?? "me", nombre: d.nombre ?? null, edad: d.edad ?? null, nota: r.nota, fotos: r.fotos ?? [], auto: r.auto, resp: r.resp, exp: r.exp,
@@ -531,6 +534,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     ayuda: r.ayuda, noshow: r.noshow,
     rubro: ((r.det as { rubro?: string }).rubro === "auto" || (r.det as { rubro?: string }).rubro === "hogar" ? (r.det as { rubro: "auto" | "hogar" }).rubro : null), paso: r.paso, veh: (r.det as { veh?: { t: string } }).veh?.t ?? null, casa: (r.det as { casa?: { dir: string } }).casa?.dir ?? null,
     w: (r.det as { w?: string }).w ?? null, win: (r.det as { win?: number }).win ?? null,
+    dom: (r.det as { dom?: boolean }).dom === true, lugar: (r.det as { dom?: boolean }).dom === true ? await lugarMio(db(), userId, { opId: r.oid }) : null,
     respuestas: r.answers ?? [], seguro: typeof (r.det as { seguro?: unknown }).seguro === "boolean" ? (r.det as { seguro: boolean }).seguro : null, placa: r.placa, vin: r.vin,
     est: ["auto", "hogar"].includes(String((r.det as { rubro?: string }).rubro)) ? await txAcceso({ usuario: userId }, (c) => estadoEstimado(c, r.oid)) : null,
     garantia: r.warr?.m ? `${r.warr.m}|${r.warr.mi ?? 0}` : null,
@@ -548,9 +552,9 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
 /* La página de una silla (3d): la persona de esa silla en un local que renta sillas, si sale en la página. */
 export async function sillaPublica(negocio: string, n: number) {
   if (!Number.isInteger(n) || n < 1 || n > 30) return null;
-  const r = (await db().query<{ id: string; nombre: string; foto: string | null; silla: number; since: number | null; bio: Bi | null; kind: string; negocio: string; logo: string | null; direccion: string | null; subs: string[] }>(
+  const r = (await db().query<{ id: string; nombre: string; foto: string | null; silla: number; since: number | null; bio: Bi | null; kind: string; negocio: string; logo: string | null; direccion: string | null; alConfirmar: boolean; subs: string[] }>(
     `select m.id::text, m.display_name as nombre, m.photo_url as foto, m.chair_seat as silla, m.since_year as since, m.bio, m.kind,
-            b.name as negocio, b.logo_url as logo, b.address as direccion, b.subcategory_ids as subs
+            b.name as negocio, b.logo_url as logo, case when b.works_from_home then null else b.address end as direccion, b.subcategory_ids as subs
        from business_members m join businesses b on b.id = m.business_id
       where m.business_id = $1 and m.chair_seat = $2 and m.status = 'active' and m.show_on_page and m.hidden_by_admin is null and b.svc_model = 'chair' and b.status = 'active'`, [negocio, n])).rows[0];
   if (!r) return null;
