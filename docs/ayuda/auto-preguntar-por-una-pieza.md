@@ -1,7 +1,7 @@
 # Preguntar por una pieza de Auto a hasta 3 negocios · Ask up to 3 businesses about a car part
 
 _Pantallas: la ficha de un negocio de piezas › **Servicios** (tarjeta «¿Buscas una pieza?»), `/n/{negocio}/pieza` (**Preguntar por una pieza**), el estado
-`/pre/{Z-…}` y **Apartar con este**. Versión: 19 dic 2026. Audiencia: vecino. Tema: pedidos._
+`/pre/{Z-…}` y **Apartar con este**. Versión: 20 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 Preguntas por una pieza para tu vehículo a hasta 3 negocios de piezas de tu ciudad. Te dicen si la tienen, el precio y la garantía, y apartas la de uno. **No
@@ -12,6 +12,7 @@ se cobra nada en la app, ni al preguntar ni al apartar.** La recoges en el negoc
   O POSICIÓN** (Izquierdo, Derecho, Delantero, Trasero o No aplica); **VIN · OPCIONAL**; **NOTA · OPCIONAL** (hasta 300 letras; sin teléfonos) y hasta
   **4 fotos**, opcionales: la pieza vieja o el lugar donde va.
 - **Que no se vea la placa en las fotos.** La pantalla te lo recuerda.
+- **Sin direcciones ni teléfonos.** Bajo la nota, el formulario dice «No escribas direcciones ni teléfonos: el negocio te responde aquí y la recoges en su local.»
 - **VIN.** Con el VIN dan con la pieza exacta. Solo lo ven los negocios a los que se lo mandas, mientras su aviso está vivo.
 - **A quién.** **¿A quién se lo mandas? · hasta 3**. El de la ficha va primero.
 - **Cada negocio responde** una de tres: **la tiene**, **la consigue en N días** o **no la tiene**. Con las dos primeras da el precio exacto, la condición
@@ -27,7 +28,7 @@ se cobra nada en la app, ni al preguntar ni al apartar.** La recoges en el negoc
 6. Toca **Apartar con este**. Elige el día y la **HORA EN QUE PASAS**, deja una nota si quieres y toca **Apartar la pieza**. Sigues en **Ver tu apartado**.
    Los otros negocios se cierran y se les avisa.
 
-La lista **Mis cotizaciones** en tu cuenta todavía no existe. Para volver a una pregunta usa el aviso o el enlace `/pre/{número}`.
+Para volver a una pregunta: **Mi cuenta › Mis cotizaciones** (`/cuenta/cotizaciones`), el aviso o el enlace `/pre/{número}`.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -79,6 +80,7 @@ counter.
   POSITION** (Left, Right, Front, Rear or Does not apply); **VIN · OPTIONAL**; **NOTE · OPTIONAL** (up to 300 characters; no phone numbers) and up to
   **4 photos**, optional: the old part or the place where it goes.
 - **Make sure the plate isn't visible in the photos.** The screen reminds you.
+- **No addresses or phone numbers.** Under the note, the form says «Don't write addresses or phone numbers: the business replies here and you pick it up at their shop.»
 - **VIN.** With the VIN they find the exact part. Only the businesses you send it to see it, while their alert is alive.
 - **To whom.** **Who do you send it to? · up to 3**. The one on the page goes first.
 - **Each business replies** one of three: **has it**, **can get it in N days** or **does not have it**. With the first two it gives the exact price, the
@@ -94,7 +96,7 @@ counter.
 6. Tap **Hold with this one**. Pick the day and the **PICKUP TIME**, leave a note if you want and tap **Hold the part**. You go on at **See your hold**.
    The other businesses close and are told.
 
-The **My quotes** list in your account does not exist yet. To get back to a request use the alert or the link `/pre/{number}`.
+To get back to a request: **My account › My quotes** (`/cuenta/cotizaciones`), the alert or the link `/pre/{number}`.
 
 ### What happens in each case
 | Case | What happens |

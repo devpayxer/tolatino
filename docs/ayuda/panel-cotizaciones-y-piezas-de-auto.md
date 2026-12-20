@@ -1,6 +1,6 @@
 # Cotizaciones y piezas de Auto en tu panel · Auto quotes and part requests in your dashboard
 
-_Pantallas: Panel › Hoy (la solicitud en espera, el detalle `sol:{número}`, **Respondidas** y **Apartados**) y Tu herramienta. Versión: 19 dic 2026.
+_Pantallas: Panel › Hoy (la solicitud en espera, el detalle `sol:{número}`, **Respondidas** y **Apartados**) y Tu herramienta. Versión: 20 dic 2026.
 Audiencia: negocio. Tema: panel._
 
 ## Qué hace
@@ -19,7 +19,8 @@ respondes desde tu panel. **Nada se cobra en la app**: una pieza se recoge en tu
 2. Arriba en **Hoy** ves la solicitud con **ESPERA TU RANGO** (cotización) o **ESPERA TU RESPUESTA** (pieza), su número y hasta cuándo responder.
 3. En el detalle ves lo que mandó la persona: nombre con inicial, **VEHÍCULO**, sus respuestas, **VA POR SEGURO**, lo que contó y las fotos. En una pieza, **PIEZA**,
    **NÚMERO DE PARTE**, **LADO** y el VIN si lo dio. Placa y VIN solo salen si ese tipo de servicio los pide.
-4. Responde en **TU RESPUESTA · LA VE EN SU SOLICITUD** y toca **Mandar respuesta**.
+4. Responde en **TU RESPUESTA · LA VE EN SU SOLICITUD** y toca **Mandar respuesta**. En una pieza, el formulario vacío no empieza con avisos: si falta o está
+   mal algún dato, el aviso sale al intentar mandar (o cuando ya tocaste ese campo) y dice qué corregir.
 
 **Responder una cotización.** Elige una:
 - **Mandar un rango**: **DESDE · DÓLARES** y **HASTA · DÓLARES**, **LO QUE INCLUYE** (una cosa por línea), **LO QUE PUEDE CAMBIARLO** y **CUÁNTO TARDA** (opcional).
@@ -35,8 +36,8 @@ respondes desde tu panel. **Nada se cobra en la app**: una pieza se recoge en tu
 - **TU MENSAJE · OPCIONAL** (hasta 300 letras; sin teléfonos).
 - El precio vale unas horas desde que respondes. Pasado ese tiempo, la persona ya no puede apartar con él.
 
-**Respondidas.** En **Hoy**, la lista **RESPONDIDAS** muestra lo que ya contestaste, lo más nuevo primero, con su precio o rango y su estado. **Ver más** trae las
-siguientes, de 20 en 20. Cada renglón abre su detalle.
+**Respondidas.** En **Hoy**, la lista **RESPONDIDAS** muestra lo que ya contestaste, lo más nuevo primero, con su precio o rango y su estado. Salen 5 y **Ver más** trae las
+5 siguientes. Cada renglón abre su detalle.
 
 **Cuando la persona aparta una pieza.** Te llega un apartado en **Hoy**, en **APARTADOS**, con la pieza y el precio de tu respuesta. La persona la recoge en tu
 negocio y paga en caja. Confírmalo con **Lo tengo · guárdalo**, o di **No lo tengo**. Tienes que guardarla las horas que fija To'Latino en su Configuración.
@@ -88,7 +89,8 @@ dashboard. **Nothing is charged in the app**: a part is picked up at your busine
 2. At the top of **Today** you see the request with **AWAITING RANGE** (quote) or **AWAITING YOUR REPLY** (part), its number and when to reply by.
 3. In the detail you see what the person sent: name with initial, **VEHICLE**, their answers, **INSURANCE CLAIM**, what they told you and the photos. For a part,
    **PART**, **PART NUMBER**, **SIDE** and the VIN if they gave it. The plate and the VIN only show if that kind of service asks for them.
-4. Reply under **YOUR REPLY · SHOWN ON THEIR REQUEST** and tap **Send reply**.
+4. Reply under **YOUR REPLY · SHOWN ON THEIR REQUEST** and tap **Send reply**. For a part, the empty form does not start with warnings: if a field is missing
+   or wrong, the warning shows when you try to send (or once you have touched that field) and says what to fix.
 
 **Replying to a quote.** Pick one:
 - **Send a range**: **FROM · DOLLARS** and **TO · DOLLARS**, **WHAT IT COVERS** (one per line), **WHAT CAN CHANGE IT** and **HOW LONG IT TAKES** (optional). It is a
@@ -104,8 +106,8 @@ dashboard. **Nothing is charged in the app**: a part is picked up at your busine
 - **YOUR MESSAGE · OPTIONAL** (up to 300 characters; no phone numbers).
 - The price is good for a few hours after you reply. After that, the person can no longer hold with it.
 
-**Answered.** In **Today**, the **ANSWERED** list shows what you already replied to, newest first, with its price or range and its status. **Show more** brings the
-next ones, 20 at a time. Each row opens its detail.
+**Answered.** In **Today**, the **ANSWERED** list shows what you already replied to, newest first, with its price or range and its status. 5 show and **Show more** brings the
+next 5. Each row opens its detail.
 
 **When the person holds a part.** A hold reaches you in **Today**, under **HOLDS**, with the part and the price of your reply. The person picks it up at your
 business and pays at the register. Confirm it with **I have it · hold it**, or say **Not in stock**. You must keep it for the hours To'Latino sets in its

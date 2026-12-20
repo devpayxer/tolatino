@@ -1,7 +1,7 @@
 # Cotizar un trabajo de Auto a hasta 3 talleres · Get a quote for a car job from up to 3 shops
 
 _Pantallas: la ficha de un negocio de Auto › **Servicios** (tarjeta «¿Quieres comparar?»), `/n/{negocio}/presupuestos` (**Cotización a hasta 3**) y el estado
-`/pre/{Q-…}`. Versión: 19 dic 2026. Audiencia: vecino. Tema: pedidos._
+`/pre/{Q-…}`. Versión: 20 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 Mandas lo mismo a hasta 3 talleres de tu ciudad y comparas, en la app, precio, qué incluye y cuánto tardan. Eliges uno y reservas con él. **No se cobra
@@ -12,6 +12,8 @@ nada al pedir ni al comparar.**
 - **Lo que mandas.** Tu vehículo, lo que pide ese servicio (preguntas y fotos, hasta 6) y **Cuéntales** (de 10 a 500 letras; sin teléfonos). Algunos
   servicios preguntan si va por seguro. Es lo mismo para todos, así las cotizaciones se pueden comparar.
 - **Que no se vea la placa en las fotos.** La pantalla te lo recuerda junto a las fotos.
+- **Sin direcciones ni teléfonos.** Bajo la nota, el formulario dice «No escribas direcciones ni teléfonos: la dirección se pide al reservar.» Las preguntas de
+  los servicios que se cotizan, como el traslado de vehículos o las flotas, piden ciudades, no direcciones.
 - **A quién.** **¿A qué talleres? · hasta 3**: el de la ficha va primero. Ves las millas solo si guardaste un lugar en Mi cuenta; si no, dice
   **Misma ciudad**.
 - **Va al taller.** La cotización no lleva tu casa, tu dirección ni un punto en el mapa.
@@ -28,7 +30,7 @@ nada al pedir ni al comparar.**
 6. Toca **Reservar con este** en el que elijas. Sigues con la cita de ese taller; el estado dice **RESERVASTE** y el taller queda como **ELEGIDO**.
    A los demás se les cierra la cotización y se les avisa.
 
-La lista **Mis cotizaciones** en tu cuenta todavía no existe. Para volver a una cotización usa el aviso o el enlace `/pre/{número}`.
+Para volver a una cotización: **Mi cuenta › Mis cotizaciones** (`/cuenta/cotizaciones`), el aviso o el enlace `/pre/{número}`.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -72,6 +74,8 @@ with it. **Nothing is charged when you ask or when you compare.**
 - **What you send.** Your vehicle, what that service asks (questions and photos, up to 6) and **Tell them** (10 to 500 characters; no phone numbers). Some
   services ask if it goes through insurance. It is the same for everyone, so the quotes can be compared.
 - **Make sure the plate isn't visible in the photos.** The screen reminds you next to the photos.
+- **No addresses or phone numbers.** Under the note, the form says «Don't write addresses or phone numbers: the address is asked for when you book.» The
+  questions of the services that are quoted, such as vehicle transport or fleets, ask for cities, not addresses.
 - **To whom.** **Which shops? · up to 3**: the one on the page goes first. You see miles only if you saved a place in My account; otherwise it says
   **Same city**.
 - **It goes to the shop.** The quote does not carry your home, your address or a pin on the map.
@@ -88,7 +92,7 @@ with it. **Nothing is charged when you ask or when you compare.**
 6. Tap **Book with this one** on the shop you pick. You go on with that shop's appointment; the status says **YOU BOOKED** and the shop shows as **CHOSEN**.
    The other shops get their quote closed and are told.
 
-The **My quotes** list in your account does not exist yet. To get back to a quote use the alert or the link `/pre/{number}`.
+To get back to a quote: **My account › My quotes** (`/cuenta/cotizaciones`), the alert or the link `/pre/{number}`.
 
 ### What happens in each case
 | Case | What happens |
