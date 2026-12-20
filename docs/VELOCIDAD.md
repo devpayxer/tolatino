@@ -76,45 +76,6 @@ de un paso se le cobra a la herramienta del paso anterior, que la causó.
 Herramienta de esta medida: `estimar.py`, `causal.py`, `detalle.py` y `ci.py`, en el scratchpad de la sesión. Si la medición semanal la
 necesita, pasa a `scripts/medir/`.
 
-## Diagnóstico del 20 dic: los dos días de Servicios de Auto (medido con `proceso.py --desde 2026-12-18` y las corridas del CI)
-
-Pregunta del fundador (decisión CT): «lo que busco es hacerlo todo, pero mirar si podemos mejorar el proceso: qué estamos haciendo mal o repetitivo».
-Del 18 dic 23:00 al 20 dic 03:00 se hicieron los mandatos A, B, C-1 y C-2a de Auto, tres piezas de seguridad y el arreglo de la nocturna.
-
-1. **Quien orquesta trabajó en UNA sesión de dos días: 28 compactaciones y 538k de contexto medio por paso** (la regla dice una sesión por bloque).
-   Cada paso sale lento y caro, y la memoria se pierde: dos veces se saltó un paso que ya se sabía (correr las pruebas nuevas en una base limpia).
-2. **La mitad de las corridas dirigidas salió roja: 6 de 13, más 1 cancelada (180 min de CI) y unas 3 h de reloj** entre esperar, leer y repasar.
-   Ninguna por un fallo del producto: 3 por pruebas nuevas que dependían de datos de la base local de trabajo (que tiene el contenido de muestra
-   que el CI no carga), 1 por un cambio de quien orquesta hecho después de la ronda de revisión, y 2 por pruebas antiguas que fijaban un dato.
-3. **Los ayudantes pasan el 40 % de su tiempo leyendo y buscando** (leer 30 %, buscar 10 %; pruebas 35 %): 129 encargos y 4.808 pasos, y cada
-   pieza vuelve a descubrir el mismo motor (`lib/solicitudes.ts`, `guardianes/run.mjs`). Opus hizo el 55 % de los pasos.
-4. **En el C-2a, solo el 22 % del tiempo fue construir** (1 h 12 de 5 h 20). La revisión y sus arreglos fueron el 35 %; juntar, guardianes y
-   documentos el 19 %; y los tres intentos de subida, unas 2 h. La revisión (cinco miradas, cada hallazgo verificado: 10 ayudantes) encontró
-   29 fallos reales, 3 altos, pero los altos estaban escritos en la tabla del plan y quien construyó no los cumplió.
-5. **Al juntar salieron 11 avisos de guardianes** que cada ayudante habría visto si hubiera corrido todos los guardianes (unos 3 min) en vez de
-   una lista elegida a mano; y quien orquesta reconstruyó la app 6 veces por arreglos de uno en uno.
-6. **Lo que NO está mal:** el CI (25 min) no es el cuello; los guardianes y su «al revés» cazaron lo que debían (dos guardianes que habían
-   perdido fuerza, una migración que apagaba un disparador, un check de más); y el catálogo de una categoría (40 subcategorías, 428 servicios)
-   sale en hora y media.
-
-**Cambios aprobados por el fundador el 20 dic (decisión CU: «Si, aplica los cambios»); rigen desde el mandato siguiente al cierre corto de Auto:**
-1. **Sesión nueva por mandato.** Al cerrar cada mandato se reescribe «Ahora» de PROGRESS y el fundador abre sesión nueva.
-2. **Las pruebas nuevas de un mandato corren sobre una base recién sembrada antes de subir** (`pruebas/servir/base.sh` con sus variables;
-   un guion corto lo deja en una orden). Los encargos dicen ya que la semilla no trae servicios con subcategoría.
-3. **Cada ayudante corre TODOS los guardianes una vez al final**, no una lista.
-4. **Lo sensible llega al que construye como lista de comprobaciones** (la tabla del plan, celda por celda, es la lista de pruebas) y la revisión
-   por otro modelo vuelve a ser de una ronda y dos miradas (permisos y datos; dinero y carreras), no cinco.
-5. **Después de la ronda de revisión, ningún cambio a una migración o a una regla sin correr aquí las pruebas de esa tabla.**
-6. **Un mapa de una página por motor** (solicitudes, citas, pedidos, apartados, lugar) en `docs/mapas/`, que el encargo cita con archivo y
-   línea; encargos de hasta 100 pasos; Sonnet por defecto y Opus solo en dinero, permisos, datos personales y migraciones.
-7. **Dos carriles a la vez en la misma sesión:** un mandato de flujo y, en paralelo, catálogos (datos) de otras categorías; máximo 3 ayudantes.
-8. **Los arreglos de una verificación se juntan y se reconstruye una vez.**
-9. **Construir una vez lo común** (decisión CT): la base del catálogo para cualquier categoría y los flujos compartidos, antes de los propios.
-
-**Qué se espera y cómo se mide** (al cerrar cada mandato y con `proceso.py` a la semana): dirigidas rojas del 46 % a menos del 15 %; un mandato
-como el C-2a de 5 h 20 a unas 3 h 30; contexto de quien orquesta de 538k a menos de 200k por paso; lectura y búsqueda de los ayudantes del
-40 % a menos del 25 %.
-
 ## Proceso nuevo (CD, 14 dic)
 
 Rige desde hoy (CLAUDE.md reglas 6, 14 y 15 y «Flujo»; DECISIONES CD). Las cuatro decisiones del fundador están más abajo.
@@ -250,7 +211,6 @@ Fable revisó el documento de los 25 pasos, sin leer el repositorio; lo comprob�
 | CF | 14 dic | Juntas sin choques: piezas que tocan lo mismo van en serie; antes de subir una junta, sus al revés y punta a punta juntos aquí. Línea base del 14 dic: 26 corridas, 12 rojas o canceladas (280 de 628 min de CI, 45 %); de las rojas de la tarde, 4 de 4 fueron choques de la junta. Se mide el 15 dic con `proceso.py --desde 2026-12-15` y las corridas del día | CLAUDE.md «Flujo de cada cambio» |
 | CG | 14 dic | Una sola subida con verificación completa por mandato (no por pieza ni por arreglo). Línea base: el 14 dic, 26 corridas completas (~10,5 h de CI) para ~10 piezas; con CG serían 3–4. Se mide por mandato: corridas, minutos de CI y rojas | CLAUDE.md «En el sandbox» |
 | CG (medida) | 15 dic | Primer mandato con la regla 16 («seguridad, lo que queda»: 3 piezas + decisión CH): 3 corridas del CI (1 cancelada por la base local sin la llave de S-03, 1 dirigida completa en verde a la primera, 1 de `main` en verde) contra 26 corridas y 12 rojas el 14 dic; una sola revisión de otro modelo. Falta: la herramienta de subida ponga al día los secretos de la base local (mandato siguiente) | CLAUDE.md regla 16 |
-| CU | 20 dic | Nueve cambios tras medir los dos días de Auto (línea base: 6 de 13 dirigidas rojas, 28 compactaciones y 538k de contexto de quien orquesta, 40 % del tiempo de los ayudantes en leer y buscar, C-2a en 5 h 20): sesión por mandato, pruebas nuevas en base limpia, todos los guardianes al final de cada pieza, lista de comprobaciones de lo sensible y revisión de dos miradas, nada después de la revisión sin las pruebas de su tabla, mapas por motor, dos carriles, arreglos juntos, lo común una vez | CLAUDE.md reglas 14-16, `pruebas/servir/limpia.sh`, `docs/mapas/` |
 
 ## Descartado o aparcado (no volver a proponer sin dato nuevo)
 

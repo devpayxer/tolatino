@@ -1,8 +1,8 @@
 # Mi cuenta · My account
 
-_Pantallas: `/cuenta` (Resumen), `/cuenta/pedidos`, `/cuenta/citas`, `/cuenta/cotizaciones`, `/cuenta/guardados`, `/cuenta/resenas`, `/cuenta/empleos`, `/cuenta/perfil` (y
+_Pantallas: `/cuenta` (Resumen), `/cuenta/pedidos`, `/cuenta/citas`, `/cuenta/guardados`, `/cuenta/resenas`, `/cuenta/empleos`, `/cuenta/perfil` (y
 `/perfil/telefono`), `/cuenta/direcciones`, `/cuenta/avisos`, `/cuenta/ajustes` (y `/ajustes/ciudad`, `/ajustes/privacidad`, `/ajustes/borrar`) y
-`/cuenta/invitar`; **Ayuda y soporte** abre `/soporte`. Teléfono y escritorio (en escritorio, navegación a la izquierda). Pide haber entrado. Versión: 20 dic 2026. Audiencia: vecino. Tema:
+`/cuenta/invitar`; **Ayuda y soporte** abre `/soporte`. Teléfono y escritorio (en escritorio, navegación a la izquierda). Pide haber entrado. Versión: 19 nov 2026. Audiencia: vecino. Tema:
 cuenta._
 
 ## Qué hace
@@ -22,12 +22,6 @@ cuenta._
   se cancelaron o vencieron no salen aquí.
 - **Citas y reservas:** Próximas y Pasadas, con la fecha, el estado (pendiente, confirmada, te proponen otra hora, no pudo,
   terminada…), para cuántos y a qué hora. Tocarla abre la reservación.
-- **Mis cotizaciones:** lo que pediste a los negocios de Auto y de Hogar (pre-estimados, cotizaciones, preguntas por piezas y urgencias), lo más nuevo
-  primero. Cada renglón dice el tipo y el número, qué pediste, el rubro, la fecha, a cuántos negocios fue y cuántos respondieron (si fue a uno solo, su
-  nombre). El estado va en palabras: **ESPERANDO**, **CON RESPUESTAS**, **ELEGIDA** (en una urgencia, **TOMADA**), **VENCIDA**, **CANCELADA** o **CERRADA POR EL
-  EQUIPO**. Salen 10 y **Ver más** trae las siguientes. Tocar un renglón abre su página (`/pre/{número}`), donde comparas las respuestas. Sin pedidos, dice
-  «Todavía no has pedido cotizaciones» y **Ver negocios** te lleva a los negocios de tu ciudad (`auto-cotizar-a-hasta-3.md`,
-  `auto-preguntar-por-una-pieza.md`). Solo ves lo tuyo.
 - **Guardados:** Negocios (los del corazón y los que sigues, abierto o cerrado; «Editar» para quitar o dejar de seguir),
   **Platos y productos** (los platos y los productos de mercados y tiendas que guardas con el corazón), Vacantes y Novedades guardadas.
 - **Reseñas:** las que escribiste (estrellas, si es verificada, la respuesta del negocio, cuántos la marcaron Útil, si
@@ -149,12 +143,6 @@ quedan cifras; si borras tu cuenta, a los 30 días se vacían tus conversaciones
   The ones you already picked up, canceled or that expired do not show here.
 - **Appointments and bookings:** Upcoming and Past, with the date, the status (pending, confirmed, they propose another time, could not,
   finished…), for how many and at what time. Tapping it opens the booking.
-- **My quotes:** what you asked businesses for in Auto and Home (pre-estimates, quotes, part requests and emergencies), newest first. Each row
-  shows the type and number, what you asked for, the category, the date, how many businesses it went to and how many replied (if it went to a single
-  one, its name). The status is in words: **WAITING**, **HAS REPLIES**, **CHOSEN** (for an emergency, **TAKEN**), **EXPIRED**, **CANCELED** or **CLOSED BY THE
-  TEAM**. 10 show and **Show more** brings the next ones. Tapping a row opens its page (`/pre/{number}`), where you compare the replies. With no requests it
-  says «You have not asked for quotes yet» and **See businesses** takes you to the businesses in your city (`auto-cotizar-a-hasta-3.md`,
-  `auto-preguntar-por-una-pieza.md`). You only see your own.
 - **Saved:** Businesses (the ones with the heart and the ones you follow, open or closed; «Edit» to remove or unfollow), **Dishes &
   products** (the dishes and the market and store products you save with the heart), saved Jobs and Updates.
 - **Reviews:** the ones you wrote (stars, whether it is verified, the business's reply, how many marked it Helpful, whether To'Latino hid it and
