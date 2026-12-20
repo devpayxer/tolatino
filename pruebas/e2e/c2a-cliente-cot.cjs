@@ -47,6 +47,7 @@ const NOMBRE = { [FICHA]: 'Hojalatería y Pintura El Chino', [TA]: 'Taller Herma
   const limpiar = () => { try {
     sql(`update service_requests set status = 'cancelled', created_at = created_at - interval '2 days', updated_at = updated_at - interval '2 days', form = form - 'clave' where user_id = '${CL}';
          update request_targets set status = 'closed' where request_id in (select id from service_requests where user_id = '${CL}') and status in ('sent', 'answered');
+         update request_targets set notified_at = notified_at - interval '2 days' where request_id in (select id from service_requests where user_id = '${CL}') and notified_at > now() - interval '2 days';
          update items set sell = false, removed_at = now() where id in (${nuevos.join(',')});
          update user_vehicles set removed_at = now() where user_id = '${CL}' and removed_at is null;
          update user_addresses set removed_at = now() where user_id = '${CL}' and removed_at is null;
