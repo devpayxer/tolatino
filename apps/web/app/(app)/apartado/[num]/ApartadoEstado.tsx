@@ -161,7 +161,7 @@ export function ApartadoEstado({ x, es, pago = null }: { x: ApartadoVista; es: b
       </div>
       {V.hoja}
       {hojaT && pago && (
-        <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk} nota={`${E2("PAGO DEL PLAN ", "PLAN PAYMENT ")}${dinero(P?.siguiente?.monto ?? 0)}`}
+        <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk} nota={`${E2("Pago del plan de ", "Plan payment of ")}${dinero(P?.siguiente?.monto ?? 0)}.`}
           onClose={() => setHojaT(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((z) => z.pm === nueva.pm)) setTarjetas((Z) => [nueva, ...Z]); setTarjeta(t); setHojaT(false); }} />)}
       {confirmar && (
         <div className="fixed inset-0 z-[60]">

@@ -147,7 +147,9 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       act: puedeAprobar ? { l: E2("Tomar siguiente", "Take next"), v: "action", icon: "check", onClick: () => run(tomarSiguiente, (r) => { if (r.ok && r.caso) ir({ caso: r.caso }); }) } : undefined, h1: desk ? 26 : 22 },
     { type: "tabs", items: [{ l: E2("Todas", "All"), n: String(total || ""), on: !cola, onClick: () => ir({ cola: null, caso: null }) }, ...visibles.filter((k) => conteo[k]).map((k) => ({ l: qn(k), n: String(conteo[k]), on: cola === k, onClick: () => ir({ cola: k, caso: null }) })),
       // 9w-9b · Colas › Repartidores: los papeles por revisar (su propia pantalla; n = los pendientes de las ciudades del rol).
-      ...(papeles !== null ? [{ l: E2("Repartidores · papeles", "Drivers · documents"), n: papeles ? (papeles > 99 ? "99+" : String(papeles)) : undefined, on: false, onClick: () => router.push("/admin/colas/repartidores") }] : [])] },
+      ...(papeles !== null ? [{ l: E2("Repartidores · papeles", "Drivers · documents"), n: papeles ? (papeles > 99 ? "99+" : String(papeles)) : undefined, on: false, onClick: () => router.push("/admin/colas/repartidores") }] : []),
+      // C-2a · Colas › Cotizaciones y piezas: las cotizaciones de Auto y Hogar y las preguntas por una pieza, para moderar (su propia pantalla).
+      { l: E2("Cotizaciones y piezas", "Quotes and parts"), on: false, onClick: () => router.push("/admin/colas/cotizaciones") }] },
     { type: "chips", items: [["mios", E2("Míos", "Mine")], ["sin", E2("Sin asignar", "Unassigned")], ["venc", E2("Vencidos", "Overdue")]].map(([k, l]) => ({ l: l!, v: filtro === k ? "selected" : "filter", onClick: () => ir({ f: filtro === k ? null : k! }) })) },
     // 9al-7 · En Licencias: las de licor que vencen (su propia pantalla).
     cola === "lic" ? { type: "acts", items: [{ l: E2("Licencias de licor por vencer", "Liquor licenses expiring"), v: "secondary", icon: "calendar", onClick: () => router.push("/admin/colas/licencias-licor") }] } : null,

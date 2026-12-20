@@ -35,8 +35,8 @@ export async function hoyEnElBarrio(ciudad: string, cat: string | null, cursor: 
      x as (select * from v where rn <= 3)
      select x.business_id as id, b.name as nombre,
             coalesce(b.logo_url, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)) as logo,
-            ${centro ? `case when b.works_from_home or b.geo is null then null else round((st_distance(b.geo, ${centro}) / 1609.34)::numeric, 1)::float8 end` : "null::float8"} as mi,
-            (b.works_from_home or b.geo is null) as domicilio,
+            ${centro ? `case when b.works_from_home or b.geo_publico is null then null else round((st_distance(b.geo_publico, ${centro}) / 1609.34)::numeric, 1)::float8 end` : "null::float8"} as mi,
+            (b.works_from_home or b.geo_publico is null) as domicilio,
             ${ISO("x.ult")} as ult, to_char(x.ult at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|' || x.business_id as cur,
             json_agg(json_build_object(
               'id', x.id::text, 'kind', x.kind, 'texto', x.title, 'at', ${ISO("x.publish_at")},
@@ -78,8 +78,8 @@ export async function hoyOSemana(ciudad: string, punto: Punto | null, limite = 1
      x as (select * from v where rn <= 3)
      select x.business_id as id, b.name as nombre,
             coalesce(b.logo_url, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)) as logo,
-            case when $2::float8 is null or b.works_from_home or b.geo is null then null else round((st_distance(b.geo, st_setsrid(st_makepoint($2::float8, $3::float8), 4326)::geography) / 1609.34)::numeric, 1)::float8 end as mi,
-            (b.works_from_home or b.geo is null) as domicilio,
+            case when $2::float8 is null or b.works_from_home or b.geo_publico is null then null else round((st_distance(b.geo_publico, st_setsrid(st_makepoint($2::float8, $3::float8), 4326)::geography) / 1609.34)::numeric, 1)::float8 end as mi,
+            (b.works_from_home or b.geo_publico is null) as domicilio,
             json_agg(json_build_object(
               'id', x.id::text, 'kind', x.kind, 'texto', x.title, 'at', ${ISO("x.publish_at")},
               'ev', case when x.link_kind = 'event' then (select '/eventos/' || e.slug from events e where e.id = x.event_id) end,

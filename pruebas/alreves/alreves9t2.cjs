@@ -53,7 +53,7 @@ const casos = [
   // con Reservaciones en pausa de To'Latino
   [O, RS, " and not (coalesce(b.modules_off, '{}'::jsonb) ? 'rsv')\n      order by b.geo", "\n      order by b.geo"],
   // sin tope de candidatos
-  [O, RS, "order by b.geo <-> o.g nulls last, b.id limit ${OTROS_CANDIDATOS}`", "order by b.geo <-> o.g nulls last, b.id`"],
+  [O, RS, "order by b.geo_publico <-> o.g nulls last, b.id limit ${OTROS_CANDIDATOS}`", "order by b.geo_publico <-> o.g nulls last, b.id`"],
   // N+1: una lectura por candidato
   [O, RS, "    if (!areasOn(x.s).length) continue;\n    const i = Math.round", "    if (!areasOn(x.s).length) continue;\n    await db().query(`select 1`);\n    const i = Math.round"],
   // otro motor (sin ocupación)

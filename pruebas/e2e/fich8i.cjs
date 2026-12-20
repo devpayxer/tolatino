@@ -172,7 +172,7 @@ const env = ENT.env; // los secretos de la corrida (pruebas/servir/servir.sh)
       await pr.goto(B + `/eventos/${EV[0]}/boletos?fecha=${EV[1]}`); await pr.waitForLoadState('networkidle');
       await pr.locator(`[data-tipo="${EV[2]}"] >> text="+"`).first().click();
       await boton(pr, 'Continuar').filter({ visible: true }).first().click(); await pr.waitForURL(/\/eventos\/pagar\//, { timeout: 20000 });
-      await pr.getByText(/^(Elegir|Choose|Tu tarjeta)$/).filter({ visible: true }).first().click();
+      await pr.getByText(/^(Agregar tarjeta|Add a card|Elegir tarjeta|Choose a card|Tu tarjeta|Your card)$/).filter({ visible: true }).first().click(); // la fila de la tarjeta (20 dic: dice qué hace)
       const add = pr.getByText('Agregar tarjeta de crédito o débito'); if (await add.count()) await add.click();
       const campo = (ac, v) => pr.locator(`input[autocomplete="${ac}"]`).filter({ visible: true }).first().pressSequentially(v, { delay: 10 });
       await campo('cc-number', '4242424242424242'); await campo('cc-exp', '1230'); await campo('cc-csc', '123'); await campo('postal-code', '18201'); await campo('cc-name', 'Revision Tolatino');
