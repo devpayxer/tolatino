@@ -36,7 +36,7 @@ Tamaños: S hasta medio día · M un día · L dos días o más. En total el bar
 
 ## Orden y calendario (estimación; se afina al terminar cada bloque)
 
-1. **Cierre corto de Auto** (menos de un día).
+1. **Auto completo** (decisión CT): el C-2b entero en dos mandatos seguidos (`auto-c2b.md`: cantidad por llanta, plantillas, «Mis cotizaciones»; después llantas por medida, traslado con dos lugares y flotas) y el cierre de sus tres puntas. Unos 2 a 3 días.
 2. **Base del catálogo para cualquier categoría** (punto 1 de arriba): 1 a 2 días.
 3. **Catálogo de las 16 categorías** (730 subcategorías; datos): tres categorías a la vez, el fundador aprueba cada lista; 4 a 5 días, en parte a la vez que el bloque 4.
 4. **Los cuatro flujos compartidos** (puntos 2 a 5): 3 a 4 días.

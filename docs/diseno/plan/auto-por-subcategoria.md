@@ -181,12 +181,8 @@ cotizaAutoSinLugar · detalleSoloDestinoVivo · pqTopesYUnaAbierta · pqHastaTre
 1 Base y reglas (0494 y 0495) → 2 Cotizar un trabajo → 3 Preguntar por una pieza → [4 Pantallas del cliente ∥ 5 Panel ∥ 6 Super Admin] → revisión de una ronda →
 guardianes, «al revés», ayuda, verificación y UNA subida. C-2b empieza después de servir C-2a.
 
-#### Cierre corto de Auto (decisión CT, 20 dic: «necesitamos adelantar»)
-El C-2b completo salió en 9 piezas y 2,5 a 3 días (el plan y su revisión, 14 hallazgos, quedaron fuera del repo; lo recortado está en DESPUES DA-29 a DA-31). Se cierra Auto con UN mandato de menos de un día, una verificación y una subida:
-- **Cantidad en los servicios «por llanta», «por sensor» y «por eje» (Opus el servidor, Sonnet la pantalla).** Hoy el Booking cobra una unidad. Una sola regla (`unidadDe` en `lib/oficios-texto.ts`: goma 1 a 6, sensor 1 a 6, eje 1 a 3; sin unidad, la cantidad es 1). `calcularVisita` valida la cantidad ADENTRO (entero y dentro del tope; si no, no calcula) y cobra (precio + opciones) × cantidad con los extras una vez; la duración no se multiplica. El depósito va sobre ese total; la línea de la cita lleva la cantidad y el precio unitario. La cantidad se ve en la cita del cliente, en el panel y en el Super Admin. Con garantía (sin cargo) la cantidad es 1. Nace con su guardián `llantaPorCantidad` y su «al revés». Comparado: Discount Tire y Costco Tire (cantidad con 4 por defecto y precio por llanta instalada).
-- **Las plantillas de traslado (39) y de flotas (30) dejan de pedir la dirección en texto libre (Opus, migración 0496).** La pregunta se reemplaza EN SU SITIO (las respuestas van por posición) por una que pide solo ciudades; el formulario de cotizar avisa «No escribas direcciones: se piden al reservar». La fuente `packages/db/catalogo/auto.json` queda igual que la base.
-- **Panel (Sonnet):** «Respondidas» muestra 5 y el resto detrás de «Ver más»; el aviso de «Pon el precio exacto» sale al intentar mandar.
-- **Cuenta del usuario (mandato D, reducido; Sonnet):** «Mis cotizaciones» en Mi cuenta (pre-estimados, cotizaciones, piezas y urgencias de la persona, con su estado y el enlace a `/pre/{número}`), por cursor.
-- **Cierre de las tres puntas (mandato E, reducido):** la lista de comprobación de ficha, panel y Super Admin de las 40 subcategorías con lo que hay; lo que falte va a LAUNCH.
-Costo estimado: menos de un día; ~5 % de los tokens de la semana.
-
+#### C-2b completo (decisión CT, 20 dic: «lo que busco es hacerlo todo»)
+El C-2b se hace entero, en dos mandatos seguidos, cada uno con su verificación y su subida: la primera parte (cantidad por llanta, plantillas sin
+dirección, «Respondidas» de 5 en 5 y «Mis cotizaciones») y la segunda (llantas por medida con «Preguntar precio», traslado con dos lugares y
+flotas con su formulario). El plan revisado y los 14 cambios de su revisión están en `docs/diseno/plan/auto-c2b.md`. Después, el cierre de las
+tres puntas de Auto (mandato E) y las otras categorías (`categorias-por-subcategoria.md`).
