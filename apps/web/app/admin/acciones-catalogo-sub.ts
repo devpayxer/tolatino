@@ -10,7 +10,7 @@ import { tx } from "@/lib/db";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { KINDS, rubroDe } from "@/lib/oficios";
-import { perfilesDe, validarPerfil, validarPlantilla, type Ask } from "@/lib/catalogo-sub";
+import { perfilesDe, validarPerfil, validarPlantilla, wPlantilla, type Ask } from "@/lib/catalogo-sub";
 import { ASK_ETIQ, CATEGORIAS_CON_EXPERIENCIA, DONDE_ETIQ, espEtiqueta, kindEtiqueta } from "@/lib/catalogo-sub-comun";
 import type { ResAdm } from "./acciones-colas";
 
@@ -98,6 +98,8 @@ export async function plantillaAgregar(sub: string, datos: Datos, motivo: string
     let key = base; for (let i = 2; usadas.has(key); i++) key = `${base}_${i}`;
     const v = validarPlantilla(p.kinds, { ...datos, key });
     if (!v.ok) return es ? v.es : v.en;
+    const w = wPlantilla(p.ask.ubic, v.v.a.w);
+    if (!w.ok) return es ? w.es : w.en;
     const t = v.v;
     const id = (await c.query<{ id: string }>(
       `insert into service_templates (subcategory_id, key, sort, name, descr, svc_kind, duration_min, attrs, questions, coordina, updated_by)
@@ -126,6 +128,8 @@ export async function plantillaEditar(id: string, datos: Datos, motivo: string):
     if (!p) return E2("Esta subcategoría no tiene experiencia propia.", "This subcategory has no experience of its own.");
     const v = validarPlantilla(p.kinds, { ...datos, key: x.key });
     if (!v.ok) return es ? v.es : v.en;
+    const w = wPlantilla(p.ask.ubic, v.v.a.w);
+    if (!w.ok) return es ? w.es : w.en;
     const t = v.v;
     if (eq([x.name, x.descr, x.k, x.dur, x.a, x.q, x.coordina]) === eq([t.name, t.desc, t.k, t.dur, t.a, t.preguntas, t.coordina])) return E2("No cambió nada.", "Nothing changed.");
     await c.query(`update service_templates set name = $2::jsonb, descr = $3::jsonb, svc_kind = $4, duration_min = $5, attrs = $6::jsonb, questions = $7::jsonb, coordina = $8, updated_at = now(), updated_by = $9 where id = $1`,

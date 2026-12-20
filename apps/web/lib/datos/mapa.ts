@@ -13,19 +13,28 @@ export type FilaMapa = {
   tabla: string; columna: string; rol: "persona" | "equipo" | "telefono"; accion: Accion; set_sql: string | null; pendiente_sql: string | null; donde_sql: string | null;
   porque: { es: string; en: string } | null; exporta: string | null; fusion: "mover" | "no"; fn: "usuario" | "compa" | "negocios" | "fotos" | "traducciones" | null;
   derivados: boolean; orden: number;
+  /* 19 dic (0490) · Regla «por padre» (la tabla no tiene columna de persona): el predicado fijo que la ata a la cuenta, o null. */
+  por_sql: string | null;
 };
 export const ID = /^[a-z_][a-z0-9_]*$/;
+/* 19 dic (0490) · La única forma de un predicado «por padre» (scripts/datos/mapa.mjs › porSql): de 1 a 3 ramas
+   «(cond and cond and "col" = any (array(select x."id" from "tabla" x where x."persona" = $1::uuid)))» unidas por « or ». */
+const RAMA_POR = String.raw`\((?:[a-z_]+ in \('[a-z_]+'(?:, '[a-z_]+')*\) and ){0,2}"[a-z_][a-z0-9_]*" = any \(array\(select x\."[a-z_][a-z0-9_]*" from "[a-z_][a-z0-9_]*" x where x\."[a-z_][a-z0-9_]*" = \$1::uuid\)\)\)`;
+export const POR_SQL = new RegExp(`^${RAMA_POR}(?: or ${RAMA_POR}){0,2}$`);
 export const ident = (x: string) => { if (!ID.test(x)) throw new Error(`mapa: nombre inválido «${x}»`); return `"${x}"`; };
 
 let cache: { at: number; filas: FilaMapa[] } | null = null;
 /* El mapa entero, en orden (la purga va en ese orden). Caché de 60 s: cambia solo con un despliegue. */
 export async function mapa(c?: PoolClient): Promise<FilaMapa[]> {
   if (cache && Date.now() - cache.at < 60_000) return cache.filas;
-  const q = `select tabla, columna, rol, accion, set_sql, pendiente_sql, donde_sql, porque, exporta, fusion, fn, derivados, orden from data_map order by orden`;
+  // 19 dic (0490) · Una regla «por padre» va en data_map con rol 'equipo' (así la versión anterior de la app no la aplica); aquí es de la persona.
+  const q = `select tabla, columna, case when por_sql is not null then 'persona' else rol end as rol, accion, set_sql, pendiente_sql, donde_sql, porque, exporta, fusion, fn,
+                    derivados, orden, por_sql from data_map order by orden`;
   const filas = (c ? await c.query<FilaMapa>(q) : await db().query<FilaMapa>(q)).rows;
   for (const f of filas) {
     ident(f.tabla); ident(f.columna);
     // Lo que se escribe sale del mapa validado (scripts/datos/mapa.mjs); aun así, nunca una segunda sentencia ni un comentario.
+    if (f.por_sql && (!POR_SQL.test(f.por_sql) || f.accion !== "vaciar" || !f.set_sql || !f.pendiente_sql || f.exporta || f.fusion !== "no")) throw new Error(`mapa: ${f.tabla}.${f.columna} trae un «por» que no es de su forma`);
     for (const s of [f.set_sql, f.pendiente_sql, f.donde_sql]) if (s && /;|--|\/\*/.test(s.replace(/'(?:[^']|'')*'/g, "''"))) throw new Error(`mapa: ${f.tabla}.${f.columna} trae algo que no es un valor`);
   }
   cache = { at: Date.now(), filas };
@@ -42,7 +51,7 @@ export async function columnasDePersona(c?: PoolClient): Promise<Map<string, Set
   refs = new Map();
   for (const x of r) (refs.get(x.t) ?? refs.set(x.t, new Set()).get(x.t)!).add(x.c);
   // Lo que apunta a una persona sin llave foránea (el mapa también lo marca).
-  for (const f of await mapa(c)) if (f.rol !== "telefono") (refs.get(f.tabla) ?? refs.set(f.tabla, new Set()).get(f.tabla)!).add(f.columna);
+  for (const f of await mapa(c)) if (f.rol !== "telefono" && !f.por_sql) (refs.get(f.tabla) ?? refs.set(f.tabla, new Set()).get(f.tabla)!).add(f.columna);
   return refs;
 }
 
