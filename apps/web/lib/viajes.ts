@@ -74,7 +74,7 @@ async function ajustes(c: Q, negocio: string) {
 /* ── El Booking (APP-NEG-TRANS-RESERVA) ── */
 export type DiaViaje = { ymd: string; salidas: { run: string; m: number; quedan: number; libre: boolean }[] };
 export type BookingViaje = {
-  negocio: { id: string; nombre: string; foto: string | null; ciudad: string; direccion: string | null; alConfirmar: boolean }; svc: SvcV; hoy: string; dias: DiaViaje[];
+  negocio: { id: string; nombre: string; foto: string | null; ciudad: string; direccion: string | null }; svc: SvcV; hoy: string; dias: DiaViaje[];
   aj: { bags: number; extra: number | null; nino: boolean }; enApp: boolean; booking: boolean; zone: number | null; dirs: { id: string; t: string; enZona: boolean; def: boolean }[];
 };
 export async function bookingViaje(negocio: string, svcId: string, userId: string | null): Promise<BookingViaje | null> {
@@ -93,9 +93,9 @@ export async function bookingViaje(negocio: string, svcId: string, userId: strin
   }
   const dirs = s.k !== "asiento" && userId ? (await c.query<{ id: string; t: string; enZona: boolean; def: boolean }>(
     `select a.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as t, a.is_default as def,
-            coalesce(a.geo is null or bz.geo_publico is null or bz.service_radius_mi is null or st_dwithin(a.geo, bz.geo_publico, bz.service_radius_mi * 1609.344), true) as "enZona"
+            coalesce(a.geo is null or bz.geo is null or bz.service_radius_mi is null or st_dwithin(a.geo, bz.geo, bz.service_radius_mi * 1609.344), true) as "enZona"
        from user_addresses a, businesses bz where bz.id = $2 and a.user_id = $1 and a.removed_at is null order by a.is_default desc, a.created_at limit 10`, [userId, negocio])).rows : [];
-  return { negocio: { id: x.id, nombre: x.name, foto: x.foto, ciudad: b.ciudad, direccion: x.address, alConfirmar: x.alConfirmar }, svc: s, hoy: x.hoy, dias, aj: await ajustes(c, negocio), enApp: !!x.cuenta,
+  return { negocio: { id: x.id, nombre: x.name, foto: x.foto, ciudad: b.ciudad, direccion: x.address }, svc: s, hoy: x.hoy, dias, aj: await ajustes(c, negocio), enApp: !!x.cuenta,
     booking: x.plan === "pro" && x.mods.includes("citas") && !x.off.citas && !x.off.svc && !(s.k === "cotiza" && x.off.cot) && await licOk(c, negocio), zone: b.zone, dirs };
 }
 
@@ -177,7 +177,7 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
       if (!f.pickup || !UUID.test(String(f.pickup))) { await c.query("rollback"); return no("Elige dónde te recogen.", "Pick where they pick you up."); }
       const p = (await c.query<{ t: string; ok: boolean }>(
         `select concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as t,
-                coalesce(a.geo is null or b.geo_publico is null or b.service_radius_mi is null or st_dwithin(a.geo, b.geo_publico, b.service_radius_mi * 1609.344), true) as ok
+                coalesce(a.geo is null or b.geo is null or b.service_radius_mi is null or st_dwithin(a.geo, b.geo, b.service_radius_mi * 1609.344), true) as ok
            from user_addresses a, businesses b where a.id = $1::uuid and a.user_id = $2 and a.removed_at is null and b.id = $3`, [f.pickup, userId, negocio])).rows[0];
       if (!p) { await c.query("rollback"); return no("Esa dirección ya no está.", "That address is gone."); }
       if (!p.ok) { await c.query("rollback"); return no(`Esa dirección queda fuera de la zona de ${x.name}.`, `That address is outside ${x.name}'s area.`); }
@@ -602,7 +602,7 @@ async function avisarSinSalir(negocio?: string) {
 export type ViajeVista = {
   // 9v · Las devoluciones que no están hechas: en camino o que no salieron (cobros › devolucionesDe).
   devolucion: { camino: number; fallida: number };
-  numero: string; status: string; detalle: string | null; negocio: { id: string; nombre: string; telefono: string | null; direccion: string | null; alConfirmar: boolean }; svc: Bi; svcId: string; k: string;
+  numero: string; status: string; detalle: string | null; negocio: { id: string; nombre: string; telefono: string | null; direccion: string | null }; svc: Bi; svcId: string; k: string;
   ymd: string; m: number; adults: number; kids: number; childSeat: boolean; bagsIncl: number; bagsExtra: number; inc: Bi[]; from: Bi | null; to: Bi | null; pickup: string | null;
   tot: number; pago: { st: string | null; monto: number; devuelto: number; marca: string | null; l4: string | null }; horasFaltan: number; cobroMitad: number; motivoNeg: string | null;
   alt: { ymd: string; m: number } | null; tarde: number | null; linea: { at: number; kind: string; note: Bi | null }[];
@@ -615,14 +615,14 @@ export async function viajeVista(userId: string, numero: string): Promise<ViajeV
   const o = await leerViajeComo({ usuario: userId }, "o.user_id = $1 and o.number = $2", [userId, numero]);
   if (!o) return null;
   const [B, P, E, R] = await Promise.all([
-    qAcceso<{ phone: string | null; address: string | null; alConfirmar: boolean; marca: string | null; l4: string | null }>({ usuario: userId }, `select b.phone, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", p.card_brand as marca, p.card_last4 as l4 from businesses b join operations o on o.id = $2::bigint left join payments p on p.operation_id = o.id and p.kind = 'full' where b.id = $1`, [o.biz, o.id]),
+    qAcceso<{ phone: string | null; address: string | null; marca: string | null; l4: string | null }>({ usuario: userId }, `select b.phone, b.address, p.card_brand as marca, p.card_last4 as l4 from businesses b left join payments p on p.operation_id = $2::bigint and p.kind = 'full' where b.id = $1`, [o.biz, o.id]),
     db().query<{ ymd: string; m: number }>(`select proposed->>'ymd' as ymd, (proposed->>'m')::int as m from change_proposals where operation_id = $1::bigint and side = 'business' and status = 'open' order by id desc limit 1`, [o.id]),
     db().query<{ at: number; kind: string; note: Bi | null }>(`select (extract(epoch from at) * 1000)::float8 as at, kind, note from operation_events where operation_id = $1::bigint order by id`, [o.id]),
     o.det.run ? db().query<{ m: number | null }>(`select case when late_until is null then null else (extract(hour from late_until at time zone $2) * 60 + extract(minute from late_until at time zone $2))::int end as m from trip_runs where id = $1::bigint`, [String(o.det.run), o.tz]) : Promise.resolve({ rows: [] as { m: number | null }[] }),
   ]);
   const d = o.det, b = B.rows[0];
   return {
-    numero, status: o.status, detalle: o.detail, negocio: { id: o.biz, nombre: o.negocio, telefono: b?.phone ?? null, direccion: b?.address ?? null, alConfirmar: !!b?.alConfirmar }, svc: d.svc as Bi, svcId: String(d.svcId ?? ""), k: String(d.k),
+    numero, status: o.status, detalle: o.detail, negocio: { id: o.biz, nombre: o.negocio, telefono: b?.phone ?? null, direccion: b?.address ?? null }, svc: d.svc as Bi, svcId: String(d.svcId ?? ""), k: String(d.k),
     ymd: o.ymd, m: o.m, adults: Number(d.adults ?? 1), kids: Number(d.kids ?? 0), childSeat: !!d.childSeat, bagsIncl: Number(d.bagsIncl ?? 0), bagsExtra: Number(d.bagsExtra ?? 0),
     inc: (d.inc as Bi[] | undefined) ?? [], from: (d.from as Bi | null) ?? null, to: (d.to as Bi | null) ?? null, pickup: (d.pickup as { t: string } | null)?.t ?? null,
     tot: o.tot, pago: { st: o.pay, monto: o.amount ?? o.tot, devuelto: o.refunded ?? 0, marca: b?.marca ?? null, l4: b?.l4 ?? null }, horasFaltan: o.hours_to, cobroMitad: Number(d.cobroMitad ?? 0), motivoNeg: (d.motivoNeg as string | undefined) ?? null,

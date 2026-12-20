@@ -489,7 +489,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
         </div>
         {desk && modo !== "asistente" && !inicio.pronto ? <div style={{ padding: "24px 24px 24px 0" }}>{listas()}</div> : null}
       </div>
-      {hojaPago && inicio.pago ? <MetodoPago es={es} tarjetas={tarjetas} sel={w?.pm ?? null} declinada={null} modo={inicio.pago.modo} pk={inicio.pago.pk} nota={E2("Para tu Mandao. Se cobra al pedir.", "For your Mandao. Charged when you order.")} guardarSiempre onClose={() => setHojaPago(false)}
+      {hojaPago && inicio.pago ? <MetodoPago es={es} tarjetas={tarjetas} sel={w?.pm ?? null} declinada={null} modo={inicio.pago.modo} pk={inicio.pago.pk} nota={E2("PARA TU MANDAO · SE COBRA AL PEDIR", "FOR YOUR MANDAO · CHARGED WHEN YOU ORDER")} guardarSiempre onClose={() => setHojaPago(false)}
         onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); al({ pm: t.pm }); setHojaPago(false); }} /> : null}
       {hoja ? <GenteHoja key={hoja} es={es} desk={desk} persona={hoja === "nueva" ? null : gente.find((g) => g.id === hoja) ?? null} ocupado={pend} onClose={() => setHoja(null)}
         onGuardar={async (d) => {

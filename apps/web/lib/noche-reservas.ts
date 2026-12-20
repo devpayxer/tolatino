@@ -46,11 +46,11 @@ async function servicio(c: Q, negocio: string, id: string): Promise<Svc | null> 
 }
 
 /* El local y sus 7 noches: si abre, a qué hora abre y cierra (minutos desde las 12 PM), el cover de esa noche y los minutos de ahora. */
-type Ctx = { id: string; name: string; city: string; tz: string; plan: string; mods: string[]; off: Record<string, unknown>; cuenta: string | null; mes: string; address: string | null; alConfirmar: boolean;
+type Ctx = { id: string; name: string; city: string; tz: string; plan: string; mods: string[]; off: Record<string, unknown>; cuenta: string | null; mes: string; address: string | null;
   phone: string | null; foto: string | null; ciudad: string; hoy: string; ahoraN: number; reply: number; hold: number; listCap: number | null };
 async function contexto(c: Q, negocio: string): Promise<Ctx | null> {
   return (await c.query<Ctx>(
-    `select b.id, b.name, b.city_id as city, ci.timezone as tz, coalesce(st.plan, 'free') as plan, b.modules_on as mods, coalesce(b.modules_off, '{}'::jsonb) as off, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, ci.name as ciudad,
+    `select b.id, b.name, b.city_id as city, ci.timezone as tz, coalesce(st.plan, 'free') as plan, b.modules_on as mods, coalesce(b.modules_off, '{}'::jsonb) as off, b.address, b.phone, ci.name as ciudad,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             (select k.cuenta from negocio_cuenta_cobro(b.id) k where k.cobra) as cuenta,
             to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes, ${NOCHE_SQL("now()", "ci.timezone")}::text as hoy,
@@ -94,7 +94,7 @@ async function noches(c: Q, x: Ctx, s: Svc): Promise<NocheOpcion[]> {
 
 /* ── La pantalla de reservar (APP-NEG-NOCHE-RESERVA): el servicio, las noches con sus horas y cupo, la edad y el depósito ── */
 export type BookingNoche = {
-  negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; ciudad: string; foto: string | null };
+  negocio: { id: string; nombre: string; direccion: string | null; ciudad: string; foto: string | null };
   svc: Omit<Svc, "dows" | "tables">; noches: NocheOpcion[]; edad: 18 | 21; listaHasta: number | null; hold: number; reply: number; corte: number;
   booking: boolean; dep: number; free: boolean; mias: { numero: string; fecha: string }[];
 };
@@ -110,7 +110,7 @@ export async function bookingNoche(negocio: string, svcId: string, userId: strin
   const mias = userId ? (await db().query<{ numero: string; fecha: string }>(
     `select number as numero, night_date::text as fecha from operations where user_id = $1 and business_id = $2 and kind = 'night' and status = any($3::text[]) and night_date >= $4::date`, [userId, negocio, VIVAS, x.hoy])).rows : [];
   const { dows: _d, tables: _t, ...svc } = s;
-  return { negocio: { id: x.id, nombre: x.name, direccion: x.address, alConfirmar: x.alConfirmar, ciudad: x.ciudad, foto: x.foto }, svc, noches: await noches(db(), x, s), edad: h.edad,
+  return { negocio: { id: x.id, nombre: x.name, direccion: x.address, ciudad: x.ciudad, foto: x.foto }, svc, noches: await noches(db(), x, s), edad: h.edad,
     listaHasta: h.listaHasta, hold: x.hold, reply: x.reply, corte: await valor("noche_corte_min"), booking, dep, free: !pro, mias };
 }
 
@@ -535,7 +535,7 @@ export async function avisarCoverSube(negocio: string, antes: number) {
 export type NocheVista = {
   // 9v · Las devoluciones que no están hechas: en camino o que no salieron (cobros › devolucionesDe).
   devolucion: { camino: number; fallida: number };
-  numero: string; status: string; detalle: string | null; k: "lista" | "mesa" | "vip"; negocio: { id: string; nombre: string; telefono: string | null; direccion: string | null; alConfirmar: boolean; foto: string | null };
+  numero: string; status: string; detalle: string | null; k: "lista" | "mesa" | "vip"; negocio: { id: string; nombre: string; telefono: string | null; direccion: string | null; foto: string | null };
   svc: Bi; night: string; hoy: boolean; dow: number; llega: number; pax: number; occ: string | null; nota: string | null; code: string | null; puerta: { es: string; en: string };
   edad: number; hold: number; resp: number | null; corteBase: number; cut: number | null; nowN: number; dep: number; pago: { st: string | null; monto: number; devuelto: number; marca: string | null; l4: string | null };
   alt: { m: number } | null; motivoNeg: string | null; perdio: boolean; inN: number | null; cover: number; resena: boolean;
@@ -545,10 +545,10 @@ export async function nocheVista(userId: string, numero: string): Promise<NocheV
   if (!NUM_N.test(numero)) return null;
   await vencerNoche({ userId, numero });
   const o = (await qAcceso<{ id: string; num: string; status: string; detail: string | null; det: Record<string, unknown>; night: string; hoy: string; nowN: number; pax: number; note: string | null; code: string | null;
-    dep: number; biz: string; nombre: string; phone: string | null; address: string | null; alConfirmar: boolean; foto: string | null; pst: string | null; amt: number | null; dev: number | null; marca: string | null; l4: string | null; resp: number | null }>({ usuario: userId },
+    dep: number; biz: string; nombre: string; phone: string | null; address: string | null; foto: string | null; pst: string | null; amt: number | null; dev: number | null; marca: string | null; l4: string | null; resp: number | null }>({ usuario: userId },
     `select o.id::text, o.number as num, case when o.status = 'pending' and o.respond_by is not null then greatest(1, ceil(extract(epoch from o.respond_by - now()) / 60))::int end as resp, o.status, o.status_detail as detail, o.details as det, o.night_date::text as night, ${NOCHE_SQL("now()", "c.timezone")}::text as hoy,
             (extract(epoch from (now() at time zone c.timezone) - (o.night_date + time '12:00')) / 60)::int as "nowN", o.party_size as pax, o.customer_note as note, o.door_code as code,
-            o.deposit_cents as dep, b.id as biz, b.name as nombre, b.phone, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
+            o.deposit_cents as dep, b.id as biz, b.name as nombre, b.phone, b.address, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             p.status as pst, p.amount_cents as amt, p.refunded_cents as dev, p.card_brand as marca, p.card_last4 as l4
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id left join payments p on p.operation_id = o.id and p.kind = 'deposit'
       where o.kind = 'night' and o.number = $1 and o.user_id = $2`, [numero, userId])).rows[0];
@@ -558,7 +558,7 @@ export async function nocheVista(userId: string, numero: string): Promise<NocheV
   const resena = (await db().query(`select 1 from reviews where operation_id = $1::bigint and status <> 'removed' limit 1`, [o.id]).catch(() => ({ rowCount: 0 }))).rowCount! > 0;
   const d = o.det;
   return {
-    numero: o.num, status: o.status, detalle: o.detail, k: d.k as NocheVista["k"], negocio: { id: o.biz, nombre: o.nombre, telefono: o.phone, direccion: o.address, alConfirmar: o.alConfirmar, foto: o.foto },
+    numero: o.num, status: o.status, detalle: o.detail, k: d.k as NocheVista["k"], negocio: { id: o.biz, nombre: o.nombre, telefono: o.phone, direccion: o.address, foto: o.foto },
     svc: d.svc as Bi, night: o.night, hoy: o.night === o.hoy, dow: new Date(`${o.night}T12:00:00Z`).getUTCDay(), llega: Number(d.arrive), pax: o.pax, occ: (d.occ as string) ?? null, nota: o.note,
     // El código solo mientras la reserva está viva (y nunca antes de que el local confirme la mesa).
     code: o.status === "confirmed" ? o.code : null, puerta: { es: puertaTexto(d, true), en: puertaTexto(d, false) }, edad: Number(d.edad ?? 21), hold: Number(d.hold ?? await valor("noche_mesa_guardada_min")), resp: o.resp, corteBase: await valor("noche_corte_min"),

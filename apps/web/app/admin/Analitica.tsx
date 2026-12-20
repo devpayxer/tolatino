@@ -492,9 +492,7 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
     cuerpo = (
       <PanelBloques bloques={[periodo, { type: "group", k: E2("PRE-ESTIMADOS, PRESUPUESTOS Y EMERGENCIAS", "PRE-ESTIMATES, QUOTES AND EMERGENCIES") }, kpis([
         { k: E2("PRE-ESTIMADO → CITA", "PRE-ESTIMATE → BOOKING"), v: pct(sol.pre_cita, sol.pre), s: E2(`${sol.pre_cita} de ${sol.pre} pre-estimados`, `${sol.pre_cita} of ${sol.pre} pre-estimates`), dark: true },
-        { k: E2("HOGAR · PRESUPUESTO → CITA", "HOME · QUOTE → BOOKING"), v: pct(sol.pq_cita, sol.pq), s: E2(`${sol.pq_cita} de ${sol.pq} presupuestos`, `${sol.pq_cita} of ${sol.pq} quotes`) },
-        { k: E2("AUTO · COTIZACIÓN → CITA", "AUTO · QUOTE → BOOKING"), v: pct(sol.pq_auto_cita, sol.pq_auto), s: E2(`${sol.pq_auto_cita} de ${sol.pq_auto} cotizaciones`, `${sol.pq_auto_cita} of ${sol.pq_auto} quotes`) },
-        { k: E2("AUTO · PIEZA → APARTADO", "AUTO · PART → HELD"), v: pct(sol.pz_apartada, sol.pz), s: E2(`${sol.pz_apartada} de ${sol.pz} preguntas por una pieza`, `${sol.pz_apartada} of ${sol.pz} part requests`) },
+        { k: E2("PRESUPUESTO → CITA", "QUOTE → BOOKING"), v: pct(sol.pq_cita, sol.pq), s: E2(`${sol.pq_cita} de ${sol.pq} presupuestos`, `${sol.pq_cita} of ${sol.pq} quotes`) },
         { k: E2("EMERGENCIAS ATENDIDAS", "EMERGENCIES ANSWERED"), v: pct(sol.em_ok, sol.em), s: E2(`${sol.em_ok} de ${sol.em}`, `${sol.em_ok} of ${sol.em}`) },
         { k: E2("RESPUESTA A UNA EMERGENCIA", "EMERGENCY RESPONSE"), v: sol.em_min == null ? "—" : `${sol.em_min} min`, s: E2("promedio, de pedir a que un negocio acepte", "average, from request to a business accepting") },
       ]), { type: "group", k: E2("VISITAS Y CITAS", "VISITS AND BOOKINGS") }, kpis([

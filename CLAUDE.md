@@ -85,30 +85,27 @@ todo (salvo El Patio).
     - **Sonnet (el modelo por defecto, CE):** pantallas, funciones y pruebas que siguen un patrón que ya existe en el repo.
     - **Opus:** RLS, pagos y dinero, migraciones, seguridad, concurrencia, y cualquier fallo que ya falló una vez con Sonnet.
     - **Fable:** el plan, la arquitectura, decidir entre reglas que chocan, la revisión final de lo delegado, y lo que falló con Opus.
-    Cómo se delega: cada encargo lleva escrito qué se pide, qué archivos toca (y cuáles no), su tope de pasos (hasta 100; al llegar, para y avisa) y cómo se comprueba que está hecho; cita
-    el mapa de su motor (`docs/mapas/`) con archivo y línea para no releerlo todo, y en lo sensible trae la lista de comprobaciones del plan (cada regla de su tabla es una prueba) (CU); el
-    revisor lee solo el cambio y su trozo del plan (CE). Lo que vuelve
+    Cómo se delega: cada encargo lleva escrito qué se pide, qué archivos toca (y cuáles no), su tope de pasos (al llegar, para y avisa) y cómo se comprueba que está hecho; el revisor lee
+    solo el cambio y su trozo del plan (CE). Lo que vuelve
     **no se da por bueno**: lo revisa quien orquesta, y la verificación completa la corre él una vez por mandato antes de subir (reglas 10 y 16). Lo sensible (dinero,
-    permisos, datos personales, migraciones) lo revisa un modelo distinto del que lo escribió, **en una sola ronda por mandato (CD-3, CG) y de dos miradas (permisos y datos; dinero y carreras; CU)**, y en lo sensible revisa antes el plan de una página (CE); pantallas y textos no
+    permisos, datos personales, migraciones) lo revisa un modelo distinto del que lo escribió, **en una sola ronda por mandato (CD-3, CG)**, y en lo sensible revisa antes el plan de una página (CE); pantallas y textos no
     llevan revisión de otro modelo (su prueba y su captura bastan) y Fable no revisa por rutina. Si un modelo falla dos veces en una tarea, se
     sube un nivel en vez de insistir. Lo que cuesta más explicar que hacer (una edición de dos líneas) lo hace quien orquesta. Un solo dueño a
     la vez del servidor local y de cada archivo. En cada reporte al fundador se dice qué hizo cada modelo.
-15. **Velocidad y tokens (CD, 14 dic; CU, 20 dic).** **Una sesión por mandato:** al cerrarlo se reescribe «Ahora» de PROGRESS y el fundador abre sesión nueva; al arrancar, el estado
-    sale solo (no de memoria). Encargos chicos (≤ 40 líneas, una pieza), que corren solo tipos, sus pruebas y **todos** los guardianes, **una vez al final** de la pieza (regla 16), y no esperan en bucles ni más de 5 min (la memoria de un ayudante dura 5 min: lo largo lo corren el comando de
+15. **Velocidad y tokens (CD, 14 dic).** Una sesión por bloque; al arrancar, el estado sale solo (no de memoria). Encargos chicos (≤ 40 líneas,
+    una pieza), que corren solo tipos, sus pruebas y los guardianes de lo tocado, **una vez al final** de la pieza (regla 16), y no esperan en bucles ni más de 5 min (la memoria de un ayudante dura 5 min: lo largo lo corren el comando de
     integrar, el CI o la nocturna); las pruebas muestran solo lo que falla; máximo 3 ayudantes a la vez, cada uno con solo sus herramientas
-    (CE); en dos carriles: un mandato de flujo y, en paralelo, catálogos (datos) de otras categorías (CU). Lo mecánico lo hace un script. El proceso
+    (CE). Lo mecánico lo hace un script. El proceso
     está congelado: no se construye más herramienta de proceso ni se propone un cambio sin medir con `scripts/medir/proceso.py` y sin leer
     `docs/VELOCIDAD.md` (diagnóstico del 14 dic, línea base y lo ya hecho o descartado).
 16. **Se construye por mandato y se verifica una sola vez (CG, regla fuerte del 15 dic).** Así se construye de aquí en adelante, sin excepción
     en el sandbox. Ejemplo del fundador: «si te digo que vamos a agregar DoorDash, creas la función completa y, cuando dices que está lista,
     hacemos una verificación completa; no una por cada cosita».
     1. **Plan:** el mandato se planea entero (piezas, orden, archivos, costo, comparación BU) antes de construir.
-    2. **Construir:** las piezas se reparten (regla 14); en serie si tocan lo mismo (CF). Cada pieza pasa SOLO lo barato: tipos, todos los
-       guardianes y sus propias pruebas, una vez (CU). **Ninguna pieza sube sola** y nadie repite lo que otro ya corrió.
+    2. **Construir:** las piezas se reparten (regla 14); en serie si tocan lo mismo (CF). Cada pieza pasa SOLO lo barato: tipos, los guardianes
+       de lo tocado (`--solo`) y sus propias pruebas, una vez. **Ninguna pieza sube sola** y nadie repite lo que otro ya corrió.
     3. **Verificar una vez:** con el mandato completo se junta todo, corren aquí tipos, guardianes enteros y las pruebas de lo tocado por todo
-       el mandato; lo sensible lo revisa otro modelo en una sola ronda; sale **UNA** subida con la verificación completa del CI. Las pruebas NUEVAS del mandato corren además
-       sobre una base recién sembrada, como la del CI (`bash pruebas/servir/limpia.sh`); los arreglos se juntan y la app se reconstruye una vez; y después de la ronda de revisión, un cambio
-       a una migración o a una regla corre aquí las pruebas de esa tabla antes de subir (CU).
+       el mandato; lo sensible lo revisa otro modelo en una sola ronda; sale **UNA** subida con la verificación completa del CI.
     4. **Cerrar con el fundador:** al servirse, hasta 5 cosas para mirar, cada una con su captura y «qué mirar»; OK o ajuste.
     Lo que se rompe en la verificación se arregla dentro del mismo mandato y se repasa solo lo rojo. Se exceptúan solo lo grave con la app
     abierta (vía urgente, AE) y un `main` rojo por el propio CI. Producción no cambia: confirmación completa dos veces + OK (regla 2).
