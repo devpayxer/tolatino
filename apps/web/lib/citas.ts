@@ -526,7 +526,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
             (select p.proposed from change_proposals p where p.operation_id = o.id and p.side = 'customer' and p.status = 'open' order by p.id desc limit 1) as chg,
             (o.scheduled_at at time zone c.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hm, (now() at time zone c.timezone)::date::text as hoy,
             coalesce(o.duration_min, 30) as dur, o.total_cents as total, o.deposit_cents as dep, o.customer_note as nota,
-            to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as enviada, to_char(o.answered_at at time zone c.timezone, 'HH24:MI') as contestada,
+            to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as enviada, to_char(coalesce(o.answered_at, o.confirmed_at) at time zone c.timezone, 'HH24:MI') as contestada,
             p.card_brand as brand, p.card_last4 as l4, p.status as pago, coalesce(nullif(p.amount_cents, 0), p.held_cents) as cobro, p.refunded_cents as devuelto,
             coalesce(case when b.svc_model = 'chair' then m.chair_auto end, bp.auto_approve, false) as auto,
             coalesce(case when b.svc_model = 'chair' then m.chair_response_min end, bp.response_min, 30) as resp, coalesce(bp.expires_h, 2) as exp, o.cancelled_by as cx, coalesce(bp.cancel_free_h, 2) as cxh, coalesce(bp.tolerance_min, 15) as tol,

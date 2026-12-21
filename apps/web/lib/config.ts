@@ -121,6 +121,7 @@ export type ClaveConfig =
   | "cola_sla_firmar"
   // 9n-6 · Hogar y Auto: pre-estimado, presupuesto, emergencia y apartado (0150; Configuración › Hogar y Auto) y el techo de Free (Configuración › Dinero)
   | "sol_pre_h" | "sol_pq_h" | "sol_em_min" | "sol_em_dia" | "sol_em_max_neg" | "apartado_h" | "free_ops_cap"
+  | "act_mediana_n" | "act_mediana_resp" // E-3 · «Tu actividad por servicio»: negocios y respuestas mínimos de la mediana de la ciudad (0515)
   | "ana_auto_min" // E-2 · Analítica de Auto por subcategoría: el mínimo de casos por cifra (0512; Configuración › Hogar y Auto)
   | "veh_recordatorios" | "veh_int_aceite_m" | "veh_int_aceite_mi" | "veh_int_rot_m" | "veh_int_rot_mi" | "veh_int_insp_m" | "veh_recordatorio_hora"
   // C-2a · cotizar a hasta 3 en Auto y preguntar por una pieza: topes, plazos e interruptores (0494; Configuración › Hogar y Auto)

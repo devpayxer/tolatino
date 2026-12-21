@@ -185,7 +185,7 @@ function Fila({ v, it, tarjeta }: { v: Of; it: Of["top"][number]; tarjeta?: bool
         <div className="min-w-0 flex-1">
           <div className="text-[14.5px] font-bold leading-[1.3]">{it.name}</div>
           <div className="mt-1 font-mono text-[10px] font-semibold leading-[1.4] tracking-[0.04em] text-ink/60">{it.meta}</div>
-          <div className="mt-1.5 font-display text-[16px] font-extrabold leading-none tracking-[-0.02em]">{it.price}</div>
+          <div className="mt-1.5 font-display text-[16px] font-extrabold leading-none tracking-[-0.02em]">{it.pm ? v.E2("Pregunta el precio", "Ask for the price") : it.price}</div>
           {it.pm && <div data-pm className="mt-1.5 text-[11.5px] font-semibold leading-[1.3] text-ink/60">{v.E2("El precio depende de la medida", "The price depends on the tire size")}</div>}
         </div>
       </button>
@@ -302,7 +302,7 @@ export function OfHoja({ v }: { v: Of }) {
       </div>
       <div className="px-5 pb-6 pt-[18px]">
         <div className="font-display text-[22px] font-extrabold leading-[1.15] tracking-[-0.035em]">{v.nm(s.name)}</div>
-        <div className="mt-[9px] flex flex-wrap items-center gap-2.5"><span className="font-display text-[17px] font-extrabold leading-none tracking-[-0.02em]">{totalL}</span><span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-ink/60">{detalleL(op.rubro, { ...s, dur: dur || s.dur }, es).toUpperCase()}</span></div>
+        <div className="mt-[9px] flex flex-wrap items-center gap-2.5"><span className="font-display text-[17px] font-extrabold leading-none tracking-[-0.02em]">{pm ? E2("Pregunta el precio", "Ask for the price") : totalL}</span>{pm ? <span data-por-llanta className="font-mono text-[10px] font-semibold tracking-[0.06em] text-ink/60">{E2("POR LLANTA", "PER TIRE")}</span> : null}<span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-ink/60">{detalleL(op.rubro, { ...s, dur: dur || s.dur }, es).toUpperCase()}</span></div>
         {v.nm(s.desc) && <p className="mt-2.5 text-pretty text-[13px] leading-[1.6] text-ink/65">{v.nm(s.desc)}</p>}
         {(a.inc?.length || a.no?.length) ? (
           <div className="mt-3 flex flex-col gap-1.5">
@@ -364,7 +364,7 @@ export function OfHoja({ v }: { v: Of }) {
   );
   const pie = (
     <div className="flex flex-none items-center gap-3.5 border-t border-ink/[.08] bg-white px-4 pb-[22px] pt-3 lg:pb-4">
-      <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{E2("TOTAL", "TOTAL")}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{totalL}</div></div>
+      <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{E2("TOTAL", "TOTAL")}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{pm ? E2("Pregunta el precio", "Ask for the price") : totalL}</div></div>
       <div className="flex min-w-0 flex-1"><Button block icon={emer || desp ? "warning" : llamar ? "phone" : cotizarSolo ? "image" : pmGo ? "search" : undefined} variant={emer || desp ? "danger" : undefined} disabled={!emer && !desp && !plan && !llamar && !a.walk && !tiendaGo && !cotizarSolo && !pmGo && !sinDato && (bad || !!pend)} onClick={go}>{cta}</Button></div>
     </div>
   );

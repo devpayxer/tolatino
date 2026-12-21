@@ -115,7 +115,7 @@ export type OpResena = { id: string; numero: string; kind: "order" | "table" | "
 export async function opParaResena(c: PoolClient | ReturnType<typeof db>, negocio: string, userId: string, numero?: string | null): Promise<OpResena | null> {
   const r = await c.query<{ id: string; number: string; kind: OpResena["kind"]; mode: string | null; hoy: boolean; lineas: string[] }>(
     `select o.id::text, o.number, o.kind, o.mode, (o.done_at at time zone ci.timezone)::date = (now() at time zone ci.timezone)::date as hoy,
-            (select coalesce(array_agg(l.name->>'es' order by l.id), '{}') from operation_lines l where l.operation_id = o.id) as lineas
+            (select coalesce(array_agg(linea_nombre(l.item_id, l.name, l.operation_id)->>'es' order by l.id), '{}') from operation_lines l where l.operation_id = o.id) as lineas
        from operations o join cities ci on ci.id = o.city_id
       where o.business_id = $1 and o.user_id = $2 and o.kind in ('order', 'table', 'appointment', 'hold', 'market_order', 'party', 'trip', 'night', 'enrollment', 'visit')
         and (o.status = 'done' or (o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail = 'started' and o.details->>'k' in ('mes', 'semana') and o.confirmed_at < now() - interval '28 days'))

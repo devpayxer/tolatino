@@ -93,7 +93,7 @@ export async function armarReciboBoletos(opId: string): Promise<{ u: Dest; subje
       l: { name: { es: string; en: string }; qty: number; tot: number }[] }>({ sistema: "recibos" }, 
       `select o.user_id::text as user, o.number as num, o.details->'title' as title, o.details->>'venue' as venue, o.details->>'local_date' as dia, o.total_cents as total, o.discount_cents as desc,
               p.card_brand as brand, p.card_last4 as l4,
-              (select coalesce(json_agg(json_build_object('name', l.name, 'qty', l.qty, 'tot', l.line_total_cents) order by l.id), '[]') from operation_lines l where l.operation_id = o.id) as l
+              (select coalesce(json_agg(json_build_object('name', linea_nombre(l.item_id, l.name, l.operation_id), 'qty', l.qty, 'tot', l.line_total_cents) order by l.id), '[]') from operation_lines l where l.operation_id = o.id) as l
          from operations o join payments p on p.operation_id = o.id and p.kind = 'full' where o.id = $1::bigint and o.kind = 'tickets' and p.status = 'captured'`, [opId])).rows[0];
     if (!o) return null;
     const u = await destino(o.user);

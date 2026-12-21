@@ -438,3 +438,27 @@ export async function topeCargoDealer(dolares: string, motivo: string): Promise<
   revalidatePath("/admin/catalogo");
   return { ok: true, mensaje: E2(`Tope guardado: $${v}. ${bajados.length} dealers bajaron su cargo; ${n} negocios recalculados.`, `Cap saved: $${v}. ${bajados.length} dealers lowered their charge; ${n} businesses recalculated.`) };
 }
+
+/* Catálogo › Etiquetas de Auto (E-3): el rótulo ES/EN de ASE, inspector de PA y seguros. Permiso cat:editar; la lista de claves es cerrada; antes y después en la
+   auditoría. Entrada «es: texto · en: text». */
+export async function etiquetaGuardar(clave: string, texto: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("cat", "editar")) return no(E2("Tu rol no edita el catálogo.", "Your role can’t edit the catalog."));
+  const { ETIQUETAS_EDITABLES } = await import("@/lib/esp-etiquetas");
+  if (!(ETIQUETAS_EDITABLES as readonly string[]).includes(clave)) return no(E2("Esa etiqueta no existe.", "That tag does not exist."));
+  const t = limpio(texto, 160), m = /^es\s*[:·-]\s*(.+?)\s*[·|]\s*en\s*[:·-]\s*(.+)$/i.exec(t);
+  if (!m) return no(E2("Usa el formato: es: texto · en: text.", "Use the format: es: texto · en: text."));
+  const nes = m[1]!.trim(), nen = m[2]!.trim();
+  if (nes.length < 3 || nes.length > 60 || nen.length < 3 || nen.length > 60) return no(E2("Cada texto va de 3 a 60 letras.", "Each text is 3 to 60 letters."));
+  const r = await tx(async (c) => {
+    const a = (await c.query<{ es: string; en: string }>(`select es, en from esp_etiquetas where clave = $1 for update`, [clave])).rows[0];
+    if (a && a.es === nes && a.en === nen) return E2("No cambió nada.", "Nothing changed.");
+    await c.query(`insert into esp_etiquetas (clave, es, en, updated_by) values ($1, $2, $3, $4) on conflict (clave) do update set es = excluded.es, en = excluded.en, updated_by = excluded.updated_by, updated_at = now()`, [clave, nes, nen, s.id]);
+    await auditar(c, { actor: s.id, action: "catalogo.etiqueta_auto", targetKind: "esp_label", targetId: clave, before: a ? { es: a.es, en: a.en } : { es: "—", en: "—" }, after: { es: nes, en: nen }, reason: "Etiqueta de Auto editada desde Catálogo" });
+    return null;
+  });
+  if (r) return no(r);
+  revalidatePath("/admin/catalogo");
+  return { ok: true, mensaje: E2("Guardado. Queda en la auditoría.", "Saved. It is in the audit log.") };
+}

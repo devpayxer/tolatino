@@ -21,6 +21,7 @@ import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { N360Dinero } from "./N360Dinero";
 import { EspecialidadesNegocio } from "./EspecialidadesNegocio";
+import type { AutoFicha360 } from "@/lib/admin-negocio-auto";
 import { N360Oper } from "./N360Oper";
 import { N360Alcohol, type PuedeAlc } from "./N360Alcohol";
 import type { AlcNegocio } from "@/lib/admin-alcohol";
@@ -130,8 +131,8 @@ const COT_CATS = ["NEG-AUTO", "NEG-HOGAR", "NEG-TRANS", "NEG-FIESTA"];
 const VENDE = ["NEG-FOOD", ...VENDE_SVC, ...VENDE_RET];
 /* KINDS_LOCAL (Noche) en los dos idiomas (el texto en español es el mismo de lib/noche-comun.ts). */
 const KL = (E2: EF): Record<string, string> => ({ club: E2("Discoteca", "Nightclub"), salsa: E2("Salsa y bachata", "Salsa and bachata"), urbano: E2("Urbano", "Urban"), banda: E2("Banda y cantina", "Banda and cantina"), bar: E2("Bar", "Bar"), sport: E2("Bar deportivo", "Sports bar"), karaoke: E2("Karaoke", "Karaoke"), billar: E2("Billar", "Pool hall"), cerve: E2("Cervecería", "Brewery"), lounge: E2("Lounge", "Lounge"), show: E2("Espectáculos", "Shows"), dj: E2("DJ (por fecha)", "DJ (by date)"), promo: E2("Promotor (por fecha)", "Promoter (by date)"), salon: E2("Salón (por fecha)", "Venue (by date)") });
-export function N360({ n, tab, din, oper, operK = "all", evts = null, sop, cpa, cambios = [], cats = [], dups = null, alc, alcPuede = { pausar: false, revocar: false } }: { n: Negocio360; tab: string; din?: Dinero | null; oper?: Oper360 | null; operK?: string; evts?: Evts360 | null; sop?: CasoSop[]; cpa?: CompaNegocio | null;
-  alc?: AlcNegocio | null; alcPuede?: PuedeAlc;
+export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = null, sop, cpa, cambios = [], cats = [], dups = null, alc, alcPuede = { pausar: false, revocar: false } }: { n: Negocio360; tab: string; din?: Dinero | null; oper?: Oper360 | null; operK?: string; evts?: Evts360 | null; sop?: CasoSop[]; cpa?: CompaNegocio | null;
+  alc?: AlcNegocio | null; alcPuede?: PuedeAlc; auto?: AutoFicha360 | null;
   cambios?: { id: string; type: string; caso: string | null }[]; cats?: { id: string; l: string }[]; dups?: ParDup[] | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
@@ -205,6 +206,9 @@ export function N360({ n, tab, din, oper, operK = "all", evts = null, sop, cpa, 
             : [{ label: E2("Restaurar", "Restore"), variant: "secondary", onClick: () => setConf({ titulo: E2("¿Por qué vuelve esta foto?", "Why is this photo coming back?"), plantillas: [E2("No rompe las reglas del barrio", "It doesn’t break the neighborhood rules"), E2("El reporte no trae evidencia", "The report has no evidence")], nota: "interna", hacer: (m) => foto(n.id, f.id, false, m) }) }]) : undefined,
         }))} />
         {vis.length === 1 ? <A.AdminNote tone="info" icon="image">{E2("Es la única foto visible: para quitarla, pide al dueño que suba otra.", "It’s the only visible photo: to remove it, ask the owner to upload another.")}</A.AdminNote> : null}
+        {auto ? <A.AdminList label={E2("AUTO · ATENCIÓN Y ZONA", "AUTO · HOURS AND AREA")} rows={[
+          { icon: "clock", title: E2("Atiende las 24 horas", "Open 24 hours"), sub: auto.h24 ? E2("Sí: recibe emergencias a cualquier hora", "Yes: takes emergencies at any hour") : E2("No: solo en su horario", "No: only in its hours"), tag: auto.h24 ? E2("24 H", "24 H") : undefined },
+          { icon: "pin", title: E2("Zona que cubre", "Area it covers"), sub: auto.zona != null ? E2(`Hasta ${auto.zona} millas`, `Up to ${auto.zona} miles`) : E2("Sin zona puesta", "No area set") }]} /> : null}
         <A.AdminList label={E2("LO QUE VE EL CLIENTE", "WHAT THE CUSTOMER SEES")} rows={[campo("name", E2("Nombre", "Name"), n.name), campo("about", E2("Quiénes somos", "About us"), n.about?.es ?? "", true), { icon: "grid", title: E2("Categoría y especialidades", "Category and specialties"), sub: `${n.cat}${n.esp.actuales.length ? ` · ${n.esp.actuales.map((id) => { const o = n.esp.opciones.find((x) => x.id === id); return o ? (en ? o.en : o.es) : id; }).join(" · ")}` : ""}`,
             actions: P.editar && n.status !== "merged" ? [{ label: E2("Cambiar especialidades", "Change specialties"), variant: "secondary", onClick: () => { setEspSel(n.esp.actuales); setEspQ(""); } }] : undefined }, campo("phone", E2("Teléfono", "Phone"), n.phone), campo("address", E2("Dirección", "Address"), n.address ?? ""),
           // C-018 · Nivel de precio: lo elige el negocio en su panel; aquí se ve y se corrige con motivo (el dueño ve «To’Latino ajustó tu nivel de precio»).

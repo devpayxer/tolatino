@@ -14,6 +14,7 @@ import { pedLine } from "./Pedidos";
 import { rsvLine } from "./Reservas";
 import { vendesCitas } from "./Servicios";
 import { vendesOficios } from "./Oficios";
+import { filaActividad } from "./Actividad";
 import type { Ctx, Sec } from "./Panel";
 import { filaHerramientaRetail } from "./Retail";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -66,7 +67,7 @@ export function vendesBloques(c: Ctx): (Bloque | null)[] {
     tag: evtOn ? E2("ENCENDIDO", "ON") : E2("APAGADO", "OFF"), tone: evtOn ? "signal" : "neutral", chev: true, onClick: () => c.go("evt") }] : [];
   if (!permitido && (c.svc || c.ofi)) return [
     { type: "head", t: E2("Lo que vendes", "What you sell"), s: E2("Cada módulo sale en tu página solo cuando tiene algo.", "Each module shows on your page only when it has something.") },
-    { type: "rows", k: E2("MÓDULOS", "MODULES"), items: [...(c.ofi ? vendesOficios(c) : vendesCitas(c)), jobs, ...evt] },
+    { type: "rows", k: E2("MÓDULOS", "MODULES"), items: [...(c.ofi ? [...vendesOficios(c), ...(c.ofi.rubro === "auto" ? [filaActividad(c)] : [])] : vendesCitas(c)), jobs, ...evt] },
   ];
   // Mercados y Tiendas (4n): Productos y Tu herramienta.
   if (!permitido && c.ret) return [

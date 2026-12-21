@@ -24,7 +24,7 @@ const entero = (s: string) => (/^\d{1,5}$/.test(s) ? Number(s) : null);
 
 export function solicitudFila(c: Ctx, x: SolFila): Fila {
   const { E2, es } = c, pz = x.mode === "pz";
-  const detalle = pz ? [x.pieza, x.veh].filter(Boolean).join(" · ") : `${es ? x.svc.es : x.svc.en || x.svc.es}${x.veh ? ` · ${x.veh}` : x.casa ? ` · ${x.casa}` : ""}`;
+  const detalle = pz ? [x.pieza ? (x.n && x.n > 1 ? `${x.n} × ${x.pieza}` : x.pieza) : x.pieza, x.veh].filter(Boolean).join(" · ") : `${es ? x.svc.es : x.svc.en || x.svc.es}${x.veh ? ` · ${x.veh}` : x.casa ? ` · ${x.casa}` : ""}`;
   return { key: x.numero, icon: pz ? "bag" : x.mode === "tr" ? "truck" : x.mode === "pq" ? "dollar" : "image", t: `${pz ? E2("Pieza", "Part") : x.mode === "tr" ? E2("Traslado", "Transport") : x.mode === "pq" ? E2("Presupuesto", "Quote") : E2("Pre-estimado", "Pre-estimate")} #${x.numero}`,
     s: `${x.quien} · ${detalle} · ${E2("responde antes del ", "reply by ")}${es ? x.vence.es : x.vence.en}`,
     tag: pz ? E2("ESPERA TU RESPUESTA", "AWAITING YOUR REPLY") : E2("ESPERA TU RANGO", "AWAITING RANGE"), tone: "action", chev: true, onClick: () => c.det(`sol:${x.numero}`) };
@@ -188,7 +188,7 @@ export function hoyRespondidas(c: Ctx): Bloque[] {
   for (const x of [...R.filas, ...(((c.ui.respMas as SolRespondida[] | undefined) ?? []))]) if (!vistas.has(x.numero)) vistas.set(x.numero, x);
   const filas = [...vistas.values()], sigue = c.ui.respSig !== undefined ? (c.ui.respSig as string | null) : R.sigue;
   if (!filas.length) return [];
-  const EST = { vista: E2("VISTA", "SEEN"), elegida: E2("ELEGIDA", "CHOSEN"), vencida: E2("VENCIDA", "EXPIRED"), cerrada: E2("CERRADA", "CLOSED") };
+  const EST = { vista: E2("VISTA", "SEEN"), elegida: E2("ELEGIDA", "CHOSEN"), vencida: E2("VENCIDA", "EXPIRED"), cerrada: E2("CERRADA", "CLOSED"), no: E2("NO", "NO") };
   // Lo que el negocio respondió «no» tiene su propio rótulo (el servidor puede mandarlo como estado propio o como «cerrada» con el estado «no» del destino).
   const etiqueta = (x: SolRespondida) => ((x.estado as string) === "no" || x.st === "no" ? (x.mode === "pz" ? E2("NO LA TIENES", "YOU DON’T HAVE IT") : E2("NO LO HACES", "YOU DON’T DO IT")) : EST[x.estado]);
   const out: Bloque[] = [{ type: "group", k: E2("RESPONDIDAS", "ANSWERED") }, { type: "rows", items: filas.map((x): Fila => ({ key: `r${x.numero}`, icon: x.mode === "pz" ? "bag" : x.mode === "tr" ? "truck" : x.mode === "pq" ? "dollar" : "image",
