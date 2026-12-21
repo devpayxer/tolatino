@@ -55,6 +55,7 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       ok(/4 solicitudes · 3 respondidas · 1 elegida/.test(t), `${V.k}: SUB1, solo lo del negocio: 4 solicitudes, 3 respondidas, 1 elegida (no las de los otros 7 talleres)`);
       ok(/Tu tiempo de respuesta: 10 min/.test(t) && /Mediana de tu ciudad: 30 min \(7 negocios\)/.test(t), `${V.k}: SUB1, tu tiempo 10 min frente a la mediana 30 min con 7 negocios`);
       ok(/MÁS RÁPIDO/i.test(t), `${V.k}: SUB1 dice más rápido que la mediana`);
+      ok(!/tiempo de respuesta: -|reply time: -/i.test(t), `${V.k}: ningún tiempo de respuesta negativo`);
       ok(/Tu tiempo de respuesta: 20 min/.test(t) && /aún sin suficientes negocios para compararte/.test(t) && !/Mediana de tu ciudad: 50/.test(t), `${V.k}: SUB2, con 2 negocios más NO sale la mediana (ni 50 ni redondeada)`);
       ok(!new RegExp(otros.slice(0, 3).join('|'), 'i').test(t) && !/auxilio-movil|gruas-/i.test(t), `${V.k}: no nombra a otros negocios`);
       if (FOTOS) {

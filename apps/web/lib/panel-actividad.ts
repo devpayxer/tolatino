@@ -32,7 +32,7 @@ export async function actividadPanel(acc: Acceso): Promise<ActividadPanel | null
                        count(answered_at) filter (where created_at > now() - make_interval(days => $2))::int as resp,
                        count(*) filter (where status = 'used' and created_at > now() - make_interval(days => $2))::int as elegidas,
                        count(answered_at)::int as r90,
-                       percentile_cont(0.5) within group (order by extract(epoch from answered_at - created_at) / 60) filter (where created_at > now() - make_interval(days => $2)) as med
+                       percentile_cont(0.5) within group (order by greatest(0, extract(epoch from answered_at - created_at)) / 60) filter (where created_at > now() - make_interval(days => $2)) as med
                   from t group by sub),
           c as (select coalesce(case when o.details->>'svcId' ~ '^\\d{1,18}$' then item_subcategoria((o.details->>'svcId')::bigint) end, '') as sub, count(*)::int as citas
                   from operations o where o.business_id = $1 and o.kind = 'appointment' and o.sent_at > now() - make_interval(days => $2) group by 1)

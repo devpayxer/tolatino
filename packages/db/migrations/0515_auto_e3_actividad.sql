@@ -37,7 +37,7 @@ begin
   delete from svc_resp_ciudad;
   insert into svc_resp_ciudad (city_id, subcategory_id, negocios, mediana_min, calculada_en)
   select x.city_id, x.sub, count(*)::int, round(percentile_cont(0.5) within group (order by x.m))::int, now()
-    from (select r.city_id, r.subcategory_id as sub, t.business_id, percentile_cont(0.5) within group (order by extract(epoch from t.answered_at - r.created_at) / 60) as m, count(*) as k
+    from (select r.city_id, r.subcategory_id as sub, t.business_id, percentile_cont(0.5) within group (order by greatest(0, extract(epoch from t.answered_at - r.created_at)) / 60) as m, count(*) as k
             from service_requests r join request_targets t on t.request_id = r.id join businesses b on b.id = t.business_id
            where r.rubro = 'auto' and r.subcategory_id is not null and t.answered_at is not null and r.created_at > now() - interval '90 days' and not b.is_demo
            group by r.city_id, r.subcategory_id, t.business_id) x
