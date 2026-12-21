@@ -30795,14 +30795,16 @@ const guardianes = {
      toques que siguen ya caen en una página conectada (o abren otra en el cliente). Al revés: alreves9w12i4. */
   toqueTrasHidratar() {
     const G = "toqueTrasHidratar", DIR = "pruebas/e2e";
-    for (const f of ["adm9w12h3.cjs", "adm9w12i4.cjs", "compa7f.cjs", "inm4ib.cjs"].map((x) => `${DIR}/${x}`)) {
+    // 21 dic (CI 50772768633, main rojo: rec1j «Element is not attached to the DOM» dos veces) · también cuenta el desplazar: scrollIntoViewIfNeeded sobre un
+    // elemento que React todavía va a reemplazar se suelta a medio gesto. rec1j entra a la lista.
+    for (const f of ["adm9w12h3.cjs", "adm9w12i4.cjs", "compa7f.cjs", "inm4ib.cjs", "rec1j.cjs"].map((x) => `${DIR}/${x}`)) {
       if (!existsSync(f)) { falla(G, f, 0, "no existe"); continue; }
       const t = readFileSync(f, "utf8");
       if (!/require\('\.\.\/lib\/hidratado\.cjs'\)/.test(t)) falla(G, f, 0, "no usa pruebas/lib/hidratado.cjs");
       const aperturas = [...t.matchAll(/\bawait ver\(|\.goto\(/g)].map((m) => m.index);
       aperturas.forEach((ini, i) => {
         const fin = aperturas[i + 1] ?? t.length, tramo = t.slice(ini, fin);
-        const toque = /\.(?:click|tap)\(/.exec(tramo);
+        const toque = /\.(?:click|tap|scrollIntoViewIfNeeded)\(/.exec(tramo);
         if (!toque) return;
         const h = tramo.indexOf("hidratado(");
         if (h < 0 || h > toque.index) falla(G, f, t.slice(0, ini + toque.index).split("\n").length, "el primer toque después de abrir la pantalla no espera a hidratado(…): puede caer en el HTML del servidor y perderse");
