@@ -8,7 +8,7 @@ import { soloLectura } from "./vista-equipo";
 import { askServicio, pidePlacaVin, respuestasDe, vehiculoTexto, type Pide, type Respuesta } from "./catalogo-sub";
 import { cantidadEntrada, MEDIDA_RE, normalizarMedida, PRE_K, puedePre } from "./oficios-texto";
 import { admiteLlanta, admitePq, admitePz, clasesFlota, esModoAuto, flotaDe, formaPz, LL_PREF, MODOS_AUTO_SQL, TR_AVISO_NOTA, TR_CALLE, TR_DIAS, type Flota, type ModoAuto, LL_TOPE, piezaLlanta, PZ_COND, PZ_COND_ETIQ, PZ_DIAS, PZ_ESTADOS, PZ_FOTOS_MAX, PZ_GAR_MAX, PZ_LADOS, PZ_NOTA_MAX, PZ_PARTE_MAX, PZ_PIEZA, PZ_PRECIO_MAX, type PzCond, type PzEstado, type PzRespuesta } from "./solicitudes-comun";
-import { entradaLugar, lugarCita, lugarDe, lugarMio, type EntradaLugar, type Lugar, type LugarVista } from "./lugar-auto";
+import { entradaLugar, lugarCita, lugarDe, lugarMio, zonaNegocio, type EntradaLugar, type Lugar, type LugarVista } from "./lugar-auto";
 import { ZONA_GRADOS } from "./punto";
 import { DESTINO_VIVO } from "./fotos-privadas";
 
@@ -273,10 +273,11 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
   await vencerSolicitudes({ userId });
   const r = await tx(async (c): Promise<Res & { biz?: string[]; mode?: string; svc?: { es: string; en: string }; cl?: string; mi?: Record<string, string> }> => {
     const s = (await c.query<{ id: string; st: string; mode: string; svc: string; svc_en: string; cl: string | null; rubro: string; ek: string; lat: number | null; lng: number | null; ciudad: string;
-      origen: string | null; pieza: string | null; z: number | null; neg: string | null; ll: boolean; flota: unknown }>(`select r.id::text, r.status as st, r.mode, coalesce(r.form#>>'{svc,es}', '') as svc, coalesce(nullif(r.form#>>'{svc,en}', ''), r.form#>>'{svc,es}', '') as svc_en, nullif(u.first_name, '') as cl,
+      origen: string | null; pieza: string | null; z: number | null; neg: string | null; ll: boolean; flota: unknown; tr_paso: boolean | null }>(`select r.id::text, r.status as st, r.mode, coalesce(r.form#>>'{svc,es}', '') as svc, coalesce(nullif(r.form#>>'{svc,en}', ''), r.form#>>'{svc,es}', '') as svc_en, nullif(u.first_name, '') as cl,
       r.rubro, coalesce(r.form->>'ek', '') as ek, st_y(r.address_geom::geometry) as lat, st_x(r.address_geom::geometry) as lng, r.city_id as ciudad,
       case when r.form->>'origen' ~ '^[0-9]{1,18}$' then r.form->>'origen' end as origen, r.form->>'pieza' as pieza,
       case when r.form->>'z' ~ '^[0-2]$' then (r.form->>'z')::int end as z, r.mode = 'pz' and r.form ? 'medida' as ll, r.form->'flota' as flota,
+      case when r.form#>>'{tr,fecha}' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then (r.form#>>'{tr,fecha}')::date < (select (now() at time zone ci.timezone)::date from cities ci where ci.id = r.city_id) end as tr_paso,
       (select i.business_id from items i where r.form->>'origen' ~ '^[0-9]{1,18}$' and i.id = (r.form->>'origen')::bigint) as neg
       from service_requests r join users u on u.id = r.user_id where r.user_id = $1 and r.number = $2 for update of r`, [userId, numero])).rows[0];
     if (!s) return no("Esa solicitud no existe.", "That request does not exist.");
@@ -310,7 +311,8 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
         }
         B.push(x.id);
       }
-      return { ok: true, biz: B, mode: s.mode, svc: { es: s.svc, en: s.svc_en }, cl: s.cl ?? undefined, mi: Object.fromEntries(L.map((x) => [x.id, x.millas != null ? String(x.millas) : "—"])) };
+      const mi = await millasZona(c, B, MOTOR_EM[rEm].lugar === "casa" ? { casa: userId } : s.lat != null && s.lng != null ? { lat: Number(s.lat), lng: Number(s.lng) } : null);
+      return { ok: true, biz: B, mode: s.mode, svc: { es: s.svc, en: s.svc_en }, cl: s.cl ?? undefined, mi };
     }
     // Cotizar a hasta 3, piezas y traslados (MODOS_AUTO): el mismo candado por persona que al pedir («pq:»).
     if (esModoAuto(s.mode)) await c.query(`select pg_advisory_xact_lock(hashtext('pq:' || $1::text))`, [userId]);
@@ -331,9 +333,12 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
       // C-2b · Los mismos candidatos que al pedir: un traslado, desde su origen (el de la solicitud); una flota, con sus clases (cambio 12).
       const origen = modo === "tr" ? (s.lat != null && s.lng != null ? { lat: Number(s.lat), lng: Number(s.lng) } : null) : undefined;
       if (origen === null) return SIN_TALLER;
+      // Un traslado: su fecha no pasó (hora de la ciudad, como al pedir) y el origen sigue dentro de la zona del negocio de la ficha (la regla de lugarDe).
+      if (modo === "tr" && s.tr_paso !== false) return TR_FECHA_PASO;
+      if (origen) { const zn = await zonaNegocio(c, s.neg, origen.lat, origen.lng); if (!zn.ok) return { ok: false, msg: zn.msg }; }
       const L = await candAuto(c, userId, s.neg, s.origen, pz ? (s.ll ? "llanta" : "pz") : "pq", s.z, { origen, clases: clasesFlota(flotaDe(s.flota)) });
       solo = L.map((x) => x.id);
-      if (modo === "tr") mi = Object.fromEntries(L.map((x) => [x.id, x.millas != null ? String(x.millas) : "—"]));
+      if (modo === "tr") mi = await millasZona(c, solo, origen ?? null);
       if (!(await c.query(`select 1 from request_targets where request_id = $1::bigint and status = 'expired' and business_id = any($2::text[])`, [s.id, solo])).rowCount) return pz ? SIN_TIENDA_PZ : SIN_TALLER;
     }
     await c.query(`update service_requests set status = 'sent', respond_by = now() + case when mode = 'pz' then make_interval(hours => ${cfgSql("sol_pz_h")}) when mode = 'em' then make_interval(mins => ${cfgSql("sol_em_min")}) when mode = 'pre' then make_interval(hours => ${cfgSql("sol_pre_h")}) else make_interval(hours => ${cfgSql("sol_pq_h")}) end, updated_at = now(),
@@ -655,8 +660,8 @@ async function candAuto(c: Q, userId: string | null, negocio: string, svc: strin
 }
 
 /* Los candidatos de un servicio: Hogar como siempre; Auto solo con el interruptor global encendido (sol_pq_auto) y un servicio que admitePq.
-   C-2b · extra.origen (traslado, perfil con ask.pq «traslado»; cambio 7): dónde se recoge el carro, resuelto aquí con lugarDe SIN negocio; sin él o si no
-   se ubica, no hay candidatos. extra.flota (perfil con ask.pq «flota»): las clases que se piden. La misma lista que valida pedirPq (lista y envío
+   C-2b · extra.origen (traslado, perfil con ask.pq «traslado»; cambio 7): dónde se recoge el carro, resuelto aquí con lugarDe y el negocio de la ficha
+   (la misma regla estricta que el envío); sin él, si no se ubica o si queda fuera de la zona de la ficha, no hay candidatos. extra.flota (perfil con ask.pq «flota»): las clases que se piden. La misma lista que valida pedirPq (lista y envío
    coinciden: la misma candAuto con lo mismo). */
 export async function candidatosPq(userId: string | null, negocio: string, svc: string, z: number | null = null, extra: { origen?: unknown; flota?: unknown } = {}): Promise<CandPq[]> {
   if (!/^\d{1,18}$/.test(svc) || typeof negocio !== "string") return [];
@@ -667,7 +672,7 @@ export async function candidatosPq(userId: string | null, negocio: string, svc: 
     if (o.pq === "traslado") {
       const e = entradaLugar(extra.origen);
       if (!e || !userId) return [];
-      const l = await lugarDe(db(), userId, e);
+      const l = await lugarDe(db(), userId, e, negocio);
       if (!l.ok) return [];
       origen = { lat: l.lugar.lat, lng: l.lugar.lng };
     }
@@ -688,6 +693,7 @@ export type PqIn = { negocio: string; svc: string; negocios: string[]; areas?: s
   /* C-2b · Flota (perfil con ask.pq «flota»): { n 1-200, tipos ⊆ c s v m d (al menos 1), cada: una | sem | mes | tri | sem6 } (flotaDe). */
   flota?: { n: number; tipos: string[]; cada: string } | null };
 const SIN_PQ = no("Uno de esos negocios ya no recibe presupuestos.", "One of those businesses no longer takes estimate requests.");
+const TR_FECHA_PASO = no("La fecha del traslado ya pasó: pídelo otra vez con otra fecha.", "The transport date has passed: request it again with another date.");
 const SIN_TALLER = no("Uno de esos talleres ya no recibe cotizaciones. Elige otro.", "One of those shops no longer takes quote requests. Pick another.");
 const PQ_APAGADO = no("Por ahora no se puede pedir cotización a varios talleres.", "Asking several shops for a quote is not available right now.");
 /* El choque del índice único de la clave de doble toque (0495): la solicitud ya existe; se devuelve la de esa persona. */
@@ -787,6 +793,24 @@ async function pedirPqHogar(userId: string, f: PqIn): Promise<Res<{ numero: stri
   return r;
 }
 
+/* C-2b · Las millas del AVISO al negocio (biz_tr, biz_em): desde el centro de la zona (~500 m, ZONA_GRADOS, la misma de ZONA_X_GEO de lugar-auto.ts)
+   del lugar de la persona, nunca desde el punto exacto. La lista que ve la persona dueña sigue con sus millas exactas. p: el punto (origen de un
+   traslado o lugar del carro de una urgencia) o { casa: userId } (la casa de una urgencia de Hogar, la misma de candEm). */
+async function millasZona(c: Q, ids: string[], p: { lat: number; lng: number } | { casa: string } | null): Promise<Record<string, string>> {
+  const out: Record<string, string> = Object.fromEntries(ids.map((id) => [id, "—"]));
+  if (!p || !ids.length) return out;
+  const pt = "casa" in p
+    ? (await c.query<{ lat: number | null; lng: number | null }>(`select st_y(a.geo::geometry) as lat, st_x(a.geo::geometry) as lng from user_homes h join user_addresses a on a.id = h.address_id
+        where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1`, [p.casa])).rows[0] ?? null
+    : p;
+  if (pt?.lat == null || pt.lng == null) return out;
+  const R = (await c.query<{ id: string; mi: number }>(
+    `select b.id, round((ST_Distance(st_setsrid(st_makepoint(round($3::float8 / ${ZONA_GRADOS}) * ${ZONA_GRADOS}, round($2::float8 / ${ZONA_GRADOS}) * ${ZONA_GRADOS}), 4326)::geography, b.geo_publico) / 1609.344)::numeric, 1)::float as mi
+       from businesses b where b.id = any($1::text[]) and b.geo_publico is not null`, [ids, Number(pt.lat), Number(pt.lng)])).rows;
+  for (const x of R) out[x.id] = String(x.mi);
+  return out;
+}
+
 /* El aviso a cada negocio elegido (biz_pq, con el plazo de Configuración), después de guardar. C-2b · Un traslado: biz_tr, con las millas de cada
    negocio hasta el origen (mi). */
 async function avisarPq(userId: string, numero: string, B: string[], tr: Record<string, string> | null = null) {
@@ -802,6 +826,7 @@ async function avisarPq(userId: string, numero: string, B: string[], tr: Record<
    estricta) en address_*, el DESTINO por lugarDe sin negocio (vale el centro del código postal: cambio 14) en tow_dest y dest_geom, y los candidatos
    cubren el origen; «flota» = form.flota validada (flotaDe) y candidatos que atienden todas sus clases. Comparado con uShip y Montway (traslado:
    origen, destino, fecha, si rueda; precio cerrado o rango) y YourMechanic Fleet y Fleetio (flota: cuántos, de qué tipo y cada cuánto). */
+const fechaReal = (x: string) => { const d = new Date(`${x}T00:00:00Z`); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === x; };
 async function pedirPqAuto(userId: string, f: PqIn): Promise<Res<{ numero: string }>> {
   if ((await valor("sol_pq_auto")) !== 1) return PQ_APAGADO;
   // Lo que ya venció deja de contar como abierta.
@@ -850,7 +875,8 @@ async function pedirPqAuto(userId: string, f: PqIn): Promise<Res<{ numero: strin
     let tr: { fecha: string; enc: boolean; rueda: boolean } | null = null, origen: Lugar | null = null, destino: Lugar | null = null;
     if (modo === "tr") {
       if (TR_CALLE.test(nota0)) return no(TR_AVISO_NOTA.es, TR_AVISO_NOTA.en);
-      const fecha = typeof f.fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(f.fecha) ? f.fecha : null;
+      // Una fecha con forma pero imposible («2026-02-31») no llega a la base: ida y vuelta por Date UTC.
+      const fecha = typeof f.fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(f.fecha) && fechaReal(f.fecha) ? f.fecha : null;
       if (!fecha || !(await c.query(`select 1 from cities ci where ci.id = $2 and $1::date between (now() at time zone ci.timezone)::date and (now() at time zone ci.timezone)::date + ${TR_DIAS}`, [fecha, s.city])).rowCount)
         return no(`Elige la fecha: de hoy a ${TR_DIAS} días.`, `Pick the date: from today up to ${TR_DIAS} days.`);
       if (typeof f.enc !== "boolean" || typeof f.rueda !== "boolean") return no("Dinos si el vehículo enciende y si rueda.", "Tell us whether the vehicle starts and rolls.");
@@ -892,7 +918,7 @@ async function pedirPqAuto(userId: string, f: PqIn): Promise<Res<{ numero: strin
       if (ok.rowCount !== fotos.length) { await c.query("rollback"); return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again."); }
     }
     B = elegidos.map((x) => x!.id);
-    if (modo === "tr") millasTr = Object.fromEntries(elegidos.map((x) => [x!.id, x!.millas != null ? String(x!.millas) : "—"]));
+    if (modo === "tr") millasTr = await millasZona(c, B, origen);
     return { ok: true, numero };
   });
   if (r.ok && numero) await avisarPq(userId, numero, B, millasTr);
@@ -1128,7 +1154,7 @@ export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: st
   if (fotos.length > 3) return no("Hasta 3 fotos.", "Up to 3 photos.");
   const entrada = rubro === "auto" ? entradaLugar(f.lugar) : null;
   if (rubro === "auto" && !entrada) return no("Dinos dónde está tu carro.", "Tell us where your car is.");
-  let numero = "", L: CandEm[] = [];
+  let numero = "", L: CandEm[] = [], puntoEm: { lat: number; lng: number } | null = null;
   const r = await laQueYaExiste(userId, f.clave, () => tx(async (c): Promise<Res<{ numero: string }>> => {
     // Un candado por persona: dos toques seguidos no crean dos urgencias (se libera al terminar la transacción).
     await c.query(`select pg_advisory_xact_lock(hashtext('em:' || $1::text))`, [userId]);
@@ -1149,6 +1175,7 @@ export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: st
       if (v) v.t = vehiculoTexto(v.y, v.make, v.md);
       if (f.veh && !v) return no("Ese vehículo no está en tu cuenta.", "That vehicle is not in your account.");
       L = await candEm(c, userId, f.ek, l.lugar);
+      puntoEm = { lat: l.lugar.lat, lng: l.lugar.lng };
       if (!L.length) return NADIE_AUTO;
       numero = `E-${(await c.query<{ n: string }>(`select nextval('service_request_seq')::text as n`)).rows[0]!.n}`;
       // El lugar va en las columnas de la solicitud (el borrado de cuenta las anula), nunca dentro de form.
@@ -1187,7 +1214,9 @@ export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: st
     return { ok: true, numero };
   }));
   // El aviso al negocio dice el tipo y las millas, nunca el lugar.
-  if (r.ok && numero && r.numero === numero) for (const x of L) await (await import("./avisos")).avisarNegocio(x.id, "biz_em", { que: { es: tipo[0], en: tipo[1] }, mi: x.millas != null ? String(x.millas) : "—" }, { href: `/panel/${x.id}/hoy?det=sol:${numero}`, ref: ["request", numero] });
+  // C-2b · Las millas del aviso, desde el centro de la zona del lugar (millasZona), no desde el punto exacto.
+  const miEm = r.ok && numero && r.numero === numero ? await millasZona(db(), L.map((x) => x.id), puntoEm ?? { casa: userId }) : {};
+  if (r.ok && numero && r.numero === numero) for (const x of L) await (await import("./avisos")).avisarNegocio(x.id, "biz_em", { que: { es: tipo[0], en: tipo[1] }, mi: miEm[x.id] ?? "—" }, { href: `/panel/${x.id}/hoy?det=sol:${numero}`, ref: ["request", numero] });
   return r;
 }
 

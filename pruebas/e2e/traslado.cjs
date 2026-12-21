@@ -6,6 +6,7 @@
 //   2. Pedir: la fila es «tr», Q-, con el origen en address_* y el destino en tow_dest + dest_geom; un destino de NJ entra por el centro de su código
 //      postal; un código postal que no existe se rechaza; calle de 120 + código postal cabe (160); una nota con dirección se rechaza; un elegido que no
 //      cubre el origen se rechaza; aviso biz_tr con millas.
+//   2b. Mandar otra vez: con la fecha pasada o el origen fuera de la zona de la ficha, no sale; dentro, biz_tr con millas desde la zona.
 //   3. Lo que ve el negocio antes de la cita: zona y millas del origen, zona del destino y ruta; nunca texto, referencia ni punto. Un destino que dijo
 //      «no» (o cerrado) y una solicitud cancelada no devuelven zona.
 //   4. Reservar con el traslado: la cita toma origen y destino SOLO de la solicitud (f.lugar se ignora), franja de 2 h; con la cita confirmada el
@@ -119,7 +120,7 @@ const UUID = () => require('crypto').randomUUID();
     ok(L1.every((x) => typeof x.millas === 'number' && x.millas < 1), 'millas desde el origen');
     ok((await ids(ana, sF, null)).length === 0 && (await ids(ana, sF, { street: '1 Nada St', zip: '00001' })).length === 0, 'sin origen o sin ubicarlo, ningún candidato');
     const Llejos = await ids(ana, sF, { dir: dLejos });
-    ok(!Llejos.includes(A) && !Llejos.includes(FICHA) && Llejos.includes(LEJOS), 'un origen fuera de la zona de A no lo hace candidato (ni a la ficha); sí al que cubre Allentown');
+    ok(Llejos.length === 0, `un origen fuera de la zona de la ficha: lista vacía, como el envío (${Llejos.join(', ')})`);
     ok((await ids(beto, sF, { dir: dCerca })).length === 0, 'la dirección guardada de otra persona no sirve de origen');
 
     parte('2. Pedir un traslado');
@@ -131,6 +132,8 @@ const UUID = () => require('crypto').randomUUID();
     ok(!rZip.ok && /no existe/.test(rZip.msg.es), `un código postal que no existe se rechaza (${rZip.ok ? 'ENTRÓ' : rZip.msg.es})`);
     const rNota = await pedir(ana, { negocios: [A], nota: 'Recoger en 123 Main St a las nueve por favor' });
     ok(!rNota.ok && /direcciones/.test(rNota.msg.es), `una nota con dirección se rechaza (${rNota.ok ? 'ENTRÓ' : rNota.msg.es})`);
+    const rImposible = await pedir(ana, { negocios: [A], fecha: '2026-02-31' });
+    ok(!rImposible.ok && /Elige la fecha/.test(rImposible.msg.es), `una fecha imposible (2026-02-31) se rechaza sin llegar a la base (${rImposible.ok ? 'ENTRÓ' : rImposible.msg.es})`);
     const rFecha = await pedir(ana, { negocios: [A], fecha: en(120) });
     ok(!rFecha.ok && /fecha/.test(rFecha.msg.es), 'una fecha a más de 90 días se rechaza');
     const rRueda = await pedir(ana, { negocios: [A], rueda: 'si' });
@@ -150,12 +153,35 @@ const UUID = () => require('crypto').randomUUID();
     ok(f1 && f1.form.tr?.fecha === base.fecha && f1.form.tr.enc === true && f1.form.tr.rueda === true && !JSON.stringify(f1.form).match(/Market|Calle de Origen|07102/), 'form lleva fecha, enciende y rueda; ningún lugar');
     const av = avisos.filter((x) => x.k === 'biz_tr' && x.o?.ref?.[1] === N1);
     ok(av.length === 3 && av.every((x) => x.d.mi !== '—' && x.d.horas), `aviso biz_tr a los tres con millas y plazo (${av.map((x) => x.d.mi).join(', ')})`);
+    ok([A, Bz, FICHA].every((b) => L1.some((x) => x.id === b)), 'lista = envío: los tres elegidos salen en la lista del mismo origen');
+    // Las millas del aviso, desde el centro de la zona (~500 m) del origen, no desde el punto exacto (A está en el punto del origen: exacto = 0).
+    const zonaMi = async (b, p) => String((await v1(`select round((st_distance(st_setsrid(st_point(round($2::float8 / 0.005) * 0.005, round($3::float8 / 0.005) * 0.005), 4326)::geography, geo_publico) / 1609.344)::numeric, 1)::float as mi from businesses where id = $1`, [b, p.lng, p.lat])).mi);
+    const mA = av.find((x) => x.b === A)?.d.mi, mAz = await zonaMi(A, HZ);
+    ok(mA === mAz && mA !== '0' && L1.find((x) => x.id === A)?.millas === 0, `biz_tr: millas desde la zona (${mA}; zona ${mAz}), la lista de la persona exacta (0)`);
     const otra = await pedir(ana, { negocios: [A] });
     ok(otra.ok && otra.numero === N1, 'otro del mismo servicio: devuelve el abierto');
     const largo = '1 ' + 'A'.repeat(118);
     const r120 = await pedir(ana, { svc: sF2, negocios: [A], destino: { street: largo, zip: '07102' } });
     const f120 = r120.ok ? await v1(`select tow_dest from service_requests where number = $1`, [r120.numero]) : null;
     ok(r120.ok && f120.tow_dest === `${largo}, 07102` && f120.tow_dest.length === 127, `calle de 120 + código postal cabe en el destino (${r120.ok ? f120.tow_dest.length : r120.msg.es})`);
+
+    parte('2b. Mandar otra vez un traslado');
+    const rB = await pedir(beto, { negocios: [A, FICHA], origen: { dir: dBeto } });
+    const NB = rB.ok ? rB.numero : '', idB = rB.ok ? (await v1(`select id::text from service_requests where number = $1`, [NB])).id : '0';
+    const vencer = async () => { await q(`update service_requests set status = 'expired', respond_by = now() - interval '1 minute' where id = $1::bigint`, [idB]); await q(`update request_targets set status = 'expired' where request_id = $1::bigint`, [idB]); };
+    await vencer();
+    await q(`update service_requests set form = jsonb_set(form, '{tr,fecha}', to_jsonb($2::text)) where id = $1::bigint`, [idB, en(-1)]);
+    const rePaso = await S.solicitudCliente(beto, NB, 'reenviar');
+    ok(rB.ok && !rePaso.ok && rePaso.msg.es === 'La fecha del traslado ya pasó: pídelo otra vez con otra fecha.' && /date has passed/.test(rePaso.msg.en), `con la fecha pasada no se manda otra vez (${rePaso.ok ? 'SALIÓ' : rePaso.msg.es})`);
+    await q(`update service_requests set form = jsonb_set(form, '{tr,fecha}', to_jsonb($2::text)), address_geom = ${pt(AL)} where id = $1::bigint`, [idB, base.fecha]);
+    const reFuera = await S.solicitudCliente(beto, NB, 'reenviar');
+    ok(!reFuera.ok && /fuera de la zona/.test(reFuera.msg.es), `con el origen fuera de la zona de la ficha no se manda otra vez (${reFuera.ok ? 'SALIÓ' : reFuera.msg.es})`);
+    await q(`update service_requests set address_geom = ${pt(HZ)} where id = $1::bigint`, [idB]);
+    const antes = avisos.length;
+    const reOk = await S.solicitudCliente(beto, NB, 'reenviar');
+    const avB = avisos.slice(antes).filter((x) => x.k === 'biz_tr');
+    ok(reOk.ok && avB.length === 2 && avB.find((x) => x.b === A)?.d.mi === mAz, `dentro y con fecha: sale otra vez, biz_tr con millas desde la zona (${avB.map((x) => x.d.mi).join(', ')})`);
+    await S.solicitudCliente(beto, NB, 'cancelar');
 
     parte('3. Lo que ve el negocio antes de la cita');
     const vA = await LA.lugarCita(C, { negocio: A, solicitudId: f1.id });

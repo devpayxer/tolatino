@@ -31,7 +31,7 @@ begin
     alter table service_requests add constraint service_requests_mode_check check (mode in ('pre', 'pq', 'em', 'pz', 'tr')) not valid;
   end if;
 end $$;
-alter table service_requests validate constraint service_requests_mode_check;
+-- Se validan en la 0501 (otra transacción: VALIDATE no frena escrituras; aquí correría bajo el candado exclusivo del ADD).
 
 -- ════════════════════ El destino: dest_geom, su par y 160 caracteres ════════════════════
 alter table service_requests add column if not exists dest_geom geography(Point, 4326);
@@ -59,11 +59,7 @@ begin
     alter table service_requests add constraint service_requests_tr_chk check ((mode <> 'tr') or (rubro = 'auto' and number ~ '^Q-' and (status not in ('sent', 'answered') or (tow_dest is not null and dest_geom is not null)))) not valid;
   end if;
 end $$;
-alter table service_requests validate constraint service_requests_dest_par_chk;
-alter table operations validate constraint operations_dest_par_chk;
-alter table service_requests validate constraint service_requests_tow_dest_chk;
-alter table operations validate constraint operations_tow_dest_chk;
-alter table service_requests validate constraint service_requests_tr_chk;
+-- Se validan en la 0501 (fuera de esta transacción).
 
 -- ════════════════════ Perfiles: la llave «pq» (flota | traslado) ════════════════════
 do $$

@@ -92,7 +92,7 @@ export async function lugarDe(c: Q, userId: string, entrada: EntradaLugar, negoc
 }
 
 /* LA regla de la zona del negocio (estricta: sin punto del negocio, no atiende ahí). La usan lugarDe al enviar y zonaLugar al elegir: una sola regla. */
-async function zonaNegocio(c: Q, negocio: string, lat: number, lng: number): Promise<{ ok: true } | { ok: false; msg: Bi; fuera?: false }> {
+export async function zonaNegocio(c: Q, negocio: string, lat: number, lng: number): Promise<{ ok: true } | { ok: false; msg: Bi; fuera?: false }> {
   // Sin «fuera: false» = el negocio existe y el punto queda fuera de su zona.
     const b = (await c.query<{ name: string; dentro: boolean }>(
       `select b.name, (b.geo is not null and st_dwithin(st_setsrid(st_point($2::float8, $3::float8), 4326)::geography, b.geo_publico, coalesce(b.service_radius_mi, ${RADIO_DEF_MI}) * ${MILLA_M})) as dentro

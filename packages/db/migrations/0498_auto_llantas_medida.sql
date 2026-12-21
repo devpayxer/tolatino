@@ -4,8 +4,8 @@
 --   («Preguntar precio», el motor de la pieza con forma de llanta, lib/solicitudes.ts) o se reserva con un pre-estimado o presupuesto del mismo servicio
 --   (lib/visitas.ts preparar). La regla de las claves de service_templates.attrs admite «pm».
 -- · operations: en una cita, details.n (la cantidad de un servicio por unidad, lib/visitas.ts) es un entero de 1 a 6 si existe, y details.medida (la
---   medida de las llantas) cumple la misma regla que user_vehicles_tire_size_check (NNN/NNRNN) si existe. CHECK nuevos en dos pasos (NOT VALID y
---   después VALIDATE).
+--   medida de las llantas) cumple la misma regla que user_vehicles_tire_size_check (NNN/NNRNN) si existe. CHECK nuevos en dos pasos (NOT VALID aquí y
+--   VALIDATE en la 0501, en otra transacción).
 -- Las preguntas de las plantillas NO cambian (las respuestas van por posición, 0487). La fuente de la carga inicial (packages/db/catalogo/auto.json)
 -- no cambia: su migración es la 0497 y pm lo enciende esta.
 -- compatible: la app anterior ignora svc_attrs.pm (lo lee como cualquier clave de más: no lo muestra ni lo exige) y no escribe details.n fuera de 1 a 6
@@ -51,7 +51,7 @@ begin
           and (not (details ? 'medida') or (jsonb_typeof(details->'medida') = 'string' and details->>'medida' ~ '^[0-9]{3}/[0-9]{2}R[0-9]{2}$')))) not valid;
   end if;
 end $$;
-alter table operations validate constraint operations_cita_cantidad_chk;
+-- Se valida en la 0501 (otra transacción: VALIDATE no frena escrituras; aquí correría bajo el candado exclusivo del ADD).
 
 select tolatino_privilegios();
 commit;

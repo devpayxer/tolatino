@@ -3304,6 +3304,21 @@ const guardianes = {
     if (!pa.includes('const C = await candAuto(c, userId, f.negocio, s.id, "pq", u.veh || flota ? null : z, { origen: origen ? { lat: origen.lat, lng: origen.lng } : null, clases: clasesFlota(flota) });'))
       falla(G, S, 0, "pedir un traslado valida los elegidos contra los candidatos que cubren el origen");
     if (!cuerpoFn(sol, "solicitudCliente").includes('{ origen, clases: clasesFlota(flotaDe(s.flota)) }')) falla(G, S, 0, "mandar otra vez un traslado (o una flota) usa los mismos candidatos que al pedir");
+    // Revisión de C-2b (21 dic): la lista y el envío, con la misma regla del origen (lugarDe con el negocio de la ficha); mandar otra vez, con la zona de
+    // la ficha y la fecha que no pasó; la fecha imposible no llega a la base.
+    const sc = cuerpoFn(sol, "solicitudCliente");
+    if (!cuerpoFn(sol, "candidatosPq").includes("const l = await lugarDe(db(), userId, e, negocio);")) falla(G, S, 0, "candidatosPq resuelve el origen con lugarDe y el negocio de la ficha (lista y envío coinciden)");
+    if (!sc.includes('if (modo === "tr" && s.tr_paso !== false) return TR_FECHA_PASO;') || !sc.includes("const zn = await zonaNegocio(c, s.neg, origen.lat, origen.lng); if (!zn.ok)"))
+      falla(G, S, 0, "mandar otra vez un traslado revisa su fecha (hora de la ciudad) y que el origen siga en la zona de la ficha");
+    if (!pa.includes("&& fechaReal(f.fecha) ? f.fecha : null;")) falla(G, S, 0, "la fecha del traslado se valida (ida y vuelta por Date UTC) antes de llegar a la base");
+    // (2b) Las millas del AVISO al negocio (biz_tr y biz_em), desde el centro de la zona del lugar, nunca desde el punto exacto.
+    const mz = una(cuerpoFn(sol, "millasZona"));
+    if (!mz.includes("st_setsrid(st_makepoint(round($3::float8 / ${ZONA_GRADOS}) * ${ZONA_GRADOS}, round($2::float8 / ${ZONA_GRADOS}) * ${ZONA_GRADOS}), 4326)::geography, b.geo_publico)"))
+      falla(G, S, 0, "millasZona mide desde el centro de la zona (ZONA_GRADOS), no desde el punto exacto");
+    if (!pa.includes("millasTr = await millasZona(c, B, origen);") || !sc.includes("mi = await millasZona(c, solo, origen ?? null);") || !sc.includes("const mi = await millasZona(c, B, MOTOR_EM[rEm].lugar")
+        || !cuerpoFn(sol, "pedirEm").includes("await millasZona(db(), L.map((x) => x.id), puntoEm ?? { casa: userId })"))
+      falla(G, S, 0, "las millas de biz_tr y biz_em salen de millasZona (al pedir y al mandar otra vez)");
+    sol.split("\n").forEach((l, i) => { if (/\bx!?\.millas != null \? String\(x!?\.millas\)/.test(l)) falla(G, S, i + 1, "las millas exactas de un candidato no van en un aviso al negocio: millasZona"); });
     // (3) Lo exacto solo con ok; las zonas, solo a quien le toca.
     if (!la.includes("const DEST_X = `case when x.ok then st_y(x.dest_geom::geometry) end as dlat, case when x.ok then st_x(x.dest_geom::geometry) end as dlng, ${ZONA_D},") || (la.match(/\$\{DEST_X\} from x`/g) ?? []).length !== 2)
       falla(G, LA, 0, "lugarCita entrega el punto del destino solo con la cita confirmada (ok), en las dos consultas");
@@ -16949,6 +16964,16 @@ const guardianes = {
       const f = `${DM}/${x}`, crudo = readFileSync(f, "utf8");
       if (esConcurrente(crudo)) continue;   // su forma la cierra migracionConTransaccion
       const t = sqlSinCuerpos(crudo.replace(/--.*$/gm, ""));
+      // 21 dic (revisión de C-2b, 0498/0499) · «add … not valid» y «validate constraint» de la MISMA restricción de una tabla grande en el mismo archivo
+      // (una transacción): el VALIDATE recorre la tabla bajo el candado exclusivo del ADD y el NOT VALID no sirve de nada. El VALIDATE va en otra
+      // migración. Mira también dentro de los cuerpos «do $$» (sqlSinCuerpos los deja). Desde la 0498: la 0415, 0441, 0442 y 0443 ya lo
+      // hacían (aplicadas; no se editan) y se toleran por número.
+      if (Number(x.slice(0, 4)) >= 498) {
+        const nv = new Set(), una = t.replace(/\s+/g, " ");
+        for (const m of una.matchAll(/\balter table (?:if exists )?(?:only )?(?:public\.)?([a-z_][a-z0-9_]*) add constraint "?([a-z_][a-z0-9_]*)"? [^;]*?\bnot valid\b/gi)) if (grande(m[1].toLowerCase())) nv.add(m[2].toLowerCase());
+        for (const m of una.matchAll(/\balter table (?:if exists )?(?:only )?(?:public\.)?([a-z_][a-z0-9_]*) validate constraint "?([a-z_][a-z0-9_]*)"?/gi))
+          if (nv.has(m[2].toLowerCase())) falla(G, f, 0, `«validate constraint ${m[2]}» en el mismo archivo (la misma transacción) que su «add … not valid» sobre la tabla grande «${m[1]}»: recorre la tabla bajo el candado exclusivo del ADD; el VALIDATE va en otra migración`);
+      }
       for (const st of t.split(";").map((y) => y.replace(/\s+/g, " ").trim()).filter(Boolean)) {
         const ci = /\bcreate (?:unique )?index (?!concurrently\b)(?:if not exists )?(?:[a-z_][a-z0-9_]* )?on (?:only )?(?:public\.)?([a-z_][a-z0-9_]*)/i.exec(st);
         if (ci && grande(ci[1].toLowerCase())) falla(G, f, 0, `«${st.slice(0, 70)}…»: un índice sobre la tabla grande «${ci[1]}» no se construye dentro de la transacción (deja sus escrituras esperando): va en su propio archivo sin transacción con «create index concurrently» (migrar.sh)`);

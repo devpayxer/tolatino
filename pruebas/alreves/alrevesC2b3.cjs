@@ -28,6 +28,14 @@ const casos = [
   [T, S, 'cuando: "sem", veh: u.veh,', 'cuando: "sem", destino: destino?.texto, veh: u.veh,'], // el destino dentro de form
   [T, MAPA, '"tow_dest": "null", "dest_geom": "null", "form": "quita:', '"tow_dest": "null", "form": "quita:'], // el borrado deja el punto del destino
   [T, SC, 'export const MODOS_AUTO = ["pq", "pz", "tr"] as const;', 'export const MODOS_AUTO = ["pq", "pz"] as const;'], // la lista sin traslado
+  // Revisión de C-2b (21 dic): lista = envío, mandar otra vez con zona y fecha, fecha imposible, millas del aviso desde la zona.
+  [T, S, 'const l = await lugarDe(db(), userId, e, negocio);', 'const l = await lugarDe(db(), userId, e);'], // la lista sin la zona de la ficha
+  [T, S, 'if (modo === "tr" && s.tr_paso !== false) return TR_FECHA_PASO;', 'if (modo === "tr" && s.tr_paso === true) return TR_FECHA_PASO;'], // mandar otra vez sin fecha
+  [T, S, 'const zn = await zonaNegocio(c, s.neg, origen.lat, origen.lng); if (!zn.ok)', 'const zn = { ok: true as const }; if (!zn.ok)'], // mandar otra vez sin la zona de la ficha
+  [T, S, '&& fechaReal(f.fecha) ? f.fecha : null;', '? f.fecha : null;'], // la fecha imposible llega a la base
+  [T, S, 'st_setsrid(st_makepoint(round($3::float8 / ${ZONA_GRADOS}) * ${ZONA_GRADOS}, round($2::float8 / ${ZONA_GRADOS}) * ${ZONA_GRADOS}), 4326)::geography, b.geo_publico)', 'st_setsrid(st_makepoint($3::float8, $2::float8), 4326)::geography, b.geo_publico)'], // millas del aviso desde el punto exacto
+  [T, S, 'millasTr = await millasZona(c, B, origen);', 'millasTr = Object.fromEntries(elegidos.map((x) => [x!.id, x!.millas != null ? String(x!.millas) : "—"]));'], // biz_tr con las millas exactas
+  [T, S, 'mi: miEm[x.id] ?? "—" }', 'mi: x.millas != null ? String(x.millas) : "—" }'], // biz_em con las millas exactas
   [T, S, "(r.mode = 'pre' or r.mode in ${MODOS_AUTO_SQL}) order by r.respond_by limit 30", "r.mode in ('pre', 'pq', 'pz') order by r.respond_by limit 30"], // una lista escrita a mano
   [T, S, 'if (esModoAuto(s.mode)) await c.query', 'if (s.mode === "pq" || s.mode === "pz") await c.query'], // el candado sin traslado
   [T, AC, "where r.mode in ('pq', 'pz', 'tr') and", "where r.mode in ('pq', 'pz') and"], // la cola del equipo sin traslados
