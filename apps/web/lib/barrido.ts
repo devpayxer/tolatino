@@ -92,6 +92,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // (el proceso murió antes de la pasarela o entre su «sí» y el cierre, o Stripe no contestó) se pregunta otra vez con la MISMA llave (una sola
         // devolución), se cierra o queda fallida con su saldo libre; pasadas 23 h, alerta al equipo de dinero.
         ["devolucionesPago", () => cobros.barrerDevolucionesPago()],
+        // 21 dic (mandato D de Auto, cambio 14) · El vehículo de las citas de antes (operations.vehicle_id), por tandas y se apaga solo al terminar.
+        ["vehiculosRelleno", async () => (await import("./vehiculos")).rellenarVehiculoCitas()],
         // 25 nov (revisión de 621f214) · La cancelación tarde cobrada que quedó sin su regla (el proceso se cortó) y el aviso de lo aplicado que no quedó.
         ["cobradasTarde", () => cobros.barrerCobradasTarde()],
         // Cambios del evento y dinero del organizador (6e): las cancelaciones que quedaron a medias siguen (devolución total por orden, una vez)

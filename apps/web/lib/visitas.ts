@@ -273,6 +273,8 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     }
     // C-2b · La medida queda también en SU vehículo (el de esta cita, de esta persona), en la misma transacción.
     if (veh && calc.u === "goma" && medida) await c.query(`update user_vehicles set tire_size = $3, updated_at = now() where id = $1::uuid and user_id = $2 and removed_at is null`, [veh.id, userId, medida]);
+    // 21 dic (mandato D, cambio 3) · La cita guarda SU vehículo (operations.vehicle_id): solo si ese id es de esta persona, comprobado en la misma consulta.
+    if (veh) await c.query(`update operations o set vehicle_id = v.id from user_vehicles v where o.id = $1::bigint and v.id = $2::uuid and v.user_id = $3 and v.removed_at is null`, [op, veh.id, userId]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
     if (auto) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'accepted', 'system', $2::jsonb)`, [op, JSON.stringify({ es: "Confirmada al instante", en: "Confirmed instantly" })]);
     await c.query("commit");

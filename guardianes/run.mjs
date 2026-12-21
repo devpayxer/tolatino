@@ -3192,6 +3192,66 @@ const guardianes = {
     for (const t of ["operations", "service_requests"]) for (const c of ["customer_answers", "customer_plate", "customer_vin"]) if (set(t)[c] !== "null") falla(G, MAPA, 0, `al borrar la cuenta, ${t}.${c} debe anularse`);
   },
 
+  /* 21 dic (0503, mandato D de Auto, D-1) · vehiculoSoloSuyo: el carro de la persona (user_vehicles, vehicle_odometer, vehicle_services,
+     vehicle_reminders) es dato personal SIN RLS (cambio 1 de la revisión): el aislamiento es el código. (1) Solo lib/vehiculos.ts nombra las tablas
+     nuevas en el código (y los caminos del mapa de datos, lib/datos/, que no las nombran); user_vehicles solo la leen además los lectores que ya
+     existían (visitas, solicitudes, apartados); el panel del negocio (citas-panel.ts) no nombra ninguna. (2) En lib/vehiculos.ts toda consulta a
+     ellas lleva user_id, y la de la cita que nace con su vehículo también (visitas y solicitudes: «v.user_id =»). (3) Una validación: agregar y editar
+     pasan por validarVehiculo y solo lib/vehiculos.ts inserta o edita un vehículo; oficios-publico delega. (4) Quitar no borra, apaga sus recordatorios
+     en la misma transacción y deja un predeterminado; agregar, editar, quitar y elegir toman el candado de la persona; «mios» no corta (cambio 8).
+     (5) El odómetro solo inserta (sin update ni delete en el código, cambio 2); el millaje del taller entra solo con SU cita confirmada y de la persona
+     de la cita, y el del vehículo solo sube (cambio 5). (6) El relleno de operations.vehicle_id no toca updated_at y castea solo lo que tiene forma de
+     uuid (cambios 7 y 14). (7) Al borrar la cuenta, el texto libre y los recordatorios se vacían y se apagan; las tres se exportan y se mueven al
+     fusionar. Al revés: alrevesAutoD1. */
+  vehiculoSoloSuyo() {
+    const G = "vehiculoSoloSuyo", VH = "apps/web/lib/vehiculos.ts", OP = "apps/web/lib/oficios-publico.ts", V = "apps/web/lib/visitas.ts", S = "apps/web/lib/solicitudes.ts",
+      CP = "apps/web/lib/citas-panel.ts", MAPA = "packages/db/mapa-de-datos.json";
+    for (const f of [VH, OP, V, S, CP, MAPA]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del vehículo de la persona");
+    const NUEVAS = /\b(vehicle_odometer|vehicle_services|vehicle_reminders)\b/, TODAS = /\b(user_vehicles|vehicle_odometer|vehicle_services|vehicle_reminders)\b/;
+    const LEEN_UV = new Set([VH, V, S, "apps/web/lib/apartados.ts"]);
+    for (const f of codigo.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x))) {
+      if (f === VH || f.startsWith("apps/web/lib/datos/")) continue;
+      const t = sinComent(f);
+      if (NUEVAS.test(t)) falla(G, f, 0, "el millaje, los servicios propios y los recordatorios del carro se leen y escriben solo en lib/vehiculos.ts (con el user_id de la sesión)");
+      else if (/\buser_vehicles\b/.test(t) && !LEEN_UV.has(f)) falla(G, f, 0, "los vehículos de la persona se leen en lib/vehiculos.ts (o en los lectores que ya existían: visitas, solicitudes, apartados)");
+    }
+    if (TODAS.test(sinComent(CP))) falla(G, CP, 0, "el panel del negocio no nombra los vehículos, el odómetro, los servicios propios ni los recordatorios de la persona: solo su cita");
+    const vh = sinComent(VH), op = sinComent(OP), v = sinComent(V), sol = sinComent(S);
+    for (const m of vh.matchAll(/`[^`]*`/g)) if (TODAS.test(m[0]) && !/\buser_id\b/.test(m[0])) falla(G, VH, 0, `una consulta a los vehículos sin user_id: ${m[0].replace(/\s+/g, " ").slice(0, 90)}`);
+    if (!v.includes("if (veh) await c.query(`update operations o set vehicle_id = v.id from user_vehicles v where o.id = $1::bigint and v.id = $2::uuid and v.user_id = $3 and v.removed_at is null`, [op, veh.id, userId]);"))
+      falla(G, V, 0, "la cita guarda operations.vehicle_id solo si el vehículo es de esta persona (where v.user_id), en la misma transacción");
+    if (!sol.includes("from user_vehicles where id = $1::uuid and user_id = $2::uuid`, [gana.veh, gana.uid])") || !sol.includes("from user_vehicles v where o.id = $1::bigint and v.id = $2::uuid and v.user_id = $3::uuid`, [op, gana.veh, gana.uid]);"))
+      falla(G, S, 0, "la cita que nace de una solicitud lee y guarda el vehículo solo si es de la persona de la solicitud");
+    for (const [f, t] of [[OP, op], [V, v], [S, sol]]) if (/insert into user_vehicles|update user_vehicles set (?!tire_size = \$3, updated_at = now\(\) where id = \$1::uuid and user_id = \$2 and removed_at is null`)/.test(t)) falla(G, f, 0, "solo lib/vehiculos.ts agrega o edita un vehículo (una validación: validarVehiculo)");
+    if (!/export async function guardarVehiculo\(userId: string, p: VehiculoIn\) \{\n\s*return agregar\(userId, p\);\n\}/.test(op) || !/return elegir\(userId, id\);/.test(op) || !/return mios\(userId\);/.test(op)) falla(G, OP, 0, "oficios-publico delega en lib/vehiculos.ts (agregar, elegir, mios)");
+    const fn = (n) => cuerpoFn(vh, n);
+    if ((vh.match(/export function validarVehiculo\(/g) ?? []).length !== 1 || !fn("agregar").includes("const V = validarVehiculo(p);") || !fn("editar").includes("const V = validarVehiculo(p);"))
+      falla(G, VH, 0, "agregar y editar validan con la MISMA función (validarVehiculo)");
+    for (const n of ["agregar", "editar", "quitar", "elegir"]) if (!fn(n).includes("await candado(c, userId);")) falla(G, VH, 0, `${n} toma el candado de la persona (pg_advisory_xact_lock): sin él quedan dos o ningún predeterminado`);
+    const q = fn("quitar");
+    if (!/update user_vehicles set removed_at = now\(\), is_default = false/.test(q) || !/update vehicle_reminders set status = 'apagado'[^`]*where vehicle_id = \$1::uuid and user_id = \$2 and status = 'activo'/.test(q) || !q.includes("await unPredeterminado(c, userId);") || /delete from/i.test(q))
+      falla(G, VH, 0, "quitar no borra (removed_at), apaga sus recordatorios en la misma transacción y deja un solo predeterminado");
+    if (/\blimit\b/.test(fn("mios"))) falla(G, VH, 0, "mios lista todos los vehículos vivos (una cuenta fusionada puede tener más de 10): el tope es solo al agregar");
+    if (/update vehicle_odometer|delete from vehicle_odometer/i.test(vh)) falla(G, VH, 0, "el odómetro solo inserta: una lectura no se cambia ni se borra en el código (la purga y la fusión van por el mapa)");
+    const rm = fn("registrarMillaje");
+    if (!/where o\.business_id = \$1 and o\.number = \$2 and o\.kind = 'appointment' and o\.status = 'confirmed'/.test(rm) || !/join user_vehicles v on v\.id = o\.vehicle_id and v\.user_id = o\.user_id and v\.removed_at is null/.test(rm)
+        || (rm.match(/and \(mileage is null or mileage < \$3\)/g) ?? []).length !== 2)
+      falla(G, VH, 0, "el millaje del taller entra solo con su cita confirmada y del vehículo de la persona de la cita, y el del vehículo solo sube");
+    const rl = fn("rellenarVehiculoCitas");
+    if (/updated_at/.test(rl.replace(/relleno_progreso set [^`]*`/g, "")) || !rl.includes("case when o.details->'veh'->>'id' ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then (o.details->'veh'->>'id')::uuid end")
+        || (rl.match(/v\.user_id = o\.user_id/g) ?? []).length !== 2 || (rl.match(/u\.purged_at is null/g) ?? []).length !== 2)
+      falla(G, VH, 0, "el relleno de operations.vehicle_id no toca updated_at, castea solo lo que tiene forma de uuid y enlaza solo vehículos de la misma persona (sin cuentas purgadas)");
+    if (!/\["vehiculosRelleno", async \(\) => \(await import\("\.\/vehiculos"\)\)\.rellenarVehiculoCitas\(\)\]/.test(sinComent("apps/web/lib/barrido.ts"))) falla(G, "apps/web/lib/barrido.ts", 0, "el barrido central corre el relleno de operations.vehicle_id (tarea vehiculosRelleno)");
+    const mapa = JSON.parse(readFileSync(MAPA, "utf8")).tablas ?? {};
+    for (const t of ["vehicle_odometer", "vehicle_services", "vehicle_reminders"]) {
+      const r = (mapa[t]?.reglas ?? []).find((x) => x.col === "user_id");
+      if (!r || r.fusion !== "mover" || !r.exporta || r.accion !== "vaciar" || r.set?.removed_at !== "coalesce(removed_at, now())") falla(G, MAPA, 0, `${t}: al borrar la cuenta sale (vaciar con removed_at), se exporta y se mueve al fusionar`);
+    }
+    const st = (t) => (mapa[t]?.reglas ?? []).map((x) => x.set ?? {}).reduce((o, x) => ({ ...o, ...x }), {});
+    if (st("vehicle_services").note !== "null" || !st("vehicle_services").what || !st("vehicle_reminders").title || st("vehicle_reminders").status !== "case when status in ('activo') then 'apagado' else status end")
+      falla(G, MAPA, 0, "al borrar la cuenta, el texto libre de «Lo hice yo» y de los recordatorios se vacía y los recordatorios se apagan");
+  },
+
   /* 19 dic (0488, decisión CR, mandato C-1) · lugarDelCarro: lo que va con la ubicación del cliente en Servicios de Auto nace con su guardián (datos
      personales, permisos y dinero). (1) El lugar del carro entra por UNA puerta (lib/lugar-auto.ts lugarDe): una dirección guardada de la propia
      persona o una nueva resuelta en el servidor, dentro de la zona del negocio, y va ANTES de retener la tarjeta; (2) vive en columnas propias de la cita

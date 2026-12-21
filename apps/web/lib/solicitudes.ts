@@ -1262,7 +1262,7 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
     if (gana.rubro === "auto") {
       const f = gana.form as { ek: string; nota: string };
       const veh = gana.veh ? (await c.query<{ id: string; t: string; y: string; make: string; md: string; size: string; mi: number | null }>(
-        `select id::text, year::text as y, make, model as md, size, mileage as mi from user_vehicles where id = $1::uuid`, [gana.veh])).rows[0] ?? null : null;
+        `select id::text, year::text as y, make, model as md, size, mileage as mi from user_vehicles where id = $1::uuid and user_id = $2::uuid`, [gana.veh, gana.uid])).rows[0] ?? null : null;
       if (veh) veh.t = vehiculoTexto(veh.y, veh.make, veh.md);
       det = { rubro: "auto", svc: it.name, svcId: t.item, k: "grua", w: "dom", dom: true, sel: {}, opts: [], adds: [], sms: true, emer: { num: numero, ek: f.ek, eta: it.eta },
         ...(veh ? { veh: { id: veh.id, t: veh.t, size: veh.size, mi: veh.mi } } : {}), win: Math.min(1439, it.m + it.eta) };
@@ -1277,6 +1277,8 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
       [cita, gana.city, negocio, gana.uid, mem, String(gana.form.nota ?? ""), JSON.stringify(det), it.cents, entorno !== "produccion"])).rows[0]!.id;
     // Auto: el lugar del carro y el destino del remolque pasan de la solicitud a la cita en sus columnas (la misma transacción; nunca dentro de details).
     if (gana.rubro === "auto") await c.query(`update operations o set address_text = r.address_text, address_ref = r.address_ref, address_geom = r.address_geom, tow_dest = r.tow_dest from service_requests r where o.id = $1::bigint and r.id = $2::bigint`, [op, t.rid]);
+    // 21 dic (mandato D, cambio 3) · La cita guarda el vehículo de la solicitud solo si es de la misma persona (comprobado en la misma consulta).
+    if (gana.rubro === "auto" && gana.veh) await c.query(`update operations o set vehicle_id = v.id from user_vehicles v where o.id = $1::bigint and v.id = $2::uuid and v.user_id = $3::uuid`, [op, gana.veh, gana.uid]);
     await c.query(`update service_requests set operation_id = $2::bigint where id = $1::bigint`, [t.rid, op]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'sent', 'user', $2, $3::jsonb), ($1::bigint, 'accepted', 'member', $4, $5::jsonb), ($1::bigint, 'on_the_way', 'member', $4, null)`,
       [op, gana.uid, JSON.stringify({ es: `Emergencia ${numero}`, en: `Emergency ${numero}` }), actorId, JSON.stringify({ es: "Tomó la emergencia", en: "Took the emergency" })]);

@@ -82,8 +82,9 @@ export const CTA_ETIQ: Record<"reservar" | "cotizar" | "pedir" | "llamar" | "pie
 export const ctaEtiqueta = (c: string, en = false) => { const x = (CTA_ETIQ as Record<string, Bi2>)[c]; return x ? (en ? x.en : x.es) : ""; };
 
 /* Compatibilidad por tipo de vehículo: «Tipos de vehículo» del panel (esp.tipos_veh) → los códigos de tamaño del vehículo del cliente (user_vehicles.size,
-   la van cuenta como «s») que leen la ficha y el Booking en category_attrs.veh. «rodante» no tiene código del lado del cliente: se guarda solo en esp. */
-export const VEH_COMPAT: Record<string, string> = { carro: "c", suv: "s", van: "s", moto: "m", diesel: "d", pesado: "d" };
+   la van cuenta como «s») que leen la ficha y el Booking en category_attrs.veh. 21 dic (mandato D, 0503) · «rodante» es la casa rodante (r) y el
+   tráiler (t) del cliente: un tipo del panel puede dar más de un código. */
+export const VEH_COMPAT: Record<string, readonly string[]> = { carro: ["c"], suv: ["s"], van: ["s"], moto: ["m"], diesel: ["d"], pesado: ["d"], rodante: ["r", "t"] };
 /* Las etiquetas de filtro que salen de «Datos de tu especialidad» (category_attrs.esp). Una etiqueta solo se pone o se quita cuando su clave está
    EXPLÍCITA en esp (true la pone, false la quita, ausente no toca); para los tipos de vehículo, cuando esp.tipos_veh es una lista. */
 export const ESP_FILTRO: Record<string, string> = { transporte_cortesia: "cortesia", vende_piezas: "tienda", pago_plazos: "financia", espera_sala: "espera" };

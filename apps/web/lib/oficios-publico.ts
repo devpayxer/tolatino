@@ -3,7 +3,7 @@ import { db, tx } from "./db";
 import { SERVICIO_VIVO } from "./visible-publico";
 import { enPausa } from "./modulo-pausa";
 import { ESP_GUARDA, MARCAS } from "./catalogo-sub-comun";
-import { limpiarVin, vinValido } from "./autos-comun";
+import { agregar, elegir, mios, type Vehiculo, type VehiculoIn } from "./vehiculos";
 import type { Ask, Cta, Pide } from "./catalogo-sub";
 import type { Attrs, Bi } from "./oficios";
 import { EMER_AUTO } from "./solicitudes";
@@ -25,9 +25,7 @@ export type OficioPub = { id: string; sec: string | null; name: Bi; desc: Bi; k:
   desp?: boolean };
 export type AskPub = { veh: Pide; vin: Pide; fotos: Pide; ubic: Pide | null; sintomas: boolean; seguro: boolean };
 const askPub = (a: Ask | null): AskPub => ({ veh: a?.veh ?? "req", vin: a?.vin ?? "no", fotos: a?.fotos ?? "opt", ubic: a?.ubic ?? null, sintomas: a?.sintomas !== false, seguro: a?.seguro === true });
-export type Vehiculo = { id: string; year: number; make: string; model: string; mileage: number | null; size: string; tire: string | null; def: boolean;
-  /* B3 · placa y VIN, opcionales (los pide el perfil de algunos servicios; con ellos el taller da con la pieza exacta). */
-  placa: string | null; vin: string | null };
+export type { Vehiculo };
 export type Casa = { id: string; dir: string; label: string | null; kind: string; tenure: string; beds: number | null; baths: number | null; sqft: number | null; year: string | null; pets: string | null;
   heat: string | null; heatAge: string | null; wh: string | null; whAge: string | null; access: string | null; def: boolean; millas: number | null; enZona: boolean };
 export type PolPub = { auto: boolean; resp: number; dep: number; cxh: number; exp: number; kinds: string[]; bigOver: number | null; big: number | null; min: number | null };
@@ -109,45 +107,21 @@ export function depositoDe(pol: PolPub, s: Pick<OficioPub, "k" | "a">, precio: n
   return precio > 0 && !["desde", "cotiza", "pres"].includes(s.k) ? Math.min(amt, precio) : amt;
 }
 
-/* ── Mi vehículo ── */
+/* ── Mi vehículo ── (21 dic, mandato D · D-1: la validación y la escritura viven en lib/vehiculos.ts; aquí, los nombres de antes) */
 export async function misVehiculos(userId: string): Promise<Vehiculo[]> {
-  return (await db().query<Vehiculo>(`select id::text, year, make, model, mileage, size, tire_size as tire, is_default as def, plate as placa, vin from user_vehicles where user_id = $1 and removed_at is null order by is_default desc, created_at desc limit 10`, [userId])).rows;
+  return mios(userId);
 }
 /* La lista de marcas es la misma para el vehículo del cliente y para «Marcas que atiendes» del negocio (lib/catalogo-sub-comun.ts). */
 export { MARCAS };
-export type VehiculoIn = { year: number; make: string; model: string; mileage?: number | null; size: string; tire?: string | null; placa?: string | null; vin?: string | null };
-type Res = { ok: true; id: string } | { ok: false; msg: Bi };
-export async function guardarVehiculo(userId: string, p: VehiculoIn): Promise<Res> {
-  const year = Math.round(Number(p?.year)), make = String(p?.make ?? ""), model = String(p?.model ?? "").replace(/\s+/g, " ").trim().slice(0, 40), size = String(p?.size ?? "");
-  if (!(year >= 1950 && year <= new Date().getFullYear() + 1)) return { ok: false, msg: { es: "Elige el año.", en: "Pick the year." } };
-  if (!MARCAS.some((m) => m[0] === make)) return { ok: false, msg: { es: "Elige la marca.", en: "Pick the make." } };
-  if (model.length < 1) return { ok: false, msg: { es: "Escribe el modelo.", en: "Type the model." } };
-  if (!["c", "s", "v", "m", "d"].includes(size)) return { ok: false, msg: { es: "Elige el tipo de vehículo.", en: "Pick the vehicle type." } };
-  const mi = p?.mileage == null || p.mileage === ("" as never) ? null : Math.round(Number(p.mileage));
-  if (mi != null && !(mi >= 0 && mi <= 2_000_000)) return { ok: false, msg: { es: "Revisa el millaje.", en: "Check the mileage." } };
-  const tire = p?.tire && /^[0-9]{3}\/[0-9]{2}R[0-9]{2}$/.test(String(p.tire)) ? String(p.tire) : null;
-  // B3 · Placa y VIN opcionales, validados aquí (la base repite los dos límites: 0487). Vacíos = no se guardan.
-  const placa = String(p?.placa ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "") || null, vin = limpiarVin(String(p?.vin ?? "")) || null;
-  if (placa && !(placa.length >= 2 && placa.length <= 10)) return { ok: false, msg: { es: "Revisa la placa (de 2 a 10 letras y números).", en: "Check the plate (2 to 10 letters and numbers)." } };
-  if (vin && !vinValido(vin)) return { ok: false, msg: { es: "Ese VIN no es válido. Revisa los 17 caracteres.", en: "That VIN is not valid. Check the 17 characters." } };
-  return tx(async (c) => {
-    const n = (await c.query<{ n: number }>(`select count(*)::int as n from user_vehicles where user_id = $1 and removed_at is null`, [userId])).rows[0]!.n;
-    if (n >= 10) return { ok: false as const, msg: { es: "Tienes 10 vehículos. Quita uno para agregar otro.", en: "You have 10 vehicles. Remove one to add another." } };
-    await c.query(`update user_vehicles set is_default = false, updated_at = now() where user_id = $1 and is_default`, [userId]);
-    const r = await c.query<{ id: string }>(`insert into user_vehicles (user_id, year, make, model, mileage, veh_type, size, tire_size, plate, vin, is_default) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, true) returning id::text`,
-      [userId, year, make, model, mi, size === "v" ? "s" : size, size, tire, placa, vin]);
-    return { ok: true as const, id: r.rows[0]!.id };
-  });
+export type { VehiculoIn };
+export async function guardarVehiculo(userId: string, p: VehiculoIn) {
+  return agregar(userId, p);
 }
 export async function elegirVehiculo(userId: string, id: string): Promise<boolean> {
-  if (!/^[0-9a-f-]{36}$/.test(id)) return false;
-  return tx(async (c) => {
-    const ok = (await c.query(`select 1 from user_vehicles where id = $1 and user_id = $2 and removed_at is null`, [id, userId])).rowCount;
-    if (!ok) return false;
-    await c.query(`update user_vehicles set is_default = (id = $2), updated_at = now() where user_id = $1 and removed_at is null`, [userId, id]);
-    return true;
-  });
+  return elegir(userId, id);
 }
+
+type Res = { ok: true; id: string } | { ok: false; msg: Bi };
 
 /* ── Mi casa (sobre una de Mis direcciones; la zona del negocio se mide en el servidor) ── */
 export async function misCasas(userId: string, negocio: string | null): Promise<Casa[]> {

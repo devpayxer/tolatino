@@ -95,9 +95,16 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   "city_waitlist.user_id": { columnas: { notice_launch_id: NADIE } },
   "user_homes.user_id": { columnas: { address_id: SUYO } },
   "user_insurances.user_id": { columnas: { insurer: NADIE } },
+  // 21 dic (mandato D, 0503) · El millaje, «Lo hice yo» y los recordatorios del carro van con su vehículo y su cita (de la misma persona). La línea del
+  // estimado que hizo nacer un recordatorio es del taller (el título va copiado): no relaciona a nadie con la cuenta que queda.
+  "vehicle_odometer.user_id": { columnas: { vehicle_id: SUYO, operation_id: SUYO } },
+  "vehicle_services.user_id": { columnas: { vehicle_id: SUYO } },
+  "vehicle_reminders.user_id": { columnas: { vehicle_id: SUYO, operation_id: SUYO, source_line_id: NADIE } },
   "operations.user_id": { columnas: { business_id: NEGOCIO_PASA, member_id: NEGOCIO_PASA, driver_id: EQUIPO, coupon_post_id: NEGOCIO_PASA, margin_rule_id: NADIE,
     // 9al-5 · La regla y la licencia del alcohol son del catálogo y del negocio; la declaración de 21+ es de la misma persona (va con su pedido).
-    alcohol_rule_id: NADIE, alcohol_license_id: NADIE, alcohol_attestation_id: SUYO } },
+    alcohol_rule_id: NADIE, alcohol_license_id: NADIE, alcohol_attestation_id: SUYO,
+    // 21 dic (mandato D, 0503) · El vehículo de la cita es de la misma persona: se mueven juntos (user_vehicles también es «mover»).
+    vehicle_id: SUYO } },
   "payments.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, renewed_from: SUYO } },
   "rentals.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, damage_photo: NADIE, license_checked_by: EQUIPO } },
   "plan_subscriptions.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, home_id: SUYO } },

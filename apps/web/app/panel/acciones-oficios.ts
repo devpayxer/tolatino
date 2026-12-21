@@ -163,10 +163,10 @@ export async function especialidadGuardar(negocio: string, esp: Record<string, u
       out[k] = ok.filter((y) => l.includes(y));
     }
     /* Una sola regla de compatibilidad: lo que se marca aquí es lo que la ficha y el Booking leen (category_attrs.mk y .veh, lib/visitas.ts y
-       lib/solicitudes.ts). Solo si la lista vino en este guardado; vacía = atiende todas (se quita la llave). «rodante» no tiene código: solo en esp. */
+       lib/solicitudes.ts). Solo si la lista vino en este guardado; vacía = atiende todas (se quita la llave). «rodante» da dos códigos (casa rodante r y tráiler t: 0503). */
     const quitar: string[] = [], poner: Record<string, string[]> = {};
     if (Array.isArray(out.marcas)) { if (out.marcas.length) poner.mk = out.marcas; else quitar.push("mk"); }
-    if (Array.isArray(out.tipos_veh)) { const v = [...new Set(out.tipos_veh.map((t) => VEH_COMPAT[t]).filter((t): t is string => !!t))]; if (v.length) poner.veh = v; else quitar.push("veh"); }
+    if (Array.isArray(out.tipos_veh)) { const v = [...new Set(out.tipos_veh.flatMap((t) => VEH_COMPAT[t] ?? []))]; if (v.length) poner.veh = v; else quitar.push("veh"); }
     await c.query(`update businesses set category_attrs = (jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{esp}', coalesce(category_attrs->'esp', '{}'::jsonb) || $2::jsonb, true) - $3::text[]) || $4::jsonb, updated_at = now() where id = $1`,
       [a.negocio.id, JSON.stringify(out), quitar, JSON.stringify(poner)]);
     const claro = (v: unknown) => (v === undefined || v === null ? "—" : Array.isArray(v) ? v.join(", ") || "—" : v === true ? "sí" : v === false ? "no" : String(v));
