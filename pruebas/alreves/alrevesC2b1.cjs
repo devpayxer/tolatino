@@ -33,6 +33,7 @@ const casos = [
   [P, CAT, '"es": "¿De qué ciudad a qué ciudad?"', '"es": "¿Dónde se recoge y a dónde se lleva?"'], // la dirección en texto libre vuelve a la plantilla de traslado
   [P, CAT, '"en": "From which city to which city?"', '"en": "What is the pickup address?"'], // lo mismo en inglés
   [P, PZ, 'E2("No escribas direcciones ni teléfonos: el negocio te responde aquí', 'E2("Cuéntales lo que necesitas'], // el formulario de la pieza sin el aviso
+  [P, PZ, 'E2("No escribas direcciones ni teléfonos: el negocio te responde aquí y la recoges', 'E2("Cuéntales lo que necesitas'], // la forma de la pieza sin el aviso (la de llanta lo conserva)
   [P, PQ, 'E2("No escribas direcciones ni teléfonos: la dirección se pide al reservar', 'E2("Cuéntales lo que necesitas'], // el de cotizar, igual
 ];
 let bien = 0;

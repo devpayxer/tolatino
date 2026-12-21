@@ -3,6 +3,10 @@
 _Actualizado: 13 dic 2026 (noche; ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 dic 2026. Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
+- **21 dic (léelo primero al abrir sesión):** **C-2b, segunda parte (llantas por medida, traslado y flotas), construida, revisada y verificada una vez**
+  (REVISION «21 dic · C-2b, segunda parte»; migraciones 0498-0501; subida por el camino normal). Si el arranque no la muestra servida, lo primero es
+  terminar esa subida (`node scripts/ci/subir.mjs --dirigida` y `--subir`); después, el cierre con el fundador (capturas en `docs/capturas/c2b2/`).
+  **Sigue (decisión CW):** mandato D de Auto (Mis vehículos, progreso del taller, historial por vehículo, recordatorios) y luego E.
 - **20 dic (léelo primero al abrir sesión):** servido el mandato **C-2a** de Auto (cotizar a hasta 3 talleres y preguntar por una pieza; sandbox
   02df558c, migraciones 399; OK del fundador). **Decisión CT: se hace TODO y se adelanta mejorando el procedimiento; decisión CU: nueve cambios**
   (CLAUDE.md reglas 14-16 y `docs/VELOCIDAD.md` «Diagnóstico del 20 dic»): una sesión por mandato, pruebas nuevas en la base limpia

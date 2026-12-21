@@ -3718,6 +3718,10 @@ const guardianes = {
     if (vistas < 50) falla(G, DIR, 0, `el guardián miró ${vistas} preguntas de servicios que se cotizan: son menos de las que hay (¿cambió la forma del catálogo?)`);
     for (const f of ["apps/web/app/(app)/n/[id]/presupuestos/PresupuestosAuto.tsx", "apps/web/app/(app)/n/[id]/pieza/Pieza.tsx"])
       if (!existsSync(f) || !sinComent(f).includes('E2("No escribas direcciones ni teléfonos: ')) falla(G, f, 0, "el formulario dice bajo la nota que no se escriban direcciones ni teléfonos");
+    // 21 dic (C-2b, segunda parte) · el formulario de la pieza tiene dos formas (la pieza y la llanta por medida): cada una lleva su aviso.
+    { const PZF = "apps/web/app/(app)/n/[id]/pieza/Pieza.tsx", s = existsSync(PZF) ? sinComent(PZF) : "";
+      for (const [t, que] of [['E2("No escribas direcciones ni teléfonos: el negocio te responde aquí y las recoges en su local.', "la llanta por medida"], ['E2("No escribas direcciones ni teléfonos: el negocio te responde aquí y la recoges en su local.', "la pieza"]])
+        if (!s.includes(t)) falla(G, PZF, 0, `el formulario de ${que} dice bajo la nota que no se escriban direcciones ni teléfonos`); }
   },
 
   /* 20 dic (tarjeta; el fundador en el sandbox, con las llaves de prueba de Stripe: la caja «TARJETA» vacía en el teléfono) · campoSeguroUnaVez (dinero): la hoja
