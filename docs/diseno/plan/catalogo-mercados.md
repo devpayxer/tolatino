@@ -1,6 +1,6 @@
-# Catálogo de Mercados y Bodegas por subcategoría — propuesta para aprobar (21 dic 2026)
+# Catálogo de Mercados y Bodegas por subcategoría — aprobado por el fundador (21 dic 2026)
 
-> **Propuesta, pendiente del OK del fundador.** Nada de esto está cargado en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-MERC`: el perfil de cada una de sus 30 subcategorías y **397 sugeridos sin precio** (el negocio activa el que vende y le pone su precio). Modelo: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
+> **Aprobado por el fundador el 21 dic 2026 («Están ok»).** Nada de esto está cargado todavía en la base ni en el código. Las decisiones del final siguen abiertas: mientras no se respondan, rige lo que la lista ya hace (lo más conservador). Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-MERC`: el perfil de cada una de sus 30 subcategorías y **397 sugeridos sin precio** (el negocio activa el que vende y le pone su precio). Modelo: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
 
 ## Qué se aprueba aquí
 
@@ -947,7 +947,7 @@ _Servicios en el mostrador: se muestran, no se piden ni se pagan en la app; el c
 Dudas para el fundador:
 - ¿Se le pide al negocio su licencia de Pensilvania para envío de dinero y cambio de cheques antes de mostrar estos servicios?
 
-## Decisiones que pido
+## Decisiones abiertas (la lista ya aplica lo más conservador)
 
 1. En Pensilvania el licor fuerte lo vende el estado. ¿La Licorería (21) se queda solo con cerveza, vino y bebidas listas para tomar, o se abre una sección de licor para quien tenga licencia?
 2. ¿La bodega, el supermercado latino y la conveniencia pueden activar cerveza (21+, con licencia PLCB, solo para recoger) en su propio catálogo, o el alcohol va siempre en su subcategoría aparte?

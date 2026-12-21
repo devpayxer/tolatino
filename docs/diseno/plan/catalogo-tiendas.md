@@ -1,6 +1,6 @@
-# Catálogo de Tiendas por subcategoría — propuesta para aprobar (21 dic 2026)
+# Catálogo de Tiendas por subcategoría — aprobado por el fundador (21 dic 2026)
 
-> **Propuesta, pendiente del OK del fundador.** Nada de esto está cargado en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-TIENDA`: el perfil de cada una de sus 52 subcategorías y **685 sugeridos sin precio** (el negocio activa el que vende y le pone su precio). Modelo: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
+> **Aprobado por el fundador el 21 dic 2026 («Están ok»).** Nada de esto está cargado todavía en la base ni en el código. Las decisiones del final siguen abiertas: mientras no se respondan, rige lo que la lista ya hace (lo más conservador). Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-TIENDA`: el perfil de cada una de sus 52 subcategorías y **685 sugeridos sin precio** (el negocio activa el que vende y le pone su precio). Modelo: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
 
 ## Qué se aprueba aquí
 
@@ -1631,7 +1631,7 @@ _Modalidad con ubicación del día: lista corta y genérica; cada vendedor pone 
 | | **Temporada** | **Seasonal** | | |
 | 4 | Artículo de temporada | Seasonal item | Por unidad |  |
 
-## Decisiones que pido
+## Decisiones abiertas (la lista ya aplica lo más conservador)
 
 1. ¿La casa de empeño (19) se queda solo como directorio hasta la revisión legal, o al pasarla podrá publicar uno por uno los artículos que vende?
 2. ¿Se permite vender usado o reacondicionado en neveras, lavadoras, colchones, sillas de carro y cunas, o en lo de seguridad y colchones solo nuevo?

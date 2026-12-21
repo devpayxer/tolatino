@@ -1,6 +1,6 @@
-# Catálogo de Comida y Bebidas por subcategoría — propuesta para aprobar (21 dic 2026)
+# Catálogo de Comida y Bebidas por subcategoría — aprobado por el fundador (21 dic 2026)
 
-> **Propuesta, pendiente del OK del fundador.** Nada de esto está cargado en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-FOOD`: el perfil de cada una de sus 60 subcategorías y **811 sugeridos sin precio** (el negocio activa el que vende y le pone su precio). Modelo: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
+> **Aprobado por el fundador el 21 dic 2026 («Están ok»).** Nada de esto está cargado todavía en la base ni en el código. Las decisiones del final siguen abiertas: mientras no se respondan, rige lo que la lista ya hace (lo más conservador). Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-FOOD`: el perfil de cada una de sus 60 subcategorías y **811 sugeridos sin precio** (el negocio activa el que vende y le pone su precio). Modelo: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
 
 ## Qué se aprueba aquí
 
@@ -1910,7 +1910,7 @@ _Modalidad, no una línea de productos: lista corta de lo que más vende el ambu
 | | **Bebidas** | **Drinks** | | |
 | 6 | Agua fresca | Agua fresca | Por plato o unidad | Sabor: Jamaica, Horchata, Tamarindo; Vaso |
 
-## Decisiones que pido
+## Decisiones abiertas (la lista ya aplica lo más conservador)
 
 1. ¿El bartender (52) puede vender las barras con alcohol solo si tiene licencia PLCB verificada, o la app ofrece solo el servicio por hora, sirviendo el licor que pone el cliente?
 2. ¿Se pide el permiso de alimentos de Pensilvania verificado antes de que reciban pedidos la cocina casera, la de fin de semana, la comida por semana, la cocina solo para entrega y la repostería en casa (01, 02, 03, 08, 43 y 44), o basta con declararlo?
