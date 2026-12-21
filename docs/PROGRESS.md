@@ -4,7 +4,7 @@ _Actualizado: 13 dic 2026 (noche; ver «Ahora»). Antes: 11 dic 2026 (noche). An
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
 - **21 dic, tarde (léelo primero al abrir sesión):** **mandato D de Auto (Mis vehículos, historial, progreso del taller, recordatorios) servido**
-  (sandbox 375671dc, 412 migraciones) (REVISION «21 dic · Mandato D de Auto»; migraciones 0503-0508; plan `docs/diseno/plan/auto-d.md`). Falta el cierre con el fundador (capturas en `docs/capturas/auto-d/`). **Sigue:** mandato E.
+  (sandbox 375671dc, 412 migraciones), cerrado con el OK del fundador (REVISION «21 dic · Mandato D de Auto»; migraciones 0503-0508; plan `docs/diseno/plan/auto-d.md`). **Sigue sin parar (CX):** mandato E (cierre de las tres puntas de Auto).
 - **21 dic (léelo primero al abrir sesión):** **C-2b, segunda parte (llantas por medida, traslado y flotas), servida y cerrada con el OK del fundador** (sandbox 69b78e27, migraciones
   406: 0498-0502; REVISION «21 dic · C-2b, segunda parte»). Lo menor que queda, en LAUNCH «C-2b segunda parte».
   **Sigue (decisión CW):** mandato D de Auto (Mis vehículos, progreso del taller, historial por vehículo, recordatorios) y luego E, en sesión nueva.
