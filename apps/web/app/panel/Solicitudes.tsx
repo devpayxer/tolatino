@@ -191,8 +191,8 @@ export function hoyRespondidas(c: Ctx): Bloque[] {
   const EST = { vista: E2("VISTA", "SEEN"), elegida: E2("ELEGIDA", "CHOSEN"), vencida: E2("VENCIDA", "EXPIRED"), cerrada: E2("CERRADA", "CLOSED") };
   // Lo que el negocio respondió «no» tiene su propio rótulo (el servidor puede mandarlo como estado propio o como «cerrada» con el estado «no» del destino).
   const etiqueta = (x: SolRespondida) => ((x.estado as string) === "no" || x.st === "no" ? (x.mode === "pz" ? E2("NO LA TIENES", "YOU DON’T HAVE IT") : E2("NO LO HACES", "YOU DON’T DO IT")) : EST[x.estado]);
-  const out: Bloque[] = [{ type: "group", k: E2("RESPONDIDAS", "ANSWERED") }, { type: "rows", items: filas.map((x): Fila => ({ key: `r${x.numero}`, icon: x.mode === "pz" ? "bag" : x.mode === "pq" ? "dollar" : "image",
-    t: `${x.mode === "pz" ? E2("Pieza", "Part") : x.mode === "pq" ? E2("Presupuesto", "Quote") : E2("Pre-estimado", "Pre-estimate")} #${x.numero}`,
+  const out: Bloque[] = [{ type: "group", k: E2("RESPONDIDAS", "ANSWERED") }, { type: "rows", items: filas.map((x): Fila => ({ key: `r${x.numero}`, icon: x.mode === "pz" ? "bag" : x.mode === "tr" ? "truck" : x.mode === "pq" ? "dollar" : "image",
+    t: `${x.mode === "pz" ? E2("Pieza", "Part") : x.mode === "tr" ? E2("Traslado", "Transport") : x.mode === "pq" ? E2("Presupuesto", "Quote") : E2("Pre-estimado", "Pre-estimate")} #${x.numero}`,
     // Precio o rango a la derecha (corto); condición, garantía y días en el renglón de abajo, que sí baja de línea.
     s: [x.quien, es ? x.svc.es : x.svc.en || x.svc.es, es ? x.at.es : x.at.en, ...partesReply(c, x.st, x.reply).slice(1)].filter(Boolean).join(" · "), r: partesReply(c, x.st, x.reply)[0],
     tag: etiqueta(x), tone: x.estado === "elegida" ? "signal" : "neutral", chev: true, onClick: () => c.det(`sol:${x.numero}`) })) }];

@@ -12,6 +12,8 @@ const S = 'apps/web/lib/solicitudes.ts', LA = 'apps/web/lib/lugar-auto.ts', V = 
 const T = 'trasladoDosLugares', L = 'lugarDelCarro', P = 'pqTopesYUnaAbierta', D = 'detalleSoloDestinoVivo';
 // [guardián, archivo, texto, defecto, ¿debe caer? (por defecto sí)]
 const casos = [
+  [T, 'apps/web/app/panel/Solicitudes.tsx', 'x.mode === "tr" ? E2("Traslado", "Transport") : x.mode === "pq" ? E2("Presupuesto", "Quote") : E2("Pre-estimado"', 'x.mode === "pq" ? E2("Presupuesto", "Quote") : E2("Pre-estimado"'], // Respondidas nombra el traslado como pre-estimado
+  [T, 'apps/web/app/(app)/cuenta/cotizaciones/Cotizaciones.tsx', 'x.mode === "tr" ? E2("Traslado", "Transport") : ', ''], // «Mis cotizaciones» igual
   // ── trasladoDosLugares ──
   [T, S, 'const lo = await lugarDe(c, userId, eo, f.negocio);', 'const lo = await lugarDe(c, userId, eo);'], // el origen sin la zona del negocio de la ficha
   [T, S, 'const lo = await lugarDe(c, userId, eo, f.negocio);', 'const lo = await lugarDe(c, userId, eo, f.negocio, { zipCentro: true });'], // el origen por el centro del código postal

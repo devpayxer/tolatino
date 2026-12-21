@@ -3286,6 +3286,13 @@ const guardianes = {
      (cambio 9) y los guarda en sus columnas; (5) el borrado de cuenta anula dest_geom y la regla de la base no lo estorba; (6) ningún literal 'pq' en
      una lista de modos fuera de MODOS_AUTO (solicitudes.ts) y las listas de los demás archivos llevan «tr». Al revés: alrevesC2b3. */
   trasladoDosLugares() {
+    // 21 dic (cierre de C-2b, segunda parte; visto en la captura del panel: un traslado elegido salía como «Pre-estimado» en Respondidas, y igual en
+    // «Mis cotizaciones») · la clase: una pantalla que nombra la solicitud por su modo («pq» = Presupuesto o Cotización) nombra también el traslado en
+    // ese mismo renglón; si no, el traslado cae en el nombre de otro modo.
+    for (const f of archivos.filter((x) => x.startsWith("apps/web/app/") && x.endsWith(".tsx"))) {
+      const ls = sinComent(f).split("\n");
+      ls.forEach((l, i) => { if (/mode === "pq" \? E2\(/.test(l) && !/mode === "tr" \? E2\(/.test(l)) falla("trasladoDosLugares", f, i + 1, "nombra la solicitud por su modo sin el traslado («tr»): un traslado saldría con el nombre de otro modo"); });
+    }
     const G = "trasladoDosLugares", S = "apps/web/lib/solicitudes.ts", LA = "apps/web/lib/lugar-auto.ts", V = "apps/web/lib/visitas.ts", SC = "apps/web/lib/solicitudes-comun.ts", MAPA = "packages/db/mapa-de-datos.json";
     for (const f of [S, LA, V, SC, MAPA]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del traslado");
     const sol = sinComent(S), la = sinComent(LA), v = sinComent(V), una = (t) => t.replace(/\s+/g, " ");
