@@ -381,13 +381,18 @@ export function OfHoja({ v }: { v: Of }) {
 
 /* Hojas «Tu vehículo» y «Tu casa» (diseño vehVals / casaVals). */
 function Marco({ v, titulo, sub, children, pie }: { v: Of; titulo: string; sub: string; children: React.ReactNode; pie: React.ReactNode }) {
+  return <HojaVeh etiqueta={v.auto ? "Mi vehículo" : "Mi casa"} titulo={titulo} sub={sub} cerrar={() => v.setSheet(null)} cerrarL={v.E2("Cerrar", "Close")} pie={pie}>{children}</HojaVeh>;
+}
+/* La hoja de abajo (teléfono) o centrada (escritorio) de «Tu vehículo» y «Tu casa». D-2: la usa también Mi cuenta › Mis vehículos (agregar, editar,
+   millaje y «Lo hice yo»), para que sea la MISMA hoja en los dos lados. */
+export function HojaVeh({ etiqueta, titulo, sub, cerrar, cerrarL, children, pie }: { etiqueta: string; titulo: string; sub: string; cerrar: () => void; cerrarL: string; children: React.ReactNode; pie: React.ReactNode }) {
   return (
-    <div data-screen-label={v.auto ? "Mi vehículo" : "Mi casa"} className="fixed inset-0 z-[70]">
-      <div onClick={() => v.setSheet(null)} className="absolute inset-0 bg-ink/50" />
+    <div data-screen-label={etiqueta} className="fixed inset-0 z-[70]">
+      <div onClick={cerrar} className="absolute inset-0 bg-ink/50" />
       <div role="dialog" aria-modal="true" aria-label={titulo} className="absolute inset-x-0 bottom-0 top-[60px] flex flex-col overflow-hidden rounded-t-[26px] bg-white lg:inset-auto lg:left-1/2 lg:top-1/2 lg:max-h-[86vh] lg:w-[560px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px]">
         <div className="flex items-start gap-3 border-b border-ink/[.07] px-5 pb-3.5 pt-5">
           <div className="min-w-0 flex-1"><div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{titulo}</div><div className="mt-1 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{sub}</div></div>
-          <button type="button" aria-label={v.E2("Cerrar", "Close")} onClick={() => v.setSheet(null)} className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
+          <button type="button" aria-label={cerrarL} onClick={cerrar} className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
         </div>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">{children}</div>
         <div className="flex-none border-t border-ink/[.08] px-4 pb-[22px] pt-3 lg:pb-4">{pie}</div>
@@ -426,18 +431,53 @@ export function PreguntasServicio({ es, pide, resp, setResp, seguro, setSeguro }
   );
 }
 
+/* El formulario del vehículo (marca, modelo, año, millaje, tipo, y placa y VIN si se piden). D-2: lo comparten la hoja de la ficha y Mi cuenta ›
+   Mis vehículos (agregar y editar): la MISMA forma en los dos lados; el servidor valida con una sola función (validarVehiculo). */
+export type FormVeh = { mk: string; model: string; other: string; y: number | null; mi: string; sz: string; tire: string; mkOpen: boolean; placa: string; vin: string };
+export const formVacio = (): FormVeh => ({ mk: "", model: "", other: "", y: null, mi: "", sz: "", tire: "", mkOpen: false, placa: "", vin: "" });
+export const formDe = (v: Vehiculo): FormVeh => ({ mk: v.make, model: MODELOS[v.make] ? v.model : "", other: MODELOS[v.make] ? "" : v.model, y: v.year, mi: v.mileage != null ? String(v.mileage) : "", sz: v.size, tire: v.tire ?? "", mkOpen: false, placa: v.placa ?? "", vin: v.vin ?? "" });
+export const modeloDe = (f: FormVeh) => (MODELOS[f.mk] ? f.model : f.other.trim());
+export const formListo = (f: FormVeh) => !!(f.mk && f.y && f.sz && modeloDe(f).length >= 1);
+export const datosDe = (f: FormVeh, vin: boolean) => ({ year: f.y!, make: f.mk, model: modeloDe(f), mileage: f.mi ? Number(f.mi) : null, size: f.sz, tire: f.tire || null, ...(vin ? { placa: f.placa || null, vin: f.vin || null } : {}) });
+export function FormVehiculo({ es, f, setF, vin, errC }: { es: boolean; f: FormVeh; setF: (f: FormVeh) => void; vin: boolean; errC: { placa?: string; vin?: string } }) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const M = MODELOS[f.mk];
+  const anios = Array.from({ length: 27 }, (_, i) => new Date().getFullYear() - i);
+  if (f.y && !anios.includes(f.y)) anios.push(f.y);
+  return (<>
+    <Chips k={E2("MARCA", "MAKE")} items={[...TOPV.map((k) => ({ l: mkName(k, es), on: f.mk === k, onClick: () => setF({ ...f, mk: k, model: "", other: "", tire: "", mkOpen: false }) })),
+      { l: f.mk && !TOPV.includes(f.mk) ? `${mkName(f.mk, es)} ▾` : E2("Otra marca ▾", "Other make ▾"), on: !!f.mk && !TOPV.includes(f.mk), onClick: () => setF({ ...f, mkOpen: !f.mkOpen }) }]} />
+    {f.mkOpen && <select aria-label={E2("Marca", "Make")} value={f.mk} onChange={(e) => setF({ ...f, mk: e.target.value, model: "", other: "", tire: "", mkOpen: false })} className="h-11 rounded-[13px] border border-ink/[.12] bg-white px-3 text-[13.5px] font-semibold">
+      <option value="">{E2("Elige la marca", "Pick the make")}</option>{MARCAS.filter((m) => !TOPV.includes(m[0])).map(([k, l]) => <option key={k} value={k}>{k === "otra" ? E2("Otra marca", "Other make") : l}</option>)}</select>}
+    {M ? <Chips k={E2("MODELO", "MODEL")} items={[...M.map(([n, sz, tire]) => ({ l: n, on: f.model === n, onClick: () => setF({ ...f, model: n, sz, tire }) })), ...(f.model && !M.some((m) => m[0] === f.model) ? [{ l: f.model, on: true, onClick: () => setF({ ...f, model: f.model }) }] : [])]} />
+      : f.mk ? <div><div className={K}>{f.mk === "otra" ? E2("MARCA Y MODELO", "MAKE AND MODEL") : E2("MODELO", "MODEL")}</div><input aria-label={E2("Modelo", "Model")} value={f.other} onChange={(e) => setF({ ...f, other: e.target.value.slice(0, 40) })} placeholder={f.mk === "otra" ? E2("Ej.: Suzuki Grand Vitara", "E.g. Suzuki Grand Vitara") : E2("Escríbelo", "Type it")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 text-[13.5px] font-semibold outline-none" /></div> : null}
+    <Chips k={E2("AÑO", "YEAR")} items={anios.map((y) => ({ l: String(y), on: f.y === y, onClick: () => setF({ ...f, y }) }))} />
+    <div><div className={K}>{E2("MILLAJE · OPCIONAL", "MILEAGE · OPTIONAL")}</div><input aria-label={E2("Millaje", "Mileage")} inputMode="numeric" value={f.mi} onChange={(e) => setF({ ...f, mi: e.target.value.replace(/\D/g, "").slice(0, 7) })} placeholder={E2("Ej.: 84200", "E.g. 84200")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" /></div>
+    <Chips k={E2("TIPO", "TYPE")} items={(["c", "s", "v", "m", "d", "r", "t"] as const).map((k) => ({ l: SZ(es)[k]!, on: f.sz === k, onClick: () => setF({ ...f, sz: k }) }))} />
+    {vin && <>
+      <div><label htmlFor="veh-placa" className={K}>{E2("PLACA · OPCIONAL", "PLATE · OPTIONAL")}</label><input id="veh-placa" value={f.placa} aria-invalid={!!errC.placa} aria-describedby={errC.placa ? "veh-placa-e" : undefined} onChange={(e) => setF({ ...f, placa: e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, "").slice(0, 12) })} placeholder={E2("Ej.: ABC1234", "E.g. ABC1234")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
+        {errC.placa && <div id="veh-placa-e" role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{errC.placa}</div>}</div>
+      <div><label htmlFor="veh-vin" className={K}>{E2("VIN (17 CARACTERES) · OPCIONAL", "VIN (17 CHARACTERS) · OPTIONAL")}</label><input id="veh-vin" value={f.vin} aria-invalid={!!errC.vin} aria-describedby={errC.vin ? "veh-vin-e" : undefined} onChange={(e) => setF({ ...f, vin: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 17) })} placeholder="1HGCM82633A004352" className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
+        {errC.vin && <div id="veh-vin-e" role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{errC.vin}</div>}
+        <div className="mt-1.5 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Con la placa o el VIN, el taller da con la pieza exacta.", "With the plate or VIN, the shop finds the exact part.")}</div></div>
+    </>}
+  </>);
+}
+/* Qué campo nombra el error del servidor (para ponerlo debajo de ese campo). */
+export const campoDelError = (msgEs: string, vin: boolean): "placa" | "vin" | null => (vin && /VIN/.test(msgEs) ? "vin" : vin && /placa/i.test(msgEs) ? "placa" : null);
+
 export function HojaVehiculo({ v, vin = false }: { v: Of; vin?: boolean }) {
   const { E2, es } = v;
   const [modo, setModo] = useState<"list" | "form">(v.vehs.length ? "list" : "form");
-  const [f, setF] = useState<{ mk: string; model: string; other: string; y: number | null; mi: string; sz: string; tire: string; mkOpen: boolean; placa: string; vin: string }>({ mk: "", model: "", other: "", y: null, mi: "", sz: "", tire: "", mkOpen: false, placa: "", vin: "" });
+  const [f, setF] = useState<FormVeh>(formVacio());
   const [err, setErr] = useState(""), [errC, setErrC] = useState<{ placa?: string; vin?: string }>({}), [busy, setBusy] = useState(false);
   if (v.sheet !== "veh") return null;
-  const M = MODELOS[f.mk], modelo = M ? f.model : f.other.trim(), can = !!(f.mk && f.y && f.sz && modelo.length >= 1);
+  const can = formListo(f);
   const guardar = async () => { if (!can || busy) return; setBusy(true); setErr(""); setErrC({});
-    const r = await vehiculoGuardar({ year: f.y!, make: f.mk, model: modelo, mileage: f.mi ? Number(f.mi) : null, size: f.sz, tire: f.tire || null, ...(vin ? { placa: f.placa || null, vin: f.vin || null } : {}) }).catch(() => null); setBusy(false);
+    const r = await vehiculoGuardar(datosDe(f, vin)).catch(() => null); setBusy(false);
     if (r?.ok) { v.setVehs(r.lista); v.setSheet(null); } else if (r && !r.ok) {
       const m = es ? r.msg.es : r.msg.en;
-      const campo = vin && /VIN/.test(r.msg.es) ? "vin" : vin && /placa/i.test(r.msg.es) ? "placa" : null;
+      const campo = campoDelError(r.msg.es, vin);
       if (campo) { setErrC({ [campo]: m }); setTimeout(() => document.getElementById(`veh-${campo}-e`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 60); } else setErr(m);
     } else setErr(E2("No se pudo guardar.", "Could not save.")); };
   const elegir = async (id: string) => { const r = await vehiculoElegir(id).catch(() => null); if (r?.ok) v.setVehs(r.lista); };
@@ -451,22 +491,7 @@ export function HojaVehiculo({ v, vin = false }: { v: Of; vin?: boolean }) {
         <div className="flex"><Button variant="secondary" icon="plus" onClick={() => setModo("form")}>{E2("Agregar otro vehículo", "Add another vehicle")}</Button></div>
       </>) : (<>
         {v.vehs.length > 0 && <button type="button" onClick={() => setModo("list")} className="inline-flex min-h-11 items-center gap-1.5 self-start text-[12.5px] font-bold text-action"><Icon name="chevronLeft" size={14} />{E2("Tus vehículos", "Your vehicles")}</button>}
-        <Chips k={E2("MARCA", "MAKE")} items={[...TOPV.map((k) => ({ l: mkName(k, es), on: f.mk === k, onClick: () => setF({ ...f, mk: k, model: "", other: "", tire: "", mkOpen: false }) })),
-          { l: f.mk && !TOPV.includes(f.mk) ? `${mkName(f.mk, es)} ▾` : E2("Otra marca ▾", "Other make ▾"), on: !!f.mk && !TOPV.includes(f.mk), onClick: () => setF({ ...f, mkOpen: !f.mkOpen }) }]} />
-        {f.mkOpen && <select aria-label={E2("Marca", "Make")} value={f.mk} onChange={(e) => setF({ ...f, mk: e.target.value, model: "", other: "", tire: "", mkOpen: false })} className="h-11 rounded-[13px] border border-ink/[.12] bg-white px-3 text-[13.5px] font-semibold">
-          <option value="">{E2("Elige la marca", "Pick the make")}</option>{MARCAS.filter((m) => !TOPV.includes(m[0])).map(([k, l]) => <option key={k} value={k}>{k === "otra" ? E2("Otra marca", "Other make") : l}</option>)}</select>}
-        {M ? <Chips k={E2("MODELO", "MODEL")} items={M.map(([n, sz, tire]) => ({ l: n, on: f.model === n, onClick: () => setF({ ...f, model: n, sz, tire }) }))} />
-          : f.mk ? <div><div className={K}>{f.mk === "otra" ? E2("MARCA Y MODELO", "MAKE AND MODEL") : E2("MODELO", "MODEL")}</div><input aria-label={E2("Modelo", "Model")} value={f.other} onChange={(e) => setF({ ...f, other: e.target.value.slice(0, 40) })} placeholder={f.mk === "otra" ? E2("Ej.: Suzuki Grand Vitara", "E.g. Suzuki Grand Vitara") : E2("Escríbelo", "Type it")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 text-[13.5px] font-semibold outline-none" /></div> : null}
-        <Chips k={E2("AÑO", "YEAR")} items={Array.from({ length: 27 }, (_, i) => new Date().getFullYear() - i).map((y) => ({ l: String(y), on: f.y === y, onClick: () => setF({ ...f, y }) }))} />
-        <div><div className={K}>{E2("MILLAJE · OPCIONAL", "MILEAGE · OPTIONAL")}</div><input aria-label={E2("Millaje", "Mileage")} inputMode="numeric" value={f.mi} onChange={(e) => setF({ ...f, mi: e.target.value.replace(/\D/g, "").slice(0, 7) })} placeholder={E2("Ej.: 84200", "E.g. 84200")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" /></div>
-        <Chips k={E2("TIPO", "TYPE")} items={(["c", "s", "v", "m", "d", "r", "t"] as const).map((k) => ({ l: SZ(es)[k]!, on: f.sz === k, onClick: () => setF({ ...f, sz: k }) }))} />
-        {vin && <>
-          <div><label htmlFor="veh-placa" className={K}>{E2("PLACA · OPCIONAL", "PLATE · OPTIONAL")}</label><input id="veh-placa" value={f.placa} aria-invalid={!!errC.placa} aria-describedby={errC.placa ? "veh-placa-e" : undefined} onChange={(e) => setF({ ...f, placa: e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, "").slice(0, 12) })} placeholder={E2("Ej.: ABC1234", "E.g. ABC1234")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
-            {errC.placa && <div id="veh-placa-e" role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{errC.placa}</div>}</div>
-          <div><label htmlFor="veh-vin" className={K}>{E2("VIN (17 CARACTERES) · OPCIONAL", "VIN (17 CHARACTERS) · OPTIONAL")}</label><input id="veh-vin" value={f.vin} aria-invalid={!!errC.vin} aria-describedby={errC.vin ? "veh-vin-e" : undefined} onChange={(e) => setF({ ...f, vin: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 17) })} placeholder="1HGCM82633A004352" className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
-            {errC.vin && <div id="veh-vin-e" role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{errC.vin}</div>}
-            <div className="mt-1.5 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Con la placa o el VIN, el taller da con la pieza exacta.", "With the plate or VIN, the shop finds the exact part.")}</div></div>
-        </>}
+        <FormVehiculo es={es} f={f} setF={setF} vin={vin} errC={errC} />
         <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Se guarda en tu cuenta. El precio, el estimado y la garantía van con tu vehículo.", "Saved to your account. The price, estimate and warranty go with your vehicle.")}</div>
       </>)}
     </Marco>

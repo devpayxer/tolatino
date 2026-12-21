@@ -119,7 +119,8 @@
    "qa6-dinero-estricto",
    "rsvadmin",
    "sqlsq2-novedades",
-   "sub-formatos"
+   "sub-formatos",
+   "veh-mios"
   ],
   [
    "c2a-cotizar",
@@ -156,7 +157,8 @@
    "qa6-admin-inicio-colas",
    "rev1",
    "sqlsq2-autos",
-   "sqlsq2-puerta"
+   "sqlsq2-puerta",
+   "veh-mios-ui"
   ],
   [
    "c2a-cliente-cot",
@@ -929,6 +931,8 @@
   "traslado-ui": 120,
   "traslado": 60,
   "veh-base": 60,
+  "veh-mios-ui": 60,
+  "veh-mios": 60,
   "vi-auto-ask": 60,
   "vi-auto-dom-ui": 60,
   "vi-auto-dom": 60,
