@@ -261,6 +261,7 @@
     "compa_unknowns": { "equipo": ["decided_by"] },
     "coupons": { "equipo": ["approved_by", "created_by"] },
     "dealer_settings": { "equipo": ["updated_by"] },
+    "esp_etiquetas": { "equipo": ["updated_by"] },
     "discount_codes": { "equipo": ["created_by"] },
     "disputes": { "equipo": ["responded_by"] },
     "dispute_evidence": { "equipo": ["created_by"] },

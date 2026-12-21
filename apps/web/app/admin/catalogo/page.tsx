@@ -6,7 +6,7 @@ import { alcoholCatalogo } from "@/lib/admin-alcohol";
 import { Catalogo, type DatosCatalogo } from "../Catalogo";
 
 /* ADM-CAT · Catálogo. ?tab= cats | syn | nosup | filt | mod | seg | vj | dealer | alc · ?c= detalle de una categoría · ?s= la experiencia y los servicios de una subcategoría · ?f= sus filtros · ?m= un módulo. */
-const TABS = new Set(["cats", "syn", "nosup", "filt", "mod", "seg", "vj", "dealer", "alc"]);
+const TABS = new Set(["cats", "syn", "nosup", "filt", "mod", "seg", "vj", "dealer", "etq", "alc"]);
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await requerir("cat", "ver");
   const sp = await searchParams;
@@ -59,6 +59,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (tab === "dealer") d.dealer = { ...(await cargoDealer()), admin: s.role === "admin" };
   // 9al-7 · Alcohol: reglas por licencia y direcciones sin alcohol; cada cambio lo confirma otra persona del equipo.
   if (tab === "alc") { const [a, h] = await Promise.all([alcoholCatalogo(s), historial(["alcohol_rule", "alcohol_area"], null)]); d.alc = { ...a, historial: h }; }
+  // E-3 · Etiquetas de Auto (ASE, inspector de PA, seguros): quien ve el Catálogo las ve; quien tiene cat:editar las cambia.
+  if (tab === "etq") d.etq = { filas: await (await import("@/lib/esp-etiquetas")).etiquetasEsp(), historial: await historial(["esp_label"], null) };
   if (tab === "seg") { const [seg, h] = await Promise.all([segurosAdmin(s.id), historial(["insurer"], null)]); d.seg = { filas: seg, historial: h }; }
   return <Catalogo d={d} />;
 }

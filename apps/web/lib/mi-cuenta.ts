@@ -29,7 +29,7 @@ export async function misPedidos(userId: string, f: FiltroPed, antes: string | n
     db().query<MiPedido>(
       `select o.number as num, o.business_id as biz, b.name as bname, ${FOTO} as foto, coalesce(o.mode, 'pickup') as mode, ${EST_PED} as st, o.total_cents as total,
               ${ISO("o.sent_at")} as at, c.timezone as tz, to_char(o.sent_at at time zone c.timezone, 'YYYY-MM') as mes,
-              coalesce((select array_agg(case when l.qty > 1 then l.qty || ' × ' else '' end || coalesce(l.name->>$4, l.name->>'es') order by l.id) from operation_lines l where l.operation_id = o.id), '{}') as items,
+              coalesce((select array_agg(case when l.qty > 1 then l.qty || ' × ' else '' end || coalesce(linea_nombre(l.item_id, l.name, l.operation_id)->>$4, linea_nombre(l.item_id, l.name, l.operation_id)->>'es') order by l.id) from operation_lines l where l.operation_id = o.id), '{}') as items,
               (select coalesce(sum(l.qty), 0)::int from operation_lines l where l.operation_id = o.id) as "nItems",
               exists (select 1 from reviews r where r.business_id = o.business_id and r.user_id = o.user_id and r.status <> 'removed') as rev, o.id::text as k, o.kind = 'market_order' as merc
          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id

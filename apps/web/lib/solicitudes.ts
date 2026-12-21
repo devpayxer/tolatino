@@ -458,13 +458,14 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
 
 /* ── El panel: las que esperan respuesta (Hoy) y el detalle ── */
 /* pieza: qué pieza pregunta la persona (pz; null en lo demás o sin el destino vivo). */
-export type SolFila = { numero: string; mode: string; quien: string; svc: Bi; st: string; hace: number; vence: Bi; veh: string | null; casa: string | null; pieza: string | null };
+export type SolFila = { numero: string; mode: string; quien: string; svc: Bi; st: string; hace: number; vence: Bi; veh: string | null; casa: string | null; pieza: string | null; n?: number | null };
 export async function solicitudesPanel(negocio: string): Promise<SolFila[]> {
   await vencerSolicitudes({ negocio });
   return (await db().query<Omit<SolFila, "vence"> & { vence: Date; tz: string }>(
     `select /* pantalla */ r.number as numero, r.mode, coalesce(nullif(u.first_name, ''), 'Cliente') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as quien, r.form->'svc' as svc, t.status as st,
             floor(extract(epoch from now() - t.notified_at) / 60)::int as hace, r.respond_by as vence, ci.timezone as tz,
-            r.form#>>'{veh,t}' as veh, r.form#>>'{casa,dir}' as casa, r.form->>'pieza' as pieza
+            r.form#>>'{veh,t}' as veh, r.form#>>'{casa,dir}' as casa, r.form->>'pieza' as pieza,
+            case when r.form ? 'medida' and r.form->>'n' ~ '^[1-6]$' then (r.form->>'n')::int end as n -- E-3 · cuántas llantas (solo en una pieza por medida)
        from request_targets t join service_requests r on r.id = t.request_id join users u on u.id = r.user_id join cities ci on ci.id = r.city_id
       where t.business_id = $1 and t.status = 'sent' and r.status in ('sent', 'answered') and (r.mode = 'pre' or r.mode in ${MODOS_AUTO_SQL}) order by r.respond_by limit 30`, [negocio])).rows
     .map(({ tz, vence, ...x }) => ({ ...x, vence: fechaBi(vence, tz, true)! }));
@@ -510,7 +511,7 @@ export async function solicitudPanel(negocio: string, numero: string): Promise<S
    (answered_at, id) con su índice (request_targets_respondidas_idx). Sale SOLO de las filas de destino de ese negocio. Estado: «vista» (la persona la
    tiene para comparar), «elegida», «vencida» o «cerrada» (respondió que no, eligió otro, canceló o pasó el plazo). El nombre de la persona, solo con el
    destino vivo (DESTINO_VIVO). */
-export type EstadoRespondida = "vista" | "elegida" | "vencida" | "cerrada";
+export type EstadoRespondida = "vista" | "elegida" | "vencida" | "cerrada" | "no"; // E-3 · «no»: el negocio dijo que no (C-2a (7))
 export type SolRespondida = { numero: string; mode: string; rubro: string; svc: Bi; st: string; estado: EstadoRespondida; quien: string; at: Bi; reply: Destino["reply"] | null };
 export const RESPONDIDAS_POR_PAGINA = 5;
 export async function solicitudesRespondidas(negocio: string, cursor: string | null = null): Promise<{ filas: SolRespondida[]; sigue: string | null }> {
@@ -520,6 +521,7 @@ export async function solicitudesRespondidas(negocio: string, cursor: string | n
     `select /* pantalla */ t.id::text, r.number as numero, r.mode, r.rubro, r.form->'svc' as svc, t.status as st, t.reply, ci.timezone as tz, t.answered_at as ans,
             to_char(t.answered_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as iso,
             case when t.status = 'used' then 'elegida'
+                 when t.status = 'no' and r.status not in ('cancelled', 'used', 'taken') then 'no'
                  when t.status in ('no', 'closed', 'lost', 'cancelled') or r.status in ('cancelled', 'used', 'taken') then 'cerrada'
                  when t.status = 'expired' or r.status = 'expired' or (r.status = 'answered' and r.valid_until <= now())
                       or (t.status in ('ten', 'con') and (t.reply->>'hasta')::timestamptz <= now()) then 'vencida'

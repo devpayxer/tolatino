@@ -5212,6 +5212,27 @@ const guardianes = {
     if (!/if \(sub\.cat === "NEG-AUTO" && s\.puede\("analit", "ver"\)\) \{\s*const a = await autoPorSub\(s, 30\);/.test(cp)) falla(G, CP, 0, "la actividad de CatalogoSub sale de autoPorSub (con su mínimo) y solo para quien ve Analítica");
   },
 
+  /* E-3 (mandato E de Auto; plan auto-e.md, cambios 8 y 20) · actividadPorServicio (datos personales y permisos): Panel › Lo que vendes › «Tu actividad por servicio».
+     Solo lo del negocio de quien mira (business_id = $1, nunca una persona ni una fila de solicitud), solo con la parte «Lo que vendes» (cat) y solo en Auto; la
+     mediana de la ciudad sale del derivado svc_resp_ciudad (0515), sin contar al propio negocio, con el mínimo de Configuración (act_mediana_n, nunca menos de 3),
+     sin negocios de ejemplo y sin recalcular sobre todos los talleres en cada carga. Al revés: pruebas/alreves/alrevesAutoE3.cjs. */
+  actividadPorServicio() {
+    const G = "actividadPorServicio", L = "apps/web/lib/panel-actividad.ts", M = "packages/db/migrations/0515_auto_e3_actividad.sql", PG = "apps/web/app/panel/[id]/[[...r]]/page.tsx";
+    for (const f of [L, M, PG]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de «Tu actividad por servicio»");
+    const l = sinComent(L), m = sinComent(M), pg = sinComent(PG);
+    if (!/if \(!puedeParte\(acc\.partes, "cat"\) \|\| acc\.negocio\.category_id !== "NEG-AUTO"\) return null;/.test(l)) falla(G, L, 0, "actividadPanel: solo con la parte «Lo que vendes» y solo en Auto");
+    if (!/where t\.business_id = \$1 and r\.rubro = 'auto'/.test(l) || !/where o\.business_id = \$1 and o\.kind = 'appointment'/.test(l)) falla(G, L, 0, "actividadPanel: las cifras salen solo del negocio de quien mira (business_id = $1)");
+    if (/\b(users|user_id|first_name|customer_|form->|address)/.test(l.replace(/r\.created_at/g, ""))) falla(G, L, 0, "actividadPanel: nunca una persona ni una fila de solicitud (solo conteos y minutos)");
+    if (!/from svc_resp_ciudad where city_id = \$1/.test(l) || /percentile_cont[^;]*is_demo/.test(l)) falla(G, L, 0, "la mediana de la ciudad sale del derivado svc_resp_ciudad, no de una consulta sobre todos los talleres");
+    if (!/ciudad: c && otros >= minN \? \{/.test(l) || !/const otros = c \? c\.n - \(x\.r90 > 0 \? 1 : 0\) : 0;/.test(l)) falla(G, L, 0, "la mediana solo sale con el mínimo de negocios SIN contar al propio");
+    if (!/valores\("act_mediana_n"\)/.test(l)) falla(G, L, 0, "el mínimo de negocios sale de Configuración (act_mediana_n)");
+    if (!/and not b\.is_demo\b/.test(m) || !/group by x\.city_id, x\.sub having count\(\*\) >= cfg_int\('act_mediana_n'\)/.test(m) || !/where x\.k >= cfg_int\('act_mediana_resp'\)/.test(m)) falla(G, M, 0, "svc_resp_ciudad_rehacer: sin negocios de ejemplo, con el mínimo de negocios y de respuestas de Configuración");
+    const k = /\('act_mediana_n', (\d+), (\d+), (\d+),/.exec(m);
+    if (!k || Number(k[1]) < 3 || Number(k[3]) < Number(k[1])) falla(G, M, 0, "act_mediana_n: el mínimo de negocios no baja de 3");
+    if (!/ruta\.sec === "mod" && ruta\.sub === "actividad" \? await \(await import\("@\/lib\/panel-actividad"\)\)\.actividadPanel\(acc\) : undefined/.test(pg)) falla(G, PG, 0, "la página pide la actividad solo en su pantalla y con el acceso de quien mira");
+    if (!/r\[0\] === "vendes" && \([^\n]*r\[1\] === "actividad"\)\) ruta = \{ sec: "mod"/.test(pg)) falla(G, PG, 0, "la ruta de «Tu actividad» cuelga de Lo que vendes (parte cat)");
+  },
+
   /* 9g · reporteDiarioSale (PLAN §5 «Reporte diario», HERRAMIENTAS #31): el reporte al fundador sale cada día a las 7:30 AM de Hazleton por correo y push
      con «lo que necesita de ti» (los pasos pendientes de «Lo que te toca»), uno por día y de solo inserción; si a las 8:00 no salió (o salió tarde), queda
      la alerta del día, se avisa a los Admins y la tarea del barrido queda con error. Estático (la hora, la alerta, el registro en el barrido, las plantillas
@@ -20656,6 +20677,7 @@ const guardianes = {
     };
     const SIN_NEGOCIO = [
       [AN, ["exportarNegocios"], "exporta la lista (lectura con motivo y auditoría): no cambia ningún negocio"],
+      [ACG, ["etiquetaGuardar"], "el rótulo ES/EN de una etiqueta de Auto de toda la plataforma (esp_etiquetas, 0516): no recibe ni cambia un negocio"],
       ["apps/web/app/admin/acciones-catalogo-sub.ts", ["perfilGuardar", "plantillaAgregar", "plantillaEditar", "plantillaEstado", "plantillaMover"], "el catálogo por subcategoría (perfil y servicios sugeridos de toda la plataforma, 0484): no recibe ni cambia un negocio"],
       [PL, ["comisionProgramar", "impuestoProgramar", "ingresosCsv", "margenGuardar", "margenAnular", "margenSimular"], "reglas de toda la ciudad (comisiones, impuestos y Márgenes, con su simulador) o un CSV: no son de un negocio"],
       [ACP, ["compaInterruptor", "compaTope", "compaSimular", "compaMarcar", "compaDesmarcar", "compaNoSupo"], "interruptores y topes de toda la plataforma, el simulador del sandbox y las marcas de calidad de una respuesta (no cambian un negocio); pausar, levantar, la conversación y los números pasan por la regla"],

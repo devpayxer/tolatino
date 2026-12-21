@@ -7,7 +7,7 @@ import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition, type ComponentType, type ReactNode } from "react";
-import { catCiudad, catEjemplo, catHorario, filtroActivo, filtrosTodos, fraseActiva, fraseAgregar, limiteCambiar, modCiudad, seguroVisible, sinActivo, sinAgregar, subAgregar, subEstado, subFusionar, subMover, subNombre, subSeparar, topeCargoDealer } from "./acciones-catalogo";
+import { catCiudad, catEjemplo, catHorario, filtroActivo, filtrosTodos, fraseActiva, fraseAgregar, limiteCambiar, modCiudad, seguroVisible, sinActivo, sinAgregar, subAgregar, subEstado, subFusionar, subMover, subNombre, subSeparar, topeCargoDealer, etiquetaGuardar } from "./acciones-catalogo";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar, type NotaPara } from "./Colas";
 import { useAhora } from "@/lib/ahora";
@@ -42,6 +42,7 @@ export type DatosCatalogo = {
   mod?: { key: string; es: string; en: string; cats: string[]; ciudades: Ciudad[]; porCiudad: boolean; historial: Hist };
   limites?: { filas: Limite[]; admin: boolean }; histMod?: Hist;
   seg?: { filas: { key: string; kind: "pub" | "priv"; es: string; en: string; hidden: boolean; planes: number; consultorios: number; personas: number }[]; historial: Hist };
+  etq?: { filas: { clave: string; es: string; en: string; porDefecto: { es: string; en: string }; cambiada: boolean }[]; historial: Hist };
   dealer?: { tope: number; nota: string | null; dealers: number; enTope: number; carros: number; historial: Hist; admin: boolean };
   alc?: AlcCatalogo & { historial: Hist };
   vj?: { filas: { id: string; phrase: string; lang: "es" | "en"; active: boolean; base: boolean; quien: string | null }[]; frenadas: number; historial: Hist; admin: boolean };
@@ -59,7 +60,7 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "catalogo.cat.portada": E2("cambió la portada de la página", "changed the page cover photo"), "catalogo.cat.portada_fabrica": E2("volvió a la portada de fábrica", "went back to the default cover photo"),
   "catalogo.cat.mosaico": E2("cambió la foto de un mosaico", "changed a tile photo"), "catalogo.cat.mosaico_original": E2("volvió a la foto original de un mosaico", "went back to a tile’s original photo"),
   "config.cambiar": E2("cambió un límite del plan", "changed a plan limit"),
-  "catalogo.filtro.apagar": E2("apagó un filtro", "turned off a filter"), "catalogo.filtro.encender": E2("encendió un filtro", "turned on a filter"), "autos.cargo.tope": E2("cambió el tope del cargo del dealer", "changed the dealer fee cap"),
+  "catalogo.etiqueta_auto": E2("cambió el rótulo de una etiqueta de Auto", "changed the label of an Auto tag"), "catalogo.filtro.apagar": E2("apagó un filtro", "turned off a filter"), "catalogo.filtro.encender": E2("encendió un filtro", "turned on a filter"), "autos.cargo.tope": E2("cambió el tope del cargo del dealer", "changed the dealer fee cap"),
 });
 const val = (x: unknown) => (x && typeof x === "object" ? Object.values(x as Record<string, unknown>).filter((v) => typeof v === "string" || typeof v === "number").join(" · ") : String(x ?? "—"));
 const hace = (iso: string, ahora: number, E2: EF) => { const h = (ahora - new Date(iso).getTime()) / 3_600_000; return h < 1 ? E2("hace un momento", "just now") : h < 24 ? E2(`hace ${Math.floor(h)} h`, `${Math.floor(h)} h ago`) : E2(`hace ${Math.floor(h / 24)} d`, `${Math.floor(h / 24)} d ago`); };
@@ -230,7 +231,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
       </div>);
   }
 
-  const tabs: Bloque = { type: "tabs", items: ([["cats", E2("Categorías", "Categories"), String(d.cats?.length ?? 17)], ["syn", E2("Sinónimos", "Synonyms")], ["nosup", E2("Búsquedas sin oferta", "Searches with no listings")], ["filt", E2("Familias de filtros", "Filter families")], ["mod", E2("Módulos y Free/Pro", "Modules and Free/Pro")], ["seg", E2("Seguros", "Insurance")], ["vj", E2("Vivienda justa", "Fair housing")], ["dealer", E2("Cargo del dealer", "Dealer fee")], ["alc", E2("Alcohol", "Alcohol")]] as [string, string, string?][])
+  const tabs: Bloque = { type: "tabs", items: ([["cats", E2("Categorías", "Categories"), String(d.cats?.length ?? 17)], ["syn", E2("Sinónimos", "Synonyms")], ["nosup", E2("Búsquedas sin oferta", "Searches with no listings")], ["filt", E2("Familias de filtros", "Filter families")], ["mod", E2("Módulos y Free/Pro", "Modules and Free/Pro")], ["seg", E2("Seguros", "Insurance")], ["vj", E2("Vivienda justa", "Fair housing")], ["dealer", E2("Cargo del dealer", "Dealer fee")], ["etq", E2("Etiquetas de Auto", "Auto tags")], ["alc", E2("Alcohol", "Alcohol")]] as [string, string, string?][])
     .map(([k, l, n]) => ({ l, n, on: d.tab === k, onClick: () => router.push(k === "cats" ? path : `${path}?tab=${k}`, { scroll: false }) })) };
   let cuerpo: ReactNode = null;
   if (d.tab === "cats" && d.cats) {
@@ -310,6 +311,17 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
           { type: "rows", k: E2("INGLÉS", "ENGLISH"), cols: desk ? "repeat(2,minmax(0,1fr))" : undefined, items: v.filas.filter((x) => x.lang === "en").map(fila) },
           { type: "group", k: E2("HISTORIAL RECIENTE", "RECENT HISTORY") }]} />
         {historial(v.historial)}
+      </>);
+  } else if (d.tab === "etq" && d.etq) {
+    // Catálogo › Etiquetas de Auto (E-3): el rótulo ES/EN de ASE, inspector de PA y seguros. Quien tiene cat:editar lo cambia; queda en la auditoría.
+    const e = d.etq;
+    cuerpo = (
+      <>
+        <PanelBloques bloques={[{ type: "note", tone: "info", icon: "shield", t: E2("Los rótulos de las etiquetas de los talleres que se ven en este Catálogo y en las especialidades. Solo cambia el texto; la etiqueta de cada negocio no se toca.", "The labels of the shop tags shown in this Catalog and in specialties. Only the text changes; each business’s tag is not touched.") } as Bloque,
+          { type: "rows", k: E2("ETIQUETAS", "TAGS"), cols: desk ? "repeat(2,minmax(0,1fr))" : undefined, items: e.filas.map((x) => ({ key: x.clave, icon: "shield", t: en ? x.en : x.es, s: `es: ${x.es} · en: ${x.en}`, tag: x.cambiada ? E2("CAMBIADA", "CHANGED") : null, tone: "action", chev: true,
+            onClick: !d.puede ? () => setToast(E2("Tu rol no edita el catálogo.", "Your role can’t edit the catalog.")) : () => setConf({ titulo: E2(`Rótulo de «${x.porDefecto.es}»`, `Label of “${x.porDefecto.en}”`), sub: E2("Escribe: es: texto · en: text", "Write: es: texto · en: text"), cta: E2("Guardar", "Save"), nota: "interna", hacer: (m) => etiquetaGuardar(x.clave, m) }) })) } as Bloque,
+          { type: "group", k: E2("HISTORIAL RECIENTE", "RECENT HISTORY") } as Bloque]} />
+        {historial(e.historial)}
       </>);
   } else if (d.tab === "dealer" && d.dealer) {
     // Catálogo › Cargo del dealer (4ic · §3): el tope de PA del cargo del dealer. Solo un Admin lo cambia; recalcula los totales por lotes.
