@@ -5,7 +5,8 @@
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { usd } from "@/lib/dinero-comun";
 import type { EmFila, SolFila, SolRespondida } from "@/lib/solicitudes";
-import { LL_PREF_ETIQ, type LlPref, PZ_COND, PZ_COND_ETIQ, PZ_DIAS, PZ_GAR_MAX, PZ_LADO_ETIQ, PZ_NOTA_MAX, PZ_PRECIO_MAX, formaPz, type PzCond, type PzLado } from "@/lib/solicitudes-comun";
+import type { LugarVista } from "@/lib/lugar-auto";
+import { LL_PREF_ETIQ, type LlPref, PZ_COND, PZ_COND_ETIQ, PZ_DIAS, PZ_GAR_MAX, PZ_LADO_ETIQ, PZ_NOTA_MAX, PZ_PRECIO_MAX, FLOTA_CADA_ETIQ, FLOTA_TIPO_ETIQ, formaPz, type PzCond, type PzLado } from "@/lib/solicitudes-comun";
 import { emergenciaAceptar, solicitudResponder, solicitudesRespondidasMas } from "./acciones-solicitudes";
 import type { Ctx, Editor } from "./Panel";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -24,7 +25,7 @@ const entero = (s: string) => (/^\d{1,5}$/.test(s) ? Number(s) : null);
 export function solicitudFila(c: Ctx, x: SolFila): Fila {
   const { E2, es } = c, pz = x.mode === "pz";
   const detalle = pz ? [x.pieza, x.veh].filter(Boolean).join(" · ") : `${es ? x.svc.es : x.svc.en || x.svc.es}${x.veh ? ` · ${x.veh}` : x.casa ? ` · ${x.casa}` : ""}`;
-  return { key: x.numero, icon: pz ? "bag" : x.mode === "pq" ? "dollar" : "image", t: `${pz ? E2("Pieza", "Part") : x.mode === "pq" ? E2("Presupuesto", "Quote") : E2("Pre-estimado", "Pre-estimate")} #${x.numero}`,
+  return { key: x.numero, icon: pz ? "bag" : x.mode === "tr" ? "truck" : x.mode === "pq" ? "dollar" : "image", t: `${pz ? E2("Pieza", "Part") : x.mode === "tr" ? E2("Traslado", "Transport") : x.mode === "pq" ? E2("Presupuesto", "Quote") : E2("Pre-estimado", "Pre-estimate")} #${x.numero}`,
     s: `${x.quien} · ${detalle} · ${E2("responde antes del ", "reply by ")}${es ? x.vence.es : x.vence.en}`,
     tag: pz ? E2("ESPERA TU RESPUESTA", "AWAITING YOUR REPLY") : E2("ESPERA TU RANGO", "AWAITING RANGE"), tone: "action", chev: true, onClick: () => c.det(`sol:${x.numero}`) };
 }
@@ -42,12 +43,27 @@ const partesReply = (c: Ctx, st: string, r: Reply | null): string[] => {
 };
 const resumenReply = (c: Ctx, st: string, r: Reply | null): string => partesReply(c, st, r).join(" · ");
 
+/* C-2b · Las filas de un traslado para el negocio. Sin cita confirmada: la zona aproximada del origen y las millas hasta ella, la zona aproximada del destino y las
+   millas del recorrido «en línea recta»; nunca la dirección. Con la cita confirmada (lugar exacto): los dos lugares tal cual. */
+function trFilas(c: Ctx, l: LugarVista, t: { fecha: string; enc: boolean; rueda: boolean } | null): { k: string; v: string }[] {
+  const { E2, es } = c, mi = (n: number | null) => (n != null ? `${n} mi` : "");
+  const si = E2("Sí", "Yes"), no = E2("No", "No"), aprox = E2("Zona aproximada", "Approximate area"), recto = (n: number | null) => (n != null ? E2(`${n} mi en línea recta`, `${n} mi in a straight line`) : "");
+  const filas: { k: string; v: string }[] = l.exacto
+    ? [{ k: E2("RECOGER", "PICK UP"), v: `${l.texto}${l.ref ? ` · ${l.ref}` : ""}` }, ...(l.dest ? [{ k: E2("ENTREGAR", "DELIVER"), v: l.dest }] : []), ...(l.ruta != null ? [{ k: E2("RECORRIDO", "DISTANCE"), v: recto(l.ruta) }] : [])]
+    : [{ k: E2("RECOGER", "PICK UP"), v: l.millas != null ? `${aprox} · ${E2(`${mi(l.millas)} hasta ahí`, `${mi(l.millas)} away`)}` : E2("La dirección se ve al confirmar", "The address shows once you confirm") },
+      ...(l.destZona ? [{ k: E2("ENTREGAR", "DELIVER"), v: `${aprox} · ${E2("la dirección se ve al confirmar", "the address shows once you confirm")}` }] : []),
+      ...(l.ruta != null ? [{ k: E2("RECORRIDO", "DISTANCE"), v: recto(l.ruta) }] : [])];
+  if (t) filas.push({ k: E2("FECHA DESEADA", "WANTED DATE"), v: new Date(`${t.fecha}T12:00:00Z`).toLocaleDateString(es ? "es-US" : "en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" }) },
+    { k: E2("¿ENCIENDE?", "DOES IT START?"), v: t.enc ? si : no }, { k: E2("¿RUEDA?", "DOES IT ROLL?"), v: t.rueda ? si : no });
+  return filas;
+}
+
 export function solicitudDetalle(c: Ctx): Sec {
   if (c.ruta.det?.startsWith("sol:E-")) return emergenciaDetalle(c);
   const { E2, es } = c, x = c.citas?.solDet;
   if (!x) return { blocks: [{ type: "head", t: E2("Solicitud no encontrada", "Request not found"), onBack: c.closeDet }, { type: "empty", icon: "image", t: E2("Esa solicitud no existe", "That request does not exist"), s: E2("Puede ser de otro negocio.", "It may belong to another business.") }], ed: null };
-  const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), f = x.form, pq = x.mode === "pq", pz = x.mode === "pz", auto = c.d.cat === "NEG-AUTO";
-  const tipo = pz ? E2("PIEZA", "PART") : pq ? E2("PRESUPUESTO", "QUOTE") : E2("PRE-ESTIMADO CON FOTOS", "PRE-ESTIMATE FROM PHOTOS");
+  const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), f = x.form, tr = x.mode === "tr", pq = x.mode === "pq" || tr, pz = x.mode === "pz", auto = c.d.cat === "NEG-AUTO";
+  const tipo = pz ? E2("PIEZA", "PART") : tr ? E2("TRASLADO", "TRANSPORT") : f.flota ? E2("FLOTA", "FLEET") : pq ? E2("PRESUPUESTO", "QUOTE") : E2("PRE-ESTIMADO CON FOTOS", "PRE-ESTIMATE FROM PHOTOS");
   const r = x.reply ?? null;
   // Lo que el negocio respondió (su propia respuesta), igual con el destino vivo o cerrado.
   const mia: Bloque | null = x.st === "sent" ? null : { type: "note", tone: x.st === "no" || x.st === "closed" || x.st === "lost" || x.st === "cancelled" || x.st === "expired" ? "info" : "ok", icon: "check",
@@ -83,12 +99,16 @@ export function solicitudDetalle(c: Ctx): Sec {
       ...(f.resp ?? []).map((r) => ({ k: nm(r.q), v: r.a })),
       ...(f.casa?.dir ? [{ k: E2("CASA", "HOME"), v: f.casa.dir }] : []),
       // Auto C1 · A domicilio: dónde está el carro, como en la cita (exacto con la cita confirmada; antes, la zona y las millas).
-      ...(x.lugar ? [{ k: E2("DÓNDE ESTÁ EL CARRO", "WHERE THE CAR IS"), v: x.lugar.exacto ? `${x.lugar.texto}${x.lugar.ref ? ` · ${x.lugar.ref}` : ""}` : x.lugar.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${x.lugar.millas} mi` : E2("La dirección se ve al confirmar", "The address shows once you confirm") }] : []),
+      // C-2b · Traslado: recoger y entregar (zona aproximada y millas antes de la cita confirmada; los dos lugares exactos con ella), el recorrido en línea recta,
+      // la fecha deseada, si enciende y si rueda. Una flota: cuántos vehículos, de qué tipos y cada cuánto.
+      ...(tr && x.lugar ? trFilas(c, x.lugar, f.tr ?? null) : []),
+      ...(f.flota ? [{ k: E2("VEHÍCULOS", "VEHICLES"), v: String(f.flota.n) }, { k: E2("TIPOS", "TYPES"), v: f.flota.tipos.map((t) => nm(FLOTA_TIPO_ETIQ[t])).join(", ") }, { k: E2("CADA CUÁNTO", "HOW OFTEN"), v: nm(FLOTA_CADA_ETIQ[f.flota.cada]) }] : []),
+      ...(x.lugar && !tr ? [{ k: E2("DÓNDE ESTÁ EL CARRO", "WHERE THE CAR IS"), v: x.lugar.exacto ? `${x.lugar.texto}${x.lugar.ref ? ` · ${x.lugar.ref}` : ""}` : x.lugar.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${x.lugar.millas} mi` : E2("La dirección se ve al confirmar", "The address shows once you confirm") }] : []),
       ...(f.area ? [{ k: E2("DÓNDE", "WHERE"), v: (AREAS(es)[f.area] ?? f.area) }] : []),
       ...(f.luces.length ? [{ k: E2("LUCES", "LIGHTS"), v: f.luces.map((k) => (LIGHTS(es)[k] ?? k)).join(" · ") }] : []),
       ...(f.code ? [{ k: E2("CÓDIGO", "CODE"), v: f.code }] : []),
       ...(f.marca || f.edad ? [{ k: E2("EQUIPO", "EQUIPMENT"), v: [f.marca, f.edad].filter(Boolean).join(" · ") }] : []),
-      ...(pz ? [] : [{ k: E2("PARA", "NEEDED"), v: f.cuando === "hoy" ? E2("Hoy", "Today") : f.cuando === "nada" ? E2("Sin prisa", "No rush") : E2("Esta semana", "This week") }]),
+      ...(pz || tr ? [] : [{ k: E2("PARA", "NEEDED"), v: f.cuando === "hoy" ? E2("Hoy", "Today") : f.cuando === "nada" ? E2("Sin prisa", "No rush") : E2("Esta semana", "This week") }]),
       { k: E2("RESPONDE ANTES DE", "REPLY BY"), v: es ? x.vence.es : x.vence.en },
     ] },
     f.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${f.nota}»` } : null,

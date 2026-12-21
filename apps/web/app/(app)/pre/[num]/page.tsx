@@ -16,6 +16,6 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   const s = await solicitudVista(u.id, num);
   if (!s) notFound();
   // C-2a · Una pregunta por una pieza (Z-) y una cotización de Auto (Q-) tienen su propia comparación.
-  if (s.mode === "pz" || (s.mode === "pq" && s.rubro === "auto")) return <SolicitudAuto s={s} es={lang === "es"} />;
+  if (s.mode === "pz" || s.mode === "tr" || (s.mode === "pq" && s.rubro === "auto")) return <SolicitudAuto s={s} es={lang === "es"} />;
   return <Solicitud s={s} es={lang === "es"} />;
 }

@@ -8,7 +8,7 @@ import { askServicio } from "@/lib/catalogo-sub";
 import { misDirecciones } from "@/lib/direcciones";
 import { dirsCarro } from "@/lib/lugar-auto";
 import { db } from "@/lib/db";
-import { preVigente } from "@/lib/solicitudes";
+import { preVigente, solicitudVista } from "@/lib/solicitudes";
 import { Visita } from "./Visita";
 import { llave } from "@/lib/llaves-proveedores";
 
@@ -41,5 +41,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // Auto C1 · Servicio a domicilio (lo dice el servicio): la pantalla ofrece las direcciones guardadas, sin su punto (el servidor lo lee al enviar) y
   // sabiendo si quedan en la zona de ESTE negocio (enZona, la misma regla del envío): la que queda fuera se marca y no se elige.
   const dom = op.rubro === "auto" && s.a?.w === "dom", dirs = dom && u ? await dirsCarro(db(), u.id, id, await misDirecciones(u.id)) : [];
-  return <Visita op={op} svcId={s.id} inicial={{ opts, adds, w, z, n: nU }} es={lang === "es"} pago={pago} yo={!!u} pre={pre} warr={warr} pide={pide} dom={dom} dirs={dirs} />;
+  // C-2b · Reserva con un traslado (pre tr): los dos lugares salen de la solicitud, solo para su dueña, y la pantalla los muestra sin editar (el servidor ignora cualquier lugar que llegue).
+  const sv = u && pre?.mode === "tr" ? await solicitudVista(u.id, pre.num) : null, d = sv?.lugar?.dest ?? null;
+  const rad = (g: number) => (g * Math.PI) / 180, mi = sv?.lugar && d ? Math.round(2 * 3958.8 * Math.asin(Math.sqrt(Math.sin(rad(d.lat - sv.lugar.lat) / 2) ** 2 + Math.cos(rad(sv.lugar.lat)) * Math.cos(rad(d.lat)) * Math.sin(rad(d.lng - sv.lugar.lng) / 2) ** 2)) * 10) / 10 : null;
+  const trLugares = sv?.lugar && d ? { origen: `${sv.lugar.texto}${sv.lugar.ref ? ` · ${sv.lugar.ref}` : ""}`, destino: d.texto, millas: mi } : null;
+  return <Visita op={op} svcId={s.id} inicial={{ opts, adds, w, z, n: nU }} es={lang === "es"} pago={pago} yo={!!u} pre={pre} warr={warr} pide={pide} dom={dom} dirs={dirs} trLugares={trLugares} />;
 }
