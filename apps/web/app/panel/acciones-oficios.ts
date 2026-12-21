@@ -7,9 +7,8 @@ import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
-import { especialidadesVivas, limpiarOficio, recalcularFiltros, rubroDe, wPorPerfil, type Attrs } from "@/lib/oficios";
+import { espAplicar, herramientaAplicar, limpiarOficio, recalcularFiltros, rubroDe, tienePrecio, wPorPerfil, type Attrs, type HerramientaIn } from "@/lib/oficios";
 import { perfilesDe } from "@/lib/catalogo-sub";
-import { ESP, ESP_GUARDA, MARCAS_TALLER, TIPOS_VEH_IDS, VEH_COMPAT } from "@/lib/catalogo-sub-comun";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
 
@@ -86,6 +85,9 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     }
     // Un servicio que nace de un servicio sugerido trae su precio (el sugerido no lo tiene: lo pone el negocio).
     if (itemId === "new" && tpl !== null && ["fijo", "insp", "goma", "grua"].includes(v.v.k) && !(v.v.cents > 0)) return no("Ponle tu precio.", "Set your price.");
+    // E-1 (cambio 2) · Un servicio de Auto ligado a una subcategoría no se guarda como visible sin precio (el alta lo crea sin precio y oculto): ni
+    // «Mostrar» ni editarlo lo dejan reservable a $0. Oculto sí se guarda (el dueño completa sus datos y lo muestra al poner el precio).
+    if (cat === "NEG-AUTO" && sub !== null && p?.visible !== false && !tienePrecio(v.v.k, v.v.cents, v.v.dur, v.v.a)) return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
     const foto = typeof p?.foto === "string" && /^(https?:\/\/|\/)[^\s"']{1,500}$/.test(p.foto) ? p.foto : null;
     // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).
     if (!(await fotosDeCatalogoOk(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] }))) return no("Vuelve a subir la foto.", "Upload the photo again.");
@@ -113,30 +115,12 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
 }
 
 /* ── Tu herramienta (dash2-cat.js blocksB): cada toque se guarda (como el diseño). ── */
-export type HerramientaIn = { rate?: number; warr?: [number, number]; cut?: number; zone?: number; h24?: boolean };
 export async function herramientaGuardar(negocio: string, p: HerramientaIn): Promise<Res> {
   return hacer(negocio, async (c, a, cat) => {
-    const auto = cat === "NEG-AUTO", set: string[] = [], vals: unknown[] = [a.negocio.id], after: Record<string, string> = {};
-    // Auto: la zona y las 24 horas solo se aceptan si alguna especialidad viva del negocio las pide (biz_fields). Hogar sigue igual.
-    if (auto && (p?.zone !== undefined || p?.h24 !== undefined)) {
-      const pide = new Set([...(await perfilesDe((await especialidadesVivas(a.negocio.id, c)).map((e) => e.id), c)).values()].flatMap((x) => x.biz));
-      if (p?.zone !== undefined && !pide.has("zona")) return no("Tu especialidad no pide la zona que cubres.", "Your specialty does not ask for the area you cover.");
-      if (p?.h24 !== undefined && !pide.has("h24")) return no("Tu especialidad no pide si atiendes las 24 horas.", "Your specialty does not ask whether you are open 24 hours.");
-    }
-    const put = (col: string, v: unknown, l: string, txtV: string) => { vals.push(v); set.push(`${col} = $${vals.length}`); after[l] = txtV; };
-    if (p?.rate !== undefined) { const r = Math.round(Number(p.rate)); if (!(r >= 4000 && r <= 25000 && r % 500 === 0)) return no("La tarifa va de $40 a $250, de 5 en 5.", "The rate goes from $40 to $250, in steps of 5."); put("labor_rate_cents", r, "tarifa", `$${r / 100}/h`); }
-    if (auto && p?.warr !== undefined) { const w = Array.isArray(p.warr) ? [Number(p.warr[0]), Number(p.warr[1])] : []; if (![[3, 3000], [12, 12000], [24, 24000]].some((x) => x[0] === w[0] && x[1] === w[1])) return no("Elige la garantía.", "Pick the warranty."); put("warranty_months", w[0], "garantia", `${w[0]} meses · ${w[1]} mi`); vals.push(w[1]); set.push(`warranty_miles = $${vals.length}`); }
-    if (auto && p?.cut !== undefined) { const h = Number(p.cut); if (![11, 12, 14, 15].includes(h)) return no("Elige la hora.", "Pick the time."); put("same_day_cutoff_h", h, "mismo_dia_antes_de", `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`); }
-    if (p?.h24 !== undefined) put("h24", !!p.h24, "emergencias_24h", p.h24 ? "sí" : "no");
-    if (p?.zone !== undefined) {
-      const z = Number(p.zone); if (![10, 15, 20, 30].includes(z)) return no("Elige hasta dónde vas.", "Pick how far you go.");
-      await c.query(`update businesses set service_radius_mi = $2, updated_at = now() where id = $1`, [a.negocio.id, z]); after.zona = `${z} mi`;
-    }
-    await c.query(`insert into trade_settings (business_id) values ($1) on conflict (business_id) do nothing`, [a.negocio.id]);
-    // nosemgrep: tolatino-sql-con-texto-interpolado — set lo arma put() con columnas fijas de esta función; los valores van como $n
-    if (set.length) await c.query(`update trade_settings set ${set.join(", ")}, updated_by = $${vals.length + 1}, updated_at = now() where business_id = $1`, [...vals, a.yo.id]);
-    if (!Object.keys(after).length) return no("Nada que guardar.", "Nothing to save.");
-    await auditar(c, a, "herramienta.guardar", null, after);
+    // E-1 (cambio 4) · La misma regla que el alta (lib/oficios.ts herramientaAplicar).
+    const r = await herramientaAplicar(c, a.negocio.id, cat, p, a.yo.id);
+    if (!r.ok) return no(r.es, r.en);
+    await auditar(c, a, "herramienta.guardar", null, r.after);
     return null;
   });
 }
@@ -145,32 +129,11 @@ export async function herramientaGuardar(negocio: string, p: HerramientaIn): Pro
    Las que ya viven en otro lado (zona, 24 h, garantía) se editan en su sitio (Tu herramienta) y aquí se rechazan. No pisa otras claves de category_attrs. ── */
 export async function especialidadGuardar(negocio: string, esp: Record<string, unknown>): Promise<Res> {
   return hacer(negocio, async (c, a) => {
-    const e = esp && typeof esp === "object" && !Array.isArray(esp) ? esp : null, ks = e ? Object.keys(e) : [];
-    if (!e || !ks.length || ks.length > ESP_GUARDA.length) return no("No hay nada que guardar.", "Nothing to save.");
-    // Solo las especialidades vivas: una apagada en el catálogo no pide ni acepta datos.
-    const subs = (await especialidadesVivas(a.negocio.id, c)).map((x) => x.id);
-    const pedidas = new Set([...(await perfilesDe(subs, c)).values()].flatMap((x) => x.biz));
-    const previo = (await c.query<{ e: Record<string, unknown> | null }>(`select category_attrs->'esp' as e from businesses where id = $1`, [a.negocio.id])).rows[0]?.e ?? {};
-    const out: Record<string, boolean | string[]> = {};
-    for (const k of ks) {
-      const x = ESP[k], v = e[k];
-      if (!x || x.tipo === "otro" || !ESP_GUARDA.includes(k)) return no("Ese dato no se guarda aquí.", "That field is not saved here.");
-      if (!pedidas.has(k)) return no("Tu especialidad no pide ese dato.", "Your specialty does not ask for that field.");
-      if (x.tipo === "interruptor") { if (typeof v !== "boolean") return no("Ese dato es sí o no.", "That field is yes or no."); out[k] = v; continue; }
-      const ok = k === "marcas" ? MARCAS_TALLER.map((m) => m[0]) : TIPOS_VEH_IDS;
-      const l = Array.isArray(v) ? [...new Set(v.map(String))] : null;
-      if (!l || l.length > ok.length || l.some((y) => !ok.includes(y))) return no("Elige solo de la lista.", "Pick only from the list.");
-      out[k] = ok.filter((y) => l.includes(y));
-    }
-    /* Una sola regla de compatibilidad: lo que se marca aquí es lo que la ficha y el Booking leen (category_attrs.mk y .veh, lib/visitas.ts y
-       lib/solicitudes.ts). Solo si la lista vino en este guardado; vacía = atiende todas (se quita la llave). «rodante» da dos códigos (casa rodante r y tráiler t: 0503). */
-    const quitar: string[] = [], poner: Record<string, string[]> = {};
-    if (Array.isArray(out.marcas)) { if (out.marcas.length) poner.mk = out.marcas; else quitar.push("mk"); }
-    if (Array.isArray(out.tipos_veh)) { const v = [...new Set(out.tipos_veh.flatMap((t) => VEH_COMPAT[t] ?? []))]; if (v.length) poner.veh = v; else quitar.push("veh"); }
-    await c.query(`update businesses set category_attrs = (jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{esp}', coalesce(category_attrs->'esp', '{}'::jsonb) || $2::jsonb, true) - $3::text[]) || $4::jsonb, updated_at = now() where id = $1`,
-      [a.negocio.id, JSON.stringify(out), quitar, JSON.stringify(poner)]);
+    // E-1 (cambio 4) · La misma regla que el alta (lib/oficios.ts espAplicar): claves que piden sus especialidades vivas, listas cerradas, mk/veh derivados.
+    const r = await espAplicar(c, a.negocio.id, esp);
+    if (!r.ok) return no(r.es, r.en);
     const claro = (v: unknown) => (v === undefined || v === null ? "—" : Array.isArray(v) ? v.join(", ") || "—" : v === true ? "sí" : v === false ? "no" : String(v));
-    await auditar(c, a, "especialidad.datos", Object.fromEntries(Object.keys(out).map((k) => [k, claro(previo[k])])), Object.fromEntries(Object.entries(out).map(([k, v]) => [k, claro(v)])));
+    await auditar(c, a, "especialidad.datos", Object.fromEntries(Object.keys(r.out).map((k) => [k, claro(r.antes[k])])), Object.fromEntries(Object.entries(r.out).map(([k, v]) => [k, claro(v)])));
     return null;
   });
 }

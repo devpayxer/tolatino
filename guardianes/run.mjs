@@ -3192,6 +3192,70 @@ const guardianes = {
     for (const t of ["operations", "service_requests"]) for (const c of ["customer_answers", "customer_plate", "customer_vin"]) if (set(t)[c] !== "null") falla(G, MAPA, 0, `al borrar la cuenta, ${t}.${c} debe anularse`);
   },
 
+  /* 21 dic (mandato E de Auto, E-1) · altaConServicios (regla 1 de docs/diseno/plan/auto-e.md): el alta de un taller de Auto crea servicios REALES
+     (items con subcategory_id y template_id; los propios, con su subcategoría y sin plantilla), nunca solo el JSON category_attrs.items. El servidor no
+     confía en la pantalla: relee las plantillas ENCENDIDAS de sus subcategorías vivas, aplica la forma de cobrar del perfil y wPorPerfil, con tope; crea
+     la sección, trade_settings y booking_policies; guarda las preguntas del perfil con las MISMAS funciones del panel (espAplicar, herramientaAplicar);
+     recalcula los filtros y audita. publicar() lo hace dentro de su transacción, con el candado de la persona (dos toques = un negocio). Al revés: alrevesAutoE1. */
+  altaConServicios() {
+    const G = "altaConServicios", AA = "apps/web/lib/onb/alta-auto.ts", PA = "apps/web/app/(app)/publica/acciones.ts", AO = "apps/web/app/panel/acciones-oficios.ts";
+    for (const f of [AA, PA, AO]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del alta de Auto");
+    const aa = sinComent(AA), alta = cuerpoFn(aa, "altaAuto"), pl = cuerpoFn(aa, "plantillasAlta");
+    if (!/insert into items \(business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, sell, sort, subcategory_id, template_id\)/.test(alta)) falla(G, AA, 0, "altaAuto no crea filas de items con su subcategoría y su plantilla");
+    if (!/where t\.status = 'on'/.test(pl) || !/join subcategorias_vivas v/.test(pl)) falla(G, AA, 0, "plantillasAlta: solo plantillas encendidas de subcategorías vivas (el Super Admin las controla)");
+    if (!/filter\(\(i\) => ID\.test\(i\) && porId\.has\(i\)\)/.test(alta)) falla(G, AA, 0, "altaAuto toma ids de plantilla que no salen de la base (la pantalla no manda)");
+    if (!/if \(!p \|\| !p\.kinds\.includes\(t\.k\)\) continue;/.test(alta) || !/wPorPerfil\(ubic, a\)\.ok/.test(alta)) falla(G, AA, 0, "altaAuto no aplica la forma de cobrar del perfil ni dónde se hace (wPorPerfil)");
+    if ((alta.match(/if \(filas\.length >= TOPE_ALTA\) break;/g) ?? []).length !== 2) falla(G, AA, 0, "altaAuto sin tope de servicios (sugeridos y propios)");
+    for (const [re, que] of [[/insert into item_sections \(business_id, module, name, sort\)/, "la sección de cada especialidad"], [/insert into trade_settings \(business_id\)/, "trade_settings"], [/insert into booking_policies \(business_id\)/, "booking_policies"],
+      [/await espAplicar\(c, x\.negocio, esp\)/, "las preguntas del perfil con espAplicar (la función del panel)"], [/await herramientaAplicar\(c, x\.negocio, "NEG-AUTO", tool, x\.actor\)/, "Tu herramienta con herramientaAplicar"],
+      [/await recalcularFiltros\(c, x\.negocio\)/, "los filtros recalculados"], [/'alta\.servicios', 'business'/, "su línea en la auditoría"]])
+      if (!re.test(alta)) falla(G, AA, 0, `altaAuto no crea ${que}`);
+    const pb = cuerpoFn(sinComent(PA), "publicar"), tx0 = pb.indexOf("try { id = await tx(async (c) => {"), lk = pb.indexOf("select pg_advisory_xact_lock(hashtext('publicar:' || $1::text))"), ins = pb.indexOf("insert into businesses (id, city_id"),
+      ya = pb.indexOf("throw new YaPublicado();"), al = pb.indexOf("await altaAuto(c, {"), dr = pb.indexOf("insert into onboarding_drafts (user_id, step, answers, promo_code, completed_at, business_id)");
+    if (tx0 < 0 || lk < tx0 || ya < lk || ins < ya) falla(G, PA, 0, "publicar: el candado de la persona y «ya publicado» van al empezar la transacción, antes de crear el negocio");
+    if (al < ins || dr < al || !/if \(e instanceof AltaAutoNo\) return no\(e\.es, e\.en, e\.paso\);/.test(pb) || (alta.match(/ no\("/g) ?? []).length !== 2 || /return no\(/.test(alta)) falla(G, PA, 0, "publicar: el alta de Auto (altaAuto) corre dentro de la transacción y su fallo deshace todo");
+    if (!/if \(auto && !subIds\.length\) return no\(/.test(pb)) falla(G, PA, 0, "publicar: un taller de Auto sin ninguna especialidad viva no se publica");
+    if (!/\.\.\.\(auto \? \{\} : \{ items: productos \}\)/.test(pb) || !/const productos = auto \? \[\] :/.test(pb)) falla(G, PA, 0, "publicar: Auto no escribe category_attrs.items (sus servicios son filas)");
+    if (/if \(prev\?\.business_id\) return no\(/.test(pb)) falla(G, PA, 0, "publicar: el segundo toque devuelve el negocio ya publicado, no un error");
+    if (!/\(\(dv\.amen \?\? \[\]\) as string\[\]\)\.filter\(\(x\) => !\(auto && Object\.hasOwn\(CHIP_ESP, x\)\)\)\.map\(claveAmenidad\)/.test(pb)) falla(G, PA, 0, "publicar: «Sala de espera» y «Te llevan» de un taller van a esp (con la regla del panel), no a amenities (cambio 4)");
+    const ao = sinComent(AO);
+    if (!/await espAplicar\(c, a\.negocio\.id, esp\)/.test(cuerpoFn(ao, "especialidadGuardar")) || !/await herramientaAplicar\(c, a\.negocio\.id, cat, p, a\.yo\.id\)/.test(cuerpoFn(ao, "herramientaGuardar")) || /MARCAS_TALLER|warranty_months/.test(ao))
+      falla(G, AO, 0, "el panel guarda las preguntas del perfil con una copia de la regla: usa espAplicar y herramientaAplicar (lib/oficios.ts), las mismas del alta");
+  },
+
+  /* 21 dic (E-1, cambio 2, dinero) · servicioSinPrecioOculto: un servicio de Auto ligado a una subcategoría y sin precio (lib/oficios.ts tienePrecio) nunca
+     se vende ni sale: el alta lo crea con price_cents = 0 y sell = false; oficioGuardar no lo guarda visible; servicioVisible no lo muestra; SERVICIO_VIVO
+     (fichas, Buscar, reserva) lo deja fuera; y la fuerza del perfil (0509) y los conteos (SERVICIOS_CONTADOS) solo cuentan lo que se ve. Al revés: alrevesAutoE1. */
+  servicioSinPrecioOculto() {
+    const G = "servicioSinPrecioOculto", AA = "apps/web/lib/onb/alta-auto.ts", OF = "apps/web/lib/oficios.ts", VP = "apps/web/lib/visible-publico.ts", AO = "apps/web/app/panel/acciones-oficios.ts",
+      AS = "apps/web/app/panel/acciones-servicios.ts", M = "packages/db/migrations/0509_auto_e1_conteo_servicios.sql";
+    for (const f of [AA, OF, VP, AO, AS, M]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de «sin precio no se vende»");
+    if (!/select \$1, 'svc', r\.sec::bigint, r\.name, r\.descr, 0, r\.dur, r\.k in \('desde', 'cotiza'\), r\.k, r\.a, false, /.test(cuerpoFn(sinComent(AA), "altaAuto"))) falla(G, AA, 0, "el alta crea el servicio con precio o a la venta (debe ser price_cents = 0 y sell = false)");
+    const tp = cuerpoFn(sinComent(OF), "tienePrecio");
+    if (!/: k === "diag" \? c \|\| Number\(x\.alt\) > 0 : c;/.test(tp) || !/return precio && \(k === "grua" \|\| Array\.isArray\(x\.days\) \|\| Number\(dur\) > 0\);/.test(tp)) falla(G, OF, 0, "tienePrecio no exige precio y duración por forma de cobrar");
+    const vp = readFileSync(VP, "utf8"), lv = vp.slice(vp.indexOf("export const SERVICIO_VIVO = "), vp.indexOf("\n", vp.indexOf("export const SERVICIO_VIVO = ")));
+    if (!lv.includes("${AUTO_CON_PRECIO(i)}") || !/export const AUTO_CON_PRECIO = \(i: string\) =>\n\s+`not coalesce\(\$\{i\}\.subcategory_id like 'NEG-AUTO-%' and \$\{i\}\.price_cents <= 0 and /.test(vp)) falla(G, VP, 0, "SERVICIO_VIVO deja salir un servicio de Auto sin precio");
+    if (!/if \(cat === "NEG-AUTO" && sub !== null && p\?\.visible !== false && !tienePrecio\(v\.v\.k, v\.v\.cents, v\.v\.dur, v\.v\.a\)\) return no\(/.test(cuerpoFn(sinComent(AO), "oficioGuardar"))) falla(G, AO, 0, "oficioGuardar guarda visible un servicio de Auto sin precio");
+    const sv = cuerpoFn(sinComent(AS), "servicioVisible"), i = sv.search(/if \(x && !tienePrecio\(x\.k, x\.cents, x\.dur, x\.a\)\) return no\(/), j = sv.indexOf("update items set sell = $3");
+    if (i < 0 || j < 0 || i > j || !/if \(visible\) \{/.test(sv)) falla(G, AS, 0, "servicioVisible muestra un servicio de Auto sin precio («Mostrar» lo dejaría reservable a $0)");
+    if (!/and not \(i\.subcategory_id like 'NEG-AUTO-%' and i\.price_cents <= 0 and not \(i\.svc_kind = 'diag'/.test(readFileSync(M, "utf8"))) falla(G, M, 0, "perfil_fuerza cuenta servicios de Auto sin precio (debe ser la regla de SERVICIOS_CONTADOS)");
+    if (!/\$\{SERVICIO_VIVO\("ic"\)\}/.test(vp.slice(vp.indexOf("export const SERVICIOS_CONTADOS")))) falla(G, VP, 0, "SERVICIOS_CONTADOS cuenta servicios que no se ven (debe usar SERVICIO_VIVO)");
+  },
+
+  /* 21 dic (E-1, cambio 1, datos personales) · puntoBaseNuncaExacto: el taller que va a domicilio no tiene local; su punto base es su casa. Se guarda
+     solo como punto (sin dirección) y como «desde casa» (works_from_home), así su punto público sale redondeado a la celda de ~500 m (0491,
+     lib/punto.ts) en la ficha, el mapa y las millas, también si después lo cambia en el panel (acciones-direccion escribe geo; el redondeo es del
+     trigger). Al revés: alrevesAutoE1. */
+  puntoBaseNuncaExacto() {
+    const G = "puntoBaseNuncaExacto", PA = "apps/web/app/(app)/publica/acciones.ts", PT = "apps/web/lib/punto.ts";
+    if (!existsSync(PA) || !existsSync(PT)) return falla(G, PA, 0, "falta el alta o lib/punto.ts");
+    const pb = cuerpoFn(sinComent(PA), "publicar");
+    if (!/const auto = d\.cat === "NEG-AUTO", autoCasa = auto && op === "casa";/.test(pb)) falla(G, PA, 0, "publicar no distingue el taller que va a domicilio");
+    if (!/op === "home" \|\| autoCasa, zona, tel,/.test(pb)) falla(G, PA, 0, "el taller a domicilio no se guarda como «desde casa» (su punto base saldría exacto en la ficha, el mapa y las millas)");
+    if (!/op === "casa" \? null : d\.addr\.trim\(\) \|\| null/.test(pb)) falla(G, PA, 0, "el taller a domicilio guarda su dirección (solo va el punto)");
+    if (!/when \$\{x\}\.works_from_home then round\(st_y\(\$\{x\}\.geo::geometry\) \/ \$\{ZONA_GRADOS\}\) \* \$\{ZONA_GRADOS\}/.test(readFileSync(PT, "utf8"))) falla(G, PT, 0, "el punto público de quien trabaja desde casa no se redondea");
+  },
+
   /* 21 dic (0503, mandato D de Auto, D-1) · vehiculoSoloSuyo: el carro de la persona (user_vehicles, vehicle_odometer, vehicle_services,
      vehicle_reminders) es dato personal SIN RLS (cambio 1 de la revisión): el aislamiento es el código. (1) Solo lib/vehiculos.ts nombra las tablas
      nuevas en el código (y los caminos del mapa de datos, lib/datos/, que no las nombran); user_vehicles solo la leen además los lectores que ya

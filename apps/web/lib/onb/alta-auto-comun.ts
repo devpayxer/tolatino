@@ -1,0 +1,58 @@
+/* E-1 · Alta de un taller de Auto por subcategoría (docs/diseno/plan/auto-e.md, punto 1 y cambios 1-5, 10, 11, 18, 22, 23). Parte PURA, la usan
+   la pantalla (Publica) y el servidor: qué servicios sugeridos tocan a cada subcategoría elegida (de service_templates, que controla el Super Admin en
+   Catálogo › Experiencia y servicios), cuáles salen marcados de fábrica, el tope y qué preguntas del perfil se hacen. El servidor NUNCA toma lo que
+   dice la pantalla: vuelve a leer las plantillas (lib/onb/alta-auto.ts) y aquí solo comparte las reglas.
+   Comparado (regla 4): Thumbtack Pro y Angi (el alta es por servicio, con el precio por tipo de trabajo que pone el profesional) y RepairPal
+   (garantía del taller visible): el dueño marca lo que hace y pone su precio después, en su panel; nada sale a la venta sin precio. */
+export type SubAlta = { id: string; es: string; en: string; familia: string; biz: string[]; ubic: "req" | "opt" | "no" | null };
+export type SugAlta = { id: string; sub: string; n: [string, string]; k: string; dur: number | null };
+export type AutoAlta = { subs: SubAlta[]; tpl: SugAlta[] };
+
+/* Tope de servicios que crea el alta (cambio 22: hay hasta 14 plantillas por subcategoría y 5 subcategorías) y cuántos salen marcados por especialidad. */
+export const TOPE_ALTA = 24;
+export const POR_SUB = 3;
+/* Las preguntas del perfil que hace el alta, en este orden (las del panel: lib/catalogo-sub-comun.ts ESP). «Sala de espera» y «Transporte de
+   cortesía» salen de lo que marcó en «Lo que tienes» (paso 2) y van a esp si su especialidad las pide (cambio 4). */
+export const PREG_ESP = ["marcas", "tipos_veh", "vende_piezas", "instala", "pago_plazos"] as const;
+export const PREG_TOOL = ["h24", "zona", "garantia"] as const;
+export const CHIP_ESP: Record<string, string> = { "Sala de espera": "espera_sala", "Te llevan": "transporte_cortesia" };
+export const ZONAS = [10, 15, 20, 30] as const;
+export const GARANTIAS: [number, number][] = [[3, 3000], [12, 12000], [24, 24000]];
+/* La zona del panel es 10, 15, 20 o 30 millas: lo que llega fuera se lleva a la siguiente (tope 30). */
+export const zonaAuto = (z: unknown) => ZONAS.find((x) => x >= (Number(z) || 0)) ?? 30;
+
+const nn = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/* Las subcategorías elegidas (Publica las guarda por nombre) que tienen perfil, en el orden en que se eligieron. */
+export function subsElegidas(a: AutoAlta | null, nombres: readonly string[]): SubAlta[] {
+  if (!a) return [];
+  const out: SubAlta[] = [];
+  for (const n of nombres) { const s = a.subs.find((x) => nn(x.es) === nn(n)); if (s && !out.includes(s)) out.push(s); }
+  return out;
+}
+/* Los sugeridos de esas subcategorías (en su orden) y los marcados: los que eligió o, si no tocó la lista, los primeros POR_SUB de cada una. */
+export function sugeridosDe(a: AutoAlta | null, nombres: readonly string[]): SugAlta[] {
+  const s = subsElegidas(a, nombres);
+  return s.flatMap((e) => (a?.tpl ?? []).filter((t) => t.sub === e.id));
+}
+export function marcadas(a: AutoAlta | null, nombres: readonly string[], tpls: unknown): string[] {
+  const L = sugeridosDe(a, nombres), ids = new Set(L.map((t) => t.id));
+  const pedidas = Array.isArray(tpls) ? [...new Set(tpls.map(String))].filter((x) => ids.has(x))
+    : subsElegidas(a, nombres).flatMap((e) => L.filter((t) => t.sub === e.id).slice(0, POR_SUB).map((t) => t.id));
+  return pedidas.slice(0, TOPE_ALTA);
+}
+/* Lo que el perfil de sus especialidades pide (unión de biz_fields) y la familia de cada una. */
+export const pide = (s: readonly SubAlta[]) => new Set(s.flatMap((x) => x.biz));
+export const familias = (s: readonly SubAlta[]) => new Set(s.map((x) => x.familia));
+
+/* «Lo que sigue» de un taller recién publicado, por familia (cambio 10): lo calcula el servidor (lib/onb/alta-auto.ts loQueSigue) y la pantalla
+   solo lo pinta. Cada paso dice si ya está y a qué parte del panel lleva. */
+export type Sigue = { k: "precio" | "h24" | "pro" | "punto" | "grua" | "cotiza" | "medida"; ok: boolean; n?: number; href: string };
+export const SIGUE_T: Record<Sigue["k"], { t: [string, string]; s: [string, string] }> = {
+  precio: { t: ["Pon el precio a tus servicios", "Set the price of your services"], s: ["Sin precio no salen en tu página ni se reservan.", "Without a price they do not show on your page or get booked."] },
+  h24: { t: ["Atiende las 24 horas", "Be open 24 hours"], s: ["Las urgencias llegan a quien atiende las 24 horas.", "Emergencies go to shops open 24 hours."] },
+  pro: { t: ["Sigue con Pro", "Stay on Pro"], s: ["Las urgencias llegan a los talleres Pro.", "Emergencies go to Pro shops."] },
+  punto: { t: ["Pon tu punto en el mapa", "Put your point on the map"], s: ["Con él calculamos quién está más cerca del carro varado.", "We use it to find who is closest to the stranded car."] },
+  grua: { t: ["Ponle precio a tu servicio de grúa", "Set the price of your tow service"], s: ["Sin precio de salida no se manda ninguna urgencia.", "Without a call-out price no emergency is sent."] },
+  cotiza: { t: ["Muestra un servicio que se cotiza", "Show a quoted service"], s: ["Así te llegan las solicitudes de precio de tu especialidad.", "So price requests for your specialty reach you."] },
+  medida: { t: ["Marca tus llantas por medida", "Mark your tires by size"], s: ["En el servicio de llantas: «el precio depende de la medida».", "In the tire service: “price depends on the size”."] },
+};

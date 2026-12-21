@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
 import { perfilesDe, plantillasDe, type Perfil, type Plantilla } from "./catalogo-sub";
-import { ESP_FILTRO, VEH_FILTRO } from "./catalogo-sub-comun";
+import { ESP, ESP_FILTRO, ESP_GUARDA, MARCAS_TALLER, TIPOS_VEH_IDS, VEH_COMPAT, VEH_FILTRO } from "./catalogo-sub-comun";
 import { EMER_AUTO } from "./solicitudes";
 
 /* Servicios de Auto y Hogar (Fase 4 · 4a). Diseño: dash2-asv.js (Servicios de Auto, una sola lista para panel, ficha,
@@ -29,6 +29,8 @@ export type Oficio = {
   foto: string | null; oculto: boolean; adm: string | null; sort: number;
   /* De qué subcategoría del negocio y de qué servicio sugerido sale (0484); null en los propios y en Hogar. */
   sub: string | null; tpl: string | null;
+  /* E-1 · Auto: ligado a una subcategoría y sin precio (tienePrecio): no se muestra hasta que el dueño lo pone («Pon el precio»). */
+  sinPrecio?: boolean;
 };
 export type Herramienta = { rate: number; warrM: number | null; warrMi: number | null; cut: number | null; zone: number | null; h24: boolean; eta: number; bays: number | null };
 export type PolOficio = { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; exp: number; kinds: string[]; bigOver: number | null; big: number | null; min: number | null };
@@ -86,8 +88,9 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
   let espec: { id: string; name: Bi }[] = [], sug: Plantilla[] = [];
   if (perfiles.size) { sug = await plantillasDe([...perfiles.keys()]); espec = V; }
   const subNombres = SN;
+  const servicios = I.rows.map((s) => (rubro === "auto" && s.sub && !tienePrecio(s.k, s.cents, s.dur, s.a) ? { ...s, sinPrecio: true } : s));
   return {
-    rubro, secciones: S.rows, servicios: I.rows, model: x.model, esp: x.esp ?? {}, rentas: R.rows, espec, perfiles: Object.fromEntries(perfiles), sug, subNombres, urgAuto: rubro === "auto" ? Object.entries(EMER_AUTO).map(([k, t]) => ({ k, es: t[0], en: t[1] })) : [],
+    rubro, secciones: S.rows, servicios, model: x.model, esp: x.esp ?? {}, rentas: R.rows, espec, perfiles: Object.fromEntries(perfiles), sug, subNombres, urgAuto: rubro === "auto" ? Object.entries(EMER_AUTO).map(([k, t]) => ({ k, es: t[0], en: t[1] })) : [],
     tool: { ...TOOL_DEF, ...(rubro === "hogar" ? { warrM: null, warrMi: null, cut: null } : {}), ...(T.rows[0] ?? {}), zone: x.zone ?? (rubro === "hogar" ? 20 : null) },
     pol: P.rows[0] ?? { auto: false, resp: 30, dep: 0, cxh: 2, pick: true, exp: 2, kinds: [], bigOver: null, big: null, min: null },
     on: (x.mods ?? []).includes("citas"), off: { svc: off.svc ? off.svc.reason ?? "" : null, citas: off.citas ? off.citas.reason ?? "" : null },
@@ -167,6 +170,74 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
   }
   if (k !== "grua" && !a.days && !dur) return { ok: false, es: "Pon cuánto dura.", en: "Set how long it takes." };
   return { ok: true, v: { k, cents, dur, a } };
+}
+
+/* E-1 (cambio 2 de docs/diseno/plan/auto-e.md) · «Tener precio» por forma de cobrar de Auto: lo mismo que exige limpiarOficio, más duración. Un servicio de
+   Auto ligado a una subcategoría que no lo cumple (el alta lo crea así: price_cents = 0 y sell = false) no se muestra ni se vende hasta que el dueño pone
+   el precio: lo hacen cumplir oficioGuardar, servicioVisible (acciones-servicios.ts) y SERVICIO_VIVO (lib/visible-publico.ts). */
+export function tienePrecio(k: string, cents: number, dur: number | null, a: Attrs | null | undefined): boolean {
+  const x = a ?? {}, c = Number(cents) > 0;
+  const precio = k === "cotiza" ? !!(Array.isArray(x.rng) && x.rng[0] > 0 && x.rng[1] >= x.rng[0])
+    : k === "lav" ? !!(Array.isArray(x.sz) && x.sz.length === 3 && x.sz.every((v) => Number(v) > 0))
+    : k === "diag" ? c || Number(x.alt) > 0 : c;
+  return precio && (k === "grua" || Array.isArray(x.days) || Number(dur) > 0);
+}
+
+/* E-1 (cambio 4) · Las preguntas del perfil se guardan con UNA sola regla, la del panel (Datos de tu especialidad y Tu herramienta) y la del alta
+   (Publica tu negocio): solo lo que piden los biz_fields de las especialidades VIVAS del negocio, listas cerradas, mk/veh derivados. Corren dentro de
+   la transacción de quien llama (que audita y recalcula los filtros). */
+type Fallo = { ok: false; es: string; en: string };
+const falla = (es: string, en: string): Fallo => ({ ok: false, es, en });
+export async function espAplicar(c: PoolClient, negocio: string, esp: Record<string, unknown>): Promise<Fallo | { ok: true; antes: Record<string, unknown>; out: Record<string, boolean | string[]> }> {
+  const e = esp && typeof esp === "object" && !Array.isArray(esp) ? esp : null, ks = e ? Object.keys(e) : [];
+  if (!e || !ks.length || ks.length > ESP_GUARDA.length) return falla("No hay nada que guardar.", "Nothing to save.");
+  // Solo las especialidades vivas: una apagada en el catálogo no pide ni acepta datos.
+  const subs = (await especialidadesVivas(negocio, c)).map((x) => x.id);
+  const pedidas = new Set([...(await perfilesDe(subs, c)).values()].flatMap((x) => x.biz));
+  const antes = (await c.query<{ e: Record<string, unknown> | null }>(`select category_attrs->'esp' as e from businesses where id = $1`, [negocio])).rows[0]?.e ?? {};
+  const out: Record<string, boolean | string[]> = {};
+  for (const k of ks) {
+    const x = ESP[k], v = e[k];
+    if (!x || x.tipo === "otro" || !ESP_GUARDA.includes(k)) return falla("Ese dato no se guarda aquí.", "That field is not saved here.");
+    if (!pedidas.has(k)) return falla("Tu especialidad no pide ese dato.", "Your specialty does not ask for that field.");
+    if (x.tipo === "interruptor") { if (typeof v !== "boolean") return falla("Ese dato es sí o no.", "That field is yes or no."); out[k] = v; continue; }
+    const ok = k === "marcas" ? MARCAS_TALLER.map((m) => m[0]) : TIPOS_VEH_IDS;
+    const l = Array.isArray(v) ? [...new Set(v.map(String))] : null;
+    if (!l || l.length > ok.length || l.some((y) => !ok.includes(y))) return falla("Elige solo de la lista.", "Pick only from the list.");
+    out[k] = ok.filter((y) => l.includes(y));
+  }
+  /* Una sola regla de compatibilidad: lo que se marca aquí es lo que la ficha y el Booking leen (category_attrs.mk y .veh, lib/visitas.ts y
+     lib/solicitudes.ts). Solo si la lista vino en este guardado; vacía = atiende todas (se quita la llave). «rodante» da dos códigos (casa rodante r y tráiler t: 0503). */
+  const quitar: string[] = [], poner: Record<string, string[]> = {};
+  if (Array.isArray(out.marcas)) { if (out.marcas.length) poner.mk = out.marcas; else quitar.push("mk"); }
+  if (Array.isArray(out.tipos_veh)) { const v = [...new Set(out.tipos_veh.flatMap((t) => VEH_COMPAT[t] ?? []))]; if (v.length) poner.veh = v; else quitar.push("veh"); }
+  await c.query(`update businesses set category_attrs = (jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{esp}', coalesce(category_attrs->'esp', '{}'::jsonb) || $2::jsonb, true) - $3::text[]) || $4::jsonb, updated_at = now() where id = $1`,
+    [negocio, JSON.stringify(out), quitar, JSON.stringify(poner)]);
+  return { ok: true, antes, out };
+}
+export type HerramientaIn = { rate?: number; warr?: [number, number]; cut?: number; zone?: number; h24?: boolean };
+export async function herramientaAplicar(c: PoolClient, negocio: string, cat: string, p: HerramientaIn, actor: string): Promise<Fallo | { ok: true; after: Record<string, string> }> {
+  const auto = cat === "NEG-AUTO", set: string[] = [], vals: unknown[] = [negocio], after: Record<string, string> = {};
+  // Auto: la zona y las 24 horas solo se aceptan si alguna especialidad viva del negocio las pide (biz_fields). Hogar sigue igual.
+  if (auto && (p?.zone !== undefined || p?.h24 !== undefined)) {
+    const pide = new Set([...(await perfilesDe((await especialidadesVivas(negocio, c)).map((e) => e.id), c)).values()].flatMap((x) => x.biz));
+    if (p?.zone !== undefined && !pide.has("zona")) return falla("Tu especialidad no pide la zona que cubres.", "Your specialty does not ask for the area you cover.");
+    if (p?.h24 !== undefined && !pide.has("h24")) return falla("Tu especialidad no pide si atiendes las 24 horas.", "Your specialty does not ask whether you are open 24 hours.");
+  }
+  const put = (col: string, v: unknown, l: string, txtV: string) => { vals.push(v); set.push(`${col} = $${vals.length}`); after[l] = txtV; };
+  if (p?.rate !== undefined) { const r = Math.round(Number(p.rate)); if (!(r >= 4000 && r <= 25000 && r % 500 === 0)) return falla("La tarifa va de $40 a $250, de 5 en 5.", "The rate goes from $40 to $250, in steps of 5."); put("labor_rate_cents", r, "tarifa", `$${r / 100}/h`); }
+  if (auto && p?.warr !== undefined) { const w = Array.isArray(p.warr) ? [Number(p.warr[0]), Number(p.warr[1])] : []; if (![[3, 3000], [12, 12000], [24, 24000]].some((x) => x[0] === w[0] && x[1] === w[1])) return falla("Elige la garantía.", "Pick the warranty."); put("warranty_months", w[0], "garantia", `${w[0]} meses · ${w[1]} mi`); vals.push(w[1]); set.push(`warranty_miles = $${vals.length}`); }
+  if (auto && p?.cut !== undefined) { const h = Number(p.cut); if (![11, 12, 14, 15].includes(h)) return falla("Elige la hora.", "Pick the time."); put("same_day_cutoff_h", h, "mismo_dia_antes_de", `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`); }
+  if (p?.h24 !== undefined) put("h24", !!p.h24, "emergencias_24h", p.h24 ? "sí" : "no");
+  if (p?.zone !== undefined) {
+    const z = Number(p.zone); if (![10, 15, 20, 30].includes(z)) return falla("Elige hasta dónde vas.", "Pick how far you go.");
+    await c.query(`update businesses set service_radius_mi = $2, updated_at = now() where id = $1`, [negocio, z]); after.zona = `${z} mi`;
+  }
+  await c.query(`insert into trade_settings (business_id) values ($1) on conflict (business_id) do nothing`, [negocio]);
+  // nosemgrep: tolatino-sql-con-texto-interpolado — set lo arma put() con columnas fijas de esta función; los valores van como $n
+  if (set.length) await c.query(`update trade_settings set ${set.join(", ")}, updated_by = $${vals.length + 1}, updated_at = now() where business_id = $1`, [...vals, actor]);
+  if (!Object.keys(after).length) return falla("Nada que guardar.", "Nothing to save.");
+  return { ok: true, after };
 }
 
 /* Los filtros que salen de los datos (nunca se editan a mano): se recalculan al guardar servicios o Tu herramienta.
