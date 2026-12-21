@@ -2,9 +2,9 @@
 /* 18 dic · Catálogo por subcategoría: de packages/db/catalogo/<rubro>.json sale la migración de contenido (perfiles y servicios sugeridos).
    Determinista y sin red. Valida antes de escribir (falla con el detalle):
      · subcategoría NEG-<CAT>-NN, familia y botón de la lista cerrada (los mismos checks de 0484), formas de cobrar dentro de KINDS.<rubro>
-       (apps/web/lib/oficios.ts), «ask» con sus claves y valores cerrados, biz_fields y equipo;
+       (apps/web/lib/oficios.ts), «ask» con sus claves y valores cerrados (pq: flota o traslado, 0499), biz_fields y equipo;
      · cada servicio: key único en su subcategoría (^[a-z0-9_]{2,40}$), nombre ES 2–60 y EN ≤ 60, forma de cobrar dentro de los kinds de su
-       subcategoría, duración 5–480 o nula, attrs solo con claves de Attrs (oficios.ts) y «w» válido, máximo 3 preguntas {es, en}.
+       subcategoría, duración 5–480 o nula, attrs solo con claves de Attrs (oficios.ts), «w» válido y «pm» solo true (0498), máximo 3 preguntas {es, en}.
      · «servicios» es una lista; cada biz_fields es una clave de ESP (apps/web/lib/catalogo-sub-comun.ts); cada subcategoría existe en
        packages/db/seeds/catalogo.sql.
    «coordina»: true = se coordina por teléfono. Sin precio: el precio lo pone el negocio.
@@ -26,6 +26,7 @@ if (!/^[a-z]+$/.test(rubro)) throw new Error(`rubro inválido: ${rubro}`);
 const FAMILIAS = ["taller", "rapido", "domicilio", "cotiza", "cristales", "estetica", "llantas", "urgencia", "piezas", "flota"];
 const CTAS = ["reservar", "cotizar", "pedir", "llamar", "piezas"];
 const ASK3 = ["veh", "vin", "fotos", "ubic"], ASKB = ["sintomas", "seguro"], W = ["espera", "deja", "ambos", "dom", "call"];
+const PQ = ["flota", "traslado"]; // ask.pq: la misma regla que subcategory_profiles_ask_check (0499)
 
 // La fuente de las formas de cobrar y de las claves de attrs es oficios.ts (lo que limpiarOficio acepta).
 const of = readFileSync(join(RAIZ, "apps/web/lib/oficios.ts"), "utf8");
@@ -68,7 +69,8 @@ for (const s of d.subcategorias ?? []) {
   for (const [k, v] of Object.entries(ask)) {
     if (ASK3.includes(k)) { if (!["req", "opt", "no"].includes(v)) mal(w, `ask.${k} = «${v}» (req, opt o no)`); }
     else if (ASKB.includes(k)) { if (typeof v !== "boolean") mal(w, `ask.${k} va true o false`); }
-    else mal(w, `ask.${k}: clave fuera de ${[...ASK3, ...ASKB].join(", ")}`);
+    else if (k === "pq") { if (!PQ.includes(v)) mal(w, `ask.pq = «${v}» (${PQ.join(" o ")})`); }
+    else mal(w, `ask.${k}: clave fuera de ${[...ASK3, ...ASKB, "pq"].join(", ")}`);
   }
   if (!Array.isArray(s.biz_fields) || s.biz_fields.length > 20 || s.biz_fields.some((x) => !/^[a-z0-9_]{2,40}$/.test(x))) mal(w, "biz_fields: hasta 20 claves ^[a-z0-9_]{2,40}$");
   else for (const x of s.biz_fields) if (!ESP.includes(x)) mal(w, `biz_fields: «${x}» no es una clave de ESP (${ESP.join(", ")})`);
@@ -89,6 +91,7 @@ for (const s of d.subcategorias ?? []) {
     if (typeof a !== "object" || Array.isArray(a)) mal(q, "attrs es un objeto");
     for (const k of Object.keys(a)) if (!ATTRS.includes(k)) mal(q, `attrs.${k}: clave fuera de Attrs (${ATTRS.join(", ")})`);
     if (a.w !== undefined && !W.includes(a.w)) mal(q, `attrs.w «${a.w}» fuera de ${W.join(", ")}`);
+    if (a.pm !== undefined && a.pm !== true) mal(q, "attrs.pm solo va true (la regla de service_templates.attrs, 0498)");
     const p = t.preguntas ?? [];
     if (!Array.isArray(p) || p.length > 3) mal(q, "máximo 3 preguntas");
     else p.forEach((x, j) => { if (!bi(x, 2, 200)) mal(`${q} · pregunta ${j + 1}`, "{es 2–200, en ≤ 200}"); });
