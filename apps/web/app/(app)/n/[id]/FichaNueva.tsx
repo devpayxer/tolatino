@@ -105,7 +105,7 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
   const mn = useMenu(menu && !menu.vacio ? menu : null, es, { onPay: pagar, sesion });
   const rv = useRsv(rsv ?? null, es, sesion, rsvInicial?.editar ?? null, rsvInicial ?? {});
   // Mandato B · el rótulo del equipo sale del perfil de la especialidad principal cuando existe (si no, el de siempre).
-  const ov = useOficio(ofi ?? null, es, sesion, tienda && f.cat !== "NEG-TIENDA" && (tienda.L.length || tienda.V.length) ? () => (typeof window !== "undefined" && window.innerWidth >= 1024 ? ir("shop") : setTab("shop")) : undefined);
+  const ov = useOficio(ofi ?? null, es, sesion, tienda && f.cat !== "NEG-TIENDA" && (tienda.L.length || tienda.V.length) ? () => (typeof window !== "undefined" && window.innerWidth >= 1024 ? ir("shop") : setTab("shop")) : undefined, !!tienda?.V.some((x) => x.size));
   const eq = ov?.op.equipo ?? null;
   const cfg: Cfg = eq ? { ...cfg0, label: [eq.es.toUpperCase(), (eq.en || eq.es).toUpperCase()], s1: [`Servicio y ${eq.es.toLowerCase()}`, `Service and ${(eq.en || eq.es).toLowerCase()}`] } : cfg0;
   const sa = useSalud(salud ?? null, es);

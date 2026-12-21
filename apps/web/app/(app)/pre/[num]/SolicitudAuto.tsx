@@ -11,7 +11,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 import type { Destino, SolicitudVista } from "@/lib/solicitudes";
-import { FLOTA_CADA_ETIQ, FLOTA_TIPO_ETIQ, PZ_LADO_ETIQ, type PzLado } from "@/lib/solicitudes-comun";
+import { FLOTA_CADA_ETIQ, FLOTA_TIPO_ETIQ, LL_PREF_ETIQ, PZ_LADO_ETIQ, type LlPref, type PzLado } from "@/lib/solicitudes-comun";
 import { MOTIVOS_CIERRE } from "@/lib/admin-cotizaciones-comun";
 import { solicitudAccion } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -81,6 +81,8 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
     ...(s.form.flota ? [[E2("VEHÍCULOS", "VEHICLES"), String(s.form.flota.n)] as Fila, [E2("TIPOS", "TYPES"), s.form.flota.tipos.map((t) => nm(FLOTA_TIPO_ETIQ[t])).join(", ")] as Fila, [E2("CADA CUÁNTO", "HOW OFTEN"), nm(FLOTA_CADA_ETIQ[s.form.flota.cada])] as Fila] : []),
     ...(s.form.veh ? [[E2("VEHÍCULO", "VEHICLE"), `${s.form.veh.t}${s.form.veh.mi ? ` · ${s.form.veh.mi.toLocaleString("en-US")} mi` : ""}`] as Fila] : []),
     ...(pz && s.form.pieza ? [[E2("PIEZA", "PART"), s.form.pieza] as Fila] : [[E2("SERVICIO", "SERVICE"), nm(s.svc)] as Fila]),
+    ...(pz && s.form.llanta ? [[E2("MEDIDA", "SIZE"), s.form.llanta.medida] as Fila, [E2("CANTIDAD", "QUANTITY"), E2(`${s.form.llanta.n} ${s.form.llanta.n === 1 ? "llanta" : "llantas"}`, `${s.form.llanta.n} ${s.form.llanta.n === 1 ? "tire" : "tires"}`)] as Fila,
+      [E2("PREFERENCIA", "PREFERENCE"), nm(LL_PREF_ETIQ[s.form.llanta.pref as LlPref] ?? LL_PREF_ETIQ.cualquiera)] as Fila] : []),
     ...(pz && s.form.parte ? [[E2("NÚMERO DE PARTE", "PART NUMBER"), s.form.parte] as Fila] : []),
     ...(pz && lado ? [[E2("LADO", "SIDE"), lado] as Fila] : []),
     ...(s.form.vin ? [["VIN", s.form.vin] as Fila] : []),
@@ -105,8 +107,9 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
     }
     if (pz && p) return (
       <div key={x.negocio.id} className={`${caja} flex flex-col gap-3 p-3.5 ${elegida ? "border-[1.5px] border-ink" : ""}`}>{quien}
-        <div className="flex flex-wrap items-baseline justify-between gap-2"><span className="font-display text-[26px] font-extrabold leading-none tracking-[-0.04em]">{exacto(p.precio)}</span>
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><span className="font-display text-[26px] font-extrabold leading-none tracking-[-0.04em]">{exacto(p.precio)}{s.form.llanta && <span data-por-llanta className="ml-1.5 text-[13px] font-bold tracking-normal text-ink/60">{E2("por llanta", "per tire")}</span>}</span>
           <span className="font-mono text-[10px] font-bold tracking-[0.1em] text-open-text">{p.que === "ten" ? E2("LA TIENE", "HAS IT") : E2(`LA CONSIGUE EN ${p.dias} DÍAS`, `CAN GET IT IN ${p.dias} DAYS`)}</span></div>
+        {s.form.llanta && <div data-total-llantas className="text-[12.5px] font-bold text-ink/80">{E2(`${s.form.llanta.n} ${s.form.llanta.n === 1 ? "llanta" : "llantas"} = ${exacto(p.precio * s.form.llanta.n)} instaladas`, `${s.form.llanta.n} ${s.form.llanta.n === 1 ? "tire" : "tires"} = ${exacto(p.precio * s.form.llanta.n)} installed`)}</div>}
         <div className="grid grid-cols-2 gap-2.5 text-[12.5px]"><div><div className={K}>{E2("CONDICIÓN", "CONDITION")}</div><div className="mt-1 font-bold">{nm(p.condTxt)}</div></div>
           <div><div className={K}>{E2("GARANTÍA", "WARRANTY")}</div><div className="mt-1 font-bold">{p.gar ? E2(`${p.gar} días`, `${p.gar} days`) : E2("Sin garantía", "No warranty")}</div></div></div>
         {p.nota && <p className="m-0 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{p.nota}</p>}

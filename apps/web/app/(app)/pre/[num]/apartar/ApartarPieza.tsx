@@ -38,8 +38,9 @@ export function ApartarPieza({ o, es }: { o: OpcionesPieza; es: boolean }) {
     setOcupado(false);
     if (r.ok) router.push(`/apartado/${r.numero}`); else setError(es ? r.msg.es : r.msg.en);
   };
+  const ll = o.n > 1 || o.pieza.startsWith("Llanta "); // C-2b · llantas: el precio es por llanta y el total, precio × cantidad (los dos los dice el servidor)
   const cuando = dia && h != null ? `${dL(dia)} · ${hL(h)}` : "—";
-  const filas: [string, string][] = [[E2("PIEZA", "PART"), o.pieza], [E2("PRECIO", "PRICE"), exacto(o.precio)], [E2("DÓNDE", "WHERE"), o.negocio.alConfirmar ? E2("El negocio te da la dirección al confirmar", "The business gives you the address when it confirms") : o.negocio.dir || o.negocio.nombre],
+  const filas: [string, string][] = [[E2("PIEZA", "PART"), o.pieza], ...(ll ? [[E2("PRECIO", "PRICE"), E2(`${exacto(o.precio)} por llanta · ${o.n} llantas = ${exacto(o.total)}`, `${exacto(o.precio)} per tire · ${o.n} tires = ${exacto(o.total)}`)] as [string, string]] : [[E2("PRECIO", "PRICE"), exacto(o.precio)] as [string, string]]), [E2("DÓNDE", "WHERE"), o.negocio.alConfirmar ? E2("El negocio te da la dirección al confirmar", "The business gives you the address when it confirms") : o.negocio.dir || o.negocio.nombre],
     [E2("CUÁNDO", "WHEN"), cuando], [E2("TE LA GUARDAN", "HELD FOR"), E2(`${o.horas} horas`, `${o.horas} hours`)], [E2("CÓMO SE PAGA", "HOW YOU PAY"), E2("En caja, al recogerla", "At the counter, when you pick it up")]];
   const cuerpo = (
     <div className="flex flex-col gap-3">
@@ -47,7 +48,7 @@ export function ApartarPieza({ o, es }: { o: OpcionesPieza; es: boolean }) {
         <span className="h-[54px] w-[54px] flex-none rounded-[15px] bg-photo-bg" style={o.negocio.foto ? { backgroundImage: fotoFondo(o.negocio.foto, 54), backgroundSize: "cover", backgroundPosition: "center" } : {}} />
         <div className="min-w-0 flex-1"><div className="font-display text-[16px] font-extrabold leading-[1.2] tracking-[-0.02em]">{o.pieza}</div>
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{o.negocio.nombre.toUpperCase()}</div></div>
-        <span className="flex-none font-display text-[18px] font-extrabold tracking-[-0.03em]">{exacto(o.precio)}</span>
+        <span className="flex-none text-right"><span className="block font-display text-[18px] font-extrabold tracking-[-0.03em]">{exacto(ll ? o.total : o.precio)}</span>{ll && <span data-por-llanta className="mt-0.5 block text-[11px] font-semibold text-ink/60">{E2(`${exacto(o.precio)} por llanta · ${o.n} llantas`, `${exacto(o.precio)} per tire · ${o.n} tires`)}</span>}</span>
       </div>
       <div className={`flex flex-col gap-4 p-4 ${caja}`}>
         <div><div className={K}>{E2("DÍA", "DAY")}</div>

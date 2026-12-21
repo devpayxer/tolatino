@@ -8,7 +8,8 @@ import { useRef, useState, type ComponentType } from "react";
 import type { OficiosPublico } from "@/lib/oficios-publico";
 import type { AskServicio } from "@/lib/catalogo-sub";
 import type { CandPq } from "@/lib/solicitudes";
-import { PZ_FOTOS_MAX, PZ_LADOS, PZ_LADO_ETIQ, PZ_NOTA_MAX, PZ_PARTE_MAX, PZ_PIEZA } from "@/lib/solicitudes-comun";
+import { LL_PREF, LL_PREF_ETIQ, LL_TOPE, PZ_FOTOS_MAX, PZ_LADOS, PZ_LADO_ETIQ, PZ_NOTA_MAX, PZ_PARTE_MAX, PZ_PIEZA, admiteLlanta, type LlPref } from "@/lib/solicitudes-comun";
+import { normalizarMedida } from "@/lib/oficios-texto";
 import { horasTxt } from "@/lib/plazo-txt";
 import { subirFoto } from "@/lib/subir-foto";
 import { HojaVehiculo, PreguntasServicio, SZ, compatVeh, useOficio, vehMeta, vehName } from "../Oficios";
@@ -17,9 +18,9 @@ import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 
-type N = "Icon" | "Button" | "Chip";
+type N = "Icon" | "Button" | "Chip" | "QtyStepper";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { Icon, Button, Chip } = UI as unknown as Record<N, ComponentType<any>>;
+const { Icon, Button, Chip, QtyStepper } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const campo = "mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-[13px] text-[13px] font-medium outline-none";
@@ -28,6 +29,8 @@ export function Pieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, pla
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const v = useOficio(op, es, yo)!;
   const s = op.servicios.find((x) => x.id === svcId)!, nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
+  // C-2b · Llantas por medida: el servicio con «precio según la medida» pide medida (obligatoria), cuántas (1 a 6) y nuevas, usadas o me da igual; sin pieza, número de parte, lado ni VIN.
+  const ll = admiteLlanta(s.a), [medidaT, setMedidaT] = useState<string | null>(null), [nLl, setNLl] = useState(4), [pref, setPref] = useState<LlPref | null>(null);
   const [pieza, setPieza] = useState(""), [parte, setParte] = useState(""), [lado, setLado] = useState<string | null>(null), [vin, setVin] = useState(""), [nota, setNota] = useState("");
   const [rps, setRps] = useState<string[]>([]), [zSel, setZSel] = useState<number | null>(null);
   const [cands, setCands] = useState<CandPq[]>(cands0);
@@ -38,8 +41,10 @@ export function Pieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, pla
   const fileRef = useRef<HTMLInputElement>(null), clave = useRef(uuid());
   const P = pide, vehM = P ? P.ask.veh ?? "req" : "req", vehU = vehM === "no" ? null : v.veh;
   const cp = vehM === "no" ? null : compatVeh(op, v.veh, es), pideTam = !!s.a?.sz && !vehU, pideVin = !!P && !!P.ask.vin && P.ask.vin !== "no";
+  const medida = medidaT ?? (vehU?.tire ?? ""), medidaOk = !!normalizarMedida(medida);
   const miss = [vehM === "req" && !vehU ? E2("Agrega tu vehículo", "Add your vehicle") : null, vehU && cp && !cp.ok ? cp.t : null, pideTam && zSel == null ? E2("Elige el tamaño de tu vehículo", "Choose your vehicle size") : null,
-    [...pieza.trim()].length < PZ_PIEZA.min ? E2("Dinos qué pieza buscas", "Tell us which part you need") : null, vin && vin.length !== 17 ? E2("El VIN tiene 17 letras y números", "The VIN has 17 letters and numbers") : null,
+    !ll && [...pieza.trim()].length < PZ_PIEZA.min ? E2("Dinos qué pieza buscas", "Tell us which part you need") : null,
+    ll && !medidaOk ? E2("Escribe la medida de tus llantas", "Enter your tire size") : null, ll && !pref ? E2("Elige nuevas, usadas o me da igual", "Choose new, used or either") : null, !ll && vin && vin.length !== 17 ? E2("El VIN tiene 17 letras y números", "The VIN has 17 letters and numbers") : null,
     !sel.length ? E2("Elige al menos un negocio", "Pick at least one business") : null].filter(Boolean) as string[];
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   const subir = async (file: File | undefined) => {
@@ -52,14 +57,14 @@ export function Pieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, pla
     if (!yo) return entrar();
     if (miss.length || ocupado || apagado) return;
     setOcupado(true); setError(null);
-    const r = await preguntarPieza({ negocio: op.negocio.id, svc: s.id, negocios: sel, pieza, parte: parte || null, lado, vin: vin || null, nota: nota || null, fotos: fotos.map((f) => f.id), clave: clave.current,
+    const r = await preguntarPieza({ negocio: op.negocio.id, svc: s.id, negocios: sel, ...(ll ? { pieza: "", medida, n: nLl, pref: pref! } : { pieza, parte: parte || null, lado, vin: vin || null }), nota: nota || null, fotos: fotos.map((f) => f.id), clave: clave.current,
       ...(pideTam && zSel != null ? { z: zSel } : {}), ...(P ? { resp: rps.slice(0, P.preguntas.length) } : {}) }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
     if (r.ok) router.push(`/pre/${r.numero}`); else setError(es ? r.msg.es : r.msg.en);
   };
   const n = sel.length, hay = cands.some((c) => c.ok), lugar = cands.some((c) => c.millas != null);
   const como = [E2(`Mandas la pregunta a ${n || "hasta " + maxN} ${n === 1 ? "negocio" : "negocios"} de piezas.`, `You send the question to ${n || "up to " + maxN} parts ${n === 1 ? "business" : "businesses"}.`),
-    E2(`Cada uno responde en ${horasTxt(plazoH, true)}: la tiene, la consigue en N días o no la tiene, con precio, condición y garantía.`, `Each one replies within ${horasTxt(plazoH, false)}: they have it, can get it in N days or do not have it, with price, condition and warranty.`),
+    ll ? E2(`Cada uno responde en ${horasTxt(plazoH, true)}: las tiene, las consigue en N días o no las tiene, con el precio por llanta ya instalada, condición y garantía.`, `Each one replies within ${horasTxt(plazoH, false)}: they have them, can get them in N days or do not, with the price per installed tire, condition and warranty.`) : E2(`Cada uno responde en ${horasTxt(plazoH, true)}: la tiene, la consigue en N días o no la tiene, con precio, condición y garantía.`, `Each one replies within ${horasTxt(plazoH, false)}: they have it, can get it in N days or do not have it, with price, condition and warranty.`),
     E2(`Eliges uno y la apartas: la recoges en el negocio y pagas en caja. El precio vale ${horasTxt(valeH, true)}.`, `You pick one and hold it: you pick it up at the business and pay at the counter. The price is good for ${horasTxt(valeH, false)}.`)];
   const cuerpo = (
     <div className="flex flex-col gap-3">
@@ -87,7 +92,24 @@ export function Pieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, pla
         <div id="pz-tam" className={K}>{E2("TAMAÑO DE TU CARRO", "YOUR CAR SIZE")}</div>
         <div className="flex flex-wrap gap-2">{(["c", "s", "v"] as const).map((k, i) => <Chip key={k} variant={zSel === i ? "selected" : "filter"} onClick={() => tamano(i)}>{SZ(es)[k]!}</Chip>)}</div>
       </div>}
-      <div className={`flex flex-col gap-4 p-4 ${caja}`}>
+      {ll && <div data-llanta className={`flex flex-col gap-4 p-4 ${caja}`}>
+        <div><div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("¿Qué llantas necesitas?", "Which tires do you need?")}</div>
+          <div className="mt-1 text-[12px] font-medium text-ink/60">{E2("El negocio te da el precio por llanta ya instalada.", "The business gives you the price per installed tire.")}</div></div>
+        <div><label htmlFor="ll-medida" className={K}>{E2("MEDIDA", "SIZE")}</label>
+          <input id="ll-medida" data-medida value={medida} onChange={(e) => setMedidaT(e.target.value.slice(0, 20))} placeholder="225/65R17" inputMode="text" autoCapitalize="characters" autoComplete="off" className={`${campo} font-mono`} />
+          <div className="mt-1.5 text-[11.5px] font-medium leading-[1.45] text-ink/60">{E2("Está en el costado de la llanta, por ejemplo 225/65R17.", "It is on the sidewall of the tire, for example 225/65R17.")}</div></div>
+        <div className="flex items-center justify-between gap-3"><div className={K}>{E2("CUÁNTAS LLANTAS", "HOW MANY TIRES")}</div>
+          <div data-cant className="flex-none"><QtyStepper decLabel={E2("Una menos", "One less")} incLabel={E2("Una más", "One more")} value={nLl} onDec={() => setNLl(Math.max(1, nLl - 1))} onInc={() => setNLl(Math.min(LL_TOPE, nLl + 1))} /></div></div>
+        <div role="group" aria-label={E2("Nuevas o usadas", "New or used")}><div className={K}>{E2("NUEVAS O USADAS", "NEW OR USED")}</div>
+          <div className="mt-2 flex flex-wrap gap-2">{LL_PREF.map((k) => <Chip key={k} variant={pref === k ? "selected" : "filter"} onClick={() => setPref(k)}>{es ? LL_PREF_ETIQ[k].es : LL_PREF_ETIQ[k].en}</Chip>)}</div></div>
+        <div>
+          <div className="flex justify-between gap-2.5"><span className={K}>{E2("NOTA · OPCIONAL", "NOTE · OPTIONAL")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{nota.length} / {PZ_NOTA_MAX}</span></div>
+          <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, PZ_NOTA_MAX))} rows={3} aria-label={E2("Nota", "Note")} placeholder={E2("Ej.: las necesito esta semana; marca no importa…", "E.g. I need them this week; brand does not matter…")}
+            className="mt-2 box-border w-full resize-none rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13px] font-medium leading-[1.5] outline-none" />
+          <div className="mt-1.5 text-[11.5px] font-medium leading-[1.45] text-ink/60">{E2("No escribas direcciones ni teléfonos: el negocio te responde aquí y las recoges en su local.", "Don't write addresses or phone numbers: the business replies here and you pick them up at their shop.")}</div>
+        </div>
+      </div>}
+      {!ll && <div className={`flex flex-col gap-4 p-4 ${caja}`}>
         <div><div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("¿Qué pieza buscas?", "Which part do you need?")}</div>
           <div className="mt-1 text-[12px] font-medium text-ink/60">{E2("Mientras más exacta, mejor la respuesta.", "The more exact, the better the answer.")}</div></div>
         <div>
@@ -107,14 +129,14 @@ export function Pieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, pla
             className="mt-2 box-border w-full resize-none rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13px] font-medium leading-[1.5] outline-none" />
           <div className="mt-1.5 text-[11.5px] font-medium leading-[1.45] text-ink/60">{E2("No escribas direcciones ni teléfonos: el negocio te responde aquí y la recoges en su local.", "Don't write addresses or phone numbers: the business replies here and you pick it up at their shop.")}</div>
         </div>
-      </div>
+      </div>}
       {P && P.preguntas.length > 0 && <div className={`flex flex-col gap-4 p-4 ${caja}`}>
         <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("Sobre tu pedido", "About your request")}</div>
         <PreguntasServicio es={es} pide={{ ...P, ask: { ...P.ask, seguro: false } }} resp={rps} setResp={setRps} seguro={null} setSeguro={() => {}} />
       </div>}
       <div className={`flex flex-col gap-3 p-4 ${caja}`}>
         <div className="flex items-baseline justify-between gap-2.5"><span className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("Fotos · opcional", "Photos · optional")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{fotos.length} / {PZ_FOTOS_MAX}</span></div>
-        <div className="text-[12px] font-medium leading-[1.5] text-ink/60">{E2("La pieza vieja o el lugar donde va.", "The old part or the place where it goes.")}</div>
+        <div className="text-[12px] font-medium leading-[1.5] text-ink/60">{ll ? E2("El costado de la llanta, para leer la medida.", "The sidewall of the tire, to read the size.") : E2("La pieza vieja o el lugar donde va.", "The old part or the place where it goes.")}</div>
         <div className="flex items-start gap-2 rounded-[12px] bg-paper px-3 py-2.5"><span className="grid flex-none pt-0.5"><Icon name="shield" size={14} color="var(--tl-open-text)" /></span><span className="text-pretty text-[12px] font-semibold leading-[1.45] text-ink/70">{E2("Que no se vea la placa en las fotos.", "Make sure the plate isn't visible in the photos.")}</span></div>
         <div className="flex flex-wrap gap-2.5">
           {fotos.map((f) => <span key={f.id} className="relative h-[76px] w-[76px] rounded-[13px] bg-photo-bg" style={{ backgroundImage: fotoFondo(f.url, 76), backgroundSize: "cover" }}><button type="button" aria-label={E2("Quitar foto", "Remove photo")} onClick={() => setFotos((L) => L.filter((z) => z.id !== f.id))} className="absolute -right-1.5 -top-1.5 grid h-[22px] w-[22px] place-items-center rounded-full bg-ink"><Icon name="close" size={10} color="var(--tl-white)" strokeWidth={2.6} /></button></span>)}
@@ -145,14 +167,14 @@ export function Pieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, pla
   const barra = (
     <div className="flex flex-col gap-2">
       {miss.length > 0 && <div className="text-[12px] font-semibold leading-[1.45] text-ink/60"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("TE FALTA · ", "STILL NEEDED · ")}</span>{miss.join(" · ")}</div>}
-      <div className="grid"><Button block icon="search" disabled={miss.length > 0 || ocupado || apagado} onClick={enviar}>{ocupado ? E2("Enviando…", "Sending…") : E2("Preguntar por la pieza", "Ask about the part")}</Button></div>
+      <div className="grid"><Button block icon="search" disabled={miss.length > 0 || ocupado || apagado} onClick={enviar}>{ocupado ? E2("Enviando…", "Sending…") : ll ? E2("Preguntar precio", "Ask for the price") : E2("Preguntar por la pieza", "Ask about the part")}</Button></div>
     </div>
   );
   return (
     <div data-screen-label="APP-NEG-AUTO-PIEZA" className="min-h-[100dvh] bg-paper pb-[170px] lg:pb-14">
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
         <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(`/n/${op.negocio.id}?tab=svc`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
-        <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{E2("Preguntar por una pieza", "Ask about a part")}</div>
+        <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{ll ? E2("Preguntar precio de llantas", "Ask for tire prices") : E2("Preguntar por una pieza", "Ask about a part")}</div>
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{nm(s.name).toUpperCase()}</div></div>
       </div>
       <div className="mx-auto max-w-[620px] px-4 pt-4">{cuerpo}<div className="mt-4 hidden lg:block">{barra}</div></div>

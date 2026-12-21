@@ -6,7 +6,7 @@ import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { usd } from "@/lib/dinero-comun";
 import type { EmFila, SolFila, SolRespondida } from "@/lib/solicitudes";
 import type { LugarVista } from "@/lib/lugar-auto";
-import { PZ_COND, PZ_COND_ETIQ, PZ_DIAS, PZ_GAR_MAX, PZ_LADO_ETIQ, PZ_NOTA_MAX, PZ_PRECIO_MAX, FLOTA_CADA_ETIQ, FLOTA_TIPO_ETIQ, formaPz, type PzCond, type PzLado } from "@/lib/solicitudes-comun";
+import { LL_PREF_ETIQ, type LlPref, PZ_COND, PZ_COND_ETIQ, PZ_DIAS, PZ_GAR_MAX, PZ_LADO_ETIQ, PZ_NOTA_MAX, PZ_PRECIO_MAX, FLOTA_CADA_ETIQ, FLOTA_TIPO_ETIQ, formaPz, type PzCond, type PzLado } from "@/lib/solicitudes-comun";
 import { emergenciaAceptar, solicitudResponder, solicitudesRespondidasMas } from "./acciones-solicitudes";
 import type { Ctx, Editor } from "./Panel";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -89,7 +89,9 @@ export function solicitudDetalle(c: Ctx): Sec {
     { type: "kv", items: [
       { k: E2("CLIENTE", "CLIENT"), v: x.quien },
       ...(f.veh ? [{ k: E2("VEHÍCULO", "VEHICLE"), v: `${f.veh.t}${f.veh.mi ? ` · ${f.veh.mi.toLocaleString("en-US")} mi` : ""}` }] : []),
-      ...(pz && f.pieza ? [{ k: E2("PIEZA", "PART"), v: f.pieza }] : []), ...(pz && f.parte ? [{ k: E2("NÚMERO DE PARTE", "PART NUMBER"), v: f.parte }] : []),
+      // C-2b · Llantas por medida: «4 llantas · 225/65R17 · Nueva» (la medida y la cantidad las validó el servidor al guardar la solicitud).
+      ...(pz && f.llanta ? [{ k: E2("LLANTAS", "TIRES"), v: `${E2(`${f.llanta.n} ${f.llanta.n === 1 ? "llanta" : "llantas"}`, `${f.llanta.n} ${f.llanta.n === 1 ? "tire" : "tires"}`)} · ${f.llanta.medida} · ${nm(LL_PREF_ETIQ[f.llanta.pref as LlPref] ?? LL_PREF_ETIQ.cualquiera)}` }] : []),
+      ...(pz && f.pieza && !f.llanta ? [{ k: E2("PIEZA", "PART"), v: f.pieza }] : []), ...(pz && f.parte ? [{ k: E2("NÚMERO DE PARTE", "PART NUMBER"), v: f.parte }] : []),
       ...(pz && lado ? [{ k: E2("LADO", "SIDE"), v: nm(lado) }] : []),
       // B3 · placa y VIN del vehículo ligado (solo si el perfil los pide y el destino sigue vivo), «va por seguro» y las respuestas a las preguntas del servicio.
       ...(f.placa ? [{ k: E2("PLACA", "PLATE"), v: f.placa }] : []), ...(f.vin ? [{ k: "VIN", v: f.vin }] : []),
@@ -113,7 +115,7 @@ export function solicitudDetalle(c: Ctx): Sec {
     x.fotos.length ? { type: "photos", k: pz ? E2("FOTOS DE LA PIEZA", "PART PHOTOS") : E2("FOTOS DEL CLIENTE", "CLIENT PHOTOS"), cols: 3, items: x.fotos.map((u) => ({ bg: `url(${u})`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) } : null,
   ];
   if (x.st !== "sent") { out.push(mia); return { blocks: out, ed: null }; }
-  if (pz) return { blocks: [...out, ...respuestaPieza(c, x.numero, x.quien)], ed: null };
+  if (pz) return { blocks: [...out, ...respuestaPieza(c, x.numero, x.quien, !!f.llanta)], ed: null };
   const ui = c.ui, que = (ui.solQ as string | undefined) ?? "rng", lo = (ui.solLo as string | undefined) ?? "", hi = (ui.solHi as string | undefined) ?? "";
   const inc = (ui.solInc as string | undefined) ?? "", chg = (ui.solChg as string | undefined) ?? "", nota = (ui.solN as string | undefined) ?? "", vis = (ui.solV as string | undefined) ?? "", dias = (ui.solD as string | undefined) ?? "";
   // La visita para medir es de Hogar: un negocio de Auto no la ve ni la manda (su cotización va al taller).
@@ -144,7 +146,7 @@ export function solicitudDetalle(c: Ctx): Sec {
 
 /* C-2a · Responder una pieza: «la tengo», «la consigo en N días» o «no la tengo». Precio exacto, condición, garantía en días y nota, con los mismos
    topes de la regla única (lib/solicitudes-comun.ts); el servidor y la base los revisan otra vez y su mensaje sale en pantalla. */
-function respuestaPieza(c: Ctx, numero: string, quien: string): Bloque[] {
+function respuestaPieza(c: Ctx, numero: string, quien: string, llanta = false): Bloque[] {
   const { E2, es } = c, ui = c.ui;
   const que = (ui.pzQ as string | undefined) ?? "ten", precioT = (ui.pzP as string | undefined) ?? "", cond = ((ui.pzC as string | undefined) ?? "nueva") as PzCond;
   const garT = (ui.pzG as string | undefined) ?? "", diasT = (ui.pzD as string | undefined) ?? "", nota = (ui.pzN as string | undefined) ?? "";
@@ -163,7 +165,7 @@ function respuestaPieza(c: Ctx, numero: string, quien: string): Bloque[] {
     { type: "chips", items: ([["ten", E2("La tengo", "I have it")], ["con", E2("La consigo", "I can get it")], ["no", E2("No la tengo", "I don’t have it")]] as const).map(([k, l]) => ({ l, v: que === k ? "selected" : "filter", onClick: () => c.setUi({ pzQ: k }) })) },
   ];
   if (!sin) {
-    out.push({ type: "field", k: E2("PRECIO EXACTO · DÓLARES", "EXACT PRICE · DOLLARS"), val: precioT, pre: "$", im: "decimal", ph: "85.00", onChange: (v) => c.setUi({ pzP: v.replace(/[^\d.]/g, "").slice(0, 8), pzT: tocados.includes("P") ? tocados : `${tocados}P` }) });
+    out.push({ type: "field", k: llanta ? E2("PRECIO POR LLANTA INSTALADA · DÓLARES", "PRICE PER INSTALLED TIRE · DOLLARS") : E2("PRECIO EXACTO · DÓLARES", "EXACT PRICE · DOLLARS"), val: precioT, pre: "$", im: "decimal", ph: "85.00", onChange: (v) => c.setUi({ pzP: v.replace(/[^\d.]/g, "").slice(0, 8), pzT: tocados.includes("P") ? tocados : `${tocados}P` }) });
     out.push({ type: "chips", k: E2("CONDICIÓN", "CONDITION"), items: PZ_COND.map((k) => ({ l: es ? PZ_COND_ETIQ[k].es : PZ_COND_ETIQ[k].en, v: cond === k ? "selected" : "filter", onClick: () => c.setUi({ pzC: k }) })) });
     out.push({ type: "field", k: E2("GARANTÍA · DÍAS", "WARRANTY · DAYS"), val: garT, im: "numeric", ph: "30", max: 4, onChange: (v) => c.setUi({ pzG: v.replace(/\D/g, "").slice(0, 4), pzT: tocados.includes("G") ? tocados : `${tocados}G` }) });
     if (con) out.push({ type: "field", k: E2("DÍAS PARA CONSEGUIRLA", "DAYS TO GET IT"), val: diasT, im: "numeric", ph: "3", max: 2, onChange: (v) => c.setUi({ pzD: v.replace(/\D/g, "").slice(0, 2), pzT: tocados.includes("D") ? tocados : `${tocados}D` }) });
