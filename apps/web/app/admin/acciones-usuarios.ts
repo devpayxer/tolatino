@@ -266,6 +266,9 @@ export async function verComo(id: string, motivo: string): Promise<ResAdm & { pa
     const { datosDeCuenta, vistaPrevia } = await import("@/lib/datos/exportar");
     await ponerAcceso(c, { equipo: s.id }); // E5 · las partes con RLS (papeles del repartidor) las lee el equipo, declarado
     partes = await vistaPrevia(await datosDeCuenta(u.id, c), c);
+    // D-4 (cambio 10) · «Ver como» nunca lleva la placa ni el VIN (ni los últimos 4).
+    const { sinPlacaNiVin } = await import("@/lib/vehiculos");
+    partes = partes.map((p) => ({ ...p, filas: p.filas.map(sinPlacaNiVin) }));
     return null;
   }, E2("Solo lectura. Quedó en la auditoría.", "Read only. It is in the audit log."), { borrada: true });
   return r.ok ? { ...r, partes } : r;

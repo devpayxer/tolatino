@@ -48,6 +48,9 @@ export function Avisos({ p, es, yo, horaResumen, horaRecordatorio, horarioEquipo
   };
   const G: [string, [keyof P, string, string][]][] = [
     [E2("PEDIDOS Y RESERVAS", "ORDERS AND BOOKINGS"), [["ord", E2("Cómo va tu pedido", "Order updates"), E2("ACEPTADO · EN CAMINO · LISTO", "ACCEPTED · ON THE WAY · READY")], ["cit", E2("Respuesta a tus reservaciones", "Booking replies"), E2("CONFIRMADA · OTRA HORA · NO PUDO", "CONFIRMED · NEW TIME · DECLINED")]]],
+    // 21 dic (mandato D de Auto) · Tu carro: aceite, llantas, inspección, lo que el taller recomendó y los retiros para tu modelo y año. El progreso del
+    // taller (te espera tu OK, listo, entregado) llega siempre con tus reservaciones.
+    [E2("TU CARRO", "YOUR CAR"), [["veh", E2("Recordatorios de tu carro", "Car reminders"), E2("ACEITE · LLANTAS · INSPECCIÓN · RETIROS", "OIL · TIRES · INSPECTION · RECALLS")]]],
     // 5i · Comunidad (prototipo notifV): respuestas y votos, un resumen al día (a la hora de Configuración) y mensajes de vecinos.
     // 18 dic (0483) · Por tipo, como Facebook e Instagram: comentarios, respuestas y menciones, Me gusta; y si van al teléfono o solo a la campana.
     [E2("COMUNIDAD", "COMMUNITY"), [["comcm", E2("Comentarios en lo que publicas", "Comments on your posts"), E2("AGRUPADOS · «ANA Y 3 MÁS COMENTARON»", "GROUPED · «ANA AND 3 OTHERS COMMENTED»")],

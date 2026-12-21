@@ -96,6 +96,9 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["vehiculosRelleno", async () => (await import("./vehiculos")).rellenarVehiculoCitas()],
         // 21 dic (mandato D de Auto, cambios 16 y 24b) · «Te espera tu OK»: el estimado con 4 h sin respuesta, una vez por cita y solo entre las 7 y las 21 h locales.
         ["estimadoEspera", async () => (await import("./estimados")).avisarEsperaEstimado()],
+        // 21 dic (mandato D de Auto, D-4) · Recordatorios del carro (una vez por ciclo, en la hora local) y retiros nuevos para el modelo y año (cambio 20).
+        ["vehRecordatorios", async () => (await import("./recordatorios-veh")).barrerRecordatoriosVeh()],
+        ["vehRetiros", async () => (await import("./recordatorios-veh")).barrerRetirosVeh()],
         // 25 nov (revisión de 621f214) · La cancelación tarde cobrada que quedó sin su regla (el proceso se cortó) y el aviso de lo aplicado que no quedó.
         ["cobradasTarde", () => cobros.barrerCobradasTarde()],
         // Cambios del evento y dinero del organizador (6e): las cancelaciones que quedaron a medias siguen (devolución total por orden, una vez)

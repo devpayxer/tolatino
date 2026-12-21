@@ -96,8 +96,9 @@ export async function cambiarTelefono(u: Yo, entrada: string, codigo: string): P
 /* 9h · mkt = «Novedades de To'Latino» (las campañas de Crecimiento): APAGADO de fábrica. Encenderlo enciende también su push (mkt_push: Apple 4.5.4 pide
    que el push de mercadeo sea algo que la persona eligió); apagarlo apaga los dos. Las campañas nunca llegan a quien no lo encendió (guardián campanaConPermiso). */
 // 18 dic (0483) · Comunidad por tipo: comentarios (comcm), respuestas y menciones (comrs), Me gusta y votos (comrx), «al teléfono» (compush); «com» = lo demás.
-export const AVISOS = ["ord", "cit", "emp", "com", "comcm", "comrs", "comrx", "compush", "dig", "msg", "evt", "evtR", "evtG", "hoy", "of", "mailR", "mailW", "quiet", "cpa", "mkt"] as const;
-export const AVISOS_DEF: Record<(typeof AVISOS)[number], boolean> = { ord: true, cit: true, emp: true, com: true, comcm: true, comrs: true, comrx: true, compush: true, dig: false, msg: true, evt: true, evtR: true, evtG: true, hoy: true, of: false, mailR: true, mailW: false, quiet: true, cpa: false, mkt: false };
+// 21 dic (0503, mandato D de Auto) · veh = «Recordatorios de tu carro» (veh_recordatorio y veh_retiro; el progreso del taller no depende de esto: cambio 22).
+export const AVISOS = ["ord", "cit", "emp", "com", "comcm", "comrs", "comrx", "compush", "dig", "msg", "evt", "evtR", "evtG", "hoy", "of", "mailR", "mailW", "quiet", "cpa", "mkt", "veh"] as const;
+export const AVISOS_DEF: Record<(typeof AVISOS)[number], boolean> = { ord: true, cit: true, emp: true, com: true, comcm: true, comrs: true, comrx: true, compush: true, dig: false, msg: true, evt: true, evtR: true, evtG: true, hoy: true, of: false, mailR: true, mailW: false, quiet: true, veh: true, cpa: false, mkt: false };
 export async function avisosDe(userId: string) {
   const p = (await db().query<{ p: Record<string, boolean> }>(`select notif_prefs as p from users where id = $1`, [userId])).rows[0]?.p ?? {};
   return Object.fromEntries(AVISOS.map((k) => [k, typeof p[k] === "boolean" ? p[k] : AVISOS_DEF[k]])) as Record<(typeof AVISOS)[number], boolean>;

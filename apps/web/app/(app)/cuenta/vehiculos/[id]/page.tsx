@@ -4,6 +4,7 @@ import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { esId, historial, mio, servicios, solicitudesDe } from "@/lib/vehiculos";
 import { retirosMios } from "@/lib/vehiculos-retiros";
+import { recordatoriosDe } from "@/lib/recordatorios-veh";
 import { yoMarco } from "../../yo";
 import { Historial } from "./Historial";
 
@@ -18,8 +19,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const v = await mio(u.id, id);
   if (!v) notFound();
   const es = (await idioma()) === "es";
-  const [H, S, P, R, me] = await Promise.all([historial(u.id, v.id), servicios(u.id, v.id), solicitudesDe(u.id, v.id),
-    retirosMios([v]).catch(() => ({ cargados: false, porCarro: {} as Record<string, never[]> })), yoMarco(u, es)]);
-  if (!H || !S || !P) notFound();
-  return <Historial es={es} yo={me} v={v} hist={H} serv={S} sols={P} retiros={R.porCarro[v.id] ?? []} cruza={v.make !== "otra"} />;
+  const [H, S, P, R, me, RC] = await Promise.all([historial(u.id, v.id), servicios(u.id, v.id), solicitudesDe(u.id, v.id),
+    retirosMios([v]).catch(() => ({ cargados: false, porCarro: {} as Record<string, never[]> })), yoMarco(u, es), recordatoriosDe(u.id, v.id)]);
+  if (!H || !S || !P || !RC) notFound();
+  return <Historial es={es} yo={me} v={v} hist={H} serv={S} sols={P} retiros={R.porCarro[v.id] ?? []} cruza={v.make !== "otra"} recs={RC} />;
 }

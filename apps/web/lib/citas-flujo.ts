@@ -325,6 +325,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
         await c.query(`update operations set status = 'done', status_detail = 'done', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
         await ev(c, o.id, "done", "member", actorId, rubro === "auto" && !dom ? { es: "Entregó el carro", en: "Car handed back" } : { es: "Terminó la visita", en: "Visit finished" });
         await planLiquidar(c, o.id, "member", actorId);
+        await (await import("./recordatorios-veh")).alEntregar(c, o.id); // D-4 · recordatorios del carro, en la misma transacción (cambio 18)
         despues = async () => { await cobrarLiquidacion(o.id); if (rubro === "auto") await avisarEntrega(o.id, numero); };
         return { ok: true };
       }
@@ -455,6 +456,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
       await c.query(`update operations set status = 'done', status_detail = 'done', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
       await ev(c, o.id, "done", "user", userId, o.det?.rubro === "auto" && !aDom(o.det) ? { es: "Recogió el carro", en: "Picked up the car" } : { es: "Revisó el trabajo: todo bien", en: "Checked the work: all good" });
       await planLiquidar(c, o.id, "user", userId);
+      await (await import("./recordatorios-veh")).alEntregar(c, o.id); // D-4 · recordatorios del carro, en la misma transacción (cambio 18)
       despues = async () => { await cobrarLiquidacion(o.id); if (o.det?.rubro === "auto") await avisarEntrega(o.id, numero); };
       return { ok: true };
     }

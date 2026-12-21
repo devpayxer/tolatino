@@ -172,7 +172,9 @@ export async function registrarMillaje(c: PoolClient | null, quien: QuienMillaje
 
 /* next_check_on (cambio 19): lo que llegue primero entre due_on y el día estimado en que se alcanzan las due_miles. El ritmo sale de la lectura más
    alta (la última si empatan) y la más reciente con al menos 7 días antes y no mayor; acotado a 0-150 mi/día (RITMO: 7 días, 150 mi/día). Una lectura menor no cuenta. Sin
-   ritmo, solo por tiempo (y «ya llegó» si la lectura más alta ya pasó las millas). Lo recalculan una lectura nueva y el reinicio del ciclo. */
+   ritmo, solo por tiempo (y «ya llegó» si la lectura más alta ya pasó las millas). Lo recalculan una lectura nueva y el reinicio del ciclo.
+   D-4 · Nunca antes del aplazamiento (snooze_until), y el que ya avisó en este ciclo y aplazamiento no vuelve al índice del barrido (el barrido lo
+   deja en null al reclamarlo: el índice solo guarda lo pendiente). */
 export async function recalcularProximo(c: PoolClient, userId: string, vehiculo: string) {
   await c.query(
     `with l as (select miles, at from vehicle_odometer where vehicle_id = $1::uuid and user_id = $2 and removed_at is null order by miles desc, at desc limit 1),
@@ -181,10 +183,11 @@ export async function recalcularProximo(c: PoolClient, userId: string, vehiculo:
           r as (select l.miles as lm, l.at as la,
                        case when p.miles is not null then least(150::float8, greatest(0::float8, (l.miles - p.miles) / greatest(1::float8, extract(epoch from l.at - p.at) / 86400))) end as ritmo
                   from (select 1) uno left join l on true left join p on true)
-     update vehicle_reminders x set next_check_on = least(x.due_on,
+     update vehicle_reminders x set next_check_on = greatest(least(x.due_on,
               case when x.due_miles is null or r.lm is null then null when x.due_miles <= r.lm then (now() at time zone 'America/New_York')::date
-                   when r.ritmo > 0 then (r.la::date + ceil((x.due_miles - r.lm) / r.ritmo)::int) end), updated_at = now()
-       from r where x.vehicle_id = $1::uuid and x.user_id = $2 and x.status = 'activo' and x.removed_at is null`, [vehiculo, userId]);
+                   when r.ritmo > 0 then (r.la::date + ceil((x.due_miles - r.lm) / r.ritmo)::int) end), x.snooze_until), updated_at = now()
+       from r where x.vehicle_id = $1::uuid and x.user_id = $2 and x.status = 'activo' and x.removed_at is null
+        and (x.notified_cycle is distinct from x.cycle or x.notified_snooze is distinct from x.snooze_until)`, [vehiculo, userId]);
 }
 
 /* El relleno de operations.vehicle_id de las citas de antes (cambios 7 y 14): una tarea del barrido central, por tandas con cursor por id, SIN tocar
@@ -215,7 +218,7 @@ export async function rellenarVehiculoCitas(tanda = RELLENO_TANDA): Promise<numb
    Comparado (regla 4): Carfax Car Care (garaje, retiros por modelo y año, «lo hice yo») y Openbay / YourMechanic (historial que se llena solo con
    cada servicio, con su recibo). Todo sale con el user_id de la sesión: el vehículo de otra persona «no existe» (null). Paginado por cursor. */
 export type CitaVeh = { numero: string; negocio: string; svc: Bi; ymd: string; st: "ok" | "done"; paso: string | null; total: number; millas: number | null;
-  garantia: { m: number; mi: number | null; hasta: string; vigente: boolean } | null; aprobado: { t: Bi; tot: number }[]; pendiente: { t: Bi; urg: "now" | "soon" | "later" }[] };
+  garantia: { m: number; mi: number | null; hasta: string; vigente: boolean } | null; aprobado: { t: Bi; tot: number }[]; pendiente: { id: string; t: Bi; urg: "now" | "soon" | "later" }[] };
 export type ServicioPropio = { id: string; ymd: string; millas: number | null; que: string; nota: string | null };
 export type SolVeh = { numero: string; mode: string; que: Bi; ymd: string };
 export type Pagina<T> = { filas: T[]; sigue: string | null };
@@ -243,7 +246,7 @@ export async function historial(userId: string, vehiculo: string, cursor: string
             to_char(o.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as iso
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id left join trade_settings t on t.business_id = o.business_id
        left join lateral (select jsonb_agg(jsonb_build_object('t', x.title, 'tot', coalesce(x.final_cents, x.line_total_cents)) order by x.sort, x.id) filter (where x.decision = 'ok') as ap,
-                                 jsonb_agg(jsonb_build_object('t', x.title, 'urg', x.urgency) order by x.sort, x.id) filter (where x.decision = 'no') as no
+                                 jsonb_agg(jsonb_build_object('id', x.id::text, 't', x.title, 'urg', x.urgency) order by x.sort, x.id) filter (where x.decision = 'no') as no
                             from estimate_lines x
                            where x.operation_id = o.id and (x.is_extra or x.estimate_id = (select e.id from estimates e where e.operation_id = o.id and e.status <> 'superseded' order by e.version desc limit 1))) l on true
       where o.vehicle_id = $2::uuid and o.user_id = $1 and o.kind = 'appointment' and o.status in ('confirmed', 'done') and coalesce(o.status_detail, '') <> 'noshow'
@@ -313,4 +316,21 @@ export async function servicios(userId: string, vehiculo: string, cursor: string
       order by s.done_on desc, s.id desc limit ${SERV_POR_PAGINA + 1}`, [userId, vehiculo, m ? m[1] : null, m ? m[2] : null])).rows;
   const filas = L.slice(0, SERV_POR_PAGINA), u = filas[filas.length - 1];
   return { filas, sigue: L.length > SERV_POR_PAGINA && u ? `${u.ymd}|${u.id}` : null };
+}
+
+/* ── D-4 · Super Admin › Usuarios 360°: sus vehículos (plan auto-d.md punto 6, regla 13, cambio 10) ─────────────────────────────────────────
+   Solo después de usuario360() (permiso usr:ver, el que ya ve el teléfono y el correo de la persona, y su ciudad). Placa y VIN: los últimos 4,
+   y nunca en solo lectura (soloLectura(): la vista «ver como» del panel); fuera de eso, ni los últimos 4. Incluye los quitados (con su fecha). */
+export type Vehiculo360 = { id: string; year: number; make: string; model: string; mileage: number | null; size: string; def: boolean; placa4: string | null; vin4: string | null; quitado: string | null };
+export async function vehiculos360(userId: string, verPlaca: boolean): Promise<Vehiculo360[]> {
+  if (!esId(userId)) return [];
+  return (await db().query<Vehiculo360>(
+    `select id::text, year, make, model, mileage, size, is_default as def, case when $2::boolean then right(plate, 4) end as placa4, case when $2::boolean then right(vin, 4) end as vin4,
+            removed_at::text as quitado
+       from user_vehicles where user_id = $1 order by user_vehicles.removed_at is not null, user_vehicles.is_default desc, user_vehicles.created_at desc, user_vehicles.id limit 30`, [userId, verPlaca])).rows;
+}
+/* «Ver como» (Super Admin, lib/datos vistaPrevia) nunca lleva la placa ni el VIN (cambio 10): ni los de Mis vehículos ni la copia de la cita. */
+const PLACA_VIN = new Set(["plate", "vin", "customer_plate", "customer_vin"]);
+export function sinPlacaNiVin<T extends Record<string, unknown>>(f: T): T {
+  return Object.fromEntries(Object.entries(f).map(([k, x]) => [k, PLACA_VIN.has(k) && x != null ? "••••" : x])) as T;
 }

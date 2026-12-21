@@ -6,6 +6,7 @@ import { useState } from "react";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAvisosVivo } from "@/lib/avisos-vivo-cliente";
 import { avisoAbrir, avisosLeerTodo } from "./acciones";
+import { recApagar, recAplazar, recReservar } from "../cuenta/vehiculos/acciones";
 import type { misAvisos } from "@/lib/avisos";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../cuenta/Marco";
 import { useAhora } from "@/lib/ahora";
@@ -13,7 +14,10 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type D = Awaited<ReturnType<typeof misAvisos>>;
 const IC: Record<string, string> = { ord_ok: "bag", ord_no: "bag", ord_ready: "bag", ord_way: "truck", rsv_ok: "calendar", rsv_alt: "calendar", rsv_no: "calendar", job_reply: "brief", help_reply: "help", help_done: "help", mod_hide: "shield", biz_req: "store", biz_help: "help", biz_job: "brief",
-  com_comment: "chat", com_reply: "chat", com_mention: "users", com_react: "heart", com_best: "star", com_votes_10: "heart", com_follow: "users" };
+  com_comment: "chat", com_reply: "chat", com_mention: "users", com_react: "heart", com_best: "star", com_votes_10: "heart", com_follow: "users", veh_recordatorio: "car", veh_retiro: "warning" };
+/* D-4 · El aviso de un recordatorio del carro lleva sus botones (Carfax Car Care): Reservar, Ya lo hice (abre la página del vehículo y pide el millaje),
+   En 2 semanas y No me avises. El id y el ciclo salen del enlace del aviso que guardó el servidor; el servidor vuelve a comprobar todo con la sesión. */
+const REC = /^\/cuenta\/vehiculos\/([0-9a-f-]{36})\?rec=([0-9a-f-]{36})&c=(\d{1,9})$/;
 export function Bandeja({ d, es, yo, pagina }: { d: D; es: boolean; yo: Yo; pagina: boolean }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -27,9 +31,18 @@ export function Bandeja({ d, es, yo, pagina }: { d: D; es: boolean; yo: Yo; pagi
     setLeidos((L) => new Set(L).add(x.id));
     void avisoAbrir(x.id).then((r) => { const h = r.ok ? r.href : x.href; if (h) router.push(h); }).catch(() => { if (x.href) router.push(x.href); });
   };
+  const rec = (x: D["filas"][number]): [string, string, () => void][] | undefined => {
+    const m = x.tpl === "veh_recordatorio" && x.href ? REC.exec(x.href) : null;
+    if (!m) return undefined;
+    const id = m[2]!, hecho = (ok: boolean, si: string, siEn: string) => { setLeidos((L) => new Set(L).add(x.id)); void avisoAbrir(x.id); ui.toast(ok ? E2(si, siEn) : E2("Ese recordatorio ya cambió.", "That reminder already changed.")); refrescar(router); };
+    return [[E2("Reservar", "Book"), "primary", () => { void recReservar(id).then((r) => { if (r.ok && r.href) router.push(r.href); else hecho(false, "", ""); }); }],
+      [E2("Ya lo hice", "Done"), "secondary", () => { setLeidos((L) => new Set(L).add(x.id)); void avisoAbrir(x.id); router.push(`${x.href}&hecho=1`); }],
+      [E2("En 2 semanas", "In 2 weeks"), "secondary", () => { void recAplazar(id).then((r) => hecho(r.ok, "Te lo recordamos en 2 semanas.", "We will remind you in 2 weeks.")); }],
+      [E2("No me avises", "Stop"), "secondary", () => { void recApagar(id).then((r) => hecho(r.ok, "No te avisamos más de esto.", "We will not remind you about this anymore.")); }]];
+  };
   const todo = () => { setLeidos(new Set(d.filas.map((x) => x.id))); void avisosLeerTodo().then((r) => { if (!r.ok) ui.toast(E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); else refrescar(router); }); };
   const fila = (x: D["filas"][number]) => { const leido = x.leido || leidos.has(x.id); return { key: x.id, ic: IC[x.tpl] ?? "bell", ibg: leido ? "rgba(11,14,18,.05)" : undefined, ifg: leido ? "rgba(11,14,18,.6)" : undefined, al: "flex-start" as const,
-    t: x.title, tag: leido ? null : [E2("NUEVA", "NEW"), "action"] as [string, string], s: hace(x.at), x: x.body, chev: !!x.href, on: () => abrir(x) }; };
+    t: x.title, tag: leido ? null : [E2("NUEVA", "NEW"), "action"] as [string, string], s: hace(x.at), x: x.body, chev: !!x.href, on: () => abrir(x), acts: rec(x) }; };
   const B: Bloque[] = [];
   const nuevas = d.filas.filter((x) => !x.leido && !leidos.has(x.id)), anteriores = d.filas.filter((x) => x.leido || leidos.has(x.id));
   if (!d.filas.length) B.push({ type: "empty", ic: "bell", t: E2("No tienes notificaciones", "No notifications yet"), s: E2("Aquí te avisamos cuando acepten tu pedido, confirmen tu mesa, respondan tu solicitud o alguien comente o le guste lo que publicas en la Comunidad.", "We let you know here when your order is accepted, your table is confirmed, your request gets a reply or someone comments on or likes what you post in the Community.") });
