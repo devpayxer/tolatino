@@ -1,6 +1,6 @@
 # Mapa · Catálogo por subcategoría
 
-Mapa del 20 dic (commit 458a61bf). Si el código cambió, manda el código: actualiza este mapa en el mismo commit.
+Mapa del 20 dic (commit 458a61bf), al día con la 0519 (catálogo abierto, CA-1a, 21 dic). Si el código cambió, manda el código: actualiza este mapa en el mismo commit.
 
 ## 1. Tablas (base local, `pg_constraint`)
 | Pieza | Nace en | Contenido hoy |
@@ -8,6 +8,8 @@ Mapa del 20 dic (commit 458a61bf). Si el código cambió, manda el código: actu
 | `subcategory_profiles` | `0484_catalogo_por_subcategoria.sql:24` | PK `subcategory_id` (FK `subcategories`), `family`, `cta`, `kinds text[]`, `ask jsonb`, `biz_fields text[]`, `staff_label jsonb`, `updated_at/by`. 40 filas, todas `NEG-AUTO-*` |
 | `service_templates` | `0484…:48` | `id`, `subcategory_id`, `key`, `sort`, `name`, `descr`, `svc_kind`, `duration_min`, `attrs`, `questions`, `coordina`, `status`, `updated_*`; único `(subcategory_id, key)`. 428 filas. Sin columna de precio |
 | `items.subcategory_id`, `items.template_id` | `0484…:80-81` | Columnas nulas; FK `items_subcategory_fk` e `items_template_fk` (`not valid`, :84-87) |
+| `categories.catalog_on` | `0519_catalogo_abierto_base.sql` §1 | boolean, por defecto false; true solo en `NEG-AUTO`. Experiencia por subcategoría encendida (el código todavía lee `CATEGORIAS_CON_EXPERIENCIA`: lo cambia CA-2) |
+| `catalog_families` | `0519…` §2 | PK `(category_id, key)`, `key ~ '^[a-z0-9_]{2,40}$'`, `sort`, `name {es,en}` (check como `staff_label`), `status` on/off, `updated_at/by` (mapa de datos: equipo). 10 filas de `NEG-AUTO` (nombres de `FAMILIA_PUB`, orden de `AUTO_FAMILIAS`). Nada se borra (disparador) |
 | `subcategory_merges.item_ids` | `0484…:95` | Fusionar/separar (`catalogo_fusionar`, `catalogo_separar`, :104-154) mueven `items.subcategory_id` |
 | `businesses.subcategory_ids`, `businesses.category_attrs` (`->'esp'`) | previas | Las lee `lib/oficios.ts` (esp) y las consultas de categoría; 0486 solo agrega filtros y sinónimos de Auto |
 
@@ -16,9 +18,10 @@ Otras migraciones del motor (solo Auto): 0485 carga de contenido; 0486 `filter_o
 Checks vigentes (consulta `pg_get_constraintdef`):
 | Columna | Valores permitidos | ¿Cerrado a Auto? |
 |---|---|---|
-| `family` | taller, rapido, domicilio, cotiza, cristales, estetica, llantas, urgencia, piezas, flota | Sí: son las familias de Auto |
+| `family` | sin check desde la 0519: disparador `subcategory_profiles_familia` (insert / update of family, subcategory_id) exige una fila de `catalog_families` encendida de la categoría de la subcategoría; toma la familia `for share` y después la subcategoría `for share` | No (las familias son datos por categoría) |
 | `cta` | reservar, cotizar, pedir, llamar, piezas | No (genéricos; «piezas» es de Auto) |
-| `kinds` / `svc_kind` | lista de 35 formas (fijo, desde, cotiza, diag, lav, goma, insp, grua, visita, hora, area, pres, emer, plan, cons, tele, walk, free, proc, pct, pack, unid, asiento, priv, caja, cover, lista, mesa, vip, evento, fecha, curso, mes, semana, clase); `kinds` con ≥ 1 | No: ya incluye las de otros rubros |
+| `kinds` / `svc_kind` | lista de 35 formas (fijo, desde, cotiza, diag, lav, goma, insp, grua, visita, hora, area, pres, emer, plan, cons, tele, walk, free, proc, pct, pack, unid, asiento, priv, caja, cover, lista, mesa, vip, evento, fecha, curso, mes, semana, clase); `kinds` admite vacío desde la 0519 (`subcategory_profiles_kinds_ok`: perfil solo de productos); `svc_kind` nulo solo si `module` no es `svc` | No: ya incluye las de otros rubros |
+| `service_templates.module` / `unit` / `shop_kind` (0519) | `module` svc, menu, shop (por defecto svc); `unit` los de `items.unit` (0022: u, lb, hora, dia, semana, mes, persona); `shop_kind` los de `items.shop_kind` (0064: peso, unid, plato, talla, plan, serv). Checks `service_templates_module_ok`, `_unit_ok`, `_shop_kind_ok`, `_kind_modulo` (`svc_kind` no nulo ⇔ `module = 'svc'`), `_producto` (unit y shop_kind nulos en svc; shop_kind solo en shop; peso ⇔ lb) | No |
 | `ask` | solo claves veh, vin, fotos, ubic (req/opt/no), sintomas, seguro (booleanos) | Sí en las claves (vocabulario de vehículo) |
 | `biz_fields` | ≤ 20, cada clave `^[a-z0-9_]{2,40}$` (la lista de claves vive en el servidor, ESP) | No en la base |
 | `staff_label` | nulo u objeto `{es,en}`, es 2–40, en ≤ 40 | No |
@@ -26,6 +29,17 @@ Checks vigentes (consulta `pg_get_constraintdef`):
 | `questions` | arreglo ≤ 3 de objetos con `es` | No |
 | `status` | on, off | No |
 Ningún check de estas tablas nombra `NEG-AUTO` (consulta `pg_get_constraintdef ilike '%NEG-AUTO%'`: 0 filas).
+
+Disparadores de la 0519 (todos `check_violation`, 23514; prueba `pruebas/e2e/cat-abierto-base.cjs`):
+| Disparador | Tabla y momento | Regla |
+|---|---|---|
+| `subcategory_profiles_familia` | `subcategory_profiles` before insert / update of family, subcategory_id | familia encendida de la categoría de la subcategoría |
+| `catalog_families_en_uso` | `catalog_families` before update of status, key, category_id / delete | apagar (o cambiar clave o categoría de) una familia que nombra un perfil se rechaza; borrar, siempre |
+| `subcategories_mover_ligada` | `subcategories` before update of category_id | no se mueve si tiene perfil, plantillas o `items.subcategory_id` (`acciones-catalogo.ts` `subMover` ya lo impedía solo para el perfil) |
+| `items_plantilla_sin_precio` | `items` before insert / update of status, sell, price_cents, template_id, module, removed_at, `when template_id is not null and module in ('menu','shop')` | un plato o producto de plantilla sin quitar no puede quedar `status = 'live'` y `sell` con `price_cents <= 0` (se rechaza, no se corrige). No usa `status = 'hidden'` (eso es «lo ocultó To'Latino»). Que no se vea a $0 lo deben repetir `PLATO_VIVO` y `PRODUCTO_MERCADO_VIVO` (CA-2; hoy no miran `sell`) |
+Orden de bloqueos (cambio 7 de la revisión): categoría → familia → subcategoría → perfil → plantilla.
+
+**Cargas con `on conflict do nothing`** (la siembra de familias de la 0519 y las del generador, 0485/0502): solo insertan lo que falta; **no corrigen lo ya cargado** (un nombre, un orden o un estado distinto en la base se queda). Para corregir, una migración con `update` explícito.
 
 ## 2. Fuente y guardián
 - Fuente: `packages/db/catalogo/auto.json` (único archivo). Forma: `{categoria:"NEG-AUTO", version:1, subcategorias:[{id, nombre, familia, cta, kinds[], ask{}, biz_fields[], equipo{es,en}, servicios:[{key, es, en, desc{es,en}, kind, dur, attrs{}, preguntas[{es,en}], coordina?}]}]}`.
@@ -98,6 +112,6 @@ Otros comparados por texto: `fe-comun.ts:59`, `fe-publico.ts:66,135`, `fe.ts:40`
 5. `lib/categoria.ts:213,215` (`perfilSub` solo `NEG-AUTO`); `CategoriaVista.tsx:76`; `categoria-vista.ts:175-187` (`AUTO_FAMILIAS`, `catorce("NEG-AUTO"…)`).
 6. `lib/oficios-publico.ts:56,58` (`category_id in ('NEG-AUTO','NEG-HOGAR')`, rubro auto/hogar); `lib/visitas.ts:57,61`; `lib/solicitudes.ts:111,562,600,610,796,905`.
 7. `catalogo-sub-comun.ts`: `FAMILIA_PUB`:71, `CTA_ETIQ`:78, `ESP`:43, `MARCAS`:25, `TIPOS_VEH`:36, `VEH_COMPAT`/`ESP_FILTRO`/`VEH_FILTRO`:86-90, `ASK_ETIQ`:93; `catalogo-sub.ts:13` `FAMILIAS`.
-8. Base: check `family` de `subcategory_profiles` (0484:26) y claves de `ask` (0484:34).
+8. Base: claves de `ask` (0484:34). (El check `family` de 0484:26 salió en la 0519: ahora son filas de `catalog_families`.)
 9. Fuente: `scripts/catalogo/generar.mjs:23` (rubro por defecto `auto`) y `:32-34` (lee `KINDS.<rubro>`); solo existe `packages/db/catalogo/auto.json`.
 10. Guardián `run.mjs:3110` (rutas fijas, `KINDS[rubro]`, `CATEGORIAS_CON_EXPERIENCIA`).
