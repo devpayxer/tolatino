@@ -17,7 +17,7 @@ import { HojaCasa, HojaVehiculo, PreguntasServicio, SZ, casaMeta, compatCasa, co
 import { horasDeVisita, pedirVisita, zonaCarro } from "./acciones";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { TOPE_UNIDAD, cantidadInicial, cantidadPregunta, cantidadTexto, unidadDe } from "@/lib/oficios-texto";
+import { TOPE_UNIDAD, cantidadInicial, cantidadPregunta, cantidadTexto, normalizarMedida, unidadDe } from "@/lib/oficios-texto";
 import type { AskServicio } from "@/lib/catalogo-sub";
 import type { DirGuardada, EntradaLugar } from "@/lib/lugar-auto";
 import { LugarCarro, claveLugar, textoLugar, type ZonaLugar } from "../../../../_dir/LugarCarro";
@@ -63,9 +63,12 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   // Cierre de Auto (CT) · Un servicio por goma, sensor o eje pide cuántas (4 en llantas y sensores, 1 en ejes; con garantía, 1 y sin selector). El servidor valida y cobra.
   const uni = warr ? null : unidadDe(s), tope = uni ? TOPE_UNIDAD[uni] : 1;
   const [cant, setCant] = useState(() => (uni ? Math.min(tope, inicial.n ?? cantidadInicial(uni)) : 1));
+  // C-2b · La medida de las llantas (solo en un servicio por llanta): precargada con la del vehículo; «No la sé» la deja vacía y el precio no cambia. El servidor la normaliza y decide si vale.
+  const [medidaT, setMedidaT] = useState<string | null>(null), [noSe, setNoSe] = useState(false), medidaId = useId();
+  const pideMedida = uni === "goma", medida = medidaT ?? (vehM === "no" ? null : v.veh?.tire) ?? "";
   const q = useMemo(() => ({ svc: svcId, opts: inicial.opts, adds: inicial.adds, z: zSel, w: inicial.w, n: cant }), [svcId, inicial, zSel, cant]);
   const tam = vehU?.size ?? null;
-  useEffect(() => { let vivo = true; setCargando(true); void horasDeVisita(op.negocio.id, q, i, tam).then((x) => { if (!vivo) return; setHoras(x); setCargando(false); if (x && i === 0 && !x.sl.some((h) => h.free) && x.sig) setI(x.sig.i); }); return () => { vivo = false; }; }, [op.negocio.id, q, i, tam]);
+  useEffect(() => { let vivo = true; setCargando(true); void horasDeVisita(op.negocio.id, q, i, tam, pre?.num ?? null).then((x) => { if (!vivo) return; setHoras(x); setCargando(false); if (x && i === 0 && !x.sl.some((h) => h.free) && x.sig) setI(x.sig.i); }); return () => { vivo = false; }; }, [op.negocio.id, q, i, tam, pre?.num]);
 
   // Precio y tiempo de lo elegido (la vista; el servidor recalcula al enviar).
   const szI = a.sz ? (tam ? (tam === "c" ? 0 : tam === "v" ? 2 : 1) : zSel) : null;
@@ -117,7 +120,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
     if (!listo || ocupado || hSel == null) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await pedirVisita(op.negocio.id, { ...q, i, m: hSel, nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), pre: pre?.num ?? null, warr, luces, area, acceso: auto ? null : acceso, accesoNota: accNota, landlord, piezas, ...(dom ? { lugar } : {}),
+    const r = await pedirVisita(op.negocio.id, { ...q, ...(pideMedida ? { medida: noSe ? null : medida.trim() || null } : {}), i, m: hSel, nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), pre: pre?.num ?? null, warr, luces, area, acceso: auto ? null : acceso, accesoNota: accNota, landlord, piezas, ...(dom ? { lugar } : {}),
       ...(P ? { resp: resp.slice(0, P.preguntas.length), seguro: P.ask.seguro ? seguro : null } : {}) })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/cita/${r.numero}`); return; }
@@ -126,7 +129,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
     if (V.pide(r, () => { void enviar(); })) { setOcupado(false); return; }
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
     if ("tarjeta" in r && r.tarjeta && tarjeta) { setDeclinada(tarjeta.pm); clave.current = uuid(); }
-    if ("hora" in r && r.hora) { setH(null); setPaso(1); void horasDeVisita(op.negocio.id, q, i, tam).then(setHoras); }
+    if ("hora" in r && r.hora) { setH(null); setPaso(1); void horasDeVisita(op.negocio.id, q, i, tam, pre?.num ?? null).then(setHoras); }
   };
   const sigue = () => { if (!okPaso) return; if (paso === 2) return void enviar(); setPaso(paso + 1); window.scrollTo({ top: 0 }); };
   const T = auto ? [E2("Tu carro", "Your car"), E2("Día y hora", "Day and time"), E2("Revisa y envía", "Review and send")] : [E2("Tu casa", "Your home"), E2("Franja de llegada", "Arrival window"), E2("Revisa y envía", "Review and send")];
@@ -174,6 +177,15 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
         <div className="flex items-center justify-between gap-3"><div className="min-w-0"><div className={K}>{cantidadPregunta(uni, es)}</div>
           <div data-cant-total className="mt-1 text-[11.5px] font-medium text-ink/60">{unitL ? `${cant} × ${unitL} = ${dinero(total - extraT)}` : E2(`Hasta ${tope}`, `Up to ${tope}`)}</div></div>
           <div data-cant className="flex-none"><QtyStepper decLabel={E2("Uno menos", "One less")} incLabel={E2("Uno más", "One more")} value={cant} onDec={() => { setCant(Math.max(1, cant - 1)); setH(null); setHoras(null); }} onInc={() => { if (cant < tope) { setCant(cant + 1); setH(null); setHoras(null); } }} /></div></div>
+      )}
+      {pideMedida && (
+        <div>
+          <div className="flex items-center justify-between gap-2.5"><label htmlFor={medidaId} className={K}>{E2("MEDIDA DE TUS LLANTAS", "YOUR TIRE SIZE")}</label>
+            <Chip variant={noSe ? "selected" : "filter"} onClick={() => setNoSe(!noSe)}>{E2("No la sé", "I don't know")}</Chip></div>
+          <input id={medidaId} data-medida value={noSe ? "" : medida} disabled={noSe} onChange={(e) => setMedidaT(e.target.value.slice(0, 20))} placeholder="225/65R17" inputMode="text" autoCapitalize="characters" autoComplete="off"
+            className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-[13px] font-mono text-[13px] font-medium outline-none disabled:bg-ink/[.04]" />
+          <div className="mt-1.5 text-pretty text-[11.5px] font-medium leading-[1.45] text-ink/60">{noSe ? E2("Está bien: el negocio la revisa cuando llegues.", "That is fine: the business checks it when you arrive.") : E2("Está en el costado de la llanta, por ejemplo 225/65R17. Se guarda en tu vehículo.", "It is on the sidewall of the tire, for example 225/65R17. It is saved to your vehicle.")}</div>
+        </div>
       )}
       {auto && sinto && ["diag", "desde", "cotiza"].includes(s.k) && (
         <div><div className={K}>{E2("¿QUÉ LUCES ESTÁN ENCENDIDAS? · OPCIONAL", "WHICH LIGHTS ARE ON? · OPTIONAL")}</div>
@@ -226,7 +238,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   );
   const resR: [string, string][] = P ? [...(P.ask.seguro && seguro != null ? [[E2("SEGURO", "INSURANCE"), seguro ? E2("Sí, va por seguro", "Yes, insurance") : E2("No", "No")] as [string, string]] : []),
     ...P.preguntas.slice(0, 3).flatMap((q, i) => (resp[i]?.trim() ? [[nm(q), resp[i]!.trim()] as [string, string]] : []))] : [];
-  const filas: [string, string][] = [[E2("SERVICIO", "SERVICE"), nm(s.name)], ...(uni ? [[E2("CANTIDAD", "QUANTITY"), cantidadTexto({ n: cant, u: uni }, es)] as [string, string]] : []), ...(vehM === "no" || (vehM === "opt" && !v.veh) ? [] : [[auto ? E2("VEHÍCULO", "VEHICLE") : E2("CASA", "HOME"), auto && vehU ? vehName(vehU, es) : v.casa?.dir ?? "—"] as [string, string]]),
+  const filas: [string, string][] = [[E2("SERVICIO", "SERVICE"), nm(s.name)], ...(uni ? [[E2("CANTIDAD", "QUANTITY"), cantidadTexto({ n: cant, u: uni, m: pideMedida && !noSe ? (normalizarMedida(medida) || null) : null }, es)] as [string, string]] : []), ...(vehM === "no" || (vehM === "opt" && !v.veh) ? [] : [[auto ? E2("VEHÍCULO", "VEHICLE") : E2("CASA", "HOME"), auto && vehU ? vehName(vehU, es) : v.casa?.dir ?? "—"] as [string, string]]),
     ...(verPlaca && vehU ? [[E2("PLACA O VIN", "PLATE OR VIN"), [vehU.placa, vehU.vin].filter(Boolean).join(" · ")] as [string, string]] : []), ...resR,
     [E2("CUÁNDO", "WHEN"), cuandoL], ...(auto ? [[E2("TU CARRO", "YOUR CAR"), a.days ? E2(`En el taller ${a.days[0]}–${a.days[1]} días`, `At the shop ${a.days[0]}–${a.days[1]} days`) : dom ? E2("Van a donde está tu carro", "They come to where your car is") : wL] as [string, string]] : [[E2("DÓNDE", "WHERE"), area ? (AREAS(es).find((z) => z[0] === area)?.[1] ?? "") : E2("Tu casa", "Your home")] as [string, string]]),
     ...(dom && lugar ? [[E2("DÓNDE ESTÁ", "WHERE IT IS"), textoLugar(lugar, dirs)] as [string, string]] : dom && pre?.lugar ? [[E2("DÓNDE ESTÁ", "WHERE IT IS"), E2("El lugar de tu pre-estimado", "The place from your pre-estimate")] as [string, string]] : []),
