@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { CotAdminFila } from "@/lib/admin-cotizaciones";
 import { MOTIVOS_CIERRE } from "@/lib/admin-cotizaciones-comun";
+import { FLOTA_CADA_ETIQ, FLOTA_TIPO_ETIQ } from "@/lib/solicitudes-comun";
 import type { ResAdm } from "./acciones-colas";
 import { cotizacionCerrar } from "./acciones-cotizaciones";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
@@ -49,7 +50,8 @@ export function CotizacionesAdmin({ filas, sigue, nombres, puedeCerrar }: { fila
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); setSel(null); refrescar(router); };
   const ESTADO = estadoDe(E2);
   const ciu = (id: string) => nombres[id] ?? id.toUpperCase();
-  const tipo = (f: CotAdminFila) => f.mode === "pz" ? E2("Pieza", "Part") : E2("Cotización", "Quote");
+  const tipo = (f: CotAdminFila) => f.mode === "pz" ? E2("Pieza", "Part") : f.mode === "tr" ? E2("Traslado", "Transport") : f.flota ? E2("Flota", "Fleet") : E2("Cotización", "Quote");
+  const nm = (b: { es: string; en: string }) => (en ? b.en : b.es);
   const rubro = (f: CotAdminFila) => f.rubro === "auto" ? "Auto" : f.rubro === "hogar" ? E2("Hogar", "Home") : f.rubro;
   const resp = (f: CotAdminFila) => f.destinos.filter((d) => d.reply !== null).length;
   const svc = (f: CotAdminFila) => (en ? f.svc?.en : f.svc?.es) || f.svc?.es || "";
@@ -74,6 +76,9 @@ export function CotizacionesAdmin({ filas, sigue, nombres, puedeCerrar }: { fila
         { k: E2("ESTADO", "STATUS"), v: ESTADO[f.st]?.t ?? f.st }, { k: E2("PEDIDA", "SENT"), v: cuando(f.at, en) },
         { k: E2("PERSONA", "PERSON"), v: f.quien }, { k: E2("VEHÍCULO", "VEHICLE"), v: f.veh ?? "—" },
         ...(f.pieza ? [{ k: E2("PIEZA", "PART"), v: f.pieza }] : []),
+        ...(f.tr ? [{ k: E2("FECHA DESEADA", "WANTED DATE"), v: f.tr.fecha }, { k: E2("¿ENCIENDE?", "STARTS?"), v: f.tr.enc ? E2("Sí", "Yes") : E2("No", "No") }, { k: E2("¿RUEDA?", "ROLLS?"), v: f.tr.rueda ? E2("Sí", "Yes") : E2("No", "No") },
+          { k: E2("LUGARES", "PLACES"), v: E2(`Solo la ciudad: ${ciu(f.ciudad)}`, `City only: ${ciu(f.ciudad)}`) }] : []),
+        ...(f.flota ? [{ k: E2("VEHÍCULOS", "VEHICLES"), v: String(f.flota.n) }, { k: E2("TIPOS", "TYPES"), v: f.flota.tipos.map((t) => nm(FLOTA_TIPO_ETIQ[t])).join(", ") }, { k: E2("CADA CUÁNTO", "HOW OFTEN"), v: nm(FLOTA_CADA_ETIQ[f.flota.cada]) }] : []),
         ...(f.seguro !== null ? [{ k: E2("VA POR SEGURO", "INSURANCE CLAIM"), v: f.seguro ? E2("Sí", "Yes") : E2("No", "No") }] : []),
         { k: E2("NEGOCIOS", "BUSINESSES"), v: E2(`${f.destinos.length} · respondieron ${resp(f)}`, `${f.destinos.length} · ${resp(f)} replied`) }] },
       ...(f.nota ? [{ type: "note", tone: "info", icon: "chat", t: f.nota } as Bloque] : []),
@@ -86,14 +91,14 @@ export function CotizacionesAdmin({ filas, sigue, nombres, puedeCerrar }: { fila
     else if (abierta(f) && puedeCerrar) B.push({ type: "acts", items: [{ l: E2("Cerrar la solicitud", "Close the request"), v: "danger", icon: "close", onClick: () => cerrar(f) }] });
     else if (abierta(f)) B.push({ type: "note", tone: "info", icon: "lock", t: E2("Tu rol ve la solicitud, pero no la cierra: lo hace quien modera.", "Your role sees the request but does not close it: whoever moderates does.") });
     else B.push({ type: "note", tone: "info", icon: "check", t: E2("Esta solicitud ya no está abierta: no hay nada que cerrar.", "This request is no longer open: there is nothing to close.") });
-    B.push({ type: "note", tone: "info", icon: "shield", t: E2("El equipo ve el nombre con inicial, el vehículo, las respuestas, la nota y las fotos. Nunca el teléfono, la dirección, la placa ni el VIN.", "The team sees the first name and initial, the vehicle, the answers, the note and the photos. Never the phone, the address, the plate or the VIN.") });
+    B.push({ type: "note", tone: "info", icon: "shield", t: E2("El equipo ve el nombre con inicial, el vehículo, las respuestas, la nota y las fotos. Nunca el teléfono, la dirección (ni el lugar de recogida o entrega de un traslado), la placa ni el VIN.", "The team sees the first name and initial, the vehicle, the answers, the note and the photos. Never the phone, the address, the plate or the VIN.") });
     return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={B} h1={desk ? 26 : 22} /><Toast t={toast} desk={desk} /></div>;
   }
 
   const B: Bloque[] = [
-    { type: "head", eye: E2("COLAS · AUTO Y HOGAR", "QUEUES · AUTO AND HOME"), t: E2("Cotizaciones y piezas", "Quotes and parts"), s: E2("Las cotizaciones a hasta 3 negocios y las preguntas por una pieza, las más nuevas primero, de la ciudad que elegiste arriba. Ábrelas para moderar: se ve el nombre con inicial, el vehículo, las respuestas, la nota y las fotos, nunca el teléfono, la dirección, la placa ni el VIN.", "Quote requests to up to 3 businesses and part requests, newest first, for the city you chose above. Open one to moderate it: you see the first name and initial, the vehicle, the answers, the note and the photos, never the phone, the address, the plate or the VIN."), onBack: () => router.push("/admin/colas"), h1: desk ? 26 : 22 },
+    { type: "head", eye: E2("COLAS · AUTO Y HOGAR", "QUEUES · AUTO AND HOME"), t: E2("Cotizaciones, piezas, traslados y flotas", "Quotes, parts, transport and fleets"), s: E2("Las cotizaciones a hasta 3 negocios y las preguntas por una pieza, las más nuevas primero, de la ciudad que elegiste arriba. Ábrelas para moderar: se ve el nombre con inicial, el vehículo, las respuestas, la nota y las fotos, nunca el teléfono, la dirección, la placa ni el VIN.", "Quote requests to up to 3 businesses and part requests, newest first, for the city you chose above. Open one to moderate it: you see the first name and initial, the vehicle, the answers, the note and the photos, never the phone, the address, the plate or the VIN."), onBack: () => router.push("/admin/colas"), h1: desk ? 26 : 22 },
   ];
-  B.push(filas.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: filas.map((x): Fila => ({ key: x.id, icon: x.mode === "pz" ? "store" : "quote", t: `${x.numero} · ${tipo(x)} · ${rubro(x)}`,
+  B.push(filas.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: filas.map((x): Fila => ({ key: x.id, icon: x.mode === "pz" ? "store" : x.mode === "tr" ? "truck" : "quote", t: `${x.numero} · ${tipo(x)} · ${rubro(x)}`,
     s: [svc(x), ciu(x.ciudad), E2(`${x.destinos.length} ${x.destinos.length === 1 ? "negocio" : "negocios"} · respondieron ${resp(x)}`, `${x.destinos.length} ${x.destinos.length === 1 ? "business" : "businesses"} · ${resp(x)} replied`), cuando(x.at, en)].join(" · "),
     tag: x.suyo ? E2("TUYA", "YOURS") : ESTADO[x.st]?.t ?? x.st, tone: x.suyo ? "neutral" : ESTADO[x.st]?.tone, onClick: () => setSel(x.id) })) }
     : { type: "empty", icon: "quote", t: E2("Nada por aquí", "Nothing here"), s: E2("Cuando alguien pida una cotización o pregunte por una pieza, aparece aquí.", "When someone asks for a quote or a part, it shows here.") });

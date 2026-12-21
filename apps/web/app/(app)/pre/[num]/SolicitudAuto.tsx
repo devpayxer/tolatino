@@ -1,5 +1,7 @@
 "use client";
-/* C-2a · Auto: lo que ve la persona de una cotización a hasta 3 talleres (Q-) y de una pregunta por una pieza (Z-). Comparación con lo más
+/* C-2b · Traslado (tr) y flota: la misma comparación; el traslado suma los dos lugares (los ve solo su dueña), la fecha, si enciende y rueda, y las millas del
+   recorrido «en línea recta» (como uShip y Montway: dos lugares, fecha, si rueda, precio y, solo al confirmar, la dirección exacta al transportista).
+   C-2a · Auto: lo que ve la persona de una cotización a hasta 3 talleres (Q-) y de una pregunta por una pieza (Z-). Comparación con lo más
    claro arriba: precio (o «hay que verlo»), qué incluye, cuánto tarda, millas y «el más bajo»; con «Reservar con este» al Booking de Auto
    (?pre=) o «Apartar con este» a la pantalla de recoger la pieza. Todo lo decide el servidor (el precio, si todavía se puede apartar); aquí solo
    se muestra. Se actualiza solo mientras espera. */
@@ -9,7 +11,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 import type { Destino, SolicitudVista } from "@/lib/solicitudes";
-import { PZ_LADO_ETIQ, type PzLado } from "@/lib/solicitudes-comun";
+import { FLOTA_CADA_ETIQ, FLOTA_TIPO_ETIQ, PZ_LADO_ETIQ, type PzLado } from "@/lib/solicitudes-comun";
 import { MOTIVOS_CIERRE } from "@/lib/admin-cotizaciones-comun";
 import { solicitudAccion } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -27,7 +29,10 @@ type Fila = [string, string];
 
 export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
-  const pz = s.mode === "pz", n = s.destinos.length;
+  const pz = s.mode === "pz", tr = s.mode === "tr", fl = !!s.form.flota, n = s.destinos.length;
+  const U = tr ? { s: "transportista", p: "transportistas", se: "carrier", pe: "carriers" } : fl ? { s: "negocio", p: "negocios", se: "business", pe: "businesses" } : { s: "taller", p: "talleres", se: "shop", pe: "shops" };
+  // Las millas del recorrido: de la recogida a la entrega, en línea recta (el servidor no usa servicio de rutas); las dos puntas son de la persona dueña.
+  const recorrido = tr && s.lugar?.dest ? millasRecta(s.lugar, s.lugar.dest) : null;
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null);
   // Mientras espera, se mira solo (cada 15 s).
   useEffect(() => { if (s.st !== "sent" && s.st !== "answered") return; const t = setInterval(() => refrescar(router), 15000); return () => clearInterval(t); }, [s.st, router]);
@@ -50,11 +55,11 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
     exp: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("SIN RESPUESTA", "NO REPLY"), E2(`Nadie respondió en ${s.plazo} h`, `Nobody replied in ${s.plazo} h`), E2("Mándala otra vez o pregunta a otros negocios.", "Send it again or ask other businesses.")],
     cx: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADA", "CANCELLED"), E2("Ya no la necesitas", "No longer needed"), E2("No se cobró nada.", "Nothing was charged.")],
   } : {
-    sent: ["clock", "bg-action/10", "var(--tl-action)", E2("ENVIADA", "SENT"), E2(`A ${n} ${n === 1 ? "taller" : "talleres"}`, `To ${n} ${n === 1 ? "shop" : "shops"}`), E2(`Tienen hasta el ${s.vence?.es ?? ""} para responder. Te avisamos con cada respuesta.`, `They have until ${s.vence?.en ?? ""} to reply. We notify you with each reply.`)],
+    sent: ["clock", "bg-action/10", "var(--tl-action)", E2("ENVIADA", "SENT"), E2(`A ${n} ${n === 1 ? U.s : U.p}`, `To ${n} ${n === 1 ? U.se : U.pe}`), E2(`Tienen hasta el ${s.vence?.es ?? ""} para responder. Te avisamos con cada respuesta.`, `They have until ${s.vence?.en ?? ""} to reply. We notify you with each reply.`)],
     part: ["dollar", "bg-pro/20", "var(--tl-pro-ink)", E2(`RESPONDIERON ${got.length} DE ${n}`, `REPLIED ${got.length} OF ${n}`), bajo ? E2(`Desde ${dinero(bajo)}`, `From ${dinero(bajo)}`) : "", E2("Puedes reservar ya o esperar a los demás.", "Book now or wait for the others.")],
-    all: ["dollar", "bg-signal/[.18]", "var(--tl-open-text)", E2("YA RESPONDIERON TODOS", "EVERYONE REPLIED"), got.length ? (bajo ? E2(`Desde ${dinero(bajo)}`, `From ${dinero(bajo)}`) : E2("Hay que verlo", "Needs a look")) : E2("Nadie lo hace", "Nobody does it"), got.length ? E2("Compara y reserva con uno. Los otros se cierran solos.", "Compare and book with one. The others close on their own.") : E2("Prueba con otros talleres.", "Try other shops.")],
+    all: ["dollar", "bg-signal/[.18]", "var(--tl-open-text)", E2("YA RESPONDIERON TODOS", "EVERYONE REPLIED"), got.length ? (bajo ? E2(`Desde ${dinero(bajo)}`, `From ${dinero(bajo)}`) : E2("Hay que verlo", "Needs a look")) : E2("Nadie lo hace", "Nobody does it"), got.length ? E2("Compara y reserva con uno. Los otros se cierran solos.", "Compare and book with one. The others close on their own.") : E2(`Prueba con otros ${U.p}.`, `Try other ${U.pe}.`)],
     used: ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("RESERVASTE", "YOU BOOKED"), elegido?.negocio.nombre ?? "", E2("Las otras cotizaciones se cerraron. No se cobró nada.", "The other quotes closed. Nothing was charged.")],
-    exp: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("SIN RESPUESTA", "NO REPLY"), E2(`Nadie respondió en ${s.plazo} h`, `Nobody replied in ${s.plazo} h`), E2("Mándala otra vez o pide a otros talleres.", "Send it again or ask other shops.")],
+    exp: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("SIN RESPUESTA", "NO REPLY"), E2(`Nadie respondió en ${s.plazo} h`, `Nobody replied in ${s.plazo} h`), E2(`Mándala otra vez o pide a otros ${U.p}.`, `Send it again or ask other ${U.pe}.`)],
     cx: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADA", "CANCELLED"), E2("Ya no la necesitas", "No longer needed"), E2("No se cobró nada.", "Nothing was charged.")],
   };
   // La cerró el equipo de To'Latino (no la persona): lo dice, con el motivo de la lista cerrada.
@@ -67,7 +72,13 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
   const reservar = (x: Destino) => router.push(`/n/${x.negocio.id}?tab=svc&of=${x.st === "see" && x.diag ? x.diag.id : (x.item ?? "")}&pre=${s.numero}`);
   const apartar = (x: Destino) => router.push(`/pre/${s.numero}/apartar?n=${encodeURIComponent(x.negocio.id)}`);
   const lado = s.form.lado && (s.form.lado in PZ_LADO_ETIQ) ? nm(PZ_LADO_ETIQ[s.form.lado as PzLado]) : null;
+  const diaTxt = (f: string) => new Date(`${f}T12:00:00Z`).toLocaleDateString(es ? "es-US" : "en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" });
   const filas: Fila[] = [
+    ...(tr && s.lugar ? [[E2("RECOGER", "PICK UP"), `${s.lugar.texto}${s.lugar.ref ? ` · ${s.lugar.ref}` : ""}`] as Fila] : []),
+    ...(tr && s.lugar?.dest ? [[E2("ENTREGAR", "DELIVER"), s.lugar.dest.texto] as Fila] : []),
+    ...(recorrido != null ? [[E2("RECORRIDO", "DISTANCE"), E2(`${recorrido} mi en línea recta`, `${recorrido} mi in a straight line`)] as Fila] : []),
+    ...(s.form.tr ? [[E2("FECHA DESEADA", "WANTED DATE"), diaTxt(s.form.tr.fecha)] as Fila, [E2("¿ENCIENDE?", "DOES IT START?"), s.form.tr.enc ? E2("Sí", "Yes") : E2("No", "No")] as Fila, [E2("¿RUEDA?", "DOES IT ROLL?"), s.form.tr.rueda ? E2("Sí", "Yes") : E2("No", "No")] as Fila] : []),
+    ...(s.form.flota ? [[E2("VEHÍCULOS", "VEHICLES"), String(s.form.flota.n)] as Fila, [E2("TIPOS", "TYPES"), s.form.flota.tipos.map((t) => nm(FLOTA_TIPO_ETIQ[t])).join(", ")] as Fila, [E2("CADA CUÁNTO", "HOW OFTEN"), nm(FLOTA_CADA_ETIQ[s.form.flota.cada])] as Fila] : []),
     ...(s.form.veh ? [[E2("VEHÍCULO", "VEHICLE"), `${s.form.veh.t}${s.form.veh.mi ? ` · ${s.form.veh.mi.toLocaleString("en-US")} mi` : ""}`] as Fila] : []),
     ...(pz && s.form.pieza ? [[E2("PIEZA", "PART"), s.form.pieza] as Fila] : [[E2("SERVICIO", "SERVICE"), nm(s.svc)] as Fila]),
     ...(pz && s.form.parte ? [[E2("NÚMERO DE PARTE", "PART NUMBER"), s.form.parte] as Fila] : []),
@@ -81,7 +92,7 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
   const acts: [string, string, () => void][] = abierta ? [["close", pz ? E2("Ya no la necesito", "No longer needed") : E2("Ya no las necesito", "No longer needed"), () => void hacer("cancelar")]]
     : cerrada === "exp" ? [["image", E2("Mandarla otra vez", "Send again"), () => void hacer("reenviar")]]
       : cerrada === "used" && s.cita ? [[pz ? "bag" : "calendar", pz ? E2("Ver tu apartado", "See your hold") : E2("Ver tu cita", "See your booking"), () => router.push(pz ? `/apartado/${s.cita}` : `/cita/${s.cita}`)]] : [];
-  const meta = (x: Destino) => x.millas != null ? `${x.millas} mi` : E2("Misma ciudad", "Same city");
+  const meta = (x: Destino) => x.millas != null ? (tr ? E2(`${x.millas} mi hasta donde recoge`, `${x.millas} mi to the pickup`) : `${x.millas} mi`) : E2("Misma ciudad", "Same city");
   const tarjeta = (x: Destino) => {
     const r = x.reply ?? {}, p = x.pz, esBajo = !!best && x === best, ok = util(x), elegida = x.st === "used";
     const quien = (<div className="flex items-center gap-3"><span className="h-10 w-10 flex-none rounded-xl bg-photo-bg" style={fondo(x.negocio.foto, 40)} />
@@ -89,7 +100,7 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
       {esBajo && <span className="flex-none rounded-[9px] bg-signal/20 px-2 py-1 font-mono text-[9px] font-bold tracking-[0.1em] text-open-text">{E2("EL MÁS BAJO", "LOWEST")}</span>}
       {elegida && <span className="flex-none rounded-[9px] bg-ink px-2 py-1 font-mono text-[9px] font-bold tracking-[0.1em] text-white">{E2("ELEGIDO", "CHOSEN")}</span>}</div>);
     if (!ok) {
-      const t = x.st === "sent" ? E2("Esperando respuesta", "Waiting for a reply") : x.st === "no" ? (pz ? E2("No la tiene", "Does not have it") : E2("No hace este trabajo", "Does not do this job")) : x.st === "expired" ? E2("No respondió a tiempo", "Did not reply in time") : x.st === "used" ? E2("Elegido", "Chosen") : E2("Cerrado", "Closed");
+      const t = x.st === "sent" ? E2("Esperando respuesta", "Waiting for a reply") : x.st === "no" ? (pz ? E2("No la tiene", "Does not have it") : tr ? E2("No hace este traslado", "Does not do this transport") : E2("No hace este trabajo", "Does not do this job")) : x.st === "expired" ? E2("No respondió a tiempo", "Did not reply in time") : x.st === "used" ? E2("Elegido", "Chosen") : E2("Cerrado", "Closed");
       return <div key={x.negocio.id} className={`${caja} flex flex-col gap-2 p-3.5 ${["no", "expired", "closed"].includes(x.st) ? "opacity-70" : ""}`}>{quien}<div className="text-[12.5px] font-semibold text-ink/60">{t}</div>{r.nota && <p className="m-0 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{r.nota}</p>}</div>;
     }
     if (pz && p) return (
@@ -120,7 +131,7 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
         <button type="button" aria-label={E2("Volver al negocio", "Back to the business")} onClick={() => router.push(vuelta ? `/n/${vuelta}?tab=svc` : "/")} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
         <div className="min-w-0 flex-1"><div className="truncate font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{pz ? (s.form.pieza ?? nm(s.svc)) : nm(s.svc)}</div>
-          <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${pz ? E2("PIEZA #", "PART #") : E2("COTIZACIONES #", "QUOTES #")}${s.numero}${s.form.veh ? ` · ${s.form.veh.t}` : ""}`.toUpperCase()}</div></div>
+          <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${pz ? E2("PIEZA #", "PART #") : tr ? E2("TRASLADO #", "TRANSPORT #") : fl ? E2("FLOTA #", "FLEET #") : E2("COTIZACIONES #", "QUOTES #")}${s.numero}${s.form.veh ? ` · ${s.form.veh.t}` : ""}`.toUpperCase()}</div></div>
       </div>
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
         {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
@@ -132,6 +143,7 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
         </div>
         <div data-screen-label="Cotización · comparar" className="flex flex-col gap-2.5">
           <div className={K}>{cerrada === "used" ? (pz ? E2("RESPUESTAS", "REPLIES") : E2("COTIZACIONES", "QUOTES")) : abierta && got.length ? E2("COMPARA Y ELIGE UNO", "COMPARE AND PICK ONE") : E2("A QUIÉN SE LO MANDASTE", "WHO YOU SENT IT TO")}</div>
+          {recorrido != null && <div data-recorrido className="flex items-center gap-2.5 rounded-[14px] bg-white px-3.5 py-3 border border-ink/[.07]"><Icon name="truck" size={16} color="var(--tl-ink)" /><span className="text-[12.5px] font-bold">{E2(`Recorrido: ${recorrido} mi en línea recta`, `Distance: ${recorrido} mi in a straight line`)}</span><span className="text-[11.5px] font-medium text-ink/60">{E2("de recoger a entregar", "pickup to delivery")}</span></div>}
           {s.destinos.map(tarjeta)}
         </div>
         <div className="grid"><OrderTracker steps={steps} /></div>
@@ -147,4 +159,11 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
       </div>
     </div>
   );
+}
+
+/* Millas en línea recta entre dos puntos (haversine). El servidor mide lo mismo con PostGIS para lo que ve el transportista; aquí es lo que ve la dueña de los dos lugares. */
+function millasRecta(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const R = 3958.8, rad = (g: number) => (g * Math.PI) / 180, dl = rad(b.lat - a.lat), dg = rad(b.lng - a.lng);
+  const h = Math.sin(dl / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dg / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(h)) * 10) / 10;
 }

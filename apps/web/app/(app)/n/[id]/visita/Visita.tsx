@@ -37,10 +37,11 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const LIGHTS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["ce", E2("Check engine", "Check engine")], ["bat", E2("Batería", "Battery")], ["temp", E2("Temperatura", "Temperature")], ["abs", E2("Frenos o ABS", "Brakes or ABS")], ["oil", E2("Aceite", "Oil")], ["tpms", E2("Presión de gomas", "Tire pressure")]]; };
 const AREAS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["cocina", E2("Cocina", "Kitchen")], ["bano", E2("Baño", "Bathroom")], ["sotano", E2("Sótano", "Basement")], ["cuarto", E2("Cuarto", "Bedroom")], ["sala", E2("Sala", "Living room")], ["afuera", E2("Afuera", "Outside")], ["toda", E2("Toda la casa", "Whole house")]]; };
 
-export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = null, pide = null, dom = false, dirs = [] }: {
+export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = null, pide = null, dom = false, dirs = [], trLugares = null }: {
   op: OficiosPublico; svcId: string; inicial: { opts: Record<string, number>; adds: number[]; w: string | null; z: number | null; n?: number | null }; es: boolean;
   pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; yo: boolean; pre?: { num: string; lo: number; hi: number; nota: string; mode: string; lugar?: boolean } | null; warr?: string | null;
   dom?: boolean; dirs?: DirGuardada[]; // Auto C1 · servicio a domicilio y las direcciones guardadas (sin punto) para «dónde está tu carro»
+  trLugares?: { origen: string; destino: string; millas: number | null } | null; // C-2b · con un traslado (pre tr): los dos lugares de la solicitud, sin editar; no se manda lugar
   pide?: AskServicio | null; // B3 · lo que pide el perfil de la subcategoría del servicio (null = sin perfil: todo como siempre)
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -117,7 +118,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
     if (!listo || ocupado || hSel == null) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await pedirVisita(op.negocio.id, { ...q, i, m: hSel, nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), pre: pre?.num ?? null, warr, luces, area, acceso: auto ? null : acceso, accesoNota: accNota, landlord, piezas, ...(dom ? { lugar } : {}),
+    const r = await pedirVisita(op.negocio.id, { ...q, i, m: hSel, nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), pre: pre?.num ?? null, warr, luces, area, acceso: auto ? null : acceso, accesoNota: accNota, landlord, piezas, ...(dom && pre?.mode !== "tr" ? { lugar } : {}),
       ...(P ? { resp: resp.slice(0, P.preguntas.length), seguro: P.ask.seguro ? seguro : null } : {}) })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/cita/${r.numero}`); return; }
@@ -201,7 +202,15 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
     </div>
   );
   // Auto C1 · A domicilio: dónde está el carro (guardadas primero, luego buscar una nueva); sin cuenta se mira y al elegir se manda a entrar.
-  const bloqueLugar = dom ? <LugarCarro es={es} dirs={dirs} valor={lugar} onValor={setLugar} onEntrar={yo ? undefined : entrar}
+  const bloqueLugar = pre?.mode === "tr" && trLugares ? (
+    <div data-pieza="lugares-traslado" className={`flex flex-col gap-3 p-4 ${caja}`}>
+      <div><div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("Recoger y entregar", "Pick up and deliver")}</div>
+        <div className="mt-1 text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Son los lugares de tu solicitud. Para cambiarlos, pide otra.", "These are the places from your request. To change them, make another request.")}</div></div>
+      {([[E2("RECOGER", "PICK UP"), trLugares.origen], [E2("ENTREGAR", "DELIVER"), trLugares.destino]] as [string, string][]).map(([k, t]) => (
+        <div key={k} className="flex items-center gap-3 rounded-[14px] bg-paper px-3.5 py-3"><span className="grid h-[34px] w-[34px] flex-none place-items-center rounded-[11px] bg-white"><Icon name="pin" size={16} color="var(--tl-ink)" /></span>
+          <span className="min-w-0 flex-1"><span className="block font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{k}</span><span className="mt-0.5 block text-pretty text-[13.5px] font-bold leading-[1.35]">{t}</span></span></div>))}
+      {trLugares.millas != null && <div className="text-[12px] font-semibold text-ink/60">{E2(`Recorrido: ${trLugares.millas} mi en línea recta`, `Distance: ${trLugares.millas} mi in a straight line`)}</div>}
+    </div>) : dom ? <LugarCarro es={es} dirs={dirs} valor={lugar} onValor={setLugar} onEntrar={yo ? undefined : entrar}
     zona={{ negocio: op.negocio.nombre, comprobar: (x) => zonaCarro(op.negocio.id, x), onZona: setZona }} /> : null;
   const bloqueHora = (
     <div className={`flex flex-col gap-4 p-4 ${caja}`}>
@@ -229,7 +238,8 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const filas: [string, string][] = [[E2("SERVICIO", "SERVICE"), nm(s.name)], ...(uni ? [[E2("CANTIDAD", "QUANTITY"), cantidadTexto({ n: cant, u: uni }, es)] as [string, string]] : []), ...(vehM === "no" || (vehM === "opt" && !v.veh) ? [] : [[auto ? E2("VEHÍCULO", "VEHICLE") : E2("CASA", "HOME"), auto && vehU ? vehName(vehU, es) : v.casa?.dir ?? "—"] as [string, string]]),
     ...(verPlaca && vehU ? [[E2("PLACA O VIN", "PLATE OR VIN"), [vehU.placa, vehU.vin].filter(Boolean).join(" · ")] as [string, string]] : []), ...resR,
     [E2("CUÁNDO", "WHEN"), cuandoL], ...(auto ? [[E2("TU CARRO", "YOUR CAR"), a.days ? E2(`En el taller ${a.days[0]}–${a.days[1]} días`, `At the shop ${a.days[0]}–${a.days[1]} days`) : dom ? E2("Van a donde está tu carro", "They come to where your car is") : wL] as [string, string]] : [[E2("DÓNDE", "WHERE"), area ? (AREAS(es).find((z) => z[0] === area)?.[1] ?? "") : E2("Tu casa", "Your home")] as [string, string]]),
-    ...(dom && lugar ? [[E2("DÓNDE ESTÁ", "WHERE IT IS"), textoLugar(lugar, dirs)] as [string, string]] : dom && pre?.lugar ? [[E2("DÓNDE ESTÁ", "WHERE IT IS"), E2("El lugar de tu pre-estimado", "The place from your pre-estimate")] as [string, string]] : []),
+    ...(pre?.mode === "tr" && trLugares ? [[E2("RECOGER", "PICK UP"), trLugares.origen] as [string, string], [E2("ENTREGAR", "DELIVER"), trLugares.destino] as [string, string]] : []),
+    ...(dom && lugar && pre?.mode !== "tr" ? [[E2("DÓNDE ESTÁ", "WHERE IT IS"), textoLugar(lugar, dirs)] as [string, string]] : dom && pre?.lugar && pre.mode !== "tr" ? [[E2("DÓNDE ESTÁ", "WHERE IT IS"), E2("El lugar de tu pre-estimado", "The place from your pre-estimate")] as [string, string]] : []),
     [E2("NEGOCIO", "BUSINESS"), op.negocio.nombre]];
   // Cómo se cobra (diseño payNote): hoy · al llegar o al dejarlo · al terminar.
   const como: [string, string][] = auto ? [[E2("Hoy", "Today"), dep ? E2(`Depósito de ${dinero(dep)}; se descuenta del total.`, `${dinero(dep)} deposit; taken off the total.`) : E2("No se cobra nada.", "Nothing is charged.")],

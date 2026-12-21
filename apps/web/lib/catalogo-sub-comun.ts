@@ -90,10 +90,12 @@ export const ESP_FILTRO: Record<string, string> = { transporte_cortesia: "cortes
 export const VEH_FILTRO: Record<string, string> = { moto: "veh-moto", diesel: "veh-diesel", rodante: "veh-rv", pesado: "veh-pesado" };
 
 /* Lo que se le pide al cliente (subcategory_profiles.ask), en claro. */
-export const ASK_ETIQ: Record<"veh" | "vin" | "fotos" | "ubic" | "sintomas" | "seguro", Bi2> = {
+export const ASK_ETIQ: Record<"veh" | "vin" | "fotos" | "ubic" | "sintomas" | "seguro" | "pq", Bi2> = {
   veh: { es: "Vehículo", en: "Vehicle" }, vin: { es: "Placa o VIN", en: "Plate or VIN" }, fotos: { es: "Fotos", en: "Photos" }, ubic: { es: "Ubicación", en: "Location" },
-  sintomas: { es: "Síntomas", en: "Symptoms" }, seguro: { es: "Seguro", en: "Insurance" },
+  sintomas: { es: "Síntomas", en: "Symptoms" }, seguro: { es: "Seguro", en: "Insurance" }, pq: { es: "Forma de cotizar", en: "Quote form" },
 };
+/* C-2b · Las dos formas de cotizar del perfil (ask.pq): traslado de un vehículo (dos lugares, fecha, si enciende y rueda) y flota (cuántos, tipos, cada cuánto). */
+export const PQ_ETIQ: Record<"flota" | "traslado", Bi2> = { flota: { es: "Flota", en: "Fleet" }, traslado: { es: "Traslado", en: "Transport" } };
 
 /* El botón del negocio patrocinado de la categoría con la MISMA regla que la ficha (n/[id]/Oficios.tsx accionDe): pedir y llamar llaman; piezas llama salvo que el negocio
    tenga tienda; sin citas en línea (o sin teléfono para llamar) queda el botón de siempre (null). Nunca «Pedir ahora»: ese flujo llega con otro mandato. */
