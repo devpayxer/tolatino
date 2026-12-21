@@ -5,7 +5,7 @@ _Actualizado: 13 dic 2026 (noche; ver «Ahora»). Antes: 11 dic 2026 (noche). An
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
 - **21 dic, noche (léelo primero al abrir sesión):** **mandato E de Auto (cierre de las tres puntas: alta del taller por subcategoría, Super Admin
   por subcategoría, panel y ficha, una prueba por familia, ayuda)** verificado y en subida (REVISION «21 dic · Mandato E de Auto»; migraciones
-  0509, 0512-0517; plan `docs/diseno/plan/auto-e.md`; lo que queda en LAUNCH «mandato E»). Con eso Auto queda completo. **Sigue sin parar (CX):**
+  0509, 0512-0518; plan `docs/diseno/plan/auto-e.md`; lo que queda en LAUNCH «mandato E»). Con eso Auto queda completo. **Sigue sin parar (CX):**
   (3) abrir la base del catálogo a cualquier categoría (`docs/mapas/catalogo-por-subcategoria.md`); (4) catálogo de las 16 categorías (tres a la
   vez, el fundador aprueba cada lista); (5) los cuatro flujos compartidos; (6) los flujos propios de cada categoría.
 - **21 dic, tarde (léelo primero al abrir sesión):** **mandato D de Auto (Mis vehículos, historial, progreso del taller, recordatorios) servido**
