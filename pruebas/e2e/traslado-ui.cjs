@@ -78,7 +78,7 @@ const J = (x) => JSON.stringify(x).replace(/'/g, "''");
   sql(`insert into booking_policies (business_id, auto_approve, deposit_cents, deposit_kinds) values ('${FICHA}', false, 0, '{}') on conflict (business_id) do update set auto_approve = false, deposit_cents = 0, deposit_kinds = '{}'`);
   hechos.miembros.push(sql(`insert into business_members (business_id, kind, display_name, status, show_on_page, takes_bookings) values ('${FICHA}', 'staff', 'Prueba Traslado UI', 'active', true, true) returning id`).split('\n')[0]);
   const tpl = sql(`select id from service_templates where subcategory_id = 'NEG-AUTO-39' and key = 'traslado_local_de_un_vehiculo'`);
-  const svc = (b) => { const id = sql(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, svc_attrs, subcategory_id, template_id, sell, status) values ('${b}', 'svc', '{"es":"Traslado de prueba","en":"Transport test"}'::jsonb, 0, 'cotiza', 60, '{"w":"dom"}'::jsonb, 'NEG-AUTO-39', ${tpl}, true, 'live') returning id`).split('\n')[0]; hechos.items.push(id); return id; };
+  const svc = (b) => { const id = sql(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, svc_attrs, subcategory_id, template_id, sell, status) values ('${b}', 'svc', '{"es":"Traslado de prueba","en":"Transport test"}'::jsonb, 5000, 'cotiza', 60, '{"w":"dom"}'::jsonb, 'NEG-AUTO-39', ${tpl}, true, 'live') returning id`).split('\n')[0]; hechos.items.push(id); return id; };
   const sF = svc(FICHA), sA = svc(A);
   const dueno = sql(`select u.id from users u where u.phone = '+1${DUENO}'`);
 

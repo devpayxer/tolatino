@@ -72,7 +72,7 @@ const J = (x) => JSON.stringify(x).replace(/'/g, "''");
   }
   sql(`insert into booking_policies (business_id, auto_approve, deposit_cents, deposit_kinds) values ('${FICHA}', false, 0, '{}') on conflict (business_id) do update set auto_approve = false, deposit_cents = 0, deposit_kinds = '{}'`);
   const tpl = sql(`select id from service_templates where subcategory_id = 'NEG-AUTO-30' and key = 'plan_de_mantenimiento_de_flota'`);
-  const svc = (b) => { const id = sql(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, svc_attrs, subcategory_id, template_id, sell, status) values ('${b}', 'svc', '{"es":"Flota de prueba","en":"Fleet test"}'::jsonb, 0, 'cotiza', 60, '{}'::jsonb, 'NEG-AUTO-30', ${tpl}, true, 'live') returning id`).split('\n')[0]; hechos.items.push(id); return id; };
+  const svc = (b) => { const id = sql(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, svc_attrs, subcategory_id, template_id, sell, status) values ('${b}', 'svc', '{"es":"Flota de prueba","en":"Fleet test"}'::jsonb, 5000, 'cotiza', 60, '{}'::jsonb, 'NEG-AUTO-30', ${tpl}, true, 'live') returning id`).split('\n')[0]; hechos.items.push(id); return id; };
   const sF = svc(FICHA), sA = svc(A);
   const dueno = sql(`select u.id from users u where u.phone = '+1${DUENO}'`);
 
