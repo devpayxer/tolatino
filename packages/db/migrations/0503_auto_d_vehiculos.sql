@@ -129,7 +129,7 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
 on conflict (key) do nothing;
 
 insert into config_keys (key, min, max, def, unit, section, label, help, editable, bloqueo, edit_in, sort) values
-  ('veh_recordatorios', 0, 1, 1, '{"es":"encendido","en":"on"}', 'hogar_auto', '{"es":"Recordatorios de tu carro","en":"Car reminders"}',
+  ('veh_recordatorios', 0, 1, 1, '{"es":"1 = sí · 0 = no","en":"1 = yes · 0 = no"}', 'hogar_auto', '{"es":"Recordatorios de tu carro","en":"Car reminders"}',
     '{"es":"1 = encendidos, 0 = apagados para todos. Cada persona puede apagarlos en Mi cuenta › Avisos.","en":"1 = on, 0 = off for everyone. Each person can turn them off in My account › Notifications."}', true, null, null, 60),
   ('veh_int_aceite_m', 1, 24, 6, '{"es":"meses","en":"months"}', 'hogar_auto', '{"es":"Cambio de aceite · cada cuántos meses","en":"Oil change · every how many months"}',
     '{"es":"Lo que llegue primero: estos meses o las millas.","en":"Whichever comes first: these months or the miles."}', true, null, null, 61),
@@ -141,7 +141,7 @@ insert into config_keys (key, min, max, def, unit, section, label, help, editabl
     '{"es":"Lo que llegue primero: estas millas o los meses.","en":"Whichever comes first: these miles or the months."}', true, null, null, 64),
   ('veh_int_insp_m', 6, 24, 12, '{"es":"meses","en":"months"}', 'hogar_auto', '{"es":"Inspección del estado · cada cuántos meses","en":"State inspection · every how many months"}',
     '{"es":"En Pennsylvania, una vez al año.","en":"In Pennsylvania, once a year."}', true, null, null, 65),
-  ('veh_recordatorio_hora', 7, 21, 10, '{"es":"hora","en":"hour"}', 'hogar_auto', '{"es":"Recordatorios del carro · a qué hora salen","en":"Car reminders · what hour they go out"}',
+  ('veh_recordatorio_hora', 7, 21, 10, '{"es":"hora (local)","en":"hour (local)"}', 'hogar_auto', '{"es":"Recordatorios del carro · a qué hora salen","en":"Car reminders · what hour they go out"}',
     '{"es":"Hora de la ciudad de la persona (7 a 21). Lo que vence de noche espera a esta hora.","en":"Hour in the person''s city (7 to 21). What comes due at night waits for this hour."}', true, null, null, 66)
 on conflict (key) do nothing;
 
