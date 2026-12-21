@@ -24,7 +24,7 @@ function fila(c: Ctx, x: FilaActividad): Fila {
   const ciudad = x.ciudad ? E2(`Mediana de tu ciudad: ${minTxt(x.ciudad.mediana, es)} (${x.ciudad.negocios} negocios)`, `Your city median: ${minTxt(x.ciudad.mediana, es)} (${x.ciudad.negocios} businesses)`)
     : E2("Mediana de tu ciudad: aún sin suficientes negocios para compararte", "Your city median: not enough businesses yet to compare you");
   const mejor = x.minResp != null && x.ciudad ? x.minResp <= x.ciudad.mediana : null;
-  return { key: x.sub || "sin", icon: "wrench", t: es ? x.es : x.en, s: linea, m: `${tuyo} · ${ciudad}`, tag: mejor == null ? null : mejor ? E2("MÁS RÁPIDO QUE LA MEDIANA", "FASTER THAN THE MEDIAN") : E2("MÁS LENTO QUE LA MEDIANA", "SLOWER THAN THE MEDIAN"),
+  return { key: x.sub || "sin", icon: "wrench", t: es ? x.es : x.en, s: linea, m: `${tuyo} · ${ciudad}`, tag: mejor == null ? null : mejor ? E2("MÁS RÁPIDO", "FASTER") : E2("MÁS LENTO", "SLOWER"),
     tone: mejor ? "signal" : "ink" };
 }
 export function actividadBloques(c: Ctx, a: ActividadPanel | undefined): Sec {
@@ -35,7 +35,7 @@ export function actividadBloques(c: Ctx, a: ActividadPanel | undefined): Sec {
   if (!a.filas.length) return { blocks: [head, { type: "note", tone: "info", icon: "clock", t: E2("Todavía no hay solicitudes ni citas en estos días. Cuando lleguen, las verás aquí por servicio.", "No requests or bookings yet in these days. When they arrive you will see them here by service.") } as Bloque], ed: null };
   const tot = a.filas.reduce((s, x) => ({ s: s.s + x.solicitudes, r: s.r + x.respondidas, e: s.e + x.elegidas, c: s.c + x.citas }), { s: 0, r: 0, e: 0, c: 0 });
   return { blocks: [head,
-    { type: "kpis", cols: "repeat(4,minmax(0,1fr))", items: [{ k: E2("SOLICITUDES", "REQUESTS"), v: String(tot.s) }, { k: E2("RESPONDIDAS", "REPLIED"), v: String(tot.r) }, { k: E2("ELEGIDAS", "CHOSEN"), v: String(tot.e) }, { k: E2("CITAS", "BOOKINGS"), v: String(tot.c) }] } as Bloque,
+    { type: "kpis", cols: "repeat(2,minmax(0,1fr))", items: [{ k: E2("SOLICITUDES", "REQUESTS"), v: String(tot.s) }, { k: E2("RESPONDIDAS", "REPLIED"), v: String(tot.r) }, { k: E2("ELEGIDAS", "CHOSEN"), v: String(tot.e) }, { k: E2("CITAS", "BOOKINGS"), v: String(tot.c) }] } as Bloque,
     { type: "group", k: E2("POR SERVICIO", "BY SERVICE"), first: true } as Bloque, { type: "rows", items: a.filas.map((x) => fila(c, x)) } as Bloque,
     { type: "note", tone: "ink", icon: "shield", t: E2(`La mediana de tu ciudad solo se muestra con ${a.minNegocios} negocios o más, sin contar el tuyo. Nunca ves a otros negocios ni a las personas.`, `Your city median only shows with ${a.minNegocios} businesses or more, not counting yours. You never see other businesses or the people.`) } as Bloque], ed: null };
 }
