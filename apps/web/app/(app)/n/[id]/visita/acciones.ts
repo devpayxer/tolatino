@@ -3,7 +3,7 @@
    horas no pide cuenta; enviar sí, y el servidor vuelve a revisar todo (vehículo o casa, opciones, hora, depósito). */
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { avisarCitaNueva } from "@/lib/citas";
-import { enviarVisita, horasVisita, type PedidoVisita, type VisitaIn } from "@/lib/visitas";
+import { enviarVisita, esTraslado, horasVisita, type PedidoVisita, type VisitaIn } from "@/lib/visitas";
 import { ENTORNO } from "@/lib/entorno";
 import { entradaLugar, zonaLugar, type ResZona } from "@/lib/lugar-auto";
 import { db } from "@/lib/db";
@@ -12,7 +12,10 @@ import { db } from "@/lib/db";
 // (el envío lo confirma con usarPre, del mismo servicio).
 // solo lectura
 export async function horasDeVisita(negocio: string, q: PedidoVisita, i: number, tam: string | null, pre?: string | null) {
-  return horasVisita(String(negocio ?? ""), q, Number(i), typeof tam === "string" && /^[csvmd]$/.test(tam) ? tam : null, typeof pre === "string" && /^[PQ]-\d{1,12}$/.test(pre));
+  const conPre = typeof pre === "string" && /^[PQ]-\d{1,12}$/.test(pre);
+  // C-2b · Con un traslado suyo (pre de modo «tr»), las horas son franjas de 2 h para recoger el carro.
+  const tr = conPre ? await esTraslado(db(), (await yo())?.id ?? null, pre) : false;
+  return horasVisita(String(negocio ?? ""), q, Number(i), typeof tam === "string" && /^[csvmd]$/.test(tam) ? tam : null, conPre, tr);
 }
 export async function pedirVisita(negocio: string, f: VisitaIn) {
   if (!(await mismoOrigen())) return { ok: false as const, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };

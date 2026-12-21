@@ -57,8 +57,8 @@ export function calcularVisita(s: OficioPub, q: PedidoVisita, tam: string | null
 const aDomicilio = (rubro: "auto" | "hogar", s: OficioPub) => rubro === "hogar" || (rubro === "auto" && s.a?.w === "dom");
 /* La franja que ocupa en la agenda: a domicilio = franja de 2 h (llega dentro); Auto en el taller = lo que dura (si lo deja o tarda días,
    se reserva la hora de entrega de 30 min y el trabajo sigue en el taller — decisión reversible, plan 4b, pregunta #4). */
-function ocupa(rubro: "auto" | "hogar", s: OficioPub, dur: number, w: string | null) {
-  if (aDomicilio(rubro, s)) return 120;
+function ocupa(rubro: "auto" | "hogar", s: OficioPub, dur: number, w: string | null, tr = false) {
+  if (tr || aDomicilio(rubro, s)) return 120;
   if (s.a?.days || w === "deja" || s.a?.w === "deja") return 30;
   return dur;
 }
@@ -80,15 +80,20 @@ const franjas = (L: Hueco[]) => L.filter((h) => h.m % 120 === 0);
 
 export type HorasVisita = { dias: { i: number; ymd: string; dow: number; num: string; off: boolean }[]; sl: Hueco[]; sig: { i: number; m: number } | null; dur: number; cents: number | null; rubro: "auto" | "hogar";
   dom: boolean }; // Auto C1 · franjas de 2 h (a domicilio: Hogar o Auto donde está el carro)
-export async function horasVisita(negocio: string, q0: PedidoVisita, i0: number, tam: string | null, conPre = false): Promise<HorasVisita | null> {
+/* C-2b · ¿El pre que trae la persona es un traslado SUYO (modo «tr»)? Su cita va a recoger el carro: franja de 2 h y los dos lugares de la solicitud. */
+export async function esTraslado(c: Q, userId: string | null, pre: string | null | undefined): Promise<boolean> {
+  if (!userId || typeof pre !== "string" || !/^Q-\d{1,10}$/.test(pre)) return false;
+  return !!(await c.query(`select 1 from service_requests where user_id = $1 and number = $2 and mode = 'tr' and rubro = 'auto'`, [userId, pre])).rowCount;
+}
+export async function horasVisita(negocio: string, q0: PedidoVisita, i0: number, tam: string | null, conPre = false, tr = false): Promise<HorasVisita | null> {
   // La cantidad, con Number() y Math.trunc (nunca el objeto crudo); calcularVisita decide si vale.
   const q: PedidoVisita = { ...q0, n: cantidadEntrada(q0?.n) };
   const c = db(), P = await preparar(c, negocio, q, conPre);
   if (!P || P === PM || !P.G.length) return null;
   const calc = calcularVisita(P.s, q, tam);
   if (!calc && !cantidadValida(P.s, q.n)) return null; // una cantidad que no vale no trae horas ni total (como un pedido que no vale)
-  const dur = ocupa(P.rubro, P.s, calc?.dur ?? 60, q.w);
-  const dom = aDomicilio(P.rubro, P.s), L = (k: number) => { const h = huecos(P.x, P.G, k, dur, 0, P.occ); return dom ? franjas(h) : h; };
+  const dur = ocupa(P.rubro, P.s, calc?.dur ?? 60, q.w, tr && P.rubro === "auto");
+  const dom = aDomicilio(P.rubro, P.s) || (tr && P.rubro === "auto"), L = (k: number) => { const h = huecos(P.x, P.G, k, dur, 0, P.occ); return dom ? franjas(h) : h; };
   const i = Math.max(0, Math.min(DIAS_V - 1, Math.floor(i0) || 0));
   const dias = Array.from({ length: DIAS_V }, (_, k) => { const ymd = fecha(P.x.hoy, k); return { i: k, ymd, dow: new Date(`${ymd}T12:00:00Z`).getUTCDay(), num: String(Number(ymd.slice(8))), off: !L(k).some((h) => h.free) }; });
   const sl = L(i).map((h) => ({ ...h, who: undefined }));
@@ -140,7 +145,9 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     if (P === PM) { await c.query("rollback"); return no("Pregunta el precio primero: depende de la medida de tus llantas.", "Ask for the price first: it depends on your tire size."); }
     if (!P) { await c.query("rollback"); return no("Ese servicio no se reserva en línea.", "That service is not booked online."); }
     const { x, s, rubro } = P;
-    const dom = rubro === "auto" && s.a?.w === "dom";
+    // C-2b · Con un traslado (pre de modo «tr»), la cita va a recoger el carro: franja de 2 h y los dos lugares SOLO de la solicitud (cambio 9).
+    const trPre = rubro === "auto" && (await esTraslado(c, userId, f.pre));
+    const dom = (rubro === "auto" && s.a?.w === "dom") || trPre;
     // 9n-4 · La garantía (L458): la solicitud de ayuda es suya, de este negocio y de este servicio, el negocio aceptó «que vuelva sin cargo» y no se usó.
     // Sin depósito ni retención y en $0; no cuenta para el tope de Free (es el mismo trabajo). Se vuelve a mirar todo aquí: la pantalla no decide.
     const warr = f.warr ? await garantiaPara(c, userId, negocio, String(f.warr), s.id) : null;
@@ -189,8 +196,8 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     // La visita sin cargo de una garantía es por el mismo trabajo: una sola unidad.
     if (warr && calc.n !== 1) { await c.query("rollback"); return no("La visita sin cargo es por una sola unidad.", "The free visit covers a single unit."); }
     if (rubro === "auto" && s.a?.w === "ambos" && !q.w) { await c.query("rollback"); return no("Elige si esperas o lo dejas.", "Choose whether you wait or drop it off."); }
-    const dur = ocupa(rubro, s, calc.dur, q.w);
-    const enFranja = aDomicilio(rubro, s), L = huecos(x, P.G, i, dur, 0, P.occ), h = (enFranja ? franjas(L) : L).find((z) => z.m === m);
+    const dur = ocupa(rubro, s, calc.dur, q.w, trPre);
+    const enFranja = aDomicilio(rubro, s) || trPre, L = huecos(x, P.G, i, dur, 0, P.occ), h = (enFranja ? franjas(L) : L).find((z) => z.m === m);
     if (!h?.free || !h.who) { await c.query("rollback"); return no(enFranja ? "Esa franja ya no está libre. Elige otra." : "Esa hora ya no está libre. Elige otra.", enFranja ? "That window is no longer open. Pick another." : "That time is no longer open. Pick another.", { hora: true }); }
     const quien: Persona = P.G.find((p) => p.id === h.who)!;
     const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'appointment' and status = 'pending'`, [userId])).rows[0]?.n ?? 0;
@@ -210,7 +217,9 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     // de la cita, nunca dentro de details.
     let lugar: Lugar | null = null;
     if (dom) {
-      if (f.lugar) { const l = await lugarDe(c, userId, f.lugar, negocio); if (!l.ok) { await c.query("rollback"); return { ok: false, msg: l.msg }; } lugar = l.lugar; }
+      // Un traslado: origen y destino salen solo de la solicitud (lo que mande la pantalla en f.lugar se ignora). Cambiar el origen = pedir otra solicitud.
+      if (trPre) { if (!pre?.tr || !pre.lugar?.dest) { await c.query("rollback"); return no("Ese traslado ya no está vigente. Pídelo otra vez.", "That transport request is no longer valid. Ask again."); } lugar = pre.lugar; }
+      else if (f.lugar) { const l = await lugarDe(c, userId, f.lugar, negocio); if (!l.ok) { await c.query("rollback"); return { ok: false, msg: l.msg }; } lugar = l.lugar; }
       else if (pre?.lugar) lugar = pre.lugar;
       else { await c.query("rollback"); return no("Dinos dónde está tu carro.", "Tell us where your car is."); }
     }
@@ -241,13 +250,14 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, customer_note, details,
                                subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, confirmed_at, answered_at, free_quota_month, client_key, is_test, customer_answers, customer_plate, customer_vin,
-                               address_text, address_ref, address_geom)
+                               address_text, address_ref, address_geom, tow_dest, dest_geom)
        values ($1, 'appointment', $2, $3, $4, $5, $6, ($7::date + make_interval(mins => $8::int)) at time zone $9, $10, 0, nullif($11, ''), $12::jsonb,
                $13, $13, $14, $15, case when $6 = 'pending' then least(now() + make_interval(hours => $16::int), ($7::date + make_interval(mins => $8::int)) at time zone $9) end,
                case when $6 = 'confirmed' then now() end, case when $6 = 'confirmed' then now() end, $17, $18, $19, $20::jsonb, $21, $22,
-               $23, $24, case when $25::float8 is not null then st_setsrid(st_point($25::float8, $26::float8), 4326)::geography end) returning id::text`,
+               $23, $24, case when $25::float8 is not null then st_setsrid(st_point($25::float8, $26::float8), 4326)::geography end,
+               $27, case when $28::float8 is not null then st_setsrid(st_point($28::float8, $29::float8), 4326)::geography end) returning id::text`,
       [numero, x.city, x.id, userId, quien.id, auto ? "confirmed" : "pending", ymd, m, x.tz, dur, nota, JSON.stringify(det), warr ? 0 : calc.cents, dep, warr ? "none" : dep > 0 ? "app" : "local", pol.exp, x.plan === "pro" || warr ? null : x.mes, f.clave, entorno !== "produccion", R.v ? JSON.stringify(R.v) : null, pv.plate, pv.vin,
-       lugar?.texto ?? null, lugar?.ref ?? null, lugar?.lng ?? null, lugar?.lat ?? null])).rows[0]!.id;
+       lugar?.texto ?? null, lugar?.ref ?? null, lugar?.lng ?? null, lugar?.lat ?? null, lugar?.dest?.texto ?? null, lugar?.dest?.lng ?? null, lugar?.dest?.lat ?? null])).rows[0]!.id;
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, $6::int, $4::int, $4::int * $6::int, 0, $5::jsonb)`,
       [op, s.id, JSON.stringify(s.name), warr ? 0 : calc.unit, JSON.stringify(calc.ol.map((o) => ({ g: o.g, o: o.o, cents: warr ? 0 : o.p }))), calc.n]);
     for (const a of calc.al) await c.query(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2::jsonb, 1, $3, $3, 0, '[]'::jsonb)`, [op, JSON.stringify(a.n), warr ? 0 : a.cents]);

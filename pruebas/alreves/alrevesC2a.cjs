@@ -16,7 +16,7 @@ const casos = [
   [V, FP, " and r.status in ('sent', 'answered') and r.respond_by > now())", " and r.status in ('sent', 'answered'))"], // el aviso sin responder, vivo fuera de su plazo
   [V, FP, "  or t.status in ('used', 'taken'))`;", "  or t.status in ('used', 'taken', 'closed'))`;"], // un destino cerrado cuenta como vivo
   [V, FP, "join request_targets t on t.request_id = r.id\n      where ${DESTINO_VIVO})`;", "join request_targets t on t.request_id = r.id)`;"], // la foto a cualquier destino
-  [V, FP, "where x.id = $1::uuid and r.mode in ('pq', 'pz')`", "where x.id = $1::uuid`"], // el equipo ve las fotos de cualquier solicitud
+  [V, FP, "where x.id = $1::uuid and r.mode in ('pq', 'pz', 'tr')`", "where x.id = $1::uuid`"], // el equipo ve las fotos de cualquier solicitud
   [V, FP, 'if (S) return !e.ciudades.length || e.ciudades.includes(S.ciudad)', 'if (S) return true'], // el equipo de otra ciudad
   [V, S, "case when x.vivo then r.customer_answers end as resp", "r.customer_answers as resp"], // las respuestas con el destino cerrado
   [V, S, "case when x.vivo then r.form end as form", "r.form as form"], // la nota y lo demás del formulario

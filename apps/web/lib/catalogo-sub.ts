@@ -15,7 +15,10 @@ export const CTAS = ["reservar", "cotizar", "pedir", "llamar", "piezas"] as cons
 export type Familia = (typeof FAMILIAS)[number];
 export type Cta = (typeof CTAS)[number];
 export type Pide = "req" | "opt" | "no";
-export type Ask = { veh?: Pide; vin?: Pide; fotos?: Pide; ubic?: Pide; sintomas?: boolean; seguro?: boolean };
+/* C-2b · pq: la forma de la cotización de Auto de esa subcategoría (0499): «traslado» (39: origen, destino, fecha, si enciende y rueda; modo «tr») o
+   «flota» (30: cuántos, de qué clases y cada cuánto). Sin la llave, la cotización de siempre. */
+export const ASK_PQ = ["flota", "traslado"] as const;
+export type Ask = { veh?: Pide; vin?: Pide; fotos?: Pide; ubic?: Pide; sintomas?: boolean; seguro?: boolean; pq?: (typeof ASK_PQ)[number] };
 export type Perfil = { sub: string; familia: Familia; cta: Cta; kinds: string[]; ask: Ask; biz: string[]; equipo: Bi | null };
 export type Plantilla = {
   id: string; sub: string; key: string; sort: number; name: Bi; desc: Bi; k: string; dur: number | null; a: Attrs; preguntas: Bi[]; coordina: boolean; on: boolean;
@@ -64,9 +67,10 @@ export function validarPerfil(kindsRubro: readonly string[], p: { familia?: unkn
   const kinds = [...new Set((Array.isArray(p?.kinds) ? p.kinds : []).map(String))];
   if (!kinds.length || kinds.some((k) => !kindsRubro.includes(k))) return { ok: false, es: "Elige al menos una forma de cobrar válida.", en: "Pick at least one valid way to charge." };
   const s = (p?.ask && typeof p.ask === "object" && !Array.isArray(p.ask) ? p.ask : {}) as Record<string, unknown>, ask: Ask = {};
-  for (const k of Object.keys(s)) if (![...ASK3, ...ASKB].includes(k as never)) return { ok: false, es: "Hay un dato del cliente que no existe.", en: "There is a customer field that does not exist." };
+  for (const k of Object.keys(s)) if (![...ASK3, ...ASKB, "pq"].includes(k as never)) return { ok: false, es: "Hay un dato del cliente que no existe.", en: "There is a customer field that does not exist." };
   for (const k of ASK3) if (s[k] !== undefined) { if (!["req", "opt", "no"].includes(String(s[k]))) return { ok: false, es: "Di si cada dato es obligatorio, opcional o no se pide.", en: "Say whether each field is required, optional or not asked." }; ask[k] = String(s[k]) as Pide; }
   for (const k of ASKB) if (s[k] !== undefined) ask[k] = s[k] === true;
+  if (s.pq !== undefined && s.pq !== null && s.pq !== "") { if (!(ASK_PQ as readonly unknown[]).includes(s.pq)) return { ok: false, es: "La forma de cotizar no existe.", en: "That quote form does not exist." }; ask.pq = s.pq as Ask["pq"]; }
   const biz = [...new Set((Array.isArray(p?.biz) ? p.biz : []).map(String))];
   if (biz.length > 20 || biz.some((x) => !/^[a-z0-9_]{2,40}$/.test(x) || !Object.prototype.hasOwnProperty.call(ESP, x))) return { ok: false, es: "Los datos del negocio no son válidos.", en: "The business fields are not valid." };
   let equipo: Bi | null = null;

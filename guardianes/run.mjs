@@ -3219,10 +3219,10 @@ const guardianes = {
     if (!/const entrada = rubro === "auto" \? entradaLugar\(f\.lugar\) : null;/.test(sol) || !/const l = await lugarDe\(c, userId, entrada!\);/.test(sol)) falla(G, S, 0, "la urgencia de Auto no pasa el lugar por la puerta única (entradaLugar + lugarDe)");
     // (2) En sus columnas, nunca dentro de details ni de form; nadie más las nombra.
     if (!/\.\.\.\(dom \? \{ dom: true \} : \{\}\),/.test(v)) falla(G, V, 0, "details de una cita a domicilio lleva solo «dom: true» (la dirección va en sus columnas)");
-    if (!/customer_answers, customer_plate, customer_vin,\s*address_text, address_ref, address_geom\)/.test(v)) falla(G, V, 0, "la cita no guarda el lugar en address_text / address_ref / address_geom");
+    if (!/customer_answers, customer_plate, customer_vin,\s*address_text, address_ref, address_geom, tow_dest, dest_geom\)/.test(v)) falla(G, V, 0, "la cita no guarda el lugar en address_text / address_ref / address_geom (y el destino de un traslado en tow_dest / dest_geom)");
     if (/\bdest: dest\b/.test(cuerpoFn(sol, "pedirEm")) || /\.\.\.\(f\.dest \? \{ dest: f\.dest \} : \{\}\)/.test(sol)) falla(G, S, 0, "el destino del remolque va en su columna (tow_dest), no dentro de form ni de details");
     const NOMBRAN = [LA, V, S];
-    for (const f of archivos.filter((x) => x.startsWith("apps/web/") && /\.(ts|tsx)$/.test(x) && !NOMBRAN.includes(x))) if (/\b(address_geom|address_text|tow_dest)\b/.test(sinComent(f))) falla(G, f, 0, "lee o escribe el lugar del carro fuera de la puerta única (lib/lugar-auto.ts)");
+    for (const f of archivos.filter((x) => x.startsWith("apps/web/") && /\.(ts|tsx)$/.test(x) && !NOMBRAN.includes(x))) if (/\b(address_geom|address_text|tow_dest|dest_geom)\b/.test(sinComent(f))) falla(G, f, 0, "lee o escribe el lugar del carro (o el destino de un traslado) fuera de la puerta única (lib/lugar-auto.ts)");
     // (3) Lo exacto, solo a quien le toca y nunca a la vista de solo lectura.
     if (!/const puede = !soloLectura\(\);/.test(cuerpoFn(la, "lugarCita")) || !/\(\$3::boolean and o\.status = 'confirmed'\) as ok/.test(la)) falla(G, LA, 0, "lugarCita da el lugar exacto de una cita sin confirmar, o a la vista de solo lectura del equipo");
     if (!/\(\$3::boolean and exists \(select 1 from operations o where o\.id = sr\.operation_id and o\.business_id = \$2 and o\.status = 'confirmed'\)\) as ok/.test(la) || /sr\.status = 'taken'/.test(la))
@@ -3266,7 +3266,69 @@ const guardianes = {
     if (!/or \(rubro = 'auto' and \(address_geom is not null or status not in \('sent', 'answered'\)\)\)\)/.test(m)) falla(G, M, 0, "la regla del lugar debe exigir el punto de Auto solo mientras la solicitud está abierta (si no, el borrado de cuenta no puede anularlo)");
     const mapa = JSON.parse(readFileSync(MAPA, "utf8")).tablas ?? {};
     const set = (t) => (mapa[t]?.reglas ?? []).map((x) => x.set ?? {}).reduce((a, x) => ({ ...a, ...x }), {});
-    for (const t of ["operations", "service_requests"]) for (const c of ["address_text", "address_ref", "address_geom", "tow_dest"]) if (set(t)[c] !== "null") falla(G, MAPA, 0, `al borrar la cuenta, ${t}.${c} debe anularse`);
+    for (const t of ["operations", "service_requests"]) for (const c of ["address_text", "address_ref", "address_geom", "tow_dest", "dest_geom"]) if (set(t)[c] !== "null") falla(G, MAPA, 0, `al borrar la cuenta, ${t}.${c} debe anularse`);
+    // C-2b · El traslado: la regla de la base (cambio 1) exige el destino completo solo mientras está abierto (si no, el borrado no podría anularlo),
+    // dest_geom nunca sale en la exportación y nunca sin su texto.
+    const todo = readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`packages/db/migrations/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    const ultimoChk = (n) => ([...todo.matchAll(new RegExp(`add constraint ${n} (check \\([\\s\\S]*?\\))(?: not valid)?;`, "g"))].pop()?.[1] ?? "").replace(/\s+/g, " ");
+    if (ultimoChk("service_requests_tr_chk") !== "check ((mode <> 'tr') or (rubro = 'auto' and number ~ '^Q-' and (status not in ('sent', 'answered') or (tow_dest is not null and dest_geom is not null))))")
+      falla(G, "packages/db/migrations", 0, "service_requests_tr_chk: un traslado es de Auto, con número Q-, y mientras está abierto lleva su destino completo; fuera de 'sent' y 'answered' no lo exige (el borrado de cuenta lo anula)");
+    for (const t of ["service_requests", "operations"]) if (ultimoChk(`${t}_dest_par_chk`) !== "check (dest_geom is null or tow_dest is not null)") falla(G, "packages/db/migrations", 0, `${t}_dest_par_chk: el punto del destino nunca sin su texto`);
+    const arch = JSON.parse(readFileSync(MAPA, "utf8")).archivo ?? {};
+    for (const t of ["operations", "service_requests"]) if (arch[t]?.no?.dest_geom !== "nunca") falla(G, MAPA, 0, `${t}.dest_geom no sale en la exportación (archivo › no)`);
+  },
+
+  /* 21 dic (C-2b, 0499) · trasladoDosLugares (datos personales): el traslado de un vehículo (modo «tr») lleva DOS lugares de la persona. (1) El origen
+     entra por lugarDe con el negocio de la ficha (regla estricta) y el destino por lugarDe SIN negocio (solo el destino puede valer el centro del código
+     postal: zipCentro, y solo sin negocio); (2) solo es candidato quien cubre el origen (la zona del negocio, ST_DWithin), al pedir y al mandar otra vez;
+     (3) nadie ve tow_dest ni dest_geom sin la cita confirmada (ok): antes, la zona del destino y la ruta, solo el candidato vivo o el de la cita; la zona
+     del origen de un traslado, solo el candidato vivo o el elegido (cambio 2); (4) con un traslado, la cita toma los dos lugares SOLO de la solicitud
+     (cambio 9) y los guarda en sus columnas; (5) el borrado de cuenta anula dest_geom y la regla de la base no lo estorba; (6) ningún literal 'pq' en
+     una lista de modos fuera de MODOS_AUTO (solicitudes.ts) y las listas de los demás archivos llevan «tr». Al revés: alrevesC2b3. */
+  trasladoDosLugares() {
+    const G = "trasladoDosLugares", S = "apps/web/lib/solicitudes.ts", LA = "apps/web/lib/lugar-auto.ts", V = "apps/web/lib/visitas.ts", SC = "apps/web/lib/solicitudes-comun.ts", MAPA = "packages/db/mapa-de-datos.json";
+    for (const f of [S, LA, V, SC, MAPA]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del traslado");
+    const sol = sinComent(S), la = sinComent(LA), v = sinComent(V), una = (t) => t.replace(/\s+/g, " ");
+    // (1) Las dos puertas.
+    const pa = cuerpoFn(sol, "pedirPqAuto");
+    if (!pa.includes("const lo = await lugarDe(c, userId, eo, f.negocio);") || !pa.includes("const ld = await lugarDe(c, userId, ed, undefined, { zipCentro: true });"))
+      falla(G, S, 0, "el traslado resuelve el origen con lugarDe y el negocio de la ficha, y el destino con lugarDe sin negocio");
+    if ((pa.match(/lugarDe\(/g) ?? []).length !== 2 || /zipCentro: true/.test(sol.replace("const ld = await lugarDe(c, userId, ed, undefined, { zipCentro: true });", "")))
+      falla(G, S, 0, "solo el destino del traslado vale el centro del código postal (el origen y los demás lugares siguen la regla estricta)");
+    if (!/if \(\(ulat == null \|\| ulng == null\) && o\?\.zipCentro && negocio === undefined\) \{/.test(la)) falla(G, LA, 0, "lugarDe usa el centro del código postal solo con zipCentro y sin negocio");
+    // (2) El origen dentro de la zona de cada candidato, al pedir y al mandar otra vez.
+    const ca = una(cuerpoFn(sol, "candAuto"));
+    if (!ca.includes("and ($5::float8 is null or (b.geo is not null and b.geo_publico is not null and ST_DWithin(st_setsrid(st_point($6::float8, $5::float8), 4326)::geography, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344)))")
+        || !ca.includes("[negocio, svc, userId, z, og?.lat ?? null, og?.lng ?? null, o.clases ?? []]"))
+      falla(G, S, 0, "candAuto: con origen, solo es candidato quien lo cubre (punto público del negocio y su radio)");
+    if (!pa.includes('const C = await candAuto(c, userId, f.negocio, s.id, "pq", u.veh || flota ? null : z, { origen: origen ? { lat: origen.lat, lng: origen.lng } : null, clases: clasesFlota(flota) });'))
+      falla(G, S, 0, "pedir un traslado valida los elegidos contra los candidatos que cubren el origen");
+    if (!cuerpoFn(sol, "solicitudCliente").includes('{ origen, clases: clasesFlota(flotaDe(s.flota)) }')) falla(G, S, 0, "mandar otra vez un traslado (o una flota) usa los mismos candidatos que al pedir");
+    // (3) Lo exacto solo con ok; las zonas, solo a quien le toca.
+    if (!la.includes("const DEST_X = `case when x.ok then st_y(x.dest_geom::geometry) end as dlat, case when x.ok then st_x(x.dest_geom::geometry) end as dlng, ${ZONA_D},") || (la.match(/\$\{DEST_X\} from x`/g) ?? []).length !== 2)
+      falla(G, LA, 0, "lugarCita entrega el punto del destino solo con la cita confirmada (ok), en las dos consultas");
+    if ((la.match(/case when x\.vd and x\.dest_geom is not null then/g) ?? []).length !== 3) falla(G, LA, 0, "la zona del destino y la ruta salen solo con «vd» (el candidato vivo o el de la cita)");
+    if (!una(la).includes("(sr.status in ('sent', 'answered') and t.status in ('sent', 'rng', 'see')) or exists (select 1 from operations o where o.id = sr.operation_id and o.business_id = $2 and o.status in ('pending', 'confirmed')) as vd")
+        || !una(la).includes("and (sr.mode <> 'tr' or sr.accepted_business_id = $2 or t.status = 'used' or (sr.status in ('sent', 'answered') and t.status in ('sent', 'rng', 'see'))))"))
+      falla(G, LA, 0, "un destino cerrado o una solicitud usada o cancelada no devuelve la zona de un traslado (cambio 2): solo el candidato vivo o el elegido");
+    if (/\bdest_geom\b/.test(la.replace(/case when x\.(ok|vd)[^`]*?dest_geom[^`]*?end/g, "").replace(/o\.dest_geom, b\.geo|sr\.dest_geom, b\.geo|st_[xy]\([os]\.dest_geom::geometry\) as dl(at|ng)|const ZONA_D_GEO = `[^`]*`/g, "")))
+      falla(G, LA, 0, "lugar-auto lee dest_geom fuera de sus condiciones (ok, vd o lugarMio de la persona dueña)");
+    // (4) La cita de un traslado: los dos lugares solo de la solicitud, en sus columnas.
+    if (!/if \(trPre\) \{ if \(!pre\?\.tr \|\| !pre\.lugar\?\.dest\) \{ await c\.query\("rollback"\); return no\([^)]*\); \} lugar = pre\.lugar; \}\s*else if \(f\.lugar\) \{/.test(v))
+      falla(G, V, 0, "con un traslado, la cita toma origen y destino solo de la solicitud (f.lugar se ignora)");
+    if (!v.includes("lugar?.dest?.texto ?? null, lugar?.dest?.lng ?? null, lugar?.dest?.lat ?? null])).rows[0]!.id;")) falla(G, V, 0, "la cita guarda el destino del traslado en tow_dest y dest_geom");
+    if (/\b(dest|destino|tow_dest)\s*:/.test(una(pa).replace(/destino: Lugar \| null = null/, "").split("const form = {")[1]?.split("};")[0] ?? "")) falla(G, S, 0, "el destino va en su columna (tow_dest, dest_geom), nunca dentro de form");
+    // (5) El borrado.
+    const mapa = JSON.parse(readFileSync(MAPA, "utf8")).tablas ?? {};
+    const set = (t) => (mapa[t]?.reglas ?? []).map((x) => x.set ?? {}).reduce((a, x) => ({ ...a, ...x }), {});
+    for (const t of ["operations", "service_requests"]) for (const c of ["tow_dest", "dest_geom"]) if (set(t)[c] !== "null") falla(G, MAPA, 0, `al borrar la cuenta, ${t}.${c} debe anularse`);
+    // (6) MODOS_AUTO: una sola lista.
+    if (!sinComent(SC).includes('export const MODOS_AUTO = ["pq", "pz", "tr"] as const;')) falla(G, SC, 0, "MODOS_AUTO = pq, pz y tr");
+    sol.split("\n").forEach((l, i) => { if (/\bmode\s+(not\s+)?in\s+\([^)]*'p[qz]'/.test(l) || /mode === "pq" \|\| [\w.]*mode === "pz"/.test(l) || /\[\s*"pq",\s*"pz"/.test(l)) falla(G, S, i + 1, "una lista de modos con 'pq' o 'pz' escrita a mano: usa MODOS_AUTO (MODOS_AUTO_SQL, esModoAuto)"); });
+    for (const f of ["apps/web/lib/fotos-privadas.ts", "apps/web/lib/admin-cotizaciones.ts", "apps/web/lib/mis-solicitudes.ts", "apps/web/app/admin/acciones-cotizaciones.ts"]) {
+      if (!existsSync(f)) continue;
+      sinComent(f).split("\n").forEach((l, i) => { for (const m of l.matchAll(/\bmode\s+in\s+\(([^)]*)\)/g)) if (/'pz'/.test(m[1]) && !/'tr'/.test(m[1])) falla(G, f, i + 1, "la lista de modos de Auto lleva 'tr' (MODOS_AUTO: pq, pz, tr)"); });
+    }
   },
 
   /* 19 dic (0489, mandato C-1) · purgaDentroDeJson: al borrar la cuenta sale también lo personal que vive DENTRO de operations.details y de
@@ -3477,15 +3539,15 @@ const guardianes = {
     for (const f of codigo.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x) && x !== FP)) if (/\bDESTINO_VIVO\s*=[^=]/.test(sinComent(f))) falla(G, f, 0, "«destino vivo» se define en un solo lugar (lib/fotos-privadas.ts): aquí se importa, no se vuelve a escribir");
     if (!fp.includes("union all select r.user_id, null::text, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid union all select null::uuid, t.business_id, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid join request_targets t on t.request_id = r.id where ${DESTINO_VIVO})`;"))
       falla(G, FP, 0, "las fotos de una solicitud: quien la pidió, siempre; un negocio, solo con su destino vivo (where ${DESTINO_VIVO})");
-    const corte = fp.indexOf("if (!e || !e.colas.length) return { ok: false };"), eq = fp.indexOf("where x.id = $1::uuid and r.mode in ('pq', 'pz')`");
+    const corte = fp.indexOf("if (!e || !e.colas.length) return { ok: false };"), eq = fp.indexOf("where x.id = $1::uuid and r.mode in ('pq', 'pz', 'tr')`");
     if (corte < 0 || eq < corte || !fp.includes('if (S) return !e.ciudades.length || e.ciudades.includes(S.ciudad) ? { ok: true, por: "equipo", ...base, caso: { cola: "cot", ciudad: S.ciudad, kind: "service_request", ref: S.ref, salud: false }, staff: e.id } : { ok: false };'))
-      falla(G, FP, 0, "el equipo ve la foto de una solicitud solo si ve Colas, es una cotización o una pieza (pq, pz) y su ciudad es de las suyas, con su caso para la constancia");
+      falla(G, FP, 0, "el equipo ve la foto de una solicitud solo si ve Colas, es una cotización, una pieza o un traslado (MODOS_AUTO: pq, pz, tr) y su ciudad es de las suyas, con su caso para la constancia");
     if (!sol.includes('import { DESTINO_VIVO } from "./fotos-privadas";') || !sol.includes("cross join lateral (select ${DESTINO_VIVO} as vivo) x where t.business_id = $1 and r.number = $2"))
       falla(G, S, 0, "el detalle del panel calcula «vivo» con DESTINO_VIVO, importada de lib/fotos-privadas.ts");
     for (const [re, que] of [[/case when x\.vivo then coalesce\(nullif\(u\.first_name, ''\), 'Cliente'\) \|\| coalesce\(' ' \|\| left\(nullif\(u\.last_name, ''\), 1\) \|\| '\.', ''\) else '' end as quien/, "el nombre"],
       [/case when x\.vivo then r\.form#>>'\{veh,t\}' end as veh, case when x\.vivo then r\.form#>>'\{casa,dir\}' end as casa, case when x\.vivo then r\.form->>'pieza' end as pieza, case when x\.vivo then r\.form end as form/, "el vehículo, la casa, la pieza y el formulario"],
       [/case when x\.vivo then r\.customer_answers end as resp, x\.vivo,/, "las respuestas"],
-      [/const fotos = r\.vivo \? \(await db\(\)\.query/, "las fotos"], [/const lugar = r\.mode === "pre" && r\.vivo \? await lugarCita\(/, "el lugar"]])
+      [/const fotos = r\.vivo \? \(await db\(\)\.query/, "las fotos"], [/const lugar = \(r\.mode === "pre" \|\| r\.mode === "tr"\) && r\.vivo \? await lugarCita\(/, "el lugar"]])
       if (!re.test(sol)) falla(G, S, 0, `el detalle del panel entrega ${que} solo con el destino vivo`);
     if (!sol.includes("case when ${DESTINO_VIVO} then coalesce(nullif(u.first_name, ''), 'Cliente')")) falla(G, S, 0, "«Respondidas» trae el nombre solo con el destino vivo");
     if (!/when t\.status in \('no', 'closed', 'lost', 'cancelled'\) or r\.status in \('cancelled', 'used', 'taken'\) then 'cerrada'/.test(sol)) falla(G, S, 0, "«Respondidas»: la que el negocio respondió «no» sale cerrada, no vista");
@@ -3551,15 +3613,18 @@ const guardianes = {
     const CAND = "await c.query(`select pg_advisory_xact_lock(hashtext('pq:' || $1::text))`, [userId]);";
     if (n(CAND) !== 4) falla(G, S, 0, "el candado por persona («pq:») lo toman las cuatro puertas: pedir a hasta 3 (Hogar y Auto), preguntar por una pieza y mandar otra vez");
     const tras = (ini, fin, que) => { const i = sol.indexOf(ini), j = i < 0 ? -1 : sol.indexOf(CAND, i), k = j < 0 ? -1 : sol.indexOf(fin, j); if (i < 0 || j < 0 || k < 0 || k - j > 4000) falla(G, S, 0, que); };
-    tras('if ((await valor("sol_pq_auto")) !== 1) return PQ_APAGADO;', 'const abierta = await abiertaDe(c, userId, "pq", s.id, null, null); if (abierta) return { ok: true, numero: abierta };', "pedir una cotización de Auto: el interruptor, el candado y, con él tomado, una abierta por servicio");
+    tras('if ((await valor("sol_pq_auto")) !== 1) return PQ_APAGADO;', 'const abierta = await abiertaDe(c, userId, modo, s.id, null, null); if (abierta) return { ok: true, numero: abierta };', "pedir una cotización de Auto: el interruptor, el candado y, con él tomado, una abierta por servicio");
     tras('if ((await valor("sol_pq_auto")) !== 1) return PQ_APAGADO;', 'const T = await valores("sol_pq_abiertas", "sol_pq_dia"), cuenta = await cuentaPq(c, userId); if (cuenta.abiertas >= T.sol_pq_abiertas) return topePqAbiertas(T.sol_pq_abiertas); if (cuenta.hoy >= T.sol_pq_dia) return topePqDia(T.sol_pq_dia);', "pedir una cotización de Auto: los topes por persona (abiertas y por día) se cuentan con el candado tomado, dentro de la transacción");
     tras('if ((await valor("sol_pz")) !== 1) return PZ_APAGADO;', 'const T = await valores("sol_pq_abiertas", "sol_pq_dia"), cuenta = await cuentaPq(c, userId); if (cuenta.abiertas >= T.sol_pq_abiertas) return topePzAbiertas(T.sol_pq_abiertas); if (cuenta.hoy >= T.sol_pq_dia) return topePzDia(T.sol_pq_dia);', "preguntar por una pieza: el interruptor, el candado y, con él tomado, los topes por persona");
     if (!/const abierta = await abiertaDe\(c, userId, "pz", s\.id, pieza, null\);/.test(sol)) falla(G, S, 0, "preguntar por una pieza: una abierta por servicio y por la misma pieza");
-    if (!sol.includes('if ((await valor(pz ? "sol_pz" : "sol_pq_auto")) !== 1) return pz ? PZ_APAGADO : PQ_APAGADO;') || !sol.includes('if (await abiertaDe(c, userId, pz ? "pz" : "pq", s.origen, pz ? s.pieza ?? "" : null, s.id)) return YA_ABIERTA; const T = await valores("sol_pq_abiertas", "sol_pq_dia"), cuenta = await cuentaPq(c, userId); if (cuenta.abiertas >= T.sol_pq_abiertas) return (pz ? topePzAbiertas : topePqAbiertas)(T.sol_pq_abiertas); if (cuenta.hoy >= T.sol_pq_dia) return (pz ? topePzDia : topePqDia)(T.sol_pq_dia);'))
+    if (!sol.includes('if ((await valor(pz ? "sol_pz" : "sol_pq_auto")) !== 1) return pz ? PZ_APAGADO : PQ_APAGADO;') || !sol.includes('if (await abiertaDe(c, userId, modo, s.origen, pz ? s.pieza ?? "" : null, s.id)) return YA_ABIERTA; const T = await valores("sol_pq_abiertas", "sol_pq_dia"), cuenta = await cuentaPq(c, userId); if (cuenta.abiertas >= T.sol_pq_abiertas) return (pz ? topePzAbiertas : topePqAbiertas)(T.sol_pq_abiertas); if (cuenta.hoy >= T.sol_pq_dia) return (pz ? topePzDia : topePqDia)(T.sol_pq_dia);'))
       falla(G, S, 0, "mandar otra vez una cotización o una pieza de Auto pasa por el interruptor, la abierta de lo mismo y los topes por persona, como pedir");
     if (n('const n = Math.min(3, await valor("sol_pq_n"));') !== 2 || n("if (sel.length > n) return no(") !== 2 || !sol.includes('if (sel.length > 3) return no("Hasta 3 negocios.", "Up to 3 businesses.");'))
       falla(G, S, 0, "a cuántos negocios va lo dice Configuración (sol_pq_n) y nunca son más de 3: en la cotización de Auto, en la pieza y en Hogar");
-    if (!sol.includes('and r.mode in (\'pq\', \'pz\')) < ${cfgSql("sol_pq_max_neg")}')) falla(G, S, 0, "un negocio que llegó a su tope del día (sol_pq_max_neg) no sale de candidato");
+    // C-2b · El tope del día del negocio cuenta cotizaciones, piezas y traslados (MODOS_AUTO), y los topes por persona también.
+    if (!sol.includes('and r.mode in ${MODOS_AUTO_SQL}) < ${cfgSql("sol_pq_max_neg")}')) falla(G, S, 0, "un negocio que llegó a su tope del día (sol_pq_max_neg, cotizaciones, piezas y traslados: MODOS_AUTO) no sale de candidato");
+    if (!sol.includes("from service_requests r where r.user_id = $1 and r.mode in ${MODOS_AUTO_SQL} and r.rubro = 'auto'")) falla(G, S, 0, "los topes por persona (abiertas y al día) cuentan cotizaciones, piezas y traslados (MODOS_AUTO)");
+    if (!sinComent("apps/web/lib/solicitudes-comun.ts").includes(`export const MODOS_AUTO_SQL = "('pq', 'pz', 'tr')";`)) falla(G, "apps/web/lib/solicitudes-comun.ts", 0, "MODOS_AUTO_SQL es la lista de los modos de Auto: pq, pz y tr");
     const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
     const llave = (k) => [...todo.matchAll(new RegExp(`\\('${k}', (\\d+), (\\d+), (\\d+),`, "g"))].pop();
     const N3 = llave("sol_pq_n"); if (!N3 || N3[1] !== "1" || N3[2] !== "3") falla(G, MIG, 0, "sol_pq_n va de 1 a 3: la base no admite mandar a más de 3 negocios");

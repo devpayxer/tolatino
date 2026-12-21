@@ -71,3 +71,41 @@ export const LL_PREF_ETIQ: Record<LlPref, { es: string; en: string }> = {
 };
 /* La pieza que escribe el servidor para una llanta (la abierta por pieza y el nombre de la línea del apartado la leen). */
 export const piezaLlanta = (medida: string): string => `Llanta ${medida}`;
+
+/* C-2b · Los modos de solicitud de Auto que corren por el motor de la cotización: cotizar a hasta 3 (pq, también el de Hogar), preguntar por una pieza
+   (pz) y el traslado de un vehículo (tr). UNA lista: el vencimiento, el panel, «Respondidas», el candado y los topes por persona, el tope del día por
+   negocio, las fotos del equipo, la cola del Super Admin y «Mis cotizaciones» la usan (en SQL, MODOS_AUTO_SQL). Guardián trasladoDosLugares: ningún
+   literal 'pq' en una lista de modos fuera de esta. */
+export const MODOS_AUTO = ["pq", "pz", "tr"] as const;
+export type ModoAuto = (typeof MODOS_AUTO)[number];
+export const MODOS_AUTO_SQL = "('pq', 'pz', 'tr')";
+export const esModoAuto = (m: unknown): m is ModoAuto => (MODOS_AUTO as readonly unknown[]).includes(m);
+
+/* C-2b · Flotas (perfil 30, ask.pq «flota»): cuántos vehículos (1-200), de qué clases (las del vehículo: carro, SUV o pickup, van, moto, diésel o
+   camión; al menos una) y cada cuánto (una vez, semanal, mensual, cada 3 meses, cada 6 meses). La valida el servidor (flotaDe); los candidatos atienden
+   TODAS las clases marcadas (la van cuenta como SUV, como en el vehículo de la persona). */
+export const FLOTA_N = { min: 1, max: 200 } as const;
+export const FLOTA_TIPOS = ["c", "s", "v", "m", "d"] as const;
+export const FLOTA_CADA = ["una", "sem", "mes", "tri", "sem6"] as const;
+export const FLOTA_TIPO_ETIQ: Record<(typeof FLOTA_TIPOS)[number], { es: string; en: string }> = {
+  c: { es: "Carros", en: "Cars" }, s: { es: "SUV o pickup", en: "SUVs or pickups" }, v: { es: "Vans", en: "Vans" }, m: { es: "Motos", en: "Motorcycles" }, d: { es: "Diésel o camión", en: "Diesel or truck" } };
+export const FLOTA_CADA_ETIQ: Record<(typeof FLOTA_CADA)[number], { es: string; en: string }> = {
+  una: { es: "Una vez", en: "One time" }, sem: { es: "Cada semana", en: "Weekly" }, mes: { es: "Cada mes", en: "Monthly" }, tri: { es: "Cada 3 meses", en: "Every 3 months" }, sem6: { es: "Cada 6 meses", en: "Every 6 months" } };
+export type Flota = { n: number; tipos: (typeof FLOTA_TIPOS)[number][]; cada: (typeof FLOTA_CADA)[number] };
+export function flotaDe(v: unknown): Flota | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>, n = typeof o.n === "number" || typeof o.n === "string" ? Number(o.n) : NaN;
+  if (!Number.isInteger(n) || n < FLOTA_N.min || n > FLOTA_N.max) return null;
+  if (!Array.isArray(o.tipos) || !o.tipos.length || o.tipos.length > FLOTA_TIPOS.length || o.tipos.some((t) => !(FLOTA_TIPOS as readonly unknown[]).includes(t))) return null;
+  if (!(FLOTA_CADA as readonly unknown[]).includes(o.cada)) return null;
+  const tipos = FLOTA_TIPOS.filter((t) => (o.tipos as unknown[]).includes(t));
+  return { n, tipos, cada: o.cada as Flota["cada"] };
+}
+/* Las clases que tiene que atender el negocio (category_attrs.veh): la van cuenta como SUV. */
+export const clasesFlota = (f: Flota | null): string[] => (f ? [...new Set(f.tipos.map((t) => (t === "v" ? "s" : t)))] : []);
+
+/* C-2b · Traslado (perfil 39, ask.pq «traslado»): la fecha deseada va de hoy a TR_DIAS días; si enciende y si rueda (form.tr). La nota no lleva
+   direcciones (van aparte y el transportista las ve al confirmar): una calle con número se rechaza (TR_CALLE). */
+export const TR_DIAS = 90;
+export const TR_CALLE = /\b\d{1,6}\s+(?:[NSEW]\.?\s+)?[A-Za-zÁÉÍÓÚÑáéíóúñ0-9.'-]+(?:\s+[A-Za-zÁÉÍÓÚÑáéíóúñ.'-]+){0,3}\s+(?:st|street|ave|avenue|av|rd|road|blvd|dr|drive|ln|lane|way|ct|court|pl|place|pike|hwy|highway|calle|avenida)\b\.?/i;
+export const TR_AVISO_NOTA = { es: "No escribas direcciones aquí: ya van aparte y el transportista las ve al confirmar.", en: "Do not type addresses here: they go separately and the carrier sees them once confirmed." } as const;

@@ -165,7 +165,7 @@ export async function permisoFotoPrivada(q: Q, id: string, quien: { userId: stri
   // moderarla (Colas › Cotizaciones y piezas). La ruta deja la constancia de «vio la foto» como en los demás casos del equipo.
   const S = (await q.query<{ ref: string; ciudad: string }>(
     `select r.id::text as ref, r.city_id as ciudad from media x join service_requests r on x.owner_kind = 'request' and x.owner_id ~ '^[0-9]{1,18}$' and r.id = x.owner_id::bigint
-      where x.id = $1::uuid and r.mode in ('pq', 'pz')`, [id])).rows[0];
+      where x.id = $1::uuid and r.mode in ('pq', 'pz', 'tr')`, [id])).rows[0];
   if (S) return !e.ciudades.length || e.ciudades.includes(S.ciudad)
     ? { ok: true, por: "equipo", ...base, caso: { cola: "cot", ciudad: S.ciudad, kind: "service_request", ref: S.ref, salud: false }, staff: e.id }
     : { ok: false };
