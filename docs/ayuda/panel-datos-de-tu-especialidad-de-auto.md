@@ -1,0 +1,67 @@
+# Datos de tu especialidad de Auto · Your Auto specialty details
+
+_Pantallas: Panel › Lo que vendes › Tu herramienta (**Taller y estimados**) › **DATOS DE TU ESPECIALIDAD**. Versión: 21 dic 2026. Audiencia: negocio. Tema: panel._
+
+## Qué hace
+Cada especialidad de Auto pide unos datos propios, y aquí solo ves los que piden las tuyas. Con ellos preparamos tu página y **Buscar**: el vecino filtra por «Sala de espera», «Transporte de cortesía», marcas o tipos de vehículo, y tu ficha muestra «Trabaja con tu vehículo» según lo que marcas. Cada toque se guarda solo.
+
+- **Zona que cubres.** 10, 15, 20 o 30 millas: hasta dónde vas a donde está el carro.
+- **Interruptores.** Según tu especialidad: **Sala de espera**, **Transporte de cortesía**, **Vendes piezas**, **Instalas lo que vendes** y **Pago a plazos**.
+- **Atiendes las 24 horas.** Sale en tu página como atención las 24 horas y, con el plan Pro, recibes urgencias en carretera (mira «Urgencias de Auto y citas a domicilio»).
+- **Tipos de vehículo.** Qué tipos recibes.
+- **Marcas que atiendes.** Las mismas marcas que el cliente elige en Mi vehículo. Sin marcas marcadas, atiendes todas.
+- **Garantía del trabajo.** Se pone arriba, en **GARANTÍA DEL TRABAJO**; esta sección te lo recuerda.
+- La **certificación ASE** y el **inspector autorizado de PA** son etiquetas de tu negocio: hoy no se cambian desde el panel.
+
+## Cómo se usa
+1. Entra a Panel › Lo que vendes › Tu herramienta.
+2. Baja hasta **DATOS DE TU ESPECIALIDAD**.
+3. Elige la zona, enciende o apaga los interruptores y marca tipos y marcas.
+4. No hay botón de guardar: cada cambio se guarda al tocarlo y dice «Guardado».
+
+## Qué pasa en cada caso
+| Caso | Qué pasa |
+|---|---|
+| Tus especialidades no piden ningún dato | La sección no aparece. |
+| No marcas ninguna marca | Se entiende que atiendes todas. |
+| Cambias de especialidad (lo hace To'Latino) | Aparecen los datos que piden las nuevas y dejan de salir los que ninguna pide. |
+| Apagas **Atiendes las 24 horas** | Dejas de recibir urgencias y tu página deja de decir «24 horas». |
+| Encendiste **Sala de espera** | Los clientes ven la nota en tu ficha y pueden filtrar por ella en Buscar. |
+
+## Preguntas frecuentes
+**¿Dónde pongo mi horario?** En tu horario normal del panel; esta sección es de datos de la especialidad.
+**¿Cómo agrego la etiqueta ASE?** Hoy se pone desde el Super Admin; pide a To'Latino que la revise.
+**¿Por qué no veo «Vendes piezas»?** Solo sale si una de tus especialidades lo pide.
+
+## English
+
+### What it does
+Each Auto specialty asks for some details of its own, and here you only see the ones yours ask for. With them we prepare your page and **Search**: neighbors filter by “Waiting room”, “Courtesy ride”, makes or vehicle types, and your page shows “Works with your vehicle” according to what you mark. Each tap saves on its own.
+
+- **Area you cover.** 10, 15, 20 or 30 miles: how far you go to where the car is.
+- **Switches.** Depending on your specialty: **Waiting room**, **Courtesy ride**, **You sell parts**, **You install what you sell** and **Pay in installments**.
+- **Open 24 hours.** Shows on your page as 24-hour service and, with the Pro plan, you receive roadside emergencies (see “Auto emergencies and at-location appointments”).
+- **Vehicle types.** Which types you take.
+- **Makes you work on.** The same makes customers pick in My vehicle. With none marked, you work on all.
+- **Work warranty.** Set above, in **WORK WARRANTY**; this section reminds you.
+- The **ASE certification** and the **PA authorized inspector** are tags on your business: they are not changed from the panel today.
+
+### How to use it
+1. Go to Panel › What you sell › Your tool.
+2. Scroll to **YOUR SPECIALTY DETAILS**.
+3. Pick the area, turn the switches on or off and mark types and makes.
+4. There is no save button: each change saves when you tap it and says “Saved”.
+
+### What happens in each case
+| Case | What happens |
+|---|---|
+| Your specialties ask for no details | The section does not show. |
+| You mark no makes | It means you work on all of them. |
+| Your specialty changes (To'Latino does it) | The details the new ones ask for appear and the ones no specialty asks for stop showing. |
+| You turn off **Open 24 hours** | You stop receiving emergencies and your page stops saying “24 hours”. |
+| You turned on **Waiting room** | Customers see the note on your page and can filter by it in Search. |
+
+### FAQ
+**Where do I set my hours?** In your regular hours in the panel; this section is for specialty details.
+**How do I add the ASE tag?** Today it is set from the Super Admin; ask To'Latino to review it.
+**Why do I not see “You sell parts”?** It only shows if one of your specialties asks for it.

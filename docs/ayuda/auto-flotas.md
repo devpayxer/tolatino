@@ -1,6 +1,6 @@
 # Servicio para flotas · Fleet service
 
-_Pantallas: la ficha de un negocio de Auto con servicios de flota › **Pedir presupuesto para flota** (`/n/{negocio}/cotizar`) y el estado `/pre/{Q-…}`. Versión: 21 dic 2026. Audiencia: vecino. Tema: pedidos._
+_Pantallas: la ficha de un negocio de Auto con servicios de flota › **Servicios** › tarjeta **¿Quieres comparar?** › **Pedir a hasta 3** (`/n/{negocio}/presupuestos`, título **Flota a hasta 3**) y el estado `/pre/{Q-…}`. Versión: 21 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 Si tu trabajo tiene varios vehículos (reparto, construcción, taxis), pides un presupuesto de servicio para todos a la vez y comparas hasta 3 negocios.
@@ -14,9 +14,9 @@ Si tu trabajo tiene varios vehículos (reparto, construcción, taxis), pides un 
   trato, los pagos y la factura se arreglan con el negocio.
 
 ## Cómo se usa
-1. En la ficha, toca **Pedir presupuesto para flota**.
-2. Indica cuántos vehículos, marca los tipos y elige cada cuánto; cuenta en la nota qué necesitas.
-3. Marca hasta 3 negocios y manda.
+1. En la ficha, abre el servicio de flota y, en la tarjeta **¿Quieres comparar?**, toca **Pedir a hasta 3**.
+2. En **Tu flota**, indica **CUÁNTOS VEHÍCULOS · 1 A 200**, marca los **TIPOS** y elige **CADA CUÁNTO**; cuenta en la nota qué necesitas.
+3. Marca hasta 3 negocios y toca **Pedir N cotizaciones** (con uno solo, **Pedir 1 cotización**). Si algo falta, la barra dice «TE FALTA».
 4. Cada negocio responde con un rango, **Hay que verlo** o **No lo hacemos**. Compara y reserva con el que prefieras.
 
 ## Qué pasa en cada caso
@@ -47,9 +47,9 @@ If your work has several vehicles (delivery, construction, taxis), you ask for o
   the invoice are settled with the business.
 
 ### How to use it
-1. On the business page, tap **Request a fleet quote**.
-2. Say how many vehicles, pick the types and how often; tell what you need in the note.
-3. Pick up to 3 businesses and send.
+1. On the business page, open the fleet service and, on the card **Want to compare?**, tap **Ask up to 3**.
+2. Under **Your fleet**, enter **HOW MANY VEHICLES · 1 TO 200**, pick the **TYPES** and **HOW OFTEN**; tell what you need in the note.
+3. Pick up to 3 businesses and tap **Ask for N quotes** (with just one, **Ask for 1 quote**). If something is missing, the bar says “STILL NEEDED”.
 4. Each business answers with a range, **Needs a look** or **We do not do it**. Compare and book with the one you prefer.
 
 ### What happens in each case
