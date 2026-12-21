@@ -191,6 +191,7 @@
    "adm9dd8",
    "altfin-fiestas",
    "em-auto",
+   "llanta-medida-ui",
    "sqlsq2-repartidor",
    "vid001"
   ],
@@ -870,6 +871,7 @@
   "lla-s11": 60,
   "llanta-cantidad-ui": 60,
   "llanta-cantidad": 60,
+  "llanta-medida-ui": 60,
   "llanta-medida": 60,
   "mapa": 9,
   "mis-cotizaciones": 60,
