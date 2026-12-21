@@ -41,6 +41,14 @@ const casos = [
   [G, MAPA, '"note": "null", "removed_at"', '"removed_at"'], // «Lo hice yo» conserva la nota al borrar la cuenta
   [G, MAPA, '"exporta": "vehiculos_recordatorios", ', ''], // los recordatorios no se exportan
   [G, MAPA, '"exporta": "vehiculos_millaje", "fusion": "mover"', '"exporta": "vehiculos_millaje", "fusion": "no"'], // el odómetro no se mueve al fusionar
+  // (8) Revisión de D: la corrección del dueño, el orden de los candados y la 0503
+  [G, VH, "      await c.query(`update vehicle_odometer set removed_at = now() where vehicle_id = $1::uuid and user_id = $2 and removed_at is null and miles > $3`, [id, userId, v.mi]);\n", ''], // la lectura del dedazo sigue mandando
+  [G, VH, 'and user_id = $2 and removed_at is null and miles > $3`, [id, userId, v.mi]);', 'and user_id = $2 and miles > $3`, [id, userId, v.mi]);'], // otro update del odómetro (sin la forma exacta)
+  [G, VH, 'select miles, at from vehicle_odometer where vehicle_id = $1::uuid and user_id = $2 and removed_at is null order by miles desc', 'select miles, at from vehicle_odometer where vehicle_id = $1::uuid and user_id = $2 order by miles desc'], // la retirada sigue contando
+  [G, VH, '      await candado(k, quien.userId);\n', ''], // el millaje de la persona sin su candado
+  [G, VH, '    await candado(k, duena);\n', ''], // el millaje del taller sin el candado de la persona
+  ['migracionGrandeSinBloqueo', 'packages/db/migrations/0503_auto_d_vehiculos.sql', '-- Casa rodante (r) y tráiler (t).\n', 'alter table operations add column if not exists x_prueba uuid;\n-- Casa rodante (r) y tráiler (t).\n'], // el candado de operations al principio
+  ['migracionGrandeSinBloqueo', 'packages/db/migrations/0503_auto_d_vehiculos.sql', 'select tolatino_privilegios();\ncommit;', 'update businesses set updated_at = now() where false;\nselect tolatino_privilegios();\ncommit;'], // algo que espera detrás del candado
   [G, VH, 'export const MAX_VEHICULOS = 10;', '// el tope\nexport const MAX_VEHICULOS = 10;', false], // control: un comentario
 ];
 let bien = 0;

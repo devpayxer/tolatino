@@ -67,10 +67,10 @@ export async function recHecho(id: string, ciclo: number, millas: number | null)
   const u = await yo();
   return { ok: !!u && (await yaLoHice(u.id, String(id ?? ""), Number(ciclo), millas == null ? null : Number(millas))) };
 }
-export async function recAplazar(id: string) {
+export async function recAplazar(id: string, ciclo: number) {
   if (!(await mismoOrigen())) return { ok: false };
   const u = await yo();
-  return { ok: !!u && (await aplazar(u.id, String(id ?? ""))) };
+  return { ok: !!u && (await aplazar(u.id, String(id ?? ""), Number(ciclo))) };
 }
 export async function recApagar(id: string) {
   if (!(await mismoOrigen())) return { ok: false };

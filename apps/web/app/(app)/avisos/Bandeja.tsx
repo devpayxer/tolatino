@@ -34,10 +34,10 @@ export function Bandeja({ d, es, yo, pagina }: { d: D; es: boolean; yo: Yo; pagi
   const rec = (x: D["filas"][number]): [string, string, () => void][] | undefined => {
     const m = x.tpl === "veh_recordatorio" && x.href ? REC.exec(x.href) : null;
     if (!m) return undefined;
-    const id = m[2]!, hecho = (ok: boolean, si: string, siEn: string) => { setLeidos((L) => new Set(L).add(x.id)); void avisoAbrir(x.id); ui.toast(ok ? E2(si, siEn) : E2("Ese recordatorio ya cambió.", "That reminder already changed.")); refrescar(router); };
+    const id = m[2]!, ciclo = Number(m[3]), hecho = (ok: boolean, si: string, siEn: string) => { setLeidos((L) => new Set(L).add(x.id)); void avisoAbrir(x.id); ui.toast(ok ? E2(si, siEn) : E2("Ese recordatorio ya cambió.", "That reminder already changed.")); refrescar(router); };
     return [[E2("Reservar", "Book"), "primary", () => { void recReservar(id).then((r) => { if (r.ok && r.href) router.push(r.href); else hecho(false, "", ""); }); }],
       [E2("Ya lo hice", "Done"), "secondary", () => { setLeidos((L) => new Set(L).add(x.id)); void avisoAbrir(x.id); router.push(`${x.href}&hecho=1`); }],
-      [E2("En 2 semanas", "In 2 weeks"), "secondary", () => { void recAplazar(id).then((r) => hecho(r.ok, "Te lo recordamos en 2 semanas.", "We will remind you in 2 weeks.")); }],
+      [E2("En 2 semanas", "In 2 weeks"), "secondary", () => { void recAplazar(id, ciclo).then((r) => hecho(r.ok, "Te lo recordamos en 2 semanas.", "We will remind you in 2 weeks.")); }],
       [E2("No me avises", "Stop"), "secondary", () => { void recApagar(id).then((r) => hecho(r.ok, "No te avisamos más de esto.", "We will not remind you about this anymore.")); }]];
   };
   const todo = () => { setLeidos(new Set(d.filas.map((x) => x.id))); void avisosLeerTodo().then((r) => { if (!r.ok) ui.toast(E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); else refrescar(router); }); };

@@ -43,7 +43,10 @@ export function validarVehiculo(p: VehiculoIn): { ok: true; v: Limpio } | { ok: 
   return { ok: true, v: { year, make, model, mi, size, vt: size === "v" ? "s" : size, tire, placa, vin } };
 }
 
-const candado = (c: PoolClient, userId: string) => c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`veh:${userId}`]);
+/* El candado de la persona (cambio 18). Revisión de D (hallazgo 3): TODO camino que escribe el millaje o los recordatorios lo toma ANTES de tocar una fila
+   (agregar, editar, quitar, elegir, registrarMillaje, y en lib/recordatorios-veh.ts alEntregar, «Ya lo hice», crearPropio y recordarmelo): con el mismo
+   orden en todos (cita → persona, nunca al revés), un «Ya lo hice» y una entrega a la vez esperan en fila en vez de abortar uno de los dos. */
+export const candado = (c: Pick<PoolClient, "query">, userId: string) => c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`veh:${userId}`]);
 /* Un solo predeterminado entre los vivos: el que ya lo era (el más reciente si hay dos, p. ej. tras una fusión: cambio 8) o, si ninguno, el más reciente. */
 async function unPredeterminado(c: PoolClient, userId: string) {
   await c.query(`update user_vehicles v set is_default = (v.id = x.id), updated_at = now()
@@ -101,6 +104,9 @@ export async function editar(userId: string, id: string, p: VehiculoIn): Promise
     await c.query(`update user_vehicles set year = $3, make = $4, model = $5, mileage = $6, veh_type = $7, size = $8, tire_size = $9, plate = $10, vin = $11, updated_at = now()
                     where id = $1::uuid and user_id = $2 and removed_at is null`, [id, userId, v.year, v.make, v.model, v.mi, v.vt, v.size, v.tire, v.placa, v.vin]);
     if (v.mi != null && v.mi !== a.mi) {
+      // Revisión de D (hallazgo 0) · La corrección del dueño manda: las lecturas MAYORES que la que escribe (un dedazo suyo o del taller: 850000 por 85000)
+      // se retiran (removed_at; nada se borra) antes de anotar la suya. Si no, recalcularProximo seguiría tomando la más alta y avisaría en cada ciclo.
+      await c.query(`update vehicle_odometer set removed_at = now() where vehicle_id = $1::uuid and user_id = $2 and removed_at is null and miles > $3`, [id, userId, v.mi]);
       await c.query(`insert into vehicle_odometer (user_id, vehicle_id, city_id, miles, source) values ($1, $2::uuid, ${CIUDAD_DE("$1")}, $3, 'user')`, [userId, id, v.mi]);
       await recalcularProximo(c, userId, id);
     }
@@ -147,6 +153,7 @@ export async function registrarMillaje(c: PoolClient | null, quien: QuienMillaje
   const hacer = async (k: PoolClient): Promise<boolean> => {
     if ("userId" in quien) {
       if (!esId(quien.userId) || !esId(quien.vehiculo) || source !== "user") return false;
+      await candado(k, quien.userId);
       const r = await k.query<{ v: string }>(`insert into vehicle_odometer (user_id, vehicle_id, city_id, miles, source)
           select v.user_id, v.id, ${CIUDAD_DE("v.user_id")}, $3, 'user' from user_vehicles v where v.id = $1::uuid and v.user_id = $2 and v.removed_at is null returning vehicle_id::text as v`,
         [quien.vehiculo, quien.userId, mi]);
@@ -156,6 +163,10 @@ export async function registrarMillaje(c: PoolClient | null, quien: QuienMillaje
       return true;
     }
     if (source === "user") return false;
+    // El candado de la persona de la cita ANTES de tocar su odómetro, su vehículo o sus recordatorios (el mismo orden que sus propios caminos).
+    const duena = (await k.query<{ u: string | null }>(`select o.user_id::text as u from operations o where o.business_id = $1 and o.number = $2 and o.kind = 'appointment'`, [quien.negocio, quien.opNum])).rows[0]?.u;
+    if (!duena) return true;
+    await candado(k, duena);
     const r = await k.query<{ u: string; v: string }>(`insert into vehicle_odometer (user_id, vehicle_id, city_id, miles, source, operation_id)
         select v.user_id, v.id, o.city_id, $3, $4, o.id from operations o join user_vehicles v on v.id = o.vehicle_id and v.user_id = o.user_id and v.removed_at is null
          where o.business_id = $1 and o.number = $2 and o.kind = 'appointment' and o.status = 'confirmed'

@@ -114,14 +114,19 @@ async function horaLibre(numero: string) {
 }
 
 /* 21 dic (Auto D-3, cambio 21) · «Tu carro está entregado» (cita_entregada): una vez por cita (llave cita_entregada:<opId>), después de cobrarLiquidacion. Si hubo cobro
-   con tarjeta, cobrarLiquidacion ya lo mandó con el monto cobrado (y reemplazó a «Pagado»): la marca deja que este no se sume. Sin cobro (se paga en el negocio), va aquí. */
+   con tarjeta, cobrarLiquidacion ya lo mandó con el monto cobrado (y reemplazó a «Pagado»): la marca deja que este no se sume. Sin cobro (se paga en el negocio), va aquí.
+   Revisión de D (dinero) · Si queda una retención con monto por capturar (la captura falló: repararEstimados la reintenta), aquí NO se avisa «lo pagas en el
+   negocio» ni se gasta la llave: el reintento que cobra manda este mismo aviso con el monto real (si nunca cobra, el cliente no lee que paga dos veces). */
 async function avisarEntrega(opId: string, numero: string) {
+  const porCobrar = await qAcceso({ sistema: "estimados" },
+    `select 1 from payments where operation_id = $1::bigint and kind in ('estimate', 'extra') and status = 'held' and capture_target_cents > 0 limit 1`, [opId]);
+  if (porCobrar.rowCount) return;
   await avisarCliente(numero, "cita_entregada", { num: numero, monto: { es: "lo pagas en el negocio", en: "you pay at the business" } }, { unaVez: `cita_entregada:${opId}` });
 }
 
 /* 21 dic (Auto D-3, cambio 24c) · «Listo aprox.»: la hora en que el taller calcula entregar el carro (operations.ready_at). Solo con el carro en el taller (in, est, work, xtra) y en
-   el futuro (hasta 14 días); null la quita. Avisa (cita_eta) cuando CAMBIA, con la llave cita_eta:<opId>:<valor> y a lo más ETA_AVISOS veces por cita (el contador va en la cita,
-   dentro de la misma transacción con candado): un taller que la corrige cinco veces no manda cinco push. */
+   el futuro (hasta 14 días); null la quita. Avisa (cita_eta) cuando CAMBIA, con la llave cita_eta:<opId>:<valor>:<n.º de aviso> y a lo más ETA_AVISOS veces por cita (el contador va en la cita,
+   dentro de la misma transacción con candado; la llave lleva además ese número): un taller que la corrige cinco veces no manda cinco push. */
 export const ETA_AVISOS = 3;
 export async function citaEta(negocio: string, numero: string, cuando: { ymd: string; m: number } | null, actorId: string, alGuardar?: AlGuardar): Promise<ResC> {
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
@@ -145,7 +150,9 @@ export async function citaEta(negocio: string, numero: string, cuando: { ymd: st
     await ev(c, o.id, nuevo ? "eta_set" : "eta_cleared", "member", actorId, nuevo ? { es: `Listo aprox. ${nuevo.hoy ? "" : `${nuevo.dia_es} `}${nuevo.hora}`, en: `Ready about ${nuevo.hoy ? "" : `${nuevo.dia_en} `}${nuevo.hora}` } : { es: "Quitó el «Listo aprox.»", en: "Removed “Ready about”" });
     if (nuevo && antes.n < ETA_AVISOS) {
       await c.query(`update operations set details = details || jsonb_build_object('eta_n', $2::int) where id = $1::bigint`, [o.id, antes.n + 1]);
-      envio = { llave: `cita_eta:${o.id}:${valor}`, hora: nuevo.hoy ? { es: nuevo.hora, en: nuevo.hora } : { es: `${nuevo.hora} del ${nuevo.dia_es}`, en: `${nuevo.hora} on ${nuevo.dia_en}` } };
+      // La llave lleva el número de aviso (revisión de D, hallazgo 4): volver a una hora ya avisada (3:00 → 5:00 → 3:00) sí avisa; un reintento de la
+      // misma acción no la repite porque «valor === antes.v» sale antes.
+      envio = { llave: `cita_eta:${o.id}:${valor}:${antes.n + 1}`, hora: nuevo.hoy ? { es: nuevo.hora, en: nuevo.hora } : { es: `${nuevo.hora} del ${nuevo.dia_es}`, en: `${nuevo.hora} on ${nuevo.dia_en}` } };
     }
     return { ok: true };
   });

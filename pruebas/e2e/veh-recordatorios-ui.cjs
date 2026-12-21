@@ -61,10 +61,11 @@ const espera = async (f, ms = 15000) => { const t = Date.now(); while (Date.now(
       const cuerpo = (await p.innerText('body')).replace(/\s+/g, ' ');
       ok(/Cambio de aceite/.test(cuerpo) && /YA TOCA/.test(cuerpo) && /Cada 6 meses o 5,000 mi: lo que llegue primero/.test(cuerpo), 'el aceite con YA TOCA y «cada 6 meses o 5,000 mi: lo que llegue primero»');
       ok(/Amortiguadores traseros/.test(cuerpo), 'lo recomendado del taller, con su título');
-      ok(await p.getByRole('button', { name: 'Reservar' }).first().isVisible() && await p.getByRole('button', { name: 'En 2 semanas' }).first().isVisible(), 'cada uno con Reservar · Ya lo hice · En 2 semanas · No me avises');
+      ok(await p.getByRole('button', { name: 'Reservar' }).first().isVisible() && await p.getByRole('button', { name: 'En 2 semanas' }).first().isVisible()
+        && (await p.getByRole('button', { name: 'En 2 semanas' }).count()) === 1, 'cada uno con Reservar · Ya lo hice · No me avises; «En 2 semanas» solo en el que ya toca (revisión de D)');
       await cap(p, 'seccion', sec);
-      await p.getByRole('button', { name: 'En 2 semanas' }).nth(1).click();
-      ok(await espera(() => sql(`select count(*) from vehicle_reminders where user_id = '${U}' and snooze_until is not null`) === '1'), 'En 2 semanas: queda aplazado');
+      await p.getByRole('button', { name: 'En 2 semanas' }).first().click();
+      ok(await espera(() => sql(`select count(*) from vehicle_reminders where id = '${R1}' and snooze_until is not null`) === '1'), 'En 2 semanas: el que ya toca queda aplazado');
       await p.getByText('Nuevo', { exact: true }).first().click();
       await p.getByPlaceholder('Ej.: Cambiar las plumas del limpiaparabrisas').fill('Cambiar plumas del limpiaparabrisas');
       await p.locator('input[type=date]').first().fill(sql(`select ((now() at time zone 'America/New_York')::date + 40)::text`));

@@ -33,6 +33,15 @@ const casos = [
   [V, RV, "where id = $1::uuid and user_id = $2 and removed_at is null`, [vehiculo, userId])).rowCount) return null;", "where id = $1::uuid and removed_at is null`, [vehiculo])).rowCount) return null;"], // un vehículo ajeno
   [V, 'apps/web/lib/apartados.ts', 'import "server-only";', 'import "server-only";\nconst _x = "select * from vehicle_recall_seen";'], // otro archivo lee los retiros vistos
   [V, MAPA, '"vehicle_recall_seen": { "reglas": [ { "col": "user_id", "accion": "borrar", "fusion": "mover" }', '"vehicle_recall_seen": { "reglas": [ { "col": "user_id", "accion": "borrar", "fusion": "no" }'], // no se mueve al fusionar
+  // Revisión de D
+  [G, RV, "                and r.next_check_on <= (now() at time zone 'UTC')::date + 1\n", ''], // el barrido recorre el índice entero cada minuto
+  [G, RV, 'and r.removed_at is null and r.cycle = $3\n        and ((r.notified_cycle', 'and r.removed_at is null\n        and ((r.notified_cycle'], // aplazar desde un aviso viejo
+  [G, RV, ' or coalesce(r.next_check_on <= ${HOY(TZ_R)}, false))`, [id, userId, ciclo]', ' or true)`, [id, userId, ciclo]'], // aplazar lo que aún no toca
+  [G, RV, '    await candado(c, userId); // antes de tomar la fila', '    // sin candado'], // «Ya lo hice» sin el candado: interbloqueo con la entrega
+  [G, RV, '  await candado(c, o.uid);', '  // sin candado'], // la entrega sin el candado de la persona
+  [G, RV, '${MARCA_SQL("uv")} from b join', "upper('#') from b join"], // la marca escrita distinta de la buscada
+  [G, CF, '  if (porCobrar.rowCount) return;\n', ''], // «lo pagas en el negocio» con un cobro con tarjeta por capturar
+  [G, CF, 'cita_eta:${o.id}:${valor}:${antes.n + 1}`', 'cita_eta:${o.id}:${valor}`'], // A → B → A no avisa
   [G, RV, 'export const APLAZAR_DIAS = 14;', '// dos semanas\nexport const APLAZAR_DIAS = 14;', false], // control: un comentario
 ];
 let bien = 0;

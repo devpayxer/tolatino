@@ -3234,7 +3234,16 @@ const guardianes = {
     if (!/update user_vehicles set removed_at = now\(\), is_default = false/.test(q) || !/update vehicle_reminders set status = 'apagado'[^`]*where vehicle_id = \$1::uuid and user_id = \$2 and status = 'activo'/.test(q) || !q.includes("await unPredeterminado(c, userId);") || /delete from/i.test(q))
       falla(G, VH, 0, "quitar no borra (removed_at), apaga sus recordatorios en la misma transacción y deja un solo predeterminado");
     if (/\blimit\b/.test(fn("mios"))) falla(G, VH, 0, "mios lista todos los vehículos vivos (una cuenta fusionada puede tener más de 10): el tope es solo al agregar");
-    if (/update vehicle_odometer|delete from vehicle_odometer/i.test(vh)) falla(G, VH, 0, "el odómetro solo inserta: una lectura no se cambia ni se borra en el código (la purga y la fusión van por el mapa)");
+    // Revisión de D (hallazgo 0) · La ÚNICA excepción: la corrección del dueño en editar retira (removed_at, nunca borra) las lecturas MAYORES que la
+    // suya, ANTES de anotarla (si no, la más alta seguía mandando en recalcularProximo y avisaba para siempre). Ese update, una vez y solo ahí.
+    const RETIRA = "update vehicle_odometer set removed_at = now() where vehicle_id = $1::uuid and user_id = $2 and removed_at is null and miles > $3`, [id, userId, v.mi]);";
+    const ed = fn("editar"), iRet = ed.indexOf(RETIRA), iIns = ed.indexOf("insert into vehicle_odometer");
+    if (vh.split(RETIRA).length !== 2 || iRet < 0 || iIns < 0 || iRet > iIns) falla(G, VH, 0, "editar (la corrección del dueño) retira las lecturas mayores del odómetro (removed_at) ANTES de anotar la suya, y solo ahí");
+    if (/update vehicle_odometer|delete from vehicle_odometer/i.test(vh.split(RETIRA).join(""))) falla(G, VH, 0, "el odómetro solo inserta: una lectura no se cambia ni se borra en el código (la purga y la fusión van por el mapa; la corrección del dueño, solo removed_at en editar)");
+    if ((cuerpoFn(vh, "recalcularProximo").match(/removed_at is null/g) ?? []).length < 3) falla(G, VH, 0, "recalcularProximo no cuenta las lecturas retiradas (removed_at is null en la más alta y en la de antes)");
+    // Revisión de D (hallazgo 3) · registrarMillaje toma el candado de la persona ANTES de escribir su odómetro, su vehículo o sus recordatorios (los dos caminos).
+    { const rmc = fn("registrarMillaje"), iU = rmc.indexOf("await candado(k, quien.userId);"), iT = rmc.indexOf("await candado(k, duena);"), ins = [...rmc.matchAll(/insert into vehicle_odometer/g)].map((m) => m.index);
+      if (iU < 0 || iT < 0 || ins.length !== 2 || iU > ins[0] || iT > ins[1]) falla(G, VH, 0, "registrarMillaje toma el candado de la persona (el de la sesión o el de la persona de la cita) antes de tocar el odómetro: el mismo orden que «Ya lo hice» y la entrega"); }
     const rm = fn("registrarMillaje");
     if (!/where o\.business_id = \$1 and o\.number = \$2 and o\.kind = 'appointment' and o\.status = 'confirmed'/.test(rm) || !/join user_vehicles v on v\.id = o\.vehicle_id and v\.user_id = o\.user_id and v\.removed_at is null/.test(rm)
         || (rm.match(/and \(mileage is null or mileage < \$3\)/g) ?? []).length !== 2)
@@ -3274,6 +3283,7 @@ const guardianes = {
     for (const [re, que] of [[/for update of r skip locked\) s/, "el reclamo en una sentencia (for update skip locked)"], [/limit \$\{POR_CORRIDA\} for update/, "el tope por corrida"],
       [/where x\.id = s\.id and x\.status = 'activo' and x\.cycle = s\.cycle and x\.snooze_until is not distinct from s\.snooze_until/, "volver a comprobar estado, ciclo y aplazamiento en su propio update (cambio 17)"],
       [/r\.next_check_on <= \$\{HOY\("ci\.timezone"\)\}/, "ir por next_check_on (el índice del barrido, cambio 19)"],
+      [/and r\.next_check_on <= \(now\(\) at time zone 'UTC'\)::date \+ 1\n/, "llevar una cota de next_check_on que no dependa de la ciudad («<= mañana en UTC»): sin ella el índice no corta y cada minuto se recorre entero (revisión de D, hallazgo 1)"],
       [/\(r\.notified_cycle is distinct from r\.cycle or r\.notified_snooze is distinct from r\.snooze_until\)/, "una vez por ciclo y aplazamiento"],
       [/coalesce\(r\.snooze_until, \$\{HOY\("ci\.timezone"\)\}\) <= \$\{HOY\("ci\.timezone"\)\}/, "respetar el aplazamiento"],
       [/between \$\{cfgSql\("veh_recordatorio_hora"\)\} and 21/, "la ventana de hora local (cambio 16)"],
@@ -3284,6 +3294,23 @@ const guardianes = {
     for (const f of codigo.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x) && x !== RV)) if (/["'](veh_recordatorio|veh_retiro)["']/.test(sinComent(f).replace(/veh_recordatorio:\s*"car"|veh_retiro:\s*"warning"|x\.tpl === "veh_recordatorio"/g, ""))) falla(G, f, 0, "los avisos del carro salen solo de lib/recordatorios-veh.ts (una vez por ciclo)");
     if (!/where r\.id = \$1::uuid and r\.user_id = \$2 and r\.status = 'activo' and r\.removed_at is null and r\.cycle = \$3/.test(cuerpoFn(rv, "yaLoHice"))) falla(G, RV, 0, "«Ya lo hice» exige la persona, activo y el ciclo que vio (dos a la vez = un reinicio)");
     if (!/where r\.id = \$1::uuid and r\.user_id = \$2 and r\.status = 'activo'/.test(cuerpoFn(rv, "aplazar")) || !/where id = \$1::uuid and user_id = \$2 and status = 'activo'/.test(cuerpoFn(rv, "apagar"))) falla(G, RV, 0, "aplazar y apagar van con el user_id de la sesión y solo si está activo");
+    // Revisión de D (hallazgo 2) · Aplazar: solo en el ciclo que la persona vio y solo lo que YA TOCA (la misma condición que «toca» en recordatoriosDe).
+    if (!/and r\.removed_at is null and r\.cycle = \$3\n\s*and \(\(r\.notified_cycle = r\.cycle and r\.notified_snooze is not distinct from r\.snooze_until\) or coalesce\(r\.next_check_on <= \$\{HOY\(TZ_R\)\}, false\)\)`/.test(cuerpoFn(rv, "aplazar"))
+        || !/export async function aplazar\(userId: string, id: string, ciclo: number\)/.test(rv)) falla(G, RV, 0, "«En 2 semanas» exige el ciclo que la persona vio y que el recordatorio ya toque: un aviso viejo no programa un «Ya toca» falso");
+    // Revisión de D (hallazgo 3) · El candado de la persona ANTES de tocar sus recordatorios, en todo camino que escribe más de uno (o el millaje).
+    for (const [n, k] of [["alEntregar", "await candado(c, o.uid);"], ["yaLoHice", "await candado(c, userId);"], ["crearPropio", "await candado(c, userId);"], ["recordarmelo", "await candado(c, userId);"]]) {
+      const f = cuerpoFn(rv, n), i = f.indexOf(k), j = f.search(/(insert into|update) vehicle_reminders/);
+      if (i < 0 || j < 0 || i > j) falla(G, RV, 0, `${n} toma el candado de la persona (candado de lib/vehiculos.ts) antes de tocar sus recordatorios: sin el mismo orden, una entrega y un «Ya lo hice» se interbloquean`);
+    }
+    // Revisión de D (hallazgo 5) · La marca de línea base de retiros sale de UNA expresión SQL al escribirla y al buscarla (nunca calculada en JS).
+    if (/marcaDe|toUpperCase\(\)\.slice/.test(rv) || !/const MARCA_SQL = \(v: string\) => `upper\(left\('#' \|\| \$\{v\}\.year \|\| '\|' \|\| \$\{v\}\.make \|\| '\|' \|\| \$\{v\}\.model, 40\)\)`;/.test(rv)
+        || !cuerpoFn(rv, "nuevasDe").includes('${MARCA_SQL("uv")}') || !cuerpoFn(rv, "barrerRetirosVeh").includes('s.campaign = ${MARCA_SQL("v")}'))
+      falla(G, RV, 0, "la marca de línea base de retiros se escribe y se busca con la MISMA expresión SQL (MARCA_SQL): calculada en JS no coincide y el vehículo no sale nunca de la línea base");
+    // Revisión de D (dinero, hallazgo 4) · «Tu carro está entregado · lo pagas en el negocio» no sale (ni gasta su llave) si queda un cobro con tarjeta por
+    // capturar: lo manda el reintento con el monto real. «Listo aprox.»: la llave lleva el número de aviso (volver a una hora ya avisada sí avisa).
+    { const cf = sinComent(CF), ae = cuerpoFn(cf, "avisarEntrega"), iP = ae.indexOf("status = 'held' and capture_target_cents > 0"), iA = ae.indexOf("await avisarCliente(numero, \"cita_entregada\"");
+      if (iP < 0 || iA < 0 || iP > iA || !/if \(porCobrar\.rowCount\) return;/.test(ae)) falla(G, CF, 0, "avisarEntrega no avisa «lo pagas en el negocio» si queda una retención con monto por capturar (el reintento avisa con el monto cobrado)");
+      if (!/envio = \{ llave: `cita_eta:\$\{o\.id\}:\$\{valor\}:\$\{antes\.n \+ 1\}`/.test(cf)) falla(G, CF, 0, "la llave de «Listo aprox.» lleva el número de aviso de la cita (A → B → A vuelve a avisar)"); }
     if (!/and \(x\.notified_cycle is distinct from x\.cycle or x\.notified_snooze is distinct from x\.snooze_until\)/.test(cuerpoFn(sinComent(VH), "recalcularProximo"))) falla(G, VH, 0, "recalcularProximo no devuelve al barrido lo que ya avisó en este ciclo");
     if (!/create index if not exists vehicle_reminders_barrido_idx on vehicle_reminders \(next_check_on\) where status = 'activo' and removed_at is null;/.test(readFileSync(M3, "utf8"))) falla(G, M3, 0, "el barrido va por el índice de next_check_on");
     // (5) Retiros
@@ -17096,6 +17123,20 @@ const guardianes = {
         for (const m of una.matchAll(/\balter table (?:if exists )?(?:only )?(?:public\.)?([a-z_][a-z0-9_]*) add constraint "?([a-z_][a-z0-9_]*)"? [^;]*?\bnot valid\b/gi)) if (grande(m[1].toLowerCase())) nv.add(m[2].toLowerCase());
         for (const m of una.matchAll(/\balter table (?:if exists )?(?:only )?(?:public\.)?([a-z_][a-z0-9_]*) validate constraint "?([a-z_][a-z0-9_]*)"?/gi))
           if (nv.has(m[2].toLowerCase())) falla(G, f, 0, `«validate constraint ${m[2]}» en el mismo archivo (la misma transacción) que su «add … not valid» sobre la tabla grande «${m[1]}»: recorre la tabla bajo el candado exclusivo del ADD; el VALIDATE va en otra migración`);
+      }
+      // 21 dic (revisión de D, hallazgo 6) · Desde la 0503: lo que toma el candado exclusivo de una tabla grande («alter table <grande> …», salvo
+      // «validate constraint», que no frena escrituras) lo sostiene hasta el commit, y todo lo que venga detrás y espere otro candado (un update de
+      // otra tabla, un create table con FKs, inserciones) deja la tabla grande en cola. Va AL FINAL de la transacción: detrás solo otras órdenes sobre
+      // tablas grandes, «set local», «select tolatino_privilegios()» y el commit.
+      if (Number(x.slice(0, 4)) >= 503) {
+        let fuerte = null;
+        for (const st of t.split(";").map((y) => y.replace(/\s+/g, " ").trim()).filter(Boolean)) {
+          const al = /^(?:do (?:begin )?(?:if [\s\S]*? then )?)?alter table (?:if exists )?(?:only )?(?:public\.)?([a-z_][a-z0-9_]*) (?!validate constraint\b)/i.exec(st);
+          if (al && grande(al[1].toLowerCase())) { fuerte ??= al[1]; continue; }
+          if (!fuerte || /^(begin|end(?: if)?|end \$\$|set local [a-z_]+ = '[^']*'|select tolatino_privilegios\(\)|commit)$/i.test(st)) continue;
+          falla(G, f, 0, `«${st.slice(0, 60)}…» va DESPUÉS de tomar el candado exclusivo de la tabla grande «${fuerte}»: lo sostiene mientras espera (pedidos, citas y cobros en cola); lo de la tabla grande va al final, justo antes del commit`);
+          break;
+        }
       }
       for (const st of t.split(";").map((y) => y.replace(/\s+/g, " ").trim()).filter(Boolean)) {
         const ci = /\bcreate (?:unique )?index (?!concurrently\b)(?:if not exists )?(?:[a-z_][a-z0-9_]* )?on (?:only )?(?:public\.)?([a-z_][a-z0-9_]*)/i.exec(st);

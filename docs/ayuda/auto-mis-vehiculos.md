@@ -24,7 +24,7 @@ Guardas tus vehículos en un solo lugar y To'Latino los usa al reservar, al pedi
 | Ya tienes 10 vehículos | No deja agregar otro; quita uno primero. |
 | Quitas un vehículo | Deja de aparecer. Su historial de citas se conserva con tu cuenta y sus recordatorios se apagan. |
 | Quitas el predeterminado | El más reciente pasa a ser el predeterminado. |
-| El millaje que escribes es menor que el anterior | Se guarda tu lectura; el recordatorio por millas usa solo lecturas que van subiendo. |
+| El millaje que escribes es menor que el anterior | Con **Actualizar millaje** se guarda tu lectura y el recordatorio por millas usa solo lecturas que van subiendo. Con **Editar** es una corrección: las lecturas mayores (por ejemplo, un taller que escribió 850,000 en vez de 85,000) se retiran del cálculo y tus recordatorios se vuelven a calcular. |
 | Un taller anota el millaje al recibir tu carro | Se suma a tu historial de lecturas; nunca baja el que tú tienes. |
 | No hay retiros listados | La pantalla no dice «sin retiros»: la lista cubre solo marca, modelo y año como están escritos. Revisa con tu VIN en el sitio del fabricante si te importa. |
 | Sale un retiro nuevo para tu modelo y año | Recibes un aviso por vehículo, no uno por campaña, si tienes activo **Recordatorios de tu carro**. |
@@ -61,7 +61,7 @@ You keep your vehicles in one place, and To'Latino uses them when you book, ask 
 | You already have 10 vehicles | It will not let you add another; remove one first. |
 | You remove a vehicle | It stops showing. Its appointment history stays with your account and its reminders are turned off. |
 | You remove the default | The most recent vehicle becomes the default. |
-| The mileage you type is lower than the previous one | Your reading is saved; the mileage reminder uses only readings that keep going up. |
+| The mileage you type is lower than the previous one | With **Update mileage** your reading is saved and the mileage reminder uses only readings that keep going up. With **Edit** it is a correction: higher readings (for example, a shop that typed 850,000 instead of 85,000) are taken out of the calculation and your reminders are recalculated. |
 | A shop records the mileage when it receives your car | It is added to your reading history; it never lowers the one you have. |
 | No recalls are listed | The screen does not say «no recalls»: the list covers only make, model and year as written. Check with your VIN on the manufacturer's site if it matters to you. |
 | A new recall comes out for your model and year | You get one notice per vehicle, not one per campaign, if **Reminders for your car** is on. |

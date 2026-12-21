@@ -5,7 +5,7 @@ import { valor, valores, cfgSql } from "./config";
 import { avisar } from "./avisos";
 import { MARCAS } from "./catalogo-sub-comun";
 import { filasCruce } from "./retiros";
-import { elegir, esId, recalcularProximo, registrarMillaje } from "./vehiculos";
+import { candado, elegir, esId, recalcularProximo, registrarMillaje } from "./vehiculos";
 
 /* 21 dic · Auto, mandato D (D-4; docs/diseno/plan/auto-d.md punto 4, reglas 9-11, cambios 9, 11, 16, 17, 19, 20, 22 y 24a) · Los recordatorios del
    carro y los retiros nuevos. Comparado (regla 4): Carfax Car Care (lo que llegue primero, tiempo o millas; «lo hice yo» reinicia; un aviso por retiro
@@ -60,6 +60,7 @@ export async function alEntregar(c: PoolClient, opId: string): Promise<void> {
        left join items i on i.id = entero_o_nulo(o.details->>'svcId') left join service_templates t on t.id = i.template_id
       where o.id = $1::bigint and o.kind = 'appointment' and o.details->>'rubro' = 'auto'`, [opId])).rows[0];
   if (!o) return;
+  await candado(c, o.uid); // revisión de D (hallazgo 3): la persona ANTES de tocar sus recordatorios, como «Ya lo hice» (sin interbloqueo con la entrega)
   const tipo = tipoServicio(o.key, o.sub, o.k, o.nombre);
   if (tipo) {
     const I = await valores("veh_int_aceite_m", "veh_int_aceite_mi", "veh_int_rot_m", "veh_int_rot_mi", "veh_int_insp_m");
@@ -121,7 +122,7 @@ export async function crearPropio(userId: string, vehiculo: string, p: PropioIn)
   if (!V.ok) return V;
   const v = V.v;
   return tx(async (c) => {
-    await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`veh:${userId}`]);
+    await candado(c, userId);
     const n = (await c.query<{ n: number }>(`select count(*)::int as n from vehicle_reminders where user_id = $1 and vehicle_id = $2::uuid and status = 'activo' and removed_at is null`, [userId, vehiculo])).rows[0]!.n;
     if (n >= 30) return { ok: false as const, msg: { es: "Este vehículo ya tiene 30 recordatorios. Apaga alguno para crear otro.", en: "This vehicle already has 30 reminders. Turn one off to add another." } };
     const r = await c.query<{ id: string }>(
@@ -138,6 +139,7 @@ export async function crearPropio(userId: string, vehiculo: string, p: PropioIn)
 export async function recordarmelo(userId: string, lineaId: string): Promise<Res> {
   if (!esId(userId) || !/^\d{1,18}$/.test(String(lineaId ?? ""))) return { ok: false, msg: NO };
   return tx(async (c) => {
+    await candado(c, userId);
     const l = (await c.query<{ veh: string; op: string; urg: string; hoy: string; t: Bi; city: string | null }>(
       `select o.vehicle_id::text as veh, o.id::text as op, l.urgency as urg, ${HOY("ci.timezone")}::text as hoy, o.city_id as city,
               jsonb_build_object('es', left(coalesce(nullif(l.title->>'es', ''), l.title->>'en'), 80), 'en', left(coalesce(nullif(l.title->>'en', ''), l.title->>'es'), 80)) as t
@@ -164,6 +166,7 @@ export async function recordarmelo(userId: string, lineaId: string): Promise<Res
 export async function yaLoHice(userId: string, id: string, ciclo: number, millas?: number | null): Promise<boolean> {
   if (!esId(userId) || !esId(id) || !Number.isInteger(ciclo) || ciclo < 0) return false;
   return tx(async (c) => {
+    await candado(c, userId); // antes de tomar la fila del recordatorio (revisión de D, hallazgo 3: el mismo orden que la entrega)
     const r = (await c.query<{ veh: string; hoy: string; m: number | null; mi: number | null }>(
       `update vehicle_reminders r set cycle = r.cycle + 1, snooze_until = null, notified_cycle = null, notified_snooze = null, next_check_on = null, updated_at = now(),
               status = case when r.every_months is null and r.every_miles is null then 'hecho' else 'activo' end
@@ -182,13 +185,16 @@ export async function yaLoHice(userId: string, id: string, ciclo: number, millas
     return true;
   });
 }
-/* «Recordar en 2 semanas»: aplaza y limpia la marca (el aviso del aplazamiento lleva otra llave: veh_rec:<id>:<ciclo>:<fecha>). */
-export async function aplazar(userId: string, id: string): Promise<boolean> {
-  if (!esId(userId) || !esId(id)) return false;
+/* «Recordar en 2 semanas»: aplaza y limpia la marca (el aviso del aplazamiento lleva otra llave: veh_rec:<id>:<ciclo>:<fecha>). Revisión de D (hallazgo 2):
+   solo lo que YA TOCA (avisado en este ciclo y aplazamiento, o con la fecha vencida: la misma condición que «toca» en recordatoriosDe) y en el ciclo
+   que la persona vio (el del aviso o el de la página, como «Ya lo hice»): un aviso viejo o uno que aún no vence no programa un «Ya toca» falso. */
+export async function aplazar(userId: string, id: string, ciclo: number): Promise<boolean> {
+  if (!esId(userId) || !esId(id) || !Number.isInteger(ciclo) || ciclo < 0) return false;
   return ((await db().query(
     `update vehicle_reminders r set snooze_until = ${HOY(TZ_R)} + ${APLAZAR_DIAS}, notified_cycle = null, notified_snooze = null,
             next_check_on = ${HOY(TZ_R)} + ${APLAZAR_DIAS}, updated_at = now()
-      where r.id = $1::uuid and r.user_id = $2 and r.status = 'activo' and r.removed_at is null`, [id, userId])).rowCount ?? 0) > 0;
+      where r.id = $1::uuid and r.user_id = $2 and r.status = 'activo' and r.removed_at is null and r.cycle = $3
+        and ((r.notified_cycle = r.cycle and r.notified_snooze is not distinct from r.snooze_until) or coalesce(r.next_check_on <= ${HOY(TZ_R)}, false))`, [id, userId, ciclo])).rowCount ?? 0) > 0;
 }
 /* «No me avises de esto»: lo apaga (no se borra). */
 export async function apagar(userId: string, id: string): Promise<boolean> {
@@ -218,6 +224,8 @@ export async function reservar(userId: string, id: string): Promise<string | nul
 /* ── El barrido (cada minuto, lib/barrido.ts) ──────────────────────────────────────────────────────────────────────────────────────────────── */
 export async function barrerRecordatoriosVeh(): Promise<number> {
   if ((await valor("veh_recordatorios")) !== 1) return 0; // el interruptor del Super Admin, ANTES de reclamar (cambio 22)
+  // Revisión de D (hallazgo 1) · «next_check_on <= mañana en UTC» es la cota que no depende de la ciudad (ninguna zona va más adelantada que UTC+14):
+  // el índice del barrido corta ahí, y la comparación exacta por ciudad decide. Sin ella, cada minuto se recorría el índice entero (toda la noche).
   const R = (await db().query<{ id: string; uid: string; veh: string; ciclo: number; snz: string | null; t: Bi; avisa: boolean; carro: string; make: string }>(
     `update vehicle_reminders x set notified_cycle = x.cycle, notified_snooze = x.snooze_until, next_check_on = null, updated_at = now()
        from (select r.id, r.cycle, r.snooze_until,
@@ -226,6 +234,7 @@ export async function barrerRecordatoriosVeh(): Promise<number> {
                from vehicle_reminders r join user_vehicles v on v.id = r.vehicle_id and v.user_id = r.user_id join users u on u.id = r.user_id
                left join cities ci on ci.id = u.home_city_id
               where r.status = 'activo' and r.removed_at is null and r.next_check_on <= ${HOY("ci.timezone")}
+                and r.next_check_on <= (now() at time zone 'UTC')::date + 1
                 and coalesce(r.snooze_until, ${HOY("ci.timezone")}) <= ${HOY("ci.timezone")}
                 and (r.notified_cycle is distinct from r.cycle or r.notified_snooze is distinct from r.snooze_until)
                 and extract(hour from now() at time zone coalesce(ci.timezone, 'America/New_York')) between ${cfgSql("veh_recordatorio_hora")} and 21
@@ -249,20 +258,22 @@ export async function barrerRecordatoriosVeh(): Promise<number> {
    lo que no estaba en el registro sale en UN aviso por vehículo y carga (las campañas juntas: unaVez veh_retiro:<vehículo>:<carga>) y una campaña
    ya registrada nunca vuelve a avisar. Solo dentro de la hora de las ciudades activas. */
 type Carro = { id: string; uid: string; make: string; model: string; year: number; base: boolean };
-const marcaDe = (v: Pick<Carro, "make" | "model" | "year">) => `#${v.year}|${v.make}|${v.model}`.toUpperCase().slice(0, 40);
+/* La marca de línea base («#año|marca|modelo») sale de UNA expresión SQL, la misma al escribirla (nuevasDe) y al buscarla (barrerRetirosVeh): calcularla
+   en JS (toUpperCase y slice) daba otra cosa con «ß» o una colación distinta, y ese vehículo nunca salía de la línea base (revisión de D, hallazgo 5). */
+const MARCA_SQL = (v: string) => `upper(left('#' || ${v}.year || '|' || ${v}.make || '|' || ${v}.model, 40))`;
 async function nuevasDe(c: Pick<PoolClient, "query">, L: Carro[]): Promise<Map<string, number>> {
   const X = L.filter((v) => v.make !== "otra").map((v) => ({ k: v.id, make: MARCAS.find((m) => m[0] === v.make)?.[1] ?? null, model: v.model, year: v.year }));
   const r = await c.query<{ veh: string; n: number }>(
     `with c (k, make, model, year) as (select * from unnest($1::text[], $2::text[], $3::text[], $4::int[])),
-          b (veh, base, marca) as (select * from unnest($5::uuid[], $6::boolean[], $7::text[])),
+          b (veh, base) as (select * from unnest($5::uuid[], $6::boolean[])),
           x as (select distinct c.k::uuid as veh, left(v.campaign, 40) as campaign from c join vehicle_recalls v on upper(v.make) = c.make and upper(v.model) = c.model and v.year = c.year
-                union select b.veh, b.marca from b),
+                union select b.veh, ${MARCA_SQL("uv")} from b join user_vehicles uv on uv.id = b.veh and uv.user_id = any($7::uuid[])),
           i as (insert into vehicle_recall_seen (vehicle_id, campaign, user_id, city_id, notified)
                 select x.veh, x.campaign, uv.user_id, (select home_city_id from users where id = uv.user_id), not b.base and x.campaign !~ '^#'
-                  from x join b on b.veh = x.veh join user_vehicles uv on uv.id = x.veh and uv.user_id = any($8::uuid[]) and uv.removed_at is null
+                  from x join b on b.veh = x.veh join user_vehicles uv on uv.id = x.veh and uv.user_id = any($7::uuid[]) and uv.removed_at is null
                 on conflict (vehicle_id, campaign) do nothing returning vehicle_id, notified)
      select vehicle_id::text as veh, count(*)::int as n from i where notified group by vehicle_id`,
-    [...filasCruce(X), L.map((v) => v.id), L.map((v) => v.base), L.map(marcaDe), [...new Set(L.map((v) => v.uid))]]);
+    [...filasCruce(X), L.map((v) => v.id), L.map((v) => v.base), [...new Set(L.map((v) => v.uid))]]);
   return new Map(r.rows.map((x) => [x.veh, x.n]));
 }
 /* La línea base de UN vehículo de la persona (tras agregarlo o editarlo): sin avisar. */
@@ -283,7 +294,7 @@ export async function barrerRetirosVeh(tanda = POR_CORRIDA): Promise<number> {
   if (fuera) return 0; // de noche en alguna ciudad activa: espera (el cursor no avanza)
   const L = (await db().query<Carro & { avisa: boolean }>(
     `select v.id::text, v.user_id::text as uid, v.make, v.model, v.year, (${ACTIVA} and coalesce(u.notif_prefs->>'veh', '') <> 'false') as avisa,
-            not exists (select 1 from vehicle_recall_seen s where s.vehicle_id = v.id and s.campaign = upper(left('#' || v.year || '|' || v.make || '|' || v.model, 40))) as base
+            not exists (select 1 from vehicle_recall_seen s where s.vehicle_id = v.id and s.campaign = ${MARCA_SQL("v")}) as base
        from user_vehicles v join users u on u.id = v.user_id
       where v.removed_at is null and ($1::uuid is null or v.id > $1::uuid) order by v.id limit $2::int`, [e.cur, tanda])).rows;
   if (!L.length) { await db().query(`update veh_retiros_corrida set done_at = now(), updated_at = now() where id = 1`); return 0; }

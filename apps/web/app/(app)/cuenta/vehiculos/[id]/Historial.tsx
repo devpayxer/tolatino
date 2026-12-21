@@ -69,7 +69,7 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
   const recYa = (r: Recordatorio) => { setMi(""); setHecho(r); };
   const guardarHecho = () => { if (!hecho || ocupado) return; const r0 = hecho; start(async () => { const r = await recHecho(r0.id, r0.ciclo, mi ? Number(mi) : null).catch(() => null);
     setHecho(null); ui.toast(r?.ok ? E2("Listo: empieza de nuevo desde hoy.", "Done: it starts again from today.") : E2("Ya estaba al día.", "It was already up to date.")); refrescar(router); }); };
-  const recOtra = (r: Recordatorio) => start(async () => { const x = await recAplazar(r.id).catch(() => null); ui.toast(x?.ok ? E2("Te lo recordamos en 2 semanas.", "We will remind you in 2 weeks.") : E2("No se pudo. Recarga la página.", "Could not do it. Reload the page.")); refrescar(router); });
+  const recOtra = (r: Recordatorio) => start(async () => { const x = await recAplazar(r.id, r.ciclo).catch(() => null); ui.toast(x?.ok ? E2("Te lo recordamos en 2 semanas.", "We will remind you in 2 weeks.") : E2("No se pudo. Recarga la página.", "Could not do it. Reload the page.")); refrescar(router); });
   const recNo = (r: Recordatorio) => ui.setHoja({ title: E2("¿No te avisamos de esto?", "Stop this reminder?"), sub: nm(r.titulo), yes: E2("No me avises", "Stop reminding me"), peligro: true,
     onYes: () => start(async () => { const x = await recApagar(r.id).catch(() => null); if (x?.ok) { ui.toast(E2("No te avisamos más de esto.", "We will not remind you about this anymore.")); refrescar(router); } }) });
   const recRes = (r: Recordatorio) => start(async () => { const x = await recReservar(r.id).catch(() => null); if (x?.ok && x.href) router.push(x.href); else ui.toast(E2("No se pudo. Recarga la página.", "Could not do it. Reload the page.")); });
@@ -85,7 +85,7 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
     s: [cuando(r), r.negocio ?? ""].filter(Boolean).join(" · ").toUpperCase(),
     x: r.cadaMeses || r.cadaMillas ? E2(`Cada ${[r.cadaMeses ? `${r.cadaMeses} meses` : "", r.cadaMillas ? `${r.cadaMillas.toLocaleString("en-US")} mi` : ""].filter(Boolean).join(" o ")}: lo que llegue primero.`,
       `Every ${[r.cadaMeses ? `${r.cadaMeses} months` : "", r.cadaMillas ? `${r.cadaMillas.toLocaleString("en-US")} mi` : ""].filter(Boolean).join(" or ")}: whichever comes first.`) : undefined,
-    acts: [[E2("Reservar", "Book"), "primary", () => recRes(r)], [E2("Ya lo hice", "Done"), "secondary", () => recYa(r)], [E2("En 2 semanas", "In 2 weeks"), "secondary", () => recOtra(r)], [E2("No me avises", "Stop"), "secondary", () => recNo(r)]] });
+    acts: [[E2("Reservar", "Book"), "primary", () => recRes(r)], [E2("Ya lo hice", "Done"), "secondary", () => recYa(r)], ...(r.toca ? [[E2("En 2 semanas", "In 2 weeks"), "secondary", () => recOtra(r)] as [string, string, () => void]] : []), [E2("No me avises", "Stop"), "secondary", () => recNo(r)]] });
 
   const blocks: (Bloque | false)[] = nuevo ? [
     !!err && { type: "note", tone: "danger", ic: "warning", s: err },

@@ -27,14 +27,6 @@ begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
 
--- La cita guarda el vehículo (columna sola; la FK aparte y «not valid»).
-alter table operations add column if not exists vehicle_id uuid;
-do $$ begin
-  if not exists (select 1 from pg_constraint where conname = 'operations_vehicle_fk') then
-    alter table operations add constraint operations_vehicle_fk foreign key (vehicle_id) references user_vehicles (id) not valid;
-  end if;
-end $$;
-
 -- Casa rodante (r) y tráiler (t).
 alter table user_vehicles drop constraint if exists user_vehicles_size_check;
 alter table user_vehicles add constraint user_vehicles_size_check check (size in ('c', 's', 'v', 'm', 'd', 'r', 't')) not valid;
@@ -144,6 +136,17 @@ insert into config_keys (key, min, max, def, unit, section, label, help, editabl
   ('veh_recordatorio_hora', 7, 21, 10, '{"es":"hora (local)","en":"hour (local)"}', 'hogar_auto', '{"es":"Recordatorios del carro · a qué hora salen","en":"Car reminders · what hour they go out"}',
     '{"es":"Hora de la ciudad de la persona (7 a 21). Lo que vence de noche espera a esta hora.","en":"Hour in the person''s city (7 to 21). What comes due at night waits for this hour."}', true, null, null, 66)
 on conflict (key) do nothing;
+
+-- La cita guarda el vehículo (columna sola; la FK aparte y «not valid»). AL FINAL (revisión de D, hallazgo 6): el «add column» toma ACCESS EXCLUSIVE sobre
+-- operations hasta el commit; aquí ese candado dura solo estas dos sentencias (nada después espera otro candado mientras pedidos, citas y cobros hacen
+-- cola), y con un tope de espera más corto (2 s): si choca, la migración entera se deshace y migrar.sh la reintenta.
+set local lock_timeout = '2s';
+alter table operations add column if not exists vehicle_id uuid;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'operations_vehicle_fk') then
+    alter table operations add constraint operations_vehicle_fk foreign key (vehicle_id) references user_vehicles (id) not valid;
+  end if;
+end $$;
 
 select tolatino_privilegios();
 commit;

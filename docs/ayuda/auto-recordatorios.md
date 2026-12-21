@@ -20,7 +20,7 @@ También nacen de lo que **rechazaste en un estimado**: la línea necesaria ahor
 Cada aviso trae cuatro acciones:
 - **Reservar:** abre la reserva del servicio, con tu vehículo y el último negocio que te atendió.
 - **Ya lo hice:** reinicia el ciclo desde hoy y te pide el millaje.
-- **Recordar en 2 semanas:** vuelve a avisarte dentro de dos semanas.
+- **Recordar en 2 semanas:** vuelve a avisarte dentro de dos semanas. Sale solo en lo que ya toca; en un aviso viejo (si ya tocaste **Ya lo hice**) dice «Ese recordatorio ya cambió».
 - **No me avises de esto:** apaga ese recordatorio.
 
 Para apagarlos todos: **Mi cuenta › Avisos › Recordatorios de tu carro**. Los avisos salen entre las 7 AM y las 9 PM, hora de tu ciudad.
@@ -65,7 +65,7 @@ They also come from what you **declined on an estimate**: a line that was needed
 Each notice has four actions:
 - **Book:** opens the booking for the service, with your vehicle and the last business that served you.
 - **I already did it:** restarts the cycle from today and asks for the mileage.
-- **Remind me in 2 weeks:** notifies you again in two weeks.
+- **Remind me in 2 weeks:** notifies you again in two weeks. It shows only on what is already due; on an old notice (if you already tapped **Done**) it says «That reminder already changed».
 - **Do not remind me about this:** turns that reminder off.
 
 To turn them all off: **My account › Notices › Reminders for your car**. Notices go out between 7 AM and 9 PM, your city's time.

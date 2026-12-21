@@ -25,7 +25,8 @@ const parte = (m) => console.log(`\n${m}`);
   const q = (t, p) => conSp(() => C.query(t, p));
   const v1 = async (t, p) => (await q(t, p)).rows[0];
   const B = { db: () => ({ query: q }), tx: (f) => conSp(() => f(C)), txAuditada: (al, f) => conSp(async () => { const r = await f(C); if (r.ok && al) await al(C, r); return r; }) };
-  const CFG = { cfgSql: (k) => `cfg_int('${k}')`, valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v) };
+  const CFG = { cfgSql: (k) => `cfg_int('${k}')`, valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v),
+    valores: async (...ks) => { const o = {}; for (const k of ks) o[k] = Number((await v1(`select cfg_int($1) as v`, [k])).v); return o; } };
   const ACC = { ponerAcceso: async () => undefined, hayAcceso: async () => true, qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) };
   // Un doble de avisar con la misma regla de unaVez que el real (notif_once, la marca <unaVez>:<persona>): lo que se pide y lo que de verdad sale.
   const pedidos = [], salidos = [];
@@ -36,19 +37,24 @@ const parte = (m) => console.log(`\n${m}`);
   const sale = (tpl, num) => salidos.filter((x) => x.tpl === tpl && (!num || x.o.ref?.[1] === num || x.v.num === num)).length;
   const COB = { comision: async () => 0, cobrarOperacion: async () => undefined, registrarRetencion: async () => undefined, soltarSuelta: async () => undefined, soltarRetencion: async () => ({}), devolverAlCancelar: async () => ({}), devolucionesDe: async () => ({ camino: 0, fallida: 0 }) };
   const DEV = { dineroAlNegocio: () => '', soltadaO: (_s, x) => x, vistaSoltada: () => null };
-  const PAS = { pasarela: { cuentaUsable: () => null, cliente: async () => null } };
+  // La captura del cobro con tarjeta (revisión de D, dinero): PAGO.ok decide si la pasarela captura o la rechaza.
+  const PAGO = { ok: true, n: 0 };
+  const PAS = { pasarela: { cuentaUsable: () => null, cliente: async () => null, cobrar: async (_pi, t) => { PAGO.n++; return PAGO.ok ? { ok: true, cobrado: t } : { ok: false, codigo: 'card_declined' }; } } };
   const VER = { bancoPide: () => ({ ok: false, msg: { es: '-', en: '-' } }) };
   const LUGAR = { lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, lugarCita: async () => null, entradaLugar: () => null };
   const OT = cargar('apps/web/lib/oficios-texto.ts');
   const comunSub = cargar('apps/web/lib/catalogo-sub-comun.ts');
   const VH = cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-sub-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') });
-  const EST = cargar('apps/web/lib/estimados.ts', { './db': B, './acceso-db': ACC, './cobros': COB, './pagos/pasarela': PAS, './pagos/verificacion': VER, './vista-equipo': { soloLectura: () => false }, './avisos': AV });
+  const EST = cargar('apps/web/lib/estimados.ts', { './db': B, './acceso-db': ACC, './cobros': COB, './pagos/pasarela': PAS, './pagos/verificacion': VER, './vista-equipo': { soloLectura: () => false }, './avisos': AV,
+    './dinero-alertas': { alertarOtroMontoPago: async () => undefined } });
   const CIT = cargar('apps/web/lib/citas.ts', {
     './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'),
     './estimados': { estadoEstimado: async () => null }, './db': B, './acceso-db': ACC, './config': CFG, './lugar-auto': LUGAR, './pagos/pasarela': PAS, './pagos/verificacion': VER, './cobros': COB, './oficios-texto': OT });
   const FL = cargar('apps/web/lib/citas-flujo.ts', {
-    './config': CFG, './db': B, './acceso-db': ACC, './cobros': COB, './devolucion-cancelar': DEV, './estimados': { cobrarLiquidacion: async () => undefined, conEstimado: () => false, planLiquidar: async () => undefined },
-    './citas': CIT, './avisos': AV, './vehiculos': VH, './plazo-txt': cargar('apps/web/lib/plazo-txt.ts') });
+    './config': CFG, './db': B, './acceso-db': ACC, './cobros': COB, './devolucion-cancelar': DEV, './estimados': { cobrarLiquidacion: (op) => EST.cobrarLiquidacion(op), conEstimado: () => false, planLiquidar: async () => undefined },
+    './citas': CIT, './avisos': AV, './vehiculos': VH, './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),
+    // D-4 · los recordatorios del carro nacen al entregar, dentro de la transacción: el real (su prueba es veh-recordatorios).
+    './recordatorios-veh': cargar('apps/web/lib/recordatorios-veh.ts', { './db': B, './config': CFG, './avisos': AV, './catalogo-sub-comun': comunSub, './retiros': cargar('apps/web/lib/retiros.ts', { './db': B }), './vehiculos': VH }) });
   const NEG = 'taller-hermanos-pena';
   try {
     await C.query('begin');
@@ -134,18 +140,39 @@ const parte = (m) => console.log(`\n${m}`);
     const trabaja = (await q(`select 1 from notif_once where key like 'cita_trabajando:%'`)).rowCount;
     ok(trabaja >= 1, 'la marca queda en notif_once (solo inserción)');
 
+    parte('3b. Revisión de D (dinero) · con la captura de la tarjeta fallida no se avisa «lo pagas en el negocio»; el reintento avisa con el monto cobrado');
+    const PG = await cita(ana, { vehiculo: carro.id, detalle: 'ready' });
+    await q(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, capture_target_cents)
+             values ($1::bigint, $2, $3, 'hzl', 'estimate', 'card', $4, 8900, 8900, 0, 'held', 'visa', '4242', now(), true, 8900)`, [PG.id, ana, NEG, `pi_sim_dr_${PG.id}`]);
+    PAGO.ok = false; PAGO.n = 0;
+    ok((await paso(PG.num, 'entregado')).ok && PAGO.n === 1 && sale('cita_entregada', PG.num) === 0 && !pedidos.some((x) => x.tpl === 'cita_entregada' && x.v.num === PG.num),
+      'entregado con la captura rechazada: no sale «lo pagas en el negocio» (ni se pide: la llave queda libre)');
+    ok((await v1(`select status, failure_code as f from payments where operation_id = $1::bigint`, [PG.id])).f === 'card_declined', 'la retención sigue por cobrar, con el motivo anotado');
+    PAGO.ok = true;
+    await EST.cobrarLiquidacion(PG.id); // el reintento de repararEstimados
+    const eP = salidos.filter((x) => x.tpl === 'cita_entregada' && x.v.num === PG.num);
+    ok(eP.length === 1 && /se cobró \$89/.test(eP[0].v.monto.es) && eP[0].o.unaVez === `cita_entregada:${PG.id}` && (await v1(`select status from payments where operation_id = $1::bigint`, [PG.id])).status === 'captured',
+      `el reintento cobra y avisa la entrega con el monto real, una vez (${eP[0]?.v.monto.es})`);
+    await EST.cobrarLiquidacion(PG.id);
+    ok(salidos.filter((x) => x.tpl === 'cita_entregada' && x.v.num === PG.num).length === 1, 'otro reintento no repite el aviso');
+
     parte('4. Cambio 24c · «Listo aprox.»');
     const E = await cita(ana, { vehiculo: carro.id, detalle: 'work' });
     const ymd = (await v1(`select ((now() at time zone c.timezone)::date + 1)::text as d from cities c where c.id = 'hzl'`)).d;
     ok((await FL.citaEta(NEG, E.num, { ymd, m: 15 * 60 + 30 }, miembro)).ok && sale('cita_eta', E.num) === 1, 'mañana 3:30 PM: queda y avisa «Listo aprox.»');
     const a1 = pedidos.find((x) => x.tpl === 'cita_eta');
-    ok(/^cita_eta:\d+:\d+$/.test(a1.o.unaVez) && /3:30 PM/.test(a1.v.hora.es) && /3:30 PM/.test(a1.v.hora.en), `con su llave por valor y la hora en dos idiomas (${a1.o.unaVez})`);
+    ok(/^cita_eta:\d+:\d+:1$/.test(a1.o.unaVez) && /3:30 PM/.test(a1.v.hora.es) && /3:30 PM/.test(a1.v.hora.en), `con su llave por valor y la hora en dos idiomas (${a1.o.unaVez})`);
     ok((await FL.citaEta(NEG, E.num, { ymd, m: 15 * 60 + 30 }, miembro)).ok && pedidos.filter((x) => x.tpl === 'cita_eta').length === 1, 'la misma hora otra vez: nada cambia, nada se pide');
     const vE = await CIT.citaVista(ana, E.num);
     ok(vE.eta && /3:30 PM/.test(vE.eta.hora) && vE.eta.dia, 'el cliente la ve en su cita');
     for (const m of [16 * 60, 17 * 60, 18 * 60]) await FL.citaEta(NEG, E.num, { ymd, m }, miembro);
     ok(sale('cita_eta', E.num) === FL.ETA_AVISOS && (await v1(`select (details->>'eta_n')::int as n from operations where id = $1::bigint`, [E.id])).n === FL.ETA_AVISOS, `cuatro cambios más: a lo más ${FL.ETA_AVISOS} avisos por cita`);
     ok((await d(E.num)).eta != null, 'aunque no avise, la hora nueva se guarda');
+    // Revisión de D (hallazgo 4) · A → B → A: volver a una hora ya avisada sí avisa (la llave lleva el número de aviso).
+    const E2c = await cita(ana, { vehiculo: carro.id, detalle: 'work' });
+    for (const m of [15 * 60, 17 * 60, 15 * 60]) await FL.citaEta(NEG, E2c.num, { ymd, m }, miembro);
+    const eA = salidos.filter((x) => x.tpl === 'cita_eta' && x.o.ref?.[1] === E2c.num);
+    ok(eA.length === 3 && /^3:00 PM/.test(eA[2].v.hora.es), `3:00 → 5:00 → 3:00: tres avisos y el último dice 3:00 PM (${eA.map((x) => x.v.hora.es).join(' · ')})`);
     const ayer = (await v1(`select ((now() at time zone c.timezone)::date - 1)::text as d from cities c where c.id = 'hzl'`)).d;
     const pasado = await FL.citaEta(NEG, E.num, { ymd: ayer, m: 600 }, miembro), lejos = await FL.citaEta(NEG, E.num, { ymd: '2099-01-01', m: 600 }, miembro), raro = await FL.citaEta(NEG, E.num, { ymd: 'x', m: 5000 }, miembro);
     ok(!pasado.ok && !lejos.ok && !raro.ok, 'una hora que ya pasó, a más de 14 días o rara se rechaza');
