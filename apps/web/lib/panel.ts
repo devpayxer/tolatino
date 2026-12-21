@@ -11,6 +11,7 @@ import { topeFreeDe } from "./pedir";
 import { estado } from "./tarjeta";
 import { licenciasDe, licenciasEquipo } from "./licencias";
 import { videoPanel } from "@/lib/video-negocio";
+import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
 
 /* Panel del negocio: quién entra. El servidor decide en cada lectura y cada cambio: la persona tiene que ser miembro
    activo del negocio (dueño, o equipo con acceso a esa parte del panel). Nunca se confía en lo que diga la pantalla. */
@@ -111,13 +112,13 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   if (!acc.soloVer) await (await import("./suscripcion")).procesar(id).catch(() => undefined);
   const b = (await db().query<{
     id: string; name: string; cat: string; city: string; ciudad: string; ciudad_on: boolean; status: string; plan: string; verified: boolean; review_count: number;
-    attrs: Record<string, any>; logo: string | null; about: Bi | null; amen: string[]; precio: 1 | 2 | 3 | null; fundado: number | null; precio_prom: number | null; op: string; from_home: boolean; mods: string[]; evt_aplica: boolean; pausa_cot: string | null; pausa_staff: string | null;
+    attrs: Record<string, any>; items: number; logo: string | null; about: Bi | null; amen: string[]; precio: 1 | 2 | 3 | null; fundado: number | null; precio_prom: number | null; op: string; from_home: boolean; mods: string[]; evt_aplica: boolean; pausa_cot: string | null; pausa_staff: string | null;
     email_ok: boolean; owner: string | null; tz: string; dow: number; hm: string; hoy: string; hora: number; open: boolean; closed_today: boolean; created: string;
     status_reason: string | null; temp_until: string | null; temp_reason: string | null; admin_edits: Record<string, unknown>; phone: string | null; owner_phone: string | null;
     email: string | null; sello: string | null; sello_note: string | null; reclamo_aviso: string | null; sub_until: string | null; sub_days: number | null; sub_used: boolean;
   }>(
     `select b.id, b.name, b.category_id as cat, b.city_id as city, c.name as ciudad, ciudad_abierta_para(c.id, b.owner_user_id) as ciudad_on, b.status, coalesce(s.plan, 'free') as plan,
-            coalesce(s.verified, false) as verified, coalesce(s.review_count, 0) as review_count, b.category_attrs as attrs, b.logo_url as logo,
+            coalesce(s.verified, false) as verified, coalesce(s.review_count, 0) as review_count, b.category_attrs as attrs, ${SERVICIOS_CONTADOS("b")} as items, b.logo_url as logo,
             b.about, b.amenities as amen, b.price_level as precio, b.founded_year as fundado,
             -- C-018 · El promedio de lo que vende (módulo principal, solo lo visible) para sugerir su nivel de precio (lib/precio-nivel.ts); solo con «Tu página» ($2).
             case when $2::boolean then (select round(avg(i.price_cents))::int from items i where i.business_id = b.id and i.module = (case when b.category_id = 'NEG-FOOD' then 'menu' when b.category_id in ('NEG-TIENDA', 'NEG-MERC') then 'shop' else 'svc' end)
@@ -177,7 +178,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   const licEq = pag && (b.cat === "NEG-SALUD" || b.cat === "NEG-PRO") ? await licenciasEquipo(id) : [];
 
   const pro = b.plan === "pro", c = cfg(b.cat), itemsW = (c.items ?? ["servicios", "services"]) as [string, string];
-  const items = Array.isArray(b.attrs?.items) ? b.attrs.items.length : 0;
+  const items = b.items; // E-1 · SERVICIOS_CONTADOS (lib/visible-publico.ts): Auto con filas cuenta las visibles con precio; lo demás, el JSON
   const sells = b.mods.some((m) => VENDE.includes(m));
   const equipo: Persona[] = miembros.rows.map((m) => ({
     id: m.id, kind: m.kind, st: m.status === "active" ? "ok" : m.status === "invited" ? "inv" : m.status === "requested" ? "req" : "gone",

@@ -7,12 +7,14 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
-import { empezarDeNuevo, guardarBorrador, leerBorrador, negocioIgual, probarPromo, publicar, publicarOtro } from "./acciones";
-import { cap, catalogoVivo, cocinaCasa, plantillasVivas, D0, dig, F, Fl, fmtPh, items, ok, opOf, own, SEQ, subL, X, zoneOf, type Borrador, type CatalogoPublica, type Paso, type SubsVivas } from "./logica";
+import { empezarDeNuevo, guardarBorrador, leerBorrador, negocioIgual, probarPromo, publicar, publicarOtro, sugeridosAuto } from "./acciones";
+import { autoVivo, cap, catalogoVivo, cocinaCasa, plantillasVivas, D0, dig, F, Fl, fmtPh, items, ok, opOf, own, SEQ, subL, X, zoneOf, type Borrador, type CatalogoPublica, type Paso, type SubsVivas } from "./logica";
 import { K, PasoB1, PasoC1, type UiB } from "./PasosBC";
 import { PasoD1, PasoE1 } from "./PasosDE";
 import { fechasPrueba, foto, PasoF1, PasoH1, type Publicado } from "./PasosFH";
 import { vista } from "./vista";
+import { PasoD1Auto, PreguntasAuto } from "./PasosAuto";
+import type { AutoAlta } from "@/lib/onb/alta-auto-comun";
 
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -56,6 +58,10 @@ export function Publica({ v }: { v: VistaPublica }) {
   const tt = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toast = useCallback((t: string) => { if (tt.current) clearTimeout(tt.current); setToastT(t); tt.current = setTimeout(() => setToastT(null), 2600); }, []);
   const [dup, setDup] = useState<{ id: string; name: string } | null>(null);
+  // E-1 · Auto: sus especialidades con perfil y los servicios sugeridos del Catálogo (se piden una vez, al elegir Auto).
+  const [auto, setAuto] = useState<AutoAlta | null>(null);
+  autoVivo(auto);
+  useEffect(() => { if (d.cat !== "NEG-AUTO" || auto) return; let vivo = true; void sugeridosAuto().then((a) => { if (vivo) setAuto(a); }); return () => { vivo = false; }; }, [d.cat, auto]);
 
   // Sin cuenta: el borrador de este equipo (si dejó algo antes de entrar).
   useEffect(() => { if (!v.usuario && !v.inicial) { const l = leerLocal(); if (l) setD((x) => ({ ...x, ...l })); } }, [v.usuario, v.inicial]);
@@ -345,7 +351,8 @@ export function Publica({ v }: { v: VistaPublica }) {
           ) : null}
           {st === "B1" ? <PasoB1 d={d} up={up} ui={ui} setUi={setUi} es={es} desk={desk} dup={dup} toast={toast} off={v.catsOff} onClaim={() => { if (dup) router.push(`/recuperar/${dup.id}?volver=publica`); }} /> : null}
           {st === "C1" ? <PasoC1 d={d} up={up} es={es} /> : null}
-          {st === "D1" ? <PasoD1 d={d} up={up} es={es} /> : null}
+          {st === "C1" && d.cat === "NEG-AUTO" ? <PreguntasAuto d={d} up={up} es={es} auto={auto} /> : null}
+          {st === "D1" ? (d.cat === "NEG-AUTO" ? <PasoD1Auto d={d} up={up} es={es} auto={auto} /> : <PasoD1 d={d} up={up} es={es} />) : null}
           {st === "E1" ? <PasoE1 d={d} up={up} es={es} ciudad={v.ciudad} irA={go} /> : null}
           {cuerpoF1}{cuerpoH1}
           {desk && !(a1 && ui.back) ? <div style={{ marginTop: 24 }}><OnbActionBar {...barra} /></div> : null}

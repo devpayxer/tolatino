@@ -120,8 +120,8 @@
    "rsvadmin",
    "sqlsq2-novedades",
    "sub-formatos",
-   "veh-mios",
-   "taller-progreso"
+   "taller-progreso",
+   "veh-mios"
   ],
   [
    "c2a-cotizar",
@@ -159,8 +159,8 @@
    "rev1",
    "sqlsq2-autos",
    "sqlsq2-puerta",
-   "veh-mios-ui",
-   "taller-progreso-ui"
+   "taller-progreso-ui",
+   "veh-mios-ui"
   ],
   [
    "c2a-cliente-cot",
@@ -352,6 +352,7 @@
    "sqldin9b-cobros",
    "stripe9conn",
    "usr9n9",
+   "alta-auto",
    "altfin-viajes",
    "cat-auto-fam",
    "lic",
@@ -847,6 +848,7 @@
   "ana9g": 21,
   "adm-auto-cat": 60,
   "adm-auto-esp": 60,
+  "alta-auto": 60,
   "altfin-evp": 1,
   "altfin-fiestas": 1,
   "altfin-insc": 1,

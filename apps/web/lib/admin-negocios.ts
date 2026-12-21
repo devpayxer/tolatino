@@ -1,6 +1,7 @@
 import "server-only";
 import type { Staff } from "./admin";
 import { herramientaSP } from "./salud-pro";
+import { SERVICIOS_CONTADOS } from "./visible-publico";
 import { aceptaTexto, resumenSP } from "./salud-pro-comun";
 import { herramientaRetail, rubroRetail } from "./retail";
 import { resumenRetail } from "./retail-comun";
@@ -165,7 +166,7 @@ export async function negocio360(s: Staff, id: string) {
             st_y(b.geo::geometry) as lat, st_x(b.geo::geometry) as lng, st_y(ci.center::geometry) as clat, st_x(ci.center::geometry) as clng,
             to_char(b.geo_fixed_at at time zone ci.timezone, 'MM/DD/YYYY') as geo_fixed, b.geo_fixed_reason,
             b.admin_edits, b.price_level as precio, b.founded_year as fundado, b.category_attrs->'who' as who, b.staff_hidden, b.operation as op, b.works_from_home as from_home, b.merged_into, (select m.name from businesses m where m.id = b.merged_into) as merged_name,
-            case when jsonb_typeof(b.category_attrs->'items') = 'array' then jsonb_array_length(b.category_attrs->'items') else 0 end as items,
+            ${SERVICIOS_CONTADOS("b")} as items,
             coalesce(u.email_verified, false) as email_ok, (select count(*)::int from faqs f where f.business_id = b.id) as faqs,
             (select count(*)::int from reviews rv where rv.business_id = b.id and rv.status = 'visible' and rv.reply is null and rv.stars <= 3) as crit, null as itemsw
        from businesses b join categories c on c.id = b.category_id join cities ci on ci.id = b.city_id

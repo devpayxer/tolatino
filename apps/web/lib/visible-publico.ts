@@ -16,8 +16,19 @@ export const ARTICULO_TIENDA_VIVO = (i: string) => `${i}.module = 'shop' and ${i
 /* La sección del menú que se ve en la página («Se ve en tu página»). */
 export const SECCION_MENU_VISIBLE = (s: string) => `${s}.module = 'menu' and ${s}.removed_at is null and ${s}.visible`;
 
-/* Servicios de Auto y Hogar, Doctores y Profesionales: se vende en línea, no lo ocultó To'Latino y no es un extra. */
-export const SERVICIO_VIVO = (i: string) => `${i}.module = 'svc' and ${i}.removed_at is null and ${i}.sell and ${i}.status = 'live' and not ${i}.is_extra`;
+/* Servicios de Auto y Hogar, Doctores y Profesionales: se vende en línea, no lo ocultó To'Latino y no es un extra. E-1 (cambio 2): un servicio de Auto ligado
+   a una subcategoría y sin precio (lib/oficios.ts tienePrecio: $0, salvo el diagnóstico con su precio aparte) nunca sale, aunque algo lo hubiera dejado a la venta. */
+export const SERVICIO_VIVO = (i: string) => `${i}.module = 'svc' and ${AUTO_CON_PRECIO(i)} and ${i}.removed_at is null and ${i}.sell and ${i}.status = 'live' and not ${i}.is_extra`;
+/* E-1 · La parte de SERVICIO_VIVO que exige precio a un servicio de Auto con subcategoría (la misma regla que perfil_fuerza en 0509). */
+export const AUTO_CON_PRECIO = (i: string) =>
+  `not coalesce(${i}.subcategory_id like 'NEG-AUTO-%' and ${i}.price_cents <= 0 and not (${i}.svc_kind = 'diag' and coalesce((${i}.svc_attrs->>'alt')::int, 0) > 0), false)`;
+/* E-1 (cambios 5 y 18) · Cuántos servicios tiene un negocio para el panel, el Super Admin, Publica y la fuerza del perfil. Un taller de Auto con filas de
+   servicio (el alta de Auto las crea): los que se ven en su página (con precio). Todo lo demás, y los talleres viejos que solo tienen el JSON: el JSON
+   category_attrs.items, como antes. `b` es el alias de businesses. La función SQL perfil_fuerza (0509) repite esta regla. */
+export const SERVICIOS_CONTADOS = (b: string) =>
+  `(case when ${b}.category_id = 'NEG-AUTO' and exists (select 1 from items ic where ic.business_id = ${b}.id and ic.module = 'svc')
+         then (select count(*) from items ic where ic.business_id = ${b}.id and ${SERVICIO_VIVO("ic")})
+         else coalesce(case when jsonb_typeof(${b}.category_attrs->'items') = 'array' then jsonb_array_length(${b}.category_attrs->'items') end, 0) end)::int`;
 
 /* Servicios de Belleza (citas): lo que se reserva con alguien (rentas, ventas y autos tienen su propio módulo). Los extras se listan aparte. */
 export const SERVICIO_BELLEZA = (i: string) => `${i}.module = 'svc' and ${i}.removed_at is null and ${i}.sell and ${i}.status <> 'hidden' and coalesce(${i}.svc_kind, '') not in ('renta', 'venta', 'auto')`;

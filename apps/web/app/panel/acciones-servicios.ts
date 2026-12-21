@@ -16,6 +16,7 @@ import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
 import { usd } from "@/lib/dinero-comun";
+import { tienePrecio, type Attrs } from "@/lib/oficios";
 
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
@@ -113,6 +114,13 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
 export async function servicioVisible(negocio: string, itemId: string, visible: boolean): Promise<Res> {
   return hacer(negocio, async (c, a) => {
     if (!ID.test(String(itemId))) return no("Ese servicio no existe.", "That service does not exist.");
+    // E-1 (cambio 2) · Un servicio de Auto ligado a una subcategoría y sin precio (lib/oficios.ts tienePrecio) no se muestra: primero el precio.
+    if (visible) {
+      const x = (await c.query<{ k: string; cents: number; dur: number | null; a: Attrs }>(
+        `select coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur, i.svc_attrs as a from items i join businesses b on b.id = i.business_id
+          where i.id = $2 and i.business_id = $1 and i.module = 'svc' and b.category_id = 'NEG-AUTO' and i.subcategory_id is not null for update of i`, [a.negocio.id, itemId])).rows[0];
+      if (x && !tienePrecio(x.k, x.cents, x.dur, x.a)) return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
+    }
     await c.query(`update items set sell = $3, updated_at = now() where id = $2 and business_id = $1 and module = 'svc' and coalesce(svc_kind, '') not in ('renta', 'venta', 'auto')`, [a.negocio.id, itemId, !!visible]);
     await auditar(c, a, visible ? "servicio.mostrar" : "servicio.ocultar", null, { servicio: itemId });
     return null;
