@@ -216,7 +216,7 @@ const UUID = () => require('crypto').randomUUID();
     const dNo = await S.solicitudPanel(P3, Z1);
     ok(dNo && !dNo.vivo && dNo.quien === '' && dNo.pieza == null && dNo.form.pieza == null && dNo.form.veh == null && dNo.fotos.length === 0 && dNo.form.vin == null && dNo.reply?.nota === 'No trabajamos esa marca.', '«no la tengo»: su respuesta, nada de la persona');
     ok(dV && dV.form.vin === VIN, 'el negocio vivo («la tengo») ve el VIN que escribió la persona');
-    ok((await S.solicitudesRespondidas(P3)).filas.find((x) => x.numero === Z1)?.estado === 'cerrada', '«Respondidas»: la que respondió «no la tengo» sale cerrada, no vista');
+    ok((await S.solicitudesRespondidas(P3)).filas.find((x) => x.numero === Z1)?.estado === 'no', '«Respondidas»: la que respondió «no la tengo» sale «no» (E-3), no vista');
     const otraR = await resp(P1, { que: 'no' });
     ok(!otraR.ok, 'responder dos veces se niega');
 

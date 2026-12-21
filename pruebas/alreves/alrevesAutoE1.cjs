@@ -32,7 +32,8 @@ const casos = [
   [D, AS, '      if (x && !tienePrecio(x.k, x.cents, x.dur, x.a)) return no(', '      if (false) return no('], // «Mostrar» lo deja reservable a $0
   [D, M, "and not coalesce(i.subcategory_id like 'NEG-AUTO-%' and i.price_cents <= 0 and not (i.svc_kind = 'diag'", "and not coalesce(i.subcategory_id like 'X-%' and i.price_cents <= 0 and not (i.svc_kind = 'diag'"], // la fuerza cuenta lo que no se ve
   [D, M, "> 0), false))", "> 0)))"], // sin el coalesce: un servicio propio sin subcategoría no cuenta (JS y SQL cuentan distinto)
-  [D, 'apps/web/lib/visitas.ts', ' and not i.is_extra and ${AUTO_CON_PRECIO("i")}`, [id, negocio]', ' and not i.is_extra`, [id, negocio]'], // la reserva toma un servicio a $0
+  [D, 'apps/web/lib/visitas.ts', ' and not i.is_extra and (${conPre ? "true" : AUTO_CON_PRECIO("i")})`, [id, negocio]', ' and not i.is_extra`, [id, negocio]'], // la reserva toma un servicio a $0
+  [D, 'apps/web/lib/visitas.ts', 'if (f.pre && !pre) { await c.query("rollback");', 'if (false) { await c.query("rollback");'], // la reserva sin precio entra con un pre-estimado que no vale
   [D, AS, '      if (x && !tienePrecio(x.k, cents2, dur, x.a)) return no(', '      if (false) return no('], // servicioGuardar lo deja a la venta a $0
   [D, AS, "and b.category_id = 'NEG-AUTO' and (i.subcategory_id is not null or i.template_id is not null) for update of i", "and b.category_id = 'NEG-AUTO' and i.subcategory_id is not null for update of i"], // «Mostrar» uno con plantilla y sin subcategoría
   // puntoBaseNuncaExacto

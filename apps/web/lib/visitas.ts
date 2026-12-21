@@ -23,12 +23,14 @@ export const DIAS_V = 14;
    medida · C-2b: la medida de las llantas (normalizarMedida; null = «No la sé»), solo en un servicio por llanta. */
 export type PedidoVisita = { svc: string; opts: Record<string, number>; adds: number[]; z: number | null; w: string | null; n: number; medida?: string | null };
 
-async function servicio(c: Q, negocio: string, id: string) {
+/* conPre · E (revisión): con un pre-estimado, presupuesto o visita de garantía (enviarVisita los confirma con usarPre y garantiaPara, del mismo servicio y
+   en la misma transacción) el precio sale de ahí: el servicio de Auto sin precio propio («cotiza» o por medida) sí se reserva. Sin ellos, AUTO_CON_PRECIO. */
+async function servicio(c: Q, negocio: string, id: string, conPre = false) {
   return (await c.query<OficioPub & { cat: string }>(
     `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
             i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, b.category_id as cat
        from items i join businesses b on b.id = i.business_id
-      where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and ${AUTO_CON_PRECIO("i")}`, [id, negocio])).rows[0] ?? null;
+      where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and (${conPre ? "true" : AUTO_CON_PRECIO("i")})`, [id, negocio])).rows[0] ?? null;
 }
 async function politica(c: Q, negocio: string): Promise<PolPub> {
   return (await c.query<PolPub>(`select auto_approve as auto, response_min as resp, deposit_cents as dep, cancel_free_h as cxh, expires_h as exp, deposit_kinds as kinds, deposit_big_over_cents as "bigOver", deposit_big_cents as big, deposit_min_price_cents as min from booking_policies where business_id = $1`, [negocio])).rows[0]
@@ -69,7 +71,7 @@ const PM = "pm" as const;
 async function preparar(c: Q, negocio: string, q: PedidoVisita, conPre: boolean) {
   const x = await contexto(c, negocio, ["NEG-AUTO", "NEG-HOGAR"]);
   if (!x || !ID.test(q.svc)) return null;
-  const s = await servicio(c, negocio, q.svc);
+  const s = await servicio(c, negocio, q.svc, conPre);
   if (!s || s.a?.walk || ["grua", "emer", "plan"].includes(s.k)) return null;
   if (s.a?.pm && !conPre) return PM;
   const rubro = s.cat === "NEG-AUTO" ? "auto" as const : "hogar" as const;

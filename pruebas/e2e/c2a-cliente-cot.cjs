@@ -37,9 +37,9 @@ const NOMBRE = { [FICHA]: 'Hojalatería y Pintura El Chino', [TA]: 'Taller Herma
   const cfg0 = COL(`select coalesce(jsonb_agg(jsonb_build_object('key', key, 'value', value)), '[]') from platform_config where key in ('sol_pq_auto', 'sol_pq_n', 'sol_pq_abiertas', 'sol_pq_dia', 'sol_pq_max_neg')`);
   // Su servicio de la ficha (la semilla no trae servicios con subcategoría): se retira al terminar; su nombre propio se afirma en la hoja.
   const svcN = 'Prueba C-2a cotizar la ficha';
-  const svc17 = sql(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ('${FICHA}', 'svc', '{"es":"${svcN}","en":"C-2a quote test (listing)"}'::jsonb, 0, 'cotiza', 'NEG-AUTO-17', true, 'live') returning id`).split('\n')[0];
+  const svc17 = sql(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ('${FICHA}', 'svc', '{"es":"${svcN}","en":"C-2a quote test (listing)"}'::jsonb, 5000, 'cotiza', 'NEG-AUTO-17', true, 'live') returning id`).split('\n')[0];
   const nuevos = [svc17];
-  for (const b of [TA, TB]) nuevos.push(sql(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ('${b}', 'svc', '{"es":"Prueba C-2a cliente","en":"C-2a client test"}'::jsonb, 0, 'cotiza', 'NEG-AUTO-17', true, 'live') returning id`).split('\n')[0]);
+  for (const b of [TA, TB]) nuevos.push(sql(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ('${b}', 'svc', '{"es":"Prueba C-2a cliente","en":"C-2a client test"}'::jsonb, 5000, 'cotiza', 'NEG-AUTO-17', true, 'live') returning id`).split('\n')[0]);
   for (const b of [FICHA, TA, TB]) sql(`update businesses set status = 'active', city_id = 'hzl', modules_off = coalesce(modules_off, '{}'::jsonb) - 'cot' where id = '${b}'`);
   for (const b of [TA, TB]) sql(`update businesses set category_attrs = jsonb_set(jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{veh}', '["c","s"]'::jsonb), '{mk}', '["honda","toyota"]'::jsonb) where id = '${b}';
        insert into business_stats_cache (business_id, plan) values ('${b}', 'pro') on conflict (business_id) do update set plan = 'pro'`);

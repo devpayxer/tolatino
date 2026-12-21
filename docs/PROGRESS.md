@@ -3,6 +3,11 @@
 _Actualizado: 13 dic 2026 (noche; ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 dic 2026. Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
+- **21 dic, noche (léelo primero al abrir sesión):** **mandato E de Auto (cierre de las tres puntas: alta del taller por subcategoría, Super Admin
+  por subcategoría, panel y ficha, una prueba por familia, ayuda)** verificado y en subida (REVISION «21 dic · Mandato E de Auto»; migraciones
+  0509, 0512-0517; plan `docs/diseno/plan/auto-e.md`; lo que queda en LAUNCH «mandato E»). Con eso Auto queda completo. **Sigue sin parar (CX):**
+  (3) abrir la base del catálogo a cualquier categoría (`docs/mapas/catalogo-por-subcategoria.md`); (4) catálogo de las 16 categorías (tres a la
+  vez, el fundador aprueba cada lista); (5) los cuatro flujos compartidos; (6) los flujos propios de cada categoría.
 - **21 dic, tarde (léelo primero al abrir sesión):** **mandato D de Auto (Mis vehículos, historial, progreso del taller, recordatorios) servido**
   (sandbox 375671dc, 412 migraciones), cerrado con el OK del fundador (REVISION «21 dic · Mandato D de Auto»; migraciones 0503-0508; plan `docs/diseno/plan/auto-d.md`). **Sigue sin parar (CX):** mandato E (cierre de las tres puntas de Auto).
 - **21 dic (léelo primero al abrir sesión):** **C-2b, segunda parte (llantas por medida, traslado y flotas), servida y cerrada con el OK del fundador** (sandbox 69b78e27, migraciones

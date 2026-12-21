@@ -38,8 +38,8 @@ const VIN = '1HGCM82633A004352';
   const cfg0 = COL(`select coalesce(jsonb_agg(jsonb_build_object('key', key, 'value', value)), '[]') from platform_config where key in ('sol_pz', 'sol_pz_h', 'sol_pz_vale_h', 'sol_pq_n', 'sol_pq_abiertas', 'sol_pq_dia', 'sol_pq_max_neg')`);
   // Su servicio de piezas de la ficha (la semilla no trae servicios con subcategoría): se retira al terminar; su nombre propio se afirma en la hoja.
   const svcN = 'Prueba C-2a piezas la ficha';
-  const svc = sql(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ('${FICHA}', 'svc', '{"es":"${svcN}","en":"C-2a parts test (listing)"}'::jsonb, 0, 'cotiza', 'NEG-AUTO-37', true, 'live') returning id`).split('\n')[0];
-  const nuevo = sql(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ('${P1}', 'svc', '{"es":"Prueba de piezas C-2a","en":"C-2a parts test"}'::jsonb, 0, 'cotiza', 'NEG-AUTO-37', true, 'live') returning id`).split('\n')[0];
+  const svc = sql(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ('${FICHA}', 'svc', '{"es":"${svcN}","en":"C-2a parts test (listing)"}'::jsonb, 5000, 'cotiza', 'NEG-AUTO-37', true, 'live') returning id`).split('\n')[0];
+  const nuevo = sql(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ('${P1}', 'svc', '{"es":"Prueba de piezas C-2a","en":"C-2a parts test"}'::jsonb, 5000, 'cotiza', 'NEG-AUTO-37', true, 'live') returning id`).split('\n')[0];
   for (const b of [FICHA, P1]) sql(`update businesses set status = 'active', city_id = 'hzl', modules_off = coalesce(modules_off, '{}'::jsonb) - 'cot' where id = '${b}'`);
   sql(`update businesses set category_attrs = jsonb_set(jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{veh}', '["c","s"]'::jsonb), '{mk}', '["honda","toyota"]'::jsonb) where id = '${P1}';
        insert into business_stats_cache (business_id, plan) values ('${P1}', 'pro') on conflict (business_id) do update set plan = 'pro';

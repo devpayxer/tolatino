@@ -195,7 +195,7 @@ const UUID = () => require('crypto').randomUUID();
     ok(dEq && dEq.form.vin == null && dEq.form.placa == null && dEq.form.resp.length === 0, 'la vista del equipo: sin placa, VIN ni respuestas');
     ok((await S.solicitudPanel(T.D, Q1)) === null, 'un taller al que no le tocó no la abre');
     const rC2 = await S.solicitudesRespondidas(T.Cq);
-    ok(rC2.filas.find((x) => x.numero === Q1)?.estado === 'cerrada', '«Respondidas»: la que respondió «no lo hacemos» sale cerrada, no vista');
+    ok(rC2.filas.find((x) => x.numero === Q1)?.estado === 'no', '«Respondidas»: la que respondió «no lo hacemos» sale «no» (E-3), no vista');
     // Las fotos de la solicitud por /api/medios/privada: quien la pidió siempre; cada negocio con su destino vivo; el equipo de Colas en su ciudad.
     await q(`update media set private = true, url = '/api/medios/privada/' || id::text where id = $1::uuid`, [f1]);
     const miembro = async (b) => { const u = await usuario('Miembro'); await q(`insert into business_members (business_id, user_id, kind, display_name, panel_access, status) values ($1, $2::uuid, 'staff', 'Prueba', '{ord}', 'active')`, [b, u.id]); return u.id; };

@@ -3243,7 +3243,10 @@ const guardianes = {
     // Revisión E · El cinturón también en la reserva (visitas.ts servicio: lo que se cobra);
     // y el camino genérico del panel (servicioGuardar) y «Mostrar» rechazan un servicio de Auto con subcategoría o plantilla sin precio.
     const VI = "apps/web/lib/visitas.ts", vi = sinComent(VI);
-    if (!/i\.sell and i\.status = 'live' and not i\.is_extra and \$\{AUTO_CON_PRECIO\("i"\)\}`, \[id, negocio\]\)/.test(cuerpoFn(vi, "servicio"))) falla(G, VI, 0, "la reserva toma un servicio de Auto sin precio (falta AUTO_CON_PRECIO en servicio())");
+    // Con un pre-estimado, presupuesto o garantía (conPre) el precio sale de ahí y enviarVisita los confirma (usarPre, garantiaPara) en la misma transacción.
+    if (!/i\.sell and i\.status = 'live' and not i\.is_extra and \(\$\{conPre \? "true" : AUTO_CON_PRECIO\("i"\)\}\)`, \[id, negocio\]\)/.test(cuerpoFn(vi, "servicio"))) falla(G, VI, 0, "la reserva toma un servicio de Auto sin precio (falta AUTO_CON_PRECIO en servicio())");
+    const ev = cuerpoFn(vi, "enviarVisita");
+    if (!/const P = await preparar\(c, negocio, q, !!f\.pre \|\| !!f\.warr\);/.test(ev) || !/if \(f\.pre && !pre\) \{ await c\.query\("rollback"\);/.test(ev) || !/if \(f\.warr && !warr\) \{ await c\.query\("rollback"\);/.test(ev)) falla(G, VI, 0, "la reserva sin precio propio entra sin confirmar el pre-estimado o la garantía");
     const sg = cuerpoFn(sinComent(AS), "servicioGuardar");
     if (!/\(subcategory_id is not null or template_id is not null\) for update`/.test(sg) || !/if \(x && !tienePrecio\(x\.k, cents2, dur, x\.a\)\) return no\(/.test(sg)) falla(G, AS, 0, "servicioGuardar deja a la venta sin precio un servicio de Auto con subcategoría o plantilla");
     if (!/\(i\.subcategory_id is not null or i\.template_id is not null\) for update of i/.test(sv)) falla(G, AS, 0, "servicioVisible muestra un servicio de Auto con plantilla y sin precio");
