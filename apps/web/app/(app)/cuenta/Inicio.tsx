@@ -38,6 +38,12 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sancion
   const hechos = cp.filter((x) => x[1]).length;
   if (hechos < cp.length) B.push({ type: "prog", k: E2("COMPLETA TU CUENTA", "COMPLETE YOUR ACCOUNT"), al: E2("Agregar", "Add"), t: E2(`Te faltan ${cp.length - hechos} cosas para que los vecinos y negocios te conozcan.`, `${cp.length - hechos} things left so neighbors and businesses know you.`),
     items: cp.map(([label, done, href]) => ({ label, done, onClick: !done && href ? () => ir(href) : undefined })) });
+  // 21 dic (Auto D-3, cambio 23) · Tu carro en el taller: mientras dure (en el taller, espera tu OK o listo para recoger), con la hora «Listo aprox.» si el taller la puso.
+  if (r.taller.length) B.push({ type: "sec", t: E2("Tu carro en el taller", "Your car at the shop"), s: E2("SIGUE EL PROGRESO EN VIVO", "FOLLOW THE PROGRESS LIVE") }, { type: "rows", rows: r.taller.map((x): Fila => {
+    const tg = tagMesa((x.st === "ready" ? "listo" : x.st === "est" || x.st === "xtra" ? "espera" : "taller") as never, es);
+    return { ic: "wrench", ibg: "rgba(75,55,245,.1)", t: x.t, x: x.st === "ready" ? E2("Pasa por tu carro.", "Come pick up your car.") : x.st === "est" || x.st === "xtra" ? E2("Revisa lo que encontraron: nada se hace sin tu OK.", "Review what they found: nothing is done without your OK.")
+      : x.eta && x.st !== "ready" ? E2(`Listo aprox. ${x.dia === 0 ? "" : `${diaRel(x.dia, x.eta, x.tz, es)} `}${horaDe(x.eta, x.tz, es)}`, `Ready about ${x.dia === 0 ? "" : `${diaRel(x.dia, x.eta, x.tz, es)} `}${horaDe(x.eta, x.tz, es)}`) : E2("Trabajando en tu carro.", "Working on your car."),
+      tag: tg, onClick: () => ir(`/cita/${x.num}`) } as Fila; }) });
   // Tu semana.
   B.push({ type: "sec", t: E2("Tu semana", "Your week"), s: E2("PEDIDOS, RESERVAS, EVENTOS Y ENTREVISTAS EN ORDEN", "ORDERS, BOOKINGS, EVENTS AND INTERVIEWS IN ORDER"), a: r.agenda.some((x) => x.kind === "mesa") ? E2("Ver reservas", "See bookings") : undefined, onA: () => ir("/cuenta/citas") });
   B.push(r.agenda.length ? { type: "agenda", items: r.agenda.slice(0, 6).map((x) => {

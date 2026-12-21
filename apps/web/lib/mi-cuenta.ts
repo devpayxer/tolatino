@@ -45,12 +45,14 @@ export async function misPedidos(userId: string, f: FiltroPed, antes: string | n
 export type MisPedidos = Awaited<ReturnType<typeof misPedidos>>;
 
 /* ── Citas y reservas (hoy: mesas; las citas de belleza, salud y autos llegan con sus fases) ── */
-export type EstMesa = "pend" | "alt" | "ok" | "in" | "done" | "nos" | "no" | "exp" | "cx";
+export type EstMesa = "pend" | "alt" | "ok" | "in" | "taller" | "espera" | "listo" | "done" | "nos" | "no" | "exp" | "cx"; // 21 dic (Auto D-3, cambio 23): taller · espera · listo = el carro en el taller
 export type MiReserva = { num: string; biz: string; bname: string; foto: string | null; st: EstMesa; at: string; tz: string; dia: number; p: number; area: string; rev: boolean; up: boolean;
   cita: boolean; svc: { es: string; en: string } | null; con: string | null; fiesta: boolean; viaje: boolean; noche: boolean; privado: boolean }; // noche (4nc): N-… · cita (Belleza): el servicio y con quién · fiesta (4v): F-… · viaje (4y): V-…
-const EST_MESA = `case when o.status = 'pending' then 'pend' when o.status = 'change_proposed' then 'alt' when o.status = 'confirmed' then (case when o.status_detail in ('seated', 'live') then 'in' else 'ok' end)
+const EST_MESA = `case when o.status = 'pending' then 'pend' when o.status = 'change_proposed' then 'alt' when o.status = 'confirmed' then (case when o.status_detail in ('seated', 'live') then 'in' when o.kind = 'appointment' and o.status_detail in ('in', 'work') then 'taller' when o.kind = 'appointment' and o.status_detail in ('est', 'xtra') then 'espera' when o.kind = 'appointment' and o.status_detail = 'ready' then 'listo' else 'ok' end)
   when o.status = 'done' then (case when o.status_detail = 'noshow' then 'nos' else 'done' end) when o.status = 'declined' then 'no' when o.status = 'expired' then 'exp' else 'cx' end`;
-const UP_MESA = `(o.status in ('pending', 'change_proposed', 'confirmed') and (o.scheduled_at at time zone c.timezone)::date >= (now() at time zone c.timezone)::date)`;
+/* 21 dic (Auto D-3, cambio 23) · Un carro que duerme en el taller (cita de ayer, hoy en trabajo) sigue en «próximas» mientras esté en el taller, no cae a «pasadas». */
+const UP_MESA = `(o.status in ('pending', 'change_proposed', 'confirmed') and ((o.scheduled_at at time zone c.timezone)::date >= (now() at time zone c.timezone)::date
+  or (o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('in', 'est', 'work', 'xtra', 'ready'))))`;
 export async function misReservas(userId: string, f: "up" | "past", antes: string | null) {
   await Promise.all([vencerMesas({ userId }), vencerCitas({ userId }), import("./fiestas-reservas").then((F) => F.barrerFiestas({ userId })), import("./viajes").then((V) => V.barrerViajes({ userId })), import("./noche-reservas").then((N) => N.vencerNoche({ userId })), import("./inscripciones").then((I) => I.vencerInsc({ userId })), import("./visitas-inm").then((V) => V.barrerVisitas({ userId })), import("./evento-privado").then((E) => E.vencerEvp({ userId }))]);
   const cur = antes && /^\d{1,18}$/.test(antes) ? antes : null;
@@ -79,7 +81,7 @@ export type Agenda = { kind: "ped" | "mesa" | "iv" | "bol" | "rsvp" | "evp"; at:
 export async function resumen(userId: string) {
   await Promise.all([vencer({ userId }), vencerMesas({ userId })]);
   const q = db();
-  const [ag, pend, mes, cnt] = await Promise.all([
+  const [ag, pend, mes, cnt, taller] = await Promise.all([
     // Tu semana: pedidos en curso, reservaciones de los próximos 7 días y entrevistas.
     q.query<Agenda>(
       `(select 'ped' as kind, ${ISO("o.sent_at")} as at, c.timezone as tz, 0 as dia, b.name as t, null::text as ten, o.business_id as biz, ${EST_PED} as st, case when o.kind = 'market_order' then '/mercado/' else '/pedido/' end || o.number as href, 0 as extra
@@ -148,9 +150,15 @@ export async function resumen(userId: string) {
               (select count(*)::int from operations o join cities c on c.id = o.city_id where o.user_id = $1 and o.kind = 'table' and ${UP_MESA}) as proximas,
               (select count(*)::int from job_applications where user_id = $1 and status in ('sent', 'seen', 'contact', 'interview')) as solicitudes,
               (select photo_url from users where id = $1) as foto, (select email::text from users where id = $1) as email`, [userId]),
+    // 21 dic (Auto D-3, cambio 23) · «Tu carro en el taller»: las citas de Auto que están en el taller (y la hora «Listo aprox.» si el taller la puso).
+    q.query<{ num: string; biz: string; t: string; st: string; eta: string | null; tz: string; dia: number }>(
+      `select o.number as num, o.business_id as biz, b.name as t, o.status_detail as st, ${ISO("o.ready_at")} as eta, c.timezone as tz,
+              ((o.ready_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as dia
+         from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
+        where o.user_id = $1 and o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('in', 'est', 'work', 'xtra', 'ready') and o.details->>'rubro' = 'auto' order by o.id desc limit 3`, [userId]),
   ]);
   const agenda = ag.rows.sort((a, b) => (a.kind === "ped" ? -1 : 0) - (b.kind === "ped" ? -1 : 0) || a.at.localeCompare(b.at));
-  return { agenda, pend: pend.rows, mes: mes.rows[0]!, cnt: cnt.rows[0]! };
+  return { agenda, pend: pend.rows, mes: mes.rows[0]!, cnt: cnt.rows[0]!, taller: taller.rows };
 }
 export type Resumen = Awaited<ReturnType<typeof resumen>>;
 export type { Bi };

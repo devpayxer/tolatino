@@ -11,6 +11,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 export const tagMesa = (st: EstMesa, es: boolean): [string, string] => {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return ({ pend: [E2("PENDIENTE", "PENDING"), "neutral"], alt: [E2("TE PROPONEN UN CAMBIO", "THEY PROPOSE A CHANGE"), "action"], ok: [E2("CONFIRMADA", "CONFIRMED"), "signal"], in: [E2("EN CURSO", "IN PROGRESS"), "action"],
+    taller: [E2("EN EL TALLER", "AT THE SHOP"), "action"], espera: [E2("ESPERA TU OK", "WAITING FOR YOUR OK"), "action"], listo: [E2("LISTO PARA RECOGER", "READY FOR PICKUP"), "signal"],
     done: [E2("TERMINADA", "DONE"), "ink"], nos: [E2("NO LLEGASTE", "NO-SHOW"), "danger"], no: [E2("NO PUDO", "COULD NOT"), "danger"], exp: [E2("SIN RESPUESTA", "NO REPLY"), "neutral"], cx: [E2("CANCELADA", "CANCELED"), "neutral"] } as Record<EstMesa, [string, string]>)[st];
 };
 
@@ -23,6 +24,7 @@ export function Citas({ d, f, es, yo, pagina, otros = [] }: { d: MisReservas; f:
   B.push(d.filas.length ? { type: "rows", rows: d.filas.map((c): Fila => {
     const x = c.st === "pend" ? E2("Solicitud enviada · esperando respuesta", "Request sent · waiting for a reply") : c.st === "alt" ? E2("Te proponen un cambio. Ábrela para decidir.", "They propose a change. Open it to decide.")
       : c.st === "no" ? (c.cita ? E2("No pudo tomarla. Ábrela para buscar otra hora.", "They could not take it. Open it to find another time.") : E2("El restaurante no pudo. Ábrela para ver otras horas.", "The restaurant could not. Open it to see other times."))
+        : c.st === "taller" ? E2("Tu carro está en el taller. Ábrela para ver cada paso con su hora.", "Your car is at the shop. Open it to see each step with its time.") : c.st === "espera" ? E2("Esperan tu OK para seguir. Ábrela para revisar.", "They are waiting for your OK to go on. Open it to review.") : c.st === "listo" ? E2("Tu carro está listo. Pasa por él.", "Your car is ready. Come pick it up.")
         : c.st === "exp" ? (c.cita ? E2("No respondieron a tiempo. Si pagaste depósito, se devolvió.", "They did not reply in time. Any deposit was returned.") : E2("No respondieron a tiempo. No se te cobró nada.", "They did not reply in time. You were not charged.")) : "";
     const svc = c.svc ? (es ? c.svc.es : c.svc.en || c.svc.es) : "";
     return {

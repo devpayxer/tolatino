@@ -120,7 +120,8 @@
    "rsvadmin",
    "sqlsq2-novedades",
    "sub-formatos",
-   "veh-mios"
+   "veh-mios",
+   "taller-progreso"
   ],
   [
    "c2a-cotizar",
@@ -158,7 +159,8 @@
    "rev1",
    "sqlsq2-autos",
    "sqlsq2-puerta",
-   "veh-mios-ui"
+   "veh-mios-ui",
+   "taller-progreso-ui"
   ],
   [
    "c2a-cliente-cot",
@@ -925,6 +927,8 @@
   "sqlsq2-puerta": 4,
   "sqlsq2-repartidor": 4,
   "sub-formatos": 16,
+  "taller-progreso-ui": 60,
+  "taller-progreso": 60,
   "tarAK": 63,
   "tarjeta-fila": 60,
   "tarjeta-hoja": 60,

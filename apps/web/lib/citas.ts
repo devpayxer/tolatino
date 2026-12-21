@@ -461,6 +461,23 @@ export async function avisarCitaNueva(numero: string, cliente: string) {
 }
 
 /* ── La cita (APP-NEG-CITA): solo la ve quien la pidió. ── */
+export type ProgresoPaso = { p: string; hora: string; dia: Bi | null };
+/* 21 dic (Auto D-3, cambio 4) · Lo único que el cliente lee de operation_events: el tipo de paso (lista blanca) y la hora en que pasó. Nunca `note` ni `actor`
+   (el taller deja ahí notas internas y quién del equipo lo hizo; por ejemplo un cobro que no se pudo renovar). Con el user_id de la sesión: la cita ha de ser SUYA.
+   El refresco automático de /cita/[num] vuelve a pasar por aquí (router.refresh). Guardián progresoSinNota. */
+const PASO_DE_EVENTO: Record<string, string> = { on_the_way: "road", arrived: "in", received: "in", estimate_sent: "est", lines_approved: "work", started: "work", ready: "ready", done: "done" };
+export async function progresoCita(userId: string, numero: string): Promise<ProgresoPaso[]> {
+  if (!/^C-\d{1,10}$/.test(numero)) return [];
+  const R = (await qAcceso<{ kind: string; hora: string; dia_es: string; dia_en: string; hoy: boolean }>({ usuario: userId },
+    `select e.kind, to_char(e.at at time zone c.timezone, 'FMHH12:MI AM') as hora, to_char(e.at at time zone c.timezone, 'FMDD/FMMM') as dia_es, to_char(e.at at time zone c.timezone, 'FMMM/FMDD') as dia_en,
+            (e.at at time zone c.timezone)::date = (now() at time zone c.timezone)::date as hoy
+       from operation_events e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id
+      where o.number = $1 and o.user_id = $2 and o.kind = 'appointment' and e.kind = any($3::text[]) order by e.at, e.id`, [numero, userId, Object.keys(PASO_DE_EVENTO)])).rows;
+  const vistos = new Set<string>(), out: ProgresoPaso[] = [];
+  for (const e of R) { const p = PASO_DE_EVENTO[e.kind]!; if (vistos.has(p)) continue; vistos.add(p); out.push({ p, hora: e.hora, dia: e.hoy ? null : { es: e.dia_es, en: e.dia_en } }); }
+  return out;
+}
+
 export type CitaVista = {
   numero: string; st: "pend" | "ok" | "alt" | "no" | "exp" | "cx" | "done"; negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   model: CitasPublica["model"]; con: { nombre: string; corto: string; silla: number | null; foto: string | null } | null; silla: Bi;
@@ -473,6 +490,8 @@ export type CitaVista = {
   svcId: string | null; optIdx: string; addIds: string[]; mid: string | null; late: number | null; perdio: boolean; cxRazon: string | null; mins: number;
   alt: { ymd: string; i: number; m: number; hasta: string } | null; chg: { ymd: string; i: number; m: number } | null; resena: boolean; cxh: number; tol: number;
   ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean;
+  // 21 dic (Auto D-3, cambio 4) · La hora de cada paso (solo `paso` y la hora, de una lista blanca de eventos: nunca la nota ni quién lo hizo) y «Listo aprox.» si el taller lo puso.
+  prog: ProgresoPaso[]; eta: { hora: string; dia: Bi | null } | null;
   // Auto y Hogar (4b–4c): el rubro, el paso en curso y el vehículo o la casa.
   rubro: "auto" | "hogar" | null; paso: string | null; veh: string | null; casa: string | null; w: string | null; win: number | null;
   // Auto C1 · A domicilio: dónde está el carro (lo suyo, completo, por lib/lugar-auto.ts lugarMio).
@@ -496,6 +515,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     enviada: string; contestada: string | null; cxh: number; tol: number; brand: string | null; l4: string | null; pago: string | null; cobro: number | null; devuelto: number | null; auto: boolean; resp: number; exp: number; cx: string | null; fotos: string[];
     ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean; paso: string | null; oid: string; warr: { m: number | null; mi: number | null } | null; seg_hasta: string | null;
     answers: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
+    eta_h: string | null; eta_ymd: string | null; eta_es: string | null; eta_en: string | null;
   }>({ usuario: userId }, 
     `select o.number as numero, o.status, b.id as biz, b.name as nombre, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as direccion, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as telefono, b.logo_url as foto, b.svc_model as model, b.subcategory_ids as subs,
             m.display_name as con, case when b.svc_model = 'chair' then m.chair_seat end as silla, m.photo_url as cfoto, o.details as det, o.member_id::text as mid, o.cancel_reason as razon,
@@ -512,6 +532,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
             coalesce(case when b.svc_model = 'chair' then m.chair_response_min end, bp.response_min, 30) as resp, coalesce(bp.expires_h, 2) as exp, o.cancelled_by as cx, coalesce(bp.cancel_free_h, 2) as cxh, coalesce(bp.tolerance_min, 15) as tol,
             array(select x.url from media x where x.owner_kind = 'appointment' and x.owner_id = o.id::text and x.status = 'visible' order by x.sort) as fotos,
             (select jsonb_build_object('n', h.number, 'st', h.status) from help_requests h where h.operation_id = o.id) as ayuda, coalesce(o.status_detail = 'noshow', false) as noshow, o.status_detail as paso, o.id::text as oid,
+            to_char(o.ready_at at time zone c.timezone, 'FMHH12:MI AM') as eta_h, (o.ready_at at time zone c.timezone)::date::text as eta_ymd, to_char(o.ready_at at time zone c.timezone, 'FMDD/FMMM') as eta_es, to_char(o.ready_at at time zone c.timezone, 'FMMM/FMDD') as eta_en,
             (select jsonb_build_object('m', t.warranty_months, 'mi', t.warranty_miles) from trade_settings t where t.business_id = o.business_id) as warr,
             to_char(o.respond_by at time zone c.timezone, 'FMHH12:MI AM') as seg_hasta, o.customer_answers as answers, o.customer_plate as placa, o.customer_vin as vin
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id left join business_members m on m.id = o.member_id
@@ -534,6 +555,8 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     late: d.late ?? null, perdio: !!d.perdio, cxRazon: r.razon, mins: r.mins, resena: r.resena, cxh: r.cxh, tol: r.tol,
     alt: r.alt ? { ymd: r.alt.ymd, i: idx(r.alt.ymd), m: r.alt.m, hasta: r.alt_hasta ?? "" } : null, chg: r.chg ? { ymd: r.chg.ymd, i: idx(r.chg.ymd), m: r.chg.m } : null,
     ayuda: r.ayuda, noshow: r.noshow,
+    prog: (r.det as { rubro?: string }).rubro === "auto" ? await progresoCita(userId, numero) : [],
+    eta: r.eta_h && ["in", "est", "work", "xtra"].includes(r.paso ?? "") && r.status === "confirmed" ? { hora: r.eta_h, dia: r.eta_ymd === r.hoy ? null : { es: r.eta_es ?? "", en: r.eta_en ?? "" } } : null,
     rubro: ((r.det as { rubro?: string }).rubro === "auto" || (r.det as { rubro?: string }).rubro === "hogar" ? (r.det as { rubro: "auto" | "hogar" }).rubro : null), paso: r.paso, veh: (r.det as { veh?: { t: string } }).veh?.t ?? null, casa: (r.det as { casa?: { dir: string } }).casa?.dir ?? null,
     w: (r.det as { w?: string }).w ?? null, win: (r.det as { win?: number }).win ?? null,
     dom: (r.det as { dom?: boolean }).dom === true, lugar: (r.det as { dom?: boolean }).dom === true ? await lugarMio(db(), userId, { opId: r.oid }) : null,
