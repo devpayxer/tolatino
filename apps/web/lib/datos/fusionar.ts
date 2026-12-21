@@ -100,6 +100,8 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   "vehicle_odometer.user_id": { columnas: { vehicle_id: SUYO, operation_id: SUYO } },
   "vehicle_services.user_id": { columnas: { vehicle_id: SUYO } },
   "vehicle_reminders.user_id": { columnas: { vehicle_id: SUYO, operation_id: SUYO, source_line_id: NADIE } },
+  // D-4 (0508) · Los retiros que ya vio el vehículo van con su vehículo (la llave es vehículo y campaña: la fusión no repite el aviso, cambio 9).
+  "vehicle_recall_seen.user_id": { columnas: { vehicle_id: SUYO } },
   "operations.user_id": { columnas: { business_id: NEGOCIO_PASA, member_id: NEGOCIO_PASA, driver_id: EQUIPO, coupon_post_id: NEGOCIO_PASA, margin_rule_id: NADIE,
     // 9al-5 · La regla y la licencia del alcohol son del catálogo y del negocio; la declaración de 21+ es de la misma persona (va con su pedido).
     alcohol_rule_id: NADIE, alcohol_license_id: NADIE, alcohol_attestation_id: SUYO,

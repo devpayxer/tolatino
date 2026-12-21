@@ -311,6 +311,7 @@
    "llanta-cantidad-ui",
    "of-auto-esp",
    "seg10",
+   "veh-recordatorios",
    "vi-auto-dom-ui"
   ],
   [
@@ -399,7 +400,8 @@
    "lla-boton",
    "nov1",
    "pre-auto-dom",
-   "sqlalcohol-dinero"
+   "sqlalcohol-dinero",
+   "veh-recordatorios-ui"
   ],
   [
    "cuenta2h",
@@ -933,6 +935,8 @@
   "veh-base": 60,
   "veh-mios-ui": 60,
   "veh-mios": 60,
+  "veh-recordatorios-ui": 60,
+  "veh-recordatorios": 60,
   "vi-auto-ask": 60,
   "vi-auto-dom-ui": 60,
   "vi-auto-dom": 60,

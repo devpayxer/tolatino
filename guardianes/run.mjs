@@ -3205,12 +3205,14 @@ const guardianes = {
      fusionar. Al revés: alrevesAutoD1. */
   vehiculoSoloSuyo() {
     const G = "vehiculoSoloSuyo", VH = "apps/web/lib/vehiculos.ts", OP = "apps/web/lib/oficios-publico.ts", V = "apps/web/lib/visitas.ts", S = "apps/web/lib/solicitudes.ts",
-      CP = "apps/web/lib/citas-panel.ts", MAPA = "packages/db/mapa-de-datos.json";
-    for (const f of [VH, OP, V, S, CP, MAPA]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del vehículo de la persona");
-    const NUEVAS = /\b(vehicle_odometer|vehicle_services|vehicle_reminders)\b/, TODAS = /\b(user_vehicles|vehicle_odometer|vehicle_services|vehicle_reminders)\b/;
-    const LEEN_UV = new Set([VH, V, S, "apps/web/lib/apartados.ts"]);
+      CP = "apps/web/lib/citas-panel.ts", MAPA = "packages/db/mapa-de-datos.json", RV = "apps/web/lib/recordatorios-veh.ts";
+    for (const f of [VH, OP, V, S, CP, MAPA, RV]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del vehículo de la persona");
+    // D-4 · lib/recordatorios-veh.ts (los recordatorios y los retiros vistos, vehicle_recall_seen) va con las mismas reglas que lib/vehiculos.ts.
+    const NUEVAS = /\b(vehicle_odometer|vehicle_services|vehicle_reminders|vehicle_recall_seen)\b/, TODAS = /\b(user_vehicles|vehicle_odometer|vehicle_services|vehicle_reminders|vehicle_recall_seen)\b/;
+    const LEEN_UV = new Set([VH, V, S, RV, "apps/web/lib/apartados.ts"]);
+    for (const m of sinComent(RV).matchAll(/`[^`]*`/g)) if (TODAS.test(m[0]) && !/\buser_id\b/.test(m[0])) falla(G, RV, 0, `una consulta a los vehículos sin user_id: ${m[0].replace(/\s+/g, " ").slice(0, 90)}`);
     for (const f of codigo.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x))) {
-      if (f === VH || f.startsWith("apps/web/lib/datos/")) continue;
+      if (f === VH || f === RV || f.startsWith("apps/web/lib/datos/")) continue;
       const t = sinComent(f);
       if (NUEVAS.test(t)) falla(G, f, 0, "el millaje, los servicios propios y los recordatorios del carro se leen y escriben solo en lib/vehiculos.ts (con el user_id de la sesión)");
       else if (/\buser_vehicles\b/.test(t) && !LEEN_UV.has(f)) falla(G, f, 0, "los vehículos de la persona se leen en lib/vehiculos.ts (o en los lectores que ya existían: visitas, solicitudes, apartados)");
@@ -3243,6 +3245,7 @@ const guardianes = {
       falla(G, VH, 0, "el relleno de operations.vehicle_id no toca updated_at, castea solo lo que tiene forma de uuid y enlaza solo vehículos de la misma persona (sin cuentas purgadas)");
     if (!/\["vehiculosRelleno", async \(\) => \(await import\("\.\/vehiculos"\)\)\.rellenarVehiculoCitas\(\)\]/.test(sinComent("apps/web/lib/barrido.ts"))) falla(G, "apps/web/lib/barrido.ts", 0, "el barrido central corre el relleno de operations.vehicle_id (tarea vehiculosRelleno)");
     const mapa = JSON.parse(readFileSync(MAPA, "utf8")).tablas ?? {};
+    { const r = (mapa.vehicle_recall_seen?.reglas ?? []).find((x) => x.col === "user_id"); if (!r || r.fusion !== "mover") falla(G, MAPA, 0, "vehicle_recall_seen: se mueve con su vehículo al fusionar (la llave es vehículo y campaña, cambio 9)"); }
     for (const t of ["vehicle_odometer", "vehicle_services", "vehicle_reminders"]) {
       const r = (mapa[t]?.reglas ?? []).find((x) => x.col === "user_id");
       if (!r || r.fusion !== "mover" || !r.exporta || r.accion !== "vaciar" || r.set?.removed_at !== "coalesce(removed_at, now())") falla(G, MAPA, 0, `${t}: al borrar la cuenta sale (vaciar con removed_at), se exporta y se mueve al fusionar`);
@@ -3250,6 +3253,55 @@ const guardianes = {
     const st = (t) => (mapa[t]?.reglas ?? []).map((x) => x.set ?? {}).reduce((o, x) => ({ ...o, ...x }), {});
     if (st("vehicle_services").note !== "null" || !st("vehicle_services").what || !st("vehicle_reminders").title || st("vehicle_reminders").status !== "case when status in ('activo') then 'apagado' else status end")
       falla(G, MAPA, 0, "al borrar la cuenta, el texto libre de «Lo hice yo» y de los recordatorios se vacía y los recordatorios se apagan");
+  },
+
+  /* 21 dic (mandato D de Auto, D-4) · recordatorioUnaVez: los recordatorios del carro y los retiros nuevos (datos personales y avisos; plan auto-d.md
+     reglas 9-11, cambios 9, 16, 17, 19, 20 y 22). (1) El barrido lee el interruptor veh_recordatorios ANTES de reclamar y reclama en UNA sentencia
+     (update … from (select … for update of r skip locked limit POR_CORRIDA)), que vuelve a comprobar el ciclo y el aplazamiento, marca notified_cycle /
+     notified_snooze y saca la fila del índice (next_check_on = null); solo lo que toca hoy (next_check_on, el índice del barrido de la 0503), lo no
+     avisado en este ciclo y aplazamiento y dentro de la hora local (veh_recordatorio_hora a 21). (2) Un vehículo quitado, una cuenta que no está
+     activa o la pref «veh» apagada no reciben aviso; la llave unaVez lleva el id, el ciclo y el aplazamiento. (3) «Ya lo hice» exige el ciclo que la
+     persona vio (dos a la vez = un reinicio); aplazar y apagar, con su user_id y solo si está activo. (4) recalcularProximo no devuelve al índice
+     lo ya avisado. (5) Retiros: un registro propio (vehicle_recall_seen, llave vehículo y campaña), la línea base no avisa, un aviso por vehículo y
+     carga; el cruce usa las formas de marca y modelo de lib/retiros.ts. (6) Las tareas están en el barrido, nacen al entregar (dentro de la
+     transacción) y el interruptor «veh» existe en Mi cuenta › Avisos. Al revés: alrevesAutoD4. */
+  recordatorioUnaVez() {
+    const G = "recordatorioUnaVez", RV = "apps/web/lib/recordatorios-veh.ts", VH = "apps/web/lib/vehiculos.ts", RT = "apps/web/lib/retiros.ts", BR = "apps/web/lib/barrido.ts", CF = "apps/web/lib/citas-flujo.ts",
+      PF = "apps/web/lib/perfil.ts", AV = "apps/web/app/(app)/cuenta/avisos/Avisos.tsx", M3 = "packages/db/migrations/0503_auto_d_vehiculos.sql", M8 = "packages/db/migrations/0508_auto_d_retiros_vistos.sql";
+    for (const f of [RV, VH, RT, BR, CF, PF, AV, M3, M8]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de los recordatorios del carro");
+    const rv = sinComent(RV), b = cuerpoFn(rv, "barrerRecordatoriosVeh"), iInt = b.indexOf('if ((await valor("veh_recordatorios")) !== 1) return 0;'), iUp = b.indexOf("update vehicle_reminders x set notified_cycle = x.cycle, notified_snooze = x.snooze_until, next_check_on = null");
+    if (iInt < 0 || iUp < 0 || iInt > iUp) falla(G, RV, 0, "el barrido lee el interruptor veh_recordatorios ANTES de reclamar (cambio 22)");
+    for (const [re, que] of [[/for update of r skip locked\) s/, "el reclamo en una sentencia (for update skip locked)"], [/limit \$\{POR_CORRIDA\} for update/, "el tope por corrida"],
+      [/where x\.id = s\.id and x\.status = 'activo' and x\.cycle = s\.cycle and x\.snooze_until is not distinct from s\.snooze_until/, "volver a comprobar estado, ciclo y aplazamiento en su propio update (cambio 17)"],
+      [/r\.next_check_on <= \$\{HOY\("ci\.timezone"\)\}/, "ir por next_check_on (el índice del barrido, cambio 19)"],
+      [/\(r\.notified_cycle is distinct from r\.cycle or r\.notified_snooze is distinct from r\.snooze_until\)/, "una vez por ciclo y aplazamiento"],
+      [/coalesce\(r\.snooze_until, \$\{HOY\("ci\.timezone"\)\}\) <= \$\{HOY\("ci\.timezone"\)\}/, "respetar el aplazamiento"],
+      [/between \$\{cfgSql\("veh_recordatorio_hora"\)\} and 21/, "la ventana de hora local (cambio 16)"],
+      [/\(v\.removed_at is null and \$\{ACTIVA\} and coalesce\(u\.notif_prefs->>'veh', ''\) <> 'false'\) as avisa/, "excluir vehículos quitados, cuentas no activas y la pref «veh» apagada (cambio 9)"],
+      [/if \(!x\.avisa\) continue;/, "no avisar lo excluido"], [/unaVez: `veh_rec:\$\{x\.id\}:\$\{x\.ciclo\}:\$\{x\.snz \?\? 0\}`/, "la llave unaVez con id, ciclo y aplazamiento"]])
+      if (!re.test(b)) falla(G, RV, 0, `barrerRecordatoriosVeh debe ${que}`);
+    if (!/const ACTIVA = `cuenta_estado\(u\.status, u\.status_until\) in \('active', 'muted'\) and u\.purged_at is null`;/.test(rv)) falla(G, RV, 0, "una cuenta activa es cuenta_estado activa o silenciada y sin purgar");
+    for (const f of codigo.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x) && x !== RV)) if (/["'](veh_recordatorio|veh_retiro)["']/.test(sinComent(f).replace(/veh_recordatorio:\s*"car"|veh_retiro:\s*"warning"|x\.tpl === "veh_recordatorio"/g, ""))) falla(G, f, 0, "los avisos del carro salen solo de lib/recordatorios-veh.ts (una vez por ciclo)");
+    if (!/where r\.id = \$1::uuid and r\.user_id = \$2 and r\.status = 'activo' and r\.removed_at is null and r\.cycle = \$3/.test(cuerpoFn(rv, "yaLoHice"))) falla(G, RV, 0, "«Ya lo hice» exige la persona, activo y el ciclo que vio (dos a la vez = un reinicio)");
+    if (!/where r\.id = \$1::uuid and r\.user_id = \$2 and r\.status = 'activo'/.test(cuerpoFn(rv, "aplazar")) || !/where id = \$1::uuid and user_id = \$2 and status = 'activo'/.test(cuerpoFn(rv, "apagar"))) falla(G, RV, 0, "aplazar y apagar van con el user_id de la sesión y solo si está activo");
+    if (!/and \(x\.notified_cycle is distinct from x\.cycle or x\.notified_snooze is distinct from x\.snooze_until\)/.test(cuerpoFn(sinComent(VH), "recalcularProximo"))) falla(G, VH, 0, "recalcularProximo no devuelve al barrido lo que ya avisó en este ciclo");
+    if (!/create index if not exists vehicle_reminders_barrido_idx on vehicle_reminders \(next_check_on\) where status = 'activo' and removed_at is null;/.test(readFileSync(M3, "utf8"))) falla(G, M3, 0, "el barrido va por el índice de next_check_on");
+    // (5) Retiros
+    if (!/primary key \(vehicle_id, campaign\)/.test(readFileSync(M8, "utf8"))) falla(G, M8, 0, "vehicle_recall_seen: la llave es vehículo y campaña (sin user_id: la fusión no repite el aviso)");
+    const nv = cuerpoFn(rv, "nuevasDe"), br = cuerpoFn(rv, "barrerRetirosVeh");
+    if (!/on conflict \(vehicle_id, campaign\) do nothing returning vehicle_id/.test(nv) || !/filasCruce\(X\)/.test(nv)) falla(G, RV, 0, "los retiros vistos se anotan una vez por vehículo y campaña, con el cruce de lib/retiros.ts");
+    if (!/if \(v\.base \|\| !N\.get\(v\.id\) \|\| !v\.avisa\) continue;/.test(br) || !/unaVez: `veh_retiro:\$\{v\.id\}:\$\{e\.load\}`/.test(br) || !/not b\.base and x\.campaign !~ '\^#'/.test(nv)
+        || !/select id::text, user_id::text as uid, make, model, year, true as base from user_vehicles/.test(cuerpoFn(rv, "retirosVistos")) || !/if \(\(await valor\("veh_recordatorios"\)\) !== 1\) return 0;/.test(br))
+      falla(G, RV, 0, "retiros: la línea base no avisa (al agregar o editar, y el vehículo sin la marca de su modelo y año) y sale un aviso por vehículo y carga, solo de lo nuevo");
+    for (const f of ["apps/web/app/(app)/cuenta/vehiculos/acciones.ts", "apps/web/app/(app)/n/[id]/acciones-oficio.ts"]) if (!existsSync(f) || !/if \(r\.ok\) await retirosVistos\(u\.id, r\.id\)/.test(sinComent(f)))
+      falla(G, f, 0, "agregar o editar un vehículo marca vistos (sin avisar) los retiros que ya existen");
+    const rt = sinComent(RT);
+    if (!/filasCruce\(L\.map/.test(cuerpoFn(rt, "retirosDe")) || !/b\.replace\(\/-\/g, " "\), b\.replace\(\/ \/g, "-"\), b\.replace\(\/\[ -\]\/g, ""\)/.test(rt)) falla(G, RT, 0, "el cruce de retiros prueba las formas de la marca y el modelo («Mercedes-Benz», «F-150»)");
+    // (6) Dónde se enganchan
+    const bar = sinComent(BR);
+    if (!bar.includes('["vehRecordatorios", async () => (await import("./recordatorios-veh")).barrerRecordatoriosVeh()]') || !bar.includes('["vehRetiros", async () => (await import("./recordatorios-veh")).barrerRetirosVeh()]')) falla(G, BR, 0, "el barrido central corre los recordatorios y los retiros del carro");
+    if ((sinComent(CF).match(/await \(await import\("\.\/recordatorios-veh"\)\)\.alEntregar\(c, o\.id\);/g) ?? []).length !== 2) falla(G, CF, 0, "los recordatorios nacen al entregar, dentro de la transacción (Lo entregué y Ya lo recogí)");
+    if (!/"veh"\] as const;/.test(sinComent(PF)) || !/\["veh", E2\("Recordatorios de tu carro"/.test(sinComent(AV))) falla(G, AV, 0, "el interruptor «Recordatorios de tu carro» (pref veh) existe en AVISOS y en Mi cuenta › Avisos");
   },
 
   /* 19 dic (0488, decisión CR, mandato C-1) · lugarDelCarro: lo que va con la ubicación del cliente en Servicios de Auto nace con su guardián (datos
