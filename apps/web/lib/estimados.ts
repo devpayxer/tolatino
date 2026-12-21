@@ -193,10 +193,12 @@ async function abrirEstimado(c: PoolClient, negocio: string, numero: string, por
 const YA = no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
 const negocioDe = async (numero: string, userId: string) => (await db().query<{ b: string }>(`select business_id as b from operations where number = $1 and user_id = $2 and kind = 'appointment'`, [numero, userId])).rows[0]?.b ?? null;
 
-async function avisarC(numero: string, tpl: string, v: Record<string, string | { es: string; en: string }>) {
+/* 21 dic (Auto D-3, cambio 21) · unaVez: la llave de los avisos de progreso (cita_trabajando:<opId>, cita_entregada:<opId>, est_espera:<opId>): se llega a
+   ellos por más de un camino y se vuelve a entrar (xtra → work); la marca por persona (notif_once) los deja salir una sola vez. */
+async function avisarC(numero: string, tpl: string, v: Record<string, string | { es: string; en: string }>, o: { unaVez?: string } = {}) {
   const d = (await db().query<{ uid: string; negocio: string }>(`select o.user_id::text as uid, b.name as negocio from operations o join businesses b on b.id = o.business_id where o.number = $1`, [numero])).rows[0];
   if (!d) return;
-  await (await import("./avisos")).avisar(d.uid, tpl, { negocio: d.negocio, num: numero, ...v }, { href: `/cita/${numero}`, ref: ["appointment", numero] });
+  await (await import("./avisos")).avisar(d.uid, tpl, { negocio: d.negocio, num: numero, ...v }, { href: `/cita/${numero}`, ref: ["appointment", numero], ...(o.unaVez ? { unaVez: o.unaVez } : {}) });
 }
 async function avisarN(numero: string, tpl: string, v: Record<string, string | { es: string; en: string }>) {
   const d = (await db().query<{ biz: string; cliente: string }>(`select o.business_id as biz, coalesce(u.first_name, '') as cliente from operations o join users u on u.id = o.user_id where o.number = $1`, [numero])).rows[0];
@@ -244,7 +246,7 @@ export async function decidirEstimado(userId: string, numero: string, ids: unkno
   const biz = await negocioDe(numero, userId);
   if (!biz) return no("Esa cita no existe.", "That booking does not exist.");
   const sel = Array.isArray(ids) ? [...new Set(ids.map(String).filter((x) => /^\d{1,18}$/.test(x)))] : [];
-  let aviso: Record<string, string> | null = null, retenido = 0;
+  let aviso: Record<string, string> | null = null, retenido = 0, trabaja: string | null = null;
   const r = await tx(async (c): Promise<Res<{ retenido: number }>> => {
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId }); // Seguridad · S-02 (0471)
     const o = await abrirEstimado(c, biz, numero, userId);
@@ -268,9 +270,11 @@ export async function decidirEstimado(userId: string, numero: string, ids: unkno
       ? { es: `Aprobó ${n} de ${L.length} · ${money(apr)}`, en: `Approved ${n} of ${L.length} · ${money(apr)}` }
       : { es: "No aprobó arreglos", en: "Approved no repairs" });
     aviso = { n: String(n), de: String(L.length), monto: money(apr) };
+    if (n > 0 && o.det?.rubro === "auto") trabaja = o.id; // cambio 21: «Empezaron con tu carro» solo si aprobó algo (con nada, pasa a «listo»)
     return { ok: true, retenido };
   });
   if (r.ok && aviso) await avisarN(numero, "biz_est_ok", aviso);
+  if (r.ok && trabaja) await avisarC(numero, "cita_trabajando", {}, { unaVez: `cita_trabajando:${trabaja}` }); // NO en decidirExtra: work se vuelve a entrar tras cada «Algo más»
   return r;
 }
 
@@ -408,7 +412,13 @@ export async function cobrarLiquidacion(opId: string): Promise<void> {
   }
   await qAcceso({ sistema: "estimados" }, `update operations set pay_status = (select case when bool_or(status = 'held') then 'held' when bool_or(status = 'captured') then 'captured' else pay_status end from payments where operation_id = $1::bigint) where id = $1::bigint`, [opId]);
   const num = P[0]!.num;
-  if (cob > 0) { await avisarC(num, "cita_pagada", { monto: money(cob), libre: lib > 0 ? { es: ` · liberado ${money(lib)}`, en: ` · ${money(lib)} released` } : "" }); await avisarN(num, "biz_cita_pagada", { monto: money(cob) }); }
+  if (cob > 0) {
+    // 21 dic (Auto D-3, cambio 21) · Una cita de Auto que se entrega: el aviso de la entrega trae el monto cobrado y REEMPLAZA a «Pagado» (no se suman dos push por la misma entrega).
+    const auto = (await db().query<{ id: string }>(`select id::text from operations where id = $1::bigint and details->>'rubro' = 'auto'`, [opId])).rows[0];
+    if (auto) await avisarC(num, "cita_entregada", { monto: { es: `se cobró ${money(cob)}${lib > 0 ? ` y se liberó ${money(lib)}` : ""}`, en: `${money(cob)} charged${lib > 0 ? ` and ${money(lib)} released` : ""}` } }, { unaVez: `cita_entregada:${opId}` });
+    else await avisarC(num, "cita_pagada", { monto: money(cob), libre: lib > 0 ? { es: ` · liberado ${money(lib)}`, en: ` · ${money(lib)} released` } : "" });
+    await avisarN(num, "biz_cita_pagada", { monto: money(cob) });
+  }
 }
 
 /* ── Retenciones de más de 7 días (la tarjeta suelta una autorización a los 7 días): a los 6 días y 20 horas se libera y se
@@ -500,4 +510,23 @@ export type Plantilla = { cls: string; clsName: Bi; urg: "now" | "soon" | "later
 export async function plantillas(cat: string): Promise<Plantilla[]> {
   return (await db().query<Plantilla>(
     `select cls, cls_name as "clsName", urgency as urg, title as t, why, parts, labor_hours::float as horas, is_extra as extra from estimate_templates where category_id = $1 and status = 'active' order by cls, sort, id limit 300`, [cat])).rows;
+}
+
+/* 21 dic (Auto D-3, cambios 16, 21 y 24b) · «Te espera tu OK»: el estimado (o «algo más») que lleva 4 h sin respuesta avisa UNA vez por cita (llave
+   est_espera:<opId>, marca en notif_once; el barrido no la repite porque la excluye con la misma marca), solo dentro de las 7-21 h locales de la ciudad:
+   un estimado mandado a las 6 PM espera a las 7 AM, nunca llama a avisar() en las horas de silencio (donde el push se perdería con la marca gastada).
+   Va por estimates_espera_idx y estimate_lines_espera_idx (0506, 0507); tope por corrida; las cuentas fusionadas no. */
+export const ESPERA_H = 4, ESPERA_TOPE = 100;
+export async function avisarEsperaEstimado(tope = ESPERA_TOPE): Promise<number> {
+  const L = (await db().query<{ num: string; id: string }>(
+    `select o.number as num, o.id::text as id
+       from (select operation_id from estimates where status = 'sent' and created_at < now() - make_interval(hours => $1::int) and created_at > now() - interval '14 days'
+             union select operation_id from estimate_lines where is_extra and decision is null and created_at < now() - make_interval(hours => $1::int) and created_at > now() - interval '14 days') e
+       join operations o on o.id = e.operation_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
+      where o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('est', 'xtra') and u.merged_into is null
+        and extract(hour from now() at time zone c.timezone) >= 7 and extract(hour from now() at time zone c.timezone) < 21
+        and not exists (select 1 from notif_once k where k.key = 'est_espera:' || o.id::text || ':' || o.user_id::text)
+      limit $2::int`, [ESPERA_H, tope])).rows;
+  for (const x of L) await avisarC(x.num, "est_espera", {}, { unaVez: `est_espera:${x.id}` });
+  return L.length;
 }

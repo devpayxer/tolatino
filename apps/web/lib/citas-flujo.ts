@@ -64,13 +64,13 @@ const SAL_C: Record<string, string> = { cita_ok: "sal_cita_ok", cita_ok_dep: "sa
 const SAL_N: Record<string, string> = { biz_cita_cx: "biz_sal_cx", biz_cita_alt_ok: "biz_sal_alt_ok", biz_cita_tarde: "biz_sal_tarde" };
 // Profesionales (4l): al negocio nunca el trámite (los avisos que lo nombran tienen su versión sin {servicio}).
 const PRO_N: Record<string, string> = { biz_cita_cx: "biz_pro_cx" };
-async function avisarCliente(numero: string, tpl: string, extra: Record<string, string | Bi> = {}) {
+async function avisarCliente(numero: string, tpl: string, extra: Record<string, string | Bi> = {}, o: { unaVez?: string } = {}) {
   const d = await datos(numero);
   if (!d) return;
   if (d.rubro === "salud") { const t = SAL_C[tpl]; if (!t) return; tpl = t; }
   const { avisar } = await import("./avisos");
   const dev = extra.dev ?? "";
-  await avisar(d.uid, tpl, { negocio: d.negocio, dia: diaBi(d.dia, d.dia_en), hora: d.hora, dep: money(d.dep), alt: altBi(d), ...extra, dev }, { href: `/cita/${numero}`, ref: ["appointment", numero] });
+  await avisar(d.uid, tpl, { negocio: d.negocio, dia: diaBi(d.dia, d.dia_en), hora: d.hora, dep: money(d.dep), alt: altBi(d), ...extra, dev }, { href: `/cita/${numero}`, ref: ["appointment", numero], ...(o.unaVez ? { unaVez: o.unaVez } : {}) });
 }
 async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | number | Bi> = {}) {
   const d = await datos(numero);
@@ -111,6 +111,47 @@ async function horaLibre(numero: string) {
   const { avisar } = await import("./avisos");
   const d = new Date(`${o.ymd}T12:00:00Z`);
   for (const a of L) await avisar(a.uid, "cita_libre", { negocio: o.negocio, dia: { es: `${d.getUTCDate()}/${d.getUTCMonth() + 1}`, en: `${d.getUTCMonth() + 1}/${d.getUTCDate()}` } }, { href: `/n/${o.biz}?tab=svc`, ref: ["appointment", numero] });
+}
+
+/* 21 dic (Auto D-3, cambio 21) · «Tu carro está entregado» (cita_entregada): una vez por cita (llave cita_entregada:<opId>), después de cobrarLiquidacion. Si hubo cobro
+   con tarjeta, cobrarLiquidacion ya lo mandó con el monto cobrado (y reemplazó a «Pagado»): la marca deja que este no se sume. Sin cobro (se paga en el negocio), va aquí. */
+async function avisarEntrega(opId: string, numero: string) {
+  await avisarCliente(numero, "cita_entregada", { num: numero, monto: { es: "lo pagas en el negocio", en: "you pay at the business" } }, { unaVez: `cita_entregada:${opId}` });
+}
+
+/* 21 dic (Auto D-3, cambio 24c) · «Listo aprox.»: la hora en que el taller calcula entregar el carro (operations.ready_at). Solo con el carro en el taller (in, est, work, xtra) y en
+   el futuro (hasta 14 días); null la quita. Avisa (cita_eta) cuando CAMBIA, con la llave cita_eta:<opId>:<valor> y a lo más ETA_AVISOS veces por cita (el contador va en la cita,
+   dentro de la misma transacción con candado): un taller que la corrige cinco veces no manda cinco push. */
+export const ETA_AVISOS = 3;
+export async function citaEta(negocio: string, numero: string, cuando: { ymd: string; m: number } | null, actorId: string, alGuardar?: AlGuardar): Promise<ResC> {
+  if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
+  if (cuando && !(/^\d{4}-\d{2}-\d{2}$/.test(String(cuando.ymd)) && Number.isInteger(cuando.m) && cuando.m >= 0 && cuando.m < 1440)) return no("Pon un día y una hora válidos.", "Enter a valid day and time.");
+  let envio: { llave: string; hora: Bi } | null = null;
+  const r = await txAuditada(alGuardar, async (c): Promise<ResC> => {
+    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
+    await ponerAcceso(c, { negocio });
+    const o = await leerCita(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
+    if (!o) return no("Esa cita no existe.", "That booking does not exist.");
+    if (o.status !== "confirmed" || o.det?.rubro !== "auto" || !["in", "est", "work", "xtra"].includes(o.detail ?? "")) return no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
+    const nuevo = cuando ? (await c.query<{ iso: string | null; ok: boolean; hora: string; dia_es: string; dia_en: string; hoy: boolean }>(
+      `select t::text as iso, (t > now() and t < now() + interval '14 days') as ok, to_char(t at time zone $3, 'FMHH12:MI AM') as hora, to_char(t at time zone $3, 'FMDD/FMMM') as dia_es, to_char(t at time zone $3, 'FMMM/FMDD') as dia_en,
+              (t at time zone $3)::date = (now() at time zone $3)::date as hoy
+         from (select (($1::date + make_interval(mins => $2::int)) at time zone $3) as t) x`, [cuando.ymd, cuando.m, o.tz])).rows[0]! : null;
+    if (nuevo && !nuevo.ok) return no("Pon una hora que todavía no pasó, dentro de los próximos 14 días.", "Pick a time that has not passed yet, within the next 14 days.");
+    const antes = (await c.query<{ v: string | null; n: number }>(`select (extract(epoch from ready_at))::bigint::text as v, coalesce((details->>'eta_n')::int, 0) as n from operations where id = $1::bigint`, [o.id])).rows[0]!;
+    const valor = nuevo ? (await c.query<{ v: string }>(`select (extract(epoch from $1::timestamptz))::bigint::text as v`, [nuevo.iso])).rows[0]!.v : null;
+    if (valor === antes.v) return { ok: true }; // la misma hora: nada cambia, nada se avisa
+    await c.query(`update operations set ready_at = $2::timestamptz, updated_at = now() where id = $1::bigint`, [o.id, nuevo?.iso ?? null]);
+    await ev(c, o.id, nuevo ? "eta_set" : "eta_cleared", "member", actorId, nuevo ? { es: `Listo aprox. ${nuevo.hoy ? "" : `${nuevo.dia_es} `}${nuevo.hora}`, en: `Ready about ${nuevo.hoy ? "" : `${nuevo.dia_en} `}${nuevo.hora}` } : { es: "Quitó el «Listo aprox.»", en: "Removed “Ready about”" });
+    if (nuevo && antes.n < ETA_AVISOS) {
+      await c.query(`update operations set details = details || jsonb_build_object('eta_n', $2::int) where id = $1::bigint`, [o.id, antes.n + 1]);
+      envio = { llave: `cita_eta:${o.id}:${valor}`, hora: nuevo.hoy ? { es: nuevo.hora, en: nuevo.hora } : { es: `${nuevo.hora} del ${nuevo.dia_es}`, en: `${nuevo.hora} on ${nuevo.dia_en}` } };
+    }
+    return { ok: true };
+  });
+  const av = envio as { llave: string; hora: Bi } | null;
+  if (r.ok && av) await avisarCliente(numero, "cita_eta", { hora: av.hora }, { unaVez: av.llave });
+  return r;
 }
 
 /* ── Vencer lo que nadie contestó (se llama al mirar la cita, el panel o la ficha; barato: índices parciales) ── */
@@ -195,7 +236,9 @@ async function recordatorios() {
 export type PasoCita = "confirmar" | "otra" | "nopuedo" | "llego" | "nollego" | "terminada" | "noseguro"
   // Auto y Hogar (Fase 4 · 4c): recibido · en camino · llegué · empezar · listo · entregado · no había nadie.
   | "recibido" | "camino" | "llegue" | "empezar" | "listo" | "entregado" | "nadie";
-export async function citaPaso(negocio: string, numero: string, paso: PasoCita, actorId: string, alGuardar?: AlGuardar): Promise<ResC> {
+/* 21 dic (Auto D-3, cambio 5) · `millas`: el millaje de entrada que el taller anota al recibir el carro (opcional). Sale por registrarMillaje (lib/vehiculos.ts, la
+   única puerta): resuelve el vehículo por la cita de ESTE negocio y no dice nada de él; una cita sin vehículo lo guarda solo en la cita (details.mi_in). */
+export async function citaPaso(negocio: string, numero: string, paso: PasoCita, actorId: string, alGuardar?: AlGuardar, millas?: number | null): Promise<ResC> {
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
   await vencerCitas({ negocio, numero });
   let despues: (() => Promise<void>) | null = null;
@@ -254,13 +297,27 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       const dom = aDom(o.det), autoDom = dom && rubro === "auto";
       if (paso === "camino") { if (!dom || d) return ya; await pasa("road", "on_the_way"); despues = async () => { await avisarCliente(numero, autoDom ? "cita_camino_auto" : "cita_camino"); }; return { ok: true }; }
       if (paso === "llegue") { if (!dom || !["", "road"].includes(d)) return ya; await pasa("in", "arrived"); return { ok: true }; }
-      if (paso === "recibido") { if (rubro !== "auto" || dom || d) return ya; await pasa("in", "received"); despues = async () => { await avisarCliente(numero, "cita_recibido"); }; return { ok: true }; }
+      if (paso === "recibido") { if (rubro !== "auto" || dom || d) return ya;
+        const mi = millas == null || String(millas).trim() === "" ? null : Math.round(Number(millas));
+        if (mi != null && !(Number.isFinite(mi) && mi >= 0 && mi <= 2_000_000)) return no("El millaje no es válido.", "The mileage is not valid.");
+        await pasa("in", "received");
+        if (mi != null) {
+          await c.query(`update operations set details = details || jsonb_build_object('mi_in', $2::int) where id = $1::bigint`, [o.id, mi]);
+          // Un fallo del odómetro nunca tumba el «recibí el carro»: va en su punto de guardado.
+          await c.query("savepoint mi_taller");
+          try { await (await import("./vehiculos")).registrarMillaje(c, { negocio, opNum: numero }, mi, "taller"); await c.query("release savepoint mi_taller"); }
+          catch { await c.query("rollback to savepoint mi_taller"); }
+        }
+        despues = async () => { await avisarCliente(numero, "cita_recibido"); }; return { ok: true };
+      }
       if (paso === "empezar") {
         if (d !== "in") return ya;
         // Un servicio con estimado (diagnóstico, visita, «desde», se cotiza…) no empieza sin el OK del cliente (4d).
         const k = (await c.query<{ k: string | null }>(`select svc_kind as k from items where id = $1::bigint`, [enteroONulo(o.det?.svcId)])).rows[0]?.k;
         if (conEstimado(rubro, k)) return no("Primero manda el estimado: nada se hace sin su OK.", "Send the estimate first: nothing is done without their OK.");
-        await pasa("work", "started"); return { ok: true };
+        await pasa("work", "started");
+        if (rubro === "auto") despues = async () => { await avisarCliente(numero, "cita_trabajando", {}, { unaVez: `cita_trabajando:${o.id}` }); };
+        return { ok: true };
       }
       if (paso === "listo") { if (!["in", "work"].includes(d)) return ya; await pasa("ready", "ready"); despues = async () => { await avisarCliente(numero, autoDom ? "cita_listo_dom" : rubro === "auto" ? "cita_listo_auto" : "cita_listo"); }; return { ok: true }; }
       if (paso === "entregado") {
@@ -268,7 +325,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
         await c.query(`update operations set status = 'done', status_detail = 'done', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
         await ev(c, o.id, "done", "member", actorId, rubro === "auto" && !dom ? { es: "Entregó el carro", en: "Car handed back" } : { es: "Terminó la visita", en: "Visit finished" });
         await planLiquidar(c, o.id, "member", actorId);
-        despues = async () => { await cobrarLiquidacion(o.id); };
+        despues = async () => { await cobrarLiquidacion(o.id); if (rubro === "auto") await avisarEntrega(o.id, numero); };
         return { ok: true };
       }
       // No había nadie (Hogar): solo desde que empieza la franja; el depósito sigue la regla de cancelar tarde.
@@ -398,7 +455,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
       await c.query(`update operations set status = 'done', status_detail = 'done', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
       await ev(c, o.id, "done", "user", userId, o.det?.rubro === "auto" && !aDom(o.det) ? { es: "Recogió el carro", en: "Picked up the car" } : { es: "Revisó el trabajo: todo bien", en: "Checked the work: all good" });
       await planLiquidar(c, o.id, "user", userId);
-      despues = async () => { await cobrarLiquidacion(o.id); };
+      despues = async () => { await cobrarLiquidacion(o.id); if (o.det?.rubro === "auto") await avisarEntrega(o.id, numero); };
       return { ok: true };
     }
     // Voy tarde: confirmada, hasta 2 h antes y hasta 15 min después de la hora.

@@ -6,7 +6,7 @@ import type { AyudaCitaPanel, ayudasCitasNegocio } from "@/lib/ayuda-cita";
 import { motivoAyuda, quiereAyuda } from "@/lib/ayuda-motivos";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { CitaPanel, FilaCita, FiltroCita, citasLista } from "@/lib/citas-panel";
-import { citaAyudaResponder, citaCambioResponder, citaResponder } from "./acciones-citas";
+import { citaAyudaResponder, citaCambioResponder, citaListoAprox, citaResponder } from "./acciones-citas";
 import { proPaso, totalMandar } from "./acciones-total";
 import type { Ctx, Editor } from "./Panel";
 import type { EmFila, SolFila, SolPanel, SolRespondida } from "@/lib/solicitudes";
@@ -164,7 +164,10 @@ export function citaDetalle(c: Ctx): Sec {
   if (x.rubro) {
     const b = (l: string, p: Paso, v = "primary", icon: string | null = "check") => ({ l, v, icon, off: c.pending, onClick: () => paso(c, who, p) });
     const auto = x.rubro === "auto", dom = !!x.of?.dom, urg = auto && !!x.of?.emer, A = (L: ReturnType<typeof b>[]) => out.push({ type: "acts", items: L });
-    if (x.st === "ok" && x.dia <= 0) A(auto && !dom ? [b(E2("Recibí el carro", "Car received"), "recibido")] : [b(E2("Voy en camino", "On my way"), "camino", "primary", "truck"), b(E2("Llegué", "I arrived"), "llegue", "secondary", null), b(E2("No había nadie", "Nobody home"), "nadie", "secondary", null)]);
+    // 21 dic (Auto D-3, cambio 5) · «Recibí el carro» pide el millaje de entrada (opcional): alimenta el historial del cliente sin que el taller vea nada de su vehículo.
+    const FR = c.form(`rec:${x.numero}`, { mi: "" });
+    if (x.st === "ok" && x.dia <= 0 && auto && !dom) out.push({ type: "field", k: E2("MILLAJE DE ENTRADA · OPCIONAL", "MILEAGE IN · OPTIONAL"), val: FR.d.mi, im: "numeric", suf: "mi", max: 7, ph: x.of?.mi != null ? String(x.of.mi) : E2("Ej.: 84000", "E.g.: 84000"), help: E2("Lo que marca el tablero al recibirlo. Queda en la cita.", "What the dashboard reads on arrival. It stays on the booking."), onChange: (v) => FR.set({ mi: v.replace(/\D/g, "").slice(0, 7) }) });
+    if (x.st === "ok" && x.dia <= 0) A(auto && !dom ? [{ ...b(E2("Recibí el carro", "Car received"), "recibido"), onClick: () => c.run(() => citaResponder(c.d.id, x.numero, "recibido", FR.d.mi), E2(`${n} ya sabe que su carro está en el taller.`, `${n} now knows the car is at the shop.`), () => FR.set({ mi: "" })) }] : [b(E2("Voy en camino", "On my way"), "camino", "primary", "truck"), b(E2("Llegué", "I arrived"), "llegue", "secondary", null), b(E2("No había nadie", "Nobody home"), "nadie", "secondary", null)]);
     if (x.st === "road") A([b(E2("Llegué", "I arrived"), "llegue"), b(E2("No había nadie", "Nobody home"), "nadie", "secondary", null)]);
     // 4d: el estimado (o el precio completo) y «algo más».
     const conEst = !urg && !!x.est?.conEst, armando = !!c.ui.estOpen && ["in", "est"].includes(x.st), xt = !!c.ui.xtOpen && x.st === "work";
@@ -182,6 +185,23 @@ export function citaDetalle(c: Ctx): Sec {
     if (!x.est?.estimado && !x.est?.extras.length && ["ok", "road", "in", "work", "ready"].includes(x.st)) out.push({ type: "note", tone: "info", t: auto && !dom
       ? E2(`Nada se hace ni se cobra sin su OK. Cobras el resto en el taller${x.dep ? ` (el depósito de ${money(x.dep)} ya está pagado)` : ""}.`, `Nothing is done or charged without their OK. Collect the rest at the shop${x.dep ? ` (the ${money(x.dep)} deposit is already paid)` : ""}.`)
       : E2(`Precio completo antes de empezar; si algo cambia, le preguntas primero. Cobras el resto al terminar${x.dep ? ` (el depósito de ${money(x.dep)} ya está pagado)` : ""}.`, `Full price before starting; if something changes, ask first. Collect the rest when done${x.dep ? ` (the ${money(x.dep)} deposit is already paid)` : ""}.`) });
+    // 21 dic (Auto D-3, cambio 24c) · «Listo aprox.»: solo con el carro en el taller (in, est, work, xtra); avisa al cliente cuando cambia.
+    if (auto && ["in", "est", "work", "xtra"].includes(x.st) && !armando && !xt) {
+      const hoyYmd = new Date(Date.parse(`${x.ymd}T12:00:00Z`) - x.dia * 864e5).toISOString().slice(0, 10);
+      const FE = c.form(`eta:${x.numero}`, { on: false, d: 0, m: 0 }), ymdDe = (d: number) => new Date(Date.parse(`${hoyYmd}T12:00:00Z`) + d * 864e5).toISOString().slice(0, 10);
+      const cuando = x.eta ? `${diaL(c, x.eta.ymd, dias(x.eta.ymd, hoyYmd))} · ${hora(x.eta.m)}` : null;
+      out.push({ type: "group", k: E2("LISTO APROX.", "READY ABOUT") });
+      if (cuando) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`${n} ve «Listo aprox. ${cuando}». Si cambia, le avisamos.`, `${n} sees “Ready about ${cuando}”. If it changes, we let them know.`) });
+      if (!FE.d.on) out.push({ type: "acts", items: [{ l: x.eta ? E2("Cambiar la hora", "Change the time") : E2("Poner «Listo aprox.»", "Set “Ready about”"), v: "secondary", icon: "clock", off: c.pending, onClick: () => FE.set({ on: true, d: x.eta ? dias(x.eta.ymd, hoyYmd) : 0, m: x.eta ? x.eta.m : 17 * 60 }) }] });
+      else {
+        out.push({ type: "chips", k: E2("DÍA", "DAY"), items: [0, 1, 2, 3].map((d) => ({ l: diaL(c, ymdDe(d), d), v: FE.d.d === d ? "selected" : "filter", onClick: () => FE.set({ d }) })) });
+        out.push({ type: "step", t: E2("Hora", "Time"), s: E2("De 30 en 30 minutos, hora del negocio", "In 30-minute steps, business time"), v: hora(FE.d.m), onM: () => FE.set({ m: Math.max(0, FE.d.m - 30) }), onP: () => FE.set({ m: Math.min(1410, FE.d.m + 30) }) });
+        out.push({ type: "acts", items: [
+          { l: E2("Guardar", "Save"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => citaListoAprox(c.d.id, x.numero, { ymd: ymdDe(FE.d.d), m: FE.d.m }), E2(`${n} ya ve «Listo aprox.».`, `${n} now sees “Ready about”.`), () => FE.set({ on: false })) },
+          ...(x.eta ? [{ l: E2("Quitar", "Remove"), v: "secondary", icon: null, off: c.pending, onClick: () => c.run(() => citaListoAprox(c.d.id, x.numero, null), E2("Quitaste «Listo aprox.».", "You removed “Ready about”."), () => FE.set({ on: false })) }] : []),
+          { l: E2("Cancelar", "Cancel"), v: "secondary", icon: null, onClick: () => FE.set({ on: false }) }] });
+      }
+    }
     out.push({ type: "acts", items: [{ l: E2("Escribirle", "Message"), icon: "chat", v: "secondary", onClick: () => c.nav(`/panel/${c.d.id}/mensajes`) }] });
     out.push(...ayudaCita(c, x.numero, n ?? x.who));
     return { blocks: out, ed: null };

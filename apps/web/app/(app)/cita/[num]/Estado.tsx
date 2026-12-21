@@ -46,7 +46,9 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
     if (r.ok) { if (luego) return luego(); aviso("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
   };
   // Mientras espera respuesta, se mira cada 15 s (la respuesta también llega a Avisos).
-  useEffect(() => { if (c.st !== "pend" && c.st !== "alt") return; const t = setInterval(() => refrescar(router), 15000); return () => clearInterval(t); }, [c.st, router]);
+  // 21 dic (Auto D-3, cambio 23) · También mientras el carro está en el taller (in, est, work, xtra, ready): cada 15 s, y se corta al llegar a «done» (st ya no es «ok»).
+  const enTaller = c.st === "ok" && ["in", "est", "work", "xtra", "ready"].includes(c.paso ?? "");
+  useEffect(() => { if (c.st !== "pend" && c.st !== "alt" && !enTaller) return; const t = setInterval(() => refrescar(router), 15000); return () => clearInterval(t); }, [c.st, enTaller, router]);
   const d = new Date(`${c.ymd}T12:00:00Z`);
   const diaL = es ? `${DL(es)[d.getUTCDay()]} ${d.getUTCDate()} ${MO(es)[d.getUTCMonth()]}` : `${DL(es)[d.getUTCDay()]}, ${MO(es)[d.getUTCMonth()]} ${d.getUTCDate()}`;
   const diaS = c.i === 0 ? E2("Hoy", "Today") : c.i === 1 ? E2("Mañana", "Tomorrow") : `${DS(es)[d.getUTCDay()]} ${d.getUTCDate()}`;
@@ -138,9 +140,11 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
     ...(dead ? [] : [{ label: E2("Tu cita", "Your appointment"), time: `${diaS} ${horaL(c.m)}`.toUpperCase(), state: done ? "done" : ok ? "current" : "next" }, { label: `${E2("Calificas a ", "You rate ")}${who1}`, time: "", state: done ? "current" : "next" }])];
   // Auto y Hogar: el camino de la visita (diseño: en camino → en tu casa / en el taller → trabajando → listo).
   if (c.rubro && (ok || done) && !c.noshow) {
+    // 21 dic (Auto D-3) · La hora de cada paso que ya pasó (de los eventos de la lista blanca; hoy solo la hora, otro día con su fecha).
+    const horaPaso = (p: string) => { const x = c.prog.find((z) => z.p === p); return x ? `${x.dia ? `${E2(x.dia.es, x.dia.en)} ` : ""}${x.hora}`.toUpperCase() : ""; };
     const ce = !!c.est?.conEst, ORD = [...(aDom ? ["road", "in"] : ["in"]), ...(ce ? ["est"] : []), "work", "ready"], k = done ? ORD.length : c.paso ? ORD.indexOf(c.paso === "xtra" ? "work" : c.paso) : -1;
     const LB: Record<string, string> = { road: E2("Va en camino", "On the way"), in: autoDom ? E2("Donde está tu carro", "Where your car is") : auto ? E2("En el taller", "At the shop") : E2("En tu casa", "At your home"), est: auto ? E2("Estimado aprobado", "Estimate approved") : E2("Precio aprobado", "Price approved"), work: E2("Trabajando", "In progress"), ready: auto && !autoDom ? E2("Listo para recoger", "Ready for pickup") : E2("Terminado · revisa el trabajo", "Done · check the work") };
-    steps.splice(2, steps.length - 2, ...ORD.map((p, j) => ({ label: LB[p]!, time: j === 0 && !c.paso && !done ? `${diaS} ${aDom ? win : horaL(c.m)}`.toUpperCase() : "", state: j < k ? "done" : j === k ? (done ? "done" : "current") : "next" })),
+    steps.splice(2, steps.length - 2, ...ORD.map((p, j) => ({ label: LB[p]!, time: j === 0 && !c.paso && !done ? `${diaS} ${aDom ? win : horaL(c.m)}`.toUpperCase() : horaPaso(p), state: j < k ? "done" : j === k ? (done ? "done" : "current") : "next" })),
       { label: `${E2("Calificas a ", "You rate ")}${who1}`, time: "", state: done ? "current" : "next" });
   }
   // Profesionales (4l): consulta → total por escrito → contratado → terminado.
@@ -318,6 +322,7 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
           <Icon name="chevronRight" size={15} color="rgba(11,14,18,.35)" /></button>}
         {dead && c.dep > 0 && !c.ayuda && (c.pago === "captured" || c.pago === "partially_refunded") && <div className="py-1 text-center"><button type="button" onClick={() => router.push(`/cita/${c.numero}/ayuda`)} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-action">{E2("Ayuda con el depósito", "Help with the deposit")}</button></div>}
         {dead && c.cxRazon !== "chg" && <div className="flex"><Button variant="primary" icon="calendar" block onClick={() => router.push(otra)}>{E2("Buscar otra hora", "Find another time")}</Button></div>}
+        {c.eta && <div className="flex items-center gap-2.5 rounded-2xl bg-action/[.07] px-3.5 py-3" data-eta="1"><span className="grid flex-none"><Icon name="clock" size={16} color="var(--tl-action)" /></span><span className="text-pretty text-[13px] font-bold leading-[1.45]">{E2(`Listo aprox. ${c.eta.dia ? `${c.eta.dia.es} ` : ""}${c.eta.hora}`, `Ready about ${c.eta.dia ? `${c.eta.dia.en} ` : ""}${c.eta.hora}`)}</span></div>}
         <div className="grid"><OrderTracker steps={steps} /></div>
         <div className="overflow-hidden rounded-[18px] border border-ink/[.07] bg-white">
           <div className="flex items-center gap-3 border-b border-ink/[.07] px-[15px] py-3.5">

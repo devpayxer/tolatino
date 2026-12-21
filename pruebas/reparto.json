@@ -119,7 +119,8 @@
    "qa6-dinero-estricto",
    "rsvadmin",
    "sqlsq2-novedades",
-   "sub-formatos"
+   "sub-formatos",
+   "taller-progreso"
   ],
   [
    "c2a-cotizar",
@@ -156,7 +157,8 @@
    "qa6-admin-inicio-colas",
    "rev1",
    "sqlsq2-autos",
-   "sqlsq2-puerta"
+   "sqlsq2-puerta",
+   "taller-progreso-ui"
   ],
   [
    "c2a-cliente-cot",
@@ -923,6 +925,8 @@
   "sqlsq2-puerta": 4,
   "sqlsq2-repartidor": 4,
   "sub-formatos": 16,
+  "taller-progreso-ui": 60,
+  "taller-progreso": 60,
   "tarAK": 63,
   "tarjeta-fila": 60,
   "tarjeta-hoja": 60,
