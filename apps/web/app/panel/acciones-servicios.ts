@@ -68,6 +68,14 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       if (rub === "noche" && k === "cover") cents2 = (await c.query<{ c: number }>(`select coalesce((select cover_cents from noche_settings where business_id = $1), 0) as c`, [a.negocio.id])).rows[0]!.c;
     } else if (cents < 0 || (!extra && cents === 0 && !Object.values(p?.hacen ?? {}).some((v) => (v ?? 0) > 0))) return no("Ponle precio.", "Set a price.");
     const dur = ent(p?.dur, 5, 480, 30), buf = extra ? 0 : [0, 5, 10, 15].includes(Number(p?.buf)) ? Number(p.buf) : 0;
+    // Revisión E (dinero) · Un servicio de Auto con subcategoría o plantilla (el alta lo crea sin precio) no queda a la venta sin precio por este camino
+    // genérico tampoco: la misma regla que oficioGuardar y servicioVisible (lib/oficios.ts tienePrecio).
+    if (cat === "NEG-AUTO" && itemId !== "new" && p?.visible !== false && ID.test(itemId)) {
+      const x = (await c.query<{ k: string; dur: number | null; a: Attrs }>(
+        `select coalesce(svc_kind, 'fijo') as k, duration_min as dur, svc_attrs as a from items
+          where id = $2 and business_id = $1 and module = 'svc' and (subcategory_id is not null or template_id is not null) for update`, [a.negocio.id, itemId])).rows[0];
+      if (x && !tienePrecio(x.k, cents2, dur, x.a)) return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
+    }
     const foto = typeof p?.foto === "string" && /^(https?:\/\/|\/)[^\s"']{1,500}$/.test(p.foto) ? p.foto : null;
     // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).
     if (!(await fotosDeCatalogoOk(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] }))) return no("Vuelve a subir la foto.", "Upload the photo again.");
@@ -118,7 +126,7 @@ export async function servicioVisible(negocio: string, itemId: string, visible: 
     if (visible) {
       const x = (await c.query<{ k: string; cents: number; dur: number | null; a: Attrs }>(
         `select coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur, i.svc_attrs as a from items i join businesses b on b.id = i.business_id
-          where i.id = $2 and i.business_id = $1 and i.module = 'svc' and b.category_id = 'NEG-AUTO' and i.subcategory_id is not null for update of i`, [a.negocio.id, itemId])).rows[0];
+          where i.id = $2 and i.business_id = $1 and i.module = 'svc' and b.category_id = 'NEG-AUTO' and (i.subcategory_id is not null or i.template_id is not null) for update of i`, [a.negocio.id, itemId])).rows[0];
       if (x && !tienePrecio(x.k, x.cents, x.dur, x.a)) return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
     }
     await c.query(`update items set sell = $3, updated_at = now() where id = $2 and business_id = $1 and module = 'svc' and coalesce(svc_kind, '') not in ('renta', 'venta', 'auto')`, [a.negocio.id, itemId, !!visible]);

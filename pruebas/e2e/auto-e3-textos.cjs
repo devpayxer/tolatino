@@ -5,6 +5,7 @@
 //   4. La cita confirmada dice «Confirmada por …» con su hora, no «~15 MIN».
 //   5. La marca con su nombre («2020 Honda Civic») y la pieza real en una línea de apartado (linea_nombre).
 //   6. Super Admin › Catálogo › Etiquetas de Auto: las tres etiquetas y su edición.
+//   7. (revisión E) Un cambio del rótulo en Catálogo › Etiquetas de Auto se ve en la ficha del taller verificado, en los filtros de Auto y en el panel.
 // Capturas (PRUEBAS_CAP_E3 = carpeta): e3-*.png. Uso: PRUEBAS_URL=… PRUEBAS_DB_CONT=… node pruebas/e2e/auto-e3-textos.cjs
 const path = require('path');
 const ENT = require('../lib/entorno.cjs');
@@ -22,11 +23,24 @@ const foto = async (p, nombre, V) => { if (!CAP) return; await p.addStyleTag({ c
 const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
 const espera = async (f, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await new Promise((r) => setTimeout(r, 300)); } return false; };
 const marca = 'E3T' + Date.now();
+const idDe = (nombre, archivo) => {
+  const M = JSON.parse(require('fs').readFileSync(ENT.RAIZ + '/apps/web/.next/server/server-reference-manifest.json', 'utf8')).node;
+  const e = Object.entries(M).find(([, v]) => v.exportedName === nombre && (!archivo || JSON.stringify(v).includes(archivo)));
+  if (!e) throw new Error('acción sin id: ' + nombre); return e[0];
+};
+const accion = async (p, id, args) => {
+  const r = await p.evaluate(async ([id, args]) => { const x = await fetch(location.pathname + location.search, { method: 'POST', headers: { 'Next-Action': id, 'Content-Type': 'text/plain;charset=UTF-8', Accept: 'text/x-component' }, body: JSON.stringify(args) }); return x.text(); }, [id, args]);
+  const l = r.split('\n').find((x) => /^1:/.test(x));
+  try { return l ? JSON.parse(l.slice(2)) : null; } catch { return null; }
+};
 
 (async () => {
   const uid = sql(`select user_id from business_members where business_id = '${T}' and kind = 'owner' limit 1`);
   const otro = sql(`select id from businesses where category_id = 'NEG-AUTO' and city_id = 'hzl' and id <> '${T}' and status = 'active' order by id limit 1`);
   const antes = sql(`select jsonb_build_object('mo', modules_on, 'st', status)::text from businesses where id = '${T}'`);
+  // Revisión E · El taller es de la semilla y lo comparten otras pruebas (of4a: las formas de cobrar salen de sus subcategorías): todo vuelve como estaba.
+  const subsAntes = sql(`select coalesce(array_to_json(subcategory_ids), '[]')::text from businesses where id = '${T}'`), planAntes = sql(`select plan from business_stats_cache where business_id = '${T}'`);
+  const fvAntes = sql(`select coalesce(array_to_json(filter_values), '[]')::text from businesses where id = '${T}'`), etqAntes = sql(`select es || '|' || en from esp_etiquetas where clave = 'ase'`);
   const horas = sql(`select count(*) from business_hours where business_id = '${T}' and module = ''`);
   sql(`insert into business_hours (business_id, module, weekday, open, ranges) select '${T}', '', d, true, '[["00:00","24:00"]]'::jsonb from generate_series(0, 6) d where ${horas} = 0`);
   sql(`update businesses set status = 'active', modules_on = array(select distinct unnest(modules_on || array['svc', 'citas'])) where id = '${T}'`);
@@ -88,6 +102,20 @@ const marca = 'E3T' + Date.now();
       ok(/Certificación ASE/.test(ta) && /Inspector autorizado de PA/.test(ta) && /Trabaja con seguros/.test(ta), `${V.k}: Catálogo › Etiquetas de Auto muestra las tres etiquetas`);
       await foto(p, 'catalogo-etiquetas', V); await p.context().close();
     }
+    // 7 · Etiquetas de Auto: el rótulo que escribe el Super Admin se ve donde se pinta (una lectura por petición), no el texto fijo
+    sql(`update businesses set filter_values = array(select distinct unnest(filter_values || array['ase'])) where id = '${T}'`);
+    {
+      const p = await (await br.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'es-US' })).newPage();
+      await entrar(p, ADM); await p.goto(`${B}/admin/catalogo?tab=etq`, { timeout: 180000, waitUntil: 'networkidle' });
+      const nuevo = 'ASE ' + marca.slice(-5);
+      const r = await accion(p, idDe('etiquetaGuardar', 'acciones-catalogo'), ['ase', `es: ${nuevo} certificado · en: ${nuevo} certified`]);
+      ok(r && r.ok === true, 'Catálogo › Etiquetas de Auto guarda el rótulo nuevo de ASE');
+      const ficha = await (await p.request.get(`${B}/n/${T}`)).text();
+      ok(ficha.includes(`${nuevo} certificado`) && !ficha.includes('Certificación ASE'), 'la ficha del taller verificado dice el rótulo nuevo (no «Certificación ASE»)');
+      const fic = await (await p.request.get(`${B}/c/auto`)).text();
+      ok(fic.includes(`${nuevo} certificado`), 'los filtros de Auto dicen el rótulo nuevo');
+      await p.context().close();
+    }
     // 5 · La marca con su nombre y la pieza real
     const C = cargar('apps/web/lib/catalogo-sub-comun.ts');
     ok(C.vehiculoTexto(2020, 'honda', 'Civic') === '2020 Honda Civic', 'la marca se escribe con su nombre: «2020 Honda Civic»');
@@ -97,6 +125,12 @@ const marca = 'E3T' + Date.now();
     ok(sql(`select linea_nombre(item_id, name, operation_id)->>'es' from operation_lines where operation_id = ${op}`) === 'Llanta 225/65R17', 'la línea de un apartado de pieza dice la pieza (recibos, disputas y reseñas), no «Pieza»');
   } finally {
     await br.close();
+    sql(`update businesses set filter_values = array(select json_array_elements_text('${fvAntes}'::json)) where id = '${T}'`);
+    const a0 = JSON.parse(antes);
+    sql(`update businesses set subcategory_ids = array(select json_array_elements_text('${subsAntes}'::json)), modules_on = array(select json_array_elements_text('${JSON.stringify(a0.mo)}'::json)), status = '${a0.st}' where id = '${T}'`);
+    if (planAntes) sql(`update business_stats_cache set plan = '${planAntes}' where business_id = '${T}'`);
+    if (horas === '0') sql(`delete from business_hours where business_id = '${T}' and module = ''`);
+    const [ees, een] = etqAntes.split('|'); sql(`update esp_etiquetas set es = '${ees.replace(/'/g, "''")}', en = '${een.replace(/'/g, "''")}' where clave = 'ase'`);
     sql(`update items set sell = false, removed_at = now() where id = ${item}`);
     sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where number = '${numC}'`);
     sql(`update service_requests set status = 'cancelled' where number = any(array['${nums.join("','")}'])`);

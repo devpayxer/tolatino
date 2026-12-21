@@ -67,8 +67,11 @@ function sinApagadas(p: Pagina, vivas: Set<string>): Pagina {
 
 export async function filtros(cat: string, lang: Lang): Promise<Filtro[]> {
   const r = await db().query<Filtro>(
-    `select key, group_key as "group", group_label->>$2 as "groupLabel", label->>$2 as label, quick, icon
-       from filter_options where category_id = $1 and active order by sort`, [cat, lang]);
+    // Revisión E · En Auto, ASE, inspector de PA y seguros llevan el rótulo vigente de Catálogo › Etiquetas de Auto (esp_etiquetas), en esta misma lectura.
+    `select f.key, f.group_key as "group", f.group_label->>$2 as "groupLabel", coalesce(case when $2 = 'en' then e.en else e.es end, f.label->>$2) as label, f.quick, f.icon
+       from filter_options f
+       left join esp_etiquetas e on f.category_id = 'NEG-AUTO' and e.clave = case f.key when 'ase' then 'ase' when 'inspector' then 'inspector_pa' when 'seguro' then 'seguro_choques' end
+      where f.category_id = $1 and f.active order by f.sort`, [cat, lang]);
   return r.rows;
 }
 

@@ -152,6 +152,7 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
   notes.push(auto ? ["shield", E2("Nada se hace ni se cobra sin tu OK. El taller te da el estimado antes de tocar el carro.", "Nothing is done or charged without your OK. The shop gives you the estimate before touching the car.")]
     : ["shield", E2("Precio completo antes de empezar. Si algo cambia, te pregunta primero.", "Full price before starting. If something changes, they ask you first.")]);
   for (const k of ESP_NOTA) if (op.esp[k] === true) notes.push(["check", espPublica(k, !es)]);
+  for (const x of op.etq ?? []) notes.push(["check", nm(x)]); // ASE, inspector de PA, seguros: el rótulo vigente del Super Admin
   if (!op.can) notes.push(["clock", op.off === "tope" ? E2("Llama para pedir tu cita o pasa por el negocio.", "Call to book or stop by.") : E2("Por ahora no toma citas en línea: llama al negocio.", "Not taking online bookings right now: call the business.")]);
   // «Desde $N»: la misma regla que la tarjeta de la categoría (lib/oficios-texto.ts desdeDe).
   const precios = op.servicios.map(desdeDe).filter((n): n is number => n != null);

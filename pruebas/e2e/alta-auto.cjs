@@ -119,6 +119,9 @@ async function hastaD1(p, capturas, pre) {
     const form = (cents, visible) => ({ name: fila.name, en: '', desc: '', descEn: '', sec: fila.sec, newSec: '', k: fila.k, cents, dur: fila.dur, a: fila.a, foto: null, visible });
     const r2 = await accion(p, GU, [id, svc, form(0, true)]);
     ok(r2 && r2.ok === false, 'editarlo visible sin precio: rechazado');
+    // Revisión E · El camino genérico del panel (servicioGuardar) tampoco lo deja a la venta a $0 (con «hacen» lleno, que se salta su «Ponle precio»).
+    const r2b = await accion(p, idDe('servicioGuardar', 'acciones-servicios'), [id, svc, { name: fila.name, price: 0, hacen: { a: 1 }, visible: true, sec: fila.sec }]);
+    ok(r2b && r2b.ok === false, 'servicioGuardar a $0 sobre un servicio del alta: rechazado');
     ok(sql(`select count(*) from items i where i.business_id = '${id}' and i.module = 'svc' and i.sell`) === '0', 'ningún servicio a la venta antes del precio');
     let html = await (await p.request.get(B + `/n/${id}`)).text();
     ok(!html.includes(fila.name), 'la ficha no lista el servicio sin precio');
@@ -128,6 +131,41 @@ async function hastaD1(p, capturas, pre) {
     html = await (await p.request.get(B + `/n/${id}`)).text();
     ok(html.includes(fila.name), 'la ficha ya lo lista (reservable desde su página)');
     ok(sql(`select count(*) from items i where i.id = ${svc} and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra`) === '1', 'cumple SERVICIO_VIVO: se puede reservar');
+
+    // ── 3b · «Dirección y mapa» del panel (revisión E, datos personales): mover el punto base guarda solo el punto; la cita confirmada y el recibo no dan su casa ──
+    await p.goto(B + `/panel/${id}/pagina/dir`); await p.locator('[data-pantalla="PANEL-DIRECCION"]').waitFor({ timeout: 20000 });
+    const geoAntes = sql(`select st_astext(geo::geometry) from businesses where id = '${id}'`);
+    const rd = await accion(p, idDe('direccionGuardar', 'acciones-direccion'), [id, { calle: '412 N Wyoming St', zip: '18201', pin: null }]);
+    ok(rd && rd.ok === true, '«Dirección y mapa» guarda el punto base del taller a domicilio');
+    ok(sql(`select (address is null and works_from_home and geo is not null)::text from businesses where id = '${id}'`) === 'true', 'sigue sin dirección y «desde casa» (solo el punto)');
+    ok(sql(`select count(*) from audit_entries where action = 'negocio.direccion' and target_id = '${id}' and after->>'address' is null`) === '1', 'la auditoría anota el cambio sin dirección');
+    ok(!!geoAntes, 'tenía punto antes del cambio');
+    // La cita confirmada (lib/citas.ts citaVista) y el recibo (lib/correo/recibos.ts) leen b.address cuando está confirmada: con address nulo no hay casa que dar.
+    const opC = 'C-' + sql(`select nextval('operations_appt_seq')`);
+    sql(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, details, subtotal_cents, total_cents, pay_mode, client_key)
+         select '${opC}', 'appointment', b.city_id, b.id, b.owner_user_id, 'confirmed', now() + interval '2 days', 60, '{}'::jsonb, 7500, 7500, 'app', gen_random_uuid() from businesses b where b.id = '${id}'`);
+    await p.goto(B + `/cita/${opC}`); await p.waitForLoadState('domcontentloaded'); await p.waitForTimeout(800);
+    const cita = await p.locator('body').innerText();
+    ok(cita.includes(opC) || cita.includes(nombre), `la cita confirmada se abre (${opC})`);
+    ok(!/412 N Wyoming|18201/.test(cita), 'cita confirmada: no da la casa del taller a domicilio');
+    ok(sql(`select coalesce(case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end, '') from operations o join businesses b on b.id = o.business_id where o.number = '${opC}'`) === '', 'el recibo (lib/correo/recibos.ts, la misma regla) no tiene dirección que dar');
+    html = await (await p.request.get(B + `/n/${id}`)).text();
+    ok(!html.includes('412 N Wyoming'), 'la ficha no da la calle del punto base');
+    sql(`update operations set status = 'cancelled' where number = '${opC}'`);
+
+    // ── 3c · JS y SQL cuentan igual (revisión E): un servicio propio a $0 sin subcategoría cuenta en SERVICIOS_CONTADOS y en perfil_fuerza (0509, coalesce) ──
+    {
+      const { SERVICIOS_CONTADOS } = require('../lib/ts-servidor.cjs').cargar('apps/web/lib/visible-publico.ts');
+      const contados = () => Number(sql(`select ${SERVICIOS_CONTADOS('b')} from businesses b where b.id = '${id}'`));
+      const f0 = Number(sql(`select perfil_fuerza('${id}')`)), n0 = contados();
+      const propios = sql(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, sell, status) values
+                             ('${id}', 'svc', '{"es":"Propio sin precio","en":"Own, no price"}', 0, 'fijo', 30, true, 'live'),
+                             ('${id}', 'svc', '{"es":"Propio con precio","en":"Own, priced"}', 5000, 'fijo', 30, true, 'live') returning id`).split('\n').filter((x) => /^\d+$/.test(x));
+      const n1 = contados(), f1 = Number(sql(`select perfil_fuerza('${id}')`));
+      ok(n0 === 1 && n1 === 3, `SERVICIOS_CONTADOS cuenta el servicio propio a $0 sin subcategoría (${n0} → ${n1})`);
+      ok(f1 - f0 === 12, `perfil_fuerza cuenta lo mismo: con 3 servicios da los 12 puntos (${f0} → ${f1})`);
+      sql(`update items set sell = false, removed_at = now() where id in (${propios.join(',')})`);
+    }
 
     // ── 4 · Idempotencia (regla 3): el segundo «Publicar» devuelve el mismo negocio ──
     const PUB = idDe('publicar', 'publica/acciones');

@@ -1,7 +1,8 @@
 -- 0509 · 21 dic · Auto, mandato E (E-1, cambios 5 y 18 de la revisión de docs/diseno/plan/auto-e.md): la fuerza del perfil cuenta los servicios
 -- REALES de un taller de Auto. El alta de Auto ya no escribe category_attrs.items: crea filas en items (sin precio y sin vender hasta que el dueño
 -- pone el precio). Regla, igual que apps/web/lib/visible-publico.ts SERVICIOS_CONTADOS (si cambia una, cambia la otra):
---   · Auto con al menos una fila de servicio (quitada o no): cuenta los servicios con precio que se ven en su página (SERVICIO_VIVO).
+--   · Auto con al menos una fila de servicio (quitada o no): cuenta los servicios con precio que se ven en su página (SERVICIO_VIVO). El filtro va
+--     envuelto en coalesce(…, false) como AUTO_CON_PRECIO: un servicio propio sin subcategoría (subcategory_id nulo) sí cuenta (revisión E).
 --   · Todo lo demás (las otras 16 categorías y los talleres viejos que solo tienen el JSON): sigue contando category_attrs.items (respaldo).
 -- compatible: solo cambia la función (misma firma). Vuelta atrás: la definición de 0016. Nada se borra.
 begin;
@@ -12,7 +13,7 @@ create or replace function perfil_fuerza(bid text) returns smallint language sql
   select (30
     + case when (case when b.category_id = 'NEG-AUTO' and exists (select 1 from items i where i.business_id = b.id and i.module = 'svc')
                       then (select count(*) from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra
-                              and not (i.subcategory_id like 'NEG-AUTO-%' and i.price_cents <= 0 and not (i.svc_kind = 'diag' and coalesce((i.svc_attrs->>'alt')::int, 0) > 0)))
+                              and not coalesce(i.subcategory_id like 'NEG-AUTO-%' and i.price_cents <= 0 and not (i.svc_kind = 'diag' and coalesce((i.svc_attrs->>'alt')::int, 0) > 0), false))
                       else jsonb_array_length(coalesce(case when jsonb_typeof(b.category_attrs->'items') = 'array' then b.category_attrs->'items' end, '[]'::jsonb)) end) >= 3 then 12 else 0 end
     + case when (select count(*) from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible') >= 5 then 10 else 0 end
     + case when coalesce(b.about->>'es', '') <> '' then 8 else 0 end

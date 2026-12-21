@@ -22,6 +22,7 @@ type EF = (es: string, en: string) => string;
 export type SubExp = {
   id: string; cat: string; catEs: string; catEn: string; es: string; en: string; status: string; rubro: string | null; kinds: string[];
   perfil: Perfil | null; plantillas: PlantillaAdmin[];
+  etq?: Record<string, { es: string; en: string }>; // Revisión E · el rótulo vigente de ASE, inspector de PA y seguros (Catálogo › Etiquetas de Auto)
   actividad?: FilaAutoSub | null; minCasos?: number; // E-2 · su actividad de 30 días (Auto, con el mínimo de casos), si quien mira ve Analítica
   historial: { action: string; target_id: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null }[];
 };
@@ -37,7 +38,7 @@ const DONDE = (E2: EF): [string, string][] => Object.entries(DONDE_ETIQ).map(([k
 const ASK: ("veh" | "vin" | "fotos" | "ubic")[] = ["veh", "vin", "fotos", "ubic"];
 /* Etiquetas en claro (lib/catalogo-sub-comun.ts): «Placa o VIN», «Marcas que atiendes»… y, para una clave que no conocemos, la clave tal cual. */
 const askL = (k: keyof typeof ASK_ETIQ, en: boolean) => (en ? ASK_ETIQ[k].en : ASK_ETIQ[k].es);
-const claveL = (k: string, en: boolean) => (ESP[k] ? (en ? ESP[k]!.en : ESP[k]!.es) : k);
+const claveL = (k: string, en: boolean, etq?: Record<string, { es: string; en: string }>) => { const x = etq?.[k] ?? ESP[k]; return x ? (en ? x.en || x.es : x.es) : k; };
 const claveTipo = (k: string, en: boolean) => (ESP[k] ? (en ? TIPO_ETIQ[ESP[k]!.tipo].en : TIPO_ETIQ[ESP[k]!.tipo].es) : "");
 const val = (x: unknown) => (x && typeof x === "object" ? Object.values(x as Record<string, unknown>).filter((v) => typeof v === "string" || typeof v === "number").join(" · ") : String(x ?? "—"));
 const hace = (iso: string, ahora: number, E2: EF) => { const h = (ahora - new Date(iso).getTime()) / 3_600_000; return h < 1 ? E2("hace un momento", "just now") : h < 24 ? E2(`hace ${Math.floor(h)} h`, `${Math.floor(h)} h ago`) : E2(`hace ${Math.floor(h / 24)} d`, `${Math.floor(h / 24)} d ago`); };
@@ -92,7 +93,7 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
             items: (["", "flota", "traslado"] as const).map((x) => chip(x ? PQ_ETIQ[x][en ? "en" : "es"] : E2("Ninguna", "None"), f.pq === x, () => set({ pq: x }))) },
           { type: "group", k: E2("DATOS QUE LLENA EL NEGOCIO", "WHAT THE BUSINESS FILLS IN") },
           { type: "chips", k: E2("DATOS QUE PIDE", "FIELDS IT ASKS FOR"), help: E2("Los que están marcados le aparecen al negocio. «Ya vive en otro lado» se muestra o se enlaza, no se llena dos veces.", "Marked ones show for the business. “Lives elsewhere” is shown or linked, not filled in twice."),
-            items: [...Object.keys(ESP), ...bizN.filter((x) => !ESP[x])].map((k) => chip(`${claveL(k, en)}${claveTipo(k, en) ? ` · ${claveTipo(k, en)}` : ""}`, bizN.includes(k), () => set({ biz: (bizN.includes(k) ? bizN.filter((x) => x !== k) : [...bizN, k]).join(", ") }))) },
+            items: [...Object.keys(ESP), ...bizN.filter((x) => !ESP[x])].map((k) => chip(`${claveL(k, en, d.etq)}${claveTipo(k, en) ? ` · ${claveTipo(k, en)}` : ""}`, bizN.includes(k), () => set({ biz: (bizN.includes(k) ? bizN.filter((x) => x !== k) : [...bizN, k]).join(", ") }))) },
           { type: "group", k: E2("QUIÉN ATIENDE", "WHO SERVES") },
           { type: "field", k: E2("NOMBRE DEL EQUIPO · ESPAÑOL", "TEAM NAME · SPANISH"), val: f.esEs, onChange: (v) => set({ esEs: v }), max: 40, ph: E2("Mecánicos", "Mechanics") },
           { type: "field", k: E2("NOMBRE DEL EQUIPO · INGLÉS", "TEAM NAME · ENGLISH"), val: f.esEn, onChange: (v) => set({ esEn: v }), max: 40, ph: "Mechanics" },
@@ -142,7 +143,7 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
   const perfilKv: Bloque | null = p ? { type: "kv", cols: desk ? 3 : 1, items: [
     { k: E2("FAMILIA", "FAMILY"), v: F[p.familia] ?? p.familia }, { k: E2("BOTÓN PRINCIPAL", "MAIN BUTTON"), v: C[p.cta] ?? p.cta }, { k: E2("CÓMO SE COBRA", "HOW IT IS CHARGED"), v: p.kinds.map(kn).join(" · ") },
     { k: E2("QUÉ SE LE PIDE AL CLIENTE", "WHAT THE CUSTOMER IS ASKED"), v: [...ASK.map((k) => `${askL(k, en)}: ${P[p.ask[k] ?? "no"].toLowerCase()}`), p.ask.sintomas ? askL("sintomas", en) : "", p.ask.seguro ? askL("seguro", en) : "", p.ask.pq ? `${askL("pq", en)}: ${PQ_ETIQ[p.ask.pq][en ? "en" : "es"].toLowerCase()}` : ""].filter(Boolean).join(" · ") },
-    { k: E2("DATOS QUE LLENA EL NEGOCIO", "WHAT THE BUSINESS FILLS IN"), v: p.biz.map((k) => claveL(k, en)).join(" · ") || "—" }, { k: E2("QUIÉN ATIENDE", "WHO SERVES"), v: p.equipo ? (en ? p.equipo.en || p.equipo.es : p.equipo.es) : "—" }] } : null;
+    { k: E2("DATOS QUE LLENA EL NEGOCIO", "WHAT THE BUSINESS FILLS IN"), v: p.biz.map((k) => claveL(k, en, d.etq)).join(" · ") || "—" }, { k: E2("QUIÉN ATIENDE", "WHO SERVES"), v: p.equipo ? (en ? p.equipo.en || p.equipo.es : p.equipo.es) : "—" }] } : null;
   const crear = d.rubro && conExp ? () => setEd({ t: "perfil", f: draftPerfil(null, kindsOk) }) : undefined;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 1120 }}>

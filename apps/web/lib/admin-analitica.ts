@@ -625,9 +625,18 @@ export async function contactosYVistas(s: Alcance, dias: number) {
 export async function hogarAuto(s: Alcance, dias: number) {
   const [sol, vis, est] = await Promise.all([
     dbAnalisis().query<{ pre: number; pre_cita: number; em: number; em_ok: number; em_min: number | null; pq: number; pq_cita: number; pq_auto: number; pq_auto_cita: number; pz: number; pz_apartada: number;
-      pre_a: number; pre_a_cita: number; em_a: number; em_a_ok: number; em_a_min: number | null; em_h: number; em_h_ok: number; em_h_min: number | null }>(
+      pre_a: number | null; pre_a_cita: number | null; em_a: number | null; em_a_ok: number | null; em_a_min: number | null; em_h: number; em_h_ok: number; em_h_min: number | null; n: number }>(
       // E-2 · Las urgencias y los pre-estimados, también por rubro (Hogar y Auto por separado): el total de antes se conserva.
-      `select count(*) filter (where r.mode = 'pre')::int as pre, count(*) filter (where r.mode = 'pre' and r.operation_id is not null)::int as pre_cita,
+      // Revisión E · Las cifras de Auto llevan el mismo mínimo de casos que la tabla por subcategoría (ana_auto_min, N): de 1 a N-1 sale nula (la pantalla
+      // dice «menos de N»), y la parte que falta de una conversión también (si no, se deduce). El promedio de los dos rubros se calla cuando el de Auto se
+      // calla (con el de Hogar y sus cuentas, se despejaría el de Auto). Así el total del rubro no destapa la celda que la tabla oculta.
+      `select x.pre, x.pre_cita, x.em, x.em_ok, case when x.em_a_ok > 0 and x.em_a_ok < m.n then null else x.em_min end as em_min, x.pq, x.pq_cita, x.pq_auto, x.pq_auto_cita, x.pz, x.pz_apartada,
+              case when x.pre_a > 0 and x.pre_a < m.n then null else x.pre_a end as pre_a,
+              case when (x.pre_a > 0 and x.pre_a < m.n) or (x.pre_a_cita > 0 and x.pre_a_cita < m.n) or (x.pre_a - x.pre_a_cita > 0 and x.pre_a - x.pre_a_cita < m.n) then null else x.pre_a_cita end as pre_a_cita,
+              case when x.em_a > 0 and x.em_a < m.n then null else x.em_a end as em_a,
+              case when (x.em_a > 0 and x.em_a < m.n) or (x.em_a_ok > 0 and x.em_a_ok < m.n) or (x.em_a - x.em_a_ok > 0 and x.em_a - x.em_a_ok < m.n) then null else x.em_a_ok end as em_a_ok,
+              case when x.em_a_ok > 0 and x.em_a_ok < m.n then null else x.em_a_min end as em_a_min, x.em_h, x.em_h_ok, x.em_h_min, m.n
+         from (select count(*) filter (where r.mode = 'pre')::int as pre, count(*) filter (where r.mode = 'pre' and r.operation_id is not null)::int as pre_cita,
               count(*) filter (where r.mode = 'pre' and r.rubro = 'auto')::int as pre_a, count(*) filter (where r.mode = 'pre' and r.rubro = 'auto' and r.operation_id is not null)::int as pre_a_cita,
               count(*) filter (where r.mode = 'em' and r.rubro = 'auto')::int as em_a, count(*) filter (where r.mode = 'em' and r.rubro = 'auto' and r.accepted_at is not null)::int as em_a_ok,
               round(avg(extract(epoch from r.accepted_at - r.created_at) / 60) filter (where r.mode = 'em' and r.rubro = 'auto' and r.accepted_at is not null))::int as em_a_min,
@@ -638,7 +647,8 @@ export async function hogarAuto(s: Alcance, dias: number) {
               count(*) filter (where r.mode = 'pq' and r.rubro = 'hogar')::int as pq, count(*) filter (where r.mode = 'pq' and r.rubro = 'hogar' and r.operation_id is not null)::int as pq_cita,
               count(*) filter (where r.mode = 'pq' and r.rubro = 'auto')::int as pq_auto, count(*) filter (where r.mode = 'pq' and r.rubro = 'auto' and r.operation_id is not null)::int as pq_auto_cita,
               count(*) filter (where r.mode = 'pz')::int as pz, count(*) filter (where r.mode = 'pz' and r.operation_id is not null)::int as pz_apartada
-         from service_requests r where r.created_at > now() - make_interval(days => $2) and ${scope("r.city_id")}`, [s.cities, dias]),
+         from service_requests r where r.created_at > now() - make_interval(days => $2) and ${scope("r.city_id")}) x
+        cross join (select ${cfgSql("ana_auto_min")} as n) m`, [s.cities, dias]),
     dbAnalisis().query<{ rubro: string; visitas: number; llegaron: number; en_franja: number; no_llego: number }>(
       `select case b.category_id when 'NEG-HOGAR' then 'hogar' else 'auto' end as rubro, count(*)::int as visitas,
               count(*) filter (where a.at is not null)::int as llegaron, count(*) filter (where a.at <= o.scheduled_at + interval '120 minutes')::int as en_franja,

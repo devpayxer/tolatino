@@ -3,7 +3,7 @@
 const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
-const A = 'apps/web/lib/admin-analitica.ts', M = 'packages/db/migrations/0512_auto_e2_subcategoria.sql', CP = 'apps/web/app/admin/catalogo/page.tsx', U = 'apps/web/lib/admin-urgencias.ts';
+const IX = 'packages/db/migrations/0517_service_requests_cola_em_idx.sql', A = 'apps/web/lib/admin-analitica.ts', M = 'packages/db/migrations/0512_auto_e2_subcategoria.sql', CP = 'apps/web/app/admin/catalogo/page.tsx', U = 'apps/web/lib/admin-urgencias.ts';
 const MIN = 'autoAnaliticaMinimo', SP = 'analiticaSinPersonas', LC = 'lugarDelCarro';
 // [guardián, archivo, texto, defecto, ¿debe caer? (por defecto sí)]
 const casos = [
@@ -19,6 +19,10 @@ const casos = [
   [MIN, M, '  new.subcategory_id := null; -- la decide la base, nunca lo que llega en el insert\n', ''], // la subcategoría la manda el cliente
   [MIN, M, "('ana_auto_min', 3, 50, 5,", "('ana_auto_min', 1, 50, 5,"], // el mínimo puede bajar a 1
   [MIN, CP, 'if (sub.cat === "NEG-AUTO" && s.puede("analit", "ver")) {', 'if (sub.cat === "NEG-AUTO") {'], // la actividad sin permiso de Analítica
+  [MIN, A, 'case when x.em_a > 0 and x.em_a < m.n then null else x.em_a end as em_a,', 'x.em_a,'], // hogarAuto: la urgencia de Auto de 1 caso sale
+  [MIN, A, 'case when x.em_a_ok > 0 and x.em_a_ok < m.n then null else x.em_a_min end as em_a_min,', 'x.em_a_min,'], // su tiempo de respuesta con 1 caso
+  [MIN, A, 'or (x.pre_a - x.pre_a_cita > 0 and x.pre_a - x.pre_a_cita < m.n) then null else x.pre_a_cita end as pre_a_cita,', 'then null else x.pre_a_cita end as pre_a_cita,'], // la parte que falta se deduce
+  [MIN, A, 'cross join (select ${cfgSql("ana_auto_min")} as n) m', 'cross join (select 1 as n) m'], // hogarAuto con el mínimo fijo
   [MIN, A, '/* E-2 (mandato E de Auto; plan auto-e.md', '/* E-2 (x < N): el mínimo (mandato E de Auto; plan auto-e.md', false], // control: un comentario
   // ── analiticaSinPersonas (ampliado) ──
   [SP, A, 'sub: string; es: string; en: string; familia: string | null;', 'sub: string; es: string; en: string; familia: string | null; zona: string;'], // devuelve la zona
@@ -31,6 +35,8 @@ const casos = [
   [LC, U, "when r.respond_by < now() then 'nadie'", "when r.status = 'expired' then 'nadie'"], // vencida por status
   [LC, U, '  if (!s.puede("colas", "ver")) return null;\n', ''], // sin permiso
   [LC, U, "and (cardinality($2::text[]) = 0 or r.city_id = any($2::text[]))", ''], // otras ciudades
+  [LC, IX, "where mode = 'em' and rubro = 'auto';", "where mode = 'pq';"], // la cola de urgencias sin su índice
+  [LC, U, 'order by r.created_at desc, r.id desc limit', 'order by r.created_at asc, r.id desc limit'], // un orden que el índice no sirve
 ];
 let bien = 0;
 for (const [g, f, a, b, debeCaer = true] of casos) {

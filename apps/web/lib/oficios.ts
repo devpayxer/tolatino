@@ -4,6 +4,7 @@ import { db } from "./db";
 import { perfilesDe, plantillasDe, type Perfil, type Plantilla } from "./catalogo-sub";
 import { ESP, ESP_FILTRO, ESP_GUARDA, MARCAS_TALLER, TIPOS_VEH_IDS, VEH_COMPAT, VEH_FILTRO } from "./catalogo-sub-comun";
 import { EMER_AUTO } from "./solicitudes";
+import { rotulosEsp } from "./esp-etiquetas";
 
 /* Servicios de Auto y Hogar (Fase 4 · 4a). Diseño: dash2-asv.js (Servicios de Auto, una sola lista para panel, ficha,
    Booking y Super Admin), neg-hogar-listing.js / neg-hogar-book.js (Hogar), dash2-cat.js blocksB (Tu herramienta).
@@ -46,6 +47,8 @@ export type OfiPanel = {
   subNombres: Record<string, Bi>;
   /* Los tipos de auxilio que el motor de urgencias de Auto sabe avisar (una sola fuente: EMER_AUTO); el panel los muestra en el servicio de grúa. Vacío en Hogar. */
   urgAuto: { k: string; es: string; en: string }[];
+  /* Revisión E · El rótulo vigente de ASE, inspector de PA y seguros (Catálogo › Etiquetas de Auto, una lectura por petición). Vacío en Hogar. */
+  etq: Record<string, Bi>;
 };
 export const rubroDe = (cat: string): Rubro | null => (cat === "NEG-AUTO" ? "auto" : cat === "NEG-HOGAR" ? "hogar" : null);
 /* Especialidades VIVAS del negocio (subcategoría y categoría encendidas), en el orden de businesses.subcategory_ids. Una apagada en el catálogo no pide ni
@@ -90,6 +93,7 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
   const subNombres = SN;
   const servicios = I.rows.map((s) => (rubro === "auto" && s.sub && !tienePrecio(s.k, s.cents, s.dur, s.a) ? { ...s, sinPrecio: true } : s));
   return {
+    etq: rubro === "auto" ? await rotulosEsp() : {},
     rubro, secciones: S.rows, servicios, model: x.model, esp: x.esp ?? {}, rentas: R.rows, espec, perfiles: Object.fromEntries(perfiles), sug, subNombres, urgAuto: rubro === "auto" ? Object.entries(EMER_AUTO).map(([k, t]) => ({ k, es: t[0], en: t[1] })) : [],
     tool: { ...TOOL_DEF, ...(rubro === "hogar" ? { warrM: null, warrMi: null, cut: null } : {}), ...(T.rows[0] ?? {}), zone: x.zone ?? (rubro === "hogar" ? 20 : null) },
     pol: P.rows[0] ?? { auto: false, resp: 30, dep: 0, cxh: 2, pick: true, exp: 2, kinds: [], bigOver: null, big: null, min: null },

@@ -5,7 +5,7 @@
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
-const AA = 'apps/web/lib/onb/alta-auto.ts', PA = 'apps/web/app/(app)/publica/acciones.ts', AO = 'apps/web/app/panel/acciones-oficios.ts', AS = 'apps/web/app/panel/acciones-servicios.ts',
+const AD = 'apps/web/app/panel/acciones-direccion.ts', AA = 'apps/web/lib/onb/alta-auto.ts', PA = 'apps/web/app/(app)/publica/acciones.ts', AO = 'apps/web/app/panel/acciones-oficios.ts', AS = 'apps/web/app/panel/acciones-servicios.ts',
   VP = 'apps/web/lib/visible-publico.ts', OF = 'apps/web/lib/oficios.ts', M = 'packages/db/migrations/0509_auto_e1_conteo_servicios.sql', PT = 'apps/web/lib/punto.ts';
 const A = 'altaConServicios', D = 'servicioSinPrecioOculto', P = 'puntoBaseNuncaExacto';
 // [guardián, archivo, texto, defecto, ¿debe caer? (por defecto sí)]
@@ -30,11 +30,18 @@ const casos = [
   [A, AA, '  if (!filas.length) no(', '  if (!filas.length) return no('], // un «no» que devuelve en vez de lanzar (confirma media alta)
   [D, AO, ' && p?.visible !== false && !tienePrecio(v.v.k, v.v.cents, v.v.dur, v.v.a)) return no(', ' && false) return no('], // editar lo deja visible sin precio
   [D, AS, '      if (x && !tienePrecio(x.k, x.cents, x.dur, x.a)) return no(', '      if (false) return no('], // «Mostrar» lo deja reservable a $0
-  [D, M, "and not (i.subcategory_id like 'NEG-AUTO-%' and i.price_cents <= 0 and not (i.svc_kind = 'diag'", "and not (i.subcategory_id like 'X-%' and i.price_cents <= 0 and not (i.svc_kind = 'diag'"], // la fuerza cuenta lo que no se ve
+  [D, M, "and not coalesce(i.subcategory_id like 'NEG-AUTO-%' and i.price_cents <= 0 and not (i.svc_kind = 'diag'", "and not coalesce(i.subcategory_id like 'X-%' and i.price_cents <= 0 and not (i.svc_kind = 'diag'"], // la fuerza cuenta lo que no se ve
+  [D, M, "> 0), false))", "> 0)))"], // sin el coalesce: un servicio propio sin subcategoría no cuenta (JS y SQL cuentan distinto)
+  [D, 'apps/web/lib/visitas.ts', ' and not i.is_extra and ${AUTO_CON_PRECIO("i")}`, [id, negocio]', ' and not i.is_extra`, [id, negocio]'], // la reserva toma un servicio a $0
+  [D, AS, '      if (x && !tienePrecio(x.k, cents2, dur, x.a)) return no(', '      if (false) return no('], // servicioGuardar lo deja a la venta a $0
+  [D, AS, "and b.category_id = 'NEG-AUTO' and (i.subcategory_id is not null or i.template_id is not null) for update of i", "and b.category_id = 'NEG-AUTO' and i.subcategory_id is not null for update of i"], // «Mostrar» uno con plantilla y sin subcategoría
   // puntoBaseNuncaExacto
   [P, PA, 'op === "home" || autoCasa, zona, tel,', 'op === "home", zona, tel,'], // el taller a domicilio con su casa exacta en el mapa
   [P, PA, 'op === "casa" ? null : d.addr.trim() || null', 'd.addr.trim() || null'], // guarda la dirección de su casa
   [P, PT, 'when ${x}.works_from_home then round(st_y(${x}.geo::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS}', 'when ${x}.works_from_home then st_y(${x}.geo::geometry)'], // sin redondeo
+  [P, AD, 'const address = b.casa ? null : `${calle}, ${zip}`;', 'const address = `${calle}, ${zip}`;'], // «Dirección y mapa» guarda su casa
+  [P, AD, "(category_id = 'NEG-AUTO' and (works_from_home or operation = 'casa')) as casa", "false as casa"], // no distingue al taller a domicilio
+  [P, AD, 'works_from_home = works_from_home or $5::boolean, ', ''], // no lo deja «desde casa»
   [A, AA, 'export const _no = 1;', 'export const _no = 1;', false], // (relleno, se reemplaza abajo)
 ];
 casos[casos.length - 1] = [A, AA, 'import "server-only";', 'import "server-only";\n// un comentario', false]; // control: un comentario no cae

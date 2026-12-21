@@ -287,7 +287,7 @@ function espBloques(c: Ctx, save: (p: Parameters<typeof herramientaGuardar>[1]) 
   const { E2 } = c, X = O(c), S = X.tool, es = c.es;
   const pide = new Set(Object.values(X.perfiles).flatMap((p) => p.biz));
   if (!pide.size || !["marcas", "tipos_veh", "espera_sala", "transporte_cortesia", "vende_piezas", "instala", "pago_plazos", "zona", "h24"].some((k) => pide.has(k))) return [];
-  const e = X.esp, L = (k: string) => (es ? ESP[k]!.es : ESP[k]!.en), A = (k: string) => (es ? ESP[k]!.ayuda!.es : ESP[k]!.ayuda!.en);
+  const e = X.esp, L = (k: string) => { const r = X.etq?.[k] ?? ESP[k]!; return es ? r.es : r.en || r.es; }, A = (k: string) => (es ? ESP[k]!.ayuda!.es : ESP[k]!.ayuda!.en);
   const lista = (k: "marcas" | "tipos_veh"): string[] => (Array.isArray(e[k]) ? (e[k] as unknown[]).map(String) : []);
   const guardar = (p: Record<string, boolean | string[]>) => c.run(() => especialidadGuardar(c.d.id, p), E2("Guardado", "Saved"));
   const out: Bloque[] = [{ type: "group", k: E2("DATOS DE TU ESPECIALIDAD", "YOUR SPECIALTY DETAILS") },
@@ -302,6 +302,9 @@ function espBloques(c: Ctx, save: (p: Parameters<typeof herramientaGuardar>[1]) 
   if (pide.has("marcas")) out.push({ type: "chips", k: L("marcas").toUpperCase(), help: E2("Sin marcas marcadas, atiendes todas.", "None marked means you work on all."), items: MARCAS_TALLER.map(([v, n]) => { const on = lista("marcas").includes(v);
     return { l: n, v: on ? "selected" : "filter", onClick: () => guardar({ marcas: on ? lista("marcas").filter((y) => y !== v) : [...lista("marcas"), v] }) }; }) });
   if (pide.has("garantia")) out.push({ type: "note", tone: "info", icon: "check", t: E2("La garantía del trabajo la pones arriba, en «Garantía del trabajo».", "You set the work warranty above, in “Work warranty”.") });
+  // Revisión E · ASE, inspector de PA y seguros: etiquetas que revisa To’Latino, con el rótulo vigente del Super Admin (Catálogo › Etiquetas de Auto).
+  const etqs = ["ase", "inspector_pa", "seguro_choques"].filter((k) => pide.has(k));
+  if (etqs.length) out.push({ type: "note", tone: "info", icon: "shield", t: E2(`${etqs.map(L).join(" · ")}: etiquetas que revisa To’Latino. Salen en tu página cuando están verificadas.`, `${etqs.map(L).join(" · ")}: tags To’Latino checks. They show on your page once verified.`) });
   return out;
 }
 

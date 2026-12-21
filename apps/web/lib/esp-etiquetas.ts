@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { db } from "./db";
 import { ESP } from "./catalogo-sub-comun";
 
@@ -16,8 +17,21 @@ export async function etiquetasEsp(): Promise<EtiquetaFila[]> {
     return { clave: k, es: x?.es ?? d.es, en: x?.en ?? d.en, porDefecto: d, cambiada: !!x && (x.es !== d.es || x.en !== d.en) };
   });
 }
-/* Para quien pinte una etiqueta (panel, ficha): el rótulo vigente de una clave. */
+/* Revisión E · El rótulo vigente de las tres, UNA lectura por petición (cache de React): lo pasan al panel («Datos de tu especialidad»), a la ficha
+   (oficiosPublico) y a CatalogoSub; los filtros de la categoría lo leen en su misma consulta (lib/categoria.ts filtros, FILTRO_ETIQUETA). */
+export const rotulosEsp = cache(async (): Promise<Record<EtiquetaClave, { es: string; en: string }>> =>
+  Object.fromEntries((await etiquetasEsp()).map((x) => [x.clave, { es: x.es, en: x.en }])) as Record<EtiquetaClave, { es: string; en: string }>);
+/* La etiqueta de filtro (filter_values y filter_options.key de NEG-AUTO) que corresponde a cada clave: la que To’Latino verifica y pone al negocio. */
+export const FILTRO_ETIQUETA: Record<EtiquetaClave, string> = { ase: "ase", inspector_pa: "inspector", seguro_choques: "seguro" };
+/* Las etiquetas verificadas de un negocio (sus filter_values), con el rótulo vigente, en el orden de la lista. */
+export async function etiquetasDeNegocio(fv: string[]): Promise<{ es: string; en: string }[]> {
+  const ks = ETIQUETAS_EDITABLES.filter((k) => fv.includes(FILTRO_ETIQUETA[k]));
+  if (!ks.length) return [];
+  const r = await rotulosEsp();
+  return ks.map((k) => r[k]);
+}
+/* Para quien pinte una etiqueta suelta: el rótulo vigente de una clave. */
 export async function etiquetaEsp(k: string, en: boolean): Promise<string> {
-  const x = (await etiquetasEsp()).find((e) => e.clave === k);
+  const x = (await rotulosEsp())[k as EtiquetaClave];
   return x ? (en ? x.en : x.es) : ESP[k] ? (en ? ESP[k]!.en : ESP[k]!.es) : k;
 }

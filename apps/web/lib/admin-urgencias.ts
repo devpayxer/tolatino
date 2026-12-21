@@ -24,6 +24,7 @@ export async function urgenciasAdmin(s: Staff, f: { ciudad?: string | null; curs
   if (ciudad && s.cities.length && !s.cities.includes(ciudad)) return { filas: [], sigue: null };
   const sub = (URG_SUBS as readonly string[]).includes(String(f.sub ?? "")) ? String(f.sub) : null;
   const m = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z)\|(\d{1,18})$/.exec(String(f.cursor ?? ""));
+  // Revisión E (regla 12) · La sostiene el índice parcial service_requests_cola_em_idx (0517): mismo filtro (mode 'em', rubro 'auto') y mismo orden del cursor.
   const L = (await qAcceso<UrgAdminFila & { iso: string }>({ equipo: s.id },
     `select r.id::text, r.number as numero, r.form->'svc' as tipo, r.subcategory_id as sub, r.city_id as ciudad,
             case when r.accepted_business_id is not null then 'tomada' when r.status = 'cancelled' then 'cerrada' when r.respond_by < now() then 'nadie' else 'busca' end as st,

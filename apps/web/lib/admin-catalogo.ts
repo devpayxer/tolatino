@@ -1,4 +1,5 @@
 import "server-only";
+import { rotulosEsp } from "./esp-etiquetas";
 import type { Staff } from "./admin";
 import { catalogoConfig, cfgSql } from "./config";
 import { db } from "./db";
@@ -222,5 +223,6 @@ export async function subExperiencia(id: string) {
   const usos = new Map((ids.length ? (await db().query<{ id: string; n: number }>(
     `select template_id::text as id, count(distinct business_id)::int as n from items where template_id = any($1::bigint[]) and removed_at is null group by template_id`, [ids])).rows : []).map((x) => [x.id, x.n]));
   const perfil: Perfil | null = perfiles.get(id) ?? null;
-  return { ...s, rubro, kinds: rubro ? KINDS[rubro] : [], perfil, plantillas: plantillas.map((t) => ({ ...t, usos: usos.get(t.id) ?? 0 })) as PlantillaAdmin[], historial: hist };
+  const etq = s.cat === "NEG-AUTO" ? await rotulosEsp() : undefined; // Revisión E · el rótulo vigente de las etiquetas de Auto, una lectura
+  return { ...s, rubro, kinds: rubro ? KINDS[rubro] : [], perfil, plantillas: plantillas.map((t) => ({ ...t, usos: usos.get(t.id) ?? 0 })) as PlantillaAdmin[], historial: hist, etq };
 }

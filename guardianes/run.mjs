@@ -3238,8 +3238,15 @@ const guardianes = {
     if (!/if \(cat === "NEG-AUTO" && sub !== null && p\?\.visible !== false && !tienePrecio\(v\.v\.k, v\.v\.cents, v\.v\.dur, v\.v\.a\)\) return no\(/.test(cuerpoFn(sinComent(AO), "oficioGuardar"))) falla(G, AO, 0, "oficioGuardar guarda visible un servicio de Auto sin precio");
     const sv = cuerpoFn(sinComent(AS), "servicioVisible"), i = sv.search(/if \(x && !tienePrecio\(x\.k, x\.cents, x\.dur, x\.a\)\) return no\(/), j = sv.indexOf("update items set sell = $3");
     if (i < 0 || j < 0 || i > j || !/if \(visible\) \{/.test(sv)) falla(G, AS, 0, "servicioVisible muestra un servicio de Auto sin precio («Mostrar» lo dejaría reservable a $0)");
-    if (!/and not \(i\.subcategory_id like 'NEG-AUTO-%' and i\.price_cents <= 0 and not \(i\.svc_kind = 'diag'/.test(readFileSync(M, "utf8"))) falla(G, M, 0, "perfil_fuerza cuenta servicios de Auto sin precio (debe ser la regla de SERVICIOS_CONTADOS)");
+    if (!/and not coalesce\(i\.subcategory_id like 'NEG-AUTO-%' and i\.price_cents <= 0 and not \(i\.svc_kind = 'diag' and coalesce\(\(i\.svc_attrs->>'alt'\)::int, 0\) > 0\), false\)\)/.test(readFileSync(M, "utf8"))) falla(G, M, 0, "perfil_fuerza cuenta servicios de Auto sin precio (debe ser la regla de SERVICIOS_CONTADOS)");
     if (!/\$\{SERVICIO_VIVO\("ic"\)\}/.test(vp.slice(vp.indexOf("export const SERVICIOS_CONTADOS")))) falla(G, VP, 0, "SERVICIOS_CONTADOS cuenta servicios que no se ven (debe usar SERVICIO_VIVO)");
+    // Revisión E · El cinturón también en la reserva (visitas.ts servicio: lo que se cobra);
+    // y el camino genérico del panel (servicioGuardar) y «Mostrar» rechazan un servicio de Auto con subcategoría o plantilla sin precio.
+    const VI = "apps/web/lib/visitas.ts", vi = sinComent(VI);
+    if (!/i\.sell and i\.status = 'live' and not i\.is_extra and \$\{AUTO_CON_PRECIO\("i"\)\}`, \[id, negocio\]\)/.test(cuerpoFn(vi, "servicio"))) falla(G, VI, 0, "la reserva toma un servicio de Auto sin precio (falta AUTO_CON_PRECIO en servicio())");
+    const sg = cuerpoFn(sinComent(AS), "servicioGuardar");
+    if (!/\(subcategory_id is not null or template_id is not null\) for update`/.test(sg) || !/if \(x && !tienePrecio\(x\.k, cents2, dur, x\.a\)\) return no\(/.test(sg)) falla(G, AS, 0, "servicioGuardar deja a la venta sin precio un servicio de Auto con subcategoría o plantilla");
+    if (!/\(i\.subcategory_id is not null or i\.template_id is not null\) for update of i/.test(sv)) falla(G, AS, 0, "servicioVisible muestra un servicio de Auto con plantilla y sin precio");
   },
 
   /* 21 dic (E-1, cambio 1, datos personales) · puntoBaseNuncaExacto: el taller que va a domicilio no tiene local; su punto base es su casa. Se guarda
@@ -3254,6 +3261,13 @@ const guardianes = {
     if (!/op === "home" \|\| autoCasa, zona, tel,/.test(pb)) falla(G, PA, 0, "el taller a domicilio no se guarda como «desde casa» (su punto base saldría exacto en la ficha, el mapa y las millas)");
     if (!/op === "casa" \? null : d\.addr\.trim\(\) \|\| null/.test(pb)) falla(G, PA, 0, "el taller a domicilio guarda su dirección (solo va el punto)");
     if (!/when \$\{x\}\.works_from_home then round\(st_y\(\$\{x\}\.geo::geometry\) \/ \$\{ZONA_GRADOS\}\) \* \$\{ZONA_GRADOS\}/.test(readFileSync(PT, "utf8"))) falla(G, PT, 0, "el punto público de quien trabaja desde casa no se redondea");
+    // Revisión E · «Dirección y mapa» del panel: el taller de Auto a domicilio (works_from_home u operation = 'casa') guarda solo el punto y queda «desde casa».
+    const AD = "apps/web/app/panel/acciones-direccion.ts";
+    if (!existsSync(AD)) return falla(G, AD, 0, "falta la acción de «Dirección y mapa»");
+    const dg = cuerpoFn(sinComent(AD), "direccionGuardar");
+    if (!/\(category_id = 'NEG-AUTO' and \(works_from_home or operation = 'casa'\)\) as casa/.test(dg)) falla(G, AD, 0, "«Dirección y mapa» no distingue el taller de Auto que va a domicilio");
+    if (!/const address = b\.casa \? null : `\$\{calle\}, \$\{zip\}`;/.test(dg)) falla(G, AD, 0, "«Dirección y mapa» guarda la dirección del taller a domicilio (su casa saldría en la cita confirmada y el recibo)");
+    if (!/works_from_home = works_from_home or \$5::boolean,/.test(dg) || !/\[negocio, address, u\.lng, u\.lat, b\.casa\]/.test(dg)) falla(G, AD, 0, "«Dirección y mapa» no deja «desde casa» al taller a domicilio (su punto saldría exacto)");
   },
 
   /* 21 dic (0503, mandato D de Auto, D-1) · vehiculoSoloSuyo: el carro de la persona (user_vehicles, vehicle_odometer, vehicle_services,
@@ -3437,6 +3451,11 @@ const guardianes = {
         if (!/if \(!s\.puede\("colas", "ver"\)\) return null;/.test(ua) || !/qAcceso<[^>]*>\(\{ equipo: s\.id \}/.test(ua) || !/\(cardinality\(\$2::text\[\]\) = 0 or r\.city_id = any\(\$2::text\[\]\)\)/.test(ua)) falla(G, UA, 0, "la cola de urgencias: Colas › ver, las ciudades del rol y qAcceso({ equipo })");
         if (!/where r\.mode = 'em' and r\.rubro = 'auto'/.test(ua)) falla(G, UA, 0, "la cola de urgencias del equipo es solo de Auto (una de Hogar lleva la casa)");
         if (!/when r\.respond_by < now\(\) then 'nadie'/.test(ua)) falla(G, UA, 0, "«nadie respondió» se calcula con respond_by, no con status (vence de forma perezosa)");
+        // Revisión E (regla 12) · La cola la sostiene su índice parcial (0517): mismo filtro y mismo orden del cursor; sin él recorre service_requests entera.
+        const IX = "packages/db/migrations/0517_service_requests_cola_em_idx.sql";
+        if (!existsSync(IX) || !/create index concurrently if not exists service_requests_cola_em_idx on service_requests \(created_at desc, id desc\) where mode = 'em' and rubro = 'auto';/.test(readFileSync(IX, "utf8")))
+          falla(G, IX, 0, "la cola de urgencias del equipo no tiene su índice (service_requests (created_at desc, id desc) where mode = 'em' and rubro = 'auto', concurrente)");
+        else if (!/order by r\.created_at desc, r\.id desc limit/.test(ua)) falla(G, UA, 0, "la cola de urgencias pagina en el orden de su índice (created_at desc, id desc)");
       }
     }
     const NOMBRAN = [LA, V, S];
@@ -5274,6 +5293,13 @@ const guardianes = {
     if (!k || Number(k[1]) < 3 || Number(k[3]) < Number(k[1])) falla(G, M, 0, "ana_auto_min: el mínimo de casos no baja de 3");
     const cp = sinComent(CP);
     if (!/if \(sub\.cat === "NEG-AUTO" && s\.puede\("analit", "ver"\)\) \{\s*const a = await autoPorSub\(s, 30\);/.test(cp)) falla(G, CP, 0, "la actividad de CatalogoSub sale de autoPorSub (con su mínimo) y solo para quien ve Analítica");
+    // Revisión E · Las cifras de Auto de hogarAuto (urgencias y pre-estimados del rubro) llevan el mismo mínimo: si no, el total destapa la celda oculta.
+    const ha = cuerpoFn(sinComent(A), "hogarAuto");
+    if (!/cross join \(select \$\{cfgSql\("ana_auto_min"\)\} as n\) m/.test(ha)) falla(G, A, 0, "hogarAuto: las cifras de Auto no leen el mínimo de casos (ana_auto_min) en la consulta");
+    for (const [c, re] of [["em_a", /case when x\.em_a > 0 and x\.em_a < m\.n then null else x\.em_a end as em_a,/], ["pre_a", /case when x\.pre_a > 0 and x\.pre_a < m\.n then null else x\.pre_a end as pre_a,/],
+      ["em_a_ok", /or \(x\.em_a - x\.em_a_ok > 0 and x\.em_a - x\.em_a_ok < m\.n\) then null else x\.em_a_ok end as em_a_ok,/], ["pre_a_cita", /or \(x\.pre_a - x\.pre_a_cita > 0 and x\.pre_a - x\.pre_a_cita < m\.n\) then null else x\.pre_a_cita end as pre_a_cita,/],
+      ["em_a_min", /case when x\.em_a_ok > 0 and x\.em_a_ok < m\.n then null else x\.em_a_min end as em_a_min,/], ["em_min", /case when x\.em_a_ok > 0 and x\.em_a_ok < m\.n then null else x\.em_min end as em_min,/]])
+      if (!re.test(ha)) falla(G, A, 0, `hogarAuto: ${c} sale sin el mínimo de casos (con 1 a N-1 debe salir nula)`);
   },
 
   /* E-3 (mandato E de Auto; plan auto-e.md, cambios 8 y 20) · actividadPorServicio (datos personales y permisos): Panel › Lo que vendes › «Tu actividad por servicio».

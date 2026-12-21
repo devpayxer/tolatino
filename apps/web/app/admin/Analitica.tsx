@@ -511,7 +511,7 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
       </>);
   } else if (d.tab === "ha" && d.ha) {
     // 9g · Hogar y Auto (LAUNCH L452): solo cifras.
-    const { sol, hogar, auto, est } = d.ha, usd = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const { sol, hogar, auto, est } = d.ha, menosDe = E2(`menos de ${sol.n}`, `fewer than ${sol.n}`), usd = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     cuerpo = (
       <PanelBloques bloques={[periodo, { type: "group", k: E2("PRE-ESTIMADOS, PRESUPUESTOS Y EMERGENCIAS", "PRE-ESTIMATES, QUOTES AND EMERGENCIES") }, kpis([
         { k: E2("PRE-ESTIMADO → CITA", "PRE-ESTIMATE → BOOKING"), v: pct(sol.pre_cita, sol.pre), s: E2(`${sol.pre_cita} de ${sol.pre} pre-estimados`, `${sol.pre_cita} of ${sol.pre} pre-estimates`), dark: true },
@@ -520,9 +520,10 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
         { k: E2("AUTO · PIEZA → APARTADO", "AUTO · PART → HELD"), v: pct(sol.pz_apartada, sol.pz), s: E2(`${sol.pz_apartada} de ${sol.pz} preguntas por una pieza`, `${sol.pz_apartada} of ${sol.pz} part requests`) },
         { k: E2("RESPUESTA A UNA EMERGENCIA", "EMERGENCY RESPONSE"), v: sol.em_min == null ? "—" : `${sol.em_min} min`, s: E2("promedio de los dos rubros, de pedir a que un negocio acepte", "average of both kinds, from request to a business accepting") },
         // E-2 · Las urgencias y los pre-estimados, por rubro (Hogar y Auto por separado).
-        { k: E2("AUTO · PRE-ESTIMADO → CITA", "AUTO · PRE-ESTIMATE → BOOKING"), v: pct(sol.pre_a_cita, sol.pre_a), s: E2(`${sol.pre_a_cita} de ${sol.pre_a} pre-estimados`, `${sol.pre_a_cita} of ${sol.pre_a} pre-estimates`) },
+        // Revisión E · Con el mínimo de casos (ana_auto_min): una cifra chica sale «menos de N» (la base la devuelve nula).
+        { k: E2("AUTO · PRE-ESTIMADO → CITA", "AUTO · PRE-ESTIMATE → BOOKING"), v: sol.pre_a_cita == null || sol.pre_a == null ? menosDe : pct(sol.pre_a_cita, sol.pre_a), s: sol.pre_a == null ? E2(`menos de ${sol.n} pre-estimados`, `fewer than ${sol.n} pre-estimates`) : sol.pre_a_cita == null ? E2(`de ${sol.pre_a} pre-estimados`, `of ${sol.pre_a} pre-estimates`) : E2(`${sol.pre_a_cita} de ${sol.pre_a} pre-estimados`, `${sol.pre_a_cita} of ${sol.pre_a} pre-estimates`) },
         { k: E2("HOGAR · EMERGENCIAS ATENDIDAS", "HOME · EMERGENCIES ANSWERED"), v: pct(sol.em_h_ok, sol.em_h), s: sol.em_h_min == null ? E2(`${sol.em_h_ok} de ${sol.em_h}`, `${sol.em_h_ok} of ${sol.em_h}`) : E2(`${sol.em_h_ok} de ${sol.em_h} · ${sol.em_h_min} min en promedio`, `${sol.em_h_ok} of ${sol.em_h} · ${sol.em_h_min} min on average`) },
-        { k: E2("AUTO · URGENCIAS ATENDIDAS", "AUTO · EMERGENCIES ANSWERED"), v: pct(sol.em_a_ok, sol.em_a), s: sol.em_a_min == null ? E2(`${sol.em_a_ok} de ${sol.em_a}`, `${sol.em_a_ok} of ${sol.em_a}`) : E2(`${sol.em_a_ok} de ${sol.em_a} · ${sol.em_a_min} min en promedio`, `${sol.em_a_ok} of ${sol.em_a} · ${sol.em_a_min} min on average`) },
+        { k: E2("AUTO · URGENCIAS ATENDIDAS", "AUTO · EMERGENCIES ANSWERED"), v: sol.em_a_ok == null || sol.em_a == null ? menosDe : pct(sol.em_a_ok, sol.em_a), s: sol.em_a == null ? E2(`menos de ${sol.n} urgencias`, `fewer than ${sol.n} emergencies`) : sol.em_a_ok == null ? E2(`de ${sol.em_a} urgencias`, `of ${sol.em_a} emergencies`) : sol.em_a_min == null ? E2(`${sol.em_a_ok} de ${sol.em_a}`, `${sol.em_a_ok} of ${sol.em_a}`) : E2(`${sol.em_a_ok} de ${sol.em_a} · ${sol.em_a_min} min en promedio`, `${sol.em_a_ok} of ${sol.em_a} · ${sol.em_a_min} min on average`) },
       ]), { type: "group", k: E2("VISITAS Y CITAS", "VISITS AND BOOKINGS") }, kpis([
         { k: E2("HOGAR · LLEGÓ EN LA FRANJA", "HOME · ARRIVED IN THE WINDOW"), v: pct(hogar.en_franja, hogar.llegaron), s: E2(`${hogar.en_franja} de ${hogar.llegaron} con «Llegué» · franja de 2 h`, `${hogar.en_franja} of ${hogar.llegaron} with «Arrived» · 2-hour window`), dark: true },
         { k: E2("HOGAR · NO LLEGÓ EL CLIENTE", "HOME · CUSTOMER NO-SHOW"), v: String(hogar.no_llego), s: E2(`de ${hogar.visitas} visitas que ya pasaron`, `of ${hogar.visitas} visits that already happened`) },
