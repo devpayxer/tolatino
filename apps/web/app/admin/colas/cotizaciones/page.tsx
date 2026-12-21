@@ -1,5 +1,6 @@
 import { requerir } from "@/lib/admin";
-import { cotizacionesAdmin } from "@/lib/admin-cotizaciones";
+import { cotizacionesAdmin, leerFiltroCot } from "@/lib/admin-cotizaciones";
+import { subcategoriasAuto } from "@/lib/admin-urgencias";
 import { nombresCiudades } from "@/lib/admin-reparto-9w";
 import { CotizacionesAdmin } from "../../ColasCotizaciones";
 
@@ -9,6 +10,8 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await requerir("colas", "ver");
   const sp = await searchParams;
-  const [l, nombres] = await Promise.all([cotizacionesAdmin(s, { cursor: typeof sp.despues === "string" ? sp.despues : null }), nombresCiudades()]);
-  return <CotizacionesAdmin filas={l?.filas ?? []} sigue={l?.sigue ?? null} nombres={nombres} puedeCerrar={s.puede("colas", "aprobar")} />;
+  // E-2 · ?fam= familia · ?sub= subcategoría (o «sin») · ?vista=sin («Sin respuesta», lo que más lleva esperando primero).
+  const filtro = leerFiltroCot(sp);
+  const [l, nombres, subs] = await Promise.all([cotizacionesAdmin(s, filtro), nombresCiudades(), subcategoriasAuto()]);
+  return <CotizacionesAdmin filas={l?.filas ?? []} sigue={l?.sigue ?? null} nombres={nombres} puedeCerrar={s.puede("colas", "aprobar")} subs={subs} filtro={{ fam: filtro.fam, sub: filtro.sub, vista: filtro.vista }} />;
 }

@@ -7,15 +7,19 @@ import { cantidadMedidaDe, type Unidad } from "./oficios-texto";
 /* ADM-TX · Transacciones (Super Admin.dc.html secTx / txRow): pedidos, reservaciones y citas (3e: el depósito con
    tarjeta y la comisión de citas sobre el depósito) de los últimos 90 días de tus ciudades. Hoy todo se paga en el local o al recibir: no hay retenido, cobro con tarjeta, devoluciones ni comisión
    (llegan con Stripe, bloque 2d). Estados: pendiente · en curso · terminado · cancelado · no se dio (no lo aceptaron / sin respuesta). */
-export type TabTx = "all" | "ped" | "merc" | "rsv" | "cita" | "sal" | "pro" | "plan" | "renta" | "apt" | "fiesta" | "viaje" | "noche" | "insc" | "vis" | "bol" | "evp" | "alc";
+export type TabTx = "all" | "auto" | "ped" | "merc" | "rsv" | "cita" | "sal" | "pro" | "plan" | "renta" | "apt" | "fiesta" | "viaje" | "noche" | "insc" | "vis" | "bol" | "evp" | "alc";
 export type EstTx = "pend" | "curso" | "done" | "cx" | "no";
-export type FiltrosTx = { tab: TabTx; q: string; st: EstTx[]; pag: number };
+/* E-2 · Auto: las citas de los negocios de Auto, filtrables por subcategoría (la de su servicio: details.svcId → item_subcategoria, 0512; «sin» = sin
+   subcategoría). El filtro va dentro del corte de 90 días y ciudades, sin unir operation_lines. */
+export type FiltrosTx = { tab: TabTx; q: string; st: EstTx[]; pag: number; sub: string | null };
+const SUB_TX = `coalesce(case when o.details->>'svcId' ~ '^\\d{1,18}$' then item_subcategoria((o.details->>'svcId')::bigint) end, 'sin')`;
 export const POR_PAGINA_TX = 20;
 const ESTS = new Set<EstTx>(["pend", "curso", "done", "cx", "no"]);
 export function leerFiltrosTx(sp: Record<string, string | undefined>): FiltrosTx {
-  const tab = (["all", "ped", "merc", "rsv", "cita", "sal", "pro", "plan", "renta", "apt", "fiesta", "viaje", "noche", "insc", "vis", "bol", "evp", "alc"].includes(sp.tab ?? "") ? sp.tab : "all") as TabTx;
+  const tab = (["all", "auto", "ped", "merc", "rsv", "cita", "sal", "pro", "plan", "renta", "apt", "fiesta", "viaje", "noche", "insc", "vis", "bol", "evp", "alc"].includes(sp.tab ?? "") ? sp.tab : "all") as TabTx;
   const st = String(sp.st ?? "").split(",").filter((x): x is EstTx => ESTS.has(x as EstTx));
-  return { tab, q: String(sp.q ?? "").trim().slice(0, 60), st, pag: Math.max(1, Math.min(500, Number(sp.pag) || 1)) };
+  const sub = tab === "auto" && (/^NEG-AUTO-\d{2,3}$/.test(String(sp.sub ?? "")) || sp.sub === "sin") ? sp.sub! : null;
+  return { tab, q: String(sp.q ?? "").trim().slice(0, 60), st, pag: Math.max(1, Math.min(500, Number(sp.pag) || 1)), sub };
 }
 export const EST_TX = `case when o.status in ('pending', 'change_proposed') then 'pend'
   when o.status = 'confirmed' and (o.kind <> 'order' or coalesce(o.stage, '') not in ('delivered', 'picked_up')) then 'curso'
@@ -57,13 +61,18 @@ export type FilaTx = { num: string; k: "order" | "table" | "appointment" | "plan
   // 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · La de «un día más» lleva «dia:», la de los días tarde «tarde:» (leído de su
   // intención) y la del cobro del mes de un plan del Hogar, «plan:».
   // 29 nov (LAUNCH 9q, 0249) · El plan que espera la cuenta de cobro del negocio: «plan:sin_cuenta» (manda sobre la última verificación).
-  banco: string | null };
+  banco: string | null;
+  subEs: string | null; subEn: string | null; // E-2 · la subcategoría de una cita de Auto (la de su servicio)
+};
 function donde(s: Staff, f: FiltrosTx) {
   const w = ["o.kind in ('order', 'table', 'appointment', 'plan', 'rental', 'hold', 'market_order', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event')", "o.sent_at > now() - interval '90 days'", "(cardinality($1::text[]) = 0 or o.city_id = any($1::text[]))",
     // 6d · Una cortesía (orden de boletos sin cobro) no es dinero: no sale en Transacciones (sí en la ficha del evento y en Buscar boleto).
     "not (o.kind = 'tickets' and o.pay_mode = 'none')"], v: unknown[] = [s.cities];
   if (f.tab === "sal" || f.tab === "pro") w.push(`o.kind = 'appointment' and o.details->>'rubro' = '${f.tab === "sal" ? "salud" : "pro"}'`);
-  else if (f.tab === "alc") w.push("o.alcohol"); // 9al-7 · Pedidos con alcohol (cualquier tipo), con la revisión de identificación
+  else if (f.tab === "auto") {
+    w.push("o.kind = 'appointment' and b.category_id = 'NEG-AUTO'");
+    if (f.sub) { v.push(f.sub); w.push(`${SUB_TX} = $${v.length}`); }
+  } else if (f.tab === "alc") w.push("o.alcohol"); // 9al-7 · Pedidos con alcohol (cualquier tipo), con la revisión de identificación
   else if (f.tab !== "all") w.push(`o.kind = '${({ ped: "order", merc: "market_order", cita: "appointment", rsv: "table", plan: "plan", renta: "rental", apt: "hold", fiesta: "party", viaje: "trip", noche: "night", insc: "enrollment", vis: "visit", bol: "tickets", evp: "private_event" } as const)[f.tab]}'`);
   if (f.st.length) { v.push(f.st); w.push(`(${EST_TX}) = any($${v.length}::text[])`); }
   if (f.q) { v.push(`%${f.q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`); w.push(`(o.number ilike $${v.length} or b.name ilike $${v.length} or o.business_id ilike $${v.length} or u.phone ilike $${v.length} or coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '') ilike $${v.length})`); }
@@ -90,6 +99,8 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
                    when o.kind = 'plan' then coalesce((select 'plan:sin_cuenta' from plan_subscriptions ps where ps.operation_id = o.id and ps.status = 'paused' and ps.account_wait_at is not null),
                 (select 'plan:' || case when pa.status = 'pendiente' and pa.expires_at <= now() then 'vencida' else pa.status end from payment_actions pa
                 where pa.operation_id = o.id and pa.kind = 'plan' order by pa.created_at desc limit 1)) end as banco,
+              case when o.kind = 'appointment' and b.category_id = 'NEG-AUTO' then (select x.name->>'es' from subcategories x where x.id = ${SUB_TX}) end as "subEs",
+              case when o.kind = 'appointment' and b.category_id = 'NEG-AUTO' then (select x.name->>'en' from subcategories x where x.id = ${SUB_TX}) end as "subEn",
               case when o.discount_cents > 0 then jsonb_build_object('code', (select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id), 'c', o.discount_cents) end as cup,
               case when o.details->>'rubro' = 'salud' then null else o.details->'svc'->>'es' end as svc, coalesce(o.deposit_cents, 0) as dep,
               o.details->>'rubro' as rub, case when o.details->>'rubro' = 'salud' and coalesce(o.details->'seguro'->>'kind', 'none') <> 'none' then (o.details->'seguro'->>'acepta')::boolean end as "segOk",

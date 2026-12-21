@@ -149,7 +149,9 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       // 9w-9b · Colas › Repartidores: los papeles por revisar (su propia pantalla; n = los pendientes de las ciudades del rol).
       ...(papeles !== null ? [{ l: E2("Repartidores · papeles", "Drivers · documents"), n: papeles ? (papeles > 99 ? "99+" : String(papeles)) : undefined, on: false, onClick: () => router.push("/admin/colas/repartidores") }] : []),
       // C-2a · Colas › Cotizaciones y piezas: las cotizaciones de Auto y Hogar y las preguntas por una pieza, para moderar (su propia pantalla).
-      { l: E2("Cotizaciones y piezas", "Quotes and parts"), on: false, onClick: () => router.push("/admin/colas/cotizaciones") }] },
+      { l: E2("Cotizaciones y piezas", "Quotes and parts"), on: false, onClick: () => router.push("/admin/colas/cotizaciones") },
+      // E-2 · Colas › Urgencias de Auto: sin persona, vehículo ni lugar (lib/admin-urgencias.ts).
+      { l: E2("Urgencias de Auto", "Auto emergencies"), on: false, onClick: () => router.push("/admin/colas/urgencias") }] },
     { type: "chips", items: [["mios", E2("Míos", "Mine")], ["sin", E2("Sin asignar", "Unassigned")], ["venc", E2("Vencidos", "Overdue")]].map(([k, l]) => ({ l: l!, v: filtro === k ? "selected" : "filter", onClick: () => ir({ f: filtro === k ? null : k! }) })) },
     // 9al-7 · En Licencias: las de licor que vencen (su propia pantalla).
     cola === "lic" ? { type: "acts", items: [{ l: E2("Licencias de licor por vencer", "Liquor licenses expiring"), v: "secondary", icon: "calendar", onClick: () => router.push("/admin/colas/licencias-licor") }] } : null,

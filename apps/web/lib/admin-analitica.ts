@@ -624,8 +624,15 @@ export async function contactosYVistas(s: Alcance, dias: number) {
    por separado) y las preguntas por una pieza (pz) aparte, con las que terminan en apartado. Solo cifras. */
 export async function hogarAuto(s: Alcance, dias: number) {
   const [sol, vis, est] = await Promise.all([
-    dbAnalisis().query<{ pre: number; pre_cita: number; em: number; em_ok: number; em_min: number | null; pq: number; pq_cita: number; pq_auto: number; pq_auto_cita: number; pz: number; pz_apartada: number }>(
+    dbAnalisis().query<{ pre: number; pre_cita: number; em: number; em_ok: number; em_min: number | null; pq: number; pq_cita: number; pq_auto: number; pq_auto_cita: number; pz: number; pz_apartada: number;
+      pre_a: number; pre_a_cita: number; em_a: number; em_a_ok: number; em_a_min: number | null; em_h: number; em_h_ok: number; em_h_min: number | null }>(
+      // E-2 · Las urgencias y los pre-estimados, también por rubro (Hogar y Auto por separado): el total de antes se conserva.
       `select count(*) filter (where r.mode = 'pre')::int as pre, count(*) filter (where r.mode = 'pre' and r.operation_id is not null)::int as pre_cita,
+              count(*) filter (where r.mode = 'pre' and r.rubro = 'auto')::int as pre_a, count(*) filter (where r.mode = 'pre' and r.rubro = 'auto' and r.operation_id is not null)::int as pre_a_cita,
+              count(*) filter (where r.mode = 'em' and r.rubro = 'auto')::int as em_a, count(*) filter (where r.mode = 'em' and r.rubro = 'auto' and r.accepted_at is not null)::int as em_a_ok,
+              round(avg(extract(epoch from r.accepted_at - r.created_at) / 60) filter (where r.mode = 'em' and r.rubro = 'auto' and r.accepted_at is not null))::int as em_a_min,
+              count(*) filter (where r.mode = 'em' and r.rubro = 'hogar')::int as em_h, count(*) filter (where r.mode = 'em' and r.rubro = 'hogar' and r.accepted_at is not null)::int as em_h_ok,
+              round(avg(extract(epoch from r.accepted_at - r.created_at) / 60) filter (where r.mode = 'em' and r.rubro = 'hogar' and r.accepted_at is not null))::int as em_h_min,
               count(*) filter (where r.mode = 'em')::int as em, count(*) filter (where r.mode = 'em' and r.accepted_at is not null)::int as em_ok,
               round(avg(extract(epoch from r.accepted_at - r.created_at) / 60) filter (where r.mode = 'em' and r.accepted_at is not null))::int as em_min,
               count(*) filter (where r.mode = 'pq' and r.rubro = 'hogar')::int as pq, count(*) filter (where r.mode = 'pq' and r.rubro = 'hogar' and r.operation_id is not null)::int as pq_cita,
@@ -649,6 +656,67 @@ export async function hogarAuto(s: Alcance, dias: number) {
   ]);
   const V = (r: string) => vis.rows.find((x) => x.rubro === r) ?? { rubro: r, visitas: 0, llegaron: 0, en_franja: 0, no_llego: 0 };
   return { sol: sol.rows[0]!, hogar: V("hogar"), auto: V("auto"), est: est.rows[0]! };
+}
+
+/* E-2 (mandato E de Auto; plan auto-e.md, cambios 7, 12, 19 y 21) · Auto por subcategoría: citas, cotizaciones, flotas, traslados, piezas, urgencias y
+   pre-estimados; conversión de solicitud a cita o apartado; tiempo de respuesta mediano; negocios activos y Pro. UNA consulta agrupada por subcategoría,
+   en vivo por la base de análisis, con ventana de PERIODOS. Comparado con Thumbtack Pro y Yelp for Business (embudo por servicio, tiempo de respuesta).
+   · La subcategoría: la de la solicitud (service_requests.subcategory_id, la llena la base: 0512) y, en una cita, la de su servicio (details.svcId → items,
+     item_subcategoria; nunca uniendo operation_lines). Nula = «Sin subcategoría» (fila propia, clave '').
+   · De ejemplo (semilla) no cuenta: una cita de un negocio is_demo, y una solicitud cuenta solo si al menos uno de sus destinos es un negocio que no es
+     de ejemplo (una solicitud sin destinos no cuenta). Los negocios de ejemplo tampoco cuentan como activos.
+   · Mínimo de casos (Configuración › ana_auto_min, N): la base decide, la cifra chica no sale de la consulta. Una celda con 1 a N-1 casos sale nula; si en
+     su columna queda una sola celda oculta o lo oculto suma menos de N, también se oculta la celda visible más chica (lo oculto ya no se deduce restando
+     del total del rubro). La conversión sale solo con N o más solicitudes y con N o más (o ninguna) a cada lado; la mediana, con N o más respuestas.
+   · Nunca una persona: solo cifras y nombres de subcategorías (guardianes analiticaSinPersonas y autoAnaliticaMinimo). Los negocios no son personas:
+     su cuenta (activos y Pro que venden un servicio vivo de esa subcategoría; nunca por businesses.subcategory_ids, analiticaSinCreencias) sale sin mínimo. */
+export type FilaAutoSub = {
+  sub: string; es: string; en: string; familia: string | null; estado: string; citas: number | null; pq: number | null; flota: number | null; tr: number | null; pz: number | null;
+  em: number | null; pre: number | null; conv: number | null; resp_min: number | null; negocios: number; pro: number;
+};
+export async function autoPorSub(s: Alcance, dias: number): Promise<{ min: number; filas: FilaAutoSub[] }> {
+  const r = await dbAnalisis().query<FilaAutoSub & { n: number }>(
+    `with r as (select coalesce(r.subcategory_id, '') as sub, r.mode, (r.mode = 'pq' and r.form ? 'flota') as fl, r.operation_id is not null as con,
+                       case when r.mode = 'em' then extract(epoch from r.accepted_at - r.created_at) / 60
+                            else (select extract(epoch from min(t.answered_at) - r.created_at) / 60 from request_targets t where t.request_id = r.id and t.answered_at is not null) end as mr
+                  from service_requests r
+                 where r.rubro = 'auto' and r.created_at > now() - make_interval(days => $2) and ${scope("r.city_id")}
+                   and exists (select 1 from request_targets t join businesses b on b.id = t.business_id where t.request_id = r.id and not b.is_demo)),
+          c as (select coalesce(case when o.details->>'svcId' ~ '^\\d{1,18}$' then item_subcategoria((o.details->>'svcId')::bigint) end, '') as sub
+                  from operations o join businesses b on b.id = o.business_id
+                 where o.kind = 'appointment' and b.category_id = 'NEG-AUTO' and not b.is_demo and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}),
+          gr as (select sub, count(*) filter (where mode = 'pq' and not fl)::int as pq, count(*) filter (where fl)::int as flota, count(*) filter (where mode = 'tr')::int as tr,
+                        count(*) filter (where mode = 'pz')::int as pz, count(*) filter (where mode = 'em')::int as em, count(*) filter (where mode = 'pre')::int as pre,
+                        count(*)::int as sol, count(*) filter (where con)::int as con, count(mr)::int as rn, percentile_cont(0.5) within group (order by mr) as rm
+                   from r group by sub),
+          gc as (select sub, count(*)::int as citas from c group by sub),
+          gb as (select coalesce(i.subcategory_id, tp.subcategory_id, '') as sub, count(distinct b.id)::int as negocios, count(distinct b.id) filter (where st.plan = 'pro')::int as pro
+                   from items i join businesses b on b.id = i.business_id left join service_templates tp on tp.id = i.template_id left join business_stats_cache st on st.business_id = b.id
+                  where i.removed_at is null and i.sell and i.status = 'live' and b.status = 'active' and b.category_id = 'NEG-AUTO' and not b.is_demo and ${scope("b.city_id")} group by 1),
+          t as (select k.sub, k.es, k.en, k.familia, k.estado, coalesce(gc.citas, 0) as citas, coalesce(gr.pq, 0) as pq, coalesce(gr.flota, 0) as flota, coalesce(gr.tr, 0) as tr,
+                       coalesce(gr.pz, 0) as pz, coalesce(gr.em, 0) as em, coalesce(gr.pre, 0) as pre, coalesce(gr.sol, 0) as sol, coalesce(gr.con, 0) as con, coalesce(gr.rn, 0) as rn, gr.rm,
+                       coalesce(gb.negocios, 0) as negocios, coalesce(gb.pro, 0) as pro
+                  from (select x.id as sub, x.name->>'es' as es, x.name->>'en' as en, p.family as familia, x.status as estado, x.sort
+                          from subcategories x left join subcategory_profiles p on p.subcategory_id = x.id where x.category_id = 'NEG-AUTO'
+                        union all select '', 'Sin subcategoría', 'No subcategory', null, 'on', 32767) k
+                  left join gr on gr.sub = k.sub left join gc on gc.sub = k.sub left join gb on gb.sub = k.sub),
+          m as (select ${cfgSql("ana_auto_min")} as n),
+          l as (select t.sub, x.k, x.v, (x.v > 0 and x.v < m.n) as h1, m.n from t cross join m
+                  cross join lateral (values ('citas', t.citas), ('pq', t.pq), ('flota', t.flota), ('tr', t.tr), ('pz', t.pz), ('em', t.em), ('pre', t.pre)) x(k, v)),
+          w as (select l.*, count(*) filter (where h1) over (partition by k) as nh, coalesce(sum(v) filter (where h1) over (partition by k), 0) as sh,
+                       row_number() over (partition by k order by case when not h1 and v > 0 then v end asc nulls last, sub) as rk from l),
+          o as (select sub, k, case when h1 or (v > 0 and rk = 1 and nh >= 1 and (nh = 1 or sh < n)) then null else v end as v from w)
+     select t.sub, t.es, t.en, t.familia, t.estado,
+            max(o.v) filter (where o.k = 'citas') as citas, max(o.v) filter (where o.k = 'pq') as pq, max(o.v) filter (where o.k = 'flota') as flota, max(o.v) filter (where o.k = 'tr') as tr,
+            max(o.v) filter (where o.k = 'pz') as pz, max(o.v) filter (where o.k = 'em') as em, max(o.v) filter (where o.k = 'pre') as pre,
+            case when t.sol >= m.n and (t.con = 0 or t.con >= m.n) and (t.sol - t.con = 0 or t.sol - t.con >= m.n) then round(100.0 * t.con / t.sol)::int end as conv,
+            case when t.rn >= m.n then round(t.rm)::int end as resp_min, t.negocios, t.pro, m.n
+       from t cross join m join o on o.sub = t.sub
+      group by t.sub, t.es, t.en, t.familia, t.estado, t.citas, t.sol, t.con, t.rn, t.rm, t.negocios, t.pro, m.n
+     having t.estado = 'on' or t.citas + t.sol + t.negocios > 0
+      order by t.sub = '', t.es`, [s.cities, dias]);
+  const min = r.rows[0]?.n ?? 0;
+  return { min, filas: r.rows.map(({ n: _n, ...x }) => x) };
 }
 
 /* Ciudad viva (pantallas-iniciales.md §2, ADM-HOME): por ciudad abierta o por abrir, el % de negocios semilla reclamados, publicaciones de vecinos

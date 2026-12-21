@@ -10,7 +10,9 @@ import { usd as usdComun } from "@/lib/dinero-comun";
 import { PanelBloques, fotoFondo, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { CotAdminFila } from "@/lib/admin-cotizaciones";
+import type { CotAdminFila, FiltroCot } from "@/lib/admin-cotizaciones";
+import type { SubAuto } from "@/lib/admin-urgencias";
+import { filtroSubAuto } from "./FiltroSubAuto";
 import { MOTIVOS_CIERRE } from "@/lib/admin-cotizaciones-comun";
 import { FLOTA_CADA_ETIQ, FLOTA_TIPO_ETIQ } from "@/lib/solicitudes-comun";
 import type { ResAdm } from "./acciones-colas";
@@ -44,7 +46,9 @@ function resumen(d: CotAdminFila["destinos"][number], E2: EF): string {
 }
 const cuando = (iso: string, en: boolean) => new Date(iso).toLocaleString(en ? "en-US" : "es-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-export function CotizacionesAdmin({ filas, sigue, nombres, puedeCerrar }: { filas: CotAdminFila[]; sigue: string | null; nombres: Record<string, string>; puedeCerrar: boolean }) {
+/* E-2 (cambio 13) · Filtro por familia y subcategoría, la vista «Sin respuesta» (lo que más lleva esperando primero) y «nadie respondió» resaltado.
+   Comparado con Thumbtack Pro y Yelp for Business (tiempo de respuesta a la vista) y Openbay (el operador ve primero lo que nadie respondió). */
+export function CotizacionesAdmin({ filas, sigue, nombres, puedeCerrar, subs = [], filtro = {} }: { filas: CotAdminFila[]; sigue: string | null; nombres: Record<string, string>; puedeCerrar: boolean; subs?: SubAuto[]; filtro?: FiltroCot }) {
   const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
   const [sel, setSel] = useState<string | null>(null), [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); setSel(null); refrescar(router); };
@@ -57,6 +61,10 @@ export function CotizacionesAdmin({ filas, sigue, nombres, puedeCerrar }: { fila
   const svc = (f: CotAdminFila) => (en ? f.svc?.en : f.svc?.es) || f.svc?.es || "";
   const abierta = (f: CotAdminFila) => f.st === "sent" || f.st === "answered";
   const f = sel ? filas.find((x) => x.id === sel) ?? null : null;
+  const url = (p: Record<string, string | null>) => { const u = new URLSearchParams(); const v = { fam: filtro.fam ?? null, sub: filtro.sub ?? null, vista: filtro.vista ?? null, ...p };
+    for (const [k, x] of Object.entries(v)) if (x) u.set(k, x); return `/admin/colas/cotizaciones${u.size ? `?${u}` : ""}`; };
+  const subN = (x: CotAdminFila) => x.sub ? (en ? x.subEn ?? x.subEs : x.subEs) ?? x.sub : null;
+  const espera = (m: number) => m < 60 ? E2(`${m} min sin respuesta`, `${m} min without a reply`) : m < 2880 ? E2(`${Math.floor(m / 60)} h sin respuesta`, `${Math.floor(m / 60)} h without a reply`) : E2(`${Math.floor(m / 1440)} días sin respuesta`, `${Math.floor(m / 1440)} days without a reply`);
 
   const cerrar = (x: CotAdminFila) => setConf({ titulo: E2(`Cerrar la solicitud ${x.numero}`, `Close request ${x.numero}`), cta: E2("Cerrar la solicitud", "Close the request"), peligro: true,
     sub: E2("La solicitud queda cerrada para todos los negocios y se avisa a la persona y a los negocios. El motivo que elijas es lo que ven; tu nota queda en la auditoría.", "The request closes for every business and the person and the businesses are told. The reason you choose is what they see; your note stays in the audit log."),
@@ -73,7 +81,8 @@ export function CotizacionesAdmin({ filas, sigue, nombres, puedeCerrar }: { fila
     const B: Bloque[] = [
       { type: "head", eye: E2(`COLAS · ${tipo(f).toUpperCase()}`, `QUEUES · ${tipo(f).toUpperCase()}`), t: f.numero, s: `${svc(f)} · ${ciu(f.ciudad)}`, onBack: () => setSel(null), h1: desk ? 26 : 22 },
       { type: "kv", cols: 2, items: [
-        { k: E2("ESTADO", "STATUS"), v: ESTADO[f.st]?.t ?? f.st }, { k: E2("PEDIDA", "SENT"), v: cuando(f.at, en) },
+        { k: E2("ESTADO", "STATUS"), v: f.nadie ? E2("NADIE RESPONDIÓ", "NOBODY REPLIED") : ESTADO[f.st]?.t ?? f.st }, { k: E2("PEDIDA", "SENT"), v: cuando(f.at, en) },
+        ...(subN(f) ? [{ k: E2("SUBCATEGORÍA", "SUBCATEGORY"), v: subN(f)! }] : []), ...(f.sinResp != null ? [{ k: E2("ESPERANDO", "WAITING"), v: espera(f.sinResp) }] : []),
         { k: E2("PERSONA", "PERSON"), v: f.quien }, { k: E2("VEHÍCULO", "VEHICLE"), v: f.veh ?? "—" },
         ...(f.pieza ? [{ k: E2("PIEZA", "PART"), v: f.pieza }] : []),
         ...(f.tr ? [{ k: E2("FECHA DESEADA", "WANTED DATE"), v: f.tr.fecha }, { k: E2("¿ENCIENDE?", "STARTS?"), v: f.tr.enc ? E2("Sí", "Yes") : E2("No", "No") }, { k: E2("¿RUEDA?", "ROLLS?"), v: f.tr.rueda ? E2("Sí", "Yes") : E2("No", "No") },
@@ -97,11 +106,15 @@ export function CotizacionesAdmin({ filas, sigue, nombres, puedeCerrar }: { fila
 
   const B: Bloque[] = [
     { type: "head", eye: E2("COLAS · AUTO Y HOGAR", "QUEUES · AUTO AND HOME"), t: E2("Cotizaciones, piezas, traslados y flotas", "Quotes, parts, transport and fleets"), s: E2("Las cotizaciones a hasta 3 negocios y las preguntas por una pieza, las más nuevas primero, de la ciudad que elegiste arriba. Ábrelas para moderar: se ve el nombre con inicial, el vehículo, las respuestas, la nota y las fotos, nunca el teléfono, la dirección, la placa ni el VIN.", "Quote requests to up to 3 businesses and part requests, newest first, for the city you chose above. Open one to moderate it: you see the first name and initial, the vehicle, the answers, the note and the photos, never the phone, the address, the plate or the VIN."), onBack: () => router.push("/admin/colas"), h1: desk ? 26 : 22 },
+    { type: "tabs", items: [{ l: E2("Las más nuevas", "Newest"), on: filtro.vista !== "sin", onClick: () => router.push(url({ vista: null })) },
+      { l: E2("Sin respuesta", "No reply yet"), on: filtro.vista === "sin", onClick: () => router.push(url({ vista: "sin" })) }] },
+    ...filtroSubAuto({ subs, fam: filtro.fam ?? null, sub: filtro.sub ?? null, E2, en, sinSub: true, ir: (x) => router.push(url(x)) }),
+    ...(filtro.vista === "sin" ? [{ type: "note", tone: "info", icon: "warning", t: E2("Lo que sigue esperando, lo que más lleva esperando primero. «Nadie respondió» = venció su plazo sin una sola respuesta.", "What is still waiting, longest first. «Nobody replied» = its time ran out without a single reply.") } as Bloque] : []),
   ];
   B.push(filas.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: filas.map((x): Fila => ({ key: x.id, icon: x.mode === "pz" ? "store" : x.mode === "tr" ? "truck" : "quote", t: `${x.numero} · ${tipo(x)} · ${rubro(x)}`,
-    s: [svc(x), ciu(x.ciudad), E2(`${x.destinos.length} ${x.destinos.length === 1 ? "negocio" : "negocios"} · respondieron ${resp(x)}`, `${x.destinos.length} ${x.destinos.length === 1 ? "business" : "businesses"} · ${resp(x)} replied`), cuando(x.at, en)].join(" · "),
-    tag: x.suyo ? E2("TUYA", "YOURS") : ESTADO[x.st]?.t ?? x.st, tone: x.suyo ? "neutral" : ESTADO[x.st]?.tone, onClick: () => setSel(x.id) })) }
+    s: [svc(x), ...(subN(x) ? [subN(x)!] : []), ciu(x.ciudad), ...(x.sinResp != null ? [espera(x.sinResp)] : []), E2(`${x.destinos.length} ${x.destinos.length === 1 ? "negocio" : "negocios"} · respondieron ${resp(x)}`, `${x.destinos.length} ${x.destinos.length === 1 ? "business" : "businesses"} · ${resp(x)} replied`), cuando(x.at, en)].join(" · "),
+    tag: x.suyo ? E2("TUYA", "YOURS") : x.nadie ? E2("NADIE RESPONDIÓ", "NOBODY REPLIED") : ESTADO[x.st]?.t ?? x.st, tone: x.suyo ? "neutral" : x.nadie ? "danger" : ESTADO[x.st]?.tone, onClick: () => setSel(x.id) })) }
     : { type: "empty", icon: "quote", t: E2("Nada por aquí", "Nothing here"), s: E2("Cuando alguien pida una cotización o pregunte por una pieza, aparece aquí.", "When someone asks for a quote or a part, it shows here.") });
-  if (sigue) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => router.push(`/admin/colas/cotizaciones?despues=${encodeURIComponent(sigue)}`) }] });
+  if (sigue) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => router.push(`${url({})}${url({}).includes("?") ? "&" : "?"}despues=${encodeURIComponent(sigue)}`) }] });
   return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={B} h1={desk ? 26 : 22} /><Toast t={toast} desk={desk} /></div>;
 }

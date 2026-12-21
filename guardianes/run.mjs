@@ -3360,6 +3360,21 @@ const guardianes = {
     if (!/\.\.\.\(dom \? \{ dom: true \} : \{\}\),/.test(v)) falla(G, V, 0, "details de una cita a domicilio lleva solo «dom: true» (la dirección va en sus columnas)");
     if (!/customer_answers, customer_plate, customer_vin,\s*address_text, address_ref, address_geom, tow_dest, dest_geom\)/.test(v)) falla(G, V, 0, "la cita no guarda el lugar en address_text / address_ref / address_geom (y el destino de un traslado en tow_dest / dest_geom)");
     if (/\bdest: dest\b/.test(cuerpoFn(sol, "pedirEm")) || /\.\.\.\(f\.dest \? \{ dest: f\.dest \} : \{\}\)/.test(sol)) falla(G, S, 0, "el destino del remolque va en su columna (tow_dest), no dentro de form ni de details");
+    // E-2 (auto-e.md, cambios 6 y 14) · La cola de urgencias del equipo: solo Auto, número, tipo, subcategoría, ciudad, minutos, estado calculado con
+    // respond_by y los negocios; nunca la persona, el vehículo, la nota, el lugar, la zona, la placa ni el VIN. Acceso: Colas › ver, por qAcceso({ equipo }).
+    const UA = "apps/web/lib/admin-urgencias.ts";
+    if (!existsSync(UA)) falla(G, UA, 0, "falta la cola de urgencias del equipo (lib/admin-urgencias.ts)");
+    else {
+      const ua = cuerpoFn(sinComent(UA), "urgenciasAdmin");
+      if (!ua) falla(G, UA, 0, "falta urgenciasAdmin");
+      else {
+        const NO = /\b(address\w*|tow_dest|dest_geom|geo|geo_publico|customer_plate|customer_vin|customer_answers|vehicle_id|first_name|last_name|phone|placa|vin|lat|lng|zona|lugar\w*)\b|form->>?'(nota|veh|acceso|casa)'|form#>>/;
+        if (NO.test(ua)) falla(G, UA, 0, `la cola de urgencias del equipo nombra «${NO.exec(ua)[0]}»: solo ciudad, tipo, minutos y negocios`);
+        if (!/if \(!s\.puede\("colas", "ver"\)\) return null;/.test(ua) || !/qAcceso<[^>]*>\(\{ equipo: s\.id \}/.test(ua) || !/\(cardinality\(\$2::text\[\]\) = 0 or r\.city_id = any\(\$2::text\[\]\)\)/.test(ua)) falla(G, UA, 0, "la cola de urgencias: Colas › ver, las ciudades del rol y qAcceso({ equipo })");
+        if (!/where r\.mode = 'em' and r\.rubro = 'auto'/.test(ua)) falla(G, UA, 0, "la cola de urgencias del equipo es solo de Auto (una de Hogar lleva la casa)");
+        if (!/when r\.respond_by < now\(\) then 'nadie'/.test(ua)) falla(G, UA, 0, "«nadie respondió» se calcula con respond_by, no con status (vence de forma perezosa)");
+      }
+    }
     const NOMBRAN = [LA, V, S];
     for (const f of archivos.filter((x) => x.startsWith("apps/web/") && /\.(ts|tsx)$/.test(x) && !NOMBRAN.includes(x))) if (/\b(address_geom|address_text|tow_dest|dest_geom)\b/.test(sinComent(f))) falla(G, f, 0, "lee o escribe el lugar del carro (o el destino de un traslado) fuera de la puerta única (lib/lugar-auto.ts)");
     // (3) Lo exacto, solo a quien le toca y nunca a la vista de solo lectura.
@@ -5076,12 +5091,16 @@ const guardianes = {
     // 9g · Dinero, retención, embudos, búsquedas sin resultado, contactos desde semillas, vistas, Hogar y Auto y ciudad viva: lo que SALE de cada consulta
     // (las llaves del tipo de query<{…}>) nunca es de una persona (ni nombre, teléfono, correo, ni el id de una cuenta). Una búsqueda solo sale si la
     // buscaron 2 o más personas distintas (having … >= 2).
-    const PS = /\b(user_id|uid|first_name|last_name|phone|telefono|email|correo|nick|author_user_id|staff_id|by_user_id)\??:/;
-    for (const fn of ["dinero", "retencionCohortes", "embudos", "busquedasSinResultado", "contactosYVistas", "hogarAuto", "ciudadViva"]) {
+    // E-2 (auto-e.md, cambio 21) · autoPorSub (Auto por subcategoría) entra en la lista; nunca placa, VIN, dirección, lugar, zona ni coordenadas.
+    const PS = /\b(user_id|uid|first_name|last_name|phone|telefono|email|correo|nick|author_user_id|staff_id|by_user_id|placa|plate|vin|address|lugar|zona|lat|lng)\??:/;
+    for (const fn of ["dinero", "retencionCohortes", "embudos", "busquedasSinResultado", "contactosYVistas", "hogarAuto", "ciudadViva", "autoPorSub"]) {
       const b9 = cuerpoFn(sinComent(A), fn);
       if (!b9) { falla(G, A, 0, `falta ${fn} (9g)`); continue; }
       for (const [, ty] of b9.matchAll(/query<\{([^}]*)\}>/g)) if (PS.test(ty)) falla(G, A, 0, `${fn} devuelve «${PS.exec(ty)[1]}»: Analítica nunca devuelve a una persona`);
     }
+    // E-2 · La fila de Auto por subcategoría es un tipo con nombre (FilaAutoSub): también se mira.
+    const fas = /export type FilaAutoSub = \{([\s\S]*?)\};/.exec(sinComent(A))?.[1];
+    if (fas === undefined) falla(G, A, 0, "falta el tipo FilaAutoSub (Auto por subcategoría)"); else if (PS.test(fas)) falla(G, A, 0, `FilaAutoSub lleva «${PS.exec(fas)[1]}»: Analítica nunca devuelve a una persona`);
     if (!/having count\(distinct x\.user_id\) \+ \(count\(\*\) filter \(where x\.user_id is null\) > 0\)::int >= 2/.test(cuerpoFn(sinComent(A), "busquedasSinResultado"))) falla(G, A, 0, "busquedasSinResultado: solo lo que buscaron 2 o más personas (una búsqueda de una sola persona puede ser un nombre)");
     // 9g · También en los correos: el reporte programado sale SOLO de las funciones de Analítica (cifrasReporte no consulta la base) y el reporte diario
     // no lee personas (nada de nombres, teléfonos ni correos de vecinos en armarReporte).
@@ -5163,6 +5182,34 @@ const guardianes = {
       for (const m of t.matchAll(/\bdb\(\)\.query(?:<[^>]*>)?\(\s*`([^`]*)`/g)) if (LEE.test(m[1]) && !/^\s*(insert|update)\b/i.test(m[1])) falla(G, f, t.slice(0, m.index).split("\n").length, `lee ${LEE.exec(m[1])[1]} por la base principal: las cifras de Analítica se leen por dbAnalisis()`);
     }
     if (!existsSync(C) || !/DATABASE_URL_ANALISIS: \$\{DATABASE_URL_ANALISIS:-\}/.test(readFileSync(C, "utf8"))) falla(G, C, 0, "el compose pasa DATABASE_URL_ANALISIS a la app (vacía en el sandbox)");
+  },
+
+  /* E-2 (mandato E de Auto; plan auto-e.md, reglas 4 y 7, cambios 7, 19 y 21) · autoAnaliticaMinimo (datos personales): Analítica › Auto por subcategoría
+     (autoPorSub) lee por la base de análisis, en UNA consulta; el mínimo de casos lo aplica la BASE (la cifra chica no sale de la consulta): la clave
+     ana_auto_min de Configuración (mínimo 3), la supresión de la celda (1 a N-1), la de la celda que permitiría deducirla (una sola oculta o lo oculto suma
+     menos de N), la conversión y la mediana con N o más a cada lado; las de ejemplo no cuentan (not b.is_demo en solicitudes, citas y negocios); la
+     subcategoría de la solicitud la decide la base (0512: el trigger pisa lo que llegue); CatalogoSub toma su actividad de la misma función y solo
+     para quien ve Analítica. Al revés: pruebas/alreves/alrevesAutoE2.cjs. */
+  autoAnaliticaMinimo() {
+    const G = "autoAnaliticaMinimo", A = "apps/web/lib/admin-analitica.ts", M = "packages/db/migrations/0512_auto_e2_subcategoria.sql", CP = "apps/web/app/admin/catalogo/page.tsx";
+    for (const f of [A, M, CP]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de Analítica › Auto por subcategoría");
+    const b = cuerpoFn(sinComent(A), "autoPorSub");
+    if (!b) return falla(G, A, 0, "falta autoPorSub");
+    if ((b.match(/dbAnalisis\(\)\.query/g) ?? []).length !== 1 || /\bdb\(\)/.test(b)) falla(G, A, 0, "autoPorSub: UNA consulta por la base de análisis");
+    if (!/m as \(select \$\{cfgSql\("ana_auto_min"\)\} as n\)/.test(b)) falla(G, A, 0, "autoPorSub: el mínimo de casos sale de Configuración (ana_auto_min), dentro de la consulta");
+    if (!/\(x\.v > 0 and x\.v < m\.n\) as h1/.test(b)) falla(G, A, 0, "autoPorSub: una celda con 1 a N-1 casos se oculta en la base");
+    if (!/case when h1 or \(v > 0 and rk = 1 and nh >= 1 and \(nh = 1 or sh < n\)\) then null else v end as v/.test(b)) falla(G, A, 0, "autoPorSub: con una sola celda oculta en su columna (o lo oculto suma menos de N) se oculta también la visible más chica (si no, se deduce restando del total)");
+    if (!/case when t\.sol >= m\.n and \(t\.con = 0 or t\.con >= m\.n\) and \(t\.sol - t\.con = 0 or t\.sol - t\.con >= m\.n\) then/.test(b)) falla(G, A, 0, "autoPorSub: la conversión sale solo con N o más solicitudes y N o más (o ninguna) a cada lado");
+    if (!/case when t\.rn >= m\.n then round\(t\.rm\)/.test(b)) falla(G, A, 0, "autoPorSub: la mediana de respuesta sale solo con N o más respuestas");
+    if ((b.match(/not b\.is_demo/g) ?? []).length !== 3) falla(G, A, 0, "autoPorSub: las de ejemplo no cuentan (not b.is_demo en las solicitudes, las citas y los negocios)");
+    if (!/where t\.request_id = r\.id and not b\.is_demo\)/.test(b)) falla(G, A, 0, "autoPorSub: una solicitud cuenta solo si va al menos a un negocio que no es de ejemplo");
+    if (/\b(from|join) users\b|\buser_id\b|\bcustomer_\w+|\baddress_\w+|\btow_dest\b|\bdest_geom\b|operation_lines/.test(b)) falla(G, A, 0, "autoPorSub lee una persona, un lugar o une las líneas de la cita (cuenta dos veces)");
+    const m = readFileSync(M, "utf8").replace(/--.*$/gm, "");
+    if (!/new\.subcategory_id := null;/.test(m) || !/before insert on service_requests for each row execute function service_requests_subcategoria\(\)/.test(m)) falla(G, M, 0, "la subcategoría de una solicitud la decide la base al insertarla (nunca lo que llega)");
+    const k = /\('ana_auto_min', (\d+), (\d+), (\d+),/.exec(m);
+    if (!k || Number(k[1]) < 3 || Number(k[3]) < Number(k[1])) falla(G, M, 0, "ana_auto_min: el mínimo de casos no baja de 3");
+    const cp = sinComent(CP);
+    if (!/if \(sub\.cat === "NEG-AUTO" && s\.puede\("analit", "ver"\)\) \{\s*const a = await autoPorSub\(s, 30\);/.test(cp)) falla(G, CP, 0, "la actividad de CatalogoSub sale de autoPorSub (con su mínimo) y solo para quien ve Analítica");
   },
 
   /* 9g · reporteDiarioSale (PLAN §5 «Reporte diario», HERRAMIENTAS #31): el reporte al fundador sale cada día a las 7:30 AM de Hazleton por correo y push

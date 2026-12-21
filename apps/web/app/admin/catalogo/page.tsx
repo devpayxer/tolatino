@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { requerir } from "@/lib/admin";
+import { autoPorSub } from "@/lib/admin-analitica";
 import { categoriaAdmin, categoriasAdmin, subExperiencia, filtrosAdmin, frasesViviendaJusta, cargoDealer, historial, historialModulos, limitesPlan, moduloAdmin, modulosAdmin, segurosAdmin, SIN_POR_PAGINA, sinOferta, sinonimos } from "@/lib/admin-catalogo";
 import { alcoholCatalogo } from "@/lib/admin-alcohol";
 import { Catalogo, type DatosCatalogo } from "../Catalogo";
@@ -14,6 +15,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (sp.s) {
     const sub = await subExperiencia(sp.s);
     if (!sub) notFound();
+    // E-2 · Su actividad de 30 días (la misma consulta agrupada de Analítica › Hogar y Auto, por la base de análisis y con el mínimo de casos), solo para
+    // quien ve Analítica; con enlaces a la analítica y a las colas filtradas.
+    if (sub.cat === "NEG-AUTO" && s.puede("analit", "ver")) {
+      const a = await autoPorSub(s, 30);
+      return <Catalogo d={{ tab: "cats", puede, sub: { ...sub, actividad: a.filas.find((x) => x.sub === sub.id) ?? null, minCasos: a.min } }} />;
+    }
     return <Catalogo d={{ tab: "cats", puede, sub }} />;
   }
   if (sp.c) {
