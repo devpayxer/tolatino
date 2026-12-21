@@ -1929,6 +1929,30 @@ _Modalidad, no una línea de productos: lista corta de lo que más vende el ambu
 - Los sugeridos «por encargo» y el botón «Encargar» dependen del flujo de encargo con anticipación (bloque 5); «Ver dónde está hoy», del flujo del camión; «por semana», del plan semanal. Hasta entonces esos sugeridos se pueden activar como platos normales.
 - El tipo de lugar (camión, casa, café, panadería, restaurante) que hoy se deduce por id de subcategoría pasa al perfil.
 
+## Diseño (regla 7: nada se construye sin su diseño)
+
+Aprobar esta lista no cambia ninguna pantalla: fija nombres, formas de venta y opciones. Todo lo que la lista habilita y se ve en pantalla sigue este camino, pieza por pieza:
+
+1. Se compara con al menos dos apps líderes de esa pantalla (regla 4) y se anota qué se toma de cada una.
+2. Se compone con las piezas del sistema de diseño (`packages/ui`). Si falta una pieza, se pregunta al fundador; no se inventa.
+3. Captura real en teléfono y en computadora, con «qué mirar».
+4. OK del fundador, y solo entonces se conecta al servidor.
+
+La ficha del negocio no cambia de diseño sin «LISTO PARA CÓDIGO» en el lienzo. Textos en español e inglés, sin emoji.
+
+| Pieza | Dónde se ve | Diseño | Comparar con |
+|---|---|---|---|
+| Sugeridos para tu negocio (activar un plato y ponerle precio) | Panel › Menú | Falta. Se parte del de Auto (Panel › servicios sugeridos) y del editor de menú que ya existe | DoorDash Merchant, Toast |
+| Catálogo por subcategoría (perfil y sugeridos) | Super Admin › Catálogo | Existe para Auto; se reusa. Faltan los campos de producto (sección, unidad, opciones, etiquetas) | Instacart (catálogo compartido), Shopify |
+| Fila de familias y botón por familia | Página de la categoría | La página ya tiene sus secciones por país y por plato; falta decidir si la fila de familias se suma o las reemplaza | DoorDash, Uber Eats, Yelp |
+| Ordenar, Reservar mesa, Cotizar evento | Ficha | Existen; no cambian | |
+| Encargar con anticipación (fecha, sabor, tamaño, texto, foto) | Ficha › producto por encargo, Panel › encargos | Falta (flujo del bloque 5) | Pastelerías por encargo, Goldbelly, ezCater |
+| Ver dónde está hoy (ubicación y horario del día) | Ficha y buscador, Panel › un toque para actualizar | Falta (flujo del bloque 5) | StreetFoodFinder, Roaming Hunger |
+| Plan de comidas por semana | Ficha, Mi cuenta | Falta (flujo del bloque 5) | Servicios de meal prep por suscripción, CookUnity |
+| Bandejas y catering por persona | Ficha › cotización de evento | Existe la cotización; falta mostrar «sirve a N» y la anticipación por bandeja | ezCater, CaterCow |
+
+La columna «Comparar con» es la propuesta de con quién medirse; cada pantalla se confirma en la web el día que se diseña. «Existe» y «Falta» salen de la lectura del código del 21 dic, no de abrir cada pantalla.
+
 ## Lo sensible
 
 - Alcohol: solo aparece en Argentina (20), Española (22) y Bartender y barra móvil (52), por tipo y sin marcas, y solo sale si el negocio tiene licencia PLCB verificada. El bartender por hora es un servicio: no vende el alcohol.

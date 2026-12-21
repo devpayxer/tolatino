@@ -966,6 +966,31 @@ Dudas para el fundador:
 - «Servicio en la tienda» hoy solo existe en Tiendas; Servicios de dinero (29) lo necesita en Mercados.
 - La nota por producto («molida fina», «sin cabeza») es el «corte y punto en mostrador» del plan: hoy el pedido solo guarda la opción elegida.
 
+## Diseño (regla 7: nada se construye sin su diseño)
+
+Aprobar esta lista no cambia ninguna pantalla: fija nombres, formas de venta y opciones. Todo lo que la lista habilita y se ve en pantalla sigue este camino, pieza por pieza:
+
+1. Se compara con al menos dos apps líderes de esa pantalla (regla 4) y se anota qué se toma de cada una.
+2. Se compone con las piezas del sistema de diseño (`packages/ui`). Si falta una pieza, se pregunta al fundador; no se inventa.
+3. Captura real en teléfono y en computadora, con «qué mirar».
+4. OK del fundador, y solo entonces se conecta al servidor.
+
+La ficha del negocio no cambia de diseño sin «LISTO PARA CÓDIGO» en el lienzo. Textos en español e inglés, sin emoji.
+
+| Pieza | Dónde se ve | Diseño | Comparar con |
+|---|---|---|---|
+| Sugeridos para tu negocio (activar un producto y ponerle precio) | Panel › Productos | Falta. Se parte del de Auto y del editor de productos que ya existe | Instacart, DoorDash Merchant |
+| Catálogo por subcategoría (perfil y sugeridos) | Super Admin › Catálogo | Existe para Auto; se reusa. Faltan los campos de producto (por libra o unidad, opciones, EBT, 21+) | Instacart, Shopify |
+| Fila de familias y botón por familia | Página de la categoría | Falta (hoy solo la tiene Auto) | Instacart, Gopuff |
+| Ordenar con pesaje, sustitución y alcohol con edad | Ficha y pedido | Existen; no cambian | |
+| Nota por producto («molida fina», «sin cabeza») | Pedido › línea, Panel › preparar pedido | Falta (el «corte y punto en mostrador» del plan) | Instacart, Shipt |
+| Pedido de mayoreo por caja | Ficha del mayorista, Panel | Falta (flujo del bloque 5) | Restaurant Depot, Instacart Business |
+| Puestos y horario del mercado de agricultores | Ficha | Falta (flujo del bloque 5) | Sitios de mercados de agricultores, Google Maps |
+| Servicios de dinero como servicio en la tienda | Ficha | Hoy es directorio con preguntas frecuentes; falta la lista de servicios | Western Union (agentes), Google Business Profile |
+| Tabaco y vape solo en la tienda | Ficha | Existe «solo en la tienda»; no cambia | |
+
+La columna «Comparar con» es la propuesta de con quién medirse; cada pantalla se confirma en la web el día que se diseña. «Existe» y «Falta» salen de la lectura del código del 21 dic, no de abrir cada pantalla.
+
 ## Lo sensible
 
 - Licorería (21) y Cerveza y vino (22): todo 21+, por tipo y sin marcas; solo se pide con licencia PLCB verificada. En Pensilvania el licor fuerte lo vende el estado: ver la primera decisión.

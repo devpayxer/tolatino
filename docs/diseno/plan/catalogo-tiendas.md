@@ -1650,6 +1650,33 @@ _Modalidad con ubicación del día: lista corta y genérica; cada vendedor pone 
 - La renta de herramienta ya existe como módulo aparte (1, 2, 3 o 7 días con depósito): la plantilla de renta se carga ahí.
 - Los 5 tipos de tienda que el onboarding deduce por el nombre pasan al perfil.
 
+## Diseño (regla 7: nada se construye sin su diseño)
+
+Aprobar esta lista no cambia ninguna pantalla: fija nombres, formas de venta y opciones. Todo lo que la lista habilita y se ve en pantalla sigue este camino, pieza por pieza:
+
+1. Se compara con al menos dos apps líderes de esa pantalla (regla 4) y se anota qué se toma de cada una.
+2. Se compone con las piezas del sistema de diseño (`packages/ui`). Si falta una pieza, se pregunta al fundador; no se inventa.
+3. Captura real en teléfono y en computadora, con «qué mirar».
+4. OK del fundador, y solo entonces se conecta al servidor.
+
+La ficha del negocio no cambia de diseño sin «LISTO PARA CÓDIGO» en el lienzo. Textos en español e inglés, sin emoji.
+
+| Pieza | Dónde se ve | Diseño | Comparar con |
+|---|---|---|---|
+| Sugeridos para tu negocio (activar un producto o servicio y ponerle precio) | Panel › Productos | Falta. Se parte del de Auto y del editor de productos con tallas que ya existe | Shopify, Square |
+| Catálogo por subcategoría (perfil y sugeridos) | Super Admin › Catálogo | Existe para Auto; se reusa. Faltan los campos de producto (tallas, plan de abonos, condición) | Shopify, Google Merchant Center |
+| Fila de familias y botón por familia | Página de la categoría | Falta (hoy solo la tiene Auto) | Yelp, Google Maps |
+| Apartar, plan de abonos, envío, renta de herramienta | Ficha y Mi cuenta | Existen; no cambian | |
+| Pedido a la medida (fecha, medidas, fotos, archivo del diseño, cantidad) | Ficha › cotizar, Panel › responder | Falta (flujo del bloque 5); se parte de la cotización con fotos de Auto y Hogar | Etsy, CustomInk |
+| Pedir cita (prueba de vestido, estética canina, sastre) | Ficha › reservar, Panel › agenda | Falta conectarla a Tiendas; se parte de la reserva de Belleza | Fresha, Petco Grooming |
+| Lavandería por libra, con recogida y entrega | Ficha, Panel | Falta | Poplin, Rinse |
+| Florería: arreglo con fecha, dirección y mensaje | Ficha › encargo | Falta (va con el encargo con anticipación) | 1-800-Flowers, FTD |
+| Comprar y pagar en línea para recoger | Ficha › carrito | Falta (flujo del bloque 5) | Target, Best Buy |
+| Vendedor móvil: ubicación del día | Ficha | Falta; es la misma pieza del camión de comida | StreetFoodFinder |
+| Casa de empeño como directorio | Ficha | Existe «servicio en la tienda»; no cambia | |
+
+La columna «Comparar con» es la propuesta de con quién medirse; cada pantalla se confirma en la web el día que se diseña. «Existe» y «Falta» salen de la lectura del código del 21 dic, no de abrir cada pantalla.
+
 ## Lo sensible
 
 - Casa de empeño (19): solo directorio; todo «servicio en la tienda», sin tasas ni plazos, hasta la revisión legal.
