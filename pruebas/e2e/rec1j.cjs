@@ -6,7 +6,6 @@ const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y sec
 // vecinos nuevos (555 libres) y su propia recomendación; en la cola, cada caso por su nombre.
 const { chromium } = require('playwright');
 const { publicarBarberia, negocioSinDueno, entrarComo, telLibre, medios, sql } = require('../lib/negocio-nuevo.cjs');
-const { hidratado } = require('../lib/hidratado.cjs');
 const { quitarDelAlmacen } = require('../lib/almacen-quitar.cjs'); // 22 nov · el caso «la fila vive y el archivo no está»
 const OUT = ENT.S + '/cap/', FP = ENT.rec('fotos') + '/', B = ENT.B;
 const t = (p, x) => p.getByText(x, { exact: true }).last();
@@ -23,14 +22,14 @@ const shot = async (p, n, full = true) => { await p.waitForTimeout(450); await p
   // A. Reclamo con código (negocio sin dueño)
   const c1 = await mob(); await medios(c1); const p = await c1.newPage(); watch(p, 'reclama1'); await entrarComo(p, TA, { nombre: 'Ramón', apellido: 'Prueba' });
   await p.goto(B + '/recuperar/' + SIN.id); await p.locator('text=¿QUÉ ERES DEL NEGOCIO?').waitFor(); await shot(p, 'j1-form-m.png');
-  await (await hidratado(t(p, 'Mandarme el código'))).click(); await p.locator('[data-modo-pruebas] b').waitFor(); const cod = (await p.locator('[data-modo-pruebas] b').textContent()).trim();
+  await t(p, 'Mandarme el código').click(); await p.locator('[data-modo-pruebas] b').waitFor(); const cod = (await p.locator('[data-modo-pruebas] b').textContent()).trim();
   await p.locator('input[placeholder="000000"]').fill(cod); await shot(p, 'j2-codigo-m.png');
   await t(p, 'Verificar').click(); await p.locator('text=Lo estamos revisando').first().waitFor(); await shot(p, 'j3-estado-m.png');
   ok(true, 'reclamo con el código del teléfono del negocio: «Lo estamos revisando»');
   // B. Reclamo con documento (negocio con dueño)
   const c2 = await mob(); await medios(c2); const q = await c2.newPage(); watch(q, 'reclama2'); await entrarComo(q, TB, { nombre: 'Lucía', apellido: 'Prueba' });
   await q.goto(B + '/recuperar/' + NEG.id); await q.locator('text=ya tiene una cuenta a cargo').first().waitFor();
-  const fc = q.waitForEvent('filechooser'); await (await hidratado(t(q, 'Subir foto del documento'))).click(); await (await fc).setFiles(FP + 'galeria.png'); await q.locator('text=Cambiar foto').waitFor();
+  const fc = q.waitForEvent('filechooser'); await t(q, 'Subir foto del documento').click(); await (await fc).setFiles(FP + 'galeria.png'); await q.locator('text=Cambiar foto').waitFor();
   await shot(q, 'j4-doc-m.png'); await t(q, 'Enviar').click(); await q.locator('text=Lo estamos revisando').first().waitFor();
   ok(true, 'con dueño: solo con documento, «Lo estamos revisando»');
   // El dueño actual ve el aviso
@@ -39,22 +38,22 @@ const shot = async (p, n, full = true) => { await p.waitForTimeout(450); await p
   ok(true, 'el dueño actual ve «Alguien pidió recuperar» en su panel');
   // C. El equipo: el de con dueño no se aplica antes de 7 días; el sin dueño sí
   const ad = await b.newContext({ viewport: { width: 1440, height: 900 } }); await medios(ad); const a = await ad.newPage(); watch(a, 'admin'); await entrarComo(a, '5705550199');
-  await a.goto(B + '/admin/colas?cola=cambio'); await (await hidratado(a.getByText('Reclamo · ' + NEG.nombre, { exact: true }).first())).click(); await a.locator('text=EVIDENCIAS').waitFor(); await a.waitForTimeout(800); await shot(a, 'j6-caso-doc-d.png');
+  await a.goto(B + '/admin/colas?cola=cambio'); await a.getByText('Reclamo · ' + NEG.nombre, { exact: true }).first().click(); await a.locator('text=EVIDENCIAS').waitFor(); await a.waitForTimeout(800); await shot(a, 'j6-caso-doc-d.png');
   await t(a, 'Aplicar cambio').click(); await a.locator('textarea').fill('Documento coincide'); await t(a, 'Aplicar').click(); await a.locator('text=/tiene 7 días desde el aviso/').waitFor();
   ok(sql(`select count(*) from businesses b join users u on u.id = b.owner_user_id where b.id = '${NEG.id}' and u.phone = '+1${NEG.tel}'`) === '1', 'con dueño: no se aplica antes de 7 días (sigue el dueño de antes)');
-  await a.goto(B + '/admin/colas?cola=cambio'); await (await hidratado(a.getByText('Reclamo · ' + SIN.nombre, { exact: true }).first())).click(); await a.locator('text=EVIDENCIAS').waitFor();
+  await a.goto(B + '/admin/colas?cola=cambio'); await a.getByText('Reclamo · ' + SIN.nombre, { exact: true }).first().click(); await a.locator('text=EVIDENCIAS').waitFor();
   await t(a, 'Aplicar cambio').click(); await a.locator('textarea').fill('Código correcto y llamamos al local'); await t(a, 'Aplicar').click(); await a.locator('text=Cambio aplicado. Ya es el dueño.').waitFor();
   await p.goto(B + '/recuperar/' + SIN.id); await p.locator('text=Ya es tuyo').first().waitFor(); await shot(p, 'j7-aprobado-m.png');
-  await (await hidratado(t(p, 'Abrir tu panel'))).click(); await p.waitForURL('**/panel/' + SIN.id);
+  await t(p, 'Abrir tu panel').click(); await p.waitForURL('**/panel/' + SIN.id);
   ok(true, 'sin dueño: aplicado, «Ya es tuyo» y su panel se abre');
   // D. Crear semilla desde Recomendaciones (su propia recomendación) → fila en la categoría
   const REC = 'Colmado Semilla ' + TA.slice(-4);
   await p.goto(B + '/recomendar'); await p.getByPlaceholder('Ej.: Pica Pollo La Vieja Fefa').fill(REC);
-  await (await hidratado(p.getByText('Comida y Bebidas', { exact: true }))).click(); await p.getByPlaceholder('Calle o dirección').fill('30 E Broad St');
+  await p.getByText('Comida y Bebidas', { exact: true }).click(); await p.getByPlaceholder('Calle o dirección').fill('30 E Broad St');
   await p.getByText('Soy cliente', { exact: true }).click(); await p.getByText('Enviar recomendación').click(); await p.getByText('Recomendación enviada').waitFor();
-  await a.goto(B + '/admin/colas?cola=rec'); await (await hidratado(a.getByText(REC, { exact: true }).first())).click(); await t(a, 'Crear semilla').click(); await a.locator('text=/Semilla creada/').waitFor();
+  await a.goto(B + '/admin/colas?cola=rec'); await a.getByText(REC, { exact: true }).first().click(); await t(a, 'Crear semilla').click(); await a.locator('text=/Semilla creada/').waitFor();
   ok(sql(`select count(*) from seed_listings s join recommendations r on r.seed_id = s.id where s.name = '${REC}' and r.status = 'seeded'`) === '1', `«Crear semilla»: «${REC}» queda como semilla (sin reclamar) y la recomendación como sembrada`);
-  const v = await (await mob()).newPage(); watch(v, 'vecino'); await v.goto(B + '/c/comida'); await hidratado(v.locator('text=SIN RECLAMAR').first()); await v.locator('text=SIN RECLAMAR').first().scrollIntoViewIfNeeded(); // 21 dic · antes de hidratar, el elemento se reemplaza a medio gesto («not attached to the DOM», CI 50772768633) await v.waitForTimeout(500); await v.locator('text=SIN RECLAMAR').first().screenshot({ path: OUT + 'j8-semilla-m.png' }).catch(() => {});
+  const v = await (await mob()).newPage(); watch(v, 'vecino'); await v.goto(B + '/c/comida'); await v.locator('text=SIN RECLAMAR').first().scrollIntoViewIfNeeded(); await v.waitForTimeout(500); await v.locator('text=SIN RECLAMAR').first().screenshot({ path: OUT + 'j8-semilla-m.png' }).catch(() => {});
   await shot(v, 'j8b-categoria-m.png', false);
   // El documento privado: sin permiso no se ve
   const cl = sql(`select c.id from claims c join users u on u.id = c.user_id where u.phone = '+1${TB}' order by c.created_at desc limit 1`);
