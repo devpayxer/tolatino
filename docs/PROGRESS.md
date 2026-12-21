@@ -16,7 +16,7 @@ _Actualizado: 13 dic 2026 (noche; ver «Ahora»). Antes: 11 dic 2026 (noche). An
   zona se avisa al elegir») y la nocturna de anchos corregida. **Después, esta sesión arranca con el mandato (1) de abajo.**
   **Sigue, en este orden:** (1) **C-2b, segunda parte, completa** (llantas por medida con «Preguntar precio», traslado con dos lugares, flotas con
   formulario: el plan revisado y sus 14 cambios están en `auto-c2b.md`; migraciones desde la 0498; antes de construir, comprobar que la base resuelve direcciones fuera de
-  PA); (2) cierre de las tres puntas de Auto (mandato E); (3) abrir la base del catálogo a cualquier categoría (mapa en
+  PA); (2) **mandato D de Auto, cuenta del usuario** (decisión CW: antes del E; Mis vehículos, progreso del taller, historial por vehículo, recordatorios); (2b) cierre de las tres puntas de Auto (mandato E); (3) abrir la base del catálogo a cualquier categoría (mapa en
   `docs/mapas/catalogo-por-subcategoria.md`); (4) catálogo de las 16 categorías (datos, tres a la vez, el fundador aprueba cada lista); (5) los
   cuatro flujos compartidos; (6) los flujos propios de cada categoría (`docs/diseno/plan/categorias-por-subcategoria.md`). **Pendiente del
   fundador:** confirmar el alcance de CS (solo los Mandaos) y las cuatro

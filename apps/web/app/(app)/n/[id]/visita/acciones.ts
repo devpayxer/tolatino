@@ -8,9 +8,11 @@ import { ENTORNO } from "@/lib/entorno";
 import { entradaLugar, zonaLugar, type ResZona } from "@/lib/lugar-auto";
 import { db } from "@/lib/db";
 
+// pre (C-2b): la reserva trae un pre-estimado o presupuesto (P- o Q-): un servicio con «precio según la medida» solo muestra horas así
+// (el envío lo confirma con usarPre, del mismo servicio).
 // solo lectura
-export async function horasDeVisita(negocio: string, q: PedidoVisita, i: number, tam: string | null) {
-  return horasVisita(String(negocio ?? ""), q, Number(i), typeof tam === "string" && /^[csvmd]$/.test(tam) ? tam : null);
+export async function horasDeVisita(negocio: string, q: PedidoVisita, i: number, tam: string | null, pre?: string | null) {
+  return horasVisita(String(negocio ?? ""), q, Number(i), typeof tam === "string" && /^[csvmd]$/.test(tam) ? tam : null, typeof pre === "string" && /^[PQ]-\d{1,12}$/.test(pre));
 }
 export async function pedirVisita(negocio: string, f: VisitaIn) {
   if (!(await mismoOrigen())) return { ok: false as const, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };

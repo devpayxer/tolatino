@@ -18,16 +18,16 @@ const casos = [
   [L, V, 'cents: Math.max(0, unit * n + ext), unit, n, u,', 'cents: Math.max(0, unit + ext), unit, n, u,'], // se cobra una sola unidad
   [L, V, 'cents: Math.max(0, unit * n + ext), unit, n, u,', 'cents: Math.max(0, (unit + ext) * n), unit, n, u,'], // los extras, por unidad
   [L, V, 'dur: Math.max(15, Math.min(600, dur)), ol, al };', 'dur: Math.max(15, Math.min(600, dur * n)), ol, al };'], // la duración por la cantidad
-  [L, V, 'n: f.n === undefined ? 1 : f.n };', 'n: Number(f.n) || 1 };'], // la cantidad convertida antes de validarla
+  [L, V, 'n: cantidadEntrada(f.n) };', 'n: f.n === undefined ? 1 : f.n };'], // C-2b: la cantidad cruda (sin Number ni Math.trunc) llega a calcularVisita
   [L, V, 'if (warr && calc.n !== 1) {', 'if (false) {'], // garantía por varias unidades
   [L, V, 'depositoDe(pol, s, calc.cents)', 'depositoDe(pol, s, calc.unit)'], // el depósito sobre una unidad
   [L, V, '$6::int, $4::int, $4::int * $6::int, 0, $5::jsonb)', '1, $4::int, $4::int, 0, $5::jsonb)'], // la línea de la cita con cantidad 1
   [L, V, 'warr ? 0 : calc.unit, JSON.stringify(calc.ol.map(', 'warr ? 0 : calc.cents, JSON.stringify(calc.ol.map('], // el total como precio unitario
   [L, V, '...(calc.u ? { n: calc.n, u: calc.u } : {}),', ''], // la cita pierde la cantidad
-  [L, C, 'cant: cantidadDe(r.det)', 'cant: { n: Number((r.det as { n?: number })?.n ?? 1), u: null }'], // la cita del cliente lee la cantidad cruda
-  [L, CP, 'cant: cantidadDe(r.det)', 'cant: { n: Number((r.det as { n?: number })?.n ?? 1), u: null }'], // el panel, igual
-  [L, TX, 'cant: x.cant ? cantidadDe(x.cant) : null', 'cant: x.cant ?? null'], // el Super Admin, igual
-  [L, C, 'import { cantidadDe } from "./oficios-texto";', 'import { cantidadDe } from "./oficios-texto";\nimport { calcularVisita } from "./visitas";\nexport const otroTotal = (s: never, q: never) => calcularVisita(s, q, null);'], // otra cuenta del mismo dinero
+  [L, C, 'cant: cantidadMedidaDe(r.det)', 'cant: { n: Number((r.det as { n?: number })?.n ?? 1), u: null }'], // la cita del cliente lee la cantidad cruda
+  [L, CP, 'cant: cantidadMedidaDe(r.det)', 'cant: { n: Number((r.det as { n?: number })?.n ?? 1), u: null }'], // el panel, igual
+  [L, TX, 'cant: x.cant ? cantidadMedidaDe(x.cant) : null', 'cant: x.cant ?? null'], // el Super Admin, igual
+  [L, C, 'import { cantidadMedidaDe } from "./oficios-texto";', 'import { cantidadMedidaDe } from "./oficios-texto";\nimport { calcularVisita } from "./visitas";\nexport const otroTotal = (s: never, q: never) => calcularVisita(s, q, null);'], // otra cuenta del mismo dinero
   [L, V, 'export function calcularVisita(', '// calcularVisita: (precio + opciones) × cantidad + extras\nexport function calcularVisita(', false], // control: un comentario
   // ── plantillaSinDireccion ──
   [P, CAT, '"es": "¿De qué ciudad a qué ciudad?"', '"es": "¿Dónde se recoge y a dónde se lleva?"'], // la dirección en texto libre vuelve a la plantilla de traslado

@@ -3161,7 +3161,9 @@ const guardianes = {
       falla(G, L, 0, "respuestasDe debe recortar a 3 respuestas de 200 letras, sin teléfonos, y copiar la pregunta de la plantilla");
     const iRet = v.indexOf("pasarela.retener("), antes = iRet < 0 ? "" : v.slice(0, iRet);
     if (iRet < 0) falla(G, V, 0, "no encuentro dónde se retiene el depósito");
-    else for (const [re, que] of [[/respuestasDe\(f\.resp/, "las respuestas"], [/A\?\.ask\.fotos === "req" && !fotos\.length/, "las fotos obligatorias"], [/await usarPre\(c, userId/, "el pre-estimado"]])
+    else for (const [re, que] of [[/respuestasDe\(f\.resp/, "las respuestas"], [/A\?\.ask\.fotos === "req" && !fotos\.length/, "las fotos obligatorias"], [/await usarPre\(c, userId/, "el pre-estimado"],
+      // C-2b · La medida de las llantas y «Pregunta el precio primero» (servicio pm) también rechazan antes de retener.
+      [/if \(medida === false\) return no\(/, "la medida de las llantas"], [/if \(P === PM\) \{ await c\.query\("rollback"\); return no\(/, "el servicio de precio según la medida"]])
       if (!re.test(antes)) falla(G, V, 0, `se valida ${que} después de retener la tarjeta (una retención sin cita)`);
     // Revisión del 19 dic: la copia de placa y VIN solo si el perfil los pide, en sus columnas, con plazo para el negocio y nunca para el equipo.
     const CP = "apps/web/lib/citas-panel.ts", cp = existsSync(CP) ? sinComent(CP) : "";
@@ -3285,8 +3287,8 @@ const guardianes = {
       falla(G, GEN, 0, "«quita:» se traduce a «col #- '{ruta}'» y a su pendiente en el generador (nunca SQL escrito en el mapa)");
     const T = J.tablas ?? {}, valor = (t, c) => (T[t]?.reglas ?? []).map((x) => x.set?.[c]).find((x) => typeof x === "string") ?? "";
     const rutas = (t, c) => (valor(t, c).startsWith("quita:") ? valor(t, c).slice(6).split(",") : []);
-    const MIN = { "operations.details": ["casa.dir", "accesoNota", "nombre", "otherName", "pickup.t", "drop", "donde.t", "terms.ip", "team_name", "to.label", "to.street", "to.apt", "to.zip", "trade_in", "seguro.insurer", "seguro.plan", "seguro.last4", "seguro.nombre", "pieza"],
-      "service_requests.form": ["nota", "acceso", "medidas", "casa.dir", "pieza", "parte", "lado"] };
+    const MIN = { "operations.details": ["casa.dir", "accesoNota", "nombre", "otherName", "pickup.t", "drop", "donde.t", "terms.ip", "team_name", "to.label", "to.street", "to.apt", "to.zip", "trade_in", "seguro.insurer", "seguro.plan", "seguro.last4", "seguro.nombre", "pieza", "medida"],
+      "service_requests.form": ["nota", "acceso", "medidas", "casa.dir", "pieza", "parte", "lado", "medida"] };
     for (const [k, L] of Object.entries(MIN)) { const [t, c] = k.split("."), R = rutas(t, c); for (const r of L) if (!R.includes(r)) falla(G, MAPA, 0, `al borrar la cuenta debe salir ${k} › ${r}`); }
     // «edad» se queda: en Noche es la regla de la puerta del local (18 o 21) y la app la lee; sin el nombre no identifica a nadie (jsonQueda lo dice).
     if (rutas("operations", "details").includes("edad") || !J.jsonQueda?.["operations.details.edad"]) falla(G, MAPA, 0, "operations.details › edad no se quita (la lee Noche): se queda con su porqué en jsonQueda");
@@ -3300,7 +3302,7 @@ const guardianes = {
     // se lee clave por clave; toda clave con nombre de dato personal tiene que estar clasificada en el mapa: o sale al borrar la cuenta (un tramo de
     // una ruta «quita:») o se queda con su porqué (jsonQueda). Mira el nombre de la clave, no su ruta completa.
     const clasif = new Set([...Object.keys(MIN).flatMap((k) => rutas(...k.split("."))).flatMap((r) => r.split(".")), ...Object.keys(J.jsonQueda ?? {}).map((k) => k.split(".").pop())]);
-    const PERSONAL = /^(dir|direccion|address|street|calle|apt|zip|nota|note|notas|acceso\w*|nombre|\w+Name|team_name|phone|tel|telefono|ip|drop|insurer|last4|edad|lugar|dest|destino|pickup|donde|medidas|referencia|email|correo)$/;
+    const PERSONAL = /^(dir|direccion|address|street|calle|apt|zip|nota|note|notas|acceso\w*|nombre|\w+Name|team_name|phone|tel|telefono|ip|drop|insurer|last4|edad|lugar|dest|destino|pickup|donde|medidas|medida|referencia|email|correo)$/;
     const literal = (t, i) => { let d = 0, k = i; for (; k < t.length; k++) { if (t[k] === "{") d++; else if (t[k] === "}" && !--d) break; } return t.slice(i, k + 1); };
     const ESCRIBE = /insert into (operations|service_requests)\b|update (operations|service_requests)\b[^;]*\b(details|form)\s*=/;
     for (const f of archivos.filter((x) => x.startsWith("apps/web/lib/") && x.endsWith(".ts"))) {
@@ -3525,12 +3527,19 @@ const guardianes = {
       if (!c.includes(t)) falla(G, C, 0, `la regla común de la respuesta de una pieza dice lo mismo que la base: ${t.slice(0, 70)}`);
     if (!/if \(!formaPz\(que, reply\)\) return no\(/.test(sinComent(S))) falla(G, S, 0, "el servidor revisa la respuesta de una pieza con la regla común (formaPz) antes de guardarla");
     const a = una(sinComent(A));
-    if (!a.includes("coalesce(r.form->>'pieza', '') as pieza, (t.reply->>'precio')::int as precio, coalesce((t.reply->>'dias')::int, 0) as dias from service_requests r join request_targets t on t.request_id = r.id join businesses b on b.id = t.business_id where r.user_id = $1 and r.number = $2 and r.mode = 'pz' and r.status = 'answered' and t.business_id = $3 and t.status in ('ten', 'con') and (t.reply->>'hasta')::timestamptz > now() and b.status = 'active' ${bloquear ? \"for update of r, t\" : \"\"}`"))
+    if (!a.includes("coalesce(r.form->>'pieza', '') as pieza, (t.reply->>'precio')::int as precio, coalesce((t.reply->>'dias')::int, 0) as dias, case when r.form ? 'medida' and r.form->>'n' ~ '^[1-6]$' then (r.form->>'n')::int else 1 end as n from service_requests r join request_targets t on t.request_id = r.id join businesses b on b.id = t.business_id where r.user_id = $1 and r.number = $2 and r.mode = 'pz' and r.status = 'answered' and t.business_id = $3 and t.status in ('ten', 'con') and (t.reply->>'hasta')::timestamptz > now() and b.status = 'active' ${bloquear ? \"for update of r, t\" : \"\"}`"))
       falla(G, A, 0, "piezaVigente: solo la respuesta «la tengo» o «la consigo» de la persona, de su solicitud respondida, con el precio vigente y el negocio activo; al apartar, con candado sobre la solicitud y el destino");
     if (!a.includes("export type ApartarPiezaIn = { numero: string; negocio: string; dia: string; hora: number; nota?: string; sms?: boolean; clave: string };"))
       falla(G, A, 0, "apartar una pieza no recibe precio del cliente: solo la solicitud, el negocio, cuándo pasa, la nota y su clave");
-    if (!a.includes("const v = await piezaVigente(c, userId, f.numero, f.negocio, true);") || !a.includes("values ($1::bigint, null, $2::jsonb, 1, $3, $3, 0)`, [op, JSON.stringify(LINEA_PIEZA), v.precio]);") || !a.includes("if (v.precio !== o.precio || v.dias !== o.desde) return NO_PIEZA;"))
-      falla(G, A, 0, "apartar una pieza: dentro de la transacción vuelve a leer la respuesta con candado y la línea lleva el precio de la respuesta y un nombre fijo (el texto de la persona vive en details.pieza)");
+    if (!a.includes("const v = await piezaVigente(c, userId, f.numero, f.negocio, true);") || !a.includes("values ($1::bigint, null, $2::jsonb, $4::int, $3::int, $3::int * $4::int, 0)`, [op, JSON.stringify(LINEA_PIEZA), v.precio, v.n]);") || !a.includes("if (v.precio !== o.precio || v.dias !== o.desde || v.n !== o.n) return NO_PIEZA;"))
+      falla(G, A, 0, "apartar una pieza: dentro de la transacción vuelve a leer la respuesta con candado y la línea lleva la cantidad de la solicitud (v.n), el precio de la respuesta por unidad, su total precio × cantidad y un nombre fijo (el texto de la persona vive en details.pieza)");
+    // C-2b · Llantas por medida: el total del apartado es precio × cantidad, los dos del servidor; la cantidad solo sale de la solicitud (nunca del cliente).
+    if (!a.includes("JSON.stringify(det), v.precio * v.n, f.clave,") || (cuerpoFn(sinComent(A), "apartarPieza").match(/\bv\.n\b/g) ?? []).length !== 3 || /\bf\.(n|qty|precio|total)\b/.test(cuerpoFn(sinComent(A), "apartarPieza")))
+      falla(G, A, 0, "apartar una pieza: el total es precio × cantidad de la solicitud (v.precio * v.n); el cliente no manda precio, cantidad ni total");
+    const sl = una(sinComent(S));
+    if (!sl.includes('const pieza = llanta ? piezaLlanta(llanta.medida) : limpio(f.pieza), parte = llanta ? "" : limpio(f.parte), nota = limpio(f.nota);') || !sl.includes("const medida = normalizarMedida(f.medida), nL = cantidadEntrada(f.n),")
+        || !sl.includes("if (!(Number.isInteger(nL) && nL >= 1 && nL <= LL_TOPE)) return no(") || !sl.includes("if (admiteLlanta(s) !== !!llanta) return no("))
+      falla(G, S, 0, "preguntar precio de llantas: la pieza la escribe el servidor con la medida normalizada, la cantidad sale de Number() con Math.trunc y va de 1 a LL_TOPE, y dentro de la transacción se vuelve a mirar que el servicio sea de precio según la medida");
   },
 
   /* pqTopesYUnaAbierta: pedir una cotización o una pieza de Auto (y mandarla otra vez) pasa siempre por lo mismo, dentro de su transacción y con el candado
@@ -3566,7 +3575,8 @@ const guardianes = {
   /* 20 dic (C-2b, primera parte) · llantaPorCantidad (dinero): un servicio de Auto «por llanta», «por sensor» o «por eje» se cobra por la cantidad que
      pide la persona, y la cuenta es UNA: la valida y la hace calcularVisita (lo que la pantalla muestra y lo que se envía sale de ahí), con sus topes en
      la regla común; los extras van una vez; el depósito va sobre el total; la línea de la cita lleva la cantidad y el precio unitario; con garantía es
-     una sola unidad; y las vistas leen la cantidad por la misma puerta (una cita de antes es 1). Al revés: alrevesC2b1. */
+     una sola unidad; y las vistas leen la cantidad por la misma puerta (una cita de antes es 1). C-2b segunda parte: la cantidad con Number() y Math.trunc, la medida
+     normalizada y solo al vehículo propio, un servicio pm no entra por enviarVisita sin pre. Al revés: alrevesC2b1 y alrevesC2b2. */
   llantaPorCantidad() {
     const G = "llantaPorCantidad", OT = "apps/web/lib/oficios-texto.ts", V = "apps/web/lib/visitas.ts";
     const una = (t) => t.replace(/\s+/g, " ");
@@ -3580,14 +3590,31 @@ const guardianes = {
       falla(G, V, 0, "calcularVisita valida la cantidad ADENTRO (si no vale, no calcula) y cobra (precio + opciones) × cantidad con los extras una sola vez; la duración no se multiplica");
     if (n("calcularVisita(", v) !== 3) falla(G, V, 0, "calcularVisita se llama desde dos sitios (mostrar y enviar): un tercero es otra cuenta del mismo dinero");
     for (const f of codigo.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x) && x !== V)) if (/\bcalcularVisita\(/.test(sinComent(f))) falla(G, f, 0, "el total de una cita lo calcula lib/visitas.ts (mostrar y enviar): aquí no se vuelve a calcular");
-    if (!v.includes("n: f.n === undefined ? 1 : f.n };")) falla(G, V, 0, "la cantidad llega a calcularVisita tal cual la mandó la pantalla (sin convertirla): un texto o un decimal no calculan");
+    // C-2b (cambio 3) · La cantidad sale de Number() con Math.trunc, nunca del objeto crudo, al enviar y al mostrar las horas.
+    if (!ot.includes("export const cantidadEntrada = (x: unknown): number => (x === undefined ? 1 : Math.trunc(Number(x)));")) falla(G, OT, 0, "cantidadEntrada: Number() y Math.trunc (sin cantidad, 1)");
+    if (!v.includes("n: cantidadEntrada(f.n) };") || !v.includes("const q: PedidoVisita = { ...q0, n: cantidadEntrada(q0?.n) };") || /\bn: f\.n\b|\bq0\.n\b(?!\))/.test(v))
+      falla(G, V, 0, "la cantidad llega a calcularVisita por cantidadEntrada (Number() y Math.trunc), en enviarVisita y en horasVisita: nunca el objeto crudo");
+    // C-2b · La medida: normalizada a la regla de la base, y solo al vehículo PROPIO (el de la cita, de esta persona), dentro de la transacción.
+    if (!ot.includes("export const MEDIDA_RE = /^[0-9]{3}\\/[0-9]{2}R[0-9]{2}$/;")) falla(G, OT, 0, "la medida normalizada cumple la misma regla que la base (NNN/NNRNN, user_vehicles_tire_size_check)");
+    if (!v.includes("const medida = normalizarMedida(f.medida); if (medida === false) return no(")) falla(G, V, 0, "la medida que manda la pantalla pasa por normalizarMedida; lo que no es una medida se rechaza");
+    const uv = v.match(/update user_vehicles [^`]*`, \[[^\]]*\]/g) ?? [];
+    if (uv.length !== 1 || uv[0] !== "update user_vehicles set tire_size = $3, updated_at = now() where id = $1::uuid and user_id = $2 and removed_at is null`, [veh.id, userId, medida]"
+        || !v.includes("from user_vehicles where user_id = $1 and removed_at is null order by is_default desc, created_at desc limit 1`, [userId])"))
+      falla(G, V, 0, "la medida se guarda SOLO en el vehículo de la cita, que es de esta persona (where id and user_id): nunca en el de otro");
+    if (!v.includes('...(calc.u === "goma" && medida ? { medida } : {}),')) falla(G, V, 0, "la cita guarda la medida solo en un servicio por llanta");
+    // C-2b (cambio 4) · Un servicio con «precio según la medida» no entra por enviarVisita sin pre-estimado o presupuesto (o la garantía a $0).
+    if (!v.includes("if (s.a?.pm && !conPre) return PM;") || !v.includes("const P = await preparar(c, negocio, q, !!f.pre || !!f.warr);") || !v.includes("if (P === PM) { await c.query(\"rollback\"); return no(\"Pregunta el precio primero")
+        || !v.includes("const c = db(), P = await preparar(c, negocio, q, conPre); if (!P || P === PM || !P.G.length) return null;") || n("preparar(c, negocio, q", v) !== 2
+        || !v.includes("const pre = f.pre ? await usarPre(c, userId, String(f.pre), negocio, s.id) : null; if (f.pre && !pre) { await c.query(\"rollback\");"))
+      falla(G, V, 0, "un servicio pm no entra por enviarVisita sin pre: preparar lo rechaza («Pregunta el precio primero») salvo con un pre-estimado o presupuesto que usarPre confirma del mismo servicio");
     if (!v.includes('if (warr && calc.n !== 1) { await c.query("rollback"); return no(')) falla(G, V, 0, "la visita sin cargo por garantía es de una sola unidad");
     if (!v.includes("depositoDe(pol, s, calc.cents)") || /depositoDe\(pol, s, calc\.unit/.test(v)) falla(G, V, 0, "el depósito va sobre el total de la cita, no sobre una unidad");
     if (!v.includes("values ($1, $2, $3::jsonb, $6::int, $4::int, $4::int * $6::int, 0, $5::jsonb)`, [op, s.id, JSON.stringify(s.name), warr ? 0 : calc.unit,") || !/\), calc\.n\]\);/.test(v))
       falla(G, V, 0, "la línea de la cita lleva la cantidad, el precio unitario y su total (unidad × cantidad)");
     if (!v.includes("...(calc.u ? { n: calc.n, u: calc.u } : {}),")) falla(G, V, 0, "la cita guarda la cantidad y su unidad (solo si el servicio tiene unidad)");
-    for (const [f, t] of [["apps/web/lib/citas.ts", "cant: cantidadDe(r.det)"], ["apps/web/lib/citas-panel.ts", "cant: cantidadDe(r.det)"], ["apps/web/lib/admin-tx.ts", "cant: x.cant ? cantidadDe(x.cant) : null"]])
-      if (!una(sinComent(f)).includes(t)) falla(G, f, 0, "la cantidad de una cita se lee con cantidadDe (una cita de antes, o un valor fuera de regla, es 1)");
+    for (const [f, t] of [["apps/web/lib/citas.ts", "cant: cantidadMedidaDe(r.det)"], ["apps/web/lib/citas-panel.ts", "cant: cantidadMedidaDe(r.det)"], ["apps/web/lib/admin-tx.ts", "cant: x.cant ? cantidadMedidaDe(x.cant) : null"]])
+      if (!una(sinComent(f)).includes(t)) falla(G, f, 0, "la cantidad y la medida de una cita se leen con cantidadMedidaDe (cantidadDe: una cita de antes, o un valor fuera de regla, es 1; la medida, solo si cumple la regla)");
+    if (!ot.includes("export const cantidadMedidaDe = (det: unknown): { n: number; u: Unidad | null; m: string | null } => ({ ...cantidadDe(det), m: medidaCita(det) });")) falla(G, OT, 0, "cantidadMedidaDe lee la cantidad por cantidadDe");
   },
 
   /* 20 dic (C-2b, primera parte) · plantillaSinDireccion (datos personales): los servicios sugeridos de una subcategoría que se COTIZA o de piezas
@@ -15297,6 +15324,11 @@ const guardianes = {
     if (!/h\.user_id = \$2 and h\.business_id = \$3 and o\.details->>'svcId' = \$4 and h\.wants = 'reponer' and h\.decision = 'ok'/.test(g) || !/h\.warranty_op_id is null/.test(g)) falla(G, V, 0, "la garantía es de quien pidió la ayuda, del mismo negocio y servicio, aceptada por el negocio y sin usar");
     if (!/let dep = quien\.cuenta && !warr \?/.test(v)) falla(G, V, 0, "la visita de garantía no lleva depósito ni retención");
     if (!/warr \? 0 : calc\.cents, dep, warr \? "none"/.test(v)) falla(G, V, 0, "la visita de garantía va en $0");
+    // C-2b · La garantía es de una sola unidad, y deja entrar un servicio de «precio según la medida» sin pre SOLO porque garantiaPara la confirma antes que nada.
+    if (!/if \(warr && calc\.n !== 1\) \{ await c\.query\("rollback"\); return no\(/.test(v)) falla(G, V, 0, "la visita de garantía es de una sola unidad (n = 1)");
+    const iw = v.indexOf("const warr = f.warr ? await garantiaPara(c, userId, negocio, String(f.warr), s.id) : null;"), iw2 = v.indexOf("if (f.warr && !warr) { await c.query(\"rollback\");", iw);
+    if (!/const P = await preparar\(c, negocio, q, !!f\.pre \|\| !!f\.warr\);/.test(v) || iw < 0 || iw2 < 0 || iw2 - iw > 200 || v.indexOf("pasarela.retener(") < iw2)
+      falla(G, V, 0, "con garantía, un servicio pm entra sin pre solo si garantiaPara la confirma (de la persona, del negocio y del servicio) antes de seguir; si no, se rechaza");
     if (!existsSync(MIG) || !/create unique index if not exists help_requests_garantia_una on help_requests \(warranty_op_id\)/.test(readFileSync(MIG, "utf8"))) falla(G, MIG, 0, "la base impone una garantía por solicitud");
   },
 

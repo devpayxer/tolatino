@@ -2,7 +2,7 @@ import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
 import { qAcceso } from "./acceso-db";
-import { cantidadDe, type Unidad } from "./oficios-texto";
+import { cantidadMedidaDe, type Unidad } from "./oficios-texto";
 
 /* ADM-TX · Transacciones (Super Admin.dc.html secTx / txRow): pedidos, reservaciones y citas (3e: el depósito con
    tarjeta y la comisión de citas sobre el depósito) de los últimos 90 días de tus ciudades. Hoy todo se paga en el local o al recibir: no hay retenido, cobro con tarjeta, devoluciones ni comisión
@@ -28,7 +28,7 @@ export type FilaTx = { num: string; k: "order" | "table" | "appointment" | "plan
   rep: string | null; // 9n · el repartidor que lleva (o llevó) el envío del mercado
   // 4d: estimado de Auto y Hogar (versiones, aprobado, cobrado en la app y retenciones que no se pudieron renovar).
   estV: number; estAp: number; estCob: number; estFallo: number;
-  cant: { n: number; u: Unidad | null } | null; // Cierre de Auto (CT) · la cantidad de una cita por unidad (null fuera de las citas)
+  cant: { n: number; u: Unidad | null; m: string | null } | null; // Cierre de Auto (CT) · la cantidad de una cita por unidad (null fuera de las citas)
   // 4f: planes, rentas y apartados (lo cobrado con tarjeta en la app y lo retenido, de todos sus cobros).
   cob: number; reten: number;
   // 4m: Doctores (solo si el seguro se aceptó; nunca el servicio, el motivo ni la nota) y Profesionales (el total por escrito y el paso).
@@ -119,7 +119,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               (select coalesce(sum(coalesce(l.final_cents, l.line_total_cents)), 0)::int from estimate_lines l where l.operation_id = o.id and l.decision = 'ok') as "estAp",
               (select coalesce(sum(p2.amount_cents), 0)::int from payments p2 where p2.operation_id = o.id and p2.kind in ('estimate', 'extra') and p2.status in ('captured', 'partially_refunded', 'refunded')) as "estCob",
               (select count(*)::int from operation_events ev where ev.operation_id = o.id and ev.kind = 'hold_failed') as "estFallo",
-              case when o.kind = 'appointment' then jsonb_build_object('n', o.details->'n', 'u', o.details->'u') end as cant,
+              case when o.kind = 'appointment' then jsonb_build_object('n', o.details->'n', 'u', o.details->'u', 'medida', o.details->'medida') end as cant,
               (select coalesce(sum(p3.amount_cents - p3.refunded_cents), 0)::int from payments p3 where p3.operation_id = o.id and p3.status in ('captured', 'partially_refunded')) as cob,
               (select coalesce(sum(coalesce(p3.held_cents, p3.amount_cents)), 0)::int from payments p3 where p3.operation_id = o.id and p3.status = 'held') as reten
          ${DESDE} left join payments py on py.operation_id = o.id and py.kind in ('full', 'deposit') where ${w} order by o.id desc limit ${POR_PAGINA_TX} offset ${(f.pag - 1) * POR_PAGINA_TX}`, v),
@@ -145,7 +145,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
   // «Devolver» y lo dice (devolverTx lo exige). Guardián equipoNoActuaSobreSuNegocio.
   const negs = [...new Set(L.rows.map((x) => x.biz).filter((x): x is string => !!x))];
   const negSuyos = new Set(negs.length ? (await db().query<{ c: string[] }>(`select array(select x from unnest($2::text[]) x where es_su_negocio($1::uuid, array[x])) as c`, [s.id, negs])).rows[0]?.c ?? [] : []);
-  return { filas: L.rows.map((x) => ({ ...x, cant: x.cant ? cantidadDe(x.cant) : null, suya: mias.has(x.uid), suyoNeg: negSuyos.has(x.biz) })), total: n.rows[0]!.n, kpi: k.rows[0]! };
+  return { filas: L.rows.map((x) => ({ ...x, cant: x.cant ? cantidadMedidaDe(x.cant) : null, suya: mias.has(x.uid), suyoNeg: negSuyos.has(x.biz) })), total: n.rows[0]!.n, kpi: k.rows[0]! };
 }
 export type ListaTx = Awaited<ReturnType<typeof listaTx>>;
 

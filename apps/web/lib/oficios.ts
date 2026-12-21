@@ -20,6 +20,9 @@ export type Attrs = {
   rng?: [number, number]; sz?: [number, number, number]; days?: [number, number]; w?: "espera" | "deja" | "ambos" | "dom" | "call"; walk?: boolean;
   per?: "eje" | "goma" | "sensor"; cred?: boolean; alt?: number; free?: boolean; mh?: number; u?: "pie2" | "cuarto" | "salida"; min?: number; sur?: number;
   fr?: "mes" | "temp"; cls?: string; sym?: string[]; inc?: Bi[]; no?: Bi[]; x?: Extra[];
+  /* C-2b · «precio según la medida»: un servicio por llanta cuyo precio depende de la medida (llantas nuevas o usadas instaladas). No se reserva
+     directo: se pregunta el precio (lib/solicitudes.ts, pieza con forma de llanta) o se reserva con un pre-estimado o presupuesto de ese servicio. */
+  pm?: boolean;
 };
 export type Oficio = {
   id: string; sec: string | null; name: Bi; desc: Bi; k: string; cents: number; dur: number | null; a: Attrs; opts: { t: Bi; o: { n: Bi; p: number; m: number }[] }[];
@@ -143,6 +146,8 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
       else { const alt = ent(s.alt, 0, 100000) ?? 0; if (!alt) return { ok: false, es: "Pon el precio si no hace el arreglo contigo.", en: "Set the price if they do not repair with you." }; a.alt = alt; }
     } else if (k === "desde" && !cents) return { ok: false, es: "Ponle precio.", en: "Set a price." };
     if (["fijo", "desde", "goma"].includes(k) && ["eje", "goma", "sensor"].includes(String(s.per))) a.per = String(s.per) as Attrs["per"];
+    // C-2b · «precio según la medida»: solo en un servicio por llanta (unidad goma); lo demás no lo lleva.
+    if (s.pm === true && (k === "goma" ? a.per === undefined || a.per === "goma" : ["fijo", "desde"].includes(k) && a.per === "goma")) a.pm = true;
   } else {
     if (k === "visita") { if (s.cred) a.cred = true; if (s.free) a.free = true; }
     if (k === "hora") { if (!cents) return { ok: false, es: "Pon el precio por hora.", en: "Set the hourly price." }; a.mh = ent(s.mh, 1, 8) ?? 1; }

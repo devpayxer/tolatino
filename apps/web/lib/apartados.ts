@@ -236,15 +236,18 @@ const NUM_PZ = /^Z-\d{1,10}$/;
 const LINEA_PIEZA: Bi = { es: "Pieza", en: "Part" };
 /* El nombre de una línea al leerla: en la línea sin artículo de un apartado de pieza, la pieza de details.pieza (si sigue ahí); si no, el de la línea. */
 const NOMBRE_LINEA = `case when l.item_id is null and o.details ? 'pz' and nullif(o.details->>'pieza', '') is not null then jsonb_build_object('es', o.details->>'pieza', 'en', o.details->>'pieza') else l.name end`;
-type PiezaVigente = { rid: string; tid: string; pieza: string; precio: number; dias: number };
+/* n: cuántas (C-2b, llantas por medida: la cantidad de la solicitud, 1 a 6, que lee SOLO el servidor; una pieza es 1). El precio de la respuesta es por
+   unidad (por llanta instalada); el total, precio × n. */
+type PiezaVigente = { rid: string; tid: string; pieza: string; precio: number; dias: number; n: number };
 async function piezaVigente(c: PoolClient | ReturnType<typeof db>, userId: string, numero: string, negocio: string, bloquear: boolean): Promise<PiezaVigente | null> {
   return (await c.query<PiezaVigente>(
-    `select r.id::text as rid, t.id::text as tid, coalesce(r.form->>'pieza', '') as pieza, (t.reply->>'precio')::int as precio, coalesce((t.reply->>'dias')::int, 0) as dias
+    `select r.id::text as rid, t.id::text as tid, coalesce(r.form->>'pieza', '') as pieza, (t.reply->>'precio')::int as precio, coalesce((t.reply->>'dias')::int, 0) as dias,
+            case when r.form ? 'medida' and r.form->>'n' ~ '^[1-6]$' then (r.form->>'n')::int else 1 end as n
        from service_requests r join request_targets t on t.request_id = r.id join businesses b on b.id = t.business_id
       where r.user_id = $1 and r.number = $2 and r.mode = 'pz' and r.status = 'answered' and t.business_id = $3 and t.status in ('ten', 'con')
         and (t.reply->>'hasta')::timestamptz > now() and b.status = 'active' ${bloquear ? "for update of r, t" : ""}`, [userId, numero, negocio])).rows[0] ?? null;
 }
-export type OpcionesPieza = { numero: string; negocio: { id: string; nombre: string; dir: string; alConfirmar: boolean; foto: string | null }; pieza: string; precio: number; desde: number; dias: DiaApartar[]; horas: number };
+export type OpcionesPieza = { numero: string; negocio: { id: string; nombre: string; dir: string; alConfirmar: boolean; foto: string | null }; pieza: string; precio: number; n: number; total: number; desde: number; dias: DiaApartar[]; horas: number };
 /* Para la pantalla «Apartar con este»: la pieza, el precio de la respuesta, los días y horas en que se puede pasar y cuántas horas se guarda. */
 export async function opcionesPieza(userId: string, numero: string, negocio: string): Promise<OpcionesPieza | null> {
   if (!NUM_PZ.test(String(numero)) || typeof negocio !== "string") return null;
@@ -252,7 +255,7 @@ export async function opcionesPieza(userId: string, numero: string, negocio: str
   if (!v) return null;
   const b = (await db().query<{ nombre: string; dir: string; alConfirmar: boolean; city: string; foto: string | null }>(`select name as nombre, coalesce(case when works_from_home then null else address end, '') as dir, (works_from_home and address is not null) as "alConfirmar", city_id as city, logo_url as foto from businesses where id = $1 and status = 'active'`, [negocio])).rows[0];
   if (!b) return null;
-  return { numero, negocio: { id: negocio, nombre: b.nombre, dir: b.dir, alConfirmar: b.alConfirmar, foto: b.foto }, pieza: v.pieza, precio: v.precio, desde: v.dias, dias: await diasDe(negocio, b.city, v.dias), horas: await valor("sol_pz_vale_h") };
+  return { numero, negocio: { id: negocio, nombre: b.nombre, dir: b.dir, alConfirmar: b.alConfirmar, foto: b.foto }, pieza: v.pieza, precio: v.precio, n: v.n, total: v.precio * v.n, desde: v.dias, dias: await diasDe(negocio, b.city, v.dias), horas: await valor("sol_pz_vale_h") };
 }
 export type ApartarPiezaIn = { numero: string; negocio: string; dia: string; hora: number; nota?: string; sms?: boolean; clave: string };
 const NO_PIEZA = no("Esa respuesta ya no se puede apartar: venció, se cerró o ya la apartaste.", "That reply can no longer be held: it expired, closed or you already held it.");
@@ -280,7 +283,7 @@ export async function apartarPieza(userId: string, f: ApartarPiezaIn, entorno: s
       const ya2 = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
       return ya2 ? { ok: true, numero: ya2.number } : NO_PIEZA;
     }
-    if (v.precio !== o.precio || v.dias !== o.desde) return NO_PIEZA;
+    if (v.precio !== o.precio || v.dias !== o.desde || v.n !== o.n) return NO_PIEZA;
     if (Number((await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and business_id = $2 and kind = 'hold' and status in ('pending', 'change_proposed', 'confirmed')`, [userId, f.negocio])).rows[0]!.n) >= 3)
       return no("Ya tienes 3 apartados abiertos en este negocio.", "You already have 3 open holds at this business.");
     const b = (await c.query<{ city: string; tz: string }>(`select b.city_id as city, ci.timezone as tz from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [f.negocio])).rows[0]!;
@@ -290,8 +293,9 @@ export async function apartarPieza(userId: string, f: ApartarPiezaIn, entorno: s
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, respond_by, customer_note, details, subtotal_cents, total_cents, pay_mode, client_key, is_test)
        values ($1, 'hold', $2, $3, $4, 'pending', 'sent', 'pickup', $5::timestamptz, $5::timestamptz + make_interval(hours => $11::int), greatest(now() + interval '30 minutes', $5::timestamptz - interval '30 minutes'), nullif($6, ''), $7::jsonb, $8, $8, 'local', $9::uuid, $10) returning id::text`,
-      [numero, b.city, f.negocio, userId, (await c.query<{ t: string }>(`select (($1::date + make_interval(mins => $2::int)) at time zone $3)::text as t`, [f.dia, f.hora, b.tz])).rows[0]!.t, nota, JSON.stringify(det), v.precio, f.clave, entorno !== "produccion", o.horas])).rows[0]!.id;
-    await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct) values ($1::bigint, null, $2::jsonb, 1, $3, $3, 0)`, [op, JSON.stringify(LINEA_PIEZA), v.precio]);
+      [numero, b.city, f.negocio, userId, (await c.query<{ t: string }>(`select (($1::date + make_interval(mins => $2::int)) at time zone $3)::text as t`, [f.dia, f.hora, b.tz])).rows[0]!.t, nota, JSON.stringify(det), v.precio * v.n, f.clave, entorno !== "produccion", o.horas])).rows[0]!.id;
+    // C-2b · La línea: la cantidad de la solicitud (n, del servidor) y el precio de la respuesta por unidad; su total, precio × n.
+    await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct) values ($1::bigint, null, $2::jsonb, $4::int, $3::int, $3::int * $4::int, 0)`, [op, JSON.stringify(LINEA_PIEZA), v.precio, v.n]);
     await ev(c, op, "sent", "user", userId, { es: `Apartó la pieza de la solicitud ${f.numero}`, en: `Held the part from request ${f.numero}` });
     await c.query(`update request_targets set status = 'used' where id = $1::bigint`, [v.tid]);
     await c.query(`update service_requests set status = 'used', operation_id = $2::bigint, updated_at = now() where id = $1::bigint`, [v.rid, op]);

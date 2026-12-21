@@ -5,7 +5,7 @@
 //   1. La regla: unidadDe (goma, sensor, eje o ninguna) y sus topes (1 a 6, 1 a 6, 1 a 3).
 //   2. 4 llantas de $25 con una opción de $5 y un extra de $15: (25 + 5) × 4 + 15 una vez; la pantalla (horasVisita) y el envío (enviarVisita) dan el
 //      mismo total; la duración no se multiplica; el depósito sale de ese total; la línea lleva qty 4, el precio por unidad y unidad × 4; la cita guarda n.
-//   3. Una cantidad rara ('4', 4.5, NaN, 0, 7, enorme) o n = 2 en un servicio sin unidad no calcula ni envía.
+//   3. Una cantidad rara (NaN, 0, 7, enorme, un texto que no es número) o n = 2 en un servicio sin unidad no calcula ni envía.
 //   4. Un sensor de 1 a 6 y un eje de 1 a 3.
 //   5. Con garantía (sin cargo), n > 1 se rechaza y n = 1 va en $0.
 //   6. Una cita sin details.n (de antes, o sin unidad) se lee como 1.
@@ -127,7 +127,8 @@ const UUID = () => require('crypto').randomUUID();
     ok(c1?.total === 4500 && c1?.dep === 1000, `una llanta: $45 y depósito de $10 (${c1?.total}, ${c1?.dep})`);
 
     parte('3. Una cantidad rara no calcula ni envía');
-    for (const [n, que] of [['4', "'4' (texto)"], [4.5, '4.5'], [NaN, 'NaN'], [0, '0'], [7, '7 (tope 6)'], [1e12, 'enorme'], [-2, '-2'], [null, 'null']]) {
+    // C-2b (cambio 3): la cantidad sale de Number() con Math.trunc, así que '4' y 4.5 se leen como 4 (pruebas/e2e/llanta-medida.cjs lo comprueba).
+    for (const [n, que] of [[NaN, 'NaN'], [0, '0'], [7, '7 (tope 6)'], [1e12, 'enorme'], [-2, '-2'], [null, 'null'], ['cuatro', "'cuatro'"]]) {
       const h = await V.horasVisita(NEG, pedir(gomaId, n), DIA, 'c');
       const e = await enviar(gomaId, n);
       const guardada = await v1(`select count(*)::int as n from operations where client_key = $1`, [e.clave]);

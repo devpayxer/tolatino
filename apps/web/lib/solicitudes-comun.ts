@@ -56,3 +56,18 @@ export function formaPz(que: string, r: PzRespuesta | null): boolean {
   if (!r || !entero(r.precio, 1, PZ_PRECIO_MAX) || !(PZ_COND as readonly string[]).includes(String(r.cond)) || !entero(r.gar, 0, PZ_GAR_MAX)) return false;
   return que === "con" ? entero(r.dias, PZ_DIAS.min, PZ_DIAS.max) : r.dias === undefined;
 }
+
+/* C-2b · «Preguntar precio» de llantas: un servicio por llanta con «precio según la medida» (svc_attrs.pm) va por el mismo motor de la pieza (pz, número
+   Z-), con forma de llanta: la medida (obligatoria, normalizarMedida de lib/oficios-texto.ts), cuántas (1 a LL_TOPE) y si las quiere nuevas, usadas o
+   le da igual. El servidor escribe la pieza «Llanta 225/65R17». La respuesta del negocio es el precio POR LLANTA instalada (formaPz igual); al apartar,
+   la línea lleva la cantidad de la solicitud y el total precio × cantidad (lib/apartados.ts). Comparado con Discount Tire y Costco Tire (por medida y
+   cantidad, precio por llanta instalada) y Tire Rack (nueva o usada, la medida del costado). */
+export const admiteLlanta = (a: { pm?: unknown } | null | undefined): boolean => a?.pm === true;
+export const LL_TOPE = 6;
+export const LL_PREF = ["nueva", "usada", "cualquiera"] as const;
+export type LlPref = (typeof LL_PREF)[number];
+export const LL_PREF_ETIQ: Record<LlPref, { es: string; en: string }> = {
+  nueva: { es: "Nuevas", en: "New" }, usada: { es: "Usadas", en: "Used" }, cualquiera: { es: "Me da igual", en: "Either" },
+};
+/* La pieza que escribe el servidor para una llanta (la abierta por pieza y el nombre de la línea del apartado la leen). */
+export const piezaLlanta = (medida: string): string => `Llanta ${medida}`;

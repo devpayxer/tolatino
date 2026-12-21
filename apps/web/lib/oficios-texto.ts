@@ -69,12 +69,40 @@ export function cantidadDe(det: unknown): { n: number; u: Unidad | null } {
   return { n: u && typeof d.n === "number" && Number.isInteger(d.n) && d.n >= 1 && d.n <= TOPE_UNIDAD[u] ? d.n : 1, u };
 }
 
-/* El texto de una cantidad («4 llantas», «1 eje», «2 sensores»; en EN «4 tires», «1 axle»): la cita del cliente, el panel, el Super Admin y el Booking. Sin unidad, vacío. */
+/* C-2b · La cantidad que manda una pantalla: Number() y Math.trunc, nunca el objeto crudo (sin cantidad, 1). Luego cantidadValida decide si vale
+   (NaN, 0 y lo que pasa del tope no valen). La usan lib/visitas.ts (horasVisita y enviarVisita) y lib/solicitudes.ts (preguntar precio de llantas). */
+export const cantidadEntrada = (x: unknown): number => (x === undefined ? 1 : Math.trunc(Number(x)));
+
+/* C-2b · La medida de una llanta (la que va escrita en el costado: 225/65R17). Se aceptan «P225/65R17», «225 65 17», «225/65r17», «225-65-R17»;
+   sale normalizada a NNN/NNRNN, que es la misma regla de la base (user_vehicles_tire_size_check y el check de la cita). Vacío o «No la sé» = null
+   (vale: el precio de un servicio por llanta no depende de la medida); lo que no es una medida = false. Medidas LT y de flotación: fuera (DESPUÉS). */
+export const MEDIDA_RE = /^[0-9]{3}\/[0-9]{2}R[0-9]{2}$/;
+export function normalizarMedida(x: unknown): string | null | false {
+  if (x == null) return null;
+  if (typeof x !== "string") return false;
+  const t = x.trim().toUpperCase().replace(/\s+/g, " ");
+  if (!t) return null;
+  if (t.length > 20) return false;
+  const m = /^P? ?(\d{3}) ?[/ -]? ?(\d{2}) ?[ -]? ?R? ?[ -]? ?(\d{2})$/.exec(t);
+  if (!m) return false;
+  const v = `${m[1]}/${m[2]}R${m[3]}`;
+  return MEDIDA_RE.test(v) ? v : false;
+}
+/* La medida guardada en una cita (details.medida, que escribe lib/visitas.ts solo en un servicio por llanta): null si falta o no cumple la regla. */
+export function medidaCita(det: unknown): string | null {
+  const d = (det && typeof det === "object" ? det : {}) as { medida?: unknown; u?: unknown };
+  return d.u === "goma" && typeof d.medida === "string" && MEDIDA_RE.test(d.medida) ? d.medida : null;
+}
+/* La cantidad y la medida de una cita, juntas (la cita del cliente, el panel y el Super Admin leen por aquí). */
+export const cantidadMedidaDe = (det: unknown): { n: number; u: Unidad | null; m: string | null } => ({ ...cantidadDe(det), m: medidaCita(det) });
+
+/* El texto de una cantidad («4 llantas», «1 eje», «2 sensores»; en EN «4 tires», «1 axle»; con medida, «4 llantas · 225/65R17»): la cita del cliente,
+   el panel, el Super Admin y el Booking. Sin unidad, vacío. */
 const U_TXT: Record<Unidad, [[string, string], [string, string]]> = { goma: [["llanta", "llantas"], ["tire", "tires"]], sensor: [["sensor", "sensores"], ["sensor", "sensors"]], eje: [["eje", "ejes"], ["axle", "axles"]] };
-export function cantidadTexto(c: { n: number; u: Unidad | null } | null | undefined, es: unknown): string {
+export function cantidadTexto(c: { n: number; u: Unidad | null; m?: string | null } | null | undefined, es: unknown): string {
   if (!c || !c.u) return "";
   const [e, i] = U_TXT[c.u];
-  return `${c.n} ${dosIdiomas(es, c.n === 1 ? e[0] : e[1], c.n === 1 ? i[0] : i[1])}`;
+  return `${c.n} ${dosIdiomas(es, c.n === 1 ? e[0] : e[1], c.n === 1 ? i[0] : i[1])}${c.u === "goma" && c.m ? ` · ${c.m}` : ""}`;
 }
 /* El rótulo de la pregunta del Booking («¿Cuántas llantas?») y la cantidad de partida (4 llantas, 4 sensores, 1 eje; Discount Tire y Costco Tire parten de 4). */
 export const cantidadPregunta = (u: Unidad, es: unknown): string => dosIdiomas(es, u === "goma" ? "¿CUÁNTAS LLANTAS?" : u === "sensor" ? "¿CUÁNTOS SENSORES?" : "¿CUÁNTOS EJES?", u === "goma" ? "HOW MANY TIRES?" : u === "sensor" ? "HOW MANY SENSORS?" : "HOW MANY AXLES?");

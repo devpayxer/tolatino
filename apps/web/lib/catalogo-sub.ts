@@ -54,7 +54,7 @@ const bi = (v: unknown, min: number, max: number): Bi | null => {
   return es.length >= min && es.length <= max && en.length <= max ? { es, en } : null;
 };
 const ASK3 = ["veh", "vin", "fotos", "ubic"] as const, ASKB = ["sintomas", "seguro"] as const;
-const ATTRS: (keyof Attrs)[] = ["rng", "sz", "days", "w", "walk", "per", "cred", "alt", "free", "mh", "u", "min", "sur", "fr", "cls", "sym", "inc", "no", "x"];
+const ATTRS: (keyof Attrs)[] = ["rng", "sz", "days", "w", "walk", "per", "cred", "alt", "free", "mh", "u", "min", "sur", "fr", "cls", "sym", "inc", "no", "x", "pm"];
 const W = ["espera", "deja", "ambos", "dom", "call"];
 
 export function validarPerfil(kindsRubro: readonly string[], p: { familia?: unknown; cta?: unknown; kinds?: unknown; ask?: unknown; biz?: unknown; equipo?: unknown }): Res<Omit<Perfil, "sub">> {
@@ -101,6 +101,7 @@ export function validarPlantilla(kindsPerfil: readonly string[], p: { key?: unkn
   const s = (p?.a && typeof p.a === "object" && !Array.isArray(p.a) ? p.a : {}) as Record<string, unknown>;
   if (Object.keys(s).some((x) => !ATTRS.includes(x as keyof Attrs))) return { ok: false, es: "Hay un dato del servicio que no existe.", en: "There is a service field that does not exist." };
   if (s.w !== undefined && !W.includes(String(s.w))) return { ok: false, es: "Elige dónde se hace.", en: "Pick where it is done." };
+  if (s.pm !== undefined && (s.pm !== true || k !== "goma")) return { ok: false, es: "«Precio según la medida» va solo en un servicio por llanta.", en: "\"Price depends on size\" only goes on a per-tire service." };
   const a = s as Attrs;
   const pr = Array.isArray(p?.preguntas) ? p.preguntas : [];
   if (pr.length > 3) return { ok: false, es: "Hasta 3 preguntas.", en: "Up to 3 questions." };
