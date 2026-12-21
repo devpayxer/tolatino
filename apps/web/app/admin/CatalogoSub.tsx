@@ -11,6 +11,7 @@ import { useE2 } from "./idioma-admin";
 import { perfilGuardar, plantillaAgregar, plantillaEditar, plantillaEstado, plantillaMover } from "./acciones-catalogo-sub";
 import type { Familia, Cta, Pide, Perfil } from "@/lib/catalogo-sub";
 import type { PlantillaAdmin } from "@/lib/admin-catalogo";
+import type { FilaAutoSub } from "@/lib/admin-analitica";
 import { ASK_ETIQ, PQ_ETIQ, CATEGORIAS_CON_EXPERIENCIA, DONDE_ETIQ, ESP, KIND_ETIQ, TIPO_ETIQ } from "@/lib/catalogo-sub-comun";
 import { VERBO_SUB } from "./catalogo-verbos";
 
@@ -20,7 +21,9 @@ type Bi = { es: string; en: string };
 type EF = (es: string, en: string) => string;
 export type SubExp = {
   id: string; cat: string; catEs: string; catEn: string; es: string; en: string; status: string; rubro: string | null; kinds: string[];
-  perfil: Perfil | null; plantillas: PlantillaAdmin[]; historial: { action: string; target_id: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null }[];
+  perfil: Perfil | null; plantillas: PlantillaAdmin[];
+  actividad?: FilaAutoSub | null; minCasos?: number; // E-2 · su actividad de 30 días (Auto, con el mínimo de casos), si quien mira ve Analítica
+  historial: { action: string; target_id: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null }[];
 };
 export type DraftPerfil = { familia: Familia; cta: Cta; kinds: string[]; veh: Pide; vin: Pide; fotos: Pide; ubic: Pide; sintomas: boolean; seguro: boolean; pq: "" | "flota" | "traslado"; biz: string; esEs: string; esEn: string };
 export type DraftPl = { id: string | null; nameEs: string; nameEn: string; descEs: string; descEn: string; k: string; dur: string; w: string; coordina: boolean; q: [string, string][]; a: Record<string, unknown> };
@@ -143,6 +146,7 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
   const crear = d.rubro && conExp ? () => setEd({ t: "perfil", f: draftPerfil(null, kindsOk) }) : undefined;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 1120 }}>
+      {d.cat === "NEG-AUTO" ? <PanelBloques bloques={actividadBloques(d, E2)} /> : null}
       <PanelBloques bloques={[cabeza, { type: "group", k: E2("CÓMO SE COMPORTA", "HOW IT BEHAVES"), first: true },
         ...(perfilKv ? [perfilKv, ...(puede ? [{ type: "acts", items: [{ l: E2("Editar cómo se comporta", "Edit how it behaves"), v: "action", icon: "edit", onClick: () => setEd({ t: "perfil", f: draftPerfil(p, kindsOk) }) }] } as Bloque] : [])]
           : [{ type: "empty", icon: "grid", t: E2("Sin experiencia propia: se comporta como la categoría", "No experience of its own: it behaves like the category"),
@@ -166,4 +170,22 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
         ? <A.AuditLog rows={d.historial.slice(0, 8).map((x) => ({ who: x.quien ?? E2("Equipo", "Team"), initials: (x.quien ?? "E").slice(0, 1), action: VERBO_SUB(E2)[x.action] ?? x.action, before: val(x.before), after: val(x.after), why: x.reason ?? undefined, when: hace(x.at, ahora, E2) }))} />
         : <A.AdminNote tone="info" icon="folder">{E2("Nadie del equipo ha hecho cambios aquí todavía.", "No one on the team has made changes here yet.")}</A.AdminNote>}
     </div>);
+}
+
+/* E-2 · La actividad de la subcategoría (30 días, sin las de ejemplo, con el mínimo de casos: una cifra chica sale «menos de N») y los enlaces a Analítica
+   › Hogar y Auto y a las colas filtradas por ella. Comparado con Yelp for Business y Thumbtack Pro (el embudo por servicio a un toque de la ficha). */
+function actividadBloques(d: SubExp, E2: EF): Bloque[] {
+  const go = (u: string) => () => { window.location.href = u; };
+  const links: Bloque = { type: "acts", items: [
+    { l: E2("Ver en Analítica", "See in Analytics"), v: "secondary", icon: "grid", onClick: go(`/admin/analitica?tab=ha&sub=${encodeURIComponent(d.id)}`) },
+    { l: E2("Sus cotizaciones", "Its quotes"), v: "secondary", icon: "quote", onClick: go(`/admin/colas/cotizaciones?sub=${encodeURIComponent(d.id)}`) },
+    ...(["NEG-AUTO-33", "NEG-AUTO-34", "NEG-AUTO-35"].includes(d.id) ? [{ l: E2("Sus urgencias", "Its emergencies"), v: "secondary", icon: "truck", onClick: go(`/admin/colas/urgencias?sub=${encodeURIComponent(d.id)}`) }] : []),
+    { l: E2("Sus citas", "Its bookings"), v: "secondary", icon: "calendar", onClick: go(`/admin/transacciones?tab=auto&sub=${encodeURIComponent(d.id)}`) }] };
+  const a = d.actividad, n = d.minCasos ?? 0, c = (v: number | null | undefined) => (v == null ? E2(`menos de ${n}`, `under ${n}`) : String(v));
+  if (!a) return [{ type: "group", k: E2("ACTIVIDAD · 30 DÍAS", "ACTIVITY · 30 DAYS"), first: true }, links];
+  return [{ type: "group", k: E2("ACTIVIDAD · 30 DÍAS", "ACTIVITY · 30 DAYS"), first: true },
+    { type: "kv", cols: 4, items: [{ k: E2("CITAS", "BOOKINGS"), v: c(a.citas) }, { k: E2("COTIZACIONES", "QUOTES"), v: c(a.pq) }, { k: E2("FLOTAS", "FLEETS"), v: c(a.flota) }, { k: E2("TRASLADOS", "TRANSPORT"), v: c(a.tr) },
+      { k: E2("PIEZAS", "PARTS"), v: c(a.pz) }, { k: E2("URGENCIAS", "EMERGENCIES"), v: c(a.em) }, { k: E2("A CITA O APARTADO", "TO BOOKING OR HOLD"), v: a.conv == null ? "—" : `${a.conv} %` },
+      { k: E2("RESPUESTA MEDIANA", "MEDIAN REPLY"), v: a.resp_min == null ? "—" : `${a.resp_min} min` }, { k: E2("NEGOCIOS ACTIVOS", "ACTIVE BUSINESSES"), v: `${a.negocios} (${a.pro} Pro)` }] },
+    { type: "note", tone: "info", icon: "shield", t: E2(`Sin las de ejemplo. Una cifra con menos de ${n} casos no se muestra.`, `Sample data excluded. A figure with fewer than ${n} cases is not shown.`) }, links];
 }

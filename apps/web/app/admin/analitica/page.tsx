@@ -1,7 +1,7 @@
 import { cifrasAlcohol } from "@/lib/admin-alcohol";
 import { requerir } from "@/lib/admin";
 import { appsAnalitica, busquedasSinResultado, compaSoporteAnalitica, comunidadAnalitica, confianza, contactosYVistas, dinero, embudo, embudos, eventosAnalitica, feInmAutos, fiestasTransporte,
-  gente, hogarAuto, inscripcionesAnalitica, mercadosTiendas, noche, PERIODOS, retencionCohortes, saludPro } from "@/lib/admin-analitica";
+  gente, hogarAuto, autoPorSub, inscripcionesAnalitica, mercadosTiendas, noche, PERIODOS, retencionCohortes, saludPro } from "@/lib/admin-analitica";
 import { sinOferta } from "@/lib/admin-catalogo";
 import { idioma } from "@/lib/idioma";
 import { analisisAparte } from "@/lib/db-analisis";
@@ -26,7 +26,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (tab === "trust") d.confianza = await confianza(s, dias);
   if (tab === "nosup") [d.nosup, d.sinRes] = await Promise.all([sinOferta(s), busquedasSinResultado(s, 30)]);
   if (tab === "sp") d.sp = await saludPro(s, dias);
-  if (tab === "ha") d.ha = await hogarAuto(s, dias);
+  // E-2 · ?sub= la subcategoría con que se abre (el enlace de Catálogo › Experiencia y servicios).
+  if (tab === "ha") { [d.ha, d.autoSub] = await Promise.all([hogarAuto(s, dias), autoPorSub(s, dias)]); d.subIni = /^NEG-AUTO-\d{2,3}$/.test(sp.sub ?? "") || sp.sub === "sin" ? sp.sub! : null; }
   if (tab === "alc") d.alc = await cifrasAlcohol(s); // 9al-7
   if (tab === "mt") d.mt = await mercadosTiendas(s, dias);
   if (tab === "ft") d.ft = await fiestasTransporte(s, dias);
