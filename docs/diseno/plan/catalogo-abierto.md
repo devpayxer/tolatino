@@ -1,0 +1,109 @@
+# Catálogo abierto · la base del catálogo por subcategoría para cualquier categoría (plan del 21 dic; CT, CX)
+
+> Bloque 2 de `categorias-por-subcategoria.md`. Hoy el motor de Auto (perfiles, servicios sugeridos, familias, botón por servicio) está cerrado a
+> `NEG-AUTO` en 10 sitios (`docs/mapas/catalogo-por-subcategoria.md` §7). Este mandato lo abre para que el bloque 3 (las listas de las 16 categorías,
+> que aprueba el fundador) sea **solo datos**: un archivo `packages/db/catalogo/<categoría>.json` por categoría, sin tocar código.
+> Migraciones desde la **0519**. **Comparado (regla 4):** Fresha y Vagaro (al dar de alta un salón, el menú de servicios sale de plantillas por tipo de
+> negocio, con duración y sin precio impuesto), Square y Toast (alta por tipo de negocio con artículos sugeridos y su unidad: por pieza, por libra),
+> Thumbtack (cada categoría con sus servicios y sus preguntas al cliente) y Yelp (atributos propios por categoría, editados por el equipo, no por
+> nombre). Se toma: plantillas por tipo, el precio siempre del negocio, unidad correcta por producto, preguntas por servicio y el tipo como dato del
+> catálogo, nunca deducido del nombre.
+
+## Hoy (mapa del 21 dic, con el barrido de solo lectura)
+- **Cerrado a Auto:** `CATEGORIAS_CON_EXPERIENCIA = ["NEG-AUTO"]`; `FAMILIAS` fijas (10 de Auto) en el código y en el check de `subcategory_profiles.family`;
+  `KINDS` solo de Auto y Hogar; el generador lee solo `auto.json`; `perfilSub` de la lista de categoría solo para `NEG-AUTO`; el guardián
+  `catalogoPorSubcategoria` nombra rutas y listas de Auto.
+- **El «tipo de negocio» se deduce del NOMBRE de la subcategoría** en 9 mapas (`proKind`, `KS` de Noche, `KS_INM`, `KS_FE`, `KS_EDU`, `KS` de
+  Transporte, `KS_AUTOS`, `KS_DEP`, `KS_NINOS`) más `LUGAR_SQL` (por id, en SQL). Renombrar una subcategoría en el Super Admin cambia su flujo sin
+  aviso. Cinco tablas tienen `kind_override`; solo Noche lo deja cambiar en el Super Admin.
+- **Alta («Publica tu negocio»):** fuera de Auto, los artículos se guardan solo como JSON en `businesses.category_attrs.items` (nadie los convierte en
+  filas de `items`); los sugeridos salen de listas fijas de `lib/onb/datos.ts` elegidas por expresión regular sobre el nombre (`FLOW[cat].pick`).
+- **Plantillas:** `service_templates` solo describe servicios (`svc_kind`); no hay plantilla de producto (unidad, por libra, talla).
+
+## Qué se construye
+1. **CA-1 Base (0519-0521).** (a) `categories.catalog_on` (experiencia por subcategoría encendida; nace encendida solo en `NEG-AUTO`) reemplaza
+   `CATEGORIAS_CON_EXPERIENCIA`. (b) `catalog_families (category_id, key, sort, name {es,en}, status)`: las familias por categoría; se cargan las 10
+   de Auto; el check fijo de `family` se cambia por un disparador que exige una familia encendida de la categoría de esa subcategoría. (c) `catalog_kinds
+   (category_id, key, sort, name {es,en})` y `subcategories.kind`: el tipo de negocio es un dato de la subcategoría, validado por disparador contra
+   los tipos de su categoría; la migración lo llena con los mismos valores que dan hoy los 9 mapas (generado por script desde los mapas, no a mano).
+   (d) `service_templates` gana `module` (`svc`, `menu`, `shop`), `unit` y `shop_kind` con los mismos checks de `items`; `svc_kind` solo en `svc`.
+   (e) `KINDS` por categoría (formas de cobrar que acepta cada motor: oficios, citas, Salud y Pro, Fiestas, Transporte, Noche, inscripciones, Fe)
+   en `lib/catalogo-kinds.ts`, la única lista; el perfil y la plantilla se validan contra la de su categoría.
+2. **CA-2 Motor general.** `lib/catalogo-sub.ts` y `-comun.ts` sin nada de Auto en lo común (`familiasDe(cat)` de la base; lo de vehículo queda en
+   un archivo de Auto); `generar.mjs <categoría>` lee cualquier `packages/db/catalogo/<categoría>.json` (servicios y productos); `perfilSub` y el botón por
+   servicio para toda categoría con `catalog_on`; el guardián `catalogoPorSubcategoria` deja de nombrar Auto y exige lo mismo para todas.
+3. **CA-3 El tipo sale de la base.** Los 9 mapas por nombre se reemplazan por `subcategories.kind` (con `kind_override` del negocio delante, como hoy).
+   El servidor lo lee en la misma consulta que ya trae la subcategoría (sin N+1) y lo pasa a las pantallas que hoy lo calculan en el cliente. Una
+   prueba compara, para cada subcategoría viva, el tipo de la base con el que daba el mapa (iguales). El Super Admin: el tipo de cada subcategoría en
+   Catálogo y el «tipo forzado» del negocio en la ficha 360 para las 9 categorías (hoy solo Noche), con motivo y auditoría.
+4. **CA-4 Super Admin › Catálogo.** Por categoría: interruptor «Experiencia por subcategoría» (solo con al menos una familia y un perfil; con motivo),
+   familias (agregar, renombrar, ordenar, apagar; nada se borra), tipos (lista) y el editor de perfiles y plantillas de hoy para cualquier categoría
+   encendida, con plantillas de producto (unidad, por libra, talla). Permiso `cat/editar`, auditoría, motivo.
+5. **CA-5 Alta, panel y página para cualquier categoría encendida.** «Publica tu negocio» toma los sugeridos de las plantillas (como Auto) y crea
+   filas reales en `items` (servicios por el validador de su motor; productos `menu`/`shop` con su unidad), sin precio y sin venderse hasta que el
+   dueño lo pone; «Sugeridos para tu negocio» del panel igual; la ficha y la lista usan el botón del perfil. Las categorías apagadas siguen como hoy
+   (listas de `datos.ts`, JSON): nada cambia para ellas hasta que el bloque 3 cargue su lista y se encienda.
+6. **CA-6 Pruebas y ayuda.** Una categoría de prueba encendida con su archivo (`pruebas/catalogo/prueba.json`: familias, tipos, 3 perfiles, servicios y
+   productos) recorre las tres puntas; `cat-tipos-igual` (tipo de la base = mapa de hoy); ayuda ES/EN del admin («Experiencia por subcategoría»,
+   «Familias y tipos», «Plantillas de producto»).
+
+## Lista de comprobaciones (cada regla es una prueba)
+| # | Regla | Dónde |
+|---|---|---|
+| 1 | Un perfil solo usa una familia encendida de su categoría; una plantilla solo formas de cobrar de su categoría | disparador + e2e admin + `alrevesCatalogoAbierto` |
+| 2 | El tipo de cada subcategoría viva es el mismo que daba el mapa por nombre (antes de borrar los mapas) | `cat-tipos-igual` |
+| 3 | Renombrar una subcategoría no cambia su tipo ni su flujo | e2e admin |
+| 4 | Encender una categoría exige familias y perfiles; apagarla no borra nada y la página vuelve a lo de antes | e2e admin |
+| 5 | El alta de una categoría encendida crea filas en `items` sin precio y sin venderse; las apagadas siguen igual | e2e alta + `altaConServicios` (ampliado) |
+| 6 | Cada acción del catálogo pide `cat/editar`, motivo y deja auditoría; el equipo no actúa sobre su propio negocio | `catalogoPorSubcategoria`, `equipoNoActuaSobreSuNegocio` |
+| 7 | Auto sigue igual (sus 10 familias, sus pruebas por familia en verde) | `auto-familias` |
+
+## Piezas, orden y modelos
+En serie CA-1 → CA-2 → (CA-3 ∥ CA-4) → CA-5 → CA-6 (CA-3 y CA-4 tocan archivos distintos). CA-1 y CA-2: Opus (migraciones, motor y guardián).
+CA-3, CA-4 y CA-5: Sonnet sobre el patrón de Auto, con su prueba; CA-5 toca el alta (datos del negocio): Opus. Revisión de dos miradas (permisos y
+datos; migraciones y carreras) en una ronda al final; el plan, antes de construir.
+
+## Costo
+1,5 a 2 días; ~12 % de los tokens de la semana.
+
+## No entra (va al bloque 3 o 4)
+Las listas de las 16 categorías (datos, las aprueba el fundador), los flujos compartidos (a domicilio, pedir a hasta 3, documentos antes de la cita,
+despacho) y las preguntas nuevas al cliente fuera de las de hoy (`ask`): el vocabulario se abre cuando llegue su flujo.
+
+## Cambios de la revisión del plan (21 dic; otro modelo, dos miradas: 8 bloqueaban, todos entran)
+1. **Sin precio no se vende, en toda categoría encendida** (bloqueaba): `AUTO_CON_PRECIO`, `SERVICIOS_CONTADOS`, `perfil_fuerza` (0509), `acciones-servicios.ts`
+   (`servicioGuardar`, `servicioVisible`), `acciones-oficios.ts` y `oficios.ts` pasan de «NEG-AUTO» a «subcategoría de una categoría con `catalog_on`»; el
+   guardián `servicioSinPrecioOculto` se generaliza con un caso por motor.
+2. **Productos sin precio** (bloqueaba): `PLATO_VIVO` y `PRODUCTO_MERCADO_VIVO` no miran `sell`; un disparador sobre `items` impide `status = 'live'` con
+   precio 0 cuando `template_id` no es nulo (el servidor decide), y los predicados lo repiten.
+3. **La vista `subcategorias_vivas`** (`select s.*`, 0020) no ve una columna nueva: la 0519 la rehace con la columna al final y una prueba lo comprueba.
+4. **Desempate por negocio** (bloqueaba): con varias subcategorías, hoy unos mapas toman la primera del negocio y otros la primera del mapa; `subcategories.business_type`
+   lleva un `rank` por categoría que reproduce el orden de hoy, y la prueba compara **por negocio** sobre las combinaciones reales, no solo por subcategoría.
+   `LUGAR_SQL` (Comida, por id y `operation`) queda fuera: no es una subcategoría.
+5. **El relleno cubre `off` y `merged`**, empareja por categoría y nombre, escribe explícito el valor por defecto de cada mapa y deja la lista de lo que no
+   empareja en el repositorio para revisión; `business_type` nulo solo mientras la categoría no tiene tipos (disparador); sin tocar `updated_at`.
+6. **Mover una subcategoría** a otra categoría se rechaza si tiene perfil, plantillas o servicios ligados; el disparador de `subcategories` corre también con
+   `update of category_id`; «Agregar subcategoría» pide el tipo cuando la categoría los tiene.
+7. **Orden único de bloqueos:** categoría → familias/tipos → subcategoría → perfil → plantilla. Encender bloquea la categoría (`for update`) y comprueba
+   familias y perfiles dentro; perfil y plantilla leen `catalog_on` con `for share`; apagar una familia o un tipo en uso se rechaza (cuenta perfiles,
+   subcategorías y tipos forzados); apagar una categoría con servicios vivos se permite, auditado con el conteo de negocios.
+8. **Permiso propio** (bloqueaba): encender o apagar una categoría y cambiar el tipo de una subcategoría piden `cat/encender` (Admin), con antes y después,
+   motivo y conteo de negocios en la auditoría. El tipo del negocio se calcula al leer (sin copiarlo a `businesses`).
+9. Los tipos se siembran por migración (el admin renombra, ordena y apaga; no inventa claves: los checks de `kind_override` siguen valiendo); el tipo
+   forzado del negocio se valida contra los de su categoría, avisa al dueño y entra en `equipoNoActuaSobreSuNegocio`.
+10. Perfiles solo de producto: `kinds` admite vacío y `svc_kind` nulo cuando `module` no es `svc`; columnas nuevas `not valid` y luego `validate`.
+11. `ask` y `biz_fields` por categoría: fuera de Auto, sin placa, VIN ni datos de taller hasta que llegue su flujo.
+12. Nombres: `business_type` (tipo de negocio) frente a `kinds` (formas de cobrar); `catalog_business_types` con `status`.
+13. La referencia del tipo de hoy (por subcategoría y por combinación de negocio) se congela en `pruebas/catalogo/tipos-referencia.json`, generada por el
+    mismo script que escribe el relleno, y sobrevive al quitar los mapas.
+14. La 0519 en una transacción: siembra las 10 familias de Auto, verifica con `do $$` que todo perfil tiene la suya, crea el disparador y al final suelta el
+    check; `lock_timeout` de 5 s. Primero migración, después código.
+15. El guardián detecta perfiles con familia apagada o inexistente; las claves de familia y tipo con check `^[a-z0-9_]{2,40}$`.
+16. El alta lee `catalog_on` con `for share`, acepta solo plantillas de la base y encendidas, con el tope por subcategoría; `altaConServicios` con un caso
+    por motor (`svc`, `menu`, `shop`): cero filas visibles y cero a la venta tras el alta.
+17. La categoría de prueba la crea solo el montaje de las pruebas (nunca una migración); el generador numera fuera de las reservadas; `on conflict do
+    nothing` no corrige lo ya cargado: anotado en el mapa.
+18. CA-2 y CA-5 nombran `oficioGuardar` (`rubroDe(cat)!`), `oficios-publico.ts`, `visitas.ts` y `solicitudes.ts` (filtros `NEG-AUTO`/`NEG-HOGAR`), con una
+    prueba de la categoría de prueba por cada uno.
+
+**Costo revisado:** 2 a 2,5 días; ~15 % de los tokens de la semana.
