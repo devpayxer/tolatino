@@ -210,3 +210,107 @@ export async function rellenarVehiculoCitas(tanda = RELLENO_TANDA): Promise<numb
     return (a.rowCount ?? 0) + (b.rowCount ?? 0);
   });
 }
+
+/* ── D-2 · Mis vehículos y el historial por vehículo (plan auto-d.md, puntos 1 y 2; reglas 1-5; cambios 8, 12) ──────────────────────────────
+   Comparado (regla 4): Carfax Car Care (garaje, retiros por modelo y año, «lo hice yo») y Openbay / YourMechanic (historial que se llena solo con
+   cada servicio, con su recibo). Todo sale con el user_id de la sesión: el vehículo de otra persona «no existe» (null). Paginado por cursor. */
+export type CitaVeh = { numero: string; negocio: string; svc: Bi; ymd: string; st: "ok" | "done"; paso: string | null; total: number; millas: number | null;
+  garantia: { m: number; mi: number | null; hasta: string; vigente: boolean } | null; aprobado: { t: Bi; tot: number }[]; pendiente: { t: Bi; urg: "now" | "soon" | "later" }[] };
+export type ServicioPropio = { id: string; ymd: string; millas: number | null; que: string; nota: string | null };
+export type SolVeh = { numero: string; mode: string; que: Bi; ymd: string };
+export type Pagina<T> = { filas: T[]; sigue: string | null };
+export const HIST_POR_PAGINA = 10;
+export const SERV_POR_PAGINA = 10;
+export const MAX_SERVICIOS = 300;
+const CUR_HIST = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z)\|(\d{1,18})$/;
+const CUR_SERV = /^(\d{4}-\d{2}-\d{2})\|([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+
+/* Las citas de ESE vehículo y de ESA persona (operations.vehicle_id, índice operations_vehiculo_idx), lo más nuevo primero, por cursor (scheduled_at,
+   id: operations no tiene created_at). Confirmadas y entregadas (no las que no llegaron). Millaje de entrada: la lectura del taller de esa cita, o el
+   que la persona dio al reservar. Garantía: la del taller (trade_settings) desde el día de la entrega. Del estimado vigente y sus extras: lo aprobado
+   y lo rechazado («Recomendado pendiente», con su título copiado de la línea). El relleno de vehicle_id puede no haber acabado (cambio 14). */
+export async function historial(userId: string, vehiculo: string, cursor: string | null = null): Promise<Pagina<CitaVeh> | null> {
+  if (!(await mio(userId, vehiculo))) return null;
+  const m = CUR_HIST.exec(String(cursor ?? ""));
+  const L = (await db().query<CitaVeh & { k: string; iso: string }>(
+    `select o.id::text as k, o.number as numero, b.name as negocio, coalesce(o.details->'svc', jsonb_build_object('es', '', 'en', '')) as svc,
+            (o.scheduled_at at time zone c.timezone)::date::text as ymd, case when o.status = 'done' then 'done' else 'ok' end as st, o.status_detail as paso, coalesce(o.total_cents, 0) as total,
+            coalesce((select x.miles from vehicle_odometer x where x.operation_id = o.id and x.user_id = $1 and x.vehicle_id = $2::uuid and x.removed_at is null order by (x.source = 'taller') desc, x.id limit 1),
+                     case when o.details->'veh'->>'mi' ~ '^[0-9]{1,7}$' then (o.details->'veh'->>'mi')::int end) as millas,
+            case when o.status = 'done' and o.done_at is not null and coalesce(t.warranty_months, 0) > 0 then jsonb_build_object('m', t.warranty_months, 'mi', t.warranty_miles,
+                   'desde', (o.done_at at time zone c.timezone)::date::text, 'hoy', (now() at time zone c.timezone)::date::text) end as garantia,
+            coalesce(l.ap, '[]'::jsonb) as aprobado, coalesce(l.no, '[]'::jsonb) as pendiente,
+            to_char(o.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as iso
+       from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id left join trade_settings t on t.business_id = o.business_id
+       left join lateral (select jsonb_agg(jsonb_build_object('t', x.title, 'tot', coalesce(x.final_cents, x.line_total_cents)) order by x.sort, x.id) filter (where x.decision = 'ok') as ap,
+                                 jsonb_agg(jsonb_build_object('t', x.title, 'urg', x.urgency) order by x.sort, x.id) filter (where x.decision = 'no') as no
+                            from estimate_lines x
+                           where x.operation_id = o.id and (x.is_extra or x.estimate_id = (select e.id from estimates e where e.operation_id = o.id and e.status <> 'superseded' order by e.version desc limit 1))) l on true
+      where o.vehicle_id = $2::uuid and o.user_id = $1 and o.kind = 'appointment' and o.status in ('confirmed', 'done') and coalesce(o.status_detail, '') <> 'noshow'
+        and ($3::timestamptz is null or (o.scheduled_at, o.id) < ($3::timestamptz, $4::bigint))
+      order by o.scheduled_at desc, o.id desc limit ${HIST_POR_PAGINA + 1}`, [userId, vehiculo, m ? m[1] : null, m ? m[2] : null])).rows;
+  const filas = L.slice(0, HIST_POR_PAGINA), u = filas[filas.length - 1];
+  return { filas: filas.map(({ k: _k, iso: _i, garantia: g, ...x }) => ({ ...x, garantia: g ? vigencia(g as unknown as GarantiaDb) : null })), sigue: L.length > HIST_POR_PAGINA && u ? `${u.iso}|${u.k}` : null };
+}
+/* «Vigente hasta»: el día de la entrega más los meses de garantía del taller (una sola suma, no encadenada); si ese mes no tiene el día, el último del
+   mes (31 ene + 1 mes = 28 o 29 feb). Las fechas son las de la ciudad de la cita. */
+type GarantiaDb = { m: number; mi: number | null; desde: string; hoy: string };
+function vigencia(g: GarantiaDb): NonNullable<CitaVeh["garantia"]> {
+  const [y, mo, d] = g.desde.split("-").map(Number) as [number, number, number];
+  const t = (mo - 1) + g.m, ay = y + Math.floor(t / 12), am = t % 12, ult = new Date(Date.UTC(ay, am + 1, 0)).getUTCDate();
+  const hasta = `${ay}-${String(am + 1).padStart(2, "0")}-${String(Math.min(d, ult)).padStart(2, "0")}`;
+  return { m: g.m, mi: g.mi, hasta, vigente: hasta >= g.hoy };
+}
+
+/* Lo que pidió para ese vehículo (pre-estimados, cotizaciones, piezas, urgencias): las 10 más nuevas; la lista entera está en Mis cotizaciones. */
+export async function solicitudesDe(userId: string, vehiculo: string): Promise<SolVeh[] | null> {
+  if (!(await mio(userId, vehiculo))) return null;
+  return (await db().query<SolVeh>(
+    `select r.number as numero, r.mode, case when r.mode = 'pz' and nullif(r.form->>'pieza', '') is not null then jsonb_build_object('es', r.form->>'pieza', 'en', r.form->>'pieza')
+            else coalesce(r.form->'svc', jsonb_build_object('es', '', 'en', '')) end as que, (r.created_at at time zone ci.timezone)::date::text as ymd
+       from service_requests r join cities ci on ci.id = r.city_id
+      where r.user_id = $1 and r.vehicle_id = $2::uuid order by r.created_at desc, r.id desc limit 10`, [userId, vehiculo])).rows;
+}
+
+/* «Lo hice yo» (servicio propio): fecha, millaje, qué y nota. Texto limpio (sin caracteres de control ni invisibles) y con tope. */
+const limpiarTxt = (s: unknown, max: number) => String(s ?? "").normalize("NFC").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+export type ServicioIn = { fecha: string; millas?: number | null; que: string; nota?: string | null };
+export function validarServicio(p: ServicioIn): { ok: true; v: { fecha: string; mi: number | null; que: string; nota: string | null } } | { ok: false; msg: Bi } {
+  const fecha = String(p?.fecha ?? ""), t = Date.parse(`${fecha}T12:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== fecha || fecha < "1950-01-01" || t > Date.now() + 864e5)
+    return { ok: false, msg: { es: "Elige la fecha (hoy o antes).", en: "Pick the date (today or before)." } };
+  const mi = p?.millas == null || p.millas === ("" as never) ? null : Math.round(Number(p.millas));
+  if (mi != null && !(mi >= 0 && mi <= MILLAS_MAX)) return { ok: false, msg: { es: "Revisa el millaje.", en: "Check the mileage." } };
+  const que = limpiarTxt(p?.que, 80), nota = limpiarTxt(p?.nota, 300) || null;
+  if (que.length < 2) return { ok: false, msg: { es: "Escribe qué le hiciste.", en: "Type what you did." } };
+  return { ok: true, v: { fecha, mi, que, nota } };
+}
+export async function agregarServicio(userId: string, vehiculo: string, p: ServicioIn): Promise<ResVeh> {
+  if (!esId(userId) || !esId(vehiculo)) return NO_EXISTE;
+  const V = validarServicio(p);
+  if (!V.ok) return V;
+  const v = V.v;
+  return tx(async (c) => {
+    await candado(c, userId);
+    const n = (await c.query<{ n: number }>(`select count(*)::int as n from vehicle_services where user_id = $1 and vehicle_id = $2::uuid and removed_at is null`, [userId, vehiculo])).rows[0]!.n;
+    if (n >= MAX_SERVICIOS) return { ok: false as const, msg: { es: "Este vehículo ya tiene 300 servicios anotados. Quita alguno para anotar otro.", en: "This vehicle already has 300 logged services. Remove one to log another." } };
+    const r = await c.query<{ id: string }>(`insert into vehicle_services (user_id, vehicle_id, city_id, done_on, miles, what, note)
+        select v.user_id, v.id, ${CIUDAD_DE("v.user_id")}, $3::date, $4, jsonb_build_object('es', $5::text, 'en', $5::text), $6 from user_vehicles v where v.id = $1::uuid and v.user_id = $2 and v.removed_at is null returning id::text`,
+      [vehiculo, userId, v.fecha, v.mi, v.que, v.nota]);
+    return r.rows[0] ? { ok: true as const, id: r.rows[0].id } : NO_EXISTE;
+  });
+}
+export async function quitarServicio(userId: string, id: string): Promise<boolean> {
+  if (!esId(userId) || !esId(id)) return false;
+  return ((await db().query(`update vehicle_services set removed_at = now() where id = $1::uuid and user_id = $2 and removed_at is null`, [id, userId])).rowCount ?? 0) > 0;
+}
+export async function servicios(userId: string, vehiculo: string, cursor: string | null = null): Promise<Pagina<ServicioPropio> | null> {
+  if (!(await mio(userId, vehiculo))) return null;
+  const m = CUR_SERV.exec(String(cursor ?? ""));
+  const L = (await db().query<ServicioPropio>(
+    `select s.id::text, s.done_on::text as ymd, s.miles as millas, s.what->>'es' as que, s.note as nota from vehicle_services s
+      where s.vehicle_id = $2::uuid and s.user_id = $1 and s.removed_at is null and ($3::date is null or (s.done_on, s.id) < ($3::date, $4::uuid))
+      order by s.done_on desc, s.id desc limit ${SERV_POR_PAGINA + 1}`, [userId, vehiculo, m ? m[1] : null, m ? m[2] : null])).rows;
+  const filas = L.slice(0, SERV_POR_PAGINA), u = filas[filas.length - 1];
+  return { filas, sigue: L.length > SERV_POR_PAGINA && u ? `${u.ymd}|${u.id}` : null };
+}
