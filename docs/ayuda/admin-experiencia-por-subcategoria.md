@@ -16,8 +16,18 @@ que ya publicaron).
 3. Escribe el motivo y toca **Encender** (o **Apagar**). Queda en el historial de la categoría.
 
 ## Revisar una categoría cargada y apagada
-La lista de una categoría se carga **apagada**: ningún negocio ni cliente ve nada nuevo, y el equipo la revisa entera aquí antes de encenderla. Hoy está así
-**Hogar**: 10 familias, 58 subcategorías con su experiencia y 586 servicios sugeridos.
+La lista de una categoría se carga **apagada**: ningún negocio ni cliente ve nada nuevo, y el equipo la revisa entera aquí antes de encenderla. Hoy están así:
+
+| Categoría | Familias | Subcategorías con experiencia | Sugeridos | Apagados por permiso | Apagados hasta que los revise un abogado |
+|---|---|---|---|---|---|
+| Hogar | 10 | 58 | 586 | 7 | 0 |
+| Fiestas | 10 | 56 | 540 | 5 | 9 |
+| Iglesias | 9 | 43 | 360 | 0 | 4 |
+
+En **Fiestas** además hay 3 subcategorías enteras en permiso: Brincolines e inflables (inspección de inflables), Fotografía con dron (certificado de piloto de
+dron FAA) y Limosina y party bus (permiso de transporte de pasajeros). Esto vale **aunque la categoría esté apagada**: lo que un negocio ya tenía publicado
+ahí sigue; lo que publique desde la carga no sale sin ese permiso verificado. Las 45 **visitas** de Fiestas todavía no se sugieren al negocio: entran cuando
+el negocio pueda marcarlas «Gratis».
 1. En Catálogo abre la categoría. La nota **Cargada y apagada** lo dice; debajo están sus **Familias** y, en **Sugeridos apagados**, los que no se pueden encender
    todavía, cada uno con el permiso que pide y el motivo.
 2. En la lista de subcategorías, cada una dice cuántos servicios sugeridos tiene, cuántos apagados y su familia. Abre **Experiencia y servicios** para ver cómo se
@@ -37,6 +47,8 @@ La lista de una categoría se carga **apagada**: ningún negocio ni cliente ve n
 | La enciendes | Cambian el botón de la tarjeta en la lista, los chips de familia, las especialidades de la ficha, los sugeridos del panel, «Publica tu negocio» (deja su lista con precios de ejemplo) y Buscar encuentra por sus otros nombres lo que un negocio agregue de los sugeridos. **No cambian** los servicios que ya tiene cada negocio, sus precios, sus citas, sus urgencias ni sus cotizaciones. |
 | Un sugerido dice **Pide permiso** | Está apagado y no lleva interruptor: sigue así hasta que To’Latino pueda comprobar ese permiso. Nadie lo ve como sugerido ni lo puede agregar. |
 | Un sugerido dice **Lo revisa un abogado** | Está apagado hasta que se revise. |
+| Un negocio publica algo en una subcategoría que pide permiso entera (Fiestas) | No sale en su página, en la lista ni en Buscar, y no se reserva, hasta que tenga ese permiso verificado. Lo publicado antes sigue (sin plazo mientras el fundador no ponga uno). |
+| Iglesias: un sugerido gratis o con donativo | Se agrega sin precio y sin vender; sale cuando el negocio lo marca «Gratis» o pone el donativo. |
 | Un sugerido trae opciones (por ejemplo, tamaño de la casa) | Se guardan en la lista y se ven en **Ver**. No se copian al servicio del negocio hasta que él pueda ponerle precio a cada una. |
 | Tu rol edita el catálogo pero no tiene cat/encender | Dice «Tu rol no enciende el catálogo ni cambia el tipo de negocio: lo hace un Admin.» El servidor lo rechaza igual si se intenta por otro lado. |
 | Dos personas tocan la misma categoría a la vez | La categoría se bloquea mientras se comprueba: la segunda ve el estado ya cambiado. |
@@ -65,8 +77,19 @@ of businesses already listed).
 3. Write the reason and tap **Turn on** (or **Turn off**). It stays in the category’s history.
 
 ### Review a category that is loaded and off
-A category’s list is loaded **off**: no business or customer sees anything new, and the team reviews all of it here before turning it on. **Home** is like
-this today: 10 families, 58 subcategories with their experience and 586 suggested services.
+A category’s list is loaded **off**: no business or customer sees anything new, and the team reviews all of it here before turning it on. These are
+loaded and off today:
+
+| Category | Families | Subcategories with experience | Suggestions | Off: needs a permit | Off: needs a lawyer’s review |
+|---|---|---|---|---|---|
+| Home | 10 | 58 | 586 | 7 | 0 |
+| Parties | 10 | 56 | 540 | 5 | 9 |
+| Churches | 9 | 43 | 360 | 0 | 4 |
+
+In **Parties**, 3 whole subcategories also need a permit: Bounce house & inflatables (inflatable inspection), Drone photography (FAA remote pilot
+certificate) and Limo & party bus (passenger transportation permit). This applies **even while the category is off**: what a business had already published
+there stays; what it publishes after the load does not show without that verified permit. The 45 Parties **visits** are not suggested to businesses yet: they
+come once a business can mark them “Free”.
 1. In Catalog open the category. The **Loaded and off** note says so; below it are its **Families** and, under **Suggestions that are off**, the ones that can’t be
    turned on yet, each with the permit it needs and the reason.
 2. In the subcategory list, each one says how many suggested services it has, how many are off and its family. Open **Experience and services** to see how it
