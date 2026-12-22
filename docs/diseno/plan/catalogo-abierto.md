@@ -107,3 +107,8 @@ despacho) y las preguntas nuevas al cliente fuera de las de hoy (`ask`): el voca
     prueba de la categoría de prueba por cada uno.
 
 **Costo revisado:** 2 a 2,5 días; ~15 % de los tokens de la semana.
+
+## Antes de encender otra categoría (bloque 3; lo dejó anotado CA-2a)
+- `tienePrecio` (lib/oficios.ts) trata como «sin precio» la visita gratis de Hogar, lo gratis de Iglesias y la forma `free`: decidir por categoría qué formas
+  pueden valer $0 antes de encenderla (si no, su servicio gratis no saldría).
+- Platos y productos de plantilla a $0 no salen en ninguna categoría (disparador de la 0519 y PLATO_VIVO / PRODUCTO_MERCADO_VIVO): hoy no hay ninguno.
