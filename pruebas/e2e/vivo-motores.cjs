@@ -2,6 +2,7 @@
 // pasarela simulada. En cada motor, crear y aceptar cuando la persona pidió borrar su cuenta, cuando el dueño se fue y cuando el negocio está suspendido: un «no» con
 // su texto neutro en los dos idiomas, sin operación nueva, sin cobro y sin ninguna retención suelta. Lo ya aceptado sigue y se puede cancelar.
 //   · El plan mensual: frena, da la visita ya pagada, no cobra, no lo despierta la tarjeta y sigue desde hoy sin cobrar lo que estuvo parado.
+//   · Cancelar el plan con el negocio ido: la visita pagada que no se dio vuelve entera, una vez; hecha, en curso, en disputa o con el negocio vivo, no.
 //   · La renta que nadie recogió de un negocio que se fue se cancela sin cobrar; la recogida sigue hasta devolverse.
 //   · El precio de una solicitud y la urgencia: puedeEmpezarNuevo.
 // Todo en UNA transacción que se deshace (el interruptor también): no deja nada. Uso: node pruebas/e2e/vivo-motores.cjs
@@ -115,6 +116,62 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       await estado(b, oculto); await PL.barrerPlanes({ numero: num }); s = await sub();
       ok(s.st === 'active' && s.ok === 2 && (await citas()).join() === hoy, `página ${oculto}: el mes se cobra y su visita nace pagada`, { s, c: await citas() });
       await estado(b, 'active');
+    }
+
+    console.log('1b · Cancelar el plan del Hogar con el negocio ido, y un cobro que nunca se mandó');
+    {
+      const CF = L('cobro-fuera'), d0 = P.devolver.bind(P); let devs = [], comoDev = null;
+      P.devolver = async (...a) => { devs.push(a); return comoDev ?? d0(...a); };
+      // Un plan nuevo con su mes cobrado hoy y la visita pagada dentro de 5 días.
+      const pagado = async (cobra = true) => {
+        const b = await negocio('NEG-HOGAR', '{svc}');
+        const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Plan vivo","en":"Live plan"}', 14900, 'plan', '{"fr":"mes"}', true, 'live') returning id::text`, [b])).id;
+        const r = await PL.empezarPlan(yo, { negocio: b, svc: it, fecha: (await PL.opcionesPlan(b, it)).dias[0].fechas[0], pm: PM, clave: id() }, E); if (!r.ok) throw new Error(r.msg.es);
+        const num = r.numero, sub = () => v1(`select s.id::text, s.operation_id::text as op, s.status as st, s.pause_reason as razon, s.charges_ok::int as ok, s.next_visit_on::text as visita, s.next_charge_on::text as cobro from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [num]);
+        await q(`update operations set scheduled_at = ($2::date + time '10:00') at time zone 'America/New_York' where kind = 'appointment' and details->>'plan' = $1`, [num, mas(5)]);
+        await q(`update plan_subscriptions s set next_visit_on = $2::date, next_charge_on = $3::date, updated_at = now() from operations o where o.id = s.operation_id and o.number = $1`, [num, mas(5), hoy]);
+        if (cobra) await PL.barrerPlanes({ numero: num });
+        const s = await sub(), pago = () => v1(`select id::text, status as st, amount_cents::int as monto, refunded_cents::int as dev, (select count(*)::int from refunds r where r.payment_id = p.id) as n, (select r.status from refunds r where r.payment_id = p.id order by r.id desc limit 1) as rst from payments p where p.operation_id = $1::bigint and p.kind = 'plan'`, [s.op]);
+        const cita = () => v1(`select id::text, status as st from operations where kind = 'appointment' and details->>'plan' = $1 order by operations.id desc limit 1`, [num]);
+        const alerta = async () => !!(await v1(`select 1 as x from money_alerts where kind = 'refund_stuck' and subject_id = $1`, [`plan-visita:${s.id}`]));
+        return { b, num, sub, pago, cita, alerta, s0: s, aviso: () => avisados.filter((a) => a.u === yo && /^plan_cancelado/.test(a.tpl)).pop() };
+      };
+      const cancela = (x) => { devs = []; avisados.length = 0; return PL.planCliente(yo, x.num, 'cancelar'); };
+      let x = await pagado(), p = await x.pago(); ok(x.s0.ok === 1 && p.monto === 14900 && p.st === 'captured', 'mes cobrado, visita pagada por delante', { s: x.s0, p });
+      await estado(x.b, 'suspended'); await PL.barrerPlanes({ numero: x.num });
+      ok((await x.sub()).razon === 'negocio' && (await x.cita()).st === 'confirmed', 'suspendido: en pausa por el negocio y la visita pagada en pie');
+      let r = await cancela(x); p = await x.pago(); let s = await x.sub(), av = x.aviso();
+      ok(r.ok && s.st === 'cancelled' && p.dev === 14900 && p.n === 1 && p.rst === 'done' && devs.length === 1 && (await x.cita()).st === 'cancelled', 'cancelar: la visita se quita y vuelve entera, una vez', { r, p, s, n: devs.length });
+      ok(av?.tpl === 'plan_cancelado_dev' && /149/.test(av.v.dinero.es) && /149/.test(av.v.dinero.en) && /149/.test(r.dinero?.es ?? ''), 'el aviso y la pantalla dicen lo que vuelve', { av, r });
+      r = await cancela(x); await PL.barrerPlanes({ numero: x.num }); ok(!r.ok && (await x.pago()).n === 1 && devs.length === 0, 'otra vez: ni se cancela ni se devuelve de nuevo', r);
+
+      x = await pagado(); r = await cancela(x); p = await x.pago(); av = x.aviso();
+      ok(r.ok && !r.dinero && p.dev === 0 && p.n === 0 && av?.tpl === 'plan_cancelado', 'con el negocio vivo, como siempre: no se devuelve', { r, p, av });
+
+      x = await pagado(); await estado(x.b, 'suspended'); await q(`update operations set status = 'done', status_detail = 'done' where id = $1::bigint`, [(await x.cita()).id]);
+      r = await cancela(x); p = await x.pago(); ok(r.ok && p.n === 0 && !(await x.alerta()), 'la visita ya se hizo: no se devuelve', p);
+
+      x = await pagado(); await estado(x.b, 'suspended'); await PL.barrerPlanes({ numero: x.num }); await q(`update operations set scheduled_at = now() - interval '1 hour' where id = $1::bigint`, [(await x.cita()).id]);
+      await q(`update plan_subscriptions set next_visit_on = $2::date where id = $1::bigint`, [x.s0.id, hoy]);
+      r = await cancela(x); p = await x.pago(); ok(r.ok && p.n === 0 && (await x.alerta()) && /revisa/.test(r.dinero.es), 'su hora pasó y nadie la cerró: lo decide el equipo, con su alerta', { r, p });
+
+      x = await pagado(); await estado(x.b, 'suspended'); await q(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, simulated) values ($1, $2::bigint, $3::bigint, $4, 'hzl', 14900, true)`, [`dp_sim_vm_${RUN}`, (await x.pago()).id, x.s0.op, x.b]);
+      r = await cancela(x); ok(r.ok && (await x.pago()).n === 0 && devs.length === 0, 'con una disputa abierta no se devuelve solo', r);
+
+      x = await pagado(); await estado(x.b, 'suspended'); comoDev = { ok: false, codigo: 'red' }; r = await cancela(x); p = await x.pago();
+      ok(r.ok && p.rst === 'pending' && p.dev === 0 && /va en camino/.test(r.dinero.es), 'la pasarela no contesta: queda anotada para el barrido y el texto lo dice', { r, p });
+      const llave1 = devs[0]?.[2]; comoDev = null; devs = []; const RF = (await v1(`select id::text from refunds where payment_id = $1::bigint`, [p.id])).id; await L('cobros').ejecutarDevolucionPago(RF, { barrido: true }); p = await x.pago();
+      ok(p.dev === 14900 && p.n === 1 && devs[0]?.[2] === llave1, 'el reintento va con la misma llave y la termina', { p, llave1, d: devs[0] });
+      x = await pagado(); await estado(x.b, 'suspended'); comoDev = { ok: false, codigo: 'charge_disputed' }; r = await cancela(x); p = await x.pago(); comoDev = null;
+      ok(r.ok && (await x.sub()).st === 'cancelled' && p.rst === 'failed' && p.dev === 0 && /no salió/.test(r.dinero.es) && !!(await v1(`select 1 as x from money_alerts where kind = 'refund_stuck' and business_id = $1`, [x.b])), 'la pasarela dice que no: el plan queda cancelado, alerta al equipo y el texto no promete', { r, p });
+
+      // Un cobro anotado que nunca se mandó, y el negocio (o la persona) se va antes: no sale, se suelta.
+      for (const [que, pon] of [['negocio', (y, si) => estado(y.b, si ? 'suspended' : 'active')], ['persona', (y, si) => borrar(yo, si)]]) {
+        x = await pagado(false); s = x.s0; const a = await CF.anotarCobro({ kind: 'plan', ref: s.id, para: `periodo-${s.cobro}`, op: s.op, negocio: x.b, ciudad: 'hzl', payer: yo, monto: 14900, fee: 0, destino: `acct_sim_${x.b}`, pm: PM, idem: (k) => `plan-${s.id}-${s.cobro}-i${k}`, detalle: { meta: {}, next: s.cobro, day: 1 } });
+        const n0 = fuera.length; await pon(x, true); await PL.terminarCobroPlan(a); const f = await v1(`select status as st, sent_at from offsession_charges where id = $1::bigint`, [a.id]);
+        ok(f.st === 'failed' && !f.sent_at && fuera.length === n0 && !(await x.pago()) && (await x.sub()).ok === 0, `un cobro nunca enviado no sale si se fue: ${que}`, f); await pon(x, false);
+      }
+      P.devolver = d0;
     }
 
     console.log('2 · La renta');

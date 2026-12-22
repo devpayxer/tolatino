@@ -24,7 +24,7 @@ const casos = [
   [G, M, "b.status not in ('draft', 'merged')\n       and (", "b.status not in ('draft', 'merged')\n       or ("],
   [G, L + 'puerta.ts', "where puerta_sigue(d.id) and", "where b.status = 'active' and"],
   // Un cobro nuevo que no pregunta; uno de lo aceptado que sí; responder sí sin saber.
-  [G, LA, 'await puedeCobrarNuevo({ negocio: x.biz, persona: userId }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
+  [G, LA, 'await puedeCobrarNuevo({ negocio: x.biz }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
   [G, ME, 'await puedeCobrarNuevo({ negocio: p.biz, persona: userId }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
   [G, SU, 'await puedeCobrarNuevo({ negocio: s.business_id, persona: s.payer_user_id })', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
   [G, SU, 'if (fuera === "negocio") return aFree(', 'if (false) return aFree('],
@@ -37,7 +37,7 @@ const casos = [
   [G, PV, 'select not negocio_se_fue($1::text) as n', 'select negocio_recibe($1::text) as n'],
   [G, PV, 'select negocio_recibe($1::text) as n', 'select not negocio_se_fue($1::text) as n'],
   [G, LA, 'select not negocio_se_fue(o.business_id) from operations o', 'select negocio_recibe(o.business_id) from operations o'],
-  [G, LA, "in ('active', 'late') and negocio_se_fue(o.business_id)", "in ('active', 'late') and not negocio_recibe(o.business_id)"],
+  [G, LA, "tiendas where negocio_se_fue(business_id)", "tiendas where not negocio_recibe(business_id)"],
   [G, ES, 'if (sel.length) { const pn = await puedeCobrarNuevo(', 'if (false) { const pn = await puedeCobrarNuevo('],
   [G, L + 'reparto-envios.ts', 'await puedeCobrarNuevo({ negocio: quien.negocio }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
   [G, L + 'cobro-fuera.ts', 'export async function anotarCobro(', 'const puedeCobrarNuevo = 1;\nexport async function anotarCobro('],
@@ -45,7 +45,7 @@ const casos = [
   [G, PV, 'pause_reason = $2, updated_at', 'updated_at'],
   // El plan de pagos: un cargo, un atraso o una devolución en disputa.
   [G, LA, 'const cargo = p.sigue ? Math.round((pagado * p.cargo) / 100) : 0', 'const cargo = Math.round((pagado * p.cargo) / 100)'],
-  [G, LA, "and not negocio_se_fue(o.business_id) and lpp.seq", 'and lpp.seq'],
+  [G, LA, "where business_id in (select business_id from siguen)", ''],
   [G, LA, 'if (x.disputa) continue;', ''],
   // Los textos.
   [G, PV, 'es: "Ese cliente ya no está disponible. No se le cobró nada."', 'es: "Ese cliente está borrando su cuenta."'],
@@ -63,11 +63,30 @@ const casos = [
   [G, L + 'planes.ts', 'const freno = await frenarPlan(x.id);', 'const freno = null as Awaited<ReturnType<typeof frenarPlan>>;'],
   [G, L + 'planes.ts', 'await puedeCobrarNuevo({ negocio: s.biz, persona: s.uid })', '{ ok: true } as { ok: boolean }'],
   [G, L + 'planes.ts', 'await puedeCobrarNuevo({ negocio: s.biz, persona: userId }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
-  [G, L + 'planes.ts', "s.pause_reason = 'negocio' and not negocio_se_fue(s.business_id)", "s.pause_reason = 'negocio'"],
+  [G, L + 'planes.ts', "s.pause_reason = 'negocio' and s.business_id in (select business_id from vuelven)", "s.pause_reason = 'negocio'"],
   [G, L + 'planes.ts', '      if (s.parado) {', '      if (false) {'],
   [G, L + 'planes.ts', 's.charges_ok = 0 or (v.scheduled_at at time zone ci.timezone)::date >= s.next_charge_on', 'true'],
   [G, L + 'rentas.ts', 'if (await noRecogida(x)) return', 'if (false) return'],
   [G, L + 'solicitudes.ts', 'await puedeEmpezarNuevo({ negocio, persona: t.uid }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
+  // El interruptor que también apaga los cobros; una nota que no dice qué gobierna; un nombre que no existe en el guardián.
+  [G, PV, 'export async function puedeCobrarNuevo(', "const INTERRUPTOR = 'operaciones.partes_vivas';\nexport async function puedeCobrarNuevo("],
+  [G, M, 'rige siempre, también apagado', 'se apaga con él'],
+  [G, L + 'boletos.ts', 'function pagarBoletos(', 'function pagarBoletosDos('],
+  // La cuota de quien borra su cuenta; una pausa por la cuenta que pasa a «negocio»; un cobro nunca enviado que sale igual; un «Voy» que no pregunta.
+  [G, LA, 'await puedeCobrarNuevo({ negocio: x.biz }, c)', 'await puedeCobrarNuevo({ negocio: x.biz, persona: userId }, c)'],
+  [G, PV, "(status = 'paused' and pause_reason = 'negocio' and $2 = 'cuenta')", "(status = 'paused' and pause_reason is distinct from $2 and pause_reason is not null)"],
+  [G, L + 'planes.ts', ' && (a.enviada || (await puedeCobrarNuevo({ negocio: a.negocio, persona: a.payer })).ok);', ';'],
+  [G, L + 'rsvp.ts', 'await puedeEmpezarNuevo({ negocio: neg, persona: userId }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
+  [G, L + 'reparto-envios.ts', '}), quien.negocio ? "negocio" : "cliente");', '}));'],
+  // Cancelar el plan del Hogar: con el negocio vivo, una visita ya hecha, otra llave, después de las citas; el aviso de las cuotas con lo que tocaba.
+  [G, L + 'planes.ts', 's.next_visit_on < s.next_charge_on and negocio_se_fue(s.business_id))', 's.next_visit_on < s.next_charge_on)'],
+  [G, L + 'planes.ts', 'return r && !r.hecha ?', 'return r ?'],
+  [G, L + 'planes.ts', 'const idem = `plan-cx-${s.id}-${sd.pid}`;', 'const idem = `plan-cx-${Date.now()}`;'],
+  [G, L + 'planes.ts', 'const sd = await visitaSinDar(c, s.id);', 'const sd = null as Awaited<ReturnType<typeof visitaSinDar>>;'],
+  [G, LA, 'es: `Te devuelven ${money(dev.devuelto)}', 'es: `Te devuelven ${money(dev.objetivo)}'],
+  // Un barrido que pregunta por cada plan.
+  [G, L + 'planes.ts', 'select business_id from parados where not negocio_se_fue(business_id)', 'select business_id from parados'],
+  [G, M6, 'create index if not exists plan_subs_parado_negocio_idx on plan_subscriptions (business_id)', 'create index if not exists plan_subs_parado_negocio_idx on plan_subscriptions (updated_at)'],
   // La purga: una rama sin tope, sin tope total, contado desde el día 30, sin esperar, una tabla fuera, sin aviso.
   [G, M6, "+ interval '2 days' > now())", '> t.created_at)'],
   [G, M6, 'select operacion_en_curso(p_op) and not coalesce((select vivo_tope_cumplido(o.user_id) from operations o where o.id = p_op), false)', 'select operacion_en_curso(p_op)'],

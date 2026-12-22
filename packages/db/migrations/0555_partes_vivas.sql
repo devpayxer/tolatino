@@ -6,16 +6,19 @@
 --   · Tres excepciones, comprobadas con los datos de la base y no con lo que diga quien pide: la visita que un plan del Hogar ya pagó, la reposición sin costo
 --     de un pedido, y lo que el negocio hace a nombre de su propia gente (su envío, su cortesía), que mira al negocio y no a la persona.
 --   · puerta_sigue(fecha): la puerta de una fecha con entradas dadas abre aunque el negocio ya no esté publicado.
--- Interruptor operaciones.partes_vivas, apagado de fábrica: se enciende cuando todas las pantallas traducen la respuesta.
+-- Interruptor operaciones.partes_vivas, apagado de fábrica: se enciende cuando todas las pantallas traducen la respuesta. Gobierna SOLO el disparador (lo que nace
+--   o se acepta en operations). Lo que pregunta la app (lib/partes-vivas.ts: un cobro más a favor de quien se fue, empezar algo fuera de operations) rige siempre,
+--   encendido o apagado.
 -- Sin candado sobre businesses ni users: si aceptar y suspender coinciden, vale cualquiera de los dos órdenes.
--- compatible: con el interruptor apagado la app anterior no nota nada. Vuelta atrás: PRIMERO apagar operaciones.partes_vivas en Sistema › Interruptores y
+-- compatible: con el interruptor apagado la app anterior no nota nada. Apagarlo no deshace ni detiene lo que hace la app nueva (un Pro que pasó a Free, un plan en
+--   pausa, una renta sin recoger cancelada): eso solo cambia al volver a la versión anterior. Vuelta atrás: PRIMERO apagar operaciones.partes_vivas en Sistema › Interruptores y
 --   después volver. puerta_puede solo abre más. Idempotente. Nada se borra.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
 
 insert into feature_flags (key, enabled, scopable, note) values
-  ('operaciones.partes_vivas', false, false, 'Decisión DE · Un negocio que ya no está publicado o se quedó sin dueño, y una cuenta en borrado, no empiezan ni aceptan operaciones nuevas. Lo ya aceptado sigue. Apagarlo antes de volver a una versión anterior.')
+  ('operaciones.partes_vivas', false, false, 'Decisión DE · Un negocio que ya no está publicado o se quedó sin dueño, y una cuenta en borrado, no empiezan ni aceptan operaciones nuevas. Lo ya aceptado sigue. Este interruptor gobierna solo eso: dejar de cobrar a favor de quien se fue (cuotas, planes, Pro, patrocinios) rige siempre, también apagado. Apagarlo antes de volver a una versión anterior.')
 on conflict (key) do nothing;
 
 create or replace function persona_recibe(p_user uuid) returns boolean language sql stable security definer set search_path = public, pg_temp as $$

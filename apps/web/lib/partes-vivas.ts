@@ -8,6 +8,9 @@ import { db } from "./db";
      y puedeEmpezarNuevo. Lo que ya está en curso y vuelve a cobrar (una cuota, un mes de plan, un arreglo de un estimado, el Pro, una renovación) solo se
      frena si el negocio SE FUE (negocio_se_fue: suspendido, cerrado del todo, fusionado o sin dueño) o si se fue la persona: puedeCobrarNuevo. Una página
      oculta, en borrador o cerrada por un tiempo sigue cobrando lo suyo.
+   - El interruptor operaciones.partes_vivas gobierna solo el disparador de la base. Lo que se pregunta aquí rige siempre: apagarlo no vuelve a cobrar a favor de
+     quien se fue.
+   - Lo que la propia persona paga de lo ya aceptado (su cuota) pregunta solo por el negocio: con su cuenta en borrado puede terminar de pagarlo.
    - Terminar lo ya aceptado (capturar lo retenido, el atraso y el daño de una renta, renovar una retención, cancelar, devolver) no pregunta: siempre se puede.
    - Al negocio nunca se le dice por qué su cliente ya no está; al cliente, tampoco por qué el negocio no recibe. Los textos son neutros.
    - Un error de la base se traduce con textoParteFuera: si no es de las partes, da null y se lanza como siempre. Guardián parteQueSeVa. */
@@ -17,7 +20,7 @@ type Q = Pick<PoolClient, "query">;
 
 const PARA_CLIENTE: Record<Parte, Bi> = {
   negocio: { es: "Este negocio no está recibiendo nada nuevo por ahora. No se cobró nada. Lo que ya te aceptó sigue igual.", en: "This business is not taking anything new right now. Nothing was charged. What it already accepted stays the same." },
-  persona: { es: "Pediste borrar tu cuenta: no se puede empezar nada nuevo. Si cambias de idea, cancela el borrado en tu perfil.", en: "You asked to delete your account: nothing new can be started. If you change your mind, cancel the deletion in your profile." },
+  persona: { es: "Tu cuenta se está borrando: no se puede empezar nada nuevo. Si lo pediste tú y cambias de idea, cancela el borrado en tu perfil.", en: "Your account is being deleted: nothing new can be started. If you asked for it and change your mind, cancel the deletion in your profile." },
 };
 const PARA_NEGOCIO: Record<Parte, Bi> = {
   negocio: { es: "Tu página no está recibiendo nada nuevo. Termina lo que ya aceptaste; si tienes dudas, escríbele a Soporte.", en: "Your page is not taking anything new. Finish what you already accepted; if you have questions, contact Support." },
@@ -63,7 +66,7 @@ export async function puedeEmpezarNuevo(x: Partes, q: Q | null = null): Promise<
    Lo primero que mira el barrido de cada plan (lib/planes.ts › unPlan). null = sigue como siempre. Si no, el plan no cobra: queda en pausa con su razón
    (plan_subscriptions.pause_reason) y `visita` es la que ya estaba pagada y todavía se da (se crea su cita; nada más). Un plan en pausa por el negocio sigue
    solo cuando el negocio vuelve (ya no se_fue): su próxima visita y su cobro empiezan de nuevo desde hoy (`sigue`), sin cobrar lo que estuvo parado. En pausa
-   por la cuenta, espera a que la persona toque «Reanudar». Un cobro que ya salió hacia la pasarela se termina aparte (terminarCobroPlan), no aquí. */
+   por la cuenta, espera a que la persona toque «Reanudar»: esa razón no cambia a «negocio» aunque el negocio también se vaya. Un cobro que ya salió hacia la pasarela se termina aparte (terminarCobroPlan), no aquí. */
 export type FrenoPlan = { parte: Parte; visita: string | null } | { sigue: true };
 export async function frenarPlan(subId: string, q: Q | null = null): Promise<FrenoPlan | null> {
   const c = q ?? db();
@@ -75,6 +78,6 @@ export async function frenarPlan(subId: string, q: Q | null = null): Promise<Fre
   const p = await puedeCobrarNuevo({ negocio: s.biz, persona: s.uid }, c);
   if (p.ok) return s.st === "paused" && s.razon === "negocio" ? { sigue: true } : s.st === "paused" ? { parte: "persona", visita: null } : null;
   await c.query(`update plan_subscriptions set status = 'paused', paused_until = null, account_wait_at = null, retry_on = null, pause_reason = $2, updated_at = now()
-                  where id = $1::bigint and (status = 'active' or (status = 'paused' and pause_reason is distinct from $2 and pause_reason is not null))`, [subId, p.parte === "negocio" ? "negocio" : "cuenta"]);
+                  where id = $1::bigint and (status = 'active' or (status = 'paused' and pause_reason = 'negocio' and $2 = 'cuenta'))`, [subId, p.parte === "negocio" ? "negocio" : "cuenta"]);
   return { parte: p.parte, visita: s.visita };
 }

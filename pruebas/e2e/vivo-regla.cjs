@@ -5,7 +5,7 @@
 //  6. En curso solo se frena si el negocio se fue: oculto, borrador o cerrado por un tiempo sigue cobrando. Cuota, estimado, plan del Hogar, Pro y patrocinio (de negocio y de evento) no cobran; cancelar un plan de pagos devuelve todo, salvo con disputa abierta.  11. Lo mismo con la persona en borrado.
 //  12. Día 30: sale todo menos lo vivo; al terminar, el resto; cada tipo con su tope; al tope total sale igual y avisa.  13. Tras la purga el plan no cobra.
 //  15. Dueño único que se va; con otro dueño, sigue.  16. Suspender y aceptar a la vez, 20 veces.  Apagado el interruptor, aceptar es como siempre.
-// Datos propios (corre dos veces seguidas); deja el interruptor como estaba. Uso: node pruebas/e2e/vivo-regla.cjs
+// Datos propios (corre dos veces seguidas); deja el interruptor como estaba, también si falla o la cortan. Uso: node pruebas/e2e/vivo-regla.cjs
 const ENT = require('../lib/entorno.cjs');
 const { cargarApp } = require('../lib/ts-servidor.cjs');
 const crypto = require('crypto');
@@ -43,6 +43,10 @@ const TIPOS = ['order', 'market_order', 'hold', 'appointment', 'quote', 'party',
 
 (async () => {
   const antes = (await q1(`select enabled from feature_flags where key = 'operaciones.partes_vivas'`)).enabled;
+  // Cortada (Ctrl-C, el tope de tiempo) o con un error fuera del try: el interruptor vuelve a como estaba antes de salir.
+  let saliendo = false;
+  const salir = async (que) => { if (saliendo) return; saliendo = true; if (que instanceof Error) console.error(que); await interruptor(antes).catch((e) => console.error(e)); process.exit(1); };
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'uncaughtException', 'unhandledRejection']) process.on(s, salir);
   try {
     const PV = lib('partes-vivas'), PED = lib('pedidos'), LAY = lib('layaway'), SUB = lib('suscripcion'), PAT = lib('patrocinio'), PEV = lib('patrocinio-evento'), REP = lib('reparto-envios'), PTA = lib('puerta');
     const DU = await persona('Dueña'), CL = await persona('Clienta'), B = await negocio([DU]);
@@ -51,7 +55,23 @@ const TIPOS = ['order', 'market_order', 'hold', 'appointment', 'quote', 'party',
     await interruptor(false);
     await estado(B, 'suspended');
     ok(!(await error(op({ kind: 'order', b: B, u: CL }))), 'apagado: la base no se mete');
+    ok(!(await PV.puedeCobrarNuevo({ negocio: B, persona: CL })).ok && !(await PV.puedeEmpezarNuevo({ negocio: B, persona: CL })).ok, 'apagado: dejar de cobrar a favor de quien se fue rige igual');
     await estado(B, 'active'); await interruptor(true);
+
+    console.log('0b · Con el rol de la app (esta prueba corre como dueño de la base)');
+    {
+      const k = await db.connect(), F = { 'persona_recibe($1::uuid)': CL, 'negocio_se_fue($1::text)': B, 'negocio_recibe($1::text)': B, 'puerta_sigue($1::bigint)': '1', 'vivo_tope_cumplido($1::uuid)': CL, 'operacion_en_curso($1::bigint)': '1', 'operacion_viva($1::bigint)': '1', 'cuenta_con_vivo($1::uuid)': CL, 'vivo_al_tope($1::uuid)': CL };
+      try {
+        await k.query('begin'); await k.query('set local role tolatino_app');
+        ok((await k.query('select current_user as u')).rows[0].u === 'tolatino_app', 'el rol es tolatino_app');
+        const mal = []; for (const [f, v] of Object.entries(F)) { await k.query('savepoint f'); try { if ((await k.query(`select ${f} as v`, [v])).rows[0].v === null) mal.push(f); } catch (e) { mal.push(`${f}: ${e.message}`); await k.query('rollback to savepoint f'); } }
+        ok(!mal.length, `puede llamar a las ${Object.keys(F).length} funciones ${mal}`);
+        await k.query('reset role'); await k.query(`update businesses set status = 'suspended' where id = $1`, [B]); await k.query('set local role tolatino_app');
+        ok((await k.query('select negocio_se_fue($1) as v', [B])).rows[0].v === true, 'y la regla le contesta lo mismo que al dueño');
+        const e = await error(k.query(`insert into operations (number, kind, city_id, business_id, user_id, status, total_cents, client_key, is_test) values ($1, 'visit', 'hzl', $2, $3, 'pending', 0, gen_random_uuid(), true)`, [`VR${RUN}`, B, CL]));
+        ok(e?.message === 'parte_fuera:negocio', `el disparador también corre con ese rol (${e?.message})`);
+      } finally { await k.query('rollback'); k.release(); }
+    }
 
     console.log('1 · Nacer');
     const vivos = {}; for (const k of TIPOS) vivos[k] = await op({ kind: k, b: B, u: CL, st: 'confirmed', at: en(3), stage: k === 'order' ? 'preparing' : null, mode: k === 'order' ? 'pickup' : null });
@@ -172,7 +192,7 @@ const TIPOS = ['order', 'market_order', 'hold', 'appointment', 'quote', 'party',
     ve = await trasRenovar(V3); ok(ve.s === 'terminado' && !ve.cobros && !ve.nuevos, 'evento: si el negocio se queda sin dueño, termina sin cobrar');
     const compra = { dur: 'week', desde: 'hoy', renovar: false }, libro = async (b) => (await q1(`select count(*)::int as n from sponsorship_payments where business_id = $1`, [b])).n;
     const c1 = await PEV.comprarPatrocinioEvento(BS, V3.e, PE2, { ...compra, pm: pm2, clave: crypto.randomUUID() }), c3 = await PEV.comprarPatrocinioEvento(BE, V2.e, PE1, { ...compra, pm: pm1, clave: crypto.randomUUID() });
-    ok(!c1.ok && /no está recibiendo/.test(c1.msg.es) && !c3.ok && /borrar tu cuenta/.test(c3.msg.es) && (await libro(BS)) === 0, `comprar uno nuevo tampoco: «${c1.msg?.es?.slice(0, 45)}» y «${c3.msg?.es?.slice(0, 30)}»`);
+    ok(!c1.ok && /no está recibiendo/.test(c1.msg.es) && !c3.ok && /se está borrando/.test(c3.msg.es) && (await libro(BS)) === 0, `comprar uno nuevo tampoco: «${c1.msg?.es?.slice(0, 45)}» y «${c3.msg?.es?.slice(0, 30)}»`);
     await db.query(`update event_sponsorships set status = 'terminado', end_kind = 'admin', end_reason = 'Prueba vivo', ended_at = now(), auto_renew = false where business_id = any($1) and status in ('activo', 'reservado')`, [[BE, BS]]);
 
     console.log('6 y 13 · El plan mensual del Hogar');
@@ -190,6 +210,15 @@ const TIPOS = ['order', 'market_order', 'hold', 'appointment', 'quote', 'party',
     const e1 = await ps(H1.sub); ok(e1.status === 'paused' && e1.r === 'negocio' && e1.p === null && e1.w === null, 'en pausa con su razón y sin nada que la app anterior reanude');
     ok(!(await error(op({ kind: 'appointment', b: B2, u: CL, st: 'confirmed', total: 0, pay: 'app', at: en(5), det: { plan: H1.number } }))) && (await error(op({ kind: 'appointment', b: B2, u: CL, st: 'confirmed', total: 0, pay: 'app', at: en(25), det: { plan: H1.number } })))?.message === 'parte_fuera:negocio'
       && (await error(op({ kind: 'appointment', b: B2, u: OTRA, st: 'confirmed', total: 0, pay: 'app', at: en(5), det: { plan: H1.number } })))?.message === 'parte_fuera:negocio', 'nace la visita pagada; ni la de después del próximo cobro ni la de otra persona');
+    // Un envío de un negocio oculto: pasa la primera pregunta, la base dice que no y se le contesta como negocio.
+    await db.query(`update businesses set geo = st_setsrid(st_makepoint(-75.97, 40.95), 4326)::geography where id = $1`, [B2]); await estado(B2, 'hidden');
+    const flagEnv = await q1(`select enabled, scope, cities from feature_flags where key = 'reparto.envios'`);
+    try {
+      await db.query(`update feature_flags set enabled = true, scope = 'all', cities = '{}' where key = 'reparto.envios'`);
+      const lista = (await q1(`select max(id)::text as l from shipment_prohibited_lists`)).l;
+      const eo = await REP.crearEnvio({ userId: DU, negocio: B2 }, { clave: crypto.randomUUID(), tipo: 'deliver', que: 'Una caja', categoria: 'otro', tamano: 'box', valorCents: 1000, cuando: 'asap', acepto: true, lista, paga: 'business', otra: { nombre: 'Ana', telefono: '5705550100', lugar: null }, direccionLaPone: 'counterpart' });
+      ok(!eo.ok && eo.msg.es === PV.textoParte('negocio', 'negocio').es, `oculto: el envío se niega con el texto del negocio («${eo.msg?.es?.slice(0, 45)}»)`);
+    } finally { await db.query(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'reparto.envios'`, [flagEnv.enabled, flagEnv.scope, flagEnv.cities]); }
     await estado(B2, 'active');
     ok((await PV.frenarPlan(H1.sub)).sigue === true, 'el negocio vuelve: el plan puede seguir');
     await db.query(`update plan_subscriptions set status = 'active' where id = $1::bigint`, [H1.sub]); ok((await ps(H1.sub)).r === null, 'al salir de la pausa la razón se borra sola');
@@ -205,8 +234,38 @@ const TIPOS = ['order', 'market_order', 'hold', 'appointment', 'quote', 'party',
     ok(!/fraud|suspend/i.test(JSON.stringify([PV.textoParte('negocio', 'cliente')])), 'al cliente tampoco se le dice por qué el negocio no recibe');
     ok((await PED.cambiarPaso(B2, AC.number, 'listo', DU)).ok, 'lo aceptado avanza');
     const fp = await PV.frenarPlan(H1.sub); ok(fp.parte === 'persona' && (await ps(H1.sub)).r === 'cuenta', 'su plan no cobra otro mes');
+    await estado(B2, 'suspended'); await PV.frenarPlan(H1.sub); const rz = (await ps(H1.sub)).r; await estado(B2, 'active'); ok(rz === 'cuenta', `si además se va el negocio, la razón sigue siendo la cuenta (${rz}): espera «Reanudar»`);
+    // Su cuota de algo ya aceptado: la puede terminar de pagar.
+    await db.query(`insert into stripe_accounts (business_id, stripe_account_id, charges_enabled) values ($1, $2, true) on conflict (business_id) do update set charges_enabled = true`, [B2, `acct_sim_${RUN}_b2`]);
+    await db.query(`insert into delivery_settings (business_id, pay_card) values ($1, true) on conflict (business_id) do update set pay_card = true`, [B2]);
+    const aPlazos = async (u) => { await db.query('select 1'); const o = await op({ kind: 'hold', b: B2, u, st: 'confirmed', numero: `A-${String(Date.now()).slice(-7)}${++no % 10}` });
+      const l = (await q1(`insert into layaway_plans (operation_id, city_id, total_cents, down_pct, down_cents, n_payments, every_days, cancel_pct, terms, accepted_version, status, next_due_at) values ($1::bigint, 'hzl', 10000, 20, 2000, 2, 14, 10, '{"es":"x","en":"x"}', 'v', 'active', now() + interval '10 days') returning id::text`, [o.id])).id;
+      const pago = (await q1(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, fee_cents, status, captured_at, simulated) values ($1::bigint, $2, $3, 'hzl', 'deposit', 'card', $4, 2000, 0, 'captured', now(), true) returning id::text`, [o.id, u, B2, `pi_sim_vivo_${RUN}_${no}`])).id;
+      await db.query(`insert into layaway_payments (plan_id, seq, due_at, amount_cents, status, paid_at, paid_where, payment_id) values ($1::bigint, 0, now(), 2000, 'paid', now(), 'app', $2::bigint), ($1::bigint, 1, now() + interval '10 days', 4000, 'due', null, null, null), ($1::bigint, 2, now() + interval '24 days', 4000, 'due', null, null, null)`, [l, pago]); return { ...o, pago }; };
+    await db.query(`update users set delete_at = null where id = $1`, [CL]); const A1 = await aPlazos(CL); await borrar(CL);
+    const cq = await LAY.pagarCuota(CL, A1.number, pmC); ok(cq.ok && cq.monto === 4000, `con la cuenta en borrado, su cuota se paga (${cq.ok ? 'cobrada' : cq.msg.es})`);
+    // Y si la tienda se va con el abono en disputa: el aviso dice lo que de verdad volvió.
+    await db.query(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, simulated) values ($1, $2::bigint, $3::bigint, $4, 'hzl', 2000, true)`, [`dp_sim_${RUN}_b`, A1.pago, A1.id, B2]);
+    await estado(B2, 'suspended'); avisados.length = 0; const cd = await LAY.cancelarPlan({ numero: A1.number, userId: CL }, 'user', CL); await estado(B2, 'active');
+    const ad = avisados.find((x) => x.tpl === 'lay_cancelado')?.v.devuelto; ok(cd.ok && cd.devuelto === 4000 && /Te devuelven \$40/.test(ad?.es) && !/\$60/.test(ad.es) && /\$20/.test(ad.es) && /banco/.test(ad.es) && /\$40/.test(ad.en), `el aviso dice lo devuelto y lo que decide el banco: «${ad?.es}»`);
     await db.query(`update users set delete_at = null where id = $1`, [CL]); ok(!(await error(op({ kind: 'order', b: B2, u: CL }))) && (await PV.frenarPlan(H1.sub)).parte === 'persona', 'si cancela el borrado, vuelve a pedir; el plan espera «Reanudar»');
     await db.query(`update users set status = 'deleted_pending', delete_at = now() + interval '30 days' where id = $1`, [OTRA]); ok((await error(op({ kind: 'order', b: B2, u: OTRA })))?.message === 'parte_fuera:persona', 'igual si el borrado lo pidió el equipo');
+
+    console.log('14 · «Voy» a un evento con RSVP');
+    {
+      const RV = lib('rsvp'), U = await persona('Voy'), U2 = await persona('Voy2'), DV = await persona('DueñoEvt'), BV = await negocio([DV]), k = await db.connect(); let f;
+      try { await k.query('begin'); await k.query('set local session_replication_role = replica');
+        const e = (await k.query(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, approved_at, rsvp_capacity, party_max) values ($1, 'hzl', $2, 'noche', '{"es":"Prueba voy","en":"Test going"}'::jsonb, current_date + 5, 1200, 1320, 'rsvp', 'live', now(), 50, 6) returning id::text`, [`voy-${RUN}`, BV])).rows[0].id;
+        f = (await k.query(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date, listable, status) values ($1::bigint, 'hzl', now() + interval '5 days', now() + interval '5 days 2 hours', now() + interval '5 days', current_date + 5, true, 'scheduled') returning id::text`, [e])).rows[0].id;
+        await k.query('commit'); } catch (x) { await k.query('rollback'); throw x; } finally { k.release(); }
+      const filas = async (u) => (await q1(`select coalesce(sum(party), 0)::int as n from rsvps where event_date_id = $1::bigint and user_id = $2 and status = 'going'`, [f, u])).n, sigue = async () => (await q1(`select puerta_sigue($1::bigint) as v`, [f])).v;
+      await borrar(U); let v = await RV.rsvp(U, f, 4); ok(!v.ok && /se está borrando/.test(v.msg.es) && !(await filas(U)), `con la cuenta en borrado no se apunta: «${v.msg?.es?.slice(0, 40)}»`);
+      await db.query(`update users set delete_at = null where id = $1`, [U]); v = await RV.rsvp(U, f, 2); ok(v.ok && v.nuevo && (await filas(U)) === 2, `con las dos partes, sí (${v.msg?.es ?? 'apuntada'})`);
+      await borrar(U); v = await RV.rsvp(U, f, 1); ok(v.ok && !v.nuevo && (await filas(U)) === 1, 'cambiar las personas de uno ya dado no pregunta'); ok((await RV.quitarRsvp(U, f)).ok, 'y «Ya no voy» siempre se puede');
+      await borrar(DV); v = await RV.rsvp(U2, f, 2); ok(!v.ok && /no está recibiendo/.test(v.msg.es) && !(await filas(U2)), 'el negocio se quedó sin dueño: nadie más se apunta'); await db.query(`update users set delete_at = null where id = $1`, [DV]);
+      await estado(BV, 'suspended'); v = await RV.rsvp(U2, f, 2); ok(!v.ok && !(await filas(U2)) && !(await sigue()), 'suspendido: nadie se apunta y la puerta no se queda abierta por eso');
+      ok((await RV.rsvp(U2, '999999999999', 1)).ok === false, 'una fecha que no existe se sigue contestando');
+    }
 
     console.log('15 · El dueño');
     const D1 = await persona('Sola'), D2 = await persona('Socio'), S1 = await negocio([D1]), S2 = await negocio([D1, D2]), S3 = await negocio([]);

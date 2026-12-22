@@ -5,7 +5,10 @@
 --   · purga_espera_vivo: con la marca de la purga (tl.purga), la fila de una operación viva no cambia; el barrido la repite. Como la 0493 y la 0552. El encargo
 --     y el Mandao siguen con su propia regla y ahora también respetan el tope.
 --   · plan_subscriptions.pause_reason: por qué está en pausa sin fecha ('negocio' o 'cuenta'). Se borra sola al salir de la pausa.
--- compatible: columna nueva que la app anterior no lee; ella solo reanuda con paused_until o account_wait_at, así que no despierta estos planes. La espera de la
+--     plan_subs_parado_negocio_idx: el barrido parte de los negocios con planes parados, no de cada plan.
+--   · plan_cancelado_dev: el aviso de cancelar un plan con una visita pagada que no se dio ({dinero}: lo que pasó con la devolución).
+-- compatible: columna nueva que la app anterior no lee. Su barrido solo reanuda con paused_until o account_wait_at, así que no despierta estos planes sola; pero en
+--   ella «Reanudar» y «Cambiar la tarjeta» sí los activan y vuelven a cobrar, como antes de esta migración (riesgo aceptado de la vuelta atrás). La espera de la
 --   purga vive en la base: vale también con la app anterior. Vuelta atrás: drop de los disparadores *_purga_vivo. Idempotente. Nada se borra.
 begin;
 set local lock_timeout = '5s';
@@ -19,7 +22,9 @@ on conflict (key) do nothing;
 
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, biz_pref, title, body) values
   ('purga_vivo_tope', 'mod', null, false, 'nunca', true, true, 'cliente', null, '{"es":"Cuenta borrada con algo en curso","en":"Deleted account with something in progress"}',
-    '{"es":"Llegó al tope de {dias} días con {n} sin terminar. Sus datos personales ya salieron: revisa cómo se cierra.","en":"It reached the {dias}-day limit with {n} unfinished. Its personal data is gone: check how to close it."}')
+    '{"es":"Llegó al tope de {dias} días con {n} sin terminar. Sus datos personales salen ahora: revisa cómo se cierra.","en":"It reached the {dias}-day limit with {n} unfinished. Its personal data goes now: check how to close it."}'),
+  ('plan_cancelado_dev', 'tx', null, false, 'nunca', true, false, 'cliente', null, '{"es":"Plan cancelado","en":"Plan cancelled"}',
+    '{"es":"Cancelaste {plan}: no se cobra más y la visita que ya habías pagado no se hace. {dinero}","en":"You cancelled {plan}: nothing else is charged and the visit you had already paid for will not happen. {dinero}"}')
 on conflict (key) do nothing;
 
 alter table plan_subscriptions add column if not exists pause_reason text;
@@ -29,6 +34,7 @@ do $$ begin
   end if;
 end $$;
 alter table plan_subscriptions validate constraint plan_subscriptions_pause_reason;
+create index if not exists plan_subs_parado_negocio_idx on plan_subscriptions (business_id) where status = 'paused' and pause_reason = 'negocio';
 create or replace function plan_subscriptions_pausa() returns trigger language plpgsql as $$
 begin
   new.pause_reason := null;

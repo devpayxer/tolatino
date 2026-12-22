@@ -116,8 +116,8 @@ function motivo(e: unknown): Bi | null {
   for (const [re, es, en] of M) if (re.test(t)) return { es, en };
   return null;
 }
-async function atrapa<T>(f: () => Promise<T>): Promise<T | { ok: false; msg: Bi }> {
-  try { return await f(); } catch (e) { const m = textoParteFuera(e, "cliente") ?? motivo(e); if (m) return { ok: false as const, msg: m }; throw e; }
+async function atrapa<T>(f: () => Promise<T>, para: "cliente" | "negocio" = "cliente"): Promise<T | { ok: false; msg: Bi }> {
+  try { return await f(); } catch (e) { const m = textoParteFuera(e, para) ?? motivo(e); if (m) return { ok: false as const, msg: m }; throw e; }
 }
 
 /* ── Crear ── */
@@ -239,7 +239,7 @@ export async function crearEnvio(quien: { userId: string; negocio?: string | nul
     }
     if (o.despues) await o.despues(c, { id: op.id, tramos });
     return { ok: true as const, numero, id: op.id, tramos };
-  }));
+  }), quien.negocio ? "negocio" : "cliente");
   return r;
 }
 

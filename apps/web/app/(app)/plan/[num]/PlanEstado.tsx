@@ -33,7 +33,7 @@ export function PlanEstado({ p, es, pago }: { p: PlanVista; es: boolean; pago: {
     if (ocupado) return; setOcupado(true); setError(null);
     const r = await planAccion(p.numero, que, pm).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false); setConfirmar(false);
-    if (r.ok) { setFlash(ok); setTimeout(() => setFlash(null), 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
+    if (r.ok) { const din = "dinero" in r ? r.dinero : undefined; setFlash(din ? `${ok}. ${es ? din.es : din.en}` : ok); setTimeout(() => setFlash(null), din ? 9000 : 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
   };
   const banco = p.st === "paused" && !p.espera && p.fallos >= 3;
   // 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · El cobro del mes esperando que lo confirmes con tu banco: «Confirmar con mi banco»
@@ -117,7 +117,8 @@ export function PlanEstado({ p, es, pago }: { p: PlanVista; es: boolean; pago: {
           <div onClick={() => setConfirmar(false)} className="absolute inset-0 bg-ink/50" />
           <div role="dialog" aria-modal="true" aria-label={E2("¿Cancelar el plan?", "Cancel the plan?")} className="absolute inset-x-0 bottom-0 rounded-t-[26px] bg-white px-5 pb-7 pt-6 lg:inset-auto lg:left-1/2 lg:top-1/2 lg:w-[440px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px]">
             <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{E2("¿Cancelar el plan?", "Cancel the plan?")}</div>
-            <p className="m-0 mt-2 text-pretty text-[13px] leading-[1.55] text-ink/65">{E2("No se cobra el mes siguiente y la próxima visita se quita. Lo ya cobrado no cambia.", "Next month is not charged and the next visit is removed. What was already charged does not change.")}</p>
+            <p className="m-0 mt-2 text-pretty text-[13px] leading-[1.55] text-ink/65">{p.razon ? E2("No se te cobra más. Si el negocio ya no da servicio y pagaste una visita que no recibiste, te la devolvemos a tu tarjeta.", "You are not charged anymore. If the business no longer gives service and you paid for a visit you did not get, we refund it to your card.")
+              : E2("No se cobra el mes siguiente y la próxima visita se quita. Lo ya cobrado no cambia.", "Next month is not charged and the next visit is removed. What was already charged does not change.")}</p>
             <div className="mt-5 flex flex-col gap-2">
               <div className="grid"><Button variant="danger" disabled={ocupado} onClick={() => void hacer("cancelar", E2("Listo: plan cancelado", "Done: plan cancelled"))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>
               <div className="grid"><Button variant="secondary" onClick={() => setConfirmar(false)}>{E2("No, mantenerlo", "No, keep it")}</Button></div>
