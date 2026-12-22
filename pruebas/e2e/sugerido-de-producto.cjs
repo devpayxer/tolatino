@@ -93,9 +93,11 @@ const CATS = ['NEG-FOOD', 'NEG-MERC', 'NEG-TIENDA'], SUB = { F: 'NEG-FOOD-09', M
     ok(r1.every((r) => r.ok), '«Agregar» crea los demás', r1);
     const I = {}; for (const [k, n] of [['tabaco', M], ['queso', M], ['pan', M], ['bandeja', F], ['pernil', F], ['ropa', TI], ['arreglo', TI]]) I[k] = await deTpl(n, T[k]);
     const ve = (x) => js([x.age_min, x.in_store_only, x.restricted, x.ebt, x.unit, x.shop_kind, x.tags, x.tallas]);
-    for (const [k, debe] of Object.entries({ tabaco: [21, true, 'tabaco', false, 'u', 'unid', [], null], queso: [0, false, null, true, 'lb', 'peso', ['lac'], null], pan: [0, false, null, true, 'u', 'unid', [], null], bandeja: [0, false, null, false, 'persona', null, ['mar', 'pica'], null],
+    for (const [k, debe] of Object.entries({ tabaco: [21, true, 'tabaco', false, 'u', 'unid', [], null], queso: [0, false, null, true, 'lb', 'peso', [], null], pan: [0, false, null, true, 'u', 'unid', [], null], bandeja: [0, false, null, false, 'persona', null, [], null],
       pernil: [0, false, null, false, 'lb', null, [], null], ropa: [0, false, null, false, 'u', 'talla', [], ['Recién nacido:0', '0-3 meses:0', 'XL:0']], arreglo: [0, true, null, false, 'u', 'serv', [], null] })) ok(ve(I[k]) === js(debe), `${k}: ${ve(I[k])}`, debe);
     ok(Object.values(I).every((x) => x.price_cents === 0 && !x.sell && x.tax_class === null && x.group_ids.length === 0), 'todos a $0, sin vender, sin clase de impuesto propia y sin grupos de opciones');
+    const edM = (await L('menu').menuPanel(F, 'menu')).items.find((x) => x.id === I.bandeja.id);
+    ok(js([...edM.tpl.marcas].sort()) === '["mar","pica"]' && edM.tags.length === 0, 'los alérgenos de la lista se le sugieren al dueño en el editor, y el plato nace sin declarar ninguno', edM.tpl);
     const etiqueta = (x) => x?.es === 'Talla' && x.en === 'Size';
     ok(etiqueta(I.ropa.size_label), 'la talla se llama «Talla» y «Size»', I.ropa.size_label);
 
@@ -119,7 +121,8 @@ const CATS = ['NEG-FOOD', 'NEG-MERC', 'NEG-TIENDA'], SUB = { F: 'NEG-FOOD-09', M
     parte('3 · El editor respeta lo que hay (reglas 7, 11, 12 y 14)');
     const g = (n, id, x) => P.menu.platoGuardar(n, id, x);
     const b1 = await g(F, I.bandeja.id, { price: '12', sell: true, ch: ['pick'], avail: 'siempre' }), B1 = await fila(I.bandeja.id);
-    ok(b1.ok && ve(B1) === ve(I.bandeja) && B1.price_cents === 1200 && B1.sell && B1.name.es === I.bandeja.name.es, 'poner solo el precio no toca nada más: sigue por persona y con sus marcas', { b1, ve: ve(B1) });
+    ok(b1.ok && ve(B1) === ve(I.bandeja) && B1.price_cents === 1200 && B1.sell && B1.name.es === I.bandeja.name.es, 'poner solo el precio no toca nada más: sigue por persona y sin alérgenos declarados', { b1, ve: ve(B1) });
+    ok((await g(F, I.bandeja.id, { tags: ['mar', 'pica'] })).ok && js([...(await fila(I.bandeja.id)).tags].sort()) === '["mar","pica"]' && (await g(M, I.queso.id, { tags: ['lac'] })).ok, 'cuando el dueño los marca, quedan');
     const p1 = await g(F, I.pernil.id, { price: '9', sell: true, ch: ['pick'], avail: 'siempre' }), pq = await g(M, I.queso.id, { price: '5', sell: true, ch: ['pick'], avail: 'siempre' }), pp = await g(M, I.pan.id, { price: '2', sell: true, ch: ['pick'], avail: 'siempre' });
     const Q1 = await fila(I.queso.id);
     ok(p1.ok && pq.ok && pp.ok && Q1.unit === 'lb' && Q1.ebt && Q1.shop_kind === 'peso' && js(Q1.tags) === '["lac"]', 'un producto sin la parte de «cómo se vende» conserva libra, EBT y marcas', { p1, pq, pp });

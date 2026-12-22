@@ -387,6 +387,9 @@ function platoDet(c: Ctx, iid: string): Sec {
   if (!shop && it0?.edad && !c.alc?.articulos[iid]) out.push({ type: "note", tone: "info", icon: "shield", t: E2("Es de 21+: sale con su precio, pero solo se compra en tu local con identificación. No se pide en la app.", "It is 21+: it shows with its price, but is only bought at your place with ID. It is not ordered in the app.") });
   // 9al-7 · Alcohol: clase, contenido y grado de un artículo ya guardado (AlcoholPanel.tsx; se guarda aparte, con licencia vigente).
   if (d.rest !== "tabaco") out.push(...alcoholArticulo(c, iid)); // el tabaco no se clasifica como alcohol (la base tampoco lo deja)
+  // Regla 6 · Lo que su sugerido suele llevar: se le dice al dueño y no sale en la ficha hasta que él lo marca. Con algo ya marcado, no se insiste.
+  const suele = d.tags.length ? [] : MTAGS(es).filter(([k]) => T?.marcas.includes(k)).map(([, l]) => l);
+  if (suele.length) out.push({ type: "note", tone: "warn", icon: "shield", t: E2(`Nuestra lista dice que suele llevar o ser: ${suele.join(", ")}. Tu página no dice nada de esto hasta que tú lo marques en «Lleva o es», en Más ajustes. Revisa tu receta.`, `Our list says it usually contains or is: ${suele.join(", ")}. Your page says nothing about this until you mark it under “Contains or is”, in More settings. Check your recipe.`) });
   if (!more) out.push({ type: "rows", items: [{ icon: "more", t: E2("Más ajustes", "More settings"), s: E2("En inglés, opciones, inventario, delivery o pickup, alergias y lo que DoorDash no lleva. Puedes hacerlo después.", "English, options, stock, delivery or pickup, allergens and what DoorDash does not carry. You can do it later."), onClick: () => c.setUi({ mMore: true }) }] });
   if (more) {
     const free = M.groups.filter((g) => !d.grp.includes(g.id));

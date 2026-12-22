@@ -18,7 +18,7 @@ export type MItem = {
   unit: string; edad: number; tienda: boolean; clase: string | null; tpl: MTpl | null;
 };
 /* Lo que su sugerido fija (la base no deja bajarlo), la clase de impuesto que vale si no eligió una y las opciones que el editor ofrece (g: su lugar en la plantilla). */
-export type MTpl = { edad: number; tienda: boolean; ebt: boolean; restr: string | null; clase: string | null; opts: { g: number; t: Bi; ob: boolean; o: Bi[] }[] };
+export type MTpl = { edad: number; tienda: boolean; ebt: boolean; restr: string | null; clase: string | null; marcas: string[] /* lo que suele llevar o ser: se sugiere en el editor, y no sale en la ficha hasta que el dueño lo marca */; opts: { g: number; t: Bi; ob: boolean; o: Bi[] }[] };
 export type MSec = { id: string; name: Bi; visible: boolean; avail: string; av: Av | null; sort: number };
 export type MGrp = { id: string; name: Bi; required: boolean; max: number; options: { es: string; en: string; cents: number; on: boolean }[] };
 export type MCfg = { last: number; pause: string | null; pauseKind: string | null; busy: number; low: number };
@@ -41,7 +41,7 @@ export async function menuPanel(negocio: string, mod: "menu" | "shop" = "menu"):
               ${AGOTADO_SQL("i", tz)} as agotado, i.sold_out_until as "agoU", i.stock_mode as stk, ${QUEDAN_SQL("i", tz)} as quedan, i.stock_par as par,
               i.max_qty as "maxQ", i.tags, i.extra_min as extra, i.featured as feat, i.avail, i.av, array(select x::text from unnest(i.group_ids) x) as grp,
               i.status = 'hidden' as hidden, i.hidden_reason as "hiddenReason", i.sort, i.restricted as rest, i.unit, i.age_min as edad, i.in_store_only as tienda, i.tax_class as clase,
-              (select jsonb_build_object('edad', t.age_min, 'tienda', t.in_store_only, 'ebt', t.ebt, 'restr', t.restricted, 'clase', t.tax_class,
+              (select jsonb_build_object('edad', t.age_min, 'tienda', t.in_store_only, 'ebt', t.ebt, 'restr', t.restricted, 'clase', t.tax_class, 'marcas', to_jsonb(t.marks),
                  'opts', coalesce((select jsonb_agg(jsonb_build_object('g', g.n - 1, 't', g.o->'t', 'ob', coalesce((g.o->>'ob')::boolean, false), 'o', (select jsonb_agg(x->'n') from jsonb_array_elements(g.o->'o') x)) order by g.n)
                                      from jsonb_array_elements(t.opts) with ordinality g(o, n) where coalesce((g.o->>'talla')::boolean, false) = false), '[]'::jsonb))
                  from service_templates t where t.id = i.template_id and t.module <> 'svc') as tpl,

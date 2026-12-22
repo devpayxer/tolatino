@@ -17,7 +17,7 @@ Audiencia: negocio. Tema: panel._
   PRECIO**. Abajo, **Sugeridos para tu negocio** muestra lo que todavía no ofreces de tu lista; **Agregar** lo suma a tu panel, también sin
   precio. Lo que ya ofreces dice **YA LO OFRECES**.
 - **Un plato o producto sugerido viene completo.** Trae por qué se cobra (por unidad, por libra, por persona), si es de 21+, si solo se
-  compra en la tienda, si va con EBT, los alérgenos conocidos y las tallas. Las tallas entran en 0: tú pones cuántas quedan.
+  compra en la tienda, si va con EBT y las tallas. Las tallas entran en 0: tú pones cuántas quedan.
 - **Las opciones las eliges tú.** Si el sugerido suele llevar opciones (la proteína, el tamaño), el editor te las ofrece en **Opciones
   sugeridas**. Tocas la que quieras y pones el precio de cada una; si no cuesta más, escribe 0.
 - **Las bebidas con alcohol van aparte**, en **Bebidas con alcohol sugeridas**. Para agregarlas necesitas tu licencia de licor verificada y
@@ -43,7 +43,8 @@ Audiencia: negocio. Tema: panel._
   sirve de sustituto en un pedido. No se puede quitar.
 - **Lo que viene fijo en el sugerido** (21+, solo en la tienda, sin EBT) no tiene interruptor en el editor. Puedes ponerle más cuidado, no menos.
 - **Un plato por libra** se pide en libras enteras y se cobra lo que se pidió, sin pesarlo. En un mercado, lo que va por libra sí se pesa.
-- **Los alérgenos** salen en tu página como **Puede contener**. Revísalos: tu receta puede llevar otros.
+- **Los alérgenos los marcas tú.** Si el sugerido suele llevar alguno, el editor te lo dice. Tu página no dice nada hasta que lo marcas en
+  **Lleva o es**; entonces sale como **Puede contener**. Revisa tu receta: puede llevar otros.
 - **Qué es, para el impuesto.** Elige la opción que describe lo que vendes. Si no estás seguro, pregúntale a tu contador. A lo que ya tenías
   publicado no se le pone sola.
 - **Duplicas un plato o producto.** La copia lleva todo: unidad, tallas (en 0), 21+, EBT, alérgenos y lo del impuesto.
@@ -70,7 +71,7 @@ Audiencia: negocio. Tema: panel._
   Below, **Suggested for your business** lists what you do not offer yet; **Add** puts it in your dashboard, also without a price. What you
   already offer says **YOU ALREADY OFFER IT**.
 - **A suggested dish or product comes complete.** It brings how it is charged (each, per pound, per person), whether it is 21+, in store only
-  or EBT, its known allergens and its sizes. Sizes start at 0: you set how many are left.
+  or EBT, and its sizes. Sizes start at 0: you set how many are left.
 - **You choose the options.** If it usually has options (protein, size), the editor offers them under **Suggested options**. Tap the one you
   want and set the price of each; if it costs nothing extra, type 0.
 - **Alcoholic drinks are separate**, under **Suggested alcoholic drinks**. To add them you need your liquor license verified and current, and
@@ -96,7 +97,8 @@ Audiencia: negocio. Tema: panel._
   special-ordered or used as a substitute in an order. This cannot be removed.
 - **What the suggestion sets** (21+, in store only, no EBT) has no switch in the editor. You can be stricter, not looser.
 - **A dish sold by the pound** is ordered in whole pounds and charged as ordered, without weighing. In a market, items sold by the pound are weighed.
-- **Allergens** show on your page as **May contain**. Check them: your recipe may have others.
+- **You mark the allergens.** If the suggestion usually has any, the editor tells you. Your page says nothing until you mark them under
+  **Contains or is**; then they show as **May contain**. Check your recipe: it may have others.
 - **What it is, for tax.** Pick the option that describes what you sell. If you are not sure, ask your accountant. Nothing you had already
   published gets one by itself.
 - **You duplicate a dish or product.** The copy keeps everything: unit, sizes (at 0), 21+, EBT, allergens and the tax choice.

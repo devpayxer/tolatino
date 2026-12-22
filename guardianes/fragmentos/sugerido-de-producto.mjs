@@ -21,6 +21,8 @@ export function sugeridoDeProducto({ readFileSync, existsSync, falla, sinComent 
   if (ac.split("insert into items").length !== 2) falla(G, AC, 0, "lo sugerido se inserta en más de un sitio (o en ninguno): cada uno puede olvidar la edad");
   debe(AC, ac, "is_extra, age_min, in_store_only, restricted, ebt, tags, size_label, alcohol_class, alcohol_ml, alcohol_abv)", "el insert de lo sugerido no copia la edad, la tienda, la restricción y EBT");
   debe(AC, ac, "coalesce(r.edad, 0), coalesce(r.tienda, false), r.restr, coalesce(r.ebt, false),", "el insert de lo sugerido no escribe la edad, la tienda, la restricción y EBT de su plantilla");
+  debe(AC, ac, "coalesce(r.ebt, false), '{}'::text[], r.label,", "una marca de la lista (un alérgeno) entra al artículo como si la hubiera declarado el negocio");
+  if (/\bmarks\b/.test(ac)) falla(G, AC, 0, "una marca de la lista (un alérgeno) entra al artículo como si la hubiera declarado el negocio");
   debe(AC, ac, "coalesce(r.unit, 'u'), r.sk, false,", "lo sugerido nace a la venta o sin su unidad");
   debe(AC, ac, "sk: t.sk, reglas: t.reglas }", "la fila de un sugerido no lleva las reglas de su plantilla");
   debe(AC, ac, 'reglas: { ...t.reglas, edad: 21, tienda: true, restr: "alcohol", ebt: false }', "una bebida sugerida no nace 21+, solo en la tienda y sin EBT");

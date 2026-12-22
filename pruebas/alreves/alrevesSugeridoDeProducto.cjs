@@ -8,6 +8,8 @@ const casos = [
   [AC, "else t.alcohol_class is null and t.restricted is distinct from 'alcohol' end)", 'else true end)', 'sugiere alcohol o algo que está en espera'],
   [AC, "and t.hold_reason is null and", 'and', 'sugiere alcohol o algo que está en espera'],
   [AC, 'coalesce(r.edad, 0), coalesce(r.tienda, false), r.restr,', 'coalesce(r.edad, 0), false, r.restr,', 'no escribe la edad, la tienda'],
+  [AC, "coalesce(r.ebt, false), '{}'::text[], r.label,", "coalesce(r.ebt, false), coalesce(r.tags, '{}'::text[]), r.label,", 'como si la hubiera declarado el negocio'],
+  [AC, 't.ebt, t.opts,', 't.ebt, t.marks, t.opts,', 'como si la hubiera declarado el negocio'],
   [AC, "coalesce(r.unit, 'u'), r.sk, false,", "'u', r.sk, false,", 'a la venta o sin su unidad'],
   [AC, 'sk: t.sk, reglas: t.reglas }', 'sk: t.sk }', 'no lleva las reglas de su plantilla'],
   [AC, 'edad: 21, tienda: true, restr: "alcohol"', 'edad: 21, tienda: false, restr: "alcohol"', 'no nace 21+, solo en la tienda'],

@@ -22,11 +22,11 @@ import { POR_SUB, TOPE_ALTA, type AutoAlta, type Sigue } from "./alta-auto-comun
    sugeridos y su unidad) y RepairPal/Angi (servicios marcados en el alta, el precio después). */
 type Q = Pick<PoolClient, "query">;
 type Bi = { es: string; en: string };
-/* CA-7a, porción C (C-a; ca7a-c.md, reglas 3 a 8) · Lo que un plato o producto sugerido trae y su fila hereda tal cual: la edad, «solo en la tienda», tabaco, EBT, los
-   alérgenos (de sus marcas, las 7 que admite items.tags) y sus tallas. Las demás opciones NO se copian: las ofrece el editor (acciones-menu.ts) y el dueño pone el precio
+/* CA-7a, porción C (C-a; ca7a-c.md, reglas 3 a 8) · Lo que un plato o producto sugerido trae y su fila hereda tal cual: la edad, «solo en la tienda», tabaco, EBT
+   y sus tallas. Sus marcas (alérgenos, picante, vegetariano, sin gluten) NO: la fila nace sin ninguna, el editor las sugiere (menu.ts MTpl.marcas) y la ficha no dice
+   nada hasta que el dueño las marca (un alérgeno es una declaración suya, no de la lista). Las demás opciones NO se copian: las ofrece el editor (acciones-menu.ts) y el dueño pone el precio
    de cada una. La clase de impuesto tampoco: sin una propia, la efectiva es la de su plantilla. */
-export type ReglasTpl = { edad: number; tienda: boolean; restr: string | null; ebt: boolean; tags: string[]; tallas: string[]; label: Bi | null };
-const ALERGENOS_ITEM = ["pica", "veg", "sg", "mar", "lac", "hue", "nuez"];
+export type ReglasTpl = { edad: number; tienda: boolean; restr: string | null; ebt: boolean; tallas: string[]; label: Bi | null };
 type OptTpl = { t: Bi; o: { n: Bi }[]; ob?: boolean; talla?: boolean };
 /* Cómo se llama la talla: la primera palabra de su grupo («Número», «Medida del cinturón» → «Medida»). Todas las tallas del sugerido, sin repetir. */
 export function tallasDeTpl(opts: unknown): { tallas: string[]; label: Bi | null } {
@@ -49,16 +49,16 @@ export type TplCat = { id: string; sub: string; name: Bi; desc: Bi | null; mod: 
    Porción C, regla 4 · Lo que lleva alcohol no sale de aquí (ni el alta ni la lista lo agregan): se pide aparte (alcohol = true) y solo lo crea el editor de alcohol
    (app/panel/acciones-alcohol.ts alcSugerido), con una clase. Lo que está en espera (hold_reason) no se agrega por ningún lado. */
 export async function plantillasCat(cat: string, subIds: string[] | null, c: Q, alcohol = false): Promise<TplCat[]> {
-  const T = (await c.query<Omit<TplCat, "reglas"> & Omit<ReglasTpl, "tags" | "tallas" | "label"> & { marks: string[]; opts: unknown }>(
+  const T = (await c.query<Omit<TplCat, "reglas"> & Omit<ReglasTpl, "tallas" | "label"> & { opts: unknown }>(
     `select t.id::text, v.id as sub, t.name, t.descr as desc, t.module as mod, coalesce(t.svc_kind, '') as k, t.form as forma, t.duration_min as dur, coalesce(t.attrs, '{}'::jsonb) as a,
-            t.unit, t.shop_kind as sk, t.sort, t.alcohol_class as alc, t.age_min as edad, t.in_store_only as tienda, t.restricted as restr, t.ebt, t.marks, t.opts,
+            t.unit, t.shop_kind as sk, t.sort, t.alcohol_class as alc, t.age_min as edad, t.in_store_only as tienda, t.restricted as restr, t.ebt, t.opts,
             case when t.control = 'permiso' then t.license_need else (select p.license_need from subcategorias_piden_permiso p where p.subcategory_id = v.id) end as permiso
        from service_templates t
        join subcategorias_vivas v on v.category_id = $1 and (v.id = t.subcategory_id
             or exists (select 1 from subcategory_merges m where m.from_id = t.subcategory_id and m.into_id = v.id and m.undone_at is null))
       where t.status = 'on' and t.hold_reason is null and (case when $3::boolean then t.alcohol_class is not null else t.alcohol_class is null and t.restricted is distinct from 'alcohol' end) and ($2::text[] is null or v.id = any($2::text[])) and ${SIN_ABOGADO("v.id")}
       order by v.sort, v.id, t.sort, t.id`, [cat, subIds, alcohol])).rows.filter((t) => (t.mod === "svc" ? formaCobrable(cat, t.k, t.a, t.forma) : t.mod === editorDe(cat)));
-  return T.map(({ edad, tienda, restr, ebt, marks, opts, ...t }) => ({ ...t, reglas: { edad, tienda, restr, ebt, tags: (marks ?? []).filter((m) => ALERGENOS_ITEM.includes(m)), ...tallasDeTpl(opts) } }));
+  return T.map(({ edad, tienda, restr, ebt, opts, ...t }) => ({ ...t, reglas: { edad, tienda, restr, ebt, ...tallasDeTpl(opts) } }));
 }
 
 /* Lo que la pantalla de Publica necesita (subcategorías con perfil y sus sugeridos, sin precio). null = la categoría no tiene el catálogo encendido. */
@@ -148,12 +148,12 @@ async function ponerFilas(c: Q, negocio: string, filas: readonly (FilaCat & { se
      select $1, r.mod, r.sec::bigint, r.name, r.descr, 0, r.dur, coalesce(r.k in ('desde', 'cotiza'), false), r.k, case when r.mod = 'svc' then r.a else '{}'::jsonb end,
             coalesce(r.unit, 'u'), r.sk, false,
             (select coalesce(max(sort), -1) from items where business_id = $1 and module = r.mod) + r.n, r.sub, r.tpl::bigint, coalesce(r.k = 'extra', false),
-            coalesce(r.edad, 0), coalesce(r.tienda, false), r.restr, coalesce(r.ebt, false), coalesce(r.tags, '{}'::text[]), r.label, r.clase, r.ml, r.abv
+            coalesce(r.edad, 0), coalesce(r.tienda, false), r.restr, coalesce(r.ebt, false), '{}'::text[], r.label, r.clase, r.ml, r.abv
        from jsonb_to_recordset($2::jsonb) as r(mod text, sec text, name jsonb, descr jsonb, dur int, k text, a jsonb, unit text, sk text, sub text, tpl text, n int,
-            edad int, tienda boolean, restr text, ebt boolean, tags text[], label jsonb, clase text, ml int, abv numeric)
+            edad int, tienda boolean, restr text, ebt boolean, label jsonb, clase text, ml int, abv numeric)
      returning id::text, template_id::text as tpl`,
     [negocio, JSON.stringify(filas.map((f, i) => ({ mod: f.mod, sec: f.sec, name: f.name, descr: f.desc, dur: f.dur, k: f.k, a: f.a, unit: f.unit, sk: f.sk, sub: f.sub, tpl: f.tpl, n: i + 1,
-      edad: f.reglas?.edad, tienda: f.reglas?.tienda, restr: f.reglas?.restr, ebt: f.reglas?.ebt, tags: f.reglas?.tags, label: f.reglas?.label ?? undefined, clase: f.alcohol?.clase, ml: f.alcohol?.ml, abv: f.alcohol?.abv })))])).rows;
+      edad: f.reglas?.edad, tienda: f.reglas?.tienda, restr: f.reglas?.restr, ebt: f.reglas?.ebt, label: f.reglas?.label ?? undefined, clase: f.alcohol?.clase, ml: f.alcohol?.ml, abv: f.alcohol?.abv })))])).rows;
   const T = N.flatMap((x) => (filas.find((f) => f.tpl === x.tpl && f.tpl)?.reglas?.tallas ?? []).map((l, i) => ({ id: x.id, l, i })));
   if (T.length) await c.query(`insert into item_variants (item_id, business_id, label, sort, stock_left) select r.id::bigint, $1, r.l, r.i, 0 from jsonb_to_recordset($2::jsonb) as r(id text, l text, i int)`, [negocio, JSON.stringify(T)]);
   return N.map((x) => x.id);
