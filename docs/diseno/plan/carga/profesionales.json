@@ -3214,8 +3214,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El texto sobre el efecto migratorio de un cargo penal es interpretación de ley de inmigración; lo redacta o revisa un abogado.",
-       "razon": "El texto sobre el efecto migratorio de un cargo penal es interpretación de ley de inmigración; lo redacta o revisa un abogado."
+       "porque": "Explicar cómo un cargo penal afecta el estatus migratorio es interpretar la ley, y un error puede perjudicar gravemente al cliente. Para encenderlo, un abogado tiene que redactar o revisar el texto.",
+       "razon": "El texto sobre el efecto migratorio de un cargo penal es interpretación de ley de inmigración; lo redacta o revisa un abogado.",
+       "porque_interno": "El texto sobre el efecto migratorio de un cargo penal es interpretación de ley de inmigración; lo redacta o revisa un abogado."
       }
      }
     ]
@@ -3715,8 +3716,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado.",
-       "razon": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
+       "porque": "Anunciar un honorario contingente sin el aviso correcto sobre honorario y gastos puede incumplir las reglas de publicidad legal de cada estado. Para encenderlo, un abogado tiene que revisar la redacción del aviso.",
+       "razon": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado.",
+       "porque_interno": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
       }
      },
      {
@@ -3745,8 +3747,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado.",
-       "razon": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
+       "porque": "Anunciar un honorario contingente sin el aviso correcto sobre honorario y gastos puede incumplir las reglas de publicidad legal de cada estado. Para encenderlo, un abogado tiene que revisar la redacción del aviso.",
+       "razon": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado.",
+       "porque_interno": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
       }
      },
      {
@@ -3775,8 +3778,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado.",
-       "razon": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
+       "porque": "Anunciar un honorario contingente sin el aviso correcto sobre honorario y gastos puede incumplir las reglas de publicidad legal de cada estado. Para encenderlo, un abogado tiene que revisar la redacción del aviso.",
+       "razon": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado.",
+       "porque_interno": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
       }
      },
      {
@@ -3805,8 +3809,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado.",
-       "razon": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
+       "porque": "Anunciar un honorario contingente sin el aviso correcto sobre honorario y gastos puede incumplir las reglas de publicidad legal de cada estado. Para encenderlo, un abogado tiene que revisar la redacción del aviso.",
+       "razon": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado.",
+       "porque_interno": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
       }
      },
      {
@@ -3835,8 +3840,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado.",
-       "razon": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
+       "porque": "Anunciar un honorario contingente sin el aviso correcto sobre honorario y gastos puede incumplir las reglas de publicidad legal de cada estado. Para encenderlo, un abogado tiene que revisar la redacción del aviso.",
+       "razon": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado.",
+       "porque_interno": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
       }
      },
      {
@@ -3860,8 +3866,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado.",
-       "razon": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
+       "porque": "Anunciar un honorario contingente sin el aviso correcto sobre honorario y gastos puede incumplir las reglas de publicidad legal de cada estado. Para encenderlo, un abogado tiene que revisar la redacción del aviso.",
+       "razon": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado.",
+       "porque_interno": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
       }
      }
     ]
@@ -3992,8 +3999,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley.",
-       "razon": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley."
+       "porque": "La ley de cada estado limita el honorario en compensación laboral, y un aviso mal redactado puede incumplirla. Para encenderlo, un abogado tiene que revisar la redacción del aviso.",
+       "razon": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley.",
+       "porque_interno": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley."
       }
      },
      {
@@ -4022,8 +4030,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley.",
-       "razon": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley."
+       "porque": "La ley de cada estado limita el honorario en compensación laboral, y un aviso mal redactado puede incumplirla. Para encenderlo, un abogado tiene que revisar la redacción del aviso.",
+       "razon": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley.",
+       "porque_interno": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley."
       }
      },
      {
@@ -4052,8 +4061,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley.",
-       "razon": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley."
+       "porque": "La ley de cada estado limita el honorario en compensación laboral, y un aviso mal redactado puede incumplirla. Para encenderlo, un abogado tiene que revisar la redacción del aviso.",
+       "razon": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley.",
+       "porque_interno": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley."
       }
      }
     ]
@@ -5056,7 +5066,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "La regla federal es clara: ante el IRS solo representan un enrolled agent, un CPA o un abogado; el PTIN solo no basta. Se resuelve mostrando una de esas credenciales verificada.",
+      "porque": "Ante el IRS no basta un PTIN para representar a alguien, y hacerlo sin credencial expone al cliente. Se enciende con una credencial verificada: agente inscrito (enrolled agent), CPA o abogado con licencia.",
       "permiso": {
        "tipo": "credencial para representar ante el IRS: enrolled agent (federal), o CPA o abogado con licencia del estado; también sirven las claves cpa y abogado",
        "reglas": [
@@ -5073,7 +5083,8 @@
       },
       "razon": "La regla federal es clara: ante el IRS solo representan un enrolled agent, un CPA o un abogado; el PTIN solo no basta. Se resuelve mostrando una de esas credenciales verificada.",
       "tipo_permiso": "credencial para representar ante el IRS: enrolled agent (federal), o CPA o abogado con licencia del estado; también sirven las claves cpa y abogado",
-      "ambito": "federal y PA"
+      "ambito": "federal y PA",
+      "porque_interno": "La regla federal es clara: ante el IRS solo representan un enrolled agent, un CPA o un abogado; el PTIN solo no basta. Se resuelve mostrando una de esas credenciales verificada."
      }
     }
    ],
@@ -5908,7 +5919,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Revisar y dar por buenos los documentos del ITIN es la función del agente certificador del IRS; con CAA verificado no hace falta interpretar nada.",
+      "porque": "Revisar y dar por buenos los documentos del ITIN le corresponde al agente certificador del IRS; sin esa certificación, el cliente puede sufrir un rechazo. Se enciende con la certificación CAA verificada.",
       "permiso": {
        "tipo": "agente certificador de ITIN del IRS (CAA) vigente",
        "reglas": [
@@ -5922,7 +5933,8 @@
       },
       "razon": "Revisar y dar por buenos los documentos del ITIN es la función del agente certificador del IRS; con CAA verificado no hace falta interpretar nada.",
       "tipo_permiso": "agente certificador de ITIN del IRS (CAA) vigente",
-      "ambito": "federal"
+      "ambito": "federal",
+      "porque_interno": "Revisar y dar por buenos los documentos del ITIN es la función del agente certificador del IRS; con CAA verificado no hace falta interpretar nada."
      }
     },
     {
@@ -5960,7 +5972,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Este servicio aparece solo con tu agente certificador del IRS (CAA) verificado; así se protege a quien te envía documentos originales.",
+      "porque": "Entregar documentos originales a quien no está certificado pone en riesgo esos documentos y el trámite. Se enciende con la certificación de agente certificador del IRS (CAA) verificada.",
       "permiso": {
        "tipo": "agente certificador de ITIN del IRS (CAA) vigente",
        "reglas": [
@@ -12945,8 +12957,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Aunque pida licencia de investigador, el riesgo de acoso, de ubicar a víctimas protegidas o por estatus migratorio pide límites que define un abogado.",
-       "razon": "Aunque pida licencia de investigador, el riesgo de acoso, de ubicar a víctimas protegidas o por estatus migratorio pide límites que define un abogado."
+       "porque": "Localizar a una persona puede servir para acosarla, dar con una víctima protegida o perseguirla por su estatus migratorio, aun con licencia de investigador. Para encenderlo, un abogado tiene que definir los límites.",
+       "razon": "Aunque pida licencia de investigador, el riesgo de acoso, de ubicar a víctimas protegidas o por estatus migratorio pide límites que define un abogado.",
+       "porque_interno": "Aunque pida licencia de investigador, el riesgo de acoso, de ubicar a víctimas protegidas o por estatus migratorio pide límites que define un abogado."
       }
      },
      {
@@ -12986,8 +12999,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Los límites legales de la vigilancia privada (privacidad, grabación, acoso) varían por estado y hay que interpretarlos.",
-       "razon": "Los límites legales de la vigilancia privada (privacidad, grabación, acoso) varían por estado y hay que interpretarlos."
+       "porque": "La vigilancia privada puede violar la privacidad, las reglas de grabación o las leyes contra el acoso, y los límites varían por estado. Para encenderlo, un abogado tiene que revisarlo y definir esos límites.",
+       "razon": "Los límites legales de la vigilancia privada (privacidad, grabación, acoso) varían por estado y hay que interpretarlos.",
+       "porque_interno": "Los límites legales de la vigilancia privada (privacidad, grabación, acoso) varían por estado y hay que interpretarlos."
       }
      }
     ],
@@ -13407,7 +13421,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "La duda se cierra pidiendo autoridad de corredor de la FMCSA verificada (número MC, se consulta en línea); con ella conseguir cargas para otro está permitido.",
+    "porque": "Conseguir cargas para otro sin autoridad de corredor no está permitido y deja al transportista sin respaldo. Se enciende con la autoridad de corredor de la FMCSA verificada (número MC, se consulta en línea).",
     "permiso": {
      "tipo": "autoridad de corredor de carga (broker) de la FMCSA, con número MC vigente",
      "reglas": [
@@ -13420,7 +13434,8 @@
     },
     "razon": "La duda se cierra pidiendo autoridad de corredor de la FMCSA verificada (número MC, se consulta en línea); con ella conseguir cargas para otro está permitido.",
     "tipo_permiso": "autoridad de corredor de carga (broker) de la FMCSA, con número MC vigente",
-    "ambito": "federal"
+    "ambito": "federal",
+    "porque_interno": "La duda se cierra pidiendo autoridad de corredor de la FMCSA verificada (número MC, se consulta en línea); con ella conseguir cargas para otro está permitido."
    }
   },
   {
@@ -15390,7 +15405,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Esta subcategoría queda apagada hasta que la revise un abogado: ayudar con trámites de USCIS sin ser abogado ni representante acreditado por el DOJ es práctica no autorizada de la ley.",
+       "porque": "Ayudar con trámites de USCIS sin ser abogado ni representante acreditado por el DOJ puede ser práctica no autorizada de la ley y dañar el caso del cliente. Para encenderlo, un abogado tiene que revisarlo.",
        "razon": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado.",
        "porque_interno": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado."
       }
@@ -15426,7 +15441,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Esta subcategoría queda apagada hasta que la revise un abogado: ayudar con trámites de USCIS sin ser abogado ni representante acreditado por el DOJ es práctica no autorizada de la ley.",
+       "porque": "Ayudar con trámites de USCIS sin ser abogado ni representante acreditado por el DOJ puede ser práctica no autorizada de la ley y dañar el caso del cliente. Para encenderlo, un abogado tiene que revisarlo.",
        "razon": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado.",
        "porque_interno": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado."
       }
@@ -15504,8 +15519,9 @@
        },
        "control": {
         "grupo": "abogado",
-        "porque": "Inmigración: saber si quien no es abogado ni acreditado puede llenar formularios de USCIS es interpretar la ley (práctica no autorizada y fraude de notario).",
-        "razon": "Inmigración: saber si quien no es abogado ni acreditado puede llenar formularios de USCIS es interpretar la ley (práctica no autorizada y fraude de notario)."
+        "porque": "Llenar formularios de USCIS sin ser abogado ni representante acreditado puede ser práctica no autorizada de la ley o fraude de notario. Para encenderlo, un abogado tiene que determinar qué está permitido.",
+        "razon": "Inmigración: saber si quien no es abogado ni acreditado puede llenar formularios de USCIS es interpretar la ley (práctica no autorizada y fraude de notario).",
+        "porque_interno": "Inmigración: saber si quien no es abogado ni acreditado puede llenar formularios de USCIS es interpretar la ley (práctica no autorizada y fraude de notario)."
        }
       },
       {
@@ -15544,8 +15560,9 @@
        },
        "control": {
         "grupo": "abogado",
-        "porque": "Inmigración: llenar el N-400 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado.",
-        "razon": "Inmigración: llenar el N-400 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
+        "porque": "Llenar el N-400 sin ser abogado ni representante acreditado puede ser práctica no autorizada de la ley y afectar la solicitud de ciudadanía. Para encenderlo, un abogado tiene que revisarlo.",
+        "razon": "Inmigración: llenar el N-400 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado.",
+        "porque_interno": "Inmigración: llenar el N-400 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
        }
       },
       {
@@ -15584,8 +15601,9 @@
        },
        "control": {
         "grupo": "abogado",
-        "porque": "Inmigración: llenar el I-765 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado.",
-        "razon": "Inmigración: llenar el I-765 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
+        "porque": "Llenar el I-765 sin ser abogado ni representante acreditado puede ser práctica no autorizada de la ley y afectar el permiso de trabajo. Para encenderlo, un abogado tiene que revisarlo.",
+        "razon": "Inmigración: llenar el I-765 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado.",
+        "porque_interno": "Inmigración: llenar el I-765 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
        }
       },
       {
@@ -15623,8 +15641,9 @@
        },
        "control": {
         "grupo": "abogado",
-        "porque": "Inmigración: llenar el I-130 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado.",
-        "razon": "Inmigración: llenar el I-130 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
+        "porque": "Llenar el I-130 sin ser abogado ni representante acreditado puede ser práctica no autorizada de la ley y afectar la petición familiar. Para encenderlo, un abogado tiene que revisarlo.",
+        "razon": "Inmigración: llenar el I-130 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado.",
+        "porque_interno": "Inmigración: llenar el I-130 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
        }
       },
       {
@@ -15647,7 +15666,7 @@
        },
        "control": {
         "grupo": "abogado",
-        "porque": "El repaso de papeles de inmigración queda apagado hasta que lo revise un abogado: revisar un paquete antes de enviarlo está muy cerca de dar consejo legal.",
+        "porque": "Repasar un paquete de inmigración antes de enviarlo está muy cerca de dar consejo legal, y un error puede dañar el caso. Para encenderlo, un abogado tiene que revisarlo.",
         "razon": "Repasar un paquete de inmigración es casi dar consejo legal; en inmigración, en la duda, abogado.",
         "porque_interno": "Repasar un paquete de inmigración es casi dar consejo legal; en inmigración, en la duda, abogado."
        }
@@ -15721,7 +15740,7 @@
     "fuente": "Quien no es abogado ni representante acreditado por el DOJ no da consejo ni representa ante USCIS (línea Sensible de 02); primera de la lista «necesita abogado» del fundador.",
     "control": {
      "grupo": "abogado",
-     "porque": "Esta subcategoría queda apagada hasta que la revise un abogado: ayudar con trámites de USCIS sin ser abogado ni representante acreditado por el DOJ es práctica no autorizada de la ley.",
+     "porque": "Ayudar con trámites de USCIS sin ser abogado ni representante acreditado por el DOJ puede ser práctica no autorizada de la ley y dañar el caso del cliente. Para encenderlo, un abogado tiene que revisarlo.",
      "razon": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado.",
      "porque_interno": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado."
     }
@@ -16182,7 +16201,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Las fianzas quedan apagadas hasta que las revise un abogado: además de la licencia de fianzas, falta definir si se publica la fianza federal y cómo tratar la de inmigración.",
+       "porque": "Las fianzas se ofrecen a familias en plena urgencia, y falta definir si se publica la fianza federal y cómo tratar la de inmigración. Para encenderlo hacen falta la licencia de fianzas verificada y que un abogado defina esos dos puntos.",
        "razon": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado.",
        "porque_interno": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado."
       }
@@ -16212,7 +16231,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Las fianzas quedan apagadas hasta que las revise un abogado: además de la licencia de fianzas, falta definir si se publica la fianza federal y cómo tratar la de inmigración.",
+       "porque": "Las fianzas se ofrecen a familias en plena urgencia, y falta definir si se publica la fianza federal y cómo tratar la de inmigración. Para encenderlo hacen falta la licencia de fianzas verificada y que un abogado defina esos dos puntos.",
        "razon": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado.",
        "porque_interno": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado."
       }
@@ -16242,7 +16261,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Las fianzas quedan apagadas hasta que las revise un abogado: además de la licencia de fianzas, falta definir si se publica la fianza federal y cómo tratar la de inmigración.",
+       "porque": "Las fianzas se ofrecen a familias en plena urgencia, y falta definir si se publica la fianza federal y cómo tratar la de inmigración. Para encenderlo hacen falta la licencia de fianzas verificada y que un abogado defina esos dos puntos.",
        "razon": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado.",
        "porque_interno": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado."
       }
@@ -16267,7 +16286,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Las fianzas quedan apagadas hasta que las revise un abogado: además de la licencia de fianzas, falta definir si se publica la fianza federal y cómo tratar la de inmigración.",
+       "porque": "Las fianzas se ofrecen a familias en plena urgencia, y falta definir si se publica la fianza federal y cómo tratar la de inmigración. Para encenderlo hacen falta la licencia de fianzas verificada y que un abogado defina esos dos puntos.",
        "razon": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado.",
        "porque_interno": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado."
       }
@@ -16344,7 +16363,7 @@
     "fuente": "Sin confirmar: texto exacto del aviso de notario, licencias de cambio de cheques, préstamos, reparación de crédito y fianzas en PA.",
     "control": {
      "grupo": "abogado",
-     "porque": "Las fianzas quedan apagadas hasta que las revise un abogado: además de la licencia de fianzas, falta definir si se publica la fianza federal y cómo tratar la de inmigración.",
+     "porque": "Las fianzas se ofrecen a familias en plena urgencia, y falta definir si se publica la fianza federal y cómo tratar la de inmigración. Para encenderlo hacen falta la licencia de fianzas verificada y que un abogado defina esos dos puntos.",
      "razon": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado.",
      "porque_interno": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado."
     }
@@ -16391,7 +16410,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El envío de dinero queda apagado hasta que lo revise un abogado: pide licencia de transmisor de dinero en cada estado, registro federal y reglas para agentes, y manejas dinero de otras personas.",
+       "porque": "Es manejo de dinero ajeno y pide licencia de transmisor de dinero en cada estado donde se opere, registro federal y reglas para agentes. Para encenderlo, un abogado tiene que revisar qué licencias y registros hay que verificar.",
        "razon": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado.",
        "porque_interno": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
       }
@@ -16415,7 +16434,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El envío de dinero queda apagado hasta que lo revise un abogado: pide licencia de transmisor de dinero en cada estado, registro federal y reglas para agentes, y manejas dinero de otras personas.",
+       "porque": "Es manejo de dinero ajeno y pide licencia de transmisor de dinero en cada estado donde se opere, registro federal y reglas para agentes. Para encenderlo, un abogado tiene que revisar qué licencias y registros hay que verificar.",
        "razon": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado.",
        "porque_interno": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
       }
@@ -16446,7 +16465,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El envío de dinero queda apagado hasta que lo revise un abogado: pide licencia de transmisor de dinero en cada estado, registro federal y reglas para agentes, y manejas dinero de otras personas.",
+       "porque": "Es manejo de dinero ajeno y pide licencia de transmisor de dinero en cada estado donde se opere, registro federal y reglas para agentes. Para encenderlo, un abogado tiene que revisar qué licencias y registros hay que verificar.",
        "razon": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado.",
        "porque_interno": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
       }
@@ -16477,7 +16496,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El envío de dinero queda apagado hasta que lo revise un abogado: pide licencia de transmisor de dinero en cada estado, registro federal y reglas para agentes, y manejas dinero de otras personas.",
+       "porque": "Es manejo de dinero ajeno y pide licencia de transmisor de dinero en cada estado donde se opere, registro federal y reglas para agentes. Para encenderlo, un abogado tiene que revisar qué licencias y registros hay que verificar.",
        "razon": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado.",
        "porque_interno": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
       }
@@ -16501,7 +16520,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El envío de dinero queda apagado hasta que lo revise un abogado: pide licencia de transmisor de dinero en cada estado, registro federal y reglas para agentes, y manejas dinero de otras personas.",
+       "porque": "Es manejo de dinero ajeno y pide licencia de transmisor de dinero en cada estado donde se opere, registro federal y reglas para agentes. Para encenderlo, un abogado tiene que revisar qué licencias y registros hay que verificar.",
        "razon": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado.",
        "porque_interno": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
       }
@@ -16529,7 +16548,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El envío de dinero queda apagado hasta que lo revise un abogado: pide licencia de transmisor de dinero en cada estado, registro federal y reglas para agentes, y manejas dinero de otras personas.",
+       "porque": "Es manejo de dinero ajeno y pide licencia de transmisor de dinero en cada estado donde se opere, registro federal y reglas para agentes. Para encenderlo, un abogado tiene que revisar qué licencias y registros hay que verificar.",
        "razon": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado.",
        "porque_interno": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
       }
@@ -16558,7 +16577,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El envío de dinero queda apagado hasta que lo revise un abogado: pide licencia de transmisor de dinero en cada estado, registro federal y reglas para agentes, y manejas dinero de otras personas.",
+       "porque": "Es manejo de dinero ajeno y pide licencia de transmisor de dinero en cada estado donde se opere, registro federal y reglas para agentes. Para encenderlo, un abogado tiene que revisar qué licencias y registros hay que verificar.",
        "razon": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado.",
        "porque_interno": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
       }
@@ -16631,7 +16650,7 @@
     "fuente": "Licencias de dinero (31 a 37): ¿qué se exige antes de publicar?",
     "control": {
      "grupo": "abogado",
-     "porque": "El envío de dinero queda apagado hasta que lo revise un abogado: pide licencia de transmisor de dinero en cada estado, registro federal y reglas para agentes, y manejas dinero de otras personas.",
+     "porque": "Es manejo de dinero ajeno y pide licencia de transmisor de dinero en cada estado donde se opere, registro federal y reglas para agentes. Para encenderlo, un abogado tiene que revisar qué licencias y registros hay que verificar.",
      "razon": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado.",
      "porque_interno": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
     }
@@ -16672,7 +16691,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El cambio de cheques queda apagado hasta que lo revise un abogado: cada estado lo regula distinto (licencia y topes de comisión) y manejas dinero de otras personas.",
+       "porque": "Es manejo de dinero ajeno y cada estado regula distinto la licencia y los topes de comisión. Para encenderlo, un abogado tiene que revisar qué se exige y qué se puede cobrar.",
        "razon": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado.",
        "porque_interno": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado."
       }
@@ -16697,7 +16716,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El cambio de cheques queda apagado hasta que lo revise un abogado: cada estado lo regula distinto (licencia y topes de comisión) y manejas dinero de otras personas.",
+       "porque": "Es manejo de dinero ajeno y cada estado regula distinto la licencia y los topes de comisión. Para encenderlo, un abogado tiene que revisar qué se exige y qué se puede cobrar.",
        "razon": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado.",
        "porque_interno": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado."
       }
@@ -16722,7 +16741,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El cambio de cheques queda apagado hasta que lo revise un abogado: cada estado lo regula distinto (licencia y topes de comisión) y manejas dinero de otras personas.",
+       "porque": "Es manejo de dinero ajeno y cada estado regula distinto la licencia y los topes de comisión. Para encenderlo, un abogado tiene que revisar qué se exige y qué se puede cobrar.",
        "razon": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado.",
        "porque_interno": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado."
       }
@@ -16746,7 +16765,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El cambio de cheques queda apagado hasta que lo revise un abogado: cada estado lo regula distinto (licencia y topes de comisión) y manejas dinero de otras personas.",
+       "porque": "Es manejo de dinero ajeno y cada estado regula distinto la licencia y los topes de comisión. Para encenderlo, un abogado tiene que revisar qué se exige y qué se puede cobrar.",
        "razon": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado.",
        "porque_interno": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado."
       }
@@ -16770,7 +16789,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El cambio de cheques queda apagado hasta que lo revise un abogado: cada estado lo regula distinto (licencia y topes de comisión) y manejas dinero de otras personas.",
+       "porque": "Es manejo de dinero ajeno y cada estado regula distinto la licencia y los topes de comisión. Para encenderlo, un abogado tiene que revisar qué se exige y qué se puede cobrar.",
        "razon": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado.",
        "porque_interno": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado."
       }
@@ -16794,7 +16813,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El cambio de cheques queda apagado hasta que lo revise un abogado: cada estado lo regula distinto (licencia y topes de comisión) y manejas dinero de otras personas.",
+       "porque": "Es manejo de dinero ajeno y cada estado regula distinto la licencia y los topes de comisión. Para encenderlo, un abogado tiene que revisar qué se exige y qué se puede cobrar.",
        "razon": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado.",
        "porque_interno": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado."
       }
@@ -16837,7 +16856,7 @@
     "fuente": "Sin confirmar: texto exacto del aviso de notario, licencias de cambio de cheques, préstamos, reparación de crédito y fianzas en PA.",
     "control": {
      "grupo": "abogado",
-     "porque": "El cambio de cheques queda apagado hasta que lo revise un abogado: cada estado lo regula distinto (licencia y topes de comisión) y manejas dinero de otras personas.",
+     "porque": "Es manejo de dinero ajeno y cada estado regula distinto la licencia y los topes de comisión. Para encenderlo, un abogado tiene que revisar qué se exige y qué se puede cobrar.",
      "razon": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado.",
      "porque_interno": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado."
     }
@@ -16882,8 +16901,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
-       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
+       "porque": "Cobrar facturas por otros es manejar dinero ajeno y, según el estado, puede contar como transmisión de dinero. Para encenderlo, un abogado tiene que revisar qué licencia hace falta.",
+       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
+       "porque_interno": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
       }
      },
      {
@@ -16910,8 +16930,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
-       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
+       "porque": "Cobrar facturas por otros es manejar dinero ajeno y, según el estado, puede contar como transmisión de dinero. Para encenderlo, un abogado tiene que revisar qué licencia hace falta.",
+       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
+       "porque_interno": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
       }
      },
      {
@@ -16933,8 +16954,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
-       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
+       "porque": "Cobrar facturas por otros es manejar dinero ajeno y, según el estado, puede contar como transmisión de dinero. Para encenderlo, un abogado tiene que revisar qué licencia hace falta.",
+       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
+       "porque_interno": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
       }
      },
      {
@@ -16956,8 +16978,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
-       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
+       "porque": "Cobrar facturas por otros es manejar dinero ajeno y, según el estado, puede contar como transmisión de dinero. Para encenderlo, un abogado tiene que revisar qué licencia hace falta.",
+       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
+       "porque_interno": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
       }
      },
      {
@@ -16981,8 +17004,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
-       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
+       "porque": "Cobrar facturas por otros es manejar dinero ajeno y, según el estado, puede contar como transmisión de dinero. Para encenderlo, un abogado tiene que revisar qué licencia hace falta.",
+       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
+       "porque_interno": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
       }
      },
      {
@@ -17004,8 +17028,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
-       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
+       "porque": "Cobrar facturas por otros es manejar dinero ajeno y, según el estado, puede contar como transmisión de dinero. Para encenderlo, un abogado tiene que revisar qué licencia hace falta.",
+       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
+       "porque_interno": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
       }
      },
      {
@@ -17028,8 +17053,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
-       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
+       "porque": "Cobrar facturas por otros es manejar dinero ajeno y, según el estado, puede contar como transmisión de dinero. Para encenderlo, un abogado tiene que revisar qué licencia hace falta.",
+       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
+       "porque_interno": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
       }
      }
     ],
@@ -17073,8 +17099,9 @@
     "fuente": "Cobrar facturas para otros se hace con licencia de transmisor; sin tarifas en el catálogo y sin pedir números de cuenta ni de tarjeta en la app.",
     "control": {
      "grupo": "abogado",
-     "porque": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
-     "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
+     "porque": "Cobrar facturas por otros es manejar dinero ajeno y, según el estado, puede contar como transmisión de dinero. Para encenderlo, un abogado tiene que revisar qué licencia hace falta.",
+     "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
+     "porque_interno": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
     }
    },
    {
@@ -17119,8 +17146,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero.",
-       "razon": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero."
+       "porque": "Ofrecer inversiones o planes de retiro sin el registro que toca (SEC, estatal o exámenes Series 65 o 7) puede violar la ley de valores y costar ahorros. Para encenderlo, un abogado tiene que definir qué pide cada servicio.",
+       "razon": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero.",
+       "porque_interno": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero."
       }
      },
      {
@@ -17149,8 +17177,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero.",
-       "razon": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero."
+       "porque": "Ofrecer inversiones o planes de retiro sin el registro que toca (SEC, estatal o exámenes Series 65 o 7) puede violar la ley de valores y costar ahorros. Para encenderlo, un abogado tiene que definir qué pide cada servicio.",
+       "razon": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero.",
+       "porque_interno": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero."
       }
      },
      {
@@ -17172,8 +17201,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero.",
-       "razon": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero."
+       "porque": "Ofrecer inversiones o planes de retiro sin el registro que toca (SEC, estatal o exámenes Series 65 o 7) puede violar la ley de valores y costar ahorros. Para encenderlo, un abogado tiene que definir qué pide cada servicio.",
+       "razon": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero.",
+       "porque_interno": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero."
       }
      },
      {
@@ -17195,8 +17225,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero.",
-       "razon": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero."
+       "porque": "Ofrecer inversiones o planes de retiro sin el registro que toca (SEC, estatal o exámenes Series 65 o 7) puede violar la ley de valores y costar ahorros. Para encenderlo, un abogado tiene que definir qué pide cada servicio.",
+       "razon": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero.",
+       "porque_interno": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero."
       }
      }
     ],
@@ -17315,8 +17346,9 @@
     "fuente": "¿Qué registro se exige para retiro, IRA y 529: asesor registrado (SEC o estado) o Series 65 o 7?",
     "control": {
      "grupo": "abogado",
-     "porque": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero.",
-     "razon": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero."
+     "porque": "Ofrecer inversiones o planes de retiro sin el registro que toca (SEC, estatal o exámenes Series 65 o 7) puede violar la ley de valores y costar ahorros. Para encenderlo, un abogado tiene que definir qué pide cada servicio.",
+     "razon": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero.",
+     "porque_interno": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero."
     }
    },
    {
@@ -17359,8 +17391,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor.",
-       "razon": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor."
+       "porque": "La ley federal (CROA) y las estatales fijan contrato, cancelación y cobros en la reparación de crédito; incumplirlas perjudica al consumidor. Para encenderlo, un abogado tiene que revisarlo.",
+       "razon": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor.",
+       "porque_interno": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor."
       }
      },
      {
@@ -17382,8 +17415,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor.",
-       "razon": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor."
+       "porque": "La ley federal (CROA) y las estatales fijan contrato, cancelación y cobros en la reparación de crédito; incumplirlas perjudica al consumidor. Para encenderlo, un abogado tiene que revisarlo.",
+       "razon": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor.",
+       "porque_interno": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor."
       }
      },
      {
@@ -17405,8 +17439,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor.",
-       "razon": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor."
+       "porque": "La ley federal (CROA) y las estatales fijan contrato, cancelación y cobros en la reparación de crédito; incumplirlas perjudica al consumidor. Para encenderlo, un abogado tiene que revisarlo.",
+       "razon": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor.",
+       "porque_interno": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor."
       }
      }
     ],
@@ -17530,8 +17565,9 @@
     "fuente": "¿Se exige contrato por escrito con 3 días para cancelar (CROA) y el registro de Pensilvania antes de publicar?",
     "control": {
      "grupo": "abogado",
-     "porque": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor.",
-     "razon": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor."
+     "porque": "La ley federal (CROA) y las estatales fijan contrato, cancelación y cobros en la reparación de crédito; incumplirlas perjudica al consumidor. Para encenderlo, un abogado tiene que revisarlo.",
+     "razon": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor.",
+     "porque_interno": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor."
     }
    },
    {
@@ -17573,8 +17609,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración.",
-       "razon": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
+       "porque": "Ofrecer préstamos sin la licencia que exige cada estado puede violar las reglas de crédito al consumidor, y precalificar con ITIN toca además temas de inmigración. Para encenderlo, un abogado tiene que definir qué licencia se exige y cómo tratar el ITIN.",
+       "razon": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración.",
+       "porque_interno": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
       }
      },
      {
@@ -17601,8 +17638,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración.",
-       "razon": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
+       "porque": "Ofrecer préstamos sin la licencia que exige cada estado puede violar las reglas de crédito al consumidor, y precalificar con ITIN toca además temas de inmigración. Para encenderlo, un abogado tiene que definir qué licencia se exige y cómo tratar el ITIN.",
+       "razon": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración.",
+       "porque_interno": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
       }
      },
      {
@@ -17629,8 +17667,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración.",
-       "razon": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
+       "porque": "Ofrecer préstamos sin la licencia que exige cada estado puede violar las reglas de crédito al consumidor, y precalificar con ITIN toca además temas de inmigración. Para encenderlo, un abogado tiene que definir qué licencia se exige y cómo tratar el ITIN.",
+       "razon": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración.",
+       "porque_interno": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
       }
      },
      {
@@ -17652,8 +17691,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración.",
-       "razon": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
+       "porque": "Ofrecer préstamos sin la licencia que exige cada estado puede violar las reglas de crédito al consumidor, y precalificar con ITIN toca además temas de inmigración. Para encenderlo, un abogado tiene que definir qué licencia se exige y cómo tratar el ITIN.",
+       "razon": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración.",
+       "porque_interno": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
       }
      },
      {
@@ -17675,8 +17715,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración.",
-       "razon": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
+       "porque": "Ofrecer préstamos sin la licencia que exige cada estado puede violar las reglas de crédito al consumidor, y precalificar con ITIN toca además temas de inmigración. Para encenderlo, un abogado tiene que definir qué licencia se exige y cómo tratar el ITIN.",
+       "razon": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración.",
+       "porque_interno": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
       }
      }
     ],
@@ -17806,8 +17847,9 @@
     "fuente": "¿Qué licencia de Pensilvania se exige para prestar: NMLS, licencia de préstamos al consumidor o ambas?",
     "control": {
      "grupo": "abogado",
-     "porque": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración.",
-     "razon": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
+     "porque": "Ofrecer préstamos sin la licencia que exige cada estado puede violar las reglas de crédito al consumidor, y precalificar con ITIN toca además temas de inmigración. Para encenderlo, un abogado tiene que definir qué licencia se exige y cómo tratar el ITIN.",
+     "razon": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración.",
+     "porque_interno": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
     }
    },
    {

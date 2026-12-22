@@ -4814,8 +4814,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Explicar punto por punto un contrato de opción a compra se acerca a asesoría legal, y la renta con opción tiene reglas de protección al consumidor que varían por estado.",
-       "razon": "Explicar punto por punto un contrato de opción a compra se acerca a asesoría legal, y la renta con opción tiene reglas de protección al consumidor que varían por estado."
+       "porque": "Explicar punto por punto un contrato de opción a compra puede ser asesoría legal, y la renta con opción tiene reglas de protección al consumidor que cambian según el lugar. Para encenderlo, un abogado tiene que definir qué se puede explicar y en qué condiciones.",
+       "razon": "Explicar punto por punto un contrato de opción a compra se acerca a asesoría legal, y la renta con opción tiene reglas de protección al consumidor que varían por estado.",
+       "porque_interno": "Explicar punto por punto un contrato de opción a compra se acerca a asesoría legal, y la renta con opción tiene reglas de protección al consumidor que varían por estado."
       }
      }
     ]
@@ -6872,7 +6873,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Preparar el contrato de renta para el dueño puede contar como práctica legal no autorizada, y no está claro que la licencia de corredor lo cubra en todos los estados; queda apagado hasta que lo revise un abogado.",
+       "porque": "Preparar el contrato de renta para el dueño puede contar como práctica legal no autorizada, y no está claro que la licencia de corredor lo cubra en todas partes. Para encenderlo, un abogado tiene que confirmar dónde lo permite esa licencia y hasta dónde.",
        "razon": "Igual que en servicios para propietarios: preparar el contrato para el dueño puede ser práctica legal; no es claro que la licencia de corredor lo cubra en todos los estados.",
        "porque_interno": "Igual que en servicios para propietarios: preparar el contrato para el dueño puede ser práctica legal; no es claro que la licencia de corredor lo cubra en todos los estados."
       }
@@ -7153,8 +7154,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Redactar un contrato de renta para otra persona puede ser práctica legal no autorizada; depende de cada estado y no se resuelve mostrando una licencia.",
-       "razon": "Redactar un contrato de renta para otra persona puede ser práctica legal no autorizada; depende de cada estado y no se resuelve mostrando una licencia."
+       "porque": "Redactar un contrato de renta para otra persona puede ser práctica legal no autorizada, y mostrar una licencia no basta. Para encenderlo, un abogado tiene que revisar qué se puede preparar en cada lugar y quién puede hacerlo.",
+       "razon": "Redactar un contrato de renta para otra persona puede ser práctica legal no autorizada; depende de cada estado y no se resuelve mostrando una licencia.",
+       "porque_interno": "Redactar un contrato de renta para otra persona puede ser práctica legal no autorizada; depende de cada estado y no se resuelve mostrando una licencia."
       }
      }
     ],
@@ -8958,8 +8960,9 @@
     "fuente": "¿El negocio compra con su dinero o cede el contrato a otro (wholesaling)? En PA eso pediría licencia desde 2025; por verificar.",
     "control": {
      "grupo": "abogado",
-     "porque": "Ceder el contrato a otro comprador (wholesaling) pide licencia en algunos estados y en otros no, y hay leyes contra el despojo de dueños en apuros; hay que interpretar la ley antes de admitir estos negocios.",
-     "razon": "Ceder el contrato a otro comprador (wholesaling) pide licencia en algunos estados y en otros no, y hay leyes contra el despojo de dueños en apuros; hay que interpretar la ley antes de admitir estos negocios."
+     "porque": "Ceder el contrato de compra a otro comprador (wholesaling) puede requerir licencia según el lugar y prestarse al despojo de dueños en apuros. Para encenderlo, un abogado tiene que revisar las leyes aplicables y definir qué licencia verificada se exige.",
+     "razon": "Ceder el contrato a otro comprador (wholesaling) pide licencia en algunos estados y en otros no, y hay leyes contra el despojo de dueños en apuros; hay que interpretar la ley antes de admitir estos negocios.",
+     "porque_interno": "Ceder el contrato a otro comprador (wholesaling) pide licencia en algunos estados y en otros no, y hay leyes contra el despojo de dueños en apuros; hay que interpretar la ley antes de admitir estos negocios."
     }
    },
    {
@@ -9215,8 +9218,9 @@
     "fuente": "Regla federal MARS: no se cobra por adelantado ninguna ayuda para evitar la ejecución o cambiar el préstamo. / «Por revisar con abogado de PA.»",
     "control": {
      "grupo": "abogado",
-     "porque": "Ayuda con ejecución hipotecaria y venta corta: la regla federal MARS limita cuándo se puede cobrar y los estados tienen leyes contra fraudes de rescate; es préstamo y dinero ajeno, y hay que interpretar la ley.",
-     "razon": "Ayuda con ejecución hipotecaria y venta corta: la regla federal MARS limita cuándo se puede cobrar y los estados tienen leyes contra fraudes de rescate; es préstamo y dinero ajeno, y hay que interpretar la ley."
+     "porque": "La ayuda con ejecución hipotecaria y venta corta toca préstamos y dinero ajeno, se presta a fraudes de rescate, y la regla federal MARS limita cuándo se puede cobrar. Para encenderlo, un abogado tiene que revisar los cobros, los avisos y las leyes contra fraudes de rescate que apliquen.",
+     "razon": "Ayuda con ejecución hipotecaria y venta corta: la regla federal MARS limita cuándo se puede cobrar y los estados tienen leyes contra fraudes de rescate; es préstamo y dinero ajeno, y hay que interpretar la ley.",
+     "porque_interno": "Ayuda con ejecución hipotecaria y venta corta: la regla federal MARS limita cuándo se puede cobrar y los estados tienen leyes contra fraudes de rescate; es préstamo y dinero ajeno, y hay que interpretar la ley."
     }
    },
    {
@@ -9501,8 +9505,9 @@
     "fuente": "Ayuda al inquilino, desalojo y ejecución hipotecaria (30, 31, 34): ¿los revisa un abogado antes de abrir (Decisiones 3) / «Por revisar con abogado de PA.» (Lo sensible)",
     "control": {
      "grupo": "abogado",
-     "porque": "Orientar a inquilinos sobre derechos, depósitos y desalojo roza la práctica legal no autorizada y cambia por estado; no lo resuelve una licencia.",
-     "razon": "Orientar a inquilinos sobre derechos, depósitos y desalojo roza la práctica legal no autorizada y cambia por estado; no lo resuelve una licencia."
+     "porque": "Orientar a inquilinos sobre derechos, depósitos y desalojo puede ser práctica legal no autorizada, las reglas cambian según el lugar y una licencia no lo resuelve. Para encenderlo, un abogado tiene que definir qué información general se puede dar y quién puede darla.",
+     "razon": "Orientar a inquilinos sobre derechos, depósitos y desalojo roza la práctica legal no autorizada y cambia por estado; no lo resuelve una licencia.",
+     "porque_interno": "Orientar a inquilinos sobre derechos, depósitos y desalojo roza la práctica legal no autorizada y cambia por estado; no lo resuelve una licencia."
     }
    },
    {
@@ -9760,8 +9765,9 @@
     "fuente": "Ayuda para llenar formularios públicos: ¿lo revisa un abogado antes de abrir? / «¿se deja el acompañamiento a la audiencia de desalojo?» (Decisiones 3)",
     "control": {
      "grupo": "abogado",
-     "porque": "Llenar formularios del juzgado y acompañar a la audiencia de desalojo puede parecer representación legal; hay que interpretar la ley de cada estado.",
-     "razon": "Llenar formularios del juzgado y acompañar a la audiencia de desalojo puede parecer representación legal; hay que interpretar la ley de cada estado."
+     "porque": "Llenar formularios del juzgado y acompañar a la audiencia de desalojo puede considerarse representación legal no autorizada. Para encenderlo, un abogado tiene que revisar qué apoyo puede dar en cada lugar alguien que no es abogado.",
+     "razon": "Llenar formularios del juzgado y acompañar a la audiencia de desalojo puede parecer representación legal; hay que interpretar la ley de cada estado.",
+     "porque_interno": "Llenar formularios del juzgado y acompañar a la audiencia de desalojo puede parecer representación legal; hay que interpretar la ley de cada estado."
     }
    }
   ]

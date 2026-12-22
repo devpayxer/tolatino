@@ -232,7 +232,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Apagado mientras lo revisa un abogado: es un contrato de más de 3 meses y la ley de contratos de gimnasio cambia por estado (días para cancelar, registro, fianza).",
+       "porque": "Un contrato de más de 3 meses está regulado por leyes de gimnasios que varían según el estado (plazo para cancelar, registro, fianza). Para encenderlo, un abogado debe revisar el contrato y confirmar esos requisitos.",
        "razon": "Contrato de más de 3 meses: cada estado tiene su ley de gimnasios (días para cancelar, registro, fianza) y el texto hay que interpretarlo; no basta mostrar un permiso.",
        "porque_interno": "Contrato de más de 3 meses: cada estado tiene su ley de gimnasios (días para cancelar, registro, fianza) y el texto hay que interpretarlo; no basta mostrar un permiso."
       }
@@ -269,8 +269,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Puede venderse con contrato largo y caer en la ley de gimnasios de cada estado (cancelación, registro, fianza); hay que interpretar la ley y es dinero del cliente.",
-       "razon": "Puede venderse con contrato largo y caer en la ley de gimnasios de cada estado (cancelación, registro, fianza); hay que interpretar la ley y es dinero del cliente."
+       "porque": "Puede venderse con un contrato largo y quedar bajo las leyes de gimnasios (cancelación, registro, fianza), con dinero del cliente en juego. Para encenderlo, un abogado debe revisar las condiciones de venta.",
+       "razon": "Puede venderse con contrato largo y caer en la ley de gimnasios de cada estado (cancelación, registro, fianza); hay que interpretar la ley y es dinero del cliente.",
+       "porque_interno": "Puede venderse con contrato largo y caer en la ley de gimnasios de cada estado (cancelación, registro, fianza); hay que interpretar la ley y es dinero del cliente."
       }
      }
     ],
@@ -497,8 +498,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Contrato anual sujeto a la ley de gimnasios de cada estado; el aviso de cancelación y lo que se puede prometer lo debe redactar un abogado.",
-       "razon": "Contrato anual sujeto a la ley de gimnasios de cada estado; el aviso de cancelación y lo que se puede prometer lo debe redactar un abogado."
+       "porque": "Un contrato anual puede estar sujeto a las leyes de gimnasios de cada estado. Para encenderlo, un abogado debe redactar el aviso de cancelación y definir qué se puede prometer.",
+       "razon": "Contrato anual sujeto a la ley de gimnasios de cada estado; el aviso de cancelación y lo que se puede prometer lo debe redactar un abogado.",
+       "porque_interno": "Contrato anual sujeto a la ley de gimnasios de cada estado; el aviso de cancelación y lo que se puede prometer lo debe redactar un abogado."
       }
      },
      {
@@ -533,8 +535,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla.",
-       "razon": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla."
+       "porque": "Si el contrato pasa de 3 meses, puede quedar bajo las leyes de gimnasios, que varían según el estado (cancelación, registro, fianza). Para encenderlo, un abogado debe revisar las condiciones y los requisitos.",
+       "razon": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla.",
+       "porque_interno": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla."
       }
      }
     ],
@@ -1211,8 +1214,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Contrato anual con costo de salida: la ley de contratos de gimnasio cambia por estado y el texto lo valida un abogado.",
-       "razon": "Contrato anual con costo de salida: la ley de contratos de gimnasio cambia por estado y el texto lo valida un abogado."
+       "porque": "Un contrato anual con costo por salirse está regulado de forma distinta según el estado. Para encenderlo, un abogado debe aprobar el texto del contrato y del costo de salida.",
+       "razon": "Contrato anual con costo de salida: la ley de contratos de gimnasio cambia por estado y el texto lo valida un abogado.",
+       "porque_interno": "Contrato anual con costo de salida: la ley de contratos de gimnasio cambia por estado y el texto lo valida un abogado."
       }
      }
     ],
@@ -1405,7 +1409,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Apagado mientras lo revisa un abogado: si la vendes con plazo fijo se vuelve un contrato regulado, y en algunos estados la ley de gimnasios cubre contratos de cualquier duración.",
+       "porque": "Si se vende con plazo fijo, la membresía se vuelve un contrato regulado, y en algunos estados las leyes de gimnasios cubren contratos de cualquier duración. Para encenderlo, un abogado debe revisar las condiciones de venta.",
        "razon": "No es claro que salga: si el negocio la vende a plazo pasa a ser contrato regulado, y en algunos estados la ley cubre contratos de cualquier duración; en dinero, en la duda, abogado.",
        "porque_interno": "No es claro que salga: si el negocio la vende a plazo pasa a ser contrato regulado, y en algunos estados la ley cubre contratos de cualquier duración; en dinero, en la duda, abogado."
       }
@@ -1435,8 +1439,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Contrato anual con costo de salida: la ley de contratos de gimnasio cambia por estado y el texto lo valida un abogado.",
-       "razon": "Contrato anual con costo de salida: la ley de contratos de gimnasio cambia por estado y el texto lo valida un abogado."
+       "porque": "Un contrato anual con costo por salirse está regulado de forma distinta según el estado. Para encenderlo, un abogado debe aprobar el texto del contrato y del costo de salida.",
+       "razon": "Contrato anual con costo de salida: la ley de contratos de gimnasio cambia por estado y el texto lo valida un abogado.",
+       "porque_interno": "Contrato anual con costo de salida: la ley de contratos de gimnasio cambia por estado y el texto lo valida un abogado."
       }
      }
     ],
@@ -3763,7 +3768,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Apagado mientras lo revisa un abogado: puede volverse un contrato de más de 3 meses y la ley de gimnasios cambia por estado; un aviso en la descripción podría no bastar.",
+       "porque": "Puede convertirse en un contrato de más de 3 meses, regulado por leyes de gimnasios que varían según el estado, y un aviso en la descripción podría no bastar. Para encenderlo, un abogado debe revisar las condiciones.",
        "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente.",
        "porque_interno": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente."
       }
@@ -3802,7 +3807,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Apagado mientras lo revisa un abogado: es para menores, con un contrato que firma el tutor, y puede caer en la ley de gimnasios del estado.",
+       "porque": "Es para menores, con un contrato que firma el tutor, y puede quedar bajo las leyes de gimnasios. Para encenderlo, un abogado debe revisar el contrato y el consentimiento del tutor.",
        "razon": "Menores y contrato firmado por el tutor bajo la ley de gimnasios del estado; menores más contrato es duda que resuelve un abogado.",
        "porque_interno": "Menores y contrato firmado por el tutor bajo la ley de gimnasios del estado; menores más contrato es duda que resuelve un abogado."
       }
@@ -3839,8 +3844,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla.",
-       "razon": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla."
+       "porque": "Si el contrato pasa de 3 meses, puede quedar bajo las leyes de gimnasios, que varían según el estado (cancelación, registro, fianza). Para encenderlo, un abogado debe revisar las condiciones y los requisitos.",
+       "razon": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla.",
+       "porque_interno": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla."
       }
      }
     ],
@@ -4220,7 +4226,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Apagado mientras lo revisa un abogado: puede volverse un contrato de más de 3 meses y la ley de gimnasios cambia por estado; un aviso en la descripción podría no bastar.",
+       "porque": "Puede convertirse en un contrato de más de 3 meses, regulado por leyes de gimnasios que varían según el estado, y un aviso en la descripción podría no bastar. Para encenderlo, un abogado debe revisar las condiciones.",
        "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente.",
        "porque_interno": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente."
       }
@@ -4259,7 +4265,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Apagado mientras lo revisa un abogado: es para menores, con un contrato que firma el tutor, y puede caer en la ley de gimnasios del estado.",
+       "porque": "Es para menores, con un contrato que firma el tutor, y puede quedar bajo las leyes de gimnasios. Para encenderlo, un abogado debe revisar el contrato y el consentimiento del tutor.",
        "razon": "Menores y contrato firmado por el tutor bajo la ley de gimnasios del estado; menores más contrato es duda que resuelve un abogado.",
        "porque_interno": "Menores y contrato firmado por el tutor bajo la ley de gimnasios del estado; menores más contrato es duda que resuelve un abogado."
       }
@@ -4297,8 +4303,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla.",
-       "razon": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla."
+       "porque": "Si el contrato pasa de 3 meses, puede quedar bajo las leyes de gimnasios, que varían según el estado (cancelación, registro, fianza). Para encenderlo, un abogado debe revisar las condiciones y los requisitos.",
+       "razon": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla.",
+       "porque_interno": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla."
       }
      }
     ],
@@ -4589,8 +4596,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado (y si una escuela de artes marciales cae en ella); hay que interpretarla.",
-       "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado (y si una escuela de artes marciales cae en ella); hay que interpretarla."
+       "porque": "Puede convertirse en un contrato de más de 3 meses, regulado por leyes de gimnasios que varían según el estado y no siempre dejan claro si cubren escuelas de artes marciales. Para encenderlo, un abogado debe confirmar qué aplica y revisar el contrato.",
+       "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado (y si una escuela de artes marciales cae en ella); hay que interpretarla.",
+       "porque_interno": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado (y si una escuela de artes marciales cae en ella); hay que interpretarla."
       }
      },
      {
@@ -4632,8 +4640,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado (y si una escuela de artes marciales cae en ella); hay que interpretarla.",
-       "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado (y si una escuela de artes marciales cae en ella); hay que interpretarla."
+       "porque": "Puede convertirse en un contrato de más de 3 meses, regulado por leyes de gimnasios que varían según el estado y no siempre dejan claro si cubren escuelas de artes marciales. Para encenderlo, un abogado debe confirmar qué aplica y revisar el contrato.",
+       "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado (y si una escuela de artes marciales cae en ella); hay que interpretarla.",
+       "porque_interno": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado (y si una escuela de artes marciales cae en ella); hay que interpretarla."
       }
      },
      {
@@ -4669,8 +4678,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla.",
-       "razon": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla."
+       "porque": "Si el contrato pasa de 3 meses, puede quedar bajo las leyes de gimnasios, que varían según el estado (cancelación, registro, fianza). Para encenderlo, un abogado debe revisar las condiciones y los requisitos.",
+       "razon": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla.",
+       "porque_interno": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla."
       }
      },
      {
@@ -4707,7 +4717,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Apagado mientras lo revisa un abogado: es para menores, con un contrato que firma el tutor y un pago, y puede caer en la ley de gimnasios del estado.",
+       "porque": "Es para menores, con un pago y un contrato que firma el tutor, y puede quedar bajo las leyes de gimnasios. Para encenderlo, un abogado debe revisar el contrato, el cobro y el consentimiento del tutor.",
        "razon": "Menores con contrato que firma el tutor y posible ley de gimnasios del estado; menores y dinero en la duda van a abogado.",
        "porque_interno": "Menores con contrato que firma el tutor y posible ley de gimnasios del estado; menores y dinero en la duda van a abogado."
       }
@@ -5074,7 +5084,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Apagado mientras lo revisa un abogado: puede volverse un contrato de más de 3 meses y la ley de gimnasios cambia por estado; un aviso en la descripción podría no bastar.",
+       "porque": "Puede convertirse en un contrato de más de 3 meses, regulado por leyes de gimnasios que varían según el estado, y un aviso en la descripción podría no bastar. Para encenderlo, un abogado debe revisar las condiciones.",
        "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente.",
        "porque_interno": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente."
       }
@@ -5113,7 +5123,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Apagado mientras lo revisa un abogado: es para menores, con un contrato que firma el tutor, y puede caer en la ley de gimnasios del estado.",
+       "porque": "Es para menores, con un contrato que firma el tutor, y puede quedar bajo las leyes de gimnasios. Para encenderlo, un abogado debe revisar el contrato y el consentimiento del tutor.",
        "razon": "Menores y contrato firmado por el tutor bajo la ley de gimnasios del estado; menores más contrato es duda que resuelve un abogado.",
        "porque_interno": "Menores y contrato firmado por el tutor bajo la ley de gimnasios del estado; menores más contrato es duda que resuelve un abogado."
       }
@@ -5508,7 +5518,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Apagado mientras lo revisa un abogado: puede volverse un contrato de más de 3 meses y la ley de gimnasios cambia por estado; un aviso en la descripción podría no bastar.",
+       "porque": "Puede convertirse en un contrato de más de 3 meses, regulado por leyes de gimnasios que varían según el estado, y un aviso en la descripción podría no bastar. Para encenderlo, un abogado debe revisar las condiciones.",
        "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente.",
        "porque_interno": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente."
       }
@@ -5545,8 +5555,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla.",
-       "razon": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla."
+       "porque": "Si el contrato pasa de 3 meses, puede quedar bajo las leyes de gimnasios, que varían según el estado (cancelación, registro, fianza). Para encenderlo, un abogado debe revisar las condiciones y los requisitos.",
+       "razon": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla.",
+       "porque_interno": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla."
       }
      },
      {
@@ -5583,7 +5594,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Apagado mientras lo revisa un abogado: es para menores, con un contrato que firma el tutor y un pago, y puede caer en la ley de gimnasios del estado.",
+       "porque": "Es para menores, con un pago y un contrato que firma el tutor, y puede quedar bajo las leyes de gimnasios. Para encenderlo, un abogado debe revisar el contrato, el cobro y el consentimiento del tutor.",
        "razon": "Menores con contrato que firma el tutor y posible ley de gimnasios del estado; menores y dinero en la duda van a abogado.",
        "porque_interno": "Menores con contrato que firma el tutor y posible ley de gimnasios del estado; menores y dinero en la duda van a abogado."
       }
@@ -5929,7 +5940,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Apagado mientras lo revisa un abogado: no es claro si una academia juvenil cae en la ley de gimnasios de cada estado, y lleva menores y un contrato que firma el tutor.",
+       "porque": "No está claro si una academia juvenil queda bajo las leyes de gimnasios, y hay menores y un contrato que firma el tutor. Para encenderlo, un abogado debe confirmar qué aplica y revisar el contrato.",
        "razon": "Hay que interpretar si una academia juvenil cae en la ley de gimnasios de cada estado, con contrato del tutor y menores; no se resuelve con un permiso.",
        "porque_interno": "Hay que interpretar si una academia juvenil cae en la ley de gimnasios de cada estado, con contrato del tutor y menores; no se resuelve con un permiso."
       }
@@ -11066,7 +11077,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Apagado mientras lo revisa un abogado: puede volverse un contrato de más de 3 meses y la ley de gimnasios cambia por estado; un aviso en la descripción podría no bastar.",
+       "porque": "Puede convertirse en un contrato de más de 3 meses, regulado por leyes de gimnasios que varían según el estado, y un aviso en la descripción podría no bastar. Para encenderlo, un abogado debe revisar las condiciones.",
        "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente.",
        "porque_interno": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente."
       }
@@ -11397,7 +11408,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Apagado mientras lo revisa un abogado: puede volverse un contrato de más de 3 meses y la ley de gimnasios cambia por estado; un aviso en la descripción podría no bastar.",
+       "porque": "Puede convertirse en un contrato de más de 3 meses, regulado por leyes de gimnasios que varían según el estado, y un aviso en la descripción podría no bastar. Para encenderlo, un abogado debe revisar las condiciones.",
        "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente.",
        "porque_interno": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente."
       }
@@ -11434,8 +11445,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla.",
-       "razon": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla."
+       "porque": "Si el contrato pasa de 3 meses, puede quedar bajo las leyes de gimnasios, que varían según el estado (cancelación, registro, fianza). Para encenderlo, un abogado debe revisar las condiciones y los requisitos.",
+       "razon": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla.",
+       "porque_interno": "Si pasa de 3 meses cae en la ley de gimnasios del estado (cancelación, registro, fianza); varía por estado y hay que interpretarla."
       }
      },
      {
@@ -11470,7 +11482,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Apagado mientras lo revisa un abogado: según el estado, un programa después de la escuela puede necesitar licencia de cuidado infantil; además es para menores y lleva una mensualidad que paga el tutor.",
+       "porque": "Según dónde opere, un programa después de la escuela puede necesitar licencia de cuidado infantil; además es para menores, con una mensualidad que paga el tutor. Para encenderlo, un abogado debe confirmar si hace falta esa licencia y, si hace falta, el negocio debe tenerla verificada.",
        "razon": "Queda entre permiso (licencia de cuidado infantil) y abogado: hay que interpretar si cada estado lo exime o no, son menores y lleva mensualidad del tutor; va al más estricto.",
        "porque_interno": "Queda entre permiso (licencia de cuidado infantil) y abogado: hay que interpretar si cada estado lo exime o no, son menores y lleva mensualidad del tutor; va al más estricto."
       }

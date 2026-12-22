@@ -438,7 +438,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video queda apagada hasta que la revise un abogado: tu licencia se puede mostrar, pero falta confirmar cómo cumplir HIPAA en la videollamada.",
+       "porque": "La videollamada puede exponer datos de salud si no cumple HIPAA. Para encenderla falta que un abogado revise cómo hacerla cumpliendo esa ley; la licencia sola no basta.",
        "razon": "La licencia del médico se puede mostrar, pero la conformidad HIPAA del video necesita un abogado. Es salud y no está claro.",
        "porque_interno": "La licencia del médico se puede mostrar, pero la conformidad HIPAA del video necesita un abogado. Es salud y no está claro."
       }
@@ -1155,7 +1155,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video queda apagada hasta que la revise un abogado: falta confirmar cómo cumplir HIPAA y qué licencia se necesita según el estado donde está el paciente.",
+       "porque": "La videollamada puede exponer datos de salud o atender a un paciente sin la licencia que exige el lugar donde está. Para encenderla falta que un abogado revise HIPAA y las licencias.",
        "razon": "Clínica comunitaria por video: falta revisar HIPAA y la licencia según el estado del paciente. Es salud y en la duda va a abogado.",
        "porque_interno": "Clínica comunitaria por video: falta revisar HIPAA y la licencia según el estado del paciente. Es salud y en la duda va a abogado."
       }
@@ -1537,7 +1537,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video para menores queda apagada hasta que la revise un abogado: junta la presencia del padre, madre o tutor con las reglas de HIPAA para el video.",
+       "porque": "Atender a menores por video exige la presencia o el permiso del padre, madre o tutor, y puede exponer sus datos de salud. Para encenderlo falta que un abogado revise esas reglas y HIPAA.",
        "razon": "Consulta de menores por video, con tutor y HIPAA: junta salud y menores, así que va a abogado.",
        "porque_interno": "Consulta de menores por video, con tutor y HIPAA: junta salud y menores, así que va a abogado."
       }
@@ -2187,8 +2187,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es salud reproductiva por video y depende de HIPAA y de leyes que cambian por estado; necesita un abogado.",
-       "razon": "Es salud reproductiva por video y depende de HIPAA y de leyes que cambian por estado; necesita un abogado."
+       "porque": "La salud reproductiva por video maneja datos muy delicados y sus reglas cambian de un estado a otro. Para encenderla falta que un abogado revise HIPAA y esas reglas.",
+       "razon": "Es salud reproductiva por video y depende de HIPAA y de leyes que cambian por estado; necesita un abogado.",
+       "porque_interno": "Es salud reproductiva por video y depende de HIPAA y de leyes que cambian por estado; necesita un abogado."
       }
      }
     ],
@@ -2470,7 +2471,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La atención prenatal por video queda apagada hasta que la revise un abogado: falta confirmar cómo cumplir HIPAA y qué licencia se necesita según el estado donde está la paciente.",
+       "porque": "La atención prenatal por video puede exponer datos de salud o darse sin la licencia que exige el lugar donde está la paciente. Para encenderla falta que un abogado revise HIPAA y las licencias.",
        "razon": "Atención prenatal por video: falta revisar HIPAA y la licencia según el estado del paciente. Es salud y en la duda va a abogado.",
        "porque_interno": "Atención prenatal por video: falta revisar HIPAA y la licencia según el estado del paciente. Es salud y en la duda va a abogado."
       }
@@ -2971,7 +2972,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta de fertilidad por video queda apagada hasta que la revise un abogado: son datos de salud delicados y falta confirmar cómo cumplir HIPAA.",
+       "porque": "Una consulta de fertilidad por video maneja datos de salud muy delicados que pueden quedar expuestos. Para encenderla falta que un abogado revise cómo cumplir HIPAA.",
        "razon": "Fertilidad por video: son datos de salud delicados y falta revisar HIPAA; va a abogado.",
        "porque_interno": "Fertilidad por video: son datos de salud delicados y falta revisar HIPAA; va a abogado."
       }
@@ -3620,8 +3621,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Terapia de salud mental por video: confidencialidad y HIPAA del video necesitan un abogado.",
-       "razon": "Terapia de salud mental por video: confidencialidad y HIPAA del video necesitan un abogado."
+       "porque": "La terapia por video puede exponer información muy privada de salud mental. Para encenderla falta que un abogado revise las reglas de confidencialidad y HIPAA.",
+       "razon": "Terapia de salud mental por video: confidencialidad y HIPAA del video necesitan un abogado.",
+       "porque_interno": "Terapia de salud mental por video: confidencialidad y HIPAA del video necesitan un abogado."
       }
      }
     ],
@@ -3841,7 +3843,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La terapia de pareja o familia por video queda apagada hasta que la revise un abogado: puede incluir menores y debe cumplir HIPAA.",
+       "porque": "La terapia de pareja o familia por video puede incluir menores y exponer información privada de varias personas. Para encenderla falta que un abogado revise HIPAA y las reglas sobre menores.",
        "razon": "La terapia de pareja o familia por video puede incluir menores y toca HIPAA; va a abogado.",
        "porque_interno": "La terapia de pareja o familia por video puede incluir menores y toca HIPAA; va a abogado."
       }
@@ -6799,7 +6801,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "porque": "La videollamada puede exponer datos de salud si no cumple HIPAA. Para encenderla falta que un abogado revise cómo cumplir esa ley.",
        "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
        "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
@@ -7080,7 +7082,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "porque": "La videollamada puede exponer datos de salud si no cumple HIPAA. Para encenderla falta que un abogado revise cómo cumplir esa ley.",
        "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
        "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
@@ -7318,7 +7320,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "porque": "La videollamada puede exponer datos de salud si no cumple HIPAA. Para encenderla falta que un abogado revise cómo cumplir esa ley.",
        "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
        "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
@@ -7604,7 +7606,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "porque": "La videollamada puede exponer datos de salud si no cumple HIPAA. Para encenderla falta que un abogado revise cómo cumplir esa ley.",
        "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
        "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
@@ -7898,7 +7900,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "porque": "La videollamada puede exponer datos de salud si no cumple HIPAA. Para encenderla falta que un abogado revise cómo cumplir esa ley.",
        "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
        "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
@@ -8183,7 +8185,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "porque": "La videollamada puede exponer datos de salud si no cumple HIPAA. Para encenderla falta que un abogado revise cómo cumplir esa ley.",
        "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
        "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
@@ -8483,7 +8485,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "porque": "La videollamada puede exponer datos de salud si no cumple HIPAA. Para encenderla falta que un abogado revise cómo cumplir esa ley.",
        "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
        "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
@@ -8743,7 +8745,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "porque": "La videollamada puede exponer datos de salud si no cumple HIPAA. Para encenderla falta que un abogado revise cómo cumplir esa ley.",
        "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
        "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
@@ -9049,7 +9051,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "porque": "La videollamada puede exponer datos de salud si no cumple HIPAA. Para encenderla falta que un abogado revise cómo cumplir esa ley.",
        "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
        "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
@@ -10451,7 +10453,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "porque": "La videollamada puede exponer datos de salud si no cumple HIPAA. Para encenderla falta que un abogado revise cómo cumplir esa ley.",
        "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
        "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
@@ -10730,7 +10732,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta de oncología por video queda apagada hasta que la revise un abogado: son datos de salud delicados y falta confirmar cómo cumplir HIPAA.",
+       "porque": "Una consulta de oncología por video maneja datos de salud muy delicados que pueden quedar expuestos. Para encenderla falta que un abogado revise cómo cumplir HIPAA.",
        "razon": "Oncología por video: son datos de salud delicados y falta revisar HIPAA; va a abogado.",
        "porque_interno": "Oncología por video: son datos de salud delicados y falta revisar HIPAA; va a abogado."
       }
@@ -11009,8 +11011,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El manejo del dolor por video toca HIPAA y las reglas de recetas a distancia; necesita un abogado.",
-       "razon": "El manejo del dolor por video toca HIPAA y las reglas de recetas a distancia; necesita un abogado."
+       "porque": "El manejo del dolor por video puede terminar en recetas a distancia fuera de las reglas y exponer datos de salud. Para encenderlo falta que un abogado revise las recetas y HIPAA.",
+       "razon": "El manejo del dolor por video toca HIPAA y las reglas de recetas a distancia; necesita un abogado.",
+       "porque_interno": "El manejo del dolor por video toca HIPAA y las reglas de recetas a distancia; necesita un abogado."
       }
      }
     ],
@@ -11293,7 +11296,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "porque": "La videollamada puede exponer datos de salud si no cumple HIPAA. Para encenderla falta que un abogado revise cómo cumplir esa ley.",
        "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
        "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
@@ -11592,7 +11595,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta de nutrición por video queda apagada hasta que la revise un abogado: falta confirmar cómo cumplir HIPAA y qué licencia se necesita según el estado donde está el paciente.",
+       "porque": "La consulta de nutrición por video puede exponer datos de salud o darse sin la licencia que exige el lugar donde está el paciente. Para encenderla falta que un abogado revise HIPAA y las licencias.",
        "razon": "La consulta de nutrición por video sigue apagada como las demás consultas por video: HIPAA y licencia según el estado del paciente necesitan un abogado.",
        "porque_interno": "La consulta de nutrición por video sigue apagada como las demás consultas por video: HIPAA y licencia según el estado del paciente necesitan un abogado."
       }
@@ -11601,7 +11604,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "La nutrición se muestra solo con tu licencia de dietista o nutricionista del estado, verificada; un certificado de coach no alcanza.",
+    "porque": "El consejo de nutrición sin la preparación debida puede dañar la salud. Se muestra solo con una licencia estatal de dietista o nutricionista verificada; un certificado de coach no alcanza.",
     "permiso": {
      "tipo": "licencia de dietista-nutricionista del estado (LDN o la que dé cada estado)",
      "reglas": [
@@ -11610,7 +11613,8 @@
       }
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-     "license_kind": "ldn"
+     "license_kind": "ldn",
+     "license_kind_propuesta": "licencia_dietista"
     },
     "razon": "La duda se resuelve pidiendo la licencia de dietista verificada para su estado, sin aceptar coaches.",
     "tipo_permiso": "licencia de dietista-nutricionista del estado (LDN o la que dé cada estado)",
@@ -11867,8 +11871,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La pérdida de peso por video toca HIPAA y las recetas a distancia de medicinas para bajar de peso; necesita un abogado.",
-       "razon": "La pérdida de peso por video toca HIPAA y las recetas a distancia de medicinas para bajar de peso; necesita un abogado."
+       "porque": "La pérdida de peso por video puede terminar en medicinas recetadas a distancia fuera de las reglas y exponer datos de salud. Para encenderla falta que un abogado revise las recetas y HIPAA.",
+       "razon": "La pérdida de peso por video toca HIPAA y las recetas a distancia de medicinas para bajar de peso; necesita un abogado.",
+       "porque_interno": "La pérdida de peso por video toca HIPAA y las recetas a distancia de medicinas para bajar de peso; necesita un abogado."
       }
      }
     ],
@@ -12963,8 +12968,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Si se puede hacer y anunciar sin orden médica cambia por estado y hay que interpretar la ley; una licencia no lo resuelve.",
-       "razon": "Si se puede hacer y anunciar sin orden médica cambia por estado y hay que interpretar la ley; una licencia no lo resuelve."
+       "porque": "Hacer o anunciar esta prueba sin orden médica puede estar prohibido según el estado, y una licencia no lo resuelve. Para encenderla falta que un abogado revise esas leyes.",
+       "razon": "Si se puede hacer y anunciar sin orden médica cambia por estado y hay que interpretar la ley; una licencia no lo resuelve.",
+       "porque_interno": "Si se puede hacer y anunciar sin orden médica cambia por estado y hay que interpretar la ley; una licencia no lo resuelve."
       }
      },
      {
@@ -12994,8 +13000,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Hacerla sin orden médica depende de la ley de cada estado; hay que interpretarla.",
-       "razon": "Hacerla sin orden médica depende de la ley de cada estado; hay que interpretarla."
+       "porque": "Hacer esta prueba sin orden médica puede no estar permitido, según la ley de cada estado. Para encenderla falta que un abogado revise esas leyes.",
+       "razon": "Hacerla sin orden médica depende de la ley de cada estado; hay que interpretarla.",
+       "porque_interno": "Hacerla sin orden médica depende de la ley de cada estado; hay que interpretarla."
       }
      },
      {
@@ -13027,8 +13034,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Combina la prueba sin orden médica con las reglas de pruebas de drogas para empleadores; hay que interpretar la ley.",
-       "razon": "Combina la prueba sin orden médica con las reglas de pruebas de drogas para empleadores; hay que interpretar la ley."
+       "porque": "Hacer pruebas de drogas sin orden médica, sobre todo para empleadores, puede incumplir las reglas y afectar el empleo de alguien. Para encenderla falta que un abogado revise esas leyes.",
+       "razon": "Combina la prueba sin orden médica con las reglas de pruebas de drogas para empleadores; hay que interpretar la ley.",
+       "porque_interno": "Combina la prueba sin orden médica con las reglas de pruebas de drogas para empleadores; hay que interpretar la ley."
       }
      },
      {
@@ -13052,8 +13060,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La prueba sin orden médica, la confidencialidad de VIH e ITS y los menores necesitan un abogado.",
-       "razon": "La prueba sin orden médica, la confidencialidad de VIH e ITS y los menores necesitan un abogado."
+       "porque": "Estas pruebas pueden exponer resultados muy privados de VIH u otras infecciones, incluso de menores. Para encenderlas falta que un abogado revise la confidencialidad, los menores y la prueba sin orden médica.",
+       "razon": "La prueba sin orden médica, la confidencialidad de VIH e ITS y los menores necesitan un abogado.",
+       "porque_interno": "La prueba sin orden médica, la confidencialidad de VIH e ITS y los menores necesitan un abogado."
       }
      },
      {
@@ -13077,7 +13086,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La prueba de embarazo queda apagada hasta que la revise un abogado: hacerla sin orden médica y atender a menores depende de la ley de cada estado.",
+       "porque": "Hacer la prueba sin orden médica o atender a menores puede no estar permitido, según la ley de cada estado. Para encenderla falta que un abogado revise esas leyes.",
        "razon": "Hacerla sin orden médica y atender a menores depende de la ley de cada estado; va a abogado.",
        "porque_interno": "Hacerla sin orden médica y atender a menores depende de la ley de cada estado; va a abogado."
       }
@@ -14989,8 +14998,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La licencia del terapeuta físico se puede mostrar, pero la conformidad HIPAA del video necesita un abogado.",
-       "razon": "La licencia del terapeuta físico se puede mostrar, pero la conformidad HIPAA del video necesita un abogado."
+       "porque": "El video puede exponer datos de salud del paciente si no cumple HIPAA. Para encenderlo falta que un abogado revise cómo cumplir esa ley; la licencia del terapeuta físico no basta.",
+       "razon": "La licencia del terapeuta físico se puede mostrar, pero la conformidad HIPAA del video necesita un abogado.",
+       "porque_interno": "La licencia del terapeuta físico se puede mostrar, pero la conformidad HIPAA del video necesita un abogado."
       }
      }
     ],
@@ -15490,7 +15500,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La terapia del habla por video queda apagada hasta que la revise un abogado: muchas veces es con niños y falta confirmar las reglas de HIPAA y de menores.",
+       "porque": "La terapia del habla por video muchas veces es con niños y puede exponer sus datos de salud. Para encenderla falta que un abogado revise HIPAA y las reglas sobre menores.",
        "razon": "Terapia del habla por video, muchas veces con niños: falta revisar HIPAA y menores; va a abogado.",
        "porque_interno": "Terapia del habla por video, muchas veces con niños: falta revisar HIPAA y menores; va a abogado."
       }
@@ -15789,7 +15799,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "El cuidado en casa se muestra solo con la licencia de agencia de cuidado en casa de tu estado, verificada.",
+    "porque": "Cuidar a una persona en su casa sin licencia la pone en riesgo. Se muestra solo con la licencia estatal de agencia de cuidado en casa verificada.",
     "permiso": {
      "tipo": "licencia de agencia de cuidado en casa del departamento de salud del estado",
      "reglas": [
@@ -16095,7 +16105,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "La agencia de enfermería a domicilio necesita una licencia de agencia de salud que puede mostrar; se pide verificada.",
+    "porque": "La enfermería a domicilio sin licencia pone en riesgo al paciente. Se muestra solo con la licencia estatal de agencia de salud en casa verificada.",
     "permiso": {
      "tipo": "licencia de agencia de salud en casa (home health agency) del departamento de salud del estado",
      "reglas": [
@@ -16108,7 +16118,8 @@
     },
     "razon": "La agencia de enfermería a domicilio necesita una licencia de agencia de salud que puede mostrar; se pide verificada.",
     "tipo_permiso": "licencia de agencia de salud en casa (home health agency) del departamento de salud del estado",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "La agencia de enfermería a domicilio necesita una licencia de agencia de salud que puede mostrar; se pide verificada."
    }
   },
   {
@@ -16354,7 +16365,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "La agencia o el centro de día tiene una licencia del estado que puede mostrar; se pide verificada.",
+    "porque": "Cuidar a adultos mayores sin licencia pone en riesgo a personas vulnerables. Se muestra solo con la licencia estatal de la agencia o del centro de día verificada.",
     "permiso": {
      "tipo": "licencia del estado de agencia de cuidado en casa o de centro de día para adultos mayores",
      "reglas": [
@@ -16367,7 +16378,8 @@
     },
     "razon": "La agencia o el centro de día tiene una licencia del estado que puede mostrar; se pide verificada.",
     "tipo_permiso": "licencia del estado de agencia de cuidado en casa o de centro de día para adultos mayores",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "La agencia o el centro de día tiene una licencia del estado que puede mostrar; se pide verificada."
    }
   },
   {
@@ -16577,7 +16589,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "El hospicio funciona con una licencia de agencia del estado que puede mostrar; se pide verificada.",
+    "porque": "El cuidado de hospicio sin licencia pone en riesgo a pacientes muy frágiles. Se muestra solo con la licencia estatal de agencia de hospicio verificada.",
     "permiso": {
      "tipo": "licencia de agencia de hospicio del departamento de salud del estado",
      "reglas": [
@@ -16590,7 +16602,8 @@
     },
     "razon": "El hospicio funciona con una licencia de agencia del estado que puede mostrar; se pide verificada.",
     "tipo_permiso": "licencia de agencia de hospicio del departamento de salud del estado",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "El hospicio funciona con una licencia de agencia del estado que puede mostrar; se pide verificada."
    }
   },
   {
@@ -16699,7 +16712,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "El viaje en camilla sale solo si el negocio muestra su licencia de ambulancia verificada; sin ella no aparece.",
+      "porque": "Trasladar a alguien en camilla sin licencia de ambulancia pone en riesgo su vida. Se muestra solo con esa licencia verificada.",
       "permiso": {
        "tipo": "licencia de ambulancia del estado (viajes en camilla)",
        "reglas": [
@@ -16712,7 +16725,8 @@
       },
       "razon": "El viaje en camilla sale solo si el negocio muestra su licencia de ambulancia verificada; sin ella no aparece.",
       "tipo_permiso": "licencia de ambulancia del estado (viajes en camilla)",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "El viaje en camilla sale solo si el negocio muestra su licencia de ambulancia verificada; sin ella no aparece."
      }
     },
     {
@@ -16842,7 +16856,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "El transporte médico no urgente se muestra solo con el permiso de tu estado para ese servicio, verificado.",
+    "porque": "Trasladar pacientes sin permiso los pone en riesgo. Se muestra solo con el permiso estatal de transporte médico no urgente verificado.",
     "permiso": {
      "tipo": "permiso del estado de transporte médico no urgente",
      "reglas": [
@@ -16917,7 +16931,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+       "porque": "La telemedicina puede atender sin la licencia que exige el lugar donde está el paciente, recetar fuera de las reglas o exponer datos de salud. Para encenderla falta que un abogado revise licencias, recetas a distancia y HIPAA.",
        "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
        "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
       }
@@ -16956,7 +16970,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+       "porque": "La telemedicina puede atender sin la licencia que exige el lugar donde está el paciente, recetar fuera de las reglas o exponer datos de salud. Para encenderla falta que un abogado revise licencias, recetas a distancia y HIPAA.",
        "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
        "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
       }
@@ -16981,7 +16995,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+       "porque": "La telemedicina puede atender sin la licencia que exige el lugar donde está el paciente, recetar fuera de las reglas o exponer datos de salud. Para encenderla falta que un abogado revise licencias, recetas a distancia y HIPAA.",
        "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
        "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
       }
@@ -17011,7 +17025,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+       "porque": "La telemedicina puede atender sin la licencia que exige el lugar donde está el paciente, recetar fuera de las reglas o exponer datos de salud. Para encenderla falta que un abogado revise licencias, recetas a distancia y HIPAA.",
        "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
        "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
       }
@@ -17036,7 +17050,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+       "porque": "La telemedicina puede atender sin la licencia que exige el lugar donde está el paciente, recetar fuera de las reglas o exponer datos de salud. Para encenderla falta que un abogado revise licencias, recetas a distancia y HIPAA.",
        "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
        "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
       }
@@ -17071,7 +17085,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+       "porque": "La telemedicina puede atender sin la licencia que exige el lugar donde está el paciente, recetar fuera de las reglas o exponer datos de salud. Para encenderla falta que un abogado revise licencias, recetas a distancia y HIPAA.",
        "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
        "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
       }
@@ -17096,7 +17110,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+       "porque": "La telemedicina puede atender sin la licencia que exige el lugar donde está el paciente, recetar fuera de las reglas o exponer datos de salud. Para encenderla falta que un abogado revise licencias, recetas a distancia y HIPAA.",
        "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
        "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
       }
@@ -17123,7 +17137,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+       "porque": "La telemedicina puede atender sin la licencia que exige el lugar donde está el paciente, recetar fuera de las reglas o exponer datos de salud. Para encenderla falta que un abogado revise licencias, recetas a distancia y HIPAA.",
        "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
        "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
       }
@@ -17149,7 +17163,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+       "porque": "La telemedicina puede atender sin la licencia que exige el lugar donde está el paciente, recetar fuera de las reglas o exponer datos de salud. Para encenderla falta que un abogado revise licencias, recetas a distancia y HIPAA.",
        "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
        "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
       }
@@ -17207,7 +17221,7 @@
     "fuente": "Todo `tele`: el profesional necesita licencia de PA (o del acuerdo entre estados) [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST).",
     "control": {
      "grupo": "abogado",
-     "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+     "porque": "La telemedicina puede atender sin la licencia que exige el lugar donde está el paciente, recetar fuera de las reglas o exponer datos de salud. Para encenderla falta que un abogado revise licencias, recetas a distancia y HIPAA.",
      "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
      "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
     }
@@ -17260,8 +17274,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
-       "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
+       "porque": "La psiquiatría junta recetas, video e información muy privada de salud mental, con reglas que cambian por estado. Para encenderla falta que un abogado revise la confidencialidad, las recetas y HIPAA.",
+       "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
+       "porque_interno": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
       }
      },
      {
@@ -17287,8 +17302,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
-       "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
+       "porque": "La psiquiatría junta recetas, video e información muy privada de salud mental, con reglas que cambian por estado. Para encenderla falta que un abogado revise la confidencialidad, las recetas y HIPAA.",
+       "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
+       "porque_interno": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
       }
      },
      {
@@ -17333,8 +17349,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
-       "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
+       "porque": "La psiquiatría junta recetas, video e información muy privada de salud mental, con reglas que cambian por estado. Para encenderla falta que un abogado revise la confidencialidad, las recetas y HIPAA.",
+       "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
+       "porque_interno": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
       }
      },
      {
@@ -17360,8 +17377,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
-       "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
+       "porque": "La psiquiatría junta recetas, video e información muy privada de salud mental, con reglas que cambian por estado. Para encenderla falta que un abogado revise la confidencialidad, las recetas y HIPAA.",
+       "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
+       "porque_interno": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
       }
      },
      {
@@ -17393,8 +17411,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
-       "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
+       "porque": "La psiquiatría junta recetas, video e información muy privada de salud mental, con reglas que cambian por estado. Para encenderla falta que un abogado revise la confidencialidad, las recetas y HIPAA.",
+       "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
+       "porque_interno": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
       }
      },
      {
@@ -17429,8 +17448,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
-       "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
+       "porque": "La psiquiatría junta recetas, video e información muy privada de salud mental, con reglas que cambian por estado. Para encenderla falta que un abogado revise la confidencialidad, las recetas y HIPAA.",
+       "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
+       "porque_interno": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
       }
      }
     ],
@@ -17490,8 +17510,9 @@
     "fuente": "confidencialidad de tratamiento por revisar; recetas sin medicinas controladas. Consulta por video: [...] HIPAA está por revisar con un abogado",
     "control": {
      "grupo": "abogado",
-     "porque": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
-     "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
+     "porque": "La psiquiatría junta recetas, video e información muy privada de salud mental, con reglas que cambian por estado. Para encenderla falta que un abogado revise la confidencialidad, las recetas y HIPAA.",
+     "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
+     "porque_interno": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
     }
    },
    {
@@ -17544,8 +17565,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
-       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
+       "porque": "Las reservas, las reseñas o el video pueden revelar que alguien está en tratamiento de adicciones, protegido por una regla federal (42 CFR Part 2). Para encenderlo falta que un abogado revise esa regla y las de cada estado.",
+       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
+       "porque_interno": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
       }
      },
      {
@@ -17570,8 +17592,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
-       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
+       "porque": "Las reservas, las reseñas o el video pueden revelar que alguien está en tratamiento de adicciones, protegido por una regla federal (42 CFR Part 2). Para encenderlo falta que un abogado revise esa regla y las de cada estado.",
+       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
+       "porque_interno": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
       }
      },
      {
@@ -17609,8 +17632,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
-       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
+       "porque": "Las reservas, las reseñas o el video pueden revelar que alguien está en tratamiento de adicciones, protegido por una regla federal (42 CFR Part 2). Para encenderlo falta que un abogado revise esa regla y las de cada estado.",
+       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
+       "porque_interno": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
       }
      },
      {
@@ -17635,8 +17659,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
-       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
+       "porque": "Las reservas, las reseñas o el video pueden revelar que alguien está en tratamiento de adicciones, protegido por una regla federal (42 CFR Part 2). Para encenderlo falta que un abogado revise esa regla y las de cada estado.",
+       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
+       "porque_interno": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
       }
      },
      {
@@ -17683,8 +17708,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
-       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
+       "porque": "Las reservas, las reseñas o el video pueden revelar que alguien está en tratamiento de adicciones, protegido por una regla federal (42 CFR Part 2). Para encenderlo falta que un abogado revise esa regla y las de cada estado.",
+       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
+       "porque_interno": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
       }
      },
      {
@@ -17710,8 +17736,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
-       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
+       "porque": "Las reservas, las reseñas o el video pueden revelar que alguien está en tratamiento de adicciones, protegido por una regla federal (42 CFR Part 2). Para encenderlo falta que un abogado revise esa regla y las de cada estado.",
+       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
+       "porque_interno": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
       }
      },
      {
@@ -17743,8 +17770,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
-       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
+       "porque": "Las reservas, las reseñas o el video pueden revelar que alguien está en tratamiento de adicciones, protegido por una regla federal (42 CFR Part 2). Para encenderlo falta que un abogado revise esa regla y las de cada estado.",
+       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
+       "porque_interno": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
       }
      }
     ],
@@ -17844,8 +17872,9 @@
     "fuente": "confidencialidad federal del tratamiento de adicciones (42 CFR Part 2) por revisar",
     "control": {
      "grupo": "abogado",
-     "porque": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
-     "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
+     "porque": "Las reservas, las reseñas o el video pueden revelar que alguien está en tratamiento de adicciones, protegido por una regla federal (42 CFR Part 2). Para encenderlo falta que un abogado revise esa regla y las de cada estado.",
+     "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
+     "porque_interno": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
     }
    }
   ]

@@ -1625,7 +1625,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "El cuidado de noche y de fin de semana se resuelve con la licencia de cuidado infantil del estado, que dice el tipo de lugar y su horario; se muestra solo con esa licencia verificada.",
+    "porque": "Cuidar niños de noche o en fin de semana sin licencia puede poner en riesgo su seguridad. Se muestra solo con la licencia estatal de cuidado infantil verificada, que cubra ese horario.",
     "permiso": {
      "tipo": "licencia de cuidado infantil del estado, vigente y que cubra el horario de noche o fin de semana",
      "reglas": [
@@ -1634,11 +1634,13 @@
       }
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-     "license_kind": "pa_dhs_childcare"
+     "license_kind": "pa_dhs_childcare",
+     "license_kind_propuesta": "licencia_cuidado_infantil"
     },
     "razon": "El cuidado de noche y de fin de semana se resuelve con la licencia de cuidado infantil del estado, que dice el tipo de lugar y su horario; se muestra solo con esa licencia verificada.",
     "tipo_permiso": "licencia de cuidado infantil del estado, vigente y que cubra el horario de noche o fin de semana",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "El cuidado de noche y de fin de semana se resuelve con la licencia de cuidado infantil del estado, que dice el tipo de lugar y su horario; se muestra solo con esa licencia verificada."
    }
   },
   {
@@ -2414,7 +2416,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "El cuidado antes y después de la escuela pide la licencia de cuidado infantil del estado; se muestra solo con esa licencia verificada.",
+    "porque": "Cuidar niños antes o después de la escuela sin licencia puede poner en riesgo su seguridad. Se muestra solo con la licencia estatal de cuidado infantil para edad escolar verificada.",
     "permiso": {
      "tipo": "licencia de cuidado infantil del estado para edad escolar, vigente",
      "reglas": [
@@ -2423,7 +2425,8 @@
       }
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-     "license_kind": "pa_dhs_childcare"
+     "license_kind": "pa_dhs_childcare",
+     "license_kind_propuesta": "licencia_cuidado_infantil"
     },
     "razon": "El cuidado antes y después de la escuela se resuelve con la licencia de cuidado infantil del estado; sin licencia verificada no aparece, sin entrar a interpretar las exenciones.",
     "tipo_permiso": "licencia de cuidado infantil del estado para edad escolar, vigente",
@@ -7210,7 +7213,7 @@
       },
       "control": {
        "grupo": "permiso",
-       "porque": "Rentar inflables puede pedir registro o inspección estatal de los juegos y un seguro de responsabilidad vigente; se muestra solo con ese permiso verificado.",
+       "porque": "Un inflable mal instalado o sin revisar puede lesionar a los niños. Se muestra solo con el registro o la inspección estatal de inflables y un seguro de responsabilidad vigente, ya verificados.",
        "permiso": {
         "tipo": "registro o inspección estatal de inflables y juegos de diversión, con seguro de responsabilidad vigente",
         "reglas": [
@@ -7393,7 +7396,7 @@
       },
       "control": {
        "grupo": "normal",
-       "porque": "Rentar cunas no pide un permiso; se muestra con un aviso para que la familia revise el modelo, la norma federal vigente y los retiros del mercado.",
+       "porque": "Una cuna retirada del mercado o que no cumple la norma federal vigente puede poner en peligro al bebé. No pide permiso, así que se muestra con un aviso para que la familia revise el modelo, la norma y los retiros.",
        "aviso": {
         "es": "Antes de rentarla, pregunta al negocio el modelo y el año de la cuna, y revisa que cumpla la norma federal vigente y no tenga retiros del mercado.",
         "en": "Before renting, ask the business for the crib's model and year, and check that it meets the current federal standard and has no recalls."
@@ -7521,7 +7524,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Incluye una silla de carro usada, que depende de normas federales y estatales (vencimiento, retiros, historial de choques) y de la responsabilidad del negocio; es seguridad de menores y queda apagado hasta que lo revise un abogado.",
+       "porque": "Incluye una silla de carro usada, que puede no proteger al menor si está vencida, retirada o tuvo un choque. Para encenderlo, un abogado tendría que revisar las normas federales y estatales y la responsabilidad del negocio.",
        "razon": "Incluye una silla de carro usada: mismas dudas de norma federal, retiros y responsabilidad; seguridad de menores, va al más estricto.",
        "porque_interno": "Incluye una silla de carro usada: mismas dudas de norma federal, retiros y responsabilidad; seguridad de menores, va al más estricto."
       }
@@ -7556,8 +7559,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Rentar sillas de carro usadas depende de normas federales y estatales (vencimiento, retiros, historial de choques) y de la responsabilidad del negocio; es seguridad de menores y no hay permiso que lo resuelva.",
-       "razon": "Rentar sillas de carro usadas depende de normas federales y estatales (vencimiento, retiros, historial de choques) y de la responsabilidad del negocio; es seguridad de menores y no hay permiso que lo resuelva."
+       "porque": "Una silla de carro usada puede no proteger al menor si está vencida, retirada o tuvo un choque, y ningún permiso lo cubre. Para encender la renta, un abogado tendría que revisar las normas federales y estatales y la responsabilidad del negocio.",
+       "razon": "Rentar sillas de carro usadas depende de normas federales y estatales (vencimiento, retiros, historial de choques) y de la responsabilidad del negocio; es seguridad de menores y no hay permiso que lo resuelva.",
+       "porque_interno": "Rentar sillas de carro usadas depende de normas federales y estatales (vencimiento, retiros, historial de choques) y de la responsabilidad del negocio; es seguridad de menores y no hay permiso que lo resuelva."
       }
      },
      {
@@ -7590,7 +7594,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El paquete incluye una silla de carro usada, que depende de normas federales y estatales y de la responsabilidad del negocio; es seguridad de menores y queda apagado hasta que lo revise un abogado.",
+       "porque": "El paquete incluye una silla de carro usada, que puede no proteger al menor si está vencida, retirada o tuvo un choque. Para encenderlo, un abogado tendría que revisar las normas federales y estatales y la responsabilidad del negocio.",
        "razon": "El paquete trae silla de carro usada además de la cuna; por la silla cae en abogado, que es el más estricto.",
        "porque_interno": "El paquete trae silla de carro usada además de la cuna; por la silla cae en abogado, que es el más estricto."
       }
@@ -8408,8 +8412,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Acompañar en reuniones de educación especial puede ser representación o asesoría de derechos del menor; hay que interpretar la ley y toca a menores.",
-       "razon": "Acompañar en reuniones de educación especial puede ser representación o asesoría de derechos del menor; hay que interpretar la ley y toca a menores."
+       "porque": "Acompañar en reuniones de educación especial puede convertirse en representación o asesoría legal sobre los derechos de un menor sin estar autorizado. Para encenderlo, un abogado tendría que definir qué puede hacer y decir quien acompaña.",
+       "razon": "Acompañar en reuniones de educación especial puede ser representación o asesoría de derechos del menor; hay que interpretar la ley y toca a menores.",
+       "porque_interno": "Acompañar en reuniones de educación especial puede ser representación o asesoría de derechos del menor; hay que interpretar la ley y toca a menores."
       }
      }
     ],
@@ -8907,7 +8912,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es atención de salud a distancia: las reglas de telesalud y de licencias cambian por estado, también cuando la mamá está en otro estado; queda apagado hasta que lo revise un abogado.",
+       "porque": "Es atención de salud a distancia y podría darse sin la licencia que corresponde, porque las reglas de telesalud y de licencias cambian por estado, sobre todo si la mamá está en otro estado. Para encenderlo, un abogado tendría que revisar esas reglas.",
        "razon": "Es salud a distancia: hay que interpretar reglas de telesalud y licencias que cambian por estado y cuando la mamá está en otro estado; en salud, en la duda, abogado.",
        "porque_interno": "Es salud a distancia: hay que interpretar reglas de telesalud y licencias que cambian por estado y cuando la mamá está en otro estado; en salud, en la duda, abogado."
       }
@@ -9604,8 +9609,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Roza custodia y tutela de menores; decidir qué se puede decir sin ejercer el derecho sin licencia requiere un abogado.",
-       "razon": "Roza custodia y tutela de menores; decidir qué se puede decir sin ejercer el derecho sin licencia requiere un abogado."
+       "porque": "La orientación toca la custodia y la tutela de menores y puede convertirse en ejercer el derecho sin licencia. Para encenderlo, un abogado tendría que definir qué se puede decir.",
+       "razon": "Roza custodia y tutela de menores; decidir qué se puede decir sin ejercer el derecho sin licencia requiere un abogado.",
+       "porque_interno": "Roza custodia y tutela de menores; decidir qué se puede decir sin ejercer el derecho sin licencia requiere un abogado."
       }
      }
     ],
@@ -9641,8 +9647,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Hay que interpretar si un negocio que no es agencia autorizada puede dar el curso de acogida o adopción y cómo redactarlo para que no se confunda con el oficial; toca a menores.",
-       "razon": "Hay que interpretar si un negocio que no es agencia autorizada puede dar el curso de acogida o adopción y cómo redactarlo para que no se confunda con el oficial; toca a menores."
+       "porque": "Un curso de acogida o adopción dado por un negocio que no es agencia autorizada puede confundirse con el oficial y afectar a menores. Para encenderlo, un abogado tendría que confirmar si se puede ofrecer y cómo describirlo.",
+       "razon": "Hay que interpretar si un negocio que no es agencia autorizada puede dar el curso de acogida o adopción y cómo redactarlo para que no se confunda con el oficial; toca a menores.",
+       "porque_interno": "Hay que interpretar si un negocio que no es agencia autorizada puede dar el curso de acogida o adopción y cómo redactarlo para que no se confunda con el oficial; toca a menores."
       },
       "attrs": {
        "sem": 10,

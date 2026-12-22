@@ -8249,7 +8249,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita un permiso de transporte. Además hay que interpretar quién responde y qué seguro cubre si hay un choque, sobre todo con clientes que han tomado. Por eso queda apagado hasta que lo revise un abogado.",
+       "porque": "El chofer maneja el carro del cliente: no hay una licencia clara que mostrar y hay dudas sobre quién responde y qué seguro cubre un choque, sobre todo si el cliente ha tomado. Para encenderlo hace falta que un abogado lo revise y confirme qué permiso de transporte exige cada estado.",
        "razon": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión.",
        "porque_interno": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión."
       }
@@ -8281,7 +8281,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita un permiso de transporte. Además hay que interpretar quién responde y qué seguro cubre si hay un choque, sobre todo con clientes que han tomado. Por eso queda apagado hasta que lo revise un abogado.",
+       "porque": "El chofer maneja el carro del cliente: no hay una licencia clara que mostrar y hay dudas sobre quién responde y qué seguro cubre un choque, sobre todo si el cliente ha tomado. Para encenderlo hace falta que un abogado lo revise y confirme qué permiso de transporte exige cada estado.",
        "razon": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión.",
        "porque_interno": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión."
       }
@@ -8310,7 +8310,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita un permiso de transporte. Además hay que interpretar quién responde y qué seguro cubre si hay un choque, sobre todo con clientes que han tomado. Por eso queda apagado hasta que lo revise un abogado.",
+       "porque": "El chofer maneja el carro del cliente: no hay una licencia clara que mostrar y hay dudas sobre quién responde y qué seguro cubre un choque, sobre todo si el cliente ha tomado. Para encenderlo hace falta que un abogado lo revise y confirme qué permiso de transporte exige cada estado.",
        "razon": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión.",
        "porque_interno": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión."
       }
@@ -8339,7 +8339,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita un permiso de transporte. Además hay que interpretar quién responde y qué seguro cubre si hay un choque, sobre todo con clientes que han tomado. Por eso queda apagado hasta que lo revise un abogado.",
+       "porque": "El chofer maneja el carro del cliente: no hay una licencia clara que mostrar y hay dudas sobre quién responde y qué seguro cubre un choque, sobre todo si el cliente ha tomado. Para encenderlo hace falta que un abogado lo revise y confirme qué permiso de transporte exige cada estado.",
        "razon": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión.",
        "porque_interno": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión."
       }
@@ -8368,7 +8368,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita un permiso de transporte. Además hay que interpretar quién responde y qué seguro cubre si hay un choque, sobre todo con clientes que han tomado. Por eso queda apagado hasta que lo revise un abogado.",
+       "porque": "El chofer maneja el carro del cliente: no hay una licencia clara que mostrar y hay dudas sobre quién responde y qué seguro cubre un choque, sobre todo si el cliente ha tomado. Para encenderlo hace falta que un abogado lo revise y confirme qué permiso de transporte exige cada estado.",
        "razon": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión.",
        "porque_interno": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión."
       }
@@ -8450,7 +8450,7 @@
     },
     "control": {
      "grupo": "abogado",
-     "porque": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita un permiso de transporte. Además hay que interpretar quién responde y qué seguro cubre si hay un choque, sobre todo con clientes que han tomado. Por eso queda apagado hasta que lo revise un abogado.",
+     "porque": "El chofer maneja el carro del cliente: no hay una licencia clara que mostrar y hay dudas sobre quién responde y qué seguro cubre un choque, sobre todo si el cliente ha tomado. Para encenderlo hace falta que un abogado lo revise y confirme qué permiso de transporte exige cada estado.",
      "razon": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión.",
      "porque_interno": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión."
     }

@@ -308,8 +308,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Cotizar un arrendamiento al consumidor cae en la Consumer Leasing Act/Reg M; hay que interpretar cómo se puede anunciar.",
-       "razon": "Cotizar un arrendamiento al consumidor cae en la Consumer Leasing Act/Reg M; hay que interpretar cómo se puede anunciar."
+       "porque": "Cotizar un arrendamiento al consumidor cae bajo la ley federal de arrendamiento (Consumer Leasing Act, Reg M), y anunciarlo mal puede incumplirla. Para encenderlo falta que un abogado defina cómo se puede cotizar y anunciar.",
+       "razon": "Cotizar un arrendamiento al consumidor cae en la Consumer Leasing Act/Reg M; hay que interpretar cómo se puede anunciar.",
+       "porque_interno": "Cotizar un arrendamiento al consumidor cae en la Consumer Leasing Act/Reg M; hay que interpretar cómo se puede anunciar."
       }
      },
      {
@@ -391,8 +392,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal.",
-       "razon": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal."
+       "porque": "Quién puede vender contratos de servicio, y con qué licencia, cambia según el estado, y el cliente no puede quedar obligado a comprarlos con el carro. Para encenderlo falta la revisión de un abogado.",
+       "razon": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal.",
+       "porque_interno": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal."
       }
      }
     ],
@@ -697,8 +699,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal.",
-       "razon": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal."
+       "porque": "Quién puede vender contratos de servicio, y con qué licencia, cambia según el estado, y el cliente no puede quedar obligado a comprarlos con el carro. Para encenderlo falta la revisión de un abogado.",
+       "razon": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal.",
+       "porque_interno": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal."
       }
      }
     ],
@@ -1243,8 +1246,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal.",
-       "razon": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal."
+       "porque": "Quién puede vender contratos de servicio, y con qué licencia, cambia según el estado, y el cliente no puede quedar obligado a comprarlos con el carro. Para encenderlo falta la revisión de un abogado.",
+       "razon": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal.",
+       "porque_interno": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal."
       }
      },
      {
@@ -1273,8 +1277,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Hay que decidir si el GAP es un seguro (pide licencia) o una renuncia de deuda del prestamista, y cuáles son sus reglas de reembolso; es interpretación legal.",
-       "razon": "Hay que decidir si el GAP es un seguro (pide licencia) o una renuncia de deuda del prestamista, y cuáles son sus reglas de reembolso; es interpretación legal."
+       "porque": "Ofrecer GAP sin saber si es un seguro (que pide licencia) o una renuncia de deuda del prestamista arriesga vender sin licencia o fallar en los reembolsos. Para encenderlo falta que un abogado lo defina.",
+       "razon": "Hay que decidir si el GAP es un seguro (pide licencia) o una renuncia de deuda del prestamista, y cuáles son sus reglas de reembolso; es interpretación legal.",
+       "porque_interno": "Hay que decidir si el GAP es un seguro (pide licencia) o una renuncia de deuda del prestamista, y cuáles son sus reglas de reembolso; es interpretación legal."
       }
      }
     ],
@@ -1565,8 +1570,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Cotizar un arrendamiento al consumidor cae en la Consumer Leasing Act/Reg M; hay que interpretar cómo se puede anunciar.",
-       "razon": "Cotizar un arrendamiento al consumidor cae en la Consumer Leasing Act/Reg M; hay que interpretar cómo se puede anunciar."
+       "porque": "Cotizar un arrendamiento al consumidor cae bajo la ley federal de arrendamiento (Consumer Leasing Act, Reg M), y anunciarlo mal puede incumplirla. Para encenderlo falta que un abogado defina cómo se puede cotizar y anunciar.",
+       "razon": "Cotizar un arrendamiento al consumidor cae en la Consumer Leasing Act/Reg M; hay que interpretar cómo se puede anunciar.",
+       "porque_interno": "Cotizar un arrendamiento al consumidor cae en la Consumer Leasing Act/Reg M; hay que interpretar cómo se puede anunciar."
       }
      },
      {
@@ -1607,8 +1613,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal.",
-       "razon": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal."
+       "porque": "Quién puede vender contratos de servicio, y con qué licencia, cambia según el estado, y el cliente no puede quedar obligado a comprarlos con el carro. Para encenderlo falta la revisión de un abogado.",
+       "razon": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal.",
+       "porque_interno": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal."
       }
      }
     ],
@@ -1923,8 +1930,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal.",
-       "razon": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal."
+       "porque": "Quién puede vender contratos de servicio, y con qué licencia, cambia según el estado, y el cliente no puede quedar obligado a comprarlos con el carro. Para encenderlo falta la revisión de un abogado.",
+       "razon": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal.",
+       "porque_interno": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal."
       }
      }
     ],
@@ -2209,8 +2217,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal.",
-       "razon": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal."
+       "porque": "Quién puede vender contratos de servicio, y con qué licencia, cambia según el estado, y el cliente no puede quedar obligado a comprarlos con el carro. Para encenderlo falta la revisión de un abogado.",
+       "razon": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal.",
+       "porque_interno": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal."
       }
      }
     ],
@@ -2494,8 +2503,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal.",
-       "razon": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal."
+       "porque": "Quién puede vender contratos de servicio, y con qué licencia, cambia según el estado, y el cliente no puede quedar obligado a comprarlos con el carro. Para encenderlo falta la revisión de un abogado.",
+       "razon": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal.",
+       "porque_interno": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal."
       }
      }
     ],
@@ -4187,8 +4197,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Plan de pagos para tractocamión: crédito comercial con ECOA y reglas estatales de venta a plazos por interpretar.",
-       "razon": "Plan de pagos para tractocamión: crédito comercial con ECOA y reglas estatales de venta a plazos por interpretar."
+       "porque": "Un plan de pagos para un tractocamión es crédito comercial, sujeto a la ley ECOA y a reglas de venta a plazos que cambian según el estado. Para encenderlo falta que un abogado defina cuáles aplican.",
+       "razon": "Plan de pagos para tractocamión: crédito comercial con ECOA y reglas estatales de venta a plazos por interpretar.",
+       "porque_interno": "Plan de pagos para tractocamión: crédito comercial con ECOA y reglas estatales de venta a plazos por interpretar."
       }
      },
      {
@@ -4229,8 +4240,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal.",
-       "razon": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal."
+       "porque": "Quién puede vender contratos de servicio, y con qué licencia, cambia según el estado, y el cliente no puede quedar obligado a comprarlos con el carro. Para encenderlo falta la revisión de un abogado.",
+       "razon": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal.",
+       "porque_interno": "Quién puede vender contratos de servicio y con qué licencia cambia por estado, y no condicionarlo a la venta es interpretación legal."
       }
      }
     ]
@@ -7701,8 +7713,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Hay que decidir si el GAP es un seguro con licencia o una renuncia de deuda del prestamista; es interpretación legal y toca dinero.",
-       "razon": "Hay que decidir si el GAP es un seguro con licencia o una renuncia de deuda del prestamista; es interpretación legal y toca dinero."
+       "porque": "El GAP mueve dinero del cliente y puede ser un seguro, que pide licencia, o una renuncia de deuda del prestamista. Para encenderlo falta que un abogado defina cuál es y qué reglas cumple.",
+       "razon": "Hay que decidir si el GAP es un seguro con licencia o una renuncia de deuda del prestamista; es interpretación legal y toca dinero.",
+       "porque_interno": "Hay que decidir si el GAP es un seguro con licencia o una renuncia de deuda del prestamista; es interpretación legal y toca dinero."
       }
      },
      {
@@ -7736,8 +7749,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Las reglas de cancelación y reembolso dependen de si el GAP es seguro o renuncia de deuda; es dinero del cliente y pide interpretación.",
-       "razon": "Las reglas de cancelación y reembolso dependen de si el GAP es seguro o renuncia de deuda; es dinero del cliente y pide interpretación."
+       "porque": "Cancelar un GAP y devolver el dinero sigue reglas distintas si es un seguro o una renuncia de deuda, y un error afecta lo que recibe el cliente. Para encenderlo falta que un abogado defina esas reglas.",
+       "razon": "Las reglas de cancelación y reembolso dependen de si el GAP es seguro o renuncia de deuda; es dinero del cliente y pide interpretación.",
+       "porque_interno": "Las reglas de cancelación y reembolso dependen de si el GAP es seguro o renuncia de deuda; es dinero del cliente y pide interpretación."
       }
      }
     ],
@@ -8164,8 +8178,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "No es claro quién puede hacer la verificación de VIN (dealer o verificador autorizado) ni cómo nombrar el servicio; cambia por estado y pide interpretar la ley.",
-       "razon": "No es claro quién puede hacer la verificación de VIN (dealer o verificador autorizado) ni cómo nombrar el servicio; cambia por estado y pide interpretar la ley."
+       "porque": "Quién puede verificar un VIN (el dealer o un verificador autorizado) y cómo se puede llamar el servicio cambia según el estado. Para encenderlo falta la revisión de un abogado y, donde se exija, una autorización verificada del estado.",
+       "razon": "No es claro quién puede hacer la verificación de VIN (dealer o verificador autorizado) ni cómo nombrar el servicio; cambia por estado y pide interpretar la ley.",
+       "porque_interno": "No es claro quién puede hacer la verificación de VIN (dealer o verificador autorizado) ni cómo nombrar el servicio; cambia por estado y pide interpretar la ley."
       }
      }
     ],
@@ -8644,7 +8659,7 @@
       },
       "control": {
        "grupo": "permiso",
-       "porque": "Quien arregla envíos marítimos para otros necesita la licencia federal de intermediario marítimo de la FMC, que se puede mostrar y comprobar.",
+       "porque": "Arreglar envíos marítimos para otros sin licencia va contra las reglas federales. Para encenderlo falta verificar la licencia de intermediario marítimo (OTI) de la FMC.",
        "permiso": {
         "tipo": "licencia de intermediario marítimo (OTI/NVOCC) de la FMC",
         "reglas": [
@@ -8657,7 +8672,8 @@
        },
        "razon": "Quien arregla envíos marítimos para otros necesita la licencia federal de intermediario marítimo de la FMC, que se puede mostrar y comprobar.",
        "tipo_permiso": "licencia de intermediario marítimo (OTI/NVOCC) de la FMC",
-       "ambito": "federal"
+       "ambito": "federal",
+       "porque_interno": "Quien arregla envíos marítimos para otros necesita la licencia federal de intermediario marítimo de la FMC, que se puede mostrar y comprobar."
       }
      },
      {
@@ -8695,7 +8711,7 @@
       },
       "control": {
        "grupo": "permiso",
-       "porque": "Quien arregla envíos marítimos para otros necesita la licencia federal de intermediario marítimo de la FMC, que se puede mostrar y comprobar.",
+       "porque": "Arreglar envíos marítimos para otros sin licencia va contra las reglas federales. Para encenderlo falta verificar la licencia de intermediario marítimo (OTI) de la FMC.",
        "permiso": {
         "tipo": "licencia de intermediario marítimo (OTI/NVOCC) de la FMC",
         "reglas": [
@@ -8708,7 +8724,8 @@
        },
        "razon": "Quien arregla envíos marítimos para otros necesita la licencia federal de intermediario marítimo de la FMC, que se puede mostrar y comprobar.",
        "tipo_permiso": "licencia de intermediario marítimo (OTI/NVOCC) de la FMC",
-       "ambito": "federal"
+       "ambito": "federal",
+       "porque_interno": "Quien arregla envíos marítimos para otros necesita la licencia federal de intermediario marítimo de la FMC, que se puede mostrar y comprobar."
       }
      },
      {
@@ -8746,7 +8763,7 @@
       },
       "control": {
        "grupo": "permiso",
-       "porque": "Quien arregla envíos marítimos para otros necesita la licencia federal de intermediario marítimo de la FMC, que se puede mostrar y comprobar.",
+       "porque": "Arreglar envíos marítimos para otros sin licencia va contra las reglas federales. Para encenderlo falta verificar la licencia de intermediario marítimo (OTI) de la FMC.",
        "permiso": {
         "tipo": "licencia de intermediario marítimo (OTI/NVOCC) de la FMC",
         "reglas": [
@@ -8759,7 +8776,8 @@
        },
        "razon": "Quien arregla envíos marítimos para otros necesita la licencia federal de intermediario marítimo de la FMC, que se puede mostrar y comprobar.",
        "tipo_permiso": "licencia de intermediario marítimo (OTI/NVOCC) de la FMC",
-       "ambito": "federal"
+       "ambito": "federal",
+       "porque_interno": "Quien arregla envíos marítimos para otros necesita la licencia federal de intermediario marítimo de la FMC, que se puede mostrar y comprobar."
       }
      },
      {
@@ -8853,7 +8871,7 @@
       },
       "control": {
        "grupo": "permiso",
-       "porque": "Preparar los documentos de exportación por cuenta del cliente es trabajo de transitario, que pide la licencia OTI de la FMC.",
+       "porque": "Preparar documentos de exportación por cuenta del cliente es trabajo de transitario, y hacerlo sin licencia va contra las reglas federales. Para encenderlo falta verificar la licencia OTI de la FMC.",
        "permiso": {
         "tipo": "licencia de intermediario marítimo (OTI, transitario) de la FMC",
         "reglas": [
@@ -8866,7 +8884,8 @@
        },
        "razon": "Preparar los documentos de exportación por cuenta del cliente es trabajo de transitario, que pide la licencia OTI de la FMC.",
        "tipo_permiso": "licencia de intermediario marítimo (OTI, transitario) de la FMC",
-       "ambito": "federal"
+       "ambito": "federal",
+       "porque_interno": "Preparar los documentos de exportación por cuenta del cliente es trabajo de transitario, que pide la licencia OTI de la FMC."
       }
      },
      {
@@ -9435,8 +9454,9 @@
     "fuente": "Financiamiento propio del lote con venta a plazos de PA: revisar TILA/Reg Z, ECOA y regla CARS antes de abrir.",
     "control": {
      "grupo": "abogado",
-     "porque": "Venta a plazos «sin crédito»: crédito al consumidor y además el nombre puede sonar a aprobación segura; hay que interpretar la ley para ofrecerlo y redactarlo.",
-     "razon": "Venta a plazos «sin crédito»: crédito al consumidor y además el nombre puede sonar a aprobación segura; hay que interpretar la ley para ofrecerlo y redactarlo."
+     "porque": "Una venta a plazos anunciada «sin crédito» es crédito al consumidor, y el nombre puede sonar a aprobación segura. Para encenderlo falta que un abogado revise cómo ofrecerla y redactarla.",
+     "razon": "Venta a plazos «sin crédito»: crédito al consumidor y además el nombre puede sonar a aprobación segura; hay que interpretar la ley para ofrecerlo y redactarlo.",
+     "porque_interno": "Venta a plazos «sin crédito»: crédito al consumidor y además el nombre puede sonar a aprobación segura; hay que interpretar la ley para ofrecerlo y redactarlo."
     }
    },
    {
@@ -9964,8 +9984,9 @@
     "fuente": "Financiamiento (04, 05, 06, 07, 33 y donde aparezca): todo «sujeto a aprobación»... TILA/Reg Z, ECOA y regla CARS por revisar con abogado.",
     "control": {
      "grupo": "abogado",
-     "porque": "Financiamiento para primer comprador es crédito al consumidor; la licencia de venta a plazos no basta, falta interpretar TILA, ECOA y CARS.",
-     "razon": "Financiamiento para primer comprador es crédito al consumidor; la licencia de venta a plazos no basta, falta interpretar TILA, ECOA y CARS."
+     "porque": "El financiamiento para primer comprador es crédito al consumidor y la licencia de venta a plazos no basta por sí sola. Para encenderlo falta que un abogado revise el cumplimiento de TILA, ECOA y la regla CARS.",
+     "razon": "Financiamiento para primer comprador es crédito al consumidor; la licencia de venta a plazos no basta, falta interpretar TILA, ECOA y CARS.",
+     "porque_interno": "Financiamiento para primer comprador es crédito al consumidor; la licencia de venta a plazos no basta, falta interpretar TILA, ECOA y CARS."
     }
    },
    {
@@ -10224,8 +10245,9 @@
     "fuente": "Financiamiento (04, 05, 06, 07, 33 y donde aparezca): todo «sujeto a aprobación»... TILA/Reg Z, ECOA y regla CARS por revisar con abogado.",
     "control": {
      "grupo": "abogado",
-     "porque": "Financiamiento del dealer y venta de GAP y garantía al firmar: crédito y venta de complementos, terreno de la regla CARS que pide interpretación.",
-     "razon": "Financiamiento del dealer y venta de GAP y garantía al firmar: crédito y venta de complementos, terreno de la regla CARS que pide interpretación."
+     "porque": "Financiar desde el dealer y vender GAP o garantía al firmar es crédito con productos adicionales, que la regla CARS vigila. Para encenderlo falta la revisión de un abogado.",
+     "razon": "Financiamiento del dealer y venta de GAP y garantía al firmar: crédito y venta de complementos, terreno de la regla CARS que pide interpretación.",
+     "porque_interno": "Financiamiento del dealer y venta de GAP y garantía al firmar: crédito y venta de complementos, terreno de la regla CARS que pide interpretación."
     }
    },
    {
@@ -10480,8 +10502,9 @@
     "fuente": "Sin promesas de cobertura ni de reclamo aprobado; quién puede vender contratos de servicio en PA está por verificar.",
     "control": {
      "grupo": "abogado",
-     "porque": "Vender, cotizar, cancelar y transferir contratos de servicio depende de cada estado (a veces es casi un seguro); hay que interpretar la ley.",
-     "razon": "Vender, cotizar, cancelar y transferir contratos de servicio depende de cada estado (a veces es casi un seguro); hay que interpretar la ley."
+     "porque": "Vender, cotizar, cancelar y transferir contratos de servicio sigue reglas que cambian según el estado, y a veces se tratan casi como un seguro. Para encenderlo falta la revisión de un abogado y las licencias que correspondan, verificadas.",
+     "razon": "Vender, cotizar, cancelar y transferir contratos de servicio depende de cada estado (a veces es casi un seguro); hay que interpretar la ley.",
+     "porque_interno": "Vender, cotizar, cancelar y transferir contratos de servicio depende de cada estado (a veces es casi un seguro); hay que interpretar la ley."
     }
    }
   ]

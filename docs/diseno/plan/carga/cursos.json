@@ -3728,8 +3728,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Cobrar por ayudar con la FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso.",
-       "razon": "Cobrar por ayudar con la FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso."
+       "porque": "Cobrar por ayudar con la FAFSA puede incumplir reglas y avisos federales, y pone en riesgo el dinero y los datos de la familia. Para encenderlo hace falta la revisión de un abogado; un permiso no basta.",
+       "razon": "Cobrar por ayudar con la FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso.",
+       "porque_interno": "Cobrar por ayudar con la FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso."
       }
      },
      {
@@ -3767,8 +3768,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Cobrar por corregir una FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso.",
-       "razon": "Cobrar por corregir una FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso."
+       "porque": "Cobrar por corregir una FAFSA puede incumplir reglas y avisos federales, y pone en riesgo el dinero y los datos de la familia. Para encenderlo hace falta la revisión de un abogado; un permiso no basta.",
+       "razon": "Cobrar por corregir una FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso.",
+       "porque_interno": "Cobrar por corregir una FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso."
       }
      }
     ],
@@ -4165,7 +4167,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "El certificado que piden los programas de compra solo lo da una agencia de consejería de vivienda aprobada por HUD; la aprobación es pública y se puede mostrar.",
+      "porque": "Sin aprobación de HUD, el certificado del taller no sirve para los programas de compra que lo exigen. Para encenderlo hace falta la aprobación verificada como agencia de consejería de vivienda de HUD.",
       "permiso": {
        "tipo": "aprobación federal de agencia de consejería de vivienda de HUD",
        "reglas": [
@@ -4178,7 +4180,8 @@
       },
       "razon": "El certificado que piden los programas de compra solo lo da una agencia de consejería de vivienda aprobada por HUD; la aprobación es pública y se puede mostrar.",
       "tipo_permiso": "aprobación federal de agencia de consejería de vivienda de HUD",
-      "ambito": "federal"
+      "ambito": "federal",
+      "porque_interno": "El certificado que piden los programas de compra solo lo da una agencia de consejería de vivienda aprobada por HUD; la aprobación es pública y se puede mostrar."
      },
      "attrs": {
       "sem": 1,
@@ -8705,7 +8708,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
+      "porque": "Sin un instructor autorizado, el alumno paga el curso y no puede recibir la tarjeta del Departamento de Trabajo. Para encenderlo hace falta la autorización verificada de instructor de OSHA Outreach.",
       "permiso": {
        "tipo": "autorización federal de instructor de OSHA Outreach (construcción)",
        "reglas": [
@@ -8718,7 +8721,8 @@
       },
       "razon": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
       "tipo_permiso": "autorización federal de instructor de OSHA Outreach (construcción)",
-      "ambito": "federal"
+      "ambito": "federal",
+      "porque_interno": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización."
      },
      "attrs": {
       "sem": 1,
@@ -8758,7 +8762,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
+      "porque": "Sin un instructor autorizado, el alumno paga el curso y no puede recibir la tarjeta del Departamento de Trabajo. Para encenderlo hace falta la autorización verificada de instructor de OSHA Outreach.",
       "permiso": {
        "tipo": "autorización federal de instructor de OSHA Outreach (construcción)",
        "reglas": [
@@ -8771,7 +8775,8 @@
       },
       "razon": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
       "tipo_permiso": "autorización federal de instructor de OSHA Outreach (construcción)",
-      "ambito": "federal"
+      "ambito": "federal",
+      "porque_interno": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización."
      },
      "attrs": {
       "sem": 2,
@@ -8806,7 +8811,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
+      "porque": "Sin un instructor autorizado, el alumno paga el curso y no puede recibir la tarjeta del Departamento de Trabajo. Para encenderlo hace falta la autorización verificada de instructor de OSHA Outreach.",
       "permiso": {
        "tipo": "autorización federal de instructor de OSHA Outreach (industria general)",
        "reglas": [
@@ -8819,7 +8824,8 @@
       },
       "razon": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
       "tipo_permiso": "autorización federal de instructor de OSHA Outreach (industria general)",
-      "ambito": "federal"
+      "ambito": "federal",
+      "porque_interno": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización."
      },
      "attrs": {
       "sem": 1,
@@ -8884,7 +8890,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
+      "porque": "Sin un instructor autorizado, el alumno paga el curso y no puede recibir la tarjeta del Departamento de Trabajo. Para encenderlo hace falta la autorización verificada de instructor de OSHA Outreach.",
       "permiso": {
        "tipo": "autorización federal de instructor de OSHA Outreach (industria general)",
        "reglas": [
@@ -8897,7 +8903,8 @@
       },
       "razon": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
       "tipo_permiso": "autorización federal de instructor de OSHA Outreach (industria general)",
-      "ambito": "federal"
+      "ambito": "federal",
+      "porque_interno": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización."
      },
      "attrs": {
       "sem": 2,
@@ -9062,7 +9069,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Usar la marca ServSafe y preparar para su examen exige ser instructor registrado del programa; el estado acepta certificados de gerente acreditados. Se resuelve mostrando el registro.",
+      "porque": "Sin instructor registrado del programa, usar la marca ServSafe y preparar para su examen no está autorizado, y el alumno puede pagar una preparación que no es oficial. Para encenderlo hace falta el registro de instructor verificado.",
       "permiso": {
        "tipo": "registro de instructor de un programa acreditado de gerente de alimentos (ServSafe u otro reconocido por el estado)",
        "reglas": [
@@ -9078,7 +9085,8 @@
       },
       "razon": "Usar la marca ServSafe y preparar para su examen exige ser instructor registrado del programa; el estado acepta certificados de gerente acreditados. Se resuelve mostrando el registro.",
       "tipo_permiso": "registro de instructor de un programa acreditado de gerente de alimentos (ServSafe u otro reconocido por el estado)",
-      "ambito": "federal y PA"
+      "ambito": "federal y PA",
+      "porque_interno": "Usar la marca ServSafe y preparar para su examen exige ser instructor registrado del programa; el estado acepta certificados de gerente acreditados. Se resuelve mostrando el registro."
      },
      "attrs": {
       "sem": 1,
@@ -9119,7 +9127,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "El curso con la marca ServSafe solo es oficial con instructor registrado del programa; se resuelve mostrando ese registro.",
+      "porque": "Sin instructor registrado, el curso con la marca ServSafe no es oficial y el alumno puede pagar por algo que no le sirva. Para encenderlo hace falta el registro de instructor verificado.",
       "permiso": {
        "tipo": "registro de instructor de un programa acreditado de manejo de alimentos (ServSafe u otro reconocido por el estado)",
        "reglas": [
@@ -9135,7 +9143,8 @@
       },
       "razon": "El curso con la marca ServSafe solo es oficial con instructor registrado del programa; se resuelve mostrando ese registro.",
       "tipo_permiso": "registro de instructor de un programa acreditado de manejo de alimentos (ServSafe u otro reconocido por el estado)",
-      "ambito": "federal y PA"
+      "ambito": "federal y PA",
+      "porque_interno": "El curso con la marca ServSafe solo es oficial con instructor registrado del programa; se resuelve mostrando ese registro."
      },
      "attrs": {
       "sem": 1,
@@ -9175,7 +9184,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "El examen solo lo puede supervisar un supervisor registrado del programa; se resuelve mostrando ese registro.",
+      "porque": "Un examen de certificación de gerente de alimentos sin supervisor registrado del programa no vale, y la persona pierde lo que pagó. Para encenderlo hace falta el registro de supervisor de examen verificado.",
       "permiso": {
        "tipo": "registro de supervisor de examen de un programa acreditado de gerente de alimentos (ServSafe u otro reconocido por el estado)",
        "reglas": [
@@ -9191,7 +9200,8 @@
       },
       "razon": "El examen solo lo puede supervisar un supervisor registrado del programa; se resuelve mostrando ese registro.",
       "tipo_permiso": "registro de supervisor de examen de un programa acreditado de gerente de alimentos (ServSafe u otro reconocido por el estado)",
-      "ambito": "federal y PA"
+      "ambito": "federal y PA",
+      "porque_interno": "El examen solo lo puede supervisar un supervisor registrado del programa; se resuelve mostrando ese registro."
      }
     },
     {
@@ -9678,7 +9688,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Un programa de CNA solo prepara para el examen estatal si el estado lo aprobó; es una aprobación concreta que el negocio puede mostrar.",
+      "porque": "Si el programa de CNA no está aprobado, el alumno puede pagarlo y no quedar habilitado para el examen estatal. Para encenderlo hace falta la aprobación estatal del programa, verificada.",
       "permiso": {
        "tipo": "aprobación estatal del programa de formación de asistente de enfermería (CNA)",
        "reglas": [
@@ -9691,7 +9701,8 @@
       },
       "razon": "Un programa de CNA solo prepara para el examen estatal si el estado lo aprobó; es una aprobación concreta que el negocio puede mostrar.",
       "tipo_permiso": "aprobación estatal del programa de formación de asistente de enfermería (CNA)",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "Un programa de CNA solo prepara para el examen estatal si el estado lo aprobó; es una aprobación concreta que el negocio puede mostrar."
      },
      "attrs": {
       "sem": 6,
@@ -9919,7 +9930,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Quién puede dar la formación de asistente de salud en el hogar, con cuántas horas y qué supervisión, depende de una regla federal y de reglas distintas en cada estado; queda apagado hasta revisarlo con un abogado.",
+       "porque": "Un curso de asistente de salud en el hogar que no cumpla las reglas federales y estatales de horas y supervisión puede dejar al alumno sin poder trabajar de eso. Para encenderlo hace falta la revisión de un abogado.",
        "razon": "Salud: quién puede dar la formación de HHA, con qué horas y supervisión, mezcla regla federal y reglas estatales distintas; hay que interpretar la ley y en la duda va a abogado.",
        "porque_interno": "Salud: quién puede dar la formación de HHA, con qué horas y supervisión, mezcla regla federal y reglas estatales distintas; hay que interpretar la ley y en la duda va a abogado."
       },
@@ -10298,7 +10309,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Solo una escuela aprobada por la comisión de bienes raíces del estado puede dar horas válidas para la licencia; se resuelve mostrando esa aprobación.",
+      "porque": "Las horas de una escuela sin aprobación no cuentan para la licencia de agente de bienes raíces, y el alumno pierde tiempo y dinero. Para encenderlo hace falta la aprobación verificada de la escuela por la comisión estatal de bienes raíces.",
       "permiso": {
        "tipo": "aprobación de escuela o proveedor de cursos de bienes raíces de la comisión del estado",
        "reglas": [
@@ -10311,7 +10322,8 @@
       },
       "razon": "Solo una escuela aprobada por la comisión de bienes raíces del estado puede dar horas válidas para la licencia; se resuelve mostrando esa aprobación.",
       "tipo_permiso": "aprobación de escuela o proveedor de cursos de bienes raíces de la comisión del estado",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "Solo una escuela aprobada por la comisión de bienes raíces del estado puede dar horas válidas para la licencia; se resuelve mostrando esa aprobación."
      },
      "attrs": {
       "sem": 24,
@@ -10509,7 +10521,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "La prelicencia solo vale si el proveedor está aprobado por el departamento de seguros del estado; se resuelve mostrando esa aprobación.",
+      "porque": "Una prelicencia de un proveedor sin aprobación no vale para la licencia de seguros. Para encenderlo hace falta la aprobación verificada del departamento de seguros del estado.",
       "permiso": {
        "tipo": "aprobación de proveedor de prelicencia del departamento de seguros del estado",
        "reglas": [
@@ -10522,7 +10534,8 @@
       },
       "razon": "La prelicencia solo vale si el proveedor está aprobado por el departamento de seguros del estado; se resuelve mostrando esa aprobación.",
       "tipo_permiso": "aprobación de proveedor de prelicencia del departamento de seguros del estado",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "La prelicencia solo vale si el proveedor está aprobado por el departamento de seguros del estado; se resuelve mostrando esa aprobación."
      },
      "attrs": {
       "sem": 2,
@@ -10559,7 +10572,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "La prelicencia solo vale si el proveedor está aprobado por el departamento de seguros del estado; se resuelve mostrando esa aprobación.",
+      "porque": "Una prelicencia de un proveedor sin aprobación no vale para la licencia de seguros. Para encenderlo hace falta la aprobación verificada del departamento de seguros del estado.",
       "permiso": {
        "tipo": "aprobación de proveedor de prelicencia del departamento de seguros del estado",
        "reglas": [
@@ -10572,7 +10585,8 @@
       },
       "razon": "La prelicencia solo vale si el proveedor está aprobado por el departamento de seguros del estado; se resuelve mostrando esa aprobación.",
       "tipo_permiso": "aprobación de proveedor de prelicencia del departamento de seguros del estado",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "La prelicencia solo vale si el proveedor está aprobado por el departamento de seguros del estado; se resuelve mostrando esa aprobación."
      },
      "attrs": {
       "sem": 2,
@@ -10788,7 +10802,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Donde el estado exige el curso, solo cuenta si lo da un proveedor aprobado por la autoridad estatal de notarios; se resuelve mostrando esa aprobación.",
+      "porque": "Donde el estado exige el curso de notario, el de un proveedor sin aprobación no cuenta y el alumno paga por un curso que no le sirve. Para encenderlo hace falta la aprobación verificada de la autoridad estatal de notarios.",
       "permiso": {
        "tipo": "aprobación de proveedor de educación para notarios de la autoridad estatal (en PA, el Departamento de Estado)",
        "reglas": [
@@ -10801,7 +10815,8 @@
       },
       "razon": "Donde el estado exige el curso, solo cuenta si lo da un proveedor aprobado por la autoridad estatal de notarios; se resuelve mostrando esa aprobación.",
       "tipo_permiso": "aprobación de proveedor de educación para notarios de la autoridad estatal (en PA, el Departamento de Estado)",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "Donde el estado exige el curso, solo cuenta si lo da un proveedor aprobado por la autoridad estatal de notarios; se resuelve mostrando esa aprobación."
      },
      "attrs": {
       "sem": 1,
@@ -10836,7 +10851,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Donde el estado exige el curso de renovación, solo cuenta si lo da un proveedor aprobado por la autoridad estatal de notarios; se resuelve mostrando esa aprobación.",
+      "porque": "Donde el estado exige el curso de renovación de notario, el de un proveedor sin aprobación no cuenta y puede atrasar la renovación. Para encenderlo hace falta la aprobación verificada de la autoridad estatal de notarios.",
       "permiso": {
        "tipo": "aprobación de proveedor de educación para notarios de la autoridad estatal (en PA, el Departamento de Estado)",
        "reglas": [
@@ -10849,7 +10864,8 @@
       },
       "razon": "Donde el estado exige el curso de renovación, solo cuenta si lo da un proveedor aprobado por la autoridad estatal de notarios; se resuelve mostrando esa aprobación.",
       "tipo_permiso": "aprobación de proveedor de educación para notarios de la autoridad estatal (en PA, el Departamento de Estado)",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "Donde el estado exige el curso de renovación, solo cuenta si lo da un proveedor aprobado por la autoridad estatal de notarios; se resuelve mostrando esa aprobación."
      },
      "attrs": {
       "sem": 1,
@@ -12087,7 +12103,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Las horas para la licencia de uñas solo cuentan si la escuela está aprobada por la junta de cosmetología del estado; basta con que el negocio muestre esa aprobación.",
+      "porque": "Las horas de una escuela sin aprobación no cuentan para la licencia de uñas, y el alumno pierde tiempo y dinero. Para encenderlo hace falta la aprobación verificada de la junta de cosmetología del estado.",
       "permiso": {
        "tipo": "licencia o aprobación de escuela de cosmetología (técnico de uñas) de la junta del estado",
        "reglas": [
@@ -12100,7 +12116,8 @@
       },
       "razon": "Las horas para la licencia de uñas solo cuentan si la escuela está aprobada por la junta de cosmetología del estado; basta con que el negocio muestre esa aprobación.",
       "tipo_permiso": "licencia o aprobación de escuela de cosmetología (técnico de uñas) de la junta del estado",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "Las horas para la licencia de uñas solo cuentan si la escuela está aprobada por la junta de cosmetología del estado; basta con que el negocio muestre esa aprobación."
      },
      "attrs": {
       "sem": 8,

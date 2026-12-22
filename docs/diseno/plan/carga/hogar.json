@@ -9675,12 +9675,13 @@
      },
      "control": {
       "grupo": "normal",
-      "porque": "El servicio ya excluye la vermiculita, que la retira una empresa de asbesto; para el resto del aislamiento basta un aviso prudente.",
+      "porque": "La vermiculita puede contener asbesto, por eso el servicio la excluye y la retira una empresa certificada en asbesto; para el resto del aislamiento basta un aviso.",
       "aviso": {
        "es": "Si tu aislamiento es suelto y con trocitos brillantes como piedritas, puede ser vermiculita con asbesto: no lo muevas y pide que lo revise una empresa certificada en asbesto antes de este servicio.",
        "en": "If your insulation is loose with small shiny pebble-like bits, it may be vermiculite with asbestos: do not disturb it and have a certified asbestos company check it before this service."
       },
-      "razon": "El servicio ya excluye la vermiculita, que la retira una empresa de asbesto; para el resto del aislamiento basta un aviso prudente."
+      "razon": "El servicio ya excluye la vermiculita, que la retira una empresa de asbesto; para el resto del aislamiento basta un aviso prudente.",
+      "porque_interno": "El servicio ya excluye la vermiculita, que la retira una empresa de asbesto; para el resto del aislamiento basta un aviso prudente."
      }
     },
     {
@@ -16648,7 +16649,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Refrigeradores y aires llevan refrigerante que por ley federal debe recuperar un técnico certificado; algunos estados o condados piden además permiso de transporte de desechos.",
+      "porque": "Refrigeradores y aires llevan refrigerante que por ley federal solo puede recuperar un técnico certificado. Para encenderlo hace falta verificar esa certificación y, donde se exija, el permiso para transportar desechos.",
       "permiso": {
        "tipo": "certificación EPA sección 608 para recuperar refrigerante y, donde se pida, permiso estatal o del condado para transportar desechos",
        "reglas": [
@@ -16664,7 +16665,8 @@
       },
       "razon": "Refrigeradores y aires llevan refrigerante que por ley federal debe recuperar un técnico certificado; algunos estados o condados piden además permiso de transporte de desechos.",
       "tipo_permiso": "certificación EPA sección 608 para recuperar refrigerante y, donde se pida, permiso estatal o del condado para transportar desechos",
-      "ambito": "federal y PA"
+      "ambito": "federal y PA",
+      "porque_interno": "Refrigeradores y aires llevan refrigerante que por ley federal debe recuperar un técnico certificado; algunos estados o condados piden además permiso de transporte de desechos."
      }
     },
     {
@@ -17761,7 +17763,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Varios estados piden licencia a quien instala sistemas de seguridad o de bajo voltaje; este servicio se activa cuando muestras esa licencia.",
+      "porque": "Varios estados piden licencia para instalar sistemas de seguridad o de bajo voltaje; el servicio se activa con esa licencia verificada.",
       "permiso": {
        "tipo": "licencia de instalador de sistemas de seguridad o de bajo voltaje del estado, donde el estado la pida",
        "reglas": [
@@ -17826,7 +17828,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "El timbre con video es parte de un sistema de vigilancia; en los estados que piden licencia a los instaladores de seguridad, se activa cuando muestras esa licencia.",
+      "porque": "El timbre con video es parte de un sistema de vigilancia y varios estados piden licencia para instalarlo; donde se exija, se activa con esa licencia verificada.",
       "permiso": {
        "tipo": "licencia de instalador de sistemas de seguridad o de bajo voltaje del estado, donde el estado la pida",
        "reglas": [
@@ -17921,7 +17923,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Es la instalación del sistema de vigilancia y cae en la misma licencia de instalador de seguridad que piden varios estados.",
+      "porque": "Instalar un grabador de video es montar parte de un sistema de vigilancia, y varios estados piden licencia de instalador de seguridad; donde se exija, se activa con esa licencia verificada.",
       "permiso": {
        "tipo": "licencia de instalador de sistemas de seguridad o de bajo voltaje del estado, donde el estado la pida",
        "reglas": [
@@ -17934,7 +17936,8 @@
       },
       "razon": "Es la instalación del sistema de vigilancia y cae en la misma licencia de instalador de seguridad que piden varios estados.",
       "tipo_permiso": "licencia de instalador de sistemas de seguridad o de bajo voltaje del estado, donde el estado la pida",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "Es la instalación del sistema de vigilancia y cae en la misma licencia de instalador de seguridad que piden varios estados."
      }
     },
     {
@@ -18026,7 +18029,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Va unida a la instalación de cámaras y pide la misma licencia de instalador de seguridad donde el estado la exige.",
+      "porque": "Agregar una cámara es instalar parte de un sistema de vigilancia, y varios estados piden licencia de instalador de seguridad; donde se exija, se activa con esa licencia verificada.",
       "permiso": {
        "tipo": "licencia de instalador de sistemas de seguridad o de bajo voltaje del estado, donde el estado la pida",
        "reglas": [
@@ -18039,7 +18042,8 @@
       },
       "razon": "Va unida a la instalación de cámaras y pide la misma licencia de instalador de seguridad donde el estado la exige.",
       "tipo_permiso": "licencia de instalador de sistemas de seguridad o de bajo voltaje del estado, donde el estado la pida",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "Va unida a la instalación de cámaras y pide la misma licencia de instalador de seguridad donde el estado la exige."
      }
     }
    ],

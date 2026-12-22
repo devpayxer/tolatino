@@ -7538,7 +7538,7 @@
      },
      "control": {
       "grupo": "normal",
-      "porque": "Hierba común de cocina y té; se puede vender sin permiso especial, nombrándola sin prometer nada de salud.",
+      "porque": "El riesgo es presentar esta hierba como remedio. Se vende sin permiso especial si se nombra sin prometer nada de salud.",
       "aviso": {
        "es": "Se vende como hierba seca. El negocio no da consejos de salud; si tienes dudas, consulta a tu médico.",
        "en": "Sold as a dried herb. The business does not give health advice; if you have questions, ask your doctor."
@@ -7562,12 +7562,13 @@
      },
      "control": {
       "grupo": "normal",
-      "porque": "Flor seca común para té; no necesita permiso ni abogado, solo nombrarla sin promesas de salud.",
+      "porque": "El riesgo es atribuir a esta flor seca efectos de salud. Se vende sin permiso especial si se nombra sin promesas de salud.",
       "aviso": {
        "es": "Se vende como hierba seca. El negocio no da consejos de salud; si tienes dudas, consulta a tu médico.",
        "en": "Sold as a dried herb. The business does not give health advice; if you have questions, ask your doctor."
       },
-      "razon": "Flor seca común para té; no necesita permiso ni abogado, solo nombrarla sin promesas de salud."
+      "razon": "Flor seca común para té; no necesita permiso ni abogado, solo nombrarla sin promesas de salud.",
+      "porque_interno": "Flor seca común para té; no necesita permiso ni abogado, solo nombrarla sin promesas de salud."
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "Hierba para té en botánica: si se vende como remedio o para baños sería general."
@@ -7585,12 +7586,13 @@
      },
      "control": {
       "grupo": "normal",
-      "porque": "Hierba de cocina común; basta un texto prudente sin promesas de salud.",
+      "porque": "El riesgo es presentar esta hierba de cocina como remedio. Basta una descripción prudente, sin promesas de salud.",
       "aviso": {
        "es": "Se vende como hierba seca. El negocio no da consejos de salud; si tienes dudas, consulta a tu médico.",
        "en": "Sold as a dried herb. The business does not give health advice; if you have questions, ask your doctor."
       },
-      "razon": "Hierba de cocina común; basta un texto prudente sin promesas de salud."
+      "razon": "Hierba de cocina común; basta un texto prudente sin promesas de salud.",
+      "porque_interno": "Hierba de cocina común; basta un texto prudente sin promesas de salud."
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "Hierba para té en botánica: si se vende como remedio o para baños sería general."
@@ -7608,12 +7610,13 @@
      },
      "control": {
       "grupo": "normal",
-      "porque": "Es una especia de cocina; solo hay que nombrarla sin presentarla como remedio.",
+      "porque": "El riesgo es presentar esta especia de cocina como remedio. Se vende sin permiso especial si se nombra sin promesas de salud.",
       "aviso": {
        "es": "Se vende como especia para cocinar. El negocio no la ofrece como remedio.",
        "en": "Sold as a cooking spice. The business does not offer it as a remedy."
       },
-      "razon": "Es una especia de cocina; solo hay que nombrarla sin presentarla como remedio."
+      "razon": "Es una especia de cocina; solo hay que nombrarla sin presentarla como remedio.",
+      "porque_interno": "Es una especia de cocina; solo hay que nombrarla sin presentarla como remedio."
      },
      "clase_impuesto": "comida_casa"
     },
@@ -8283,7 +8286,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "Vender alcohol se resuelve con la licencia de licor del estado verificada (y 21+ al pedir y al entregar); qué productos entran lo fija el tipo de licencia que el negocio muestra.",
+    "porque": "Vender alcohol sin licencia o a menores de 21 es ilegal. Hace falta la licencia de licor del estado verificada, que define qué productos entran, y confirmar 21+ al pedir y al entregar.",
     "permiso": {
      "tipo": "licencia de licor del estado (venta para llevar)",
      "reglas": [
@@ -8292,11 +8295,13 @@
       }
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-     "license_kind": "pa_plcb_merc"
+     "license_kind": "pa_plcb_merc",
+     "license_kind_propuesta": "licor"
     },
     "razon": "Vender alcohol se resuelve con la licencia de licor del estado verificada (y 21+ al pedir y al entregar); qué productos entran lo fija el tipo de licencia que el negocio muestra.",
     "tipo_permiso": "licencia de licor del estado (venta para llevar)",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "Vender alcohol se resuelve con la licencia de licor del estado verificada (y 21+ al pedir y al entregar); qué productos entran lo fija el tipo de licencia que el negocio muestra."
    }
   },
   {
@@ -8578,7 +8583,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "El barril solo lo puede vender quien tiene la licencia que lo permite (en muchos estados, de distribuidor o con registro de barriles); se resuelve pidiendo y verificando esa licencia, no con la licencia general de cerveza.",
+      "porque": "Vender barriles sin la licencia que lo permite es ilegal, y la licencia general de cerveza puede no alcanzar. Hace falta verificar la licencia correspondiente (en muchos estados, de distribuidor o con registro de barriles).",
       "permiso": {
        "tipo": "licencia del estado que permite vender barriles de cerveza (distribuidor o registro de barriles, según el estado)",
        "reglas": [
@@ -8591,7 +8596,8 @@
       },
       "razon": "El barril solo lo puede vender quien tiene la licencia que lo permite (en muchos estados, de distribuidor o con registro de barriles); se resuelve pidiendo y verificando esa licencia, no con la licencia general de cerveza.",
       "tipo_permiso": "licencia del estado que permite vender barriles de cerveza (distribuidor o registro de barriles, según el estado)",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "El barril solo lo puede vender quien tiene la licencia que lo permite (en muchos estados, de distribuidor o con registro de barriles); se resuelve pidiendo y verificando esa licencia, no con la licencia general de cerveza."
      },
      "clase_impuesto": "general"
     },
@@ -8887,7 +8893,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "Cerveza y vino se venden solo con la licencia de licor del estado verificada; los límites de venta salen del tipo de licencia que el negocio muestra.",
+    "porque": "Vender cerveza o vino sin licencia o a menores de 21 es ilegal. Hace falta la licencia de licor del estado verificada, que fija los límites de venta.",
     "permiso": {
      "tipo": "licencia de licor del estado (cerveza y vino para llevar)",
      "reglas": [
@@ -8896,11 +8902,13 @@
       }
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-     "license_kind": "pa_plcb_merc"
+     "license_kind": "pa_plcb_merc",
+     "license_kind_propuesta": "licor"
     },
     "razon": "Cerveza y vino se venden solo con la licencia de licor del estado verificada; los límites de venta salen del tipo de licencia que el negocio muestra.",
     "tipo_permiso": "licencia de licor del estado (cerveza y vino para llevar)",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "Cerveza y vino se venden solo con la licencia de licor del estado verificada; los límites de venta salen del tipo de licencia que el negocio muestra."
    }
   }
  ],
@@ -11107,7 +11115,7 @@
       "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto",
       "control": {
        "grupo": "abogado",
-       "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+       "porque": "Los envíos de dinero, cheques, pagos y recargas manejan dinero ajeno o saldo prepagado, y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
        "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
        "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
       }
@@ -11131,7 +11139,7 @@
       "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto",
       "control": {
        "grupo": "abogado",
-       "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+       "porque": "Los envíos de dinero, cheques, pagos y recargas manejan dinero ajeno o saldo prepagado, y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
        "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
        "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
       }
@@ -11155,7 +11163,7 @@
       "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto",
       "control": {
        "grupo": "abogado",
-       "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+       "porque": "Los envíos de dinero, cheques, pagos y recargas manejan dinero ajeno o saldo prepagado, y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
        "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
        "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
       }
@@ -11178,7 +11186,7 @@
       "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto",
       "control": {
        "grupo": "abogado",
-       "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+       "porque": "Los envíos de dinero, cheques, pagos y recargas manejan dinero ajeno o saldo prepagado, y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
        "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
        "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
       }
@@ -11202,7 +11210,7 @@
       "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto",
       "control": {
        "grupo": "abogado",
-       "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+       "porque": "Los envíos de dinero, cheques, pagos y recargas manejan dinero ajeno o saldo prepagado, y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
        "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
        "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
       }
@@ -11226,7 +11234,7 @@
       "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto",
       "control": {
        "grupo": "abogado",
-       "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+       "porque": "Los envíos de dinero, cheques, pagos y recargas manejan dinero ajeno o saldo prepagado, y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
        "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
        "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
       }
@@ -11249,7 +11257,7 @@
       "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto",
       "control": {
        "grupo": "abogado",
-       "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+       "porque": "Los envíos de dinero, cheques, pagos y recargas manejan dinero ajeno o saldo prepagado, y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
        "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
        "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
       }
@@ -11272,7 +11280,7 @@
       "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto",
       "control": {
        "grupo": "abogado",
-       "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+       "porque": "Los envíos de dinero, cheques, pagos y recargas manejan dinero ajeno o saldo prepagado, y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
        "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
        "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
       }
@@ -11295,7 +11303,7 @@
       "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto",
       "control": {
        "grupo": "abogado",
-       "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+       "porque": "Los envíos de dinero, cheques, pagos y recargas manejan dinero ajeno o saldo prepagado, y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
        "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
        "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
       }
@@ -11347,7 +11355,7 @@
     },
     "control": {
      "grupo": "abogado",
-     "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+     "porque": "Los envíos de dinero, cheques, pagos y recargas manejan dinero ajeno o saldo prepagado, y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
      "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
      "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
     }

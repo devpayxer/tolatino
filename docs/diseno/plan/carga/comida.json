@@ -367,7 +367,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "Vender comida hecha en casa se resuelve con el registro o licencia de alimentos casera que da cada estado; el negocio la puede tener y mostrar.",
+    "porque": "La comida hecha en casa sin control puede enfermar a quien la compra. Para encenderlo hace falta verificar el registro o la licencia estatal de alimentos caseros.",
     "permiso": {
      "tipo": "licencia o registro de alimentos hechos en casa (cottage food) del estado o del condado",
      "reglas": [
@@ -380,7 +380,8 @@
     },
     "razon": "Vender comida hecha en casa se resuelve con el registro o licencia de alimentos casera que da cada estado; el negocio la puede tener y mostrar.",
     "tipo_permiso": "licencia o registro de alimentos hechos en casa (cottage food) del estado o del condado",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "Vender comida hecha en casa se resuelve con el registro o licencia de alimentos casera que da cada estado; el negocio la puede tener y mostrar."
    }
   },
   {
@@ -693,7 +694,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "Es cocina casera aunque sea solo el fin de semana; se resuelve con el mismo registro o licencia de alimentos casera del estado.",
+    "porque": "Aunque sea solo el fin de semana, la cocina casera sin control puede enfermar a quien la compra. Para encenderlo hace falta verificar el registro o la licencia estatal de alimentos caseros.",
     "permiso": {
      "tipo": "licencia o registro de alimentos hechos en casa (cottage food) del estado o del condado",
      "reglas": [
@@ -706,7 +707,8 @@
     },
     "razon": "Es cocina casera aunque sea solo el fin de semana; se resuelve con el mismo registro o licencia de alimentos casera del estado.",
     "tipo_permiso": "licencia o registro de alimentos hechos en casa (cottage food) del estado o del condado",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "Es cocina casera aunque sea solo el fin de semana; se resuelve con el mismo registro o licencia de alimentos casera del estado."
    }
   },
   {
@@ -960,7 +962,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "Vender comida preparada por semana con entrega pide licencia de alimentos del estado o del condado, que se puede verificar.",
+    "porque": "La comida que se prepara por semana y se entrega a domicilio puede enfermar si no se cocina, guarda o transporta bien. Para encenderlo hace falta verificar la licencia de alimentos del estado o del condado.",
     "permiso": {
      "tipo": "licencia de alimentos del estado o del condado",
      "reglas": [
@@ -969,11 +971,13 @@
       }
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-     "license_kind": "alimentos"
+     "license_kind": "alimentos",
+     "license_kind_propuesta": "alimentos"
     },
     "razon": "Vender comida preparada por semana con entrega pide licencia de alimentos del estado o del condado, que se puede verificar.",
     "tipo_permiso": "licencia de alimentos del estado o del condado",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "Vender comida preparada por semana con entrega pide licencia de alimentos del estado o del condado, que se puede verificar."
    }
   },
   {
@@ -1177,7 +1181,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "Una cocina solo para entrega es un establecimiento de alimentos y necesita su licencia de alimentos, que se puede verificar.",
+    "porque": "Una cocina solo para entrega no está a la vista del cliente y, sin control sanitario, puede enfermar a quien pide. Para encenderlo hace falta verificar su licencia de alimentos.",
     "permiso": {
      "tipo": "licencia de alimentos del estado o del condado",
      "reglas": [
@@ -1186,11 +1190,13 @@
       }
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-     "license_kind": "alimentos"
+     "license_kind": "alimentos",
+     "license_kind_propuesta": "alimentos"
     },
     "razon": "Una cocina solo para entrega es un establecimiento de alimentos y necesita su licencia de alimentos, que se puede verificar.",
     "tipo_permiso": "licencia de alimentos del estado o del condado",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "Una cocina solo para entrega es un establecimiento de alimentos y necesita su licencia de alimentos, que se puede verificar."
    }
   },
   {
@@ -3349,7 +3355,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "El chef privado se resuelve con licencia de alimentos o de manejo de alimentos que puede mostrar; el seguro va como dato aparte.",
+    "porque": "Cocinar en casa del cliente sin preparación en manejo de alimentos puede causar intoxicaciones. Para encenderlo hace falta verificar la licencia de alimentos o el certificado de manejo de alimentos.",
     "permiso": {
      "tipo": "licencia de alimentos del estado o del condado (o certificado de manejo de alimentos donde el estado lo pida)",
      "reglas": [
@@ -3358,11 +3364,13 @@
       }
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-     "license_kind": "alimentos"
+     "license_kind": "alimentos",
+     "license_kind_propuesta": "alimentos"
     },
     "razon": "El chef privado se resuelve con licencia de alimentos o de manejo de alimentos que puede mostrar; el seguro va como dato aparte.",
     "tipo_permiso": "licencia de alimentos del estado o del condado (o certificado de manejo de alimentos donde el estado lo pida)",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "El chef privado se resuelve con licencia de alimentos o de manejo de alimentos que puede mostrar; el seguro va como dato aparte."
    }
   },
   {
@@ -3747,7 +3755,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "El catering para grupos y eventos necesita licencia de alimentos de catering, que se puede verificar antes de cotizar.",
+    "porque": "La comida para grupos grandes, si se maneja mal, puede enfermar a muchas personas a la vez. Para encenderlo hace falta verificar la licencia de alimentos para catering.",
     "permiso": {
      "tipo": "licencia de alimentos del estado o del condado (catering)",
      "reglas": [
@@ -3756,11 +3764,13 @@
       }
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-     "license_kind": "alimentos"
+     "license_kind": "alimentos",
+     "license_kind_propuesta": "alimentos"
     },
     "razon": "El catering para grupos y eventos necesita licencia de alimentos de catering, que se puede verificar antes de cotizar.",
     "tipo_permiso": "licencia de alimentos del estado o del condado (catering)",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "El catering para grupos y eventos necesita licencia de alimentos de catering, que se puede verificar antes de cotizar."
    }
   },
   {
@@ -3797,7 +3807,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Vender cócteles en eventos se resuelve con una licencia de licor para catering o eventos que el negocio puede mostrar, con 21+.",
+      "porque": "Vender cócteles sin licencia o servirlos a menores expone al negocio y a los invitados. Para encenderlo hace falta verificar la licencia de licor para catering o eventos, con servicio solo a mayores de 21.",
       "permiso": {
        "tipo": "licencia de licor del estado para catering o eventos",
        "reglas": [
@@ -3810,7 +3820,8 @@
       },
       "razon": "Vender cócteles en eventos se resuelve con una licencia de licor para catering o eventos que el negocio puede mostrar, con 21+.",
       "tipo_permiso": "licencia de licor del estado para catering o eventos",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "Vender cócteles en eventos se resuelve con una licencia de licor para catering o eventos que el negocio puede mostrar, con 21+."
      },
      "clase_impuesto": "general",
      "clase_impuesto_duda": "alcohol con servicio de barra: depende del estado y de la licencia"
@@ -3833,7 +3844,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Cobrar barra de cerveza y vino por persona es vender alcohol; sale solo con licencia de licor para eventos verificada y 21+.",
+      "porque": "Cobrar por persona una barra de cerveza y vino es vender alcohol, con riesgo de sanciones y de servir a menores. Para encenderlo hace falta verificar la licencia de licor para eventos y confirmar 21+.",
       "permiso": {
        "tipo": "licencia de licor del estado para catering o eventos",
        "reglas": [
@@ -3846,7 +3857,8 @@
       },
       "razon": "Cobrar barra de cerveza y vino por persona es vender alcohol; sale solo con licencia de licor para eventos verificada y 21+.",
       "tipo_permiso": "licencia de licor del estado para catering o eventos",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "Cobrar barra de cerveza y vino por persona es vender alcohol; sale solo con licencia de licor para eventos verificada y 21+."
      },
      "clase_impuesto": "general",
      "clase_impuesto_duda": "alcohol con servicio de barra: depende del estado y de la licencia"
@@ -3871,7 +3883,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Cobrar barra libre por persona es vender alcohol; sale solo con licencia de licor para eventos verificada y 21+.",
+      "porque": "Cobrar barra libre por persona es vender alcohol, con riesgo de consumo excesivo y de servir a menores. Para encenderlo hace falta verificar la licencia de licor para eventos y confirmar 21+.",
       "permiso": {
        "tipo": "licencia de licor del estado para catering o eventos",
        "reglas": [
@@ -3884,7 +3896,8 @@
       },
       "razon": "Cobrar barra libre por persona es vender alcohol; sale solo con licencia de licor para eventos verificada y 21+.",
       "tipo_permiso": "licencia de licor del estado para catering o eventos",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "Cobrar barra libre por persona es vender alcohol; sale solo con licencia de licor para eventos verificada y 21+."
      },
      "clase_impuesto": "general",
      "clase_impuesto_duda": "alcohol con servicio de barra: depende del estado y de la licencia"
@@ -3907,7 +3920,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Las micheladas llevan cerveza; venderlas en eventos pide licencia de licor para eventos verificada y 21+.",
+      "porque": "Las micheladas llevan cerveza, así que venderlas sin licencia o a menores es un riesgo legal. Para encenderlo hace falta verificar la licencia de licor para eventos y confirmar 21+.",
       "permiso": {
        "tipo": "licencia de licor del estado para catering o eventos",
        "reglas": [
@@ -3920,7 +3933,8 @@
       },
       "razon": "Las micheladas llevan cerveza; venderlas en eventos pide licencia de licor para eventos verificada y 21+.",
       "tipo_permiso": "licencia de licor del estado para catering o eventos",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "Las micheladas llevan cerveza; venderlas en eventos pide licencia de licor para eventos verificada y 21+."
      },
      "clase_impuesto": "general",
      "clase_impuesto_duda": "alcohol con servicio de barra: depende del estado y de la licencia"
@@ -3943,7 +3957,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "El coquito lleva ron; venderlo en eventos pide licencia de licor para eventos verificada y 21+.",
+      "porque": "El coquito lleva ron, así que venderlo sin licencia o a menores es un riesgo legal. Para encenderlo hace falta verificar la licencia de licor para eventos y confirmar 21+.",
       "permiso": {
        "tipo": "licencia de licor del estado para catering o eventos",
        "reglas": [
@@ -3956,7 +3970,8 @@
       },
       "razon": "El coquito lleva ron; venderlo en eventos pide licencia de licor para eventos verificada y 21+.",
       "tipo_permiso": "licencia de licor del estado para catering o eventos",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "El coquito lleva ron; venderlo en eventos pide licencia de licor para eventos verificada y 21+."
      },
      "clase_impuesto": "general",
      "clase_impuesto_duda": "alcohol con servicio de barra: depende del estado y de la licencia"
@@ -4140,8 +4155,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Si se puede servir sin licencia el licor que pone el cliente, qué certificación pide cada estado y quién responde por servir a menores o intoxicados es interpretar la ley.",
-       "razon": "Si se puede servir sin licencia el licor que pone el cliente, qué certificación pide cada estado y quién responde por servir a menores o intoxicados es interpretar la ley."
+       "porque": "Servir el licor que pone el cliente puede traer responsabilidad si se sirve a menores o a personas intoxicadas. Para encenderlo, un abogado tiene que aclarar qué licencia o certificación hace falta y quién responde.",
+       "razon": "Si se puede servir sin licencia el licor que pone el cliente, qué certificación pide cada estado y quién responde por servir a menores o intoxicados es interpretar la ley.",
+       "porque_interno": "Si se puede servir sin licencia el licor que pone el cliente, qué certificación pide cada estado y quién responde por servir a menores o intoxicados es interpretar la ley."
       },
       "clase_impuesto": "general",
       "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
@@ -4157,7 +4173,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Falta aclarar si un ayudante de barra puede trabajar sin licencia con el licor que pone el cliente y quién responde si se sirve a menores o a personas intoxicadas. Es una duda legal; hasta resolverla no lo puedes ofrecer.",
+       "porque": "Ayudar en una barra con licor que pone el cliente puede traer responsabilidad si se sirve a menores o a personas intoxicadas. Para encenderlo, un abogado tiene que aclarar si hace falta licencia y quién responde.",
        "razon": "Es la misma duda del bartender por hora: si puede trabajar sin licencia con licor del cliente y quién responde; hay que interpretar la ley de cada estado.",
        "porque_interno": "Es la misma duda del bartender por hora: si puede trabajar sin licencia con licor del cliente y quién responde; hay que interpretar la ley de cada estado."
       },
@@ -4373,7 +4389,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "El camión de comida se resuelve con su licencia de alimentos móvil y el permiso de la ciudad donde se para, documentos que puede mostrar.",
+    "porque": "La comida hecha en un camión sin control sanitario puede enfermar, y vender estacionado sin permiso trae sanciones. Para encenderlo hace falta verificar la licencia de alimentos móvil y el permiso de la ciudad.",
     "permiso": {
      "tipo": "licencia de alimentos móvil del estado o del condado, más permiso de la ciudad para estacionarse a vender",
      "reglas": [
@@ -4386,7 +4402,8 @@
     },
     "razon": "El camión de comida se resuelve con su licencia de alimentos móvil y el permiso de la ciudad donde se para, documentos que puede mostrar.",
     "tipo_permiso": "licencia de alimentos móvil del estado o del condado, más permiso de la ciudad para estacionarse a vender",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "El camión de comida se resuelve con su licencia de alimentos móvil y el permiso de la ciudad donde se para, documentos que puede mostrar."
    }
   },
   {
@@ -4624,7 +4641,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "El vendedor ambulante se resuelve con permiso de alimentos y licencia de venta en la vía pública de la ciudad, que puede mostrar.",
+    "porque": "La venta ambulante sin control puede enfermar al cliente y, sin permiso para la vía pública, traer sanciones. Para encenderlo hace falta verificar el permiso de alimentos y la licencia de venta ambulante de la ciudad.",
     "permiso": {
      "tipo": "permiso de alimentos del estado o del condado y licencia de venta ambulante de la ciudad",
      "reglas": [
@@ -4637,7 +4654,8 @@
     },
     "razon": "El vendedor ambulante se resuelve con permiso de alimentos y licencia de venta en la vía pública de la ciudad, que puede mostrar.",
     "tipo_permiso": "permiso de alimentos del estado o del condado y licencia de venta ambulante de la ciudad",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "El vendedor ambulante se resuelve con permiso de alimentos y licencia de venta en la vía pública de la ciudad, que puede mostrar."
    }
   },
   {
@@ -9996,7 +10014,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "La copa de vino sale solo si el restaurante tiene su licencia de licor verificada y se confirma 21+.",
+      "porque": "Vender vino sin licencia o a menores es un riesgo legal para el restaurante. Para encenderlo hace falta verificar su licencia de licor y confirmar 21+.",
       "permiso": {
        "tipo": "licencia de licor del estado",
        "reglas": [
@@ -10010,7 +10028,8 @@
       },
       "razon": "La copa de vino sale solo si el restaurante tiene su licencia de licor verificada y se confirma 21+.",
       "tipo_permiso": "licencia de licor del estado",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "La copa de vino sale solo si el restaurante tiene su licencia de licor verificada y se confirma 21+."
      },
      "clase_impuesto": "general",
      "clase_impuesto_duda": "alcohol servido en el local: algunos estados lo tratan como comida preparada o le ponen impuesto aparte"
@@ -11925,7 +11944,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "La sangría lleva vino; sale solo con la licencia de licor del restaurante verificada y confirmación 21+.",
+      "porque": "La sangría lleva vino, así que venderla sin licencia o a menores es un riesgo legal. Para encenderlo hace falta verificar la licencia de licor del restaurante y confirmar 21+.",
       "permiso": {
        "tipo": "licencia de licor del estado",
        "reglas": [
@@ -11939,7 +11958,8 @@
       },
       "razon": "La sangría lleva vino; sale solo con la licencia de licor del restaurante verificada y confirmación 21+.",
       "tipo_permiso": "licencia de licor del estado",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "La sangría lleva vino; sale solo con la licencia de licor del restaurante verificada y confirmación 21+."
      },
      "clase_impuesto": "general",
      "clase_impuesto_duda": "alcohol servido en el local: algunos estados lo tratan como comida preparada o le ponen impuesto aparte"
@@ -19424,7 +19444,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "El repostero que hornea en casa necesita registro de alimentos casero o licencia de alimentos; es un documento que puede mostrar.",
+    "porque": "Hornear en casa sin control puede enfermar a quien compra, sobre todo con rellenos y cremas. Para encenderlo hace falta verificar el registro de alimentos caseros o la licencia de alimentos.",
     "permiso": {
      "tipo": "licencia o registro de alimentos hechos en casa (cottage food) del estado o del condado",
      "reglas": [
@@ -19437,7 +19457,8 @@
     },
     "razon": "El repostero que hornea en casa necesita registro de alimentos casero o licencia de alimentos; es un documento que puede mostrar.",
     "tipo_permiso": "licencia o registro de alimentos hechos en casa (cottage food) del estado o del condado",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "El repostero que hornea en casa necesita registro de alimentos casero o licencia de alimentos; es un documento que puede mostrar."
    }
   },
   {
@@ -20082,7 +20103,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "Decorar pasteles en casa para vender es cocina casera; se resuelve con el registro o licencia de alimentos casera del estado.",
+    "porque": "Decorar pasteles en casa para vender es cocina casera, y sin control puede enfermar a quien los come. Para encenderlo hace falta verificar el registro o la licencia estatal de alimentos caseros.",
     "permiso": {
      "tipo": "licencia o registro de alimentos hechos en casa (cottage food) del estado o del condado",
      "reglas": [
@@ -20095,7 +20116,8 @@
     },
     "razon": "Decorar pasteles en casa para vender es cocina casera; se resuelve con el registro o licencia de alimentos casera del estado.",
     "tipo_permiso": "licencia o registro de alimentos hechos en casa (cottage food) del estado o del condado",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "Decorar pasteles en casa para vender es cocina casera; se resuelve con el registro o licencia de alimentos casera del estado."
    }
   },
   {

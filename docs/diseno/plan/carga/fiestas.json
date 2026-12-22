@@ -1487,7 +1487,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "El paquete incluye un inflable: pide el mismo registro de atracciones verificado que Brincolines (18).",
+      "porque": "El paquete incluye un inflable, que puede causar caídas y lesiones. Para encenderlo hace falta el registro e inspección de atracciones del estado, verificado.",
       "permiso": {
        "tipo": "registro e inspección de inflables y atracciones del estado",
        "reglas": [
@@ -1501,7 +1501,8 @@
       },
       "razon": "El paquete incluye un inflable: pide el mismo registro de atracciones verificado que Brincolines (18).",
       "tipo_permiso": "registro e inspección de inflables y atracciones del estado",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "El paquete incluye un inflable: pide el mismo registro de atracciones verificado que Brincolines (18)."
      }
     },
     {
@@ -3805,12 +3806,13 @@
      },
      "control": {
       "grupo": "normal",
-      "porque": "Misma máquina que en Juegos (19), que queda normal; en Renta es solo el aparato, basta un texto prudente.",
+      "porque": "Es renta del aparato, que se calienta y usa electricidad, con riesgo de quemaduras o descargas. Basta un texto prudente sobre su uso.",
       "aviso": {
        "es": "Tú preparas y sirves lo que sale de la máquina; pide que te expliquen cómo usarla y sigue sus indicaciones.",
        "en": "You prepare and serve what the machine makes; ask how to use it and follow the instructions you are given."
       },
-      "razon": "Misma máquina que en Juegos (19), que queda normal; en Renta es solo el aparato, basta un texto prudente."
+      "razon": "Misma máquina que en Juegos (19), que queda normal; en Renta es solo el aparato, basta un texto prudente.",
+      "porque_interno": "Misma máquina que en Juegos (19), que queda normal; en Renta es solo el aparato, basta un texto prudente."
      }
     },
     {
@@ -3839,12 +3841,13 @@
      },
      "control": {
       "grupo": "normal",
-      "porque": "El fundador la dio como ejemplo de normal; en Renta es solo el aparato, coherente con Juegos (19).",
+      "porque": "Es renta del aparato, que se calienta y usa electricidad, con riesgo de quemaduras o descargas. No pide permiso: basta un texto prudente sobre su uso.",
       "aviso": {
        "es": "Tú preparas y sirves lo que sale de la máquina; pide que te expliquen cómo usarla y sigue sus indicaciones.",
        "en": "You prepare and serve what the machine makes; ask how to use it and follow the instructions you are given."
       },
-      "razon": "El fundador la dio como ejemplo de normal; en Renta es solo el aparato, coherente con Juegos (19)."
+      "razon": "El fundador la dio como ejemplo de normal; en Renta es solo el aparato, coherente con Juegos (19).",
+      "porque_interno": "El fundador la dio como ejemplo de normal; en Renta es solo el aparato, coherente con Juegos (19)."
      }
     },
     {
@@ -8845,7 +8848,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "Los brincolines se resuelven con el registro e inspección de atracciones que da cada estado; el negocio lo tiene y lo muestra, sin interpretar la ley (el fundador puso brincolines como ejemplo de permiso).",
+    "porque": "Los brincolines pueden causar caídas y lesiones, sobre todo a menores. Para encenderlos hace falta el registro e inspección de atracciones del estado, verificado.",
     "permiso": {
      "tipo": "registro e inspección de inflables y atracciones del estado",
      "reglas": [
@@ -8854,11 +8857,13 @@
       }
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-     "license_kind": "pa_inflables"
+     "license_kind": "pa_inflables",
+     "license_kind_propuesta": "inspeccion_inflables"
     },
     "razon": "Los brincolines se resuelven con el registro e inspección de atracciones que da cada estado; el negocio lo tiene y lo muestra, sin interpretar la ley (el fundador puso brincolines como ejemplo de permiso).",
     "tipo_permiso": "registro e inspección de inflables y atracciones del estado",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "Los brincolines se resuelven con el registro e inspección de atracciones que da cada estado; el negocio lo tiene y lo muestra, sin interpretar la ley (el fundador puso brincolines como ejemplo de permiso)."
    }
   },
   {
@@ -8906,12 +8911,13 @@
      },
      "control": {
       "grupo": "normal",
-      "porque": "Es renta de un aparato de cocina, no una atracción; igual que la máquina de palomitas que el fundador puso como normal, basta un texto prudente.",
+      "porque": "Es renta de un aparato de cocina, no de una atracción, con riesgo de quemaduras o descargas al usarlo. Basta un texto prudente.",
       "aviso": {
        "es": "Tú preparas y sirves lo que sale de la máquina; pide que te expliquen cómo usarla y sigue sus indicaciones.",
        "en": "You prepare and serve what the machine makes; ask how to use it and follow the instructions you are given."
       },
-      "razon": "Es renta de un aparato de cocina, no una atracción; igual que la máquina de palomitas que el fundador puso como normal, basta un texto prudente."
+      "razon": "Es renta de un aparato de cocina, no una atracción; igual que la máquina de palomitas que el fundador puso como normal, basta un texto prudente.",
+      "porque_interno": "Es renta de un aparato de cocina, no una atracción; igual que la máquina de palomitas que el fundador puso como normal, basta un texto prudente."
      }
     },
     {
@@ -8940,12 +8946,13 @@
      },
      "control": {
       "grupo": "normal",
-      "porque": "El fundador la dio como ejemplo de normal: es renta de un aparato, no hace falta permiso ni abogado.",
+      "porque": "Es solo renta del aparato, con riesgo de quemaduras o descargas al usarlo. No pide permiso: basta un texto prudente.",
       "aviso": {
        "es": "Tú preparas y sirves lo que sale de la máquina; pide que te expliquen cómo usarla y sigue sus indicaciones.",
        "en": "You prepare and serve what the machine makes; ask how to use it and follow the instructions you are given."
       },
-      "razon": "El fundador la dio como ejemplo de normal: es renta de un aparato, no hace falta permiso ni abogado."
+      "razon": "El fundador la dio como ejemplo de normal: es renta de un aparato, no hace falta permiso ni abogado.",
+      "porque_interno": "El fundador la dio como ejemplo de normal: es renta de un aparato, no hace falta permiso ni abogado."
      }
     },
     {
@@ -8974,12 +8981,13 @@
      },
      "control": {
       "grupo": "normal",
-      "porque": "Es renta de un aparato igual que la de palomitas; no es atracción ni venta de comida del negocio, basta un texto prudente.",
+      "porque": "Es solo renta del aparato, no una atracción ni venta de comida del negocio, con riesgo eléctrico al usarlo. Basta un texto prudente.",
       "aviso": {
        "es": "Tú preparas y sirves lo que sale de la máquina; pide que te expliquen cómo usarla y sigue sus indicaciones.",
        "en": "You prepare and serve what the machine makes; ask how to use it and follow the instructions you are given."
       },
-      "razon": "Es renta de un aparato igual que la de palomitas; no es atracción ni venta de comida del negocio, basta un texto prudente."
+      "razon": "Es renta de un aparato igual que la de palomitas; no es atracción ni venta de comida del negocio, basta un texto prudente.",
+      "porque_interno": "Es renta de un aparato igual que la de palomitas; no es atracción ni venta de comida del negocio, basta un texto prudente."
      }
     },
     {
@@ -9009,7 +9017,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Es una atracción mecánica que los estados registran e inspeccionan como los inflables; con ese registro verificado y operador del negocio se puede ofrecer.",
+      "porque": "Es una atracción mecánica con riesgo de caídas y golpes. Para encenderla hace falta el registro e inspección de atracciones del estado, verificado, y un operador del negocio.",
       "permiso": {
        "tipo": "registro e inspección de atracciones mecánicas e inflables del estado",
        "reglas": [
@@ -9023,7 +9031,8 @@
       },
       "razon": "Es una atracción mecánica que los estados registran e inspeccionan como los inflables; con ese registro verificado y operador del negocio se puede ofrecer.",
       "tipo_permiso": "registro e inspección de atracciones mecánicas e inflables del estado",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "Es una atracción mecánica que los estados registran e inspeccionan como los inflables; con ese registro verificado y operador del negocio se puede ofrecer."
      }
     },
     {
@@ -9073,7 +9082,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Es un inflable igual que un brincolín: basta el registro de atracciones del estado verificado.",
+      "porque": "Son inflables, con riesgo de caídas y lesiones. Para encenderlos hace falta el registro e inspección de atracciones del estado, verificado.",
       "permiso": {
        "tipo": "registro e inspección de inflables y atracciones del estado",
        "reglas": [
@@ -9087,7 +9096,8 @@
       },
       "razon": "Es un inflable igual que un brincolín: basta el registro de atracciones del estado verificado.",
       "tipo_permiso": "registro e inspección de inflables y atracciones del estado",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "Es un inflable igual que un brincolín: basta el registro de atracciones del estado verificado."
      }
     },
     {
@@ -9117,7 +9127,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Está entre atracción y renta simple; algunos estados lo registran como atracción, así que va al más estricto: solo con el registro de atracciones verificado.",
+      "porque": "El tanque de agua implica caídas al agua y algunos estados lo tratan como atracción. Para encenderlo hace falta el registro e inspección de atracciones del estado, verificado.",
       "permiso": {
        "tipo": "registro e inspección de atracciones e inflables del estado",
        "reglas": [
@@ -9131,7 +9141,8 @@
       },
       "razon": "Está entre atracción y renta simple; algunos estados lo registran como atracción, así que va al más estricto: solo con el registro de atracciones verificado.",
       "tipo_permiso": "registro e inspección de atracciones e inflables del estado",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "Está entre atracción y renta simple; algunos estados lo registran como atracción, así que va al más estricto: solo con el registro de atracciones verificado."
      }
     },
     {
@@ -9192,7 +9203,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "La persona sirve a los invitados lo que sale de las máquinas, y servir comida en un evento se resuelve con licencia de alimentos verificada.",
+      "porque": "La persona sirve comida de las máquinas a los invitados, con riesgo para su salud si se maneja mal. Para encenderlo hace falta una licencia de alimentos verificada.",
       "permiso": {
        "tipo": "licencia de alimentos del estado o del condado",
        "reglas": [
@@ -9206,7 +9217,8 @@
       },
       "razon": "La persona sirve a los invitados lo que sale de las máquinas, y servir comida en un evento se resuelve con licencia de alimentos verificada.",
       "tipo_permiso": "licencia de alimentos del estado o del condado",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "La persona sirve a los invitados lo que sale de las máquinas, y servir comida en un evento se resuelve con licencia de alimentos verificada."
      }
     }
    ],
@@ -10115,8 +10127,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados).",
-       "razon": "Mismo caso que el bartender por hora de Comida (abogado)."
+       "porque": "Servir o preparar el licor que pone el cliente en un evento privado puede exigir licencia de licor y deja la duda de quién responde por menores o personas intoxicadas. Para encenderlo hace falta la revisión de un abogado.",
+       "razon": "Mismo caso que el bartender por hora de Comida (abogado).",
+       "porque_interno": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados)."
       }
      },
      {
@@ -10139,8 +10152,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados).",
-       "razon": "Mismo caso que el bartender por hora de Comida (abogado)."
+       "porque": "Servir o preparar el licor que pone el cliente en un evento privado puede exigir licencia de licor y deja la duda de quién responde por menores o personas intoxicadas. Para encenderlo hace falta la revisión de un abogado.",
+       "razon": "Mismo caso que el bartender por hora de Comida (abogado).",
+       "porque_interno": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados)."
       }
      },
      {
@@ -10163,8 +10177,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados).",
-       "razon": "Mismo caso que el bartender por hora de Comida (abogado)."
+       "porque": "Servir o preparar el licor que pone el cliente en un evento privado puede exigir licencia de licor y deja la duda de quién responde por menores o personas intoxicadas. Para encenderlo hace falta la revisión de un abogado.",
+       "razon": "Mismo caso que el bartender por hora de Comida (abogado).",
+       "porque_interno": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados)."
       }
      },
      {
@@ -10189,8 +10204,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados).",
-       "razon": "Mismo caso que el bartender por hora de Comida (abogado)."
+       "porque": "Servir o preparar el licor que pone el cliente en un evento privado puede exigir licencia de licor y deja la duda de quién responde por menores o personas intoxicadas. Para encenderlo hace falta la revisión de un abogado.",
+       "razon": "Mismo caso que el bartender por hora de Comida (abogado).",
+       "porque_interno": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados)."
       }
      }
     ]
@@ -10610,8 +10626,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados).",
-       "razon": "Mismo caso que el bartender por hora de Comida (abogado)."
+       "porque": "Servir o preparar el licor que pone el cliente en un evento privado puede exigir licencia de licor y deja la duda de quién responde por menores o personas intoxicadas. Para encenderlo hace falta la revisión de un abogado.",
+       "razon": "Mismo caso que el bartender por hora de Comida (abogado).",
+       "porque_interno": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados)."
       }
      },
      {
@@ -10641,8 +10658,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados).",
-       "razon": "Mismo caso que el bartender por hora de Comida (abogado)."
+       "porque": "Servir o preparar el licor que pone el cliente en un evento privado puede exigir licencia de licor y deja la duda de quién responde por menores o personas intoxicadas. Para encenderlo hace falta la revisión de un abogado.",
+       "razon": "Mismo caso que el bartender por hora de Comida (abogado).",
+       "porque_interno": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados)."
       }
      },
      {
@@ -10666,8 +10684,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados).",
-       "razon": "Mismo caso que el bartender por hora de Comida (abogado)."
+       "porque": "Servir o preparar el licor que pone el cliente en un evento privado puede exigir licencia de licor y deja la duda de quién responde por menores o personas intoxicadas. Para encenderlo hace falta la revisión de un abogado.",
+       "razon": "Mismo caso que el bartender por hora de Comida (abogado).",
+       "porque_interno": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados)."
       }
      },
      {
@@ -10692,8 +10711,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados).",
-       "razon": "Mismo caso que el bartender por hora de Comida (abogado)."
+       "porque": "Servir o preparar el licor que pone el cliente en un evento privado puede exigir licencia de licor y deja la duda de quién responde por menores o personas intoxicadas. Para encenderlo hace falta la revisión de un abogado.",
+       "razon": "Mismo caso que el bartender por hora de Comida (abogado).",
+       "porque_interno": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados)."
       }
      }
     ]
@@ -10967,7 +10987,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "Llevar invitados en limosina o party bus se resuelve con el permiso de transporte de pasajeros (el fundador puso limosinas como ejemplo de permiso); el de EE. UU. aplica si el viaje cruza de estado.",
+    "porque": "Llevar invitados en limosina o party bus implica riesgo de accidentes y exige autorización para transportar pasajeros por contrato. Para encenderlo hace falta el permiso de transporte de pasajeros verificado, y la autorización federal si el viaje cruza de estado.",
     "permiso": {
      "tipo": "permiso de transporte de pasajeros por contrato del estado (y autorización federal de transporte si cruza de estado)",
      "reglas": [
@@ -10983,7 +11003,8 @@
     },
     "razon": "Llevar invitados en limosina o party bus se resuelve con el permiso de transporte de pasajeros (el fundador puso limosinas como ejemplo de permiso); el de EE. UU. aplica si el viaje cruza de estado.",
     "tipo_permiso": "permiso de transporte de pasajeros por contrato del estado (y autorización federal de transporte si cruza de estado)",
-    "ambito": "federal y PA"
+    "ambito": "federal y PA",
+    "porque_interno": "Llevar invitados en limosina o party bus se resuelve con el permiso de transporte de pasajeros (el fundador puso limosinas como ejemplo de permiso); el de EE. UU. aplica si el viaje cruza de estado."
    }
   },
   {
@@ -11273,8 +11294,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El fundador puso pirotecnia como ejemplo de abogado: los permisos son federales, estatales y del municipio, y hay que interpretar si y cómo se puede ofrecer.",
-       "razon": "El fundador puso pirotecnia como ejemplo de abogado: los permisos son federales, estatales y del municipio, y hay que interpretar si y cómo se puede ofrecer."
+       "porque": "La pirotecnia puede causar incendios y lesiones, y depende de permisos federales, estatales y municipales. Para encenderla hace falta que un abogado revise si se puede ofrecer y cómo.",
+       "razon": "El fundador puso pirotecnia como ejemplo de abogado: los permisos son federales, estatales y del municipio, y hay que interpretar si y cómo se puede ofrecer.",
+       "porque_interno": "El fundador puso pirotecnia como ejemplo de abogado: los permisos son federales, estatales y del municipio, y hay que interpretar si y cómo se puede ofrecer."
       }
      }
     ]
@@ -15860,7 +15882,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "Volar un dron con fines comerciales se resuelve con el certificado de piloto remoto de la FAA (Part 107), que el negocio tiene y puede mostrar.",
+    "porque": "Volar un dron con fines comerciales puede causar daños, lesiones o faltas a las reglas del espacio aéreo. Para encenderlo hace falta el certificado de piloto remoto de la FAA (Part 107), verificado.",
     "permiso": {
      "tipo": "certificado de piloto remoto de la FAA (Part 107)",
      "reglas": [
@@ -15873,7 +15895,8 @@
     },
     "razon": "Volar un dron con fines comerciales se resuelve con el certificado de piloto remoto de la FAA (Part 107), que el negocio tiene y puede mostrar.",
     "tipo_permiso": "certificado de piloto remoto de la FAA (Part 107)",
-    "ambito": "federal"
+    "ambito": "federal",
+    "porque_interno": "Volar un dron con fines comerciales se resuelve con el certificado de piloto remoto de la FAA (Part 107), que el negocio tiene y puede mostrar."
    }
   },
   {

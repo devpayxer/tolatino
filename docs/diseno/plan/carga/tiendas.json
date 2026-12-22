@@ -13591,7 +13591,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Las bicicletas usadas suelen estar en las reglas de comerciante de segunda mano por el riesgo de robo; la duda se resuelve con esa licencia donde el estado o la ciudad la pide.",
+      "porque": "Una bicicleta usada puede ser robada, por eso su venta suele estar en las reglas de comerciante de segunda mano. Para encenderla hace falta verificar esa licencia donde el estado o la ciudad la pide.",
       "permiso": {
        "tipo": "licencia o registro de comerciante de segunda mano del estado o de la ciudad",
        "reglas": [
@@ -13604,7 +13604,8 @@
       },
       "razon": "Las bicicletas usadas suelen estar en las reglas de comerciante de segunda mano por el riesgo de robo; la duda se resuelve con esa licencia donde el estado o la ciudad la pide.",
       "tipo_permiso": "licencia o registro de comerciante de segunda mano del estado o de la ciudad",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "Las bicicletas usadas suelen estar en las reglas de comerciante de segunda mano por el riesgo de robo; la duda se resuelve con esa licencia donde el estado o la ciudad la pide."
      },
      "clase_impuesto": "general"
     },

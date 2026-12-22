@@ -323,8 +323,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado.",
-       "razon": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
+       "porque": "Puede haber menores en un local con licencia de licor, y la licencia por sí sola no define quién puede servir alcohol en un evento privado; para encenderlo hace falta la revisión de un abogado.",
+       "razon": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado.",
+       "porque_interno": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
       }
      }
     ]
@@ -608,8 +609,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado.",
-       "razon": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
+       "porque": "Puede haber menores en un local con licencia de licor, y la licencia por sí sola no define quién puede servir alcohol en un evento privado; para encenderlo hace falta la revisión de un abogado.",
+       "razon": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado.",
+       "porque_interno": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
       }
      }
     ]
@@ -898,8 +900,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado.",
-       "razon": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
+       "porque": "Puede haber menores en un local con licencia de licor, y la licencia por sí sola no define quién puede servir alcohol en un evento privado; para encenderlo hace falta la revisión de un abogado.",
+       "razon": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado.",
+       "porque_interno": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
       }
      }
     ]
@@ -1197,8 +1200,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado.",
-       "razon": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
+       "porque": "Puede haber menores en un local con licencia de licor, y la licencia por sí sola no define quién puede servir alcohol en un evento privado; para encenderlo hace falta la revisión de un abogado.",
+       "razon": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado.",
+       "porque_interno": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
       }
      }
     ]
@@ -1493,8 +1497,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado.",
-       "razon": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
+       "porque": "Puede haber menores en un local con licencia de licor, y la licencia por sí sola no define quién puede servir alcohol en un evento privado; para encenderlo hace falta la revisión de un abogado.",
+       "razon": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado.",
+       "porque_interno": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
       }
      }
     ]
@@ -1768,8 +1773,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado.",
-       "razon": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
+       "porque": "Puede haber menores en un local con licencia de licor, y la licencia por sí sola no define quién puede servir alcohol en un evento privado; para encenderlo hace falta la revisión de un abogado.",
+       "razon": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado.",
+       "porque_interno": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
       }
      }
     ]
@@ -2057,8 +2063,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado.",
-       "razon": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
+       "porque": "Puede haber menores en un local con licencia de licor, y la licencia por sí sola no define quién puede servir alcohol en un evento privado; para encenderlo hace falta la revisión de un abogado.",
+       "razon": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado.",
+       "porque_interno": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
       }
      }
     ]
@@ -6176,8 +6183,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
-       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
+       "porque": "La Noche de damas y otras noches temáticas pueden chocar con las leyes de derechos civiles o con las reglas de descuentos de licor, que varían por estado; para encenderlas hace falta la revisión de un abogado.",
+       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
+       "porque_interno": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
       }
      },
      {
@@ -6199,8 +6207,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
-       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
+       "porque": "La Noche de damas y otras noches temáticas pueden chocar con las leyes de derechos civiles o con las reglas de descuentos de licor, que varían por estado; para encenderlas hace falta la revisión de un abogado.",
+       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
+       "porque_interno": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
       }
      },
      {
@@ -6222,8 +6231,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
-       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
+       "porque": "La Noche de damas y otras noches temáticas pueden chocar con las leyes de derechos civiles o con las reglas de descuentos de licor, que varían por estado; para encenderlas hace falta la revisión de un abogado.",
+       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
+       "porque_interno": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
       }
      },
      {
@@ -6256,8 +6266,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
-       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
+       "porque": "La Noche de damas y otras noches temáticas pueden chocar con las leyes de derechos civiles o con las reglas de descuentos de licor, que varían por estado; para encenderlas hace falta la revisión de un abogado.",
+       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
+       "porque_interno": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
       }
      },
      {
@@ -6295,8 +6306,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
-       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
+       "porque": "La Noche de damas y otras noches temáticas pueden chocar con las leyes de derechos civiles o con las reglas de descuentos de licor, que varían por estado; para encenderlas hace falta la revisión de un abogado.",
+       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
+       "porque_interno": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
       }
      },
      {
@@ -6329,8 +6341,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
-       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
+       "porque": "La Noche de damas y otras noches temáticas pueden chocar con las leyes de derechos civiles o con las reglas de descuentos de licor, que varían por estado; para encenderlas hace falta la revisión de un abogado.",
+       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
+       "porque_interno": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
       }
      },
      {
@@ -6349,8 +6362,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
-       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
+       "porque": "La Noche de damas y otras noches temáticas pueden chocar con las leyes de derechos civiles o con las reglas de descuentos de licor, que varían por estado; para encenderlas hace falta la revisión de un abogado.",
+       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
+       "porque_interno": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
       }
      }
     ],
@@ -6402,8 +6416,9 @@
     },
     "control": {
      "grupo": "abogado",
-     "porque": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
-     "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
+     "porque": "La Noche de damas y otras noches temáticas pueden chocar con las leyes de derechos civiles o con las reglas de descuentos de licor, que varían por estado; para encenderlas hace falta la revisión de un abogado.",
+     "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
+     "porque_interno": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
     }
    },
    {
@@ -6791,8 +6806,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
-       "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
+       "porque": "Listar un local abierto después del cierre legal del alcohol puede incumplir leyes estatales o locales, y no hay un permiso único que lo demuestre; para encenderlo hace falta la revisión de un abogado.",
+       "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
+       "porque_interno": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
       }
      },
      {
@@ -6817,8 +6833,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
-       "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
+       "porque": "Listar un local abierto después del cierre legal del alcohol puede incumplir leyes estatales o locales, y no hay un permiso único que lo demuestre; para encenderlo hace falta la revisión de un abogado.",
+       "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
+       "porque_interno": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
       }
      },
      {
@@ -6852,8 +6869,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
-       "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
+       "porque": "Listar un local abierto después del cierre legal del alcohol puede incumplir leyes estatales o locales, y no hay un permiso único que lo demuestre; para encenderlo hace falta la revisión de un abogado.",
+       "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
+       "porque_interno": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
       }
      },
      {
@@ -6893,8 +6911,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
-       "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
+       "porque": "Listar un local abierto después del cierre legal del alcohol puede incumplir leyes estatales o locales, y no hay un permiso único que lo demuestre; para encenderlo hace falta la revisión de un abogado.",
+       "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
+       "porque_interno": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
       }
      },
      {
@@ -6928,8 +6947,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
-       "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
+       "porque": "Listar un local abierto después del cierre legal del alcohol puede incumplir leyes estatales o locales, y no hay un permiso único que lo demuestre; para encenderlo hace falta la revisión de un abogado.",
+       "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
+       "porque_interno": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
       }
      },
      {
@@ -6951,8 +6971,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
-       "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
+       "porque": "Listar un local abierto después del cierre legal del alcohol puede incumplir leyes estatales o locales, y no hay un permiso único que lo demuestre; para encenderlo hace falta la revisión de un abogado.",
+       "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
+       "porque_interno": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
       }
      }
     ],
@@ -7015,8 +7036,9 @@
     },
     "control": {
      "grupo": "abogado",
-     "porque": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
-     "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
+     "porque": "Listar un local abierto después del cierre legal del alcohol puede incumplir leyes estatales o locales, y no hay un permiso único que lo demuestre; para encenderlo hace falta la revisión de un abogado.",
+     "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
+     "porque_interno": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
     }
    },
    {
@@ -7065,7 +7087,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Esta subcategoría es servicio de botella y mesas VIP con un depósito que cuenta contra el mínimo; queda apagada hasta que la revise un abogado, porque tener licencia de licor no resuelve la duda.",
+       "porque": "En el servicio de botella y las mesas VIP, un depósito que cuenta contra el consumo mínimo puede incumplir la ley de licor, y la licencia por sí sola no lo resuelve; para encenderlo hace falta la revisión de un abogado.",
        "razon": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley.",
        "porque_interno": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
       }
@@ -7100,7 +7122,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Esta subcategoría es servicio de botella y mesas VIP con un depósito que cuenta contra el mínimo; queda apagada hasta que la revise un abogado, porque tener licencia de licor no resuelve la duda.",
+       "porque": "En el servicio de botella y las mesas VIP, un depósito que cuenta contra el consumo mínimo puede incumplir la ley de licor, y la licencia por sí sola no lo resuelve; para encenderlo hace falta la revisión de un abogado.",
        "razon": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley.",
        "porque_interno": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
       }
@@ -7135,7 +7157,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Esta subcategoría es servicio de botella y mesas VIP con un depósito que cuenta contra el mínimo; queda apagada hasta que la revise un abogado, porque tener licencia de licor no resuelve la duda.",
+       "porque": "En el servicio de botella y las mesas VIP, un depósito que cuenta contra el consumo mínimo puede incumplir la ley de licor, y la licencia por sí sola no lo resuelve; para encenderlo hace falta la revisión de un abogado.",
        "razon": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley.",
        "porque_interno": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
       }
@@ -7176,7 +7198,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Esta subcategoría es servicio de botella y mesas VIP con un depósito que cuenta contra el mínimo; queda apagada hasta que la revise un abogado, porque tener licencia de licor no resuelve la duda.",
+       "porque": "En el servicio de botella y las mesas VIP, un depósito que cuenta contra el consumo mínimo puede incumplir la ley de licor, y la licencia por sí sola no lo resuelve; para encenderlo hace falta la revisión de un abogado.",
        "razon": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley.",
        "porque_interno": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
       }
@@ -7208,7 +7230,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Esta subcategoría es servicio de botella y mesas VIP con un depósito que cuenta contra el mínimo; queda apagada hasta que la revise un abogado, porque tener licencia de licor no resuelve la duda.",
+       "porque": "En el servicio de botella y las mesas VIP, un depósito que cuenta contra el consumo mínimo puede incumplir la ley de licor, y la licencia por sí sola no lo resuelve; para encenderlo hace falta la revisión de un abogado.",
        "razon": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley.",
        "porque_interno": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
       }
@@ -7246,7 +7268,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Esta subcategoría es servicio de botella y mesas VIP con un depósito que cuenta contra el mínimo; queda apagada hasta que la revise un abogado, porque tener licencia de licor no resuelve la duda.",
+       "porque": "En el servicio de botella y las mesas VIP, un depósito que cuenta contra el consumo mínimo puede incumplir la ley de licor, y la licencia por sí sola no lo resuelve; para encenderlo hace falta la revisión de un abogado.",
        "razon": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley.",
        "porque_interno": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
       }
@@ -7281,7 +7303,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Esta subcategoría es servicio de botella y mesas VIP con un depósito que cuenta contra el mínimo; queda apagada hasta que la revise un abogado, porque tener licencia de licor no resuelve la duda.",
+       "porque": "En el servicio de botella y las mesas VIP, un depósito que cuenta contra el consumo mínimo puede incumplir la ley de licor, y la licencia por sí sola no lo resuelve; para encenderlo hace falta la revisión de un abogado.",
        "razon": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley.",
        "porque_interno": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
       }
@@ -7305,7 +7327,7 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Esta subcategoría es servicio de botella y mesas VIP con un depósito que cuenta contra el mínimo; queda apagada hasta que la revise un abogado, porque tener licencia de licor no resuelve la duda.",
+       "porque": "En el servicio de botella y las mesas VIP, un depósito que cuenta contra el consumo mínimo puede incumplir la ley de licor, y la licencia por sí sola no lo resuelve; para encenderlo hace falta la revisión de un abogado.",
        "razon": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley.",
        "porque_interno": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
       }
@@ -7350,7 +7372,7 @@
     },
     "control": {
      "grupo": "abogado",
-     "porque": "Esta subcategoría es servicio de botella y mesas VIP con un depósito que cuenta contra el mínimo; queda apagada hasta que la revise un abogado, porque tener licencia de licor no resuelve la duda.",
+     "porque": "En el servicio de botella y las mesas VIP, un depósito que cuenta contra el consumo mínimo puede incumplir la ley de licor, y la licencia por sí sola no lo resuelve; para encenderlo hace falta la revisión de un abogado.",
      "razon": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley.",
      "porque_interno": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
     }
