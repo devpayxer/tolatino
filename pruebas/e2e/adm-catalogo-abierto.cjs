@@ -107,8 +107,8 @@ async function erroresDeLaBase() {
     drop table zz_ca4_perfiles; drop table zz_ca4_familias; end if; end $x$`);
   vuelve();
   sql(`create table zz_ca4_perfiles as select * from subcategory_profiles where subcategory_id like '${CAT}-%'; create table zz_ca4_familias as select * from catalog_families where category_id = '${CAT}';
-    delete from subcategory_profiles where subcategory_id like '${CAT}-%'; alter table catalog_families disable trigger catalog_families_en_uso; delete from catalog_families where category_id = '${CAT}';
-    alter table catalog_families enable trigger catalog_families_en_uso`);
+    delete from subcategory_profiles where subcategory_id like '${CAT}-%';
+    alter table catalog_families disable trigger catalog_families_en_uso; delete from catalog_families where category_id = '${CAT}'; alter table catalog_families enable trigger catalog_families_en_uso`);
   const EDAD0 = sql(`insert into catalog_age_ready (category_id) values ('${CAT}') on conflict do nothing returning 1`);
   const SUBP = sql(`select id from subcategories where category_id = '${CAT}' and status = 'on' order by sort, id limit 1`);
   const ON0 = sql(`select catalog_on from categories where id = '${CAT}'`);
