@@ -83,7 +83,7 @@ const esperaEst = async (n, v) => { let x; for (let i = 0; i < 60; i++) { x = es
       await p.locator('[data-para-cuando] [role=radio]').nth(1).click();
       await clic(p.locator('[data-para-cuando]').getByRole('radio', { name: '2:00–3:00 PM', exact: true }));
       const c = (await p.locator('[data-encargo-condiciones]').innerText()).replace(/\s+/g, ' ');
-      ok(/Te lo entregan .*entre 2:00 y 3:00 PM/.test(c) && /Total con envío y propina \$/.test(c) && /Todo, cuando el negocio acepta/.test(c) && /gratis hasta el/.test(c) && /Si nadie abre, el envío y la propina no se devuelven/.test(c), `antes de pagar: ${c.slice(0, 330)}`);
+      ok(/Te lo entregan .*entre 2:00 y 3:00 PM/.test(c) && /Total \$/.test(c) && /Todo, cuando el negocio acepta/.test(c) && /gratis hasta el/.test(c) && /Si nadie abre, el envío y la propina no se devuelven/.test(c), `antes de pagar: ${c.slice(0, 330)}`);
       const t = await dice(p);
       ok(/Se entrega en la mano/.test(t) && !/Dejar en la puerta/.test(t) && /Envío \$4/.test(t) && !/Efectivo|en el local/.test(t), 'en la mano, con envío, y solo tarjeta');
       await foto(p, pref);

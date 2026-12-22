@@ -309,7 +309,7 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuPublico; es:
       <div className={K}>{E2("ANTES DE ENVIAR", "BEFORE YOU SEND")}</div>
       <div className="mt-1.5 flex flex-col">
         {([[dl ? E2("Te lo entregan", "Delivered") : E2("Lo recoges", "Pickup"), paraE ?? E2("Elige el día y la hora", "Pick the day and time")],
-          [dl ? E2("Total con envío y propina", "Total with delivery and tip") : E2("Total con impuesto", "Total with tax"), money(total)],
+          [E2("Total", "Total"), money(total)],
           [E2("Se cobra", "You’re charged"), conTarjeta ? (dl ? E2("Todo, cuando el negocio acepta", "All of it, when the business accepts") : E2("Cuando el negocio acepta", "When the business accepts")) : E2("En efectivo, al recoger", "In cash, at pickup")],
           [E2("El negocio contesta antes del", "The business answers before"), contesta ? cuandoT(contesta) : "—"],
           [E2("Cancelas gratis hasta el", "Free cancellation until"), cancela ? cuandoT(cancela) : "—"]] as const).map(([k, v], i) => (
