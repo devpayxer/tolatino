@@ -90,12 +90,14 @@ export type FotoFuera = { url: string; w: number | null; var_widths: number[] | 
    archivo; la fila la vacía el mapa). Las del negocio no: el negocio sigue (sin reclamar) con sus fotos. Se leen DENTRO de la transacción de la purga,
    bajo su candado y con la cuenta todavía vencida, antes de vaciar sus filas (purgarUna); se anotan en media_deletions con su corrida y salen del
    almacén DESPUÉS del commit (sacarAnotadas › fotosFuera). Antes salían antes de la transacción: si la persona restauraba su cuenta entre la
-   comprobación previa y el candado, perdía sus fotos (y las de sus fusionadas) sin purga. Guardián fotosDespuesDelCommit. */
+   comprobación previa y el candado, perdía sus fotos (y las de sus fusionadas) sin purga. Guardián fotosDespuesDelCommit.
+   22 dic (P-2, 0543) · La foto de un encargo vivo no sale: espera a que termine (su fila tampoco se vacía: media_encargo_purga) y la purga se repite. */
 export async function fotosDe(c: Q, cuenta: string, donde: string | null): Promise<(FotoFuera & { id: string })[]> {
   return (await c.query<FotoFuera & { id: string }>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — fragmentos de data_map: solo los escribe la semilla, validados por scripts/datos/mapa.mjs y mapa(); nombres por ident()
     `select x.id::text, x.url, x.w, x.var_widths, x.rev_llave from media x
       where x.purged_at is null and x.url not in ('borrada', 'privado/borrada') and x.url !~ '^https?://'
+        and not (x.owner_kind = 'line' and exists (select 1 from operation_line_encargo_fotos_vivas(x.id)))
         and ((x.uploaded_by = $1::uuid and (${donde ?? "true"}))
           or (x.owner_kind = 'com_post' and x.owner_id = any (array(select p.id::text from com_posts p where p.author_user_id = $1::uuid)))
           or (x.owner_kind = 'user' and x.owner_id = $1::text))

@@ -94,6 +94,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // (el proceso murió antes de la pasarela o entre su «sí» y el cierre, o Stripe no contestó) se pregunta otra vez con la MISMA llave (una sola
         // devolución), se cierra o queda fallida con su saldo libre; pasadas 23 h, alerta al equipo de dinero.
         ["devolucionesPago", () => cobros.barrerDevolucionesPago()],
+        // P-2 · Un encargo que ya no va y resultó cobrado (la captura iba en camino al cancelar) se devuelve completo, una vez.
+        ["encargosSinDevolver", async () => (await import("./encargos")).barrerEncargosSinDevolver()],
         // 21 dic (mandato D de Auto, cambio 14) · El vehículo de las citas de antes (operations.vehicle_id), por tandas y se apaga solo al terminar.
         ["vehiculosRelleno", async () => (await import("./vehiculos")).rellenarVehiculoCitas()],
         // 21 dic (mandato D de Auto, cambios 16 y 24b) · «Te espera tu OK»: el estimado con 4 h sin respuesta, una vez por cita y solo entre las 7 y las 21 h locales.

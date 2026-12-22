@@ -1,0 +1,58 @@
+import { notaLinea } from "./nota-linea";
+
+/* P-2 (DB; plan docs/diseno/plan/productos-p2.md) · Los encargos con fecha: lo que comparten la pantalla y el servidor. Pura (sin base ni cookies). La
+   pantalla avisa con esto; el servidor lo vuelve a correr y decide (lib/encargos.ts). La base cierra la forma de los campos (encargo_campos_ok, 0543). */
+type Bi = { es: string; en: string };
+export const PAQUETES = [1, 6, 12, 24] as const;
+export const CAMPOS_MAX = 2;
+export const TOPE_TEXTO_MAX = 200;
+/* Un campo que pide el producto: texto (con tope de letras) o foto. k es su nombre fijo; es/en, su etiqueta. */
+export type CampoEncargo = { k: string; tipo: "texto" | "foto"; es: string; en: string; req: boolean; tope?: number };
+export type ReglaItem = { lead: number; pack: number; min: number; campos: CampoEncargo[] };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export type CampoLimpio = { k: string; etiqueta: Bi; texto: string | null; foto: string | null };
+export type CamposLeidos = { ok: true; campos: CampoLimpio[] } | { ok: false; campo: string; msg: Bi };
+/* Lo que escribió la persona contra lo que pide el producto. Un texto más largo que su tope se rechaza (cortarlo cambiaría lo que va en el pastel) y no
+   lleva teléfonos, correos ni enlaces (la regla de la nota por línea). De la foto aquí solo se mira su forma: de quién es lo dice la base. */
+export function leerCampos(def: CampoEncargo[], valores: unknown): CamposLeidos {
+  const v = valores && typeof valores === "object" && !Array.isArray(valores) ? (valores as Record<string, unknown>) : {};
+  const out: CampoLimpio[] = [];
+  for (const k of Object.keys(v)) if (!def.some((d) => d.k === k)) return { ok: false, campo: k, msg: { es: "El producto cambió. Revisa lo que pediste.", en: "The product changed. Check what you asked for." } };
+  for (const d of def) {
+    const etiqueta = { es: d.es, en: d.en }, x = typeof v[d.k] === "string" ? (v[d.k] as string).trim() : "";
+    if (!x) {
+      if (d.req) return { ok: false, campo: d.k, msg: d.tipo === "foto" ? { es: `Falta la foto: «${d.es}».`, en: `The photo is missing: “${d.en}”.` } : { es: `Falta «${d.es}».`, en: `“${d.en}” is missing.` } };
+      continue;
+    }
+    if (d.tipo === "foto") {
+      if (!UUID.test(x)) return { ok: false, campo: d.k, msg: { es: `Sube otra vez la foto de «${d.es}».`, en: `Upload the photo for “${d.en}” again.` } };
+      out.push({ k: d.k, etiqueta, texto: null, foto: x.toLowerCase() });
+      continue;
+    }
+    const tope = Math.min(TOPE_TEXTO_MAX, d.tope ?? TOPE_TEXTO_MAX);
+    if ([...x].length > tope) return { ok: false, campo: d.k, msg: { es: `«${d.es}» es de hasta ${tope} letras.`, en: `“${d.en}” can be up to ${tope} characters.` } };
+    const n = notaLinea(x);
+    if (!n.ok) return { ok: false, campo: d.k, msg: { es: `En «${d.es}» no van teléfonos, correos ni enlaces.`, en: `No phone numbers, emails or links in “${d.en}”.` } };
+    if (n.nota) out.push({ k: d.k, etiqueta, texto: n.nota, foto: null });
+    else if (d.req) return { ok: false, campo: d.k, msg: { es: `Falta «${d.es}».`, en: `“${d.en}” is missing.` } };
+  }
+  const F = out.filter((x) => x.foto);
+  if (new Set(F.map((x) => x.foto)).size !== F.length) return { ok: false, campo: F[0]?.k ?? "", msg: { es: "Sube una foto distinta en cada campo.", en: "Upload a different photo in each field." } };
+  return { ok: true, campos: out };
+}
+
+/* Las horas de recogida de un día (minutos desde su medianoche, cada 30): hoy son los rangos de ese día; ayer, los del día anterior (el que pasa de
+   medianoche deja sus horas de madrugada en el día en que de verdad caen). Hasta 30 minutos antes de cerrar; si sigue abierto en la medianoche, hasta las 23:30. */
+const hm = (x: string) => { const [h = 0, m = 0] = x.split(":").map(Number); return h * 60 + m; };
+export function horasDeRecogida(hoy: [string, string][], ayer: [string, string][]): number[] {
+  const out = new Set<number>(), poner = (a: number, z: number) => { for (let m = Math.ceil(a / 30) * 30; m <= z && m < 1440; m += 30) out.add(m); };
+  for (const [a, b] of ayer) if (hm(b) <= hm(a)) poner(0, hm(b) - 30);
+  for (const [a, b] of hoy) poner(hm(a), hm(b) <= hm(a) ? 1410 : hm(b) - 30);
+  return [...out].sort((x, y) => x - y);
+}
+export const horaTexto = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+/* Una fecha del calendario más (o menos) días: sin reloj ni zona. */
+export const masDias = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+/* ¿Es una fecha que existe (el 31 de febrero, no)? */
+export const esFecha = (x: string) => /^\d{4}-\d{2}-\d{2}$/.test(x) && !Number.isNaN(Date.parse(`${x}T12:00:00Z`)) && masDias(x, 0) === x;
