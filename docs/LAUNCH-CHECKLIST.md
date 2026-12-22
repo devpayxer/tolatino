@@ -2346,7 +2346,7 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9s** · (alcohol, antes de encender) **Ofertas sobre alcohol del menú** (9al-9): `oferta_precio` (0178:15-19) solo excluye `module = 'shop'`;
   un artículo de menú con oferta viva antes de clasificarse como alcohol cobra el precio de oferta (`lib/pedir.ts:199`) y clasificar no termina sus ofertas.
 - [x] **→ 9s** · (alcohol, antes de encender) **Seguridad · S-09** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic). — **✓ (14 dic):** cerrado; la fecha y el commit, en el documento privado del fundador.
-- [ ] **→ 9s** · (alcohol, antes de encender) **Tabaco sin edad** (9al-9): `items_edad_en_tienda` (0439:50) solo ata a la tienda lo que tiene `age_min > 0`;
+- [x] **→ 9s** · (hecho el 22 dic, 0571: `items_tabaco_en_tienda`) **Tabaco sin edad** (9al-9): `items_edad_en_tienda` (0439:50) solo ata a la tienda lo que tiene `age_min > 0`;
   un artículo `restricted = 'tabaco'` con `age_min = 0` se vende a domicilio.
 - [ ] **→ 9w** · **Lista de prohibidos de Envíos y Mandao** (9al-9): `shipment_prohibited_lists` (0270:63) acepta una versión nueva sin la clave alcohol;
   ni `lib/reparto-prohibidos.ts` ni la base lo exigen (hoy 9w apagado; el guardián solo cuida la lista de fábrica).

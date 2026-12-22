@@ -45,6 +45,12 @@ const casos = [
   [G, L, '  const mA = malAttrs(k, s);', '  const mA = null as { clave: string; que: string | null } | null;'], // el Super Admin guarda cualquier dato
   [G, GEN, '    if (mA) mal(q, ', '    if (false) mal(q, '], // el generador carga cualquier dato
   [G, GEN, '    if (faltan.length) mal(q, ', '    if (false) mal(q, '], // el generador carga una plantilla que su motor rechaza
+  // 22 dic · CA-7a, porción C (0571): nada de una lista se pierde en silencio y el control de una subcategoría entera llega a la base
+  [G, GEN, 'for (const [donde, k] of clavesDesconocidas(LISTA_CLAVES, d)) mal(', 'for (const [donde, k] of []) mal('], // el generador deja de mirar las claves
+  [G, 'scripts/catalogo/claves.mjs', 'return n === undefined ? [[donde || "la lista", k]] : ', 'return n === undefined ? [] : '], // una clave nueva pasa callada
+  [G, 'scripts/catalogo/claves.mjs', 'const INTERNO = "nota interna para el equipo"', 'const INTERNO = ""'], // se ignora sin motivo
+  [G, GEN, 'new Set(["NEG-BELL"]), EN_EL_PERFIL', 'new Set(["NEG-BELL", "NEG-MERC"]), EN_EL_PERFIL'], // el control de una lista nueva se salta
+  [G, 'packages/db/catalogo/mercados.json', '"clase_impuesto": "comida_casa"', '"clase_impuesto": "comida"'], // una lista por cargar con una clase que no existe
   // 22 dic · C y D: el tipo de negocios publicados solo cambia con cat:encender y sus derivados se rehacen
   [T, AT, 'if (x.cambian && !s.puede("cat", "encender")) throw new SinEncender(', 'if (false) throw new SinEncender('], // con solo cat:editar cambia el flujo de negocios publicados
   [T, AT, '    if (e instanceof SinEncender) return no(e.message);\n', ''], // el «no» sale como un error suelto

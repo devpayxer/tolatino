@@ -2,6 +2,7 @@
 /* Guardianes del build (decisión N). Cada uno vigila una CLASE de problema y rompe el build si la encuentra.
    Regla de oro: un guardián se prueba al revés (se inyecta el defecto y debe fallar) antes de confiar en él.
    Uso: node guardianes/run.mjs   (corre todos)   ·   node guardianes/run.mjs --solo secretos */
+import { clavesDesconocidas, LISTA_CLAVES } from "../scripts/catalogo/claves.mjs";
 import { execSync as ejecutar } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync as leerDisco, readdirSync, statSync } from "node:fs";
@@ -3186,6 +3187,18 @@ const guardianes = {
       const ge = readFileSync(GEN, "utf8");
       if (!/= cargarPuro\(RAIZ, "apps\/web\/lib\/attrs-plantilla\.ts"\);/.test(ge) || !/const mA = malAttrs\(String\(t\.kind\), a\);\n\s+if \(mA\) mal\(/.test(ge)) falla(G, GEN, 0, "el generador no valida attrs con malAttrs (attrs-plantilla.ts)");
       if (!/const faltan = \(R\.pide\?\.\[t\.kind\] \?\? \[\]\)\.filter\(\(k\) => a\[k\] === undefined\);\n\s+if \(faltan\.length\) mal\(/.test(ge)) falla(G, GEN, 0, "el generador carga una plantilla sin lo que su motor exige: nunca se sugeriría");
+    }
+    // 22 dic (CA-7a, porción C, regla 2) · Ninguna clave de una lista se pierde en silencio: el generador para ante la que no conoce, en cada nivel, y la que ignora lleva su motivo.
+    { const CL = "scripts/catalogo/claves.mjs", ge = readFileSync(GEN, "utf8");
+      if (!/for \(const \[donde, k\] of clavesDesconocidas\(LISTA_CLAVES, d\)\) mal\(/.test(ge) || !/for \(const \[donde, k\] of clavesDesconocidas\(INGLES_CLAVES, EN\)\) mal\(/.test(ge)) falla(G, GEN, 0, "el generador no comprueba las claves de la lista (clavesDesconocidas)");
+      const S = (x) => ({ subcategorias: [{ id: "X", ...x }] }), T = (x) => S({ servicios: [{ key: "x", ...x }] }), z = { zz_nueva: 1 };
+      for (const [q, d] of [["la lista", z], ["una familia", { familias: [z] }], ["una subcategoría", S(z)], ["su fuera", S({ fuera: z })], ["su control", S({ control: z })], ["un sugerido", T(z)], ["su fuera", T({ fuera: z })], ["su control", T({ control: z })], ["su permiso", T({ control: { permiso: z } })],
+        ["un grupo del sugerido", T({ fuera: { grupos: [z] } })], ["lo apagado de una subcategoría", S({ fuera: { apagado_abogado: [z] } })], ["lo apagado de arriba", { apagado_abogado: { subcategorias: [{ servicios: [z] }] } }], ["un grupo de opciones", { fuera: { grupos: { tam: z } } }]])
+        if (clavesDesconocidas(LISTA_CLAVES, d).length !== 1) falla(G, CL, 0, `una clave nueva en ${q} se perdería en silencio`);
+      const sinMotivo = (n) => n && typeof n === "object" ? [...Object.entries(n.ignora ?? {}).filter(([, m]) => typeof m !== "string" || m.length < 10).map(([k]) => k), ...Object.values(n.lee ?? {}).flatMap(sinMotivo), ...sinMotivo(n.otras)] : [];
+      for (const k of sinMotivo(LISTA_CLAVES)) falla(G, CL, 0, `«${k}» se ignora sin decir por qué`);
+      // El control de una subcategoría entera va a subcategory_controls; solo las dos listas ya servidas quedan fuera.
+      if (!ge.includes('const CARGADA_ANTES = new Set(["NEG-BELL"]), EN_EL_PERFIL = new Set(["NEG-FIESTA"]);') || !ge.includes("SUB_CONTROL.set(s.id, { control: g, clase, motivo });") || !ge.includes("insert into subcategory_controls (subcategory_id, control, license_need, reason) values")) falla(G, GEN, 0, "el control de una subcategoría entera no llega a subcategory_controls");
     }
     for (const j of readdirSync("packages/db/catalogo").filter((x) => x.endsWith(".json"))) {
       const r = lanzar(process.execPath, [GEN, j.replace(/\.json$/, ""), "--revisar"], { encoding: "utf8" });

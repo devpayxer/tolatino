@@ -2,7 +2,7 @@
 // se restaura y al final todo queda limpio. Un caso con «crea» crea una migración y después la quita.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'marcasDelCatalogo', L = (n) => `apps/web/lib/marcas/${n}.ts`, M = 'packages/db/migrations/0535_plantilla_lleva_lo_que_pide_su_motor.sql', NUEVA = 'packages/db/migrations/9999_alreves_marcas.sql', GEN = 'scripts/catalogo/generar.mjs';
+const R = ENT.RAIZ, G = 'marcasDelCatalogo', L = (n) => `apps/web/lib/marcas/${n}.ts`, M = 'packages/db/migrations/0535_plantilla_lleva_lo_que_pide_su_motor.sql', NUEVA = 'packages/db/migrations/9999_alreves_marcas.sql', GEN = 'scripts/catalogo/generar.mjs', M71 = 'packages/db/migrations/0571_plantillas_de_producto.sql';
 const por = (a, b) => (t) => { const n = t.split(a).length - 1; if (n !== 1) throw new Error(`el lugar a cambiar aparece ${n} veces`); return t.replace(a, () => b); };
 const mig = (s) => ({ crea: `begin;\n${s}\ncommit;\n` });
 const casos = [
@@ -33,6 +33,15 @@ const casos = [
   [NUEVA, mig('drop trigger if exists categories_edad_en_espera on categories;'), 'encender una categoría con edad que nadie exige', 'falta el disparador categories_edad_en_espera'],
   [M, por('new.age_min > 0 and new.status', 'new.age_min > 18 and new.status'), 'un sugerido de 18 en una categoría encendida', 'falta el disparador service_templates_edad_en_espera'],
   [M, por("t.status = 'on' and t.age_min > 0;", "t.status = 'on' and t.age_min > 21;"), 'la cuenta de sugeridos con edad deja de contar', 'catalogo_edad_en_espera() ya no comprueba lo suyo'],
+  // (6) · 0571
+  [M71, por("restricted is distinct from 'tabaco' or (age_min = 21 and in_store_only)$c$),\n    -- Alcohol", "restricted is distinct from 'tabaco' or age_min = 21$c$),\n    -- Alcohol"), 'un sugerido de tabaco fuera de la tienda', 'la base ya no hace cumplir service_templates_tabaco'],
+  [NUEVA, mig('alter table service_templates drop constraint service_templates_ebt;'), 'EBT en cualquier producto', 'la base ya no hace cumplir service_templates_ebt'],
+  [NUEVA, mig('alter table items drop constraint if exists items_tabaco_en_tienda;'), 'un artículo de tabaco que se pide en línea', 'la base ya no hace cumplir items_tabaco_en_tienda'],
+  [M71, por("hold_reason is null or (status = 'off' and ", "hold_reason is null or ("), 'lo que está en espera se enciende', 'la base ya no hace cumplir service_templates_en_espera'],
+  [NUEVA, mig('alter table items disable trigger items_de_su_plantilla;'), 'la fila baja la edad de su plantilla', 'falta el disparador items_de_su_plantilla'],
+  [M71, por('new.age_min := greatest(new.age_min, t.age_min);', 'new.age_min := coalesce(new.age_min, t.age_min);'), 'el disparador deja de subir la edad', 'items_de_su_plantilla() ya no comprueba lo suyo'],
+  [L('reglas'), por('tienda: tabaco || clases', 'tienda: clases'), 'el tabaco de la lista no queda en la tienda', 'columnasDeReglas(tabaco) ya no da'],
+  [GEN, por('  if (c.mala) mal(q, ', '  if (false) mal(q, '), 'el generador carga una regla que no conoce', 'el generador ya no lleva las reglas de un producto'],
 ];
 const correr = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return []; } catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)); } };
 let bien = 0;
