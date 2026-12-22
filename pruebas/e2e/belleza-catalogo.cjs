@@ -51,7 +51,7 @@ async function enLaBase() {
     ok((await q(`select subcategory_id from subcategory_profiles where min_age > 0 order by 1`)).rows.map((x) => x.subcategory_id).join() === 'NEG-BELL-32,NEG-BELL-34', 'tatuajes y perforaciones piden 18; nada más');
 
     // El alta (función real): sin precio, sin vender, sin «gratis»; el extra nace extra; lo apagado no se crea aunque se pida.
-    const us = (await q(`select id::text from users order by created_at, id limit 2`)).rows.map((x) => x.id), [dueno, cliente] = us, NEG = 'bellcat-tx';
+    const us = (await q(`select id::text from users order by users.created_at, users.id limit 2`)).rows.map((x) => x.id), [dueno, cliente] = us, NEG = 'bellcat-tx';
     await q(NEGOCIO(NEG, dueno, '{NEG-BELL-01,NEG-BELL-06}', 'Salón Bellcat'));
     const ciudad = (await v1(`select city_id as c from businesses where id = $1`, [NEG])).c;
     const AC = cargarApp('apps/web/lib/onb/alta-catalogo.ts', { 'apps/web/lib/db.ts': DB }), VP = cargarApp('apps/web/lib/visible-publico.ts');
@@ -187,13 +187,14 @@ const cabe = async (p, d) => ok(await p.evaluate(() => document.documentElement.
       const c = await nueva(o, lang), t2 = telLibre(); await entrarComo(c, t2, { nombre: 'Lucía', apellido: 'Prueba' });
       await c.goto(`${B}/n/${ID}/cita?s=${svc}`);
       if (d !== 'esc') { // en el teléfono va por pasos: primero el día y la hora
-        const bk = c.locator('[data-screen-label="APP-NEG-BOOKING · móvil"]'), hora = bk.getByRole('radio', { name: /^\d{1,2}:\d\d/ }).and(bk.locator(':enabled')), dias = bk.getByRole('radio', { name: /^(LUN|MAR|MIÉ|JUE|VIE|SÁB|DOM|MON|TUE|WED|THU|FRI|SAT|SUN) / });
+        const bk = c.locator('[data-screen-label="APP-NEG-BOOKING · móvil"]'), hora = bk.getByRole('radio', { name: /^\d{1,2}:\d\d/, disabled: false }), dias = bk.getByRole('radio', { name: /^(LUN|MAR|MIÉ|JUE|VIE|SÁB|DOM|MON|TUE|WED|THU|FRI|SAT|SUN) / });
         await dias.first().waitFor(); for (let i = 0; i < 6 && !(await hora.count()); i++) { await dias.nth(i).click(); await c.waitForTimeout(700); }
         await hora.first().click(); await c.locator('[data-screen-label="Booking · barra"]').getByRole('button', { name: /Continuar|Continue/ }).click();
       }
       ok(await contiene(c, lang ? 'I am 18 or older' : 'Tengo 18 años o más'), `${d}: la reserva pide confirmar los 18`);
       const caja = c.getByRole('checkbox', { name: /18/ }).locator('visible=true').first(); ok(await caja.getAttribute('aria-checked') === 'false', `${d}: sin marcar de entrada`);
       ok(!/Para un niño|For a child/i.test(await texto(c)), `${d}: no ofrece «para un niño»`);
+      ok((await texto(c)).includes(lang ? 'From $80' : 'Desde $80'), `${d}: el precio «desde» se dice también al reservar`);
       await cabe(c, d); await foto(c, `reserva-${d}-1-edad`, /18/); await caja.click(); ok(await espera(async () => (await caja.getAttribute('aria-checked')) === 'true'), `${d}: se marca`);
       await foto(c, `reserva-${d}-2-marcada`, /18/); await c.context().close();
     }
