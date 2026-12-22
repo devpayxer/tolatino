@@ -19,16 +19,17 @@ Rutas desde `apps/web/`. Dos subidas propias, detrás de la 0570: **(A) dinero**
 ## Subida A · dinero
 1. **Tarifa (D1), lo primero.** Una sola función la lee; si falta la fila, la crea con la de fábrica, la que el panel ya enseña. El alta la crea en Auto y Hogar, y la 0579 la pone a quien le falte. Un estimado
    con horas y tarifa 0 se rechaza.
-2. **Descuento (D2).** El diagnóstico y la visita se descuentan **siempre** si el cliente aprueba un trabajo, también en servicios ya creados; se quita el interruptor. Lo que el cliente ya reservó conserva
-   lo que se le dijo al reservar.
+2. **Descuento (D2).** El diagnóstico y la visita se descuentan **siempre** si el cliente aprueba un trabajo, también en servicios ya creados; se quita el interruptor. Lo ya reservado conserva
+   su forma de cobro, y un estimado ya mandado, su descuento.
 3. **Total final (D4).** Al cerrar, `total_cents` queda en lo final y `tax_cents` con el impuesto de lo aprobado, prorrateado por línea si lo final bajó. `subtotal_cents` no se toca: es la base del estimado.
+   El total nunca es menos que el depósito cobrado (el que se queda el negocio).
    Molde: `lib/total-escrito.ts:129`. Al cerrar se quita «Desde» en `Estado.tsx`, `Citas.tsx`, `compa/contexto-vecino.ts:45` y `soporte.ts:87`, y el recibo de una disputa (`disputas.ts:229`) lleva las líneas
    aprobadas. «Vendido hoy» y la analítica de dinero no leen citas: no cambian.
 4. **Un solo cierre.** Una cita de Auto u Hogar solo se cierra por «entregado» o «recibí»; «terminada», «llegó» y «no llegó» de Belleza (`citas-flujo.ts:347-358`) se rechazan ahí. «No había nadie» no guarda total.
 5. **Cómo se pagó (D5).** Con tarjeta retenida ya cobra: el botón dice que se cobra. Sin tarjeta, el botón no dice «pagar»; el negocio marca efectivo, tarjeta, otra forma o «todavía no me pagó». Se guarda una
    vez y el cliente, el panel y el equipo leen lo mismo. El cliente ve su recibo con lo que «dijo el negocio». Vale también para «Terminada · cobrar» de Belleza.
 6. **Promesas que no se cumplen**, también en Auto: «menos de 5 minutos», «se manda a todos», «llama directo a uno», «Impuesto de PA» y «Devolución a mi tarjeta» a quien pagó en persona.
-7. **Seguridad · S-26** (documento privado del fundador, CE). Migración 0581 si hace falta.
+7. **Seguridad · S-26** (documento privado del fundador, CE). Migración 0581: el índice de la limpieza.
 
 ## Subida B · salidas
 1. **No llegó (S3).** Va a domicilio: 60 minutos después de la franja, con la cita sin empezar o en camino, el cliente puede decir «No llegó». Queda **cancelada** con su propio motivo, nunca como «tarde» ni como
@@ -69,5 +70,5 @@ Rutas desde `apps/web/`. Dos subidas propias, detrás de la 0570: **(A) dinero**
 **Comparación (BU):** Thumbtack (a la hora se reclama y se devuelve todo; si cancela el profesional, reembolso completo) y Housecall Pro (reasignar en la agenda, marcar cómo se pagó, recibo).
 **Decisión que tomo mientras el fundador responde** (reversible): 60 minutos para «No llegó».
 **Quién:** servidor y migraciones, Opus; pantallas, Sonnet; una ronda de dos miradas por subida, otro modelo. Pruebas en Auto, Hogar y Belleza.
-**Costo estimado:** A, 4 a 5 horas y 9 a 10 %; B, 5 a 7 horas y 11 a 13 % de los tokens de una semana. Migraciones: 0579 y 0581 (A), 0582 (B).
+**Costo estimado:** A, 4 a 5 horas y 9 a 10 %; B, 5 a 7 horas y 11 a 13 % de los tokens de una semana. Migraciones: 0579, 0581 y 0582 (A), 0583 (B).
 **No entra:** D3, S6, S7, S8, S10 y las demás categorías con licencia vencida (H-1).

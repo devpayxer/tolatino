@@ -43,12 +43,14 @@ const UUID = () => require('crypto').randomUUID();
   const comun = cargar('apps/web/lib/solicitudes-comun.ts');
   // Las fotos privadas (el permiso de /api/medios/privada) y la regla del destino vivo, la real.
   const FP = cargar('apps/web/lib/fotos-privadas.ts', { './db': {}, './medios': {}, './fotos-variantes': {} });
+  // La casa de una solicitud de Hogar: la regla real (direccionCita y millasCasa).
+  const LAR = cargar('apps/web/lib/lugar-auto.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './direcciones': {}, './punto': { ZONA_GRADOS: 0.005 }, './vista-equipo': { soloLectura: () => SOLO } });
   const S = cargar('apps/web/lib/solicitudes.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
     './config': CFG, './db': B, './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'), './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),
     './vista-equipo': { soloLectura: () => SOLO }, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
     './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './solicitudes-comun': comun,
     './fotos-privadas': FP,
-    './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null },
+    './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null, direccionCita: LAR.direccionCita, millasCasa: LAR.millasCasa },
     './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
   const ADM = cargar('apps/web/lib/admin-cotizaciones.ts', { './acceso-db': { qAcceso: (_a, t, p) => q(t, p) } });
@@ -286,7 +288,7 @@ const UUID = () => require('crypto').randomUUID();
     const fh = rh.ok ? await v1(`select rubro, category_id as cat, home_id is not null as casa, form->'casa'->>'dir' as dir, form->>'k' as k from service_requests where number = $1`, [rh.numero]) : null;
     ok(rh.ok && fh.rubro === 'hogar' && fh.cat === 'NEG-HOGAR' && fh.casa && /Calle Hogar/.test(fh.dir) && fh.k === 'pres', `presupuesto de Hogar como antes (${rh.ok ? rh.numero : rh.msg.es})`);
     const dh = rh.ok ? await S.solicitudPanel(hog.b, rh.numero) : null;
-    ok(dh && dh.vivo && /Calle Hogar/.test(dh.casa ?? ''), 'Hogar vivo: el negocio ve la casa (como antes)');
+    ok(dh && dh.vivo && dh.hogar && dh.casa && dh.casa.exacto === false && !JSON.stringify(dh).includes('Calle Hogar'), 'Hogar vivo: el negocio sabe que es para una casa y su zona; la dirección sale con la cita confirmada');
     const cx = rh.ok ? await S.solicitudCliente(cris.id, rh.numero, 'cancelar') : { ok: false };
     const dh2 = rh.ok ? await S.solicitudPanel(hog.b, rh.numero) : null;
     ok(cx.ok && dh2 && !dh2.vivo && dh2.casa == null && dh2.fotos.length === 0 && dh2.quien === '', 'Hogar cancelado: su detalle ya no trae nada de la persona');

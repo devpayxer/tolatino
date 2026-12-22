@@ -6,7 +6,8 @@ import { vencerCitas } from "./citas-flujo";
 import { descifrar } from "./cifrado";
 import { soloLectura } from "./vista-equipo";
 import { valor } from "./config";
-import { lugarCita, type LugarVista } from "./lugar-auto";
+import { tarifaDe } from "./tarifa";
+import { direccionCita, lugarCita, type DirVista, type LugarVista } from "./lugar-auto";
 import { cantidadMedidaDe, type Unidad } from "./oficios-texto";
 
 /* Citas en el panel del negocio (Panel v2 · reqRow/detBlocks k='cita', Hoy y Clientes). El servidor decide el estado:
@@ -75,8 +76,11 @@ export type CitaPanel = FilaCita & {
   tl: { t: Bi; at: string }[]; auto: boolean;
   eta: { ymd: string; m: number; txt: string } | null; // 21 dic (Auto D-3) · «Listo aprox.» que puso el taller (operations.ready_at, hora local del negocio)
   cant: { n: number; u: Unidad | null; m: string | null }; // Cierre de Auto (CT) · cuántas unidades (por goma, sensor o eje); sin unidad o de antes, 1
+  enPersona: import("./pago-local").EnPersona | null; // 22 dic (D5) · ya cerrada: lo que se le paga al negocio en persona y cómo dijo que le pagaron (null = no aplica)
   est: EstadoEstimado | null; rate: number; taxBp: number; pre: { num: string; lo: number; hi: number } | null; plan: string | null; // 4d: el estimado, la tarifa y el impuesto de piezas (para ver el total mientras se arma)
-  of: { veh: string | null; mi: number | null; casa: string | null; inq: boolean; w: string | null; win: number | null; luces: string[]; area: string | null; acceso: string | null; accesoNota: string | null; piezas: boolean;
+  of: { veh: string | null; mi: number | null;
+    /* La cita va a su casa (Hogar) y lo que toca ver de ella, por lib/lugar-auto.ts direccionCita: la dirección y cómo entrar, solo con la cita confirmada. */
+    hogar: boolean; casa: DirVista | null; inq: boolean; w: string | null; win: number | null; luces: string[]; area: string | null; piezas: boolean;
     /* B3 · las respuestas a las preguntas del servicio (con la pregunta copiada al reservar), «va por seguro» (null = no se preguntó) y la placa y el VIN
        de la COPIA guardada al reservar (solo si el perfil los pide): el negocio los ve mientras la cita está abierta y hasta PV_DIAS después de cerrarse.
        En la vista del equipo (solo lectura) ni placa, ni VIN, ni respuestas libres. */
@@ -96,12 +100,13 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
   await vencerCitas({ negocio, numero });
   const r = (await qAcceso<FilaCita & { id: string; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; fotos: string[]; responde: string | null; tz: string; auto: boolean; resp: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
     alt: { ymd: string; m: number } | null; alt_hasta: string | null; chgp: { ymd: string; m: number } | null; chg_hasta: string | null;
-    eta_ymd: string | null; eta_m: number | null; eta_txt: string | null }>({ negocio }, 
+    eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_falta: number | null }>({ negocio },
     `select o.id::text, ${COLS}, o.customer_note as nota, o.details as det, case when not $3::boolean then o.customer_answers end as resp,
             case when not $3::boolean and ${PV_VISIBLE} then o.customer_plate end as placa, case when not $3::boolean and ${PV_VISIBLE} then o.customer_vin end as vin, o.total_cents as total, p.status as pago, c.timezone as tz,
             coalesce(case when b.svc_model = 'chair' then m.chair_auto end, bp.auto_approve, false) as auto,
             array(select x.url from media x where x.owner_kind = 'appointment' and x.owner_id = o.id::text and x.status = 'visible' order by x.sort) as fotos,
             to_char(o.respond_by at time zone c.timezone, 'FMHH12:MI AM') as responde,
+            o.local_paid as lp, to_char(o.local_paid_at at time zone c.timezone, 'FMHH12:MI AM · FMDD/FMMM') as lp_at, cita_en_persona(o.id) as lp_falta,
             (o.ready_at at time zone c.timezone)::date::text as eta_ymd, (extract(hour from o.ready_at at time zone c.timezone) * 60 + extract(minute from o.ready_at at time zone c.timezone))::int as eta_m,
             to_char(o.ready_at at time zone c.timezone, 'FMDD/FMMM FMHH12:MI AM') as eta_txt,
             (select q.proposed from change_proposals q where q.operation_id = o.id and q.side = 'business' and q.status = 'open' order by q.id desc limit 1) as alt,
@@ -122,13 +127,13 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
     changed: { es: "Cambió la hora", en: "Changed the time" }, change_requested: { es: "Pidió cambiar la hora", en: "Asked to change the time" }, change_accepted: { es: "Aceptaste el cambio", en: "You accepted the change" },
     change_declined: { es: "No se pudo el cambio", en: "Change declined" }, payment_captured: { es: "Depósito cobrado", en: "Deposit charged" }, payment_released: { es: "Depósito liberado", en: "Deposit released" }, refunded: { es: "Depósito devuelto", en: "Deposit refunded" },
   };
-  const d = r.det as { opts?: CitaPanel["opts"]; adds?: CitaPanel["adds"]; para?: string; nombre?: string | null; edad?: string | null; veh?: { t: string; mi?: number | null }; casa?: { dir: string; tenure: string }; w?: string; win?: number; luces?: string[]; area?: string | null; acceso?: string; accesoNota?: string | null; piezas?: boolean; rubro?: string; plan?: string; pre?: { num: string; lo: number; hi: number }; preFotos?: string[]; dom?: boolean };
+  const d = r.det as { opts?: CitaPanel["opts"]; adds?: CitaPanel["adds"]; para?: string; nombre?: string | null; edad?: string | null; veh?: { t: string; mi?: number | null }; casa?: { tenure: string }; w?: string; win?: number; luces?: string[]; area?: string | null; piezas?: boolean; rubro?: string; plan?: string; pre?: { num: string; lo: number; hi: number }; preFotos?: string[]; dom?: boolean };
   const oficio = d.rubro === "auto" || d.rubro === "hogar";
   const est = oficio ? await txAcceso({ negocio }, (c) => estadoEstimado(c, r.id)) : null;
-  const x4d = oficio ? (await db().query<{ rate: number; tax: number }>(
-    `select coalesce((select labor_rate_cents from trade_settings where business_id = o.business_id), 0) as rate,
-            coalesce((select parts_bp from tax_rules t join businesses b on b.id = o.business_id where t.city_id = o.city_id and t.category_id = b.category_id and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1), 0) as tax
-       from operations o where o.id = $1::bigint`, [r.id])).rows[0] ?? { rate: 0, tax: 0 } : { rate: 0, tax: 0 };
+  const x4d = oficio ? (await db().query<{ tax: number }>(
+    `select coalesce((select parts_bp from tax_rules t join businesses b on b.id = o.business_id where t.city_id = o.city_id and t.category_id = b.category_id and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1), 0) as tax
+       from operations o where o.id = $1::bigint`, [r.id])).rows[0] ?? { tax: 0 } : { tax: 0 };
+  const rate = oficio ? await tarifaDe(db(), negocio, !soloLectura()) : 0;
   const tel = (await db().query<{ tel: string | null }>(`select case when o.status in ('confirmed', 'done') then u.phone end as tel from operations o join users u on u.id = o.user_id where o.id = $1::bigint`, [r.id])).rows[0]?.tel ?? null;
   return {
     numero: r.numero, who: r.who, svc: r.svc, ymd: r.ymd, dia: r.dia, m: r.m, dur: r.dur, st: r.st, con: r.con, dep: r.dep, chg: r.chg, late: r.late, hace: r.hace, rubro: (r as { rubro?: "auto" | "hogar" | null }).rubro ?? null, salud: d.rubro === "salud", dom: d.rubro === "auto" && d.dom === true,
@@ -137,7 +142,8 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
     alt: r.alt ? { ymd: r.alt.ymd, m: r.alt.m, hasta: r.alt_hasta ?? "" } : null, cambio: r.chgp ? { ymd: r.chgp.ymd, m: r.chgp.m, hasta: r.chg_hasta ?? "" } : null,
     eta: r.eta_ymd && r.eta_m != null ? { ymd: r.eta_ymd, m: r.eta_m, txt: r.eta_txt ?? "" } : null,
     tl: tl.map((e) => ({ t: e.note ?? K[e.kind] ?? { es: e.kind, en: e.kind }, at: e.at })),
-    est, rate: x4d.rate, taxBp: x4d.tax, pre: d.pre ?? null, plan: d.plan ?? null, cant: cantidadMedidaDe(r.det),
+    enPersona: r.lp_falta != null && d.rubro !== "salud" && d.rubro !== "pro" ? { falta: r.lp_falta, como: r.lp, cuando: r.lp_at } : null,
+    est, rate, taxBp: x4d.tax, pre: d.pre ?? null, plan: d.plan ?? null, cant: cantidadMedidaDe(r.det),
     prof: d.rubro === "pro" ? await (async () => {
       const z = r.det as { modo?: string; precio?: Bi; honorario?: number; gov?: number; hrs?: string | null; k?: string };
       const p = (await qAcceso<{ reason: string | null; note_enc: Buffer | null; paso: string | null }>({ negocio }, `select p.reason, p.note_enc, o.status_detail as paso from op_private p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint`, [r.id])).rows[0];
@@ -155,7 +161,7 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
         motivo: !soloLectura() ? p?.reason ?? null : null, nota: !soloLectura() ? descifrar(p?.note_enc) : null, interp: !!p?.interp, tele: !!z.tele, precio: z.precio ?? { es: "", en: "" },
         segH: await valor("sp_seguro_guardar_h") }; // 9n-5 · cuánto se guarda la hora con «No aceptamos su seguro» (Configuración)
     })() : null,
-    of: d.veh || d.casa || d.rubro === "auto" || r.resp?.length || (r.det as { mayor?: unknown }).mayor ? { mayor: Number((r.det as { mayor?: unknown }).mayor) || null, veh: d.veh?.t ?? null, mi: d.veh?.mi ?? null, casa: d.casa?.dir ?? null, inq: d.casa?.tenure === "inq", w: d.w ?? null, win: d.win ?? null, luces: d.luces ?? [], area: d.area ?? null, acceso: d.acceso ?? null, accesoNota: d.accesoNota ?? null, piezas: !!d.piezas,
+    of: d.veh || d.casa || d.rubro === "auto" || r.resp?.length || (r.det as { mayor?: unknown }).mayor ? { mayor: Number((r.det as { mayor?: unknown }).mayor) || null, veh: d.veh?.t ?? null, mi: d.veh?.mi ?? null, hogar: !!d.casa, casa: d.casa ? await direccionCita(db(), { negocio, opId: r.id }) : null, inq: d.casa?.tenure === "inq", w: d.w ?? null, win: d.win ?? null, luces: d.luces ?? [], area: d.area ?? null, piezas: !!d.piezas,
       respuestas: r.resp ?? [], seguro: typeof (r.det as { seguro?: unknown }).seguro === "boolean" ? (r.det as { seguro: boolean }).seguro : null, placa: r.placa, vin: r.vin,
       dom: d.dom === true, lugar: d.dom === true ? await lugarCita(db(), { negocio, opId: r.id }) : null, emer: !!(r.det as { emer?: unknown }).emer } : null,
   };

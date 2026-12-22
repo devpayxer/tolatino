@@ -144,7 +144,8 @@ La pestaña **Operación** del Negocio 360° dice cómo trabaja el negocio con l
 acepta de lo que le piden, en cuántos minutos responde (promedio) y cuántas se cancelaron o no se dieron; en 30 días, sus vistas, los
 contactos (toques en su ficha: Llamar, WhatsApp, Cómo llegar…), pedidos o citas y la conversión; las vistas de los últimos 7 días; lo que
 tocan en su ficha y, si es Free, cuántos pedidos o citas en línea le quedan este mes. Abajo, sus operaciones de 90 días por tipo (Pedidos,
-Citas, Mesas, Boletos, Apartados), de 8 en 8; tocar una abre Transacciones con su número. Solo la ve quien ve Transacciones (como Dinero).
+Citas, Mesas, Boletos, Apartados), de 8 en 8; tocar una abre Transacciones con su número. Una cita terminada
+dice su total final y, si el negocio lo marcó, cómo le pagaron en persona («según el negocio»): es un dato suyo, no un cobro de To'Latino. Solo la ve quien ve Transacciones (como Dinero).
 
 ## Cancelaciones del negocio (12 dic, BX)
 Cuando un negocio cancela un pedido que **ya había aceptado** (desde su panel, con un motivo de la lista), el cliente recibe todo su dinero de
@@ -337,7 +338,8 @@ The **Operations** tab of the Business 360° shows how the business handles what
 of what is requested it accepts, in how many minutes it replies (average) and how many were cancelled or did not happen; in 30 days, its views,
 contacts (taps on its page: Call, WhatsApp, Directions…), orders or bookings and the conversion; views for the last 7 days; what people tap on its
 page and, if it is Free, how many online orders or bookings it has left this month. Below, its operations from the last 90 days by type (Orders,
-Bookings, Tables, Tickets, Holds), 8 at a time; tapping one opens Transactions with its number. Only people who can see Transactions see it
+Bookings, Tables, Tickets, Holds), 8 at a time; tapping one opens Transactions with its number. A finished booking
+  shows its final total and, if the business marked it, how it was paid in person (“according to the business”): that is their note, not a To'Latino charge. Only people who can see Transactions see it
 (like Money).
 
 ### Business cancellations (Dec 12, BX)
