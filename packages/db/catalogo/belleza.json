@@ -8021,12 +8021,7 @@
       },
       "kind": "pack",
       "dur": 60,
-      "preguntas": [
-       {
-        "es": "¿Usas algún producto con retinol o ácidos?",
-        "en": "Do you use any product with retinol or acids?"
-       }
-      ],
+      "preguntas": [],
       "fuera": {
        "seccion": "Paquetes",
        "forma": "pack",
@@ -8036,7 +8031,17 @@
          "es": "Cantidad de sesiones",
          "en": "Number of sessions"
         }
-       ]
+       ],
+       "preguntas_de_salud": [
+        {
+         "es": "¿Usas algún producto con retinol o ácidos?",
+         "en": "Do you use any product with retinol or acids?"
+        }
+       ],
+       "aviso": {
+        "es": "Si tienes alergias, estás embarazada o tomas medicinas, háblalo con el negocio antes de tu servicio.",
+        "en": "If you have allergies, are pregnant or take medication, talk to the business before your service."
+       }
       }
      }
     ]
@@ -9339,12 +9344,7 @@
       },
       "kind": "pack",
       "dur": 60,
-      "preguntas": [
-       {
-        "es": "¿Estás embarazada o tuviste una cirugía reciente?",
-        "en": "Are you pregnant or have you had recent surgery?"
-       }
-      ],
+      "preguntas": [],
       "fuera": {
        "seccion": "Paquetes",
        "forma": "pack",
@@ -9357,7 +9357,17 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "preguntas_de_salud": [
+        {
+         "es": "¿Estás embarazada o tuviste una cirugía reciente?",
+         "en": "Are you pregnant or have you had recent surgery?"
+        }
+       ],
+       "aviso": {
+        "es": "Si tienes alergias, estás embarazada o tomas medicinas, háblalo con el negocio antes de tu servicio.",
+        "en": "If you have allergies, are pregnant or take medication, talk to the business before your service."
+       }
       }
      },
      {
@@ -9370,12 +9380,7 @@
       },
       "kind": "pack",
       "dur": 60,
-      "preguntas": [
-       {
-        "es": "¿Ya tienes el visto bueno de tu médico para el masaje?",
-        "en": "Do you already have your doctor's approval for massage?"
-       }
-      ],
+      "preguntas": [],
       "fuera": {
        "seccion": "Paquetes",
        "forma": "pack",
@@ -9389,7 +9394,17 @@
        "marcas": [
         "licencia",
         "consulta_previa"
-       ]
+       ],
+       "preguntas_de_salud": [
+        {
+         "es": "¿Ya tienes el visto bueno de tu médico para el masaje?",
+         "en": "Do you already have your doctor's approval for massage?"
+        }
+       ],
+       "aviso": {
+        "es": "Si tienes alergias, estás embarazada o tomas medicinas, háblalo con el negocio antes de tu servicio.",
+        "en": "If you have allergies, are pregnant or take medication, talk to the business before your service."
+       }
       }
      }
     ]
@@ -10212,12 +10227,7 @@
       },
       "kind": "pack",
       "dur": 60,
-      "preguntas": [
-       {
-        "es": "¿Estás embarazada o tuviste una cirugía reciente?",
-        "en": "Are you pregnant or have you had recent surgery?"
-       }
-      ],
+      "preguntas": [],
       "fuera": {
        "seccion": "Paquetes",
        "forma": "pack",
@@ -10243,7 +10253,17 @@
          "regla": "quién puede operar los equipos en PA está por verificar.",
          "campo": "fuente"
         }
-       ]
+       ],
+       "preguntas_de_salud": [
+        {
+         "es": "¿Estás embarazada o tuviste una cirugía reciente?",
+         "en": "Are you pregnant or have you had recent surgery?"
+        }
+       ],
+       "aviso": {
+        "es": "Si tienes alergias, estás embarazada o tomas medicinas, háblalo con el negocio antes de tu servicio.",
+        "en": "If you have allergies, are pregnant or take medication, talk to the business before your service."
+       }
       },
       "control": {
        "grupo": "abogado",
@@ -12847,12 +12867,7 @@
        },
        "kind": "pack",
        "dur": 30,
-       "preguntas": [
-        {
-         "es": "¿Tuviste sol o bronceado reciente en la zona?",
-         "en": "Have you had sun or a recent tan on the area?"
-        }
-       ],
+       "preguntas": [],
        "fuera": {
         "seccion": "Paquetes",
         "forma": "pack",
@@ -12871,7 +12886,17 @@
         "marcas": [
          "licencia",
          "consulta_previa"
-        ]
+        ],
+        "preguntas_de_salud": [
+         {
+          "es": "¿Tuviste sol o bronceado reciente en la zona?",
+          "en": "Have you had sun or a recent tan on the area?"
+         }
+        ],
+        "aviso": {
+         "es": "Si tienes alergias, estás embarazada o tomas medicinas, háblalo con el negocio antes de tu servicio.",
+         "en": "If you have allergies, are pregnant or take medication, talk to the business before your service."
+        }
        }
       }
      ]
@@ -13556,14 +13581,19 @@
       },
       "kind": "fijo",
       "dur": 45,
-      "preguntas": [
-       {
-        "es": "¿Qué comidas haces en casa con más frecuencia?",
-        "en": "Which meals do you cook at home most often?"
-       }
-      ],
+      "preguntas": [],
       "fuera": {
-       "seccion": "Planes"
+       "seccion": "Planes",
+       "preguntas_de_salud": [
+        {
+         "es": "¿Qué comidas haces en casa con más frecuencia?",
+         "en": "Which meals do you cook at home most often?"
+        }
+       ],
+       "aviso": {
+        "es": "Si tienes alergias, estás embarazada o tomas medicinas, háblalo con el negocio antes de tu servicio.",
+        "en": "If you have allergies, are pregnant or take medication, talk to the business before your service."
+       }
       },
       "control": {
        "grupo": "abogado",
@@ -14569,18 +14599,23 @@
        },
        "kind": "fijo",
        "dur": 35,
-       "preguntas": [
-        {
-         "es": "¿Tienes la piel sensible o con irritación?",
-         "en": "Is your skin sensitive or irritated?"
-        }
-       ],
+       "preguntas": [],
        "fuera": {
         "seccion": "Barba y afeitado",
         "forma": "fijo",
         "marcas": [
          "domicilio"
-        ]
+        ],
+        "preguntas_de_salud": [
+         {
+          "es": "¿Tienes la piel sensible o con irritación?",
+          "en": "Is your skin sensitive or irritated?"
+         }
+        ],
+        "aviso": {
+         "es": "Si tienes alergias, estás embarazada o tomas medicinas, háblalo con el negocio antes de tu servicio.",
+         "en": "If you have allergies, are pregnant or take medication, talk to the business before your service."
+        }
        }
       },
       {
@@ -14594,10 +14629,6 @@
        "kind": "desde",
        "dur": 35,
        "preguntas": [
-        {
-         "es": "¿Tienes alergia a tintes o productos para la piel?",
-         "en": "Do you have allergies to dyes or skin products?"
-        },
         {
          "es": "¿Hay un lugar con buena luz y un enchufe cerca?",
          "en": "Is there a spot with good light and an outlet nearby?"
@@ -14615,7 +14646,17 @@
         ],
         "marcas": [
          "domicilio"
-        ]
+        ],
+        "preguntas_de_salud": [
+         {
+          "es": "¿Tienes alergia a tintes o productos para la piel?",
+          "en": "Do you have allergies to dyes or skin products?"
+         }
+        ],
+        "aviso": {
+         "es": "Si tienes alergias, estás embarazada o tomas medicinas, háblalo con el negocio antes de tu servicio.",
+         "en": "If you have allergies, are pregnant or take medication, talk to the business before your service."
+        }
        }
       },
       {

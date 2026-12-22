@@ -11,7 +11,7 @@
 const G = "edadMinimaServidor";
 export const NOMBRE = G;
 const CS = "apps/web/lib/catalogo-sub.ts", CT = "apps/web/lib/citas.ts", M0 = "packages/db/migrations/0600_belleza_formas_y_edad.sql", J = "packages/db/catalogo/belleza.json", DM = "packages/db/migrations";
-const SALUD = /alerg|embaraz|amamant|cirug|m[eé]dic|irritad|irritaci|sensible|retin(ol|a)\b|[aá]cidos|lentes de contacto|coronas o carillas|alimentos|enfermedad|condici[oó]n de|allerg|pregnan|surgery/i;
+const SALUD = /alerg|embaraz|amamant|cirug|m[eé]dic|irritad|irritaci|sensible|retin(ol|a)\b|[aá]cidos|lentes de contacto|coronas o carillas|alimentos|comidas|enfermedad|condici[oó]n de|allerg|pregnan|surgery/i;
 const u = (t) => t.replace(/\s+/g, " ");
 
 export function edadMinimaServidor({ readFileSync, readdirSync, existsSync, falla, sinComent }) {
@@ -36,8 +36,11 @@ export function edadMinimaServidor({ readFileSync, readdirSync, existsSync, fall
   for (const f of readdirSync(DM).filter((x) => /^\d{4}_.*\.sql$/.test(x))) if (/drop constraint (if exists )?subcategory_profiles_min_age_ok/i.test(readFileSync(`${DM}/${f}`, "utf8"))) falla(G, `${DM}/${f}`, 0, "quita el límite de la edad mínima");
   let L = [], D = {}; try { D = JSON.parse(readFileSync(J, "utf8")); L = D.subcategorias; } catch { falla(G, J, 0, "la lista de Belleza no es JSON"); }
   for (const s of ["NEG-BELL-32", "NEG-BELL-34"]) if (L.find((x) => x.id === s)?.edad_min !== 18) falla(G, J, 0, `${s} (tatuajes o perforaciones) se carga sin su edad mínima de 18`);
-  for (const s of [...L, ...(D.apagado_abogado?.subcategorias ?? []), ...(D.en_espera?.subcategorias ?? [])]) for (const t of [...(s.servicios ?? []), ...(s.fuera?.apagado_abogado ?? [])]) {
-    for (const p of t.preguntas ?? []) if (SALUD.test(`${p.es} ${p.en}`)) falla(G, J, 0, `${s.id}/${t.key} pregunta por la salud del cliente («${p.es}»): va como aviso, sin guardar nada`);
+  // Todo lo que lleve preguntas, esté en la lista que esté (también lo apagado y lo que aún no tiene forma: si la gana, no trae una de salud).
+  const T = [], anda = (o, s) => { if (!o || typeof o !== "object") return; if (o.key && (o.preguntas || o.fuera)) T.push([{ id: s }, o]); for (const v of Object.values(o)) anda(v, String(o.id ?? s)); };
+  anda(D, "");
+  for (const [s, t] of T) {
+    for (const p of Array.isArray(t.preguntas) ? t.preguntas : []) if (SALUD.test(`${p.es} ${p.en}`)) falla(G, J, 0, `${s.id}/${t.key} pregunta por la salud del cliente («${p.es}»): va como aviso, sin guardar nada`);
     if (t.fuera?.preguntas_de_salud?.length && !t.fuera.aviso?.en) falla(G, J, 0, `${s.id}/${t.key} perdió su aviso de salud (fuera.aviso, ES y EN)`);
   }
   if (!cs.includes("then t.notice end as aviso")) falla(G, CS, 0, "la reserva no lee el aviso fijo de la plantilla");

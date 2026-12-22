@@ -212,6 +212,10 @@ const cabe = async (p, d) => ok(await p.evaluate(() => document.documentElement.
         await barra.getByRole('button', { name: 'Enviar solicitud' }).click(); await c.waitForURL(/\/cita\/[^/]+$/, { timeout: 20000 });
         const num = c.url().split('/').pop(); ok(await contiene(c, 'Desde $80') && await contiene(c, 'El negocio te confirma el precio final'), 'la cita del cliente dice «Desde $80»'); ok(!/[Tt]otal\s*\$80/i.test(await texto(c)), 'también en la fila del total'); await foto(c, 'cita-tel-desde', 'Desde $80');
         ok(sql(`select total_cents || '/' || deposit_cents || '/' || (details->>'desde') from operations where number = '${num}'`) === '8000/0/true', 'sin depósito no se retiene nada y la cita guarda el «desde»');
+        // El detalle del panel y Soporte dicen lo mismo.
+        const pn = await nueva(ESC); await entrarComo(pn, tel); await pn.goto(`${B}/panel/${ID}/hoy?det=cita:${num}`);
+        ok(await contiene(pn, 'Desde $80'), 'el negocio lee «Desde $80» en el detalle de la cita'); await foto(pn, 'panel-esc-2-cita-desde', 'Desde $80'); await pn.context().close();
+        await c.goto(`${B}/soporte`); const datos = await c.content(); ok(!datos.includes('"s":"$80"') || /"s":"\$80","desde":true/.test(datos.replaceAll('\\"', '"')), 'y Soporte recibe el «desde»');
         // El aviso fijo: se lee antes de reservar; no pregunta nada.
         const con = sql(`insert into items (business_id, module, section_id, name, price_cents, duration_min, svc_kind, sell, subcategory_id, template_id) select '${ID}', 'svc', (select id from item_sections where business_id = '${ID}'), t.name, 9000, 60, 'fijo', true, t.subcategory_id, t.id from service_templates t where t.subcategory_id = 'NEG-BELL-17' and t.notice is not null order by t.id limit 1 returning id`).split('\n')[0];
         for (const [l2, frase] of [['es', 'Si tienes alergias, estás embarazada o tomas medicinas'], ['en', 'If you have allergies, are pregnant or take medication']]) {
