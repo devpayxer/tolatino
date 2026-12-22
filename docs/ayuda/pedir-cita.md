@@ -38,7 +38,6 @@ Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 22 dic 2
 **¿Ve el negocio mi teléfono?** No. Ve tu nombre, el servicio, la nota y las fotos que mandes.
 **¿Qué quiere decir «Desde $80»?** Que ese es el precio más bajo del servicio. Se ve así en el resumen y en el total, y el negocio te confirma el precio
 final.
-
 **¿Puedo cambiar o cancelar?** Desde Tu cita (ver `tu-cita.md`): gratis hasta las horas que diga el negocio.
 
 ## English
@@ -77,5 +76,4 @@ final.
 **Does the business see my phone number?** No. It sees your name, the service, the note and the photos you send.
 **What does “From $80” mean?** That is the lowest price for the service. It shows that way in the summary and the total, and the business confirms the final
 price.
-
 **Can I change or cancel?** From Your appointment (see `tu-cita.md`): free up to the number of hours the business states.
