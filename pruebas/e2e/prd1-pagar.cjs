@@ -191,20 +191,31 @@ const hex = (n) => crypto.randomBytes(n).toString('hex');
     ok(await avisos(N, 'apt_caja') === 1 && await avisos(N, 'apt_recogido') === 0, 'aviso al cliente: se paga en la caja');
     await APT.repararApartados(T); ok((await op(N)).st === 'confirmed' && (await pago(N)).st === 'released', 'el barrido no lo vuelve a cobrar');
     r = await panel(N, { que: 'recogio' }); ok(r.ok && (await op(N)).st === 'done', 'pagado en la caja: «Lo recogió» sin código', r);
+    const hace = (n, t = '3 minutes') => db.query(`update operations set done_at = now() - $2::interval where number = $1`, [n, t]); // el barrido no toca lo recién entregado (2 min)
     const MUDA = await cliente('Muda', '0404'), PIERDE = await cliente('Pierde', '0408');
     N = await listo(L1, MUDA); r = await panel(N, { que: 'recogio', codigo: await codigo(N) }); o = await op(N);
     ok(r.ok && r.cobro === 'pendiente' && o.st === 'done' && o.pay === 'app' && (await pago(N)).st === 'held', 'sin respuesta: queda entregado y el cobro pendiente', r);
     p = await pago(N); await db.query(`update sim_intents set card = 'pm_sim_visa_4242' where id = $1`, [p.pi]);
+    await APT.repararApartados(T); ok((await pago(N)).st === 'held', 'recién entregado: el barrido no se cruza con el mostrador'); await hace(N);
     await Promise.all([APT.repararApartados(T), APT.repararApartados(T)]); ok((await pago(N)).st === 'captured' && await capturas(N) === 1, 'el barrido (dos a la vez) lo cobra una sola vez');
-    N = await listo(L1, PIERDE); r = await panel(N, { que: 'recogio', codigo: await codigo(N) }); await APT.repararApartados(T);
+    N = await listo(L1, PIERDE); r = await panel(N, { que: 'recogio', codigo: await codigo(N) }); await hace(N); await APT.repararApartados(T);
     ok(r.ok && (await pago(N)).st === 'captured' && await capturas(N) === 1, 'cobrado y respuesta perdida: el barrido lo encuentra cobrado', r);
     N = await listo(L1, MUDA); await panel(N, { que: 'recogio', codigo: await codigo(N) }); p = await pago(N); await db.query(`update sim_intents set status = 'canceled' where id = $1`, [p.pi]);
-    await APT.repararApartados(T); await APT.repararApartados(T); o = await op(N);
+    await hace(N); await APT.repararApartados(T); await APT.repararApartados(T); o = await op(N);
     ok(o.st === 'done' && o.pay === 'app' && Number((await q1(`select count(*)::int as n from money_alerts where kind = 'hold_stuck' and subject_id = $1`, [`cobrar:${p.id}`])).n) === 1, 'ya se lo llevó y el banco acaba diciendo que no: una alerta al equipo', o);
     // Cortado entre soltar la tarjeta y pasar a la caja.
     N = await listo(); o = await op(N); p = await pago(N);
-    await db.query(`update operations set status = 'done', stage = 'picked_up', done_at = now() where id = $1::bigint`, [o.id]); await db.query(`update payments set status = 'released', released_at = now() where id = $1::bigint`, [p.id]);
+    await db.query(`update operations set status = 'done', stage = 'picked_up', done_at = now() - interval '3 minutes' where id = $1::bigint`, [o.id]); await db.query(`update payments set status = 'released', released_at = now() where id = $1::bigint`, [p.id]);
     await APT.repararApartados(T); o = await op(N); ok(o.st === 'confirmed' && o.pay === 'local' && await avisos(N, 'apt_caja') === 1, 'un corte a mitad: el barrido lo termina de pasar a la caja', o);
+    // Lo retenido ya se había soltado (venció o lo canceló el banco) antes de que pasara: nunca se entrega como pagado.
+    await cerrar(); N = await listo(); p = await pago(N); await db.query(`update payments set status = 'released', released_at = now() where id = $1::bigint`, [p.id]);
+    const k0 = await codigo(N), rr = await Promise.all([panel(N, { que: 'recogio', codigo: k0 }), panel(N, { que: 'recogio', codigo: k0 })]); o = await op(N);
+    ok(rr.filter((x) => x.caja?.monto === o.tot).length === 1 && o.pay === 'local' && await avisos(N, 'apt_recogido') === 0 && await avisos(N, 'apt_caja') === 1, 'ya no estaba retenido: a la caja, sin entregarlo como pagado (dos toques, un aviso)', { rr, o });
+    // Entregado hace más de una hora y sin cobro: ya se fue; no se reabre, lo mira el equipo.
+    await cerrar(); N = await listo(); o = await op(N); p = await pago(N);
+    await db.query(`update operations set status = 'done', stage = 'picked_up', done_at = now() - interval '2 hours' where id = $1::bigint`, [o.id]); await db.query(`update payments set status = 'released', released_at = now() where id = $1::bigint`, [p.id]);
+    await APT.repararApartados(T); await APT.repararApartados(T); o = await op(N);
+    ok(o.st === 'done' && o.pay === 'app' && await avisos(N, 'apt_caja') === 0 && Number((await q1(`select count(*)::int as n from money_alerts where subject_id = $1`, [`cobrar:${p.id}`])).n) === 1, 'entregado hace dos horas y sin cobro: una alerta al equipo, no se reabre', o);
     // Pasado a la caja con la tarjeta todavía retenida: solo se suelta.
     await cerrar(); N = await listo(); await db.query(`update operations set pay_mode = 'local' where number = $1`, [N]); await APT.repararApartados(T);
     ok((await pago(N)).st === 'released' && await capturas(N) === 0, 'en la caja con la tarjeta aún retenida: el barrido la suelta, nunca la cobra');

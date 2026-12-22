@@ -172,6 +172,8 @@ const pago = (op) => q1(`select status as st, held_cents::int as held, amount_ce
     ri = await todo(); await db.query(`update operations set respond_by = now() - interval '1 minute' where number = $1`, [ri.numero]);
     await Promise.all([MER.vencerMercado({ numero: ri.numero }), MER.vencerMercado({ negocio: B })]);
     ok((await q1(`select status from operations where number = $1`, [ri.numero])).status === 'expired' && await tres() === '9/9/9', `vence: vuelve una sola vez (${await tres()})`);
+    const a1 = await pedir(U, [agu(2)]), a2 = await pedir(U2, [agu(3)]); await db.query(`update operations set respond_by = now() - interval '1 minute' where number = any($1)`, [[a1.numero, a2.numero]]);
+    await MER.vencerMercado({ negocio: B }); ok(a1.ok && a2.ok && await tres() === '9/9/9', `dos pedidos del mismo producto vencen a la vez: vuelve lo de los dos (${await tres()})`);
     ri = await todo(); await db.query(`update operations set sent_at = sent_at - interval '2 days' where number = $1`, [ri.numero]); await MER.cancelarMercado(U, ri.numero);
     ok(await tres() === '9/6/9', `la cuenta de otro día no vuelve a la de hoy (${await tres()})`);
     const t0 = (await q1(`select tax_rate::text as t from cities where id = 'hzl'`)).t;

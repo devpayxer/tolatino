@@ -37,7 +37,13 @@ const casos = [
   [G, A, 'if (q.r === "rechazado") {', 'if (q.r !== "cobrado") {'],
   [G, A, 'if (s.e !== "cobrada") await pasarACaja(', 'await pasarACaja('],
   [G, A, "and kind = 'full' order by id desc limit 1 for update`, [op]", "and kind = 'full' order by id desc limit 1`, [op]"],
-  [G, A, "and status = 'done' and stage = 'picked_up' and pay_mode = 'app' and details->>'como' = 'pagado'\n        returning", 'returning'],
+  [G, A, "and (status = 'done' and stage = 'picked_up' or status = 'confirmed' and $2 = 'released') and pay_mode = 'app' and details->>'como' = 'pagado'\n        returning", 'returning'],
+  // Lo retenido ya soltado se entrega como pagado; el barrido se cruza con el mostrador o reabre lo que ya se llevaron; el barrido central no lo busca.
+  [G, A, 'if (!pg || pg.st === "released") { suelta = true;', 'if (!pg) { suelta = true;'],
+  [G, A, 'if (q.r === "ya") await pasarACaja(', 'if (false) await pasarACaja('],
+  [G, A, "o.done_at > now() - interval '2 minutes')", 'false)'],
+  [G, A, 'if (x.tarde) await cob.alertarNoSeCobra(', 'if (false) await cob.alertarNoSeCobra('],
+  [G, 'apps/web/lib/barrido.ts', "where o.kind = 'hold' and o.status = 'done' and o.pay_mode = 'app'", "where o.kind = 'gift' and o.status = 'done' and o.pay_mode = 'app'"],
   // El código: para cualquiera, en la lectura que comparte el panel, en el panel, en un evento, en la auditoría, en una plantilla.
   [G, A, "where o.id = $1::bigint and o.user_id = $2::uuid and o.kind = 'hold'", "where o.id = $1::bigint and $2::uuid is not null and o.kind = 'hold'"],
   [G, A, 'o.stage as etapa,\n', "o.stage as etapa, (select dc.cliente from delivery_codes dc where dc.operation_id = o.id) as codigo,\n"],

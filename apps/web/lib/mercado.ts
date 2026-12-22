@@ -416,9 +416,10 @@ async function ev(c: Q, opId: string, kind: string, actor: "user" | "member" | "
    devolver): las existencias siempre; la cuenta del día, solo si es el mismo día. Lo que va por peso no se descuenta, así que no vuelve. `ops` = la consulta que
    da los pedidos. */
 const INVENTARIO_VUELVE_SQL = (ops: string) => `update items i set stock_left = least(9999, i.stock_left + z.q), updated_at = now()
-  from (select l.item_id, ci.timezone as tz, o.sent_at, sum(l.qty)::int as q from operation_lines l join operations o on o.id = l.operation_id join cities ci on ci.id = o.city_id
-         where l.operation_id in (${ops}) and o.kind = 'market_order' and l.item_id is not null and l.weight_est is null and l.sub_of is null and l.status = 'ok' group by 1, 2, 3) z
- where i.id = z.item_id and (i.stock_mode = 'qty' or (i.stock_mode = 'day' and i.stock_day = (z.sent_at at time zone z.tz - interval '6 hours')::date))`;
+  from (select l.item_id, sum(l.qty)::int as q from operation_lines l join operations o on o.id = l.operation_id join cities ci on ci.id = o.city_id join items a on a.id = l.item_id
+         where l.operation_id in (${ops}) and o.kind = 'market_order' and l.weight_est is null and l.sub_of is null and l.status = 'ok'
+           and (a.stock_mode = 'qty' or (a.stock_mode = 'day' and a.stock_day = (o.sent_at at time zone ci.timezone - interval '6 hours')::date)) group by l.item_id) z
+ where i.id = z.item_id`;
 
 /* ── Vencer: 10 min para aceptar; 10 min para contestar una sustitución (se quita y no se cobra) ── */
 export async function vencerMercado(f: { negocio?: string; numero?: string }) {

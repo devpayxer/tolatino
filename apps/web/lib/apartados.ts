@@ -722,9 +722,13 @@ export async function apartadoNegocio(negocio: string, numero: string, a: QueNeg
        «Sin respuesta»: queda entregado y el barrido termina el cobro. */
 async function entregarPagado(x: FilaApt, negocio: string, a: { codigo?: string | null; identificacion?: boolean }, actorId: string, href: { href: string; ref: [string, string]; sinSms: boolean }, alGuardar?: AlGuardar): Promise<ResNegocioApt> {
   const codigo = String(a.codigo ?? "").replace(/\D/g, "").slice(0, 8), porId = a.identificacion === true, max = await valor("entrega_codigo_intentos"), av = await import("./avisos");
-  const r = await tx(async (c): Promise<ResNegocioApt> => {
+  let suelta = false;
+  const r = await txAcceso({ negocio }, async (c): Promise<ResNegocioApt> => {
     const o = (await c.query<{ st: string; ya: boolean }>(`select status as st, scheduled_at <= now() as ya from operations where id = $1::bigint and business_id = $2 and kind = 'hold' and mode = 'pickup' and pay_mode = 'app' and details->>'como' = 'pagado' for update`, [x.op, negocio])).rows[0];
     if (!o || o.st !== "confirmed") return no("Este apartado no está guardado.", "This hold is not being kept.");
+    // Lo retenido ya se soltó (venció o lo canceló el banco): no se entrega como pagado; pasa a la caja (abajo).
+    const pg = (await c.query<{ st: string }>(`select status as st from payments where operation_id = $1::bigint and kind = 'full' order by id desc limit 1 for update`, [x.op])).rows[0];
+    if (!pg || pg.st === "released") { suelta = true; return no("Este apartado ya no está pagado en línea. Actualiza la pantalla.", "This hold is no longer paid online. Refresh the screen."); }
     if (porId) {
       if (!o.ya) return no("Con identificación se entrega desde la hora en que quedó de pasar. Antes, pide su código.", "With ID you can hand it over from the time they chose. Before that, ask for the code.");
     } else {
@@ -742,8 +746,12 @@ async function entregarPagado(x: FilaApt, negocio: string, a: { codigo?: string 
     await alGuardar?.(c);
     return { ok: true };
   });
+  const enCaja = (tot: number): ResNegocioApt => ({ ...no(`La tarjeta no pasó. Cóbrale ${money(tot)} en la caja y después toca «Lo recogió».`, `The card did not go through. Charge ${money(tot)} at the register, then tap “Picked up”.`), caja: { monto: tot } });
+  if (suelta) return (await pasarACaja(x.op, { negocio }, { e: "liberada", monto: 0 })) ? enCaja(x.tot) : r;
   if (!r.ok) return r;
   const q = await cobrarApartado(x.op, { negocio }, true);
+  // «ya»: nada retenido que cobrar. Si se soltó en medio, a la caja; si otro paso ya lo cobró, pasarACaja no lo mueve.
+  if (q.r === "ya") await pasarACaja(x.op, { negocio }, { e: "liberada", monto: 0 });
   if (q.r === "rechazado") {
     const s = await (await import("./cobros")).soltarRetencion(x.op, { es: "La tarjeta no pasó al entregar el apartado: se paga en la caja", en: "The card did not go through at pickup: paid at the register" });
     // «cobrada»: la pasarela ya la había cobrado y queda pagado en línea. Lo demás, a la caja (si sigue «retenida», el barrido solo la suelta).
@@ -752,7 +760,7 @@ async function entregarPagado(x: FilaApt, negocio: string, a: { codigo?: string 
   // Se contesta lo que dice la base ahora, no lo supuesto (el barrido pudo terminarlo a la vez).
   const z = (await qAcceso<{ local: boolean; tot: number; cob: number | null }>({ negocio }, `select o.pay_mode = 'local' as local, o.total_cents as tot,
       (select p.amount_cents from payments p where p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded', 'refunded') order by p.id desc limit 1) as cob from operations o where o.id = $1::bigint`, [x.op])).rows[0]!;
-  if (z.local) return { ...no(`La tarjeta no pasó. Cóbrale ${money(z.tot)} en la caja y después toca «Lo recogió».`, `The card did not go through. Charge ${money(z.tot)} at the register, then tap “Picked up”.`), caja: { monto: z.tot } };
+  if (z.local) return enCaja(z.tot);
   const como: Bi = porId ? { es: "con la identificación que revisó", en: "after checking an ID" } : { es: "con tu código", en: "with your code" };
   const dinero: Bi = z.cob != null ? { es: ` Se cobraron ${money(z.cob)} en tu tarjeta.`, en: ` ${money(z.cob)} was charged to your card.` } : { es: ` El cobro de ${money(z.tot)} en tu tarjeta está en camino.`, en: ` The ${money(z.tot)} charge to your card is on its way.` };
   await av.avisar(x.uid, "apt_recogido", { negocio: x.bname, num: x.numero, como, dinero }, href);
@@ -767,8 +775,8 @@ async function pasarACaja(op: string, quien: Acceso, s: { e: string; monto: numb
     if (!p || !(p.st === "released" || (p.st === "held" && s.e === "retenida"))) return null;
     const u = (await c.query<{ num: string; uid: string; biz: string; tot: number; sms: boolean }>(
       `update operations set status = 'confirmed', stage = 'accepted', pay_mode = 'local', done_at = null, ready_at = greatest(ready_at, now() + interval '2 hours'), details = details - 'recogido_con', updated_at = now()
-        where id = $1::bigint and kind = 'hold' and status = 'done' and stage = 'picked_up' and pay_mode = 'app' and details->>'como' = 'pagado'
-        returning number as num, user_id::text as uid, business_id as biz, total_cents as tot, coalesce((details->>'sms')::boolean, true) as sms`, [op])).rows[0];
+        where id = $1::bigint and kind = 'hold' and (status = 'done' and stage = 'picked_up' or status = 'confirmed' and $2 = 'released') and pay_mode = 'app' and details->>'como' = 'pagado'
+        returning number as num, user_id::text as uid, business_id as biz, total_cents as tot, coalesce((details->>'sms')::boolean, true) as sms`, [op, p.st])).rows[0];
     if (!u) return null;
     await ev(c, op, "a_caja", "system", null, { es: `La tarjeta no pasó: se paga en la caja (${money(u.tot)})`, en: `The card did not go through: paid at the register (${money(u.tot)})` });
     return u;
@@ -873,7 +881,7 @@ export async function cobrarApartado(opId: string, quien: Acceso, mostrador = fa
   return hecho ? { r: "cobrado", cobrado: real, liberado: Math.max(0, p.held - real) } : { r: "ya", cobrado: 0, liberado: 0 };
 }
 /* Lo que quedó a medias (una llamada a la pasarela que falló): enviado, entregado o recogido pagado en línea → cobrar; ya no sigue → liberar.
-   P-1 · Lo que pasó a la caja (pay_mode 'local') NUNCA se cobra: solo se suelta. Lo que la pasarela ya no deja cobrar, con su alerta anotada, no se reintenta
+   P-1 · Lo recién entregado (2 min) lo está cobrando el mostrador: el barrido no se le cruza. Lo que pasó a la caja (pay_mode 'local') NUNCA se cobra: solo se suelta. Lo que la pasarela ya no deja cobrar, con su alerta anotada, no se reintenta
    (como cobros › repararPagos). */
 export async function repararApartados(negocio: string) {
   // 9t9 · El layaway y cada apartado por su cuenta (lib/barrido-uno.ts), lo más viejo primero.
@@ -887,17 +895,20 @@ export async function repararApartados(negocio: string) {
         and (o.stage in ('on_the_way', 'delivered') or o.status in ('declined', 'cancelled', 'expired') or (o.details->>'como' = 'pagado' and (o.pay_mode = 'local' or (o.stage = 'picked_up' and o.status = 'done'))))
         and not (o.status in ('confirmed', 'done') and o.pay_mode is distinct from 'local' and coalesce(p.failure_code, '') = any($2::text[])
                  and exists (select 1 from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = 'cobrar:' || p.id::text))
+        and not (o.stage = 'picked_up' and o.pay_mode = 'app' and o.done_at > now() - interval '2 minutes')
       order by p.held_at nulls first, p.id limit 20`, [negocio, [...cob.CAPTURA_TERMINAL]])).rows;
   await B.cada(L, (x) => `op ${x.op}`, async (x) => {
     if (x.cobra) await cobrarApartado(x.op, { negocio });
     // Sigue retenida: la alerta hold_stuck ya la tiene el equipo (soltarRetencion) y el próximo barrido la vuelve a soltar.
     else if ((await cob.soltarRetencion(x.op, cob.SWEEP)).e === "retenida") return;
   });
-  // P-1 · La entrega que se cortó entre soltar la tarjeta y pasar a la caja: se termina de pasar (el cobro ya no está retenido y no se cobró).
-  const M = (await qAcceso<{ op: string }>({ negocio },
-    `select p.operation_id::text as op from payments p join operations o on o.id = p.operation_id
+  // P-1 · La entrega que se cortó entre soltar la tarjeta y pasar a la caja: se termina de pasar (el cobro ya no está retenido y no se cobró). Pasada una hora la
+  // persona ya se fue con lo suyo: no se reabre; lo resuelve el equipo de dinero (alerta cobrar:<cobro>, una vez).
+  const M = (await qAcceso<{ op: string; pago: string; tot: number; tarde: boolean }>({ negocio },
+    `select p.operation_id::text as op, p.id::text as pago, o.total_cents as tot, o.done_at < now() - interval '1 hour' as tarde from payments p join operations o on o.id = p.operation_id
       where p.business_id = $1 and p.status = 'released' and p.kind = 'full' and p.released_at > now() - interval '2 days' and o.kind = 'hold' and o.status = 'done' and o.stage = 'picked_up' and o.pay_mode = 'app' and o.details->>'como' = 'pagado'
+        and o.done_at < now() - interval '2 minutes' and not exists (select 1 from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = 'cobrar:' || p.id::text)
       order by p.id limit 20`, [negocio])).rows;
-  await B.cada(M, (x) => `a caja ${x.op}`, async (x) => { await pasarACaja(x.op, { negocio }, { e: "liberada", monto: 0 }); });
+  await B.cada(M, (x) => `a caja ${x.op}`, async (x) => { if (x.tarde) await cob.alertarNoSeCobra(x.op, x.pago, x.tot, "released"); else await pasarACaja(x.op, { negocio }, { e: "liberada", monto: 0 }); });
   B.fin();
 }
