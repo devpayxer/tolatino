@@ -29,6 +29,8 @@ const shot = async (p, nombre, full = true) => { await p.waitForTimeout(400); aw
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 // La fila de una lista del admin (la más cercana que tiene esa acción) y su botón.
 const enFila = (p, texto, accion) => p.getByText(texto, { exact: true }).first().locator(`xpath=ancestor::*[.//*[normalize-space(text())='${accion}']][1]`).getByText(accion, { exact: true }).first();
+// El interruptor de una ciudad en «ACTIVA (o ACTIVO) POR CIUDAD»: desde ese título, no desde el primer «Hazleton» de la página (arriba está el de «Experiencia por subcategoría», CA-4).
+const switchCiudad = (p, ciudad) => p.getByText(/^ACTIV[AO] POR CIUDAD$/).first().locator(`xpath=following::*[normalize-space(text())='${ciudad}'][1]/ancestor::*[.//*[@role='switch']][1]`).getByRole('switch').first();
 const switchDe = (p, texto) => p.getByText(texto, { exact: true }).first().locator("xpath=ancestor::*[.//*[@role='switch']][1]").getByRole('switch').first();
 // La confirmación con motivo: (valor) · motivo · el botón.
 const confirmar = async (p, { valor, campo, elegir, motivo, cta, afecta }) => {
@@ -135,7 +137,7 @@ let K = ''; const audit = (accion, objetivo) => sql(`select count(*) from audit_
     ok((await v.locator('body').innerText()).includes(KEY), `antes: Buscar trae «${KEY}»`);
     await a.goto(B + '/admin/catalogo?c=NEG-DEALER'); await a.locator('text=ACTIVA POR CIUDAD').first().waitFor();
     const nd = sql(`select count(*) from businesses where category_id = 'NEG-DEALER' and city_id = 'hzl' and status = 'active'`);
-    await switchDe(a, 'Hazleton').click(); volverDealer = true;
+    await switchCiudad(a, 'Hazleton').click(); volverDealer = true;
     await confirmar(a, { afecta: new RegExp(`Afecta a ${nd} negocios? en Hazleton`), motivo: `cat9n ${k} ciudad`, cta: 'Apagar' });
     await a.locator('text=/Apagada en esa ciudad/').first().waitFor(); await shot(a, '5-ciudad-d.png');
     ok(sql(`select 'hzl' = any(off_cities) from categories where id = 'NEG-DEALER'`) === 't' && audit('catalogo.cat.ciudad_apagar', 'NEG-DEALER') === '1', 'apagada en Hazleton y en la auditoría');
@@ -152,7 +154,7 @@ let K = ''; const audit = (accion, objetivo) => sql(`select count(*) from audit_
     await pu.goto(B + '/publica?paso=C1'); await pu.locator('text=/¿QUÉ HACES|¿Qué tipo de negocio/i').first().waitFor();
     ok((await pu.locator('text=/VENTA DE AUTOS · ¿QUÉ HACES/').count()) === 0, 'un borrador de esa categoría vuelve a elegir categoría');
     await a.goto(B + '/admin/catalogo?c=NEG-DEALER'); await a.locator('text=ACTIVA POR CIUDAD').first().waitFor();
-    await switchDe(a, 'Hazleton').click(); await confirmar(a, { motivo: `cat9n ${k} ciudad vuelve`, cta: 'Encender' });
+    await switchCiudad(a, 'Hazleton').click(); await confirmar(a, { motivo: `cat9n ${k} ciudad vuelve`, cta: 'Encender' });
     await a.locator('text=/Activa otra vez/').first().waitFor(); volverDealer = false;
     ok(await negociosTiene() && (await v.goto(B + '/c/' + DSLUG)).status() === 200, 'encendida otra vez: Negocios la ofrece y su página responde');
 
@@ -166,7 +168,7 @@ let K = ''; const audit = (accion, objetivo) => sql(`select count(*) from audit_
     sql(`update businesses set modules_off = modules_off || jsonb_build_object('nov', jsonb_build_object('reason', 'cat9n propia', 'at', now(), 'by', 'cat9n')) where id = '${N2}'`);
     await a.goto(B + '/admin/catalogo?tab=mod'); await t(a, 'Novedades').click(); await a.locator('text=ACTIVO POR CIUDAD').first().waitFor();
     const nn = sql(`select count(*) from businesses where city_id = 'hzl' and status = 'active' and 'nov' = any(modules_on)`);
-    await switchDe(a, 'Hazleton').click(); volverNov = true;
+    await switchCiudad(a, 'Hazleton').click(); volverNov = true;
     await confirmar(a, { afecta: new RegExp(`Afecta a ${nn} negocios? en Hazleton`), motivo: `cat9n ${k} modulo`, cta: 'Apagar' });
     await a.locator('text=/Apagado en esa ciudad/').first().waitFor(); await shot(a, '7-modulo-d.png');
     ok(sql(`select count(*) from businesses where city_id = 'hzl' and not (modules_off ? 'nov')`) === '0', 'todos los negocios de Hazleton tienen Novedades en pausa');
