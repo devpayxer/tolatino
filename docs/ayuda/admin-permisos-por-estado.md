@@ -10,7 +10,7 @@ Cambiar algo pide **cat/encender** (hoy, el rol Admin), un motivo, y queda en la
 ## Cómo se usa
 - **Agregar una regla:** en la clase, **Agregar regla**; elige el estado (o «Federal», que vale en todo estado sin reglas propias) y la licencia que lo cumple. Escribe la norma o el enlace oficial. Vale desde ese momento.
 - **Apagar o encender una regla:** con el interruptor de su fila. Una regla no se borra.
-- **Control de la subcategoría entera:** en su ficha, **Permiso de la subcategoría**: normal o pide permiso (cuál). Con «pide permiso» puedes poner un **plazo**: hasta ese día siguen saliendo los servicios que ya estaban publicados; lo nuevo pide el permiso desde hoy.
+- **Control de la subcategoría entera:** en su ficha, **Permiso de la subcategoría**: normal o pide permiso (cuál). Con «pide permiso» puedes poner un **plazo**: hasta ese día siguen saliendo los servicios que ya estaban publicados; lo nuevo pide el permiso desde hoy. Si la categoría está **apagada**, el control queda puesto y empieza a pedirse al encenderla.
 - **Verificar una licencia (Colas › Licencias):** **Verificada**, si el registro no da fecha; **Verificada con vencimiento**, si la da: cópiala. **No aparece** pide qué ve el negocio (no aparece, el número no coincide, está a otro nombre, es de otro estado) y una nota que solo ve el equipo.
 
 ## Qué pasa en cada caso
@@ -23,6 +23,8 @@ Cambiar algo pide **cat/encender** (hoy, el rol Admin), un motivo, y queda en la
 | Las reglas de licor | Se ven aquí y se cambian en la pestaña Alcohol, con otra persona del equipo. |
 | Pasa la fecha de una licencia verificada | Deja de contar ese día, sin que nadie toque nada. El negocio recibe avisos a 30, 7 y 1 día, y al vencer. |
 | Intentas verificar una con la fecha pasada | No deja: usa «Verificada con vencimiento» con la fecha nueva. |
+| Enciendes una categoría con subcategorías en permiso | La hoja dice cuántas empiezan a pedirlo y cuántas no tienen regla en ningún estado (ahí nadie podrá vender algo nuevo). Lo ya publicado sigue; lo que se cree desde entonces pide el permiso. |
+| La apagas y la vuelves a encender | Mientras está apagada, el control no se pide. Al volver, cuenta desde la **primera** vez: lo publicado sin permiso entre medias no queda dado por bueno. |
 | Un sugerido dice **Pide permiso** | Se puede encender si su permiso tiene al menos una regla. Solo lo ofrece quien tenga el permiso. |
 | Tu rol no tiene cat/encender | Ves todo y no cambias nada; el servidor también lo rechaza. |
 
@@ -41,7 +43,7 @@ Changing anything needs **cat/encender** (today, the Admin role) and a reason, a
 ### How to use it
 - **Add a rule:** in the class, **Add rule**; pick the state (or “Federal”, which applies in every state without its own rules) and the license that meets it. Write the rule or the official link. It applies right away.
 - **Turn a rule off or on:** with the switch in its row. A rule is never deleted.
-- **Control of a whole subcategory:** on its page, **Subcategory permit**: normal or needs a permit (which one). With “needs a permit” you can set a **deadline**: until that day the services already published keep showing; new ones need the permit from today.
+- **Control of a whole subcategory:** on its page, **Subcategory permit**: normal or needs a permit (which one). With “needs a permit” you can set a **deadline**: until that day the services already published keep showing; new ones need the permit from today. If the category is **off**, the control stays set and starts being required when you turn it on.
 - **Verify a license (Queues › Licenses):** **Verified**, if the registry gives no date; **Verified with expiration**, if it does: copy it. **Not found** asks what the business sees (not in the registry, number doesn’t match, under another name, from another state) and a note only the team sees.
 
 ### What happens in each case
@@ -54,6 +56,8 @@ Changing anything needs **cat/encender** (today, the Admin role) and a reason, a
 | Liquor rules | You see them here and change them in the Alcohol tab, with another team member. |
 | A verified license’s date passes | It stops counting that day, with no one touching anything. The business gets notices at 30, 7 and 1 day, and when it expires. |
 | You try to verify one whose date has passed | It won’t let you: use “Verified with expiration” with the new date. |
+| You turn on a category with subcategories that need a permit | The sheet says how many start requiring it and how many have no rule in any state (nobody will be able to sell anything new there). What is already listed stays; what is created from then on needs the permit. |
+| You turn it off and on again | While it is off, the control is not required. Once back on, it counts from the **first** time: what was listed without a permit in between is not accepted. |
 | A suggestion says **Needs a permit** | It can be turned on if its permit has at least one rule. Only those with the permit can offer it. |
 | Your role lacks cat/encender | You see everything and change nothing; the server rejects it too. |
 

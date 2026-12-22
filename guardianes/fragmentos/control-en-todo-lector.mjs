@@ -88,8 +88,19 @@ export function controlEnTodoLector({ readFileSync, readdirSync, existsSync, fal
   const pv = u(ultimaFn("permiso_vigente")), ap = u(ultimaFn("articulo_permitido")), of = u(ultimaFn("items_origen_fijo"));
   if (!["l.member_id is null and l.status = 'valid'", "unnest(array[c.state, coalesce(p_state, c.state)])", "(r.scope = 'US' or coalesce(l.state, lc.state) = s.state)", "then s.state else 'US' end", "(l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, p_at))", "r.license_class = p_class and r.status = 'on'", "and not exists ( select 1 from unnest", "where not exists ( select 1 from license_rules r", "l.id = alcohol_licencia_vigente(b.id, p_at)"].every((x) => pv.includes(x)))
     falla(G, `${DM}/0532_licencias_por_estado.sql`, 0, "permiso_vigente ya no exige la licencia del negocio, verificada, de cada estado (el suyo y el del cliente), sin vencer y con una regla para su clase");
-  if (!ap.includes("case t.control when 'permiso' then not permiso_vigente(p_business, t.license_need, now(), p_state) when 'abogado' then t.status = 'off' else false end") || !ap.includes("and not permiso_vigente(p_business, p.license_need, now(), p_state)") || !ap.includes("and not (p_state is null and p_created < p.control_at"))
+  if (!ap.includes("case t.control when 'permiso' then not permiso_vigente(p_business, t.license_need, now(), p_state) when 'abogado' then t.status = 'off' else false end") || !ap.includes("and not permiso_vigente(p_business, p.license_need, now(), p_state)") || !ap.includes("and not (p_state is null and coalesce(p_created < p.control_at, false)"))
     falla(G, `${DM}/0533_control_por_subcategoria.sql`, 0, "articulo_permitido ya no decide por el control de la plantilla y de la subcategoría");
+  // P3 · El control de una subcategoría actúa con su categoría encendida: UNA definición (la vista) y su fecha la pone la base una sola vez.
+  let vista = "", pone = "", empieza = "";
+  for (const f of readdirSync(DM).filter((x) => /^\d{4}_.*\.sql$/.test(x)).sort()) {
+    const t = u(readFileSync(`${DM}/${f}`, "utf8").replace(/--[^\n]*/g, "")), v = t.match(/create (?:or replace )?view subcategorias_piden_permiso as (.*?);/); if (v) vista = v[1];
+    for (const m of t.matchAll(/(drop trigger (?:if exists )?|create trigger )(categories_control_empieza|subcategories_control_empieza|subcategory_profiles_control) ([^;]*);/g)) { const s = m[1].startsWith("create") ? m[3] : ""; if (m[2] === "categories_control_empieza") empieza = s; else if (m[2] === "subcategory_profiles_control") pone = s; }
+  }
+  if (!vista.endsWith("where p.control = 'permiso' and c.catalog_on")) falla(G, `${DM}/0533_control_por_subcategoria.sql`, 0, "subcategorias_piden_permiso ya no es «en permiso y con su categoría encendida»");
+  for (const n of ["subcategorias_en_permiso", "articulo_permitido", "negocio_en_permiso"]) { const t = u(ultimaFn(n)); if (/subcategory_profiles/.test(t) || !/subcategorias_(piden|en)_permiso/.test(t)) falla(G, `${DM}/0533_control_por_subcategoria.sql`, 0, `${n} decide con otra definición: la única es subcategorias_piden_permiso`); }
+  if (!u(ultimaFn("subcategory_profiles_control")).includes("coalesce(case when tg_op = 'UPDATE' and old.control = 'permiso' then old.control_at end, (select now() from subcategories s join categories c on c.id = s.category_id where s.id = new.subcategory_id and c.catalog_on))")
+    || (u(ultimaFn("control_empieza")).match(/p\.control_at is null/g) ?? []).length !== 2 || !pone.includes("control_at") || !/when \(new\.catalog_on and not old\.catalog_on\)/.test(empieza))
+    falla(G, `${DM}/0533_control_por_subcategoria.sql`, 0, "desde cuándo pide permiso una subcategoría: al empezar a actuar, una sola vez y puesto por la base (apagar y encender no exime)");
   if (!of.includes("current_setting('tolatino.catalogo_mueve', true) = 'on'") || !of.includes("raise exception")) falla(G, `${DM}/0534_nadie_se_quita_el_control.sql`, 0, "items_origen_fijo deja quitar la plantilla o la subcategoría de un artículo");
   // P4 · Lo que va a la dirección del cliente pregunta también por SU estado, sacado de la dirección en el servidor.
   const ee = u(ultimaFn("articulo_en_estado"));
@@ -121,7 +132,10 @@ export function controlEnTodoLector({ readFileSync, readdirSync, existsSync, fal
   if (iP4 < 0 || iM4 < iP4 || iT4 < iM4 || [...ap4.matchAll(/export async function \w+\([^)]*\)[^{]*\{ return hacer\(motivo, /g)].length !== [...ap4.matchAll(/export async function /g)].length || [...ap4.matchAll(/await auditar\(c, /g)].length < 3 || (ap4.match(/reason: m \}/g) ?? []).length < 3)
     falla(G, PERM, 0, "las reglas por estado y el control de una subcategoría se cambian con cat:encender, motivo y auditoría, por la misma puerta");
   if (!ap4.includes('x !== "licor" && Object.hasOwn(PERMISO_ETIQ, x)') || !ap4.includes("if (!k || k.alcohol) return") || !ap4.includes("if (e && e !== scope) return")) falla(G, PERM, 0, "una regla nueva es de una licencia que existe, que no es de licor y de ese estado");
+  // Quién enseña o cambia el control en crudo (también apagado): la ficha del Catálogo, Permisos por estado y su acción. Los demás, por la vista.
+  const CRUDO = ["apps/web/lib/admin-catalogo.ts", "apps/web/lib/admin-permisos.ts", PERM];
   const todos = []; (function rec(d) { for (const e of readdirSync(d, { withFileTypes: true })) { const f = `${d}/${e.name}`; if (e.isDirectory()) rec(f); else if (/\.tsx?$/.test(f)) todos.push(f); } })("apps/web/app");
+  for (const f of [...todos, ...archivos]) if (!CRUDO.includes(f) && /\bfrom subcategory_profiles\b/.test(sinComent(f)) && /(\b(p|q)\.control\b|\bcontrol, license_need|p\.license_need)/.test(sinComent(f))) falla(G, f, 0, "lee el control de una subcategoría en crudo: usa subcategorias_piden_permiso");
   for (const f of [...todos, ...archivos]) if (f !== PERM && /(insert into|update|delete from) license_rules\b/i.test(sinComent(f))) falla(G, f, 0, "solo app/admin/acciones-permisos.ts escribe las reglas por estado");
   if (!pc.includes('(control === "abogado" && x.control !== "abogado") || !regla ? "off" : x.status')) falla(G, AS, 0, "un sugerido que pasa a abogado se queda encendido");
   if ((as.match(/set[^`]*\bcontrol = /g) ?? []).length !== 1) falla(G, AS, 0, "el control de un sugerido se cambia en un solo sitio: plantillaControl");

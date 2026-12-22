@@ -4,7 +4,9 @@
 --     plantillaControl); una carga, no. Lo hace cumplir un disparador, que sustituye al check de la 0528 (cerraba todo mientras no existía el motor) y falla con su mismo nombre.
 --   · subcategory_profiles.control ('normal', 'permiso') con su license_need: una subcategoría entera que pide permiso, también para lo escrito a mano. Lo que ya estaba
 --     publicado cuando se puso el control NO se oculta (P3): sigue hasta control_grace_until; sin fecha (el fundador no ha dicho el plazo) sigue sin límite. Lo creado
---     después sí lo pide. control_at lo pone la base. Ninguna subcategoría queda en permiso aquí: lo pone cada carga.
+--     después sí lo pide. Ninguna subcategoría queda en permiso aquí: lo pone cada carga.
+--     Solo actúa con su categoría encendida (categories.catalog_on): UNA definición, la vista subcategorias_piden_permiso, que leen la regla, el panel y el Super Admin. control_at
+--     es cuándo empezó a actuar y lo pone la base: al ponerlo con la categoría encendida o, si estaba apagada, al encenderla. Apagar y volver a encender no lo mueve.
 --   · articulo_permitido(negocio, plantilla, subcategoría, creado [, estado del cliente]): la regla entera de un artículo con control. articulo_en_estado la pregunta para la
 --     dirección del cliente en lo que se hace a domicilio (P4).
 --   · perfil_fuerza cuenta lo mismo que SERVICIOS_CONTADOS también con el control puesto.
@@ -28,7 +30,7 @@ declare x record;
 begin
   for x in select * from (values
     ('subcategory_profiles', 'subcategory_profiles_control_ok', $c$control in ('normal', 'permiso')$c$),
-    ('subcategory_profiles', 'subcategory_profiles_control_clase', $c$(control = 'permiso') = (license_need is not null) and (control = 'permiso') = (control_at is not null)
+    ('subcategory_profiles', 'subcategory_profiles_control_clase', $c$(control = 'permiso') = (license_need is not null) and (control = 'permiso' or control_at is null)
       and (license_need is null or license_need ~ '^[a-z0-9_]{2,40}$') and (control = 'permiso' or control_grace_until is null)$c$)
   ) v(tabla, nombre, regla) loop
     if not exists (select 1 from pg_constraint where conrelid = x.tabla::regclass and conname = x.nombre) then
@@ -51,11 +53,13 @@ create trigger service_templates_encender before insert or update of status, con
   when (new.status = 'on' and new.control <> 'normal') execute function service_templates_encender();
 alter table service_templates drop constraint if exists service_templates_control_apagado;
 
--- Desde cuándo pide permiso: lo pone la base al pasar a permiso (nadie lo escribe) y no se mueve al cambiar otra cosa del perfil.
+-- Desde cuándo pide permiso: la primera vez que actúa (en permiso y con su categoría encendida). Lo pone la base (nadie lo escribe) y ya no se mueve: ni al cambiar otra cosa del
+-- perfil ni al apagar y encender la categoría, que si no daría por bueno lo publicado sin permiso.
 create or replace function subcategory_profiles_control() returns trigger language plpgsql as $$
 begin
   if new.control = 'permiso' then
-    new.control_at := case when tg_op = 'UPDATE' and old.control = 'permiso' then old.control_at else now() end;
+    new.control_at := coalesce(case when tg_op = 'UPDATE' and old.control = 'permiso' then old.control_at end,
+      (select now() from subcategories s join categories c on c.id = s.category_id where s.id = new.subcategory_id and c.catalog_on));
   else
     new.control_at := null; new.control_grace_until := null; new.license_need := null;
   end if;
@@ -65,15 +69,36 @@ drop trigger if exists subcategory_profiles_control on subcategory_profiles;
 create trigger subcategory_profiles_control before insert or update of control, license_need, control_at, control_grace_until on subcategory_profiles
   for each row execute function subcategory_profiles_control();
 
+-- Al encender la categoría (o al mover la subcategoría a una encendida) empieza lo que todavía no había empezado: la fecha la pone el disparador de arriba.
+create or replace function control_empieza() returns trigger language plpgsql as $$
+begin
+  if tg_table_name = 'categories' then
+    update subcategory_profiles p set control_at = now() from subcategories s where s.id = p.subcategory_id and s.category_id = new.id and p.control = 'permiso' and p.control_at is null;
+  else
+    update subcategory_profiles p set control_at = now() where p.subcategory_id = new.id and p.control = 'permiso' and p.control_at is null;
+  end if;
+  return null;
+end $$;
+drop trigger if exists categories_control_empieza on categories;
+create trigger categories_control_empieza after update of catalog_on on categories for each row when (new.catalog_on and not old.catalog_on) execute function control_empieza();
+drop trigger if exists subcategories_control_empieza on subcategories;
+create trigger subcategories_control_empieza after update of category_id on subcategories for each row when (new.category_id is distinct from old.category_id) execute function control_empieza();
+
 create index if not exists service_templates_control_idx on service_templates (id) where control <> 'normal';
 create index if not exists subcategory_profiles_permiso_idx on subcategory_profiles (subcategory_id) where control = 'permiso';
+
+-- LA definición de «subcategoría que pide permiso»: en permiso y con su categoría encendida. Nadie más mira subcategory_profiles.control para decidir (guardián controlEnTodoLector).
+create or replace view subcategorias_piden_permiso as
+  select p.subcategory_id, p.license_need, p.control_at, p.control_grace_until
+    from subcategory_profiles p join subcategories s on s.id = p.subcategory_id join categories c on c.id = s.category_id
+   where p.control = 'permiso' and c.catalog_on;
 
 -- Lo que puede tener control, para el cortocircuito de CONTROL_OK: una lectura por consulta. En plpgsql para que cada conexión guarde su plan y la lista de una
 -- categoría no cargue con planear estas dos tablas en cada sitio que lee artículos.
 create or replace function plantillas_con_control() returns bigint[] language plpgsql stable as $$
 begin return coalesce((select array_agg(t.id) from service_templates t where t.control <> 'normal'), '{}'); end $$;
 create or replace function subcategorias_en_permiso() returns text[] language plpgsql stable as $$
-begin return coalesce((select array_agg(p.subcategory_id) from subcategory_profiles p where p.control = 'permiso'), '{}'); end $$;
+begin return coalesce((select array_agg(p.subcategory_id) from subcategorias_piden_permiso p), '{}'); end $$;
 
 -- Un negocio con TODAS sus subcategorías en permiso (P3): solo se pregunta por lo que no tiene subcategoría, y solo si alguna está en permiso.
 create or replace function negocio_en_permiso(p_business text) returns boolean language plpgsql stable as $$
@@ -87,12 +112,11 @@ begin
     not exists (select 1 from service_templates t where t.id = p_template
                    and case t.control when 'permiso' then not permiso_vigente(p_business, t.license_need, now(), p_state) when 'abogado' then t.status = 'off' else false end)
     -- La subcategoría: la suya o, sin subcategoría y con TODAS las del negocio en permiso, las del negocio. Lo publicado antes del control sigue mientras dure su plazo.
-    and not exists (select 1 from subcategory_profiles p
-                     where p.control = 'permiso'
-                       and case when p_subcategory is not null then p.subcategory_id = p_subcategory
+    and not exists (select 1 from subcategorias_piden_permiso p
+                     where case when p_subcategory is not null then p.subcategory_id = p_subcategory
                                 else exists (select 1 from businesses b where b.id = p_business and p.subcategory_id = any(b.subcategory_ids)
-                                                and not exists (select 1 from unnest(b.subcategory_ids) u(id) where not exists (select 1 from subcategory_profiles q where q.subcategory_id = u.id and q.control = 'permiso'))) end
-                       and not (p_state is null and p_created < p.control_at and (p.control_grace_until is null or now() < p.control_grace_until))
+                                                and not exists (select 1 from unnest(b.subcategory_ids) u(id) where not exists (select 1 from subcategorias_piden_permiso q where q.subcategory_id = u.id))) end
+                       and not (p_state is null and coalesce(p_created < p.control_at, false) and (p.control_grace_until is null or now() < p.control_grace_until))
                        and not permiso_vigente(p_business, p.license_need, now(), p_state));
 end $$;
 

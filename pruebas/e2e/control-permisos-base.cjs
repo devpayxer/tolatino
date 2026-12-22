@@ -5,7 +5,8 @@
 //   2. al pasar la fecha se oculta sin que nadie toque la licencia; una cita ya confirmada sigue;
 //   3. un estado sin regla = apagado, con un negocio fuera de PA; nunca vale la regla ni la licencia de otro estado; el licor lo decide su motor;
 //   5. un cambio de control en el Super Admin vale en la siguiente consulta para lo ya creado, con cat:encender, motivo y auditoría;
-//   P3. una subcategoría en permiso no oculta lo ya publicado; lo nuevo y lo que no tiene subcategoría (con todas en permiso) sí lo piden.
+//   P3. con la categoría apagada el control no actúa; al encenderla, lo de antes sigue y lo nuevo lo pide; apagar y encender no exime;
+//      una subcategoría en permiso no oculta lo ya publicado; lo nuevo y lo que no tiene subcategoría (con todas en permiso) sí lo piden.
 // Guardián: controlEnTodoLector. La pantalla y el enlace directo: control-permisos.
 // Uso: PRUEBAS_DB_CONT=… node pruebas/e2e/control-permisos-base.cjs (solo la base; no hace falta el servidor)
 const ENT = require('../lib/entorno.cjs');
@@ -255,7 +256,24 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', HOG = 'plomeria-r
       const nuevo = async (sub) => (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, sell, subcategory_id) values ($1, 'svc', '{"es":"Nuevo","en":"New"}', 5000, 'fijo', 60, true, $2) returning id::text`, [HOG, sub])).id;
       const nSub = await nuevo(subs[0]), nLibre = await nuevo(null), ver = async (id) => (await v1(`select (${VP.SERVICIO_VIVO('i')}) as v from items i where i.id = $1`, [id])).v;
       const pone = (s) => q(`update subcategory_profiles set control = 'permiso', license_need = $2 where subcategory_id = any($1::text[])`, [s, CLASE]);
-      await pone([subs[0]]);
+      // Con la categoría apagada (una carga la trae así) el control no actúa todavía: ni la regla ni la lista, y sin fecha.
+      const enc = (v) => q(`update categories set catalog_on = $1 where id = 'NEG-HOGAR'`, [v]), en = async () => (await v1(`select coalesce(to_jsonb(control_at)#>>'{}', '') as a from subcategory_profiles where subcategory_id = $1`, [subs[0]])).a;
+      await enc(false); await pone([subs[0]]);
+      ok(await ver(nSub) && await ver(viejo) && (await en()) === '' && !(await v1(`select $1 = any (subcategorias_en_permiso()) as v`, [subs[0]])).v, 'apagada la categoría: lo nuevo sale como hoy y el control todavía no tiene fecha');
+      const pub = (id, min) => q(`update items set created_at = now() + make_interval(mins => $2) where id = $1`, [id, min]);
+      await pub(nSub, -1); await enc(true); const a1 = await en();
+      ok(a1 !== '' && await ver(nSub) && await ver(viejo), 'al encenderla por primera vez, la base pone la fecha y lo publicado antes sigue');
+      await pub(nSub, 1); ok(!(await ver(nSub)), 'lo nuevo desde ese momento pide el permiso');
+      // Apagar y encender no exime: la transacción de la prueba tiene un solo reloj, así que la fecha se atrasa un día (sin su disparador) para ver que no se mueve.
+      await q(`alter table subcategory_profiles disable trigger subcategory_profiles_control`); await q(`update subcategory_profiles set control_at = control_at - interval '1 day' where subcategory_id = $1`, [subs[0]]); await q(`alter table subcategory_profiles enable trigger subcategory_profiles_control`);
+      const a2 = await en(); await pub(nSub, -60);
+      ok(!(await ver(nSub)), 'publicado sin permiso con el control puesto: no sale');
+      await enc(false); ok(await ver(nSub), 'apagada otra vez, sale como hoy'); await enc(true);
+      ok((await en()) === a2 && a2 !== a1 && !(await ver(nSub)), 'y al volver a encenderla no queda dado por bueno: la fecha es la de la primera vez');
+      await q(`update subcategory_profiles set control_at = now() + interval '1 day' where subcategory_id = $1`, [subs[0]]); ok((await en()) === a2, 'nadie escribe esa fecha');
+      // Moverla a una categoría encendida también la empieza.
+      await enc(false); await q(`update subcategory_profiles set control = 'normal' where subcategory_id = $1`, [subs[0]]); ok((await en()) === '', 'volver a normal la borra'); await pone([subs[0]]); await enc(true);
+      await pub(nSub, 1);
       ok(await ver(viejo) && await ver(suelto), 'poner una subcategoría en permiso no oculta nada de lo ya publicado');
       ok(!(await ver(nSub)) && await ver(nLibre), 'lo nuevo de ella sí lo pide; lo que no tiene subcategoría, no mientras el negocio tenga otra sin control');
       await pone(subs);

@@ -91,5 +91,5 @@ export async function subControl(sub: string, d: { control: string; need?: strin
     const txt = (k: string, q: string | null) => (k === "permiso" ? `permiso: ${PERMISO_ETIQ[q ?? ""]?.es ?? q}` : "normal"), g = (k: string, q: string | null) => (k === "permiso" ? { gracia: q ?? "sin límite para lo ya publicado" } : {});
     await auditar(c, { actor: s.id, action: "catalogo.sub.control", targetKind: "subcategory", targetId: sub, before: { subcategoría: x.es, control: txt(p.control, p.need), ...g(p.control, p.gracia) }, after: { control: txt(control, need), ...g(control, gIso), negocios: n }, reason: m });
     return null;
-  }, (E2) => E2("Control cambiado. Vale desde ahora en todas las páginas.", "Control changed. It applies now on every page."));
+  }, (E2) => E2("Control cambiado. Vale en cuanto su categoría está encendida.", "Control changed. It applies whenever its category is on."));
 }

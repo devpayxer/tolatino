@@ -30,8 +30,8 @@ const ITEMS_PIDEN = `select i.id::text, i.name, z.clase, articulo_permitido(i.bu
    from items i join lateral (
      select t.license_need as clase from service_templates t where t.id = i.template_id and t.control = 'permiso'
      union
-     select p.license_need from subcategory_profiles p join businesses b on b.id = i.business_id
-      where p.control = 'permiso' and (p.subcategory_id = i.subcategory_id or (i.subcategory_id is null and negocio_en_permiso(b.id) and p.subcategory_id = any (b.subcategory_ids)))) z on true
+     select p.license_need from subcategorias_piden_permiso p join businesses b on b.id = i.business_id
+      where (p.subcategory_id = i.subcategory_id or (i.subcategory_id is null and negocio_en_permiso(b.id) and p.subcategory_id = any (b.subcategory_ids)))) z on true
   where i.business_id = $1 and i.removed_at is null and (i.template_id = any (plantillas_con_control()) or cardinality(subcategorias_en_permiso()) > 0)
   order by i.sort, i.id limit 500`;
 
@@ -53,10 +53,10 @@ export async function permisosDe(negocio: string, c: Q = db()): Promise<Permisos
     `select t.license_need as clase, t.name, t.id::text as tpl from service_templates t where t.subcategory_id = any ($1::text[]) and t.control = 'permiso' and t.status = 'on'
         and not exists (select 1 from items i where i.business_id = $2 and i.template_id = t.id and i.removed_at is null)
      union all
-     select p.license_need, s.name, null from subcategory_profiles p join subcategorias_vivas s on s.id = p.subcategory_id where p.subcategory_id = any ($1::text[]) and p.control = 'permiso'
+     select p.license_need, s.name, null from subcategorias_piden_permiso p join subcategorias_vivas s on s.id = p.subcategory_id where p.subcategory_id = any ($1::text[])
      union all
-     select p.license_need, t.name, t.id::text from subcategory_profiles p join service_templates t on t.subcategory_id = p.subcategory_id and t.status = 'on' and t.control = 'normal'
-      where p.subcategory_id = any ($1::text[]) and p.control = 'permiso'`, [b.subs, negocio])).rows : [];
+     select p.license_need, t.name, t.id::text from subcategorias_piden_permiso p join service_templates t on t.subcategory_id = p.subcategory_id and t.status = 'on' and t.control = 'normal'
+      where p.subcategory_id = any ($1::text[])`, [b.subs, negocio])).rows : [];
   const sinPermiso = [...new Set(I.filter((x) => !x.sale).map((x) => x.id))];
   const clases = [...new Set([...I.map((x) => x.clase), ...S.map((x) => x.clase)])].filter((k) => k && k !== "licor"); // el licor tiene su propio motor y su pantalla (Entrega › Alcohol)
   if (!clases.length) return { st: b.st, permisos: [], sinPermiso, pide: {} };

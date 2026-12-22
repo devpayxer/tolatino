@@ -36,7 +36,7 @@ export async function plantillasCat(cat: string, subIds: string[] | null, c: Q):
   return (await c.query<TplCat>(
     `select t.id::text, v.id as sub, t.name, t.descr as desc, t.module as mod, coalesce(t.svc_kind, '') as k, t.duration_min as dur, coalesce(t.attrs, '{}'::jsonb) as a,
             t.unit, t.shop_kind as sk, t.sort,
-            case when t.control = 'permiso' then t.license_need else (select p.license_need from subcategory_profiles p where p.subcategory_id = v.id and p.control = 'permiso') end as permiso
+            case when t.control = 'permiso' then t.license_need else (select p.license_need from subcategorias_piden_permiso p where p.subcategory_id = v.id) end as permiso
        from service_templates t
        join subcategorias_vivas v on v.category_id = $1 and (v.id = t.subcategory_id
             or exists (select 1 from subcategory_merges m where m.from_id = t.subcategory_id and m.into_id = v.id and m.undone_at is null))

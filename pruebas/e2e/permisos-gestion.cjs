@@ -101,6 +101,17 @@ async function hastaD1(p, tel, sub, nombre) { // como hogar-catalogo.cjs
     await v(a.getByRole('button', { name: 'Pedir permiso en toda la subcategoría' })).click(); await v(a.getByText('Pide permiso', { exact: true })).click(); await v(a.getByText('Licencia de instalador de sistemas de seguridad', { exact: true })).click();
     await v(a.getByPlaceholder('MM/DD/AAAA')).pressSequentially(f); await cabe(a, 'control'); await foto(a, 'sa-esc-8-control'); await v(a.getByRole('button', { name: 'Cambiar el control' })).click(); await v(a.locator('textarea')).fill('Motivo de la prueba'); await v(a.getByRole('button', { name: 'Cambiar', exact: true }).last()).click();
     ok(await espera(() => sql(`select control || license_need || (control_grace_until > now() + interval '299 days') from subcategory_profiles where subcategory_id = '${SUB}'`) === `permiso${CLASE}true`), 'la subcategoría entera pide el permiso, con su plazo'); ok(await contiene(a, 'Lo publicado antes sigue saliendo hasta el'), 'y la ficha lo dice'); await foto(a, 'sa-esc-9-con-plazo', 'PERMISO DE LA SUBCATEGORÍA');
+    // Con la categoría apagada: qué subcategorías lo pedirán al encenderla, si algún estado lo comprueba y el aviso antes de encender.
+    sql(`update categories set catalog_on = false where id = 'NEG-HOGAR'; update license_rules set status = 'off' where kind = '${KIND}'`);
+    for (const [d] of DISP) {
+      a = P[d + 'A']; if (d === 'esc') sql(`update license_rules set status = 'on' where kind = '${KIND}'`);
+      await a.goto(`${B}/admin/catalogo?c=NEG-HOGAR`); ok(await contiene(a, 'SUBCATEGORÍAS QUE PIDEN PERMISO') && await contiene(a, 'hoy no se pide a nadie'), `${d}: apagada, dice cuáles pedirán permiso al encenderla`);
+      ok(await contiene(a, d === 'tel' ? 'Ningún estado tiene regla todavía' : 'Se comprueba en: Pensilvania'), `${d}: y si algún estado lo puede comprobar`); await cabe(a, d); await foto(a, `sa-${d}-10-piden`, 'SUBCATEGORÍAS QUE PIDEN PERMISO');
+      await v(a.getByText('Experiencia por subcategoría', { exact: true })).locator('xpath=ancestor::*[.//*[@role="switch"]][1]').getByRole('switch').first().click();
+      ok(await contiene(a, '1 subcategoría entera empieza a pedir permiso') && (await texto(a)).includes('1 no tiene regla en ningún estado y nadie podrá vender') === (d === 'tel'), `${d}: antes de encender avisa, también de las que quedan sin regla`); await foto(a, `sa-${d}-11-encender`);
+    }
+    await v(a.locator('textarea')).fill('Motivo de la prueba'); await v(a.getByRole('button', { name: 'Encender', exact: true }).last()).click();
+    ok(await espera(() => sql(`select catalog_on from categories where id = 'NEG-HOGAR'`) === 't') && sql(`select after->>'subcategorias_con_permiso' || '/' || (after->>'sin_regla_en_ningun_estado') from audit_entries where action = 'catalogo.cat.experiencia_encender' order by id desc limit 1`) === '1/0', 'encendida, con la cuenta en la auditoría');;
 
     console.log('4 · Fuera de Pensilvania');
     sql(`insert into cities select (jsonb_populate_record(c, '{"id":"nj-prueba","state":"NJ","status":"on"}')).* from cities c where c.id = '${antes.ciudad}'; update businesses set city_id = 'nj-prueba' where id = '${NEG}'`);
