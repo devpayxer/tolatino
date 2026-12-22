@@ -58,15 +58,22 @@ export function controlEnTodoLector({ readFileSync, readdirSync, existsSync, fal
   // (1)
   const vp = sinComent(VP), def = (n) => (vp.match(new RegExp(`export const ${n} = [^\\n]*(?:\\n[^\\n]*)?`)) ?? [""])[0];
   if (!/or articulo_permitido\(\$\{i\}\.business_id, \$\{i\}\.template_id, \$\{i\}\.subcategory_id, \$\{i\}\.created_at\)\)`;/.test(def("CONTROL_OK"))
-    || !def("CONTROL_OK").includes("<> all ((select plantillas_con_control())::bigint[])") || !def("CONTROL_OK").includes("<> all ((select subcategorias_en_permiso())::text[])"))
-    falla(G, VP, 0, "CONTROL_OK ya no manda a articulo_permitido todo lo que tiene control");
+    || !def("CONTROL_OK").includes("<> all ((select plantillas_con_control())::bigint[])") || !def("CONTROL_OK").includes("<> all ((select subcategorias_en_permiso())::text[])") || !def("CONTROL_OK").includes("or ${i}.business_id <> all ((select negocios_en_permiso())::text[]) end)"))
+    falla(G, VP, 0, "CONTROL_OK ya no manda a articulo_permitido todo lo que tiene control (con sus tres listas leídas una vez por consulta)");
+  const np = u(ultimaFn("negocios_en_permiso"));
+  if (!np.includes("s text[] := subcategorias_en_permiso()") || !np.includes("where b.subcategory_ids && s and b.subcategory_ids <@ s")) falla(G, `${DM}/0537_licencias_que_se_ven.sql`, 0, "negocios_en_permiso ya no es la lista de negocios con TODAS sus subcategorías en permiso");
+  // Fusionar o separar en bloque no quita el permiso: lo rechaza la base en el registro que las dos funciones escriben.
+  const fc = u(ultimaFn("subcategory_merges_control"));
+  if (!fc.includes("if a.ctl <> 'normal' and a.ctl <> b.ctl then raise exception") || !fc.includes("elsif a.ctl <> 'normal' and (b.desde > a.desde or b.gracia > a.gracia) then raise exception") || !fc.includes("new.into_control := b.ctl;")
+    || !fc.includes("and b.ctl <> 'normal' and b.ctl <> old.into_control and a.ctl <> b.ctl then raise exception") || (fc.match(/p\.control <> 'normal' where s\.id = new\.(from|into)_id/g) ?? []).length !== 2)
+    falla(G, `${DM}/0537_licencias_que_se_ven.sql`, 0, "fusionar o separar una subcategoría puede quitar el permiso de lo que mueve");
   // Las tres primeras lo escriben tal cual (el extractor de sql9u no llega un nivel más en lib/platos-guardados.ts): idéntico a CONTROL_OK.
   const texto = (def("CONTROL_OK").match(/`([\s\S]*)`;/) ?? ["", "¿?"])[1];
   for (const [n, t] of [["PLATO_VIVO", texto], ["PRODUCTO_MERCADO_VIVO", texto], ["ARTICULO_TIENDA_VIVO", texto], ["SERVICIO_VIVO", "${CONTROL_OK(i)}"], ["SERVICIO_BELLEZA", "${CONTROL_OK(i)}"]])
     if (!def(n).split("\n")[0].includes(` and ${t} and `)) falla(G, VP, 0, `${n} deja salir lo que su control no permite`);
   if (!def("NOVEDAD_CONTROL_OK").includes("or novedad_permitida(${p}.item_id))") || !u(ultimaFn("novedad_permitida")).includes("and not articulo_permitido(i.business_id, i.template_id, i.subcategory_id, i.created_at)")) falla(G, VP, 0, "una oferta ligada a un artículo con control sale igual");
   // Lo que se cuenta es lo que se ve: perfil_fuerza (la fuerza del perfil) lleva el mismo control que SERVICIOS_CONTADOS.
-  if (!u(ultimaFn("perfil_fuerza")).includes(` and ${texto.replace(/\$\{i\}/g, "i")} and not (i.price_cents <= 0`)) falla(G, `${DM}/0533_control_por_subcategoria.sql`, 0, "perfil_fuerza cuenta servicios que su control no deja salir (debe contar lo mismo que SERVICIOS_CONTADOS)");
+  if (!u(ultimaFn("perfil_fuerza")).includes(` and ${texto.replace(/\$\{i\}/g, "i").replace("i.business_id <> all ((select negocios_en_permiso())::text[])", "not (select negocio_en_permiso(b.id))") /* un solo negocio: lo pregunta una vez */} and not (i.price_cents <= 0`)) falla(G, `${DM}/0533_control_por_subcategoria.sql`, 0, "perfil_fuerza cuenta servicios que su control no deja salir (debe contar lo mismo que SERVICIOS_CONTADOS)");
   // (2)
   const archivos = []; (function rec(d) { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (!/\./.test(f)) rec(p); else if (/\.tsx?$/.test(f)) archivos.push(p); } })(LIB);
   const vistos = new Set();
@@ -80,9 +87,11 @@ export function controlEnTodoLector({ readFileSync, readdirSync, existsSync, fal
       else if (n < tope) falla(G, p, 0, `SIN_CONTROL cuenta ${tope} lecturas sin el control y hay ${n}: baja la cuenta`);
       if (/\b(from|join) items\b/.test(t.replace(/`(?:\\.|[^`\\])*`/g, "")) && /["'][^"'\n]*\b(from|join) items\b/.test(t.replace(/`(?:\\.|[^`\\])*`/g, ""))) falla(G, p, 0, "una consulta de items escrita entre comillas normales: el guardián solo lee plantillas de texto");
     }
-    if (!/^(admin-|visible-publico)/.test(k)) for (const s of plantillas(t)) if (/\bpost_en_(hoy|vivo)\((p|\$\{p\})\)/.test(s) && !s.includes("${NOVEDAD_CONTROL_OK(") && !(NOV_SIN[k] ?? []).some((x) => s.includes(x)))
+    if (!/^(admin-|visible-publico)/.test(k)) for (const s of plantillas(t)) if (/\bpost_en_(hoy|vivo)\((\w+|\$\{\w+\})\)/.test(s) && !s.includes("${NOVEDAD_CONTROL_OK(") && !(NOV_SIN[k] ?? []).some((x) => s.includes(x)))
       falla(G, p, 0, "una consulta enseña novedades sin NOVEDAD_CONTROL_OK: saldría la oferta de un artículo que su control no deja salir");
   }
+  // El aviso a los seguidores decide con su propia consulta (sin post_en_vivo): también lleva el control de la oferta que nombra.
+  if (!plantillas(sinComent(`${LIB}/novedades.ts`)).some((s) => s.includes("p.followers_notified_at is not null as ya") && s.includes('and ${NOVEDAD_CONTROL_OK("p")}) as lista'))) falla(G, `${LIB}/novedades.ts`, 0, "el aviso a los seguidores nombra una oferta que su control no deja salir");
   for (const k of Object.keys(SIN_CONTROL)) if (!vistos.has(k)) falla(G, `${LIB}/${k}`, 0, "está en SIN_CONTROL y ya no lee items sin el control: quítalo de la lista");
   // (3)
   const pv = u(ultimaFn("permiso_vigente")), ap = u(ultimaFn("articulo_permitido")), of = u(ultimaFn("items_origen_fijo"));
@@ -110,10 +119,10 @@ export function controlEnTodoLector({ readFileSync, readdirSync, existsSync, fal
     const t = sinComent(`${LIB}/${k}`), hay = (t.match(/!\(await atiendeEnDestino\(/g) ?? []).length + (t.match(/\barticulo_en_estado\(i\.id, /g) ?? []).length;
     if (hay < n) falla(G, `${LIB}/${k}`, 0, `reserva a la dirección del cliente sin mirar el permiso en su estado (${hay} de ${n}: atiendeEnDestino o articulo_en_estado)`);
   }
-  const DISP = { items_origen_fijo: "un artículo puede quitarse su control", licenses_vencimiento: "la fecha de una licencia entra sin que el equipo la verifique" }, puesto = {};
+  const DISP = { items_origen_fijo: "un artículo puede quitarse su control", subcategory_merges_control: "fusionar o separar quita el permiso de lo que mueve", licenses_vencimiento: "la fecha de una licencia entra sin que el equipo la verifique" }, puesto = {};
   for (const f of readdirSync(DM).filter((x) => /^\d{4}_.*\.sql$/.test(x)).sort()) {
     const t = u(readFileSync(`${DM}/${f}`, "utf8").replace(/--[^\n]*/g, ""));
-    for (const m of t.matchAll(/(drop trigger (?:if exists )?|create trigger |disable trigger )(items_origen_fijo|licenses_vencimiento)\b/g)) puesto[m[2]] = m[1].startsWith("create");
+    for (const m of t.matchAll(/(drop trigger (?:if exists )?|create trigger |disable trigger )(items_origen_fijo|licenses_vencimiento|subcategory_merges_control)\b/g)) puesto[m[2]] = m[1].startsWith("create");
     if (!/^0534_/.test(f) && /tolatino\.catalogo_mueve/.test(t)) falla(G, `${DM}/${f}`, 0, "solo Fusionar y Separar (0534) mueven un artículo de subcategoría");
   }
   for (const [d, q] of Object.entries(DISP)) if (!puesto[d]) falla(G, DM, 0, `falta el disparador ${d}: ${q}`);
@@ -144,6 +153,6 @@ export function controlEnTodoLector({ readFileSync, readdirSync, existsSync, fal
 const A_DOMICILIO = { "visitas.ts": 1, "solicitudes.ts": 4, "fiestas-reservas.ts": 1, "viajes.ts": 1 };
 /* Novedades: lo que es del dueño o de quien ya la vio (no enseña el artículo). Un trozo exacto de la consulta. */
 const NOV_SIN = {
-  "traduccion.ts": ["from post_comments"], "hoy.ts": ["q.publish_at <= now()", "where p.business_id = $1 and p.status = 'live'"],
+  "traduccion.ts": ["from post_comments"], "hoy.ts": ["where p.business_id = $1 and p.status = 'live'"],
   "novedades.ts": ["insert into post_views", "case when post_en_hoy(p) then greatest("],
 };

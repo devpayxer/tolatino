@@ -474,7 +474,7 @@ export async function avisarSeguidores(negocio: string, id: string, actorId: str
   if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: { es: "Esa publicación no existe.", en: "That post does not exist." } };
   const r = await txAuditada(alGuardar, async (c) => {
     const p = (await c.query<{ kind: string; title: string; name: string; lista: boolean; ya: boolean; hoy: number }>(
-      `select p.kind, p.title, b.name, (p.status = 'live' and p.hidden_at is null and p.publish_at <= now() and (p.ends_at is null or p.ends_at > now())) as lista, p.followers_notified_at is not null as ya,
+      `select p.kind, p.title, b.name, (p.status = 'live' and p.hidden_at is null and p.publish_at <= now() and (p.ends_at is null or p.ends_at > now()) and ${NOVEDAD_CONTROL_OK("p")}) as lista, p.followers_notified_at is not null as ya,
               (select count(*)::int from business_posts q where q.business_id = p.business_id and q.followers_notified_at > now() - interval '24 hours') as hoy
          from business_posts p join businesses b on b.id = p.business_id where p.business_id = $1 and p.id = $2::bigint and p.status <> 'removed' for update of p`, [negocio, id])).rows[0];
     if (!p) return { ok: false as const, msg: { es: "Esa publicación ya no está.", en: "That post is gone." } };

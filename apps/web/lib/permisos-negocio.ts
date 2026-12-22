@@ -31,7 +31,7 @@ const ITEMS_PIDEN = `select i.id::text, i.name, z.clase, articulo_permitido(i.bu
      select t.license_need as clase from service_templates t where t.id = i.template_id and t.control = 'permiso'
      union
      select p.license_need from subcategorias_piden_permiso p join businesses b on b.id = i.business_id
-      where (p.subcategory_id = i.subcategory_id or (i.subcategory_id is null and negocio_en_permiso(b.id) and p.subcategory_id = any (b.subcategory_ids)))) z on true
+      where (p.subcategory_id = i.subcategory_id or (i.subcategory_id is null and (select negocio_en_permiso($1)) and p.subcategory_id = any (b.subcategory_ids)))) z on true
   where i.business_id = $1 and i.removed_at is null and (i.template_id = any (plantillas_con_control()) or cardinality(subcategorias_en_permiso()) > 0)
   order by i.sort, i.id limit 500`;
 

@@ -25,6 +25,9 @@ Cambiar algo pide **cat/encender** (hoy, el rol Admin), un motivo, y queda en la
 | Intentas verificar una con la fecha pasada | No deja: usa «Verificada con vencimiento» con la fecha nueva. |
 | Enciendes una categoría con subcategorías en permiso | La hoja dice cuántas empiezan a pedirlo y cuántas no tienen regla en ningún estado (ahí nadie podrá vender algo nuevo). Lo ya publicado sigue; lo que se cree desde entonces pide el permiso. |
 | La apagas y la vuelves a encender | Mientras está apagada, el control no se pide. Al volver, cuenta desde la **primera** vez: lo publicado sin permiso entre medias no queda dado por bueno. |
+| Fusionas una subcategoría que pide permiso en otra | Solo se puede si la otra pide **el mismo** permiso, desde la misma fecha o antes y sin más plazo. Si no, no se cambia nada y la pantalla dice qué hacer. |
+| Separas dos que se fusionaron | Si a la que recibió a la otra se le puso un permiso después, primero ponle el mismo a la que vuelve. |
+| Una oferta o novedad lleva un servicio que hoy no sale por su permiso | No sale, y tampoco se avisa a quienes siguen al negocio. |
 | Un sugerido dice **Pide permiso** | Se puede encender si su permiso tiene al menos una regla. Solo lo ofrece quien tenga el permiso. |
 | Tu rol no tiene cat/encender | Ves todo y no cambias nada; el servidor también lo rechaza. |
 
@@ -58,6 +61,9 @@ Changing anything needs **cat/encender** (today, the Admin role) and a reason, a
 | You try to verify one whose date has passed | It won’t let you: use “Verified with expiration” with the new date. |
 | You turn on a category with subcategories that need a permit | The sheet says how many start requiring it and how many have no rule in any state (nobody will be able to sell anything new there). What is already listed stays; what is created from then on needs the permit. |
 | You turn it off and on again | While it is off, the control is not required. Once back on, it counts from the **first** time: what was listed without a permit in between is not accepted. |
+| You merge a subcategory that needs a permit into another one | Only if the other one needs **the same** permit, from the same date or earlier and with no longer deadline. Otherwise nothing changes and the screen says what to do. |
+| You split two that were merged | If the one that received the other was given a permit afterwards, first set the same one on the one that comes back. |
+| An offer or update carries a service that doesn’t show today because of its permit | It doesn’t show, and the business’s followers aren’t notified either. |
 | A suggestion says **Needs a permit** | It can be turned on if its permit has at least one rule. Only those with the permit can offer it. |
 | Your role lacks cat/encender | You see everything and change nothing; the server rejects it too. |
 
