@@ -22,7 +22,14 @@ Un negocio de la categoría Mayoristas vende por caja, saco, bulto, cubeta o pal
 | No contestas a tiempo | El pedido vence. |
 | Equipo mirando tu panel | Solo lectura, sin los datos del comprador. |
 
+## La comisión
+Se cobra solo en los pedidos pagados con tarjeta en To'Latino. Cuando el equipo confirma que eres mayorista, tus pedidos al por mayor pagan la comisión de los mayoristas confirmados.
+Mientras tanto dice **Pendiente de confirmar por To'Latino**: ya puedes vender por caja y pagas la misma comisión de tus pedidos de siempre. **Tu herramienta** dice cuál es la tuya.
+Cada pedido guarda la comisión del momento en que se hizo; tus pedidos que no son al por mayor no cambian.
+
 ## Preguntas
+- **¿Tengo que pedir la confirmación?** No. Al encender «Vendo al por mayor» quedas en la lista del equipo, y te llega un aviso cuando te confirme.
+- **¿Me la pueden quitar?** Sí, con un motivo que te llega en el aviso. También deja de valer si dejas la categoría Mayoristas.
 - **¿Quién entrega?** Tú, con tu gente. Nunca un repartidor de To'Latino ni DoorDash.
 - **¿Qué no puedo vender por caja?** Alcohol, tabaco, lo que va por peso, por talla o en plan de pagos, y lo de «cantidad por día».
 
@@ -41,3 +48,8 @@ Wholesaler businesses sell by the case with quantity prices and a minimum order.
 ### What happens in each case
 Accepting charges the card. «I have fewer» works once, before accepting. Missing cases and cancellations refund the customer and are done by the owner or
 whoever handles payments. You deliver with your own team; alcohol and tobacco cannot be sold wholesale.
+
+### The fee
+It applies only to orders paid by card on To'Latino. Once the team confirms you are a wholesaler, your wholesale orders pay the confirmed wholesaler fee. Until then you see
+**Awaiting confirmation by To'Latino**: you can already sell by the case and pay the same fee as your regular orders. **Your tool** shows yours. Each order keeps the fee of
+the moment it was placed.

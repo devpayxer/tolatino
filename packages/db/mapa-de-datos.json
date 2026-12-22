@@ -349,6 +349,7 @@
     "item_encargo": { "equipo": ["updated_by"] },
     "item_mayoreo": { "equipo": ["updated_by"] },
     "mayoreo_settings": { "equipo": ["updated_by"] },
+    "mayorista_confirmaciones": { "equipo": ["staff_id"] },
     "encargo_settings": { "equipo": ["updated_by"] },
     "review_account_log": { "equipo": ["by_user"] },
     "role_permissions": { "equipo": ["updated_by"] },

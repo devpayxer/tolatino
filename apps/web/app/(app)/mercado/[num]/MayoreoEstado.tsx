@@ -76,7 +76,7 @@ export function MayoreoEstado({ v, es, tz }: { v: MayoreoVista; es: boolean; tz:
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0"><div className={`text-[13.5px] font-bold ${l.cajas ? "" : "text-ink/60 line-through"}`}>{nm(l.nombre)}</div>
               <div className="mt-0.5 text-[12px] font-medium leading-[1.45] text-ink/60">{`${cajasTexto(l.empaque, l.cajas, es)} · ${vieneTexto(l, es)} · ${money(l.precio)} · ${porUnaTexto(l.porUnidad, l, es)}`}</div>
-              {l.faltaron > 0 && <div className="mt-0.5 text-[12px] font-bold text-danger">{E2(`Faltaron ${cajasTexto(l.empaque, l.faltaron, es)}`, `${cajasTexto(l.empaque, l.faltaron, es)} missing`)}</div>}
+              {l.faltaron > 0 && <div className="mt-0.5 text-[12px] font-bold text-danger">{E2(`${l.faltaron === 1 ? "Faltó" : "Faltaron"} ${cajasTexto(l.empaque, l.faltaron, es)}`, `${cajasTexto(l.empaque, l.faltaron, es)} missing`)}</div>}
               {l.opciones.length > 0 && <div className="mt-0.5 text-[12px] font-medium text-ink/70">{opcionesTexto(l.opciones, es, false)}</div>}
               {l.nota && <div className="mt-0.5 break-words text-[12px] font-medium text-ink/70">«{l.nota}»</div>}</div>
             <div className="text-[13.5px] font-bold">{money(l.total)}</div>

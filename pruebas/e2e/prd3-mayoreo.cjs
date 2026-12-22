@@ -1,6 +1,6 @@
 // P-3, pieza 1 (plan docs/diseno/plan/productos-p3.md) · Mayoreo contra la base de pruebas, con los archivos REALES (mayoreo, mayoreo-comun, encargos, encargos-ciclo, cobros, mercado,
 // pedir…) y una pasarela de mentira, sin servidor. Cada bloque es una fila de la tabla de comprobaciones: 1-2 precio y escalón, 3 la base rechaza escalones malos, 4 cantidades, 5 mínimo,
-// 6 «Tengo menos», 7 y 11 carreras, 8 tope y plazo de la retención, 9 pagar en el local, 10 comisión congelada, 12 lo que faltó, 16 los datos del comprador, 17 «Solo negocios», 18 nunca con
+// 6 «Tengo menos», 7 y 11 carreras, 8 tope y plazo de la retención, 9 pagar en el local, 10 comisión congelada y mayorista confirmado (quién, a quién, y qué paga cada pedido), 12 lo que faltó, 16 los datos del comprador, 17 «Solo negocios», 18 nunca con
 // repartidor ni DoorDash y otro estado = recoger, 27 alcohol y tabaco, 28 lo de antes sigue valiendo.
 // Datos propios (corre dos veces seguidas; no toca la semilla). Uso: node pruebas/e2e/prd3-mayoreo.cjs
 const ENT = require('../lib/entorno.cjs');
@@ -28,6 +28,9 @@ const P = completarPasarela({
 }, D);
 const S = { 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': avisos, 'apps/web/lib/pagos/pasarela.ts': { pasarela: P }, 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false }, 'apps/web/lib/admin.ts': { auditar: async () => undefined }, 'apps/web/lib/soporte.ts': { avisarCaso: async () => undefined },
   'apps/web/lib/correo/recibos.ts': { reciboPedido: async () => undefined, reciboEncargoApartado: async () => undefined } };
+// Las acciones REALES del Super Admin (confirmar y quitar), con quien firma puesto a mano.
+let FIRMA = null; const auditado = [];
+const ADM = { ...S, 'apps/web/lib/admin.ts': { auditar: async (c, x) => { auditado.push(x); }, staff: async () => FIRMA }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'next/cache': { revalidatePath: () => undefined }, 'next/server': { after: () => undefined } };
 const M = cargarApp('apps/web/lib/mayoreo.ts', S), C = cargarApp('apps/web/lib/mayoreo-comun.ts', S), CI = cargarApp('apps/web/lib/encargos-ciclo.ts', S), MER = cargarApp('apps/web/lib/mercado.ts', S);
 
 const persona = async (n) => (await q1(`insert into users (phone, first_name, last_name) values ($1, $2, 'Prd3') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1), n])).id;
@@ -86,11 +89,50 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     ok((await quedan(COLA)) === antes - 10 && (await pedir([cola(10)], { clave })).numero === A1 && P.retenidas.length === 1, 'el inventario baja una vez; la misma clave es el mismo pedido');
 
     console.log('10 · La comisión es la de mayoreo y queda congelada');
-    const bp = (await q1(`select mayoreo_comision_bp() as bp`)).bp;
-    ok(a1.bp === bp && pa1.fee === C.comisionMayor(k1.sub, bp) + k1.serv + k1.peq && pa1.serv === k1.serv + k1.peq, `el pedido guarda ${bp} y la retención lleva esa comisión más el cargo de servicio`);
+    const cob = async (b = B) => (await q1(`select mayoreo_comision_bp($1) as bp`, [b])).bp, estado = async (b = B) => (await q1(`select mayorista_estado($1) as e`, [b])).e;
+    const rige = async (k) => (await q1(`select rate_bp as n from fee_rules where kind = $1 and effective_from <= now() order by effective_from desc, id desc limit 1`, [k])).n;
+    const deMerc = (await q1(`select comision_bp as n from margen_vigente('hzl')`)).n ?? await rige('merc'), deMayor = await rige('mayor'), bp = await cob();
+    ok(bp === deMerc && (await estado()) === 'pendiente' && a1.bp === bp && pa1.fee === C.comisionMayor(k1.sub, bp) + k1.serv + k1.peq && pa1.serv === k1.serv + k1.peq, `sin confirmar paga la de Mercados (${bp / 100} %), y la retención lleva esa comisión más el cargo de servicio`);
+    ok((await q1(`select rate_bp as n from fee_rules where kind = 'mayor' order by effective_from, id limit 1`)).n === 500 && (await no(q(`insert into fee_rules (kind, rate_bp, fixed_cents, effective_from, reason) values ('mayor', 500, 50, now() + interval '40 days', 'prueba prd3')`), 'fee_rules_mayoreo_sin_fijo')), 'la clase «mayor» nace en 5 %, y ni ella ni la de Mercados llevan un monto fijo que el pedido no congela');
+    ok(await no(q(`insert into operations (number, kind, mayoreo, mayoreo_bp, city_id, business_id, user_id, status, mode, pay_mode, respond_by, total_cents) values ($1, 'market_order', true, $4, 'hzl', $2, $3::uuid, 'pending', 'pickup', 'local', now() + interval '1 hour', 100)`, [`M-X${RUN}`, B, U, deMayor]), 'mayoreo_comision'), 'la base no toma un pedido con la comisión de confirmado si el negocio no lo está');
+    const JEFA = await persona('Jefa'), MIA = await persona('Mia'), CON = cargarApp('apps/web/app/admin/acciones-planes.ts', ADM).mayoristaConfirmar;
+    await q(`insert into staff_members (user_id, role, status) values ($1::uuid, 'admin', 'active'), ($2::uuid, 'admin', 'active')`, [JEFA, MIA]);
+    await q(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Mia')`, [OTRO, MIA]);
+    const de = (id, puede = true, cities = []) => ({ id, cities, ciudadesRol: cities, puede: (sec, ac) => puede && sec === 'plan' && ac === 'aprobar' });
+    const nadie = async (quien, b = B, mot = 'Vimos su licencia') => { FIRMA = quien; const x = await CON(b, true, mot); return !x.ok && x.mensaje; };
+    const noes = [await nadie(null), await nadie(de(JEFA, false)), await nadie(de(JEFA), B, ' '), await nadie(de(JEFA, true, ['abe'])), await nadie(de(MIA), OTRO), await nadie(de(JEFA), TIENDA)];
+    ok(noes.every(Boolean) && /motivo/.test(noes[2]) && /tuyo/.test(noes[4]) && /categoría Mayorista/.test(noes[5]) && (await q1(`select count(*)::int as n from mayorista_confirmaciones where business_id = any($1)`, [[B, OTRO, TIENDA]])).n === 0 && !auditado.length, 'no confirma: sin sesión, sin el permiso de las comisiones, sin motivo, otra ciudad, su propio negocio o uno que no es mayorista');
+    const fila = (b, si, quien) => q(`insert into mayorista_confirmaciones (business_id, city_id, confirmado, staff_id, motivo) values ($1, 'hzl', $2, $3::uuid, 'prueba prd3')`, [b, si, quien]);
+    ok((await no(fila(OTRO, true, MIA), 'mayorista_quien')) && (await no(fila(B, true, DUENA), 'mayorista_quien')) && (await no(fila(B, true, null), 'mayorista_confirmaciones_quien')) && (await no(fila(TIENDA, true, JEFA), 'mayoreo_negocio')) && (await no(fila(B, false, JEFA), 'mayorista_igual')), 'y la base tampoco lo acepta: el propio, quien no es del equipo, sin nombre, uno que no es mayorista, o quitar lo que no hay');
+    FIRMA = de(JEFA); r = await Promise.all([CON(B, true, 'Vimos su licencia'), CON(B, true, 'Vimos su licencia')]);
+    ok(r.filter((x) => x.ok).length === 1 && (await estado()) === 'confirmado' && (await cob()) === deMayor && auditado.length === 1 && auditado[0].action === 'negocio.mayorista.confirmar' && auditado[0].reason === 'Vimos su licencia' && avisados.filter(([t, v]) => t === 'biz_may_conf' && v.comision === `${deMayor / 100} %`).length === 1, `dos toques a la vez: se confirma una vez, con su auditoría y su aviso, y la comisión pasa a ${deMayor / 100} %`);
+    ok((await no(q(`update mayorista_confirmaciones set motivo = 'otro' where business_id = $1`, [B]))) && (await no(q(`delete from mayorista_confirmaciones where business_id = $1`, [B]))), 'la historia no se edita ni se borra');
+    ok((await op(A1)).bp === bp && (await pago(a1.id)).fee === pa1.fee, 'el pedido que ya estaba hecho sigue con la suya');
+    r = await pedir([cola(10)]); const C1 = r.numero, c1 = await op(C1), fee1 = (await pago(c1.id)).fee, kc = cuenta([cola(10)]);
+    ok(c1.bp === deMayor && fee1 === C.comisionMayor(kc.sub, deMayor) + kc.serv + kc.peq && fee1 < C.comisionMayor(kc.sub, deMerc) + kc.serv + kc.peq, `confirmado, el pedido nuevo paga ${deMayor / 100} % (${(C.comisionMayor(kc.sub, deMayor) / 100).toFixed(2)} de ${(kc.sub / 100).toFixed(2)})`);
     bpAntes = (await q1(`insert into fee_rules (kind, rate_bp, fixed_cents, effective_from, reason) values ('mayor', 2500, 0, now(), 'prueba prd3') returning id::text`)).id;
-    ok((await op(A1)).bp === bp && (await no(q(`update operations set mayoreo_bp = 2500 where id = $1::bigint`, [a1.id]), 'mayoreo_fijo')) && (await no(q(`update operations set mayoreo = false, mayoreo_bp = null where id = $1::bigint`, [a1.id]), 'mayoreo_fijo')), 'cambiar la comisión no toca lo ya pedido, y ni la marca ni la comisión se editan');
+    ok((await cob()) === deMerc && (await op(C1)).bp === deMayor && (await no(q(`update operations set mayoreo_bp = 2500 where id = $1::bigint`, [c1.id]), 'mayoreo_fijo')) && (await no(q(`update operations set mayoreo = false, mayoreo_bp = null where id = $1::bigint`, [c1.id]), 'mayoreo_fijo')), 'con la tarifa al por mayor más alta que la de Mercados, el confirmado paga la menor; cambiarla no toca lo ya pedido, y ni la marca ni la comisión se editan');
+    // Con la tarifa cambiada y la confirmación quitada, el pedido vivo termina con la suya: «Tengo menos», cobrar, lo que faltó y devolver todo.
+    r = await CON(B, false, 'Vende sobre todo al detalle');
+    ok(r.ok && (await estado()) === 'quitada' && (await cob()) === deMerc && avisados.some(([t, v]) => t === 'biz_may_desconf' && v.motivo === 'Vende sobre todo al detalle' && v.comision === `${deMerc / 100} %`), 'quitarla pide motivo, avisa y vuelve a la de Mercados');
     await q(`delete from fee_rules where id = $1::bigint`, [bpAntes]); bpAntes = null;
+    const lc = (await M.vistaMayoreo(C1, { negocio: B })).lineas[0].id; r = await M.proponerMenos(B, C1, [{ linea: lc, q: 5 }], DUENA); const rc = await M.decidirMenos(U, C1, true, r.total), pc1 = await pago(c1.id), sub5 = 5 * 1600;
+    ok(rc.cobro === 'cobrado' && pc1.monto === r.total && pc1.fee === C.comisionMayor(sub5, deMayor) + kc.serv + kc.peq && P.cobros.at(-1).fee === pc1.fee, `con menos cajas cobra con su ${deMayor / 100} % sobre lo que quedó`);
+    const dc = C.devolucionDeFalta({ q: 5, unit: 1600, tax: cat.productos.find((p) => p.id === COLA).tax }, 1);
+    ok((await M.faltoMayoreo(B, C1, lc, 1, DUENA)).ok && (await pago(c1.id)).dev === dc && (await pago(c1.id)).fee === pc1.fee && (await op(C1)).bp === deMayor && (await M.cancelarMayoreoNegocio(B, C1, 'otro', DUENA)).ok && (await pago(c1.id)).dev === pc1.monto, 'lo que faltó y la cancelación devuelven lo cobrado, una vez, con la misma comisión del pedido');
+    r = await pedir([cola(10)]); ok((await op(r.numero)).bp === deMerc, 'y el siguiente pedido, sin confirmación, paga la de Mercados'); await cerrar(r.numero);
+    // Dejar la subcategoría: la confirmación deja de valer y no vuelve sola.
+    FIRMA = de(JEFA); await CON(OTRO, true, 'Vimos su licencia'); const con0 = await cob(OTRO);
+    const sub = (x) => q(`update businesses set subcategory_ids = array[$2] where id = $1`, [OTRO, x]);
+    await sub('NEG-MERC-01'); const fuera = await estado(OTRO), fb = await cob(OTRO); await sub('NEG-MERC-17');
+    ok(con0 === deMayor && fuera === null && fb === deMerc && (await estado(OTRO)) === 'pendiente' && (await cob(OTRO)) === deMerc && (await q1(`select staff_id from mayorista_confirmaciones where business_id = $1 order by id desc limit 1`, [OTRO])).staff_id === null, 'si deja la categoría Mayorista, la confirmación ya no vale, y al volver hay que confirmarlo otra vez');
+    const ADMI = cargarApp('apps/web/lib/mayoristas-admin.ts', S);
+    await q(`insert into mayoreo_settings (business_id, city_id, enabled) values ($1, 'hzl', true)`, [OTRO]);
+    const lista = async (cities = []) => { const t = []; let d = null; do { const x = await ADMI.mayoristasPorConfirmar({ cities }, d); t.push(...x.filas); d = x.mas; } while (d); return t.map((x) => x.negocio); }, L0 = await lista();
+    ok(L0.includes(OTRO) && !L0.includes(B) && !L0.includes(TIENDA) && new Set(L0).size === L0.length && L0.length === (await ADMI.cuantosPorConfirmar({ cities: [] })) && !(await lista(['abe'])).includes(OTRO), 'la lista de los que esperan: los que venden por caja sin decisión, de sus ciudades');
+    const M3 = await ADMI.mayoristaDe(B); ok(M3.estado === 'quitada' && M3.historia.length === 2 && M3.historia[0].quien === 'Jefa Prd3' && M3.bpSin === deMerc && M3.bpConfirmado === deMayor && (await ADMI.mayoristaDe(TIENDA)) === null, 'el 360° dice quién, cuándo y por qué, y las dos comisiones');
+    await q(`update staff_members set status = 'removed' where user_id = any($1::uuid[])`, [[JEFA, MIA]]);
+    await q(`update items set stock_left = $2 where id = $1::bigint`, [COLA, antes - 10]); // como estaba antes de este bloque
 
     console.log('3 · La base cierra los escalones');
     const X = await item('Escalones prd3'), mal = async (esc, h) => no(caja(X, { esc }), h);
@@ -146,7 +188,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     const dos = await Promise.all([M.faltoMayoreo(B, A1, linA1, 1, DUENA), M.faltoMayoreo(B, A1, linA1, 1, DUENA)]);
     ok(dos.filter((x) => x.ok).length === 1 && (await pago(a1.id)).dev === dev && P.devueltas.filter((x) => x.llave.startsWith(`mfal-${linA1}`)).length === 1, `dos toques a la vez: vuelve una sola vez la caja y su impuesto (${(dev / 100).toFixed(2)})`);
     const f1 = await M.facturaMayoreo(A1, { userId: U });
-    ok(f1.pago.devuelto === dev && f1.total === nuevo - dev && f1.lineas.length === 1 && f1.lineas[0].cajas === 3 && f1.lineas[0].faltaron === 1 && f1.lineas[0].unidades === 72 && f1.pagoTexto.es.includes('devuelto'), 'la factura dice 3 cajas (72 latas), 1 que faltó y lo devuelto');
+    ok(f1.pedido < f1.fecha && f1.pago.devuelto === dev && f1.total === nuevo - dev && f1.lineas.length === 1 && f1.lineas[0].cajas === 3 && f1.lineas[0].faltaron === 1 && f1.lineas[0].unidades === 72 && f1.pagoTexto.es.includes('devuelto'), 'la factura dice 3 cajas (72 latas), 1 que faltó y lo devuelto');
     const qa = await quedan(COLA); r = await M.cancelarMayoreoNegocio(B, A1, 'sin_existencias', DUENA);
     ok(r.ok && (await pago(a1.id)).dev === nuevo && P.devueltas.filter((x) => x.llave.startsWith(`ccx-${a1.id}`)).length === 1 && (await quedan(COLA)) === qa + 3, 'si después cancela, vuelve el resto del dinero una vez y al inventario solo las 3 que había');
     ok((await M.cancelarMayoreoNegocio(B, A1, 'otro', DUENA)).ok && (await pago(a1.id)).dev === nuevo, 'un segundo toque no devuelve otra vez');

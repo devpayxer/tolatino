@@ -23,7 +23,7 @@ export const TIPO_COMISION: Record<string, Bi> = {
 // Qué operaciones cobra cada comisión (operations.kind) y, para las de pedidos, qué categoría de negocio las tiene.
 const OPS: Record<string, string[]> = {
   ped: ["order"], merc: ["market_order"], cita: ["appointment", "quote", "visit"], bol: ["tickets"], apt: ["hold"], rsv: ["table"], plan: ["plan"], renta: ["rental"],
-  fiesta: ["party"], viaje: ["trip", "shipment"], noche: ["night"], insc: ["enrollment"], evp: ["private_event"], mayor: [], // P-3 · mayor: los mayoristas (es_mayorista), vendan ya o no
+  fiesta: ["party"], viaje: ["trip", "shipment"], noche: ["night"], insc: ["enrollment"], evp: ["private_event"], mayor: [], // P-3 · mayor: los mayoristas confirmados por el equipo, vendan ya o no; sin confirmar pagan la de Mercados (merc)
 };
 const CAT: Record<string, string> = { ped: "NEG-FOOD", merc: "NEG-MERC" };
 const pct = (bp: number) => `${(bp / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })} %`;
@@ -62,7 +62,7 @@ async function faltan(x: Cambio, k: string): Promise<{ id: string; nombre: strin
   return (await qAcceso<{ id: string; nombre: string; city: string }>({ sistema: "comision-aviso" },
     `select b.id, b.name as nombre, b.city_id as city from businesses b join stripe_accounts a on a.business_id = b.id and a.charges_enabled
       where b.status = 'active' and ($1::text is null or b.city_id = $1::text)
-        and (b.category_id = any($2::text[]) or exists (select 1 from operations o where o.business_id = b.id and o.kind = any($3::text[])) or $6::boolean and es_mayorista(b.id))
+        and (b.category_id = any($2::text[]) or exists (select 1 from operations o where o.business_id = b.id and o.kind = any($3::text[])) or $6::boolean and mayorista_estado(b.id) = 'confirmado')
         -- Un cambio de fee_rules de pedidos no toca una ciudad con Márgenes propios (ahí la comisión de pedidos es la de su regla).
         and not ($4::boolean and (select comision_bp from margen_vigente(b.city_id)) is not null)
         and not exists (select 1 from notif_once n where n.key = $5::text || b.id)

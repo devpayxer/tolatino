@@ -3,7 +3,7 @@
 const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'mayoreoPrecioDeLaBase', RL = 'rlsTablasDelicadas';
-const L = 'apps/web/lib/', M = L + 'mayoreo.ts', K = L + 'mayoreo-comun.ts', E = L + 'encargos.ts', CI = L + 'encargos-ciclo.ts', S = 'packages/db/migrations/0557_mayoreo.sql', AP = 'apps/web/app/panel/acciones-mayoreo.ts';
+const L = 'apps/web/lib/', M = L + 'mayoreo.ts', K = L + 'mayoreo-comun.ts', E = L + 'encargos.ts', CI = L + 'encargos-ciclo.ts', S = 'packages/db/migrations/0557_mayoreo.sql', AP = 'apps/web/app/panel/acciones-mayoreo.ts', PL = 'apps/web/app/admin/acciones-planes.ts';
 const casos = [
   [G, M, 'unit = pr.cents + E.extra;', 'unit = l.visto;'],
   [G, M, 'if (l.visto !== unit) cambio.push(', 'if (false) cambio.push('],
@@ -30,6 +30,19 @@ const casos = [
   [G, S, 'before insert on drive_deliveries for each row execute function mayoreo_sin_reparto()', 'before insert on drive_deliveries for each row when (false) execute function mayoreo_sin_reparto()'],
   [G, M, 'where operation_id = $1::bigint and not $2::boolean', 'where operation_id = $1::bigint and $2::boolean is not null'],
   [G, AP, 'if (!conDinero(a)) return SIN_DINERO;', ''],
+  // Mayorista confirmado.
+  [G, S, 'mayoreo_comision_bp(new.business_id) then raise', 'new.mayoreo_bp then raise'],
+  [G, S, 'then least(d.mayor, d.merc) else', 'then d.mayor else'],
+  [G, S, "coalesce(mayorista_estado(p_negocio) = 'confirmado', false)", 'true'],
+  [G, S, "f.kind = 'merc' and f.effective_from <= now() order by f.effective_from desc, f.id desc limit 1)) as merc", "f.kind = 'mayor' and f.effective_from <= now() order by f.effective_from desc, f.id desc limit 1)) as merc"],
+  [G, S, 'coalesce((select m.comision_bp from margen_vigente(b.city_id) m),', 'coalesce((select null::int),'],
+  [G, S, "check (kind not in ('merc', 'mayor') or fixed_cents = 0)", 'check (fixed_cents >= 0)'],
+  [G, S, 'es_su_negocio(new.staff_id, array[new.business_id]) or ', ''],
+  [G, S, 'before update or delete on mayorista_confirmaciones', 'before delete on mayorista_confirmaciones'],
+  [G, S, 'after update of category_id, subcategory_ids on businesses', 'after update of name on businesses'],
+  [G, M, 'mayoreo_comision_bp(b.id) as bp', '500 as bp'],
+  [G, PL, 'if (!s || !s.puede("plan", "aprobar")) return { ok: false, mensaje: E2("Tu rol no confirma', 'if (!s) return { ok: false, mensaje: E2("Tu rol no confirma'],
+  [G, PL, "    await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [id]);\n", ''],
   [RL, S, "create policy acceso on compradores to tolatino_app\n  using (coalesce((select acceso_texto()) like 'sistema:%', false)", 'create policy acceso on compradores to tolatino_app\n  using ((select acceso_ve_todo())'],
   [RL, S, 'alter table operation_comprador force row level security;\n', ''],
 ];

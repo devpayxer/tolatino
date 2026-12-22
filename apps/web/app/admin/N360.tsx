@@ -81,6 +81,7 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "negocio.suspender": E2("suspendió", "suspended"), "negocio.cerrar": E2("cerró", "closed"), "negocio.restaurar": E2("restauró", "restored"),
   "negocio.cierre_temporal": E2("cerró temporalmente", "temporarily closed"), "negocio.reabrir": E2("reabrió", "reopened"),
   "negocio.dueno.cambiar": E2("cambió el dueño de", "changed the owner of"),
+  "negocio.mayorista.confirmar": E2("confirmó como mayorista a", "confirmed as a wholesaler"), "negocio.mayorista.quitar": E2("quitó la confirmación de mayorista de", "removed the wholesaler confirmation from"),
   "negocio.pagos.pausar": E2("pausó los pagos al banco de", "paused payouts for"),
   "plan.cortesia": E2("dio Pro de cortesía a", "gave Courtesy Pro to"), "plan.quitar_cortesia": E2("quitó la cortesía a", "removed the courtesy from"),
   "plan.extender_prueba": E2("extendió la prueba de", "extended the trial of"),

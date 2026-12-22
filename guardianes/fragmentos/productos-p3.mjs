@@ -2,6 +2,8 @@
 //   - Precio, escalón, oferta, impuesto, mínimo, cargos y comisión salen de la base; lo que vio la persona (cada precio y el total) solo se compara, ANTES de retener.
 //   - El escalón y las existencias suman todas las líneas del producto; el tope de la tarjeta se mide sobre lo que se retiene.
 //   - Candados: el cobro antes que la operación. Lo que falta después de aceptar vuelve una vez (llave por línea), en la misma transacción.
+//   - La comisión la dice un solo sitio (mayoreo_comision_bp en la base): «mayor» solo con el mayorista confirmado por el equipo; si no, la de Mercados. La confirmación es solo
+//     de inserción, con quién y por qué, nunca en el negocio propio, y deja de valer si el negocio deja de ser mayorista.
 //   - Con menos cajas hace falta el «sí» del cliente, con el total que vio; la base no deja subir cantidad ni total. Las cajas que no hay no vuelven al inventario.
 //   - Nunca con repartidor, oferta ni DoorDash; nunca alcohol ni tabaco; una caja no se vende como artículo suelto. Lo dice la base.
 //   - Los datos del comprador: esa persona y ese mayorista; el equipo no. Lo que se paga en el local no sale como cobrado.
@@ -9,8 +11,8 @@
 const G = "mayoreoPrecioDeLaBase";
 export const NOMBRE = G;
 export function mayoreoPrecioDeLaBase({ readFileSync, existsSync, falla, sinComent }) {
-  const L = "apps/web/lib/", M = L + "mayoreo.ts", K = L + "mayoreo-comun.ts", E = L + "encargos.ts", CI = L + "encargos-ciclo.ts", R = L + "reparto-comun.ts", ME = L + "mercado.ts", CO = L + "cobros.ts", AP = "apps/web/app/panel/acciones-mayoreo.ts", S = "packages/db/migrations/0557_mayoreo.sql", MD = "packages/db/mapa-de-datos.json";
-  for (const f of [M, K, E, CI, R, ME, CO, AP, S, MD]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo del mayoreo");
+  const L = "apps/web/lib/", M = L + "mayoreo.ts", K = L + "mayoreo-comun.ts", E = L + "encargos.ts", CI = L + "encargos-ciclo.ts", R = L + "reparto-comun.ts", ME = L + "mercado.ts", CO = L + "cobros.ts", AP = "apps/web/app/panel/acciones-mayoreo.ts", PL = "apps/web/app/admin/acciones-planes.ts", MA = L + "mayoristas-admin.ts", S = "packages/db/migrations/0557_mayoreo.sql", MD = "packages/db/mapa-de-datos.json";
+  for (const f of [M, K, E, CI, R, ME, CO, AP, PL, MA, S, MD]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo del mayoreo");
   const m = sinComent(M), k = sinComent(K), s = readFileSync(S, "utf8").replace(/^\s*--.*$/gm, ""), no = (f, t) => falla(G, f, 0, t);
   const fn = (t, n) => { const i = t.search(new RegExp(`(?:async )?function ${n}\\(`)); return i < 0 ? "" : t.slice(i, t.indexOf("\n}", i)); };
   const pide = (f, t, x, msg) => { if (!(typeof x === "string" ? t.includes(x) : x.test(t))) no(f, msg); };
@@ -53,6 +55,22 @@ export function mayoreoPrecioDeLaBase({ readFileSync, existsSync, falla, sinCome
     ["if rest then raise exception", "nada restringido en un pedido de mayoreo"], ["if new.driver_id is not null then raise exception", "sin repartidor"], ["before insert on delivery_offers for each row execute function mayoreo_sin_reparto()", "sin ofertas"], ["before insert on drive_deliveries for each row execute function mayoreo_sin_reparto()", "sin DoorDash"],
     ["or new.qty > old.qty", "la cantidad solo baja"], ["hint = 'mayoreo_sube'", "el total solo baja"], ["not mayoreo_puede_salir(new.id)", "no sale ni se entrega sin cobrar"], ["(new.mayoreo, new.mayoreo_bp, new.mode, new.pay_mode) is distinct from", "la marca y la comisión no cambian"],
     ["new.total_cents > cfg_int('mayoreo_tope_cents')", "el tope con tarjeta"]]) pide(S, s, x, `la base: ${t}`);
+  // Mayorista confirmado: una sola cuenta de la comisión, y quién la cambia.
+  for (const [x, t] of [["if new.mayoreo_bp is distinct from mayoreo_comision_bp(new.business_id) then raise exception", "el pedido nace con la comisión que rige para ese negocio"],
+    ["select mayoreo_comision_de(p_negocio, coalesce(mayorista_estado(p_negocio) = 'confirmado', false)) $$", "la comisión «mayor» es solo del mayorista confirmado"],
+    ["select case when p_confirmado then least(d.mayor, d.merc) else d.merc end from (", "con la confirmación paga la menor de las dos comisiones"],
+    ["(select f.rate_bp from fee_rules f where f.kind = 'merc' and f.effective_from <= now() order by f.effective_from desc, f.id desc limit 1)) as merc", "sin confirmar, la de Mercados que rige hoy"],
+    ["coalesce((select m.comision_bp from margen_vigente(b.city_id) m),", "sin confirmar, primero la de Márgenes de su ciudad"],
+    ["check (kind not in ('merc', 'mayor') or fixed_cents = 0)", "ninguna de las dos lleva un monto fijo que el pedido no congela"],
+    ["where es_mayorista(p_negocio) $$", "sin la categoría Mayorista no hay confirmación"], ["check (staff_id is not null or not confirmado)", "confirmar lleva nombre"],
+    ["es_su_negocio(new.staff_id, array[new.business_id]) or not exists", "nadie confirma su propio negocio, y solo alguien activo del equipo"],
+    ["before update or delete on mayorista_confirmaciones for each row execute function reparto_solo_insercion()", "la historia de la confirmación no se edita ni se borra"],
+    ["after update of category_id, subcategory_ids on businesses for each row\n  when ((old.category_id, old.subcategory_ids) is distinct from (new.category_id, new.subcategory_ids)) execute function businesses_deja_mayorista()", "al dejar la categoría, la confirmación deja de valer"]]) pide(S, s, x, `la base: ${t}`);
+  pide(M, fn(m, "reglasMayoreo"), "mayoreo_comision_bp(b.id) as bp", "la comisión se pregunta a la base, con su negocio");
+  for (const f of [M, MA, "apps/web/app/panel/Mayoreo.tsx", "apps/web/app/admin/N360Dinero.tsx", "apps/web/app/admin/MayoristasPorConfirmar.tsx"]) if (/fee_rules|commission_bp|comision_bp from/.test(sinComent(f))) no(f, "la comisión del mayoreo no se calcula fuera de la base");
+  const pl = sinComent(PL), mc = fn(pl, "mayoristaConfirmar");
+  for (const [x, t] of [['if (!s || !s.puede("plan", "aprobar")) return', "con el permiso de las comisiones"], ["if (m.length < 3) return", "con motivo"], ["const city = await negocioMio(s, id);", "de sus ciudades"], ["if (await esSuNegocio(db(), s.id, id)) return", "nunca el suyo"],
+    ["pg_advisory_xact_lock(hashtext('pedido:' || $1))", "con el candado de los pedidos de ese negocio"], ["await auditar(c, {", "con su auditoría en la misma transacción"]]) if (!mc.includes(x)) no(PL, `confirmar o quitar a un mayorista: ${t}`);
   // Los datos.
   pide(M, m, "from operation_comprador where operation_id = $1::bigint and not $2::boolean", "el equipo no lee los datos del comprador");
   pide(MD, readFileSync(MD, "utf8"), /"compradores": \{ "reglas": \[ \{ "col": "user_id", "accion": "borrar"/, "con la cuenta se borra el perfil del comprador");

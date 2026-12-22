@@ -1,6 +1,8 @@
 // P-3, pieza 2 (plan docs/diseno/plan/productos-p3.md) · Mayoreo en el navegador (teléfono 390 y escritorio): el mayorista enciende y pone un producto por caja
 // en Tu herramienta; la ficha dice caja, precio por unidad, escalones y mínimo; se pide con día, hora y datos del negocio; si el precio cambió, lo dice; el panel
 // lo lista por día y contesta «Tengo menos»; el cliente decide y ve la factura (pantalla y PDF, nadie más); el panel lo entrega; el Super Admin lo cuenta.
+// Mayorista confirmado: el panel dice que está pendiente y lo que paga; el equipo lo ve en la lista, lo confirma y lo quita con motivo. Y lo demás del pedido: caja con
+// opciones, pagar en el local, «Faltó algo», entrega en inglés, «No, gracias» y cancelar (cliente y negocio).
 // Crea sus datos; al terminar suspende el negocio y deja el interruptor como estaba. Uso: node pruebas/e2e/prd3-mayoreo-ui.cjs
 const ENT = require('../lib/entorno.cjs');
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
@@ -34,6 +36,11 @@ const persona = (tel, nombre) => sql(`insert into users (phone, phone_verified_a
     const item = (es, en, c) => sql(`insert into items (business_id, module, name, price_cents, shop_kind, unit, stock_mode, stock_left, sell, status) values ('${N}', 'shop', '{"es":"${es}","en":"${en}"}', ${c}, 'unid', 'u', 'qty', 200, true, 'live') returning id`);
     const COLA = item('Refresco de cola', 'Cola soda', 1800), ARROZ = item('Arroz largo', 'Long rice', 3200);
     sql(`insert into item_mayoreo (item_id, business_id, city_id, enabled, empaque, trae, unidad, min_cajas, escalones) values (${COLA}, '${N}', 'hzl', true, 'caja', 24, '{"es":"latas","en":"cans"}', 1, '[{"n":5,"c":1700},{"n":10,"c":1600}]')`);
+    const SABOR = sql(`insert into option_groups (business_id, name, required, max_pick, options) values ('${N}', '{"es":"Sabor","en":"Flavor"}', true, 1, '[{"es":"Limón","en":"Lime","cents":0,"on":true},{"es":"Uva","en":"Grape","cents":200,"on":true}]') returning id`);
+    const AGUA = item('Agua de sabor', 'Flavored water', 2400);
+    sql(`update items set group_ids = array[${SABOR}]::bigint[] where id = ${AGUA}; insert into item_mayoreo (item_id, business_id, city_id, enabled, empaque, trae, unidad, min_cajas, escalones) values (${AGUA}, '${N}', 'hzl', true, 'caja', 12, '{"es":"botellas","en":"bottles"}', 1, '[]')`);
+    sql(`insert into user_addresses (user_id, label, street, zip, city_id, state, is_default, geo, geo_quality) values ('${cli}', 'casa', '22 N Church St', '18201', 'hzl', 'PA', true, st_geogfromtext('POINT(-75.9746 40.9584)'), 'numero')`);
+    const pc = (conf) => `${Number(sql(`select mayoreo_comision_de('${N}', ${conf})`)) / 100} %`;
     NN.tarjeta(T.CLI);
 
     b = await chromium.launch(); const err = [];
@@ -53,6 +60,9 @@ const persona = (tel, nombre) => sql(`insert into users (phone, phone_verified_a
     await foto(h, 'caja-d'); await clic(h.getByRole('button', { name: 'Guardar', exact: true }));
     ok(await espera(h.getByText(/Caja de 20 libras · \$32/)), 'el producto queda por caja, con su precio por libra');
     await foto(h, 'ajustes-d'); await t.goto(B + `/panel/${N}/vendes/herramienta`); ok(await espera(t.getByText('Vendo al por mayor')), 'se ve lo de la captura 1'); await foto(t, 'ajustes-m');
+
+    ok(await espera(h.getByText(`Pendiente de confirmar por To’Latino. Ya puedes vender por caja; mientras tanto la comisión es del ${pc(false)}`, { exact: false })) && (await dice(h)).includes(`Con la confirmación, ${pc(true)}.`), `pendiente de confirmar: dice lo que paga (${pc(false)}) y lo que pagará (${pc(true)})`);
+    await foto(h, 'confirmado-pendiente-d'); await foto(t, 'confirmado-pendiente-m');
 
     console.log('2 · La ficha del mayorista');
     await m.goto(B + `/n/${N}?tab=svc`);
@@ -129,6 +139,80 @@ const persona = (tel, nombre) => sql(`insert into users (phone, phone_verified_a
     await a.goto(B + `/admin/transacciones?tab=may`);
     ok(await espera(a.getByText('MAYOREO VIVO AHORA')) && await espera(a.getByText(new RegExp(`Pedido al por mayor ${P}`))), 'los números de mayoreo y su etiqueta');
     await foto(a, 'admin-d', false);
+
+    console.log('8 · Mayorista confirmado');
+    await a.goto(B + '/admin/planes?tab=fees'); ok(await espera(a.getByText('Pedidos al por mayor', { exact: true })) && await espera(a.getByText('Mayoristas por confirmar')), 'Planes › Comisiones: la clase y cuántos esperan'); await foto(a, 'confirmado-planes-d');
+    await clic(a.getByText('Mayoristas por confirmar')); await a.waitForURL(/planes\/mayoristas/);
+    for (let i = 0; i < 20 && !(await vis(a.getByText(`Mayorista Prueba ${RUN}`))) && await vis(a.getByRole('button', { name: 'Ver más' })); i++) { await clic(a.getByRole('button', { name: 'Ver más' })); await a.waitForTimeout(700); }
+    ok(await espera(a.getByText(`Mayorista Prueba ${RUN}`)), 'la lista de los que esperan'); await foto(a, 'confirmado-lista-d');
+    await clic(a.getByText(`Mayorista Prueba ${RUN}`)); await a.waitForURL(/negocios\/.*tab=din/);
+    ok(await espera(a.getByText('Pendiente de confirmar', { exact: true })), 'su 360° › Dinero'); await foto(a, 'confirmado-360-pendiente-d');
+    const decide = async (boton, cta, motivo) => { await clic(a.getByRole('button', { name: boton, exact: true })); await a.locator('textarea').first().fill(motivo); await foto(a, `confirmado-${cta.toLowerCase()}-d`, false); await clic(a.getByRole('button', { name: cta, exact: true })); };
+    const est = async (x) => { for (let i = 0; i < 40 && sql(`select mayorista_estado('${N}')`) !== x; i++) await a.waitForTimeout(250); return sql(`select mayorista_estado('${N}')`) === x; };
+    await decide('Confirmar mayorista', 'Confirmar', 'Vimos su licencia de mayorista.');
+    ok(await est('confirmado') && await espera(a.getByText('Mayorista confirmado', { exact: true })) && await espera(a.getByText(/Adela Prd3 · Vimos su licencia/)), 'confirmado, con quién y por qué'); await foto(a, 'confirmado-360-d');
+    ok(sql(`select count(*) from notifications where user_id = '${due}' and tpl = 'biz_may_conf'`) === '1' && sql(`select count(*) from audit_entries where target_id = '${N}' and action = 'negocio.mayorista.confirmar'`) === '1', 'el dueño recibe el aviso y queda en la auditoría');
+    for (const [p, x] of [[h, 'd'], [t, 'm']]) { await p.goto(B + `/panel/${N}/vendes/herramienta`); ok(await espera(p.getByText(`Mayorista confirmado. La comisión de tus pedidos al por mayor pagados en To’Latino es del ${pc(true)}.`)), 'el panel lo dice con su comisión'); await foto(p, `confirmado-panel-${x}`); }
+
+    console.log('9 · Caja con opciones, pagar en el local y «Faltó algo»');
+    const num = async (p) => { await p.waitForURL(/\/mercado\/M-\d+/, { timeout: 30000 }); return p.url().split('/mercado/')[1].split('?')[0]; };
+    const cuando = async (p) => { const R = p.locator('[data-para-cuando] [role=radio]'); ok(await espera(R), 'la pantalla está lista'); await R.last().click(); await p.waitForTimeout(300); await R.last().click(); };
+    const carrito = async (p, lines) => { await p.goto(B + `/n/${N}?tab=svc`); await p.evaluate(([biz, l]) => localStorage.setItem('tl-mayoreo', JSON.stringify({ biz, lines: l })), [N, lines]); await p.goto(B + `/n/${N}/mercado?may=1`); ok(await espera(p.locator('[data-may-cajas]')), 'la pantalla está lista'); };
+    const st = (n) => sql(`select status || ':' || coalesce(stage, '') from operations where number = '${n}'`), llega = async (n, x) => { for (let i = 0; i < 48 && !st(n).startsWith(x); i++) await h.waitForTimeout(250); return st(n).startsWith(x); };
+    const abre = async (n) => { await h.goto(B + `/panel/${N}/hoy?det=merc:${n}`); ok(await espera(det.getByText(n)), 'la pantalla está lista'); };
+    const dev = (n) => Number(sql(`select refunded_cents from payments where operation_id = (select id from operations where number = '${n}')`));
+    await m.goto(B + `/n/${N}?tab=svc`); await clic(mas(m.locator(`[data-caja="${AGUA}"]`)));
+    await clic(m.getByText('Uva')); await foto(m, 'opciones-m', false); await clic(m.getByRole('button', { name: /Agregar al pedido/ })); await clic(m.getByRole('button', { name: /^Ordenar/ })); await m.waitForURL(/mercado\?may=1/);
+    ok(await espera(m.locator('[data-may-cajas]').getByText(/Uva/)) && await espera(m.locator('[data-may-cajas]').getByText(/\$26/)), 'la caja con su sabor y su precio ($24 + $2)');
+    await clic(m.getByRole('button', { name: 'Una más de Agua de sabor' })); await cuando(m); await clic(m.getByRole('radio', { name: /Efectivo en el local/ }));
+    const loc = await m.locator('[data-may-revisar]').innerText(); ok(/En el local, al recoger/.test(loc) && !/Cargo de servicio|se retiene/.test(loc), 'en el local: sin cargo de servicio ni retención');
+    await m.locator('[data-may-revisar]').scrollIntoViewIfNeeded(); await foto(m, 'local-revisar-m', false); await clic(m.getByRole('button', { name: 'Enviar pedido' })); const LO = await num(m);
+    ok(await espera(m.getByText('Pagas en el local al recoger.')), `${LO}: enviado`);
+    await abre(LO); await clic(det.getByRole('button', { name: 'Aceptar', exact: true })); ok(await llega(LO, 'confirmed'), 'aceptado sin cobrar');
+    await clic(det.getByText('Anotar cuántas cajas faltaron')); await foto(h, 'falto-d', false); await clic(det.getByRole('button', { name: 'Anotar lo que faltó' }));
+    ok(await espera(det.getByText(/faltaron 1/)), 'en el local, lo que faltó se anota');
+    await clic(det.getByRole('button', { name: 'Ya está armado' })); await clic(det.getByRole('button', { name: 'Lo recogió' })); ok(await llega(LO, 'done'), 'recogido');
+    await m.goto(B + `/mercado/${LO}`); ok(await espera(m.getByText('Faltó 1 caja')), 'el cliente ve lo que faltó'); await foto(m, 'local-estado-m');
+    await m.goto(B + `/mercado/${LO}/factura`); const fl = await dice(m); ok(/efectivo en el local/i.test(fl) && !/Cobrado/.test(fl) && /Faltó 1 caja: no se cobra\./.test(fl) && /Sabor: Uva/.test(fl) && /\(570\) 555-0999/.test(fl) && /DÍA DE RECOGER/i.test(fl), 'su factura: no dice cobrado, trae el sabor y los dos días'); await foto(m, 'local-factura-m');
+
+    console.log('10 · Entrega, en inglés');
+    const idioma = async (l) => { for (const p of [m, d, t]) await p.context().addCookies([{ name: 'tl_lang', value: l, url: B }]); };
+    await idioma('en'); await m.goto(B + `/n/${N}?tab=svc`); ok(await espera(m.locator(`[data-caja="${COLA}"]`)), 'la pantalla está lista'); await foto(m, 'en-ficha-m', false);
+    await carrito(m, [{ item: COLA, q: 6 }, { item: ARROZ, q: 2 }]);
+    await clic(m.locator('[data-para-cuando]').getByText('Delivery', { exact: true })); await cuando(m);
+    const ing = await m.locator('[data-pantalla="APP-NEG-MAY-PEDIDO"]').innerText(); ok(/Service fee/.test(ing) && /The wholesaler answers within/.test(ing) && !/[¿¡]|Pedido|Cargo|Caja|Entrega|Recoger|Hasta/.test(ing.replaceAll(`Mayorista Prueba ${RUN}`, '')), 'el pedido entero en inglés');
+    await foto(m, 'en-pedir-m'); await clic(m.getByRole('button', { name: 'Send order' })); const EN = await num(m);
+    ok(await espera(m.locator('[data-may-estado]').getByText(/Waiting for/)), `${EN}: enviado`);
+    ok(sql(`select mayoreo_bp from operations where number = '${EN}'`) === sql(`select mayoreo_comision_de('${N}', true)`) && sql(`select mayoreo_bp from operations where number = '${P}'`) === sql(`select mayoreo_comision_de('${N}', false)`), 'este pedido lleva la comisión de confirmado; el de antes sigue con la suya');
+    await t.goto(B + `/panel/${N}/hoy?det=merc:${EN}`); ok(await espera(t.getByRole('button', { name: 'I have fewer' })), 'el panel en inglés'); await foto(t, 'en-panel-m');
+    await t.goto(B + `/panel/${N}/vendes/herramienta`); ok(await espera(t.getByText(/Confirmed wholesaler\. The fee/)), 'y su confirmación'); await foto(t, 'confirmado-en-m');
+    await abre(EN); await clic(det.getByRole('button', { name: 'Aceptar', exact: true })); ok(await llega(EN, 'confirmed') && await espera(det.getByText('Anotar cuántas cajas faltaron')), 'aceptado y cobrado');
+    await clic(det.getByText('Anotar cuántas cajas faltaron')); await clic(det.getByRole('button', { name: 'Devolver lo que faltó' })); ok(await espera(det.getByText(/faltaron 1/)) && dev(EN) > 0, 'lo que faltó se devuelve');
+    await clic(det.getByRole('button', { name: 'Ya está armado' })); await llega(EN, 'confirmed:ready');
+    // Llega su día (la fecha de un encargo no se edita: se mueve sin los disparadores, solo aquí).
+    sql(`begin; set local session_replication_role = replica; update operation_encargos set fecha = current_date - 1 where operation_id = (select id from operations where number = '${EN}'); commit`);
+    await abre(EN); await clic(det.getByRole('button', { name: 'Salió', exact: true })); ok(await llega(EN, 'confirmed:on_the_way'), 'salió');
+    await m.goto(B + `/mercado/${EN}`); ok(await espera(m.getByText('Your order is on the way')), 'el cliente lo ve en camino'); await foto(m, 'en-camino-m');
+    await clic(det.getByRole('button', { name: 'Entregado', exact: true })); ok(await llega(EN, 'done'), 'entregado');
+    await d.goto(B + `/mercado/${EN}`); ok(await espera(d.getByText('Order delivered')) && !/[¿¡]|Entregado|Factura|Faltaron|Cargo|Devuelto/i.test((await d.locator('[data-pantalla="APP-NEG-MAY-ESTADO"]').innerText()).replaceAll(`Mayorista Prueba ${RUN}`, '')), 'entregado, todo en inglés'); await foto(d, 'en-entregado-d');
+    await d.goto(B + `/mercado/${EN}/factura`); ok(await espera(d.locator('[data-factura]').getByText(`Invoice ${EN}`)), 'la factura en inglés'); await foto(d, 'en-factura-d');
+    const fs = require('fs'); for (const [n, l] of [[EN, 'en'], [EN, 'es'], [LO, 'es']]) fs.writeFileSync(`${OUT}p3m-factura-${n === EN ? 'entrega' : 'local'}-${l}.pdf`, await (await m.request.get(B + `/mercado/${n}/factura/pdf?l=${l}`)).body());
+    await idioma('es');
+
+    console.log('11 · «No, gracias» y cancelar');
+    const otroMas = async () => { await carrito(m, [{ item: COLA, q: 4 }]); await cuando(m); await clic(m.getByRole('button', { name: 'Enviar pedido' })); return num(m); };
+    const NO = await otroMas(); await abre(NO); await clic(det.getByRole('button', { name: 'Tengo menos' })); await clic(det.getByRole('button', { name: /menos|Restar|Quitar|−|-/i }).first()); await clic(det.getByRole('button', { name: 'Mandar al cliente' })); ok(await espera(det.getByText(/Le dijiste que tienes menos/)), 'la pantalla está lista');
+    await m.goto(B + `/mercado/${NO}`); await clic(m.getByRole('button', { name: 'No, gracias' })); ok(await llega(NO, 'cancelled') && await espera(m.getByText('No se cobró nada.', { exact: false })), '«No, gracias»: cancelado y sin cobrar'); await foto(m, 'nogracias-m');
+    const CX = await otroMas(); await clic(m.getByRole('button', { name: 'Cancelar pedido' })); ok(await espera(m.locator('[data-may-cancelar]')), 'pregunta antes'); await foto(m, 'cancelar-m'); await clic(m.getByRole('button', { name: 'Sí, cancelar el pedido' }));
+    ok(await llega(CX, 'cancelled') && await espera(m.locator('[data-may-estado]').getByText('Pedido cancelado')), 'el cliente lo cancela'); await foto(m, 'cancelado-m');
+    const CN = await otroMas(); await abre(CN); await clic(det.getByRole('button', { name: 'Aceptar', exact: true })); await llega(CN, 'confirmed'); await clic(det.getByRole('button', { name: 'Cancelar pedido' }));
+    await clic(det.getByRole('button', { name: /abre ese día/ })); await foto(h, 'cancelar-negocio-d', false); await clic(det.getByRole('button', { name: 'Sí, cancelar' }));
+    ok(await llega(CN, 'cancelled') && dev(CN) > 0, 'el negocio lo cancela con motivo y vuelve lo cobrado'); await m.goto(B + `/mercado/${CN}`); ok(await espera(m.getByText(/Te devolvimos \$/)), 'y el cliente lo ve'); await foto(m, 'cancelado-negocio-m');
+
+    console.log('12 · Quitar la confirmación');
+    await a.goto(B + `/admin/negocios/${N}?tab=din`); await decide('Quitar la confirmación', 'Quitar', 'Vende sobre todo al detalle.');
+    ok(await est('quitada') && await espera(a.getByText('Confirmación quitada', { exact: true })), 'quitada, con su motivo'); await foto(a, 'confirmado-quitada-d');
+    await h.goto(B + `/panel/${N}/vendes/herramienta`); ok(await espera(h.getByText('To’Latino quitó tu confirmación de mayorista.', { exact: false })), 'el panel lo dice');
     ok(!err.length, `sin errores en el navegador ${err.slice(0, 3).join(' | ')}`);
     console.log('\n✓ prd3-mayoreo-ui');
   } catch (e) { console.log('  ✗', e.message); process.exitCode = 1; }

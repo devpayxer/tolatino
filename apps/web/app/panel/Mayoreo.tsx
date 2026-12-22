@@ -92,6 +92,7 @@ export function mayoreoDetalle(c: Ctx, v: MayoreoVista): Sec {
   return { blocks: out, ed: null };
 }
 
+const pc = (bp: number) => `${bp / 100} %`;
 /* ── Tu herramienta: los ajustes y «Vender por caja» ── */
 type Edit = { id: string; empaque: string; trae: string; es: string; en: string; sueltas: boolean; min: number; esc: { n: string; c: string }[] };
 const abrirCaja = (p: ProductoPanel): Edit => { const m = p.mayoreo; return { id: p.id, empaque: m?.empaque ?? "caja", trae: m ? String(m.trae) : "", es: m?.unidad.es ?? "", en: m?.unidad.en ?? "", sueltas: m?.sueltas ?? false, min: m?.min ?? 1,
@@ -108,6 +109,11 @@ export function mayoreoHerramienta(c: Ctx): (Bloque | null)[] {
     !aj.disponible ? { type: "note", tone: "info", t: E2("El mayoreo todavía no está disponible en tu ciudad.", "Wholesale is not available in your city yet.") } : null,
     { type: "rows", items: [fila("store", E2("Vendo al por mayor", "I sell wholesale"), E2("Tu página ofrece «Ordenar» con tus cajas.", "Your page offers “Order” with your cases."), aj.on, () => guardar({ on: !aj.on })),
       fila("users", E2("Solo a negocios", "Businesses only"), E2("Piden los datos de su negocio antes de enviar.", "They fill in their business details before sending."), aj.soloNegocios, () => guardar({ soloNegocios: !aj.soloNegocios }))] },
+    // La confirmación del equipo y la comisión que rige hoy para este negocio: las dos salen del servidor.
+    aj.confirmacion ? { type: "note", tone: aj.confirmacion === "confirmado" ? "info" : "warn", icon: aj.confirmacion === "confirmado" ? "check" : "clock", t: aj.confirmacion === "confirmado"
+      ? E2(`Mayorista confirmado. La comisión de tus pedidos al por mayor pagados en To’Latino es del ${pc(aj.bp)}.`, `Confirmed wholesaler. The fee on your wholesale orders paid on To’Latino is ${pc(aj.bp)}.`)
+      : aj.confirmacion === "quitada" ? E2(`To’Latino quitó tu confirmación de mayorista. Puedes seguir vendiendo por caja; la comisión de esos pedidos es del ${pc(aj.bp)}, la misma de tus pedidos de siempre.`, `To’Latino removed your wholesaler confirmation. You can keep selling by the case; the fee on those orders is ${pc(aj.bp)}, the same as your regular orders.`)
+        : E2(`Pendiente de confirmar por To’Latino. Ya puedes vender por caja; mientras tanto la comisión es del ${pc(aj.bp)}, la misma de tus pedidos de siempre. Con la confirmación, ${pc(aj.bpConfirmado)}.`, `Awaiting confirmation by To’Latino. You can already sell by the case; until then the fee is ${pc(aj.bp)}, the same as your regular orders. Once confirmed, ${pc(aj.bpConfirmado)}.`) } : null,
     pasoSrv({ t: E2("Pedido mínimo", "Order minimum"), s: E2("En dinero, sin impuesto ni envío. Recoger y entrega.", "In dollars, before tax and delivery. Pickup and delivery."), n: aj.minimo, fmt: (n) => (n ? money(n) : E2("Sin mínimo", "No minimum")), sig: (n, d) => (d < 0 ? Math.max(0, n - 2500) : Math.min(1000000, n + 2500)), save: (n) => guardar({ minimo: n }) }),
     { type: "rows", k: E2("FORMAS DE PAGO", "PAYMENT METHODS"), items: [fila("card", E2("Tarjeta en To’Latino", "Card on To’Latino"), E2("Necesaria para entregar.", "Required to deliver."), aj.app, () => guardar({ app: !aj.app })),
       fila("dollar", E2("Efectivo al recoger", "Cash at pickup"), undefined, aj.efectivo, () => guardar({ efectivo: !aj.efectivo })), fila("card", E2("Tarjeta en tu caja al recoger", "Card at your register at pickup"), undefined, aj.tarjetaLocal, () => guardar({ tarjetaLocal: !aj.tarjetaLocal }))] },

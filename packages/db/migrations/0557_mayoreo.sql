@@ -2,7 +2,10 @@
 --   · item_mayoreo: la caja de un producto (empaque, cuántas trae y de qué, si se venden sueltas, mínimo y hasta 4 escalones que solo bajan de precio).
 --     Nunca alcohol, tabaco ni otro artículo restringido; ni por peso; ni con «cantidad por día» (solo existencias fijas).
 --   · mayoreo_settings: del negocio: encendido, mínimo del pedido en dinero, quién compra y cómo se paga.
---   · operations.mayoreo (falso de fábrica) y operations.mayoreo_bp: la marca y la comisión, congeladas al crear el pedido (fee_rules, clase nueva «mayor»).
+--   · operations.mayoreo (falso de fábrica) y operations.mayoreo_bp: la marca y la comisión, congeladas al crear el pedido. La comisión la dice un solo sitio,
+--     mayoreo_comision_bp(negocio): mayorista confirmado por el equipo, la clase nueva «mayor» de fee_rules (nace en 5 %); sin confirmar, la que pagan sus
+--     pedidos de Mercados hoy (la de Márgenes de su ciudad o, sin ella, la clase «merc»).
+--   · mayorista_confirmaciones: quién confirmó o quitó, cuándo y por qué. Solo inserción. Si el negocio deja de ser mayorista, la base anota que ya no vale.
 --     Con la marca la base rechaza repartidor, oferta y DoorDash, y no deja salir ni terminar un pedido con tarjeta que no esté cobrado. Sin la marca, rechaza
 --     las cajas: con la app anterior o el interruptor apagado una caja no se vende como artículo suelto.
 --   · operation_line_mayoreo: la copia de la caja en la línea (para la factura), lo que el mayorista propuso bajar y lo que faltó después de aceptar.
@@ -91,14 +94,72 @@ end $$;
 drop trigger if exists mayoreo_settings_antes on mayoreo_settings;
 create trigger mayoreo_settings_antes before insert or update on mayoreo_settings for each row execute function mayoreo_settings_antes();
 
--- ── La comisión propia: nace igual a la de Mercados; se cambia en Planes y no toca lo ya pedido ──
+-- ── Mayorista confirmado: lo dice el equipo, con su motivo; solo inserción, manda la última fila ──
+create table if not exists mayorista_confirmaciones (
+  id          bigint generated always as identity primary key,
+  business_id text not null references businesses(id),
+  city_id     text not null references cities(id),
+  confirmado  boolean not null,
+  staff_id    uuid references users(id), -- vacío: la quitó la base, porque el negocio dejó de ser mayorista
+  motivo      text not null check (char_length(btrim(motivo)) between 3 and 300),
+  created_at  timestamptz not null default now(),
+  constraint mayorista_confirmaciones_quien check (staff_id is not null or not confirmado)
+);
+create index if not exists mayorista_confirmaciones_negocio_idx on mayorista_confirmaciones (business_id, id desc);
+-- confirmado · quitada (la quitó el equipo) · pendiente (nunca, o dejó de ser mayorista y volvió) · null: no es mayorista.
+create or replace function mayorista_estado(p_negocio text) returns text language sql stable as $$
+  select case when u.confirmado then 'confirmado' when u.staff_id is not null then 'quitada' else 'pendiente' end
+    from (select 1) z left join lateral (select c.confirmado, c.staff_id from mayorista_confirmaciones c where c.business_id = p_negocio order by c.id desc limit 1) u on true
+   where es_mayorista(p_negocio) $$;
+create or replace function mayorista_confirmaciones_antes() returns trigger language plpgsql as $$
+begin
+  select b.city_id into new.city_id from businesses b where b.id = new.business_id for no key update; -- de una en una, y nunca a la vez que un cambio de categoría
+  new.created_at := clock_timestamp();
+  if new.confirmado = coalesce((select c.confirmado from mayorista_confirmaciones c where c.business_id = new.business_id order by c.id desc limit 1), false) then
+    raise exception 'mayoreo: la confirmación ya estaba así' using errcode = '23514', hint = 'mayorista_igual';
+  end if;
+  if new.confirmado and not es_mayorista(new.business_id) then raise exception 'mayoreo: el negocio no es mayorista' using errcode = '23514', hint = 'mayoreo_negocio'; end if;
+  if new.staff_id is not null and (es_su_negocio(new.staff_id, array[new.business_id]) or not exists (select 1 from staff_members s where s.user_id = new.staff_id and s.status = 'active')) then
+    raise exception 'mayoreo: confirma o quita alguien del equipo, nunca en su propio negocio' using errcode = '23514', hint = 'mayorista_quien';
+  end if;
+  return new;
+end $$;
+drop trigger if exists mayorista_confirmaciones_antes on mayorista_confirmaciones;
+create trigger mayorista_confirmaciones_antes before insert on mayorista_confirmaciones for each row execute function mayorista_confirmaciones_antes();
+drop trigger if exists mayorista_confirmaciones_inmutable on mayorista_confirmaciones;
+create trigger mayorista_confirmaciones_inmutable before update or delete on mayorista_confirmaciones for each row execute function reparto_solo_insercion();
+drop trigger if exists mayorista_confirmaciones_sin_truncate on mayorista_confirmaciones;
+create trigger mayorista_confirmaciones_sin_truncate before truncate on mayorista_confirmaciones for each statement execute function reparto_solo_insercion();
+create or replace function businesses_deja_mayorista() returns trigger language plpgsql as $$
+begin
+  if not es_mayorista(new.id) and (select c.confirmado from mayorista_confirmaciones c where c.business_id = new.id order by c.id desc limit 1) then
+    insert into mayorista_confirmaciones (business_id, city_id, confirmado, motivo) values (new.id, new.city_id, false, 'El negocio dejó la categoría Mayorista');
+  end if;
+  return null;
+end $$;
+drop trigger if exists businesses_deja_mayorista on businesses;
+create trigger businesses_deja_mayorista after update of category_id, subcategory_ids on businesses for each row
+  when ((old.category_id, old.subcategory_ids) is distinct from (new.category_id, new.subcategory_ids)) execute function businesses_deja_mayorista();
+
+-- ── La comisión del pedido al por mayor. Se cambia en Planes y no toca lo ya pedido ──
 alter table fee_rules drop constraint if exists fee_rules_kind_check;
 alter table fee_rules add constraint fee_rules_kind_check check (kind = any (array['ped', 'cita', 'bol', 'apt', 'rsv', 'plan', 'renta', 'merc', 'fiesta', 'viaje', 'noche', 'insc', 'evp', 'mayor']));
 insert into fee_rules (kind, rate_bp, fixed_cents, effective_from, reason)
-select 'mayor', 1000, 0, '2026-01-01', 'Comisión inicial del pedido al por mayor (igual que la de mercados; Super Admin › Planes)'
+select 'mayor', 500, 0, '2026-01-01', 'Comisión inicial del pedido al por mayor de un mayorista confirmado (Super Admin › Planes)'
  where not exists (select 1 from fee_rules where kind = 'mayor');
-create or replace function mayoreo_comision_bp() returns integer language sql stable as $$
-  select f.rate_bp from fee_rules f where f.kind = 'mayor' and f.effective_from <= now() order by f.effective_from desc, f.id desc limit 1 $$;
+-- Las dos son solo porcentaje: el pedido congela una tasa. Un monto fijo aquí necesita antes su propia columna congelada en el pedido.
+alter table fee_rules drop constraint if exists fee_rules_mayoreo_sin_fijo;
+alter table fee_rules add constraint fee_rules_mayoreo_sin_fijo check (kind not in ('merc', 'mayor') or fixed_cents = 0);
+-- Lo que paga con la confirmación y lo que paga sin ella (las pantallas dicen las dos). Confirmado nunca paga más: la menor de las dos.
+create or replace function mayoreo_comision_de(p_negocio text, p_confirmado boolean) returns integer language sql stable as $$
+  select case when p_confirmado then least(d.mayor, d.merc) else d.merc end from (
+    select (select f.rate_bp from fee_rules f where f.kind = 'mayor' and f.effective_from <= now() order by f.effective_from desc, f.id desc limit 1) as mayor,
+           coalesce((select m.comision_bp from margen_vigente(b.city_id) m),
+                    (select f.rate_bp from fee_rules f where f.kind = 'merc' and f.effective_from <= now() order by f.effective_from desc, f.id desc limit 1)) as merc
+      from businesses b where b.id = p_negocio) d $$;
+-- LA comisión de un pedido al por mayor de ese negocio hecho ahora.
+create or replace function mayoreo_comision_bp(p_negocio text) returns integer language sql stable as $$
+  select mayoreo_comision_de(p_negocio, coalesce(mayorista_estado(p_negocio) = 'confirmado', false)) $$;
 
 -- ── La marca y la comisión del pedido (las columnas, al final: operations es una tabla grande y su candado se toma lo último) ──
 -- Con tarjeta: cobrado y sin nada retenido. Pagando en el local, siempre.
@@ -116,7 +177,7 @@ begin
   if not new.mayoreo and (tg_op = 'INSERT' or not old.mayoreo) then return new; end if; -- un pedido del mercado de siempre
   if tg_op = 'INSERT' then
     if not es_mayorista(new.business_id) then raise exception 'mayoreo: el negocio no es mayorista' using errcode = '23514', hint = 'mayoreo_negocio'; end if;
-    if new.mayoreo_bp is distinct from mayoreo_comision_bp() then raise exception 'mayoreo: la comisión es la que rige al pedir' using errcode = '23514', hint = 'mayoreo_comision'; end if;
+    if new.mayoreo_bp is distinct from mayoreo_comision_bp(new.business_id) then raise exception 'mayoreo: la comisión es la que rige al pedir' using errcode = '23514', hint = 'mayoreo_comision'; end if;
     if new.pay_mode not in ('app', 'local') or (new.mode = 'delivery' and new.pay_mode <> 'app') then raise exception 'mayoreo: con entrega se paga con tarjeta' using errcode = '23514', hint = 'mayoreo_pago'; end if;
     if new.pay_mode = 'app' and new.total_cents > cfg_int('mayoreo_tope_cents') then raise exception 'mayoreo: pasa del tope con tarjeta' using errcode = '23514', hint = 'mayoreo_tope'; end if;
     if new.status <> 'pending' or new.respond_by is null or new.respond_by > now() + interval '24 hours' then raise exception 'mayoreo: nace esperando respuesta, con su plazo' using errcode = '23514', hint = 'mayoreo_plazo'; end if;
@@ -336,7 +397,11 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
   ('biz_may_menos_ok', 'biz', null, true, 'sin_push', true, false, 'negocio', null, '{"es":"Aceptó con menos cajas","en":"Accepted with fewer cases"}',
     '{"es":"{cliente} aceptó el pedido {num} para el {dia} con lo que tienes. Ya está confirmado.","en":"{cliente} accepted order {num} for {dia} with what you have. It is confirmed."}'),
   ('biz_may_menos_no', 'biz', null, true, 'sin_push', true, false, 'negocio', null, '{"es":"No lo quiso con menos cajas","en":"Declined with fewer cases"}',
-    '{"es":"{cliente} no quiso el pedido {num} para el {dia} con menos cajas. Quedó cancelado: no lo armes.","en":"{cliente} did not want order {num} for {dia} with fewer cases. It is cancelled: do not pack it."}')
+    '{"es":"{cliente} no quiso el pedido {num} para el {dia} con menos cajas. Quedó cancelado: no lo armes.","en":"{cliente} did not want order {num} for {dia} with fewer cases. It is cancelled: do not pack it."}'),
+  ('biz_may_conf', 'biz', null, false, 'nunca', true, false, 'negocio', null, '{"es":"Mayorista confirmado","en":"Wholesaler confirmed"}',
+    '{"es":"To’Latino confirmó que {negocio} es mayorista. Desde ahora la comisión de tus pedidos al por mayor es del {comision}. Los que ya tenías no cambian.","en":"To’Latino confirmed that {negocio} is a wholesaler. From now on the fee on your wholesale orders is {comision}. Orders you already had do not change."}'),
+  ('biz_may_desconf', 'biz', null, false, 'nunca', true, false, 'negocio', null, '{"es":"Ya no estás como mayorista confirmado","en":"You are no longer a confirmed wholesaler"}',
+    '{"es":"To’Latino quitó la confirmación de mayorista de {negocio}: {motivo}. Sigues vendiendo por caja; desde ahora la comisión de esos pedidos es del {comision}. Los que ya tenías no cambian.","en":"To’Latino removed the wholesaler confirmation from {negocio}: {motivo}. You keep selling by the case; from now on the fee on those orders is {comision}. Orders you already had do not change."}')
 on conflict (key) do nothing;
 
 -- ── Lo de la tabla grande, al final ──

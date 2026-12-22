@@ -57,15 +57,16 @@ export function errorMayoreo(e: unknown): Bi | null {
 }
 
 /* ── Las reglas del negocio ── */
+export type EstadoMayorista = "confirmado" | "pendiente" | "quitada";
 export type AjustesMayoreo = { on: boolean; minimo: number; soloNegocios: boolean; app: boolean; efectivo: boolean; tarjetaLocal: boolean };
-export type ReglasMayoreo = AjustesMayoreo & { esMayorista: boolean; disponible: boolean; ciudad: string; estado: string | null; tz: string; tope: number; responderH: number; diasMax: number; cancelarH: number; bp: number; ahora: string };
+export type ReglasMayoreo = AjustesMayoreo & { esMayorista: boolean; disponible: boolean; ciudad: string; estado: string | null; tz: string; tope: number; responderH: number; diasMax: number; cancelarH: number; confirmacion: EstadoMayorista | null; bp: number /* la comisión de un pedido hecho ahora */; bpConfirmado: number /* la que paga con la confirmación */; ahora: string };
 export async function reglasMayoreo(c: Q, negocio: string): Promise<ReglasMayoreo | null> {
   if (!NEG.test(negocio)) return null;
   return (await c.query<ReglasMayoreo>(
     `select coalesce(s.enabled, false) as on, coalesce(s.min_cents, 0) as minimo, coalesce(s.solo_negocios, false) as "soloNegocios", coalesce(s.paga_app, true) as app, coalesce(s.local_efectivo, true) as efectivo,
             coalesce(s.local_tarjeta, false) as "tarjetaLocal", es_mayorista(b.id) as "esMayorista", flag_en_ciudad('mercados.mayoreo', b.city_id) as disponible, b.city_id as ciudad, ci.state as estado, ci.timezone as tz,
             ${cfgSql("mayoreo_tope_cents")}::int as tope, ${cfgSql("mayoreo_responder_h")}::int as "responderH", ${cfgSql("mayoreo_dias_max")}::int as "diasMax", ${cfgSql("mayoreo_cancelar_h")}::int as "cancelarH",
-            mayoreo_comision_bp() as bp, to_char(now() at time zone ci.timezone, 'YYYY-MM-DD HH24:MI') as ahora
+            mayorista_estado(b.id) as confirmacion, mayoreo_comision_bp(b.id) as bp, mayoreo_comision_de(b.id, true) as "bpConfirmado", to_char(now() at time zone ci.timezone, 'YYYY-MM-DD HH24:MI') as ahora
        from businesses b join cities ci on ci.id = b.city_id left join mayoreo_settings s on s.business_id = b.id where b.id = $1`, [negocio])).rows[0] ?? null;
 }
 const vende = (r: ReglasMayoreo | null): r is ReglasMayoreo => !!r && r.on && r.esMayorista && r.disponible;
@@ -552,12 +553,13 @@ export async function vistaMayoreo(numero: string, quien: QuienVe): Promise<Mayo
 
 /* Los datos de la factura (la página y el PDF los pinta otra pieza): solo de un pedido aceptado. La factura dice lo que se entregó, lo que faltó, lo cobrado y lo
    devuelto; lo que se paga en el local, dicho así: nunca como cobrado por To'Latino. */
-export type FacturaMayoreo = { numero: string; fecha: string; vendedor: MayoreoVista["negocio"]; comprador: { nombre: string; giro: string | null; telefono: string | null; dir: string | null; ordenCompra: string | null }; lineas: LineaMayoreo[]; subtotal: number; impuesto: number; envio: number; cargos: number; total: number; pago: PagoMayoreo; pagoTexto: Bi; cancelado: boolean };
+export type FacturaMayoreo = { numero: string; pedido: string /* el día en que se pidió */; fecha: string /* el día en que se recoge o se entrega */; modo: MayoreoVista["modo"]; vendedor: MayoreoVista["negocio"]; comprador: { nombre: string; giro: string | null; telefono: string | null; dir: string | null; ordenCompra: string | null }; lineas: LineaMayoreo[]; subtotal: number; impuesto: number; envio: number; cargos: number; total: number; pago: PagoMayoreo; pagoTexto: Bi; cancelado: boolean };
 export async function facturaMayoreo(numero: string, quien: QuienVe): Promise<FacturaMayoreo | null> {
   const v = await vistaMayoreo(numero, quien);
   if (!v || !(["aceptado", "armando", "listo", "camino", "entregado"].includes(v.estado) || (v.estado === "cancelado" && v.pago.cobrado > 0))) return null;
   const k = v.comprador, dir = k?.calle ? `${k.calle}, ${k.ciudad}, ${k.estado} ${k.zip}` : v.dir ? [v.dir.street, v.dir.apt, v.dir.zip].filter(Boolean).join(", ") : null, g = v.pago;
-  return { numero, fecha: v.fecha, vendedor: v.negocio, comprador: { nombre: k?.nombre ?? v.cliente ?? "", giro: k?.giro ?? null, telefono: k?.telefono ?? null, dir, ordenCompra: k?.ordenCompra ?? null }, lineas: v.lineas.filter((l) => l.cajas > 0 || l.faltaron > 0),
+  const pedido = (await db().query<{ d: string }>(`select fecha_en_ciudad(o.city_id, o.sent_at)::text as d from operations o where o.number = $1 and o.mayoreo`, [v.numero])).rows[0]!.d;
+  return { numero, pedido, fecha: v.fecha, modo: v.modo, vendedor: v.negocio, comprador: { nombre: k?.nombre ?? v.cliente ?? "", giro: k?.giro ?? null, telefono: k?.telefono ?? null, dir, ordenCompra: k?.ordenCompra ?? null }, lineas: v.lineas.filter((l) => l.cajas > 0 || l.faltaron > 0),
     subtotal: v.subtotal, impuesto: v.impuesto, envio: v.envio, cargos: v.servicio + v.pequeno, total: v.total, pago: g, cancelado: v.estado === "cancelado",
     pagoTexto: g.forma === "local" ? (g.local === "tarjeta" ? { es: "Se paga con tarjeta en el local, al recoger", en: "Paid by card at the store, at pickup" } : { es: "Se paga en efectivo en el local, al recoger", en: "Paid in cash at the store, at pickup" })
       : g.estado === "cobrado" ? { es: `Cobrado ${usd(g.cobrado)} en ${g.tarjeta ?? "tarjeta"}${g.devuelto ? ` · devuelto ${usd(g.devuelto)}` : ""}`, en: `Charged ${usd(g.cobrado)} to ${g.tarjeta ?? "card"}${g.devuelto ? ` · refunded ${usd(g.devuelto)}` : ""}` }
