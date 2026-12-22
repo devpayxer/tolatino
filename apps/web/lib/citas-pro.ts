@@ -60,7 +60,7 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     if (!h?.free || !h.who) { await c.query("rollback"); return no("Esa hora ya no está libre. Elige otra.", "That time is no longer open. Pick another.", { hora: true }); }
     const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'appointment' and status = 'pending'`, [userId])).rows[0]?.n ?? 0;
     if (pend >= 3) { await c.query("rollback"); return no("Tienes 3 solicitudes esperando respuesta. Espera a que te contesten.", "You have 3 requests waiting for a reply. Wait for an answer."); }
-    const pr = { k: s.k, cents: s.cents, gov: A.gov, mes: A.mes, hrs: A.hrs, unit: A.unit, cred: A.cred };
+    const pr = { k: s.k, cents: s.cents, gratis: s.gratis, gov: A.gov, mes: A.mes, hrs: A.hrs, unit: A.unit, cred: A.cred };
     const P0 = precioPro(pr, true), P1 = precioPro(pr, false);
     // Lo de la consulta: si es una consulta con precio, ese precio (se paga en la oficina); lo demás llega por escrito (4l-2).
     const total = s.k === "cons" || s.k === "walk" ? s.cents : 0, auto = x.pol.auto, ymd = fecha(x.hoy, i);

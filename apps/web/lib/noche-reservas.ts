@@ -36,11 +36,11 @@ const no = (es: string, en: string, extra?: Record<string, true>) => ({ ok: fals
 /* 9n-3 · `base` = noche_corte_min de Configuración (360 = 6 PM de fábrica): el corte nunca cae a menos de 2 h antes de la llegada. Con 360 es el de siempre. */
 export const corteMin = (llegada: number, base: number) => Math.max(0, Math.min(base, llegada - 120));
 
-type Svc = { id: string; k: "lista" | "mesa" | "vip"; name: Bi; desc: Bi; cents: number; pax: number; tables: number; dep: number; hr: boolean; until: number | null; inc: Bi[]; foto: string | null; dows: number[] };
+type Svc = { id: string; k: "lista" | "mesa" | "vip"; name: Bi; desc: Bi; cents: number; gratis: boolean; pax: number; tables: number; dep: number; hr: boolean; until: number | null; inc: Bi[]; foto: string | null; dows: number[] };
 async function servicio(c: Q, negocio: string, id: string): Promise<Svc | null> {
   return (await c.query<Svc>(
     `select i.id::text, i.svc_kind as k, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, coalesce((i.svc_attrs->>'pax')::int, 10) as pax,
-            greatest(1, coalesce((i.svc_attrs->>'tables')::int, 1)) as tables, coalesce(i.deposit_cents, 0) as dep, coalesce((i.svc_attrs->>'hr')::boolean, false) as hr,
+            greatest(1, coalesce((i.svc_attrs->>'tables')::int, 1)) as tables, case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as dep, i.is_free as gratis, coalesce((i.svc_attrs->>'hr')::boolean, false) as hr,
             (i.svc_attrs->>'until')::int as until, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.photos[1] as foto,
             coalesce((select array_agg(x::int) from jsonb_array_elements_text(coalesce(i.svc_attrs->'dows', '[]'::jsonb)) x), '{}') as dows
        from items i where i.id = $2::bigint and i.business_id = $1 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and i.svc_kind in ('lista', 'mesa', 'vip') and ${CON_PRECIO_CATALOGO("i")}`, [negocio, id])).rows[0] ?? null;

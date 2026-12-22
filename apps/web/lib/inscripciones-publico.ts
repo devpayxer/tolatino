@@ -14,7 +14,7 @@ import { CURSO_INSC, SERVICIO_VIVO } from "./visible-publico";
    y Tu herramienta; el servidor decide. NUNCA sale aquí: el enlace de una clase en línea (solo a inscritos confirmados, §6 #21), quién
    está inscrito ni dato alguno de un niño. Inscribirse en la app (4ee, booking) solo con un negocio Pro. */
 export type GrupoPub = { id: string; label: Bi; inicio: string; fin: string | null; libres: number; min: number | null; dows: number[] };
-export type CursoPub = { id: string; sec: string | null; name: Bi; desc: Bi; k: KindInsc; cents: number; mat: number; plan: number; g1: boolean; sem: number | null; horas: number | null;
+export type CursoPub = { id: string; sec: string | null; name: Bi; desc: Bi; k: KindInsc; cents: number; gratis: boolean; mat: number; plan: number; g1: boolean; sem: number | null; horas: number | null;
   cert: Bi | null; certBy: Bi | null; oficial: boolean; inc: Bi[]; no: Bi[]; team: boolean; porCancha: boolean; foto: string | null; grupos: GrupoPub[] };
 export type InscPublica = {
   negocio: { id: string; nombre: string; telefono: string | null; foto: string | null };
@@ -39,7 +39,7 @@ export async function inscPublica(negocio: string): Promise<InscPublica | null> 
   const fv = b.fv ?? [];
   const S = await db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]);
   const I = (b.off ?? {}).svc ? [] : (await db().query<Omit<CursoPub, "grupos">>(
-    `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.svc_kind as k, i.price_cents as cents, coalesce(i.deposit_cents, 0) as mat,
+    `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.svc_kind as k, i.price_cents as cents, i.is_free as gratis, coalesce(i.deposit_cents, 0) as mat,
             coalesce((i.svc_attrs->>'plan_n')::int, 0) as plan, coalesce((i.svc_attrs->>'g1')::boolean, false) as g1, (i.svc_attrs->>'sem')::int as sem, (i.svc_attrs->>'horas')::int as horas,
             i.svc_attrs->'cert' as cert, i.svc_attrs->'certBy' as "certBy", coalesce((i.svc_attrs->>'oficial')::boolean, false) as oficial,
             coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, coalesce((i.svc_attrs->>'team')::boolean, false) as team,

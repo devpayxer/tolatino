@@ -1,0 +1,42 @@
+/* CA-7a, porción P (decisión CZ) · La regla única del total de un servicio, para todos los motores de reserva. Sin acceso a la base: la usan el servidor,
+   la ficha, el Booking y el panel.
+   · Un servicio sale o se reserva a $0 solo si el negocio lo dice: lo marcó «Gratis» (items.is_free) o su propio precio ya era $0 y nada lo bajó.
+   · Ningún cálculo recorta un total a $0: si una opción resta tanto como el precio o más, ese total no vale (null) y no se muestra ni se reserva.
+   Lo que sí se recorta a 0 en otras partes no pasa por aquí: lo que queda de una devolución, un cupón o un crédito sobre un total ya válido.
+   Comparado (regla 4): Thumbtack y Angi (el profesional declara el presupuesto gratis) y Eventbrite (la entrada «Free» es un tipo, no un precio en 0). */
+export function totalSinRecorte(base: number, cambios: readonly number[] = []): number | null {
+  if (!Number.isFinite(base) || base < 0 || !cambios.every((p) => Number.isFinite(p))) return null;
+  const t = cambios.reduce((a, p) => a + p, base);
+  if (t > 0) return t;
+  return t === 0 && base === 0 && cambios.every((p) => p >= 0) ? 0 : null;
+}
+
+type Bi = { es: string; en: string };
+type Grupo = { t?: Bi; o: readonly { n: Bi; p: number }[] };
+/* La peor combinación que puede elegir un cliente: el precio más barato (tamaño, silla o precio del servicio) con la opción más barata de cada grupo.
+   null = se puede guardar. Si no, el mensaje que dice qué corregir. */
+export function peorCombinacion(bases: readonly number[], opts: readonly Grupo[] | null | undefined): { es: string; en: string } | null {
+  const minimas = (Array.isArray(opts) ? opts : []).flatMap((g) => { const o = [...(g?.o ?? [])].sort((a, b) => a.p - b.p)[0]; return o ? [o] : []; });
+  const L = bases.length ? bases : [0];
+  if (L.every((b) => totalSinRecorte(b, minimas.map((o) => o.p)) !== null)) return null;
+  const restan = minimas.filter((o) => o.p < 0), es = restan.map((o) => `«${o.n.es}»`).join(" y "), en = restan.map((o) => `“${o.n.en || o.n.es}”`).join(" and ");
+  return { es: `Con ${es || "esas opciones"} el servicio queda en $0 o menos. Sube el precio o baja lo que ${restan.length > 1 ? "restan esas opciones" : "resta esa opción"}.`,
+    en: `With ${en || "those options"} the service comes to $0 or less. Raise the price or lower what ${restan.length > 1 ? "those options take off" : "that option takes off"}.` };
+}
+
+/* Lo que un servicio «Gratis» no puede llevar: nada que cobre. Mira lo que mandó el panel (opciones, extras y los datos de la forma de cobrar), antes de limpiarlo. */
+const COBRA_K = ["child", "gov", "dep", "alt", "sur"] as const;
+export function gratisCobra(a: unknown, opts?: unknown, porPersona?: readonly unknown[]): boolean {
+  const x = (a && typeof a === "object" ? a : {}) as Record<string, unknown>, n = (v: unknown) => Number(v) || 0;
+  return COBRA_K.some((k) => n(x[k]) !== 0) || x.hr === true || (Array.isArray(x.sz) && x.sz.some((v) => n(v) !== 0))
+    || (Array.isArray(x.x) && x.x.some((z) => n((z as { p?: unknown })?.p) !== 0))
+    || (Array.isArray(opts) && opts.some((g) => Array.isArray((g as { o?: unknown })?.o) && (g as { o: { p?: unknown }[] }).o.some((o) => n(o?.p) !== 0)))
+    || (porPersona ?? []).some((v) => v !== -1 && n(v) > 0);
+}
+export const GRATIS_NO_COBRA: Bi = { es: "Un servicio gratis no lleva opciones, extras, depósito ni precios por persona. Quítalos o ponle precio.", en: "A free service can’t have priced options, extras, a deposit or per-person prices. Remove them or set a price." };
+/* Los datos de la forma de cobrar que en un servicio gratis no significan nada (se descuenta, según ingresos, plan de pagos, primera clase gratis). */
+export function sinCobros<T extends object>(a: T | null | undefined): T {
+  const x = { ...(a ?? {}) } as Record<string, unknown>;
+  for (const k of ["cred", "free", "esc", "plan_n", "g1", "hr", "sz", "mes", ...COBRA_K]) delete x[k];
+  return x as T;
+}

@@ -9,6 +9,7 @@ import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { askServicio, pidePlacaVin, respuestasDe, vehiculoTexto } from "./catalogo-sub";
 import { lugarDe, type EntradaLugar, type Lugar } from "./lugar-auto";
+import { totalSinRecorte } from "./total-servicio";
 import { cantidadEntrada, cantidadValida, normalizarMedida, unidadDe } from "./oficios-texto";
 
 /* El Booking de un taller (Auto) o un servicio del hogar (Hogar) — Fase 4 · 4b. Diseño: neg-auto-flow.js (TLAutoFlow,
@@ -45,15 +46,23 @@ export function calcularVisita(s: OficioPub, q: PedidoVisita, tam: string | null
   const a = s.a ?? {}, u = unidadDe(s), n: unknown = q.n === undefined ? 1 : q.n;
   if (!cantidadValida(s, n)) return null;
   let cents = s.cents, dur = s.dur ?? 60;
+  const cambios: number[] = [];
   if (a.sz) { const i = tam ? (tam === "c" ? 0 : tam === "v" ? 2 : 1) : q.z; if (i == null || !a.sz[i]) return null; cents = a.sz[i]!; }
   const ol: { g: Bi; o: Bi; p: number }[] = [];
-  for (const [gi, g] of (s.opts ?? []).entries()) { const o = g.o[q.opts[String(gi)] ?? -1]; if (!o) return null; cents += o.p; dur += o.m; ol.push({ g: g.t, o: o.n, p: o.p }); }
-  const unit = Math.max(0, cents);
-  let ext = 0;
+  for (const [gi, g] of (s.opts ?? []).entries()) { const o = g.o[q.opts[String(gi)] ?? -1]; if (!o) return null; cambios.push(o.p); dur += o.m; ol.push({ g: g.t, o: o.n, p: o.p }); }
+  // Ningún total se recorta a $0 (lib/total-servicio.ts): si las opciones restan el precio entero o más, no hay total y no se reserva.
+  const unit = totalSinRecorte(cents, cambios);
+  if (unit === null) return null;
   const al: { n: Bi; cents: number; m: number }[] = [];
-  for (const i of [...new Set(q.adds)]) { const x = a.x?.[i]; if (!x) return null; ext += x.p; dur += x.m; al.push({ n: x.n, cents: x.p, m: x.m }); }
-  return { cents: Math.max(0, unit * n + ext), unit, n, u, dur: Math.max(15, Math.min(600, dur)), ol, al };
+  for (const i of [...new Set(q.adds)]) { const x = a.x?.[i]; if (!x) return null; dur += x.m; al.push({ n: x.n, cents: x.p, m: x.m }); }
+  const total = totalSinRecorte(unit * n, al.map((x) => x.cents));
+  if (total === null) return null;
+  return { cents: total, unit, n, u, dur: Math.max(15, Math.min(600, dur)), ol, al };
 }
+
+/* Ya eligió todo (opciones y tamaño) y aun así no hay total: el precio del servicio está mal puesto, no le falta nada a quien reserva. */
+const sinTotal = (s: OficioPub, q: PedidoVisita, tam: string | null) => cantidadValida(s, q.n) && (s.opts ?? []).every((g, gi) => !!g.o[q.opts[String(gi)] ?? -1]) && (!s.a?.sz || !!tam || q.z != null) && calcularVisita(s, q, tam) === null;
+const SIN_TOTAL = ["Con esas opciones este servicio no tiene un precio válido. Elige otra o pregúntale al negocio.", "With those options this service has no valid price. Pick another one or ask the business."] as const;
 
 /* Auto C1 · A domicilio: Hogar siempre, y Auto cuando el SERVICIO se hace donde está el carro (svc_attrs.w = 'dom'). Una sola regla para la franja
    de 2 h, la agenda y el «elige otra franja», en la pantalla (horasVisita) y al enviar (enviarVisita). */
@@ -95,6 +104,7 @@ export async function horasVisita(negocio: string, q0: PedidoVisita, i0: number,
   if (!P || P === PM || !P.G.length) return null;
   const calc = calcularVisita(P.s, q, tam);
   if (!calc && !cantidadValida(P.s, q.n)) return null; // una cantidad que no vale no trae horas ni total (como un pedido que no vale)
+  if (!calc && sinTotal(P.s, q, tam)) return null;
   const dur = ocupa(P.rubro, P.s, calc?.dur ?? 60, q.w, tr && P.rubro === "auto");
   const dom = aDomicilio(P.rubro, P.s) || (tr && P.rubro === "auto"), L = (k: number) => { const h = huecos(P.x, P.G, k, dur, 0, P.occ); return dom ? franjas(h) : h; };
   const i = Math.max(0, Math.min(DIAS_V - 1, Math.floor(i0) || 0));
@@ -195,6 +205,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     // La copia de placa y VIN va en la cita solo si el perfil del servicio los pide y el vehículo los tiene (el negocio no lee el vehículo en vivo).
     const pv = veh && pidePlacaVin(A) ? { plate: veh.plate, vin: veh.vin } : { plate: null, vin: null };
     const calc = calcularVisita(s, q, veh?.size ?? null);
+    if (!calc && sinTotal(s, q, veh?.size ?? null)) { await c.query("rollback"); return no(SIN_TOTAL[0], SIN_TOTAL[1]); }
     if (!calc) { await c.query("rollback"); return no(cantidadValida(s, q.n) ? "Elige las opciones del servicio." : "Revisa la cantidad.", cantidadValida(s, q.n) ? "Choose the service options." : "Check the quantity."); }
     // La visita sin cargo de una garantía es por el mismo trabajo: una sola unidad.
     if (warr && calc.n !== 1) { await c.query("rollback"); return no("La visita sin cargo es por una sola unidad.", "The free visit covers a single unit."); }

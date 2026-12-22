@@ -7,10 +7,11 @@ type S = { k: string; cents: number; dur: number | null; a: Attrs };
 const money = usd;
 const UNIT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { pie2: E2("pie²", "sq ft"), cuarto: E2("cuarto", "room"), salida: E2("salida", "vent") }; };
 const WL = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { espera: E2("Esperas", "You wait"), deja: E2("Lo dejas", "Drop off"), ambos: E2("Esperas o lo dejas", "Wait or drop off"), dom: E2("A domicilio", "Mobile"), call: E2("Llamas", "You call") }; };
-export function precioL(s: Pick<S, "k" | "cents" | "a">, es: boolean) {
+export function precioL(s: Pick<S, "k" | "cents" | "a"> & { gratis?: boolean }, es: boolean) {
   const E2 = (x: string, y: string) => dosIdiomas(es, x, y), a = s.a ?? {};
   if (s.k === "cotiza") return E2("Se cotiza", "Quoted");
   if (s.k === "lav" && a.sz) return `${E2("Desde ", "From ")}${money(a.sz[0])}`;
+  if (s.gratis) return E2("Gratis", "Free");
   if (s.k === "hora") return `${money(s.cents)}/h`;
   if (s.k === "area") return `${money(s.cents)}/${UNIT(es)[a.u ?? "pie2"]!}`;
   if (s.k === "plan") return `${money(s.cents)}${a.fr === "temp" ? E2("/temporada", "/season") : E2("/mes", "/mo")}`;
@@ -45,9 +46,12 @@ export function detalleL(r: "auto" | "hogar", s: S, es: boolean) {
 export const PRE_K: Record<string, string[]> = { auto: ["desde", "cotiza"], hogar: ["visita", "hora", "area"] };
 export const puedePre = (rubro: string | null | undefined, k: string): boolean => !!rubro && (PRE_K[rubro] ?? []).includes(k);
 
-/* 22 dic (decisión CZ, 0531) · Qué formas puede marcar «Gratis» el negocio (items.is_free): en Hogar, la visita y el presupuesto en tu casa. Es un dato que pone
-   él, nunca un precio en $0. Una sola regla para el panel (Oficios.tsx) y el servidor (oficioGuardar). Las demás categorías, con la porción P de CA-7a. */
-export const GRATIS_K: Record<string, string[]> = { hogar: ["visita", "pres"] };
+/* 22 dic (decisión CZ, 0531; en todos los motores con la 0536) · Qué formas puede marcar «Gratis» el negocio (items.is_free), por motor. Es un dato que pone él,
+   nunca un precio en $0. Una sola regla para el panel (Oficios.tsx, Servicios.tsx), el servidor (oficioGuardar, servicioGuardar) y la base (gratis_admite de la
+   0536, que dice lo mismo: guardián servicioSinPrecioOculto). `gen` = los servicios sin forma de cobrar (Belleza y las demás). Nunca lo que se cotiza, lo que va
+   por medida o por unidad, los planes, la emergencia, la grúa, el VIP ni la entrada; y el donativo de una iglesia no es gratis. */
+export const GRATIS_K: Record<string, string[]> = { gen: [""], auto: ["fijo", "diag", "insp"], hogar: ["visita", "pres"], salud: ["cons", "tele", "walk", "proc"], pro: ["cons", "fijo", "walk"],
+  fiesta: ["visita", "fijo"], trans: ["asiento", "priv", "caja"], noche: ["lista", "mesa"], edu: ["curso", "mes", "clase", "hora"], ninos: ["curso", "semana", "mes", "clase"], dep: ["curso", "mes", "clase", "hora"], fe: ["clase", "curso"] };
 export const puedeGratis = (rubro: string | null | undefined, k: string): boolean => !!rubro && (GRATIS_K[rubro] ?? []).includes(k);
 
 /* Cierre de Auto (decisión CT) · La cantidad de un servicio que se cobra por unidad: por goma (svc_kind 'goma' sin otra unidad, o per 'goma'), por

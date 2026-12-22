@@ -59,9 +59,9 @@ async function contexto(c: Q, negocio: string): Promise<(Ctx & { rubro: RubroIns
   const kf = rubro === "fe" ? kindFeDe(x.tipo, x.ovFe) : null;
   return { ...x, rubro, kn, neutro: kn === "terapia" || kn === "familia" || kf === "consejo" || kf === "oracion", reply: rubro === "fe" ? x.feReply : x.reply };
 }
-type Svc = { id: string; k: KindInsc; name: Bi; cents: number; mat: number; plan: number; g1: boolean; lvl: boolean; team: boolean; sem: number | null; horas: number | null;
+type Svc = { id: string; k: KindInsc; name: Bi; cents: number; gratis: boolean; mat: number; plan: number; g1: boolean; lvl: boolean; team: boolean; sem: number | null; horas: number | null;
   cert: Bi | null; certBy: Bi | null; oficial: boolean; no: Bi[]; inc: Bi[]; foto: string | null; fe: string | null; dur: boolean };
-const SVC_SQL = `select i.id::text, i.svc_kind as k, i.name, i.price_cents as cents, coalesce(i.deposit_cents, 0) as mat, coalesce((i.svc_attrs->>'plan_n')::int, 0) as plan,
+const SVC_SQL = `select i.id::text, i.svc_kind as k, i.name, i.price_cents as cents, i.is_free as gratis, case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as mat, coalesce((i.svc_attrs->>'plan_n')::int, 0) as plan,
             coalesce((i.svc_attrs->>'g1')::boolean, false) as g1, coalesce((i.svc_attrs->>'lvl')::boolean, false) as lvl, coalesce((i.svc_attrs->>'team')::boolean, false) as team,
             (i.svc_attrs->>'sem')::int as sem, (i.svc_attrs->>'horas')::int as horas, i.svc_attrs->'cert' as cert, i.svc_attrs->'certBy' as "certBy",
             coalesce((i.svc_attrs->>'oficial')::boolean, false) as oficial, coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.photos[1] as foto,

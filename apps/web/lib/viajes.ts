@@ -42,11 +42,11 @@ const horaL = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).
 type Q = PoolClient | ReturnType<typeof db>;
 
 /* Lo que se cobra (el servidor; la pantalla muestra lo mismo con la misma regla). */
-export function calcularViaje(s: Pick<SvcTrans, "k" | "cents" | "child">, q: { adults?: number; kids?: number; bagsExtra?: number; boxes?: number }, extraBag: number | null) {
+export function calcularViaje(s: Pick<SvcTrans, "k" | "cents" | "child" | "gratis">, q: { adults?: number; kids?: number; bagsExtra?: number; boxes?: number }, extraBag: number | null) {
   if (s.k === "caja") { const boxes = Math.max(1, Math.min(4, Math.round(Number(q.boxes) || 1))); return { seats: 0, adults: 1, kids: 0, bags: 0, boxes, tot: boxes * s.cents }; }
   if (s.k === "cotiza") return { seats: 0, adults: 1, kids: 0, bags: 0, boxes: 0, tot: 0 }; // el precio cerrado llega después, con las fotos
   if (s.k === "asiento") {
-    const adults = Math.max(0, Math.round(Number(q.adults) || 0)), kids = Math.max(0, Math.round(Number(q.kids) || 0)), bags = extraBag == null ? 0 : Math.max(0, Math.min(6, Math.round(Number(q.bagsExtra) || 0)));
+    const adults = Math.max(0, Math.round(Number(q.adults) || 0)), kids = Math.max(0, Math.round(Number(q.kids) || 0)), bags = extraBag == null || s.gratis ? 0 : Math.max(0, Math.min(6, Math.round(Number(q.bagsExtra) || 0)));
     return { seats: adults + kids, adults, kids, bags, boxes: 0, tot: adults * s.cents + kids * (s.child ?? s.cents) + bags * (extraBag ?? 0) };
   }
   return { seats: 0, adults: Math.max(1, Math.round(Number(q.adults) || 1)), kids: 0, bags: 0, boxes: 0, tot: s.cents };
@@ -56,7 +56,7 @@ type SvcV = SvcTrans & { dur: number };
 async function servicio(c: Q, negocio: string, id: string): Promise<SvcV | null> {
   if (!ID.test(id)) return null;
   return (await c.query<SvcV>(
-    `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, i.svc_kind as k,
+    `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, i.svc_kind as k, i.is_free as gratis,
             coalesce((select array_agg(x::int order by x::int) from jsonb_array_elements_text(coalesce(i.svc_attrs->'sal', '[]'::jsonb)) x), '{}') as sal,
             (i.svc_attrs->>'pax')::int as pax, (i.svc_attrs->>'child')::int as child, i.svc_attrs->'to' as "to", i.svc_attrs->'from' as "from", (i.svc_attrs->>'dmin')::int as dmin,
             (i.svc_attrs->>'wait')::int as wait, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.photos[1] as foto, null::jsonb as prox, coalesce((i.svc_attrs->>'dmin')::int, 60) as dur

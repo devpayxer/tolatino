@@ -10,6 +10,8 @@ import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
 import { espAplicar, herramientaAplicar, limpiarOficio, recalcularFiltros, rubroDe, tienePrecio, wPorPerfil, type Attrs, type HerramientaIn } from "@/lib/oficios";
 import { perfilesDe, perfilesEncendidosDe } from "@/lib/catalogo-sub";
 import { puedeGratis } from "@/lib/oficios-texto";
+import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
+import type { OpcionSvc } from "@/lib/servicios";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
 
@@ -40,7 +42,7 @@ async function auditar(c: PoolClient, a: Acceso, action: string, before: unknown
 export type OficioForm = { name: string; en: string; desc: string; descEn: string; sec: string; newSec: string; k: string; cents: number; dur: number | null; a: Attrs; foto: string | null; visible: boolean;
   /* De qué subcategoría del negocio y de qué servicio sugerido sale (0484). Sin el campo, al editar se conserva lo que tenía; null lo quita. */
   subcategory_id?: string | null; template_id?: string | null;
-  /* CZ (0531) · El dueño lo marcó «Gratis» (Hogar: visita o presupuesto en tu casa). Sin el campo, al editar se conserva. */
+  /* CZ (0531, 0536) · El dueño lo marcó «Gratis» (las formas de GRATIS_K). Sin el campo, al editar se conserva. */
   gratis?: boolean };
 export async function oficioGuardar(negocio: string, itemId: string, p: OficioForm): Promise<Res & { id?: string }> {
   let nuevoId: string | undefined;
@@ -50,12 +52,16 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     // CA-2b · El motor de oficios es de Auto y Hogar (hacer() ya rechaza las demás); sin «!»: otra categoría con la experiencia encendida no truena aquí.
     const rub = rubroDe(cat);
     if (!rub) return no("Esto es para talleres y servicios del hogar.", "This is for auto shops and home services.");
-    const v = limpiarOficio(rub, { k: p?.k, cents: p?.cents, dur: p?.dur, a: p?.a });
+    // Marcado «Gratis»: se revisa como los demás con un precio de paso de $1 que nunca se guarda (abajo queda en $0) y sin lo que cobra.
+    const pideG = p?.gratis === true && Number(p?.cents) === 0 && puedeGratis(rub, String(p?.k ?? ""));
+    if (pideG && gratisCobra(p?.a)) return no(GRATIS_NO_COBRA.es, GRATIS_NO_COBRA.en);
+    const v = limpiarOficio(rub, { k: p?.k, cents: pideG ? 100 : p?.cents, dur: p?.dur, a: pideG ? sinCobros(p?.a) : p?.a });
     if (!v.ok) return no(v.es, v.en);
+    if (pideG) v.v.cents = 0;
     // De qué subcategoría y plantilla sale: la subcategoría es del negocio y la plantilla, de esa subcategoría (y encendida si es nueva).
     const SUBID = /^NEG-[A-Z]+-\d{2,3}$/;
     const antes = itemId === "new" ? null : ID.test(itemId)
-      ? (await c.query<{ k: string | null; sub: string | null; tpl: string | null; w: string | null; gratis: boolean; op: boolean }>(`select is_free as gratis, jsonb_path_exists(coalesce(svc_opts, '[]'::jsonb), '$[*].o[*].p ? (@ > 0)') as op, svc_kind as k, subcategory_id as sub, template_id::text as tpl, svc_attrs->>'w' as w from items where id = $1 and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0] ?? null
+      ? (await c.query<{ k: string | null; sub: string | null; tpl: string | null; w: string | null; gratis: boolean; opts: OpcionSvc[] }>(`select is_free as gratis, coalesce(svc_opts, '[]'::jsonb) as opts, svc_kind as k, subcategory_id as sub, template_id::text as tpl, svc_attrs->>'w' as w from items where id = $1 and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0] ?? null
       : null;
     if (itemId !== "new" && !antes) return no("Ese servicio ya no está.", "That service is gone.");
     let sub: string | null = p?.subcategory_id === undefined ? antes?.sub ?? null : p.subcategory_id === null ? null : String(p.subcategory_id);
@@ -92,16 +98,19 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
       if (!w.ok) return no(w.es, w.en);
     }
     // Un servicio que nace de un servicio sugerido trae su precio (el sugerido no lo tiene: lo pone el negocio).
-    if (itemId === "new" && tpl !== null && ["fijo", "insp", "goma", "grua"].includes(v.v.k) && !(v.v.cents > 0)) return no("Ponle tu precio.", "Set your price.");
+    if (itemId === "new" && tpl !== null && !pideG && ["fijo", "insp", "goma", "grua"].includes(v.v.k) && !(v.v.cents > 0)) return no("Ponle tu precio.", "Set your price.");
     // E-1 (cambio 2), CA-2a · Un servicio ligado a una subcategoría del catálogo no se guarda como visible sin precio (el alta lo crea sin
     // precio y oculto): ni «Mostrar» ni editarlo lo dejan reservable a $0. Oculto sí se guarda (el dueño completa sus datos y lo muestra al poner el precio).
     // La misma regla que CON_PRECIO_CATALOGO (lib/visible-publico.ts), esté o no encendida la categoría (22 dic, hallazgo E).
-    // CZ (0531) · «Gratis» es lo que el dueño marca, nunca un $0: solo en las formas que lo admiten (puedeGratis) y en lo ligado al catálogo (lo propio de antes a $0
-    // sigue como estaba). Un precio mayor que $0 lo apaga; no lleva extras ni opciones con precio, y no retiene depósito (depositoDe).
-    const marca = p?.gratis === undefined ? antes?.gratis === true : p.gratis === true, gratis = marca && sub !== null && v.v.cents === 0 && puedeGratis(rub, v.v.k);
+    // CZ (0531) · «Gratis» es lo que el dueño marca, nunca un $0: solo en las formas que lo admiten (puedeGratis), ligado al catálogo o propio (lo propio de antes a $0
+    // sin marcar sigue como estaba). Un precio mayor que $0 lo apaga; no lleva extras ni opciones con precio, y no retiene depósito (depositoDe).
+    const marca = p?.gratis === undefined ? antes?.gratis === true : p.gratis === true, gratis = marca && v.v.cents === 0 && puedeGratis(rub, v.v.k);
     if (p?.gratis === true && !puedeGratis(rub, v.v.k)) return no("Esa forma de cobrar no puede ser gratis.", "That way to charge can’t be free.");
-    if (gratis && ((v.v.a.x ?? []).some((z) => z.p > 0) || antes?.op)) return no("Un servicio gratis no lleva extras ni opciones con precio.", "A free service can’t have priced extras or options.");
-    if (gratis) { delete v.v.a.cred; delete v.v.a.free; }
+    if (gratis && gratisCobra(v.v.a, antes?.opts)) return no(GRATIS_NO_COBRA.es, GRATIS_NO_COBRA.en);
+    if (gratis) v.v.a = sinCobros(v.v.a);
+    // Al bajar el precio también se mira la peor combinación con las opciones que el servicio ya tenía: nunca queda en $0 o menos.
+    const mal = peorCombinacion(v.v.a.sz ?? [v.v.cents], antes?.opts);
+    if (mal) return no(mal.es, mal.en);
     if (sub !== null && p?.visible !== false && !tienePrecio(cat, v.v.k, v.v.cents, v.v.dur, v.v.a, gratis))
       return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
     const foto = typeof p?.foto === "string" && /^(https?:\/\/|\/)[^\s"']{1,500}$/.test(p.foto) ? p.foto : null;
@@ -113,7 +122,7 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     if (!sec && nueva) sec = (await c.query<{ id: string }>(`insert into item_sections (business_id, module, name, sort) values ($1, 'svc', $2::jsonb, (select coalesce(max(sort), -1) + 1 from item_sections where business_id = $1 and module = 'svc')) returning id::text`,
       [a.negocio.id, JSON.stringify({ es: nueva, en: nueva })])).rows[0]!.id;
     if (!sec) return no("Elige la sección.", "Pick the section.");
-    const x = v.v, vals = [a.negocio.id, sec, JSON.stringify({ es: name, en }), JSON.stringify({ es: desc, en: descEn }), x.cents, x.dur, ["desde", "cotiza", "pres"].includes(x.k), x.k, JSON.stringify(x.a), foto ? [foto] : [], p?.visible !== false, gratis];
+    const x = v.v, vals = [a.negocio.id, sec, JSON.stringify({ es: name, en }), JSON.stringify({ es: desc, en: descEn }), x.cents, x.dur, !gratis && ["desde", "cotiza", "pres"].includes(x.k), x.k, JSON.stringify(x.a), foto ? [foto] : [], p?.visible !== false, gratis];
     if (itemId === "new") {
       nuevoId = (await c.query<{ id: string }>(
         `insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, photos, sell, is_free, sort, subcategory_id, template_id)
