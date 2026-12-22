@@ -47,7 +47,9 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sancion
   // Tu semana.
   B.push({ type: "sec", t: E2("Tu semana", "Your week"), s: E2("PEDIDOS, RESERVAS, EVENTOS Y ENTREVISTAS EN ORDEN", "ORDERS, BOOKINGS, EVENTS AND INTERVIEWS IN ORDER"), a: r.agenda.some((x) => x.kind === "mesa") ? E2("Ver reservas", "See bookings") : undefined, onA: () => ir("/cuenta/citas") });
   B.push(r.agenda.length ? { type: "agenda", items: r.agenda.slice(0, 6).map((x) => {
-    if (x.kind === "ped") { const tg = tagPed(x.st as never, "pickup", es); return { day: E2("HOY", "TODAY"), today: true, time: E2("AHORA", "NOW"), title: `${x.t}${E2(" · tu pedido", " · your order")}`, meta: E2("SIGUE EL ESTADO EN VIVO", "TRACK IT LIVE"), tag: tg[0], tone: tg[1], dot: "var(--tl-action)", onClick: () => ir(x.href) }; }
+    if (x.kind === "ped") { const tg = tagPed(x.st as never, "pickup", es);
+      // P-2 · Un encargo futuro sale con su día y su hora, nunca «ahora».
+      const despues = x.dia > 0 || Date.parse(x.at) > Date.now(); return { day: despues ? diaRel(x.dia, x.at, x.tz, es) : E2("HOY", "TODAY"), today: x.dia === 0, time: despues ? horaDe(x.at, x.tz, es) : E2("AHORA", "NOW"), title: `${x.t}${despues ? E2(" · tu encargo", " · your special order") : E2(" · tu pedido", " · your order")}`, meta: E2("SIGUE EL ESTADO EN VIVO", "TRACK IT LIVE"), tag: tg[0], tone: tg[1], dot: "var(--tl-action)", onClick: () => ir(x.href) }; }
     // 6j · Tus boletos (por fecha), tus RSVP y tu evento privado confirmado de los próximos 7 días.
     if (x.kind === "bol") return { day: diaRel(x.dia, x.at, x.tz, es), today: x.dia === 0, time: horaDe(x.at, x.tz, es), title: `${(!es && x.ten) || x.t}${E2(` · ${x.extra} ${x.extra === 1 ? "boleto" : "boletos"}`, ` · ${x.extra} ${x.extra === 1 ? "ticket" : "tickets"}`)}`,
       meta: E2("TU QR ESTÁ EN BOLETOS · FUNCIONA SIN SEÑAL", "YOUR QR IS IN TICKETS · WORKS WITHOUT SIGNAL"), tag: E2("BOLETOS", "TICKETS"), tone: "signal", dot: "var(--tl-open)", onClick: () => ir(x.href) };
