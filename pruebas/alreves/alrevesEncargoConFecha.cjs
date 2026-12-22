@@ -5,6 +5,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'encargoConFecha';
 const E = 'apps/web/lib/encargos.ts', F = 'apps/web/lib/fotos-privadas.ts', B = 'apps/web/lib/barrido.ts', U = 'apps/web/lib/datos/purgar.ts', M = 'packages/db/migrations/0543_encargos_con_fecha.sql', MD = 'packages/db/mapa-de-datos.json';
 const PD = 'apps/web/lib/pedir.ts', PS = 'apps/web/lib/pedidos.ts', CI = 'apps/web/lib/encargos-ciclo.ts', CN = 'apps/web/lib/pedido-cancelar.ts', AP = 'apps/web/app/panel/acciones-pedidos.ts', AE = 'apps/web/app/panel/acciones-encargos.ts', M4 = 'packages/db/migrations/0544_encargos_avisos.sql';
+const TA = 'apps/web/lib/apartados.ts', TE = 'apps/web/lib/apartados-encargo.ts', TP = 'apps/web/lib/encargos-panel.ts', M9 = 'packages/db/migrations/0549_encargos_tiendas_codigo.sql';
 const casos = [
   // El cobro y los plazos: un anticipo; cambiar lo guardado; contestar más tarde de lo que dura la retención.
   [G, M, 'check (cobro_pct = 100)', 'check (cobro_pct between 1 and 100)'],
@@ -72,6 +73,32 @@ const casos = [
   [G, AP, 'if (p.vivo && cents >= p.queda) return no(', 'if (false) return no('],
   [G, AE, 'accesoPanel(id, "cat")', 'accesoPanel(id, "ord")'],
   [G, AE, 'if (C.length > CAMPOS_MAX) return no(', 'if (false) return no('],
+  // Pieza 4 (Tiendas) · Entra por el camino de siempre; retiene antes de reservar o sin mirar la clave; no suelta; otro total; alcohol; toca existencias.
+  [G, TA, 'if (porEncargo) {', 'if (false) {'],
+  [G, TA, 'if (f?.encargo) return', 'if (false) return'],
+  [G, TE, "await c.query(`select pg_advisory_xact_lock(hashtextextended('encargar:' || $1::text, 0))`, [userId]);", ''],
+  [G, TE, 'await reservarEncargo(c,', 'await reservarDespues(c,'],
+  [G, TE, 'if (!r.ok && retenido) await cob.soltarSuelta(', 'if (false) await cob.otra('],
+  [G, TE, 'if (f.visto !== cta.total) return no(', 'if (false) return no('],
+  [G, TE, ' and age_min = 0 and not ${esAlcoholSql("items")}', ''],
+  // Contesta sin candado; aceptado sin cobro; entregado otro día, sin cobrar, sin código, sin tope de intentos o con identificación antes de su hora.
+  [G, TE, '${ES_ENCARGO} for update of o`', '${ES_ENCARGO}`'],
+  [G, TE, 'if (e === "rechazada") return no(', 'if (false) return no('],
+  [G, TE, 'if (!o.dia) return no(', 'if (false) return no('],
+  [G, TE, 'if (pg?.st === "held") return no(', 'if (false) return no('],
+  [G, TE, 'if (codigo !== k.cliente)', 'if (false)'],
+  [G, TE, 'if (!k || k.n >= max) return', 'if (!k) return'],
+  [G, TE, 'if (!o.hora) return no(', 'if (false) return no('],
+  // La tienda cancela el de otra o con otra llave; los barridos lo vencen, lo cobran o lo dejan con el dinero; sin código; entregar sin cobrar en la agenda.
+  [G, E, 'o.number = $1 and o.business_id = $2 and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update of o', 'o.number = $1 and $2::text is not null and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update of o'],
+  [G, E, 'motivo: `El negocio canceló el encargo: ${x.motivo}`.slice(0, 200), idem: `ccx-${id}`', 'motivo: "x", idem: `ncx-${id}`'],
+  [G, TA, "o.stage <> 'on_the_way' and not exists (select 1 from operation_encargos e where e.operation_id = o.id)", "o.stage <> 'on_the_way'"],
+  [G, TA, 'if (x.enc) { await (await import("./apartados-encargo")).soltarSinRespuesta(x.op); return; }', ''],
+  [G, TA, "p.status = 'held' and not exists (select 1 from operation_encargos e where e.operation_id = o.id)", "p.status = 'held'"],
+  [G, TA, 'if (x.enc) { await (await import("./encargos")).devolverEncargo(x.op, null); return; }', ''],
+  [G, TA, 'if (x.encargo) return (await import("./apartados-encargo")).encargoNegocio(', 'if (false) return (await import("./apartados-encargo")).encargoNegocio('],
+  [G, M9, "new.details->>'como' = 'encargo' and new.pay_mode = 'app' and new.status = 'confirmed'", "new.details->>'como' = 'encargo' and new.pay_mode = 'app'"],
+  [G, TP, ' && !(x.apt && x.pst === "held")', ''],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

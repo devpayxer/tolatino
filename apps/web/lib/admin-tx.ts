@@ -131,7 +131,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               case when o.kind = 'private_event' then jsonb_build_object('dia', to_char(o.scheduled_at at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI'), 'pax', o.party_size,
                 'v', (select max(q.version) from private_event_quotes q join private_event_acceptances a on a.quote_id = q.id where q.operation_id = o.id), 'n', (select count(*)::int from private_event_quotes q where q.operation_id = o.id),
                 'cierre', coalesce(o.cancel_reason, o.status_detail), 'perdio', ${QUEDO}, 'det', o.status_detail) end as ep,
-              case when o.kind = 'hold' then jsonb_build_object('linea', (o.details->>'como' = 'pagado' and o.pay_mode = 'app') is true, 'caja', (o.details->>'como' = 'pagado' and o.pay_mode = 'local') is true, 'imp', coalesce(o.tax_cents, 0)) end as apt,
+              case when o.kind = 'hold' then jsonb_build_object('linea', (o.details->>'como' in ('pagado', 'encargo') and o.pay_mode = 'app') is true, 'caja', (o.details->>'como' = 'pagado' and o.pay_mode = 'local') is true, 'imp', coalesce(o.tax_cents, 0)) end as apt,
               (select jsonb_build_object('st', lp.status, 'total', lp.total_cents, 'pagado', (select coalesce(sum(lpp.amount_cents), 0) from layaway_payments lpp where lpp.plan_id = lp.id and lpp.status in ('paid', 'waived'))) from layaway_plans lp where lp.operation_id = o.id) as lay,
               (select count(distinct l.estimate_id)::int from estimate_lines l where l.operation_id = o.id and not l.is_extra) as "estV",
               (select coalesce(sum(coalesce(l.final_cents, l.line_total_cents)), 0)::int from estimate_lines l where l.operation_id = o.id and l.decision = 'ok') as "estAp",

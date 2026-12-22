@@ -9,6 +9,8 @@ const casos = [
   [G, A, " and r.pay_pickup and flag_en_ciudad('tiendas.pago_recoger', b.city_id)", " and flag_en_ciudad('tiendas.pago_recoger', b.city_id)"],
   [G, A, " and flag_en_ciudad('tiendas.pago_recoger', b.city_id)", ''],
   [G, A, 'return !!r && (await (await import("./cobros")).tarjetaDe(negocio)).on;', 'return !!r;'],
+  // Sin el candado por persona: dos toques a la vez con la misma clave.
+  [G, A, "    await c.query(`select pg_advisory_xact_lock(hashtextextended('apartar:' || $1::text, 0))`, [userId]);\n", ''],
   [G, A, 'if (conPago && !o.pagoLinea) return no(', 'if (false) return no('],
   [G, A, 'if (conPago && ship) return no(', 'if (false) return no('],
   // Un importe del teléfono; más de 6 días; el total visto sin comparar.
@@ -62,7 +64,8 @@ const casos = [
   [G, M, 'create function tasa_articulo(', 'create or replace function tasa_articulo('],
   [G, M, "if t is null then raise exception 'tasa_articulo: sin tasa de impuesto para el artículo % en la ciudad %', p_item, p_city using hint = 'sin_tasa'; end if;", 'if t is null then t := 6; end if;'],
   // La base y el panel.
-  [G, M, "elsif new.kind = 'hold' and new.details->>'como' = 'pagado' and new.pay_mode = 'app' and new.status = 'confirmed' then", "elsif new.kind = 'gift' then"],
+  // La última versión del disparador está en la 0549 (P-2, encargos de Tiendas).
+  [G, 'packages/db/migrations/0549_encargos_tiendas_codigo.sql', "elsif new.kind = 'hold' and new.details->>'como' = 'pagado' and new.pay_mode = 'app' and new.status = 'confirmed' then", "elsif new.kind = 'gift' then"],
   [G, M, "legal_entorno() = 'pruebas', true, 'P-1", "true, true, 'P-1"],
   [G, RT, 'if (p.payPickup && h.payPickupFalta === "tarjeta") return no(', 'if (false) return no('],
 ];

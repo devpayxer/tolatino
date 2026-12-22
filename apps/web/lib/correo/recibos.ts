@@ -47,6 +47,28 @@ export async function reciboPedido(opId: string) {
   } catch { /* el recibo nunca rompe el pedido */ }
 }
 
+/* P-2 · El recibo de un encargo de una tienda (A-…): sale al cobrarlo, cuando la tienda lo confirma, con su fecha. Nunca lleva lo personalizado. */
+export async function reciboEncargoApartado(opId: string) {
+  try {
+    const o = (await qAcceso<{ user: string; num: string; negocio: string; dir: string | null; sub: number; imp: number; tot: number; dev: number; tarjeta: string | null; para: string }>({ sistema: "recibos" },
+      `select o.user_id::text as user, o.number as num, b.name as negocio, case when b.works_from_home then null else b.address end as dir, o.subtotal_cents as sub, coalesce(o.tax_cents, 0) as imp, o.total_cents as tot, p.refunded_cents as dev,
+              nullif(concat_ws(' ·· ', upper(p.card_brand), p.card_last4), '') as tarjeta, to_char(o.scheduled_at at time zone c.timezone, 'YYYY-MM-DD HH24:MI') as para
+         from operations o join operation_encargos e on e.operation_id = o.id join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
+         join payments p on p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded', 'refunded') where o.id = $1::bigint and o.kind = 'hold' order by p.id desc limit 1`, [opId])).rows[0];
+    if (!o) return;
+    const u = await destino(o.user);
+    if (!u) return;
+    const es = u.lang !== "en", l = es ? "es" : "en", para = (await import("../encargos-comun")).momentoTexto(o.para)[l];
+    const L = (await db().query<{ q: number; n: { es: string; en?: string }; talla: string | null; t: number }>(`select qty as q, name as n, variant_label as talla, line_total_cents as t from operation_lines where operation_id = $1::bigint and status = 'ok' order by operation_lines.id`, [opId])).rows;
+    const filas: Fila[] = [...L.map((x): Fila => [`${x.q} × ${x.n[l] || x.n.es}${x.talla ? ` · ${x.talla}` : ""}`, usd(x.t)]), ["Subtotal", usd(o.sub)], ...(o.imp ? [[es ? "Impuesto" : "Tax", usd(o.imp)] as Fila] : []), ["Total", usd(o.tot), true], [es ? "Para el" : "For", para],
+      ...(o.dev ? [[es ? "Devuelto" : "Refunded", usd(o.dev)] as Fila] : [])];
+    const { html, text } = marco({ es, pre: es ? `Tu encargo ${o.num} en ${o.negocio}` : `Your special order ${o.num} at ${o.negocio}`, titulo: es ? `Recibo · encargo ${o.num}` : `Receipt · special order ${o.num}`,
+      intro: es ? `${u.nombre ? `${u.nombre}, gracias` : "Gracias"} por encargar en ${o.negocio}${o.dir ? ` (${o.dir})` : ""}. Lo recoges el ${para}.` : `${u.nombre ? `${u.nombre}, thanks` : "Thanks"} for ordering at ${o.negocio}${o.dir ? ` (${o.dir})` : ""}. Pick it up ${para}.`,
+      filas, nota: o.tarjeta ? (es ? `Pagado con ${o.tarjeta}.` : `Paid with ${o.tarjeta}.`) : es ? "Pagado con tarjeta." : "Paid by card.", cta: { l: es ? "Ver mi encargo" : "See my special order", href: `${BASE_URL()}/apartado/${encodeURIComponent(o.num)}` } });
+    await encolar({ userId: u.id, city: u.city, to: u.email, tpl: "receipt_order", subject: es ? `Recibo de tu encargo ${o.num} · ${o.negocio}` : `Receipt for special order ${o.num} · ${o.negocio}`, html, text, ref: ["operation", opId], idem: `rcpt-ord-${opId}` });
+  } catch { /* el recibo nunca rompe el encargo */ }
+}
+
 export async function reciboMesa(numero: string) {
   try {
     const o = (await db().query<{ id: string; user: string; negocio: string; dir: string | null; at: string; tz: string; hora: string; n: number }>(
