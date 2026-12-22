@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "./db";
-import { KIND_REPARTO } from "./reparto-comun";
+import { KIND_REPARTO, propinaSinEntregar } from "./reparto-comun";
 import { miSaldo, movimientos, type Movimiento, type Saldo } from "./repartidor-dinero";
 import { terminosDeInvitacion, type Periodo, type Terminos } from "./repartidor-terminos";
 import { qAcceso } from "./acceso-db";
@@ -86,6 +86,11 @@ export async function misGananciasLibro(userId: string): Promise<Ganancias> {
     viajesContados(userId),
     movimientos({ yo: userId }, userId, null, 5),
   ]);
+  // P-2b · La propina de un encargo que llevó y nadie recibió se quedó cobrada: es suya. No cuenta como entrega ni como algo sin acordar.
+  fijoOps.rows.push(...(await db().query<{ id: string; dia: string; entregas: number; propinas: number; acordado: number; sin: number }>(
+    `select d.business_id as id, to_char((o.cancelled_at at time zone c.timezone), 'YYYY-MM-DD') as dia, 0 as entregas, coalesce(sum(o.tip_cents), 0)::int as propinas, 0 as acordado, 0 as sin
+       from operations o join delivery_drivers d on d.id = o.driver_id join cities c on c.id = o.city_id
+      where d.user_id = $1::uuid and d.kind = 'fixed' and o.kind in ${KIND_REPARTO} and ${propinaSinEntregar} and o.cancelled_at >= now() - interval '9 days' group by 1, 2`, [userId])).rows);
   const dias = new Map(porDia.rows.map((r) => [r.dia, r]));
   const suma = (desde: string): Resumen => porDia.rows.filter((r) => r.dia >= desde && r.dia <= H.hoy).reduce((a, r) => ({ pago: a.pago + r.pago, propinas: a.propinas + r.propinas, total: a.total + r.pago + r.propinas, viajes: a.viajes + r.viajes }), { ...CERO });
   // Los últimos 7 días, de más viejo a hoy (un día sin nada vale 0).

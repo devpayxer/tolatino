@@ -1,7 +1,7 @@
 import "server-only";
 import { valor } from "./config";
 import { db } from "./db";
-import { detPanel, KIND_REPARTO } from "./reparto-comun";
+import { detPanel, encargoEnSuDiaSql, KIND_REPARTO } from "./reparto-comun";
 import { ofrecer } from "./repartidor-ofertas";
 
 /* 9n-4 · Repartidor: la asignación automática y los pedidos programados con recordatorio (LAUNCH L1787; fase9 §6 #21; la oferta con cuenta
@@ -15,7 +15,8 @@ import { ofrecer } from "./repartidor-ofertas";
    - Nunca toca un negocio que entrega con una app externa ni un pedido que ya tiene repartidor; nunca le da al repartidor el teléfono del cliente
      (la oferta es la de 9n: calle, millas y el total).
    - 9n · El envío del mercado entra igual, cuando el mercado lo marcó «Está listo» (status_detail 'listo') y su franja empieza dentro de
-     rep_programado_min (si lo pesaron temprano, sale cuando toca, no horas antes de la franja que eligió el cliente). */
+     rep_programado_min (si lo pesaron temprano, sale cuando toca, no horas antes de la franja que eligió el cliente).
+   - P-2b · Un encargo con fecha, solo en su día y con el encargo «Listo» (encargoEnSuDiaSql). */
 /* `solo`: un pedido (el mercado acaba de marcarlo «Está listo»): la misma regla, sin esperar al barrido, y sin el recordatorio de los programados. */
 export async function asignarSolos(solo: { negocio: string; numero: string } | null = null): Promise<number> {
   const [intentos, antes] = await Promise.all([valor("rep_auto_intentos"), valor("rep_programado_min")]);
@@ -42,7 +43,7 @@ export async function asignarSolos(solo: { negocio: string; numero: string } | n
     `select o.number as numero, o.business_id as biz, (select count(*)::int from delivery_offers f where f.operation_id = o.id and f.created_by is null) as n
        from operations o join delivery_settings d on d.business_id = o.business_id
       where d.auto_offer and coalesce(d.who, 'team') <> 'external' and o.kind in ${KIND_REPARTO} and coalesce(o.mode, 'pickup') = 'delivery' and o.status = 'confirmed'
-        and o.driver_id is null and coalesce(o.stage, '') <> 'delivered' and not (o.details ? 'rep_nadie')
+        and o.driver_id is null and coalesce(o.stage, '') <> 'delivered' and not (o.details ? 'rep_nadie') and ${encargoEnSuDiaSql("o")}
         and not exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and not drive_estado_final(dd.status))
         and not (coalesce((drive_regla_negocio(o.business_id)).drive_mode, 'off') = 'always' and flag_en_ciudad('reparto.drive', o.city_id)
                  and exists (select 1 from operation_drive_splits s where s.operation_id = o.id))

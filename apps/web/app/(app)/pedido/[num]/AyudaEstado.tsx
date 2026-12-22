@@ -39,6 +39,7 @@ export function AyudaEstado({ numero, negocio, a, puede, es }: { numero: string;
           {s && <div className="mt-1.5 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{s}</div>}
         </div>
       </div>
+      {a.foto && <button type="button" data-foto-ayuda aria-label={E2("Ver tu foto", "View your photo")} onClick={() => window.open(a.foto!, "_blank", "noopener")} className="size-16 flex-none rounded-[14px] bg-photo-bg bg-cover bg-center" style={{ backgroundImage: UI.fotoFondo(a.foto, 96) }} />}
       {a.status === "answered" && <button type="button" disabled={busy} onClick={revisar} className="inline-flex min-h-11 items-center self-start text-[12.5px] font-bold text-action">{E2("¿No se arregló? Pedir que To’Latino lo revise", "Not solved? Ask To’Latino to review it")}</button>}
       {err && <div role="alert" className="text-[12px] font-semibold text-danger">{err}</div>}
     </div>

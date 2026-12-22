@@ -4,7 +4,7 @@ import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { valores } from "./config";
 import { db, tx } from "./db";
-import { KIND_REPARTO, NUM_REPARTO } from "./reparto-comun";
+import { encargoEnSuDiaSql, KIND_REPARTO, NUM_REPARTO } from "./reparto-comun";
 import { anotarSenales, senalesDeUbicacion } from "./ubicacion-senales";
 
 /* 8e · La ruta en vivo del repartidor (fase8-apps.md §4 8e, §6 #14). La ubicación es privada: el servidor decide todo y la base lo vuelve a
@@ -50,7 +50,7 @@ export async function empezar(c: PoolClient, opId: string, userId: string, paso:
     `select o.id::text, o.number as numero, o.city_id as city, o.business_id as biz, b.name as negocio, d.id::text as did, o.stage
        from operations o join delivery_drivers d on d.id = o.driver_id join businesses b on b.id = o.business_id
       where o.id = $1::bigint and d.user_id = $2 and d.status = 'active' and o.kind in ${KIND_REPARTO} and coalesce(o.mode, 'pickup') = 'delivery'
-        and o.status = 'confirmed' and coalesce(o.stage, '') <> 'delivered'`, [opId, userId])).rows[0];
+        and o.status = 'confirmed' and coalesce(o.stage, '') <> 'delivered' and ${encargoEnSuDiaSql("o")}`, [opId, userId])).rows[0];
   if (!o) return null;
   const token = randomBytes(32).toString("base64url");
   const ya = (await c.query<{ id: string; rider: string }>(`select id::text, rider_user_id::text as rider from delivery_tracks where operation_id = $1::bigint and sharing_until is null for update`, [o.id])).rows[0];
