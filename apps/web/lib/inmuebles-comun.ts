@@ -1,8 +1,9 @@
 /* Bienes Raíces (Fase 4 · 4ib · fase4-iglesias-inmuebles-autos.md §1c, §2 «0092», §3, §4ib y §5). Tipos y textos que también usa el
    navegador (sin consultas ni cuentas de dinero: «Para mudarte» y la cuota estimada los calcula el servidor en lib/inmuebles.ts).
-   Tipos de negocio por subcategoría (neg-inm-kind.js KS L9–17; el prototipo recorre las subcategorías en su orden): rent · cuarto ·
+   Tipos de negocio (neg-inm-kind.js; desde CA-3 salen de la base, subcategories.business_type): rent · cuarto ·
    venta · hipo · serv · derechos · comercial · alm. Cada propiedad tiene su tipo (property_listings.kind) y es de renta o de venta. */
 import { DIA_FE, horaFe } from "./fe-comun";
+import { tipoDe } from "./tipo-negocio-comun";
 import type { Bi } from "./inscripciones-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
@@ -11,18 +12,8 @@ type EF = (es: string, en: string) => string;
 export type { Bi };
 export type KindInm = "rent" | "cuarto" | "venta" | "hipo" | "serv" | "derechos" | "comercial" | "alm";
 export const KINDS_INM: KindInm[] = ["rent", "cuarto", "venta", "hipo", "serv", "derechos", "comercial", "alm"];
-export const KS_INM: [string, KindInm][] = [["Cuartos en renta", "cuarto"], ["Vivienda compartida", "cuarto"],
-  ["Apartamentos en renta", "rent"], ["Casas en renta", "rent"], ["Renta corta y amueblada", "rent"], ["Section 8 y vivienda accesible", "rent"], ["Vivienda para adultos mayores", "rent"], ["Renta con opción a compra", "rent"],
-  ["Hipoteca con ITIN o sin crédito", "hipo"], ["Precalificación hipotecaria", "hipo"], ["Ayuda con el enganche", "hipo"],
-  ["Ayuda y derechos del inquilino", "derechos"], ["Ayuda con desalojo", "derechos"],
-  ["Bodegas de almacenamiento", "alm"], ["Renta de estacionamiento", "alm"],
-  ["Local comercial", "comercial"], ["Oficinas", "comercial"], ["Bodega industrial", "comercial"], ["Renta de cocina comercial", "comercial"], ["Renta de espacio para eventos", "comercial"], ["Propiedad comercial en venta", "comercial"],
-  ["Inspección de vivienda", "serv"], ["Avalúo", "serv"], ["Título y cierre", "serv"], ["Servicios para propietarios", "serv"], ["Servicios de HOA", "serv"], ["Fotografía inmobiliaria", "serv"], ["Ambientación para venta", "serv"], ["Compradores en efectivo", "serv"], ["Ejecución hipotecaria y venta corta", "serv"], ["Grupo de inversión inmobiliaria", "serv"],
-  ["Agente inmobiliario", "venta"], ["Agente bilingüe", "venta"], ["Agente del comprador", "venta"], ["Agente del vendedor", "venta"], ["Casas en venta", "venta"], ["Condominios y townhouses", "venta"], ["Obra nueva", "venta"], ["Multifamiliar e inversión", "venta"], ["Terrenos", "venta"], ["Propiedad rural", "venta"], ["Casas móviles", "venta"], ["Parques de casas móviles", "venta"], ["Programas para primer comprador", "venta"],
-  ["Administración de propiedades", "rent"]];
-/* kind(b) del prototipo: el tipo forzado gana; si no, la primera subcategoría (en su orden) que tenga tipo; si ninguna, rent. */
-export const kindInmDe = (subs: string[], override?: string | null): KindInm =>
-  override && (KINDS_INM as string[]).includes(override) ? (override as KindInm) : subs.map((s) => KS_INM.find((k) => k[0] === s)?.[1]).find((k): k is KindInm => !!k) ?? "rent";
+/* kind(b) del prototipo: el tipo forzado gana; si no, el de sus subcategorías (CA-3: subcategories.business_type, lo lee el servidor); si no, rent. */
+export const kindInmDe = (tipo: string | null | undefined, override?: string | null): KindInm => tipoDe(KINDS_INM, tipo, override, "rent");
 /* Los que no publican propiedades: lo suyo va en Servicios (la gente pide cita o llama). */
 export const sinPropiedades = (k: KindInm) => k === "serv" || k === "derechos";
 

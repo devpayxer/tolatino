@@ -15,7 +15,14 @@
    toda clave; los que toman «la primera del mapa» (Educación, Deporte, Niños) dan la posición de la clave en el mapa; sin clave, 1000.
    Uso (con la base de pruebas: PRUEBAS_DB_CONT…, como cualquier prueba):
      node scripts/catalogo/tipos.mjs            escribe los tres
-     node scripts/catalogo/tipos.mjs --revisar  solo compara (sale con 1 si algo cambió) */
+     node scripts/catalogo/tipos.mjs --revisar  solo compara (sale con 1 si algo cambió)
+   CONGELADO desde CA-3 (22 dic, revisión de CA-3): los 9 mapas que lee ya no están en el código (el tipo sale de la base); el relleno de la 0520 y
+   pruebas/catalogo/tipos-referencia.json quedan como los dejó CA-1b (commit 6e2d59a4) y no se regeneran. Para volver a correrlo: un worktree en
+   6e2d59a4 (git worktree add <dir> 6e2d59a4) con su base propia. Aquí se niega con ese aviso en vez de romperse a medias. */
+const CONGELADO = "scripts/catalogo/tipos.mjs está congelado desde CA-3: los mapas por nombre que lee ya no están en el código (el tipo de negocio sale de la base). "
+  + "La 0520 y pruebas/catalogo/tipos-referencia.json quedan como los dejó CA-1b (6e2d59a4); para regenerarlos, córrelo en un worktree en ese commit.";
+console.error(`✗ ${CONGELADO}`);
+process.exit(2);
 import { createRequire } from "node:module";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

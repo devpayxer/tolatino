@@ -1,5 +1,6 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
+import { TIPO_SQL } from "./tipo-negocio";
 import { db } from "./db";
 import { herramientaEdu } from "./edu";
 import { fechaCorta, type Bi } from "./inscripciones-comun";
@@ -16,12 +17,12 @@ type Q = Pool | PoolClient;
 const HOY_SQL = `(now() at time zone ci.timezone)::date`;
 
 export async function herramientaDeporte(negocio: string, c: Q = db()): Promise<HerrDep | null> {
-  const b = (await c.query<{ subs: string[]; ov: string | null; fv: string[]; con: number | null; cxl: number | null; ins: number | null; guard: boolean | null; esp: boolean | null; hasta: string | null; sueltos: boolean | null }>(
-    `select coalesce((select array_agg(sc.name->>'es') from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs, s.kind_override as ov, b.filter_values as fv,
+  const b = (await c.query<{ subs: string[]; tipo: string | null; ov: string | null; fv: string[]; con: number | null; cxl: number | null; ins: number | null; guard: boolean | null; esp: boolean | null; hasta: string | null; sueltos: boolean | null }>(
+    `select ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es') from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs, s.kind_override as ov, b.filter_values as fv,
             s.contract_m as con, s.cancel_fee_cents as cxl, s.signup_cents as ins, s.childcare as guard, s.esp, s.league_until::text as hasta, s.free_agents as sueltos
        from businesses b left join insc_settings s on s.business_id = b.id where b.id = $1 and b.category_id = 'NEG-DEPORTE'`, [negocio])).rows[0];
   if (!b) return null;
-  const kind = kindDepDe(b.subs, b.ov), fv = b.fv ?? [], edu = await herramientaEdu(negocio, c);
+  const kind = kindDepDe(b.tipo, b.ov), fv = b.fv ?? [], edu = await herramientaEdu(negocio, c);
   const V = (edu?.cursos ?? []).filter((x) => x.vende), first = (k: string) => V.find((x) => x.k === k) ?? null;
   const mes = first("mes"), dia = first("clase"), temp = first("curso"), cancha = first("hora");
   const g = temp ? temp.grupos.filter((z) => z.estado === "open").sort((p, q) => p.inicio.localeCompare(q.inicio))[0] ?? null : null;

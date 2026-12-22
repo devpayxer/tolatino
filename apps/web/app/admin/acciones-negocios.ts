@@ -16,6 +16,7 @@ import { hoyEn } from "@/lib/fecha-local";
 import type { ResAdm } from "./acciones-colas";
 import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
+import { FORZADO, FORZADO_OV_SQL, TIPO_SQL } from "@/lib/tipo-negocio";
 import { nivelValido } from "@/lib/precio-nivel";
 import { quienValido } from "@/lib/quien-belleza";
 import { validarEspecialidades } from "@/lib/admin-especialidades";
@@ -419,21 +420,63 @@ export async function precioCorregir(id: string, nivel: number | null, motivo: s
 }
 
 /* Pausar o reanudar un módulo (Menú, Pedidos en línea, Reservaciones) con motivo (neg:retirar). */
-/* Noche (4na): forzar el tipo del local (decide la pestaña, el botón y las reseñas por tipo) o volver al que sale de sus
-   subcategorías. Con motivo y auditoría; el dueño ve «To’Latino ajustó el tipo de tu negocio». */
-export async function tipoNoche(id: string, kind: string | null, motivo: string): Promise<ResAdm> {
+/* CA-3 (21 dic · catálogo abierto, revisión 9) · El tipo forzado del negocio, para las categorías con tipos (antes solo Noche, «tipoNoche»):
+   decide la herramienta, la pestaña, el botón y los filtros. Vale solo un tipo ENCENDIDO de la categoría REAL del negocio (catalog_business_types) y
+   cabe en el check del kind_override de su tabla (los tipos son los mismos); null = vuelve al de sus subcategorías. Con motivo, auditoría con
+   antes y después y aviso al dueño («To'Latino ajustó el tipo de tu negocio»). El equipo no actúa sobre su propio negocio (hacer → esSuNegocio).
+   Profesionales no tiene dónde guardarlo todavía: se rechaza. */
+export async function tipoForzado(id: string, kind: string | null, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const K = ["club", "salsa", "urbano", "banda", "bar", "sport", "karaoke", "billar", "cerve", "lounge", "show", "dj", "promo", "salon"];
-  if (kind != null && !K.includes(kind)) return no(E2("Ese tipo no existe.", "That type does not exist."));
-  return hacer(id, "editar", motivo, async (c, s, b, m) => {
-    const cat = (await c.query<{ cat: string; ov: string | null }>(`select b.category_id as cat, n.kind_override as ov from businesses b left join noche_settings n on n.business_id = b.id where b.id = $1`, [b.id])).rows[0];
-    if (cat?.cat !== "NEG-NOCHE") return E2("Esto es para Vida Nocturna.", "This is for Nightlife.");
-    await c.query(`insert into noche_settings (business_id, city_id) values ($1, $2) on conflict (business_id) do nothing`, [b.id, b.city_id]);
-    await c.query(`update noche_settings set kind_override = $2, updated_at = now() where business_id = $1`, [b.id, kind]);
-    await auditar(c, { actor: s.id, action: "negocio.noche.tipo", targetKind: "business", targetId: b.id, city: b.city_id, before: { tipo: cat.ov ?? "por subcategoría" }, after: { tipo: kind ?? "por subcategoría" }, reason: m });
-    await (await import("@/lib/noche")).recalcularFiltrosNoche(c, b.id);
+  if (kind != null && (typeof kind !== "string" || !/^[a-z0-9_]{2,40}$/.test(kind))) return no(E2("Ese tipo no existe.", "That type does not exist."));
+  let cambio: { es: string; en: string } | null = null;
+  const r = await hacer(id, "editar", motivo, async (c, s, b, m) => {
+    // El negocio ya está bloqueado (hacer → negocio … for update): dos cambios del tipo del mismo negocio van en fila.
+    const x = (await c.query<{ cat: string; subs: string | null; ov: string | null }>(`select b.category_id as cat, ${TIPO_SQL()} as subs, ${FORZADO_OV_SQL} as ov from businesses b where b.id = $1`, [b.id])).rows[0];
+    const f = x ? FORZADO[x.cat] : undefined;
+    if (!x || f === undefined) return E2("Esta categoría no tiene tipos de negocio.", "This category has no business types.");
+    if (!f) return E2("En esta categoría el tipo sale solo de las subcategorías: todavía no se puede forzar.", "In this category the type comes only from the subcategories: it cannot be forced yet.");
+    const t = kind == null ? null : (await c.query<{ key: string; name: { es: string; en: string } }>(
+      `select key, name from catalog_business_types where category_id = $1 and key = $2 and status = 'on' for share`, [x.cat, kind])).rows[0];
+    if (kind != null && !t) return E2("Ese tipo no es de su categoría o está apagado.", "That type is not from its category or it is turned off.");
+    const ov = x.ov;
+    if (ov === kind) return kind ? E2("Ya tiene ese tipo.", "It already has that type.") : E2("Ya va por sus subcategorías.", "It already follows its subcategories.");
+    // La fila de su tabla (si falta) y el tipo forzado, en consultas fijas: cada tabla solo para su categoría.
+    await c.query(
+      `with n as (insert into noche_settings (business_id, city_id) select $1, $2 where $3::text = 'NEG-NOCHE' on conflict (business_id) do nothing returning 1),
+            i as (insert into inm_settings (business_id, city_id) select $1, $2 where $3::text = 'NEG-INMUEBLE' on conflict (business_id) do nothing returning 1),
+            f as (insert into fe_settings (business_id, city_id) select $1, $2 where $3::text = 'NEG-FE' on conflict (business_id) do nothing returning 1),
+            t as (insert into trans_settings (business_id) select $1 where $3::text = 'NEG-TRANS' on conflict (business_id) do nothing returning 1),
+            d as (insert into dealer_settings (business_id, city_id) select $1, $2 where $3::text = 'NEG-DEALER' on conflict (business_id) do nothing returning 1),
+            e as (insert into insc_settings (business_id, city_id, rubro) select $1, $2, case $3::text when 'NEG-EDU' then 'edu' when 'NEG-DEPORTE' then 'dep' else 'ninos' end
+                   where $3::text in ('NEG-EDU', 'NEG-DEPORTE', 'NEG-NINOS') on conflict (business_id) do nothing returning 1)
+       select 1`, [b.id, b.city_id, x.cat]);
+    await c.query(
+      `with n as (update noche_settings set kind_override = $2, updated_by = $3, updated_at = now() where business_id = $1 and $4::text = 'NEG-NOCHE' returning 1),
+            i as (update inm_settings set kind_override = $2, updated_by = $3, updated_at = now() where business_id = $1 and $4::text = 'NEG-INMUEBLE' returning 1),
+            f as (update fe_settings set kind_override = $2, updated_by = $3, updated_at = now() where business_id = $1 and $4::text = 'NEG-FE' returning 1),
+            t as (update trans_settings set kind_override = $2, updated_by = $3, updated_at = now() where business_id = $1 and $4::text = 'NEG-TRANS' returning 1),
+            d as (update dealer_settings set kind_override = $2, updated_by = $3, updated_at = now() where business_id = $1 and $4::text = 'NEG-DEALER' returning 1),
+            e as (update insc_settings set kind_override = $2, updated_by = $3, updated_at = now() where business_id = $1 and $4::text in ('NEG-EDU', 'NEG-DEPORTE', 'NEG-NINOS') returning 1)
+       select 1`, [b.id, kind, s.id, x.cat]);
+    await auditar(c, { actor: s.id, action: "negocio.tipo", targetKind: "business", targetId: b.id, city: b.city_id,
+      before: { categoria: x.cat, tipo: ov ?? `por subcategoría (${x.subs ?? "—"})` }, after: { categoria: x.cat, tipo: kind ?? `por subcategoría (${x.subs ?? "—"})` }, reason: m });
+    const R: Record<string, () => Promise<unknown>> = {
+      "NEG-NOCHE": async () => (await import("@/lib/noche")).recalcularFiltrosNoche(c, b.id), "NEG-INMUEBLE": async () => (await import("@/lib/inmuebles")).recalcularFiltrosInm(c, b.id),
+      "NEG-FE": async () => (await import("@/lib/fe")).recalcularFiltrosFe(c, b.id), "NEG-EDU": async () => (await import("@/lib/edu")).recalcularFiltrosEdu(c, b.id),
+      "NEG-TRANS": async () => (await import("@/lib/transporte")).recalcularFiltrosTrans(c, b.id), "NEG-DEALER": async () => (await import("@/lib/autos")).recalcularFiltrosAutos(c, b.id),
+      "NEG-DEPORTE": async () => (await import("@/lib/deporte")).recalcularFiltrosDeporte(c, b.id), "NEG-NINOS": async () => (await import("@/lib/ninos")).recalcularFiltrosNinos(c, b.id),
+    };
+    await R[x.cat]?.();
+    const nombre = async (k: string | null) => (await c.query<{ name: { es: string; en: string } }>(`select name from catalog_business_types where category_id = $1 and key = $2`, [x.cat, k])).rows[0]?.name;
+    cambio = t?.name ?? (await nombre(x.subs)) ?? { es: kind ?? "", en: kind ?? "" };
     return null;
-  }, kind ? E2("Tipo ajustado. El dueño lo ve en su panel.", "Type adjusted. The owner sees it in their panel.") : E2("Vuelve al tipo de sus subcategorías.", "Back to the type of its subcategories."));
+  }, kind ? E2("Tipo ajustado. El dueño recibe el aviso y lo ve en su panel.", "Type adjusted. The owner gets a notice and sees it in their dashboard.") : E2("Vuelve al tipo de sus subcategorías. El dueño recibe el aviso.", "Back to the type of its subcategories. The owner gets a notice."));
+  const a = cambio as { es: string; en: string } | null;
+  if (r.ok && a) await (await import("@/lib/avisos")).avisarNegocio(String(id), "biz_msg_equipo",
+    { texto: `To'Latino ajustó el tipo de tu negocio: ahora es «${a.es}». Cambia lo que ves en Tu herramienta y en tu página. Si no es correcto, escríbenos desde Ayuda.`,
+      texto_en: `To'Latino adjusted your business type: it is now “${a.en}”. This changes what you see in Your tool and on your page. If it is not right, write to us from Help.` },
+    { href: `/panel/${encodeURIComponent(String(id))}`, ref: ["business", String(id)] }).catch(() => undefined);
+  return r;
 }
 export async function moduloPausar(id: string, modulo: "menu" | "pedidos" | "delivery" | "rsv" | "nov" | "jobs" | "svc" | "citas" | "eventos" | "cot" | "staff", pausar: boolean, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);

@@ -2,6 +2,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 /* Tu herramienta de Transporte (4w · fase4-fiestas-transporte.md §4w y §5 · dash2-cat.js TOOLS['NEG-TRANS'], tT L158, state L194,
    summary L324–325): tipos y textos que comparten el servidor, el panel y el Super Admin (sin acceso a la base). */
 export type KindTrans = "van" | "air" | "caja" | "mud" | "med" | "emp" | "taxi" | "courier" | "cdl" | "grua" | "renta" | "escolar";
+export const KINDS_TRANS: KindTrans[] = ["van", "air", "caja", "mud", "med", "emp", "taxi", "courier", "cdl", "grua", "renta", "escolar"];
 export type SalidaHoy = { run: string; item: string; svc: { es: string; en: string }; m: number; total: number; fuera: number; reservados: number; quedan: number; cancelada: boolean; futura: boolean };
 export type HerrTrans = {
   kind: KindTrans; forzado: boolean; bags: number; extraBag: number | null; hoy: boolean; nino: boolean; rampa: boolean;
