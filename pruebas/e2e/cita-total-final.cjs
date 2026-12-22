@@ -154,7 +154,10 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
     const Z = { id: BAR, p: await (await br.newContext(ESC)).newPage() }; await entrar(Z.p, '5705550166'); await Z.p.goto(B + `/panel/${BAR}/hoy`);
     const b1 = cita(BAR, '', null, 4000, { dep: 1000, paso: 'live', desde: true });
     r = await paso(Z, b1, 'terminada', { final: 500 }); ok(r?.ok === false && op(b1, 'status') === 'confirmed', `el precio final no baja del depósito (${r?.mensaje?.es})`);
-    await Z.p.goto(B + `/panel/${BAR}/hoy?det=cita:${b1}`); const pf = visto(Z.p.getByLabel('PRECIO FINAL')); await pf.waitFor({ timeout: 20000 }); await pf.fill('55');
+    await Z.p.goto(B + `/panel/${BAR}/hoy?det=cita:${b1}`); const pf = visto(Z.p.getByLabel('PRECIO FINAL')); await pf.waitFor({ timeout: 20000 });
+    ok(/Cobras en el local desde \$30 /.test(await texto(Z.p)), 'sin tocar el precio final, el aviso dice «desde $30»');
+    await pf.fill('10'); await visto(Z.p.getByText('no hay nada más que cobrar')).waitFor({ timeout: 5000 }); await pf.fill('55'); await visto(Z.p.getByText(/Cobras en el local \$45 \(el depósito de \$10/)).waitFor({ timeout: 5000 });
+    ok(!/Cobras en el local desde|antes de empezar/.test(await texto(Z.p)), 'con el precio final escrito, el aviso dice los $45 que faltan, como la pregunta');
     await visto(Z.p.getByText('Otra forma', { exact: true })).click(); await foto(Z.p, pf, 'panel-belleza-computadora');
     await visto(Z.p.getByRole('button', { name: 'Terminada · cobrar' })).click(); await visto(Z.p.getByText('CÓMO TE PAGÓ', { exact: true })).waitFor({ timeout: 20000 });
     ok(plata(b1) === '5500|0|4000' && op(b1, `(details->>'desde') || '|' || local_paid`) === 'false|other' && pagos(b1) === '1|1000|0', '«Terminada · cobrar» con «desde»: total $55, los $45 de otra forma, y el depósito igual');

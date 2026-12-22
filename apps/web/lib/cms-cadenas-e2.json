@@ -16195,6 +16195,7 @@
   {"id":"NEG-PANEL-CITAS.e2-8d8b07a7ff26","es":"No había nadie","en":"Nobody home","max_len":40,"locked":false,"n":3,"donde":["app/(app)/cita/[num]/Estado.tsx","app/panel/Citas.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-9228fb56c0d5","es":"Empezar","en":"Start","max_len":40,"locked":false,"n":2,"donde":["app/panel/Citas.tsx","app/repartidor/alta-bloques.ts"]},
   {"id":"NEG-PANEL-CITAS.e2-95dda621ec3d","es":"Dep. ","en":"Dep. ","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
+  {"id":"NEG-PANEL-CITAS.e2-960316b75532","es":"El depósito cubre el precio final: no hay nada más que cobrar.","en":"The deposit covers the final price: there is nothing else to collect.","max_len":110,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-970d68898aed","es":"AYUDA CON EL DEALER · ","en":"DEALER HELP · ","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-971ae924cb17","es":"To’Latino lo resolvió: ","en":"To’Latino resolved it: ","max_len":40,"locked":false,"n":2,"donde":["app/panel/Citas.tsx","app/panel/Pedidos.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-987368ee234d","es":"COBRO PENDIENTE","en":"CHARGE PENDING","max_len":40,"locked":false,"n":3,"donde":["app/admin/Transacciones.tsx","app/panel/Apartados.tsx","app/panel/Citas.tsx"]},
