@@ -161,8 +161,8 @@ export type Evidencia = { lineas: string[]; resumen: string; producto: string; c
    (equipo); el sistema solo en el barrido (sin persona del equipo). */
 const quienDisp = (staffId: string | null | undefined): Acceso => (staffId ? { equipo: staffId } : { sistema: "disputas" });
 export async function evidenciaDe(disputa: string, staffId?: string | null): Promise<Evidencia | null> {
-  const o = (await qAcceso<{ op: string; num: string; mode: string; total: number; cliente: string; negocio: string; enviado: string; dir: string | null; tz: string; tarjeta: string | null; devuelto: number }>(quienDisp(staffId), 
-    `select /* pantalla */ o.id::text as op, o.number as num, case when o.kind = 'tickets' then 'tickets_evt' else o.mode end as mode, o.total_cents as total, b.name as negocio,
+  const o = (await qAcceso<{ op: string; num: string; mode: string; total: number; cliente: string; negocio: string; enviado: string; dir: string | null; tz: string; tarjeta: string | null; devuelto: number; con: string | null }>(quienDisp(staffId), 
+    `select /* pantalla */ o.details->>'recogido_con' as con, o.id::text as op, o.number as num, case when o.kind = 'tickets' then 'tickets_evt' else o.mode end as mode, o.total_cents as total, b.name as negocio,
             coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Cliente') as cliente,
             to_char(coalesce(o.sent_at, o.confirmed_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as enviado, c.timezone as tz,
             case when o.mode = 'delivery' then concat_ws(', ', o.details #>> '{to,street}', o.details #>> '{to,zip}') end as dir,
@@ -204,6 +204,8 @@ export async function evidenciaDe(disputa: string, staffId?: string | null): Pro
     ...(L.rows.length ? [`Lo que pidió: ${L.rows.map((x) => `${x.q} × ${x.n}`).join(", ")}`] : []),
     `Hecho por ${o.cliente} desde su cuenta (teléfono verificado) el ${hora(o.enviado)}`,
     ...E.rows.filter((x) => EV[x.kind]).map((x) => `${EV[x.kind]} · ${hora(x.at)}`),
+    // P-1 · Pagado en línea y recogido en la tienda: cómo se comprobó quién lo recogió.
+    ...(o.con === "codigo" ? ["Prueba de entrega: el cliente dio en la tienda el código de 4 cifras de su cuenta"] : o.con === "identificacion" ? ["Prueba de entrega: la tienda revisó la identificación de quien lo recogió"] : []),
     ...(o.dir ? [`Entrega en ${o.dir}`] : []),
     ...PE.map((p) => `${p.kind === "foto" ? "Prueba de entrega: foto tomada por el repartidor en la entrega (adjunta)" : p.kind === "codigo" ? "Prueba de entrega: el cliente le dio su código de 4 cifras al repartidor" : "Entrega marcada por el negocio"} · ${hora(p.at)}`),
     ...(M.rows[0]?.n ? [`${M.rows[0].n} mensajes entre el cliente y el negocio`] : []),

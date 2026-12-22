@@ -3028,7 +3028,6 @@
       }
      ],
      "fuera": {
-      "key_de_la_lista": "diagnostico_de_electrodomestico",
       "seccion": "Diagnóstico",
       "grupos": [
        {
@@ -3036,7 +3035,8 @@
         "es": "Electrodoméstico",
         "en": "Appliance"
        }
-      ]
+      ],
+      "key_original": "diagnostico_de_electrodomestico"
      }
     },
     {
@@ -4609,14 +4609,19 @@
      },
      "kind": "fijo",
      "dur": 90,
-     "preguntas": [],
+     "preguntas": [
+      {
+       "es": "¿Qué dice el informe sobre la fuga?",
+       "en": "What does the report say about the leak?"
+      }
+     ],
      "fuera": {
       "seccion": "Reparaciones menores",
       "marcas": [
        "licencia",
        "hic"
       ],
-      "preguntas_en_espera": [
+      "preguntas_original": [
        {
         "es": "¿Dónde está la fuga según el informe?",
         "en": "Where is the leak according to the report?"
@@ -10730,6 +10735,10 @@
      "dur": null,
      "preguntas": [
       {
+       "es": "¿Qué está dañado: pared, chimenea o escalones?",
+       "en": "What is damaged: wall, chimney or steps?"
+      },
+      {
        "es": "¿Ves ladrillos flojos o mortero que se cae?",
        "en": "Do you see loose bricks or crumbling mortar?"
       }
@@ -10747,7 +10756,7 @@
        "hic"
       ],
       "alias": "tuckpointing, rejuntado, pared de ladrillo",
-      "preguntas_en_espera": [
+      "preguntas_original": [
        {
         "es": "¿Dónde está el daño: pared, chimenea o escalones?",
         "en": "Where is the damage: wall, chimney or steps?"
@@ -10837,14 +10846,19 @@
      },
      "kind": "pres",
      "dur": null,
-     "preguntas": [],
+     "preguntas": [
+      {
+       "es": "¿Qué tiene grietas: entrada, patio, sótano o acera?",
+       "en": "What has cracks: driveway, patio, basement or sidewalk?"
+      }
+     ],
      "fuera": {
       "seccion": "Concreto",
       "marcas": [
        "hic"
       ],
       "alias": "grietas, rajaduras, sellar concreto",
-      "preguntas_en_espera": [
+      "preguntas_original": [
        {
         "es": "¿Dónde están las grietas: entrada, patio, sótano o acera?",
         "en": "Where are the cracks: driveway, patio, basement or sidewalk?"
@@ -12042,7 +12056,12 @@
      },
      "kind": "pres",
      "dur": null,
-     "preguntas": [],
+     "preguntas": [
+      {
+       "es": "¿Ya hay una terraza o una losa para el porche?",
+       "en": "Is there already a deck or slab for the porch?"
+      }
+     ],
      "fuera": {
       "seccion": "Porches y pérgolas",
       "grupos": [
@@ -12057,7 +12076,7 @@
        "permiso"
       ],
       "alias": "porche cerrado, screened porch, mosquitero",
-      "preguntas_en_espera": [
+      "preguntas_original": [
        {
         "es": "¿Ya hay una terraza o una losa donde iría el porche?",
         "en": "Is there already a deck or slab where the porch would go?"
@@ -12165,6 +12184,10 @@
       {
        "es": "¿Hay una entrada vieja que se tenga que quitar primero?",
        "en": "Is there an old driveway that needs to come out first?"
+      },
+      {
+       "es": "¿El terreno tiene desnivel o pendiente?",
+       "en": "Does the ground have a slope?"
       }
      ],
      "fuera": {
@@ -12181,7 +12204,7 @@
        "permiso"
       ],
       "alias": "driveway, entrada de cemento, cochera de concreto",
-      "preguntas_en_espera": [
+      "preguntas_original": [
        {
         "es": "¿Hay desnivel o pendiente hacia la casa o la calle?",
         "en": "Is there a slope toward the house or the street?"
@@ -13207,6 +13230,10 @@
      "dur": null,
      "preguntas": [
       {
+       "es": "¿Qué tocó el árbol: la casa, un carro o nada?",
+       "en": "What did the tree hit: the house, a car or nothing?"
+      },
+      {
        "es": "¿Hay cables en el suelo o enredados en el árbol?",
        "en": "Are there wires on the ground or tangled in the tree?"
       }
@@ -13214,7 +13241,7 @@
      "fuera": {
       "seccion": "Urgencias",
       "alias": "árbol caído, tormenta, rama sobre el techo",
-      "preguntas_en_espera": [
+      "preguntas_original": [
        {
         "es": "¿El árbol cayó sobre la casa, un carro o la calle?",
         "en": "Did the tree fall on the house, a car or the street?"

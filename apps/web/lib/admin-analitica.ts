@@ -129,11 +129,13 @@ export async function mercadosTiendas(s: Alcance, dias: number) {
               count(*) filter (where o.status in ('declined', 'expired'))::int as noacep,
               round(avg(extract(epoch from o.answered_at - o.sent_at) / 60) filter (where o.answered_at is not null))::int as resp
          from operations o where o.kind = 'market_order' and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias])),
-    dbAnalisis().query<{ n: number; recogidos: number; vencidos: number; talla: number; envios: number; planes: number; pagados: number; cancelados: number }>(
+    dbAnalisis().query<{ n: number; recogidos: number; vencidos: number; talla: number; envios: number; planes: number; pagados: number; cancelados: number; linea: number; lineac: number; caja: number; cajac: number }>(
       `select count(*)::int as n, count(*) filter (where o.status = 'done')::int as recogidos, count(*) filter (where o.status = 'expired')::int as vencidos,
               count(*) filter (where exists (select 1 from change_proposals cp where cp.operation_id = o.id and cp.line_id is not null))::int as talla,
               count(*) filter (where o.mode = 'delivery')::int as envios,
-              count(lp.id)::int as planes, count(lp.id) filter (where lp.status = 'paid')::int as pagados, count(lp.id) filter (where lp.status = 'cancelled')::int as cancelados
+              count(lp.id)::int as planes, count(lp.id) filter (where lp.status = 'paid')::int as pagados, count(lp.id) filter (where lp.status = 'cancelled')::int as cancelados,
+              count(*) filter (where o.details->>'como' = 'pagado' and o.pay_mode = 'app')::int as linea, coalesce(sum(o.total_cents) filter (where o.details->>'como' = 'pagado' and o.pay_mode = 'app' and o.status = 'done'), 0)::int as lineac,
+              count(*) filter (where o.mode = 'pickup' and o.pay_mode = 'local' and lp.id is null)::int as caja, coalesce(sum(o.total_cents) filter (where o.mode = 'pickup' and o.pay_mode = 'local' and lp.id is null and o.status = 'done'), 0)::int as cajac
          from operations o join businesses b on b.id = o.business_id left join layaway_plans lp on lp.operation_id = o.id
         where o.kind = 'hold' and b.category_id = 'NEG-TIENDA' and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]),
     dbAnalisis().query<{ caja: number; base: number; pes: number; pbase: number }>(

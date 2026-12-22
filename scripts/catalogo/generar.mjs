@@ -273,8 +273,8 @@ on conflict (subcategory_id, key) do nothing;
 commit;
 `;
 
-// Se espera a que salga entero: con una tubería, process.exit() cortaba lo que pasa de 64 KB (Hogar son 440).
-if (soloSql) { await new Promise((r) => process.stdout.write(sql, r)); process.exit(0); }
+// Se sale cuando la salida terminó de escribirse: con process.exit a secas, por una tubería se cortaba en 64 KB sin decir nada (Hogar mide 290 KB).
+if (soloSql) { await new Promise((ok) => process.stdout.write(sql, ok)); process.exit(0); }
 const nombre = `_catalogo_${rubro}_v${d.version}.sql`;
 const ya = readdirSync(DM).find((f) => f.endsWith(nombre));
 if (ya) {
