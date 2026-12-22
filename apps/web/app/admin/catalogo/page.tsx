@@ -26,7 +26,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (sp.c) {
     const cat = await categoriaAdmin(sp.c);
     if (!cat) notFound();
-    return <Catalogo d={{ tab: "cats", puede, cat }} />;
+    // CA-4 · cat:encender (0522, solo Admin): el interruptor de la experiencia y el tipo de cada subcategoría.
+    return <Catalogo d={{ tab: "cats", puede, encender: puede && s.puede("cat", "encender"), cat }} />;
   }
   if (sp.f) {
     const filt = await filtrosAdmin(sp.f);
