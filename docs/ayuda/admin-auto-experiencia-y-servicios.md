@@ -32,9 +32,6 @@ Cada subcategoría de Auto (hay 40) tiene su propia experiencia: qué botón ve 
 **¿Esto cambia lo que ya publicaron los negocios?** No: cambia lo que se sugiere y lo que se pide de ahí en adelante.
 **¿Quedan registros?** Sí, el historial de la subcategoría guarda quién, qué y por qué.
 
-## Lo que el negocio declara
-En **Negocio 360° › Ficha › AUTO · ATENCIÓN Y ZONA** salen la certificación ASE, el inspector autorizado y «trabaja con seguros» que el negocio encendió en su panel. **DECLARADO** = sin verificar: no sale en su página. Declarar no verifica.
-
 ## English
 
 ### What it does
@@ -66,6 +63,3 @@ Each Auto subcategory (there are 40) has its own experience: which button the cu
 **Where do I change a business's specialties?** In Business › **Change specialties** (see the article for that screen).
 **Does this change what businesses already published?** No: it changes what is suggested and asked from then on.
 **Are records kept?** Yes, the subcategory history keeps who, what and why.
-
-### What the business declares
-Under **Business 360 › Listing › AUTO · HOURS AND AREA** you see the ASE certification, authorized inspector and “works with insurance” that the business turned on in its panel. **DECLARED** = not verified: it does not show on its page. Declaring does not verify.

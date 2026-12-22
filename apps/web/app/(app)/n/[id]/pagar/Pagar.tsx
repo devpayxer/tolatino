@@ -8,9 +8,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import type { DropPref } from "@/lib/pedir";
-import type { MenuFicha } from "@/lib/unidades-menu";
-import { nombreUnidad } from "@/lib/unidad-venta";
+import type { DropPref, MenuPublico } from "@/lib/pedir";
 import { calc, carritoGuardado, entrega, EnvioGratis, guardarCarrito, guardarModo, limpiar, modoDe, modoGuardado, Modos, resumenCampos, SoloRecoger, type Linea, type Modo } from "../MenuCliente";
 import { pedirAbrir, unidad } from "../encargo";
 import { franjaTexto, horaPared, leerCampos, masDias, momentoTexto } from "@/lib/encargos-comun";
@@ -44,7 +42,7 @@ const AT = [["timbre", "Toca el timbre", "Ring the bell"], ["noTimbre", "No toqu
 const LB = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { casa: E2("Casa", "Home"), trabajo: E2("Trabajo", "Work"), otra: E2("Otra", "Other") }; };
 
 export type PagoCheckout = { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null;
-export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: boolean; pago: PagoCheckout; tz: string; acepta?: boolean }) {
+export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuPublico; es: boolean; pago: PagoCheckout; tz: string; acepta?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const biz = m.negocio.id, est = m.estado, D = est.dlv, dir = m.dir;
@@ -328,7 +326,7 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: b
       <div className="mt-1.5">
         {lines.map((l, i) => {
           const it = m.items[l.id]!;
-          const sum = [nombreUnidad(E2, m.mas?.[l.id]?.u), it.grp.flatMap((gk) => (l.ch[gk] || []).map((x) => m.grps[gk]?.o[x]?.l ?? "")).join(" · "), it.encargo && it.encargo.pack > 1 ? `${l.q} ${unidad(E2, it.encargo.pack, l.q)}` : "", it.encargo ? resumenCampos(es, it.encargo.campos, l.c) : "", l.nt ? `“${l.nt}”` : ""].filter(Boolean).join(" · ");
+          const sum = [it.grp.flatMap((gk) => (l.ch[gk] || []).map((x) => m.grps[gk]?.o[x]?.l ?? "")).join(" · "), it.encargo && it.encargo.pack > 1 ? `${l.q} ${unidad(E2, it.encargo.pack, l.q)}` : "", it.encargo ? resumenCampos(es, it.encargo.campos, l.c) : "", l.nt ? `“${l.nt}”` : ""].filter(Boolean).join(" · ");
           return (
             <div key={i} className={`flex gap-2.5 py-2.5 ${i ? "border-t border-ink/[.07]" : ""}`}>
               <span className="min-w-5 flex-none font-display text-[12px] font-extrabold leading-[1.4]">{l.q}×</span>

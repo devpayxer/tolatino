@@ -100,16 +100,6 @@ async function erroresDeLaBase() {
 
 (async () => {
   require('../lib/negocio-nuevo.cjs').equipo(CIUDAD); // Raúl (Ciudad manager): la prueba le da cat:editar un rato (no cat:encender) y se lo devuelve
-  // 0577 (22 dic): Mercados ya viene cargada (apagada). Aquí se prueba una categoría de productos VACÍA: sus familias y sus perfiles se apartan un rato y vuelven en el «finally»
-  // (si una corrida se cortó, la siguiente los devuelve primero). Su puerta de la edad se prueba en plantilla-producto y sugerido-de-producto.
-  const vuelve = () => sql(`do $x$ begin if to_regclass('zz_ca4_perfiles') is not null then
-    insert into catalog_families select * from zz_ca4_familias on conflict do nothing; insert into subcategory_profiles select * from zz_ca4_perfiles on conflict do nothing;
-    drop table zz_ca4_perfiles; drop table zz_ca4_familias; end if; end $x$`);
-  vuelve();
-  sql(`create table zz_ca4_perfiles as select * from subcategory_profiles where subcategory_id like '${CAT}-%'; create table zz_ca4_familias as select * from catalog_families where category_id = '${CAT}';
-    delete from subcategory_profiles where subcategory_id like '${CAT}-%';
-    alter table catalog_families disable trigger catalog_families_en_uso; delete from catalog_families where category_id = '${CAT}'; alter table catalog_families enable trigger catalog_families_en_uso`);
-  const EDAD0 = sql(`insert into catalog_age_ready (category_id) values ('${CAT}') on conflict do nothing returning 1`);
   const SUBP = sql(`select id from subcategories where category_id = '${CAT}' and status = 'on' order by sort, id limit 1`);
   const ON0 = sql(`select catalog_on from categories where id = '${CAT}'`);
   const PERM0 = sql(`select string_agg(action || '=' || allowed, ',' order by action) from role_permissions where role = 'ciudad' and section = 'cat'`);
@@ -234,7 +224,6 @@ async function erroresDeLaBase() {
     sql(`alter table catalog_families disable trigger catalog_families_en_uso; delete from catalog_families where category_id = '${CAT}' and key = '${KEY}'; alter table catalog_families enable trigger catalog_families_en_uso;`);
     if (CATD) sql(`alter table catalog_families disable trigger catalog_families_en_uso; delete from catalog_families where category_id = '${CATD}' and name->>'es' = '${FAMD}'; alter table catalog_families enable trigger catalog_families_en_uso;`);
     if (FAM_ON0) sql(`update catalog_families set status = 'on' where category_id = '${CAT}' and key = any(string_to_array('${FAM_ON0}', ','))`);
-    vuelve(); if (EDAD0) sql(`delete from catalog_age_ready where category_id = '${CAT}'`);
     await b.close();
   }
 })().catch((e) => { console.error('✗', e.message); process.exit(1); });

@@ -18,7 +18,7 @@
 | 3 | Un sugerido con 21+ nace con 21+ y «solo en la tienda». La base no deja bajarlos por debajo de su plantilla, y un campo que no llega (pestaña o app antigua) conserva lo guardado. Tabaco: siempre 21+, solo en la tienda, sin apartar ni encargar en línea |
 | 4 | Un sugerido de alcohol no se agrega por el alta ni por la lista: lo crea una acción nueva del editor de alcohol, con una clase, sus mililitros y la licencia vigente, y conserva su plantilla. Las barras de evento (varias clases, sin mililitros) quedan apagadas con su motivo. Pedirlo en línea sigue como hoy |
 | 5 | EBT solo donde la base lo permite (sin edad, sin alcohol). La marca informa; no se cobra con EBT |
-| 6 | Alérgenos y marcas de la lista **se sugieren en el editor** y no llegan solos al artículo: la ficha no dice nada hasta que el dueño los marca (22 dic). Lo que él marca sale como «Puede contener», en ES y EN |
+| 6 | Alérgenos y marcas de la lista llegan al artículo; la ficha dice «Puede contener», en ES y EN |
 | 7 | La unidad se conserva al editar; duplicar copia todo (`shop_kind`, EBT, talla, clase, marcas, unidad), y la dicen ficha, carrito, recibo y panel. Por libra en Comida: cantidad entera, sin pesaje |
 | 8 | Las opciones de la lista NO se copian solas (una talla grande saldría al precio de la chica): el editor las ofrece con un toque y el dueño pone el precio de cada una. Las tallas sí se copian (no cambian el precio); el nombre de talla pasa de 8 a 16 letras |
 | 9 | Formas de la lista: bandeja, caja y «desde» entran como producto normal; medida y cita ya son `serv` (se ven, no se piden en línea); «cotiza» (15 de Comida) entra apagada con su motivo en una columna propia que además impide encenderla (`control` sigue normal y su check no admite motivo); ropa por libra (2) pasa a `serv` con unidad `u` y «por libra» en el nombre |
@@ -40,7 +40,7 @@
 | **C-a** | Copia a la fila (3 a 6, 8), unidad (7), alcohol desde sugerido (4), selector de clase en el editor | `alta-catalogo.ts`, `acciones-menu.ts`, `Menu.tsx`, `MenuCliente.tsx`, `acciones-alcohol.ts`, `AlcoholPanel.tsx` | Opus |
 | **C-c** | Carga apagada de las tres (0576-0578), 0579 edad lista, Super Admin de reglas de impuesto (15), pruebas, ayuda ES/EN | contenido, `admin-impuestos.ts`, `docs/ayuda` | Sonnet; la pantalla de reglas, Opus |
 
-**Orden:** C-0 → C-a (cuando P-2b de Productos esté en `main`) → C-b (en serie detrás de P-3 de Productos, acordado el 22 dic: comparten `pedir.ts`, `mercado.ts` y `encargos*`; incluye la cuenta de `mayoreo.ts` y `mayoreo-factura.ts`) → C-c. La 0572 y la pantalla de reglas del Super Admin se adelantan sin servirse. Revisión de dos miradas al final, UNA subida.
+**Orden:** C-0 → C-b (cuando P-2b de Productos esté en `main`: los dos tocan `pedir.ts` y `mercado.ts`) y C-a (no comparten archivos; `acciones-menu.ts` es solo de C-a) → C-c. Revisión de dos miradas al final, UNA subida.
 La parte de C-0 que controla subcategorías enteras de «abogado» **bloquea encender Belleza**. **Costo:** 1,5 a 2 días; entre 8 y 12 % de los tokens de la semana.
 
 ## Decidido por Claude, lo más seguro y reversible (el fundador puede cambiarlo)

@@ -85,14 +85,14 @@ const UUID = () => require('crypto').randomUUID();
     const F = 'autopartes-yonke-el-cibaeno';
     // Sus tres servicios de piezas (la transacción se deshace): la semilla no trae servicios con subcategoría.
     const sv = [];
-    for (const L of ['A', 'B', 'C']) sv.push((await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 5000, 'cotiza', 'NEG-AUTO-37', true, 'live') returning id::text as id`, [F, JSON.stringify({ es: `Prueba de piezas ${L}`, en: `Parts test ${L}` })])).id);
+    for (const L of ['A', 'B', 'C']) sv.push((await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 0, 'cotiza', 'NEG-AUTO-37', true, 'live') returning id::text as id`, [F, JSON.stringify({ es: `Prueba de piezas ${L}`, en: `Parts test ${L}` })])).id);
     await q(`update businesses set status = 'active', city_id = 'hzl', modules_off = coalesce(modules_off, '{}'::jsonb) - 'cot' where id = $1`, [F]);
     await q(`insert into business_stats_cache (business_id, plan) values ($1, 'free') on conflict (business_id) do update set plan = 'free'`, [F]);
     // Tres negocios de la semilla con un servicio de repuestos (estado de la prueba): Pro, activos, de Hazleton, para carros Honda y con horario todo el día.
     const P1 = 'taller-hermanos-pena', P2 = 'llantera-el-cibao', P3 = 'lube-express-hazleton';
     console.log('  (la semilla trae un solo negocio de piezas: la prueba prepara P1, P2 y P3 con un servicio NEG-AUTO-37)');
     for (const b of [P1, P2, P3, F]) {
-      if (b !== F) await q(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', '{"es":"Prueba de piezas","en":"Parts test"}'::jsonb, 5000, 'cotiza', 'NEG-AUTO-37', true, 'live')`, [b]);
+      if (b !== F) await q(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', '{"es":"Prueba de piezas","en":"Parts test"}'::jsonb, 0, 'cotiza', 'NEG-AUTO-37', true, 'live')`, [b]);
       if (b !== F) await q(`insert into business_stats_cache (business_id, plan) values ($1, 'pro') on conflict (business_id) do update set plan = 'pro'`, [b]);
       await q(`update businesses set status = 'active', city_id = 'hzl', modules_off = coalesce(modules_off, '{}'::jsonb) - 'cot',
                  category_attrs = jsonb_set(jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{veh}', '["c","s"]'::jsonb), '{mk}', '["honda","toyota"]'::jsonb) where id = $1`, [b]);

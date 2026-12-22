@@ -111,7 +111,7 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
     await q(`delete from business_hours where business_id = $1 and module = ''`, [NEG]);
     await q(`insert into business_hours (business_id, module, weekday, open, ranges) select $1, '', d, true, '[["00:00","24:00"]]'::jsonb from generate_series(0, 6) d`, [NEG]);
     await q(`update special_hours set status = 'removed' where business_id = $1 and status = 'active'`, [NEG]).catch(() => {});
-    const nuevo = async (b, sub, nombre, kind = 'cotiza') => { const id = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 5000, $3, $4, true, 'live') returning id::text as id`, [b, JSON.stringify({ es: nombre, en: nombre }), kind, sub])).id; items.push(id); return id; };
+    const nuevo = async (b, sub, nombre, kind = 'cotiza') => { const id = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 0, $3, $4, true, 'live') returning id::text as id`, [b, JSON.stringify({ es: nombre, en: nombre }), kind, sub])).id; items.push(id); return id; };
     await nuevo(NEG, 'NEG-AUTO-17', 'Prueba panel cotizar'); await nuevo(NEG, 'NEG-AUTO-37', 'Prueba panel piezas');
     const svCot = await nuevo(FICHA, 'NEG-AUTO-17', 'Cotizar un golpe');
     const svPz = [await nuevo(YONKE, 'NEG-AUTO-37', 'Piezas usadas A'), await nuevo(YONKE, 'NEG-AUTO-37', 'Piezas usadas B'), await nuevo(YONKE, 'NEG-AUTO-37', 'Piezas usadas C')];

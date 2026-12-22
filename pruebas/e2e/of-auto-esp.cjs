@@ -31,8 +31,7 @@ const esp = () => sql(`select coalesce(category_attrs->'esp', '{}'::jsonb)::text
 const resto = () => sql(`select (category_attrs - 'esp' - 'mk' - 'veh')::text from businesses where id = '${T}'`);
 const orig = sql(`select coalesce(category_attrs::text, 'null') from businesses where id = '${T}'`);
 const subs0 = sql(`select subcategory_ids::text from businesses where id = '${T}'`); // «{NEG-AUTO-01,NEG-AUTO-04,NEG-AUTO-05}» (Mecánico general, Diagnóstico y escáner y Frenos)
-const fv0 = sql(`select filter_values::text from businesses where id = '${T}'`);
-const restaurar = () => sql(`update businesses set category_attrs = '${orig.replace(/'/g, "''")}'::jsonb, subcategory_ids = '${subs0}'::text[], filter_values = '${fv0}'::text[] where id = '${T}'`);
+const restaurar = () => sql(`update businesses set category_attrs = '${orig.replace(/'/g, "''")}'::jsonb, subcategory_ids = '${subs0}'::text[] where id = '${T}'`);
 const URL_T = B + `/panel/${T}/vendes/herramienta`;
 (async () => {
   // Para la prueba, solo dos especialidades (ninguna pide «instala»); al final vuelven las de siempre.
@@ -83,32 +82,6 @@ const URL_T = B + `/panel/${T}/vendes/herramienta`;
   const h = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); globalThis.__p.push(h); h.on('pageerror', e => err.push('hogar ' + e.message));
   await entrar(h, '5705550222'); await h.goto(B + `/panel/${H}/vendes/herramienta`); await h.getByText('HASTA DÓNDE VAS', { exact: false }).first().waitFor();
   ok(!(await vis(h.getByText('DATOS DE TU ESPECIALIDAD'))), 'un negocio de Hogar no ve «Datos de tu especialidad»');
-  // 22 dic · Dos toques seguidos, sin esperar el refresco: no se pierde ninguno (cada toque manda solo lo suyo).
-  const marcas = () => sql(`select coalesce((select string_agg(v, ',' order by v) from jsonb_array_elements_text(category_attrs->'esp'->'marcas') v), '') from businesses where id = '${T}'`);
-  await d.reload(); await d.getByText('DATOS DE TU ESPECIALIDAD').first().waitFor();
-  const [mz, kia] = [await vis(d.getByRole('button', { name: 'Mazda', exact: true })), await vis(d.getByRole('button', { name: 'Kia', exact: true }))];
-  await mz.click(); await kia.click();
-  ok(await espera(marcas, 'honda,kia,mazda,toyota') === 'honda,kia,mazda,toyota', 'dos marcas tocadas seguidas: quedan las dos y las de antes (' + marcas() + ')');
-  ok(sql(`select (category_attrs->'mk') ?& array['mazda','kia','toyota','honda'] from businesses where id = '${T}'`) === 't', 'y la compatibilidad de la ficha las trae');
-  // 22 dic · ASE se DECLARA: queda en category_attrs.declarado y nunca se vuelve verificada (filter_values y la ficha no cambian).
-  const fvSin = () => sql(`select array_remove(filter_values, 'ase')::text from businesses where id = '${T}'`), conAse = () => sql(`select 'ase' = any(filter_values) from businesses where id = '${T}'`);
-  sql(`update businesses set filter_values = array_remove(filter_values, 'ase'), subcategory_ids = array['NEG-AUTO-01','NEG-AUTO-04','NEG-AUTO-16'] where id = '${T}'`); const fv = fvSin(); // la carrocería (16) es la que pide ASE
-  await d.reload(); await d.getByText('LO QUE DECLARAS').first().waitFor();
-  await clic(d.getByRole('switch', { name: 'Certificación ASE', exact: true }));
-  ok(await espera(() => sql(`select category_attrs->'declarado'->>'ase' from businesses where id = '${T}'`), 'true') === 'true', 'declarar ASE se guarda como declarado');
-  ok(conAse() === 'f' && fvSin() === fv, 'declararlo no lo pone como verificado');
-  await d.getByText('Declarado por ti, sin verificar', { exact: false }).first().waitFor({ timeout: 10000 });
-  ok(true, 'el panel dice «Declarado por ti, sin verificar»');
-  await d.screenshot({ path: OUT + 'declarado-d.png', fullPage: false });
-  ok(!(await (await d.request.get(`${B}/n/${T}`)).text()).includes('Certificación ASE'), 'la ficha pública no lo muestra');
-  const DECL = idDe('especialidadDeclarar', 'acciones-oficios'), r3 = await accion(d, DECL, [T, 'zzz', true]);
-  ok(!!r3 && r3.ok === false, 'una clave fuera de la lista se rechaza en el servidor');
-  const ad = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); globalThis.__p.push(ad);
-  await entrar(ad, '5705550199'); await ad.goto(B + `/admin/negocios/${T}?tab=ficha`);
-  await ad.getByText('Declarado por el negocio, sin verificar', { exact: false }).first().waitFor({ timeout: 30000 });
-  ok(true, 'el Super Admin lo ve como declarado, sin verificar');
-  await ad.getByText('Declarado por el negocio, sin verificar', { exact: false }).first().scrollIntoViewIfNeeded(); await ad.screenshot({ path: OUT + 'declarado-admin-m.png' });
-  sql(`update businesses set filter_values = '${fv0}'::text[] where id = '${T}'`);
   restaurar();
   ok(sql(`select coalesce(category_attrs::text, 'null') from businesses where id = '${T}'`) === orig, 'la base queda como estaba');
   ok(err.length === 0, 'sin errores: ' + err.join(' | ')); await b.close(); console.log('OK');

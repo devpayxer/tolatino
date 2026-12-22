@@ -8,7 +8,6 @@ import { guardados } from "@/lib/categoria";
 import { contexto, evento } from "@/lib/eventos";
 import { ficha, fusionadoEn, registrarVista } from "@/lib/ficha";
 import { menuPublico } from "@/lib/pedir";
-import { conUnidades } from "@/lib/unidades-menu";
 import { rsvPublica } from "@/lib/reservas";
 import { citasPublica } from "@/lib/citas";
 import { oficiosPublico } from "@/lib/oficios-publico";
@@ -94,7 +93,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     // 6b · Ficha › Eventos: solo réplica de sus fechas vivas, en Pro.
     f.pro ? eventosDelOrganizador(f.id, u?.id ?? null, lang === "es") : Promise.resolve([]),
     guardados(u?.id ?? null, [f.id]),
-    f.cat === "NEG-FOOD" ? menuPublico(f.id, lang, u?.id ?? null).then(conUnidades) : Promise.resolve(null),
+    f.cat === "NEG-FOOD" ? menuPublico(f.id, lang, u?.id ?? null) : Promise.resolve(null),
     f.cat === "NEG-FOOD" ? rsvPublica(f.id, u?.id ?? null) : Promise.resolve(null),
     resumenResenas(f.id, u?.id ?? null),
     f.pro ? novedadesFicha(f.id, u?.id ?? null) : Promise.resolve(null),

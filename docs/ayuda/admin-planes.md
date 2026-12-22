@@ -53,24 +53,6 @@ programadas, con quién y por qué. **Programar cambio** (permiso aprobar): elig
 | Porcentaje fuera de 0–20 % o sin motivo | No deja. |
 | Ciudad que no es de tu rol | No aparece ni se puede tocar. |
 
-### Por clase de artículo (Comida, Mercados y Tiendas)
-Más abajo, en la misma pestaña: la tasa de cada clase —ropa y calzado, comida preparada, comida para la casa, bebidas azucaradas y productos en
-general— por **estado** o por **ciudad**. Eliges el lugar y salen sus clases: la vigente, las programadas y las que faltan. **Poner tasa** o
-**Programar cambio** (permiso aprobar) pide la tasa (0 a 20 %, hasta tres decimales: 8.875), desde cuándo y el motivo. Si pegas en el motivo la
-dirección web de la fuente oficial, queda guardada con la regla. Lo exento es siempre 0 y no lleva regla.
-
-| Caso | Qué pasa |
-|---|---|
-| Hay regla de la ciudad y del estado | Vale la de la ciudad. Es el total de ese lugar (estado más local), no un extra. |
-| La ciudad no tiene regla | Usa la de su estado. |
-| No hay ni una ni otra | Sale **FALTA** y un aviso arriba: lo que lleve esa clase no tiene tasa ahí y no se vende hasta ponerla. Nunca se supone una. |
-| Un artículo sin clase (los de siempre) | Sigue como hasta ahora: exento, o la tasa de su ciudad. |
-| Un plato o producto sugerido con la clase en duda | No tiene tasa hasta que se decida su clase. |
-| Programar una regla para más adelante | Sale **PROGRAMADA**; hasta esa fecha vale la vigente. Entra a medianoche de ese lugar. |
-| Quitar la regla de una ciudad | No se quita: se programa otra con la misma tasa del estado. |
-| Tu rol es de una o varias ciudades | Pones la de tus ciudades. La de un estado la pone alguien con todas. |
-| Lo ya cobrado | No cambia: cada línea guarda su tasa. |
-
 Revísalo con el contador antes de cambiarlo (impuesto del estado y local).
 
 _English:_ **Taxes** tab: each city and category's tax (parts or materials and labor for Auto and Home, price for Car sales, food and drink
@@ -126,23 +108,5 @@ month** or **January 1**, at midnight Eastern), the percent (0 to 20 %) and the 
 | Making a mistake | A rule is never edited or deleted: you schedule another with the right percent and the reason. |
 | Percent outside 0–20 % or no reason | Not allowed. |
 | A city that is not in your role | It does not appear and cannot be touched. |
-
-#### By item class (Food, Groceries and Shops)
-Further down the same tab: the rate for each class —clothing and shoes, prepared food, groceries, sugary drinks and general goods— by **state** or
-by **city**. Pick the place to see its classes: current, scheduled and missing. **Set rate** or **Schedule change** (approve permission) asks for the
-rate (0 to 20 %, up to three decimals: 8.875), from when, and the reason. If you paste the official source's web address in the reason, it's saved with
-the rule. Exempt items are always 0 and take no rule.
-
-| Case | What happens |
-|---|---|
-| There is a city rule and a state rule | The city's counts. It's the total for that place (state plus local), not an extra. |
-| The city has no rule | It uses its state's. |
-| There is neither | It shows **MISSING** and a notice at the top: items in that class have no rate there and don't sell until it's set. A rate is never assumed. |
-| An item with no class (the existing ones) | Same as until now: exempt, or its city's rate. |
-| A suggested dish or product whose class is in doubt | It has no rate until its class is decided. |
-| Scheduling a rule for later | It shows **SCHEDULED**; until that date the current one counts. It starts at midnight in that place. |
-| Removing a city's rule | Rules aren't removed: schedule another with the state's rate. |
-| Your role covers one or more cities | You set your cities' rates. A state's rate is set by someone with every city. |
-| What was already charged | It doesn't change: each line keeps its rate. |
 
 Check it with the accountant before changing it (state and local tax).

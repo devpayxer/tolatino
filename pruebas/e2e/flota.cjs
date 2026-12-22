@@ -80,7 +80,7 @@ const UUID = () => require('crypto').randomUUID();
     await q(`insert into user_vehicles (user_id, year, make, model, size, is_default) values ($1::uuid, 2017, 'honda', 'Civic', 'c', true)`, [ana]);
     const bi = (es) => JSON.stringify({ es, en: es });
     const tpl = (await v1(`select id from service_templates where subcategory_id = 'NEG-AUTO-30' and key = 'frenos_de_flota'`)).id;
-    const svc = async (b, nombre) => (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, svc_attrs, subcategory_id, template_id, sell, status) values ($1, 'svc', $2::jsonb, 5000, 'cotiza', 60, '{"w":"deja"}'::jsonb, 'NEG-AUTO-30', $3, true, 'live') returning id::text as id`, [b, bi(nombre), tpl])).id;
+    const svc = async (b, nombre) => (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, svc_attrs, subcategory_id, template_id, sell, status) values ($1, 'svc', $2::jsonb, 0, 'cotiza', 60, '{"w":"deja"}'::jsonb, 'NEG-AUTO-30', $3, true, 'live') returning id::text as id`, [b, bi(nombre), tpl])).id;
     // Las clases que atiende cada uno: A carros y SUV; B carros, SUV y diésel; C sin lista (atiende todas); la ficha, solo carros.
     const veh = { [FICHA]: '["c"]', [A]: '["c","s"]', [Bd]: '["c","s","d"]', [Ct]: null };
     for (const b of [FICHA, A, Bd, Ct]) {

@@ -76,13 +76,13 @@ const UUID = () => require('crypto').randomUUID();
     // La ficha: un servicio que se cotiza (perfil «cotizar») de un taller Free de la semilla, de la subcategoría NEG-AUTO-17 (el perfil pide el VIN como opcional).
     const FICHA = 'hojalateria-el-chino';
     // Sus servicios propios (la transacción se deshace): la semilla no trae servicios con subcategoría; cada uno con la plantilla de su subcategoría que trae UNA pregunta (la de «Bumper trasero»).
-    const nuevoFicha = async (sub) => (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, template_id, sell, status) values ($1, 'svc', $2::jsonb, 5000, 'cotiza', $3, (select t.id from service_templates t where t.subcategory_id = $3 and t.status = 'on' and jsonb_array_length(t.questions) = 1 order by t.id limit 1), true, 'live') returning id::text as id`, [FICHA, JSON.stringify({ es: `Prueba C-2a ficha ${sub}`, en: `C-2a test ${sub}` }), sub])).id;
+    const nuevoFicha = async (sub) => (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, template_id, sell, status) values ($1, 'svc', $2::jsonb, 0, 'cotiza', $3, (select t.id from service_templates t where t.subcategory_id = $3 and t.status = 'on' and jsonb_array_length(t.questions) = 1 order by t.id limit 1), true, 'live') returning id::text as id`, [FICHA, JSON.stringify({ es: `Prueba C-2a ficha ${sub}`, en: `C-2a test ${sub}` }), sub])).id;
     const svc17 = await nuevoFicha('NEG-AUTO-17'), svc16 = await nuevoFicha('NEG-AUTO-16'), svc18 = await nuevoFicha('NEG-AUTO-18');
     ok((await v1(`select count(*)::int as n from subcategory_profiles where subcategory_id = 'NEG-AUTO-17' and cta = 'cotizar'`)).n === 1, 'la subcategoría 17 tiene el perfil «cotizar»');
     // Talleres de la semilla con un servicio de prueba de la MISMA subcategoría (17). Los tres primeros, Pro y para carros Honda: candidatos.
     const T = { A: 'taller-hermanos-pena', Bz: 'lube-express-hazleton', Cq: 'quisqueya-auto-repair', D: 'frenos-jimenez', E: 'mecanica-los-compadres', F: 'llantera-el-cibao', G: 'radiadores-don-nelson', H: 'auto-taller-la-familia', X: 'electro-auto-diagnostico' };
     for (const b of Object.values(T)) {
-      await q(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', '{"es":"Prueba C-2a","en":"C-2a test"}'::jsonb, 5000, 'cotiza', 'NEG-AUTO-17', true, 'live')`, [b]);
+      await q(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', '{"es":"Prueba C-2a","en":"C-2a test"}'::jsonb, 0, 'cotiza', 'NEG-AUTO-17', true, 'live')`, [b]);
       await q(`update businesses set status = 'active', city_id = 'hzl', modules_off = coalesce(modules_off, '{}'::jsonb) - 'cot',
                  category_attrs = jsonb_set(jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{veh}', '["c","s"]'::jsonb), '{mk}', '["honda","toyota"]'::jsonb) where id = $1`, [b]);
       await q(`insert into business_stats_cache (business_id, plan) values ($1, 'pro') on conflict (business_id) do update set plan = 'pro'`, [b]);

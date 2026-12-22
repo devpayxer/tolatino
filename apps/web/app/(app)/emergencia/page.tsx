@@ -6,7 +6,6 @@ import { misDirecciones } from "@/lib/direcciones";
 import { MOTOR_EM, candidatosEm, rubroEm } from "@/lib/solicitudes";
 import { Emergencia, type OpcionEm } from "./Emergencia";
 import { EmergenciaAuto } from "./EmergenciaAuto";
-import { vehiculoTexto } from "@/lib/catalogo-auto-comun";
 
 export const dynamic = "force-dynamic";
 /* El título sigue al rubro: Auto («?r=auto» o un tipo «u:») es «Auxilio en carretera»; Hogar conserva «Emergencia en casa». */
@@ -29,7 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
     const [dirs, vehs] = u ? await Promise.all([misDirecciones(u.id), misVehiculos(u.id)]) : [[], []];
     const tipos = Object.entries(M.tipos).map(([ek, [es, en]]) => ({ ek, t: { es, en } }));
     return <EmergenciaAuto tipos={tipos} es={lang === "es"} yo={!!u} desde={op?.rubro === "auto" ? b : null} ek0={typeof sp.ek === "string" && M.tipos[sp.ek] ? sp.ek : null} linea911={M.linea} telefono={op?.rubro === "auto" ? op.negocio.telefono : null}
-      dirs={dirs.map((d) => ({ id: d.id, label: d.label, street: d.street, apt: d.apt, zip: d.zip, conPunto: d.lat != null }))} vehiculos={vehs.map((x) => ({ id: x.id, t: vehiculoTexto(x.year, x.make, x.model), def: x.def }))} />;
+      dirs={dirs.map((d) => ({ id: d.id, label: d.label, street: d.street, apt: d.apt, zip: d.zip, conPunto: d.lat != null }))} vehiculos={vehs.map((x) => ({ id: x.id, t: `${x.year} ${x.make} ${x.model}`, def: x.def }))} />;
   }
   const casa = u ? (await misCasas(u.id, op?.rubro === "hogar" ? b : null))[0] ?? null : null;
   const opciones: OpcionEm[] = await Promise.all(Object.entries(M.tipos).map(async ([ek, [es, en]]) => {

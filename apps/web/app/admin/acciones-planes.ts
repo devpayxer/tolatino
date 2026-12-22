@@ -10,8 +10,6 @@ import { esSuNegocio } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { centesimasDeTexto } from "@/lib/margenes-calculo";
-import { milesimasDeTexto } from "@/lib/dinero-comun";
-import { esClaseConTasa } from "@/lib/impuesto-clases";
 import { anularMargen, nuevoMargen, simularMargen, type EjemploMargen, type ValoresMargen } from "@/lib/margenes";
 import { avisarCambiosDeComision } from "@/lib/comision-aviso";
 import { after } from "next/server";
@@ -117,45 +115,6 @@ export async function impuestoProgramar(ciudad: string, cat: string, eleccion: s
   });
   if (!r) return { ok: false, mensaje: E2("Esa ciudad no tiene impuesto para esa categoría.", "That city has no tax for that category.") };
   return { ok: true, mensaje: cuando === "ahora" ? E2(`Listo: ${p} % desde ahora. Lo ya cotizado o vendido no cambia.`, `Done: ${p} % from now on. What was already quoted or sold does not change.`) : E2(`Programado: ${p} % desde el ${r.desde.slice(0, 10)}. Lo ya cotizado o vendido no cambia.`, `Scheduled: ${p} % from ${r.desde.slice(0, 10)}. What was already quoted or sold does not change.`) };
-}
-
-/* C-b1 (0572) · El impuesto por clase de artículo: una regla NUEVA para un estado («e:XX») o una ciudad («c:id») y una clase, desde ahora, el 1.º del mes que viene o el 1.º de
-   enero (hora del lugar), con motivo. Mismo permiso que impuestoProgramar (plan:aprobar). La de un estado vale para todas sus ciudades: solo la pone quien tiene todas las
-   ciudades. La tabla solo inserta y lo ya cobrado guarda su tasa en la línea. Si el motivo trae una dirección web, queda como la fuente de la regla. */
-export async function impuestoClaseProgramar(ambito: string, clase: string, cuando: string, pct: string, motivo: string): Promise<ResAdm> {
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const s = await staff();
-  if (!s || !s.puede("plan", "aprobar")) return { ok: false, mensaje: E2("Tu rol no cambia impuestos.", "Your role does not change taxes.") };
-  const a = /^(?:e:([A-Z]{2})|c:([a-z0-9-]{2,40}))$/.exec(String(ambito ?? "")), estado = a?.[1] ?? null, ciudad = a?.[2] ?? null;
-  if (!a || !esClaseConTasa(clase) || !(cuando === "ahora" || cuando === "mes" || cuando === "enero")) return { ok: false, mensaje: E2("Elige la clase y desde cuándo.", "Pick the class and from when.") };
-  if (s.ciudadesRol.length && estado) return { ok: false, mensaje: E2("La regla de un estado vale para todas sus ciudades: la pone alguien con todas las ciudades.", "A state rule covers all of its cities: someone with every city sets it.") };
-  if (s.ciudadesRol.length && !s.ciudadesRol.includes(ciudad!)) return { ok: false, mensaje: E2("Esa ciudad no es de tu rol.", "That city is not in your role's scope.") };
-  const m = String(motivo ?? "").trim(), mil = milesimasDeTexto(pct);
-  if (m.length < 3) return { ok: false, mensaje: E2("Escribe el motivo: queda en la auditoría.", "Write the reason: it goes in the audit log.") };
-  if (m.length > 300) return { ok: false, mensaje: E2("El motivo va hasta 300 letras.", "The reason can be up to 300 characters.") };
-  if (mil === null || mil > 20_000) return { ok: false, mensaje: E2("La tasa va de 0 a 20 %, con tres decimales como mucho (por ejemplo 6 o 8.875).", "The rate ranges from 0 to 20 %, with at most three decimals (for example 6 or 8.875).") };
-  const fuente = /https:\/\/[^\s<>"']+[^\s<>"'.,;:)]/.exec(m)?.[0] ?? null;
-  const r = await tx(async (c) => {
-    // La hora es la del lugar (la de esa ciudad, o la de la primera de su estado): el 1.º del mes que viene o el 1.º de enero, a medianoche.
-    const l = (await c.query<{ tz: string; a: number; m: number }>(`select timezone as tz, extract(year from now() at time zone timezone)::int as a, extract(month from now() at time zone timezone)::int as m
-        from cities where id = $1::text or state = $2::text order by sort, id limit 1`, [ciudad, estado])).rows[0];
-    if (!l) return null;
-    const [anio, mes] = cuando === "enero" || l.m === 12 ? [l.a + 1, 1] : [l.a, l.m + 1];
-    const antes = (await c.query<{ tasa: number }>(
-      `select rate_pct::float8 as tasa from tax_class_rules where city_id is not distinct from $1::text and state is not distinct from $2::text and tax_class = $3 and effective_from <= now()
-        order by effective_from desc, id desc limit 1`, [ciudad, estado, clase])).rows[0];
-    const n = (await c.query<{ id: string; desde: string }>(
-      `insert into tax_class_rules (city_id, state, tax_class, rate_pct, effective_from, reason, source, created_by)
-       values ($1::text, $2::text, $3, $4::numeric / 1000, case when $5::boolean then now() else make_timestamptz($10::int, $11::int, 1, 0, 0, 0, $6::text) end, $7, $8, $9)
-       returning id::text, to_char(effective_from at time zone $6::text, 'YYYY-MM-DD') as desde`, [ciudad, estado, clase, mil, cuando === "ahora", l.tz, m, fuente, s.id, anio, mes])).rows[0]!;
-    await auditar(c, { actor: s.id, action: "plan.impuesto_clase_programar", targetKind: "tax_class_rule", targetId: `${ambito}:${clase}`, ...(ciudad ? { city: ciudad } : {}),
-      before: { tasa: antes ? `${antes.tasa} %` : "sin regla" }, after: { tasa: `${mil / 1000} %`, desde: n.desde, ...(fuente ? { fuente } : {}) }, reason: m });
-    return n;
-  });
-  if (!r) return { ok: false, mensaje: E2("Ahí no hay ninguna ciudad de To'Latino.", "There is no To'Latino city there.") };
-  const p = mil / 1000;
-  return { ok: true, mensaje: cuando === "ahora" ? E2(`Listo: ${p} % desde ahora. Lo ya cobrado no cambia.`, `Done: ${p} % from now on. What was already charged does not change.`)
-    : E2(`Programado: ${p} % desde el ${r.desde}. Lo ya cobrado no cambia.`, `Scheduled: ${p} % from ${r.desde}. What was already charged does not change.`) };
 }
 
 /* Ingresos · Exportar CSV (8 semanas: comisiones y Pro; por categoría 90 días). Permiso tx:exportar; queda en la auditoría. */
