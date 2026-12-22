@@ -16,7 +16,7 @@ const FOTO = `(select m.url from media m where m.owner_kind = 'business' and m.o
 /* ── Pedidos ── */
 export type FiltroPed = "todo" | "curso" | "hechos" | "cx";
 export type EstPed = "curso" | "camino" | "hecho" | "dev" | "cx" | "no" | "exp";
-export type MiPedido = { num: string; biz: string; bname: string; foto: string | null; mode: "pickup" | "delivery"; st: EstPed; total: number; at: string; tz: string; mes: string; items: string[]; nItems: number; rev: boolean; merc: boolean };
+export type MiPedido = { num: string; biz: string; bname: string; foto: string | null; mode: "pickup" | "delivery"; st: EstPed; total: number; at: string; tz: string; mes: string; items: string[]; nItems: number; rev: boolean; merc: boolean; para: string | null /* P-2 · la fecha de un encargo (AAAA-MM-DD) */ };
 const EST_PED = `case when o.status in ('pending', 'confirmed') and coalesce(o.stage, '') not in ('delivered', 'picked_up') then (case when o.stage = 'on_the_way' then 'camino' else 'curso' end)
   when o.status = 'done' and o.status_detail = 'devuelto' then 'dev' when o.status = 'done' or o.stage in ('delivered', 'picked_up') then 'hecho' when o.status = 'declined' then 'no' when o.status = 'expired' then 'exp' else 'cx' end`;
 const F_PED: Record<FiltroPed, string> = {
@@ -31,7 +31,8 @@ export async function misPedidos(userId: string, f: FiltroPed, antes: string | n
               ${ISO("o.sent_at")} as at, c.timezone as tz, to_char(o.sent_at at time zone c.timezone, 'YYYY-MM') as mes,
               coalesce((select array_agg(case when l.qty > 1 then l.qty || ' × ' else '' end || coalesce(linea_nombre(l.item_id, l.name, l.operation_id)->>$4, linea_nombre(l.item_id, l.name, l.operation_id)->>'es') order by l.id) from operation_lines l where l.operation_id = o.id), '{}') as items,
               (select coalesce(sum(l.qty), 0)::int from operation_lines l where l.operation_id = o.id) as "nItems",
-              exists (select 1 from reviews r where r.business_id = o.business_id and r.user_id = o.user_id and r.status <> 'removed') as rev, o.id::text as k, o.kind = 'market_order' as merc
+              exists (select 1 from reviews r where r.business_id = o.business_id and r.user_id = o.user_id and r.status <> 'removed') as rev, o.id::text as k, o.kind = 'market_order' as merc,
+              (select e.fecha::text from operation_encargos e where e.operation_id = o.id) as para
          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
         where o.user_id = $1 and o.kind in ('order', 'market_order') and ${F_PED[f]} and ($2::bigint is null or o.id < $2::bigint)
         order by o.id desc limit $3`, [userId, cur, 31, lang]),
@@ -84,9 +85,10 @@ export async function resumen(userId: string) {
   const [ag, pend, mes, cnt, taller] = await Promise.all([
     // Tu semana: pedidos en curso, reservaciones de los próximos 7 días y entrevistas.
     q.query<Agenda>(
-      `(select 'ped' as kind, ${ISO("o.sent_at")} as at, c.timezone as tz, 0 as dia, b.name as t, null::text as ten, o.business_id as biz, ${EST_PED} as st, case when o.kind = 'market_order' then '/mercado/' else '/pedido/' end || o.number as href, 0 as extra
-          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
-         where o.user_id = $1 and o.kind in ('order', 'market_order') and o.status in ('pending', 'confirmed') and coalesce(o.stage, '') not in ('delivered', 'picked_up') order by o.id desc limit 3)
+      `(select 'ped' as kind, case when e.fecha is null then ${ISO("o.sent_at")} else ${ISO("o.scheduled_at")} end as at, c.timezone as tz, coalesce(e.fecha - (now() at time zone c.timezone)::date, 0)::int as dia, b.name as t, null::text as ten, o.business_id as biz, ${EST_PED} as st, case when o.kind = 'market_order' then '/mercado/' else '/pedido/' end || o.number as href, 0 as extra
+          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id left join operation_encargos e on e.operation_id = o.id
+         where o.user_id = $1 and o.kind in ('order', 'market_order') and o.status in ('pending', 'confirmed') and coalesce(o.stage, '') not in ('delivered', 'picked_up')
+           and (e.fecha is null or e.fecha < (now() at time zone c.timezone)::date + 8) order by o.id desc limit 3)
        union all
        (select 'mesa', ${ISO("o.scheduled_at")}, c.timezone, ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int, b.name, null, o.business_id, ${EST_MESA},
                '/reserva/' || o.number, o.party_size

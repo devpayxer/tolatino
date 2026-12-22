@@ -56,3 +56,12 @@ export const horaTexto = (m: number) => `${String(Math.floor(m / 60)).padStart(2
 export const masDias = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 /* ¿Es una fecha que existe (el 31 de febrero, no)? */
 export const esFecha = (x: string) => /^\d{4}-\d{2}-\d{2}$/.test(x) && !Number.isNaN(Date.parse(`${x}T12:00:00Z`)) && masDias(x, 0) === x;
+/* Cómo se dice la fecha de un encargo («sáb, 26 de dic» · «Sat, Dec 26») y su hora de pared («10:00 AM»), en los dos idiomas. Sin reloj ni zona: la fecha y la
+   hora ya vienen en las del negocio. Lo usan las pantallas y los avisos. */
+export const diaTexto = (ymd: string): Bi => {
+  const d = new Date(`${ymd}T12:00:00Z`), f = (l: string) => new Intl.DateTimeFormat(l, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(d).replace(/\./g, "");
+  return { es: f("es-US"), en: f("en-US") };
+};
+export const horaPared = (h: string): string => { const m = hm(h), H = Math.floor(m / 60) % 24; return `${H % 12 || 12}:${String(m % 60).padStart(2, "0")} ${H < 12 ? "AM" : "PM"}`; };
+/* «AAAA-MM-DD HH:MM» → «vie, 25 de dic, 3:00 PM». */
+export const momentoTexto = (x: string): Bi => { const [f = "", h = ""] = x.split(" "), d = diaTexto(f), t = horaPared(h); return { es: `${d.es}, ${t}`, en: `${d.en}, ${t}` }; };

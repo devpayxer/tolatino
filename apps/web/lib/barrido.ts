@@ -96,6 +96,9 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["devolucionesPago", () => cobros.barrerDevolucionesPago()],
         // P-2 · Un encargo que ya no va y resultó cobrado (la captura iba en camino al cancelar) se devuelve completo, una vez.
         ["encargosSinDevolver", async () => (await import("./encargos")).barrerEncargosSinDevolver()],
+        // P-2 · Los encargos aceptados: el que llega a su día de preparación pasa a «En cocina» (una vez), el recordatorio al negocio y el cobro que quedó
+        // pendiente al aceptar (con su aviso y su recibo).
+        ["encargos", async () => (await import("./encargos-ciclo")).barrerEncargos()],
         // 21 dic (mandato D de Auto, cambio 14) · El vehículo de las citas de antes (operations.vehicle_id), por tandas y se apaga solo al terminar.
         ["vehiculosRelleno", async () => (await import("./vehiculos")).rellenarVehiculoCitas()],
         // 21 dic (mandato D de Auto, cambios 16 y 24b) · «Te espera tu OK»: el estimado con 4 h sin respuesta, una vez por cita y solo entre las 7 y las 21 h locales.

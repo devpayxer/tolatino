@@ -202,6 +202,20 @@ export async function leerPersonalizado(opId: string, quien: { usuario: string }
     [opId, neg ? quien.negocio : null, neg, uid])).rows;
 }
 
+/* Lo mismo, de varios encargos de UN negocio en una consulta (la agenda del panel): las mismas reglas que leerPersonalizado. */
+export async function leerPersonalizadoVarios(ops: string[], negocio: string): Promise<Map<string, Personalizado[]>> {
+  const L = ops.filter((x) => ID.test(x)), out = new Map<string, Personalizado[]>();
+  if (!L.length || soloLectura()) return out;
+  const R = (await qAcceso<Personalizado & { op: string }>({ negocio },
+    `select x.operation_id::text as op, x.line_id::text as linea, x.campo, x.etiqueta, x.texto, case when m.id is not null and v.ve then m.url end as foto, (m.id is not null and not v.ve) as "fotoVencida"
+       from operation_line_encargo x join operations o on o.id = x.operation_id
+       left join media m on m.id = x.media_id and m.purged_at is null and m.status = 'visible'
+       cross join lateral (select encargo_foto_negocio(o.id) as ve) v
+      where x.operation_id = any($1::bigint[]) and o.business_id = $2 order by x.operation_id, x.line_id, x.id`, [L, negocio])).rows;
+  for (const { op, ...x } of R) (out.get(op) ?? out.set(op, []).get(op)!).push(x);
+  return out;
+}
+
 /* ── Cancelar ── */
 export type Cancelable = { puede: boolean; aceptado: boolean; hasta: string };
 const YA_LISTO = ["ready", "on_the_way", "delivered", "picked_up"];
@@ -247,7 +261,7 @@ export async function cancelarEncargo(userId: string, numero: string, motivo: st
 
 /* El dinero de un encargo que ya no va: lo retenido se suelta; lo cobrado se devuelve completo, una vez, con la llave ccx-<op>. Si al soltar resulta que la
    captura ya había pasado, también se devuelve todo. */
-async function devolverEncargo(opId: string, actorId: string | null): Promise<DevCancelar> {
+export async function devolverEncargo(opId: string, actorId: string | null): Promise<DevCancelar> {
   const leer = async () => (await qAcceso<{ pid: string; st: string; amt: number; ref: number }>({ sistema: "encargos" },
     `select id::text as pid, status as st, amount_cents as amt, refunded_cents as ref from payments where operation_id = $1::bigint and kind = 'full' order by id desc limit 1`, [opId])).rows[0];
   let y = await leer(), resulto = false;

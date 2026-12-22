@@ -4,6 +4,7 @@ const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos 
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'encargoConFecha';
 const E = 'apps/web/lib/encargos.ts', F = 'apps/web/lib/fotos-privadas.ts', B = 'apps/web/lib/barrido.ts', U = 'apps/web/lib/datos/purgar.ts', M = 'packages/db/migrations/0543_encargos_con_fecha.sql', MD = 'packages/db/mapa-de-datos.json';
+const PD = 'apps/web/lib/pedir.ts', PS = 'apps/web/lib/pedidos.ts', CI = 'apps/web/lib/encargos-ciclo.ts', CN = 'apps/web/lib/pedido-cancelar.ts', AP = 'apps/web/app/panel/acciones-pedidos.ts', AE = 'apps/web/app/panel/acciones-encargos.ts', M4 = 'packages/db/migrations/0544_encargos_avisos.sql';
 const casos = [
   // El cobro y los plazos: un anticipo; cambiar lo guardado; contestar más tarde de lo que dura la retención.
   [G, M, 'check (cobro_pct = 100)', 'check (cobro_pct between 1 and 100)'],
@@ -45,6 +46,32 @@ const casos = [
   [G, MD, '"set": { "texto": "null", "media_id": "null" }', '"set": { "media_id": "null" }'],
   [G, M, 'if alc then raise exception', 'if false then raise exception'],
   [G, E, 'if (x.alcohol) return no(', 'if (false) return no('],
+  // Pieza 2 (Comida) · Entra «para hoy»; sin reservar antes de retener; efectivo apagado; se acepta solo; toca el inventario.
+  [G, PD, 'const deEncargo = !!p.encargo || !!(await', 'const deEncargo = !!p.encargo && !!(await'],
+  [G, PD, 'await reservarEncargo(c,', 'await reservarDespues(c,'],
+  [G, PD, 'if (E) await guardarEncargo(c,', 'if (E) await guardarLuego(c,'],
+  [G, PD, 'if (!conTarjeta && !E.efectivo)', 'if (false)'],
+  [G, PD, 'const auto = !E && ', 'const auto = '],
+  [G, PD, 'if (!E) for (const [id, q] of cuenta)', 'for (const [id, q] of cuenta)'],
+  // A la cocina hoy; «Listo» o «Entregado» antes de su día; aceptado sin cobro; cancelar por el camino de siempre; inventario de más; copiar sin personalizar.
+  [G, PS, '${o.enc ? "accepted" : "preparing"}', 'preparing'],
+  [G, PS, 'if (o.enc && paso === "listo" && !o.enc.listo) return', 'if (false) return'],
+  [G, PS, 'if (o.enc && paso === "entregado" && !o.enc.dia) return', 'if (false) return'],
+  [G, PS, 'if (e === "rechazada") return { ok: false', 'if (false) return { ok: false'],
+  [G, PS, '.cancelarEncargoCliente(userId, numero', '.otraCancelacion(userId, numero'],
+  [G, PS, 'if ((await c.query(`select 1 from operation_encargos where operation_id = $1::bigint`, [opId])).rowCount) return;', ''],
+  [G, PS, 'and not ${POR_ENCARGO} order by l.id`', 'order by l.id`'],
+  // El cobro: deshacer sin respuesta clara o ya cobrado; dos veces a la cocina; el barrido apagado; lo personal en un aviso.
+  [G, CI, 'if (r && !r.ok && !capturaSinRespuesta(r))', 'if (r && !r.ok)'],
+  [G, CI, 'if (p?.st !== "held") return false;', ''],
+  [G, CI, "and o.stage = 'accepted'", ''],
+  [G, M4, 'hizo el encargo #{num}', 'hizo el encargo #{num} ({texto})'],
+  [G, B, '(await import("./encargos-ciclo")).barrerEncargos()', '0'],
+  // El negocio: cancela sin mirar si resultó cobrado; devuelve todo uno vivo; guarda sin permiso o con más datos de la cuenta.
+  [G, CN, 'if (o.encargo && y.st === "held") return', 'if (false) return'],
+  [G, AP, 'if (p.vivo && cents >= p.queda) return no(', 'if (false) return no('],
+  [G, AE, 'accesoPanel(id, "cat")', 'accesoPanel(id, "ord")'],
+  [G, AE, 'if (C.length > CAMPOS_MAX) return no(', 'if (false) return no('],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

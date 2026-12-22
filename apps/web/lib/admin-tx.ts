@@ -65,6 +65,7 @@ export type FilaTx = { num: string; k: "order" | "table" | "appointment" | "plan
   // intención) y la del cobro del mes de un plan del Hogar, «plan:».
   // 29 nov (LAUNCH 9q, 0249) · El plan que espera la cuenta de cobro del negocio: «plan:sin_cuenta» (manda sobre la última verificación).
   banco: string | null;
+  enc: string | null; // P-2 · la fecha de un encargo (AAAA-MM-DD); null = un pedido de siempre
   subEs: string | null; subEn: string | null; // E-2 · la subcategoría de una cita de Auto (la de su servicio)
 };
 function donde(s: Staff, f: FiltrosTx) {
@@ -95,6 +96,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               py.status as pago, coalesce(py.refunded_cents, 0) as devuelto, coalesce(py.fee_cents, 0) - coalesce(py.service_cents, 0) as comision, o.service_fee_cents + o.small_order_fee_cents as servicio, case when py.card_last4 is null then null else upper(py.card_brand) || ' ·· ' || py.card_last4 end as tarjeta,
               py.id::text as pid, (select d.status from disputes d where d.payment_id = py.id order by d.id desc limit 1) as disputa,
               case when o.kind = 'market_order' then (select dd.display_name from delivery_drivers dd where dd.id = o.driver_id) end as rep,
+              (select e.fecha::text from operation_encargos e where e.operation_id = o.id) as enc,
               case when o.kind = 'table' then (select w.status from reservation_waitlist w where w.operation_id = o.id order by w.id desc limit 1) end as esp,
               case when o.kind = 'rental' then (select case when pa.base_idem like '%-cobro' then coalesce((select q.detail->>'que' from offsession_charges q where q.idem_key = left(pa.base_idem, -6) and q.detail->>'que' in ('dia', 'tarde')), 'cobro') || ':' else '' end
                   || case when pa.status = 'pendiente' and pa.expires_at <= now() then 'vencida' else pa.status end from payment_actions pa

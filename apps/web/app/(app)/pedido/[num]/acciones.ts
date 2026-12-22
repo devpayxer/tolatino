@@ -1,12 +1,12 @@
 "use server";
 import { mismoOrigen, yo } from "@/lib/cuenta";
-import { cancelarDelCliente, lineasComoCarrito } from "@/lib/pedidos";
+import { cancelarDelCliente, lineasComoCarrito, personalizarOtraVez } from "@/lib/pedidos";
 import { avisarAyuda, pedirAyuda, pedirRevisionAyuda, type AyudaIn } from "@/lib/ayuda";
 
 /* El cliente sobre su pedido (APP-NEG-PEDIDO): cancelar gratis mientras el negocio no lo acepta, y traer las líneas para
    «Volver a pedir» o «Cancelar y editar». Solo quien hizo el pedido. */
 type Bi = { es: string; en: string };
-export type ResCli = { ok: true } | { ok: false; msg: Bi };
+export type ResCli = { ok: true; devolucion?: import("@/lib/devolucion-cancelar").DevCancelar } | { ok: false; msg: Bi };
 
 export async function cancelarPedido(numero: string, motivo: string): Promise<ResCli> {
   if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo cancelar.", en: "Could not cancel." } };
@@ -20,6 +20,13 @@ export async function lineasDelPedido(numero: string) {
   const u = await yo();
   if (!u || !/^\d{1,12}$/.test(String(numero))) return [];
   return lineasComoCarrito(u.id, String(numero));
+}
+
+/* P-2 · «Volver a pedir» un encargo: qué productos hay que personalizar otra vez (lineasDelPedido no los copia). null = ninguno. */
+export async function encargoOtraVez(numero: string): Promise<{ negocio: string; items: string[] } | null> {
+  if (!(await mismoOrigen())) return null;
+  const u = await yo();
+  return u ? personalizarOtraVez(u.id, String(numero ?? "")) : null;
 }
 
 /* Ayuda con el pedido: abrir la solicitud y, después de la respuesta del negocio, pedir que To'Latino la revise. */

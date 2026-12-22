@@ -20,7 +20,8 @@ async function destino(userId: string): Promise<Dest | null> {
 
 export async function reciboPedido(opId: string) {
   try {
-    const o = (await db().query<{ user: string; num: string }>(`select user_id::text as user, number as num from operations where id = $1::bigint and kind = 'order' and status = 'done'`, [opId])).rows[0];
+    const o = (await db().query<{ user: string; num: string }>(`select o.user_id::text as user, o.number as num from operations o where o.id = $1::bigint and o.kind = 'order'
+        and (o.status = 'done' or o.status = 'confirmed' and o.pay_status = 'captured' and exists (select 1 from operation_encargos e where e.operation_id = o.id))`, [opId])).rows[0];
     if (!o) return;
     const u = await destino(o.user);
     if (!u) return;
@@ -34,6 +35,7 @@ export async function reciboPedido(opId: string) {
     if (p.servicio) filas.push([p.servicioL, p.servicio]);
     if (p.pequeno) filas.push([p.pequenoL, p.pequeno]);
     filas.push(["Total", p.total, true]);
+    if (p.encargo) filas.push([es ? "Para el" : "For", p.encargo.para]); // P-2 · un encargo se cobra al aceptar: su recibo sale entonces, con la fecha
     if (p.pago?.devuelto) filas.push([es ? "Devuelto" : "Refunded", p.pago.devuelto]);
     const pago = p.pago?.tarjeta ? (es ? `Pagado con ${p.pago.tarjeta}.` : `Paid with ${p.pago.tarjeta}.`) : es ? "Pagado en el local o al recibir." : "Paid at the store or on delivery.";
     const donde = p.negocio.direccion ? ` (${p.negocio.direccion})` : "";

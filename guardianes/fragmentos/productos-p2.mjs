@@ -5,6 +5,8 @@
 //     cobró después de cancelar lo termina el barrido.
 //   - El cupo se decide con candado (en el motor y otra vez en la base) y se cuenta; nadie guarda la cifra.
 //   - El texto y la foto: quien encargó y ese negocio; el equipo no; el negocio, la foto hasta 30 días después de terminar. No salen en eventos ni avisos.
+//   - Pieza 2 (Comida): un producto por encargo nunca entra como pedido de hoy; se reserva antes de retener y se guarda en la misma transacción. Aceptar deja
+//     'accepted' y cobra: un «no» de la tarjeta lo deshace. «Listo» y «Entregado», desde su día. Toda cancelación de quien encargó pasa por el motor.
 //   - Con la cuenta borrada, lo personalizado espera a que el encargo termine y después se vacía. El alcohol nunca es por encargo.
 // Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesEncargoConFecha.cjs.
 const G = "encargoConFecha";
@@ -58,4 +60,29 @@ export function encargoConFecha({ readFileSync, existsSync, falla, sinComent }) 
   const g = (JSON.parse(readFileSync(MD, "utf8")).tablas ?? {}).operation_line_encargo?.reglas?.[0];
   if (g?.accion !== "vaciar" || g?.set?.texto !== "null" || g?.set?.media_id !== "null") no(MD, "la purga de la cuenta vacía el texto y la foto de los encargos");
   if (!/if alc then raise exception/.test(sql("item_encargo_antes")) || !/if o\.alcohol then raise exception/.test(t) || !/if \(x\.alcohol\) return no\(/.test(fn("reglasCarrito"))) no(M, "el alcohol nunca es por encargo (el producto, el carrito y la operación)");
+
+  // (6) Pieza 2 · Comida: pedir, aceptar, su día, cancelar y los avisos.
+  const PD = "apps/web/lib/pedir.ts", PS = "apps/web/lib/pedidos.ts", CI = "apps/web/lib/encargos-ciclo.ts", CN = "apps/web/lib/pedido-cancelar.ts", AP = "apps/web/app/panel/acciones-pedidos.ts", AE = "apps/web/app/panel/acciones-encargos.ts", M4 = "packages/db/migrations/0544_encargos_avisos.sql";
+  for (const f2 of [PD, PS, CI, CN, AP, AE, M4]) if (!existsSync(f2)) return falla(G, f2, 0, "falta un archivo de los encargos de Comida");
+  const de = (t2, n) => { const i = t2.search(new RegExp(`(?:async )?function ${n}\\(`)); return i < 0 ? "" : t2.slice(i, t2.indexOf("\n}", i)); };
+  const pd = de(sinComent(PD), "crearPedido"), ps = sinComent(PS), ci = sinComent(CI);
+  if (!/const deEncargo = !!p\.encargo \|\| !!\(await c\.query\(`select 1 from item_encargo where business_id = \$1 and enabled and item_id = any/.test(pd) || !/if \(!p\.encargo\) \{ await c\.query\("rollback"\)/.test(pd)) no(PD, "crearPedido: un producto por encargo lo decide la base, y sin fecha no entra (nunca «para hoy»)");
+  if (!antes(pd, "await reservarEncargo(c,", "await retenerPedido(") || !antes(pd, "await guardarEncargo(c,", 'await c.query("commit")')) no(PD, "crearPedido: se reserva el día antes de retener la tarjeta y el encargo se guarda en la misma transacción");
+  if (!/if \(!conTarjeta && !E\.efectivo\) \{ await c\.query\("rollback"\)/.test(pd)) no(PD, "crearPedido: en efectivo solo si el negocio lo encendió para sus encargos");
+  if (!/const auto = !E && /.test(pd) || !/E\?\.respondBy \?\? null\]/.test(pd) || !/if \(!E\) for \(const \[id, q\] of cuenta\)/.test(pd)) no(PD, "crearPedido: un encargo no se acepta solo, lleva su plazo y no toca el inventario de hoy");
+  const cp = de(ps, "cambiarPaso");
+  if (!/stage = '\$\{o\.enc \? "accepted" : "preparing"\}'/.test(cp)) no(PS, "cambiarPaso: un encargo aceptado queda 'accepted'; a la cocina pasa en su día");
+  if (!/'listo', clock_timestamp\(\) >= e\.prep_from, 'dia', \(clock_timestamp\(\) at time zone c\.timezone\)::date >= e\.fecha/.test(cp) || !/if \(o\.enc && paso === "listo" && !o\.enc\.listo\) return/.test(cp) || !/if \(o\.enc && paso === "entregado" && !o\.enc\.dia\) return/.test(cp)) no(PS, "cambiarPaso: «Listo» desde que empieza la preparación y «Entregado» desde su día, lo decide el servidor");
+  if (!/if \(r\.ok && "op" in r && r\.enc && paso === "aceptar"\)/.test(cp) || !/if \(e === "rechazada"\) return \{ ok: false/.test(cp)) no(PS, "cambiarPaso: si la tarjeta dice que no, el encargo no queda aceptado");
+  if (!antes(de(ps, "cancelarDelCliente"), "cancelarEncargoCliente(userId, numero", "return tx(async (c)")) no(PS, "cancelarDelCliente: un encargo lo cancela el motor, antes del camino de siempre");
+  if (!/if \(\(await c\.query\(`select 1 from operation_encargos where operation_id = \$1::bigint`, \[opId\]\)\)\.rowCount\) return;/.test(de(ps, "devolver"))) no(PS, "devolver: un encargo no devuelve inventario que no descontó");
+  if (!/and not \$\{POR_ENCARGO\} order by l\.id`/.test(de(ps, "lineasComoCarrito"))) no(PS, "lineasComoCarrito: «Volver a pedir» no copia un encargo sin personalizarlo otra vez");
+  const cb = de(ci, "cobrarEncargo"), pr = de(ci, "prepararEncargos");
+  if (!/if \(r && !r\.ok && !capturaSinRespuesta\(r\)\)/.test(cb) || !antes(cb, "for update of o`", "status = 'cancelled'") || !/if \(p\?\.st !== "held"\) return false;/.test(cb)) no(CI, "cobrarEncargo: solo un «no» claro deshace la aceptación, con el candado y con el cobro todavía retenido");
+  if (!/e\.prep_from <= now\(\)/.test(pr) || !/o\.stage = 'accepted'/.test(pr) || !/for update of o skip locked/.test(pr)) no(CI, "prepararEncargos: a la cocina cuando empieza su preparación, una sola vez");
+  if (/leerPersonalizado|operation_line_encargo|\btexto\b|media_id/.test(ci) || /\{(texto|foto|campo|mensaje|nota)\}/.test(readFileSync(M4, "utf8"))) no(CI, "los avisos de un encargo no llevan el texto ni la foto");
+  if (!/\(await import\("\.\/encargos-ciclo"\)\)\.barrerEncargos\(\)/.test(sinComent(B))) no(B, "el barrido lleva los encargos a su día y termina los cobros pendientes");
+  if (!/if \(o\.encargo && y\.st === "held"\) return \(await import\("\.\/encargos"\)\)\.devolverEncargo\(o\.id, actorId\)/.test(sinComent(CN))) no(CN, "el negocio cancela un encargo con el cobro pendiente: si resultó cobrado, se devuelve");
+  if (!/if \(p\.vivo && cents >= p\.queda\) return no\(/.test(sinComent(AP))) no(AP, "pedidoDevolver: devolver todo un encargo vivo es cancelarlo");
+  if (!/accesoPanel\(id, "cat"\)/.test(sinComent(AE)) || !/if \(C\.length > CAMPOS_MAX\) return no\(/.test(sinComent(AE)) || !/entero\(p\.lead, L\.a, L\.z\)/.test(sinComent(AE))) no(AE, "la regla de un producto la guarda quien lleva «Lo que vendes», con los topes de Configuración y hasta 2 datos");
 }
