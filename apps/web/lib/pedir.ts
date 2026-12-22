@@ -1,4 +1,5 @@
 import { diasEspeciales, horasDelDia } from "./dias-especiales";
+import { textoParteFuera } from "./partes-vivas";
 import { VENTAS_SQL, populares, type Ventas30 } from "./menu-ventas";
 import { CONTROL_OK, PLATO_VIVO, SECCION_MENU_VISIBLE } from "./visible-publico";
 import { platosGuardadosDe } from "./platos-guardados";
@@ -676,6 +677,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     // 9al-5 · Lo que la base vuelve a exigir al confirmar (alc_venta, alc_edad, alc_licencia…) es un «no» con su texto ES/EN, no un error 500.
     const A = errorAlcohol(e);
     if (A) return no(A.es, A.en, { alcohol: { motivo: A.motivo, items: [] } });
+    const fuera = textoParteFuera(e, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw e;
   } finally {
     c.release();

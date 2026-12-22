@@ -18,6 +18,9 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
   - También se vacía lo que escribiste dentro de un pedido, una cita o una publicación: las instrucciones de tus productos, tus notas privadas de una
     cita (aunque siga abierta), lo que escribiste antes de editar, tus mensajes al repartidor, tus pedidos de cambio y tus notas de recomendaciones.
     Los avisos de tu teléfono se apagan. El pedido o la cita se queda, con sus montos y estados, sin lo tuyo.
+- **Lo que está en curso no se corta:** si a los 30 días queda un pedido, una cita, una renta u otra cosa aceptada sin terminar, se borra todo menos
+  los datos de esa operación, que salen cuando termina. El tope es de 90 días desde que pediste el borrado (To'Latino puede cambiar ese número): al
+  llegar salen igual y se avisa al equipo.
 - Si vuelves con **el mismo teléfono**, es **una cuenta nueva**: no trae nada de la anterior.
 
 ## Cómo se usa
@@ -50,12 +53,20 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 | No tienes llave de acceso, o este dispositivo no puede usarla | Solo sale el código. |
 | La llave es de otra cuenta, la quitaste, o se acabó el tiempo | No se borra nada; inténtalo otra vez o usa el código. |
 | El equipo te pidió verificar tu número otra vez | Esa vez se confirma con el código. |
+| Quieres empezar algo nuevo con el borrado pedido (decir «Voy», comprar un patrocinio, recibir un boleto que te pasan) | No se puede: «Tu cuenta se está borrando: no se puede empezar nada nuevo. Si lo pediste tú y cambias de idea, cancela el borrado en tu perfil.» No se cobra nada. |
+| Pedidos, citas, reservas y compras nuevas con el borrado pedido | El equipo tiene una regla que los frena con el mismo aviso. Mientras no la encienda, se pueden pedir como siempre. |
+| Tienes un plan de pagos (layaway) sin terminar | Puedes seguir pagando tus cuotas de lo que la tienda ya te aceptó. |
+| Tienes un plan mensual del hogar | No se te cobra más: queda en pausa. La visita que ya pagaste sigue en pie. Si cancelas el borrado, toca «Reanudar» en tu plan. |
+| Un negocio te pregunta por un arreglo más o te pide retener más dinero | No se puede aceptar nada nuevo. Lo que ya habías aceptado sigue igual. |
+| Eres el único dueño de un negocio y pides el borrado | Desde ese día el negocio deja de cobrar cuotas y planes del hogar, y su Pro no se renueva. Lo ya aceptado se termina. Si cancelas el borrado, vuelve a como estaba lo que no haya pasado a Free. |
+| A los 30 días tienes algo aceptado sin terminar | Se borra todo lo demás; los datos de esa operación salen cuando termina, o al llegar el tope de 90 días desde que lo pediste. |
 
 ## Preguntas frecuentes
 - **¿Puedo recuperar mi cuenta después de los 30 días?** No. Por eso tienes 30 días para arrepentirte.
 - **¿Por qué el negocio sigue viendo mi pedido?** Porque la ley pide guardar las ventas para recibos, impuestos y disputas; lo ve sin tu nombre ni tu teléfono.
 - **¿Qué guarda Stripe?** Lo de tus pagos con tarjeta, como pide la ley. To'Latino nunca guarda el número completo de tu tarjeta.
 - **¿La confirmación con la llave para pedir mis datos sirve para borrar la cuenta?** No. Cada confirmación sirve para una sola cosa y una sola vez.
+- **Pedí borrar mi cuenta, ¿puedo pagar mi cuota?** Sí: la cuota de lo que ya tienes en plan de pagos se puede pagar. Lo que no se puede es empezar algo nuevo.
 
 ## English
 ### What it does
@@ -75,6 +86,9 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
   - What you wrote inside an order, an appointment or a post is also emptied: your item instructions, your private notes on an appointment (even if
     it is still open), what you wrote before editing, your messages to the driver, your change requests and your notes on recommendations. Your phone
     notifications are turned off. The order or appointment stays, with its amounts and statuses, without your part.
+- **What is in progress is not cut off:** if after 30 days an accepted order, appointment, rental or other thing has not ended, everything is
+  deleted except the data of that operation, which goes when it ends. The limit is 90 days from the day you asked (To'Latino can change that
+  number): then it goes anyway and the team is told.
 - If you come back with **the same phone**, it is **a new account**: nothing from the old one comes back.
 
 ### How to use it
@@ -107,9 +121,17 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 | You have no passkey, or this device can't use it | Only the code shows. |
 | The passkey belongs to another account, you removed it, or time ran out | Nothing is deleted; try again or use the code. |
 | The team asked you to verify your number again | That time you confirm with the code. |
+| You want to start something new with the deletion requested (tap "Going", buy a sponsorship, receive a ticket someone sends you) | You can't: "Your account is being deleted: nothing new can be started. If you asked for it and change your mind, cancel the deletion in your profile." Nothing is charged. |
+| New orders, appointments, reservations and purchases with the deletion requested | The team has a rule that stops them with the same message. While it is not switched on, they can be placed as usual. |
+| You have an unfinished layaway plan | You can keep paying the installments for what the store already accepted. |
+| You have a monthly home plan | You are not charged anymore: it is paused. The visit you already paid for still stands. If you cancel the deletion, tap "Resume" in your plan. |
+| A business asks you about extra work or to hold more money | Nothing new can be accepted. What you had already accepted stays the same. |
+| You are a business's only owner and ask to delete | From that day the business stops charging layaway installments and home plans, and its Pro is not renewed. What was already accepted is finished. If you cancel the deletion, it goes back to how it was, except what already moved to Free. |
+| After 30 days you have something accepted and unfinished | Everything else is deleted; that operation's data goes when it ends, or at the limit of 90 days from your request. |
 
 ### FAQ
 - **Can I recover my account after 30 days?** No. That is why you have 30 days to change your mind.
 - **Why does the business still see my order?** Because the law requires keeping sales for receipts, taxes and disputes; it sees it without your name or phone.
 - **What does Stripe keep?** Your card payment records, as the law requires. To'Latino never stores your full card number.
 - **Can the passkey confirmation for my data file delete my account?** No. Each confirmation works for one thing, once.
+- **I asked to delete my account: can I pay my installment?** Yes: you can pay the installments of what you already have on layaway. What you can't do is start something new.

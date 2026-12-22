@@ -7,6 +7,7 @@ import { CLAVE, DEVOLUCION, RENOV_ADMIN_SQL, RENOV_BANCO_COMPRA, RENOV_BANCO_SQL
 import type { TarjetaEvt } from "./evt-publico";
 import { esSuNegocio } from "./su-persona";
 import { llave } from "./llaves-proveedores";
+import { puedeEmpezarNuevo, textoParte } from "./partes-vivas";
 
 /* C-003 · Patrocinados de la página de Eventos (canvas tolatino-master+, entrega/cambios.md C-003; migración 0174). Usa la misma caja que el
    patrocinio de un negocio (lib/patrocinio.ts: cobrar, el libro, la tarjeta, errorDePuestos, fechasPeriodo):
@@ -137,6 +138,8 @@ export async function comprarPatrocinioEvento(negocio: string, evento: string, q
   const e = await eventoPat(null, evento, negocio);
   if (!e) return no("Ese evento no es de tu negocio.", "That event is not your business’s.");
   if (!vivoEvt(e)) return no("Tu evento tiene que estar publicado y por venir para patrocinarlo.", "Your event has to be live and upcoming to sponsor it.");
+  const pn = await puedeEmpezarNuevo({ negocio, persona: quien }); // Decisión DE · comprar es algo nuevo
+  if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, pn.parte === "negocio" ? "negocio" : "cliente") };
   if (!e.ciudadOn) return no("Tu ciudad todavía no abre: el patrocinio se compra cuando abra.", "Your city is not open yet: sponsorships can be bought once it opens.");
   const P = await preciosEvento();
   // «Renovar otra semana / otro mes»: empieza cuando termina el que tiene.
@@ -438,13 +441,15 @@ export async function renovacionConsultadaEvt(id: string): Promise<void> {
 }
 async function vencerUnoEvt(id: string): Promise<VencidoE | null> {
   return tx(async (c) => {
-    const s = (await c.query<{ id: string; event_id: string; business_id: string; city_id: string; duration: DurE; auto_renew: boolean; card_pm: string | null; payer_user_id: string; fin: string }>(
-      `select s.id::text, s.event_id::text, s.business_id, s.city_id, s.duration, s.auto_renew, s.card_pm, s.payer_user_id, ((s.ends_at at time zone ci.timezone)::date)::text as fin
+    const s = (await c.query<{ id: string; event_id: string; business_id: string; city_id: string; duration: DurE; auto_renew: boolean; card_pm: string | null; payer_user_id: string; fin: string; b_on: boolean }>(
+      `select s.id::text, s.event_id::text, s.business_id, s.city_id, s.duration, s.auto_renew, s.card_pm, s.payer_user_id, ((s.ends_at at time zone ci.timezone)::date)::text as fin,
+              not negocio_se_fue(s.business_id) and persona_recibe(s.payer_user_id) as b_on
          from event_sponsorships s join cities ci on ci.id = s.city_id where s.id = $1::bigint and s.status = 'activo' and s.ends_at <= now() for update of s`, [id])).rows[0];
     if (!s) return null;
     // Lo que estuvo en pausa y no se pudo alargar se devuelve al terminar ('pausa'; devolverPendientes al final del barrido).
     const terminar = async (motivo: Bi | null) => { await c.query(`update event_sponsorships set status = 'terminado', end_kind = 'vencio', ended_at = now(), renew_note = $2, ${DEVOLUCION("'pausa'", "'pausa'", true)} where id = $1::bigint`, [id, motivo?.es ?? null]); };
-    const e = await eventoPat(c, s.event_id, s.business_id);
+    // Decisión DE · Otro período es dinero nuevo: si se fue el negocio o quien paga, no hay evento que renovar y termina sin cobrar (lib/patrocinio.ts › vencerUno).
+    const e = s.b_on ? await eventoPat(c, s.event_id, s.business_id) : null;
     // 9t4 · Una renovación ya mandada a Stripe que no contestó (offsession_charges en camino) se termina con SU llave y SU monto sin volver a mirar el
     // puesto, la tarjeta ni el evento (Stripe pudo cobrarla); una anotada que nunca salió se suelta si ya no aplica (lib/patrocinio.ts › vencerUno).
     const CF = await import("./cobro-fuera");

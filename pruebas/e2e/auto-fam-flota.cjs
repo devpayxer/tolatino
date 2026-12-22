@@ -13,6 +13,9 @@ const { ok, sql, B, GO } = H;
     ok(/12/.test(sql(`select form::text from service_requests where number = '${num}'`)), `${num}: la flota (12 vehículos) queda en la solicitud`);
     ok(sql(`select count(*) from request_targets rt join service_requests r on r.id = rt.request_id where r.number = '${num}' and rt.business_id = '${t.id}'`) === '1', `${num}: llegó a este taller`);
     await H.verSolicitud(t.p, c.p, t.id, num, svc.name); ok(true, `${num}: el dueño la ve en su panel y el cliente en Mi cuenta › Cotizaciones`);
+    // 22 dic · El estado de una flota lleva su propio texto, no el de «al ver el vehículo».
+    await c.p.goto(`${B}/pre/${num}`, { waitUntil: 'networkidle' }); const tf = await c.p.innerText('body');
+    ok(/contaste de tu flota/.test(tf) && !/al ver el vehículo/.test(tf), `${num}: el estado habla de la flota`);
     // Traslado de vehículos (39): el mismo taller, su servicio con precio y su botón; el cliente pide a hasta 3 con lo que la pantalla de traslado pide.
     const S39 = H.serviciosDe(t.id, 'NEG-AUTO-39'), s39 = S39.find((x) => x.k === 'cotiza') || S39[0]; ok(!!s39, `NEG-AUTO-39: servicio ${s39 && s39.name}`);
     ok((await H.ponerPrecio(t.p, t.id, s39.id, 9000)).ok === true, `${s39.name}: el dueño le pone precio`);

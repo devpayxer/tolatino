@@ -1,5 +1,6 @@
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
+import { sinParte, textoParteFuera } from "./partes-vivas";
 import type { PoolClient } from "pg";
 import { cfgSql, valor } from "./config";
 import { esAlcoholSql } from "./alcohol-comun";
@@ -10,6 +11,7 @@ import { impuestoDe, usd as money } from "./dinero-comun";
 import { PUNTO_PUBLICO } from "./punto";
 import { ARTICULO_TIENDA_VIVO, CONTROL_OK } from "./visible-publico";
 import type { ReglaItem } from "./encargos-comun";
+import { soloLectura } from "./vista-equipo";
 
 /* Apartar productos (Fase 4 · bloque 4f-3). Diseño: TLApartar.hold → el apartado de Tiendas (neg-tienda-flow.js:
    APP-NEG-TIENDA-APARTADO / -ESTADO). Mismo motor para las tiendas de Auto y Hogar y, después, para Tiendas.
@@ -326,6 +328,7 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
   } catch (e) {
     if (retenido) await (await import("./cobros")).soltarSuelta(retenido.pi, retenido);
     if (e instanceof SinTasa) return NO_TASA;
+    const fuera = textoParteFuera(e, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw e;
   }
 }
@@ -408,7 +411,7 @@ export async function apartarPieza(userId: string, f: ApartarPiezaIn, entorno: s
     const cerrados = (await c.query<{ b: string }>(`update request_targets set status = 'closed' where request_id = $1::bigint and id <> $2::bigint and status in ('sent', 'ten', 'con') returning business_id as b`, [v.rid, v.tid])).rows.map((x) => x.b);
     aviso = { cliente: (await c.query<{ n: string }>(`select coalesce(nullif(first_name, ''), '') as n from users where id = $1`, [userId])).rows[0]?.n || { es: "Un cliente", en: "A customer" }, cerrados };
     return { ok: true, numero };
-  });
+  }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && aviso) {
     const a = aviso as { cliente: string | Bi; cerrados: string[] }, av = await import("./avisos"), d = s2d(f.dia);
     await av.avisarNegocio(f.negocio, "biz_apartado", { cliente: a.cliente, que: { es: `apartó una pieza de la solicitud ${f.numero} para el ${DIA[d.getUTCDay()]} ${d.getUTCDate()} a las ${horaL(f.hora)} · confirma que la tienes`, en: `put a part from request ${f.numero} on hold for ${DIA_EN[d.getUTCDay()]} ${d.getUTCDate()} at ${horaL(f.hora)} · confirm you have it` } }, { href: `/panel/${f.negocio}/hoy?det=apt:${r.numero}`, ref: ["apartado", r.numero] });
@@ -492,7 +495,8 @@ export async function apartadoPanel(negocio: string, numero: string): Promise<Ap
     const k = (await db().query<{ n: number; de: string; ya: boolean }>(`select coalesce(dc.intentos, 0) as n, o.scheduled_at as de, o.scheduled_at <= now() as ya from operations o left join delivery_codes dc on dc.operation_id = o.id where o.id = $1::bigint`, [x.op])).rows[0]!;
     recoger = { quedan: Math.max(0, max - k.n), agotado: k.n >= max, idDesde: k.de, idYa: k.ya };
   }
-  return { ...v, cliente: x.cliente ?? "Cliente", recoger };
+  // A dónde se manda: con el apartado confirmado (en curso) y nunca en la vista del equipo, como las citas a domicilio.
+  return { ...v, to: x.st === "confirmed" && !soloLectura() ? x.to : null, cliente: x.cliente ?? "Cliente", recoger };
 }
 export type ApartadoFila = { numero: string; st: St; cliente: string; tot: number; n: number; dia: string; hora: number; hasta: string; responde: string; ship: boolean; etapa: string; plan: string | null; pagado: boolean; caja: boolean;
   encargo: string | null }; // P-2 · la fecha de un encargo (AAAA-MM-DD). Aquí solo sale el que ya se prepara; los que esperan y los de otro día, en su agenda (lib/encargos-panel.ts)
@@ -583,7 +587,8 @@ export async function apartadoCliente(userId: string, numero: string, a: QueClie
       await recalcular(c, x.op);
       await ev(c, x.op, "accepted", "user", userId, { es: "Quitó lo que faltaba y siguió con lo demás", en: "Removed the missing item and kept the rest" });
       return true;
-    });
+    }).catch(sinParte("cliente")); // Decisión DE
+    if (typeof ok === "object") return ok;
     if (!ok) return no("Eso ya se decidió.", "That was already decided.");
     await av.avisarNegocio(x.biz, "biz_apartado", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: "quitó lo que faltaba · guárdale lo demás", en: "removed what was missing · keep the rest for them" } }, href);
     return { ok: true };
@@ -608,7 +613,7 @@ export async function apartadoCliente(userId: string, numero: string, a: QueClie
       await c.query(`update operations set status = 'confirmed', confirmed_at = coalesce(confirmed_at, now()), answered_at = coalesce(answered_at, now()), stage = 'accepted', updated_at = now() where id = $1::bigint`, [x.op]);
       await ev(c, x.op, "accepted", "user", userId, { es: `Aceptó la otra talla (${P.map((p) => p.label).join(", ")})`, en: `Accepted the other size (${P.map((p) => p.label).join(", ")})` });
       return { ok: true };
-    });
+    }).catch(sinParte("cliente")); // Decisión DE
     if (r.ok) await av.avisarNegocio(x.biz, "biz_apartado", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: "aceptó la otra talla · guárdasela", en: "accepted the other size · set it aside for them" } }, href);
     return r;
   }
@@ -635,7 +640,8 @@ export async function apartadoNegocio(negocio: string, numero: string, a: QueNeg
       await ev(c, x.op, "accepted", "business", actorId, x.ship ? { es: "La tienda lo tiene: lo prepara para enviar", en: "The store has it: preparing to ship" } : { es: "La tienda lo tiene: se lo guarda", en: "The store has it: held" });
       await alGuardar?.(c);
       return u;
-    });
+    }).catch(sinParte("negocio")); // Decisión DE
+    if ("msg" in u) return u;
     if (!u.rowCount) return no("Este apartado ya se respondió.", "This hold was already answered.");
     if (x.plan) await (await import("./layaway")).activarPlan(x.op, { negocio });  // cobra el abono y empieza el calendario (avisa lay_abono)
     else if (x.ship) await av.avisar(x.uid, "apt_prepara", { negocio: x.bname, dias: x.dias }, href);

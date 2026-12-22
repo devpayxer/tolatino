@@ -34,7 +34,7 @@ const parte = (m) => console.log(`\n${m}`);
   let yo = null;
   const AUTO = cargar('apps/web/lib/catalogo-auto-comun.ts'), COMUN = cargar('apps/web/lib/catalogo-sub-comun.ts', { './marcas/indice': cargarApp('apps/web/lib/marcas/indice.ts') });
   const CS = cargar('apps/web/lib/catalogo-sub.ts', { './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': AUTO });
-  const OF = cargar('apps/web/lib/oficios.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './db': B, './catalogo-sub': CS, './catalogo-auto-comun': AUTO, './solicitudes': {}, './esp-etiquetas': {} });
+  const OF = cargar('apps/web/lib/oficios.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './db': B, './catalogo-sub': CS, './catalogo-auto-comun': AUTO, './solicitudes': {}, './esp-etiquetas': {} });
   const INS = cargar('apps/web/lib/inscripciones-comun.ts');
   const SV = cargar('apps/web/lib/servicios.ts', { './db': B, './inscripciones-comun': INS, './salud-pro': {} });
   const KS = cargar('apps/web/lib/catalogo-kinds.ts', { './oficios': OF, './servicios': SV, './inscripciones-comun': INS, './catalogo-auto-comun': AUTO, './modulos-editor': cargar('apps/web/lib/modulos-editor.ts') });
@@ -68,6 +68,7 @@ const parte = (m) => console.log(`\n${m}`);
     ok(/fuera de las de NEG-SALUD/.test(rechaza((x) => { x.subcategorias[0].familia = 'taller'; })), 'el generador rechaza una familia de otra categoría');
     for (const m of ['menu', 'shop']) ok(new RegExp(`module «${m}» fuera`).test(rechaza((x) => { x.subcategorias[2].servicios.push({ key: 'lentes', es: 'Lentes', en: 'Lenses', module: m, unit: 'u' }); })),
       `el generador rechaza «${m}» en Salud: su panel no lo sabe editar (hallazgo G)`);
+    await q(`insert into catalog_age_ready (category_id) values ('NEG-MERC') on conflict do nothing`); // 0577: Mercados ya trae sugeridos con edad; aquí no se prueba esa puerta
     await q(`update categories set catalog_on = true where id in ('NEG-SALUD', 'NEG-MERC')`);
     await q(sqlM.replace(/^(begin|commit);$/gm, ''));
     await q(sql.replace(/^(begin|commit);$/gm, ''));

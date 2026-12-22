@@ -56,22 +56,22 @@ const UUID = () => require('crypto').randomUUID();
   const CS = cargar('apps/web/lib/catalogo-sub.ts', { './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': comunSub });
   const DIR = cargar('apps/web/lib/direcciones.ts', { './db': B });
   const LA = cargar('apps/web/lib/lugar-auto.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './direcciones': DIR, './punto': { ZONA_GRADOS: 0.005 }, './vista-equipo': { soloLectura: () => SOLO } });
-  const S = cargar('apps/web/lib/solicitudes.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
+  const S = cargar('apps/web/lib/solicitudes.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
     './config': CFG, './db': B, './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'), './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),
     './vista-equipo': { soloLectura: () => SOLO }, './catalogo-sub': CS, './oficios-texto': OT, './solicitudes-comun': SC,
     './fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': {}, './medios': {}, './fotos-variantes': {} }),
     './lugar-auto': LA, './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
-  const CIT = cargar('apps/web/lib/citas.ts', { './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './catalogo-sub': CS,
+  const CIT = cargar('apps/web/lib/citas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './catalogo-sub': CS,
     './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'),
     './estimados': { estadoEstimado: async () => null }, './db': B, './acceso-db': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) },
     './config': CFG, './lugar-auto': LA, './pagos/pasarela': PAS, './pagos/verificacion': VER, './cobros': COB, './oficios-texto': OT,
   });
-  const OP = cargar('apps/web/lib/oficios-publico.ts', { './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './esp-etiquetas': { etiquetasDeNegocio: async () => [] },
+  const OP = cargar('apps/web/lib/oficios-publico.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './esp-etiquetas': { etiquetasDeNegocio: async () => [] },
     './db': B, './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'),
     './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
   });
-  const V = cargar('apps/web/lib/visitas.ts', { './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
+  const V = cargar('apps/web/lib/visitas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
     './solicitudes': S, './db': B, './cobros': COB, './citas': CIT, './oficios-publico': OP, './pagos/pasarela': PAS, './pagos/verificacion': VER, './catalogo-sub': CS, './lugar-auto': LA, './oficios-texto': OT,
   });
   const FICHA = 'taller-hermanos-pena', A = 'lube-express-hazleton', Bz = 'quisqueya-auto-repair', LEJOS = 'frenos-jimenez', SINPUNTO = 'mecanica-los-compadres';
@@ -93,7 +93,7 @@ const UUID = () => require('crypto').randomUUID();
     const dCerca = await dir(ana, HZ, '100 Calle de Origen'), dLejos = await dir(ana, AL, '5 Calle Lejana'), dBeto = await dir(beto, HZ, '200 Calle de Beto');
     const bi = (es) => JSON.stringify({ es, en: es });
     const tpl = (await v1(`select id from service_templates where subcategory_id = 'NEG-AUTO-39' and key = 'traslado_local_de_un_vehiculo'`)).id;
-    const svc = async (b, nombre) => (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, svc_attrs, subcategory_id, template_id, sell, status) values ($1, 'svc', $2::jsonb, 0, 'cotiza', 60, '{"w":"dom"}'::jsonb, 'NEG-AUTO-39', $3, true, 'live') returning id::text as id`, [b, bi(nombre), tpl])).id;
+    const svc = async (b, nombre) => (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, svc_attrs, subcategory_id, template_id, sell, status) values ($1, 'svc', $2::jsonb, 5000, 'cotiza', 60, '{"w":"dom"}'::jsonb, 'NEG-AUTO-39', $3, true, 'live') returning id::text as id`, [b, bi(nombre), tpl])).id;
     for (const b of [FICHA, A, Bz, LEJOS, SINPUNTO]) {
       await q(`delete from business_hours where business_id = $1 and module = ''`, [b]);
       await q(`insert into business_hours (business_id, module, weekday, open, ranges) select $1, '', d, true, '[["00:00","24:00"]]'::jsonb from generate_series(0, 6) d`, [b]);

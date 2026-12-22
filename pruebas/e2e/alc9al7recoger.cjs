@@ -137,6 +137,8 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     let soloVer = false;
     const acc = { yo: { id: fede }, negocio: { id: NEG, name: 'Sabor', city_id: 'hzl', category_id: 'NEG-FOOD', status: 'active' }, kind: 'staff', partes: ['ord'] };
     const PA = cargar('apps/web/app/panel/acciones-alcohol.ts', {
+      // CA-7a (C-a) · La acción de las bebidas sugeridas vive en el mismo archivo y esta prueba no la usa (la suya: sugerido-de-producto).
+      '@/lib/onb/alta-catalogo': { agregarSugerido: async () => { throw new Error('no se usa aquí'); } }, '@/lib/modulos-editor': { editorDe: () => null },
       '@/lib/cuenta': { mismoOrigen: async () => true }, '@/lib/db': B, '@/lib/panel': { accesoPanel: async (id, parte) => (id === NEG && parte === 'ord' ? { ...acc, ...(soloVer ? { soloVer: true } : {}) } : null) },
       '@/lib/alcohol-licencia': {}, '@/lib/alcohol-entrega': {}, '@/lib/alcohol-id': ID, '@/lib/alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts') });
     const num = String(900000000 + Math.floor(Math.random() * 99999999));

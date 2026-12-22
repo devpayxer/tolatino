@@ -25,8 +25,9 @@ export async function reciboPedido(opId: string) {
     if (!o) return;
     const u = await destino(o.user);
     if (!u) return;
-    const es = u.lang !== "en", p = await pedidoDe(o.user, o.num, es ? "es" : "en");
-    if (!p) return;
+    const es = u.lang !== "en", p0 = await pedidoDe(o.user, o.num, es ? "es" : "en");
+    if (!p0) return;
+    const p = await (await import("../unidades-menu")).pedidoConUnidades(p0, o.user, es);
     const filas: Fila[] = [...p.lineas.map((l): Fila => [`${l.q} × ${l.name}${l.sum ? ` · ${l.sum}` : ""}`, l.price]), ["Subtotal", p.sub], [p.taxL, p.tax]];
     if (p.envio) filas.push([es ? "Envío" : "Delivery", p.envio]);
     if (p.propina) filas.push([es ? "Propina" : "Tip", p.propina]);

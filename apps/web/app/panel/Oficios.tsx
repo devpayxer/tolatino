@@ -7,9 +7,9 @@ import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { subirFoto } from "@/lib/subir-foto";
 import type { Attrs, Bi, OfiPanel, Oficio, Rubro, SugOficio } from "@/lib/oficios";
-import { cuandoL, detalleL, precioL, puedeGratis } from "@/lib/oficios-texto";
+import { cuandoL, detalleL, precioL, puedeGratis, seDescuenta } from "@/lib/oficios-texto";
 import { ESP, MARCAS_TALLER, TIPOS_VEH, TIPOS_VEH_IDS } from "@/lib/catalogo-auto-comun";
-import { citasOficioGuardar, especialidadGuardar, herramientaGuardar, oficioGuardar, type CitasOficioIn, type OficioForm } from "./acciones-oficios";
+import { citasOficioGuardar, especialidadGuardar, especialidadDeclarar, especialidadTocar, herramientaGuardar, oficioGuardar, type CitasOficioIn, type OficioForm } from "./acciones-oficios";
 import { citasModulo, servicioMover, servicioQuitar, servicioVisible } from "./acciones-servicios";
 import { filasRenta } from "./RentaArticulo";
 import { faltaPermiso, pidePermiso } from "./Licencias";
@@ -17,6 +17,7 @@ import type { Ctx, Sec } from "./Panel";
 
 import { usd as money } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { ETIQUETAS_EDITABLES, FILTRO_ETIQUETA } from "@/lib/esp-etiquetas-comun";
 const dol = (c: number | null | undefined) => (c ? String(c / 100) : "");
 const cts = (v: string) => Math.round((parseFloat(String(v).replace(/[^0-9.]/g, "")) || 0) * 100);
 const num = (v: string) => v.replace(/[^0-9.]/g, "").slice(0, 8);
@@ -76,13 +77,13 @@ export function oficiosBloques(c: Ctx): Sec {
     const ps = vis.filter((s) => s.k !== "cotiza").map((s) => (s.k === "lav" && s.a.sz ? s.a.sz[0] : s.cents)).filter((p) => p > 0), dg = vis.find((s) => s.k === "diag"), nq = vis.filter((s) => s.k === "desde" || s.k === "cotiza").length;
     out.push({ type: "rvsum", icon: "wrench", t: E2(`${X.servicios.length} servicios`, `${X.servicios.length} services`), s: E2("Nada se hace ni se cobra sin el OK del cliente: los «desde» y «se cotiza» llevan estimado.", "Nothing is done or charged without the client’s OK: “from” and “quoted” need an estimate."),
       tag: E2(`${X.secciones.length} SECCIONES`, `${X.secciones.length} SECTIONS`), tone: "neutral", progT: E2(`${vis.length} de ${X.servicios.length} se ven en tu página`, `${vis.length} of ${X.servicios.length} show on your page`), progR: `${pc} %`, pct: `${Math.max(vis.length ? 3 : 0, pc)}%`, barC: "var(--tl-signal)",
-      stats: [{ k: E2("DESDE", "FROM"), v: ps.length ? money(Math.min(...ps)) : "—", s: E2("el más barato", "the cheapest") }, { k: E2("DIAGNÓSTICO", "DIAGNOSIS"), v: dg ? (dg.cents ? money(dg.cents) : E2("Gratis", "Free")) : "—", s: dg?.a.cred ? E2("se descuenta", "credited") : "" }, { k: E2("CON ESTIMADO", "WITH ESTIMATE"), v: String(nq), s: E2("desde o se cotiza", "from or quoted") }],
+      stats: [{ k: E2("DESDE", "FROM"), v: ps.length ? money(Math.min(...ps)) : "—", s: E2("el más barato", "the cheapest") }, { k: E2("DIAGNÓSTICO", "DIAGNOSIS"), v: dg ? (dg.cents ? money(dg.cents) : E2("Gratis", "Free")) : "—", s: dg?.cents ? E2("se descuenta", "credited") : "" }, { k: E2("CON ESTIMADO", "WITH ESTIMATE"), v: String(nq), s: E2("desde o se cotiza", "from or quoted") }],
       tools: [{ l: E2("Ver página", "View page"), icon: "search", onClick: () => window.open(`/n/${c.d.id}?tab=svc`, "_blank", "noopener") }, { l: E2("Agregar", "Add"), icon: "plus", onClick: () => c.det("of:new") }, { l: ord ? E2("Listo", "Done") : E2("Ordenar", "Reorder"), icon: ord ? "check" : "filter", onClick: () => c.setUi({ ofOrd: !ord }) }] });
   } else {
     const vt = vis.find((s) => s.k === "visita"), emer = vis.filter((s) => s.k === "emer").length, pres = vis.filter((s) => s.k === "pres").length;
     out.push({ type: "rvsum", icon: "home", t: E2(`${X.servicios.length} servicios`, `${X.servicios.length} services`), s: E2("Precio completo antes de empezar. Si algo cambia, le preguntas primero.", "Full price before starting. If something changes, you ask first."),
       tag: E2(`${X.secciones.length} SECCIONES`, `${X.secciones.length} SECTIONS`), tone: "neutral", progT: E2(`${vis.length} de ${X.servicios.length} se ven en tu página`, `${vis.length} of ${X.servicios.length} show on your page`), progR: `${pc} %`, pct: `${Math.max(vis.length ? 3 : 0, pc)}%`, barC: "var(--tl-signal)",
-      stats: [{ k: E2("VISITA", "VISIT"), v: vt ? (vt.cents ? money(vt.cents) : E2("Gratis", "Free")) : "—", s: vt?.a.cred ? E2("se descuenta", "credited") : vt?.a.free ? E2("gratis con el arreglo", "free with the repair") : "" }, { k: E2("PRESUPUESTO", "ESTIMATE"), v: String(pres), s: E2("en su casa", "at their home") }, { k: "24/7", v: String(emer), s: E2("emergencias", "emergencies") }],
+      stats: [{ k: E2("VISITA", "VISIT"), v: vt ? (vt.cents ? money(vt.cents) : E2("Gratis", "Free")) : "—", s: !vt?.cents ? "" : vt.a.free ? E2("gratis con el arreglo", "free with the repair") : E2("se descuenta", "credited") }, { k: E2("PRESUPUESTO", "ESTIMATE"), v: String(pres), s: E2("en su casa", "at their home") }, { k: "24/7", v: String(emer), s: E2("emergencias", "emergencies") }],
       tools: [{ l: E2("Ver página", "View page"), icon: "search", onClick: () => window.open(`/n/${c.d.id}?tab=svc`, "_blank", "noopener") }, { l: E2("Agregar", "Add"), icon: "plus", onClick: () => c.det("of:new") }, { l: ord ? E2("Listo", "Done") : E2("Ordenar", "Reorder"), icon: ord ? "check" : "filter", onClick: () => c.setUi({ ofOrd: !ord }) }] });
   }
   // E-1 · «Pon el precio»: los servicios que creó el alta (o que quedaron sin precio) no salen en la página hasta tener precio.
@@ -182,7 +183,8 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
     out.push(usd(pl, d.price, (v) => setF({ price: v }), ph));
   }
   if (conG) out.push({ type: "rows", items: [{ icon: "check", t: E2("Gratis", "Free"), s: d.gratis ? E2("Tu página dice «Gratis» y se reserva sin depósito.", "Your page says “Free” and it is booked with no deposit.") : !d.sub ? E2("Márcalo si no cobras nada: se reserva sin depósito.", "Turn it on if you charge nothing: it is booked with no deposit.") : E2("Apagado: pon tu precio para que salga en tu página.", "Off: set your price so it shows on your page."), tgOn: d.gratis, onTg: () => setF(d.gratis ? { gratis: false } : { gratis: true, price: "", alt: "", per: "" }) }] });
-  if ((d.k === "diag" && cts(d.price)) || (d.k === "visita" || d.k === "pres") && !gratis) out.push({ type: "rows", items: [{ icon: "dollar", t: E2("Se descuenta si lo arreglan aquí", "Credited if they fix it here"), s: d.cred ? E2("El cliente lo ve en Servicios y en el estimado.", "Clients see it in Services and in the estimate.") : E2("Apagado: se cobra aparte.", "Off: it is charged separately."), tgOn: d.cred, onTg: () => setF({ cred: !d.cred }) }] });
+  // 22 dic (D2) · El diagnóstico y la visita se descuentan siempre: es una regla fija (seDescuenta), no un interruptor.
+  if (seDescuenta(d.k) && !gratis && cts(d.price)) out.push({ type: "rows", items: [{ icon: "lock", ibg: "rgba(11,14,18,.06)", ifg: "var(--tl-ink)", chev: false, t: d.k === "diag" ? E2("El diagnóstico se descuenta", "The diagnosis is credited") : E2("La visita se descuenta", "The visit is credited"), s: E2("Siempre que el cliente apruebe el trabajo. No se apaga.", "Whenever the customer approves the work. Always on.") }] });
   if (d.k === "visita" && !gratis) out.push({ type: "rows", items: [{ icon: "check", t: E2("Gratis si hacen el arreglo contigo", "Free if they do the repair with you"), s: d.free ? E2("Si no, se cobra la visita.", "Otherwise, the visit is charged.") : E2("Apagado.", "Off."), tgOn: d.free, onTg: () => setF({ free: !d.free }) }] });
   if (d.k === "diag" && !gratis && !cts(d.price)) out.push(usd(E2("SI NO HACE EL ARREGLO CONTIGO", "IF THEY DO NOT DO THE REPAIR WITH YOU"), d.alt, (v) => setF({ alt: v })));
   if (auto && !gratis && ["fijo", "desde", "goma"].includes(d.k)) out.push({ type: "chips", k: E2("EL PRECIO ES", "THE PRICE IS"), items: ([["", E2("Por el trabajo", "Per job")], ["eje", E2("Por eje", "Per axle")], ["goma", E2("Por goma", "Per tire")], ["sensor", E2("Por sensor", "Per sensor")]] as [string, string][]).map(([k, l]) => ({ l, v: d.per === k ? "selected" : "filter", onClick: () => setF({ per: k }) })) });
@@ -231,7 +233,7 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
   // Lo que se manda al servidor (que vuelve a validar todo) y la vista previa con los mismos datos.
   const attrs = (): Attrs => ({
     ...(d.dias && d.k !== "grua" ? { days: d.days } : {}), ...(auto ? { w: d.k === "grua" ? "call" : d.w as Attrs["w"], ...(d.walk && d.k !== "grua" ? { walk: true } : {}), ...(["fijo", "desde", "goma"].includes(d.k) && d.per ? { per: d.per as Attrs["per"] } : {}), ...(a0.pm && ["fijo", "desde", "goma"].includes(d.k) && (d.k === "goma" ? !d.per || d.per === "goma" : d.per === "goma") ? { pm: true } : {}) } : {}),
-    ...(d.cred && !gratis ? { cred: true } : {}), ...(d.free && d.k === "visita" && !gratis ? { free: true } : {}), ...(d.k === "diag" && !gratis && !cts(d.price) ? { alt: cts(d.alt) } : {}), ...(d.k === "hora" ? { mh: d.mh } : {}), ...(d.k === "area" ? { u: d.u as Attrs["u"], ...(cts(d.min) ? { min: cts(d.min) } : {}) } : {}),
+    ...(seDescuenta(d.k) && cts(d.price) && !gratis ? { cred: true } : {}), ...(d.free && d.k === "visita" && !gratis ? { free: true } : {}), ...(d.k === "diag" && !gratis && !cts(d.price) ? { alt: cts(d.alt) } : {}), ...(d.k === "hora" ? { mh: d.mh } : {}), ...(d.k === "area" ? { u: d.u as Attrs["u"], ...(cts(d.min) ? { min: cts(d.min) } : {}) } : {}),
     ...(d.k === "emer" && cts(d.sur) ? { sur: cts(d.sur) } : {}), ...(d.k === "plan" ? { fr: d.fr as Attrs["fr"] } : {}), ...((d.k === "cotiza" || d.k === "pres") && cts(d.rng[0]) && cts(d.rng[1]) ? { rng: [cts(d.rng[0]), cts(d.rng[1])] as [number, number] } : {}),
     ...(d.k === "lav" ? { sz: d.sz.map(cts) as [number, number, number] } : {}), ...(symDe(a0.sym, d.k === "grua" && auto ? d.urg : []) ? { sym: symDe(a0.sym, d.k === "grua" && auto ? d.urg : [])! } : {}),
     inc: d.inc.filter((z) => (z[0] ?? "").trim()).map((z): Bi => ({ es: z[0]!.trim(), en: (z[1] ?? "").trim() })), no: d.no.filter((z) => (z[0] ?? "").trim()).map((z): Bi => ({ es: z[0]!.trim(), en: (z[1] ?? "").trim() })),
@@ -268,7 +270,7 @@ export function herramientaBloques(c: Ctx): Sec {
       { type: "chips", k: E2("LISTO EL MISMO DÍA SI LO DEJAN ANTES DE", "SAME DAY IF DROPPED OFF BY"), items: [11, 12, 14, 15].map((h) => ({ l: hL(h), v: S.cut === h ? "selected" : "filter", onClick: () => save({ cut: h }) })) },
       { type: "rows", k: E2("REGLAS DEL ESTIMADO · NO SE APAGAN", "ESTIMATE RULES · ALWAYS ON"), cols: cols2, items: [lock(E2("Línea por línea", "Line by line"), E2("Necesario · recomendado · puede esperar, con pieza y mano de obra.", "Needed · recommended · can wait, with part and labor.")),
         lock(E2("Nada extra sin su OK", "Nothing extra without their OK"), E2("Cada extra va con foto y precio; si dice que no, no se hace.", "Each extra comes with a photo and price; if they say no, it is not done.")),
-        lock(E2("Impuesto solo en piezas", "Tax on parts only"), E2("6 % de PA sobre las piezas, no sobre la mano de obra.", "6% PA tax on parts, not on labor.")), lock(E2("Piezas viejas", "Old parts"), E2("Se le entregan al cliente al recoger.", "Handed to the customer at pickup."))] },
+        lock(E2("El impuesto se calcula solo", "Tax is calculated for you"), E2("Con la tasa de tu ciudad; sale en cada línea.", "At your city’s rate; shown on each line.")), lock(E2("Piezas viejas", "Old parts"), E2("Se le entregan al cliente al recoger.", "Handed to the customer at pickup."))] },
       { type: "note", tone: "info", icon: "info", t: E2("El diagnóstico se descuenta del trabajo si el cliente lo aprueba.", "The diagnosis is credited if the customer approves the work.") },
       ...espBloques(c, save));
   } else {
@@ -279,7 +281,7 @@ export function herramientaBloques(c: Ctx): Sec {
         onTg: () => c.run(() => servicioVisible(c.d.id, p.id, p.oculto), p.oculto ? E2("El plan ya sale en tu página.", "The plan now shows on your page.") : E2("Plan apagado: no sale en tu página. Los que ya lo tienen siguen.", "Plan off: not on your page. Existing plans continue.")) })) } : null,
       ...filasRenta(c), // 9n-16 · cada artículo abre su editor (nombre, precio, depósito, unidades, fotos y si sale en tu Tienda)
       { type: "rows", k: E2("REGLAS · NO SE APAGAN", "RULES · ALWAYS ON"), cols: cols2, items: [lock(E2("Precio completo antes de empezar", "Full price before starting"), E2("Presupuesto por línea; materiales con precio antes de comprarlos.", "Line-by-line quote; materials priced before buying.")),
-        lock(E2("La visita se descuenta", "The visit is credited"), E2("Si el cliente aprueba el trabajo.", "If the customer approves the work.")), lock(E2("Impuesto solo en materiales", "Tax on materials only"), E2("6 % de PA sobre materiales.", "6% PA tax on materials."))] });
+        lock(E2("La visita se descuenta", "The visit is credited"), E2("Si el cliente aprueba el trabajo.", "If the customer approves the work.")), lock(E2("El impuesto se calcula solo", "Tax is calculated for you"), E2("Con la tasa de tu ciudad; sale en cada línea.", "At your city’s rate; shown on each line."))] });
   }
   return { blocks: out, ed: null };
 }
@@ -289,10 +291,11 @@ export function herramientaBloques(c: Ctx): Sec {
 function espBloques(c: Ctx, save: (p: Parameters<typeof herramientaGuardar>[1]) => void): Bloque[] {
   const { E2 } = c, X = O(c), S = X.tool, es = c.es;
   const pide = new Set(Object.values(X.perfiles).flatMap((p) => p.biz));
-  if (!pide.size || !["marcas", "tipos_veh", "espera_sala", "transporte_cortesia", "vende_piezas", "instala", "pago_plazos", "zona", "h24"].some((k) => pide.has(k))) return [];
+  if (!pide.size || !["marcas", "tipos_veh", "espera_sala", "transporte_cortesia", "vende_piezas", "instala", "pago_plazos", "zona", "h24", ...ETIQUETAS_EDITABLES].some((k) => pide.has(k))) return [];
   const e = X.esp, L = (k: string) => { const r = X.etq?.[k] ?? ESP[k]!; return es ? r.es : r.en || r.es; }, A = (k: string) => (es ? ESP[k]!.ayuda!.es : ESP[k]!.ayuda!.en);
   const lista = (k: "marcas" | "tipos_veh"): string[] => (Array.isArray(e[k]) ? (e[k] as unknown[]).map(String) : []);
   const guardar = (p: Record<string, boolean | string[]>) => c.run(() => especialidadGuardar(c.d.id, p), E2("Guardado", "Saved"));
+  const tocar = (k: "marcas" | "tipos_veh", v: string, poner: boolean) => c.run(() => especialidadTocar(c.d.id, k, v, poner), E2("Guardado", "Saved"));
   const out: Bloque[] = [{ type: "group", k: E2("DATOS DE TU ESPECIALIDAD", "YOUR SPECIALTY DETAILS") },
     { type: "note", tone: "info", icon: "info", t: E2("Con esto preparamos tu página y Buscar.", "We use this to set up your page and Search.") }];
   if (pide.has("zona")) out.push({ type: "chips", k: E2("ZONA QUE CUBRES · HASTA DÓNDE VAS", "AREA YOU COVER · HOW FAR YOU GO"), items: [10, 15, 20, 30].map((z) => ({ l: `${z} mi`, v: S.zone === z ? "selected" : "filter", onClick: () => save({ zone: z }) })) });
@@ -301,13 +304,17 @@ function espBloques(c: Ctx, save: (p: Parameters<typeof herramientaGuardar>[1]) 
       ...(pide.has("h24") ? [{ icon: "emergency", t: L("h24"), s: E2("Sale en tu página como atención las 24 horas y, con el plan Pro, recibes urgencias en carretera.", "Shows on your page as 24-hour service and, with the Pro plan, you receive roadside emergencies."), tgOn: S.h24, onTg: () => save({ h24: !S.h24 }) } as Fila] : [])];
   if (filas.length) out.push({ type: "rows", cols: c.desk ? "repeat(2,minmax(0,1fr))" : undefined, items: filas });
   if (pide.has("tipos_veh")) out.push({ type: "chips", k: L("tipos_veh").toUpperCase(), items: TIPOS_VEH_IDS.map((v) => { const on = lista("tipos_veh").includes(v);
-    return { l: es ? TIPOS_VEH[v]!.es : TIPOS_VEH[v]!.en, v: on ? "selected" : "filter", onClick: () => guardar({ tipos_veh: on ? lista("tipos_veh").filter((y) => y !== v) : [...lista("tipos_veh"), v] }) }; }) });
+    return { l: es ? TIPOS_VEH[v]!.es : TIPOS_VEH[v]!.en, v: on ? "selected" : "filter", onClick: () => tocar("tipos_veh", v, !on) }; }) });
   if (pide.has("marcas")) out.push({ type: "chips", k: L("marcas").toUpperCase(), help: E2("Sin marcas marcadas, atiendes todas.", "None marked means you work on all."), items: MARCAS_TALLER.map(([v, n]) => { const on = lista("marcas").includes(v);
-    return { l: n, v: on ? "selected" : "filter", onClick: () => guardar({ marcas: on ? lista("marcas").filter((y) => y !== v) : [...lista("marcas"), v] }) }; }) });
+    return { l: n, v: on ? "selected" : "filter", onClick: () => tocar("marcas", v, !on) }; }) });
   if (pide.has("garantia")) out.push({ type: "note", tone: "info", icon: "check", t: E2("La garantía del trabajo la pones arriba, en «Garantía del trabajo».", "You set the work warranty above, in “Work warranty”.") });
-  // Revisión E · ASE, inspector de PA y seguros: etiquetas que revisa To’Latino, con el rótulo vigente del Super Admin (Catálogo › Etiquetas de Auto).
-  const etqs = ["ase", "inspector_pa", "seguro_choques"].filter((k) => pide.has(k));
-  if (etqs.length) out.push({ type: "note", tone: "info", icon: "shield", t: E2(`${etqs.map(L).join(" · ")}: etiquetas que revisa To’Latino. Salen en tu página cuando están verificadas.`, `${etqs.map(L).join(" · ")}: tags To’Latino checks. They show on your page once verified.`) });
+  // ASE, inspector y seguros: el negocio lo declara aquí; la etiqueta verificada la pone To’Latino (filter_values) y es la única que sale en la página.
+  const etqs = ETIQUETAS_EDITABLES.filter((k) => pide.has(k));
+  if (etqs.length) out.push({ type: "rows", k: E2("LO QUE DECLARAS", "WHAT YOU DECLARE"), items: etqs.map((k): Fila => {
+    const si = X.declarado[k] === true, ver = X.verificadas.includes(FILTRO_ETIQUETA[k]);
+    return { icon: "shield", t: L(k), tgOn: si, onTg: () => c.run(() => especialidadDeclarar(c.d.id, k, !si), E2("Guardado", "Saved")),
+      s: ver ? E2("Verificado por To’Latino. Sale en tu página.", "Verified by To’Latino. It shows on your page.") : si ? E2("Declarado por ti, sin verificar. No sale en tu página.", "Declared by you, not verified. It does not show on your page.") : E2("Sin declarar.", "Not declared.") };
+  }) }, { type: "note", tone: "info", icon: "info", t: E2("Lo que declaras lo revisa To’Latino. Declararlo no lo marca como verificado.", "To’Latino reviews what you declare. Declaring it does not mark it as verified.") });
   return out;
 }
 

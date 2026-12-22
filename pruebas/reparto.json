@@ -123,6 +123,7 @@
    "adm9w9b",
    "adm-auto-cat",
    "cat-abierto-precio",
+   "cita-total-final",
    "ciudad2",
    "em-auto-ui",
    "fiestas-sin-cambios",
@@ -167,9 +168,11 @@
    "altfin-evp",
    "cat-abierto-motor",
    "cat018",
+   "direccion-cliente",
    "evt022",
    "fiestas-catalogo",
    "fot-purga",
+   "impuesto-por-clase",
    "prd2-comida",
    "qa5-repartidor",
    "qa6-admin-inicio-colas",
@@ -177,7 +180,9 @@
    "rev1",
    "sqlsq2-autos",
    "sqlsq2-puerta",
+   "sugerido-de-producto",
    "taller-progreso-ui",
+   "tarifa-citas",
    "veh-mios-ui"
   ],
   [
@@ -265,7 +270,8 @@
    "publica",
    "punto-publico-casa",
    "qa4-mandao",
-   "tarAK"
+   "tarAK",
+   "vivo-regla"
   ],
   [
    "c2a-admin",
@@ -306,6 +312,7 @@
    "fic006",
    "hogar-sin-cambios",
    "prd1-pagar-ui",
+   "pro-catalogo",
    "qa2-pedido-dia",
    "qa2-sin-red-pedido",
    "rec2",
@@ -450,7 +457,8 @@
    "prd2-panel-ui",
    "pre-auto-dom",
    "sqlalcohol-dinero",
-   "veh-recordatorios-ui"
+   "veh-recordatorios-ui",
+   "vivo-motores"
   ],
   [
    "cuenta2h",
@@ -535,6 +543,7 @@
    "deposito-estado",
    "pat003",
    "pednull",
+   "plantilla-producto",
    "prd2-comida-ui",
    "rsvpanel",
    "veh-base",
@@ -941,6 +950,7 @@
   "cat020": 60,
   "cat021": 60,
   "cit-auto-dom": 60,
+  "cita-total-final": 60,
   "ciudad": 16,
   "ciudad2": 34,
   "ciudad3": 4,
@@ -949,6 +959,7 @@
   "control-permisos": 60,
   "control-subcategoria": 60,
   "deposito-estado": 60,
+  "direccion-cliente": 60,
   "dlvsrv": 4,
   "em-auto-ui": 60,
   "em-auto": 60,
@@ -969,6 +980,7 @@
   "hogar-sin-cambios": 60,
   "iglesias-catalogo": 60,
   "iglesias-sin-cambios": 60,
+  "impuesto-por-clase": 60,
   "lic": 8,
   "lla-boton": 60,
   "lla-s11": 60,
@@ -993,6 +1005,7 @@
   "permisos-gestion-base": 60,
   "permisos-gestion": 60,
   "plantilla-datos": 60,
+  "plantilla-producto": 60,
   "plantillas-sin-direccion": 60,
   "prd1-corte-ui": 60,
   "prd1-corte": 60,
@@ -1005,6 +1018,7 @@
   "prd2-tiendas-ui": 60,
   "prd2-tiendas": 60,
   "pre-auto-dom": 60,
+  "pro-catalogo": 20,
   "publica": 19,
   "punto-publico-casa": 60,
   "purga-citas-hogar": 60,
@@ -1035,9 +1049,11 @@
   "sqlsq2-puerta": 4,
   "sqlsq2-repartidor": 4,
   "sub-formatos": 16,
+  "sugerido-de-producto": 60,
   "taller-progreso-ui": 60,
   "taller-progreso": 60,
   "tarAK": 63,
+  "tarifa-citas": 60,
   "tarjeta-fila": 60,
   "tarjeta-hoja": 60,
   "traslado-ui": 120,
@@ -1052,6 +1068,8 @@
   "vi-auto-dom": 60,
   "vi-auto-pantalla": 60,
   "vid001": 14,
+  "vivo-motores": 60,
+  "vivo-regla": 60,
   "zona-al-elegir": 60
  }
 }

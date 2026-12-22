@@ -1,5 +1,6 @@
 import "server-only";
 import { cfgSql } from "./config";
+import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
 import { cifrar, descifrar } from "./cifrado";
 import { TIPO_SQL } from "./tipo-negocio";
@@ -247,6 +248,7 @@ export async function pedirVisita(userId: string, negocio: string, f: VisIn, ent
     return { ok: true, numero };
   } catch (err) {
     await c.query("rollback").catch(() => undefined);
+    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw err;
   } finally {
     c.release();
@@ -332,6 +334,7 @@ export async function responderVisita(negocio: string, numero: string, paso: Pas
       despues = async () => { await avisarCliente(o, "vis_no"); };
       return { ok: true };
     }
+    if (paso === "otra" && !(await contexto(c, negocio))) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE
     if (paso === "otra") {
       const x = (await contexto(c, negocio))!, it = await itemDe(c, x, String(o.det.item_id), o.id);
       if (!it) return no("Eso ya no está disponible.", "That is no longer available.");
@@ -356,7 +359,7 @@ export async function responderVisita(negocio: string, numero: string, paso: Pas
     const d = await direccionCliente(c, o);
     despues = async () => { await avisarCliente(o, "vis_ok", { dir: d ? { es: ` Dirección: ${d}.`, en: ` Address: ${d}.` } : o.det.at_home ? { es: " Te recogen en tu casa.", en: " They pick you up at home." } : "" }); };
     return { ok: true };
-  });
+  }).catch(sinParte("negocio")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r;
 }
@@ -388,7 +391,7 @@ export async function decidirOtraHora(userId: string, numero: string, acepta: bo
     await ev(c, o.id, "alt_accepted", "user", userId);
     despues = async () => { await avisarNeg({ ...o, det: { ...o.det, dia: p.v.dia, min: p.v.min } }, "biz_vis_alt_ok"); };
     return { ok: true };
-  });
+  }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r;
 }
@@ -636,7 +639,7 @@ export async function visDetalle(negocio: string, numero: string, actorId: strin
   if (!o) return null;
   const v = await vista(o, false);
   let casa: VisDetalle["casa"] = null;
-  const confirmada = o.status === "confirmed" || o.status === "done";
+  const confirmada = o.status === "confirmed"; // la misma regla que las citas a domicilio: con la prueba confirmada; cuando termina, ya no
   if (o.det.at_home && confirmada) {
     const r = (await qAcceso<{ enc: Buffer | null }>({ negocio },
       `select p.note_enc as enc from op_private p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.reason = 'casa' and o.business_id = $2 and o.kind = 'visit' and o.status in ('confirmed', 'done')`, [o.id, negocio])).rows[0];
@@ -653,5 +656,5 @@ export async function visDetalle(negocio: string, numero: string, actorId: strin
     otras = x && it ? (await horasDe(db(), x, it, null)).filter((h) => (h.libres == null || h.libres > 0) && !(h.dia === o.det.dia && h.min === Number(o.det.min))).slice(0, 24) : [];
   }
   const yaPaso = !!(await db().query<{ ok: boolean }>(`select scheduled_at <= now() + interval '15 minutes' as ok from operations where id = $1::bigint`, [o.id])).rows[0]?.ok;
-  return { ...v, cliente: o.cliente ?? "Cliente", casa, casaOculta: !!o.det.at_home && !confirmada, historial, otras, yaPaso };
+  return { ...v, cliente: o.cliente ?? "Cliente", casa, casaOculta: !!o.det.at_home && !casa && ["pending", "change_proposed", "confirmed"].includes(o.status), historial, otras, yaPaso };
 }

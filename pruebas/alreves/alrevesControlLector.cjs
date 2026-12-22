@@ -41,7 +41,7 @@ const casos = [
   [NUEVA, null, 'begin;\ndrop trigger items_origen_fijo on items;\ncommit;\n', 'quitar el candado de la plantilla', 'falta el disparador items_origen_fijo'],
   [NUEVA, null, "begin;\nalter function platos_x() set tolatino.catalogo_mueve = 'on';\ncommit;\n", 'otra función que mueve de subcategoría', 'solo Fusionar y Separar'],
   [AO, 'if ((antes?.sub && sub !== antes.sub) || (antes?.tpl && tpl !== antes.tpl)) return no(', 'if (antes?.sub && sub !== antes.sub) return no(', 'el dueño quita el sugerido', 'oficioGuardar deja quitar'],
-  [AM, 'av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, restricted, sort + 1,', 'av, group_ids, null, age_min, in_store_only, alcohol_class, alcohol_ml, restricted, sort + 1,', 'la copia pierde la plantilla', 'la copia de un plato pierde template_id'],
+  [AM, 'av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, shop_kind, ebt, size_label, tax_class, attrs, alcohol_abv, restricted, sort + 1,', 'av, group_ids, null, age_min, in_store_only, alcohol_class, alcohol_ml, shop_kind, ebt, size_label, tax_class, attrs, alcohol_abv, restricted, sort + 1,', 'la copia pierde la plantilla', 'la copia de un plato pierde template_id'],
   [AS, '    if (!s.puede("cat", "encender")) return SIN_ENCENDER(E2);\n', '', 'cambia el control quien solo edita', 'cambiar el control de un sugerido pide'],
   [M0, "\n   where c.catalog_on;", ";", 'el control actúa con la categoría apagada', 'ya no es «con control y con su categoría encendida»'],
   [M0, "from subcategorias_controladas k where k.control = 'permiso';", "from subcategorias_controladas k;", 'una de abogado pide una licencia', 'ya no es «en permiso'],

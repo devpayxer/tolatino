@@ -43,16 +43,16 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
   const AV = { avisarNegocio: async () => {}, avisar: async () => {} };
   const CFG = { cfgSql: (k) => `cfg_int('${k}')`, valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v),
     valores: async (...ks) => { const o = {}; for (const k of ks) o[k] = Number((await v1(`select cfg_int($1) as v`, [k])).v); return o; } };
-  const S = cargar('apps/web/lib/solicitudes.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
+  const S = cargar('apps/web/lib/solicitudes.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': DB }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
     './config': CFG, './db': DB, './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'), './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),
     './vista-equipo': { soloLectura: () => false }, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': DB, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
     './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './solicitudes-comun': cargar('apps/web/lib/solicitudes-comun.ts'),
     './fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': {}, './medios': {}, './fotos-variantes': {} }),
-    './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null },
+    './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null, direccionCita: async () => null, millasCasa: () => 'null::float8' },
     './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
   const LAY = { planDe: async () => null, barrerPlanes: async () => {}, cerrarPlanPendiente: async () => {}, reglaPlan: async () => null, repararPlanes: async () => {} };
-  const AP = cargar('apps/web/lib/apartados.ts', {
+  const AP = cargar('apps/web/lib/apartados.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': DB }), './vista-equipo': { soloLectura: () => false },
     './config': CFG, './db': DB, './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'),
     './acceso-db': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => tx(f) }, './menu-ventas': { populares: () => [], ventasSqlDe: () => 'select 1' },
     './punto': cargar('apps/web/lib/punto.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './avisos': AV, './layaway': LAY,
@@ -111,7 +111,7 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
     await q(`delete from business_hours where business_id = $1 and module = ''`, [NEG]);
     await q(`insert into business_hours (business_id, module, weekday, open, ranges) select $1, '', d, true, '[["00:00","24:00"]]'::jsonb from generate_series(0, 6) d`, [NEG]);
     await q(`update special_hours set status = 'removed' where business_id = $1 and status = 'active'`, [NEG]).catch(() => {});
-    const nuevo = async (b, sub, nombre, kind = 'cotiza') => { const id = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 0, $3, $4, true, 'live') returning id::text as id`, [b, JSON.stringify({ es: nombre, en: nombre }), kind, sub])).id; items.push(id); return id; };
+    const nuevo = async (b, sub, nombre, kind = 'cotiza') => { const id = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 5000, $3, $4, true, 'live') returning id::text as id`, [b, JSON.stringify({ es: nombre, en: nombre }), kind, sub])).id; items.push(id); return id; };
     await nuevo(NEG, 'NEG-AUTO-17', 'Prueba panel cotizar'); await nuevo(NEG, 'NEG-AUTO-37', 'Prueba panel piezas');
     const svCot = await nuevo(FICHA, 'NEG-AUTO-17', 'Cotizar un golpe');
     const svPz = [await nuevo(YONKE, 'NEG-AUTO-37', 'Piezas usadas A'), await nuevo(YONKE, 'NEG-AUTO-37', 'Piezas usadas B'), await nuevo(YONKE, 'NEG-AUTO-37', 'Piezas usadas C')];

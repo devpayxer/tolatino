@@ -57,11 +57,12 @@ const pay = (n) => sql(`select o.status || '|' || coalesce(p.status, '-') || '|'
   const y = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); await entrar(y, '5705550333');
   y.on('pageerror', e => err.push(e.message));
   await y.goto(B + `/panel/${E}/hoy?det=viaje:${C1}`); await y.getByText(/ENVÍO DE CAJA/).first().waitFor();
-  ok(await espera(y.getByText(/Ana Rodríguez Testigo · \+1 809 555 0101/)) && await espera(y.getByText(/El destinatario es privado/)), 'el panel ve el destinatario (privado)');
+  ok(await espera(y.getByText(/La dirección se ve al confirmar/)) && !(await y.content()).includes('Testigo'), 'sin confirmar, el panel no recibe el destinatario');
   await y.screenshot({ path: OUT + 'z3-panel-caja-d.png', fullPage: true });
   await clic(detalle(y).getByRole('button', { name: 'Confirmar', exact: true })); await y.getByText(/Confirmado: se cobró/).first().waitFor();
   ok(await esperaV(() => pay(C1), 'confirmed|captured|17000|0') === 'confirmed|captured|17000|0', 'confirmado: cobrado $170');
-  await y.goto(B + `/panel/${E}/hoy?det=viaje:${C1}`); await clic(detalle(y).getByRole('button', { name: 'Recogida hecha' })); await y.getByText(/sabe que la recogiste/).first().waitFor();
+  await y.goto(B + `/panel/${E}/hoy?det=viaje:${C1}`); ok(await espera(y.getByText(/Ana Rodríguez Testigo · \+1 809 555 0101/)) && await espera(y.getByText(/El destinatario es privado/)), 'confirmado, el panel ve el destinatario (privado)');
+  await clic(detalle(y).getByRole('button', { name: 'Recogida hecha' })); await y.getByText(/sabe que la recogiste/).first().waitFor();
   await m.goto(B + `/viaje/${C1}`); ok(await espera(m.getByText('CAJA RECOGIDA')) && !(await vis(m.getByRole('button', { name: 'Cancelar el viaje' }))), 'CAJA RECOGIDA y ya no se cancela');
   await y.goto(B + `/panel/${E}/hoy?det=viaje:${C1}`); await llenar(y.getByPlaceholder('QC-12345'), 'QC-77881');
   await clic(detalle(y).getByRole('button', { name: 'Salió del almacén' })); await y.getByText(/le mandamos el rastreo/).first().waitFor();

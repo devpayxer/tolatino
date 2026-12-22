@@ -1,0 +1,68 @@
+import "server-only";
+import type { PoolClient } from "pg";
+import { ponerAcceso } from "./acceso-db";
+import { txAuditada, type AlGuardar } from "./db";
+import { usd } from "./dinero-comun";
+import { esComoPago, type ComoPago } from "./pago-local";
+
+/* 22 dic (Citas · dinero, D4 y D5 de docs/diseno/plan/citas-dinero-salidas.md) · El cierre de una cita y cómo se pagó.
+   - cerrarCita es la ÚNICA que pasa una cita de Auto, Hogar o Belleza a terminada, y en el mismo update deja su total final. Auto y Hogar: la cuenta de cita_total_final (0582, la
+     misma del estimado, nunca menos que el depósito cobrado). Lo devuelto del depósito hasta ese momento queda en details.depDev. Belleza: lo reservado o, si reservó con «desde», el precio final que pone el negocio. Con el total final ya no se dice «Desde». Cerrar dos veces no hace nada.
+     Profesionales cierra con su total escrito (lib/total-escrito.ts). «No había nadie» y «No llegó» no guardan total. Guardián citaCierraConTotal.
+   - marcarPagoLocal anota cómo dijo el negocio que le pagaron lo que no se cobró en la app. Una vez; de «todavía no» se pasa a pagado, también una vez. No crea pagos ni comisión.
+   Las dos van dentro de la transacción de quien llama, con la cita bloqueada y el acceso declarado. */
+type Bi = { es: string; en: string };
+type Res = { ok: true } | { ok: false; msg: Bi };
+const no = (es: string, en: string): Res => ({ ok: false, msg: { es, en } });
+/* Lo que manda el negocio al cerrar: cómo le pagaron y, en Belleza con precio «desde», el precio final. */
+export type Cierre = { pago?: ComoPago | null; final?: number | null };
+export const FINAL_MAX = 2_000_000;
+
+export async function cerrarCita(c: PoolClient, opId: string, final: number | null = null): Promise<boolean> {
+  const r = await c.query(
+    `with x as (select o.id, coalesce(o.details->>'rubro', '') in ('auto', 'hogar') as oficio, coalesce(o.details->>'rubro', '') = '' and o.details->>'desde' = 'true' and $2::int is not null as puso,
+                         (select sum(p.refunded_cents)::int from payments p where p.operation_id = o.id and p.kind = 'deposit') as dev
+                  from operations o where o.id = $1::bigint)
+     update operations o set status = 'done', status_detail = 'done', done_at = now(), updated_at = now(),
+            (total_cents, tax_cents) = (case when x.oficio then t.total when x.puso then $2::int else o.total_cents end, case when x.oficio then t.tax else o.tax_cents end),
+            details = case when (x.oficio or x.puso) and o.details->>'desde' = 'true' then jsonb_set(o.details, '{desde}', 'false'::jsonb) else o.details end
+                      || case when x.dev > 0 then jsonb_build_object('depDev', x.dev) else '{}'::jsonb end
+       from x cross join lateral cita_total_final(x.id) t where o.id = x.id and o.kind = 'appointment' and o.status = 'confirmed'`, [opId, final]);
+  return r.rowCount === 1;
+}
+
+/* El precio final de Belleza: entero en centavos y nunca menos que el depósito que ya se cobró. */
+export function finalMalo(final: unknown, dep: number): Bi | null {
+  if (final == null) return null;
+  if (!Number.isInteger(final) || (final as number) < 0 || (final as number) > FINAL_MAX) return { es: "Revisa el precio final.", en: "Check the final price." };
+  if ((final as number) < dep) return { es: `El precio final no puede ser menos que el depósito (${usd(dep)}).`, en: `The final price cannot be less than the deposit (${usd(dep)}).` };
+  return null;
+}
+
+const NOTA: Record<ComoPago, Bi> = {
+  cash: { es: "Le pagaron en efectivo", en: "Paid in cash" }, card: { es: "Le pagaron con tarjeta en el local", en: "Paid by card in person" },
+  other: { es: "Le pagaron de otra forma", en: "Paid another way" }, unpaid: { es: "Todavía no le pagan", en: "Not paid yet" },
+};
+export async function marcarPagoLocal(c: PoolClient, opId: string, como: ComoPago, actorId: string): Promise<Res> {
+  if (!esComoPago(como)) return no("Elige cómo te pagó.", "Choose how they paid.");
+  // Primero se mira (con la cita bloqueada) y después se escribe: un «no» nunca deja nada a medias en la transacción de quien llama.
+  const u = await c.query<{ falta: number }>(
+    `select cita_en_persona(o.id) as falta from operations o
+      where o.id = $1::bigint and o.kind = 'appointment' and o.status = 'done' and o.status_detail = 'done' and coalesce(o.details->>'rubro', '') in ('', 'auto', 'hogar')
+        and (o.local_paid is null or (o.local_paid = 'unpaid' and $2 <> 'unpaid')) and cita_en_persona(o.id) > 0 for update of o`, [opId, como]);
+  if (!u.rows[0]) return no("Esta cita no tiene nada por anotar, o ya se anotó cómo pagó.", "There is nothing to note on this booking, or it was already noted.");
+  await c.query(`update operations set local_paid = $2, local_paid_at = now(), updated_at = now() where id = $1::bigint`, [opId, como]);
+  const n = NOTA[como], m = usd(u.rows[0].falta);
+  await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'local_paid', 'member', $2, $3::jsonb)`, [opId, actorId, JSON.stringify({ es: `${n.es} · ${m}`, en: `${n.en} · ${m}` })]);
+  return { ok: true };
+}
+
+/* Desde el panel, con la cita ya cerrada (la cerró el cliente, o quedó en «todavía no me pagó»). */
+export async function citaPagoLocal(negocio: string, numero: string, como: ComoPago, actorId: string, alGuardar?: AlGuardar): Promise<Res> {
+  if (!/^C-\d{1,10}$/.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
+  return txAuditada(alGuardar, async (c): Promise<Res> => {
+    await ponerAcceso(c, { negocio });
+    const o = (await c.query<{ id: string }>(`select id::text from operations where business_id = $1 and number = $2 and kind = 'appointment' for update`, [negocio, numero])).rows[0];
+    return o ? marcarPagoLocal(c, o.id, como, actorId) : no("Esa cita no existe.", "That booking does not exist.");
+  });
+}

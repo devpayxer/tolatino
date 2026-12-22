@@ -7,6 +7,7 @@ import type { MotivoAlcohol } from "./alcohol-comun";
 import { sinSoltarCliente, soltadaO, vistaSoltada, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
 import { usd } from "./dinero-comun";
+import { puedeCobrarNuevo, textoParte, textoParteFuera } from "./partes-vivas";
 import { AGOTADO_SQL, QUEDAN_SQL } from "./menu";
 import { elegirOpciones, GRUPOS_MERC_SQL, gruposMerc, opcionesDeLinea, opcVieja, sinOpciones, type ElegidaMerc, type GrupoMerc, type MercLineaIn, type OpcionLinea } from "./merc-opciones";
 import { notaLinea } from "./nota-linea";
@@ -279,6 +280,8 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
   } catch (e) {
     await c.query("rollback").catch(() => undefined);
     if (retenido) await soltarSuelta(retenido.pi, retenido);
+    const fuera = textoParteFuera(e, "cliente"); // Decisión DE · la base no deja nacer el pedido (operations_partes); lo retenido ya se soltó
+    if (fuera) return { ok: false, msg: fuera };
     // 9al-5 · Lo que la base vuelve a exigir al confirmar (alc_venta, alc_edad, alc_licencia…) es un «no» con su texto ES/EN, no un error 500.
     const A = errorAlcohol(e);
     if (A) return { ...no(A.es, A.en), alcohol: { motivo: A.motivo, items: [] } };
@@ -594,6 +597,9 @@ async function retenerMas(userId: string, opId: string, numero: string, mas: num
       `select p.payment_method as pm, p.business_id as biz, p.city_id as city, o.margin_rule_id::text as regla from payments p join operations o on o.id = p.operation_id
         where p.operation_id = $1::bigint and p.kind = 'full' and p.user_id = $2::uuid order by p.id limit 1`, [opId, userId])).rows[0];
     if (!p?.pm) { await c.query("rollback"); return no("No encontramos la tarjeta de este pedido. Llama al mercado para arreglarlo.", "We could not find this order's card. Call the market to sort it out."); }
+    // Decisión DE · Retener más de lo aceptado es dinero nuevo; con «No, que corten» el pedido sigue con lo que ya estaba retenido.
+    const pn = await puedeCobrarNuevo({ negocio: p.biz, persona: userId }, c);
+    if (!pn.ok) { await c.query("rollback"); return { ok: false, msg: textoParte(pn.parte, "cliente") }; }
     const T = await tarjetaDe(p.biz);
     if (!T.on || !T.cuenta) { await c.query("rollback"); return no("El mercado no está cobrando con tarjeta ahora. Pídeles que corten menos.", "The market is not taking cards right now. Ask them to cut less."); }
     // BO · M3 · La comisión de lo de más, con la regla de Márgenes que el pedido congeló (la misma con que se cobra al final), no la de fee_rules.
@@ -703,6 +709,7 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
       if (f.prop) return no("Espera la respuesta del cliente al cambio (10 min).", "Wait for the customer’s answer to the swap (10 min).");
       const t = await totales(c, o.id);
       const pide = o.pay === "app" && t.mas > 0;
+      if (pide && paso === "mas") { const pn = await puedeCobrarNuevo({ negocio, persona: o.uid }, c); if (!pn.ok) return { ok: false, msg: { es: `${textoParte(pn.parte, "negocio").es} Corta menos: se cobra hasta lo ya retenido.`, en: `${textoParte(pn.parte, "negocio").en} Cut less: only what is already held can be charged.` } }; }
       if (pide && paso !== "mas") return no(`El total real (${money(t.real)}) pasa lo retenido (${money(t.ret)}). Corta menos o pide su OK por ${money(t.mas)} más: sin su OK no se cobra más.`, `The real total (${money(t.real)}) is over the hold (${money(t.ret)}). Cut less or ask their OK for ${money(t.mas)} more: without their OK no more is charged.`);
       // Cada vez que se manda el peso: el OK por más es el de ESTE peso (lo calcula la base) y el recordatorio de los 10 min vuelve a contar.
       await c.query(`update operations set status_detail = 'pesado', details = (details - 'ok_mas' - 'ok_mas_no' - 'rec10') || jsonb_build_object('weighed_at', now()) || case when $2::int > 0 then jsonb_build_object('ok_mas', $2::int) else '{}'::jsonb end, updated_at = now() where id = $1::bigint`, [o.id, pide ? t.mas : 0]);
@@ -758,6 +765,10 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
     // Si el cliente no tocó «Está bien», se cobra lo real al recoger o entregar (nunca más de lo retenido).
     despues = async () => { await liquidarMercado(o.id, { negocio }); };
     return { ok: true };
+  }).catch((e: unknown): ResM => {
+    const msg = textoParteFuera(e, "negocio"); // Decisión DE · al aceptar, la base exige a las dos partes
+    if (msg) return { ok: false, msg };
+    throw e;
   }).catch((e: unknown): ResM => {
     // 9al-7 · Un pedido con alcohol para recoger no pasa a «Lo recogió» sin una revisión de identificación en regla: lo decide la base
     // (operations_alcohol_mostrador, 0444: sin_revision; operations_alcohol_entregado, 0443: alcohol_entrega); aquí solo se traduce.

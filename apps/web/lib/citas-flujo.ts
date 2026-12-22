@@ -1,11 +1,14 @@
 import "server-only";
 import { cfgSql, valor } from "./config";
+import { sinParte, textoParte } from "./partes-vivas";
 import { horasTxt } from "./plazo-txt";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { cobrarOperacion, devolverAlCancelar, soltarRetencion } from "./cobros";
 import { dineroAlNegocio, soltadaO, vistaSoltada, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
 import { cobrarLiquidacion, conEstimado, planLiquidar } from "./estimados";
+import { cerrarCita, finalMalo, marcarPagoLocal, type Cierre } from "./cita-cierre";
+import { esComoPago } from "./pago-local";
 import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, DIAS, type Q } from "./citas";
 
 /* La vida de una cita después de enviarla (Fase 3 · 3c; prototipo citaVals y Panel v2 reqRow/detBlocks k='cita'):
@@ -163,6 +166,7 @@ export async function citaEta(negocio: string, numero: string, cuando: { ymd: st
 
 /* ── Vencer lo que nadie contestó (se llama al mirar la cita, el panel o la ficha; barato: índices parciales) ── */
 let ultimoBarrido = 0;
+let ultimaEntrada = 0; // la pasada por hora de borrarEntradas
 export async function vencerCitas(f: { negocio?: string; userId?: string; numero?: string } = {}) {
   // Solicitudes sin respuesta: vencen a las `expires_h` o al llegar la hora.
   const venc = (await db().query<{ id: string; number: string }>(
@@ -206,7 +210,7 @@ export async function vencerCitas(f: { negocio?: string; userId?: string; numero
   }
   for (const x of chg) await avisarCliente(x.number, "cita_chg_no");
   // Recordatorios: a lo sumo una vez por minuto por proceso.
-  if (Date.now() - ultimoBarrido > 60_000) { ultimoBarrido = Date.now(); await recordatorios().catch(() => undefined); await borrarNotas().catch(() => undefined); await import("./total-escrito").then((t) => t.vencerTotales()).catch(() => undefined); await import("./ayuda-cita").then((a) => a.purgarFotosAyuda()).catch(() => undefined); }
+  if (Date.now() - ultimoBarrido > 60_000) { ultimoBarrido = Date.now(); await recordatorios().catch(() => undefined); await borrarNotas().catch(() => undefined); await borrarEntradas().catch(() => undefined); await import("./total-escrito").then((t) => t.vencerTotales()).catch(() => undefined); await import("./ayuda-cita").then((a) => a.purgarFotosAyuda()).catch(() => undefined); }
 }
 
 /* §3: la nota cifrada de una cita (op_private) se borra a los sp_notas_purga_dias (Configuración) de que la cita termina (terminada, cancelada, vencida o
@@ -217,6 +221,25 @@ async function borrarNotas() {
       where o.id = p.operation_id and p.note_enc is not null and o.status in ('done', 'cancelled', 'expired', 'declined')
         and p.reason not in ('nino', 'fe', 'casa') -- 9n-5 · esas tienen su plazo (ninos_purga_dias, vis_purga_dias) y su barrido; aquí, solo lo de Salud, Pro y el destinatario
         and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${cfgSql("sp_notas_purga_dias")})`);
+}
+
+/* Cómo entrar a la casa (la llave, el código): la copia de la cita (details.accesoNota) se borra a los mismos días de que termina, y con ella la de la urgencia
+   de la que nació (form.acceso, por su número). Con su índice parcial (0581); por tandas, sin esperar por una cita que otro tiene tomada. La nota que la
+   persona guardó en su casa (user_homes) es suya y se queda. Guardián direccionDelCliente. */
+const DIAS_ENTRADA = `make_interval(days => ${cfgSql("sp_notas_purga_dias")})`;
+async function borrarEntradas() {
+  await db().query(
+    `with p as (update operations o set details = o.details - 'accesoNota', updated_at = now()
+                 where o.id in (select z.id from operations z where z.details->>'accesoNota' is not null and z.status in ('done', 'cancelled', 'expired', 'declined')
+                                   and coalesce(z.done_at, z.cancelled_at, z.updated_at) < now() - ${DIAS_ENTRADA} order by coalesce(z.done_at, z.cancelled_at, z.updated_at) limit 500 for update skip locked)
+                returning o.details#>>'{emer,num}' as num)
+     update service_requests r set form = r.form - 'acceso', updated_at = now() from p where r.number = p.num and r.form ? 'acceso'`);
+  // Lo que no llegó a ser cita (una urgencia que nadie tomó o se canceló) y los planes cancelados: tablas chicas, una vez por hora y por proceso.
+  if (Date.now() - ultimaEntrada < 3600_000) return;
+  ultimaEntrada = Date.now();
+  await db().query(`update service_requests r set form = r.form - 'acceso', updated_at = now() where r.mode = 'em' and r.form->>'acceso' is not null and r.operation_id is null
+                      and r.status not in ('sent', 'answered') and r.updated_at < now() - ${DIAS_ENTRADA}`);
+  await db().query(`update plan_subscriptions s set access = null, updated_at = now() where s.status = 'cancelled' and s.access is not null and coalesce(s.cancelled_at, s.updated_at) < now() - ${DIAS_ENTRADA}`);
 }
 
 /* Recordatorios 24 h y 2 h antes, a quien lo pidió (Booking › Detalles), una vez cada uno. */
@@ -245,7 +268,7 @@ export type PasoCita = "confirmar" | "otra" | "nopuedo" | "llego" | "nollego" | 
   | "recibido" | "camino" | "llegue" | "empezar" | "listo" | "entregado" | "nadie";
 /* 21 dic (Auto D-3, cambio 5) · `millas`: el millaje de entrada que el taller anota al recibir el carro (opcional). Sale por registrarMillaje (lib/vehiculos.ts, la
    única puerta): resuelve el vehículo por la cita de ESTE negocio y no dice nada de él; una cita sin vehículo lo guarda solo en la cita (details.mi_in). */
-export async function citaPaso(negocio: string, numero: string, paso: PasoCita, actorId: string, alGuardar?: AlGuardar, millas?: number | null): Promise<ResC> {
+export async function citaPaso(negocio: string, numero: string, paso: PasoCita, actorId: string, alGuardar?: AlGuardar, millas?: number | null, cierre?: Cierre | null): Promise<ResC> {
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
   await vencerCitas({ negocio, numero });
   let despues: (() => Promise<void>) | null = null;
@@ -278,7 +301,8 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
     if (paso === "otra") {
       if (o.status !== "pending") return ya;
       // La siguiente hora libre de esa persona después de la pedida (prototipo: el negocio no elige la hora).
-      const x = (await contexto(c, negocio))!, G = await gente(c, x), p = G.find((z) => z.id === o.mid);
+      const x = await contexto(c, negocio); if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE
+      const G = await gente(c, x), p = G.find((z) => z.id === o.mid);
       if (!p) return no("Esa persona ya no recibe citas. Usa «No puedo».", "That person no longer takes bookings. Use “Can’t”.");
       const occ = await ocupadas(c, x, o.id), i0 = Math.round((Date.parse(o.ymd) - Date.parse(x.hoy)) / 864e5), m0 = hm2m(o.hm);
       let alt: { i: number; m: number } | null = null;
@@ -328,10 +352,10 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       }
       if (paso === "listo") { if (!["in", "work"].includes(d)) return ya; await pasa("ready", "ready"); despues = async () => { await avisarCliente(numero, autoDom ? "cita_listo_dom" : rubro === "auto" ? "cita_listo_auto" : "cita_listo"); }; return { ok: true }; }
       if (paso === "entregado") {
-        if (d !== "ready") return ya;
-        await c.query(`update operations set status = 'done', status_detail = 'done', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
+        if (d !== "ready" || !(await cerrarCita(c, o.id))) return ya; // D4 · cierra y deja su total final (lib/cita-cierre.ts)
         await ev(c, o.id, "done", "member", actorId, rubro === "auto" && !dom ? { es: "Entregó el carro", en: "Car handed back" } : { es: "Terminó la visita", en: "Visit finished" });
         await planLiquidar(c, o.id, "member", actorId);
+        if (esComoPago(cierre?.pago)) await marcarPagoLocal(c, o.id, cierre.pago, actorId); // D5 · si no quedaba nada por pagar en persona, no anota nada
         await (await import("./recordatorios-veh")).alEntregar(c, o.id); // D-4 · recordatorios del carro, en la misma transacción (cambio 18)
         despues = async () => { await cobrarLiquidacion(o.id); if (rubro === "auto") await avisarEntrega(o.id, numero); };
         return { ok: true };
@@ -344,6 +368,8 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       despues = async () => { await avisarCliente(numero, autoDom ? "cita_nadie_auto" : "cita_nadie"); };
       return { ok: true };
     }
+    // Un solo cierre: Auto y Hogar terminan con «entregado» o «recibí», nunca con los pasos de Belleza (el total y la liquidación van ahí).
+    if (rubro === "auto" || rubro === "hogar") return no("Esta cita se cierra cuando la entregas, no así.", "This booking closes when you hand it over, not this way.");
     if (paso === "llego") { if (o.detail) return ya; await c.query(`update operations set status_detail = 'live', updated_at = now() where id = $1::bigint`, [o.id]); await ev(c, o.id, "arrived", "member", actorId); return { ok: true }; }
     if (paso === "nollego") {
       if (o.detail) return ya;
@@ -353,10 +379,13 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       return { ok: true };
     }
     if (o.detail !== "live") return ya;
-    await c.query(`update operations set status = 'done', status_detail = 'done', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
+    const malo = finalMalo(cierre?.final, o.pay === "captured" || o.pay === "partially_refunded" ? o.dep : 0);
+    if (malo) return { ok: false, msg: malo };
+    if (!(await cerrarCita(c, o.id, cierre?.final ?? null))) return ya;
     await ev(c, o.id, "done", "member", actorId);
+    if (esComoPago(cierre?.pago)) await marcarPagoLocal(c, o.id, cierre.pago, actorId);
     return { ok: true };
-  });
+  }).catch(sinParte("negocio")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r;
 }
@@ -377,7 +406,8 @@ export async function citaCambio(negocio: string, numero: string, que: "aceptar"
       await ev(c, o.id, "change_declined", "member", actorId);
       return { ok: true };
     }
-    const x = (await contexto(c, negocio))!, G = await gente(c, x), per = G.find((z) => z.id === o.mid), i = Math.round((Date.parse(p.ymd) - Date.parse(x.hoy)) / 864e5);
+    const x = await contexto(c, negocio, undefined, { loAceptado: true }); if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE · la cita ya está aceptada
+    const G = await gente(c, x), per = G.find((z) => z.id === o.mid), i = Math.round((Date.parse(p.ymd) - Date.parse(x.hoy)) / 864e5);
     // La hora pedida sigue libre (sin contar esta misma cita ni su propuesta).
     const occ = (await ocupadas(c, x, o.id));
     if (!per || !huecos(x, [per], i, o.dur, o.buf, occ).some((h) => h.m === p.m && h.free)) return no("Esa hora ya no está libre. Usa «No se puede».", "That time is no longer open. Use “Can’t”.");
@@ -459,8 +489,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
     }
     // Auto y Hogar: «Ya lo recogí» / «Todo bien»: la cita lista se cierra (lo pagado en el local no pasa por aquí).
     if (que === "recibi") {
-      if (o.status !== "confirmed" || o.detail !== "ready") return ya;
-      await c.query(`update operations set status = 'done', status_detail = 'done', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
+      if (o.status !== "confirmed" || o.detail !== "ready" || !(await cerrarCita(c, o.id))) return ya; // D4 · el mismo cierre que «entregado»
       await ev(c, o.id, "done", "user", userId, o.det?.rubro === "auto" && !aDom(o.det) ? { es: "Recogió el carro", en: "Picked up the car" } : { es: "Revisó el trabajo: todo bien", en: "Checked the work: all good" });
       await planLiquidar(c, o.id, "user", userId);
       await (await import("./recordatorios-veh")).alEntregar(c, o.id); // D-4 · recordatorios del carro, en la misma transacción (cambio 18)
@@ -475,7 +504,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
     await ev(c, o.id, "late", "user", userId, { es: `Llega ${min} min tarde`, en: `${min} min late` });
     despues = async () => { await avisarNeg(numero, "biz_cita_tarde", { min }); };
     return { ok: true };
-  });
+  }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   // 9v (quinta tanda) · La retención que la pasarela no soltó todavía (soltarRetencion: el equipo ya tiene la alerta hold_stuck) también se dice a quien llama.
   // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: soltada (devolucion-cancelar › vistaSoltada), la pantalla la dice con notaAlSoltar.
