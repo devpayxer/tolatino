@@ -211,7 +211,14 @@ const VISTAS = [{ k: 'telefono', w: 390, h: 844, mobile: true }, { k: 'escritori
     const de = await (await ctx(E)).newPage();
     await entrar(de, DUENO); await abrir(de);
     await de.getByText('4 llantas · 225/65R17 · Nuevas').first().waitFor({ timeout: 60000 });
-    await de.getByRole('button', { name: 'Mandar respuesta' }).first().click();
+    // Si algo tapa el botón (la nocturna en iPad lo vio con el motor de Safari), se dice qué hay ahí y queda la captura junto a la salida de la prueba.
+    const btn = de.getByRole('button', { name: 'Mandar respuesta' }).first();
+    try { await btn.click(); } catch (e) {
+      console.log('  · botón tapado:', JSON.stringify(await btn.evaluate((b) => { const r = b.getBoundingClientRect(), a = b.closest('aside')?.getBoundingClientRect(), x = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return { boton: [r.x, r.y, r.width, r.height], detalle: a && [a.x, a.y, a.width, a.height], ventana: [innerWidth, innerHeight], scroll: [scrollY, document.documentElement.scrollHeight], encima: x && x.outerHTML.slice(0, 200) }; }).catch(() => null)));
+      await de.screenshot({ path: path.join(ENT.OUT ?? process.env.TMPDIR ?? '/tmp', 'llanta-boton-tapado.png') }).catch(() => undefined);
+      throw e;
+    }
     await de.getByLabel('PRECIO POR LLANTA INSTALADA · DÓLARES').first().fill('120'); await de.getByLabel('GARANTÍA · DÍAS').first().fill('365');
     await foto(de, 'panel-respondiendo', E);
     const mandada = de.waitForResponse((x) => x.request().method() === 'POST' && !!x.request().headers()['next-action'], { timeout: 60000 });

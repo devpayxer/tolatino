@@ -51,6 +51,8 @@ const ronda = async (b, nombre, vp) => {
   const h = p.locator('[data-screen-label="Método de pago"]'); await h.waitFor();
   const dlg = p.locator('[role="dialog"][aria-label="Método de pago"]');
   ok(await dlg.count() === 1 && await dlg.isVisible(), `${nombre}: hay EXACTAMENTE un diálogo «Método de pago» y se ve`);
+  // El tamaño REAL de la ventana, no el pedido: en la nocturna cada dispositivo cambia el ancho (dispositivo-precarga) y la hoja se mide contra él.
+  vp = p.viewportSize();
   const caja = await dlg.boundingBox();
   if (vp.width >= 1024) ok(Math.round(caja.width) === 560 && caja.y > 0, `${nombre}: ventana de 560 centrada (${Math.round(caja.width)} px)`);
   else ok(Math.round(caja.width) === vp.width && Math.round(caja.y + caja.height) === vp.height, `${nombre}: hoja abajo, a todo lo ancho`);
