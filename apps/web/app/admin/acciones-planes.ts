@@ -136,16 +136,18 @@ export async function impuestoClaseProgramar(ambito: string, clase: string, cuan
   if (mil === null || mil > 20_000) return { ok: false, mensaje: E2("La tasa va de 0 a 20 %, con tres decimales como mucho (por ejemplo 6 o 8.875).", "The rate ranges from 0 to 20 %, with at most three decimals (for example 6 or 8.875).") };
   const fuente = /https:\/\/[^\s<>"']+[^\s<>"'.,;:)]/.exec(m)?.[0] ?? null;
   const r = await tx(async (c) => {
-    const l = (await c.query<{ tz: string }>(`select timezone as tz from cities where id = $1::text or state = $2::text order by sort, id limit 1`, [ciudad, estado])).rows[0];
+    // La hora es la del lugar (la de esa ciudad, o la de la primera de su estado): el 1.º del mes que viene o el 1.º de enero, a medianoche.
+    const l = (await c.query<{ tz: string; a: number; m: number }>(`select timezone as tz, extract(year from now() at time zone timezone)::int as a, extract(month from now() at time zone timezone)::int as m
+        from cities where id = $1::text or state = $2::text order by sort, id limit 1`, [ciudad, estado])).rows[0];
     if (!l) return null;
+    const [anio, mes] = cuando === "enero" || l.m === 12 ? [l.a + 1, 1] : [l.a, l.m + 1];
     const antes = (await c.query<{ tasa: number }>(
       `select rate_pct::float8 as tasa from tax_class_rules where city_id is not distinct from $1::text and state is not distinct from $2::text and tax_class = $3 and effective_from <= now()
         order by effective_from desc, id desc limit 1`, [ciudad, estado, clase])).rows[0];
     const n = (await c.query<{ id: string; desde: string }>(
       `insert into tax_class_rules (city_id, state, tax_class, rate_pct, effective_from, reason, source, created_by)
-       values ($1::text, $2::text, $3, $4::numeric / 1000, case $5::text when 'ahora' then now() when 'mes' then (date_trunc('month', now() at time zone $6::text) + interval '1 month') at time zone $6::text
-         else (date_trunc('year', now() at time zone $6::text) + interval '1 year') at time zone $6::text end, $7, $8, $9)
-       returning id::text, to_char(effective_from at time zone $6::text, 'YYYY-MM-DD') as desde`, [ciudad, estado, clase, mil, cuando, l.tz, m, fuente, s.id])).rows[0]!;
+       values ($1::text, $2::text, $3, $4::numeric / 1000, case when $5::boolean then now() else make_timestamptz($10::int, $11::int, 1, 0, 0, 0, $6::text) end, $7, $8, $9)
+       returning id::text, to_char(effective_from at time zone $6::text, 'YYYY-MM-DD') as desde`, [ciudad, estado, clase, mil, cuando === "ahora", l.tz, m, fuente, s.id, anio, mes])).rows[0]!;
     await auditar(c, { actor: s.id, action: "plan.impuesto_clase_programar", targetKind: "tax_class_rule", targetId: `${ambito}:${clase}`, ...(ciudad ? { city: ciudad } : {}),
       before: { tasa: antes ? `${antes.tasa} %` : "sin regla" }, after: { tasa: `${mil / 1000} %`, desde: n.desde, ...(fuente ? { fuente } : {}) }, reason: m });
     return n;

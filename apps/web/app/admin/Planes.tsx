@@ -190,8 +190,9 @@ export function Planes({ d, ing, imp = null, clases = null, todas = false, conc 
     B.push({ type: "note", tone: "info", icon: "info", t: E2("El impuesto de cada ciudad y categoría: sobre las partes o el precio, y sobre la mano de obra. Un cambio es una regla nueva desde una fecha y queda en la auditoría; lo ya cotizado o vendido no cambia. Revísalo con el contador antes de cambiarlo.", "Each city and category’s tax: on parts or price, and on labor. A change is a new rule from a date and stays in the audit log; what was already quoted or sold doesn’t change. Check with the accountant before changing it.") });
     B.push((imp ?? []).length ? { type: "rows", items: (imp ?? []).map((x) => {
       const [cn, pn] = CAT[x.cat] ?? [x.cat, E2("Partes", "Parts")];
-      return { key: x.id, icon: "dollar", t: `${x.ciudad} · ${cn}`, s: x.vigente ? (x.motivo ?? E2("Vigente", "Current")) : `${E2("Programada desde el", "Scheduled from")} ${fecha(x.desde, en)}${x.motivo ? ` · ${x.motivo}` : ""}`,
-        r: `${pn} ${pc(x.partes)} · ${E2("Mano de obra", "Labor")} ${pc(x.mano)}`, tag: x.vigente ? null : E2("PROGRAMADA", "SCHEDULED"), tone: "action", chev: false,
+      const tasas = `${pn} ${pc(x.partes)} · ${E2("Mano de obra", "Labor")} ${pc(x.mano)}`; // en el teléfono va en su propia línea: al lado apretaba el nombre
+      return { key: x.id, icon: "dollar", t: `${x.ciudad} · ${cn}`, s: `${desk ? "" : `${tasas} · `}${x.vigente ? (x.motivo ?? E2("Vigente", "Current")) : `${E2("Programada desde el", "Scheduled from")} ${fecha(x.desde, en)}${x.motivo ? ` · ${x.motivo}` : ""}`}`,
+        r: desk ? tasas : undefined, tag: x.vigente ? null : E2("PROGRAMADA", "SCHEDULED"), tone: "action", chev: false,
         acts: aprobar && x.vigente ? [{ l: E2("Programar cambio", "Schedule change"), v: "secondary", onClick: () => setConf({ titulo: `${E2("Nuevo impuesto", "New tax")} · ${x.ciudad} · ${cn}`, cta: E2("Programar", "Schedule"),
           sub: E2(`Ahora: ${pn} ${pc(x.partes)}, mano de obra ${pc(x.mano)}. Lo ya cotizado o vendido no cambia.`, `Now: ${pn} ${pc(x.partes)}, labor ${pc(x.mano)}. What was already quoted or sold doesn’t change.`),
           elegir: { label: E2("QUÉ CAMBIA Y DESDE CUÁNDO", "WHAT CHANGES AND FROM WHEN"), items: [["partes", pn], ["mano", E2("Mano de obra", "Labor")]].flatMap(([k, l]) =>

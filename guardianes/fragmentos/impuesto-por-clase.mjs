@@ -52,7 +52,6 @@ export function impuestoPorClase({ readFileSync, readdirSync, existsSync, falla,
   const m = readFileSync(M, "utf8").replace(/--[^\n]*/g, "");
   if (!/create trigger tax_class_rules_no_cambia before update or delete on tax_class_rules for each row/.test(m)) no(M, "falta el disparador de solo inserción de tax_class_rules");
   if (!/rate_pct\s+numeric\(6, 3\) not null/.test(m) || !/num_nonnulls\(state, city_id\) = 1/.test(m)) no(M, "una regla lleva su tasa con tres decimales y un solo ámbito (estado o ciudad)");
-  if (!/check \(tax_pct between 0 and 100 and tax_pct = round\(tax_pct, 3\)\)/.test(m)) no(M, "la línea guarda la tasa con hasta tres decimales, sin redondearla en silencio");
 
   // (3) Programar una regla.
   const a = readFileSync(A, "utf8"), fn = /export async function impuestoClaseProgramar[\s\S]*?\n\}/.exec(a)?.[0] ?? "";

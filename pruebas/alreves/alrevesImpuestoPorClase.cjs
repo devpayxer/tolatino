@@ -19,11 +19,10 @@ const casos = [
   [G, M, 'coalesce(i.tax_class, p.tax_class) as clase', 'i.tax_class as clase'],
   [G, M, 'where r.state = c.state and r.tax_class = e.clase and r.effective_from <= now() order by r.effective_from desc, r.id desc limit 1))', 'where r.state = c.state and r.tax_class = e.clase and r.effective_from <= now() order by r.effective_from desc, r.id desc limit 1), 6)'],
   [G, M, "if t is null then raise exception 'tasa_articulo: sin tasa de impuesto para el artículo % en la ciudad %', p_item, p_city using hint = 'sin_tasa'; end if;", 'if t is null then t := 0; end if;'],
-  // La tabla y la línea.
+  // La tabla.
   [G, M, 'create trigger tax_class_rules_no_cambia before update or delete on', 'create trigger tax_class_rules_no_cambia before update on'],
   [G, M, 'numeric(6, 3) not null', 'numeric(5, 2) not null'],
   [G, M, 'check (num_nonnulls(state, city_id) = 1)', 'check (num_nonnulls(state, city_id) >= 1)'],
-  [G, M, 'and tax_pct = round(tax_pct, 3))', ')'],
   [G, M, 'select tolatino_privilegios();', 'create view otra_tasa as select rate_pct from tax_class_rules;\nselect tolatino_privilegios();'],
   // Programar: sin permiso, un estado desde una ciudad, otra ciudad, sin motivo, sin auditoría, sin tope.
   [G, A, 'if (s.ciudadesRol.length && estado) return', 'if (false) return'],

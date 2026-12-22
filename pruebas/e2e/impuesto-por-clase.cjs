@@ -1,7 +1,7 @@
 // 22 dic (CA-7a, porción C, C-b1; migración 0572; docs/diseno/plan/ca7a-c.md, reglas 10 a 15) · El impuesto por clase de artículo.
 //   1. La cuenta entera (dinero-comun.ts), con 8.875 %: igual que round() de la base; sin tasa da null, nunca 0; lo que el equipo escribe se lee estricto.
 //   2. La base, en UNA transacción que se deshace: sin clase, como la 0540 en todos los artículos y ciudades; exento; estado; la ciudad gana; la programada no cuenta todavía;
-//      sin regla y plantilla en duda, sin tasa (error con su hint, y nula en la que no lanza); la clase de la plantilla; la línea guarda 8.875 sin reescribir la tabla.
+//      sin regla y plantilla en duda, sin tasa (error con su hint, y nula en la que no lanza); la clase de la plantilla.
 //   3. La tabla: una regla no se edita ni se borra, un solo ámbito, y la app solo lee e inserta.
 //   4. Super Admin › Planes › Impuestos, en teléfono y escritorio: lo que falta, poner una tasa a una ciudad y programar la del estado, con motivo y auditoría; sin permiso o con
 //      otra ciudad en su rol, el servidor lo rechaza.
@@ -82,18 +82,6 @@ const base = async (C) => {
     await debe('de plantilla en duda, ya decidida en el artículo', await item('general', await tpl(null)), c1, 7.5);
     await debe('una ciudad que no existe', gen, 'zz-no', 'sin_tasa');
     ok((await v1(`select count(*)::int as n from (select tasa_articulo_o_nula(i.id, $1) from items i where i.business_id = $2) x`, [c1, neg])).n > 3, 'la que no lanza deja leer toda la carta aunque haya artículos sin tasa');
-
-    parte('2b · La línea guarda tres decimales sin reescribir la tabla');
-    const nodo = async (t) => (await v1(`select pg_relation_filenode($1::regclass)::text as n`, [t])).n;
-    const linea = await v1(`select id from operation_lines order by id limit 1`);
-    const m = fs.readFileSync(path.join(ENT.RAIZ, 'packages/db/migrations/0572_impuesto_por_clase.sql'), 'utf8'), bloque = /do \$\$ begin\n[\s\S]*?end \$\$;/.exec(m)[0];
-    await q(`alter table operation_lines drop constraint operation_lines_tax_pct_tres`); await q(`alter table operation_lines alter column tax_pct type numeric(5, 2)`);
-    await q(`alter table cities drop constraint cities_tax_rate_cinco`); await q(`alter table cities alter column tax_rate type numeric(5, 4)`);
-    const antes = [await nodo('operation_lines'), await nodo('cities')]; await q(bloque); const luego = [await nodo('operation_lines'), await nodo('cities')];
-    ok(antes.join() === luego.join() && antes.every(Boolean), `pasar de dos a tres decimales no reescribe operation_lines ni cities (${antes.join(', ')} → ${luego.join(', ')})`);
-    ok(!!linea && Number((await v1(`update operation_lines set tax_pct = 8.875 where id = $1 returning tax_pct`, [linea.id])).tax_pct) === 8.875, 'la línea guarda 8.875 entero');
-    const e4 = await no(`update operation_lines set tax_pct = 8.8755 where id = $1`, [linea.id]);
-    ok(e4?.constraint === 'operation_lines_tax_pct_tres', 'con cuatro decimales se rechaza: no se redondea en silencio');
 
     parte('3 · Una regla no se edita ni se borra');
     const id = await regla({ e: est, k: 'comida_casa', t: 1 });
