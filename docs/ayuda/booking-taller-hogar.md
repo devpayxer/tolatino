@@ -1,7 +1,7 @@
 # Pedir cita en un taller o un servicio del hogar · Booking for auto shops and home services
 
 _Pantallas: la ficha › **Servicios** (hoja del servicio, **Tu vehículo**, **Tu casa**) y el Booking (`/n/{negocio}/visita`: APP-NEG-AUTO-BOOKING y
-APP-NEG-HOGAR-BOOKING). Versión: 20 dic 2026. Audiencia: vecino. Tema: citas._
+APP-NEG-HOGAR-BOOKING). Versión: 22 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 - **Tu vehículo (Auto):** marca, modelo, año, millaje y tipo (carro, SUV o pickup, van, moto, camión o diésel). Se guarda
@@ -44,7 +44,10 @@ APP-NEG-HOGAR-BOOKING). Versión: 20 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Preguntas frecuentes
 **¿Me cobran el precio completo al reservar?** No: hoy solo el depósito (si lo pide); lo demás al terminar.
-**¿Quién ve mi dirección?** Solo el negocio de tu visita.
+**¿Quién ve mi dirección?** Solo el negocio de tu visita, y solo mientras está confirmada. Antes de confirmar ve la zona y las millas; cuando la visita
+termina o se cancela, ya no la ve.
+**¿Y lo que escribí para entrar?** Lo ve ese negocio con la visita confirmada, y solo si elegiste que no vas a estar. Se borra de la cita unos 30 días
+después de que termina.
 **¿Puedo tener varios carros o casas?** Sí, hasta 10; eliges cuál usar en la hoja.
 **¿Cuántas llantas puedo pedir?** Hasta 6 (sensores, hasta 6; ejes, hasta 3).
 
@@ -91,6 +94,9 @@ APP-NEG-HOGAR-BOOKING). Versión: 20 dic 2026. Audiencia: vecino. Tema: citas._
 
 ### FAQ
 **Do they charge me the full price when I book?** No: today only the deposit (if it asks for one); the rest when it is done.
-**Who sees my address?** Only the business of your visit.
+**Who sees my address?** Only the business of your visit, and only while it is confirmed. Before confirming it sees the area and the miles; when the visit
+ends or is canceled, it no longer sees it.
+**And what I wrote about getting in?** That business sees it once the visit is confirmed, and only if you chose that you will not be there. It is deleted
+from the appointment about 30 days after it ends.
 **Can I have several cars or homes?** Yes, up to 10; you choose which one to use on the sheet.
 **How many tires can I ask for?** Up to 6 (sensors, up to 6; axles, up to 3).

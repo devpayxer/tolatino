@@ -30,6 +30,7 @@ export const HORAS_V = [600, 660, 780, 840, 900, 960]; // visita al salón 10 AM
 import { usd as money } from "./dinero-comun";
 import { uuidONulo } from "./llave-sql";
 import { precioCambio } from "./total-servicio";
+import { direccionCita, type DirVista } from "./lugar-auto";
 const no = (es: string, en: string, extra?: Record<string, true>) => ({ ok: false as const, msg: { es, en } as Bi, ...extra });
 
 /* Lo que se cobra por lo elegido (el servidor; la pantalla muestra lo mismo con la misma función). */
@@ -570,10 +571,18 @@ export async function fiestasHoy(negocio: string): Promise<FilaFiesta[]> {
       order by (o.status = 'pending') desc, o.scheduled_at limit 60`, [negocio])).rows;
 }
 export type FiestaPanelV = FilaFiesta & {
-  dur: number; tot: number; qty: number; horas: number | null; k: string; donde: { k: string; t: string; mi: number | null } | null; nota: string | null; pay: string | null; alt: number | null;
+  dur: number; tot: number; qty: number; horas: number | null; k: string; donde: { k: string; t: string | null; mi: number | null; borrada?: boolean } | null; nota: string | null; pay: string | null; alt: number | null;
   otras: { numero: string; st: string; who: string; m: number }[]; ocupadoManual: boolean; libreHoras: number[]; acuerdo: { v: number; fee: number; credit: number; total: number } | null;
   eventos: { at: number; kind: string; note: Bi | null }[]; cancel: number; motivoNeg: string | null;
 };
+/* Dónde es, para el negocio. En casa del cliente: la dirección solo con la fiesta confirmada (lib/lugar-auto.ts direccionCita); antes, las millas de la zona;
+   después, nada. En el local del negocio o en un salón del directorio (un negocio público), tal cual. */
+type DondeFiesta = { k: string; t?: string | null; mi?: number | null };
+function dondePanel(d: DondeFiesta | null | undefined, casa: DirVista | null): FiestaPanelV["donde"] {
+  if (!d) return null;
+  if (d.k !== "casa") return { k: d.k, t: d.t ?? null, mi: d.mi ?? null };
+  return { k: "casa", t: casa?.exacto ? casa.dir : null, mi: casa?.millas ?? null, borrada: !d.t };
+}
 export async function fiestaPanel(negocio: string, numero: string): Promise<FiestaPanelV | null> {
   if (!NUM_F.test(numero)) return null;
   await barrerFiestas({ negocio, numero });
@@ -593,10 +602,10 @@ export async function fiestaPanel(negocio: string, numero: string): Promise<Fies
     diasOcupados(negocio, o.ymd, o.ymd),
     db().query<{ nota: string | null }>(`select customer_note as nota from operations where id = $1::bigint`, [o.id]),
   ]);
-  const T = await tomadas(db(), x, o.ymd, o.id), vis = !!o.det.visit;
+  const T = await tomadas(db(), x, o.ymd, o.id), vis = !!o.det.visit, casa = await direccionCita(db(), { negocio, opId: o.id });
   const libreHoras = (vis ? HORAS_V : HORAS_F).filter((m) => m !== o.m && (vis || !choca(m, o.dur, T, aj.perDay)));
   return {
-    ...base, dur: o.dur, tot: o.tot, qty: Number(o.det.qty ?? 1), horas: (o.det.horas as number | null) ?? null, k: String(o.det.k ?? ""), donde: (o.det.donde as FiestaPanelV["donde"]) ?? null,
+    ...base, dur: o.dur, tot: o.tot, qty: Number(o.det.qty ?? 1), horas: (o.det.horas as number | null) ?? null, k: String(o.det.k ?? ""), donde: dondePanel(o.det.donde as DondeFiesta | null | undefined, casa),
     nota: N.rows[0]?.nota ?? null, pay: o.pay, alt: P.rows[0]?.m ?? null, otras: O.rows, ocupadoManual: !!D[0]?.manual, libreHoras, acuerdo: W.rows[0] ?? null, eventos: E.rows,
     cancel: Number((o.det.terms as { cancel?: number } | undefined)?.cancel ?? aj.cancel), motivoNeg: (o.det.motivoNeg as string | undefined) ?? null,
   };

@@ -6,6 +6,8 @@ import { comision, soltarSuelta } from "./cobros";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { soloLectura } from "./vista-equipo";
+import { tarifaDe } from "./tarifa";
+import { seDescuenta } from "./oficios-texto";
 
 /* Estimado / precio completo línea por línea y «algo más» (Fase 4 · bloque 4d). Diseño: neg-auto-flow.js y
    neg-hogar-flow.js (citaVals › est, xtra, ready, done; totals). Plan: docs/diseno/plan/fase4-hogar-auto.md §3 y §4d.
@@ -37,20 +39,22 @@ async function tarjetaDe(negocio: string): Promise<{ on: boolean; cuenta: string
 const EST_K: Record<string, string[]> = { auto: ["diag", "desde", "cotiza"], hogar: ["visita", "pres", "hora", "area"] };
 export const conEstimado = (rubro: string | null | undefined, k: string | null | undefined) => !!rubro && !!k && (EST_K[rubro] ?? []).includes(k);
 
-type Op = { id: string; numero: string; biz: string; city: string; cat: string; uid: string; status: string; detail: string | null; det: { rubro?: string; svcId?: string; emer?: unknown } | null; sub: number; k: string | null; a: { cred?: boolean; free?: boolean } | null };
+type Op = { id: string; numero: string; biz: string; city: string; cat: string; uid: string; status: string; detail: string | null; det: { rubro?: string; svcId?: string; emer?: unknown; k?: string; adds?: { cents?: number }[] } | null; sub: number; k: string | null };
 const SEL = `select o.id::text, o.number as numero, o.business_id as biz, o.city_id as city, b.category_id as cat, o.user_id::text as uid, o.status, o.status_detail as detail, o.details as det,
-                    o.subtotal_cents as sub, i.svc_kind as k, i.svc_attrs as a
+                    o.subtotal_cents as sub, i.svc_kind as k
                from operations o join businesses b on b.id = o.business_id left join items i on i.id = entero_o_nulo(o.details->>'svcId')
               where o.kind = 'appointment'`;
 
-/* Lo reservado que cuenta y lo que se descuenta si aprueba algo (diseño totals): diagnóstico y visita se cobran (y se
-   descuentan si el servicio lo dice); «desde», «se cotiza», por hora y por medida los reemplaza el estimado; un precio
-   cerrado cuenta completo. */
+/* Lo reservado que cuenta y lo que se descuenta si aprueba algo (diseño totals): diagnóstico y visita se cobran y se descuentan
+   SIEMPRE (seDescuenta, 22 dic); «desde», «se cotiza», por hora y por medida los reemplaza el estimado; un precio cerrado cuenta
+   completo. La forma de cobrar es la que se copió al reservar (details.k): si el negocio la cambia después, esa cita no cambia. Se
+   descuenta el diagnóstico o la visita, no los extras que el cliente sumó al reservar (details.adds). Un estimado ya creado conserva
+   su credit_cents: esto solo corre al crear uno. */
 function regla(o: Op): { base: number; credit: number } {
-  const r = o.det?.rubro, k = o.k ?? "fijo", a = o.a ?? {};
+  const r = o.det?.rubro, k = o.det?.k ?? o.k ?? "fijo";
   if (r === "auto" && (k === "desde" || k === "cotiza")) return { base: 0, credit: 0 };
   if (r === "hogar" && (k === "hora" || k === "area")) return { base: 0, credit: 0 };
-  if (k === "diag" || k === "visita") return { base: o.sub, credit: a.cred || a.free ? o.sub : 0 };
+  if (seDescuenta(k)) return { base: o.sub, credit: Math.max(0, o.sub - (o.det?.adds ?? []).reduce((n, x) => n + (Number(x?.cents) || 0), 0)) };
   return { base: o.sub, credit: 0 };
 }
 
@@ -63,6 +67,7 @@ export type DineroCita = {
   base: number; credito: number; aprobado: number; final: number; dep: number;
   objetivo: number;          // lo aprobado que falta pagar (base + aprobado − crédito − depósito)
   retenido: number; cobrado: number; liberado: number; local: number; pagos: PagoCita[];
+  cierre: { tarjeta: number; local: number }; // al cerrar: lo que se cobra de lo retenido y lo que se le paga al negocio en persona
 };
 export type EstadoEstimado = { estimado: Estimado | null; extras: LineaEst[]; dinero: DineroCita; conEst: boolean };
 
@@ -85,17 +90,21 @@ export async function estadoEstimado(c: Q, opId: string): Promise<EstadoEstimado
       where e.operation_id = $1::bigint and e.status <> 'superseded' order by e.version desc limit 1`, [opId])).rows[0];
   const L = e ? await lineas(c, opId, e.id) : [];
   const X = await lineas(c, opId, null);
+  // Sin estimado cuenta lo reservado, sea cual sea la forma de cobrar (lo mismo que cita_total_final, 0582): regla() es para crear uno.
   const est: Estimado | null = e && L.length ? { v: e.v, st: e.st, rate: e.rate, partsBp: e.pbp, base: e.base, credit: e.credit, at: e.at, by: e.by, lineas: L, versiones: e.n } : null;
-  return { estimado: est, extras: X, dinero: await dineroDe(c, o, e ? { base: e.base, credit: e.credit } : regla(o), [...L, ...X]), conEst: conEstimado(o.det?.rubro, o.k) };
+  return { estimado: est, extras: X, dinero: await dineroDe(c, o, e ? { base: e.base, credit: e.credit } : { base: o.sub, credit: 0 }, [...L, ...X]), conEst: conEstimado(o.det?.rubro, o.k) };
 }
 
 async function dineroDe(c: Q, o: Op, r: { base: number; credit: number }, L: LineaEst[]): Promise<DineroCita> {
-  const P = (await c.query<{ kind: string; seq: number; st: string; held: number | null; amount: number; refunded: number; l4: string | null; brand: string | null }>(
-    `select kind, seq, status as st, held_cents as held, amount_cents as amount, refunded_cents as refunded, card_last4 as l4, card_brand as brand
+  const P = (await c.query<{ kind: string; seq: number; st: string; held: number | null; amount: number; refunded: number; l4: string | null; brand: string | null; vieja: boolean }>(
+    `select kind, seq, status as st, held_cents as held, amount_cents as amount, refunded_cents as refunded, card_last4 as l4, card_brand as brand,
+            exists (select 1 from hold_renewals h where h.payment_id = payments.id and h.status in ('done', 'failed')) as vieja
        from payments where operation_id = $1::bigint order by created_at, id`, [o.id])).rows;
   const ap = L.filter((l) => l.dec === "ok"), regulares = ap.filter((l) => !l.extra);
   const credito = regulares.length ? r.credit : 0;
-  const aprobado = ap.reduce((n, l) => n + l.tot, 0), final = r.base - credito + ap.reduce((n, l) => n + (l.final ?? l.tot), 0);
+  // Nunca menos que el depósito cobrado: el mismo piso que cita_total_final (0582).
+  const piso = Number((await c.query<{ n: number | null }>(`select cita_deposito($1::bigint) as n`, [o.id])).rows[0]?.n ?? 0);
+  const aprobado = ap.reduce((n, l) => n + l.tot, 0), final = Math.max(piso, r.base - credito + ap.reduce((n, l) => n + (l.final ?? l.tot), 0));
   const dep = P.filter((p) => p.kind === "deposit" && ["captured", "partially_refunded"].includes(p.st)).reduce((n, p) => n + p.amount - p.refunded, 0);
   const vivos = P.filter((p) => ["estimate", "extra"].includes(p.kind));
   const retenido = vivos.filter((p) => p.st === "held").reduce((n, p) => n + (p.held ?? p.amount), 0);
@@ -103,8 +112,10 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number }, L: Lin
   const liberado = vivos.reduce((n, p) => n + (p.st === "released" ? p.held ?? p.amount : ["captured", "partially_refunded", "refunded"].includes(p.st) ? Math.max(0, (p.held ?? p.amount) - p.amount) : 0), 0);
   const tarjeta = (await tarjetaDe(o.biz)).on;
   const objetivo = Math.max(0, r.base - credito + aprobado - dep);
-  const local = o.status === "done" ? Math.max(0, final - dep - cobrado) : Math.max(0, objetivo - retenido - cobrado);
-  return { tarjeta, base: r.base, credito, aprobado, final, dep, objetivo, retenido, cobrado, liberado, local,
+  // Cerrada: la cuenta de cita_en_persona (0582), la misma que leen el cliente, el panel y el Super Admin.
+  const local = o.status === "done" ? Number((await c.query<{ n: number | null }>(`select cita_en_persona($1::bigint) as n`, [o.id])).rows[0]?.n ?? 0) : Math.max(0, objetivo - retenido - cobrado);
+  const falta = Math.max(0, final - dep - cobrado), enTarjeta = Math.min(falta, vivos.filter((p) => p.st === "held" && !p.vieja).reduce((n, p) => n + (p.held ?? p.amount), 0));
+  return { tarjeta, base: r.base, credito, aprobado, final, dep, objetivo, retenido, cobrado, liberado, local, cierre: { tarjeta: enTarjeta, local: falta - enTarjeta },
     pagos: P.map((p) => ({ kind: p.kind, seq: p.seq, st: p.st, retenido: p.held ?? p.amount, cobrado: ["captured", "partially_refunded", "refunded"].includes(p.st) ? p.amount : 0, tarjeta: p.l4 ? `${p.brand ?? ""} ·· ${p.l4}` : null })) };
 }
 
@@ -206,6 +217,11 @@ async function avisarN(numero: string, tpl: string, v: Record<string, string | {
   await (await import("./avisos")).avisarNegocio(d.biz, tpl, { cliente: d.cliente, num: numero, ...v }, { href: `/panel/${d.biz}/hoy?det=cita:${numero}`, ref: ["appointment", numero] });
 }
 
+/* 22 dic (D1) · Horas a $0 no se mandan. tarifaDe nunca da 0: esto frena «algo más» sobre un estimado viejo que se guardó con tarifa 0 (cambiársela cambiaría
+   las líneas que el cliente ya aprobó). */
+const sinTarifa = (rate: number, L: LineaOk[]) => rate <= 0 && L.some((l) => l.horas > 0);
+const SIN_TARIFA = no("Este estimado no tiene tarifa por hora. Quita las horas y pon la mano de obra con su precio.", "This estimate has no hourly rate. Remove the hours and enter the labor with its price.");
+
 /* ── El negocio manda el estimado (o una versión nueva mientras el cliente no responde) ── */
 export async function mandarEstimado(negocio: string, numero: string, actorId: string, L: unknown, alGuardar?: AlGuardar): Promise<Res> {
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
@@ -221,7 +237,8 @@ export async function mandarEstimado(negocio: string, numero: string, actorId: s
     if ((await c.query(`select 1 from estimates where operation_id = $1::bigint and status = 'answered'`, [o.id])).rowCount) return no("Ya respondió el estimado: lo nuevo va como «Algo más».", "They already answered: anything new goes as “Something else”.");
     const prev = (await c.query<{ v: number }>(`update estimates set status = 'superseded' where operation_id = $1::bigint and status = 'sent' returning version as v`, [o.id])).rows[0];
     const mem = (await c.query<{ id: string }>(`select id::text from business_members where business_id = $1 and user_id = $2 and status = 'active' order by (kind = 'owner') desc limit 1`, [negocio, actorId])).rows[0]?.id ?? null;
-    const rate = Number((await c.query<{ r: number }>(`select labor_rate_cents as r from trade_settings where business_id = $1`, [negocio])).rows[0]?.r ?? 0);
+    const rate = await tarifaDe(c, negocio);
+    if (sinTarifa(rate, lin)) { await c.query("rollback"); return SIN_TARIFA; }
     const tax = (await c.query<{ p: number; l: number }>(`select parts_bp as p, labor_bp as l from tax_rules where city_id = $1 and category_id = $2 and effective_from <= now() order by effective_from desc, id desc limit 1`, [o.city, o.cat])).rows[0] ?? { p: 0, l: 0 };
     const rg = regla(o), v = (await c.query<{ v: number }>(`select coalesce(max(version), 0)::int + 1 as v from estimates where operation_id = $1::bigint`, [o.id])).rows[0]!.v;
     const est = (await c.query<{ id: string }>(
@@ -291,9 +308,11 @@ export async function pedirExtra(negocio: string, numero: string, actorId: strin
     if (o.status !== "confirmed" || o.detail !== "work") return no("«Algo más» se pide mientras trabajas.", "“Something else” is asked while working.");
     if ((await c.query(`select 1 from estimate_lines where operation_id = $1::bigint and is_extra and decision is null`, [o.id])).rowCount) return no("Ya hay una pregunta esperando al cliente.", "A question is already waiting for the client.");
     // Un precio cerrado no trae estimado: «algo más» cuelga de un estimado sin líneas propias (con su tarifa e impuesto).
-    let e = (await c.query<{ id: string }>(`select id::text from estimates where operation_id = $1::bigint and status = 'answered' order by version desc limit 1`, [o.id])).rows[0]?.id;
+    const ya = (await c.query<{ id: string; r: number }>(`select id::text, labor_rate_cents as r from estimates where operation_id = $1::bigint and status = 'answered' order by version desc limit 1`, [o.id])).rows[0];
+    const rate = ya ? ya.r : await tarifaDe(c, negocio);
+    if (sinTarifa(rate, lin)) return SIN_TARIFA;
+    let e = ya?.id;
     if (!e) {
-      const rate = Number((await c.query<{ r: number }>(`select labor_rate_cents as r from trade_settings where business_id = $1`, [negocio])).rows[0]?.r ?? 0);
       const tax = (await c.query<{ p: number; l: number }>(`select parts_bp as p, labor_bp as l from tax_rules where city_id = $1 and category_id = $2 and effective_from <= now() order by effective_from desc, id desc limit 1`, [o.city, o.cat])).rows[0] ?? { p: 0, l: 0 };
       const rg = regla(o);
       e = (await c.query<{ id: string }>(`insert into estimates (operation_id, city_id, version, status, labor_rate_cents, parts_tax_bp, labor_tax_bp, base_cents, credit_cents, answered_at) values ($1::bigint, $2, 1, 'answered', $3, $4, $5, $6, 0, now()) returning id::text`,
