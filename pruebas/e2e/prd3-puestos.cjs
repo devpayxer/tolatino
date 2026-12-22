@@ -22,7 +22,7 @@ const avisos = { avisar: async (u, t, v) => { avisados.push([t, v, u]); return t
 const S = { 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': avisos };
 const P = cargarApp('apps/web/lib/puestos.ts', S), C = cargarApp('apps/web/lib/puestos-comun.ts', S), PU = cargarApp('apps/web/lib/datos/purgar.ts', { ...S, 'apps/web/lib/medios.ts': { mediosListos: () => true, borrarObjeto: async () => undefined, leerObjeto: async () => null, existeObjeto: async () => false } });
 const cuantos = (t, num) => avisados.filter(([k, v]) => k === t && v.num === num).length;
-const uuid = () => crypto.randomUUID();
+const uuid = () => crypto.randomUUID(), TODAS = { cat: true, ord: true };
 const masDias = (f, n) => { const d = new Date(`${f}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const persona = async (n) => { const tel = await telNuevo(q1); return { id: (await q1(`insert into users (phone, first_name, last_name) values ($1, $2, 'Apellido') returning id::text`, [tel, n])).id, tel }; };
 const no = async (p, hint) => { try { await p; return false; } catch (e) { return hint ? e.hint === hint || e.constraint === hint || e.code === hint : true; } };
@@ -108,7 +108,15 @@ const mover = async (sql, v) => { const c = await db.connect(); try { await c.qu
     console.log('16 y 26 · Los datos de quien aparta');
     const mio = await P.miPuesto(V, S1), txt = JSON.stringify(mio), a1 = mio.apartados.find((x) => x.numero === N1);
     ok(a1.cliente === 'Ana' && a1.nota === 'Maduros, por favor' && !txt.includes(ANA.tel) && !txt.includes(ANA.tel.slice(2)) && !txt.includes(ANA.id) && !txt.includes('Apellido'), 'el puesto ve el nombre de pila, lo apartado y la nota; ni teléfono, ni apellido, ni cuenta');
-    ok(JSON.stringify(await P.miPuesto(MER, S1)).includes(N1) && !JSON.stringify(await P.miPuesto(MER, S1)).includes(ANA.tel) && (await P.miApartado(LUZ.id, N1)) === null && (await P.miApartado(ANA.id, N1)).numero === N1 && (await P.misApartados(LUZ.id)).length === 0, 'el mercado, lo mismo; otra persona no lo ve');
+    ok(JSON.stringify(await P.miPuesto(MER, S1, TODAS)).includes(N1) && !JSON.stringify(await P.miPuesto(MER, S1, TODAS)).includes(ANA.tel) && (await P.miApartado(LUZ.id, N1)) === null && (await P.miApartado(ANA.id, N1)).numero === N1 && (await P.misApartados(LUZ.id)).length === 0, 'el mercado, lo mismo; otra persona no lo ve');
+    // Quien mira por el mercado recibe solo sus partes; sin decirlas (la vista del equipo), ni apartados ni cuántos hay.
+    const sinNada = JSON.stringify([await P.miPuesto(MER, S1), await P.puestosPanel(B)]), soloCat = await P.miPuesto(MER, S1, { cat: true, ord: false }), pTodo = await P.puestosPanel(B, TODAS);
+    ok(!sinNada.includes(N1) && !sinNada.includes('"Ana"') && !sinNada.includes('Maduros') && JSON.parse(sinNada)[1].apartados === 0 && soloCat.apartados.length === 0 && soloCat.productos.length > 0 && pTodo.apartados === 1, 'sin «Hoy y pedidos», o mirando desde el equipo, no sale ningún apartado del servidor');
+    ok((await P.contarApartados(ANA.id)) === 1 && (await P.contarApartados(LUZ.id)) === 0 && (await P.puestosPorContestar(B)) === 1 && (await P.puestosPorContestar(OTRO)) === 0, 'cuenta en Mis pedidos de quien apartó y en lo que espera respuesta ese mercado');
+    const suyo = await ap(VEN, S1, [[TOM, 1, 500]]);
+    ok(!suyo.ok && suyo.msg.es.includes('lo llevas tú') && (await no(q(`insert into puesto_apartados (puesto_id, business_id, city_id, user_id, clave, nombre, puesto_nombre, fecha, abre_at, cierra_at, corte_at, responde_antes, total_cents) select puesto_id, business_id, city_id, $2::uuid, gen_random_uuid(), 'x', puesto_nombre, fecha, abre_at, cierra_at, corte_at, responde_antes, total_cents from puesto_apartados where numero = $1`, [N1, VEN.id]), 'puesto_propio')), 'quien lleva el puesto no aparta en él, ni en la base');
+    const hints = [...new Set([...require('fs').readFileSync(require('path').join(ENT.RAIZ, 'packages/db/migrations/0558_puestos.sql'), 'utf8').matchAll(/hint = '(puesto_[a-z_]+)'/g)].map((x) => x[1]))], sin = hints.filter((h) => { const t = P.errorPuestos({ hint: h }); return !t?.es || !t?.en; });
+    ok(hints.length > 10 && !sin.length, `los ${hints.length} rechazos de la base tienen su texto en los dos idiomas ${sin.join(', ')}`);
     const veAp = (w) => ve('puesto_apartados', w), veLin = async (w) => (await como(w, `select count(*)::int as n from puesto_apartado_lineas l where l.producto_id = any($1::bigint[])`, [[TOM, MIEL]])).rows[0].n;
     ok((await veAp(`usuario:${ANA.id}`)) === 1 && (await veAp(u)) === 1 && (await veAp(`negocio:${B}`)) === 1 && (await veAp(`usuario:${VEN2.id}`)) === 0 && (await veAp(`negocio:${OTRO}`)) === 0 && (await veAp(`equipo:${EQ.id}`)) === 0 && (await veAp(null)) === 0 && (await veLin(u)) === 2 && (await veLin(`usuario:${VEN2.id}`)) === 0 && (await veLin(`equipo:${EQ.id}`)) === 0, 'en la base: ella, ese puesto y ese mercado; el equipo, otro vendedor y otro mercado, no');
     ok((await no(como(`usuario:${ANA.id}`, `update puesto_apartados set estado = 'aceptado' where numero = $1`, [N1]), 'puesto_paso')), 'quien apartó no se acepta a sí misma, ni en la base');
@@ -215,6 +223,12 @@ const mover = async (sql, v) => { const c = await db.connect(); try { await c.qu
     const pr = async () => { const m = await P.mercadoPuestos(B); return [m.programas, m.puestos.find((x) => x.id === S1).programas]; };
     const [pm, pp] = await pr();
     ok(pm.snap && pm.confirmado === HOY && pp.wic && !pp.snap && C.programasTexto(pm, 'mercado').es.includes('Lo dice el mercado · confirmado el') && C.programasTexto(pp, 'puesto').en.includes('Ask before you pay'), 'SNAP del mercado y vales del puesto, cada uno con quién lo dice y cuándo lo confirmó');
+    // La fecha de confirmación: guardar otra cosa no la mueve; cambiar un programa o confirmarlo a propósito, sí.
+    const fechas = async () => [(await q1(`select programas_at::text as f from mercado_puestos where id = $1::bigint`, [S1])).f, (await q1(`select programas_at::text as f from puestos_ajustes where business_id = $1`, [B])).f], F0 = masDias(HOY, -100);
+    const atras = async () => { await q(`update mercado_puestos set programas_at = $2::date where id = $1::bigint`, [S1, F0]); await q(`update puestos_ajustes set programas_at = $2::date where business_id = $1`, [B, F0]); };
+    const guarda = async (g, aj, confirmar) => { await atras(); await P.guardarMiPuesto(V, S1, { vende: { es: 'Tomates y ajo', en: 'Tomatoes' }, foto: null, pagos: ['zelle'], programas: g, confirmar }); await P.guardarAjustes(B, DUENA.id, { apartar: true, corteH: null, pagos: ['efectivo'], programas: aj, confirmar }); return (await fechas()).join(); };
+    const g1 = await guarda({ wic: true }, { snap: true }), g2 = await guarda({ wic: true }, { snap: true }, true), g3 = await guarda({ wic: true, snap: true }, { snap: true, wic: true }), g4 = await guarda({}, {}), g5 = await guarda({ wic: true }, { snap: true });
+    ok(g1 === `${F0},${F0}` && g2 === `${HOY},${HOY}` && g3 === `${HOY},${HOY}` && g4 === ',' && g5 === `${HOY},${HOY}`, 'SNAP y vales: la fecha cambia solo si se tocan o se confirman a propósito');
     const hace = (x) => q(`update puestos_ajustes set programas_at = ((now() at time zone 'America/New_York')::date - interval '12 months' + $2::interval)::date where business_id = $1`, [B, x]);
     await hace('1 day'); const casi = (await pr())[0]; await hace('0 days'); const ya = (await pr())[0];
     ok(casi !== null && ya === null && (await P.puestosPanel(B)).ajustes.vencido === true, 'a los 12 meses sin confirmar deja de salir, y el panel lo dice');
@@ -240,18 +254,29 @@ const mover = async (sql, v) => { const c = await db.connect(); try { await c.qu
     const antes = await P.miPuesto(V, S1); await P.quitarVendedor(B, DUENA.id, S1);
     ok(antes !== null && (await P.miPuesto(V, S1)) === null && !(await prod(V, S1, 'Papa')).ok && (await ve('mercado_puestos', u)) === 0 && (await ve('puesto_productos', u)) === 0 && (await ve('puesto_apartados', u)) === 0 && avisados.some(([t, , a]) => t === 'pst_quitado' && a === VEN.id), 'quitado, pierde el acceso en ese momento, también en la base');
     const W = (await ap(ANA, S1, [[TOM, 1, 500]])).numero;
-    ok((await P.miPuesto(MER, S1)).apartados.some((x) => x.numero === W) && avisados.some(([t, v, a]) => t === 'biz_pst_nuevo' && v.num === W && a === B) && (await P.pasoApartado(MER, S1, W, 'aceptar')).ok, 'el puesto lo lleva el mercado: le llegan los apartados y los contesta');
+    ok((await P.miPuesto(MER, S1, TODAS)).apartados.some((x) => x.numero === W) && avisados.some(([t, v, a]) => t === 'biz_pst_nuevo' && v.num === W && a === B) && (await P.pasoApartado(MER, S1, W, 'aceptar')).ok, 'el puesto lo lleva el mercado: le llegan los apartados y los contesta');
     ok((await P.miPuesto(V2, S2)) !== null, 'la otra vendedora sigue con el suyo');
     await q(`update users set delete_at = now() + interval '30 days' where id = $1::uuid`, [VEN2.id]);
     const S2x = await q1(`select vendedor_id, removed_at from mercado_puestos where id = $1::bigint`, [S2]);
-    ok(S2x.vendedor_id === null && S2x.removed_at === null && (await P.miPuesto(V2, S2)) === null && (await P.miPuesto(MER, S2)).nombre === 'Finca Dos', 'al pedir que se borre su cuenta deja de llevarlo; el puesto y su lista siguen, con el mercado');
+    ok(S2x.vendedor_id === null && S2x.removed_at === null && (await P.miPuesto(V2, S2)) === null && (await P.miPuesto(MER, S2, TODAS)).nombre === 'Finca Dos', 'al pedir que se borre su cuenta deja de llevarlo; el puesto y su lista siguen, con el mercado');
     // Al fusionar dos cuentas (solo esa transacción lo enciende) el apartado pasa a la que queda; fuera de ella, no cambia de persona.
     const fus = async (si) => { const k = await db.connect(); try { await k.query('begin'); if (si) await k.query(`select set_config('tl.fusion', $1, true)`, [`${ANA.id}>${LUZ.id}`]); return (await k.query(`update puesto_apartados set user_id = $2::uuid where numero = $1`, [W, LUZ.id])).rowCount; } finally { await k.query('rollback'); k.release(); } };
     ok((await fus(true)) === 1 && (await no(fus(false), 'puesto_fijo')), 'un apartado solo cambia de persona al fusionar cuentas');
-    // La purga de quien apartó: el apartado queda en la cuenta del puesto, sin su nombre ni su nota; y una invitación viva a su teléfono sale.
-    await P.invitarVendedor(B, DUENA.id, S2, 'Ana', ANA.tel); await q(`update users set delete_at = now() - interval '1 day' where id = $1::uuid`, [ANA.id]);
+    // La cuenta que pide borrarse cancela lo que tenía apartado, también pasado el corte, y el puesto lo sabe una vez, sin el porqué.
+    await P.invitarVendedor(B, DUENA.id, S2, 'Ana', ANA.tel);
+    const p0 = JSON.stringify(await P.puestosPanel(B)), p1 = await P.puestosPanel(B, { cat: true, ord: false }), p0s2 = JSON.parse(p0).puestos.find((x) => x.id === S2);
+    ok(p0s2.invitacion === null && p0s2.invitado && !p0.includes(ANA.tel) && p1.puestos.find((x) => x.id === S2).invitacion.tel === ANA.tel && (await q1(`select count(*)::int as n from audit_entries where action = 'puesto.invitar' and target_id = $1 and (after ? 'nombre' or after::text like '%' || $2 || '%')`, [B, ANA.tel])).n === 0, 'la invitación sale solo con «Lo que vendes»; la auditoría no guarda su nombre ni su teléfono');
+    await mover(`update puesto_apartados set corte_at = now() - interval '1 minute' where numero = $1`, [W]);
+    ok((await como(`usuario:${ANA.id}`, `update users set delete_at = now() + interval '30 days' where id = $1::uuid`, [ANA.id])).rowCount === 1, 'pedirlo desde su cuenta no choca con el corte');
+    await q(`update users set delete_at = now() - interval '1 day' where id = $1::uuid`, [ANA.id]);
+    const wb = await est(W); await mover(`update puesto_apartados set updated_at = now() - interval '5 minutes' where numero = $1`, [W]); await P.barrerPuestos(); await P.barrerPuestos();
+    const avW = avisados.filter(([t, v, a]) => t === 'biz_pst_cx' && v.num === W && a === B);
+    ok(wb.estado === 'cancelado' && wb.por === 'cliente' && wb.aviso === 'pst_cx_vend' && (await est(W)).aviso === null && avW.length === 1 && !/borr|cuenta/i.test(JSON.stringify(avW)) && cuantos('pst_cx_vend', W) === 0, 'al pedir que se borre la cuenta, su apartado se cancela y el puesto lo sabe una vez, sin decir por qué');
+    // La purga: el apartado queda en la cuenta del puesto, sin su nombre ni su nota. La invitación a su teléfono la vacía el barrido al vencer (7 días, antes de los 30 del borrado).
     const pg = await PU.purgarCuenta(ANA.id), q9 = await q1(`select nombre, nota from puesto_apartados where numero = $1`, [N1]);
-    ok(pg.ok && pg.pendientes === 0 && q9.nombre === 'Cuenta borrada' && q9.nota === null && (await q1(`select count(*)::int as n from puesto_invitaciones where telefono = $1`, [ANA.tel])).n === 0, `la purga de la cuenta vacía su nombre y su nota y saca su teléfono (pendientes ${pg.pendientes})`);
+    ok(pg.ok && pg.pendientes === 0 && q9.nombre === 'Cuenta borrada' && q9.nota === null && (await q1(`select max(vence_at) <= now() + interval '7 days' as x from puesto_invitaciones where telefono = $1`, [ANA.tel])).x, `la purga de la cuenta vacía su nombre y su nota (pendientes ${pg.pendientes})`);
+    await mover(`update puesto_invitaciones set vence_at = now() - interval '1 second' where telefono = $1`, [ANA.tel]); await P.barrerPuestos();
+    ok((await q1(`select count(*)::int as n from puesto_invitaciones where telefono = $1 or (business_id = $2 and estado <> 'abierta' and (telefono is not null or nombre is not null))`, [ANA.tel, B])).n === 0, 'y a los 7 días el barrido le quita el teléfono y el nombre a la invitación');
 
     console.log('21 · Sin dinero en la app');
     const gan1 = await q1(`select (select count(*) from operations where user_id = any($1::uuid[]) or business_id = any($2))::int as o, (select count(*) from payments where user_id = any($1::uuid[]) or business_id = any($2))::int as p, (select count(*) from reviews where business_id = any($2))::int as r`, [[ANA.id, LUZ.id], [B, OTRO]]);

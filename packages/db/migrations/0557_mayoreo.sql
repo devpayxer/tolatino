@@ -149,7 +149,7 @@ select 'mayor', 500, 0, '2026-01-01', 'Comisión inicial del pedido al por mayor
  where not exists (select 1 from fee_rules where kind = 'mayor');
 -- Las dos son solo porcentaje: el pedido congela una tasa. Un monto fijo aquí necesita antes su propia columna congelada en el pedido.
 alter table fee_rules drop constraint if exists fee_rules_mayoreo_sin_fijo;
-alter table fee_rules add constraint fee_rules_mayoreo_sin_fijo check (kind not in ('merc', 'mayor') or fixed_cents = 0);
+alter table fee_rules add constraint fee_rules_mayoreo_sin_fijo check (kind not in ('merc', 'mayor') or fixed_cents = 0) not valid; -- rige para lo que se escriba desde ahora; una fila de antes no detiene la migración
 -- Lo que paga con la confirmación y lo que paga sin ella (las pantallas dicen las dos). Confirmado nunca paga más: la menor de las dos.
 create or replace function mayoreo_comision_de(p_negocio text, p_confirmado boolean) returns integer language sql stable as $$
   select case when p_confirmado then least(d.mayor, d.merc) else d.merc end from (
@@ -183,8 +183,9 @@ begin
     if new.status <> 'pending' or new.respond_by is null or new.respond_by > now() + interval '24 hours' then raise exception 'mayoreo: nace esperando respuesta, con su plazo' using errcode = '23514', hint = 'mayoreo_plazo'; end if;
     return new;
   end if;
-  if (new.mayoreo, new.mayoreo_bp, new.mode, new.pay_mode) is distinct from (old.mayoreo, old.mayoreo_bp, old.mode, old.pay_mode) then
-    raise exception 'mayoreo: la marca, la comisión y la forma del pedido no cambian' using errcode = '23514', hint = 'mayoreo_fijo';
+  if (new.mayoreo, new.mayoreo_bp, new.mode, new.pay_mode, new.delivery_cents, new.service_fee_cents, new.small_order_fee_cents, new.subtotal_cents, new.tax_cents, new.total_cents)
+     is distinct from (old.mayoreo, old.mayoreo_bp, old.mode, old.pay_mode, old.delivery_cents, old.service_fee_cents, old.small_order_fee_cents, old.subtotal_cents, old.tax_cents, old.total_cents) then
+    raise exception 'mayoreo: la marca, la comisión, la forma y las cuentas del pedido no cambian' using errcode = '23514', hint = 'mayoreo_fijo';
   end if;
   if new.driver_id is not null then raise exception 'mayoreo: lo lleva el mayorista, nunca un repartidor' using errcode = '23514', hint = 'mayoreo_reparto'; end if;
   if coalesce((new.details->>'est_cents')::int, 0) > coalesce((old.details->>'est_cents')::int, old.total_cents)
@@ -258,6 +259,18 @@ begin
 end $$;
 drop trigger if exists operation_line_mayoreo_antes on operation_line_mayoreo;
 create trigger operation_line_mayoreo_antes before update or delete on operation_line_mayoreo for each row execute function operation_line_mayoreo_antes();
+
+-- ── Lo que se debe ahora: las cajas que quedan (menos lo que faltó) con su impuesto por línea, el envío y los cargos. Si faltó todo, nada. La MISMA cuenta que
+--    la vista del pedido (lib/mayoreo.ts); la leen todas las listas: panel, cliente, Super Admin y exportaciones ──
+-- Los cargos que se deben ahora: EL punto donde se dicen (mayoreo_cuenta y la vista del pedido los toman de aquí). operations guarda los que la persona vio al pedir.
+create or replace function mayoreo_cargos(p_op bigint, out servicio integer, out pequeno integer) language sql stable as $$
+  select o.service_fee_cents, o.small_order_fee_cents from operations o where o.id = p_op and o.mayoreo $$;
+create or replace function mayoreo_cuenta(p_op bigint, out sub integer, out tax integer, out envio integer, out cargos integer, out total integer) language sql stable as $$
+  select z.sub, z.tax, case when z.sub > 0 then z.envio else 0 end, case when z.sub > 0 then z.cargos else 0 end, case when z.sub > 0 then z.sub + z.tax + z.envio + z.cargos else 0 end
+    from (select coalesce(sum(l.unit_price_cents * (l.qty - m.q_falta)), 0)::int as sub, coalesce(sum(round(l.unit_price_cents * (l.qty - m.q_falta) * l.tax_pct / 100)), 0)::int as tax,
+                 max(o.delivery_cents)::int as envio, max(g.servicio + g.pequeno)::int as cargos
+            from operations o cross join lateral mayoreo_cargos(o.id) g join operation_lines l on l.operation_id = o.id and l.status = 'ok' join operation_line_mayoreo m on m.line_id = l.id where o.id = p_op and o.mayoreo) z $$;
+create or replace function mayoreo_debe(p_op bigint) returns integer language sql stable as $$ select total from mayoreo_cuenta(p_op) $$;
 
 -- ── Nunca a repartidores ni a DoorDash ──
 create or replace function mayoreo_sin_reparto() returns trigger language plpgsql as $$

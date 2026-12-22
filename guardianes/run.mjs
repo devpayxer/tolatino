@@ -21980,11 +21980,7 @@ const guardianes = {
     const fu = cuerpoFn(sinComent(F), "fusionar");
     if (!fu.includes("u.delete_at is not null as borrar") || !fu.includes("if (x.borrar) return { ok: false")) falla(G, F, 0, "fusionar no fusiona una cuenta con su borrado pedido (si no, la purga llegaría antes que la retención de los códigos de entrada de la que se va)");
     const tel = filasMapa(leerMapa()).filter((r) => r.rol === "telefono" && r.accion !== "guardar").map((r) => `${r.tabla}.${r.columna}`);
-    // 22 dic (P-3) · La invitación a un puesto lleva el teléfono, pero dura 7 días y el barrido la vacía: mucho antes de los 30 del borrado.
-    const PI = "packages/db/migrations/0558_puestos.sql", PL = "apps/web/lib/puestos.ts";
-    if (tel.includes("puesto_invitaciones.telefono") && (!existsSync(PI) || !existsSync(PL) || !/vence_at\s+timestamptz not null default now\(\) \+ interval '7 days'/.test(readFileSync(PI, "utf8")) || !sinComent(PL).includes("update puesto_invitaciones set estado = 'vencida', telefono = null, codigo = null, nombre = null, cerrada_at = now() where estado = 'abierta' and vence_at <= now()")))
-      falla(G, PL, 0, "la invitación a un puesto dura 7 días y el barrido le quita el teléfono al vencer (lo que cubre a una cuenta fusionada, que ya no tiene teléfono)");
-    if (tel.filter((x) => x !== "puesto_invitaciones.telefono").join(",") !== "otp_codes.phone") falla(G, "packages/db/mapa-de-datos.json", 0, `la purga borra por el teléfono ${tel.join(", ") || "nada"}: solo otp_codes lo cubre la retención (retener_codigos_dias); decide cómo se purga lo nuevo en una cuenta fusionada (la fusión vacía su teléfono)`);
+    if (tel.join(",") !== "otp_codes.phone") falla(G, "packages/db/mapa-de-datos.json", 0, `la purga borra por el teléfono ${tel.join(", ") || "nada"}: solo otp_codes lo cubre la retención (retener_codigos_dias); decide cómo se purga lo nuevo en una cuenta fusionada (la fusión vacía su teléfono)`);
     for (const f of ["docs/ayuda/admin-privacidad.md", "docs/ayuda/borrar-mi-cuenta.md"]) {
       const t = existsSync(f) ? readFileSync(f, "utf8") : "";
       if (!/códigos de entrada/.test(t) || !/fusion|junt/i.test(t) || !/sign-in codes/i.test(t) || !/merge/i.test(t)) falla(G, f, 0, "la ayuda (ES/EN) dice qué pasa con los códigos de entrada del teléfono de una cuenta fusionada (la retención los saca antes de la purga)");

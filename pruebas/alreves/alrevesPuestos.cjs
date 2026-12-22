@@ -3,7 +3,7 @@
 const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'puestoSoloSuyo', D = 'puestoSinCobro', RL = 'rlsTablasDelicadas';
-const L = 'apps/web/lib/puestos.ts', A = 'apps/web/app/(app)/puesto/acciones.ts', AP = 'apps/web/app/panel/acciones-puestos.ts', S = 'packages/db/migrations/0558_puestos.sql', MD = 'packages/db/mapa-de-datos.json';
+const L = 'apps/web/lib/puestos.ts', A = 'apps/web/app/(app)/puesto/acciones.ts', AP = 'apps/web/app/panel/acciones-puestos.ts', S = 'packages/db/migrations/0558_puestos.sql', MD = 'packages/db/mapa-de-datos.json', PG = 'apps/web/app/panel/[id]/[[...r]]/page.tsx';
 const casos = [
   [G, L, '{ usuario: q.vendedor } :', '{ sistema: "puestos" } :'],
   [G, L, 'then p.vendedor_id = $3::uuid else p.business_id = $4 end for update of p', 'then true else p.business_id = $4 end for update of p'],
@@ -38,8 +38,16 @@ const casos = [
   [D, S, 'p.hasta is null or p.hasta < a.fecha', 'p.hasta is null'],
   [RL, S, "create policy acceso on mercado_puestos to tolatino_app\n  using ((select acceso_ve_todo()) or", 'create policy acceso on mercado_puestos to tolatino_app\n  using (true or'],
   [RL, S, "create policy acceso on puesto_apartados to tolatino_app\n  using (coalesce((select acceso_texto()) like 'sistema:%', false)", 'create policy acceso on puesto_apartados to tolatino_app\n  using ((select acceso_ve_todo())'],
-  ['telefonoDeLaFusionada', S, "interval '7 days'", "interval '70 days'"],
-  ['telefonoDeLaFusionada', L, "set estado = 'vencida', telefono = null,", "set estado = 'vencida',"],
+  [G, S, "interval '7 days'", "interval '70 days'"],
+  [G, L, "set estado = 'vencida', telefono = null,", "set estado = 'vencida',"],
+  ['telefonoDeLaFusionada', MD, '"col": "telefono", "accion": "guardar", "porque": "vence"', '"col": "telefono", "accion": "borrar"'],
+  [G, L, '{ puesto: p.nombre, telefono:', '{ puesto: p.nombre, nombre: n, telefono:'],
+  [G, L, 'conAp = mio || ve.ord === true;', 'conAp = true;'],
+  [G, L, 'case when $4::boolean then i.telefono end', 'i.telefono'],
+  [G, L, 'const NADA: VePuestos = { cat: false, ord: false };', 'const NADA: VePuestos = { cat: true, ord: true };'],
+  [G, PG, 'orden = !acc.soloVer && ', 'orden = '],
+  [G, S, 'if p.vendedor_id = new.user_id then', 'if false then'],
+  [G, S, "where user_id = new.id and estado in ('pendiente', 'aceptado')", "where user_id = new.id and estado = 'pendiente'"],
   [RL, S, 'alter table puesto_invitaciones force row level security;\n', ''],
 ];
 let bien = 0, total = 0;

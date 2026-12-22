@@ -287,25 +287,24 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const reglas = mayHerr ? await W.reglasMayoreo(db(), d.id) : null;
     const detMay = ruta.det?.startsWith("merc:") && mercOk ? await W.vistaMayoreo(ruta.det.slice(5), { negocio: d.id, equipo: !!acc.soloVer }) : null;
     const tz = detMay ? (await db().query<{ tz: string }>(`select timezone as tz from cities where id = $1`, [d.city])).rows[0]?.tz : undefined;
-    const may = { tz, hoy: ruta.sec === "hoy" && mercOk ? await W.mayoreoPanel(d.id) : undefined, det: detMay, ...(reglas?.esMayorista ? { aj: reglas, prods: await W.productosMayoreo(d.id) } : {}) };
+    const may = { tz, hoy: ruta.sec === "hoy" && mercOk ? await W.mayoreoPanel(d.id, !!acc.soloVer) : undefined, det: detMay, ...(reglas?.esMayorista ? { aj: reglas, prods: await W.productosMayoreo(d.id) } : {}) };
     if (ruta.sec === "hoy" && mercOk) await (await import("@/lib/cobros")).repararPagos(d.id).catch(() => undefined);
     return {
       may,
+      pst: ruta.sec === "hoy" && mercOk && !acc.soloVer ? await (await import("@/lib/puestos")).puestosPorContestar(d.id) : undefined,
       hoy: ruta.sec === "hoy" && mercOk ? await M.mercadoHoy(d.id) : undefined,
       det: ruta.det?.startsWith("merc:") && mercOk ? await M.vistaMercado(ruta.det.slice(5), { negocio: d.id, equipo: !!acc.soloVer }) : undefined,
       prods: ruta.det?.startsWith("merc:") && mercOk ? (await M.opcionesMercado(d.id, null))?.prods.filter((p) => p.puede).map((p) => ({ id: p.id, name: p.name, cents: p.cents, k: p.k })) : undefined,
       aj: mercDlv ? await ajustesPedidos(d.id) : undefined,
     };
   })() : undefined;
-  // P-3 · Puestos: la lista, y el detalle de uno (?puesto=). Cada parte recibe solo lo suyo: sin «Hoy y pedidos» no llega ningún apartado ni
-  // nombre de cliente; sin «Lo que vendes», ni la invitación ni el teléfono; en la vista del equipo, tampoco el código.
+  // P-3 · Puestos: la lista, y el detalle de uno (?puesto=). Cada parte recibe solo lo suyo y lo recorta lib/puestos.ts (ve): sin «Hoy y pedidos» no se lee ningún
+  // apartado ni nombre de cliente; sin «Lo que vendes», ni la invitación. La vista del equipo no recibe ninguna de las dos.
   const pst = d.cat === "NEG-MERC" && ((ruta.sec === "mod" && ruta.sub === null) || ruta.sub === "puestos") ? await (async () => {
-    const P = await import("@/lib/puestos"), x = await P.puestosPanel(d.id);
+    const P = await import("@/lib/puestos"), cat = puedeParte(acc.partes, "cat"), orden = !acc.soloVer && puedeParte(acc.partes, "ord"), ve = { cat: cat && !acc.soloVer, ord: orden }, x = await P.puestosPanel(d.id, ve);
     if (!x) return undefined;
-    const cat = puedeParte(acc.partes, "cat"), orden = puedeParte(acc.partes, "ord");
-    const det = ruta.sub === "puestos" && typeof sp.puesto === "string" ? await P.miPuesto({ negocio: d.id, actor: acc.yo.id }, sp.puesto) : null;
-    const puestos = x.puestos.map((p) => ({ ...p, pendientes: orden ? p.pendientes : 0, proximos: orden ? p.proximos : 0, invitacion: !cat ? null : p.invitacion && acc.soloVer ? { ...p.invitacion, codigo: "", tel: "" } : p.invitacion }));
-    return { p: { ...x, apartados: orden ? x.apartados : 0, puestos }, det: det && !orden ? { ...det, apartados: [] } : det, cat, ord: orden };
+    const det = ruta.sub === "puestos" && typeof sp.puesto === "string" ? await P.miPuesto({ negocio: d.id, actor: acc.yo.id }, sp.puesto, ve) : null;
+    return { p: x, det, cat, ord: orden };
   })() : undefined;
   if (ruta.sub === "puestos" && !pst) redirect(`/panel/${d.id}/vendes`);
   // Fiestas (4v): las solicitudes de fecha que esperan respuesta, las próximas y el detalle. Responder pide «Hoy y pedidos».

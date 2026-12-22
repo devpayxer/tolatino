@@ -158,7 +158,7 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [p.negocio]);
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, p.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
-    const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'market_order' and status = 'pending'`, [userId])).rows[0]!.n;
+    const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'market_order' and not mayoreo and status = 'pending'`, [userId])).rows[0]!.n;
     if (pend >= 3) { await c.query("rollback"); return no("Tienes 3 pedidos esperando respuesta. Espera a que te contesten.", "You have 3 orders waiting for a reply. Wait for an answer."); }
     const b = await base(c, p.negocio);
     if (!b || b.cat !== "NEG-MERC" || !(b.mods ?? []).includes("pedidos") || (b.off ?? {}).menu || (b.off ?? {}).pedidos) { await c.query("rollback"); return no("Este mercado no toma pedidos en To’Latino.", "This market does not take To’Latino orders."); }
@@ -824,7 +824,7 @@ export async function noHay(negocio: string, numero: string, linea: string, sust
 export async function repararMercado(negocio: string) {
   const L = (await qAcceso<{ op: string; st: string }>({ negocio },
     `select p.operation_id::text as op, o.status as st from payments p join operations o on o.id = p.operation_id
-      where p.business_id = $1 and p.status = 'held' and o.kind = 'market_order' and o.status in ('declined', 'expired', 'cancelled', 'done') order by p.held_at nulls first, p.id limit 20`, [negocio])).rows;
+      where p.business_id = $1 and p.status = 'held' and o.kind = 'market_order' and not o.mayoreo and o.status in ('declined', 'expired', 'cancelled', 'done') order by p.held_at nulls first, p.id limit 20`, [negocio])).rows;
   // 9t9 · Lo más viejo primero (antes sin orden) y cada pedido por su cuenta (lib/barrido-uno.ts): uno que falla no deja a los demás sin cobrar o liberar.
   await (await import("./barrido-uno")).cadaUno(`mercado.reparar ${negocio}`, L, (x) => `op ${x.op}`, async (x) => {
     if (x.st === "done") await liquidarMercado(x.op, { negocio });

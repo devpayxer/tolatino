@@ -108,6 +108,11 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     ok(r.filter((x) => x.ok).length === 1 && (await estado()) === 'confirmado' && (await cob()) === deMayor && auditado.length === 1 && auditado[0].action === 'negocio.mayorista.confirmar' && auditado[0].reason === 'Vimos su licencia' && avisados.filter(([t, v]) => t === 'biz_may_conf' && v.comision === `${deMayor / 100} %`).length === 1, `dos toques a la vez: se confirma una vez, con su auditoría y su aviso, y la comisión pasa a ${deMayor / 100} %`);
     ok((await no(q(`update mayorista_confirmaciones set motivo = 'otro' where business_id = $1`, [B]))) && (await no(q(`delete from mayorista_confirmaciones where business_id = $1`, [B]))), 'la historia no se edita ni se borra');
     ok((await op(A1)).bp === bp && (await pago(a1.id)).fee === pa1.fee, 'el pedido que ya estaba hecho sigue con la suya');
+    // El aviso de un cambio programado dice lo que ESTE mayorista va a pagar (la menor de las dos), no la tasa a secas.
+    const AVC = cargarApp('apps/web/lib/comision-aviso.ts', S), prog = async (bp2) => { const id = (await q1(`insert into fee_rules (kind, rate_bp, fixed_cents, effective_from, reason) values ('mayor', $1, 0, now() + interval '30 days', 'prueba prd3') returning id::text`, [bp2])).id; const n0 = avisados.length;
+      try { await AVC.avisarCambiosDeComision({ fuente: 'fee', id }); return avisados.slice(n0).filter(([t, v]) => t === 'biz_comision_cambio' && v.negocio === `Mayorista ${RUN}`).map(([, v]) => v); } finally { await q(`delete from fee_rules where id = $1::bigint`, [id]); } };
+    const av1 = await prog(2500);
+    ok(deMayor < deMerc ? av1.length === 1 && av1[0].antes === `${deMayor / 100} %` && av1[0].despues === `${deMerc / 100} %` : av1.length === 0, `al programar 25 %, el aviso dice lo que de verdad pagará (${deMerc / 100} %)`);
     r = await pedir([cola(10)]); const C1 = r.numero, c1 = await op(C1), fee1 = (await pago(c1.id)).fee, kc = cuenta([cola(10)]);
     ok(c1.bp === deMayor && fee1 === C.comisionMayor(kc.sub, deMayor) + kc.serv + kc.peq && fee1 < C.comisionMayor(kc.sub, deMerc) + kc.serv + kc.peq, `confirmado, el pedido nuevo paga ${deMayor / 100} % (${(C.comisionMayor(kc.sub, deMayor) / 100).toFixed(2)} de ${(kc.sub / 100).toFixed(2)})`);
     bpAntes = (await q1(`insert into fee_rules (kind, rate_bp, fixed_cents, effective_from, reason) values ('mayor', 2500, 0, now(), 'prueba prd3') returning id::text`)).id;
@@ -189,6 +194,9 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     ok(dos.filter((x) => x.ok).length === 1 && (await pago(a1.id)).dev === dev && P.devueltas.filter((x) => x.llave.startsWith(`mfal-${linA1}`)).length === 1, `dos toques a la vez: vuelve una sola vez la caja y su impuesto (${(dev / 100).toFixed(2)})`);
     const f1 = await M.facturaMayoreo(A1, { userId: U });
     ok(f1.pedido < f1.fecha && f1.pago.devuelto === dev && f1.total === nuevo - dev && f1.lineas.length === 1 && f1.lineas[0].cajas === 3 && f1.lineas[0].faltaron === 1 && f1.lineas[0].unidades === 72 && f1.pagoTexto.es.includes('devuelto'), 'la factura dice 3 cajas (72 latas), 1 que faltó y lo devuelto');
+    const debe = async (n) => (await q1(`select mayoreo_debe(id) as n from operations where number = $1`, [n])).n, MC = cargarApp('apps/web/lib/mi-cuenta.ts', S);
+    const enLista = async (n, eq = false) => (await M.mayoreoPanel(B, eq)).find((x) => x.numero === n), enMios = async (n) => (await MC.misPedidos(U, 'todo', null, 'es')).filas.find((x) => x.num === n);
+    ok((await debe(A1)) === nuevo - dev && (await enLista(A1)).total === nuevo - dev && (await enMios(A1)).total === nuevo - dev, 'el panel, Mis pedidos y el detalle dicen lo mismo: lo que se debe ahora');
     const qa = await quedan(COLA); r = await M.cancelarMayoreoNegocio(B, A1, 'sin_existencias', DUENA);
     ok(r.ok && (await pago(a1.id)).dev === nuevo && P.devueltas.filter((x) => x.llave.startsWith(`ccx-${a1.id}`)).length === 1 && (await quedan(COLA)) === qa + 3, 'si después cancela, vuelve el resto del dinero una vez y al inventario solo las 3 que había');
     ok((await M.cancelarMayoreoNegocio(B, A1, 'otro', DUENA)).ok && (await pago(a1.id)).dev === nuevo, 'un segundo toque no devuelve otra vez');
@@ -236,6 +244,14 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     const c0 = await db.connect(); // Llega su día (la fecha de un encargo no se edita: se mueve sin los disparadores, solo aquí).
     try { await c0.query('begin'); await c0.query(`set local session_replication_role = replica`); await c0.query(`update operation_encargos set fecha = fecha - 6 where operation_id = $1::bigint`, [e1.id]); await c0.query('commit'); } finally { c0.release(); }
     ok((await M.pasoMayoreo(B, E1, 'salio', DUENA)).ok && (await M.pasoMayoreo(B, E1, 'entregado', DUENA)).ok && (await op(E1)).stage === 'delivered' && !!ultimo('may_camino', E1), '«Salió» y «Entregado» a mano');
+    // El equipo mirando el panel: ni nombre ni dirección salen del servidor.
+    const vD = await M.vistaMayoreo(E1, { negocio: B }), vE = await M.vistaMayoreo(E1, { negocio: B, equipo: true });
+    ok(vD.dir.street && vD.cliente && vE.dir === null && vE.cliente === null && !JSON.stringify(vE).includes(vD.dir.street) && (await M.mayoreoPanel(B, true)).every((x) => x.quien === '') && (await enLista(E1)).quien !== '', 'el equipo ve el pedido sin el nombre ni la dirección, tampoco en la lista');
+    let fijas = 0; for (const col of ['delivery_cents', 'service_fee_cents', 'small_order_fee_cents', 'subtotal_cents', 'tax_cents', 'total_cents']) if (await no(q(`update operations set ${col} = coalesce(${col}, 0) + 1 where id = $1::bigint`, [e1.id]), /^(service|small)/.test(col) ? 'cargo_servicio' : 'mayoreo_fijo')) fijas++;
+    ok(fijas === 6, 'la base no deja cambiar el envío, los cargos, el subtotal, el impuesto ni el total que vio al pedir');
+    // Entregado y no llegó nada: vuelve todo lo cobrado, una vez.
+    const lE = vD.lineas[0].id, todo = await Promise.all([M.faltoMayoreo(B, E1, lE, 10, DUENA), M.faltoMayoreo(B, E1, lE, 10, DUENA)]), pE = await pago(e1.id), vT = await M.vistaMayoreo(E1, { userId: U });
+    ok(todo.filter((x) => x.ok).length === 1 && pE.dev === pE.monto && P.devueltas.filter((x) => x.llave.startsWith(`mfal-${lE}`)).length === 1 && vT.total === 0 && vT.envio === 0 && (await debe(E1)) === 0 && (await enLista(E1)).total === 0 && (await M.facturaMayoreo(E1, { userId: U })).total === 0, `entregado y faltó todo: vuelve lo cobrado una sola vez, con el envío y los cargos (${(pE.dev / 100).toFixed(2)}), y no debe nada`);
 
     console.log('16 y 17 · Los datos de quien compra');
     await q(`update mayoreo_settings set solo_negocios = true where business_id = $1`, [B]);
@@ -269,6 +285,20 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     const linea = (o, i) => q(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents) values ($1::bigint, $2::bigint, '{"es":"x","en":"x"}', 1, 100, 100)`, [o, i]);
     ok((await no(linea(z.id, SUELTO), 'mayoreo_no_es_caja')) && (await no(linea(z.id, T), 'mayoreo_restringido')) && (await no(q(`update operations set alcohol = true where id = $1::bigint`, [z.id]))), 'la base: en un pedido de mayoreo solo entran cajas, nunca algo restringido');
     await cerrar(Z);
+
+    console.log('Cada clase con su tope, sus palabras y la purga');
+    const U3 = await persona('Tope'), tres = []; for (let i = 0; i < 3; i++) tres.push((await pedir([cola(10)], { u: U3 })).numero);
+    const cuarto = await pedir([cola(10)], { u: U3 }), normal = await MER.crearPedidoMercado(U3, { negocio: B, clave: crypto.randomUUID(), lineas: [{ item: SUELTO, q: 2 }], modo: 'pickup', sub: 'call', dia: 'man', hora: '10:00', pago: { tipo: 'local' }, regla: null }, 'pruebas');
+    ok(tres.every(Boolean) && !cuarto.ok && cuarto.msg.es.includes('3 pedidos') && normal.ok, 'tres al por mayor en espera no quitan el sitio de un pedido normal, y el cuarto al por mayor no entra');
+    await MER.cancelarMercado(U3, normal.numero); for (const n of tres) await cerrar(n);
+    const hints = [...new Set([...require('fs').readFileSync(require('path').join(ENT.RAIZ, 'packages/db/migrations/0557_mayoreo.sql'), 'utf8').matchAll(/hint = '((?:mayoreo|encargo)_[a-z_]+)'/g)].map((x) => x[1]))], sin = hints.filter((h) => { const t = M.errorMayoreo({ hint: h }); return !t?.es || !t?.en; });
+    ok(hints.length > 15 && !sin.length && M.errorMayoreo({ hint: 'mayoreo_otro' }).en.includes('Check it') && M.errorMayoreo({ hint: 'otra_cosa' }) === null && M.errorMayoreo(new Error('x')) === null, `los ${hints.length} rechazos de la base tienen su texto en los dos idiomas; un error de verdad sigue siendo un error ${sin.join(', ')}`);
+    ok((await q1(`select convalidated as c from pg_constraint where conname = 'fee_rules_mayoreo_sin_fijo'`)).c === false && (await no(q(`insert into fee_rules (kind, rate_bp, fixed_cents, effective_from, reason) values ('merc', 1000, 50, now() + interval '40 days', 'prueba prd3')`), 'fee_rules_mayoreo_sin_fijo')), 'el monto fijo no entra, y una fila de antes no detendría la migración');
+    ok(C.cambioDeHora('America/New_York', new Date('2027-03-13T20:00:00Z'), '2027-03-14') === 60 && C.cambioDeHora('America/New_York', new Date('2027-03-13T20:00:00Z'), '2027-03-13') === 0 && C.cambioDeHora('America/New_York', new Date('2026-10-31T20:00:00Z'), '2026-11-01') === 0, 'la noche en que se adelanta el reloj, el adelanto se cuenta en horas de verdad');
+    const PU = cargarApp('apps/web/lib/datos/purgar.ts', { ...S, 'apps/web/lib/medios.ts': { mediosListos: () => true, borrarObjeto: async () => undefined, leerObjeto: async () => null, existeObjeto: async () => false } }), U4 = await persona('Se va');
+    await M.guardarComprador(U4, datos); const V4 = (await pedir([cola(10)], { u: U4 })).numero; await q(`update users set delete_at = now() - interval '1 day' where id = $1::uuid`, [U4]);
+    const p41 = await PU.purgarCuenta(U4), n41 = (await M.vistaMayoreo(V4, { negocio: B })).comprador?.nombre; await cerrar(V4); const p42 = await PU.purgarCuenta(U4), n42 = (await M.vistaMayoreo(V4, { negocio: B })).comprador?.nombre;
+    ok(p41.pendientes > 0 && n41 === datos.nombre && p42.ok && p42.pendientes === 0 && !n42, `con un pedido vivo la purga queda pendiente (${p41.pendientes}) y, al terminarlo, vacía la copia del comprador`);
 
     console.log('28 · Lo de antes sigue igual');
     const mk = (lineas) => MER.crearPedidoMercado(U, { negocio: B, clave: crypto.randomUUID(), lineas, modo: 'pickup', sub: 'call', dia: 'man', hora: '10:00', pago: { tipo: 'local' }, regla: null }, 'pruebas');

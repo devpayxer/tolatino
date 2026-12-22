@@ -13,7 +13,7 @@ tu ficha. No necesitas abrir un negocio ni ves el panel del mercado.
 2. En **Productos** agrega cada cosa: nombre (español y, si quieres, inglés), detalle («unas 3 lb»), cómo se vende, precio, tope por día (opcional) y foto.
    «Lo hay para el próximo día» lo pone en «Esta semana».
 3. Cada semana toca **Lo mismo que la semana pasada** o «Lo hay» en lo que traigas. Lo que no marques baja solo a «Suele traer».
-4. En **Ficha** di qué vendes, cómo te pagan y si aceptas SNAP o vales. Guardar es confirmar con la fecha de hoy.
+4. En **Ficha** di qué vendes, cómo te pagan y si aceptas SNAP o vales. La fecha de SNAP y vales cambia cuando los cambias o tocas **Guardar y confirmar hoy**; guardar otra cosa no la mueve.
 5. En **Apartados** contesta cada uno: **Aceptar** o **No hay**. El día del mercado marca **Recogido** o **No recogido**.
 
 ## Qué pasa en cada caso
@@ -44,7 +44,7 @@ details. You do not need a business page and you do not see the market’s dashb
 1. The market gives you an 8-character code. Sign in with **the phone you gave them**, go to My account › “I have a stall code” and type it. One use, expires in 7 days.
 2. In **Items** add each thing: name (Spanish and optionally English), detail (“about 3 lb”), how it is sold, price, optional daily limit and photo. “Available for the next day” puts it under “This week”.
 3. Each week tap **Same as last week** or “Available” on what you bring. What you do not mark drops to “Usually has” on its own.
-4. In **Details** say what you sell, how you get paid and whether you take SNAP or checks. Saving confirms it with today’s date.
+4. In **Details** say what you sell, how you get paid and whether you take SNAP or checks. The SNAP and checks date changes when you change them or tap **Save and confirm today**; saving anything else does not move it.
 5. In **Reservations** answer each one: **Accept** or **Not available**. On market day mark **Picked up** or **Not picked up**.
 
 ### What happens in each case

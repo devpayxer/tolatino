@@ -11,7 +11,7 @@
 const G = "mayoreoPrecioDeLaBase";
 export const NOMBRE = G;
 export function mayoreoPrecioDeLaBase({ readFileSync, existsSync, falla, sinComent }) {
-  const L = "apps/web/lib/", M = L + "mayoreo.ts", K = L + "mayoreo-comun.ts", E = L + "encargos.ts", CI = L + "encargos-ciclo.ts", R = L + "reparto-comun.ts", ME = L + "mercado.ts", CO = L + "cobros.ts", AP = "apps/web/app/panel/acciones-mayoreo.ts", PL = "apps/web/app/admin/acciones-planes.ts", MA = L + "mayoristas-admin.ts", S = "packages/db/migrations/0557_mayoreo.sql", MD = "packages/db/mapa-de-datos.json";
+  const L = "apps/web/lib/", M = L + "mayoreo.ts", K = L + "mayoreo-comun.ts", E = L + "encargos.ts", CI = L + "encargos-ciclo.ts", R = L + "reparto-comun.ts", ME = L + "mercado.ts", CO = L + "cobros.ts", AP = "apps/web/app/panel/acciones-mayoreo.ts", PL = "apps/web/app/admin/acciones-planes.ts", MA = L + "mayoristas-admin.ts", S = "packages/db/migrations/0557_mayoreo.sql", PG = "apps/web/app/panel/[id]/[[...r]]/page.tsx", MD = "packages/db/mapa-de-datos.json";
   for (const f of [M, K, E, CI, R, ME, CO, AP, PL, MA, S, MD]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo del mayoreo");
   const m = sinComent(M), k = sinComent(K), s = readFileSync(S, "utf8").replace(/^\s*--.*$/gm, ""), no = (f, t) => falla(G, f, 0, t);
   const fn = (t, n) => { const i = t.search(new RegExp(`(?:async )?function ${n}\\(`)); return i < 0 ? "" : t.slice(i, t.indexOf("\n}", i)); };
@@ -53,7 +53,7 @@ export function mayoreoPrecioDeLaBase({ readFileSync, existsSync, falla, sinCome
   // La base.
   for (const [x, t] of [["constraint item_mayoreo_escalones check (mayoreo_escalones_orden(escalones))", "los escalones, cerrados"], ["z.n0 >= z.n or z.c0 <= z.c", "más cajas, menos precio"], ["jsonb_array_length(p) > 4 then false", "hasta 4"], ["hint = 'mayoreo_aparte'", "una caja solo va en un pedido de mayoreo"],
     ["if rest then raise exception", "nada restringido en un pedido de mayoreo"], ["if new.driver_id is not null then raise exception", "sin repartidor"], ["before insert on delivery_offers for each row execute function mayoreo_sin_reparto()", "sin ofertas"], ["before insert on drive_deliveries for each row execute function mayoreo_sin_reparto()", "sin DoorDash"],
-    ["or new.qty > old.qty", "la cantidad solo baja"], ["hint = 'mayoreo_sube'", "el total solo baja"], ["not mayoreo_puede_salir(new.id)", "no sale ni se entrega sin cobrar"], ["(new.mayoreo, new.mayoreo_bp, new.mode, new.pay_mode) is distinct from", "la marca y la comisión no cambian"],
+    ["or new.qty > old.qty", "la cantidad solo baja"], ["hint = 'mayoreo_sube'", "el total solo baja"], ["not mayoreo_puede_salir(new.id)", "no sale ni se entrega sin cobrar"], ["(new.mayoreo, new.mayoreo_bp, new.mode, new.pay_mode, new.delivery_cents, new.service_fee_cents, new.small_order_fee_cents, new.subtotal_cents, new.tax_cents, new.total_cents)\n     is distinct from", "la marca, la comisión y las cuentas del pedido no cambian"],
     ["new.total_cents > cfg_int('mayoreo_tope_cents')", "el tope con tarjeta"]]) pide(S, s, x, `la base: ${t}`);
   // Mayorista confirmado: una sola cuenta de la comisión, y quién la cambia.
   for (const [x, t] of [["if new.mayoreo_bp is distinct from mayoreo_comision_bp(new.business_id) then raise exception", "el pedido nace con la comisión que rige para ese negocio"],
@@ -75,6 +75,27 @@ export function mayoreoPrecioDeLaBase({ readFileSync, existsSync, falla, sinCome
   pide(M, m, "from operation_comprador where operation_id = $1::bigint and not $2::boolean", "el equipo no lee los datos del comprador");
   pide(MD, readFileSync(MD, "utf8"), /"compradores": \{ "reglas": \[ \{ "col": "user_id", "accion": "borrar"/, "con la cuenta se borra el perfil del comprador");
   pide(MD, readFileSync(MD, "utf8"), /"operation_comprador": \{ "reglas": \[ \{ "col": "operation_id", "accion": "vaciar"/, "y se vacía su copia en los pedidos");
+  const vi = fn(m, "vistaMayoreo"), pg = sinComent(PG);
+  pide(M, vi, "cliente: equipo ? null : o.cliente, dir: !equipo && to?.street ?", "el equipo no recibe el nombre ni la dirección de quien compra");
+  pide(M, fn(m, "mayoreoPanel"), "case when $2::boolean then '' else coalesce((select k.nombre from operation_comprador", "la lista del panel no le da al equipo el nombre de quien compra");
+  pide(PG, pg, "W.mayoreoPanel(d.id, !!acc.soloVer)", "el panel dice cuándo mira el equipo (lista)");
+  pide(PG, pg, "W.vistaMayoreo(ruta.det.slice(5), { negocio: d.id, equipo: !!acc.soloVer })", "el panel dice cuándo mira el equipo (pedido)");
+  // Lo que se debe ahora: una sola cuenta, la de la base, en todas las listas.
+  pide(S, s, "sum(l.unit_price_cents * (l.qty - m.q_falta)), 0)::int as sub", "la base: lo que faltó no se debe");
+  pide(S, s, "sum(round(l.unit_price_cents * (l.qty - m.q_falta) * l.tax_pct / 100)), 0)::int as tax", "la base: ni su impuesto");
+  pide(S, s, "case when z.sub > 0 then z.sub + z.tax + z.envio + z.cargos else 0 end", "la base: si faltó todo no se debe nada");
+  for (const [f, n] of [[CI, 1], [L + "admin-tx.ts", 2], [L + "mi-cuenta.ts", 1], [L + "encargos-admin.ts", 1], [L + "admin-negocio-oper.ts", 1], [L + "soporte.ts", 1], [L + "soporte-equipo.ts", 1], [L + "admin-buscar.ts", 1], [L + "compa/contexto-vecino.ts", 1], [L + "datos/exportar.ts", 2], [L + "disputas.ts", 1]])
+    if (!existsSync(f) || sinComent(f).split("case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end").length - 1 < n) no(f, "el total de un pedido al por mayor es lo que se debe ahora (mayoreo_debe)");
+  pide(M, fn(m, "mayoreoPanel"), "mayoreo_debe(o.id) as total", "el panel dice lo que se debe ahora");
+  // Faltó todo y ya se entregó: vuelve lo que sigue cobrado, con la misma llave; antes de entregar, se cancela.
+  pide(M, fa, 'if (todo && o.status !== "done") return no(', "si falta todo antes de entregar, se cancela");
+  pide(M, fa, "if (todo) monto = (await c.query<{ n: number }>(`select p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int as n", "si faltó todo vuelve lo que sigue cobrado, nunca más");
+  for (const n of ["proponerMenos", "decidirMenos", "faltoMayoreo", "cancelarMayoreo", "cancelarMayoreoNegocio"]) pide(M, fn(m, n), "await conTexto(() => ", `${n}: un rechazo de la base se contesta con palabras`);
+  // Tres en espera de cada clase: lo de mayoreo no ocupa el sitio de lo de siempre, ni al revés.
+  pide(M, cr, "kind = 'market_order' and mayoreo and status = 'pending'", "el tope de pedidos en espera es el de mayoreo");
+  pide(ME, sinComent(ME), "where user_id = $1 and kind = 'market_order' and not mayoreo and status = 'pending'", "el tope del mercado no cuenta los de mayoreo");
+  pide(ME, fn(sinComent(ME), "repararMercado"), "and not o.mayoreo and", "el arreglo del mercado no toca un pedido de mayoreo");
+  pide(L + "comision-aviso.ts", sinComent(L + "comision-aviso.ts"), "least($7::int, mayoreo_comision_de(b.id, false)) end as despues", "el aviso de la comisión dice la que ese mayorista va a pagar");
   // El local y el panel.
   pide(M, fn(m, "vistaMayoreo"), "estado: o.pago !== \"app\" ? \"en_local\"", "lo que se paga en el local no sale como cobrado");
   const ap = sinComent(AP);

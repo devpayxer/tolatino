@@ -13,7 +13,7 @@ export type PuestoApi = {
   E2: (a: string, b: string) => string; es: boolean; desk: boolean; pending: boolean; cat: boolean; ord: boolean;
   ui: Record<string, any>; setUi: (p: Record<string, any>) => void; toast: (t: string) => void; // eslint-disable-line @typescript-eslint/no-explicit-any
   run: (f: () => Promise<any>, ok?: string, after?: (r: any) => void) => unknown; pick: (cb: (f: File[]) => void) => void; // eslint-disable-line @typescript-eslint/no-explicit-any
-  ficha: (x: { vende: Bi; foto: string | null; pagos: string[]; programas: ProgramasIn }) => Promise<ResUi>;
+  ficha: (x: { vende: Bi; foto: string | null; pagos: string[]; programas: ProgramasIn; confirmar?: boolean }) => Promise<ResUi>;
   producto: (id: string | null, x: ProductoIn) => Promise<ResUi>;
   hay: (producto: string, hay: boolean) => Promise<ResUi>; quitar: (producto: string) => Promise<ResUi>; renovar: () => Promise<ResUi>;
   paso: (numero: string, paso: PasoApartado, motivo?: string) => Promise<ResUi>; noVa: (fecha: string) => Promise<ResUi>; siVa: (fecha: string) => Promise<ResUi>;
@@ -110,6 +110,8 @@ export function fichaBloques(p: MiPuesto, a: PuestoApi): Bloque[] {
   const { E2, es, ui, setUi } = a;
   const base = { es: p.vende.es, en: p.vende.en === p.vende.es ? "" : p.vende.en, foto: p.fotoId, url: p.foto, pagos: p.pagos, g: { snap: p.programas.snap, wic: p.programas.wic, mayores: p.programas.mayores } };
   const F = (ui[`fichaPst${p.id}`] as typeof base | undefined) ?? base, poner = (x: Partial<typeof base>) => setUi({ [`fichaPst${p.id}`]: { ...F, ...x } });
+  // Guardar no toca la fecha de SNAP y vales; confirmarla es otro botón (o cambiarlos).
+  const guardar = (confirmar: boolean) => a.run(() => a.ficha({ vende: { es: F.es, en: F.en }, foto: F.foto, pagos: F.pagos, programas: F.g, confirmar }), E2("Guardado · tu página ya lo dice.", "Saved · your page says so now."), () => setUi({ [`fichaPst${p.id}`]: undefined }));
   return [
     { type: "field", k: E2("QUÉ VENDES (ESPAÑOL)", "WHAT YOU SELL (SPANISH)"), val: F.es, onChange: (v) => poner({ es: v }), ph: E2("Verduras de la finca, miel", "Farm vegetables, honey"), max: 140 },
     { type: "field", k: E2("EN INGLÉS · OPCIONAL", "IN ENGLISH · OPTIONAL"), val: F.en, onChange: (v) => poner({ en: v }), ph: "Farm vegetables, honey", max: 140 },
@@ -117,8 +119,9 @@ export function fichaBloques(p: MiPuesto, a: PuestoApi): Bloque[] {
       onAdd: F.url ? undefined : () => a.pick((fs) => { void subir(a, fs[0]!, (id, url) => poner({ foto: id, url })); }) },
     pagosChips(es, E2("CÓMO TE PAGAN EN EL PUESTO", "HOW YOU GET PAID AT THE STALL"), F.pagos, (v) => poner({ pagos: v })),
     { type: "rows", k: E2("SNAP Y VALES · SOLO INFORMA; LA APP NO LOS COBRA", "SNAP AND CHECKS · INFORMATION ONLY; THE APP DOES NOT CHARGE THEM"), items: programasFilas(a, F.g, (g) => poner({ g })) },
-    ...(p.programas.vencido ? [{ type: "note", tone: "warn", icon: "warning", t: E2("Hace más de un año que no se confirma: ya no sale en la página. Guarda para confirmarlo.", "Not confirmed for over a year: it no longer shows on the page. Save to confirm it.") } as Bloque] : []),
-    { type: "acts", items: [{ l: E2("Guardar y confirmar hoy", "Save and confirm today"), v: "primary", icon: "check", off: a.pending, onClick: () => a.run(() => a.ficha({ vende: { es: F.es, en: F.en }, foto: F.foto, pagos: F.pagos, programas: F.g }), E2("Guardado · tu página ya lo dice.", "Saved · your page says so now."), () => setUi({ [`fichaPst${p.id}`]: undefined })) }] },
+    ...(p.programas.vencido ? [{ type: "note", tone: "warn", icon: "warning", t: E2("Hace más de un año que no se confirma: ya no sale en la página. Si sigue igual, toca «Guardar y confirmar hoy».", "Not confirmed for over a year: it no longer shows on the page. If it is still true, tap “Save and confirm today”.") } as Bloque] : []),
+    { type: "acts", items: [{ l: E2("Guardar", "Save"), v: "primary", icon: "check", off: a.pending, onClick: () => guardar(false) },
+      ...(F.g.snap || F.g.wic || F.g.mayores ? [{ l: E2("Guardar y confirmar hoy", "Save and confirm today"), v: "secondary", icon: "calendar", off: a.pending, onClick: () => guardar(true) }] : [])] },
   ];
 }
 /* Las pestañas de un puesto. Quien no tiene la parte no ve la pestaña (y el servidor no le manda lo que no le toca). */

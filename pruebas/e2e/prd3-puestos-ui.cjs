@@ -93,9 +93,13 @@ const persona = async (nombre) => { const t = await telNuevo(async (q) => ({ v: 
     await cd.goto(B + `/puesto/apartado/${NUM}`); ok(await ve(cd, NUM), 'escritorio: el estado'); await foto(cd, 'estado-d');
     ok((await (await vm.goto(B + `/puesto/apartado/${NUM}`)).status()) === 404, 'otra persona no ve ese apartado');
     await cm.goto(B + '/cuenta/pedidos');
-    ok(await ve(cm, 'Apartados en el mercado') && await ve(cm, NUM), 'sale en Mis pedidos, en su sección'); await foto(cm, 'mis-pedidos-m');
+    ok(await ve(cm, 'Apartados en el mercado') && await ve(cm, NUM), 'sale en Mis pedidos, en su sección');
+    ok(await ve(cm, 'Todos · 1') && !/(^|\D)0 PEDIDOS/.test(await dice(cm)), 'y el total lo cuenta'); await foto(cm, 'mis-pedidos-m');
 
     console.log('Contestar y cancelar');
+    for (const [p, t] of [[dm, 'm'], [dd, 'd']]) { await p.goto(B + `/panel/${N}/hoy`); ok(await ve(p, 'Apartados en tus puestos') && !(await dice(p)).includes('Nada pendiente'), `Hoy lo cuenta entre lo que espera respuesta (${t})`); await foto(p, `hoy-${t}`); }
+    const eq = await nuevo(ADM, false); await eq.goto(B + `/panel/${N}/puestos?puesto=${P}&equipo=1`);
+    ok(await ve(eq, 'SOLO LECTURA') && !(await eq.content()).includes('Marisol') && !(await eq.content()).includes(NUM), 'el equipo, en el detalle: ni el nombre de quien apartó ni el apartado llegan al navegador');
     await vm.goto(B + `/puesto/${P}`); ok(await ve(vm, 'Marisol') && !(await dice(vm)).includes(CLI.tel.slice(-4)), 'ella ve el nombre, no el teléfono'); await foto(vm, 'vendedor-m');
     await vd.goto(B + `/puesto/${P}`); ok(await ve(vd, 'Marisol'), 'escritorio: igual'); await foto(vd, 'vendedor-d');
     await clic(vm.getByRole('button', { name: 'Aceptar', exact: true }));

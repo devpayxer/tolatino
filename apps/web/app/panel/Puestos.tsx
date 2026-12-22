@@ -32,7 +32,7 @@ function formPuesto(c: Ctx, id: string | null, base: FormPuesto, listo: (r: { id
   ];
 }
 
-const estadoPuesto = (c: Ctx, p: PuestoPanel) => p.vendedor ? c.E2(`Lo lleva ${p.vendedor.nombre}`, `Run by ${p.vendedor.nombre}`) : p.invitacion ? c.E2(`Invitación a ${p.invitacion.nombre} · sin aceptar`, `Invite to ${p.invitacion.nombre} · not accepted`) : c.E2("Lo lleva el mercado", "Run by the market");
+const estadoPuesto = (c: Ctx, p: PuestoPanel) => p.vendedor ? c.E2(`Lo lleva ${p.vendedor.nombre}`, `Run by ${p.vendedor.nombre}`) : p.invitacion ? c.E2(`Invitación a ${p.invitacion.nombre} · sin aceptar`, `Invite to ${p.invitacion.nombre} · not accepted`) : p.invitado ? c.E2("Invitación sin aceptar", "Invite not accepted") : c.E2("Lo lleva el mercado", "Run by the market");
 
 function lista(c: Ctx, x: PstPanel): Bloque[] {
   const { E2, es } = c, P = x.p, B: Bloque[] = [], base = `/panel/${c.d.id}${c.ruta.sec === "hoy" ? "/hoy" : ""}/puestos`, nm = (t: { es: string; en: string }) => (es ? t.es : t.en);
@@ -58,13 +58,15 @@ function lista(c: Ctx, x: PstPanel): Bloque[] {
   if (x.cat) {
     const A = P.ajustes, base2 = { apartar: A.apartar, corteH: A.corteH, pagos: A.pagos, g: A.programas }, F = (c.ui.ajPst as typeof base2 | undefined) ?? base2, poner = (y: Partial<typeof base2>) => c.setUi({ ajPst: { ...F, ...y } });
     const corte = F.corteH ?? A.corteDeFabrica;
+    const guardar = (confirmar: boolean) => c.run(() => puestosAjustes(c.d.id, { apartar: F.apartar, corteH: F.corteH, pagos: F.pagos, programas: F.g, confirmar }), E2("Guardado · tu página ya lo dice.", "Saved · your page says so now."), () => c.setUi({ ajPst: undefined }));
     B.push({ type: "group", k: E2("AJUSTES DEL MERCADO", "MARKET SETTINGS") },
       { type: "rows", items: [{ icon: "bag", t: E2("Apartar en los puestos", "Reserving at stalls"), s: E2("Para el próximo día de mercado; se paga en el puesto.", "For the next market day; paid at the stall."), tgOn: F.apartar, onTg: () => poner({ apartar: !F.apartar }) }] },
       { type: "step", t: E2("Corte para apartar y cancelar", "Cutoff to reserve and cancel"), s: E2("Antes de que abra el mercado.", "Before the market opens."), v: `${corte} h`, onM: () => poner({ corteH: Math.max(1, corte - 1) }), onP: () => poner({ corteH: Math.min(48, corte + 1) }) },
       pagosChips(es, E2("CÓMO SE PAGA EN EL MERCADO", "HOW PEOPLE PAY AT THE MARKET"), F.pagos, (v) => poner({ pagos: v })),
       { type: "rows", k: E2("SNAP Y VALES · SOLO INFORMA; LA APP NO LOS COBRA", "SNAP AND CHECKS · INFORMATION ONLY; THE APP DOES NOT CHARGE THEM"), items: programasFilas(c, F.g, (g) => poner({ g })) },
-      ...(A.vencido ? [{ type: "note", tone: "warn", icon: "warning", t: E2("Hace más de un año que no se confirma: ya no sale en la página. Guarda para confirmarlo.", "Not confirmed for over a year: it no longer shows on the page. Save to confirm it.") } as Bloque] : []),
-      { type: "acts", items: [{ l: E2("Guardar ajustes", "Save settings"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => puestosAjustes(c.d.id, { apartar: F.apartar, corteH: F.corteH, pagos: F.pagos, programas: F.g }), E2("Guardado · tu página ya lo dice.", "Saved · your page says so now."), () => c.setUi({ ajPst: undefined })) }] });
+      ...(A.vencido ? [{ type: "note", tone: "warn", icon: "warning", t: E2("Hace más de un año que no se confirma: ya no sale en la página. Si sigue igual, toca «Guardar y confirmar hoy».", "Not confirmed for over a year: it no longer shows on the page. If it is still true, tap “Save and confirm today”.") } as Bloque] : []),
+      { type: "acts", items: [{ l: E2("Guardar ajustes", "Save settings"), v: "primary", icon: "check", off: c.pending, onClick: () => guardar(false) },
+        ...(F.g.snap || F.g.wic || F.g.mayores ? [{ l: E2("Guardar y confirmar hoy", "Save and confirm today"), v: "secondary", icon: "calendar", off: c.pending, onClick: () => guardar(true) }] : [])] });
   }
   return B;
 }

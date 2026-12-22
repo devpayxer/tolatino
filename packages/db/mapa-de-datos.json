@@ -208,7 +208,7 @@
     "op_private": { "reglas": [ { "col": "operation_id", "accion": "vaciar", "fusion": "no", "por": [ { "tabla": "operations", "id": "id", "persona": "user_id" } ], "set": { "note_enc": "null", "purge_at": "coalesce(purge_at, now())" } } ] },
     "mercado_puestos": { "equipo": ["hidden_by"], "reglas": [ { "col": "vendedor_id", "accion": "vaciar", "exporta": "puestos_que_llevas", "fusion": "no", "set": { "vendedor_id": "null", "vendedor_at": "null", "pagina_id": "null" } } ] },
     "puesto_productos": { "equipo": ["hidden_by"] },
-    "puesto_invitaciones": { "reglas": [ { "col": "telefono", "accion": "borrar", "telefono": true, "fusion": "no" } ] },
+    "puesto_invitaciones": { "reglas": [ { "col": "telefono", "accion": "guardar", "porque": "vence", "telefono": true, "fusion": "no" } ] },
     "puesto_apartados": { "reglas": [ { "col": "user_id", "accion": "vaciar", "exporta": "apartados_en_el_mercado", "fusion": "mover", "set": { "nombre": "'Cuenta borrada'", "nota": "null" } } ] },
     "compradores": { "reglas": [ { "col": "user_id", "accion": "borrar", "exporta": "datos_de_tu_negocio_al_comprar", "fusion": "no" } ] },
     "operation_comprador": { "reglas": [ { "col": "operation_id", "accion": "vaciar", "fusion": "no", "por": [ { "tabla": "operations", "id": "id", "persona": "user_id" } ], "set": { "nombre": "null", "giro": "null", "telefono": "null", "calle": "null", "ciudad": "null", "estado": "null", "zip": "null", "orden_compra": "null" } } ] },

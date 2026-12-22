@@ -27,7 +27,7 @@ mercado y la app no cobra: se paga en el puesto.
 |---|---|
 | Quitas un vendedor | Pierde el acceso al momento; el puesto lo llevas tú. |
 | Quitas un puesto | Sale de la página y sus apartados se cancelan con aviso. Nada se borra. |
-| Pasó un año sin confirmar SNAP o vales | Dejan de salir hasta que guardes de nuevo. |
+| Pasó un año sin confirmar SNAP o vales | Dejan de salir hasta que toques **Guardar y confirmar hoy**. |
 | Interruptor apagado en tu ciudad | No se ofrece; lo ya apartado sigue. |
 
 ## Preguntas
@@ -62,7 +62,7 @@ and the app does not charge: people pay at the stall.
 |---|---|
 | Remove a vendor | Access ends right away; you run the stall. |
 | Remove a stall | It leaves the page and reservations are canceled with a notice. Nothing is deleted. |
-| SNAP or checks unconfirmed for a year | They stop showing until you save again. |
+| SNAP or checks unconfirmed for a year | They stop showing until you tap **Save and confirm today**. |
 | Switch off in your city | Not offered; existing reservations continue. |
 
 ### Questions

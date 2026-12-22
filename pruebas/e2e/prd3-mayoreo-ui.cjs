@@ -103,6 +103,7 @@ const persona = (tel, nombre) => sql(`insert into users (phone, phone_verified_a
     await h.goto(B + `/panel/${N}/hoy`);
     ok(await espera(h.getByText('AL POR MAYOR · 1 POR CONTESTAR')) && await espera(h.getByText(/Bodega La Esquina · 3 cajas/)), 'la lista «Al por mayor»');
     await foto(h, 'panel-lista-d', false); await t.goto(B + `/panel/${N}/hoy`); ok(await espera(t.getByText(/Bodega La Esquina · 3 cajas/)), 'se ve lo de la captura 4'); await foto(t, 'panel-lista-m');
+    for (const p of [h, t]) ok(!(await dice(p)).includes('Nada pendiente') && /ESPERAN TU RESPUESTA\s*1(?!\d)/i.test(await dice(p)), 'Hoy cuenta el pedido al por mayor entre lo que espera respuesta');
     await t.goto(B + `/panel/${N}/hoy?det=merc:${P}`); ok(await espera(t.getByRole('button', { name: 'Tengo menos' })), 'se ve lo de la captura 5'); await foto(t, 'panel-detalle-m');
     await h.goto(B + `/panel/${N}/hoy?det=merc:${P}`); await clic(det.getByRole('button', { name: 'Tengo menos' }));
     await clic(det.getByRole('button', { name: /menos|Restar|Quitar|−|-/i }).first());
@@ -118,7 +119,7 @@ const persona = (tel, nombre) => sql(`insert into users (phone, phone_verified_a
     await foto(m, 'estado-m'); await d.goto(B + `/mercado/${P}`); ok(await espera(d.locator('[data-may-estado]')), 'se ve lo de la captura 6'); await foto(d, 'estado-d');
     await clic(m.getByRole('button', { name: 'Ver factura' }));
     ok(await espera(m.locator('[data-factura]').getByText(`Factura ${P}`)) && /Bodega La Esquina/.test(await dice(m)) && /Cobrado \$/.test(await dice(m)), 'la factura en pantalla');
-    await foto(m, 'factura-m'); await d.goto(B + `/mercado/${P}/factura`); await foto(d, 'factura-d');
+    await foto(m, 'factura-m'); await d.goto(B + `/mercado/${P}/factura`); await foto(d, 'factura-d'); ok(/noindex/.test(await d.locator('meta[name="robots"]').first().getAttribute('content')), 'la factura no se indexa');
     const pdf = (p, extra = '') => p.request.get(B + `/mercado/${P}/factura/pdf${extra}`);
     const r1 = await pdf(m), r2 = await pdf(otro), r3 = await pdf(h, `?negocio=${N}`), r4 = await pdf(otro, `?negocio=${N}`);
     ok(r1.status() === 200 && (await r1.body()).subarray(0, 5).toString() === '%PDF-' && r3.status() === 200 && r2.status() === 404 && r4.status() === 404, 'el PDF: el cliente y el mayorista; nadie más');

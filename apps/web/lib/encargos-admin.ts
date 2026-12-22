@@ -18,7 +18,7 @@ export async function encargosAdmin(s: Staff, mayoreo = false /* P-3 · los pedi
   where o.status in ('pending', 'change_proposed', 'confirmed') and (cardinality($1::text[]) = 0 or o.city_id = any($1::text[])) and e.mayoreo = $2`, [s.cities, mayoreo]),
     qAcceso<EncargoAdmin>({ equipo: s.id },
       `select o.number as numero, b.id as negocio, b.name as nombre, b.status as "estadoNegocio", e.fecha::text as fecha, e.modo, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hora, case when o.status = 'confirmed' then 'confirmed' else 'pend' end as estado,
-              o.total_cents as total, p.cob as cobrado, p.ret as retenido from operation_encargos e join operations o on o.id = e.operation_id join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
+              case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total, p.cob as cobrado, p.ret as retenido from operation_encargos e join operations o on o.id = e.operation_id join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
   left join lateral (select coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.status in ('captured', 'partially_refunded')), 0)::int as cob, coalesce(sum(coalesce(p.held_cents, p.amount_cents)) filter (where p.status = 'held'), 0)::int as ret
                        from payments p where p.operation_id = o.id) p on true
   where o.status in ('pending', 'change_proposed', 'confirmed') and (cardinality($1::text[]) = 0 or o.city_id = any($1::text[])) and b.status <> 'active' and e.mayoreo = $2 order by e.fecha, o.id limit 100`, [s.cities, mayoreo]),

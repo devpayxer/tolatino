@@ -24,7 +24,7 @@ export async function puestoCancelar(numero: string): Promise<ResP> { const u = 
 
 /* El vendedor */
 export async function puestoAceptar(codigo: string): Promise<ResP & { puesto?: string }> { const u = await quien(); return u ? aceptarInvitacion(u.id, u.phone, String(codigo ?? "")) : SIN; }
-export async function puestoGuardar(id: string, x: { vende: Bi; foto: string | null; pagos: string[]; programas: ProgramasIn }): Promise<ResP> { return await como((q) => guardarMiPuesto(q, id, x)); }
+export async function puestoGuardar(id: string, x: { vende: Bi; foto: string | null; pagos: string[]; programas: ProgramasIn; confirmar?: boolean }): Promise<ResP> { return await como((q) => guardarMiPuesto(q, id, x)); }
 export async function puestoPagina(id: string, pagina: string | null): Promise<ResP> { const u = await quien(); return u ? enlazarPagina(u.id, id, pagina === null ? null : String(pagina)) : SIN; }
 export async function puestoProducto(id: string, producto: string | null, x: ProductoIn): Promise<ResP & { id?: string }> { return await como((q) => guardarProducto(q, id, producto, x)); }
 export async function puestoHay(id: string, producto: string, hay: boolean): Promise<ResP> { return await como((q) => hayProducto(q, id, producto, hay === true)); }

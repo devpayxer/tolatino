@@ -22,7 +22,7 @@ async function hacer(negocio: unknown, parte: "cat" | "ord", f: (q: Extract<Quie
 
 export async function puestosAjustes(negocio: string, x: AjustesPuestos): Promise<Res> { return hacer(negocio, "cat", (q) => guardarAjustes(q.negocio, q.actor, x)); }
 export async function puestosGuardar(negocio: string, id: string | null, x: PuestoIn): Promise<Res & { id?: string }> { return hacer(negocio, "cat", (q) => guardarPuesto(q.negocio, q.actor, id, x)); }
-export async function puestosFicha(negocio: string, id: string, x: { vende: Bi; foto: string | null; pagos: string[]; programas: ProgramasIn }): Promise<Res> { return hacer(negocio, "cat", (q) => guardarMiPuesto(q, id, x)); }
+export async function puestosFicha(negocio: string, id: string, x: { vende: Bi; foto: string | null; pagos: string[]; programas: ProgramasIn; confirmar?: boolean }): Promise<Res> { return hacer(negocio, "cat", (q) => guardarMiPuesto(q, id, x)); }
 export async function puestosQuitar(negocio: string, id: string): Promise<Res & { cancelados?: number }> { return hacer(negocio, "cat", (q) => quitarPuesto(q.negocio, q.actor, id)); }
 export async function puestosInvitar(negocio: string, id: string, nombre: string, tel: string): Promise<Res & { codigo?: string }> {
   return hacer(negocio, "cat", (q) => invitarVendedor(q.negocio, q.actor, id, nombre, normalizarTelefono(String(tel ?? "")) ?? ""));

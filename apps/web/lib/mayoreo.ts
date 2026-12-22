@@ -13,7 +13,7 @@ import { diaTexto, esFecha, FRANJA_MIN, franjaTexto, horaPared, horasDeEntrega, 
 import { cobrarAntesDeSalir } from "./encargo-salida";
 import { reglaCargos } from "./margenes";
 import { cargosDe, reglaVistaVale, type ReglaCargos } from "./margenes-calculo";
-import { CAJAS_MAX, comisionMayor, devolucionDeFalta, empaqueTexto, estadoMayoreo, faltaMinimo, impuestoDe, MOTIVOS_CANCELAR, porUnidad, precioCaja, sumar, type Comprador, type Escalon, type EstadoMayoreo, type FormaLocal } from "./mayoreo-comun";
+import { CAJAS_MAX, cambioDeHora, comisionMayor, devolucionDeFalta, empaqueTexto, estadoMayoreo, faltaMinimo, impuestoDe, MOTIVOS_CANCELAR, porUnidad, precioCaja, sumar, type Comprador, type Escalon, type EstadoMayoreo, type FormaLocal } from "./mayoreo-comun";
 import { elegirOpciones, GRUPOS_MERC_SQL, gruposMerc, opcionesDeLinea, sinOpciones, type ElegidaMerc, type GrupoMerc, type OpcionLinea } from "./merc-opciones";
 import { AGOTADO_SQL, QUEDAN_SQL } from "./menu";
 import { notaLinea } from "./nota-linea";
@@ -49,12 +49,25 @@ const BASE: Record<string, Bi> = {
   mayoreo_peso: { es: "Lo que va por peso, por talla o en plan de pagos no se vende por caja.", en: "Items sold by weight, by size or on layaway cannot be sold by the case." },
   mayoreo_dia: { es: "Para venderlo por caja, el producto lleva existencias fijas, no «cantidad por día».", en: "To sell it by the case, the item needs fixed stock, not a daily quantity." },
   mayoreo_escalon: { es: "El precio por cantidad tiene que ser menor que el de una caja.", en: "The quantity price must be lower than the price of one case." },
+  mayoreo_comision: { es: "La comisión del negocio cambió mientras enviabas. Revisa y envía otra vez.", en: "The business’s fee changed while you were sending. Check and send again." },
+  mayoreo_plazo: { es: "Ya no da tiempo a que el mayorista conteste. Elige otro día u otra hora.", en: "There is no longer time for the wholesaler to answer. Choose another day or time." },
+  mayoreo_pago: { es: "Un pedido con entrega se paga con tarjeta en To’Latino.", en: "A delivery order is paid by card on To’Latino." },
+  mayoreo_sube: { es: "Después de pedir, las cajas y el total solo pueden bajar, y antes de aceptar el pedido.", en: "After ordering, the cases and the total can only go down, and only before the order is accepted." },
+  mayoreo_fijo: { es: "Eso no cambia en un pedido ya enviado. Actualiza la pantalla.", en: "That cannot change on an order already sent. Refresh the screen." },
+  mayoreo_aceptado: { es: "Este pedido ya está aceptado: anota lo que falte con «Faltó algo».", en: "This order is already accepted: record what is missing with “Something was missing”." },
+  mayoreo_linea: { es: "La cuenta de un producto cambió. Revisa tu pedido y envíalo otra vez.", en: "The amount for an item changed. Check your order and send it again." },
+  mayoreo_aparte: { es: "Lo que se vende por caja va en su propio pedido al por mayor.", en: "Items sold by the case go in their own wholesale order." },
+  mayoreo_reparto: { es: "Un pedido al por mayor lo lleva el mayorista, no un repartidor.", en: "A wholesale order is delivered by the wholesaler, not by a driver." },
+  encargo_entrega: { es: "Con entrega, el pedido va con tarjeta y con la dirección completa.", en: "For delivery, the order needs a card and the full address." },
   mayoreo_escalon_min: { es: "El primer precio por cantidad va por encima del mínimo de cajas.", en: "The first quantity price must be above the minimum number of cases." },
 };
+const CAMBIO_ALGO: Bi = { es: "Cambió algo de este pedido. Revísalo y envía otra vez.", en: "Something about this order changed. Check it and send again." };
 export function errorMayoreo(e: unknown): Bi | null {
   const x = e as { hint?: string; constraint?: string };
-  return (x?.hint && BASE[x.hint]) || (x?.constraint === "item_mayoreo_escalones" ? { es: "Con más cajas, el precio de cada una tiene que bajar.", en: "With more cases, the price of each one has to go down." } : null);
+  return (x?.hint && BASE[x.hint]) || (x?.constraint === "item_mayoreo_escalones" ? { es: "Con más cajas, el precio de cada una tiene que bajar.", en: "With more cases, the price of each one has to go down." } : /^(mayoreo|encargo)_/.test(x?.hint ?? "") ? CAMBIO_ALGO : null);
 }
+/* Un rechazo de la base se contesta con sus palabras; cualquier otro error sigue siendo un error. */
+const conTexto = async <T extends { ok: boolean }>(f: () => Promise<T>): Promise<T | No> => { try { return await f(); } catch (e) { const m = errorMayoreo(e); if (m) return { ok: false, msg: m }; throw e; } };
 
 /* ── Las reglas del negocio ── */
 export type EstadoMayorista = "confirmado" | "pendiente" | "quitada";
@@ -84,8 +97,8 @@ async function dias(c: Q, r: ReglasMayoreo, b: Base): Promise<DiaMayoreo[]> {
       where o.business_id = $1 and o.kind = 'market_order' and o.status in ('pending', 'confirmed') and o.scheduled_at > now() - interval '1 hour' group by 1, 2, 3`, [b.id, r.tz])).rows;
   const out: DiaMayoreo[] = [];
   for (let i = 0; i <= r.diasMax; i++) {
-    const f = masDias(hoy, i), R = rangosDia(H, de, f), A = rangosDia(H, de, masDias(f, -1));
-    const cabe = (modo: string) => (m: number) => i * 1440 + m - ya >= ADELANTO_MIN && !(i === 0 && b.cerrado) && (U.find((u) => u.d === f && u.v === horaTexto(m) && u.mode === modo)?.n ?? 0) < cap;
+    const f = masDias(hoy, i), R = rangosDia(H, de, f), A = rangosDia(H, de, masDias(f, -1)), salto = cambioDeHora(r.tz, new Date(), f);
+    const cabe = (modo: string) => (m: number) => i * 1440 + m - ya - salto >= ADELANTO_MIN && !(i === 0 && b.cerrado) && (U.find((u) => u.d === f && u.v === horaTexto(m) && u.mode === modo)?.n ?? 0) < cap;
     out.push({ fecha: f, recoger: b.pickup ? horasDeRecogida(R, A).filter(cabe("pickup")).map(horaTexto) : [], entrega: b.delivery ? horasDeEntrega(R, A, b.travel_min, b.last_delivery_min).filter(cabe("delivery")).map(horaTexto) : [] });
   }
   return out;
@@ -192,7 +205,7 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
     await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [p.negocio]);
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, p.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
-    if ((await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'market_order' and status = 'pending'`, [userId])).rows[0]!.n >= 3) alto("Tienes 3 pedidos esperando respuesta. Espera a que te contesten.", "You have 3 orders waiting for a reply. Wait for an answer.");
+    if ((await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'market_order' and mayoreo and status = 'pending'`, [userId])).rows[0]!.n >= 3) alto("Tienes 3 pedidos esperando respuesta. Espera a que te contesten.", "You have 3 orders waiting for a reply. Wait for an answer.");
     const r = await reglasMayoreo(c, p.negocio), b = await base(c, p.negocio);
     if (!vende(r) || !tomaPedidos(b)) return alto("Este negocio no toma pedidos al por mayor en To’Latino ahora.", "This business is not taking wholesale orders on To’Latino now.");
     if (modo === "pickup" ? !b.pickup : !b.delivery) alto(modo === "pickup" ? "Este mayorista no tiene recogida ahora." : "Este mayorista no hace entregas ahora. Recoge en el local.", modo === "pickup" ? "This wholesaler has no pickup now." : "This wholesaler is not delivering now. Pick up at the store.");
@@ -368,7 +381,7 @@ export async function pasoMayoreo(negocio: string, numero: string, paso: PasoMay
    precio de cada caja sigue siendo el que vio, aunque con menos cajas ya no alcance el escalón. */
 export async function proponerMenos(negocio: string, numero: string, hay: { linea: string; q: number }[], actorId: string, alGuardar?: AlGuardar): Promise<{ ok: true; total: number } | No> {
   await vencerMayoreo({ numero });
-  const r = await tx(async (c): Promise<{ ok: true; total: number; id: string } | No> => {
+  const r = await conTexto(() => tx(async (c): Promise<{ ok: true; total: number; id: string } | No> => {
     const o = await tomar(c, numero, { negocio });
     if (!o) return NO_ES;
     if (o.status !== "pending" || !o.aTiempo || o.detalle === "menos") return CAMBIO;
@@ -385,7 +398,7 @@ export async function proponerMenos(negocio: string, numero: string, hay: { line
     await ev(c, o.id, "fewer_proposed", "member", actorId, { es: `Hay menos cajas · nuevo total ${usd(t)}`, en: `Fewer cases · new total ${usd(t)}` });
     await alGuardar?.(c);
     return { ok: true, total: t, id: o.id };
-  });
+  }));
   if (!r.ok) return r;
   await avisar(r.id, "may_menos", { monto: usd(r.total) });
   return { ok: true, total: r.total };
@@ -398,12 +411,12 @@ export async function decidirMenos(userId: string, numero: string, si: boolean, 
   if (!si) {
     const o = (await db().query<{ d: string | null }>(`select status_detail as d from operations where number = $1 and user_id = $2::uuid and mayoreo and status = 'pending'`, [numero, userId])).rows[0];
     if (o?.d !== "menos") return CAMBIO;
-    const r = await cancelarEncargo(userId, numero, "menos");
-    if (!r.ok) return CAMBIO;
+    const r = await conTexto(() => cancelarEncargo(userId, numero, "menos"));
+    if (!r.ok) return "msg" in r ? r : CAMBIO;
     await avisar(r.opId, "biz_may_menos_no", {}); await avisar(r.opId, "may_cx", { dinero: dineroAlCancelar(r.devolucion) });
     return { ok: true, devolucion: r.devolucion };
   }
-  const r = await tx(async (c): Promise<{ ok: true; id: string } | No> => {
+  const r = await conTexto(() => tx(async (c): Promise<{ ok: true; id: string } | No> => {
     await ponerAcceso(c, { sistema: "mayoreo" });
     const o = await tomar(c, numero, { userId });
     if (!o) return NO_ES;
@@ -419,7 +432,7 @@ export async function decidirMenos(userId: string, numero: string, si: boolean, 
     await c.query(`update operations set status = 'confirmed', stage = 'accepted', status_detail = null, confirmed_at = now(), details = details || jsonb_build_object('est_cents', $2::int), updated_at = now() where id = $1::bigint`, [o.id, t.total]);
     await ev(c, o.id, "fewer_accepted", "user", userId, { es: `Aceptó con menos cajas · ${usd(t.total)}`, en: `Accepted with fewer cases · ${usd(t.total)}` });
     return { ok: true, id: o.id };
-  });
+  }));
   if (!r.ok) return r;
   const cobro = await terminarAceptar(r.id);
   if (cobro !== "rechazada" && cobro !== "cancelado") await avisar(r.id, "biz_may_menos_ok", {});
@@ -427,11 +440,11 @@ export async function decidirMenos(userId: string, numero: string, si: boolean, 
 }
 
 /* Después de aceptar faltó algo: vuelve lo de esas cajas y su impuesto, una vez por línea (llave mfal-<línea>). Lo que faltó no vuelve al inventario. Si falta
-   todo, se cancela. Pagando en el local no hay nada que devolver: solo baja lo que debe. */
+   todo antes de entregar, se cancela; si ya se marcó entregado, vuelve todo lo cobrado. Pagando en el local no hay nada que devolver: solo baja lo que debe. */
 export async function faltoMayoreo(negocio: string, numero: string, lineaId: string, cajas: number, actorId: string, alGuardar?: AlGuardar): Promise<{ ok: true; monto: number; devolucion: DevCancelar | null } | No> {
   if (!ID.test(String(lineaId))) return no("Esa línea no existe.", "That line does not exist.");
   const llave = `mfal-${lineaId}`;
-  const r = await tx(async (c): Promise<{ ok: true; id: string; monto: number; pid: string | null; ref: string | null; que: Bi } | No> => {
+  const r = await conTexto(() => tx(async (c): Promise<{ ok: true; id: string; monto: number; pid: string | null; ref: string | null; que: Bi } | No> => {
     await ponerAcceso(c, { sistema: "mayoreo" });
     const o = await tomar(c, numero, { negocio });
     if (!o) return NO_ES;
@@ -441,12 +454,16 @@ export async function faltoMayoreo(negocio: string, numero: string, lineaId: str
     if (!l) return no("Esa línea no existe.", "That line does not exist.");
     if (l.falta) return no("Lo que faltó de esa línea ya se anotó.", "What was missing on that line is already recorded.");
     if (typeof cajas !== "number" || !Number.isInteger(cajas) || cajas < 1 || cajas > l.q) return no(`Pon cuántas faltaron: de 1 a ${l.q}.`, `Enter how many were missing: 1 to ${l.q}.`);
-    if (L.filter((x) => x.st === "ok").every((x) => (x.id === l.id ? cajas : x.falta) === x.q)) return no("Si falta todo, cancela el pedido: se le devuelve completo.", "If everything is missing, cancel the order: it is fully refunded.");
-    const monto = devolucionDeFalta(l, cajas), e = empaqueTexto(l.empaque, cajas), que = { es: `${cajas} ${e.es} de ${l.nombre.es}`, en: `${cajas} ${e.en} of ${l.nombre.en}` };
+    const todo = L.filter((x) => x.st === "ok").every((x) => (x.id === l.id ? cajas : x.falta) === x.q);
+    if (todo && o.status !== "done") return no("Si falta todo, cancela el pedido: se le devuelve completo.", "If everything is missing, cancel the order: it is fully refunded.");
+    let monto = devolucionDeFalta(l, cajas);
+    const e = empaqueTexto(l.empaque, cajas), que = { es: `${cajas} ${e.es} de ${l.nombre.es}`, en: `${cajas} ${e.en} of ${l.nombre.en}` };
     let pid: string | null = null, ref: string | null = null;
     if (o.pago === "app") {
       const p = (await c.query<{ id: string; st: string }>(`select id::text, status as st from payments where operation_id = $1::bigint and kind = 'full' order by payments.id desc limit 1`, [o.id])).rows[0];
       if (!p || p.st === "held") return { ok: false, msg: { es: "El cobro de la tarjeta sigue pendiente. Prueba de nuevo en un momento.", en: "The card charge is still pending. Try again in a moment." } };
+      // Ya entregado y no llegó nada: vuelve todo lo que sigue cobrado, con el envío y los cargos (como el mercado cuando no se vendió nada).
+      if (todo) monto = (await c.query<{ n: number }>(`select p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int as n from payments p where p.id = $1::bigint`, [p.id])).rows[0]!.n;
       const d = await anotarDevolucionPago(c, { paymentId: p.id, centavos: monto, por: "business", actorId, motivo: `Faltó en el pedido ${o.numero}: ${que.es}`.slice(0, 200), idem: llave, nadieMira: true });
       if (!d.ok) return { ok: false, msg: d.msg };
       pid = p.id; ref = d.id;
@@ -455,7 +472,7 @@ export async function faltoMayoreo(negocio: string, numero: string, lineaId: str
     await ev(c, o.id, "missing", "member", actorId, { es: `Faltó: ${que.es} · ${usd(monto)}`, en: `Missing: ${que.en} · ${usd(monto)}` });
     await alGuardar?.(c);
     return { ok: true, id: o.id, monto, pid, ref, que };
-  });
+  }));
   if (!r.ok) return r;
   if (r.ref) await ejecutarDevolucionPago(r.ref, { nadieMira: true });
   const dev = r.pid ? await devDeLaLlave(r.pid, llave) : null;
@@ -467,15 +484,15 @@ export async function faltoMayoreo(negocio: string, numero: string, lineaId: str
 const esMayoreo = async (numero: string) => NUM.test(numero) && !!(await db().query(`select 1 from operations where number = $1 and mayoreo`, [numero])).rowCount;
 export async function cancelarMayoreo(userId: string, numero: string): Promise<{ ok: true; devolucion: DevCancelar } | No> {
   if (!(await esMayoreo(numero))) return NO_ES;
-  const r = await cancelarEncargoCliente(userId, numero, null);
-  return r.ok ? r : no("Este pedido ya no lo puedes cancelar desde aquí: ya lo están armando o falta muy poco. Habla con el negocio.", "You can no longer cancel this order from here: it is being packed or it is too close. Talk to the business.");
+  const r = await conTexto(() => cancelarEncargoCliente(userId, numero, null));
+  return r.ok ? r : "msg" in r ? r : no("Este pedido ya no lo puedes cancelar desde aquí: ya lo están armando o falta muy poco. Habla con el negocio.", "You can no longer cancel this order from here: it is being packed or it is too close. Talk to the business.");
 }
 export async function cancelarMayoreoNegocio(negocio: string, numero: string, motivo: string, actorId: string, alGuardar?: AlGuardar): Promise<{ ok: true; devolucion: DevCancelar } | No> {
   const m = Object.hasOwn(MOTIVOS_CANCELAR, motivo) ? MOTIVOS_CANCELAR[motivo] : undefined;
   if (!m) return no("Elige por qué lo cancelas.", "Choose why you are cancelling.");
   if (!(await esMayoreo(numero))) return NO_ES;
-  const r = await cancelarEncargoNegocio({ negocio, numero, actorId, motivo: m.es, alGuardar });
-  if (!r.ok) return CAMBIO;
+  const r = await conTexto(() => cancelarEncargoNegocio({ negocio, numero, actorId, motivo: m.es, alGuardar }));
+  if (!r.ok) return "msg" in r ? r : CAMBIO;
   await avisarEncargoCanceladoNegocio(r.opId, m, r.devolucion);
   return { ok: true, devolucion: r.devolucion };
 }
@@ -511,7 +528,7 @@ async function avisar(opId: string, tpl: string, x: Record<string, string | Bi>,
 }
 
 /* ── Ver ── */
-export type QuienVe = { userId: string } | { negocio: string; equipo?: boolean /* el equipo mirando el panel: sin los datos del comprador ni las notas */ };
+export type QuienVe = { userId: string } | { negocio: string; equipo?: boolean /* el equipo mirando el panel: sin el nombre, la dirección ni los datos de quien compra, ni las notas */ };
 export type LineaMayoreo = { id: string; nombre: Bi; opciones: OpcionLinea[]; nota: string | null; empaque: string; trae: number; unidad: Bi; pedidas: number; propuestas: number | null; faltaron: number; cajas: number; unidades: number; precio: number; lista: number; escalon: number | null; porUnidad: number; total: number; impuesto: number; tax: number };
 export type PagoMayoreo = { forma: "tarjeta" | "local"; local: FormaLocal | null; estado: "retenido" | "cobrado" | "suelto" | "en_local"; tarjeta: string | null; cobrado: number; devuelto: number; porDevolver: number };
 export type MayoreoVista = {
@@ -527,8 +544,8 @@ export async function vistaMayoreo(numero: string, quien: QuienVe): Promise<Mayo
     envio: number; servicio: number; pequeno: number; pedido: number; pago: string; nota: string | null }>(
     `select o.id::text, o.status, o.stage, o.status_detail as detalle, o.mode as modo, e.fecha::text as fecha, to_char(o.scheduled_at at time zone ci.timezone, 'HH24:MI') as hora, to_char(o.respond_by at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as responde, b.id as bid, b.name as bname,
             case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as addr, b.phone as tel, nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), '') as cliente, o.user_id::text as uid, o.details as det,
-            o.delivery_cents as envio, o.service_fee_cents as servicio, o.small_order_fee_cents as pequeno, o.total_cents as pedido, o.pay_mode as pago, o.customer_note as nota
-       from operations o join operation_encargos e on e.operation_id = o.id join businesses b on b.id = o.business_id join users u on u.id = o.user_id join cities ci on ci.id = o.city_id
+            o.delivery_cents as envio, g.servicio, g.pequeno, o.total_cents as pedido, o.pay_mode as pago, o.customer_note as nota
+       from operations o join operation_encargos e on e.operation_id = o.id join businesses b on b.id = o.business_id join users u on u.id = o.user_id join cities ci on ci.id = o.city_id cross join lateral mayoreo_cargos(o.id) g
       where o.number = $1 and o.mayoreo and ($2::uuid is null or o.user_id = $2::uuid) and ($3::text is null or o.business_id = $3)`, [numero, "userId" in quien ? quien.userId : null, "negocio" in quien ? quien.negocio : null])).rows[0];
   if (!o) return null;
   const L = (await db().query<LineaDb & { trae: number; unidad: Bi; lista: number; escalon: number | null; ops: unknown; nota: string | null }>(
@@ -541,12 +558,12 @@ export async function vistaMayoreo(numero: string, quien: QuienVe): Promise<Mayo
         coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int as pend from payments p where p.operation_id = $1::bigint and p.kind = 'full' order by p.id desc limit 1`, [o.id]),
     qAcceso<Partial<Comprador> & { ordenCompra: string | null }>(acc, `select nombre, giro, telefono, calle, ciudad, estado, zip, orden_compra as "ordenCompra" from operation_comprador where operation_id = $1::bigint and not $2::boolean`, [o.id, equipo]),
     db().query<{ k: string; at: string; t: Bi }>(`select kind as k, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, coalesce(note, '{"es":"","en":""}'::jsonb) as t from operation_events where operation_id = $1::bigint order by operation_events.id`, [o.id])]);
-  const p = P.rows[0], cobrado = !!p && ["captured", "partially_refunded", "refunded"].includes(p.st), subtotal = lineas.reduce((a, l) => a + l.total, 0), impuesto = lineas.reduce((a, l) => a + l.impuesto, 0);
+  const p = P.rows[0], cobrado = !!p && ["captured", "partially_refunded", "refunded"].includes(p.st), subtotal = lineas.reduce((a, l) => a + l.total, 0), nada = !lineas.some((l) => l.cajas > 0) /* faltó todo: tampoco debe el envío ni los cargos (mayoreo_cuenta) */, impuesto = lineas.reduce((a, l) => a + l.impuesto, 0);
   const to = o.det.to as { street?: string; apt?: string | null; zip?: string } | undefined, can = "userId" in quien && (o.status === "pending" || o.status === "confirmed") ? await puedeCancelar(db(), o.id, quien.userId) : null;
   return {
     numero, estado: estadoMayoreo(o.status, o.stage, o.detalle), modo: o.modo, fecha: o.fecha, hora: o.hora, responde: o.status === "pending" ? o.responde : null, cancelable: can && { puede: can.puede, hasta: can.hasta },
-    negocio: { id: o.bid, nombre: o.bname, dir: o.addr ?? "", tel: o.tel }, cliente: o.cliente, dir: to?.street ? { street: to.street, apt: to.apt ?? null, zip: to.zip ?? "" } : null, comprador: C.rows[0] ?? null, lineas,
-    subtotal, impuesto, envio: o.envio, servicio: o.servicio, pequeno: o.pequeno, total: subtotal + impuesto + o.envio + o.servicio + o.pequeno, totalPedido: o.pedido, totalMenos: o.detalle === "menos" && o.status === "pending" ? Number(o.det.menos_cents) : null,
+    negocio: { id: o.bid, nombre: o.bname, dir: o.addr ?? "", tel: o.tel }, cliente: equipo ? null : o.cliente, dir: !equipo && to?.street ? { street: to.street, apt: to.apt ?? null, zip: to.zip ?? "" } : null, comprador: C.rows[0] ?? null, lineas,
+    subtotal, impuesto, envio: nada ? 0 : o.envio, servicio: nada ? 0 : o.servicio, pequeno: nada ? 0 : o.pequeno, total: nada ? 0 : subtotal + impuesto + o.envio + o.servicio + o.pequeno, totalPedido: o.pedido, totalMenos: o.detalle === "menos" && o.status === "pending" ? Number(o.det.menos_cents) : null,
     pago: { forma: o.pago === "app" ? "tarjeta" : "local", local: o.pago === "app" ? null : (o.det.pago_local as FormaLocal) ?? null, estado: o.pago !== "app" ? "en_local" : cobrado ? "cobrado" : p?.st === "held" ? "retenido" : "suelto", tarjeta: p?.tarj ?? null, cobrado: cobrado ? p.monto : 0, devuelto: p?.dev ?? 0, porDevolver: p?.pend ?? 0 },
     nota: equipo ? null : o.nota, eventos: E.rows };
 }
@@ -568,16 +585,16 @@ export async function facturaMayoreo(numero: string, quien: QuienVe): Promise<Fa
 
 /* ── El panel ── */
 export type FilaMayoreo = { numero: string; quien: string; estado: EstadoMayoreo; modo: string; fecha: string; hora: string; cajas: number; total: number; local: boolean; responde: string | null; sinCobrar: boolean };
-/* Lo que espera respuesta, lo aceptado por fecha y lo entregado de los últimos 7 días. */
-export async function mayoreoPanel(negocio: string): Promise<FilaMayoreo[]> {
+/* Lo que espera respuesta, lo aceptado por fecha y lo entregado de los últimos 7 días. equipo: el equipo mirando el panel, sin el nombre de quien compra. */
+export async function mayoreoPanel(negocio: string, equipo: boolean): Promise<FilaMayoreo[]> {
   return (await qAcceso<Omit<FilaMayoreo, "estado"> & { status: string; stage: string | null; detalle: string | null }>({ negocio },
-    `select o.number as numero, coalesce((select k.nombre from operation_comprador k where k.operation_id = o.id), nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '') as quien, o.status, o.stage, o.status_detail as detalle, o.mode as modo,
+    `select o.number as numero, case when $2::boolean then '' else coalesce((select k.nombre from operation_comprador k where k.operation_id = o.id), nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '') end as quien, o.status, o.stage, o.status_detail as detalle, o.mode as modo,
             e.fecha::text as fecha, to_char(o.scheduled_at at time zone ci.timezone, 'HH24:MI') as hora, (select coalesce(sum(case when l.status = 'ok' then l.qty - m.q_falta else 0 end), 0)::int from operation_lines l join operation_line_mayoreo m on m.line_id = l.id where l.operation_id = o.id) as cajas,
-            coalesce((o.details->>'est_cents')::int, o.total_cents) as total, o.pay_mode = 'local' as local, case when o.status = 'pending' then to_char(o.respond_by at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') end as responde,
+            mayoreo_debe(o.id) as total, o.pay_mode = 'local' as local, case when o.status = 'pending' then to_char(o.respond_by at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') end as responde,
             exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'full' and p.status = 'held') and o.status = 'confirmed' as "sinCobrar"
        from operation_encargos e join operations o on o.id = e.operation_id join users u on u.id = o.user_id join cities ci on ci.id = o.city_id
       where e.business_id = $1 and e.mayoreo and (o.status in ('pending', 'confirmed') or o.status = 'done' and o.done_at > now() - interval '7 days')
-      order by o.status = 'pending' desc, o.status = 'done', o.scheduled_at, o.id limit 200`, [negocio])).rows.map(({ status, stage, detalle, ...x }) => ({ ...x, estado: estadoMayoreo(status, stage, detalle) }));
+      order by o.status = 'pending' desc, o.status = 'done', o.scheduled_at, o.id limit 200`, [negocio, equipo !== false /* sin decirlo, tampoco sale */])).rows.map(({ status, stage, detalle, ...x }) => ({ ...x, estado: estadoMayoreo(status, stage, detalle) }));
 }
 export type ProductoPanel = { id: string; nombre: Bi; cents: number; mayoreo: { on: boolean; empaque: string; trae: number; unidad: Bi; sueltas: boolean; min: number; escalones: Escalon[] } | null; no: Bi | null };
 /* Los productos del mayorista con su caja (o por qué ese no puede ir por caja). */

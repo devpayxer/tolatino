@@ -6,7 +6,7 @@ import { facturaDe, renglones } from "@/lib/mayoreo-factura";
 import { Factura } from "./Factura";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Factura · To'Latino" };
+export const metadata: Metadata = { title: "Factura · To'Latino", robots: { index: false, follow: false } };
 
 /* P-3 · La factura en pantalla. ?negocio= la abre el mayorista desde su panel; sin él, quien hizo el pedido. */
 export default async function Page({ params, searchParams }: { params: Promise<{ num: string }>; searchParams: Promise<{ negocio?: string }> }) {

@@ -28,6 +28,11 @@ export function proximoEscalon(lista: number, escalones: Escalon[], cajas: numbe
 export const porUnidad = (cents: number, trae: number): number => (trae > 0 ? Math.round(cents / trae) : cents);
 export const impuestoDe = (total: number, pct: number): number => Math.round((total * pct) / 100);
 export const comisionMayor = (subtotal: number, bp: number): number => Math.max(0, Math.floor((Math.round(subtotal) * bp + 5000) / 10000));
+/* Los minutos que el reloj de la ciudad se adelanta entre ahora y el mediodía de ese día (el cambio de hora de primavera); 0 los demás días. */
+export function cambioDeHora(tz: string, ahora: Date, fecha: string): number {
+  const off = (d: Date) => { const m = /GMT([+-])(\d{2}):(\d{2})/.exec(new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "longOffset" }).formatToParts(d).find((x) => x.type === "timeZoneName")?.value ?? ""); return m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : 0; };
+  return Math.max(0, off(new Date(`${fecha}T17:00:00Z`)) - off(ahora));
+}
 /* Lo que falta para el mínimo del pedido (en dinero, sin impuesto ni envío); 0 = ya llegó. */
 export const faltaMinimo = (subtotal: number, minimo: number): number => Math.max(0, minimo - subtotal);
 

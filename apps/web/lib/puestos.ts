@@ -42,6 +42,12 @@ const BASE: Record<string, Bi> = {
   puesto_pendientes: { es: "Tienes varios apartados sin contestar. Espera la respuesta o cancela uno.", en: "You have several unanswered reservations. Wait for an answer or cancel one." },
   puesto_producto: { es: "Un producto cambió o ya no está para ese día. Revisa tu apartado.", en: "An item changed or is not available for that day. Check your reservation." },
   puesto_tope: { es: "No queda tanto para ese día.", en: "There is not that much left for that day." },
+  puesto_propio: { es: "Este puesto lo llevas tú: no hace falta apartar en él.", en: "You run this stall: there is no need to reserve at it." },
+  puesto_fijo: { es: "Eso ya no se puede cambiar. Actualiza la pantalla.", en: "That can no longer be changed. Refresh the screen." },
+  puesto_paso: { es: "Este apartado ya cambió. Actualiza la pantalla.", en: "This reservation already changed. Refresh the screen." },
+  puesto_del_equipo: { es: "Eso lo decide el equipo de To’Latino.", en: "The To’Latino team decides that." },
+  puesto_invitacion: { es: "Ese código ya no sirve. Crea uno nuevo.", en: "That code no longer works. Create a new one." },
+  puesto_no_borrar: { es: "Eso no se borra. Actualiza la pantalla.", en: "That cannot be deleted. Refresh the screen." },
   puesto_del_mercado: { es: "Eso lo cambia el mercado.", en: "The market changes that." },
 };
 export function errorPuestos(e: unknown): Bi | null { const h = (e as { hint?: string })?.hint; return (h && BASE[h]) || null; }
@@ -188,6 +194,7 @@ export async function apartar(userId: string, p: ApartarIn): Promise<ApartarOut>
       if (!r || !r.activo || !s.vivo) return alto(no("Ese puesto ya no está en el mercado.", "That stall is no longer at the market."));
       if (!r.on) return alto(LUEGO);
       if (!r.apartar) return alto(no("Este mercado no aparta por la app. Puedes comprarlo allá.", "This market does not take reservations in the app. You can buy it there."));
+      if (s.vendedor === userId) return alto({ ok: false, msg: BASE.puesto_propio! });
       const { H, de } = await calendario(c, r), d = proximoDia(H, de, r, { dias: s.dias, noVa: s.no_va });
       if (!cerca(d, r.fecha)) return alto({ ...no("El mercado no abre en estos días.", "The market is not open in the coming days."), fecha: true });
       if (d.fecha !== p.fecha) { const t = diaTexto(d.fecha); return alto({ ...no(`Se aparta para el próximo día de mercado: ${t.es}. Revisa y vuelve a intentar.`, `You reserve for the next market day: ${t.en}. Check and try again.`), fecha: true }); }
@@ -242,6 +249,8 @@ async function mandarPendientes(ids: string[]): Promise<void> {
   if (!ids.length) return;
   for (const a of await leerAviso(ids)) {
     if (!a.aviso) continue;
+    // La cuenta que se borró canceló lo suyo (users_puestos_soltar): se le dice al puesto, no a la persona, y sin decir por qué.
+    if (a.aviso === "pst_cx_vend") { if ((await avisarPuesto(a.id, "cancelado")) !== false) await qAcceso(SIS, `update puesto_apartados set aviso_pendiente = null where id = $1::bigint and aviso_pendiente = $2`, [a.id, a.aviso]); continue; }
     const que = { es: (a.faltan ?? []).map((x) => x.es).join(", "), en: (a.faltan ?? []).map((x) => x.en).join(", ") };
     const vez = a.aviso === "pst_falta" ? `${a.aviso}:${a.id}:${(a.faltan ?? []).length}` : `${a.aviso}:${a.id}`;
     const motivo = MOTIVOS[a.motivo ?? "otro"] ?? MOTIVOS.otro!;
@@ -250,12 +259,12 @@ async function mandarPendientes(ids: string[]): Promise<void> {
   }
 }
 /* A quien lleva el puesto: el vendedor o, si no hay, el mercado. */
-async function avisarPuesto(id: string, que: "nuevo" | "cancelado"): Promise<void> {
+async function avisarPuesto(id: string, que: "nuevo" | "cancelado"): Promise<unknown> {
   const a = (await leerAviso([id]))[0];
   if (!a) return;
   const v = { cliente: a.cliente, puesto: a.puesto, num: a.numero, dia: diaTexto(a.fecha), responde: momentoTexto(a.responde) }, ref: [string, string] = ["puesto", a.numero];
-  if (a.vendedor) await avisar(a.vendedor, que === "nuevo" ? "pst_nuevo" : "pst_cx_vend", v, { href: `/puesto/${a.pid}`, ref, unaVez: `pst-${que}:${a.id}` });
-  else await avisarNegocio(a.negocio, que === "nuevo" ? "biz_pst_nuevo" : "biz_pst_cx", v, { href: `/panel/${a.negocio}/puestos`, ref, unaVez: `pst-${que}:${a.id}` });
+  return a.vendedor ? avisar(a.vendedor, que === "nuevo" ? "pst_nuevo" : "pst_cx_vend", v, { href: `/puesto/${a.pid}`, ref, unaVez: `pst-${que}:${a.id}` })
+    : avisarNegocio(a.negocio, que === "nuevo" ? "biz_pst_nuevo" : "biz_pst_cx", v, { href: `/panel/${a.negocio}/puestos`, ref, unaVez: `pst-${que}:${a.id}` });
 }
 
 /* Cancelar varios de una vez (el día no abre, el puesto no va, To'Latino lo ocultó): cada fila pasa una sola vez y con su aviso anotado. */
@@ -303,7 +312,20 @@ export async function cancelarMiApartado(userId: string, numero: string): Promis
   return { ok: true };
 }
 
-/* ── Quien lleva el puesto: el vendedor (/puesto/[id]) o el mercado (panel) ── */
+/* Cuántos apartados de puesto tiene en Mis pedidos (los que siguen y los de antes). */
+export async function contarApartados(userId: string): Promise<number> {
+  return UUID.test(userId) ? (await qAcceso<{ n: number }>({ usuario: userId }, `select count(*)::int as n from puesto_apartados where user_id = $1::uuid`, [userId])).rows[0]!.n : 0;
+}
+/* Los que esperan respuesta en ese mercado: la cifra de Hoy. */
+export async function puestosPorContestar(negocio: string): Promise<number> {
+  return NEG.test(negocio) ? (await qAcceso<{ n: number }>({ negocio }, `select count(*)::int as n from puesto_apartados a where a.business_id = $1 and a.estado = 'pendiente' and a.responde_antes > now()`, [negocio])).rows[0]!.n : 0;
+}
+
+/* ── Quien lleva el puesto: el vendedor (/puesto/[id]) o el mercado (panel) ──
+   ve: las partes de quien pregunta por el mercado. Sin «Hoy y pedidos» (ord) no se lee ningún apartado; sin «Lo que vendes» (cat), ni la invitación. El equipo de
+   To'Latino mirando el panel no tiene ninguna de las dos. Lo que no se dice, no sale. El vendedor ve lo de su puesto. */
+export type VePuestos = { cat: boolean; ord: boolean };
+const NADA: VePuestos = { cat: false, ord: false };
 export type ApartadoPuesto = { numero: string; estado: EstadoApartado; cliente: string; fecha: string; dia: Bi; responde: Bi; empezo: boolean; motivo: Bi | null; por: string | null; total: number; nota: string | null; lineas: ApartadoCliente["lineas"] };
 export type ProductoMio = { id: string; nombre: Bi; detalle: Bi; por: string; cents: number; foto: string | null; fotoId: string | null; tope: number | null; hasta: string | null; esta: boolean; oculto: string | null };
 export type MiPuesto = { id: string; nombre: string; lugar: string | null; vende: Bi; foto: string | null; fotoId: string | null; dias: number[]; pagos: string[]; programas: { snap: boolean; wic: boolean; mayores: boolean; at: string | null; vencido: boolean }; pagina: { id: string; nombre: string } | null; oculto: string | null;
@@ -314,9 +336,9 @@ export async function misPuestos(userId: string): Promise<{ id: string; nombre: 
     `select p.id::text, p.nombre, b.name as negocio, (select count(*)::int from puesto_apartados a where a.puesto_id = p.id and a.estado = 'pendiente' and a.responde_antes > now()) as pendientes
        from mercado_puestos p join businesses b on b.id = p.business_id where p.vendedor_id = $1::uuid and p.removed_at is null order by p.nombre, p.id limit 50`, [userId])).rows;
 }
-export async function miPuesto(q: Quien, id: string): Promise<MiPuesto | null> {
+export async function miPuesto(q: Quien, id: string, ve: VePuestos = NADA): Promise<MiPuesto | null> {
   if (!ID.test(String(id))) return null;
-  const mio = "vendedor" in q;
+  const mio = "vendedor" in q, conAp = mio || ve.ord === true;
   return txAcceso(accesoDe(q), async (c) => {
     const p = (await c.query<FilaPuesto & { negocio: string; negocioNombre: string; foto_media: string | null; status: string; hidden_reason: string | null; at: string | null }>(
       `select p.id::text, p.nombre, p.lugar, p.vende, ${FOTO("p.foto_media")} as foto, p.foto_media::text, p.dias, p.no_va::text[], p.pagos, p.snap, p.wic, p.mayores, p.programas_at::text as at, case when ${VIGENTE("p", "ci.timezone")} then p.programas_at::text end as confirmado,
@@ -328,7 +350,7 @@ export async function miPuesto(q: Quien, id: string): Promise<MiPuesto | null> {
     if (!r) return null;
     const { H, de } = await calendario(c, r), d = proximoDia(H, de, r, { dias: p.dias, noVa: p.no_va });
     const I = (await c.query<FilaProd>(`${PRODUCTOS} where i.puesto_id = $1::bigint ${EN_LISTA}`, [id])).rows;
-    const A = (await c.query<FilaAp>(`${APARTADOS} where a.puesto_id = $1::bigint and (a.estado in ('pendiente', 'aceptado') or a.fecha >= $2::date - 7) order by (a.estado = 'pendiente') desc, a.fecha, a.id limit 300`, [id, r.fecha])).rows;
+    const A = !conAp ? [] : (await c.query<FilaAp>(`${APARTADOS} where a.puesto_id = $1::bigint and (a.estado in ('pendiente', 'aceptado') or a.fecha >= $2::date - 7) order by (a.estado = 'pendiente') desc, a.fecha, a.id limit 300`, [id, r.fecha])).rows;
     const viejas = I.filter((x) => x.hasta && !estaSemana(x.hasta, d?.fecha ?? null)), ultima = viejas.map((x) => x.hasta!).sort().at(-1);
     return { id: p.id, nombre: p.nombre, lugar: p.lugar, vende: p.vende, foto: p.foto, fotoId: p.foto_media, dias: p.dias, pagos: p.pagos, programas: { snap: p.snap, wic: p.wic, mayores: p.mayores, at: p.at, vencido: !!p.at && !p.confirmado }, pagina: p.pagina ? { id: p.pagina, nombre: p.paginaNombre ?? "" } : null,
       oculto: p.status === "hidden" ? p.hidden_reason ?? "" : null, negocio: { id: p.negocio, nombre: p.negocioNombre }, proximo: d ? { fecha: d.fecha, dia: diaTexto(d.fecha), abre: d.abre, cierra: d.cierra } : null, noVa: p.no_va.filter((x) => x >= r.fecha).sort(), renovables: viejas.filter((x) => x.hasta === ultima).length,
@@ -354,8 +376,9 @@ const pagosDe = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x 
 export type ProgramasIn = { snap: boolean; wic: boolean; mayores: boolean };
 const programasDe = (v: unknown): ProgramasIn => { const x = (v && typeof v === "object" ? v : {}) as Record<string, unknown>; return { snap: x.snap === true, wic: x.wic === true, mayores: x.mayores === true }; };
 
-/* Lo que cambia quien lleva el puesto: qué vende, la foto, cómo se le paga y qué programas acepta (guardar es confirmar: pone la fecha de hoy). */
-export async function guardarMiPuesto(q: Quien, id: string, x: { vende: Bi; foto: string | null; pagos: string[]; programas: ProgramasIn }): Promise<ResP> {
+/* Lo que cambia quien lleva el puesto: qué vende, la foto, cómo se le paga y qué programas acepta. La fecha
+   de confirmación (programas_at) solo cambia si cambian los programas o si lo confirma a propósito (confirmar). */
+export async function guardarMiPuesto(q: Quien, id: string, x: { vende: Bi; foto: string | null; pagos: string[]; programas: ProgramasIn; confirmar?: boolean }): Promise<ResP> {
   const vende = dosTextos(x?.vende, 140), pagos = pagosDe(x?.pagos), g = programasDe(x?.programas);
   if (vende.es.length > 140 || vende.en.length > 140) return no("Di qué vendes en 140 letras o menos.", "Say what you sell in 140 characters or fewer.");
   if (!sinContacto(vende)) return CONTACTO;
@@ -364,9 +387,9 @@ export async function guardarMiPuesto(q: Quien, id: string, x: { vende: Bi; foto
     if (!p) return NO_PUESTO;
     const foto = await fotoDe(c, actorDe(q), x?.foto, p.foto);
     if (foto === undefined) return FOTO_MAL;
-    await c.query(`update mercado_puestos p set vende = $2::jsonb, foto_media = $3::uuid, pagos = $4, snap = $5, wic = $6, mayores = $7, programas_at = case when $5 or $6 or $7 then (now() at time zone ci.timezone)::date end, updated_at = now() from cities ci where p.id = $1::bigint and ci.id = p.city_id`,
-      [p.id, JSON.stringify(vende), foto, pagos, g.snap, g.wic, g.mayores]);
-    await auditar(c, actorDe(q), "puesto.editar", p, null, { puesto: p.nombre, vende, pagos, ...g });
+    await c.query(`update mercado_puestos p set vende = $2::jsonb, foto_media = $3::uuid, pagos = $4, snap = $5, wic = $6, mayores = $7, programas_at = case when not ($5::boolean or $6::boolean or $7::boolean) then null when $8::boolean or (p.snap, p.wic, p.mayores) is distinct from ($5::boolean, $6::boolean, $7::boolean) then (now() at time zone ci.timezone)::date else p.programas_at end, updated_at = now() from cities ci where p.id = $1::bigint and ci.id = p.city_id`,
+      [p.id, JSON.stringify(vende), foto, pagos, g.snap, g.wic, g.mayores, x?.confirmar === true]);
+    await auditar(c, actorDe(q), "puesto.editar", p, null, { puesto: p.nombre, vende, pagos, ...g, confirmar: x?.confirmar === true });
     return { ok: true };
   }));
 }
@@ -546,10 +569,10 @@ export async function hoyNoAbrimos(negocio: string, actor: string, fecha: string
 }
 
 /* ── El panel del mercado: ajustes, puestos e invitaciones ── */
-export type AjustesPuestos = { apartar: boolean; corteH: number | null; pagos: string[]; programas: ProgramasIn };
-export type PuestoPanel = { id: string; nombre: string; lugar: string | null; vende: Bi; dias: number[]; vendedor: { nombre: string; desde: string } | null; invitacion: { nombre: string; tel: string; codigo: string; vence: string } | null; productos: number; pendientes: number; proximos: number; noVa: string[]; oculto: string | null };
-export type PanelPuestos = { disponible: boolean; pidePro: boolean; ajustes: AjustesPuestos & { at: string | null; vencido: boolean; corteDeFabrica: number }; proximo: (Dia & { dia: Bi }) | null; apartados: number; puestos: PuestoPanel[] };
-export async function puestosPanel(negocio: string): Promise<PanelPuestos | null> {
+export type AjustesPuestos = { apartar: boolean; corteH: number | null; pagos: string[]; programas: ProgramasIn; confirmar?: boolean };
+export type PuestoPanel = { id: string; nombre: string; lugar: string | null; vende: Bi; dias: number[]; vendedor: { nombre: string; desde: string } | null; invitacion: { nombre: string; tel: string; codigo: string; vence: string } | null; invitado: boolean; productos: number; pendientes: number; proximos: number; noVa: string[]; oculto: string | null };
+export type PanelPuestos = { disponible: boolean; pidePro: boolean; ajustes: Omit<AjustesPuestos, "confirmar"> & { at: string | null; vencido: boolean; corteDeFabrica: number }; proximo: (Dia & { dia: Bi }) | null; apartados: number; puestos: PuestoPanel[] };
+export async function puestosPanel(negocio: string, ve: VePuestos = NADA): Promise<PanelPuestos | null> {
   if (!NEG.test(negocio)) return null;
   return txAcceso({ negocio }, async (c) => {
     const r = await reglas(c, negocio);
@@ -558,11 +581,11 @@ export async function puestosPanel(negocio: string): Promise<PanelPuestos | null
     const x = (await c.query<{ at: string | null; apartar: boolean; pide: boolean; corte: number }>(`select a.programas_at::text as at, coalesce(a.apartar, true) as apartar, ${cfgSql("puestos_pide_pro")}::int = 1 and coalesce(s.plan, 'free') <> 'pro' as pide, ${cfgSql("puestos_corte_h")}::int as corte
        from businesses b left join puestos_ajustes a on a.business_id = b.id left join business_stats_cache s on s.business_id = b.id where b.id = $1`, [negocio])).rows[0]!;
     const P = (await c.query<Omit<PuestoPanel, "vendedor" | "invitacion"> & { vend: string | null; desde: string | null; inombre: string | null; tel: string | null; codigo: string | null; vence: string | null }>(
-      `select p.id::text, p.nombre, p.lugar, p.vende, p.dias, u.first_name as vend, to_char(p.vendedor_at at time zone $2, 'YYYY-MM-DD') as desde, i.nombre as inombre, i.telefono as tel, i.codigo, to_char(i.vence_at at time zone $2, 'YYYY-MM-DD') as vence,
-              (select count(*)::int from puesto_productos z where z.puesto_id = p.id and z.removed_at is null) as productos, (select count(*)::int from puesto_apartados a where a.puesto_id = p.id and a.estado = 'pendiente' and a.responde_antes > now()) as pendientes,
-              (select count(*)::int from puesto_apartados a where a.puesto_id = p.id and a.estado = 'aceptado' and a.cierra_at > now()) as proximos, array(select x::text from unnest(p.no_va) x where x >= $3::date order by x) as "noVa", case when p.status = 'hidden' then coalesce(p.hidden_reason, '') end as oculto
+      `select p.id::text, p.nombre, p.lugar, p.vende, p.dias, u.first_name as vend, to_char(p.vendedor_at at time zone $2, 'YYYY-MM-DD') as desde, i.id is not null as invitado, case when $4::boolean then i.nombre end as inombre, case when $4::boolean then i.telefono end as tel, case when $4::boolean then i.codigo end as codigo, to_char(i.vence_at at time zone $2, 'YYYY-MM-DD') as vence,
+              (select count(*)::int from puesto_productos z where z.puesto_id = p.id and z.removed_at is null) as productos, case when $5::boolean then (select count(*)::int from puesto_apartados a where a.puesto_id = p.id and a.estado = 'pendiente' and a.responde_antes > now()) else 0 end as pendientes,
+              case when $5::boolean then (select count(*)::int from puesto_apartados a where a.puesto_id = p.id and a.estado = 'aceptado' and a.cierra_at > now()) else 0 end as proximos, array(select x::text from unnest(p.no_va) x where x >= $3::date order by x) as "noVa", case when p.status = 'hidden' then coalesce(p.hidden_reason, '') end as oculto
          from mercado_puestos p left join users u on u.id = p.vendedor_id left join puesto_invitaciones i on i.puesto_id = p.id and i.estado = 'abierta' and i.vence_at > now()
-        where p.business_id = $1 and p.removed_at is null order by p.nombre, p.id limit 200`, [negocio, r.tz, r.fecha])).rows;
+        where p.business_id = $1 and p.removed_at is null order by p.nombre, p.id limit 200`, [negocio, r.tz, r.fecha, ve.cat === true, ve.ord === true])).rows;
     return { disponible: r.on, pidePro: x.pide, ajustes: { apartar: x.apartar, corteH: r.corteSuyo, pagos: r.pagos, programas: { snap: r.snap, wic: r.wic, mayores: r.mayores }, at: x.at, vencido: !!x.at && !r.confirmado, corteDeFabrica: x.corte },
       proximo: d ? { ...d, dia: diaTexto(d.fecha) } : null, apartados: P.reduce((n, p) => n + p.pendientes + p.proximos, 0),
       puestos: P.map(({ vend, desde, inombre, tel, codigo, vence, ...p }) => ({ ...p, vendedor: desde ? { nombre: primerNombre(vend), desde } : null, invitacion: codigo ? { nombre: inombre ?? "", tel: tel ?? "", codigo, vence: vence ?? "" } : null })) };
@@ -576,9 +599,10 @@ export async function guardarAjustes(negocio: string, actor: string, x: AjustesP
     const r = await reglas(c, negocio);
     if (!r) return { ok: false, msg: BASE.puesto_mercado! };
     await c.query(`insert into puestos_ajustes (business_id, city_id, apartar, corte_h, pagos, snap, wic, mayores, programas_at) values ($1, $2, $3, $4, $5, $6, $7, $8, case when $6 or $7 or $8 then $9::date end)
-      on conflict (business_id) do update set apartar = excluded.apartar, corte_h = excluded.corte_h, pagos = excluded.pagos, snap = excluded.snap, wic = excluded.wic, mayores = excluded.mayores, programas_at = excluded.programas_at, updated_at = now()`,
-      [negocio, r.ciudad, x.apartar, corte, pagos, g.snap, g.wic, g.mayores, r.fecha]);
-    await auditar(c, actor, "puestos.ajustes", { negocio, ciudad: r.ciudad }, { corteH: r.corteSuyo, pagos: r.pagos, snap: r.snap, wic: r.wic, mayores: r.mayores }, { apartar: x.apartar, corteH: corte, pagos, ...g });
+      on conflict (business_id) do update set apartar = excluded.apartar, corte_h = excluded.corte_h, pagos = excluded.pagos, snap = excluded.snap, wic = excluded.wic, mayores = excluded.mayores,
+        programas_at = case when excluded.programas_at is null or $10::boolean or (puestos_ajustes.snap, puestos_ajustes.wic, puestos_ajustes.mayores) is distinct from (excluded.snap, excluded.wic, excluded.mayores) then excluded.programas_at else puestos_ajustes.programas_at end, updated_at = now()`,
+      [negocio, r.ciudad, x.apartar, corte, pagos, g.snap, g.wic, g.mayores, r.fecha, x.confirmar === true]);
+    await auditar(c, actor, "puestos.ajustes", { negocio, ciudad: r.ciudad }, { corteH: r.corteSuyo, pagos: r.pagos, snap: r.snap, wic: r.wic, mayores: r.mayores }, { apartar: x.apartar, corteH: corte, pagos, ...g, confirmar: x.confirmar === true });
     return { ok: true };
   }));
 }
@@ -663,7 +687,7 @@ export async function invitarVendedor(negocio: string, actor: string, id: string
         if ((await c.query<{ n: number }>(`select count(*)::int as n from puesto_invitaciones where business_id = $1 and created_at > now() - interval '1 day'`, [negocio])).rows[0]!.n >= INVITACIONES_DIA) return no("Invitaste a muchos vendedores hoy. Prueba mañana.", "You invited many vendors today. Try tomorrow.");
         await cerrarInvitacion(c, p.id, "anulada");
         await c.query(`insert into puesto_invitaciones (puesto_id, business_id, city_id, nombre, telefono, codigo) values ($1::bigint, $2, $3, $4, $5, $6)`, [p.id, p.negocio, p.ciudad, n, tel, codigo]);
-        await auditar(c, actor, "puesto.invitar", p, null, { puesto: p.nombre, nombre: n, telefono: `··${tel.slice(-4)}` });
+        await auditar(c, actor, "puesto.invitar", p, null, { puesto: p.nombre, telefono: `··${tel.slice(-4)}` });
         return { ok: true, codigo };
       }));
     } catch (e) { const x = e as { code?: string; constraint?: string }; if (x.code !== "23505" || x.constraint !== "puesto_invitaciones_codigo_idx") throw e; }

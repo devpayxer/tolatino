@@ -22,7 +22,7 @@ import { hoyMayoreo, mayoreoDetalle, type MayPanel } from "./Mayoreo";
 
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Bi = { es: string; en: string };
-export type MercPanel = { may?: MayPanel; hoy?: FilaMerc[]; det?: MercadoVista | null; prods?: { id: string; name: Bi; cents: number; k: string }[]; aj?: AjustesPed };
+export type MercPanel = { may?: MayPanel; pst?: number /* P-3 · apartados de puesto por contestar */; hoy?: FilaMerc[]; det?: MercadoVista | null; prods?: { id: string; name: Bi; cents: number; k: string }[]; aj?: AjustesPed };
 import { usd as money } from "@/lib/dinero-comun";
 import { notaAlSoltar } from "@/lib/devolucion-cancelar";
 

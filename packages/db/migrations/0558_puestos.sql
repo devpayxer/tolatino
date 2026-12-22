@@ -168,10 +168,9 @@ create table if not exists puesto_apartado_lineas (
 );
 create index if not exists puesto_apartado_lineas_producto_idx on puesto_apartado_lineas (producto_id);
 
--- ── Nada se borra (la purga de una cuenta sí saca la invitación que lleva su teléfono) ──
+-- ── Nada se borra (la invitación se vacía sola: al usarse, al anularse o a los 7 días) ──
 create or replace function puestos_no_borrar() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 begin
-  if tg_table_name = 'puesto_invitaciones' and current_setting('tl.purga', true) = 'si' then return old; end if;
   raise exception '%: no se borra; cambia de estado', tg_table_name using errcode = '23514', hint = 'puesto_no_borrar';
 end $$;
 revoke execute on function puestos_no_borrar() from public;
@@ -248,12 +247,14 @@ create trigger puesto_invitaciones_antes before insert or update on puesto_invit
 
 -- ── Un apartado: nace pendiente y antes del corte, con su tope por persona (candado); después solo cambia de estado, por su camino ──
 create or replace function puesto_apartados_antes() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
-declare p record; u uuid := (select acceso_usuario());
+-- Dentro de otro disparador (la cuenta que se borra: users_puestos_soltar) no actúa la persona, sino la base.
+declare p record; u uuid := case when pg_trigger_depth() > 1 then null else (select acceso_usuario()) end;
 begin
   if tg_op = 'INSERT' then
-    select x.business_id, x.city_id, x.status, x.removed_at, x.no_va into p from mercado_puestos x where x.id = new.puesto_id;
+    select x.business_id, x.city_id, x.status, x.removed_at, x.no_va, x.vendedor_id into p from mercado_puestos x where x.id = new.puesto_id;
     new.business_id := p.business_id; new.city_id := p.city_id;
     if p.status <> 'live' or p.removed_at is not null or new.fecha = any(p.no_va) then raise exception 'puesto_apartados: ese puesto no está' using errcode = '23514', hint = 'puesto_no_esta'; end if;
+    if p.vendedor_id = new.user_id then raise exception 'puesto_apartados: quien lleva el puesto no aparta en él' using errcode = '23514', hint = 'puesto_propio'; end if;
     if new.estado <> 'pendiente' or new.corte_at <= now() or new.responde_antes <= now() then raise exception 'puesto_apartados: nace pendiente y antes del corte' using errcode = '23514', hint = 'puesto_corte'; end if;
     perform pg_advisory_xact_lock(hashtextextended('puestos-persona:' || new.user_id::text, 0));
     if (select count(*) from puesto_apartados a where a.user_id = new.user_id and a.estado = 'pendiente') >= cfg_int('puestos_pendientes_max') then
@@ -308,11 +309,15 @@ revoke execute on function puesto_apartado_lineas_antes() from public;
 drop trigger if exists puesto_apartado_lineas_antes on puesto_apartado_lineas;
 create trigger puesto_apartado_lineas_antes before insert or update on puesto_apartado_lineas for each row execute function puesto_apartado_lineas_antes();
 
--- ── La cuenta que se borra, se bloquea o se fusiona deja de llevar su puesto en ese momento: vuelve al mercado ──
+-- ── La cuenta que se borra, se bloquea o se fusiona deja de llevar su puesto en ese momento: vuelve al mercado. La que se borra cancela además lo que tenía
+--    apartado, y su aviso al puesto queda pendiente (dice que canceló, no por qué). En una fusión sus apartados siguen, en la cuenta que queda ──
 create or replace function users_puestos_soltar() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if (new.delete_at is not null and old.delete_at is null) or (new.status in ('deleted_pending', 'deleted', 'banned', 'merged') and new.status is distinct from old.status) then
     update mercado_puestos set vendedor_id = null, vendedor_at = null, pagina_id = null, updated_at = now() where vendedor_id = new.id;
+  end if;
+  if (new.delete_at is not null and old.delete_at is null) or (new.status in ('deleted_pending', 'deleted') and new.status is distinct from old.status) then
+    update puesto_apartados set estado = 'cancelado', por = 'cliente', cerrado_at = now(), aviso_pendiente = 'pst_cx_vend' where user_id = new.id and estado in ('pendiente', 'aceptado');
   end if;
   return null;
 end $$;
