@@ -51,15 +51,22 @@ export async function recalcularProxima(negocio: string) {
 }
 
 /* El barrido (cada minuto): quien nunca se calculó, quien cambió de día o ya no llega a esa hora, quien tuvo un movimiento en su agenda, y todos cada hora (horario,
-   equipo, precios). Por lotes, del más viejo al más nuevo. */
+   equipo, precios). Quien apagó sus citas entra mientras tenga puesta una etiqueta de aquí: se le quita. Por lotes, del más viejo al más nuevo. */
 export async function barrerProximaHora(): Promise<number> {
   const L = (await db().query<{ id: string }>(
     `select b.id from businesses b join cities ci on ci.id = b.city_id cross join lateral (select b.category_attrs->'prox' as p, (b.category_attrs->'prox'->>'calc')::timestamptz as calc) x
-      where b.category_id = any($1::text[]) and b.status = 'active' and 'citas' = any(b.modules_on)
+      where b.category_id = any($1::text[]) and b.status = 'active' and ('citas' = any(b.modules_on) or b.category_attrs->'tarjeta' ? 'eta' and b.category_attrs ? 'prox')
         and (case when x.p is null then b.category_attrs->'tarjeta'->'eta' is null
-             else x.calc < now() - interval '1 hour' or (x.p->>'at')::timestamptz <= now() or (x.p->>'dia')::date <> (now() at time zone ci.timezone)::date
+             else x.calc < now() - interval '1 hour' or not 'citas' = any(b.modules_on) or (x.p->>'at')::timestamptz <= now() or (x.p->>'dia')::date <> (now() at time zone ci.timezone)::date
                   or exists (select 1 from operations o where o.business_id = b.id and o.kind = 'appointment' and o.updated_at > x.calc) end)
       order by x.calc nulls first limit 200`, [CATS_PROXIMA])).rows;
-  for (const x of L) await recalcularProxima(x.id);
+  for (const x of L) {
+    try { await recalcularProxima(x.id); }
+    catch (e) { // uno que falla no frena a los demás: pierde su etiqueta (nunca una hora vieja) y vuelve a la cola en una hora
+      console.error("proximaHora", x.id, e);
+      await db().query(`update businesses set category_attrs = category_attrs || jsonb_build_object('tarjeta', coalesce(category_attrs->'tarjeta', '{}'::jsonb) - 'eta', 'prox', jsonb_build_object('calc', now(), 'dia', category_attrs->'prox'->'dia', 'at', null))
+        where id = $1 and (category_attrs->'tarjeta'->'eta' is null or category_attrs ? 'prox')`, [x.id]);
+    }
+  }
   return L.length;
 }
