@@ -113,7 +113,75 @@ Cómo se cargaron los botones (el botón original queda en `fuera.boton`): orden
 | 10 | marca «pesticida» | NEG-HOGAR-40 Control de cucarachas |
 | 1 | botón propio | NEG-HOGAR-52 urgente→pedir |
 
-## Las 12 pendientes del OK (medido; no se convierten hasta que el fundador las apruebe)
+## Fiestas y Celebraciones, aprobada el 22 dic y ya convertida
+
+`carga/fiestas.json`: 56 subcategorías; se cargan 540 servicios. `generar.mjs --fuente … --sql`: 0 errores.
+
+| Veces | Qué no cabe | Ejemplo |
+|---|---|---|
+| 213 | opciones que el cliente elige | NEG-FIESTA-01 Planeación del evento a tu medida |
+| 193 | también se dice (sinónimos) | NEG-FIESTA-01 Planeación del evento a tu medida |
+| 127 | marca «montaje» | NEG-FIESTA-01 Montaje y desmontaje |
+| 119 | marca «entrega» | NEG-FIESTA-03 Arco de ceremonia |
+| 95 | extra que se suma a otro servicio | NEG-FIESTA-01 Hora extra |
+| 61 | marca «licencia» | NEG-FIESTA-05 Fiesta con brincolín y piñata |
+| 56 | segundo botón | NEG-FIESTA-01 visita |
+| 56 | lo que se le pide al cliente fuera de fotos y ubicación | NEG-FIESTA-01 fecha, invitados, evento, lugar, presupuesto |
+| 56 | datos del negocio (biz_fields vacío fuera de Auto) | NEG-FIESTA-01 |
+| 43 | botón propio | NEG-FIESTA-04 fecha→reservar |
+| 35 | marca «adulto» | NEG-FIESTA-05 Fiesta con brincolín y piñata |
+| 30 | marca «exterior» | NEG-FIESTA-08 Montaje de patio completo |
+| 8 | marca «alcohol» | NEG-FIESTA-25 Bartender · 4 horas |
+
+
+## Transporte, aprobada el 22 dic y ya convertida
+
+`carga/transporte.json`: 30 subcategorías; se cargan 179 servicios; 73 quedan en `fuera.servicios_sin_forma` de su subcategoría porque su forma de cobro no está en la lista de la base para esta categoría (no se cambió por otra para no cambiar su flujo). `generar.mjs --fuente … --sql`: 0 errores.
+
+| Veces | Qué no cabe | Ejemplo |
+|---|---|---|
+| 160 | marca «licencia» | NEG-TRANS-01 Viaje dentro de Hazleton |
+| 116 | opciones que el cliente elige | NEG-TRANS-01 Viaje dentro de Hazleton |
+| 38 | extra que se suma a otro servicio | NEG-TRANS-01 Parada adicional |
+| 36 | marca «cruza_estado» | NEG-TRANS-02 A JFK |
+| 30 | lo que se le pide al cliente fuera de fotos y ubicación | NEG-TRANS-01 origen, destino, fecha, pasajeros |
+| 30 | datos del negocio (biz_fields vacío fuera de Auto) | NEG-TRANS-01 |
+| 29 | segundo botón | NEG-TRANS-01 llamar |
+| 26 | forma «fijo» fuera de las de la categoría: el servicio queda en «fuera.servicios_sin_forma», no se carga | NEG-TRANS-01 Espera adicional (15 min) |
+| 17 | forma «fecha» fuera de las de la categoría: el servicio queda en «fuera.servicios_sin_forma», no se carga | NEG-TRANS-25 Auto compacto |
+| 13 | forma «unid» fuera de las de la categoría: el servicio queda en «fuera.servicios_sin_forma», no se carga | NEG-TRANS-01 Parada adicional |
+| 8 | marca «menores» | NEG-TRANS-08 Ruta escolar mensual |
+| 8 | marca «despacho» | NEG-TRANS-10 Conductor designado: tú y tu carro |
+| 8 | botón propio | NEG-TRANS-13 enviar→pedir |
+| 7 | forma «grua» fuera de las de la categoría: el servicio queda en «fuera.servicios_sin_forma», no se carga | NEG-TRANS-23 Remolque local |
+| 6 | forma «semana» fuera de las de la categoría: el servicio queda en «fuera.servicios_sin_forma», no se carga | NEG-TRANS-06 Pase semanal |
+| 3 | forma «mes» fuera de las de la categoría: el servicio queda en «fuera.servicios_sin_forma», no se carga | NEG-TRANS-06 Pase mensual |
+| 3 | marca «opcional» | NEG-TRANS-25 Protección por daños |
+| 1 | marca «accesible» | NEG-TRANS-09 Traslado con silla de ruedas (rampa) |
+| 1 | forma «visita» fuera de las de la categoría: el servicio queda en «fuera.servicios_sin_forma», no se carga | NEG-TRANS-24 Visita para estimado de mudanza |
+
+
+## Vida Nocturna, aprobada el 22 dic y ya convertida
+
+`carga/noche.json`: 25 subcategorías; se cargan 197 servicios; 10 quedan en `fuera.servicios_sin_forma` de su subcategoría porque su forma de cobro no está en la lista de la base para esta categoría (no se cambió por otra para no cambiar su flujo). `generar.mjs --fuente … --sql`: 0 errores.
+
+| Veces | Qué no cabe | Ejemplo |
+|---|---|---|
+| 130 | opciones que el cliente elige | NEG-NOCHE-01 Mesa para el grupo |
+| 105 | marca «consumo_minimo» | NEG-NOCHE-01 Mesa para el grupo |
+| 25 | botón propio | NEG-NOCHE-01 llegar→llamar |
+| 25 | segundo botón | NEG-NOCHE-01 mesa |
+| 25 | lo que se le pide al cliente fuera de fotos y ubicación | NEG-NOCHE-01 personas, noche, hora_llegada, ocasion, edad_ok, fecha_evento, invitados, tipo_evento, presupuesto |
+| 25 | datos del negocio (biz_fields vacío fuera de Auto) | NEG-NOCHE-01 |
+| 21 | también se dice (sinónimos) | NEG-NOCHE-01 Mesa de cumpleaños |
+| 21 | marca «privado» | NEG-NOCHE-04 Sofá privado para 6 |
+| 19 | marca «edad21» | NEG-NOCHE-04 Mesa VIP con botella |
+| 10 | marca «licencia» | NEG-NOCHE-04 Mesa VIP con botella |
+| 10 | forma «hora» fuera de las de la categoría: el servicio queda en «fuera.servicios_sin_forma», no se carga | NEG-NOCHE-11 Sala pequeña (por hora) |
+| 6 | marca «sin_alcohol» | NEG-NOCHE-21 Entrada general |
+| 3 | marca «b2b» | NEG-NOCHE-22 Promoción de tu local |
+
+## Las 9 pendientes del OK (medido; no se convierten hasta que el fundador las apruebe)
 
 | Lista | Sugeridos | Formas que la base acepta hoy | Formas de la lista fuera de esas (sugeridos) | Opciones | Marcas | Sinónimos | Extras | Botones propios | Lo que se pide fuera de fotos y ubicación (más usado) |
 |---|---|---|---|---|---|---|---|---|---|
@@ -126,9 +194,9 @@ Cómo se cargaron los botones (el botón original queda en `fuera.boton`): orden
 | Niños | 299 | curso, mes, semana, clase, hora | fecha 31, fijo 28, desde 20, cons 20, pack 15, free 14 | 220 | 137 | 6 | 18 | inscribir 15, cupo 6, cita 6, llegar 2, apartar 1 | fecha 35, nota 35, edades 32, ninos 29, horario 13 |
 | Vida Activa y Deporte | 411 | curso, mes, semana, clase, hora | fijo 48, cotiza 33, pack 30, free 22, unid 14, evento 12, cons 4 | 162 | 208 | 20 | 17 | inscribir 21, llegar 8, clase_prueba 4, cancha 2, apartar 2, cita 1 | para_quien 34, categoria_edad 28, nivel 27, fecha 21, jugadores 18 |
 | ~~Servicios del Hogar~~ (aprobada y convertida arriba) | 586 | visita, fijo, hora, area, pres, emer, plan | ninguna | 241 | 389 | 197 | 23 | urgente 1 | tenencia 48, acceso 42, tamano 26, area 24, medidas 23 |
-| Fiestas y Celebraciones | 540 | pack, hora, unid, fijo, visita, cotiza | ninguna | 213 | 232 | 193 | 95 | fecha 40, apartar 2, cita 1 | fecha 56, invitados 45, evento 40, lugar 39, hora 39 |
-| Transporte | 252 | asiento, priv, caja, cotiza | fijo 26, fecha 17, unid 13, grua 7, semana 6, mes 3, visita 1 | 116 | 173 | 0 | 38 | enviar 5, rentar 3 | fecha 29, destino 24, origen 22, pasajeros 11, medidas 11 |
-| Vida Nocturna | 207 | cover, lista, mesa, vip, evento, fecha | hora 10 | 130 | 129 | 21 | 0 | lista_mesas 9, llegar 7, boletos 3, fecha 3, mesa 3 | personas 22, noche 22, hora_llegada 22, ocasion 22, edad_ok 22 |
+| ~~Fiestas y Celebraciones~~ (aprobada y convertida arriba) | 540 | pack, hora, unid, fijo, visita, cotiza | ninguna | 213 | 232 | 193 | 95 | fecha 40, apartar 2, cita 1 | fecha 56, invitados 45, evento 40, lugar 39, hora 39 |
+| ~~Transporte~~ (aprobada y convertida arriba) | 252 | asiento, priv, caja, cotiza | fijo 26, fecha 17, unid 13, grua 7, semana 6, mes 3, visita 1 | 116 | 173 | 0 | 38 | enviar 5, rentar 3 | fecha 29, destino 24, origen 22, pasajeros 11, medidas 11 |
+| ~~Vida Nocturna~~ (aprobada y convertida arriba) | 207 | cover, lista, mesa, vip, evento, fecha | hora 10 | 130 | 129 | 21 | 0 | lista_mesas 9, llegar 7, boletos 3, fecha 3, mesa 3 | personas 22, noche 22, hora_llegada 22, ocasion 22, edad_ok 22 |
 | Iglesias y Religión | 360 | clase, fijo, curso | gratis 200, don 48, tot 48 | 128 | 253 | 112 | 9 | horarios 20, ayuda 6, info 5, fecha 4, cita 3, llamar_ahora 2, inscribir 1 | mensaje 43, fecha 41, idioma 37, personas 32, edad 20 |
 
 Notas:
