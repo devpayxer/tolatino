@@ -6,8 +6,12 @@ _Actualizado: 22 dic 2026 (ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 
 - **22 dic · carril Servicios (rama `claude/carril-servicios`; plan `docs/diseno/plan/carril-servicios.md`; migraciones 0600-0629, letras DK a DP):** **S-1** (Belleza cargada
   y APAGADA, con su motor de citas; 0600-0601) **SERVIDA** (36e57fcb; dirigida 51031061820). No pregunta por la salud de nadie: aviso fijo ES/EN. Lo que falta para encenderla, en LAUNCH.
   **S-1b** (íconos por familia, una sola fila, ejemplo de la nota, precio con opciones) **SERVIDA** (2a98e73d; dirigida 51054471452).
-  **S-2** (Profesionales, 509 sugeridos, 0602) en construcción en la rama: hechos la carga, «Desde $X por página» y su prueba (`pro-catalogo`). **No sube hasta que la 0535 de Auto esté
-  servida** (claves `mes` y `u`). Falta: traer main con la porción P, usar su total común en las citas de Belleza, probar en pantalla el editor, ayuda y documentos, y la revisión de dos miradas.
+  **S-2** (Profesionales, 509 sugeridos, 0602) en la rama, **sin subir**. Hechos: carga, «Desde $X por página», íconos por familia, `pro-catalogo` (tipos pasan; guardianes y pruebas, sin repetir).
+  Turno: después de la porción P de Auto, P-2b, el control de subcategoría (Auto, 0570) y «lo vivo» 1 de Productos. Entonces: (1) juntar main: choca con Auto en `panel/Servicios.tsx`, `catalogo-sub-comun`,
+  `categoria-vista`, `citas-pro`, `pro-comun`, `pro-publico`, `generar.mjs` y `reparto.json`; (2) 0603 a mano: `subcategory_controls` (`on conflict (subcategory_id) do nothing`) con «abogado» en PRO-02, 14, 15 y 31 a 37
+  (motivo ES/EN sin nombrar estados) y «permiso» en PRO-54 (corredor de carga, FMCSA; confirmar con Auto la clave de `license_need`), y prueba de que quien ya estaba conserva y vende lo suyo; los seis de Belleza
+  los carga Auto; (3) edad por servicio de Belleza en `edadMinima` (la mayor de las tres), con las marcas en espera; (4) editor y ficha en pantalla, ayuda, revisión de dos miradas, base limpia, turno.
+  **S-3** (Doctores): «abogado» en SALUD-38, 40 y 57; la 53 no trae sugeridos; ahí se decide la nota libre y los datos de salud.
 - **22 dic, mañana (léelo primero al abrir sesión):** **contrato de formas de cobro** (0525-0527; `apps/web/lib/cobro/`, receta en `docs/mapas/catalogo-por-subcategoria.md` §8, guardián `formaConMotor`) y **Hogar cargada y APAGADA** (0528-0531;
   porción H de `docs/diseno/plan/ca7a.md`; REVISION «22 dic · Hogar cargada»). **Sigue:** OK del fundador para encender Hogar (se enciende en el Super Admin, no con migración); porción P (permisos por estado, Gratis en lo demás, Fiestas e Iglesias) y porción C
   (Comida, Mercados, Tiendas: edad, alérgenos, impuesto por clase en 0570-0579). Los carriles Servicios, Horarios e Inventario siguen la receta §8.
