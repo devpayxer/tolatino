@@ -6,7 +6,7 @@ import type { AyudaCitaPanel, ayudasCitasNegocio } from "@/lib/ayuda-cita";
 import { motivoAyuda, quiereAyuda } from "@/lib/ayuda-motivos";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { CitaPanel, FilaCita, FiltroCita, citasLista } from "@/lib/citas-panel";
-import { citaAyudaResponder, citaCambioResponder, citaListoAprox, citaResponder } from "./acciones-citas";
+import { citaAyudaResponder, citaCambioResponder, citaListoAprox, citaPagoMarcar, citaResponder } from "./acciones-citas";
 import { proPaso, totalMandar } from "./acciones-total";
 import type { Ctx, Editor } from "./Panel";
 import type { EmFila, SolFila, SolPanel, SolRespondida } from "@/lib/solicitudes";
@@ -19,6 +19,7 @@ import { uuid } from "@/lib/uuid";
 import { diasTxt, horasTxt } from "@/lib/plazo-txt";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cantidadTexto } from "@/lib/oficios-texto";
+import { COMO_PAGO, comoPagoL, type ComoPago } from "@/lib/pago-local";
 
 export type CitasData = { apartados?: ApartadoFila[]; aptDet?: ApartadoPanelVista | null; rentas?: RentaFila[]; rentaDet?: RentaVista | null; planes?: PlanPanelFila[]; em?: EmFila[]; emDet?: EmFila | null; sol?: SolFila[]; solDet?: SolPanel | null; resp?: { filas: SolRespondida[]; sigue: string | null }; vivas?: FilaCita[]; lista?: Awaited<ReturnType<typeof citasLista>>; f?: FiltroCita; q?: string; det?: CitaPanel | null; ayuda?: AyudaCitaPanel | null; ayudas?: Awaited<ReturnType<typeof ayudasCitasNegocio>> };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
@@ -39,7 +40,7 @@ const TG = (E2: Ctx["E2"]): Record<string, [string, string] | undefined> => ({
   nos: [E2("NO LLEGÓ", "NO-SHOW"), "danger"], no: [E2("NO SE PUDO", "DECLINED"), "danger"], exp: [E2("SIN RESPUESTA", "NO REPLY"), "danger"], cx: [E2("CANCELADA", "CANCELLED"), "neutral"],
 });
 
-function paso(c: Ctx, x: { numero: string; who: string; segH?: number }, p: Paso) {
+function paso(c: Ctx, x: { numero: string; who: string; segH?: number }, p: Paso, cierre?: { pago?: ComoPago | null; final?: number | null }) {
   const { E2 } = c, n = x.who.split(" ")[0];
   const t = {
     confirmar: E2(`${n} ya ve su cita confirmada.`, `${n} now sees the booking confirmed.`), otra: E2(`${n} ya ve la hora que le propones.`, `${n} now sees the time you suggest.`),
@@ -51,7 +52,26 @@ function paso(c: Ctx, x: { numero: string; who: string; segH?: number }, p: Paso
     // 9n-5 · Las horas que se guarda la hora: Configuración · sp_seguro_guardar_h (llegan con el detalle de la cita).
     noseguro: x.segH != null ? E2(`${n} ya sabe que no aceptan su seguro. Su hora sigue guardada ${horasTxt(x.segH, true)} mientras decide.`, `${n} now knows their insurance is not accepted. The time is held ${horasTxt(x.segH, false)} while they decide.`) : E2(`${n} ya sabe que no aceptan su seguro.`, `${n} now knows their insurance is not accepted.`),
   }[p];
-  c.run(() => citaResponder(c.d.id, x.numero, p), t);
+  c.run(() => citaResponder(c.d.id, x.numero, p, null, cierre), t);
+}
+/* 22 dic (Citas · dinero, D5) · Cómo le pagaron lo que no pasa por la app: se elige al cerrar o después (si la cerró el cliente, o quedó en «todavía no me pagó»).
+   Es un dato: To'Latino no cobra nada con esto. Se puede cerrar sin elegir; la cita terminada lo vuelve a preguntar. */
+const formPago = (c: Ctx, numero: string) => c.form<{ como: ComoPago | "" }>(`pago:${numero}`, { como: "" });
+function preguntaPago(c: Ctx, numero: string, falta: number, solo: readonly ComoPago[] = COMO_PAGO): Bloque {
+  const { E2, es } = c, F = formPago(c, numero), L = comoPagoL(es);
+  return { type: "chips", k: E2("¿CÓMO TE PAGÓ?", "HOW DID THEY PAY?"), help: money(falta), items: solo.map((k) => ({ l: L[k], v: F.d.como === k ? "selected" : "filter", onClick: () => F.set({ como: F.d.como === k ? "" : k }) })) };
+}
+function pagoCerrada(c: Ctx, x: CitaPanel, n: string): Bloque[] {
+  const { E2, es } = c, p = x.enPersona;
+  if (!p || p.falta <= 0) return [];
+  const out: Bloque[] = [];
+  if (p.como) out.push({ type: "kv", items: [{ k: p.como === "unpaid" ? E2("POR COBRAR EN PERSONA", "TO COLLECT IN PERSON") : E2("COBRADO EN PERSONA", "COLLECTED IN PERSON"), v: money(p.falta) }, { k: E2("CÓMO TE PAGÓ", "HOW THEY PAID"), v: `${comoPagoL(es)[p.como]}${p.cuando ? ` · ${p.cuando}` : ""}` }] });
+  if (p.como && p.como !== "unpaid") return out;
+  const F = formPago(c, x.numero), k = F.d.como;
+  out.push(preguntaPago(c, x.numero, p.falta, p.como ? COMO_PAGO.filter((z) => z !== "unpaid") : COMO_PAGO),
+    { type: "acts", items: [{ l: E2("Guardar cómo te pagó", "Save how they paid"), v: "primary", icon: "check", off: !k || c.pending, onClick: () => { if (k) c.run(() => citaPagoMarcar(c.d.id, x.numero, k), E2(`Anotado. ${n} lo ve en su recibo.`, `Noted. ${n} sees it on their receipt.`), () => F.set({ como: "" })); } }] },
+    { type: "note", tone: "info", t: E2("Se guarda una vez. To'Latino no cobra nada con esto.", "It is saved once. To'Latino does not charge anything with this.") });
+  return out;
 }
 const accionesPend = (c: Ctx, x: { numero: string; who: string }) => [
   { l: c.E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, x, "confirmar") },
@@ -181,8 +201,16 @@ export function citaDetalle(c: Ctx): Sec {
       if (x.st === "est") { out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`${n} está revisando ${auto ? "el estimado" : "el precio completo"}. Nada se hace hasta que apruebe.`, `${n} is reviewing the ${auto ? "estimate" : "full price"}. Nothing is done until they approve.`) }); A([estB]); }
       if (x.st === "work") { A([b(auto && !dom ? E2("Listo para recoger", "Ready for pickup") : E2("Terminé", "Done"), "listo"), ...(urg ? [] : [{ l: E2("Encontré algo más", "Found something else"), v: "secondary", icon: "warning", off: c.pending, onClick: () => abrirEstimado(c, x, true) }])]); out.push(...loFinal(c, x)); }
       if (x.st === "xtra") out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`Paraste hasta que ${n} decida lo que encontraste. Si dice que no, no se hace ni se cobra.`, `You stopped until ${n} decides. If they say no, it is not done or charged.`) });
-      if (x.st === "ready") { A([b(auto && !dom ? E2("Lo entregué", "Handed back") : E2("Cerrar la visita", "Close the visit"), "entregado")]); out.push(...loFinal(c, x)); }
+      if (x.st === "ready") {
+        // 22 dic (D5) · Lo retenido se cobra solo al cerrar (el botón lo dice); lo demás se lo pagan al negocio, y aquí dice cómo.
+        const z = x.est?.dinero.cierre ?? { tarjeta: 0, local: 0 }, como = formPago(c, x.numero).d.como;
+        if (z.local > 0) out.push(preguntaPago(c, x.numero, z.local));
+        A([{ ...b(`${auto && !dom ? E2("Lo entregué", "Handed back") : E2("Cerrar la visita", "Close the visit")}${z.tarjeta ? ` · ${E2("se cobran", "charge")} ${money(z.tarjeta)}` : ""}`, "entregado"), onClick: () => paso(c, who, "entregado", { pago: z.local > 0 && como ? como : null }) }]);
+        if (z.tarjeta) out.push({ type: "note", tone: "info", icon: "card", t: E2(`Al cerrar se cobran ${money(z.tarjeta)} a la tarjeta de ${n} y se suelta el resto.`, `Closing charges ${money(z.tarjeta)} to ${n}'s card and releases the rest.`) });
+        out.push(...loFinal(c, x));
+      }
     }
+    if (x.st === "done") out.push(...pagoCerrada(c, x, n ?? x.who));
     if (!x.est?.estimado && !x.est?.extras.length && ["ok", "road", "in", "work", "ready"].includes(x.st)) out.push({ type: "note", tone: "info", t: auto && !dom
       ? E2(`Nada se hace ni se cobra sin su OK. Cobras el resto en el taller${x.dep ? ` (el depósito de ${money(x.dep)} ya está pagado)` : ""}.`, `Nothing is done or charged without their OK. Collect the rest at the shop${x.dep ? ` (the ${money(x.dep)} deposit is already paid)` : ""}.`)
       : E2(`Precio completo antes de empezar; si algo cambia, le preguntas primero. Cobras el resto al terminar${x.dep ? ` (el depósito de ${money(x.dep)} ya está pagado)` : ""}.`, `Full price before starting; if something changes, ask first. Collect the rest when done${x.dep ? ` (the ${money(x.dep)} deposit is already paid)` : ""}.`) });
@@ -243,7 +271,15 @@ export function citaDetalle(c: Ctx): Sec {
     { l: E2("Llegó · en atención", "Arrived · in progress"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, who, "llego") },
     { l: E2("No llegó", "No-show"), v: "secondary", icon: null, off: c.pending, onClick: () => paso(c, who, "nollego") }] });
   if (x.st === "ok" && x.dia <= 0 && x.dep) out.push({ type: "note", tone: "info", t: E2(`Si no llega, el depósito de ${money(x.dep)} se queda contigo.`, `If they don't show, the ${money(x.dep)} deposit stays with you.`) });
-  if (x.st === "in") out.push({ type: "acts", items: [{ l: E2("Terminada · cobrar", "Done · charge"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, who, "terminada") }] });
+  if (x.st === "in") {
+    // 22 dic (D4 y D5) · Reservó con «desde»: al cerrar pones el precio final. Lo que falta del depósito te lo paga a ti; aquí dices cómo.
+    const FF = c.form(`fin:${x.numero}`, { v: String(x.total / 100) }), dep = x.pago === "captured" || x.pago === "partially_refunded" ? x.dep : 0, pide = x.desde && !x.sal;
+    const fin = pide ? Math.round(Number(FF.d.v || NaN) * 100) : x.total, mal = pide && !(fin >= dep && fin <= 2_000_000), como = formPago(c, x.numero).d.como, falta = mal ? 0 : fin - dep;
+    if (pide) out.push({ type: "field", k: E2("PRECIO FINAL", "FINAL PRICE"), val: FF.d.v, pre: "$", im: "decimal", max: 8, help: E2(`Reservó desde ${money(x.total)}. Este es el total que verá.`, `Booked from ${money(x.total)}. This is the total they will see.`), onChange: (v) => FF.set({ v: v.replace(/[^\d.]/g, "").slice(0, 8) }) });
+    if (falta > 0 && !x.sal) out.push(preguntaPago(c, x.numero, falta));
+    out.push({ type: "acts", items: [{ l: E2("Terminada · cobrar", "Done · charge"), v: "primary", icon: "check", off: c.pending || mal, onClick: () => paso(c, who, "terminada", { pago: falta > 0 && como ? como : null, final: pide ? fin : null }) }] });
+  }
+  if (x.st === "done") out.push(...pagoCerrada(c, x, n ?? x.who));
   if (x.st === "in" || x.st === "ok") out.push({ type: "note", tone: "info", t: x.gratis && !x.total ? E2("Es gratis: no hay nada que cobrar.", "It is free: there is nothing to collect.") : E2(`Cobras en el local ${x.desde ? "desde " : ""}${money(x.total - x.dep)}${x.dep ? ` (el depósito de ${money(x.dep)} ya está pagado)` : ""}.${x.desde ? " El cliente reservó con precio «desde»: dile el precio final antes de empezar." : ""}`, `Collect ${x.desde ? "from " : ""}${money(x.total - x.dep)} at the shop${x.dep ? ` (the ${money(x.dep)} deposit is already paid)` : ""}.${x.desde ? " The client booked a “from” price: tell them the final price before you start." : ""}`) });
   out.push(...ayudaCita(c, x.numero, n ?? x.who));
   out.push({ type: "acts", items: [{ l: E2("Escribirle", "Message"), icon: "chat", v: "secondary", onClick: () => c.nav(`/panel/${c.d.id}/mensajes`) }] });

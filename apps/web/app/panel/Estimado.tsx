@@ -35,7 +35,7 @@ export function estimadoVista(c: Ctx, x: CitaPanel): Bloque[] {
     ...(d.dep ? [{ k: E2("DEPÓSITO PAGADO", "DEPOSIT PAID"), v: `−${money(d.dep)}` }] : []),
     ...(d.retenido ? [{ k: E2("RETENIDO EN SU TARJETA", "HELD ON THEIR CARD"), v: money(d.retenido) }] : []),
     ...(d.cobrado ? [{ k: E2("COBRADO", "CHARGED"), v: money(d.cobrado) }] : []),
-    { k: E2("POR COBRAR EN EL LOCAL", "TO COLLECT IN PERSON"), v: money(d.local) },
+    ...(x.st === "done" ? [] : [{ k: E2("POR COBRAR EN PERSONA", "TO COLLECT IN PERSON"), v: money(d.cierre.local) }]), // con lo final; ya cerrada lo dice pagoCerrada (Citas.tsx), con cómo le pagaron
   ] });
   return out;
 }

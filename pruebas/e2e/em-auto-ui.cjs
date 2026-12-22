@@ -76,7 +76,7 @@ const LAT = 40.95613, LNG = -75.97987, CALLE = '200 N Wyoming St', REF = 'Frente
 
       console.log('3 · Lugar lejos de todos');
       ok(await elige(LEJ), 'elige la dirección lejana');
-      await p.waitForFunction(() => /Nadie 24\/7 llega a donde estás/.test(document.body.innerText), null, { timeout: 30000 }).catch(() => {});
+      await p.waitForFunction(() => /Ningún negocio 24\/7 llega ahora a donde estás/.test(document.body.innerText), null, { timeout: 30000 }).catch(() => {});
       ok(await p.locator('[data-pieza="sin-alcance"]').isVisible(), '«Ningún negocio 24/7 llega ahora a donde estás.»');
       ok(await boton.last().isDisabled(), 'el botón queda deshabilitado');
       await cap('nadie-llega');

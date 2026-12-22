@@ -29,6 +29,7 @@ panel y el cliente lo ve al momento en Tu cita, con aviso en Avisos.
 | Algo no quedó bien | El cliente toca **Ayuda con la cita** desde Tu cita; el negocio responde y To'Latino revisa si hace falta. |
 | El negocio olvida cerrar la cita | Queda abierta en su panel hasta que la cierre, o hasta que el cliente toque «Ya lo recogí» / «Todo bien». |
 | El negocio abre una visita que ya terminó | Ve el trabajo y el pago, sin la dirección ni cómo entrar. |
+| El negocio cierra la cita | Si queda algo por pagar en persona, marca cómo le pagaste (o «Todavía no me pagó»). Si cierra el cliente, el panel se lo pregunta después. |
 | La cita es de Belleza | Sigue el flujo de siempre (Llegó · en atención → Terminada). |
 
 ## Preguntas frecuentes
@@ -37,7 +38,8 @@ completo antes de empezar y, si algo cambia, te preguntan primero.
 
 **¿Cómo sé que ya vienen?** Tu cita cambia a «VA EN CAMINO» y te llega un aviso.
 
-**¿Dónde pago?** Pagas el resto en el taller al recoger tu carro, o al terminar la visita en tu casa.
+**¿Dónde pago?** Si aprobaste con tarjeta en la app, se cobra sola al cerrar y el botón dice cuánto. Si no, le pagas al
+negocio al recoger tu carro o al terminar la visita. Tu recibo dice cómo pagaste, según el negocio.
 
 ## English
 
@@ -67,6 +69,7 @@ in Your appointment, with a notice in Notices.
 | Something did not turn out right | The client taps **Appointment help** from Your appointment; the business replies and To'Latino reviews if needed. |
 | The business forgets to close the appointment | It stays open in its panel until it closes it, or until the client taps «I picked it up» / «All good». |
 | The business opens a visit that already ended | It sees the work and the payment, without the address or how to get in. |
+| The business closes the appointment | If something is left to pay in person, it marks how you paid (or «Not paid yet»). If the client closes it, the panel asks later. |
 | The appointment is Beauty | It follows the usual flow (Arrived · in progress → Done). |
 
 ### FAQ
@@ -75,4 +78,5 @@ starting and, if something changes, they ask you first.
 
 **How do I know they are coming?** Your appointment changes to «On the way» and you get a notice.
 
-**Where do I pay?** You pay the rest at the shop when you pick up your car, or at the end of the visit at your home.
+**Where do I pay?** If you approved with a card in the app, it is charged when the booking closes and the button says how much. If not, you pay the
+business when you pick up your car or when the visit ends. Your receipt says how you paid, according to the business.

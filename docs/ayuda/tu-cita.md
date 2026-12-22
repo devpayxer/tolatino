@@ -12,6 +12,9 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 25 nov 2026. A
   hora y no se cobra otra vez); **Cancelar**; **Voy tarde** (5, 10 o 15 min, desde 2 h antes); **Al calendario** y
   **Cómo llegar**; al terminar, **calificar** (reseña verificada «con cita»).
 - **El día de la cita (panel):** **Llegó · en atención** → **Terminada · cobrar**, o **No llegó**.
+- **Al terminar (panel):** si reservó con «desde», el negocio pone el **precio final**. Luego marca **cómo le pagaron** lo que
+  falta: efectivo, tarjeta en el local, otra forma o todavía no me pagó. El cliente lo ve en su cita, **según el negocio**.
+  To'Latino no cobra nada con eso.
 - **Avisos:** al cliente (confirmada, otra hora, no pudo, venció, cambio sí/no, recordatorio 24 h y 2 h antes si lo
   pidió, se liberó una hora) y al negocio (nueva solicitud, canceló, llega tarde, pide cambio, aceptó la otra hora). Todo
   llega a Avisos y, si lo tienes encendido, por SMS.
@@ -35,6 +38,8 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 25 nov 2026. A
 ## Preguntas frecuentes
 **¿Se puede confirmar sola una cita?** Solo si el negocio (o la silla) activó «confirmar al instante». Si no, hasta que
 responda el cliente ve «Solicitud enviada».
+**¿El negocio puede cambiar cómo pagué?** Se marca una vez. Solo «Todavía no me pagó» se puede cambiar después, a pagado.
+**¿El precio final puede ser menos que el depósito?** No. El depósito ya se cobró, así que el panel no lo deja.
 **¿Quién ve mi teléfono?** El negocio lo ve cuando la cita está confirmada.
 **¿Se borra algo?** No: cada paso queda en el historial de la cita y en la auditoría del negocio.
 **¿Por qué la hoja de cancelar dice «Pedimos…» y no «Te devolvemos»?** Porque la devolución la hace el banco de tu tarjeta y puede tardar o no salir.
@@ -50,7 +55,10 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
   is confirmed, the business accepts the change, or instantly if it confirms on its own; the deposit moves to the new time and is not charged
   again); **Cancel**; **Running late** (5, 10 or 15 min, from 2 hours before); **Add to calendar** and **Directions**; when it is over, **rate**
   (a verified «with appointment» review).
-- **On the day of the appointment (dashboard):** **Arrived · being seen** → **Finished · collect**, or **Did not show**.
+- **On the day of the appointment (dashboard):** **Arrived · being seen** → **Done · charge**, or **Did not show**.
+- **When it is done (dashboard):** if the customer booked with a «from» price, the business enters the **final price**. Then it marks **how they
+  paid** the rest: cash, card in person, another way or not paid yet. The customer sees it on their booking, **according to the business**.
+  To'Latino does not charge anything with that.
 - **Notifications:** to the customer (confirmed, another time, could not, expired, change yes/no, reminder 24 hours and 2 hours before if
   they asked for it, a time was freed up) and to the business (new request, canceled, running late, asks for a change, accepted the other
   time). Everything reaches Notifications and, if you have it turned on, by SMS.
@@ -74,6 +82,8 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 ### FAQ
 **Can an appointment confirm itself?** Only if the business (or the chair) turned on «confirm instantly». If not, until it responds the
 customer sees «Request sent».
+**Can the business change how I paid?** It is marked once. Only «Not paid yet» can be changed later, to paid.
+**Can the final price be less than the deposit?** No. The deposit was already charged, so the dashboard does not allow it.
 **Who sees my phone?** The business sees it when the appointment is confirmed.
 **Is anything deleted?** No: every step stays in the appointment's history and in the business's audit trail.
 **Why does the cancel sheet say «We request…» and not «We refund»?** Because the refund is made by your card's bank and it can take time or not go
