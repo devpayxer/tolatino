@@ -47,6 +47,7 @@ Audiencia: vecino. Tema: cuenta._
 ## Preguntas frecuentes
 - **¿El Compa puede cobrarme o devolverme dinero?** No. Nunca mueve dinero ni cambia tu cuenta: eso lo revisa una persona.
 - **¿Qué puede hacer por mí?** Solo cancelar una solicitud que todavía es gratis, después de que tú confirmas, y abrirte la pantalla correcta.
+- **¿Y si huele a gas o hay un cable caído?** No le escribas: aléjate y llama al 911. Si se lo cuentas (gas, humo, chispas de un enchufe, la alarma de monóxido), te lo dice de inmediato, sin buscar nada más.
 - **¿Contesta en inglés?** Sí: te contesta en el idioma en que le escribes.
 - **¿Me da consejo legal, médico o de inmigración?** No, y nunca te pide tu estatus, tu tarjeta ni tus contraseñas.
 - **¿Quién ve lo que le escribo?** Mira «Privacidad de El Compa».
@@ -97,6 +98,7 @@ Audiencia: vecino. Tema: cuenta._
 ### FAQ
 - **Can El Compa charge me or refund me?** No. It never moves money or changes your account: a person reviews that.
 - **What can it do for me?** Only cancel a request that is still free, after you confirm, and open the right screen for you.
+- **What if I smell gas or see a downed cable?** Don't write: get away and call 911. If you do tell it (gas, smoke, sparks from an outlet, the carbon monoxide alarm), it says so right away, without looking anything else up.
 - **Does it answer in English?** Yes: it answers in the language you write to it in.
 - **Does it give me legal, medical or immigration advice?** No, and it never asks for your status, your card or your passwords.
 - **Who sees what I write to it?** See «El Compa privacy».
