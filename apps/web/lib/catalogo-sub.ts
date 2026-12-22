@@ -179,7 +179,8 @@ export async function askServicio(negocio: string, svc: string, c: Q = db()): Pr
   if (!/^\d{1,18}$/.test(String(svc))) return null;
   const r = (await c.query<{ ask: Ask | null; preguntas: unknown }>(
     `select sp.ask, coalesce(case when t.subcategory_id = i.subcategory_id then t.questions end, '[]'::jsonb) as preguntas
-       from items i join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id left join service_templates t on t.id = i.template_id
+       from items i join businesses n on n.id = i.business_id join categories k on k.id = n.category_id and k.catalog_on -- H2: cargada y apagada, no pide nada nuevo
+            join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id left join service_templates t on t.id = i.template_id
       where i.id = $1::bigint and i.business_id = $2`, [svc, negocio])).rows[0];
   if (!r) return null;
   const preguntas = (Array.isArray(r.preguntas) ? r.preguntas : []).slice(0, 3)

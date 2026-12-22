@@ -87,6 +87,7 @@ const casos = [
   [D, AC, 'unit, shop_kind, sell, sort, subcategory_id, template_id)\n     select $1, r.mod', 'unit, shop_kind, sell, is_free, sort, subcategory_id, template_id)\n     select $1, r.mod'], // el alta la marca sola
   [D, M24, ' and not i.is_free))', ' and i.svc_kind <> \'pres\'))'], // la fuerza cuenta un presupuesto a $0 sin la marca
   [D, M24, 'when (new.is_free and (new.price_cents > 0 or', 'when (new.is_free and (new.price_cents < 0 or'], // con precio sigue «Gratis»: bajarlo a $0 lo publica sin que el dueño lo diga
+  [D, M24, " or new.is_extra or coalesce(new.svc_kind, '') not in ('visita', 'pres')\n    or coalesce(jsonb_path_exists(new.svc_opts, '$[*].o[*].p ? (@ > 0)'), false)", ''], // una opción con precio deja «Gratis» puesto: la página dice gratis y cobra la opción
   [D, 'apps/web/lib/oficios-publico.ts', '  if (s.gratis) return 0;', '  if (false) return 0;'], // «Gratis» retiene depósito
   // 22 dic · A y B: el lote del panel
   [D, MN, 'updated_at = now() where ${w} and not ${SIN_PRECIO}`', 'updated_at = now() where ${w}`'], // A · «+$1» pone a $1.00 un plato que el dueño dejó sin precio

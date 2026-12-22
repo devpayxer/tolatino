@@ -11,7 +11,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const { chromium } = require('playwright');
 const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
 const { Client } = require(path.join(__dirname, '..', '..', 'apps/web/node_modules/pg'));
-const B = ENT.B, CAT = 'NEG-HOGAR', ADM = '5705550199', DUENO = '5705550222', NEG = 'plomeria-rodriguez';
+const B = ENT.B, CAT = 'NEG-HOGAR', ADM = '5705550199', DUENO = '5705550222', CLIENTA = '5705550122', NEG = 'plomeria-rodriguez';
 const CAP = process.env.PRUEBAS_CAPTURAS || path.join(ENT.RAIZ, 'docs', 'capturas', 'hogar'); fs.mkdirSync(CAP, { recursive: true });
 const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At -v ON_ERROR_STOP=1`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
@@ -89,6 +89,19 @@ async function enLaBase() {
     await q(`update items set is_free = false where id = $1`, [r.id]);
     ok(h1 && (await horas()) === null, 'y se reserva (da horas); sin la marca, el mismo servicio a $0 no da ninguna');
     await q(`update items set is_free = true where id = $1`, [r.id]);
+    // Revisión del 22 dic: una opción o un extra con precio, o pasar a una forma que no puede ser gratis, apagan la marca vengan de donde vengan (0531).
+    for (const [set, que] of [[`svc_opts = '[{"t":{"es":"A","en":"A"},"o":[{"n":{"es":"x","en":"x"},"p":0,"m":0},{"n":{"es":"y","en":"y"},"p":5000,"m":0}]}]'::jsonb`, 'una opción con precio'], [`svc_attrs = svc_attrs || '{"x":[{"n":{"es":"x","en":"x"},"p":900,"m":0}]}'::jsonb`, 'un extra con precio'], [`svc_kind = 'hora'`, 'pasar a «por hora»']]) {
+      await C.query('savepoint marca'); await q(`update items set ${set} where id = $1`, [r.id]); const m = (await v1(`select is_free as g from items where id = $1`, [r.id])).g; await C.query('rollback to savepoint marca');
+      ok(m === false, `${que} apaga «Gratis» en la base`);
+    }
+    // El Compa lo dice con la misma palabra, nunca «$0».
+    const CN = cargarApp('apps/web/lib/compa/contexto-negocio.ts', { 'apps/web/lib/db.ts': DB });
+    await q(`update items set sort = -100 where id = $1`, [r.id]); const cn = await CN.contextoNegocio(NEG, 'es', ['menu'], null), dice = JSON.stringify(cn);
+    ok(dice.includes(`"precio":"Gratis"`) && !/"precio":"(desde )?\$0"/.test(dice), 'El Compa dice «Gratis», nunca «$0» ni «desde $0»');
+    // H2 · Apagada, el perfil cargado no le pide nada nuevo a un servicio que ya está ligado a su especialidad.
+    const CS = cargarApp('apps/web/lib/catalogo-sub.ts', { 'apps/web/lib/db.ts': DB }), pide = () => CS.askServicio(NEG, r.id), con = await pide();
+    await q(`update categories set catalog_on = false where id = $1`, [CAT]); const sin = await pide(); await q(`update categories set catalog_on = true where id = $1`, [CAT]);
+    ok(con !== null && sin === null, 'con la categoría apagada, la reserva no pide lo del perfil');
     ok((await v1(`select count(*)::int as n from service_templates where svc_kind in ('pres', 'visita') and subcategory_id like 'NEG-HOGAR-%'`)).n === 247, 'los 247 sugeridos de visita y presupuesto pueden marcarse');
 
     // El alta: todo sin precio y sin vender, sin opciones y sin lo apagado aunque se pida.
@@ -219,6 +232,23 @@ async function hastaD1(p, tel, subs, nombre) {
       await cli.goto(B + `/n/${NEG}?tab=svc`); ok(await contiene(cli, PRES), 'la ficha lo enseña');
       ok(/Cambio de tubería de agua.{0,220}Gratis/.test(await texto(cli)), 'con la palabra «Gratis»');
       await cli.getByText(PRES).filter({ visible: true }).first().evaluate((x) => x.scrollIntoView({ block: 'center' })); await cli.waitForTimeout(450); await cli.screenshot({ path: path.join(CAP, 'on-tel-5-ficha-gratis.png') });
+      // Reservarlo de punta a punta con un negocio que SÍ retiene depósito: la pantalla dice «Gratis» (nunca «$0» ni «Desde»), no pide tarjeta y la cita queda en $0.
+      const POL = sql(`select coalesce(deposit_cents, 0) from booking_policies where business_id = '${NEG}'`); sql(`update booking_policies set deposit_cents = 2500 where business_id = '${NEG}'`);
+      const ANA = sql(`select id from users where phone = '+1${CLIENTA}'`), CASA = sql(`select count(*) from user_homes where user_id = ${ANA} and removed_at is null`);
+      if (CASA === '0') sql(`insert into user_homes (user_id, address_id, kind, tenure, is_default) select ${ANA}, id, 'casa', 'dueno', true from user_addresses where user_id = ${ANA} and removed_at is null order by id limit 1`);
+      const cl = await nueva(TEL); await entrar(cl, CLIENTA); const idP = sql(`select id from items where business_id = '${NEG}' and template_id = ${tPres} and removed_at is null`), antesOp = sql(`select coalesce(max(id), 0) from operations`);
+      try {
+        await cl.goto(B + `/n/${NEG}/visita?s=${idP}`); const bh = cl.locator('[data-screen-label="APP-NEG-HOGAR-BOOKING · móvil"]'), barra = cl.locator('[data-screen-label="Booking · barra"]'); await barra.waitFor();
+        const limpia = async (q) => { const t = (await barra.innerText()) + ' ' + (await bh.innerText()); ok(/Gratis/.test(t) && !/\$0(?![\d.,])[^]{0,3}$/m.test(await barra.innerText().then((x) => (q === 'pago' ? '' : x))) && !/Desde\s*(\$0|Gratis)/i.test(t), `reserva (${q}): dice «Gratis», sin «$0» ni «Desde»`); };
+        await limpia('servicio'); await cl.waitForTimeout(300); await cl.screenshot({ path: path.join(CAP, 'on-tel-6-reserva-gratis.png') });
+        await barra.getByRole('button', { name: 'Continuar' }).click(); await bh.getByText('LLEGA ENTRE').waitFor();
+        const franja = bh.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /\d (AM|PM)–\d+ (AM|PM)/ }).first(); await franja.waitFor(); await franja.click();
+        await barra.getByRole('button', { name: 'Continuar' }).click(); await bh.getByText('CÓMO SE COBRA').waitFor(); await limpia('pago'); await cl.waitForTimeout(300); await cl.screenshot({ path: path.join(CAP, 'on-tel-7-reserva-gratis-pago.png'), fullPage: true });
+        await barra.getByRole('button', { name: /Enviar solicitud|Confirmar/ }).click(); await cl.waitForURL(/\/cita\/C-\d+/);
+        const num = cl.url().split('/cita/')[1].split('?')[0];
+        ok(sql(`select total_cents || '|' || deposit_cents || '|' || pay_mode || '|' || (select count(*) from payments where operation_id = o.id) from operations o where number = '${num}'`) === '0|0|local|0', `la cita ${num} queda en $0, sin depósito y sin ningún cobro, aunque el negocio retiene $25`);
+        await cl.waitForTimeout(500); await cl.screenshot({ path: path.join(CAP, 'on-tel-8-cita-gratis.png'), fullPage: true });
+      } finally { sql(`update booking_policies set deposit_cents = ${POL || 0} where business_id = '${NEG}'; update operations set status = 'cancelled' where id > ${antesOp} and business_id = '${NEG}' and status in ('pending', 'confirmed')`); await cl.context().close(); }
     }
     await cli.goto(B + '/c/hogar'); ok((await contieneN(cli, 'electricidad y clima')), 'la categoría enseña los chips de familia');
     const tc = (await texto(cli)).replace(/\u00ad/g, '');

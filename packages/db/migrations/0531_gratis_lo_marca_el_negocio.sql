@@ -1,7 +1,8 @@
 -- 0531 · 22 dic · CA-7a, porción H (decisión CZ; adelanta de la porción P, regla P7, solo lo que Hogar necesita para encenderse): «Gratis» es un dato que marca el negocio.
 -- «Sin precio no se vende» (0524) vale para todo servicio ligado al catálogo, y con Hogar encendida todo servicio nuevo nace ligado a una especialidad: el
 -- presupuesto en casa y la visita sin costo (204 y 43 de los 586 sugeridos) no se podían publicar. items.is_free es la única excepción nueva: la escribe
--- oficioGuardar de lo que el dueño toca (nunca el alta, una plantilla ni un $0 a secas), y un precio mayor que $0 la apaga en la misma escritura.
+-- oficioGuardar de lo que el dueño toca (nunca el alta, una plantilla ni un $0 a secas), y un precio mayor que $0 (del servicio, de una opción o de un extra) la apaga
+-- en la misma escritura, venga de donde venga; también cambiar a una forma que no puede ser gratis.
 -- La regla vive en apps/web/lib/visible-publico.ts CON_PRECIO_CATALOGO y perfil_fuerza la repite tal cual con `i` (guardián servicioSinPrecioOculto).
 --
 -- compatible: agrega una columna con valor de fábrica, un disparador que solo corre en lo marcado y reemplaza una función con su misma firma y el mismo resultado de
@@ -19,8 +20,9 @@ begin
   return new;
 end $$;
 drop trigger if exists items_gratis_sin_precio on items;
-create trigger items_gratis_sin_precio before insert or update of is_free, price_cents, module on items for each row
-  when (new.is_free and (new.price_cents > 0 or new.module <> 'svc')) execute function items_gratis_sin_precio();
+create trigger items_gratis_sin_precio before insert or update of is_free, price_cents, module, is_extra, svc_kind, svc_opts, svc_attrs on items for each row
+  when (new.is_free and (new.price_cents > 0 or new.module <> 'svc' or new.is_extra or coalesce(new.svc_kind, '') not in ('visita', 'pres')
+    or coalesce(jsonb_path_exists(new.svc_opts, '$[*].o[*].p ? (@ > 0)'), false) or coalesce(jsonb_path_exists(new.svc_attrs, '$.x[*].p ? (@ > 0)'), false))) execute function items_gratis_sin_precio();
 
 create or replace function perfil_fuerza(bid text) returns smallint language sql stable as $$
   select (30
