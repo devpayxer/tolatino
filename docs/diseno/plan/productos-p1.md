@@ -100,3 +100,7 @@ quien lo lleve); recogida en el carro (LAUNCH); opciones en Tiendas distintas de
 13. **Transacciones:** el detalle por línea es una consulta nueva (opciones y centavos, sin `instructions`).
 14. **`acciones-menu.ts` no se toca:** lo cambia Auto en su pieza CA-7 (unidad, opciones, 21+). P-1 usa el editor de grupos tal como está, que ya
     asigna grupos a productos del mercado. Punto de unión: vender por libra depende de que CA-7 deje de guardar siempre «u».
+15. **Precisión del impuesto (12):** sale del `tax_pct` de cada línea (ropa y calzado de diario, exentos; el editor ya lo ofrece así), con el
+    desglose a la vista antes de pagar y el total visto comprobado. Lo ya apartado o enviado no cambia de total. **El cargo de envío va sin impuesto**,
+    como en Comida: 61 Pa. Code 54.1 dice que el envío que cobra el vendedor sigue a la venta (gravado si el artículo lo está). Comida, Mercados y
+    Tiendas lo tienen igual, así que va a LAUNCH como un solo punto para el contador, no se arregla solo aquí.
