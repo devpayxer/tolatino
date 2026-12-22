@@ -5,11 +5,6 @@ import type { Attrs } from "./oficios";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 type S = { k: string; cents: number; dur: number | null; a: Attrs };
 const money = usd;
-/* La mano de obra por hora de fábrica de Auto y Hogar: el default de trade_settings.labor_rate_cents (0048). Para cobrar, lib/tarifa.ts. */
-export const TARIFA_FABRICA = 9500;
-/* 22 dic (D2 de docs/diseno/plan/citas-dinero-salidas.md) · Regla fija, sin interruptor: el diagnóstico (Auto) y la visita (Hogar) con precio se descuentan SIEMPRE si el
-   cliente aprueba un trabajo del estimado, diga lo que diga svc_attrs.cred (un servicio viejo puede no traerlo). La usan el cobro (lib/estimados.ts) y todo texto que lo dice. */
-export const seDescuenta = (k: string): boolean => k === "diag" || k === "visita";
 const UNIT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { pie2: E2("pie²", "sq ft"), cuarto: E2("cuarto", "room"), salida: E2("salida", "vent") }; };
 const WL = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { espera: E2("Esperas", "You wait"), deja: E2("Lo dejas", "Drop off"), ambos: E2("Esperas o lo dejas", "Wait or drop off"), dom: E2("A domicilio", "Mobile"), call: E2("Llamas", "You call") }; };
 export function precioL(s: Pick<S, "k" | "cents" | "a"> & { gratis?: boolean }, es: boolean) {
@@ -31,10 +26,10 @@ export function detalleL(r: "auto" | "hogar", s: S, es: boolean) {
     if (a.per) L.push({ eje: E2("por eje", "per axle"), goma: E2("por goma", "per tire"), sensor: E2("por sensor", "per sensor") }[a.per]);
     if (s.k === "desde") L.push(E2("final en el estimado", "final in the estimate"));
     if (s.k === "cotiza" && a.rng) L.push(`${E2("suele ser ", "usually ")}${money(a.rng[0])}–${money(a.rng[1])}`);
-    if (seDescuenta(s.k) && s.cents) L.push(E2("se descuenta si lo arreglas aquí", "credited if fixed here"));
+    if (s.k === "diag" && a.cred) L.push(E2("se descuenta si lo arreglas aquí", "credited if fixed here"));
     if (s.k === "diag" && !s.cents && a.alt) L.push(`${E2("gratis con el arreglo · si no, ", "free with the repair · otherwise ")}${money(a.alt)}`);
   } else {
-    if (s.k === "visita") L.push(a.free ? `${E2("gratis si lo arreglan · si no, ", "free with the repair · otherwise ")}${money(s.cents)}` : `${E2("visita", "visit")}${s.cents ? E2(" · se descuenta si lo arreglan", " · credited if they fix it") : ""}`);
+    if (s.k === "visita") L.push(a.free ? `${E2("gratis si lo arreglan · si no, ", "free with the repair · otherwise ")}${money(s.cents)}` : `${E2("visita", "visit")}${a.cred ? E2(" · se descuenta si lo arreglan", " · credited if they fix it") : ""}`);
     if (s.k === "fijo") L.push(cuandoL(s, es), E2("precio cerrado", "fixed price"));
     if (s.k === "hora") L.push(`${E2("mínimo ", "minimum ")}${a.mh ?? 1} h`, E2("materiales aparte", "materials extra"));
     if (s.k === "area") L.push(cuandoL(s, es), `${E2("mínimo ", "minimum ")}${money(a.min ?? s.cents)}`);

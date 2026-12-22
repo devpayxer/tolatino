@@ -5,11 +5,11 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 
 ## Qué hace
 - **Servicios:** cada servicio dice **cómo se cobra**, y eso es lo que el cliente ve:
-  - Auto: precio cerrado · desde (el final va en el estimado) · se cotiza (con un rango típico) · diagnóstico (se
-    descuenta siempre si lo arreglan ahí, o gratis con el arreglo) · por goma · inspección de PA · por tamaño de carro (lavado:
+  - Auto: precio cerrado · desde (el final va en el estimado) · se cotiza (con un rango típico) · diagnóstico (se puede
+    descontar si lo arreglan ahí, o gratis con el arreglo) · por goma · inspección de PA · por tamaño de carro (lavado:
     carro, SUV o van) · grúa (no se reserva: el cliente llama).
   - Un servicio **por goma** (o por sensor o por eje) lo cobra por unidad: el cliente elige la cantidad al reservar y el total es precio × cantidad.
-  - Hogar: visita y diagnóstico (se descuenta siempre, o es gratis con el arreglo) · precio cerrado · por hora (con mínimo) · por
+  - Hogar: visita y diagnóstico (se descuenta o es gratis con el arreglo) · precio cerrado · por hora (con mínimo) · por
     medida (pie², cuarto o salida, con mínimo) · presupuesto en tu casa · emergencia 24/7 (con el recargo incluido) · plan
     (cada mes o por temporada).
   - **Gratis:** en una **visita** o un **presupuesto en tu casa** (Hogar), y en un **precio cerrado**, un **diagnóstico** o una **inspección** (Auto), puedes
@@ -21,13 +21,12 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
   - Auto: la garantía del trabajo (3, 12 o 24 meses con sus millas) y hasta qué hora lo entregan el mismo día.
   - Hogar: hasta dónde van (10, 15, 20 o 30 millas) y si atienden emergencias 24 h.
   - Las reglas que no se apagan (estimado línea por línea, nada extra sin el OK del cliente, la visita o el diagnóstico se
-    descuenta si el cliente aprueba el trabajo, impuesto solo en piezas o materiales). Cada toque se guarda y la página lo dice.
+    descuenta, impuesto solo en piezas o materiales). Cada toque se guarda y la página lo dice.
 - **Citas:** si confirmas tú o al instante, cuánto tardas en contestar, el depósito (de 5 en 5), en qué formas de cobrar se
   pide, un depósito más alto para trabajos grandes y desde qué precio, y hasta cuándo se cancela gratis (2, 4, 12 o 24 h,
   o 3 días).
 - **Los filtros de tu categoría** (sin cita, a domicilio, diagnóstico gratis, presupuesto gratis, por hora, emergencias
-  24 h, depósito, garantía…) se calculan solos con lo que pones; nadie los marca a mano. «Diagnóstico gratis» es solo
-  el que cuesta $0, no el que se descuenta.
+  24 h, depósito, garantía…) se calculan solos con lo que pones; nadie los marca a mano.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -59,10 +58,10 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 
 ### What it does
 - **Services:** each service says **how it is charged**, and that is what the customer sees:
-  - Auto: fixed price · from (the final price goes in the estimate) · quoted (with a typical range) · diagnosis (always deducted if they fix it
+  - Auto: fixed price · from (the final price goes in the estimate) · quoted (with a typical range) · diagnosis (it can be deducted if they fix it
     there, or free with the repair) · per tire · PA inspection · by car size (wash: car, SUV or van) · towing (it isn't booked: the customer calls).
   - A **per tire** service (or per sensor or per axle) is charged per unit: the customer picks the quantity when booking and the total is price × quantity.
-  - Home: visit and diagnosis (always deducted, or free with the repair) · fixed price · hourly (with a minimum) · by measure (sq ft, room or outlet, with
+  - Home: visit and diagnosis (deducted or free with the repair) · fixed price · hourly (with a minimum) · by measure (sq ft, room or outlet, with
     a minimum) · estimate at your home · 24/7 emergency (with the surcharge included) · plan (every month or by season).
   - **Free:** on a **visit** or an **estimate at your home** (Home), and on a **set price**, a **diagnosis** or an **inspection** (Auto), you can turn on
     **Free**. Your page says “Free”, it is booked with no deposit and, in Home, you show in the “Free estimate” filter. Leaving the price at $0 isn’t enough: with no price and without that mark, the service doesn’t show.
@@ -72,13 +71,12 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 - **Your tool:** the hourly labor rate ($40 to $250), and:
   - Auto: the work's warranty (3, 12 or 24 months with their miles) and until what time they hand it over the same day.
   - Home: how far they go (10, 15, 20 or 30 miles) and whether they handle 24 h emergencies.
-  - The rules that can't be turned off (line-by-line estimate, nothing extra without the customer's OK, the visit or diagnosis is deducted
-    if the customer approves the work, tax only on parts or materials). Every tap is saved and the page says so.
+  - The rules that can't be turned off (line-by-line estimate, nothing extra without the customer's OK, the visit or diagnosis is deducted, tax
+    only on parts or materials). Every tap is saved and the page says so.
 - **Appointments:** whether you confirm or it confirms instantly, how long you take to reply, the deposit (in steps of $5), which ways of charging
   it applies to, a higher deposit for big jobs and from what price, and until when it can be canceled for free (2, 4, 12 or 24 h, or 3 days).
 - **The filters for your category** (no appointment, at home, free diagnosis, free estimate, hourly, 24 h emergencies, deposit, warranty…) are
-  calculated by themselves from what you enter; nobody marks them by hand. “Free diagnosis” is only the one that costs $0, not the one that is
-  deducted.
+  calculated by themselves from what you enter; nobody marks them by hand.
 
 ### What happens in each case
 | Case | What happens |

@@ -19,7 +19,7 @@ const casos = [
   [V, FP, "where x.id = $1::uuid and r.mode in ('pq', 'pz', 'tr')`", "where x.id = $1::uuid`"], // el equipo ve las fotos de cualquier solicitud
   [V, FP, 'if (S) return !e.ciudades.length || e.ciudades.includes(S.ciudad)', 'if (S) return true'], // el equipo de otra ciudad
   [V, S, "case when x.vivo then r.customer_answers end as resp", "r.customer_answers as resp"], // las respuestas con el destino cerrado
-  [V, S, "case when x.vivo then r.form - 'casa' - 'acceso' end as form", "r.form as form"], // la nota y lo demás del formulario
+  [V, S, "case when x.vivo then r.form end as form", "r.form as form"], // la nota y lo demás del formulario
   [V, S, "case when x.vivo then coalesce(nullif(u.first_name, ''), 'Cliente') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') else '' end as quien", "coalesce(nullif(u.first_name, ''), 'Cliente') as quien"], // el nombre
   [V, S, 'const fotos = r.vivo ? (await db()', 'const fotos = true ? (await db()'], // las fotos en el detalle
   [V, S, "cross join lateral (select ${DESTINO_VIVO} as vivo) x", "cross join lateral (select t.status <> 'closed' as vivo) x"], // el detalle con su propia idea de «vivo»

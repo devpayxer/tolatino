@@ -33,7 +33,7 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
   const fileRef = useRef<HTMLInputElement>(null), clave = useRef(uuid());
   const o = opciones.find((x) => x.ek === ek) ?? null;
   const miss = [!ek ? E2("Elige qué pasa", "Pick what is going on") : null, !casa ? E2("Agrega tu casa", "Add your home") : null,
-    ek && casa && o && !o.n ? E2("Ningún negocio 24/7 llega ahora a tu casa para esto.", "No 24/7 business can reach your home for this right now.") : null].filter(Boolean) as string[];
+    ek && casa && o && !o.n ? E2("Nadie 24/7 llega hasta tu casa para esto. Llama a uno directo.", "No 24/7 business reaches your home for this. Call one directly.") : null].filter(Boolean) as string[];
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 3) return;
@@ -65,7 +65,7 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
         <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(desde ? `/n/${desde}?tab=svc` : "/")} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
         <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{E2("Emergencia en casa", "Home emergency")}</div>
-          <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{E2("SE MANDA A LOS 24/7 QUE LLEGAN A TU CASA", "SENT TO THE 24/7 PROS WHO REACH YOUR HOME")}</div></div>
+          <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{E2("SE MANDA A TODOS LOS QUE ATIENDEN 24/7 EN TU ZONA", "SENT TO EVERYONE ON 24/7 CALL IN YOUR AREA")}</div></div>
       </div>
       <div className="mx-auto flex max-w-[620px] flex-col gap-3 px-4 pt-4">
         <div role="note" data-screen-label="Emergencia · 911" className="flex items-start gap-2.5 rounded-[14px] bg-danger/[.09] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span><span className="text-pretty text-[13px] font-extrabold leading-[1.4] text-danger">{es ? linea911.es : linea911.en}</span></div>

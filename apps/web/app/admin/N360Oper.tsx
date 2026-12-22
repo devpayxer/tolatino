@@ -8,7 +8,6 @@ import { useRouter } from "next/navigation";
 import type { ComponentType } from "react";
 import type { Oper360 } from "@/lib/admin-negocio-oper";
 import { useE2 } from "./idioma-admin";
-import { pagoLocalAdmin } from "@/lib/pago-local";
 import { CX_ROJO_PCT, cxEnRojo } from "@/lib/cancelaciones-umbral";
 
 type EF = (es: string, en: string) => string;
@@ -78,7 +77,7 @@ export function N360Oper({ o, id, grupo, desk }: { o: Oper360; id: string; grupo
     { type: "group", k: E2("OPERACIONES · 90 DÍAS", "PURCHASES · 90 DAYS"), link: o.cuenta.all ? E2("Ver en Transacciones", "See in Transactions") : undefined, onLink: () => router.push(`/admin/transacciones?q=${encodeURIComponent(id)}`) },
     ...(o.cuenta.all ? [{ type: "chips", items: CHIPS(E2).filter(([k]) => k === "all" || o.cuenta[k]).map(([k, l]) => ({ l: `${l} · ${o.cuenta[k] ?? 0}`, v: grupo === k ? "selected" : "filter", onClick: () => ir(k) })) } as Bloque] : []),
     o.filas.length
-      ? { type: "rows", items: o.filas.map((x) => ({ key: x.num, icon: kind[x.k]?.[1] ?? "bag", t: `${kind[x.k]?.[0] ?? x.k} ${x.num}${x.total ? ` · ${money(x.total)}` : ""}`, s: `${x.quien} · ${dia(x.at, en)}${x.como ? ` · ${pagoLocalAdmin(!en, x.como)}` : ""}`,
+      ? { type: "rows", items: o.filas.map((x) => ({ key: x.num, icon: kind[x.k]?.[1] ?? "bag", t: `${kind[x.k]?.[0] ?? x.k} ${x.num}${x.total ? ` · ${money(x.total)}` : ""}`, s: `${x.quien} · ${dia(x.at, en)}`,
           tag: st[x.st]?.[0], tone: st[x.st]?.[1] ?? "neutral", chev: true, onClick: () => router.push(`/admin/transacciones?q=${encodeURIComponent(x.num)}`) })) }
       : { type: "note", tone: "info", icon: "bag", t: E2("Sin operaciones en 90 días.", "No purchases in 90 days.") },
   ];

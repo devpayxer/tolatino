@@ -27,8 +27,8 @@ Pides ayuda para tu carro en el lugar donde está y se la mandamos a los negocio
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Nadie 24/7 llega a donde estás | Dice «Ningún negocio 24/7 llega ahora a donde estás.» y no deja pedirla; si la ficha trae teléfono, ves **Llamar al negocio**. |
-| Nadie acepta a tiempo | Pasan los minutos que fija To'Latino y queda «Nadie disponible». No se cobró nada. Puedes mandarla otra vez o llamar a uno de la lista. |
+| Nadie 24/7 llega a donde estás | Dice «Nadie 24/7 llega a donde estás. Llama directo.» y no deja pedirla; si la ficha trae teléfono, ves **Llamar al negocio**. |
+| Nadie acepta a tiempo | Pasan los minutos que fija To'Latino y queda «Nadie disponible». No se cobró nada. Puedes mandarla otra vez o llamar directo. |
 | Dos negocios aceptan a la vez | Gana uno solo; al otro se le dice que ya la tomaron. |
 | Ya tienes una urgencia buscando | Se abre esa; no se manda otra. |
 | Llegas al tope del día | Dice «Llegaste a {n} urgencias de auto hoy. Si es grave, llama al 911 o a un negocio directo.» Los reenvíos también cuentan. |
@@ -72,8 +72,8 @@ You ask for help for your car where it is and we send it to the 24/7 Auto busine
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| No 24/7 business reaches where you are | It says «No 24/7 business can reach you right now.» and does not let you send it; if the page has a phone, you see **Call the business**. |
-| Nobody accepts in time | The minutes To'Latino sets pass and it becomes «Nobody available». Nothing was charged. You can send it again or call one on the list. |
+| No 24/7 business reaches where you are | It says «No 24/7 business reaches where you are. Call one directly.» and does not let you send it; if the page has a phone, you see **Call the business**. |
+| Nobody accepts in time | The minutes To'Latino sets pass and it becomes «Nobody available». Nothing was charged. You can send it again or call directly. |
 | Two businesses accept at the same time | Only one wins; the other is told it was already taken. |
 | You already have a request searching | That one opens; another is not sent. |
 | You reach the daily limit | It says «You reached {n} roadside requests today. If it is serious, call 911 or a business directly.» Resends count too. |

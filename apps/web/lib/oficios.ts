@@ -8,7 +8,6 @@ import { rotulosEsp } from "./esp-etiquetas";
 import { AUTO } from "./cobro/auto";
 import { HOGAR } from "./cobro/hogar";
 import { CONTROL_OK } from "./visible-publico";
-import { TARIFA_FABRICA } from "./oficios-texto";
 
 /* Servicios de Auto y Hogar (Fase 4 · 4a). Diseño: dash2-asv.js (Servicios de Auto, una sola lista para panel, ficha,
    Booking y Super Admin), neg-hogar-listing.js / neg-hogar-book.js (Hogar), dash2-cat.js blocksB (Tu herramienta).
@@ -63,7 +62,7 @@ export async function especialidadesVivas(negocio: string, c: Pick<PoolClient, "
   return (await c.query<{ id: string; name: Bi }>(
     `select s.id, s.name from businesses b cross join lateral unnest(b.subcategory_ids) with ordinality u(id, n) join subcategorias_vivas s on s.id = u.id where b.id = $1 order by u.n`, [negocio])).rows;
 }
-export const TOOL_DEF: Herramienta = { rate: TARIFA_FABRICA, warrM: 12, warrMi: 12000, cut: 14, zone: 20, h24: false, eta: 60, bays: null };
+export const TOOL_DEF: Herramienta = { rate: 9500, warrM: 12, warrMi: 12000, cut: 14, zone: 20, h24: false, eta: 60, bays: null };
 
 export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPanel | null> {
   const rubro = rubroDe(cat);
@@ -159,14 +158,14 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
       if (z.length !== 3 || !z.every((v) => v > 0)) return { ok: false, es: "Pon el precio de cada tamaño.", en: "Set the price for each size." };
       a.sz = [z[0]!, z[1]!, z[2]!]; cents = z[0]!;
     } else if (k === "diag") {
-      if (cents > 0) a.cred = true; // regla fija (seDescuenta): lo guardado dice lo mismo que se cobra
+      if (cents > 0) { if (s.cred) a.cred = true; }
       else { const alt = ent(s.alt, 0, 100000) ?? 0; if (!alt) return { ok: false, es: "Pon el precio si no hace el arreglo contigo.", en: "Set the price if they do not repair with you." }; a.alt = alt; }
     } else if (k === "desde" && !cents) return { ok: false, es: "Ponle precio.", en: "Set a price." };
     if (["fijo", "desde", "goma"].includes(k) && ["eje", "goma", "sensor"].includes(String(s.per))) a.per = String(s.per) as Attrs["per"];
     // C-2b · «precio según la medida»: solo en un servicio por llanta (unidad goma); lo demás no lo lleva.
     if (s.pm === true && (k === "goma" ? a.per === undefined || a.per === "goma" : ["fijo", "desde"].includes(k) && a.per === "goma")) a.pm = true;
   } else {
-    if (k === "visita") { if (cents > 0) a.cred = true; if (s.free) a.free = true; }
+    if (k === "visita") { if (s.cred) a.cred = true; if (s.free) a.free = true; }
     if (k === "hora") { if (!cents) return { ok: false, es: "Pon el precio por hora.", en: "Set the hourly price." }; a.mh = ent(s.mh, 1, 8) ?? 1; }
     if (k === "area") {
       if (!cents) return { ok: false, es: "Pon el precio por unidad.", en: "Set the price per unit." };
@@ -277,7 +276,7 @@ export async function recalcularFiltros(c: PoolClient, negocio: string) {
   if (S.some((s) => s.a?.walk)) F.add("walkin");
   if (on && S.some((s) => !s.a?.walk && s.k !== "grua")) { F.add("cita"); F.add("online"); }
   if (S.some((s) => s.a?.w === "dom")) F.add("domicilio");
-  if (S.some((s) => s.k === "diag" && !s.c)) F.add("diagfree"); // «Diagnóstico gratis»: descontarse no lo hace gratis (todos se descuentan)
+  if (S.some((s) => s.k === "diag" && (!s.c || s.a?.cred))) F.add("diagfree");
   if (S.some((s) => (s.k === "pres" && !s.c) || (s.k === "visita" && (s.a?.free || !s.c)))) F.add("presfree");
   if (S.some((s) => s.k === "hora")) F.add("hora");
   if (S.some((s) => ["fijo", "area"].includes(s.k)) && r.cat === "NEG-HOGAR") F.add("trabajo");

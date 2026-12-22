@@ -8,14 +8,8 @@ _Actualizado: 22 dic 2026 (ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 
   turno, los retoques de Auto con la porción C (rama local `porcion-c`: 0571, 0572, 0574-0578, 0580; Comida, Mercados y Tiendas cargadas y APAGADAS).
 - **22 dic · carril Servicios (rama `claude/carril-servicios`; plan `docs/diseno/plan/carril-servicios.md`; migraciones 0600-0629, letras DK a DP):** **S-1** (Belleza cargada
   y APAGADA, con su motor de citas; 0600-0601) **SERVIDA** (36e57fcb; dirigida 51031061820). No pregunta por la salud de nadie: aviso fijo ES/EN. Lo que falta para encenderla, en LAUNCH.
-  **S-1b** (íconos por familia, una sola fila, ejemplo de la nota, precio con opciones) **SERVIDA** (2a98e73d; dirigida 51054471452).
-  **S-2** (Profesionales, 509 sugeridos, 0602; edad por servicio y marcas de Belleza, 0603) en la rama, juntada con main 5d9dc22, **sin subir**. Hechos y probados aquí: carga, «Desde $X por página»,
-  «Gratis» solo con su marca, editor y ficha en pantalla (`pro-catalogo`), una sola fila de íconos, la próxima hora de la tarjeta sale de la agenda (`lib/proxima-hora.ts`, barrido) y la semilla sin fechas fijas.
-  Juntada con la rama de Auto (0570 y 0573): la 0602 ya lleva los once controles (`subcategory_controls`; 10 de abogado y PRO-54 con permiso; no hizo falta la 0604), escritos por el generador, con su prueba de que
-  quien ya estaba conserva y vende lo suyo. Revisión de dos miradas hecha (una etiqueta de hora que se quedaba puesta al apagar las citas y un total prellenado: arreglados). Decisión DN. **Solo falta** que la 0570 esté
-  en `main`, juntar, repasar y pedir turno. Productos unirá `./partes-vivas` en `citas.ts`, `citas-pro.ts`, `citas-flujo.ts` y `planes.ts`.
-  **Después de S-2 este carril no abre nada** (dos categorías a la vez: Comida y Hogar, luego Mercados y Belleza, luego Tiendas y Profesionales). Relevo de Belleza y Profesionales: tabla «Relevo» al final del plan.
-  **S-3** (Doctores): «abogado» en SALUD-38, 40 y 57; la 53 no trae sugeridos; ahí se decide la nota libre y los datos de salud, y `CATS_PROXIMA` suma Salud (23 tarjetas de la semilla con hora fija).
+  **S-2** (Profesionales, 509 sugeridos, 0602) en construcción en la rama: hechos la carga, «Desde $X por página» y su prueba (`pro-catalogo`). **No sube hasta que la 0535 de Auto esté
+  servida** (claves `mes` y `u`). Falta: traer main con la porción P, usar su total común en las citas de Belleza, probar en pantalla el editor, ayuda y documentos, y la revisión de dos miradas.
 - **22 dic, mañana (léelo primero al abrir sesión):** **contrato de formas de cobro** (0525-0527; `apps/web/lib/cobro/`, receta en `docs/mapas/catalogo-por-subcategoria.md` §8, guardián `formaConMotor`) y **Hogar cargada y APAGADA**, servidas en 1b7128fa con 436 migraciones (0528-0531;
   porción H de `docs/diseno/plan/ca7a.md`; REVISION «22 dic · Hogar cargada»). **Sigue:** OK del fundador para encender Hogar (se enciende en el Super Admin, no con migración); porción P (permisos por estado, Gratis en lo demás, Fiestas e Iglesias) y porción C
   (Comida, Mercados, Tiendas: edad, alérgenos, impuesto por clase en 0570-0579). Los carriles Servicios, Horarios e Inventario siguen la receta §8.

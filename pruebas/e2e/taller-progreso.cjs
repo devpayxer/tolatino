@@ -45,14 +45,12 @@ const parte = (m) => console.log(`\n${m}`);
   const OT = cargar('apps/web/lib/oficios-texto.ts');
   const comunSub = cargar('apps/web/lib/catalogo-auto-comun.ts');
   const VH = cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') });
-  const EST = cargar('apps/web/lib/estimados.ts', { './tarifa': cargar('apps/web/lib/tarifa.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') }), './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './db': B, './acceso-db': ACC, './cobros': COB, './pagos/pasarela': PAS, './pagos/verificacion': VER, './vista-equipo': { soloLectura: () => false }, './avisos': AV,
+  const EST = cargar('apps/web/lib/estimados.ts', { './db': B, './acceso-db': ACC, './cobros': COB, './pagos/pasarela': PAS, './pagos/verificacion': VER, './vista-equipo': { soloLectura: () => false }, './avisos': AV,
     './dinero-alertas': { alertarOtroMontoPago: async () => undefined } });
   const CIT = cargar('apps/web/lib/citas.ts', { './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
     './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'),
     './estimados': { estadoEstimado: async () => null }, './db': B, './acceso-db': ACC, './config': CFG, './lugar-auto': LUGAR, './pagos/pasarela': PAS, './pagos/verificacion': VER, './cobros': COB, './oficios-texto': OT });
-  const PL = cargar('apps/web/lib/pago-local.ts');
   const FL = cargar('apps/web/lib/citas-flujo.ts', {
-    './pago-local': PL, './cita-cierre': cargar('apps/web/lib/cita-cierre.ts', { './db': B, './acceso-db': ACC, './pago-local': PL }), // 22 dic · el cierre real, con su total final
     './config': CFG, './db': B, './acceso-db': ACC, './cobros': COB, './devolucion-cancelar': DEV, './estimados': { cobrarLiquidacion: (op) => EST.cobrarLiquidacion(op), conEstimado: () => false, planLiquidar: async () => undefined },
     './citas': CIT, './avisos': AV, './vehiculos': VH, './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),
     // D-4 · los recordatorios del carro nacen al entregar, dentro de la transacción: el real (su prueba es veh-recordatorios).

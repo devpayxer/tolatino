@@ -95,7 +95,7 @@ export function visDetalleBloques(c: Ctx): Sec {
   const total = x.que === "visita" ? (cp.moveIn != null ? `${usd(cp.moveIn)} · ${mudarteTexto({ rent: cp.rent, dep: cp.dep, appFee: cp.appFee, fees: cp.fees, moveIn: cp.moveIn }, es)}` : cp.price != null ? usd(cp.price) : "")
     : prueba && cp.puerta ? `${usdA(cp.puerta.otd)} · ${puertaTexto(cp.puerta, es)}${cp.est ? `. ${pagoTexto(cp.est, es)}` : ""}` : cp.svcCents ? usd(cp.svcCents) : "";
   const donde = x.que === "precal" || x.que === "oferta" ? E2("Llamas al teléfono de su cuenta", "You call the phone on their account")
-    : x.enCasa ? (x.casa ? `${x.casa.calle}, ${x.casa.zip}` : x.casaOculta ? E2("En su casa · la dirección se ve cuando confirmas", "At their home · the address shows once you confirm") : E2("En su casa", "At their home")) : x.direccion ?? x.zona;
+    : x.enCasa ? (x.casa ? `${x.casa.calle}, ${x.casa.zip}` : E2("En su casa · la dirección se ve cuando confirmas", "At their home · the address shows once you confirm")) : x.direccion ?? x.zona;
   const out: (Bloque | null)[] = [
     { type: "head", eye: `${nm(c, Q.t).toUpperCase()} · ${stL}`, t: x.numero, s: `${x.cliente} · ${nm(c, x.item)}`, onBack: c.closeDet },
     x.estado === "pending" && x.vence ? { type: "note", tone: "info", icon: "clock", t: E2(`Responde antes de ${new Date(x.vence).toLocaleString("es-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. Si no, vence y la hora vuelve a quedar libre.`, `Reply before ${new Date(x.vence).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. Otherwise it expires and the time is free again.`).replace(/\.\./g, ".") } : null,

@@ -103,7 +103,7 @@ Object.assign(PL, cargar('apps/web/lib/planes.ts', { './visible-publico': cargar
   './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './avisos': avisos, './dinero-alertas': alertas }));
 Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P },
   './cobro-fuera': CF, './avisos': avisos, './renovar-retencion': RR, './consulta-pasarela': K }));
-Object.assign(ES, cargar('apps/web/lib/estimados.ts', { './tarifa': cargar('apps/web/lib/tarifa.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') }), './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './pagos/verificacion': { bancoPide: () => null }, './vista-equipo': { soloLectura: () => false },
+Object.assign(ES, cargar('apps/web/lib/estimados.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './pagos/verificacion': { bancoPide: () => null }, './vista-equipo': { soloLectura: () => false },
   './avisos': avisos, './renovar-retencion': RR, './consulta-pasarela': K }));
 Object.assign(RR, cargar('apps/web/lib/renovar-retencion.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './consulta-pasarela': K, './dinero-alertas': alertas,
   './rentas': RE, './estimados': ES }));

@@ -636,7 +636,7 @@ export async function visDetalle(negocio: string, numero: string, actorId: strin
   if (!o) return null;
   const v = await vista(o, false);
   let casa: VisDetalle["casa"] = null;
-  const confirmada = o.status === "confirmed"; // la misma regla que las citas a domicilio: con la prueba confirmada; cuando termina, ya no
+  const confirmada = o.status === "confirmed" || o.status === "done";
   if (o.det.at_home && confirmada) {
     const r = (await qAcceso<{ enc: Buffer | null }>({ negocio },
       `select p.note_enc as enc from op_private p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.reason = 'casa' and o.business_id = $2 and o.kind = 'visit' and o.status in ('confirmed', 'done')`, [o.id, negocio])).rows[0];
@@ -653,5 +653,5 @@ export async function visDetalle(negocio: string, numero: string, actorId: strin
     otras = x && it ? (await horasDe(db(), x, it, null)).filter((h) => (h.libres == null || h.libres > 0) && !(h.dia === o.det.dia && h.min === Number(o.det.min))).slice(0, 24) : [];
   }
   const yaPaso = !!(await db().query<{ ok: boolean }>(`select scheduled_at <= now() + interval '15 minutes' as ok from operations where id = $1::bigint`, [o.id])).rows[0]?.ok;
-  return { ...v, cliente: o.cliente ?? "Cliente", casa, casaOculta: !!o.det.at_home && !casa && ["pending", "change_proposed", "confirmed"].includes(o.status), historial, otras, yaPaso };
+  return { ...v, cliente: o.cliente ?? "Cliente", casa, casaOculta: !!o.det.at_home && !confirmada, historial, otras, yaPaso };
 }

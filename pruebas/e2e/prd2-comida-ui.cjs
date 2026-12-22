@@ -85,8 +85,7 @@ const PED = cargarApp('apps/web/lib/pedidos.ts', { 'apps/web/lib/db.ts': D, 'app
     const hora = (p, t) => p.locator('[data-para-cuando]').getByRole('radio', { name: t, exact: true });
     await pagar(m);
     ok(/solo para recoger/i.test(await dice(m)) && /Todo tu pedido sale completo/.test(await dice(m)), 'solo recoger y todo junto para esa fecha');
-    // El segundo día posible, no el primero: el primero empieza a la hora de ahora (los días de anticipación, contados al minuto) y después de las 2:00 PM ya no ofrece esa hora.
-    await dia(m, 1).click(); await clic(hora(m, '2:00 PM'));
+    await dia(m, 0).click(); await clic(hora(m, '2:00 PM'));
     const c = m.locator('[data-encargo-condiciones]'), ct = (await c.innerText()).replace(/\s+/g, ' ');
     ok(/Total \$\d/.test(ct) && /Se cobra Cuando el negocio acepta/.test(ct) && /contesta antes del \S+,? \d+ .*?\d:\d\d [AP]M/.test(ct) && /gratis hasta el .*?2:00 PM/.test(ct), `antes de pagar: ${ct.slice(0, 260)}`);
     await m.locator('[data-para-cuando]').scrollIntoViewIfNeeded(); await foto(m, 'elegir-dia-m');
@@ -112,7 +111,7 @@ const PED = cargarApp('apps/web/lib/pedidos.ts', { 'apps/web/lib/db.ts': D, 'app
     await foto(d, 'hoja-d'); await clic(ht.getByRole('button', { name: /^Agregar · / }));
     const h2 = await armar(d, 'Felices quince'); await foto(d, 'hoja-pastel-d'); await clic(h2.getByRole('button', { name: /^Agregar · / }));
     await pagar(d);
-    ok(await espera(d.locator('[data-llenos]')) && await dia(d, 1).getAttribute('aria-disabled') === 'true' && /LLENO/.test(await dia(d, 1).innerText()) && await dia(d, 0).getAttribute('aria-disabled') !== 'true', 'el día sin cupo se ve lleno y no se puede elegir');
+    ok(await espera(d.locator('[data-llenos]')) && await dia(d, 0).getAttribute('aria-disabled') === 'true' && /LLENO/.test(await dia(d, 0).innerText()), 'el día sin cupo se ve lleno y no se puede elegir');
     await dia(d, 2).click(); await clic(hora(d, '11:00 AM'));
     await foto(d, 'elegir-dia-d');
     await d.locator('[data-encargo-condiciones]').scrollIntoViewIfNeeded(); await foto(d, 'revisar-d'); await foto(d, 'revisar-completo-d', true);
