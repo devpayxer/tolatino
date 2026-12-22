@@ -58,7 +58,7 @@ const CASOS = [
     ok(d0 === await def(), 'la 0535 otra vez, dos veces: nada cambia');
     await conSp(async () => {
       await C.query(`alter table service_templates drop constraint service_templates_attrs_check, drop constraint service_templates_attrs_valores`);
-      await C.query(`alter table service_templates add constraint service_templates_attrs_check check (jsonb_typeof(attrs) = 'object' and (attrs - array['rng', 'pm', 'w', 'zz_ajena']) = '{}'::jsonb and (not (attrs ? 'pm') or attrs->'pm' = 'true'::jsonb))`);
+      await C.query(`alter table service_templates add constraint service_templates_attrs_check check (jsonb_typeof(attrs) = 'object' and (attrs - array['rng', 'pm', 'w', 'u', 'zz_ajena']) = '{}'::jsonb and (not (attrs ? 'pm') or attrs->'pm' = 'true'::jsonb)) not valid`); // not valid: las listas ya cargadas (Iglesias) llevan «sem»; la 0535 las revisa al final
       await C.query(m35);
       const l = await clavesBase();
       ok(l.includes('zz_ajena') && l.includes('sem') && l.includes('team') && /'pm'::text\) = 'true'/.test(await def()), 'parte de la regla vigente: conserva lo que otra migración sumó y su regla de pm');
@@ -69,7 +69,7 @@ const CASOS = [
     parte('2 · Los valores: la base y el código dicen lo mismo');
     const perfil = (await v1(`select subcategory_id as id from service_templates where module = 'svc' order by id limit 1`)).id;
     const MU = { dep: [[0], [100, -1, '0', null, true, [0]]], plan_n: [[0], [3, 12, '0', null]], sem: [[1, 104, 8], [0, 105, 1.5, '8', null, [8], {}]], horas: [[1, 2000], [0, 2001, 2.5, '40', [40]]],
-      until: [[540, 660, 780], [480, 600.5, 610, 840, '600', null, [600]]], pax: [[1, 56], [0, 57, 2.5, '4', null, [4]]], team: [[true, false], [1, 'true', null, []]],
+      until: [[540, 660, 780], [480, 600.5, 610, 840, '600', null, [600]]], pax: [[1, 56], [0, 57, 2.5, '4', null, [4]]], team: [[true, false], [1, 'true', null, []]], mes: [[true, false], [1, 'true', null, []]],
       sal: [[[0], [6, 14, 23], [...Array(12).keys()]], [[], 8, ['8'], [24], [-1], [1.5], [6, '14'], [6, null], [[6]], [...Array(13).keys()], { 0: 6 }]],
       to: [[NY, { es: 'NY', en: 'NY' }], ['Nueva York', { es: 'Nueva York' }, { es: 'N', en: 'N' }, { ...NY, x: 1 }, { es: 'a'.repeat(41), en: 'ab' }, { es: ' NY', en: 'NY' }, { es: 1, en: 2 }, null, [NY]]],
       pm: [[true], [false, 1]], cualquiera: [[], [1]] };
@@ -77,15 +77,17 @@ const CASOS = [
     let n = 0; const mal = [];
     const mirar = async (k, a, va) => { n++; const [b, c] = await prueba(k, a); if ((b === 'pasó') !== va || (c === null) !== va || (b !== 'pasó' && !b.startsWith('23514'))) mal.push(`${k} ${JSON.stringify(a)}: base ${b}, código ${JSON.stringify(c)}, debía ${va ? 'pasar' : 'caer'}`); await q(`delete from service_templates where key = 'zz_valor'`); };
     for (const [clave, [si, no]] of Object.entries(MU)) for (const [l, va] of [[si, true], [no, false]]) for (const v of l) await mirar('curso', { [clave]: v }, va);
-    for (const [k, v, va] of [['unid', MANTEL, true], ['unid', 'pie2', false], ['unid', { es: 'm', en: 'm' }, false], ['unid', { es: 'mantel' }, false], ['unid', { es: 'a'.repeat(21), en: 'ab' }, false], ['area', 'pie2', true], ['area', 'cuarto', true], ['area', 'salida', true], ['area', MANTEL, false], ['area', 'metro', false], ['curso', MANTEL, false]]) await mirar(k, { u: v }, va);
+    for (const [k, v, va] of [['unid', MANTEL, true], ['unid', 'pie2', false], ['unid', { es: 'm', en: 'm' }, false], ['unid', { es: 'mantel' }, false], ['unid', { es: 'a'.repeat(21), en: 'ab' }, false], ['cotiza', MANTEL, true], ['cotiza', 'pie2', true], ['cotiza', { es: 'm', en: 'm' }, false], ['cotiza', null, false], ['area', 'pie2', true], ['area', 'cuarto', true], ['area', 'salida', true], ['area', MANTEL, false], ['area', 'metro', false], ['curso', MANTEL, false]]) await mirar(k, { u: v }, va);
     ok(n > 80 && !mal.length, `${n} muestras, la misma respuesta en la base y en malAttrs${mal.length ? `\n    ${mal.join('\n    ')}` : ''}`);
 
     parte('3 · Una plantilla de cada forma: generador, base y alta');
-    const antes = (await v1(`select md5(string_agg(t::text, '|' order by id)) as h from service_templates t`)).h, NEG = {}, IDS = {};
+    const antes = (await v1(`select md5(string_agg(t::text, '|' order by id)) as h from service_templates t where not subcategory_id = any($1)`, [CASOS.map((x) => x[2])])).h, NEG = {}, IDS = {};
     for (const [cat, arch, sub, ts] of CASOS) {
       const g = generar(lista(cat, arch, sub, ts));
       ok(g.status === 0, `${cat}: el generador las acepta (${ts.map((t) => t[3] ?? t[0]).join(', ')})${g.status ? ` · ${g.stderr.slice(0, 300)}` : ''}`);
       if (g.status) continue;
+      // Fiestas e Iglesias ya vienen cargadas (0538, 0539): su perfil de verdad manda sobre el de esta prueba. Se quita dentro de la transacción, que se deshace.
+      await q(`delete from service_templates where subcategory_id = $1`, [sub]); await q(`delete from subcategory_profiles where subcategory_id = $1`, [sub]);
       await q(g.stdout.replace(/^(begin|commit);$/gm, ''));
       await q(`update categories set catalog_on = true where id = $1`, [cat]);
       const b = NEG[cat] = await v1(`select id, city_id as city, owner_user_id::text as yo, operation as op from businesses where category_id = $1 and status = 'active' order by id limit 1`, [cat]);
@@ -151,10 +153,10 @@ const CASOS = [
     parte('6 · Super Admin, Auto y Hogar');
     const vp = (k, a) => CS.validarPlantilla({ kinds: [k], modulos: ['svc'] }, { key: 'zz_x', name: { es: 'Prueba', en: 'Test' }, k, a });
     ok(vp('curso', { sem: 8, dep: 0 }).ok && !vp('curso', { sem: '8' }).ok && !vp('curso', { dep: 5000 }).ok && !vp('area', { u: MANTEL }).ok && !vp('fijo', { zz: 1 }).ok && vp('goma', { pm: true }).ok && !vp('fijo', { pm: true }).ok, 'validarPlantilla: los datos que valen entran; los que no, no');
-    const ah = await v1(`select count(*)::int as n, count(*) filter (where attrs ?| array['dep', 'plan_n', 'sem', 'horas', 'until', 'pax', 'sal', 'to', 'team', 'u'])::int as nuevas from service_templates where subcategory_id ~ '^NEG-(AUTO|HOGAR)-'`);
+    const ah = await v1(`select count(*)::int as n, count(*) filter (where attrs ?| array['dep', 'plan_n', 'sem', 'horas', 'until', 'pax', 'sal', 'to', 'team', 'mes', 'u'])::int as nuevas from service_templates where subcategory_id ~ '^NEG-(AUTO|HOGAR)-'`);
     ok(ah.n >= 1014 && ah.nuevas === 0, `las ${ah.n} plantillas de Auto y Hogar no llevan ninguna clave nueva`);
     for (const cat of ['NEG-AUTO', 'NEG-HOGAR']) { const T = await AC.plantillasCat(cat, null, cx), on = (await v1(`select count(*)::int as n from service_templates t join subcategorias_vivas v on v.id = t.subcategory_id where v.category_id = $1 and t.status = 'on' and t.module = 'svc'`, [cat])).n; ok(T.length >= on && on > 300, `${cat}: se sugieren todas las encendidas (${T.length} de ${on})`); }
-    ok(antes === (await v1(`select md5(string_agg(t::text, '|' order by id)) as h from service_templates t where key not like 'zz\\_%'`)).h, 'y ninguna plantilla que ya estaba cambió');
+    ok(antes === (await v1(`select md5(string_agg(t::text, '|' order by id)) as h from service_templates t where key not like 'zz\\_%' and not subcategory_id = any($1)`, [CASOS.map((x) => x[2])])).h, 'y ninguna plantilla que ya estaba cambió');
   } finally { await C.query('rollback').catch(() => {}); await C.end(); fs.rmSync(tmp, { force: true }); }
   console.log(`\nplantilla-datos: ${checks - fallas}/${checks}`);
   process.exit(fallas ? 1 : 0);

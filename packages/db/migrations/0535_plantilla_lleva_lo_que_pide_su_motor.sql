@@ -19,7 +19,7 @@ set local statement_timeout = '1min';
 
 do $$
 declare
-  nuevas text[] := array['dep', 'plan_n', 'sem', 'horas', 'until', 'pax', 'sal', 'to', 'team'];
+  nuevas text[] := array['dep', 'plan_n', 'sem', 'horas', 'until', 'pax', 'sal', 'to', 'team', 'mes'];
   def text; lista text; faltan text;
 begin
   select pg_get_constraintdef(oid) into def from pg_constraint where conname = 'service_templates_attrs_check' and conrelid = 'service_templates'::regclass;
@@ -42,6 +42,7 @@ begin
       (not (attrs ? 'dep') or attrs->'dep' = '0'::jsonb)
       and (not (attrs ? 'plan_n') or attrs->'plan_n' = '0'::jsonb)
       and (not (attrs ? 'team') or jsonb_typeof(attrs->'team') = 'boolean')
+      and (not (attrs ? 'mes') or jsonb_typeof(attrs->'mes') = 'boolean')
       and (not (attrs ? 'sem') or coalesce(jsonb_path_exists(attrs, 'strict $.sem ? (@.type() == "number" && @ >= 1 && @ <= 104 && @ == @.floor())', '{}', true), false))
       and (not (attrs ? 'horas') or coalesce(jsonb_path_exists(attrs, 'strict $.horas ? (@.type() == "number" && @ >= 1 && @ <= 2000 && @ == @.floor())', '{}', true), false))
       and (not (attrs ? 'until') or coalesce(jsonb_path_exists(attrs, 'strict $.until ? (@.type() == "number" && @ >= 540 && @ <= 780 && @ % 60 == 0)', '{}', true), false))
@@ -51,7 +52,8 @@ begin
       and case when not (attrs ? 'to') then true when jsonb_typeof(attrs->'to') <> 'object' then false
             else coalesce(((attrs->'to') - array['es', 'en']) = '{}'::jsonb and jsonb_typeof(attrs#>'{to,es}') = 'string' and jsonb_typeof(attrs#>'{to,en}') = 'string'
               and attrs#>>'{to,es}' ~ '^\S(.{0,38}\S)$' and attrs#>>'{to,en}' ~ '^\S(.{0,38}\S)$', false) end
-      and case when not (attrs ? 'u') then true when svc_kind is distinct from 'unid' then attrs->'u' in ('"pie2"'::jsonb, '"cuarto"'::jsonb, '"salida"'::jsonb)
+      -- «u»: un texto en «unid»; en «cotiza», un texto o la clave de siempre («Desde $25 por página»); en las demás, solo la clave.
+      and case when not (attrs ? 'u') then true when svc_kind is distinct from 'unid' and (svc_kind is distinct from 'cotiza' or jsonb_typeof(attrs->'u') <> 'object') then attrs->'u' in ('"pie2"'::jsonb, '"cuarto"'::jsonb, '"salida"'::jsonb)
             when jsonb_typeof(attrs->'u') <> 'object' then false
             else coalesce(((attrs->'u') - array['es', 'en']) = '{}'::jsonb and jsonb_typeof(attrs#>'{u,es}') = 'string' and jsonb_typeof(attrs#>'{u,en}') = 'string'
               and attrs#>>'{u,es}' ~ '^\S(.{0,18}\S)$' and attrs#>>'{u,en}' ~ '^\S(.{0,18}\S)$', false) end

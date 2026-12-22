@@ -39,8 +39,8 @@ const casos = [
   [G, L, 'import "server-only";', ''], // el catálogo en el navegador
   [G, J, '"key": "cambio_de_aceite_convencional"', '"key": "cambio_de_aceite_normal"'], // el JSON ya no es la migración
   // CA-7a, P-0 (0535) · una sola lista de datos de una plantilla: tipo, Super Admin, generador y base
-  [G, DA, '"sal", "to", "team"]', '"sal", "to", "team", "tables"]'], // el código admite un dato que la base rechaza
-  [G, 'packages/db/migrations/0535_plantilla_lleva_lo_que_pide_su_motor.sql', "'pax', 'sal', 'to', 'team'];", "'pax', 'sal', 'to'];"], // la base deja de admitir uno
+  [G, DA, '"sal", "to", "team", "mes"]', '"sal", "to", "team", "mes", "tables"]'], // el código admite un dato que la base rechaza
+  [G, 'packages/db/migrations/0535_plantilla_lleva_lo_que_pide_su_motor.sql', "'pax', 'sal', 'to', 'team', 'mes'];", "'pax', 'sal', 'to', 'mes'];"], // la base deja de admitir uno
   [G, DA, ' extends never ? true : never = true;', ' extends never ? true : boolean = true;'], // una clave del tipo fuera de la lista vuelve a compilar
   [G, L, '  const mA = malAttrs(k, s);', '  const mA = null as { clave: string; que: string | null } | null;'], // el Super Admin guarda cualquier dato
   [G, GEN, '    if (mA) mal(q, ', '    if (false) mal(q, '], // el generador carga cualquier dato
