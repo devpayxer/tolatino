@@ -63,7 +63,7 @@ async function pantallas(cfg) {
       ok(await contiene(p, cfg.sugerido), `${d}: con «${cfg.sugerido}»`);
       await cabe(p, `panel ${d}`); await foto(p, `on-${d}-2-panel-sugeridos`, 'SUGERIDOS PARA TU NEGOCIO'); await p.context().close();
       const a = await nueva(o), tel = telLibre();
-      await hastaD1(a, B, tel, cfg.corto, cfg.alta, `${cfg.corto} CA7 ${tel.slice(-4)}`);
+      await hastaD1(a, B, tel, cfg.corto, cfg.alta, `${cfg.corto} CA7 ${tel.slice(-4)}`, cfg.respuestas);
       const D1 = a.locator('[data-screen-label^="ONB-NEG-D1"]').first(), t = (await D1.innerText()).replace(/\s+/g, ' ');
       ok(t.includes(cfg.enAlta) && !/\$\s?\d/.test(t), `${d}: el alta enseña «${cfg.enAlta}» y ningún precio`);
       await cabe(a, `alta ${d}`); await foto(a, `on-${d}-3-alta`); await a.context().close();

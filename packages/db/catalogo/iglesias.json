@@ -8569,7 +8569,7 @@
     },
     "datos_negocio": [
      "lista_general_precios",
-     "licencia_pa_funeraria",
+     "licencia_director_funerario",
      "capilla_propia",
      "atiende_24h",
      "servicio_espanol",
@@ -9055,7 +9055,7 @@
     },
     "datos_negocio": [
      "lista_general_precios",
-     "licencia_pa_funeraria",
+     "licencia_director_funerario",
      "capilla_propia",
      "atiende_24h",
      "servicio_espanol",
@@ -9289,7 +9289,7 @@
     },
     "datos_negocio": [
      "lista_general_precios",
-     "licencia_pa_funeraria",
+     "licencia_director_funerario",
      "capilla_propia",
      "atiende_24h",
      "servicio_espanol",
@@ -9565,7 +9565,7 @@
      "repatria",
      "dias_repatriacion",
      "lista_general_precios",
-     "licencia_pa_funeraria",
+     "licencia_director_funerario",
      "atiende_24h",
      "servicio_espanol",
      "bilingue"
@@ -9806,7 +9806,7 @@
     },
     "datos_negocio": [
      "lista_general_precios",
-     "licencia_pa_funeraria",
+     "licencia_director_funerario",
      "capilla_propia",
      "atiende_24h",
      "servicio_espanol",
@@ -11556,6 +11556,9 @@
    "gratis": "clase",
    "don": "clase",
    "tot": "fijo"
+  },
+  "datos_negocio_renombrados": {
+   "licencia_pa_funeraria": "licencia_director_funerario"
   }
  }
 }
