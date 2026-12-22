@@ -112,3 +112,13 @@ despacho) y las preguntas nuevas al cliente fuera de las de hoy (`ask`): el voca
 - `tienePrecio` (lib/oficios.ts) trata como «sin precio» la visita gratis de Hogar, lo gratis de Iglesias y la forma `free`: decidir por categoría qué formas
   pueden valer $0 antes de encenderla (si no, su servicio gratis no saldría).
 - Platos y productos de plantilla a $0 no salen en ninguna categoría (disparador de la 0519 y PLATO_VIVO / PRODUCTO_MERCADO_VIVO): hoy no hay ninguno.
+- **CA-7 · El formato completo, antes de cargar contenido (22 dic; lo midió la sesión de Catálogo en `docs/diseno/plan/carga/no-cabe.md` de su rama).** No retrasa la
+  subida de la base. Nada de contenido se carga ni se enciende sin esto:
+  1. **Edad y alcohol (bloquea):** los sugeridos con marca «21+», «alcohol:*» o tabaco (Comida, Mercados, Tiendas) entrarían como un producto cualquiera. La
+     plantilla lleva `age_min` y `alcohol_class` y la fila de `items` los hereda; hasta entonces esos sugeridos NO se cargan. Guardián: ninguno sin su marca.
+  2. **Alérgenos (bloquea en Comida):** lácteos, nueces, mariscos y huevo se conservan en la plantilla y en el artículo; no se pierden en silencio.
+  3. EBT, «solo en la tienda» y frío en Mercados (EBT cambia cómo se paga: revisión de dinero).
+  4. Formas de cobrar: 83 servicios sin forma (73 de Transporte: precio fijo, por fecha, por unidad, grúa, pase por semana o por mes; 10 de Noche: sala por hora).
+     Solo con el motor que las cobra; si no lo hay, el sugerido espera.
+  5. Unidad de los platos: `acciones-menu.ts` guarda siempre «u»; «por libra» y «por persona» se pierden al editar y el cliente no lo ve (35 platos).
+  6. Opciones que elige el cliente, secciones, sinónimos para Buscar, botones propios y lo que se le pide al cliente.
