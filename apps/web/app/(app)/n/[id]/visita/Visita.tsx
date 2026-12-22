@@ -89,7 +89,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   if (uni) total = H && !cargando && H.cents != null ? H.cents : (total - al.reduce((m, x) => m + x.p, 0)) * cant + al.reduce((m, x) => m + x.p, 0);
   if (warr) total = 0;
   const dep = warr ? 0 : depositoVer(op, s, total, auto ? null : v.casa);
-  const cp = auto ? (vehM === "no" ? null : compatVeh(op, v.veh, es)) : (!warr && zipMalo(op, s, total, v.casa, es)) || compatCasa(op, v.casa, es), dato = auto ? vehU : v.casa;
+  const zipM = !auto && !warr ? zipMalo(op, s, total, v.casa, es) : null, cp = auto ? (vehM === "no" ? null : compatVeh(op, v.veh, es)) : zipM || compatCasa(op, v.casa, es), dato = auto ? vehU : v.casa;
   const inq = !auto && v.casa?.tenure === "inq", desdeK = ["desde", "cotiza", "pres", "diag", "visita", "hora", "area"].includes(s.k);
   // B3 · Con perfil de subcategoría (solo Auto) el paso pide lo que el perfil dice; sin perfil, como siempre. El servidor vuelve a validar.
   const fotosM = P ? P.ask.fotos ?? (desdeK ? "opt" : "no") : desdeK ? "opt" : "no", sinto = P ? !!P.ask.sintomas : true;
@@ -265,7 +265,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const como: [string, string][] = auto ? [[E2("Hoy", "Today"), dep ? E2(`Depósito de ${dinero(dep)}; se descuenta del total.`, `${dinero(dep)} deposit; taken off the total.`) : E2("No se cobra nada.", "Nothing is charged.")],
     [E2("Antes de tocar el carro", "Before touching the car"), desdeK ? E2("Te llega el estimado línea por línea; apruebas solo lo que quieras.", "The estimate reaches you line by line; you approve only what you want.") : E2("El precio es el publicado.", "The price is the posted one.")],
     [dom ? E2("Al terminar", "When done") : E2("Al recogerlo", "At pickup"), E2("Se cobra lo final (nunca más de lo aprobado).", "The final amount is charged (never more than approved).")]]
-    : [[E2("Hoy", "Today"), dep ? E2(`Depósito de ${dinero(dep)}; se descuenta del total.`, `${dinero(dep)} deposit; taken off the total.`) : gratis ? E2("No se cobra nada.", "Nothing is charged.") : E2("$0. No se cobra nada.", "$0. Nothing is charged.")],
+    : [[E2("Hoy", "Today"), dep ? E2(`Depósito de ${dinero(dep)}; se descuenta del total.`, `${dinero(dep)} deposit; taken off the total.`) : gratis ? E2("No se cobra nada.", "Nothing is charged.") : zipM ? zipM.t : E2("$0. No se cobra nada.", "$0. Nothing is charged.")],
       [E2("Al llegar", "On arrival"), desdeK ? E2("Revisa o mide y te manda el precio completo; tú decides.", "They check or measure and send the full price; you decide.") : E2("El precio cerrado, el publicado.", "The fixed price, as posted.")],
       [E2("Al terminar", "When done"), E2("Revisas el trabajo y se cobra lo final.", "You check the work and the final amount is charged.")]];
   const resumen = (
