@@ -201,6 +201,7 @@
    "auto-fam-flota",
    "em-auto",
    "llanta-medida-ui",
+   "prd1-pagar",
    "sqlsq2-repartidor",
    "vid001"
   ],
@@ -927,6 +928,7 @@
   "pednull": 4,
   "perm-panel-miembro": 24,
   "plantillas-sin-direccion": 60,
+  "prd1-pagar": 60,
   "pre-auto-dom": 60,
   "publica": 19,
   "punto-publico-casa": 60,

@@ -48,7 +48,7 @@ const casos = [
   // la ruta del mercado no se cierra al entregar
   [MIG, "  when (new.kind in ('order', 'market_order') and (old.status", "  when (new.kind = 'order' and (old.status"],
   // el mercado sin códigos
-  [MIG, "  when (new.kind in ('order', 'market_order') and new.status = 'confirmed') execute function operations_codigos();", "  when (new.kind = 'order' and new.status = 'confirmed') execute function operations_codigos();"],
+  ['packages/db/migrations/0540_tiendas_pago_recoger.sql', "  when (new.kind in ('order', 'market_order') and new.status = 'confirmed' or", "  when (new.kind = 'order' and new.status = 'confirmed' or"], // el disparador vigente (P-1, 0540)
 ];
 const crear = [
   // lo real del mercado se cobra desde otro lado
