@@ -164,7 +164,7 @@ async function enLaBase() {
 }
 
 const TEL = { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, ESC = { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 };
-const foto = async (p, nombre, ancla) => { if (ancla) await p.getByText(ancla).first().evaluate((x) => { x.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(450); await p.screenshot({ path: path.join(CAP, `${nombre}.png`) }); };
+const foto = async (p, nombre, ancla) => { if (ancla) await p.getByText(ancla).locator('visible=true').first().evaluate((x) => { x.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(450); await p.screenshot({ path: path.join(CAP, `${nombre}.png`) }); };
 const cabe = async (p, d) => ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${d}: nada se sale del ancho`);
 
 (async () => {
@@ -210,7 +210,7 @@ const cabe = async (p, d) => ok(await p.evaluate(() => document.documentElement.
       if (d === 'tel') { // se envía: la cita del cliente y la del negocio dicen «desde», igual que la reserva
         const barra = c.locator('[data-screen-label="Booking · barra"]'); await barra.getByRole('button', { name: 'Continuar' }).click(); ok(await contiene(c, 'No se cobra nada ahora'), 'la revisión dice «Desde $80» y que hoy no se cobra nada'); await foto(c, 'reserva-tel-3-revisa');
         await barra.getByRole('button', { name: 'Enviar solicitud' }).click(); await c.waitForURL(/\/cita\/[^/]+$/, { timeout: 20000 });
-        const num = c.url().split('/').pop(); ok(await contiene(c, 'Desde $80') && await contiene(c, 'El negocio te confirma el precio final'), 'la cita del cliente dice «Desde $80»'); await foto(c, 'cita-tel-desde', 'Desde $80');
+        const num = c.url().split('/').pop(); ok(await contiene(c, 'Desde $80') && await contiene(c, 'El negocio te confirma el precio final'), 'la cita del cliente dice «Desde $80»'); ok(!/[Tt]otal\s*\$80/i.test(await texto(c)), 'también en la fila del total'); await foto(c, 'cita-tel-desde', 'Desde $80');
         ok(sql(`select total_cents || '/' || deposit_cents || '/' || (details->>'desde') from operations where number = '${num}'`) === '8000/0/true', 'sin depósito no se retiene nada y la cita guarda el «desde»');
         // El aviso fijo: se lee antes de reservar; no pregunta nada.
         const con = sql(`insert into items (business_id, module, section_id, name, price_cents, duration_min, svc_kind, sell, subcategory_id, template_id) select '${ID}', 'svc', (select id from item_sections where business_id = '${ID}'), t.name, 9000, 60, 'fijo', true, t.subcategory_id, t.id from service_templates t where t.subcategory_id = 'NEG-BELL-17' and t.notice is not null order by t.id limit 1 returning id`).split('\n')[0];
