@@ -1,0 +1,8732 @@
+{
+ "categoria": "NEG-MERC",
+ "version": 1,
+ "origen": "docs/diseno/plan/catalogo-mercados.md (aprobada por el fundador el 21 dic 2026); convertida por script el 22 dic, sin redactar de nuevo",
+ "familias": [
+  {
+   "key": "despensa",
+   "es": "Bodega y abarrotes",
+   "en": "Bodegas and groceries"
+  },
+  {
+   "key": "fresco",
+   "es": "Frescos al peso y al corte",
+   "en": "Fresh by the pound and cut"
+  },
+  {
+   "key": "mayoreo",
+   "es": "Mayoreo y mercado",
+   "en": "Wholesale and markets"
+  },
+  {
+   "key": "edad",
+   "es": "Venta con edad 21+",
+   "en": "21+ sales"
+  },
+  {
+   "key": "especial",
+   "es": "Botánica y servicios en la tienda",
+   "en": "Botánica and in-store services"
+  }
+ ],
+ "subcategorias": [
+  {
+   "id": "NEG-MERC-01",
+   "nombre": "Bodega de la esquina",
+   "familia": "despensa",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Dependiente",
+    "en": "Clerk"
+   },
+   "servicios": [
+    {
+     "key": "platano_verde",
+     "es": "Plátano verde",
+     "en": "Green plantain",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Frescos",
+      "grupos": [
+       {
+        "k": "punto",
+        "es": "Punto",
+        "en": "Ripeness"
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "huevos_docena",
+     "es": "Huevos (docena)",
+     "en": "Eggs (dozen)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Lácteos y fiambres",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "pan_de_agua_6",
+     "es": "Pan de agua (6)",
+     "en": "Pan de agua rolls (6)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Abarrotes",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "leche_entera_galon",
+     "es": "Leche entera (galón)",
+     "en": "Whole milk (gallon)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Lácteos y fiambres",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "arroz_blanco",
+     "es": "Arroz blanco",
+     "en": "White rice",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Abarrotes",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "1 lb",
+         "5 lb",
+         "10 lb"
+        ],
+        "op_en": [
+         "1 lb",
+         "5 lb",
+         "10 lb"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "habichuelas_rojas",
+     "es": "Habichuelas rojas",
+     "en": "Red beans",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Abarrotes",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Lata",
+         "Bolsa de 1 lb"
+        ],
+        "op_en": [
+         "Can",
+         "1 lb bag"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "frijoles rojos"
+     }
+    },
+    {
+     "key": "leche_evaporada",
+     "es": "Leche evaporada",
+     "en": "Evaporated milk",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Abarrotes",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "salami_dominicano",
+     "es": "Salami dominicano",
+     "en": "Dominican salami",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Lácteos y fiambres",
+      "grupos": [
+       {
+        "k": "rebanado",
+        "es": "Rebanado",
+        "en": "Sliced"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "queso_de_freir",
+     "es": "Queso de freír",
+     "en": "Frying cheese",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Lácteos y fiambres",
+      "grupos": [
+       {
+        "k": "rebanado",
+        "es": "Rebanado",
+        "en": "Sliced"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "queso para freír"
+     }
+    },
+    {
+     "key": "jamon_para_sandwich",
+     "es": "Jamón para sándwich",
+     "en": "Deli ham",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Lácteos y fiambres",
+      "grupos": [
+       {
+        "k": "rebanado",
+        "es": "Rebanado",
+        "en": "Sliced"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "malta",
+     "es": "Malta",
+     "en": "Malta",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Bebidas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "refresco_en_lata",
+     "es": "Refresco en lata",
+     "en": "Canned soda",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Bebidas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "adobo_en_polvo",
+     "es": "Adobo en polvo",
+     "en": "Adobo seasoning",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Abarrotes",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "sazon_en_sobres",
+     "es": "Sazón en sobres",
+     "en": "Sazón seasoning packets",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Abarrotes",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "aceite_de_cocina",
+     "es": "Aceite de cocina",
+     "en": "Cooking oil",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Abarrotes",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "cafe_molido",
+     "es": "Café molido",
+     "en": "Ground coffee",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Abarrotes",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "sandwich_de_salami_y_queso",
+     "es": "Sándwich de salami y queso",
+     "en": "Salami and cheese sandwich",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Comida lista"
+     }
+    },
+    {
+     "key": "papel_higienico",
+     "es": "Papel higiénico",
+     "en": "Toilet paper",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Para la casa"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt",
+     "punto": "opt"
+    },
+    "datos_negocio": [
+     "ebt",
+     "abre_domingo",
+     "comida_lista",
+     "servicios_dinero",
+     "para_recoger",
+     "entrega_propia",
+     "productos_de",
+     "efectivo"
+    ],
+    "secciones": [
+     {
+      "es": "Frescos",
+      "en": "Fresh"
+     },
+     {
+      "es": "Abarrotes",
+      "en": "Groceries"
+     },
+     {
+      "es": "Lácteos y fiambres",
+      "en": "Dairy and deli"
+     },
+     {
+      "es": "Bebidas",
+      "en": "Drinks"
+     },
+     {
+      "es": "Comida lista",
+      "en": "Ready food"
+     },
+     {
+      "es": "Para la casa",
+      "en": "Household"
+     }
+    ],
+    "nota_perfil": "La bodega vende lo de todos los días, por unidad y al peso; se ordena para recoger o se llega a la tienda.",
+    "dudas": [
+     "Si la bodega tiene licencia de cerveza, ¿puede ofrecer cerveza por tipo (21+, solo para recoger) o eso va solo en Cerveza y vino?"
+    ]
+   }
+  },
+  {
+   "id": "NEG-MERC-02",
+   "nombre": "Supermercado latino",
+   "familia": "despensa",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Dependiente",
+    "en": "Clerk"
+   },
+   "servicios": [
+    {
+     "key": "pollo_entero",
+     "es": "Pollo entero",
+     "en": "Whole chicken",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Carnicería",
+      "grupos": [
+       {
+        "k": "corte",
+        "es": "Corte",
+        "en": "Cut"
+       },
+       {
+        "k": "adobo",
+        "es": "Adobado",
+        "en": "Seasoned"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "arroz_blanco",
+     "es": "Arroz blanco",
+     "en": "White rice",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Despensa",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "5 lb",
+         "10 lb",
+         "20 lb"
+        ],
+        "op_en": [
+         "5 lb",
+         "10 lb",
+         "20 lb"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "platano_verde",
+     "es": "Plátano verde",
+     "en": "Green plantain",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Frutas y verduras",
+      "grupos": [
+       {
+        "k": "punto",
+        "es": "Punto",
+        "en": "Ripeness"
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "bistec_de_res",
+     "es": "Bistec de res",
+     "en": "Beef steak",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Carnicería",
+      "grupos": [
+       {
+        "k": "grosor",
+        "es": "Grosor",
+        "en": "Thickness"
+       },
+       {
+        "k": "adobo",
+        "es": "Adobado",
+        "en": "Seasoned"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "bistec de palomilla, bistec de lomo"
+     }
+    },
+    {
+     "key": "habichuelas_rojas",
+     "es": "Habichuelas rojas",
+     "en": "Red beans",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Despensa",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Lata",
+         "Bolsa de 1 lb"
+        ],
+        "op_en": [
+         "Can",
+         "1 lb bag"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "frijoles rojos"
+     }
+    },
+    {
+     "key": "harina_p_a_n",
+     "es": "Harina P.A.N.",
+     "en": "Harina P.A.N. precooked corn flour",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Despensa",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "harina de maíz precocida"
+     }
+    },
+    {
+     "key": "yuca",
+     "es": "Yuca",
+     "en": "Yuca (cassava)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Frutas y verduras",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "mandioca"
+     }
+    },
+    {
+     "key": "pierna_de_cerdo",
+     "es": "Pierna de cerdo",
+     "en": "Pork leg (pernil)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Carnicería",
+      "grupos": [
+       {
+        "k": "corte",
+        "es": "Corte",
+        "en": "Cut"
+       },
+       {
+        "k": "adobo",
+        "es": "Adobado",
+        "en": "Seasoned"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "pernil"
+     }
+    },
+    {
+     "key": "cebolla_roja",
+     "es": "Cebolla roja",
+     "en": "Red onion",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Frutas y verduras",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "aguacate",
+     "es": "Aguacate",
+     "en": "Avocado",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Frutas y verduras",
+      "grupos": [
+       {
+        "k": "para",
+        "es": "Para cuándo",
+        "en": "Ready for"
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "queso_de_freir",
+     "es": "Queso de freír",
+     "en": "Frying cheese",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Lácteos y fiambres",
+      "grupos": [
+       {
+        "k": "rebanado",
+        "es": "Rebanado",
+        "en": "Sliced"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "queso para freír"
+     }
+    },
+    {
+     "key": "queso_fresco",
+     "es": "Queso fresco",
+     "en": "Queso fresco",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Lácteos y fiambres",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "tortillas_de_maiz",
+     "es": "Tortillas de maíz",
+     "en": "Corn tortillas",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Despensa",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "chillo",
+     "es": "Chillo",
+     "en": "Red snapper (chillo)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Pescadería",
+      "grupos": [
+       {
+        "k": "limpio",
+        "es": "Limpieza del pescado",
+        "en": "Fish cleaning"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "pargo rojo"
+     }
+    },
+    {
+     "key": "salami_dominicano",
+     "es": "Salami dominicano",
+     "en": "Dominican salami",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Lácteos y fiambres",
+      "grupos": [
+       {
+        "k": "rebanado",
+        "es": "Rebanado",
+        "en": "Sliced"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "longaniza_dominicana",
+     "es": "Longaniza dominicana",
+     "en": "Dominican longaniza sausage",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Carnicería",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "pan_de_agua_6",
+     "es": "Pan de agua (6)",
+     "en": "Pan de agua rolls (6)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Comida lista y pan",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "plato_del_dia",
+     "es": "Plato del día",
+     "en": "Plate of the day",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Comida lista y pan"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "corte": "opt",
+     "punto": "opt",
+     "sustitucion": "opt",
+     "nota_linea": "opt"
+    },
+    "datos_negocio": [
+     "ebt",
+     "pesa_delante",
+     "corta_al_gusto",
+     "carniceria",
+     "panaderia",
+     "comida_lista",
+     "entrega_propia",
+     "productos_de"
+    ],
+    "secciones": [
+     {
+      "es": "Carnicería",
+      "en": "Meat counter"
+     },
+     {
+      "es": "Pescadería",
+      "en": "Fish counter"
+     },
+     {
+      "es": "Frutas y verduras",
+      "en": "Produce"
+     },
+     {
+      "es": "Despensa",
+      "en": "Pantry"
+     },
+     {
+      "es": "Lácteos y fiambres",
+      "en": "Dairy and deli"
+     },
+     {
+      "es": "Comida lista y pan",
+      "en": "Ready food and bread"
+     }
+    ],
+    "nota_perfil": "El supermercado latino vende al peso y por unidad con carnicería, frutas y despensa; se ordena y se llega a la tienda.",
+    "dudas": [
+     "¿El supermercado latino con licencia PLCB puede activar cerveza y vino dentro de su catálogo, o eso va siempre en su subcategoría aparte?"
+    ]
+   }
+  },
+  {
+   "id": "NEG-MERC-03",
+   "nombre": "Abarrotes",
+   "familia": "despensa",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Dependiente",
+    "en": "Clerk"
+   },
+   "servicios": [
+    {
+     "key": "arroz_blanco",
+     "es": "Arroz blanco",
+     "en": "White rice",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Arroz y granos",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "5 lb",
+         "10 lb",
+         "20 lb"
+        ],
+        "op_en": [
+         "5 lb",
+         "10 lb",
+         "20 lb"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "habichuelas_rojas",
+     "es": "Habichuelas rojas",
+     "en": "Red beans",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Arroz y granos",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Lata",
+         "Bolsa de 1 lb"
+        ],
+        "op_en": [
+         "Can",
+         "1 lb bag"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "frijoles rojos"
+     }
+    },
+    {
+     "key": "aceite_de_cocina",
+     "es": "Aceite de cocina",
+     "en": "Cooking oil",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Aceites y harinas",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Botella",
+         "Galón"
+        ],
+        "op_en": [
+         "Bottle",
+         "Gallon"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "harina_p_a_n",
+     "es": "Harina P.A.N.",
+     "en": "Harina P.A.N. precooked corn flour",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Aceites y harinas",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "harina de maíz precocida"
+     }
+    },
+    {
+     "key": "leche_evaporada",
+     "es": "Leche evaporada",
+     "en": "Evaporated milk",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Pastas y enlatados",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "habichuelas_negras",
+     "es": "Habichuelas negras",
+     "en": "Black beans",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Arroz y granos",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Lata",
+         "Bolsa de 1 lb"
+        ],
+        "op_en": [
+         "Can",
+         "1 lb bag"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "frijoles negros"
+     }
+    },
+    {
+     "key": "gandules_verdes_en_lata",
+     "es": "Gandules verdes en lata",
+     "en": "Canned green pigeon peas",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Pastas y enlatados",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "guandules"
+     }
+    },
+    {
+     "key": "adobo_en_polvo",
+     "es": "Adobo en polvo",
+     "en": "Adobo seasoning",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Sazones y salsas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "sazon_en_sobres",
+     "es": "Sazón en sobres",
+     "en": "Sazón seasoning packets",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Sazones y salsas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "pasta_de_tomate",
+     "es": "Pasta de tomate",
+     "en": "Tomato paste",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Sazones y salsas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "azucar",
+     "es": "Azúcar",
+     "en": "Sugar",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Café y azúcar",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "4 lb",
+         "10 lb"
+        ],
+        "op_en": [
+         "4 lb",
+         "10 lb"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "cafe_molido",
+     "es": "Café molido",
+     "en": "Ground coffee",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Café y azúcar",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "maseca",
+     "es": "Maseca",
+     "en": "Maseca corn masa flour",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Aceites y harinas",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "2 lb",
+         "4.4 lb",
+         "10 lb"
+        ],
+        "op_en": [
+         "2 lb",
+         "4.4 lb",
+         "10 lb"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "harina para tortillas"
+     }
+    },
+    {
+     "key": "fideos",
+     "es": "Fideos",
+     "en": "Fideo pasta",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Pastas y enlatados",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt"
+    },
+    "datos_negocio": [
+     "ebt",
+     "productos_de",
+     "para_recoger",
+     "entrega_propia",
+     "abre_domingo",
+     "minimo_pedido",
+     "efectivo"
+    ],
+    "secciones": [
+     {
+      "es": "Arroz y granos",
+      "en": "Rice and beans"
+     },
+     {
+      "es": "Aceites y harinas",
+      "en": "Oils and flours"
+     },
+     {
+      "es": "Sazones y salsas",
+      "en": "Seasonings and sauces"
+     },
+     {
+      "es": "Café y azúcar",
+      "en": "Coffee and sugar"
+     },
+     {
+      "es": "Pastas y enlatados",
+      "en": "Pasta and canned goods"
+     }
+    ],
+    "nota_perfil": "Abarrotes es despensa: todo se pide por unidad o presentación y se recoge o se llega.",
+    "dudas": [
+     "¿Abarrotes puede vender sacos grandes (arroz 50 lb, caja de habichuelas) por caja, o eso queda solo para Mayorista?"
+    ]
+   }
+  },
+  {
+   "id": "NEG-MERC-04",
+   "nombre": "Carnicería",
+   "familia": "fresco",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Carnicero",
+    "en": "Butcher"
+   },
+   "servicios": [
+    {
+     "key": "pollo_en_piezas",
+     "es": "Pollo en piezas",
+     "en": "Chicken pieces",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Pollo",
+      "grupos": [
+       {
+        "k": "corte",
+        "es": "Corte",
+        "en": "Cut"
+       },
+       {
+        "k": "adobo",
+        "es": "Adobado",
+        "en": "Seasoned"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "pierna_de_cerdo",
+     "es": "Pierna de cerdo",
+     "en": "Pork leg (pernil)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Cerdo",
+      "grupos": [
+       {
+        "k": "corte",
+        "es": "Corte",
+        "en": "Cut"
+       },
+       {
+        "k": "adobo",
+        "es": "Adobado",
+        "en": "Seasoned"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "pernil"
+     }
+    },
+    {
+     "key": "bistec_de_res",
+     "es": "Bistec de res",
+     "en": "Beef steak",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Res",
+      "grupos": [
+       {
+        "k": "grosor",
+        "es": "Grosor",
+        "en": "Thickness"
+       },
+       {
+        "k": "adobo",
+        "es": "Adobado",
+        "en": "Seasoned"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "bistec de palomilla, bistec de lomo"
+     }
+    },
+    {
+     "key": "masa_de_cerdo",
+     "es": "Masa de cerdo",
+     "en": "Pork chunks for frying (masa de cerdo)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Cerdo",
+      "grupos": [
+       {
+        "k": "corte",
+        "es": "Corte",
+        "en": "Cut"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "carne de cerdo para fritar"
+     }
+    },
+    {
+     "key": "pollo_entero",
+     "es": "Pollo entero",
+     "en": "Whole chicken",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Pollo",
+      "grupos": [
+       {
+        "k": "corte",
+        "es": "Corte",
+        "en": "Cut"
+       },
+       {
+        "k": "adobo",
+        "es": "Adobado",
+        "en": "Seasoned"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "costilla_de_cerdo",
+     "es": "Costilla de cerdo",
+     "en": "Pork ribs",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Cerdo",
+      "grupos": [
+       {
+        "k": "corte",
+        "es": "Corte",
+        "en": "Cut"
+       },
+       {
+        "k": "adobo",
+        "es": "Adobado",
+        "en": "Seasoned"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "costillitas"
+     }
+    },
+    {
+     "key": "carne_molida_de_res",
+     "es": "Carne molida de res",
+     "en": "Ground beef",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Res",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "chuleta_de_cerdo",
+     "es": "Chuleta de cerdo",
+     "en": "Pork chops",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Cerdo",
+      "grupos": [
+       {
+        "k": "grosor",
+        "es": "Grosor",
+        "en": "Thickness"
+       },
+       {
+        "k": "adobo",
+        "es": "Adobado",
+        "en": "Seasoned"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "carne_de_res_para_guisar",
+     "es": "Carne de res para guisar",
+     "en": "Beef for stewing",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Res",
+      "grupos": [
+       {
+        "k": "corte",
+        "es": "Corte",
+        "en": "Cut"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "mondongo",
+     "es": "Mondongo",
+     "en": "Beef tripe (mondongo)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Res",
+      "grupos": [
+       {
+        "k": "corte",
+        "es": "Corte",
+        "en": "Cut"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "pancita, tripa"
+     }
+    },
+    {
+     "key": "longaniza_dominicana",
+     "es": "Longaniza dominicana",
+     "en": "Dominican longaniza sausage",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Embutidos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "carne_para_asar",
+     "es": "Carne para asar",
+     "en": "Beef for grilling (carne asada)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Res",
+      "grupos": [
+       {
+        "k": "grosor",
+        "es": "Grosor",
+        "en": "Thickness"
+       },
+       {
+        "k": "adobo",
+        "es": "Adobado",
+        "en": "Seasoned"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "arrachera, diezmillo, falda"
+     }
+    },
+    {
+     "key": "rabo_de_res",
+     "es": "Rabo de res",
+     "en": "Oxtail",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Res",
+      "grupos": [
+       {
+        "k": "corte",
+        "es": "Corte",
+        "en": "Cut"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "cola de res"
+     }
+    },
+    {
+     "key": "chivo",
+     "es": "Chivo",
+     "en": "Goat meat",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Chivo",
+      "grupos": [
+       {
+        "k": "corte",
+        "es": "Corte",
+        "en": "Cut"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "cabrito"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "encargar",
+    "pide": {
+     "corte": "req",
+     "sustitucion": "opt",
+     "nota_linea": "opt",
+     "fecha": "opt"
+    },
+    "datos_negocio": [
+     "ebt",
+     "pesa_delante",
+     "corta_al_gusto",
+     "entrega_propia",
+     "para_recoger",
+     "carniceria",
+     "productos_de",
+     "abre_domingo"
+    ],
+    "secciones": [
+     {
+      "es": "Cerdo",
+      "en": "Pork"
+     },
+     {
+      "es": "Res",
+      "en": "Beef"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Embutidos",
+      "en": "Sausages"
+     },
+     {
+      "es": "Chivo",
+      "en": "Goat"
+     }
+    ],
+    "nota_perfil": "Se vende por libra y se pesa delante del cliente; el corte es obligatorio. Encargar sirve para pierna de cerdo entera y piezas grandes.",
+    "dudas": [
+     "¿El lechón entero y el pernil entero salen como artículos propios por encargo, o basta con la pierna de cerdo?"
+    ]
+   }
+  },
+  {
+   "id": "NEG-MERC-05",
+   "nombre": "Pescadería",
+   "familia": "fresco",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Pescadero",
+    "en": "Fishmonger"
+   },
+   "servicios": [
+    {
+     "key": "chillo",
+     "es": "Chillo",
+     "en": "Red snapper (chillo)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Pescado",
+      "grupos": [
+       {
+        "k": "limpio",
+        "es": "Limpieza del pescado",
+        "en": "Fish cleaning"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "pargo rojo"
+     }
+    },
+    {
+     "key": "camaron_grande",
+     "es": "Camarón grande",
+     "en": "Large shrimp",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Mariscos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "tilapia",
+     "es": "Tilapia",
+     "en": "Tilapia",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Pescado",
+      "grupos": [
+       {
+        "k": "limpio",
+        "es": "Limpieza del pescado",
+        "en": "Fish cleaning"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "bacalao_salado",
+     "es": "Bacalao salado",
+     "en": "Salted cod",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Salados y ahumados",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "bacalao seco"
+     }
+    },
+    {
+     "key": "corvina",
+     "es": "Corvina",
+     "en": "Corvina (sea bass)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Pescado",
+      "grupos": [
+       {
+        "k": "limpio",
+        "es": "Limpieza del pescado",
+        "en": "Fish cleaning"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "sierra",
+     "es": "Sierra",
+     "en": "Kingfish (sierra)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Pescado",
+      "grupos": [
+       {
+        "k": "limpio",
+        "es": "Limpieza del pescado",
+        "en": "Fish cleaning"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "carite"
+     }
+    },
+    {
+     "key": "filete_de_salmon",
+     "es": "Filete de salmón",
+     "en": "Salmon fillet",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Pescado",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "mojarra",
+     "es": "Mojarra",
+     "en": "Mojarra (whole fish)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Pescado",
+      "grupos": [
+       {
+        "k": "limpio",
+        "es": "Limpieza del pescado",
+        "en": "Fish cleaning"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "calamares",
+     "es": "Calamares",
+     "en": "Squid",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Mariscos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "pulpo",
+     "es": "Pulpo",
+     "en": "Octopus",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Mariscos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "camaron_pelado_y_desvenado",
+     "es": "Camarón pelado y desvenado",
+     "en": "Peeled and deveined shrimp",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Mariscos",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "mejillones",
+     "es": "Mejillones",
+     "en": "Mussels",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Mariscos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "arenque_ahumado",
+     "es": "Arenque ahumado",
+     "en": "Smoked herring",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Salados y ahumados",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "encargar",
+    "pide": {
+     "corte": "opt",
+     "sustitucion": "opt",
+     "nota_linea": "opt"
+    },
+    "datos_negocio": [
+     "ebt",
+     "pesa_delante",
+     "corta_al_gusto",
+     "productos_de",
+     "para_recoger",
+     "entrega_propia",
+     "abre_domingo",
+     "efectivo"
+    ],
+    "secciones": [
+     {
+      "es": "Pescado",
+      "en": "Fish"
+     },
+     {
+      "es": "Mariscos",
+      "en": "Shellfish"
+     },
+     {
+      "es": "Salados y ahumados",
+      "en": "Salted and smoked"
+     }
+    ],
+    "nota_perfil": "Se pesa delante del cliente. La limpieza del pescado (entero, escamado, filete, ruedas) se elige con el grupo de limpieza, que hace el papel del corte."
+   }
+  },
+  {
+   "id": "NEG-MERC-06",
+   "nombre": "Frutas y verduras",
+   "familia": "fresco",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Encargado de frutas y verduras",
+    "en": "Produce clerk"
+   },
+   "servicios": [
+    {
+     "key": "platano_verde",
+     "es": "Plátano verde",
+     "en": "Green plantain",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres",
+      "grupos": [
+       {
+        "k": "punto",
+        "es": "Punto",
+        "en": "Ripeness"
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "aguacate",
+     "es": "Aguacate",
+     "en": "Avocado",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Frutas",
+      "grupos": [
+       {
+        "k": "para",
+        "es": "Para cuándo",
+        "en": "Ready for"
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "yuca",
+     "es": "Yuca",
+     "en": "Yuca (cassava)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Víveres",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "mandioca"
+     }
+    },
+    {
+     "key": "platano_maduro",
+     "es": "Plátano maduro",
+     "en": "Ripe plantain",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "plátano amarillo"
+     }
+    },
+    {
+     "key": "cebolla_roja",
+     "es": "Cebolla roja",
+     "en": "Red onion",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Verduras y ajíes",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "tomate",
+     "es": "Tomate",
+     "en": "Tomato",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Verduras y ajíes",
+      "grupos": [
+       {
+        "k": "punto",
+        "es": "Punto",
+        "en": "Ripeness"
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "limon_bolsa",
+     "es": "Limón (bolsa)",
+     "en": "Limes (bag)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Frutas",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "limones"
+     }
+    },
+    {
+     "key": "aji_cubanela",
+     "es": "Ají cubanela",
+     "en": "Cubanelle pepper",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Verduras y ajíes",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "cilantro_atado",
+     "es": "Cilantro (atado)",
+     "en": "Cilantro (bunch)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Hierbas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "yautia",
+     "es": "Yautía",
+     "en": "Yautía (malanga root)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Víveres",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "malanga"
+     }
+    },
+    {
+     "key": "auyama",
+     "es": "Auyama",
+     "en": "Auyama (West Indian pumpkin)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Víveres",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "calabaza"
+     }
+    },
+    {
+     "key": "ajo_cabeza",
+     "es": "Ajo (cabeza)",
+     "en": "Garlic (head)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Verduras y ajíes",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "chinola",
+     "es": "Chinola",
+     "en": "Passion fruit (chinola)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Frutas",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "maracuyá, parcha"
+     }
+    },
+    {
+     "key": "batata",
+     "es": "Batata",
+     "en": "Batata (Caribbean sweet potato)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Víveres",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "boniato, camote"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "encargar",
+    "pide": {
+     "punto": "opt",
+     "sustitucion": "opt",
+     "nota_linea": "opt"
+    },
+    "datos_negocio": [
+     "ebt",
+     "pesa_delante",
+     "productos_de",
+     "temporada",
+     "entrega_propia",
+     "para_recoger",
+     "abre_domingo",
+     "efectivo"
+    ],
+    "secciones": [
+     {
+      "es": "Víveres",
+      "en": "Root vegetables and plantains"
+     },
+     {
+      "es": "Frutas",
+      "en": "Fruit"
+     },
+     {
+      "es": "Verduras y ajíes",
+      "en": "Vegetables and peppers"
+     },
+     {
+      "es": "Hierbas",
+      "en": "Herbs"
+     }
+    ],
+    "nota_perfil": "Por libra lo que se pesa y por unidad lo que se cuenta (plátano, aguacate, limón por bolsa). El punto de madurez lo elige el cliente.",
+    "dudas": [
+     "¿Ñame y guineíto verde entran también en Frutas y verduras? Hoy están en Productos dominicanos."
+    ]
+   }
+  },
+  {
+   "id": "NEG-MERC-07",
+   "nombre": "Tortillería",
+   "familia": "fresco",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Tortillero",
+    "en": "Tortilla maker"
+   },
+   "servicios": [
+    {
+     "key": "tortillas_de_maiz",
+     "es": "Tortillas de maíz",
+     "en": "Corn tortillas",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Tortillas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "masa_para_tortillas",
+     "es": "Masa para tortillas",
+     "en": "Fresh masa for tortillas",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Masa",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "tortillas_de_harina",
+     "es": "Tortillas de harina",
+     "en": "Flour tortillas",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Tortillas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "masa_para_tamales",
+     "es": "Masa para tamales",
+     "en": "Fresh masa for tamales",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Masa",
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "masa preparada"
+     }
+    },
+    {
+     "key": "tostadas_bolsa",
+     "es": "Tostadas (bolsa)",
+     "en": "Tostadas (bag)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Antojitos y salsas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "totopos_bolsa",
+     "es": "Totopos (bolsa)",
+     "en": "Tortilla chips (bag)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Antojitos y salsas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "tamales_3",
+     "es": "Tamales (3)",
+     "en": "Tamales (3)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Antojitos y salsas",
+      "grupos": [
+       {
+        "k": "sabor",
+        "es": "Sabor",
+        "en": "Flavor",
+        "op": [
+         "Pollo con salsa verde",
+         "Puerco con salsa roja",
+         "Rajas con queso",
+         "Dulce"
+        ],
+        "op_en": [
+         "Chicken with green salsa",
+         "Pork with red salsa",
+         "Poblano strips with cheese",
+         "Sweet"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "key": "hojas_de_maiz_para_tamales",
+     "es": "Hojas de maíz para tamales",
+     "en": "Corn husks for tamales",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Antojitos y salsas",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "hojas para tamal"
+     }
+    },
+    {
+     "key": "salsa_verde",
+     "es": "Salsa verde",
+     "en": "Green salsa",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Antojitos y salsas",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "salsa_roja",
+     "es": "Salsa roja",
+     "en": "Red salsa",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Antojitos y salsas",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "encargar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt",
+     "fecha": "opt"
+    },
+    "datos_negocio": [
+     "ebt",
+     "pesa_delante",
+     "productos_de",
+     "para_recoger",
+     "entrega_propia",
+     "mayoreo",
+     "minimo_pedido",
+     "efectivo"
+    ],
+    "secciones": [
+     {
+      "es": "Tortillas",
+      "en": "Tortillas"
+     },
+     {
+      "es": "Masa",
+      "en": "Masa"
+     },
+     {
+      "es": "Antojitos y salsas",
+      "en": "Snacks and salsas"
+     }
+    ],
+    "nota_perfil": "Tortillas y masa por libra, recién hechas. Encargar sirve para tortillas en cantidad (fiestas, restaurantes) y tamales."
+   }
+  },
+  {
+   "id": "NEG-MERC-08",
+   "nombre": "Delicatessen y comida lista",
+   "familia": "fresco",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Encargado del deli",
+    "en": "Deli clerk"
+   },
+   "servicios": [
+    {
+     "key": "plato_del_dia",
+     "es": "Plato del día",
+     "en": "Plate of the day",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Platos del día"
+     }
+    },
+    {
+     "key": "sandwich_de_salami_y_queso",
+     "es": "Sándwich de salami y queso",
+     "en": "Salami and cheese sandwich",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Platos del día"
+     }
+    },
+    {
+     "key": "pastelitos_de_pollo_3",
+     "es": "Pastelitos de pollo (3)",
+     "en": "Chicken pastelitos (3)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Fritos y antojitos"
+     }
+    },
+    {
+     "key": "pollo_asado",
+     "es": "Pollo asado",
+     "en": "Roast chicken",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Platos del día"
+     }
+    },
+    {
+     "key": "chicharron_de_cerdo",
+     "es": "Chicharrón de cerdo",
+     "en": "Fried pork chicharrón",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Fritos y antojitos"
+     }
+    },
+    {
+     "key": "empanadas_3",
+     "es": "Empanadas (3)",
+     "en": "Empanadas (3)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Fritos y antojitos"
+     }
+    },
+    {
+     "key": "quipe",
+     "es": "Quipe",
+     "en": "Quipe (fried bulgur and meat croquette)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Fritos y antojitos"
+     }
+    },
+    {
+     "key": "tostones",
+     "es": "Tostones",
+     "en": "Tostones (fried green plantain)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Fritos y antojitos"
+     }
+    },
+    {
+     "key": "salami_dominicano",
+     "es": "Salami dominicano",
+     "en": "Dominican salami",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Embutidos al corte",
+      "grupos": [
+       {
+        "k": "rebanado",
+        "es": "Rebanado",
+        "en": "Sliced"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "jamon_de_pavo",
+     "es": "Jamón de pavo",
+     "en": "Turkey ham",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Embutidos al corte",
+      "grupos": [
+       {
+        "k": "rebanado",
+        "es": "Rebanado",
+        "en": "Sliced"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "maduros",
+     "es": "Maduros",
+     "en": "Fried sweet plantains (maduros)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Fritos y antojitos"
+     }
+    },
+    {
+     "key": "bandeja_para_20_personas",
+     "es": "Bandeja para 20 personas",
+     "en": "Tray for 20 people",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Bandejas",
+      "marcas": [
+       "encargo"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "encargar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt",
+     "fecha": "opt"
+    },
+    "datos_negocio": [
+     "comida_lista",
+     "ebt",
+     "pesa_delante",
+     "para_recoger",
+     "entrega_propia",
+     "carniceria",
+     "abre_domingo",
+     "efectivo"
+    ],
+    "secciones": [
+     {
+      "es": "Platos del día",
+      "en": "Daily plates"
+     },
+     {
+      "es": "Fritos y antojitos",
+      "en": "Fried snacks"
+     },
+     {
+      "es": "Embutidos al corte",
+      "en": "Sliced cold cuts"
+     },
+     {
+      "es": "Bandejas",
+      "en": "Trays"
+     }
+    ],
+    "nota_perfil": "Comida lista para llevar (plato, nunca EBT) junto a embutidos al corte por libra (peso, EBT). Encargar sirve para bandejas de fiesta."
+   }
+  },
+  {
+   "id": "NEG-MERC-09",
+   "nombre": "Congelados",
+   "familia": "despensa",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Dependiente",
+    "en": "Clerk"
+   },
+   "servicios": [
+    {
+     "key": "pulpa_de_fruta_congelada",
+     "es": "Pulpa de fruta congelada",
+     "en": "Frozen fruit pulp",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres y frutas",
+      "grupos": [
+       {
+        "k": "sabor",
+        "es": "Sabor",
+        "en": "Flavor",
+        "op": [
+         "Chinola",
+         "Guanábana",
+         "Mango",
+         "Tamarindo"
+        ],
+        "op_en": [
+         "Passion fruit",
+         "Soursop",
+         "Mango",
+         "Tamarind"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "pulpa de frutas"
+     }
+    },
+    {
+     "key": "pastelitos_de_pollo_congelados_12",
+     "es": "Pastelitos de pollo congelados (12)",
+     "en": "Frozen chicken pastelitos (12)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Antojitos y masas",
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "empanadillas congeladas"
+     }
+    },
+    {
+     "key": "pasteles_en_hoja_congelados",
+     "es": "Pasteles en hoja congelados",
+     "en": "Frozen pasteles (plantain masa wrapped in leaf)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Antojitos y masas",
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "pasteles puertorriqueños"
+     }
+    },
+    {
+     "key": "yuca_congelada",
+     "es": "Yuca congelada",
+     "en": "Frozen yuca",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres y frutas",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "2 lb",
+         "5 lb"
+        ],
+        "op_en": [
+         "2 lb",
+         "5 lb"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "yuca pelada"
+     }
+    },
+    {
+     "key": "tostones_congelados",
+     "es": "Tostones congelados",
+     "en": "Frozen tostones",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Antojitos y masas",
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "plátano verde frito congelado"
+     }
+    },
+    {
+     "key": "maduros_congelados",
+     "es": "Maduros congelados",
+     "en": "Frozen sweet plantains",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Antojitos y masas",
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "plátano maduro frito congelado"
+     }
+    },
+    {
+     "key": "camaron_congelado",
+     "es": "Camarón congelado",
+     "en": "Frozen shrimp",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Mariscos y pescado",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "1 lb",
+         "2 lb"
+        ],
+        "op_en": [
+         "1 lb",
+         "2 lb"
+        ]
+       },
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "chillo_congelado",
+     "es": "Chillo congelado",
+     "en": "Frozen red snapper",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Mariscos y pescado",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "tilapia_congelada",
+     "es": "Tilapia congelada",
+     "en": "Frozen tilapia",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Mariscos y pescado",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "pollo_en_piezas_congelado",
+     "es": "Pollo en piezas congelado",
+     "en": "Frozen chicken pieces",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Carnes y pollo",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "5 lb",
+         "10 lb"
+        ],
+        "op_en": [
+         "5 lb",
+         "10 lb"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "tamales_congelados_6",
+     "es": "Tamales congelados (6)",
+     "en": "Frozen tamales (6)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Antojitos y masas",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "tapas_para_empanadas_congeladas",
+     "es": "Tapas para empanadas congeladas",
+     "en": "Frozen empanada dough rounds",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Antojitos y masas",
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "discos para empanadas"
+     }
+    },
+    {
+     "key": "hojas_de_platano_congeladas",
+     "es": "Hojas de plátano congeladas",
+     "en": "Frozen banana leaves",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres y frutas",
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "hojas de guineo"
+     }
+    },
+    {
+     "key": "paletas_de_fruta_congeladas",
+     "es": "Paletas de fruta congeladas",
+     "en": "Frozen fruit pops",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Postres y helados",
+      "grupos": [
+       {
+        "k": "sabor",
+        "es": "Sabor",
+        "en": "Flavor",
+        "op": [
+         "Mango",
+         "Fresa",
+         "Limón",
+         "Coco"
+        ],
+        "op_en": [
+         "Mango",
+         "Strawberry",
+         "Lime",
+         "Coconut"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "paletas mexicanas"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt"
+    },
+    "datos_negocio": [
+     "ebt",
+     "para_recoger",
+     "entrega_propia",
+     "minimo_pedido",
+     "abre_domingo"
+    ],
+    "secciones": [
+     {
+      "es": "Carnes y pollo",
+      "en": "Meat and poultry"
+     },
+     {
+      "es": "Mariscos y pescado",
+      "en": "Seafood and fish"
+     },
+     {
+      "es": "Víveres y frutas",
+      "en": "Root vegetables and fruit"
+     },
+     {
+      "es": "Antojitos y masas",
+      "en": "Frozen snacks and dough"
+     },
+     {
+      "es": "Postres y helados",
+      "en": "Desserts and ice cream"
+     }
+    ],
+    "nota_perfil": "Mismo botón que la bodega: ordenar para recoger o entrega propia; lo congelado se marca frío."
+   }
+  },
+  {
+   "id": "NEG-MERC-10",
+   "nombre": "Quesos y lácteos",
+   "familia": "fresco",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Encargado de lácteos",
+    "en": "Dairy clerk"
+   },
+   "servicios": [
+    {
+     "key": "queso_de_freir",
+     "es": "Queso de freír",
+     "en": "Frying cheese",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Quesos",
+      "grupos": [
+       {
+        "k": "rebanado",
+        "es": "Rebanado",
+        "en": "Sliced"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "queso para freír"
+     }
+    },
+    {
+     "key": "queso_fresco",
+     "es": "Queso fresco",
+     "en": "Queso fresco",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Quesos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "quesillo",
+     "es": "Quesillo",
+     "en": "Quesillo (Central American melting cheese)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Quesos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "crema",
+     "es": "Crema",
+     "en": "Latin-style cream (crema)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cremas y lácteos",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "queso_de_hoja",
+     "es": "Queso de hoja",
+     "en": "Queso de hoja (layered white cheese)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Quesos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "queso_oaxaca",
+     "es": "Queso Oaxaca",
+     "en": "Oaxaca cheese",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Quesos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "quesillo de Oaxaca"
+     }
+    },
+    {
+     "key": "queso_cotija",
+     "es": "Queso cotija",
+     "en": "Cotija cheese",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Quesos",
+      "grupos": [
+       {
+        "k": "rebanado",
+        "es": "Rebanado",
+        "en": "Sliced"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "queso_panela",
+     "es": "Queso panela",
+     "en": "Panela cheese",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Quesos",
+      "grupos": [
+       {
+        "k": "rebanado",
+        "es": "Rebanado",
+        "en": "Sliced"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "requeson",
+     "es": "Requesón",
+     "en": "Requesón (ricotta-style cheese)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Quesos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "leche_evaporada",
+     "es": "Leche evaporada",
+     "en": "Evaporated milk",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cremas y lácteos",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "leche_condensada",
+     "es": "Leche condensada",
+     "en": "Sweetened condensed milk",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cremas y lácteos",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "mantequilla",
+     "es": "Mantequilla",
+     "en": "Butter",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cremas y lácteos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "leche_en_polvo",
+     "es": "Leche en polvo",
+     "en": "Powdered milk",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cremas y lácteos",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "leche Nido"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "encargar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt"
+    },
+    "datos_negocio": [
+     "ebt",
+     "pesa_delante",
+     "corta_al_gusto",
+     "productos_de",
+     "para_recoger",
+     "entrega_propia",
+     "abre_domingo",
+     "efectivo"
+    ],
+    "secciones": [
+     {
+      "es": "Quesos",
+      "en": "Cheese"
+     },
+     {
+      "es": "Cremas y lácteos",
+      "en": "Creams and dairy"
+     }
+    ],
+    "nota_perfil": "Quesos por libra, cortados al gusto, y lácteos por unidad; todo en frío."
+   }
+  },
+  {
+   "id": "NEG-MERC-11",
+   "nombre": "Especias y granos",
+   "familia": "despensa",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Dependiente",
+    "en": "Clerk"
+   },
+   "servicios": [
+    {
+     "key": "arroz_blanco",
+     "es": "Arroz blanco",
+     "en": "White rice",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Granos y legumbres",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "5 lb",
+         "10 lb",
+         "20 lb"
+        ],
+        "op_en": [
+         "5 lb",
+         "10 lb",
+         "20 lb"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "habichuelas_rojas_secas",
+     "es": "Habichuelas rojas secas",
+     "en": "Dried red beans",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Granos y legumbres",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "frijoles rojos"
+     }
+    },
+    {
+     "key": "habichuelas_negras_secas",
+     "es": "Habichuelas negras secas",
+     "en": "Dried black beans",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Granos y legumbres",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "frijoles negros"
+     }
+    },
+    {
+     "key": "frijoles_pintos",
+     "es": "Frijoles pintos",
+     "en": "Pinto beans",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Granos y legumbres",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "gandules_secos",
+     "es": "Gandules secos",
+     "en": "Dried pigeon peas",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Granos y legumbres",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "guandules"
+     }
+    },
+    {
+     "key": "lentejas",
+     "es": "Lentejas",
+     "en": "Lentils",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Granos y legumbres",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "sazon_completa",
+     "es": "Sazón completa",
+     "en": "Complete seasoning",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Especias y sazones",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "sazonador completo"
+     }
+    },
+    {
+     "key": "adobo_en_polvo",
+     "es": "Adobo en polvo",
+     "en": "Adobo seasoning",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Especias y sazones",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "oregano_seco",
+     "es": "Orégano seco",
+     "en": "Dried oregano",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Especias y sazones",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "comino_molido",
+     "es": "Comino molido",
+     "en": "Ground cumin",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Especias y sazones",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "achiote",
+     "es": "Achiote",
+     "en": "Annatto",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Especias y sazones",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "bija"
+     }
+    },
+    {
+     "key": "harina_p_a_n",
+     "es": "Harina P.A.N.",
+     "en": "Harina P.A.N. precooked corn flour",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Harinas y chiles",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "harina de maíz precocida"
+     }
+    },
+    {
+     "key": "chile_guajillo_seco",
+     "es": "Chile guajillo seco",
+     "en": "Dried guajillo chile",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Harinas y chiles",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "canela_en_rama",
+     "es": "Canela en rama",
+     "en": "Cinnamon sticks",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Especias y sazones",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "canela"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt"
+    },
+    "datos_negocio": [
+     "ebt",
+     "pesa_delante",
+     "productos_de",
+     "para_recoger",
+     "entrega_propia",
+     "abre_domingo"
+    ],
+    "secciones": [
+     {
+      "es": "Granos y legumbres",
+      "en": "Grains and legumes"
+     },
+     {
+      "es": "Especias y sazones",
+      "en": "Spices and seasonings"
+     },
+     {
+      "es": "Harinas y chiles",
+      "en": "Flours and dried chiles"
+     }
+    ],
+    "nota_perfil": "Granos y legumbres a granel por libra, especias en paquete; todo EBT."
+   }
+  },
+  {
+   "id": "NEG-MERC-12",
+   "nombre": "Productos mexicanos",
+   "familia": "despensa",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Dependiente",
+    "en": "Clerk"
+   },
+   "servicios": [
+    {
+     "key": "tortillas_de_maiz",
+     "es": "Tortillas de maíz",
+     "en": "Corn tortillas",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Masa y tortillas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "tortillas_de_harina",
+     "es": "Tortillas de harina",
+     "en": "Flour tortillas",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Masa y tortillas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "maseca",
+     "es": "Maseca",
+     "en": "Maseca corn masa flour",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Masa y tortillas",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "2 lb",
+         "4.4 lb",
+         "10 lb"
+        ],
+        "op_en": [
+         "2 lb",
+         "4.4 lb",
+         "10 lb"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "harina para tortillas"
+     }
+    },
+    {
+     "key": "tomatillo",
+     "es": "Tomatillo",
+     "en": "Tomatillo",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Chiles y verduras",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "tomate verde"
+     }
+    },
+    {
+     "key": "hojas_de_maiz_para_tamales",
+     "es": "Hojas de maíz para tamales",
+     "en": "Corn husks for tamales",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Masa y tortillas",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "hojas para tamal"
+     }
+    },
+    {
+     "key": "frijoles_pintos",
+     "es": "Frijoles pintos",
+     "en": "Pinto beans",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Despensa",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "chile_guajillo_seco",
+     "es": "Chile guajillo seco",
+     "en": "Dried guajillo chile",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Chiles y verduras",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "chiles_chipotles_en_adobo",
+     "es": "Chiles chipotles en adobo",
+     "en": "Chipotle peppers in adobo sauce",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Chiles y verduras",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "mole_en_pasta",
+     "es": "Mole en pasta",
+     "en": "Mole paste",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Despensa",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "queso_fresco",
+     "es": "Queso fresco",
+     "en": "Queso fresco",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Lácteos y carnes frías",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "queso_oaxaca",
+     "es": "Queso Oaxaca",
+     "en": "Oaxaca cheese",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Lácteos y carnes frías",
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "quesillo de Oaxaca"
+     }
+    },
+    {
+     "key": "crema_mexicana",
+     "es": "Crema mexicana",
+     "en": "Mexican crema",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Lácteos y carnes frías",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "chorizo_mexicano",
+     "es": "Chorizo mexicano",
+     "en": "Mexican chorizo",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Lácteos y carnes frías",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "refresco_mexicano_de_sabores",
+     "es": "Refresco mexicano de sabores",
+     "en": "Mexican fruit soda",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Bebidas",
+      "grupos": [
+       {
+        "k": "sabor",
+        "es": "Sabor",
+        "en": "Flavor",
+        "op": [
+         "Tamarindo",
+         "Mandarina",
+         "Piña",
+         "Limón",
+         "Fresa"
+        ],
+        "op_en": [
+         "Tamarind",
+         "Mandarin",
+         "Pineapple",
+         "Lime",
+         "Strawberry"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "jarritos"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt"
+    },
+    "datos_negocio": [
+     "ebt",
+     "pesa_delante",
+     "productos_de",
+     "para_recoger",
+     "entrega_propia",
+     "panaderia",
+     "carniceria"
+    ],
+    "secciones": [
+     {
+      "es": "Masa y tortillas",
+      "en": "Masa and tortillas"
+     },
+     {
+      "es": "Despensa",
+      "en": "Pantry"
+     },
+     {
+      "es": "Chiles y verduras",
+      "en": "Chiles and vegetables"
+     },
+     {
+      "es": "Lácteos y carnes frías",
+      "en": "Dairy and deli"
+     },
+     {
+      "es": "Bebidas",
+      "en": "Drinks"
+     }
+    ],
+    "nota_perfil": "Despensa mexicana para ordenar; quesos, crema, chorizo y masa van en frío."
+   }
+  },
+  {
+   "id": "NEG-MERC-13",
+   "nombre": "Productos dominicanos",
+   "familia": "despensa",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Dependiente",
+    "en": "Clerk"
+   },
+   "servicios": [
+    {
+     "key": "platano_verde",
+     "es": "Plátano verde",
+     "en": "Green plantain",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres",
+      "grupos": [
+       {
+        "k": "punto",
+        "es": "Punto",
+        "en": "Ripeness"
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "platano_maduro",
+     "es": "Plátano maduro",
+     "en": "Ripe plantain",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "plátano amarillo"
+     }
+    },
+    {
+     "key": "guineito_verde",
+     "es": "Guineíto verde",
+     "en": "Green bananas for boiling",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "guineo verde"
+     }
+    },
+    {
+     "key": "yuca",
+     "es": "Yuca",
+     "en": "Yuca (cassava)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Víveres",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "mandioca"
+     }
+    },
+    {
+     "key": "yautia",
+     "es": "Yautía",
+     "en": "Yautía (malanga root)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Víveres",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "malanga"
+     }
+    },
+    {
+     "key": "name",
+     "es": "Ñame",
+     "en": "Ñame yam",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Víveres",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "auyama",
+     "es": "Auyama",
+     "en": "Auyama (West Indian pumpkin)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Verduras",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "calabaza"
+     }
+    },
+    {
+     "key": "aji_cubanela",
+     "es": "Ají cubanela",
+     "en": "Cubanelle pepper",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Verduras",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "habichuelas_rojas_secas",
+     "es": "Habichuelas rojas secas",
+     "en": "Dried red beans",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Despensa y lácteos",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "frijoles rojos"
+     }
+    },
+    {
+     "key": "salami_dominicano",
+     "es": "Salami dominicano",
+     "en": "Dominican salami",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Despensa y lácteos",
+      "grupos": [
+       {
+        "k": "rebanado",
+        "es": "Rebanado",
+        "en": "Sliced"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "queso_de_freir",
+     "es": "Queso de freír",
+     "en": "Frying cheese",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Despensa y lácteos",
+      "grupos": [
+       {
+        "k": "rebanado",
+        "es": "Rebanado",
+        "en": "Sliced"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "queso para freír"
+     }
+    },
+    {
+     "key": "cafe_dominicano_molido",
+     "es": "Café dominicano molido",
+     "en": "Dominican ground coffee",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Bebidas y condimentos",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "malta",
+     "es": "Malta",
+     "en": "Malta",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Bebidas y condimentos",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "casabe",
+     "es": "Casabe",
+     "en": "Casabe (cassava flatbread)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Despensa y lácteos",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt",
+     "punto": "opt"
+    },
+    "datos_negocio": [
+     "ebt",
+     "pesa_delante",
+     "productos_de",
+     "para_recoger",
+     "entrega_propia",
+     "abre_domingo"
+    ],
+    "secciones": [
+     {
+      "es": "Víveres",
+      "en": "Root vegetables and plantains"
+     },
+     {
+      "es": "Verduras",
+      "en": "Vegetables"
+     },
+     {
+      "es": "Despensa y lácteos",
+      "en": "Pantry and dairy"
+     },
+     {
+      "es": "Bebidas y condimentos",
+      "en": "Drinks and seasonings"
+     }
+    ],
+    "nota_perfil": "Víveres al peso o por unidad, quesos y salami en frío; mismo botón que la bodega."
+   }
+  },
+  {
+   "id": "NEG-MERC-14",
+   "nombre": "Productos centroamericanos",
+   "familia": "despensa",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Dependiente",
+    "en": "Clerk"
+   },
+   "servicios": [
+    {
+     "key": "tortillas_de_maiz",
+     "es": "Tortillas de maíz",
+     "en": "Corn tortillas",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Masa y granos",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "maseca",
+     "es": "Maseca",
+     "en": "Maseca corn masa flour",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Masa y granos",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "2 lb",
+         "4.4 lb",
+         "10 lb"
+        ],
+        "op_en": [
+         "2 lb",
+         "4.4 lb",
+         "10 lb"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "harina para tortillas"
+     }
+    },
+    {
+     "key": "frijoles_rojos_de_seda",
+     "es": "Frijoles rojos de seda",
+     "en": "Red silk beans",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Masa y granos",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "frijol rojo salvadoreño"
+     }
+    },
+    {
+     "key": "loroco",
+     "es": "Loroco",
+     "en": "Loroco",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Salsas y condimentos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "flor de loroco"
+     }
+    },
+    {
+     "key": "queso_duro_blandito",
+     "es": "Queso duro blandito",
+     "en": "Duro blandito hard salty cheese",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Quesos y cremas",
+      "grupos": [
+       {
+        "k": "rebanado",
+        "es": "Rebanado",
+        "en": "Sliced"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "quesillo",
+     "es": "Quesillo",
+     "en": "Quesillo (Central American melting cheese)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Quesos y cremas",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "cuajada",
+     "es": "Cuajada",
+     "en": "Cuajada fresh cheese",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Quesos y cremas",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "crema_centroamericana",
+     "es": "Crema centroamericana",
+     "en": "Central American crema",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Quesos y cremas",
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "crema salvadoreña"
+     }
+    },
+    {
+     "key": "curtido",
+     "es": "Curtido",
+     "en": "Curtido pickled cabbage slaw",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Salsas y condimentos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "repollo curtido"
+     }
+    },
+    {
+     "key": "recado_rojo",
+     "es": "Recado rojo",
+     "en": "Recado rojo paste",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Salsas y condimentos",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "pasta de achiote"
+     }
+    },
+    {
+     "key": "platano_verde",
+     "es": "Plátano verde",
+     "en": "Green plantain",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres, café y bebidas",
+      "grupos": [
+       {
+        "k": "punto",
+        "es": "Punto",
+        "en": "Ripeness"
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "yuca",
+     "es": "Yuca",
+     "en": "Yuca (cassava)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Víveres, café y bebidas",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "mandioca"
+     }
+    },
+    {
+     "key": "horchata_de_morro_en_polvo",
+     "es": "Horchata de morro en polvo",
+     "en": "Salvadoran horchata mix (morro seed)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres, café y bebidas",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "horchata salvadoreña"
+     }
+    },
+    {
+     "key": "cafe_centroamericano_molido",
+     "es": "Café centroamericano molido",
+     "en": "Central American ground coffee",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres, café y bebidas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt",
+     "punto": "opt"
+    },
+    "datos_negocio": [
+     "ebt",
+     "pesa_delante",
+     "productos_de",
+     "para_recoger",
+     "entrega_propia",
+     "abre_domingo"
+    ],
+    "secciones": [
+     {
+      "es": "Masa y granos",
+      "en": "Masa and grains"
+     },
+     {
+      "es": "Quesos y cremas",
+      "en": "Cheeses and creams"
+     },
+     {
+      "es": "Salsas y condimentos",
+      "en": "Sauces and seasonings"
+     },
+     {
+      "es": "Víveres, café y bebidas",
+      "en": "Produce, coffee and drinks"
+     }
+    ],
+    "nota_perfil": "Productos de El Salvador, Honduras y Guatemala; lo fresco y lácteo va en frío."
+   }
+  },
+  {
+   "id": "NEG-MERC-15",
+   "nombre": "Productos sudamericanos",
+   "familia": "despensa",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Dependiente",
+    "en": "Clerk"
+   },
+   "servicios": [
+    {
+     "key": "harina_p_a_n",
+     "es": "Harina P.A.N.",
+     "en": "Harina P.A.N. precooked corn flour",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Harinas y masas",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "harina de maíz precocida"
+     }
+    },
+    {
+     "key": "arepas_precocidas_10",
+     "es": "Arepas precocidas (10)",
+     "en": "Precooked arepas (10)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Harinas y masas",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "empanadas_colombianas_12",
+     "es": "Empanadas colombianas (12)",
+     "en": "Colombian empanadas (12)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Harinas y masas",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "aji_amarillo_en_pasta",
+     "es": "Ají amarillo en pasta",
+     "en": "Ají amarillo paste",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Ajíes y salsas",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "ají amarillo"
+     }
+    },
+    {
+     "key": "aji_panca_en_pasta",
+     "es": "Ají panca en pasta",
+     "en": "Ají panca paste",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Ajíes y salsas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "pulpa_de_lulo",
+     "es": "Pulpa de lulo",
+     "en": "Lulo pulp",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Pulpas y bebidas",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "yerba_mate",
+     "es": "Yerba mate",
+     "en": "Yerba mate",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Pulpas y bebidas",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "500 g",
+         "1 kg"
+        ],
+        "op_en": [
+         "500 g",
+         "1 kg"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "mate"
+     }
+    },
+    {
+     "key": "choclo_peruano",
+     "es": "Choclo peruano",
+     "en": "Peruvian choclo corn",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres, granos y dulces",
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "maíz peruano"
+     }
+    },
+    {
+     "key": "maiz_morado",
+     "es": "Maíz morado",
+     "en": "Purple corn",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Pulpas y bebidas",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "maíz para chicha"
+     }
+    },
+    {
+     "key": "papa_criolla_congelada",
+     "es": "Papa criolla congelada",
+     "en": "Frozen papa criolla potatoes",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres, granos y dulces",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "chocolate_de_mesa",
+     "es": "Chocolate de mesa",
+     "en": "Hot chocolate tablets",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Pulpas y bebidas",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "chocolate en pastilla"
+     }
+    },
+    {
+     "key": "panela",
+     "es": "Panela",
+     "en": "Panela",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres, granos y dulces",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "raspadura"
+     }
+    },
+    {
+     "key": "arequipe",
+     "es": "Arequipe",
+     "en": "Arequipe",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres, granos y dulces",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "dulce de leche"
+     }
+    },
+    {
+     "key": "bocadillo_de_guayaba",
+     "es": "Bocadillo de guayaba",
+     "en": "Guava paste bar",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres, granos y dulces",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "bocadillo veleño"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt"
+    },
+    "datos_negocio": [
+     "ebt",
+     "pesa_delante",
+     "productos_de",
+     "para_recoger",
+     "entrega_propia",
+     "abre_domingo"
+    ],
+    "secciones": [
+     {
+      "es": "Harinas y masas",
+      "en": "Flours and dough"
+     },
+     {
+      "es": "Ajíes y salsas",
+      "en": "Ají pastes and sauces"
+     },
+     {
+      "es": "Pulpas y bebidas",
+      "en": "Pulps and drinks"
+     },
+     {
+      "es": "Víveres, granos y dulces",
+      "en": "Staples, grains and sweets"
+     }
+    ],
+    "nota_perfil": "Productos de Colombia, Perú, Ecuador, Venezuela y Argentina; lo congelado va en frío."
+   }
+  },
+  {
+   "id": "NEG-MERC-16",
+   "nombre": "Productos del Caribe",
+   "familia": "despensa",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Dependiente",
+    "en": "Clerk"
+   },
+   "servicios": [
+    {
+     "key": "platano_verde",
+     "es": "Plátano verde",
+     "en": "Green plantain",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres y frutas",
+      "grupos": [
+       {
+        "k": "punto",
+        "es": "Punto",
+        "en": "Ripeness"
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "yautia",
+     "es": "Yautía",
+     "en": "Yautía (malanga root)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Víveres y frutas",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "malanga"
+     }
+    },
+    {
+     "key": "panapen",
+     "es": "Panapén",
+     "en": "Breadfruit (panapén)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres y frutas",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "pana"
+     }
+    },
+    {
+     "key": "gandules_verdes_en_lata",
+     "es": "Gandules verdes en lata",
+     "en": "Canned green pigeon peas",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Despensa y sazones",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "guandules"
+     }
+    },
+    {
+     "key": "sofrito",
+     "es": "Sofrito",
+     "en": "Sofrito",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Despensa y sazones",
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "sofrito casero"
+     }
+    },
+    {
+     "key": "recaito",
+     "es": "Recaíto",
+     "en": "Recaíto",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Despensa y sazones",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "adobo_en_polvo",
+     "es": "Adobo en polvo",
+     "en": "Adobo seasoning",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Despensa y sazones",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "sazon_completa",
+     "es": "Sazón completa",
+     "en": "Complete seasoning",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Despensa y sazones",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "sazonador completo"
+     }
+    },
+    {
+     "key": "bacalao_salado",
+     "es": "Bacalao salado",
+     "en": "Salted cod",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Despensa y sazones",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "bacalao seco"
+     }
+    },
+    {
+     "key": "pasta_de_guayaba",
+     "es": "Pasta de guayaba",
+     "en": "Guava paste",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Dulces, bebidas y enlatados",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "dulce de guayaba"
+     }
+    },
+    {
+     "key": "leche_de_coco",
+     "es": "Leche de coco",
+     "en": "Coconut milk",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Dulces, bebidas y enlatados",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "malta",
+     "es": "Malta",
+     "en": "Malta",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Dulces, bebidas y enlatados",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "cafe_molido",
+     "es": "Café molido",
+     "en": "Ground coffee",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Dulces, bebidas y enlatados",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "salchichas_en_lata",
+     "es": "Salchichas en lata",
+     "en": "Canned Vienna sausages",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Dulces, bebidas y enlatados",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "salchichas viena"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt",
+     "punto": "opt"
+    },
+    "datos_negocio": [
+     "ebt",
+     "pesa_delante",
+     "productos_de",
+     "para_recoger",
+     "entrega_propia",
+     "abre_domingo"
+    ],
+    "secciones": [
+     {
+      "es": "Víveres y frutas",
+      "en": "Root vegetables and fruit"
+     },
+     {
+      "es": "Despensa y sazones",
+      "en": "Pantry and seasonings"
+     },
+     {
+      "es": "Dulces, bebidas y enlatados",
+      "en": "Sweets, drinks and canned goods"
+     }
+    ],
+    "nota_perfil": "Productos del Caribe hispano; los que ya están en Productos dominicanos se llaman igual.",
+    "dudas": [
+     "¿Se agregan productos haitianos o jamaiquinos (pikliz, ackee) o la lista se queda en el Caribe hispano?"
+    ]
+   }
+  },
+  {
+   "id": "NEG-MERC-17",
+   "nombre": "Mayorista",
+   "familia": "mayoreo",
+   "cta": "cotizar",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Ventas",
+    "en": "Sales"
+   },
+   "servicios": [
+    {
+     "key": "saco_de_arroz_50_lb",
+     "es": "Saco de arroz 50 lb",
+     "en": "Rice, 50 lb bag",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres y granos",
+      "forma": "caja",
+      "alias": "bulto de arroz"
+     }
+    },
+    {
+     "key": "caja_de_platanos_50_lb",
+     "es": "Caja de plátanos (50 lb)",
+     "en": "Case of plantains (50 lb)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Frescos",
+      "forma": "caja"
+     }
+    },
+    {
+     "key": "caja_de_habichuelas_24",
+     "es": "Caja de habichuelas (24)",
+     "en": "Case of canned beans (24)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres y granos",
+      "forma": "caja",
+      "alias": "caja de frijoles"
+     }
+    },
+    {
+     "key": "aceite_vegetal_por_caja",
+     "es": "Aceite vegetal por caja",
+     "en": "Vegetable oil by the case",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres y granos",
+      "forma": "caja",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Caja de 6 galones",
+         "Cubeta de 35 lb"
+        ],
+        "op_en": [
+         "Case of 6 gallons",
+         "35 lb jug"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "key": "caja_de_harina_p_a_n",
+     "es": "Caja de Harina P.A.N.",
+     "en": "Case of Harina P.A.N. corn flour",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Víveres y granos",
+      "forma": "caja"
+     }
+    },
+    {
+     "key": "saco_de_cebolla_50_lb",
+     "es": "Saco de cebolla 50 lb",
+     "en": "Onions, 50 lb bag",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Frescos",
+      "forma": "caja"
+     }
+    },
+    {
+     "key": "saco_de_papa_50_lb",
+     "es": "Saco de papa 50 lb",
+     "en": "Potatoes, 50 lb bag",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Frescos",
+      "forma": "caja"
+     }
+    },
+    {
+     "key": "caja_de_yuca",
+     "es": "Caja de yuca",
+     "en": "Case of yuca",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Frescos",
+      "forma": "caja"
+     }
+    },
+    {
+     "key": "caja_de_aguacate",
+     "es": "Caja de aguacate",
+     "en": "Case of avocados",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Frescos",
+      "forma": "caja"
+     }
+    },
+    {
+     "key": "caja_de_ajies_cubanela",
+     "es": "Caja de ajíes cubanela",
+     "en": "Case of cubanelle peppers",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Frescos",
+      "forma": "caja"
+     }
+    },
+    {
+     "key": "caja_de_pollo_en_piezas_congelado",
+     "es": "Caja de pollo en piezas congelado",
+     "en": "Case of frozen chicken pieces",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Congelados",
+      "forma": "caja",
+      "marcas": [
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "caja_de_malta_24",
+     "es": "Caja de malta (24)",
+     "en": "Malta, case of 24",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Bebidas",
+      "forma": "caja"
+     }
+    },
+    {
+     "key": "caja_de_refrescos_24",
+     "es": "Caja de refrescos (24)",
+     "en": "Soda, case of 24",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Bebidas",
+      "forma": "caja"
+     }
+    },
+    {
+     "key": "bandejas_de_aluminio_caja",
+     "es": "Bandejas de aluminio (caja)",
+     "en": "Case of aluminum pans",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Desechables",
+      "forma": "caja",
+      "alias": "charolas de aluminio"
+     }
+    }
+   ],
+   "fuera": {
+    "boton2": "ordenar",
+    "pide": {
+     "datos_negocio_cliente": "req",
+     "fecha": "opt",
+     "nota_linea": "opt"
+    },
+    "datos_negocio": [
+     "mayoreo",
+     "minimo_pedido",
+     "entrega_propia",
+     "para_recoger",
+     "productos_de",
+     "efectivo",
+     "estacionamiento"
+    ],
+    "secciones": [
+     {
+      "es": "Víveres y granos",
+      "en": "Staples and grains"
+     },
+     {
+      "es": "Frescos",
+      "en": "Produce"
+     },
+     {
+      "es": "Congelados",
+      "en": "Frozen"
+     },
+     {
+      "es": "Bebidas",
+      "en": "Drinks"
+     },
+     {
+      "es": "Desechables",
+      "en": "Disposables"
+     }
+    ],
+    "nota_perfil": "Pedido por caja o saco para restaurantes, bodegas y puestos: se cotiza y el negocio que compra se identifica; el cliente final no compra aquí.",
+    "dudas": [
+     "¿El mayorista vende también al público, o solo a negocios que se identifican al pedir?"
+    ]
+   }
+  },
+  {
+   "id": "NEG-MERC-18",
+   "nombre": "Mercado de agricultores",
+   "familia": "mayoreo",
+   "cta": "llamar",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "servicios": [
+    {
+     "key": "elote_docena",
+     "es": "Elote (docena)",
+     "en": "Sweet corn (dozen)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Verduras",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "mazorca, maíz dulce"
+     }
+    },
+    {
+     "key": "tomate",
+     "es": "Tomate",
+     "en": "Tomato",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Verduras",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "pimientos",
+     "es": "Pimientos",
+     "en": "Peppers",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Verduras",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "ajíes"
+     }
+    },
+    {
+     "key": "chiles_jalapenos",
+     "es": "Chiles jalapeños",
+     "en": "Jalapeño peppers",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Verduras",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "ajíes picantes"
+     }
+    },
+    {
+     "key": "calabacin",
+     "es": "Calabacín",
+     "en": "Zucchini",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Verduras",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "pepinos",
+     "es": "Pepinos",
+     "en": "Cucumbers",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Verduras",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "cebolla",
+     "es": "Cebolla",
+     "en": "Onions",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Verduras",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "papas",
+     "es": "Papas",
+     "en": "Potatoes",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Verduras",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "cilantro_atado",
+     "es": "Cilantro (atado)",
+     "en": "Cilantro (bunch)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Hierbas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "fresas_en_canastita",
+     "es": "Fresas en canastita",
+     "en": "Strawberries (quart basket)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Frutas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "manzanas",
+     "es": "Manzanas",
+     "en": "Apples",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Frutas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "duraznos",
+     "es": "Duraznos",
+     "en": "Peaches",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Frutas",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "melocotones"
+     }
+    },
+    {
+     "key": "huevos_de_granja_docena",
+     "es": "Huevos de granja (docena)",
+     "en": "Farm eggs (dozen)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Granja",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "miel_local",
+     "es": "Miel local",
+     "en": "Local honey",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Granja",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "llegar",
+    "datos_negocio": [
+     "puestos",
+     "temporada",
+     "abre_domingo",
+     "efectivo",
+     "ebt",
+     "estacionamiento"
+    ],
+    "secciones": [
+     {
+      "es": "Verduras",
+      "en": "Vegetables"
+     },
+     {
+      "es": "Frutas",
+      "en": "Fruit"
+     },
+     {
+      "es": "Hierbas",
+      "en": "Herbs"
+     },
+     {
+      "es": "Granja",
+      "en": "Farm goods"
+     }
+    ],
+    "nota_perfil": "Hoy es solo directorio: se muestran puestos, días y horario con Cómo llegar; la lista orienta lo que suele haber según la temporada."
+   }
+  },
+  {
+   "id": "NEG-MERC-19",
+   "nombre": "Tienda de conveniencia",
+   "familia": "despensa",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Cajero",
+    "en": "Cashier"
+   },
+   "servicios": [
+    {
+     "key": "agua_embotellada",
+     "es": "Agua embotellada",
+     "en": "Bottled water",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Bebidas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "refresco_en_lata",
+     "es": "Refresco en lata",
+     "en": "Canned soda",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Bebidas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "cafe_caliente",
+     "es": "Café caliente",
+     "en": "Hot coffee",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Comida lista"
+     }
+    },
+    {
+     "key": "papitas_fritas",
+     "es": "Papitas fritas",
+     "en": "Potato chips",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Botanas y dulces",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "bebida_energetica",
+     "es": "Bebida energética",
+     "en": "Energy drink",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Bebidas"
+     }
+    },
+    {
+     "key": "sandwich_de_desayuno",
+     "es": "Sándwich de desayuno",
+     "en": "Breakfast sandwich",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Comida lista"
+     }
+    },
+    {
+     "key": "leche_entera_galon",
+     "es": "Leche entera (galón)",
+     "en": "Whole milk (gallon)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Básicos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "huevos_docena",
+     "es": "Huevos (docena)",
+     "en": "Eggs (dozen)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Básicos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "pan_de_molde",
+     "es": "Pan de molde",
+     "en": "Sliced bread",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Básicos",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "chocolates_y_dulces",
+     "es": "Chocolates y dulces",
+     "en": "Chocolate and candy",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Botanas y dulces",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "chicles",
+     "es": "Chicles",
+     "en": "Gum",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Botanas y dulces",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "hielo_10_lb",
+     "es": "Hielo 10 lb",
+     "en": "10 lb bag of ice",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Básicos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "papel_higienico",
+     "es": "Papel higiénico",
+     "en": "Toilet paper",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Para la casa"
+     }
+    },
+    {
+     "key": "pilas_aa",
+     "es": "Pilas AA",
+     "en": "AA batteries",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Para la casa"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt"
+    },
+    "datos_negocio": [
+     "ebt",
+     "abre_domingo",
+     "comida_lista",
+     "para_recoger",
+     "estacionamiento",
+     "efectivo",
+     "servicios_dinero",
+     "recargas"
+    ],
+    "secciones": [
+     {
+      "es": "Bebidas",
+      "en": "Drinks"
+     },
+     {
+      "es": "Botanas y dulces",
+      "en": "Snacks and candy"
+     },
+     {
+      "es": "Comida lista",
+      "en": "Ready food"
+     },
+     {
+      "es": "Básicos",
+      "en": "Basics"
+     },
+     {
+      "es": "Para la casa",
+      "en": "Household"
+     }
+    ],
+    "nota_perfil": "La tienda de conveniencia vende lo de paso y de urgencia; se ordena para recoger o se llega.",
+    "dudas": [
+     "¿Conveniencia puede ofrecer cerveza por tipo (21+, solo para recoger) con licencia PLCB, o queda solo en Cerveza y vino?"
+    ]
+   }
+  },
+  {
+   "id": "NEG-MERC-20",
+   "nombre": "Tienda de a dólar",
+   "familia": "despensa",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Dependiente",
+    "en": "Clerk"
+   },
+   "servicios": [
+    {
+     "key": "bolsas_de_basura",
+     "es": "Bolsas de basura",
+     "en": "Trash bags",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Limpieza"
+     }
+    },
+    {
+     "key": "papel_higienico",
+     "es": "Papel higiénico",
+     "en": "Toilet paper",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Para la casa"
+     }
+    },
+    {
+     "key": "detergente_liquido",
+     "es": "Detergente líquido",
+     "en": "Liquid laundry detergent",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Limpieza"
+     }
+    },
+    {
+     "key": "jabon_de_platos",
+     "es": "Jabón de platos",
+     "en": "Dish soap",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Limpieza"
+     }
+    },
+    {
+     "key": "limpiador_multiusos",
+     "es": "Limpiador multiusos",
+     "en": "All-purpose cleaner",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Limpieza"
+     }
+    },
+    {
+     "key": "toallas_de_papel",
+     "es": "Toallas de papel",
+     "en": "Paper towels",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Para la casa"
+     }
+    },
+    {
+     "key": "platos_desechables",
+     "es": "Platos desechables",
+     "en": "Disposable plates",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Fiesta"
+     }
+    },
+    {
+     "key": "vasos_desechables",
+     "es": "Vasos desechables",
+     "en": "Disposable cups",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Fiesta"
+     }
+    },
+    {
+     "key": "esponjas_de_cocina",
+     "es": "Esponjas de cocina",
+     "en": "Kitchen sponges",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Limpieza"
+     }
+    },
+    {
+     "key": "escoba",
+     "es": "Escoba",
+     "en": "Broom",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Para la casa"
+     }
+    },
+    {
+     "key": "pilas_aa",
+     "es": "Pilas AA",
+     "en": "AA batteries",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Para la casa"
+     }
+    },
+    {
+     "key": "cuaderno",
+     "es": "Cuaderno",
+     "en": "Notebook",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Escuela"
+     }
+    },
+    {
+     "key": "globos",
+     "es": "Globos",
+     "en": "Balloons",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Fiesta"
+     }
+    },
+    {
+     "key": "papel_aluminio",
+     "es": "Papel aluminio",
+     "en": "Aluminum foil",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Para la casa"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt"
+    },
+    "datos_negocio": [
+     "para_recoger",
+     "entrega_propia",
+     "abre_domingo",
+     "estacionamiento",
+     "efectivo",
+     "minimo_pedido"
+    ],
+    "secciones": [
+     {
+      "es": "Limpieza",
+      "en": "Cleaning"
+     },
+     {
+      "es": "Para la casa",
+      "en": "Household"
+     },
+     {
+      "es": "Fiesta",
+      "en": "Party"
+     },
+     {
+      "es": "Escuela",
+      "en": "School"
+     }
+    ],
+    "nota_perfil": "La tienda de a dólar vende artículos de la casa por unidad; se pide o se llega a la tienda.",
+    "dudas": [
+     "¿La tienda de a dólar debe tener también despensa y dulces con EBT, o se queda solo con artículos de la casa?"
+    ]
+   }
+  },
+  {
+   "id": "NEG-MERC-21",
+   "nombre": "Licorería",
+   "familia": "edad",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Dependiente",
+    "en": "Clerk"
+   },
+   "servicios": [
+    {
+     "key": "cerveza_dominicana",
+     "es": "Cerveza dominicana",
+     "en": "Dominican beer",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cerveza",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Unidad",
+         "Botella grande",
+         "6 unidades",
+         "12 unidades",
+         "Caja de 24"
+        ],
+        "op_en": [
+         "Single",
+         "Large bottle",
+         "6 pack",
+         "12 pack",
+         "Case of 24"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:cerveza"
+      ]
+     }
+    },
+    {
+     "key": "cerveza_mexicana",
+     "es": "Cerveza mexicana",
+     "en": "Mexican beer",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cerveza",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Unidad",
+         "6 unidades",
+         "12 unidades",
+         "Caja de 24"
+        ],
+        "op_en": [
+         "Single",
+         "6 pack",
+         "12 pack",
+         "Case of 24"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:cerveza"
+      ]
+     }
+    },
+    {
+     "key": "cerveza_americana",
+     "es": "Cerveza americana",
+     "en": "American beer",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cerveza",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Unidad",
+         "6 unidades",
+         "12 unidades",
+         "Caja de 24"
+        ],
+        "op_en": [
+         "Single",
+         "6 pack",
+         "12 pack",
+         "Case of 24"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:cerveza"
+      ]
+     }
+    },
+    {
+     "key": "cerveza_importada",
+     "es": "Cerveza importada",
+     "en": "Imported beer",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cerveza",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Unidad",
+         "6 unidades",
+         "12 unidades",
+         "Caja de 24"
+        ],
+        "op_en": [
+         "Single",
+         "6 pack",
+         "12 pack",
+         "Case of 24"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:cerveza"
+      ]
+     }
+    },
+    {
+     "key": "vino_tinto",
+     "es": "Vino tinto",
+     "en": "Red wine",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Vino",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "750 ml",
+         "1.5 L"
+        ],
+        "op_en": [
+         "750 ml",
+         "1.5 L"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:vino"
+      ]
+     }
+    },
+    {
+     "key": "vino_blanco",
+     "es": "Vino blanco",
+     "en": "White wine",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Vino",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "750 ml",
+         "1.5 L"
+        ],
+        "op_en": [
+         "750 ml",
+         "1.5 L"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:vino"
+      ]
+     }
+    },
+    {
+     "key": "vino_rosado",
+     "es": "Vino rosado",
+     "en": "Rosé wine",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Vino",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "750 ml",
+         "1.5 L"
+        ],
+        "op_en": [
+         "750 ml",
+         "1.5 L"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:vino"
+      ]
+     }
+    },
+    {
+     "key": "vino_espumoso",
+     "es": "Vino espumoso",
+     "en": "Sparkling wine",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Vino",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "750 ml",
+         "1.5 L"
+        ],
+        "op_en": [
+         "750 ml",
+         "1.5 L"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:vino"
+      ],
+      "alias": "champán"
+     }
+    },
+    {
+     "key": "sangria_embotellada",
+     "es": "Sangría embotellada",
+     "en": "Bottled sangria",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Vino",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "750 ml",
+         "1.5 L"
+        ],
+        "op_en": [
+         "750 ml",
+         "1.5 L"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:vino"
+      ]
+     }
+    },
+    {
+     "key": "vino_dulce",
+     "es": "Vino dulce",
+     "en": "Sweet wine",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Vino",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "750 ml",
+         "1.5 L"
+        ],
+        "op_en": [
+         "750 ml",
+         "1.5 L"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:vino"
+      ]
+     }
+    },
+    {
+     "key": "seltzer_con_alcohol",
+     "es": "Seltzer con alcohol",
+     "en": "Hard seltzer",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Listos para tomar",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Lata",
+         "Paquete de 4",
+         "Paquete de 12"
+        ],
+        "op_en": [
+         "Can",
+         "4 pack",
+         "12 pack"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:rtd"
+      ],
+      "alias": "hard seltzer"
+     }
+    },
+    {
+     "key": "michelada_en_lata",
+     "es": "Michelada en lata",
+     "en": "Canned michelada",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Listos para tomar",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Lata",
+         "Paquete de 4",
+         "Paquete de 12"
+        ],
+        "op_en": [
+         "Can",
+         "4 pack",
+         "12 pack"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:cerveza"
+      ]
+     }
+    },
+    {
+     "key": "margarita_lista_para_tomar",
+     "es": "Margarita lista para tomar",
+     "en": "Ready-to-drink margarita",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Listos para tomar",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Lata",
+         "Paquete de 4",
+         "Paquete de 12"
+        ],
+        "op_en": [
+         "Can",
+         "4 pack",
+         "12 pack"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:rtd"
+      ]
+     }
+    },
+    {
+     "key": "pina_colada_lista_para_tomar",
+     "es": "Piña colada lista para tomar",
+     "en": "Ready-to-drink piña colada",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Listos para tomar",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Lata",
+         "Paquete de 4",
+         "Paquete de 12"
+        ],
+        "op_en": [
+         "Can",
+         "4 pack",
+         "12 pack"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:rtd"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "pide": {
+     "edad21": "req",
+     "sustitucion": "opt"
+    },
+    "datos_negocio": [
+     "licencia_plcb",
+     "para_recoger",
+     "entrega_propia",
+     "abre_domingo",
+     "estacionamiento",
+     "efectivo"
+    ],
+    "secciones": [
+     {
+      "es": "Cerveza",
+      "en": "Beer"
+     },
+     {
+      "es": "Vino",
+      "en": "Wine"
+     },
+     {
+      "es": "Listos para tomar",
+      "en": "Ready to drink"
+     }
+    ],
+    "nota_perfil": "Botón ordenar solo con licencia PLCB verificada y 21+ (recoger o repartidor propio); sin licencia, el botón pasa a llegar. Se sugiere solo lo que un negocio con licencia puede vender en Pensilvania, por tipo y sin marcas.",
+    "sensible": "Alcohol: licencia PLCB verificada, 21+ al ordenar y al entregar, solo recoger o repartidor propio. Revisión por tipo de licencia antes de abrir.",
+    "dudas": [
+     "En Pensilvania el licor fuerte (ron, whisky, tequila, vodka) lo vende el estado y lo dejé fuera. ¿Se omite siempre o se agrega una sección de licor para quien tenga licencia que lo permita?"
+    ]
+   }
+  },
+  {
+   "id": "NEG-MERC-22",
+   "nombre": "Cerveza y vino",
+   "familia": "edad",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Dependiente",
+    "en": "Clerk"
+   },
+   "servicios": [
+    {
+     "key": "cerveza_dominicana",
+     "es": "Cerveza dominicana",
+     "en": "Dominican beer",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cerveza",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Unidad",
+         "Botella grande",
+         "6 unidades",
+         "12 unidades",
+         "Caja de 24"
+        ],
+        "op_en": [
+         "Single",
+         "Large bottle",
+         "6 pack",
+         "12 pack",
+         "Case of 24"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:cerveza"
+      ]
+     }
+    },
+    {
+     "key": "cerveza_mexicana",
+     "es": "Cerveza mexicana",
+     "en": "Mexican beer",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cerveza",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Unidad",
+         "6 unidades",
+         "12 unidades",
+         "Caja de 24"
+        ],
+        "op_en": [
+         "Single",
+         "6 pack",
+         "12 pack",
+         "Case of 24"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:cerveza"
+      ]
+     }
+    },
+    {
+     "key": "cerveza_americana",
+     "es": "Cerveza americana",
+     "en": "American beer",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cerveza",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Unidad",
+         "6 unidades",
+         "12 unidades",
+         "Caja de 24"
+        ],
+        "op_en": [
+         "Single",
+         "6 pack",
+         "12 pack",
+         "Case of 24"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:cerveza"
+      ]
+     }
+    },
+    {
+     "key": "cerveza_importada",
+     "es": "Cerveza importada",
+     "en": "Imported beer",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cerveza",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Unidad",
+         "6 unidades",
+         "12 unidades",
+         "Caja de 24"
+        ],
+        "op_en": [
+         "Single",
+         "6 pack",
+         "12 pack",
+         "Case of 24"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:cerveza"
+      ]
+     }
+    },
+    {
+     "key": "cerveza_artesanal",
+     "es": "Cerveza artesanal",
+     "en": "Craft beer",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cerveza",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Unidad",
+         "6 unidades",
+         "12 unidades",
+         "Caja de 24"
+        ],
+        "op_en": [
+         "Single",
+         "6 pack",
+         "12 pack",
+         "Case of 24"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:cerveza"
+      ]
+     }
+    },
+    {
+     "key": "cerveza_oscura",
+     "es": "Cerveza oscura",
+     "en": "Dark beer",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cerveza",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Unidad",
+         "6 unidades",
+         "12 unidades",
+         "Caja de 24"
+        ],
+        "op_en": [
+         "Single",
+         "6 pack",
+         "12 pack",
+         "Case of 24"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:cerveza"
+      ],
+      "alias": "cerveza negra"
+     }
+    },
+    {
+     "key": "barril_de_cerveza",
+     "es": "Barril de cerveza",
+     "en": "Beer keg",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cerveza",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Medio barril",
+         "Cuarto de barril"
+        ],
+        "op_en": [
+         "Half barrel",
+         "Quarter barrel"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:cerveza",
+       "encargo"
+      ]
+     }
+    },
+    {
+     "key": "vino_tinto",
+     "es": "Vino tinto",
+     "en": "Red wine",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Vino",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "750 ml",
+         "1.5 L"
+        ],
+        "op_en": [
+         "750 ml",
+         "1.5 L"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:vino"
+      ]
+     }
+    },
+    {
+     "key": "vino_blanco",
+     "es": "Vino blanco",
+     "en": "White wine",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Vino",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "750 ml",
+         "1.5 L"
+        ],
+        "op_en": [
+         "750 ml",
+         "1.5 L"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:vino"
+      ]
+     }
+    },
+    {
+     "key": "vino_rosado",
+     "es": "Vino rosado",
+     "en": "Rosé wine",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Vino",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "750 ml",
+         "1.5 L"
+        ],
+        "op_en": [
+         "750 ml",
+         "1.5 L"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:vino"
+      ]
+     }
+    },
+    {
+     "key": "vino_espumoso",
+     "es": "Vino espumoso",
+     "en": "Sparkling wine",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Vino",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "750 ml",
+         "1.5 L"
+        ],
+        "op_en": [
+         "750 ml",
+         "1.5 L"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:vino"
+      ],
+      "alias": "champán"
+     }
+    },
+    {
+     "key": "sangria_embotellada",
+     "es": "Sangría embotellada",
+     "en": "Bottled sangria",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Vino",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "750 ml",
+         "1.5 L"
+        ],
+        "op_en": [
+         "750 ml",
+         "1.5 L"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:vino"
+      ]
+     }
+    },
+    {
+     "key": "seltzer_con_alcohol",
+     "es": "Seltzer con alcohol",
+     "en": "Hard seltzer",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Listos para tomar",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Lata",
+         "Paquete de 4",
+         "Paquete de 12"
+        ],
+        "op_en": [
+         "Can",
+         "4 pack",
+         "12 pack"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:rtd"
+      ],
+      "alias": "hard seltzer"
+     }
+    },
+    {
+     "key": "michelada_en_lata",
+     "es": "Michelada en lata",
+     "en": "Canned michelada",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Listos para tomar",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Lata",
+         "Paquete de 4",
+         "Paquete de 12"
+        ],
+        "op_en": [
+         "Can",
+         "4 pack",
+         "12 pack"
+        ]
+       }
+      ],
+      "marcas": [
+       "21+",
+       "alcohol:cerveza"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "pide": {
+     "edad21": "req",
+     "sustitucion": "opt",
+     "fecha": "opt"
+    },
+    "datos_negocio": [
+     "licencia_plcb",
+     "para_recoger",
+     "entrega_propia",
+     "abre_domingo",
+     "estacionamiento",
+     "efectivo"
+    ],
+    "secciones": [
+     {
+      "es": "Cerveza",
+      "en": "Beer"
+     },
+     {
+      "es": "Vino",
+      "en": "Wine"
+     },
+     {
+      "es": "Listos para tomar",
+      "en": "Ready to drink"
+     }
+    ],
+    "nota_perfil": "Botón ordenar solo con licencia PLCB verificada y 21+; sin licencia, llegar. Cerveza primero porque es lo que más se pide; el barril va como encargo con fecha.",
+    "sensible": "Alcohol: licencia PLCB verificada, 21+ al ordenar y al entregar, solo recoger o repartidor propio. Los límites de venta de cerveza y vino cambian según el tipo de licencia: por revisar.",
+    "dudas": [
+     "El barril de cerveza normalmente solo lo vende un distribuidor con licencia de distribuidor. ¿Se deja como encargo en la app o se quita?"
+    ]
+   }
+  },
+  {
+   "id": "NEG-MERC-23",
+   "nombre": "Tabaquería",
+   "familia": "edad",
+   "cta": "llamar",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Dependiente",
+    "en": "Clerk"
+   },
+   "servicios": [
+    {
+     "key": "cajetilla_de_cigarros",
+     "es": "Cajetilla de cigarros",
+     "en": "Pack of cigarettes",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cigarros",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ],
+      "alias": "cajetilla de cigarrillos"
+     }
+    },
+    {
+     "key": "carton_de_cigarros",
+     "es": "Cartón de cigarros",
+     "en": "Carton of cigarettes",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cigarros",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ],
+      "alias": "cartón de cigarrillos"
+     }
+    },
+    {
+     "key": "puros",
+     "es": "Puros",
+     "en": "Cigars",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Puros",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ],
+      "alias": "tabacos"
+     }
+    },
+    {
+     "key": "caja_de_puros",
+     "es": "Caja de puros",
+     "en": "Box of cigars",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Puros",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ]
+     }
+    },
+    {
+     "key": "puritos",
+     "es": "Puritos",
+     "en": "Cigarillos",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Puros",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ],
+      "alias": "cigarillos"
+     }
+    },
+    {
+     "key": "tabaco_para_armar",
+     "es": "Tabaco para armar",
+     "en": "Rolling tobacco",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Tabaco suelto",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ]
+     }
+    },
+    {
+     "key": "tabaco_de_pipa",
+     "es": "Tabaco de pipa",
+     "en": "Pipe tobacco",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Tabaco suelto",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ]
+     }
+    },
+    {
+     "key": "papel_para_armar",
+     "es": "Papel para armar",
+     "en": "Rolling papers",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Accesorios",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ]
+     }
+    },
+    {
+     "key": "tubos_para_cigarros",
+     "es": "Tubos para cigarros",
+     "en": "Cigarette tubes",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Accesorios",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ]
+     }
+    },
+    {
+     "key": "encendedores",
+     "es": "Encendedores",
+     "en": "Lighters",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Accesorios",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ],
+      "alias": "lighter"
+     }
+    },
+    {
+     "key": "cortapuros",
+     "es": "Cortapuros",
+     "en": "Cigar cutter",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Accesorios",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ]
+     }
+    },
+    {
+     "key": "pipa_para_tabaco",
+     "es": "Pipa para tabaco",
+     "en": "Tobacco pipe",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Accesorios",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ]
+     }
+    },
+    {
+     "key": "narguile",
+     "es": "Narguile",
+     "en": "Hookah",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Accesorios",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ],
+      "alias": "hookah"
+     }
+    },
+    {
+     "key": "carbon_para_narguile",
+     "es": "Carbón para narguile",
+     "en": "Hookah charcoal",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Accesorios",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "llegar",
+    "datos_negocio": [
+     "abre_domingo",
+     "estacionamiento",
+     "efectivo",
+     "productos_de"
+    ],
+    "secciones": [
+     {
+      "es": "Cigarros",
+      "en": "Cigarettes"
+     },
+     {
+      "es": "Puros",
+      "en": "Cigars"
+     },
+     {
+      "es": "Tabaco suelto",
+      "en": "Loose tobacco"
+     },
+     {
+      "es": "Accesorios",
+      "en": "Accessories"
+     }
+    ],
+    "nota_perfil": "Solo se muestra y se llega a la tienda: el tabaco no se pide ni se entrega por la app; la edad se verifica en el mostrador.",
+    "sensible": "Tabaco: solo en la tienda, 21+, sin pedido ni entrega. Revisión legal antes de abrir.",
+    "dudas": [
+     "El tabaco para narguile casi siempre viene con sabor. ¿Se incluye o se deja fuera?"
+    ]
+   }
+  },
+  {
+   "id": "NEG-MERC-24",
+   "nombre": "Vape shop",
+   "familia": "edad",
+   "cta": "llamar",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Dependiente",
+    "en": "Clerk"
+   },
+   "servicios": [
+    {
+     "key": "vaporizador_recargable",
+     "es": "Vaporizador recargable",
+     "en": "Rechargeable vape",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Equipos",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ]
+     }
+    },
+    {
+     "key": "kit_de_inicio",
+     "es": "Kit de inicio",
+     "en": "Starter kit",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Equipos",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ]
+     }
+    },
+    {
+     "key": "cartuchos_de_repuesto",
+     "es": "Cartuchos de repuesto",
+     "en": "Replacement pods",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Repuestos",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ],
+      "alias": "pods"
+     }
+    },
+    {
+     "key": "liquido_para_vape",
+     "es": "Líquido para vape",
+     "en": "Vape e-liquid",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Líquidos",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "30 ml",
+         "60 ml",
+         "100 ml"
+        ],
+        "op_en": [
+         "30 ml",
+         "60 ml",
+         "100 ml"
+        ]
+       }
+      ],
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ]
+     }
+    },
+    {
+     "key": "liquido_de_sales_de_nicotina",
+     "es": "Líquido de sales de nicotina",
+     "en": "Nicotine salt e-liquid",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Líquidos",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "15 ml",
+         "30 ml"
+        ],
+        "op_en": [
+         "15 ml",
+         "30 ml"
+        ]
+       }
+      ],
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ]
+     }
+    },
+    {
+     "key": "liquido_para_vape_sin_nicotina",
+     "es": "Líquido para vape sin nicotina",
+     "en": "Nicotine-free vape e-liquid",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Líquidos",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "30 ml",
+         "60 ml",
+         "100 ml"
+        ],
+        "op_en": [
+         "30 ml",
+         "60 ml",
+         "100 ml"
+        ]
+       }
+      ],
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ]
+     }
+    },
+    {
+     "key": "resistencias_de_repuesto",
+     "es": "Resistencias de repuesto",
+     "en": "Replacement coils",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Repuestos",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ],
+      "alias": "coils"
+     }
+    },
+    {
+     "key": "baterias_recargables",
+     "es": "Baterías recargables",
+     "en": "Rechargeable batteries",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Accesorios",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ]
+     }
+    },
+    {
+     "key": "cargador_para_vape",
+     "es": "Cargador para vape",
+     "en": "Vape charger",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Accesorios",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ]
+     }
+    },
+    {
+     "key": "tanque_de_repuesto",
+     "es": "Tanque de repuesto",
+     "en": "Replacement tank",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Repuestos",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ]
+     }
+    },
+    {
+     "key": "estuche_para_vape",
+     "es": "Estuche para vape",
+     "en": "Vape case",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Accesorios",
+      "marcas": [
+       "tabaco",
+       "tienda"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "llegar",
+    "datos_negocio": [
+     "abre_domingo",
+     "estacionamiento",
+     "efectivo"
+    ],
+    "secciones": [
+     {
+      "es": "Equipos",
+      "en": "Devices"
+     },
+     {
+      "es": "Repuestos",
+      "en": "Parts"
+     },
+     {
+      "es": "Líquidos",
+      "en": "E-liquids"
+     },
+     {
+      "es": "Accesorios",
+      "en": "Accessories"
+     }
+    ],
+    "nota_perfil": "Solo se muestra y se llega a la tienda: el vape no se pide ni se entrega por la app; sin sabores dirigidos a menores.",
+    "sensible": "Vape: solo en la tienda, 21+, sin pedido ni entrega. Revisión legal antes de abrir (autorización federal de productos, sabores).",
+    "dudas": [
+     "Los vapes desechables son lo que más se pide, pero solo son legales los que tienen autorización federal. ¿Se agregan solo esos o se omiten?",
+     "¿Se permite nombrar sabores generales como tabaco o menta en los líquidos?"
+    ]
+   }
+  },
+  {
+   "id": "NEG-MERC-25",
+   "nombre": "Botánica y hierbas",
+   "familia": "especial",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "servicios": [
+    {
+     "key": "vela_de_7_dias",
+     "es": "Vela de 7 días",
+     "en": "7-day candle",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Velas y aceites",
+      "grupos": [
+       {
+        "k": "color",
+        "es": "Color",
+        "en": "Color",
+        "op": [
+         "Blanca",
+         "Roja",
+         "Verde",
+         "Amarilla",
+         "Azul",
+         "Morada"
+        ],
+        "op_en": [
+         "White",
+         "Red",
+         "Green",
+         "Yellow",
+         "Blue",
+         "Purple"
+        ]
+       }
+      ],
+      "alias": "velón"
+     }
+    },
+    {
+     "key": "agua_florida",
+     "es": "Agua florida",
+     "en": "Florida water",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Velas y aceites"
+     }
+    },
+    {
+     "key": "incienso",
+     "es": "Incienso",
+     "en": "Incense",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Velas y aceites"
+     }
+    },
+    {
+     "key": "palo_santo",
+     "es": "Palo santo",
+     "en": "Palo santo wood",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Velas y aceites"
+     }
+    },
+    {
+     "key": "copal",
+     "es": "Copal",
+     "en": "Copal resin",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Velas y aceites"
+     }
+    },
+    {
+     "key": "cascarilla",
+     "es": "Cascarilla",
+     "en": "Cascarilla chalk",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Velas y aceites"
+     }
+    },
+    {
+     "key": "ruda",
+     "es": "Ruda",
+     "en": "Rue",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Hierbas y té"
+     }
+    },
+    {
+     "key": "manzanilla_seca",
+     "es": "Manzanilla seca",
+     "en": "Dried chamomile",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Hierbas y té",
+      "alias": "flor de manzanilla"
+     }
+    },
+    {
+     "key": "tilo",
+     "es": "Tilo",
+     "en": "Linden flowers",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Hierbas y té",
+      "alias": "tila"
+     }
+    },
+    {
+     "key": "hierba_buena_seca",
+     "es": "Hierba buena seca",
+     "en": "Dried spearmint",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Hierbas y té",
+      "alias": "yerbabuena"
+     }
+    },
+    {
+     "key": "eucalipto_seco",
+     "es": "Eucalipto seco",
+     "en": "Dried eucalyptus",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Hierbas y té"
+     }
+    },
+    {
+     "key": "canela_en_rama",
+     "es": "Canela en rama",
+     "en": "Cinnamon sticks",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Hierbas y té",
+      "alias": "canela"
+     }
+    },
+    {
+     "key": "imagen_de_santo",
+     "es": "Imagen de santo",
+     "en": "Saint statue",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Imágenes y rosarios"
+     }
+    },
+    {
+     "key": "rosario",
+     "es": "Rosario",
+     "en": "Rosary",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Imágenes y rosarios"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt"
+    },
+    "datos_negocio": [
+     "productos_de",
+     "para_recoger",
+     "entrega_propia",
+     "efectivo",
+     "estacionamiento",
+     "abre_domingo"
+    ],
+    "secciones": [
+     {
+      "es": "Velas y aceites",
+      "en": "Candles and oils"
+     },
+     {
+      "es": "Hierbas y té",
+      "en": "Herbs and tea"
+     },
+     {
+      "es": "Imágenes y rosarios",
+      "en": "Images and rosaries"
+     }
+    ],
+    "nota_perfil": "Hierbas por libra y artículos por unidad; sin marca EBT y sin ninguna promesa de salud en nombres ni descripciones.",
+    "sensible": "Sin promesas de salud ni de curas en nombres o descripciones; revisar la redacción de cada hierba antes de abrir."
+   }
+  },
+  {
+   "id": "NEG-MERC-26",
+   "nombre": "Agua e hielo",
+   "familia": "despensa",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "servicios": [
+    {
+     "key": "hielo_20_lb",
+     "es": "Hielo 20 lb",
+     "en": "20 lb bag of ice",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Hielo",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "hielo_10_lb",
+     "es": "Hielo 10 lb",
+     "en": "10 lb bag of ice",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Hielo",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "botellon_5_galones",
+     "es": "Botellón 5 galones",
+     "en": "5 gallon water jug",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Agua",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "garrafón"
+     }
+    },
+    {
+     "key": "recarga_de_botellon_5_galones",
+     "es": "Recarga de botellón 5 galones",
+     "en": "5 gallon jug refill",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Agua",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "recarga de garrafón"
+     }
+    },
+    {
+     "key": "botellon_vacio_5_galones",
+     "es": "Botellón vacío 5 galones",
+     "en": "Empty 5 gallon jug",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Agua",
+      "alias": "garrafón vacío"
+     }
+    },
+    {
+     "key": "agua_embotellada_24",
+     "es": "Agua embotellada (24)",
+     "en": "Bottled water (24-pack)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Agua",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "caja de agua"
+     }
+    },
+    {
+     "key": "agua_de_manantial_galon",
+     "es": "Agua de manantial (galón)",
+     "en": "Spring water (gallon)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Agua",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "agua_destilada_galon",
+     "es": "Agua destilada (galón)",
+     "en": "Distilled water (gallon)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Agua",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "hielo_5_lb",
+     "es": "Hielo 5 lb",
+     "en": "5 lb bag of ice",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Hielo",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "hielo_picado_10_lb",
+     "es": "Hielo picado 10 lb",
+     "en": "10 lb bag of crushed ice",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Hielo",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "bloque_de_hielo",
+     "es": "Bloque de hielo",
+     "en": "Block of ice",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Hielo",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "sustitucion": "opt"
+    },
+    "datos_negocio": [
+     "agua_filtrada",
+     "para_recoger",
+     "entrega_propia",
+     "efectivo",
+     "estacionamiento",
+     "abre_domingo"
+    ],
+    "secciones": [
+     {
+      "es": "Agua",
+      "en": "Water"
+     },
+     {
+      "es": "Hielo",
+      "en": "Ice"
+     }
+    ],
+    "nota_perfil": "Productos por unidad para recoger o con entrega propia; agua e hielo para consumo llevan EBT, el botellón vacío no."
+   }
+  },
+  {
+   "id": "NEG-MERC-27",
+   "nombre": "Alimento para mascotas",
+   "familia": "despensa",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "servicios": [
+    {
+     "key": "comida_seca_para_perro_adulto",
+     "es": "Comida seca para perro adulto",
+     "en": "Dry adult dog food",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Perros",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "5 lb",
+         "15 lb",
+         "30 lb",
+         "40 lb"
+        ],
+        "op_en": [
+         "5 lb",
+         "15 lb",
+         "30 lb",
+         "40 lb"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "key": "comida_seca_para_gato",
+     "es": "Comida seca para gato",
+     "en": "Dry cat food",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Gatos",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "3 lb",
+         "7 lb",
+         "16 lb"
+        ],
+        "op_en": [
+         "3 lb",
+         "7 lb",
+         "16 lb"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "key": "comida_seca_para_cachorro",
+     "es": "Comida seca para cachorro",
+     "en": "Dry puppy food",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Perros",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "5 lb",
+         "15 lb",
+         "30 lb"
+        ],
+        "op_en": [
+         "5 lb",
+         "15 lb",
+         "30 lb"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "key": "comida_humeda_para_perro_lata",
+     "es": "Comida húmeda para perro (lata)",
+     "en": "Wet dog food (can)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Perros"
+     }
+    },
+    {
+     "key": "comida_humeda_para_gato_lata",
+     "es": "Comida húmeda para gato (lata)",
+     "en": "Wet cat food (can)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Gatos"
+     }
+    },
+    {
+     "key": "premios_para_perro",
+     "es": "Premios para perro",
+     "en": "Dog treats",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Perros"
+     }
+    },
+    {
+     "key": "hueso_masticable_para_perro",
+     "es": "Hueso masticable para perro",
+     "en": "Chew bone for dogs",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Perros"
+     }
+    },
+    {
+     "key": "arena_para_gatos",
+     "es": "Arena para gatos",
+     "en": "Cat litter",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Gatos",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "10 lb",
+         "20 lb"
+        ],
+        "op_en": [
+         "10 lb",
+         "20 lb"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "key": "comida_seca_para_gatito",
+     "es": "Comida seca para gatito",
+     "en": "Dry kitten food",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Gatos",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "3 lb",
+         "7 lb"
+        ],
+        "op_en": [
+         "3 lb",
+         "7 lb"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "key": "comida_para_peces",
+     "es": "Comida para peces",
+     "en": "Fish food",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Otras mascotas"
+     }
+    },
+    {
+     "key": "semillas_para_pajaros",
+     "es": "Semillas para pájaros",
+     "en": "Bird seed",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Otras mascotas",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "2 lb",
+         "5 lb"
+        ],
+        "op_en": [
+         "2 lb",
+         "5 lb"
+        ]
+       }
+      ],
+      "alias": "alpiste"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "sustitucion": "opt"
+    },
+    "datos_negocio": [
+     "para_recoger",
+     "entrega_propia",
+     "efectivo",
+     "estacionamiento",
+     "abre_domingo"
+    ],
+    "secciones": [
+     {
+      "es": "Perros",
+      "en": "Dogs"
+     },
+     {
+      "es": "Gatos",
+      "en": "Cats"
+     },
+     {
+      "es": "Otras mascotas",
+      "en": "Other pets"
+     }
+    ],
+    "nota_perfil": "Productos por unidad con presentación por tamaño de saco; sin marca EBT (alimento de animales)."
+   }
+  },
+  {
+   "id": "NEG-MERC-28",
+   "nombre": "Panadería dentro del mercado",
+   "familia": "fresco",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Panadero",
+    "en": "Baker"
+   },
+   "servicios": [
+    {
+     "key": "pan_de_agua_6",
+     "es": "Pan de agua (6)",
+     "en": "Pan de agua rolls (6)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Panes",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "pan_sobao",
+     "es": "Pan sobao",
+     "en": "Pan sobao (soft sandwich bread)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Panes",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "bolillo",
+     "es": "Bolillo",
+     "en": "Bolillo rolls",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Panes",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "concha",
+     "es": "Concha",
+     "en": "Concha (sweet bread)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Pastelitos y pan dulce",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "pan_dulce_surtido_docena",
+     "es": "Pan dulce surtido (docena)",
+     "en": "Assorted sweet bread (dozen)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Pastelitos y pan dulce",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "quesito",
+     "es": "Quesito",
+     "en": "Quesito (cheese pastry)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Pastelitos y pan dulce",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "pastelito_de_guayaba",
+     "es": "Pastelito de guayaba",
+     "en": "Guava pastelito",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Pastelitos y pan dulce",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "bizcocho_dominicano",
+     "es": "Bizcocho dominicano",
+     "en": "Dominican cake (bizcocho)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Bizcochos y postres",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "mallorca",
+     "es": "Mallorca",
+     "en": "Mallorca (sweet roll)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Pastelitos y pan dulce",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "pan_de_bono_6",
+     "es": "Pan de bono (6)",
+     "en": "Pan de bono (6)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Panes",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "tres_leches",
+     "es": "Tres leches",
+     "en": "Tres leches cake (slice)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Bizcochos y postres"
+     }
+    },
+    {
+     "key": "flan",
+     "es": "Flan",
+     "en": "Flan (slice)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Bizcochos y postres"
+     }
+    },
+    {
+     "key": "bizcocho_entero",
+     "es": "Bizcocho entero",
+     "en": "Whole cake (bizcocho)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Bizcochos y postres",
+      "grupos": [
+       {
+        "k": "sabor",
+        "es": "Sabor",
+        "en": "Flavor",
+        "op": [
+         "Vainilla",
+         "Chocolate",
+         "Coco",
+         "Piña"
+        ],
+        "op_en": [
+         "Vanilla",
+         "Chocolate",
+         "Coconut",
+         "Pineapple"
+        ]
+       },
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       }
+      ],
+      "marcas": [
+       "encargo"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "encargar",
+    "pide": {
+     "fecha": "opt",
+     "nota_linea": "opt",
+     "sustitucion": "opt"
+    },
+    "datos_negocio": [
+     "panaderia",
+     "ebt",
+     "para_recoger",
+     "abre_domingo",
+     "productos_de",
+     "entrega_propia",
+     "efectivo"
+    ],
+    "secciones": [
+     {
+      "es": "Panes",
+      "en": "Breads"
+     },
+     {
+      "es": "Pastelitos y pan dulce",
+      "en": "Pastries and sweet bread"
+     },
+     {
+      "es": "Bizcochos y postres",
+      "en": "Cakes and desserts"
+     }
+    ],
+    "nota_perfil": "Mostrador de pan y dulces dentro del mercado, por unidad o por libra; las porciones listas para comer van como plato, sin EBT. Encargar sirve para el bizcocho entero."
+   }
+  },
+  {
+   "id": "NEG-MERC-29",
+   "nombre": "Servicios de dinero en bodega",
+   "familia": "especial",
+   "cta": "llamar",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Cajero",
+    "en": "Cashier"
+   },
+   "servicios": [
+    {
+     "key": "envio_de_dinero",
+     "es": "Envío de dinero",
+     "en": "Money transfer",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "serv",
+     "fuera": {
+      "seccion": "Envíos",
+      "marcas": [
+       "tienda"
+      ],
+      "alias": "remesas"
+     }
+    },
+    {
+     "key": "cobro_de_envios",
+     "es": "Cobro de envíos",
+     "en": "Money transfer pickup",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "serv",
+     "fuera": {
+      "seccion": "Envíos",
+      "marcas": [
+       "tienda"
+      ],
+      "alias": "cobrar remesas"
+     }
+    },
+    {
+     "key": "recargas_de_telefono",
+     "es": "Recargas de teléfono",
+     "en": "Phone top-ups",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "serv",
+     "fuera": {
+      "seccion": "Recargas y tarjetas",
+      "marcas": [
+       "tienda"
+      ],
+      "alias": "minutos"
+     }
+    },
+    {
+     "key": "recargas_internacionales",
+     "es": "Recargas internacionales",
+     "en": "International top-ups",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "serv",
+     "fuera": {
+      "seccion": "Recargas y tarjetas",
+      "marcas": [
+       "tienda"
+      ]
+     }
+    },
+    {
+     "key": "pago_de_facturas",
+     "es": "Pago de facturas",
+     "en": "Bill payment",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "serv",
+     "fuera": {
+      "seccion": "Pagos",
+      "marcas": [
+       "tienda"
+      ],
+      "alias": "pago de luz, gas y teléfono"
+     }
+    },
+    {
+     "key": "money_orders",
+     "es": "Money orders",
+     "en": "Money orders",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "serv",
+     "fuera": {
+      "seccion": "Cheques y giros",
+      "marcas": [
+       "tienda"
+      ],
+      "alias": "giros"
+     }
+    },
+    {
+     "key": "tarjetas_prepago",
+     "es": "Tarjetas prepago",
+     "en": "Prepaid cards",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "serv",
+     "fuera": {
+      "seccion": "Recargas y tarjetas",
+      "marcas": [
+       "tienda"
+      ]
+     }
+    },
+    {
+     "key": "cambio_de_cheques",
+     "es": "Cambio de cheques",
+     "en": "Check cashing",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "serv",
+     "fuera": {
+      "seccion": "Cheques y giros",
+      "marcas": [
+       "tienda"
+      ]
+     }
+    },
+    {
+     "key": "tarjetas_de_llamadas",
+     "es": "Tarjetas de llamadas",
+     "en": "Calling cards",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "serv",
+     "fuera": {
+      "seccion": "Recargas y tarjetas",
+      "marcas": [
+       "tienda"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "llegar",
+    "boton2": "llamar",
+    "datos_negocio": [
+     "servicios_dinero",
+     "recargas",
+     "efectivo",
+     "abre_domingo",
+     "estacionamiento"
+    ],
+    "secciones": [
+     {
+      "es": "Envíos",
+      "en": "Transfers"
+     },
+     {
+      "es": "Pagos",
+      "en": "Payments"
+     },
+     {
+      "es": "Recargas y tarjetas",
+      "en": "Top-ups and cards"
+     },
+     {
+      "es": "Cheques y giros",
+      "en": "Checks and money orders"
+     }
+    ],
+    "nota_perfil": "Servicios en el mostrador: se muestran, no se piden ni se pagan en la app; el cliente llega o llama. Sin tasas ni tipo de cambio.",
+    "sensible": "Dinero: transmisión de dinero con licencia estatal de Pensilvania y verificación de identidad en la tienda; sin tasas ni nombrar agente. Por revisar antes de abrir.",
+    "dudas": [
+     "¿Se le pide al negocio su licencia de Pensilvania para envío de dinero y cambio de cheques antes de mostrar estos servicios?"
+    ]
+   }
+  },
+  {
+   "id": "NEG-MERC-30",
+   "nombre": "Entrega a domicilio del mercado",
+   "familia": "despensa",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Repartidor",
+    "en": "Delivery driver"
+   },
+   "servicios": [
+    {
+     "key": "platano_verde",
+     "es": "Plátano verde",
+     "en": "Green plantain",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Básicos",
+      "grupos": [
+       {
+        "k": "punto",
+        "es": "Punto",
+        "en": "Ripeness"
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "arroz_blanco",
+     "es": "Arroz blanco",
+     "en": "White rice",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Básicos",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "5 lb",
+         "10 lb"
+        ],
+        "op_en": [
+         "5 lb",
+         "10 lb"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "habichuelas_rojas",
+     "es": "Habichuelas rojas",
+     "en": "Red beans",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Básicos",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Lata",
+         "Bolsa de 1 lb"
+        ],
+        "op_en": [
+         "Can",
+         "1 lb bag"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "frijoles rojos"
+     }
+    },
+    {
+     "key": "huevos_docena",
+     "es": "Huevos (docena)",
+     "en": "Eggs (dozen)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Básicos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "pollo_en_piezas",
+     "es": "Pollo en piezas",
+     "en": "Chicken pieces",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Carnes",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "botellon_5_galones",
+     "es": "Botellón 5 galones",
+     "en": "5 gallon water jug",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Básicos",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "garrafón"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt",
+     "punto": "opt"
+    },
+    "datos_negocio": [
+     "entrega_propia",
+     "minimo_pedido",
+     "para_recoger",
+     "ebt",
+     "efectivo"
+    ],
+    "secciones": [
+     {
+      "es": "Básicos",
+      "en": "Basics"
+     },
+     {
+      "es": "Carnes",
+      "en": "Meat"
+     }
+    ],
+    "nota_perfil": "Es una modalidad, no una línea de productos: lista corta de lo básico; el mercado agrega su propio catálogo.",
+    "dudas": [
+     "¿Se puede pagar con EBT un pedido con entrega a domicilio, o el EBT queda solo para pagar en el mercado al recoger?"
+    ]
+   }
+  }
+ ],
+ "fuera": {
+  "que_es": "Lo que la lista aprobada tiene y el formato de carga todavía no admite; se conserva para no perderlo.",
+  "grupos": {
+   "corte": {
+    "es": "Corte",
+    "en": "Cut",
+    "op": "Entero, En trozos, Para guisar, Molido, En bistec, En filete, Picado para sancocho",
+    "ob": true
+   },
+   "grosor": {
+    "es": "Grosor",
+    "en": "Thickness",
+    "op": "Fino, Mediano, Grueso",
+    "ob": false
+   },
+   "limpio": {
+    "es": "Limpieza del pescado",
+    "en": "Fish cleaning",
+    "op": "Entero, Limpio y escamado, En filete, En ruedas, Sin cabeza",
+    "ob": true
+   },
+   "punto": {
+    "es": "Punto",
+    "en": "Ripeness",
+    "op": "Verde, Pintón, Maduro",
+    "ob": false
+   },
+   "para": {
+    "es": "Para cuándo",
+    "en": "Ready for",
+    "op": "Para hoy, Para 2 o 3 días",
+    "ob": false
+   },
+   "rebanado": {
+    "es": "Rebanado",
+    "en": "Sliced",
+    "op": "En lonjas finas, En lonjas gruesas, En un pedazo",
+    "ob": false
+   },
+   "adobo": {
+    "es": "Adobado",
+    "en": "Seasoned",
+    "op": "Sin adobar, Adobado de la casa",
+    "ob": false
+   },
+   "tam": {
+    "es": "Tamaño",
+    "en": "Size",
+    "op": "Pequeño, Mediano, Grande",
+    "ob": false
+   },
+   "presentacion": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": "lo fija cada producto",
+    "ob": false
+   },
+   "sabor": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "ob": true,
+    "op": []
+   },
+   "color": {
+    "es": "Color",
+    "en": "Color",
+    "ob": false,
+    "op": [
+     {
+      "es": "Blanca",
+      "en": "White"
+     },
+     {
+      "es": "Roja",
+      "en": "Red"
+     },
+     {
+      "es": "Verde",
+      "en": "Green"
+     },
+     {
+      "es": "Amarilla",
+      "en": "Yellow"
+     },
+     {
+      "es": "Azul",
+      "en": "Blue"
+     },
+     {
+      "es": "Morada",
+      "en": "Purple"
+     }
+    ]
+   }
+  },
+  "marcas": {
+   "ebt": "EBT",
+   "21+": "21+",
+   "tabaco": "tabaco o vape",
+   "tienda": "solo en la tienda",
+   "encargo": "por encargo",
+   "frio": "frío o congelado"
+  },
+  "formas": {
+   "peso": "Por libra (se pesa)",
+   "unid": "Por unidad",
+   "plato": "Listo para llevar",
+   "caja": "Por caja, saco o bulto",
+   "serv": "Servicio en la tienda"
+  }
+ }
+}

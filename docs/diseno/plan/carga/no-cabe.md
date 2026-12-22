@@ -1,0 +1,116 @@
+# Lo que las listas tienen y el formato de carga todavía no admite (22 dic 2026)
+
+> Para quien amplía la base del catálogo (`scripts/catalogo/generar.mjs` y `apps/web/lib/catalogo-kinds.ts`, rama `claude/keen-mccarthy-tnz3yq`, 339ace8). Medido por script sobre los datos de las listas, sin redactar nada. Nada se recortó ni se inventó: en los archivos convertidos, lo que no cabe va en el campo `fuera` de cada sugerido, de cada subcategoría y del archivo.
+
+## Las tres aprobadas, ya convertidas
+
+| Lista | Archivo | Subcategorías | Sugeridos | Validación |
+|---|---|---|---|---|
+| Comida y Bebidas | `carga/comida.json` | 60 | 811 | `generar.mjs --fuente … --sql`: 0 errores, todo entra |
+| Mercados y Bodegas | `carga/mercados.json` | 30 | 397 | `generar.mjs --fuente … --sql`: 0 errores, todo entra |
+| Tiendas | `carga/tiendas.json` | 52 | 685 | `generar.mjs --fuente … --sql`: 0 errores, todo entra |
+
+Cómo se cargaron los botones (el botón original queda en `fuera.boton`): ordenar, encargar, apartar y rentar → `pedir`; reservar mesa y pedir cita → `reservar`; cómo llegar y ver dónde está hoy → `llamar`. Lo que se le pide al cliente: foto → `fotos`, dirección → `ubic`; lo demás, en `fuera.pide`. `kinds` y `biz_fields` vacíos (la regla de hoy fuera de Auto).
+
+### Comida y Bebidas
+
+| Veces | Qué no cabe | Ejemplo |
+|---|---|---|
+| 497 | opciones que el cliente elige | NEG-FOOD-01 Pollo guisado con arroz |
+| 282 | marca «lac» | NEG-FOOD-01 Flan |
+| 164 | marca «hue» | NEG-FOOD-01 Flan |
+| 101 | también se dice (sinónimos) | NEG-FOOD-01 Pernil con arroz y habichuelas |
+| 73 | marca «encargo» | NEG-FOOD-01 Pasteles en hoja (3) |
+| 60 | datos del negocio (biz_fields vacío fuera de Auto) | NEG-FOOD-01 8 |
+| 60 | secciones del menú o del pasillo | NEG-FOOD-01 |
+| 59 | lo que se le pide al cliente fuera de fotos y ubicación | NEG-FOOD-01 alergias, fecha |
+| 57 | botón propio (ordenar, encargar, apartar, rentar, reservar mesa, cómo llegar, ver dónde está hoy) | NEG-FOOD-01 ordenar→pedir |
+| 50 | forma «bandeja» sin equivalente (se carga como u) | NEG-FOOD-01 Bandeja para 20 personas |
+| 41 | segundo botón | NEG-FOOD-01 encargar |
+| 36 | marca «veg» | NEG-FOOD-03 Plan semanal vegetariano |
+| 33 | marca «pica» | NEG-FOOD-02 Rabo encendido |
+| 33 | marca «mar» | NEG-FOOD-10 Pescado frito |
+| 15 | forma «cotiza» sin equivalente (se carga como u) | NEG-FOOD-04 Cumpleaños con chef en casa |
+| 14 | plato por persona (el editor del menú guarda siempre «u») | NEG-FOOD-04 Cena privada en casa |
+| 14 | forma «desde» sin equivalente (se carga como u) | NEG-FOOD-42 Rosca de reyes |
+| 13 | aviso sensible de la subcategoría | NEG-FOOD-01 |
+| 13 | marca «nuez» | NEG-FOOD-09 Pollo en mole poblano |
+| 11 | plato por lb (el editor del menú guarda siempre «u») | NEG-FOOD-02 Pernil asado |
+| 10 | marca «sg» | NEG-FOOD-09 Guacamole con totopos |
+| 7 | marca «21+» | NEG-FOOD-20 Copa de vino malbec |
+| 6 | plato por semana (el editor del menú guarda siempre «u») | NEG-FOOD-03 Plan semanal de almuerzos |
+| 4 | plato por hora (el editor del menú guarda siempre «u») | NEG-FOOD-04 Chef por hora |
+| 4 | marca «alcohol:vino» | NEG-FOOD-20 Copa de vino malbec |
+| 3 | marca «alcohol:licor» | NEG-FOOD-52 Barra de cócteles para evento |
+| 3 | marca «alcohol:cerveza» | NEG-FOOD-52 Barra de cerveza y vino |
+
+### Mercados y Bodegas
+
+| Veces | Qué no cabe | Ejemplo |
+|---|---|---|
+| 259 | marca «ebt» | NEG-MERC-01 Plátano verde |
+| 127 | también se dice (sinónimos) | NEG-MERC-01 Habichuelas rojas |
+| 109 | opciones que el cliente elige | NEG-MERC-01 Plátano verde |
+| 94 | marca «frio» | NEG-MERC-01 Huevos (docena) |
+| 34 | marca «tienda» | NEG-MERC-23 Cajetilla de cigarros |
+| 30 | datos del negocio (biz_fields vacío fuera de Auto) | NEG-MERC-01 8 |
+| 30 | secciones del menú o del pasillo | NEG-MERC-01 |
+| 29 | botón propio (ordenar, encargar, apartar, rentar, reservar mesa, cómo llegar, ver dónde está hoy) | NEG-MERC-01 ordenar→pedir |
+| 28 | marca «21+» | NEG-MERC-21 Cerveza dominicana |
+| 26 | lo que se le pide al cliente fuera de fotos y ubicación | NEG-MERC-01 sustitucion, nota_linea, punto |
+| 25 | segundo botón | NEG-MERC-01 llegar |
+| 25 | marca «tabaco» | NEG-MERC-23 Cajetilla de cigarros |
+| 14 | forma «caja» sin equivalente (se carga como u/unid) | NEG-MERC-17 Saco de arroz 50 lb |
+| 13 | marca «alcohol:cerveza» | NEG-MERC-21 Cerveza dominicana |
+| 11 | marca «alcohol:vino» | NEG-MERC-21 Vino tinto |
+| 9 | servicio en la tienda en Mercados (el editor de Mercados no acepta «serv») | NEG-MERC-29 Envío de dinero |
+| 6 | aviso sensible de la subcategoría | NEG-MERC-21 |
+| 4 | marca «alcohol:rtd» | NEG-MERC-21 Seltzer con alcohol |
+| 3 | marca «encargo» | NEG-MERC-08 Bandeja para 20 personas |
+
+### Tiendas
+
+| Veces | Qué no cabe | Ejemplo |
+|---|---|---|
+| 410 | opciones que el cliente elige | NEG-TIENDA-01 Jeans de tiro alto |
+| 188 | también se dice (sinónimos) | NEG-TIENDA-01 Faja colombiana |
+| 79 | marca «tienda» | NEG-TIENDA-04 Ajustes del vestido |
+| 54 | marca «encargo» | NEG-TIENDA-04 Vestido de quince a la medida |
+| 53 | marca «entrega» | NEG-TIENDA-18 Juego de sala 3 piezas |
+| 52 | datos del negocio (biz_fields vacío fuera de Auto) | NEG-TIENDA-01 6 |
+| 52 | secciones del menú o del pasillo | NEG-TIENDA-01 |
+| 51 | segundo botón | NEG-TIENDA-01 llegar |
+| 49 | botón propio (ordenar, encargar, apartar, rentar, reservar mesa, cómo llegar, ver dónde está hoy) | NEG-TIENDA-01 apartar→pedir |
+| 37 | forma «medida» sin equivalente (se carga como u/serv) | NEG-TIENDA-04 Vestido de quince a la medida |
+| 35 | lo que se le pide al cliente fuera de fotos y ubicación | NEG-TIENDA-01 talla |
+| 34 | marca «usado» | NEG-TIENDA-17 Jeans de mujer |
+| 14 | forma «renta» sin equivalente (se carga como dia) | NEG-TIENDA-44 Martillo demoledor |
+| 12 | marca «instalacion» | NEG-TIENDA-20 Entrega y armado |
+| 10 | forma «cita» sin equivalente (se carga como u/serv) | NEG-TIENDA-04 Prueba de vestido |
+| 10 | aviso sensible de la subcategoría | NEG-TIENDA-17 |
+| 9 | marca «talla» | NEG-TIENDA-04 Vestido de quince |
+| 2 | por libra en Tiendas (el editor de Tiendas no acepta «peso») | NEG-TIENDA-12 Ropa lavada y doblada |
+
+## Las 13 pendientes del OK (medido; no se convierten hasta que el fundador las apruebe)
+
+| Lista | Sugeridos | Formas que la base acepta hoy | Formas de la lista fuera de esas (sugeridos) | Opciones | Marcas | Sinónimos | Extras | Botones propios | Lo que se pide fuera de fotos y ubicación (más usado) |
+|---|---|---|---|---|---|---|---|---|---|
+| Venta de Autos | 309 | ninguna (solo productos) | gratis 108, cons 73, desde 45, cotiza 41, fijo 20, insp 19, diag 3 | 57 | 94 | 0 | 3 | inventario 24, cita 5, precalificar 3, oferta 2 | tu_carro 34, vehiculo_interes 33, fecha 33, presupuesto 25, vin 10 |
+| Bienes Raíces | 315 | ninguna (solo productos) | cons 93, gratis 92, desde 47, mes 27, fijo 18, cotiza 16, insp 9, fecha 9, hora 4 | 33 | 165 | 10 | 12 | inventario 22, cita 12, precalificar 3, oferta 1 | fecha 45, propiedad 33, presupuesto 20, tamano 16, horas 3 |
+| Belleza y Salud | 481 | ninguna (solo productos) | fijo 204, desde 125, extra 63, unid 48, cons 18, cotiza 13, pack 9, hora 1 | 165 | 158 | 85 | 63 | apartar 3 | alergias 16, contraindicaciones 14, fecha_evento 6, tipo_cabello 6, largo_cabello 6 |
+| Doctores y Medicina | 582 | cons, tele, walk, free, proc | desde 38, cotiza 26, visita 16, hora 16, unid 8, pack 6, mes 5 | 88 | 346 | 479 | 15 | llegar 5, visita 3, cita 1 | idioma 56, seguro 52, para_quien 51, motivo 45, documento 42 |
+| Servicios Profesionales | 509 | cons, fijo, hora, pct, walk, cotiza | desde 158, free 37, unid 6, diag 3 | 246 | 415 | 270 | 17 | cita 15, consulta 11, llegar 4, precalificar 2, visita 1 | fecha_limite 34, situacion 28, modo 22, negocio 18, personas 12 |
+| Cursos y Educación | 413 | curso, mes, semana, clase, hora | free 26, cons 25, pack 11 | 128 | 364 | 17 | 2 | inscribir 41, sesion 5, cita 2 | horario 46, meta 30, nivel 29, modalidad 29, experiencia 21 |
+| Niños | 299 | curso, mes, semana, clase, hora | fecha 31, fijo 28, desde 20, cons 20, pack 15, free 14 | 220 | 137 | 6 | 18 | inscribir 15, cupo 6, cita 6, llegar 2, apartar 1 | fecha 35, nota 35, edades 32, ninos 29, horario 13 |
+| Vida Activa y Deporte | 411 | curso, mes, semana, clase, hora | fijo 48, cotiza 33, pack 30, free 22, unid 14, evento 12, cons 4 | 162 | 208 | 20 | 17 | inscribir 21, llegar 8, clase_prueba 4, cancha 2, apartar 2, cita 1 | para_quien 34, categoria_edad 28, nivel 27, fecha 21, jugadores 18 |
+| Servicios del Hogar | 586 | visita, fijo, hora, area, pres, emer, plan | ninguna | 241 | 389 | 197 | 23 | urgente 1 | tenencia 48, acceso 42, tamano 26, area 24, medidas 23 |
+| Fiestas y Celebraciones | 540 | pack, hora, unid, fijo, visita, cotiza | ninguna | 213 | 232 | 193 | 95 | fecha 40, apartar 2, cita 1 | fecha 56, invitados 45, evento 40, lugar 39, hora 39 |
+| Transporte | 252 | asiento, priv, caja, cotiza | fijo 26, fecha 17, unid 13, grua 7, semana 6, mes 3, visita 1 | 116 | 173 | 0 | 38 | enviar 5, rentar 3 | fecha 29, destino 24, origen 22, pasajeros 11, medidas 11 |
+| Vida Nocturna | 207 | cover, lista, mesa, vip, evento, fecha | hora 10 | 130 | 129 | 21 | 0 | lista_mesas 9, llegar 7, boletos 3, fecha 3, mesa 3 | personas 22, noche 22, hora_llegada 22, ocasion 22, edad_ok 22 |
+| Iglesias y Religión | 360 | clase, fijo, curso | gratis 200, don 48, tot 48 | 128 | 253 | 112 | 9 | horarios 20, ayuda 6, info 5, fecha 4, cita 3, llamar_ahora 2, inscribir 1 | mensaje 43, fecha 41, idioma 37, personas 32, edad 20 |
+
+Notas:
+- Venta de Autos, Bienes Raíces y Belleza no tienen hoy formas de servicio en `catalogo-kinds.ts`: sus 1,105 servicios no caben como servicio hasta que su motor entre ahí.
+- Iglesias: «gratis» y «donativo» (`don`) se guardan hoy como `clase` y el total de la funeraria (`tot`) como `fijo` (comentario de `KINDS_FE`); con esa equivalencia sus formas sí caben.
+- Todas las subcategorías traen datos del negocio (`biz_fields`), que fuera de Auto hoy van vacíos.
+- Ninguna lista pasa de 3 preguntas por servicio.
