@@ -31,6 +31,12 @@ un pedido (dueño, todo el panel, o Hoy y pedidos más Cobros).
 | El día ya está lleno | El cliente no puede elegirlo. |
 | Apagas un producto | Los encargos ya hechos siguen igual. |
 | Alcohol | No se vende por encargo. |
+| Con entrega | La agenda dice **Entrega**, la franja, el código postal y las millas, quién lo lleva y a qué hora sale. La dirección completa se ve al aceptar. |
+| Marcar el camino | Primero **Listo**; el día de la entrega se asigna u ofrece el repartidor y aparece **Salió en camino**. Con el cobro pendiente no sale, y se dice. |
+| La franja pasó sin salir | La agenda y el detalle lo avisan: llévalo, entrégalo en tu local o cancélalo (se le devuelve todo). |
+| Nadie abre | El repartidor lo anota. Puedes intentar otra vez ese día, entregarlo en el mostrador o cancelarlo mientras se pueda. |
+| Ayuda de un encargo | No hay **Reponer sin costo**: devuelves el dinero o lo acuerdas con el cliente. |
+| Quién puede llevarlo | Solo tu equipo (nunca DoorDash). Necesitas tener la entrega con tu equipo y al menos un repartidor activo. |
 
 ## Preguntas frecuentes
 **¿El encargo descuenta mi inventario de hoy?** No.
@@ -39,7 +45,7 @@ un pedido (dueño, todo el panel, o Hoy y pedidos más Cobros).
 
 **¿«Cerrar por hoy» frena los encargos?** No: valen los horarios y días del día elegido.
 
-**¿Puedo mandarlo a domicilio?** Todavía no: los encargos son para recoger.
+**¿Puedo mandarlo a domicilio?** Sí, con tu propio repartidor: el cliente lo elige al pagar. El envío es el de tus ajustes de Entrega y se paga con tarjeta.
 
 ## English
 
@@ -71,6 +77,12 @@ money is the same as for any order (owner, whole dashboard, or Today and orders 
 | The day is full | The client cannot pick it. |
 | You turn an item off | Orders already placed carry on. |
 | Alcohol | Never sold as a special order. |
+| With delivery | The calendar says **Delivery**, the window, ZIP and miles, who takes it and when it leaves. The full address shows once you accept. |
+| Marking it out | **Ready** first; on delivery day you assign or offer the driver and **Out for delivery** shows. With a pending charge it cannot leave, and it says so. |
+| The window passed without leaving | The calendar and detail warn you: take it, hand it over at your store, or cancel (full refund). |
+| Nobody opens | The driver notes it. You can try again that day, hand it over at the counter, or cancel while possible. |
+| Help on a special order | There is no **Replace at no cost**: refund the money or settle it with the client. |
+| Who can take it | Only your team (never DoorDash). You need delivery with your team and at least one active driver. |
 
 ### FAQ
 **Does a special order use today’s stock?** No.
@@ -79,4 +91,4 @@ money is the same as for any order (owner, whole dashboard, or Today and orders 
 
 **Does “Close for today” stop special orders?** No: the hours and days of the chosen day apply.
 
-**Can I deliver it?** Not yet: special orders are pickup only.
+**Can I deliver it?** Yes, with your own driver: the client chooses it at checkout. The fee is the one in your Delivery settings and it is paid by card.

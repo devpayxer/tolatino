@@ -11,6 +11,7 @@ import type { ApartadoCuenta } from "@/lib/apartados";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 
 import { usd as money } from "@/lib/dinero-comun";
+import { diaTexto } from "@/lib/encargos-comun";
 export const tagPed = (st: EstPed, mode: string, es: boolean): [string, string] => {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return st === "curso" ? [E2("EN CURSO", "IN PROGRESS"), "action"] : st === "camino" ? [E2("EN CAMINO", "ON THE WAY"), "action"] : st === "dev" ? [E2("DEVUELTO A LA TIENDA", "RETURNED TO STORE"), "neutral"] : st === "hecho" ? (mode === "delivery" ? [E2("ENTREGADO", "DELIVERED"), "signal"] : [E2("RECOGIDO", "PICKED UP"), "signal"])
@@ -51,9 +52,10 @@ export function Pedidos({ d, f, es, yo, pagina, apartados = [] }: { d: MisPedido
       const vivo = o.st === "curso" || o.st === "camino", cx = o.st === "cx" || o.st === "no" || o.st === "exp", items = o.items;
       return {
         key: o.num, ph: o.foto, ini: o.bname.slice(0, 1), t: o.bname, tag: tagPed(o.st, o.mode, es),
-        s: `#${o.num} · ${o.mode === "delivery" ? "DELIVERY" : "PICKUP"} · ${diaCorto(o.at, o.tz, es)}`.toUpperCase(),
+        // P-2 · Un encargo se lista siempre con la fecha para la que es.
+        s: `#${o.num} · ${o.mode === "delivery" ? "DELIVERY" : "PICKUP"} · ${o.para ? E2(`ENCARGO PARA EL ${diaTexto(o.para).es}`, `FOR ${diaTexto(o.para).en}`) : diaCorto(o.at, o.tz, es)}`.toUpperCase(),
         x: items.length ? `${items.slice(0, 2).join(", ")}${items.length > 2 ? E2(` y ${items.length - 2} más`, ` and ${items.length - 2} more`) : ""}` : "",
-        v: money(o.total), vs: cx ? E2("NO SE COBRÓ", "NOT CHARGED") : vivo ? (o.merc ? E2("ESTIMADO · SE COBRA LO QUE PESE", "ESTIMATE · YOU PAY WHAT IT WEIGHS") : E2("PAGAS AL RECIBIR", "PAY WHEN YOU GET IT")) : undefined, chev: true, on: () => router.push(o.merc ? `/mercado/${o.num}` : `/pedido/${o.num}`),
+        v: money(o.total), vs: o.para ? E2("POR ENCARGO", "MADE TO ORDER") : cx ? E2("NO SE COBRÓ", "NOT CHARGED") : vivo ? (o.merc ? E2("ESTIMADO · SE COBRA LO QUE PESE", "ESTIMATE · YOU PAY WHAT IT WEIGHS") : E2("PAGAS AL RECIBIR", "PAY WHEN YOU GET IT")) : undefined, chev: true, on: () => router.push(o.merc ? `/mercado/${o.num}` : `/pedido/${o.num}`),
         acts: o.st === "hecho" ? [[E2("Volver a pedir", "Order again"), "secondary", () => router.push(`/n/${o.biz}?tab=menu`)], ...(!o.rev ? [[E2("Escribir reseña", "Write review"), "primary", () => router.push(`/n/${o.biz}/resena?pedido=${o.num}`)] as [string, string, () => void]] : [])] : undefined,
       };
     }) });

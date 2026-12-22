@@ -18,6 +18,7 @@ El equipo **nunca** ve el texto ni la foto que pidió el cliente.
 | Se suspende un negocio con encargos vivos | Salen en Transacciones › Encargos para atenderlos a mano: avisar al cliente o devolver. |
 | Se apaga el interruptor | No entran nuevos; los vivos se aceptan, entregan y cancelan igual. |
 | Atrasados | Su día ya pasó y siguen aceptados: hablar con el negocio. |
+| Recoger o entrega | La lista de Transacciones lo dice junto a la fecha. La entrega la hace el equipo del negocio (nunca DoorDash) y un encargo no se repone para hoy: se devuelve o se acuerda. |
 
 ## Preguntas frecuentes
 **¿Cuándo se cobra?** Al aceptar, el total. Antes, solo está retenido.
@@ -39,6 +40,7 @@ The team **never** sees the text or photo the client asked for.
 | A business with live special orders is suspended | They show in Transactions › Special orders to handle by hand: tell the client or refund. |
 | The switch is turned off | No new ones; live ones are accepted, handed over and cancelled as usual. |
 | Overdue | Their day passed and they are still accepted: talk to the business. |
+| Pickup or delivery | The Transactions list says it next to the date. Delivery is done by the business’s team (never DoorDash), and a special order is not replaced for today: it is refunded or settled. |
 
 ### FAQ
 **When is it charged?** On acceptance, the full total. Before that it is only held.

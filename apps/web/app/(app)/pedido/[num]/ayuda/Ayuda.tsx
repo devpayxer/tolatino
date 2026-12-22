@@ -19,7 +19,7 @@ const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-[15px]";
 const POR_PLATO = new Set<Motivo>(["falta", "equivocado", "frio", "danado"]);
 
-export function Ayuda({ p, puede, delivery, lineas, plazoH, es }: { p: PedidoVista; puede: boolean; delivery: boolean; lineas: ItemAyuda[]; plazoH: number; es: boolean }) {
+export function Ayuda({ p, puede, delivery, repone, soloNoLlego, lineas, plazoH, es }: { p: PedidoVista; puede: boolean; delivery: boolean; repone: boolean /* P-2b · un encargo no se repone */; soloNoLlego: boolean; lineas: ItemAyuda[]; plazoH: number; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [k, setK] = useState<Motivo | null>(null), [sel, setSel] = useState<Record<string, number>>({}), [quiere, setQuiere] = useState<Quiere>("avisar");
@@ -30,14 +30,14 @@ export function Ayuda({ p, puede, delivery, lineas, plazoH, es }: { p: PedidoVis
     frio: ["hot", E2("Llegó frío o mal preparado", "Cold or poorly made"), E2("Dinos qué plato y qué pasó", "Tell us which dish and what happened")],
     danado: ["water", E2("Llegó dañado o derramado", "Damaged or spilled"), E2("Derramado, aplastado o con el envase roto", "Spilled, crushed or broken container")],
     tarde: ["clock", E2("Llegó tarde", "Arrived late"), E2("Después de la hora que te dijeron", "After the time they told you")],
-    nollego: ["home", E2("No me llegó", "It never arrived"), E2("Lo marcaron entregado y no lo tienes", "Marked delivered and you don't have it")],
+    nollego: ["home", E2("No me llegó", "It never arrived"), soloNoLlego ? E2("Pasó su franja y no lo tienes", "Its time window passed and you don't have it") : E2("Lo marcaron entregado y no lo tienes", "Marked delivered and you don't have it")],
     pago: ["card", E2("Problema con el pago", "Payment issue"), p.pago ? E2(`Lo que se cobró en tu ${p.pago.tarjeta ?? "tarjeta"}`, `What was charged to your ${p.pago.tarjeta ?? "card"}`) : E2("Lo que pagaste al recibir o en el local", "What you paid on delivery or in store")],
     otro: ["chat", E2("Otro problema", "Something else"), E2(`Cuéntale a ${p.negocio.nombre} qué pasó`, `Tell ${p.negocio.nombre} what happened`)],
   };
-  const keys: Motivo[] = delivery ? ["falta", "equivocado", "frio", "danado", "tarde", "nollego", "pago", "otro"] : ["falta", "equivocado", "frio", "danado", "pago", "otro"];
+  const keys: Motivo[] = soloNoLlego ? ["nollego"] : delivery ? ["falta", "equivocado", "frio", "danado", "tarde", "nollego", "pago", "otro"] : ["falta", "equivocado", "frio", "danado", "pago", "otro"];
   const porPlato = !!k && POR_PLATO.has(k), items = lineas.filter((l) => (sel[l.n] ?? 0) > 0).map((l) => ({ n: l.n, q: sel[l.n]! }));
   const pasos = !k ? [] : porPlato ? ["platos", "det"] : ["det"], step = pasos[paso] ?? "home";
-  const reponer = delivery && (porPlato || k === "nollego");
+  const reponer = repone && (porPlato || k === "nollego");
   const volver = () => (step === "home" ? router.push(`/pedido/${p.numero}`) : paso > 0 ? setPaso(paso - 1) : (setK(null), setPaso(0)));
   const enviar = async () => {
     if (enviando) return;
@@ -57,7 +57,7 @@ export function Ayuda({ p, puede, delivery, lineas, plazoH, es }: { p: PedidoVis
     <div className="px-1 text-pretty text-[13px] font-medium leading-[1.55] text-ink/60">{E2(`Todo es una solicitud a ${p.negocio.nombre}: responde en ${horasTxt(plazoH, true)}; si no, To’Latino revisa.`, `Everything is a request to ${p.negocio.nombre}: they reply within ${horasTxt(plazoH, false)}; if not, To’Latino reviews it.`)}</div>
     <div className="overflow-hidden rounded-[18px] border border-ink/[.07] bg-white">
       {keys.map((x, j) => (
-        <button key={x} type="button" onClick={() => { setK(x); setPaso(0); setSel({}); setQuiere(delivery && (POR_PLATO.has(x) || x === "nollego") ? "reponer" : "avisar"); }} className={`flex w-full items-center gap-3 px-4 py-3.5 text-left ${j ? "border-t border-ink/[.07]" : ""}`}>
+        <button key={x} type="button" onClick={() => { setK(x); setPaso(0); setSel({}); setQuiere(repone && (POR_PLATO.has(x) || x === "nollego") ? "reponer" : delivery && x === "nollego" ? "devolver" : "avisar"); }} className={`flex w-full items-center gap-3 px-4 py-3.5 text-left ${j ? "border-t border-ink/[.07]" : ""}`}>
           <span className="grid size-10 flex-none place-items-center rounded-xl bg-[rgba(75,55,245,.1)]"><Icon name={R[x][0]} size={18} color="var(--tl-action)" /></span>
           <span className="min-w-0 flex-1"><span className="block text-[14px] font-bold">{R[x][1]}</span><span className="mt-0.5 block text-[12px] font-medium text-ink/60">{R[x][2]}</span></span>
           <Icon name="chevronRight" size={15} color="rgba(11,14,18,.35)" />
@@ -85,7 +85,7 @@ export function Ayuda({ p, puede, delivery, lineas, plazoH, es }: { p: PedidoVis
         <div className={K}>{E2("¿QUÉ TE GUSTARÍA?", "WHAT WOULD YOU LIKE?")}</div>
         <div className="mt-2.5 flex flex-col gap-2">
           {([...(reponer ? [["reponer", E2("Que me lo repongan", "Replace it"), E2("Pides que te lo vuelvan a mandar, sin costo", "You ask them to send it again, at no cost")]] : []),
-            ["devolver", E2("Que me devuelvan lo de esos platos", "Refund those dishes"), p.pago ? E2(`Si lo aprueban, vuelve a tu ${p.pago.tarjeta ?? "tarjeta"} en 3 a 5 días hábiles`, `If approved, it goes back to your ${p.pago.tarjeta ?? "card"} in 3 to 5 business days`) : E2("Pagaste al recibir o en el local: lo arreglas con el negocio", "You paid on delivery or in store: you settle it with the business")],
+            ["devolver", !repone && k === "nollego" ? E2("Que me devuelvan el dinero", "Refund my money") : E2("Que me devuelvan lo de esos platos", "Refund those dishes"), p.pago ? E2(`Si lo aprueban, vuelve a tu ${p.pago.tarjeta ?? "tarjeta"} en 3 a 5 días hábiles`, `If approved, it goes back to your ${p.pago.tarjeta ?? "card"} in 3 to 5 business days`) : E2("Pagaste al recibir o en el local: lo arreglas con el negocio", "You paid on delivery or in store: you settle it with the business")],
             ["avisar", E2("Solo quiero que lo sepan", "I just want them to know"), E2("Para que no vuelva a pasar", "So it doesn't happen again")]] as [Quiere, string, string][]).map(([v, l, s]) => (
             <button key={v} type="button" role="radio" aria-checked={quiere === v} onClick={() => setQuiere(v)} className={`flex items-center gap-3 rounded-[14px] border px-3.5 py-3 text-left ${quiere === v ? "border-ink border-[1.5px]" : "border-ink/[.1]"}`}>
               <span className={`box-border grid size-5 flex-none place-items-center rounded-full border-[1.5px] ${quiere === v ? "border-ink bg-ink" : "border-ink/25"}`}>{quiere === v && <span className="size-2 rounded-full bg-white" />}</span>
