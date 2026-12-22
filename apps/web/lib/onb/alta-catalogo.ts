@@ -159,7 +159,7 @@ export async function altaCatalogo(c: PoolClient, x: EntradaCat): Promise<number
   const m = (await c.query<{ mods: string[] }>(`select allowed_modules as mods from categories where id = $1`, [x.cat])).rows[0];
   const sub0 = conPerfil[0]?.id ?? vivas[0]?.id ?? null, p0 = sub0 ? perfiles.get(sub0) : undefined;
   const k0 = p0?.kinds.find((k) => motorSvc(x.cat, p0, x.op, k, {}) !== null) ?? null;
-  // Hallazgo G (22 dic) · Un plato o producto solo si el panel de la categoría lo sabe editar. Donde no hay forma de cobrar del catálogo ni editor (Belleza),
+  // Hallazgo G (22 dic) · Un plato o producto solo si el panel de la categoría lo sabe editar. Donde no hay forma de cobrar del catálogo ni editor (Belleza sin perfil),
   // lo que escribió se queda como hoy: en category_attrs.items (JSON), con el precio que puso; nunca una fila de tienda a $0 sin dónde ponerle precio.
   const modC: Modulo | null = k0 && (m?.mods ?? []).includes("svc") ? "svc" : editorDe(x.cat);
   const sueltos = modC ? [] : x.cust.slice(0, TOPE_ALTA - filas.length).map((cu) => ({ name: cu.n, ne: cu.n, price: Number(cu.p) || 0, unit: "fijo", dur: 0, desc: "" }));
