@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { puntoFinal, PIN_MAX_M } from "./direcciones";
 import { ZONA_GRADOS } from "./punto";
 import { soloLectura } from "./vista-equipo";
-import { CONTROL_OK } from "./visible-publico";
+import { CON_PRECIO_CATALOGO, CONTROL_OK } from "./visible-publico";
 
 /* Servicios de Auto a domicilio y urgencias en carretera (mandato C, migración 0488): el lugar donde está el carro. ÚNICA puerta que lee
    operations.address_text / address_ref / address_geom y sus hermanas de service_requests (además de quien escribe la cita o la solicitud).
@@ -113,7 +113,7 @@ export async function zonaLugar(c: Q, userId: string, entrada: EntradaLugar | nu
   // (la misma respuesta que si no existiera). El envío ya lo exige por su lado (el servicio vivo de ese negocio).
   const publico = (await c.query(
     `select 1 from businesses b where b.id = $1 and b.status = 'active' and b.category_id in ('NEG-AUTO', 'NEG-HOGAR')
-        and exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")})`, [negocio])).rowCount;
+        and exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")})`, [negocio])).rowCount;
   if (!publico) return { ok: false, msg: NO_NEGOCIO, fuera: false };
   const l = await lugarDe(c, userId, entrada);
   if (!l.ok) return { ok: false, msg: l.msg, fuera: false };

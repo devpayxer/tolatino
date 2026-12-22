@@ -93,7 +93,7 @@ const UUID = () => require('crypto').randomUUID();
     const dCerca = await dir(ana, HZ, '100 Calle de Origen'), dLejos = await dir(ana, AL, '5 Calle Lejana'), dBeto = await dir(beto, HZ, '200 Calle de Beto');
     const bi = (es) => JSON.stringify({ es, en: es });
     const tpl = (await v1(`select id from service_templates where subcategory_id = 'NEG-AUTO-39' and key = 'traslado_local_de_un_vehiculo'`)).id;
-    const svc = async (b, nombre) => (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, svc_attrs, subcategory_id, template_id, sell, status) values ($1, 'svc', $2::jsonb, 0, 'cotiza', 60, '{"w":"dom"}'::jsonb, 'NEG-AUTO-39', $3, true, 'live') returning id::text as id`, [b, bi(nombre), tpl])).id;
+    const svc = async (b, nombre) => (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, svc_attrs, subcategory_id, template_id, sell, status) values ($1, 'svc', $2::jsonb, 5000, 'cotiza', 60, '{"w":"dom"}'::jsonb, 'NEG-AUTO-39', $3, true, 'live') returning id::text as id`, [b, bi(nombre), tpl])).id;
     for (const b of [FICHA, A, Bz, LEJOS, SINPUNTO]) {
       await q(`delete from business_hours where business_id = $1 and module = ''`, [b]);
       await q(`insert into business_hours (business_id, module, weekday, open, ranges) select $1, '', d, true, '[["00:00","24:00"]]'::jsonb from generate_series(0, 6) d`, [b]);

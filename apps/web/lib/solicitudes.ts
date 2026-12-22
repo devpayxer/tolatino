@@ -11,7 +11,7 @@ import { admiteLlanta, admitePq, admitePz, clasesFlota, esModoAuto, flotaDe, for
 import { entradaLugar, lugarCita, lugarDe, lugarMio, zonaNegocio, type EntradaLugar, type Lugar, type LugarVista } from "./lugar-auto";
 import { ZONA_GRADOS } from "./punto";
 import { DESTINO_VIVO } from "./fotos-privadas";
-import { CONTROL_OK } from "./visible-publico";
+import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 import { atiendeEnDestino, ESTADO_DIR, ESTADO_TEXTO, SIN_PERMISO_AHI } from "./estado-cliente";
 
 /* Solicitudes de servicio (Fase 4 · bloque 4e). Un solo motor para tres cosas del diseño:
@@ -106,7 +106,7 @@ export async function pedirPre(userId: string, f: PreIn): Promise<Res<{ numero: 
     if (ya) return { ok: true, numero: ya.number };
     const s = (await c.query<{ id: string; k: string; name: Bi; cat: string; city: string; bstatus: string; pausa: boolean; w: string | null }>(
       `select i.id::text, coalesce(i.svc_kind, 'fijo') as k, i.name, i.svc_attrs->>'w' as w, b.category_id as cat, b.city_id as city, b.status as bstatus, coalesce(b.modules_off, '{}'::jsonb) ? 'cot' as pausa from items i join businesses b on b.id = i.business_id
-        where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")}`, [f.svc, f.negocio])).rows[0];
+        where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}`, [f.svc, f.negocio])).rows[0];
     if (!s || s.bstatus !== "active") return no("Ese servicio ya no está.", "That service is no longer available.");
     // 9n · Cotizaciones en pausa (Negocios 360° o el Catálogo por ciudad): el servidor no recibe la solicitud aunque la pantalla vieja siga abierta.
     if (s.pausa) return no(PAUSA_COT.es, PAUSA_COT.en);
@@ -424,7 +424,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
               'quien', (select display_name from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active' limit 1)) as negocio,
             t.item_id::text as item, t.status as st, t.reply, to_char(t.answered_at at time zone 'America/New_York', 'FMHH12:MI AM') as at, i.svc_kind as k, i.name as svc,
             (select jsonb_build_object('id', d.id::text, 'name', d.name, 'cents', d.price_cents, 'cred', coalesce((d.svc_attrs->>'cred')::boolean, false)) from items d
-              where d.business_id = b.id and d.module = 'svc' and d.removed_at is null and d.sell and d.status = 'live' and d.svc_kind in ('diag', 'visita') and ${CONTROL_OK("d")} order by d.price_cents limit 1) as diag,
+              where d.business_id = b.id and d.module = 'svc' and d.removed_at is null and d.sell and d.status = 'live' and d.svc_kind in ('diag', 'visita') and ${CONTROL_OK("d")} and ${CON_PRECIO_CATALOGO("d")} order by d.price_cents limit 1) as diag,
             coalesce((select response_min from booking_policies where business_id = b.id), 30) as resp, i.price_cents as precio,
             case when i.svc_attrs ? 'days' then array[(i.svc_attrs->'days'->>0)::int, (i.svc_attrs->'days'->>1)::int] end as dias,
             (select emergency_eta_min from trade_settings where business_id = b.id) as eta, coalesce((i.svc_attrs->>'sur')::int, 0) as recargo,
@@ -439,7 +439,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
   const otros = s.mode !== "pz" && D.every((d) => ["no", "expired"].includes(d.st)) ? (await db().query<{ id: string; nombre: string; foto: string | null; meta: string }>(
     `select b.id, b.name as nombre, b.logo_url as foto, coalesce(case when b.works_from_home then null else b.address end, '') as meta from businesses b left join business_stats_cache st on st.business_id = b.id
       where b.category_id = $1 and b.city_id = $2 and b.status = 'active' and not (b.id = any($3::text[]))
-        and exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.svc_kind = any($4::text[]) and ${CONTROL_OK("i")})
+        and exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.svc_kind = any($4::text[]) and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")})
       order by (coalesce(st.plan, 'free') = 'pro') desc, b.name limit 3`, [s.cat, s.city, D.map((d) => d.negocio.id), PRE_K[s.rubro]])).rows : [];
   const P = await valores("sol_pre_h", "sol_pq_h", "sol_em_min", "sol_pz_h");
   // pz · Se puede apartar con una respuesta «ten» o «con» cuyo precio vale todavía, con la solicitud abierta (la misma regla que apartarPieza).
@@ -597,7 +597,7 @@ async function origenPq(c: Q, negocio: string, svc: string): Promise<OrigenPq | 
     `select i.id::text, i.name, b.city_id as city, b.category_id as cat, coalesce(i.svc_kind, 'fijo') as k, sp.cta, b.status as bstatus,
             coalesce(b.modules_off, '{}'::jsonb) ? 'cot' as pausa, coalesce(i.svc_attrs->'pm' = 'true'::jsonb, false) as pm, sp.ask->>'pq' as pq
        from items i join businesses b on b.id = i.business_id left join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id
-      where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")}`, [svc, negocio])).rows[0] ?? null;
+      where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}`, [svc, negocio])).rows[0] ?? null;
 }
 /* CA-2b · Los filtros NEG-AUTO / NEG-HOGAR de este archivo son del motor de solicitudes de oficios (cotizar, pieza, urgencia), que solo usan Auto y Hogar:
    se quedan así a propósito. Encender la experiencia por subcategoría en otra categoría no le abre estos flujos (llegan con su mandato, plan
@@ -608,14 +608,14 @@ const rubroDe = (cat: string) => (cat === "NEG-AUTO" ? "auto" : cat === "NEG-HOG
    el de la ficha primero; los que no llegan a la casa salen marcados y no se pueden elegir. */
 async function candHogar(userId: string | null, negocio: string, svc: string): Promise<CandPq[]> {
   return (await db().query<CandPq>(
-    `with o as (select b.subcategory_ids as subs, b.city_id from businesses b join items i on i.business_id = b.id where b.id = $1 and i.id = $2::bigint and i.svc_kind = 'pres' and b.category_id = 'NEG-HOGAR' and ${CONTROL_OK("i")}),
+    `with o as (select b.subcategory_ids as subs, b.city_id from businesses b join items i on i.business_id = b.id where b.id = $1 and i.id = $2::bigint and i.svc_kind = 'pres' and b.category_id = 'NEG-HOGAR' and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}),
           casa as (select a.geo, ${ESTADO_DIR("a")} as estado from user_homes h join user_addresses a on a.id = h.address_id where h.user_id = $3::uuid and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1)
      select b.id, b.name as nombre, b.logo_url as foto, p.id::text as item, p.price_cents as visita,
             coalesce((select a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344) from casa a), true) as ok,
             (select round((ST_Distance(a.geo, b.geo_publico) / 1609.344)::numeric, 1)::float from casa a where a.geo is not null and b.geo_publico is not null) as millas,
             case when p.svc_attrs ? 'days' then array[(p.svc_attrs->'days'->>0)::int, (p.svc_attrs->'days'->>1)::int] end as dias
        from o, businesses b left join business_stats_cache st on st.business_id = b.id
-       join lateral (select i.id, i.price_cents, i.svc_attrs from items i where i.business_id = b.id and i.module = 'svc' and i.svc_kind = 'pres' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")}
+       join lateral (select i.id, i.price_cents, i.svc_attrs from items i where i.business_id = b.id and i.module = 'svc' and i.svc_kind = 'pres' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}
                          and not exists (select 1 from casa a where not articulo_en_estado(i.id, a.estado))
                       order by (i.id = $2::bigint) desc, i.sort, i.id limit 1) p on true
       where b.category_id = 'NEG-HOGAR' and b.status = 'active' and b.city_id = o.city_id and not (coalesce(b.modules_off, '{}'::jsonb) ? 'cot') and (b.id = $1 or (coalesce(st.plan, 'free') = 'pro' and b.subcategory_ids && o.subs))
@@ -648,7 +648,7 @@ async function candAuto(c: Q, userId: string | null, negocio: string, svc: strin
   const og = o.origen ?? null;
   return (await c.query<CandPq>(
     `with o as (select i.subcategory_id as sub, b.city_id, coalesce(sp.ask->>'veh', 'no') as veh from businesses b join items i on i.business_id = b.id join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id
-                 where b.id = $1 and i.id = $2::bigint and b.category_id = 'NEG-AUTO' and ${CAND_ORIGEN[modo]} and ${CONTROL_OK("i")}),
+                 where b.id = $1 and i.id = $2::bigint and b.category_id = 'NEG-AUTO' and ${CAND_ORIGEN[modo]} and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}),
           v0 as (select case when size = 'v' then 's' else size end as cls, make from user_vehicles where user_id = $3::uuid and removed_at is null order by is_default desc, created_at desc limit 1),
           v as (select cls, make from v0 union all select case when $4::int = 0 then 'c' else 's' end, 'otra' where $4::int is not null and not exists (select 1 from v0)),
           lg as (${lugarGuardado("$3")})
@@ -658,7 +658,7 @@ async function candAuto(c: Q, userId: string | null, negocio: string, svc: strin
             case when p.svc_attrs ? 'days' then array[(p.svc_attrs->'days'->>0)::int, (p.svc_attrs->'days'->>1)::int] end as dias
        from o, businesses b left join business_stats_cache st on st.business_id = b.id
        join lateral (select i.id, i.price_cents, i.svc_attrs from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live'
-                      and ${CAND_SERVICIO[modo]} and ${CONTROL_OK("i")} and ($8::text is null or articulo_en_estado(i.id, ${ESTADO_TEXTO("$8")})) order by (i.id = $2::bigint) desc, i.sort, i.id limit 1) p on true
+                      and ${CAND_SERVICIO[modo]} and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")} and ($8::text is null or articulo_en_estado(i.id, ${ESTADO_TEXTO("$8")})) order by (i.id = $2::bigint) desc, i.sort, i.id limit 1) p on true
       where b.category_id = 'NEG-AUTO' and b.status = 'active' and b.city_id = o.city_id and not (coalesce(b.modules_off, '{}'::jsonb) ? 'cot') and (b.id = $1 or coalesce(st.plan, 'free') = 'pro')
         and (select count(*) from request_targets t join service_requests r on r.id = t.request_id
               where t.business_id = b.id and t.notified_at > now() - interval '1 day' and r.mode in ${MODOS_AUTO_SQL}) < ${cfgSql("sol_pq_max_neg")}
@@ -1129,7 +1129,7 @@ async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null):
      select b.id, b.name as nombre, b.logo_url as foto, b.phone as telefono, i.id::text as item, i.price_cents as salida, coalesce((i.svc_attrs->>'sur')::int, 0) as recargo, coalesce(t.emergency_eta_min, 60) as eta,
             (select round((ST_Distance(a.geo, b.geo_publico) / 1609.344)::numeric, 1)::float from casa a where a.geo is not null and b.geo_publico is not null) as millas
        from businesses b join trade_settings t on t.business_id = b.id left join business_stats_cache st on st.business_id = b.id
-       join lateral (select i.id, i.price_cents, i.svc_attrs from items i where i.business_id = b.id and i.module = 'svc' and i.svc_kind = 'emer' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")}
+       join lateral (select i.id, i.price_cents, i.svc_attrs from items i where i.business_id = b.id and i.module = 'svc' and i.svc_kind = 'emer' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}
                        and not exists (select 1 from casa a where not articulo_en_estado(i.id, a.estado))
                        and (not (i.svc_attrs ? 'sym') or i.svc_attrs->'sym' ? $2) order by i.price_cents limit 1) i on true
       where b.category_id = 'NEG-HOGAR' and b.status = 'active' and t.h24 and coalesce(st.plan, 'free') = 'pro' and b.subcategory_ids && $3::text[]
