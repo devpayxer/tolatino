@@ -37,14 +37,16 @@ const casos = [
   ['buscarPlatosComoLaFicha', BP, ' and ${SERVICIO_VIVO("i")} and ${SERVICIO_NOCHE("i")})', ' and ${SERVICIO_VIVO("i")})'],
   ['buscarPlatosComoLaFicha', BP, ' and ${SERVICIO_VIVO("i")} and ${CURSO_INSC("i")})', ' and ${SERVICIO_VIVO("i")})'],
   // negocioPorLoQueVende
-  ['negocioPorLoQueVende', BP, "    where i.search_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null and i.module in ('menu', 'svc') and ${REGLA}`;", "    where i.search_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null and i.module in ('menu', 'svc')`;"],
+  ['negocioPorLoQueVende', BP, "    where i.search_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null and i.module in ('menu', 'svc') and ${REGLA}\n   union\n", "    where i.search_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null and i.module in ('menu', 'svc')\n   union\n"],
+  ['negocioPorLoQueVende', BP, "    where al.alias_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null and i.module in ('menu', 'svc') and ${REGLA}`;", "    where al.alias_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null and i.module in ('menu', 'svc')`;"], // CA-7a · la rama de los alias sin la regla de la ficha
   ['negocioPorLoQueVende', BP, "     join businesses nb on nb.id = i.business_id and nb.city_id = $1 and nb.status = 'active' and nb.category_id = any(${CATS_SQL})\n     join business_stats_cache nst", "     join businesses nb on nb.id = i.business_id and nb.status = 'active' and nb.category_id = any(${CATS_SQL})\n     join business_stats_cache nst"],
   ['negocioPorLoQueVende', BP, "    where i.search_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null", "    where i.name->>'es' ilike '%' || ${q} || '%' and i.removed_at is null"],
   ['negocioPorLoQueVende', BU, "or b.id in (select id from pp))", "or true)"],
   ['negocioPorLoQueVende', BU, 'pp as (${NEGOCIOS_POR_PLATO(qn)}),', 'pp as (select id from businesses),'],
   ['negocioPorLoQueVende', BU, 'const qn = conTexto ? add(soloNombre(tsq(E.grupos, y, o.vivo))) : null;', 'const qn = conTexto ? add(tsq(E.grupos, y, o.vivo)) : null;'],
   ['negocioPorLoQueVende', BP, 'o.ids.slice(0, 20), soloNombre(tsq(E.grupos, true, o.vivo)),', 'o.ids.slice(0, 20), tsq(E.grupos, true, o.vivo),'],
-  ['negocioPorLoQueVende', BP, "      where i.business_id = any($2::text[]) and i.search_doc @@ to_tsquery('simple', $3) and i.removed_at is null and i.module in ('menu', 'svc') and ${REGLA}", "      where i.business_id = any($2::text[]) and i.search_doc @@ to_tsquery('simple', $3) and i.removed_at is null and i.module in ('menu', 'svc')"],
+  ['negocioPorLoQueVende', BP, "      where i.removed_at is null and i.module in ('menu', 'svc') and ${REGLA}\n      order by i.business_id", "      where i.removed_at is null and i.module in ('menu', 'svc')\n      order by i.business_id"],
+  ['buscarPlatosComoLaFicha', BP, "              where al.alias_doc @@ to_tsquery('simple', ${q}) and i.search_doc @@ to_tsquery('simple', ${q}) is not true and ${REGLA})", "              where al.alias_doc @@ to_tsquery('simple', ${q}) and i.search_doc @@ to_tsquery('simple', ${q}) is not true)"], // CA-7a · un alias trae lo que la ficha no muestra
   ['negocioPorLoQueVende', BP, 'case when i.module = \'menu\' then coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) end as cents', 'i.price_cents as cents'],
   ['negocioPorLoQueVende', BP, '[o.punto.ciudad, o.ids.slice(0, 20),', '["hzl", o.ids,'],
   ['negocioPorLoQueVende', PG, 'porQue(E, { punto: loc, ids: r.items.map((x) => x.id)', 'porQue(E, { punto: loc, ids: [...r.items.map((x) => x.id), ...PL.items.map((x) => x.biz)]'],

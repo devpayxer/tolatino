@@ -35,14 +35,14 @@ export const SERVICIO_VIVO = (i: string) => `${i}.module = 'svc' and ${CON_PRECI
 export const CON_PRECIO_CATALOGO = (i: string) =>
   `not (${i}.price_cents <= 0 and (${i}.subcategory_id is not null or ${i}.template_id is not null) and not (coalesce(${i}.svc_kind, '') = 'diag' and coalesce((${i}.svc_attrs->>'alt')::int, 0) > 0))`;
 /* E-1 (cambios 5 y 18), CA-2a · Cuántos servicios tiene un negocio para el panel, el Super Admin, Publica y la fuerza del perfil. Con filas de servicio del
-   catálogo (ligadas a una subcategoría o plantilla, quitadas o no), o con filas de servicio en una categoría que ya tiene sus familias cargadas (hoy, Auto: sus talleres
-   de antes tienen filas sin ligar): los que se ven en su página (con precio). Todo lo demás, y los negocios viejos que solo tienen el JSON: el JSON
+   catálogo (ligadas a una subcategoría o plantilla, quitadas o no), o con filas de servicio en una categoría que cuenta también las filas sin ligar
+   (categories.counts_loose_rows, 0529: hoy solo Auto, cuyos talleres de antes las tienen; que una categoría tenga su catálogo cargado no cambia su cuenta): los que se ven en su página (con precio). Todo lo demás, y los negocios viejos que solo tienen el JSON: el JSON
    category_attrs.items, como antes. No mira catalog_on (hallazgo E): apagar la categoría no cambia la cuenta. `b` es el alias de businesses. La función SQL
-   perfil_fuerza (0524) repite esta regla. */
+   perfil_fuerza (0529) repite esta regla. */
 export const SERVICIOS_CONTADOS = (b: string) =>
   `(case when exists (select 1 from items ic where ic.business_id = ${b}.id and ic.module = 'svc' and (ic.subcategory_id is not null or ic.template_id is not null))
            or (exists (select 1 from items ic where ic.business_id = ${b}.id and ic.module = 'svc')
-               and exists (select 1 from catalog_families cf where cf.category_id = ${b}.category_id))
+               and exists (select 1 from categories k where k.id = ${b}.category_id and k.counts_loose_rows))
          then (select count(*) from items ic where ic.business_id = ${b}.id and ${SERVICIO_VIVO("ic")})
          else coalesce(case when jsonb_typeof(${b}.category_attrs->'items') = 'array' then jsonb_array_length(${b}.category_attrs->'items') end, 0) end)::int`;
 

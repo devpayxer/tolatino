@@ -8,14 +8,14 @@ import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition, type ComponentType, type ReactNode } from "react";
 import { catExperiencia, famAgregar, famEstado, famMover, famNombre, subTipo, tipoEstado, tipoMover, tipoNombre } from "./acciones-catalogo";
-import type { FamiliaAdmin, TipoAdmin } from "@/lib/admin-catalogo";
+import type { ApagadoAdmin, FamiliaAdmin, TipoAdmin } from "@/lib/admin-catalogo";
 import { catCiudad, catEjemplo, catHorario, filtroActivo, filtrosTodos, fraseActiva, fraseAgregar, limiteCambiar, modCiudad, seguroVisible, sinActivo, sinAgregar, subAgregar, subEstado, subFusionar, subMover, subNombre, subSeparar, topeCargoDealer, etiquetaGuardar } from "./acciones-catalogo";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar, type NotaPara } from "./Colas";
 import { useAhora } from "@/lib/ahora";
 import { useE2 } from "./idioma-admin";
 import { CatalogoAlcohol } from "./CatalogoAlcohol";
-import { SubFicha, type Edicion, type SubExp } from "./CatalogoSub";
+import { controlTag, permisoL, SubFicha, type Edicion, type SubExp } from "./CatalogoSub";
 import type { AlcCatalogo } from "@/lib/admin-alcohol";
 import { VERBO_ALC } from "@/lib/admin-alcohol-comun";
 import { VERBO_SUB } from "./catalogo-verbos";
@@ -34,9 +34,11 @@ export type DatosCatalogo = {
   sub?: SubExp; // A2 · la ficha «Experiencia y servicios» de una subcategoría (?s=)
   cats?: { id: string; es: string; icon: string; op_kind: string | null; line: string | null; subs: number; off: number; negocios: number; pro: number; filtros: number; filtros_off: number }[];
   cat?: { id: string; es: string; en: string; icon: string; op_kind: string | null; line: { es: string; en: string } | null; title: string | null; capitulos: number; slug: string;
-    subs: { id: string; es: string; en: string; status: string; n: number; equipo: boolean; reason: string | null; into_id: string | null; into_es: string | null; plantillas: number; perfil: boolean; tipo: string | null }[];
+    subs: { id: string; es: string; en: string; status: string; n: number; equipo: boolean; reason: string | null; into_id: string | null; into_es: string | null; plantillas: number; apagadas: number; familia: string | null; perfil: boolean; tipo: string | null }[];
     // CA-4 · La experiencia por subcategoría (catalog_on), sus familias, sus tipos de negocio y cuántos perfiles usan una familia encendida.
     catalogOn: boolean; familias: FamiliaAdmin[]; tipos: TipoAdmin[]; perfiles: number;
+    // CA-7a, porción H · Los sugeridos apagados porque piden permiso o los revisa un abogado, con su motivo.
+    apagados: ApagadoAdmin[];
     negocios: { id: string; name: string; plan: string; verified: boolean; cover: string | null }[]; rapidos: string[]; historial: Hist;
     // 9n · activa por ciudad, «Publica tu negocio» (plantilla de horario y ejemplos) y las categorías a donde se puede mover una subcategoría
     ciudades: Ciudad[]; onb: { horario?: DiaP[] | null; ph_nombre?: Bi; ph_item?: Bi }; otras: { id: string; es: string; en: string }[] };
@@ -121,6 +123,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
     // 9n · Editar, mover y fusionar: cada una dice a cuántos negocios afecta y pide motivo (la auditoría lo guarda en la misma transacción).
     // CA-4 · Familias y tipos: nombre en el idioma de quien mira; los tipos encendidos son los que se pueden elegir.
     const bN = (x: { name: Bi }) => (en ? x.name.en || x.name.es : x.name.es), tiposOn = c.tipos.filter((t) => t.on), tipoN = (k: string | null) => { const t = c.tipos.find((x) => x.key === k); return t ? bN(t) : null; };
+    const famN = (k: string | null) => { const f = c.familias.find((x) => x.key === k); return f ? bN(f) : null; };
     const accionesSub = (s: (typeof vivas)[number]) => [
       { l: E2("Experiencia y servicios", "Experience and services"), icon: "grid", onClick: () => ir({ s: s.id }) },
       ...(d.encender && tiposOn.length ? [{ l: E2("Tipo de negocio", "Business type"), icon: "filter", onClick: () => setConf({ titulo: E2(`Tipo de negocio de «${s.es}»`, `Business type of “${sN(s)}”`),
@@ -157,6 +160,8 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
       ...(i < n - 1 ? [{ l: E2("Bajar", "Down"), icon: "chevronDown", onClick: () => setConf({ titulo: E2(`Bajar «${nombre}»`, `Move “${nombre}” down`), cta: E2("Cambiar el orden", "Change the order"), nota: "interna", hacer: (m) => mover(1, m) }) }] : [])];
     const expBloques: Bloque[] = [
       { type: "group", k: E2("EXPERIENCIA POR SUBCATEGORÍA", "EXPERIENCE BY SUBCATEGORY") },
+      // CA-7a, porción H (H2) · Cargada y apagada: solo el equipo la ve. Se revisa entera aquí antes de encenderla.
+      ...(!c.catalogOn && c.perfiles ? [{ type: "note", tone: "info", icon: "lock", t: E2("Cargada y apagada: ningún negocio ni cliente ve nada de esto. Abre cada subcategoría para revisar su experiencia y sus servicios sugeridos antes de encenderla.", "Loaded and off: no business or customer sees any of this. Open each subcategory to review its experience and its suggested services before turning it on.") } as Bloque] : []),
       { type: "rows", items: [{ key: "exp", icon: "grid", t: E2("Experiencia por subcategoría", "Experience by subcategory"),
         s: `${c.catalogOn ? E2("Encendida", "On") : E2("Apagada", "Off")} · ${famOn} ${famOn === 1 ? E2("familia encendida", "family on") : E2("familias encendidas", "families on")} · ${nPerf(c.perfiles)}${!c.catalogOn && (!famOn || !c.perfiles) ? E2(" · para encenderla hace falta una familia y un perfil", " · turning it on needs a family and a profile") : ""}`,
         tag: c.catalogOn ? null : E2("APAGADA", "OFF"), tone: "danger", tgOn: c.catalogOn,
@@ -211,7 +216,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
           { type: "group", k: `${E2("SUBCATEGORÍAS", "SUBCATEGORIES")} · ${vivas.length}` },
         ].filter(Boolean) as Bloque[]} />
         <PanelBloques bloques={[{ type: "rows", cols: desk ? "repeat(auto-fill,minmax(340px,1fr))" : undefined, items: vivas.map((s) => ({
-          key: s.id, icon: "grid", t: sN(s), s: `${s.n} ${s.n === 1 ? E2("negocio", "business") : E2("negocios", "businesses")}${s.en !== s.es ? ` · ${en ? s.es : s.en}` : ""}${s.equipo ? E2(" · agregada por el equipo", " · added by the team") : ""}${s.id.startsWith(`${c.id}-`) ? "" : ` · ${s.id}`}${tipoN(s.tipo) ? ` · ${tipoN(s.tipo)}` : ""}${s.perfil ? ` · ${s.plantillas} ${s.plantillas === 1 ? E2("servicio sugerido", "suggested service") : E2("servicios sugeridos", "suggested services")}` : ""}`,
+          key: s.id, icon: "grid", t: sN(s), s: `${s.n} ${s.n === 1 ? E2("negocio", "business") : E2("negocios", "businesses")}${s.en !== s.es ? ` · ${en ? s.es : s.en}` : ""}${s.equipo ? E2(" · agregada por el equipo", " · added by the team") : ""}${s.id.startsWith(`${c.id}-`) ? "" : ` · ${s.id}`}${tipoN(s.tipo) ? ` · ${tipoN(s.tipo)}` : ""}${s.perfil ? ` · ${s.plantillas} ${s.plantillas === 1 ? E2("servicio sugerido", "suggested service") : E2("servicios sugeridos", "suggested services")}${s.apagadas ? ` · ${s.apagadas} ${s.apagadas === 1 ? E2("apagado", "off") : E2("apagados", "off")}` : ""}${famN(s.familia) ? ` · ${famN(s.familia)}` : ""}` : ""}`,
           m: s.n === 0 ? E2("SIN OFERTA", "NO LISTINGS") : undefined, mFg: "var(--tl-pro-ink)",
           acts: d.puede ? accionesSub(s) : accionesSub(s).slice(0, 1),
         })) }]} />
@@ -224,6 +229,14 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
           acts: d.puede ? [{ l: E2("Separar", "Split"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2(`¿Separar «${s.es}»?`, `Split “${sN(s)}”?`), sub: E2(`Vuelve a los ${s.n} ${s.n === 1 ? "negocio" : "negocios"} que la tenían y sus sinónimos vuelven como estaban.`, `It goes back to the ${nNeg(s.n)} that had it and its synonyms go back as they were.`), cta: E2("Separar", "Split"), nota: "interna", hacer: (m) => subSeparar(s.id, m) }) }] : undefined,
         })) }]} /> : null}
         <PanelBloques bloques={expBloques} />
+        {/* CA-7a · Lo que la lista trae apagado, con su motivo a la vista: abre su subcategoría. */}
+        {c.apagados.length ? <PanelBloques bloques={[{ type: "group", k: `${E2("SUGERIDOS APAGADOS", "SUGGESTIONS THAT ARE OFF")} · ${c.apagados.length}` },
+          { type: "rows", cols: desk ? "repeat(auto-fill,minmax(420px,1fr))" : undefined, items: c.apagados.map((x) => ({
+            key: x.id, icon: "lock", t: en ? x.name.en || x.name.es : x.name.es, onClick: () => ir({ s: x.sub }),
+            // En el teléfono el rótulo va debajo: al lado dejaba el motivo en una columna de media pantalla.
+            ...(desk ? { tag: controlTag(x.control, E2), tone: "ink" } : { m: controlTag(x.control, E2), mFg: "var(--tl-ink)" }),
+            s: `${en ? x.subEn : x.subEs}${x.permiso ? ` · ${permisoL(x.permiso, en)}` : ""} · ${x.motivo ? (en ? x.motivo.en || x.motivo.es : x.motivo.es) : ""}`,
+          })) }]} /> : null}
         <PanelBloques bloques={[{ type: "group", k: E2("ACTIVA POR CIUDAD", "ON BY CITY") }, { type: "rows", cols: desk ? "repeat(auto-fill,minmax(340px,1fr))" : undefined, items: c.ciudades.map((x) =>
           filaCiudad(x, { es: c.es, en: cN }, nNeg(x.negocios), { es: "dejan de salir en la página de la categoría, en Negocios y en Buscar, y nadie publica uno nuevo de esta categoría ahí. Sus fichas se conservan.", en: "they stop showing on the category page, in Businesses and in Search, and no one can list a new one of this category there. Their listings are kept." },
             (encender, m) => catCiudad(c.id, x.id, encender, m))) }]} />

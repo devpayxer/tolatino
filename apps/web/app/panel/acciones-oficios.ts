@@ -8,7 +8,7 @@ import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
 import { espAplicar, herramientaAplicar, limpiarOficio, recalcularFiltros, rubroDe, tienePrecio, wPorPerfil, type Attrs, type HerramientaIn } from "@/lib/oficios";
-import { perfilesDe } from "@/lib/catalogo-sub";
+import { perfilesDe, perfilesEncendidosDe } from "@/lib/catalogo-sub";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
 
@@ -67,6 +67,8 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
                 exists (select 1 from subcategory_merges m where m.from_id = t.subcategory_id and m.into_id = $2 and m.undone_at is null) as fusionada
            from service_templates t where t.id = $1`, [tpl, sub])).rows[0];
       if (!t || !t.on || (p?.subcategory_id != null && t.sub !== sub && !t.fusionada)) return no("Ese servicio sugerido no es de esta especialidad.", "That suggested service is not from this specialty.");
+      // CA-7a (H2) · Con la experiencia de la categoría apagada no se sugiere nada: tampoco se liga con la petición a mano.
+      if (!(await perfilesEncendidosDe(cat, [t.sub], c)).size) return no("Ese servicio sugerido ya no está.", "That suggested service is gone.");
       if (p?.subcategory_id == null) sub = t.sub;
     }
     if (sub !== null && sub !== antes?.sub) {
@@ -78,7 +80,7 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     if (tpl !== null && sub === null) tpl = null;
     // La forma de cobrar sale de las de la subcategoría, solo al crear o al cambiarla y solo si la subcategoría tiene perfil (Hogar y lo ya creado siguen igual).
     if (sub !== null && (itemId === "new" || antes?.k !== v.v.k)) {
-      const perfil = (await perfilesDe([sub], c)).get(sub);
+      const perfil = (await perfilesEncendidosDe(cat, [sub], c)).get(sub); // apagada la categoría, como antes de cargarla: cualquier forma de su rubro
       if (perfil && !perfil.kinds.includes(v.v.k)) return no("Esa forma de cobrar no va con esta especialidad.", "That way to charge does not fit this specialty.");
     }
     // Auto C1 · Dónde se hace (a domicilio o no) lo manda el perfil de la subcategoría, al crear el servicio o al cambiar dónde se hace (lib/oficios.ts wPorPerfil).

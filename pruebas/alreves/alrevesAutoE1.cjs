@@ -9,7 +9,7 @@ const R = ENT.RAIZ;
 const AD = 'apps/web/app/panel/acciones-direccion.ts', AA = 'apps/web/lib/onb/alta-auto.ts', AC = 'apps/web/lib/onb/alta-catalogo.ts', AG = 'apps/web/app/panel/acciones-sugeridos.ts', PA = 'apps/web/app/(app)/publica/acciones.ts', AO = 'apps/web/app/panel/acciones-oficios.ts', AS = 'apps/web/app/panel/acciones-servicios.ts',
   VP = 'apps/web/lib/visible-publico.ts', OF = 'apps/web/lib/oficios.ts', M = 'packages/db/migrations/0521_precio_en_toda_categoria.sql', PT = 'apps/web/lib/punto.ts',
   M22 = 'packages/db/migrations/0522_propio_sin_precio.sql', MN = 'apps/web/app/panel/acciones-menu.ts';
-const M24 = 'packages/db/migrations/0524_precio_sin_mirar_encendido.sql', PGN = 'apps/web/app/panel/[id]/[[...r]]/page.tsx', E = 'moduloConEditor';
+const M24 = 'packages/db/migrations/0529_conteo_filas_sin_ligar.sql', PGN = 'apps/web/app/panel/[id]/[[...r]]/page.tsx', E = 'moduloConEditor';
 const A = 'altaConServicios', D = 'servicioSinPrecioOculto', P = 'puntoBaseNuncaExacto';
 // [guardián, archivo, texto, defecto, ¿debe caer? (por defecto sí)]
 const casos = [
@@ -71,6 +71,8 @@ const casos = [
   [D, M24, "price_cents <= 0 and (i.subcategory_id is not null or i.template_id is not null) and", "price_cents <= 0 and i.subcategory_id like 'NEG-AUTO-%' and"], // la fuerza, otra vez con Auto escrito
   [D, M24, "case when (case when exists (select 1 from items i", "case when (case when b.category_id = 'NEG-AUTO' and exists (select 1 from items i"], // la fuerza solo cuenta filas en Auto
   [D, M24, "case when (case when exists (select 1 from items i", "case when (case when (select ct.catalog_on from categories ct where ct.id = b.category_id) and exists (select 1 from items i"], // E · la fuerza cambia al apagar la categoría
+  [D, M24, "exists (select 1 from categories k where k.id = b.category_id and k.counts_loose_rows)", "exists (select 1 from catalog_families cf where cf.category_id = b.category_id)"], // CA-7a · cargar el catálogo de una categoría cambia la cuenta de sus negocios
+  [D, 'apps/web/lib/visible-publico.ts', "exists (select 1 from categories k where k.id = ${b}.category_id and k.counts_loose_rows)", "exists (select 1 from catalog_families cf where cf.category_id = ${b}.category_id)"], // y en el panel
   [D, 'apps/web/lib/visitas.ts', ' and not i.is_extra and (${conPre ? "true" : CON_PRECIO_CATALOGO("i")})`, [id, negocio]', ' and not i.is_extra`, [id, negocio]'], // la reserva toma un servicio a $0
   [D, 'apps/web/lib/visitas.ts', 'if (f.pre && !pre) { await c.query("rollback");', 'if (false) { await c.query("rollback");'], // la reserva sin precio entra con un pre-estimado que no vale
   [D, AS, '      if (x && !tienePrecio(cat, k ?? x.k, cents2, dur, k ? (attrs as Attrs) : x.a)) return no(', '      if (false) return no('], // servicioGuardar lo deja a la venta a $0

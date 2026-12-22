@@ -44,6 +44,14 @@ export async function perfilesDe(subIds: readonly string[], c: Q = db()): Promis
   return out;
 }
 
+/* CA-7a, porción H (H2) · Los perfiles que un negocio puede notar: solo con la experiencia de SU categoría encendida (categories.catalog_on). Cargada y apagada,
+   vacío: el panel no enseña sugeridos ni especialidades, no se liga nada a un sugerido y todo sigue como antes. El Super Admin lee perfilesDe, que los trae todos:
+   ahí la categoría apagada se ve entera. Guardián catalogoApagadoInvisible. */
+export async function perfilesEncendidosDe(cat: string, subIds: readonly string[], c: Q = db()): Promise<Map<string, Perfil>> {
+  if (!subs(subIds).length || (await c.query<{ on: boolean }>(`select catalog_on as on from categories where id = $1`, [cat])).rows[0]?.on !== true) return new Map();
+  return perfilesDe(subIds, c);
+}
+
 /* Las familias de una categoría en su orden, en una consulta (llave primaria category_id, key). soloEncendidas: las que un perfil puede usar. */
 export async function familiasDe(cat: string, soloEncendidas = true, c: Q = db()): Promise<FamiliaCat[]> {
   if (!/^NEG-[A-Z]+$/.test(String(cat))) return [];

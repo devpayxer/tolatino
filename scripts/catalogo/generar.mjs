@@ -13,6 +13,15 @@
        válido y «pm» solo true (0498), máximo 3 preguntas {es, en}. Un PRODUCTO (module "menu" o "shop", según main_module y allowed_modules de su
        categoría en la semilla): unit y shop_kind de los checks de items (0022, 0064; «peso» = por libra), sin kind, duración, attrs ni preguntas.
    «coordina»: true = se coordina por teléfono. Sin precio: el precio lo pone el negocio.
+   CA-7a, porción H (22 dic) · Lo demás que trae la lista (columnas de la 0528), solo si el archivo lo trae (auto.json sigue generando la 0502 al byte):
+     · «control» {grupo: normal | permiso | abogado, porque, aviso, permiso: {license_kind_propuesta}}: lo que no es normal se escribe APAGADO (status off) con su
+       motivo; la clase de permiso tiene que tener nombre en PERMISO_ETIQ (catalogo-sub-comun.ts). «apagado_abogado» (dentro de subcategoria.fuera, y arriba con sus
+       subcategorías) entra igual, apagado: no se omite;
+     · «fuera»: seccion, alias (separados por coma), marcas (MARCA_ETIQ), grupos (las opciones, con la forma de items.svc_opts y sin precio; se guardan, no se
+       copian al negocio) y forma (Iglesias). El inglés que la lista no trae (motivos, opciones) vive en scripts/catalogo/en/<categoría>.json: si falta, falla.
+     · «fuera.preguntas_en_espera»: preguntas aprobadas que NO se cargan porque el guardián plantillaSinDireccion las rechaza en lo que se cotiza (llegan a varios
+       negocios antes de elegir). Se quedan en la lista, tal cual, hasta que se decida; la migración dice cuántas son.
+   Ninguna migración de contenido enciende la categoría (catalog_on): la enciende el fundador en el Super Admin.
    Corregir lo que ya está servido (un nombre, una descripción, una pregunta, una familia) NO se hace aquí: la migración solo inserta lo que falta
    («on conflict … do nothing» no corrige lo ya cargado), así que la corrección va como UPDATE en una migración aparte, escrita a mano y con su vuelta atrás.
    La migración se llama NNNN_catalogo_<nombre>_v<version>.sql (NNNN: el siguiente número libre, saltando los reservados de scripts/estado.mjs). Una
@@ -79,6 +88,59 @@ const errores = [];
 const mal = (donde, que) => errores.push(`${donde}: ${que}`);
 const bi = (v, min, max) => v && typeof v === "object" && typeof v.es === "string" && v.es.trim().length >= min && v.es.length <= max && (v.en === undefined || (typeof v.en === "string" && v.en.length <= max));
 const cat = String(d.categoria ?? "");
+// CA-7a · Lo de «abogado» entra apagado, en su subcategoría: lo de dentro (subcategoria.fuera.apagado_abogado) y lo de arriba (apagado_abogado.subcategorias; si
+// la subcategoría no está en la lista, sus sugeridos entran sin perfil: nadie los usa).
+const deAbogado = (ts, w) => (Array.isArray(ts) ? ts : (mal(w, "apagado_abogado tiene que ser una lista"), [])).map((t) => (t?.control?.grupo === "abogado" ? t : (mal(`${w} · ${t?.key}`, "en apagado_abogado, control.grupo es «abogado»"), t)));
+if (Array.isArray(d.subcategorias)) {
+  d.subcategorias = d.subcategorias.map((s) => (s?.fuera?.apagado_abogado && Array.isArray(s.servicios) ? { ...s, servicios: [...s.servicios, ...deAbogado(s.fuera.apagado_abogado, s.id)] } : s));
+  if (d.apagado_abogado != null && !Array.isArray(d.apagado_abogado.subcategorias)) mal("apagado_abogado", "arriba trae sus subcategorias");
+  for (const x of d.apagado_abogado?.subcategorias ?? []) {
+    const ts = deAbogado(x.servicios ?? [], x.id), s = d.subcategorias.find((y) => y.id === x.id);
+    if (s) s.servicios = [...s.servicios, ...ts]; else d.subcategorias.push({ ...x, servicios: ts, sinPerfil: true });
+  }
+}
+const rEn = join(RAIZ, `scripts/catalogo/en/${rubro}.json`), EN = existsSync(rEn) ? JSON.parse(readFileSync(rEn, "utf8")) : {};
+const comun = leer("apps/web/lib/catalogo-sub-comun.ts");
+const claves = (nom) => { const m = new RegExp(`export const ${nom}: Record<string, Bi2> = \\{([\\s\\S]*?)\\n\\};`).exec(comun)?.[1]; if (!m) throw new Error(`no encuentro ${nom} en apps/web/lib/catalogo-sub-comun.ts`); return [...m.matchAll(/^\s{2}([a-z0-9_]+): \{/gm)].map((x) => x[1]); };
+const PERMISOS = claves("PERMISO_ETIQ"), MARCAS = claves("MARCA_ETIQ"), FORMAS = ["gratis", "don", "tot", "curso"];
+/* Lo que la lista trae además de lo de siempre, listo para sus columnas (0528); anota en `mal` lo que no cumple. */
+function extra(s, t, q) {
+  const f = t.fuera ?? {}, c = t.control ?? {}, control = c.grupo ?? "normal", x = { control, status: control === "normal" ? "on" : "off", motivo: null, permiso: null, seccion: null, opts: [], alias: [], marcas: f.marcas ?? [], aviso: c.aviso ?? null, forma: f.forma ?? null };
+  if (!["normal", "permiso", "abogado"].includes(control)) mal(q, `control.grupo «${control}» fuera de normal, permiso, abogado`);
+  if (control !== "normal") {
+    x.motivo = { es: String(c.porque ?? ""), en: EN.motivos?.[c.porque] ?? "" };
+    if (!(bi(x.motivo, 5, 400) && x.motivo.en.length >= 5)) mal(q, `falta el motivo (control.porque, 5–400) o su inglés en scripts/catalogo/en/${rubro}.json (motivos)`);
+  }
+  if (control === "permiso") {
+    x.permiso = c.permiso?.license_kind_propuesta ?? null;
+    if (!PERMISOS.includes(x.permiso)) mal(q, `la clase de permiso «${x.permiso}» no tiene nombre en PERMISO_ETIQ (${PERMISOS.join(", ")})`);
+  }
+  if (x.aviso !== null && !(bi(x.aviso, 5, 400) && (x.aviso.en ?? "").length >= 5)) mal(q, "control.aviso: {es, en} de 5 a 400");
+  if (f.seccion != null) {
+    const z = (s.fuera?.secciones ?? []).find((y) => y.es === f.seccion);
+    x.seccion = { es: String(f.seccion), en: z?.en ?? "" };
+    if (!z || !bi(x.seccion, 2, 40)) mal(q, `la sección «${f.seccion}» no está en las de su subcategoría (fuera.secciones), o no va de 2 a 40`);
+  }
+  if (f.grupos != null) {
+    if (!Array.isArray(f.grupos) || f.grupos.length > 3) mal(q, "hasta 3 grupos de opciones");
+    else x.opts = f.grupos.map((g) => {
+      const G = d.fuera?.grupos?.[g.k], ops = typeof G?.op === "string" ? G.op.split(", ").map((es) => ({ es, en: EN.opciones?.[es] ?? "" })) : G?.op ?? [];
+      if (!G) mal(q, `el grupo «${g.k}» no está en fuera.grupos`);
+      else if (ops.length < 2 || ops.length > 9) mal(q, `el grupo «${g.k}» lleva de 2 a 9 opciones`);
+      for (const o of ops) if (!bi(o, 1, 60) || !o.en) mal(q, `la opción «${o.es}» del grupo «${g.k}» no tiene su inglés (scripts/catalogo/en/${rubro}.json, opciones)`);
+      return { t: { es: g.es, en: g.en ?? "" }, o: ops.map((o) => ({ n: { es: o.es, en: o.en }, p: 0, m: 0 })) };
+    });
+  }
+  if (f.alias != null) {
+    x.alias = [...new Set((Array.isArray(f.alias) ? f.alias : String(f.alias).split(",")).map((a) => a.trim()).filter(Boolean))];
+    if (x.alias.length > 12 || x.alias.join(" ").length > 400) mal(q, "alias: hasta 12, 400 letras en total");
+  }
+  if (!Array.isArray(x.marcas)) { mal(q, "marcas es una lista"); x.marcas = []; }
+  for (const m of x.marcas) if (!MARCAS.includes(m)) mal(q, `la marca «${m}» no está en MARCA_ETIQ (${MARCAS.join(", ")})`);
+  if (x.forma !== null && !FORMAS.includes(x.forma)) mal(q, `forma «${x.forma}» fuera de ${FORMAS.join(", ")}`);
+  return x;
+}
+const EXTRA = new Map();
 if (!/^NEG-[A-Z]+$/.test(cat)) mal("categoria", `«${cat}» no es NEG-<CAT>`);
 if (!MODS[cat]) mal("categoria", `«${cat}» no está en packages/db/seeds/catalogo.sql`);
 if (!Number.isInteger(d.version) || d.version < 1) mal("version", "entero desde 1");
@@ -129,6 +191,7 @@ for (const s of d.subcategorias ?? []) {
     if (!/^[a-z0-9_]{2,40}$/.test(String(t.key ?? ""))) mal(q, "key ^[a-z0-9_]{2,40}$");
     if (keys.has(t.key)) mal(q, "key repetida en la subcategoría");
     keys.add(t.key);
+    if (t.fuera || t.control) EXTRA.set(t, extra(s, t, q));
     if (!bi({ es: t.es, en: t.en }, 2, 60)) mal(q, "nombre: es 2–60, en ≤ 60");
     if (t.desc != null && !(typeof t.desc === "object" && (t.desc.es ?? "").length <= 200 && (t.desc.en ?? "").length <= 200)) mal(q, "desc: {es, en} ≤ 200");
     const mod = t.module ?? "svc";
@@ -166,15 +229,25 @@ const subs = d.subcategorias, nT = subs.reduce((n, s) => n + s.servicios.length,
 const esSvc = (t) => (t.module ?? "svc") === "svc";
 // El orden (sort) de cada sugerido es su lugar en la lista de su subcategoría, servicio o producto. Servicios y productos van en inserts aparte: el de
 // servicios es el de siempre (auto.json genera exactamente lo mismo que antes de CA-2b).
+const conExtra = EXTRA.size > 0, nada = { control: "normal", status: "on", motivo: null, permiso: null, seccion: null, opts: [], alias: [], marcas: [], aviso: null, forma: null };
+const jsN = (v) => (v ? js(v) : "null"), litN = (v) => (v ? lit(v) : "null");
+const COLX = conExtra ? ", control, status, control_reason, license_need, section, opts, alias, marks, notice, form" : "";
+const valX = (t) => { if (!conExtra) return ""; const x = EXTRA.get(t) ?? nada; return `, ${lit(x.control)}, ${lit(x.status)}, ${jsN(x.motivo)}, ${litN(x.permiso)}, ${jsN(x.seccion)}, ${js(x.opts)}, ${arr(x.alias)}, ${arr(x.marcas)}, ${jsN(x.aviso)}, ${litN(x.forma)}`; };
+const apagados = [...EXTRA.values()].filter((x) => x.status === "off"), conPerfil = subs.filter((s) => !s.sinPerfil);
+const enEspera = subs.reduce((n, s) => n + s.servicios.reduce((m, t) => m + (t.fuera?.preguntas_en_espera?.length ?? 0), 0), 0);
 const filas = (f) => subs.flatMap((s) => s.servicios.map((t, i) => [s, t, i]).filter(([, t]) => f(t)));
 const svcs = filas(esSvc), prods = filas((t) => !esSvc(t));
 const origen = fuenteArg ? relative(RAIZ, fuente) : `packages/db/catalogo/${rubro}.json`;
-let sql = `-- Catálogo ${cat} por subcategoría, versión ${d.version}: ${subs.length} perfiles y ${nT} servicios sugeridos (sin precio).
+let sql = `-- Catálogo ${cat} por subcategoría, versión ${d.version}: ${conPerfil.length} perfiles y ${nT} servicios sugeridos (sin precio).
 -- GENERADO por scripts/catalogo/generar.mjs desde ${origen}. No editar a mano (una migración servida no se edita:
 -- lo nuevo va en otra versión del JSON).
 -- Solo inserta lo que falta («on conflict … do nothing»): lo que el Super Admin cambió o apagó se queda como está.
--- compatible: solo inserta filas en tablas nuevas (0484) que la app anterior no lee.
--- Vuelta atrás: nada que deshacer (la app anterior no lee estas tablas); para retirar un servicio, status 'off'.
+${conExtra ? `-- Entra APAGADA: no toca categories.catalog_on; la enciende el fundador en Super Admin › Catálogo.${apagados.length ? ` ${apagados.length} sugeridos entran apagados con su motivo (${apagados.filter((x) => x.control === "permiso").length} piden permiso, ${apagados.filter((x) => x.control === "abogado").length} los revisa un abogado).` : ""}${enEspera ? `
+-- ${enEspera} preguntas de la lista quedan en espera, sin cargar (fuera.preguntas_en_espera en el JSON: el guardián plantillaSinDireccion las lee como un lugar exacto).` : ""}
+-- compatible: solo inserta filas. La app anterior enseña en el panel los sugeridos y en la ficha las especialidades de una categoría apagada (no mira catalog_on):
+--   solo mientras el servidor cambia de versión.
+-- Vuelta atrás: nada que deshacer con la categoría apagada; para retirar un servicio, status 'off'.` : `-- compatible: solo inserta filas en tablas nuevas (0484) que la app anterior no lee.
+-- Vuelta atrás: nada que deshacer (la app anterior no lee estas tablas); para retirar un servicio, status 'off'.`}
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '2min';
@@ -184,21 +257,22 @@ ${familias.map((f, i) => `  (${lit(cat)}, ${lit(f.key)}, ${i + 1}, ${js({ es: f.
 on conflict (category_id, key) do nothing;
 ` : ""}
 insert into subcategory_profiles (subcategory_id, family, cta, kinds, ask, biz_fields, staff_label) values
-${subs.map((s) => `  (${lit(s.id)}, ${lit(s.familia)}, ${lit(s.cta)}, ${arr(s.kinds)}, ${js(s.ask ?? {})}, ${arr(s.biz_fields ?? [])}, ${s.equipo ? js({ es: s.equipo.es, en: s.equipo.en ?? "" }) : "null"})`).join(",\n")}
+${conPerfil.map((s) => `  (${lit(s.id)}, ${lit(s.familia)}, ${lit(s.cta)}, ${arr(s.kinds)}, ${js(s.ask ?? {})}, ${arr(s.biz_fields ?? [])}, ${s.equipo ? js({ es: s.equipo.es, en: s.equipo.en ?? "" }) : "null"})`).join(",\n")}
 on conflict (subcategory_id) do nothing;
 ${svcs.length ? `
-insert into service_templates (subcategory_id, key, sort, name, descr, svc_kind, duration_min, attrs, questions, coordina) values
-${svcs.map(([s, t, i]) => `  (${lit(s.id)}, ${lit(t.key)}, ${i}, ${js({ es: t.es, en: t.en ?? "" })}, ${js(t.desc ?? {})}, ${lit(t.kind)}, ${t.dur ?? "null"}, ${js(t.attrs ?? {})}, ${js(t.preguntas ?? [])}, ${t.coordina === true})`).join(",\n")}
+insert into service_templates (subcategory_id, key, sort, name, descr, svc_kind, duration_min, attrs, questions, coordina${COLX}) values
+${svcs.map(([s, t, i]) => `  (${lit(s.id)}, ${lit(t.key)}, ${i}, ${js({ es: t.es, en: t.en ?? "" })}, ${js(t.desc ?? {})}, ${lit(t.kind)}, ${t.dur ?? "null"}, ${js(t.attrs ?? {})}, ${js(t.preguntas ?? [])}, ${t.coordina === true}${valX(t)})`).join(",\n")}
 on conflict (subcategory_id, key) do nothing;
 ` : ""}${prods.length ? `
-insert into service_templates (subcategory_id, key, sort, name, descr, svc_kind, module, unit, shop_kind) values
-${prods.map(([s, t, i]) => `  (${lit(s.id)}, ${lit(t.key)}, ${i}, ${js({ es: t.es, en: t.en ?? "" })}, ${js(t.desc ?? {})}, null, ${lit(t.module)}, ${lit(t.unit ?? "u")}, ${t.shop_kind ? lit(t.shop_kind) : "null"})`).join(",\n")}
+insert into service_templates (subcategory_id, key, sort, name, descr, svc_kind, module, unit, shop_kind${COLX}) values
+${prods.map(([s, t, i]) => `  (${lit(s.id)}, ${lit(t.key)}, ${i}, ${js({ es: t.es, en: t.en ?? "" })}, ${js(t.desc ?? {})}, null, ${lit(t.module)}, ${lit(t.unit ?? "u")}, ${t.shop_kind ? lit(t.shop_kind) : "null"}${valX(t)})`).join(",\n")}
 on conflict (subcategory_id, key) do nothing;
 ` : ""}
 commit;
 `;
 
-if (soloSql) { process.stdout.write(sql); process.exit(0); }
+// Se espera a que salga entero: con una tubería, process.exit() cortaba lo que pasa de 64 KB (Hogar son 440).
+if (soloSql) { await new Promise((r) => process.stdout.write(sql, r)); process.exit(0); }
 const nombre = `_catalogo_${rubro}_v${d.version}.sql`;
 const ya = readdirSync(DM).find((f) => f.endsWith(nombre));
 if (ya) {

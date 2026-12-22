@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
-import { perfilesDe, plantillasDe, type Perfil, type Plantilla } from "./catalogo-sub";
+import { perfilesDe, perfilesEncendidosDe, plantillasDe, type Perfil, type Plantilla } from "./catalogo-sub";
 import { ESP, ESP_FILTRO, ESP_GUARDA, MARCAS_TALLER, TIPOS_VEH_IDS, VEH_COMPAT, VEH_FILTRO } from "./catalogo-auto-comun";
 import { EMER_AUTO } from "./solicitudes";
 import { rotulosEsp } from "./esp-etiquetas";
@@ -88,7 +88,8 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
   if (!x) return null;
   const off = x.off ?? {};
   // Catálogo por subcategoría: solo las especialidades vivas cuentan. Una consulta de perfiles y, solo si alguna tiene perfil, una de plantillas (sin N+1). Sin perfil, nada cambia.
-  const perfiles = await perfilesDe(V.map((v) => v.id));
+  // CA-7a (H2) · Solo de una categoría encendida: cargada y apagada, el panel no enseña nada nuevo.
+  const perfiles = await perfilesEncendidosDe(cat, V.map((v) => v.id));
   let espec: { id: string; name: Bi }[] = [], sug: Plantilla[] = [];
   if (perfiles.size) { sug = await plantillasDe([...perfiles.keys()]); espec = V; }
   const subNombres = SN;

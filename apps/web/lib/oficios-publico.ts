@@ -70,10 +70,12 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
     db().query<{ usados: number; cap: number }>(`select (select count(*)::int from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2) as usados,
        cfg_int('free_ops_cap') as cap`, [negocio, b.mes]),
     // Especialidades vivas en el orden del negocio, con el perfil de cada una (lib/oficios.ts especialidadesVivas + el equipo y si tiene perfil).
+    // CA-7a (H2) · El perfil solo cuenta con la categoría encendida (catalog_on): cargada y apagada, la ficha no enseña especialidades ni el rótulo del equipo.
     db().query<{ id: string; name: Bi; equipo: Bi | null; perfil: boolean }>(
       `select s.id, s.name, p.staff_label as equipo, p.subcategory_id is not null as perfil
          from businesses b cross join lateral unnest(b.subcategory_ids) with ordinality u(id, n) join subcategorias_vivas s on s.id = u.id
-         left join subcategory_profiles p on p.subcategory_id = s.id where b.id = $1 order by u.n`, [negocio]),
+         join categories k on k.id = s.category_id
+         left join subcategory_profiles p on p.subcategory_id = s.id and k.catalog_on where b.id = $1 order by u.n`, [negocio]),
   ]);
   if (!I.rows.length) return null;
   // La grúa que el despacho puede elegir (la misma condición que candEm, con precio de salida, salvo la zona y la ciudad, que dependen de dónde está el carro).

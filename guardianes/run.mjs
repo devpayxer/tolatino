@@ -3322,11 +3322,12 @@ const guardianes = {
     // Duplicar un plato o producto del alta sin precio: la copia conserva su subcategoría (si no, sale a $0).
     const MN = "apps/web/app/panel/acciones-menu.ts", dup = existsSync(MN) ? cuerpoFn(sinComent(MN), "platoDuplicar") : "";
     if (!/restricted, sort, subcategory_id\)\n\s+select .* restricted, sort \+ 1, subcategory_id\n/.test(dup)) falla(G, MN, 0, "platoDuplicar pierde la subcategoría: la copia de un plato del alta sin precio sale a $0");
-    // Los conteos y la fuerza del perfil: por las filas del catálogo del negocio (o una categoría con familias cargadas), nunca por catalog_on ni «NEG-AUTO», y solo lo que se ve.
-    const FILAS = (i, b) => `case when exists (select 1 from items ${i} where ${i}.business_id = ${b}.id and ${i}.module = 'svc' and (${i}.subcategory_id is not null or ${i}.template_id is not null)) or (exists (select 1 from items ${i} where ${i}.business_id = ${b}.id and ${i}.module = 'svc') and exists (select 1 from catalog_families cf where cf.category_id = ${b}.category_id)) then`;
+    // Los conteos y la fuerza del perfil: por las filas del catálogo del negocio (o una categoría que cuenta las filas sin ligar: categories.counts_loose_rows, 0529), nunca por catalog_on ni
+    // «NEG-AUTO» ni por tener familias cargadas (cargar el catálogo de Hogar apagado cambiaba la cuenta de sus 36 negocios), y solo lo que se ve.
+    const FILAS = (i, b) => `case when exists (select 1 from items ${i} where ${i}.business_id = ${b}.id and ${i}.module = 'svc' and (${i}.subcategory_id is not null or ${i}.template_id is not null)) or (exists (select 1 from items ${i} where ${i}.business_id = ${b}.id and ${i}.module = 'svc') and exists (select 1 from categories k where k.id = ${b}.category_id and k.counts_loose_rows)) then`;
     const sc = vp.slice(vp.indexOf("export const SERVICIOS_CONTADOS"));
     if (!/\$\{SERVICIO_VIVO\("ic"\)\}/.test(sc) || !sc.replace(/\s+/g, " ").includes(FILAS("ic", "${b}"))) falla(G, VP, 0, "SERVICIOS_CONTADOS cuenta servicios que no se ven o depende de catalog_on (debe usar SERVICIO_VIVO, por las filas del catálogo)");
-    const M24 = "packages/db/migrations/0524_precio_sin_mirar_encendido.sql", pf = ultimaFn("perfil_fuerza"), cpSql = CP.replace(/\$\{i\}/g, "i");
+    const M24 = "packages/db/migrations/0529_conteo_filas_sin_ligar.sql", pf = ultimaFn("perfil_fuerza"), cpSql = CP.replace(/\$\{i\}/g, "i");
     if (!existsSync(M24) || !readFileSync(M24, "utf8").includes("create or replace function perfil_fuerza(") || !pf.includes(" and not i.is_extra\n") || !pf.replace(/\s+/g, " ").includes(" and " + cpSql + ")")
         || !pf.replace(/\s+/g, " ").includes(FILAS("i", "b")) || /NEG-AUTO|catalog_on|catalogo_encendido/.test(pf))
       falla(G, M24, 0, "perfil_fuerza cuenta servicios sin precio (debe ser la regla de SERVICIOS_CONTADOS y el texto de CON_PRECIO_CATALOGO con `i`)");
@@ -24237,6 +24238,9 @@ const guardianes = {
     for (const [x, msg] of [["${DESDE}", "los negocios no son los de Buscar (DESDE)"], ["i.removed_at is null and i.module in ('menu', 'svc')", "Buscar mira lo quitado o lo que no es Menú ni Servicios"],
       ["i.search_doc @@ to_tsquery('simple',", "Buscar no usa el índice (items.search_doc)"], ["coalesce(oferta_precio(i.id,", "el precio no es el de la ficha (oferta_precio)"], ["${REGLA}", "platos() sin la regla de la ficha"]])
       if (!pl.includes(x)) falla(G, BP, 0, msg);
+    // 22 dic (CA-7a, H5) · Las dos ramas de platos() (el nombre y el alias), cada una con la regla de la ficha, el precio de su ficha y sin lo quitado.
+    { const rs = pl.slice(pl.indexOf("hit as ("), pl.indexOf("select x.*, count(*) over ()")).split("union all");
+      if (rs.length !== 2 || !rs.every((r) => ["${REGLA}", "coalesce(oferta_precio(i.id,", "i.removed_at is null and i.module in ('menu', 'svc')"].every((x) => r.includes(x))) || !/join n on n\.id = i\.business_id/.test(rs[1])) falla(G, BP, 0, "platos(): cada rama (el nombre y el alias) lleva la regla de la ficha, su precio y los negocios de Buscar"); }
     const cats = /CATS_PLATOS = \[([^\]]*)\]/.exec(b)?.[1] ?? "";
     for (const c of cats.match(/NEG-[A-Z]+/g) ?? []) if (!new RegExp(`'${c}'`).test(b.slice(b.indexOf("const REGLA")))) falla(G, BP, 0, `${c} está en CATS_PLATOS sin su regla`);
     // El servidor decide: la página y las sugerencias llaman a platos() con la ubicación de la persona (nunca con una ciudad del navegador).
@@ -24288,6 +24292,9 @@ const guardianes = {
     for (const [x, msg] of [["${REGLA}", "sin la regla de la ficha (entraría lo que la ficha no muestra)"], ["nb.city_id = $1 and nb.status = 'active'", "negocios de otra ciudad o inactivos"],
       ["i.search_doc @@ to_tsquery('simple', ${q})", "sin el índice (items.search_doc)"], ["i.removed_at is null and i.module in ('menu', 'svc')", "mira lo quitado o fuera del índice parcial"]])
       if (!npp.includes(x)) falla(G, BP, 0, `NEGOCIOS_POR_PLATO ${msg}`);
+    // 22 dic (CA-7a, H5) · La rama de los alias (service_templates.alias_doc) lleva las mismas puertas que la del nombre: la regla, la ciudad y lo no quitado, una vez en cada rama.
+    const ramas = npp.split(/\n\s*union\n/);
+    if (ramas.length !== 2 || !ramas.every((r) => ["${REGLA}", "nb.city_id = $1 and nb.status = 'active'", "i.removed_at is null and i.module in ('menu', 'svc')"].every((x) => r.includes(x))) || !/al\.alias_doc @@ to_tsquery\('simple', \$\{q\}\)/.test(ramas[1])) falla(G, BP, 0, "NEGOCIOS_POR_PLATO: cada rama (el nombre y el alias) lleva la regla de la ficha, la ciudad que se ve y lo no quitado");
     if (!/const qn = conTexto \? add\(soloNombre\(tsq\(E\.grupos, y, o\.vivo\)\)\) : null;/.test(u)) falla(G, BU, 0, "negocios(): por lo que vende cuenta el nombre de lo que vende (soloNombre), no su descripción");
     if (!/pp as \(\$\{NEGOCIOS_POR_PLATO\(qn\)\}\)/.test(u) || !/\(b\.search_doc @@ to_tsquery\('simple', \$\{q\}\) or b\.id in \(select id from pp\)\)/.test(u)) falla(G, BU, 0, "negocios() no encaja por lo que vende con NEGOCIOS_POR_PLATO (o lo hace con otra regla)");
     if (!/const params: unknown\[\] = \[o\.punto\.ciudad\];/.test(u)) falla(G, BU, 0, "negocios(): $1 no es la ciudad que se ve");
