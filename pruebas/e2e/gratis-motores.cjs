@@ -17,9 +17,11 @@ const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolati
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
 const espera = async (f, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
 const pideTarjeta = (r) => !r.ok && r.tarjeta === true;
+// La barbería renta sillas: la reserva abre con la persona ya elegida.
+const silla = () => sql(`select m.id from business_members m where m.business_id = 'barberia-el-primo' and m.status = 'active' and m.takes_bookings order by (m.kind = 'owner') desc, m.id limit 1`);
 /* motor · negocio · la forma con la que se prueba · ruta de la reserva · si el motor retiene · precio de la prueba */
 const M = [
-  { m: 'belleza', neg: 'barberia-el-primo', cat: 'NEG-BELL', k: null, retiene: true, url: (n, s) => `/n/${n}/cita?s=${s}` },
+  { m: 'belleza', neg: 'barberia-el-primo', cat: 'NEG-BELL', k: null, retiene: true, url: (n, s) => `/n/${n}/cita?s=${s}&con=${silla()}` },
   { m: 'auto', neg: 'taller-hermanos-pena', cat: 'NEG-AUTO', k: 'diag', retiene: true, url: (n, s) => `/n/${n}/visita?s=${s}` },
   { m: 'hogar', neg: 'hermanos-diaz-multiservicios', cat: 'NEG-HOGAR', k: 'visita', retiene: true, url: (n, s) => `/n/${n}/visita?s=${s}` },
   { m: 'salud', neg: 'centro-medico-quisqueya', cat: 'NEG-SALUD', k: 'cons', retiene: false, url: (n, s) => `/n/${n}/consulta?s=${s}` },
@@ -29,6 +31,9 @@ const M = [
   { m: 'noche', neg: 'la-terraza-night', cat: 'NEG-NOCHE', k: 'mesa', a: '{"pax": 6, "tables": 4}', retiene: true, url: (n, s) => `/n/${n}/noche?s=${s}` },
   { m: 'educacion', neg: 'ingles-para-todos', cat: 'NEG-EDU', k: 'curso', retiene: true, url: (n, s) => `/n/${n}/inscribirme?svc=${s}` },
 ];
+
+// El editor de oficios (Auto y Hogar), con un negocio que tiene dueño en la semilla.
+const EDITOR_OFICIO = { m: 'oficio', neg: 'plomeria-rodriguez', cat: 'NEG-HOGAR', k: 'visita' };
 
 async function enLaBase() {
   const C = new Client({ connectionString: ENT.DBURL }); await C.connect();
@@ -166,43 +171,46 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
 const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql(`delete from otp_codes where phone = '+1${tel}'`); const a = await api(p, '/api/cuenta/codigo', { telefono: tel }); await api(p, '/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba }); };
 
 async function enElNavegador() {
+  // Se miran todos los motores y al final se dicen todos los que fallan (una captura por cada uno, también de los malos).
+  const mal = [], ok = (c, m) => { if (c) console.log('  ✓', m); else { console.log('  ✗', m); mal.push(m); } };
   console.log('\n4 · En pantalla');
   const br = await chromium.launch(), cols = 'svc_kind, svc_attrs, svc_opts, price_cents, price_from, deposit_cents, duration_min, sell, is_free', guardados = [];
   try {
-    for (const x of M) {
+    for (const x of [...M, EDITOR_OFICIO]) {
       x.p = sql(`select id from items where business_id = '${x.neg}' and module = 'svc' and removed_at is null and not is_extra order by coalesce(svc_kind = '${x.k ?? ''}', false) desc, id limit 1`);
       guardados.push([x.p, sql(`select row_to_json(t) from (select ${cols} from items where id = ${x.p}) t`), sql(`select coalesce(json_agg(json_build_object('m', member_id, 'p', price_cents)), '[]') from staff_services where item_id = ${x.p}`)]);
-      sql(`update staff_services set price_cents = null where item_id = ${x.p}; update items set svc_kind = ${x.k ? `'${x.k}'` : 'null'}, svc_attrs = '${x.a ?? '{}'}', svc_opts = '[]', price_cents = 0, is_free = true, duration_min = 60, sell = true where id = ${x.p}`);
+      sql(`update staff_services set price_cents = null where item_id = ${x.p};${x.m === 'belleza' ? ` insert into staff_services (member_id, item_id) values ('${silla()}', ${x.p}) on conflict do nothing;` : ''} update items set svc_kind = ${x.k ? `'${x.k}'` : 'null'}, svc_attrs = '${x.a ?? '{}'}', svc_opts = '[]', price_cents = 0, is_free = true, duration_min = 60, sell = true where id = ${x.p}`);
     }
     for (const [d, op] of [['telefono', TEL], ['escritorio', ESC]]) {
       const cx = await br.newContext({ ...op, locale: 'es-US' }), p = await cx.newPage(); await entrar(p, CLIENTA);
       for (const x of M) {
         for (const [que, u] of [['pagina', `/n/${x.neg}?tab=svc`], ['reserva', x.url(x.neg, x.p)]]) {
           await p.goto(B + u, { waitUntil: 'networkidle' });
-          ok(que === 'pagina' || p.url().includes(x.url(x.neg, x.p)), `${x.m}, ${d}: la reserva abre`);
+          if (que === 'reserva') ok(p.url().includes(x.url(x.neg, x.p)), `${x.m}, ${d}: la reserva abre`);
           ok(await espera(async () => /Gratis|gratis/.test(await texto(p))), `${x.m}, ${d}: su ${que} dice «Gratis»`);
           const t = await texto(p), malo = /(?:desde )?\$0(?![\d.,]*[1-9])(?!\.\d)/i.exec(t);
-          ok(que === 'pagina' || !malo, `${x.m}, ${d}: la ${que} no dice «$0»${malo ? ` (${t.slice(Math.max(0, malo.index - 60), malo.index + 30)})` : ''}`);
+          if (que === 'reserva') ok(!malo, `${x.m}, ${d}: la ${que} no dice «$0»${malo ? ` (${t.slice(Math.max(0, malo.index - 60), malo.index + 30)})` : ''}`);
           if (que === 'pagina') await p.getByText('Gratis', { exact: true }).first().scrollIntoViewIfNeeded().catch(() => {});
           ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${x.m}, ${d}: nada se sale del ancho`);
           await p.waitForTimeout(300); await p.screenshot({ path: path.join(CAP, `${x.m}-${que}-${d}.png`) });
         }
       }
       await cx.close();
-      for (const neg of ['barberia-el-primo', 'bufete-almonte', 'taller-hermanos-pena']) {
-        const x = M.find((z) => z.neg === neg), dueno = sql(`select replace(u.phone, '+1', '') from businesses b join users u on u.id = b.owner_user_id where b.id = '${neg}'`);
-        const c2 = await br.newContext({ ...op, locale: 'es-US' }), q = await c2.newPage(); await entrar(q, dueno);
-        await q.goto(`${B}/panel/${neg}/vendes/servicios?det=${neg === 'taller-hermanos-pena' ? 'of' : 'svc'}:${x.p}`, { waitUntil: 'networkidle' });
+      for (const [x, tel] of [[M[0], '5705550166'], [M.find((z) => z.m === 'profesionales'), '5705550166'], [EDITOR_OFICIO, '5705550222']]) {
+        const neg = x.neg;
+        const c2 = await br.newContext({ ...op, locale: 'es-US' }), q = await c2.newPage(); await entrar(q, tel);
+        await q.goto(`${B}/panel/${neg}/vendes/servicios?det=${x === EDITOR_OFICIO ? 'of' : 'svc'}:${x.p}`, { waitUntil: 'networkidle' });
         ok(await espera(async () => (await texto(q)).includes('se reserva sin depósito')), `${neg}, ${d}: el editor muestra el interruptor «Gratis» encendido`);
-        await q.getByText('se reserva sin depósito').first().scrollIntoViewIfNeeded(); await q.waitForTimeout(400);
+        await q.getByText('se reserva sin depósito').first().scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {}); await q.waitForTimeout(400);
         await q.screenshot({ path: path.join(CAP, `editor-${x.m}-${d}.png`) }); await c2.close();
       }
     }
   } finally {
-    for (const [idn, j, s] of guardados) { const e = (t) => t.replace(/'/g, "''"); sql(`update items i set (${cols}) = (select ${cols} from json_populate_record(null::items, '${e(j)}')) where id = ${idn}; update staff_services s set price_cents = z.p from json_to_recordset('${e(s)}') z(m uuid, p int) where s.item_id = ${idn} and s.member_id = z.m`); }
+    for (const [idn, j, s] of guardados) { const e = (t) => t.replace(/'/g, "''"); sql(`update items i set (${cols}) = (select ${cols} from json_populate_record(null::items, '${e(j)}')) where id = ${idn}; update staff_services s set price_cents = z.p from json_to_recordset('${e(s)}') z(m uuid, p int) where s.item_id = ${idn} and s.member_id = z.m; delete from staff_services s where s.item_id = ${idn} and not exists (select 1 from json_to_recordset('${e(s)}') z(m uuid) where z.m = s.member_id)`); }
     await br.close();
   }
+  if (mal.length) throw new Error(`ASSERT ${mal.length} en pantalla: ${mal.join(' · ')}`);
   ok(guardados.every(([idn, j]) => sql(`select row_to_json(t) from (select ${cols} from items where id = ${idn}) t`) === j), 'los servicios quedaron como estaban');
 }
 
-(async () => { await enLaBase(); if (process.env.SOLO !== 'base') await enElNavegador(); console.log('\nOK gratis-motores'); })().catch((e) => { console.error('✗', e.message, e.stack?.split('\n').slice(1, 6).join('\n')); process.exit(1); });
+(async () => { if (process.env.SOLO !== 'pantalla') await enLaBase(); if (process.env.SOLO !== 'base') await enElNavegador(); console.log('\nOK gratis-motores'); })().catch((e) => { console.error('✗', e.message, e.stack?.split('\n').slice(1, 6).join('\n')); process.exit(1); });
