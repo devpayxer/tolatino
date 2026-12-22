@@ -54,7 +54,8 @@ export function CamposEncargo({ campos, valores, onValor, error, es, sesion, vol
   );
 }
 
-function Foto({ id, nombre, err, onId, es, sesion, volver, onSubiendo }: { id: string; nombre: string; err: boolean; onId: (x: string) => void; es: boolean; sesion: boolean; volver: string; onSubiendo: (x: boolean) => void }) {
+/* La subida de una foto privada. La usan la hoja del producto y la ayuda de un encargo que llegó mal (con su propio texto en el botón). */
+export function Foto({ id, nombre, err, onId, es, sesion, volver, onSubiendo, boton }: { id: string; nombre: string; err: boolean; onId: (x: string) => void; es: boolean; sesion: boolean; volver: string; onSubiendo: (x: boolean) => void; boton?: string }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const input = useRef<HTMLInputElement>(null);
   const [subiendo, setSubiendo] = useState(false), [fallo, setFallo] = useState(""), [ver, setVer] = useState(false);
@@ -78,7 +79,7 @@ function Foto({ id, nombre, err, onId, es, sesion, volver, onSubiendo }: { id: s
       ) : (
         <button type="button" disabled={subiendo} onClick={() => (sesion ? input.current?.click() : location.assign(`/entrar?volver=${encodeURIComponent(volver)}`))}
           className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-[14px] border border-dashed bg-white px-3.5 py-3 text-[13px] font-bold ${err ? "border-danger text-danger" : "border-ink/25 text-ink"}`}>
-          <Icon name="image" size={16} />{subiendo ? E2("Subiendo…", "Uploading…") : sesion ? E2("Subir foto de referencia", "Upload a reference photo") : E2("Entra para subir la foto", "Sign in to upload the photo")}
+          <Icon name="image" size={16} />{subiendo ? E2("Subiendo…", "Uploading…") : boton ? boton : sesion ? E2("Subir foto de referencia", "Upload a reference photo") : E2("Entra para subir la foto", "Sign in to upload the photo")}
         </button>
       )}
       {id && ver && <div role="img" aria-label={nombre} className="mt-2.5 h-[240px] w-full rounded-[14px] bg-photo-bg bg-contain bg-center bg-no-repeat" style={{ backgroundImage: fotoFondo(urlFotoPrivada(id), 640) }} />}

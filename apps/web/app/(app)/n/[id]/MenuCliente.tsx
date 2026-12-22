@@ -197,9 +197,11 @@ export function useMenu(m: MenuPublico | null, es: boolean, opts: { onPay: () =>
   const hayEnc = cart.some((l) => !!m.items[l.id]?.encargo);
   const canOrd = est.canOrd || (est.encargos.on && hayEnc);
   const puede = (it: PItem) => canOrd || (est.encargos.on && !!it.encargo);
-  const modo: Modo = hayEnc ? "pickup" : modoDe(m, modoG), dl = modo === "delivery";
+  // P-2b · Recoger o entrega se elige al pagar; aquí «delivery» solo cuando lo del encargo no se puede recoger.
+  const soloLleva = hayEnc && est.encargos.entrega && cart.some((l) => !m.items[l.id]?.pick) && cart.every((l) => m.items[l.id]?.dlv);
+  const modo: Modo = hayEnc ? (soloLleva ? "delivery" : "pickup") : modoDe(m, modoG), dl = modo === "delivery";
   // Un plato que es solo pickup no se pide en delivery (y al revés): sale atenuado con su etiqueta.
-  const offOf = (it: PItem) => (it.encargo ? !it.pick : dl ? !it.dlv : !it.pick) || it.ago || it.nosell || it.hrsOff;
+  const offOf = (it: PItem) => (it.encargo ? !it.pick && !(est.encargos.entrega && it.dlv) : dl ? !it.dlv : !it.pick) || it.ago || it.nosell || it.hrsOff;
   const { unit } = calc(m, []);
   const miss = (it: PItem, c: Record<string, number[]>) => it.grp.filter((gk) => m.grps[gk]!.req && !(c[gk] || []).length);
   const sumTxt = (it: PItem, c: Record<string, number[]>) => it.grp.flatMap((gk) => (c[gk] || []).map((i) => m.grps[gk]!.o[i]?.l ?? "")).join(" · ");
@@ -313,7 +315,7 @@ export function useMenu(m: MenuPublico | null, es: boolean, opts: { onPay: () =>
     enc: it.encargo ? {
       campos: it.encargo.campos, valores: campos, error: campoErr, otraVez,
       onValor: (k: string, v: string) => { setCampos((s) => ({ ...s, [k]: v })); setCampoErr((x) => (x?.campo === k ? null : x)); },
-      nota: [E2(`Se hace por encargo: pídelo ${diasAntes(E2, it.encargo.lead)}. Eliges el día al pagar y lo recoges en el negocio.`, `Made to order: order ${diasAntes(E2, it.encargo.lead)}. You pick the day at checkout and pick it up at the business.`),
+      nota: [est.encargos.entrega && it.dlv ? E2(`Se hace por encargo: pídelo ${diasAntes(E2, it.encargo.lead)}. Al pagar eliges el día y cómo te llega.`, `Made to order: order ${diasAntes(E2, it.encargo.lead)}. At checkout you pick the day and how you get it.`) : E2(`Se hace por encargo: pídelo ${diasAntes(E2, it.encargo.lead)}. Eliges el día al pagar y lo recoges en el negocio.`, `Made to order: order ${diasAntes(E2, it.encargo.lead)}. You pick the day at checkout and pick it up at the business.`),
         it.encargo.pack > 1 ? E2(`Se vende por ${unidad(E2, it.encargo.pack)}.`, `Sold by the ${unidad(E2, it.encargo.pack)}.`) : "", it.encargo.min > 1 ? `${minimoTexto(E2, it.encargo).replace(/^./, (x) => x.toUpperCase())}.` : ""].filter(Boolean).join(" "),
     } : null, tags: tagsOf(it), img: it.img, isCustom: custom, qty, note,
     // 9m · «Lleva o es» (L246): lo que el negocio marcó en su panel (Menú › Para el cliente), como etiquetas; ayuda con las alergias.
@@ -417,7 +419,7 @@ export function useMenu(m: MenuPublico | null, es: boolean, opts: { onPay: () =>
       order: E2("Tu pedido", "Your order"), sub: "Subtotal", total: "Total", fee: E2("Envío", "Delivery"), pop: E2("Populares", "Popular"), req: E2("OBLIGATORIO", "REQUIRED"), ready: E2("LISTO", "DONE"),
       kitchen: E2("Instrucciones para la cocina", "Kitchen instructions"), kitchenPh: E2("Ej.: sin cebolla, la salsa aparte", "E.g. no onion, sauce on the side"),
       undo: E2("Deshacer", "Undo"), empty: E2("Tu pedido está vacío", "Your order is empty"), emptySub: E2("Agrega platos del menú.", "Add dishes from the menu."),
-      payNote: hayEnc ? E2("Por encargo: eliges el día y la hora al pagar, y lo recoges en el negocio. Con tarjeta, el total se retiene al enviar y se cobra cuando el negocio acepta.", "Made to order: you pick the day and time at checkout and pick it up at the business. By card, the total is held when you send it and charged when the business accepts.") : cart.some((l) => (m.items[l.id]?.edad ?? 0) > 0) ? E2("Tu pedido lleva alcohol: se paga con tarjeta en la app y la identificación se revisa al entregar.", "Your order has alcohol: it is paid by card in the app and ID is checked at handover.") : dl ? E2("Pagas en efectivo al recibir: no se cobra nada en la app.", "You pay cash on delivery: nothing is charged in the app.") : E2("Pagas en el local al recoger: no se cobra nada en la app.", "You pay at the store when you pick up: nothing is charged in the app."),
+      payNote: hayEnc ? (est.encargos.entrega ? E2("Por encargo: al pagar eliges el día, la hora y si lo recoges o te lo llevan. Con tarjeta, el total se retiene al enviar y se cobra cuando el negocio acepta.", "Made to order: at checkout you pick the day, the time, and pickup or delivery. By card, the total is held when you send it and charged when the business accepts.") : E2("Por encargo: eliges el día y la hora al pagar, y lo recoges en el negocio. Con tarjeta, el total se retiene al enviar y se cobra cuando el negocio acepta.", "Made to order: you pick the day and time at checkout and pick it up at the business. By card, the total is held when you send it and charged when the business accepts.")) : cart.some((l) => (m.items[l.id]?.edad ?? 0) > 0) ? E2("Tu pedido lleva alcohol: se paga con tarjeta en la app y la identificación se revisa al entregar.", "Your order has alcohol: it is paid by card in the app and ID is checked at handover.") : dl ? E2("Pagas en efectivo al recibir: no se cobra nada en la app.", "You pay cash on delivery: nothing is charged in the app.") : E2("Pagas en el local al recoger: no se cobra nada en la app.", "You pay at the store when you pick up: nothing is charged in the app."),
       edit: E2("Editar", "Edit"), customT: E2("Otra, con cambios", "Another, with changes"), customS: E2("Empieza con lo de la última y cambia lo que quieras.", "Starts from your last one; change what you want."),
       noAsk: E2("Repetir la última sin preguntar en este pedido", "Repeat the last one without asking in this order"), done: E2("Listo", "Done"), close: E2("Cerrar", "Close"),
     },
@@ -443,7 +445,7 @@ export function Modos({ modes }: { modes: { k: string; l: string; icon: string; 
 function Modo({ mn, card }: { mn: Mn; card?: boolean }) {
   return (
     <div className={card ? "rounded-[17px] border border-line bg-white p-3.5" : ""}>
-      {mn.hayEnc ? <SoloRecoger es={mn.es} /> : <Modos modes={mn.modes} />}
+      {mn.hayEnc ? (mn.encargos.entrega ? <div data-encargo-como className="rounded-[14px] bg-ink/5 px-3.5 py-3 text-[12.5px] font-semibold leading-[1.45] text-ink/75">{mn.E2("Lleva algo por encargo: al pagar eliges el día y si lo recoges o te lo llevan.", "Has something made to order: at checkout you pick the day, and pickup or delivery.")}</div> : <SoloRecoger es={mn.es} />) : <Modos modes={mn.modes} />}
       <div className={`mt-[9px] flex items-center gap-[7px] ${k10}`}><Icon name="clock" size={13} color="var(--tl-open)" />{mn.etaCaps}</div>
     </div>
   );

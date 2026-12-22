@@ -35,6 +35,12 @@ efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartid
 | El repartidor sale del equipo | No puede si tiene entregas activas. |
 | El negocio entrega con una app externa | No hay despacho: se pega el enlace de seguimiento. |
 
+## Encargos con fecha
+Un encargo (pastel, charola) sale **el día que pidió el cliente**, cuando el negocio lo marca **Listo**, y llega dentro de su franja de una hora
+(la ves en **LLEGA**). Antes de ese día no aparece ni se ofrece. Si aún no se puede recoger (no está listo, no es su día o el cobro sigue
+pendiente), la app te dice por qué. Se entrega **en la mano**: escribe el código del cliente o toma la foto; no se deja en la puerta. Si nadie
+abre, avisa como siempre y vuelve al negocio. No ves lo que el cliente pidió personalizado.
+
 ## Preguntas frecuentes
 **¿Necesito otra cuenta?** No: la misma cuenta de To'Latino; una persona puede ser cliente, negocio y repartidor.
 **¿To'Latino me paga?** Si repartes para un negocio (fijo), te paga el negocio, fuera de la app, y To'Latino no cobra comisión por el efectivo. Si repartes como independiente, te paga To'Latino: tu saldo está en Ganancias.
@@ -96,6 +102,12 @@ También llevas los **envíos del mercado** (pedidos M-…) si repartes para un 
 | The business removes the driver | What was assigned to them is left with no driver so it can be given to someone else. |
 | The driver leaves the team | They cannot if they have active deliveries. |
 | The business delivers with an outside app | There is no dispatch: the tracking link is pasted. |
+
+### Special orders by date
+A special order (cake, tray) goes out **on the day the client picked**, once the business marks it **Ready**, and arrives within its one-hour window
+(shown under **ARRIVES**). Before that day it does not show and is not offered. If it cannot be picked up yet (not ready, not its day, or the charge
+is still pending), the app tells you why. It is **handed over in person**: enter the client's code or take the photo; never leave it at the door. If
+nobody opens, report it as usual and return to the business. You do not see what the client personalized.
 
 ### FAQ
 **Do I need another account?** No: the same To'Latino account; one person can be a customer, a business and a driver.

@@ -47,14 +47,17 @@ export const avisoSinPersonal = (c: Ctx): Bloque | null => (c.d.soloVer ? { type
 
 const ETIQUETA = (c: Ctx, x: EncargoAgenda): [string, string] => x.estado === "pend" ? [c.E2("POR RESPONDER", "TO ANSWER"), "action"] : x.cobroPendiente ? [c.E2("COBRO PENDIENTE", "CHARGE PENDING"), "danger"]
   : x.estado === "futuro" ? [c.E2("ACEPTADO", "ACCEPTED"), "neutral"] : x.estado === "cocina" ? [c.E2("EN PREPARACIÓN", "IN PREPARATION"), "signal"]
-    : x.estado === "listo" ? [c.E2("LISTO", "READY"), "signal"] : [c.E2("ENTREGADO", "HANDED OVER"), "neutral"];
+    : x.estado === "listo" ? [c.E2("LISTO", "READY"), "signal"] : x.estado === "camino" ? [c.E2("EN CAMINO", "ON THE WAY"), "action"] : [c.E2("ENTREGADO", "HANDED OVER"), "neutral"];
 
 /* Un encargo en la agenda: su cabecera (abre el detalle) y, debajo, cada cosa que hay que hacer con su texto y su foto. */
 function encargoBloque(c: Ctx, x: EncargoAgenda, conDia: { es: string; en: string } | null): Bloque {
   const { E2, es } = c, [tag, tone] = ETIQUETA(c, x), quien = nombreVisible(x.quien, es), dia = conDia ? `${es ? conDia.es : conDia.en} · ` : "";
-  const cabeza: Fila = { key: x.numero, icon: "calendar", t: `${dia}${x.hora} · ${quien}`, s: `${E2("Encargo", "Special order")} #${x.numero} · ${x.total} · ${x.pago === "app" ? E2("tarjeta", "card") : E2("efectivo al recoger", "cash at pickup")}`,
-    m: x.estado === "pend" && x.responde ? `${E2("RESPONDE ANTES DE ", "REPLY BEFORE ")}${(es ? x.responde.es : x.responde.en).toUpperCase()}` : x.estado === "futuro" ? `${E2("LA PREPARACIÓN EMPIEZA ", "PREPARATION STARTS ")}${(es ? x.empieza.es : x.empieza.en).toUpperCase()}` : undefined,
-    mFg: x.estado === "pend" ? "var(--tl-danger)" : undefined, tag, tone, chev: true, bd: x.estado === "pend" ? "1.5px solid var(--tl-ink)" : undefined, onClick: () => c.det(`ped:${x.numero}`) };
+  // P-2b · Con entrega: la franja, a qué zona (la calle, en su detalle ya aceptado), quién lo lleva, a qué hora sale y si ya pasó sin salir.
+  const lleva = x.modo === "delivery";
+  const donde = lleva ? [x.cerca ? `${x.cerca.zip}${x.cerca.mi != null ? ` · ${x.cerca.mi} mi` : ""}` : "", x.repartidor ? `${E2("lo lleva ", "with ")}${x.repartidor}` : ""].filter(Boolean).join(" · ") : "";
+  const cabeza: Fila = { key: x.numero, icon: lleva ? "truck" : "calendar", t: `${dia}${lleva ? x.franja : x.hora} · ${quien}`, s: `${lleva ? E2("Entrega", "Delivery") : E2("Recoger", "Pickup")} · #${x.numero} · ${x.total} · ${x.pago === "app" ? E2("tarjeta", "card") : E2("efectivo al recoger", "cash at pickup")}${donde ? ` · ${donde}` : ""}`,
+    m: x.noSalio ? E2("PASÓ LA FRANJA Y NO HA SALIDO", "THE WINDOW PASSED AND IT HAS NOT LEFT") : lleva && (x.estado === "cocina" || x.estado === "listo") && x.sale ? `${E2("SALE A LAS ", "LEAVES AT ")}${x.sale}` : x.estado === "pend" && x.responde ? `${E2("RESPONDE ANTES DE ", "REPLY BEFORE ")}${(es ? x.responde.es : x.responde.en).toUpperCase()}` : x.estado === "futuro" ? `${E2("LA PREPARACIÓN EMPIEZA ", "PREPARATION STARTS ")}${(es ? x.empieza.es : x.empieza.en).toUpperCase()}` : undefined,
+    mFg: x.estado === "pend" || x.noSalio ? "var(--tl-danger)" : undefined, tag, tone, chev: true, bd: x.estado === "pend" ? "1.5px solid var(--tl-ink)" : undefined, onClick: () => c.det(`ped:${x.numero}`) };
   const lineas = x.lineas.flatMap((l): Fila[] => {
     const nombre = `${l.q} × ${es ? l.name.es : l.name.en || l.name.es}`;
     return [{ key: l.id, icon: "check", ibg: "var(--tl-paper)", ifg: "rgba(11,14,18,.6)", t: nombre, compact: true, chev: false,

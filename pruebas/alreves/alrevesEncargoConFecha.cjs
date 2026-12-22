@@ -6,7 +6,9 @@ const R = ENT.RAIZ, G = 'encargoConFecha';
 const E = 'apps/web/lib/encargos.ts', F = 'apps/web/lib/fotos-privadas.ts', B = 'apps/web/lib/barrido.ts', U = 'apps/web/lib/datos/purgar.ts', M = 'packages/db/migrations/0543_encargos_con_fecha.sql', MD = 'packages/db/mapa-de-datos.json';
 const PD = 'apps/web/lib/pedir.ts', PS = 'apps/web/lib/pedidos.ts', CI = 'apps/web/lib/encargos-ciclo.ts', CN = 'apps/web/lib/pedido-cancelar.ts', AP = 'apps/web/app/panel/acciones-pedidos.ts', AE = 'apps/web/app/panel/acciones-encargos.ts', M4 = 'packages/db/migrations/0544_encargos_avisos.sql';
 const PA = 'apps/web/app/panel/acciones-apartados.ts', MV = 'packages/db/migrations/0551_encargo_vivo_con_fecha.sql';
-const TA = 'apps/web/lib/apartados.ts', TE = 'apps/web/lib/apartados-encargo.ts', TP = 'apps/web/lib/encargos-panel.ts', M9 = 'packages/db/migrations/0549_encargos_tiendas_codigo.sql';
+const NE = 'apps/web/lib/encargo-no-entregado.ts', NC = 'apps/web/lib/encargo-no-entregado-comun.ts', AP2 = 'apps/web/app/panel/acciones-pedidos.ts', AC2 = 'apps/web/lib/ayuda-cita.ts';
+const RC = 'apps/web/lib/reparto-comun.ts', RP = 'apps/web/lib/repartidor.ts', RO = 'apps/web/lib/repartidor-ofertas.ts', RA = 'apps/web/lib/repartidor-auto.ts', RT = 'apps/web/lib/ruta.ts', AY = 'apps/web/lib/ayuda.ts', RS = 'apps/web/lib/resenas.ts', MS = 'packages/db/migrations/0552_encargos_entrega.sql';
+const TA = 'apps/web/lib/apartados.ts', TE = 'apps/web/lib/apartados-encargo.ts', TP = 'apps/web/lib/encargos-panel.ts', CO = 'apps/web/app/admin/Colas.tsx', M9 = 'packages/db/migrations/0549_encargos_tiendas_codigo.sql';
 const casos = [
   // El cobro y los plazos: un anticipo; cambiar lo guardado; contestar más tarde de lo que dura la retención.
   [G, M, 'check (cobro_pct = 100)', 'check (cobro_pct between 1 and 100)'],
@@ -108,6 +110,78 @@ const casos = [
   [G, TA, 'if (x.encargo) return (await import("./apartados-encargo")).encargoNegocio(', 'if (false) return (await import("./apartados-encargo")).encargoNegocio('],
   [G, M9, "new.details->>'como' = 'encargo' and new.pay_mode = 'app' and new.status = 'confirmed'", "new.details->>'como' = 'encargo' and new.pay_mode = 'app'"],
   [G, TP, ' && !(x.apt && x.pst === "held")', ''],
+  // P-2b (entrega) · Tiendas con entrega; un producto que no se entrega; con cualquiera; en efectivo; en la puerta; con la regla de DoorDash.
+  [G, E, 'if (modo !== "pickup" && !ent) return no(', 'if (false) return no('],
+  [G, E, 'if (!x.canal) return no(', 'if (false) return no('],
+  [G, PD, 'b.who !== "team" || !b.pay_card', '!b.pay_card'],
+  [G, PD, "<> 'always' and", "<> 'nunca' and"],
+  [G, PD, '(modo === "delivery" ? await sinEntregaEncargo(c, b) : null)', 'null'],
+  [G, PD, 'if (!conTarjeta && modo === "delivery")', 'if (false)'],
+  [G, PD, 'p.entrega.drop === "puerta") { await', 'false) { await'],
+  [G, PD, 'let R0 = E ? null : await', 'let R0 = await'],
+  // Sale antes de su día o sin «Listo»: la regla, y cada sitio que la usa; el cobro al ofrecer, tomar y asignar.
+  [G, RC, " and (clock_timestamp() at time zone ec.timezone)::date >= ee.fecha", ''],
+  [G, RC, "in ('ready', 'on_the_way')", "in ('accepted', 'ready', 'on_the_way')"],
+  [G, RP, " and o.status = 'confirmed' and ${encargoEnSuDiaSql(\"o\")}) as activos", " and o.status = 'confirmed') as activos"],
+  [G, RO, ' and ${encargoEnSuDiaSql("o")}\n', '\n'],
+  [G, RA, ' and ${encargoEnSuDiaSql("o")}', ''],
+  [G, RT, ' and ${encargoEnSuDiaSql("o")}', ''],
+  [G, RO, 'if (sale) return { ok: false, msg: sale };', ''],
+  [G, RP, 'if (sale) return { ok: false, msg: sale } as const;', ''],
+  // Los pasos: el repartidor o el panel sin las puertas; sin código ni foto.
+  [G, RP, 'if (o.enc && paso !== "llegue") {', 'if (false) {'],
+  [G, RP, 'if (o.enc && !probada) return', 'if (false) return'],
+  [G, PS, 'if (o.enc && o.mode === "delivery" && (paso === "encamino" || paso === "entregado")) {', 'if (false) {'],
+  // La dirección antes de aceptar: en el pedido y en la agenda.
+  [G, PS, 'o.details?.to?.street && !recorta ?', 'o.details?.to?.street ?'],
+  [G, PS, '&& !recorta ? o.phone', '? o.phone'],
+  [G, TP, "o.details->'to'->>'zip' as zip", "o.details->'to'->>'street' as zip"],
+  // La base: sin día, sin «Listo», sin cobro, sin prueba, en efectivo, en la puerta, la cuenta borrada.
+  [G, MS, "::date < e.fecha then 'dia'", "::date < e.fecha - 30 then 'dia'"],
+  [G, MS, "not in ('ready', 'on_the_way') then 'listo'", "not in ('accepted', 'ready', 'on_the_way') then 'listo'"],
+  [G, MS, "p.status in ('captured', 'partially_refunded')", "p.status in ('held', 'captured', 'partially_refunded')"],
+  [G, MS, 'if m is not null then raise exception', 'if false then raise exception'],
+  [G, MS, "if new.status = 'done' and not exists (", "if false and not exists ("],
+  [G, MS, "and o.pay_mode = 'app' ", ''],
+  [G, MS, "'drop', '') = 'mano'", "'drop', '') <> ''"],
+  [G, MS, "if current_setting('tl.purga', true) = 'si' and encargo_vivo(old.id) then return null; end if;", ''],
+  // La ayuda y la reseña.
+  [G, AY, 'if (wants === "reponer" && o.encargo) return no(', 'if (false) return no('],
+  [G, AY, 'if (h.enc) return no(', 'if (false) return no('],
+  [G, AY, 'o.nollego && reason === "nollego"', 'o.nollego'],
+  // La foto de lo que llegó mal: en cualquier pedido, ajena, usada, sin candado, a medias; el negocio y el equipo de más; avisos, repartidor, Colas y purga.
+  [G, AY, '!o.encargo || !CON_FOTO.includes(reason)', '!CON_FOTO.includes(reason)'],
+  [G, AY, "uploaded_by = $2::uuid and owner_kind = 'user' and private", "$2::uuid is not null and owner_kind = 'user' and private"],
+  [G, AY, "uploaded_by = $2::uuid and owner_kind = 'user' and private", 'uploaded_by = $2::uuid and private'],
+  [G, AY, 'r.damage_photo = media.id) for update`', 'r.damage_photo = media.id)`'],
+  [G, AY, 'if (!m.rowCount) throw new Error("ayuda', 'if (false) throw new Error("ayuda'],
+  [G, AY, 'case when not $3::boolean and ${FOTO_AYUDA_NEGOCIO} then', 'case when $3::boolean is not null then'],
+  [G, F, 'case when ${FOTO_AYUDA_NEGOCIO} then h.business_id end', 'h.business_id'],
+  [G, F, "h.reply_at end, now()) > now() - interval '30 days'", "h.reply_at end, now()) > now() - interval '300 days'"],
+  [G, AY, 'h.number as hnum, b.name as negocio', 'h.number as hnum, ${FOTO()} as adjunta, b.name as negocio'],
+  [G, RP, 'const encargo = x.enc && x.franja', 'const _p = "leerPersonalizado"; const encargo = x.enc && x.franja'],
+  [G, CO, 'h.encargo ? E2("Hablamos', 'false ? E2("Hablamos'],
+  [G, MD, "'com_post', 'help', 'support'", "'com_post', 'support'"],
+  [G, RS, 'then o.scheduled_at + interval', 'then o.sent_at + interval'],
+  // «No se pudo entregar»: de más, de menos, sin candado o al revés, antes de su franja, sin mirar el monto ni la disputa, otra llave, sin anotar, sin quién lo
+  // dice, el barrido que devuelve el resto y sin permiso.
+  [G, NC, 'queda - x.envio - x.propina', 'queda - x.envio'],
+  [G, NC, 'm === "enc_no_llevado" ? queda', 'm === "enc_no_llevado" ? x.cobrado'],
+  [G, NE, 'devuelto: p.ref + pend', 'devuelto: p.ref'],
+  [G, NE, 'const p = await cuentaDe(c, o0.id, true);', 'const p = await cuentaDe(c, o0.id, false);'],
+  [G, NE, 'from operations o where o.id = $1::bigint for update of o`', 'from operations o where o.id = $1::bigint`'],
+  [G, NE, 'if (m === "enc_nadie" && !o.empezo) return no(', 'if (false) return no('],
+  [G, NE, 'if (Number(x.visto) !== monto) return', 'if (false) return'],
+  [G, NE, 'from disputes where payment_id', 'from refunds where payment_id'],
+  [G, NE, '`pcx-${op}`', '`nent-${op}-${Date.now()}`'],
+  [G, NE, 'if (!an.ok) throw new Alto(an.msg);', 'if (!an.ok) return null;'],
+  [G, NE, 'Lo dice ${q', 'Cerrado ${q'],
+  [G, E, "        and coalesce(o.cancel_reason, '') not in ${NO_ENTREGA_SQL}\n", ''],
+  [G, AP2, 'if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cerrar', 'if (false) return no("Cerrar'],
+  // La foto de la ayuda a su plazo.
+  [G, AC2, " or m.url = '/api/medios/privada/' || m.id::text)", ')'],
+  [G, AC2, 'if (!llave || (await fotoAyudaEnUso(m.id, m.url))) return;', 'if (!llave) return;'],
+  [G, AC2, 'where l.media_id = $1::uuid', 'where false and $1::uuid is null'],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {
