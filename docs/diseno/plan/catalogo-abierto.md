@@ -152,3 +152,10 @@ despacho) y las preguntas nuevas al cliente fuera de las de hoy (`ask`): el voca
   palabras, como en vivienda justa; el plan dice su límite (una lista de palabras no lo caza todo) y así se le cuenta al fundador. (3) Lo que YA está servido y cae en
   «abogado» (renta de herramienta, financiamiento y compra a plazos, mesas con depósito, citas por video) NO se apaga por esta clasificación: se lista con lo que
   pasaría y lo decide el fundador.
+- **Mapa de CA-7a (22 dic, lectura del código; se afina al planear):** (1) `license_kinds` es una clave por categoría y sin estado; `licenses` no tiene fecha de vencimiento
+  (solo la de alcohol) ni estado (sale de la ciudad): DH pide clase general, regla por estado y vencimiento comparado en cada consulta, como `alcohol_licencia_vigente`.
+  (2) `age_min` solo admite 0 o 21; las reservas de servicios no lo leen. (3) Impuesto: `cities.tax_rate`, `items.tax_pct` y `tax_rules` no se hablan; la tasa se toma de
+  la fila al pedir. (4) Formas de cobro: la lista vive en el check de `items` (rehecho ya 7 veces), el de 0484, `catalogo-kinds.ts` y cada validador → **tabla por categoría
+  con el motor que la cobra**; el servidor rechaza una forma sin motor (contrato previo a los carriles). (5) Fijos de PA que deciden o cobran: tasa 6, siembras de 600 bp
+  para toda ciudad, salario mínimo 7.25, estado por defecto «PA» en legal, aseguradoras solo de PA → mandato «Reglas por estado». (6) Interruptor propio para: renta con
+  depósito, financiamiento de autos, depósito de mesa y cita por video.
