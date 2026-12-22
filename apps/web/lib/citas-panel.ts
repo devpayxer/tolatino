@@ -151,7 +151,7 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
       // 9n-23 · En la vista del equipo (solo lectura) la situación y la nota privadas no salen (el Super Admin nunca las muestra).
       const priv = !soloLectura();
       return { modo: z.modo ?? "oficina", sit: priv ? p?.reason ?? null : null, nota: priv ? descifrar(p?.note_enc) : null, precio: z.precio ?? { es: "", en: "" }, paso: p?.paso ?? null,
-        honorario: z.k === "fijo" || z.k === "hora" || z.k === "cotiza" ? Number(z.honorario ?? 0) : 0, gov: Number(z.gov ?? 0), hrs: z.hrs ?? null, total: await totalDe(r.id),
+        honorario: z.k === "fijo" || z.k === "hora" ? /* «se cotiza» trae un precio DE PARTIDA («Desde $25 por página»): el total lo escribe la oficina */ Number(z.honorario ?? 0) : 0, gov: Number(z.gov ?? 0), hrs: z.hrs ?? null, total: await totalDe(r.id),
         totalDias: await valor("sp_total_escrito_dias") }; // 9n-5 · cuánto vale el total que se manda (Configuración)
     })() : null,
     sal: d.rubro === "salud" ? await (async () => {
