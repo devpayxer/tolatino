@@ -107,6 +107,7 @@
     "reservation_holds": { "reglas": [ { "col": "user_id", "accion": "borrar", "fusion": "no" } ] },
     "service_requests": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "negocio", "exporta": "solicitudes", "fusion": "mover", "set": { "customer_answers": "null", "customer_plate": "null", "customer_vin": "null", "address_text": "null", "address_ref": "null", "address_geom": "null", "tow_dest": "null", "dest_geom": "null", "form": "quita:nota,acceso,medidas,casa.dir,pieza,parte,lado,medida", "status": "case when status in ('sent', 'answered') then 'cancelled' else status end" } } ] },
     "tax_rules": { "equipo": ["created_by"] },
+    "tax_class_rules": { "equipo": ["created_by"] },
     "waitlist_entries": { "equipo": ["offered_by"], "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "negocio", "exporta": "listas_de_espera", "fusion": "mover" } ] },
     "help_requests": { "equipo": ["reply_by", "resolved_by"], "reglas": [ { "col": "user_id", "accion": "vaciar", "exporta": "ayudas_con_pedidos", "fusion": "mover", "set": { "body": "null" } } ] },
     "job_applications": { "reglas": [ { "col": "user_id", "accion": "vaciar", "exporta": "solicitudes_de_empleo", "fusion": "mover", "set": { "name": "'Cuenta borrada'", "phone": "null", "note": "null", "status": "case when status in ('sent', 'seen', 'interview') then 'withdrawn' else status end" } } ] },

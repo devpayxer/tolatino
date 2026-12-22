@@ -12,6 +12,33 @@ export const usd = (c: number): string => {
    siempre el servidor. */
 export const impuestoDe = (centavos: number, pct: number): number => Math.max(0, Math.round((centavos * (Number(pct) || 0)) / 100));
 
+/* C-b1 (22 dic, 0572) · El impuesto en ENTEROS con una tasa de hasta tres decimales (8.875 %): la misma cuenta que round(centavos × tasa / 100) de la base, sin
+   coma flotante. No dice dónde se redondea: eso lo decide quien llama, como hoy.
+   · tasaEnMilesimas: 8.875 → 8875. Sin tasa (null, undefined), un texto vacío, negativa, de más de 100 o con más de tres decimales → null.
+   · impuestoExacto: el impuesto de una línea SIN redondear, en cienmilésimas de centavo (se suman y se redondean una vez: comida, por grupo).
+   · redondearImpuesto: de ahí a centavos (la mitad sube).
+   · impuestoDeLinea: las dos juntas (mercado, apartados y encargos redondean por línea).
+   Sin tasa el resultado es null, NUNCA 0: quien llama lo rechaza con su mensaje. Guardián impuestoPorClase. */
+export const tasaEnMilesimas = (pct: number | string | null | undefined): number | null => {
+  if (pct === null || pct === undefined || (typeof pct === "string" && !pct.trim())) return null;
+  const x = Number(pct) * 1000, m = Math.round(x);
+  return Number.isFinite(x) && Math.abs(x - m) < 1e-6 && m >= 0 && m <= 100_000 ? m : null;
+};
+export const impuestoExacto = (centavos: number, pct: number | string | null | undefined): number | null => {
+  const m = tasaEnMilesimas(pct);
+  return m === null || !Number.isSafeInteger(centavos) || centavos < 0 || !Number.isSafeInteger(centavos * m) ? null : centavos * m;
+};
+export const redondearImpuesto = (exacto: number): number => { const resto = exacto % 100_000; return (exacto - resto) / 100_000 + (resto >= 50_000 ? 1 : 0); };
+export const impuestoDeLinea = (centavos: number, pct: number | string | null | undefined): number | null => {
+  const e = impuestoExacto(centavos, pct);
+  return e === null ? null : redondearImpuesto(e);
+};
+/* Lo que el equipo escribe como tasa: «8.875» → 8875 milésimas; «0» → 0. Estricto como centesimasDeTexto: «-5», «5 %», «8.8755», «1e1», «8,5» o vacío → null. */
+export const milesimasDeTexto = (t: unknown): number | null => {
+  const m = typeof t === "string" ? /^(\d{1,3})(?:\.(\d{1,3}))?$/.exec(t.trim()) : null;
+  return m ? Number(m[1]) * 1000 + Number((m[2] ?? "").padEnd(3, "0") || "0") : null;
+};
+
 /* BJ (0317) · «Cobrar ahora» sin pérdida, lo que comparten Configuración (config.ts) y Tarifas (reparto-tarifas.ts): el «no» de la base (los triggers
    delivery_rates_sin_perdida, delivery_rate_voids_sin_perdida y platform_config_cobrar_ahora) lleva hint = 'cobrar_ahora_sin_perdida'; pctBp dice
    «3.5 %» desde centésimas de punto. Guardián cobrarAhoraSinPerdida. */
