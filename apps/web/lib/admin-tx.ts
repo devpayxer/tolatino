@@ -2,6 +2,7 @@ import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
 import { qAcceso } from "./acceso-db";
+import { opcionesDeLinea, type OpcionLinea } from "./merc-opciones";
 import { cantidadMedidaDe, type Unidad } from "./oficios-texto";
 
 /* ADM-TX · Transacciones (Super Admin.dc.html secTx / txRow): pedidos, reservaciones y citas (3e: el depósito con
@@ -159,6 +160,21 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
   return { filas: L.rows.map((x) => ({ ...x, cant: x.cant ? cantidadMedidaDe(x.cant) : null, suya: mias.has(x.uid), suyoNeg: negSuyos.has(x.biz) })), total: n.rows[0]!.n, kpi: k.rows[0]! };
 }
 export type ListaTx = Awaited<ReturnType<typeof listaTx>>;
+
+/* P-1 (DA) · El detalle por línea de los pedidos del mercado (una consulta para la página, no una por fila): opciones y centavos de cada línea, en las
+   ciudades de quien mira. La nota de la línea NO se lee aquí: es texto libre del cliente para quien corta. */
+export type LineaMercTx = { id: string; name: { es: string; en: string }; q: number; lb: number | null; lbReal: number | null; unit: number; est: number; final: number; st: "ok" | "out" | "removed"; sustituto: boolean; opc: OpcionLinea[] };
+export async function lineasMercTx(s: Staff, nums: string[]): Promise<Record<string, LineaMercTx[]>> {
+  const N = [...new Set(nums)].filter((x) => /^M-\d{1,10}$/.test(x)).slice(0, 100), out: Record<string, LineaMercTx[]> = {};
+  if (!N.length) return out;
+  const r = await qAcceso<Omit<LineaMercTx, "opc"> & { num: string; ops: unknown }>({ equipo: s.id },
+    `select o.number as num, l.id::text, linea_nombre(l.item_id, l.name, l.operation_id) as name, l.qty as q, l.weight_est::float as lb, l.weight_final::float as "lbReal", l.unit_price_cents as unit,
+            l.line_total_cents as est, l.final_cents as final, l.status as st, l.sub_of is not null as sustituto, l.options as ops
+       from operations o join operation_lines l on l.operation_id = o.id
+      where o.number = any($1::text[]) and o.kind = 'market_order' and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[])) order by l.id`, [N, s.cities]);
+  for (const { num, ops, ...x } of r.rows) (out[num] ??= []).push({ ...x, opc: opcionesDeLinea(ops) });
+  return out;
+}
 
 /* Lo filtrado para exportar (hasta 5,000 filas); el CSV se arma en la acción, con las celdas neutralizadas. */
 export async function filasExportTx(s: Staff, f: FiltrosTx) {
