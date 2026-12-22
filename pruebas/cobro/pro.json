@@ -4,5 +4,5 @@
   "hora": {"va":{"cents":5000,"dur":30,"a":{"hrs":"8-15"}},"cero":"no","mal":[{"cents":5000,"a":{"hrs":"muchas"}}]},
   "pct": {"va":{"cents":3300,"dur":30,"a":{"unit":"caso"}},"cero":"no","mal":[{"cents":5100,"a":{}},{"cents":3300,"a":{"gov":5000}}]},
   "walk": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"si","por":"la atención sin cita puede ser gratis"},
-  "cotiza": {"va":{"cents":5000,"dur":30,"a":{"u":{"es":"página","en":"page"}}},"cero":"si","por":"el total va por escrito en la consulta"}
+  "cotiza": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"si","por":"el total va por escrito en la consulta"}
 }

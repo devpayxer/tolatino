@@ -69,8 +69,6 @@ const of = leer("apps/web/lib/oficios.ts");
 const attrsTxt = /export type Attrs = \{([\s\S]*?)\n\};/.exec(of)?.[1];
 if (!attrsTxt) throw new Error("no encuentro el tipo Attrs en apps/web/lib/oficios.ts");
 const ATTRS = [...attrsTxt.matchAll(/([a-z]+)\?:/g)].map((m) => m[1]);
-// Profesionales: su motor es limpiarSP (servicios.ts). Solo lo que la lista trae de verdad: remoto no (lo dice el negocio), se descuenta, por mes y la unidad.
-const ATTRS_CAT = { "NEG-PRO": ["cred", "mes", "u"] };
 const espTxt = /export const ESP: Record<string, EspClave> = \{([\s\S]*?)\n\};/.exec(leer("apps/web/lib/catalogo-auto-comun.ts"))?.[1];
 if (!espTxt) throw new Error("no encuentro ESP en apps/web/lib/catalogo-auto-comun.ts");
 const ESP = [...espTxt.matchAll(/^\s{2}([a-z0-9_]+): \{/gm)].map((m) => m[1]);
@@ -215,8 +213,7 @@ for (const s of d.subcategorias ?? []) {
     if (t.dur != null && !(Number.isInteger(t.dur) && t.dur >= 5 && t.dur <= 480)) mal(q, "dur: 5–480 o null");
     const a = t.attrs ?? {};
     if (typeof a !== "object" || Array.isArray(a)) mal(q, "attrs es un objeto");
-    const LA = ATTRS_CAT[cat] ?? ATTRS;
-    for (const k of Object.keys(a)) if (!LA.includes(k)) mal(q, `attrs.${k}: clave fuera de Attrs (${LA.join(", ")})`);
+    for (const k of Object.keys(a)) if (!ATTRS.includes(k)) mal(q, `attrs.${k}: clave fuera de Attrs (${ATTRS.join(", ")})`);
     if (a.w !== undefined && !W.includes(a.w)) mal(q, `attrs.w «${a.w}» fuera de ${W.join(", ")}`);
     if (a.pm !== undefined && a.pm !== true) mal(q, "attrs.pm solo va true (la regla de service_templates.attrs, 0498)");
     const p = t.preguntas ?? [];

@@ -20,9 +20,9 @@ type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: B
 const no = (es: string, en: string, extra?: { hora?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
 
 async function attrs(negocio: string, svc: string) {
-  return (await db().query<{ rem: boolean; gov: number; mes: boolean; hrs: string | null; unit: string | null; cred: boolean; u: Bi | null }>(
+  return (await db().query<{ rem: boolean; gov: number; mes: boolean; hrs: string | null; unit: string | null; cred: boolean }>(
     `select coalesce((svc_attrs->>'rem')::boolean, false) as rem, coalesce((svc_attrs->>'gov')::int, 0) as gov, coalesce((svc_attrs->>'mes')::boolean, false) as mes,
-            svc_attrs->>'hrs' as hrs, svc_attrs->>'unit' as unit, svc_attrs->'u' as u, coalesce((svc_attrs->>'cred')::boolean, false) as cred
+            svc_attrs->>'hrs' as hrs, svc_attrs->>'unit' as unit, coalesce((svc_attrs->>'cred')::boolean, false) as cred
        from items where id = $1::bigint and business_id = $2`, [svc, negocio])).rows[0] ?? null;
 }
 
@@ -60,7 +60,7 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     if (!h?.free || !h.who) { await c.query("rollback"); return no("Esa hora ya no está libre. Elige otra.", "That time is no longer open. Pick another.", { hora: true }); }
     const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'appointment' and status = 'pending'`, [userId])).rows[0]?.n ?? 0;
     if (pend >= 3) { await c.query("rollback"); return no("Tienes 3 solicitudes esperando respuesta. Espera a que te contesten.", "You have 3 requests waiting for a reply. Wait for an answer."); }
-    const pr = { k: s.k, cents: s.cents, gov: A.gov, mes: A.mes, hrs: A.hrs, unit: A.unit, cred: A.cred, u: A.u };
+    const pr = { k: s.k, cents: s.cents, gov: A.gov, mes: A.mes, hrs: A.hrs, unit: A.unit, cred: A.cred };
     const P0 = precioPro(pr, true), P1 = precioPro(pr, false);
     // Lo de la consulta: si es una consulta con precio, ese precio (se paga en la oficina); lo demás llega por escrito (4l-2).
     const total = s.k === "cons" || s.k === "walk" ? s.cents : 0, auto = x.pol.auto, ymd = fecha(x.hoy, i);
