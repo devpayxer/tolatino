@@ -1,6 +1,6 @@
 # Productos P-2b: la entrega de los encargos con fecha
 
-Mandato que sigue a P-2 (el motor `lib/encargos.ts` ya guarda `modo`). Borrador del 22 dic; **se revisa antes de construir** (dinero, permisos, dirección).
+Mandato que sigue a P-2 (el motor `lib/encargos.ts` ya guarda `modo`). 22 dic; revisado por otro modelo antes de construir: **«Los cambios de la revisión» mandan** sobre lo de abajo.
 
 ## Qué se construye
 Quien encarga elige **Recoger** o **Entrega** en la hoja de fecha. Con entrega ve su dirección, el cargo de envío y la propina, y el día y la franja en que
@@ -13,6 +13,30 @@ llega. El negocio lo ve en su agenda como «Entrega», lo prepara antes y lo lle
   Se toma: fotos para reclamar. No se toma: «venta final» para un producto dañado.
 - **DoorDash Drive:** entregas programadas por hora o por franja; no publica cuántos días antes ni reglas para pasteles
   ([guía](https://developer.doordash.com/docs/drive/how_to/schedule_deliveries)). Por eso el respaldo queda fuera de P-2b.
+
+## Los cambios de la revisión (mandan)
+**Recortes:** (a) Tiendas sale a su propio mandato (el reparto propio no conoce los apartados: 10 archivos, SQL y un guardián); aquí, solo Comida, y Tiendas dice «solo para recoger».
+(b) No se cambia la dirección: mientras cancelar sea gratis, se cancela y se encarga otra vez. (c) No hay «proponer recoger» ni devolución parcial: si el negocio no puede entregar, cancela y todo
+se devuelve (ya existe). Así ni el modo ni los montos cambian después de guardar. (d) La ayuda conserva su plazo de 7 días.
+1. **El repartidor pasa por las mismas puertas que el panel** (`pasoRepartidor`): recoger y salir exigen el día, «Listo» y el cobro hecho; entregar intenta cobrar y, si sigue pendiente, no entrega.
+   La base también lo exige: un encargo con entrega y el cobro retenido no pasa a en camino ni a entregado.
+2. **«Listo» vale también para entrega** en un encargo (`DESDE`, hoy solo recoger), y «En camino» exige «Listo».
+3. **Quién lo puede tomar:** una sola regla en `reparto-comun.ts` (no es encargo, o está listo **y** ya es su día en la hora del negocio), dentro de `listoParaRepartoSql` (ofertas), y además en
+   `asignarSolos`, `asignarRepartidor`, `misEntregas`, la cuenta de activos, `empezar` (ruta) y el «En camino» del panel. DoorDash queda fuera al no congelar su regla: se prueba, no se toca.
+4. **Si nadie abre:** el repartidor lo anota (ya existe) y el negocio decide: otro intento ese día, entregarlo en el mostrador sin cambiar el modo, o cancelarlo mientras se pueda. Envío y propina
+   no se devuelven por un viaje que se hizo. La pantalla lo dice antes de encargar.
+5. **Avisos y promesa:** «Va en camino» para encargos (plantilla nueva, hoy no sale); lo prometido, la franja de una hora de su fecha (hoy se guardan 10 minutos), también en reseñas.
+6. **Horario:** no hay uno de entrega; la franja va de abrir + viaje a cerrar − el margen del último delivery, y cabe entera. El viaje mueve la hora de «listo», no los días de anticipación.
+7. **Total completo:** subtotal − cupón + impuesto + envío + propina + cargo de servicio + pedido pequeño. Con entrega, sin tarjeta no hay encargo aunque el negocio tome efectivo al recoger.
+8. **En la mano:** no se ofrece «déjalo en la puerta»; el código o la foto son obligatorios en un encargo aunque el negocio no pida prueba en los demás.
+9. **Quién ofrece entrega:** negocio que entrega con su equipo y tiene al menos un repartidor activo; ni «app externa» ni «DoorDash siempre».
+10. **Dirección:** hasta aceptar, el panel enseña código postal y millas; después, completa. Al repartidor, el día, ofrecido o asignado, como en los demás pedidos. Una cuenta borrada con el
+    encargo vivo conserva la dirección hasta terminar, y se comprueba.
+11. **Ayuda:** «No llegó» se abre al pasar la franja, aunque nadie marcó entregado; foto privada opcional para «llegó dañado»; en un encargo se devuelve o se acuerda, sin reposición automática para hoy.
+12. También tocan: `encargos-ciclo.ts`, `encargos-panel.ts`, `avisos.ts`, `resenas.ts`, `ayuda.ts`, `app/panel/Pedidos.tsx` y los textos que hoy dicen «solo para recoger».
+
+**Comprobaciones que cambian:** fuera la 4 y la 7. Se añaden: el repartidor y el panel no salen ni entregan sin día, «Listo» y cobro (por las dos puertas y en la base); marcar «Listo» días antes no lo ofrece;
+se apaga la entrega o se quita al repartidor después de aceptar; la franja pasa sin salir (se avisa y hay salida); la dirección no se ve completa antes de aceptar.
 
 ## Reglas
 1. **Se ofrece** solo si el negocio hace entregas con su equipo, el producto se puede llevar, y la dirección cae en su zona. La zona se comprueba al elegir la dirección, no al pagar.
