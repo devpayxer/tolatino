@@ -226,3 +226,8 @@ no existe en `charge_kinds`, una migración propia («la siguiente libre») con 
 - BU: la red no dejó leer las páginas de las apps; [W] es solo el extracto del buscador y [M] es memoria sin confirmar.
 - No corrí pruebas, build ni consultas: nada de esto está verificado en ejecución. Los días son estimados.
 - P-2 es plan (no hay `lib/encargos.ts` en main); la entrega de flores espera P-2b. S-10 no arranca antes.
+
+## Cierre por categoría y flujos sin mandato (coordinadora, 22 dic)
+- **Cada categoría termina con su propio mandato de cierre**, como el E de Auto: alta, página, panel, Super Admin, Mi cuenta, ayuda, una prueba por
+  familia, comparación con dos apps grandes y capturas. Cargar la lista no cierra la categoría.
+- **Sin mandato todavía:** (1) Doctores: sala de video para consultas; (2) Profesionales: tarifa y tipo de cambio de remesas (con licencia y abogado).

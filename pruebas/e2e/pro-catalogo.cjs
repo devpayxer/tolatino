@@ -99,7 +99,7 @@ async function enLaBase() {
     await q(`update businesses set temp_closed_until = null, category_attrs = (category_attrs - 'prox') || '{"tarjeta":{"eta":{"es":"Sin cita","en":"Walk in"}}}' where id = $1`, [NEG]); await PH.recalcularProxima(NEG); await PH.barrerProximaHora(); t2 = await T0(); ok(t2.e.es === 'Sin cita' && !t2.p, 'la etiqueta que puso el negocio no se toca');
     ok(PH.etiquetaProxima('2026-10-05', 9, 660, true).es === 'Consulta lun 5 oct · 11 AM' && PH.etiquetaProxima('2026-10-05', 9, 660, false).en === 'Appointment Mon Oct 5 · 11 AM' && PH.etiquetaProxima('2026-10-05', 1, 630, true).en === 'Consult tomorrow · 10:30 AM', 'mañana, por su día o con su fecha, en los dos idiomas');
     const SEM = fs.readFileSync(path.join(ENT.RAIZ, 'infra/pruebas/semilla/0001_negocios.sql'), 'utf8').split('\n').filter((l) => l.startsWith('values (') && l.includes("'NEG-PRO'"));
-    ok(SEM.length > 20 && !SEM.some((l) => /"eta":\{"es":"[^"]*(\d (AM|PM)|mañana|martes|lunes|esta semana)/.test(l)), 'la semilla de Profesionales no trae ningún día ni hora escritos a mano');
+    ok(SEM.length > 20 && !SEM.some((l) => /"eta":\{"es":"[^"]*(\d (AM|PM)|mañana|martes|lunes|esta semana|espera ~)/.test(l)), 'la semilla de Profesionales no trae ningún día, hora ni espera escritos a mano');
 
     await enciende(false);
     ok((await PP.proPublico(NEG)).servicios.length === 3, 'con la categoría apagada, lo que ya tiene precio sigue saliendo');

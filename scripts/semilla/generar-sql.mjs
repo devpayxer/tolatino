@@ -14,6 +14,8 @@ const arr = (a) => `array[${(a || []).map(q).join(",")}]::text[]`;
 /* S-2 · Un día o una hora en la tarjeta sale de la agenda (lib/proxima-hora.ts), nunca de la semilla. Lo que es del servicio («Sin cita», «Hoy mismo») se queda. */
 const CON_FECHA = /\b(hoy(?! mismo)|mañana|esta semana|fin de semana|lun(es)?|mar(tes)?|mi[eé](rcoles)?|jue(ves)?|vie(rnes)?|s[aá]b(ado)?|dom(ingo)?)(?![a-záéíóúñ])/i;
 for (const b of N) if (b.category_id === "NEG-PRO" && CON_FECHA.test(b.category_attrs?.tarjeta?.eta?.es ?? "")) delete b.category_attrs.tarjeta.eta;
+// Tampoco una espera en minutos que nadie mide: queda «Sin cita».
+for (const b of N) { const e = b.category_id === "NEG-PRO" && b.category_attrs?.tarjeta?.eta; if (e && /espera ~/.test(e.es)) b.category_attrs.tarjeta.eta = { es: e.es.split(" · ")[0], en: e.en.split(" · ")[0] }; }
 let sql = `-- GENERADO por scripts/semilla/generar-sql.mjs — semilla SOLO del sandbox (decisión I). No editar a mano.
 begin;
 `;
