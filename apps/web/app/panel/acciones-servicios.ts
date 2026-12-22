@@ -111,9 +111,10 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       t: { es: txt(g?.t, 30), en: txt(g?.tEn, 30) },
       o: (Array.isArray(g?.o) ? g.o : []).slice(0, 5).map((o) => ({ n: { es: txt(o?.n, 30), en: txt(o?.nEn, 30) }, p: ent(Number(o?.p) * 100, -20000, 50000, 0), m: ent(o?.m, -120, 240, 0) })).filter((o) => o.n.es),
     })).filter((g) => g.t.es && g.o.length >= 2);
-    // S-1 · Lo del catálogo tampoco queda en $0 con las opciones que restan (la reserva lo rechaza igual: lib/citas.ts calcular).
-    const menor = opts.reduce((n, g) => n + Math.min(...g.o.map((o) => o.p)), 0), precios = [cents2, ...Object.values(p?.hacen ?? {}).filter((v) => Number(v) > 0).map((v) => Math.round(Number(v) * 100))].filter((v) => v > 0);
-    if (delCat && precios.length && Math.min(...precios) + menor <= 0) return no("Con esas opciones el precio queda en $0. Baja menos el precio.", "With those options the price drops to $0. Lower it by less.");
+    // S-1 · Lo del catálogo tampoco queda en $0 con las opciones que restan, y ningún servicio baja de $0 (la reserva lo rechaza igual: lib/citas.ts calcular).
+    const menor = opts.reduce((n, g) => n + Math.min(...g.o.map((o) => o.p)), 0), suyos = Object.values(p?.hacen ?? {}).filter((v) => v != null && Number(v) >= 0).map((v) => Math.round(Number(v) * 100));
+    const precios = delCat ? [cents2, ...suyos].filter((v) => v > 0) : cents2 > 0 || !suyos.length ? [cents2, ...suyos] : suyos;
+    if (precios.length && Math.min(...precios) + menor < (delCat ? 1 : 0)) return no("Con esas opciones el precio queda en $0. Baja menos el precio.", "With those options the price drops to $0. Lower it by less.");
     // La peor combinación (el precio más barato, también el de cada silla, con la opción más barata de cada grupo) nunca queda en $0 o menos.
     if (!extra && k !== "pct") {
       const sillas = Object.values(p?.hacen ?? {}).filter((v) => v !== -1).map((v) => (v == null ? cents2 : ent(Number(v) * 100, 0, 1_000_000, 0)));

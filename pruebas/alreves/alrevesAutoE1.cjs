@@ -49,8 +49,13 @@ const casos = [
   [D, VP, "SERVICIO_BELLEZA = (i: string) => `${i}.module = 'svc' and ${CON_PRECIO_CATALOGO(i)} and ", "SERVICIO_BELLEZA = (i: string) => `${i}.module = 'svc' and "],
   [D, 'apps/web/lib/citas.ts', 'cents: h.cents ?? s.cents })).filter(precio)', 'cents: h.cents ?? s.cents }))'],
   [D, 'apps/web/lib/citas.ts', '=> !s.cat || h.cents > 0 || (h.cents === 0 && s.gratis);', '=> !s.cat || h.cents >= 0;'],
-  [D, 'apps/web/lib/citas.ts', 'if (s.cat && (cents < 0 || (!cents && !s.gratis))) return null;', ''], // una opción que resta lo deja en $0
-  [D, 'apps/web/lib/citas.ts', '(!cents && !s.gratis)', 'false'], // en $0 solo lo que el negocio marcó «Gratis»
+  [D, 'apps/web/lib/citas.ts', 'if (!cents && (base > 0 || (s.cat && !s.gratis))) return null;', ''], // una opción que resta lo deja en $0
+  [D, 'apps/web/lib/citas.ts', '(s.cat && !s.gratis)', 'false'], // en $0 solo lo que el negocio marcó «Gratis»
+  [D, 'apps/web/lib/citas.ts', 'base > 0 || (s.cat', '(s.cat'], // una opción que resta deja en $0 un servicio propio
+  [D, 'apps/web/lib/citas.ts', 'quien.id, !!cam)', 'quien.id, true)'], // S-1b · una reserva nueva se salta la regla del precio
+  [D, 'apps/web/lib/citas.ts', 'if (cents < 0) return null;', ''], // S-1b · el servicio con sus opciones baja de $0
+  [D, 'apps/web/lib/citas.ts', 'return { cents, dur: Math.max(5, Math.min(600, dur))', 'return { cents: Math.max(0, cents), dur: Math.max(5, Math.min(600, dur))'], // S-1b · el total se recorta
+  [D, 'apps/web/lib/citas.ts', 'if (!calc) { await c.query("rollback"); return no("Con esas opciones', 'if (false) { await c.query("rollback"); return no("Con esas opciones'], // S-1b · al enviar no se mira
   [D, VP, "'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;\n/* 9t · Mercados", "'live'`;\n/* 9t · Mercados"], // menu · un plato de plantilla a $0 sale
   [D, VP, "'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;\nexport const ARTICULO_TIENDA_VIVO", "'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents < 0)`;\nexport const ARTICULO_TIENDA_VIVO"], // shop · un producto de plantilla a $0 sale en Mercados
   // Arreglo de CA-5 (hallazgos 1 y 2: lo propio del alta, sin plantilla) · un caso por motor

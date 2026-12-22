@@ -42,9 +42,10 @@ export function precio(s: ServicioPub, extras: ServicioPub[], h: Pick<Hoja, "opt
   s.opts.forEach((g, gi) => { const o = g.o[h.opts[String(gi)] ?? -1]; if (o) { cambios.push(o.p); dur += o.m; } });
   // Ningún total se recorta a $0 (lib/total-servicio.ts): si las opciones restan el precio entero o más, no hay total y no se puede pedir.
   const conOp = totalSinRecorte(cents, cambios);
+  const vale = conOp !== null && (conOp > 0 || !s.cat || s.gratis); // S-1b · la misma regla del servidor (lib/citas.ts calcular): sin precio válido no se reserva
   cents = conOp ?? 0;
   for (const id of h.adds) { const a = extras.find((z) => z.id === id); if (a) { cents += persona ? a.hacen.find((x) => x.id === persona)?.cents ?? a.cents : a.cents; dur += a.dur; } }
-  return { cents, dur: Math.max(5, dur), ok: conOp !== null && (base != null || !persona) };
+  return { cents, dur: Math.max(5, dur), ok: vale && (base != null || !persona) };
 }
 export function citaUrl(negocio: string, h: Hoja) {
   const q = new URLSearchParams({ s: h.svc });
@@ -271,7 +272,7 @@ export function SvcHoja({ v }: { v: Svc }) {
   const rango = (() => { const ps = cand.map((p) => precio(s, cp.extras, q, p.id).cents); const lo = Math.min(...ps), hi = Math.max(...ps); return lo === hi ? dinero(lo) : `${dinero(lo)}–${dinero(hi)}`; })();
   const total = !P.ok ? E2("No disponible", "Not available") : s.gratis && !P.cents ? E2("Gratis", "Free") : v.silla && !own ? rango : dinero(P.cents);
   const stfName = !v.silla && q.con && q.con !== "any" ? cp.gente.find((p) => p.id === q.con)?.corto : null;
-  const cta = pend ? `${E2("Elige: ", "Choose: ")}${pend.title.toLowerCase()}` : !P.ok ? E2("Elige otra opción", "Choose another option") : needWho ? E2("Elige con quién", "Choose who") : E2("Elegir día y hora", "Choose day and time");
+  const cta = pend ? `${E2("Elige: ", "Choose: ")}${pend.title.toLowerCase()}` : needWho ? E2("Elige con quién", "Choose who") : !P.ok ? E2("Elige otra opción", "Choose another option") : E2("Elegir día y hora", "Choose day and time");
   const go = () => { if (pend || needWho || !P.ok) return; router.push(citaUrl(cp.negocio.id, { ...q, con: v.silla ? q.con : q.con ?? "any" })); };
   const lbl = { req: E2("OBLIGATORIO", "REQUIRED"), ready: E2("LISTO", "DONE") };
   const meta = `${durL(P.dur)}${v.silla && !own ? E2(` · varía por ${v.w.uno}`, ` · varies by ${v.w.uno}`) : ""}`.toUpperCase();
@@ -328,7 +329,7 @@ export function SvcHoja({ v }: { v: Svc }) {
   const pie = (
     <div className="flex flex-none items-center gap-3.5 border-t border-ink/[.08] bg-white px-4 pb-[22px] pt-3 lg:pb-4">
       <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{durL(P.dur).toUpperCase()}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{total}</div></div>
-      <div className="flex min-w-0 flex-1"><Button block disabled={!!pend || needWho} onClick={go}>{cta}</Button></div>
+      <div className="flex min-w-0 flex-1"><Button block disabled={!!pend || needWho || !P.ok} onClick={go}>{cta}</Button></div>
     </div>
   );
   return (

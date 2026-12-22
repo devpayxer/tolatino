@@ -179,7 +179,7 @@ async function miaCita(c: Q, x: Ctx, userId: string): Promise<MiaCita | null> {
 
 /* ── Precio y tiempo de lo elegido con una persona (el mismo cálculo al mostrar y al enviar) ── */
 export type Eleccion = { svc: string; opts: Record<string, number>; adds: string[] };
-export function calcular(s: ServicioPub, extras: ServicioPub[], e: Eleccion, persona: string | null) {
+export function calcular(s: ServicioPub, extras: ServicioPub[], e: Eleccion, persona: string | null, soloHora = false) {
   const base = persona ? s.hacen.find((h) => h.id === persona)?.cents : Math.min(...s.hacen.map((h) => h.cents));
   if (base == null) return null;
   let cents = base, dur = s.dur;
@@ -190,7 +190,10 @@ export function calcular(s: ServicioPub, extras: ServicioPub[], e: Eleccion, per
     if (!o) return null; // cada grupo es obligatorio: «Elige 1»
     cents += o.p; dur += o.m; ol.push({ g: g.t, o: o.n, p: o.p });
   }
-  if (s.cat && (cents < 0 || (!cents && !s.gratis))) return null; // S-1 · una opción que resta no deja en $0 un servicio del catálogo (sí lo que el negocio marcó «Gratis»)
+  if (!soloHora) { // S-1b · cambiar la hora de una cita ya hecha no recalcula ni guarda su total: solo usa la duración
+  if (cents < 0) return null; // S-1b · el servicio con sus opciones nunca baja de $0: sin precio válido no hay total (tampoco se recorta)
+  if (!cents && (base > 0 || (s.cat && !s.gratis))) return null; // S-1, CZ · ni en $0: a $0 solo lo que el negocio marcó «Gratis» o su servicio propio que ya era $0
+  }
   const al: { id: string; name: Bi; cents: number; dur: number }[] = [];
   for (const id of [...new Set(e.adds)]) {
     const a = extras.find((z) => z.id === id);
@@ -198,7 +201,7 @@ export function calcular(s: ServicioPub, extras: ServicioPub[], e: Eleccion, per
     const ac = persona ? a.hacen.find((h) => h.id === persona)?.cents ?? a.cents : a.cents;
     cents += ac; dur += a.dur; al.push({ id: a.id, name: a.name, cents: ac, dur: a.dur });
   }
-  return { cents: Math.max(0, cents), dur: Math.max(5, Math.min(600, dur)), base, ol, al };
+  return { cents, dur: Math.max(5, Math.min(600, dur)), base, ol, al };
 }
 
 /* ── Disponibilidad ── */
@@ -270,7 +273,7 @@ export async function preparar(c: Q, negocio: string, q: Pedido, sinOp?: string 
   const elegido = q.con !== "any" ? hacen.find((p) => p.id === q.con) ?? null : null;
   // Con sillas rentadas siempre se elige con quién; con empleados, «Cualquiera» si el negocio lo deja.
   const cand = elegido ? [elegido] : x.model === "chair" ? [] : hacen;
-  const calc = calcular(s, extras, q, elegido?.id ?? null);
+  const calc = calcular(s, extras, q, elegido?.id ?? null, !!sinOp);
   // El tiempo entre citas: el del servicio (no se le muestra al cliente).
   const buf = (await c.query<{ b: number }>(`select buffer_min as b from items where id = $1::bigint`, [s.id])).rows[0]?.b ?? 0;
   return { x, G, s, extras, cand, elegido, calc, buf, occ: await ocupadas(c, x, sinOp) };
@@ -358,7 +361,8 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
     if (!h?.free || !h.who) { await c.query("rollback"); return no("Esa hora ya no está libre. Elige otra.", "That time is no longer open. Pick another.", { hora: true }); }
     const quien = P.G.find((p) => p.id === h.who)!;
     // Con «Cualquiera» el precio es el de quien queda (con empleados es el mismo del local).
-    const calc = calcular(P.s, P.extras, { svc: f.svc, opts, adds }, quien.id)!;
+    const calc = calcular(P.s, P.extras, { svc: f.svc, opts, adds }, quien.id, !!cam);
+    if (!calc) { await c.query("rollback"); return no("Con esas opciones no hay precio con esa persona. Elige otra opción u otra persona.", "Those options have no price with that person. Choose another option or person."); }
     if (cam) {
       const ymd0 = fecha(P.x.hoy, i), at = `(($2::date + make_interval(mins => $3::int)) at time zone $4)`;
       if (cam.status === "pending" || quien.auto) {
