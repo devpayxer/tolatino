@@ -1,7 +1,7 @@
 # Pedir una cita · Booking an appointment
 
 _Pantallas: página del negocio › **Servicios** (por servicio / por barbero), la hoja del servicio, **Booking** (`/n/{negocio}/cita`: Día y hora →
-Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 20 dic 2026. Audiencia: vecino. Tema: citas._
+Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 22 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 - **Servicios:** cada servicio con su tiempo y su precio. Si el local renta sillas, ves el rango («$22–$28») y cuántos
@@ -29,6 +29,8 @@ Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 20 dic 2
 | No quedan horas en 14 días | «Avísame si se libera una hora»: te avisamos en Avisos y por SMS si lo tienes encendido. |
 | Tienes 3 solicitudes sin respuesta | No se puede pedir otra hasta que te contesten. |
 | El negocio no toma citas en línea (pausado, sin cupo del plan) | No sale Booking: «llama o pasa por el local». |
+| Tatuajes y perforaciones (cuando su lista está encendida) | Marcas que tienes 18 años o más (o que los tiene la persona para quien es); no se puede reservar para un niño. El negocio puede pedir identificación. |
+| El servicio trae preguntas o pide una foto | Las contestas en Detalles, sin teléfonos. Si la foto es obligatoria, lo dice y no se envía sin ella. El negocio ve lo que contestaste. |
 | Silla rentada | El depósito va a la cuenta de cobro de esa silla; si la silla no la conectó, no pide depósito en línea (ver `silla-propia.md`). |
 
 ## Preguntas frecuentes
@@ -63,6 +65,8 @@ Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 20 dic 2
 | No times left in 14 days | «Tell me if a time opens up»: we notify you in Alerts and by SMS if you have it turned on. |
 | You have 3 requests without a reply | You can't request another until they reply. |
 | The business doesn't take online appointments (paused, no spot in the plan) | Booking doesn't show: «call or stop by the shop». |
+| Tattoos and piercings (once their list is on) | You check that you are 18 or older (or that the person it is for is); it can't be booked for a child. The business may ask for ID. |
+| The service has questions or asks for a photo | You answer them in Details, without phone numbers. If the photo is required, it says so and the request isn't sent without it. The business sees your answers. |
 | Rented chair | The deposit goes to that chair's payout account; if the chair didn't connect one, it doesn't ask for an online deposit (see `silla-propia.md`). |
 
 ### FAQ
