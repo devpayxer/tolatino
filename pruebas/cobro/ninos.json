@@ -1,0 +1,7 @@
+{
+  "curso": {"va":{"cents":20000,"dur":30,"a":{"sem":8,"dep":0}},"cero":"no","mal":[{"cents":20000,"a":{"dep":0}},{"cents":20000,"a":{"sem":8,"dep":20000}}]},
+  "mes": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"si","por":"$0 es «Gratis si calificas» (Head Start, evaluaciones)"},
+  "semana": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"si","por":"$0 es «Gratis si calificas» (Head Start, evaluaciones)"},
+  "clase": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"si","por":"$0 es «Gratis si calificas» (Head Start, evaluaciones)"},
+  "hora": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"si","por":"$0 es «Gratis si calificas» (Head Start, evaluaciones)"}
+}

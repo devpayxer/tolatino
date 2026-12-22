@@ -1,0 +1,8 @@
+/* Formas de cobro de Niños: su propia lista, aunque hoy sea igual a la de Educación (limpiarInsc valida contra la de su rubro). */
+import type { CobroCat } from "./tipo";
+export const NINOS = {
+  cat: "NEG-NINOS",
+  motor: "apps/web/lib/servicios.ts#limpiarInsc",
+  kinds: ["curso", "mes", "semana", "clase", "hora"],
+  etiquetas: {},
+} as const satisfies CobroCat;

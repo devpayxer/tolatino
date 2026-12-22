@@ -13,7 +13,7 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ‚ú
 const espera = async (f, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
 const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
 const contiene = (p, t, ms) => espera(async () => (await texto(p)).includes(t), ms);
-const ADM = '5705550199', LECTURA = '5705550693', SUB = 'NEG-AUTO-03', OTRA = 'NEG-HOGAR-01', MOT = 'Prueba A2 [adm-auto-cat]';
+const ADM = '5705550199', LECTURA = '5705550693', SUB = 'NEG-AUTO-03', OTRA = 'NEG-BELL-01', MOT = 'Prueba A2 [adm-auto-cat]';
 
 (async () => {
   require('../lib/negocio-nuevo.cjs').equipo('5705550693'); // Luc√≠a (Solo lectura) no es de la semilla: la prueba la crea (en el CI la base es nueva)

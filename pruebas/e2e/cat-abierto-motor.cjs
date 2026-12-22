@@ -53,6 +53,9 @@ const parte = (m) => console.log(`\n${m}`);
     const sql = gen('--fuente', 'pruebas/catalogo/prueba.json', '--sql');
     const sqlM = gen('--fuente', 'pruebas/catalogo/pruebaproductos.json', '--sql');
     ok(/insert into catalog_families/.test(sql) && !/module, unit, shop_kind/.test(sql) && /module, unit, shop_kind/.test(sqlM), 'prueba.json (Salud) da familias y servicios; pruebaproductos.json (Mercados), productos');
+    // Una lista grande por tubería sale ENTERA (22 dic: process.exit la cortaba en 64 KB sin avisar). La de Auto sin comentarios ya pasa de ese tamaño.
+    const largo = require('child_process').spawnSync('bash', ['-c', `node scripts/catalogo/generar.mjs --fuente packages/db/catalogo/auto.json --sql | cat`], { cwd: R, encoding: 'utf8', maxBuffer: 64e6 }).stdout;
+    ok(largo.length > 65536 && /commit;\s*$/.test(largo), `una lista grande sale entera por una tubería (${largo.length} caracteres, termina en commit)`);
     let malo = null;
     try { gen('--fuente', 'pruebas/catalogo/prueba.json'); } catch (e) { malo = e.status; }
     ok(malo === 1, 'un archivo fuera de packages/db/catalogo no hace migración (solo --sql)');
@@ -86,7 +89,7 @@ const parte = (m) => console.log(`\n${m}`);
     parte('3 · validarPerfil con las reglas de la categoría');
     const rs = await reglas('NEG-SALUD'), ra = await reglas('NEG-AUTO');
     ok(rs.kinds.join() === 'cons,tele,walk,free,proc', `las formas de cobrar de Salud son las de limpiarSP (${rs.kinds.join(', ')})`);
-    ok(KS.kindsDe('NEG-FE').join() === 'clase,fijo,curso' && KS.kindsDe('NEG-EDU').join() === INS.KINDS_INSC.join() && KS.kindsDe('NEG-FOOD').length === 0, 'Iglesias, inscripciones y Comida: las de su motor (Comida, ninguna)');
+    ok(KS.kindsDe('NEG-FE').join() === 'clase,fijo,curso' && KS.kindsDe('NEG-EDU').join() === INS.KINDS_INSC_RUB.edu.join() && KS.kindsDe('NEG-FOOD').length === 0, 'Iglesias, inscripciones y Comida: las de su motor (Comida, ninguna)');
     const vp = (r, p) => CS.validarPerfil(r, { cta: 'reservar', ask: {}, biz: [], ...p });
     ok(vp(rs, { familia: 'consulta', kinds: ['cons'] }).ok, 'un perfil de Salud con su familia y su forma de cobrar entra');
     ok(!vp(rs, { familia: 'taller', kinds: ['cons'] }).ok, 'una familia de Auto en Salud se rechaza');

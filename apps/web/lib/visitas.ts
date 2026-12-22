@@ -28,7 +28,7 @@ export type PedidoVisita = { svc: string; opts: Record<string, number>; adds: nu
 async function servicio(c: Q, negocio: string, id: string, conPre = false) {
   return (await c.query<OficioPub & { cat: string }>(
     `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
-            i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, b.category_id as cat
+            i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, i.is_free as gratis, b.category_id as cat
        from items i join businesses b on b.id = i.business_id
       where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and (${conPre ? "true" : CON_PRECIO_CATALOGO("i")})`, [id, negocio])).rows[0] ?? null;
 }

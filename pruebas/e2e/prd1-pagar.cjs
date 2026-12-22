@@ -222,6 +222,14 @@ const hex = (n) => crypto.randomBytes(n).toString('hex');
     await cerrar(); N = await listo(); p = await pago(N); await db.query(`update payments set status = 'released', released_at = now() where id = $1::bigint`, [p.id]);
     const k0 = await codigo(N), rr = await Promise.all([panel(N, { que: 'recogio', codigo: k0 }), panel(N, { que: 'recogio', codigo: k0 })]); o = await op(N);
     ok(rr.filter((x) => x.caja?.monto === o.tot).length === 1 && o.pay === 'local' && await avisos(N, 'apt_recogido') === 0 && await avisos(N, 'apt_caja') === 1, 'ya no estaba retenido: a la caja, sin entregarlo como pagado (dos toques, un aviso)', { rr, o });
+    // El mismo choque varias veces: ninguno de los dos toques se cae por esperar al otro.
+    let limpios = 0;
+    for (let i = 0; i < 12; i++) {
+      await cerrar(); N = await listo(); p = await pago(N); await db.query(`update payments set status = 'released', released_at = now() where id = $1::bigint`, [p.id]);
+      const kk = await codigo(N), z = await Promise.allSettled([panel(N, { que: 'recogio', codigo: kk }), panel(N, { que: 'recogio', codigo: kk })]);
+      if (z.every((y) => y.status === 'fulfilled') && (await op(N)).pay === 'local') limpios++;
+    }
+    ok(limpios === 12, 'dos toques a la vez, 12 veces: ninguno se bloquea con el otro', limpios);
     // Entregado hace más de una hora y sin cobro: ya se fue; no se reabre, lo mira el equipo.
     await cerrar(); N = await listo(); o = await op(N); p = await pago(N);
     await db.query(`update operations set status = 'done', stage = 'picked_up', done_at = now() - interval '2 hours' where id = $1::bigint`, [o.id]); await db.query(`update payments set status = 'released', released_at = now() where id = $1::bigint`, [p.id]);

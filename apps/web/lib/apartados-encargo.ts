@@ -221,6 +221,8 @@ async function entregarEncargo(x: XApt, negocio: string, a: { codigo?: string | 
   if (antes?.ok && antes.st === "held") await terminarAceptar(x.op);
   const codigo = String(a.codigo ?? "").replace(/\D/g, "").slice(0, 8), porId = a.identificacion === true, max = await valor("entrega_codigo_intentos");
   const r = await txAcceso({ negocio }, async (c): Promise<ResNegocioApt> => {
+    // Primero el cobro y después la operación, como el resto de lo que mueve dinero (cobros.ts, pasarACaja): dos toques a la vez se esperan en vez de bloquearse entre sí.
+    await c.query(`select 1 from payments where operation_id = $1::bigint and kind = 'full' order by id for update`, [x.op]);
     const o = await conCandado(c, x.op, negocio);
     if (!o || o.status !== "confirmed") return YA_CAMBIO;
     if (!o.dia) return no("Es un encargo para otro día: se entrega en su fecha.", "This special order is for another day: hand it over on its date.");

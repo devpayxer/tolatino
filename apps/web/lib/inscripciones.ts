@@ -7,7 +7,7 @@ import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, sin
 import { TIPO_SQL } from "./tipo-negocio";
 import { db, tx } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
-import { etiquetaGrupo, fechaCorta, horaInsc, rubroInsc, sumarDiasI, usdI, type Bi, type KindInsc, type RubroInsc } from "./inscripciones-comun";
+import { etiquetaGrupo, fechaCorta, horaInsc, KINDS_INSC, rubroInsc, sumarDiasI, usdI, type Bi, type KindInsc, type RubroInsc } from "./inscripciones-comun";
 import { esCuidado, kindNinosDe, type KindNinos } from "./ninos-comun";
 import { guardarNino, guardarNotaFe, limpiarNino } from "./ninos-privado";
 import { kindFeDe } from "./fe-comun";
@@ -67,9 +67,9 @@ const SVC_SQL = `select i.id::text, i.svc_kind as k, i.name, i.price_cents as ce
             coalesce((i.svc_attrs->>'oficial')::boolean, false) as oficial, coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.photos[1] as foto,
             i.svc_attrs->>'fe' as fe, (i.svc_attrs ? 'dur') as dur
        from items i where i.business_id = $1 and i.id = $2::bigint and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra
-        and i.svc_kind in ('curso', 'mes', 'semana', 'clase', 'hora') and ${CON_PRECIO_CATALOGO("i")}`;
+        and i.svc_kind = any($3::text[]) and ${CON_PRECIO_CATALOGO("i")}`;
 async function servicio(c: Q, negocio: string, id: string): Promise<Svc | null> {
-  return (await c.query<Svc>(SVC_SQL, [negocio, id])).rows[0] ?? null;
+  return (await c.query<Svc>(SVC_SQL, [negocio, id, KINDS_INSC])).rows[0] ?? null;
 }
 /* Los grupos del servicio que todavía se pueden pedir, con sus cupos libres (menos las ofertas vivas de la lista de espera). */
 export type GrupoB = { id: string; label: Bi; inicio: string; fin: string | null; dows: number[]; min: number | null; libres: number; empezo: boolean; mia: boolean };

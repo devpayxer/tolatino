@@ -20,6 +20,9 @@ const REGLAS: readonly (readonly [RegExp, (m: RegExpExecArray) => Par])[] = [
     ["Esa subcategoría tiene perfil, servicios sugeridos o servicios de negocios: no se mueve de categoría.", "That subcategory has a profile, suggested services or businesses’ services: it can’t move to another category."]],
   [/^Este producto salió de los sugeridos y no tiene precio/, () =>
     ["Este producto salió de los sugeridos y no tiene precio: no se vende hasta que tenga precio.", "This product left the suggestions and has no price: it isn’t sold until it has one."]],
+  // 0527 · charge_kinds_del_catalogo: una forma de cobro que no existe (o que no es del catálogo) en un perfil o un sugerido.
+  [/^La forma de cobro «(.+)» no existe en el catálogo\.$/, (m) =>
+    [`La forma de cobro «${m[1]}» no existe en el catálogo: elige otra.`, `The way to charge “${m[1]}” doesn’t exist in the catalog: pick another one.`]],
   // 0520 · subcategories_tipo_ok: el tipo de la subcategoría tiene que ser uno encendido de su categoría.
   [/^subcategoría \S+: \S+ tiene tipos de negocio, el tipo no puede quedar vacío$/, () =>
     ["Esta categoría tiene tipos de negocio: la subcategoría necesita el suyo.", "This category has business types: the subcategory needs one."]],

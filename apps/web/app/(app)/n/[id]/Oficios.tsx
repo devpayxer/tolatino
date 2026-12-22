@@ -71,6 +71,7 @@ export function compatCasa(op: OficiosPublico, c: Casa | null, es: boolean) {
 /* El depósito que verá el cliente (diseño depOf; el servidor decide el de verdad). */
 export function depositoVer(op: OficiosPublico, s: OficioPub, precio: number) {
   const pol = op.pol;
+  if (s.gratis) return 0;
   if (!pol.dep || s.a?.walk || ["grua", "emer", "plan"].includes(s.k)) return 0;
   if (pol.kinds?.length && !pol.kinds.includes(s.k)) return 0;
   if (pol.min && precio < pol.min) return 0;
@@ -266,7 +267,7 @@ export function OfHoja({ v }: { v: Of }) {
   s.opts.forEach((g, gi) => { const o = g.o[q.opts[String(gi)] ?? -1]; if (o) { total += o.p; dur += o.m; } });
   q.adds.forEach((i) => { const x = extras[i]; if (x) { total += x.p; dur += x.m; } });
   const precioOk = !a.sz || szIdx != null;
-  const totalL = s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${["desde", "pres"].includes(s.k) ? E2("Desde ", "From ") : ""}${s.k === "hora" ? `${dinero(total)}/h` : s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : E2("Gratis", "Free")}` : `${E2("Desde ", "From ")}${dinero(a.sz![0]!)}`;
+  const totalL = s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${["desde", "pres"].includes(s.k) && total > 0 ? E2("Desde ", "From ") : ""}${s.k === "hora" ? `${dinero(total)}/h` : s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : E2("Gratis", "Free")}` : `${E2("Desde ", "From ")}${dinero(a.sz![0]!)}`;
   const dep = depositoVer(op, s, total);
   const pend = groups.find((g) => !g.done), bad = !!cpU && !cpU.ok, sinDato = auto ? vehM === "req" && !v.veh : !v.casa;
   // Lo que no tiene Booking en este bloque: la grúa y «solo sin cita» se llaman o se visitan; emergencia, presupuesto a

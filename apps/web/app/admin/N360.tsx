@@ -14,6 +14,7 @@ import type { Negocio360 } from "@/lib/admin-negocios";
 import type { ParDup } from "@/lib/admin-negocios-dup";
 import { filasDup } from "./DupFila";
 import { fmtHora } from "@/lib/panel-reglas";
+import { KIND_ETIQ } from "@/lib/catalogo-sub-comun";
 import { KINDS_LOCAL } from "@/lib/noche-comun";
 import { PuntoAdmin } from "./PuntoAdmin";
 import { cambiarEstado, precioCorregir, quienCorregir, tipoForzado, cierreTemporal, editarCampo, especialidadesCambiar, foto, licencia, moduloPausar, nota, novedadOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, sello, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
@@ -108,16 +109,14 @@ const fecha = (iso: string | null, en = false) => (iso ? new Date(iso).toLocaleD
 const hace = (iso: string, ahora: number, en = false) => { const h = (ahora - new Date(iso).getTime()) / 3_600_000; return en ? (h < 1 ? "just now" : h < 24 ? `${Math.floor(h)} h ago` : `${Math.floor(h / 24)} d ago`) : h < 1 ? "hace un momento" : h < 24 ? `hace ${Math.floor(h)} h` : `hace ${Math.floor(h / 24)} d`; };
 const val = (x: unknown) => (x && typeof x === "object" ? Object.values(x as Record<string, unknown>).filter((v) => typeof v === "string" || typeof v === "number").join(" · ") : String(x ?? "—"));
 
-/* Cómo cobra un servicio de Auto u Hogar (4a), para el Super Admin. */
+/* Cómo cobra un servicio, para el Super Admin: el nombre sale de lib/cobro/<categoría>.ts (KIND_ETIQ) y aquí van solo los que esta pantalla dice con las
+   palabras del editor del dueño (4a). */
 const KIND_L = (E2: EF): Record<string, string> => ({
+  ...Object.fromEntries(Object.entries(KIND_ETIQ).map(([k, v]) => [k, E2(v.es, v.en)])),
   fijo: E2("Precio cerrado", "Fixed price"), desde: E2("Desde · estimado", "From · estimate"), cotiza: E2("Se cotiza", "By quote"),
-  diag: E2("Diagnóstico", "Diagnosis"), lav: E2("Por tamaño", "By size"), goma: E2("Por goma", "Per tire"), insp: E2("Inspección", "Inspection"),
-  grua: E2("Grúa · se llama", "Tow · call"), visita: E2("Visita", "Visit"), hora: E2("Por hora", "Hourly"), area: E2("Por medida", "By measurement"),
-  pres: E2("Presupuesto", "Estimate"), emer: E2("Emergencia 24/7", "24/7 emergency"), plan: "Plan", pack: E2("Paquete", "Package"),
-  unid: E2("Por unidad", "Per unit"), asiento: E2("Por asiento", "Per seat"), priv: E2("Vehículo completo", "Whole vehicle"),
-  caja: E2("Caja o envío", "Box or shipping"), cover: E2("Entrada (sigue al cover)", "Entry (follows the cover)"), lista: E2("Lista", "List"),
-  mesa: E2("Mesa", "Table"), vip: "VIP", evento: E2("Noche especial (espera a Eventos)", "Special night (waits for Events)"),
-  fecha: E2("Por fecha", "By date")
+  lav: E2("Por tamaño", "By size"), goma: E2("Por goma", "Per tire"), grua: E2("Grúa · se llama", "Tow · call"), area: E2("Por medida", "By measurement"),
+  emer: E2("Emergencia 24/7", "24/7 emergency"), cover: E2("Entrada (sigue al cover)", "Entry (follows the cover)"),
+  evento: E2("Noche especial (espera a Eventos)", "Special night (waits for Events)")
 });
 /* Iglesias (4ia): la forma de cada servicio (nunca un cobro en la app): gratis · donativo sugerido · precio total · curso. */
 const usdN = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
