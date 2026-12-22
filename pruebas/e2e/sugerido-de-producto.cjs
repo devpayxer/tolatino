@@ -122,8 +122,8 @@ const CATS = ['NEG-FOOD', 'NEG-MERC', 'NEG-TIENDA'], SUB = { F: 'NEG-FOOD-09', M
     const g = (n, id, x) => P.menu.platoGuardar(n, id, x);
     const b1 = await g(F, I.bandeja.id, { price: '12', sell: true, ch: ['pick'], avail: 'siempre' }), B1 = await fila(I.bandeja.id);
     ok(b1.ok && ve(B1) === ve(I.bandeja) && B1.price_cents === 1200 && B1.sell && B1.name.es === I.bandeja.name.es, 'poner solo el precio no toca nada más: sigue por persona y sin alérgenos declarados', { b1, ve: ve(B1) });
-    ok((await g(F, I.bandeja.id, { tags: ['mar', 'pica'] })).ok && js([...(await fila(I.bandeja.id)).tags].sort()) === '["mar","pica"]' && (await g(M, I.queso.id, { tags: ['lac'] })).ok, 'cuando el dueño los marca, quedan');
-    const p1 = await g(F, I.pernil.id, { price: '9', sell: true, ch: ['pick'], avail: 'siempre' }), pq = await g(M, I.queso.id, { price: '5', sell: true, ch: ['pick'], avail: 'siempre' }), pp = await g(M, I.pan.id, { price: '2', sell: true, ch: ['pick'], avail: 'siempre' });
+    ok((await g(F, I.bandeja.id, { tags: ['mar', 'pica'] })).ok && js([...(await fila(I.bandeja.id)).tags].sort()) === '["mar","pica"]', 'cuando el dueño los marca, quedan');
+    const p1 = await g(F, I.pernil.id, { price: '9', sell: true, ch: ['pick'], avail: 'siempre' }), pq = await g(M, I.queso.id, { tags: ['lac'], price: '5', sell: true, ch: ['pick'], avail: 'siempre' }), pp = await g(M, I.pan.id, { price: '2', sell: true, ch: ['pick'], avail: 'siempre' });
     const Q1 = await fila(I.queso.id);
     ok(p1.ok && pq.ok && pp.ok && Q1.unit === 'lb' && Q1.ebt && Q1.shop_kind === 'peso' && js(Q1.tags) === '["lac"]', 'un producto sin la parte de «cómo se vende» conserva libra, EBT y marcas', { p1, pq, pp });
     const talla = (tallas) => g(TI, I.ropa.id, { price: '15', shop: { k: 'talla', ebt: false, edad: 0, tienda: false, label: 'Talla', tallas } });
@@ -199,6 +199,11 @@ const CATS = ['NEG-FOOD', 'NEG-MERC', 'NEG-TIENDA'], SUB = { F: 'NEG-FOOD-09', M
     const foto = async (p, n, full = true) => { await p.waitForTimeout(500); await p.screenshot({ path: path.join(CAP, `${PASO}${n}.png`), fullPage: full }); };
     for (const [n, o2] of [['tel', { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }], ['esc', { viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 }]]) {
       const p = await abre(o2, 'es'), entrar = async (neg, cual, nombre) => { await p.goto(`${ENT.B}/panel/${neg}/vendes/${cual}`); await p.getByText(nombre, { exact: true }).first().click(); };
+      // Sin nada marcado, el editor dice lo que suele llevar y la ficha del cliente calla; después se marca, como lo haría el dueño.
+      await q(`update items set tags = '{}' where id = $1::bigint`, [I.bandeja.id]);
+      { const f = await abre(o2, 'es'); await f.goto(`${ENT.B}/n/${F}`); await f.getByText('Bandeja de prueba', { exact: true }).first().click(); await f.getByText(/por persona/i).first().waitFor({ timeout: 15000 }); await f.waitForTimeout(500); ok(!(await f.locator('[data-bloque=contiene], [data-bloque=lleva]').count()), `${n}: sin confirmar, la ficha no dice nada de alérgenos`); await f.context().close(); }
+      await entrar(F, 'menu', 'Bandeja de prueba'); await p.getByText(/Nuestra lista dice que suele llevar o ser/).first().waitFor({ timeout: 15000 }); await p.getByText(/Nuestra lista dice/).first().scrollIntoViewIfNeeded(); ok(true, `${n}: el editor le dice al dueño lo que suele llevar`); await foto(p, `${n}-0-suele`, false);
+      await q(`update items set tags = '{mar,pica}' where id = $1::bigint`, [I.bandeja.id]);
       await entrar(F, 'menu', 'Bandeja de prueba');
       await p.getByText('QUÉ ES, PARA EL IMPUESTO', { exact: true }).first().waitFor({ timeout: 15000 });
       const tx = await p.locator('body').innerText();
