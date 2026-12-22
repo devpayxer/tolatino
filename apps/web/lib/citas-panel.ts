@@ -6,6 +6,7 @@ import { vencerCitas } from "./citas-flujo";
 import { descifrar } from "./cifrado";
 import { soloLectura } from "./vista-equipo";
 import { valor } from "./config";
+import { tarifaDe } from "./tarifa";
 import { lugarCita, type LugarVista } from "./lugar-auto";
 import { cantidadMedidaDe, type Unidad } from "./oficios-texto";
 
@@ -125,10 +126,10 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
   const d = r.det as { opts?: CitaPanel["opts"]; adds?: CitaPanel["adds"]; para?: string; nombre?: string | null; edad?: string | null; veh?: { t: string; mi?: number | null }; casa?: { dir: string; tenure: string }; w?: string; win?: number; luces?: string[]; area?: string | null; acceso?: string; accesoNota?: string | null; piezas?: boolean; rubro?: string; plan?: string; pre?: { num: string; lo: number; hi: number }; preFotos?: string[]; dom?: boolean };
   const oficio = d.rubro === "auto" || d.rubro === "hogar";
   const est = oficio ? await txAcceso({ negocio }, (c) => estadoEstimado(c, r.id)) : null;
-  const x4d = oficio ? (await db().query<{ rate: number; tax: number }>(
-    `select coalesce((select labor_rate_cents from trade_settings where business_id = o.business_id), 0) as rate,
-            coalesce((select parts_bp from tax_rules t join businesses b on b.id = o.business_id where t.city_id = o.city_id and t.category_id = b.category_id and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1), 0) as tax
-       from operations o where o.id = $1::bigint`, [r.id])).rows[0] ?? { rate: 0, tax: 0 } : { rate: 0, tax: 0 };
+  const x4d = oficio ? (await db().query<{ tax: number }>(
+    `select coalesce((select parts_bp from tax_rules t join businesses b on b.id = o.business_id where t.city_id = o.city_id and t.category_id = b.category_id and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1), 0) as tax
+       from operations o where o.id = $1::bigint`, [r.id])).rows[0] ?? { tax: 0 } : { tax: 0 };
+  const rate = oficio ? await tarifaDe(db(), negocio, !soloLectura()) : 0;
   const tel = (await db().query<{ tel: string | null }>(`select case when o.status in ('confirmed', 'done') then u.phone end as tel from operations o join users u on u.id = o.user_id where o.id = $1::bigint`, [r.id])).rows[0]?.tel ?? null;
   return {
     numero: r.numero, who: r.who, svc: r.svc, ymd: r.ymd, dia: r.dia, m: r.m, dur: r.dur, st: r.st, con: r.con, dep: r.dep, chg: r.chg, late: r.late, hace: r.hace, rubro: (r as { rubro?: "auto" | "hogar" | null }).rubro ?? null, salud: d.rubro === "salud", dom: d.rubro === "auto" && d.dom === true,
@@ -137,7 +138,7 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
     alt: r.alt ? { ymd: r.alt.ymd, m: r.alt.m, hasta: r.alt_hasta ?? "" } : null, cambio: r.chgp ? { ymd: r.chgp.ymd, m: r.chgp.m, hasta: r.chg_hasta ?? "" } : null,
     eta: r.eta_ymd && r.eta_m != null ? { ymd: r.eta_ymd, m: r.eta_m, txt: r.eta_txt ?? "" } : null,
     tl: tl.map((e) => ({ t: e.note ?? K[e.kind] ?? { es: e.kind, en: e.kind }, at: e.at })),
-    est, rate: x4d.rate, taxBp: x4d.tax, pre: d.pre ?? null, plan: d.plan ?? null, cant: cantidadMedidaDe(r.det),
+    est, rate, taxBp: x4d.tax, pre: d.pre ?? null, plan: d.plan ?? null, cant: cantidadMedidaDe(r.det),
     prof: d.rubro === "pro" ? await (async () => {
       const z = r.det as { modo?: string; precio?: Bi; honorario?: number; gov?: number; hrs?: string | null; k?: string };
       const p = (await qAcceso<{ reason: string | null; note_enc: Buffer | null; paso: string | null }>({ negocio }, `select p.reason, p.note_enc, o.status_detail as paso from op_private p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint`, [r.id])).rows[0];

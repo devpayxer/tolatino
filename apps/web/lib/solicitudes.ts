@@ -423,7 +423,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
      select jsonb_build_object('id', b.id, 'nombre', b.name, 'telefono', b.phone, 'foto', b.logo_url,
               'quien', (select display_name from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active' limit 1)) as negocio,
             t.item_id::text as item, t.status as st, t.reply, to_char(t.answered_at at time zone 'America/New_York', 'FMHH12:MI AM') as at, i.svc_kind as k, i.name as svc,
-            (select jsonb_build_object('id', d.id::text, 'name', d.name, 'cents', d.price_cents, 'cred', coalesce((d.svc_attrs->>'cred')::boolean, false)) from items d
+            (select jsonb_build_object('id', d.id::text, 'name', d.name, 'cents', d.price_cents, 'cred', d.price_cents > 0) from items d
               where d.business_id = b.id and d.module = 'svc' and d.removed_at is null and d.sell and d.status = 'live' and d.svc_kind in ('diag', 'visita') and ${CONTROL_OK("d")} order by d.price_cents limit 1) as diag,
             coalesce((select response_min from booking_policies where business_id = b.id), 30) as resp, i.price_cents as precio,
             case when i.svc_attrs ? 'days' then array[(i.svc_attrs->'days'->>0)::int, (i.svc_attrs->'days'->>1)::int] end as dias,
@@ -1098,7 +1098,7 @@ export const rubroEm = (ek: unknown): RubroEm | null => {
   return k.startsWith("e:") && EMER[k] ? "hogar" : k.startsWith("u:") && EMER_AUTO[k] ? "auto" : null;
 };
 const tipoEm = (ek: string) => { const r = rubroEm(ek); return r ? MOTOR_EM[r].tipos[ek]! : null; };
-const NADIE_AUTO = no("Nadie 24/7 llega a donde estás. Llama directo.", "No 24/7 business reaches where you are. Call one directly.");
+const NADIE_AUTO = no("Ningún negocio 24/7 llega ahora a donde estás.", "No 24/7 business can reach you right now.");
 
 export type CandEm = { id: string; nombre: string; foto: string | null; telefono: string | null; item: string; salida: number; recargo: number; eta: number; millas: number | null };
 type PuntoEm = { lat: number; lng: number; ciudad: string | null };
@@ -1150,7 +1150,7 @@ async function urgenciasHoy(c: Q, userId: string, rubro: RubroEm): Promise<numbe
 const topeDia = (n: number, rubro: RubroEm) => rubro === "auto"
   ? no(`Llegaste a ${n} urgencias de auto hoy. Si es grave, llama al 911 o a un negocio directo.`, `You reached ${n} roadside requests today. If it is serious, call 911 or a business directly.`)
   : no(`Llegaste a ${n} urgencias del hogar hoy. Si es grave, llama al 911 o a un negocio directo.`, `You reached ${n} home emergency requests today. If it is serious, call 911 or a business directly.`);
-const NADIE_HOGAR = no("Nadie 24/7 llega hasta tu casa para esto. Llama a uno directo.", "No 24/7 business reaches your home for this. Call one directly.");
+const NADIE_HOGAR = no("Ningún negocio 24/7 llega ahora a tu casa para esto.", "No 24/7 business can reach your home for this right now.");
 
 export type EmIn = { ek: string; nota?: string; acceso?: string; cuando: string; fotos?: string[]; clave: string;
   /* Auto: dónde está el carro (mapa o dirección, con referencia corta), el vehículo (uno suyo; si no llega, el de siempre) y el destino del remolque. */

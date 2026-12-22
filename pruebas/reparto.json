@@ -177,6 +177,7 @@
    "sqlsq2-autos",
    "sqlsq2-puerta",
    "taller-progreso-ui",
+   "tarifa-citas",
    "veh-mios-ui"
   ],
   [
@@ -1036,6 +1037,7 @@
   "taller-progreso-ui": 60,
   "taller-progreso": 60,
   "tarAK": 63,
+  "tarifa-citas": 60,
   "tarjeta-fila": 60,
   "tarjeta-hoja": 60,
   "traslado-ui": 120,
