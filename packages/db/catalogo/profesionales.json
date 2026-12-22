@@ -8909,8 +8909,8 @@
      "dur": null,
      "preguntas": [
       {
-       "es": "¿Cuál es la dirección de tu sitio actual?",
-       "en": "What is the address of your current site?"
+       "es": "¿Cuál es el enlace de tu sitio actual?",
+       "en": "What is the link to your current site?"
       }
      ],
      "fuera": {
@@ -9568,8 +9568,8 @@
      "dur": null,
      "preguntas": [
       {
-       "es": "¿Cuál es la dirección del local donde va el rótulo?",
-       "en": "What is the address of the location where the sign goes?"
+       "es": "¿En qué ciudad va el rótulo?",
+       "en": "What city will the sign go in?"
       },
       {
        "es": "¿Tienes fotos de la fachada?",
@@ -10632,8 +10632,8 @@
      "dur": null,
      "preguntas": [
       {
-       "es": "¿Qué fecha y dónde es el evento?",
-       "en": "What is the date and where is the event?"
+       "es": "¿Qué fecha y en qué ciudad es el evento?",
+       "en": "What date and city is the event?"
       }
      ],
      "fuera": {
@@ -10724,8 +10724,8 @@
      "dur": null,
      "preguntas": [
       {
-       "es": "¿Cuál es la dirección del local?",
-       "en": "What is the address of your location?"
+       "es": "¿En qué ciudad está el local?",
+       "en": "What city is the place in?"
       }
      ],
      "fuera": {
@@ -10895,8 +10895,8 @@
      "dur": null,
      "preguntas": [
       {
-       "es": "¿Qué fecha y dónde es el evento?",
-       "en": "What is the date and where is the event?"
+       "es": "¿Qué fecha y en qué ciudad es el evento?",
+       "en": "What date and city is the event?"
       }
      ],
      "fuera": {
@@ -10958,8 +10958,8 @@
      "dur": null,
      "preguntas": [
       {
-       "es": "¿Cuál es la dirección del local?",
-       "en": "What is the address of your location?"
+       "es": "¿En qué ciudad está el local?",
+       "en": "What city is the place in?"
       }
      ],
      "fuera": {
