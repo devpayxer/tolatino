@@ -203,6 +203,8 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
   let aviso: { cliente: string | { es: string; en: string }; n: number } | null = null, retenido = null as import("./cobros").Retenida | null;
   try {
   const r = await tx(async (c): Promise<Res<{ numero: string }>> => {
+    // De uno en uno por persona, ANTES de mirar la clave: dos toques a la vez son un solo apartado y una sola retención (y el tope de abiertos se cuenta bien).
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('apartar:' || $1::text, 0))`, [userId]);
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
     if (Number((await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and business_id = $2 and kind = 'hold' and status in ('pending', 'change_proposed', 'confirmed')`, [userId, f.negocio])).rows[0]!.n) >= 3)
