@@ -17,7 +17,7 @@
      · «control» {grupo: normal | permiso | abogado, porque, aviso, permiso: {license_kind_propuesta}}: lo que no es normal se escribe APAGADO (status off) con su
        motivo; la clase de permiso tiene que tener nombre en PERMISO_ETIQ (catalogo-sub-comun.ts). «apagado_abogado» (dentro de subcategoria.fuera, y arriba con sus
        subcategorías) entra igual, apagado: no se omite;
-     · «fuera»: seccion, alias (separados por coma), marcas (MARCA_ETIQ), grupos (las opciones, con la forma de items.svc_opts y sin precio; se guardan, no se
+     · «fuera»: seccion, alias (separados por coma), marcas (lib/marcas; 18+, 21+ y edad21 van a age_min), grupos (las opciones, con la forma de items.svc_opts y sin precio; se guardan, no se
        copian al negocio) y forma (Iglesias). El inglés que la lista no trae (motivos, opciones) vive en scripts/catalogo/en/<categoría>.json: si falta, falla.
      · «fuera.preguntas_en_espera»: preguntas aprobadas que NO se cargan porque el guardián plantillaSinDireccion las rechaza en lo que se cotiza (llegan a varios
        negocios antes de elegir). Se quedan en la lista, tal cual, hasta que se decida; la migración dice cuántas son.
@@ -36,7 +36,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { siguienteMigracion } from "../estado.mjs";
-import { cargarCobro, cargarPuro } from "./cobro.mjs";
+import { cargarCobro, cargarPuro, cargarMarcas } from "./cobro.mjs";
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const DM = join(RAIZ, "packages/db/migrations");
@@ -101,10 +101,11 @@ if (Array.isArray(d.subcategorias)) {
 const rEn = join(RAIZ, `scripts/catalogo/en/${rubro}.json`), EN = existsSync(rEn) ? JSON.parse(readFileSync(rEn, "utf8")) : {};
 const comun = leer("apps/web/lib/catalogo-sub-comun.ts");
 const claves = (nom) => { const m = new RegExp(`export const ${nom}: Record<string, Bi2> = \\{([\\s\\S]*?)\\n\\};`).exec(comun)?.[1]; if (!m) throw new Error(`no encuentro ${nom} en apps/web/lib/catalogo-sub-comun.ts`); return [...m.matchAll(/^\s{2}([a-z0-9_]+): \{/gm)].map((x) => x[1]); };
-const PERMISOS = claves("PERMISO_ETIQ"), MARCAS = claves("MARCA_ETIQ"), FORMAS = ["gratis", "don", "tot", "curso"];
+const { claveDeMarca, reglaDeMarca, EDAD_DE_MARCA } = cargarMarcas(RAIZ);
+const PERMISOS = claves("PERMISO_ETIQ"), FORMAS = ["gratis", "don", "tot", "curso"];
 /* Lo que la lista trae además de lo de siempre, listo para sus columnas (0528); anota en `mal` lo que no cumple. */
 function extra(s, t, q) {
-  const f = t.fuera ?? {}, c = t.control ?? {}, control = c.grupo ?? "normal", x = { control, status: control === "normal" ? "on" : "off", motivo: null, permiso: null, seccion: null, opts: [], alias: [], marcas: f.marcas ?? [], aviso: c.aviso ?? null, forma: f.forma ?? (R.formas?.[t.kind] === t.kind ? t.kind : null) };
+  const f = t.fuera ?? {}, c = t.control ?? {}, control = c.grupo ?? "normal", x = { control, status: control === "normal" ? "on" : "off", motivo: null, permiso: null, seccion: null, opts: [], alias: [], marcas: [], edad: 0, aviso: c.aviso ?? null, forma: f.forma ?? (R.formas?.[t.kind] === t.kind ? t.kind : null) };
   if (!["normal", "permiso", "abogado"].includes(control)) mal(q, `control.grupo «${control}» fuera de normal, permiso, abogado`);
   if (control !== "normal") {
     x.motivo = { es: String(c.porque ?? ""), en: EN.motivos?.[c.porque] ?? "" };
@@ -134,8 +135,15 @@ function extra(s, t, q) {
     x.alias = [...new Set((Array.isArray(f.alias) ? f.alias : String(f.alias).split(",")).map((a) => a.trim()).filter(Boolean))];
     if (x.alias.length > 12 || x.alias.join(" ").length > 400) mal(q, "alias: hasta 12, 400 letras en total");
   }
-  if (!Array.isArray(x.marcas)) { mal(q, "marcas es una lista"); x.marcas = []; }
-  for (const m of x.marcas) if (!MARCAS.includes(m)) mal(q, `la marca «${m}» no está en MARCA_ETIQ (${MARCAS.join(", ")})`);
+  // Las marcas de la lista: la edad va a su columna (age_min, la mayor), una regla de la app no es una marca (lib/marcas/reglas.ts) y las demás existen en catalog_marks.
+  if (f.marcas != null && !Array.isArray(f.marcas)) mal(q, "marcas es una lista");
+  else for (const m of new Set((f.marcas ?? []).map(String))) {
+    const regla = reglaDeMarca(cat, m), k = claveDeMarca(cat, m);
+    if (Object.hasOwn(EDAD_DE_MARCA, m)) x.edad = Math.max(x.edad, EDAD_DE_MARCA[m]);
+    else if (regla) mal(q, `«${m}» no es una marca: ${regla}`);
+    else if (!k) mal(q, `la marca «${m}» no existe para ${cat}: va en apps/web/lib/marcas y en catalog_marks (docs/mapas/catalogo-por-subcategoria.md, «Agregar una marca»)`);
+    else if (!x.marcas.includes(k)) x.marcas.push(k);
+  }
   if (x.forma !== null && !FORMAS.includes(x.forma)) mal(q, `forma «${x.forma}» fuera de ${FORMAS.join(", ")}`);
   return x;
 }
@@ -233,10 +241,12 @@ const subs = d.subcategorias, nT = subs.reduce((n, s) => n + s.servicios.length,
 const esSvc = (t) => (t.module ?? "svc") === "svc";
 // El orden (sort) de cada sugerido es su lugar en la lista de su subcategoría, servicio o producto. Servicios y productos van en inserts aparte: el de
 // servicios es el de siempre (auto.json genera exactamente lo mismo que antes de CA-2b).
-const conExtra = EXTRA.size > 0, nada = { control: "normal", status: "on", motivo: null, permiso: null, seccion: null, opts: [], alias: [], marcas: [], aviso: null, forma: null };
+const conExtra = EXTRA.size > 0, nada = { control: "normal", status: "on", motivo: null, permiso: null, seccion: null, opts: [], alias: [], marcas: [], edad: 0, aviso: null, forma: null };
+// La edad solo sale si algún sugerido la trae (una migración ya hecha no cambia).
+const conEdad = [...EXTRA.values()].some((x) => x.edad);
 const jsN = (v) => (v ? js(v) : "null"), litN = (v) => (v ? lit(v) : "null");
-const COLX = conExtra ? ", control, status, control_reason, license_need, section, opts, alias, marks, notice, form" : "";
-const valX = (t) => { if (!conExtra) return ""; const x = EXTRA.get(t) ?? nada; return `, ${lit(x.control)}, ${lit(x.status)}, ${jsN(x.motivo)}, ${litN(x.permiso)}, ${jsN(x.seccion)}, ${js(x.opts)}, ${arr(x.alias)}, ${arr(x.marcas)}, ${jsN(x.aviso)}, ${litN(x.forma)}`; };
+const COLX = conExtra ? ", control, status, control_reason, license_need, section, opts, alias, marks, notice, form" + (conEdad ? ", age_min" : "") : "";
+const valX = (t) => { if (!conExtra) return ""; const x = EXTRA.get(t) ?? nada; return `, ${lit(x.control)}, ${lit(x.status)}, ${jsN(x.motivo)}, ${litN(x.permiso)}, ${jsN(x.seccion)}, ${js(x.opts)}, ${arr(x.alias)}, ${arr(x.marcas)}, ${jsN(x.aviso)}, ${litN(x.forma)}${conEdad ? `, ${x.edad}` : ""}`; };
 const apagados = [...EXTRA.values()].filter((x) => x.status === "off"), conPerfil = subs.filter((s) => !s.sinPerfil);
 const enEspera = subs.reduce((n, s) => n + s.servicios.reduce((m, t) => m + (t.fuera?.preguntas_en_espera?.length ?? 0), 0), 0);
 const filas = (f) => subs.flatMap((s) => s.servicios.map((t, i) => [s, t, i]).filter(([, t]) => f(t)));
@@ -246,7 +256,8 @@ let sql = `-- Catálogo ${cat} por subcategoría, versión ${d.version}: ${conPe
 -- GENERADO por scripts/catalogo/generar.mjs desde ${origen}. No editar a mano (una migración servida no se edita:
 -- lo nuevo va en otra versión del JSON).
 -- Solo inserta lo que falta («on conflict … do nothing»): lo que el Super Admin cambió o apagó se queda como está.
-${conExtra ? `-- Entra APAGADA: no toca categories.catalog_on; la enciende el fundador en Super Admin › Catálogo.${apagados.length ? ` ${apagados.length} sugeridos entran apagados con su motivo (${apagados.filter((x) => x.control === "permiso").length} piden permiso, ${apagados.filter((x) => x.control === "abogado").length} los revisa un abogado).` : ""}${enEspera ? `
+${conExtra ? `-- Entra APAGADA: no toca categories.catalog_on; la enciende el fundador en Super Admin › Catálogo.${apagados.length ? ` ${apagados.length} sugeridos entran apagados con su motivo (${apagados.filter((x) => x.control === "permiso").length} piden permiso, ${apagados.filter((x) => x.control === "abogado").length} los revisa un abogado).` : ""}${conEdad ? `
+-- ${[...EXTRA.values()].filter((x) => x.edad).length} piden edad (age_min): la base no deja encender la categoría mientras nadie la exija (0535).` : ""}${enEspera ? `
 -- ${enEspera} preguntas de la lista quedan en espera, sin cargar (fuera.preguntas_en_espera en el JSON: el guardián plantillaSinDireccion las lee como un lugar exacto).` : ""}
 -- compatible: solo inserta filas. La app anterior enseña en el panel los sugeridos y en la ficha las especialidades de una categoría apagada (no mira catalog_on):
 --   solo mientras el servidor cambia de versión.
