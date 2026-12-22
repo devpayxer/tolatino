@@ -5,7 +5,7 @@
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { usd } from "@/lib/dinero-comun";
 import type { EmFila, SolFila, SolRespondida } from "@/lib/solicitudes";
-import type { LugarVista } from "@/lib/lugar-auto";
+import type { DirVista, LugarVista } from "@/lib/lugar-auto";
 import { LL_PREF_ETIQ, type LlPref, PZ_COND, PZ_COND_ETIQ, PZ_DIAS, PZ_GAR_MAX, PZ_LADO_ETIQ, PZ_NOTA_MAX, PZ_PRECIO_MAX, FLOTA_CADA_ETIQ, FLOTA_TIPO_ETIQ, formaPz, type PzCond, type PzLado } from "@/lib/solicitudes-comun";
 import { emergenciaAceptar, solicitudResponder, solicitudesRespondidasMas } from "./acciones-solicitudes";
 import type { Ctx, Editor } from "./Panel";
@@ -22,9 +22,14 @@ const money2 = (c: number) => usd(c);
 const centsExact = (s: string) => { const n = Number(String(s).replace(/[^\d.]/g, "")); return Number.isFinite(n) ? Math.round(n * 100) : 0; };
 const entero = (s: string) => (/^\d{1,5}$/.test(s) ? Number(s) : null);
 
+/* La casa de una cita o de una solicitud, como la mandó el servidor (lib/lugar-auto.ts direccionCita): completa, o la zona y las millas. */
+export function dirTexto(c: Ctx, d: DirVista): string {
+  const { E2 } = c;
+  return d.exacto ? `${d.dir}${d.millas != null ? ` · ${d.millas} mi` : ""}` : d.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${d.millas} mi` : E2("La dirección se ve al confirmar", "The address shows once you confirm");
+}
 export function solicitudFila(c: Ctx, x: SolFila): Fila {
   const { E2, es } = c, pz = x.mode === "pz";
-  const detalle = pz ? [x.pieza ? (x.n && x.n > 1 ? `${x.n} × ${x.pieza}` : x.pieza) : x.pieza, x.veh].filter(Boolean).join(" · ") : `${es ? x.svc.es : x.svc.en || x.svc.es}${x.veh ? ` · ${x.veh}` : x.casa ? ` · ${x.casa}` : ""}`;
+  const detalle = pz ? [x.pieza ? (x.n && x.n > 1 ? `${x.n} × ${x.pieza}` : x.pieza) : x.pieza, x.veh].filter(Boolean).join(" · ") : `${es ? x.svc.es : x.svc.en || x.svc.es}${x.veh ? ` · ${x.veh}` : x.hogar && x.millas != null ? ` · ${E2("Zona aproximada", "Approximate area")} · ${x.millas} mi` : ""}`;
   return { key: x.numero, icon: pz ? "bag" : x.mode === "tr" ? "truck" : x.mode === "pq" ? "dollar" : "image", t: `${pz ? E2("Pieza", "Part") : x.mode === "tr" ? E2("Traslado", "Transport") : x.mode === "pq" ? E2("Presupuesto", "Quote") : E2("Pre-estimado", "Pre-estimate")} #${x.numero}`,
     s: `${x.quien} · ${detalle} · ${E2("responde antes del ", "reply by ")}${es ? x.vence.es : x.vence.en}`,
     tag: pz ? E2("ESPERA TU RESPUESTA", "AWAITING YOUR REPLY") : E2("ESPERA TU RANGO", "AWAITING RANGE"), tone: "action", chev: true, onClick: () => c.det(`sol:${x.numero}`) };
@@ -97,7 +102,7 @@ export function solicitudDetalle(c: Ctx): Sec {
       ...(f.placa ? [{ k: E2("PLACA", "PLATE"), v: f.placa }] : []), ...(f.vin ? [{ k: "VIN", v: f.vin }] : []),
       ...(f.seguro != null ? [{ k: E2("VA POR SEGURO", "INSURANCE CLAIM"), v: f.seguro ? E2("Sí", "Yes") : E2("No", "No") }] : []),
       ...(f.resp ?? []).map((r) => ({ k: nm(r.q), v: r.a })),
-      ...(f.casa?.dir ? [{ k: E2("CASA", "HOME"), v: f.casa.dir }] : []),
+      ...(x.casa ? [{ k: E2("CASA", "HOME"), v: dirTexto(c, x.casa) }] : []),
       // Auto C1 · A domicilio: dónde está el carro, como en la cita (exacto con la cita confirmada; antes, la zona y las millas).
       // C-2b · Traslado: recoger y entregar (zona aproximada y millas antes de la cita confirmada; los dos lugares exactos con ella), el recorrido en línea recta,
       // la fecha deseada, si enciende y si rueda. Una flota: cuántos vehículos, de qué tipos y cada cuánto.

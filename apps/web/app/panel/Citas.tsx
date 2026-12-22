@@ -13,7 +13,7 @@ import type { EmFila, SolFila, SolPanel, SolRespondida } from "@/lib/solicitudes
 import type { PlanPanelFila } from "@/lib/planes";
 import type { RentaFila, RentaVista } from "@/lib/rentas";
 import type { ApartadoFila, ApartadoPanelVista } from "@/lib/apartados";
-import { solicitudFila } from "./Solicitudes";
+import { dirTexto, solicitudFila } from "./Solicitudes";
 import { abrirEstimado, estimadoArmar, estimadoVista, loFinal } from "./Estimado";
 import { uuid } from "@/lib/uuid";
 import { diasTxt, horasTxt } from "@/lib/plazo-txt";
@@ -133,11 +133,11 @@ export function citaDetalle(c: Ctx): Sec {
       ...(o.mayor ? [it(E2("EDAD", "AGE"), E2(`Confirmó ${o.mayor} años o más`, `Confirmed ${o.mayor} or older`))] : []),
       ...o.respuestas.map((x) => it(es ? x.q.es : x.q.en || x.q.es, x.a)),
       ...(o.luces.length ? [it(E2("LUCES ENCENDIDAS", "LIGHTS ON"), o.luces.map((k) => (L[k] ?? [k, k])[es ? 0 : 1]).join(" · "))] : []),
-      ...(o.casa ? [it(E2("CASA", "HOME"), `${o.casa}${o.inq ? E2(" · inquilino con permiso del landlord", " · renter with landlord’s permission") : ""}`), it(E2("FRANJA", "WINDOW"), `${hora(x.m)} – ${hora(o.win ?? x.m + 120)}`)] : []),
+      ...(o.casa ? [it(E2("CASA", "HOME"), `${dirTexto(c, o.casa)}${o.inq ? E2(" · inquilino con permiso del landlord", " · renter with landlord’s permission") : ""}`)] : []), ...(o.hogar ? [it(E2("FRANJA", "WINDOW"), `${hora(x.m)} – ${hora(o.win ?? x.m + 120)}`)] : []),
       // Auto C1 · A domicilio: dónde está el carro (exacto con la cita confirmada; antes, la zona y las millas) y la franja de 2 h.
       ...(o.dom ? [it(o.lugar?.exacto && o.lugar.ruta != null ? E2("RECOGER", "PICK UP") : E2("DÓNDE ESTÁ EL CARRO", "WHERE THE CAR IS"), o.lugar?.exacto ? `${o.lugar.texto}${o.lugar.ref ? ` · ${o.lugar.ref}` : ""}` : o.lugar?.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${o.lugar.millas} mi` : E2("La dirección se ve al confirmar", "The address shows once you confirm")), ...(o.lugar?.exacto && o.lugar.dest ? [it(o.lugar.ruta != null ? E2("ENTREGAR", "DELIVER") : E2("A DÓNDE LO LLEVA", "TOW TO"), o.lugar.dest)] : []), ...(o.lugar?.exacto && o.lugar.ruta != null ? [it(E2("RECORRIDO", "DISTANCE"), E2(`${o.lugar.ruta} mi en línea recta`, `${o.lugar.ruta} mi in a straight line`))] : []), it(E2("FRANJA", "WINDOW"), `${hora(x.m)} – ${hora(o.win ?? x.m + 120)}`)] : []),
       ...(o.area ? [it(E2("DÓNDE", "WHERE"), (A[o.area] ?? [o.area, o.area])[es ? 0 : 1])] : []),
-      ...(o.casa ? [it(E2("CÓMO ENTRAR", "ACCESS"), o.acceso === "llave" ? `${E2("No estará: ", "Not home: ")}${o.accesoNota ?? ""}` : E2("Estará en casa", "Will be home"))] : []),
+      ...(o.casa?.exacto ? [it(E2("CÓMO ENTRAR", "ACCESS"), o.casa.llave ? `${E2("No estará: ", "Not home: ")}${o.casa.entrada ?? ""}` : E2("Estará en casa", "Will be home"))] : []),
       ...(o.piezas ? [it(E2("PIEZAS VIEJAS", "OLD PARTS"), E2("Las quiere de vuelta", "Wants them back"))] : []),
     ] });
   }

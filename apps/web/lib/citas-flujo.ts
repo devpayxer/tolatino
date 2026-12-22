@@ -163,6 +163,7 @@ export async function citaEta(negocio: string, numero: string, cuando: { ymd: st
 
 /* ── Vencer lo que nadie contestó (se llama al mirar la cita, el panel o la ficha; barato: índices parciales) ── */
 let ultimoBarrido = 0;
+let ultimaEntrada = 0; // la pasada por hora de borrarEntradas
 export async function vencerCitas(f: { negocio?: string; userId?: string; numero?: string } = {}) {
   // Solicitudes sin respuesta: vencen a las `expires_h` o al llegar la hora.
   const venc = (await db().query<{ id: string; number: string }>(
@@ -206,7 +207,7 @@ export async function vencerCitas(f: { negocio?: string; userId?: string; numero
   }
   for (const x of chg) await avisarCliente(x.number, "cita_chg_no");
   // Recordatorios: a lo sumo una vez por minuto por proceso.
-  if (Date.now() - ultimoBarrido > 60_000) { ultimoBarrido = Date.now(); await recordatorios().catch(() => undefined); await borrarNotas().catch(() => undefined); await import("./total-escrito").then((t) => t.vencerTotales()).catch(() => undefined); await import("./ayuda-cita").then((a) => a.purgarFotosAyuda()).catch(() => undefined); }
+  if (Date.now() - ultimoBarrido > 60_000) { ultimoBarrido = Date.now(); await recordatorios().catch(() => undefined); await borrarNotas().catch(() => undefined); await borrarEntradas().catch(() => undefined); await import("./total-escrito").then((t) => t.vencerTotales()).catch(() => undefined); await import("./ayuda-cita").then((a) => a.purgarFotosAyuda()).catch(() => undefined); }
 }
 
 /* §3: la nota cifrada de una cita (op_private) se borra a los sp_notas_purga_dias (Configuración) de que la cita termina (terminada, cancelada, vencida o
@@ -217,6 +218,25 @@ async function borrarNotas() {
       where o.id = p.operation_id and p.note_enc is not null and o.status in ('done', 'cancelled', 'expired', 'declined')
         and p.reason not in ('nino', 'fe', 'casa') -- 9n-5 · esas tienen su plazo (ninos_purga_dias, vis_purga_dias) y su barrido; aquí, solo lo de Salud, Pro y el destinatario
         and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${cfgSql("sp_notas_purga_dias")})`);
+}
+
+/* Cómo entrar a la casa (la llave, el código): la copia de la cita (details.accesoNota) se borra a los mismos días de que termina, y con ella la de la urgencia
+   de la que nació (form.acceso, por su número). Con su índice parcial (0581); por tandas, sin esperar por una cita que otro tiene tomada. La nota que la
+   persona guardó en su casa (user_homes) es suya y se queda. Guardián direccionDelCliente. */
+const DIAS_ENTRADA = `make_interval(days => ${cfgSql("sp_notas_purga_dias")})`;
+async function borrarEntradas() {
+  await db().query(
+    `with p as (update operations o set details = o.details - 'accesoNota', updated_at = now()
+                 where o.id in (select z.id from operations z where z.details->>'accesoNota' is not null and z.status in ('done', 'cancelled', 'expired', 'declined')
+                                   and coalesce(z.done_at, z.cancelled_at, z.updated_at) < now() - ${DIAS_ENTRADA} order by coalesce(z.done_at, z.cancelled_at, z.updated_at) limit 500 for update skip locked)
+                returning o.details#>>'{emer,num}' as num)
+     update service_requests r set form = r.form - 'acceso', updated_at = now() from p where r.number = p.num and r.form ? 'acceso'`);
+  // Lo que no llegó a ser cita (una urgencia que nadie tomó o se canceló) y los planes cancelados: tablas chicas, una vez por hora y por proceso.
+  if (Date.now() - ultimaEntrada < 3600_000) return;
+  ultimaEntrada = Date.now();
+  await db().query(`update service_requests r set form = r.form - 'acceso', updated_at = now() where r.mode = 'em' and r.form->>'acceso' is not null and r.operation_id is null
+                      and r.status not in ('sent', 'answered') and r.updated_at < now() - ${DIAS_ENTRADA}`);
+  await db().query(`update plan_subscriptions s set access = null, updated_at = now() where s.status = 'cancelled' and s.access is not null and coalesce(s.cancelled_at, s.updated_at) < now() - ${DIAS_ENTRADA}`);
 }
 
 /* Recordatorios 24 h y 2 h antes, a quien lo pidió (Booking › Detalles), una vez cada uno. */
