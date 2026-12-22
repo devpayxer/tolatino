@@ -40,42 +40,45 @@ const parte = (m) => console.log(`\n${m}`);
     const chk = await v1(`select count(*)::int as n from pg_constraint where conname = 'subcategory_profiles_family_check'`);
     ok(chk.n === 0, 'el check fijo de family ya no existe (lo reemplaza el disparador)');
 
-    // Subcategorías de Belleza sin nada ligado (Hogar ya tiene su catálogo cargado, 0530), y un perfil de Auto.
-    const hs = (await q(`select s.id from subcategories s where s.category_id = 'NEG-BELL' and s.status = 'on'
+    // Subcategorías sin nada ligado, de una categoría que todavía no tiene catálogo cargado (se busca sola: cada carga ocupa la suya), y un perfil de Auto.
+    const LIBRE = (await v1(`select c.id from categories c where not exists (select 1 from subcategory_profiles p join subcategories s on s.id = p.subcategory_id where s.category_id = c.id)
+        and not exists (select 1 from catalog_families f where f.category_id = c.id) order by c.id desc limit 1`))?.id;
+    ok(/^NEG-[A-Z]+$/.test(LIBRE ?? ''), `hay una categoría sin catálogo para probar (${LIBRE})`);
+    const hs = (await q(`select s.id from subcategories s where s.category_id = '${LIBRE}' and s.status = 'on'
         and not exists (select 1 from subcategory_profiles p where p.subcategory_id = s.id)
         and not exists (select 1 from service_templates t where t.subcategory_id = s.id)
         and not exists (select 1 from items i where i.subcategory_id = s.id) order by s.id limit 4`)).rows.map((r) => r.id);
     const auto1 = (await v1(`select subcategory_id as id, family from subcategory_profiles where subcategory_id like 'NEG-AUTO-%' order by subcategory_id limit 1`));
-    ok(hs.length === 4 && !!auto1, `hay subcategorías de Belleza libres (${hs.join(', ')}) y un perfil de Auto (${auto1?.id})`);
+    ok(hs.length === 4 && !!auto1, `hay subcategorías de otra categoría libres (${hs.join(', ')}) y un perfil de Auto (${auto1?.id})`);
     const [h1, h2, h3, h4] = hs;
     const perfil = (sub, fam, kinds = `{fijo}`) => q(`insert into subcategory_profiles (subcategory_id, family, cta, kinds) values ($1, $2, 'reservar', $3::text[])`, [sub, fam, kinds]);
 
     parte('2 · La familia de un perfil es de su categoría y está encendida');
-    await q(`insert into catalog_families (category_id, key, sort, name) values ('NEG-BELL', 'plomeria_x', 1, '{"es": "Plomería", "en": "Plumbing"}'),
-        ('NEG-BELL', 'sin_uso_x', 2, '{"es": "Sin uso", "en": "Unused"}'), ('NEG-BELL', 'apagada_x', 3, '{"es": "Apagada", "en": "Off"}')`);
-    await q(`update catalog_families set status = 'off' where category_id = 'NEG-BELL' and key = 'apagada_x'`);
-    ok(await niega(`insert into catalog_families (category_id, key, sort, name) values ('NEG-BELL', 'Mal Clave', 1, '{"es": "Mala"}')`) === '23514', 'una clave fuera de ^[a-z0-9_]{2,40}$ se rechaza');
-    ok(await niega(`insert into catalog_families (category_id, key, sort, name) values ('NEG-BELL', 'nombre_x', 1, '{"es": "M"}')`) === '23514', 'un nombre de menos de 2 letras se rechaza');
-    ok(await niega(`update subcategory_profiles set family = 'plomeria_x' where subcategory_id = $1`, [auto1.id]) === '23514', 'un perfil de Auto con una familia de Belleza se rechaza');
+    await q(`insert into catalog_families (category_id, key, sort, name) values ('${LIBRE}', 'plomeria_x', 1, '{"es": "Plomería", "en": "Plumbing"}'),
+        ('${LIBRE}', 'sin_uso_x', 2, '{"es": "Sin uso", "en": "Unused"}'), ('${LIBRE}', 'apagada_x', 3, '{"es": "Apagada", "en": "Off"}')`);
+    await q(`update catalog_families set status = 'off' where category_id = '${LIBRE}' and key = 'apagada_x'`);
+    ok(await niega(`insert into catalog_families (category_id, key, sort, name) values ('${LIBRE}', 'Mal Clave', 1, '{"es": "Mala"}')`) === '23514', 'una clave fuera de ^[a-z0-9_]{2,40}$ se rechaza');
+    ok(await niega(`insert into catalog_families (category_id, key, sort, name) values ('${LIBRE}', 'nombre_x', 1, '{"es": "M"}')`) === '23514', 'un nombre de menos de 2 letras se rechaza');
+    ok(await niega(`update subcategory_profiles set family = 'plomeria_x' where subcategory_id = $1`, [auto1.id]) === '23514', 'un perfil de Auto con una familia de otra categoría se rechaza');
     ok(await niega(`update subcategory_profiles set family = 'no_existe' where subcategory_id = $1`, [auto1.id]) === '23514', 'un perfil con una familia que no existe se rechaza');
-    ok(await niega(`insert into subcategory_profiles (subcategory_id, family, cta, kinds) values ($1, 'taller', 'reservar', '{fijo}')`, [h1]) === '23514', 'un perfil de Belleza con una familia de Auto se rechaza');
+    ok(await niega(`insert into subcategory_profiles (subcategory_id, family, cta, kinds) values ($1, 'taller', 'reservar', '{fijo}')`, [h1]) === '23514', 'un perfil de otra categoría con una familia de Auto se rechaza');
     ok(await niega(`insert into subcategory_profiles (subcategory_id, family, cta, kinds) values ($1, 'apagada_x', 'reservar', '{fijo}')`, [h1]) === '23514', 'un perfil con una familia apagada se rechaza');
     let e = null; try { await perfil(h1, 'plomeria_x'); } catch (x) { e = x.message; }
-    ok(!e, `un perfil de Belleza con una familia encendida de Belleza entra (${e || 'ok'})`);
+    ok(!e, `un perfil de otra categoría con una familia encendida de otra categoría entra (${e || 'ok'})`);
     e = null; try { await perfil(h2, 'plomeria_x', '{}'); } catch (x) { e = x.message; }
     ok(!e, `un perfil con kinds vacío (solo productos) entra (${e || 'ok'})`);
     ok(await niega(`insert into subcategory_profiles (subcategory_id, family, cta, kinds) values ($1, 'plomeria_x', 'reservar', '{inventada}')`, [h3]) === '23514', 'una forma de cobrar fuera de la lista se sigue rechazando');
 
     parte('3 · Apagar una familia en uso se rechaza; nada se borra');
     ok(await niega(`update catalog_families set status = 'off' where category_id = 'NEG-AUTO' and key = $1`, [auto1.family]) === '23514', `apagar la familia «${auto1.family}» de Auto (en uso) se rechaza`);
-    ok(await niega(`update catalog_families set status = 'off' where category_id = 'NEG-BELL' and key = 'plomeria_x'`) === '23514', 'apagar una familia nueva que ya usa un perfil se rechaza');
-    ok(await niega(`update catalog_families set key = 'otra_x' where category_id = 'NEG-BELL' and key = 'plomeria_x'`) === '23514', 'cambiarle la clave a una familia en uso se rechaza');
-    e = null; try { await q(`update catalog_families set status = 'off', name = '{"es": "Sin uso ya", "en": "Unused now"}' where category_id = 'NEG-BELL' and key = 'sin_uso_x'`); } catch (x) { e = x.message; }
+    ok(await niega(`update catalog_families set status = 'off' where category_id = '${LIBRE}' and key = 'plomeria_x'`) === '23514', 'apagar una familia nueva que ya usa un perfil se rechaza');
+    ok(await niega(`update catalog_families set key = 'otra_x' where category_id = '${LIBRE}' and key = 'plomeria_x'`) === '23514', 'cambiarle la clave a una familia en uso se rechaza');
+    e = null; try { await q(`update catalog_families set status = 'off', name = '{"es": "Sin uso ya", "en": "Unused now"}' where category_id = '${LIBRE}' and key = 'sin_uso_x'`); } catch (x) { e = x.message; }
     ok(!e, `apagar y renombrar una familia sin uso sí (${e || 'ok'})`);
-    ok(await niega(`delete from catalog_families where category_id = 'NEG-BELL' and key = 'sin_uso_x'`) === '23514', 'borrar una familia se rechaza (se apaga)');
+    ok(await niega(`delete from catalog_families where category_id = '${LIBRE}' and key = 'sin_uso_x'`) === '23514', 'borrar una familia se rechaza (se apaga)');
 
     parte('4 · Mover una subcategoría ligada se rechaza');
-    ok(await niega(`update subcategories set category_id = 'NEG-BELL' where id = $1`, [auto1.id]) === '23514', `mover ${auto1.id} (con perfil) a Belleza se rechaza`);
+    ok(await niega(`update subcategories set category_id = '${LIBRE}' where id = $1`, [auto1.id]) === '23514', `mover ${auto1.id} (con perfil) a otra categoría se rechaza`);
     ok(await niega(`update subcategories set category_id = 'NEG-AUTO' where id = $1`, [h2]) === '23514', `mover ${h2} (con perfil nuevo) a Auto se rechaza`);
     await q(`insert into service_templates (subcategory_id, key, name, svc_kind) values ($1, 'tpl_x', '{"es": "Destapar"}', 'fijo')`, [h3]);
     ok(await niega(`update subcategories set category_id = 'NEG-AUTO' where id = $1`, [h3]) === '23514', `mover ${h3} (con plantillas) se rechaza`);

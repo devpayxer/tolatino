@@ -2,7 +2,7 @@
 
 _Pantallas: Panel › Lo que vendes › **Servicios** (`/panel/{negocio}/mod/servicios`), el editor de cada servicio, **Cómo trabaja tu negocio**,
 **Citas** (`/panel/{negocio}/mod/citas`) y **Sillas** (`/panel/{negocio}/mod/sillas`); Super Admin › Negocio 360° › **Lo que vende** (negocios de
-belleza). Versión: 6 nov 2026. Audiencia: negocio. Tema: panel._
+belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Servicios:** cada servicio tiene categoría (Cortes, Barba…), nombre y descripción (ES y EN opcional), foto,
@@ -35,6 +35,11 @@ belleza). Versión: 6 nov 2026. Audiencia: negocio. Tema: panel._
 | Un servicio **Gratis** con «desde», opciones o extras que cobran, o precio por persona | No se guarda: quítalos o ponle precio. |
 | Le pones precio a un servicio **Gratis** | Manda el precio y la marca se apaga. |
 | Silla rentada sin precio en un servicio | Esa silla no lo ofrece; el cliente no la ve para ese servicio. |
+| Un servicio que agregaste de los sugeridos, sin precio | No sale en tu página ni se reserva hasta que le pones precio. Tampoco vale $0 en el precio de una persona ni una opción que lo deje en $0. Un extra de los sugeridos, igual. |
+| Tatuajes y perforaciones (cuando To'Latino enciende la lista de Belleza) | El cliente confirma que tiene 18 años o más antes de reservar, también si la perforación va como extra. No se aceptan citas para niños. En la cita ves «Edad: confirmó 18 años o más»; pide identificación al llegar. |
+| El servicio lleva preguntas (por ejemplo, el largo del cabello) | Las contesta el cliente al reservar y las ves en el detalle de la cita. |
+| Alergias, embarazo o medicinas (lista de Belleza) | To'Latino no lo pregunta ni lo guarda. Antes de reservar, el cliente lee un aviso para que lo hable contigo: pregúntaselo tú al llegar. |
+| El servicio tiene precio «desde» | El cliente ve «Desde $80» al reservar y en su cita, y tú en el detalle. Si pides depósito, por la app se cobra solo el depósito; el resto, con el precio final, se paga en tu local. Dile el precio final antes de empezar. |
 | Cambias de «rentan silla» a «empleados» | Los precios por silla se guardan pero no se usan; todos cobran el precio del local. |
 | Ocultas un servicio | Deja de salir en tu página; no se borra y lo vuelves a mostrar cuando quieras. |
 | To'Latino pausa Citas | Tu página dice «llama o pasa por el local»; las citas ya pedidas siguen. Ves el motivo arriba en el panel. |
@@ -75,6 +80,9 @@ belleza). Versión: 6 nov 2026. Audiencia: negocio. Tema: panel._
 | A **Free** service with “from”, options or extras that charge, or a price per person | It is not saved: remove them or set a price. |
 | You set a price on a **Free** service | The price wins and the mark turns off. |
 | Rented chair without a price on a service | That chair does not offer it; the client does not see the chair for that service. |
+| A service you added from the suggestions, without a price | It does not show on your page and can't be booked until you set its price. A $0 price for one person, or an option that brings it to $0, is not accepted either. Same for a suggested extra. |
+| Tattoos and piercings (once To'Latino turns on the Beauty list) | The client confirms they are 18 or older before booking, also when the piercing is an extra. Bookings for children are not accepted. The booking shows «Age: confirmed 18 or older»; ask for ID on arrival. |
+| The service has questions (for example, allergies) | The client answers them when booking and you see them in the booking's detail. |
 | You switch from «chair rental» to «employees» | The per-chair prices are saved but not used; everyone charges the business's price. |
 | You hide a service | It stops showing on your page; it is not deleted and you show it again whenever you want. |
 | To'Latino pauses Appointments | Your page says «call or stop by»; the appointments already requested continue. You see the reason at the top of the panel. |

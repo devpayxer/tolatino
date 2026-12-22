@@ -35,7 +35,7 @@ export function sugeridosCatBloques(c: Ctx, S: SugPanel | null | undefined, mod:
     : E2("Agrega lo que ofreces y pon tu precio. El precio es solo tuyo: no te sugerimos ninguno.", "Add what you offer and set your price. The price is yours alone: we never suggest one.") });
   const L = S.sug.filter((t) => t.sub === sel.id), P = L.filter((t) => !tiene(t)), Y = L.filter(tiene), todos = !!ui.sgTodos, cab = 5;
   const fila = (t: SugPanel["sug"][number], ya: boolean): Fila => ({ key: `sgc${t.id}`, imgIni: (t.name.es || "?").slice(0, 1).toUpperCase(), imgW: "44px", t: es ? t.name.es : t.name.en,
-    s: mod === "svc" ? DUR(t.dur) || undefined : t.unit === "lb" ? E2("Por libra", "Per pound") : undefined,
+    s: mod === "svc" ? [t.k === "extra" ? E2("EXTRA", "ADD-ON") : "", DUR(t.dur)].filter(Boolean).join(" · ") || undefined : t.unit === "lb" ? E2("Por libra", "Per pound") : undefined,
     ...(ya ? { tag: E2("YA LO OFRECES", "YOU ALREADY OFFER IT"), tone: "ok", dim: true, chev: false }
       : { tag: E2("AGREGAR", "ADD"), tone: "action", chev: false, onClick: () => { void c.run(() => sugeridoAgregar(c.d.id, mod, t.id), E2(`«${t.name.es}» agregado: ponle tu precio.`, `“${t.name.en}” added: set your price.`)); } }) });
   if (!P.length) out.push({ type: "note", tone: "ok", icon: "check", t: E2("Ya ofreces todos los sugeridos de esta subcategoría.", "You already offer every suggestion for this subcategory.") });

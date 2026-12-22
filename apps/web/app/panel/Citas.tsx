@@ -88,7 +88,7 @@ export function citaDetalle(c: Ctx): Sec {
     { type: "kv", items: [
       { k: E2("CLIENTE", "CLIENT"), v: x.para === "me" || !x.nombre ? x.who : `${x.nombre}${x.edad ? ` · ${x.edad}${E2(" años", " yrs")}` : ""} (${E2("la pidió", "booked by")} ${x.who})` },
       { k: E2("CUÁNDO", "WHEN"), v: cuando }, ...(x.con ? [{ k: E2("CON", "WITH"), v: x.con }] : []),
-      { k: E2("TOTAL", "TOTAL"), v: x.gratis && !x.total ? E2("Gratis", "Free") : money(x.total) },
+      { k: E2("TOTAL", "TOTAL"), v: x.gratis && !x.total ? E2("Gratis", "Free") : `${x.desde ? E2("Desde ", "From ") : ""}${money(x.total)}` },
       ...(x.dep ? [{ k: E2("DEPÓSITO", "DEPOSIT"), v: `${money(x.dep)} · ${x.pago === "captured" ? E2("cobrado", "charged") : x.pago === "held" ? E2("retenido hasta que confirmes", "held until you confirm") : x.pago === "refunded" || x.pago === "partially_refunded" ? E2("devuelto", "refunded") : x.pago === "released" ? E2("liberado", "released") : "—"}` }] : []),
       ...(x.tel ? [{ k: E2("TELÉFONO", "PHONE"), v: x.tel }] : []),
     ] },
@@ -130,6 +130,7 @@ export function citaDetalle(c: Ctx): Sec {
       // B3 · placa y VIN del vehículo de la cita, «va por seguro» y las respuestas a las preguntas del servicio (lo que el cliente puso al reservar).
       ...(o.placa ? [it(E2("PLACA", "PLATE"), o.placa)] : []), ...(o.vin ? [it("VIN", o.vin)] : []),
       ...(o.seguro != null ? [it(E2("VA POR SEGURO", "INSURANCE CLAIM"), o.seguro ? E2("Sí", "Yes") : E2("No", "No"))] : []),
+      ...(o.mayor ? [it(E2("EDAD", "AGE"), E2(`Confirmó ${o.mayor} años o más`, `Confirmed ${o.mayor} or older`))] : []),
       ...o.respuestas.map((x) => it(es ? x.q.es : x.q.en || x.q.es, x.a)),
       ...(o.luces.length ? [it(E2("LUCES ENCENDIDAS", "LIGHTS ON"), o.luces.map((k) => (L[k] ?? [k, k])[es ? 0 : 1]).join(" · "))] : []),
       ...(o.casa ? [it(E2("CASA", "HOME"), `${o.casa}${o.inq ? E2(" · inquilino con permiso del landlord", " · renter with landlord’s permission") : ""}`), it(E2("FRANJA", "WINDOW"), `${hora(x.m)} – ${hora(o.win ?? x.m + 120)}`)] : []),
@@ -243,7 +244,7 @@ export function citaDetalle(c: Ctx): Sec {
     { l: E2("No llegó", "No-show"), v: "secondary", icon: null, off: c.pending, onClick: () => paso(c, who, "nollego") }] });
   if (x.st === "ok" && x.dia <= 0 && x.dep) out.push({ type: "note", tone: "info", t: E2(`Si no llega, el depósito de ${money(x.dep)} se queda contigo.`, `If they don't show, the ${money(x.dep)} deposit stays with you.`) });
   if (x.st === "in") out.push({ type: "acts", items: [{ l: E2("Terminada · cobrar", "Done · charge"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, who, "terminada") }] });
-  if (x.st === "in" || x.st === "ok") out.push({ type: "note", tone: "info", t: x.gratis && !x.total ? E2("Es gratis: no hay nada que cobrar.", "It is free: there is nothing to collect.") : E2(`Cobras en el local ${money(x.total - x.dep)}${x.dep ? ` (el depósito de ${money(x.dep)} ya está pagado)` : ""}.`, `Collect ${money(x.total - x.dep)} at the shop${x.dep ? ` (the ${money(x.dep)} deposit is already paid)` : ""}.`) });
+  if (x.st === "in" || x.st === "ok") out.push({ type: "note", tone: "info", t: x.gratis && !x.total ? E2("Es gratis: no hay nada que cobrar.", "It is free: there is nothing to collect.") : E2(`Cobras en el local ${x.desde ? "desde " : ""}${money(x.total - x.dep)}${x.dep ? ` (el depósito de ${money(x.dep)} ya está pagado)` : ""}.${x.desde ? " El cliente reservó con precio «desde»: dile el precio final antes de empezar." : ""}`, `Collect ${x.desde ? "from " : ""}${money(x.total - x.dep)} at the shop${x.dep ? ` (the ${money(x.dep)} deposit is already paid)` : ""}.${x.desde ? " The client booked a “from” price: tell them the final price before you start." : ""}`) });
   out.push(...ayudaCita(c, x.numero, n ?? x.who));
   out.push({ type: "acts", items: [{ l: E2("Escribirle", "Message"), icon: "chat", v: "secondary", onClick: () => c.nav(`/panel/${c.d.id}/mensajes`) }] });
   return { blocks: out, ed: null };

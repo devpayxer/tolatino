@@ -38,6 +38,7 @@ export const PERMISO_ETIQ: Record<string, Bi2> = {
   certificacion_aplicador_fertilizante: { es: "Certificación de aplicador de fertilizante", en: "Fertilizer applicator certification" },
   licencia_aplicador_pesticidas: { es: "Licencia de aplicador de pesticidas", en: "Pesticide applicator license" },
   certificacion_epa_608: { es: "Certificación EPA 608 (refrigerante)", en: "EPA 608 certification (refrigerant)" },
+  permiso_arte_corporal: { es: "Permiso de tatuaje o maquillaje permanente", en: "Tattoo or permanent makeup permit" },
   licencia_instalador_sistemas_seguridad: { es: "Licencia de instalador de sistemas de seguridad", en: "Security system installer license" },
   licor: { es: "Licencia de licor", en: "Liquor license" },
   inspeccion_inflables: { es: "Inspección de inflables", en: "Inflatable inspection" },

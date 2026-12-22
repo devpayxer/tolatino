@@ -21,13 +21,14 @@ La lista de una categoría se carga **apagada**: ningún negocio ni cliente ve n
 | Categoría | Familias | Subcategorías con experiencia | Sugeridos | Apagados por permiso | Apagados hasta que los revise un abogado |
 |---|---|---|---|---|---|
 | Hogar | 10 | 58 | 586 | 7 | 0 |
+| Belleza | 9 | 33 | 396 | 13 | 63 |
 | Fiestas | 10 | 56 | 540 | 5 | 9 |
 | Iglesias | 9 | 43 | 360 | 0 | 4 |
 
 En **Fiestas** además hay 3 subcategorías enteras en permiso: Brincolines e inflables (inspección de inflables), Fotografía con dron (certificado de piloto de
-dron FAA) y Limosina y party bus (permiso de transporte de pasajeros). Esto vale **aunque la categoría esté apagada**: lo que un negocio ya tenía publicado
-ahí sigue; lo que publique desde la carga no sale sin ese permiso verificado. Las 45 **visitas** de Fiestas todavía no se sugieren al negocio: entran cuando
-el negocio pueda marcarlas «Gratis».
+dron FAA) y Limosina y party bus (permiso de transporte de pasajeros). Empieza a pedirse **al encender la categoría**: lo que un
+negocio ya tenía publicado ahí sigue; lo que publique después no sale sin ese permiso verificado. Las 45 **visitas** de Fiestas solo se venden cuando el
+negocio las marca «Gratis» o les pone precio.
 1. En Catálogo abre la categoría. La nota **Cargada y apagada** lo dice; debajo están sus **Familias** y, en **Sugeridos apagados**, los que no se pueden encender
    todavía, cada uno con el permiso que pide y el motivo.
 2. En la lista de subcategorías, cada una dice cuántos servicios sugeridos tiene, cuántos apagados y su familia. Abre **Experiencia y servicios** para ver cómo se
@@ -83,13 +84,14 @@ loaded and off today:
 | Category | Families | Subcategories with experience | Suggestions | Off: needs a permit | Off: needs a lawyer’s review |
 |---|---|---|---|---|---|
 | Home | 10 | 58 | 586 | 7 | 0 |
+| Beauty | 9 | 33 | 396 | 13 | 63 |
 | Parties | 10 | 56 | 540 | 5 | 9 |
 | Churches | 9 | 43 | 360 | 0 | 4 |
 
 In **Parties**, 3 whole subcategories also need a permit: Bounce house & inflatables (inflatable inspection), Drone photography (FAA remote pilot
-certificate) and Limo & party bus (passenger transportation permit). This applies **even while the category is off**: what a business had already published
-there stays; what it publishes after the load does not show without that verified permit. The 45 Parties **visits** are not suggested to businesses yet: they
-come once a business can mark them “Free”.
+certificate) and Limo & party bus (passenger transportation permit). It starts applying **when the category is turned on**: what a
+business had already published there stays; what it publishes later does not show without that verified permit. The 45 Parties **visits** only sell once
+the business marks them “Free” or sets a price.
 1. In Catalog open the category. The **Loaded and off** note says so; below it are its **Families** and, under **Suggestions that are off**, the ones that can’t be
    turned on yet, each with the permit it needs and the reason.
 2. In the subcategory list, each one says how many suggested services it has, how many are off and its family. Open **Experience and services** to see how it

@@ -4,8 +4,8 @@
 -- Solo inserta lo que falta («on conflict … do nothing»): lo que el Super Admin cambió o apagó se queda como está.
 -- Entra APAGADA: no toca categories.catalog_on; la enciende el fundador en Super Admin › Catálogo. 14 sugeridos entran apagados con su motivo (5 piden permiso, 9 los revisa un abogado).
 -- 8 piden edad (age_min): la base no deja encender la categoría mientras nadie la exija (0535).
--- 3 subcategorías enteras piden permiso (subcategory_profiles.control, 0533): NEG-FIESTA-18 (inspeccion_inflables), NEG-FIESTA-52 (licencia_transporte_pasajeros), NEG-FIESTA-49 (certificado_dron_faa). Vale aunque la categoría esté
---   apagada: lo publicado ANTES sigue (control_grace_until nulo = sin plazo); lo que se publique después no sale sin ese permiso verificado.
+-- 3 subcategorías enteras piden permiso (subcategory_profiles.control, 0533): NEG-FIESTA-18 (inspeccion_inflables), NEG-FIESTA-52 (licencia_transporte_pasajeros), NEG-FIESTA-49 (certificado_dron_faa). Actúa desde que la
+--   categoría se enciende por primera vez: lo publicado ANTES sigue (control_grace_until nulo = sin plazo); lo que se publique después no sale sin ese permiso verificado.
 -- compatible: solo inserta filas. La app anterior enseña en el panel los sugeridos y en la ficha las especialidades de una categoría apagada (no mira catalog_on):
 --   solo mientras el servidor cambia de versión.
 -- Vuelta atrás: nada que deshacer con la categoría apagada; para retirar un servicio, status 'off'.
