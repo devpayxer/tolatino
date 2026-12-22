@@ -1,6 +1,6 @@
 import { requerir } from "@/lib/admin";
 import { pasarela } from "@/lib/pagos/pasarela";
-import { leerFiltrosTx, listaTx, POR_PAGINA_TX } from "@/lib/admin-tx";
+import { leerFiltrosTx, lineasMercTx, listaTx, POR_PAGINA_TX } from "@/lib/admin-tx";
 import { conRuta } from "@/lib/ruta";
 import { conLlamadas } from "@/lib/llamada-pedidos-admin";
 import { subcategoriasAuto } from "@/lib/admin-urgencias";
@@ -14,6 +14,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   // 8e · Qué entregas de esta página tienen ruta (solo el número; el recorrido sale con motivo, verRutaTx).
   const rutas = [...(await conRuta(r.filas.filter((x) => (x.k === "order" || x.k === "market_order") && x.mode === "delivery").map((x) => x.num)))]; // 9n · y el envío del mercado
   const llamadas = [...(await conLlamadas(s, r.filas.filter((x) => (x.k === "order" || x.k === "market_order") && x.mode === "delivery").map((x) => x.num)))]; // 10 dic (W4) · y las llamadas del pedido
+  const lineas = await lineasMercTx(s, r.filas.filter((x) => x.k === "market_order").map((x) => x.num)); // P-1 · opciones y centavos por línea (sin la nota)
   const subs = f.tab === "auto" ? await subcategoriasAuto() : [];
-  return <Transacciones d={r} f={f} subs={subs} rutas={rutas} llamadas={llamadas} porPagina={POR_PAGINA_TX} exportar={s.puede("tx", "exportar")} devolver={s.puede("tx", "aprobar")} sim={pasarela.haySimulador()} />;
+  return <Transacciones d={r} f={f} subs={subs} rutas={rutas} llamadas={llamadas} lineas={lineas} porPagina={POR_PAGINA_TX} exportar={s.puede("tx", "exportar")} devolver={s.puede("tx", "aprobar")} sim={pasarela.haySimulador()} />;
 }

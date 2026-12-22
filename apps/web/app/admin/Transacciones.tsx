@@ -7,7 +7,8 @@ import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition, type ComponentType } from "react";
-import type { EstTx, FiltrosTx, ListaTx } from "@/lib/admin-tx";
+import type { EstTx, FiltrosTx, LineaMercTx, ListaTx } from "@/lib/admin-tx";
+import { opcionesTexto } from "@/lib/merc-texto";
 import type { SubAuto } from "@/lib/admin-urgencias";
 import { filtroSubAuto } from "./FiltroSubAuto";
 import { devolverTx, disputaSimular, disputaSimularResultado, exportarTx, verLlamadasTx, verRutaTx } from "./acciones-tx";
@@ -71,6 +72,18 @@ function Recorrido({ r, desk, onBack }: { r: RutaAdmin; desk: boolean; onBack: (
   return <PanelBloques bloques={bloques.filter((b): b is Bloque => !!b)} h1={desk ? 26 : 22} />;
 }
 
+/* P-1 (DA) · Lo que lleva un pedido del mercado, línea por línea: cantidad, opciones elegidas y lo que sumaron. La nota del cliente no se lee aquí. */
+function ProductosMerc({ x, desk, onBack }: { x: { numero: string; negocio: string; lineas: LineaMercTx[] }; desk: boolean; onBack: () => void }) {
+  const { E2 } = useE2(), es = E2("x", "") === "x", nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
+  const bloques: Bloque[] = [
+    { type: "head", eye: `${E2("TRANSACCIONES", "TRANSACTIONS")} · ${x.negocio.toUpperCase()}`, t: E2(`Productos · pedido ${x.numero}`, `Products · order ${x.numero}`), s: E2("El precio por unidad o libra ya incluye lo que suman las opciones elegidas.", "The price per unit or pound already includes what the chosen options add."), onBack, h1: desk ? 26 : 22 },
+    { type: "rows", items: x.lineas.map((l) => ({ key: l.id, icon: l.lb != null ? "scale" : "bag", t: `${nm(l.name)}${l.sustituto ? E2(" · cambio aceptado", " · accepted swap") : ""}`,
+      s: [l.lb != null ? `${l.lbReal ?? l.lb} lb × ${money2(l.unit)}/lb` : `× ${l.q} · ${money2(l.unit)}`, l.st === "out" ? E2("no había", "out") : l.st === "removed" ? E2("se quitó", "removed") : "", opcionesTexto(l.opc, es, l.lb != null)].filter(Boolean).join(" · "),
+      r: money2(l.st !== "ok" ? 0 : l.lbReal != null || l.lb == null ? l.final : l.est), chev: false })) },
+  ];
+  return <PanelBloques bloques={bloques} h1={desk ? 26 : 22} />;
+}
+
 /* 10 dic (W4) · Las llamadas ocultas de un pedido de comida o mercado (repartidor y cliente): las mismas filas que el detalle del envío. Solo lectura, sin números. */
 function LlamadasPedido({ x, desk, onBack }: { x: { numero: string; negocio: string; ciudad: string; llamadas: LlamadaPedido[] }; desk: boolean; onBack: () => void }) {
   const { E2 } = useE2(), en = E2("", "x") === "x";
@@ -83,11 +96,12 @@ function LlamadasPedido({ x, desk, onBack }: { x: { numero: string; negocio: str
   ]} />;
 }
 
-export function Transacciones({ d, f, porPagina, exportar, devolver, sim, rutas = [], llamadas = [], subs = [] }: { d: ListaTx; f: FiltrosTx; porPagina: number; exportar: boolean; devolver: boolean; sim?: boolean; rutas?: string[]; llamadas?: string[]; subs?: SubAuto[] }) {
+export function Transacciones({ d, f, porPagina, exportar, devolver, sim, rutas = [], llamadas = [], lineas = {}, subs = [] }: { d: ListaTx; f: FiltrosTx; porPagina: number; exportar: boolean; devolver: boolean; sim?: boolean; rutas?: string[]; llamadas?: string[]; lineas?: Record<string, LineaMercTx[]>; subs?: SubAuto[] }) {
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), w = useAncho(), desk = w >= 1024;
   const [famTx, setFamTx] = useState<string | null>(null);
   const [q, setQ] = useState(f.q), [toast, setToast] = useToast(), [pend, start] = useTransition(), [conf, setConf] = useState<Confirmar | null>(null);
   const [rec, setRec] = useState<RutaAdmin | null>(null), conRuta = new Set(rutas);
+  const [prods, setProds] = useState<{ numero: string; negocio: string; lineas: LineaMercTx[] } | null>(null);
   const [lla, setLla] = useState<{ numero: string; negocio: string; ciudad: string; llamadas: LlamadaPedido[] } | null>(null), conLlamadas = new Set(llamadas);
   const { E2 } = useE2(), en = E2("", "x") === "x", cuando = (iso: string) => cuandoL(iso, en), DSP = DISP(E2), stl = ST(E2), RID = Object.fromEntries(Object.entries(RESULTADO_ID_CORTO).map(([k, v]) => [k, E2(v.es, v.en).toLowerCase()])), dup = E2("Cobro duplicado.", "Duplicate charge.");
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
@@ -100,6 +114,7 @@ export function Transacciones({ d, f, porPagina, exportar, devolver, sim, rutas 
     setToast(r.mensaje ?? E2("Descargado.", "Downloaded."));
   });
   const k = d.kpi;
+  if (prods) return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><ProductosMerc x={prods} desk={desk} onBack={() => setProds(null)} /></div>;
   if (lla) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <LlamadasPedido x={lla} desk={desk} onBack={() => setLla(null)} />
@@ -180,6 +195,7 @@ export function Transacciones({ d, f, porPagina, exportar, devolver, sim, rutas 
             : x.k === "appointment" ? `${x.subEs ? `${en ? x.subEn ?? x.subEs : x.subEs} · ` : ""}${x.svc ? `${x.svc} · ` : ""}${x.cant?.u ? `${cantidadTexto(x.cant, !en)} · ` : ""}${money(x.total)}${x.dep ? ` · ${E2("depósito", "deposit")} ${money(x.dep)}` : E2(" · sin depósito", " · no deposit")}${x.pago ? ` · ${x.tarjeta ?? E2("tarjeta", "card")} ${PG[x.pago] ?? x.pago}${x.devuelto ? ` ${money(x.devuelto)}` : ""} · ${E2("comisión", "commission")} ${money(x.comision)}${x.disputa ? ` · ${DSP[x.disputa] ?? E2("disputa", "dispute")}` : ""}` : ""}${x.estV ? ` · ${E2("estimado", "estimate")}${x.estV > 1 ? ` (${x.estV} ${E2("versiones", "versions")})` : ""}: ${E2("aprobado", "approved")} ${money(x.estAp)}${x.estCob ? ` · ${E2("cobrado en la app", "charged in the app")} ${money(x.estCob)}` : ""}` : ""}${x.estFallo ? E2(" · retención no renovada", " · hold not renewed") : ""}` : `${E2("mesa para", "table for")} ${x.p ?? "—"}${x.esp ? ` · ${E2("lista de espera", "waitlist")}: ${(({ waiting: E2("esperando", "waiting"), offered: E2("se le guardó la mesa", "table held for them"), taken: E2("tomó la mesa", "took the table"), left: E2("salió de la lista", "left the list"), expired: E2("venció", "expired") }) as Record<string, string>)[x.esp] ?? x.esp}` : ""}`}${x.st === "cx" && x.detalle ? ` · ${E2("canceló", "cancelled by")} ${x.detalle === "user" ? E2("el cliente", "the customer") : x.detalle === "business" ? E2("el negocio", "the business") : x.detalle === "admin" ? "To’Latino" : E2("el sistema", "the system")}` : ""}`),
           tag: stl[x.st][0], tone: stl[x.st][1],
           actions: [{ label: E2("Ver negocio", "See business"), variant: "secondary", onClick: () => router.push(`/admin/negocios/${x.biz}`) }, { label: E2("Ver cliente", "See customer"), variant: "secondary", onClick: () => router.push(`/admin/usuarios/${x.uid}`) },
+            ...(x.k === "market_order" && lineas[x.num] ? [{ label: E2("Ver productos", "See products"), variant: "secondary", onClick: () => setProds({ numero: x.num, negocio: x.bname, lineas: lineas[x.num]! }) }] : []),
             // 8e · La ruta del repartidor: solo con motivo (queda en la auditoría antes de ver nada).
             ...((x.k === "order" || x.k === "market_order") && conRuta.has(x.num) ? [{ label: E2("Ver recorrido", "See route"), variant: "secondary", onClick: () => setConf({
               titulo: E2(`Ver el recorrido · pedido ${x.k === "order" ? "#" : ""}${x.num}`, `See the route · order ${x.k === "order" ? "#" : ""}${x.num}`), cta: E2("Ver recorrido", "See route"), sub: E2("La ubicación del repartidor es privada. Escribe por qué la necesitas: queda en la auditoría con tu nombre antes de abrirla.", "The driver’s location is private. Write why you need it: it goes into the audit log with your name before it opens."),

@@ -1,6 +1,6 @@
 # Productos (Mercados y Tiendas) · Products for markets and shops
 
-_Pantallas: Panel › Lo que vendes › **Productos** (secciones y productos) de un mercado o una tienda. Versión: 10 nov 2026. Audiencia: negocio. Tema:
+_Pantallas: Panel › Lo que vendes › **Productos** (secciones y productos) de un mercado o una tienda. Versión: 22 dic 2026. Audiencia: negocio. Tema:
 panel._
 
 ## Qué hace
@@ -18,6 +18,12 @@ productos con nombre, descripción, fotos (hasta 5), precio e impuesto. Es el mi
   en la app, y no lleva EBT.
 - **Solo en la tienda:** sale en tu página con su precio, pero no se pide ni se aparta.
 - **Impuesto:** exento (comida para la casa, ropa) o 6 % (comida lista, lo que no es comida). Validar con tu contador.
+
+## Opciones para quien pide (solo mercados)
+En **Productos › Opciones** armas un grupo una vez (Corte, Grosor, Limpieza, Adobado…): obligatorio u opcional, cuántas se pueden marcar, y
+cada opción con lo que suma (se suma por unidad o por libra, como el precio del producto). Lo pones en un producto desde **Más ajustes**. Quien
+pide ve todos sus grupos y puede dejar una **nota para el mostrador**; en el pedido (Panel › Hoy) cada línea trae destacado lo que eligió y la
+nota. Una opción **agotada** no se ofrece; si un grupo obligatorio se queda sin ninguna, el producto no se puede pedir.
 
 ## Qué pasa en cada caso
 - Quitar una talla no la borra: queda en el historial y los apartados que ya la tienen la conservan.
@@ -40,6 +46,12 @@ description, photos (up to 5), price and tax. It is the same builder as the rest
   app, and it does not take EBT.
 - **In-store only:** it shows on your page with its price, but it is not ordered or put on hold.
 - **Tax:** exempt (food for the home, clothing) or 6 % (ready food, what is not food). Check with your accountant.
+
+### Options for the customer (markets only)
+In **Products › Options** you build a group once (Cut, Thickness, Cleaning, Seasoning…): required or optional, how many can be checked, and each
+option with what it adds (per unit or per pound, like the product price). You put it on a product from **More settings**. The customer sees all
+its groups and can leave a **note for the counter**; in the order (Dashboard › Today) each line highlights what they chose and the note. A
+**sold-out** option is not offered; if a required group has none left, the product cannot be ordered.
 
 ### What happens in each case
 - Removing a size does not delete it: it stays in the history and the holds that already have it keep it.

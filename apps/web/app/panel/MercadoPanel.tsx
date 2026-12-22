@@ -7,6 +7,7 @@
    9n · Envío con el repartidor: con repartidores en la app, «Está listo · para el repartidor» y el despacho de Comida (ofrecer con cuenta regresiva,
    asignar, el código de recogida, el mapa en vivo y la prueba). Desde que el repartidor lo tiene, aquí se ve SU estado: «Va en camino» y
    «Entregado» son suyos (y ahí se cobra lo real). Sin repartidor, el mercado lo lleva como antes. */
+import { opcionesTexto } from "@/lib/merc-texto";
 import { ayudaCita } from "./Citas";
 import { alcoholPedido } from "./AlcoholPanel";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
@@ -97,8 +98,11 @@ export function mercadoDetalle(c: Ctx): Sec {
     const prop = x.props.find((p) => p.line === l.id);
     const s = l.st === "out" ? (prop ? E2(`No hay · propusiste ${nm(prop.name)} · espera al cliente`, `Out · you proposed ${nm(prop.name)} · awaiting client`) : E2("No hay · no se cobra", "Out · not charged"))
       : l.peso ? (l.lbReal != null ? E2(`Pidió ${l.lb} lb · pesó ${l.lbReal} lb`, `Asked ${l.lb} lb · weighed ${l.lbReal} lb`) : E2(`${l.lb} lb · por pesar`, `${l.lb} lb · to weigh`)) : `× ${l.q}`;
-    out.push({ type: "rows", items: [{ key: l.id, icon: l.peso ? "scale" : "bag", t: `${nm(l.name)}${l.subOf ? E2(" · cambio aceptado", " · accepted swap") : ""}`, s: `${s}${l.ops.length ? ` · ${l.ops.join(" · ")}` : ""}`,
+    out.push({ type: "rows", items: [{ key: l.id, icon: l.peso ? "scale" : "bag", t: `${nm(l.name)}${l.subOf ? E2(" · cambio aceptado", " · accepted swap") : ""}`, s,
       r: l.st === "out" ? money(0) : money(l.lbReal != null || !l.peso ? l.final : l.est), tag: l.peso && l.lbReal == null && l.st === "ok" ? E2("PESAR", "WEIGH") : null, tone: "action", chev: false }] });
+    // P-1 · Lo que pidió para esta línea, destacado para quien corta y pesa. En solo lectura la nota llega null: queda solo lo elegido.
+    const pide = [opcionesTexto(l.opc, es, l.peso), l.nota ? `${E2("Nota", "Note")}: «${l.nota}»` : ""].filter(Boolean).join(" · ");
+    if (pide) out.push({ type: "note", tone: "warn", icon: "edit", t: pide });
     if (!pesando || l.st !== "ok") continue;
     const k = `mw:${l.id}`, w = (ui[k] as { lb: string; foto: { id: string; url: string } | null } | undefined) ?? { lb: l.lbReal != null ? String(l.lbReal) : "", foto: null };
     if (l.peso) {
