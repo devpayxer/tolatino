@@ -17,10 +17,10 @@ function lector(publica) {
 }
 
 async function sinCambios(cfg) {
-  const { CAT, lista, buscar, publica, esperado, edita, extra } = cfg;
+  const { CAT, lista, buscar, publica, esperado, edita, extra, escribe } = cfg;
   const porNegocio = lector(publica);
   let fallas = 0, checks = 0;
-  const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
+  const ok = (c, m) => { checks++; if (!c) fallas++; escribe(c, m); };
   const parte = (m) => console.log(`\n${m}`);
   const C = new Client({ connectionString: ENT.DBURL });
   await C.connect();

@@ -6,12 +6,13 @@ const { plano } = require('../lib/hogar-foto.cjs');
 const SUBS = ['NEG-FIESTA-18', 'NEG-FIESTA-49', 'NEG-FIESTA-52'];
 
 sinCambios({
+  escribe: (bien, m) => console.log(`  ${bien ? '✓' : '✗'} ${m}`),
   CAT: 'NEG-FIESTA', lista: 'fiestas', edita: { sub: 'NEG-FIESTA-18', key: 'hora_extra' }, cifras: { f: 10, p: 56, t: 540, permiso: 5, abogado: 9, subs: 3 },
   buscar: ['salon', 'brincolin', 'limosina', 'dron', 'dj', 'pastel', 'sillas', 'mariachi', 'fotografo', 'globos'],
   publica: async (X, id) => {
     const M = X.fiesta ??= { P: X.L('fiestas-publico'), R: X.L('fiestas-reservas') };
     const pub = plano(await M.P.fiestaPublico(id, null)), reserva = {};
-    for (const i of (await X.q(`select id::text from items where business_id = $1 and module = 'svc' and removed_at is null order by id`, [id])).rows) reserva[i.id] = plano(await M.R.bookingFiesta(id, i.id, null));
+    for (const i of (await X.q(`select id::text from items where business_id = $1 and module = 'svc' and removed_at is null order by items.id`, [id])).rows) reserva[i.id] = plano(await M.R.bookingFiesta(id, i.id, null));
     return { pub, reserva };
   },
   esperado: [[/^panel\.[^.]+\.sug/, 'salen los sugeridos del panel'], [/^lista\..*perfilSub/, 'cambia el botón de la tarjeta'], [/^vista\./, 'salen los chips de familia'], [/^alta/, 'el alta sale del catálogo']],

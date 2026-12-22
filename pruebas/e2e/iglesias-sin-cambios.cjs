@@ -4,6 +4,7 @@ const { sinCambios, cadaUno } = require('../lib/catalogo-sin-cambios.cjs');
 const { plano } = require('../lib/hogar-foto.cjs');
 
 sinCambios({
+  escribe: (bien, m) => console.log(`  ${bien ? '✓' : '✗'} ${m}`),
   CAT: 'NEG-FE', lista: 'iglesias', edita: { sub: 'NEG-FE-01', key: 'misa_en_espanol' }, cifras: { f: 9, p: 43, t: 360, permiso: 0, abogado: 4, subs: 0 },
   buscar: ['misa', 'bautizo', 'iglesia', 'funeraria', 'despensa', 'consejeria', 'catecismo', 'oracion'],
   publica: async (X, id) => ({ pub: plano(await (X.fe ??= X.L('fe-publico')).fePublica(id)) }),

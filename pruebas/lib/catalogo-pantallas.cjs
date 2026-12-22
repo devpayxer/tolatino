@@ -10,7 +10,6 @@ const { telLibre } = require('./negocio-nuevo.cjs');
 const B = ENT.B, ADM = '5705550199';
 const TEL = { viewport: { width: 393, height: 852 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, ESC = { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 };
 const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At -v ON_ERROR_STOP=1`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
-const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
 const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql(`delete from otp_codes where phone = '+1${tel}'`); const a = await api(p, '/api/cuenta/codigo', { telefono: tel }); await api(p, '/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba }); };
 const espera = async (f, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
@@ -18,6 +17,7 @@ const texto = async (p) => (await p.innerText('body')).replace(/\u00ad/g, '').re
 const contiene = (p, t, ms) => espera(async () => (await texto(p)).includes(t), ms);
 
 async function pantallas(cfg) {
+  const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); cfg.escribe(m); };
   const LISTA = JSON.parse(fs.readFileSync(path.join(ENT.RAIZ, `packages/db/catalogo/${cfg.lista}.json`), 'utf8'));
   const CAT = cfg.CAT, CAP = process.env.PRUEBAS_CAPTURAS || path.join(ENT.RAIZ, 'docs', 'capturas', cfg.lista); fs.mkdirSync(CAP, { recursive: true });
   const todas = LISTA.subcategorias.flatMap((s) => [...s.servicios, ...(s.fuera?.apagado_abogado ?? [])].map((t) => ({ ...t, sub: s.id })));
@@ -64,7 +64,7 @@ async function pantallas(cfg) {
       await cabe(p, `panel ${d}`); await foto(p, `on-${d}-2-panel-sugeridos`, 'SUGERIDOS PARA TU NEGOCIO'); await p.context().close();
       const a = await nueva(o), tel = telLibre();
       await hastaD1(a, B, tel, cfg.corto, cfg.alta, `${cfg.corto} CA7 ${tel.slice(-4)}`, cfg.respuestas);
-      const D1 = a.locator('[data-screen-label^="ONB-NEG-D1"]').first(), t = (await D1.innerText()).replace(/\s+/g, ' ');
+      const D1 = a.locator('[data-screen-label^="ONB-NEG-D1"]').first(), t = (await D1.innerText()).replace(/\s+/g, ' ').split('TU PÁGINA EN VIVO')[0].replace(/DEPÓSITO \$\d+/, ''); // en computadora la columna de pasos dice el depósito que escribió el dueño
       ok(t.includes(cfg.enAlta) && !/\$\s?\d/.test(t), `${d}: el alta enseña «${cfg.enAlta}» y ningún precio`);
       await cabe(a, `alta ${d}`); await foto(a, `on-${d}-3-alta`); await a.context().close();
     }
