@@ -7615,9 +7615,9 @@
      }
     },
     {
-     "key": "seguro_para_conductores_de_uber_y_lyft",
-     "es": "Seguro para conductores de Uber y Lyft",
-     "en": "Insurance for Uber and Lyft drivers",
+     "key": "seguro_para_manejar_con_apps",
+     "es": "Seguro para manejar con apps de viajes",
+     "en": "Rideshare driver insurance",
      "desc": {
       "es": "Cotización de la cobertura que se suma a tu póliza de auto cuando manejas con una aplicación de viajes.",
       "en": "Quote for the coverage added to your auto policy when you drive with a ride app."
@@ -7634,7 +7634,13 @@
       "seccion": "Cotizaciones",
       "marcas": [
        "licencia"
-      ]
+      ],
+      "antes": {
+       "key": "seguro_para_conductores_de_uber_y_lyft",
+       "es": "Seguro para conductores de Uber y Lyft",
+       "en": "Insurance for Uber and Lyft drivers"
+      },
+      "alias": "Uber, Lyft"
      }
     },
     {

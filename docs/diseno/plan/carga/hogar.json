@@ -15315,9 +15315,9 @@
      }
     },
     {
-     "key": "limpieza_de_airbnb_o_renta_corta",
-     "es": "Limpieza de Airbnb o renta corta",
-     "en": "Airbnb or short-term rental cleaning",
+     "key": "limpieza_entre_huespedes",
+     "es": "Limpieza entre huéspedes",
+     "en": "Cleaning between guests",
      "desc": {
       "es": "Limpieza entre huéspedes de casa o cuarto en renta corta, con cambio de ropa de cama.",
       "en": "Turnover cleaning between guests for a short-term rental, with a bedding change."
@@ -15338,7 +15338,13 @@
         "es": "Tamaño de la casa",
         "en": "Home size"
        }
-      ]
+      ],
+      "antes": {
+       "key": "limpieza_de_airbnb_o_renta_corta",
+       "es": "Limpieza de Airbnb o renta corta",
+       "en": "Airbnb or short-term rental cleaning"
+      },
+      "alias": "Airbnb, renta corta, short-term rental"
      }
     },
     {

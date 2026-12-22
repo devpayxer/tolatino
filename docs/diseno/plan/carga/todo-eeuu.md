@@ -7,6 +7,17 @@ Regla DG del fundador: «esto es un proyecto para todo estados unidos, no solo p
 - **Transporte:** 43 servicios nombraban ciudades, aeropuertos o tiendas (Hazleton, Nueva York, JFK, Walmart, Copart…). 19 cambian a un nombre genérico y 24 se unen a otro; sugeridos 252 → 228. El destino o el aeropuerto lo pone el negocio; la distinción real queda (ruta a otro estado o a otra ciudad del mismo; aeropuerto más cercano, internacional u otro, como opción). Tabla antes → después al final de `catalogo-transporte.md`; lo anterior queda en `fuera.antes` y `fuera.unidos`.
 - **Licencia de licor:** el dato del negocio `licencia_plcb` (agencia de licor de un estado) pasa a `licencia_licor`, con el estado como dato, en Noche (20), Comida (3), Fiestas (2) y Mercados (2).
 
+### Nombres de marca o empresa y reglas de un estado (22 dic, segunda pasada)
+
+Nombre visible genérico; la marca queda solo como alias de búsqueda. Los productos reales (Inca Kola, salsa Búfalo, leche Nido) se quedan: nombran lo que la gente busca. «Marketplace» del seguro médico es el mercado oficial (ACA) y se queda descrito.
+
+| Lista | Sub | Antes (ES / EN) | Después (ES / EN) | Nota |
+|---|---|---|---|---|
+| Hogar | NEG-HOGAR-41 | Limpieza de Airbnb o renta corta / Airbnb or short-term rental cleaning | Limpieza entre huéspedes / Cleaning between guests | la marca queda como alias de búsqueda |
+| Profesionales | NEG-PRO-27 | Seguro para conductores de Uber y Lyft / Insurance for Uber and Lyft drivers | Seguro para manejar con apps de viajes / Rideshare driver insurance | la marca queda como alias de búsqueda |
+| Transporte | NEG-TRANS-18 | Recoger y llevar una compra (descripción): «en una tienda o en Marketplace» / «at a store or on Marketplace» | «en una tienda o a un vendedor particular» / «at a store or from a private seller» | Marketplace queda como alias |
+| Noche | NEG-NOCHE-21 | Todo sin alcohol porque en PA no se vende después de las 2:00 | Sin alcohol después de la hora de cierre de cada estado; sin regla cargada, sin alcohol | la regla de PA queda en fuera.normas |
+
 ## Lo que queda: 1,313 menciones (198 se ven, 1,115 internas)
 
 ### Se ven (198): casi todas son claves de datos del negocio
@@ -30,7 +41,7 @@ Son las reglas por estado en `fuera.normas` (`{"estado":"PA", …}`), las claves
 
 ### Reglas de un estado metidas en los datos (para quien construye cada motor)
 
-- Noche (NEG-NOCHE-21, after-hours) marca todo «sin alcohol» por la hora de cierre de un estado; esa hora cambia por estado.
+- Noche (NEG-NOCHE-21, after-hours): ya es regla por estado (tabla de arriba); la marca sin_alcohol se queda mientras no haya regla del estado cargada.
 - Hogar aplica a todo el país el tope de depósito y la marca de registro de contratista de un estado.
 - El código ya verifica las licencias de alcohol contra el registro de un estado (`apps/web/lib/alcohol-licencia.ts`); fuera de este barrido.
 

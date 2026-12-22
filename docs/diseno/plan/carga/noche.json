@@ -6994,8 +6994,8 @@
        "en": "Special nights"
       }
      ],
-     "nota_perfil": "Familia baile con Lista y mesas; todo se marca sin alcohol porque en PA no se vende alcohol después de las 2:00.",
-     "sensible": "Todo servicio lleva sin_alcohol: en PA no se vende alcohol después de las 2:00 y los clientes salen a las 2:30; nada de trae tu botella ni de guardar licor entre 2 y 8 AM. Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
+     "nota_perfil": "Familia baile con Lista y mesas; sin alcohol después de la hora de cierre que fija cada estado (regla por estado). Sin regla del estado cargada, todo va sin alcohol, que es lo prudente.",
+     "sensible": "Todo servicio lleva sin_alcohol mientras no haya regla del estado cargada: cada estado fija la hora de cierre del alcohol; nada de trae tu botella ni de guardar licor después del cierre. Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
      "dudas": [
       "¿Dejamos la Mesa VIP de madrugada con mínimo, si en after-hours solo hay bebida sin alcohol y comida?"
      ],
@@ -7004,7 +7004,14 @@
        "estado": "PA",
        "regla": "No se vende alcohol después de las 2:00 y los clientes salen a las 2:30; por eso todo servicio lleva sin_alcohol y no se guarda licor entre 2 y 8 AM."
       }
-     ]
+     ],
+     "antes_regla_dg": {
+      "nota_perfil": "Familia baile con Lista y mesas; todo se marca sin alcohol porque en PA no se vende alcohol después de las 2:00.",
+      "sensible": "Todo servicio lleva sin_alcohol: en PA no se vende alcohol después de las 2:00 y los clientes salen a las 2:30; nada de trae tu botella ni de guardar licor entre 2 y 8 AM. Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID."
+     },
+     "regla_por_estado": {
+      "alcohol_despues_del_cierre": "La hora de cierre del alcohol la fija cada estado (fuera.normas). Sin regla del estado cargada, el after-hours va sin alcohol."
+     }
     },
     "control": {
      "grupo": "abogado",

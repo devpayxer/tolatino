@@ -4595,8 +4595,8 @@
      "es": "Recoger y llevar una compra",
      "en": "Pick up and deliver a purchase",
      "desc": {
-      "es": "Recogida de algo que compraste en una tienda o en Marketplace, como un mueble o un electrodoméstico, y entrega en tu casa.",
-      "en": "Pickup of something you bought at a store or on Marketplace, like furniture or an appliance, and delivery to your home."
+      "es": "Recogida de algo que compraste en una tienda o a un vendedor particular, como un mueble o un electrodoméstico, y entrega en tu casa.",
+      "en": "Pickup of something you bought at a store or from a private seller, like furniture or an appliance, and delivery to your home."
      },
      "kind": "cotiza",
      "dur": null,
@@ -4617,7 +4617,12 @@
       ],
       "marcas": [
        "licencia"
-      ]
+      ],
+      "desc_antes": {
+       "es": "Recogida de algo que compraste en una tienda o en Marketplace, como un mueble o un electrodoméstico, y entrega en tu casa.",
+       "en": "Pickup of something you bought at a store or on Marketplace, like furniture or an appliance, and delivery to your home."
+      },
+      "alias": "Marketplace"
      }
     },
     {
