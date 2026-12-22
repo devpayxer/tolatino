@@ -38,8 +38,21 @@ const esperaV = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f();
   await clic(chip); await h.getByText(/Ocupada el sáb/).first().waitFor();
   ok(await esperaV(() => sql(`select count(*) from party_days where business_id = '${F}' and day = '${sab}'::date and source = 'manual' and removed_at is null`), '1') === '1', `sábado ${sab} marcado ocupado`);
   ok(sql(`select 'd:sab' = any(filter_values) from businesses where id = '${F}'`) === 'f', 'filtro: ya no sale en «Libre este sábado»' + ` (antes: ${libreAntes})`);
+  const eta = () => sql(`select coalesce(category_attrs->'tarjeta'->'eta'->>'es', '') from businesses where id = '${F}'`);
+  // La tarjeta dice el primer sábado que el mismo calendario tiene libre (con un depósito confirmado o una marca, ese no cuenta).
+  const prox = () => sql(`select to_char(d, 'FMDD ') || (array['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'])[extract(month from d)::int]
+    from generate_series('${sab}'::date, '${sab}'::date + 175, interval '7 days') d
+    where not exists (select 1 from party_days p where p.business_id = '${F}' and p.day = d::date and p.removed_at is null and (p.source = 'manual'
+      or (select count(*) from party_days q where q.business_id = '${F}' and q.day = d::date and q.source = 'booking' and q.removed_at is null) >= coalesce((select events_per_day from fiesta_settings where business_id = '${F}'), 1)))
+    order by d limit 1`);
+  ok(await esperaV(eta, `Próximo sábado libre: ${prox()}`) === `Próximo sábado libre: ${prox()}`, `tarjeta con el sábado ocupado: «${eta()}», nunca «Libre este sábado»`);
   await clic(chip); await h.getByText(/Libre el sáb/).first().waitFor();
   ok(await esperaV(() => sql(`select 'd:sab' = any(filter_values) from businesses where id = '${F}'`), 't') === 't', 'liberado: vuelve a «Libre este sábado»');
+  ok(await esperaV(eta, 'Libre este sábado') === 'Libre este sábado', 'liberado: la tarjeta lo dice también');
+  // El barrido lo rehace al cambiar el día (aquí: la marca del día vieja y un texto viejo).
+  sql(`update businesses set category_attrs = jsonb_set(category_attrs || '{"fiesta_dia":"2000-01-01"}'::jsonb, '{tarjeta,eta}', '{"es":"Próximo sábado libre: 3 oct","en":"Next free Saturday: Oct 3"}'::jsonb) where id = '${F}'`);
+  const br = execSync(`curl -s -X POST -H 'x-barrido-token: ${ENT.TOK}' ${B}/api/interno/barrido`).toString();
+  ok(await esperaV(eta, 'Libre este sábado') === 'Libre este sábado', `el barrido rehace la tarjeta al cambiar el día (${br.slice(0, 160)})`);
 
   // ── 3. Servicio de paquete y por unidad ──
   await h.goto(B + `/panel/${F}/vendes/servicios?det=svc:new`); await det.getByText('Nuevo servicio').first().waitFor();
