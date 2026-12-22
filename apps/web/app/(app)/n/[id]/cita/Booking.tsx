@@ -303,6 +303,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
         </button>
       )}
       {pide && pide.preguntas.length > 0 && <div className="flex flex-col gap-3 border-t border-ink/[.07] pt-3.5"><PreguntasServicio es={es} pide={{ ...pide, ask: { ...pide.ask, seguro: false } }} resp={resps} setResp={setResps} seguro={null} setSeguro={() => {}} /></div>}
+      {pide?.aviso && <div data-screen-label="Booking · aviso" className="flex items-start gap-2.5 rounded-[14px] bg-ink/[.04] px-3.5 py-3 text-pretty text-[12.5px] font-medium leading-[1.45] text-ink/60"><Icon name="info" size={16} color="rgba(11,14,18,.6)" />{es ? pide.aviso.es : pide.aviso.en}</div>}
       <div className="border-t border-ink/[.07] pt-3.5">
         <label htmlFor="cita-nota" className={K}>{`${E2("NOTA PARA ", "NOTE FOR ")}${notaPara}`}</label>
         <textarea id="cita-nota" value={nota} onChange={(e) => setNota(e.target.value.slice(0, 280))} placeholder={notePh} rows={3}

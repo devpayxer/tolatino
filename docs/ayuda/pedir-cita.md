@@ -30,6 +30,7 @@ Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 22 dic 2
 | Tienes 3 solicitudes sin respuesta | No se puede pedir otra hasta que te contesten. |
 | El negocio no toma citas en línea (pausado, sin cupo del plan) | No sale Booking: «llama o pasa por el local». |
 | Tatuajes y perforaciones (cuando su lista está encendida) | Marcas que tienes 18 años o más (o que los tiene la persona para quien es); no se puede reservar para un niño. El negocio puede pedir identificación. |
+| Alergias, embarazo o medicinas | La app no te lo pregunta. En algunos servicios de belleza sale un aviso: háblalo con el negocio antes de tu servicio. |
 | El servicio trae preguntas o pide una foto | Las contestas en Detalles, sin teléfonos. Si la foto es obligatoria, lo dice y no se envía sin ella. El negocio ve lo que contestaste. |
 | Silla rentada | El depósito va a la cuenta de cobro de esa silla; si la silla no la conectó, no pide depósito en línea (ver `silla-propia.md`). |
 

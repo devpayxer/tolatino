@@ -30,7 +30,9 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | Silla rentada sin precio en un servicio | Esa silla no lo ofrece; el cliente no la ve para ese servicio. |
 | Un servicio que agregaste de los sugeridos, sin precio | No sale en tu página ni se reserva hasta que le pones precio. Tampoco vale $0 en el precio de una persona ni una opción que lo deje en $0. Un extra de los sugeridos, igual. |
 | Tatuajes y perforaciones (cuando To'Latino enciende la lista de Belleza) | El cliente confirma que tiene 18 años o más antes de reservar, también si la perforación va como extra. No se aceptan citas para niños. En la cita ves «Edad: confirmó 18 años o más»; pide identificación al llegar. |
-| El servicio lleva preguntas (por ejemplo, alergias) | Las contesta el cliente al reservar y las ves en el detalle de la cita. |
+| El servicio lleva preguntas (por ejemplo, el largo del cabello) | Las contesta el cliente al reservar y las ves en el detalle de la cita. |
+| Alergias, embarazo o medicinas (lista de Belleza) | To'Latino no lo pregunta ni lo guarda. Antes de reservar, el cliente lee un aviso para que lo hable contigo: pregúntaselo tú al llegar. |
+| El servicio tiene precio «desde» | El cliente ve «Desde $80» al reservar y en su cita, y tú en el detalle. Si pides depósito, por la app se cobra solo el depósito; el resto, con el precio final, se paga en tu local. Dile el precio final antes de empezar. |
 | Cambias de «rentan silla» a «empleados» | Los precios por silla se guardan pero no se usan; todos cobran el precio del local. |
 | Ocultas un servicio | Deja de salir en tu página; no se borra y lo vuelves a mostrar cuando quieras. |
 | To'Latino pausa Citas | Tu página dice «llama o pasa por el local»; las citas ya pedidas siguen. Ves el motivo arriba en el panel. |

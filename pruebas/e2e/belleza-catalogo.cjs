@@ -50,6 +50,11 @@ async function enLaBase() {
     ok(await cod(`update subcategory_profiles set min_age = 12 where subcategory_id = 'NEG-BELL-32'`) === 'subcategory_profiles_min_age_ok', 'la edad mínima solo es 0, 18 o 21');
     ok((await q(`select subcategory_id from subcategory_profiles where min_age > 0 order by 1`)).rows.map((x) => x.subcategory_id).join() === 'NEG-BELL-32,NEG-BELL-34', 'tatuajes y perforaciones piden 18; nada más');
 
+    // Nada de salud en las preguntas (quedaría guardado en la cita): un aviso fijo ES/EN que no se guarda.
+    const SAL = /alerg|embaraz|amamant|cirug|m[eé]dic|irritad|sensible|retinol|[aá]cidos|lentes de contacto|carillas|alimentos|allerg|pregnan|surgery/i, av = (await q(`select notice from service_templates where subcategory_id like 'NEG-BELL-%' and notice is not null`)).rows;
+    ok((await q(`select questions::text as x from service_templates where subcategory_id like 'NEG-BELL-%'`)).rows.every((x) => !SAL.test(x.x)), 'ningún sugerido de Belleza pregunta por la salud');
+    ok(av.length > 100 && av.every((x) => /alergias/.test(x.notice.es) && /allergies/.test(x.notice.en)), `los ${av.length} que lo hacían llevan el aviso fijo en ES y EN`);
+
     // El alta (función real): sin precio, sin vender, sin «gratis»; el extra nace extra; lo apagado no se crea aunque se pida.
     const us = (await q(`select id::text from users order by users.created_at, users.id limit 2`)).rows.map((x) => x.id), [dueno, cliente] = us, NEG = 'bellcat-tx';
     await q(NEGOCIO(NEG, dueno, '{NEG-BELL-01,NEG-BELL-06}', 'Salón Bellcat'));
@@ -128,9 +133,14 @@ async function enLaBase() {
     r = await cita(tt, { neg: TAT, mayor: true, resp: ['En el brazo', 'de más', 'de más'] }); o = r.ok ? await op(r.numero) : null;
     ok(r.ok && ret.length === m0 + 1 && o.details.mayor === 18 && JSON.stringify(o.a).includes('En el brazo') && !JSON.stringify(o.a).includes('de más'), 'con la edad y su respuesta se reserva: quedan la edad confirmada y solo la respuesta a su pregunta');
 
+    // «Desde»: se retiene solo el depósito, y la cita recuerda que el total es un precio «desde» (el negocio y el cliente lo leen igual).
+    const CS = cargarApp('apps/web/lib/catalogo-sub.ts', { 'apps/web/lib/db.ts': DB });
+    ok(o.details.desde === true && o.t === 8000 && o.d === 2000 && ret.at(-1).centavos === 2000, 'un «desde $80» con depósito de $20: se retienen $20, nada más, y la cita guarda que es «desde»');
+    const al = (await v1(`insert into items (business_id, module, name, price_cents, duration_min, sell, status, svc_kind, subcategory_id, template_id) select $1, 'svc', name, 9000, 60, true, 'live', svc_kind, subcategory_id, id from service_templates where subcategory_id = 'NEG-BELL-17' and notice is not null order by id limit 1 returning id::text`, [TAT])).id; const pa = await CS.askServicio(TAT, al); ok(pa?.aviso?.es.includes('alergias') && !pa.preguntas.some((x) => SAL.test(x.es)), 'la reserva recibe el aviso y ninguna pregunta de salud');
+
     // El negocio ve lo que contestó (función real del panel).
     const CP = cargarApp('apps/web/lib/citas-panel.ts', { 'apps/web/lib/db.ts': DB, 'apps/web/lib/acceso-db.ts': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) }, 'apps/web/lib/pagos/pasarela.ts': PAS });
-    const dp = await CP.citaPanel(TAT, r.numero); ok(dp?.of?.mayor === 18 && dp.of.respuestas.length === 1 && dp.of.respuestas[0].a === 'En el brazo', 'el negocio ve en la cita la respuesta y la edad confirmada');
+    const dp = await CP.citaPanel(TAT, r.numero); ok(dp?.of?.mayor === 18 && dp.of.respuestas.length === 1 && dp.of.respuestas[0].a === 'En el brazo' && dp.desde === true, 'el negocio ve en la cita la respuesta y la edad confirmada');
     // La edad cuenta también por un extra: una perforación añadida a un corte de niño (ronda de revisión).
     await q(`update businesses set subcategory_ids = '{NEG-BELL-01,NEG-BELL-34}' where id = $1`, [NEG]);
     const nuevo = async (sub, key, x, c) => (await v1(`insert into items (business_id, module, name, price_cents, duration_min, sell, status, svc_kind, is_extra, subcategory_id, template_id) select $1, 'svc', name, $4, 30, true, 'live', svc_kind, $5, subcategory_id, id from service_templates where subcategory_id = $2 and key = $3 returning id::text`, [NEG, sub, key, c, x])).id;
@@ -196,7 +206,20 @@ const cabe = async (p, d) => ok(await p.evaluate(() => document.documentElement.
       ok(!/Para un niño|For a child/i.test(await texto(c)), `${d}: no ofrece «para un niño»`);
       ok((await texto(c)).includes(lang ? 'From $80' : 'Desde $80'), `${d}: el precio «desde» se dice también al reservar`);
       await cabe(c, d); await foto(c, `reserva-${d}-1-edad`, /18/); await caja.click(); ok(await espera(async () => (await caja.getAttribute('aria-checked')) === 'true'), `${d}: se marca`);
-      await foto(c, `reserva-${d}-2-marcada`, /18/); await c.context().close();
+      await foto(c, `reserva-${d}-2-marcada`, /18/);
+      if (d === 'tel') { // se envía: la cita del cliente y la del negocio dicen «desde», igual que la reserva
+        const barra = c.locator('[data-screen-label="Booking · barra"]'); await barra.getByRole('button', { name: 'Continuar' }).click(); ok(await contiene(c, 'No se cobra nada ahora'), 'la revisión dice «Desde $80» y que hoy no se cobra nada'); await foto(c, 'reserva-tel-3-revisa');
+        await barra.getByRole('button', { name: 'Enviar solicitud' }).click(); await c.waitForURL(/\/cita\/[^/]+$/, { timeout: 20000 });
+        const num = c.url().split('/').pop(); ok(await contiene(c, 'Desde $80') && await contiene(c, 'El negocio te confirma el precio final'), 'la cita del cliente dice «Desde $80»'); await foto(c, 'cita-tel-desde', 'Desde $80');
+        ok(sql(`select total_cents || '/' || deposit_cents || '/' || (details->>'desde') from operations where number = '${num}'`) === '8000/0/true', 'sin depósito no se retiene nada y la cita guarda el «desde»');
+        // El aviso fijo: se lee antes de reservar; no pregunta nada.
+        const con = sql(`insert into items (business_id, module, section_id, name, price_cents, duration_min, svc_kind, sell, subcategory_id, template_id) select '${ID}', 'svc', (select id from item_sections where business_id = '${ID}'), t.name, 9000, 60, 'fijo', true, t.subcategory_id, t.id from service_templates t where t.subcategory_id = 'NEG-BELL-17' and t.notice is not null order by t.id limit 1 returning id`).split('\n')[0];
+        for (const [l2, frase] of [['es', 'Si tienes alergias, estás embarazada o tomas medicinas'], ['en', 'If you have allergies, are pregnant or take medication']]) {
+          const z = await nueva(ESC, l2); await entrarComo(z, t2); await z.goto(`${B}/n/${ID}/cita?s=${con}`);
+          ok(await contiene(z, frase) && !/¿[^?]*(alergia|embarazada)/i.test(await texto(z)), `${l2}: el aviso sale antes de reservar y no se pregunta nada de salud`); await foto(z, `reserva-esc-${l2}-aviso`, frase); await z.context().close();
+        }
+      }
+      await c.context().close();
     }
     ok(!err.length, `sin errores en la pantalla${err.length ? `: ${err[0].slice(0, 200)}` : ''}`);
   } finally {
