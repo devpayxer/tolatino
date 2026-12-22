@@ -15,7 +15,7 @@ const VP = 'apps/web/lib/visible-publico.ts', BP = 'apps/web/lib/buscar-platos.t
 const AP = 'apps/web/lib/apartados.ts', PED = 'apps/web/app/(app)/cuenta/pedidos/page.tsx', ACC = 'apps/web/app/(app)/cuenta/acciones-perfil.ts';
 const casos = [
   // buscarPlatosComoLaFicha · (1) la regla única
-  ['buscarPlatosComoLaFicha', VP, "export const PLATO_VIVO = (i: string) => `${i}.module = 'menu' and ${i}.removed_at is null and ${i}.status = 'live'`;", "export const PLATO_VIVO = (i: string) => `${i}.module = 'menu' and ${i}.removed_at is null`;"],
+  ['buscarPlatosComoLaFicha', VP, "export const PLATO_VIVO = (i: string) => `${i}.module = 'menu' and ${i}.removed_at is null and ${i}.status = 'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;", "export const PLATO_VIVO = (i: string) => `${i}.module = 'menu' and ${i}.removed_at is null and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;"],
   ['buscarPlatosComoLaFicha', VP, "${s}.removed_at is null and ${s}.visible`;", "${s}.removed_at is null`;"],
   ['buscarPlatosComoLaFicha', VP, "${i}.sell and ${i}.status = 'live' and not ${i}.is_extra`;", "${i}.sell and not ${i}.is_extra`;"],
   ['buscarPlatosComoLaFicha', VP, "${i}.status <> 'hidden' and coalesce", "${i}.status is not null and coalesce"],

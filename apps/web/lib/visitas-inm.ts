@@ -2,6 +2,7 @@ import "server-only";
 import { cfgSql } from "./config";
 import type { Pool, PoolClient } from "pg";
 import { cifrar, descifrar } from "./cifrado";
+import { TIPO_SQL } from "./tipo-negocio";
 import { db, tx } from "./db";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { soloLectura } from "./vista-equipo";
@@ -33,13 +34,13 @@ const limpio = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\
 
 /* ── El negocio ── */
 type Ctx = { id: string; name: string; cat: string; city: string; ciudad: string; tz: string; plan: string; off: Record<string, unknown>; address: string | null; casaNeg: boolean; phone: string | null;
-  foto: string | null; hoy: string; mes: string; subs: string[]; ovInm: string | null; ovAutos: string | null; homeTest: boolean; trade: boolean; usados: number; cap: number };
+  foto: string | null; hoy: string; mes: string; subs: string[]; tipo: string | null; ovInm: string | null; ovAutos: string | null; homeTest: boolean; trade: boolean; usados: number; cap: number };
 async function contexto(c: Q, negocio: string): Promise<(Ctx & { rubro: RubroVis }) | null> {
   const x = (await c.query<Ctx>(
     `select b.id, b.name, b.category_id as cat, b.city_id as city, ci.name as ciudad, ci.timezone as tz, coalesce(st.plan, 'free') as plan, coalesce(b.modules_off, '{}'::jsonb) as off,
             b.address, b.works_from_home as "casaNeg", b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             (now() at time zone ci.timezone)::date::text as hoy, to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes,
-            coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
+            ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
             (select s.kind_override from inm_settings s where s.business_id = b.id) as "ovInm", (select s.kind_override from dealer_settings s where s.business_id = b.id) as "ovAutos",
             coalesce((select s.home_test from dealer_settings s where s.business_id = b.id), false) as "homeTest", coalesce((select s.trade from dealer_settings s where s.business_id = b.id), false) as trade,
             (select count(*)::int from operations o where o.business_id = b.id and o.kind <> 'table' and o.free_quota_month = to_char(now() at time zone ci.timezone, 'YYYY-MM')) as usados,
@@ -105,12 +106,12 @@ async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string): Promi
    precalificación; lo demás gratis o de autos → cita. Un servicio de Bienes Raíces con precio (cotización) se pide llamando. */
 function queServicio(x: Ctx & { rubro: RubroVis }, cents: number): QueVis | null {
   if (x.rubro === "inm") {
-    const k = kindInmDe(x.subs, x.ovInm);
+    const k = kindInmDe(x.tipo, x.ovInm);
     if (k === "hipo") return "precal";
     if (x.subs.includes("Compradores en efectivo")) return "oferta";
     return cents ? null : "cita";
   }
-  const k = kindAutosDe(x.subs, x.ovAutos);
+  const k = kindAutosDe(x.tipo, x.ovAutos);
   if (k === "mayor") return null;
   return k === "cash" ? "oferta" : k === "fin" ? "precal" : "cita";
 }
@@ -165,7 +166,7 @@ export async function bookingVisita(negocio: string, itemId: string, userId: str
   const it = x ? await itemDe(db(), x, itemId) : null;
   if (!x || !it) return null;
   const mia = userId ? (await db().query<{ n: string }>(`select number as n from operations where user_id = $1::uuid and kind = 'visit' and business_id = $2 and details->>'item_id' = $3 and status = any($4::text[]) order by id desc limit 1`, [userId, x.id, it.id, VIVAS])).rows[0]?.n ?? null : null;
-  const kIn = x.rubro === "inm" ? kindInmDe(x.subs, x.ovInm) : null, kAu = x.rubro === "dealer" ? kindAutosDe(x.subs, x.ovAutos) : null;
+  const kIn = x.rubro === "inm" ? kindInmDe(x.tipo, x.ovInm) : null, kAu = x.rubro === "dealer" ? kindAutosDe(x.tipo, x.ovAutos) : null;
   return {
     negocio: { id: x.id, nombre: x.name, foto: x.foto, telefono: x.phone, ciudad: x.ciudad }, rubro: x.rubro, item: it, horas: await horasDe(db(), x, it, userId),
     casa: it.que === "prueba" && x.homeTest, trade: it.que === "prueba" && x.trade, linea: kIn ? lineaInm(kIn, x.subs) : lineaAutos(kAu!, x.plan === "pro"), mia,

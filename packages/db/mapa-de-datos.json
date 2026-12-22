@@ -416,6 +416,7 @@
     "subcategory_merges": { "equipo": ["created_by", "undone_by"] },
     "subcategory_profiles": { "equipo": ["updated_by"] },
     "service_templates": { "equipo": ["updated_by"] },
+    "catalog_families": { "equipo": ["updated_by"] },
     "store_secret_checks": { "equipo": ["by"] },
     "delivery_leg_contacts": { "reglas": [ { "col": "actor_id", "accion": "guardar", "porque": "auditoria", "fusion": "no" } ] },
     "delivery_geo_fallos": { "reglas": [ { "col": "actor_id", "accion": "guardar", "porque": "auditoria", "fusion": "no" } ] },

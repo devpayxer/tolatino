@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { TIPO_SQL } from "./tipo-negocio";
 import type { Bi } from "./inscripciones-comun";
 import {
   PROP, cuotaTexto, kindInmDe, lineaInm, mudarteTexto, sinPropiedades, soloZona, usd,
@@ -34,12 +35,12 @@ export type InmPublica = {
 export const TOPE_PROPS_FICHA = 20;
 
 export async function inmPublica(negocio: string): Promise<InmPublica | null> {
-  const b = (await db().query<{ id: string; name: string; phone: string | null; foto: string | null; radio: number | null; ciudad: string; subs: string[]; fv: string[]; ca: Record<string, any> | null; hoy: string; plan: string;
+  const b = (await db().query<{ id: string; name: string; phone: string | null; foto: string | null; radio: number | null; ciudad: string; subs: string[]; tipo: string | null; fv: string[]; ca: Record<string, any> | null; hoy: string; plan: string;
     off: Record<string, unknown> | null; ov: string | null; itin: boolean | null; s8: boolean | null; pets: boolean | null; down: number | null; pre: number | null; soft: boolean | null; com: boolean | null;
     libre: string | null; util: boolean | null; mueb: boolean | null }>(
     `select b.id, b.name, b.phone, b.service_radius_mi as radio, ci.name as ciudad, b.filter_values as fv, b.category_attrs as ca, b.modules_off as off,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
+            ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
             (now() at time zone ci.timezone)::date::text as hoy, coalesce((select st.plan from business_stats_cache st where st.business_id = b.id), 'free') as plan,
             s.kind_override as ov, s.itin, s.s8, s.pets, s.min_down_pct::float as down, s.prequal_days as pre, s.soft_pull as soft, s.buyer_no_commission as com,
             s.free_from::text as libre, s.util, s.furnished as mueb
@@ -71,7 +72,7 @@ export async function inmPublica(negocio: string): Promise<InmPublica | null> {
   const usados = new Set(I.rows.map((x) => x.sec));
   return {
     negocio: { id: b.id, nombre: b.name, telefono: b.phone, foto: b.foto, radio: b.radio, ciudad: b.ciudad },
-    kind: kindInmDe(b.subs, b.ov), subs: b.subs, linea: lineaInm(kindInmDe(b.subs, b.ov), b.subs), pro: b.plan === "pro", hoy: b.hoy, esp: fv.includes("esp"),
+    kind: kindInmDe(b.tipo, b.ov), subs: b.subs, linea: lineaInm(kindInmDe(b.tipo, b.ov), b.subs), pro: b.plan === "pro", hoy: b.hoy, esp: fv.includes("esp"),
     props, secciones: S.rows.filter((x) => usados.has(x.id)), servicios: I.rows,
     // Sin fila todavía: lo que dice hoy la página o lo que se dijo en Publica tu negocio (como herramientaInm).
     itin: b.itin ?? (fv.includes("itin") || onb.tool?.itin === true), s8: b.s8 ?? (fv.includes("s8") || acc.includes("s8")), pets: b.pets ?? (fv.includes("mascotas") || onb.tool?.pets === true),

@@ -1,5 +1,5 @@
 import "server-only";
-import { MARCAS } from "./catalogo-sub-comun";
+import { MARCAS } from "./catalogo-auto-comun";
 import { retirosDe, type RetirosModelo } from "./retiros";
 import type { Vehiculo } from "./vehiculos";
 

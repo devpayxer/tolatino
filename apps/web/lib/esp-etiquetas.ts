@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { db } from "./db";
-import { ESP } from "./catalogo-sub-comun";
+import { ESP } from "./catalogo-auto-comun";
 
 /* E-3 (LAUNCH «Auto · mandato A (2)») · Los rótulos de las etiquetas ASE, inspector autorizado de PA y trabaja con seguros: los escribe el Super Admin
    (Catálogo › Etiquetas de Auto → tabla esp_etiquetas, 0516). Sin fila, el texto fijo de ESP (lib/catalogo-sub-comun.ts) sigue valiendo. */

@@ -8,12 +8,14 @@ import type { PoolClient } from "pg";
 import { auditar, staff, type Staff } from "@/lib/admin";
 import { db, tx } from "@/lib/db";
 import { mismoOrigen } from "@/lib/cuenta";
-import { LIMITES_PLAN, MODULOS_POR_CIUDAD, type DiaPlantilla } from "@/lib/admin-catalogo";
+import { FORZADOS, LIMITES_PLAN, MODULOS_POR_CIUDAD, type DiaPlantilla } from "@/lib/admin-catalogo";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
 import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { rubroDe } from "@/lib/oficios";
+import { errorDelCatalogo } from "@/lib/catalogo-errores";
+import { cambioDeTipo } from "@/lib/tipo-cambio";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const limpio = (m: unknown, max = 500) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -21,19 +23,44 @@ const sinAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLo
 const CAT = /^NEG-[A-Z]+$/, SUB = /^NEG-[A-Z]+-\d{2,3}$/;
 const listo = () => { revalidatePath("/admin/catalogo"); };
 
-async function hacer(fn: (c: PoolClient, s: Staff) => Promise<string | null>, ok: string): Promise<ResAdm> {
+/* CA-4 · `encender` = cat:encender (0523, solo Admin): encender o apagar la experiencia de una categoría y cambiar el tipo de una subcategoría. Una regla
+   de la base (check_violation: familia en uso, tipo apagado…) o una clave repetida (unique_violation) vuelve en claro y en el idioma de quien mira
+   (lib/catalogo-errores.ts: nunca el texto de Postgres); lo demás sigue subiendo. */
+/* 22 dic (hallazgo D) · Un «no» que se sabe DESPUÉS de haber escrito (cambia el tipo de negocios activos y su rol no enciende): se lanza, así la
+   transacción entera se deshace y no queda nada a medias. */
+class SinEncender extends Error {}
+async function hacer(fn: (c: PoolClient, s: Staff) => Promise<string | null>, ok: string | (() => string), accion: "editar" | "encender" = "editar"): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("cat", "editar")) return no(E2("Tu rol no edita el catálogo.", "Your role can’t edit the catalog."));
-  const r = await tx((c) => fn(c, s));
+  if (accion === "encender" && !s.puede("cat", "encender")) return no(E2("Tu rol no enciende el catálogo ni cambia el tipo de negocio: lo hace un Admin.", "Your role can’t turn the catalog on or change the business type: an Admin does it."));
+  let r: string | null;
+  try { r = await tx((c) => fn(c, s)); } catch (e) {
+    if (e instanceof SinEncender) return no(e.message);
+    const claro = errorDelCatalogo(e, es);
+    if (claro) return no(claro);
+    throw e;
+  }
   if (r) return no(r);
   listo();
-  return { ok: true, mensaje: ok };
+  return { ok: true, mensaje: typeof ok === "function" ? ok() : ok };
 }
+/* 22 dic (hallazgos C y D) · Todo cambio del catálogo que puede cambiar el TIPO de negocios publicados pasa por aquí (quitar o restaurar, mover, fusionar,
+   separar y el tipo mismo): se compara el tipo de cada negocio activo antes y después, dentro de la transacción (lib/tipo-cambio.ts). Si cambia al menos
+   uno, el rol necesita cat:encender (si no, se deshace todo); si no cambia ninguno, basta cat:editar. Los que cambian quedan marcados para que el barrido de
+   cada minuto rehaga su tarjeta y sus filtros. Devuelve cuántos cambian, para la auditoría. Guardián tipoCambiaConPermiso. */
+async function conTipo<T>(c: PoolClient, s: Staff, E2: (a: string, b: string) => string, sub: string, de: "negocios" | "fusion", aplicar: () => Promise<T>): Promise<{ r: T; cambian: number; con: number }> {
+  const x = await cambioDeTipo(c, sub, de, aplicar);
+  if (x.cambian && !s.puede("cat", "encender")) throw new SinEncender(E2(
+    `Esto cambia el tipo (y el flujo) de ${negociosTxt(x.cambian)}: lo hace un Admin. No se cambió nada.`,
+    `This changes the type (and the flow) of ${x.cambian} ${x.cambian === 1 ? "business" : "businesses"}: an Admin does it. Nothing was changed.`));
+  return x;
+}
+const deTipo = (n: number) => `${negociosTxt(n)} ${n === 1 ? "cambia" : "cambian"} de flujo`;
 
 /* Agregar subcategoría: «Nombre en español / Name in English». Entra al final de su categoría con el código siguiente
    (NEG-<CAT>-<NN>) y Buscar la conoce. */
-export async function subAgregar(cat: string, nombres: string, motivo: string): Promise<ResAdm> {
+export async function subAgregar(cat: string, nombres: string, motivo: string, tipo?: string | null): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (typeof cat !== "string" || !CAT.test(cat)) return no(E2("Esa categoría no existe.", "That category does not exist."));
   const [nomEs, nomEn] = limpio(nombres, 120).split("/").map((x) => x.trim());
@@ -44,6 +71,14 @@ export async function subAgregar(cat: string, nombres: string, motivo: string): 
   return hacer(async (c, s) => {
     const k = (await c.query<{ id: string }>(`select id from categories where id = $1 for update`, [cat])).rows[0];
     if (!k) return E2("Esa categoría no existe.", "That category does not exist.");
+    // CA-4 · Si la categoría tiene tipos de negocio, la subcategoría nueva nace con el que se eligió (encendido; bloqueado en el orden del plan:
+    // categoría → tipos → subcategoría). Su rango es el que ya tiene ese tipo en la categoría (el por defecto, 1000: como una sin tipo propio).
+    const tipos = (await c.query<{ key: string; es: string; defecto: boolean; rango: number }>(
+      `select t.key, t.name->>'es' as es, t.is_default as defecto,
+              coalesce((select min(s.business_type_rank) from subcategories s where s.category_id = t.category_id and s.business_type = t.key and s.business_type_rank < 1000), 1000)::int as rango
+         from catalog_business_types t where t.category_id = $1 and t.status = 'on' order by t.sort for share`, [cat])).rows;
+    const t = tipos.length ? tipos.find((x) => x.key === tipo) : null;
+    if (tipos.length && !t) return E2("Elige el tipo de negocio de la subcategoría.", "Pick the subcategory’s business type.");
     const ya = (await c.query(`select 1 from subcategories where category_id = $1 and (lower(unaccent(name->>'es')) = lower(unaccent($2)) or lower(unaccent(name->>'en')) = lower(unaccent($3)))`, [cat, nomEs, nomEn ?? nomEs])).rowCount;
     if (ya) return E2("Ya existe una subcategoría con ese nombre en esta categoría.", "A subcategory with that name already exists in this category.");
     // 9n · El número sigue al más alto de los códigos de esta categoría, estén donde estén: una subcategoría movida conserva su código
@@ -52,8 +87,9 @@ export async function subAgregar(cat: string, nombres: string, motivo: string): 
       `select coalesce((select max(substring(id from '-(\\d+)$')::int) from subcategories where id like $1 || '-%'), 0) + 1 as n,
               coalesce((select max(sort) from subcategories where category_id = $1), 0) + 1 as sort`, [cat])).rows[0]!;
     const id = `${cat}-${String(sig.n).padStart(2, "0")}`;
-    await c.query(`insert into subcategories (id, category_id, sort, name, created_by) values ($1, $2, $3, $4::jsonb, $5)`, [id, cat, sig.sort, JSON.stringify({ es: nomEs, en: nomEn || nomEs }), s.id]);
-    await auditar(c, { actor: s.id, action: "catalogo.sub.agregar", targetKind: "subcategory", targetId: id, before: { subcategoria: "—" }, after: { subcategoria: nomEs }, reason: m });
+    await c.query(`insert into subcategories (id, category_id, sort, name, created_by, business_type, business_type_rank) values ($1, $2, $3, $4::jsonb, $5, $6, $7)`,
+      [id, cat, sig.sort, JSON.stringify({ es: nomEs, en: nomEn || nomEs }), s.id, t?.key ?? null, t && !t.defecto ? t.rango : 1000]);
+    await auditar(c, { actor: s.id, action: "catalogo.sub.agregar", targetKind: "subcategory", targetId: id, before: { subcategoria: "—" }, after: { subcategoria: nomEs, ...(t ? { tipo: t.es } : {}) }, reason: m });
     return null;
   }, E2("Agregada. Buscar la conoce en menos de un minuto.", "Added. Search knows it in under a minute."));
 }
@@ -69,10 +105,10 @@ export async function subEstado(id: string, encender: boolean, motivo: string): 
     if (!x) return E2("Esa subcategoría no existe.", "That subcategory does not exist.");
     if (x.status === "merged") return E2("Está fusionada: usa «Separar».", "It is merged: use “Split”.");
     if ((x.status === "on") === encender) return encender ? E2("Ya está en la página.", "It is already on the page.") : E2("Ya está quitada.", "It is already removed.");
-    await c.query(`update subcategories set status = $2, status_reason = $3, status_at = now(), updated_at = now() where id = $1`, [id, encender ? "on" : "off", encender ? null : m]);
+    const { cambian } = await conTipo(c, s, E2, id, "negocios", () => c.query(`update subcategories set status = $2, status_reason = $3, status_at = now(), updated_at = now() where id = $1`, [id, encender ? "on" : "off", encender ? null : m]));
     const n = (await c.query<{ n: number }>(`select catalogo_refrescar_docs($1) as n`, [id])).rows[0]!.n;
     await auditar(c, { actor: s.id, action: encender ? "catalogo.sub.restaurar" : "catalogo.sub.quitar", targetKind: "subcategory", targetId: id,
-      before: { subcategoria: x.es, estado: encender ? "quitada" : "en la página" }, after: { estado: encender ? "en la página" : "quitada", negocios: `${n} ${n === 1 ? "negocio" : "negocios"}` }, reason: m });
+      before: { subcategoria: x.es, estado: encender ? "quitada" : "en la página" }, after: { estado: encender ? "en la página" : "quitada", negocios: `${n} ${n === 1 ? "negocio" : "negocios"}`, ...(cambian ? { tipo: deTipo(cambian) } : {}) }, reason: m });
     return null;
   }, encender ? E2("Restaurada.", "Restored.") : E2("Quitada. Los negocios conservan su ficha.", "Removed. The businesses keep their listing."));
 }
@@ -120,6 +156,7 @@ export async function subMover(id: string, cat: string, motivo: string): Promise
   if (typeof cat !== "string" || !CAT.test(cat)) return no(E2("Esa categoría no existe.", "That category does not exist."));
   const m = limpio(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  let tipoFinal: { es: string; perdido: string | null } | null = null;
   return hacer(async (c, s) => {
     const x = (await c.query<{ cat: string; es: string; en: string; status: string; desde: string }>(
       `select s.category_id as cat, s.name->>'es' as es, coalesce(s.name->>'en', s.name->>'es') as en, s.status, k.name->>'es' as desde
@@ -134,12 +171,21 @@ export async function subMover(id: string, cat: string, motivo: string): Promise
     if (!d) return E2("Esa categoría no existe.", "That category does not exist.");
     const ya = (await c.query(`select 1 from subcategories where category_id = $1 and status <> 'merged' and (lower(unaccent(name->>'es')) = lower(unaccent($2)) or lower(unaccent(name->>'en')) = lower(unaccent($3)))`, [cat, x.es, x.en])).rowCount;
     if (ya) return `${d.es} ya tiene una subcategoría con ese nombre: fusiónalas en vez de moverla.`;
-    await c.query(`update subcategories set category_id = $2, sort = (select coalesce(max(sort), 0) + 1 from subcategories where category_id = $2), updated_at = now() where id = $1`, [id, cat]);
+    // El tipo que tenía aquí queda recordado y, si ya estuvo en la nueva, recupera el que tenía allí (0524, subcategories_tipo). Antes → después, a la vista.
+    const tipoAhora = async () => (await c.query<{ es: string | null; previo: string | null }>(
+      `select t.name->>'es' as es, (select p.name->>'es' from catalog_business_types p where p.category_id = s.category_id and p.key = s.business_type_prev->s.category_id->>'tipo') as previo
+         from subcategories s left join catalog_business_types t on t.category_id = s.category_id and t.key = s.business_type where s.id = $1`, [id])).rows[0]!;
+    const t0 = await tipoAhora();
+    const { cambian } = await conTipo(c, s, E2, id, "negocios", () => c.query(`update subcategories set category_id = $2, sort = (select coalesce(max(sort), 0) + 1 from subcategories where category_id = $2), updated_at = now() where id = $1`, [id, cat]));
+    const t1 = await tipoAhora();
+    if (t1.es) tipoFinal = { es: t1.es, perdido: t1.previo && t1.previo !== t1.es ? t1.previo : null };
     const n = (await c.query<{ n: number }>(`select count(*)::int as n from businesses where subcategory_ids @> array[$1] and status = 'active'`, [id])).rows[0]!.n;
     await auditar(c, { actor: s.id, action: "catalogo.sub.mover", targetKind: "subcategory", targetId: id,
-      before: { subcategoria: x.es, categoria: x.desde }, after: { categoria: d.es, negocios: negociosTxt(n) }, reason: m });
+      before: { subcategoria: x.es, categoria: x.desde, ...(t0.es ? { tipo: t0.es } : {}) },
+      after: { categoria: d.es, negocios: negociosTxt(n), ...(t1.es ? { tipo: t1.es } : {}), ...(tipoFinal?.perdido ? { tipo_anterior_apagado: tipoFinal.perdido } : {}), ...(cambian ? { cambian: deTipo(cambian) } : {}) }, reason: m });
     return null;
-  }, E2("Movida. Sale en su categoría nueva; los negocios conservan la etiqueta.", "Moved. It shows in its new category; the businesses keep the tag."));
+  }, () => `${E2("Movida. Sale en su categoría nueva; los negocios conservan la etiqueta.", "Moved. It shows in its new category; the businesses keep the tag.")}${tipoFinal
+    ? ` ${E2(`Su tipo de negocio: «${tipoFinal.es}».`, `Its business type: “${tipoFinal.es}”.`)}${tipoFinal.perdido ? ` ${E2(`Antes era «${tipoFinal.perdido}», que está apagado.`, `It used to be “${tipoFinal.perdido}”, which is off.`)}` : ""}` : ""}`);
 }
 
 /* Fusionar A en B (de la misma categoría): los negocios con A pasan a B, los sinónimos de A llevan a B y el nombre de A queda como sinónimo
@@ -158,10 +204,11 @@ export async function subFusionar(id: string, destino: string, motivo: string): 
     if (a.status === "merged") return E2("Ya está fusionada.", "It is already merged.");
     if (b.status !== "on") return `«${b.es}» no está en la página: restáurala antes de fusionar.`;
     if (a.cat !== b.cat) return E2("Solo se fusiona con una de su misma categoría (muévela antes).", "It only merges with one in its own category (move it first).");
-    const fid = (await c.query<{ id: string }>(`select catalogo_fusionar($1, $2, $3::uuid, $4)::text as id`, [id, destino, s.id, m])).rows[0]!.id;
+    const { r: fr, cambian } = await conTipo(c, s, E2, id, "negocios", () => c.query<{ id: string }>(`select catalogo_fusionar($1, $2, $3::uuid, $4)::text as id`, [id, destino, s.id, m]));
+    const fid = fr.rows[0]!.id;
     const f = (await c.query<{ n: number; syn: number }>(`select cardinality(business_ids) as n, cardinality(syn_new) as syn from subcategory_merges where id = $1::bigint`, [fid])).rows[0]!;
     await auditar(c, { actor: s.id, action: "catalogo.sub.fusionar", targetKind: "subcategory", targetId: id,
-      before: { subcategoria: a.es, negocios: negociosTxt(f.n) }, after: { fusionada_en: b.es, sinonimos: `${f.syn} nuevos` }, reason: m });
+      before: { subcategoria: a.es, negocios: negociosTxt(f.n) }, after: { fusionada_en: b.es, sinonimos: `${f.syn} nuevos`, ...(cambian ? { tipo: deTipo(cambian) } : {}) }, reason: m });
     return null;
   }, E2("Fusionada. Sus negocios ya salen en la otra; «Separar» la devuelve.", "Merged. Its businesses now show under the other one; “Split” brings it back."));
 }
@@ -181,9 +228,10 @@ export async function subSeparar(id: string, motivo: string): Promise<ResAdm> {
     if (!x.viva) return E2("No está fusionada.", "It is not merged.");
     // Su destino también está fusionado en otra: separar esta primero dejaría sus servicios en la subcategoría equivocada (catalogo_separar lo repite).
     if (x.destino_fusionado) return E2(`«${x.into_es ?? "La otra"}» también está fusionada: separa primero la otra.`, `“${x.into_es ?? "The other one"}” is merged too: split the other one first.`);
-    const n = (await c.query<{ n: number }>(`select catalogo_separar($1, $2::uuid, $3) as n`, [id, s.id, m])).rows[0]!.n;
+    const { r: sr, cambian } = await conTipo(c, s, E2, id, "fusion", () => c.query<{ n: number }>(`select catalogo_separar($1, $2::uuid, $3) as n`, [id, s.id, m]));
+    const n = sr.rows[0]!.n;
     await auditar(c, { actor: s.id, action: "catalogo.sub.separar", targetKind: "subcategory", targetId: id,
-      before: { subcategoria: x.es, estado: `fusionada en ${x.into_es ?? "otra"}` }, after: { estado: "en la página", negocios: negociosTxt(n) }, reason: m });
+      before: { subcategoria: x.es, estado: `fusionada en ${x.into_es ?? "otra"}` }, after: { estado: "en la página", negocios: negociosTxt(n), ...(cambian ? { tipo: deTipo(cambian) } : {}) }, reason: m });
     return null;
   }, E2("Separada. Vuelve a sus negocios.", "Split. Its businesses come back."));
 }
@@ -461,4 +509,217 @@ export async function etiquetaGuardar(clave: string, texto: string): Promise<Res
   if (r) return no(r);
   revalidatePath("/admin/catalogo");
   return { ok: true, mensaje: E2("Guardado. Queda en la auditoría.", "Saved. It is in the audit log.") };
+}
+
+/* ── CA-4 · Catálogo abierto: la experiencia por subcategoría de cada categoría, sus familias y sus tipos de negocio ─────────────────────────────
+   Plan «catalogo-abierto» (pieza CA-4; cambios 6, 7, 8, 9 y 15 de su revisión). Orden único de bloqueos: categoría → familias/tipos → subcategoría →
+   perfil → plantilla. Encender la experiencia y cambiar el tipo de una subcategoría piden cat:encender (0523, solo Admin); lo demás, cat:editar.
+   Todo con motivo y su renglón de auditoría (antes → después, con a cuántos negocios afecta). Nada se borra: familias y tipos se apagan. Las claves de
+   los tipos no se inventan aquí (los checks de kind_override no las aceptarían): se renombran, se ordenan y se apagan. */
+const CLAVE = /^[a-z0-9_]{2,40}$/;
+const claveDe = (es: string) => sinAcento(es).replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 36);
+const negN = (n: number) => `${n} ${n === 1 ? "negocio" : "negocios"}`;
+
+/* Encender o apagar la «Experiencia por subcategoría» de una categoría (categories.catalog_on). Encender exige, con la categoría bloqueada, al menos una
+   familia encendida y un perfil que la use; apagar siempre se puede y no borra nada (perfiles, plantillas y servicios se quedan: la página vuelve a lo
+   de antes). La auditoría dice a cuántos negocios de la categoría alcanza y cuántos tienen servicios del catálogo. */
+export async function catExperiencia(cat: string, encender: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (typeof cat !== "string" || !CAT.test(cat) || typeof encender !== "boolean") return no(E2("Esa categoría no existe.", "That category does not exist."));
+  const m = limpio(motivo);
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  return hacer(async (c, s) => {
+    const k = (await c.query<{ on: boolean; es: string }>(`select catalog_on as on, name->>'es' as es from categories where id = $1 for update`, [cat])).rows[0];
+    if (!k) return E2("Esa categoría no existe.", "That category does not exist.");
+    if (k.on === encender) return encender ? E2("Ya está encendida.", "It is already on.") : E2("Ya está apagada.", "It is already off.");
+    const fams = (await c.query<{ key: string }>(`select key from catalog_families where category_id = $1 and status = 'on' order by sort, key for share`, [cat])).rows.map((f) => f.key);
+    // Solo cuentan los perfiles de subcategorías encendidas: uno en una subcategoría quitada o fusionada no se ve en ningún lado. En el orden del plan:
+    // primero las subcategorías (así nadie las quita mientras tanto) y después sus perfiles.
+    const subs = (await c.query<{ id: string }>(
+      `select s.id from subcategories s where s.category_id = $1 and s.status = 'on'
+          and exists (select 1 from subcategory_profiles p where p.subcategory_id = s.id and p.family = any($2::text[])) order by s.id for share`, [cat, fams])).rows.map((x) => x.id);
+    const perfiles = subs.length ? (await c.query<{ sub: string }>(
+      `select subcategory_id as sub from subcategory_profiles where subcategory_id = any($1::text[]) and family = any($2::text[]) order by subcategory_id for share`, [subs, fams])).rows.length : 0;
+    if (encender && !fams.length) return E2("Para encenderla hace falta al menos una familia encendida.", "Turning it on needs at least one family that is on.");
+    if (encender && !perfiles) return E2("Para encenderla hace falta al menos una subcategoría con su experiencia (perfil) que esté encendida.", "Turning it on needs at least one subcategory with its experience (profile) that is on.");
+    const n = (await c.query<{ negocios: number; servicios: number }>(
+      `select (select count(*)::int from businesses b where b.category_id = $1 and b.status = 'active') as negocios,
+              (select count(distinct i.business_id)::int from items i join subcategories s on s.id = i.subcategory_id where s.category_id = $1 and i.removed_at is null) as servicios`, [cat])).rows[0]!;
+    await c.query(`update categories set catalog_on = $2 where id = $1`, [cat, encender]);
+    await auditar(c, { actor: s.id, action: encender ? "catalogo.cat.experiencia_encender" : "catalogo.cat.experiencia_apagar", targetKind: "category", targetId: cat,
+      before: { categoria: k.es, experiencia: k.on ? "encendida" : "apagada" },
+      after: { experiencia: encender ? "encendida" : "apagada", familias: fams.length, perfiles, negocios: negN(n.negocios), con_servicios_del_catalogo: negN(n.servicios) }, reason: m });
+    return null;
+  }, encender ? E2("Encendida. La página y el panel usan la experiencia de cada subcategoría.", "On. The page and the panel use each subcategory’s experience.")
+    : E2("Apagada. Nada se borró: la página vuelve a lo de antes.", "Off. Nothing was deleted: the page goes back to how it was."), "encender");
+}
+
+/* Agregar una familia: «Nombre / Name». La clave sale del nombre en español (^[a-z0-9_]{2,40}$) y no cambia al renombrar. Entra al final. */
+export async function famAgregar(cat: string, nombres: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (typeof cat !== "string" || !CAT.test(cat)) return no(E2("Esa categoría no existe.", "That category does not exist."));
+  const nom = dosNombres(nombres, E2, 40), m = limpio(motivo);
+  if (typeof nom === "string") return no(nom);
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  return hacer(async (c, s) => {
+    // La categoría «for update» (no «for share»): dos altas a la vez, aun con cero familias (no hay fila que bloquear), van en fila; la segunda ve la
+    // familia de la primera y dice «Ya hay una familia con ese nombre» en vez de chocar con la clave primaria (category_id, key).
+    if (!(await c.query(`select 1 from categories where id = $1 for update`, [cat])).rowCount) return E2("Esa categoría no existe.", "That category does not exist.");
+    const ya = (await c.query<{ key: string; name: { es: string; en?: string } }>(`select key, name from catalog_families where category_id = $1 for update`, [cat])).rows;
+    if (ya.some((f) => sinAcento(f.name.es) === sinAcento(nom.es))) return E2("Ya hay una familia con ese nombre en esta categoría (si está apagada, enciéndela).", "There is already a family with that name in this category (if it is off, turn it on).");
+    const base = claveDe(nom.es), usadas = new Set(ya.map((f) => f.key));
+    let key = base; for (let i = 2; usadas.has(key); i++) key = `${base}_${i}`;
+    if (!CLAVE.test(key)) return E2("El nombre en español necesita al menos dos letras o números.", "The Spanish name needs at least two letters or digits.");
+    await c.query(`insert into catalog_families (category_id, key, sort, name, updated_by) values ($1, $2, (select coalesce(max(sort), 0) + 1 from catalog_families where category_id = $1), $3::jsonb, $4)`,
+      [cat, key, JSON.stringify(nom), s.id]);
+    await auditar(c, { actor: s.id, action: "catalogo.familia.agregar", targetKind: "category", targetId: cat, before: { familia: "—" }, after: { familia: nom.es, nombre_en: nom.en, clave: key }, reason: m });
+    return null;
+  }, E2("Familia agregada. Ya se puede elegir en la experiencia de cada subcategoría.", "Family added. It can now be picked in each subcategory’s experience."));
+}
+
+/* Renombrar una familia (la clave no cambia: los perfiles la conocen por su clave). */
+export async function famNombre(cat: string, key: string, nombres: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (typeof cat !== "string" || !CAT.test(cat) || typeof key !== "string" || !CLAVE.test(key)) return no(E2("Esa familia no existe.", "That family does not exist."));
+  const nom = dosNombres(nombres, E2, 40), m = limpio(motivo);
+  if (typeof nom === "string") return no(nom);
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  return hacer(async (c, s) => {
+    if (!(await c.query(`select 1 from categories where id = $1 for share`, [cat])).rowCount) return E2("Esa categoría no existe.", "That category does not exist.");
+    const f = (await c.query<{ name: { es: string; en?: string } }>(`select name from catalog_families where category_id = $1 and key = $2 for update`, [cat, key])).rows[0];
+    if (!f) return E2("Esa familia no existe.", "That family does not exist.");
+    if (f.name.es === nom.es && (f.name.en || f.name.es) === nom.en) return E2("No cambió nada.", "Nothing changed.");
+    await c.query(`update catalog_families set name = $3::jsonb, updated_at = now(), updated_by = $4 where category_id = $1 and key = $2`, [cat, key, JSON.stringify(nom), s.id]);
+    const n = (await c.query<{ n: number }>(`select count(*)::int as n from subcategory_profiles p join subcategories s on s.id = p.subcategory_id where s.category_id = $1 and p.family = $2`, [cat, key])).rows[0]!.n;
+    await auditar(c, { actor: s.id, action: "catalogo.familia.nombre", targetKind: "category", targetId: cat, before: { familia: f.name.es, nombre_en: f.name.en || f.name.es, clave: key },
+      after: { familia: nom.es, nombre_en: nom.en, perfiles: n }, reason: m });
+    return null;
+  }, E2("Nombre cambiado. La clave sigue igual.", "Name changed. The key stays the same."));
+}
+
+/* Subir o bajar una familia o un tipo un lugar (renumera la categoría entera, sin huecos ni empates). */
+export async function famMover(cat: string, key: string, dir: number, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (typeof cat !== "string" || !CAT.test(cat) || typeof key !== "string" || !CLAVE.test(key) || (dir !== 1 && dir !== -1)) return no(E2("Esa familia no existe.", "That family does not exist."));
+  const m = limpio(motivo);
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  return hacer(async (c, s) => {
+    if (!(await c.query(`select 1 from categories where id = $1 for share`, [cat])).rowCount) return E2("Esa categoría no existe.", "That category does not exist.");
+    const filas = (await c.query<{ key: string; es: string }>(`select key, name->>'es' as es from catalog_families where category_id = $1 order by sort, key for update`, [cat])).rows;
+    const orden = filas.map((f) => f.key), i = orden.indexOf(key), j = i + dir;
+    if (i < 0) return E2("Esa familia no existe.", "That family does not exist.");
+    if (j < 0 || j >= orden.length) return E2("Ya está en ese extremo.", "It is already at that end.");
+    [orden[i], orden[j]] = [orden[j]!, orden[i]!];
+    await c.query(`update catalog_families t set sort = o.n::smallint, updated_at = now() from unnest($2::text[]) with ordinality as o(key, n) where t.category_id = $1 and t.key = o.key and t.sort <> o.n`, [cat, orden]);
+    await auditar(c, { actor: s.id, action: "catalogo.familia.orden", targetKind: "category", targetId: cat, before: { familia: filas[i]!.es, lugar: i + 1 }, after: { lugar: j + 1 }, reason: m });
+    return null;
+  }, E2("Orden cambiado.", "Order changed."));
+}
+export async function tipoMover(cat: string, key: string, dir: number, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (typeof cat !== "string" || !CAT.test(cat) || typeof key !== "string" || !CLAVE.test(key) || (dir !== 1 && dir !== -1)) return no(E2("Ese tipo no existe.", "That type does not exist."));
+  const m = limpio(motivo);
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  return hacer(async (c, s) => {
+    if (!(await c.query(`select 1 from categories where id = $1 for share`, [cat])).rowCount) return E2("Esa categoría no existe.", "That category does not exist.");
+    const filas = (await c.query<{ key: string; es: string }>(`select key, name->>'es' as es from catalog_business_types where category_id = $1 order by sort, key for update`, [cat])).rows;
+    const orden = filas.map((f) => f.key), i = orden.indexOf(key), j = i + dir;
+    if (i < 0) return E2("Ese tipo no existe.", "That type does not exist.");
+    if (j < 0 || j >= orden.length) return E2("Ya está en ese extremo.", "It is already at that end.");
+    [orden[i], orden[j]] = [orden[j]!, orden[i]!];
+    await c.query(`update catalog_business_types t set sort = o.n::smallint, updated_at = now() from unnest($2::text[]) with ordinality as o(key, n) where t.category_id = $1 and t.key = o.key and t.sort <> o.n`, [cat, orden]);
+    await auditar(c, { actor: s.id, action: "catalogo.tipo.orden", targetKind: "category", targetId: cat, before: { tipo: filas[i]!.es, lugar: i + 1 }, after: { lugar: j + 1 }, reason: m });
+    return null;
+  }, E2("Orden cambiado.", "Order changed."));
+}
+
+/* Apagar o encender una familia. Apagar una que nombra algún perfil se rechaza (lo dice aquí y, si se colara, el disparador de la 0519). */
+export async function famEstado(cat: string, key: string, encender: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (typeof cat !== "string" || !CAT.test(cat) || typeof key !== "string" || !CLAVE.test(key) || typeof encender !== "boolean") return no(E2("Esa familia no existe.", "That family does not exist."));
+  const m = limpio(motivo);
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  return hacer(async (c, s) => {
+    if (!(await c.query(`select 1 from categories where id = $1 for share`, [cat])).rowCount) return E2("Esa categoría no existe.", "That category does not exist.");
+    const f = (await c.query<{ es: string; status: string }>(`select name->>'es' as es, status from catalog_families where category_id = $1 and key = $2 for update`, [cat, key])).rows[0];
+    if (!f) return E2("Esa familia no existe.", "That family does not exist.");
+    if ((f.status === "on") === encender) return encender ? E2("Ya está encendida.", "It is already on.") : E2("Ya está apagada.", "It is already off.");
+    const n = (await c.query<{ n: number }>(`select count(*)::int as n from subcategory_profiles p join subcategories s on s.id = p.subcategory_id where s.category_id = $1 and p.family = $2`, [cat, key])).rows[0]!.n;
+    if (!encender && n) return E2(`No se puede apagar: la usan ${n} ${n === 1 ? "perfil" : "perfiles"}. Cámbialos de familia primero.`, `It can’t be turned off: ${n} ${n === 1 ? "profile uses" : "profiles use"} it. Move them to another family first.`);
+    await c.query(`update catalog_families set status = $3, updated_at = now(), updated_by = $4 where category_id = $1 and key = $2`, [cat, key, encender ? "on" : "off", s.id]);
+    await auditar(c, { actor: s.id, action: encender ? "catalogo.familia.encender" : "catalogo.familia.apagar", targetKind: "category", targetId: cat,
+      before: { familia: f.es, estado: f.status === "on" ? "encendida" : "apagada" }, after: { estado: encender ? "encendida" : "apagada", perfiles: n }, reason: m });
+    return null;
+  }, encender ? E2("Encendida: ya se puede elegir.", "On: it can be picked.") : E2("Apagada. Nada se borró.", "Off. Nothing was deleted."));
+}
+
+/* Renombrar un tipo de negocio (la clave no cambia). */
+export async function tipoNombre(cat: string, key: string, nombres: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (typeof cat !== "string" || !CAT.test(cat) || typeof key !== "string" || !CLAVE.test(key)) return no(E2("Ese tipo no existe.", "That type does not exist."));
+  const nom = dosNombres(nombres, E2, 60), m = limpio(motivo);
+  if (typeof nom === "string") return no(nom);
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  return hacer(async (c, s) => {
+    if (!(await c.query(`select 1 from categories where id = $1 for share`, [cat])).rowCount) return E2("Esa categoría no existe.", "That category does not exist.");
+    const t = (await c.query<{ name: { es: string; en: string } }>(`select name from catalog_business_types where category_id = $1 and key = $2 for update`, [cat, key])).rows[0];
+    if (!t) return E2("Ese tipo no existe.", "That type does not exist.");
+    if (t.name.es === nom.es && t.name.en === nom.en) return E2("No cambió nada.", "Nothing changed.");
+    await c.query(`update catalog_business_types set name = $3::jsonb, updated_at = now() where category_id = $1 and key = $2`, [cat, key, JSON.stringify(nom)]);
+    await auditar(c, { actor: s.id, action: "catalogo.tipo.nombre", targetKind: "category", targetId: cat, before: { tipo: t.name.es, nombre_en: t.name.en, clave: key }, after: { tipo: nom.es, nombre_en: nom.en }, reason: m });
+    return null;
+  }, E2("Nombre cambiado. El flujo de los negocios no cambia.", "Name changed. Businesses’ flow doesn’t change."));
+}
+
+/* Apagar o encender un tipo de negocio. No se apaga el por defecto ni uno en uso (subcategorías que lo tienen o negocios que lo tienen forzado). */
+export async function tipoEstado(cat: string, key: string, encender: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (typeof cat !== "string" || !CAT.test(cat) || typeof key !== "string" || !CLAVE.test(key) || typeof encender !== "boolean") return no(E2("Ese tipo no existe.", "That type does not exist."));
+  const m = limpio(motivo);
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  return hacer(async (c, s) => {
+    if (!(await c.query(`select 1 from categories where id = $1 for share`, [cat])).rowCount) return E2("Esa categoría no existe.", "That category does not exist.");
+    const t = (await c.query<{ es: string; status: string; defecto: boolean }>(`select name->>'es' as es, status, is_default as defecto from catalog_business_types where category_id = $1 and key = $2 for update`, [cat, key])).rows[0];
+    if (!t) return E2("Ese tipo no existe.", "That type does not exist.");
+    if ((t.status === "on") === encender) return encender ? E2("Ya está encendido.", "It is already on.") : E2("Ya está apagado.", "It is already off.");
+    if (!encender && t.defecto) return E2("Es el tipo por defecto de la categoría: no se apaga.", "It is the category’s default type: it can’t be turned off.");
+    const u = (await c.query<{ subs: number; forzados: number }>(
+      `select (select count(*)::int from subcategories where category_id = $1 and business_type = $2) as subs,
+              (select count(*)::int from (${FORZADOS}) f join businesses b on b.id = f.business_id where b.category_id = $1 and f.kind_override = $2) as forzados`, [cat, key])).rows[0]!;
+    if (!encender && (u.subs || u.forzados)) return E2(`No se puede apagar: lo tienen ${u.subs} ${u.subs === 1 ? "subcategoría" : "subcategorías"} y ${negN(u.forzados)} con el tipo forzado. Cámbialos primero.`,
+      `It can’t be turned off: ${u.subs} ${u.subs === 1 ? "subcategory has" : "subcategories have"} it and ${u.forzados} ${u.forzados === 1 ? "business has" : "businesses have"} it forced. Change them first.`);
+    await c.query(`update catalog_business_types set status = $3, updated_at = now() where category_id = $1 and key = $2`, [cat, key, encender ? "on" : "off"]);
+    await auditar(c, { actor: s.id, action: encender ? "catalogo.tipo.encender" : "catalogo.tipo.apagar", targetKind: "category", targetId: cat,
+      before: { tipo: t.es, estado: t.status === "on" ? "encendido" : "apagado" }, after: { estado: encender ? "encendido" : "apagado" }, reason: m });
+    return null;
+  }, encender ? E2("Encendido: ya se puede elegir.", "On: it can be picked.") : E2("Apagado. Nada se borró.", "Off. Nothing was deleted."));
+}
+
+/* El tipo de negocio de una subcategoría (cat:encender): cambia el flujo de los negocios que la tienen y no lo tienen forzado. La auditoría guarda
+   antes → después y cuántos negocios cambian de flujo (el tipo de cada negocio se calcula al leer con tipo_negocio, 0520: antes y después del cambio), y los
+   que cambian quedan marcados para rehacer su tarjeta y sus filtros (conTipo; antes nadie los recalculaba: hallazgo C). */
+export async function subTipo(id: string, tipo: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (typeof id !== "string" || !SUB.test(id) || typeof tipo !== "string" || !CLAVE.test(tipo)) return no(E2("Elige un tipo de negocio de esta categoría.", "Pick a business type from this category."));
+  const m = limpio(motivo);
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  return hacer(async (c, s) => {
+    const de = (await c.query<{ cat: string }>(`select category_id as cat from subcategories where id = $1`, [id])).rows[0];
+    if (!de) return E2("Esa subcategoría no existe.", "That subcategory does not exist.");
+    if (!(await c.query(`select 1 from categories where id = $1 for share`, [de.cat])).rowCount) return E2("Esa categoría no existe.", "That category does not exist.");
+    const ts = (await c.query<{ key: string; es: string; defecto: boolean; rango: number }>(
+      `select t.key, t.name->>'es' as es, t.is_default as defecto,
+              coalesce((select min(s.business_type_rank) from subcategories s where s.category_id = t.category_id and s.business_type = t.key and s.business_type_rank < 1000), 1000)::int as rango
+         from catalog_business_types t where t.category_id = $1 order by t.sort for share`, [de.cat])).rows;
+    const t = ts.find((x) => x.key === tipo);
+    if (!t) return E2("Elige un tipo de negocio de esta categoría.", "Pick a business type from this category.");
+    const x = (await c.query<{ cat: string; es: string; tipo: string | null }>(`select category_id as cat, name->>'es' as es, business_type as tipo from subcategories where id = $1 for update`, [id])).rows[0];
+    if (!x || x.cat !== de.cat) return E2("Esa subcategoría cambió de categoría: vuelve a abrirla.", "That subcategory changed category: open it again.");
+    if (x.tipo === tipo) return E2("Ya tiene ese tipo.", "It already has that type.");
+    const { cambian, con } = await conTipo(c, s, E2, id, "negocios", () => c.query(`update subcategories set business_type = $2, business_type_rank = $3 where id = $1`, [id, tipo, t.defecto ? 1000 : t.rango]));
+    const antesEs = ts.find((y) => y.key === x.tipo)?.es ?? x.tipo ?? "—";
+    await auditar(c, { actor: s.id, action: "catalogo.sub.tipo", targetKind: "subcategory", targetId: id, before: { subcategoria: x.es, tipo: antesEs },
+      after: { tipo: t.es, negocios: deTipo(cambian), con_la_subcategoria: negN(con) }, reason: m });
+    return null;
+  }, E2("Tipo cambiado. Los negocios sin tipo forzado siguen el nuevo al momento.", "Type changed. Businesses without a forced type follow the new one right away."), "encender");
 }

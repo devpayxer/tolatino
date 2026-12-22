@@ -2,17 +2,19 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
 import type { Attrs, Bi } from "./oficios";
-import { ESP, vehiculoTexto as _vehiculoTexto } from "./catalogo-sub-comun";
+import type { Modulo, ReglasCat } from "./catalogo-kinds";
+import { vehiculoTexto as _vehiculoTexto } from "./catalogo-auto-comun";
 /* Para el servidor (solicitudes y citas), que ya lee este archivo: el texto de un vehículo con el nombre de su marca. */
 export const vehiculoTexto = _vehiculoTexto;
 
 /* Catálogo por subcategoría (0484): el perfil de cada subcategoría (familia de flujo, botón principal, formas de cobrar, qué se le pregunta al
    cliente, datos propios del negocio y cómo se llama su equipo) y sus servicios sugeridos (service_templates, SIN precio: el precio lo pone el
    negocio). El flujo cuelga del servicio: item → plantilla → subcategoría → familia. Sin perfil, una subcategoría sigue como antes.
-   Lecturas en una consulta cada una (sin N+1); la validación vive aquí y la base repite los mismos límites (checks de 0484). */
-export const FAMILIAS = ["taller", "rapido", "domicilio", "cotiza", "cristales", "estetica", "llantas", "urgencia", "piezas", "flota"] as const;
+   Lecturas en una consulta cada una (sin N+1); la validación vive aquí y la base repite los mismos límites (checks de 0484 y 0519).
+   CA-2b · Nada de aquí es de una categoría: las familias son filas de catalog_families (familiasDe), y lo que acepta cada categoría (formas de cobrar,
+   claves de ask y de biz_fields, clases de plantilla) lo pasa quien valida, leído de lib/catalogo-kinds.ts y de categories. */
 export const CTAS = ["reservar", "cotizar", "pedir", "llamar", "piezas"] as const;
-export type Familia = (typeof FAMILIAS)[number];
+export type Familia = string;
 export type Cta = (typeof CTAS)[number];
 export type Pide = "req" | "opt" | "no";
 /* C-2b · pq: la forma de la cotización de Auto de esa subcategoría (0499): «traslado» (39: origen, destino, fecha, si enciende y rueda; modo «tr») o
@@ -20,9 +22,13 @@ export type Pide = "req" | "opt" | "no";
 export const ASK_PQ = ["flota", "traslado"] as const;
 export type Ask = { veh?: Pide; vin?: Pide; fotos?: Pide; ubic?: Pide; sintomas?: boolean; seguro?: boolean; pq?: (typeof ASK_PQ)[number] };
 export type Perfil = { sub: string; familia: Familia; cta: Cta; kinds: string[]; ask: Ask; biz: string[]; equipo: Bi | null };
+/* mod: 'svc' servicio (k = su forma de cobrar), 'menu' plato o 'shop' producto (k vacío; unit y sk = shop_kind como en items). */
 export type Plantilla = {
   id: string; sub: string; key: string; sort: number; name: Bi; desc: Bi; k: string; dur: number | null; a: Attrs; preguntas: Bi[]; coordina: boolean; on: boolean;
+  mod: Modulo; unit: string | null; sk: string | null;
 };
+/* Una familia de una categoría (catalog_families, 0519): clave, nombre {es, en}, orden y si está encendida. */
+export type FamiliaCat = { key: string; name: Bi; sort: number; on: boolean };
 
 const SUB = /^NEG-[A-Z]+-\d{2,3}$/;
 const subs = (ids: readonly string[]) => [...new Set(ids.filter((x) => typeof x === "string" && SUB.test(x)))];
@@ -38,11 +44,20 @@ export async function perfilesDe(subIds: readonly string[], c: Q = db()): Promis
   return out;
 }
 
+/* Las familias de una categoría en su orden, en una consulta (llave primaria category_id, key). soloEncendidas: las que un perfil puede usar. */
+export async function familiasDe(cat: string, soloEncendidas = true, c: Q = db()): Promise<FamiliaCat[]> {
+  if (!/^NEG-[A-Z]+$/.test(String(cat))) return [];
+  const r = await c.query<{ key: string; name: Bi; sort: number; status: string }>(
+    `select key, name, sort, status from catalog_families where category_id = $1 and ($2::boolean is false or status = 'on') order by sort, key`, [cat, soloEncendidas]);
+  return r.rows.map(({ status, ...f }) => ({ ...f, name: { es: f.name.es, en: f.name.en || f.name.es }, on: status === "on" }));
+}
+
 export async function plantillasDe(subIds: readonly string[], soloEncendidas = true, c: Q = db()): Promise<Plantilla[]> {
   const ids = subs(subIds);
   if (!ids.length) return [];
-  const r = await c.query<{ id: string; sub: string; key: string; sort: number; name: Bi; desc: Bi; k: string; dur: number | null; a: Attrs; preguntas: Bi[]; coordina: boolean; status: string }>(
-    `select id::text, subcategory_id as sub, key, sort, name, descr as desc, svc_kind as k, duration_min as dur, attrs as a, questions as preguntas, coordina, status
+  const r = await c.query<{ id: string; sub: string; key: string; sort: number; name: Bi; desc: Bi; k: string; dur: number | null; a: Attrs; preguntas: Bi[]; coordina: boolean; status: string; mod: Modulo; unit: string | null; sk: string | null }>(
+    `select id::text, subcategory_id as sub, key, sort, name, descr as desc, coalesce(svc_kind, '') as k, duration_min as dur, attrs as a, questions as preguntas, coordina, status,
+            module as mod, unit, shop_kind as sk
        from service_templates where subcategory_id = any($1::text[]) and ($2::boolean is false or status = 'on')
       order by subcategory_id, sort, service_templates.id`, [ids, soloEncendidas]);
   return r.rows.map(({ status, ...t }) => ({ ...t, on: status === "on" }));
@@ -60,19 +75,27 @@ const ASK3 = ["veh", "vin", "fotos", "ubic"] as const, ASKB = ["sintomas", "segu
 const ATTRS: (keyof Attrs)[] = ["rng", "sz", "days", "w", "walk", "per", "cred", "alt", "free", "mh", "u", "min", "sur", "fr", "cls", "sym", "inc", "no", "x", "pm"];
 const W = ["espera", "deja", "ambos", "dom", "call"];
 
-export function validarPerfil(kindsRubro: readonly string[], p: { familia?: unknown; cta?: unknown; kinds?: unknown; ask?: unknown; biz?: unknown; equipo?: unknown }): Res<Omit<Perfil, "sub">> {
+/* r = lo que acepta la categoría de la subcategoría: sus familias ENCENDIDAS (familiasDe) y sus reglas (catalogo-kinds.ts reglasDe). Una clave de ask que
+   la categoría no acepta solo pasa si dice «no se pide» (no / false) y entonces no se guarda: así el editor de siempre, que manda todas, sigue sirviendo. */
+export function validarPerfil(r: ReglasCat & { familias: readonly string[] }, p: { familia?: unknown; cta?: unknown; kinds?: unknown; ask?: unknown; biz?: unknown; equipo?: unknown }): Res<Omit<Perfil, "sub">> {
   const familia = String(p?.familia ?? "") as Familia, cta = String(p?.cta ?? "") as Cta;
-  if (!FAMILIAS.includes(familia)) return { ok: false, es: "Elige la familia.", en: "Pick the family." };
+  if (!r.familias.includes(familia)) return { ok: false, es: "Elige una familia de esta categoría.", en: "Pick a family from this category." };
   if (!CTAS.includes(cta)) return { ok: false, es: "Elige el botón principal.", en: "Pick the main button." };
   const kinds = [...new Set((Array.isArray(p?.kinds) ? p.kinds : []).map(String))];
-  if (!kinds.length || kinds.some((k) => !kindsRubro.includes(k))) return { ok: false, es: "Elige al menos una forma de cobrar válida.", en: "Pick at least one valid way to charge." };
+  if (kinds.length < r.kindsMin || kinds.some((k) => !r.kinds.includes(k))) return { ok: false, es: "Elige al menos una forma de cobrar válida.", en: "Pick at least one valid way to charge." };
   const s = (p?.ask && typeof p.ask === "object" && !Array.isArray(p.ask) ? p.ask : {}) as Record<string, unknown>, ask: Ask = {};
   for (const k of Object.keys(s)) if (![...ASK3, ...ASKB, "pq"].includes(k as never)) return { ok: false, es: "Hay un dato del cliente que no existe.", en: "There is a customer field that does not exist." };
+  for (const k of Object.keys(s)) {
+    if (r.ask.includes(k)) continue;
+    const v = s[k];
+    if (v === undefined || v === null || v === "" || v === "no" || v === false) { delete s[k]; continue; }
+    return { ok: false, es: "Esta categoría no le pide ese dato al cliente.", en: "This category does not ask the customer for that." };
+  }
   for (const k of ASK3) if (s[k] !== undefined) { if (!["req", "opt", "no"].includes(String(s[k]))) return { ok: false, es: "Di si cada dato es obligatorio, opcional o no se pide.", en: "Say whether each field is required, optional or not asked." }; ask[k] = String(s[k]) as Pide; }
   for (const k of ASKB) if (s[k] !== undefined) ask[k] = s[k] === true;
   if (s.pq !== undefined && s.pq !== null && s.pq !== "") { if (!(ASK_PQ as readonly unknown[]).includes(s.pq)) return { ok: false, es: "La forma de cotizar no existe.", en: "That quote form does not exist." }; ask.pq = s.pq as Ask["pq"]; }
   const biz = [...new Set((Array.isArray(p?.biz) ? p.biz : []).map(String))];
-  if (biz.length > 20 || biz.some((x) => !/^[a-z0-9_]{2,40}$/.test(x) || !Object.prototype.hasOwnProperty.call(ESP, x))) return { ok: false, es: "Los datos del negocio no son válidos.", en: "The business fields are not valid." };
+  if (biz.length > 20 || biz.some((x) => !/^[a-z0-9_]{2,40}$/.test(x) || !r.biz.includes(x))) return { ok: false, es: "Los datos del negocio no son válidos.", en: "The business fields are not valid." };
   let equipo: Bi | null = null;
   if (p?.equipo != null && p.equipo !== "") {
     equipo = bi(p.equipo, 2, 40);
@@ -92,14 +115,32 @@ export function wPlantilla(ubic: Pide | undefined, w: Attrs["w"] | undefined): {
   return { ok: true };
 }
 
-export function validarPlantilla(kindsPerfil: readonly string[], p: { key?: unknown; name?: unknown; desc?: unknown; k?: unknown; dur?: unknown; a?: unknown; preguntas?: unknown; coordina?: unknown }): Res<Omit<Plantilla, "id" | "sub" | "sort" | "on">> {
+/* Los mismos valores que items.unit (0022) e items.shop_kind (0064), como los checks de service_templates (0519). */
+export const UNIDADES = ["u", "lb", "hora", "dia", "semana", "mes", "persona"] as const;
+export const SHOP_KINDS = ["peso", "unid", "plato", "talla", "plan", "serv"] as const;
+/* r = lo que acepta esta plantilla: las formas de cobrar de SU perfil y las clases de plantilla de su categoría (catalogo-kinds.ts modulosDe). Un servicio
+   ('svc') lleva su forma de cobrar; un plato ('menu') o un producto ('shop') no: lleva su unidad (y en la tienda, su clase), sin duración, sin lugar ni
+   preguntas. Ninguna lleva precio. */
+export function validarPlantilla(r: { kinds: readonly string[]; modulos: readonly Modulo[] }, p: { key?: unknown; name?: unknown; desc?: unknown; k?: unknown; dur?: unknown; a?: unknown; preguntas?: unknown; coordina?: unknown; mod?: unknown; unit?: unknown; sk?: unknown }): Res<Omit<Plantilla, "id" | "sub" | "sort" | "on">> {
   const key = String(p?.key ?? "");
   if (!/^[a-z0-9_]{2,40}$/.test(key)) return { ok: false, es: "La clave va en minúsculas, números y «_» (2 a 40).", en: "The key uses lowercase, digits and “_” (2 to 40)." };
   const name = bi(p?.name, 2, 60);
   if (!name) return { ok: false, es: "Escribe el nombre del servicio (2 a 60 letras).", en: "Type the service name (2 to 60 letters)." };
   const desc = bi(p?.desc, 0, 200) ?? { es: "", en: "" };
+  const mod = String(p?.mod ?? "svc") as Modulo;
+  if (!r.modulos.includes(mod)) return { ok: false, es: "Esta categoría no lleva esa clase de sugerido.", en: "This category does not take that kind of suggestion." };
+  if (mod !== "svc") {
+    const unit = String(p?.unit ?? "u"), sk = p?.sk == null || p.sk === "" ? null : String(p.sk);
+    if (!(UNIDADES as readonly string[]).includes(unit)) return { ok: false, es: "Elige la unidad.", en: "Pick the unit." };
+    if (sk !== null && (mod !== "shop" || !(SHOP_KINDS as readonly string[]).includes(sk))) return { ok: false, es: "Elige qué clase de producto es.", en: "Pick what kind of product it is." };
+    if (sk !== null && (sk === "peso") !== (unit === "lb")) return { ok: false, es: "Lo que se vende por peso va por libra.", en: "What is sold by weight goes by the pound." };
+    if ((p?.k != null && p.k !== "") || (p?.dur != null && p.dur !== "") || (p?.a && typeof p.a === "object" && Object.keys(p.a).length) || (Array.isArray(p?.preguntas) && p.preguntas.length) || p?.coordina === true)
+      return { ok: false, es: "Un producto no lleva forma de cobrar, duración, lugar ni preguntas.", en: "A product has no way to charge, duration, place or questions." };
+    return { ok: true, v: { key, name, desc, k: "", dur: null, a: {} as Attrs, preguntas: [], coordina: false, mod, unit, sk } };
+  }
+  if (p?.unit != null && p.unit !== "" || p?.sk != null && p.sk !== "") return { ok: false, es: "Un servicio no lleva unidad de producto.", en: "A service has no product unit." };
   const k = String(p?.k ?? "");
-  if (!kindsPerfil.includes(k)) return { ok: false, es: "Elige una forma de cobrar de esta subcategoría.", en: "Pick a way to charge from this subcategory." };
+  if (!r.kinds.includes(k)) return { ok: false, es: "Elige una forma de cobrar de esta subcategoría.", en: "Pick a way to charge from this subcategory." };
   let dur: number | null = null;
   if (p?.dur != null && p.dur !== "") { const n = Number(p.dur); if (!Number.isInteger(n) || n < 5 || n > 480) return { ok: false, es: "La duración va de 5 a 480 minutos.", en: "Duration goes from 5 to 480 minutes." }; dur = n; }
   const s = (p?.a && typeof p.a === "object" && !Array.isArray(p.a) ? p.a : {}) as Record<string, unknown>;
@@ -111,7 +152,7 @@ export function validarPlantilla(kindsPerfil: readonly string[], p: { key?: unkn
   if (pr.length > 3) return { ok: false, es: "Hasta 3 preguntas.", en: "Up to 3 questions." };
   const preguntas = pr.map((x) => bi(x, 2, 200));
   if (preguntas.some((x) => !x)) return { ok: false, es: "Cada pregunta va de 2 a 200 letras.", en: "Each question goes from 2 to 200 letters." };
-  return { ok: true, v: { key, name, desc, k, dur, a, preguntas: preguntas as Bi[], coordina: p?.coordina === true } };
+  return { ok: true, v: { key, name, desc, k, dur, a, preguntas: preguntas as Bi[], coordina: p?.coordina === true, mod: "svc", unit: null, sk: null } };
 }
 
 /* ── B3 · La reserva por servicio (Booking y pre-estimado de Auto) ──

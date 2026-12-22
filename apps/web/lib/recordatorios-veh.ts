@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { db, tx } from "./db";
 import { valor, valores, cfgSql } from "./config";
 import { avisar } from "./avisos";
-import { MARCAS } from "./catalogo-sub-comun";
+import { MARCAS } from "./catalogo-auto-comun";
 import { filasCruce } from "./retiros";
 import { candado, elegir, esId, recalcularProximo, registrarMillaje } from "./vehiculos";
 

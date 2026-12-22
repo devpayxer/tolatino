@@ -211,10 +211,15 @@ const VISTAS = [{ k: 'telefono', w: 390, h: 844, mobile: true }, { k: 'escritori
     const de = await (await ctx(E)).newPage();
     await entrar(de, DUENO); await abrir(de);
     await de.getByText('4 llantas · 225/65R17 · Nuevas').first().waitFor({ timeout: 60000 });
-    await de.getByRole('button', { name: 'Mandar respuesta' }).first().click();
+    // En iPad (WebKit) el detalle es una ventana que baja por dentro y el clic de Playwright no la baja solo: se baja como lo haría una persona
+    // (medido en el CI 50944304667: la ventana baja 233 px y ahí el botón responde). No se usa force: si algo lo tapa de verdad, falla.
+    const bajarA = (l) => l.evaluate((b) => { const d = b.closest('[role="dialog"]'); if (d) d.scrollTop += b.getBoundingClientRect().bottom - d.getBoundingClientRect().bottom + 24; });
+    const btn = de.getByRole('button', { name: 'Mandar respuesta' }).first();
+    await bajarA(btn); await btn.click();
     await de.getByLabel('PRECIO POR LLANTA INSTALADA · DÓLARES').first().fill('120'); await de.getByLabel('GARANTÍA · DÍAS').first().fill('365');
     await foto(de, 'panel-respondiendo', E);
     const mandada = de.waitForResponse((x) => x.request().method() === 'POST' && !!x.request().headers()['next-action'], { timeout: 60000 });
+    await bajarA(de.getByRole('button', { name: 'Mandar respuesta' }).last());
     await de.getByRole('button', { name: 'Mandar respuesta' }).last().click();
     await mandada; await de.waitForLoadState('networkidle');
     const r = await v1(`select t.status as st, t.reply->>'precio' as precio from request_targets t join service_requests r on r.id = t.request_id where r.number = $1 and t.business_id = $2`, [Z, T]);

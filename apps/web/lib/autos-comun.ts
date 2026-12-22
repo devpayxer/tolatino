@@ -5,21 +5,15 @@
    bhph · work · moto · rv · lux · salv · mayor · broker; servicios cash · placas · fin · taller · envio. */
 import type { Bi } from "./inscripciones-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { tipoDe } from "./tipo-negocio-comun";
 
 type EF = (es: string, en: string) => string;
 
 export type { Bi };
 export type KindAutos = "lot" | "new" | "bhph" | "work" | "moto" | "rv" | "lux" | "salv" | "mayor" | "broker" | "cash" | "placas" | "fin" | "taller" | "envio";
 export const KINDS_AUTOS: KindAutos[] = ["lot", "new", "bhph", "work", "moto", "rv", "lux", "salv", "mayor", "broker", "cash", "placas", "fin", "taller", "envio"];
-export const KS_AUTOS: [string, KindAutos][] = [["Compre aquí pague aquí", "bhph"], ["Sin crédito", "bhph"], ["Agencia de autos nuevos", "new"], ["Certificados usados", "new"], ["Lote de autos usados", "lot"], ["Lote independiente", "lot"],
-  ["Camionetas y pickups", "lot"], ["SUVs", "lot"], ["Vans y minivans", "lot"], ["Prueba y entrega a domicilio", "lot"], ["Vehículos de trabajo", "work"], ["Venta a flotas", "work"], ["Camiones de caja", "work"], ["Tráileres", "work"], ["Remolques", "work"],
-  ["Motocicletas", "moto"], ["Cuatrimotos", "moto"], ["Scooters", "moto"], ["Botes y motos acuáticas", "rv"], ["Casas rodantes", "rv"], ["Carritos de golf", "rv"], ["Autos de lujo", "lux"], ["Clásicos y proyectos", "lux"],
-  ["Título salvage y reconstruido", "salv"], ["Subasta de autos", "mayor"], ["Distribuidor mayorista", "mayor"], ["Broker y buscador de autos", "broker"], ["Venta en consignación", "broker"], ["Venta por dueño", "broker"],
-  ["Compra de autos en efectivo", "cash"], ["Cambio y avalúo", "cash"], ["Placas, título y registro", "placas"], ["Financiamiento con ITIN", "fin"], ["Financiamiento para primer comprador", "fin"], ["Financiamiento del dealer", "fin"], ["Garantía extendida", "fin"], ["Seguro y GAP", "fin"],
-  ["Taller del dealer", "taller"], ["Exportación y envío de vehículos", "envio"]];
-/* kind(b) del prototipo: el tipo forzado gana; si no, la primera subcategoría (en su orden) que tenga tipo; si ninguna, lot. */
-export const kindAutosDe = (subs: string[], override?: string | null): KindAutos =>
-  override && (KINDS_AUTOS as string[]).includes(override) ? (override as KindAutos) : subs.map((s) => KS_AUTOS.find((k) => k[0] === s)?.[1]).find((k): k is KindAutos => !!k) ?? "lot";
+/* kind(b) del prototipo: el tipo forzado gana; si no, el de sus subcategorías (CA-3: subcategories.business_type, lo lee el servidor); si no, lot. */
+export const kindAutosDe = (tipo: string | null | undefined, override?: string | null): KindAutos => tipoDe(KINDS_AUTOS, tipo, override, "lot");
 /* Los que publican vehículos con su total en la puerta. La subasta y el mayorista quedan en directorio y contacto (§6 #20); compra en
    efectivo, placas, financiamiento, taller y envío van en Servicios (la gente pide cita o llama). */
 export const conInventario = (k: KindAutos) => ["lot", "new", "bhph", "work", "moto", "rv", "lux", "salv", "broker"].includes(k);

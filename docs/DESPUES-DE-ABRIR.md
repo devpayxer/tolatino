@@ -44,6 +44,12 @@ Lo menor que una revisión caza y no bloquea la apertura (decisión BG): sin lí
   una dirección en el servidor de TOLATINO_URL; si es una IP (o localhost), Cloudflare contesta y «Probar» dice «sirve» o un error de la zona que no
   explica que el sitio no está detrás de Cloudflare. Camino: si `servidoresDelBorde()` es una IP o localhost, decir «el sitio no está en un dominio
   de Cloudflare» (ES/EN) antes de llamar. En producción TOLATINO_URL es tolatino.com: no pasa.
+- **CA-3r · Reglas por NOMBRE de subcategoría que no dan el tipo** (revisión de CA-3, 22 dic): el tipo de negocio ya sale de la base, pero quedan
+  decisiones por nombre que cambian el flujo si el Super Admin renombra la subcategoría: «Compradores en efectivo» (`inmuebles-comun.ts` línea de
+  servicio y `visitas-inm.ts` `queServicio`: «oferta» pasa a «cita»), «Programas para primer comprador» y «Ayuda con el enganche» (`inmuebles.ts`,
+  filtro «primera»), «Sin crédito» (`autos.ts`, filtro «sincredito»), «Mezquita» y «Sinagoga» (`fe-comun.ts`, `fe-publico.ts`: «otra» y «sobria») y
+  «Repatriación de restos» (`fe.ts`). Camino: una marca por subcategoría en la base (como business_type, columna o etiqueta del catálogo) que esos
+  lectores traigan en su consulta, y el guardián tipoNoPorNombre extendido a «includes/=== nombre de subcategoría» en esos archivos.
 - **c7d · `/viaje/[num]` da 500 si el viaje no trae `details.svc`** (los de din9v4 se guardan así): o la prueba crea viajes completos, o la página aguanta un `details` incompleto con su mensaje.
 - **conf3 · «La foto es de un negocio tuyo» compara el sha256 exacto:** cambia con el reintento de la subida (WebKit) y con el navegador; una huella perceptual la haría firme.
 - **conf3 · La pasarela de mentira de Mandao (`pruebas/lib/mandao-prueba.cjs`) aún no usa `completarPasarela`.**

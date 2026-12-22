@@ -7,7 +7,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
-import { empezarDeNuevo, guardarBorrador, leerBorrador, negocioIgual, probarPromo, publicar, publicarOtro, sugeridosAuto } from "./acciones";
+import { empezarDeNuevo, guardarBorrador, leerBorrador, negocioIgual, probarPromo, publicar, publicarOtro, sugeridosAuto, sugeridosCatalogo } from "./acciones";
 import { autoVivo, cap, catalogoVivo, cocinaCasa, plantillasVivas, D0, dig, F, Fl, fmtPh, items, ok, opOf, own, SEQ, subL, X, zoneOf, type Borrador, type CatalogoPublica, type Paso, type SubsVivas } from "./logica";
 import { K, PasoB1, PasoC1, type UiB } from "./PasosBC";
 import { PasoD1, PasoE1 } from "./PasosDE";
@@ -59,9 +59,13 @@ export function Publica({ v }: { v: VistaPublica }) {
   const toast = useCallback((t: string) => { if (tt.current) clearTimeout(tt.current); setToastT(t); tt.current = setTimeout(() => setToastT(null), 2600); }, []);
   const [dup, setDup] = useState<{ id: string; name: string } | null>(null);
   // E-1 · Auto: sus especialidades con perfil y los servicios sugeridos del Catálogo (se piden una vez, al elegir Auto).
-  const [auto, setAuto] = useState<AutoAlta | null>(null);
+  // CA-5 · Lo mismo para toda categoría con el catálogo encendido (sugeridosCatalogo da null si está apagado: sigue la lista de siempre).
+  const [altaC, setAltaC] = useState<{ cat: string; a: AutoAlta | null } | null>(null);
+  const auto = altaC && altaC.cat === d.cat ? altaC.a : null;
   autoVivo(auto);
-  useEffect(() => { if (d.cat !== "NEG-AUTO" || auto) return; let vivo = true; void sugeridosAuto().then((a) => { if (vivo) setAuto(a); }); return () => { vivo = false; }; }, [d.cat, auto]);
+  useEffect(() => { const cat = d.cat; if (!cat || altaC?.cat === cat) return; let vivo = true;
+    void (cat === "NEG-AUTO" ? sugeridosAuto() : sugeridosCatalogo(cat)).then((a) => { if (vivo) setAltaC({ cat, a }); }); return () => { vivo = false; }; }, [d.cat, altaC]);
+  const conCat = d.cat === "NEG-AUTO" || !!auto;
 
   // Sin cuenta: el borrador de este equipo (si dejó algo antes de entrar).
   useEffect(() => { if (!v.usuario && !v.inicial) { const l = leerLocal(); if (l) setD((x) => ({ ...x, ...l })); } }, [v.usuario, v.inicial]);
@@ -204,7 +208,7 @@ export function Publica({ v }: { v: VistaPublica }) {
   if (st === "B1") { H.t = E2("¿Qué tipo de negocio tienes?", "What kind of business do you have?"); H.s = E2("Con esto armamos lo demás: tus preguntas, tu lista y tu página.", "Everything else builds from this: your questions, your list and your page.");
     if (!d.cat) note = E2("ELIGE TU CATEGORÍA", "PICK YOUR CATEGORY"); else if (!(d.subs || []).length) note = E2("ELIGE QUÉ HACES", "PICK WHAT YOU DO"); else if ((d.name || "").trim().length < 2) note = E2("FALTA EL NOMBRE", "NAME MISSING"); else if (dupPend) note = E2("DINOS SI ES TUYO", "TELL US IF IT’S YOURS"); }
   if (st === "C1" && f) { const W = f.word ? f.word(d.subs) : null; H.t = E2(f.own.t[0], f.own.t[1]).replace("{w}", W ? E2(W[0], W[1]) : E2("tu negocio", "your business")); H.s = E2(f.own.s[0], f.own.s[1]); if (!Fl.valid(d.cat, d.own, d)) note = E2("RESPONDE LO QUE FALTA", "ANSWER WHAT’S MISSING"); }
-  if (st === "D1" && f) { const who = (f.sell.whoF && f.sell.whoF(d.subs)) || f.sell.who, on = its.length; H.t = sellT; H.s = d.cat === "NEG-AUTO" ? E2(`La lista de ${who[0]} de ${v.ciudad}. Marca lo que haces: el precio lo pones en tu panel.`, `The list from ${who[1]} in ${v.ciudad}. Check what you do: you set the price in your dashboard.`) : E2(`La lista de ${who[0]} de ${v.ciudad}. Marca lo que haces y ajusta tu precio.`, `The list from ${who[1]} in ${v.ciudad}. Check what you do and set your price.`);
+  if (st === "D1" && f) { const who = (f.sell.whoF && f.sell.whoF(d.subs)) || f.sell.who, on = its.length; H.t = sellT; H.s = conCat ? E2(`La lista de ${who[0]} de ${v.ciudad}. Marca lo que haces: el precio lo pones en tu panel.`, `The list from ${who[1]} in ${v.ciudad}. Check what you do: you set the price in your dashboard.`) : E2(`La lista de ${who[0]} de ${v.ciudad}. Marca lo que haces y ajusta tu precio.`, `The list from ${who[1]} in ${v.ciudad}. Check what you do and set your price.`);
     if (!on) note = E2("MARCA AL MENOS UNO", "CHECK AT LEAST ONE"); else goB.label = on === 1 ? E2("Seguir · 1 marcado", "Continue · 1 checked") : `${E2("Seguir · ", "Continue · ")}${on} ${iw}`; }
   if (st === "E1") { H.t = E2("¿Dónde y cuándo?", "Where and when?"); H.s = E2("Así saben dónde estás y si estás abierto ahora.", "So people know where you are and whether you are open now.");
     if (!ok("E1", d)) note = cocinaCasa(d) && d.leyes !== true ? E2("ACEPTA LA LÍNEA DE LEYES DE COMIDA", "ACCEPT THE FOOD LAWS LINE") : op === "rento" && !(d.join || d.joinName) ? E2("ELIGE EL NEGOCIO", "PICK THE BUSINESS") : d.addr.trim().length < 4 && op !== "casa" ? E2("FALTA LA DIRECCIÓN", "ADDRESS MISSING") : E2("MARCA AL MENOS UN DÍA", "TURN ON AT LEAST ONE DAY"); }
@@ -352,7 +356,7 @@ export function Publica({ v }: { v: VistaPublica }) {
           {st === "B1" ? <PasoB1 d={d} up={up} ui={ui} setUi={setUi} es={es} desk={desk} dup={dup} toast={toast} off={v.catsOff} onClaim={() => { if (dup) router.push(`/recuperar/${dup.id}?volver=publica`); }} /> : null}
           {st === "C1" ? <PasoC1 d={d} up={up} es={es} /> : null}
           {st === "C1" && d.cat === "NEG-AUTO" ? <PreguntasAuto d={d} up={up} es={es} auto={auto} /> : null}
-          {st === "D1" ? (d.cat === "NEG-AUTO" ? <PasoD1Auto d={d} up={up} es={es} auto={auto} /> : <PasoD1 d={d} up={up} es={es} />) : null}
+          {st === "D1" ? (conCat ? <PasoD1Auto d={d} up={up} es={es} auto={auto} /> : <PasoD1 d={d} up={up} es={es} />) : null}
           {st === "E1" ? <PasoE1 d={d} up={up} es={es} ciudad={v.ciudad} irA={go} /> : null}
           {cuerpoF1}{cuerpoH1}
           {desk && !(a1 && ui.back) ? <div style={{ marginTop: 24 }}><OnbActionBar {...barra} /></div> : null}

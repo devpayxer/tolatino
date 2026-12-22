@@ -1,6 +1,6 @@
 # Mapa · Catálogo por subcategoría
 
-Mapa del 20 dic (commit 458a61bf). Si el código cambió, manda el código: actualiza este mapa en el mismo commit.
+Mapa del 20 dic (commit 458a61bf), al día con la 0519 (catálogo abierto, CA-1a, 21 dic). Si el código cambió, manda el código: actualiza este mapa en el mismo commit.
 
 ## 1. Tablas (base local, `pg_constraint`)
 | Pieza | Nace en | Contenido hoy |
@@ -8,6 +8,8 @@ Mapa del 20 dic (commit 458a61bf). Si el código cambió, manda el código: actu
 | `subcategory_profiles` | `0484_catalogo_por_subcategoria.sql:24` | PK `subcategory_id` (FK `subcategories`), `family`, `cta`, `kinds text[]`, `ask jsonb`, `biz_fields text[]`, `staff_label jsonb`, `updated_at/by`. 40 filas, todas `NEG-AUTO-*` |
 | `service_templates` | `0484…:48` | `id`, `subcategory_id`, `key`, `sort`, `name`, `descr`, `svc_kind`, `duration_min`, `attrs`, `questions`, `coordina`, `status`, `updated_*`; único `(subcategory_id, key)`. 428 filas. Sin columna de precio |
 | `items.subcategory_id`, `items.template_id` | `0484…:80-81` | Columnas nulas; FK `items_subcategory_fk` e `items_template_fk` (`not valid`, :84-87) |
+| `categories.catalog_on` | `0519_catalogo_abierto_base.sql` §1 | boolean, por defecto false; true solo en `NEG-AUTO`. Experiencia por subcategoría encendida (el código todavía lee `CATEGORIAS_CON_EXPERIENCIA`: lo cambia CA-2) |
+| `catalog_families` | `0519…` §2 | PK `(category_id, key)`, `key ~ '^[a-z0-9_]{2,40}$'`, `sort`, `name {es,en}` (check como `staff_label`), `status` on/off, `updated_at/by` (mapa de datos: equipo). 10 filas de `NEG-AUTO` (nombres de `FAMILIA_PUB`, orden de `AUTO_FAMILIAS`). Nada se borra (disparador) |
 | `subcategory_merges.item_ids` | `0484…:95` | Fusionar/separar (`catalogo_fusionar`, `catalogo_separar`, :104-154) mueven `items.subcategory_id` |
 | `businesses.subcategory_ids`, `businesses.category_attrs` (`->'esp'`) | previas | Las lee `lib/oficios.ts` (esp) y las consultas de categoría; 0486 solo agrega filtros y sinónimos de Auto |
 
@@ -16,9 +18,10 @@ Otras migraciones del motor (solo Auto): 0485 carga de contenido; 0486 `filter_o
 Checks vigentes (consulta `pg_get_constraintdef`):
 | Columna | Valores permitidos | ¿Cerrado a Auto? |
 |---|---|---|
-| `family` | taller, rapido, domicilio, cotiza, cristales, estetica, llantas, urgencia, piezas, flota | Sí: son las familias de Auto |
+| `family` | sin check desde la 0519: disparador `subcategory_profiles_familia` (insert / update of family, subcategory_id) exige una fila de `catalog_families` encendida de la categoría de la subcategoría; toma la familia `for share` y después la subcategoría `for share` | No (las familias son datos por categoría) |
 | `cta` | reservar, cotizar, pedir, llamar, piezas | No (genéricos; «piezas» es de Auto) |
-| `kinds` / `svc_kind` | lista de 35 formas (fijo, desde, cotiza, diag, lav, goma, insp, grua, visita, hora, area, pres, emer, plan, cons, tele, walk, free, proc, pct, pack, unid, asiento, priv, caja, cover, lista, mesa, vip, evento, fecha, curso, mes, semana, clase); `kinds` con ≥ 1 | No: ya incluye las de otros rubros |
+| `kinds` / `svc_kind` | lista de 35 formas (fijo, desde, cotiza, diag, lav, goma, insp, grua, visita, hora, area, pres, emer, plan, cons, tele, walk, free, proc, pct, pack, unid, asiento, priv, caja, cover, lista, mesa, vip, evento, fecha, curso, mes, semana, clase); `kinds` admite vacío desde la 0519 (`subcategory_profiles_kinds_ok`: perfil solo de productos); `svc_kind` nulo solo si `module` no es `svc` | No: ya incluye las de otros rubros |
+| `service_templates.module` / `unit` / `shop_kind` (0519) | `module` svc, menu, shop (por defecto svc); `unit` los de `items.unit` (0022: u, lb, hora, dia, semana, mes, persona); `shop_kind` los de `items.shop_kind` (0064: peso, unid, plato, talla, plan, serv). Checks `service_templates_module_ok`, `_unit_ok`, `_shop_kind_ok`, `_kind_modulo` (`svc_kind` no nulo ⇔ `module = 'svc'`), `_producto` (unit y shop_kind nulos en svc; shop_kind solo en shop; peso ⇔ lb) | No |
 | `ask` | solo claves veh, vin, fotos, ubic (req/opt/no), sintomas, seguro (booleanos) | Sí en las claves (vocabulario de vehículo) |
 | `biz_fields` | ≤ 20, cada clave `^[a-z0-9_]{2,40}$` (la lista de claves vive en el servidor, ESP) | No en la base |
 | `staff_label` | nulo u objeto `{es,en}`, es 2–40, en ≤ 40 | No |
@@ -27,27 +30,47 @@ Checks vigentes (consulta `pg_get_constraintdef`):
 | `status` | on, off | No |
 Ningún check de estas tablas nombra `NEG-AUTO` (consulta `pg_get_constraintdef ilike '%NEG-AUTO%'`: 0 filas).
 
+Disparadores de la 0519 (todos `check_violation`, 23514; prueba `pruebas/e2e/cat-abierto-base.cjs`):
+| Disparador | Tabla y momento | Regla |
+|---|---|---|
+| `subcategory_profiles_familia` | `subcategory_profiles` before insert / update of family, subcategory_id | familia encendida de la categoría de la subcategoría |
+| `catalog_families_en_uso` | `catalog_families` before update of status, key, category_id / delete | apagar (o cambiar clave o categoría de) una familia que nombra un perfil se rechaza; borrar, siempre |
+| `subcategories_mover_ligada` | `subcategories` before update of category_id | no se mueve si tiene perfil, plantillas o `items.subcategory_id` (`acciones-catalogo.ts` `subMover` ya lo impedía solo para el perfil) |
+| `items_plantilla_sin_precio` | `items` before insert / update of status, sell, price_cents, template_id, module, removed_at, `when template_id is not null and module in ('menu','shop')` | un plato o producto de plantilla sin quitar no puede quedar `status = 'live'` y `sell` con `price_cents <= 0` (se rechaza, no se corrige). No usa `status = 'hidden'` (eso es «lo ocultó To'Latino»). `PLATO_VIVO` y `PRODUCTO_MERCADO_VIVO` lo repiten (CA-2a: `not (template_id is not null and price_cents <= 0)`, en toda categoría) |
+Orden de bloqueos (cambio 7 de la revisión): categoría → familia → subcategoría → perfil → plantilla.
+
+**22 dic (0524), manda sobre el párrafo que sigue:** `CON_PRECIO_CATALOGO` y `perfil_fuerza` ya no llaman a `catalogo_encendido`: la regla es price_cents > 0 (o diagnóstico con `alt`) en todo servicio con `subcategory_id` o `template_id`. `SERVICIOS_CONTADOS` y `perfil_fuerza` cuentan filas si el negocio tiene alguna del catálogo, o si su categoría tiene `catalog_families`. `tienePrecio(cat, …)`. Módulos de producto: `lib/modulos-editor.ts`. Tipo de negocios: `lib/tipo-cambio.ts` y `subcategories.business_type_prev`.
+
+**Sin precio no se vende (CA-2a, `0521_precio_en_toda_categoria.sql`):** `catalogo_encendido(sub, tpl)` (sql, stable) dice si la categoría de la subcategoría de un artículo (o la de su plantilla) tiene `catalog_on`; lee la tabla `subcategories` (no la vista) por llave primaria. La usan `CON_PRECIO_CATALOGO` (antes `AUTO_CON_PRECIO`, `lib/visible-publico.ts`; dentro de `SERVICIO_VIVO` y de `visitas.ts` servicio()), `SERVICIOS_CONTADOS` y `perfil_fuerza` (por `catalog_on` de la categoría del negocio), `servicioGuardar`/`servicioVisible` (`acciones-servicios.ts`), `oficioGuardar` (`acciones-oficios.ts`) y `oficiosPanel` («Pon el precio»). Guardián `servicioSinPrecioOculto`; prueba `pruebas/e2e/cat-abierto-precio.cjs`. Ojo al encender otra categoría: `tienePrecio` (`lib/oficios.ts`) trata como «sin precio» las formas que hoy valen $0 a propósito (visita gratis de Hogar, `free`, gratis de Iglesias).
+
+**Cargas con `on conflict do nothing`** (la siembra de familias de la 0519 y las del generador, 0485/0502): solo insertan lo que falta; **no corrigen lo ya cargado** (un nombre, un orden o un estado distinto en la base se queda). Para corregir, una migración con `update` explícito.
+
 ## 2. Fuente y guardián
-- Fuente: `packages/db/catalogo/auto.json` (único archivo). Forma: `{categoria:"NEG-AUTO", version:1, subcategorias:[{id, nombre, familia, cta, kinds[], ask{}, biz_fields[], equipo{es,en}, servicios:[{key, es, en, desc{es,en}, kind, dur, attrs{}, preguntas[{es,en}], coordina?}]}]}`.
-- Generador: `scripts/catalogo/generar.mjs` (`[rubro] [--revisar]`); rubro por defecto `auto` (:23); lee `KINDS.<rubro>` de `lib/oficios.ts` (:32-34) y valida contra él (:66, :85); escribe `NNNN_catalogo_<rubro>_v<version>.sql` (hoy 0485). Solo inserta lo que falta (`on conflict do nothing`).
-- Guardián `catalogoPorSubcategoria` (`guardianes/run.mjs:3109`) fija: sin precio en la plantilla; `status` on/off sin borrar; `hacer()` exige permiso `cat/editar` y transacción; cada acción de `acciones-catalogo-sub.ts` audita y pide motivo; `validarPerfil(KINDS[rubro]…)` y `validarPlantilla(p.kinds…)` en el servidor; `acciones-oficios.ts` liga solo a subcategorías del negocio, formas de cobrar del perfil, plantilla encendida y precio; `CATEGORIAS_CON_EXPERIENCIA` presente en `perfilGuardar` y `plantillaAgregar`; `server-only` en `catalogo-sub.ts`; y corre `generar.mjs <rubro> --revisar` por cada JSON de `packages/db/catalogo/`.
+- Fuente: `packages/db/catalogo/<categoría>.json` (hoy solo `auto.json`). Forma: `{categoria:"NEG-X", version, familias?:[{key, es, en}], subcategorias:[{id, nombre, familia, cta, kinds[], ask{}, biz_fields[], equipo{es,en}, servicios:[{key, es, en, desc{es,en}, kind, dur, attrs{}, preguntas[{es,en}], coordina?} | {key, es, en, desc, module:"menu"|"shop", unit, shop_kind?}]}]}`.
+- Generador (CA-2b): `scripts/catalogo/generar.mjs [nombre] [--revisar]` o `--fuente <ruta.json> --sql` (solo SQL a la salida, sin migración: lo usan las pruebas). Lo que acepta cada categoría lo lee de `lib/catalogo-kinds.ts` (`KINDS_CAT`, siguiendo cada entrada a la lista de su motor; `askDe`, `bizDe`, `kindsMinDe`); módulos y subcategorías, de `packages/db/seeds/catalogo.sql`; familias válidas = las del JSON + las ya cargadas por migraciones (Auto: 0519). Numera con `siguienteMigracion` de `scripts/estado.mjs` (salta las reservadas). `auto.json` genera la 0502 al byte (comprobado por `cat-abierto-motor`).
+- **`on conflict do nothing` no corrige lo ya cargado** (familias, perfiles, plantillas): un nombre o una regla cambiados en el JSON no llegan a una base que ya tiene la fila; la corrección va en una migración aparte, escrita a mano, con su vuelta atrás.
+- Guardián `catalogoPorSubcategoria` (`guardianes/run.mjs:3109`; CA-2b: no nombra categorías; `abrir()` lee `catalog_on` y las familias `for share` en el orden categoría → familias → subcategoría; perfil/agregar/editar no siguen con la experiencia apagada; `validarPerfil` contra familias, kinds, ask y biz de la categoría; `validarPlantilla` contra módulos; lo común sin nada de Auto; `CATEGORIAS_CON_EXPERIENCIA` prohibida) fija además: sin precio en la plantilla; `status` on/off sin borrar; `hacer()` exige permiso `cat/editar` y transacción; cada acción de `acciones-catalogo-sub.ts` audita y pide motivo; `validarPerfil(KINDS[rubro]…)` y `validarPlantilla(p.kinds…)` en el servidor; `acciones-oficios.ts` liga solo a subcategorías del negocio, formas de cobrar del perfil, plantilla encendida y precio; `CATEGORIAS_CON_EXPERIENCIA` presente en `perfilGuardar` y `plantillaAgregar`; `server-only` en `catalogo-sub.ts`; y corre `generar.mjs <rubro> --revisar` por cada JSON de `packages/db/catalogo/`.
 - Guardián hermano `reservaPorServicio` (`run.mjs:3152`): ask/preguntas/placa/VIN de la reserva.
 
 ## 3. Servidor
 `apps/web/lib/catalogo-sub.ts` (150 líneas, `server-only`):
 | Export | Qué hace |
 |---|---|
-| `FAMILIAS`:13, `CTAS`:14 | listas cerradas (espejo de los checks). FAMILIAS = **fijo de Auto** |
+| `CTAS`, `Familia = string`, `FamiliaCat` | CA-2b: sin lista fija de familias |
+| `familiasDe(cat, soloEncendidas)` | familias de `catalog_families` en su orden, una consulta (llave primaria) |
 | `Familia, Cta, Pide, Ask, Perfil, Plantilla` | tipos |
 | `perfilesDe(subIds)`:28 | perfiles por subcategoría, una consulta |
 | `plantillasDe(subIds, soloEncendidas)`:38 | plantillas, una consulta |
-| `validarPerfil(kindsRubro, p)`:60 | valida familia, cta, kinds, ask (ASK3/ASKB :56), biz contra `ESP`, equipo. Usa **ESP** (Auto) |
+| `validarPerfil(r, p)` | CA-2b: `r = reglasDe(cat) + familias encendidas`; familia, cta, kinds (mín. 1 solo en Auto), ask (claves fuera de su categoría solo si «no se pide», y no se guardan), biz, equipo |
 | `wPlantilla(ubic, w)`:85 | coherencia lugar/`ask.ubic`; textos «a donde está el carro» (Auto) |
-| `validarPlantilla(kindsPerfil, p)`:91 | valida plantilla; `ATTRS`:57, `W`:58 |
+| `validarPlantilla({kinds, modulos}, p)` | CA-2b: servicio (`k` del perfil) o producto `menu`/`shop` (unit, shop_kind; sin k, dur, attrs ni preguntas); `UNIDADES`, `SHOP_KINDS` |
 | `askServicio(negocio, svc)`:124 | `{ask, preguntas}` leídos de `items`→`subcategory_profiles`/`service_templates`; null sin perfil |
 | `pidePlacaVin`:120, `respuestasDe`:139, `RESPUESTAS_MAX_BYTES`:123, `vehiculoTexto`:7 | reserva: placa/VIN, respuestas (≤ 3, sin teléfonos), texto de vehículo (**Auto**) |
 
-`apps/web/lib/catalogo-sub-comun.ts` (105 líneas, cliente y servidor):
+CA-2b: `apps/web/lib/catalogo-kinds.ts` (`server-only`): `KINDS_CAT` (Auto/Hogar: `KINDS` de oficios.ts; Salud/Pro: `KINDS_SP`; Fiestas, Transporte, Noche: `KINDS_FIESTA/TRANS/NOCHE`; Edu/Niños/Deporte: `KINDS_INSC`; Iglesias: `KINDS_FE` = lo que devuelve `limpiarFe`), `kindsDe`, `askDe` (fuera de Auto: fotos, ubic), `bizDe` (fuera de Auto: ninguno), `kindsMinDe`, `reglasDe`, `modulosDe(cat, main_module, allowed_modules)`.
+CA-2b: lo de la tabla de abajo marcado como vehículo (MARCAS, TIPOS_VEH, vehiculoTexto, ESP…, FAMILIA_PUB, VEH_COMPAT, ESP_FILTRO, VEH_FILTRO, PQ_ETIQ) vive ahora en `apps/web/lib/catalogo-auto-comun.ts` (mismos nombres); `CATEGORIAS_CON_EXPERIENCIA` ya no existe (`categories.catalog_on`). En `catalogo-sub-comun.ts` quedan KIND_ETIQ, DONDE_ETIQ, CTA_ETIQ, ASK_ETIQ (rótulos de todas las claves de 0484) y ctaPatrocinado.
+
+`apps/web/lib/catalogo-sub-comun.ts` (antes de CA-2b, 105 líneas, cliente y servidor):
 | Export | Línea | ¿Fijo de Auto? |
 |---|---|---|
 | `CATEGORIAS_CON_EXPERIENCIA` | 8 | `["NEG-AUTO"]` |
@@ -91,6 +114,8 @@ Otros comparados por texto: `fe-comun.ts:59`, `fe-publico.ts:66,135`, `fe.ts:40`
 - e2e (`pruebas/e2e/`): `adm-auto-cat`, `of-auto-sug`, `cat-auto-fam`, `vi-auto-ask`, `vi-auto-pantalla`, `c2a-admin`, `c2a-panel`, `c2a-pieza`, `c2a-cotizar`, `c2a-cliente-pieza`, `c2a-cliente-cot` (todos `.cjs`).
 
 ## 7. Sitios cerrados a Auto dentro del motor
+**CA-2b (21 dic):** abiertos 1, 3, 5, 7, 9 y 10 (lo común sin Auto; `acciones-catalogo-sub.ts` con `abrir()` y `catalog_on`; `admin-catalogo.ts` `kinds = kindsDe(cat)`, `catalogOn`, `familias`, `askOk`, `bizOk`; `categoria.ts` `perfilSub` y `CategoriaVista.tsx` para toda categoría con `catalog_on`; `categoria-vista.ts` fila «Qué necesitas» desde `catalog_families` para toda categoría encendida —íconos `ac-*` solo Auto—). **Quedan cerrados a propósito** (motor de oficios, solo Auto y Hogar; abrirlos abriría esos flujos a otras categorías): 2 (`oficios.ts`), 4 (`acciones-oficios.ts`: su `hacer()` rechaza otras categorías y `oficioGuardar` ya no usa `rubroDe(cat)!`), 6 (`oficios-publico.ts`, `visitas.ts`, `solicitudes.ts`, con comentario) y 8. Prueba: `pruebas/e2e/cat-abierto-motor.cjs` (categoría de prueba NEG-SALUD encendida en la transacción con `pruebas/catalogo/prueba.json`).
+
 1. `lib/catalogo-sub-comun.ts:8` `CATEGORIAS_CON_EXPERIENCIA = ["NEG-AUTO"]` (lo leen `acciones-catalogo-sub.ts:57,91` y `CatalogoSub.tsx:62`).
 2. `lib/oficios.ts:13-16` `Rubro = "auto"|"hogar"` y `KINDS` (auto 8, hogar 7); `:45` `rubroDe`; `:110`, `:122`, `:130` ramas `rubro === "auto"`.
 3. `lib/admin-catalogo.ts:220,225` (`kinds` vacío fuera de auto/hogar); `acciones-catalogo-sub.ts:60` `KINDS[rubro]`.
@@ -98,6 +123,6 @@ Otros comparados por texto: `fe-comun.ts:59`, `fe-publico.ts:66,135`, `fe.ts:40`
 5. `lib/categoria.ts:213,215` (`perfilSub` solo `NEG-AUTO`); `CategoriaVista.tsx:76`; `categoria-vista.ts:175-187` (`AUTO_FAMILIAS`, `catorce("NEG-AUTO"…)`).
 6. `lib/oficios-publico.ts:56,58` (`category_id in ('NEG-AUTO','NEG-HOGAR')`, rubro auto/hogar); `lib/visitas.ts:57,61`; `lib/solicitudes.ts:111,562,600,610,796,905`.
 7. `catalogo-sub-comun.ts`: `FAMILIA_PUB`:71, `CTA_ETIQ`:78, `ESP`:43, `MARCAS`:25, `TIPOS_VEH`:36, `VEH_COMPAT`/`ESP_FILTRO`/`VEH_FILTRO`:86-90, `ASK_ETIQ`:93; `catalogo-sub.ts:13` `FAMILIAS`.
-8. Base: check `family` de `subcategory_profiles` (0484:26) y claves de `ask` (0484:34).
+8. Base: claves de `ask` (0484:34). (El check `family` de 0484:26 salió en la 0519: ahora son filas de `catalog_families`.)
 9. Fuente: `scripts/catalogo/generar.mjs:23` (rubro por defecto `auto`) y `:32-34` (lee `KINDS.<rubro>`); solo existe `packages/db/catalogo/auto.json`.
 10. Guardián `run.mjs:3110` (rutas fijas, `KINDS[rubro]`, `CATEGORIAS_CON_EXPERIENCIA`).

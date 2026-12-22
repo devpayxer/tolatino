@@ -12,7 +12,8 @@ import { perfilGuardar, plantillaAgregar, plantillaEditar, plantillaEstado, plan
 import type { Familia, Cta, Pide, Perfil } from "@/lib/catalogo-sub";
 import type { PlantillaAdmin } from "@/lib/admin-catalogo";
 import type { FilaAutoSub } from "@/lib/admin-analitica";
-import { ASK_ETIQ, PQ_ETIQ, CATEGORIAS_CON_EXPERIENCIA, DONDE_ETIQ, ESP, KIND_ETIQ, TIPO_ETIQ } from "@/lib/catalogo-sub-comun";
+import { ASK_ETIQ, DONDE_ETIQ, KIND_ETIQ } from "@/lib/catalogo-sub-comun";
+import { PQ_ETIQ, ESP, TIPO_ETIQ } from "@/lib/catalogo-auto-comun";
 import { VERBO_SUB } from "./catalogo-verbos";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -21,13 +22,19 @@ type Bi = { es: string; en: string };
 type EF = (es: string, en: string) => string;
 export type SubExp = {
   id: string; cat: string; catEs: string; catEn: string; es: string; en: string; status: string; rubro: string | null; kinds: string[];
+  /* CA-2b · la experiencia de la categoría (categories.catalog_on), sus familias (catalog_families) y lo que acepta en ask y biz_fields (lib/catalogo-kinds.ts). */
+  catalogOn: boolean; familias: { key: string; name: Bi; sort: number; on: boolean }[]; askOk: string[]; bizOk: string[];
   perfil: Perfil | null; plantillas: PlantillaAdmin[];
+  /* CA-4 · Qué clase de sugerido acepta la categoría (servicio, plato, producto) y cuántas formas de cobrar exige el perfil (Auto, 1; las demás, 0). */
+  modulos: Mod[]; kindsMin: number;
   etq?: Record<string, { es: string; en: string }>; // Revisión E · el rótulo vigente de ASE, inspector de PA y seguros (Catálogo › Etiquetas de Auto)
   actividad?: FilaAutoSub | null; minCasos?: number; // E-2 · su actividad de 30 días (Auto, con el mínimo de casos), si quien mira ve Analítica
   historial: { action: string; target_id: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null }[];
 };
 export type DraftPerfil = { familia: Familia; cta: Cta; kinds: string[]; veh: Pide; vin: Pide; fotos: Pide; ubic: Pide; sintomas: boolean; seguro: boolean; pq: "" | "flota" | "traslado"; biz: string; esEs: string; esEn: string };
-export type DraftPl = { id: string | null; nameEs: string; nameEn: string; descEs: string; descEn: string; k: string; dur: string; w: string; coordina: boolean; q: [string, string][]; a: Record<string, unknown> };
+export type DraftPl = { id: string | null; nameEs: string; nameEn: string; descEs: string; descEn: string; k: string; dur: string; w: string; coordina: boolean; q: [string, string][]; a: Record<string, unknown>;
+  mod: Mod; unit: string; sk: string }; // CA-4 · plato o producto: su unidad y, en la tienda, su clase (los checks de items, 0022 y 0064)
+type Mod = "svc" | "menu" | "shop";
 export type Edicion = { t: "perfil"; f: DraftPerfil } | { t: "pl"; f: DraftPl } | null;
 
 const FAM = (E2: EF): Record<string, string> => ({ taller: E2("Taller con cita y estimado", "Shop with appointment and estimate"), rapido: E2("Servicio rápido de precio fijo", "Quick fixed-price service"), domicilio: E2("A domicilio", "At the customer’s place"), cotiza: E2("Cotización con fotos", "Quote with photos"), cristales: E2("Cristales", "Glass"), estetica: E2("Estética y lavado", "Detailing and wash"), llantas: E2("Llantas y rines", "Tires and wheels"), urgencia: E2("Urgencias en carretera", "Roadside emergencies"), piezas: E2("Repuestos y yonke", "Parts and salvage"), flota: E2("Flotas y traslado", "Fleets and transport") });
@@ -35,6 +42,10 @@ const CTA = (E2: EF): Record<string, string> => ({ reservar: E2("Reservar", "Boo
 const KIND = (E2: EF): Record<string, string> => Object.fromEntries(Object.entries(KIND_ETIQ).map(([k, v]) => [k, E2(v.es, v.en)]));
 const PIDE = (E2: EF): Record<Pide, string> => ({ req: E2("Obligatorio", "Required"), opt: E2("Opcional", "Optional"), no: E2("No se pide", "Not asked") });
 const DONDE = (E2: EF): [string, string][] => Object.entries(DONDE_ETIQ).map(([k, v]) => [k, E2(v.es, v.en)]);
+/* CA-4 · Plantillas de producto (como Square: el artículo sugerido con su unidad). Las mismas claves que items.unit y items.shop_kind. */
+const MODL = (E2: EF): Record<Mod, string> => ({ svc: E2("Servicio", "Service"), menu: E2("Plato", "Dish"), shop: E2("Producto", "Product") });
+const UNIDAD = (E2: EF): [string, string][] => [["u", E2("Por pieza", "Per item")], ["lb", E2("Por libra", "Per pound")], ["hora", E2("Por hora", "Per hour")], ["dia", E2("Por día", "Per day")], ["semana", E2("Por semana", "Per week")], ["mes", E2("Por mes", "Per month")], ["persona", E2("Por persona", "Per person")]];
+const CLASE = (E2: EF): [string, string][] => [["", E2("Sin clase", "No kind")], ["peso", E2("Por peso", "By weight")], ["unid", E2("Por unidad", "By unit")], ["plato", E2("Plato preparado", "Prepared dish")], ["talla", E2("Con talla", "With size")], ["plan", E2("Plan", "Plan")], ["serv", E2("Servicio", "Service")]];
 const ASK: ("veh" | "vin" | "fotos" | "ubic")[] = ["veh", "vin", "fotos", "ubic"];
 /* Etiquetas en claro (lib/catalogo-sub-comun.ts): «Placa o VIN», «Marcas que atiendes»… y, para una clave que no conocemos, la clave tal cual. */
 const askL = (k: keyof typeof ASK_ETIQ, en: boolean) => (en ? ASK_ETIQ[k].en : ASK_ETIQ[k].es);
@@ -43,11 +54,12 @@ const claveTipo = (k: string, en: boolean) => (ESP[k] ? (en ? TIPO_ETIQ[ESP[k]!.
 const val = (x: unknown) => (x && typeof x === "object" ? Object.values(x as Record<string, unknown>).filter((v) => typeof v === "string" || typeof v === "number").join(" · ") : String(x ?? "—"));
 const hace = (iso: string, ahora: number, E2: EF) => { const h = (ahora - new Date(iso).getTime()) / 3_600_000; return h < 1 ? E2("hace un momento", "just now") : h < 24 ? E2(`hace ${Math.floor(h)} h`, `${Math.floor(h)} h ago`) : E2(`hace ${Math.floor(h / 24)} d`, `${Math.floor(h / 24)} d ago`); };
 
-const draftPerfil = (p: Perfil | null, kinds: string[]): DraftPerfil => ({
-  familia: p?.familia ?? "taller", cta: p?.cta ?? "reservar", kinds: p?.kinds ?? kinds.slice(0, 1), veh: p?.ask.veh ?? "no", vin: p?.ask.vin ?? "no", fotos: p?.ask.fotos ?? "no", ubic: p?.ask.ubic ?? "no",
+const draftPerfil = (p: Perfil | null, kinds: string[], fam0 = ""): DraftPerfil => ({
+  familia: p?.familia ?? fam0, cta: p?.cta ?? "reservar", kinds: p?.kinds ?? kinds.slice(0, 1), veh: p?.ask.veh ?? "no", vin: p?.ask.vin ?? "no", fotos: p?.ask.fotos ?? "no", ubic: p?.ask.ubic ?? "no",
   sintomas: p?.ask.sintomas === true, seguro: p?.ask.seguro === true, pq: p?.ask.pq ?? "", biz: (p?.biz ?? []).join(", "), esEs: p?.equipo?.es ?? "", esEn: p?.equipo?.en ?? "",
 });
-const draftPl = (t: PlantillaAdmin | null, kinds: string[]): DraftPl => ({
+const draftPl = (t: PlantillaAdmin | null, kinds: string[], mod: Mod = "svc"): DraftPl => ({
+  mod: t?.mod ?? mod, unit: t?.unit ?? "u", sk: t?.sk ?? "",
   id: t?.id ?? null, nameEs: t?.name.es ?? "", nameEn: t?.name.en ?? "", descEs: t?.desc.es ?? "", descEn: t?.desc.en ?? "", k: t?.k ?? kinds[0] ?? "", dur: t?.dur ? String(t.dur) : "",
   w: t?.a.w ?? "", coordina: t?.coordina === true, q: (t?.preguntas ?? []).map((x): [string, string] => [x.es, x.en]), a: { ...(t?.a ?? {}) },
 });
@@ -58,12 +70,13 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
 }) {
   const { E2 } = useE2(), en = E2("", "x") === "x";
   const ahora = useAhora(); // «hace N h»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
-  const F = FAM(E2), C = CTA(E2), K = KIND(E2), P = PIDE(E2), kn = (k: string) => K[k] ?? k;
+  const FA = d.cat === "NEG-AUTO" ? FAM(E2) : {}, F: Record<string, string> = Object.fromEntries(d.familias.filter((x) => x.on || x.key === d.perfil?.familia).map((x) => [x.key, FA[x.key] ?? (en ? x.name.en || x.name.es : x.name.es)]));
+  const C = CTA(E2), K = KIND(E2), P = PIDE(E2), kn = (k: string) => K[k] ?? k;
   const nombre = en ? d.en || d.es : d.es, catN = en ? d.catEn || d.catEs : d.catEs;
   const sinPermiso = () => setToast(E2("Tu rol no edita el catálogo.", "Your role can’t edit the catalog."));
   const nNeg = (n: number) => `${n} ${n === 1 ? E2("negocio", "business") : E2("negocios", "businesses")}`;
   const nUsan = (n: number) => n === 1 ? E2("1 negocio lo usa", "1 business uses it") : E2(`${n} negocios lo usan`, `${n} businesses use it`);
-  const conExp = CATEGORIAS_CON_EXPERIENCIA.includes(d.cat);
+  const conExp = d.catalogOn, pideOk = (k: string) => d.askOk.includes(k), fam0 = d.familias.find((x) => x.on)?.key ?? "";
   const p = d.perfil, kindsOk = d.kinds;
   const cabeza: Bloque = { type: "head", eye: E2("EXPERIENCIA Y SERVICIOS", "EXPERIENCE AND SERVICES"), t: nombre, s: `${d.id} · ${catN}`, onBack: volver, h1: desk ? 26 : 22 };
   const chip = (l: string, on: boolean, onClick: () => void) => ({ l, v: on ? "selected" : "filter", onClick: puede ? onClick : sinPermiso });
@@ -85,23 +98,46 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
         <PanelBloques bloques={[{ ...cabeza, onBack: salir, eye: E2("CÓMO SE COMPORTA · EDITAR", "HOW IT BEHAVES · EDIT") },
           { type: "chips", k: E2("FAMILIA", "FAMILY"), items: Object.keys(F).map((x) => chip(F[x]!, f.familia === x, () => set({ familia: x as Familia }))) },
           { type: "chips", k: E2("BOTÓN PRINCIPAL", "MAIN BUTTON"), items: Object.keys(C).map((x) => chip(C[x]!, f.cta === x, () => set({ cta: x as Cta }))) },
-          { type: "chips", k: E2("CÓMO SE COBRA", "HOW IT IS CHARGED"), help: E2("Una o más", "One or more"), items: kindsOk.map((x) => chip(kn(x), f.kinds.includes(x), () => set({ kinds: f.kinds.includes(x) ? f.kinds.filter((y) => y !== x) : [...f.kinds, x] }))) },
+          ...(kindsOk.length ? [{ type: "chips", k: E2("CÓMO SE COBRA", "HOW IT IS CHARGED"), help: d.kindsMin ? E2("Una o más", "One or more") : E2("Ninguna si solo sugiere productos", "None if it only suggests products"), items: kindsOk.map((x) => chip(kn(x), f.kinds.includes(x), () => set({ kinds: f.kinds.includes(x) ? f.kinds.filter((y) => y !== x) : [...f.kinds, x] }))) } as Bloque] : []),
           { type: "group", k: E2("QUÉ SE LE PIDE AL CLIENTE", "WHAT THE CUSTOMER IS ASKED") },
-          ...ASK.map((k): Bloque => ({ type: "chips", k: askL(k, en).toUpperCase(), items: (["req", "opt", "no"] as Pide[]).map((x) => chip(P[x], f[k] === x, () => set({ [k]: x }))) })),
-          yn(askL("sintomas", en).toUpperCase(), f.sintomas, (b) => set({ sintomas: b })), yn(askL("seguro", en).toUpperCase(), f.seguro, (b) => set({ seguro: b })),
-          { type: "chips", k: askL("pq", en).toUpperCase(), help: E2("Solo flotas y traslado de vehículos: cambia el formulario de cotizar.", "Only fleets and vehicle transport: it changes the quote form."),
-            items: (["", "flota", "traslado"] as const).map((x) => chip(x ? PQ_ETIQ[x][en ? "en" : "es"] : E2("Ninguna", "None"), f.pq === x, () => set({ pq: x }))) },
+          ...ASK.filter(pideOk).map((k): Bloque => ({ type: "chips", k: askL(k, en).toUpperCase(), items: (["req", "opt", "no"] as Pide[]).map((x) => chip(P[x], f[k] === x, () => set({ [k]: x }))) })),
+          ...(pideOk("sintomas") ? [yn(askL("sintomas", en).toUpperCase(), f.sintomas, (b) => set({ sintomas: b }))] : []), ...(pideOk("seguro") ? [yn(askL("seguro", en).toUpperCase(), f.seguro, (b) => set({ seguro: b }))] : []),
+          ...(!pideOk("pq") ? [] : [{ type: "chips", k: askL("pq", en).toUpperCase(), help: E2("Solo flotas y traslado de vehículos: cambia el formulario de cotizar.", "Only fleets and vehicle transport: it changes the quote form."),
+            items: (["", "flota", "traslado"] as const).map((x) => chip(x ? PQ_ETIQ[x][en ? "en" : "es"] : E2("Ninguna", "None"), f.pq === x, () => set({ pq: x }))) } as Bloque]),
           { type: "group", k: E2("DATOS QUE LLENA EL NEGOCIO", "WHAT THE BUSINESS FILLS IN") },
           { type: "chips", k: E2("DATOS QUE PIDE", "FIELDS IT ASKS FOR"), help: E2("Los que están marcados le aparecen al negocio. «Ya vive en otro lado» se muestra o se enlaza, no se llena dos veces.", "Marked ones show for the business. “Lives elsewhere” is shown or linked, not filled in twice."),
-            items: [...Object.keys(ESP), ...bizN.filter((x) => !ESP[x])].map((k) => chip(`${claveL(k, en, d.etq)}${claveTipo(k, en) ? ` · ${claveTipo(k, en)}` : ""}`, bizN.includes(k), () => set({ biz: (bizN.includes(k) ? bizN.filter((x) => x !== k) : [...bizN, k]).join(", ") }))) },
+            items: [...d.bizOk, ...bizN.filter((x) => !d.bizOk.includes(x))].map((k) => chip(`${claveL(k, en, d.etq)}${claveTipo(k, en) ? ` · ${claveTipo(k, en)}` : ""}`, bizN.includes(k), () => set({ biz: (bizN.includes(k) ? bizN.filter((x) => x !== k) : [...bizN, k]).join(", ") }))) },
           { type: "group", k: E2("QUIÉN ATIENDE", "WHO SERVES") },
           { type: "field", k: E2("NOMBRE DEL EQUIPO · ESPAÑOL", "TEAM NAME · SPANISH"), val: f.esEs, onChange: (v) => set({ esEs: v }), max: 40, ph: E2("Mecánicos", "Mechanics") },
           { type: "field", k: E2("NOMBRE DEL EQUIPO · INGLÉS", "TEAM NAME · ENGLISH"), val: f.esEn, onChange: (v) => set({ esEn: v }), max: 40, ph: "Mechanics" },
-          { type: "acts", items: [{ l: E2("Guardar", "Save"), v: "action", icon: "check", off: !f.kinds.length, onClick: enviar }, { l: E2("Cancelar", "Cancel"), icon: "close", onClick: salir }] }]} />
+          { type: "acts", items: [{ l: E2("Guardar", "Save"), v: "action", icon: "check", off: f.kinds.length < d.kindsMin || !f.familia, onClick: enviar }, { l: E2("Cancelar", "Cancel"), icon: "close", onClick: salir }] }]} />
       </div>);
   }
 
   /* ── Formulario de una plantilla ── */
+  if (ed?.t === "pl" && ed.f.mod !== "svc") {
+    /* CA-4 · Plato o producto sugerido: nombre, descripción, unidad y (en la tienda) su clase. Sin precio, sin duración ni preguntas: lo pone cada negocio. */
+    const f = ed.f, set = (x: Partial<DraftPl>) => setEd({ t: "pl", f: { ...f, ...x } }), ML = MODL(E2)[f.mod].toUpperCase();
+    const unidad = (u: string) => set({ unit: u, sk: f.mod === "shop" ? (u === "lb" ? "peso" : f.sk === "peso" ? "" : f.sk) : "" });
+    const clase = (k: string) => set({ sk: k, unit: k === "peso" ? "lb" : f.unit === "lb" ? "u" : f.unit });
+    const enviar = () => setConf({
+      titulo: f.id ? E2(`${MODL(E2)[f.mod]} «${f.nameEs}»`, `${MODL(E2)[f.mod]} “${f.nameEs}”`) : f.mod === "menu" ? E2("Nuevo plato sugerido", "New suggested dish") : E2("Nuevo producto sugerido", "New suggested product"), cta: E2("Guardar", "Save"),
+      sub: f.id ? E2("Lo que cada negocio ya creó con este no cambia. Queda en la auditoría.", "What each business already created from this one doesn’t change. It stays in the audit log.") : E2("Entra al final de la lista y los negocios lo ven como sugerido. Sin precio: lo pone cada negocio y sin precio no se vende.", "It goes at the end of the list and businesses see it as suggested. No price: each business sets its own and nothing sells without one."),
+      nota: "interna", hacer: (m) => { const datos = { name: { es: f.nameEs, en: f.nameEn.trim() || f.nameEs }, desc: { es: f.descEs, en: f.descEn }, mod: f.mod, unit: f.unit, sk: f.mod === "shop" && f.sk ? f.sk : null };
+        return f.id ? plantillaEditar(f.id, datos, m) : plantillaAgregar(d.id, datos, m); },
+    });
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 820 }}>
+        <PanelBloques bloques={[{ ...cabeza, onBack: salir, eye: `${ML} ${E2("SUGERIDO", "SUGGESTION")} · ${f.id ? E2("EDITAR", "EDIT") : E2("NUEVO", "NEW")}` },
+          { type: "field", k: E2("NOMBRE · ESPAÑOL", "NAME · SPANISH"), val: f.nameEs, onChange: (v) => set({ nameEs: v }), max: 60, count: `${f.nameEs.length}/60` },
+          { type: "field", k: E2("NOMBRE · INGLÉS", "NAME · ENGLISH"), val: f.nameEn, onChange: (v) => set({ nameEn: v }), max: 60, count: `${f.nameEn.length}/60` },
+          { type: "field", k: E2("DESCRIPCIÓN · ESPAÑOL", "DESCRIPTION · SPANISH"), val: f.descEs, onChange: (v) => set({ descEs: v }), area: true, rows: 2, max: 200, count: `${f.descEs.length}/200` },
+          { type: "field", k: E2("DESCRIPCIÓN · INGLÉS", "DESCRIPTION · ENGLISH"), val: f.descEn, onChange: (v) => set({ descEn: v }), area: true, rows: 2, max: 200, count: `${f.descEn.length}/200` },
+          { type: "chips", k: E2("SE VENDE", "SOLD"), help: E2("La unidad con la que el negocio pone su precio.", "The unit the business sets its price in."), items: UNIDAD(E2).map(([u, l]) => chip(l, f.unit === u, () => unidad(u))) },
+          ...(f.mod === "shop" ? [{ type: "chips", k: E2("CLASE DE PRODUCTO", "PRODUCT KIND"), help: E2("«Por peso» va siempre por libra.", "“By weight” always goes per pound."), items: CLASE(E2).map(([k, l]) => chip(l, f.sk === k, () => clase(k))) } as Bloque] : []),
+          { type: "acts", items: [{ l: E2("Guardar", "Save"), v: "action", icon: "check", off: !f.nameEs.trim(), onClick: enviar }, { l: E2("Cancelar", "Cancel"), icon: "close", onClick: salir }] }]} />
+      </div>);
+  }
   if (ed?.t === "pl") {
     const f = ed.f, set = (x: Partial<DraftPl>) => setEd({ t: "pl", f: { ...f, ...x } });
     const q = [0, 1, 2].map((i) => f.q[i] ?? ["", ""]) as [string, string][];
@@ -141,25 +177,28 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
   const mover = (t: PlantillaAdmin, dir: 1 | -1) => () => setConf({ titulo: E2(`${dir < 0 ? "Subir" : "Bajar"} «${t.name.es}»`, `Move “${en ? t.name.en || t.name.es : t.name.es}” ${dir < 0 ? "up" : "down"}`), cta: E2("Cambiar el orden", "Change the order"), nota: "interna", hacer: (m) => plantillaMover(t.id, dir, m) });
   const dondeL = Object.fromEntries(DONDE(E2));
   const perfilKv: Bloque | null = p ? { type: "kv", cols: desk ? 3 : 1, items: [
-    { k: E2("FAMILIA", "FAMILY"), v: F[p.familia] ?? p.familia }, { k: E2("BOTÓN PRINCIPAL", "MAIN BUTTON"), v: C[p.cta] ?? p.cta }, { k: E2("CÓMO SE COBRA", "HOW IT IS CHARGED"), v: p.kinds.map(kn).join(" · ") },
-    { k: E2("QUÉ SE LE PIDE AL CLIENTE", "WHAT THE CUSTOMER IS ASKED"), v: [...ASK.map((k) => `${askL(k, en)}: ${P[p.ask[k] ?? "no"].toLowerCase()}`), p.ask.sintomas ? askL("sintomas", en) : "", p.ask.seguro ? askL("seguro", en) : "", p.ask.pq ? `${askL("pq", en)}: ${PQ_ETIQ[p.ask.pq][en ? "en" : "es"].toLowerCase()}` : ""].filter(Boolean).join(" · ") },
+    { k: E2("FAMILIA", "FAMILY"), v: F[p.familia] ?? p.familia }, { k: E2("BOTÓN PRINCIPAL", "MAIN BUTTON"), v: C[p.cta] ?? p.cta }, { k: E2("CÓMO SE COBRA", "HOW IT IS CHARGED"), v: p.kinds.map(kn).join(" · ") || E2("Solo productos", "Products only") },
+    { k: E2("QUÉ SE LE PIDE AL CLIENTE", "WHAT THE CUSTOMER IS ASKED"), v: [...ASK.filter(pideOk).map((k) => `${askL(k, en)}: ${P[p.ask[k] ?? "no"].toLowerCase()}`), p.ask.sintomas ? askL("sintomas", en) : "", p.ask.seguro ? askL("seguro", en) : "", p.ask.pq ? `${askL("pq", en)}: ${PQ_ETIQ[p.ask.pq][en ? "en" : "es"].toLowerCase()}` : ""].filter(Boolean).join(" · ") },
     { k: E2("DATOS QUE LLENA EL NEGOCIO", "WHAT THE BUSINESS FILLS IN"), v: p.biz.map((k) => claveL(k, en, d.etq)).join(" · ") || "—" }, { k: E2("QUIÉN ATIENDE", "WHO SERVES"), v: p.equipo ? (en ? p.equipo.en || p.equipo.es : p.equipo.es) : "—" }] } : null;
-  const crear = d.rubro && conExp ? () => setEd({ t: "perfil", f: draftPerfil(null, kindsOk) }) : undefined;
+  const crear = conExp && fam0 ? () => setEd({ t: "perfil", f: draftPerfil(null, kindsOk, fam0) }) : undefined;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 1120 }}>
       {d.cat === "NEG-AUTO" ? <PanelBloques bloques={actividadBloques(d, E2)} /> : null}
       <PanelBloques bloques={[cabeza, { type: "group", k: E2("CÓMO SE COMPORTA", "HOW IT BEHAVES"), first: true },
         ...(perfilKv ? [perfilKv, ...(puede ? [{ type: "acts", items: [{ l: E2("Editar cómo se comporta", "Edit how it behaves"), v: "action", icon: "edit", onClick: () => setEd({ t: "perfil", f: draftPerfil(p, kindsOk) }) }] } as Bloque] : [])]
           : [{ type: "empty", icon: "grid", t: E2("Sin experiencia propia: se comporta como la categoría", "No experience of its own: it behaves like the category"),
-              s: !conExp ? E2("Esta categoría todavía no tiene experiencia por subcategoría.", "This category does not have experience by subcategory yet.") : d.rubro ? E2("Puedes crearla: elige su familia, su botón y cómo se cobra.", "You can create it: pick its family, its button and how it is charged.") : E2("Esta categoría todavía no tiene servicios sugeridos.", "This category does not have suggested services yet."),
+              s: !conExp ? E2("Esta categoría todavía no tiene experiencia por subcategoría.", "This category does not have experience by subcategory yet.") : fam0 ? E2("Puedes crearla: elige su familia, su botón y cómo se cobra.", "You can create it: pick its family, its button and how it is charged.") : E2("Esta categoría todavía no tiene familias de experiencia.", "This category has no experience families yet."),
               ...(puede && crear ? { cta: E2("Crear experiencia", "Create experience"), onCta: crear } : {}) } as Bloque])]} />
       {p ? <>
-        <PanelBloques bloques={[{ type: "group", k: `${E2("SERVICIOS SUGERIDOS", "SUGGESTED SERVICES")} · ${d.plantillas.filter((t) => t.on).length}/${d.plantillas.length}` },
+        <PanelBloques bloques={[{ type: "group", k: `${d.modulos.includes("svc") ? E2("SERVICIOS SUGERIDOS", "SUGGESTED SERVICES") : E2("PRODUCTOS SUGERIDOS", "SUGGESTED PRODUCTS")} · ${d.plantillas.filter((t) => t.on).length}/${d.plantillas.length}` },
           { type: "note", tone: "info", icon: "grid", t: E2("Sin precio: cada negocio pone el suyo. Apagar un servicio solo deja de sugerirlo; lo que los negocios ya crearon se queda.", "No price: each business sets its own. Turning a service off only stops suggesting it; what businesses already created stays.") },
-          ...(puede ? [{ type: "acts", items: [{ l: E2("Agregar servicio", "Add service"), v: "action", icon: "plus", onClick: () => setEd({ t: "pl", f: draftPl(null, p.kinds) }) }] } as Bloque] : [])]} />
+          ...(puede ? [{ type: "acts", items: [
+            ...(d.modulos.includes("svc") && p.kinds.length ? [{ l: E2("Agregar servicio", "Add service"), v: "action", icon: "plus", onClick: () => setEd({ t: "pl", f: draftPl(null, p.kinds) }) }] : []),
+            ...(d.modulos.includes("menu") ? [{ l: E2("Agregar plato", "Add dish"), v: d.modulos.includes("svc") && p.kinds.length ? "secondary" : "action", icon: "plus", onClick: () => setEd({ t: "pl", f: draftPl(null, [], "menu") }) }] : []),
+            ...(d.modulos.includes("shop") ? [{ l: E2("Agregar producto", "Add product"), v: (d.modulos.includes("svc") && p.kinds.length) || d.modulos.includes("menu") ? "secondary" : "action", icon: "plus", onClick: () => setEd({ t: "pl", f: draftPl(null, [], "shop") }) }] : [])] } as Bloque] : [])]} />
         {d.plantillas.length ? <PanelBloques bloques={[{ type: "rows", cols: desk ? "repeat(auto-fill,minmax(420px,1fr))" : undefined, items: d.plantillas.map((t, i) => ({
           key: t.id, icon: "grid", t: en ? t.name.en || t.name.es : t.name.es, dim: !t.on, tgOn: t.on, onTg: apagar(t), chev: false,
-          s: [kn(t.k), t.dur ? `${t.dur} min` : "", t.a.w ? dondeL[t.a.w] ?? "" : "", t.preguntas.length ? `${t.preguntas.length} ${t.preguntas.length === 1 ? E2("pregunta", "question") : E2("preguntas", "questions")}` : "",
+          s: [t.mod === "svc" ? kn(t.k) : `${MODL(E2)[t.mod]} · ${UNIDAD(E2).find(([u]) => u === t.unit)?.[1] ?? t.unit ?? ""}${t.sk ? ` · ${CLASE(E2).find(([k]) => k === t.sk)?.[1] ?? t.sk}` : ""}`, t.dur ? `${t.dur} min` : "", t.a.w ? dondeL[t.a.w] ?? "" : "", t.preguntas.length ? `${t.preguntas.length} ${t.preguntas.length === 1 ? E2("pregunta", "question") : E2("preguntas", "questions")}` : "",
             t.name.en && t.name.en !== t.name.es ? (en ? t.name.es : t.name.en) : "", t.usos ? nUsan(t.usos) : E2("sin negocios", "no businesses")].filter(Boolean).join(" · "),
           tag: t.on ? null : E2("APAGADO", "OFF"), tone: "danger",
           acts: puede ? [{ l: E2("Editar", "Edit"), icon: "edit", onClick: () => setEd({ t: "pl", f: draftPl(t, p.kinds) }) },

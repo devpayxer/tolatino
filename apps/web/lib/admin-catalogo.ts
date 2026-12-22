@@ -5,8 +5,9 @@ import { catalogoConfig, cfgSql } from "./config";
 import { db } from "./db";
 import { qAcceso } from "./acceso-db";
 import { slugCat } from "./directorio";
-import { perfilesDe, plantillasDe, type Perfil, type Plantilla } from "./catalogo-sub";
-import { KINDS, rubroDe } from "./oficios";
+import { familiasDe, perfilesDe, plantillasDe, type Perfil, type Plantilla } from "./catalogo-sub";
+import { askDe, bizDe, kindsDe, kindsMinDe, modulosDe } from "./catalogo-kinds";
+import { rubroDe } from "./oficios";
 
 /* ADM-CAT · Catálogo (Super Admin.dc.html secCat / catDetail / filtDetail): las 17 categorías con sus subcategorías,
    los sinónimos de Buscar, lo que se busca sin oferta, los filtros de cada categoría y los módulos. Todo sale de la
@@ -26,23 +27,33 @@ export async function categoriasAdmin() {
 }
 
 export type Bi = { es: string; en: string };
+/* CA-4 · Una familia y un tipo de negocio de la categoría, como los ve el Catálogo. */
+export type FamiliaAdmin = { key: string; name: Bi; sort: number; on: boolean; perfiles: number };
+export type TipoAdmin = { key: string; name: Bi; sort: number; on: boolean; defecto: boolean; subs: number; forzados: number };
+/* Los tipos forzados por negocio (kind_override) de las seis tablas que lo tienen: un tipo así no se apaga (plan, cambio 7). */
+export const FORZADOS = `select business_id, kind_override from trans_settings where kind_override is not null
+  union all select business_id, kind_override from noche_settings where kind_override is not null
+  union all select business_id, kind_override from insc_settings where kind_override is not null
+  union all select business_id, kind_override from fe_settings where kind_override is not null
+  union all select business_id, kind_override from inm_settings where kind_override is not null
+  union all select business_id, kind_override from dealer_settings where kind_override is not null`;
 export type DiaPlantilla = { on: boolean; a: number; b: number };
 export type OnbCategoria = { horario?: DiaPlantilla[] | null; ph_nombre?: Bi; ph_item?: Bi };
 
 export async function categoriaAdmin(id: string) {
   if (!/^NEG-[A-Z]+$/.test(id)) return null;
-  const c = (await db().query<{ id: string; es: string; en: string; icon: string; op_kind: string | null; line: { es: string; en: string } | null; title: string | null; capitulos: number; onb: OnbCategoria; off: string[]; corto: string }>(
+  const c = (await db().query<{ id: string; es: string; en: string; icon: string; op_kind: string | null; line: { es: string; en: string } | null; title: string | null; capitulos: number; onb: OnbCategoria; off: string[]; corto: string; catalogOn: boolean }>(
     `select k.id, k.name->>'es' as es, k.name->>'en' as en, k.icon, k.op_kind, k.fixed_line as line, k.page->'title'->>'es' as title,
-            coalesce(jsonb_array_length(k.page->'chapters'), 0) as capitulos, k.onb, k.off_cities as off,
+            coalesce(jsonb_array_length(k.page->'chapters'), 0) as capitulos, k.onb, k.off_cities as off, k.catalog_on as "catalogOn",
             k.short->>'es' as corto
        from categories k where k.id = $1`, [id])).rows[0];
   if (!c) return null;
   /* 17 dic (decisión del fundador) · La portada y los mosaicos de fotos ya no salen en la página de la categoría (C-018 → C-021): el Catálogo no los
      ofrece. Lo subido sigue guardado (categories.page_admin y sus fotos, nada se borra). */
-  const [subs, negocios, rapidos, hist, ciudades, otras] = await Promise.all([
+  const [subs, negocios, rapidos, hist, ciudades, otras, familias, tipos] = await Promise.all([
     // 9n · Las fusionadas salen con el nombre de la que las recibió (Separar las devuelve).
-    db().query<{ id: string; es: string; en: string; status: string; n: number; equipo: boolean; reason: string | null; into_id: string | null; into_es: string | null; plantillas: number; perfil: boolean }>(
-      `select s.id, s.name->>'es' as es, s.name->>'en' as en, s.status, s.created_by is not null as equipo, s.status_reason as reason,
+    db().query<{ id: string; es: string; en: string; status: string; n: number; equipo: boolean; reason: string | null; into_id: string | null; into_es: string | null; plantillas: number; perfil: boolean; tipo: string | null }>(
+      `select s.id, s.name->>'es' as es, s.name->>'en' as en, s.status, s.business_type as tipo, s.created_by is not null as equipo, s.status_reason as reason,
               s.merged_into as into_id, d.name->>'es' as into_es,
               -- A2 · cuántas plantillas encendidas tiene y si tiene perfil propio (dos subconsultas por fila, sin N+1 desde el código)
               (select count(*)::int from service_templates t where t.subcategory_id = s.id and t.status = 'on') as plantillas,
@@ -62,9 +73,23 @@ export async function categoriaAdmin(id: string) {
       `select ci.id, ci.name, ci.status, (select count(*)::int from businesses b where b.category_id = $1 and b.city_id = ci.id and b.status = 'active') as negocios
          from cities ci order by ci.sort, ci.id`, [id]),
     db().query<{ id: string; es: string; en: string }>(`select id, name->>'es' as es, name->>'en' as en from categories where id <> $1 order by sort`, [id]),
+    // CA-4 · Las familias de la categoría (catalog_families, 0519) con cuántos perfiles las usan (apagar una en uso lo rechaza la base).
+    db().query<FamiliaAdmin>(
+      `select f.key, f.name, f.sort, f.status = 'on' as on,
+              (select count(*)::int from subcategory_profiles p join subcategories s on s.id = p.subcategory_id where s.category_id = f.category_id and p.family = f.key) as perfiles
+         from catalog_families f where f.category_id = $1 order by f.sort, f.key`, [id]),
+    // CA-4 · Los tipos de negocio (catalog_business_types, 0520) con cuántas subcategorías los tienen y cuántos negocios los tienen forzados.
+    db().query<TipoAdmin>(
+      `select t.key, t.name, t.sort, t.status = 'on' as on, t.is_default as defecto,
+              (select count(*)::int from subcategories s where s.category_id = t.category_id and s.business_type = t.key) as subs,
+              (select count(*)::int from (${FORZADOS}) f join businesses b on b.id = f.business_id where b.category_id = t.category_id and f.kind_override = t.key) as forzados
+         from catalog_business_types t where t.category_id = $1 order by t.sort, t.key`, [id]),
   ]);
+  // CA-4 · Lo que pide encender la experiencia: al menos una familia encendida y un perfil que la use (la acción lo vuelve a comprobar con la categoría bloqueada).
+  const perfiles = familias.rows.filter((f) => f.on).reduce((n, f) => n + f.perfiles, 0);
   return { ...c, slug: slugCat(c.corto), subs: subs.rows, negocios: negocios.rows, rapidos: rapidos.rows.map((x) => x.label), historial: hist,
-    ciudades: ciudades.rows.map((x) => ({ ...x, on: !c.off.includes(x.id) })), otras: otras.rows };
+    ciudades: ciudades.rows.map((x) => ({ ...x, on: !c.off.includes(x.id) })), otras: otras.rows,
+    familias: familias.rows.map((f) => ({ ...f, name: { es: f.name.es, en: f.name.en || f.name.es } })), tipos: tipos.rows, perfiles };
 }
 
 /* Historial de lo que el equipo cambió en el catálogo (auditoría, solo inserción). `clave` acota a una categoría. */
@@ -210,19 +235,23 @@ export async function cargoDealer() {
 
 
 /* A2 · Catálogo › una subcategoría › «Experiencia y servicios»: su perfil (cómo se comporta) y sus plantillas de servicios, encendidas y apagadas, cada una con
-   cuántos servicios de negocios la usan (una sola consulta agregada). `kinds` = las formas de cobrar que permite el rubro de su categoría (lib/oficios.ts). */
+   cuántos servicios de negocios la usan (una sola consulta agregada). `kinds` = las formas de cobrar que acepta su categoría (lib/catalogo-kinds.ts, la única
+   lista); CA-2b · `catalogOn` (categories.catalog_on), sus familias (catalog_families, en orden) y lo que la categoría acepta en ask y biz_fields. */
 export type PlantillaAdmin = Plantilla & { usos: number };
 export async function subExperiencia(id: string) {
   if (!/^NEG-[A-Z]+-\d{2,3}$/.test(id)) return null;
-  const s = (await db().query<{ id: string; cat: string; catEs: string; catEn: string; es: string; en: string; status: string }>(
-    `select s.id, s.category_id as cat, k.name->>'es' as "catEs", k.name->>'en' as "catEn", s.name->>'es' as es, coalesce(s.name->>'en', s.name->>'es') as en, s.status
+  const s = (await db().query<{ id: string; cat: string; catEs: string; catEn: string; es: string; en: string; status: string; catalogOn: boolean; main: string; mods: unknown }>(
+    `select s.id, s.category_id as cat, k.name->>'es' as "catEs", k.name->>'en' as "catEn", s.name->>'es' as es, coalesce(s.name->>'en', s.name->>'es') as en, s.status, k.catalog_on as "catalogOn",
+            k.main_module as main, k.allowed_modules as mods
        from subcategories s join categories k on k.id = s.category_id where s.id = $1`, [id])).rows[0];
   if (!s) return null;
-  const rubro = rubroDe(s.cat), [perfiles, plantillas, hist] = await Promise.all([perfilesDe([id]), plantillasDe([id], false), historial(["subcategory"], id)]);
+  const rubro = rubroDe(s.cat), [perfiles, plantillas, hist, familias] = await Promise.all([perfilesDe([id]), plantillasDe([id], false), historial(["subcategory"], id), familiasDe(s.cat, false)]);
   const ids = plantillas.map((t) => t.id);
   const usos = new Map((ids.length ? (await db().query<{ id: string; n: number }>(
     `select template_id::text as id, count(distinct business_id)::int as n from items where template_id = any($1::bigint[]) and removed_at is null group by template_id`, [ids])).rows : []).map((x) => [x.id, x.n]));
   const perfil: Perfil | null = perfiles.get(id) ?? null;
   const etq = s.cat === "NEG-AUTO" ? await rotulosEsp() : undefined; // Revisión E · el rótulo vigente de las etiquetas de Auto, una lectura
-  return { ...s, rubro, kinds: rubro ? KINDS[rubro] : [], perfil, plantillas: plantillas.map((t) => ({ ...t, usos: usos.get(t.id) ?? 0 })) as PlantillaAdmin[], historial: hist, etq };
+  // CA-4 · Qué clase de sugerido acepta la categoría (servicio, plato, producto; lib/catalogo-kinds.ts) y si su perfil cobra al menos de una forma.
+  const { main, mods, ...sub } = s, modulos = modulosDe(s.cat, main, Array.isArray(mods) ? mods.map(String) : []);
+  return { ...sub, modulos, kindsMin: kindsMinDe(s.cat), rubro, kinds: [...kindsDe(s.cat)], askOk: [...askDe(s.cat)], bizOk: [...bizDe(s.cat)], familias, perfil, plantillas: plantillas.map((t) => ({ ...t, usos: usos.get(t.id) ?? 0 })) as PlantillaAdmin[], historial: hist, etq };
 }

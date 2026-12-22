@@ -9,6 +9,7 @@ import type { PoolClient } from "pg";
 import type { Res } from "./acciones";
 import { recalcularFiltrosRetail } from "@/lib/retail";
 import { esClaseRestringida } from "@/lib/drive-clases";
+import { editorDe } from "@/lib/modulos-editor";
 
 type Bi = { es: string; en: string };
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
@@ -38,10 +39,10 @@ async function hacer(id: string, fn: (c: PoolClient, a: Acceso) => Promise<Res |
   const r = await tx((c) => fn(c, a));
   return r ?? { ok: true };
 }
-/* Mercados y Tiendas venden «productos» (module shop) con el mismo constructor; Comida, «platos» (menu). */
+/* Mercados y Tiendas venden «productos» (module shop) con el mismo constructor; Comida, «platos» (menu): la única lista, lib/modulos-editor.ts. */
 async function moduloDe(c: PoolClient, negocio: string): Promise<"menu" | "shop"> {
   const k = (await c.query<{ cat: string }>(`select category_id as cat from businesses where id = $1`, [negocio])).rows[0]?.cat;
-  return k === "NEG-MERC" || k === "NEG-TIENDA" ? "shop" : "menu";
+  return editorDe(k ?? "") ?? "menu";
 }
 const SK_MERC = ["peso", "unid", "plato"], SK_TIENDA = ["unid", "talla", "plan", "serv"];
 export type ShopIn = { k: string; ebt: boolean; edad: number; tienda: boolean; label: string; tallas: string[] };
@@ -199,12 +200,14 @@ export async function platoMover(negocio: string, itemId: string, dir: number): 
 }
 
 /* ── Duplicar / quitar un plato ── */
+/* Arreglo de CA-5 · La copia conserva la subcategoría: la copia de un plato o producto del alta, sin precio todavía, sigue oculta y sin vender
+   (PLATO_VIVO, PRODUCTO_MERCADO_VIVO y el disparador de la 0522); sin ella salía a $0 en la página. */
 export async function platoDuplicar(negocio: string, itemId: string): Promise<Res & { id?: string }> {
   if (!ID.test(itemId)) return no("Ese plato no existe.", "That item doesn’t exist.");
   return hacer(negocio, async (c, a) => {
     const r = (await c.query<{ id: string }>(
-      `insert into items (business_id, module, section_id, name, descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, restricted, sort)
-       select business_id, module, section_id, jsonb_set(name, '{es}', to_jsonb(left(name->>'es' || ' (copia)', 60))), descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, restricted, sort + 1
+      `insert into items (business_id, module, section_id, name, descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, restricted, sort, subcategory_id)
+       select business_id, module, section_id, jsonb_set(name, '{es}', to_jsonb(left(name->>'es' || ' (copia)', 60))), descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, restricted, sort + 1, subcategory_id
          from items where id = $2::bigint and business_id = $1 and removed_at is null returning id::text`, [a.negocio.id, itemId])).rows[0];
     if (!r) return no("Ese plato ya no está en tu menú.", "That item is no longer on your menu.");
     await auditar(c, a, "menu.plato.duplicar", null, { de: itemId, nuevo: r.id });
@@ -213,11 +216,27 @@ export async function platoDuplicar(negocio: string, itemId: string): Promise<Re
 }
 
 /* ── Cambios en lote (Seleccionar): agotar hoy, activar, mover, precio, dónde se pide, quitar ── */
-export async function platosLote(negocio: string, ids: string[], op: string, val?: string): Promise<Res> {
+/* 22 dic (hallazgos A y B, dinero) · El lote nunca le inventa un precio a lo que no lo tiene ni lo pone a la venta sin él:
+   · «Precio» no toca las filas a $0 (antes salían a $0.25, $0.50 o $1.00 sin que el dueño escribiera nada).
+   · «Dónde se pide» (delivery, pickup) no toca lo del catálogo (plantilla o subcategoría) a $0: la regla del disparador de la 0522; antes tumbaba TODO el lote.
+   Las demás sí cambian; `fuera` y `aviso` dicen cuántas quedaron sin tocar. Si no queda ninguna, no cambia nada y se dice. Guardián servicioSinPrecioOculto. */
+const SIN_PRECIO = `price_cents <= 0`, CATALOGO_SIN_PRECIO = `(price_cents <= 0 and (template_id is not null or subcategory_id is not null))`;
+export async function platosLote(negocio: string, ids: string[], op: string, val?: string): Promise<Res & { fuera?: number; aviso?: Bi }> {
   const L = [...new Set((Array.isArray(ids) ? ids : []).filter((x) => ID.test(String(x))))].slice(0, 500);
   if (!L.length) return no("Elige al menos un plato.", "Pick at least one item.");
-  return hacer(negocio, async (c, a) => {
+  let fuera = 0;
+  const pon = () => ({ es: `Ponle precio a ${fuera} primero.`, en: `Set a price on ${fuera} first.` });
+  const r = await hacer(negocio, async (c, a) => {
     const b = a.negocio.id, w = `business_id = $1 and id = any($2::bigint[]) and removed_at is null`;
+    // Las que no se pueden cambiar por no tener precio (y las del catálogo sin él), con el lote bloqueado: nadie les cambia el precio mientras tanto.
+    // true = no queda ninguna que cambiar.
+    const ninguna = async (cual: "sin" | "cat") => {
+      const x = (await c.query<{ sin: boolean; cat: boolean }>(
+        `select price_cents <= 0 as sin, price_cents <= 0 and (template_id is not null or subcategory_id is not null) as cat
+           from items where business_id = $1 and id = any($2::bigint[]) and removed_at is null order by items.id for update`, [b, L])).rows;
+      fuera = x.filter((y) => y[cual]).length;
+      return fuera > 0 && fuera === x.length;
+    };
     if (op === "ago") await c.query(`update items set sold_out = true, sold_out_until = 'hoy', sold_out_at = now(), updated_at = now() where ${w}`, [b, L]);
     else if (op === "on") await c.query(`update items set sold_out = false, sold_out_at = null, stock_left = case when stock_mode <> 'none' and stock_left = 0 then case when stock_mode = 'day' then stock_par else 1 end else stock_left end, stock_day = ${hoyLocal}, updated_at = now() where ${w}`, [b, L]);
     else if (op === "move") {
@@ -227,17 +246,20 @@ export async function platosLote(negocio: string, ids: string[], op: string, val
       // Redondea a $0.25 (diseño): +5 %, +10 %, +$0.50, +$1, −$1. Mínimo $0.25.
       const F: Record<string, string> = { p5: "price_cents * 1.05", p10: "price_cents * 1.10", a50: "price_cents + 50", a100: "price_cents + 100", m100: "price_cents - 100" };
       if (!F[String(val)]) return no("Elige el cambio de precio.", "Pick the price change.");
-      await c.query(`update items set price_cents = greatest(25, round((${F[String(val)]}) / 25.0) * 25), updated_at = now() where ${w}`, [b, L]);
+      if (await ninguna("sin")) return no(pon().es, pon().en);
+      await c.query(`update items set price_cents = greatest(25, round((${F[String(val)]}) / 25.0) * 25), updated_at = now() where ${w} and not ${SIN_PRECIO}`, [b, L]);
     } else if (op === "ch") {
-      if (val === "ambos") await c.query(`update items set sell = true, channels = '{dlv,pick}', updated_at = now() where ${w}`, [b, L]);
-      else if (val === "pick") await c.query(`update items set sell = true, channels = '{pick}', updated_at = now() where ${w}`, [b, L]);
+      if ((val === "ambos" || val === "pick") && (await ninguna("cat"))) return no(pon().es, pon().en);
+      if (val === "ambos") await c.query(`update items set sell = true, channels = '{dlv,pick}', updated_at = now() where ${w} and not ${CATALOGO_SIN_PRECIO}`, [b, L]);
+      else if (val === "pick") await c.query(`update items set sell = true, channels = '{pick}', updated_at = now() where ${w} and not ${CATALOGO_SIN_PRECIO}`, [b, L]);
       else if (val === "cat") await c.query(`update items set sell = false, updated_at = now() where ${w}`, [b, L]);
       else return no("Elige dónde se pide.", "Pick where it is ordered.");
     } else if (op === "del") await c.query(`update items set removed_at = now() where ${w}`, [b, L]);
     else return no("Esa acción no existe.", "That action doesn’t exist.");
-    await auditar(c, a, `menu.lote.${op}`, null, { platos: L.length, valor: val ?? null });
+    await auditar(c, a, `menu.lote.${op}`, null, { platos: L.length - fuera, valor: val ?? null, ...(fuera ? { sin_precio: fuera } : {}) });
     return null;
   });
+  return r.ok && fuera ? { ...r, fuera, aviso: pon() } : r;
 }
 
 /* ── Categoría: crear o guardar, mostrar u ocultar, ordenar, quitar (sus platos pasan a otra) ── */
