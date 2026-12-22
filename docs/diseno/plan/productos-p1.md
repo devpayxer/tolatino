@@ -98,3 +98,5 @@ quien lo lleve); recogida en el carro (LAUNCH); opciones en Tiendas distintas de
 12. **Impuesto:** pagando en línea se suma el impuesto de cada artículo (`tax_pct`), como en Mercado, en su propia línea antes de retener; al quitar o
     cambiar un artículo se recalcula. En caja sigue como hoy. El envío de Tiendas hereda la misma cuenta. La comisión, solo sobre artículos.
 13. **Transacciones:** el detalle por línea es una consulta nueva (opciones y centavos, sin `instructions`).
+14. **`acciones-menu.ts` no se toca:** lo cambia Auto en su pieza CA-7 (unidad, opciones, 21+). P-1 usa el editor de grupos tal como está, que ya
+    asigna grupos a productos del mercado. Punto de unión: vender por libra depende de que CA-7 deje de guardar siempre «u».
