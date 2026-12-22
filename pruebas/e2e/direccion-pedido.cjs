@@ -10,7 +10,7 @@ let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; c
   const conSp = async (f) => { const s = `dp_${++k}`; await C.query(`savepoint ${s}`); try { const r = await f(); await C.query(`release savepoint ${s}`); return r; } catch (e) { await C.query(`rollback to savepoint ${s}`); throw e; } };
   let fila = Promise.resolve(); const q = (t, p) => { const r = fila.then(() => conSp(() => C.query(t, p))); fila = r.catch(() => {}); return r; }; // la ficha lee en paralelo: aquí, de una en una
   const v1 = async (t, p) => (await q(t, p)).rows[0];
-  const DB = { db: () => ({ query: q, connect: async () => ({ release() {}, query: q }) }), tx: (f) => f({ query: q }) }, ADB = { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f({ query: q }), ponerAcceso: async () => {} };
+  const DB = { db: () => ({ query: q, connect: async () => ({ release() {}, query: q }) }), tx: (f) => f({ query: q }), txAuditada: (_g, f) => f({ query: q }) }, ADB = { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f({ query: q }), ponerAcceso: async () => {} };
   const D = { 'apps/web/lib/db.ts': DB, 'apps/web/lib/acceso-db.ts': ADB };
   try {
     await C.query('begin');
@@ -29,8 +29,27 @@ let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; c
     await pone(`status = 'done', stage = 'delivered', done_at = now() - interval '23 hours'`); ok(todo(await lee()), 'entregado hace 23 horas: todavía');
     await pone(`done_at = now() - interval '25 hours'`); ok(nada(await lee()), 'entregado hace 25 horas: ya no');
     await q(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason) values ('H-DP' || $1, $1::bigint, $2, $3, $4, 'nollego')`, [o.id, biz.id, biz.city_id, uid]);
-    ok(todo(await lee()), 'con una ayuda abierta: vuelve, para poder resolverla'); await q(`update help_requests set status = 'resolved', resolved_at = now(), resolution = 'x' where operation_id = $1::bigint`, [o.id]); ok(nada(await lee()), 'ayuda resuelta: se va');
+    ok(todo(await lee()), 'con una ayuda abierta: vuelve, para poder resolverla'); await q(`update help_requests set status = 'answered', reply = 'x', reply_at = now() - interval '2 hours' where operation_id = $1::bigint`, [o.id]); ok(todo(await lee()), 'ayuda contestada hoy: todavía');
+    await q(`update help_requests set reply_at = now() - interval '25 hours' where operation_id = $1::bigint`, [o.id]); ok(nada(await lee()), 'ayuda contestada ayer y sin más: ya no');
+    await q(`update help_requests set status = 'escalated', escalated_at = now(), escalated_by = 'user' where operation_id = $1::bigint`, [o.id]); ok(todo(await lee()), 'el cliente pide que la revise el equipo: vuelve');
+    await q(`update help_requests set status = 'resolved', resolved_at = now(), resolution = 'x' where operation_id = $1::bigint`, [o.id]); ok(nada(await lee()), 'ayuda resuelta: se va');
     for (const s of ['cancelled', 'declined', 'expired']) { await pone(`status = '${s}', done_at = null, cancelled_by = 'user', cancelled_at = now()`); ok(nada(await lee()), `${s}: nada`); }
+    // El repartidor: la calle sin número hasta aceptar
+    const rep = await v1(`insert into delivery_drivers (business_id, user_id, display_name, status, online, accepted_at) values ($1, $2::uuid, 'Prueba', 'active', true, now()) returning id::text`, [biz.id, uid]);
+    const o2 = await nuevo('delivery', det); await q(`update operations set status = 'confirmed', stage = 'ready', confirmed_at = now(), ready_at = now() where id = $1::bigint`, [o2.id]);
+    const RO = cargarApp('apps/web/lib/repartidor-ofertas.ts', D), of = await RO.ofrecer(biz.id, o2.num, null, rep.id);
+    ok(of.ok && of.avisos[0].vars.calle === 'Calle Secreta', `el aviso de la oferta: la calle sin número (${JSON.stringify(of.msg ?? of.avisos?.[0]?.vars)})`);
+    const mia = (await RO.misOfertas(uid)).find((x) => x.numero === o2.num);
+    ok(mia && mia.calle === 'Calle Secreta' && mia.mi === 1.2 && !/77 Calle|4B|maceta|5705|Mi casa/.test(JSON.stringify(mia)), 'la oferta: calle sin número y millas, nada más');
+    // Tiendas: la calle de un envío
+    const AP = cargarApp('apps/web/lib/apartados.ts', D), h = await v1(`select o.id::text, o.number, o.business_id as biz, o.user_id::text as uid from operations o where o.kind = 'hold' and o.mode = 'delivery' and o.details->'to'->>'street' is not null order by o.id limit 1`);
+    if (!h) throw new Error('la semilla no trae un apartado con envío');
+    await q(`update operations set details = jsonb_set(details, '{to}', '{"label":"Mi casa","street":"77 Calle Secreta","apt":"4B","zip":"18201"}'::jsonb), customer_note = 'nota vieja 570 555 0101' where id = $1::bigint`, [h.id]);
+    const pt = async (s, x) => { await q(`update operations set ${s} where id = $1::bigint`, [h.id]); return AP.apartadoPanel(h.biz, h.number, x); };
+    ok((await pt(`status = 'confirmed', done_at = null, respond_by = null`)).to === '77 Calle Secreta, 4B · 18201', 'envío de una tienda, aceptado: calle, apartamento y código postal');
+    const eq = await pt(`status = 'confirmed'`, true); ok(eq.to === '18201' && eq.nota === null, 'la vista del equipo: solo el código postal y sin la nota');
+    ok((await pt(`status = 'done', done_at = now() - interval '3 days'`)).to === '18201', 'terminado hace tres días: solo el código postal');
+    ok((await AP.apartadoVista(h.uid, h.number)).to === 'Mi casa · 77 Calle Secreta, 4B · 18201', 'quien lo pidió sigue viendo su dirección');
     // La casa de quien cocina en casa
     await q(`update businesses set works_from_home = true where id = $1`, [biz.id]);
     const PE = cargarApp('apps/web/lib/pedir.ts', D), r = await nuevo('pickup', {}), ve = Object.keys(PE).find((x) => /^(pedidoCliente|pedidoDe|verPedido|leerPedido)$/.test(x));

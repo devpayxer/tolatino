@@ -6,7 +6,20 @@ const R = ENT.RAIZ, G = 'direccionDelPedido';
 const L = 'apps/web/lib/', LU = L + 'lugar-pedido.ts', PE = L + 'pedidos.ts', PI = L + 'pedir.ts';
 const casos = [
   [G, LU, "interval '24 hours'", "interval '24 days'"],
-  [G, LU, " and hr.status <> 'resolved'", ''],
+  [G, LU, " and hr.reply_at > now() - interval '24 hours'", ''],
+  [G, LU, " and ${o}.scheduled_at > now() - interval '48 hours'", ''],
+  [G, L + 'apartados.ts', 'soloVer ? "false" : VE_AL_CLIENTE("o")', 'VE_AL_CLIENTE("o")'],
+  [G, L + 'apartados.ts', 'nullif(case when ${VE} then concat_ws(', 'nullif(case when true then concat_ws('],
+  [G, 'apps/web/app/panel/[id]/[[...r]]/page.tsx', 'apartadoPanel(d.id, ruta.det.slice(4), !!acc.soloVer)', 'apartadoPanel(d.id, ruta.det.slice(4))'],
+  [G, L + 'repartidor-ofertas.ts', "calle_sin_numero(o.details->'to'->>'street') as calle, (o", "o.details->'to'->>'street' as calle, (o"],
+  [G, L + 'repartidor-ofertas.ts', "calle_sin_numero(o.details->'to'->>'street') as calle, b.name", "o.details->'to'->>'street' as calle, b.name"],
+  [G, L + 'encargos-panel.ts', "o.details->'to'->>'zip' as zip", "o.details->'to'->>'street' as zip"],
+  [G, PE, 'const o = r.rows[0]', "await db().query(`select o.details->'to'->>'street' as calle from operations o`); const o = r.rows[0]"],
+  [G, PI, '{ pickupNote: b.pickup_note ?? null }', '{ pickupNote: b.pickup_note ?? null, address: b.address }'],
+  [G, L + 'mercado.ts', 'const nG = notaLinea(p.nota);', 'const nG = { ok: true as const, nota: String(p.nota ?? "") };'],
+  [G, L + 'reservas.ts', 'const nx = notaLinea(f.note);', 'const nx = { ok: true as const, nota: String(f.note ?? "") };'],
+  [G, L + 'evento-privado.ts', 'const nx = notaLinea(nota, 300); if (!nx.ok) return nx;', ''],
+  [G, L + 'apartados.ts', 'const nx = notaLinea(nota); if (!nx.ok) return nx;', ''],
   [G, LU, "(${UN_DIA_MAS(o)}), false)`;\n/*", "(${UN_DIA_MAS(o)}), true)`;\n/*"],
   [G, LU, "'zip', ${o}.details->'to'->'zip',", "'street', ${o}.details->'to'->'street', 'zip', ${o}.details->'to'->'zip',"],
   [G, LU, "- 'to' - 'drop')", "- 'to')"],
@@ -14,7 +27,7 @@ const casos = [
   [G, PE, '${DETALLES_PARA_NEGOCIO("o", VE)} as details', 'o.details'],
   [G, PE, 'case when ${VE} then u.phone end as phone', 'u.phone'],
   [G, 'apps/web/app/panel/[id]/[[...r]]/page.tsx', 'pedidoNegocio(d.id, ruta.det.slice(4), !!acc.soloVer)', 'pedidoNegocio(d.id, ruta.det.slice(4))'],
-  ...['pedir', 'mercado', 'apartados', 'evento-privado', 'rentas', 'reservas', 'correo/recibos'].map((f) => [G, `${L}${f}.ts`, 'b.works_from_home and not ${VE_LA_CASA("o")} then null', "b.works_from_home and o.status not in ('confirmed', 'done') then null"]),
+  ...['pedir', 'mercado', 'apartados', 'evento-privado', 'rentas', 'correo/recibos'].map((f) => [G, `${L}${f}.ts`, 'b.works_from_home and not ${VE_LA_CASA("o")} then null', "b.works_from_home and o.status not in ('confirmed', 'done') then null"]),
   [G, PI, 'const nCli = notaLinea(p.nota);', 'const nCli = { ok: true as const, nota: String(p.nota ?? "") };'],
 ];
 let bien = 0, total = 0;

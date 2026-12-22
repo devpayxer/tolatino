@@ -1,4 +1,5 @@
-import { VE_LA_CASA } from "./lugar-pedido";
+import { notaLinea } from "./nota-linea";
+import { VE_AL_CLIENTE, VE_LA_CASA } from "./lugar-pedido";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import { sinParte, textoParteFuera } from "./partes-vivas";
@@ -205,6 +206,7 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
   if (!L.length || L.length !== f.lineas.length || L.length > MAX_LINEAS || new Set(L.map((l) => `${l.item}:${l.v ?? ""}`)).size !== L.length) return no("Revisa los artículos de tu apartado.", "Check the items in your hold.");
   const nota = String(f.nota ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
   if (/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/.test(nota)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
+  const nx = notaLinea(nota); if (!nx.ok) return nx; // tampoco correos ni enlaces
   const o = await opcionesApartar(f.negocio, userId);
   if (!o) return no("Esta tienda no aparta en la app ahora.", "This store is not taking holds in the app right now.");
   const dia = o.dias.find((d) => d.f === f.dia);
@@ -372,6 +374,7 @@ export async function apartarPieza(userId: string, f: ApartarPiezaIn, entorno: s
   // El filtro de teléfonos mira la nota entera, antes de recortarla.
   const nota0 = String(f.nota ?? "").replace(/\s+/g, " ").trim();
   if (/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/.test(nota0)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
+  const nx = notaLinea(nota0.slice(0, 200)); if (!nx.ok) return nx; // tampoco correos ni enlaces
   const nota = nota0.slice(0, 200);
   // Doble toque: el apartado que ya salió con esta clave.
   const ya0 = (await db().query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
@@ -443,13 +446,14 @@ export type RecogerPanel = { quedan: number; agotado: boolean; idDesde: string; 
 export type ApartadoPanelVista = ApartadoVista & { recoger: RecogerPanel | null };
 type FilaApt = Omit<ApartadoVista, "cliente"> & { cliente: string | null; op: string; uid: string };
 /* Seguridad · S-02 · quien: la persona (lo suyo) o el panel del negocio; lo retenido, lo cobrado y la tarjeta salen de los cobros, con RLS. */
-async function leerApartado(quien: { usuario: string } | { negocio: string }, where: string, args: unknown[]): Promise<FilaApt | null> {
+async function leerApartado(quien: { usuario: string } | { negocio: string }, where: string, args: unknown[], soloVer = false): Promise<FilaApt | null> {
+  const VE = "usuario" in quien ? "true" : soloVer ? "false" : VE_AL_CLIENTE("o"); // lib/lugar-pedido.ts · la calle, a quien apartó y a la tienda cuando toca
   const x = (await qAcceso<FilaApt>(quien,
     // nosemgrep: tolatino-sql-con-texto-interpolado — leerApartado() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
     `select o.id::text as op, o.user_id::text as uid, o.number as numero, o.status as st, o.status_detail as detalle, o.business_id as biz, b.name as bname, coalesce(case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, b.logo_url as foto,
             nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente, o.total_cents as tot,
-            o.details->>'dia' as dia, (o.details->>'hora')::int as hora, coalesce((o.details->>'sms')::boolean, true) as sms, o.ready_at as hasta, o.respond_by as responde, greatest(0, round(extract(epoch from o.respond_by - now()) / 60))::int as faltan, o.customer_note as nota, o.sent_at as enviado, o.confirmed_at as guardado, o.done_at as recogido, o.cancelled_by as "cxBy", coalesce((o.details->>'hold_hours')::int, 48) as horas,
-            o.mode = 'delivery' as ship, coalesce(o.delivery_cents, 0) as envio, nullif(concat_ws(' · ', o.details->'to'->>'label', o.details->'to'->>'street'), '') as "to", coalesce(o.details->>'ship_days', '3-5') as dias,
+            o.details->>'dia' as dia, (o.details->>'hora')::int as hora, coalesce((o.details->>'sms')::boolean, true) as sms, o.ready_at as hasta, o.respond_by as responde, greatest(0, round(extract(epoch from o.respond_by - now()) / 60))::int as faltan, ${soloVer ? "null::text" : "o.customer_note"} as nota, o.sent_at as enviado, o.confirmed_at as guardado, o.done_at as recogido, o.cancelled_by as "cxBy", coalesce((o.details->>'hold_hours')::int, 48) as horas,
+            o.mode = 'delivery' as ship, coalesce(o.delivery_cents, 0) as envio, nullif(case when ${VE} then concat_ws(' · ', ${"usuario" in quien ? "o.details->'to'->>'label'" : "null"}, concat_ws(', ', o.details->'to'->>'street', nullif(o.details->'to'->>'apt', '')), o.details->'to'->>'zip') else o.details->'to'->>'zip' end, '') as "to", coalesce(o.details->>'ship_days', '3-5') as dias,
             (o.details->>'como' = 'pagado' and o.pay_mode = 'app') is true as pagado, (o.details->>'como' = 'pagado' and o.pay_mode = 'local') is true as caja, coalesce(o.tax_cents, 0) as imp, o.details->>'recogido_con' as "recogidoCon",
             o.details->>'tracking' as track, o.details->>'shipped_at' as salio, o.stage as etapa,
             (select p.held_cents from payments p where p.operation_id = o.id and p.kind = 'full' order by p.id desc limit 1) as retenido,
@@ -483,10 +487,10 @@ async function codigoDelCliente(op: string, userId: string): Promise<{ codigo: s
   const cerrado = !!k && k.n >= (await valor("entrega_codigo_intentos"));
   return { codigo: k && !cerrado ? k.k : null, codigoCerrado: cerrado };
 }
-export async function apartadoPanel(negocio: string, numero: string): Promise<ApartadoPanelVista | null> {
+export async function apartadoPanel(negocio: string, numero: string, soloVer = false): Promise<ApartadoPanelVista | null> {
   if (!NUM.test(String(numero))) return null;
   await barrerApartados({ numero });
-  const x = await leerApartado({ negocio }, "o.number = $1 and o.business_id = $2", [numero, negocio]);
+  const x = await leerApartado({ negocio }, "o.number = $1 and o.business_id = $2", [numero, negocio], soloVer);
   if (!x) return null;
   const { op: _o, uid: _u, ...v } = x;
   let recoger: RecogerPanel | null = null;

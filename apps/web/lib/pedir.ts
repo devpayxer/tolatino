@@ -627,7 +627,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
           to: { label: dir.label, street: dir.street, apt: dir.apt, zip: dir.zip, mi: dir.mi, addressId: dir.id }, drop, ext: D.ext,
           ...(RD ? { avisosDrive: { aceptoEn: new Date().toISOString() } } : {}),
           eta: { d1: (programado ?? est.now + extra) + (programado != null ? 0 : D.d1), d2: E ? ((programado ?? 0) + FRANJA_MIN) % 1440 : (programado ?? est.now + extra) + (programado != null ? 10 : D.d2) }, // P-2b · un encargo promete su franja de una hora
-        } : { pickupNote: b.pickup_note ?? null, address: b.address }),
+        } : { pickupNote: b.pickup_note ?? null }),
         modo, ret?.ok ? "app" : modo === "delivery" ? "entrega" : "local", envio, propina, desc, cup?.post ?? null,
         ret?.ok ? K.servicio : 0, ret?.ok ? K.pequeno : 0, ret?.ok ? RC.regla : null,
         // 9al-5 · alcohol EN EL INSERT (un update después choca con operations_alcohol_vendedor y operations_alcohol_edad), con la licencia y la regla con

@@ -1,4 +1,5 @@
-import { VE_LA_CASA } from "./lugar-pedido";
+import { notaLinea } from "./nota-linea";
+import { VE_LA_CASA_MESA } from "./lugar-pedido";
 import "server-only";
 import { diasEspeciales, diasEspecialesVarios, horasDelDia, type DiasEsp } from "./dias-especiales";
 import { ESTADO_NEGOCIO, sinParte, textoParte, type LoAceptado } from "./partes-vivas";
@@ -325,7 +326,8 @@ export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, e
       area: h.area, occ: f.occ && OCC.has(f.occ) ? f.occ : null, needs: Array.isArray(f.needs) ? f.needs.filter((n) => NEED.has(n)).slice(0, 4) : [],
       otherName: f.other ? String(f.otherName ?? "").trim().slice(0, 60) || null : null, sms: f.sms !== false,
     };
-    const nota = String(f.note ?? "").trim().slice(0, 200);
+    const nx = notaLinea(f.note); if (!nx.ok) return nx; // sin teléfonos, correos ni enlaces
+    const nota = nx.nota ?? "";
     let numero: string;
     const ed = h.edit_of ? (await c.query<{ status: string; number: string }>(`select status, number from operations where id = $1::bigint and user_id = $2 for update`, [h.edit_of, userId])).rows[0] : null;
     if (h.edit_of && ed?.status === "confirmed") {
@@ -457,7 +459,7 @@ export async function rsvDe(userId: string | null, numero: string, negocio?: str
     ymd: string; hm: string; party: number; dur: number; details: Record<string, unknown>; customer_note: string | null; sent: string; answered: string | null; tz: string; hoy: string;
     late: number | null; faltan: number; first_name: string | null; last_name: string | null; s: Record<string, number> | null; resp: string | null;
   }>(
-    `select o.id::text, o.number, o.business_id, b.name, b.phone, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", st_y((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lng, o.status, o.status_detail as detail,
+    `select o.id::text, o.number, o.business_id, b.name, b.phone, case when b.works_from_home and not ${VE_LA_CASA_MESA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", st_y((case when ${VE_LA_CASA_MESA("o")} then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when ${VE_LA_CASA_MESA("o")} then b.geo else b.geo_publico end)::geometry) as lng, o.status, o.status_detail as detail,
             (o.scheduled_at at time zone c.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hm, o.party_size as party, coalesce(o.duration_min, 90) as dur,
             o.details, o.customer_note, to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as sent, to_char(o.answered_at at time zone c.timezone, 'HH24:MI') as answered, c.timezone as tz,
             (now() at time zone c.timezone)::date::text as hoy, (o.details->>'late')::int as late, floor(extract(epoch from o.scheduled_at - now()) / 60)::int as faltan,

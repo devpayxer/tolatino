@@ -1,6 +1,6 @@
 // 22 dic · direccionDelPedido: lo exacto de dónde vive una persona no sale de la base si no toca (apps/web/lib/lugar-pedido.ts, ÚNICO lugar de la regla).
 // La hermana para las citas es direccionDelCliente. Afirma:
-// (1) VE_AL_CLIENTE y VE_LA_CASA son exactamente la regla: aceptado; entregado, un día más; y, para el negocio, mientras haya una ayuda abierta. Un nulo es «no».
+// (1) VE_AL_CLIENTE y VE_LA_CASA son exactamente la regla: aceptado; entregado, un día más; y, para el negocio, mientras una ayuda espera respuesta y un día tras contestarla. Un nulo es «no».
 // (2) DETALLES_PARA_NEGOCIO deja solo el código postal y las millas cuando no toca.
 // (3) El detalle del pedido del panel lee details y el teléfono solo por ahí, y la vista de solo lectura del equipo nunca los trae.
 // (4) Las pantallas del cliente que enseñan la casa de quien trabaja desde casa (pedido, mercado, apartado, renta, mesa, evento y recibo) preguntan VE_LA_CASA.
@@ -8,28 +8,44 @@
 // Al revés: pruebas/alreves/alrevesDireccionPedido.cjs. De punta a punta: pruebas/e2e/direccion-pedido.cjs.
 export const NOMBRE = "direccionDelPedido";
 
-export function direccionDelPedido({ readFileSync, existsSync, falla, sinComent }) {
+export function direccionDelPedido({ existsSync, falla, sinComent, archivos }) {
   const G = NOMBRE, L = "apps/web/lib/lugar-pedido.ts", P = "apps/web/lib/pedidos.ts", V = "apps/web/app/panel/[id]/[[...r]]/page.tsx", C = "apps/web/lib/pedir.ts";
   if (!existsSync(L)) return falla(G, L, 0, "falta el lugar único de la regla");
   const l = sinComent(L), DIA = "${o}.status = 'done' and ${o}.done_at > now() - interval '24 hours'";
   if (!l.includes("const UN_DIA_MAS = (o: string) => `" + DIA + "`;")) falla(G, L, 0, "entregado se ve un día más, no más (24 horas desde done_at)");
-  if (!l.includes("`coalesce(${o}.status = 'confirmed' or (${UN_DIA_MAS(o)}) or (${o}.status = 'done' and exists (select 1 from help_requests hr where hr.operation_id = ${o}.id and hr.status <> 'resolved')), false)`"))
-    falla(G, L, 0, "VE_AL_CLIENTE: aceptado, un día más, o con una ayuda abierta; un nulo es «no»");
+  if (!l.includes("`coalesce(${o}.status = 'confirmed' or (${UN_DIA_MAS(o)}) or (${o}.status = 'done' and exists (select 1 from help_requests hr where hr.operation_id = ${o}.id and (hr.status in ('open', 'escalated') or (hr.status = 'answered' and hr.reply_at > now() - interval '24 hours')))), false)`"))
+    falla(G, L, 0, "VE_AL_CLIENTE: aceptado, un día más, o con una ayuda sin contestar (un día más tras contestarla); un nulo es «no»");
   if (!l.includes("export const VE_LA_CASA = (o: string) => `coalesce(${o}.status = 'confirmed' or (${UN_DIA_MAS(o)}), false)`;")) falla(G, L, 0, "VE_LA_CASA: aceptado y un día más; un nulo es «no»");
   if (!l.includes("`case when ${ve} then ${o}.details else (${o}.details - 'to' - 'drop') || case when ${o}.details ? 'to' then jsonb_build_object('to', jsonb_build_object('zip', ${o}.details->'to'->'zip', 'mi', ${o}.details->'to'->'mi')) else '{}'::jsonb end end`"))
     falla(G, L, 0, "DETALLES_PARA_NEGOCIO: sin permiso, solo el código postal y las millas");
   // (3)
   const p = sinComent(P), i = p.indexOf("export async function pedidoNegocio("), cuerpo = i < 0 ? "" : p.slice(i, p.indexOf("\nexport ", i + 10));
   if (!/const VE = soloVer \? "false" : VE_AL_CLIENTE\("o"\);/.test(cuerpo)) falla(G, P, 0, "pedidoNegocio pregunta VE_AL_CLIENTE, y la vista del equipo nunca ve la dirección");
-  if (!cuerpo.includes('${DETALLES_PARA_NEGOCIO("o", VE)} as details') || /\bo\.details(?!\?)[,\s]/.test(cuerpo.slice(cuerpo.indexOf("`select"), cuerpo.indexOf("const o = r.rows[0]")))) falla(G, P, 0, "pedidoNegocio lee details solo por DETALLES_PARA_NEGOCIO");
-  if (!cuerpo.includes("case when ${VE} then u.phone end as phone") || (cuerpo.match(/u\.phone/g) ?? []).length !== 1) falla(G, P, 0, "pedidoNegocio trae el teléfono del cliente solo cuando toca");
+  if (!cuerpo.includes('${DETALLES_PARA_NEGOCIO("o", VE)} as details') || /\bo\.details\s*(->|::|,|\s+(as|from)\b)/.test(cuerpo)) falla(G, P, 0, "pedidoNegocio lee details solo por DETALLES_PARA_NEGOCIO");
+  if (!cuerpo.includes("case when ${VE} then u.phone end as phone") || (cuerpo.match(/\b\w+\.phone\b(?!\s*:)/g) ?? []).filter((x) => x !== "o.phone").length !== 1) falla(G, P, 0, "pedidoNegocio trae el teléfono del cliente solo cuando toca");
   if (!/pedidoNegocio\(d\.id, ruta\.det\.slice\(4\), !!acc\.soloVer\)/.test(sinComent(V))) falla(G, V, 0, "el panel le dice a pedidoNegocio que es la vista de solo lectura del equipo");
   // (4)
   for (const f of ["pedir", "mercado", "apartados", "evento-privado", "rentas", "reservas", "correo/recibos"].map((x) => `apps/web/lib/${x}.ts`)) {
     const t = sinComent(f);
-    if (!t.includes('b.works_from_home and not ${VE_LA_CASA("o")} then null')) falla(G, f, 0, "la casa de quien trabaja desde casa sale solo con VE_LA_CASA");
+    const F = f.endsWith("/reservas.ts") ? "VE_LA_CASA_MESA" : "VE_LA_CASA";
+    if (!t.includes('b.works_from_home and not ${' + F + '("o")} then null')) falla(G, f, 0, "la casa de quien trabaja desde casa sale solo con VE_LA_CASA");
     if (/works_from_home and o\.status not in \('confirmed', 'done'\) then null|when o\.status in \('confirmed', 'done'\) then b\.geo/.test(t)) falla(G, f, 0, "la casa de quien trabaja desde casa se queda a la vista en lo ya terminado");
   }
+  if (!l.includes("export const VE_LA_CASA_MESA = (o: string) => `(${VE_LA_CASA(o)} and ${o}.scheduled_at > now() - interval '48 hours')`;")) falla(G, L, 0, "VE_LA_CASA_MESA: una mesa que nadie cierra deja de enseñar la casa dos días después de su hora");
+  // (6) Tiendas: la calle del envío, a la tienda solo cuando toca; al equipo, nunca.
+  const A = "apps/web/lib/apartados.ts", a = sinComent(A);
+  if (!a.includes('const VE = "usuario" in quien ? "true" : soloVer ? "false" : VE_AL_CLIENTE("o");') || !a.includes("nullif(case when ${VE} then concat_ws(") || (a.match(/'street'/g) ?? []).length !== 1) falla(G, A, 0, "la calle de un envío sale a la tienda solo con VE_AL_CLIENTE, y al equipo nunca");
+  if (!/apartadoPanel\(d\.id, ruta\.det\.slice\(4\), !!acc\.soloVer\)/.test(sinComent(V))) falla(G, V, 0, "el panel le dice a apartadoPanel que es la vista de solo lectura del equipo");
+  // (7) Quién lee la calle o el apartamento de un pedido: lista cerrada (quien lo hizo, quien lo lleva y el panel con su regla).
+  const LEE = new Set(["app/(app)/pedido/[num]/Pedido.tsx", "app/panel/Pedidos.tsx", "lib/apartados.ts", "lib/drive-despacho.ts", "lib/pedidos.ts", "lib/pedir.ts", "lib/repartidor-ofertas.ts", "lib/repartidor.ts"].map((x) => `apps/web/${x}`));
+  for (const f of archivos.filter((x) => /^apps\/web\/(lib|app)\/.*\.tsx?$/.test(x) && !LEE.has(x))) if (/'to'\s*->>?\s*'(street|apt)'|\bto(!|\?)?\.(street|apt)\b/.test(sinComent(f))) falla(G, f, 0, "lee la calle del cliente de un pedido: por lib/lugar-pedido.ts, y a la lista cerrada con su motivo");
+  // (7b) Lo ofrecido y sin aceptar: la calle sin número (la completa, al aceptar), como en los envíos.
+  const RO = "apps/web/lib/repartidor-ofertas.ts", ro = sinComent(RO);
+  if (ro.split("calle_sin_numero(o.details->'to'->>'street') as calle").length !== 3 || ro.split("'street'").length !== 3 || /o\.details as det/.test(ro)) falla(G, RO, 0, "la oferta de un pedido enseña la calle sin número hasta que alguien la acepta");
+  // (8) La casa de quien cocina en casa no se copia dentro del pedido (saldría en «mis datos» sin aceptar).
+  for (const f of [C, "apps/web/lib/mercado.ts", "apps/web/lib/ayuda.ts"]) if (/address: (b|h\.det\?)\.address/.test(sinComent(f).replace("direccion: b.casa ? null : b.address", ""))) falla(G, f, 0, "la dirección del negocio no se copia en details");
   // (5)
   if (!/const nCli = notaLinea\(p\.nota\);[^\n]*\n\s*if \(!nCli\.ok\) return nCli;/.test(sinComent(C)) || /p\.nota\.trim\(\)/.test(sinComent(C))) falla(G, C, 0, "la nota general del pedido pasa por notaLinea (sin teléfonos, correos ni enlaces)");
+  for (const [f, re] of [["mercado", /const nG = notaLinea\(p\.nota\);\s*if \(!nG\.ok\) return/], ["reservas", /const nx = notaLinea\(f\.note\); if \(!nx\.ok\) return nx;/], ["evento-privado", /const nx = notaLinea\(nota, 300\); if \(!nx\.ok\) return nx;/], ["apartados", /const nx = notaLinea\(nota\); if \(!nx\.ok\) return nx;[\s\S]*const nx = notaLinea\(nota0\.slice\(0, 200\)\); if \(!nx\.ok\) return nx;/]])
+    if (!re.test(sinComent(`apps/web/lib/${f}.ts`))) falla(G, `apps/web/lib/${f}.ts`, 0, "la nota general pasa por notaLinea (sin teléfonos, correos ni enlaces)");
 }

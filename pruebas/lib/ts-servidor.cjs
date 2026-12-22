@@ -73,6 +73,8 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)borde$/.test(m)) return DOBLE_BORDE;
     // 22 dic · Quién ve la dirección en un pedido (lib/lugar-pedido.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)lugar-pedido$/.test(m)) return cargar('apps/web/lib/lugar-pedido.ts');
+    // 22 dic · El filtro de las notas (lib/nota-linea.ts), con sus dos piezas sin importaciones: las reales, sin stub (un doble dejaría pasar un teléfono).
+    if (/(^|\/)nota-linea$/.test(m)) return cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') });
     // 9 dic · La lista blanca de formatos de las subidas (lib/formato-imagen.ts: solo sharp) se carga la real, sin stub: un doble la dejaría pasar todo.
     if (/(^|\/)formato-imagen$/.test(m)) return cargar('apps/web/lib/formato-imagen.ts');
     // 14 dic (Seguridad · S-11) · LA lista blanca de destinos de EE. UU. (lib/destino-eeuu.ts: sin importaciones) se carga la real, sin stub.

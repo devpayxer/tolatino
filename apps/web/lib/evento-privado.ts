@@ -1,3 +1,4 @@
+import { notaLinea } from "./nota-linea";
 import { VE_LA_CASA } from "./lugar-pedido";
 import "server-only";
 import { type Acceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
@@ -139,6 +140,7 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
   if (!UUID.test(String(f?.clave)) || !YMD.test(String(f?.fecha))) return no("Revisa tu solicitud y vuelve a intentarlo.", "Check your request and try again.");
   const nota = limpio(f.nota, 300);
   if (TEL.test(nota)) return no("Por seguridad, sin teléfonos en la nota. Para hablar con el restaurante usa Mensajes.", "For safety, no phone numbers in the note. To talk to the restaurant use Messages.");
+  const nx = notaLinea(nota, 300); if (!nx.ok) return nx; // tampoco correos ni enlaces
   const m = Math.round(Number(f.m)), horas = Math.round(Number(f.horas)), p = Math.round(Number(f.personas));
   if (!HORAS_EVP.includes(m)) return no("Elige la hora.", "Pick the time.", { fecha: true });
   if (!DURACIONES.includes(horas)) return no("Elige cuánto dura.", "Pick how long it lasts.");

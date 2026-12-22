@@ -94,7 +94,7 @@ const metaDe = async (q, p, r) => { const j = JSON.parse(await get(`/api/buscar?
     const D = cargar('apps/web/lib/db.ts'), P = cargar('apps/web/lib/punto.ts');
     const vacio = new Proxy({}, { get: (_, k) => (k === '__esModule' ? true : () => '') });
     // Los módulos que leen la base o arman lo que se mide van reales (con estos mismos stubs); el resto, vacío.
-    const reales = { './db': D, './punto': P }, REALES = ['./acceso-db', './dinero-comun', './pedido-cancelar-comun', './config', './partes-vivas', './dias-especiales', './encargo-no-entregado-comun', './encargos-comun'];
+    const reales = { './db': D, './punto': P }, REALES = ['./acceso-db', './dinero-comun', './pedido-cancelar-comun', './config', './partes-vivas', './dias-especiales', './encargo-no-entregado-comun', './encargos-comun', './lugar-pedido'];
     const stubs = new Proxy({}, { has: () => true, get: (_, m) => m.startsWith('node:') ? require(m) : reales[m] ?? (REALES.includes(m) ? (reales[m] = cargar(`apps/web/lib/${m.slice(2)}.ts`, stubs)) : vacio) });
     const PED = cargar('apps/web/lib/pedir.ts', stubs), DN = cargar('apps/web/lib/direccion-negocio.ts', { './db': D });
     const yo = sql(`select id from users where phone like '+1570555%' and purged_at is null order by created_at, id limit 1`);
@@ -112,8 +112,8 @@ const metaDe = async (q, p, r) => { const j = JSON.parse(await get(`/api/buscar?
     const op = (kind, numero, st) => {
       // La operación la crea la prueba con sus columnas (no copia la de otra prueba: una base recién sembrada puede no traer ninguna, o traer una con otros cargos).
       if (!sql(`select 1 from operations where number = '${numero}'`))
-        sql(`insert into operations (number, kind, mode, city_id, business_id, user_id, status, pay_mode, client_key, subtotal_cents, total_cents, details, scheduled_at, respond_by)
-             values ('${numero}', '${kind}', ${kind === 'order' ? "'pickup'" : 'null'}, 'hzl', '${ID}', '${yo}', '${st}', '${kind === 'order' ? 'local' : 'none'}', gen_random_uuid(), ${kind === 'order' ? 1000 : 0}, ${kind === 'order' ? 1000 : 0}, '{}'::jsonb, now() + interval '3 days', now() + interval '2 hours')`);
+        sql(`insert into operations (number, kind, mode, city_id, business_id, user_id, status, pay_mode, client_key, subtotal_cents, total_cents, details, scheduled_at, respond_by, done_at)
+             values ('${numero}', '${kind}', ${kind === 'order' ? "'pickup'" : 'null'}, 'hzl', '${ID}', '${yo}', '${st}', '${kind === 'order' ? 'local' : 'none'}', gen_random_uuid(), ${kind === 'order' ? 1000 : 0}, ${kind === 'order' ? 1000 : 0}, '{}'::jsonb, now() + interval '3 days', now() + interval '2 hours', ${st === 'done' ? "now() - interval '1 hour'" : 'null'})`);
       ok(sql(`select status from operations where number = '${numero}'`) === st, `${kind} ${numero} en ${st}`);
     };
     const calle = sql(`select address from businesses where id = '${ID}'`);
@@ -129,6 +129,11 @@ const metaDe = async (q, p, r) => { const j = JSON.parse(await get(`/api/buscar?
       ok(rv && Math.abs(rv.negocio.lat - punto.lat) < 1e-9 && Math.abs(rv.negocio.lng - punto.lng) < 1e-9 && rv.negocio.direccion === (exacto ? calle : null),
         `mesa en ${st}: ${exacto ? 'el punto y la dirección exactos' : 'la celda y sin dirección'} (dio ${rv && [rv.negocio.lat, rv.negocio.lng, rv.negocio.direccion].join(' · ')})`);
     }
+
+    // 22 dic · Terminado hace más de un día: otra vez la celda y sin dirección (lib/lugar-pedido.ts).
+    sql(`update operations set done_at = now() - interval '25 hours' where number in ('99230004', 'R-992304')`);
+    for (const [que, v] of [['pedido', await PED.pedidoDe(yo, '99230004', 'es')], ['mesa', await RSV.rsvDe(yo, 'R-992304')]])
+      ok(v && Math.abs(v.negocio.lat - C.lat) < 1e-9 && v.negocio.direccion === null, `${que} terminado hace 25 horas: la celda y sin dirección`);
 
     console.log('7 · Inicio y categoría');
     const cerca = desde(0.9, true), lejos = desde(1.1, false);
