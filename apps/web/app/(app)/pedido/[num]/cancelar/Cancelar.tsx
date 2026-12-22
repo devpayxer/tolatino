@@ -89,7 +89,7 @@ export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
                 {E && p.pequeno && <div className="flex justify-between gap-3"><span className="min-w-0">{p.pequenoL}</span><span className="flex-none font-mono text-ink">{p.pequeno}</span></div>}
               </div>
               <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-line pt-3">
-                <span className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E && g && ["captured", "partially_refunded"].includes(g.estado) ? E2("TE DEVOLVEMOS", "WE REFUND") : E2("NO PAGAS NADA", "YOU PAY NOTHING")}</span>
+                <span className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E && g && ["captured", "partially_refunded"].includes(g.estado) ? E2("TE DEVOLVEMOS", "WE REFUND") : g?.estado === "held" ? E2("SE LIBERA", "RELEASED") : E2("NO PAGAS NADA", "YOU PAY NOTHING")}</span>
                 <span className="font-display text-[20px] font-extrabold leading-none tracking-[-0.02em]">{p.total}</span>
               </div>
             </div>

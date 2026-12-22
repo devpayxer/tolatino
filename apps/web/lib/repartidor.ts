@@ -166,6 +166,7 @@ export async function enLinea(userId: string, id: string, on: boolean): Promise<
 export type EntregaRep = {
   // 9n · Sin teléfono del cliente (§6 #20, guardián sinTelefonoAlRepartidor): se le escribe por la app o se llama al negocio.
   numero: string; negocio: { id: string; nombre: string; direccion: string | null; tel: string | null }; cliente: string; mercado: boolean;
+  encargo: { hora: string } | null; // P-2b · un encargo con fecha y a qué hora empieza su franja (HH:MM; la pantalla la dice con franjaTexto); nunca lo personalizado
   calle: string | null; apto: string | null; zip: string | null; mi: number | null; entrega: { drop: string; at: string[]; note: string } | null;
   lineas: { q: number; name: Bi; lb: number | null }[]; total: number; propina: number; efectivo: number | null; pagado: boolean;
   stage: string; status: string; listo: string | null; llega: string | null; llegue: boolean; at: string; empezo: boolean;
@@ -188,7 +189,7 @@ export async function misEntregas(userId: string, numero?: string): Promise<Entr
     `select o.number, b.id as bid, b.name as bname, b.address as baddr, b.phone as btel, u.first_name, u.last_name, o.details as det, o.total_cents, o.tip_cents, o.pay_mode, o.stage, o.status,
             coalesce(ds.pickup_code, false) as pide_rec, dc.recogido_at is not null as recogido, (coalesce(ds.proof, false) or o.kind = 'market_order') as pide_prueba,
             coalesce(dc.intentos, 0) >= ${cfgSql("entrega_codigo_intentos")} as agotado, o.kind = 'market_order' as mercado,
-            case when o.kind = 'market_order' then to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') end as franja,
+            case when o.kind = 'market_order' or exists (select 1 from operation_encargos ee where ee.operation_id = o.id) then to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') end as franja,
             (select count(*)::int from delivery_messages m where m.operation_id = o.id and m.sender = 'driver') as mensajes,
             (select coalesce(json_agg(json_build_object('kind', k.kind, 'body', k.body) order by k.id), '[]') from (select kind, body, id from delivery_messages where operation_id = o.id and sender = 'client' order by id desc limit 5) k) as del_cliente,
             exists (select 1 from delivery_proofs p where p.operation_id = o.id and p.kind = 'foto') as foto,
@@ -207,8 +208,9 @@ export async function misEntregas(userId: string, numero?: string): Promise<Entr
   const h = (v: string | null) => { if (!v) return null; const [a = 0, m = 0] = v.split(":").map(Number); return `${a % 12 || 12}:${String(m).padStart(2, "0")} ${a < 12 ? "AM" : "PM"}`; };
   return r.rows.map((x) => {
     const to = x.det?.to ?? {}, eta = x.det?.eta, win = x.mercado && x.franja && typeof x.det?.window_end === "string" ? `${h(x.franja)}–${h(x.det.window_end)}` : null; // 9n · la franja que eligió el cliente del mercado
+    const encargo = x.enc && x.franja ? { hora: x.franja } : null;
     return {
-      numero: x.number, mercado: x.mercado, negocio: { id: x.bid, nombre: x.bname, direccion: x.baddr, tel: x.btel }, cliente: [x.first_name, x.last_name ? `${x.last_name[0]}.` : ""].filter(Boolean).join(" ") || "—",
+      numero: x.number, mercado: x.mercado, encargo, negocio: { id: x.bid, nombre: x.bname, direccion: x.baddr, tel: x.btel }, cliente: [x.first_name, x.last_name ? `${x.last_name[0]}.` : ""].filter(Boolean).join(" ") || "—",
       calle: to.street ?? null, apto: to.apt ?? null, zip: to.zip ?? null, mi: to.mi ?? null,
       entrega: x.det?.drop ? (x.alcohol ? { ...x.det.drop, drop: "mano" } : x.det.drop) : null,
       lineas: x.lineas.map((l) => ({ q: l.q, name: l.name, lb: l.lb == null ? null : Number(l.lb) })), total: x.total_cents, propina: x.tip_cents, efectivo: x.pay_mode === "entrega" ? x.total_cents : null, pagado: x.pay_mode === "app",

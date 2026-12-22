@@ -34,11 +34,12 @@ referencia. Se recoge en el negocio o, si ese negocio lleva con su propio equipo
 | Tu dirección queda fuera de la zona o no está en el mapa | No se puede encargar con entrega: se dice por qué. Elige recoger o cambia la dirección. |
 | Quieres cambiar la dirección | Mientras sea gratis cancelar, cancela y encarga otra vez. |
 | La franja pasó y no ha salido | Tu pedido lo dice. Escribe o llama al negocio y, si no llega, abre **Ayuda con el pedido › No me llegó** (hasta 7 días). |
-| Llegó mal | En Ayuda pides que te devuelvan el dinero o lo acuerdas con el negocio. Un encargo no se repone para hoy. |
+| Llegó mal | En Ayuda pides que te devuelvan el dinero o lo acuerdas con el negocio. Si llegó dañado, equivocado o incompleto, puedes agregar una foto. Un encargo no se repone para hoy. |
 | «Volver a pedir» | Hay que escribir el texto y subir la foto otra vez: no se copian. |
 
 ## Preguntas
 - **¿Quién ve mi texto y mi foto?** Tú y ese negocio. No salen en avisos ni en correos.
+- **¿Quién ve la foto de cómo llegó?** Tú, ese negocio (hasta 30 días después de resolverse) y, si To'Latino revisa tu caso, quien lo decide. El repartidor no.
 - **¿Puedo poner un teléfono o un enlace en el mensaje?** No: el texto no admite teléfonos, correos ni enlaces.
 - **¿Me lo pueden llevar a casa?** Sí, si ese negocio entrega con su propio equipo y tu dirección está en su zona. No se manda por DoorDash.
 - **¿Puedo pedir alcohol en un encargo?** No.
@@ -78,11 +79,12 @@ dozen or by the pack and have a minimum. The business may ask for a text (for ex
 | Your address is outside the zone or not on the map | Delivery cannot be ordered and you are told why. Choose pickup or change the address. |
 | You want to change the address | While cancelling is free, cancel and order again. |
 | The window passed and it has not left | Your order says so. Message or call the business and, if it does not arrive, open **Help with this order › It never arrived** (up to 7 days). |
-| It arrived wrong | In Help you ask for your money back or settle it with the business. A special order is not replaced for today. |
+| It arrived wrong | In Help you ask for your money back or settle it with the business. If it arrived damaged, wrong or incomplete, you can add a photo. A special order is not replaced for today. |
 | «Order again» | You must type the text and upload the photo again: they are not copied. |
 
 ### Questions
 - **Who sees my text and photo?** You and that business. They do not appear in notifications or emails.
+- **Who sees the photo of how it arrived?** You, that business (up to 30 days after it is resolved) and, if To'Latino reviews your case, whoever decides it. The driver does not.
 - **Can I put a phone number or link in the message?** No: no phone numbers, emails or links.
 - **Can it be delivered?** Yes, if that business delivers with its own team and your address is in its zone. Never through DoorDash.
 - **Can a special order include alcohol?** No.

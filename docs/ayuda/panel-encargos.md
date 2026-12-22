@@ -43,6 +43,8 @@ un pedido (dueño, todo el panel, o Hoy y pedidos más Cobros).
 
 **¿Quién ve el texto y la foto?** Solo tu negocio (la foto, hasta 30 días después de terminar). El equipo de To'Latino no.
 
+**¿Y la foto de un encargo que llegó mal?** Sale en la ayuda, en el detalle del pedido, para quien tiene «Pedidos»: hasta 30 días después de resolverse.
+
 **¿«Cerrar por hoy» frena los encargos?** No: valen los horarios y días del día elegido.
 
 **¿Puedo mandarlo a domicilio?** Sí, con tu propio repartidor: el cliente lo elige al pagar. El envío es el de tus ajustes de Entrega y se paga con tarjeta.
@@ -88,6 +90,8 @@ money is the same as for any order (owner, whole dashboard, or Today and orders 
 **Does a special order use today’s stock?** No.
 
 **Who sees the text and photo?** Only your business (the photo, until 30 days after it ends). The To'Latino team does not.
+
+**What about the photo of an order that arrived wrong?** It shows in the help request, in the order detail, to whoever has “Orders”: up to 30 days after it is resolved.
 
 **Does “Close for today” stop special orders?** No: the hours and days of the chosen day apply.
 

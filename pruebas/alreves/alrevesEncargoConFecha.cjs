@@ -7,7 +7,7 @@ const E = 'apps/web/lib/encargos.ts', F = 'apps/web/lib/fotos-privadas.ts', B = 
 const PD = 'apps/web/lib/pedir.ts', PS = 'apps/web/lib/pedidos.ts', CI = 'apps/web/lib/encargos-ciclo.ts', CN = 'apps/web/lib/pedido-cancelar.ts', AP = 'apps/web/app/panel/acciones-pedidos.ts', AE = 'apps/web/app/panel/acciones-encargos.ts', M4 = 'packages/db/migrations/0544_encargos_avisos.sql';
 const PA = 'apps/web/app/panel/acciones-apartados.ts', MV = 'packages/db/migrations/0551_encargo_vivo_con_fecha.sql';
 const RC = 'apps/web/lib/reparto-comun.ts', RP = 'apps/web/lib/repartidor.ts', RO = 'apps/web/lib/repartidor-ofertas.ts', RA = 'apps/web/lib/repartidor-auto.ts', RT = 'apps/web/lib/ruta.ts', AY = 'apps/web/lib/ayuda.ts', RS = 'apps/web/lib/resenas.ts', MS = 'packages/db/migrations/0552_encargos_entrega.sql';
-const TA = 'apps/web/lib/apartados.ts', TE = 'apps/web/lib/apartados-encargo.ts', TP = 'apps/web/lib/encargos-panel.ts', M9 = 'packages/db/migrations/0549_encargos_tiendas_codigo.sql';
+const TA = 'apps/web/lib/apartados.ts', TE = 'apps/web/lib/apartados-encargo.ts', TP = 'apps/web/lib/encargos-panel.ts', CO = 'apps/web/app/admin/Colas.tsx', M9 = 'packages/db/migrations/0549_encargos_tiendas_codigo.sql';
 const casos = [
   // El cobro y los plazos: un anticipo; cambiar lo guardado; contestar más tarde de lo que dura la retención.
   [G, M, 'check (cobro_pct = 100)', 'check (cobro_pct between 1 and 100)'],
@@ -148,6 +148,19 @@ const casos = [
   [G, AY, 'if (wants === "reponer" && o.encargo) return no(', 'if (false) return no('],
   [G, AY, 'if (h.enc) return no(', 'if (false) return no('],
   [G, AY, 'o.nollego && reason === "nollego"', 'o.nollego'],
+  // La foto de lo que llegó mal: en cualquier pedido, ajena, usada, sin candado, a medias; el negocio y el equipo de más; avisos, repartidor, Colas y purga.
+  [G, AY, '!o.encargo || !CON_FOTO.includes(reason)', '!CON_FOTO.includes(reason)'],
+  [G, AY, "uploaded_by = $2::uuid and owner_kind = 'user' and private", "$2::uuid is not null and owner_kind = 'user' and private"],
+  [G, AY, "uploaded_by = $2::uuid and owner_kind = 'user' and private", 'uploaded_by = $2::uuid and private'],
+  [G, AY, 'r.damage_photo = media.id) for update`', 'r.damage_photo = media.id)`'],
+  [G, AY, 'if (!m.rowCount) throw new Error("ayuda', 'if (false) throw new Error("ayuda'],
+  [G, AY, 'case when not $3::boolean and ${FOTO_AYUDA_NEGOCIO} then', 'case when $3::boolean is not null then'],
+  [G, F, 'case when ${FOTO_AYUDA_NEGOCIO} then h.business_id end', 'h.business_id'],
+  [G, F, "h.reply_at end, now()) > now() - interval '30 days'", "h.reply_at end, now()) > now() - interval '300 days'"],
+  [G, AY, 'h.number as hnum, b.name as negocio', 'h.number as hnum, ${FOTO()} as adjunta, b.name as negocio'],
+  [G, RP, 'const encargo = x.enc && x.franja', 'const _p = "leerPersonalizado"; const encargo = x.enc && x.franja'],
+  [G, CO, 'h.encargo ? E2("Hablamos', 'false ? E2("Hablamos'],
+  [G, MD, "'com_post', 'help', 'support'", "'com_post', 'support'"],
   [G, RS, 'then o.scheduled_at + interval', 'then o.sent_at + interval'],
 ];
 let bien = 0, total = 0;

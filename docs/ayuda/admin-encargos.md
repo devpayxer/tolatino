@@ -10,7 +10,7 @@ Versión: 22 dic 2026. Audiencia: equipo. Tema: equipo._
   negocio que ya no está activo.
 - **Analítica › Dinero:** los encargos aparte (ya van dentro de Pedidos): enviados, aceptados, entregados, no se dieron y anticipación promedio.
 
-El equipo **nunca** ve el texto ni la foto que pidió el cliente.
+El equipo **nunca** ve el texto ni la foto que pidió el cliente. La foto de un encargo que **llegó mal** sale en Colas › Ayuda con pedidos mientras el caso está abierto; verla queda en la auditoría.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -32,7 +32,7 @@ El equipo **nunca** ve el texto ni la foto que pidió el cliente.
   a business that is no longer active.
 - **Analytics › Money:** special orders shown apart (already inside Orders): sent, accepted, handed over, did not happen and average notice.
 
-The team **never** sees the text or photo the client asked for.
+The team **never** sees the text or photo the client asked for. The photo of an order that **arrived wrong** shows in Queues › Order help while the case is open; viewing it is logged.
 
 ### What happens in each case
 | Case | What happens |

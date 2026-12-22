@@ -24,7 +24,7 @@ const RED = { ok: false, codigo: 'red', mensaje: { es: 'x', en: 'x' } };
 const S = { 'apps/web/lib/db.ts': D, 'apps/web/lib/pagos/pasarela.ts': PAS, 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false, vistaEquipo: () => null }, 'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => null } };
 const L = (f) => cargarApp(`apps/web/lib/${f}.ts`, S);
 const PEDIR = L('pedir'), PED = L('pedidos'), CXN = L('pedido-cancelar'), CICLO = L('encargos-ciclo'), PANEL = L('encargos-panel'), MARG = L('margenes'), MC = L('margenes-calculo'), REP = L('repartidor'), OF = L('repartidor-ofertas'),
-  AUTO = L('repartidor-auto'), RUTA = L('ruta'), DRIVE = L('drive-despacho'), AYU = L('ayuda'), RES = L('resenas'), AV = L('avisos'), COMUN = L('encargos-comun'), PURGA = L('datos/purgar');
+  AUTO = L('repartidor-auto'), RUTA = L('ruta'), DRIVE = L('drive-despacho'), AYU = L('ayuda'), RES = L('resenas'), AV = L('avisos'), COMUN = L('encargos-comun'), PURGA = L('datos/purgar'), FP = L('fotos-privadas');
 
 const persona = async (n) => { const id = (await q1(`insert into users (phone, first_name, last_name) values ($1, $2, 'Prd2b') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1), n])).id;
   await q(`update users set home_city_id = 'hzl' where id = $1::uuid`, [id]); return id; };
@@ -185,6 +185,42 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
     ok(h4.ok && !rp.ok && /devuelve/.test(rp.msg.es) && (await AYU.ayudaPanel(B, t)).encargo === true && (await cuantos()) === n0, 'la pide; el negocio no lo repone con un pedido para hoy', [h4, rp]);
     ok((await PED.cambiarPaso(B, t, 'encamino', DU)).ok, 'aun tarde, el negocio lo puede mandar');
     await PED.cambiarPaso(B, t, 'entregado', DU);
+
+    console.log('La foto de lo que llegó mal');
+    {
+    const entregado = async (u) => { const n = await listoHoy(u, 5); for (const p of ['encamino', 'entregado']) { const r = await PED.cambiarPaso(B, n, p, DU); if (!r.ok) throw new Error(r.msg.es); } return n; };
+    const subida = async (u, x = {}) => { const id = crypto.randomUUID(), priv = x.priv ?? true;
+      await q(`insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, private, rev_sin_c2) values ($1::uuid, 'user', $2::text, $3, 10, 10, $2::text::uuid, $4, $5, $5)`, [id, u, priv ? FP.urlPrivada(id) : `/medios/n/${id}.jpg`, x.st ?? 'visible', priv]); return id; };
+    const mal = (u, n, foto, reason = 'danado') => AYU.pedirAyuda(u, n, { reason, items: [{ n: 'Pastel', q: 1 }], wants: 'devolver', body: SECRETO, foto }), nAyudas = async () => (await q1(`select count(*)::int as n from help_requests where business_id = $1`, [B])).n;
+    const g1 = await entregado(U), g2 = await entregado(U), F1 = await subida(U), hA = await nAyudas();
+    const malas = [await mal(U, g1, await subida(U2)), await mal(U, g1, await subida(U, { priv: false })), await mal(U, g1, await subida(U, { st: 'review' })), await mal(U, g1, 'no-es-una-foto'), await mal(U, g1, F1, 'frio'), await mal(U2, g1, await subida(U2))];
+    ok(malas.every((x) => !x.ok && x.msg.en) && (await nAyudas()) === hA, 'ajena, pública, en revisión, sin forma, en otro motivo o en el pedido de otra persona: no, y no queda una ayuda a medias', malas);
+    const dos = await Promise.all([mal(U, g1, F1), mal(U, g2, F1)]), gan = dos[0].ok ? g1 : g2, per = dos[0].ok ? g2 : g1;
+    ok(dos.filter((x) => x.ok).length === 1 && !(await mal(U, per, F1)).ok, 'la misma foto en dos ayudas a la vez: una sola', dos);
+    ok((await AYU.ayudaDePedido(U, gan)).conFoto && (await AYU.ayudaDePedido(U, gan)).a.foto === FP.urlPrivada(F1) && (await AYU.ayudaPanel(B, gan)).foto === FP.urlPrivada(F1) && (await mal(U, per, null)).ok && (await AYU.ayudaPanel(B, per)).foto === null, 'la ven quien la pidió y el negocio; sin foto también se pide');
+    const EQ = await persona('Equipo'), SIN = await persona('Sin permiso'), CON = await persona('Con permiso'), OTRO = await persona('Otro negocio');
+    for (const [u, pa] of [[SIN, '{cat}'], [CON, '{ord}']]) await q(`insert into business_members (business_id, user_id, kind, status, display_name, panel_access) values ($1, $2, 'staff', 'active', 'Equipo', $3)`, [B, u, pa]);
+    await q(`insert into businesses (id, city_id, category_id, name, status) values ($1, 'hzl', 'NEG-FOOD', 'Otro', 'active')`, [`${B}-o`]); await q(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Otro')`, [`${B}-o`, OTRO]);
+    const ve = async (u, eq) => { const p = await FP.permisoFotoPrivada(db, F1, { userId: u, equipo: eq ? async () => ({ id: u, colas: ['sop'], ciudades: ['hzl'], vidrio: async () => false, ...eq }) : undefined }); return p.ok ? p.por : null; };
+    ok(await ve(U) === 'subio' && await ve(DU) === 'negocio' && await ve(CON) === 'negocio', 'quien la subió, el dueño y quien lleva «Pedidos» la abren');
+    ok(!(await ve(SIN)) && !(await ve(OTRO)) && !(await ve(U2)) && !(await ve(null)) && !(await ve(R1.u)) && !(await ve(R2.u)), 'sin ese permiso, otro negocio, otra persona, sin sesión y el repartidor: no');
+    ok(!(await ve(EQ, {})), 'el equipo, sin el caso en Colas: no');
+    await AYU.responderAyuda(B, gan, 'Lo revisamos', DU); await AYU.pedirRevisionAyuda(U, gan); const pe = await FP.permisoFotoPrivada(db, F1, { userId: EQ, equipo: async () => ({ id: EQ, colas: ['sop'], ciudades: ['hzl'], vidrio: async () => false }) });
+    ok(pe.ok && pe.por === 'equipo' && pe.caso.cola === 'sop' && !(await ve(EQ, { colas: ['renta'] })) && !(await ve(EQ, { ciudades: ['zzz'] })), 'con el caso abierto, quien ve esa cola y esa ciudad (y la ruta deja constancia)', pe);
+    const H = (await q1(`select h.id::text as id from help_requests h join operations o on o.id = h.operation_id where o.number = $1`, [gan])).id, cierra = (d) => q(`update help_requests set status = 'resolved', resolved_at = now() - make_interval(days => $2::int) where id = $1::bigint`, [H, d]);
+    await q(`update queue_items set status = 'decided' where subject_kind = 'help_request' and subject_id = $1`, [H]);
+    await cierra(29); const d29 = [await ve(DU), !!(await AYU.ayudaPanel(B, gan)).foto]; await cierra(31); const d31 = [await ve(DU), await ve(CON), (await AYU.ayudaPanel(B, gan)).foto];
+    ok(d29[0] === 'negocio' && d29[1] && !d31[0] && !d31[1] && d31[2] === null && await ve(U) === 'subio' && !(await ve(EQ, {})), '30 días después de resolverse el negocio deja de verla; el equipo, al cerrar el caso; quien la subió, sigue', [d29, d31]);
+    const nor = await pedir(U, null, { item: CAFE, sinPropina: true }); await PED.cambiarPaso(B, nor.numero, 'aceptar', DU); await REP.asignarRepartidor(B, nor.numero, R2.id, DU); for (const p of ['recogi', 'entregado']) await REP.pasoRepartidor(R2.u, nor.numero, p);
+    const pn = { reason: 'danado', items: [{ n: 'Cafe', q: 1 }], wants: 'avisar' }, n1 = await AYU.pedirAyuda(U, nor.numero, { ...pn, foto: await subida(U) }), n2 = await AYU.pedirAyuda(U, nor.numero, pn);
+    ok(!n1.ok && n2.ok && !(await AYU.ayudaDePedido(U, nor.numero)).conFoto, 'un pedido de hoy: sin foto, como siempre', [n1, n2]);
+    const W = await persona('Purga'), WC = await casa(W, PTO), wp = await pedir(W, dia(5), { dir: WC, sinPropina: true }); await PED.cambiarPaso(B, wp.numero, 'aceptar', DU); await alDia(wp.numero, 10); for (const p of ['listo', 'encamino', 'entregado']) await PED.cambiarPaso(B, wp.numero, p, DU);
+    const F2 = await subida(W), wh = await mal(W, wp.numero, F2); await q(`update users set status = 'deleted', delete_at = now() - interval '1 minute' where id = $1::uuid`, [W]); const fuera = [], medios = { mediosListos: () => true, borrarObjeto: async (k) => { fuera.push(k); }, leerObjeto: async () => { throw new Error('almacenamiento 404: NoSuchKey'); }, existeObjeto: async () => false };
+    const pw = await cargarApp('apps/web/lib/datos/purgar.ts', { ...S, 'apps/web/lib/medios.ts': medios }).purgarCuenta(W), mw = await q1(`select url, status, purged_at from media where id = $1::uuid`, [F2]), cola = await q(`select 1 from media_deletions where media_id = $1::uuid or url = $2`, [F2, FP.urlPrivada(F2)]);
+    ok(wh.ok && pw.ok && mw.url === 'privado/borrada' && !!mw.purged_at && cola.length === 1 && fuera.includes(FP.llavePrivada(F2)) && !(await AYU.ayudaPanel(B, wp.numero)).foto && !(await FP.permisoFotoPrivada(db, F2, { userId: DU })).ok, 'con la cuenta borrada, la foto sale del almacén y nadie la abre', [wh, pw, mw, cola, fuera]);
+    const viva = await pedir(U, dia(6), { sinPropina: true }); await PED.cambiarPaso(B, viva.numero, 'aceptar', DU); await q(`update businesses set status = 'suspended' where id = $1`, [B]); const ina = (await L('encargos-admin').encargosAdmin({ id: DU, cities: ['hzl'] })).negocioInactivo.filas.find((x) => x.numero === viva.numero); await q(`update businesses set status = 'active' where id = $1`, [B]);
+    ok(ina?.modo === 'delivery' && ina.hora === '12:00', 'el Super Admin ve el modo y la franja de uno de un negocio inactivo', ina);
+    }
 
     console.log('6 · Cancelar devuelve todo, una vez');
     const c1 = await pedir(U, dia(6)); await PED.cambiarPaso(B, c1.numero, 'aceptar', DU); await Promise.all([1, 2].map(() => PED.cancelarDelCliente(U, c1.numero, 'otra'))); y = await estado(c1.numero); det = await PED.pedidoNegocio(B, c1.numero);

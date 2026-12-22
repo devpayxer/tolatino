@@ -11,6 +11,8 @@
 //     una transacción; los barridos de los apartados no lo vencen, no lo cobran y no tocan las existencias; entregarlo pide código o identificación y no cobra.
 //   - P-2b (entrega, Comida): con el equipo del negocio, tarjeta y en la mano; nadie lo toma, sale ni se entrega sin su día, «Listo» y el cobro (panel, repartidor
 //     y base); la dirección, al aceptarlo; código o foto siempre; no se repone para hoy.
+//   - La foto de lo que llegó mal: solo en un encargo, de quien la pide, privada y sin usar en otra cosa; el negocio, hasta 30 días después de resolverse; ni el
+//     repartidor ni los avisos la llevan; un encargo no promete reposición en Colas.
 //   - Con la cuenta borrada, lo personalizado espera a que el encargo termine y después se vacía. El alcohol nunca es por encargo.
 // Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesEncargoConFecha.cjs.
 const G = "encargoConFecha";
@@ -148,4 +150,16 @@ export function encargoConFecha({ readFileSync, existsSync, falla, sinComent, ul
   if (!/if \(wants === "reponer" && o\.encargo\) return no\(/.test(ay) || !/if \(h\.enc\) return no\(/.test(de(ay, "reponerEn"))) no(AY, "un encargo no se repone con un pedido para hoy: ni quien compra, ni el negocio, ni el equipo");
   if (!/o\.nollego && reason === "nollego"/.test(ay) || !/ee\.modo = 'delivery' and o\.status = 'confirmed'/.test(ay)) no(AY, "un encargo con entrega cuya franja pasó: solo «No me llegó»");
   if (!/from operation_encargos ee where ee\.operation_id = o\.id\) then o\.scheduled_at \+ interval/.test(sinComent(RS))) no(RS, "la reseña de un encargo se mide contra su franja, en su día");
+
+  // (9) La foto de lo que llegó mal (ayuda de un encargo).
+  const CO = "apps/web/app/admin/Colas.tsx", pa = de(ay, "pedirAyuda"), pn = de(ay, "ayudaPanel");
+  if (!/if \(!o\.encargo \|\| !CON_FOTO\.includes\(reason\)\) return no\(/.test(pa) || !/uploaded_by = \$2::uuid and owner_kind = 'user' and private and status = 'visible' and purged_at is null and url = '\/api\/medios\/privada\/' \|\| id::text\s+and not exists \(select 1 from rentals r where r\.damage_photo = media\.id\) for update`/.test(pa) || !antes(pa, "if (!m.rowCount) return sinFoto();", "insert into help_requests")) no(AY, "pedirAyuda: la foto, solo en un encargo que llegó mal; de quien la pide, privada, a la vista y sin usar, con candado y antes de escribir");
+  if (!/set owner_kind = 'help', owner_id = \$1, sort = 0 where id = \$2::uuid and uploaded_by = \$3::uuid and owner_kind = 'user' and private/.test(pa) || !/if \(!m\.rowCount\) throw new Error\(/.test(pa)) no(AY, "pedirAyuda: la foto queda unida a su ayuda en la misma transacción, o no queda nada");
+  if (!/case when not \$3::boolean and \$\{FOTO_AYUDA_NEGOCIO\} then \$\{FOTO\(\)\} end as foto/.test(pn) || !/\[numero, negocio, soloLectura\(\)\]/.test(pn)) no(AY, "ayudaPanel: la foto con su plazo, y nunca para el equipo que mira el panel");
+  if (!/case when \$\{FOTO_AYUDA_NEGOCIO\} then h\.business_id end, h\.operation_id from m join help_requests h/.test(f) || !/oc\.kind = 'order'\)\s+or coalesce\(h\.resolved_at, case when h\.status = 'answered' then h\.reply_at end, now\(\)\) > now\(\) - interval '30 days'\)/.test(f)) no(F, "la ruta de la foto de una ayuda: el negocio, hasta 30 días después de resolverse");
+  if (/FOTO|\bfoto\b/.test(de(ay, "avisarAyuda")) || /FOTO/.test(de(ay, "ayudasNegocio"))) no(AY, "los avisos y la lista de Hoy no llevan la foto");
+  if (/operation_line_encargo|leerPersonalizado|help_requests/.test(rp)) no(RP, "el repartidor no recibe lo personalizado ni la ayuda");
+  if (!/h\.encargo \? E2\("Hablamos con el negocio: te va a escribir/.test(sinComent(CO))) no(CO, "la respuesta de un encargo no promete reponerlo");
+  const mdf = (JSON.parse(readFileSync(MD, "utf8")).tablas ?? {}).media?.reglas?.find((x) => x.col === "uploaded_by");
+  if (mdf?.accion !== "vaciar" || !/'help'/.test(mdf?.donde ?? "")) no(MD, "la purga de la cuenta se lleva la foto de una ayuda");
 }

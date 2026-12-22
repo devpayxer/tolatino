@@ -1,7 +1,7 @@
 // Productos P-2b (plan docs/diseno/plan/productos-p2b.md) · La entrega de los encargos con fecha (Comida), en el navegador (teléfono y escritorio): fuera de
 // zona se dice por qué; quien encarga elige Entrega, ve la franja, el envío, la propina y lo que no se devuelve; lo que solo se entrega no deja elegir; el
 // panel ve la zona antes de aceptar y la calle después; «Listo», repartidor y «En camino» solo en su día; se entrega con el código; y si la franja pasa sin
-// salir, se dice y queda «No me llegó». Datos propios. Uso: node pruebas/e2e/prd2b-ui.cjs
+// salir, se dice y queda «No me llegó»; la foto de lo que llegó dañado: quien la sube, el negocio y Colas, no el repartidor. Datos propios. Uso: node pruebas/e2e/prd2b-ui.cjs
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
 const crypto = require('crypto');
@@ -20,7 +20,8 @@ const foto = async (p, n, full = true) => { await dormir(700); await p.screensho
 const D = cargarApp('apps/web/lib/db.ts'), db = D.db();
 const S = { 'apps/web/lib/db.ts': D, 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false, vistaEquipo: () => null }, 'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => null } };
 const L = (f) => cargarApp(`apps/web/lib/${f}.ts`, S);
-const PED = L('pedidos');
+const PED = L('pedidos'), AYU = L('ayuda');
+const ADM = '5705550199', IMG = `${ENT.S}/p2b-mal-${RUN}.jpg`;
 
 const usuario = (tel, nombre) => sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ('+1${tel}', now(), '${nombre}', 'Prd2b', 'hzl', 'es', true) returning id`).split('\n')[0];
 const casa = (u, punto, calle, pred) => sql(`insert into user_addresses (user_id, label, street, apt, zip, city_id, is_default, geo, geo_quality) values ('${u}', 'casa', '${calle}', '3B', '18201', 'hzl', ${pred}, st_geogfromtext('${punto}'), 'numero') returning id`).split('\n')[0];
@@ -56,6 +57,7 @@ const esperaEst = async (n, v) => { let x; for (let i = 0; i < 60; i++) { x = es
     tarjeta(T.CLI);
     sql(`update delivery_settings set pickup_code = false, proof = true where business_id = '${N}'`); // «Recogí» sin código de recogida; la entrega, con prueba
 
+    await require(require.resolve('sharp', { paths: [__dirname + '/../../apps/web'] }))({ create: { width: 800, height: 600, channels: 3, background: { r: 200, g: 120, b: 95 } } }).jpeg().toFile(IMG);
     b = await chromium.launch(); const err = [];
     const mk = async (movil, tel, nombre) => {
       const cx = await b.newContext(movil ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1360, height: 900 } });
@@ -116,7 +118,7 @@ const esperaEst = async (n, v) => { let x; for (let i = 0; i < 60; i++) { x = es
     for (let i = 0; i < 60 && sql(`select coalesce(driver_id::text, '') from operations where number = '${A}'`) !== DRV; i++) await dormir(250);
     await tel.goto(B + `/panel/${N}/hoy?det=ped:${A}`); await verV(detalleOPagina(tel).getByRole('button', { name: 'Salió en camino' })); await foto(tel, 'panel-listo-m');
     const r = await mk(true, T.REP, 'repartidor');
-    await r.goto(B + `/repartidor?p=${A}`); await verV(r.getByText(/2:00 PM–3:00 PM|LLEGA/)); await foto(r, 'repartidor-m');
+    await r.goto(B + `/repartidor?p=${A}`); await verV(r.getByText(/2:00 PM–3:00 PM|LLEGA/)); ok(/ENCARGO /.test(await dice(r)) && /Encargo: se entrega entre .* y .*, en la mano/.test(await dice(r)), 'el repartidor ve que es un encargo y su franja'); await foto(r, 'repartidor-m');
     await clic(r.getByRole('button', { name: 'Recogí, voy en camino' })); ok(await esperaEst(A, 'confirmed/on_the_way'), 'el repartidor sale');
     await m.goto(B + `/pedido/${A}`); await verV(m.getByText('Va en camino').first()); await verV(m.locator('[data-codigo-cliente]'));
     const cod = sql(`select cliente from delivery_codes where operation_id = (select id from operations where number = '${A}')`);
@@ -136,7 +138,28 @@ const esperaEst = async (n, v) => { let x; for (let i = 0; i < 60; i++) { x = es
 
     console.log('F · cancelar dice qué vuelve');
     await armar(m, 'Pastel de tres leches'); const E = await encargar(m, 'pagar-otra-m');
-    await m.goto(B + `/pedido/${E}/cancelar`); await verV(m.locator('[data-que-devuelve]').getByText(/Incluye el envío y la propina/)); await foto(m, 'cancelar-m');
+    await m.goto(B + `/pedido/${E}/cancelar`); await verV(m.locator('[data-que-devuelve]').getByText(/Incluye el envío y la propina/)); ok(/SE LIBERA \$/.test(await dice(m)) && !/NO PAGAS NADA/.test(await dice(m)), 'el pie dice qué es ese monto'); await foto(m, 'cancelar-m');
+
+    console.log('G · llegó dañado, con foto');
+    const abrir = async (p) => { await p.goto(B + `/pedido/${A}/ayuda?de=compa`); await clic(p.getByText('Llegó dañado o derramado')); await clic(p.getByRole('button', { name: 'Más', exact: true })); await clic(p.getByRole('button', { name: 'Seguir', exact: true }));
+      await verV(p.getByText('Agregar una foto de cómo llegó'));
+      const caja = await verV(p.locator('[data-foto-ayuda]')); await caja.locator('input[type=file]').setInputFiles(IMG); await verV(p.getByRole('button', { name: 'Quitar', exact: true })); };
+    await abrir(d); await foto(d, 'foto-ayuda-d'); await abrir(m); await foto(m, 'foto-ayuda-m');
+    await clic(m.getByRole('button', { name: 'Enviar solicitud' })); await verV(m.getByText('Solicitud enviada')); await verV(m.locator('button[data-foto-ayuda]'));
+    const H = sql(`select h.id || '|' || m.id from help_requests h join operations o on o.id = h.operation_id join media m on m.owner_kind = 'help' and m.owner_id = h.id::text where o.number = '${A}'`).split('|');
+    ok(H.length === 2, 'la foto quedó unida a su ayuda'); await foto(m, 'foto-pedido-m');
+    const pide = (p, w = '') => p.evaluate(async (u) => (await fetch(u)).status, `/api/medios/privada/${H[1]}${w}`);
+    await h.goto(B + `/panel/${N}/hoy?det=ped:${A}`); await verV(det.getByText('SU FOTO')); await det.getByText('SU FOTO').scrollIntoViewIfNeeded(); await foto(h, 'foto-panel-d', false);
+    await tel.goto(B + `/panel/${N}/hoy?det=ped:${A}`); const dt = detalleOPagina(tel); await verV(dt.getByText('SU FOTO')); await dt.getByText('SU FOTO').scrollIntoViewIfNeeded(); await foto(tel, 'foto-panel-m', false);
+    ok(await pide(m) === 200 && await pide(h, '?w=640') === 200 && await pide(r) === 404, 'la abren quien la subió y el negocio; el repartidor, 404');
+    const ad = await mk(false, ADM, 'equipo-d'), am = await mk(true, ADM, 'equipo-m');
+    ok(await pide(ad) === 404, 'el equipo, sin el caso: 404');
+    await AYU.responderAyuda(N, A, 'Lo vamos a revisar.', DUE); await AYU.pedirRevisionAyuda(CLI, A);
+    const Q = sql(`select id from queue_items where subject_kind = 'help_request' and subject_id = '${H[0]}'`);
+    for (const [p, n] of [[ad, 'foto-colas-d'], [am, 'foto-colas-m']]) { await p.goto(B + `/admin/colas?cola=sop&caso=${Q}`); const t = await verV(p.getByText('SU FOTO')); await t.scrollIntoViewIfNeeded(); await foto(p, n, false); }
+    ok(await pide(ad) === 200 && Number(sql(`select count(*) from audit_entries where action = 'fotos.privada.ver' and target_id = '${H[1]}'`)) >= 1, 'con el caso abierto la ve, y queda constancia');
+    await clic(ad.getByRole('button', { name: 'Resolver con un mensaje' })); await verV(ad.getByText(/te va a escribir para acordar/)); ok(!/te reponen/.test(await dice(ad)), 'las respuestas de un encargo no prometen reposición');
+    await ad.goto(B + `/admin/transacciones?tab=enc&q=${E}`); await verV(ad.getByText(/Entrega para el .*2:00 PM–3:00 PM/)); await foto(ad, 'foto-transacciones-d');
     ok(!err.length, `sin errores en el navegador ${err.slice(0, 3).join(' | ')}`);
     console.log('\n✓ prd2b-ui');
   } catch (e) { console.log('  ✗', e.message); process.exitCode = 1; }

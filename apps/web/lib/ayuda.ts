@@ -4,6 +4,9 @@ import { FRANJA_MIN } from "./encargos-comun";
 import { horasTxt } from "./plazo-txt";
 import { COLA_AYUDA_SQL } from "./colas";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
+import { FOTO_AYUDA_SQL } from "./ayuda-cita";
+import { FOTO_AYUDA_NEGOCIO } from "./fotos-privadas";
+import { soloLectura } from "./vista-equipo";
 
 /* Ayuda con el pedido (diseño Mi cuenta · hoja help; Super Admin secSop). La persona abre una solicitud sobre un pedido
    terminado (hasta 7 días); el negocio responde en las horas de Configuración (ayuda_negocio_h); si no responde, o si la persona pide que To'Latino la revise,
@@ -17,10 +20,16 @@ export type ResA = { ok: true; numero?: string } | { ok: false; msg: Bi };
 const no = (es: string, en: string): ResA => ({ ok: false, msg: { es, en } });
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 export type Ayuda = { id: string; number: string; reason: Motivo; items: ItemAyuda[]; wants: Quiere; body: string | null; status: "open" | "answered" | "escalated" | "resolved"; reply: string | null; replyAt: string | null; resolution: string | null; resolvedAt: string | null; at: string; vence: string; porUsuario: boolean; plazoH: number;
+  foto?: string | null; // P-2b · la foto privada de lo que llegó mal en un encargo (la ruta con permiso decide otra vez quién la abre)
   encargo: boolean }; // P-2b · de un encargo con fecha: se devuelve o se acuerda, nunca «Reponer sin costo» (la pantalla no lo ofrece y el servidor lo niega)
 const COLS = `h.id::text, h.number, h.reason, h.items, h.wants, h.body, h.status, h.reply, ${ISO("h.reply_at")} as "replyAt", h.resolution, ${ISO("h.resolved_at")} as "resolvedAt", ${ISO("h.created_at")} as at,
   ${ISO(`h.created_at + make_interval(hours => ${cfgSql("ayuda_negocio_h")})`)} as vence, coalesce(h.escalated_by = 'user', false) as "porUsuario", ${cfgSql("ayuda_negocio_h")} as "plazoH",
   exists (select 1 from operation_encargos ee where ee.operation_id = h.operation_id) as encargo`;
+// Una función: ayuda-cita también importa este archivo, y su constante se lee al consultar, no al cargar.
+const FOTO = () => `(select ${FOTO_AYUDA_SQL} from media m where m.owner_kind = 'help' and m.owner_id = h.id::text and m.private and m.status = 'visible' and m.purged_at is null order by m.sort, m.id limit 1)`;
+/* P-2b · Los motivos de un encargo que admiten una foto: llegó dañado, equivocado o incompleto. */
+export const CON_FOTO: readonly string[] = ["danado", "equivocado", "falta"];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /* P-2b · Un encargo con entrega aceptado cuya franja ya pasó sin que nadie lo marcara entregado: se puede abrir «No me llegó», hasta 7 días después. */
 const NO_LLEGO = `exists (select 1 from operation_encargos ee where ee.operation_id = o.id and ee.modo = 'delivery' and o.status = 'confirmed' and coalesce(o.stage, '') <> 'delivered'
   and o.scheduled_at + interval '${FRANJA_MIN} minutes' <= now() and o.scheduled_at > now() - interval '7 days')`;
@@ -47,12 +56,12 @@ export async function ayudaDePedido(userId: string, numero: string) {
             coalesce((select jsonb_agg(jsonb_build_object('n', coalesce(linea_nombre(l.item_id, l.name, l.operation_id)->>'es', ''), 'q', l.qty) order by l.id) from operation_lines l where l.operation_id = o.id), '[]') as lineas
        from operations o where o.number = $1 and o.user_id = $2 and o.kind = 'order'`, [numero, userId])).rows[0];
   if (!r) return null;
-  const a = (await db().query<Ayuda>(`select ${COLS} from help_requests h join operations o on o.id = h.operation_id where o.number = $1 and h.user_id = $2`, [numero, userId])).rows[0] ?? null;
+  const a = (await db().query<Ayuda>(`select ${COLS}, ${FOTO()} as foto from help_requests h join operations o on o.id = h.operation_id where o.number = $1 and h.user_id = $2`, [numero, userId])).rows[0] ?? null;
   // 9n-5 · Las horas que tiene el negocio para responder (Configuración · ayuda_negocio_h), para decirlas antes de pedir.
   // P-2b · soloNoLlego: todavía no consta entregado, así que el único motivo es «No me llegó». repone: ¿se puede pedir que lo repongan? (en un encargo, no).
-  return { puede: (r.puede || r.nollego) && !a, soloNoLlego: r.nollego && !r.puede, repone: r.delivery && !r.encargo, hecho: r.hecho, delivery: r.delivery, lineas: r.lineas, a, plazoH: await valor("ayuda_negocio_h") };
+  return { puede: (r.puede || r.nollego) && !a, soloNoLlego: r.nollego && !r.puede, repone: r.delivery && !r.encargo, conFoto: r.encargo, hecho: r.hecho, delivery: r.delivery, lineas: r.lineas, a, plazoH: await valor("ayuda_negocio_h") };
 }
-export type AyudaIn = { reason: string; items?: ItemAyuda[]; wants?: string; body?: string };
+export type AyudaIn = { reason: string; items?: ItemAyuda[]; wants?: string; body?: string; foto?: string | null };
 const POR_PLATO = new Set(["falta", "equivocado", "frio", "danado"]);
 export async function pedirAyuda(userId: string, numero: string, p: AyudaIn): Promise<ResA> {
   if (!/^\d{1,12}$/.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
@@ -61,6 +70,8 @@ export async function pedirAyuda(userId: string, numero: string, p: AyudaIn): Pr
   const txt = String(p?.body ?? "").trim().slice(0, 300) || null;
   const wants = ["reponer", "devolver", "avisar"].includes(String(p?.wants)) ? String(p.wants) : "avisar";
   if (reason === "otro" && !txt) return no("Cuéntale al negocio qué pasó.", "Tell the business what happened.");
+  const foto = p?.foto ? String(p.foto).toLowerCase() : null, sinFoto = () => no("Sube la foto otra vez.", "Upload the photo again.");
+  if (foto && !UUID.test(foto)) return sinFoto();
   return tx(async (c) => {
     const o = (await c.query<{ id: string; business_id: string; city_id: string; ok: boolean; encargo: boolean; nollego: boolean }>(
       `select o.id::text, o.business_id, o.city_id, exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as encargo, ${NO_LLEGO} as nollego, (o.status = 'done' or o.stage in ('delivered', 'picked_up')) and coalesce(o.done_at, o.updated_at) > now() - interval '7 days' as ok
@@ -73,13 +84,25 @@ export async function pedirAyuda(userId: string, numero: string, p: AyudaIn): Pr
     if (POR_PLATO.has(reason) && !items.length) return no("Elige qué platos.", "Choose which dishes.");
     if (wants === "reponer" && o.encargo) return no("Un encargo se hace para una fecha: pide que te devuelvan el dinero o acuérdalo con el negocio.", "A special order is made for a date: ask for your money back or settle it with the business.");
     if (wants === "reponer" && !POR_PLATO.has(reason) && reason !== "nollego") return no("Eso no se puede reponer.", "That cannot be replaced.");
+    // P-2b · La foto: solo en un encargo que llegó mal; de quien la pide, privada, ya revisada y sin usar en otra cosa. Con candado: no puede ir a dos ayudas a la vez.
+    if (foto) {
+      if (!o.encargo || !CON_FOTO.includes(reason)) return no("Aquí no se agrega una foto.", "A photo can’t be added here.");
+      const m = await c.query(
+        `select 1 from media where id = $1::uuid and uploaded_by = $2::uuid and owner_kind = 'user' and private and status = 'visible' and purged_at is null and url = '/api/medios/privada/' || id::text
+            and not exists (select 1 from rentals r where r.damage_photo = media.id) for update`, [foto, userId]);
+      if (!m.rowCount) return sinFoto();
+    }
     // 9t · el tope sale de Configuración (ayuda_tope_dia, 0182), leído en la misma consulta que cuenta.
     const { n, tope } = (await c.query<{ n: number; tope: number }>(`select count(*)::int as n, ${cfgSql("ayuda_tope_dia")} as tope from help_requests where user_id = $1 and created_at > now() - interval '1 day'`, [userId])).rows[0]!;
     if (n >= tope) return no("Abriste muchas solicitudes hoy. Prueba mañana.", "You opened many requests today. Try tomorrow.");
-    const r = await c.query<{ number: string }>(
+    const r = await c.query<{ id: string; number: string }>(
       `insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, items, wants, body) values ('H-' || nextval('help_request_number_seq'), $1, $2, $3, $4, $5, $7::jsonb, $8, $6)
-       on conflict (operation_id) do nothing returning number`, [o.id, o.business_id, o.city_id, userId, reason, txt, JSON.stringify(items), wants]);
+       on conflict (operation_id) do nothing returning id::text, number`, [o.id, o.business_id, o.city_id, userId, reason, txt, JSON.stringify(items), wants]);
     if (!r.rows[0]) return no("Ya tienes una solicitud para este pedido.", "You already have a request for this order.");
+    if (foto) {
+      const m = await c.query(`update media set owner_kind = 'help', owner_id = $1, sort = 0 where id = $2::uuid and uploaded_by = $3::uuid and owner_kind = 'user' and private and status = 'visible' and purged_at is null`, [r.rows[0].id, foto, userId]);
+      if (!m.rowCount) throw new Error("ayuda: la foto ya no se puede usar");
+    }
     return { ok: true as const, numero: r.rows[0].number };
   });
 }
@@ -103,7 +126,8 @@ export async function ayudasNegocio(negocio: string) {
       where h.business_id = $1 and h.status = 'open' and o.kind = 'order' order by h.created_at limit 10`, [negocio])).rows;
 }
 export async function ayudaPanel(negocio: string, numero: string) {
-  return (await db().query<Ayuda>(`select ${COLS} from help_requests h join operations o on o.id = h.operation_id where o.number = $1 and h.business_id = $2`, [numero, negocio])).rows[0] ?? null;
+  // P-2b · La foto, solo para el negocio (nunca para el equipo que mira su panel: la ve en Colas, con el caso) y con su plazo.
+  return (await db().query<Ayuda>(`select ${COLS}, case when not $3::boolean and ${FOTO_AYUDA_NEGOCIO} then ${FOTO()} end as foto from help_requests h join operations o on o.id = h.operation_id where o.number = $1 and h.business_id = $2`, [numero, negocio, soloLectura()])).rows[0] ?? null;
 }
 export async function responderAyuda(negocio: string, numero: string, texto: string, actorId: string, alGuardar?: AlGuardar): Promise<ResA> {
   const t = String(texto ?? "").trim();

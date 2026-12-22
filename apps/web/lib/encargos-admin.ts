@@ -4,7 +4,7 @@ import type { Staff } from "./admin";
 
 /* P-2 (DB) · Los encargos para el Super Admin (Transacciones): lo cobrado que todavía no se entrega y los encargos vivos de un negocio que ya no está activo
    (hay que atenderlos a mano: el dinero ya se cobró). Solo las ciudades de quien mira. Nunca el texto ni la foto. Quien llama ya exigió la sección. */
-export type EncargoAdmin = { numero: string; negocio: string; nombre: string; estadoNegocio: string; fecha: string; estado: "pend" | "confirmed"; total: number; cobrado: number; retenido: number };
+export type EncargoAdmin = { numero: string; negocio: string; nombre: string; estadoNegocio: string; fecha: string; modo: "pickup" | "delivery"; hora: string; estado: "pend" | "confirmed"; total: number; cobrado: number; retenido: number };
 export type EncargosAdmin = { porEntregar: { n: number; cents: number }; cobroPendiente: { n: number; cents: number }; porContestar: number; atrasados: number; negocioInactivo: { n: number; cents: number; filas: EncargoAdmin[] } };
 export async function encargosAdmin(s: Staff): Promise<EncargosAdmin> {
   const [k, L] = await Promise.all([
@@ -17,7 +17,7 @@ export async function encargosAdmin(s: Staff): Promise<EncargosAdmin> {
                        from payments p where p.operation_id = o.id) p on true
   where o.status in ('pending', 'change_proposed', 'confirmed') and (cardinality($1::text[]) = 0 or o.city_id = any($1::text[]))`, [s.cities]),
     qAcceso<EncargoAdmin>({ equipo: s.id },
-      `select o.number as numero, b.id as negocio, b.name as nombre, b.status as "estadoNegocio", e.fecha::text as fecha, case when o.status = 'confirmed' then 'confirmed' else 'pend' end as estado,
+      `select o.number as numero, b.id as negocio, b.name as nombre, b.status as "estadoNegocio", e.fecha::text as fecha, e.modo, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hora, case when o.status = 'confirmed' then 'confirmed' else 'pend' end as estado,
               o.total_cents as total, p.cob as cobrado, p.ret as retenido from operation_encargos e join operations o on o.id = e.operation_id join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
   left join lateral (select coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.status in ('captured', 'partially_refunded')), 0)::int as cob, coalesce(sum(coalesce(p.held_cents, p.amount_cents)) filter (where p.status = 'held'), 0)::int as ret
                        from payments p where p.operation_id = o.id) p on true

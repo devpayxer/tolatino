@@ -66,6 +66,7 @@ export type FilaTx = { num: string; k: "order" | "table" | "appointment" | "plan
   // 29 nov (LAUNCH 9q, 0249) · El plan que espera la cuenta de cobro del negocio: «plan:sin_cuenta» (manda sobre la última verificación).
   banco: string | null;
   enc: string | null; // P-2 · la fecha de un encargo (AAAA-MM-DD); null = un pedido de siempre
+  encH: string | null; // P-2b · la hora en que empieza su franja (HH:MM), solo con entrega
   subEs: string | null; subEn: string | null; // E-2 · la subcategoría de una cita de Auto (la de su servicio)
 };
 function donde(s: Staff, f: FiltrosTx) {
@@ -98,6 +99,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               py.id::text as pid, (select d.status from disputes d where d.payment_id = py.id order by d.id desc limit 1) as disputa,
               case when o.kind = 'market_order' then (select dd.display_name from delivery_drivers dd where dd.id = o.driver_id) end as rep,
               (select e.fecha::text from operation_encargos e where e.operation_id = o.id) as enc,
+              (select to_char(o.scheduled_at at time zone ci.timezone, 'HH24:MI') from operation_encargos e join cities ci on ci.id = o.city_id where e.operation_id = o.id and e.modo = 'delivery') as "encH",
               case when o.kind = 'table' then (select w.status from reservation_waitlist w where w.operation_id = o.id order by w.id desc limit 1) end as esp,
               case when o.kind = 'rental' then (select case when pa.base_idem like '%-cobro' then coalesce((select q.detail->>'que' from offsession_charges q where q.idem_key = left(pa.base_idem, -6) and q.detail->>'que' in ('dia', 'tarde')), 'cobro') || ':' else '' end
                   || case when pa.status = 'pendiente' and pa.expires_at <= now() then 'vencida' else pa.status end from payment_actions pa
