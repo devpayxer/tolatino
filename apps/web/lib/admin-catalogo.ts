@@ -39,6 +39,10 @@ export const FORZADOS = `select business_id, kind_override from trans_settings w
   union all select business_id, kind_override from inm_settings where kind_override is not null
   union all select business_id, kind_override from dealer_settings where kind_override is not null`;
 /* CA-7a · Un sugerido apagado por su control, con su subcategoría y su motivo. */
+export type SubPide = { sub: string; es: string; en: string; permiso: string; estados: string[] /* con una regla encendida; US = federal; vacío = en ninguno se puede comprobar */; desde: string | null };
+export const PIDEN = `select s.id as sub, s.name->>'es' as es, coalesce(s.name->>'en', s.name->>'es') as en, p.license_need as permiso, p.control_at as desde,
+       array(select distinct r.scope from license_rules r where r.license_class = p.license_need and r.status = 'on' order by 1) as estados
+  from subcategory_profiles p join subcategories s on s.id = p.subcategory_id where s.category_id = $1 and s.status = 'on' and p.control = 'permiso' order by s.sort, s.id`;
 export type ApagadoAdmin = { id: string; sub: string; subEs: string; subEn: string; name: Bi; control: Control; motivo: Bi | null; permiso: string | null };
 export type DiaPlantilla = { on: boolean; a: number; b: number };
 export type OnbCategoria = { horario?: DiaPlantilla[] | null; ph_nombre?: Bi; ph_item?: Bi };
@@ -53,7 +57,7 @@ export async function categoriaAdmin(id: string) {
   if (!c) return null;
   /* 17 dic (decisión del fundador) · La portada y los mosaicos de fotos ya no salen en la página de la categoría (C-018 → C-021): el Catálogo no los
      ofrece. Lo subido sigue guardado (categories.page_admin y sus fotos, nada se borra). */
-  const [subs, negocios, rapidos, hist, ciudades, otras, familias, tipos, apagados] = await Promise.all([
+  const [subs, negocios, rapidos, hist, ciudades, otras, familias, tipos, apagados, piden] = await Promise.all([
     // 9n · Las fusionadas salen con el nombre de la que las recibió (Separar las devuelve).
     db().query<{ id: string; es: string; en: string; status: string; n: number; equipo: boolean; reason: string | null; into_id: string | null; into_es: string | null; plantillas: number; apagadas: number; familia: string | null; perfil: boolean; tipo: string | null }>(
       `select s.id, s.name->>'es' as es, s.name->>'en' as en, s.status, s.business_type as tipo, s.created_by is not null as equipo, s.status_reason as reason,
@@ -94,12 +98,14 @@ export async function categoriaAdmin(id: string) {
     db().query<ApagadoAdmin>(
       `select t.id::text, s.id as sub, s.name->>'es' as "subEs", coalesce(s.name->>'en', s.name->>'es') as "subEn", t.name, t.control, t.control_reason as motivo, t.license_need as permiso
          from service_templates t join subcategories s on s.id = t.subcategory_id where s.category_id = $1 and t.control <> 'normal' order by s.sort, s.id, t.sort, t.id limit 200`, [id]),
+    // CA-7a (P3) · Las subcategorías enteras que piden permiso, encendida o no la categoría, y en cuántos estados hay con qué comprobarlo (license_rules).
+    db().query<SubPide>(PIDEN, [id]),
   ]);
   // CA-4 · Lo que pide encender la experiencia: al menos una familia encendida y un perfil que la use (la acción lo vuelve a comprobar con la categoría bloqueada).
   const perfiles = familias.rows.filter((f) => f.on).reduce((n, f) => n + f.perfiles, 0);
   return { ...c, slug: slugCat(c.corto), subs: subs.rows, negocios: negocios.rows, rapidos: rapidos.rows.map((x) => x.label), historial: hist,
     ciudades: ciudades.rows.map((x) => ({ ...x, on: !c.off.includes(x.id) })), otras: otras.rows,
-    familias: familias.rows.map((f) => ({ ...f, name: { es: f.name.es, en: f.name.en || f.name.es } })), tipos: tipos.rows, perfiles, apagados: apagados.rows };
+    familias: familias.rows.map((f) => ({ ...f, name: { es: f.name.es, en: f.name.en || f.name.es } })), tipos: tipos.rows, perfiles, apagados: apagados.rows, piden: piden.rows };
 }
 
 /* Historial de lo que el equipo cambió en el catálogo (auditoría, solo inserción). `clave` acota a una categoría. */
@@ -261,6 +267,11 @@ export async function subExperiencia(id: string) {
   if (!s) return null;
   const rubro = rubroDe(s.cat), [perfiles, plantillas, hist, familias, det] = await Promise.all([perfilesDe([id]), plantillasDe([id], false), historial(["subcategory"], id), familiasDe(s.cat, false),
     db().query<DetallePlantilla & { id: string }>(`select id::text, control, control_reason as motivo, license_need as permiso, section as seccion, opts, alias, marks as marcas, age_min as edad, notice as aviso from service_templates where subcategory_id = $1`, [id])]);
+  // CA-7a (P3) · El control de la subcategoría entera, con su plazo para lo ya publicado; y las clases que hoy se pueden comprobar (con alguna regla encendida).
+  const [ctl, cla, est] = await Promise.all([
+    db().query<{ control: "normal" | "permiso"; permiso: string | null; desde: string | null; gracia: string | null }>(`select control, license_need as permiso, control_at as desde, to_char(control_grace_until at time zone 'America/New_York', 'YYYY-MM-DD') as gracia from subcategory_profiles where subcategory_id = $1`, [id]),
+    db().query<{ k: string }>(`select distinct license_class as k from license_rules where status = 'on'`),
+    db().query<{ st: string }>(`select distinct r.scope as st from license_rules r join subcategory_profiles p on p.license_need = r.license_class and p.control = 'permiso' where p.subcategory_id = $1 and r.status = 'on' order by 1`, [id])]);
   const detalle = new Map(det.rows.map(({ id: t, ...x }) => [t, x]));
   const ids = plantillas.map((t) => t.id);
   const usos = new Map((ids.length ? (await db().query<{ id: string; n: number }>(
@@ -269,5 +280,5 @@ export async function subExperiencia(id: string) {
   const etq = s.cat === "NEG-AUTO" ? await rotulosEsp() : undefined; // Revisión E · el rótulo vigente de las etiquetas de Auto, una lectura
   // CA-4 · Qué clase de sugerido acepta la categoría (servicio, plato, producto; lib/catalogo-kinds.ts) y si su perfil cobra al menos de una forma.
   const { main, mods, ...sub } = s, modulos = modulosDe(s.cat, main, Array.isArray(mods) ? mods.map(String) : []);
-  return { ...sub, modulos, kindsMin: kindsMinDe(s.cat), rubro, kinds: [...kindsDe(s.cat)], askOk: [...askDe(s.cat)], bizOk: [...bizDe(s.cat)], familias, perfil, plantillas: plantillas.map((t) => ({ ...t, ...(detalle.get(t.id) ?? SIN_DETALLE), usos: usos.get(t.id) ?? 0 })) as PlantillaAdmin[], historial: hist, etq };
+  return { ...sub, control: ctl.rows[0] ?? null, clasesConRegla: cla.rows.map((x) => x.k), estadosControl: est.rows.map((x) => x.st), modulos, kindsMin: kindsMinDe(s.cat), rubro, kinds: [...kindsDe(s.cat)], askOk: [...askDe(s.cat)], bizOk: [...bizDe(s.cat)], familias, perfil, plantillas: plantillas.map((t) => ({ ...t, ...(detalle.get(t.id) ?? SIN_DETALLE), usos: usos.get(t.id) ?? 0 })) as PlantillaAdmin[], historial: hist, etq };
 }

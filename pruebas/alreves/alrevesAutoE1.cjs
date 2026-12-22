@@ -10,7 +10,7 @@ const AD = 'apps/web/app/panel/acciones-direccion.ts', AA = 'apps/web/lib/onb/al
   VP = 'apps/web/lib/visible-publico.ts', OF = 'apps/web/lib/oficios.ts', M = 'packages/db/migrations/0521_precio_en_toda_categoria.sql', PT = 'apps/web/lib/punto.ts',
   M22 = 'packages/db/migrations/0522_propio_sin_precio.sql', MN = 'apps/web/app/panel/acciones-menu.ts';
 const M36 = 'packages/db/migrations/0536_gratis_en_todos_los_motores.sql';
-const M24 = 'packages/db/migrations/0531_gratis_lo_marca_el_negocio.sql', PGN = 'apps/web/app/panel/[id]/[[...r]]/page.tsx', E = 'moduloConEditor';
+const M24 = require('../lib/ultima-fn.cjs').archivoUltimaFn('perfil_fuerza'), M31 = 'packages/db/migrations/0531_gratis_lo_marca_el_negocio.sql', PGN = 'apps/web/app/panel/[id]/[[...r]]/page.tsx', E = 'moduloConEditor';
 const A = 'altaConServicios', D = 'servicioSinPrecioOculto', P = 'puntoBaseNuncaExacto';
 // [guardián, archivo, texto, defecto, ¿debe caer? (por defecto sí)]
 const casos = [
@@ -121,7 +121,7 @@ const casos = [
   [D, 'apps/web/lib/visitas.ts', 'await topesDeposito(c, negocio, casa?.id ?? null)', '[]'], // se retiene sin mirar la regla
   // 22 dic · la revisión de P: el código postal de ningún estado, «Gratis» en mesas y cursos, y el precio que cambió
   [D, 'apps/web/lib/visitas.ts', 'if (quien.cuenta && !warr && faltaZip(', 'if (false && faltaZip('], // un código postal inventado reserva sin depósito
-  [D, 'apps/web/app/(app)/n/[id]/visita/Visita.tsx', '(!warr && zipMalo(op, s, total, v.casa, es)) || ', ''], // la pantalla no lo dice al elegir la casa
+  [D, 'apps/web/app/(app)/n/[id]/visita/Visita.tsx', ': zipM || compatCasa', ': compatCasa'], // la pantalla no lo dice al elegir la casa
   [D, M36, ' order by c.id limit 1), estado_de_zip3(p_zip))', ' order by c.id limit 1))'], // un vecino fuera de las ciudades de la app, sin estado
   [D, AS, '{ ...sinCobros(p?.a), dep: 0, plan_n: 0 }', 'sinCobros(p?.a)'], // una mesa o un curso «Gratis» no se guarda
   [D, 'apps/web/lib/total-servicio.ts', '(visto === true && !esGratis(s) ?', '(false ?'], // nadie avisa del precio nuevo

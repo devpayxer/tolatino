@@ -149,7 +149,7 @@ export async function avisarHoyGuardados(): Promise<number> {
   const L = (await db().query<{ id: string; negocio: string; nombre: string; titulo: string }>(
     `update business_posts p set hoy_avisado_at = now()
        from (select q.id from business_posts q where q.status = 'live' and q.hidden_at is null and q.hoy_off_at is null and q.hoy_avisado_at is null
-               and q.publish_at > now() - interval '24 hours' and q.publish_at <= now() and post_en_hoy(q)
+               and q.publish_at > now() - interval '24 hours' and q.publish_at <= now() and post_en_hoy(q) and ${NOVEDAD_CONTROL_OK("q")}
              order by q.publish_at limit 20 for update skip locked) s, businesses b
       where p.id = s.id and b.id = p.business_id
       returning p.id::text, p.business_id as negocio, b.name as nombre, p.title as titulo`)).rows;

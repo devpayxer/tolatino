@@ -3411,7 +3411,7 @@ const guardianes = {
     if (!sinComent(`${FI}/Oficios.tsx`).includes("depositoDe(op.pol, s, precio, casa?.topes ?? op.topes)") || !sinComent(`${FI}/visita/Visita.tsx`).includes("const dep = warr ? 0 : depositoVer(op, s, total, auto ? null : v.casa);")) falla(G, `${FI}/visita/Visita.tsx`, 0, "la pantalla dice un depósito que no es el que retiene el servidor (depositoDe con los topes del servidor)");
     // 22 dic (revisión de P) · Un código postal de ningún estado no reserva a $0: se pide corregirlo antes de retener, en el servidor y al elegir la casa; y el estado sale también del prefijo (USPS).
     if (!td.includes('return casa && !casa.estado ? "zip" :') || !/=> topes === "zip" && depositoDe\(pol, s, precio, \[\]\) > 0;/.test(ts) || !sinComent(VS).includes('if (quien.cuenta && !warr && faltaZip(pol, s, calc.cents, topes)) { await c.query("rollback"); return no(REVISA_ZIP.es, REVISA_ZIP.en); }')
-      || !sinComent(`${FI}/visita/Visita.tsx`).includes("(!warr && zipMalo(op, s, total, v.casa, es)) || compatCasa(") || !/estado_de_zip3\(p_zip\)\)$/.test(ultimaFn("estado_de_zip").replace(/\s+/g, " ").replace(/ ?\$\$;?$/, "").trim()) || !op.includes("`coalesce(a.state, estado_de_zip(a.zip))`"))
+      || !["zipM = !auto && !warr ? zipMalo(op, s, total, v.casa, es) : null,", ": zipM || compatCasa("].every((x) => sinComent(`${FI}/visita/Visita.tsx`).includes(x)) || !/estado_de_zip3\(p_zip\)\)$/.test(ultimaFn("estado_de_zip").replace(/\s+/g, " ").replace(/ ?\$\$;?$/, "").trim()) || !op.includes("`coalesce(a.state, estado_de_zip(a.zip))`"))
       falla(G, VS, 0, "una casa con un código postal que no es de ningún estado reserva sin el depósito del negocio en vez de pedir que lo corrija");
     // 22 dic (revisión de P) · Lo marcado «Gratis» se guarda: los validadores de mesas y cursos exigen depósito y pagos, que van en 0 (no ausentes).
     if (!sgG.includes("aV = gratis ? { ...sinCobros(p?.a), dep: 0, plan_n: 0 } : p?.a;")) falla(G, AS, 0, "servicioGuardar no deja marcar «Gratis» una mesa o un curso (faltan depósito y pagos en 0)");
@@ -3873,9 +3873,9 @@ const guardianes = {
     // (2) El origen dentro de la zona de cada candidato, al pedir y al mandar otra vez.
     const ca = una(cuerpoFn(sol, "candAuto"));
     if (!ca.includes("and ($5::float8 is null or (b.geo is not null and b.geo_publico is not null and ST_DWithin(st_setsrid(st_point($6::float8, $5::float8), 4326)::geography, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344)))")
-        || !ca.includes("[negocio, svc, userId, z, og?.lat ?? null, og?.lng ?? null, o.clases ?? []]"))
+        || !ca.includes("[negocio, svc, userId, z, og?.lat ?? null, og?.lng ?? null, o.clases ?? [], og?.texto ?? null]"))
       falla(G, S, 0, "candAuto: con origen, solo es candidato quien lo cubre (punto público del negocio y su radio)");
-    if (!pa.includes('const C = await candAuto(c, userId, f.negocio, s.id, "pq", u.veh || flota ? null : z, { origen: origen ? { lat: origen.lat, lng: origen.lng } : null, clases: clasesFlota(flota) });'))
+    if (!pa.includes('const C = await candAuto(c, userId, f.negocio, s.id, "pq", u.veh || flota ? null : z, { origen: origen ? { lat: origen.lat, lng: origen.lng, texto: origen.texto } : null, clases: clasesFlota(flota) });'))
       falla(G, S, 0, "pedir un traslado valida los elegidos contra los candidatos que cubren el origen");
     if (!cuerpoFn(sol, "solicitudCliente").includes('{ origen, clases: clasesFlota(flotaDe(s.flota)) }')) falla(G, S, 0, "mandar otra vez un traslado (o una flota) usa los mismos candidatos que al pedir");
     // Revisión de C-2b (21 dic): la lista y el envío, con la misma regla del origen (lugarDe con el negocio de la ficha); mandar otra vez, con la zona de
@@ -10907,8 +10907,8 @@ const guardianes = {
         "Planes del hogar: el mismo atajo (el 1 de enero que viene)"],
       ["apps/web/app/admin/acciones-negocios.ts", /^\s*next_review = case when \$2 = 'valid' then \(now\(\) \+ interval '3 months'\)::date else next_review end where id = \$1::bigint`, \[licId, accion, m, s\.id\]\);$/,
         "Licencias: la próxima revisión, a 3 meses de HOY (no de un fin anterior ni es dinero)"],
-      ["apps/web/app/admin/acciones-colas.ts", /^\s*next_review = case when \$2 = 'valid' then \(now\(\) \+ interval '3 months'\)::date else next_review end$/,
-        "Licencias (cola de revisión): la misma próxima revisión a 3 meses de hoy"],
+      ["apps/web/app/admin/acciones-colas.ts", /^\s*next_review = case when \$2 = 'valid' then least\(\(now\(\) \+ interval '3 months'\)::date, coalesce\(\$6::date, expires_on\)\) else next_review end$/,
+        "Licencias (cola de revisión): la misma próxima revisión a 3 meses de hoy, o el día que vence si es antes"],
     ];
     const MES = /\binterval\s*'\s*\d+\s*(?:mons?|months?|years?|y)\b|make_interval\(\s*(?:years|months)\s*=>|'\s*\d+\s*(?:mons?|months?|years?)\s*'::interval/i;
     for (const f of codigo) {
@@ -13549,7 +13549,8 @@ const guardianes = {
       [/const quitadas = !pag \?/, "las fotos que quitó To’Latino se consultan solo con «Tu página»"],
       [/const avOff = !todo \?/, "los avisos del negocio (Más › Lo que te avisamos) solo para el dueño"],
       [/!todo \? null : db\(\)\.query<\{ n: number \}>\(`select count\(\*\)::int as n from support_cases/, "los casos de Soporte del negocio solo para el dueño"],
-      [/pag && \(b\.cat === "NEG-PRO"[^\n]*\? licenciasDe\(id\)/, "las licencias se consultan solo con «Tu página»"],
+      [/\n    pag \? licenciasDe\(id\) : Promise\.resolve\(\[\]\),/, "las licencias se consultan solo con «Tu página»"],
+      [/\n    pag \|\| cat \? permisosDe\(id\) : Promise\.resolve\(SIN_PERMISOS\),/, "qué permisos le faltan se consulta solo con «Tu página» o Lo que vendes"],
       [/const licEq = pag && /, "las licencias del equipo se consultan solo con «Tu página»"],
       [/const tope = !\(ord \|\| cat \|\| pay\) \?/, "el uso del plan Free solo con Hoy, Lo que vendes o Cobros"],
       [/ver: pag \? \{ phone: telefonoBonito/, "el teléfono y el correo del dueño (ver) viajan solo con «Tu página»"],
@@ -13557,7 +13558,7 @@ const guardianes = {
       [/trial: pag && tr && tr\.on/, "la prueba Pro (con sus cifras) viaja solo con «Tu página»"],
       [/about: pag \? b\.about : null, amen: pag \? b\.amen : \[\]/, "Quiénes somos viaja solo con «Tu página»"],
       [/duerme: pag \|\| pay \? seDuerme/, "«Se duerme» solo con «Tu página» o Cobros"],
-      [/lic: !pag \? null :/, "las licencias viajan solo con «Tu página»"],
+      [/lic: !pag \|\| [^\n]*\? null : \{ filas: lic\./, "las licencias viajan solo con «Tu página»"],
     ];
     for (const [re, msg] of gated) if (!re.test(dp)) falla(G, PN, lineaDe(pn, i0), `datosPanel: ${msg}`);
     // Lista PERMITIDA: toda tabla que datosPanel lee («from» o «join») es neutra (lo que el marco del panel necesita para cualquier miembro: el
@@ -21098,6 +21099,7 @@ const guardianes = {
     const SIN_NEGOCIO = [
       [AN, ["exportarNegocios"], "exporta la lista (lectura con motivo y auditoría): no cambia ningún negocio"],
       [ACG, ["etiquetaGuardar"], "el rótulo ES/EN de una etiqueta de Auto de toda la plataforma (esp_etiquetas, 0516): no recibe ni cambia un negocio"],
+      ["apps/web/app/admin/acciones-permisos.ts", ["reglaAgregar", "reglaEstado", "subControl"], "CA-7a: las reglas de permisos de un estado entero y el control de una subcategoría entera (de toda la plataforma): no reciben ni cambian un negocio"],
       ["apps/web/app/admin/acciones-catalogo-sub.ts", ["perfilGuardar", "plantillaAgregar", "plantillaEditar", "plantillaEstado", "plantillaControl", "plantillaMover"], "el catálogo por subcategoría (perfil y servicios sugeridos de toda la plataforma, 0484): no recibe ni cambia un negocio"],
       [PL, ["comisionProgramar", "impuestoProgramar", "ingresosCsv", "margenGuardar", "margenAnular", "margenSimular"], "reglas de toda la ciudad (comisiones, impuestos y Márgenes, con su simulador) o un CSV: no son de un negocio"],
       [ACP, ["compaInterruptor", "compaTope", "compaSimular", "compaMarcar", "compaDesmarcar", "compaNoSupo"], "interruptores y topes de toda la plataforma, el simulador del sandbox y las marcas de calidad de una respuesta (no cambian un negocio); pausar, levantar, la conversación y los números pasan por la regla"],

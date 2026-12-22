@@ -94,8 +94,9 @@ export function PasoD1Auto({ d, up, es, auto }: { d: Borrador; up: Up; es: boole
               <div style={{ flex: 1, minWidth: 0, opacity: m ? 1 : 0.55 }}>
                 <div style={{ font: "700 14px/1.3 Manrope,sans-serif" }}>{es ? t.n[0] : t.n[1]}</div>
                 {t.dur ? <div style={{ marginTop: 3, font: `700 9px/1.45 ${MONO}`, letterSpacing: ".08em", color: "rgba(11,14,18,.6)" }}>{durL(t.dur)}</div> : null}
+                {t.permiso ? <div style={{ marginTop: 3, ...ayuda }}>{E2(`Necesitas: ${t.permiso[0]}.${m ? " Lo mandas a verificar en tu panel; hasta entonces no sale ni se vende." : ""}`, `You need: ${t.permiso[1]}.${m ? " Send it for verification in your dashboard; until then it does not show or get sold." : ""}`)}</div> : null}
               </div>
-              {m ? <Tag tone="neutral">{E2("PON EL PRECIO DESPUÉS", "PRICE LATER")}</Tag> : null}
+              {t.permiso ? <Tag tone="action">{E2("PIDE PERMISO", "PERMIT NEEDED")}</Tag> : m ? <Tag tone="neutral">{E2("PON EL PRECIO DESPUÉS", "PRICE LATER")}</Tag> : null}
             </div>); })}
         </div>); })}
       {cust.map((x, i) => (
@@ -119,7 +120,7 @@ export function SigueAuto({ sigue, es }: { sigue: Sigue[]; es: boolean }) {
   return (
     <div data-sigue-auto style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 8 }}>
       <span style={K}>{E2("PARA EMPEZAR A RECIBIR CLIENTES", "TO START GETTING CUSTOMERS")}{falta.length ? E2(` · FALTAN ${falta.length}`, ` · ${falta.length} LEFT`) : ""}</span>
-      {sigue.map((s) => { const T = SIGUE_T[s.k], t = s.k === "precio" && s.n ? E2(`Pon el precio a tus ${s.n} servicios`, `Set the price of your ${s.n} services`) : E2(T.t[0], T.t[1]); return (
+      {sigue.map((s) => { const T = SIGUE_T[s.k], t = s.que ? E2(`Te falta un permiso: ${s.que[0]}`, `You need a permit: ${s.que[1]}`) : s.k === "precio" && s.n ? E2(`Pon el precio a tus ${s.n} servicios`, `Set the price of your ${s.n} services`) : E2(T.t[0], T.t[1]); return (
         <div key={s.k} role="link" onClick={() => { window.location.href = s.href; }} {...tec(() => { window.location.href = s.href; })} style={{ ...fila, cursor: "pointer" }}>
           <span style={{ width: 34, height: 34, borderRadius: 11, background: s.ok ? "rgba(0,229,196,.14)" : "var(--tl-paper)", display: "grid", placeItems: "center", flex: "none" }}><Icon name={s.ok ? "check" : "chevronRight"} size={16} /></span>
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "700 13.5px/1.3 Manrope,sans-serif" }}>{t}</div><div style={{ marginTop: 2, ...ayuda, fontSize: 12 }}>{E2(T.s[0], T.s[1])}</div></div>

@@ -12,6 +12,7 @@ import type { Persona, Servicio, SvcPanel } from "@/lib/servicios";
 import { citasGuardar, citasModulo, modeloGuardar, servicioGuardar, servicioMover, servicioQuitar, servicioVisible, sillaGuardar, type ServicioIn } from "./acciones-servicios";
 import type { Ctx, Sec } from "./Panel";
 import { ponPrecioNota, ponPrecioTag, sugeridosCatBloques } from "./SugeridosCat";
+import { faltaPermiso } from "./Licencias";
 import { filaHerramientaSP } from "./SaludPro";
 import { filaHerramientaFiesta } from "./Fiestas";
 import { horasL } from "@/lib/fiestas-comun";
@@ -42,7 +43,7 @@ const resL = (c: Ctx, m: number) => (m >= 60 ? c.E2(`${m / 60} h`, `${m / 60} h`
 
 /* Las filas de Lo que vendes para un negocio de citas. */
 export function vendesCitas(c: Ctx): Fila[] {
-  const { E2 } = c, X = S(c), svc = X.servicios.filter((s) => !s.extra), ex = X.servicios.filter((s) => s.extra), vis = svc.filter((s) => !s.oculto && !s.adm).length;
+  const { E2 } = c, X = S(c), svc = X.servicios.filter((s) => !s.extra), ex = X.servicios.filter((s) => s.extra), vis = svc.filter((s) => !s.oculto && !s.adm && !c.d.sinPermiso.includes(s.id)).length;
   const herr = filaHerramientaSP(c) ?? filaHerramientaFiesta(c) ?? filaHerramientaTrans(c) ?? filaHerramientaNoche(c) ?? filaHerramientaEdu(c) ?? filaHerramientaNinos(c) ?? filaHerramientaDeporte(c) ?? filaHerramientaFe(c) ?? filaHerramientaInm(c) ?? filaHerramientaAutos(c);
   // Noche (4na): la lista y las mesas llegan en 4nc (no son «citas»): aquí solo Servicios y «Esta noche».
   const noche = X.rubro === "noche";
@@ -105,8 +106,8 @@ export function serviciosBloques(c: Ctx): Sec {
 }
 function fila(c: Ctx, X: SvcPanel, s: Servicio, j: number, n: number): Fila {
   const { E2 } = c, chair = X.model === "chair", cs = s.hacen.map((h) => h.cents ?? s.cents), lo = cs.length ? Math.min(...cs) : s.cents, hi = cs.length ? Math.max(...cs) : s.cents;
-  if (X.rubro === "noche" && s.k && !s.extra) return filaNoche(c, s, j, n);
-  if (X.rubro === "fe" && s.k && !s.extra) return filaFe(c, s, j, n);
+  if (X.rubro === "noche" && s.k && !s.extra) return { ...filaNoche(c, s, j, n), ...(s.adm == null ? faltaPermiso(c, s.id) ?? {} : {}) };
+  if (X.rubro === "fe" && s.k && !s.extra) return { ...filaFe(c, s, j, n), ...(s.adm == null ? faltaPermiso(c, s.id) ?? {} : {}) };
   const precio = s.gratis ? E2("Gratis", "Free") : s.k === "pct" ? `${s.cents / 100} %` : s.k === "free" ? E2("Gratis con seguro", "Free with insurance") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : X.rubro && s.k === "cons" && !s.cents ? E2("Gratis", "Free")
     : s.k === "fijo" && s.a?.gov ? `${fp(s.cents + s.a.gov)}${E2(" total", " total")}` : s.k === "hora" ? `${fp(s.cents)}/h` : s.extra ? `+${fp(s.cents)}` : chair && cs.length && lo !== hi ? `${fp(lo)}–${fp(hi)}` : `${s.desde ? E2("desde ", "from ") : ""}${fp(chair && cs.length ? lo : s.cents)}`;
   return {
@@ -116,6 +117,7 @@ function fila(c: Ctx, X: SvcPanel, s: Servicio, j: number, n: number): Fila {
     ...(s.adm == null ? ponPrecioTag(c, X.sug, s.id) ?? {} : {}),
     onClick: () => c.det(`svc:${s.id}`),
     acts: [...(j > 0 ? [{ l: E2("Subir", "Up"), v: "soft", onClick: () => c.run(() => servicioMover(c.d.id, s.id, -1)) }] : []), ...(j < n - 1 ? [{ l: E2("Bajar", "Down"), v: "soft", onClick: () => c.run(() => servicioMover(c.d.id, s.id, 1)) }] : [])],
+    ...(s.adm == null ? faltaPermiso(c, s.id) ?? {} : {}), // CA-7a · sin su permiso no sale: lo dice y lleva a Tus licencias
   };
 }
 

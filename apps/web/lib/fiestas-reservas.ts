@@ -1,5 +1,6 @@
 import "server-only";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
+import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { contexto, type Ctx } from "./citas";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, SWEEP, type Retenida } from "./cobros";
@@ -163,6 +164,8 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
              from businesses v, businesses b where v.id = $1 and v.status = 'active' and v.category_id = 'NEG-FIESTA' and b.id = $3`, [d.id, zone, negocio])).rows[0];
       if (!r) { await c.query("rollback"); return no("Esa dirección ya no está. Elige otra.", "That address is gone. Pick another."); }
       if (!r.ok) { await c.query("rollback"); return no(`Queda fuera de la zona de ${x.name} (hasta ${zone} millas).`, `It is outside ${x.name}'s area (up to ${zone} miles).`); }
+      // CA-7a (P4) · La fiesta es donde diga el cliente: lo que pide permiso lo pide también en ese estado.
+      if (!(await atiendeEnDestino(c, s.id, d.k === "casa" ? { dir: d.id } : { negocio: d.id }))) { await c.query("rollback"); return no(SIN_PERMISO_AHI.es, SIN_PERMISO_AHI.en); }
       donde = { k: d.k, id: d.id, t: r.t, mi: r.mi };
     }
     const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'party' and status in ('pending', 'change_proposed')`, [userId])).rows[0]?.n ?? 0;

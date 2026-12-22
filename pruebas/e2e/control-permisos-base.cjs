@@ -5,7 +5,10 @@
 //   2. al pasar la fecha se oculta sin que nadie toque la licencia; una cita ya confirmada sigue;
 //   3. un estado sin regla = apagado, con un negocio fuera de PA; nunca vale la regla ni la licencia de otro estado; el licor lo decide su motor;
 //   5. un cambio de control en el Super Admin vale en la siguiente consulta para lo ya creado, con cat:encender, motivo y auditoría;
-//   P3. una subcategoría en permiso no oculta lo ya publicado; lo nuevo y lo que no tiene subcategoría (con todas en permiso) sí lo piden.
+//   P3. con la categoría apagada el control no actúa; al encenderla, lo de antes sigue y lo nuevo lo pide; apagar y encender no exime;
+//      una subcategoría en permiso no oculta lo ya publicado; lo nuevo y lo que no tiene subcategoría (con todas en permiso) sí lo piden.
+//   P2. fusionar o separar subcategorías no quita el permiso, y lo dice en ES/EN; la lista de negocios en permiso, leída una vez, da lo mismo fila a fila que preguntar por cada artículo;
+//      los avisos a quien sigue un negocio no nombran una oferta que su control no deja salir.
 // Guardián: controlEnTodoLector. La pantalla y el enlace directo: control-permisos.
 // Uso: PRUEBAS_DB_CONT=… node pruebas/e2e/control-permisos-base.cjs (solo la base; no hace falta el servidor)
 const ENT = require('../lib/entorno.cjs');
@@ -255,7 +258,24 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', HOG = 'plomeria-r
       const nuevo = async (sub) => (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, sell, subcategory_id) values ($1, 'svc', '{"es":"Nuevo","en":"New"}', 5000, 'fijo', 60, true, $2) returning id::text`, [HOG, sub])).id;
       const nSub = await nuevo(subs[0]), nLibre = await nuevo(null), ver = async (id) => (await v1(`select (${VP.SERVICIO_VIVO('i')}) as v from items i where i.id = $1`, [id])).v;
       const pone = (s) => q(`update subcategory_profiles set control = 'permiso', license_need = $2 where subcategory_id = any($1::text[])`, [s, CLASE]);
-      await pone([subs[0]]);
+      // Con la categoría apagada (una carga la trae así) el control no actúa todavía: ni la regla ni la lista, y sin fecha.
+      const enc = (v) => q(`update categories set catalog_on = $1 where id = 'NEG-HOGAR'`, [v]), en = async () => (await v1(`select coalesce(to_jsonb(control_at)#>>'{}', '') as a from subcategory_profiles where subcategory_id = $1`, [subs[0]])).a;
+      await enc(false); await pone([subs[0]]);
+      ok(await ver(nSub) && await ver(viejo) && (await en()) === '' && !(await v1(`select $1 = any (subcategorias_en_permiso()) as v`, [subs[0]])).v, 'apagada la categoría: lo nuevo sale como hoy y el control todavía no tiene fecha');
+      const pub = (id, min) => q(`update items set created_at = now() + make_interval(mins => $2) where id = $1`, [id, min]);
+      await pub(nSub, -1); await enc(true); const a1 = await en();
+      ok(a1 !== '' && await ver(nSub) && await ver(viejo), 'al encenderla por primera vez, la base pone la fecha y lo publicado antes sigue');
+      await pub(nSub, 1); ok(!(await ver(nSub)), 'lo nuevo desde ese momento pide el permiso');
+      // Apagar y encender no exime: la transacción de la prueba tiene un solo reloj, así que la fecha se atrasa un día (sin su disparador) para ver que no se mueve.
+      await q(`alter table subcategory_profiles disable trigger subcategory_profiles_control`); await q(`update subcategory_profiles set control_at = control_at - interval '1 day' where subcategory_id = $1`, [subs[0]]); await q(`alter table subcategory_profiles enable trigger subcategory_profiles_control`);
+      const a2 = await en(); await pub(nSub, -60);
+      ok(!(await ver(nSub)), 'publicado sin permiso con el control puesto: no sale');
+      await enc(false); ok(await ver(nSub), 'apagada otra vez, sale como hoy'); await enc(true);
+      ok((await en()) === a2 && a2 !== a1 && !(await ver(nSub)), 'y al volver a encenderla no queda dado por bueno: la fecha es la de la primera vez');
+      await q(`update subcategory_profiles set control_at = now() + interval '1 day' where subcategory_id = $1`, [subs[0]]); ok((await en()) === a2, 'nadie escribe esa fecha');
+      // Moverla a una categoría encendida también la empieza.
+      await enc(false); await q(`update subcategory_profiles set control = 'normal' where subcategory_id = $1`, [subs[0]]); ok((await en()) === '', 'volver a normal la borra'); await pone([subs[0]]); await enc(true);
+      await pub(nSub, 1);
       ok(await ver(viejo) && await ver(suelto), 'poner una subcategoría en permiso no oculta nada de lo ya publicado');
       ok(!(await ver(nSub)) && await ver(nLibre), 'lo nuevo de ella sí lo pide; lo que no tiene subcategoría, no mientras el negocio tenga otra sin control');
       await pone(subs);
@@ -264,6 +284,67 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', HOG = 'plomeria-r
       await q(`update licenses set status = 'expired' where business_id = $1 and kind = $2`, [HOG, KIND]);
       await q(`update subcategory_profiles set control_grace_until = now() - interval '1 minute' where subcategory_id = any($1::text[])`, [subs]);
       ok(!(await ver(viejo)) && !(await ver(suelto)), 'pasado el plazo que se ponga, lo de antes también lo pide');
+    });
+    /* ── P2 · Fusionar y separar no quitan el permiso (subFusionar y subSeparar reales, y la base sola) ── */
+    await deshecho(async () => {
+      const [A, B] = (await q(`select s.id from subcategories s join subcategory_profiles p on p.subcategory_id = s.id where s.category_id = 'NEG-HOGAR' and s.status = 'on' order by s.sort, s.id limit 2`)).rows.map((x) => x.id);
+      let lengua = 'es'; const AC = cargarApp('apps/web/app/admin/acciones-catalogo.ts', { ...st, 'next/cache': { revalidatePath() {} }, 'apps/web/lib/idioma.ts': { idioma: async () => lengua }, 'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => ({ id: yo }) },
+        'apps/web/lib/admin.ts': { staff: async () => ({ id: yo, puede: (_m, a) => a === 'editar' || a === 'ver' }), auditar: async () => undefined } });
+      await q(`update categories set catalog_on = true where id = 'NEG-HOGAR'`); await q(`update subcategories set business_type = (select business_type from subcategories where id = $2) where id = $1`, [B, A]);
+      const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, sell, subcategory_id, created_at) values ($1, 'svc', '{"es":"Con permiso","en":"With permit"}', 5000, 'fijo', 60, true, $2, now() + interval '1 minute') returning id::text`, [HOG, A])).id;
+      const VP = cargar('apps/web/lib/visible-publico.ts'), sale = async () => (await v1(`select (${VP.SERVICIO_VIVO('i')}) as v from items i where i.id = $1`, [it])).v, en = async () => (await v1(`select subcategory_id as s from items where id = $1`, [it])).s;
+      const pon = (s, need) => q(`update subcategory_profiles set control = $2, license_need = $3 where subcategory_id = $1`, [s, need ? 'permiso' : 'normal', need]);
+      const atrasa = async (s, dias) => { await q(`alter table subcategory_profiles disable trigger subcategory_profiles_control`); await q(`update subcategory_profiles set control_at = now() - make_interval(days => $2) where subcategory_id = $1`, [s, dias]); await q(`alter table subcategory_profiles enable trigger subcategory_profiles_control`); };
+      await pon(A, CLASE); ok(!(await sale()), 'en su subcategoría, sin licencia, no sale');
+      let r = await AC.subFusionar(A, B, 'Prueba'); ok(!r.ok && /No se fusiona: .* pide un permiso y .* no pide el mismo/.test(r.mensaje) && (await en()) === A && !(await sale()), `fusionarla en una normal se rechaza y nada se mueve (${r.mensaje})`);
+      lengua = 'en'; r = await AC.subFusionar(A, B, 'Prueba'); ok(!r.ok && /^They can’t be merged: .* needs a permit/.test(r.mensaje), `y en inglés (${r.mensaje})`); lengua = 'es';
+      ok(/subcategory_merges_control\|23514/.test(await cod(`select catalogo_fusionar($1, $2, $3::uuid, 'Prueba')`, [A, B, yo])), 'la rechaza la base, no solo la pantalla');
+      await pon(B, 'pesticida_prueba'); r = await AC.subFusionar(A, B, 'Prueba'); ok(!r.ok && /no pide el mismo/.test(r.mensaje), 'con otro permiso, tampoco');
+      await q(`update categories set catalog_on = false where id = 'NEG-HOGAR'`); await pon(B, null); r = await AC.subFusionar(A, B, 'Prueba'); ok(!r.ok && /no pide el mismo/.test(r.mensaje), 'con la categoría apagada tampoco: el permiso volvería a faltar al encenderla'); await q(`update categories set catalog_on = true where id = 'NEG-HOGAR'`);
+      await pon(B, CLASE); await atrasa(A, 2); r = await AC.subFusionar(A, B, 'Prueba'); ok(!r.ok && /desde antes o con menos plazo/.test(r.mensaje), `en una que lo pide desde después, tampoco: daría por bueno lo publicado entre medias (${r.mensaje})`);
+      await atrasa(B, 2); await q(`update subcategory_profiles set control_grace_until = now() + interval '1 day' where subcategory_id = $1`, [A]); r = await AC.subFusionar(A, B, 'Prueba'); ok(!r.ok && /desde antes o con menos plazo/.test(r.mensaje), 'ni en una con más plazo');
+      await q(`update subcategory_profiles set control_grace_until = null where subcategory_id = $1`, [A]); r = await AC.subFusionar(A, B, 'Prueba'); ok(r.ok && (await en()) === B && !(await sale()), 'en una con el mismo permiso sí, y sigue sin salir');
+      r = await AC.subSeparar(A, 'Prueba'); ok(r.ok && (await en()) === A && !(await sale()), 'y separarla la deja igual');
+      // Separar: la que lo recibió pasó a pedir permiso después de fusionar.
+      await pon(A, null); await pon(B, null); r = await AC.subFusionar(A, B, 'Prueba'); ok(r.ok && await sale(), 'dos normales se fusionan como siempre');
+      await pon(B, CLASE); await atrasa(B, 2); ok(!(await sale()), 'el permiso puesto después alcanza lo fusionado');
+      r = await AC.subSeparar(A, 'Prueba'); ok(!r.ok && /No se separa: .* después de fusionarlas/.test(r.mensaje) && (await en()) === B && !(await sale()), `separar no lo quita (${r.mensaje})`);
+      await pon(A, CLASE); await atrasa(A, 2); r = await AC.subSeparar(A, 'Prueba'); ok(r.ok && !(await sale()), 'con el mismo permiso en la otra, se separa y sigue sin salir');
+      // Una normal que se fusionó en otra que YA lo pedía: separar solo deshace.
+      await pon(A, null); r = await AC.subFusionar(A, B, 'Prueba'); ok(r.ok && !(await sale()), 'una normal fusionada en una con permiso lo pide'); r = await AC.subSeparar(A, 'Prueba'); ok(r.ok && await sale(), 'y separarla la deja como estaba');
+      ok(/no se mueve de categor/.test(await conSp(() => C.query(`update subcategories set category_id = 'NEG-AUTO' where id = $1`, [B])).then(() => 'pasó', (e) => e.message)), 'una subcategoría con perfil (y su permiso) no se mueve a otra categoría');
+    });
+
+    /* ── Los negocios en permiso, una vez por consulta: el mismo resultado, fila a fila ── */
+    await deshecho(async () => {
+      const VP = cargar('apps/web/lib/visible-publico.ts'), nuevo = VP.CONTROL_OK('i'), viejo = nuevo.replace("i.business_id <> all ((select negocios_en_permiso())::text[])", 'not negocio_en_permiso(i.business_id)');
+      ok(nuevo !== viejo, 'la regla de antes, para comparar');
+      const compara = async () => v1(`select count(*)::int as n, count(*) filter (where (${nuevo}) is distinct from (${viejo}))::int as distintos, count(*) filter (where not (${nuevo}))::int as fuera from items i`);
+      const lista = async () => v1(`select count(*) filter (where negocio_en_permiso(b.id))::int as n, count(*) filter (where negocio_en_permiso(b.id) is distinct from (b.id = any (negocios_en_permiso())))::int as distintos from businesses b`);
+      const a = await compara(); ok(a.distintos === 0, `sin subcategorías en permiso: ${a.n} artículos, 0 distintos`);
+      // La mitad de las subcategorías con perfil de dos categorías, y negocios con todas, algunas o ninguna en permiso; lo suyo sin subcategoría, nuevo.
+      await q(`update categories set catalog_on = true where id in ('NEG-HOGAR', 'NEG-AUTO')`);
+      const S = (await q(`select p.subcategory_id as s from subcategory_profiles p join subcategories s on s.id = p.subcategory_id where s.category_id in ('NEG-HOGAR', 'NEG-AUTO') order by 1`)).rows.map((x) => x.s), P = S.filter((_, k) => k % 2 === 0), N = S.filter((_, k) => k % 2 === 1);
+      await q(`update subcategory_profiles set control = 'permiso', license_need = $2 where subcategory_id = any ($1::text[])`, [P, CLASE]);
+      await q(`with b as (select id, row_number() over (order by id) as k from businesses) update businesses x set subcategory_ids = case b.k % 4 when 0 then array[$1, $2] when 1 then array[$1, $3] when 2 then array[$3] else '{}' end from b where b.id = x.id`, [P[0], P[1], N[0]]);
+      await q(`update items set created_at = now() + interval '1 minute' where id % 2 = 0`);
+      const l = await lista(), c = await compara(); ok(l.n > 0 && l.distintos === 0, `la lista son los mismos ${l.n} negocios`); ok(c.distintos === 0 && c.fuera > 0, `${c.n} artículos, ${c.fuera} fuera, 0 distintos`);
+      const plan = (await q(`explain select i.id from items i where ${nuevo}`)).rows.map((x) => x['QUERY PLAN']).join('\n');
+      ok(!/negocio_en_permiso\(/.test(plan) && (plan.match(/InitPlan/g) ?? []).length >= 3, 'y las tres listas se leen una vez por consulta');
+    });
+
+    /* ── Los avisos a quien sigue el negocio ── */
+    await deshecho(async () => {
+      const mandados = [], AV = { avisarMuchos: async (ids, tpl, v, o) => { mandados.push({ n: ids.length, tpl, t: v.es.titulo, id: o.ref[1] }); } }, ST2 = { 'apps/web/lib/db.ts': { ...DB, txAuditada: (al, f) => conSp(async () => { const r = await f(C); if (r.ok && al) await al(C, r); return r; }) } }, NV = cargarApp('apps/web/lib/novedades.ts', { ...ST2, 'apps/web/lib/avisos.ts': AV }), HY = cargarApp('apps/web/lib/hoy.ts', { ...ST2, 'apps/web/lib/avisos.ts': AV });
+      const p = await v1(`select p.id::text, p.business_id as b, p.item_id::text as item from business_posts p where p.item_id is not null and post_en_vivo(p) order by p.id limit 1`);
+      await q(`update business_posts set hoy_avisado_at = now()`); await q(`update business_posts set hoy_avisado_at = null, hoy_off_at = null, followers_notified_at = null, publish_at = now() - interval '1 hour', ends_at = now() + interval '1 day' where id = $1`, [p.id]);
+      await q(`insert into follows (follower_user_id, target_kind, target_id) select $1::uuid, 'business', $2 where not exists (select 1 from follows where follower_user_id = $1::uuid and target_kind = 'business' and target_id = $2 and ended_at is null)`, [cliente, p.b]);
+      ok((await v1(`select post_en_hoy(p) as v from business_posts p where id = $1`, [p.id])).v, 'una oferta ligada a un artículo, en Hoy');
+      await q(`update items set template_id = $2 where id = $1`, [p.item, TP.id]);
+      await HY.avisarHoyGuardados(); const r = await NV.avisarSeguidores(p.b, p.id, yo);
+      ok(mandados.length === 0 && !r.ok && /ya está en vivo/.test(r.msg.es), `sin su permiso, ni «Hoy» ni el aviso del dueño la nombran (${r.msg?.es})`);
+      await licencia(p.b); await HY.avisarHoyGuardados(); const s = await NV.avisarSeguidores(p.b, p.id, yo);
+      ok(s.ok && mandados.length === 2 && mandados.every((x) => x.id === p.id && x.n >= 1), 'con su licencia, los dos salen una vez');
     });
     console.log('CONTROL-PERMISOS-BASE en verde');
   } finally { await C.query('rollback').catch(() => undefined); await C.end(); }
