@@ -143,3 +143,7 @@ despacho) y las preguntas nuevas al cliente fuera de las de hoy (`ask`): el voca
 - **CA-7b · Formas de cobro que faltan:** Belleza (361), Bienes Raíces (283), Venta de Autos (219), Profesionales (180), Deporte (163), Niños (114), Doctores (76), Transporte
   (73), Cursos (60) y Noche (10). Solo donde un motor las cobra de verdad.
 - **Se enciende por categoría**, cuando la suya esté completa; no se espera a las 16.
+- **Lo que ya entrega Catálogo para CA-7a** (rama `claude/sweet-hamilton-691dvp`, c6b8dcd, `docs/diseno/plan/carga/`): 5,081 de 7,157 sugeridos listos para cargar; 487 en
+  «abogado» (no se cargan), 292 en «permiso» y 30 «normal» con aviso; el resto espera su forma de cobro. Cada uno trae `control` (grupo, porqué, permiso, reglas por
+  `ambito` US o `estado`). Faltan **31 clases de licencia** en `license_kinds` (`carga/tres-grupos.md`), y las que existen son casi todas `pa_*`: pasan a clase general + regla
+  por estado. `fmc_oti` ya existe: no crear otra. Las claves internas que nombran PA no se muestran nunca. Los 48 productos de Belleza esperan su editor.
