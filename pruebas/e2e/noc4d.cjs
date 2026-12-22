@@ -13,6 +13,8 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
 const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql('delete from otp_codes'); const a = await api(p, '/api/cuenta/codigo', { telefono: tel }); await api(p, '/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba }); };
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
 const vis = async (l) => { const n = await l.count(); for (let i = 0; i < n; i++) if (await l.nth(i).isVisible()) return l.nth(i); return null; };
+// Tras un toque la pantalla se repinta: se espera a que salga (hasta 6 s) en vez de mirar una sola vez.
+const sale = async (l) => { for (let i = 0; i < 24; i++) { const x = await vis(l); if (x) return x; await new Promise((r) => setTimeout(r, 250)); } return null; };
 const clic = async (l) => { for (let i = 0; i < 24; i++) { const x = await vis(l); if (x) return x.click(); await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l + ' · la página dice: ' + (await l.page().locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)); };
 const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); if (x === v) return x; await new Promise((r) => setTimeout(r, 250)); } return x; };
 const MARISOL = "(select id from users where phone = '+15705550122')";
@@ -44,7 +46,7 @@ const AY = (n, col) => sql(`select ${col} from help_requests h join operations o
   ok(!!(await vis(m.getByText('Fui sin reservar · Pagué en la puerta'))), 'visitante: «Fui sin reservar · Pagué en la puerta»');
   ok(!!(await vis(m.getByText('PAGASTE EN LA APP'))) && !!(await vis(m.getByText('PERSONAS'))), 'dato de la reserva: personas y lo pagado en la app');
   await clic(m.getByRole('radio', { name: /2 estrellas|2 stars/ }).or(m.getByRole('button', { name: /^2$/ })).first()).catch(async () => { await m.locator('[aria-label*="2"]').first().click(); });
-  for (const t of ['¿COBRARON EL COVER PUBLICADO?', '¿LA FILA FUE LA QUE DECÍA?', '¿REGLAS CLARAS?', '¿TE SENTISTE SEGURO?', '¿LA MÚSICA FUE LA ANUNCIADA?', 'TRATO EN LA PUERTA']) ok(!!(await vis(m.getByText(t))), t);
+  for (const t of ['¿COBRARON EL COVER PUBLICADO?', '¿LA FILA FUE LA QUE DECÍA?', '¿REGLAS CLARAS?', '¿TE SENTISTE SEGURO?', '¿LA MÚSICA FUE LA ANUNCIADA?', 'TRATO EN LA PUERTA']) ok(!!(await sale(m.getByText(t))), t);
   const grupo = async (t, o) => clic(m.getByText(t).locator('xpath=ancestor::div[1]/following-sibling::*[1]').getByText(o, { exact: true }).or(m.locator(`[aria-label="${t}"]`).getByText(o, { exact: true })));
   await grupo('¿COBRARON EL COVER PUBLICADO?', 'Cobraron más').catch(async () => { await clic(m.getByText('Cobraron más', { exact: true })); });
   await grupo('¿LA FILA FUE LA QUE DECÍA?', 'Mucho más').catch(async () => { await clic(m.getByText('Mucho más', { exact: true })); });
