@@ -157,7 +157,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     // PERM · Lo que trae pedidosHoy (nombres, montos) es de «Hoy y pedidos»: Lo que vendes › Pedidos (que pide «cat») solo lo recibe con «ord».
     hoy: ord && (ruta.sec === "hoy" || (ruta.sec === "mod" && ruta.sub === "pedidos")) ? await pedidosHoy(d.id, ruta.sec === "hoy" ? { h: sp.h, q, modo: sp.m, quien: sp.l, prog: sp.p === "1", antes: typeof sp.antes === "string" ? sp.antes : null } : {}) : undefined,
     lista: ord && ruta.sec === "cli" && sp.t !== "rsv" ? await pedidosLista(d.id, f, q, typeof sp.antes === "string" ? sp.antes : null) : undefined, f, q,
-    det: ruta.det?.startsWith("ped:") ? await pedidoNegocio(d.id, ruta.det.slice(4)) : undefined,
+    det: ruta.det?.startsWith("ped:") ? await pedidoNegocio(d.id, ruta.det.slice(4), !!acc.soloVer) : undefined,
     aj: ruta.sec === "mod" || ruta.sec === "dlv" ? await ajustesPedidos(d.id) : undefined,
     drv: ruta.sec === "dlv" ? await (await import("@/lib/drive-panel")).driveAjustes(d.id) : undefined, // 9dd-6 · DoorDash de respaldo (null con «reparto.drive» apagado)
     ayuda: ruta.det?.startsWith("ped:") && ord ? await ayudaPanel(d.id, ruta.det.slice(4)) : undefined,

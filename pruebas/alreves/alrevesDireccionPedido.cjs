@@ -1,0 +1,37 @@
+// Prueba al revés del guardián direccionDelPedido (22 dic: dónde vive cada quien, en un pedido).
+// Se inyecta el defecto, el guardián debe fallar con SU mensaje ([direccionDelPedido]); se restaura.
+const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ, G = 'direccionDelPedido';
+const L = 'apps/web/lib/', LU = L + 'lugar-pedido.ts', PE = L + 'pedidos.ts', PI = L + 'pedir.ts';
+const casos = [
+  [G, LU, "interval '24 hours'", "interval '24 days'"],
+  [G, LU, " and hr.status <> 'resolved'", ''],
+  [G, LU, "(${UN_DIA_MAS(o)}), false)`;\n/*", "(${UN_DIA_MAS(o)}), true)`;\n/*"],
+  [G, LU, "'zip', ${o}.details->'to'->'zip',", "'street', ${o}.details->'to'->'street', 'zip', ${o}.details->'to'->'zip',"],
+  [G, LU, "- 'to' - 'drop')", "- 'to')"],
+  [G, PE, 'const VE = soloVer ? "false" : VE_AL_CLIENTE("o");', 'const VE = VE_AL_CLIENTE("o");'],
+  [G, PE, '${DETALLES_PARA_NEGOCIO("o", VE)} as details', 'o.details'],
+  [G, PE, 'case when ${VE} then u.phone end as phone', 'u.phone'],
+  [G, 'apps/web/app/panel/[id]/[[...r]]/page.tsx', 'pedidoNegocio(d.id, ruta.det.slice(4), !!acc.soloVer)', 'pedidoNegocio(d.id, ruta.det.slice(4))'],
+  ...['pedir', 'mercado', 'apartados', 'evento-privado', 'rentas', 'reservas', 'correo/recibos'].map((f) => [G, `${L}${f}.ts`, 'b.works_from_home and not ${VE_LA_CASA("o")} then null', "b.works_from_home and o.status not in ('confirmed', 'done') then null"]),
+  [G, PI, 'const nCli = notaLinea(p.nota);', 'const nCli = { ok: true as const, nota: String(p.nota ?? "") };'],
+];
+let bien = 0, total = 0;
+const correr = (g) => {
+  try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }
+  catch (e) { const l = String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${g}]`)) ?? ''; return [!!l, l]; }
+};
+const informe = (g, que, [falla, out]) => { total++; console.log(`  ${falla ? '✓' : '✗'} ${g} al revés (${que})${out ? ' → ' + out.trim().slice(0, 170) : ''}`); if (falla) bien++; };
+for (const [g, f, a, b] of casos) {
+  const ruta = path.join(R, f);
+  if (!fs.existsSync(ruta)) { total++; console.log(`  ✗ ${g}: no existe ${f}`); continue; }
+  const orig = fs.readFileSync(ruta, 'utf8');
+  if (!orig.includes(a)) { total++; console.log(`  ✗ ${g}: no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  let r; try { r = correr(g); } finally { fs.writeFileSync(ruta, orig); }
+  informe(g, `${f.split('/').pop()}: ${a.trim().slice(0, 50)}`, r);
+}
+let limpio = require('../lib/alreves-fin.cjs')(R, { mostrar: true });
+console.log(`\n${bien}/${total} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+if (bien !== total || !limpio) process.exit(1);

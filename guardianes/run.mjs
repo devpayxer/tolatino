@@ -4065,7 +4065,7 @@ const guardianes = {
     const app = archivos.filter((x) => /^apps\/web\/(lib|app)\/.*\.(ts|tsx)$/.test(x) && !x.startsWith("apps/web/lib/datos/"));
     for (const f of archivos.filter((x) => /^(apps|packages)\//.test(x) && /\.(ts|tsx|mjs|cjs|js|sql)$/.test(x) && !x.startsWith("packages/db/migrations/"))) if (/geo_publico\s*=(?!=)/.test(sinComent(f))) falla(G, f, 0, "geo_publico lo escribe solo la base (su disparador): la app no lo toca");
     // (2) El punto exacto, en lista cerrada. Cada entrada: archivo → los fragmentos EXACTOS que pueden nombrar b.geo, con su motivo.
-    const CONF_GEO = "(case when o.status in ('confirmed', 'done') then b.geo else b.geo_publico end)::geometry";
+    const CONF_GEO = '(case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry'; // aceptada y un día más (lib/lugar-pedido.ts, guardián direccionDelPedido)
     const EXACTO = {
       "apps/web/lib/inmuebles.ts": ["and not b.works_from_home and b.geo is not null", "st_dwithin(pl.geom, b.geo, 60)"], // el panel del negocio, al guardar su propiedad
       "apps/web/lib/admin-negocios.ts": ["st_distance(b.geo, ci.center)", "st_y(b.geo::geometry) as lat, st_x(b.geo::geometry) as lng"], // Super Admin
@@ -4101,7 +4101,7 @@ const guardianes = {
       L.forEach((l, i) => { for (const x of l.matchAll(/\b(b|o)\.address\b/g)) {
         const antes = l.slice(0, x.index), desp = l.slice(x.index + x[0].length);
         if (/[:?!(]\s*$/.test(antes) || /^\s*(\?|\.|\)|&&|\|\||!==|===)/.test(desp) || /^ is (not )?null/.test(desp)) continue; // una propiedad del código, o solo si existe
-        if (GUARDA.test(antes) && /^ end/.test(desp)) { if (!/case when (b|o)\.works_from_home( and o\.status not in \('confirmed', 'done'\))? then null else $/.test(antes)) falla(G, f, i + 1, "la guarda de la dirección es «trabaja desde casa» (antes de confirmar) o «trabaja desde casa y la operación no está confirmada ni terminada»"); continue; }
+        if (GUARDA.test(antes) && /^ end/.test(desp)) { if (!/case when (b|o)\.works_from_home( and o\.status not in \('confirmed', 'done'\)| and not \$\{VE_LA_CASA\("o"\)\})? then null else $/.test(antes)) falla(G, f, i + 1, "la guarda de la dirección es «trabaja desde casa» (antes de confirmar) o «trabaja desde casa y la operación no está confirmada ni terminada»"); continue; }
         if (!(f in QUEDA)) falla(G, f, i + 1, "lee la dirección escrita del negocio sin su guarda: «case when b.works_from_home then null else b.address end» (o, con la operación, «… and o.status not in ('confirmed', 'done') …»); si es del propio negocio, del equipo o de un pedido ya aceptado, va a la lista cerrada del guardián");
       } });
     }
@@ -10596,7 +10596,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
