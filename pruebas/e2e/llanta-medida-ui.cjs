@@ -216,6 +216,13 @@ const VISTAS = [{ k: 'telefono', w: 390, h: 844, mobile: true }, { k: 'escritori
     try { await btn.click(); } catch (e) {
       console.log('  · botón tapado:', JSON.stringify(await btn.evaluate((b) => { const r = b.getBoundingClientRect(), a = b.closest('aside')?.getBoundingClientRect(), x = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
         return { boton: [r.x, r.y, r.width, r.height], detalle: a && [a.x, a.y, a.width, a.height], ventana: [innerWidth, innerHeight], scroll: [scrollY, document.documentElement.scrollHeight], encima: x && x.outerHTML.slice(0, 200) }; }).catch(() => null)));
+      // ¿La ventana baja por dentro? Con la app tal cual, y con la rueda del ratón (lo que hace una persona).
+      const mide = () => btn.evaluate((b) => { const d = b.closest('[role="dialog"]'); if (!d) return null; const a = d.scrollTop; d.scrollTop = 9999; const max = d.scrollTop, y = b.getBoundingClientRect().y, h = document.elementFromPoint(b.getBoundingClientRect().x + 40, y + 20); return { antes: a, alto: d.clientHeight, contenido: d.scrollHeight, baja: max, botonY: y, bajoElPunto: h && h.textContent.slice(0, 40), foco: document.activeElement?.tagName }; }).catch((x) => String(x));
+      console.log('  · la ventana:', JSON.stringify(await mide())); await de.waitForTimeout(600);
+      console.log('  · 600 ms después:', JSON.stringify(await btn.evaluate((b) => ({ scroll: b.closest('[role="dialog"]')?.scrollTop, y: b.getBoundingClientRect().y })).catch(() => null)));
+      await de.mouse.move(600, 500).catch(() => undefined); await de.mouse.wheel(0, 900).catch((x) => console.log('  · sin rueda:', String(x).slice(0, 80))); await de.waitForTimeout(600);
+      console.log('  · con la rueda:', JSON.stringify(await btn.evaluate((b) => ({ scroll: b.closest('[role="dialog"]')?.scrollTop, y: b.getBoundingClientRect().y })).catch(() => null)));
+      console.log('  · clic directo:', await btn.click({ timeout: 5000 }).then(() => 'sí', (x) => 'no · ' + String(x).split('\n')[0].slice(0, 120)));
       await de.screenshot({ path: path.join(ENT.OUT ?? process.env.TMPDIR ?? '/tmp', 'llanta-boton-tapado.png') }).catch(() => undefined);
       throw e;
     }
