@@ -5,12 +5,14 @@
 --   · subcategory_profiles.control ('normal', 'permiso') con su license_need: una subcategoría entera que pide permiso, también para lo escrito a mano. Lo que ya estaba
 --     publicado cuando se puso el control NO se oculta (P3): sigue hasta control_grace_until; sin fecha (el fundador no ha dicho el plazo) sigue sin límite. Lo creado
 --     después sí lo pide. control_at lo pone la base. Ninguna subcategoría queda en permiso aquí: lo pone cada carga.
---   · articulo_permitido(negocio, plantilla, subcategoría, creado): la regla entera de un artículo con control.
+--   · articulo_permitido(negocio, plantilla, subcategoría, creado [, estado del cliente]): la regla entera de un artículo con control. articulo_en_estado la pregunta para la
+--     dirección del cliente en lo que se hace a domicilio (P4).
+--   · perfil_fuerza cuenta lo mismo que SERVICIOS_CONTADOS también con el control puesto.
 --   · Dos índices parciales, del tamaño de lo que tiene control: lo normal ni siquiera lee la fila de su plantilla.
 --
 -- compatible: columnas con valor de fábrica y un check cambiado por un disparador que cierra lo mismo mientras una clase no tenga regla. La app anterior no enciende lo que tiene control (plantillaEstado lo rechaza) y no
 --   lee las columnas nuevas: mientras el servidor cambia de versión nada con control está encendido ni hay subcategorías en permiso.
--- Vuelta atrás: apagar lo que tenga control (update service_templates set status = 'off' where control <> 'normal'), quitar el disparador service_templates_encender y volver a
+-- Vuelta atrás: perfil_fuerza con el cuerpo de la 0531; apagar lo que tenga control (update service_templates set status = 'off' where control <> 'normal'), quitar el disparador service_templates_encender y volver a
 --   poner service_templates_control_apagado (0528). Las columnas pueden quedarse.
 begin;
 set local lock_timeout = '5s';
@@ -78,20 +80,30 @@ create or replace function negocio_en_permiso(p_business text) returns boolean l
 begin return exists (select 1 from businesses b where b.id = p_business and cardinality(b.subcategory_ids) > 0 and b.subcategory_ids <@ subcategorias_en_permiso()); end $$;
 
 -- LA regla de un artículo con control (P1, P3 y P6), en un solo sitio: la llaman CONTROL_OK (apps/web/lib/visible-publico.ts), solo para lo que tiene control.
-create or replace function articulo_permitido(p_business text, p_template bigint, p_subcategory text, p_created timestamptz) returns boolean language plpgsql stable as $$
+create or replace function articulo_permitido(p_business text, p_template bigint, p_subcategory text, p_created timestamptz, p_state text default null) returns boolean language plpgsql stable as $$
 begin
   return
     -- La plantilla: permiso = la licencia vigente del negocio; abogado = encendida (un apagado normal no oculta lo que un negocio ya creó).
     not exists (select 1 from service_templates t where t.id = p_template
-                   and case t.control when 'permiso' then not permiso_vigente(p_business, t.license_need) when 'abogado' then t.status = 'off' else false end)
+                   and case t.control when 'permiso' then not permiso_vigente(p_business, t.license_need, now(), p_state) when 'abogado' then t.status = 'off' else false end)
     -- La subcategoría: la suya o, sin subcategoría y con TODAS las del negocio en permiso, las del negocio. Lo publicado antes del control sigue mientras dure su plazo.
     and not exists (select 1 from subcategory_profiles p
                      where p.control = 'permiso'
                        and case when p_subcategory is not null then p.subcategory_id = p_subcategory
                                 else exists (select 1 from businesses b where b.id = p_business and p.subcategory_id = any(b.subcategory_ids)
                                                 and not exists (select 1 from unnest(b.subcategory_ids) u(id) where not exists (select 1 from subcategory_profiles q where q.subcategory_id = u.id and q.control = 'permiso'))) end
-                       and not (p_created < p.control_at and (p.control_grace_until is null or now() < p.control_grace_until))
-                       and not permiso_vigente(p_business, p.license_need));
+                       and not (p_state is null and p_created < p.control_at and (p.control_grace_until is null or now() < p.control_grace_until))
+                       and not permiso_vigente(p_business, p.license_need, now(), p_state));
+end $$;
+
+-- El servicio va a la dirección del cliente (P4): en otro estado, lo que pide permiso lo pide también allí, y sin regla allí no se reserva. El plazo de lo ya publicado (P3)
+-- es del estado del negocio y no cuenta fuera. En su mismo estado ya decidió CONTROL_OK. Sin saber el estado de la dirección, lo que tiene control solo pasa con una regla federal.
+create or replace function articulo_en_estado(p_item bigint, p_state text) returns boolean language plpgsql stable as $$
+begin
+  return not exists (select 1 from items i join businesses b on b.id = i.business_id join cities c on c.id = b.city_id
+                      where i.id = p_item and c.state is distinct from p_state
+                        and (i.template_id = any (plantillas_con_control()) or cardinality(subcategorias_en_permiso()) > 0)
+                        and not articulo_permitido(i.business_id, i.template_id, i.subcategory_id, i.created_at, coalesce(p_state, '--')));
 end $$;
 
 -- La novedad u oferta ligada a un artículo: sale si el artículo puede salir (NOVEDAD_CONTROL_OK). Lo que no tiene control no llama a la regla.
@@ -101,6 +113,31 @@ begin
                         and (i.template_id = any (plantillas_con_control()) or cardinality(subcategorias_en_permiso()) > 0)
                         and not articulo_permitido(i.business_id, i.template_id, i.subcategory_id, i.created_at));
 end $$;
+
+-- La fuerza del perfil cuenta los servicios que se ven, los mismos que SERVICIOS_CONTADOS (lib/visible-publico.ts): lo que su control no deja salir no suma.
+-- El cuerpo es el de la 0531 con esa línea.
+create or replace function perfil_fuerza(bid text) returns smallint language sql stable as $$
+  select (30
+    + case when (case when exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and (i.subcategory_id is not null or i.template_id is not null))
+                        or (exists (select 1 from items i where i.business_id = b.id and i.module = 'svc')
+                            and exists (select 1 from categories k where k.id = b.category_id and k.counts_loose_rows))
+                      then (select count(*) from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra
+                              and (((i.template_id is null or i.template_id <> all ((select plantillas_con_control())::bigint[])) and case when i.subcategory_id is not null then i.subcategory_id <> all ((select subcategorias_en_permiso())::text[]) else (select subcategorias_en_permiso()) = '{}' or not negocio_en_permiso(i.business_id) end) or articulo_permitido(i.business_id, i.template_id, i.subcategory_id, i.created_at))
+                              and not (i.price_cents <= 0 and (i.subcategory_id is not null or i.template_id is not null) and not (coalesce(i.svc_kind, '') = 'diag' and coalesce((i.svc_attrs->>'alt')::int, 0) > 0) and not i.is_free))
+                      else jsonb_array_length(coalesce(case when jsonb_typeof(b.category_attrs->'items') = 'array' then b.category_attrs->'items' end, '[]'::jsonb)) end) >= 3 then 12 else 0 end
+    + case when (select count(*) from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible') >= 5 then 10 else 0 end
+    + case when coalesce(b.about->>'es', '') <> '' then 8 else 0 end
+    + case when b.logo_url is not null then 4 else 0 end
+    + case when coalesce(s.verified, false) then 6 else 0 end
+    + case when coalesce(u.email_verified, false) then 4 else 0 end
+    + case when coalesce(s.plan, 'free') <> 'pro' or exists (select 1 from faqs f where f.business_id = b.id) then 4 else 0 end
+    + 6  -- reseñas críticas respondidas (no hay reseñas todavía: se cumple)
+    + case when b.operation = 'casa' or exists (select 1 from business_members m where m.business_id = b.id and m.status = 'active' and m.kind <> 'owner') then 4 else 0 end
+    + case when exists (select 1 from business_hours h where h.business_id = b.id and h.module = '' and h.open and jsonb_array_length(h.ranges) > 0) then 8 else 0 end
+    + case when coalesce(b.about->>'es', '') <> '' and cardinality(b.amenities) > 0 then 4 else 0 end)::smallint
+  from businesses b left join business_stats_cache s on s.business_id = b.id left join users u on u.id = b.owner_user_id
+  where b.id = bid
+$$;
 
 -- Funciones nuevas: los privilegios mínimos de la app al día (guardián rolesMinimoPrivilegio).
 select tolatino_privilegios();

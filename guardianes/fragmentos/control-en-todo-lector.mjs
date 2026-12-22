@@ -6,6 +6,7 @@
 //       negocio y el equipo, que ven todo;
 //   (3) la base decide: permiso_vigente (0532) compara la fecha en cada consulta y no da por buena una clase sin regla; el disparador items_origen_fijo (0534) no deja quitar
 //       ni cambiar la plantilla ni la subcategoría; oficioGuardar lo rechaza con su mensaje y la copia de un plato conserva lo que le da su control;
+//       ni la de un estado por la de otro; lo que va a la dirección del cliente pregunta también por el estado de esa dirección (A_DOMICILIO, P4);
 //   (4) cambiar el control o encender lo de abogado pide cat:encender, motivo y auditoría.
 // Al revés: pruebas/alreves/alrevesControlLector.cjs. Pruebas: control-permisos-base y control-permisos.
 const G = "controlEnTodoLector";
@@ -64,6 +65,8 @@ export function controlEnTodoLector({ readFileSync, readdirSync, existsSync, fal
   for (const [n, t] of [["PLATO_VIVO", texto], ["PRODUCTO_MERCADO_VIVO", texto], ["ARTICULO_TIENDA_VIVO", texto], ["SERVICIO_VIVO", "${CONTROL_OK(i)}"], ["SERVICIO_BELLEZA", "${CONTROL_OK(i)}"]])
     if (!def(n).split("\n")[0].includes(` and ${t} and `)) falla(G, VP, 0, `${n} deja salir lo que su control no permite`);
   if (!def("NOVEDAD_CONTROL_OK").includes("or novedad_permitida(${p}.item_id))") || !u(ultimaFn("novedad_permitida")).includes("and not articulo_permitido(i.business_id, i.template_id, i.subcategory_id, i.created_at)")) falla(G, VP, 0, "una oferta ligada a un artículo con control sale igual");
+  // Lo que se cuenta es lo que se ve: perfil_fuerza (la fuerza del perfil) lleva el mismo control que SERVICIOS_CONTADOS.
+  if (!u(ultimaFn("perfil_fuerza")).includes(` and ${texto.replace(/\$\{i\}/g, "i")} and not (i.price_cents <= 0`)) falla(G, `${DM}/0533_control_por_subcategoria.sql`, 0, "perfil_fuerza cuenta servicios que su control no deja salir (debe contar lo mismo que SERVICIOS_CONTADOS)");
   // (2)
   const archivos = []; (function rec(d) { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (!/\./.test(f)) rec(p); else if (/\.tsx?$/.test(f)) archivos.push(p); } })(LIB);
   const vistos = new Set();
@@ -83,11 +86,19 @@ export function controlEnTodoLector({ readFileSync, readdirSync, existsSync, fal
   for (const k of Object.keys(SIN_CONTROL)) if (!vistos.has(k)) falla(G, `${LIB}/${k}`, 0, "está en SIN_CONTROL y ya no lee items sin el control: quítalo de la lista");
   // (3)
   const pv = u(ultimaFn("permiso_vigente")), ap = u(ultimaFn("articulo_permitido")), of = u(ultimaFn("items_origen_fijo"));
-  if (!["l.member_id is null and l.status = 'valid'", "lc.state = c.state", "(l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, p_at))", "r.license_class = p_class and r.status = 'on'", "l.id = alcohol_licencia_vigente(b.id, p_at)"].every((x) => pv.includes(x)))
-    falla(G, `${DM}/0532_licencias_por_estado.sql`, 0, "permiso_vigente ya no exige la licencia del negocio, verificada, del estado, sin vencer y con una regla para su clase");
-  if (!ap.includes("case t.control when 'permiso' then not permiso_vigente(p_business, t.license_need) when 'abogado' then t.status = 'off' else false end") || !ap.includes("and not permiso_vigente(p_business, p.license_need)"))
+  if (!["l.member_id is null and l.status = 'valid'", "unnest(array[c.state, coalesce(p_state, c.state)])", "(r.scope = 'US' or coalesce(l.state, lc.state) = s.state)", "then s.state else 'US' end", "(l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, p_at))", "r.license_class = p_class and r.status = 'on'", "and not exists ( select 1 from unnest", "where not exists ( select 1 from license_rules r", "l.id = alcohol_licencia_vigente(b.id, p_at)"].every((x) => pv.includes(x)))
+    falla(G, `${DM}/0532_licencias_por_estado.sql`, 0, "permiso_vigente ya no exige la licencia del negocio, verificada, de cada estado (el suyo y el del cliente), sin vencer y con una regla para su clase");
+  if (!ap.includes("case t.control when 'permiso' then not permiso_vigente(p_business, t.license_need, now(), p_state) when 'abogado' then t.status = 'off' else false end") || !ap.includes("and not permiso_vigente(p_business, p.license_need, now(), p_state)") || !ap.includes("and not (p_state is null and p_created < p.control_at"))
     falla(G, `${DM}/0533_control_por_subcategoria.sql`, 0, "articulo_permitido ya no decide por el control de la plantilla y de la subcategoría");
   if (!of.includes("current_setting('tolatino.catalogo_mueve', true) = 'on'") || !of.includes("raise exception")) falla(G, `${DM}/0534_nadie_se_quita_el_control.sql`, 0, "items_origen_fijo deja quitar la plantilla o la subcategoría de un artículo");
+  // P4 · Lo que va a la dirección del cliente pregunta también por SU estado, sacado de la dirección en el servidor.
+  const ee = u(ultimaFn("articulo_en_estado"));
+  if (!ee.includes("c.state is distinct from p_state") || !ee.includes("and not articulo_permitido(i.business_id, i.template_id, i.subcategory_id, i.created_at, coalesce(p_state, '--'))"))
+    falla(G, `${DM}/0533_control_por_subcategoria.sql`, 0, "articulo_en_estado ya no exige el permiso en el estado del cliente (o deja pasar un estado que no se sabe)");
+  for (const [k, n] of Object.entries(A_DOMICILIO)) {
+    const t = sinComent(`${LIB}/${k}`), hay = (t.match(/!\(await atiendeEnDestino\(/g) ?? []).length + (t.match(/\barticulo_en_estado\(i\.id, /g) ?? []).length;
+    if (hay < n) falla(G, `${LIB}/${k}`, 0, `reserva a la dirección del cliente sin mirar el permiso en su estado (${hay} de ${n}: atiendeEnDestino o articulo_en_estado)`);
+  }
   const DISP = { items_origen_fijo: "un artículo puede quitarse su control", licenses_vencimiento: "la fecha de una licencia entra sin que el equipo la verifique" }, puesto = {};
   for (const f of readdirSync(DM).filter((x) => /^\d{4}_.*\.sql$/.test(x)).sort()) {
     const t = u(readFileSync(`${DM}/${f}`, "utf8").replace(/--[^\n]*/g, ""));
@@ -107,6 +118,8 @@ export function controlEnTodoLector({ readFileSync, readdirSync, existsSync, fal
   if (!pc.includes('(control === "abogado" && x.control !== "abogado") || !regla ? "off" : x.status')) falla(G, AS, 0, "un sugerido que pasa a abogado se queda encendido");
   if ((as.match(/set[^`]*\bcontrol = /g) ?? []).length !== 1) falla(G, AS, 0, "el control de un sugerido se cambia en un solo sitio: plantillaControl");
 }
+/* Motores que llevan el servicio a la dirección del cliente → cuántas veces preguntan por su estado. */
+const A_DOMICILIO = { "visitas.ts": 1, "solicitudes.ts": 4, "fiestas-reservas.ts": 1, "viajes.ts": 1 };
 /* Novedades: lo que es del dueño o de quien ya la vio (no enseña el artículo). Un trozo exacto de la consulta. */
 const NOV_SIN = {
   "traduccion.ts": ["from post_comments"], "hoy.ts": ["q.publish_at <= now()", "where p.business_id = $1 and p.status = 'live'"],

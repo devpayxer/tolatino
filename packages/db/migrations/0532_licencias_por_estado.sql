@@ -9,9 +9,10 @@
 --     número: las dos cosas las hace cumplir la base (licenses_vencimiento).
 --   · permiso_vigente(negocio, clase [, momento [, estado]]): LA respuesta, comparando la fecha en cada consulta: licencia del NEGOCIO (member_id nulo), 'valid', sin
 --     vencer en la fecha de su ciudad, sacada en el estado del negocio y de una clave que la regla acepta. El licor lo decide alcohol_licencia_vigente. Al vencer deja de
---     cumplirse sola, aunque ningún barrido corra. El cuarto dato es el estado del cliente en un servicio a domicilio; sin él, el de la ciudad del negocio.
+--     cumplirse sola, aunque ningún barrido corra. El cuarto dato es el estado del cliente en un servicio a domicilio (P4): entonces el permiso se exige en los dos
+--     estados. licenses.state es el estado que dio la licencia cuando no es el de la ciudad del negocio; estado_de_zip saca el del cliente de su dirección.
 --
--- compatible: dos tablas nuevas que la app solo lee, una columna nula, dos disparadores y una función nuevos. La app anterior no los lee; su disparador solo borra una
+-- compatible: dos tablas nuevas, dos columnas nulas, dos disparadores y dos funciones nuevos. La app anterior no los lee; su disparador solo borra una
 --   fecha que ella no escribe.
 -- Vuelta atrás: drop trigger licenses_vencimiento on licenses y license_kinds_categoria on license_kinds; las tablas, la columna y la función pueden quedarse.
 begin;
@@ -47,10 +48,14 @@ create index if not exists license_rules_kind_idx on license_rules (kind);
 insert into license_rules (license_class, scope, kind) values
   ('licor', 'PA', 'pa_plcb'), ('licor', 'PA', 'pa_plcb_food'), ('licor', 'PA', 'pa_plcb_merc')
 on conflict do nothing;
--- Por ahora solo cambian por migración (como charge_kinds, 0525): la app las lee.
-revoke insert, update, delete on license_kind_categories, license_rules from tolatino_app;
+-- De qué categorías es una licencia cambia por migración. Las reglas por estado las agrega, enciende y apaga el equipo (app/admin/acciones-permisos.ts: cat:encender, motivo
+-- y auditoría); ninguna se borra: apagada, cierra.
+revoke insert, update, delete on license_kind_categories from tolatino_app;
+revoke delete on license_rules from tolatino_app;
 
 alter table licenses add column if not exists expires_on date;
+-- El estado que dio la licencia, si no es el de la ciudad del negocio (nulo = el de su ciudad). Lo pone el servidor, sacado de la regla que la acepta.
+alter table licenses add column if not exists state text check (state is null or state ~ '^[A-Z]{2}$');
 create or replace function licenses_vencimiento() returns trigger language plpgsql as $$
 begin
   if tg_op = 'UPDATE' and new.number is distinct from old.number and new.expires_on is not distinct from old.expires_on then new.expires_on := null; end if;
@@ -63,19 +68,31 @@ end $$;
 drop trigger if exists licenses_vencimiento on licenses;
 create trigger licenses_vencimiento before insert or update of number, expires_on on licenses for each row execute function licenses_vencimiento();
 
+-- El estado de un código postal: el mapa de códigos (geo_zips) y, si no está cargado, el de la ciudad de To'Latino que lo cubre. Nulo = no se sabe (y sin saberlo, lo que pide permiso no sale).
+create or replace function estado_de_zip(p_zip text) returns text language sql stable as $$
+  select coalesce((select g.state from geo_zips g where g.zip = p_zip limit 1), (select c.state from cities c where p_zip = any (c.zips) order by c.id limit 1))
+$$;
+
+-- Con p_state (servicio a domicilio), el permiso tiene que estar vigente EN LOS DOS estados: el del negocio y el del cliente, cada uno con su regla (o la federal).
 create or replace function permiso_vigente(p_business text, p_class text, p_at timestamptz default now(), p_state text default null) returns boolean language sql stable as $$
   select exists (
     select 1
       from businesses b
       join cities c on c.id = b.city_id
-      join license_rules r on r.license_class = p_class and r.status = 'on'
-       and r.scope = case when exists (select 1 from license_rules x where x.license_class = p_class and x.scope = coalesce(p_state, c.state)) then coalesce(p_state, c.state) else 'US' end
-      join licenses l on l.business_id = b.id and l.kind = r.kind and l.member_id is null and l.status = 'valid'
-      join cities lc on lc.id = l.city_id and lc.state = c.state
-      join license_kinds k on k.key = l.kind
      where b.id = p_business
-       and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, p_at))
-       and case when k.alcohol or p_class = 'licor' then l.id = alcohol_licencia_vigente(b.id, p_at) else true end)
+       and not exists (
+         select 1 from unnest(array[c.state, coalesce(p_state, c.state)]) s(state)
+          where not exists (
+            select 1
+              from license_rules r
+              join licenses l on l.business_id = b.id and l.kind = r.kind and l.member_id is null and l.status = 'valid'
+              join cities lc on lc.id = l.city_id
+              join license_kinds k on k.key = l.kind
+             where r.license_class = p_class and r.status = 'on'
+               and r.scope = case when exists (select 1 from license_rules x where x.license_class = p_class and x.scope = s.state) then s.state else 'US' end
+               and (r.scope = 'US' or coalesce(l.state, lc.state) = s.state)
+               and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, p_at))
+               and case when k.alcohol or p_class = 'licor' then l.id = alcohol_licencia_vigente(b.id, p_at) else true end)))
 $$;
 
 -- Tablas y función nuevas: los privilegios mínimos de la app al día (guardián rolesMinimoPrivilegio).

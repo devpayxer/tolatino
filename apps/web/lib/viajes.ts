@@ -1,5 +1,6 @@
 import "server-only";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
+import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
 import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
@@ -182,6 +183,8 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
            from user_addresses a, businesses b where a.id = $1::uuid and a.user_id = $2 and a.removed_at is null and b.id = $3`, [f.pickup, userId, negocio])).rows[0];
       if (!p) { await c.query("rollback"); return no("Esa dirección ya no está.", "That address is gone."); }
       if (!p.ok) { await c.query("rollback"); return no(`Esa dirección queda fuera de la zona de ${x.name}.`, `That address is outside ${x.name}'s area.`); }
+      // CA-7a (P4) · Lo recogen en su dirección: lo que pide permiso lo pide también en ese estado.
+      if (!(await atiendeEnDestino(c, s.id, { dir: String(f.pickup) }))) { await c.query("rollback"); return no(SIN_PERMISO_AHI.es, SIN_PERMISO_AHI.en); }
       pickup = { id: String(f.pickup), t: p.t };
     }
     const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'trip' and status in ('pending', 'change_proposed')`, [userId])).rows[0]!.n;
