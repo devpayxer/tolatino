@@ -106,7 +106,7 @@ const { claveDeMarca, reglaDeMarca, EDAD_DE_MARCA } = cargarMarcas(RAIZ);
 const PERMISOS = claves("PERMISO_ETIQ"), FORMAS = ["gratis", "don", "tot", "curso"];
 /* Lo que la lista trae además de lo de siempre, listo para sus columnas (0528); anota en `mal` lo que no cumple. */
 function extra(s, t, q) {
-  const f = t.fuera ?? {}, c = t.control ?? {}, control = c.grupo ?? "normal", x = { control, status: control === "normal" ? "on" : "off", motivo: null, permiso: null, seccion: null, opts: [], alias: [], marcas: [], edad: 0, aviso: c.aviso ?? null, forma: f.forma ?? (R.formas?.[t.kind] === t.kind ? t.kind : null) };
+  const f = t.fuera ?? {}, c = t.control ?? {}, control = c.grupo ?? "normal", x = { control, status: control === "normal" ? "on" : "off", motivo: null, permiso: null, seccion: null, opts: [], alias: [], marcas: [], edad: 0, aviso: c.aviso ?? null, forma: f.forma ?? (t.kind && R.formas?.[t.kind] === t.kind ? t.kind : null) };
   if (!["normal", "permiso", "abogado"].includes(control)) mal(q, `control.grupo «${control}» fuera de normal, permiso, abogado`);
   if (control !== "normal") {
     x.motivo = { es: String(c.porque ?? ""), en: EN.motivos?.[c.porque] ?? "" };
