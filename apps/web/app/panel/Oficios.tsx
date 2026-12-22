@@ -9,7 +9,7 @@ import { subirFoto } from "@/lib/subir-foto";
 import type { Attrs, Bi, OfiPanel, Oficio, Rubro, SugOficio } from "@/lib/oficios";
 import { cuandoL, detalleL, precioL, puedeGratis } from "@/lib/oficios-texto";
 import { ESP, MARCAS_TALLER, TIPOS_VEH, TIPOS_VEH_IDS } from "@/lib/catalogo-auto-comun";
-import { citasOficioGuardar, especialidadGuardar, herramientaGuardar, oficioGuardar, type CitasOficioIn, type OficioForm } from "./acciones-oficios";
+import { citasOficioGuardar, especialidadGuardar, especialidadDeclarar, especialidadTocar, herramientaGuardar, oficioGuardar, type CitasOficioIn, type OficioForm } from "./acciones-oficios";
 import { citasModulo, servicioMover, servicioQuitar, servicioVisible } from "./acciones-servicios";
 import { filasRenta } from "./RentaArticulo";
 import { faltaPermiso, pidePermiso } from "./Licencias";
@@ -17,6 +17,7 @@ import type { Ctx, Sec } from "./Panel";
 
 import { usd as money } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { ETIQUETAS_EDITABLES, FILTRO_ETIQUETA } from "@/lib/esp-etiquetas-comun";
 const dol = (c: number | null | undefined) => (c ? String(c / 100) : "");
 const cts = (v: string) => Math.round((parseFloat(String(v).replace(/[^0-9.]/g, "")) || 0) * 100);
 const num = (v: string) => v.replace(/[^0-9.]/g, "").slice(0, 8);
@@ -289,10 +290,11 @@ export function herramientaBloques(c: Ctx): Sec {
 function espBloques(c: Ctx, save: (p: Parameters<typeof herramientaGuardar>[1]) => void): Bloque[] {
   const { E2 } = c, X = O(c), S = X.tool, es = c.es;
   const pide = new Set(Object.values(X.perfiles).flatMap((p) => p.biz));
-  if (!pide.size || !["marcas", "tipos_veh", "espera_sala", "transporte_cortesia", "vende_piezas", "instala", "pago_plazos", "zona", "h24"].some((k) => pide.has(k))) return [];
+  if (!pide.size || !["marcas", "tipos_veh", "espera_sala", "transporte_cortesia", "vende_piezas", "instala", "pago_plazos", "zona", "h24", ...ETIQUETAS_EDITABLES].some((k) => pide.has(k))) return [];
   const e = X.esp, L = (k: string) => { const r = X.etq?.[k] ?? ESP[k]!; return es ? r.es : r.en || r.es; }, A = (k: string) => (es ? ESP[k]!.ayuda!.es : ESP[k]!.ayuda!.en);
   const lista = (k: "marcas" | "tipos_veh"): string[] => (Array.isArray(e[k]) ? (e[k] as unknown[]).map(String) : []);
   const guardar = (p: Record<string, boolean | string[]>) => c.run(() => especialidadGuardar(c.d.id, p), E2("Guardado", "Saved"));
+  const tocar = (k: "marcas" | "tipos_veh", v: string, poner: boolean) => c.run(() => especialidadTocar(c.d.id, k, v, poner), E2("Guardado", "Saved"));
   const out: Bloque[] = [{ type: "group", k: E2("DATOS DE TU ESPECIALIDAD", "YOUR SPECIALTY DETAILS") },
     { type: "note", tone: "info", icon: "info", t: E2("Con esto preparamos tu página y Buscar.", "We use this to set up your page and Search.") }];
   if (pide.has("zona")) out.push({ type: "chips", k: E2("ZONA QUE CUBRES · HASTA DÓNDE VAS", "AREA YOU COVER · HOW FAR YOU GO"), items: [10, 15, 20, 30].map((z) => ({ l: `${z} mi`, v: S.zone === z ? "selected" : "filter", onClick: () => save({ zone: z }) })) });
@@ -301,13 +303,17 @@ function espBloques(c: Ctx, save: (p: Parameters<typeof herramientaGuardar>[1]) 
       ...(pide.has("h24") ? [{ icon: "emergency", t: L("h24"), s: E2("Sale en tu página como atención las 24 horas y, con el plan Pro, recibes urgencias en carretera.", "Shows on your page as 24-hour service and, with the Pro plan, you receive roadside emergencies."), tgOn: S.h24, onTg: () => save({ h24: !S.h24 }) } as Fila] : [])];
   if (filas.length) out.push({ type: "rows", cols: c.desk ? "repeat(2,minmax(0,1fr))" : undefined, items: filas });
   if (pide.has("tipos_veh")) out.push({ type: "chips", k: L("tipos_veh").toUpperCase(), items: TIPOS_VEH_IDS.map((v) => { const on = lista("tipos_veh").includes(v);
-    return { l: es ? TIPOS_VEH[v]!.es : TIPOS_VEH[v]!.en, v: on ? "selected" : "filter", onClick: () => guardar({ tipos_veh: on ? lista("tipos_veh").filter((y) => y !== v) : [...lista("tipos_veh"), v] }) }; }) });
+    return { l: es ? TIPOS_VEH[v]!.es : TIPOS_VEH[v]!.en, v: on ? "selected" : "filter", onClick: () => tocar("tipos_veh", v, !on) }; }) });
   if (pide.has("marcas")) out.push({ type: "chips", k: L("marcas").toUpperCase(), help: E2("Sin marcas marcadas, atiendes todas.", "None marked means you work on all."), items: MARCAS_TALLER.map(([v, n]) => { const on = lista("marcas").includes(v);
-    return { l: n, v: on ? "selected" : "filter", onClick: () => guardar({ marcas: on ? lista("marcas").filter((y) => y !== v) : [...lista("marcas"), v] }) }; }) });
+    return { l: n, v: on ? "selected" : "filter", onClick: () => tocar("marcas", v, !on) }; }) });
   if (pide.has("garantia")) out.push({ type: "note", tone: "info", icon: "check", t: E2("La garantía del trabajo la pones arriba, en «Garantía del trabajo».", "You set the work warranty above, in “Work warranty”.") });
-  // Revisión E · ASE, inspector de PA y seguros: etiquetas que revisa To’Latino, con el rótulo vigente del Super Admin (Catálogo › Etiquetas de Auto).
-  const etqs = ["ase", "inspector_pa", "seguro_choques"].filter((k) => pide.has(k));
-  if (etqs.length) out.push({ type: "note", tone: "info", icon: "shield", t: E2(`${etqs.map(L).join(" · ")}: etiquetas que revisa To’Latino. Salen en tu página cuando están verificadas.`, `${etqs.map(L).join(" · ")}: tags To’Latino checks. They show on your page once verified.`) });
+  // ASE, inspector y seguros: el negocio lo declara aquí; la etiqueta verificada la pone To’Latino (filter_values) y es la única que sale en la página.
+  const etqs = ETIQUETAS_EDITABLES.filter((k) => pide.has(k));
+  if (etqs.length) out.push({ type: "rows", k: E2("LO QUE DECLARAS", "WHAT YOU DECLARE"), items: etqs.map((k): Fila => {
+    const si = X.declarado[k] === true, ver = X.verificadas.includes(FILTRO_ETIQUETA[k]);
+    return { icon: "shield", t: L(k), tgOn: si, onTg: () => c.run(() => especialidadDeclarar(c.d.id, k, !si), E2("Guardado", "Saved")),
+      s: ver ? E2("Verificado por To’Latino. Sale en tu página.", "Verified by To’Latino. It shows on your page.") : si ? E2("Declarado por ti, sin verificar. No sale en tu página.", "Declared by you, not verified. It does not show on your page.") : E2("Sin declarar.", "Not declared.") };
+  }) }, { type: "note", tone: "info", icon: "info", t: E2("Lo que declaras lo revisa To’Latino. Declararlo no lo marca como verificado.", "To’Latino reviews what you declare. Declaring it does not mark it as verified.") });
   return out;
 }
 

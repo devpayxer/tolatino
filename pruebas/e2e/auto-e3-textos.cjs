@@ -119,6 +119,16 @@ const accion = async (p, id, args) => {
     // 5 · La marca con su nombre y la pieza real
     const C = cargar('apps/web/lib/catalogo-auto-comun.ts');
     ok(C.vehiculoTexto(2020, 'honda', 'Civic') === '2020 Honda Civic', 'la marca se escribe con su nombre: «2020 Honda Civic»');
+    // 22 dic · Auxilio en carretera: el vehículo guardado sale con la marca escrita, no con su clave («honda»).
+    const veh = sql(`insert into user_vehicles (user_id, year, make, model, mileage, size, is_default) values ('${cli}', 2020, 'honda', 'Civic', 1000, 'c', true) returning id`).split('\n')[0];
+    {
+      const p = await (await br.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'es-US' })).newPage();
+      await entrar(p, sql(`select substr(phone, 3) from users where id = '${cli}'`)); await p.goto(`${B}/emergencia?r=auto`, { timeout: 180000, waitUntil: 'networkidle' });
+      const t = await texto(p);
+      ok(/2020 Honda Civic/.test(t) && !/2020 honda/.test(t), 'auxilio en carretera dice «2020 Honda Civic»');
+      await foto(p, 'auxilio-marca', VISTAS[0]); await p.context().close();
+    }
+    sql(`update user_vehicles set removed_at = now() where id = '${veh}'`);
     const op = sql(`select id from operations where number = '${numC}'`);
     sql(`update operations set details = details || '{"pz":true,"pieza":"Llanta 225/65R17"}'::jsonb where id = ${op}`);
     sql(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct) values (${op}, null, '{"es":"Pieza","en":"Part"}', 1, 100, 100, 0)`);
