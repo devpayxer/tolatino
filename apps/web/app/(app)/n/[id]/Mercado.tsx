@@ -247,8 +247,9 @@ export function HojaMerc({ es, p, linea, puede, foto, precio, descr, noPuede, pi
       <div onClick={onClose} className="absolute inset-0 bg-ink/50" />
       <div role="dialog" aria-modal="true" aria-label={nm(p.name)} className="absolute inset-x-0 bottom-0 top-[60px] flex flex-col overflow-hidden rounded-t-[26px] bg-white lg:inset-auto lg:left-1/2 lg:top-1/2 lg:max-h-[86vh] lg:w-[560px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px]">
         <div className="flex-1 overflow-y-auto">
-          <div className="relative h-[190px] flex-none bg-photo-bg" style={fondo(foto, 540)}>
-            <button type="button" aria-label={E2("Cerrar", "Close")} onClick={onClose} className="absolute right-3.5 top-3.5 grid h-9 w-9 place-items-center rounded-xl bg-white/[.94]"><Icon name="close" size={15} strokeWidth={2.4} /></button>
+          {/* Sin foto no se deja un bloque gris: solo el botón de cerrar. */}
+          <div className={foto ? "relative h-[190px] flex-none bg-photo-bg" : "relative h-[50px] flex-none"} style={foto ? fondo(foto, 540) : undefined}>
+            <button type="button" aria-label={E2("Cerrar", "Close")} onClick={onClose} className={`absolute right-3.5 top-3.5 grid h-9 w-9 place-items-center rounded-xl ${foto ? "bg-white/[.94]" : "bg-ink/[.06]"}`}><Icon name="close" size={15} strokeWidth={2.4} /></button>
           </div>
           <div className="flex flex-col gap-4 px-5 pb-6 pt-[18px]">
             <div>

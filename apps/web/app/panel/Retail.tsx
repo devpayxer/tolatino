@@ -35,7 +35,7 @@ function merc(c: Ctx, S: HerrMerc, head: Bloque): (Bloque | null)[] {
   const save = (p: MercIn) => c.run(() => mercGuardar(c.d.id, p), ok);
   return [head,
     { type: "rows", k: E2("CÓMO ENTREGAS", "HOW YOU HAND OFF"), items: [
-      { icon: "bag", t: "Pickup", tgOn: S.pk, onTg: () => { if (S.pk && !S.env) { c.toast(E2("Deja al menos una forma.", "Keep at least one.")); return; } save({ pk: !S.pk }); } },
+      { icon: "bag", t: E2("Recoger", "Pickup"), tgOn: S.pk, onTg: () => { if (S.pk && !S.env) { c.toast(E2("Deja al menos una forma.", "Keep at least one.")); return; } save({ pk: !S.pk }); } },
       { icon: "truck", t: E2("Envío a casa", "Home delivery"), tgOn: S.env, onTg: () => { if (S.env && !S.pk) { c.toast(E2("Deja al menos una forma.", "Keep at least one.")); return; } save({ env: !S.env }); } }] },
     S.env ? pasoSrv({ t: E2("Costo del envío", "Delivery fee"), s: E2("Lo que paga el cliente por llevárselo a su casa.", "What the customer pays to have it brought home."),
       n: S.fee, fmt: (n) => n ? usd(n) : E2("Gratis", "Free"), sig: (n, d) => d < 0 ? Math.max(0, n - 50) : Math.min(5000, n + 50), save: (n) => save({ fee: n }) }) : null,

@@ -27,14 +27,17 @@ export function Pedidos({ d, f, es, yo, pagina, apartados = [] }: { d: MisPedido
     .map(([k, l]) => ({ l: k === "todo" ? `${l} · ${d.n.todo}` : l, on: f === k, onClick: () => ir(k === "todo" ? "" : `?f=${k}`) })) });
   // 9t · Apartados (diseño ordersV: «LO RECOGES Y PAGAS EN EL LOCAL»): los que siguen vivos, cada uno con su página, cómo llegar y el negocio.
   if (f === "todo" && apartados.length) {
-    B.push({ type: "sec", t: E2("Apartados", "On hold"), s: apartados.some((a) => a.pagado) ? E2("LO RECOGES EN EL LOCAL", "PICK UP IN STORE") : E2("LO RECOGES Y PAGAS EN EL LOCAL", "PICK UP AND PAY IN STORE"), mt: "4px" });
+    B.push({ type: "sec", t: E2("Apartados", "On hold"), s: apartados.some((a) => a.pagado || a.encargo) ? E2("LO RECOGES EN EL LOCAL", "PICK UP IN STORE") : E2("LO RECOGES Y PAGAS EN EL LOCAL", "PICK UP AND PAY IN STORE"), mt: "4px" });
     B.push({ type: "rows", rows: apartados.map((a): Fila => {
-      const tag: [string, string] = a.plan ? [E2("EN PLAN", "ON LAYAWAY"), "action"] : a.st === "confirmed" ? (a.ship ? [E2("CONFIRMADO", "CONFIRMED"), "signal"] : [E2("LISTO", "READY"), "signal"])
+      const tag: [string, string] = a.encargo ? (a.st === "confirmed" ? [E2("CONFIRMADO", "CONFIRMED"), "signal"] : [E2("ESPERANDO", "WAITING"), "action"]) : a.plan ? [E2("EN PLAN", "ON LAYAWAY"), "action"] : a.st === "confirmed" ? (a.ship ? [E2("CONFIRMADO", "CONFIRMED"), "signal"] : [E2("LISTO", "READY"), "signal"])
         : a.st === "change_proposed" ? [E2("FALTA ALGO", "SOMETHING IS OUT"), "action"] : [E2("ESPERANDO", "WAITING"), "action"];
-      const cuando = a.hasta && !a.plan && !a.ship ? `${E2(" · VENCE ", " · EXPIRES ")}${diaCorto(a.hasta, a.tz, es)} ${horaDe(a.hasta, a.tz, es)}` : a.st === "pending" ? E2(" · ESPERANDO QUE CONFIRMEN", " · WAITING FOR THEM TO CONFIRM") : "";
+      // P-2 · Un encargo se lista con su fecha (y, esperando, hasta cuándo contestan).
+      const enc = a.encargo;
+      const cuandoE = enc ? `${E2(" · PARA EL ", " · FOR ")}${es ? enc.para.es : enc.para.en}${enc.responde ? `${E2(" · CONTESTAN ANTES DEL ", " · ANSWER BY ")}${es ? enc.responde.es : enc.responde.en}` : ""}` : "";
+      const cuando = enc ? cuandoE : a.hasta && !a.plan && !a.ship ? `${E2(" · VENCE ", " · EXPIRES ")}${diaCorto(a.hasta, a.tz, es)} ${horaDe(a.hasta, a.tz, es)}` : a.st === "pending" ? E2(" · ESPERANDO QUE CONFIRMEN", " · WAITING FOR THEM TO CONFIRM") : "";
       return {
         key: a.numero, ph: a.foto, ini: a.bname.slice(0, 1), t: a.items.length ? `${a.items.slice(0, 2).join(", ")}${a.items.length > 2 ? E2(` y ${a.items.length - 2} más`, ` and ${a.items.length - 2} more`) : ""}` : a.bname, tag,
-        s: `${a.bname}${cuando}`.toUpperCase(), v: money(a.tot), vs: a.plan ? E2("EN PLAN DE PAGOS", "ON LAYAWAY") : a.ship ? E2("SE COBRA CUANDO LO ENVÍAN", "CHARGED WHEN THEY SHIP IT") : a.pagado ? E2("PAGADO EN LÍNEA", "PAID ONLINE") : E2("AL RECOGER", "AT PICKUP"),
+        s: `${a.bname}${cuando}`.toUpperCase(), v: money(a.tot), vs: a.encargo ? (a.st === "confirmed" ? E2("POR ENCARGO", "MADE TO ORDER") : E2("PAGO RETENIDO", "PAYMENT HELD")) : a.plan ? E2("EN PLAN DE PAGOS", "ON LAYAWAY") : a.ship ? E2("SE COBRA CUANDO LO ENVÍAN", "CHARGED WHEN THEY SHIP IT") : a.pagado ? E2("PAGO EN LÍNEA", "ONLINE PAYMENT") /* P-2 · retenido no es «pagado»; en la lista va corto */ : E2("AL RECOGER", "AT PICKUP"),
         chev: true, on: () => router.push(`/apartado/${a.numero}`),
         acts: [...(!a.ship && (a.lat != null || a.dir) ? [[E2("Cómo llegar", "Directions"), "secondary", () => abrirComoLlegar({ lat: a.lat, lng: a.lng, dir: a.dir, nombre: a.bname })] as [string, string, () => void]] : []),
           [E2("Ver el negocio", "See business"), "secondary", () => router.push(`/n/${a.biz}`)]],
