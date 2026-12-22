@@ -105,7 +105,7 @@ const parte = (m) => console.log(`\n${m}`);
     ok(tvs.n === 0, `los checks nuevos de service_templates quedaron validados (${tvs.n} sin validar)`);
 
     parte('6 · Un producto de plantilla a $0 no queda a la venta');
-    const prod = (mod, tid, precio, sell, sub = h1) => q(`insert into items (business_id, module, name, price_cents, sell, template_id, subcategory_id) values ($1, $2, '{"es": "Producto x"}', $3, $4, $5, $6) returning id`, [negocio, mod, precio, sell, tid, sub]);
+    const prod = (mod, tid, precio, sell) => q(`insert into items (business_id, module, name, price_cents, sell, template_id, subcategory_id) values ($1, $2, '{"es": "Producto x"}', $3, $4, $5, $6) returning id`, [negocio, mod, precio, sell, tid, h1]);
     ok(await niega(`insert into items (business_id, module, name, price_cents, sell, template_id) values ($1, 'menu', '{"es": "Plato x"}', 0, true, $2)`, [negocio, tMenu]) === '23514', 'un plato de plantilla a $0 y a la venta se rechaza');
     ok(await niega(`insert into items (business_id, module, name, price_cents, sell, template_id, unit, shop_kind) values ($1, 'shop', '{"es": "Libra x"}', 0, true, $2, 'lb', 'peso')`, [negocio, tShop]) === '23514', 'un producto de plantilla a $0 y a la venta se rechaza');
     let pid = null; e = null; try { pid = (await prod('menu', tMenu, 0, false)).rows[0].id; } catch (x) { e = x.message; }
@@ -118,10 +118,10 @@ const parte = (m) => console.log(`\n${m}`);
     e = null; try { await q(`update items set removed_at = now(), price_cents = 0 where id = $1`, [pid]); } catch (x) { e = x.message; }
     ok(!e, `quitado (removed_at) ya no cuenta (${e || 'ok'})`);
     ok(await niega(`update items set removed_at = null where id = $1`, [pid]) === '23514', 'devolverlo a $0 y a la venta se rechaza');
-    e = null; try { await prod('menu', null, 0, true, null); } catch (x) { e = x.message; }
-    ok(!e, `un plato propio, sin plantilla ni subcategoría, a $0 sigue como antes (${e || 'ok'})`);
-    e = null; try { await prod('menu', null, 0, true); } catch (x) { e = x.code; }
-    ok(e === '23514', `con subcategoría y sin plantilla (lo propio del alta, 0522) a $0 se rechaza (${e})`);
+    // 0522 · Lo propio del alta (con subcategoría, sin plantilla) tampoco se vende a $0; solo el plato sin ninguna de las dos sigue como antes.
+    ok(await niega(`insert into items (business_id, module, name, price_cents, sell, subcategory_id) values ($1, 'menu', '{"es": "Plato propio"}', 0, true, $2)`, [negocio, h1]) === '23514', 'un plato propio del alta (con subcategoría, sin plantilla) a $0 y a la venta se rechaza (0522)');
+    e = null; try { await q(`insert into items (business_id, module, name, price_cents, sell) values ($1, 'menu', '{"es": "Plato suelto"}', 0, true)`, [negocio]); } catch (x) { e = x.message; }
+    ok(!e, `un plato sin plantilla ni subcategoría a $0 sigue como antes (${e || 'ok'})`);
     const tSvc = (await v1(`select id from service_templates where svc_kind is not null and module = 'svc' order by id limit 1`)).id;
     e = null; try { await prod('svc', tSvc, 0, true); } catch (x) { e = x.message; }
     ok(!e, `un servicio de plantilla a $0 no lo toca este disparador (lo cubre CON_PRECIO_CATALOGO) (${e || 'ok'})`);

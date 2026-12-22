@@ -193,6 +193,84 @@ const RUBRO = { 'NEG-EDU': 'edu', 'NEG-DEPORTE': 'dep', 'NEG-NINOS': 'ninos' };
       ok(quita.ok && t2?.forzado === null && t2?.tipo === noche.tipo && !t2?.opciones.some((o) => o.key === 'karaoke'),
         `«Por subcategoría» lo quita (${quita.mensaje}): vuelve a ${t2?.tipo} y el tipo apagado sale de la lista`);
     });
+
+    parte('7 · El Catálogo que cambia el tipo de negocios activos: permiso, cuenta y derivados (22 dic, hallazgos C y D)');
+    const ACC = cargarApp('apps/web/app/admin/acciones-catalogo.ts', { ...stubs, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' },
+      'apps/web/lib/admin.ts': { auditar: async (_c, a) => { aud.push(a); }, staff: async () => quien } });
+    const editor = { id: ajeno, cities: [], puede: (s, a) => s === 'cat' && a === 'editar' }, admin = { id: ajeno, cities: [], puede: () => true };
+    const hoy = (id) => v1(`select derived_night is null as nulo from noche_settings where business_id = $1`, [id]);
+    const sub7 = async (id) => v1(`select status, category_id as cat, business_type as tipo, business_type_rank as rango from subcategories where id = $1`, [id]);
+    // Un local de una sola subcategoría con tipo propio (no el de fábrica) y su herramienta al día.
+    const L7 = (await q(`select b.id, b.subcategory_ids[1] as sub, s.business_type as tipo from businesses b join subcategories s on s.id = b.subcategory_ids[1] join noche_settings n on n.business_id = b.id
+        where b.category_id = 'NEG-NOCHE' and b.status = 'active' and cardinality(b.subcategory_ids) = 1 and s.business_type not in ('bar', 'dj', 'promo', 'salon') and n.kind_override is null order by b.id`)).rows, n7 = L7[0];
+    ok(!!n7, `un local de Noche con tipo propio: ${n7?.id} (${n7?.tipo})`);
+    await NO.recalcularFiltrosNoche(C, n7.id);
+    const rechazada = async (f, nombre) => {
+      quien = editor; const a0 = aud.length, s0 = JSON.stringify(await sub7(n7.sub)); const r = await f();
+      ok(!r.ok && /lo hace un Admin/.test(r.mensaje) && JSON.stringify(await sub7(n7.sub)) === s0 && aud.length === a0 && !(await hoy(n7.id)).nulo, `${nombre} con solo cat:editar se rechaza y no deja nada a medias (${r.mensaje})`);
+      quien = admin;
+    };
+    const auditada = (x) => /^\d+ negocios? cambian? de flujo$/.test(x ?? '');
+    await aparte(async () => {
+      await rechazada(() => ACC.subEstado(n7.sub, false, 'Prueba'), 'quitar');
+      const r = await ACC.subEstado(n7.sub, false, 'Prueba');
+      ok(r.ok && auditada(aud.at(-1).after.tipo) && (await hoy(n7.id)).nulo && (await NO.kindNoche(n7.id, C)).kind === 'bar', `quitar con cat:encender: cambia el tipo, la auditoría lo cuenta (${aud.at(-1).after.tipo}) y el local queda en la cola del barrido`);
+      await NO.recalcularFiltrosNoche(C, n7.id);
+      await rechazada(() => ACC.subEstado(n7.sub, true, 'Prueba'), 'restaurar');
+    });
+    await aparte(async () => {
+      await rechazada(() => ACC.subMover(n7.sub, 'NEG-FIESTA', 'Prueba'), 'mover');
+      const t0 = await sub7(n7.sub), r = await ACC.subMover(n7.sub, 'NEG-FIESTA', 'Prueba'), ida = aud.at(-1);
+      ok(r.ok && (await sub7(n7.sub)).tipo === null && ida.before.tipo && auditada(ida.after.cambian), `mover a una categoría sin tipos: sin tipo, y la auditoría dice el que tenía (${ida.before.tipo}; ${ida.after.cambian})`);
+      const v = await ACC.subMover(n7.sub, 'NEG-NOCHE', 'Prueba'), t1 = await sub7(n7.sub);
+      ok(v.ok && t1.tipo === t0.tipo && t1.rango === t0.rango && aud.at(-1).after.tipo === ida.before.tipo && /Su tipo de negocio/.test(v.mensaje), `volver a traerla repone su tipo y su rango (${t1.tipo}, ${t1.rango}): ${v.mensaje}`);
+      await ACC.subMover(n7.sub, 'NEG-FIESTA', 'Prueba');
+      await q(`update catalog_business_types set status = 'off' where category_id = 'NEG-NOCHE' and key = $1`, [t0.tipo]);
+      const w = await ACC.subMover(n7.sub, 'NEG-NOCHE', 'Prueba');
+      ok(w.ok && (await sub7(n7.sub)).tipo === 'bar' && /está apagado/.test(w.mensaje) && aud.at(-1).after.tipo_anterior_apagado === ida.before.tipo, `si su tipo se apagó mientras tanto, toma el de fábrica y se dice (${w.mensaje})`);
+    });
+    await aparte(async () => {
+      const otra = (await v1(`select id from subcategories where category_id = 'NEG-NOCHE' and status = 'on' and business_type = 'bar' order by id limit 1`)).id;
+      await rechazada(() => ACC.subFusionar(n7.sub, otra, 'Prueba'), 'fusionar');
+      let r = await ACC.subFusionar(n7.sub, otra, 'Prueba');
+      ok(r.ok && auditada(aud.at(-1).after.tipo) && (await hoy(n7.id)).nulo, `fusionar con cat:encender: ${aud.at(-1).after.tipo}`);
+      await NO.recalcularFiltrosNoche(C, n7.id);
+      await rechazada(() => ACC.subSeparar(n7.sub, 'Prueba'), 'separar');
+      r = await ACC.subSeparar(n7.sub, 'Prueba');
+      ok(r.ok && auditada(aud.at(-1).after.tipo) && (await hoy(n7.id)).nulo && (await NO.kindNoche(n7.id, C)).kind === n7.tipo, `separar: vuelve a ${n7.tipo} (${aud.at(-1).after.tipo})`);
+    });
+    await aparte(async () => {
+      // Nadie cambia de tipo: una subcategoría sin negocios, y una cuyo único local tiene el tipo forzado: basta cat:editar.
+      quien = editor;
+      const vacia = (await v1(`select s.id from subcategories s where s.business_type is not null and s.status = 'on' and not exists (select 1 from businesses b where b.subcategory_ids @> array[s.id]) order by s.id limit 1`)).id;
+      let r = await ACC.subEstado(vacia, false, 'Prueba');
+      ok(r.ok && !('tipo' in aud.at(-1).after), `sin negocios que cambien, quitar pide solo cat:editar (${vacia})`);
+      await q(`update noche_settings set kind_override = 'club' where business_id in (select id from businesses where subcategory_ids @> array[$1])`, [n7.sub]);
+      r = await ACC.subEstado(n7.sub, false, 'Prueba');
+      ok(r.ok && !(await hoy(n7.id)).nulo, `con todos sus locales con el tipo forzado, también (${r.mensaje})`);
+    });
+    await aparte(async () => {
+      quien = editor;
+      ok(!(await ACC.subTipo(n7.sub, 'dj', 'Prueba')).ok, 'subTipo sigue pidiendo cat:encender siempre');
+      quien = admin;
+      const fv = async () => (await v1(`select filter_values as f from businesses where id = $1`, [n7.id])).f, f0 = await fv(), r = await ACC.subTipo(n7.sub, 'dj', 'Prueba');
+      ok(r.ok && auditada(aud.at(-1).after.negocios) && (await hoy(n7.id)).nulo && f0.some((x) => x === 'e18' || x === 'e21'), `subTipo: ${aud.at(-1).after.negocios}; el local queda en la cola (sus filtros eran ${f0.filter((x) => /^e\d/.test(x))})`);
+      await NO.barrerNoche();
+      const f1 = await fv();
+      ok(!(await hoy(n7.id)).nulo && !f1.some((x) => x === 'e18' || x === 'e21'), 'la vuelta siguiente del barrido rehace sus filtros con el tipo nuevo (un DJ no tiene edad de entrada) y lo saca de la cola');
+    });
+    for (const [cat, tabla] of [['NEG-INMUEBLE', 'inm_settings'], ['NEG-FE', 'fe_settings'], ['NEG-DEALER', 'dealer_settings'], ['NEG-DEPORTE', 'insc_settings'], ['NEG-NINOS', 'insc_settings'], ['NEG-EDU', 'insc_settings']]) await aparte(async () => {
+      quien = admin;
+      const b = (await v1(`select b.id, b.subcategory_ids[1] as sub, s.business_type as tipo from businesses b join subcategories s on s.id = b.subcategory_ids[1]
+          where b.category_id = $1 and b.status = 'active' and not exists (select 1 from ${tabla} x where x.business_id = b.id and x.kind_override is not null) order by b.id limit 1`, [cat]));
+      const otro = b && (await v1(`select key from catalog_business_types where category_id = $1 and status = 'on' and key <> $2 order by sort limit 1`, [cat, b.tipo])).key;
+      if (!b) { ok(false, `${cat}: sin negocio`); return; }
+      await q(`update businesses set subcategory_ids = subcategory_ids[1:1] where id = $1`, [b.id]);
+      await q(`insert into ${tabla} (business_id, city_id${RUBRO[cat] ? ', rubro' : ''}) select id, city_id${RUBRO[cat] ? `, '${RUBRO[cat]}'` : ''} from businesses where id = $1 on conflict (business_id) do nothing`, [b.id]);
+      await q(`update ${tabla} set derived_on = current_date where business_id = $1`, [b.id]);
+      const r = await ACC.subTipo(b.sub, otro, 'Prueba');
+      ok(r.ok && (await v1(`select derived_on is null as nulo from ${tabla} where business_id = $1`, [b.id])).nulo, `${cat}: ${b.id} pasa de ${b.tipo} a ${otro} y queda en la cola de su barrido`);
+    });
   } catch (e) {
     fallas++; console.log(`  ✗ ${e.stack || e.message}`);
   } finally {

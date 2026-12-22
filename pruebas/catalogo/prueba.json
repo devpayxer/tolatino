@@ -43,9 +43,7 @@
    "ask": {},
    "biz_fields": [],
    "servicios": [
-    { "key": "examen_de_la_vista", "es": "Examen de la vista", "en": "Eye exam", "kind": "cons", "dur": 30 },
-    { "key": "lentes_de_contacto", "es": "Lentes de contacto (caja)", "en": "Contact lenses (box)", "module": "shop", "unit": "u", "shop_kind": "unid" },
-    { "key": "armazon_basico", "es": "Armazón básico", "en": "Basic frame", "module": "shop", "unit": "u" }
+    { "key": "examen_de_la_vista", "es": "Examen de la vista", "en": "Eye exam", "kind": "cons", "dur": 30 }
    ]
   }
  ]

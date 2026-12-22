@@ -84,9 +84,9 @@ export async function loQueSigue(negocio: string, c: Q = db()): Promise<Sigue[]>
   const I = (await c.query<{ k: string; cents: number; dur: number | null; a: Attrs; sub: string | null; sell: boolean }>(
     `select coalesce(svc_kind, 'fijo') as k, price_cents as cents, duration_min as dur, svc_attrs as a, subcategory_id as sub, sell and status = 'live' as sell
        from items where business_id = $1 and module = 'svc' and removed_at is null and not is_extra`, [negocio])).rows;
-  const vivo = (i: (typeof I)[number]) => i.sell && tienePrecio(i.k, i.cents, i.dur, i.a);
+  const vivo = (i: (typeof I)[number]) => i.sell && tienePrecio("NEG-AUTO", i.k, i.cents, i.dur, i.a);
   const fam = new Set([...perfiles.values()].map((p) => p.familia)), base = `/panel/${negocio}`, svc = `${base}/vendes/servicios`;
-  const sinPrecio = I.filter((i) => i.sub && !tienePrecio(i.k, i.cents, i.dur, i.a)).length;
+  const sinPrecio = I.filter((i) => i.sub && !tienePrecio("NEG-AUTO", i.k, i.cents, i.dur, i.a)).length;
   const out: Sigue[] = [{ k: "precio", ok: sinPrecio === 0 && I.some(vivo), n: sinPrecio, href: svc }];
   if (fam.has("urgencia")) out.push({ k: "h24", ok: b.h24, href: `${base}/vendes/herramienta` }, { k: "pro", ok: b.pro, href: `${base}/cobros` }, { k: "punto", ok: b.punto, href: `${base}/pagina` },
     { k: "grua", ok: I.some((i) => i.k === "grua" && vivo(i)), href: svc });

@@ -37,7 +37,7 @@ const parte = (m) => console.log(`\n${m}`);
   const OF = cargar('apps/web/lib/oficios.ts', { './db': B, './catalogo-sub': CS, './catalogo-auto-comun': AUTO, './solicitudes': {}, './esp-etiquetas': {} });
   const INS = cargar('apps/web/lib/inscripciones-comun.ts');
   const SV = cargar('apps/web/lib/servicios.ts', { './db': B, './inscripciones-comun': INS, './salud-pro': {} });
-  const KS = cargar('apps/web/lib/catalogo-kinds.ts', { './oficios': OF, './servicios': SV, './inscripciones-comun': INS, './catalogo-auto-comun': AUTO });
+  const KS = cargar('apps/web/lib/catalogo-kinds.ts', { './oficios': OF, './servicios': SV, './inscripciones-comun': INS, './catalogo-auto-comun': AUTO, './modulos-editor': cargar('apps/web/lib/modulos-editor.ts') });
   const AS = cargar('apps/web/app/admin/acciones-catalogo-sub.ts', {
     'next/cache': { revalidatePath() {} }, '@/lib/db': B, '@/lib/catalogo-kinds': KS, '@/lib/catalogo-sub': CS, '@/lib/catalogo-sub-comun': COMUN, '@/lib/catalogo-auto-comun': AUTO,
     '@/lib/admin': { staff: async () => ({ id: yo, puede: (m, a) => m === 'cat' && a === 'editar' }), auditar: async (c, e) => { auditados.push(e); } },
@@ -51,7 +51,8 @@ const parte = (m) => console.log(`\n${m}`);
     const gen = (...a) => execFileSync(process.execPath, [path.join(R, 'scripts/catalogo/generar.mjs'), ...a], { cwd: R, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     ok(/0502_catalogo_auto_v3\.sql: al día/.test(gen('auto', '--revisar')), 'auto.json sigue generando exactamente la 0502 (comparada al byte)');
     const sql = gen('--fuente', 'pruebas/catalogo/prueba.json', '--sql');
-    ok(/insert into catalog_families/.test(sql) && /module, unit, shop_kind/.test(sql), 'prueba.json da familias, servicios y productos');
+    const sqlM = gen('--fuente', 'pruebas/catalogo/pruebaproductos.json', '--sql');
+    ok(/insert into catalog_families/.test(sql) && !/module, unit, shop_kind/.test(sql) && /module, unit, shop_kind/.test(sqlM), 'prueba.json (Salud) da familias y servicios; pruebaproductos.json (Mercados), productos');
     let malo = null;
     try { gen('--fuente', 'pruebas/catalogo/prueba.json'); } catch (e) { malo = e.status; }
     ok(malo === 1, 'un archivo fuera de packages/db/catalogo no hace migración (solo --sql)');
@@ -62,16 +63,18 @@ const parte = (m) => console.log(`\n${m}`);
     ok(/NEG-SALUD no pide ese dato/.test(rechaza((x) => { x.subcategorias[0].ask.veh = 'req'; })), 'el generador rechaza pedir vehículo fuera de Auto');
     ok(/no es de NEG-SALUD/.test(rechaza((x) => { x.subcategorias[0].biz_fields = ['marcas']; })), 'el generador rechaza datos de taller fuera de Auto');
     ok(/fuera de las de NEG-SALUD/.test(rechaza((x) => { x.subcategorias[0].familia = 'taller'; })), 'el generador rechaza una familia de otra categoría');
-    ok(/module «menu» fuera/.test(rechaza((x) => { x.subcategorias[2].servicios[1].module = 'menu'; delete x.subcategorias[2].servicios[1].shop_kind; })), 'el generador rechaza un plato donde el menú no es lo principal');
-    await q(`update categories set catalog_on = true where id = 'NEG-SALUD'`);
+    for (const m of ['menu', 'shop']) ok(new RegExp(`module «${m}» fuera`).test(rechaza((x) => { x.subcategorias[2].servicios.push({ key: 'lentes', es: 'Lentes', en: 'Lenses', module: m, unit: 'u' }); })),
+      `el generador rechaza «${m}» en Salud: su panel no lo sabe editar (hallazgo G)`);
+    await q(`update categories set catalog_on = true where id in ('NEG-SALUD', 'NEG-MERC')`);
+    await q(sqlM.replace(/^(begin|commit);$/gm, ''));
     await q(sql.replace(/^(begin|commit);$/gm, ''));
     const n = await v1(`select (select count(*)::int from catalog_families where category_id = 'NEG-SALUD') as f,
         (select count(*)::int from subcategory_profiles where subcategory_id like 'NEG-SALUD-%') as p,
         (select count(*)::int from service_templates where subcategory_id like 'NEG-SALUD-%' and module = 'svc') as s,
-        (select count(*)::int from service_templates where subcategory_id like 'NEG-SALUD-%' and module = 'shop' and svc_kind is null) as pr`);
-    ok(n.f === 3 && n.p === 3 && n.s === 4 && n.pr === 2, `aplicado en la base de pruebas: 3 familias, 3 perfiles, 4 servicios y 2 productos (${JSON.stringify(n)})`);
+        (select count(*)::int from service_templates where subcategory_id like 'NEG-MERC-%' and module = 'shop' and svc_kind is null) as pr`);
+    ok(n.f === 3 && n.p === 3 && n.s === 4 && n.pr >= 5, `aplicado en la base de pruebas: 3 familias, 3 perfiles y 4 servicios en Salud, y los productos en Mercados (${JSON.stringify(n)})`);
     await q(sql.replace(/^(begin|commit);$/gm, ''));
-    ok((await v1(`select count(*)::int as n from service_templates where subcategory_id like 'NEG-SALUD-%'`)).n === 6, 'aplicarlo dos veces no duplica nada (on conflict do nothing)');
+    ok((await v1(`select count(*)::int as n from service_templates where subcategory_id like 'NEG-SALUD-%'`)).n === 4, 'aplicarlo dos veces no duplica nada (on conflict do nothing)');
 
     parte('2 · Ningún perfil con una familia apagada, inexistente o de otra categoría');
     const perfilesMal = async () => (await v1(`select count(*)::int as n from subcategory_profiles p join subcategories s on s.id = p.subcategory_id
@@ -99,17 +102,20 @@ const parte = (m) => console.log(`\n${m}`);
     ok(!vp(ra, { familia: 'consulta', kinds: ['fijo'] }).ok, 'una familia de Salud en Auto se rechaza');
 
     parte('4 · validarPlantilla: servicios y productos según la categoría');
-    const modS = KS.modulosDe('NEG-SALUD', 'svc', ['svc', 'citas', 'shop']), modF = KS.modulosDe('NEG-FOOD', 'menu', ['menu', 'shop']);
-    ok(modS.join() === 'svc,shop' && modF.join() === 'menu,shop', `Salud: servicio y tienda; Comida: menú y tienda (${modS} · ${modF})`);
+    const modS = KS.modulosDe('NEG-SALUD', 'svc', ['svc', 'citas', 'shop']), modF = KS.modulosDe('NEG-FOOD', 'menu', ['menu', 'shop']), modM = KS.modulosDe('NEG-MERC', 'shop', ['shop', 'pedidos']);
+    ok(modS.join() === 'svc' && modF.join() === 'menu' && modM.join() === 'shop', `solo lo que el panel sabe editar: Salud, servicio; Comida, menú; Mercados, productos (${modS} · ${modF} · ${modM})`);
+    const K9 = (await q(`select id, main_module as main, allowed_modules as mods from categories where id like 'NEG-%'`)).rows, conProd = K9.filter((k) => KS.modulosDe(k.id, k.main, k.mods).some((m) => m !== 'svc')).map((k) => k.id).sort();
+    ok(K9.length >= 17 && conProd.join() === 'NEG-FOOD,NEG-MERC,NEG-TIENDA', `con los módulos de la base, solo esas 3 llevan platos o productos (${conProd})`);
     const vt = (m, p) => CS.validarPlantilla({ kinds: ['cons', 'tele'], modulos: m }, { key: 'x_prueba', name: { es: 'Prueba', en: 'Test' }, ...p });
     ok(vt(modS, { k: 'cons' }).ok, 'un servicio con la forma de cobrar del perfil entra');
     ok(!vt(modS, { k: 'goma' }).ok, 'un servicio con un svc_kind ajeno se rechaza');
-    const pr = vt(modS, { mod: 'shop', unit: 'u', sk: 'unid' });
+    ok(!vt(modS, { mod: 'shop', unit: 'u', sk: 'unid' }).ok, 'un producto en Salud (sin editor en su panel) se rechaza');
+    const pr = vt(modM, { mod: 'shop', unit: 'u', sk: 'unid' });
     ok(pr.ok && pr.v.mod === 'shop' && pr.v.k === '' && pr.v.unit === 'u' && pr.v.sk === 'unid', 'un producto de tienda con unidad y clase entra, sin forma de cobrar');
     ok(!vt(modS, { mod: 'menu' }).ok, 'un plato en Salud (el menú no es lo principal) se rechaza');
     ok(vt(modF, { mod: 'menu', unit: 'u' }).ok && !vt(modF, { k: 'cons' }).ok, 'en Comida, un plato entra y un servicio no');
-    ok(!vt(modS, { mod: 'shop', unit: 'u', sk: 'peso' }).ok && vt(modS, { mod: 'shop', unit: 'lb', sk: 'peso' }).ok, 'lo que va por peso va por libra');
-    ok(!vt(modS, { mod: 'shop', unit: 'u', k: 'cons' }).ok && !vt(modS, { mod: 'shop', unit: 'u', dur: 30 }).ok, 'un producto no lleva forma de cobrar ni duración');
+    ok(!vt(modM, { mod: 'shop', unit: 'u', sk: 'peso' }).ok && vt(modM, { mod: 'shop', unit: 'lb', sk: 'peso' }).ok, 'lo que va por peso va por libra');
+    ok(!vt(modM, { mod: 'shop', unit: 'u', k: 'cons' }).ok && !vt(modM, { mod: 'shop', unit: 'u', dur: 30 }).ok, 'un producto no lleva forma de cobrar ni duración');
     ok(!vt(modS, { k: 'cons', unit: 'u' }).ok, 'un servicio no lleva unidad de producto');
 
     parte('5 · Las acciones del Super Admin en la categoría de prueba');
@@ -124,17 +130,20 @@ const parte = (m) => console.log(`\n${m}`);
     ok(!r.ok, `pedir VIN fuera de Auto se rechaza (${r.mensaje})`);
     r = await AS.perfilGuardar('NEG-SALUD-05', perfilNuevo, '');
     ok(!r.ok, 'sin motivo no entra');
-    r = await AS.plantillaAgregar('NEG-SALUD-16', { mod: 'shop', unit: 'u', sk: 'unid', name: { es: 'Gotas para los ojos', en: 'Eye drops' } }, 'prueba CA-2b');
-    const t = await v1(`select module, unit, shop_kind, svc_kind from service_templates where subcategory_id = 'NEG-SALUD-16' and key = 'gotas_para_los_ojos'`);
+    const gotas = { mod: 'shop', unit: 'u', sk: 'unid', name: { es: 'Gotas para los ojos', en: 'Eye drops' } };
+    r = await AS.plantillaAgregar('NEG-SALUD-16', gotas, 'prueba CA-2b');
+    ok(!r.ok, `un producto de tienda en Salud se rechaza (${r.mensaje})`);
+    r = await AS.plantillaAgregar('NEG-MERC-04', gotas, 'prueba CA-2b');
+    const t = await v1(`select module, unit, shop_kind, svc_kind from service_templates where subcategory_id = 'NEG-MERC-04' and key = 'gotas_para_los_ojos'`);
     ok(r.ok && t?.module === 'shop' && t.unit === 'u' && t.shop_kind === 'unid' && t.svc_kind === null, `plantillaAgregar crea un producto de tienda (${r.mensaje})`);
     r = await AS.plantillaAgregar('NEG-SALUD-16', { k: 'goma', name: { es: 'Rotación de llantas', en: 'Tire rotation' } }, 'prueba');
     ok(!r.ok, `una plantilla con una forma de cobrar ajena se rechaza (${r.mensaje})`);
     r = await AS.plantillaAgregar('NEG-SALUD-16', { mod: 'menu', unit: 'u', name: { es: 'Plato del día', en: 'Daily dish' } }, 'prueba');
     ok(!r.ok, `un plato en Salud se rechaza (${r.mensaje})`);
-    const idT = (await v1(`select id::text from service_templates where subcategory_id = 'NEG-SALUD-16' and key = 'gotas_para_los_ojos'`)).id;
+    const idT = (await v1(`select id::text from service_templates where subcategory_id = 'NEG-MERC-04' and key = 'gotas_para_los_ojos'`)).id;
     r = await AS.plantillaEditar(idT, { name: { es: 'Gotas lubricantes', en: 'Lubricating drops' }, unit: 'u', sk: 'unid' }, 'prueba');
     ok(r.ok && (await v1(`select name->>'es' as es, module from service_templates where id = $1`, [idT])).module === 'shop', `plantillaEditar renombra el producto y no le cambia la clase (${r.mensaje})`);
-    await q(`update categories set catalog_on = false where id = 'NEG-SALUD'`);
+    await q(`update categories set catalog_on = false where id in ('NEG-SALUD', 'NEG-MERC')`);
     r = await AS.perfilGuardar('NEG-SALUD-05', perfilNuevo, 'prueba');
     ok(!r.ok && /experiencia/.test(r.mensaje), `con catalog_on apagado no se crea un perfil (${r.mensaje})`);
     r = await AS.plantillaAgregar('NEG-SALUD-01', { k: 'cons', name: { es: 'Chequeo anual', en: 'Annual check-up' } }, 'prueba');

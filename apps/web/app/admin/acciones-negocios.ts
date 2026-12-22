@@ -225,6 +225,7 @@ export async function especialidadesCambiar(id: string, subs: string[], motivo: 
     const nombres = async (ids: string[]) => ids.length ? (await c.query<{ n: string }>(`select string_agg(s.name->>'es', ' · ' order by array_position($1::text[], s.id)) as n from subcategories s where s.id = any($1::text[])`, [ids])).rows[0]!.n : "";
     const antes = await nombres(x.subs), despues = await nombres(v.ids);
     await c.query(`update businesses set subcategory_ids = $2::text[], admin_edits = admin_edits || jsonb_build_object('subcategory_ids', jsonb_build_object('at', now(), 'by', $3::text)) where id = $1`, [b.id, v.ids, s.id]);
+    await (await import("@/lib/tipo-cambio")).marcarDerivados(c, b.id); // su tipo sale de sus subcategorías: el barrido rehace su tarjeta y sus filtros (hallazgo C)
     await auditar(c, { actor: s.id, action: "negocio.especialidades", targetKind: "business", targetId: b.id, city: b.city_id, before: { especialidades: antes, ids: x.subs }, after: { especialidades: despues, ids: v.ids }, reason: m });
     return null;
   }, E2("Guardado. La página y Buscar la usan en menos de un minuto.", "Saved. The page and Search use it in under a minute."));

@@ -4,7 +4,7 @@ const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const M = 'packages/db/migrations/0484_catalogo_por_subcategoria.sql', AS = 'apps/web/app/admin/acciones-catalogo-sub.ts', AO = 'apps/web/app/panel/acciones-oficios.ts', L = 'apps/web/lib/catalogo-sub.ts', J = 'packages/db/catalogo/auto.json';
 const LC = 'apps/web/lib/catalogo-sub-comun.ts', LK = 'apps/web/lib/catalogo-kinds.ts'; // CA-2b
-const G = 'catalogoPorSubcategoria';
+const G = 'catalogoPorSubcategoria', T = 'tipoCambiaConPermiso', AT = 'apps/web/app/admin/acciones-catalogo.ts', TC = 'apps/web/lib/tipo-cambio.ts';
 const casos = [
   [G, M, "  coordina       boolean not null default false,", "  coordina       boolean not null default false,\n  price_cents    integer,"], // un sugerido con precio
   [G, M, "  status         text not null default 'on' check (status in ('on', 'off')),", "  status         text not null default 'on',"], // sin apagado cerrado
@@ -36,6 +36,16 @@ const casos = [
   [G, LK, 'import "server-only";', ''], // lo que acepta cada categoría en el navegador
   [G, L, 'import "server-only";', ''], // el catálogo en el navegador
   [G, J, '"key": "cambio_de_aceite_convencional"', '"key": "cambio_de_aceite_normal"'], // el JSON ya no es la migración
+  // 22 dic · C y D: el tipo de negocios publicados solo cambia con cat:encender y sus derivados se rehacen
+  [T, AT, 'if (x.cambian && !s.puede("cat", "encender")) throw new SinEncender(', 'if (false) throw new SinEncender('], // con solo cat:editar cambia el flujo de negocios publicados
+  [T, AT, '    if (e instanceof SinEncender) return no(e.message);\n', ''], // el «no» sale como un error suelto
+  [T, AT, 'await conTipo(c, s, E2, id, "negocios", () => c.query(`update subcategories set status', 'await (async (f: () => Promise<unknown>) => ({ r: await f(), cambian: 0 }))(() => c.query(`update subcategories set status'], // quitar una subcategoría, sin mirar
+  [T, AT, 'await conTipo(c, s, E2, id, "negocios", () => c.query(`update subcategories set category_id', 'await (async (f: () => Promise<unknown>) => ({ r: await f(), cambian: 0 }))(() => c.query(`update subcategories set category_id'], // mover, sin mirar
+  [T, AT, 'conTipo(c, s, E2, id, "fusion", ', 'conTipo(c, s, E2, id, "negocios", '], // separar mira los negocios equivocados
+  [T, TC, "update noche_settings s set derived_night = null from x", "update noche_settings s set updated_at = now() from x"], // nadie rehace los filtros de Noche
+  [T, TC, ' and (${FORZADO_OV_SQL}) is null', ''], // cuenta los que tienen el tipo forzado (pediría permiso de más)
+  [T, 'apps/web/lib/barrido.ts', '["fe", () => fe.barrerFe()],', ''], // la cola que nadie recoge
+  [T, 'packages/db/migrations/0524_precio_sin_mirar_encendido.sql', "    new.business_type_prev := old.business_type_prev || ", "    new.business_type_prev := '{}'::jsonb; perform old.business_type_prev || "], // ir y volver pierde el tipo
 ];
 let bien = 0;
 for (const [g, f, a, b] of casos) {
