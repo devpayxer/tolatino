@@ -6,7 +6,7 @@ _Actualizado: 13 dic 2026 (noche; ver «Ahora»). Antes: 11 dic 2026 (noche). An
 - **22 dic (léelo primero al abrir sesión):** mandato **«Catálogo abierto»** (base para que toda categoría trabaje por subcategoría; migraciones 0519-0523; plan
   `docs/diseno/plan/catalogo-abierto.md`) junto y en verificación. Mandato E de Auto servido y cerrado (OK del fundador). Las 16 listas, aprobadas y convertidas por la
   sesión de Catálogo (rama `claude/sweet-hamilton-691dvp`, `docs/diseno/plan/carga/`). **Sigue:** (1) subir la base; (2) CA-7a y CA-7b; (3) cargar y encender por
-  categoría; (4) mandato propio **«Reglas por estado»** (DG): barrido de lo que nombra PA en código y textos, y un guardián que impida añadir más. Carriles: esta
+  categoría; (4) mandato propio **«Reglas por estado»** (DG): barrido de lo que nombra PA en código y textos, y un guardián que impida añadir más. Incluye los cuatro interruptores de DI (bloquean abrir). Carriles: esta
   rama 0519-0539; Productos 0540-0569. Subidas de una en una, avisando a las demás sesiones.
 - **21 dic, noche (léelo primero al abrir sesión):** **mandato E de Auto (cierre de las tres puntas: alta del taller por subcategoría, Super Admin
   por subcategoría, panel y ficha, una prueba por familia, ayuda)** servido (sandbox 5f1736ff, 420 migraciones; REVISION «21 dic · Mandato E de Auto»; migraciones

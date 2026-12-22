@@ -157,5 +157,5 @@ despacho) y las preguntas nuevas al cliente fuera de las de hoy (`ask`): el voca
   (2) `age_min` solo admite 0 o 21; las reservas de servicios no lo leen. (3) Impuesto: `cities.tax_rate`, `items.tax_pct` y `tax_rules` no se hablan; la tasa se toma de
   la fila al pedir. (4) Formas de cobro: la lista vive en el check de `items` (rehecho ya 7 veces), el de 0484, `catalogo-kinds.ts` y cada validador → **tabla por categoría
   con el motor que la cobra**; el servidor rechaza una forma sin motor (contrato previo a los carriles). (5) Fijos de PA que deciden o cobran: tasa 6, siembras de 600 bp
-  para toda ciudad, salario mínimo 7.25, estado por defecto «PA» en legal, aseguradoras solo de PA → mandato «Reglas por estado». (6) Interruptor propio para: renta con
-  depósito, financiamiento de autos, depósito de mesa y cita por video.
+  para toda ciudad, salario mínimo 7.25, estado por defecto «PA» en legal, aseguradoras solo de PA → mandato «Reglas por estado». Los interruptores de
+  renta con depósito, financiamiento, depósito de mesa y cita por video van en «Reglas por estado» (DI), no aquí.
