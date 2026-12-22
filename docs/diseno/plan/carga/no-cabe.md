@@ -181,7 +181,30 @@ Cómo se cargaron los botones (el botón original queda en `fuera.boton`): orden
 | 6 | marca «sin_alcohol» | NEG-NOCHE-21 Entrada general |
 | 3 | marca «b2b» | NEG-NOCHE-22 Promoción de tu local |
 
-## Las 9 pendientes del OK (medido; no se convierten hasta que el fundador las apruebe)
+## Las 9 aprobadas el 22 dic («Apruebo las 9», con lo que necesita abogado apagado), ya convertidas
+
+Venta de Autos, Bienes Raíces, Belleza, Doctores, Profesionales, Cursos, Niños, Deporte e Iglesias, convertidas por script y validadas con `generar.mjs --fuente … --sql` de la rama de la base (6e7ee7f): 0 errores en las 9. «Sin forma» = su forma de cobrar no está en la lista de la base para su categoría (se conservan en `fuera.servicios_sin_forma`, sin cambiarles la forma). «Apagado» = necesita abogado (`apagado_abogado`, tabla en `carga/necesita-abogado.md`).
+
+| Lista | Archivo | Perfiles que entran | Sugeridos que entran | Sin forma de cobro | Apagados por abogado | Total de la lista |
+|---|---|---|---|---|---|---|
+| Venta de Autos | `carga/dealer.json` | 33 | 0 | 219 | 90 | 309 |
+| Bienes Raíces | `carga/inmuebles.json` | 41 | 0 | 283 | 32 | 315 |
+| Belleza y Salud | `carga/belleza.json` | 34 | 48 | 361 | 72 | 481 |
+| Doctores y Medicina | `carga/doctores.json` | 51 | 402 | 76 | 104 | 582 |
+| Servicios Profesionales | `carga/profesionales.json` | 49 | 228 | 180 | 101 | 509 |
+| Cursos y Educación | `carga/cursos.json` | 48 | 335 | 60 | 18 | 413 |
+| Niños | `carga/ninos.json` | 33 | 161 | 114 | 24 | 299 |
+| Vida Activa y Deporte | `carga/deporte.json` | 43 | 221 | 163 | 27 | 411 |
+| Iglesias y Religión | `carga/iglesias.json` | 43 | 355 | 0 | 5 | 360 |
+
+Notas de la conversión:
+- Venta de Autos, Bienes Raíces y Belleza no tienen formas de servicio en `catalogo-kinds.ts`: entran sus perfiles, y de Belleza también los 48 productos de tienda (vitaminas, productos naturales, belleza). Sus servicios esperan su forma de cobro.
+- Doctores: sus «por unidad» (lentes de contacto, equipo médico, baterías) van como producto de tienda.
+- Iglesias: «gratis» y «donativo» se cargan como `clase` y el total de la funeraria como `fijo` (la equivalencia de `KINDS_FE`); la forma original queda en `fuera.forma`. La decisión CZ de la base (un servicio gratis dice «Gratis» solo si el negocio lo marca) aplica al cargarlos.
+- Dos familias tenían más de 40 letras en español; van cortas en `es` y el nombre completo en `fuera.nombre_completo`: Cursos «Inglés, ciudadanía y adultos» y Niños «Después de clases, campamentos y tutoría».
+- Profesionales 02 (ayuda con documentos de inmigración) va apagada entera.
+
+### Lo que estas 9 tienen y el formato no admite (medido antes de convertir)
 
 | Lista | Sugeridos | Formas que la base acepta hoy | Formas de la lista fuera de esas (sugeridos) | Opciones | Marcas | Sinónimos | Extras | Botones propios | Lo que se pide fuera de fotos y ubicación (más usado) |
 |---|---|---|---|---|---|---|---|---|---|
