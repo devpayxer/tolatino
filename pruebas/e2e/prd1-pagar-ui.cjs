@@ -12,6 +12,7 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
 const vis = async (l) => { const n = await l.count(); for (let i = 0; i < n; i++) if (await l.nth(i).isVisible()) return l.nth(i); return null; };
 const clic = async (l) => { for (let i = 0; i < 32; i++) { const x = await vis(l); if (x && await x.isEnabled()) return x.click(); await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l + ' · la página dice: ' + (await l.page().locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 600)); };
 const espera = async (l) => { for (let i = 0; i < 40; i++) { if (await vis(l)) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
+const esperaSQL = async (f) => { for (let i = 0; i < 40; i++) { if (f()) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
 const O = (n, col) => sql(`select ${col} from operations o where o.number = '${n}'`);
 const PAY = (n) => sql(`select p.status || '|' || p.held_cents || '|' || coalesce(p.amount_cents, 0) from payments p join operations o on o.id = p.operation_id where o.number = '${n}' and p.kind = 'full'`);
 const foto = async (p, n) => { await p.waitForTimeout(1500); await p.screenshot({ path: `${OUT}p1-${n}.png`, fullPage: true }); };
@@ -92,6 +93,34 @@ const MARISOL = "(select id from users where phone = '+15705550122')";
     ok(await espera(h.getByText(/Cobrado \$54\.98/)), 'código bueno: entrégaselo, cobrado');
     ok(PAY(A) === 'captured|5498|5498', 'cobrado en la base');
     await m.goto(B + `/apartado/${A}`); ok(await espera(m.getByText('Pagaste $54.98 en línea.')) && !(await m.locator('[data-screen-label="Apartado · código"]').count()), 'cliente: pagado, sin código'); await foto(m, 'estado-cobrado-m');
+
+    // ── 3b. La tarjeta no pasa al entregarlo · el código cerrado y la identificación · cancelado ──
+    const otra = async () => {
+      await carro(m, [EXENTO, GRAVADO]); await clic(pg.getByRole('button', { name: 'Continuar' })); await pg.getByText('¿CUÁNDO PAGAS?').waitFor(); await elegir(pg); await pg.getByText('CON QUÉ PAGAS').waitFor();
+      await clic(pg.getByRole('button', { name: 'Continuar' })); await pg.getByText('BUENO SABER').waitFor(); await pg.getByText('$1.98').first().waitFor();
+      await clic(pg.getByRole('button', { name: 'Apartar', exact: true })); await m.waitForURL(/\/apartado\/A-\d+/); return m.url().split('/apartado/')[1]; };
+    const guarda = async (n) => { await det(h, n); await clic(h.getByRole('button', { name: 'Lo tengo · guárdalo' })); await h.getByText(/Intentos que quedan: 5/).first().waitFor(); };
+    const cod = (n) => sql(`select dc.cliente from delivery_codes dc join operations o on o.id = dc.operation_id where o.number = '${n}'`);
+    const N1 = await otra(); await guarda(N1);
+    sql(`update sim_intents set status = 'canceled' where id = (select p.stripe_payment_intent from payments p join operations o on o.id = p.operation_id where o.number = '${N1}')`);
+    await campo().first().fill(cod(N1)); await clic(h.getByRole('button', { name: 'Lo recogió' }));
+    ok(await espera(h.getByText(/La tarjeta no pasó\. Cóbrale \$54\.98 en la caja/)), 'la tarjeta no pasa: el panel dice cuánto cobrar en la caja'); await foto(h, 'panel-a-la-caja-d');
+    await m.goto(B + `/apartado/${N1}`); ok(await espera(m.getByText('PASÓ A PAGARSE EN LA CAJA')) && !(await m.locator('[data-screen-label="Apartado · código"]').count()), 'cliente: se paga en la caja, sin código'); await foto(m, 'estado-caja-m');
+    await det(h, N1); await clic(h.getByRole('button', { name: 'Lo recogió' })); await esperaSQL(() => O(N1, 'o.status') === 'done'); ok(O(N1, "o.status || '|' || o.pay_mode") === 'done|local', 'pagado en la caja y entregado');
+
+    const N2 = await otra(); await guarda(N2);
+    await m.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await m.goto(B + `/apartado/${N2}`);
+    ok(await espera(m.getByText('YOUR PICKUP CODE')) && await espera(m.getByText('PAID ONLINE · HELD FOR YOU')), 'en inglés: su código'); await foto(m, 'estado-codigo-en-m');
+    await m.context().addCookies([{ name: 'tl_lang', value: 'es', url: B }]);
+    sql(`update delivery_codes set intentos = 5 where operation_id = (select id from operations where number = '${N2}')`); sql(`update operations set scheduled_at = now() - interval '1 minute' where number = '${N2}'`);
+    await m.goto(B + `/apartado/${N2}`); ok(await espera(m.getByText(/Tu código ya no sirve/)) && !(await m.locator('[data-screen-label="Apartado · código"]').count()), 'cliente: con los intentos agotados no ve el código, sino que lleve su identificación');
+    await det(h, N2); await clic(h.getByRole('button', { name: 'Revisé su identificación' }));
+    ok(await espera(h.getByText(/Se cobran \$54\.98 en la tarjeta de/)) && PAY(N2) === 'held|5498|5498', 'identificación: primero confirma cuánto y a quién; todavía no cobra'); await foto(h, 'panel-identificacion-d');
+    await clic(h.getByRole('button', { name: 'Sí, entregar y cobrar' })); await esperaSQL(() => PAY(N2).startsWith('captured')); ok(PAY(N2) === 'captured|5498|5498', 'confirmado: entregado y cobrado');
+
+    const N3 = await otra(); sql(`update operations set status = 'cancelled' where number = '${N3}'`);
+    await m.goto(B + `/apartado/${N3}`); ok(await espera(m.getByText('TOTAL · NO SE COBRÓ')), 'cancelado: el total dice que no se cobró');
+    await det(h, N3); ok(await espera(h.getByText(/\$54\.98 no se cobró/)) && !(await h.getByText(/Pagado en línea/).count()), 'panel: cancelado, no dice pagado en línea');
 
     // ── 4. Envío con un artículo gravado: el impuesto antes de pagar ──
     await carro(m, [GRAVADO]);

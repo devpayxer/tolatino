@@ -3,6 +3,9 @@
 _Actualizado: 13 dic 2026 (noche; ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 dic 2026. Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
+- **22 dic · carril Productos (rama `claude/carril-productos`, en paralelo con Auto):** flujos propios de Comida, Mercados y Tiendas, P-1 a P-5, sin parar entre mandatos (CX).
+  **P-1** (pagar en línea para recoger; corte, punto y nota por línea) construido, en verificación (REVISION «22 dic · Productos P-1»; migraciones 0540-0542). **Sigue P-2** (encargos
+  con anticipación, decisión DB; borrador `docs/diseno/plan/productos-p2.md`, migraciones 0543-0554), luego P-3 mayoreo, P-4 camión y comida semanal, P-5 pedido a la medida.
 - **21 dic, noche (léelo primero al abrir sesión):** **mandato E de Auto (cierre de las tres puntas: alta del taller por subcategoría, Super Admin
   por subcategoría, panel y ficha, una prueba por familia, ayuda)** servido (sandbox 5f1736ff, 420 migraciones; REVISION «21 dic · Mandato E de Auto»; migraciones
   0509, 0512-0518; plan `docs/diseno/plan/auto-e.md`; lo que queda en LAUNCH «mandato E»). Con eso Auto queda completo. **En curso (CX):** (3) abrir la base del catálogo a cualquier categoría (`docs/mapas/catalogo-por-subcategoria.md`); (4) catálogo de las 16 categorías (tres a la

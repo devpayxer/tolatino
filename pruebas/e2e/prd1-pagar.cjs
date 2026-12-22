@@ -136,6 +136,7 @@ const hex = (n) => crypto.randomBytes(n).toString('hex');
     ok(fallos.every((x) => !x.ok) && Number((await q1(`select intentos as n from delivery_codes dc join operations o on o.id = dc.operation_id where o.number = $1`, [F])).n) === 3, 'tres a la vez: se cuentan los tres');
     await panel(F, { que: 'recogio', codigo: otro(kF) }); r = await panel(F, { que: 'recogio', codigo: otro(kF) });
     ok(!r.ok && r.agotado === true, 'al quinto, el código se cierra', r);
+    const vF = await APT.apartadoVista(C.id, F); ok(vF.codigo === null && vF.codigoCerrado === true, 'el cliente deja de ver un código que ya no sirve', vF.codigoCerrado);
     r = await panel(F, { que: 'recogio', codigo: kF }); ok(!r.ok && r.agotado === true && (await op(F)).st === 'confirmed', 'ni el bueno sirve ya', r);
     await yaEsHora(F); r = await panel(F, { que: 'recogio', identificacion: true }); o = await op(F);
     ok(r.ok && r.cobro === 'cobrado' && o.details.recogido_con === 'identificacion', 'con la identificación, desde su hora: entregado y cobrado', r);

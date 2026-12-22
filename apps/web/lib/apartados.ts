@@ -413,7 +413,7 @@ export type ApartadoVista = { numero: string; st: St; detalle: string | null; bi
   // total (0 en la caja). recogidoCon: cómo se comprobó quién lo recogió.
   pagado: boolean; caja: boolean; imp: number; recogidoCon: "codigo" | "identificacion" | null };
 /* P-1 · Lo del cliente: su código para recogerlo (solo él lo ve, mientras está guardado y pagado en línea). */
-export type ApartadoCliente = ApartadoVista & { codigo: string | null };
+export type ApartadoCliente = ApartadoVista & { codigo: string | null; codigoCerrado: boolean };
 /* P-1 · Lo del panel para entregar un pagado en línea: cuántos intentos le quedan al código y desde cuándo vale «Revisé su identificación». Nunca el código. */
 export type RecogerPanel = { quedan: number; agotado: boolean; idDesde: string; idYa: boolean };
 export type ApartadoPanelVista = ApartadoVista & { recoger: RecogerPanel | null };
@@ -448,12 +448,15 @@ export async function apartadoVista(userId: string, numero: string): Promise<Apa
   const x = await leerApartado({ usuario: userId }, "o.number = $1 and o.user_id = $2", [numero, userId]);
   if (!x) return null;
   const { op: _o, uid: _u, ...v } = x;
-  return { ...v, cliente: x.cliente ?? "Cliente", codigo: x.pagado && x.st === "confirmed" ? await codigoDelCliente(x.op, userId) : null };
+  return { ...v, cliente: x.cliente ?? "Cliente", ...(x.pagado && x.st === "confirmed" ? await codigoDelCliente(x.op, userId) : { codigo: null, codigoCerrado: false }) };
 }
 /* P-1 · El único sitio que lee el código de recogida para enseñarlo: a quien hizo el apartado. */
-async function codigoDelCliente(op: string, userId: string): Promise<string | null> {
-  return (await db().query<{ k: string }>(`select dc.cliente as k from delivery_codes dc join operations o on o.id = dc.operation_id
-    where o.id = $1::bigint and o.user_id = $2::uuid and o.kind = 'hold' and o.status = 'confirmed' and o.pay_mode = 'app'`, [op, userId])).rows[0]?.k ?? null;
+async function codigoDelCliente(op: string, userId: string): Promise<{ codigo: string | null; codigoCerrado: boolean }> {
+  const k = (await db().query<{ k: string; n: number }>(`select dc.cliente as k, dc.intentos as n from delivery_codes dc join operations o on o.id = dc.operation_id
+    where o.id = $1::bigint and o.user_id = $2::uuid and o.kind = 'hold' and o.status = 'confirmed' and o.pay_mode = 'app'`, [op, userId])).rows[0];
+  // Con los intentos agotados el código ya no abre nada: no se enseña, se dice que lleve su identificación.
+  const cerrado = !!k && k.n >= (await valor("entrega_codigo_intentos"));
+  return { codigo: k && !cerrado ? k.k : null, codigoCerrado: cerrado };
 }
 export async function apartadoPanel(negocio: string, numero: string): Promise<ApartadoPanelVista | null> {
   if (!NUM.test(String(numero))) return null;

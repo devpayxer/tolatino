@@ -60,7 +60,7 @@ what your page and Search say.
 - **Charge pickup orders online:** customers can pay by card when holding (held, then charged at handover with their 4-digit code or ID; if the card does
   not go through, they pay at the register; tax is shown separately and commission applies to items only). Needs card payments on and the feature in your
   city. Turning it off does not affect money already held.
-- Rules that cannot be turned off: the app's price is the register's price; today the hold is not charged.
+- Rules that cannot be turned off: the app's price is the register's price; holding to pay at the register costs nothing.
 
 ### What happens in each case
 - What a customer already ordered or put on hold **keeps its copy**: changing the tool does not change their order.

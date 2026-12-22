@@ -102,12 +102,13 @@ function sembrar() {
     await cd.goto(B + `/n/${M}/mercado`); await verV(cd.getByText('1 · Tu pedido'));
     await cd.screenshot({ path: OUT + 'prd1-carrito-d.png', fullPage: true }); await sinDesborde(cd, 'carrito (computadora)');
 
-    // Sin opciones: agregado desde la hoja y otra vez con el «+» del menú es la misma línea.
-    await cd.goto(B + `/n/${M}?tab=svc`); await clic(cd.getByText('Casabe', { exact: true })); await verV(hoja(cd)); await clic(hoja(cd).getByRole('button', { name: 'Agregar al pedido' }));
+    // Sin opciones: con el «+» del menú y después desde la hoja (el número la abre) es la misma línea, no dos.
+    await cd.goto(B + `/n/${M}?tab=svc`); const fila = cd.locator('div.grid.min-w-0').filter({ hasText: 'Casabe' });
     const casabe = () => cd.evaluate((it) => JSON.parse(localStorage.getItem('tl-mercado')).lines.filter((l) => l.item !== it).map((l) => l.q).join(','), D.res);
-    ok(await casabe() === '1', 'un casabe desde la hoja'); await cd.reload(); await clic(cd.getByRole('button', { name: 'Cantidad: 1', exact: true })); await dormir(500);
-    await clic(cd.getByRole('button', { name: 'Agregar', exact: true })); await dormir(300);
-    ok(await casabe() === '2', `el «+» suma a esa línea, no abre otra (${await casabe()})`);
+    await clic(fila.getByRole('button', { name: 'Agregar', exact: true })); await verV(fila.getByRole('button', { name: 'Cantidad: 1', exact: true }));
+    ok(await casabe() === '1', 'el «+» agrega un casabe'); await clic(fila.getByRole('button', { name: 'Cantidad: 1', exact: true })); await verV(hoja(cd));
+    await clic(radio(cd, /^2/)); await clic(hoja(cd).getByRole('button', { name: 'Agregar al pedido' })); await verV(fila.getByRole('button', { name: 'Cantidad: 2', exact: true }));
+    ok(await casabe() === '2', `desde la hoja queda la misma línea con 2, no otra (${await casabe()})`);
 
     console.log('D · cambia un precio antes de enviar y se pide');
     await c.screenshot({ path: OUT + 'prd1-carrito-m.png', fullPage: true }); await sinDesborde(c, 'carrito');
