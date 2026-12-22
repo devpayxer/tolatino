@@ -1,9 +1,12 @@
 # To'Latino v2 — Dónde estamos / cómo retomar
 
-_Actualizado: 13 dic 2026 (noche; ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 dic 2026. Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
+_Actualizado: 22 dic 2026 (ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 dic 2026. Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
-- **22 dic (léelo primero al abrir sesión):** mandato **«Catálogo abierto»** (base para que toda categoría trabaje por subcategoría; migraciones 0519-0524; plan
+- **22 dic, mañana (léelo primero al abrir sesión):** **contrato de formas de cobro** (0525-0527; `apps/web/lib/cobro/`, receta en `docs/mapas/catalogo-por-subcategoria.md` §8, guardián `formaConMotor`) y **Hogar cargada y APAGADA** (0528-0531;
+  porción H de `docs/diseno/plan/ca7a.md`; REVISION «22 dic · Hogar cargada»). **Sigue:** OK del fundador para encender Hogar (se enciende en el Super Admin, no con migración); porción P (permisos por estado, Gratis en lo demás, Fiestas e Iglesias) y porción C
+  (Comida, Mercados, Tiendas: edad, alérgenos, impuesto por clase en 0570-0579). Los carriles Servicios, Horarios e Inventario siguen la receta §8.
+- **22 dic:** mandato **«Catálogo abierto»** (base para que toda categoría trabaje por subcategoría; migraciones 0519-0524; plan
   `docs/diseno/plan/catalogo-abierto.md`) **servido** (sandbox c842e045, 426 migraciones); solo Auto encendida. Mandato E de Auto servido y cerrado (OK del fundador). Las 16 listas, aprobadas y convertidas por la
   sesión de Catálogo (rama `claude/sweet-hamilton-691dvp`, `docs/diseno/plan/carga/`). **Sigue:** (1) contrato de formas de cobro (tabla por categoría) y nocturna en verde (`qa5-repartidor`); (2) CA-7a y CA-7b; (3) cargar y encender por
   categoría; (4) mandato propio **«Reglas por estado»** (DG): barrido de lo que nombra PA en código y textos, y un guardián que impida añadir más. Incluye los cinco interruptores de DI (bloquean abrir). Carriles: esta
