@@ -6,10 +6,11 @@ import type { HerrMerc } from "./retail-comun";
 import { populares, ventasSqlDe, type Ventas30 } from "./menu-ventas";
 import { PRODUCTO_MERCADO_VIVO } from "./visible-publico";
 import { platosGuardadosDe } from "./platos-guardados";
+import { GRUPOS_MERC_SQL, gruposMerc, opcVieja, sinOpciones, type GrupoMerc } from "./merc-opciones";
 import { alcoholOkSql, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
 
 /* La ficha de un mercado (4o · fase4-mercados-tiendas.md §4o, prototipo neg-merc-listing.js): los productos por sección con su
-   precio (por libra se dice «/lb · SE COBRA LO QUE PESE»), corte o punto (grupo obligatorio de 1), lo que se acabó hoy, lo de 21+
+   precio (por libra se dice «/lb · SE COBRA LO QUE PESE»), corte, punto y demás opciones (todos sus grupos: lib/merc-opciones.ts), lo que se acabó hoy, lo de 21+
    o solo en la tienda (no se pide) y si toma pedidos (Pro + pickup o envío + módulo encendido y sin pausa del Super Admin).
    El carrito vive en el teléfono; el servidor lo vuelve a revisar todo al pedir (4p).
    9n · Ofertas de Novedades: `cents` es el precio de la oferta en vivo para esta persona (oferta_precio, el mismo que cobra el pedido: lib/mercado.ts) y
@@ -20,7 +21,8 @@ import { alcoholOkSql, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
    edad y la dirección los decide alcohol_puede_vender al pedir (lib/mercado.ts). Tabaco, vape y el alcohol que no se puede vender siguen «en la tienda». */
 type Bi = { es: string; en: string };
 export type ProdMerc = { id: string; sec: string | null; name: Bi; desc: Bi; foto: string | null; cents: number; was: number | null; k: "peso" | "unid" | "plato"; ebt: boolean; edad: number;
-  tienda: boolean; ago: boolean; opc: { t: Bi; o: Bi[] } | null; alcohol: boolean };
+  tienda: boolean; ago: boolean; opc: { t: Bi; o: Bi[] } | null; alcohol: boolean;
+  grp: GrupoMerc[]; nota: boolean }; // P-1 · todos sus grupos (opc = el de la pantalla de antes) y si ofrece «Nota para el mostrador» (con opciones o por libra)
 export type MercPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   pro: boolean; ord: boolean; secciones: { id: string; name: Bi }[]; prods: ProdMerc[]; h: HerrMerc; edad21: boolean;
@@ -39,20 +41,20 @@ export async function mercPublico(negocio: string, userId: string | null = null)
   if (!h) return null;
   const [S, I, V, F, G] = await Promise.all([
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'shop' and visible and removed_at is null order by sort, item_sections.id`, [negocio]),
-    db().query<ProdMerc & { base: number; g: { name: Bi; options: { es: string; en: string; on: boolean }[] } | null }>(
+    db().query<ProdMerc & { base: number; g: unknown }>(
       `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.photos[1] as foto,
               coalesce(oferta_precio(i.id, $3::uuid), i.price_cents) as cents, i.price_cents as base,
               coalesce(i.shop_kind, 'unid') as k, i.ebt, i.age_min as edad, (${esAlcoholSql("i")} and ao.ok) as alcohol,
               i.in_store_only or not i.sell or not ao.ok as tienda, ${AGOTADO_SQL("i", "$2")} as ago,
-              (select jsonb_build_object('name', g.name, 'options', g.options) from option_groups g where g.id = any(i.group_ids) and g.required and g.removed_at is null order by g.id limit 1) as g
+              ${GRUPOS_MERC_SQL("i")} as g
          from items i ${VENTA_NEGOCIO_SQL("$1")} cross join lateral (select ${alcoholOkSql("i")} as ok offset 0) ao
         where i.business_id = $1 and ${PRODUCTO_MERCADO_VIVO("i")} order by i.sort, i.id limit 200`, [negocio, b.tz, userId]),
     db().query<{ id: string; pedidos: number; uds: number; cents: number }>(ventasSqlDe("market_order"), [negocio]),
     db().query<{ id: string }>(`select id::text from items where business_id = $1 and module = 'shop' and featured and removed_at is null and status = 'live' order by items.sort, items.id`, [negocio]),
     platosGuardadosDe(userId, negocio), // 9t · lo que la persona guardó de este mercado (el corazón de la hoja; una consulta)
   ]);
-  const prods = I.rows.map(({ g, base, ...x }) => ({ ...x, was: base > x.cents ? base : null, k: (["peso", "unid", "plato"].includes(x.k) ? x.k : "unid") as ProdMerc["k"], desc: { es: x.desc?.es ?? "", en: x.desc?.en ?? "" },
-    opc: g ? { t: g.name, o: g.options.filter((o) => o.on).map((o) => ({ es: o.es, en: o.en || o.es })) } : null }));
+  const prods = I.rows.map(({ g, base, ...x }) => { const grp = gruposMerc(g), k = (["peso", "unid", "plato"].includes(x.k) ? x.k : "unid") as ProdMerc["k"];
+    return { ...x, was: base > x.cents ? base : null, k, desc: { es: x.desc?.es ?? "", en: x.desc?.en ?? "" }, ago: x.ago || sinOpciones(grp), opc: opcVieja(grp), grp, nota: k === "peso" || grp.length > 0 }; });
   const ord = b.pro && (h.pk || h.env) && (b.mods ?? []).includes("pedidos") && !(b.off ?? {}).pedidos;
   const ventas: Ventas30 = Object.fromEntries(V.rows.map((r) => [r.id, { pedidos: r.pedidos, uds: r.uds, cents: r.cents }]));
   const vende = (id: string) => prods.some((p) => p.id === id && !p.ago && !p.tienda);
