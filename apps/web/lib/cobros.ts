@@ -188,8 +188,8 @@ export async function cobrarOperacion(opId: string): Promise<{ ok: true } | { ok
 export const CAPTURA_TERMINAL = new Set(["canceled", "requires_payment_method", "charge_expired_for_capture", "no_existe"]);
 /* 25 nov (revisión de 483a3af) · Solo si la operación sigue aceptada (confirmed o done): la captura tarde de una cancelación pasa por aquí con la operación
    ya cancelada, y su retención se suelta acto seguido (decir «resuélvelo» de eso confundía). Si la alerta no se anota, queda en el registro (nunca se traga)
-   y repararPagos lo sigue reintentando: lo excluye solo con la alerta cobrar:<cobro> anotada. Guardián liberarMira. */
-async function alertarNoSeCobra(opId: string, pid: string, amt: number, codigo: string) {
+   y repararPagos (y repararApartados, P-1) lo sigue reintentando: lo excluye solo con la alerta cobrar:<cobro> anotada. Guardián liberarMira. */
+export async function alertarNoSeCobra(opId: string, pid: string, amt: number, codigo: string) {
   try {
     const o = (await db().query<{ num: string; st: string; biz: string | null; city: string | null }>(`select o.number as num, o.status as st, o.business_id as biz, o.city_id as city from operations o where o.id = $1::bigint`, [opId])).rows[0];
     if (!o || !["confirmed", "done"].includes(o.st)) return;

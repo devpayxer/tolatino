@@ -8,6 +8,10 @@ export const usd = (c: number): string => {
   return `${r < 0 ? "-" : ""}$${(a / 100).toLocaleString("en-US", { minimumFractionDigits: a % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 };
 
+/* P-1 · El impuesto de una línea en centavos (su tasa, en %): la misma cuenta que el mercado y que la base (round(total × % / 100)). Lo calcula
+   siempre el servidor. */
+export const impuestoDe = (centavos: number, pct: number): number => Math.max(0, Math.round((centavos * (Number(pct) || 0)) / 100));
+
 /* BJ (0317) · «Cobrar ahora» sin pérdida, lo que comparten Configuración (config.ts) y Tarifas (reparto-tarifas.ts): el «no» de la base (los triggers
    delivery_rates_sin_perdida, delivery_rate_voids_sin_perdida y platform_config_cobrar_ahora) lleva hint = 'cobrar_ahora_sin_perdida'; pctBp dice
    «3.5 %» desde centésimas de punto. Guardián cobrarAhoraSinPerdida. */

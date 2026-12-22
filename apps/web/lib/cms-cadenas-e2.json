@@ -15294,6 +15294,7 @@
   {"id":"LIB-RETAIL-COMUN.e2-7864f76e50e5","es":" · sin cambios","en":" · no returns","max_len":40,"locked":false,"n":1,"donde":["lib/retail-comun.ts"]},
   {"id":"LIB-RETAIL-COMUN.e2-877d650dd572","es":" · cambios ","en":" · returns ","max_len":40,"locked":false,"n":1,"donde":["lib/retail-comun.ts"]},
   {"id":"LIB-RETAIL-COMUN.e2-9fdf77025633","es":"Aparta ","en":"Holds ","max_len":40,"locked":false,"n":1,"donde":["lib/retail-comun.ts"]},
+  {"id":"LIB-RETAIL-COMUN.e2-bc4fb736df73","es":" · paga en línea y recoge","en":" · pay online, pick up","max_len":40,"locked":false,"n":1,"donde":["lib/retail-comun.ts"]},
   {"id":"LIB-RETAIL-COMUN.e2-c512bc351327","es":" · mínimo ","en":" · min ","max_len":40,"locked":false,"n":1,"donde":["lib/retail-comun.ts"]},
   {"id":"LIB-RETAIL-COMUN.e2-e79364faeca2","es":"envío ","en":"delivery ","max_len":40,"locked":false,"n":1,"donde":["lib/retail-comun.ts"]},
   {"id":"LIB-RETAIL-COMUN.e2-f69643384c85","es":" · efectivo","en":" · cash","max_len":40,"locked":false,"n":1,"donde":["lib/retail-comun.ts"]},
