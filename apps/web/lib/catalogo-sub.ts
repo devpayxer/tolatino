@@ -167,7 +167,8 @@ export function validarPlantilla(r: { kinds: readonly string[]; modulos: readonl
    Lo que el perfil de la subcategoría del servicio pide al cliente (ask) y las preguntas de su plantilla (hasta 3, ES/EN). Se lee por
    items.subcategory_id e items.template_id, nunca de lo que manda la pantalla. null = el servicio no tiene subcategoría o ella no tiene perfil:
    la reserva sigue exactamente como antes. La misma lectura la usan la página (para mostrar) y el servidor (para validar). */
-export type AskServicio = { ask: Ask; preguntas: Bi[] };
+/* S-1 · aviso: el aviso fijo de la plantilla (service_templates.notice), solo para leer; no se contesta ni se guarda. */
+export type AskServicio = { ask: Ask; preguntas: Bi[]; aviso?: Bi };
 /* Una respuesta guardada: la pregunta copiada de la plantilla al reservar (si la plantilla cambia después, la cita conserva lo que se preguntó). */
 export type Respuesta = { q: Bi; a: string };
 /* Si el perfil del servicio pide placa y VIN («req» u «opt»): solo entonces el servidor guarda su copia en la cita o la solicitud. */
@@ -177,8 +178,8 @@ export const pidePlacaVin = (A: AskServicio | null): boolean => A?.ask.vin === "
 export const RESPUESTAS_MAX_BYTES = 8000;
 export async function askServicio(negocio: string, svc: string, c: Q = db()): Promise<AskServicio | null> {
   if (!/^\d{1,18}$/.test(String(svc))) return null;
-  const r = (await c.query<{ ask: Ask | null; preguntas: unknown }>(
-    `select sp.ask, coalesce(case when t.subcategory_id = i.subcategory_id then t.questions end, '[]'::jsonb) as preguntas
+  const r = (await c.query<{ ask: Ask | null; preguntas: unknown; aviso: Bi | null }>(
+    `select sp.ask, coalesce(case when t.subcategory_id = i.subcategory_id then t.questions end, '[]'::jsonb) as preguntas, case when t.subcategory_id = i.subcategory_id then t.notice end as aviso
        from items i join businesses n on n.id = i.business_id join categories k on k.id = n.category_id and k.catalog_on -- H2: cargada y apagada, no pide nada nuevo
             join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id left join service_templates t on t.id = i.template_id
       where i.id = $1::bigint and i.business_id = $2`, [svc, negocio])).rows[0];
@@ -186,11 +187,24 @@ export async function askServicio(negocio: string, svc: string, c: Q = db()): Pr
   const preguntas = (Array.isArray(r.preguntas) ? r.preguntas : []).slice(0, 3)
     .filter((x): x is Bi => !!x && typeof x === "object" && typeof (x as Bi).es === "string")
     .map((x) => ({ es: x.es, en: typeof x.en === "string" && x.en ? x.en : x.es }));
-  return { ask: r.ask ?? {}, preguntas };
+  return { ask: r.ask ?? {}, preguntas, ...(r.aviso?.es ? { aviso: { es: r.aviso.es, en: r.aviso.en || r.aviso.es } } : {}) };
 }
 /* Las respuestas que manda el cliente, por posición (una por pregunta, vacía = sin responder): recortadas a 200, sin teléfonos (el mismo filtro
    que la nota) y con la pregunta de la plantilla copiada aquí. Las posiciones de más se ignoran. null = ninguna respuesta. */
 const TEL_R = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/;
+/* S-1 · La edad mínima de quien recibe el servicio (0600: subcategory_profiles.min_age; 0 = cualquiera): la mayor entre el servicio y sus extras. Con su
+   subcategoría, la de ella; sin subcategoría (lo que el dueño escribió en el panel), la menor de las del negocio (un estudio que solo tatúa la pide en todo, una
+   barbería que además tatúa no), salvo que su nombre diga que es un tatuaje o una perforación: entonces la mayor. Categoría apagada: 0. */
+export async function edadMinima(negocio: string, svcs: string[], c: Q = db()): Promise<number> {
+  const ids = svcs.map(String).filter((x) => /^\d{1,18}$/.test(x));
+  if (!ids.length) return 0;
+  return (await c.query<{ n: number }>(
+    `select coalesce(max(case when i.subcategory_id is not null then (select sp.min_age from subcategory_profiles sp where sp.subcategory_id = i.subcategory_id)
+                              else (select case when i.name::text ~* '(tatua|tattoo|piercing|perforaci)' then max(sp.min_age) else min(sp.min_age) end
+                                      from subcategory_profiles sp where sp.subcategory_id = any(n.subcategory_ids)) end), 0)::int as n
+       from items i join businesses n on n.id = i.business_id join categories k on k.id = n.category_id and k.catalog_on
+      where i.id = any($1::bigint[]) and i.business_id = $2`, [ids, negocio])).rows[0]?.n ?? 0;
+}
 export function respuestasDe(raw: unknown, preguntas: readonly Bi[]): { ok: true; v: Respuesta[] | null } | { ok: false; msg: Bi } {
   const L = Array.isArray(raw) ? raw : [], out: Respuesta[] = [];
   for (const [i, q] of preguntas.slice(0, 3).entries()) {

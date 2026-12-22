@@ -1,6 +1,6 @@
 # Para el abogado · For the lawyer
 
-_Documento para el abogado de Pennsylvania. Versión: 23 nov 2026; preguntas A-52 a A-60 sumadas el 3 dic 2026 (decisión AZ), A-61 el 4 dic 2026 y A-62 y A-63 el 5 dic 2026. A-64 a A-69 sumadas el 11 dic 2026 (decisión BN) y A-70 y A-71 el 11 dic 2026 (decisión BP). Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
+_Documento para el abogado de Pennsylvania. Versión: 23 nov 2026; preguntas A-52 a A-60 sumadas el 3 dic 2026 (decisión AZ), A-61 el 4 dic 2026 y A-62 y A-63 el 5 dic 2026. A-64 a A-69 sumadas el 11 dic 2026 (decisión BN) y A-70 y A-71 el 11 dic 2026 (decisión BP). A-72 el 22 dic 2026 (decisión DE). Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
 
 ## Qué es To'Latino
 
@@ -40,7 +40,8 @@ Bloquea abrir: «sí» = sin su respuesta no abrimos con esa parte encendida y a
 | Licencias de software y propiedad intelectual | 4 (A-48 – A-51) | 2 |
 | Repartidores independientes, Envíos y Mandao (decisión AZ) | 12 (A-52 – A-63) | 0 |
 | DoorDash Drive de respaldo (decisiones BN y BP) | 8 (A-64 – A-71) | 0 |
-| **Total** | **71** | **34** |
+| Lo que está en curso cuando alguien borra su cuenta (decisión DE) | 1 (A-72) | 0 |
+| **Total** | **72** | **34** |
 
 ## Las preguntas
 
@@ -1066,6 +1067,22 @@ _Para nosotros: plan docs/diseno/plan/doordash-drive.md §1.7 y §10; sin línea
 
 _Para nosotros: plan docs/diseno/plan/doordash-drive.md §1.7 y §10; sin línea en LAUNCH todavía (destino 9dd)._
 
+### Lo que está en curso cuando alguien borra su cuenta (decisión DE)
+
+#### A-72 · Disputa abierta u operación en curso a los 30 días de pedir el borrado
+
+**La pregunta.** Si alguien pide borrar su cuenta y a los 30 días tiene un cobro en disputa con su banco, ¿está bien borrar sus datos personales y conservar solo la evidencia que ya se envió para esa disputa? Y si tiene una operación sin terminar, ¿está bien conservar solo los datos de esa operación hasta que termine, con un máximo de 90 días desde que pidió el borrado?
+
+**La regla decidida.** A los 30 días se borra todo, salvo los datos de la operación en curso hasta que termine, con tope de 90 días desde que se pide; al llegar al tope se borra igual y se avisa al equipo. Con una disputa abierta se borran los datos personales y se conserva solo la evidencia ya enviada (decisión DE, 22 dic).
+
+**Qué asumimos.** Que la evidencia enviada basta para terminar la disputa, y que la persona puede pedir el borrado aunque tenga algo en curso si se le dice antes qué se conserva y por cuánto tiempo.
+
+**Qué cambiaría según la respuesta.** El tope de 90 días (es un dato editable), qué se conserva durante una disputa y el texto de la Privacidad y de la pantalla de borrar la cuenta.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: pregunta nueva de este documento, sin línea en LAUNCH todavía._
+
 ## Lo que ya decidió el fundador y no se pregunta
 
 Lo siguiente ya está decidido; no hace falta que lo cuestione, salvo que su respuesta a alguna pregunta lo contradiga (entonces dígalo).
@@ -1162,6 +1179,7 @@ Para nosotros: cuando lleguen las respuestas, cada línea de la lista de pendien
 | A-69 · DoorDash Drive y la figura de transmisor de dinero | (sin línea: pregunta nueva; plan doordash-drive.md §4.10) |
 | A-70 · Cocinas de casa en la app y con DoorDash Drive | (sin línea: pregunta nueva; plan doordash-drive.md §1.7) |
 | A-71 · DoorDash Drive para Mandao (mandados entre personas) | (sin línea: pregunta nueva; plan doordash-drive.md §1.7) |
+| A-72 · Disputa abierta u operación en curso a los 30 días de pedir el borrado | (sin línea: pregunta nueva; decisión DE) |
 
 
 ## English
@@ -1204,7 +1222,8 @@ Blocks opening: "yes" = without your answer we do not open with that part turned
 | Software licenses and intellectual property | 4 (A-48 – A-51) | 2 |
 | Independent drivers, Shipments and Mandao (decision AZ) | 12 (A-52 – A-63) | 0 |
 | DoorDash Drive backup (decisions BN and BP) | 8 (A-64 – A-71) | 0 |
-| **Total** | **71** | **34** |
+| What is in progress when someone deletes their account (decision DE) | 1 (A-72) | 0 |
+| **Total** | **72** | **34** |
 
 ### The questions
 
@@ -2230,6 +2249,22 @@ _For us: plan docs/diseno/plan/doordash-drive.md §1.7 and §10; no LAUNCH line 
 
 _For us: plan docs/diseno/plan/doordash-drive.md §1.7 and §10; no LAUNCH line yet (destination 9dd)._
 
+#### What is in progress when someone deletes their account (decision DE)
+
+##### A-72 · Open dispute or operation in progress 30 days after a deletion request
+
+**The question.** If someone asks to delete their account and 30 days later has a charge in dispute with their bank, is it fine to delete their personal data and keep only the evidence already sent for that dispute? And if they have an unfinished operation, is it fine to keep only that operation's data until it ends, for at most 90 days from the deletion request?
+
+**The rule decided.** At 30 days everything is deleted except the data of the operation in progress until it ends, with a cap of 90 days from the request; at the cap it is deleted anyway and the team is alerted. With an open dispute, personal data is deleted and only the evidence already sent is kept (decision DE, Dec 22).
+
+**What we assume.** That the evidence already sent is enough to finish the dispute, and that the person can request deletion with something in progress if told beforehand what is kept and for how long.
+
+**What would change depending on the answer.** The 90-day cap (an editable value), what is kept during a dispute, and the text of the Privacy Policy and of the delete-account screen.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: new question in this document, no LAUNCH line yet._
+
 ### What the founder has already decided and is not asked
 
 The following is already decided; you need not question it, unless your answer to a question contradicts it (then please say so).
@@ -2326,3 +2361,4 @@ For us: when the answers arrive, each line of our pending list (LAUNCH) is close
 | A-69 · DoorDash Drive and the money-transmitter role | (no line: new question; plan doordash-drive.md §4.10) |
 | A-70 · Home kitchens in the app and with DoorDash Drive | (no line: new question; plan doordash-drive.md §1.7) |
 | A-71 · DoorDash Drive for Mandao (person-to-person errands) | (no line: new question; plan doordash-drive.md §1.7) |
+| A-72 · Open dispute or operation in progress 30 days after a deletion request | (no line: new question; decision DE) |
