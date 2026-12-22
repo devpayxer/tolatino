@@ -4,6 +4,7 @@ import { KINDS_INSC_RUB, PLANES } from "./inscripciones-comun";
 import { herramientaSP } from "./salud-pro";
 import type { HerrSP } from "./salud-pro-comun";
 import { qAcceso } from "./acceso-db";
+import { BELL } from "./cobro/bell";
 import { FIESTA } from "./cobro/fiesta";
 import { NOCHE } from "./cobro/noche";
 import { PRO } from "./cobro/pro";
@@ -209,6 +210,15 @@ export function limpiarFiesta(k0: unknown, cents: number, a0: unknown): { ok: tr
   if (k === "visita") cents = 0;
   if (k === "cotiza" && cents < 0) cents = 0;
   return { ok: true, k, a, cents };
+}
+/* Belleza (S-1) · Su motor (lib/citas.ts) cobra el precio del servicio, por persona si hay sillas, más opciones y extras: aquí solo se decide la forma y que lleve
+   precio. «desde» es un rótulo (items.price_from), «extra» se suma a otro servicio (items.is_extra) y la consulta es una cita con su precio. Sin datos propios. */
+export const KINDS_BELL: readonly string[] = BELL.kinds;
+export function limpiarBell(k0: unknown, cents: number, _a0: unknown): { ok: true; k: string; a: AttrsSP; cents: number } | { ok: false; es: string; en: string } {
+  const k = String(k0 ?? "");
+  if (!KINDS_BELL.includes(k)) return { ok: false, es: "Elige cómo lo cobras.", en: "Pick how you charge." };
+  if (!(cents > 0)) return { ok: false, es: "Ponle precio.", en: "Set a price." };
+  return { ok: true, k, a: {}, cents };
 }
 export function limpiarSP(rubro: RubroSP, k0: unknown, cents: number, a0: unknown): { ok: true; k: string; a: AttrsSP; cents: number } | { ok: false; es: string; en: string } {
   const k = String(k0 ?? ""), x = (a0 && typeof a0 === "object" ? a0 : {}) as Record<string, unknown>, a: AttrsSP = {};

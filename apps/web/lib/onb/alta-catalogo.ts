@@ -5,7 +5,7 @@ import { perfilesDe, type Perfil } from "@/lib/catalogo-sub";
 import { kindsDe, type Modulo } from "@/lib/catalogo-kinds";
 import { editorDe } from "@/lib/modulos-editor";
 import { tienePrecio, wPorPerfil, type Attrs } from "@/lib/oficios";
-import { limpiarFe, limpiarFiesta, limpiarInsc, limpiarNoche, limpiarSP, limpiarTrans, rubroSvc } from "@/lib/servicios";
+import { limpiarBell, limpiarFe, limpiarFiesta, limpiarInsc, limpiarNoche, limpiarSP, limpiarTrans, rubroSvc } from "@/lib/servicios";
 import { POR_SUB, TOPE_ALTA, type AutoAlta, type Sigue } from "./alta-auto-comun";
 
 /* CA-5 (plan docs/diseno/plan/catalogo-abierto.md, pieza CA-5 y cambios 1, 2, 16 y 18 de su revisión) · El alta del catálogo COMÚN: lo que hacía
@@ -75,6 +75,7 @@ export function dondeOficio(p: Perfil | undefined, op: string, k: string, a0: At
 const FE_FORMA: Record<string, string> = { clase: "gratis", fijo: "tot", curso: "curso" };
 type VerMotor = (cents: number) => { ok: true; k: string; a: unknown; cents: number } | { ok: false; es: string; en: string };
 function verMotor(cat: string, k: string, a0: Attrs): VerMotor | null {
+  if (cat === "NEG-BELL") return (cents: number) => limpiarBell(k, cents, a0);
   const rub = rubroSvc(cat);
   if (!rub) return null;
   return (cents: number) => rub === "fe" ? limpiarFe(FE_FORMA[k], cents, a0, k === "fijo") : rub === "fiesta" ? limpiarFiesta(k, cents, a0) : rub === "trans" ? limpiarTrans(k, cents, a0)
@@ -115,10 +116,10 @@ export async function insertarFilas(c: Q, negocio: string, filas: readonly FilaC
       [negocio, f.mod, JSON.stringify({ es: n.es.slice(0, 30), en: (n.en || n.es).slice(0, 30) })])).rows[0]!.id);
   }
   await c.query(
-    `insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, unit, shop_kind, sell, sort, subcategory_id, template_id)
+    `insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, unit, shop_kind, sell, sort, subcategory_id, template_id, is_extra)
      select $1, r.mod, r.sec::bigint, r.name, r.descr, 0, r.dur, coalesce(r.k in ('desde', 'cotiza'), false), r.k, case when r.mod = 'svc' then r.a else '{}'::jsonb end,
             coalesce(r.unit, 'u'), r.sk, false,
-            (select coalesce(max(sort), -1) from items where business_id = $1 and module = r.mod) + r.n, r.sub, r.tpl::bigint
+            (select coalesce(max(sort), -1) from items where business_id = $1 and module = r.mod) + r.n, r.sub, r.tpl::bigint, coalesce(r.k = 'extra', false)
        from jsonb_to_recordset($2::jsonb) as r(mod text, sec text, name jsonb, descr jsonb, dur int, k text, a jsonb, unit text, sk text, sub text, tpl text, n int)`,
     [negocio, JSON.stringify(filas.map((f, i) => ({ mod: f.mod, sec: sec.get(`${f.mod}|${f.sub}`), name: f.name, descr: f.desc, dur: f.dur, k: f.k, a: f.a, unit: f.unit, sk: f.sk, sub: f.sub, tpl: f.tpl, n: i + 1 })))]);
 }
@@ -128,7 +129,7 @@ export function filaDe(cat: string, t: TplCat, p: Perfil | undefined, op: string
   const base = { sub: t.sub, tpl: t.id, mod: t.mod, name: t.name, desc: t.desc ?? { es: "", en: "" } };
   if (t.mod !== "svc") return { ...base, k: null, dur: null, a: {}, unit: t.unit, sk: t.sk };
   const v = motorSvc(cat, p, op, t.k, t.a);
-  return v ? { ...base, k: v.k, dur: v.k === "grua" ? null : t.dur ?? (cat === "NEG-AUTO" || cat === "NEG-HOGAR" ? 60 : 30), a: v.a, unit: null, sk: null } : null;
+  return v ? { ...base, k: v.k, dur: v.k === "grua" ? null : t.dur ?? (cat === "NEG-AUTO" || cat === "NEG-HOGAR" ? 60 : v.k === "extra" ? 5 : 30), a: v.a, unit: null, sk: null } : null;
 }
 
 export class AltaCatNo extends Error { constructor(readonly es: string, readonly en: string, readonly paso: string) { super(es); } }
@@ -158,7 +159,7 @@ export async function altaCatalogo(c: PoolClient, x: EntradaCat): Promise<number
   const m = (await c.query<{ mods: string[] }>(`select allowed_modules as mods from categories where id = $1`, [x.cat])).rows[0];
   const sub0 = conPerfil[0]?.id ?? vivas[0]?.id ?? null, p0 = sub0 ? perfiles.get(sub0) : undefined;
   const k0 = p0?.kinds.find((k) => motorSvc(x.cat, p0, x.op, k, {}) !== null) ?? null;
-  // Hallazgo G (22 dic) · Un plato o producto solo si el panel de la categoría lo sabe editar. Donde no hay forma de cobrar del catálogo ni editor (Belleza),
+  // Hallazgo G (22 dic) · Un plato o producto solo si el panel de la categoría lo sabe editar. Donde no hay forma de cobrar del catálogo ni editor (Belleza sin perfil),
   // lo que escribió se queda como hoy: en category_attrs.items (JSON), con el precio que puso; nunca una fila de tienda a $0 sin dónde ponerle precio.
   const modC: Modulo | null = k0 && (m?.mods ?? []).includes("svc") ? "svc" : editorDe(x.cat);
   const sueltos = modC ? [] : x.cust.slice(0, TOPE_ALTA - filas.length).map((cu) => ({ name: cu.n, ne: cu.n, price: Number(cu.p) || 0, unit: "fijo", dur: 0, desc: "" }));
@@ -182,7 +183,7 @@ export async function sigueCatalogo(negocio: string, c: Q = db()): Promise<Sigue
   const I = (await c.query<{ cat: string; mod: Modulo; k: string; cents: number; dur: number | null; a: Attrs; gratis: boolean }>(
     `select b.category_id as cat, i.module as mod, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur, coalesce(i.svc_attrs, '{}'::jsonb) as a, i.is_free as gratis
        from items i join businesses b on b.id = i.business_id
-      where i.business_id = $1 and i.removed_at is null and not i.is_extra and (i.template_id is not null or i.subcategory_id is not null) and i.module in ('svc', 'menu', 'shop')`, [negocio])).rows
+      where i.business_id = $1 and i.removed_at is null and (not i.is_extra or i.svc_kind = 'extra') and (i.template_id is not null or i.subcategory_id is not null) and i.module in ('svc', 'menu', 'shop')`, [negocio])).rows
     .filter((i) => i.mod === "svc" || i.mod === editorDe(i.cat));
   if (!I.length) return [];
   const sin = I.filter((i) => (i.mod === "svc" ? !tienePrecio(i.cat, i.k, i.cents, i.dur, i.a, i.gratis) : i.cents <= 0));
@@ -203,7 +204,7 @@ export async function sugeridosPanel(negocio: string, mod: Modulo, c: Q = db()):
   const T = on ? (await plantillasCat(b.cat, vivas.map((v) => v.id), c)).filter((t) => t.mod === mod) : [];
   const I = (await c.query<{ id: string; tpl: string | null; k: string; cents: number; dur: number | null; a: Attrs }>(
     `select id::text, template_id::text as tpl, coalesce(svc_kind, 'fijo') as k, price_cents as cents, duration_min as dur, coalesce(svc_attrs, '{}'::jsonb) as a
-       from items where business_id = $1 and module = $2 and removed_at is null and not is_extra and (template_id is not null or subcategory_id is not null)`, [negocio, mod])).rows;
+       from items where business_id = $1 and module = $2 and removed_at is null and (not is_extra or svc_kind = 'extra') and (template_id is not null or subcategory_id is not null)`, [negocio, mod])).rows;
   const sinPrecio = I.filter((i) => (mod === "svc" ? !tienePrecio(b.cat, i.k, i.cents, i.dur, i.a) : i.cents <= 0)).map((i) => i.id);
   if (!on && !sinPrecio.length) return null;
   return { espec: vivas.map((v) => ({ id: v.id, name: { es: v.name.es, en: v.name.en || v.name.es } })), sug: T.map((t) => ({ id: t.id, sub: t.sub, name: { es: t.name.es, en: t.name.en || t.name.es }, k: t.k, dur: t.dur, unit: t.unit })),
@@ -231,9 +232,9 @@ export async function agregarSugerido(c: Q, negocio: string, mod: Modulo, tpl: s
   const s0 = (await c.query<{ id: string }>(`select id::text from item_sections where business_id = $1 and module = $2 and removed_at is null order by sort, item_sections.id limit 1`, [negocio, mod])).rows[0];
   if (s0) {
     await c.query(
-      `insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, unit, shop_kind, sell, sort, subcategory_id, template_id)
+      `insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, unit, shop_kind, sell, sort, subcategory_id, template_id, is_extra)
        values ($1, $2, $3::bigint, $4::jsonb, $5::jsonb, 0, $6, coalesce($7 in ('desde', 'cotiza'), false), $7, case when $2 = 'svc' then $8::jsonb else '{}'::jsonb end,
-               coalesce($9, 'u'), $10, false, (select coalesce(max(sort), -1) + 1 from items where business_id = $1 and module = $2), $11, $12::bigint)`,
+               coalesce($9, 'u'), $10, false, (select coalesce(max(sort), -1) + 1 from items where business_id = $1 and module = $2), $11, $12::bigint, coalesce($7 = 'extra', false))`,
       [negocio, mod, s0.id, JSON.stringify(f.name), JSON.stringify(f.desc), f.dur, f.k, JSON.stringify(f.a), f.unit, f.sk, f.sub, f.tpl]);
   } else {
     const v = vivas.find((x) => x.id === f.sub);

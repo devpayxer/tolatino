@@ -47,8 +47,9 @@ export const SERVICIOS_CONTADOS = (b: string) =>
          then (select count(*) from items ic where ic.business_id = ${b}.id and ${SERVICIO_VIVO("ic")})
          else coalesce(case when jsonb_typeof(${b}.category_attrs->'items') = 'array' then jsonb_array_length(${b}.category_attrs->'items') end, 0) end)::int`;
 
-/* Servicios de Belleza (citas): lo que se reserva con alguien (rentas, ventas y autos tienen su propio módulo). Los extras se listan aparte. */
-export const SERVICIO_BELLEZA = (i: string) => `${i}.module = 'svc' and ${i}.removed_at is null and ${i}.sell and ${i}.status <> 'hidden' and coalesce(${i}.svc_kind, '') not in ('renta', 'venta', 'auto')`;
+/* Servicios de Belleza (citas): lo que se reserva con alguien (rentas, ventas y autos tienen su propio módulo). Los extras se listan aparte. S-1 · Lo del
+   catálogo sin precio no sale ni se reserva, servicio o extra: la ficha, Buscar, la lista de la categoría y la reserva leen esto. */
+export const SERVICIO_BELLEZA = (i: string) => `${i}.module = 'svc' and ${CON_PRECIO_CATALOGO(i)} and ${i}.removed_at is null and ${i}.sell and ${i}.status <> 'hidden' and coalesce(${i}.svc_kind, '') not in ('renta', 'venta', 'auto')`;
 
 /* Quien recibe citas y sale en la página (lib/citas.ts gente(): activo, en la página, sin ocultar por To'Latino, que recibe citas). */
 export const PERSONA_RECIBE = (m: string) => `${m}.status = 'active' and ${m}.show_on_page and ${m}.hidden_by_admin is null and ${m}.takes_bookings`;

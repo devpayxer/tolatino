@@ -1,5 +1,5 @@
 "use server";
-import { limpiarFe, limpiarFiesta, limpiarInsc, limpiarNoche, limpiarSP, limpiarTrans, rubroSvc, type AttrsSP } from "@/lib/servicios";
+import { limpiarBell, limpiarFe, limpiarFiesta, limpiarInsc, limpiarNoche, limpiarSP, limpiarTrans, rubroSvc, type AttrsSP } from "@/lib/servicios";
 import { recalcularFiltrosNoche } from "@/lib/noche";
 import { recalcularFiltrosEdu } from "@/lib/edu";
 import { recalcularFiltrosFiesta } from "@/lib/fiestas";
@@ -67,6 +67,14 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       // Noche: la entrada sigue al cover de «Esta noche» (no tiene precio propio).
       if (rub === "noche" && k === "cover") cents2 = (await c.query<{ c: number }>(`select coalesce((select cover_cents from noche_settings where business_id = $1), 0) as c`, [a.negocio.id])).rows[0]!.c;
     } else if (cents < 0 || (!extra && cents === 0 && !Object.values(p?.hacen ?? {}).some((v) => (v ?? 0) > 0))) return no("Ponle precio.", "Set a price.");
+    // Belleza (S-1) · La forma sale de lo que el dueño ve en el editor: extra, «Desde · varía» o precio fijo; una consulta sigue siendo consulta. Un extra propio
+    // a $0 se queda sin forma, como hasta hoy (uno del catálogo no se muestra a $0: abajo).
+    if (cat === "NEG-BELL" && cents > 0) {
+      const antes = ID.test(itemId) ? (await c.query<{ k: string | null }>(`select svc_kind as k from items where id = $2 and business_id = $1`, [a.negocio.id, itemId])).rows[0]?.k : null;
+      const v = limpiarBell(extra ? "extra" : p?.desde ? "desde" : antes === "cons" ? "cons" : "fijo", cents, {});
+      if (!v.ok) return no(v.es, v.en);
+      k = v.k; attrs = v.a;
+    }
     const dur = ent(p?.dur, 5, 480, 30), buf = extra ? 0 : [0, 5, 10, 15].includes(Number(p?.buf)) ? Number(p.buf) : 0;
     // Revisión E (dinero), CA-2a · Un servicio con subcategoría o plantilla (el alta lo crea sin precio) no queda a la venta sin precio por este camino
     // genérico tampoco: la misma regla que oficioGuardar, servicioVisible y CON_PRECIO_CATALOGO (lib/oficios.ts tienePrecio), esté o no encendida la categoría.
@@ -77,6 +85,9 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
           where i.id = $2 and i.business_id = $1 and i.module = 'svc' and (i.subcategory_id is not null or i.template_id is not null) for update of i`, [a.negocio.id, itemId])).rows[0];
       if (x && !tienePrecio(cat, k ?? x.k, cents2, dur, k ? (attrs as Attrs) : x.a)) return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
     }
+    // S-1 · Belleza, lo del catálogo: tampoco a $0 por el precio propio de una persona o silla, aunque se guarde oculto («mostrar» no lo mira).
+    const delCat = cat === "NEG-BELL" && ID.test(itemId) && !!(await c.query(`select 1 from items where id = $2 and business_id = $1 and (subcategory_id is not null or template_id is not null)`, [a.negocio.id, itemId])).rowCount;
+    if (delCat && Object.values(p?.hacen ?? {}).some((v) => v != null && v !== -1 && !(Number(v) > 0))) return no("Cada persona que lo hace lleva su precio.", "Each person who does it needs a price.");
     const foto = typeof p?.foto === "string" && /^(https?:\/\/|\/)[^\s"']{1,500}$/.test(p.foto) ? p.foto : null;
     // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).
     if (!(await fotosDeCatalogoOk(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] }))) return no("Vuelve a subir la foto.", "Upload the photo again.");
@@ -85,6 +96,9 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       t: { es: txt(g?.t, 30), en: txt(g?.tEn, 30) },
       o: (Array.isArray(g?.o) ? g.o : []).slice(0, 5).map((o) => ({ n: { es: txt(o?.n, 30), en: txt(o?.nEn, 30) }, p: ent(Number(o?.p) * 100, -20000, 50000, 0), m: ent(o?.m, -120, 240, 0) })).filter((o) => o.n.es),
     })).filter((g) => g.t.es && g.o.length >= 2);
+    // S-1 · Lo del catálogo tampoco queda en $0 con las opciones que restan (la reserva lo rechaza igual: lib/citas.ts calcular).
+    const menor = opts.reduce((n, g) => n + Math.min(...g.o.map((o) => o.p)), 0), precios = [cents2, ...Object.values(p?.hacen ?? {}).filter((v) => Number(v) > 0).map((v) => Math.round(Number(v) * 100))].filter((v) => v > 0);
+    if (delCat && precios.length && Math.min(...precios) + menor <= 0) return no("Con esas opciones el precio queda en $0. Baja menos el precio.", "With those options the price drops to $0. Lower it by less.");
     // La categoría: una que ya existe, una nueva o «Extras».
     let sec: string | null = ID.test(String(p?.sec ?? "")) ? String(p.sec) : null;
     if (sec && !(await c.query(`select 1 from item_sections where id = $1 and business_id = $2 and module = 'svc' and removed_at is null`, [sec, a.negocio.id])).rowCount) sec = null;
