@@ -1,10 +1,17 @@
 # Pedido del mercado · Market order
 
-_Pantallas: la página de un mercado › Productos › «Tu pedido» (`/n/{negocio}/mercado`) y tu pedido (`/mercado/{M-…}`). Versión: 17 nov 2026.
+_Pantallas: la página de un mercado › Productos › «Tu pedido» (`/n/{negocio}/mercado`) y tu pedido (`/mercado/{M-…}`). Versión: 22 dic 2026.
 Audiencia: vecino. Tema: pedidos._
 
 ## Cómo funciona
 1. Agregas productos en la página del mercado. Lo que va **por libra** es un estimado.
+   - **Cómo lo quieres:** la hoja del producto muestra todas sus opciones (corte, grosor, limpieza, adobado…). Las que dicen **obligatorio**
+     hay que elegirlas; las **opcionales**, si quieres; en algunas puedes marcar varias. Si una cuesta, sale su precio («+$1» o «+$1/lb») y ya
+     va en el total de la línea.
+   - **Nota para el mostrador** (hasta 200 letras, en productos con opciones o por libra): «sin hueso», «en trozos chicos». No van teléfonos,
+     correos ni enlaces.
+   - El mismo producto con otro corte u otra nota es **otra línea**. En **Tu pedido** puedes **Editar** o **Quitar** cada una.
+   - Si el mercado cambió una opción o su precio antes de que envíes, te pide **elegirla otra vez**: nunca se cambia sola.
 2. **Tu pedido:** cómo lo recibes (pickup gratis o envío con su costo y mínimo), **si algo no hay** (Llámame · Uno parecido, con
    mi OK · No sustituir) y una nota.
 3. **Cuándo:** hoy o mañana. Pickup cada 30 min (desde 45 min después); envío en franjas de 1 hora. Las horas llenas no salen.
@@ -26,6 +33,7 @@ Audiencia: vecino. Tema: pedidos._
 - Luego: **Listo para recoger** o **En camino** → **Recogido / Entregado**. Todo sale en Mi cuenta › Pedidos.
 
 ## Para el mercado (Panel › Hoy › Pedidos del mercado)
+Cada producto trae destacado **lo que pidió** (opciones y nota) para preparar y pesar; el sustituto hereda la nota, no las opciones.
 **Aceptar** o **No puedo** (10 min) → por cada artículo por libra: **peso real + foto de la balanza** (obligatoria; el peso no
 puede pasar de 3 veces lo pedido) → **No hay**: quitarlo (no se cobra) o proponer otro producto (por unidad o **por libra**) →
 **Mandar al cliente**. Si el total real pasa lo retenido, sale **Pedir OK por $X más** (o corta menos): el pedido no se marca listo
@@ -33,6 +41,8 @@ hasta que el cliente diga que está bien; si dice que no, corta menos y manda el
 **Lo recogió / Entregado**.
 
 ## FAQ
+- **¿Puedo pedir dos cortes del mismo producto?** Sí: elige uno, agrégalo y vuelve a agregar con el otro. Salen en dos líneas.
+- **¿La nota cambia el precio?** No. Lo que cambia el precio son las opciones que dicen cuánto suman.
 - **¿Me pueden cobrar más de lo retenido?** Solo con tu OK: si pesa más, el mercado te lo pide («Pedir OK por $X más») y tú decides
   si está bien o que corten menos. Sin tu OK nunca.
 - **¿Se cobra dos veces si me piden el OK por más?** No: se retiene solo lo que falta y al final se cobra una vez lo real; lo que sobra
@@ -66,6 +76,13 @@ estado y el mapa; **«Entregado» es suyo** (con la prueba) y ahí se cobra lo r
 
 ### How it works
 1. You add products on the market's page. What is sold **by the pound** is an estimate.
+   - **How you want it:** the product sheet shows all its options (cut, thickness, cleaning, seasoning…). **Required** ones must be chosen;
+     **optional** ones only if you want; some let you check several. If one costs extra, its price shows («+$1» or «+$1/lb») and is already in
+     the line total.
+   - **Note for the counter** (up to 200 characters, on products with options or sold by the pound): «boneless», «small pieces». No phone
+     numbers, emails or links.
+   - The same product with another cut or note is **another line**. In **Your order** you can **Edit** or **Remove** each one.
+   - If the market changed an option or its price before you send, you are asked to **choose it again**: it is never swapped on its own.
 2. **Your order:** how you get it (free pickup or delivery with its cost and minimum), **if something is out** (Call me · A similar one, with my
    OK · Do not substitute) and a note.
 3. **When:** today or tomorrow. Pickup every 30 min (starting 45 min from now); delivery in 1-hour windows. Full times don't show.
@@ -90,12 +107,15 @@ estado y el mapa; **«Entregado» es suyo** (con la prueba) y ahí se cobra lo r
 - Then: **Ready for pickup** or **On the way** → **Picked up / Delivered**. All of it shows in My account › Orders.
 
 ### For the market (Dashboard › Today › Market orders)
+Each product highlights **what they asked for** (options and note) to prepare and weigh; a substitute keeps the note, not the options.
 **Accept** or **Can't** (10 min) → for each by-the-pound item: **real weight + scale photo** (required; the weight can't go over 3 times what was
 asked) → **Out of stock**: remove it (not charged) or offer another product (by the unit or **by the pound**) → **Send to the client**. If the
 real total goes over what was held, **Ask OK for $X more** appears (or cut less): the order isn't marked ready until the customer says it's fine;
 if they say no, cut less and send the weight again → **It's ready / On the way** → **Picked up / Delivered**.
 
 ### FAQ
+- **Can I order two cuts of the same product?** Yes: choose one, add it, then add again with the other. They show as two lines.
+- **Does the note change the price?** No. Only options that say how much they add change the price.
 - **Can they charge me more than what was held?** Only with your OK: if it weighs more, the market asks you («Ask OK for $X more») and you decide
   whether it's fine or they should cut less. Never without your OK.
 - **Am I charged twice if they ask for my OK for more?** No: only what is missing is held and at the end the real amount is charged once; what is

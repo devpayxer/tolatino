@@ -26,14 +26,14 @@ export function Pedidos({ d, f, es, yo, pagina, apartados = [] }: { d: MisPedido
     .map(([k, l]) => ({ l: k === "todo" ? `${l} · ${d.n.todo}` : l, on: f === k, onClick: () => ir(k === "todo" ? "" : `?f=${k}`) })) });
   // 9t · Apartados (diseño ordersV: «LO RECOGES Y PAGAS EN EL LOCAL»): los que siguen vivos, cada uno con su página, cómo llegar y el negocio.
   if (f === "todo" && apartados.length) {
-    B.push({ type: "sec", t: E2("Apartados", "On hold"), s: E2("LO RECOGES Y PAGAS EN EL LOCAL", "PICK UP AND PAY IN STORE"), mt: "4px" });
+    B.push({ type: "sec", t: E2("Apartados", "On hold"), s: apartados.some((a) => a.pagado) ? E2("LO RECOGES EN EL LOCAL", "PICK UP IN STORE") : E2("LO RECOGES Y PAGAS EN EL LOCAL", "PICK UP AND PAY IN STORE"), mt: "4px" });
     B.push({ type: "rows", rows: apartados.map((a): Fila => {
       const tag: [string, string] = a.plan ? [E2("EN PLAN", "ON LAYAWAY"), "action"] : a.st === "confirmed" ? (a.ship ? [E2("CONFIRMADO", "CONFIRMED"), "signal"] : [E2("LISTO", "READY"), "signal"])
         : a.st === "change_proposed" ? [E2("FALTA ALGO", "SOMETHING IS OUT"), "action"] : [E2("ESPERANDO", "WAITING"), "action"];
       const cuando = a.hasta && !a.plan && !a.ship ? `${E2(" · VENCE ", " · EXPIRES ")}${diaCorto(a.hasta, a.tz, es)} ${horaDe(a.hasta, a.tz, es)}` : a.st === "pending" ? E2(" · ESPERANDO QUE CONFIRMEN", " · WAITING FOR THEM TO CONFIRM") : "";
       return {
         key: a.numero, ph: a.foto, ini: a.bname.slice(0, 1), t: a.items.length ? `${a.items.slice(0, 2).join(", ")}${a.items.length > 2 ? E2(` y ${a.items.length - 2} más`, ` and ${a.items.length - 2} more`) : ""}` : a.bname, tag,
-        s: `${a.bname}${cuando}`.toUpperCase(), v: money(a.tot), vs: a.plan ? E2("EN PLAN DE PAGOS", "ON LAYAWAY") : a.ship ? E2("SE COBRA CUANDO LO ENVÍAN", "CHARGED WHEN THEY SHIP IT") : E2("AL RECOGER", "AT PICKUP"),
+        s: `${a.bname}${cuando}`.toUpperCase(), v: money(a.tot), vs: a.plan ? E2("EN PLAN DE PAGOS", "ON LAYAWAY") : a.ship ? E2("SE COBRA CUANDO LO ENVÍAN", "CHARGED WHEN THEY SHIP IT") : a.pagado ? E2("PAGADO EN LÍNEA", "PAID ONLINE") : E2("AL RECOGER", "AT PICKUP"),
         chev: true, on: () => router.push(`/apartado/${a.numero}`),
         acts: [...(!a.ship && (a.lat != null || a.dir) ? [[E2("Cómo llegar", "Directions"), "secondary", () => abrirComoLlegar({ lat: a.lat, lng: a.lng, dir: a.dir, nombre: a.bname })] as [string, string, () => void]] : []),
           [E2("Ver el negocio", "See business"), "secondary", () => router.push(`/n/${a.biz}`)]],

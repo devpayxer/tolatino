@@ -2,6 +2,7 @@ import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
 import { qAcceso } from "./acceso-db";
+import { opcionesDeLinea, type OpcionLinea } from "./merc-opciones";
 import { cantidadMedidaDe, type Unidad } from "./oficios-texto";
 
 /* ADM-TX · Transacciones (Super Admin.dc.html secTx / txRow): pedidos, reservaciones y citas (3e: el depósito con
@@ -41,6 +42,8 @@ export type FilaTx = { num: string; k: "order" | "table" | "appointment" | "plan
   mEst: number | null; mRet: number | null;
   // 4q–4r: apartado de Tiendas: tallas, envío y plan (pagado / total / estado).
   tallas: string | null; lay: { st: string; total: number; pagado: number } | null;
+  // P-1 · Apartado: pagado en línea para recoger (o que lo era y pasó a la caja) y su impuesto. Nunca el código.
+  apt: { linea: boolean; caja: boolean; imp: number } | null;
   // 4v: fiesta (día, invitados, versión del acuerdo, quién canceló y si el depósito se quedó).
   fi: { dia: string; g: number | null; v: number | null; perdio: boolean; vis: boolean } | null;
   // 4y: viaje (forma, día y hora, asientos o cajas, la mitad cobrada, si canceló la salida el negocio y la versión del precio cerrado).
@@ -125,6 +128,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               case when o.kind = 'private_event' then jsonb_build_object('dia', to_char(o.scheduled_at at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI'), 'pax', o.party_size,
                 'v', (select max(q.version) from private_event_quotes q join private_event_acceptances a on a.quote_id = q.id where q.operation_id = o.id), 'n', (select count(*)::int from private_event_quotes q where q.operation_id = o.id),
                 'cierre', coalesce(o.cancel_reason, o.status_detail), 'perdio', ${QUEDO}, 'det', o.status_detail) end as ep,
+              case when o.kind = 'hold' then jsonb_build_object('linea', (o.details->>'como' = 'pagado' and o.pay_mode = 'app') is true, 'caja', (o.details->>'como' = 'pagado' and o.pay_mode = 'local') is true, 'imp', coalesce(o.tax_cents, 0)) end as apt,
               (select jsonb_build_object('st', lp.status, 'total', lp.total_cents, 'pagado', (select coalesce(sum(lpp.amount_cents), 0) from layaway_payments lpp where lpp.plan_id = lp.id and lpp.status in ('paid', 'waived'))) from layaway_plans lp where lp.operation_id = o.id) as lay,
               (select count(distinct l.estimate_id)::int from estimate_lines l where l.operation_id = o.id and not l.is_extra) as "estV",
               (select coalesce(sum(coalesce(l.final_cents, l.line_total_cents)), 0)::int from estimate_lines l where l.operation_id = o.id and l.decision = 'ok') as "estAp",
@@ -159,6 +163,21 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
   return { filas: L.rows.map((x) => ({ ...x, cant: x.cant ? cantidadMedidaDe(x.cant) : null, suya: mias.has(x.uid), suyoNeg: negSuyos.has(x.biz) })), total: n.rows[0]!.n, kpi: k.rows[0]! };
 }
 export type ListaTx = Awaited<ReturnType<typeof listaTx>>;
+
+/* P-1 (DA) · El detalle por línea de los pedidos del mercado (una consulta para la página, no una por fila): opciones y centavos de cada línea, en las
+   ciudades de quien mira. La nota de la línea NO se lee aquí: es texto libre del cliente para quien corta. */
+export type LineaMercTx = { id: string; name: { es: string; en: string }; q: number; lb: number | null; lbReal: number | null; unit: number; est: number; final: number; st: "ok" | "out" | "removed"; sustituto: boolean; opc: OpcionLinea[] };
+export async function lineasMercTx(s: Staff, nums: string[]): Promise<Record<string, LineaMercTx[]>> {
+  const N = [...new Set(nums)].filter((x) => /^M-\d{1,10}$/.test(x)).slice(0, 100), out: Record<string, LineaMercTx[]> = {};
+  if (!N.length) return out;
+  const r = await qAcceso<Omit<LineaMercTx, "opc"> & { num: string; ops: unknown }>({ equipo: s.id },
+    `select o.number as num, l.id::text, linea_nombre(l.item_id, l.name, l.operation_id) as name, l.qty as q, l.weight_est::float as lb, l.weight_final::float as "lbReal", l.unit_price_cents as unit,
+            l.line_total_cents as est, l.final_cents as final, l.status as st, l.sub_of is not null as sustituto, l.options as ops
+       from operations o join operation_lines l on l.operation_id = o.id
+      where o.number = any($1::text[]) and o.kind = 'market_order' and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[])) order by l.id`, [N, s.cities]);
+  for (const { num, ops, ...x } of r.rows) (out[num] ??= []).push({ ...x, opc: opcionesDeLinea(ops) });
+  return out;
+}
 
 /* Lo filtrado para exportar (hasta 5,000 filas); el CSV se arma en la acción, con las celdas neutralizadas. */
 export async function filasExportTx(s: Staff, f: FiltrosTx) {

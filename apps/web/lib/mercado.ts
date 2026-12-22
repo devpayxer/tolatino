@@ -7,7 +7,9 @@ import type { MotivoAlcohol } from "./alcohol-comun";
 import { sinSoltarCliente, soltadaO, vistaSoltada, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
 import { usd } from "./dinero-comun";
-import { AGOTADO_SQL } from "./menu";
+import { AGOTADO_SQL, QUEDAN_SQL } from "./menu";
+import { elegirOpciones, GRUPOS_MERC_SQL, gruposMerc, opcionesDeLinea, opcVieja, sinOpciones, type ElegidaMerc, type GrupoMerc, type MercLineaIn, type OpcionLinea } from "./merc-opciones";
+import { notaLinea } from "./nota-linea";
 import { pasarela } from "./pagos/pasarela";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { bancoPide } from "./pagos/verificacion";
@@ -37,13 +39,17 @@ import { cargoDrive, claveDrive, pedidoParaDrive, reglaDriveVistaVale } from "./
    - 9n · Ofertas de productos (Novedades): el precio de cada producto es oferta_precio() si hay una oferta en vivo para esa persona (lo mismo que ve en
      la ficha: lib/merc-publico.ts); si no, el del catálogo. Lo que va por libra lleva su oferta por libra: la línea guarda ese precio y la base cobra
      peso real × ese precio. El sustituto que propone el mercado también sale al precio de la oferta del cliente. Guardián ofertaProductoDelServidor.
+   - P-1 (DA) · Corte y punto por línea: todos los grupos del producto (lib/merc-opciones.ts), releídos de la base y comparados con la etiqueta y los
+     centavos que vio la persona; lo que suman las opciones va DENTRO del precio por unidad o por libra (unit_price_cents), así que el estimado, la
+     retención, el pesaje (final_cents) y lo que no hubo ($0) lo llevan solos. La nota de la línea (lib/nota-linea.ts) es para quien corta: no la ve el
+     equipo ni el repartidor. El sustituto hereda la nota, no las opciones. Las existencias se suman por artículo. Guardián opcionesMercado.
    - Todo idempotente; candado por negocio; cada paso queda en operation_events. */
 type Bi = { es: string; en: string };
 type Q = PoolClient | ReturnType<typeof db>;
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
 /* 9al-5 · alcohol: por qué no se puede vender el alcohol del pedido y cuáles artículos son (la pantalla los quita o pide la edad: edad = true). */
 export type ResM = { ok: true; numero?: string; soltada?: SoltadaVista; mensaje?: Bi } | { ok: false; msg: Bi; entrar?: true; tarjeta?: true; cargos?: true; verificar?: import("./pagos/pasarela").Verificar;
-  edad?: true; alcohol?: { motivo: MotivoAlcohol; items: string[]; dato?: unknown } };
+  edad?: true; opciones?: { linea: number; item: string }; /* P-1 · qué línea del cuerpo (posición) hay que volver a elegir */ alcohol?: { motivo: MotivoAlcohol; items: string[]; dato?: unknown } };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NUM = /^M-\d{1,10}$/;
 const ID = /^\d{1,18}$/;
@@ -86,7 +92,8 @@ export type OpcionesMerc = {
   pk: boolean; env: boolean; fee: number; free: number; min: number; zona: number; sub: "call" | "similar" | "no"; ebt: boolean; tarjeta: boolean;
   cargos: ReglaCargos; // BO · la regla del cargo de servicio y del pedido pequeño de la ciudad (solo con tarjeta; la pantalla solo la muestra)
   // 9al-5 · edad: 21 = de 21+ (la pantalla pinta «21+»); puede: lo que es alcohol (esAlcoholSql) solo si la base lo deja vender (alcoholOkSql, 0442).
-  dias: DiaMerc[]; prods: { id: string; name: Bi; cents: number; k: string; tax: number; foto: string | null; opc: { t: Bi; o: Bi[] } | null; puede: boolean; edad: number }[];
+  dias: DiaMerc[]; prods: { id: string; name: Bi; cents: number; k: string; tax: number; foto: string | null; opc: { t: Bi; o: Bi[] } | null; puede: boolean; edad: number;
+    grp: GrupoMerc[]; nota: boolean }[]; // P-1 · todos sus grupos (opc = el de la pantalla de antes) y si ofrece «Nota para el mostrador»
   dir: { id: string; label: string; street: string; mi: number | null; dentro: boolean } | null;
 };
 export async function opcionesMercado(negocio: string, userId: string | null): Promise<OpcionesMerc | null> {
@@ -95,10 +102,10 @@ export async function opcionesMercado(negocio: string, userId: string | null): P
   const b = await base(c, negocio);
   if (!b || b.cat !== "NEG-MERC" || !(b.mods ?? []).includes("pedidos") || (b.off ?? {}).menu || (b.off ?? {}).pedidos) return null;
   const r = (await c.query<{ sub_default: OpcionesMerc["sub"]; slot_cap: number; ebt: boolean }>(`select sub_default, slot_cap, ebt from retail_settings where business_id = $1`, [negocio])).rows[0];
-  const P = (await c.query<{ id: string; name: Bi; cents: number; k: string; tax: number; foto: string | null; puede: boolean; edad: number; g: { name: Bi; options: { es: string; en: string; on: boolean }[] } | null }>(
-    `select i.id::text, i.name, coalesce(oferta_precio(i.id, $3::uuid), i.price_cents) as cents, coalesce(i.shop_kind, 'unid') as k, i.tax_pct::float as tax, i.photos[1] as foto, i.age_min as edad,
+  const P = (await c.query<{ id: string; name: Bi; cents: number; k: string; tax: number; foto: string | null; puede: boolean; edad: number; g: unknown }>(
+    `select i.id::text, i.name, coalesce(oferta_precio(i.id, $3::uuid), i.price_cents) as cents, coalesce(i.shop_kind, 'unid') as k, tasa_articulo(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, i.photos[1] as foto, i.age_min as edad,
             (i.sell and not i.in_store_only and ${alcoholOkSql("i")} and i.status = 'live' and not ${AGOTADO_SQL("i", "$2")}) as puede,
-            (select jsonb_build_object('name', g.name, 'options', g.options) from option_groups g where g.id = any(i.group_ids) and g.required and g.removed_at is null order by g.id limit 1) as g
+            ${GRUPOS_MERC_SQL("i")} as g
        from items i ${VENTA_NEGOCIO_SQL("$1")} where i.business_id = $1 and i.module = 'shop' and i.removed_at is null order by i.sort, i.id limit 200`, [negocio, b.tz, userId])).rows;
   const T = await tarjetaDe(negocio);
   const d = userId ? await dirEntrega(c, userId, negocio, b.zone_mi, null) : null;
@@ -107,13 +114,13 @@ export async function opcionesMercado(negocio: string, userId: string | null): P
     pk: b.pickup, env: b.delivery, fee: b.fee_cents, free: b.free_over_cents, min: b.min_order_cents, zona: b.zone_mi, sub: r?.sub_default ?? "call", ebt: !!r?.ebt, tarjeta: T.on,
     cargos: await reglaCargos(c, b.city).then(({ comisionBp: _c, ...x }) => x),
     dias: await franjas(c, negocio, r?.slot_cap ?? 6),
-    prods: P.map(({ g, ...x }) => ({ ...x, opc: g ? { t: g.name, o: g.options.filter((o) => o.on).map((o) => ({ es: o.es, en: o.en || o.es })) } : null })),
+    prods: P.map(({ g, ...x }) => { const grp = gruposMerc(g); return { ...x, puede: x.puede && !sinOpciones(grp), opc: opcVieja(grp), grp, nota: x.k === "peso" || grp.length > 0 }; }),
     dir: d ? { id: d.id, label: d.label, street: d.street, mi: d.mi, dentro: d.dentro } : null,
   };
 }
 
 /* ── Enviar el pedido ── */
-export type MercLineaIn = { item: string; q: number; o: number | null };
+export type { MercLineaIn };
 export type MercIn = { negocio: string; clave: string; lineas: MercLineaIn[]; modo: string; sub: string; nota?: string; dia: string; hora: string; pago: { tipo: string; pm?: string }; direccion?: string | null;
   reglaEntrega?: string | null; // 9dd-3 · qué regla de DoorDash vio (claveDrive); null o sin ella = el envío del mercado. Ningún monto
   avisosDrive?: boolean;        // 9dd-7 · aceptó los avisos de DoorDash y de quien lleve el pedido (TCPA, plan §2.6); con la regla de Drive es obligatorio
@@ -129,6 +136,8 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
   const dia = p.dia === "man" ? "man" : "hoy", hora = String(p.hora ?? "");
   if (!/^\d{2}:\d{2}$/.test(hora)) return no("Elige la hora.", "Pick the time.");
   const nota = typeof p.nota === "string" ? p.nota.replace(/[\u0000-\u001F]/g, " ").trim().slice(0, 200) : "";
+  const notas: (string | null)[] = [];
+  for (const [n, l] of lineas.entries()) { const x = notaLinea(l?.nota); if (!x.ok) return { ...no(x.msg.es, x.msg.en), opciones: { linea: n, item: String(l?.item ?? "") } }; notas.push(x.nota); }
   const conTarjeta = p.pago?.tipo === "tarjeta";
   const pm = conTarjeta && typeof p.pago?.pm === "string" && /^pm_[A-Za-z0-9_]{3,80}$/.test(p.pago.pm) ? p.pago.pm : null;
   if (conTarjeta && !pm) return { ...no("Elige con qué tarjeta pagas.", "Choose the card you pay with."), tarjeta: true };
@@ -161,28 +170,27 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     if (fr.lleno) { await c.query("rollback"); return no("Esa franja ya está llena. Elige otra hora.", "That slot is full. Pick another time."); }
     // Productos: precio, impuesto y si se puede pedir los decide el servidor (lo que vino del teléfono solo dice cuál y cuánto).
     const ids = [...new Set(lineas.map((l) => String(l?.item ?? "")).filter((x) => ID.test(x)))];
-    const I = (await c.query<{ id: string; name: Bi; cents: number; k: string; tax: number; puede: boolean; g: { name: Bi; options: { es: string; en: string; on: boolean }[] } | null; stk: string; left: number }>(
-      `select i.id::text, i.name, coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) as cents, coalesce(i.shop_kind, 'unid') as k, i.tax_pct::float as tax, i.stock_mode as stk, i.stock_left as left,
+    const I = (await c.query<{ id: string; name: Bi; cents: number; k: string; tax: number; puede: boolean; g: unknown; stk: string; left: number }>(
+      `select i.id::text, i.name, coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) as cents, coalesce(i.shop_kind, 'unid') as k, tasa_articulo(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, i.stock_mode as stk, ${QUEDAN_SQL("i", "$3")} as left,
               (i.sell and not i.in_store_only and ${alcoholOkSql("i")} and i.status = 'live' and not ${AGOTADO_SQL("i", "$3")}) as puede,
-              (select jsonb_build_object('name', g.name, 'options', g.options) from option_groups g where g.id = any(i.group_ids) and g.required and g.removed_at is null order by g.id limit 1) as g
+              ${GRUPOS_MERC_SQL("i")} as g
          from items i ${VENTA_NEGOCIO_SQL("$1")} where i.business_id = $1 and i.module = 'shop' and i.removed_at is null and i.id = any($2::bigint[]) for update of i`, [b.id, ids, b.tz, userId])).rows;
-    const L: { it: (typeof I)[number]; q: number; peso: boolean; tot: number; ops: { g: Bi; o: Bi }[] }[] = [];
-    for (const l of lineas) {
+    const L: { it: (typeof I)[number]; q: number; peso: boolean; unit: number; tot: number; ops: ElegidaMerc[]; nota: string | null }[] = [];
+    const cuenta = new Map<string, number>(); // P-1 · lo pedido de cada artículo con existencias, sumando todas sus líneas
+    for (const [n, l] of lineas.entries()) {
       const it = I.find((x) => x.id === String(l?.item ?? ""));
       if (!it) { await c.query("rollback"); return no("Un producto de tu pedido ya no está. Revisa tu pedido.", "A product in your order is no longer available. Check your order."); }
-      if (!it.puede) { await c.query("rollback"); return no(`«${it.name.es}» no se puede pedir ahora. Quítalo de tu pedido.`, `“${it.name.en || it.name.es}” cannot be ordered now. Remove it from your order.`); }
+      const G = gruposMerc(it.g);
+      if (!it.puede || sinOpciones(G)) { await c.query("rollback"); return no(`«${it.name.es}» no se puede pedir ahora. Quítalo de tu pedido.`, `“${it.name.en || it.name.es}” cannot be ordered now. Remove it from your order.`); }
       const q = Number(l.q);
       if (!(QTY_MERC[it.k] ?? QTY_MERC.unid!).includes(q)) { await c.query("rollback"); return no(`Revisa la cantidad de «${it.name.es}».`, `Check the quantity of “${it.name.en || it.name.es}”.`); }
-      const ops: { g: Bi; o: Bi }[] = [];
-      const on = it.g ? it.g.options.filter((o) => o.on) : [];
-      if (on.length) {
-        const o = l.o == null ? -1 : Number(l.o);
-        if (!(Number.isInteger(o) && o >= 0 && o < on.length)) { await c.query("rollback"); return no(`Elige cómo quieres «${it.name.es}».`, `Choose how you want “${it.name.en || it.name.es}”.`); }
-        ops.push({ g: it.g!.name, o: { es: on[o]!.es, en: on[o]!.en || on[o]!.es } });
-      }
+      const E = elegirOpciones(it.name, G, l);
+      if (!E.ok) { await c.query("rollback"); return { ...no(E.msg.es, E.msg.en), opciones: { linea: n, item: it.id } }; }
       const peso = it.k === "peso";
-      if (!peso && it.stk !== "none" && it.left < q) { await c.query("rollback"); return no(`«${it.name.es}»: solo quedan ${it.left}.`, `“${it.name.en || it.name.es}”: only ${it.left} left.`); }
-      L.push({ it, q, peso, tot: it.cents * q, ops });
+      if (!peso && it.stk !== "none") cuenta.set(it.id, (cuenta.get(it.id) ?? 0) + q);
+      if (it.left < (cuenta.get(it.id) ?? 0)) { await c.query("rollback"); return no(`«${it.name.es}»: solo quedan ${it.left}.`, `“${it.name.en || it.name.es}”: only ${it.left} left.`); }
+      const unit = it.cents + E.extra;
+      L.push({ it, q, peso, unit, tot: unit * q, ops: E.ops, nota: notas[n] ?? null });
     }
     const subt = L.reduce((a, x) => a + x.tot, 0), tax = L.reduce((a, x) => a + Math.round((x.tot * x.it.tax) / 100), 0);
     const pesoT = L.filter((x) => x.peso).reduce((a, x) => a + x.tot + Math.round((x.tot * x.it.tax) / 100), 0);
@@ -254,10 +262,13 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     if (RD && ret?.ok) await congelarDrive(c, op.id, RD);
     if (ret?.ok) await registrarRetencion(c, { opId: op.id, userId, negocio: b.id, city: b.city, total: retener, comision: ret.comision, servicio: ret.servicio, r: ret, pm: pm ?? undefined });
     for (const x of L) {
-      await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options, weight_est) values ($1, $2, $3::jsonb, $4, $5, $6, $7, $8::jsonb, $9)`,
-        [op.id, x.it.id, JSON.stringify({ es: x.it.name.es, en: x.it.name.en || x.it.name.es }), x.peso ? 1 : x.q, x.it.cents, x.tot, x.it.tax, JSON.stringify(x.ops), x.peso ? x.q : null]);
-      if (!x.peso && x.it.stk !== "none") await c.query(`update items set stock_left = greatest(0, stock_left - $2), updated_at = now() where id = $1::bigint`, [x.it.id, x.q]);
+      await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options, weight_est, instructions) values ($1, $2, $3::jsonb, $4, $5, $6, $7, $8::jsonb, $9, $10)`,
+        [op.id, x.it.id, JSON.stringify({ es: x.it.name.es, en: x.it.name.en || x.it.name.es }), x.peso ? 1 : x.q, x.unit, x.tot, x.it.tax, JSON.stringify(x.ops), x.peso ? x.q : null, x.nota]);
     }
+    // Una vez por artículo, desde lo que quedaba hoy (la «cuenta del día» que ya pasó vuelve a su número, como en Comida).
+    for (const [id, q] of cuenta) await c.query(
+      `update items set stock_left = greatest(0, $2::int - $3::int), stock_day = case when stock_mode = 'day' then (now() at time zone $4 - interval '6 hours')::date else stock_day end, updated_at = now() where id = $1::bigint`,
+      [id, I.find((x) => x.id === id)?.left ?? 0, q, b.tz]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1, 'sent', 'user', $2, $3::jsonb)`, [op.id, userId,
       JSON.stringify(ret?.ok ? { es: `Se retuvieron ${money(retener)} (estimado + 10 % de lo que va por peso)`, en: `${money(retener)} held (estimate + 10% of by-weight items)` } : { es: "Paga en el mercado al recoger", en: "Pays at the market at pickup" })]);
     await c.query("commit");
@@ -401,11 +412,22 @@ async function ev(c: Q, opId: string, kind: string, actor: "user" | "member" | "
   await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [opId, kind, actor, actorId, JSON.stringify(note)]);
 }
 
+/* P-1 · Lo que un pedido cancelado, rechazado o vencido había descontado vuelve al inventario, en la misma transacción que cambia su estado (como pedidos.ts ›
+   devolver): las existencias siempre; la cuenta del día, solo si es el mismo día. Lo que va por peso no se descuenta, así que no vuelve. `ops` = la consulta que
+   da los pedidos. */
+const INVENTARIO_VUELVE_SQL = (ops: string) => `update items i set stock_left = least(9999, i.stock_left + z.q), updated_at = now()
+  from (select l.item_id, sum(l.qty)::int as q from operation_lines l join operations o on o.id = l.operation_id join cities ci on ci.id = o.city_id join items a on a.id = l.item_id
+         where l.operation_id in (${ops}) and o.kind = 'market_order' and l.weight_est is null and l.sub_of is null and l.status = 'ok'
+           and (a.stock_mode = 'qty' or (a.stock_mode = 'day' and a.stock_day = (o.sent_at at time zone ci.timezone - interval '6 hours')::date)) group by l.item_id) z
+ where i.id = z.item_id`;
+
 /* ── Vencer: 10 min para aceptar; 10 min para contestar una sustitución (se quita y no se cobra) ── */
 export async function vencerMercado(f: { negocio?: string; numero?: string }) {
   const w = f.negocio ? "o.business_id = $1" : f.numero ? "o.number = $1" : "true", v = f.negocio ? [f.negocio] : f.numero ? [f.numero] : [];
   const exp = (await db().query<{ id: string; number: string }>(
-    `update operations o set status = 'expired', updated_at = now() where o.kind = 'market_order' and o.status = 'pending' and o.respond_by <= now() and ${w} returning o.id::text, o.number`, v)).rows;
+    `with e as (update operations o set status = 'expired', updated_at = now() where o.kind = 'market_order' and o.status = 'pending' and o.respond_by <= now() and ${w} returning o.id, o.number),
+          inv as (${INVENTARIO_VUELVE_SQL("select e.id from e")})
+     select e.id::text, e.number from e`, v)).rows;
   // 9v (quinta tanda) · {dinero} de merc_exp (0222): lo que de verdad pasó con la retención (la que no se soltó alerta hold_stuck al equipo).
   for (const x of exp) {
     await ev(db(), x.id, "expired", "system", null, { es: "No aceptaron en 10 minutos", en: "Not accepted within 10 minutes" });
@@ -424,7 +446,8 @@ export async function vencerMercado(f: { negocio?: string; numero?: string }) {
 }
 
 /* ── Cliente ── */
-export type LineaVista = { id: string; name: Bi; q: number; peso: boolean; est: number; lb: number | null; lbReal: number | null; final: number; foto: string | null; ops: string[]; st: string; subOf: string | null };
+export type LineaVista = { id: string; name: Bi; q: number; peso: boolean; est: number; lb: number | null; lbReal: number | null; final: number; foto: string | null; ops: string[]; st: string; subOf: string | null;
+  unit: number; opc: OpcionLinea[]; nota: string | null }; // P-1 · precio por unidad o libra con sus opciones; las opciones (ES/EN, centavos) y la nota para quien corta
 export type PropVista = { id: string; line: string; name: Bi; cents: number; vence: string; lb: number | null };
 export type MercadoVista = {
   numero: string; st: string; detalle: string | null; modo: string; cuando: string; win: string | null; negocio: { id: string; nombre: string; dir: string; alConfirmar: boolean; tel: string | null };
@@ -441,7 +464,7 @@ export type RepartoMerc = {
   conRepartidores: boolean;
 };
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-export async function vistaMercado(numero: string, filtro: { userId?: string; negocio?: string }): Promise<MercadoVista | null> {
+export async function vistaMercado(numero: string, filtro: { userId?: string; negocio?: string; equipo?: boolean }): Promise<MercadoVista | null> { // equipo = To'Latino mirando el panel: sin la nota de cada línea
   if (!NUM.test(numero)) return null;
   await vencerMercado({ numero });
   const o = (await db().query<{ id: string; status: string; detail: string | null; mode: string; cuando: string; det: Record<string, unknown>; bid: string; bname: string; addr: string | null; alConfirmar: boolean; tel: string | null; pay: string; nota: string | null; resp: string | null }>(
@@ -450,10 +473,11 @@ export async function vistaMercado(numero: string, filtro: { userId?: string; ne
        from operations o join businesses b on b.id = o.business_id join cities ci on ci.id = o.city_id
       where o.number = $1 and o.kind = 'market_order' and ($2::uuid is null or o.user_id = $2::uuid) and ($3::text is null or o.business_id = $3)`, [numero, filtro.userId ?? null, filtro.negocio ?? null])).rows[0];
   if (!o) return null;
-  const L = (await db().query<LineaVista & { ops0: { o: Bi }[] }>(
+  const L = (await db().query<Omit<LineaVista, "ops" | "opc"> & { ops0: unknown }>(
     `select l.id::text, l.name, l.qty as q, l.weight_est is not null as peso, l.line_total_cents as est, l.weight_est::float as lb, l.weight_final::float as "lbReal", l.final_cents as final,
-            m.url as foto, l.options as ops0, l.status as st, l.sub_of::text as "subOf"
-       from operation_lines l left join media m on m.id = l.weigh_photo_id where l.operation_id = $1::bigint order by l.id`, [o.id])).rows;
+            m.url as foto, l.options as ops0, l.status as st, l.sub_of::text as "subOf",
+            l.unit_price_cents as unit, case when $2::boolean then null else l.instructions end as nota
+       from operation_lines l left join media m on m.id = l.weigh_photo_id where l.operation_id = $1::bigint order by l.id`, [o.id, !!filtro.equipo])).rows;
   const P = (await db().query<PropVista>(
     `select cp.id::text, cp.line_id::text as line, cp.proposed->'name' as name, (cp.proposed->>'cents')::int as cents, ${ISO("cp.respond_by")} as vence, (cp.proposed->>'lb')::float as lb
        from change_proposals cp where cp.operation_id = $1::bigint and cp.kind = 'items' and cp.status = 'open' order by cp.id`, [o.id])).rows;
@@ -462,7 +486,7 @@ export async function vistaMercado(numero: string, filtro: { userId?: string; ne
   const reparto = o.mode === "delivery" ? await repartoDe(o.id, numero, o.bid, o.status, filtro) : null;
   return {
     numero, st: o.status, detalle: o.detail, modo: o.mode, cuando: o.cuando, win: (o.det.window_end as string) ?? null, negocio: { id: o.bid, nombre: o.bname, dir: o.addr ?? "", alConfirmar: !!o.alConfirmar, tel: o.tel },
-    lineas: L.map(({ ops0, ...x }) => ({ ...x, ops: (ops0 ?? []).map((z) => z.o?.es ?? "").filter(Boolean) })), props: P, t: tt, local: o.pay !== "app", sub: String(o.det.sub ?? "call"),
+    lineas: L.map(({ ops0, ...x }) => { const opc = opcionesDeLinea(ops0); return { ...x, ops: opc.map((z) => z.o.es), opc }; }), props: P, t: tt, local: o.pay !== "app", sub: String(o.det.sub ?? "call"),
     nota: o.nota, aprobado: !!o.det.approved_at || !!o.det.settled_at, vence: o.status === "pending" ? o.resp : null, eventos: E,
     okMas: o.det.ok_mas != null && !o.det.ok_mas_no && tt.mas > 0 ? tt.mas : null, noMas: !!o.det.ok_mas_no, reparto,
   };
@@ -513,7 +537,8 @@ export async function decidirSustituto(userId: string, numero: string, prop: str
     if (!cp) return no("Ese cambio ya no está: pasaron los 10 minutos o ya contestaste.", "That swap is no longer open: 10 minutes passed or you already answered.");
     await c.query(`update change_proposals set status = $2, answered_at = now() where id = $1::bigint`, [cp.id, si ? "accepted" : "declined"]);
     // 9n-4 · Un sustituto por libra entra como línea por peso (lb pedidas = las de la línea que no había): se pesa con su foto como las demás.
-    if (si) await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, sub_of, weight_est) values ($1::bigint, $2, $3::jsonb, $4, $5, $6, $7, $8::bigint, $9)`,
+    if (si) await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, sub_of, weight_est, instructions)
+      values ($1::bigint, $2, $3::jsonb, $4, $5, $6, $7, $8::bigint, $9, (select x.instructions from operation_lines x where x.id = $8::bigint and x.operation_id = $1::bigint))`, // P-1 · hereda la nota, no las opciones
       [o.id, cp.p.item, JSON.stringify(cp.p.name), cp.p.lb ? 1 : cp.p.q, cp.p.cents, Math.round(cp.p.cents * (cp.p.lb ?? cp.p.q)), cp.p.tax, cp.line, cp.p.lb ?? null]);
     // 9al-5 · Si el sustituto es alcohol, el pedido entero vuelve a pasar por LA decisión (límite, hora, edad…): si no, no se acepta y no queda nada.
     if (si && (await c.query<{ a: boolean }>(`select ${esAlcoholSql("i")} as a from items i where i.id = $1::bigint`, [cp.p.item])).rows[0]?.a) {
@@ -611,6 +636,7 @@ export async function cancelarMercado(userId: string, numero: string): Promise<R
     const x = await opDe(c, numero, { userId }, true);
     if (!x || x.status !== "pending") return null;
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), updated_at = now() where id = $1::bigint`, [x.id]);
+    await c.query(INVENTARIO_VUELVE_SQL("select $1::bigint"), [x.id]);
     await ev(c, x.id, "cancelled", "user", userId, { es: "Lo canceló el cliente antes de que lo aceptaran", en: "Cancelled by the customer before acceptance" });
     return x;
   });
@@ -659,6 +685,7 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
         despues = () => avisar(numero, "merc_ok", {});
       } else {
         await c.query(`update operations set status = 'declined', answered_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
+        await c.query(INVENTARIO_VUELVE_SQL("select $1::bigint"), [o.id]);
         await ev(c, o.id, "declined", "member", actorId, { es: "El mercado no puede hoy", en: "The market cannot today" });
         despues = async () => { const s = await soltarRetencion(o.id, { es: "El mercado no puede (rechazó el pedido)", en: "The market cannot (declined the order)" }); soltada = vistaSoltada(s); await avisar(numero, "merc_no", { dinero: dineroMerc(s) }); };
       }
@@ -772,7 +799,7 @@ export async function noHay(negocio: string, numero: string, linea: string, sust
     await c.query(`update operation_lines set status = 'out', weight_final = null, weigh_photo_id = null where id = $1::bigint`, [linea]);
     if (sustituto) {
       const s = (await c.query<{ name: Bi; cents: number; tax: number; k: string }>(
-        `select name, coalesce(oferta_precio(id, $3::uuid), price_cents) as cents, tax_pct::float as tax, coalesce(shop_kind, 'unid') as k from items ${VENTA_NEGOCIO_SQL("$2")}
+        `select name, coalesce(oferta_precio(id, $3::uuid), price_cents) as cents, tasa_articulo(items.id, (select nb.city_id from businesses nb where nb.id = items.business_id))::float as tax, coalesce(shop_kind, 'unid') as k from items ${VENTA_NEGOCIO_SQL("$2")}
           where id = $1::bigint and business_id = $2 and module = 'shop' and removed_at is null and status = 'live' and sell and not in_store_only
             and (not ${esAlcoholSql("items")} or (exists (select 1 from operations x where x.id = $4::bigint and x.alcohol) and ${alcoholOkSql("items")}))`, [sustituto, negocio, o.uid, o.id])).rows[0];
       // 9al-5 · De 21+ solo un alcohol que la base deja vender y en un pedido que ya lleva alcohol (el cliente lo acepta y, al aceptarlo, el pedido entero

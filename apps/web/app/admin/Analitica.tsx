@@ -185,6 +185,8 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
           { k: E2("APARTADOS", "HOLDS"), v: String(tienda.n), s: E2(`${tienda.envios} con envío`, `${tienda.envios} with shipping`) },
           { k: E2("RECOGIDOS", "PICKED UP"), v: pct(tienda.recogidos, tienda.n), s: E2(`${tienda.vencidos} vencieron`, `${tienda.vencidos} expired`), dark: true },
           { k: E2("FALTÓ LA TALLA", "SIZE UNAVAILABLE"), v: pct(tienda.talla, tienda.n), s: E2(`${tienda.talla} apartados`, `${tienda.talla} holds`) },
+          { k: E2("PAGADOS EN LÍNEA", "PAID ONLINE"), v: String(tienda.linea), s: E2(`${usd(tienda.lineac)} en entregados`, `${usd(tienda.lineac)} handed over`) },
+          { k: E2("EN LA CAJA", "AT THE REGISTER"), v: String(tienda.caja), s: E2(`${usd(tienda.cajac)} en recogidos`, `${usd(tienda.cajac)} picked up`) },
           { k: E2("PLANES", "PLANS"), v: String(tienda.planes), s: E2(`${tienda.pagados} terminados · ${tienda.cancelados} cancelados`, `${tienda.pagados} completed · ${tienda.cancelados} cancelled`) },
           { k: E2("«PRECIO DE LA CAJA = PUBLICADO»", "«REGISTER PRICE = LISTED PRICE»"), v: pct(rev.caja, rev.base), s: E2(`de ${rev.base} reseñas`, `of ${rev.base} reviews`) },
         ])]} />
