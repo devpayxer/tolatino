@@ -71,13 +71,13 @@ Seis categorías no esperan formas de cobro. Tres no llevan alcohol, EBT ni impu
   Los siete validadores y `servicioGuardar` lo aceptan.
 - P8. Iglesias: la plantilla guarda la `forma` (gratis, donativo, total, curso). Hoy 246 de sus 356 no se sugerirían ni se crearían nunca. Donativo se crea sin vender hasta tener monto; gratis se crea sin marcar.
 - P9. Lo escrito a mano: cada palabra lleva su clase de permiso; con el permiso vigente no abre caso; aprobar en Colas deja constancia para no reabrirlo; la coincidencia queda en el artículo para ocultarlo al vencer.
-- P10. Antes de cargar Fiestas: los 8 servicios con marca `alcohol` (bartender y barra móvil) vienen sin control; Catálogo confirma si van en permiso.
+- P10. Fiestas, resuelto por Catálogo (c78adb4): los 8 de bartender y barra con el licor del cliente van en «abogado». **Las 45 visitas de Fiestas** (`kind` visita) hoy quedan a $0 a la fuerza (`servicios.ts:203`) y `formaCobrable` las descarta: entran con P7, como sugeridos que el negocio marca «Gratis».
 
 ### Porción C · Comida, Mercados y Tiendas
 - C1. Alcohol: la base exige clase, mililitros, `restricted` y 21 juntos; heredar solo clase y edad haría fallar el alta entera. El sugerido de alcohol se crea en el editor de alcohol, donde el dueño pone los ml. Tabaco: 21 y solo en la tienda. EBT, tienda y edad van en sus columnas, no en marcas.
 - C2. Opciones de platos y productos: `option_groups` e `item_variants`, no `svc_opts` (hay grupos de hasta 9 tallas).
 - C3. **Impuesto:** la redefinición de `tasa_articulo` va DESPUÉS de la 0540 (número acordado con Productos), porque en una base nueva corren por orden. Regla exacta: sin clase, `items.tax_pct` como hoy (nada se rompe); con clase, la regla de la ciudad o el estado, y sin regla se rechaza. Un producto de plantilla
-  sin clase no se vende (hoy tomaría 6 %). Las listas todavía no traen la clase: la añade Catálogo. La tasa se guarda con tres decimales (hay ciudades con 8.875 %). Se siembran las ciudades de lanzamiento en la misma migración. **Acordado con Productos (22 dic):** su 0540 crea `tasa_articulo` solo si no existe y redondea a dos decimales; esta la redefine en el rango **0570-0579** (reservado), con la MISMA firma y el error con hint
+  sin clase no se vende (hoy tomaría 6 %). Las listas ya traen `clase_impuesto` en sus 1,893 productos (c78adb4), con 262 en duda (`clase_impuesto_duda`): los dudosos se cargan sin venderse hasta decidirlos o verlos un contador. La tasa se guarda con tres decimales (hay ciudades con 8.875 %). Se siembran las ciudades de lanzamiento en la misma migración. **Acordado con Productos (22 dic):** su 0540 crea `tasa_articulo` solo si no existe y redondea a dos decimales; esta la redefine en el rango **0570-0579** (reservado), con la MISMA firma y el error con hint
   `sin_tasa` (lo leen pedir, mercado y apartados), y en la misma migración que amplía `operation_lines.tax_pct`: si la función da tres decimales y la columna guarda dos, el total cobrado no sería el enseñado. Prueba: enseñado = cobrado = recibo, con 8.875 %.
 
 ## Lista de comprobaciones (cada regla es una prueba)
