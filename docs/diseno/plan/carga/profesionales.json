@@ -840,6 +840,38 @@
       }
      },
      {
+      "key": "traduccion_certificada",
+      "es": "Traducción certificada",
+      "en": "Certified translation",
+      "desc": {
+       "es": "Traducción de tu documento con certificado de exactitud firmado por el traductor, sin prometer que cada oficina la acepte.",
+       "en": "Translation of your document with a certificate of accuracy signed by the translator, with no promise that every office will accept it."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Actas y documentos",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "paginas",
+         "es": "Largo del documento",
+         "en": "Document length"
+        },
+        {
+         "k": "entrega",
+         "es": "Entrega",
+         "en": "Turnaround"
+        }
+       ],
+       "marcas": [
+        "no_legal",
+        "documentos"
+       ]
+      }
+     },
+     {
       "key": "apostilla_del_estado_de_pa",
       "es": "Apostilla del estado",
       "en": "State apostille",
@@ -888,6 +920,327 @@
         }
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "La notarización exige comisión vigente de Pensilvania."
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-PRO-16",
+   "nombre": "Apostilla y legalización",
+   "familia": "docs",
+   "cta": "cotizar",
+   "kinds": [
+    "walk"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Gestor de documentos",
+    "en": "Document specialist"
+   },
+   "servicios": [
+    {
+     "key": "notarizacion_de_firma",
+     "es": "Notarización de firma",
+     "en": "Signature notarization",
+     "desc": {
+      "es": "Notarización de tu firma ante un notary public con comisión vigente en tu estado; llevas tu identificación con foto vigente.",
+      "en": "Notarization of your signature before a notary public commissioned in your state; bring valid photo ID."
+     },
+     "kind": "walk",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Legalización y apoyo",
+      "grupos": [
+       {
+        "k": "firmas",
+        "es": "Número de firmas",
+        "en": "Number of signatures"
+       }
+      ],
+      "marcas": [
+       "licencia",
+       "no_legal",
+       "documentos"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "La notarización exige un notary public con comisión vigente de Pensilvania.",
+        "texto_original": {
+         "es": {
+          "desc": "Notarización de tu firma ante un notary public con comisión en Pensilvania; llevas tu identificación con foto vigente."
+         },
+         "en": {
+          "desc": "Notarization of your signature before a commissioned Pennsylvania notary public; bring valid photo ID."
+         }
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton2": "llamar",
+    "pide": {
+     "documento": "req",
+     "pais": "req",
+     "fecha_limite": "opt",
+     "personas": "opt"
+    },
+    "datos_negocio": [
+     "atiende_espanol",
+     "notary_pa",
+     "entrega_mismo_dia",
+     "presupuesto_escrito",
+     "traductor_ata"
+    ],
+    "secciones": [
+     {
+      "es": "Apostilla",
+      "en": "Apostille"
+     },
+     {
+      "es": "Legalización y apoyo",
+      "en": "Legalization and support"
+     }
+    ],
+    "nota_perfil": "Cotizar porque el costo depende del documento y de cuántos son; la tarifa del gobierno va aparte y no es asesoría legal.",
+    "sensible": "Apostillar y legalizar es un trámite, no asesoría legal (no_legal); no se promete que una oficina o país acepte el documento y la tarifa del gobierno nunca pasa por To'Latino.",
+    "servicios_sin_forma": [
+     {
+      "key": "apostilla_de_acta_de_nacimiento_o_matrim",
+      "es": "Apostilla de acta de nacimiento o matrimonio",
+      "en": "Birth or marriage certificate apostille",
+      "desc": {
+       "es": "Gestión de la apostilla de un acta de nacimiento o matrimonio de tu estado para usarla fuera de Estados Unidos; la tarifa del gobierno va aparte.",
+       "en": "Handling the apostille for a birth or marriage record from your state for use outside the United States; the government fee is separate."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Apostilla",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "docs_n",
+         "es": "Cantidad de documentos",
+         "en": "Number of documents"
+        },
+        {
+         "k": "plazo",
+         "es": "Plazo",
+         "en": "Timeline"
+        }
+       ],
+       "marcas": [
+        "gobierno",
+        "documentos",
+        "no_legal"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "La apostilla de actas de nacimiento o matrimonio de Pensilvania la emite el Departamento de Estado de Pensilvania.",
+         "texto_original": {
+          "es": {
+           "desc": "Gestión de la apostilla de un acta de Pensilvania para usarla fuera de Estados Unidos; la tarifa del gobierno va aparte."
+          },
+          "en": {
+           "desc": "Handling the apostille for a Pennsylvania birth or marriage record for use outside the United States; the government fee is separate."
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "key": "apostilla_de_diploma_y_certificado_de_no",
+      "es": "Apostilla de diploma y certificado de notas",
+      "en": "Diploma and transcript apostille",
+      "desc": {
+       "es": "Gestión de la apostilla de tu diploma o certificado de notas, con la notarización previa que pida la escuela.",
+       "en": "Handling the apostille for your diploma or transcript, with the prior notarization the school requires."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Apostilla",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "docs_n",
+         "es": "Cantidad de documentos",
+         "en": "Number of documents"
+        },
+        {
+         "k": "plazo",
+         "es": "Plazo",
+         "en": "Timeline"
+        }
+       ],
+       "marcas": [
+        "gobierno",
+        "documentos",
+        "no_legal"
+       ]
+      }
+     },
+     {
+      "key": "apostilla_de_antecedentes_penales",
+      "es": "Apostilla de antecedentes penales",
+      "en": "Police record check apostille",
+      "desc": {
+       "es": "Gestión de la apostilla del reporte de antecedentes de la policía estatal; la tarifa del gobierno va aparte.",
+       "en": "Handling the apostille for a state police record check; the government fee is separate."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Apostilla",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "plazo",
+         "es": "Plazo",
+         "en": "Timeline"
+        }
+       ],
+       "marcas": [
+        "gobierno",
+        "documentos",
+        "no_legal"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "El reporte de antecedentes estatal lo emite la Policía Estatal de Pensilvania y su apostilla va por el Departamento de Estado de Pensilvania.",
+         "texto_original": {
+          "es": {
+           "desc": "Gestión de la apostilla del reporte de antecedentes de la Policía Estatal de Pensilvania; la tarifa del gobierno va aparte."
+          },
+          "en": {
+           "desc": "Handling the apostille for a Pennsylvania State Police record check; the government fee is separate."
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "key": "apostilla_de_documentos_de_otro_estado",
+      "es": "Apostilla de documentos de otro estado",
+      "en": "Out-of-state apostille",
+      "desc": {
+       "es": "Gestión de la apostilla de documentos emitidos en otro estado, como Nueva York o Nueva Jersey; la tarifa del gobierno va aparte.",
+       "en": "Handling the apostille for documents issued in another state, such as New York or New Jersey; the government fee is separate."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Apostilla",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "docs_n",
+         "es": "Cantidad de documentos",
+         "en": "Number of documents"
+        },
+        {
+         "k": "plazo",
+         "es": "Plazo",
+         "en": "Timeline"
+        }
+       ],
+       "marcas": [
+        "gobierno",
+        "documentos",
+        "no_legal"
+       ]
+      }
+     },
+     {
+      "key": "apostilla_federal_fbi_y_otros",
+      "es": "Apostilla federal (FBI y otros)",
+      "en": "Federal apostille (FBI and others)",
+      "desc": {
+       "es": "Gestión de la apostilla federal para reportes del FBI y otros documentos federales; la tarifa del gobierno va aparte.",
+       "en": "Handling the federal apostille for FBI reports and other federal documents; the government fee is separate."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Apostilla",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "docs_n",
+         "es": "Cantidad de documentos",
+         "en": "Number of documents"
+        },
+        {
+         "k": "plazo",
+         "es": "Plazo",
+         "en": "Timeline"
+        }
+       ],
+       "marcas": [
+        "gobierno",
+        "documentos",
+        "no_legal"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "El reporte de antecedentes del FBI y su apostilla son trámites federales."
+        }
+       ]
+      }
+     },
+     {
+      "key": "legalizacion_consular",
+      "es": "Legalización consular",
+      "en": "Consular legalization",
+      "desc": {
+       "es": "Trámite para que el consulado de tu país legalice un documento que no entra en el convenio de apostilla; la tarifa va aparte.",
+       "en": "Procedure to have your country's consulate legalize a document outside the apostille convention; the fee is separate."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [
+       {
+        "es": "¿Qué consulado tiene que legalizar el documento?",
+        "en": "Which consulate needs to legalize the document?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Legalización y apoyo",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "docs_n",
+         "es": "Cantidad de documentos",
+         "en": "Number of documents"
+        }
+       ],
+       "marcas": [
+        "gobierno",
+        "documentos",
+        "no_legal"
+       ]
+      }
      },
      {
       "key": "traduccion_certificada",
@@ -901,7 +1254,7 @@
       "dur": null,
       "preguntas": [],
       "fuera": {
-       "seccion": "Actas y documentos",
+       "seccion": "Legalización y apoyo",
        "forma": "desde",
        "grupos": [
         {
@@ -920,12 +1273,757 @@
         "documentos"
        ]
       }
+     },
+     {
+      "key": "apostilla_del_estado_de_pa",
+      "es": "Apostilla del estado",
+      "en": "State apostille",
+      "desc": {
+       "es": "Gestión de la apostilla de la oficina estatal que la emite para usar tus documentos en otro país; la tarifa va aparte.",
+       "en": "Handling the apostille from the state office that issues it for documents to be used in another country; the government fee is separate."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Apostilla",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "docs_n",
+         "es": "Cantidad de documentos",
+         "en": "Number of documents"
+        },
+        {
+         "k": "plazo",
+         "es": "Plazo",
+         "en": "Timeline"
+        }
+       ],
+       "marcas": [
+        "gobierno",
+        "documentos",
+        "no_legal"
+       ],
+       "alias": "apostillar",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "La apostilla de documentos de Pensilvania la emite el Departamento de Estado de Pensilvania.",
+         "texto_original": {
+          "es": {
+           "nombre": "Apostilla del estado de PA",
+           "desc": "Gestión de la apostilla del Departamento de Estado de Pensilvania para usar tus documentos en otro país; la tarifa va aparte."
+          },
+          "en": {
+           "nombre": "Pennsylvania apostille",
+           "desc": "Handling the Pennsylvania Department of State apostille for documents to be used in another country; the government fee is separate."
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-PRO-17",
+   "nombre": "Traducción e interpretación",
+   "familia": "docs",
+   "cta": "cotizar",
+   "kinds": [
+    "hora"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Traductor",
+    "en": "Translator"
+   },
+   "servicios": [
+    {
+     "key": "interpretacion_en_una_cita",
+     "es": "Interpretación en una cita",
+     "en": "Interpreting at an appointment",
+     "desc": {
+      "es": "Intérprete que te acompaña en una cita de escuela, oficina, trabajo o médica para traducir en el momento.",
+      "en": "An interpreter who goes with you to a school, office, work or medical appointment to interpret on the spot."
+     },
+     "kind": "hora",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Qué tipo de cita es y a qué hora?",
+       "en": "What kind of appointment is it and at what time?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Interpretación",
+      "grupos": [
+       {
+        "k": "tiempo_int",
+        "es": "Tiempo de interpretación",
+        "en": "Interpreting time"
+       }
+      ],
+      "marcas": [
+       "no_legal"
+      ]
+     }
+    },
+    {
+     "key": "interpretacion_por_telefono",
+     "es": "Interpretación por teléfono",
+     "en": "Phone interpreting",
+     "desc": {
+      "es": "Intérprete por llamada para hablar con una oficina, escuela o negocio mientras tú estás en la línea.",
+      "en": "A phone interpreter to talk with an office, school or business while you stay on the line."
+     },
+     "kind": "hora",
+     "dur": 30,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Interpretación",
+      "marcas": [
+       "no_legal",
+       "remoto"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton2": "llamar",
+    "pide": {
+     "idioma": "req",
+     "documento": "opt",
+     "paginas": "opt",
+     "fecha_limite": "opt",
+     "pais": "opt"
+    },
+    "datos_negocio": [
+     "atiende_espanol",
+     "traductor_ata",
+     "entrega_mismo_dia",
+     "video_telefono",
+     "presupuesto_escrito",
+     "fin_de_semana"
+    ],
+    "secciones": [
+     {
+      "es": "Traducción de documentos",
+      "en": "Document translation"
+     },
+     {
+      "es": "Interpretación",
+      "en": "Interpreting"
      }
     ],
-    "normas": [
+    "nota_perfil": "Cotizar porque el costo cambia con el idioma, las páginas y la urgencia; traducir no es asesoría legal.",
+    "sensible": "Traducir no es asesoría (no_legal); certificada significa con certificado de exactitud del traductor y no se promete que una oficina la acepte.",
+    "dudas": [
+     "¿Se excluye la interpretación en corte y en el hospital, que deben dar gratis con intérprete certificado?"
+    ],
+    "servicios_sin_forma": [
      {
-      "estado": "PA",
-      "regla": "La notarización exige comisión vigente de Pensilvania."
+      "key": "traduccion_certificada",
+      "es": "Traducción certificada",
+      "en": "Certified translation",
+      "desc": {
+       "es": "Traducción de tu documento con certificado de exactitud firmado por el traductor, sin prometer que cada oficina la acepte.",
+       "en": "Translation of your document with a certificate of accuracy signed by the translator, with no promise that every office will accept it."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Traducción de documentos",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "paginas",
+         "es": "Largo del documento",
+         "en": "Document length"
+        },
+        {
+         "k": "entrega",
+         "es": "Entrega",
+         "en": "Turnaround"
+        }
+       ],
+       "marcas": [
+        "no_legal",
+        "documentos"
+       ]
+      }
+     },
+     {
+      "key": "traduccion_de_acta_de_nacimiento_o_matri",
+      "es": "Traducción de acta de nacimiento o matrimonio",
+      "en": "Birth or marriage certificate translation",
+      "desc": {
+       "es": "Traducción de tu acta de nacimiento o de matrimonio con sus sellos y notas, con certificado de exactitud del traductor.",
+       "en": "Translation of your birth or marriage certificate with its stamps and notes, with the translator's certificate of accuracy."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Traducción de documentos",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "idioma_doc",
+         "es": "Idioma",
+         "en": "Language"
+        },
+        {
+         "k": "entrega",
+         "es": "Entrega",
+         "en": "Turnaround"
+        }
+       ],
+       "marcas": [
+        "no_legal",
+        "documentos"
+       ]
+      }
+     },
+     {
+      "key": "traduccion_por_pagina",
+      "es": "Traducción por página",
+      "en": "Translation by the page",
+      "desc": {
+       "es": "Traducción sencilla de tus documentos de un idioma a otro, por página y con el formato del original.",
+       "en": "Plain translation of your documents from one language to another, by the page and in the original format."
+      },
+      "kind": "unid",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Traducción de documentos",
+       "forma": "unid",
+       "grupos": [
+        {
+         "k": "idioma_doc",
+         "es": "Idioma",
+         "en": "Language"
+        },
+        {
+         "k": "entrega",
+         "es": "Entrega",
+         "en": "Turnaround"
+        }
+       ],
+       "marcas": [
+        "no_legal",
+        "documentos"
+       ]
+      }
+     },
+     {
+      "key": "traduccion_de_carta_o_contrato",
+      "es": "Traducción de carta o contrato",
+      "en": "Letter or contract translation",
+      "desc": {
+       "es": "Traducción de una carta, un contrato o un aviso para que entiendas qué dice, sin explicar su efecto legal.",
+       "en": "Translation of a letter, contract or notice so you understand what it says, without explaining its legal effect."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Traducción de documentos",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "paginas",
+         "es": "Largo del documento",
+         "en": "Document length"
+        },
+        {
+         "k": "entrega",
+         "es": "Entrega",
+         "en": "Turnaround"
+        }
+       ],
+       "marcas": [
+        "no_legal",
+        "documentos"
+       ]
+      }
+     },
+     {
+      "key": "traduccion_de_antecedentes_penales",
+      "es": "Traducción de antecedentes penales",
+      "en": "Police record translation",
+      "desc": {
+       "es": "Traducción de tu certificado de antecedentes penales para un trámite, con certificado de exactitud del traductor.",
+       "en": "Translation of your police record certificate for a procedure, with the translator's certificate of accuracy."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Traducción de documentos",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "idioma_doc",
+         "es": "Idioma",
+         "en": "Language"
+        },
+        {
+         "k": "entrega",
+         "es": "Entrega",
+         "en": "Turnaround"
+        }
+       ],
+       "marcas": [
+        "no_legal",
+        "documentos"
+       ]
+      }
+     },
+     {
+      "key": "traduccion_de_diploma_y_certificado_de_n",
+      "es": "Traducción de diploma y certificado de notas",
+      "en": "Diploma and transcript translation",
+      "desc": {
+       "es": "Traducción de tu diploma y de tu certificado de notas, con certificado de exactitud del traductor.",
+       "en": "Translation of your diploma and transcript, with the translator's certificate of accuracy."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Traducción de documentos",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "idioma_doc",
+         "es": "Idioma",
+         "en": "Language"
+        },
+        {
+         "k": "entrega",
+         "es": "Entrega",
+         "en": "Turnaround"
+        }
+       ],
+       "marcas": [
+        "no_legal",
+        "documentos"
+       ]
+      }
+     },
+     {
+      "key": "traduccion_de_licencia_de_conducir",
+      "es": "Traducción de licencia de conducir",
+      "en": "Driver's license translation",
+      "desc": {
+       "es": "Traducción de tu licencia de conducir de otro país, con certificado de exactitud del traductor.",
+       "en": "Translation of your foreign driver's license, with the translator's certificate of accuracy."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Traducción de documentos",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "entrega",
+         "es": "Entrega",
+         "en": "Turnaround"
+        }
+       ],
+       "marcas": [
+        "no_legal",
+        "documentos"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-PRO-18",
+   "nombre": "Traducción certificada",
+   "familia": "docs",
+   "cta": "cotizar",
+   "kinds": [
+    "fijo"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Traductor",
+    "en": "Translator"
+   },
+   "servicios": [
+    {
+     "key": "copia_adicional_del_certificado",
+     "es": "Copia adicional del certificado",
+     "en": "Extra copy of the certificate",
+     "desc": {
+      "es": "Complemento con una copia más de la traducción y de su certificado de exactitud firmado.",
+      "en": "Add-on with one more copy of the translation and its signed certificate of accuracy."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Extras",
+      "extra": true,
+      "marcas": [
+       "no_legal"
+      ]
+     }
+    },
+    {
+     "key": "notarizacion_del_certificado_del_traduct",
+     "es": "Notarización del certificado del traductor",
+     "en": "Notarization of the translator certificate",
+     "desc": {
+      "es": "Complemento con la firma del traductor en su certificado notarizada ante un notary public.",
+      "en": "Add-on with the translator's signature on the certificate notarized by a notary public."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Extras",
+      "extra": true,
+      "marcas": [
+       "licencia",
+       "no_legal"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton2": "llamar",
+    "pide": {
+     "idioma": "req",
+     "documento": "req",
+     "paginas": "opt",
+     "fecha_limite": "opt",
+     "pais": "opt"
+    },
+    "datos_negocio": [
+     "traductor_ata",
+     "atiende_espanol",
+     "entrega_mismo_dia",
+     "presupuesto_escrito",
+     "fin_de_semana"
+    ],
+    "secciones": [
+     {
+      "es": "Por documento",
+      "en": "By document"
+     },
+     {
+      "es": "Paquetes",
+      "en": "Packages"
+     },
+     {
+      "es": "Extras",
+      "en": "Add-ons"
+     }
+    ],
+    "nota_perfil": "Cotizar porque el costo cambia con el idioma, las páginas y la urgencia; certificada es con certificado de exactitud del traductor, sin prometer que una oficina la acepte.",
+    "sensible": "Traducir no es asesoría legal (no_legal); no se promete que una oficina acepte la traducción. Si el negocio la firma como ATA, necesita esa certificación verificada.",
+    "servicios_sin_forma": [
+     {
+      "key": "traduccion_certificada_por_pagina",
+      "es": "Traducción certificada por página",
+      "en": "Certified translation by the page",
+      "desc": {
+       "es": "Traducción de tus documentos por página y con el formato del original, con certificado de exactitud del traductor.",
+       "en": "Translation of your documents by the page in the original format, with the translator's certificate of accuracy."
+      },
+      "kind": "unid",
+      "dur": null,
+      "preguntas": [
+       {
+        "es": "¿Para qué trámite la necesitas: inmigración, escuela u otro?",
+        "en": "What do you need it for: immigration, school or something else?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Por documento",
+       "forma": "unid",
+       "grupos": [
+        {
+         "k": "idioma_doc",
+         "es": "Idioma",
+         "en": "Language"
+        },
+        {
+         "k": "entrega",
+         "es": "Entrega",
+         "en": "Turnaround"
+        }
+       ],
+       "marcas": [
+        "no_legal",
+        "documentos"
+       ]
+      }
+     },
+     {
+      "key": "traduccion_de_acta_de_nacimiento_o_matri",
+      "es": "Traducción de acta de nacimiento o matrimonio",
+      "en": "Birth or marriage certificate translation",
+      "desc": {
+       "es": "Traducción de tu acta de nacimiento o de matrimonio con sus sellos y notas, con certificado de exactitud del traductor.",
+       "en": "Translation of your birth or marriage certificate with its stamps and notes, with the translator's certificate of accuracy."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Por documento",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "idioma_doc",
+         "es": "Idioma",
+         "en": "Language"
+        },
+        {
+         "k": "entrega",
+         "es": "Entrega",
+         "en": "Turnaround"
+        }
+       ],
+       "marcas": [
+        "no_legal",
+        "documentos"
+       ]
+      }
+     },
+     {
+      "key": "traduccion_de_antecedentes_penales",
+      "es": "Traducción de antecedentes penales",
+      "en": "Police record translation",
+      "desc": {
+       "es": "Traducción de tu certificado de antecedentes penales para un trámite, con certificado de exactitud del traductor.",
+       "en": "Translation of your police record certificate for a procedure, with the translator's certificate of accuracy."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Por documento",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "idioma_doc",
+         "es": "Idioma",
+         "en": "Language"
+        },
+        {
+         "k": "entrega",
+         "es": "Entrega",
+         "en": "Turnaround"
+        }
+       ],
+       "marcas": [
+        "no_legal",
+        "documentos"
+       ]
+      }
+     },
+     {
+      "key": "traduccion_de_diploma_y_certificado_de_n",
+      "es": "Traducción de diploma y certificado de notas",
+      "en": "Diploma and transcript translation",
+      "desc": {
+       "es": "Traducción de tu diploma y de tu certificado de notas, con certificado de exactitud del traductor.",
+       "en": "Translation of your diploma and transcript, with the translator's certificate of accuracy."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Por documento",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "idioma_doc",
+         "es": "Idioma",
+         "en": "Language"
+        },
+        {
+         "k": "entrega",
+         "es": "Entrega",
+         "en": "Turnaround"
+        }
+       ],
+       "marcas": [
+        "no_legal",
+        "documentos"
+       ]
+      }
+     },
+     {
+      "key": "traduccion_de_acta_de_divorcio_o_defunci",
+      "es": "Traducción de acta de divorcio o defunción",
+      "en": "Divorce or death certificate translation",
+      "desc": {
+       "es": "Traducción de un acta de divorcio o de defunción, con certificado de exactitud del traductor.",
+       "en": "Translation of a divorce or death certificate, with the translator's certificate of accuracy."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Por documento",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "idioma_doc",
+         "es": "Idioma",
+         "en": "Language"
+        },
+        {
+         "k": "entrega",
+         "es": "Entrega",
+         "en": "Turnaround"
+        }
+       ],
+       "marcas": [
+        "no_legal",
+        "documentos"
+       ]
+      }
+     },
+     {
+      "key": "traduccion_de_documentos_de_corte",
+      "es": "Traducción de documentos de corte",
+      "en": "Court document translation",
+      "desc": {
+       "es": "Traducción de sentencias, citaciones y otros documentos de corte, con certificado de exactitud del traductor.",
+       "en": "Translation of judgments, summonses and other court papers, with the translator's certificate of accuracy."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Por documento",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "idioma_doc",
+         "es": "Idioma",
+         "en": "Language"
+        },
+        {
+         "k": "entrega",
+         "es": "Entrega",
+         "en": "Turnaround"
+        }
+       ],
+       "marcas": [
+        "no_legal",
+        "documentos"
+       ]
+      }
+     },
+     {
+      "key": "traduccion_de_record_de_vacunas",
+      "es": "Traducción de récord de vacunas",
+      "en": "Vaccination record translation",
+      "desc": {
+       "es": "Traducción de la tarjeta o cartilla de vacunas de otro país para la escuela, con certificado de exactitud del traductor.",
+       "en": "Translation of a foreign vaccination card for school enrollment, with the translator's certificate of accuracy."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Por documento",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "entrega",
+         "es": "Entrega",
+         "en": "Turnaround"
+        }
+       ],
+       "marcas": [
+        "no_legal",
+        "documentos"
+       ],
+       "alias": "cartilla de vacunación"
+      }
+     },
+     {
+      "key": "traduccion_de_licencia_de_conducir",
+      "es": "Traducción de licencia de conducir",
+      "en": "Driver's license translation",
+      "desc": {
+       "es": "Traducción de tu licencia de conducir de otro país, con certificado de exactitud del traductor.",
+       "en": "Translation of your foreign driver's license, with the translator's certificate of accuracy."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Por documento",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "entrega",
+         "es": "Entrega",
+         "en": "Turnaround"
+        }
+       ],
+       "marcas": [
+        "no_legal",
+        "documentos"
+       ]
+      }
+     },
+     {
+      "key": "paquete_de_inmigracion",
+      "es": "Paquete de inmigración",
+      "en": "Immigration package",
+      "desc": {
+       "es": "Traducción en un solo pedido de los documentos que suelen pedir los trámites de inmigración, con certificado de exactitud.",
+       "en": "Translation in one order of the documents immigration filings usually ask for, with a certificate of accuracy."
+      },
+      "kind": "desde",
+      "dur": null,
+      "preguntas": [
+       {
+        "es": "¿Qué documentos van en tu paquete: actas, antecedentes, diplomas?",
+        "en": "Which documents go in your package: certificates, police records, diplomas?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Paquetes",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "nivel",
+         "es": "Paquete",
+         "en": "Package"
+        },
+        {
+         "k": "entrega",
+         "es": "Entrega",
+         "en": "Turnaround"
+        }
+       ],
+       "marcas": [
+        "no_legal",
+        "documentos"
+       ],
+       "alias": "traducciones para USCIS"
+      }
      }
     ]
    }
@@ -1934,41 +3032,6 @@
      }
     },
     {
-     "key": "programa_ard",
-     "es": "Programa de desvío",
-     "en": "Diversion program",
-     "desc": {
-      "es": "Solicitud de ingreso a un programa estatal de desvío o rehabilitación en lugar de juicio, y seguimiento.",
-      "en": "Application to a state diversion or rehabilitation program instead of trial, and follow-up."
-     },
-     "kind": "cotiza",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cargos",
-      "marcas": [
-       "licencia"
-      ],
-      "alias": "ARD, rehabilitación acelerada",
-      "normas": [
-       {
-        "estado": "PA",
-        "regla": "ARD (Accelerated Rehabilitative Disposition) es el programa de desvío penal de las cortes de Pensilvania.",
-        "texto_original": {
-         "es": {
-          "nombre": "Programa ARD",
-          "desc": "Solicitud de ingreso al programa de rehabilitación acelerada (ARD) de Pensilvania y seguimiento."
-         },
-         "en": {
-          "nombre": "ARD program",
-          "desc": "Application to the Pennsylvania Accelerated Rehabilitative Disposition (ARD) program and follow-up."
-         }
-        }
-       }
-      ]
-     }
-    },
-    {
      "key": "audiencia_de_fianza",
      "es": "Audiencia de fianza",
      "en": "Bail hearing",
@@ -2055,6 +3118,41 @@
       ],
       "alias": "expungement, borrar antecedentes"
      }
+    },
+    {
+     "key": "programa_ard",
+     "es": "Programa de desvío",
+     "en": "Diversion program",
+     "desc": {
+      "es": "Solicitud de ingreso a un programa estatal de desvío o rehabilitación en lugar de juicio, y seguimiento.",
+      "en": "Application to a state diversion or rehabilitation program instead of trial, and follow-up."
+     },
+     "kind": "cotiza",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cargos",
+      "marcas": [
+       "licencia"
+      ],
+      "alias": "ARD, rehabilitación acelerada",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "ARD (Accelerated Rehabilitative Disposition) es el programa de desvío penal de las cortes de Pensilvania.",
+        "texto_original": {
+         "es": {
+          "nombre": "Programa ARD",
+          "desc": "Solicitud de ingreso al programa de rehabilitación acelerada (ARD) de Pensilvania y seguimiento."
+         },
+         "en": {
+          "nombre": "ARD program",
+          "desc": "Application to the Pennsylvania Accelerated Rehabilitative Disposition (ARD) program and follow-up."
+         }
+        }
+       }
+      ]
+     }
     }
    ],
    "fuera": {
@@ -2114,8 +3212,10 @@
        ],
        "alias": "crimmigration, consecuencias migratorias"
       },
-      "revisar": "El texto de la ficha sobre el efecto migratorio de un cargo o acuerdo penal.",
-      "fuente": "¿un abogado revisa antes de abrir el texto del porcentaje (si no ganas, los gastos del caso pueden cobrarse igual) y el del efecto migratorio?"
+      "control": {
+       "grupo": "abogado",
+       "porque": "El texto sobre el efecto migratorio de un cargo penal es interpretación de ley de inmigración; lo redacta o revisa un abogado."
+      }
      }
     ]
    }
@@ -2610,8 +3710,10 @@
        ],
        "alias": "choque, accidente de carro"
       },
-      "revisar": "El texto del honorario contingente (si no ganas, los gastos del caso pueden cobrarse igual).",
-      "fuente": "Honorario contingente por escrito (pct): los gastos del caso pueden cobrarse aparte; el texto de la ficha se revisa con un abogado antes de abrir."
+      "control": {
+       "grupo": "abogado",
+       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
+      }
      },
      {
       "key": "caida_o_resbalon",
@@ -2637,8 +3739,10 @@
        ],
        "alias": "slip and fall"
       },
-      "revisar": "El texto del honorario contingente (si no ganas, los gastos del caso pueden cobrarse igual).",
-      "fuente": "Honorario contingente por escrito (pct): los gastos del caso pueden cobrarse aparte; el texto de la ficha se revisa con un abogado antes de abrir."
+      "control": {
+       "grupo": "abogado",
+       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
+      }
      },
      {
       "key": "mordida_de_perro",
@@ -2664,8 +3768,10 @@
        ],
        "alias": "mordedura de perro"
       },
-      "revisar": "El texto del honorario contingente (si no ganas, los gastos del caso pueden cobrarse igual).",
-      "fuente": "Honorario contingente por escrito (pct): los gastos del caso pueden cobrarse aparte; el texto de la ficha se revisa con un abogado antes de abrir."
+      "control": {
+       "grupo": "abogado",
+       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
+      }
      },
      {
       "key": "accidente_de_peaton_o_bicicleta",
@@ -2691,8 +3797,10 @@
        ],
        "alias": "atropello"
       },
-      "revisar": "El texto del honorario contingente (si no ganas, los gastos del caso pueden cobrarse igual).",
-      "fuente": "Honorario contingente por escrito (pct): los gastos del caso pueden cobrarse aparte; el texto de la ficha se revisa con un abogado antes de abrir."
+      "control": {
+       "grupo": "abogado",
+       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
+      }
      },
      {
       "key": "accidente_de_camion",
@@ -2718,8 +3826,10 @@
        ],
        "alias": "accidente de tráiler"
       },
-      "revisar": "El texto del honorario contingente (si no ganas, los gastos del caso pueden cobrarse igual).",
-      "fuente": "Honorario contingente por escrito (pct): los gastos del caso pueden cobrarse aparte; el texto de la ficha se revisa con un abogado antes de abrir."
+      "control": {
+       "grupo": "abogado",
+       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
+      }
      },
      {
       "key": "reclamo_por_muerte_de_un_familiar",
@@ -2740,8 +3850,10 @@
        ],
        "alias": "muerte por negligencia"
       },
-      "revisar": "El texto del honorario contingente (si no ganas, los gastos del caso pueden cobrarse igual).",
-      "fuente": "Honorario contingente por escrito (pct): los gastos del caso pueden cobrarse aparte; el texto de la ficha se revisa con un abogado antes de abrir."
+      "control": {
+       "grupo": "abogado",
+       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
+      }
      }
     ]
    }
@@ -2868,8 +3980,10 @@
        ],
        "alias": "workers comp, accidente en el trabajo"
       },
-      "revisar": "El texto del honorario contingente en compensación laboral y los gastos que pueden cobrarse aparte.",
-      "fuente": "Honorario contingente por escrito (pct): los gastos del caso pueden cobrarse aparte; revisar el texto con un abogado antes de abrir."
+      "control": {
+       "grupo": "abogado",
+       "porque": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley."
+      }
      },
      {
       "key": "reclamo_negado_apelacion",
@@ -2895,8 +4009,10 @@
        ],
        "alias": "me negaron el reclamo"
       },
-      "revisar": "El texto del honorario contingente en compensación laboral y los gastos que pueden cobrarse aparte.",
-      "fuente": "Honorario contingente por escrito (pct): los gastos del caso pueden cobrarse aparte; revisar el texto con un abogado antes de abrir."
+      "control": {
+       "grupo": "abogado",
+       "porque": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley."
+      }
      },
      {
       "key": "audiencia_ante_el_juez_de_compensacion",
@@ -2922,8 +4038,10 @@
        ],
        "alias": "audiencia laboral"
       },
-      "revisar": "El texto del honorario contingente en compensación laboral y los gastos que pueden cobrarse aparte.",
-      "fuente": "Honorario contingente por escrito (pct): los gastos del caso pueden cobrarse aparte; revisar el texto con un abogado antes de abrir."
+      "control": {
+       "grupo": "abogado",
+       "porque": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley."
+      }
      }
     ]
    }
@@ -3768,1104 +4886,6 @@
    }
   },
   {
-   "id": "NEG-PRO-16",
-   "nombre": "Apostilla y legalización",
-   "familia": "docs",
-   "cta": "cotizar",
-   "kinds": [
-    "walk"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Gestor de documentos",
-    "en": "Document specialist"
-   },
-   "servicios": [
-    {
-     "key": "notarizacion_de_firma",
-     "es": "Notarización de firma",
-     "en": "Signature notarization",
-     "desc": {
-      "es": "Notarización de tu firma ante un notary public con comisión vigente en tu estado; llevas tu identificación con foto vigente.",
-      "en": "Notarization of your signature before a notary public commissioned in your state; bring valid photo ID."
-     },
-     "kind": "walk",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Legalización y apoyo",
-      "grupos": [
-       {
-        "k": "firmas",
-        "es": "Número de firmas",
-        "en": "Number of signatures"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "no_legal",
-       "documentos"
-      ],
-      "normas": [
-       {
-        "estado": "PA",
-        "regla": "La notarización exige un notary public con comisión vigente de Pensilvania.",
-        "texto_original": {
-         "es": {
-          "desc": "Notarización de tu firma ante un notary public con comisión en Pensilvania; llevas tu identificación con foto vigente."
-         },
-         "en": {
-          "desc": "Notarization of your signature before a commissioned Pennsylvania notary public; bring valid photo ID."
-         }
-        }
-       }
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton2": "llamar",
-    "pide": {
-     "documento": "req",
-     "pais": "req",
-     "fecha_limite": "opt",
-     "personas": "opt"
-    },
-    "datos_negocio": [
-     "atiende_espanol",
-     "notary_pa",
-     "entrega_mismo_dia",
-     "presupuesto_escrito",
-     "traductor_ata"
-    ],
-    "secciones": [
-     {
-      "es": "Apostilla",
-      "en": "Apostille"
-     },
-     {
-      "es": "Legalización y apoyo",
-      "en": "Legalization and support"
-     }
-    ],
-    "nota_perfil": "Cotizar porque el costo depende del documento y de cuántos son; la tarifa del gobierno va aparte y no es asesoría legal.",
-    "sensible": "Apostillar y legalizar es un trámite, no asesoría legal (no_legal); no se promete que una oficina o país acepte el documento y la tarifa del gobierno nunca pasa por To'Latino.",
-    "servicios_sin_forma": [
-     {
-      "key": "apostilla_del_estado_de_pa",
-      "es": "Apostilla del estado",
-      "en": "State apostille",
-      "desc": {
-       "es": "Gestión de la apostilla de la oficina estatal que la emite para usar tus documentos en otro país; la tarifa va aparte.",
-       "en": "Handling the apostille from the state office that issues it for documents to be used in another country; the government fee is separate."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Apostilla",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "docs_n",
-         "es": "Cantidad de documentos",
-         "en": "Number of documents"
-        },
-        {
-         "k": "plazo",
-         "es": "Plazo",
-         "en": "Timeline"
-        }
-       ],
-       "marcas": [
-        "gobierno",
-        "documentos",
-        "no_legal"
-       ],
-       "alias": "apostillar",
-       "normas": [
-        {
-         "estado": "PA",
-         "regla": "La apostilla de documentos de Pensilvania la emite el Departamento de Estado de Pensilvania.",
-         "texto_original": {
-          "es": {
-           "nombre": "Apostilla del estado de PA",
-           "desc": "Gestión de la apostilla del Departamento de Estado de Pensilvania para usar tus documentos en otro país; la tarifa va aparte."
-          },
-          "en": {
-           "nombre": "Pennsylvania apostille",
-           "desc": "Handling the Pennsylvania Department of State apostille for documents to be used in another country; the government fee is separate."
-          }
-         }
-        }
-       ]
-      }
-     },
-     {
-      "key": "apostilla_de_acta_de_nacimiento_o_matrim",
-      "es": "Apostilla de acta de nacimiento o matrimonio",
-      "en": "Birth or marriage certificate apostille",
-      "desc": {
-       "es": "Gestión de la apostilla de un acta de nacimiento o matrimonio de tu estado para usarla fuera de Estados Unidos; la tarifa del gobierno va aparte.",
-       "en": "Handling the apostille for a birth or marriage record from your state for use outside the United States; the government fee is separate."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Apostilla",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "docs_n",
-         "es": "Cantidad de documentos",
-         "en": "Number of documents"
-        },
-        {
-         "k": "plazo",
-         "es": "Plazo",
-         "en": "Timeline"
-        }
-       ],
-       "marcas": [
-        "gobierno",
-        "documentos",
-        "no_legal"
-       ],
-       "normas": [
-        {
-         "estado": "PA",
-         "regla": "La apostilla de actas de nacimiento o matrimonio de Pensilvania la emite el Departamento de Estado de Pensilvania.",
-         "texto_original": {
-          "es": {
-           "desc": "Gestión de la apostilla de un acta de Pensilvania para usarla fuera de Estados Unidos; la tarifa del gobierno va aparte."
-          },
-          "en": {
-           "desc": "Handling the apostille for a Pennsylvania birth or marriage record for use outside the United States; the government fee is separate."
-          }
-         }
-        }
-       ]
-      }
-     },
-     {
-      "key": "apostilla_de_diploma_y_certificado_de_no",
-      "es": "Apostilla de diploma y certificado de notas",
-      "en": "Diploma and transcript apostille",
-      "desc": {
-       "es": "Gestión de la apostilla de tu diploma o certificado de notas, con la notarización previa que pida la escuela.",
-       "en": "Handling the apostille for your diploma or transcript, with the prior notarization the school requires."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Apostilla",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "docs_n",
-         "es": "Cantidad de documentos",
-         "en": "Number of documents"
-        },
-        {
-         "k": "plazo",
-         "es": "Plazo",
-         "en": "Timeline"
-        }
-       ],
-       "marcas": [
-        "gobierno",
-        "documentos",
-        "no_legal"
-       ]
-      }
-     },
-     {
-      "key": "apostilla_de_antecedentes_penales",
-      "es": "Apostilla de antecedentes penales",
-      "en": "Police record check apostille",
-      "desc": {
-       "es": "Gestión de la apostilla del reporte de antecedentes de la policía estatal; la tarifa del gobierno va aparte.",
-       "en": "Handling the apostille for a state police record check; the government fee is separate."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Apostilla",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "plazo",
-         "es": "Plazo",
-         "en": "Timeline"
-        }
-       ],
-       "marcas": [
-        "gobierno",
-        "documentos",
-        "no_legal"
-       ],
-       "normas": [
-        {
-         "estado": "PA",
-         "regla": "El reporte de antecedentes estatal lo emite la Policía Estatal de Pensilvania y su apostilla va por el Departamento de Estado de Pensilvania.",
-         "texto_original": {
-          "es": {
-           "desc": "Gestión de la apostilla del reporte de antecedentes de la Policía Estatal de Pensilvania; la tarifa del gobierno va aparte."
-          },
-          "en": {
-           "desc": "Handling the apostille for a Pennsylvania State Police record check; the government fee is separate."
-          }
-         }
-        }
-       ]
-      }
-     },
-     {
-      "key": "apostilla_de_documentos_de_otro_estado",
-      "es": "Apostilla de documentos de otro estado",
-      "en": "Out-of-state apostille",
-      "desc": {
-       "es": "Gestión de la apostilla de documentos emitidos en otro estado, como Nueva York o Nueva Jersey; la tarifa del gobierno va aparte.",
-       "en": "Handling the apostille for documents issued in another state, such as New York or New Jersey; the government fee is separate."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Apostilla",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "docs_n",
-         "es": "Cantidad de documentos",
-         "en": "Number of documents"
-        },
-        {
-         "k": "plazo",
-         "es": "Plazo",
-         "en": "Timeline"
-        }
-       ],
-       "marcas": [
-        "gobierno",
-        "documentos",
-        "no_legal"
-       ]
-      }
-     },
-     {
-      "key": "apostilla_federal_fbi_y_otros",
-      "es": "Apostilla federal (FBI y otros)",
-      "en": "Federal apostille (FBI and others)",
-      "desc": {
-       "es": "Gestión de la apostilla federal para reportes del FBI y otros documentos federales; la tarifa del gobierno va aparte.",
-       "en": "Handling the federal apostille for FBI reports and other federal documents; the government fee is separate."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Apostilla",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "docs_n",
-         "es": "Cantidad de documentos",
-         "en": "Number of documents"
-        },
-        {
-         "k": "plazo",
-         "es": "Plazo",
-         "en": "Timeline"
-        }
-       ],
-       "marcas": [
-        "gobierno",
-        "documentos",
-        "no_legal"
-       ],
-       "normas": [
-        {
-         "ambito": "US",
-         "regla": "El reporte de antecedentes del FBI y su apostilla son trámites federales."
-        }
-       ]
-      }
-     },
-     {
-      "key": "legalizacion_consular",
-      "es": "Legalización consular",
-      "en": "Consular legalization",
-      "desc": {
-       "es": "Trámite para que el consulado de tu país legalice un documento que no entra en el convenio de apostilla; la tarifa va aparte.",
-       "en": "Procedure to have your country's consulate legalize a document outside the apostille convention; the fee is separate."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿Qué consulado tiene que legalizar el documento?",
-        "en": "Which consulate needs to legalize the document?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Legalización y apoyo",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "docs_n",
-         "es": "Cantidad de documentos",
-         "en": "Number of documents"
-        }
-       ],
-       "marcas": [
-        "gobierno",
-        "documentos",
-        "no_legal"
-       ]
-      }
-     },
-     {
-      "key": "traduccion_certificada",
-      "es": "Traducción certificada",
-      "en": "Certified translation",
-      "desc": {
-       "es": "Traducción de tu documento con certificado de exactitud firmado por el traductor, sin prometer que cada oficina la acepte.",
-       "en": "Translation of your document with a certificate of accuracy signed by the translator, with no promise that every office will accept it."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Legalización y apoyo",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "paginas",
-         "es": "Largo del documento",
-         "en": "Document length"
-        },
-        {
-         "k": "entrega",
-         "es": "Entrega",
-         "en": "Turnaround"
-        }
-       ],
-       "marcas": [
-        "no_legal",
-        "documentos"
-       ]
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-PRO-17",
-   "nombre": "Traducción e interpretación",
-   "familia": "docs",
-   "cta": "cotizar",
-   "kinds": [
-    "hora"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Traductor",
-    "en": "Translator"
-   },
-   "servicios": [
-    {
-     "key": "interpretacion_en_una_cita",
-     "es": "Interpretación en una cita",
-     "en": "Interpreting at an appointment",
-     "desc": {
-      "es": "Intérprete que te acompaña en una cita de escuela, oficina, trabajo o médica para traducir en el momento.",
-      "en": "An interpreter who goes with you to a school, office, work or medical appointment to interpret on the spot."
-     },
-     "kind": "hora",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Qué tipo de cita es y a qué hora?",
-       "en": "What kind of appointment is it and at what time?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Interpretación",
-      "grupos": [
-       {
-        "k": "tiempo_int",
-        "es": "Tiempo de interpretación",
-        "en": "Interpreting time"
-       }
-      ],
-      "marcas": [
-       "no_legal"
-      ]
-     }
-    },
-    {
-     "key": "interpretacion_por_telefono",
-     "es": "Interpretación por teléfono",
-     "en": "Phone interpreting",
-     "desc": {
-      "es": "Intérprete por llamada para hablar con una oficina, escuela o negocio mientras tú estás en la línea.",
-      "en": "A phone interpreter to talk with an office, school or business while you stay on the line."
-     },
-     "kind": "hora",
-     "dur": 30,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Interpretación",
-      "marcas": [
-       "no_legal",
-       "remoto"
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton2": "llamar",
-    "pide": {
-     "idioma": "req",
-     "documento": "opt",
-     "paginas": "opt",
-     "fecha_limite": "opt",
-     "pais": "opt"
-    },
-    "datos_negocio": [
-     "atiende_espanol",
-     "traductor_ata",
-     "entrega_mismo_dia",
-     "video_telefono",
-     "presupuesto_escrito",
-     "fin_de_semana"
-    ],
-    "secciones": [
-     {
-      "es": "Traducción de documentos",
-      "en": "Document translation"
-     },
-     {
-      "es": "Interpretación",
-      "en": "Interpreting"
-     }
-    ],
-    "nota_perfil": "Cotizar porque el costo cambia con el idioma, las páginas y la urgencia; traducir no es asesoría legal.",
-    "sensible": "Traducir no es asesoría (no_legal); certificada significa con certificado de exactitud del traductor y no se promete que una oficina la acepte.",
-    "dudas": [
-     "¿Se excluye la interpretación en corte y en el hospital, que deben dar gratis con intérprete certificado?"
-    ],
-    "servicios_sin_forma": [
-     {
-      "key": "traduccion_certificada",
-      "es": "Traducción certificada",
-      "en": "Certified translation",
-      "desc": {
-       "es": "Traducción de tu documento con certificado de exactitud firmado por el traductor, sin prometer que cada oficina la acepte.",
-       "en": "Translation of your document with a certificate of accuracy signed by the translator, with no promise that every office will accept it."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Traducción de documentos",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "paginas",
-         "es": "Largo del documento",
-         "en": "Document length"
-        },
-        {
-         "k": "entrega",
-         "es": "Entrega",
-         "en": "Turnaround"
-        }
-       ],
-       "marcas": [
-        "no_legal",
-        "documentos"
-       ]
-      }
-     },
-     {
-      "key": "traduccion_de_acta_de_nacimiento_o_matri",
-      "es": "Traducción de acta de nacimiento o matrimonio",
-      "en": "Birth or marriage certificate translation",
-      "desc": {
-       "es": "Traducción de tu acta de nacimiento o de matrimonio con sus sellos y notas, con certificado de exactitud del traductor.",
-       "en": "Translation of your birth or marriage certificate with its stamps and notes, with the translator's certificate of accuracy."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Traducción de documentos",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "idioma_doc",
-         "es": "Idioma",
-         "en": "Language"
-        },
-        {
-         "k": "entrega",
-         "es": "Entrega",
-         "en": "Turnaround"
-        }
-       ],
-       "marcas": [
-        "no_legal",
-        "documentos"
-       ]
-      }
-     },
-     {
-      "key": "traduccion_por_pagina",
-      "es": "Traducción por página",
-      "en": "Translation by the page",
-      "desc": {
-       "es": "Traducción sencilla de tus documentos de un idioma a otro, por página y con el formato del original.",
-       "en": "Plain translation of your documents from one language to another, by the page and in the original format."
-      },
-      "kind": "unid",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Traducción de documentos",
-       "forma": "unid",
-       "grupos": [
-        {
-         "k": "idioma_doc",
-         "es": "Idioma",
-         "en": "Language"
-        },
-        {
-         "k": "entrega",
-         "es": "Entrega",
-         "en": "Turnaround"
-        }
-       ],
-       "marcas": [
-        "no_legal",
-        "documentos"
-       ]
-      }
-     },
-     {
-      "key": "traduccion_de_carta_o_contrato",
-      "es": "Traducción de carta o contrato",
-      "en": "Letter or contract translation",
-      "desc": {
-       "es": "Traducción de una carta, un contrato o un aviso para que entiendas qué dice, sin explicar su efecto legal.",
-       "en": "Translation of a letter, contract or notice so you understand what it says, without explaining its legal effect."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Traducción de documentos",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "paginas",
-         "es": "Largo del documento",
-         "en": "Document length"
-        },
-        {
-         "k": "entrega",
-         "es": "Entrega",
-         "en": "Turnaround"
-        }
-       ],
-       "marcas": [
-        "no_legal",
-        "documentos"
-       ]
-      }
-     },
-     {
-      "key": "traduccion_de_antecedentes_penales",
-      "es": "Traducción de antecedentes penales",
-      "en": "Police record translation",
-      "desc": {
-       "es": "Traducción de tu certificado de antecedentes penales para un trámite, con certificado de exactitud del traductor.",
-       "en": "Translation of your police record certificate for a procedure, with the translator's certificate of accuracy."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Traducción de documentos",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "idioma_doc",
-         "es": "Idioma",
-         "en": "Language"
-        },
-        {
-         "k": "entrega",
-         "es": "Entrega",
-         "en": "Turnaround"
-        }
-       ],
-       "marcas": [
-        "no_legal",
-        "documentos"
-       ]
-      }
-     },
-     {
-      "key": "traduccion_de_diploma_y_certificado_de_n",
-      "es": "Traducción de diploma y certificado de notas",
-      "en": "Diploma and transcript translation",
-      "desc": {
-       "es": "Traducción de tu diploma y de tu certificado de notas, con certificado de exactitud del traductor.",
-       "en": "Translation of your diploma and transcript, with the translator's certificate of accuracy."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Traducción de documentos",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "idioma_doc",
-         "es": "Idioma",
-         "en": "Language"
-        },
-        {
-         "k": "entrega",
-         "es": "Entrega",
-         "en": "Turnaround"
-        }
-       ],
-       "marcas": [
-        "no_legal",
-        "documentos"
-       ]
-      }
-     },
-     {
-      "key": "traduccion_de_licencia_de_conducir",
-      "es": "Traducción de licencia de conducir",
-      "en": "Driver's license translation",
-      "desc": {
-       "es": "Traducción de tu licencia de conducir de otro país, con certificado de exactitud del traductor.",
-       "en": "Translation of your foreign driver's license, with the translator's certificate of accuracy."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Traducción de documentos",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "entrega",
-         "es": "Entrega",
-         "en": "Turnaround"
-        }
-       ],
-       "marcas": [
-        "no_legal",
-        "documentos"
-       ]
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-PRO-18",
-   "nombre": "Traducción certificada",
-   "familia": "docs",
-   "cta": "cotizar",
-   "kinds": [
-    "fijo"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Traductor",
-    "en": "Translator"
-   },
-   "servicios": [
-    {
-     "key": "copia_adicional_del_certificado",
-     "es": "Copia adicional del certificado",
-     "en": "Extra copy of the certificate",
-     "desc": {
-      "es": "Complemento con una copia más de la traducción y de su certificado de exactitud firmado.",
-      "en": "Add-on with one more copy of the translation and its signed certificate of accuracy."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Extras",
-      "extra": true,
-      "marcas": [
-       "no_legal"
-      ]
-     }
-    },
-    {
-     "key": "notarizacion_del_certificado_del_traduct",
-     "es": "Notarización del certificado del traductor",
-     "en": "Notarization of the translator certificate",
-     "desc": {
-      "es": "Complemento con la firma del traductor en su certificado notarizada ante un notary public.",
-      "en": "Add-on with the translator's signature on the certificate notarized by a notary public."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Extras",
-      "extra": true,
-      "marcas": [
-       "licencia",
-       "no_legal"
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton2": "llamar",
-    "pide": {
-     "idioma": "req",
-     "documento": "req",
-     "paginas": "opt",
-     "fecha_limite": "opt",
-     "pais": "opt"
-    },
-    "datos_negocio": [
-     "traductor_ata",
-     "atiende_espanol",
-     "entrega_mismo_dia",
-     "presupuesto_escrito",
-     "fin_de_semana"
-    ],
-    "secciones": [
-     {
-      "es": "Por documento",
-      "en": "By document"
-     },
-     {
-      "es": "Paquetes",
-      "en": "Packages"
-     },
-     {
-      "es": "Extras",
-      "en": "Add-ons"
-     }
-    ],
-    "nota_perfil": "Cotizar porque el costo cambia con el idioma, las páginas y la urgencia; certificada es con certificado de exactitud del traductor, sin prometer que una oficina la acepte.",
-    "sensible": "Traducir no es asesoría legal (no_legal); no se promete que una oficina acepte la traducción. Si el negocio la firma como ATA, necesita esa certificación verificada.",
-    "servicios_sin_forma": [
-     {
-      "key": "traduccion_certificada_por_pagina",
-      "es": "Traducción certificada por página",
-      "en": "Certified translation by the page",
-      "desc": {
-       "es": "Traducción de tus documentos por página y con el formato del original, con certificado de exactitud del traductor.",
-       "en": "Translation of your documents by the page in the original format, with the translator's certificate of accuracy."
-      },
-      "kind": "unid",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿Para qué trámite la necesitas: inmigración, escuela u otro?",
-        "en": "What do you need it for: immigration, school or something else?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Por documento",
-       "forma": "unid",
-       "grupos": [
-        {
-         "k": "idioma_doc",
-         "es": "Idioma",
-         "en": "Language"
-        },
-        {
-         "k": "entrega",
-         "es": "Entrega",
-         "en": "Turnaround"
-        }
-       ],
-       "marcas": [
-        "no_legal",
-        "documentos"
-       ]
-      }
-     },
-     {
-      "key": "traduccion_de_acta_de_nacimiento_o_matri",
-      "es": "Traducción de acta de nacimiento o matrimonio",
-      "en": "Birth or marriage certificate translation",
-      "desc": {
-       "es": "Traducción de tu acta de nacimiento o de matrimonio con sus sellos y notas, con certificado de exactitud del traductor.",
-       "en": "Translation of your birth or marriage certificate with its stamps and notes, with the translator's certificate of accuracy."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Por documento",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "idioma_doc",
-         "es": "Idioma",
-         "en": "Language"
-        },
-        {
-         "k": "entrega",
-         "es": "Entrega",
-         "en": "Turnaround"
-        }
-       ],
-       "marcas": [
-        "no_legal",
-        "documentos"
-       ]
-      }
-     },
-     {
-      "key": "traduccion_de_antecedentes_penales",
-      "es": "Traducción de antecedentes penales",
-      "en": "Police record translation",
-      "desc": {
-       "es": "Traducción de tu certificado de antecedentes penales para un trámite, con certificado de exactitud del traductor.",
-       "en": "Translation of your police record certificate for a procedure, with the translator's certificate of accuracy."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Por documento",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "idioma_doc",
-         "es": "Idioma",
-         "en": "Language"
-        },
-        {
-         "k": "entrega",
-         "es": "Entrega",
-         "en": "Turnaround"
-        }
-       ],
-       "marcas": [
-        "no_legal",
-        "documentos"
-       ]
-      }
-     },
-     {
-      "key": "traduccion_de_diploma_y_certificado_de_n",
-      "es": "Traducción de diploma y certificado de notas",
-      "en": "Diploma and transcript translation",
-      "desc": {
-       "es": "Traducción de tu diploma y de tu certificado de notas, con certificado de exactitud del traductor.",
-       "en": "Translation of your diploma and transcript, with the translator's certificate of accuracy."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Por documento",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "idioma_doc",
-         "es": "Idioma",
-         "en": "Language"
-        },
-        {
-         "k": "entrega",
-         "es": "Entrega",
-         "en": "Turnaround"
-        }
-       ],
-       "marcas": [
-        "no_legal",
-        "documentos"
-       ]
-      }
-     },
-     {
-      "key": "traduccion_de_acta_de_divorcio_o_defunci",
-      "es": "Traducción de acta de divorcio o defunción",
-      "en": "Divorce or death certificate translation",
-      "desc": {
-       "es": "Traducción de un acta de divorcio o de defunción, con certificado de exactitud del traductor.",
-       "en": "Translation of a divorce or death certificate, with the translator's certificate of accuracy."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Por documento",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "idioma_doc",
-         "es": "Idioma",
-         "en": "Language"
-        },
-        {
-         "k": "entrega",
-         "es": "Entrega",
-         "en": "Turnaround"
-        }
-       ],
-       "marcas": [
-        "no_legal",
-        "documentos"
-       ]
-      }
-     },
-     {
-      "key": "traduccion_de_documentos_de_corte",
-      "es": "Traducción de documentos de corte",
-      "en": "Court document translation",
-      "desc": {
-       "es": "Traducción de sentencias, citaciones y otros documentos de corte, con certificado de exactitud del traductor.",
-       "en": "Translation of judgments, summonses and other court papers, with the translator's certificate of accuracy."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Por documento",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "idioma_doc",
-         "es": "Idioma",
-         "en": "Language"
-        },
-        {
-         "k": "entrega",
-         "es": "Entrega",
-         "en": "Turnaround"
-        }
-       ],
-       "marcas": [
-        "no_legal",
-        "documentos"
-       ]
-      }
-     },
-     {
-      "key": "traduccion_de_record_de_vacunas",
-      "es": "Traducción de récord de vacunas",
-      "en": "Vaccination record translation",
-      "desc": {
-       "es": "Traducción de la tarjeta o cartilla de vacunas de otro país para la escuela, con certificado de exactitud del traductor.",
-       "en": "Translation of a foreign vaccination card for school enrollment, with the translator's certificate of accuracy."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Por documento",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "entrega",
-         "es": "Entrega",
-         "en": "Turnaround"
-        }
-       ],
-       "marcas": [
-        "no_legal",
-        "documentos"
-       ],
-       "alias": "cartilla de vacunación"
-      }
-     },
-     {
-      "key": "traduccion_de_licencia_de_conducir",
-      "es": "Traducción de licencia de conducir",
-      "en": "Driver's license translation",
-      "desc": {
-       "es": "Traducción de tu licencia de conducir de otro país, con certificado de exactitud del traductor.",
-       "en": "Translation of your foreign driver's license, with the translator's certificate of accuracy."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Por documento",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "entrega",
-         "es": "Entrega",
-         "en": "Turnaround"
-        }
-       ],
-       "marcas": [
-        "no_legal",
-        "documentos"
-       ]
-      }
-     },
-     {
-      "key": "paquete_de_inmigracion",
-      "es": "Paquete de inmigración",
-      "en": "Immigration package",
-      "desc": {
-       "es": "Traducción en un solo pedido de los documentos que suelen pedir los trámites de inmigración, con certificado de exactitud.",
-       "en": "Translation in one order of the documents immigration filings usually ask for, with a certificate of accuracy."
-      },
-      "kind": "desde",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿Qué documentos van en tu paquete: actas, antecedentes, diplomas?",
-        "en": "Which documents go in your package: certificates, police records, diplomas?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Paquetes",
-       "forma": "desde",
-       "grupos": [
-        {
-         "k": "nivel",
-         "es": "Paquete",
-         "en": "Package"
-        },
-        {
-         "k": "entrega",
-         "es": "Entrega",
-         "en": "Turnaround"
-        }
-       ],
-       "marcas": [
-        "no_legal",
-        "documentos"
-       ],
-       "alias": "traducciones para USCIS"
-      }
-     }
-    ]
-   }
-  },
-  {
    "id": "NEG-PRO-19",
    "nombre": "Contador",
    "familia": "impuestos",
@@ -4873,7 +4893,8 @@
    "kinds": [
     "cons",
     "fijo",
-    "cotiza"
+    "cotiza",
+    "hora"
    ],
    "ask": {},
    "biz_fields": [],
@@ -4984,6 +5005,58 @@
        "mensual"
       ],
       "alias": "libros"
+     }
+    },
+    {
+     "key": "representacion_ante_el_irs",
+     "es": "Representación ante el IRS",
+     "en": "IRS representation",
+     "desc": {
+      "es": "Representación ante el IRS en una revisión, cobro o carta, por horas y con tu autorización por escrito.",
+      "en": "Representation before the IRS in an audit, collection or notice, billed by the hour with your written authorization."
+     },
+     "kind": "hora",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Recibiste una carta del IRS y de qué fecha es?",
+       "en": "Did you get an IRS letter and what is its date?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Representación",
+      "marcas": [
+       "licencia",
+       "documentos"
+      ],
+      "alias": "auditoría",
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "El PTIN es el número que el IRS exige a quien prepara declaraciones pagadas."
+       },
+       {
+        "ambito": "US",
+        "regla": "Los impuestos federales y la representación ante el IRS son federales."
+       }
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "La regla federal es clara: ante el IRS solo representan un enrolled agent, un CPA o un abogado; el PTIN solo no basta. Se resuelve mostrando una de esas credenciales verificada.",
+      "permiso": {
+       "tipo": "credencial para representar ante el IRS: enrolled agent (federal), o CPA o abogado con licencia del estado; también sirven las claves cpa y abogado",
+       "reglas": [
+        {
+         "ambito": "US"
+        },
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind": "ea"
+      }
      }
     }
    ],
@@ -5187,45 +5260,6 @@
        ],
        "alias": "cierre de año"
       }
-     }
-    ],
-    "apagado_abogado": [
-     {
-      "key": "representacion_ante_el_irs",
-      "es": "Representación ante el IRS",
-      "en": "IRS representation",
-      "desc": {
-       "es": "Representación ante el IRS en una revisión, cobro o carta, por horas y con tu autorización por escrito.",
-       "en": "Representation before the IRS in an audit, collection or notice, billed by the hour with your written authorization."
-      },
-      "kind": "hora",
-      "dur": 60,
-      "preguntas": [
-       {
-        "es": "¿Recibiste una carta del IRS y de qué fecha es?",
-        "en": "Did you get an IRS letter and what is its date?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Representación",
-       "marcas": [
-        "licencia",
-        "documentos"
-       ],
-       "alias": "auditoría",
-       "normas": [
-        {
-         "ambito": "US",
-         "regla": "El PTIN es el número que el IRS exige a quien prepara declaraciones pagadas."
-        },
-        {
-         "ambito": "US",
-         "regla": "Los impuestos federales y la representación ante el IRS son federales."
-        }
-       ]
-      },
-      "revisar": "Qué credencial federal permite representar ante el IRS (CPA, enrolled agent, abogado) y si basta el PTIN.",
-      "fuente": "¿La representación ante el IRS se publica solo con CPA, enrolled agent o abogado verificado, y no con PTIN solo?"
      }
     ],
     "normas": [
@@ -5827,6 +5861,98 @@
      }
     },
     {
+     "key": "revision_de_documentos_para_el_itin",
+     "es": "Revisión de documentos para el ITIN",
+     "en": "ITIN document review",
+     "desc": {
+      "es": "Revisión de los documentos para tu solicitud y de qué falta antes de enviarla; el ITIN no da permiso de trabajo ni estatus migratorio.",
+      "en": "Review of the documents for your application and what is missing; the ITIN gives no work permit or immigration status."
+     },
+     "kind": "fijo",
+     "dur": 30,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Papeles y declaración",
+      "marcas": [
+       "documentos",
+       "no_legal"
+      ],
+      "alias": "papeles itin",
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
+       },
+       {
+        "ambito": "US",
+        "regla": "Los agentes certificadores (CAA) del IRS verifican documentos para el ITIN."
+       }
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "Revisar y dar por buenos los documentos del ITIN es la función del agente certificador del IRS; con CAA verificado no hace falta interpretar nada.",
+      "permiso": {
+       "tipo": "agente certificador de ITIN del IRS (CAA) vigente",
+       "reglas": [
+        {
+         "ambito": "US"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind": "caa"
+      }
+     }
+    },
+    {
+     "key": "paquete_de_itin_para_enviar_por_correo",
+     "es": "Paquete de ITIN para enviar por correo",
+     "en": "ITIN package for mailing",
+     "desc": {
+      "es": "Preparación del paquete del W-7 para que tú lo envíes al IRS por correo; el ITIN no da permiso de trabajo ni estatus migratorio.",
+      "en": "Preparation of your W-7 package for you to mail to the IRS; the ITIN gives no work permit or immigration status."
+     },
+     "kind": "fijo",
+     "dur": 45,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Papeles y declaración",
+      "marcas": [
+       "documentos",
+       "no_legal"
+      ],
+      "alias": "itin por correo",
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
+       },
+       {
+        "ambito": "US",
+        "regla": "Los agentes certificadores (CAA) del IRS verifican documentos para el ITIN."
+       },
+       {
+        "ambito": "US",
+        "regla": "Los impuestos federales y la representación ante el IRS son federales."
+       }
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "Pedir CAA verificado, como en el resto del ITIN, cierra la duda sin interpretar la ley y protege a quien mandaría documentos originales.",
+      "permiso": {
+       "tipo": "agente certificador de ITIN del IRS (CAA) vigente",
+       "reglas": [
+        {
+         "ambito": "US"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind": "caa"
+      }
+     }
+    },
+    {
      "key": "consulta_sobre_el_itin",
      "es": "Consulta sobre el ITIN",
      "en": "ITIN consultation",
@@ -5971,76 +6097,6 @@
         }
        ]
       }
-     }
-    ],
-    "apagado_abogado": [
-     {
-      "key": "revision_de_documentos_para_el_itin",
-      "es": "Revisión de documentos para el ITIN",
-      "en": "ITIN document review",
-      "desc": {
-       "es": "Revisión de los documentos para tu solicitud y de qué falta antes de enviarla; el ITIN no da permiso de trabajo ni estatus migratorio.",
-       "en": "Review of the documents for your application and what is missing; the ITIN gives no work permit or immigration status."
-      },
-      "kind": "fijo",
-      "dur": 30,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Papeles y declaración",
-       "marcas": [
-        "documentos",
-        "no_legal"
-       ],
-       "alias": "papeles itin",
-       "normas": [
-        {
-         "ambito": "US",
-         "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
-        },
-        {
-         "ambito": "US",
-         "regla": "Los agentes certificadores (CAA) del IRS verifican documentos para el ITIN."
-        }
-       ]
-      },
-      "revisar": "Si quien no es agente certificador (CAA) puede ofrecer la revisión de documentos del ITIN.",
-      "fuente": "¿Se publica el paquete del W-7 por correo en negocios sin agente certificador (CAA), o el ITIN solo con CAA verificado?"
-     },
-     {
-      "key": "paquete_de_itin_para_enviar_por_correo",
-      "es": "Paquete de ITIN para enviar por correo",
-      "en": "ITIN package for mailing",
-      "desc": {
-       "es": "Preparación del paquete del W-7 para que tú lo envíes al IRS por correo; el ITIN no da permiso de trabajo ni estatus migratorio.",
-       "en": "Preparation of your W-7 package for you to mail to the IRS; the ITIN gives no work permit or immigration status."
-      },
-      "kind": "fijo",
-      "dur": 45,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Papeles y declaración",
-       "marcas": [
-        "documentos",
-        "no_legal"
-       ],
-       "alias": "itin por correo",
-       "normas": [
-        {
-         "ambito": "US",
-         "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
-        },
-        {
-         "ambito": "US",
-         "regla": "Los agentes certificadores (CAA) del IRS verifican documentos para el ITIN."
-        },
-        {
-         "ambito": "US",
-         "regla": "Los impuestos federales y la representación ante el IRS son federales."
-        }
-       ]
-      },
-      "revisar": "Si quien no es agente certificador (CAA) puede preparar y cobrar el paquete W-7 por correo.",
-      "fuente": "¿Se publica el paquete del W-7 por correo en negocios sin agente certificador (CAA), o el ITIN solo con CAA verificado?"
      }
     ],
     "normas": [
@@ -6587,58 +6643,6 @@
    },
    "servicios": [
     {
-     "key": "formacion_de_llc_en_pensilvania",
-     "es": "Formación de LLC en tu estado",
-     "en": "LLC formation in your state",
-     "desc": {
-      "es": "Llenado y presentación del registro de tu LLC ante el estado; la tarifa del gobierno va aparte.",
-      "en": "Filling out and filing your LLC registration with the state; the government fee is separate."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿A qué se va a dedicar tu negocio?",
-       "en": "What will your business do?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Abrir tu empresa",
-      "grupos": [
-       {
-        "k": "nivel",
-        "es": "Paquete",
-        "en": "Package"
-       },
-       {
-        "k": "entrega",
-        "es": "Entrega",
-        "en": "Turnaround"
-       }
-      ],
-      "marcas": [
-       "gobierno",
-       "no_legal",
-       "documentos"
-      ],
-      "alias": "formación de LLC",
-      "normas": [
-       {
-        "estado": "PA",
-        "regla": "En Pensilvania la LLC se registra ante el Departamento de Estado de Pensilvania.",
-        "texto_original": {
-         "es": {
-          "nombre": "Formación de LLC en Pensilvania"
-         },
-         "en": {
-          "nombre": "LLC formation in Pennsylvania"
-         }
-        }
-       }
-      ]
-     }
-    },
-    {
      "key": "numero_de_empleador_ein",
      "es": "Número de empleador (EIN)",
      "en": "Employer ID number (EIN)",
@@ -6853,6 +6857,58 @@
        }
       ]
      }
+    },
+    {
+     "key": "formacion_de_llc_en_pensilvania",
+     "es": "Formación de LLC en tu estado",
+     "en": "LLC formation in your state",
+     "desc": {
+      "es": "Llenado y presentación del registro de tu LLC ante el estado; la tarifa del gobierno va aparte.",
+      "en": "Filling out and filing your LLC registration with the state; the government fee is separate."
+     },
+     "kind": "fijo",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿A qué se va a dedicar tu negocio?",
+       "en": "What will your business do?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Abrir tu empresa",
+      "grupos": [
+       {
+        "k": "nivel",
+        "es": "Paquete",
+        "en": "Package"
+       },
+       {
+        "k": "entrega",
+        "es": "Entrega",
+        "en": "Turnaround"
+       }
+      ],
+      "marcas": [
+       "gobierno",
+       "no_legal",
+       "documentos"
+      ],
+      "alias": "formación de LLC",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "En Pensilvania la LLC se registra ante el Departamento de Estado de Pensilvania.",
+        "texto_original": {
+         "es": {
+          "nombre": "Formación de LLC en Pensilvania"
+         },
+         "en": {
+          "nombre": "LLC formation in Pennsylvania"
+         }
+        }
+       }
+      ]
+     }
     }
    ],
    "fuera": {
@@ -6934,45 +6990,6 @@
        "documentos"
       ],
       "alias": "license de negocio"
-     }
-    },
-    {
-     "key": "licencia_de_impuesto_de_ventas_de_pensil",
-     "es": "Licencia estatal de impuesto de ventas",
-     "en": "State sales tax license",
-     "desc": {
-      "es": "Solicitud de tu licencia estatal para cobrar impuesto de ventas a tus clientes, con los datos de tu negocio.",
-      "en": "Application for your state license to collect sales tax from your customers, with your business details."
-     },
-     "kind": "fijo",
-     "dur": 45,
-     "preguntas": [
-      {
-       "es": "¿Qué vas a vender en tu negocio?",
-       "en": "What will your business sell?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Licencias del negocio",
-      "marcas": [
-       "no_legal",
-       "documentos"
-      ],
-      "alias": "sales tax license",
-      "normas": [
-       {
-        "estado": "PA",
-        "regla": "En Pensilvania la licencia de impuesto de ventas la emite el Departamento de Ingresos de Pensilvania.",
-        "texto_original": {
-         "es": {
-          "nombre": "Licencia de impuesto de ventas de Pensilvania"
-         },
-         "en": {
-          "nombre": "Pennsylvania sales tax license"
-         }
-        }
-       }
-      ]
      }
     },
     {
@@ -7098,6 +7115,45 @@
        "documentos"
       ],
       "alias": "vendedor ambulante"
+     }
+    },
+    {
+     "key": "licencia_de_impuesto_de_ventas_de_pensil",
+     "es": "Licencia estatal de impuesto de ventas",
+     "en": "State sales tax license",
+     "desc": {
+      "es": "Solicitud de tu licencia estatal para cobrar impuesto de ventas a tus clientes, con los datos de tu negocio.",
+      "en": "Application for your state license to collect sales tax from your customers, with your business details."
+     },
+     "kind": "fijo",
+     "dur": 45,
+     "preguntas": [
+      {
+       "es": "¿Qué vas a vender en tu negocio?",
+       "en": "What will your business sell?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Licencias del negocio",
+      "marcas": [
+       "no_legal",
+       "documentos"
+      ],
+      "alias": "sales tax license",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "En Pensilvania la licencia de impuesto de ventas la emite el Departamento de Ingresos de Pensilvania.",
+        "texto_original": {
+         "es": {
+          "nombre": "Licencia de impuesto de ventas de Pensilvania"
+         },
+         "en": {
+          "nombre": "Pennsylvania sales tax license"
+         }
+        }
+       }
+      ]
      }
     }
    ],
@@ -8164,8 +8220,10 @@
         }
        ]
       },
-      "revisar": "Si el agente necesita registro del mercado ACA (CMS) además de la licencia de seguros.",
-      "fuente": "¿Se exige al agente la certificación anual de Medicare y el registro del mercado ACA, además de la licencia?"
+      "control": {
+       "grupo": "abogado",
+       "porque": "Salud: el registro del mercado cambia según el estado (federal o estatal) y hay reglas de mercadeo; en salud, en la duda, abogado."
+      }
      },
      {
       "key": "orientacion_sobre_medicare",
@@ -8197,8 +8255,10 @@
         }
        ]
       },
-      "revisar": "Si el agente necesita la certificación anual de Medicare además de la licencia de seguros.",
-      "fuente": "¿Se exige al agente la certificación anual de Medicare y el registro del mercado ACA, además de la licencia?"
+      "control": {
+       "grupo": "abogado",
+       "porque": "Salud: Medicare tiene reglas federales de mercadeo y avisos obligatorios que hay que interpretar; en la duda, abogado."
+      }
      },
      {
       "key": "inscripcion_en_periodo_especial",
@@ -8242,8 +8302,10 @@
         }
        ]
       },
-      "revisar": "Qué certificación federal (Medicare o mercado ACA) exige inscribir en periodo especial.",
-      "fuente": "¿Se exige al agente la certificación anual de Medicare y el registro del mercado ACA, además de la licencia?"
+      "control": {
+       "grupo": "abogado",
+       "porque": "Salud: no está claro qué certificación federal o estatal exige cada inscripción; en la duda, abogado."
+      }
      }
     ],
     "normas": [
@@ -12837,8 +12899,10 @@
         }
        ]
       },
-      "revisar": "Límites legales de localizar personas (acoso, víctimas protegidas, estatus migratorio) y la licencia de PA.",
-      "fuente": "¿Dejamos vigilancia y localización de personas en el catálogo o fuera por su riesgo?"
+      "control": {
+       "grupo": "abogado",
+       "porque": "Aunque pida licencia de investigador, el riesgo de acoso, de ubicar a víctimas protegidas o por estatus migratorio pide límites que define un abogado."
+      }
      },
      {
       "key": "vigilancia",
@@ -12875,8 +12939,10 @@
         }
        ]
       },
-      "revisar": "Límites legales de la vigilancia privada en PA y el fin legal declarado.",
-      "fuente": "¿Dejamos vigilancia y localización de personas en el catálogo o fuera por su riesgo?"
+      "control": {
+       "grupo": "abogado",
+       "porque": "Los límites legales de la vigilancia privada (privacidad, grabación, acoso) varían por estado y hay que interpretarlos."
+      }
      }
     ],
     "normas": [
@@ -13099,6 +13165,213 @@
       }
      }
     ]
+   }
+  },
+  {
+   "id": "NEG-PRO-54",
+   "nombre": "Despacho de camiones",
+   "familia": "empresa",
+   "cta": "reservar",
+   "kinds": [
+    "cons",
+    "pct",
+    "fijo"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Despachador",
+    "en": "Dispatcher"
+   },
+   "servicios": [
+    {
+     "key": "consulta_de_despacho",
+     "es": "Consulta de despacho",
+     "en": "Dispatch consultation",
+     "desc": {
+      "es": "Primera reunión para ver tu camión, tus zonas y cómo te ayudaría un despachador.",
+      "en": "First meeting to look at your truck, your lanes and how a dispatcher would help."
+     },
+     "kind": "cons",
+     "dur": 30,
+     "preguntas": [
+      {
+       "es": "¿Qué tipo de camión o remolque tienes?",
+       "en": "What type of truck or trailer do you have?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Despacho",
+      "marcas": [
+       "remoto",
+       "credito"
+      ]
+     }
+    },
+    {
+     "key": "despacho_por_carga",
+     "es": "Despacho por carga",
+     "en": "Dispatch per load",
+     "desc": {
+      "es": "Búsqueda y coordinación de cada carga para tu camión, con el despachador pendiente del viaje.",
+      "en": "Finding and coordinating each load for your truck, with the dispatcher following the trip."
+     },
+     "kind": "pct",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Por qué zonas quieres trabajar?",
+       "en": "Which lanes do you want to work?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Despacho"
+     }
+    },
+    {
+     "key": "despacho_mensual",
+     "es": "Despacho mensual",
+     "en": "Monthly dispatch",
+     "desc": {
+      "es": "Plan por mes con despachador dedicado para tu camión o tu flota pequeña.",
+      "en": "Monthly plan with a dedicated dispatcher for your truck or small fleet."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Planes mensuales",
+      "grupos": [
+       {
+        "k": "camiones",
+        "es": "Camiones",
+        "en": "Trucks"
+       }
+      ],
+      "marcas": [
+       "mensual"
+      ]
+     }
+    },
+    {
+     "key": "alta_con_brokers_y_paquete_del_transport",
+     "es": "Alta con brokers y paquete del transportista",
+     "en": "Broker setup and carrier packets",
+     "desc": {
+      "es": "Llenado y envío del paquete de tu compañía a los brokers para que te puedan dar cargas.",
+      "en": "Filling out and sending your company packet to brokers so they can give you loads."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Papeles y rutas",
+      "marcas": [
+       "documentos"
+      ]
+     }
+    },
+    {
+     "key": "facturacion_y_papeleo_de_cargas",
+     "es": "Facturación y papeleo de cargas",
+     "en": "Load invoicing and paperwork",
+     "desc": {
+      "es": "Facturas, recibos de entrega y papeles de cada carga para cobrar a tiempo.",
+      "en": "Invoices, delivery receipts and paperwork for each load so you get paid on time."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Papeles y rutas",
+      "grupos": [
+       {
+        "k": "camiones",
+        "es": "Camiones",
+        "en": "Trucks"
+       }
+      ],
+      "marcas": [
+       "mensual"
+      ]
+     }
+    },
+    {
+     "key": "planeacion_de_rutas_y_paradas",
+     "es": "Planeación de rutas y paradas",
+     "en": "Route and stop planning",
+     "desc": {
+      "es": "Ruta con paradas de descanso, combustible y entrega para tu viaje.",
+      "en": "A route with rest, fuel and delivery stops for your trip."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿De dónde a dónde es el viaje?",
+       "en": "Where is the trip from and to?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Papeles y rutas"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "cita",
+    "boton2": "llamar",
+    "pide": {
+     "negocio": "opt",
+     "cantidad": "opt",
+     "fecha_limite": "opt"
+    },
+    "datos_negocio": [
+     "atiende_espanol",
+     "video_telefono",
+     "presupuesto_escrito",
+     "planes_mensuales",
+     "fin_de_semana",
+     "atiende_24h"
+    ],
+    "secciones": [
+     {
+      "es": "Despacho",
+      "en": "Dispatch"
+     },
+     {
+      "es": "Planes mensuales",
+      "en": "Monthly plans"
+     },
+     {
+      "es": "Papeles y rutas",
+      "en": "Paperwork and routes"
+     }
+    ],
+    "nota_perfil": "Con cita porque el dueño de camión primero habla del tipo de carga y la zona; el despacho por carga es porcentaje y nunca se cobra en la app.",
+    "sensible": "Quien consigue cargas para otro puede necesitar autoridad de corredor (FMCSA); se revisa antes de publicar.",
+    "dudas": [
+     "¿Pedimos autoridad de broker (FMCSA) a todo despachador antes de publicar?"
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "El registro de transportistas (USDOT, MC, UCR, IFTA, IRP) sigue normas federales de FMCSA y USDOT."
+     }
+    ]
+   },
+   "control": {
+    "grupo": "permiso",
+    "porque": "La duda se cierra pidiendo autoridad de corredor de la FMCSA verificada (número MC, se consulta en línea); con ella conseguir cargas para otro está permitido.",
+    "permiso": {
+     "tipo": "autoridad de corredor de carga (broker) de la FMCSA, con número MC vigente",
+     "reglas": [
+      {
+       "ambito": "US"
+      }
+     ],
+     "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+     "license_kind_propuesta": "autoridad_corredor_fmcsa"
+    }
    }
   },
   {
@@ -15013,7 +15286,7 @@
   }
  ],
  "apagado_abogado": {
-  "que_es": "Aprobado por el fundador con la condición de dejar apagado lo que necesita abogado: no se carga hasta que un abogado lo revise (carga/necesita-abogado.md).",
+  "que_es": "Grupo ABOGADO (decisión del fundador del 22 dic, «Usa los tres grupos»): apagado hasta que un abogado lo revise. Los grupos PERMISO y NORMAL se cargan con su «control»; ver carga/tres-grupos.md.",
   "subcategorias": [
    {
     "id": "NEG-PRO-02",
@@ -15168,8 +15441,10 @@
          }
         ]
        },
-       "revisar": "Si quien no es abogado ni acreditado DOJ puede llenar formularios de USCIS en PA sin incurrir en práctica no autorizada del derecho.",
-       "fuente": "Quien no es abogado ni representante acreditado por el DOJ no da consejo ni representa ante USCIS: solo llena formularios con lo que tú dictas"
+       "control": {
+        "grupo": "abogado",
+        "porque": "Inmigración: saber si quien no es abogado ni acreditado puede llenar formularios de USCIS es interpretar la ley (práctica no autorizada y fraude de notario)."
+       }
       },
       {
        "key": "llenado_del_formulario_n_400_con_tus_dat",
@@ -15205,8 +15480,10 @@
          }
         ]
        },
-       "revisar": "Si quien no es abogado ni acreditado DOJ puede llenar el N-400 en PA sin práctica no autorizada del derecho.",
-       "fuente": "Quien no es abogado ni representante acreditado por el DOJ no da consejo ni representa ante USCIS: solo llena formularios con lo que tú dictas"
+       "control": {
+        "grupo": "abogado",
+        "porque": "Inmigración: llenar el N-400 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
+       }
       },
       {
        "key": "llenado_del_formulario_i_765_con_tus_dat",
@@ -15242,8 +15519,10 @@
          }
         ]
        },
-       "revisar": "Si quien no es abogado ni acreditado DOJ puede llenar el I-765 en PA sin práctica no autorizada del derecho.",
-       "fuente": "Quien no es abogado ni representante acreditado por el DOJ no da consejo ni representa ante USCIS: solo llena formularios con lo que tú dictas"
+       "control": {
+        "grupo": "abogado",
+        "porque": "Inmigración: llenar el I-765 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
+       }
       },
       {
        "key": "llenado_del_formulario_i_130_con_tus_dat",
@@ -15278,8 +15557,10 @@
          }
         ]
        },
-       "revisar": "Si quien no es abogado ni acreditado DOJ puede llenar el I-130 en PA sin práctica no autorizada del derecho.",
-       "fuente": "Quien no es abogado ni representante acreditado por el DOJ no da consejo ni representa ante USCIS: solo llena formularios con lo que tú dictas"
+       "control": {
+        "grupo": "abogado",
+        "porque": "Inmigración: llenar el I-130 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
+       }
       },
       {
        "key": "repaso_de_papeles_antes_de_enviar",
@@ -15299,8 +15580,10 @@
          "documentos"
         ]
        },
-       "revisar": "Si repasar un paquete de inmigración antes de enviarlo, sin ser abogado, cruza a consejo legal no autorizado.",
-       "fuente": "Quien no es abogado ni representante acreditado por el DOJ no da consejo ni representa ante USCIS"
+       "control": {
+        "grupo": "abogado",
+        "porque": "Repasar un paquete de inmigración es casi dar consejo legal; en inmigración, en la duda, abogado."
+       }
       }
      ],
      "servicios_sin_forma": [
@@ -15368,185 +15651,11 @@
      ]
     },
     "revisar": "Toda la ayuda con documentos de inmigración por quien no es abogado ni representante acreditado del DOJ: práctica no autorizada del derecho y fraude de «notario».",
-    "fuente": "Quien no es abogado ni representante acreditado por el DOJ no da consejo ni representa ante USCIS (línea Sensible de 02); primera de la lista «necesita abogado» del fundador."
-   },
-   {
-    "id": "NEG-PRO-14",
-    "nombre": "Fianzas",
-    "familia": "legal",
-    "cta": "llamar",
-    "kinds": [
-     "pct",
-     "cotiza"
-    ],
-    "ask": {},
-    "biz_fields": [],
-    "equipo": {
-     "es": "Agente de fianzas",
-     "en": "Bail agent"
-    },
-    "servicios": [
-     {
-      "key": "fianza_estatal",
-      "es": "Fianza estatal",
-      "en": "State bail bond",
-      "desc": {
-       "es": "Fianza para que una persona detenida por un caso estatal espere el juicio en libertad; la prima es un porcentaje.",
-       "en": "Bond so a person held in a state case can await trial out of custody; the premium is a percentage."
-      },
-      "kind": "pct",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿En qué condado está detenida la persona?",
-        "en": "In which county is the person being held?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Fianzas",
-       "marcas": [
-        "licencia"
-       ],
-       "alias": "fianza, bail bond"
-      }
-     },
-     {
-      "key": "fianza_federal",
-      "es": "Fianza federal",
-      "en": "Federal bail bond",
-      "desc": {
-       "es": "Fianza para una persona detenida por un caso federal, sujeta a las reglas del tribunal federal.",
-       "en": "Bond for a person held in a federal case, subject to federal court rules."
-      },
-      "kind": "pct",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿En qué condado o centro está detenida la persona?",
-        "en": "In which county or facility is the person being held?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Fianzas",
-       "marcas": [
-        "licencia"
-       ],
-       "alias": "fianza federal"
-      }
-     },
-     {
-      "key": "fianza_de_inmigracion",
-      "es": "Fianza de inmigración",
-      "en": "Immigration bond",
-      "desc": {
-       "es": "Fianza para una persona detenida por inmigración mientras sigue su caso; la prima es un porcentaje.",
-       "en": "Bond for a person held by immigration while their case continues; the premium is a percentage."
-      },
-      "kind": "pct",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿En qué centro está detenida la persona?",
-        "en": "In which facility is the person being held?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Fianzas",
-       "marcas": [
-        "licencia"
-       ],
-       "alias": "fianza de ICE, bond de inmigración"
-      }
-     },
-     {
-      "key": "plan_de_pagos_de_la_prima",
-      "es": "Plan de pagos de la prima",
-      "en": "Premium payment plan",
-      "desc": {
-       "es": "Acuerdo por escrito para pagar la prima de la fianza en partes; sujeto a la aprobación del agente.",
-       "en": "Written agreement to pay the bond premium in installments; subject to the agent's approval."
-      },
-      "kind": "cotiza",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Pagos",
-       "marcas": [
-        "licencia"
-       ],
-       "alias": "pagar la fianza en partes"
-      }
-     }
-    ],
-    "fuera": {
-     "boton2": "llegar",
-     "pide": {
-      "situacion": "opt",
-      "fecha_limite": "opt"
-     },
-     "datos_negocio": [
-      "licencia_fianzas",
-      "atiende_24h",
-      "atiende_espanol",
-      "a_domicilio",
-      "sin_cita"
-     ],
-     "secciones": [
-      {
-       "es": "Fianzas",
-       "en": "Bail bonds"
-      },
-      {
-       "es": "Pagos",
-       "en": "Payments"
-      }
-     ],
-     "nota_perfil": "Llamar como botón porque una fianza se pide con urgencia, a cualquier hora; la prima es porcentaje fijado por la ley y nunca se cobra en la app. Da para 5 servicios.",
-     "sensible": "Fianza solo con licencia de fianzas verificada; la prima la fija la ley y la aseguradora (pct, sin cifra). La fianza de inmigración toca el estatus: sin preguntas de estatus ni de cargos.",
-     "dudas": [
-      "¿La fianza federal se ofrece en Hazleton y Allentown, o solo la estatal y la de inmigración?"
-     ],
-     "servicios_sin_forma": [
-      {
-       "key": "cotizacion_de_fianza",
-       "es": "Cotización de fianza",
-       "en": "Bail bond quote",
-       "desc": {
-        "es": "Llamada para explicarte cómo funciona la fianza y qué papeles hacen falta, sin compromiso.",
-        "en": "Call to explain how bail works and what paperwork is needed, with no commitment."
-       },
-       "kind": "free",
-       "dur": 10,
-       "preguntas": [
-        {
-         "es": "¿Ya un juez fijó la fianza?",
-         "en": "Has a judge already set bail?"
-        }
-       ],
-       "fuera": {
-        "seccion": "Fianzas",
-        "forma": "free",
-        "alias": "cuánto cuesta una fianza"
-       }
-      }
-     ],
-     "normas": [
-      {
-       "estado": "PA",
-       "regla": "La oferta de fianza federal se evalúa por ciudad de Pensilvania (Hazleton y Allentown)."
-      },
-      {
-       "estado": "PA",
-       "regla": "En Pensilvania la fianza exige licencia de fianzas del estado."
-      },
-      {
-       "estado": "PA",
-       "regla": "En Pensilvania hay licencias estatales de aviso de notario, cambio de cheques, préstamos, reparación de crédito y fianzas aún sin confirmar."
-      }
-     ]
-    },
-    "revisar": "La licencia de fianzas exigida en PA, si se publica la fianza federal y cómo tratar la fianza de inmigración.",
-    "fuente": "Sin confirmar: texto exacto del aviso de notario, licencias de cambio de cheques, préstamos, reparación de crédito y fianzas en PA."
+    "fuente": "Quien no es abogado ni representante acreditado por el DOJ no da consejo ni representa ante USCIS (línea Sensible de 02); primera de la lista «necesita abogado» del fundador.",
+    "control": {
+     "grupo": "abogado",
+     "porque": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado."
+    }
    },
    {
     "id": "NEG-PRO-15",
@@ -15916,7 +16025,193 @@
      ]
     },
     "revisar": "El nombre de la subcategoría (Notario público) y el texto exacto del aviso de notario según la ley de PA.",
-    "fuente": "El nombre ES de la subcategoría 15 (Notario público) choca con la ley de PA y lo decide el fundador."
+    "fuente": "El nombre ES de la subcategoría 15 (Notario público) choca con la ley de PA y lo decide el fundador.",
+    "control": {
+     "grupo": "abogado",
+     "porque": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado."
+    }
+   },
+   {
+    "id": "NEG-PRO-14",
+    "nombre": "Fianzas",
+    "familia": "legal",
+    "cta": "llamar",
+    "kinds": [
+     "pct",
+     "cotiza"
+    ],
+    "ask": {},
+    "biz_fields": [],
+    "equipo": {
+     "es": "Agente de fianzas",
+     "en": "Bail agent"
+    },
+    "servicios": [
+     {
+      "key": "fianza_estatal",
+      "es": "Fianza estatal",
+      "en": "State bail bond",
+      "desc": {
+       "es": "Fianza para que una persona detenida por un caso estatal espere el juicio en libertad; la prima es un porcentaje.",
+       "en": "Bond so a person held in a state case can await trial out of custody; the premium is a percentage."
+      },
+      "kind": "pct",
+      "dur": null,
+      "preguntas": [
+       {
+        "es": "¿En qué condado está detenida la persona?",
+        "en": "In which county is the person being held?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Fianzas",
+       "marcas": [
+        "licencia"
+       ],
+       "alias": "fianza, bail bond"
+      }
+     },
+     {
+      "key": "fianza_federal",
+      "es": "Fianza federal",
+      "en": "Federal bail bond",
+      "desc": {
+       "es": "Fianza para una persona detenida por un caso federal, sujeta a las reglas del tribunal federal.",
+       "en": "Bond for a person held in a federal case, subject to federal court rules."
+      },
+      "kind": "pct",
+      "dur": null,
+      "preguntas": [
+       {
+        "es": "¿En qué condado o centro está detenida la persona?",
+        "en": "In which county or facility is the person being held?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Fianzas",
+       "marcas": [
+        "licencia"
+       ],
+       "alias": "fianza federal"
+      }
+     },
+     {
+      "key": "fianza_de_inmigracion",
+      "es": "Fianza de inmigración",
+      "en": "Immigration bond",
+      "desc": {
+       "es": "Fianza para una persona detenida por inmigración mientras sigue su caso; la prima es un porcentaje.",
+       "en": "Bond for a person held by immigration while their case continues; the premium is a percentage."
+      },
+      "kind": "pct",
+      "dur": null,
+      "preguntas": [
+       {
+        "es": "¿En qué centro está detenida la persona?",
+        "en": "In which facility is the person being held?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Fianzas",
+       "marcas": [
+        "licencia"
+       ],
+       "alias": "fianza de ICE, bond de inmigración"
+      }
+     },
+     {
+      "key": "plan_de_pagos_de_la_prima",
+      "es": "Plan de pagos de la prima",
+      "en": "Premium payment plan",
+      "desc": {
+       "es": "Acuerdo por escrito para pagar la prima de la fianza en partes; sujeto a la aprobación del agente.",
+       "en": "Written agreement to pay the bond premium in installments; subject to the agent's approval."
+      },
+      "kind": "cotiza",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Pagos",
+       "marcas": [
+        "licencia"
+       ],
+       "alias": "pagar la fianza en partes"
+      }
+     }
+    ],
+    "fuera": {
+     "boton2": "llegar",
+     "pide": {
+      "situacion": "opt",
+      "fecha_limite": "opt"
+     },
+     "datos_negocio": [
+      "licencia_fianzas",
+      "atiende_24h",
+      "atiende_espanol",
+      "a_domicilio",
+      "sin_cita"
+     ],
+     "secciones": [
+      {
+       "es": "Fianzas",
+       "en": "Bail bonds"
+      },
+      {
+       "es": "Pagos",
+       "en": "Payments"
+      }
+     ],
+     "nota_perfil": "Llamar como botón porque una fianza se pide con urgencia, a cualquier hora; la prima es porcentaje fijado por la ley y nunca se cobra en la app. Da para 5 servicios.",
+     "sensible": "Fianza solo con licencia de fianzas verificada; la prima la fija la ley y la aseguradora (pct, sin cifra). La fianza de inmigración toca el estatus: sin preguntas de estatus ni de cargos.",
+     "dudas": [
+      "¿La fianza federal se ofrece en Hazleton y Allentown, o solo la estatal y la de inmigración?"
+     ],
+     "servicios_sin_forma": [
+      {
+       "key": "cotizacion_de_fianza",
+       "es": "Cotización de fianza",
+       "en": "Bail bond quote",
+       "desc": {
+        "es": "Llamada para explicarte cómo funciona la fianza y qué papeles hacen falta, sin compromiso.",
+        "en": "Call to explain how bail works and what paperwork is needed, with no commitment."
+       },
+       "kind": "free",
+       "dur": 10,
+       "preguntas": [
+        {
+         "es": "¿Ya un juez fijó la fianza?",
+         "en": "Has a judge already set bail?"
+        }
+       ],
+       "fuera": {
+        "seccion": "Fianzas",
+        "forma": "free",
+        "alias": "cuánto cuesta una fianza"
+       }
+      }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "La oferta de fianza federal se evalúa por ciudad de Pensilvania (Hazleton y Allentown)."
+      },
+      {
+       "estado": "PA",
+       "regla": "En Pensilvania la fianza exige licencia de fianzas del estado."
+      },
+      {
+       "estado": "PA",
+       "regla": "En Pensilvania hay licencias estatales de aviso de notario, cambio de cheques, préstamos, reparación de crédito y fianzas aún sin confirmar."
+      }
+     ]
+    },
+    "revisar": "La licencia de fianzas exigida en PA, si se publica la fianza federal y cómo tratar la fianza de inmigración.",
+    "fuente": "Sin confirmar: texto exacto del aviso de notario, licencias de cambio de cheques, préstamos, reparación de crédito y fianzas en PA.",
+    "control": {
+     "grupo": "abogado",
+     "porque": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado."
+    }
    },
    {
     "id": "NEG-PRO-31",
@@ -16155,7 +16450,11 @@
      ]
     },
     "revisar": "Qué licencia de transmisor de dinero (PA y federal) o de agente se exige antes de publicar remesas.",
-    "fuente": "Licencias de dinero (31 a 37): ¿qué se exige antes de publicar?"
+    "fuente": "Licencias de dinero (31 a 37): ¿qué se exige antes de publicar?",
+    "control": {
+     "grupo": "abogado",
+     "porque": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
+    }
    },
    {
     "id": "NEG-PRO-32",
@@ -16319,7 +16618,11 @@
      ]
     },
     "revisar": "Qué licencia de cambio de cheques exige PA antes de publicar.",
-    "fuente": "Sin confirmar: texto exacto del aviso de notario, licencias de cambio de cheques, préstamos, reparación de crédito y fianzas en PA."
+    "fuente": "Sin confirmar: texto exacto del aviso de notario, licencias de cambio de cheques, préstamos, reparación de crédito y fianzas en PA.",
+    "control": {
+     "grupo": "abogado",
+     "porque": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado."
+    }
    },
    {
     "id": "NEG-PRO-33",
@@ -16514,7 +16817,11 @@
      ]
     },
     "revisar": "Si cobrar facturas para otros exige licencia de transmisor de dinero en PA y cuál.",
-    "fuente": "Cobrar facturas para otros se hace con licencia de transmisor; sin tarifas en el catálogo y sin pedir números de cuenta ni de tarjeta en la app."
+    "fuente": "Cobrar facturas para otros se hace con licencia de transmisor; sin tarifas en el catálogo y sin pedir números de cuenta ni de tarjeta en la app.",
+    "control": {
+     "grupo": "abogado",
+     "porque": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
+    }
    },
    {
     "id": "NEG-PRO-34",
@@ -16731,7 +17038,11 @@
      ]
     },
     "revisar": "Qué registro de asesor o corredor (SEC, estado, Series 65 o 7) se exige para retiro, IRA, 529 e inversiones.",
-    "fuente": "¿Qué registro se exige para retiro, IRA y 529: asesor registrado (SEC o estado) o Series 65 o 7?"
+    "fuente": "¿Qué registro se exige para retiro, IRA y 529: asesor registrado (SEC o estado) o Series 65 o 7?",
+    "control": {
+     "grupo": "abogado",
+     "porque": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero."
+    }
    },
    {
     "id": "NEG-PRO-35",
@@ -16926,7 +17237,11 @@
      ]
     },
     "revisar": "Requisitos de CROA (contrato escrito, 3 días para cancelar, sin cobro adelantado) y el registro de PA.",
-    "fuente": "¿Se exige contrato por escrito con 3 días para cancelar (CROA) y el registro de Pensilvania antes de publicar?"
+    "fuente": "¿Se exige contrato por escrito con 3 días para cancelar (CROA) y el registro de Pensilvania antes de publicar?",
+    "control": {
+     "grupo": "abogado",
+     "porque": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor."
+    }
    },
    {
     "id": "NEG-PRO-36",
@@ -17172,7 +17487,11 @@
      ]
     },
     "revisar": "Qué licencia de PA se exige para prestar (NMLS, préstamos al consumidor) y la precalificación con ITIN.",
-    "fuente": "¿Qué licencia de Pensilvania se exige para prestar: NMLS, licencia de préstamos al consumidor o ambas?"
+    "fuente": "¿Qué licencia de Pensilvania se exige para prestar: NMLS, licencia de préstamos al consumidor o ambas?",
+    "control": {
+     "grupo": "abogado",
+     "porque": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
+    }
    },
    {
     "id": "NEG-PRO-37",
@@ -17456,202 +17775,11 @@
      ]
     },
     "revisar": "Si toda la subcategoría, precalificación incluida, exige NMLS verificado y la licencia de PA.",
-    "fuente": "¿Se exige NMLS verificado para toda la subcategoría, ya que precalificar es parte de originar un préstamo?"
-   },
-   {
-    "id": "NEG-PRO-54",
-    "nombre": "Despacho de camiones",
-    "familia": "empresa",
-    "cta": "reservar",
-    "kinds": [
-     "cons",
-     "pct",
-     "fijo"
-    ],
-    "ask": {},
-    "biz_fields": [],
-    "equipo": {
-     "es": "Despachador",
-     "en": "Dispatcher"
-    },
-    "servicios": [
-     {
-      "key": "consulta_de_despacho",
-      "es": "Consulta de despacho",
-      "en": "Dispatch consultation",
-      "desc": {
-       "es": "Primera reunión para ver tu camión, tus zonas y cómo te ayudaría un despachador.",
-       "en": "First meeting to look at your truck, your lanes and how a dispatcher would help."
-      },
-      "kind": "cons",
-      "dur": 30,
-      "preguntas": [
-       {
-        "es": "¿Qué tipo de camión o remolque tienes?",
-        "en": "What type of truck or trailer do you have?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Despacho",
-       "marcas": [
-        "remoto",
-        "credito"
-       ]
-      }
-     },
-     {
-      "key": "despacho_por_carga",
-      "es": "Despacho por carga",
-      "en": "Dispatch per load",
-      "desc": {
-       "es": "Búsqueda y coordinación de cada carga para tu camión, con el despachador pendiente del viaje.",
-       "en": "Finding and coordinating each load for your truck, with the dispatcher following the trip."
-      },
-      "kind": "pct",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿Por qué zonas quieres trabajar?",
-        "en": "Which lanes do you want to work?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Despacho"
-      }
-     },
-     {
-      "key": "despacho_mensual",
-      "es": "Despacho mensual",
-      "en": "Monthly dispatch",
-      "desc": {
-       "es": "Plan por mes con despachador dedicado para tu camión o tu flota pequeña.",
-       "en": "Monthly plan with a dedicated dispatcher for your truck or small fleet."
-      },
-      "kind": "fijo",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Planes mensuales",
-       "grupos": [
-        {
-         "k": "camiones",
-         "es": "Camiones",
-         "en": "Trucks"
-        }
-       ],
-       "marcas": [
-        "mensual"
-       ]
-      }
-     },
-     {
-      "key": "alta_con_brokers_y_paquete_del_transport",
-      "es": "Alta con brokers y paquete del transportista",
-      "en": "Broker setup and carrier packets",
-      "desc": {
-       "es": "Llenado y envío del paquete de tu compañía a los brokers para que te puedan dar cargas.",
-       "en": "Filling out and sending your company packet to brokers so they can give you loads."
-      },
-      "kind": "fijo",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Papeles y rutas",
-       "marcas": [
-        "documentos"
-       ]
-      }
-     },
-     {
-      "key": "facturacion_y_papeleo_de_cargas",
-      "es": "Facturación y papeleo de cargas",
-      "en": "Load invoicing and paperwork",
-      "desc": {
-       "es": "Facturas, recibos de entrega y papeles de cada carga para cobrar a tiempo.",
-       "en": "Invoices, delivery receipts and paperwork for each load so you get paid on time."
-      },
-      "kind": "fijo",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Papeles y rutas",
-       "grupos": [
-        {
-         "k": "camiones",
-         "es": "Camiones",
-         "en": "Trucks"
-        }
-       ],
-       "marcas": [
-        "mensual"
-       ]
-      }
-     },
-     {
-      "key": "planeacion_de_rutas_y_paradas",
-      "es": "Planeación de rutas y paradas",
-      "en": "Route and stop planning",
-      "desc": {
-       "es": "Ruta con paradas de descanso, combustible y entrega para tu viaje.",
-       "en": "A route with rest, fuel and delivery stops for your trip."
-      },
-      "kind": "fijo",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿De dónde a dónde es el viaje?",
-        "en": "Where is the trip from and to?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Papeles y rutas"
-      }
-     }
-    ],
-    "fuera": {
-     "boton": "cita",
-     "boton2": "llamar",
-     "pide": {
-      "negocio": "opt",
-      "cantidad": "opt",
-      "fecha_limite": "opt"
-     },
-     "datos_negocio": [
-      "atiende_espanol",
-      "video_telefono",
-      "presupuesto_escrito",
-      "planes_mensuales",
-      "fin_de_semana",
-      "atiende_24h"
-     ],
-     "secciones": [
-      {
-       "es": "Despacho",
-       "en": "Dispatch"
-      },
-      {
-       "es": "Planes mensuales",
-       "en": "Monthly plans"
-      },
-      {
-       "es": "Papeles y rutas",
-       "en": "Paperwork and routes"
-      }
-     ],
-     "nota_perfil": "Con cita porque el dueño de camión primero habla del tipo de carga y la zona; el despacho por carga es porcentaje y nunca se cobra en la app.",
-     "sensible": "Quien consigue cargas para otro puede necesitar autoridad de corredor (FMCSA); se revisa antes de publicar.",
-     "dudas": [
-      "¿Pedimos autoridad de broker (FMCSA) a todo despachador antes de publicar?"
-     ],
-     "normas": [
-      {
-       "ambito": "US",
-       "regla": "El registro de transportistas (USDOT, MC, UCR, IFTA, IRP) sigue normas federales de FMCSA y USDOT."
-      }
-     ]
-    },
-    "revisar": "Si el despachador de camiones necesita autoridad de broker de la FMCSA antes de publicar.",
-    "fuente": "Quien consigue cargas para otro puede necesitar autoridad de corredor (FMCSA); se revisa antes de publicar."
+    "fuente": "¿Se exige NMLS verificado para toda la subcategoría, ya que precalificar es parte de originar un préstamo?",
+    "control": {
+     "grupo": "abogado",
+     "porque": "Hipotecas: hay que interpretar si precalificar ya es originar (NMLS y licencia estatal); son préstamos, en la duda, abogado."
+    }
    }
   ]
  },

@@ -1199,6 +1199,632 @@
    }
   },
   {
+   "id": "NEG-MERC-19",
+   "nombre": "Tienda de conveniencia",
+   "familia": "despensa",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Cajero",
+    "en": "Cashier"
+   },
+   "servicios": [
+    {
+     "key": "agua_embotellada",
+     "es": "Agua embotellada",
+     "en": "Bottled water",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Bebidas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "refresco_en_lata",
+     "es": "Refresco en lata",
+     "en": "Canned soda",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Bebidas",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "cafe_caliente",
+     "es": "Café caliente",
+     "en": "Hot coffee",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Comida lista"
+     }
+    },
+    {
+     "key": "papitas_fritas",
+     "es": "Papitas fritas",
+     "en": "Potato chips",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Botanas y dulces",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "bebida_energetica",
+     "es": "Bebida energética",
+     "en": "Energy drink",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Bebidas"
+     }
+    },
+    {
+     "key": "sandwich_de_desayuno",
+     "es": "Sándwich de desayuno",
+     "en": "Breakfast sandwich",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Comida lista"
+     }
+    },
+    {
+     "key": "leche_entera_galon",
+     "es": "Leche entera (galón)",
+     "en": "Whole milk (gallon)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Básicos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "huevos_docena",
+     "es": "Huevos (docena)",
+     "en": "Eggs (dozen)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Básicos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "pan_de_molde",
+     "es": "Pan de molde",
+     "en": "Sliced bread",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Básicos",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "chocolates_y_dulces",
+     "es": "Chocolates y dulces",
+     "en": "Chocolate and candy",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Botanas y dulces",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "chicles",
+     "es": "Chicles",
+     "en": "Gum",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Botanas y dulces",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "hielo_10_lb",
+     "es": "Hielo 10 lb",
+     "en": "10 lb bag of ice",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Básicos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "papel_higienico",
+     "es": "Papel higiénico",
+     "en": "Toilet paper",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Para la casa"
+     }
+    },
+    {
+     "key": "pilas_aa",
+     "es": "Pilas AA",
+     "en": "AA batteries",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Para la casa"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt"
+    },
+    "datos_negocio": [
+     "ebt",
+     "abre_domingo",
+     "comida_lista",
+     "para_recoger",
+     "estacionamiento",
+     "efectivo",
+     "servicios_dinero",
+     "recargas"
+    ],
+    "secciones": [
+     {
+      "es": "Bebidas",
+      "en": "Drinks"
+     },
+     {
+      "es": "Botanas y dulces",
+      "en": "Snacks and candy"
+     },
+     {
+      "es": "Comida lista",
+      "en": "Ready food"
+     },
+     {
+      "es": "Básicos",
+      "en": "Basics"
+     },
+     {
+      "es": "Para la casa",
+      "en": "Household"
+     }
+    ],
+    "nota_perfil": "La tienda de conveniencia vende lo de paso y de urgencia; se ordena para recoger o se llega.",
+    "dudas": [
+     "¿Conveniencia puede ofrecer cerveza por tipo (21+, solo para recoger) con licencia PLCB, o queda solo en Cerveza y vino?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "La cerveza para llevar exige licencia de la Pennsylvania Liquor Control Board (PLCB); la duda es si Conveniencia la ofrece por tipo (21+, solo recoger)."
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-MERC-20",
+   "nombre": "Tienda de a dólar",
+   "familia": "despensa",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Dependiente",
+    "en": "Clerk"
+   },
+   "servicios": [
+    {
+     "key": "bolsas_de_basura",
+     "es": "Bolsas de basura",
+     "en": "Trash bags",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Limpieza"
+     }
+    },
+    {
+     "key": "papel_higienico",
+     "es": "Papel higiénico",
+     "en": "Toilet paper",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Para la casa"
+     }
+    },
+    {
+     "key": "detergente_liquido",
+     "es": "Detergente líquido",
+     "en": "Liquid laundry detergent",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Limpieza"
+     }
+    },
+    {
+     "key": "jabon_de_platos",
+     "es": "Jabón de platos",
+     "en": "Dish soap",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Limpieza"
+     }
+    },
+    {
+     "key": "limpiador_multiusos",
+     "es": "Limpiador multiusos",
+     "en": "All-purpose cleaner",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Limpieza"
+     }
+    },
+    {
+     "key": "toallas_de_papel",
+     "es": "Toallas de papel",
+     "en": "Paper towels",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Para la casa"
+     }
+    },
+    {
+     "key": "platos_desechables",
+     "es": "Platos desechables",
+     "en": "Disposable plates",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Fiesta"
+     }
+    },
+    {
+     "key": "vasos_desechables",
+     "es": "Vasos desechables",
+     "en": "Disposable cups",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Fiesta"
+     }
+    },
+    {
+     "key": "esponjas_de_cocina",
+     "es": "Esponjas de cocina",
+     "en": "Kitchen sponges",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Limpieza"
+     }
+    },
+    {
+     "key": "escoba",
+     "es": "Escoba",
+     "en": "Broom",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Para la casa"
+     }
+    },
+    {
+     "key": "pilas_aa",
+     "es": "Pilas AA",
+     "en": "AA batteries",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Para la casa"
+     }
+    },
+    {
+     "key": "cuaderno",
+     "es": "Cuaderno",
+     "en": "Notebook",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Escuela"
+     }
+    },
+    {
+     "key": "globos",
+     "es": "Globos",
+     "en": "Balloons",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Fiesta"
+     }
+    },
+    {
+     "key": "papel_aluminio",
+     "es": "Papel aluminio",
+     "en": "Aluminum foil",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Para la casa"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt"
+    },
+    "datos_negocio": [
+     "para_recoger",
+     "entrega_propia",
+     "abre_domingo",
+     "estacionamiento",
+     "efectivo",
+     "minimo_pedido"
+    ],
+    "secciones": [
+     {
+      "es": "Limpieza",
+      "en": "Cleaning"
+     },
+     {
+      "es": "Para la casa",
+      "en": "Household"
+     },
+     {
+      "es": "Fiesta",
+      "en": "Party"
+     },
+     {
+      "es": "Escuela",
+      "en": "School"
+     }
+    ],
+    "nota_perfil": "La tienda de a dólar vende artículos de la casa por unidad; se pide o se llega a la tienda.",
+    "dudas": [
+     "¿La tienda de a dólar debe tener también despensa y dulces con EBT, o se queda solo con artículos de la casa?"
+    ]
+   }
+  },
+  {
+   "id": "NEG-MERC-30",
+   "nombre": "Entrega a domicilio del mercado",
+   "familia": "despensa",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Repartidor",
+    "en": "Delivery driver"
+   },
+   "servicios": [
+    {
+     "key": "platano_verde",
+     "es": "Plátano verde",
+     "en": "Green plantain",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Básicos",
+      "grupos": [
+       {
+        "k": "punto",
+        "es": "Punto",
+        "en": "Ripeness"
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "arroz_blanco",
+     "es": "Arroz blanco",
+     "en": "White rice",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Básicos",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "5 lb",
+         "10 lb"
+        ],
+        "op_en": [
+         "5 lb",
+         "10 lb"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "habichuelas_rojas",
+     "es": "Habichuelas rojas",
+     "en": "Red beans",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Básicos",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "Lata",
+         "Bolsa de 1 lb"
+        ],
+        "op_en": [
+         "Can",
+         "1 lb bag"
+        ]
+       }
+      ],
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "frijoles rojos"
+     }
+    },
+    {
+     "key": "huevos_docena",
+     "es": "Huevos (docena)",
+     "en": "Eggs (dozen)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Básicos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "pollo_en_piezas",
+     "es": "Pollo en piezas",
+     "en": "Chicken pieces",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Carnes",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "botellon_5_galones",
+     "es": "Botellón 5 galones",
+     "en": "5 gallon water jug",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Básicos",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "garrafón"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt",
+     "punto": "opt"
+    },
+    "datos_negocio": [
+     "entrega_propia",
+     "minimo_pedido",
+     "para_recoger",
+     "ebt",
+     "efectivo"
+    ],
+    "secciones": [
+     {
+      "es": "Básicos",
+      "en": "Basics"
+     },
+     {
+      "es": "Carnes",
+      "en": "Meat"
+     }
+    ],
+    "nota_perfil": "Es una modalidad, no una línea de productos: lista corta de lo básico; el mercado agrega su propio catálogo.",
+    "dudas": [
+     "¿Se puede pagar con EBT un pedido con entrega a domicilio, o el EBT queda solo para pagar en el mercado al recoger?"
+    ]
+   }
+  },
+  {
    "id": "NEG-MERC-04",
    "nombre": "Carnicería",
    "familia": "fresco",
@@ -2585,6 +3211,521 @@
    }
   },
   {
+   "id": "NEG-MERC-10",
+   "nombre": "Quesos y lácteos",
+   "familia": "fresco",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Encargado de lácteos",
+    "en": "Dairy clerk"
+   },
+   "servicios": [
+    {
+     "key": "queso_de_freir",
+     "es": "Queso de freír",
+     "en": "Frying cheese",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Quesos",
+      "grupos": [
+       {
+        "k": "rebanado",
+        "es": "Rebanado",
+        "en": "Sliced"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "queso para freír"
+     }
+    },
+    {
+     "key": "queso_fresco",
+     "es": "Queso fresco",
+     "en": "Queso fresco",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Quesos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "quesillo",
+     "es": "Quesillo",
+     "en": "Quesillo (Central American melting cheese)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Quesos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "crema",
+     "es": "Crema",
+     "en": "Latin-style cream (crema)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cremas y lácteos",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "queso_de_hoja",
+     "es": "Queso de hoja",
+     "en": "Queso de hoja (layered white cheese)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Quesos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "queso_oaxaca",
+     "es": "Queso Oaxaca",
+     "en": "Oaxaca cheese",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Quesos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ],
+      "alias": "quesillo de Oaxaca"
+     }
+    },
+    {
+     "key": "queso_cotija",
+     "es": "Queso cotija",
+     "en": "Cotija cheese",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Quesos",
+      "grupos": [
+       {
+        "k": "rebanado",
+        "es": "Rebanado",
+        "en": "Sliced"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "queso_panela",
+     "es": "Queso panela",
+     "en": "Panela cheese",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Quesos",
+      "grupos": [
+       {
+        "k": "rebanado",
+        "es": "Rebanado",
+        "en": "Sliced"
+       }
+      ],
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "requeson",
+     "es": "Requesón",
+     "en": "Requesón (ricotta-style cheese)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Quesos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "leche_evaporada",
+     "es": "Leche evaporada",
+     "en": "Evaporated milk",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cremas y lácteos",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "leche_condensada",
+     "es": "Leche condensada",
+     "en": "Sweetened condensed milk",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cremas y lácteos",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "mantequilla",
+     "es": "Mantequilla",
+     "en": "Butter",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cremas y lácteos",
+      "marcas": [
+       "ebt",
+       "frio"
+      ]
+     }
+    },
+    {
+     "key": "leche_en_polvo",
+     "es": "Leche en polvo",
+     "en": "Powdered milk",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Cremas y lácteos",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "leche Nido"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "encargar",
+    "pide": {
+     "sustitucion": "opt",
+     "nota_linea": "opt"
+    },
+    "datos_negocio": [
+     "ebt",
+     "pesa_delante",
+     "corta_al_gusto",
+     "productos_de",
+     "para_recoger",
+     "entrega_propia",
+     "abre_domingo",
+     "efectivo"
+    ],
+    "secciones": [
+     {
+      "es": "Quesos",
+      "en": "Cheese"
+     },
+     {
+      "es": "Cremas y lácteos",
+      "en": "Creams and dairy"
+     }
+    ],
+    "nota_perfil": "Quesos por libra, cortados al gusto, y lácteos por unidad; todo en frío."
+   }
+  },
+  {
+   "id": "NEG-MERC-28",
+   "nombre": "Panadería dentro del mercado",
+   "familia": "fresco",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Panadero",
+    "en": "Baker"
+   },
+   "servicios": [
+    {
+     "key": "pan_de_agua_6",
+     "es": "Pan de agua (6)",
+     "en": "Pan de agua rolls (6)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Panes",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "pan_sobao",
+     "es": "Pan sobao",
+     "en": "Pan sobao (soft sandwich bread)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Panes",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "bolillo",
+     "es": "Bolillo",
+     "en": "Bolillo rolls",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Panes",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "concha",
+     "es": "Concha",
+     "en": "Concha (sweet bread)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Pastelitos y pan dulce",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "pan_dulce_surtido_docena",
+     "es": "Pan dulce surtido (docena)",
+     "en": "Assorted sweet bread (dozen)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Pastelitos y pan dulce",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "quesito",
+     "es": "Quesito",
+     "en": "Quesito (cheese pastry)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Pastelitos y pan dulce",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "pastelito_de_guayaba",
+     "es": "Pastelito de guayaba",
+     "en": "Guava pastelito",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Pastelitos y pan dulce",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "bizcocho_dominicano",
+     "es": "Bizcocho dominicano",
+     "en": "Dominican cake (bizcocho)",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Bizcochos y postres",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "mallorca",
+     "es": "Mallorca",
+     "en": "Mallorca (sweet roll)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Pastelitos y pan dulce",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "pan_de_bono_6",
+     "es": "Pan de bono (6)",
+     "en": "Pan de bono (6)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Panes",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "tres_leches",
+     "es": "Tres leches",
+     "en": "Tres leches cake (slice)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Bizcochos y postres"
+     }
+    },
+    {
+     "key": "flan",
+     "es": "Flan",
+     "en": "Flan (slice)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "plato",
+     "fuera": {
+      "seccion": "Bizcochos y postres"
+     }
+    },
+    {
+     "key": "bizcocho_entero",
+     "es": "Bizcocho entero",
+     "en": "Whole cake (bizcocho)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Bizcochos y postres",
+      "grupos": [
+       {
+        "k": "sabor",
+        "es": "Sabor",
+        "en": "Flavor",
+        "op": [
+         "Vainilla",
+         "Chocolate",
+         "Coco",
+         "Piña"
+        ],
+        "op_en": [
+         "Vanilla",
+         "Chocolate",
+         "Coconut",
+         "Pineapple"
+        ]
+       },
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       }
+      ],
+      "marcas": [
+       "encargo"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "encargar",
+    "pide": {
+     "fecha": "opt",
+     "nota_linea": "opt",
+     "sustitucion": "opt"
+    },
+    "datos_negocio": [
+     "panaderia",
+     "ebt",
+     "para_recoger",
+     "abre_domingo",
+     "productos_de",
+     "entrega_propia",
+     "efectivo"
+    ],
+    "secciones": [
+     {
+      "es": "Panes",
+      "en": "Breads"
+     },
+     {
+      "es": "Pastelitos y pan dulce",
+      "en": "Pastries and sweet bread"
+     },
+     {
+      "es": "Bizcochos y postres",
+      "en": "Cakes and desserts"
+     }
+    ],
+    "nota_perfil": "Mostrador de pan y dulces dentro del mercado, por unidad o por libra; las porciones listas para comer van como plato, sin EBT. Encargar sirve para el bizcocho entero."
+   }
+  },
+  {
    "id": "NEG-MERC-09",
    "nombre": "Congelados",
    "familia": "despensa",
@@ -2942,273 +4083,6 @@
      }
     ],
     "nota_perfil": "Mismo botón que la bodega: ordenar para recoger o entrega propia; lo congelado se marca frío."
-   }
-  },
-  {
-   "id": "NEG-MERC-10",
-   "nombre": "Quesos y lácteos",
-   "familia": "fresco",
-   "cta": "pedir",
-   "kinds": [],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Encargado de lácteos",
-    "en": "Dairy clerk"
-   },
-   "servicios": [
-    {
-     "key": "queso_de_freir",
-     "es": "Queso de freír",
-     "en": "Frying cheese",
-     "module": "shop",
-     "unit": "lb",
-     "shop_kind": "peso",
-     "fuera": {
-      "seccion": "Quesos",
-      "grupos": [
-       {
-        "k": "rebanado",
-        "es": "Rebanado",
-        "en": "Sliced"
-       }
-      ],
-      "marcas": [
-       "ebt",
-       "frio"
-      ],
-      "alias": "queso para freír"
-     }
-    },
-    {
-     "key": "queso_fresco",
-     "es": "Queso fresco",
-     "en": "Queso fresco",
-     "module": "shop",
-     "unit": "lb",
-     "shop_kind": "peso",
-     "fuera": {
-      "seccion": "Quesos",
-      "marcas": [
-       "ebt",
-       "frio"
-      ]
-     }
-    },
-    {
-     "key": "quesillo",
-     "es": "Quesillo",
-     "en": "Quesillo (Central American melting cheese)",
-     "module": "shop",
-     "unit": "lb",
-     "shop_kind": "peso",
-     "fuera": {
-      "seccion": "Quesos",
-      "marcas": [
-       "ebt",
-       "frio"
-      ]
-     }
-    },
-    {
-     "key": "crema",
-     "es": "Crema",
-     "en": "Latin-style cream (crema)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Cremas y lácteos",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       }
-      ],
-      "marcas": [
-       "ebt",
-       "frio"
-      ]
-     }
-    },
-    {
-     "key": "queso_de_hoja",
-     "es": "Queso de hoja",
-     "en": "Queso de hoja (layered white cheese)",
-     "module": "shop",
-     "unit": "lb",
-     "shop_kind": "peso",
-     "fuera": {
-      "seccion": "Quesos",
-      "marcas": [
-       "ebt",
-       "frio"
-      ]
-     }
-    },
-    {
-     "key": "queso_oaxaca",
-     "es": "Queso Oaxaca",
-     "en": "Oaxaca cheese",
-     "module": "shop",
-     "unit": "lb",
-     "shop_kind": "peso",
-     "fuera": {
-      "seccion": "Quesos",
-      "marcas": [
-       "ebt",
-       "frio"
-      ],
-      "alias": "quesillo de Oaxaca"
-     }
-    },
-    {
-     "key": "queso_cotija",
-     "es": "Queso cotija",
-     "en": "Cotija cheese",
-     "module": "shop",
-     "unit": "lb",
-     "shop_kind": "peso",
-     "fuera": {
-      "seccion": "Quesos",
-      "grupos": [
-       {
-        "k": "rebanado",
-        "es": "Rebanado",
-        "en": "Sliced"
-       }
-      ],
-      "marcas": [
-       "ebt",
-       "frio"
-      ]
-     }
-    },
-    {
-     "key": "queso_panela",
-     "es": "Queso panela",
-     "en": "Panela cheese",
-     "module": "shop",
-     "unit": "lb",
-     "shop_kind": "peso",
-     "fuera": {
-      "seccion": "Quesos",
-      "grupos": [
-       {
-        "k": "rebanado",
-        "es": "Rebanado",
-        "en": "Sliced"
-       }
-      ],
-      "marcas": [
-       "ebt",
-       "frio"
-      ]
-     }
-    },
-    {
-     "key": "requeson",
-     "es": "Requesón",
-     "en": "Requesón (ricotta-style cheese)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Quesos",
-      "marcas": [
-       "ebt",
-       "frio"
-      ]
-     }
-    },
-    {
-     "key": "leche_evaporada",
-     "es": "Leche evaporada",
-     "en": "Evaporated milk",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Cremas y lácteos",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "leche_condensada",
-     "es": "Leche condensada",
-     "en": "Sweetened condensed milk",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Cremas y lácteos",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "mantequilla",
-     "es": "Mantequilla",
-     "en": "Butter",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Cremas y lácteos",
-      "marcas": [
-       "ebt",
-       "frio"
-      ]
-     }
-    },
-    {
-     "key": "leche_en_polvo",
-     "es": "Leche en polvo",
-     "en": "Powdered milk",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Cremas y lácteos",
-      "marcas": [
-       "ebt"
-      ],
-      "alias": "leche Nido"
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "ordenar",
-    "boton2": "encargar",
-    "pide": {
-     "sustitucion": "opt",
-     "nota_linea": "opt"
-    },
-    "datos_negocio": [
-     "ebt",
-     "pesa_delante",
-     "corta_al_gusto",
-     "productos_de",
-     "para_recoger",
-     "entrega_propia",
-     "abre_domingo",
-     "efectivo"
-    ],
-    "secciones": [
-     {
-      "es": "Quesos",
-      "en": "Cheese"
-     },
-     {
-      "es": "Cremas y lácteos",
-      "en": "Creams and dairy"
-     }
-    ],
-    "nota_perfil": "Quesos por libra, cortados al gusto, y lácteos por unidad; todo en frío."
    }
   },
   {
@@ -5372,160 +6246,23 @@
    }
   },
   {
-   "id": "NEG-MERC-19",
-   "nombre": "Tienda de conveniencia",
+   "id": "NEG-MERC-26",
+   "nombre": "Agua e hielo",
    "familia": "despensa",
    "cta": "pedir",
    "kinds": [],
    "ask": {},
    "biz_fields": [],
-   "equipo": {
-    "es": "Cajero",
-    "en": "Cashier"
-   },
    "servicios": [
     {
-     "key": "agua_embotellada",
-     "es": "Agua embotellada",
-     "en": "Bottled water",
+     "key": "hielo_20_lb",
+     "es": "Hielo 20 lb",
+     "en": "20 lb bag of ice",
      "module": "shop",
      "unit": "u",
      "shop_kind": "unid",
      "fuera": {
-      "seccion": "Bebidas",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "refresco_en_lata",
-     "es": "Refresco en lata",
-     "en": "Canned soda",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Bebidas",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "cafe_caliente",
-     "es": "Café caliente",
-     "en": "Hot coffee",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "plato",
-     "fuera": {
-      "seccion": "Comida lista"
-     }
-    },
-    {
-     "key": "papitas_fritas",
-     "es": "Papitas fritas",
-     "en": "Potato chips",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Botanas y dulces",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "bebida_energetica",
-     "es": "Bebida energética",
-     "en": "Energy drink",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Bebidas"
-     }
-    },
-    {
-     "key": "sandwich_de_desayuno",
-     "es": "Sándwich de desayuno",
-     "en": "Breakfast sandwich",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "plato",
-     "fuera": {
-      "seccion": "Comida lista"
-     }
-    },
-    {
-     "key": "leche_entera_galon",
-     "es": "Leche entera (galón)",
-     "en": "Whole milk (gallon)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Básicos",
-      "marcas": [
-       "ebt",
-       "frio"
-      ]
-     }
-    },
-    {
-     "key": "huevos_docena",
-     "es": "Huevos (docena)",
-     "en": "Eggs (dozen)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Básicos",
-      "marcas": [
-       "ebt",
-       "frio"
-      ]
-     }
-    },
-    {
-     "key": "pan_de_molde",
-     "es": "Pan de molde",
-     "en": "Sliced bread",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Básicos",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "chocolates_y_dulces",
-     "es": "Chocolates y dulces",
-     "en": "Chocolate and candy",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Botanas y dulces",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "chicles",
-     "es": "Chicles",
-     "en": "Gum",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Botanas y dulces",
+      "seccion": "Hielo",
       "marcas": [
        "ebt"
       ]
@@ -5539,33 +6276,137 @@
      "unit": "u",
      "shop_kind": "unid",
      "fuera": {
-      "seccion": "Básicos",
+      "seccion": "Hielo",
       "marcas": [
-       "ebt",
-       "frio"
+       "ebt"
       ]
      }
     },
     {
-     "key": "papel_higienico",
-     "es": "Papel higiénico",
-     "en": "Toilet paper",
+     "key": "botellon_5_galones",
+     "es": "Botellón 5 galones",
+     "en": "5 gallon water jug",
      "module": "shop",
      "unit": "u",
      "shop_kind": "unid",
      "fuera": {
-      "seccion": "Para la casa"
+      "seccion": "Agua",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "garrafón"
      }
     },
     {
-     "key": "pilas_aa",
-     "es": "Pilas AA",
-     "en": "AA batteries",
+     "key": "recarga_de_botellon_5_galones",
+     "es": "Recarga de botellón 5 galones",
+     "en": "5 gallon jug refill",
      "module": "shop",
      "unit": "u",
      "shop_kind": "unid",
      "fuera": {
-      "seccion": "Para la casa"
+      "seccion": "Agua",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "recarga de garrafón"
+     }
+    },
+    {
+     "key": "botellon_vacio_5_galones",
+     "es": "Botellón vacío 5 galones",
+     "en": "Empty 5 gallon jug",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Agua",
+      "alias": "garrafón vacío"
+     }
+    },
+    {
+     "key": "agua_embotellada_24",
+     "es": "Agua embotellada (24)",
+     "en": "Bottled water (24-pack)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Agua",
+      "marcas": [
+       "ebt"
+      ],
+      "alias": "caja de agua"
+     }
+    },
+    {
+     "key": "agua_de_manantial_galon",
+     "es": "Agua de manantial (galón)",
+     "en": "Spring water (gallon)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Agua",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "agua_destilada_galon",
+     "es": "Agua destilada (galón)",
+     "en": "Distilled water (gallon)",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Agua",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "hielo_5_lb",
+     "es": "Hielo 5 lb",
+     "en": "5 lb bag of ice",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Hielo",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "hielo_picado_10_lb",
+     "es": "Hielo picado 10 lb",
+     "en": "10 lb bag of crushed ice",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Hielo",
+      "marcas": [
+       "ebt"
+      ]
+     }
+    },
+    {
+     "key": "bloque_de_hielo",
+     "es": "Bloque de hielo",
+     "en": "Block of ice",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Hielo",
+      "marcas": [
+       "ebt"
+      ]
      }
     }
    ],
@@ -5573,218 +6414,488 @@
     "boton": "ordenar",
     "boton2": "llegar",
     "pide": {
-     "sustitucion": "opt",
-     "nota_linea": "opt"
+     "sustitucion": "opt"
     },
     "datos_negocio": [
-     "ebt",
-     "abre_domingo",
-     "comida_lista",
+     "agua_filtrada",
      "para_recoger",
-     "estacionamiento",
+     "entrega_propia",
      "efectivo",
-     "servicios_dinero",
-     "recargas"
+     "estacionamiento",
+     "abre_domingo"
     ],
     "secciones": [
      {
-      "es": "Bebidas",
-      "en": "Drinks"
+      "es": "Agua",
+      "en": "Water"
      },
      {
-      "es": "Botanas y dulces",
-      "en": "Snacks and candy"
-     },
-     {
-      "es": "Comida lista",
-      "en": "Ready food"
-     },
-     {
-      "es": "Básicos",
-      "en": "Basics"
-     },
-     {
-      "es": "Para la casa",
-      "en": "Household"
+      "es": "Hielo",
+      "en": "Ice"
      }
     ],
-    "nota_perfil": "La tienda de conveniencia vende lo de paso y de urgencia; se ordena para recoger o se llega.",
-    "dudas": [
-     "¿Conveniencia puede ofrecer cerveza por tipo (21+, solo para recoger) con licencia PLCB, o queda solo en Cerveza y vino?"
-    ],
-    "normas": [
-     {
-      "estado": "PA",
-      "regla": "La cerveza para llevar exige licencia de la Pennsylvania Liquor Control Board (PLCB); la duda es si Conveniencia la ofrece por tipo (21+, solo recoger)."
-     }
-    ]
+    "nota_perfil": "Productos por unidad para recoger o con entrega propia; agua e hielo para consumo llevan EBT, el botellón vacío no."
    }
   },
   {
-   "id": "NEG-MERC-20",
-   "nombre": "Tienda de a dólar",
+   "id": "NEG-MERC-27",
+   "nombre": "Alimento para mascotas",
    "familia": "despensa",
    "cta": "pedir",
    "kinds": [],
    "ask": {},
    "biz_fields": [],
-   "equipo": {
-    "es": "Dependiente",
-    "en": "Clerk"
-   },
    "servicios": [
     {
-     "key": "bolsas_de_basura",
-     "es": "Bolsas de basura",
-     "en": "Trash bags",
+     "key": "comida_seca_para_perro_adulto",
+     "es": "Comida seca para perro adulto",
+     "en": "Dry adult dog food",
      "module": "shop",
      "unit": "u",
      "shop_kind": "unid",
      "fuera": {
-      "seccion": "Limpieza"
+      "seccion": "Perros",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "5 lb",
+         "15 lb",
+         "30 lb",
+         "40 lb"
+        ],
+        "op_en": [
+         "5 lb",
+         "15 lb",
+         "30 lb",
+         "40 lb"
+        ]
+       }
+      ]
      }
     },
     {
-     "key": "papel_higienico",
-     "es": "Papel higiénico",
-     "en": "Toilet paper",
+     "key": "comida_seca_para_gato",
+     "es": "Comida seca para gato",
+     "en": "Dry cat food",
      "module": "shop",
      "unit": "u",
      "shop_kind": "unid",
      "fuera": {
-      "seccion": "Para la casa"
+      "seccion": "Gatos",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "3 lb",
+         "7 lb",
+         "16 lb"
+        ],
+        "op_en": [
+         "3 lb",
+         "7 lb",
+         "16 lb"
+        ]
+       }
+      ]
      }
     },
     {
-     "key": "detergente_liquido",
-     "es": "Detergente líquido",
-     "en": "Liquid laundry detergent",
+     "key": "comida_seca_para_cachorro",
+     "es": "Comida seca para cachorro",
+     "en": "Dry puppy food",
      "module": "shop",
      "unit": "u",
      "shop_kind": "unid",
      "fuera": {
-      "seccion": "Limpieza"
+      "seccion": "Perros",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "5 lb",
+         "15 lb",
+         "30 lb"
+        ],
+        "op_en": [
+         "5 lb",
+         "15 lb",
+         "30 lb"
+        ]
+       }
+      ]
      }
     },
     {
-     "key": "jabon_de_platos",
-     "es": "Jabón de platos",
-     "en": "Dish soap",
+     "key": "comida_humeda_para_perro_lata",
+     "es": "Comida húmeda para perro (lata)",
+     "en": "Wet dog food (can)",
      "module": "shop",
      "unit": "u",
      "shop_kind": "unid",
      "fuera": {
-      "seccion": "Limpieza"
+      "seccion": "Perros"
      }
     },
     {
-     "key": "limpiador_multiusos",
-     "es": "Limpiador multiusos",
-     "en": "All-purpose cleaner",
+     "key": "comida_humeda_para_gato_lata",
+     "es": "Comida húmeda para gato (lata)",
+     "en": "Wet cat food (can)",
      "module": "shop",
      "unit": "u",
      "shop_kind": "unid",
      "fuera": {
-      "seccion": "Limpieza"
+      "seccion": "Gatos"
      }
     },
     {
-     "key": "toallas_de_papel",
-     "es": "Toallas de papel",
-     "en": "Paper towels",
+     "key": "premios_para_perro",
+     "es": "Premios para perro",
+     "en": "Dog treats",
      "module": "shop",
      "unit": "u",
      "shop_kind": "unid",
      "fuera": {
-      "seccion": "Para la casa"
+      "seccion": "Perros"
      }
     },
     {
-     "key": "platos_desechables",
-     "es": "Platos desechables",
-     "en": "Disposable plates",
+     "key": "hueso_masticable_para_perro",
+     "es": "Hueso masticable para perro",
+     "en": "Chew bone for dogs",
      "module": "shop",
      "unit": "u",
      "shop_kind": "unid",
      "fuera": {
-      "seccion": "Fiesta"
+      "seccion": "Perros"
      }
     },
     {
-     "key": "vasos_desechables",
-     "es": "Vasos desechables",
-     "en": "Disposable cups",
+     "key": "arena_para_gatos",
+     "es": "Arena para gatos",
+     "en": "Cat litter",
      "module": "shop",
      "unit": "u",
      "shop_kind": "unid",
      "fuera": {
-      "seccion": "Fiesta"
+      "seccion": "Gatos",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "10 lb",
+         "20 lb"
+        ],
+        "op_en": [
+         "10 lb",
+         "20 lb"
+        ]
+       }
+      ]
      }
     },
     {
-     "key": "esponjas_de_cocina",
-     "es": "Esponjas de cocina",
-     "en": "Kitchen sponges",
+     "key": "comida_seca_para_gatito",
+     "es": "Comida seca para gatito",
+     "en": "Dry kitten food",
      "module": "shop",
      "unit": "u",
      "shop_kind": "unid",
      "fuera": {
-      "seccion": "Limpieza"
+      "seccion": "Gatos",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "3 lb",
+         "7 lb"
+        ],
+        "op_en": [
+         "3 lb",
+         "7 lb"
+        ]
+       }
+      ]
      }
     },
     {
-     "key": "escoba",
-     "es": "Escoba",
-     "en": "Broom",
+     "key": "comida_para_peces",
+     "es": "Comida para peces",
+     "en": "Fish food",
      "module": "shop",
      "unit": "u",
      "shop_kind": "unid",
      "fuera": {
-      "seccion": "Para la casa"
+      "seccion": "Otras mascotas"
      }
     },
     {
-     "key": "pilas_aa",
-     "es": "Pilas AA",
-     "en": "AA batteries",
+     "key": "semillas_para_pajaros",
+     "es": "Semillas para pájaros",
+     "en": "Bird seed",
      "module": "shop",
      "unit": "u",
      "shop_kind": "unid",
      "fuera": {
-      "seccion": "Para la casa"
+      "seccion": "Otras mascotas",
+      "grupos": [
+       {
+        "k": "presentacion",
+        "es": "Presentación",
+        "en": "Pack",
+        "op": [
+         "2 lb",
+         "5 lb"
+        ],
+        "op_en": [
+         "2 lb",
+         "5 lb"
+        ]
+       }
+      ],
+      "alias": "alpiste"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "llegar",
+    "pide": {
+     "sustitucion": "opt"
+    },
+    "datos_negocio": [
+     "para_recoger",
+     "entrega_propia",
+     "efectivo",
+     "estacionamiento",
+     "abre_domingo"
+    ],
+    "secciones": [
+     {
+      "es": "Perros",
+      "en": "Dogs"
+     },
+     {
+      "es": "Gatos",
+      "en": "Cats"
+     },
+     {
+      "es": "Otras mascotas",
+      "en": "Other pets"
+     }
+    ],
+    "nota_perfil": "Productos por unidad con presentación por tamaño de saco; sin marca EBT (alimento de animales)."
+   }
+  },
+  {
+   "id": "NEG-MERC-25",
+   "nombre": "Botánica y hierbas",
+   "familia": "especial",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "servicios": [
+    {
+     "key": "vela_de_7_dias",
+     "es": "Vela de 7 días",
+     "en": "7-day candle",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Velas y aceites",
+      "grupos": [
+       {
+        "k": "color",
+        "es": "Color",
+        "en": "Color",
+        "op": [
+         "Blanca",
+         "Roja",
+         "Verde",
+         "Amarilla",
+         "Azul",
+         "Morada"
+        ],
+        "op_en": [
+         "White",
+         "Red",
+         "Green",
+         "Yellow",
+         "Blue",
+         "Purple"
+        ]
+       }
+      ],
+      "alias": "velón"
      }
     },
     {
-     "key": "cuaderno",
-     "es": "Cuaderno",
-     "en": "Notebook",
+     "key": "agua_florida",
+     "es": "Agua florida",
+     "en": "Florida water",
      "module": "shop",
      "unit": "u",
      "shop_kind": "unid",
      "fuera": {
-      "seccion": "Escuela"
+      "seccion": "Velas y aceites"
      }
     },
     {
-     "key": "globos",
-     "es": "Globos",
-     "en": "Balloons",
+     "key": "incienso",
+     "es": "Incienso",
+     "en": "Incense",
      "module": "shop",
      "unit": "u",
      "shop_kind": "unid",
      "fuera": {
-      "seccion": "Fiesta"
+      "seccion": "Velas y aceites"
      }
     },
     {
-     "key": "papel_aluminio",
-     "es": "Papel aluminio",
-     "en": "Aluminum foil",
+     "key": "palo_santo",
+     "es": "Palo santo",
+     "en": "Palo santo wood",
      "module": "shop",
      "unit": "u",
      "shop_kind": "unid",
      "fuera": {
-      "seccion": "Para la casa"
+      "seccion": "Velas y aceites"
+     }
+    },
+    {
+     "key": "copal",
+     "es": "Copal",
+     "en": "Copal resin",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Velas y aceites"
+     }
+    },
+    {
+     "key": "cascarilla",
+     "es": "Cascarilla",
+     "en": "Cascarilla chalk",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Velas y aceites"
+     }
+    },
+    {
+     "key": "manzanilla_seca",
+     "es": "Manzanilla seca",
+     "en": "Dried chamomile",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Hierbas y té",
+      "alias": "flor de manzanilla"
+     },
+     "control": {
+      "grupo": "normal",
+      "porque": "Hierba común de cocina y té; basta con nombrar el producto sin prometer nada de salud (el fundador la dio como ejemplo de normal).",
+      "aviso": {
+       "es": "Se vende como hierba seca. El negocio no da consejos de salud; si tienes dudas, consulta a tu médico.",
+       "en": "Sold as a dried herb. The business does not give health advice; if you have questions, ask your doctor."
+      }
+     }
+    },
+    {
+     "key": "tilo",
+     "es": "Tilo",
+     "en": "Linden flowers",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Hierbas y té",
+      "alias": "tila"
+     },
+     "control": {
+      "grupo": "normal",
+      "porque": "Flor seca común para té; no necesita permiso ni abogado, solo nombrarla sin promesas de salud.",
+      "aviso": {
+       "es": "Se vende como hierba seca. El negocio no da consejos de salud; si tienes dudas, consulta a tu médico.",
+       "en": "Sold as a dried herb. The business does not give health advice; if you have questions, ask your doctor."
+      }
+     }
+    },
+    {
+     "key": "hierba_buena_seca",
+     "es": "Hierba buena seca",
+     "en": "Dried spearmint",
+     "module": "shop",
+     "unit": "lb",
+     "shop_kind": "peso",
+     "fuera": {
+      "seccion": "Hierbas y té",
+      "alias": "yerbabuena"
+     },
+     "control": {
+      "grupo": "normal",
+      "porque": "Hierba de cocina común; basta un texto prudente sin promesas de salud.",
+      "aviso": {
+       "es": "Se vende como hierba seca. El negocio no da consejos de salud; si tienes dudas, consulta a tu médico.",
+       "en": "Sold as a dried herb. The business does not give health advice; if you have questions, ask your doctor."
+      }
+     }
+    },
+    {
+     "key": "canela_en_rama",
+     "es": "Canela en rama",
+     "en": "Cinnamon sticks",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Hierbas y té",
+      "alias": "canela"
+     },
+     "control": {
+      "grupo": "normal",
+      "porque": "Es una especia de cocina; solo hay que nombrarla sin presentarla como remedio.",
+      "aviso": {
+       "es": "Se vende como especia para cocinar. El negocio no la ofrece como remedio.",
+       "en": "Sold as a cooking spice. The business does not offer it as a remedy."
+      }
+     }
+    },
+    {
+     "key": "imagen_de_santo",
+     "es": "Imagen de santo",
+     "en": "Saint statue",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Imágenes y rosarios"
+     }
+    },
+    {
+     "key": "rosario",
+     "es": "Rosario",
+     "en": "Rosary",
+     "module": "shop",
+     "unit": "u",
+     "shop_kind": "unid",
+     "fuera": {
+      "seccion": "Imágenes y rosarios"
      }
     }
    ],
@@ -5796,34 +6907,60 @@
      "nota_linea": "opt"
     },
     "datos_negocio": [
+     "productos_de",
      "para_recoger",
      "entrega_propia",
-     "abre_domingo",
-     "estacionamiento",
      "efectivo",
-     "minimo_pedido"
+     "estacionamiento",
+     "abre_domingo"
     ],
     "secciones": [
      {
-      "es": "Limpieza",
-      "en": "Cleaning"
+      "es": "Velas y aceites",
+      "en": "Candles and oils"
      },
      {
-      "es": "Para la casa",
-      "en": "Household"
+      "es": "Hierbas y té",
+      "en": "Herbs and tea"
      },
      {
-      "es": "Fiesta",
-      "en": "Party"
-     },
-     {
-      "es": "Escuela",
-      "en": "School"
+      "es": "Imágenes y rosarios",
+      "en": "Images and rosaries"
      }
     ],
-    "nota_perfil": "La tienda de a dólar vende artículos de la casa por unidad; se pide o se llega a la tienda.",
-    "dudas": [
-     "¿La tienda de a dólar debe tener también despensa y dulces con EBT, o se queda solo con artículos de la casa?"
+    "nota_perfil": "Hierbas por libra y artículos por unidad; sin marca EBT y sin ninguna promesa de salud en nombres ni descripciones.",
+    "sensible": "Sin promesas de salud ni de curas en nombres o descripciones; revisar la redacción de cada hierba antes de abrir.",
+    "apagado_abogado": [
+     {
+      "key": "ruda",
+      "es": "Ruda",
+      "en": "Rue",
+      "module": "shop",
+      "unit": "lb",
+      "shop_kind": "peso",
+      "fuera": {
+       "seccion": "Hierbas y té"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "La ruda es tóxica (sobre todo en el embarazo); si hace falta aviso y cómo redactarlo es un tema de salud que hay que interpretar, y en salud la duda va a abogado."
+      }
+     },
+     {
+      "key": "eucalipto_seco",
+      "es": "Eucalipto seco",
+      "en": "Dried eucalyptus",
+      "module": "shop",
+      "unit": "lb",
+      "shop_kind": "peso",
+      "fuera": {
+       "seccion": "Hierbas y té"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Es tóxico si se ingiere y mucha gente lo toma en té; decir si se puede ofrecer y cómo redactar el aviso de uso es un tema de salud que hay que interpretar, y en salud la duda va a abogado."
+      }
+     }
     ]
    }
   },
@@ -6336,6 +7473,20 @@
       "regla": "El licor fuerte (ron, whisky, tequila, vodka) lo vende el propio estado en Pensilvania; por eso quedó fuera de la lista."
      }
     ]
+   },
+   "control": {
+    "grupo": "permiso",
+    "porque": "Vender alcohol se resuelve con la licencia de licor del estado verificada (y 21+ al pedir y al entregar); qué productos entran lo fija el tipo de licencia que el negocio muestra.",
+    "permiso": {
+     "tipo": "licencia de licor del estado (venta para llevar)",
+     "reglas": [
+      {
+       "estado": "PA"
+      }
+     ],
+     "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+     "license_kind": "pa_plcb_merc"
+    }
    }
   },
   {
@@ -6587,6 +7738,20 @@
        "alcohol:cerveza",
        "encargo"
       ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "El barril solo lo puede vender quien tiene la licencia que lo permite (en muchos estados, de distribuidor o con registro de barriles); se resuelve pidiendo y verificando esa licencia, no con la licencia general de cerveza.",
+      "permiso": {
+       "tipo": "licencia del estado que permite vender barriles de cerveza (distribuidor o registro de barriles, según el estado)",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "licencia_cerveza_barril"
+      }
      }
     },
     {
@@ -6850,1823 +8015,20 @@
       "regla": "Alcohol: licencia PLCB verificada, 21+ al ordenar y al entregar, solo recoger o repartidor propio; los límites de venta de cerveza y vino cambian según el tipo de licencia."
      }
     ]
-   }
-  },
-  {
-   "id": "NEG-MERC-23",
-   "nombre": "Tabaquería",
-   "familia": "edad",
-   "cta": "llamar",
-   "kinds": [],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Dependiente",
-    "en": "Clerk"
    },
-   "servicios": [
-    {
-     "key": "cajetilla_de_cigarros",
-     "es": "Cajetilla de cigarros",
-     "en": "Pack of cigarettes",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Cigarros",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ],
-      "alias": "cajetilla de cigarrillos"
-     }
-    },
-    {
-     "key": "carton_de_cigarros",
-     "es": "Cartón de cigarros",
-     "en": "Carton of cigarettes",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Cigarros",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ],
-      "alias": "cartón de cigarrillos"
-     }
-    },
-    {
-     "key": "puros",
-     "es": "Puros",
-     "en": "Cigars",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Puros",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ],
-      "alias": "tabacos"
-     }
-    },
-    {
-     "key": "caja_de_puros",
-     "es": "Caja de puros",
-     "en": "Box of cigars",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Puros",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ]
-     }
-    },
-    {
-     "key": "puritos",
-     "es": "Puritos",
-     "en": "Cigarillos",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Puros",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ],
-      "alias": "cigarillos"
-     }
-    },
-    {
-     "key": "tabaco_para_armar",
-     "es": "Tabaco para armar",
-     "en": "Rolling tobacco",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Tabaco suelto",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ]
-     }
-    },
-    {
-     "key": "tabaco_de_pipa",
-     "es": "Tabaco de pipa",
-     "en": "Pipe tobacco",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Tabaco suelto",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ]
-     }
-    },
-    {
-     "key": "papel_para_armar",
-     "es": "Papel para armar",
-     "en": "Rolling papers",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Accesorios",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ]
-     }
-    },
-    {
-     "key": "tubos_para_cigarros",
-     "es": "Tubos para cigarros",
-     "en": "Cigarette tubes",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Accesorios",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ]
-     }
-    },
-    {
-     "key": "encendedores",
-     "es": "Encendedores",
-     "en": "Lighters",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Accesorios",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ],
-      "alias": "lighter"
-     }
-    },
-    {
-     "key": "cortapuros",
-     "es": "Cortapuros",
-     "en": "Cigar cutter",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Accesorios",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ]
-     }
-    },
-    {
-     "key": "pipa_para_tabaco",
-     "es": "Pipa para tabaco",
-     "en": "Tobacco pipe",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Accesorios",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ]
-     }
-    },
-    {
-     "key": "narguile",
-     "es": "Narguile",
-     "en": "Hookah",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Accesorios",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ],
-      "alias": "hookah"
-     }
-    },
-    {
-     "key": "carbon_para_narguile",
-     "es": "Carbón para narguile",
-     "en": "Hookah charcoal",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Accesorios",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ]
-     }
+   "control": {
+    "grupo": "permiso",
+    "porque": "Cerveza y vino se venden solo con la licencia de licor del estado verificada; los límites de venta salen del tipo de licencia que el negocio muestra.",
+    "permiso": {
+     "tipo": "licencia de licor del estado (cerveza y vino para llevar)",
+     "reglas": [
+      {
+       "estado": "PA"
+      }
+     ],
+     "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+     "license_kind": "pa_plcb_merc"
     }
-   ],
-   "fuera": {
-    "boton": "llegar",
-    "datos_negocio": [
-     "abre_domingo",
-     "estacionamiento",
-     "efectivo",
-     "productos_de"
-    ],
-    "secciones": [
-     {
-      "es": "Cigarros",
-      "en": "Cigarettes"
-     },
-     {
-      "es": "Puros",
-      "en": "Cigars"
-     },
-     {
-      "es": "Tabaco suelto",
-      "en": "Loose tobacco"
-     },
-     {
-      "es": "Accesorios",
-      "en": "Accessories"
-     }
-    ],
-    "nota_perfil": "Solo se muestra y se llega a la tienda: el tabaco no se pide ni se entrega por la app; la edad se verifica en el mostrador.",
-    "sensible": "Tabaco: solo en la tienda, 21+, sin pedido ni entrega. Revisión legal antes de abrir.",
-    "dudas": [
-     "El tabaco para narguile casi siempre viene con sabor. ¿Se incluye o se deja fuera?"
-    ]
-   }
-  },
-  {
-   "id": "NEG-MERC-24",
-   "nombre": "Vape shop",
-   "familia": "edad",
-   "cta": "llamar",
-   "kinds": [],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Dependiente",
-    "en": "Clerk"
-   },
-   "servicios": [
-    {
-     "key": "vaporizador_recargable",
-     "es": "Vaporizador recargable",
-     "en": "Rechargeable vape",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Equipos",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ]
-     }
-    },
-    {
-     "key": "kit_de_inicio",
-     "es": "Kit de inicio",
-     "en": "Starter kit",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Equipos",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ]
-     }
-    },
-    {
-     "key": "cartuchos_de_repuesto",
-     "es": "Cartuchos de repuesto",
-     "en": "Replacement pods",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Repuestos",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ],
-      "alias": "pods"
-     }
-    },
-    {
-     "key": "liquido_para_vape",
-     "es": "Líquido para vape",
-     "en": "Vape e-liquid",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Líquidos",
-      "grupos": [
-       {
-        "k": "presentacion",
-        "es": "Presentación",
-        "en": "Pack",
-        "op": [
-         "30 ml",
-         "60 ml",
-         "100 ml"
-        ],
-        "op_en": [
-         "30 ml",
-         "60 ml",
-         "100 ml"
-        ]
-       }
-      ],
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ]
-     }
-    },
-    {
-     "key": "liquido_de_sales_de_nicotina",
-     "es": "Líquido de sales de nicotina",
-     "en": "Nicotine salt e-liquid",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Líquidos",
-      "grupos": [
-       {
-        "k": "presentacion",
-        "es": "Presentación",
-        "en": "Pack",
-        "op": [
-         "15 ml",
-         "30 ml"
-        ],
-        "op_en": [
-         "15 ml",
-         "30 ml"
-        ]
-       }
-      ],
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ]
-     }
-    },
-    {
-     "key": "liquido_para_vape_sin_nicotina",
-     "es": "Líquido para vape sin nicotina",
-     "en": "Nicotine-free vape e-liquid",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Líquidos",
-      "grupos": [
-       {
-        "k": "presentacion",
-        "es": "Presentación",
-        "en": "Pack",
-        "op": [
-         "30 ml",
-         "60 ml",
-         "100 ml"
-        ],
-        "op_en": [
-         "30 ml",
-         "60 ml",
-         "100 ml"
-        ]
-       }
-      ],
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ]
-     }
-    },
-    {
-     "key": "resistencias_de_repuesto",
-     "es": "Resistencias de repuesto",
-     "en": "Replacement coils",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Repuestos",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ],
-      "alias": "coils"
-     }
-    },
-    {
-     "key": "baterias_recargables",
-     "es": "Baterías recargables",
-     "en": "Rechargeable batteries",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Accesorios",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ]
-     }
-    },
-    {
-     "key": "cargador_para_vape",
-     "es": "Cargador para vape",
-     "en": "Vape charger",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Accesorios",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ]
-     }
-    },
-    {
-     "key": "tanque_de_repuesto",
-     "es": "Tanque de repuesto",
-     "en": "Replacement tank",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Repuestos",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ]
-     }
-    },
-    {
-     "key": "estuche_para_vape",
-     "es": "Estuche para vape",
-     "en": "Vape case",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Accesorios",
-      "marcas": [
-       "tabaco",
-       "tienda"
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "llegar",
-    "datos_negocio": [
-     "abre_domingo",
-     "estacionamiento",
-     "efectivo"
-    ],
-    "secciones": [
-     {
-      "es": "Equipos",
-      "en": "Devices"
-     },
-     {
-      "es": "Repuestos",
-      "en": "Parts"
-     },
-     {
-      "es": "Líquidos",
-      "en": "E-liquids"
-     },
-     {
-      "es": "Accesorios",
-      "en": "Accessories"
-     }
-    ],
-    "nota_perfil": "Solo se muestra y se llega a la tienda: el vape no se pide ni se entrega por la app; sin sabores dirigidos a menores.",
-    "sensible": "Vape: solo en la tienda, 21+, sin pedido ni entrega. Revisión legal antes de abrir (autorización federal de productos, sabores).",
-    "dudas": [
-     "Los vapes desechables son lo que más se pide, pero solo son legales los que tienen autorización federal. ¿Se agregan solo esos o se omiten?",
-     "¿Se permite nombrar sabores generales como tabaco o menta en los líquidos?"
-    ],
-    "normas": [
-     {
-      "ambito": "US",
-      "regla": "Los vapes solo son legales con autorización federal de productos (FDA); aplica también a los sabores."
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-MERC-25",
-   "nombre": "Botánica y hierbas",
-   "familia": "especial",
-   "cta": "pedir",
-   "kinds": [],
-   "ask": {},
-   "biz_fields": [],
-   "servicios": [
-    {
-     "key": "vela_de_7_dias",
-     "es": "Vela de 7 días",
-     "en": "7-day candle",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Velas y aceites",
-      "grupos": [
-       {
-        "k": "color",
-        "es": "Color",
-        "en": "Color",
-        "op": [
-         "Blanca",
-         "Roja",
-         "Verde",
-         "Amarilla",
-         "Azul",
-         "Morada"
-        ],
-        "op_en": [
-         "White",
-         "Red",
-         "Green",
-         "Yellow",
-         "Blue",
-         "Purple"
-        ]
-       }
-      ],
-      "alias": "velón"
-     }
-    },
-    {
-     "key": "agua_florida",
-     "es": "Agua florida",
-     "en": "Florida water",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Velas y aceites"
-     }
-    },
-    {
-     "key": "incienso",
-     "es": "Incienso",
-     "en": "Incense",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Velas y aceites"
-     }
-    },
-    {
-     "key": "palo_santo",
-     "es": "Palo santo",
-     "en": "Palo santo wood",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Velas y aceites"
-     }
-    },
-    {
-     "key": "copal",
-     "es": "Copal",
-     "en": "Copal resin",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Velas y aceites"
-     }
-    },
-    {
-     "key": "cascarilla",
-     "es": "Cascarilla",
-     "en": "Cascarilla chalk",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Velas y aceites"
-     }
-    },
-    {
-     "key": "ruda",
-     "es": "Ruda",
-     "en": "Rue",
-     "module": "shop",
-     "unit": "lb",
-     "shop_kind": "peso",
-     "fuera": {
-      "seccion": "Hierbas y té"
-     }
-    },
-    {
-     "key": "manzanilla_seca",
-     "es": "Manzanilla seca",
-     "en": "Dried chamomile",
-     "module": "shop",
-     "unit": "lb",
-     "shop_kind": "peso",
-     "fuera": {
-      "seccion": "Hierbas y té",
-      "alias": "flor de manzanilla"
-     }
-    },
-    {
-     "key": "tilo",
-     "es": "Tilo",
-     "en": "Linden flowers",
-     "module": "shop",
-     "unit": "lb",
-     "shop_kind": "peso",
-     "fuera": {
-      "seccion": "Hierbas y té",
-      "alias": "tila"
-     }
-    },
-    {
-     "key": "hierba_buena_seca",
-     "es": "Hierba buena seca",
-     "en": "Dried spearmint",
-     "module": "shop",
-     "unit": "lb",
-     "shop_kind": "peso",
-     "fuera": {
-      "seccion": "Hierbas y té",
-      "alias": "yerbabuena"
-     }
-    },
-    {
-     "key": "eucalipto_seco",
-     "es": "Eucalipto seco",
-     "en": "Dried eucalyptus",
-     "module": "shop",
-     "unit": "lb",
-     "shop_kind": "peso",
-     "fuera": {
-      "seccion": "Hierbas y té"
-     }
-    },
-    {
-     "key": "canela_en_rama",
-     "es": "Canela en rama",
-     "en": "Cinnamon sticks",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Hierbas y té",
-      "alias": "canela"
-     }
-    },
-    {
-     "key": "imagen_de_santo",
-     "es": "Imagen de santo",
-     "en": "Saint statue",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Imágenes y rosarios"
-     }
-    },
-    {
-     "key": "rosario",
-     "es": "Rosario",
-     "en": "Rosary",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Imágenes y rosarios"
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "ordenar",
-    "boton2": "llegar",
-    "pide": {
-     "sustitucion": "opt",
-     "nota_linea": "opt"
-    },
-    "datos_negocio": [
-     "productos_de",
-     "para_recoger",
-     "entrega_propia",
-     "efectivo",
-     "estacionamiento",
-     "abre_domingo"
-    ],
-    "secciones": [
-     {
-      "es": "Velas y aceites",
-      "en": "Candles and oils"
-     },
-     {
-      "es": "Hierbas y té",
-      "en": "Herbs and tea"
-     },
-     {
-      "es": "Imágenes y rosarios",
-      "en": "Images and rosaries"
-     }
-    ],
-    "nota_perfil": "Hierbas por libra y artículos por unidad; sin marca EBT y sin ninguna promesa de salud en nombres ni descripciones.",
-    "sensible": "Sin promesas de salud ni de curas en nombres o descripciones; revisar la redacción de cada hierba antes de abrir."
-   }
-  },
-  {
-   "id": "NEG-MERC-26",
-   "nombre": "Agua e hielo",
-   "familia": "despensa",
-   "cta": "pedir",
-   "kinds": [],
-   "ask": {},
-   "biz_fields": [],
-   "servicios": [
-    {
-     "key": "hielo_20_lb",
-     "es": "Hielo 20 lb",
-     "en": "20 lb bag of ice",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Hielo",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "hielo_10_lb",
-     "es": "Hielo 10 lb",
-     "en": "10 lb bag of ice",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Hielo",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "botellon_5_galones",
-     "es": "Botellón 5 galones",
-     "en": "5 gallon water jug",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Agua",
-      "marcas": [
-       "ebt"
-      ],
-      "alias": "garrafón"
-     }
-    },
-    {
-     "key": "recarga_de_botellon_5_galones",
-     "es": "Recarga de botellón 5 galones",
-     "en": "5 gallon jug refill",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Agua",
-      "marcas": [
-       "ebt"
-      ],
-      "alias": "recarga de garrafón"
-     }
-    },
-    {
-     "key": "botellon_vacio_5_galones",
-     "es": "Botellón vacío 5 galones",
-     "en": "Empty 5 gallon jug",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Agua",
-      "alias": "garrafón vacío"
-     }
-    },
-    {
-     "key": "agua_embotellada_24",
-     "es": "Agua embotellada (24)",
-     "en": "Bottled water (24-pack)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Agua",
-      "marcas": [
-       "ebt"
-      ],
-      "alias": "caja de agua"
-     }
-    },
-    {
-     "key": "agua_de_manantial_galon",
-     "es": "Agua de manantial (galón)",
-     "en": "Spring water (gallon)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Agua",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "agua_destilada_galon",
-     "es": "Agua destilada (galón)",
-     "en": "Distilled water (gallon)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Agua",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "hielo_5_lb",
-     "es": "Hielo 5 lb",
-     "en": "5 lb bag of ice",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Hielo",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "hielo_picado_10_lb",
-     "es": "Hielo picado 10 lb",
-     "en": "10 lb bag of crushed ice",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Hielo",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "bloque_de_hielo",
-     "es": "Bloque de hielo",
-     "en": "Block of ice",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Hielo",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "ordenar",
-    "boton2": "llegar",
-    "pide": {
-     "sustitucion": "opt"
-    },
-    "datos_negocio": [
-     "agua_filtrada",
-     "para_recoger",
-     "entrega_propia",
-     "efectivo",
-     "estacionamiento",
-     "abre_domingo"
-    ],
-    "secciones": [
-     {
-      "es": "Agua",
-      "en": "Water"
-     },
-     {
-      "es": "Hielo",
-      "en": "Ice"
-     }
-    ],
-    "nota_perfil": "Productos por unidad para recoger o con entrega propia; agua e hielo para consumo llevan EBT, el botellón vacío no."
-   }
-  },
-  {
-   "id": "NEG-MERC-27",
-   "nombre": "Alimento para mascotas",
-   "familia": "despensa",
-   "cta": "pedir",
-   "kinds": [],
-   "ask": {},
-   "biz_fields": [],
-   "servicios": [
-    {
-     "key": "comida_seca_para_perro_adulto",
-     "es": "Comida seca para perro adulto",
-     "en": "Dry adult dog food",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Perros",
-      "grupos": [
-       {
-        "k": "presentacion",
-        "es": "Presentación",
-        "en": "Pack",
-        "op": [
-         "5 lb",
-         "15 lb",
-         "30 lb",
-         "40 lb"
-        ],
-        "op_en": [
-         "5 lb",
-         "15 lb",
-         "30 lb",
-         "40 lb"
-        ]
-       }
-      ]
-     }
-    },
-    {
-     "key": "comida_seca_para_gato",
-     "es": "Comida seca para gato",
-     "en": "Dry cat food",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Gatos",
-      "grupos": [
-       {
-        "k": "presentacion",
-        "es": "Presentación",
-        "en": "Pack",
-        "op": [
-         "3 lb",
-         "7 lb",
-         "16 lb"
-        ],
-        "op_en": [
-         "3 lb",
-         "7 lb",
-         "16 lb"
-        ]
-       }
-      ]
-     }
-    },
-    {
-     "key": "comida_seca_para_cachorro",
-     "es": "Comida seca para cachorro",
-     "en": "Dry puppy food",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Perros",
-      "grupos": [
-       {
-        "k": "presentacion",
-        "es": "Presentación",
-        "en": "Pack",
-        "op": [
-         "5 lb",
-         "15 lb",
-         "30 lb"
-        ],
-        "op_en": [
-         "5 lb",
-         "15 lb",
-         "30 lb"
-        ]
-       }
-      ]
-     }
-    },
-    {
-     "key": "comida_humeda_para_perro_lata",
-     "es": "Comida húmeda para perro (lata)",
-     "en": "Wet dog food (can)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Perros"
-     }
-    },
-    {
-     "key": "comida_humeda_para_gato_lata",
-     "es": "Comida húmeda para gato (lata)",
-     "en": "Wet cat food (can)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Gatos"
-     }
-    },
-    {
-     "key": "premios_para_perro",
-     "es": "Premios para perro",
-     "en": "Dog treats",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Perros"
-     }
-    },
-    {
-     "key": "hueso_masticable_para_perro",
-     "es": "Hueso masticable para perro",
-     "en": "Chew bone for dogs",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Perros"
-     }
-    },
-    {
-     "key": "arena_para_gatos",
-     "es": "Arena para gatos",
-     "en": "Cat litter",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Gatos",
-      "grupos": [
-       {
-        "k": "presentacion",
-        "es": "Presentación",
-        "en": "Pack",
-        "op": [
-         "10 lb",
-         "20 lb"
-        ],
-        "op_en": [
-         "10 lb",
-         "20 lb"
-        ]
-       }
-      ]
-     }
-    },
-    {
-     "key": "comida_seca_para_gatito",
-     "es": "Comida seca para gatito",
-     "en": "Dry kitten food",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Gatos",
-      "grupos": [
-       {
-        "k": "presentacion",
-        "es": "Presentación",
-        "en": "Pack",
-        "op": [
-         "3 lb",
-         "7 lb"
-        ],
-        "op_en": [
-         "3 lb",
-         "7 lb"
-        ]
-       }
-      ]
-     }
-    },
-    {
-     "key": "comida_para_peces",
-     "es": "Comida para peces",
-     "en": "Fish food",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Otras mascotas"
-     }
-    },
-    {
-     "key": "semillas_para_pajaros",
-     "es": "Semillas para pájaros",
-     "en": "Bird seed",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Otras mascotas",
-      "grupos": [
-       {
-        "k": "presentacion",
-        "es": "Presentación",
-        "en": "Pack",
-        "op": [
-         "2 lb",
-         "5 lb"
-        ],
-        "op_en": [
-         "2 lb",
-         "5 lb"
-        ]
-       }
-      ],
-      "alias": "alpiste"
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "ordenar",
-    "boton2": "llegar",
-    "pide": {
-     "sustitucion": "opt"
-    },
-    "datos_negocio": [
-     "para_recoger",
-     "entrega_propia",
-     "efectivo",
-     "estacionamiento",
-     "abre_domingo"
-    ],
-    "secciones": [
-     {
-      "es": "Perros",
-      "en": "Dogs"
-     },
-     {
-      "es": "Gatos",
-      "en": "Cats"
-     },
-     {
-      "es": "Otras mascotas",
-      "en": "Other pets"
-     }
-    ],
-    "nota_perfil": "Productos por unidad con presentación por tamaño de saco; sin marca EBT (alimento de animales)."
-   }
-  },
-  {
-   "id": "NEG-MERC-28",
-   "nombre": "Panadería dentro del mercado",
-   "familia": "fresco",
-   "cta": "pedir",
-   "kinds": [],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Panadero",
-    "en": "Baker"
-   },
-   "servicios": [
-    {
-     "key": "pan_de_agua_6",
-     "es": "Pan de agua (6)",
-     "en": "Pan de agua rolls (6)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Panes",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "pan_sobao",
-     "es": "Pan sobao",
-     "en": "Pan sobao (soft sandwich bread)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Panes",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "bolillo",
-     "es": "Bolillo",
-     "en": "Bolillo rolls",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Panes",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "concha",
-     "es": "Concha",
-     "en": "Concha (sweet bread)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Pastelitos y pan dulce",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "pan_dulce_surtido_docena",
-     "es": "Pan dulce surtido (docena)",
-     "en": "Assorted sweet bread (dozen)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Pastelitos y pan dulce",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "quesito",
-     "es": "Quesito",
-     "en": "Quesito (cheese pastry)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Pastelitos y pan dulce",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "pastelito_de_guayaba",
-     "es": "Pastelito de guayaba",
-     "en": "Guava pastelito",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Pastelitos y pan dulce",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "bizcocho_dominicano",
-     "es": "Bizcocho dominicano",
-     "en": "Dominican cake (bizcocho)",
-     "module": "shop",
-     "unit": "lb",
-     "shop_kind": "peso",
-     "fuera": {
-      "seccion": "Bizcochos y postres",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "mallorca",
-     "es": "Mallorca",
-     "en": "Mallorca (sweet roll)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Pastelitos y pan dulce",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "pan_de_bono_6",
-     "es": "Pan de bono (6)",
-     "en": "Pan de bono (6)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Panes",
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "tres_leches",
-     "es": "Tres leches",
-     "en": "Tres leches cake (slice)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "plato",
-     "fuera": {
-      "seccion": "Bizcochos y postres"
-     }
-    },
-    {
-     "key": "flan",
-     "es": "Flan",
-     "en": "Flan (slice)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "plato",
-     "fuera": {
-      "seccion": "Bizcochos y postres"
-     }
-    },
-    {
-     "key": "bizcocho_entero",
-     "es": "Bizcocho entero",
-     "en": "Whole cake (bizcocho)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Bizcochos y postres",
-      "grupos": [
-       {
-        "k": "sabor",
-        "es": "Sabor",
-        "en": "Flavor",
-        "op": [
-         "Vainilla",
-         "Chocolate",
-         "Coco",
-         "Piña"
-        ],
-        "op_en": [
-         "Vanilla",
-         "Chocolate",
-         "Coconut",
-         "Pineapple"
-        ]
-       },
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       }
-      ],
-      "marcas": [
-       "encargo"
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "ordenar",
-    "boton2": "encargar",
-    "pide": {
-     "fecha": "opt",
-     "nota_linea": "opt",
-     "sustitucion": "opt"
-    },
-    "datos_negocio": [
-     "panaderia",
-     "ebt",
-     "para_recoger",
-     "abre_domingo",
-     "productos_de",
-     "entrega_propia",
-     "efectivo"
-    ],
-    "secciones": [
-     {
-      "es": "Panes",
-      "en": "Breads"
-     },
-     {
-      "es": "Pastelitos y pan dulce",
-      "en": "Pastries and sweet bread"
-     },
-     {
-      "es": "Bizcochos y postres",
-      "en": "Cakes and desserts"
-     }
-    ],
-    "nota_perfil": "Mostrador de pan y dulces dentro del mercado, por unidad o por libra; las porciones listas para comer van como plato, sin EBT. Encargar sirve para el bizcocho entero."
-   }
-  },
-  {
-   "id": "NEG-MERC-29",
-   "nombre": "Servicios de dinero en bodega",
-   "familia": "especial",
-   "cta": "llamar",
-   "kinds": [],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Cajero",
-    "en": "Cashier"
-   },
-   "servicios": [
-    {
-     "key": "envio_de_dinero",
-     "es": "Envío de dinero",
-     "en": "Money transfer",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "serv",
-     "fuera": {
-      "seccion": "Envíos",
-      "marcas": [
-       "tienda"
-      ],
-      "alias": "remesas"
-     }
-    },
-    {
-     "key": "cobro_de_envios",
-     "es": "Cobro de envíos",
-     "en": "Money transfer pickup",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "serv",
-     "fuera": {
-      "seccion": "Envíos",
-      "marcas": [
-       "tienda"
-      ],
-      "alias": "cobrar remesas"
-     }
-    },
-    {
-     "key": "recargas_de_telefono",
-     "es": "Recargas de teléfono",
-     "en": "Phone top-ups",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "serv",
-     "fuera": {
-      "seccion": "Recargas y tarjetas",
-      "marcas": [
-       "tienda"
-      ],
-      "alias": "minutos"
-     }
-    },
-    {
-     "key": "recargas_internacionales",
-     "es": "Recargas internacionales",
-     "en": "International top-ups",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "serv",
-     "fuera": {
-      "seccion": "Recargas y tarjetas",
-      "marcas": [
-       "tienda"
-      ]
-     }
-    },
-    {
-     "key": "pago_de_facturas",
-     "es": "Pago de facturas",
-     "en": "Bill payment",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "serv",
-     "fuera": {
-      "seccion": "Pagos",
-      "marcas": [
-       "tienda"
-      ],
-      "alias": "pago de luz, gas y teléfono"
-     }
-    },
-    {
-     "key": "money_orders",
-     "es": "Money orders",
-     "en": "Money orders",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "serv",
-     "fuera": {
-      "seccion": "Cheques y giros",
-      "marcas": [
-       "tienda"
-      ],
-      "alias": "giros"
-     }
-    },
-    {
-     "key": "tarjetas_prepago",
-     "es": "Tarjetas prepago",
-     "en": "Prepaid cards",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "serv",
-     "fuera": {
-      "seccion": "Recargas y tarjetas",
-      "marcas": [
-       "tienda"
-      ]
-     }
-    },
-    {
-     "key": "cambio_de_cheques",
-     "es": "Cambio de cheques",
-     "en": "Check cashing",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "serv",
-     "fuera": {
-      "seccion": "Cheques y giros",
-      "marcas": [
-       "tienda"
-      ]
-     }
-    },
-    {
-     "key": "tarjetas_de_llamadas",
-     "es": "Tarjetas de llamadas",
-     "en": "Calling cards",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "serv",
-     "fuera": {
-      "seccion": "Recargas y tarjetas",
-      "marcas": [
-       "tienda"
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "llegar",
-    "boton2": "llamar",
-    "datos_negocio": [
-     "servicios_dinero",
-     "recargas",
-     "efectivo",
-     "abre_domingo",
-     "estacionamiento"
-    ],
-    "secciones": [
-     {
-      "es": "Envíos",
-      "en": "Transfers"
-     },
-     {
-      "es": "Pagos",
-      "en": "Payments"
-     },
-     {
-      "es": "Recargas y tarjetas",
-      "en": "Top-ups and cards"
-     },
-     {
-      "es": "Cheques y giros",
-      "en": "Checks and money orders"
-     }
-    ],
-    "nota_perfil": "Servicios en el mostrador: se muestran, no se piden ni se pagan en la app; el cliente llega o llama. Sin tasas ni tipo de cambio.",
-    "sensible": "Dinero: transmisión de dinero con licencia estatal de Pensilvania y verificación de identidad en la tienda; sin tasas ni nombrar agente. Por revisar antes de abrir.",
-    "dudas": [
-     "¿Se le pide al negocio su licencia de Pensilvania para envío de dinero y cambio de cheques antes de mostrar estos servicios?"
-    ],
-    "normas": [
-     {
-      "estado": "PA",
-      "regla": "Transmisión de dinero con licencia estatal de Pensilvania y verificación de identidad en la tienda."
-     },
-     {
-      "estado": "PA",
-      "regla": "Se le pediría al negocio su licencia de Pensilvania para envío de dinero y cambio de cheques antes de mostrar estos servicios."
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-MERC-30",
-   "nombre": "Entrega a domicilio del mercado",
-   "familia": "despensa",
-   "cta": "pedir",
-   "kinds": [],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Repartidor",
-    "en": "Delivery driver"
-   },
-   "servicios": [
-    {
-     "key": "platano_verde",
-     "es": "Plátano verde",
-     "en": "Green plantain",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Básicos",
-      "grupos": [
-       {
-        "k": "punto",
-        "es": "Punto",
-        "en": "Ripeness"
-       }
-      ],
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "arroz_blanco",
-     "es": "Arroz blanco",
-     "en": "White rice",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Básicos",
-      "grupos": [
-       {
-        "k": "presentacion",
-        "es": "Presentación",
-        "en": "Pack",
-        "op": [
-         "5 lb",
-         "10 lb"
-        ],
-        "op_en": [
-         "5 lb",
-         "10 lb"
-        ]
-       }
-      ],
-      "marcas": [
-       "ebt"
-      ]
-     }
-    },
-    {
-     "key": "habichuelas_rojas",
-     "es": "Habichuelas rojas",
-     "en": "Red beans",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Básicos",
-      "grupos": [
-       {
-        "k": "presentacion",
-        "es": "Presentación",
-        "en": "Pack",
-        "op": [
-         "Lata",
-         "Bolsa de 1 lb"
-        ],
-        "op_en": [
-         "Can",
-         "1 lb bag"
-        ]
-       }
-      ],
-      "marcas": [
-       "ebt"
-      ],
-      "alias": "frijoles rojos"
-     }
-    },
-    {
-     "key": "huevos_docena",
-     "es": "Huevos (docena)",
-     "en": "Eggs (dozen)",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Básicos",
-      "marcas": [
-       "ebt",
-       "frio"
-      ]
-     }
-    },
-    {
-     "key": "pollo_en_piezas",
-     "es": "Pollo en piezas",
-     "en": "Chicken pieces",
-     "module": "shop",
-     "unit": "lb",
-     "shop_kind": "peso",
-     "fuera": {
-      "seccion": "Carnes",
-      "marcas": [
-       "ebt",
-       "frio"
-      ]
-     }
-    },
-    {
-     "key": "botellon_5_galones",
-     "es": "Botellón 5 galones",
-     "en": "5 gallon water jug",
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Básicos",
-      "marcas": [
-       "ebt"
-      ],
-      "alias": "garrafón"
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "ordenar",
-    "boton2": "llegar",
-    "pide": {
-     "sustitucion": "opt",
-     "nota_linea": "opt",
-     "punto": "opt"
-    },
-    "datos_negocio": [
-     "entrega_propia",
-     "minimo_pedido",
-     "para_recoger",
-     "ebt",
-     "efectivo"
-    ],
-    "secciones": [
-     {
-      "es": "Básicos",
-      "en": "Basics"
-     },
-     {
-      "es": "Carnes",
-      "en": "Meat"
-     }
-    ],
-    "nota_perfil": "Es una modalidad, no una línea de productos: lista corta de lo básico; el mercado agrega su propio catálogo.",
-    "dudas": [
-     "¿Se puede pagar con EBT un pedido con entrega a domicilio, o el EBT queda solo para pagar en el mercado al recoger?"
-    ]
    }
   }
  ],
@@ -8780,5 +8142,744 @@
    "caja": "Por caja, saco o bulto",
    "serv": "Servicio en la tienda"
   }
+ },
+ "apagado_abogado": {
+  "que_es": "Grupo ABOGADO (decisión del fundador del 22 dic, «Usa los tres grupos»): apagado hasta que un abogado lo revise. Los grupos PERMISO y NORMAL se cargan con su «control»; ver carga/tres-grupos.md.",
+  "subcategorias": [
+   {
+    "id": "NEG-MERC-23",
+    "nombre": "Tabaquería",
+    "familia": "edad",
+    "cta": "llamar",
+    "kinds": [],
+    "ask": {},
+    "biz_fields": [],
+    "equipo": {
+     "es": "Dependiente",
+     "en": "Clerk"
+    },
+    "servicios": [
+     {
+      "key": "cajetilla_de_cigarros",
+      "es": "Cajetilla de cigarros",
+      "en": "Pack of cigarettes",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Cigarros",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ],
+       "alias": "cajetilla de cigarrillos"
+      }
+     },
+     {
+      "key": "carton_de_cigarros",
+      "es": "Cartón de cigarros",
+      "en": "Carton of cigarettes",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Cigarros",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ],
+       "alias": "cartón de cigarrillos"
+      }
+     },
+     {
+      "key": "puros",
+      "es": "Puros",
+      "en": "Cigars",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Puros",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ],
+       "alias": "tabacos"
+      }
+     },
+     {
+      "key": "caja_de_puros",
+      "es": "Caja de puros",
+      "en": "Box of cigars",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Puros",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ]
+      }
+     },
+     {
+      "key": "puritos",
+      "es": "Puritos",
+      "en": "Cigarillos",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Puros",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ],
+       "alias": "cigarillos"
+      }
+     },
+     {
+      "key": "tabaco_para_armar",
+      "es": "Tabaco para armar",
+      "en": "Rolling tobacco",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Tabaco suelto",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ]
+      }
+     },
+     {
+      "key": "tabaco_de_pipa",
+      "es": "Tabaco de pipa",
+      "en": "Pipe tobacco",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Tabaco suelto",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ]
+      }
+     },
+     {
+      "key": "papel_para_armar",
+      "es": "Papel para armar",
+      "en": "Rolling papers",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Accesorios",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ]
+      }
+     },
+     {
+      "key": "tubos_para_cigarros",
+      "es": "Tubos para cigarros",
+      "en": "Cigarette tubes",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Accesorios",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ]
+      }
+     },
+     {
+      "key": "encendedores",
+      "es": "Encendedores",
+      "en": "Lighters",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Accesorios",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ],
+       "alias": "lighter"
+      }
+     },
+     {
+      "key": "cortapuros",
+      "es": "Cortapuros",
+      "en": "Cigar cutter",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Accesorios",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ]
+      }
+     },
+     {
+      "key": "pipa_para_tabaco",
+      "es": "Pipa para tabaco",
+      "en": "Tobacco pipe",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Accesorios",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ]
+      }
+     },
+     {
+      "key": "narguile",
+      "es": "Narguile",
+      "en": "Hookah",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Accesorios",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ],
+       "alias": "hookah"
+      }
+     },
+     {
+      "key": "carbon_para_narguile",
+      "es": "Carbón para narguile",
+      "en": "Hookah charcoal",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Accesorios",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ]
+      }
+     }
+    ],
+    "fuera": {
+     "boton": "llegar",
+     "datos_negocio": [
+      "abre_domingo",
+      "estacionamiento",
+      "efectivo",
+      "productos_de"
+     ],
+     "secciones": [
+      {
+       "es": "Cigarros",
+       "en": "Cigarettes"
+      },
+      {
+       "es": "Puros",
+       "en": "Cigars"
+      },
+      {
+       "es": "Tabaco suelto",
+       "en": "Loose tobacco"
+      },
+      {
+       "es": "Accesorios",
+       "en": "Accessories"
+      }
+     ],
+     "nota_perfil": "Solo se muestra y se llega a la tienda: el tabaco no se pide ni se entrega por la app; la edad se verifica en el mostrador.",
+     "sensible": "Tabaco: solo en la tienda, 21+, sin pedido ni entrega. Revisión legal antes de abrir.",
+     "dudas": [
+      "El tabaco para narguile casi siempre viene con sabor. ¿Se incluye o se deja fuera?"
+     ]
+    },
+    "control": {
+     "grupo": "abogado",
+     "porque": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado."
+    }
+   },
+   {
+    "id": "NEG-MERC-24",
+    "nombre": "Vape shop",
+    "familia": "edad",
+    "cta": "llamar",
+    "kinds": [],
+    "ask": {},
+    "biz_fields": [],
+    "equipo": {
+     "es": "Dependiente",
+     "en": "Clerk"
+    },
+    "servicios": [
+     {
+      "key": "vaporizador_recargable",
+      "es": "Vaporizador recargable",
+      "en": "Rechargeable vape",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Equipos",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ]
+      }
+     },
+     {
+      "key": "kit_de_inicio",
+      "es": "Kit de inicio",
+      "en": "Starter kit",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Equipos",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ]
+      }
+     },
+     {
+      "key": "cartuchos_de_repuesto",
+      "es": "Cartuchos de repuesto",
+      "en": "Replacement pods",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Repuestos",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ],
+       "alias": "pods"
+      }
+     },
+     {
+      "key": "liquido_para_vape",
+      "es": "Líquido para vape",
+      "en": "Vape e-liquid",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Líquidos",
+       "grupos": [
+        {
+         "k": "presentacion",
+         "es": "Presentación",
+         "en": "Pack",
+         "op": [
+          "30 ml",
+          "60 ml",
+          "100 ml"
+         ],
+         "op_en": [
+          "30 ml",
+          "60 ml",
+          "100 ml"
+         ]
+        }
+       ],
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ]
+      }
+     },
+     {
+      "key": "liquido_de_sales_de_nicotina",
+      "es": "Líquido de sales de nicotina",
+      "en": "Nicotine salt e-liquid",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Líquidos",
+       "grupos": [
+        {
+         "k": "presentacion",
+         "es": "Presentación",
+         "en": "Pack",
+         "op": [
+          "15 ml",
+          "30 ml"
+         ],
+         "op_en": [
+          "15 ml",
+          "30 ml"
+         ]
+        }
+       ],
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ]
+      }
+     },
+     {
+      "key": "liquido_para_vape_sin_nicotina",
+      "es": "Líquido para vape sin nicotina",
+      "en": "Nicotine-free vape e-liquid",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Líquidos",
+       "grupos": [
+        {
+         "k": "presentacion",
+         "es": "Presentación",
+         "en": "Pack",
+         "op": [
+          "30 ml",
+          "60 ml",
+          "100 ml"
+         ],
+         "op_en": [
+          "30 ml",
+          "60 ml",
+          "100 ml"
+         ]
+        }
+       ],
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ]
+      }
+     },
+     {
+      "key": "resistencias_de_repuesto",
+      "es": "Resistencias de repuesto",
+      "en": "Replacement coils",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Repuestos",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ],
+       "alias": "coils"
+      }
+     },
+     {
+      "key": "baterias_recargables",
+      "es": "Baterías recargables",
+      "en": "Rechargeable batteries",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Accesorios",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ]
+      }
+     },
+     {
+      "key": "cargador_para_vape",
+      "es": "Cargador para vape",
+      "en": "Vape charger",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Accesorios",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ]
+      }
+     },
+     {
+      "key": "tanque_de_repuesto",
+      "es": "Tanque de repuesto",
+      "en": "Replacement tank",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Repuestos",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ]
+      }
+     },
+     {
+      "key": "estuche_para_vape",
+      "es": "Estuche para vape",
+      "en": "Vape case",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Accesorios",
+       "marcas": [
+        "tabaco",
+        "tienda"
+       ]
+      }
+     }
+    ],
+    "fuera": {
+     "boton": "llegar",
+     "datos_negocio": [
+      "abre_domingo",
+      "estacionamiento",
+      "efectivo"
+     ],
+     "secciones": [
+      {
+       "es": "Equipos",
+       "en": "Devices"
+      },
+      {
+       "es": "Repuestos",
+       "en": "Parts"
+      },
+      {
+       "es": "Líquidos",
+       "en": "E-liquids"
+      },
+      {
+       "es": "Accesorios",
+       "en": "Accessories"
+      }
+     ],
+     "nota_perfil": "Solo se muestra y se llega a la tienda: el vape no se pide ni se entrega por la app; sin sabores dirigidos a menores.",
+     "sensible": "Vape: solo en la tienda, 21+, sin pedido ni entrega. Revisión legal antes de abrir (autorización federal de productos, sabores).",
+     "dudas": [
+      "Los vapes desechables son lo que más se pide, pero solo son legales los que tienen autorización federal. ¿Se agregan solo esos o se omiten?",
+      "¿Se permite nombrar sabores generales como tabaco o menta en los líquidos?"
+     ],
+     "normas": [
+      {
+       "ambito": "US",
+       "regla": "Los vapes solo son legales con autorización federal de productos (FDA); aplica también a los sabores."
+      }
+     ]
+    },
+    "control": {
+     "grupo": "abogado",
+     "porque": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado."
+    }
+   },
+   {
+    "id": "NEG-MERC-29",
+    "nombre": "Servicios de dinero en bodega",
+    "familia": "especial",
+    "cta": "llamar",
+    "kinds": [],
+    "ask": {},
+    "biz_fields": [],
+    "equipo": {
+     "es": "Cajero",
+     "en": "Cashier"
+    },
+    "servicios": [
+     {
+      "key": "envio_de_dinero",
+      "es": "Envío de dinero",
+      "en": "Money transfer",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "serv",
+      "fuera": {
+       "seccion": "Envíos",
+       "marcas": [
+        "tienda"
+       ],
+       "alias": "remesas"
+      }
+     },
+     {
+      "key": "cobro_de_envios",
+      "es": "Cobro de envíos",
+      "en": "Money transfer pickup",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "serv",
+      "fuera": {
+       "seccion": "Envíos",
+       "marcas": [
+        "tienda"
+       ],
+       "alias": "cobrar remesas"
+      }
+     },
+     {
+      "key": "recargas_de_telefono",
+      "es": "Recargas de teléfono",
+      "en": "Phone top-ups",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "serv",
+      "fuera": {
+       "seccion": "Recargas y tarjetas",
+       "marcas": [
+        "tienda"
+       ],
+       "alias": "minutos"
+      }
+     },
+     {
+      "key": "recargas_internacionales",
+      "es": "Recargas internacionales",
+      "en": "International top-ups",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "serv",
+      "fuera": {
+       "seccion": "Recargas y tarjetas",
+       "marcas": [
+        "tienda"
+       ]
+      }
+     },
+     {
+      "key": "pago_de_facturas",
+      "es": "Pago de facturas",
+      "en": "Bill payment",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "serv",
+      "fuera": {
+       "seccion": "Pagos",
+       "marcas": [
+        "tienda"
+       ],
+       "alias": "pago de luz, gas y teléfono"
+      }
+     },
+     {
+      "key": "money_orders",
+      "es": "Money orders",
+      "en": "Money orders",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "serv",
+      "fuera": {
+       "seccion": "Cheques y giros",
+       "marcas": [
+        "tienda"
+       ],
+       "alias": "giros"
+      }
+     },
+     {
+      "key": "tarjetas_prepago",
+      "es": "Tarjetas prepago",
+      "en": "Prepaid cards",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "serv",
+      "fuera": {
+       "seccion": "Recargas y tarjetas",
+       "marcas": [
+        "tienda"
+       ]
+      }
+     },
+     {
+      "key": "cambio_de_cheques",
+      "es": "Cambio de cheques",
+      "en": "Check cashing",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "serv",
+      "fuera": {
+       "seccion": "Cheques y giros",
+       "marcas": [
+        "tienda"
+       ]
+      }
+     },
+     {
+      "key": "tarjetas_de_llamadas",
+      "es": "Tarjetas de llamadas",
+      "en": "Calling cards",
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "serv",
+      "fuera": {
+       "seccion": "Recargas y tarjetas",
+       "marcas": [
+        "tienda"
+       ]
+      }
+     }
+    ],
+    "fuera": {
+     "boton": "llegar",
+     "boton2": "llamar",
+     "datos_negocio": [
+      "servicios_dinero",
+      "recargas",
+      "efectivo",
+      "abre_domingo",
+      "estacionamiento"
+     ],
+     "secciones": [
+      {
+       "es": "Envíos",
+       "en": "Transfers"
+      },
+      {
+       "es": "Pagos",
+       "en": "Payments"
+      },
+      {
+       "es": "Recargas y tarjetas",
+       "en": "Top-ups and cards"
+      },
+      {
+       "es": "Cheques y giros",
+       "en": "Checks and money orders"
+      }
+     ],
+     "nota_perfil": "Servicios en el mostrador: se muestran, no se piden ni se pagan en la app; el cliente llega o llama. Sin tasas ni tipo de cambio.",
+     "sensible": "Dinero: transmisión de dinero con licencia estatal de Pensilvania y verificación de identidad en la tienda; sin tasas ni nombrar agente. Por revisar antes de abrir.",
+     "dudas": [
+      "¿Se le pide al negocio su licencia de Pensilvania para envío de dinero y cambio de cheques antes de mostrar estos servicios?"
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "Transmisión de dinero con licencia estatal de Pensilvania y verificación de identidad en la tienda."
+      },
+      {
+       "estado": "PA",
+       "regla": "Se le pediría al negocio su licencia de Pensilvania para envío de dinero y cambio de cheques antes de mostrar estos servicios."
+      }
+     ]
+    },
+    "control": {
+     "grupo": "abogado",
+     "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
+    }
+   }
+  ]
  }
 }

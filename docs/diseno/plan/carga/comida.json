@@ -348,6 +348,20 @@
       "regla": "Permiso de alimentos del estado (PA) requerido para cocinar o vender comida; por revisar antes de abrir."
      }
     ]
+   },
+   "control": {
+    "grupo": "permiso",
+    "porque": "Vender comida hecha en casa se resuelve con el registro o licencia de alimentos casera que da cada estado; el negocio la puede tener y mostrar.",
+    "permiso": {
+     "tipo": "licencia o registro de alimentos hechos en casa (cottage food) del estado o del condado",
+     "reglas": [
+      {
+       "estado": "PA"
+      }
+     ],
+     "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+     "license_kind_propuesta": "licencia_alimentos_casa"
+    }
    }
   },
   {
@@ -639,6 +653,20 @@
       "regla": "Permiso de alimentos del estado (PA) requerido para cocinar o vender comida; por revisar antes de abrir."
      }
     ]
+   },
+   "control": {
+    "grupo": "permiso",
+    "porque": "Es cocina casera aunque sea solo el fin de semana; se resuelve con el mismo registro o licencia de alimentos casera del estado.",
+    "permiso": {
+     "tipo": "licencia o registro de alimentos hechos en casa (cottage food) del estado o del condado",
+     "reglas": [
+      {
+       "estado": "PA"
+      }
+     ],
+     "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+     "license_kind_propuesta": "licencia_alimentos_casa"
+    }
    }
   },
   {
@@ -875,6 +903,2046 @@
       "regla": "Permiso de alimentos del estado (PA) requerido para cocinar o vender comida; por revisar antes de abrir."
      }
     ]
+   },
+   "control": {
+    "grupo": "permiso",
+    "porque": "Vender comida preparada por semana con entrega pide licencia de alimentos del estado o del condado, que se puede verificar.",
+    "permiso": {
+     "tipo": "licencia de alimentos del estado o del condado",
+     "reglas": [
+      {
+       "estado": "PA"
+      }
+     ],
+     "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+     "license_kind": "alimentos"
+    }
+   }
+  },
+  {
+   "id": "NEG-FOOD-08",
+   "nombre": "Cocina solo para entrega",
+   "familia": "mostrador",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Cocinero",
+    "en": "Cook"
+   },
+   "servicios": [
+    {
+     "key": "pollo_guisado_con_arroz",
+     "es": "Pollo guisado con arroz",
+     "en": "Stewed chicken with rice",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Platos fuertes",
+      "grupos": [
+       {
+        "k": "arroz",
+        "es": "Arroz",
+        "en": "Rice"
+       },
+       {
+        "k": "frijol",
+        "es": "Habichuelas o frijoles",
+        "en": "Beans"
+       }
+      ]
+     }
+    },
+    {
+     "key": "pernil_con_arroz_y_habichuelas",
+     "es": "Pernil con arroz y habichuelas",
+     "en": "Roast pork with rice and beans",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Platos fuertes",
+      "grupos": [
+       {
+        "k": "arroz",
+        "es": "Arroz",
+        "en": "Rice"
+       },
+       {
+        "k": "frijol",
+        "es": "Habichuelas o frijoles",
+        "en": "Beans"
+       }
+      ],
+      "alias": "pernil con arroz y frijoles"
+     }
+    },
+    {
+     "key": "pica_pollo",
+     "es": "Pica pollo",
+     "en": "Pica pollo, Dominican fried chicken",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Antojitos y frituras",
+      "grupos": [
+       {
+        "k": "lado",
+        "es": "Acompañante",
+        "en": "Side"
+       }
+      ]
+     }
+    },
+    {
+     "key": "tacos_3",
+     "es": "Tacos (3)",
+     "en": "Tacos (3)",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Platos fuertes",
+      "grupos": [
+       {
+        "k": "carne",
+        "es": "Carne",
+        "en": "Meat",
+        "op": [
+         "Asada",
+         "Pastor",
+         "Pollo"
+        ],
+        "op_en": [
+         "Grilled steak",
+         "Al pastor",
+         "Chicken"
+        ]
+       },
+       {
+        "k": "tort",
+        "es": "Tortilla",
+        "en": "Tortilla"
+       },
+       {
+        "k": "salsa",
+        "es": "Salsa",
+        "en": "Sauce"
+       }
+      ]
+     }
+    },
+    {
+     "key": "alitas_de_pollo_10",
+     "es": "Alitas de pollo (10)",
+     "en": "Chicken wings (10)",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Antojitos y frituras",
+      "grupos": [
+       {
+        "k": "salsa_alitas",
+        "es": "Salsa de las alitas",
+        "en": "Wing sauce"
+       },
+       {
+        "k": "aderezo",
+        "es": "Aderezo",
+        "en": "Dressing"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "bandeja_para_20_personas",
+     "es": "Bandeja para 20 personas",
+     "en": "Party tray for 20 people",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Bandejas",
+      "forma": "bandeja",
+      "marcas": [
+       "encargo"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "pide": {
+     "alergias": "opt"
+    },
+    "datos_negocio": [
+     "permiso_alimentos",
+     "entrega_propia",
+     "zona_entrega",
+     "minimo_pedido",
+     "abre_tarde",
+     "menu_del_dia"
+    ],
+    "secciones": [
+     {
+      "es": "Platos fuertes",
+      "en": "Main dishes"
+     },
+     {
+      "es": "Antojitos y frituras",
+      "en": "Snacks and fried foods"
+     },
+     {
+      "es": "Bandejas",
+      "en": "Party trays"
+     }
+    ],
+    "nota_perfil": "Es una modalidad (sin local para comer ni recoger), no una cocina de un país: lista corta de platos que viajan bien; cada negocio agrega los de su cocina.",
+    "sensible": "Cocina sin local abierto al público: requiere permiso de alimentos de Pensilvania, por revisar antes de abrir.",
+    "dudas": [
+     "¿La cocina solo para entrega puede ofrecer también recoger en un punto, sin atención al público?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "campo": "sensible",
+      "regla": "Permiso de alimentos del estado (PA) requerido para cocinar o vender comida; por revisar antes de abrir."
+     }
+    ]
+   },
+   "control": {
+    "grupo": "permiso",
+    "porque": "Una cocina solo para entrega es un establecimiento de alimentos y necesita su licencia de alimentos, que se puede verificar.",
+    "permiso": {
+     "tipo": "licencia de alimentos del estado o del condado",
+     "reglas": [
+      {
+       "estado": "PA"
+      }
+     ],
+     "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+     "license_kind": "alimentos"
+    }
+   }
+  },
+  {
+   "id": "NEG-FOOD-48",
+   "nombre": "Jugos y batidos",
+   "familia": "mostrador",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Barista de jugos",
+    "en": "Juice bar attendant"
+   },
+   "servicios": [
+    {
+     "key": "jugo_de_naranja_natural",
+     "es": "Jugo de naranja natural",
+     "en": "Fresh orange juice",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Jugos naturales",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ]
+     }
+    },
+    {
+     "key": "morir_sonando",
+     "es": "Morir soñando",
+     "en": "Morir soñando, orange juice and milk",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Tradicionales",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "batido_de_mamey",
+     "es": "Batido de mamey",
+     "en": "Mamey shake",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Batidos",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "leche",
+        "es": "Leche",
+        "en": "Milk"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ],
+      "alias": "zapote, licuado de mamey"
+     }
+    },
+    {
+     "key": "batido_de_fresa",
+     "es": "Batido de fresa",
+     "en": "Strawberry shake",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Batidos",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "leche",
+        "es": "Leche",
+        "en": "Milk"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ],
+      "alias": "licuado de fresa"
+     }
+    },
+    {
+     "key": "jugo_de_chinola",
+     "es": "Jugo de chinola",
+     "en": "Passion fruit juice",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Jugos naturales",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ],
+      "alias": "maracuyá, parcha"
+     }
+    },
+    {
+     "key": "batido_de_guineo",
+     "es": "Batido de guineo",
+     "en": "Banana shake",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Batidos",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "leche",
+        "es": "Leche",
+        "en": "Milk"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ],
+      "alias": "banano, licuado de plátano"
+     }
+    },
+    {
+     "key": "jugo_de_zanahoria",
+     "es": "Jugo de zanahoria",
+     "en": "Carrot juice",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Jugos naturales",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ]
+     }
+    },
+    {
+     "key": "batido_de_lechosa",
+     "es": "Batido de lechosa",
+     "en": "Papaya shake",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Batidos",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "leche",
+        "es": "Leche",
+        "en": "Milk"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ],
+      "alias": "papaya"
+     }
+    },
+    {
+     "key": "jugo_de_pina",
+     "es": "Jugo de piña",
+     "en": "Pineapple juice",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Jugos naturales",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ]
+     }
+    },
+    {
+     "key": "avena_fria",
+     "es": "Avena fría",
+     "en": "Avena (cold oat and milk drink)",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Tradicionales",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "jugo_de_tamarindo",
+     "es": "Jugo de tamarindo",
+     "en": "Tamarind juice",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Jugos naturales",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ]
+     }
+    },
+    {
+     "key": "jugo_de_guanabana",
+     "es": "Jugo de guanábana",
+     "en": "Soursop juice",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Jugos naturales",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ]
+     }
+    },
+    {
+     "key": "batido_de_mango",
+     "es": "Batido de mango",
+     "en": "Mango shake",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Batidos",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "leche",
+        "es": "Leche",
+        "en": "Milk"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ],
+      "alias": "licuado de mango"
+     }
+    },
+    {
+     "key": "jarra_de_jugo_natural",
+     "es": "Jarra de jugo natural",
+     "en": "Pitcher of fresh juice",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Para fiestas",
+      "forma": "bandeja",
+      "grupos": [
+       {
+        "k": "sabor",
+        "es": "Sabor",
+        "en": "Flavor",
+        "op": [
+         "Naranja",
+         "Chinola",
+         "Piña",
+         "Tamarindo"
+        ],
+        "op_en": [
+         "Orange",
+         "Passion fruit",
+         "Pineapple",
+         "Tamarind"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "pide": {
+     "alergias": "opt"
+    },
+    "datos_negocio": [
+     "para_llevar",
+     "comer_aqui",
+     "entrega_propia",
+     "opciones_veg",
+     "efectivo",
+     "abre_tarde"
+    ],
+    "secciones": [
+     {
+      "es": "Jugos naturales",
+      "en": "Fresh juices"
+     },
+     {
+      "es": "Batidos",
+      "en": "Shakes"
+     },
+     {
+      "es": "Tradicionales",
+      "en": "Traditional drinks"
+     },
+     {
+      "es": "Para fiestas",
+      "en": "For parties"
+     }
+    ],
+    "nota_perfil": "Mostrador: se pide el vaso, el tamaño y el azúcar, y se recoge o se entrega; sin reserva de mesa."
+   }
+  },
+  {
+   "id": "NEG-FOOD-49",
+   "nombre": "Cafetería",
+   "familia": "mostrador",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Barista",
+    "en": "Barista"
+   },
+   "servicios": [
+    {
+     "key": "cafe_con_leche",
+     "es": "Café con leche",
+     "en": "Café con leche",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Café caliente",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "leche",
+        "es": "Leche",
+        "en": "Milk"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "cafecito",
+     "es": "Cafecito",
+     "en": "Cafecito (sweet espresso shot)",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Café caliente",
+      "grupos": [
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       }
+      ]
+     }
+    },
+    {
+     "key": "cafe_negro",
+     "es": "Café negro",
+     "en": "Black coffee",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Café caliente",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       }
+      ]
+     }
+    },
+    {
+     "key": "cortadito",
+     "es": "Cortadito",
+     "en": "Cortadito (espresso with steamed milk)",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Café caliente",
+      "grupos": [
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "leche",
+        "es": "Leche",
+        "en": "Milk"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "latte",
+     "es": "Latte",
+     "en": "Latte",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Café caliente",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "leche",
+        "es": "Leche",
+        "en": "Milk"
+       },
+       {
+        "k": "temp",
+        "es": "Temperatura",
+        "en": "Temperature"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "capuchino",
+     "es": "Capuchino",
+     "en": "Cappuccino",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Café caliente",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "leche",
+        "es": "Leche",
+        "en": "Milk"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "cafe_americano",
+     "es": "Café americano",
+     "en": "Americano",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Café caliente",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       }
+      ]
+     }
+    },
+    {
+     "key": "cafe_con_leche_frio",
+     "es": "Café con leche frío",
+     "en": "Iced café con leche",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Café frío",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "leche",
+        "es": "Leche",
+        "en": "Milk"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "frappe_de_cafe",
+     "es": "Frappé de café",
+     "en": "Coffee frappé",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Café frío",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "chocolate_caliente",
+     "es": "Chocolate caliente",
+     "en": "Hot chocolate",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Otras bebidas",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "leche",
+        "es": "Leche",
+        "en": "Milk"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "te_caliente",
+     "es": "Té caliente",
+     "en": "Hot tea",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Otras bebidas",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       }
+      ]
+     }
+    },
+    {
+     "key": "pastelito_de_guayaba",
+     "es": "Pastelito de guayaba",
+     "en": "Guava pastelito",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Pastelitos y sándwiches",
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "sandwich_de_jamon_y_queso",
+     "es": "Sándwich de jamón y queso",
+     "en": "Ham and cheese sandwich",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Pastelitos y sándwiches",
+      "grupos": [
+       {
+        "k": "quita",
+        "es": "Sin",
+        "en": "Without"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "cafe_molido",
+     "es": "Café molido",
+     "en": "Ground coffee (by the pound)",
+     "module": "menu",
+     "unit": "lb",
+     "fuera": {
+      "seccion": "Café para la casa"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "pide": {
+     "alergias": "opt"
+    },
+    "datos_negocio": [
+     "para_llevar",
+     "comer_aqui",
+     "desayuno",
+     "abre_tarde",
+     "efectivo",
+     "entrega_propia"
+    ],
+    "secciones": [
+     {
+      "es": "Café caliente",
+      "en": "Hot coffee"
+     },
+     {
+      "es": "Café frío",
+      "en": "Iced coffee"
+     },
+     {
+      "es": "Otras bebidas",
+      "en": "Other drinks"
+     },
+     {
+      "es": "Pastelitos y sándwiches",
+      "en": "Pastries and sandwiches"
+     },
+     {
+      "es": "Café para la casa",
+      "en": "Coffee to take home"
+     }
+    ],
+    "nota_perfil": "Mostrador: bebida con tamaño, leche y azúcar, más algo para acompañar; recoger o entrega."
+   }
+  },
+  {
+   "id": "NEG-FOOD-50",
+   "nombre": "Bebidas especiales",
+   "familia": "mostrador",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Barista",
+    "en": "Barista"
+   },
+   "servicios": [
+    {
+     "key": "te_de_burbujas_con_leche",
+     "es": "Té de burbujas con leche",
+     "en": "Milk bubble tea",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Tés con perlas",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "perlas",
+        "es": "Perlas y adiciones",
+        "en": "Toppings"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ],
+      "alias": "boba"
+     }
+    },
+    {
+     "key": "te_de_mango_con_perlas",
+     "es": "Té de mango con perlas",
+     "en": "Mango bubble tea",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Tés con perlas",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "perlas",
+        "es": "Perlas y adiciones",
+        "en": "Toppings"
+       }
+      ]
+     }
+    },
+    {
+     "key": "te_de_taro_con_perlas",
+     "es": "Té de taro con perlas",
+     "en": "Taro bubble tea",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Tés con perlas",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "perlas",
+        "es": "Perlas y adiciones",
+        "en": "Toppings"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "te_helado_de_fresa",
+     "es": "Té helado de fresa",
+     "en": "Strawberry fruit tea",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Tés con perlas",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "perlas",
+        "es": "Perlas y adiciones",
+        "en": "Toppings"
+       }
+      ]
+     }
+    },
+    {
+     "key": "mangonada",
+     "es": "Mangonada",
+     "en": "Mangonada, mango slush with chamoy",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Antojos fríos",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "pica",
+        "es": "Picante",
+        "en": "Spice"
+       }
+      ],
+      "marcas": [
+       "pica"
+      ]
+     }
+    },
+    {
+     "key": "chamoyada",
+     "es": "Chamoyada",
+     "en": "Chamoyada, fruit slush with chamoy",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Antojos fríos",
+      "grupos": [
+       {
+        "k": "sabor",
+        "es": "Sabor",
+        "en": "Flavor",
+        "op": [
+         "Mango",
+         "Fresa",
+         "Piña",
+         "Sandía"
+        ],
+        "op_en": [
+         "Mango",
+         "Strawberry",
+         "Pineapple",
+         "Watermelon"
+        ]
+       },
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "pica",
+        "es": "Picante",
+        "en": "Spice"
+       }
+      ],
+      "marcas": [
+       "pica"
+      ]
+     }
+    },
+    {
+     "key": "limonada_de_fresa",
+     "es": "Limonada de fresa",
+     "en": "Strawberry lemonade",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Limonadas y frozen",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ]
+     }
+    },
+    {
+     "key": "limonada_de_coco",
+     "es": "Limonada de coco",
+     "en": "Coconut lemonade",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Limonadas y frozen",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ]
+     }
+    },
+    {
+     "key": "limonada_frozen",
+     "es": "Limonada frozen",
+     "en": "Frozen lemonade",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Limonadas y frozen",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       }
+      ]
+     }
+    },
+    {
+     "key": "limonada_de_chinola",
+     "es": "Limonada de chinola",
+     "en": "Passion fruit lemonade",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Limonadas y frozen",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ],
+      "alias": "maracuyá, parcha"
+     }
+    },
+    {
+     "key": "frappe_de_chocolate",
+     "es": "Frappé de chocolate",
+     "en": "Chocolate frappé",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Antojos fríos",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "pina_colada_sin_alcohol",
+     "es": "Piña colada sin alcohol",
+     "en": "Virgin piña colada",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Limonadas y frozen",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       }
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "pide": {
+     "alergias": "opt"
+    },
+    "datos_negocio": [
+     "para_llevar",
+     "comer_aqui",
+     "entrega_propia",
+     "opciones_veg",
+     "abre_tarde",
+     "efectivo"
+    ],
+    "secciones": [
+     {
+      "es": "Tés con perlas",
+      "en": "Bubble teas"
+     },
+     {
+      "es": "Limonadas y frozen",
+      "en": "Lemonades and frozen"
+     },
+     {
+      "es": "Antojos fríos",
+      "en": "Cold treats"
+     }
+    ],
+    "nota_perfil": "Mostrador: bebida de la carta con tamaño, dulzor y toppings; sin alcohol.",
+    "dudas": [
+     "¿Se incluyen aquí bebidas energéticas o refrescos de marca, o se dejan fuera?"
+    ]
+   }
+  },
+  {
+   "id": "NEG-FOOD-51",
+   "nombre": "Aguas frescas & raspados",
+   "familia": "mostrador",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Despachador",
+    "en": "Attendant"
+   },
+   "servicios": [
+    {
+     "key": "agua_de_horchata",
+     "es": "Agua de horchata",
+     "en": "Horchata, rice and cinnamon drink",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Aguas frescas",
+      "grupos": [
+       {
+        "k": "vaso",
+        "es": "Vaso",
+        "en": "Cup"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "agua_de_jamaica",
+     "es": "Agua de jamaica",
+     "en": "Hibiscus agua fresca",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Aguas frescas",
+      "grupos": [
+       {
+        "k": "vaso",
+        "es": "Vaso",
+        "en": "Cup"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ]
+     }
+    },
+    {
+     "key": "agua_de_tamarindo",
+     "es": "Agua de tamarindo",
+     "en": "Tamarind agua fresca",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Aguas frescas",
+      "grupos": [
+       {
+        "k": "vaso",
+        "es": "Vaso",
+        "en": "Cup"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ]
+     }
+    },
+    {
+     "key": "agua_de_limon",
+     "es": "Agua de limón",
+     "en": "Limeade agua fresca",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Aguas frescas",
+      "grupos": [
+       {
+        "k": "vaso",
+        "es": "Vaso",
+        "en": "Cup"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ]
+     }
+    },
+    {
+     "key": "agua_de_pepino_con_limon",
+     "es": "Agua de pepino con limón",
+     "en": "Cucumber lime agua fresca",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Aguas frescas",
+      "grupos": [
+       {
+        "k": "vaso",
+        "es": "Vaso",
+        "en": "Cup"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ]
+     }
+    },
+    {
+     "key": "agua_de_sandia",
+     "es": "Agua de sandía",
+     "en": "Watermelon agua fresca",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Aguas frescas",
+      "grupos": [
+       {
+        "k": "vaso",
+        "es": "Vaso",
+        "en": "Cup"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ]
+     }
+    },
+    {
+     "key": "agua_de_melon",
+     "es": "Agua de melón",
+     "en": "Cantaloupe agua fresca",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Aguas frescas",
+      "grupos": [
+       {
+        "k": "vaso",
+        "es": "Vaso",
+        "en": "Cup"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ]
+     }
+    },
+    {
+     "key": "agua_de_pina",
+     "es": "Agua de piña",
+     "en": "Pineapple agua fresca",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Aguas frescas",
+      "grupos": [
+       {
+        "k": "vaso",
+        "es": "Vaso",
+        "en": "Cup"
+       },
+       {
+        "k": "azu",
+        "es": "Azúcar",
+        "en": "Sugar"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ]
+     }
+    },
+    {
+     "key": "raspado",
+     "es": "Raspado",
+     "en": "Raspado, shaved ice",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Raspados y piraguas",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "sabor",
+        "es": "Sabor",
+        "en": "Flavor",
+        "op": [
+         "Tamarindo",
+         "Fresa",
+         "Coco",
+         "Piña",
+         "Cereza",
+         "Limón",
+         "Mango"
+        ],
+        "op_en": [
+         "Tamarind",
+         "Strawberry",
+         "Coconut",
+         "Pineapple",
+         "Cherry",
+         "Lime",
+         "Mango"
+        ]
+       },
+       {
+        "k": "pica",
+        "es": "Picante",
+        "en": "Spice"
+       }
+      ]
+     }
+    },
+    {
+     "key": "piragua",
+     "es": "Piragua",
+     "en": "Piragua, Puerto Rican shaved ice",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Raspados y piraguas",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "sabor",
+        "es": "Sabor",
+        "en": "Flavor",
+        "op": [
+         "Coco",
+         "Piña",
+         "Tamarindo",
+         "Fresa",
+         "Cereza",
+         "Parcha"
+        ],
+        "op_en": [
+         "Coconut",
+         "Pineapple",
+         "Tamarind",
+         "Strawberry",
+         "Cherry",
+         "Passion fruit"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "key": "frio_frio",
+     "es": "Frío frío",
+     "en": "Frío frío, Dominican shaved ice",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Raspados y piraguas",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "sabor",
+        "es": "Sabor",
+        "en": "Flavor",
+        "op": [
+         "Cereza",
+         "Fresa",
+         "Coco",
+         "Tamarindo",
+         "Limón"
+        ],
+        "op_en": [
+         "Cherry",
+         "Strawberry",
+         "Coconut",
+         "Tamarind",
+         "Lime"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "key": "raspado_con_leche_condensada",
+     "es": "Raspado con leche condensada",
+     "en": "Raspado with condensed milk",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Raspados y piraguas",
+      "grupos": [
+       {
+        "k": "tam",
+        "es": "Tamaño",
+        "en": "Size"
+       },
+       {
+        "k": "sabor",
+        "es": "Sabor",
+        "en": "Flavor",
+        "op": [
+         "Tamarindo",
+         "Fresa",
+         "Coco",
+         "Piña",
+         "Cereza",
+         "Limón",
+         "Mango"
+        ],
+        "op_en": [
+         "Tamarind",
+         "Strawberry",
+         "Coconut",
+         "Pineapple",
+         "Cherry",
+         "Lime",
+         "Mango"
+        ]
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "jarra_de_agua_fresca",
+     "es": "Jarra de agua fresca",
+     "en": "Pitcher of agua fresca",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Para fiestas",
+      "forma": "bandeja",
+      "grupos": [
+       {
+        "k": "sabor",
+        "es": "Sabor",
+        "en": "Flavor",
+        "op": [
+         "Horchata",
+         "Jamaica",
+         "Tamarindo",
+         "Limón",
+         "Sandía"
+        ],
+        "op_en": [
+         "Horchata",
+         "Hibiscus",
+         "Tamarind",
+         "Lime",
+         "Watermelon"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "key": "galon_de_agua_fresca",
+     "es": "Galón de agua fresca",
+     "en": "Gallon of agua fresca",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Para fiestas",
+      "forma": "bandeja",
+      "grupos": [
+       {
+        "k": "sabor",
+        "es": "Sabor",
+        "en": "Flavor",
+        "op": [
+         "Horchata",
+         "Jamaica",
+         "Tamarindo",
+         "Limón",
+         "Sandía"
+        ],
+        "op_en": [
+         "Horchata",
+         "Hibiscus",
+         "Tamarind",
+         "Lime",
+         "Watermelon"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "pide": {
+     "alergias": "opt"
+    },
+    "datos_negocio": [
+     "para_llevar",
+     "comer_aqui",
+     "entrega_propia",
+     "solo_fin_de_semana",
+     "efectivo",
+     "zona_entrega"
+    ],
+    "secciones": [
+     {
+      "es": "Aguas frescas",
+      "en": "Aguas frescas"
+     },
+     {
+      "es": "Raspados y piraguas",
+      "en": "Shaved ice"
+     },
+     {
+      "es": "Para fiestas",
+      "en": "For parties"
+     }
+    ],
+    "nota_perfil": "Mostrador: vaso con tamaño y sabor; las jarras y galones para fiesta van como bandeja."
+   }
+  },
+  {
+   "id": "NEG-FOOD-53",
+   "nombre": "Hielo y agua",
+   "familia": "mostrador",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "servicios": [
+    {
+     "key": "hielo_10_lb",
+     "es": "Hielo 10 lb",
+     "en": "Ice, 10 lb bag",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Hielo"
+     }
+    },
+    {
+     "key": "hielo_20_lb",
+     "es": "Hielo 20 lb",
+     "en": "Ice, 20 lb bag",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Hielo"
+     }
+    },
+    {
+     "key": "botellon_5_galones",
+     "es": "Botellón 5 galones",
+     "en": "5-gallon water jug",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Agua"
+     }
+    },
+    {
+     "key": "recarga_de_botellon_5_galones",
+     "es": "Recarga de botellón 5 galones",
+     "en": "5-gallon jug refill",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Agua"
+     }
+    },
+    {
+     "key": "caja_de_agua_embotellada_24",
+     "es": "Caja de agua embotellada (24)",
+     "en": "Case of bottled water (24)",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Agua"
+     }
+    },
+    {
+     "key": "galon_de_agua_purificada",
+     "es": "Galón de agua purificada",
+     "en": "Gallon of purified water",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Agua"
+     }
+    },
+    {
+     "key": "hielo_5_lb",
+     "es": "Hielo 5 lb",
+     "en": "Ice, 5 lb bag",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Hielo"
+     }
+    },
+    {
+     "key": "bloque_de_hielo",
+     "es": "Bloque de hielo",
+     "en": "Block of ice",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Hielo"
+     }
+    },
+    {
+     "key": "hielo_picado_en_bolsa",
+     "es": "Hielo picado en bolsa",
+     "en": "Crushed ice, bagged",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Hielo"
+     }
+    },
+    {
+     "key": "hielo_para_fiesta_4_bolsas_de_20_lb",
+     "es": "Hielo para fiesta (4 bolsas de 20 lb)",
+     "en": "Party ice (4 bags, 20 lb each)",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Para fiestas",
+      "forma": "bandeja"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "datos_negocio": [
+     "para_llevar",
+     "entrega_propia",
+     "zona_entrega",
+     "minimo_pedido",
+     "efectivo",
+     "abre_tarde"
+    ],
+    "secciones": [
+     {
+      "es": "Hielo",
+      "en": "Ice"
+     },
+     {
+      "es": "Agua",
+      "en": "Water"
+     },
+     {
+      "es": "Para fiestas",
+      "en": "For parties"
+     }
+    ],
+    "nota_perfil": "Mostrador: productos empacados por bolsa, botellón o caja; se recoge o se entrega sin opciones.",
+    "dudas": [
+     "¿Se ofrece en la app la recarga de botellón, donde el cliente trae o cambia su botellón?"
+    ]
    }
   },
   {
@@ -1109,6 +3177,20 @@
       "regla": "Permiso de alimentos del estado (PA) requerido para cocinar o vender comida; por revisar antes de abrir."
      }
     ]
+   },
+   "control": {
+    "grupo": "permiso",
+    "porque": "El chef privado se resuelve con licencia de alimentos o de manejo de alimentos que puede mostrar; el seguro va como dato aparte.",
+    "permiso": {
+     "tipo": "licencia de alimentos del estado o del condado (o certificado de manejo de alimentos donde el estado lo pida)",
+     "reglas": [
+      {
+       "estado": "PA"
+      }
+     ],
+     "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+     "license_kind": "alimentos"
+    }
    }
   },
   {
@@ -1474,6 +3556,372 @@
       "regla": "Permiso de alimentos del estado (PA) requerido para cocinar o vender comida; por revisar antes de abrir."
      }
     ]
+   },
+   "control": {
+    "grupo": "permiso",
+    "porque": "El catering para grupos y eventos necesita licencia de alimentos de catering, que se puede verificar antes de cotizar.",
+    "permiso": {
+     "tipo": "licencia de alimentos del estado o del condado (catering)",
+     "reglas": [
+      {
+       "estado": "PA"
+      }
+     ],
+     "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+     "license_kind": "alimentos"
+    }
+   }
+  },
+  {
+   "id": "NEG-FOOD-52",
+   "nombre": "Bartender y barra móvil",
+   "familia": "evento",
+   "cta": "cotizar",
+   "kinds": [],
+   "ask": {
+    "ubic": "req"
+   },
+   "biz_fields": [],
+   "equipo": {
+    "es": "Bartender",
+    "en": "Bartender"
+   },
+   "servicios": [
+    {
+     "key": "barra_de_cocteles_para_evento",
+     "es": "Barra de cócteles para evento",
+     "en": "Cocktail bar for events",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Barras con alcohol",
+      "forma": "cotiza",
+      "marcas": [
+       "21+",
+       "alcohol:licor"
+      ],
+      "alias": "mojito, piña colada, margarita"
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "Vender cócteles en eventos se resuelve con una licencia de licor para catering o eventos que el negocio puede mostrar, con 21+.",
+      "permiso": {
+       "tipo": "licencia de licor del estado para catering o eventos",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "licencia_licor_eventos"
+      }
+     }
+    },
+    {
+     "key": "barra_de_cerveza_y_vino",
+     "es": "Barra de cerveza y vino",
+     "en": "Beer and wine bar",
+     "module": "menu",
+     "unit": "persona",
+     "fuera": {
+      "seccion": "Barras con alcohol",
+      "marcas": [
+       "21+",
+       "alcohol:cerveza",
+       "alcohol:vino"
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "Cobrar barra de cerveza y vino por persona es vender alcohol; sale solo con licencia de licor para eventos verificada y 21+.",
+      "permiso": {
+       "tipo": "licencia de licor del estado para catering o eventos",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "licencia_licor_eventos"
+      }
+     }
+    },
+    {
+     "key": "barra_libre_por_persona",
+     "es": "Barra libre por persona",
+     "en": "Open bar per person",
+     "module": "menu",
+     "unit": "persona",
+     "fuera": {
+      "seccion": "Barras con alcohol",
+      "marcas": [
+       "21+",
+       "alcohol:licor",
+       "alcohol:cerveza",
+       "alcohol:vino"
+      ],
+      "alias": "open bar"
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "Cobrar barra libre por persona es vender alcohol; sale solo con licencia de licor para eventos verificada y 21+.",
+      "permiso": {
+       "tipo": "licencia de licor del estado para catering o eventos",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "licencia_licor_eventos"
+      }
+     }
+    },
+    {
+     "key": "barra_de_micheladas",
+     "es": "Barra de micheladas",
+     "en": "Michelada bar",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Barras con alcohol",
+      "forma": "cotiza",
+      "marcas": [
+       "21+",
+       "alcohol:cerveza"
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "Las micheladas llevan cerveza; venderlas en eventos pide licencia de licor para eventos verificada y 21+.",
+      "permiso": {
+       "tipo": "licencia de licor del estado para catering o eventos",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "licencia_licor_eventos"
+      }
+     }
+    },
+    {
+     "key": "barra_de_coquito",
+     "es": "Barra de coquito",
+     "en": "Coquito bar",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Barras con alcohol",
+      "forma": "cotiza",
+      "marcas": [
+       "21+",
+       "alcohol:licor"
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "El coquito lleva ron; venderlo en eventos pide licencia de licor para eventos verificada y 21+.",
+      "permiso": {
+       "tipo": "licencia de licor del estado para catering o eventos",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "licencia_licor_eventos"
+      }
+     }
+    },
+    {
+     "key": "barra_de_cocteles_sin_alcohol",
+     "es": "Barra de cócteles sin alcohol",
+     "en": "Alcohol-free cocktail bar",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Barras sin alcohol",
+      "forma": "cotiza",
+      "grupos": [
+       {
+        "k": "sabor",
+        "es": "Sabor",
+        "en": "Flavor",
+        "op": [
+         "Mojito sin alcohol",
+         "Piña colada sin alcohol",
+         "Chinola",
+         "Limonada"
+        ],
+        "op_en": [
+         "Virgin mojito",
+         "Virgin piña colada",
+         "Passion fruit",
+         "Lemonade"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "key": "barra_de_aguas_frescas",
+     "es": "Barra de aguas frescas",
+     "en": "Aguas frescas bar",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Barras sin alcohol",
+      "forma": "cotiza",
+      "grupos": [
+       {
+        "k": "sabor",
+        "es": "Sabor",
+        "en": "Flavor",
+        "op": [
+         "Jamaica",
+         "Horchata",
+         "Tamarindo",
+         "Limón"
+        ],
+        "op_en": [
+         "Hibiscus",
+         "Horchata",
+         "Tamarind",
+         "Lime"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "key": "barra_de_cafe_y_chocolate_caliente",
+     "es": "Barra de café y chocolate caliente",
+     "en": "Coffee and hot chocolate bar",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Barras sin alcohol",
+      "forma": "cotiza",
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "barra_de_jugos_naturales",
+     "es": "Barra de jugos naturales",
+     "en": "Fresh juice bar",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Barras sin alcohol",
+      "forma": "cotiza"
+     }
+    },
+    {
+     "key": "montaje_de_barra_con_mesa_y_cristaleria",
+     "es": "Montaje de barra con mesa y cristalería",
+     "en": "Bar setup with table and glassware",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Montaje",
+      "forma": "cotiza"
+     }
+    },
+    {
+     "key": "hielo_y_neveras_para_el_evento",
+     "es": "Hielo y neveras para el evento",
+     "en": "Ice and coolers for the event",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Montaje",
+      "forma": "cotiza"
+     }
+    }
+   ],
+   "fuera": {
+    "pide": {
+     "fecha": "req",
+     "invitados": "req",
+     "edad21": "req",
+     "presupuesto": "opt"
+    },
+    "datos_negocio": [
+     "licencia_plcb",
+     "trae_equipo",
+     "zona_eventos",
+     "capacidad_invitados",
+     "anticipacion_dias",
+     "minimo_pedido",
+     "seguro",
+     "permiso_alimentos"
+    ],
+    "secciones": [
+     {
+      "es": "Barras con alcohol",
+      "en": "Bars with alcohol"
+     },
+     {
+      "es": "Barras sin alcohol",
+      "en": "Alcohol-free bars"
+     },
+     {
+      "es": "Personal",
+      "en": "Staff"
+     },
+     {
+      "es": "Montaje",
+      "en": "Setup"
+     }
+    ],
+    "nota_perfil": "Es un servicio: se cotiza por evento. El bartender por hora sirve el licor que pone el cliente; lo que incluye alcohol va marcado 21+ y solo sale con licencia PLCB verificada.",
+    "sensible": "Alcohol: lo marcado 21+ solo aparece con licencia PLCB verificada; servicio en eventos privados, nunca a menores. Seguro y permisos por revisar.",
+    "normas": [
+     {
+      "estado": "PA",
+      "campo": "sensible",
+      "regla": "La licencia de bebidas alcohólicas del estado (en PA la emite la PLCB) debe estar verificada para ofrecer alcohol, y solo con 21+."
+     },
+     {
+      "estado": "PA",
+      "campo": "nota_perfil",
+      "regla": "La licencia de bebidas alcohólicas del estado (en PA la emite la PLCB) debe estar verificada para ofrecer alcohol, y solo con 21+."
+     }
+    ],
+    "apagado_abogado": [
+     {
+      "key": "bartender_por_hora",
+      "es": "Bartender por hora",
+      "en": "Bartender by the hour",
+      "module": "menu",
+      "unit": "hora",
+      "fuera": {
+       "seccion": "Personal"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Si se puede servir sin licencia el licor que pone el cliente, qué certificación pide cada estado y quién responde por servir a menores o intoxicados es interpretar la ley."
+      }
+     },
+     {
+      "key": "ayudante_de_barra_por_hora",
+      "es": "Ayudante de barra por hora",
+      "en": "Barback by the hour",
+      "module": "menu",
+      "unit": "hora",
+      "fuera": {
+       "seccion": "Personal"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Es la misma duda del bartender por hora: si puede trabajar sin licencia con licor del cliente y quién responde; hay que interpretar la ley de cada estado."
+      }
+     }
+    ]
    }
   },
   {
@@ -1671,6 +4119,20 @@
       "regla": "Permiso de alimentos móvil del estado (PA) y permisos de ubicación por ciudad para vender en unidad móvil."
      }
     ]
+   },
+   "control": {
+    "grupo": "permiso",
+    "porque": "El camión de comida se resuelve con su licencia de alimentos móvil y el permiso de la ciudad donde se para, documentos que puede mostrar.",
+    "permiso": {
+     "tipo": "licencia de alimentos móvil del estado o del condado, más permiso de la ciudad para estacionarse a vender",
+     "reglas": [
+      {
+       "estado": "PA"
+      }
+     ],
+     "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+     "license_kind_propuesta": "licencia_alimentos_movil"
+    }
    }
   },
   {
@@ -1894,814 +4356,20 @@
     ],
     "nota_perfil": "Modalidad, no una línea de productos: lista corta de lo que más vende el ambulante latino. El botón es la ubicación del día; ordenar solo para recoger.",
     "sensible": "Permiso de alimentos y de venta en la vía pública de la ciudad, por revisar."
-   }
-  },
-  {
-   "id": "NEG-FOOD-08",
-   "nombre": "Cocina solo para entrega",
-   "familia": "mostrador",
-   "cta": "pedir",
-   "kinds": [],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Cocinero",
-    "en": "Cook"
    },
-   "servicios": [
-    {
-     "key": "pollo_guisado_con_arroz",
-     "es": "Pollo guisado con arroz",
-     "en": "Stewed chicken with rice",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Platos fuertes",
-      "grupos": [
-       {
-        "k": "arroz",
-        "es": "Arroz",
-        "en": "Rice"
-       },
-       {
-        "k": "frijol",
-        "es": "Habichuelas o frijoles",
-        "en": "Beans"
-       }
-      ]
-     }
-    },
-    {
-     "key": "pernil_con_arroz_y_habichuelas",
-     "es": "Pernil con arroz y habichuelas",
-     "en": "Roast pork with rice and beans",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Platos fuertes",
-      "grupos": [
-       {
-        "k": "arroz",
-        "es": "Arroz",
-        "en": "Rice"
-       },
-       {
-        "k": "frijol",
-        "es": "Habichuelas o frijoles",
-        "en": "Beans"
-       }
-      ],
-      "alias": "pernil con arroz y frijoles"
-     }
-    },
-    {
-     "key": "pica_pollo",
-     "es": "Pica pollo",
-     "en": "Pica pollo, Dominican fried chicken",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Antojitos y frituras",
-      "grupos": [
-       {
-        "k": "lado",
-        "es": "Acompañante",
-        "en": "Side"
-       }
-      ]
-     }
-    },
-    {
-     "key": "tacos_3",
-     "es": "Tacos (3)",
-     "en": "Tacos (3)",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Platos fuertes",
-      "grupos": [
-       {
-        "k": "carne",
-        "es": "Carne",
-        "en": "Meat",
-        "op": [
-         "Asada",
-         "Pastor",
-         "Pollo"
-        ],
-        "op_en": [
-         "Grilled steak",
-         "Al pastor",
-         "Chicken"
-        ]
-       },
-       {
-        "k": "tort",
-        "es": "Tortilla",
-        "en": "Tortilla"
-       },
-       {
-        "k": "salsa",
-        "es": "Salsa",
-        "en": "Sauce"
-       }
-      ]
-     }
-    },
-    {
-     "key": "alitas_de_pollo_10",
-     "es": "Alitas de pollo (10)",
-     "en": "Chicken wings (10)",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Antojitos y frituras",
-      "grupos": [
-       {
-        "k": "salsa_alitas",
-        "es": "Salsa de las alitas",
-        "en": "Wing sauce"
-       },
-       {
-        "k": "aderezo",
-        "es": "Aderezo",
-        "en": "Dressing"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "bandeja_para_20_personas",
-     "es": "Bandeja para 20 personas",
-     "en": "Party tray for 20 people",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Bandejas",
-      "forma": "bandeja",
-      "marcas": [
-       "encargo"
-      ]
-     }
+   "control": {
+    "grupo": "permiso",
+    "porque": "El vendedor ambulante se resuelve con permiso de alimentos y licencia de venta en la vía pública de la ciudad, que puede mostrar.",
+    "permiso": {
+     "tipo": "permiso de alimentos del estado o del condado y licencia de venta ambulante de la ciudad",
+     "reglas": [
+      {
+       "estado": "PA"
+      }
+     ],
+     "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+     "license_kind_propuesta": "licencia_venta_ambulante"
     }
-   ],
-   "fuera": {
-    "boton": "ordenar",
-    "pide": {
-     "alergias": "opt"
-    },
-    "datos_negocio": [
-     "permiso_alimentos",
-     "entrega_propia",
-     "zona_entrega",
-     "minimo_pedido",
-     "abre_tarde",
-     "menu_del_dia"
-    ],
-    "secciones": [
-     {
-      "es": "Platos fuertes",
-      "en": "Main dishes"
-     },
-     {
-      "es": "Antojitos y frituras",
-      "en": "Snacks and fried foods"
-     },
-     {
-      "es": "Bandejas",
-      "en": "Party trays"
-     }
-    ],
-    "nota_perfil": "Es una modalidad (sin local para comer ni recoger), no una cocina de un país: lista corta de platos que viajan bien; cada negocio agrega los de su cocina.",
-    "sensible": "Cocina sin local abierto al público: requiere permiso de alimentos de Pensilvania, por revisar antes de abrir.",
-    "dudas": [
-     "¿La cocina solo para entrega puede ofrecer también recoger en un punto, sin atención al público?"
-    ],
-    "normas": [
-     {
-      "estado": "PA",
-      "campo": "sensible",
-      "regla": "Permiso de alimentos del estado (PA) requerido para cocinar o vender comida; por revisar antes de abrir."
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-FOOD-09",
-   "nombre": "Mexicana",
-   "familia": "mesa",
-   "cta": "pedir",
-   "kinds": [],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Cocinero",
-    "en": "Cook"
-   },
-   "servicios": [
-    {
-     "key": "tacos_3",
-     "es": "Tacos (3)",
-     "en": "Tacos (3)",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Tacos y antojitos",
-      "grupos": [
-       {
-        "k": "carne",
-        "es": "Carne",
-        "en": "Meat",
-        "op": [
-         "Asada",
-         "Pastor",
-         "Carnitas",
-         "Pollo",
-         "Chorizo",
-         "Lengua"
-        ],
-        "op_en": [
-         "Grilled steak",
-         "Al pastor",
-         "Carnitas",
-         "Chicken",
-         "Chorizo",
-         "Beef tongue"
-        ]
-       },
-       {
-        "k": "tort",
-        "es": "Tortilla",
-        "en": "Tortilla"
-       },
-       {
-        "k": "salsa",
-        "es": "Salsa",
-        "en": "Sauce"
-       }
-      ]
-     }
-    },
-    {
-     "key": "tacos_de_birria_con_consome_3",
-     "es": "Tacos de birria con consomé (3)",
-     "en": "Birria tacos with consommé (3)",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Tacos y antojitos",
-      "grupos": [
-       {
-        "k": "salsa",
-        "es": "Salsa",
-        "en": "Sauce"
-       },
-       {
-        "k": "pica",
-        "es": "Picante",
-        "en": "Spice"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "burrito",
-     "es": "Burrito",
-     "en": "Burrito",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Platos fuertes",
-      "grupos": [
-       {
-        "k": "carne",
-        "es": "Carne",
-        "en": "Meat",
-        "op": [
-         "Asada",
-         "Pastor",
-         "Carnitas",
-         "Pollo",
-         "Chorizo"
-        ],
-        "op_en": [
-         "Grilled steak",
-         "Al pastor",
-         "Carnitas",
-         "Chicken",
-         "Chorizo"
-        ]
-       },
-       {
-        "k": "frijol",
-        "es": "Habichuelas o frijoles",
-        "en": "Beans"
-       },
-       {
-        "k": "extra",
-        "es": "Extras",
-        "en": "Add-ons"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "quesadilla",
-     "es": "Quesadilla",
-     "en": "Quesadilla",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Tacos y antojitos",
-      "grupos": [
-       {
-        "k": "carne",
-        "es": "Carne",
-        "en": "Meat",
-        "op": [
-         "Queso solo",
-         "Asada",
-         "Pastor",
-         "Pollo",
-         "Chorizo"
-        ],
-        "op_en": [
-         "Cheese only",
-         "Grilled steak",
-         "Al pastor",
-         "Chicken",
-         "Chorizo"
-        ]
-       },
-       {
-        "k": "tort",
-        "es": "Tortilla",
-        "en": "Tortilla"
-       },
-       {
-        "k": "salsa",
-        "es": "Salsa",
-        "en": "Sauce"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "torta",
-     "es": "Torta",
-     "en": "Torta, Mexican sandwich",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Platos fuertes",
-      "grupos": [
-       {
-        "k": "carne",
-        "es": "Carne",
-        "en": "Meat",
-        "op": [
-         "Milanesa",
-         "Pastor",
-         "Asada",
-         "Pollo",
-         "Jamón"
-        ],
-        "op_en": [
-         "Breaded steak",
-         "Al pastor",
-         "Grilled steak",
-         "Chicken",
-         "Ham"
-        ]
-       },
-       {
-        "k": "pica",
-        "es": "Picante",
-        "en": "Spice"
-       },
-       {
-        "k": "quita",
-        "es": "Sin",
-        "en": "Without"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "tamales_3",
-     "es": "Tamales (3)",
-     "en": "Tamales (3)",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Tacos y antojitos",
-      "grupos": [
-       {
-        "k": "relleno",
-        "es": "Relleno",
-        "en": "Filling",
-        "op": [
-         "Pollo con salsa verde",
-         "Puerco con salsa roja",
-         "Rajas con queso",
-         "Dulce"
-        ],
-        "op_en": [
-         "Chicken with green sauce",
-         "Pork with red sauce",
-         "Peppers and cheese",
-         "Sweet"
-        ]
-       },
-       {
-        "k": "salsa",
-        "es": "Salsa",
-        "en": "Sauce"
-       }
-      ]
-     }
-    },
-    {
-     "key": "pozole",
-     "es": "Pozole",
-     "en": "Pozole, pork and hominy soup",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Sopas y caldos",
-      "grupos": [
-       {
-        "k": "pica",
-        "es": "Picante",
-        "en": "Spice"
-       }
-      ]
-     }
-    },
-    {
-     "key": "menudo",
-     "es": "Menudo",
-     "en": "Menudo, tripe soup",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Sopas y caldos",
-      "grupos": [
-       {
-        "k": "pica",
-        "es": "Picante",
-        "en": "Spice"
-       },
-       {
-        "k": "extra",
-        "es": "Extras",
-        "en": "Add-ons"
-       }
-      ],
-      "alias": "pancita"
-     }
-    },
-    {
-     "key": "enchiladas_3",
-     "es": "Enchiladas (3)",
-     "en": "Enchiladas (3)",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Platos fuertes",
-      "grupos": [
-       {
-        "k": "relleno",
-        "es": "Relleno",
-        "en": "Filling",
-        "op": [
-         "Pollo",
-         "Queso",
-         "Res"
-        ],
-        "op_en": [
-         "Chicken",
-         "Cheese",
-         "Beef"
-        ]
-       },
-       {
-        "k": "salsa",
-        "es": "Salsa",
-        "en": "Sauce"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "chilaquiles",
-     "es": "Chilaquiles",
-     "en": "Chilaquiles",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Desayunos",
-      "grupos": [
-       {
-        "k": "salsa",
-        "es": "Salsa",
-        "en": "Sauce"
-       },
-       {
-        "k": "huevos",
-        "es": "Huevos",
-        "en": "Eggs"
-       },
-       {
-        "k": "extra",
-        "es": "Extras",
-        "en": "Add-ons"
-       }
-      ],
-      "marcas": [
-       "lac",
-       "hue"
-      ]
-     }
-    },
-    {
-     "key": "huevos_rancheros",
-     "es": "Huevos rancheros",
-     "en": "Huevos rancheros",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Desayunos",
-      "grupos": [
-       {
-        "k": "pica",
-        "es": "Picante",
-        "en": "Spice"
-       },
-       {
-        "k": "frijol",
-        "es": "Habichuelas o frijoles",
-        "en": "Beans"
-       }
-      ],
-      "marcas": [
-       "hue",
-       "pica"
-      ]
-     }
-    },
-    {
-     "key": "pollo_en_mole_poblano",
-     "es": "Pollo en mole poblano",
-     "en": "Chicken in mole poblano sauce",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Platos fuertes",
-      "grupos": [
-       {
-        "k": "arroz",
-        "es": "Arroz",
-        "en": "Rice"
-       },
-       {
-        "k": "frijol",
-        "es": "Habichuelas o frijoles",
-        "en": "Beans"
-       }
-      ],
-      "marcas": [
-       "nuez"
-      ],
-      "alias": "mole de pollo"
-     }
-    },
-    {
-     "key": "flautas_3",
-     "es": "Flautas (3)",
-     "en": "Flautas, rolled crispy tacos (3)",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Tacos y antojitos",
-      "grupos": [
-       {
-        "k": "relleno",
-        "es": "Relleno",
-        "en": "Filling",
-        "op": [
-         "Pollo",
-         "Res",
-         "Papa"
-        ],
-        "op_en": [
-         "Chicken",
-         "Beef",
-         "Potato"
-        ]
-       },
-       {
-        "k": "salsa",
-        "es": "Salsa",
-        "en": "Sauce"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ],
-      "alias": "tacos dorados"
-     }
-    },
-    {
-     "key": "arroz_y_frijoles",
-     "es": "Arroz y frijoles",
-     "en": "Rice and beans",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Acompañantes",
-      "grupos": [
-       {
-        "k": "frijol",
-        "es": "Habichuelas o frijoles",
-        "en": "Beans"
-       }
-      ]
-     }
-    },
-    {
-     "key": "guacamole_con_totopos",
-     "es": "Guacamole con totopos",
-     "en": "Guacamole with tortilla chips",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Acompañantes",
-      "grupos": [
-       {
-        "k": "pica",
-        "es": "Picante",
-        "en": "Spice"
-       }
-      ],
-      "marcas": [
-       "sg"
-      ]
-     }
-    },
-    {
-     "key": "agua_fresca",
-     "es": "Agua fresca",
-     "en": "Agua fresca",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Postres y bebidas",
-      "grupos": [
-       {
-        "k": "sabor",
-        "es": "Sabor",
-        "en": "Flavor",
-        "op": [
-         "Horchata",
-         "Jamaica",
-         "Tamarindo",
-         "Sandía"
-        ],
-        "op_en": [
-         "Horchata",
-         "Hibiscus",
-         "Tamarind",
-         "Watermelon"
-        ]
-       },
-       {
-        "k": "vaso",
-        "es": "Vaso",
-        "en": "Cup"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ]
-     }
-    },
-    {
-     "key": "churros_3",
-     "es": "Churros (3)",
-     "en": "Churros (3)",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Postres y bebidas",
-      "marcas": [
-       "hue",
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "bandeja_de_tacos_para_20_personas",
-     "es": "Bandeja de tacos para 20 personas",
-     "en": "Taco party tray for 20 people",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Tacos y antojitos",
-      "forma": "bandeja",
-      "grupos": [
-       {
-        "k": "carne",
-        "es": "Carne",
-        "en": "Meat",
-        "op": [
-         "Asada",
-         "Pastor",
-         "Carnitas",
-         "Pollo"
-        ],
-        "op_en": [
-         "Grilled steak",
-         "Al pastor",
-         "Carnitas",
-         "Chicken"
-        ]
-       },
-       {
-        "k": "salsa",
-        "es": "Salsa",
-        "en": "Sauce"
-       }
-      ],
-      "marcas": [
-       "encargo"
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "ordenar",
-    "boton2": "reservar_mesa",
-    "pide": {
-     "alergias": "opt"
-    },
-    "datos_negocio": [
-     "cocina_pais",
-     "comer_aqui",
-     "para_llevar",
-     "entrega_propia",
-     "catering",
-     "reserva_mesa",
-     "abre_tarde",
-     "desayuno"
-    ],
-    "secciones": [
-     {
-      "es": "Tacos y antojitos",
-      "en": "Tacos and street food"
-     },
-     {
-      "es": "Platos fuertes",
-      "en": "Main dishes"
-     },
-     {
-      "es": "Sopas y caldos",
-      "en": "Soups and broths"
-     },
-     {
-      "es": "Desayunos",
-      "en": "Breakfast"
-     },
-     {
-      "es": "Acompañantes",
-      "en": "Sides"
-     },
-     {
-      "es": "Postres y bebidas",
-      "en": "Desserts and drinks"
-     }
-    ],
-    "nota_perfil": "Restaurante de mesa; los tacos y antojitos se piden por orden y la bandeja de tacos con anticipación."
    }
   },
   {
@@ -3539,6 +5207,621 @@
     "dudas": [
      "¿Los pasteles se ofrecen todo el año o solo en Navidad y por encargo?"
     ]
+   }
+  },
+  {
+   "id": "NEG-FOOD-09",
+   "nombre": "Mexicana",
+   "familia": "mesa",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Cocinero",
+    "en": "Cook"
+   },
+   "servicios": [
+    {
+     "key": "tacos_3",
+     "es": "Tacos (3)",
+     "en": "Tacos (3)",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Tacos y antojitos",
+      "grupos": [
+       {
+        "k": "carne",
+        "es": "Carne",
+        "en": "Meat",
+        "op": [
+         "Asada",
+         "Pastor",
+         "Carnitas",
+         "Pollo",
+         "Chorizo",
+         "Lengua"
+        ],
+        "op_en": [
+         "Grilled steak",
+         "Al pastor",
+         "Carnitas",
+         "Chicken",
+         "Chorizo",
+         "Beef tongue"
+        ]
+       },
+       {
+        "k": "tort",
+        "es": "Tortilla",
+        "en": "Tortilla"
+       },
+       {
+        "k": "salsa",
+        "es": "Salsa",
+        "en": "Sauce"
+       }
+      ]
+     }
+    },
+    {
+     "key": "tacos_de_birria_con_consome_3",
+     "es": "Tacos de birria con consomé (3)",
+     "en": "Birria tacos with consommé (3)",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Tacos y antojitos",
+      "grupos": [
+       {
+        "k": "salsa",
+        "es": "Salsa",
+        "en": "Sauce"
+       },
+       {
+        "k": "pica",
+        "es": "Picante",
+        "en": "Spice"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "burrito",
+     "es": "Burrito",
+     "en": "Burrito",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Platos fuertes",
+      "grupos": [
+       {
+        "k": "carne",
+        "es": "Carne",
+        "en": "Meat",
+        "op": [
+         "Asada",
+         "Pastor",
+         "Carnitas",
+         "Pollo",
+         "Chorizo"
+        ],
+        "op_en": [
+         "Grilled steak",
+         "Al pastor",
+         "Carnitas",
+         "Chicken",
+         "Chorizo"
+        ]
+       },
+       {
+        "k": "frijol",
+        "es": "Habichuelas o frijoles",
+        "en": "Beans"
+       },
+       {
+        "k": "extra",
+        "es": "Extras",
+        "en": "Add-ons"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "quesadilla",
+     "es": "Quesadilla",
+     "en": "Quesadilla",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Tacos y antojitos",
+      "grupos": [
+       {
+        "k": "carne",
+        "es": "Carne",
+        "en": "Meat",
+        "op": [
+         "Queso solo",
+         "Asada",
+         "Pastor",
+         "Pollo",
+         "Chorizo"
+        ],
+        "op_en": [
+         "Cheese only",
+         "Grilled steak",
+         "Al pastor",
+         "Chicken",
+         "Chorizo"
+        ]
+       },
+       {
+        "k": "tort",
+        "es": "Tortilla",
+        "en": "Tortilla"
+       },
+       {
+        "k": "salsa",
+        "es": "Salsa",
+        "en": "Sauce"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "torta",
+     "es": "Torta",
+     "en": "Torta, Mexican sandwich",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Platos fuertes",
+      "grupos": [
+       {
+        "k": "carne",
+        "es": "Carne",
+        "en": "Meat",
+        "op": [
+         "Milanesa",
+         "Pastor",
+         "Asada",
+         "Pollo",
+         "Jamón"
+        ],
+        "op_en": [
+         "Breaded steak",
+         "Al pastor",
+         "Grilled steak",
+         "Chicken",
+         "Ham"
+        ]
+       },
+       {
+        "k": "pica",
+        "es": "Picante",
+        "en": "Spice"
+       },
+       {
+        "k": "quita",
+        "es": "Sin",
+        "en": "Without"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "tamales_3",
+     "es": "Tamales (3)",
+     "en": "Tamales (3)",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Tacos y antojitos",
+      "grupos": [
+       {
+        "k": "relleno",
+        "es": "Relleno",
+        "en": "Filling",
+        "op": [
+         "Pollo con salsa verde",
+         "Puerco con salsa roja",
+         "Rajas con queso",
+         "Dulce"
+        ],
+        "op_en": [
+         "Chicken with green sauce",
+         "Pork with red sauce",
+         "Peppers and cheese",
+         "Sweet"
+        ]
+       },
+       {
+        "k": "salsa",
+        "es": "Salsa",
+        "en": "Sauce"
+       }
+      ]
+     }
+    },
+    {
+     "key": "pozole",
+     "es": "Pozole",
+     "en": "Pozole, pork and hominy soup",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Sopas y caldos",
+      "grupos": [
+       {
+        "k": "pica",
+        "es": "Picante",
+        "en": "Spice"
+       }
+      ]
+     }
+    },
+    {
+     "key": "menudo",
+     "es": "Menudo",
+     "en": "Menudo, tripe soup",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Sopas y caldos",
+      "grupos": [
+       {
+        "k": "pica",
+        "es": "Picante",
+        "en": "Spice"
+       },
+       {
+        "k": "extra",
+        "es": "Extras",
+        "en": "Add-ons"
+       }
+      ],
+      "alias": "pancita"
+     }
+    },
+    {
+     "key": "enchiladas_3",
+     "es": "Enchiladas (3)",
+     "en": "Enchiladas (3)",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Platos fuertes",
+      "grupos": [
+       {
+        "k": "relleno",
+        "es": "Relleno",
+        "en": "Filling",
+        "op": [
+         "Pollo",
+         "Queso",
+         "Res"
+        ],
+        "op_en": [
+         "Chicken",
+         "Cheese",
+         "Beef"
+        ]
+       },
+       {
+        "k": "salsa",
+        "es": "Salsa",
+        "en": "Sauce"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "chilaquiles",
+     "es": "Chilaquiles",
+     "en": "Chilaquiles",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Desayunos",
+      "grupos": [
+       {
+        "k": "salsa",
+        "es": "Salsa",
+        "en": "Sauce"
+       },
+       {
+        "k": "huevos",
+        "es": "Huevos",
+        "en": "Eggs"
+       },
+       {
+        "k": "extra",
+        "es": "Extras",
+        "en": "Add-ons"
+       }
+      ],
+      "marcas": [
+       "lac",
+       "hue"
+      ]
+     }
+    },
+    {
+     "key": "huevos_rancheros",
+     "es": "Huevos rancheros",
+     "en": "Huevos rancheros",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Desayunos",
+      "grupos": [
+       {
+        "k": "pica",
+        "es": "Picante",
+        "en": "Spice"
+       },
+       {
+        "k": "frijol",
+        "es": "Habichuelas o frijoles",
+        "en": "Beans"
+       }
+      ],
+      "marcas": [
+       "hue",
+       "pica"
+      ]
+     }
+    },
+    {
+     "key": "pollo_en_mole_poblano",
+     "es": "Pollo en mole poblano",
+     "en": "Chicken in mole poblano sauce",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Platos fuertes",
+      "grupos": [
+       {
+        "k": "arroz",
+        "es": "Arroz",
+        "en": "Rice"
+       },
+       {
+        "k": "frijol",
+        "es": "Habichuelas o frijoles",
+        "en": "Beans"
+       }
+      ],
+      "marcas": [
+       "nuez"
+      ],
+      "alias": "mole de pollo"
+     }
+    },
+    {
+     "key": "flautas_3",
+     "es": "Flautas (3)",
+     "en": "Flautas, rolled crispy tacos (3)",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Tacos y antojitos",
+      "grupos": [
+       {
+        "k": "relleno",
+        "es": "Relleno",
+        "en": "Filling",
+        "op": [
+         "Pollo",
+         "Res",
+         "Papa"
+        ],
+        "op_en": [
+         "Chicken",
+         "Beef",
+         "Potato"
+        ]
+       },
+       {
+        "k": "salsa",
+        "es": "Salsa",
+        "en": "Sauce"
+       }
+      ],
+      "marcas": [
+       "lac"
+      ],
+      "alias": "tacos dorados"
+     }
+    },
+    {
+     "key": "arroz_y_frijoles",
+     "es": "Arroz y frijoles",
+     "en": "Rice and beans",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Acompañantes",
+      "grupos": [
+       {
+        "k": "frijol",
+        "es": "Habichuelas o frijoles",
+        "en": "Beans"
+       }
+      ]
+     }
+    },
+    {
+     "key": "guacamole_con_totopos",
+     "es": "Guacamole con totopos",
+     "en": "Guacamole with tortilla chips",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Acompañantes",
+      "grupos": [
+       {
+        "k": "pica",
+        "es": "Picante",
+        "en": "Spice"
+       }
+      ],
+      "marcas": [
+       "sg"
+      ]
+     }
+    },
+    {
+     "key": "agua_fresca",
+     "es": "Agua fresca",
+     "en": "Agua fresca",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Postres y bebidas",
+      "grupos": [
+       {
+        "k": "sabor",
+        "es": "Sabor",
+        "en": "Flavor",
+        "op": [
+         "Horchata",
+         "Jamaica",
+         "Tamarindo",
+         "Sandía"
+        ],
+        "op_en": [
+         "Horchata",
+         "Hibiscus",
+         "Tamarind",
+         "Watermelon"
+        ]
+       },
+       {
+        "k": "vaso",
+        "es": "Vaso",
+        "en": "Cup"
+       },
+       {
+        "k": "hielo",
+        "es": "Hielo",
+        "en": "Ice"
+       }
+      ]
+     }
+    },
+    {
+     "key": "churros_3",
+     "es": "Churros (3)",
+     "en": "Churros (3)",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Postres y bebidas",
+      "marcas": [
+       "hue",
+       "lac"
+      ]
+     }
+    },
+    {
+     "key": "bandeja_de_tacos_para_20_personas",
+     "es": "Bandeja de tacos para 20 personas",
+     "en": "Taco party tray for 20 people",
+     "module": "menu",
+     "unit": "u",
+     "fuera": {
+      "seccion": "Tacos y antojitos",
+      "forma": "bandeja",
+      "grupos": [
+       {
+        "k": "carne",
+        "es": "Carne",
+        "en": "Meat",
+        "op": [
+         "Asada",
+         "Pastor",
+         "Carnitas",
+         "Pollo"
+        ],
+        "op_en": [
+         "Grilled steak",
+         "Al pastor",
+         "Carnitas",
+         "Chicken"
+        ]
+       },
+       {
+        "k": "salsa",
+        "es": "Salsa",
+        "en": "Sauce"
+       }
+      ],
+      "marcas": [
+       "encargo"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "ordenar",
+    "boton2": "reservar_mesa",
+    "pide": {
+     "alergias": "opt"
+    },
+    "datos_negocio": [
+     "cocina_pais",
+     "comer_aqui",
+     "para_llevar",
+     "entrega_propia",
+     "catering",
+     "reserva_mesa",
+     "abre_tarde",
+     "desayuno"
+    ],
+    "secciones": [
+     {
+      "es": "Tacos y antojitos",
+      "en": "Tacos and street food"
+     },
+     {
+      "es": "Platos fuertes",
+      "en": "Main dishes"
+     },
+     {
+      "es": "Sopas y caldos",
+      "en": "Soups and broths"
+     },
+     {
+      "es": "Desayunos",
+      "en": "Breakfast"
+     },
+     {
+      "es": "Acompañantes",
+      "en": "Sides"
+     },
+     {
+      "es": "Postres y bebidas",
+      "en": "Desserts and drinks"
+     }
+    ],
+    "nota_perfil": "Restaurante de mesa; los tacos y antojitos se piden por orden y la bandeja de tacos con anticipación."
    }
   },
   {
@@ -7178,6 +9461,20 @@
        "21+",
        "alcohol:vino"
       ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "La copa de vino sale solo si el restaurante tiene su licencia de licor verificada y se confirma 21+.",
+      "permiso": {
+       "tipo": "licencia de licor del estado",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind": "pa_plcb_food"
+      }
      }
     }
    ],
@@ -8996,6 +11293,20 @@
        "21+",
        "alcohol:vino"
       ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "La sangría lleva vino; sale solo con la licencia de licor del restaurante verificada y confirmación 21+.",
+      "permiso": {
+       "tipo": "licencia de licor del estado",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind": "pa_plcb_food"
+      }
      }
     }
    ],
@@ -16113,6 +18424,20 @@
       "regla": "Permiso de alimentos del estado (PA) requerido para cocinar o vender comida; por revisar antes de abrir."
      }
     ]
+   },
+   "control": {
+    "grupo": "permiso",
+    "porque": "El repostero que hornea en casa necesita registro de alimentos casero o licencia de alimentos; es un documento que puede mostrar.",
+    "permiso": {
+     "tipo": "licencia o registro de alimentos hechos en casa (cottage food) del estado o del condado",
+     "reglas": [
+      {
+       "estado": "PA"
+      }
+     ],
+     "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+     "license_kind_propuesta": "licencia_alimentos_casa"
+    }
    }
   },
   {
@@ -16716,6 +19041,20 @@
       "regla": "Permiso de alimentos del estado (PA) requerido para cocinar o vender comida; por revisar antes de abrir."
      }
     ]
+   },
+   "control": {
+    "grupo": "permiso",
+    "porque": "Decorar pasteles en casa para vender es cocina casera; se resuelve con el registro o licencia de alimentos casera del estado.",
+    "permiso": {
+     "tipo": "licencia o registro de alimentos hechos en casa (cottage food) del estado o del condado",
+     "reglas": [
+      {
+       "estado": "PA"
+      }
+     ],
+     "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+     "license_kind_propuesta": "licencia_alimentos_casa"
+    }
    }
   },
   {
@@ -17792,2097 +20131,6 @@
     "nota_perfil": "Antojitos que se preparan al momento y dulces o botanas por bolsa, para recoger.",
     "dudas": [
      "Tostilocos suena a marca pero es el nombre con que se pide el antojito: ¿se queda así?"
-    ]
-   }
-  },
-  {
-   "id": "NEG-FOOD-48",
-   "nombre": "Jugos y batidos",
-   "familia": "mostrador",
-   "cta": "pedir",
-   "kinds": [],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Barista de jugos",
-    "en": "Juice bar attendant"
-   },
-   "servicios": [
-    {
-     "key": "jugo_de_naranja_natural",
-     "es": "Jugo de naranja natural",
-     "en": "Fresh orange juice",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Jugos naturales",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ]
-     }
-    },
-    {
-     "key": "morir_sonando",
-     "es": "Morir soñando",
-     "en": "Morir soñando, orange juice and milk",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Tradicionales",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "batido_de_mamey",
-     "es": "Batido de mamey",
-     "en": "Mamey shake",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Batidos",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "leche",
-        "es": "Leche",
-        "en": "Milk"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ],
-      "alias": "zapote, licuado de mamey"
-     }
-    },
-    {
-     "key": "batido_de_fresa",
-     "es": "Batido de fresa",
-     "en": "Strawberry shake",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Batidos",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "leche",
-        "es": "Leche",
-        "en": "Milk"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ],
-      "alias": "licuado de fresa"
-     }
-    },
-    {
-     "key": "jugo_de_chinola",
-     "es": "Jugo de chinola",
-     "en": "Passion fruit juice",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Jugos naturales",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ],
-      "alias": "maracuyá, parcha"
-     }
-    },
-    {
-     "key": "batido_de_guineo",
-     "es": "Batido de guineo",
-     "en": "Banana shake",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Batidos",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "leche",
-        "es": "Leche",
-        "en": "Milk"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ],
-      "alias": "banano, licuado de plátano"
-     }
-    },
-    {
-     "key": "jugo_de_zanahoria",
-     "es": "Jugo de zanahoria",
-     "en": "Carrot juice",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Jugos naturales",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ]
-     }
-    },
-    {
-     "key": "batido_de_lechosa",
-     "es": "Batido de lechosa",
-     "en": "Papaya shake",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Batidos",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "leche",
-        "es": "Leche",
-        "en": "Milk"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ],
-      "alias": "papaya"
-     }
-    },
-    {
-     "key": "jugo_de_pina",
-     "es": "Jugo de piña",
-     "en": "Pineapple juice",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Jugos naturales",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ]
-     }
-    },
-    {
-     "key": "avena_fria",
-     "es": "Avena fría",
-     "en": "Avena (cold oat and milk drink)",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Tradicionales",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "jugo_de_tamarindo",
-     "es": "Jugo de tamarindo",
-     "en": "Tamarind juice",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Jugos naturales",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ]
-     }
-    },
-    {
-     "key": "jugo_de_guanabana",
-     "es": "Jugo de guanábana",
-     "en": "Soursop juice",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Jugos naturales",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ]
-     }
-    },
-    {
-     "key": "batido_de_mango",
-     "es": "Batido de mango",
-     "en": "Mango shake",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Batidos",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "leche",
-        "es": "Leche",
-        "en": "Milk"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ],
-      "alias": "licuado de mango"
-     }
-    },
-    {
-     "key": "jarra_de_jugo_natural",
-     "es": "Jarra de jugo natural",
-     "en": "Pitcher of fresh juice",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Para fiestas",
-      "forma": "bandeja",
-      "grupos": [
-       {
-        "k": "sabor",
-        "es": "Sabor",
-        "en": "Flavor",
-        "op": [
-         "Naranja",
-         "Chinola",
-         "Piña",
-         "Tamarindo"
-        ],
-        "op_en": [
-         "Orange",
-         "Passion fruit",
-         "Pineapple",
-         "Tamarind"
-        ]
-       }
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "ordenar",
-    "pide": {
-     "alergias": "opt"
-    },
-    "datos_negocio": [
-     "para_llevar",
-     "comer_aqui",
-     "entrega_propia",
-     "opciones_veg",
-     "efectivo",
-     "abre_tarde"
-    ],
-    "secciones": [
-     {
-      "es": "Jugos naturales",
-      "en": "Fresh juices"
-     },
-     {
-      "es": "Batidos",
-      "en": "Shakes"
-     },
-     {
-      "es": "Tradicionales",
-      "en": "Traditional drinks"
-     },
-     {
-      "es": "Para fiestas",
-      "en": "For parties"
-     }
-    ],
-    "nota_perfil": "Mostrador: se pide el vaso, el tamaño y el azúcar, y se recoge o se entrega; sin reserva de mesa."
-   }
-  },
-  {
-   "id": "NEG-FOOD-49",
-   "nombre": "Cafetería",
-   "familia": "mostrador",
-   "cta": "pedir",
-   "kinds": [],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Barista",
-    "en": "Barista"
-   },
-   "servicios": [
-    {
-     "key": "cafe_con_leche",
-     "es": "Café con leche",
-     "en": "Café con leche",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Café caliente",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "leche",
-        "es": "Leche",
-        "en": "Milk"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "cafecito",
-     "es": "Cafecito",
-     "en": "Cafecito (sweet espresso shot)",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Café caliente",
-      "grupos": [
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       }
-      ]
-     }
-    },
-    {
-     "key": "cafe_negro",
-     "es": "Café negro",
-     "en": "Black coffee",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Café caliente",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       }
-      ]
-     }
-    },
-    {
-     "key": "cortadito",
-     "es": "Cortadito",
-     "en": "Cortadito (espresso with steamed milk)",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Café caliente",
-      "grupos": [
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "leche",
-        "es": "Leche",
-        "en": "Milk"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "latte",
-     "es": "Latte",
-     "en": "Latte",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Café caliente",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "leche",
-        "es": "Leche",
-        "en": "Milk"
-       },
-       {
-        "k": "temp",
-        "es": "Temperatura",
-        "en": "Temperature"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "capuchino",
-     "es": "Capuchino",
-     "en": "Cappuccino",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Café caliente",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "leche",
-        "es": "Leche",
-        "en": "Milk"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "cafe_americano",
-     "es": "Café americano",
-     "en": "Americano",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Café caliente",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       }
-      ]
-     }
-    },
-    {
-     "key": "cafe_con_leche_frio",
-     "es": "Café con leche frío",
-     "en": "Iced café con leche",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Café frío",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "leche",
-        "es": "Leche",
-        "en": "Milk"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "frappe_de_cafe",
-     "es": "Frappé de café",
-     "en": "Coffee frappé",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Café frío",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "chocolate_caliente",
-     "es": "Chocolate caliente",
-     "en": "Hot chocolate",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Otras bebidas",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "leche",
-        "es": "Leche",
-        "en": "Milk"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "te_caliente",
-     "es": "Té caliente",
-     "en": "Hot tea",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Otras bebidas",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       }
-      ]
-     }
-    },
-    {
-     "key": "pastelito_de_guayaba",
-     "es": "Pastelito de guayaba",
-     "en": "Guava pastelito",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Pastelitos y sándwiches",
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "sandwich_de_jamon_y_queso",
-     "es": "Sándwich de jamón y queso",
-     "en": "Ham and cheese sandwich",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Pastelitos y sándwiches",
-      "grupos": [
-       {
-        "k": "quita",
-        "es": "Sin",
-        "en": "Without"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "cafe_molido",
-     "es": "Café molido",
-     "en": "Ground coffee (by the pound)",
-     "module": "menu",
-     "unit": "lb",
-     "fuera": {
-      "seccion": "Café para la casa"
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "ordenar",
-    "pide": {
-     "alergias": "opt"
-    },
-    "datos_negocio": [
-     "para_llevar",
-     "comer_aqui",
-     "desayuno",
-     "abre_tarde",
-     "efectivo",
-     "entrega_propia"
-    ],
-    "secciones": [
-     {
-      "es": "Café caliente",
-      "en": "Hot coffee"
-     },
-     {
-      "es": "Café frío",
-      "en": "Iced coffee"
-     },
-     {
-      "es": "Otras bebidas",
-      "en": "Other drinks"
-     },
-     {
-      "es": "Pastelitos y sándwiches",
-      "en": "Pastries and sandwiches"
-     },
-     {
-      "es": "Café para la casa",
-      "en": "Coffee to take home"
-     }
-    ],
-    "nota_perfil": "Mostrador: bebida con tamaño, leche y azúcar, más algo para acompañar; recoger o entrega."
-   }
-  },
-  {
-   "id": "NEG-FOOD-50",
-   "nombre": "Bebidas especiales",
-   "familia": "mostrador",
-   "cta": "pedir",
-   "kinds": [],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Barista",
-    "en": "Barista"
-   },
-   "servicios": [
-    {
-     "key": "te_de_burbujas_con_leche",
-     "es": "Té de burbujas con leche",
-     "en": "Milk bubble tea",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Tés con perlas",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "perlas",
-        "es": "Perlas y adiciones",
-        "en": "Toppings"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ],
-      "alias": "boba"
-     }
-    },
-    {
-     "key": "te_de_mango_con_perlas",
-     "es": "Té de mango con perlas",
-     "en": "Mango bubble tea",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Tés con perlas",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "perlas",
-        "es": "Perlas y adiciones",
-        "en": "Toppings"
-       }
-      ]
-     }
-    },
-    {
-     "key": "te_de_taro_con_perlas",
-     "es": "Té de taro con perlas",
-     "en": "Taro bubble tea",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Tés con perlas",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "perlas",
-        "es": "Perlas y adiciones",
-        "en": "Toppings"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "te_helado_de_fresa",
-     "es": "Té helado de fresa",
-     "en": "Strawberry fruit tea",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Tés con perlas",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "perlas",
-        "es": "Perlas y adiciones",
-        "en": "Toppings"
-       }
-      ]
-     }
-    },
-    {
-     "key": "mangonada",
-     "es": "Mangonada",
-     "en": "Mangonada, mango slush with chamoy",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Antojos fríos",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "pica",
-        "es": "Picante",
-        "en": "Spice"
-       }
-      ],
-      "marcas": [
-       "pica"
-      ]
-     }
-    },
-    {
-     "key": "chamoyada",
-     "es": "Chamoyada",
-     "en": "Chamoyada, fruit slush with chamoy",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Antojos fríos",
-      "grupos": [
-       {
-        "k": "sabor",
-        "es": "Sabor",
-        "en": "Flavor",
-        "op": [
-         "Mango",
-         "Fresa",
-         "Piña",
-         "Sandía"
-        ],
-        "op_en": [
-         "Mango",
-         "Strawberry",
-         "Pineapple",
-         "Watermelon"
-        ]
-       },
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "pica",
-        "es": "Picante",
-        "en": "Spice"
-       }
-      ],
-      "marcas": [
-       "pica"
-      ]
-     }
-    },
-    {
-     "key": "limonada_de_fresa",
-     "es": "Limonada de fresa",
-     "en": "Strawberry lemonade",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Limonadas y frozen",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ]
-     }
-    },
-    {
-     "key": "limonada_de_coco",
-     "es": "Limonada de coco",
-     "en": "Coconut lemonade",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Limonadas y frozen",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ]
-     }
-    },
-    {
-     "key": "limonada_frozen",
-     "es": "Limonada frozen",
-     "en": "Frozen lemonade",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Limonadas y frozen",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       }
-      ]
-     }
-    },
-    {
-     "key": "limonada_de_chinola",
-     "es": "Limonada de chinola",
-     "en": "Passion fruit lemonade",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Limonadas y frozen",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ],
-      "alias": "maracuyá, parcha"
-     }
-    },
-    {
-     "key": "frappe_de_chocolate",
-     "es": "Frappé de chocolate",
-     "en": "Chocolate frappé",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Antojos fríos",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "pina_colada_sin_alcohol",
-     "es": "Piña colada sin alcohol",
-     "en": "Virgin piña colada",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Limonadas y frozen",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       }
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "ordenar",
-    "pide": {
-     "alergias": "opt"
-    },
-    "datos_negocio": [
-     "para_llevar",
-     "comer_aqui",
-     "entrega_propia",
-     "opciones_veg",
-     "abre_tarde",
-     "efectivo"
-    ],
-    "secciones": [
-     {
-      "es": "Tés con perlas",
-      "en": "Bubble teas"
-     },
-     {
-      "es": "Limonadas y frozen",
-      "en": "Lemonades and frozen"
-     },
-     {
-      "es": "Antojos fríos",
-      "en": "Cold treats"
-     }
-    ],
-    "nota_perfil": "Mostrador: bebida de la carta con tamaño, dulzor y toppings; sin alcohol.",
-    "dudas": [
-     "¿Se incluyen aquí bebidas energéticas o refrescos de marca, o se dejan fuera?"
-    ]
-   }
-  },
-  {
-   "id": "NEG-FOOD-51",
-   "nombre": "Aguas frescas & raspados",
-   "familia": "mostrador",
-   "cta": "pedir",
-   "kinds": [],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Despachador",
-    "en": "Attendant"
-   },
-   "servicios": [
-    {
-     "key": "agua_de_horchata",
-     "es": "Agua de horchata",
-     "en": "Horchata, rice and cinnamon drink",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Aguas frescas",
-      "grupos": [
-       {
-        "k": "vaso",
-        "es": "Vaso",
-        "en": "Cup"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "agua_de_jamaica",
-     "es": "Agua de jamaica",
-     "en": "Hibiscus agua fresca",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Aguas frescas",
-      "grupos": [
-       {
-        "k": "vaso",
-        "es": "Vaso",
-        "en": "Cup"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ]
-     }
-    },
-    {
-     "key": "agua_de_tamarindo",
-     "es": "Agua de tamarindo",
-     "en": "Tamarind agua fresca",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Aguas frescas",
-      "grupos": [
-       {
-        "k": "vaso",
-        "es": "Vaso",
-        "en": "Cup"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ]
-     }
-    },
-    {
-     "key": "agua_de_limon",
-     "es": "Agua de limón",
-     "en": "Limeade agua fresca",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Aguas frescas",
-      "grupos": [
-       {
-        "k": "vaso",
-        "es": "Vaso",
-        "en": "Cup"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ]
-     }
-    },
-    {
-     "key": "agua_de_pepino_con_limon",
-     "es": "Agua de pepino con limón",
-     "en": "Cucumber lime agua fresca",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Aguas frescas",
-      "grupos": [
-       {
-        "k": "vaso",
-        "es": "Vaso",
-        "en": "Cup"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ]
-     }
-    },
-    {
-     "key": "agua_de_sandia",
-     "es": "Agua de sandía",
-     "en": "Watermelon agua fresca",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Aguas frescas",
-      "grupos": [
-       {
-        "k": "vaso",
-        "es": "Vaso",
-        "en": "Cup"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ]
-     }
-    },
-    {
-     "key": "agua_de_melon",
-     "es": "Agua de melón",
-     "en": "Cantaloupe agua fresca",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Aguas frescas",
-      "grupos": [
-       {
-        "k": "vaso",
-        "es": "Vaso",
-        "en": "Cup"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ]
-     }
-    },
-    {
-     "key": "agua_de_pina",
-     "es": "Agua de piña",
-     "en": "Pineapple agua fresca",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Aguas frescas",
-      "grupos": [
-       {
-        "k": "vaso",
-        "es": "Vaso",
-        "en": "Cup"
-       },
-       {
-        "k": "azu",
-        "es": "Azúcar",
-        "en": "Sugar"
-       },
-       {
-        "k": "hielo",
-        "es": "Hielo",
-        "en": "Ice"
-       }
-      ]
-     }
-    },
-    {
-     "key": "raspado",
-     "es": "Raspado",
-     "en": "Raspado, shaved ice",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Raspados y piraguas",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "sabor",
-        "es": "Sabor",
-        "en": "Flavor",
-        "op": [
-         "Tamarindo",
-         "Fresa",
-         "Coco",
-         "Piña",
-         "Cereza",
-         "Limón",
-         "Mango"
-        ],
-        "op_en": [
-         "Tamarind",
-         "Strawberry",
-         "Coconut",
-         "Pineapple",
-         "Cherry",
-         "Lime",
-         "Mango"
-        ]
-       },
-       {
-        "k": "pica",
-        "es": "Picante",
-        "en": "Spice"
-       }
-      ]
-     }
-    },
-    {
-     "key": "piragua",
-     "es": "Piragua",
-     "en": "Piragua, Puerto Rican shaved ice",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Raspados y piraguas",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "sabor",
-        "es": "Sabor",
-        "en": "Flavor",
-        "op": [
-         "Coco",
-         "Piña",
-         "Tamarindo",
-         "Fresa",
-         "Cereza",
-         "Parcha"
-        ],
-        "op_en": [
-         "Coconut",
-         "Pineapple",
-         "Tamarind",
-         "Strawberry",
-         "Cherry",
-         "Passion fruit"
-        ]
-       }
-      ]
-     }
-    },
-    {
-     "key": "frio_frio",
-     "es": "Frío frío",
-     "en": "Frío frío, Dominican shaved ice",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Raspados y piraguas",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "sabor",
-        "es": "Sabor",
-        "en": "Flavor",
-        "op": [
-         "Cereza",
-         "Fresa",
-         "Coco",
-         "Tamarindo",
-         "Limón"
-        ],
-        "op_en": [
-         "Cherry",
-         "Strawberry",
-         "Coconut",
-         "Tamarind",
-         "Lime"
-        ]
-       }
-      ]
-     }
-    },
-    {
-     "key": "raspado_con_leche_condensada",
-     "es": "Raspado con leche condensada",
-     "en": "Raspado with condensed milk",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Raspados y piraguas",
-      "grupos": [
-       {
-        "k": "tam",
-        "es": "Tamaño",
-        "en": "Size"
-       },
-       {
-        "k": "sabor",
-        "es": "Sabor",
-        "en": "Flavor",
-        "op": [
-         "Tamarindo",
-         "Fresa",
-         "Coco",
-         "Piña",
-         "Cereza",
-         "Limón",
-         "Mango"
-        ],
-        "op_en": [
-         "Tamarind",
-         "Strawberry",
-         "Coconut",
-         "Pineapple",
-         "Cherry",
-         "Lime",
-         "Mango"
-        ]
-       }
-      ],
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "jarra_de_agua_fresca",
-     "es": "Jarra de agua fresca",
-     "en": "Pitcher of agua fresca",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Para fiestas",
-      "forma": "bandeja",
-      "grupos": [
-       {
-        "k": "sabor",
-        "es": "Sabor",
-        "en": "Flavor",
-        "op": [
-         "Horchata",
-         "Jamaica",
-         "Tamarindo",
-         "Limón",
-         "Sandía"
-        ],
-        "op_en": [
-         "Horchata",
-         "Hibiscus",
-         "Tamarind",
-         "Lime",
-         "Watermelon"
-        ]
-       }
-      ]
-     }
-    },
-    {
-     "key": "galon_de_agua_fresca",
-     "es": "Galón de agua fresca",
-     "en": "Gallon of agua fresca",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Para fiestas",
-      "forma": "bandeja",
-      "grupos": [
-       {
-        "k": "sabor",
-        "es": "Sabor",
-        "en": "Flavor",
-        "op": [
-         "Horchata",
-         "Jamaica",
-         "Tamarindo",
-         "Limón",
-         "Sandía"
-        ],
-        "op_en": [
-         "Horchata",
-         "Hibiscus",
-         "Tamarind",
-         "Lime",
-         "Watermelon"
-        ]
-       }
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "ordenar",
-    "pide": {
-     "alergias": "opt"
-    },
-    "datos_negocio": [
-     "para_llevar",
-     "comer_aqui",
-     "entrega_propia",
-     "solo_fin_de_semana",
-     "efectivo",
-     "zona_entrega"
-    ],
-    "secciones": [
-     {
-      "es": "Aguas frescas",
-      "en": "Aguas frescas"
-     },
-     {
-      "es": "Raspados y piraguas",
-      "en": "Shaved ice"
-     },
-     {
-      "es": "Para fiestas",
-      "en": "For parties"
-     }
-    ],
-    "nota_perfil": "Mostrador: vaso con tamaño y sabor; las jarras y galones para fiesta van como bandeja."
-   }
-  },
-  {
-   "id": "NEG-FOOD-52",
-   "nombre": "Bartender y barra móvil",
-   "familia": "evento",
-   "cta": "cotizar",
-   "kinds": [],
-   "ask": {
-    "ubic": "req"
-   },
-   "biz_fields": [],
-   "equipo": {
-    "es": "Bartender",
-    "en": "Bartender"
-   },
-   "servicios": [
-    {
-     "key": "bartender_por_hora",
-     "es": "Bartender por hora",
-     "en": "Bartender by the hour",
-     "module": "menu",
-     "unit": "hora",
-     "fuera": {
-      "seccion": "Personal"
-     }
-    },
-    {
-     "key": "barra_de_cocteles_para_evento",
-     "es": "Barra de cócteles para evento",
-     "en": "Cocktail bar for events",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Barras con alcohol",
-      "forma": "cotiza",
-      "marcas": [
-       "21+",
-       "alcohol:licor"
-      ],
-      "alias": "mojito, piña colada, margarita"
-     }
-    },
-    {
-     "key": "barra_de_cerveza_y_vino",
-     "es": "Barra de cerveza y vino",
-     "en": "Beer and wine bar",
-     "module": "menu",
-     "unit": "persona",
-     "fuera": {
-      "seccion": "Barras con alcohol",
-      "marcas": [
-       "21+",
-       "alcohol:cerveza",
-       "alcohol:vino"
-      ]
-     }
-    },
-    {
-     "key": "barra_libre_por_persona",
-     "es": "Barra libre por persona",
-     "en": "Open bar per person",
-     "module": "menu",
-     "unit": "persona",
-     "fuera": {
-      "seccion": "Barras con alcohol",
-      "marcas": [
-       "21+",
-       "alcohol:licor",
-       "alcohol:cerveza",
-       "alcohol:vino"
-      ],
-      "alias": "open bar"
-     }
-    },
-    {
-     "key": "barra_de_micheladas",
-     "es": "Barra de micheladas",
-     "en": "Michelada bar",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Barras con alcohol",
-      "forma": "cotiza",
-      "marcas": [
-       "21+",
-       "alcohol:cerveza"
-      ]
-     }
-    },
-    {
-     "key": "barra_de_coquito",
-     "es": "Barra de coquito",
-     "en": "Coquito bar",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Barras con alcohol",
-      "forma": "cotiza",
-      "marcas": [
-       "21+",
-       "alcohol:licor"
-      ]
-     }
-    },
-    {
-     "key": "barra_de_cocteles_sin_alcohol",
-     "es": "Barra de cócteles sin alcohol",
-     "en": "Alcohol-free cocktail bar",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Barras sin alcohol",
-      "forma": "cotiza",
-      "grupos": [
-       {
-        "k": "sabor",
-        "es": "Sabor",
-        "en": "Flavor",
-        "op": [
-         "Mojito sin alcohol",
-         "Piña colada sin alcohol",
-         "Chinola",
-         "Limonada"
-        ],
-        "op_en": [
-         "Virgin mojito",
-         "Virgin piña colada",
-         "Passion fruit",
-         "Lemonade"
-        ]
-       }
-      ]
-     }
-    },
-    {
-     "key": "barra_de_aguas_frescas",
-     "es": "Barra de aguas frescas",
-     "en": "Aguas frescas bar",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Barras sin alcohol",
-      "forma": "cotiza",
-      "grupos": [
-       {
-        "k": "sabor",
-        "es": "Sabor",
-        "en": "Flavor",
-        "op": [
-         "Jamaica",
-         "Horchata",
-         "Tamarindo",
-         "Limón"
-        ],
-        "op_en": [
-         "Hibiscus",
-         "Horchata",
-         "Tamarind",
-         "Lime"
-        ]
-       }
-      ]
-     }
-    },
-    {
-     "key": "barra_de_cafe_y_chocolate_caliente",
-     "es": "Barra de café y chocolate caliente",
-     "en": "Coffee and hot chocolate bar",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Barras sin alcohol",
-      "forma": "cotiza",
-      "marcas": [
-       "lac"
-      ]
-     }
-    },
-    {
-     "key": "barra_de_jugos_naturales",
-     "es": "Barra de jugos naturales",
-     "en": "Fresh juice bar",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Barras sin alcohol",
-      "forma": "cotiza"
-     }
-    },
-    {
-     "key": "ayudante_de_barra_por_hora",
-     "es": "Ayudante de barra por hora",
-     "en": "Barback by the hour",
-     "module": "menu",
-     "unit": "hora",
-     "fuera": {
-      "seccion": "Personal"
-     }
-    },
-    {
-     "key": "montaje_de_barra_con_mesa_y_cristaleria",
-     "es": "Montaje de barra con mesa y cristalería",
-     "en": "Bar setup with table and glassware",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Montaje",
-      "forma": "cotiza"
-     }
-    },
-    {
-     "key": "hielo_y_neveras_para_el_evento",
-     "es": "Hielo y neveras para el evento",
-     "en": "Ice and coolers for the event",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Montaje",
-      "forma": "cotiza"
-     }
-    }
-   ],
-   "fuera": {
-    "pide": {
-     "fecha": "req",
-     "invitados": "req",
-     "edad21": "req",
-     "presupuesto": "opt"
-    },
-    "datos_negocio": [
-     "licencia_plcb",
-     "trae_equipo",
-     "zona_eventos",
-     "capacidad_invitados",
-     "anticipacion_dias",
-     "minimo_pedido",
-     "seguro",
-     "permiso_alimentos"
-    ],
-    "secciones": [
-     {
-      "es": "Barras con alcohol",
-      "en": "Bars with alcohol"
-     },
-     {
-      "es": "Barras sin alcohol",
-      "en": "Alcohol-free bars"
-     },
-     {
-      "es": "Personal",
-      "en": "Staff"
-     },
-     {
-      "es": "Montaje",
-      "en": "Setup"
-     }
-    ],
-    "nota_perfil": "Es un servicio: se cotiza por evento. El bartender por hora sirve el licor que pone el cliente; lo que incluye alcohol va marcado 21+ y solo sale con licencia PLCB verificada.",
-    "sensible": "Alcohol: lo marcado 21+ solo aparece con licencia PLCB verificada; servicio en eventos privados, nunca a menores. Seguro y permisos por revisar.",
-    "normas": [
-     {
-      "estado": "PA",
-      "campo": "sensible",
-      "regla": "La licencia de bebidas alcohólicas del estado (en PA la emite la PLCB) debe estar verificada para ofrecer alcohol, y solo con 21+."
-     },
-     {
-      "estado": "PA",
-      "campo": "nota_perfil",
-      "regla": "La licencia de bebidas alcohólicas del estado (en PA la emite la PLCB) debe estar verificada para ofrecer alcohol, y solo con 21+."
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-FOOD-53",
-   "nombre": "Hielo y agua",
-   "familia": "mostrador",
-   "cta": "pedir",
-   "kinds": [],
-   "ask": {},
-   "biz_fields": [],
-   "servicios": [
-    {
-     "key": "hielo_10_lb",
-     "es": "Hielo 10 lb",
-     "en": "Ice, 10 lb bag",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Hielo"
-     }
-    },
-    {
-     "key": "hielo_20_lb",
-     "es": "Hielo 20 lb",
-     "en": "Ice, 20 lb bag",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Hielo"
-     }
-    },
-    {
-     "key": "botellon_5_galones",
-     "es": "Botellón 5 galones",
-     "en": "5-gallon water jug",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Agua"
-     }
-    },
-    {
-     "key": "recarga_de_botellon_5_galones",
-     "es": "Recarga de botellón 5 galones",
-     "en": "5-gallon jug refill",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Agua"
-     }
-    },
-    {
-     "key": "caja_de_agua_embotellada_24",
-     "es": "Caja de agua embotellada (24)",
-     "en": "Case of bottled water (24)",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Agua"
-     }
-    },
-    {
-     "key": "galon_de_agua_purificada",
-     "es": "Galón de agua purificada",
-     "en": "Gallon of purified water",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Agua"
-     }
-    },
-    {
-     "key": "hielo_5_lb",
-     "es": "Hielo 5 lb",
-     "en": "Ice, 5 lb bag",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Hielo"
-     }
-    },
-    {
-     "key": "bloque_de_hielo",
-     "es": "Bloque de hielo",
-     "en": "Block of ice",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Hielo"
-     }
-    },
-    {
-     "key": "hielo_picado_en_bolsa",
-     "es": "Hielo picado en bolsa",
-     "en": "Crushed ice, bagged",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Hielo"
-     }
-    },
-    {
-     "key": "hielo_para_fiesta_4_bolsas_de_20_lb",
-     "es": "Hielo para fiesta (4 bolsas de 20 lb)",
-     "en": "Party ice (4 bags, 20 lb each)",
-     "module": "menu",
-     "unit": "u",
-     "fuera": {
-      "seccion": "Para fiestas",
-      "forma": "bandeja"
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "ordenar",
-    "datos_negocio": [
-     "para_llevar",
-     "entrega_propia",
-     "zona_entrega",
-     "minimo_pedido",
-     "efectivo",
-     "abre_tarde"
-    ],
-    "secciones": [
-     {
-      "es": "Hielo",
-      "en": "Ice"
-     },
-     {
-      "es": "Agua",
-      "en": "Water"
-     },
-     {
-      "es": "Para fiestas",
-      "en": "For parties"
-     }
-    ],
-    "nota_perfil": "Mostrador: productos empacados por bolsa, botellón o caja; se recoge o se entrega sin opciones.",
-    "dudas": [
-     "¿Se ofrece en la app la recarga de botellón, donde el cliente trae o cambia su botellón?"
     ]
    }
   }

@@ -6770,9 +6770,7 @@
        "seccion": "Color y laminado",
        "forma": "fijo"
       }
-     }
-    ],
-    "apagado_abogado": [
+     },
      {
       "key": "consulta_de_microblading",
       "es": "Consulta de microblading",
@@ -6808,8 +6806,20 @@
         }
        ]
       },
-      "revisar": "Quién puede hacer microblading en PA y con qué licencia, y si cuenta como tatuaje cosmético.",
-      "fuente": "¿Microblading y cejas en polvo: quién puede hacerlos en PA y con qué licencia? Por verificar antes de abrir."
+      "control": {
+       "grupo": "permiso",
+       "porque": "La duda se resuelve con el permiso de tatuaje o maquillaje permanente que el negocio puede tener y mostrar; sigue solo 18+.",
+       "permiso": {
+        "tipo": "permiso de tatuaje o maquillaje permanente (arte corporal) del estado o del condado",
+        "reglas": [
+         {
+          "estado": "PA"
+         }
+        ],
+        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+        "license_kind_propuesta": "permiso_arte_corporal"
+       }
+      }
      },
      {
       "key": "microblading",
@@ -6854,8 +6864,20 @@
         }
        ]
       },
-      "revisar": "Quién puede hacer microblading en PA, con qué licencia o permiso, y si un menor con tutor puede recibirlo.",
-      "fuente": "¿Microblading y cejas en polvo: quién puede hacerlos en PA y con qué licencia? Por verificar antes de abrir."
+      "control": {
+       "grupo": "permiso",
+       "porque": "Se resuelve con el permiso de tatuaje o maquillaje permanente del negocio; la vía de menores con tutor no se abre: queda solo 18+.",
+       "permiso": {
+        "tipo": "permiso de tatuaje o maquillaje permanente (arte corporal) del estado o del condado",
+        "reglas": [
+         {
+          "estado": "PA"
+         }
+        ],
+        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+        "license_kind_propuesta": "permiso_arte_corporal"
+       }
+      }
      },
      {
       "key": "retoque_de_microblading",
@@ -6898,8 +6920,20 @@
         }
        ]
       },
-      "revisar": "La misma licencia o permiso del microblading en PA.",
-      "fuente": "Quién puede hacer microblading y cejas en polvo en PA está por verificar"
+      "control": {
+       "grupo": "permiso",
+       "porque": "Es el mismo trabajo con pigmento que el microblading; pide el mismo permiso de tatuaje o maquillaje permanente.",
+       "permiso": {
+        "tipo": "permiso de tatuaje o maquillaje permanente (arte corporal) del estado o del condado",
+        "reglas": [
+         {
+          "estado": "PA"
+         }
+        ],
+        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+        "license_kind_propuesta": "permiso_arte_corporal"
+       }
+      }
      },
      {
       "key": "cejas_en_polvo",
@@ -6944,8 +6978,20 @@
         }
        ]
       },
-      "revisar": "Quién puede hacer cejas en polvo (pigmento con máquina) en PA y con qué licencia o permiso.",
-      "fuente": "¿Microblading y cejas en polvo: quién puede hacerlos en PA y con qué licencia? Por verificar antes de abrir."
+      "control": {
+       "grupo": "permiso",
+       "porque": "Es pigmento con máquina en la piel; se resuelve con el permiso de tatuaje o maquillaje permanente que el negocio muestra.",
+       "permiso": {
+        "tipo": "permiso de tatuaje o maquillaje permanente (arte corporal) del estado o del condado",
+        "reglas": [
+         {
+          "estado": "PA"
+         }
+        ],
+        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+        "license_kind_propuesta": "permiso_arte_corporal"
+       }
+      }
      }
     ],
     "normas": [
@@ -7829,8 +7875,10 @@
         }
        ]
       },
-      "revisar": "Si en PA un esteticista con licencia puede hacer peeling o hace falta supervisión médica.",
-      "fuente": "quién puede hacer peeling y dermaplaning en PA está por verificar."
+      "control": {
+       "grupo": "abogado",
+       "porque": "Si un peeling entra en lo que una esteticista puede hacer o pide supervisión médica cambia por estado; es salud y la licencia sola no lo resuelve."
+      }
      },
      {
       "key": "dermaplaning",
@@ -7867,8 +7915,10 @@
         }
        ]
       },
-      "revisar": "Si en PA el dermaplaning (hoja sobre el rostro) lo puede hacer un esteticista con licencia o necesita supervisión.",
-      "fuente": "quién puede hacer peeling y dermaplaning en PA está por verificar."
+      "control": {
+       "grupo": "abogado",
+       "porque": "En algunos estados el dermaplaning (hoja sobre el rostro) queda fuera de lo que cubre la licencia de esteticista; hay que interpretar la ley."
+      }
      },
      {
       "key": "hidrodermoabrasion",
@@ -7900,8 +7950,10 @@
         }
        ]
       },
-      "revisar": "Si en PA la hidrodermoabrasión con equipo la puede hacer cualquier esteticista con licencia o solo con supervisión.",
-      "fuente": "¿Peeling, dermaplaning e hidrodermoabrasión se dejan para cualquier esteticista con licencia o solo con supervisión?"
+      "control": {
+       "grupo": "abogado",
+       "porque": "Si un equipo de este tipo lo puede operar cualquier esteticista o solo con supervisión cambia por estado; en la duda de salud, abogado."
+      }
      }
     ],
     "normas": [
@@ -8268,8 +8320,10 @@
         }
        ]
       },
-      "revisar": "Mismo alcance del peeling en PA (esteticista con licencia o con supervisión), aquí sobre piel con brotes.",
-      "fuente": "quién puede hacer peeling y dermaplaning en PA está por verificar. (Sensible de NEG-BELL-23)"
+      "control": {
+       "grupo": "abogado",
+       "porque": "Es peeling sobre piel con brotes (acné), cerca de tratar una condición de la piel; en salud, en la duda, abogado. No es claro que baste la licencia."
+      }
      }
     ]
    }
@@ -9560,8 +9614,10 @@
         }
        ]
       },
-      "revisar": "Quién puede operar equipos de presoterapia en PA y si hace falta supervisión.",
-      "fuente": "¿Se dejan en 30 los equipos de moldeamiento (...) y la presoterapia de 28, o se quitan hasta confirmar quién puede operarlos en PA?"
+      "control": {
+       "grupo": "abogado",
+       "porque": "Los equipos de compresión pueden ser aparatos médicos y quién puede operarlos cambia por estado; es salud y hay que interpretar la ley."
+      }
      }
     ],
     "normas": [
@@ -10141,8 +10197,10 @@
         }
        ]
       },
-      "revisar": "Quién puede operar equipos de presoterapia en PA.",
-      "fuente": "Solo uso cosmético; sin promesas de medidas (...); quién puede operar los equipos en PA está por verificar."
+      "control": {
+       "grupo": "abogado",
+       "porque": "Igual que en la 28: equipo que puede ser aparato médico, con reglas distintas por estado sobre quién lo opera."
+      }
      },
      {
       "key": "cavitacion_ultrasonica",
@@ -10187,8 +10245,10 @@
         }
        ]
       },
-      "revisar": "Quién puede operar equipos de ultrasonido corporal en PA y con qué licencia o supervisión.",
-      "fuente": "¿Cavitación, radiofrecuencia y vacumterapia se dejan o se quitan hasta verificar quién puede operar esos equipos en PA?"
+      "control": {
+       "grupo": "abogado",
+       "porque": "Quién puede operar equipos de ultrasonido corporal y si hace falta supervisión médica cambia por estado; no hay una licencia única que lo resuelva."
+      }
      },
      {
       "key": "radiofrecuencia_corporal",
@@ -10233,8 +10293,10 @@
         }
        ]
       },
-      "revisar": "Quién puede operar equipos de radiofrecuencia corporal en PA y con qué licencia o supervisión.",
-      "fuente": "¿Cavitación, radiofrecuencia y vacumterapia se dejan o se quitan hasta verificar quién puede operar esos equipos en PA?"
+      "control": {
+       "grupo": "abogado",
+       "porque": "La radiofrecuencia en el cuerpo en varios estados exige supervisión médica; hay que interpretar la ley y es salud."
+      }
      },
      {
       "key": "vacumterapia",
@@ -10279,8 +10341,10 @@
         }
        ]
       },
-      "revisar": "Quién puede operar equipos de vacío corporal en PA y con qué licencia.",
-      "fuente": "¿Cavitación, radiofrecuencia y vacumterapia se dejan o se quitan hasta verificar quién puede operar esos equipos en PA?"
+      "control": {
+       "grupo": "abogado",
+       "porque": "Quién puede operar equipos de vacío corporal no lo resuelve una licencia clara; cambia por estado y es salud."
+      }
      },
      {
       "key": "paquete_de_sesiones_de_moldeamiento",
@@ -10325,8 +10389,10 @@
         }
        ]
       },
-      "revisar": "Mismo alcance de los equipos: el paquete puede incluir cavitación, radiofrecuencia o vacumterapia.",
-      "fuente": "quién puede operar los equipos en PA está por verificar."
+      "control": {
+       "grupo": "abogado",
+       "porque": "El paquete incluye cavitación, radiofrecuencia o vacumterapia, que están en abogado; va al más estricto."
+      }
      }
     ],
     "normas": [
@@ -10708,7 +10774,14 @@
       "campo": "dudas"
      }
     ]
-   }
+   },
+   "control_perfil": [
+    {
+     "grupo": "abogado",
+     "porque": "Tatuar a menores con tutor es tema de menores y cambia por estado; hasta que un abogado lo revise, solo 18+ sin vía de tutor.",
+     "que": "confirmar 18 años o tutor presente"
+    }
+   ]
   },
   {
    "id": "NEG-BELL-34",
@@ -10797,8 +10870,10 @@
         }
        ]
       },
-      "revisar": "Si en PA se puede perforar el lóbulo a bebés y menores con el tutor presente.",
-      "fuente": "¿Se pueden perforar las orejas a bebés y niños con el tutor presente (es muy pedido en la comunidad), o la subcategoría 34 queda solo para mayores de 18?"
+      "control": {
+       "grupo": "abogado",
+       "porque": "Perforar a bebés y menores con tutor es tema de menores con reglas distintas por estado; en la duda, abogado."
+      }
      }
     ],
     "servicios_sin_forma": [
@@ -11025,6 +11100,368 @@
       "campo": "dudas"
      }
     ]
+   },
+   "control_perfil": [
+    {
+     "grupo": "abogado",
+     "porque": "La regla para perforar a menores cambia por estado y toca a menores; queda solo 18+ hasta que un abogado la revise.",
+     "que": "confirmar 18 años o tutor presente"
+    }
+   ]
+  },
+  {
+   "id": "NEG-BELL-35",
+   "nombre": "Maquillaje permanente",
+   "familia": "regulado",
+   "cta": "reservar",
+   "kinds": [],
+   "ask": {
+    "fotos": "opt"
+   },
+   "biz_fields": [],
+   "equipo": {
+    "es": "Artista de maquillaje permanente",
+    "en": "Permanent makeup artist"
+   },
+   "servicios": [],
+   "fuera": {
+    "pide": {
+     "alergias": "opt",
+     "contraindicaciones": "opt",
+     "edad18": "req"
+    },
+    "datos_negocio": [
+     "licencia_estetica",
+     "permiso_tatuaje",
+     "deposito",
+     "habla_espanol",
+     "estacionamiento"
+    ],
+    "secciones": [
+     {
+      "es": "Cejas",
+      "en": "Brows"
+     },
+     {
+      "es": "Labios y ojos",
+      "en": "Lips and eyes"
+     },
+     {
+      "es": "Consulta y retoques",
+      "en": "Consultation and touch-ups"
+     }
+    ],
+    "nota_perfil": "Reservar cita con depósito; la consulta y la prueba de color van antes de la primera sesión.",
+    "sensible": "Quién puede hacer maquillaje permanente en PA está por verificar (puede contar como tatuaje cosmético); la pregunta de contraindicaciones es cerrada y opcional.",
+    "dudas": [
+     "¿El maquillaje permanente en PA exige permiso de tatuaje, licencia de estética o ambos? Dejé los dos como datos."
+    ],
+    "servicios_sin_forma": [
+     {
+      "key": "cejas_en_polvo",
+      "es": "Cejas en polvo",
+      "en": "Powder brows",
+      "desc": {
+       "es": "Cejas con efecto sombreado suave, hechas con máquina y pigmento semipermanente.",
+       "en": "Soft shaded brows done with a machine and semi-permanent pigment."
+      },
+      "kind": "fijo",
+      "dur": 150,
+      "preguntas": [
+       {
+        "es": "¿Estás embarazada, amamantando o tuviste una cirugía reciente?",
+        "en": "Are you pregnant or breastfeeding, or have you had recent surgery?"
+       },
+       {
+        "es": "¿Tienes alergia a pigmentos o a la crema anestésica?",
+        "en": "Are you allergic to pigments or numbing cream?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Cejas",
+       "forma": "fijo",
+       "marcas": [
+        "deposito",
+        "18+",
+        "licencia",
+        "consulta_previa"
+       ]
+      }
+     },
+     {
+      "key": "microblading",
+      "es": "Microblading",
+      "en": "Microblading",
+      "desc": {
+       "es": "Cejas pelo a pelo dibujadas con cuchilla manual y pigmento semipermanente.",
+       "en": "Hair-stroke brows drawn with a manual blade and semi-permanent pigment."
+      },
+      "kind": "fijo",
+      "dur": 150,
+      "preguntas": [
+       {
+        "es": "¿Estás embarazada, amamantando o tuviste una cirugía reciente?",
+        "en": "Are you pregnant or breastfeeding, or have you had recent surgery?"
+       },
+       {
+        "es": "¿Tienes alergia a pigmentos o a la crema anestésica?",
+        "en": "Are you allergic to pigments or numbing cream?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Cejas",
+       "forma": "fijo",
+       "marcas": [
+        "deposito",
+        "18+",
+        "licencia",
+        "consulta_previa"
+       ]
+      }
+     },
+     {
+      "key": "cejas_combinadas",
+      "es": "Cejas combinadas",
+      "en": "Combo brows",
+      "desc": {
+       "es": "Combinación de trazos pelo a pelo y sombreado para dar más relleno a la ceja.",
+       "en": "Combination of hair strokes and shading for fuller brows."
+      },
+      "kind": "desde",
+      "dur": 150,
+      "preguntas": [
+       {
+        "es": "¿Estás embarazada, amamantando o tuviste una cirugía reciente?",
+        "en": "Are you pregnant or breastfeeding, or have you had recent surgery?"
+       },
+       {
+        "es": "¿Tienes alergia a pigmentos o a la crema anestésica?",
+        "en": "Are you allergic to pigments or numbing cream?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Cejas",
+       "forma": "desde",
+       "marcas": [
+        "deposito",
+        "18+",
+        "licencia",
+        "consulta_previa"
+       ]
+      }
+     },
+     {
+      "key": "labios_con_color",
+      "es": "Labios con color",
+      "en": "Lip blush",
+      "desc": {
+       "es": "Pigmentación semipermanente para dar color y forma a los labios.",
+       "en": "Semi-permanent pigmentation to add color and shape to the lips."
+      },
+      "kind": "desde",
+      "dur": 150,
+      "preguntas": [
+       {
+        "es": "¿Estás embarazada, amamantando o tuviste una cirugía reciente?",
+        "en": "Are you pregnant or breastfeeding, or have you had recent surgery?"
+       },
+       {
+        "es": "¿Tienes alergia a pigmentos o a la crema anestésica?",
+        "en": "Are you allergic to pigments or numbing cream?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Labios y ojos",
+       "forma": "desde",
+       "marcas": [
+        "deposito",
+        "18+",
+        "licencia",
+        "consulta_previa"
+       ]
+      }
+     },
+     {
+      "key": "delineado_de_labios",
+      "es": "Delineado de labios",
+      "en": "Lip liner",
+      "desc": {
+       "es": "Contorno semipermanente del labio para definir su forma.",
+       "en": "Semi-permanent outline of the lip to define its shape."
+      },
+      "kind": "desde",
+      "dur": 120,
+      "preguntas": [
+       {
+        "es": "¿Estás embarazada, amamantando o tuviste una cirugía reciente?",
+        "en": "Are you pregnant or breastfeeding, or have you had recent surgery?"
+       },
+       {
+        "es": "¿Tienes alergia a pigmentos o a la crema anestésica?",
+        "en": "Are you allergic to pigments or numbing cream?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Labios y ojos",
+       "forma": "desde",
+       "marcas": [
+        "deposito",
+        "18+",
+        "licencia",
+        "consulta_previa"
+       ]
+      }
+     },
+     {
+      "key": "delineado_de_ojos",
+      "es": "Delineado de ojos",
+      "en": "Eyeliner",
+      "desc": {
+       "es": "Línea semipermanente en el párpado superior, inferior o en ambos.",
+       "en": "Semi-permanent line on the upper lid, lower lid or both."
+      },
+      "kind": "desde",
+      "dur": 120,
+      "preguntas": [
+       {
+        "es": "¿Estás embarazada, amamantando o tuviste una cirugía reciente?",
+        "en": "Are you pregnant or breastfeeding, or have you had recent surgery?"
+       },
+       {
+        "es": "¿Usas lentes de contacto?",
+        "en": "Do you wear contact lenses?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Labios y ojos",
+       "forma": "desde",
+       "grupos": [
+        {
+         "k": "parpado",
+         "es": "Párpado",
+         "en": "Eyelid"
+        }
+       ],
+       "marcas": [
+        "deposito",
+        "18+",
+        "licencia",
+        "consulta_previa"
+       ]
+      }
+     },
+     {
+      "key": "retoque_de_microblading",
+      "es": "Retoque de microblading",
+      "en": "Microblading touch-up",
+      "desc": {
+       "es": "Sesión de retoque para reforzar el pigmento y afinar la forma después de la primera sesión.",
+       "en": "Touch-up session to reinforce the pigment and refine the shape after the first session."
+      },
+      "kind": "fijo",
+      "dur": 90,
+      "preguntas": [
+       {
+        "es": "¿Hace cuántas semanas te hiciste el microblading?",
+        "en": "How many weeks ago was the microblading done?"
+       },
+       {
+        "es": "¿Te hiciste el microblading aquí o en otro lugar?",
+        "en": "Was the microblading done here or somewhere else?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Consulta y retoques",
+       "forma": "fijo",
+       "marcas": [
+        "deposito",
+        "18+",
+        "licencia"
+       ]
+      }
+     },
+     {
+      "key": "retoque_de_maquillaje_permanente",
+      "es": "Retoque de maquillaje permanente",
+      "en": "Permanent makeup touch-up",
+      "desc": {
+       "es": "Sesión de retoque de cejas en polvo, labios u ojos ya cicatrizados, hecha en el mismo negocio.",
+       "en": "Touch-up session for healed powder brows, lips or eyeliner, done at the same business."
+      },
+      "kind": "desde",
+      "dur": 90,
+      "preguntas": [
+       {
+        "es": "¿Qué zona quieres retocar y cuándo te la hiciste?",
+        "en": "Which area do you want touched up and when was it done?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Consulta y retoques",
+       "forma": "desde",
+       "marcas": [
+        "deposito",
+        "18+",
+        "licencia"
+       ]
+      }
+     },
+     {
+      "key": "consulta_y_prueba_de_color",
+      "es": "Consulta y prueba de color",
+      "en": "Consultation and color test",
+      "desc": {
+       "es": "Cita para elegir forma y color del pigmento y dibujar el diseño antes de la primera sesión.",
+       "en": "Visit to choose shape and pigment color and sketch the design before the first session."
+      },
+      "kind": "cons",
+      "dur": 30,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Consulta y retoques",
+       "forma": "cons",
+       "marcas": [
+        "18+"
+       ]
+      }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Quién puede hacer maquillaje permanente en PA está por verificar (puede contar como tatuaje cosmético); la pregunta de contraindicaciones es cerrada y opcional.",
+      "campo": "sensible"
+     },
+     {
+      "estado": "PA",
+      "regla": "¿El maquillaje permanente en PA exige permiso de tatuaje, licencia de estética o ambos? Dejé los dos como datos.",
+      "campo": "dudas"
+     },
+     {
+      "estado": "PA",
+      "regla": "Si el maquillaje permanente en PA cuenta como tatuaje cosmético y exige permiso de tatuaje, licencia de estética o ambos.",
+      "campo": "revisar"
+     },
+     {
+      "estado": "PA",
+      "regla": "Quién puede hacer maquillaje permanente en PA está por verificar (puede contar como tatuaje cosmético)",
+      "campo": "fuente"
+     }
+    ]
+   },
+   "control": {
+    "grupo": "permiso",
+    "porque": "El maquillaje permanente es pigmento en la piel y se resuelve con el permiso de tatuaje o maquillaje permanente que el negocio muestra; queda solo 18+.",
+    "permiso": {
+     "tipo": "permiso de tatuaje o maquillaje permanente (arte corporal) del estado o del condado",
+     "reglas": [
+      {
+       "estado": "PA"
+      }
+     ],
+     "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+     "license_kind_propuesta": "permiso_arte_corporal"
+    }
    }
   },
   {
@@ -11873,7 +12310,7 @@
   }
  ],
  "apagado_abogado": {
-  "que_es": "Aprobado por el fundador con la condición de dejar apagado lo que necesita abogado: no se carga hasta que un abogado lo revise (carga/necesita-abogado.md).",
+  "que_es": "Grupo ABOGADO (decisión del fundador del 22 dic, «Usa los tres grupos»): apagado hasta que un abogado lo revise. Los grupos PERMISO y NORMAL se cargan con su «control»; ver carga/tres-grupos.md.",
   "subcategorias": [
    {
     "id": "NEG-BELL-22",
@@ -12265,7 +12702,11 @@
      ]
     },
     "revisar": "Quién puede operar láser de depilación en PA: esteticista, técnico con supervisión médica o solo clínica.",
-    "fuente": "Quién puede operar láser de depilación en PA (esteticista, técnico con supervisión médica o clínica) está por verificar; sin promesas de resultados."
+    "fuente": "Quién puede operar láser de depilación en PA (esteticista, técnico con supervisión médica o clínica) está por verificar; sin promesas de resultados.",
+    "control": {
+     "grupo": "abogado",
+     "porque": "Quién puede usar láser (esteticista, técnico con supervisión médica o solo clínica) cambia por estado y puede ser práctica médica; es salud y hay que interpretar la ley."
+    }
    },
    {
     "id": "NEG-BELL-31",
@@ -12496,7 +12937,11 @@
      ]
     },
     "revisar": "Si el blanqueamiento dental fuera de un consultorio es práctica dental en PA y quién puede hacerlo.",
-    "fuente": "Quién puede hacer blanqueamiento dental en PA está por verificar (puede ser práctica dental; fuera de un consultorio lo usual es que el cliente se aplique el gel)"
+    "fuente": "Quién puede hacer blanqueamiento dental en PA está por verificar (puede ser práctica dental; fuera de un consultorio lo usual es que el cliente se aplique el gel)",
+    "control": {
+     "grupo": "abogado",
+     "porque": "Blanquear dientes fuera de un consultorio puede ser práctica dental no autorizada; es salud y hay que interpretar la ley."
+    }
    },
    {
     "id": "NEG-BELL-33",
@@ -12764,350 +13209,11 @@
      ]
     },
     "revisar": "Quién puede operar láser de borrado de tatuajes en PA y si exige supervisión médica.",
-    "fuente": "Quién puede operar láser de borrado en PA está por verificar (puede exigir supervisión médica)"
-   },
-   {
-    "id": "NEG-BELL-35",
-    "nombre": "Maquillaje permanente",
-    "familia": "regulado",
-    "cta": "reservar",
-    "kinds": [],
-    "ask": {
-     "fotos": "opt"
-    },
-    "biz_fields": [],
-    "equipo": {
-     "es": "Artista de maquillaje permanente",
-     "en": "Permanent makeup artist"
-    },
-    "servicios": [],
-    "fuera": {
-     "pide": {
-      "alergias": "opt",
-      "contraindicaciones": "opt",
-      "edad18": "req"
-     },
-     "datos_negocio": [
-      "licencia_estetica",
-      "permiso_tatuaje",
-      "deposito",
-      "habla_espanol",
-      "estacionamiento"
-     ],
-     "secciones": [
-      {
-       "es": "Cejas",
-       "en": "Brows"
-      },
-      {
-       "es": "Labios y ojos",
-       "en": "Lips and eyes"
-      },
-      {
-       "es": "Consulta y retoques",
-       "en": "Consultation and touch-ups"
-      }
-     ],
-     "nota_perfil": "Reservar cita con depósito; la consulta y la prueba de color van antes de la primera sesión.",
-     "sensible": "Quién puede hacer maquillaje permanente en PA está por verificar (puede contar como tatuaje cosmético); la pregunta de contraindicaciones es cerrada y opcional.",
-     "dudas": [
-      "¿El maquillaje permanente en PA exige permiso de tatuaje, licencia de estética o ambos? Dejé los dos como datos."
-     ],
-     "servicios_sin_forma": [
-      {
-       "key": "cejas_en_polvo",
-       "es": "Cejas en polvo",
-       "en": "Powder brows",
-       "desc": {
-        "es": "Cejas con efecto sombreado suave, hechas con máquina y pigmento semipermanente.",
-        "en": "Soft shaded brows done with a machine and semi-permanent pigment."
-       },
-       "kind": "fijo",
-       "dur": 150,
-       "preguntas": [
-        {
-         "es": "¿Estás embarazada, amamantando o tuviste una cirugía reciente?",
-         "en": "Are you pregnant or breastfeeding, or have you had recent surgery?"
-        },
-        {
-         "es": "¿Tienes alergia a pigmentos o a la crema anestésica?",
-         "en": "Are you allergic to pigments or numbing cream?"
-        }
-       ],
-       "fuera": {
-        "seccion": "Cejas",
-        "forma": "fijo",
-        "marcas": [
-         "deposito",
-         "18+",
-         "licencia",
-         "consulta_previa"
-        ]
-       }
-      },
-      {
-       "key": "microblading",
-       "es": "Microblading",
-       "en": "Microblading",
-       "desc": {
-        "es": "Cejas pelo a pelo dibujadas con cuchilla manual y pigmento semipermanente.",
-        "en": "Hair-stroke brows drawn with a manual blade and semi-permanent pigment."
-       },
-       "kind": "fijo",
-       "dur": 150,
-       "preguntas": [
-        {
-         "es": "¿Estás embarazada, amamantando o tuviste una cirugía reciente?",
-         "en": "Are you pregnant or breastfeeding, or have you had recent surgery?"
-        },
-        {
-         "es": "¿Tienes alergia a pigmentos o a la crema anestésica?",
-         "en": "Are you allergic to pigments or numbing cream?"
-        }
-       ],
-       "fuera": {
-        "seccion": "Cejas",
-        "forma": "fijo",
-        "marcas": [
-         "deposito",
-         "18+",
-         "licencia",
-         "consulta_previa"
-        ]
-       }
-      },
-      {
-       "key": "cejas_combinadas",
-       "es": "Cejas combinadas",
-       "en": "Combo brows",
-       "desc": {
-        "es": "Combinación de trazos pelo a pelo y sombreado para dar más relleno a la ceja.",
-        "en": "Combination of hair strokes and shading for fuller brows."
-       },
-       "kind": "desde",
-       "dur": 150,
-       "preguntas": [
-        {
-         "es": "¿Estás embarazada, amamantando o tuviste una cirugía reciente?",
-         "en": "Are you pregnant or breastfeeding, or have you had recent surgery?"
-        },
-        {
-         "es": "¿Tienes alergia a pigmentos o a la crema anestésica?",
-         "en": "Are you allergic to pigments or numbing cream?"
-        }
-       ],
-       "fuera": {
-        "seccion": "Cejas",
-        "forma": "desde",
-        "marcas": [
-         "deposito",
-         "18+",
-         "licencia",
-         "consulta_previa"
-        ]
-       }
-      },
-      {
-       "key": "labios_con_color",
-       "es": "Labios con color",
-       "en": "Lip blush",
-       "desc": {
-        "es": "Pigmentación semipermanente para dar color y forma a los labios.",
-        "en": "Semi-permanent pigmentation to add color and shape to the lips."
-       },
-       "kind": "desde",
-       "dur": 150,
-       "preguntas": [
-        {
-         "es": "¿Estás embarazada, amamantando o tuviste una cirugía reciente?",
-         "en": "Are you pregnant or breastfeeding, or have you had recent surgery?"
-        },
-        {
-         "es": "¿Tienes alergia a pigmentos o a la crema anestésica?",
-         "en": "Are you allergic to pigments or numbing cream?"
-        }
-       ],
-       "fuera": {
-        "seccion": "Labios y ojos",
-        "forma": "desde",
-        "marcas": [
-         "deposito",
-         "18+",
-         "licencia",
-         "consulta_previa"
-        ]
-       }
-      },
-      {
-       "key": "delineado_de_labios",
-       "es": "Delineado de labios",
-       "en": "Lip liner",
-       "desc": {
-        "es": "Contorno semipermanente del labio para definir su forma.",
-        "en": "Semi-permanent outline of the lip to define its shape."
-       },
-       "kind": "desde",
-       "dur": 120,
-       "preguntas": [
-        {
-         "es": "¿Estás embarazada, amamantando o tuviste una cirugía reciente?",
-         "en": "Are you pregnant or breastfeeding, or have you had recent surgery?"
-        },
-        {
-         "es": "¿Tienes alergia a pigmentos o a la crema anestésica?",
-         "en": "Are you allergic to pigments or numbing cream?"
-        }
-       ],
-       "fuera": {
-        "seccion": "Labios y ojos",
-        "forma": "desde",
-        "marcas": [
-         "deposito",
-         "18+",
-         "licencia",
-         "consulta_previa"
-        ]
-       }
-      },
-      {
-       "key": "delineado_de_ojos",
-       "es": "Delineado de ojos",
-       "en": "Eyeliner",
-       "desc": {
-        "es": "Línea semipermanente en el párpado superior, inferior o en ambos.",
-        "en": "Semi-permanent line on the upper lid, lower lid or both."
-       },
-       "kind": "desde",
-       "dur": 120,
-       "preguntas": [
-        {
-         "es": "¿Estás embarazada, amamantando o tuviste una cirugía reciente?",
-         "en": "Are you pregnant or breastfeeding, or have you had recent surgery?"
-        },
-        {
-         "es": "¿Usas lentes de contacto?",
-         "en": "Do you wear contact lenses?"
-        }
-       ],
-       "fuera": {
-        "seccion": "Labios y ojos",
-        "forma": "desde",
-        "grupos": [
-         {
-          "k": "parpado",
-          "es": "Párpado",
-          "en": "Eyelid"
-         }
-        ],
-        "marcas": [
-         "deposito",
-         "18+",
-         "licencia",
-         "consulta_previa"
-        ]
-       }
-      },
-      {
-       "key": "retoque_de_microblading",
-       "es": "Retoque de microblading",
-       "en": "Microblading touch-up",
-       "desc": {
-        "es": "Sesión de retoque para reforzar el pigmento y afinar la forma después de la primera sesión.",
-        "en": "Touch-up session to reinforce the pigment and refine the shape after the first session."
-       },
-       "kind": "fijo",
-       "dur": 90,
-       "preguntas": [
-        {
-         "es": "¿Hace cuántas semanas te hiciste el microblading?",
-         "en": "How many weeks ago was the microblading done?"
-        },
-        {
-         "es": "¿Te hiciste el microblading aquí o en otro lugar?",
-         "en": "Was the microblading done here or somewhere else?"
-        }
-       ],
-       "fuera": {
-        "seccion": "Consulta y retoques",
-        "forma": "fijo",
-        "marcas": [
-         "deposito",
-         "18+",
-         "licencia"
-        ]
-       }
-      },
-      {
-       "key": "retoque_de_maquillaje_permanente",
-       "es": "Retoque de maquillaje permanente",
-       "en": "Permanent makeup touch-up",
-       "desc": {
-        "es": "Sesión de retoque de cejas en polvo, labios u ojos ya cicatrizados, hecha en el mismo negocio.",
-        "en": "Touch-up session for healed powder brows, lips or eyeliner, done at the same business."
-       },
-       "kind": "desde",
-       "dur": 90,
-       "preguntas": [
-        {
-         "es": "¿Qué zona quieres retocar y cuándo te la hiciste?",
-         "en": "Which area do you want touched up and when was it done?"
-        }
-       ],
-       "fuera": {
-        "seccion": "Consulta y retoques",
-        "forma": "desde",
-        "marcas": [
-         "deposito",
-         "18+",
-         "licencia"
-        ]
-       }
-      },
-      {
-       "key": "consulta_y_prueba_de_color",
-       "es": "Consulta y prueba de color",
-       "en": "Consultation and color test",
-       "desc": {
-        "es": "Cita para elegir forma y color del pigmento y dibujar el diseño antes de la primera sesión.",
-        "en": "Visit to choose shape and pigment color and sketch the design before the first session."
-       },
-       "kind": "cons",
-       "dur": 30,
-       "preguntas": [],
-       "fuera": {
-        "seccion": "Consulta y retoques",
-        "forma": "cons",
-        "marcas": [
-         "18+"
-        ]
-       }
-      }
-     ],
-     "normas": [
-      {
-       "estado": "PA",
-       "regla": "Quién puede hacer maquillaje permanente en PA está por verificar (puede contar como tatuaje cosmético); la pregunta de contraindicaciones es cerrada y opcional.",
-       "campo": "sensible"
-      },
-      {
-       "estado": "PA",
-       "regla": "¿El maquillaje permanente en PA exige permiso de tatuaje, licencia de estética o ambos? Dejé los dos como datos.",
-       "campo": "dudas"
-      },
-      {
-       "estado": "PA",
-       "regla": "Si el maquillaje permanente en PA cuenta como tatuaje cosmético y exige permiso de tatuaje, licencia de estética o ambos.",
-       "campo": "revisar"
-      },
-      {
-       "estado": "PA",
-       "regla": "Quién puede hacer maquillaje permanente en PA está por verificar (puede contar como tatuaje cosmético)",
-       "campo": "fuente"
-      }
-     ]
-    },
-    "revisar": "Si el maquillaje permanente en PA cuenta como tatuaje cosmético y exige permiso de tatuaje, licencia de estética o ambos.",
-    "fuente": "Quién puede hacer maquillaje permanente en PA está por verificar (puede contar como tatuaje cosmético)"
+    "fuente": "Quién puede operar láser de borrado en PA está por verificar (puede exigir supervisión médica)",
+    "control": {
+     "grupo": "abogado",
+     "porque": "El láser para borrar tatuajes puede exigir supervisión médica según el estado; es salud y hay que interpretar la ley."
+    }
    },
    {
     "id": "NEG-BELL-36",
@@ -13296,7 +13402,11 @@
      ]
     },
     "revisar": "Título protegido de dietista o nutricionista en PA: si un coach de alimentación puede ofrecer estas consultas y cómo se nombran.",
-    "fuente": "El título de nutricionista en PA está por verificar. / en PA el título de dietista está protegido."
+    "fuente": "El título de nutricionista en PA está por verificar. / en PA el título de dietista está protegido.",
+    "control": {
+     "grupo": "abogado",
+     "porque": "Los títulos de dietista y nutricionista están protegidos en muchos estados; si un coach puede ofrecer esto y cómo nombrarlo es interpretar la ley y es salud."
+    }
    },
    {
     "id": "NEG-BELL-40",
@@ -13770,7 +13880,11 @@
      ]
     },
     "revisar": "Si PA exige licencia de cosmetología móvil o permiso especial para dar servicios de belleza a domicilio.",
-    "fuente": "Quién puede dar servicios de belleza a domicilio en PA está por verificar (licencia de cosmetología móvil)"
+    "fuente": "Quién puede dar servicios de belleza a domicilio en PA está por verificar (licencia de cosmetología móvil)",
+    "control": {
+     "grupo": "abogado",
+     "porque": "En varios estados la cosmetología fuera de un salón con licencia solo se permite en casos puntuales; no basta mostrar una licencia, hay que interpretar la ley."
+    }
    }
   ]
  },

@@ -3786,6 +3786,606 @@
    }
   },
   {
+   "id": "NEG-FE-42",
+   "nombre": "Tienda de artículos religiosos",
+   "familia": "tienda",
+   "cta": "llamar",
+   "kinds": [
+    "fijo"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Dependiente",
+    "en": "Sales associate"
+   },
+   "servicios": [
+    {
+     "key": "imagen_de_la_virgen_de_la_altagracia",
+     "es": "Imagen de la Virgen de la Altagracia",
+     "en": "Our Lady of Altagracia statue",
+     "desc": {
+      "es": "Imagen de la Virgen de la Altagracia, patrona de la República Dominicana, en distintos tamaños.",
+      "en": "Statue of Our Lady of Altagracia, patroness of the Dominican Republic, in several sizes."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Imágenes y estatuas",
+      "grupos": [
+       {
+        "k": "tamano",
+        "es": "Tamaño",
+        "en": "Size"
+       }
+      ]
+     }
+    },
+    {
+     "key": "imagen_de_la_virgen_de_guadalupe",
+     "es": "Imagen de la Virgen de Guadalupe",
+     "en": "Our Lady of Guadalupe statue",
+     "desc": {
+      "es": "Imagen de la Virgen de Guadalupe, patrona de México, para el hogar o la iglesia, en distintos tamaños.",
+      "en": "Statue of Our Lady of Guadalupe, patroness of Mexico, for home or church, in several sizes."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Imágenes y estatuas",
+      "grupos": [
+       {
+        "k": "tamano",
+        "es": "Tamaño",
+        "en": "Size"
+       }
+      ]
+     }
+    },
+    {
+     "key": "estatua_de_santo",
+     "es": "Estatua de santo",
+     "en": "Saint statue",
+     "desc": {
+      "es": "Estatua de un santo en yeso o resina, para el altar de la casa o de la iglesia.",
+      "en": "Statue of a saint in plaster or resin, for the home altar or the church."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Imágenes y estatuas",
+      "grupos": [
+       {
+        "k": "tamano",
+        "es": "Tamaño",
+        "en": "Size"
+       }
+      ]
+     }
+    },
+    {
+     "key": "cruz_de_pared",
+     "es": "Cruz de pared",
+     "en": "Wall cross",
+     "desc": {
+      "es": "Cruz para colgar en la pared del hogar o del negocio, en distintos tamaños.",
+      "en": "Cross to hang on the wall of a home or business, in several sizes."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Imágenes y estatuas",
+      "grupos": [
+       {
+        "k": "tamano",
+        "es": "Tamaño",
+        "en": "Size"
+       }
+      ]
+     }
+    },
+    {
+     "key": "cuadro_religioso",
+     "es": "Cuadro religioso",
+     "en": "Religious framed picture",
+     "desc": {
+      "es": "Cuadro enmarcado con una imagen religiosa, en distintos tamaños.",
+      "en": "Framed picture with a religious image, in several sizes."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Imágenes y estatuas",
+      "grupos": [
+       {
+        "k": "tamano",
+        "es": "Tamaño",
+        "en": "Size"
+       }
+      ]
+     }
+    },
+    {
+     "key": "rosario",
+     "es": "Rosario",
+     "en": "Rosary",
+     "desc": {
+      "es": "Rosario de cuentas con crucifijo, para el rezo personal o para regalar.",
+      "en": "Beaded rosary with a crucifix, for personal prayer or as a gift."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Rosarios y medallas",
+      "grupos": [
+       {
+        "k": "color_rosario",
+        "es": "Color del rosario",
+        "en": "Rosary color"
+       }
+      ]
+     }
+    },
+    {
+     "key": "medalla_de_santo",
+     "es": "Medalla de santo",
+     "en": "Saint medal",
+     "desc": {
+      "es": "Medalla con la imagen de un santo o de la Virgen, para llevar al cuello.",
+      "en": "Medal with the image of a saint or of the Virgin, to wear on a chain."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Rosarios y medallas",
+      "grupos": [
+       {
+        "k": "metal",
+        "es": "Metal",
+        "en": "Metal"
+       }
+      ]
+     }
+    },
+    {
+     "key": "escapulario",
+     "es": "Escapulario",
+     "en": "Scapular",
+     "desc": {
+      "es": "Escapulario de tela con cordón y una imagen religiosa en cada lado.",
+      "en": "Cloth scapular with a cord and a religious image on each side."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Rosarios y medallas"
+     }
+    },
+    {
+     "key": "veladora_de_vidrio",
+     "es": "Veladora de vidrio",
+     "en": "Glass prayer candle",
+     "desc": {
+      "es": "Vela en vaso de vidrio con imagen religiosa, para encender en casa o en la iglesia.",
+      "en": "Candle in a glass jar with a religious image, to light at home or at church."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Velas e incienso",
+      "grupos": [
+       {
+        "k": "color_veladora",
+        "es": "Color de la veladora",
+        "en": "Candle color"
+       }
+      ],
+      "alias": "vela"
+     }
+    },
+    {
+     "key": "incienso",
+     "es": "Incienso",
+     "en": "Incense",
+     "desc": {
+      "es": "Incienso en barras o en conos para quemar en casa o en la iglesia.",
+      "en": "Incense sticks or cones to burn at home or at church."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Velas e incienso"
+     }
+    },
+    {
+     "key": "biblia_en_espanol",
+     "es": "Biblia en español",
+     "en": "Spanish Bible",
+     "desc": {
+      "es": "Biblia en español para la lectura y el estudio, en distintas ediciones.",
+      "en": "Spanish Bible for reading and study, in several editions."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Biblias y libros"
+     }
+    },
+    {
+     "key": "libro_de_oraciones",
+     "es": "Libro de oraciones",
+     "en": "Prayer book",
+     "desc": {
+      "es": "Libro con oraciones y devociones para el rezo personal o en familia.",
+      "en": "Book of prayers and devotions for personal or family prayer."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Biblias y libros",
+      "alias": "devocionario"
+     }
+    },
+    {
+     "key": "vestido_de_primera_comunion",
+     "es": "Vestido de primera comunión",
+     "en": "First Communion dress",
+     "desc": {
+      "es": "Vestido blanco para la ceremonia de primera comunión, en distintas tallas.",
+      "en": "White dress for the First Communion ceremony, in several sizes."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Para qué fecha lo necesitas?",
+       "en": "What date do you need it for?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Primera comunión y bautizo",
+      "grupos": [
+       {
+        "k": "talla_comunion",
+        "es": "Talla",
+        "en": "Size"
+       }
+      ]
+     }
+    },
+    {
+     "key": "traje_de_bautizo",
+     "es": "Traje de bautizo",
+     "en": "Baptism outfit",
+     "desc": {
+      "es": "Traje blanco para la ceremonia de bautizo de un bebé, en distintas tallas.",
+      "en": "White outfit for a baby's baptism ceremony, in several sizes."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Para qué fecha lo necesitas?",
+       "en": "What date do you need it for?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Primera comunión y bautizo",
+      "grupos": [
+       {
+        "k": "talla_bebe",
+        "es": "Talla del bebé",
+        "en": "Baby size"
+       }
+      ],
+      "alias": "ropón"
+     }
+    }
+   ],
+   "fuera": {
+    "boton2": "llegar",
+    "pide": {
+     "mensaje": "opt"
+    },
+    "datos_negocio": [
+     "apartado",
+     "devoluciones_dias",
+     "efectivo",
+     "accesible",
+     "estacionamiento",
+     "abre_domingo"
+    ],
+    "secciones": [
+     {
+      "es": "Imágenes y estatuas",
+      "en": "Statues and pictures"
+     },
+     {
+      "es": "Rosarios y medallas",
+      "en": "Rosaries and medals"
+     },
+     {
+      "es": "Velas e incienso",
+      "en": "Candles and incense"
+     },
+     {
+      "es": "Biblias y libros",
+      "en": "Bibles and books"
+     },
+     {
+      "es": "Primera comunión y bautizo",
+      "en": "Communion and baptism"
+     }
+    ],
+    "nota_perfil": "Tienda de mostrador: se llama o se va a la tienda; los productos llevan el precio de la caja y los mismos nombres de Tiendas (NEG-TIENDA-37).",
+    "dudas": [
+     "¿Se agrega Imagen de la Virgen de la Providencia, patrona de Puerto Rico? La lista ya está en el tope de 14."
+    ]
+   }
+  },
+  {
+   "id": "NEG-FE-43",
+   "nombre": "Tradiciones espirituales y botánica",
+   "familia": "tienda",
+   "cta": "llamar",
+   "kinds": [
+    "fijo"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Dependiente",
+    "en": "Sales associate"
+   },
+   "servicios": [
+    {
+     "key": "vela_de_7_dias",
+     "es": "Vela de 7 días",
+     "en": "7-day candle",
+     "desc": {
+      "es": "Vela alta en vaso de vidrio que arde varios días, en el color que elijas.",
+      "en": "Tall candle in a glass jar that burns for several days, in the color you choose."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Velas y aceites",
+      "grupos": [
+       {
+        "k": "color_vela",
+        "es": "Color de la vela",
+        "en": "Candle color"
+       }
+      ],
+      "alias": "velón"
+     }
+    },
+    {
+     "key": "veladora_de_vidrio",
+     "es": "Veladora de vidrio",
+     "en": "Glass prayer candle",
+     "desc": {
+      "es": "Vela en vaso de vidrio con imagen religiosa, para encender en casa o en la iglesia.",
+      "en": "Candle in a glass jar with a religious image, to light at home or at church."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Velas y aceites",
+      "grupos": [
+       {
+        "k": "color_veladora",
+        "es": "Color de la veladora",
+        "en": "Candle color"
+       }
+      ],
+      "alias": "vela"
+     }
+    },
+    {
+     "key": "agua_florida",
+     "es": "Agua florida",
+     "en": "Florida water",
+     "desc": {
+      "es": "Agua de colonia floral en botella, de uso tradicional en muchos hogares latinos.",
+      "en": "Floral cologne water in a bottle, traditionally used in many Latino homes."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Velas y aceites"
+     }
+    },
+    {
+     "key": "incienso",
+     "es": "Incienso",
+     "en": "Incense",
+     "desc": {
+      "es": "Incienso en barras o en conos para quemar en casa o en la iglesia.",
+      "en": "Incense sticks or cones to burn at home or at church."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Velas y aceites"
+     }
+    },
+    {
+     "key": "palo_santo",
+     "es": "Palo santo",
+     "en": "Palo santo wood",
+     "desc": {
+      "es": "Astillas o ramitas de palo santo, madera aromática que se quema como incienso.",
+      "en": "Chips or sticks of palo santo, an aromatic wood burned like incense."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Velas y aceites"
+     }
+    },
+    {
+     "key": "copal",
+     "es": "Copal",
+     "en": "Copal resin",
+     "desc": {
+      "es": "Resina aromática en trozos que se quema como incienso sobre carbón.",
+      "en": "Aromatic resin in chunks that is burned like incense over charcoal."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Velas y aceites"
+     }
+    },
+    {
+     "key": "cascarilla",
+     "es": "Cascarilla",
+     "en": "Cascarilla chalk",
+     "desc": {
+      "es": "Tiza de cáscara de huevo prensada, de uso tradicional en la botánica.",
+      "en": "Pressed eggshell chalk, traditionally used in the botánica."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Velas y aceites"
+     }
+    },
+    {
+     "key": "imagen_de_santo",
+     "es": "Imagen de santo",
+     "en": "Saint statue",
+     "desc": {
+      "es": "Imagen de un santo en yeso o resina, en distintos tamaños.",
+      "en": "Image of a saint in plaster or resin, in several sizes."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Imágenes y rosarios",
+      "grupos": [
+       {
+        "k": "tamano",
+        "es": "Tamaño",
+        "en": "Size"
+       }
+      ]
+     }
+    },
+    {
+     "key": "rosario",
+     "es": "Rosario",
+     "en": "Rosary",
+     "desc": {
+      "es": "Rosario de cuentas con crucifijo, para el rezo personal o para regalar.",
+      "en": "Beaded rosary with a crucifix, for personal prayer or as a gift."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Imágenes y rosarios",
+      "grupos": [
+       {
+        "k": "color_rosario",
+        "es": "Color del rosario",
+        "en": "Rosary color"
+       }
+      ]
+     }
+    },
+    {
+     "key": "ruda",
+     "es": "Ruda",
+     "en": "Rue",
+     "desc": {
+      "es": "Ramas de ruda seca en bolsa, por unidad.",
+      "en": "Dried rue sprigs in a bag, sold by the unit."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Hierbas",
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "FTC/FDA: sin afirmaciones de salud o efecto en la hierba."
+       }
+      ]
+     },
+     "control": {
+      "grupo": "normal",
+      "porque": "Es una hierba seca que se vende sin licencia, igual que la manzanilla; basta con nombrar el producto sin prometer efecto y con un aviso prudente que también cuida el tema de salud.",
+      "aviso": {
+       "es": "Se vende como hierba seca, sin promesa de ningún efecto; no es un medicamento ni reemplaza la atención médica. Si piensas tomarla o estás embarazada, consulta antes con tu médico.",
+       "en": "Sold as a dried herb, with no promise of any effect; it is not a medicine and does not replace medical care. If you plan to ingest it or you are pregnant, check with your doctor first."
+      }
+     }
+    }
+   ],
+   "fuera": {
+    "boton2": "llegar",
+    "pide": {
+     "mensaje": "opt"
+    },
+    "datos_negocio": [
+     "efectivo",
+     "estacionamiento",
+     "abre_domingo",
+     "accesible"
+    ],
+    "secciones": [
+     {
+      "es": "Velas y aceites",
+      "en": "Candles and oils"
+     },
+     {
+      "es": "Imágenes y rosarios",
+      "en": "Images and rosaries"
+     },
+     {
+      "es": "Hierbas",
+      "en": "Herbs"
+     }
+    ],
+    "nota_perfil": "Botánica como directorio y contacto: se llama o se va a la tienda; solo se nombra el producto, con el precio de la caja y los nombres de Mercados (NEG-MERC-25), sin promesas.",
+    "sensible": "Solo directorio y contacto; se nombra el producto y nunca lo que promete (sin salud, suerte ni efecto); la redacción de las hierbas se revisa antes de abrir.",
+    "dudas": [
+     "¿Se sugieren artículos de santería (collares, imágenes de orishas) o solo católicos y cristianos? Aquí no se incluyen.",
+     "¿Qué color sale de Vela de 7 días si solo caben 5? Se dejó fuera Morada.",
+     "¿Se deja Ruda como única hierba o se quitan las hierbas y quedan en Mercados?"
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "FTC/FDA: la redacción de las hierbas no puede afirmar salud ni efecto; se revisa antes de abrir."
+     }
+    ]
+   }
+  },
+  {
    "id": "NEG-FE-14",
    "nombre": "Ministerio cristiano",
    "familia": "grupo",
@@ -7072,6 +7672,393 @@
    }
   },
   {
+   "id": "NEG-FE-34",
+   "nombre": "Capellanía",
+   "familia": "oracion",
+   "cta": "llamar",
+   "kinds": [
+    "clase"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Capellán",
+    "en": "Chaplain"
+   },
+   "servicios": [
+    {
+     "key": "visita_de_un_capellan_en_el_hospital",
+     "es": "Visita de un capellán en el hospital",
+     "en": "Chaplain visit at the hospital",
+     "desc": {
+      "es": "Visita de un capellán a la persona en el hospital para conversar, orar y acompañarla con su familia.",
+      "en": "A chaplain visits the person at the hospital to talk, pray and keep them and their family company."
+     },
+     "kind": "clase",
+     "dur": 30,
+     "preguntas": [
+      {
+       "es": "¿En qué hospital está la persona?",
+       "en": "Which hospital is the person in?"
+      },
+      {
+       "es": "¿Cuál es el número de cuarto, si lo sabes?",
+       "en": "What is the room number, if you know it?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Visitas",
+      "forma": "gratis",
+      "marcas": [
+       "domicilio",
+       "fecha"
+      ],
+      "alias": "capellán de hospital"
+     }
+    },
+    {
+     "key": "visita_de_un_capellan_en_la_carcel",
+     "es": "Visita de un capellán en la cárcel",
+     "en": "Chaplain visit at the jail",
+     "desc": {
+      "es": "Visita de un capellán a una persona privada de libertad para conversar y orar, según las reglas del centro.",
+      "en": "A chaplain visits a person in custody to talk and pray, following the facility's rules."
+     },
+     "kind": "clase",
+     "dur": 30,
+     "preguntas": [
+      {
+       "es": "¿En qué centro está la persona?",
+       "en": "Which facility is the person in?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Visitas",
+      "forma": "gratis",
+      "marcas": [
+       "domicilio",
+       "fecha"
+      ],
+      "alias": "capellán de cárcel"
+     }
+    },
+    {
+     "key": "visita_de_un_capellan_en_un_hogar_de_anc",
+     "es": "Visita de un capellán en un hogar de ancianos",
+     "en": "Chaplain visit at a nursing home",
+     "desc": {
+      "es": "Visita de un capellán a un hogar de ancianos para conversar y orar con la persona y su familia.",
+      "en": "A chaplain visits a nursing home to talk and pray with the person and their family."
+     },
+     "kind": "clase",
+     "dur": 30,
+     "preguntas": [
+      {
+       "es": "¿En qué hogar de ancianos está la persona?",
+       "en": "Which nursing home is the person in?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Visitas",
+      "forma": "gratis",
+      "marcas": [
+       "domicilio",
+       "fecha"
+      ]
+     }
+    },
+    {
+     "key": "visita_pastoral_a_domicilio",
+     "es": "Visita pastoral a domicilio",
+     "en": "Pastoral home visit",
+     "desc": {
+      "es": "Visita del pastor a tu casa, al hospital o a un hogar para conversar y orar contigo.",
+      "en": "A pastor visits your home, the hospital or a care home to talk and pray with you."
+     },
+     "kind": "clase",
+     "dur": 45,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Visitas",
+      "forma": "gratis",
+      "grupos": [
+       {
+        "k": "lugar_visita",
+        "es": "Dónde es la visita",
+        "en": "Where the visit is"
+       }
+      ],
+      "marcas": [
+       "domicilio",
+       "fecha"
+      ]
+     }
+    },
+    {
+     "key": "uncion_de_los_enfermos",
+     "es": "Unción de los enfermos",
+     "en": "Anointing of the sick",
+     "desc": {
+      "es": "Visita de un sacerdote para ofrecer el sacramento a una persona enferma o mayor, en casa, hospital u hogar.",
+      "en": "A priest visits to offer the sacrament to a sick or elderly person at home, in the hospital or at a care home."
+     },
+     "kind": "clase",
+     "dur": 30,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Visitas",
+      "forma": "gratis",
+      "grupos": [
+       {
+        "k": "lugar_visita",
+        "es": "Dónde es la visita",
+        "en": "Where the visit is"
+       }
+      ],
+      "marcas": [
+       "domicilio",
+       "fecha"
+      ],
+      "alias": "santos óleos"
+     }
+    },
+    {
+     "key": "acompanamiento_a_familiares_en_el_hospit",
+     "es": "Acompañamiento a familiares en el hospital",
+     "en": "Support for family members at the hospital",
+     "desc": {
+      "es": "Presencia y oración del capellán con la familia que espera en el hospital, cuando la familia lo pide.",
+      "en": "Chaplain presence and prayer with the family waiting at the hospital, when the family asks."
+     },
+     "kind": "clase",
+     "dur": 30,
+     "preguntas": [
+      {
+       "es": "¿En qué hospital estás?",
+       "en": "Which hospital are you at?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Acompañamiento y oración",
+      "forma": "gratis",
+      "marcas": [
+       "domicilio"
+      ]
+     }
+    },
+    {
+     "key": "oracion_con_el_capellan_por_telefono",
+     "es": "Oración con el capellán por teléfono",
+     "en": "Prayer with the chaplain by phone",
+     "desc": {
+      "es": "Llamada con un capellán para conversar y orar, para quien no puede recibir una visita.",
+      "en": "Call with a chaplain to talk and pray, for those who cannot receive a visit."
+     },
+     "kind": "clase",
+     "dur": 20,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Acompañamiento y oración",
+      "forma": "gratis",
+      "grupos": [
+       {
+        "k": "turno",
+        "es": "Turno",
+        "en": "Shift"
+       }
+      ],
+      "marcas": [
+       "en_linea"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "llamar_ahora",
+    "boton2": "cita",
+    "pide": {
+     "fecha": "opt",
+     "para_quien": "opt",
+     "lugar": "opt",
+     "idioma": "opt",
+     "mensaje": "opt"
+    },
+    "datos_negocio": [
+     "servicio_espanol",
+     "bilingue",
+     "atiende_24h",
+     "accesible"
+    ],
+    "secciones": [
+     {
+      "es": "Visitas",
+      "en": "Visits"
+     },
+     {
+      "es": "Acompañamiento y oración",
+      "en": "Support and prayer"
+     }
+    ],
+    "nota_perfil": "Llamar ahora para una urgencia y Pedir cita para una visita acordada; todo gratis. Las visitas son donde está la persona y nunca se pregunta delito ni condena.",
+    "sensible": "Nunca se pregunta el motivo ni la salud de la persona. La capellanía de cárcel no pregunta delito ni condena. Nada se cobra en la app."
+   }
+  },
+  {
+   "id": "NEG-FE-35",
+   "nombre": "Línea de oración",
+   "familia": "oracion",
+   "cta": "llamar",
+   "kinds": [
+    "clase"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Voluntario de oración",
+    "en": "Prayer volunteer"
+   },
+   "servicios": [
+    {
+     "key": "pedir_una_llamada_de_oracion",
+     "es": "Pedir una llamada de oración",
+     "en": "Request a prayer call",
+     "desc": {
+      "es": "Llamada de un voluntario de la línea de oración para orar contigo por teléfono, en el turno que elijas.",
+      "en": "Call from a prayer line volunteer to pray with you by phone, during the time of day you choose."
+     },
+     "kind": "clase",
+     "dur": 15,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Oración",
+      "forma": "gratis",
+      "grupos": [
+       {
+        "k": "turno",
+        "es": "Turno",
+        "en": "Shift"
+       }
+      ],
+      "marcas": [
+       "en_linea"
+      ],
+      "alias": "línea de intercesión"
+     }
+    },
+    {
+     "key": "oracion_por_mensaje",
+     "es": "Oración por mensaje",
+     "en": "Prayer by message",
+     "desc": {
+      "es": "Petición de oración que escribes en un mensaje para que el equipo de oración ore por ti.",
+      "en": "Prayer request you write in a message so the prayer team can pray for you."
+     },
+     "kind": "clase",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Oración",
+      "forma": "gratis",
+      "marcas": [
+       "en_linea"
+      ],
+      "alias": "petición de oración"
+     }
+    },
+    {
+     "key": "cita_de_oracion_con_un_pastor",
+     "es": "Cita de oración con un pastor",
+     "en": "Prayer appointment with a pastor",
+     "desc": {
+      "es": "Cita en la iglesia con un pastor o un líder del equipo de oración para orar contigo.",
+      "en": "Appointment at the church with a pastor or a prayer team leader to pray with you."
+     },
+     "kind": "clase",
+     "dur": 30,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Citas",
+      "forma": "gratis"
+     }
+    },
+    {
+     "key": "visita_de_oracion_a_domicilio",
+     "es": "Visita de oración a domicilio",
+     "en": "Prayer visit at home",
+     "desc": {
+      "es": "Visita del equipo de oración a tu casa, al hospital o a un hogar para orar contigo.",
+      "en": "The prayer team visits your home, the hospital or a care home to pray with you."
+     },
+     "kind": "clase",
+     "dur": 30,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Citas",
+      "forma": "gratis",
+      "grupos": [
+       {
+        "k": "lugar_visita",
+        "es": "Dónde es la visita",
+        "en": "Where the visit is"
+       }
+      ],
+      "marcas": [
+       "domicilio",
+       "fecha"
+      ]
+     }
+    },
+    {
+     "key": "oracion_en_grupo_en_linea",
+     "es": "Oración en grupo en línea",
+     "en": "Online group prayer",
+     "desc": {
+      "es": "Reunión de oración por videollamada con el equipo de la línea, abierta a quien quiera conectarse.",
+      "en": "Prayer meeting by video call with the prayer line team, open to anyone who wants to join."
+     },
+     "kind": "clase",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Oración",
+      "forma": "gratis",
+      "marcas": [
+       "en_linea"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "llamar_ahora",
+    "boton2": "cita",
+    "pide": {
+     "fecha": "opt",
+     "para_quien": "opt",
+     "lugar": "opt",
+     "idioma": "opt",
+     "mensaje": "opt"
+    },
+    "datos_negocio": [
+     "servicio_espanol",
+     "bilingue",
+     "atiende_24h",
+     "transmision_en_vivo"
+    ],
+    "secciones": [
+     {
+      "es": "Oración",
+      "en": "Prayer"
+     },
+     {
+      "es": "Citas",
+      "en": "Appointments"
+     }
+    ],
+    "nota_perfil": "Llamar ahora para orar en el momento y Pedir cita para algo acordado; todo gratis y sin preguntar el motivo. Son 5 servicios porque la línea no da para más.",
+    "sensible": "La oración por mensaje no guarda el motivo más allá del mensaje que la persona escribe. Nunca se pregunta el motivo, la salud ni la creencia. Nada se cobra en la app."
+   }
+  },
+  {
    "id": "NEG-FE-29",
    "nombre": "Servicios funerarios",
    "familia": "fun",
@@ -7509,8 +8496,10 @@
         }
        ]
       },
-      "revisar": "Reglas de PA para ventas funerarias por adelantado (pre-need): fideicomiso, contrato y licencia exigidos antes de mostrarlo.",
-      "fuente": "Plan por adelantado: ventas por adelantado reguladas en PA, por revisar. / ¿Se muestra el plan funerario por adelantado antes de que un abogado revise las reglas de PA?"
+      "control": {
+       "grupo": "abogado",
+       "porque": "La venta por adelantado guarda dinero de la familia en fideicomiso y cada estado la regula distinto, a veces con licencia aparte de vendedor; es dinero ajeno y hay que interpretar la ley, así que sigue en abogado."
+      }
      }
     ],
     "normas": [
@@ -8214,8 +9203,10 @@
         }
        ]
       },
-      "revisar": "Reglas de PA para ventas de cremación por adelantado (pre-need): fideicomiso, contrato y licencia exigidos antes de mostrarlo.",
-      "fuente": "¿Se muestran el plan funerario y el de cremación por adelantado antes de que un abogado revise las reglas de ventas por adelantado de PA?"
+      "control": {
+       "grupo": "abogado",
+       "porque": "Mismo caso que el plan funerario por adelantado: dinero de la familia en fideicomiso con reglas distintas en cada estado; la licencia de funeraria sola no resuelve la duda."
+      }
      }
     ],
     "normas": [
@@ -8708,393 +9699,6 @@
       "regla": "Todo servicio de director funerario exige licencia de la Junta de Directores de Funerarias de PA."
      }
     ]
-   }
-  },
-  {
-   "id": "NEG-FE-34",
-   "nombre": "Capellanía",
-   "familia": "oracion",
-   "cta": "llamar",
-   "kinds": [
-    "clase"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Capellán",
-    "en": "Chaplain"
-   },
-   "servicios": [
-    {
-     "key": "visita_de_un_capellan_en_el_hospital",
-     "es": "Visita de un capellán en el hospital",
-     "en": "Chaplain visit at the hospital",
-     "desc": {
-      "es": "Visita de un capellán a la persona en el hospital para conversar, orar y acompañarla con su familia.",
-      "en": "A chaplain visits the person at the hospital to talk, pray and keep them and their family company."
-     },
-     "kind": "clase",
-     "dur": 30,
-     "preguntas": [
-      {
-       "es": "¿En qué hospital está la persona?",
-       "en": "Which hospital is the person in?"
-      },
-      {
-       "es": "¿Cuál es el número de cuarto, si lo sabes?",
-       "en": "What is the room number, if you know it?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Visitas",
-      "forma": "gratis",
-      "marcas": [
-       "domicilio",
-       "fecha"
-      ],
-      "alias": "capellán de hospital"
-     }
-    },
-    {
-     "key": "visita_de_un_capellan_en_la_carcel",
-     "es": "Visita de un capellán en la cárcel",
-     "en": "Chaplain visit at the jail",
-     "desc": {
-      "es": "Visita de un capellán a una persona privada de libertad para conversar y orar, según las reglas del centro.",
-      "en": "A chaplain visits a person in custody to talk and pray, following the facility's rules."
-     },
-     "kind": "clase",
-     "dur": 30,
-     "preguntas": [
-      {
-       "es": "¿En qué centro está la persona?",
-       "en": "Which facility is the person in?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Visitas",
-      "forma": "gratis",
-      "marcas": [
-       "domicilio",
-       "fecha"
-      ],
-      "alias": "capellán de cárcel"
-     }
-    },
-    {
-     "key": "visita_de_un_capellan_en_un_hogar_de_anc",
-     "es": "Visita de un capellán en un hogar de ancianos",
-     "en": "Chaplain visit at a nursing home",
-     "desc": {
-      "es": "Visita de un capellán a un hogar de ancianos para conversar y orar con la persona y su familia.",
-      "en": "A chaplain visits a nursing home to talk and pray with the person and their family."
-     },
-     "kind": "clase",
-     "dur": 30,
-     "preguntas": [
-      {
-       "es": "¿En qué hogar de ancianos está la persona?",
-       "en": "Which nursing home is the person in?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Visitas",
-      "forma": "gratis",
-      "marcas": [
-       "domicilio",
-       "fecha"
-      ]
-     }
-    },
-    {
-     "key": "visita_pastoral_a_domicilio",
-     "es": "Visita pastoral a domicilio",
-     "en": "Pastoral home visit",
-     "desc": {
-      "es": "Visita del pastor a tu casa, al hospital o a un hogar para conversar y orar contigo.",
-      "en": "A pastor visits your home, the hospital or a care home to talk and pray with you."
-     },
-     "kind": "clase",
-     "dur": 45,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Visitas",
-      "forma": "gratis",
-      "grupos": [
-       {
-        "k": "lugar_visita",
-        "es": "Dónde es la visita",
-        "en": "Where the visit is"
-       }
-      ],
-      "marcas": [
-       "domicilio",
-       "fecha"
-      ]
-     }
-    },
-    {
-     "key": "uncion_de_los_enfermos",
-     "es": "Unción de los enfermos",
-     "en": "Anointing of the sick",
-     "desc": {
-      "es": "Visita de un sacerdote para ofrecer el sacramento a una persona enferma o mayor, en casa, hospital u hogar.",
-      "en": "A priest visits to offer the sacrament to a sick or elderly person at home, in the hospital or at a care home."
-     },
-     "kind": "clase",
-     "dur": 30,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Visitas",
-      "forma": "gratis",
-      "grupos": [
-       {
-        "k": "lugar_visita",
-        "es": "Dónde es la visita",
-        "en": "Where the visit is"
-       }
-      ],
-      "marcas": [
-       "domicilio",
-       "fecha"
-      ],
-      "alias": "santos óleos"
-     }
-    },
-    {
-     "key": "acompanamiento_a_familiares_en_el_hospit",
-     "es": "Acompañamiento a familiares en el hospital",
-     "en": "Support for family members at the hospital",
-     "desc": {
-      "es": "Presencia y oración del capellán con la familia que espera en el hospital, cuando la familia lo pide.",
-      "en": "Chaplain presence and prayer with the family waiting at the hospital, when the family asks."
-     },
-     "kind": "clase",
-     "dur": 30,
-     "preguntas": [
-      {
-       "es": "¿En qué hospital estás?",
-       "en": "Which hospital are you at?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Acompañamiento y oración",
-      "forma": "gratis",
-      "marcas": [
-       "domicilio"
-      ]
-     }
-    },
-    {
-     "key": "oracion_con_el_capellan_por_telefono",
-     "es": "Oración con el capellán por teléfono",
-     "en": "Prayer with the chaplain by phone",
-     "desc": {
-      "es": "Llamada con un capellán para conversar y orar, para quien no puede recibir una visita.",
-      "en": "Call with a chaplain to talk and pray, for those who cannot receive a visit."
-     },
-     "kind": "clase",
-     "dur": 20,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Acompañamiento y oración",
-      "forma": "gratis",
-      "grupos": [
-       {
-        "k": "turno",
-        "es": "Turno",
-        "en": "Shift"
-       }
-      ],
-      "marcas": [
-       "en_linea"
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "llamar_ahora",
-    "boton2": "cita",
-    "pide": {
-     "fecha": "opt",
-     "para_quien": "opt",
-     "lugar": "opt",
-     "idioma": "opt",
-     "mensaje": "opt"
-    },
-    "datos_negocio": [
-     "servicio_espanol",
-     "bilingue",
-     "atiende_24h",
-     "accesible"
-    ],
-    "secciones": [
-     {
-      "es": "Visitas",
-      "en": "Visits"
-     },
-     {
-      "es": "Acompañamiento y oración",
-      "en": "Support and prayer"
-     }
-    ],
-    "nota_perfil": "Llamar ahora para una urgencia y Pedir cita para una visita acordada; todo gratis. Las visitas son donde está la persona y nunca se pregunta delito ni condena.",
-    "sensible": "Nunca se pregunta el motivo ni la salud de la persona. La capellanía de cárcel no pregunta delito ni condena. Nada se cobra en la app."
-   }
-  },
-  {
-   "id": "NEG-FE-35",
-   "nombre": "Línea de oración",
-   "familia": "oracion",
-   "cta": "llamar",
-   "kinds": [
-    "clase"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Voluntario de oración",
-    "en": "Prayer volunteer"
-   },
-   "servicios": [
-    {
-     "key": "pedir_una_llamada_de_oracion",
-     "es": "Pedir una llamada de oración",
-     "en": "Request a prayer call",
-     "desc": {
-      "es": "Llamada de un voluntario de la línea de oración para orar contigo por teléfono, en el turno que elijas.",
-      "en": "Call from a prayer line volunteer to pray with you by phone, during the time of day you choose."
-     },
-     "kind": "clase",
-     "dur": 15,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Oración",
-      "forma": "gratis",
-      "grupos": [
-       {
-        "k": "turno",
-        "es": "Turno",
-        "en": "Shift"
-       }
-      ],
-      "marcas": [
-       "en_linea"
-      ],
-      "alias": "línea de intercesión"
-     }
-    },
-    {
-     "key": "oracion_por_mensaje",
-     "es": "Oración por mensaje",
-     "en": "Prayer by message",
-     "desc": {
-      "es": "Petición de oración que escribes en un mensaje para que el equipo de oración ore por ti.",
-      "en": "Prayer request you write in a message so the prayer team can pray for you."
-     },
-     "kind": "clase",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Oración",
-      "forma": "gratis",
-      "marcas": [
-       "en_linea"
-      ],
-      "alias": "petición de oración"
-     }
-    },
-    {
-     "key": "cita_de_oracion_con_un_pastor",
-     "es": "Cita de oración con un pastor",
-     "en": "Prayer appointment with a pastor",
-     "desc": {
-      "es": "Cita en la iglesia con un pastor o un líder del equipo de oración para orar contigo.",
-      "en": "Appointment at the church with a pastor or a prayer team leader to pray with you."
-     },
-     "kind": "clase",
-     "dur": 30,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Citas",
-      "forma": "gratis"
-     }
-    },
-    {
-     "key": "visita_de_oracion_a_domicilio",
-     "es": "Visita de oración a domicilio",
-     "en": "Prayer visit at home",
-     "desc": {
-      "es": "Visita del equipo de oración a tu casa, al hospital o a un hogar para orar contigo.",
-      "en": "The prayer team visits your home, the hospital or a care home to pray with you."
-     },
-     "kind": "clase",
-     "dur": 30,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Citas",
-      "forma": "gratis",
-      "grupos": [
-       {
-        "k": "lugar_visita",
-        "es": "Dónde es la visita",
-        "en": "Where the visit is"
-       }
-      ],
-      "marcas": [
-       "domicilio",
-       "fecha"
-      ]
-     }
-    },
-    {
-     "key": "oracion_en_grupo_en_linea",
-     "es": "Oración en grupo en línea",
-     "en": "Online group prayer",
-     "desc": {
-      "es": "Reunión de oración por videollamada con el equipo de la línea, abierta a quien quiera conectarse.",
-      "en": "Prayer meeting by video call with the prayer line team, open to anyone who wants to join."
-     },
-     "kind": "clase",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Oración",
-      "forma": "gratis",
-      "marcas": [
-       "en_linea"
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "llamar_ahora",
-    "boton2": "cita",
-    "pide": {
-     "fecha": "opt",
-     "para_quien": "opt",
-     "lugar": "opt",
-     "idioma": "opt",
-     "mensaje": "opt"
-    },
-    "datos_negocio": [
-     "servicio_espanol",
-     "bilingue",
-     "atiende_24h",
-     "transmision_en_vivo"
-    ],
-    "secciones": [
-     {
-      "es": "Oración",
-      "en": "Prayer"
-     },
-     {
-      "es": "Citas",
-      "en": "Appointments"
-     }
-    ],
-    "nota_perfil": "Llamar ahora para orar en el momento y Pedir cita para algo acordado; todo gratis y sin preguntar el motivo. Son 5 servicios porque la línea no da para más.",
-    "sensible": "La oración por mensaje no guarda el motivo más allá del mensaje que la persona escribe. Nunca se pregunta el motivo, la salud ni la creencia. Nada se cobra en la app."
    }
   },
   {
@@ -9752,8 +10356,10 @@
         "fecha"
        ]
       },
-      "revisar": "Que la orientación ante un aviso de desalojo o corte no sea consejo legal al inquilino; mismo caso que ayuda al inquilino y desalojo de Bienes Raíces.",
-      "fuente": "Orientación y apoyo para pedir ayuda con la renta o la luz cuando tienes un aviso de desalojo o de corte."
+      "control": {
+       "grupo": "abogado",
+       "porque": "Orientar a alguien con aviso de desalojo o de corte puede volverse consejo legal al inquilino y toca dinero y vivienda; no es claro, así que sigue en abogado."
+      }
      }
     ]
    }
@@ -9986,8 +10592,10 @@
         }
        ]
       },
-      "revisar": "Que solo un representante acreditado por el DOJ (EOIR) en organización reconocida pueda ofrecerlo y cómo se verifica ese registro; riesgo de práctica no autorizada del derecho migratorio.",
-      "fuente": "La ayuda con formularios solo la da una representante acreditada del DOJ en una organización reconocida. (LAUNCH 4ia: verificar con abogado fe_doj)"
+      "control": {
+       "grupo": "abogado",
+       "porque": "Formularios de inmigración: riesgo de práctica no autorizada del derecho migratorio y hay que definir cómo se verifica la acreditación del DOJ; hace falta interpretar la ley."
+      }
      }
     ],
     "normas": [
@@ -10399,602 +11007,6 @@
     ],
     "nota_perfil": "Pedir fecha: tú propones el día y la iglesia confirma; servir nunca tiene costo.",
     "sensible": "Nada se cobra por servir. El voluntariado de estudiantes lleva menores: sin fotos, la edad solo en años y sin pedir nombre ni escuela del joven."
-   }
-  },
-  {
-   "id": "NEG-FE-42",
-   "nombre": "Tienda de artículos religiosos",
-   "familia": "tienda",
-   "cta": "llamar",
-   "kinds": [
-    "fijo"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Dependiente",
-    "en": "Sales associate"
-   },
-   "servicios": [
-    {
-     "key": "imagen_de_la_virgen_de_la_altagracia",
-     "es": "Imagen de la Virgen de la Altagracia",
-     "en": "Our Lady of Altagracia statue",
-     "desc": {
-      "es": "Imagen de la Virgen de la Altagracia, patrona de la República Dominicana, en distintos tamaños.",
-      "en": "Statue of Our Lady of Altagracia, patroness of the Dominican Republic, in several sizes."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Imágenes y estatuas",
-      "grupos": [
-       {
-        "k": "tamano",
-        "es": "Tamaño",
-        "en": "Size"
-       }
-      ]
-     }
-    },
-    {
-     "key": "imagen_de_la_virgen_de_guadalupe",
-     "es": "Imagen de la Virgen de Guadalupe",
-     "en": "Our Lady of Guadalupe statue",
-     "desc": {
-      "es": "Imagen de la Virgen de Guadalupe, patrona de México, para el hogar o la iglesia, en distintos tamaños.",
-      "en": "Statue of Our Lady of Guadalupe, patroness of Mexico, for home or church, in several sizes."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Imágenes y estatuas",
-      "grupos": [
-       {
-        "k": "tamano",
-        "es": "Tamaño",
-        "en": "Size"
-       }
-      ]
-     }
-    },
-    {
-     "key": "estatua_de_santo",
-     "es": "Estatua de santo",
-     "en": "Saint statue",
-     "desc": {
-      "es": "Estatua de un santo en yeso o resina, para el altar de la casa o de la iglesia.",
-      "en": "Statue of a saint in plaster or resin, for the home altar or the church."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Imágenes y estatuas",
-      "grupos": [
-       {
-        "k": "tamano",
-        "es": "Tamaño",
-        "en": "Size"
-       }
-      ]
-     }
-    },
-    {
-     "key": "cruz_de_pared",
-     "es": "Cruz de pared",
-     "en": "Wall cross",
-     "desc": {
-      "es": "Cruz para colgar en la pared del hogar o del negocio, en distintos tamaños.",
-      "en": "Cross to hang on the wall of a home or business, in several sizes."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Imágenes y estatuas",
-      "grupos": [
-       {
-        "k": "tamano",
-        "es": "Tamaño",
-        "en": "Size"
-       }
-      ]
-     }
-    },
-    {
-     "key": "cuadro_religioso",
-     "es": "Cuadro religioso",
-     "en": "Religious framed picture",
-     "desc": {
-      "es": "Cuadro enmarcado con una imagen religiosa, en distintos tamaños.",
-      "en": "Framed picture with a religious image, in several sizes."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Imágenes y estatuas",
-      "grupos": [
-       {
-        "k": "tamano",
-        "es": "Tamaño",
-        "en": "Size"
-       }
-      ]
-     }
-    },
-    {
-     "key": "rosario",
-     "es": "Rosario",
-     "en": "Rosary",
-     "desc": {
-      "es": "Rosario de cuentas con crucifijo, para el rezo personal o para regalar.",
-      "en": "Beaded rosary with a crucifix, for personal prayer or as a gift."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Rosarios y medallas",
-      "grupos": [
-       {
-        "k": "color_rosario",
-        "es": "Color del rosario",
-        "en": "Rosary color"
-       }
-      ]
-     }
-    },
-    {
-     "key": "medalla_de_santo",
-     "es": "Medalla de santo",
-     "en": "Saint medal",
-     "desc": {
-      "es": "Medalla con la imagen de un santo o de la Virgen, para llevar al cuello.",
-      "en": "Medal with the image of a saint or of the Virgin, to wear on a chain."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Rosarios y medallas",
-      "grupos": [
-       {
-        "k": "metal",
-        "es": "Metal",
-        "en": "Metal"
-       }
-      ]
-     }
-    },
-    {
-     "key": "escapulario",
-     "es": "Escapulario",
-     "en": "Scapular",
-     "desc": {
-      "es": "Escapulario de tela con cordón y una imagen religiosa en cada lado.",
-      "en": "Cloth scapular with a cord and a religious image on each side."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Rosarios y medallas"
-     }
-    },
-    {
-     "key": "veladora_de_vidrio",
-     "es": "Veladora de vidrio",
-     "en": "Glass prayer candle",
-     "desc": {
-      "es": "Vela en vaso de vidrio con imagen religiosa, para encender en casa o en la iglesia.",
-      "en": "Candle in a glass jar with a religious image, to light at home or at church."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Velas e incienso",
-      "grupos": [
-       {
-        "k": "color_veladora",
-        "es": "Color de la veladora",
-        "en": "Candle color"
-       }
-      ],
-      "alias": "vela"
-     }
-    },
-    {
-     "key": "incienso",
-     "es": "Incienso",
-     "en": "Incense",
-     "desc": {
-      "es": "Incienso en barras o en conos para quemar en casa o en la iglesia.",
-      "en": "Incense sticks or cones to burn at home or at church."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Velas e incienso"
-     }
-    },
-    {
-     "key": "biblia_en_espanol",
-     "es": "Biblia en español",
-     "en": "Spanish Bible",
-     "desc": {
-      "es": "Biblia en español para la lectura y el estudio, en distintas ediciones.",
-      "en": "Spanish Bible for reading and study, in several editions."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Biblias y libros"
-     }
-    },
-    {
-     "key": "libro_de_oraciones",
-     "es": "Libro de oraciones",
-     "en": "Prayer book",
-     "desc": {
-      "es": "Libro con oraciones y devociones para el rezo personal o en familia.",
-      "en": "Book of prayers and devotions for personal or family prayer."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Biblias y libros",
-      "alias": "devocionario"
-     }
-    },
-    {
-     "key": "vestido_de_primera_comunion",
-     "es": "Vestido de primera comunión",
-     "en": "First Communion dress",
-     "desc": {
-      "es": "Vestido blanco para la ceremonia de primera comunión, en distintas tallas.",
-      "en": "White dress for the First Communion ceremony, in several sizes."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Para qué fecha lo necesitas?",
-       "en": "What date do you need it for?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Primera comunión y bautizo",
-      "grupos": [
-       {
-        "k": "talla_comunion",
-        "es": "Talla",
-        "en": "Size"
-       }
-      ]
-     }
-    },
-    {
-     "key": "traje_de_bautizo",
-     "es": "Traje de bautizo",
-     "en": "Baptism outfit",
-     "desc": {
-      "es": "Traje blanco para la ceremonia de bautizo de un bebé, en distintas tallas.",
-      "en": "White outfit for a baby's baptism ceremony, in several sizes."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Para qué fecha lo necesitas?",
-       "en": "What date do you need it for?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Primera comunión y bautizo",
-      "grupos": [
-       {
-        "k": "talla_bebe",
-        "es": "Talla del bebé",
-        "en": "Baby size"
-       }
-      ],
-      "alias": "ropón"
-     }
-    }
-   ],
-   "fuera": {
-    "boton2": "llegar",
-    "pide": {
-     "mensaje": "opt"
-    },
-    "datos_negocio": [
-     "apartado",
-     "devoluciones_dias",
-     "efectivo",
-     "accesible",
-     "estacionamiento",
-     "abre_domingo"
-    ],
-    "secciones": [
-     {
-      "es": "Imágenes y estatuas",
-      "en": "Statues and pictures"
-     },
-     {
-      "es": "Rosarios y medallas",
-      "en": "Rosaries and medals"
-     },
-     {
-      "es": "Velas e incienso",
-      "en": "Candles and incense"
-     },
-     {
-      "es": "Biblias y libros",
-      "en": "Bibles and books"
-     },
-     {
-      "es": "Primera comunión y bautizo",
-      "en": "Communion and baptism"
-     }
-    ],
-    "nota_perfil": "Tienda de mostrador: se llama o se va a la tienda; los productos llevan el precio de la caja y los mismos nombres de Tiendas (NEG-TIENDA-37).",
-    "dudas": [
-     "¿Se agrega Imagen de la Virgen de la Providencia, patrona de Puerto Rico? La lista ya está en el tope de 14."
-    ]
-   }
-  },
-  {
-   "id": "NEG-FE-43",
-   "nombre": "Tradiciones espirituales y botánica",
-   "familia": "tienda",
-   "cta": "llamar",
-   "kinds": [
-    "fijo"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Dependiente",
-    "en": "Sales associate"
-   },
-   "servicios": [
-    {
-     "key": "vela_de_7_dias",
-     "es": "Vela de 7 días",
-     "en": "7-day candle",
-     "desc": {
-      "es": "Vela alta en vaso de vidrio que arde varios días, en el color que elijas.",
-      "en": "Tall candle in a glass jar that burns for several days, in the color you choose."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Velas y aceites",
-      "grupos": [
-       {
-        "k": "color_vela",
-        "es": "Color de la vela",
-        "en": "Candle color"
-       }
-      ],
-      "alias": "velón"
-     }
-    },
-    {
-     "key": "veladora_de_vidrio",
-     "es": "Veladora de vidrio",
-     "en": "Glass prayer candle",
-     "desc": {
-      "es": "Vela en vaso de vidrio con imagen religiosa, para encender en casa o en la iglesia.",
-      "en": "Candle in a glass jar with a religious image, to light at home or at church."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Velas y aceites",
-      "grupos": [
-       {
-        "k": "color_veladora",
-        "es": "Color de la veladora",
-        "en": "Candle color"
-       }
-      ],
-      "alias": "vela"
-     }
-    },
-    {
-     "key": "agua_florida",
-     "es": "Agua florida",
-     "en": "Florida water",
-     "desc": {
-      "es": "Agua de colonia floral en botella, de uso tradicional en muchos hogares latinos.",
-      "en": "Floral cologne water in a bottle, traditionally used in many Latino homes."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Velas y aceites"
-     }
-    },
-    {
-     "key": "incienso",
-     "es": "Incienso",
-     "en": "Incense",
-     "desc": {
-      "es": "Incienso en barras o en conos para quemar en casa o en la iglesia.",
-      "en": "Incense sticks or cones to burn at home or at church."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Velas y aceites"
-     }
-    },
-    {
-     "key": "palo_santo",
-     "es": "Palo santo",
-     "en": "Palo santo wood",
-     "desc": {
-      "es": "Astillas o ramitas de palo santo, madera aromática que se quema como incienso.",
-      "en": "Chips or sticks of palo santo, an aromatic wood burned like incense."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Velas y aceites"
-     }
-    },
-    {
-     "key": "copal",
-     "es": "Copal",
-     "en": "Copal resin",
-     "desc": {
-      "es": "Resina aromática en trozos que se quema como incienso sobre carbón.",
-      "en": "Aromatic resin in chunks that is burned like incense over charcoal."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Velas y aceites"
-     }
-    },
-    {
-     "key": "cascarilla",
-     "es": "Cascarilla",
-     "en": "Cascarilla chalk",
-     "desc": {
-      "es": "Tiza de cáscara de huevo prensada, de uso tradicional en la botánica.",
-      "en": "Pressed eggshell chalk, traditionally used in the botánica."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Velas y aceites"
-     }
-    },
-    {
-     "key": "imagen_de_santo",
-     "es": "Imagen de santo",
-     "en": "Saint statue",
-     "desc": {
-      "es": "Imagen de un santo en yeso o resina, en distintos tamaños.",
-      "en": "Image of a saint in plaster or resin, in several sizes."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Imágenes y rosarios",
-      "grupos": [
-       {
-        "k": "tamano",
-        "es": "Tamaño",
-        "en": "Size"
-       }
-      ]
-     }
-    },
-    {
-     "key": "rosario",
-     "es": "Rosario",
-     "en": "Rosary",
-     "desc": {
-      "es": "Rosario de cuentas con crucifijo, para el rezo personal o para regalar.",
-      "en": "Beaded rosary with a crucifix, for personal prayer or as a gift."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Imágenes y rosarios",
-      "grupos": [
-       {
-        "k": "color_rosario",
-        "es": "Color del rosario",
-        "en": "Rosary color"
-       }
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton2": "llegar",
-    "pide": {
-     "mensaje": "opt"
-    },
-    "datos_negocio": [
-     "efectivo",
-     "estacionamiento",
-     "abre_domingo",
-     "accesible"
-    ],
-    "secciones": [
-     {
-      "es": "Velas y aceites",
-      "en": "Candles and oils"
-     },
-     {
-      "es": "Imágenes y rosarios",
-      "en": "Images and rosaries"
-     },
-     {
-      "es": "Hierbas",
-      "en": "Herbs"
-     }
-    ],
-    "nota_perfil": "Botánica como directorio y contacto: se llama o se va a la tienda; solo se nombra el producto, con el precio de la caja y los nombres de Mercados (NEG-MERC-25), sin promesas.",
-    "sensible": "Solo directorio y contacto; se nombra el producto y nunca lo que promete (sin salud, suerte ni efecto); la redacción de las hierbas se revisa antes de abrir.",
-    "dudas": [
-     "¿Se sugieren artículos de santería (collares, imágenes de orishas) o solo católicos y cristianos? Aquí no se incluyen.",
-     "¿Qué color sale de Vela de 7 días si solo caben 5? Se dejó fuera Morada.",
-     "¿Se deja Ruda como única hierba o se quitan las hierbas y quedan en Mercados?"
-    ],
-    "apagado_abogado": [
-     {
-      "key": "ruda",
-      "es": "Ruda",
-      "en": "Rue",
-      "desc": {
-       "es": "Ramas de ruda seca en bolsa, por unidad.",
-       "en": "Dried rue sprigs in a bag, sold by the unit."
-      },
-      "kind": "fijo",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Hierbas",
-       "normas": [
-        {
-         "ambito": "US",
-         "regla": "FTC/FDA: sin afirmaciones de salud o efecto en la hierba."
-        }
-       ]
-      },
-      "revisar": "Redacción de la hierba sin afirmaciones de salud o efecto (FTC/FDA) antes de abrir.",
-      "fuente": "la redacción de las hierbas se revisa antes de abrir."
-     }
-    ],
-    "normas": [
-     {
-      "ambito": "US",
-      "regla": "FTC/FDA: la redacción de las hierbas no puede afirmar salud ni efecto; se revisa antes de abrir."
-     }
-    ]
    }
   }
  ],

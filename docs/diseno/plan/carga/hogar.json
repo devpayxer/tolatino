@@ -56,437 +56,6 @@
  ],
  "subcategorias": [
   {
-   "id": "NEG-HOGAR-01",
-   "nombre": "Multiservicios",
-   "familia": "arreglos",
-   "cta": "reservar",
-   "kinds": [
-    "hora",
-    "fijo",
-    "visita",
-    "plan",
-    "emer"
-   ],
-   "ask": {
-    "fotos": "opt"
-   },
-   "biz_fields": [],
-   "equipo": {
-    "es": "Técnico de arreglos",
-    "en": "Handyman"
-   },
-   "servicios": [
-    {
-     "key": "arreglos_por_hora",
-     "es": "Arreglos por hora",
-     "en": "Hourly handyman work",
-     "desc": {
-      "es": "Trabajo de arreglos varios en tu casa por hora, con un mínimo de horas y materiales aparte.",
-      "en": "Assorted home fixes billed by the hour, with a minimum number of hours and materials separate."
-     },
-     "kind": "hora",
-     "dur": 120,
-     "preguntas": [
-      {
-       "es": "¿Qué arreglos tienes en la lista?",
-       "en": "What repairs are on your list?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Por hora y plan",
-      "marcas": [
-       "hic",
-       "plomo"
-      ],
-      "alias": "handyman"
-     }
-    },
-    {
-     "key": "montaje_de_tv",
-     "es": "Montaje de TV",
-     "en": "TV mounting",
-     "desc": {
-      "es": "Colocación de tu televisor en la pared con soporte, nivelado y cables ordenados.",
-      "en": "Wall mounting of your TV with a bracket, leveled and with cables tidied."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Ya tienes el soporte o lo trae el negocio?",
-       "en": "Do you already have the bracket or should the business bring it?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Instalaciones",
-      "grupos": [
-       {
-        "k": "tamano_tv",
-        "es": "Tamaño de la TV",
-        "en": "TV size"
-       },
-       {
-        "k": "pared",
-        "es": "Tipo de pared",
-        "en": "Wall type"
-       }
-      ],
-      "marcas": [
-       "hic"
-      ]
-     }
-    },
-    {
-     "key": "colgado_de_cuadros_cortinas_y_persianas",
-     "es": "Colgado de cuadros, cortinas y persianas",
-     "en": "Hanging pictures, curtains and blinds",
-     "desc": {
-      "es": "Colgado de cuadros, espejos, cortinas, rieles y persianas con el anclaje que pide cada pared.",
-      "en": "Hanging of pictures, mirrors, curtains, rods and blinds with the anchors each wall needs."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Cuántas piezas quieres colgar?",
-       "en": "How many pieces do you want hung?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Instalaciones",
-      "grupos": [
-       {
-        "k": "pared",
-        "es": "Tipo de pared",
-        "en": "Wall type"
-       }
-      ],
-      "marcas": [
-       "hic"
-      ]
-     }
-    },
-    {
-     "key": "repisas_y_estantes",
-     "es": "Repisas y estantes",
-     "en": "Shelves and shelving",
-     "desc": {
-      "es": "Instalación de repisas y estantes en la pared, nivelados y fijados al montante o con anclaje.",
-      "en": "Installation of wall shelves, leveled and fixed to a stud or with anchors."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Cuántas repisas y de qué largo?",
-       "en": "How many shelves and how long?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Instalaciones",
-      "grupos": [
-       {
-        "k": "pared",
-        "es": "Tipo de pared",
-        "en": "Wall type"
-       }
-      ],
-      "marcas": [
-       "hic"
-      ]
-     }
-    },
-    {
-     "key": "cambio_de_grifo_de_cocina_o_bano",
-     "es": "Cambio de grifo de cocina o baño",
-     "en": "Kitchen or bathroom faucet replacement",
-     "desc": {
-      "es": "Retiro del grifo viejo e instalación del nuevo, con conexiones y prueba de fuga.",
-      "en": "Removal of the old faucet and installation of the new one, with connections and a leak test."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Ya tienes el grifo nuevo o lo consigue el negocio?",
-       "en": "Do you already have the new faucet or should the business get it?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Instalaciones",
-      "marcas": [
-       "licencia",
-       "hic"
-      ]
-     }
-    },
-    {
-     "key": "instalar_lampara_o_abanico",
-     "es": "Instalar lámpara o abanico",
-     "en": "Light fixture or ceiling fan installation",
-     "desc": {
-      "es": "Cambio o instalación de una lámpara o un abanico de techo en una salida eléctrica ya existente.",
-      "en": "Replacement or installation of a light fixture or ceiling fan on an existing ceiling electrical box."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Ya existe la salida en el techo?",
-       "en": "Is there already an outlet box in the ceiling?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Instalaciones",
-      "marcas": [
-       "licencia",
-       "hic"
-      ],
-      "alias": "Abanico de techo"
-     }
-    },
-    {
-     "key": "ajuste_de_puertas_y_gabinetes",
-     "es": "Ajuste de puertas y gabinetes",
-     "en": "Door and cabinet adjustment",
-     "desc": {
-      "es": "Ajuste de puertas que rozan o no cierran, bisagras flojas y puertas de gabinete desalineadas.",
-      "en": "Adjustment of doors that rub or will not close, loose hinges and misaligned cabinet doors."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Qué puerta o gabinete falla y qué hace?",
-       "en": "Which door or cabinet is the problem and what does it do?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Arreglos",
-      "marcas": [
-       "hic",
-       "plomo"
-      ]
-     }
-    },
-    {
-     "key": "instalacion_de_puerta_interior",
-     "es": "Instalación de puerta interior",
-     "en": "Interior door installation",
-     "desc": {
-      "es": "Colocación de una puerta interior en su marco, con bisagras, picaporte y ajuste de cierre.",
-      "en": "Hanging of an interior door in its frame, with hinges, handle and a closing adjustment."
-     },
-     "kind": "fijo",
-     "dur": 90,
-     "preguntas": [
-      {
-       "es": "¿Ya tienes la puerta o la consigue el negocio?",
-       "en": "Do you already have the door or should the business get it?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Instalaciones",
-      "marcas": [
-       "hic",
-       "plomo"
-      ]
-     }
-    },
-    {
-     "key": "parche_de_hueco_en_la_pared",
-     "es": "Parche de hueco en la pared",
-     "en": "Wall hole patch",
-     "desc": {
-      "es": "Relleno, lijado y retoque de huecos en tablaroca hasta dejar la pared lista para pintar.",
-      "en": "Filling, sanding and finishing of drywall holes until the wall is ready to paint."
-     },
-     "kind": "fijo",
-     "dur": 90,
-     "preguntas": [
-      {
-       "es": "¿Cuántos huecos hay y de qué tamaño?",
-       "en": "How many holes are there and how big?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Arreglos",
-      "grupos": [
-       {
-        "k": "tamano_hueco",
-        "es": "Tamaño del hueco",
-        "en": "Hole size"
-       }
-      ],
-      "marcas": [
-       "hic",
-       "plomo"
-      ]
-     }
-    },
-    {
-     "key": "sellado_con_silicon_caulking",
-     "es": "Sellado con silicón (caulking)",
-     "en": "Caulking",
-     "desc": {
-      "es": "Retiro del sellador viejo y sellado nuevo con silicón en tina, ducha, lavamanos o ventanas.",
-      "en": "Removal of old sealant and new silicone sealing around the tub, shower, sink or windows."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Es en tina, ducha, lavamanos o ventanas, y cuántos son?",
-       "en": "Is it a tub, shower, sink or windows, and how many?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Arreglos",
-      "marcas": [
-       "hic"
-      ],
-      "alias": "caulking"
-     }
-    },
-    {
-     "key": "instalacion_de_aire_de_ventana",
-     "es": "Instalación de aire de ventana",
-     "en": "Window AC installation",
-     "desc": {
-      "es": "Colocación de un aire acondicionado de ventana con su soporte, sellado de los lados y prueba.",
-      "en": "Installation of a window air conditioner with its bracket, side sealing and a test run."
-     },
-     "kind": "fijo",
-     "dur": 45,
-     "preguntas": [
-      {
-       "es": "¿Ya tienes el aire y en qué piso está la ventana?",
-       "en": "Do you already have the unit and what floor is the window on?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Instalaciones",
-      "grupos": [
-       {
-        "k": "cantidad_piezas",
-        "es": "Cantidad",
-        "en": "Quantity"
-       }
-      ],
-      "alias": "aire de ventana"
-     }
-    },
-    {
-     "key": "visita_y_presupuesto",
-     "es": "Visita y presupuesto",
-     "en": "Visit and estimate",
-     "desc": {
-      "es": "Visita a tu casa para ver el trabajo, tomar medidas y darte un presupuesto por escrito.",
-      "en": "A visit to your home to see the job, take measurements and give you a written estimate."
-     },
-     "kind": "visita",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Qué arreglos necesitas?",
-       "en": "What repairs do you need?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Por hora y plan"
-     }
-    },
-    {
-     "key": "mantenimiento_de_la_casa",
-     "es": "Mantenimiento de la casa",
-     "en": "Home upkeep",
-     "desc": {
-      "es": "Visita periódica para revisar y arreglar lo pequeño de tu casa, que se cancela cuando quieras.",
-      "en": "A recurring visit to check and fix the small things around your home, cancelable any time."
-     },
-     "kind": "plan",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Cada cuánto quieres la visita?",
-       "en": "How often do you want the visit?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Por hora y plan",
-      "marcas": [
-       "hic"
-      ]
-     }
-    },
-    {
-     "key": "emergencia_en_casa",
-     "es": "Emergencia en casa",
-     "en": "Home emergency",
-     "desc": {
-      "es": "Visita urgente por un daño en tu casa que no puede esperar, con precio de salida y recargo fuera de horario.",
-      "en": "An urgent visit for damage in your home that cannot wait, with a call-out price and an after-hours surcharge."
-     },
-     "kind": "emer",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Qué se dañó y hay agua saliendo ahora?",
-       "en": "What got damaged and is water coming out right now?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Urgencias"
-     }
-    }
-   ],
-   "fuera": {
-    "boton2": "cotizar",
-    "pide": {
-     "area": "opt",
-     "ano_casa": "req",
-     "tenencia": "opt",
-     "acceso": "opt"
-    },
-    "datos_negocio": [
-     "registro_hic_pa",
-     "seguro_responsabilidad",
-     "zona_millas",
-     "atiende_24h",
-     "garantia_trabajo",
-     "visita_se_descuenta",
-     "trae_materiales",
-     "epa_rrp"
-    ],
-    "secciones": [
-     {
-      "es": "Arreglos",
-      "en": "Repairs"
-     },
-     {
-      "es": "Instalaciones",
-      "en": "Installations"
-     },
-     {
-      "es": "Por hora y plan",
-      "en": "Hourly and plans"
-     },
-     {
-      "es": "Urgencias",
-      "en": "Emergencies"
-     }
-    ],
-    "nota_perfil": "Se reserva en franja de 2 h para arreglos conocidos, con visita para lo que no se sabe, plan mensual y una urgencia con precio de salida.",
-    "sensible": "Mejora del hogar lleva marca hic; lo que raspa o corta pintura vieja lleva plomo y pide el año de la casa; grifo y lámpara llevan licencia de oficio.",
-    "normas": [
-     {
-      "estado": "PA",
-      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
-     }
-    ]
-   }
-  },
-  {
    "id": "NEG-HOGAR-02",
    "nombre": "Plomería",
    "familia": "oficios",
@@ -2678,6 +2247,753 @@
    }
   },
   {
+   "id": "NEG-HOGAR-57",
+   "nombre": "Generadores",
+   "familia": "oficios",
+   "cta": "reservar",
+   "kinds": [
+    "fijo",
+    "visita",
+    "pres",
+    "hora",
+    "emer"
+   ],
+   "ask": {
+    "fotos": "opt"
+   },
+   "biz_fields": [],
+   "equipo": {
+    "es": "Técnico de generadores",
+    "en": "Generator technician"
+   },
+   "servicios": [
+    {
+     "key": "mantenimiento_de_generador",
+     "es": "Mantenimiento de generador",
+     "en": "Generator tune-up",
+     "desc": {
+      "es": "Revisión anual del generador con cambio de aceite y filtros, batería y prueba de arranque.",
+      "en": "Annual generator service with oil and filter change, battery check and startup test."
+     },
+     "kind": "fijo",
+     "dur": 90,
+     "preguntas": [
+      {
+       "es": "¿Qué marca y modelo es tu generador?",
+       "en": "What brand and model is your generator?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Mantenimiento",
+      "grupos": [
+       {
+        "k": "potencia_generador",
+        "es": "Tamaño del generador",
+        "en": "Generator size"
+       }
+      ],
+      "marcas": [
+       "licencia",
+       "gas"
+      ]
+     }
+    },
+    {
+     "key": "visita_y_diagnostico_de_generador",
+     "es": "Visita y diagnóstico de generador",
+     "en": "Generator visit and diagnosis",
+     "desc": {
+      "es": "Visita para revisar por qué falla el generador, explicarte las opciones y darte un estimado.",
+      "en": "Visit to check why the generator fails, explain your options and give you an estimate."
+     },
+     "kind": "visita",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Qué hace el generador cuando se va la luz?",
+       "en": "What does the generator do when the power goes out?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Reparaciones",
+      "marcas": [
+       "licencia",
+       "gas"
+      ]
+     }
+    },
+    {
+     "key": "entrada_para_generador_portatil_inlet_bo",
+     "es": "Entrada para generador portátil (inlet box)",
+     "en": "Portable generator inlet box",
+     "desc": {
+      "es": "Instalación de la entrada exterior para generador portátil, que se conecta solo junto con un interruptor de transferencia.",
+      "en": "Installation of an outdoor portable generator inlet, connected only together with a transfer switch."
+     },
+     "kind": "fijo",
+     "dur": 180,
+     "preguntas": [
+      {
+       "es": "¿Qué generador portátil tienes o piensas comprar?",
+       "en": "Which portable generator do you have or plan to buy?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Instalación",
+      "marcas": [
+       "licencia",
+       "permiso"
+      ]
+     }
+    },
+    {
+     "key": "interruptor_de_transferencia_manual",
+     "es": "Interruptor de transferencia manual",
+     "en": "Manual transfer switch",
+     "desc": {
+      "es": "Instalación de un interruptor de transferencia manual junto al panel para circuitos escogidos.",
+      "en": "Installation of a manual transfer switch next to the panel for selected circuits."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Qué circuitos quieres mantener con luz en un apagón?",
+       "en": "Which circuits do you want powered during an outage?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Instalación",
+      "marcas": [
+       "licencia",
+       "permiso"
+      ]
+     }
+    },
+    {
+     "key": "generador_de_respaldo_para_toda_la_casa",
+     "es": "Generador de respaldo para toda la casa",
+     "en": "Whole-home standby generator",
+     "desc": {
+      "es": "Instalación de un generador fijo de respaldo con interruptor automático, cotizado en tu casa.",
+      "en": "Installation of a standby generator with automatic switch, quoted at your home."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Tienes gas natural o propano en la casa?",
+       "en": "Do you have natural gas or propane at the home?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Instalación",
+      "grupos": [
+       {
+        "k": "potencia_generador",
+        "es": "Tamaño del generador",
+        "en": "Generator size"
+       }
+      ],
+      "marcas": [
+       "licencia",
+       "gas",
+       "permiso"
+      ]
+     }
+    },
+    {
+     "key": "interruptor_de_transferencia_automatico",
+     "es": "Interruptor de transferencia automático",
+     "en": "Automatic transfer switch",
+     "desc": {
+      "es": "Instalación o cambio del interruptor automático que pasa la casa al generador, con prueba.",
+      "en": "Installation or replacement of the automatic switch that moves the home to the generator, with test."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Instalación",
+      "marcas": [
+       "licencia",
+       "permiso"
+      ]
+     }
+    },
+    {
+     "key": "conexion_de_gas_al_generador",
+     "es": "Conexión de gas al generador",
+     "en": "Generator gas line hookup",
+     "desc": {
+      "es": "Línea de gas natural o propano desde el medidor o el tanque hasta el generador, con prueba de fuga.",
+      "en": "Natural gas or propane line from the meter or tank to the generator, with a leak test."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Instalación",
+      "marcas": [
+       "licencia",
+       "gas",
+       "permiso"
+      ]
+     }
+    },
+    {
+     "key": "prueba_del_generador_con_carga",
+     "es": "Prueba del generador con carga",
+     "en": "Generator load test",
+     "desc": {
+      "es": "Prueba de arranque y de carga del generador con los circuitos de la casa conectados.",
+      "en": "Startup and load test of the generator with the home circuits connected."
+     },
+     "kind": "fijo",
+     "dur": 60,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Mantenimiento",
+      "marcas": [
+       "licencia",
+       "gas"
+      ]
+     }
+    },
+    {
+     "key": "cambio_de_bateria_del_generador",
+     "es": "Cambio de batería del generador",
+     "en": "Generator battery replacement",
+     "desc": {
+      "es": "Cambio de la batería de arranque del generador, con prueba del cargador y del arranque.",
+      "en": "Replacement of the generator starting battery, with charger and startup test."
+     },
+     "kind": "fijo",
+     "dur": 45,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Mantenimiento",
+      "marcas": [
+       "licencia"
+      ]
+     }
+    },
+    {
+     "key": "reparacion_de_generador_por_hora",
+     "es": "Reparación de generador por hora",
+     "en": "Generator repair by the hour",
+     "desc": {
+      "es": "Reparación del generador por hora, con piezas aparte, tras un diagnóstico.",
+      "en": "Generator repair by the hour, with parts separate, after a diagnosis."
+     },
+     "kind": "hora",
+     "dur": 120,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Reparaciones",
+      "marcas": [
+       "licencia",
+       "gas"
+      ]
+     }
+    },
+    {
+     "key": "sin_luz_y_el_generador_no_arranca_24_7",
+     "es": "Sin luz y el generador no arranca 24/7",
+     "en": "24/7 power out and generator will not start",
+     "desc": {
+      "es": "Llegada urgente cuando se va la luz y el generador fijo no arranca, a cualquier hora.",
+      "en": "Urgent arrival when the power is out and the standby generator will not start, at any hour."
+     },
+     "kind": "emer",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Ves alguna luz o mensaje de error en el generador?",
+       "en": "Do you see any light or error message on the generator?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Urgencias",
+      "marcas": [
+       "licencia",
+       "gas"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton2": "urgente",
+    "pide": {
+     "equipo": "opt",
+     "acceso": "opt",
+     "tenencia": "opt",
+     "fecha": "opt"
+    },
+    "datos_negocio": [
+     "licencia_electrica",
+     "licencia_hvac",
+     "certificado_fabricante",
+     "atiende_24h",
+     "zona_millas",
+     "seguro_responsabilidad",
+     "garantia_trabajo",
+     "ciudades_licencia"
+    ],
+    "secciones": [
+     {
+      "es": "Mantenimiento",
+      "en": "Maintenance"
+     },
+     {
+      "es": "Reparaciones",
+      "en": "Repairs"
+     },
+     {
+      "es": "Instalación",
+      "en": "Installation"
+     },
+     {
+      "es": "Urgencias",
+      "en": "Emergencies"
+     }
+    ],
+    "nota_perfil": "Instalación y mantenimiento de generadores fijos y entradas para portátiles; urgencia 24/7 cuando falla en un apagón.",
+    "sensible": "El generador portátil solo se conecta con entrada (inlet box) e interruptor de transferencia, nunca a un tomacorriente, y nunca se usa dentro de la casa ni del garaje."
+   }
+  },
+  {
+   "id": "NEG-HOGAR-01",
+   "nombre": "Multiservicios",
+   "familia": "arreglos",
+   "cta": "reservar",
+   "kinds": [
+    "hora",
+    "fijo",
+    "visita",
+    "plan",
+    "emer"
+   ],
+   "ask": {
+    "fotos": "opt"
+   },
+   "biz_fields": [],
+   "equipo": {
+    "es": "Técnico de arreglos",
+    "en": "Handyman"
+   },
+   "servicios": [
+    {
+     "key": "arreglos_por_hora",
+     "es": "Arreglos por hora",
+     "en": "Hourly handyman work",
+     "desc": {
+      "es": "Trabajo de arreglos varios en tu casa por hora, con un mínimo de horas y materiales aparte.",
+      "en": "Assorted home fixes billed by the hour, with a minimum number of hours and materials separate."
+     },
+     "kind": "hora",
+     "dur": 120,
+     "preguntas": [
+      {
+       "es": "¿Qué arreglos tienes en la lista?",
+       "en": "What repairs are on your list?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Por hora y plan",
+      "marcas": [
+       "hic",
+       "plomo"
+      ],
+      "alias": "handyman"
+     }
+    },
+    {
+     "key": "montaje_de_tv",
+     "es": "Montaje de TV",
+     "en": "TV mounting",
+     "desc": {
+      "es": "Colocación de tu televisor en la pared con soporte, nivelado y cables ordenados.",
+      "en": "Wall mounting of your TV with a bracket, leveled and with cables tidied."
+     },
+     "kind": "fijo",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Ya tienes el soporte o lo trae el negocio?",
+       "en": "Do you already have the bracket or should the business bring it?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Instalaciones",
+      "grupos": [
+       {
+        "k": "tamano_tv",
+        "es": "Tamaño de la TV",
+        "en": "TV size"
+       },
+       {
+        "k": "pared",
+        "es": "Tipo de pared",
+        "en": "Wall type"
+       }
+      ],
+      "marcas": [
+       "hic"
+      ]
+     }
+    },
+    {
+     "key": "colgado_de_cuadros_cortinas_y_persianas",
+     "es": "Colgado de cuadros, cortinas y persianas",
+     "en": "Hanging pictures, curtains and blinds",
+     "desc": {
+      "es": "Colgado de cuadros, espejos, cortinas, rieles y persianas con el anclaje que pide cada pared.",
+      "en": "Hanging of pictures, mirrors, curtains, rods and blinds with the anchors each wall needs."
+     },
+     "kind": "fijo",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Cuántas piezas quieres colgar?",
+       "en": "How many pieces do you want hung?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Instalaciones",
+      "grupos": [
+       {
+        "k": "pared",
+        "es": "Tipo de pared",
+        "en": "Wall type"
+       }
+      ],
+      "marcas": [
+       "hic"
+      ]
+     }
+    },
+    {
+     "key": "repisas_y_estantes",
+     "es": "Repisas y estantes",
+     "en": "Shelves and shelving",
+     "desc": {
+      "es": "Instalación de repisas y estantes en la pared, nivelados y fijados al montante o con anclaje.",
+      "en": "Installation of wall shelves, leveled and fixed to a stud or with anchors."
+     },
+     "kind": "fijo",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Cuántas repisas y de qué largo?",
+       "en": "How many shelves and how long?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Instalaciones",
+      "grupos": [
+       {
+        "k": "pared",
+        "es": "Tipo de pared",
+        "en": "Wall type"
+       }
+      ],
+      "marcas": [
+       "hic"
+      ]
+     }
+    },
+    {
+     "key": "cambio_de_grifo_de_cocina_o_bano",
+     "es": "Cambio de grifo de cocina o baño",
+     "en": "Kitchen or bathroom faucet replacement",
+     "desc": {
+      "es": "Retiro del grifo viejo e instalación del nuevo, con conexiones y prueba de fuga.",
+      "en": "Removal of the old faucet and installation of the new one, with connections and a leak test."
+     },
+     "kind": "fijo",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Ya tienes el grifo nuevo o lo consigue el negocio?",
+       "en": "Do you already have the new faucet or should the business get it?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Instalaciones",
+      "marcas": [
+       "licencia",
+       "hic"
+      ]
+     }
+    },
+    {
+     "key": "instalar_lampara_o_abanico",
+     "es": "Instalar lámpara o abanico",
+     "en": "Light fixture or ceiling fan installation",
+     "desc": {
+      "es": "Cambio o instalación de una lámpara o un abanico de techo en una salida eléctrica ya existente.",
+      "en": "Replacement or installation of a light fixture or ceiling fan on an existing ceiling electrical box."
+     },
+     "kind": "fijo",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Ya existe la salida en el techo?",
+       "en": "Is there already an outlet box in the ceiling?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Instalaciones",
+      "marcas": [
+       "licencia",
+       "hic"
+      ],
+      "alias": "Abanico de techo"
+     }
+    },
+    {
+     "key": "ajuste_de_puertas_y_gabinetes",
+     "es": "Ajuste de puertas y gabinetes",
+     "en": "Door and cabinet adjustment",
+     "desc": {
+      "es": "Ajuste de puertas que rozan o no cierran, bisagras flojas y puertas de gabinete desalineadas.",
+      "en": "Adjustment of doors that rub or will not close, loose hinges and misaligned cabinet doors."
+     },
+     "kind": "fijo",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Qué puerta o gabinete falla y qué hace?",
+       "en": "Which door or cabinet is the problem and what does it do?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Arreglos",
+      "marcas": [
+       "hic",
+       "plomo"
+      ]
+     }
+    },
+    {
+     "key": "instalacion_de_puerta_interior",
+     "es": "Instalación de puerta interior",
+     "en": "Interior door installation",
+     "desc": {
+      "es": "Colocación de una puerta interior en su marco, con bisagras, picaporte y ajuste de cierre.",
+      "en": "Hanging of an interior door in its frame, with hinges, handle and a closing adjustment."
+     },
+     "kind": "fijo",
+     "dur": 90,
+     "preguntas": [
+      {
+       "es": "¿Ya tienes la puerta o la consigue el negocio?",
+       "en": "Do you already have the door or should the business get it?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Instalaciones",
+      "marcas": [
+       "hic",
+       "plomo"
+      ]
+     }
+    },
+    {
+     "key": "parche_de_hueco_en_la_pared",
+     "es": "Parche de hueco en la pared",
+     "en": "Wall hole patch",
+     "desc": {
+      "es": "Relleno, lijado y retoque de huecos en tablaroca hasta dejar la pared lista para pintar.",
+      "en": "Filling, sanding and finishing of drywall holes until the wall is ready to paint."
+     },
+     "kind": "fijo",
+     "dur": 90,
+     "preguntas": [
+      {
+       "es": "¿Cuántos huecos hay y de qué tamaño?",
+       "en": "How many holes are there and how big?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Arreglos",
+      "grupos": [
+       {
+        "k": "tamano_hueco",
+        "es": "Tamaño del hueco",
+        "en": "Hole size"
+       }
+      ],
+      "marcas": [
+       "hic",
+       "plomo"
+      ]
+     }
+    },
+    {
+     "key": "sellado_con_silicon_caulking",
+     "es": "Sellado con silicón (caulking)",
+     "en": "Caulking",
+     "desc": {
+      "es": "Retiro del sellador viejo y sellado nuevo con silicón en tina, ducha, lavamanos o ventanas.",
+      "en": "Removal of old sealant and new silicone sealing around the tub, shower, sink or windows."
+     },
+     "kind": "fijo",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Es en tina, ducha, lavamanos o ventanas, y cuántos son?",
+       "en": "Is it a tub, shower, sink or windows, and how many?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Arreglos",
+      "marcas": [
+       "hic"
+      ],
+      "alias": "caulking"
+     }
+    },
+    {
+     "key": "instalacion_de_aire_de_ventana",
+     "es": "Instalación de aire de ventana",
+     "en": "Window AC installation",
+     "desc": {
+      "es": "Colocación de un aire acondicionado de ventana con su soporte, sellado de los lados y prueba.",
+      "en": "Installation of a window air conditioner with its bracket, side sealing and a test run."
+     },
+     "kind": "fijo",
+     "dur": 45,
+     "preguntas": [
+      {
+       "es": "¿Ya tienes el aire y en qué piso está la ventana?",
+       "en": "Do you already have the unit and what floor is the window on?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Instalaciones",
+      "grupos": [
+       {
+        "k": "cantidad_piezas",
+        "es": "Cantidad",
+        "en": "Quantity"
+       }
+      ],
+      "alias": "aire de ventana"
+     }
+    },
+    {
+     "key": "visita_y_presupuesto",
+     "es": "Visita y presupuesto",
+     "en": "Visit and estimate",
+     "desc": {
+      "es": "Visita a tu casa para ver el trabajo, tomar medidas y darte un presupuesto por escrito.",
+      "en": "A visit to your home to see the job, take measurements and give you a written estimate."
+     },
+     "kind": "visita",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Qué arreglos necesitas?",
+       "en": "What repairs do you need?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Por hora y plan"
+     }
+    },
+    {
+     "key": "mantenimiento_de_la_casa",
+     "es": "Mantenimiento de la casa",
+     "en": "Home upkeep",
+     "desc": {
+      "es": "Visita periódica para revisar y arreglar lo pequeño de tu casa, que se cancela cuando quieras.",
+      "en": "A recurring visit to check and fix the small things around your home, cancelable any time."
+     },
+     "kind": "plan",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Cada cuánto quieres la visita?",
+       "en": "How often do you want the visit?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Por hora y plan",
+      "marcas": [
+       "hic"
+      ]
+     }
+    },
+    {
+     "key": "emergencia_en_casa",
+     "es": "Emergencia en casa",
+     "en": "Home emergency",
+     "desc": {
+      "es": "Visita urgente por un daño en tu casa que no puede esperar, con precio de salida y recargo fuera de horario.",
+      "en": "An urgent visit for damage in your home that cannot wait, with a call-out price and an after-hours surcharge."
+     },
+     "kind": "emer",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Qué se dañó y hay agua saliendo ahora?",
+       "en": "What got damaged and is water coming out right now?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Urgencias"
+     }
+    }
+   ],
+   "fuera": {
+    "boton2": "cotizar",
+    "pide": {
+     "area": "opt",
+     "ano_casa": "req",
+     "tenencia": "opt",
+     "acceso": "opt"
+    },
+    "datos_negocio": [
+     "registro_hic_pa",
+     "seguro_responsabilidad",
+     "zona_millas",
+     "atiende_24h",
+     "garantia_trabajo",
+     "visita_se_descuenta",
+     "trae_materiales",
+     "epa_rrp"
+    ],
+    "secciones": [
+     {
+      "es": "Arreglos",
+      "en": "Repairs"
+     },
+     {
+      "es": "Instalaciones",
+      "en": "Installations"
+     },
+     {
+      "es": "Por hora y plan",
+      "en": "Hourly and plans"
+     },
+     {
+      "es": "Urgencias",
+      "en": "Emergencies"
+     }
+    ],
+    "nota_perfil": "Se reserva en franja de 2 h para arreglos conocidos, con visita para lo que no se sabe, plan mensual y una urgencia con precio de salida.",
+    "sensible": "Mejora del hogar lleva marca hic; lo que raspa o corta pintura vieja lleva plomo y pide el año de la casa; grifo y lámpara llevan licencia de oficio.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
+    ]
+   }
+  },
+  {
    "id": "NEG-HOGAR-08",
    "nombre": "Reparación de electrodomésticos",
    "familia": "arreglos",
@@ -3292,6 +3608,1190 @@
    }
   },
   {
+   "id": "NEG-HOGAR-49",
+   "nombre": "Armado de muebles",
+   "familia": "arreglos",
+   "cta": "reservar",
+   "kinds": [
+    "fijo",
+    "hora"
+   ],
+   "ask": {
+    "fotos": "opt"
+   },
+   "biz_fields": [],
+   "equipo": {
+    "es": "Armador de muebles",
+    "en": "Furniture assembler"
+   },
+   "servicios": [
+    {
+     "key": "armado_de_cama",
+     "es": "Armado de cama",
+     "en": "Bed assembly",
+     "desc": {
+      "es": "Armado de camas, bases y cabeceras que vienen en caja, con herrajes y ajuste final.",
+      "en": "Assembly of boxed beds, frames and headboards, with hardware and final tightening."
+     },
+     "kind": "fijo",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿De qué tienda o marca es la cama?",
+       "en": "Which store or brand is the bed from?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Dormitorio",
+      "grupos": [
+       {
+        "k": "tamano_cama",
+        "es": "Medida de la cama",
+        "en": "Bed size"
+       }
+      ]
+     }
+    },
+    {
+     "key": "armado_de_comoda_o_mesa_de_noche",
+     "es": "Armado de cómoda o mesa de noche",
+     "en": "Dresser or nightstand assembly",
+     "desc": {
+      "es": "Armado de cómodas, mesas de noche y gaveteros con sus cajones y correderas.",
+      "en": "Assembly of dressers, nightstands and chests of drawers with their drawers and slides."
+     },
+     "kind": "fijo",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Cuántas piezas son?",
+       "en": "How many pieces are there?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Dormitorio"
+     }
+    },
+    {
+     "key": "armado_de_ropero_o_armario",
+     "es": "Armado de ropero o armario",
+     "en": "Wardrobe assembly",
+     "desc": {
+      "es": "Armado de roperos y armarios de puertas, con repisas, barras y ajuste de las puertas.",
+      "en": "Assembly of wardrobes and armoires, with shelves, rods and door adjustment."
+     },
+     "kind": "fijo",
+     "dur": 120,
+     "preguntas": [
+      {
+       "es": "¿De qué tienda o marca es?",
+       "en": "Which store or brand is it?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Dormitorio"
+     }
+    },
+    {
+     "key": "armado_de_escritorio",
+     "es": "Armado de escritorio",
+     "en": "Desk assembly",
+     "desc": {
+      "es": "Armado de escritorios y mesas de computadora, con cajones, repisas y soportes incluidos en la caja.",
+      "en": "Assembly of desks and computer tables, with drawers, shelves and supports included in the box."
+     },
+     "kind": "fijo",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Es un escritorio en L o recto?",
+       "en": "Is it an L-shaped or straight desk?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Sala, comedor y oficina"
+     }
+    },
+    {
+     "key": "armado_de_mueble_de_tv_o_librero",
+     "es": "Armado de mueble de TV o librero",
+     "en": "TV stand or bookcase assembly",
+     "desc": {
+      "es": "Armado de muebles de TV, libreros y estantes de piso, con sus puertas, cajones y repisas.",
+      "en": "Assembly of TV stands, bookcases and floor shelving, with their doors, drawers and shelves."
+     },
+     "kind": "fijo",
+     "dur": 90,
+     "preguntas": [
+      {
+       "es": "¿Cuántas piezas son y de qué tienda?",
+       "en": "How many pieces and which store are they from?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Sala, comedor y oficina"
+     }
+    },
+    {
+     "key": "armado_de_mesa_de_comedor_y_sillas",
+     "es": "Armado de mesa de comedor y sillas",
+     "en": "Dining table and chairs assembly",
+     "desc": {
+      "es": "Armado de una mesa de comedor con sus sillas o bancas, según vienen en caja.",
+      "en": "Assembly of a dining table with its chairs or benches, as they come boxed."
+     },
+     "kind": "fijo",
+     "dur": 90,
+     "preguntas": [
+      {
+       "es": "¿Cuántas sillas son?",
+       "en": "How many chairs are there?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Sala, comedor y oficina"
+     }
+    },
+    {
+     "key": "armado_de_cuna_o_litera",
+     "es": "Armado de cuna o litera",
+     "en": "Crib or bunk bed assembly",
+     "desc": {
+      "es": "Armado de cunas, literas y camas infantiles con todos los tornillos y soportes de la caja.",
+      "en": "Assembly of cribs, bunk beds and kids beds with every screw and support from the box."
+     },
+     "kind": "fijo",
+     "dur": 90,
+     "preguntas": [
+      {
+       "es": "¿Es cuna, litera o cama de niño?",
+       "en": "Is it a crib, bunk bed or kids bed?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Dormitorio"
+     }
+    },
+    {
+     "key": "desarmado_y_rearmado_de_muebles",
+     "es": "Desarmado y rearmado de muebles",
+     "en": "Furniture disassembly and reassembly",
+     "desc": {
+      "es": "Desarmado de tus muebles para moverlos y rearmado en el lugar nuevo, con los tornillos organizados.",
+      "en": "Disassembly of your furniture for a move and reassembly at the new place, with screws kept organized."
+     },
+     "kind": "fijo",
+     "dur": 90,
+     "preguntas": [
+      {
+       "es": "¿Qué muebles y en qué fecha te mudas?",
+       "en": "Which pieces and what date are you moving?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Otros"
+     }
+    },
+    {
+     "key": "armado_por_hora",
+     "es": "Armado por hora",
+     "en": "Hourly furniture assembly",
+     "desc": {
+      "es": "Armado de varios muebles en una misma visita, por hora y con un mínimo de horas.",
+      "en": "Assembly of several pieces in one visit, billed by the hour with a minimum number of hours."
+     },
+     "kind": "hora",
+     "dur": 120,
+     "preguntas": [
+      {
+       "es": "¿Cuántos muebles y de qué tipo son?",
+       "en": "How many pieces and what kind are they?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Por hora"
+     }
+    },
+    {
+     "key": "anclaje_de_mueble_a_la_pared",
+     "es": "Anclaje de mueble a la pared",
+     "en": "Wall anchoring of furniture",
+     "desc": {
+      "es": "Fijación de un mueble alto a la pared con anclajes para que no se vuelque, que se suma a otro servicio.",
+      "en": "Fastening of a tall piece of furniture to the wall with anchors to prevent tipping, added to another service."
+     },
+     "kind": "fijo",
+     "dur": 30,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Extras",
+      "extra": true
+     }
+    }
+   ],
+   "fuera": {
+    "boton2": "llamar",
+    "pide": {
+     "acceso": "opt",
+     "fecha": "opt",
+     "tenencia": "opt",
+     "area": "opt"
+    },
+    "datos_negocio": [
+     "seguro_responsabilidad",
+     "zona_millas",
+     "antecedentes_personal",
+     "garantia_trabajo",
+     "fianza"
+    ],
+    "secciones": [
+     {
+      "es": "Dormitorio",
+      "en": "Bedroom"
+     },
+     {
+      "es": "Sala, comedor y oficina",
+      "en": "Living, dining and office"
+     },
+     {
+      "es": "Otros",
+      "en": "Other"
+     },
+     {
+      "es": "Por hora",
+      "en": "Hourly"
+     },
+     {
+      "es": "Extras",
+      "en": "Add-ons"
+     }
+    ],
+    "nota_perfil": "Se reserva en franja de 2 h por tipo de mueble o por hora; casi todo se sabe de antemano por la caja, así que no lleva cotización.",
+    "sensible": "Personas en tu casa: antecedentes y fianza se muestran como declarados por el negocio, nunca como verificados."
+   }
+  },
+  {
+   "id": "NEG-HOGAR-50",
+   "nombre": "Tapicería y reparación de muebles",
+   "familia": "arreglos",
+   "cta": "cotizar",
+   "kinds": [
+    "pres",
+    "fijo"
+   ],
+   "ask": {
+    "fotos": "req"
+   },
+   "biz_fields": [],
+   "equipo": {
+    "es": "Tapicero",
+    "en": "Upholsterer"
+   },
+   "servicios": [
+    {
+     "key": "retapizado_de_sofa",
+     "es": "Retapizado de sofá",
+     "en": "Sofa reupholstering",
+     "desc": {
+      "es": "Cambio de la tela o el cuero de tu sofá o sillón, con el relleno y el marco revisados.",
+      "en": "Replacing the fabric or leather of your sofa or armchair, with the padding and frame checked."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Qué tela o cuero quieres y en qué estado está el mueble?",
+       "en": "What fabric or leather do you want and what shape is the piece in?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Retapizado y fundas",
+      "grupos": [
+       {
+        "k": "plazas_mueble",
+        "es": "Tamaño del mueble",
+        "en": "Piece size"
+       }
+      ],
+      "marcas": [
+       "en_local"
+      ]
+     }
+    },
+    {
+     "key": "retapizado_de_silla_de_comedor",
+     "es": "Retapizado de silla de comedor",
+     "en": "Dining chair reupholstering",
+     "desc": {
+      "es": "Cambio de la tela o vinil del asiento de tus sillas de comedor, por silla.",
+      "en": "Replacing the fabric or vinyl on your dining chair seats, per chair."
+     },
+     "kind": "fijo",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Cuántas sillas son?",
+       "en": "How many chairs are there?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Retapizado y fundas",
+      "marcas": [
+       "en_local"
+      ]
+     }
+    },
+    {
+     "key": "cambio_de_espuma_y_relleno",
+     "es": "Cambio de espuma y relleno",
+     "en": "Foam and padding replacement",
+     "desc": {
+      "es": "Cambio de la espuma, el relleno o el algodón hundido de cojines, asientos y respaldos.",
+      "en": "Replacement of the foam, padding or batting that has sagged in cushions, seats and backs."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Qué se siente hundido o duro?",
+       "en": "What feels sagged or hard?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Reparaciones",
+      "marcas": [
+       "en_local"
+      ]
+     }
+    },
+    {
+     "key": "cambio_de_resortes",
+     "es": "Cambio de resortes",
+     "en": "Spring replacement",
+     "desc": {
+      "es": "Cambio o reajuste de los resortes de un sofá, sillón o asiento que se hundió o suena.",
+      "en": "Replacement or retightening of the springs on a sofa, armchair or seat that sagged or creaks."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Dónde se hunde o suena el mueble?",
+       "en": "Where does the piece sag or creak?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Reparaciones",
+      "marcas": [
+       "en_local"
+      ]
+     }
+    },
+    {
+     "key": "reparacion_de_marco_y_patas",
+     "es": "Reparación de marco y patas",
+     "en": "Frame and leg repair",
+     "desc": {
+      "es": "Refuerzo o cambio de maderas del marco y de patas flojas o rotas de sofás y sillas.",
+      "en": "Reinforcement or replacement of frame wood and of loose or broken legs on sofas and chairs."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Qué parte está rota o floja?",
+       "en": "Which part is broken or loose?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Reparaciones",
+      "marcas": [
+       "en_local"
+      ]
+     }
+    },
+    {
+     "key": "retapizado_de_cabecera_de_cama",
+     "es": "Retapizado de cabecera de cama",
+     "en": "Headboard reupholstering",
+     "desc": {
+      "es": "Cambio de la tela de una cabecera tapizada, con relleno nuevo si hace falta.",
+      "en": "Replacing the fabric on an upholstered headboard, with new padding if needed."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Qué tela o color quieres?",
+       "en": "What fabric or color do you want?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Retapizado y fundas",
+      "grupos": [
+       {
+        "k": "tamano_cama",
+        "es": "Medida de la cama",
+        "en": "Bed size"
+       }
+      ],
+      "marcas": [
+       "en_local"
+      ]
+     }
+    },
+    {
+     "key": "reparacion_de_cuero_o_vinil",
+     "es": "Reparación de cuero o vinil",
+     "en": "Leather or vinyl repair",
+     "desc": {
+      "es": "Arreglo de rasgaduras, grietas y desgaste en sofás, sillas y asientos de cuero o vinil.",
+      "en": "Repair of tears, cracks and wear on leather or vinyl sofas, chairs and seats."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Qué tan grande es el daño y en qué parte está?",
+       "en": "How big is the damage and where is it?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Reparaciones",
+      "marcas": [
+       "en_local"
+      ]
+     }
+    },
+    {
+     "key": "fundas_a_medida",
+     "es": "Fundas a medida",
+     "en": "Custom slipcovers",
+     "desc": {
+      "es": "Confección de fundas a medida para sofás, sillones y sillas, con la tela que elijas.",
+      "en": "Sewing of custom slipcovers for sofas, armchairs and chairs, in the fabric you choose."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Qué tela o color prefieres?",
+       "en": "What fabric or color do you prefer?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Retapizado y fundas",
+      "grupos": [
+       {
+        "k": "plazas_mueble",
+        "es": "Tamaño del mueble",
+        "en": "Piece size"
+       }
+      ],
+      "marcas": [
+       "en_local"
+      ]
+     }
+    },
+    {
+     "key": "cojines_a_medida",
+     "es": "Cojines a medida",
+     "en": "Custom cushions",
+     "desc": {
+      "es": "Confección de cojines de asiento y respaldo a medida, para sala, banca o muebles de patio.",
+      "en": "Sewing of custom seat and back cushions for living room, bench or patio furniture."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Cuántos cojines y de qué medida, más o menos?",
+       "en": "About how many cushions and what size?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Retapizado y fundas",
+      "marcas": [
+       "en_local"
+      ]
+     }
+    },
+    {
+     "key": "recogida_y_entrega_de_muebles",
+     "es": "Recogida y entrega de muebles",
+     "en": "Furniture pickup and delivery",
+     "desc": {
+      "es": "Recogida del mueble en tu casa y entrega ya terminado, que se suma a otro servicio.",
+      "en": "Pickup of the piece at your home and delivery once finished, added to another service."
+     },
+     "kind": "fijo",
+     "dur": 60,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Extras",
+      "extra": true,
+      "grupos": [
+       {
+        "k": "escaleras",
+        "es": "Escaleras",
+        "en": "Stairs"
+       }
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton2": "llegar",
+    "pide": {
+     "medidas": "opt",
+     "fecha": "opt",
+     "acceso": "opt"
+    },
+    "datos_negocio": [
+     "taller_propio",
+     "garantia_trabajo",
+     "zona_millas",
+     "seguro_responsabilidad",
+     "tiempo_de_entrega"
+    ],
+    "secciones": [
+     {
+      "es": "Retapizado y fundas",
+      "en": "Reupholstery and slipcovers"
+     },
+     {
+      "es": "Reparaciones",
+      "en": "Repairs"
+     },
+     {
+      "es": "Extras",
+      "en": "Add-ons"
+     }
+    ],
+    "nota_perfil": "Se cotiza con fotos porque cada mueble es distinto; el trabajo se hace en el taller, la recogida es un extra y el botón secundario lleva al local."
+   }
+  },
+  {
+   "id": "NEG-HOGAR-51",
+   "nombre": "Puertas de garaje",
+   "familia": "arreglos",
+   "cta": "reservar",
+   "kinds": [
+    "fijo",
+    "emer",
+    "pres"
+   ],
+   "ask": {
+    "fotos": "opt"
+   },
+   "biz_fields": [],
+   "equipo": {
+    "es": "Técnico de puertas de garaje",
+    "en": "Garage door technician"
+   },
+   "servicios": [
+    {
+     "key": "cambio_de_resortes_de_la_puerta_de_garaj",
+     "es": "Cambio de resortes de la puerta de garaje",
+     "en": "Garage door spring replacement",
+     "desc": {
+      "es": "Cambio de los resortes de torsión o de extensión de la puerta de garaje, con ajuste y prueba de balance.",
+      "en": "Replacement of the torsion or extension springs of the garage door, with adjustment and a balance test."
+     },
+     "kind": "fijo",
+     "dur": 90,
+     "preguntas": [
+      {
+       "es": "¿Se rompió con un golpe fuerte o dejó de levantar?",
+       "en": "Did it snap with a loud bang or stop lifting?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Reparaciones",
+      "grupos": [
+       {
+        "k": "puerta_garaje",
+        "es": "Puerta de garaje",
+        "en": "Garage door"
+       }
+      ],
+      "alias": "spring"
+     }
+    },
+    {
+     "key": "puerta_de_garaje_atorada_24_7",
+     "es": "Puerta de garaje atorada 24/7",
+     "en": "Stuck garage door 24/7",
+     "desc": {
+      "es": "Atención urgente de una puerta de garaje que no abre o no cierra, con precio de salida y recargo fuera de horario.",
+      "en": "Urgent service for a garage door that will not open or close, with a call-out price and an after-hours surcharge."
+     },
+     "kind": "emer",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Qué hace la puerta y hay un carro dentro?",
+       "en": "What is the door doing and is there a car inside?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Urgencias"
+     }
+    },
+    {
+     "key": "cambio_de_abridor",
+     "es": "Cambio de abridor",
+     "en": "Opener replacement",
+     "desc": {
+      "es": "Retiro del abridor viejo e instalación de uno nuevo con riel, sensores y control remoto.",
+      "en": "Removal of the old opener and installation of a new one with rail, sensors and remote."
+     },
+     "kind": "fijo",
+     "dur": 120,
+     "preguntas": [
+      {
+       "es": "¿Qué marca es el abridor actual?",
+       "en": "What brand is the current opener?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Abridores y controles",
+      "grupos": [
+       {
+        "k": "puerta_garaje",
+        "es": "Puerta de garaje",
+        "en": "Garage door"
+       }
+      ]
+     }
+    },
+    {
+     "key": "reparacion_de_abridor",
+     "es": "Reparación de abridor",
+     "en": "Opener repair",
+     "desc": {
+      "es": "Revisión y arreglo de un abridor que no responde, hace ruido o se detiene a medio camino.",
+      "en": "Inspection and repair of an opener that does not respond, makes noise or stops halfway."
+     },
+     "kind": "fijo",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Qué marca es y qué hace cuando lo usas?",
+       "en": "What brand is it and what does it do when you use it?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Abridores y controles"
+     }
+    },
+    {
+     "key": "cambio_de_rodillos_y_cables",
+     "es": "Cambio de rodillos y cables",
+     "en": "Roller and cable replacement",
+     "desc": {
+      "es": "Cambio de rodillos, bisagras y cables desgastados de la puerta para que corra suave en su riel.",
+      "en": "Replacement of worn rollers, hinges and cables so the door runs smoothly on its track."
+     },
+     "kind": "fijo",
+     "dur": 90,
+     "preguntas": [
+      {
+       "es": "¿Se sale de los rieles o hace ruido al subir?",
+       "en": "Does it come off the tracks or make noise going up?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Reparaciones",
+      "grupos": [
+       {
+        "k": "puerta_garaje",
+        "es": "Puerta de garaje",
+        "en": "Garage door"
+       }
+      ]
+     }
+    },
+    {
+     "key": "alineacion_de_sensores_de_seguridad",
+     "es": "Alineación de sensores de seguridad",
+     "en": "Safety sensor alignment",
+     "desc": {
+      "es": "Alineación o cambio de los sensores de seguridad que impiden que la puerta cierre.",
+      "en": "Alignment or replacement of the safety sensors that keep the door from closing."
+     },
+     "kind": "fijo",
+     "dur": 45,
+     "preguntas": [
+      {
+       "es": "¿Qué luz muestran los sensores?",
+       "en": "What light do the sensors show?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Abridores y controles"
+     }
+    },
+    {
+     "key": "control_remoto_o_teclado_nuevo",
+     "es": "Control remoto o teclado nuevo",
+     "en": "New remote or keypad",
+     "desc": {
+      "es": "Programación o cambio de controles remotos y teclado exterior compatibles con tu abridor.",
+      "en": "Programming or replacement of remotes and the outdoor keypad compatible with your opener."
+     },
+     "kind": "fijo",
+     "dur": 30,
+     "preguntas": [
+      {
+       "es": "¿Qué marca y modelo es tu abridor?",
+       "en": "What brand and model is your opener?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Abridores y controles",
+      "grupos": [
+       {
+        "k": "cantidad_piezas",
+        "es": "Cantidad",
+        "en": "Quantity"
+       }
+      ]
+     }
+    },
+    {
+     "key": "cambio_de_panel_danado",
+     "es": "Cambio de panel dañado",
+     "en": "Damaged panel replacement",
+     "desc": {
+      "es": "Cambio de uno o más paneles de la puerta de garaje abollados, rotos o doblados por un golpe.",
+      "en": "Replacement of one or more garage door panels that are dented, broken or bent by an impact."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Qué paneles están dañados?",
+       "en": "Which panels are damaged?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Reparaciones",
+      "grupos": [
+       {
+        "k": "puerta_garaje",
+        "es": "Puerta de garaje",
+        "en": "Garage door"
+       }
+      ],
+      "marcas": [
+       "hic"
+      ]
+     }
+    },
+    {
+     "key": "mantenimiento_de_puerta_de_garaje",
+     "es": "Mantenimiento de puerta de garaje",
+     "en": "Garage door tune-up",
+     "desc": {
+      "es": "Revisión, lubricación y ajuste de resortes, rodillos, cables y sensores de tu puerta de garaje.",
+      "en": "Inspection, lubrication and adjustment of the springs, rollers, cables and sensors of your garage door."
+     },
+     "kind": "fijo",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Qué ruido o problema has notado?",
+       "en": "What noise or problem have you noticed?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Mantenimiento",
+      "grupos": [
+       {
+        "k": "puerta_garaje",
+        "es": "Puerta de garaje",
+        "en": "Garage door"
+       }
+      ]
+     }
+    },
+    {
+     "key": "puerta_de_garaje_nueva",
+     "es": "Puerta de garaje nueva",
+     "en": "New garage door",
+     "desc": {
+      "es": "Retiro de la puerta vieja e instalación de una puerta nueva con herrajes, resortes y prueba de cierre.",
+      "en": "Removal of the old door and installation of a new one with hardware, springs and a closing test."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Cuánto mide la puerta de ancho y alto?",
+       "en": "How wide and tall is the door?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Puertas nuevas",
+      "grupos": [
+       {
+        "k": "puerta_garaje",
+        "es": "Puerta de garaje",
+        "en": "Garage door"
+       }
+      ],
+      "marcas": [
+       "hic"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton2": "urgente",
+    "pide": {
+     "equipo": "opt",
+     "sintomas": "req",
+     "tenencia": "opt",
+     "acceso": "opt"
+    },
+    "datos_negocio": [
+     "atiende_24h",
+     "zona_millas",
+     "seguro_responsabilidad",
+     "garantia_trabajo",
+     "visita_se_descuenta",
+     "certificado_fabricante",
+     "trae_materiales"
+    ],
+    "secciones": [
+     {
+      "es": "Reparaciones",
+      "en": "Repairs"
+     },
+     {
+      "es": "Abridores y controles",
+      "en": "Openers and remotes"
+     },
+     {
+      "es": "Puertas nuevas",
+      "en": "New doors"
+     },
+     {
+      "es": "Mantenimiento",
+      "en": "Maintenance"
+     },
+     {
+      "es": "Urgencias",
+      "en": "Emergencies"
+     }
+    ],
+    "nota_perfil": "Se reserva en franja de 2 h por tipo de arreglo y lleva una urgencia 24/7 con precio de salida para la puerta atorada.",
+    "sensible": "Los resortes y cables están bajo tensión: ninguna descripción invita al cliente a hacerlo por su cuenta; la puerta nueva y los paneles son mejora del hogar y llevan marca hic.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-HOGAR-58",
+   "nombre": "Reparaciones para inspección",
+   "familia": "arreglos",
+   "cta": "cotizar",
+   "kinds": [
+    "visita",
+    "fijo",
+    "pres",
+    "hora"
+   ],
+   "ask": {
+    "fotos": "opt"
+   },
+   "biz_fields": [],
+   "equipo": {
+    "es": "Técnico de reparaciones",
+    "en": "Repair technician"
+   },
+   "servicios": [
+    {
+     "key": "revision_de_la_lista_del_inspector",
+     "es": "Revisión de la lista del inspector",
+     "en": "Inspector's report review",
+     "desc": {
+      "es": "Revisión de la lista de problemas del informe de inspección de tu casa para ver qué se arregla y cómo.",
+      "en": "A review of the problem list in your home inspection report to see what to fix and how."
+     },
+     "kind": "visita",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Es inspección de compra, de la ciudad o de renta, y para cuándo?",
+       "en": "Is it a purchase, city or rental inspection, and by when?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Lista del inspector"
+     }
+    },
+    {
+     "key": "detectores_de_humo_y_monoxido",
+     "es": "Detectores de humo y monóxido",
+     "en": "Smoke and carbon monoxide detectors",
+     "desc": {
+      "es": "Instalación o cambio de detectores de humo y monóxido, con prueba de cada uno.",
+      "en": "Installation or replacement of smoke and carbon monoxide detectors, testing each one."
+     },
+     "kind": "fijo",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Cuántos cuartos y pisos tiene la casa?",
+       "en": "How many rooms and floors does the house have?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Seguridad",
+      "grupos": [
+       {
+        "k": "cantidad_piezas",
+        "es": "Cantidad",
+        "en": "Quantity"
+       }
+      ],
+      "marcas": [
+       "licencia",
+       "hic"
+      ]
+     }
+    },
+    {
+     "key": "tomacorriente_o_gfci",
+     "es": "Tomacorriente o GFCI",
+     "en": "Outlet or GFCI",
+     "desc": {
+      "es": "Cambio o instalación de un tomacorriente o de un GFCI en cocina, baño o exterior.",
+      "en": "Replacement or installation of an outlet or a GFCI in a kitchen, bathroom or outdoors."
+     },
+     "kind": "fijo",
+     "dur": 45,
+     "preguntas": [
+      {
+       "es": "¿Qué dice el informe sobre los tomacorrientes?",
+       "en": "What does the report say about the outlets?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Seguridad",
+      "grupos": [
+       {
+        "k": "cantidad_piezas",
+        "es": "Cantidad",
+        "en": "Quantity"
+       }
+      ],
+      "marcas": [
+       "licencia",
+       "hic"
+      ]
+     }
+    },
+    {
+     "key": "reparacion_de_fuga",
+     "es": "Reparación de fuga",
+     "en": "Leak repair",
+     "desc": {
+      "es": "Revisión y reparación de una fuga visible en tubería, llave o conexión, con materiales aparte.",
+      "en": "Inspection and repair of a visible leak in a pipe, valve or fitting, with materials separate."
+     },
+     "kind": "fijo",
+     "dur": 90,
+     "preguntas": [
+      {
+       "es": "¿Dónde está la fuga según el informe?",
+       "en": "Where is the leak according to the report?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Reparaciones menores",
+      "marcas": [
+       "licencia",
+       "hic"
+      ]
+     }
+    },
+    {
+     "key": "barandal_y_pasamanos_de_escalera",
+     "es": "Barandal y pasamanos de escalera",
+     "en": "Stair railing and handrail",
+     "desc": {
+      "es": "Reparación o instalación de barandales y pasamanos flojos o faltantes en escaleras y porches.",
+      "en": "Repair or installation of loose or missing railings and handrails on stairs and porches."
+     },
+     "kind": "fijo",
+     "dur": 90,
+     "preguntas": [
+      {
+       "es": "¿Cuántos escalones o pies de baranda faltan?",
+       "en": "How many steps or feet of railing are missing?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Seguridad",
+      "marcas": [
+       "hic",
+       "plomo"
+      ]
+     }
+    },
+    {
+     "key": "retoque_de_pintura_y_parches",
+     "es": "Retoque de pintura y parches",
+     "en": "Paint touch-ups and patches",
+     "desc": {
+      "es": "Parches de pared y retoques de pintura en los puntos que el informe pide arreglar.",
+      "en": "Wall patches and paint touch-ups on the spots the report asks to fix."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Qué cuartos o paredes hay que retocar?",
+       "en": "Which rooms or walls need touching up?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Reparaciones menores",
+      "marcas": [
+       "hic",
+       "plomo"
+      ]
+     }
+    },
+    {
+     "key": "sellado_de_ventanas_y_puertas",
+     "es": "Sellado de ventanas y puertas",
+     "en": "Window and door sealing",
+     "desc": {
+      "es": "Sellado con silicón y burletes en ventanas y puertas con rendijas o sellos gastados.",
+      "en": "Caulking and weatherstripping on windows and doors with gaps or worn seals."
+     },
+     "kind": "hora",
+     "dur": 120,
+     "preguntas": [
+      {
+       "es": "¿Cuántas ventanas y puertas son?",
+       "en": "How many windows and doors are there?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Reparaciones menores",
+      "marcas": [
+       "hic"
+      ]
+     }
+    },
+    {
+     "key": "ajuste_de_puertas_y_gabinetes",
+     "es": "Ajuste de puertas y gabinetes",
+     "en": "Door and cabinet adjustment",
+     "desc": {
+      "es": "Ajuste de puertas que rozan o no cierran, bisagras flojas y puertas de gabinete desalineadas.",
+      "en": "Adjustment of doors that rub or will not close, loose hinges and misaligned cabinet doors."
+     },
+     "kind": "fijo",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Qué puerta o gabinete falla y qué hace?",
+       "en": "Which door or cabinet is the problem and what does it do?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Reparaciones menores",
+      "marcas": [
+       "hic",
+       "plomo"
+      ]
+     }
+    },
+    {
+     "key": "reparaciones_de_la_lista_por_hora",
+     "es": "Reparaciones de la lista por hora",
+     "en": "Hourly punch-list repairs",
+     "desc": {
+      "es": "Arreglo de varios puntos de la lista del inspector en una misma visita, por hora y con materiales aparte.",
+      "en": "Fixing several items on the inspector's list in one visit, billed by the hour with materials separate."
+     },
+     "kind": "hora",
+     "dur": 120,
+     "preguntas": [
+      {
+       "es": "¿Cuántos puntos de la lista quieres resolver?",
+       "en": "How many items on the list do you want handled?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Por hora",
+      "marcas": [
+       "hic",
+       "plomo"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton2": "reservar",
+    "pide": {
+     "fecha": "req",
+     "ano_casa": "req",
+     "tenencia": "opt",
+     "acceso": "opt"
+    },
+    "datos_negocio": [
+     "registro_hic_pa",
+     "licencia_electrica",
+     "licencia_plomeria",
+     "epa_rrp",
+     "seguro_responsabilidad",
+     "zona_millas",
+     "garantia_trabajo",
+     "visita_se_descuenta"
+    ],
+    "secciones": [
+     {
+      "es": "Lista del inspector",
+      "en": "Inspector's list"
+     },
+     {
+      "es": "Seguridad",
+      "en": "Safety"
+     },
+     {
+      "es": "Reparaciones menores",
+      "en": "Minor repairs"
+     },
+     {
+      "es": "Por hora",
+      "en": "Hourly"
+     }
+    ],
+    "nota_perfil": "Se cotiza a partir de la lista del inspector y la fecha límite; la visita para revisarla se reserva aparte.",
+    "sensible": "Mejora del hogar lleva marca hic; detectores, tomacorrientes y fugas llevan licencia de oficio; lo que lija pintura vieja lleva plomo; ninguna descripción promete que la casa pase la inspección.",
+    "dudas": [
+     "¿Esta subcategoría cubre también las inspecciones de la ciudad para rentar o vender, no solo la del comprador?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
+    ]
+   }
+  },
+  {
    "id": "NEG-HOGAR-10",
    "nombre": "Gabinetes y cubiertas",
    "familia": "obra",
@@ -3713,6 +5213,14 @@
       "marcas": [
        "hic"
       ]
+     },
+     "control": {
+      "grupo": "normal",
+      "porque": "Retirar piso es un trabajo común; el asbesto solo aparece en losetas de casas antiguas y basta un aviso de que se prueba antes y, si sale positivo, lo retira una empresa certificada.",
+      "aviso": {
+       "es": "En casas antiguas, algunas losetas y su pegamento pueden tener asbesto; si tu casa es antigua, pide una prueba antes de retirarlas y, si sale positiva, el retiro lo hace una empresa certificada.",
+       "en": "In older homes, some floor tiles and their adhesive may contain asbestos; if your home is older, ask for a test before removal and, if it is positive, removal is done by a certified company."
+      }
      }
     },
     {
@@ -4161,294 +5669,6 @@
     ],
     "nota_perfil": "Se cotiza por pie cuadrado o por trabajo después de medir; el piso lo trae el negocio o lo compras tú.",
     "sensible": "Mejora del hogar: marca hic. Lijar pisos o quitar zócalos pintados en casas viejas toca plomo: marca plomo y año de la casa obligatorio.",
-    "normas": [
-     {
-      "estado": "PA",
-      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-HOGAR-13",
-   "nombre": "Alfombra: instalación y limpieza",
-   "familia": "limpieza",
-   "cta": "reservar",
-   "kinds": [
-    "area",
-    "fijo",
-    "pres",
-    "emer"
-   ],
-   "ask": {
-    "fotos": "opt"
-   },
-   "biz_fields": [],
-   "equipo": {
-    "es": "Técnico de limpieza",
-    "en": "Cleaning technician"
-   },
-   "servicios": [
-    {
-     "key": "limpieza_de_alfombra_por_cuarto",
-     "es": "Limpieza de alfombra por cuarto",
-     "en": "Carpet cleaning by room",
-     "desc": {
-      "es": "Limpieza de alfombra con extracción por vapor, cobrada por cuarto.",
-      "en": "Steam extraction carpet cleaning, priced per room."
-     },
-     "kind": "area",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Cuántos cuartos y de qué tamaño aproximado?",
-       "en": "How many rooms and about what size?"
-      },
-      {
-       "es": "¿Hay mascotas o manchas viejas en la alfombra?",
-       "en": "Any pets or old stains on the carpet?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Alfombras"
-     }
-    },
-    {
-     "key": "limpieza_de_alfombra_de_toda_la_casa",
-     "es": "Limpieza de alfombra de toda la casa",
-     "en": "Whole-home carpet cleaning",
-     "desc": {
-      "es": "Limpieza de todas las alfombras de la casa en una sola visita, según su tamaño.",
-      "en": "Cleaning of all the carpet in your home in a single visit, by home size."
-     },
-     "kind": "fijo",
-     "dur": 180,
-     "preguntas": [
-      {
-       "es": "¿Cuántos cuartos tienen alfombra?",
-       "en": "How many rooms have carpet?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Alfombras",
-      "grupos": [
-       {
-        "k": "tamano_casa",
-        "es": "Tamaño de la casa",
-        "en": "Home size"
-       }
-      ]
-     }
-    },
-    {
-     "key": "limpieza_de_muebles_y_colchones",
-     "es": "Limpieza de muebles y colchones",
-     "en": "Upholstery and mattress cleaning",
-     "desc": {
-      "es": "Limpieza de tapicería de sofá, loveseat, sillón, sillas de comedor o colchón.",
-      "en": "Upholstery cleaning for a sofa, loveseat, armchair, dining chairs or mattress."
-     },
-     "kind": "fijo",
-     "dur": 45,
-     "preguntas": [
-      {
-       "es": "¿De qué tela es y tiene manchas?",
-       "en": "What fabric is it and does it have stains?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Muebles y colchones",
-      "grupos": [
-       {
-        "k": "mueble_tapizado",
-        "es": "Mueble",
-        "en": "Upholstery piece"
-       }
-      ]
-     }
-    },
-    {
-     "key": "limpieza_de_alfombra_en_escaleras",
-     "es": "Limpieza de alfombra en escaleras",
-     "en": "Carpeted stairs cleaning",
-     "desc": {
-      "es": "Limpieza de escalones y descansos con alfombra, por tramo de escalera.",
-      "en": "Cleaning of carpeted steps and landings, per flight of stairs."
-     },
-     "kind": "fijo",
-     "dur": 45,
-     "preguntas": [
-      {
-       "es": "¿Cuántos escalones tiene la escalera?",
-       "en": "How many steps are on the stairs?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Alfombras"
-     }
-    },
-    {
-     "key": "limpieza_de_tapetes_y_alfombras_sueltas",
-     "es": "Limpieza de tapetes y alfombras sueltas",
-     "en": "Area rug cleaning",
-     "desc": {
-      "es": "Limpieza de tapetes sueltos en tu casa, según su medida y material.",
-      "en": "Cleaning of area rugs at your home, by size and material."
-     },
-     "kind": "fijo",
-     "dur": 45,
-     "preguntas": [
-      {
-       "es": "¿Qué medidas tiene y de qué material es?",
-       "en": "What size is it and what material?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Alfombras"
-     }
-    },
-    {
-     "key": "instalacion_de_alfombra",
-     "es": "Instalación de alfombra",
-     "en": "Carpet installation",
-     "desc": {
-      "es": "Instalación de alfombra nueva con base acolchada, medida en tu casa, con el material aparte.",
-      "en": "New carpet and pad installation, measured at your home, with materials quoted separately."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿En qué cuartos y hay alfombra vieja que retirar?",
-       "en": "Which rooms, and is there old carpet to remove?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Instalación y reparación",
-      "marcas": [
-       "hic"
-      ]
-     }
-    },
-    {
-     "key": "estirado_de_alfombra",
-     "es": "Estirado de alfombra",
-     "en": "Carpet restretching",
-     "desc": {
-      "es": "Estirado de alfombra floja o con ondas para que quede tensa contra el piso.",
-      "en": "Restretching of loose or rippled carpet so it lies tight to the floor."
-     },
-     "kind": "fijo",
-     "dur": 90,
-     "preguntas": [
-      {
-       "es": "¿En qué cuarto está y cuánto mide?",
-       "en": "Which room is it in and how big is it?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Instalación y reparación"
-     }
-    },
-    {
-     "key": "agua_en_la_alfombra_24_7",
-     "es": "Agua en la alfombra 24/7",
-     "en": "Wet carpet emergency 24/7",
-     "desc": {
-      "es": "Extracción de agua de alfombra mojada por fuga o inundación, a cualquier hora.",
-      "en": "Water extraction from a carpet soaked by a leak or flood, at any hour."
-     },
-     "kind": "emer",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿De dónde viene el agua y desde cuándo?",
-       "en": "Where is the water coming from and since when?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Urgencias"
-     }
-    },
-    {
-     "key": "manchas_y_olores_de_mascotas",
-     "es": "Manchas y olores de mascotas",
-     "en": "Pet stain and odor treatment",
-     "desc": {
-      "es": "Tratamiento de manchas y olores de mascotas por cuarto, que se suma a la limpieza.",
-      "en": "Pet stain and odor treatment per room, added to a cleaning."
-     },
-     "kind": "area",
-     "dur": 20,
-     "preguntas": [
-      {
-       "es": "¿En cuántos cuartos hay manchas de mascotas?",
-       "en": "How many rooms have pet stains?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Extras",
-      "extra": true
-     }
-    },
-    {
-     "key": "protector_contra_manchas",
-     "es": "Protector contra manchas",
-     "en": "Stain protector",
-     "desc": {
-      "es": "Capa protectora que se aplica después de la limpieza de alfombra o tapicería.",
-      "en": "Protective coating applied after a carpet or upholstery cleaning."
-     },
-     "kind": "fijo",
-     "dur": 20,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Extras",
-      "extra": true
-     }
-    }
-   ],
-   "fuera": {
-    "boton2": "cotizar",
-    "pide": {
-     "area": "opt",
-     "tamano": "opt",
-     "mascotas": "opt",
-     "acceso": "opt"
-    },
-    "datos_negocio": [
-     "seguro_responsabilidad",
-     "registro_hic_pa",
-     "antecedentes_personal",
-     "fianza",
-     "atiende_24h",
-     "zona_millas",
-     "garantia_trabajo"
-    ],
-    "secciones": [
-     {
-      "es": "Alfombras",
-      "en": "Carpets"
-     },
-     {
-      "es": "Muebles y colchones",
-      "en": "Upholstery and mattresses"
-     },
-     {
-      "es": "Instalación y reparación",
-      "en": "Installation and repair"
-     },
-     {
-      "es": "Urgencias",
-      "en": "Emergencies"
-     },
-     {
-      "es": "Extras",
-      "en": "Add-ons"
-     }
-    ],
-    "nota_perfil": "Reservar porque la limpieza se pide por cuarto o pieza; la instalación de alfombra se cotiza en casa con marca hic, porque el nombre de la subcategoría la incluye y Pisos no la tiene.",
-    "sensible": "Personas en tu casa: antecedentes y fianza se muestran como declarados por el negocio, nunca como verificados por To'Latino. La instalación lleva marca hic (registro de contratista). Agua en la alfombra: si el agua llega a enchufes o cables, la app muestra el 911.",
     "normas": [
      {
       "estado": "PA",
@@ -5388,356 +6608,6 @@
     "dudas": [
      "¿Retiro de textura de techo (popcorn) se agrega con aviso de asbesto o se deja fuera?"
     ],
-    "normas": [
-     {
-      "estado": "PA",
-      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-HOGAR-17",
-   "nombre": "Albañilería y concreto",
-   "familia": "exterior",
-   "cta": "cotizar",
-   "kinds": [
-    "pres",
-    "area",
-    "visita"
-   ],
-   "ask": {
-    "fotos": "opt"
-   },
-   "biz_fields": [],
-   "equipo": {
-    "es": "Albañil",
-    "en": "Mason"
-   },
-   "servicios": [
-    {
-     "key": "reparacion_de_escalones_y_porche",
-     "es": "Reparación de escalones y porche",
-     "en": "Steps and porch repair",
-     "desc": {
-      "es": "Reparación de escalones y porche de ladrillo o concreto que están rotos, flojos o hundidos.",
-      "en": "Repair of brick or concrete steps and porch that are cracked, loose or sunken."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Los escalones son de concreto o de ladrillo?",
-       "en": "Are the steps concrete or brick?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Ladrillo y escalones",
-      "marcas": [
-       "hic"
-      ],
-      "alias": "escalones rotos, porche, stoop"
-     }
-    },
-    {
-     "key": "reparacion_de_ladrillo_tuckpointing",
-     "es": "Reparación de ladrillo (tuckpointing)",
-     "en": "Brick repair (tuckpointing)",
-     "desc": {
-      "es": "Raspado del mortero viejo y rejuntado de las juntas del ladrillo para cerrar la pared.",
-      "en": "Grinding out old mortar and repointing brick joints to seal the wall."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Dónde está el daño: pared, chimenea o escalones?",
-       "en": "Where is the damage: wall, chimney or steps?"
-      },
-      {
-       "es": "¿Ves ladrillos flojos o mortero que se cae?",
-       "en": "Do you see loose bricks or crumbling mortar?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Ladrillo y escalones",
-      "grupos": [
-       {
-        "k": "pisos_casa",
-        "es": "Pisos de la casa",
-        "en": "Stories"
-       }
-      ],
-      "marcas": [
-       "hic"
-      ],
-      "alias": "tuckpointing, rejuntado, pared de ladrillo"
-     }
-    },
-    {
-     "key": "acera_o_camino_de_concreto",
-     "es": "Acera o camino de concreto",
-     "en": "Concrete sidewalk or walkway",
-     "desc": {
-      "es": "Acera frente a tu casa o camino hacia la puerta en concreto nuevo, con la base y el acabado.",
-      "en": "A new concrete sidewalk in front of your home or walkway to your door, with base and finish."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿La ciudad te pidió arreglar la acera?",
-       "en": "Did your city ask you to fix the sidewalk?"
-      },
-      {
-       "es": "¿Hay que quitar concreto viejo primero?",
-       "en": "Does old concrete need to be removed first?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Concreto",
-      "grupos": [
-       {
-        "k": "tamano_obra_exterior",
-        "es": "Tamaño del trabajo",
-        "en": "Job size"
-       }
-      ],
-      "marcas": [
-       "hic",
-       "permiso"
-      ],
-      "alias": "banqueta, acera, camino de concreto, walkway"
-     }
-    },
-    {
-     "key": "muro_de_contencion_retaining_wall",
-     "es": "Muro de contención (retaining wall)",
-     "en": "Retaining wall",
-     "desc": {
-      "es": "Muro de bloque, piedra o concreto para sostener la tierra de un desnivel en tu patio.",
-      "en": "A block, stone or concrete wall to hold back soil on a slope in your yard."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Qué largo tendría el muro más o menos?",
-       "en": "About how long would the wall be?"
-      },
-      {
-       "es": "¿Hay agua o humedad que corra hacia ese lugar?",
-       "en": "Does water or moisture run toward that spot?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Muros",
-      "grupos": [
-       {
-        "k": "altura_muro",
-        "es": "Altura del muro",
-        "en": "Wall height"
-       }
-      ],
-      "marcas": [
-       "hic",
-       "permiso"
-      ],
-      "alias": "muro de contención, retaining wall, muro de piedra"
-     }
-    },
-    {
-     "key": "reparacion_de_grietas_en_concreto",
-     "es": "Reparación de grietas en concreto",
-     "en": "Concrete crack repair",
-     "desc": {
-      "es": "Limpieza, relleno y sellado de grietas en entradas, aceras, patios y pisos de concreto.",
-      "en": "Cleaning, filling and sealing cracks in driveways, sidewalks, patios and concrete floors."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Dónde están las grietas: entrada, patio, sótano o acera?",
-       "en": "Where are the cracks: driveway, patio, basement or sidewalk?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Concreto",
-      "marcas": [
-       "hic"
-      ],
-      "alias": "grietas, rajaduras, sellar concreto"
-     }
-    },
-    {
-     "key": "losa_de_concreto",
-     "es": "Losa de concreto",
-     "en": "Concrete slab",
-     "desc": {
-      "es": "Losa de concreto para patio, base de cobertizo, aire acondicionado u otro uso, con su preparación.",
-      "en": "A concrete slab for a patio, shed base, AC unit or other use, with site preparation."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Para qué vas a usar la losa?",
-       "en": "What will you use the slab for?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Concreto",
-      "grupos": [
-       {
-        "k": "tamano_obra_exterior",
-        "es": "Tamaño del trabajo",
-        "en": "Job size"
-       }
-      ],
-      "marcas": [
-       "hic"
-      ],
-      "alias": "losa, base de concreto, slab, patio de concreto"
-     }
-    },
-    {
-     "key": "repello_de_cimiento_parging",
-     "es": "Repello de cimiento (parging)",
-     "en": "Foundation parging",
-     "desc": {
-      "es": "Capa de mortero sobre la parte de afuera del cimiento para cubrir el bloque expuesto y grietas pequeñas.",
-      "en": "A mortar coat over the outside of the foundation to cover exposed block and small cracks."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Cuántos lados de la casa necesitan el repello?",
-       "en": "How many sides of the house need parging?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Muros",
-      "marcas": [
-       "hic"
-      ],
-      "alias": "repello, empañete, parging, cimiento"
-     }
-    },
-    {
-     "key": "retiro_de_concreto_viejo",
-     "es": "Retiro de concreto viejo",
-     "en": "Old concrete removal",
-     "desc": {
-      "es": "Rotura y retiro de concreto viejo de entradas, patios y aceras, con el escombro llevado fuera.",
-      "en": "Breaking up and hauling away old concrete from driveways, patios and sidewalks."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Qué tipo de concreto hay que quitar y cuánto es?",
-       "en": "What kind of concrete needs to go and how much is there?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Concreto",
-      "grupos": [
-       {
-        "k": "tamano_obra_exterior",
-        "es": "Tamaño del trabajo",
-        "en": "Job size"
-       }
-      ],
-      "marcas": [
-       "hic"
-      ],
-      "alias": "demolición, quitar concreto, romper concreto"
-     }
-    },
-    {
-     "key": "sellado_de_concreto",
-     "es": "Sellado de concreto",
-     "en": "Concrete sealing",
-     "desc": {
-      "es": "Limpieza y sellador sobre concreto o pavers para protegerlos del agua, la sal y las manchas.",
-      "en": "Cleaning and sealer over concrete or pavers to protect against water, salt and stains."
-     },
-     "kind": "area",
-     "dur": 120,
-     "preguntas": [
-      {
-       "es": "¿El concreto ya tiene sellador viejo?",
-       "en": "Does the concrete already have old sealer?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Concreto",
-      "marcas": [
-       "hic"
-      ],
-      "alias": "sellar concreto, sellador, sealer"
-     }
-    },
-    {
-     "key": "visita_y_presupuesto",
-     "es": "Visita y presupuesto",
-     "en": "Visit and estimate",
-     "desc": {
-      "es": "Visita a tu casa para ver el trabajo, tomar medidas y darte un presupuesto por escrito.",
-      "en": "A visit to your home to see the job, take measurements and give you a written estimate."
-     },
-     "kind": "visita",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Qué trabajo necesitas?",
-       "en": "What job do you need done?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Visitas",
-      "alias": "presupuesto, estimado, visita"
-     }
-    }
-   ],
-   "fuera": {
-    "boton2": "visita",
-    "pide": {
-     "medidas": "opt",
-     "tenencia": "opt",
-     "acceso": "opt"
-    },
-    "datos_negocio": [
-     "registro_hic_pa",
-     "seguro_responsabilidad",
-     "workers_comp",
-     "garantia_trabajo",
-     "zona_millas",
-     "solo_duenos",
-     "visita_se_descuenta"
-    ],
-    "secciones": [
-     {
-      "es": "Ladrillo y escalones",
-      "en": "Brick and steps"
-     },
-     {
-      "es": "Concreto",
-      "en": "Concrete"
-     },
-     {
-      "es": "Muros",
-      "en": "Walls"
-     },
-     {
-      "es": "Visitas",
-      "en": "Visits"
-     }
-    ],
-    "nota_perfil": "Cotizar porque casi todo el trabajo de albañilería se mide en el sitio; el sellado por pie cuadrado y la visita se agendan. Sin urgencia en esta subcategoría.",
-    "sensible": "Obra y mejoras del hogar: marca hic; muros de contención y aceras suelen pedir permiso municipal y los trabajos grandes son presupuesto, sin promesas de plazo.",
     "normas": [
      {
       "estado": "PA",
@@ -8794,6 +9664,14 @@
        "hic"
       ],
       "alias": "quitar aislamiento"
+     },
+     "control": {
+      "grupo": "normal",
+      "porque": "El servicio ya excluye la vermiculita, que la retira una empresa de asbesto; para el resto del aislamiento basta un aviso prudente.",
+      "aviso": {
+       "es": "Si tu aislamiento es suelto y con trocitos brillantes como piedritas, puede ser vermiculita con asbesto: no lo muevas y pide que lo revise una empresa certificada en asbesto antes de este servicio.",
+       "en": "If your insulation is loose with small shiny pebble-like bits, it may be vermiculite with asbestos: do not disturb it and have a certified asbestos company check it before this service."
+      }
      }
     },
     {
@@ -9498,6 +10376,647 @@
      {
       "estado": "PA",
       "regla": "Retirar nidos y animales de la chimenea puede pedir permiso de fauna silvestre en PA (pendiente de decidir, ver dudas)."
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-HOGAR-56",
+   "nombre": "Paneles solares",
+   "familia": "exterior",
+   "cta": "cotizar",
+   "kinds": [
+    "visita",
+    "pres",
+    "fijo"
+   ],
+   "ask": {
+    "fotos": "opt"
+   },
+   "biz_fields": [],
+   "equipo": {
+    "es": "Instalador solar",
+    "en": "Solar installer"
+   },
+   "servicios": [
+    {
+     "key": "estudio_solar_de_tu_techo",
+     "es": "Estudio solar de tu techo",
+     "en": "Solar roof assessment",
+     "desc": {
+      "es": "Visita para medir el techo, la sombra y la orientación y ver si caben paneles solares.",
+      "en": "Visit to measure the roof, shade and orientation and see whether solar panels fit."
+     },
+     "kind": "visita",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Cuántos años tiene el techo más o menos?",
+       "en": "About how old is the roof?"
+      },
+      {
+       "es": "¿Hay árboles grandes que dan sombra al techo?",
+       "en": "Are there large trees that shade the roof?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Estudio y revisión",
+      "grupos": [
+       {
+        "k": "pisos_casa",
+        "es": "Pisos de la casa",
+        "en": "Stories"
+       }
+      ],
+      "alias": "estudio solar, solar quote"
+     }
+    },
+    {
+     "key": "paneles_solares_en_el_techo",
+     "es": "Paneles solares en el techo",
+     "en": "Rooftop solar panels",
+     "desc": {
+      "es": "Diseño e instalación de paneles solares sobre el techo, con trámite del permiso y de la conexión a la compañía de luz.",
+      "en": "Design and installation of rooftop solar panels, with the permit and utility connection handled."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Cuántos kWh al mes marca tu factura de luz, si lo sabes?",
+       "en": "How many kWh a month does your electric bill show, if you know?"
+      },
+      {
+       "es": "¿El techo es de tejas, de metal o plano?",
+       "en": "Is the roof shingle, metal or flat?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Instalación",
+      "grupos": [
+       {
+        "k": "pisos_casa",
+        "es": "Pisos de la casa",
+        "en": "Stories"
+       }
+      ],
+      "marcas": [
+       "hic",
+       "licencia",
+       "permiso"
+      ],
+      "alias": "paneles solares, solar panels"
+     }
+    },
+    {
+     "key": "bateria_de_respaldo",
+     "es": "Batería de respaldo",
+     "en": "Backup battery",
+     "desc": {
+      "es": "Instalación de batería para guardar energía y alimentar partes de la casa si se va la luz.",
+      "en": "Battery installation to store energy and power parts of the house if the power goes out."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Ya tienes paneles solares instalados?",
+       "en": "Do you already have solar panels installed?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Instalación",
+      "marcas": [
+       "hic",
+       "licencia",
+       "permiso"
+      ],
+      "alias": "batería solar, battery backup"
+     }
+    },
+    {
+     "key": "revision_de_sistema_solar_con_falla",
+     "es": "Revisión de sistema solar con falla",
+     "en": "Solar system troubleshooting",
+     "desc": {
+      "es": "Revisión del inversor, del cableado y de los paneles cuando el sistema produce menos o muestra un error.",
+      "en": "Check of the inverter, wiring and panels when the system produces less or shows an error."
+     },
+     "kind": "visita",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Qué mensaje o luz muestra el inversor?",
+       "en": "What message or light does the inverter show?"
+      },
+      {
+       "es": "¿Desde cuándo notas el problema?",
+       "en": "Since when have you noticed the problem?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Estudio y revisión",
+      "marcas": [
+       "licencia"
+      ],
+      "alias": "paneles que no producen, inverter error"
+     }
+    },
+    {
+     "key": "limpieza_de_paneles_solares",
+     "es": "Limpieza de paneles solares",
+     "en": "Solar panel cleaning",
+     "desc": {
+      "es": "Lavado de la superficie de los paneles para quitar polvo, polen y hojas.",
+      "en": "Washing of the panel surface to remove dust, pollen and leaves."
+     },
+     "kind": "fijo",
+     "dur": 90,
+     "preguntas": [
+      {
+       "es": "¿Cuántos paneles tiene tu techo más o menos?",
+       "en": "About how many panels are on your roof?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Mantenimiento",
+      "grupos": [
+       {
+        "k": "pisos_casa",
+        "es": "Pisos de la casa",
+        "en": "Stories"
+       }
+      ],
+      "alias": "lavar paneles"
+     }
+    },
+    {
+     "key": "retiro_y_reinstalacion_de_paneles",
+     "es": "Retiro y reinstalación de paneles",
+     "en": "Solar panel detach and reset",
+     "desc": {
+      "es": "Retiro de los paneles solares para reparar o cambiar el techo y reinstalación al terminar la obra.",
+      "en": "Removal of solar panels to repair or replace the roof, and reinstalling them when the work is done."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Cuántos paneles hay que mover más o menos?",
+       "en": "About how many panels need to be moved?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Instalación",
+      "grupos": [
+       {
+        "k": "pisos_casa",
+        "es": "Pisos de la casa",
+        "en": "Stories"
+       }
+      ],
+      "marcas": [
+       "hic",
+       "licencia",
+       "permiso"
+      ],
+      "alias": "detach and reset, mover paneles"
+     }
+    },
+    {
+     "key": "cambio_de_inversor",
+     "es": "Cambio de inversor",
+     "en": "Inverter replacement",
+     "desc": {
+      "es": "Cambio del inversor que convierte la energía de los paneles, con pruebas de conexión.",
+      "en": "Replacement of the inverter that converts panel energy, with connection tests."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Qué marca y modelo de inversor tienes?",
+       "en": "What brand and model of inverter do you have?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Mantenimiento",
+      "marcas": [
+       "hic",
+       "licencia"
+      ],
+      "alias": "inverter nuevo"
+     }
+    },
+    {
+     "key": "malla_contra_aves_y_ardillas",
+     "es": "Malla contra aves y ardillas",
+     "en": "Critter guard installation",
+     "desc": {
+      "es": "Malla alrededor de los paneles para evitar nidos de aves y ardillas debajo.",
+      "en": "Mesh around the panels to keep birds and squirrels from nesting underneath."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Ya viste nidos o daños de animales debajo de los paneles?",
+       "en": "Have you seen nests or animal damage under the panels?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Mantenimiento",
+      "marcas": [
+       "hic"
+      ],
+      "alias": "critter guard, palomas"
+     }
+    }
+   ],
+   "fuera": {
+    "boton2": "visita",
+    "pide": {
+     "tamano": "opt",
+     "ano_casa": "opt",
+     "tenencia": "req"
+    },
+    "datos_negocio": [
+     "registro_hic_pa",
+     "licencia_electrica",
+     "ciudades_licencia",
+     "certificado_fabricante",
+     "seguro_responsabilidad",
+     "workers_comp",
+     "garantia_trabajo",
+     "solo_duenos"
+    ],
+    "secciones": [
+     {
+      "es": "Estudio y revisión",
+      "en": "Study and check"
+     },
+     {
+      "es": "Instalación",
+      "en": "Installation"
+     },
+     {
+      "es": "Mantenimiento",
+      "en": "Maintenance"
+     }
+    ],
+    "nota_perfil": "Cotizar porque cada sistema se diseña para el techo y la casa; el estudio y la revisión son visitas y la limpieza es de precio cerrado.",
+    "sensible": "Paneles solares: sin gratis, sin ahorros prometidos ni dinero del gobierno; financiamiento de terceros no se ofrece; lleva licencia eléctrica y permiso.",
+    "dudas": [
+     "¿Pueden anunciarse instaladores que solo venden con financiamiento o arrendamiento de terceros?"
+    ]
+   }
+  },
+  {
+   "id": "NEG-HOGAR-17",
+   "nombre": "Albañilería y concreto",
+   "familia": "exterior",
+   "cta": "cotizar",
+   "kinds": [
+    "pres",
+    "area",
+    "visita"
+   ],
+   "ask": {
+    "fotos": "opt"
+   },
+   "biz_fields": [],
+   "equipo": {
+    "es": "Albañil",
+    "en": "Mason"
+   },
+   "servicios": [
+    {
+     "key": "reparacion_de_escalones_y_porche",
+     "es": "Reparación de escalones y porche",
+     "en": "Steps and porch repair",
+     "desc": {
+      "es": "Reparación de escalones y porche de ladrillo o concreto que están rotos, flojos o hundidos.",
+      "en": "Repair of brick or concrete steps and porch that are cracked, loose or sunken."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Los escalones son de concreto o de ladrillo?",
+       "en": "Are the steps concrete or brick?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Ladrillo y escalones",
+      "marcas": [
+       "hic"
+      ],
+      "alias": "escalones rotos, porche, stoop"
+     }
+    },
+    {
+     "key": "reparacion_de_ladrillo_tuckpointing",
+     "es": "Reparación de ladrillo (tuckpointing)",
+     "en": "Brick repair (tuckpointing)",
+     "desc": {
+      "es": "Raspado del mortero viejo y rejuntado de las juntas del ladrillo para cerrar la pared.",
+      "en": "Grinding out old mortar and repointing brick joints to seal the wall."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Dónde está el daño: pared, chimenea o escalones?",
+       "en": "Where is the damage: wall, chimney or steps?"
+      },
+      {
+       "es": "¿Ves ladrillos flojos o mortero que se cae?",
+       "en": "Do you see loose bricks or crumbling mortar?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Ladrillo y escalones",
+      "grupos": [
+       {
+        "k": "pisos_casa",
+        "es": "Pisos de la casa",
+        "en": "Stories"
+       }
+      ],
+      "marcas": [
+       "hic"
+      ],
+      "alias": "tuckpointing, rejuntado, pared de ladrillo"
+     }
+    },
+    {
+     "key": "acera_o_camino_de_concreto",
+     "es": "Acera o camino de concreto",
+     "en": "Concrete sidewalk or walkway",
+     "desc": {
+      "es": "Acera frente a tu casa o camino hacia la puerta en concreto nuevo, con la base y el acabado.",
+      "en": "A new concrete sidewalk in front of your home or walkway to your door, with base and finish."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿La ciudad te pidió arreglar la acera?",
+       "en": "Did your city ask you to fix the sidewalk?"
+      },
+      {
+       "es": "¿Hay que quitar concreto viejo primero?",
+       "en": "Does old concrete need to be removed first?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Concreto",
+      "grupos": [
+       {
+        "k": "tamano_obra_exterior",
+        "es": "Tamaño del trabajo",
+        "en": "Job size"
+       }
+      ],
+      "marcas": [
+       "hic",
+       "permiso"
+      ],
+      "alias": "banqueta, acera, camino de concreto, walkway"
+     }
+    },
+    {
+     "key": "muro_de_contencion_retaining_wall",
+     "es": "Muro de contención (retaining wall)",
+     "en": "Retaining wall",
+     "desc": {
+      "es": "Muro de bloque, piedra o concreto para sostener la tierra de un desnivel en tu patio.",
+      "en": "A block, stone or concrete wall to hold back soil on a slope in your yard."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Qué largo tendría el muro más o menos?",
+       "en": "About how long would the wall be?"
+      },
+      {
+       "es": "¿Hay agua o humedad que corra hacia ese lugar?",
+       "en": "Does water or moisture run toward that spot?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Muros",
+      "grupos": [
+       {
+        "k": "altura_muro",
+        "es": "Altura del muro",
+        "en": "Wall height"
+       }
+      ],
+      "marcas": [
+       "hic",
+       "permiso"
+      ],
+      "alias": "muro de contención, retaining wall, muro de piedra"
+     }
+    },
+    {
+     "key": "reparacion_de_grietas_en_concreto",
+     "es": "Reparación de grietas en concreto",
+     "en": "Concrete crack repair",
+     "desc": {
+      "es": "Limpieza, relleno y sellado de grietas en entradas, aceras, patios y pisos de concreto.",
+      "en": "Cleaning, filling and sealing cracks in driveways, sidewalks, patios and concrete floors."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Dónde están las grietas: entrada, patio, sótano o acera?",
+       "en": "Where are the cracks: driveway, patio, basement or sidewalk?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Concreto",
+      "marcas": [
+       "hic"
+      ],
+      "alias": "grietas, rajaduras, sellar concreto"
+     }
+    },
+    {
+     "key": "losa_de_concreto",
+     "es": "Losa de concreto",
+     "en": "Concrete slab",
+     "desc": {
+      "es": "Losa de concreto para patio, base de cobertizo, aire acondicionado u otro uso, con su preparación.",
+      "en": "A concrete slab for a patio, shed base, AC unit or other use, with site preparation."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Para qué vas a usar la losa?",
+       "en": "What will you use the slab for?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Concreto",
+      "grupos": [
+       {
+        "k": "tamano_obra_exterior",
+        "es": "Tamaño del trabajo",
+        "en": "Job size"
+       }
+      ],
+      "marcas": [
+       "hic"
+      ],
+      "alias": "losa, base de concreto, slab, patio de concreto"
+     }
+    },
+    {
+     "key": "repello_de_cimiento_parging",
+     "es": "Repello de cimiento (parging)",
+     "en": "Foundation parging",
+     "desc": {
+      "es": "Capa de mortero sobre la parte de afuera del cimiento para cubrir el bloque expuesto y grietas pequeñas.",
+      "en": "A mortar coat over the outside of the foundation to cover exposed block and small cracks."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Cuántos lados de la casa necesitan el repello?",
+       "en": "How many sides of the house need parging?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Muros",
+      "marcas": [
+       "hic"
+      ],
+      "alias": "repello, empañete, parging, cimiento"
+     }
+    },
+    {
+     "key": "retiro_de_concreto_viejo",
+     "es": "Retiro de concreto viejo",
+     "en": "Old concrete removal",
+     "desc": {
+      "es": "Rotura y retiro de concreto viejo de entradas, patios y aceras, con el escombro llevado fuera.",
+      "en": "Breaking up and hauling away old concrete from driveways, patios and sidewalks."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Qué tipo de concreto hay que quitar y cuánto es?",
+       "en": "What kind of concrete needs to go and how much is there?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Concreto",
+      "grupos": [
+       {
+        "k": "tamano_obra_exterior",
+        "es": "Tamaño del trabajo",
+        "en": "Job size"
+       }
+      ],
+      "marcas": [
+       "hic"
+      ],
+      "alias": "demolición, quitar concreto, romper concreto"
+     }
+    },
+    {
+     "key": "sellado_de_concreto",
+     "es": "Sellado de concreto",
+     "en": "Concrete sealing",
+     "desc": {
+      "es": "Limpieza y sellador sobre concreto o pavers para protegerlos del agua, la sal y las manchas.",
+      "en": "Cleaning and sealer over concrete or pavers to protect against water, salt and stains."
+     },
+     "kind": "area",
+     "dur": 120,
+     "preguntas": [
+      {
+       "es": "¿El concreto ya tiene sellador viejo?",
+       "en": "Does the concrete already have old sealer?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Concreto",
+      "marcas": [
+       "hic"
+      ],
+      "alias": "sellar concreto, sellador, sealer"
+     }
+    },
+    {
+     "key": "visita_y_presupuesto",
+     "es": "Visita y presupuesto",
+     "en": "Visit and estimate",
+     "desc": {
+      "es": "Visita a tu casa para ver el trabajo, tomar medidas y darte un presupuesto por escrito.",
+      "en": "A visit to your home to see the job, take measurements and give you a written estimate."
+     },
+     "kind": "visita",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Qué trabajo necesitas?",
+       "en": "What job do you need done?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Visitas",
+      "alias": "presupuesto, estimado, visita"
+     }
+    }
+   ],
+   "fuera": {
+    "boton2": "visita",
+    "pide": {
+     "medidas": "opt",
+     "tenencia": "opt",
+     "acceso": "opt"
+    },
+    "datos_negocio": [
+     "registro_hic_pa",
+     "seguro_responsabilidad",
+     "workers_comp",
+     "garantia_trabajo",
+     "zona_millas",
+     "solo_duenos",
+     "visita_se_descuenta"
+    ],
+    "secciones": [
+     {
+      "es": "Ladrillo y escalones",
+      "en": "Brick and steps"
+     },
+     {
+      "es": "Concreto",
+      "en": "Concrete"
+     },
+     {
+      "es": "Muros",
+      "en": "Walls"
+     },
+     {
+      "es": "Visitas",
+      "en": "Visits"
+     }
+    ],
+    "nota_perfil": "Cotizar porque casi todo el trabajo de albañilería se mide en el sitio; el sellado por pie cuadrado y la visita se agendan. Sin urgencia en esta subcategoría.",
+    "sensible": "Obra y mejoras del hogar: marca hic; muros de contención y aceras suelen pedir permiso municipal y los trabajos grandes son presupuesto, sin promesas de plazo.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
      }
     ]
    }
@@ -11473,6 +12992,20 @@
        "temporada"
       ],
       "alias": "abonar césped, fertilizante, lawn feeding"
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "Aplicar fertilizante por paga pide certificación estatal en varios estados, y si lleva herbicida, licencia de aplicador de pesticidas; se resuelve con un permiso que el negocio puede mostrar.",
+      "permiso": {
+       "tipo": "certificación de aplicador de fertilizante del Departamento de Agricultura del estado y, si usa herbicida, licencia de aplicador de pesticidas del estado",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "certificacion_aplicador_fertilizante"
+      }
      }
     },
     {
@@ -12637,6 +14170,20 @@
        "temporada"
       ],
       "alias": "piscina verde, agua verde, pool shock"
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "El alguicida es un pesticida registrado y varios estados piden licencia de aplicador para usarlo por paga; se resuelve mostrando esa licencia.",
+      "permiso": {
+       "tipo": "licencia de aplicador de pesticidas del estado (categoría piscinas o la que el estado pida)",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "licencia_aplicador_pesticidas"
+      }
      }
     },
     {
@@ -12863,6 +14410,294 @@
       "estado": "PA",
       "regla": "El tratamiento con alguicida podría pedir licencia de pesticidas en PA para quien da mantenimiento de piscinas (pendiente, ver dudas)."
      },
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-HOGAR-13",
+   "nombre": "Alfombra: instalación y limpieza",
+   "familia": "limpieza",
+   "cta": "reservar",
+   "kinds": [
+    "area",
+    "fijo",
+    "pres",
+    "emer"
+   ],
+   "ask": {
+    "fotos": "opt"
+   },
+   "biz_fields": [],
+   "equipo": {
+    "es": "Técnico de limpieza",
+    "en": "Cleaning technician"
+   },
+   "servicios": [
+    {
+     "key": "limpieza_de_alfombra_por_cuarto",
+     "es": "Limpieza de alfombra por cuarto",
+     "en": "Carpet cleaning by room",
+     "desc": {
+      "es": "Limpieza de alfombra con extracción por vapor, cobrada por cuarto.",
+      "en": "Steam extraction carpet cleaning, priced per room."
+     },
+     "kind": "area",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Cuántos cuartos y de qué tamaño aproximado?",
+       "en": "How many rooms and about what size?"
+      },
+      {
+       "es": "¿Hay mascotas o manchas viejas en la alfombra?",
+       "en": "Any pets or old stains on the carpet?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Alfombras"
+     }
+    },
+    {
+     "key": "limpieza_de_alfombra_de_toda_la_casa",
+     "es": "Limpieza de alfombra de toda la casa",
+     "en": "Whole-home carpet cleaning",
+     "desc": {
+      "es": "Limpieza de todas las alfombras de la casa en una sola visita, según su tamaño.",
+      "en": "Cleaning of all the carpet in your home in a single visit, by home size."
+     },
+     "kind": "fijo",
+     "dur": 180,
+     "preguntas": [
+      {
+       "es": "¿Cuántos cuartos tienen alfombra?",
+       "en": "How many rooms have carpet?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Alfombras",
+      "grupos": [
+       {
+        "k": "tamano_casa",
+        "es": "Tamaño de la casa",
+        "en": "Home size"
+       }
+      ]
+     }
+    },
+    {
+     "key": "limpieza_de_muebles_y_colchones",
+     "es": "Limpieza de muebles y colchones",
+     "en": "Upholstery and mattress cleaning",
+     "desc": {
+      "es": "Limpieza de tapicería de sofá, loveseat, sillón, sillas de comedor o colchón.",
+      "en": "Upholstery cleaning for a sofa, loveseat, armchair, dining chairs or mattress."
+     },
+     "kind": "fijo",
+     "dur": 45,
+     "preguntas": [
+      {
+       "es": "¿De qué tela es y tiene manchas?",
+       "en": "What fabric is it and does it have stains?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Muebles y colchones",
+      "grupos": [
+       {
+        "k": "mueble_tapizado",
+        "es": "Mueble",
+        "en": "Upholstery piece"
+       }
+      ]
+     }
+    },
+    {
+     "key": "limpieza_de_alfombra_en_escaleras",
+     "es": "Limpieza de alfombra en escaleras",
+     "en": "Carpeted stairs cleaning",
+     "desc": {
+      "es": "Limpieza de escalones y descansos con alfombra, por tramo de escalera.",
+      "en": "Cleaning of carpeted steps and landings, per flight of stairs."
+     },
+     "kind": "fijo",
+     "dur": 45,
+     "preguntas": [
+      {
+       "es": "¿Cuántos escalones tiene la escalera?",
+       "en": "How many steps are on the stairs?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Alfombras"
+     }
+    },
+    {
+     "key": "limpieza_de_tapetes_y_alfombras_sueltas",
+     "es": "Limpieza de tapetes y alfombras sueltas",
+     "en": "Area rug cleaning",
+     "desc": {
+      "es": "Limpieza de tapetes sueltos en tu casa, según su medida y material.",
+      "en": "Cleaning of area rugs at your home, by size and material."
+     },
+     "kind": "fijo",
+     "dur": 45,
+     "preguntas": [
+      {
+       "es": "¿Qué medidas tiene y de qué material es?",
+       "en": "What size is it and what material?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Alfombras"
+     }
+    },
+    {
+     "key": "instalacion_de_alfombra",
+     "es": "Instalación de alfombra",
+     "en": "Carpet installation",
+     "desc": {
+      "es": "Instalación de alfombra nueva con base acolchada, medida en tu casa, con el material aparte.",
+      "en": "New carpet and pad installation, measured at your home, with materials quoted separately."
+     },
+     "kind": "pres",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿En qué cuartos y hay alfombra vieja que retirar?",
+       "en": "Which rooms, and is there old carpet to remove?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Instalación y reparación",
+      "marcas": [
+       "hic"
+      ]
+     }
+    },
+    {
+     "key": "estirado_de_alfombra",
+     "es": "Estirado de alfombra",
+     "en": "Carpet restretching",
+     "desc": {
+      "es": "Estirado de alfombra floja o con ondas para que quede tensa contra el piso.",
+      "en": "Restretching of loose or rippled carpet so it lies tight to the floor."
+     },
+     "kind": "fijo",
+     "dur": 90,
+     "preguntas": [
+      {
+       "es": "¿En qué cuarto está y cuánto mide?",
+       "en": "Which room is it in and how big is it?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Instalación y reparación"
+     }
+    },
+    {
+     "key": "agua_en_la_alfombra_24_7",
+     "es": "Agua en la alfombra 24/7",
+     "en": "Wet carpet emergency 24/7",
+     "desc": {
+      "es": "Extracción de agua de alfombra mojada por fuga o inundación, a cualquier hora.",
+      "en": "Water extraction from a carpet soaked by a leak or flood, at any hour."
+     },
+     "kind": "emer",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿De dónde viene el agua y desde cuándo?",
+       "en": "Where is the water coming from and since when?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Urgencias"
+     }
+    },
+    {
+     "key": "manchas_y_olores_de_mascotas",
+     "es": "Manchas y olores de mascotas",
+     "en": "Pet stain and odor treatment",
+     "desc": {
+      "es": "Tratamiento de manchas y olores de mascotas por cuarto, que se suma a la limpieza.",
+      "en": "Pet stain and odor treatment per room, added to a cleaning."
+     },
+     "kind": "area",
+     "dur": 20,
+     "preguntas": [
+      {
+       "es": "¿En cuántos cuartos hay manchas de mascotas?",
+       "en": "How many rooms have pet stains?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Extras",
+      "extra": true
+     }
+    },
+    {
+     "key": "protector_contra_manchas",
+     "es": "Protector contra manchas",
+     "en": "Stain protector",
+     "desc": {
+      "es": "Capa protectora que se aplica después de la limpieza de alfombra o tapicería.",
+      "en": "Protective coating applied after a carpet or upholstery cleaning."
+     },
+     "kind": "fijo",
+     "dur": 20,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Extras",
+      "extra": true
+     }
+    }
+   ],
+   "fuera": {
+    "boton2": "cotizar",
+    "pide": {
+     "area": "opt",
+     "tamano": "opt",
+     "mascotas": "opt",
+     "acceso": "opt"
+    },
+    "datos_negocio": [
+     "seguro_responsabilidad",
+     "registro_hic_pa",
+     "antecedentes_personal",
+     "fianza",
+     "atiende_24h",
+     "zona_millas",
+     "garantia_trabajo"
+    ],
+    "secciones": [
+     {
+      "es": "Alfombras",
+      "en": "Carpets"
+     },
+     {
+      "es": "Muebles y colchones",
+      "en": "Upholstery and mattresses"
+     },
+     {
+      "es": "Instalación y reparación",
+      "en": "Installation and repair"
+     },
+     {
+      "es": "Urgencias",
+      "en": "Emergencies"
+     },
+     {
+      "es": "Extras",
+      "en": "Add-ons"
+     }
+    ],
+    "nota_perfil": "Reservar porque la limpieza se pide por cuarto o pieza; la instalación de alfombra se cotiza en casa con marca hic, porque el nombre de la subcategoría la incluye y Pisos no la tiene.",
+    "sensible": "Personas en tu casa: antecedentes y fianza se muestran como declarados por el negocio, nunca como verificados por To'Latino. La instalación lleva marca hic (registro de contratista). Agua en la alfombra: si el agua llega a enchufes o cables, la app muestra el 911.",
+    "normas": [
      {
       "estado": "PA",
       "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
@@ -14760,6 +16595,23 @@
         "en": "Stairs"
        }
       ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "Refrigeradores y aires llevan refrigerante que por ley federal debe recuperar un técnico certificado; algunos estados o condados piden además permiso de transporte de desechos.",
+      "permiso": {
+       "tipo": "certificación EPA sección 608 para recuperar refrigerante y, donde se pida, permiso estatal o del condado para transportar desechos",
+       "reglas": [
+        {
+         "ambito": "US"
+        },
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "certificacion_epa_608"
+      }
      }
     },
     {
@@ -15468,895 +17320,6 @@
    }
   },
   {
-   "id": "NEG-HOGAR-49",
-   "nombre": "Armado de muebles",
-   "familia": "arreglos",
-   "cta": "reservar",
-   "kinds": [
-    "fijo",
-    "hora"
-   ],
-   "ask": {
-    "fotos": "opt"
-   },
-   "biz_fields": [],
-   "equipo": {
-    "es": "Armador de muebles",
-    "en": "Furniture assembler"
-   },
-   "servicios": [
-    {
-     "key": "armado_de_cama",
-     "es": "Armado de cama",
-     "en": "Bed assembly",
-     "desc": {
-      "es": "Armado de camas, bases y cabeceras que vienen en caja, con herrajes y ajuste final.",
-      "en": "Assembly of boxed beds, frames and headboards, with hardware and final tightening."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿De qué tienda o marca es la cama?",
-       "en": "Which store or brand is the bed from?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Dormitorio",
-      "grupos": [
-       {
-        "k": "tamano_cama",
-        "es": "Medida de la cama",
-        "en": "Bed size"
-       }
-      ]
-     }
-    },
-    {
-     "key": "armado_de_comoda_o_mesa_de_noche",
-     "es": "Armado de cómoda o mesa de noche",
-     "en": "Dresser or nightstand assembly",
-     "desc": {
-      "es": "Armado de cómodas, mesas de noche y gaveteros con sus cajones y correderas.",
-      "en": "Assembly of dressers, nightstands and chests of drawers with their drawers and slides."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Cuántas piezas son?",
-       "en": "How many pieces are there?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Dormitorio"
-     }
-    },
-    {
-     "key": "armado_de_ropero_o_armario",
-     "es": "Armado de ropero o armario",
-     "en": "Wardrobe assembly",
-     "desc": {
-      "es": "Armado de roperos y armarios de puertas, con repisas, barras y ajuste de las puertas.",
-      "en": "Assembly of wardrobes and armoires, with shelves, rods and door adjustment."
-     },
-     "kind": "fijo",
-     "dur": 120,
-     "preguntas": [
-      {
-       "es": "¿De qué tienda o marca es?",
-       "en": "Which store or brand is it?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Dormitorio"
-     }
-    },
-    {
-     "key": "armado_de_escritorio",
-     "es": "Armado de escritorio",
-     "en": "Desk assembly",
-     "desc": {
-      "es": "Armado de escritorios y mesas de computadora, con cajones, repisas y soportes incluidos en la caja.",
-      "en": "Assembly of desks and computer tables, with drawers, shelves and supports included in the box."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Es un escritorio en L o recto?",
-       "en": "Is it an L-shaped or straight desk?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Sala, comedor y oficina"
-     }
-    },
-    {
-     "key": "armado_de_mueble_de_tv_o_librero",
-     "es": "Armado de mueble de TV o librero",
-     "en": "TV stand or bookcase assembly",
-     "desc": {
-      "es": "Armado de muebles de TV, libreros y estantes de piso, con sus puertas, cajones y repisas.",
-      "en": "Assembly of TV stands, bookcases and floor shelving, with their doors, drawers and shelves."
-     },
-     "kind": "fijo",
-     "dur": 90,
-     "preguntas": [
-      {
-       "es": "¿Cuántas piezas son y de qué tienda?",
-       "en": "How many pieces and which store are they from?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Sala, comedor y oficina"
-     }
-    },
-    {
-     "key": "armado_de_mesa_de_comedor_y_sillas",
-     "es": "Armado de mesa de comedor y sillas",
-     "en": "Dining table and chairs assembly",
-     "desc": {
-      "es": "Armado de una mesa de comedor con sus sillas o bancas, según vienen en caja.",
-      "en": "Assembly of a dining table with its chairs or benches, as they come boxed."
-     },
-     "kind": "fijo",
-     "dur": 90,
-     "preguntas": [
-      {
-       "es": "¿Cuántas sillas son?",
-       "en": "How many chairs are there?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Sala, comedor y oficina"
-     }
-    },
-    {
-     "key": "armado_de_cuna_o_litera",
-     "es": "Armado de cuna o litera",
-     "en": "Crib or bunk bed assembly",
-     "desc": {
-      "es": "Armado de cunas, literas y camas infantiles con todos los tornillos y soportes de la caja.",
-      "en": "Assembly of cribs, bunk beds and kids beds with every screw and support from the box."
-     },
-     "kind": "fijo",
-     "dur": 90,
-     "preguntas": [
-      {
-       "es": "¿Es cuna, litera o cama de niño?",
-       "en": "Is it a crib, bunk bed or kids bed?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Dormitorio"
-     }
-    },
-    {
-     "key": "desarmado_y_rearmado_de_muebles",
-     "es": "Desarmado y rearmado de muebles",
-     "en": "Furniture disassembly and reassembly",
-     "desc": {
-      "es": "Desarmado de tus muebles para moverlos y rearmado en el lugar nuevo, con los tornillos organizados.",
-      "en": "Disassembly of your furniture for a move and reassembly at the new place, with screws kept organized."
-     },
-     "kind": "fijo",
-     "dur": 90,
-     "preguntas": [
-      {
-       "es": "¿Qué muebles y en qué fecha te mudas?",
-       "en": "Which pieces and what date are you moving?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Otros"
-     }
-    },
-    {
-     "key": "armado_por_hora",
-     "es": "Armado por hora",
-     "en": "Hourly furniture assembly",
-     "desc": {
-      "es": "Armado de varios muebles en una misma visita, por hora y con un mínimo de horas.",
-      "en": "Assembly of several pieces in one visit, billed by the hour with a minimum number of hours."
-     },
-     "kind": "hora",
-     "dur": 120,
-     "preguntas": [
-      {
-       "es": "¿Cuántos muebles y de qué tipo son?",
-       "en": "How many pieces and what kind are they?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Por hora"
-     }
-    },
-    {
-     "key": "anclaje_de_mueble_a_la_pared",
-     "es": "Anclaje de mueble a la pared",
-     "en": "Wall anchoring of furniture",
-     "desc": {
-      "es": "Fijación de un mueble alto a la pared con anclajes para que no se vuelque, que se suma a otro servicio.",
-      "en": "Fastening of a tall piece of furniture to the wall with anchors to prevent tipping, added to another service."
-     },
-     "kind": "fijo",
-     "dur": 30,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Extras",
-      "extra": true
-     }
-    }
-   ],
-   "fuera": {
-    "boton2": "llamar",
-    "pide": {
-     "acceso": "opt",
-     "fecha": "opt",
-     "tenencia": "opt",
-     "area": "opt"
-    },
-    "datos_negocio": [
-     "seguro_responsabilidad",
-     "zona_millas",
-     "antecedentes_personal",
-     "garantia_trabajo",
-     "fianza"
-    ],
-    "secciones": [
-     {
-      "es": "Dormitorio",
-      "en": "Bedroom"
-     },
-     {
-      "es": "Sala, comedor y oficina",
-      "en": "Living, dining and office"
-     },
-     {
-      "es": "Otros",
-      "en": "Other"
-     },
-     {
-      "es": "Por hora",
-      "en": "Hourly"
-     },
-     {
-      "es": "Extras",
-      "en": "Add-ons"
-     }
-    ],
-    "nota_perfil": "Se reserva en franja de 2 h por tipo de mueble o por hora; casi todo se sabe de antemano por la caja, así que no lleva cotización.",
-    "sensible": "Personas en tu casa: antecedentes y fianza se muestran como declarados por el negocio, nunca como verificados."
-   }
-  },
-  {
-   "id": "NEG-HOGAR-50",
-   "nombre": "Tapicería y reparación de muebles",
-   "familia": "arreglos",
-   "cta": "cotizar",
-   "kinds": [
-    "pres",
-    "fijo"
-   ],
-   "ask": {
-    "fotos": "req"
-   },
-   "biz_fields": [],
-   "equipo": {
-    "es": "Tapicero",
-    "en": "Upholsterer"
-   },
-   "servicios": [
-    {
-     "key": "retapizado_de_sofa",
-     "es": "Retapizado de sofá",
-     "en": "Sofa reupholstering",
-     "desc": {
-      "es": "Cambio de la tela o el cuero de tu sofá o sillón, con el relleno y el marco revisados.",
-      "en": "Replacing the fabric or leather of your sofa or armchair, with the padding and frame checked."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Qué tela o cuero quieres y en qué estado está el mueble?",
-       "en": "What fabric or leather do you want and what shape is the piece in?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Retapizado y fundas",
-      "grupos": [
-       {
-        "k": "plazas_mueble",
-        "es": "Tamaño del mueble",
-        "en": "Piece size"
-       }
-      ],
-      "marcas": [
-       "en_local"
-      ]
-     }
-    },
-    {
-     "key": "retapizado_de_silla_de_comedor",
-     "es": "Retapizado de silla de comedor",
-     "en": "Dining chair reupholstering",
-     "desc": {
-      "es": "Cambio de la tela o vinil del asiento de tus sillas de comedor, por silla.",
-      "en": "Replacing the fabric or vinyl on your dining chair seats, per chair."
-     },
-     "kind": "fijo",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Cuántas sillas son?",
-       "en": "How many chairs are there?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Retapizado y fundas",
-      "marcas": [
-       "en_local"
-      ]
-     }
-    },
-    {
-     "key": "cambio_de_espuma_y_relleno",
-     "es": "Cambio de espuma y relleno",
-     "en": "Foam and padding replacement",
-     "desc": {
-      "es": "Cambio de la espuma, el relleno o el algodón hundido de cojines, asientos y respaldos.",
-      "en": "Replacement of the foam, padding or batting that has sagged in cushions, seats and backs."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Qué se siente hundido o duro?",
-       "en": "What feels sagged or hard?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Reparaciones",
-      "marcas": [
-       "en_local"
-      ]
-     }
-    },
-    {
-     "key": "cambio_de_resortes",
-     "es": "Cambio de resortes",
-     "en": "Spring replacement",
-     "desc": {
-      "es": "Cambio o reajuste de los resortes de un sofá, sillón o asiento que se hundió o suena.",
-      "en": "Replacement or retightening of the springs on a sofa, armchair or seat that sagged or creaks."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Dónde se hunde o suena el mueble?",
-       "en": "Where does the piece sag or creak?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Reparaciones",
-      "marcas": [
-       "en_local"
-      ]
-     }
-    },
-    {
-     "key": "reparacion_de_marco_y_patas",
-     "es": "Reparación de marco y patas",
-     "en": "Frame and leg repair",
-     "desc": {
-      "es": "Refuerzo o cambio de maderas del marco y de patas flojas o rotas de sofás y sillas.",
-      "en": "Reinforcement or replacement of frame wood and of loose or broken legs on sofas and chairs."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Qué parte está rota o floja?",
-       "en": "Which part is broken or loose?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Reparaciones",
-      "marcas": [
-       "en_local"
-      ]
-     }
-    },
-    {
-     "key": "retapizado_de_cabecera_de_cama",
-     "es": "Retapizado de cabecera de cama",
-     "en": "Headboard reupholstering",
-     "desc": {
-      "es": "Cambio de la tela de una cabecera tapizada, con relleno nuevo si hace falta.",
-      "en": "Replacing the fabric on an upholstered headboard, with new padding if needed."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Qué tela o color quieres?",
-       "en": "What fabric or color do you want?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Retapizado y fundas",
-      "grupos": [
-       {
-        "k": "tamano_cama",
-        "es": "Medida de la cama",
-        "en": "Bed size"
-       }
-      ],
-      "marcas": [
-       "en_local"
-      ]
-     }
-    },
-    {
-     "key": "reparacion_de_cuero_o_vinil",
-     "es": "Reparación de cuero o vinil",
-     "en": "Leather or vinyl repair",
-     "desc": {
-      "es": "Arreglo de rasgaduras, grietas y desgaste en sofás, sillas y asientos de cuero o vinil.",
-      "en": "Repair of tears, cracks and wear on leather or vinyl sofas, chairs and seats."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Qué tan grande es el daño y en qué parte está?",
-       "en": "How big is the damage and where is it?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Reparaciones",
-      "marcas": [
-       "en_local"
-      ]
-     }
-    },
-    {
-     "key": "fundas_a_medida",
-     "es": "Fundas a medida",
-     "en": "Custom slipcovers",
-     "desc": {
-      "es": "Confección de fundas a medida para sofás, sillones y sillas, con la tela que elijas.",
-      "en": "Sewing of custom slipcovers for sofas, armchairs and chairs, in the fabric you choose."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Qué tela o color prefieres?",
-       "en": "What fabric or color do you prefer?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Retapizado y fundas",
-      "grupos": [
-       {
-        "k": "plazas_mueble",
-        "es": "Tamaño del mueble",
-        "en": "Piece size"
-       }
-      ],
-      "marcas": [
-       "en_local"
-      ]
-     }
-    },
-    {
-     "key": "cojines_a_medida",
-     "es": "Cojines a medida",
-     "en": "Custom cushions",
-     "desc": {
-      "es": "Confección de cojines de asiento y respaldo a medida, para sala, banca o muebles de patio.",
-      "en": "Sewing of custom seat and back cushions for living room, bench or patio furniture."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Cuántos cojines y de qué medida, más o menos?",
-       "en": "About how many cushions and what size?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Retapizado y fundas",
-      "marcas": [
-       "en_local"
-      ]
-     }
-    },
-    {
-     "key": "recogida_y_entrega_de_muebles",
-     "es": "Recogida y entrega de muebles",
-     "en": "Furniture pickup and delivery",
-     "desc": {
-      "es": "Recogida del mueble en tu casa y entrega ya terminado, que se suma a otro servicio.",
-      "en": "Pickup of the piece at your home and delivery once finished, added to another service."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Extras",
-      "extra": true,
-      "grupos": [
-       {
-        "k": "escaleras",
-        "es": "Escaleras",
-        "en": "Stairs"
-       }
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton2": "llegar",
-    "pide": {
-     "medidas": "opt",
-     "fecha": "opt",
-     "acceso": "opt"
-    },
-    "datos_negocio": [
-     "taller_propio",
-     "garantia_trabajo",
-     "zona_millas",
-     "seguro_responsabilidad",
-     "tiempo_de_entrega"
-    ],
-    "secciones": [
-     {
-      "es": "Retapizado y fundas",
-      "en": "Reupholstery and slipcovers"
-     },
-     {
-      "es": "Reparaciones",
-      "en": "Repairs"
-     },
-     {
-      "es": "Extras",
-      "en": "Add-ons"
-     }
-    ],
-    "nota_perfil": "Se cotiza con fotos porque cada mueble es distinto; el trabajo se hace en el taller, la recogida es un extra y el botón secundario lleva al local."
-   }
-  },
-  {
-   "id": "NEG-HOGAR-51",
-   "nombre": "Puertas de garaje",
-   "familia": "arreglos",
-   "cta": "reservar",
-   "kinds": [
-    "fijo",
-    "emer",
-    "pres"
-   ],
-   "ask": {
-    "fotos": "opt"
-   },
-   "biz_fields": [],
-   "equipo": {
-    "es": "Técnico de puertas de garaje",
-    "en": "Garage door technician"
-   },
-   "servicios": [
-    {
-     "key": "cambio_de_resortes_de_la_puerta_de_garaj",
-     "es": "Cambio de resortes de la puerta de garaje",
-     "en": "Garage door spring replacement",
-     "desc": {
-      "es": "Cambio de los resortes de torsión o de extensión de la puerta de garaje, con ajuste y prueba de balance.",
-      "en": "Replacement of the torsion or extension springs of the garage door, with adjustment and a balance test."
-     },
-     "kind": "fijo",
-     "dur": 90,
-     "preguntas": [
-      {
-       "es": "¿Se rompió con un golpe fuerte o dejó de levantar?",
-       "en": "Did it snap with a loud bang or stop lifting?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Reparaciones",
-      "grupos": [
-       {
-        "k": "puerta_garaje",
-        "es": "Puerta de garaje",
-        "en": "Garage door"
-       }
-      ],
-      "alias": "spring"
-     }
-    },
-    {
-     "key": "puerta_de_garaje_atorada_24_7",
-     "es": "Puerta de garaje atorada 24/7",
-     "en": "Stuck garage door 24/7",
-     "desc": {
-      "es": "Atención urgente de una puerta de garaje que no abre o no cierra, con precio de salida y recargo fuera de horario.",
-      "en": "Urgent service for a garage door that will not open or close, with a call-out price and an after-hours surcharge."
-     },
-     "kind": "emer",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Qué hace la puerta y hay un carro dentro?",
-       "en": "What is the door doing and is there a car inside?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Urgencias"
-     }
-    },
-    {
-     "key": "cambio_de_abridor",
-     "es": "Cambio de abridor",
-     "en": "Opener replacement",
-     "desc": {
-      "es": "Retiro del abridor viejo e instalación de uno nuevo con riel, sensores y control remoto.",
-      "en": "Removal of the old opener and installation of a new one with rail, sensors and remote."
-     },
-     "kind": "fijo",
-     "dur": 120,
-     "preguntas": [
-      {
-       "es": "¿Qué marca es el abridor actual?",
-       "en": "What brand is the current opener?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Abridores y controles",
-      "grupos": [
-       {
-        "k": "puerta_garaje",
-        "es": "Puerta de garaje",
-        "en": "Garage door"
-       }
-      ]
-     }
-    },
-    {
-     "key": "reparacion_de_abridor",
-     "es": "Reparación de abridor",
-     "en": "Opener repair",
-     "desc": {
-      "es": "Revisión y arreglo de un abridor que no responde, hace ruido o se detiene a medio camino.",
-      "en": "Inspection and repair of an opener that does not respond, makes noise or stops halfway."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Qué marca es y qué hace cuando lo usas?",
-       "en": "What brand is it and what does it do when you use it?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Abridores y controles"
-     }
-    },
-    {
-     "key": "cambio_de_rodillos_y_cables",
-     "es": "Cambio de rodillos y cables",
-     "en": "Roller and cable replacement",
-     "desc": {
-      "es": "Cambio de rodillos, bisagras y cables desgastados de la puerta para que corra suave en su riel.",
-      "en": "Replacement of worn rollers, hinges and cables so the door runs smoothly on its track."
-     },
-     "kind": "fijo",
-     "dur": 90,
-     "preguntas": [
-      {
-       "es": "¿Se sale de los rieles o hace ruido al subir?",
-       "en": "Does it come off the tracks or make noise going up?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Reparaciones",
-      "grupos": [
-       {
-        "k": "puerta_garaje",
-        "es": "Puerta de garaje",
-        "en": "Garage door"
-       }
-      ]
-     }
-    },
-    {
-     "key": "alineacion_de_sensores_de_seguridad",
-     "es": "Alineación de sensores de seguridad",
-     "en": "Safety sensor alignment",
-     "desc": {
-      "es": "Alineación o cambio de los sensores de seguridad que impiden que la puerta cierre.",
-      "en": "Alignment or replacement of the safety sensors that keep the door from closing."
-     },
-     "kind": "fijo",
-     "dur": 45,
-     "preguntas": [
-      {
-       "es": "¿Qué luz muestran los sensores?",
-       "en": "What light do the sensors show?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Abridores y controles"
-     }
-    },
-    {
-     "key": "control_remoto_o_teclado_nuevo",
-     "es": "Control remoto o teclado nuevo",
-     "en": "New remote or keypad",
-     "desc": {
-      "es": "Programación o cambio de controles remotos y teclado exterior compatibles con tu abridor.",
-      "en": "Programming or replacement of remotes and the outdoor keypad compatible with your opener."
-     },
-     "kind": "fijo",
-     "dur": 30,
-     "preguntas": [
-      {
-       "es": "¿Qué marca y modelo es tu abridor?",
-       "en": "What brand and model is your opener?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Abridores y controles",
-      "grupos": [
-       {
-        "k": "cantidad_piezas",
-        "es": "Cantidad",
-        "en": "Quantity"
-       }
-      ]
-     }
-    },
-    {
-     "key": "cambio_de_panel_danado",
-     "es": "Cambio de panel dañado",
-     "en": "Damaged panel replacement",
-     "desc": {
-      "es": "Cambio de uno o más paneles de la puerta de garaje abollados, rotos o doblados por un golpe.",
-      "en": "Replacement of one or more garage door panels that are dented, broken or bent by an impact."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Qué paneles están dañados?",
-       "en": "Which panels are damaged?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Reparaciones",
-      "grupos": [
-       {
-        "k": "puerta_garaje",
-        "es": "Puerta de garaje",
-        "en": "Garage door"
-       }
-      ],
-      "marcas": [
-       "hic"
-      ]
-     }
-    },
-    {
-     "key": "mantenimiento_de_puerta_de_garaje",
-     "es": "Mantenimiento de puerta de garaje",
-     "en": "Garage door tune-up",
-     "desc": {
-      "es": "Revisión, lubricación y ajuste de resortes, rodillos, cables y sensores de tu puerta de garaje.",
-      "en": "Inspection, lubrication and adjustment of the springs, rollers, cables and sensors of your garage door."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Qué ruido o problema has notado?",
-       "en": "What noise or problem have you noticed?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Mantenimiento",
-      "grupos": [
-       {
-        "k": "puerta_garaje",
-        "es": "Puerta de garaje",
-        "en": "Garage door"
-       }
-      ]
-     }
-    },
-    {
-     "key": "puerta_de_garaje_nueva",
-     "es": "Puerta de garaje nueva",
-     "en": "New garage door",
-     "desc": {
-      "es": "Retiro de la puerta vieja e instalación de una puerta nueva con herrajes, resortes y prueba de cierre.",
-      "en": "Removal of the old door and installation of a new one with hardware, springs and a closing test."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Cuánto mide la puerta de ancho y alto?",
-       "en": "How wide and tall is the door?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Puertas nuevas",
-      "grupos": [
-       {
-        "k": "puerta_garaje",
-        "es": "Puerta de garaje",
-        "en": "Garage door"
-       }
-      ],
-      "marcas": [
-       "hic"
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton2": "urgente",
-    "pide": {
-     "equipo": "opt",
-     "sintomas": "req",
-     "tenencia": "opt",
-     "acceso": "opt"
-    },
-    "datos_negocio": [
-     "atiende_24h",
-     "zona_millas",
-     "seguro_responsabilidad",
-     "garantia_trabajo",
-     "visita_se_descuenta",
-     "certificado_fabricante",
-     "trae_materiales"
-    ],
-    "secciones": [
-     {
-      "es": "Reparaciones",
-      "en": "Repairs"
-     },
-     {
-      "es": "Abridores y controles",
-      "en": "Openers and remotes"
-     },
-     {
-      "es": "Puertas nuevas",
-      "en": "New doors"
-     },
-     {
-      "es": "Mantenimiento",
-      "en": "Maintenance"
-     },
-     {
-      "es": "Urgencias",
-      "en": "Emergencies"
-     }
-    ],
-    "nota_perfil": "Se reserva en franja de 2 h por tipo de arreglo y lleva una urgencia 24/7 con precio de salida para la puerta atorada.",
-    "sensible": "Los resortes y cables están bajo tensión: ninguna descripción invita al cliente a hacerlo por su cuenta; la puerta nueva y los paneles son mejora del hogar y llevan marca hic.",
-    "normas": [
-     {
-      "estado": "PA",
-      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
-     }
-    ]
-   }
-  },
-  {
    "id": "NEG-HOGAR-52",
    "nombre": "Cerrajero",
    "familia": "tecnologia",
@@ -16742,6 +17705,20 @@
        "hic"
       ],
       "alias": "cctv, camaras de vigilancia"
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "Varios estados piden licencia a quien instala sistemas de seguridad o de bajo voltaje; se resuelve mostrando esa licencia, sin interpretar la ley del audio.",
+      "permiso": {
+       "tipo": "licencia de instalador de sistemas de seguridad o de bajo voltaje del estado, donde el estado la pida",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "licencia_instalador_sistemas_seguridad"
+      }
      }
     },
     {
@@ -16789,6 +17766,20 @@
         "en": "Wall type"
        }
       ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "Es parte de un sistema de video y en los estados que licencian a instaladores de seguridad entra en esa licencia; entre normal y permiso va al más estricto.",
+      "permiso": {
+       "tipo": "licencia de instalador de sistemas de seguridad o de bajo voltaje del estado, donde el estado la pida",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "licencia_instalador_sistemas_seguridad"
+      }
      }
     },
     {
@@ -16866,6 +17857,20 @@
         "en": "Cameras"
        }
       ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "Es la instalación del sistema de vigilancia y cae en la misma licencia de instalador de seguridad que piden varios estados.",
+      "permiso": {
+       "tipo": "licencia de instalador de sistemas de seguridad o de bajo voltaje del estado, donde el estado la pida",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "licencia_instalador_sistemas_seguridad"
+      }
      }
     },
     {
@@ -16886,6 +17891,14 @@
      ],
      "fuera": {
       "seccion": "Cámaras"
+     },
+     "control": {
+      "grupo": "normal",
+      "porque": "Solo se conecta la aplicación de cámaras ya instaladas; no hace falta licencia y basta un aviso sobre el audio y hacia dónde apuntan.",
+      "aviso": {
+       "es": "En muchos estados grabar audio exige el permiso de todas las personas grabadas; si tienes dudas, deja el audio apagado y apunta las cámaras solo a tu propiedad.",
+       "en": "In many states, recording audio requires consent from everyone being recorded; if you are unsure, keep audio off and point cameras only at your property."
+      }
      }
     },
     {
@@ -16945,6 +17958,20 @@
       "marcas": [
        "hic"
       ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "Va unida a la instalación de cámaras y pide la misma licencia de instalador de seguridad donde el estado la exige.",
+      "permiso": {
+       "tipo": "licencia de instalador de sistemas de seguridad o de bajo voltaje del estado, donde el estado la pida",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "licencia_instalador_sistemas_seguridad"
+      }
      }
     }
    ],
@@ -17606,908 +18633,6 @@
     "dudas": [
      "¿El negocio instala platos satelitales por su cuenta o solo como contratista de una compañía? Se dejó como sugerido.",
      "¿El cableado de baja tensión (red, coaxial, antena, plato) lleva marca hic? Se puso en todo lo que pasa cable por las paredes."
-    ]
-   }
-  },
-  {
-   "id": "NEG-HOGAR-56",
-   "nombre": "Paneles solares",
-   "familia": "exterior",
-   "cta": "cotizar",
-   "kinds": [
-    "visita",
-    "pres",
-    "fijo"
-   ],
-   "ask": {
-    "fotos": "opt"
-   },
-   "biz_fields": [],
-   "equipo": {
-    "es": "Instalador solar",
-    "en": "Solar installer"
-   },
-   "servicios": [
-    {
-     "key": "estudio_solar_de_tu_techo",
-     "es": "Estudio solar de tu techo",
-     "en": "Solar roof assessment",
-     "desc": {
-      "es": "Visita para medir el techo, la sombra y la orientación y ver si caben paneles solares.",
-      "en": "Visit to measure the roof, shade and orientation and see whether solar panels fit."
-     },
-     "kind": "visita",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Cuántos años tiene el techo más o menos?",
-       "en": "About how old is the roof?"
-      },
-      {
-       "es": "¿Hay árboles grandes que dan sombra al techo?",
-       "en": "Are there large trees that shade the roof?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Estudio y revisión",
-      "grupos": [
-       {
-        "k": "pisos_casa",
-        "es": "Pisos de la casa",
-        "en": "Stories"
-       }
-      ],
-      "alias": "estudio solar, solar quote"
-     }
-    },
-    {
-     "key": "paneles_solares_en_el_techo",
-     "es": "Paneles solares en el techo",
-     "en": "Rooftop solar panels",
-     "desc": {
-      "es": "Diseño e instalación de paneles solares sobre el techo, con trámite del permiso y de la conexión a la compañía de luz.",
-      "en": "Design and installation of rooftop solar panels, with the permit and utility connection handled."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Cuántos kWh al mes marca tu factura de luz, si lo sabes?",
-       "en": "How many kWh a month does your electric bill show, if you know?"
-      },
-      {
-       "es": "¿El techo es de tejas, de metal o plano?",
-       "en": "Is the roof shingle, metal or flat?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Instalación",
-      "grupos": [
-       {
-        "k": "pisos_casa",
-        "es": "Pisos de la casa",
-        "en": "Stories"
-       }
-      ],
-      "marcas": [
-       "hic",
-       "licencia",
-       "permiso"
-      ],
-      "alias": "paneles solares, solar panels"
-     }
-    },
-    {
-     "key": "bateria_de_respaldo",
-     "es": "Batería de respaldo",
-     "en": "Backup battery",
-     "desc": {
-      "es": "Instalación de batería para guardar energía y alimentar partes de la casa si se va la luz.",
-      "en": "Battery installation to store energy and power parts of the house if the power goes out."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Ya tienes paneles solares instalados?",
-       "en": "Do you already have solar panels installed?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Instalación",
-      "marcas": [
-       "hic",
-       "licencia",
-       "permiso"
-      ],
-      "alias": "batería solar, battery backup"
-     }
-    },
-    {
-     "key": "revision_de_sistema_solar_con_falla",
-     "es": "Revisión de sistema solar con falla",
-     "en": "Solar system troubleshooting",
-     "desc": {
-      "es": "Revisión del inversor, del cableado y de los paneles cuando el sistema produce menos o muestra un error.",
-      "en": "Check of the inverter, wiring and panels when the system produces less or shows an error."
-     },
-     "kind": "visita",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Qué mensaje o luz muestra el inversor?",
-       "en": "What message or light does the inverter show?"
-      },
-      {
-       "es": "¿Desde cuándo notas el problema?",
-       "en": "Since when have you noticed the problem?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Estudio y revisión",
-      "marcas": [
-       "licencia"
-      ],
-      "alias": "paneles que no producen, inverter error"
-     }
-    },
-    {
-     "key": "limpieza_de_paneles_solares",
-     "es": "Limpieza de paneles solares",
-     "en": "Solar panel cleaning",
-     "desc": {
-      "es": "Lavado de la superficie de los paneles para quitar polvo, polen y hojas.",
-      "en": "Washing of the panel surface to remove dust, pollen and leaves."
-     },
-     "kind": "fijo",
-     "dur": 90,
-     "preguntas": [
-      {
-       "es": "¿Cuántos paneles tiene tu techo más o menos?",
-       "en": "About how many panels are on your roof?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Mantenimiento",
-      "grupos": [
-       {
-        "k": "pisos_casa",
-        "es": "Pisos de la casa",
-        "en": "Stories"
-       }
-      ],
-      "alias": "lavar paneles"
-     }
-    },
-    {
-     "key": "retiro_y_reinstalacion_de_paneles",
-     "es": "Retiro y reinstalación de paneles",
-     "en": "Solar panel detach and reset",
-     "desc": {
-      "es": "Retiro de los paneles solares para reparar o cambiar el techo y reinstalación al terminar la obra.",
-      "en": "Removal of solar panels to repair or replace the roof, and reinstalling them when the work is done."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Cuántos paneles hay que mover más o menos?",
-       "en": "About how many panels need to be moved?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Instalación",
-      "grupos": [
-       {
-        "k": "pisos_casa",
-        "es": "Pisos de la casa",
-        "en": "Stories"
-       }
-      ],
-      "marcas": [
-       "hic",
-       "licencia",
-       "permiso"
-      ],
-      "alias": "detach and reset, mover paneles"
-     }
-    },
-    {
-     "key": "cambio_de_inversor",
-     "es": "Cambio de inversor",
-     "en": "Inverter replacement",
-     "desc": {
-      "es": "Cambio del inversor que convierte la energía de los paneles, con pruebas de conexión.",
-      "en": "Replacement of the inverter that converts panel energy, with connection tests."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Qué marca y modelo de inversor tienes?",
-       "en": "What brand and model of inverter do you have?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Mantenimiento",
-      "marcas": [
-       "hic",
-       "licencia"
-      ],
-      "alias": "inverter nuevo"
-     }
-    },
-    {
-     "key": "malla_contra_aves_y_ardillas",
-     "es": "Malla contra aves y ardillas",
-     "en": "Critter guard installation",
-     "desc": {
-      "es": "Malla alrededor de los paneles para evitar nidos de aves y ardillas debajo.",
-      "en": "Mesh around the panels to keep birds and squirrels from nesting underneath."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Ya viste nidos o daños de animales debajo de los paneles?",
-       "en": "Have you seen nests or animal damage under the panels?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Mantenimiento",
-      "marcas": [
-       "hic"
-      ],
-      "alias": "critter guard, palomas"
-     }
-    }
-   ],
-   "fuera": {
-    "boton2": "visita",
-    "pide": {
-     "tamano": "opt",
-     "ano_casa": "opt",
-     "tenencia": "req"
-    },
-    "datos_negocio": [
-     "registro_hic_pa",
-     "licencia_electrica",
-     "ciudades_licencia",
-     "certificado_fabricante",
-     "seguro_responsabilidad",
-     "workers_comp",
-     "garantia_trabajo",
-     "solo_duenos"
-    ],
-    "secciones": [
-     {
-      "es": "Estudio y revisión",
-      "en": "Study and check"
-     },
-     {
-      "es": "Instalación",
-      "en": "Installation"
-     },
-     {
-      "es": "Mantenimiento",
-      "en": "Maintenance"
-     }
-    ],
-    "nota_perfil": "Cotizar porque cada sistema se diseña para el techo y la casa; el estudio y la revisión son visitas y la limpieza es de precio cerrado.",
-    "sensible": "Paneles solares: sin gratis, sin ahorros prometidos ni dinero del gobierno; financiamiento de terceros no se ofrece; lleva licencia eléctrica y permiso.",
-    "dudas": [
-     "¿Pueden anunciarse instaladores que solo venden con financiamiento o arrendamiento de terceros?"
-    ]
-   }
-  },
-  {
-   "id": "NEG-HOGAR-57",
-   "nombre": "Generadores",
-   "familia": "oficios",
-   "cta": "reservar",
-   "kinds": [
-    "fijo",
-    "visita",
-    "pres",
-    "hora",
-    "emer"
-   ],
-   "ask": {
-    "fotos": "opt"
-   },
-   "biz_fields": [],
-   "equipo": {
-    "es": "Técnico de generadores",
-    "en": "Generator technician"
-   },
-   "servicios": [
-    {
-     "key": "mantenimiento_de_generador",
-     "es": "Mantenimiento de generador",
-     "en": "Generator tune-up",
-     "desc": {
-      "es": "Revisión anual del generador con cambio de aceite y filtros, batería y prueba de arranque.",
-      "en": "Annual generator service with oil and filter change, battery check and startup test."
-     },
-     "kind": "fijo",
-     "dur": 90,
-     "preguntas": [
-      {
-       "es": "¿Qué marca y modelo es tu generador?",
-       "en": "What brand and model is your generator?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Mantenimiento",
-      "grupos": [
-       {
-        "k": "potencia_generador",
-        "es": "Tamaño del generador",
-        "en": "Generator size"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "gas"
-      ]
-     }
-    },
-    {
-     "key": "visita_y_diagnostico_de_generador",
-     "es": "Visita y diagnóstico de generador",
-     "en": "Generator visit and diagnosis",
-     "desc": {
-      "es": "Visita para revisar por qué falla el generador, explicarte las opciones y darte un estimado.",
-      "en": "Visit to check why the generator fails, explain your options and give you an estimate."
-     },
-     "kind": "visita",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Qué hace el generador cuando se va la luz?",
-       "en": "What does the generator do when the power goes out?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Reparaciones",
-      "marcas": [
-       "licencia",
-       "gas"
-      ]
-     }
-    },
-    {
-     "key": "entrada_para_generador_portatil_inlet_bo",
-     "es": "Entrada para generador portátil (inlet box)",
-     "en": "Portable generator inlet box",
-     "desc": {
-      "es": "Instalación de la entrada exterior para generador portátil, que se conecta solo junto con un interruptor de transferencia.",
-      "en": "Installation of an outdoor portable generator inlet, connected only together with a transfer switch."
-     },
-     "kind": "fijo",
-     "dur": 180,
-     "preguntas": [
-      {
-       "es": "¿Qué generador portátil tienes o piensas comprar?",
-       "en": "Which portable generator do you have or plan to buy?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Instalación",
-      "marcas": [
-       "licencia",
-       "permiso"
-      ]
-     }
-    },
-    {
-     "key": "interruptor_de_transferencia_manual",
-     "es": "Interruptor de transferencia manual",
-     "en": "Manual transfer switch",
-     "desc": {
-      "es": "Instalación de un interruptor de transferencia manual junto al panel para circuitos escogidos.",
-      "en": "Installation of a manual transfer switch next to the panel for selected circuits."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Qué circuitos quieres mantener con luz en un apagón?",
-       "en": "Which circuits do you want powered during an outage?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Instalación",
-      "marcas": [
-       "licencia",
-       "permiso"
-      ]
-     }
-    },
-    {
-     "key": "generador_de_respaldo_para_toda_la_casa",
-     "es": "Generador de respaldo para toda la casa",
-     "en": "Whole-home standby generator",
-     "desc": {
-      "es": "Instalación de un generador fijo de respaldo con interruptor automático, cotizado en tu casa.",
-      "en": "Installation of a standby generator with automatic switch, quoted at your home."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Tienes gas natural o propano en la casa?",
-       "en": "Do you have natural gas or propane at the home?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Instalación",
-      "grupos": [
-       {
-        "k": "potencia_generador",
-        "es": "Tamaño del generador",
-        "en": "Generator size"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "gas",
-       "permiso"
-      ]
-     }
-    },
-    {
-     "key": "interruptor_de_transferencia_automatico",
-     "es": "Interruptor de transferencia automático",
-     "en": "Automatic transfer switch",
-     "desc": {
-      "es": "Instalación o cambio del interruptor automático que pasa la casa al generador, con prueba.",
-      "en": "Installation or replacement of the automatic switch that moves the home to the generator, with test."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Instalación",
-      "marcas": [
-       "licencia",
-       "permiso"
-      ]
-     }
-    },
-    {
-     "key": "conexion_de_gas_al_generador",
-     "es": "Conexión de gas al generador",
-     "en": "Generator gas line hookup",
-     "desc": {
-      "es": "Línea de gas natural o propano desde el medidor o el tanque hasta el generador, con prueba de fuga.",
-      "en": "Natural gas or propane line from the meter or tank to the generator, with a leak test."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Instalación",
-      "marcas": [
-       "licencia",
-       "gas",
-       "permiso"
-      ]
-     }
-    },
-    {
-     "key": "prueba_del_generador_con_carga",
-     "es": "Prueba del generador con carga",
-     "en": "Generator load test",
-     "desc": {
-      "es": "Prueba de arranque y de carga del generador con los circuitos de la casa conectados.",
-      "en": "Startup and load test of the generator with the home circuits connected."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mantenimiento",
-      "marcas": [
-       "licencia",
-       "gas"
-      ]
-     }
-    },
-    {
-     "key": "cambio_de_bateria_del_generador",
-     "es": "Cambio de batería del generador",
-     "en": "Generator battery replacement",
-     "desc": {
-      "es": "Cambio de la batería de arranque del generador, con prueba del cargador y del arranque.",
-      "en": "Replacement of the generator starting battery, with charger and startup test."
-     },
-     "kind": "fijo",
-     "dur": 45,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mantenimiento",
-      "marcas": [
-       "licencia"
-      ]
-     }
-    },
-    {
-     "key": "reparacion_de_generador_por_hora",
-     "es": "Reparación de generador por hora",
-     "en": "Generator repair by the hour",
-     "desc": {
-      "es": "Reparación del generador por hora, con piezas aparte, tras un diagnóstico.",
-      "en": "Generator repair by the hour, with parts separate, after a diagnosis."
-     },
-     "kind": "hora",
-     "dur": 120,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Reparaciones",
-      "marcas": [
-       "licencia",
-       "gas"
-      ]
-     }
-    },
-    {
-     "key": "sin_luz_y_el_generador_no_arranca_24_7",
-     "es": "Sin luz y el generador no arranca 24/7",
-     "en": "24/7 power out and generator will not start",
-     "desc": {
-      "es": "Llegada urgente cuando se va la luz y el generador fijo no arranca, a cualquier hora.",
-      "en": "Urgent arrival when the power is out and the standby generator will not start, at any hour."
-     },
-     "kind": "emer",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Ves alguna luz o mensaje de error en el generador?",
-       "en": "Do you see any light or error message on the generator?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Urgencias",
-      "marcas": [
-       "licencia",
-       "gas"
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton2": "urgente",
-    "pide": {
-     "equipo": "opt",
-     "acceso": "opt",
-     "tenencia": "opt",
-     "fecha": "opt"
-    },
-    "datos_negocio": [
-     "licencia_electrica",
-     "licencia_hvac",
-     "certificado_fabricante",
-     "atiende_24h",
-     "zona_millas",
-     "seguro_responsabilidad",
-     "garantia_trabajo",
-     "ciudades_licencia"
-    ],
-    "secciones": [
-     {
-      "es": "Mantenimiento",
-      "en": "Maintenance"
-     },
-     {
-      "es": "Reparaciones",
-      "en": "Repairs"
-     },
-     {
-      "es": "Instalación",
-      "en": "Installation"
-     },
-     {
-      "es": "Urgencias",
-      "en": "Emergencies"
-     }
-    ],
-    "nota_perfil": "Instalación y mantenimiento de generadores fijos y entradas para portátiles; urgencia 24/7 cuando falla en un apagón.",
-    "sensible": "El generador portátil solo se conecta con entrada (inlet box) e interruptor de transferencia, nunca a un tomacorriente, y nunca se usa dentro de la casa ni del garaje."
-   }
-  },
-  {
-   "id": "NEG-HOGAR-58",
-   "nombre": "Reparaciones para inspección",
-   "familia": "arreglos",
-   "cta": "cotizar",
-   "kinds": [
-    "visita",
-    "fijo",
-    "pres",
-    "hora"
-   ],
-   "ask": {
-    "fotos": "opt"
-   },
-   "biz_fields": [],
-   "equipo": {
-    "es": "Técnico de reparaciones",
-    "en": "Repair technician"
-   },
-   "servicios": [
-    {
-     "key": "revision_de_la_lista_del_inspector",
-     "es": "Revisión de la lista del inspector",
-     "en": "Inspector's report review",
-     "desc": {
-      "es": "Revisión de la lista de problemas del informe de inspección de tu casa para ver qué se arregla y cómo.",
-      "en": "A review of the problem list in your home inspection report to see what to fix and how."
-     },
-     "kind": "visita",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Es inspección de compra, de la ciudad o de renta, y para cuándo?",
-       "en": "Is it a purchase, city or rental inspection, and by when?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Lista del inspector"
-     }
-    },
-    {
-     "key": "detectores_de_humo_y_monoxido",
-     "es": "Detectores de humo y monóxido",
-     "en": "Smoke and carbon monoxide detectors",
-     "desc": {
-      "es": "Instalación o cambio de detectores de humo y monóxido, con prueba de cada uno.",
-      "en": "Installation or replacement of smoke and carbon monoxide detectors, testing each one."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Cuántos cuartos y pisos tiene la casa?",
-       "en": "How many rooms and floors does the house have?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Seguridad",
-      "grupos": [
-       {
-        "k": "cantidad_piezas",
-        "es": "Cantidad",
-        "en": "Quantity"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "hic"
-      ]
-     }
-    },
-    {
-     "key": "tomacorriente_o_gfci",
-     "es": "Tomacorriente o GFCI",
-     "en": "Outlet or GFCI",
-     "desc": {
-      "es": "Cambio o instalación de un tomacorriente o de un GFCI en cocina, baño o exterior.",
-      "en": "Replacement or installation of an outlet or a GFCI in a kitchen, bathroom or outdoors."
-     },
-     "kind": "fijo",
-     "dur": 45,
-     "preguntas": [
-      {
-       "es": "¿Qué dice el informe sobre los tomacorrientes?",
-       "en": "What does the report say about the outlets?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Seguridad",
-      "grupos": [
-       {
-        "k": "cantidad_piezas",
-        "es": "Cantidad",
-        "en": "Quantity"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "hic"
-      ]
-     }
-    },
-    {
-     "key": "reparacion_de_fuga",
-     "es": "Reparación de fuga",
-     "en": "Leak repair",
-     "desc": {
-      "es": "Revisión y reparación de una fuga visible en tubería, llave o conexión, con materiales aparte.",
-      "en": "Inspection and repair of a visible leak in a pipe, valve or fitting, with materials separate."
-     },
-     "kind": "fijo",
-     "dur": 90,
-     "preguntas": [
-      {
-       "es": "¿Dónde está la fuga según el informe?",
-       "en": "Where is the leak according to the report?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Reparaciones menores",
-      "marcas": [
-       "licencia",
-       "hic"
-      ]
-     }
-    },
-    {
-     "key": "barandal_y_pasamanos_de_escalera",
-     "es": "Barandal y pasamanos de escalera",
-     "en": "Stair railing and handrail",
-     "desc": {
-      "es": "Reparación o instalación de barandales y pasamanos flojos o faltantes en escaleras y porches.",
-      "en": "Repair or installation of loose or missing railings and handrails on stairs and porches."
-     },
-     "kind": "fijo",
-     "dur": 90,
-     "preguntas": [
-      {
-       "es": "¿Cuántos escalones o pies de baranda faltan?",
-       "en": "How many steps or feet of railing are missing?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Seguridad",
-      "marcas": [
-       "hic",
-       "plomo"
-      ]
-     }
-    },
-    {
-     "key": "retoque_de_pintura_y_parches",
-     "es": "Retoque de pintura y parches",
-     "en": "Paint touch-ups and patches",
-     "desc": {
-      "es": "Parches de pared y retoques de pintura en los puntos que el informe pide arreglar.",
-      "en": "Wall patches and paint touch-ups on the spots the report asks to fix."
-     },
-     "kind": "pres",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Qué cuartos o paredes hay que retocar?",
-       "en": "Which rooms or walls need touching up?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Reparaciones menores",
-      "marcas": [
-       "hic",
-       "plomo"
-      ]
-     }
-    },
-    {
-     "key": "sellado_de_ventanas_y_puertas",
-     "es": "Sellado de ventanas y puertas",
-     "en": "Window and door sealing",
-     "desc": {
-      "es": "Sellado con silicón y burletes en ventanas y puertas con rendijas o sellos gastados.",
-      "en": "Caulking and weatherstripping on windows and doors with gaps or worn seals."
-     },
-     "kind": "hora",
-     "dur": 120,
-     "preguntas": [
-      {
-       "es": "¿Cuántas ventanas y puertas son?",
-       "en": "How many windows and doors are there?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Reparaciones menores",
-      "marcas": [
-       "hic"
-      ]
-     }
-    },
-    {
-     "key": "ajuste_de_puertas_y_gabinetes",
-     "es": "Ajuste de puertas y gabinetes",
-     "en": "Door and cabinet adjustment",
-     "desc": {
-      "es": "Ajuste de puertas que rozan o no cierran, bisagras flojas y puertas de gabinete desalineadas.",
-      "en": "Adjustment of doors that rub or will not close, loose hinges and misaligned cabinet doors."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Qué puerta o gabinete falla y qué hace?",
-       "en": "Which door or cabinet is the problem and what does it do?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Reparaciones menores",
-      "marcas": [
-       "hic",
-       "plomo"
-      ]
-     }
-    },
-    {
-     "key": "reparaciones_de_la_lista_por_hora",
-     "es": "Reparaciones de la lista por hora",
-     "en": "Hourly punch-list repairs",
-     "desc": {
-      "es": "Arreglo de varios puntos de la lista del inspector en una misma visita, por hora y con materiales aparte.",
-      "en": "Fixing several items on the inspector's list in one visit, billed by the hour with materials separate."
-     },
-     "kind": "hora",
-     "dur": 120,
-     "preguntas": [
-      {
-       "es": "¿Cuántos puntos de la lista quieres resolver?",
-       "en": "How many items on the list do you want handled?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Por hora",
-      "marcas": [
-       "hic",
-       "plomo"
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton2": "reservar",
-    "pide": {
-     "fecha": "req",
-     "ano_casa": "req",
-     "tenencia": "opt",
-     "acceso": "opt"
-    },
-    "datos_negocio": [
-     "registro_hic_pa",
-     "licencia_electrica",
-     "licencia_plomeria",
-     "epa_rrp",
-     "seguro_responsabilidad",
-     "zona_millas",
-     "garantia_trabajo",
-     "visita_se_descuenta"
-    ],
-    "secciones": [
-     {
-      "es": "Lista del inspector",
-      "en": "Inspector's list"
-     },
-     {
-      "es": "Seguridad",
-      "en": "Safety"
-     },
-     {
-      "es": "Reparaciones menores",
-      "en": "Minor repairs"
-     },
-     {
-      "es": "Por hora",
-      "en": "Hourly"
-     }
-    ],
-    "nota_perfil": "Se cotiza a partir de la lista del inspector y la fecha límite; la visita para revisarla se reserva aparte.",
-    "sensible": "Mejora del hogar lleva marca hic; detectores, tomacorrientes y fugas llevan licencia de oficio; lo que lija pintura vieja lleva plomo; ninguna descripción promete que la casa pase la inspección.",
-    "dudas": [
-     "¿Esta subcategoría cubre también las inspecciones de la ciudad para rentar o vender, no solo la del comprador?"
-    ],
-    "normas": [
-     {
-      "estado": "PA",
-      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
-     }
     ]
    }
   }

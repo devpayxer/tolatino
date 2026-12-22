@@ -44,8 +44,7 @@
     "mesa",
     "cover",
     "lista",
-    "vip",
-    "fecha"
+    "vip"
    ],
    "ask": {},
    "biz_fields": [],
@@ -216,42 +215,6 @@
        "consumo_minimo"
       ]
      }
-    },
-    {
-     "key": "local_completo_por_fecha",
-     "es": "Local completo por fecha",
-     "en": "Full venue by date",
-     "desc": {
-      "es": "Local completo para tu evento privado en la fecha que pidas, se acuerda por mensaje con el local.",
-      "en": "The whole venue for your private event on the date you ask for, arranged by message with the venue."
-     },
-     "kind": "fecha",
-     "dur": 300,
-     "preguntas": [
-      {
-       "es": "¿Habrá menores de 21 en tu evento?",
-       "en": "Will anyone under 21 be at your event?"
-      },
-      {
-       "es": "¿Vas a traer comida, pastel o decoración?",
-       "en": "Are you bringing food, a cake or decorations?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Para tu evento",
-      "grupos": [
-       {
-        "k": "invitados",
-        "es": "Invitados",
-        "en": "Guests"
-       },
-       {
-        "k": "duracion",
-        "es": "Duración",
-        "en": "Length"
-       }
-      ]
-     }
     }
    ],
    "fuera": {
@@ -297,7 +260,49 @@
      }
     ],
     "nota_perfil": "Botón Cómo llegar porque la mayoría llega sin cita; la mesa es el segundo botón con depósito que solo aparta.",
-    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID."
+    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
+    "apagado_abogado": [
+     {
+      "key": "local_completo_por_fecha",
+      "es": "Local completo por fecha",
+      "en": "Full venue by date",
+      "desc": {
+       "es": "Local completo para tu evento privado en la fecha que pidas, se acuerda por mensaje con el local.",
+       "en": "The whole venue for your private event on the date you ask for, arranged by message with the venue."
+      },
+      "kind": "fecha",
+      "dur": 300,
+      "preguntas": [
+       {
+        "es": "¿Habrá menores de 21 en tu evento?",
+        "en": "Will anyone under 21 be at your event?"
+       },
+       {
+        "es": "¿Vas a traer comida, pastel o decoración?",
+        "en": "Are you bringing food, a cake or decorations?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Para tu evento",
+       "grupos": [
+        {
+         "k": "invitados",
+         "es": "Invitados",
+         "en": "Guests"
+        },
+        {
+         "k": "duracion",
+         "es": "Duración",
+         "en": "Length"
+        }
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
+      }
+     }
+    ]
    }
   },
   {
@@ -308,8 +313,7 @@
    "kinds": [
     "mesa",
     "vip",
-    "evento",
-    "fecha"
+    "evento"
    ],
    "ask": {},
    "biz_fields": [],
@@ -474,42 +478,6 @@
      "fuera": {
       "seccion": "Noches especiales"
      }
-    },
-    {
-     "key": "local_completo_por_fecha",
-     "es": "Local completo por fecha",
-     "en": "Full venue by date",
-     "desc": {
-      "es": "Local completo para tu evento privado en la fecha que pidas, se acuerda por mensaje con el local.",
-      "en": "The whole venue for your private event on the date you ask for, arranged by message with the venue."
-     },
-     "kind": "fecha",
-     "dur": 300,
-     "preguntas": [
-      {
-       "es": "¿Habrá menores de 21 en tu evento?",
-       "en": "Will anyone under 21 be at your event?"
-      },
-      {
-       "es": "¿Vas a traer comida, pastel o decoración?",
-       "en": "Are you bringing food, a cake or decorations?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Para tu evento",
-      "grupos": [
-       {
-        "k": "invitados",
-        "es": "Invitados",
-        "en": "Guests"
-       },
-       {
-        "k": "duracion",
-        "es": "Duración",
-        "en": "Length"
-       }
-      ]
-     }
     }
    ],
    "fuera": {
@@ -555,7 +523,49 @@
      }
     ],
     "nota_perfil": "Mesa para el juego es lo más pedido; lo que se transmite cada noche lo declara el local y ningún servicio lo promete.",
-    "sensible": "Mesa para la pelea o la final no promete la transmisión; el local declara con peleas_ppv si pasa peleas de pago. Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID."
+    "sensible": "Mesa para la pelea o la final no promete la transmisión; el local declara con peleas_ppv si pasa peleas de pago. Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
+    "apagado_abogado": [
+     {
+      "key": "local_completo_por_fecha",
+      "es": "Local completo por fecha",
+      "en": "Full venue by date",
+      "desc": {
+       "es": "Local completo para tu evento privado en la fecha que pidas, se acuerda por mensaje con el local.",
+       "en": "The whole venue for your private event on the date you ask for, arranged by message with the venue."
+      },
+      "kind": "fecha",
+      "dur": 300,
+      "preguntas": [
+       {
+        "es": "¿Habrá menores de 21 en tu evento?",
+        "en": "Will anyone under 21 be at your event?"
+       },
+       {
+        "es": "¿Vas a traer comida, pastel o decoración?",
+        "en": "Are you bringing food, a cake or decorations?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Para tu evento",
+       "grupos": [
+        {
+         "k": "invitados",
+         "es": "Invitados",
+         "en": "Guests"
+        },
+        {
+         "k": "duracion",
+         "es": "Duración",
+         "en": "Length"
+        }
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
+      }
+     }
+    ]
    }
   },
   {
@@ -567,8 +577,7 @@
     "mesa",
     "cover",
     "lista",
-    "vip",
-    "fecha"
+    "vip"
    ],
    "ask": {},
    "biz_fields": [],
@@ -734,42 +743,6 @@
       ],
       "alias": "vip"
      }
-    },
-    {
-     "key": "local_completo_por_fecha",
-     "es": "Local completo por fecha",
-     "en": "Full venue by date",
-     "desc": {
-      "es": "Local completo para tu evento privado en la fecha que pidas, se acuerda por mensaje con el local.",
-      "en": "The whole venue for your private event on the date you ask for, arranged by message with the venue."
-     },
-     "kind": "fecha",
-     "dur": 300,
-     "preguntas": [
-      {
-       "es": "¿Habrá menores de 21 en tu evento?",
-       "en": "Will anyone under 21 be at your event?"
-      },
-      {
-       "es": "¿Vas a traer comida, pastel o decoración?",
-       "en": "Are you bringing food, a cake or decorations?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Para tu evento",
-      "grupos": [
-       {
-        "k": "invitados",
-        "es": "Invitados",
-        "en": "Guests"
-       },
-       {
-        "k": "duracion",
-        "es": "Duración",
-        "en": "Length"
-       }
-      ]
-     }
     }
    ],
    "fuera": {
@@ -815,53 +788,63 @@
      }
     ],
     "nota_perfil": "Cantina de banda y música en vivo: llega sin cita y aparta mesa para el grupo; el cover de cada noche es de Esta noche.",
-    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID."
+    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
+    "apagado_abogado": [
+     {
+      "key": "local_completo_por_fecha",
+      "es": "Local completo por fecha",
+      "en": "Full venue by date",
+      "desc": {
+       "es": "Local completo para tu evento privado en la fecha que pidas, se acuerda por mensaje con el local.",
+       "en": "The whole venue for your private event on the date you ask for, arranged by message with the venue."
+      },
+      "kind": "fecha",
+      "dur": 300,
+      "preguntas": [
+       {
+        "es": "¿Habrá menores de 21 en tu evento?",
+        "en": "Will anyone under 21 be at your event?"
+       },
+       {
+        "es": "¿Vas a traer comida, pastel o decoración?",
+        "en": "Are you bringing food, a cake or decorations?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Para tu evento",
+       "grupos": [
+        {
+         "k": "invitados",
+         "es": "Invitados",
+         "en": "Guests"
+        },
+        {
+         "k": "duracion",
+         "es": "Duración",
+         "en": "Length"
+        }
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
+      }
+     }
+    ]
    }
   },
   {
-   "id": "NEG-NOCHE-04",
-   "nombre": "Lounge",
-   "familia": "lounge",
-   "cta": "reservar",
+   "id": "NEG-NOCHE-15",
+   "nombre": "Cervecería",
+   "familia": "bar",
+   "cta": "llamar",
    "kinds": [
-    "lista",
-    "cover",
     "mesa",
-    "vip"
+    "evento"
    ],
    "ask": {},
    "biz_fields": [],
    "servicios": [
-    {
-     "key": "lista_de_invitados",
-     "es": "Lista de invitados",
-     "en": "Guest list",
-     "desc": {
-      "es": "Lista gratis de la noche para anotarte antes de llegar; la hora límite la fija el local.",
-      "en": "Free guest list for the night so you can sign up before you arrive; the venue sets the cutoff time."
-     },
-     "kind": "lista",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Entrada"
-     }
-    },
-    {
-     "key": "entrada_general",
-     "es": "Entrada general",
-     "en": "General admission",
-     "desc": {
-      "es": "Entrada en la puerta de la noche; el precio del día se ve en Esta noche y se paga en el local.",
-      "en": "Door entry for the night; tonight's price is shown under Tonight and paid at the venue."
-     },
-     "kind": "cover",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Entrada"
-     }
-    },
     {
      "key": "mesa_para_el_grupo",
      "es": "Mesa para el grupo",
@@ -888,18 +871,18 @@
      }
     },
     {
-     "key": "seccion_vip",
-     "es": "Sección VIP",
-     "en": "VIP section",
+     "key": "mesa_larga_para_el_grupo",
+     "es": "Mesa larga para el grupo",
+     "en": "Long group table",
      "desc": {
-      "es": "Sección VIP para tu grupo con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
-      "en": "VIP section for your group with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
+      "es": "Mesa larga para un grupo grande; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Long table for a large group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
      },
-     "kind": "vip",
+     "kind": "mesa",
      "dur": null,
      "preguntas": [],
      "fuera": {
-      "seccion": "VIP",
+      "seccion": "Mesas",
       "grupos": [
        {
         "k": "personas",
@@ -913,18 +896,18 @@
      }
     },
     {
-     "key": "mesa_vip_con_botella",
-     "es": "Mesa VIP con botella",
-     "en": "VIP bottle service table",
+     "key": "mesa_para_la_cata_guiada",
+     "es": "Mesa para la cata guiada",
+     "en": "Table for the guided tasting",
      "desc": {
-      "es": "Mesa VIP solo 21+ con mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito no compra botellas.",
-      "en": "VIP table, 21+ only, with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit does not buy bottles."
+      "es": "Mesa para una cata guiada, solo 21+; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Table for a guided tasting, 21+ only; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
      },
-     "kind": "vip",
+     "kind": "mesa",
      "dur": null,
      "preguntas": [],
      "fuera": {
-      "seccion": "VIP",
+      "seccion": "Catas",
       "grupos": [
        {
         "k": "personas",
@@ -936,28 +919,7 @@
        "consumo_minimo",
        "licencia",
        "edad21"
-      ],
-      "alias": "servicio de botella"
-     }
-    },
-    {
-     "key": "sofa_privado_para_6",
-     "es": "Sofá privado para 6",
-     "en": "Private booth for 6",
-     "desc": {
-      "es": "Sofá privado para hasta 6 personas con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
-      "en": "Private booth for up to 6 with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
-     },
-     "kind": "vip",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "VIP",
-      "marcas": [
-       "consumo_minimo",
-       "privado"
-      ],
-      "alias": "sofá"
+      ]
      }
     },
     {
@@ -992,12 +954,37 @@
      }
     },
     {
-     "key": "mesa_con_hookah",
-     "es": "Mesa con hookah",
-     "en": "Hookah table",
+     "key": "barra_reservada",
+     "es": "Barra reservada",
+     "en": "Reserved bar seating",
      "desc": {
-      "es": "Mesa para tu grupo, solo 21+; el depósito solo aparta la mesa y la hookah se pide y se paga en el local.",
-      "en": "Table for your group, 21+ only; the deposit only holds the table and hookah is ordered and paid at the venue."
+      "es": "Sillas juntas en la barra para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Seats together at the bar for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+     },
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Mesas",
+      "grupos": [
+       {
+        "k": "sillas",
+        "es": "Sillas en la barra",
+        "en": "Bar seats"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo"
+      ]
+     }
+    },
+    {
+     "key": "mesa_en_la_terraza",
+     "es": "Mesa en la terraza",
+     "en": "Terrace table",
+     "desc": {
+      "es": "Mesa al aire libre en la terraza; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Outdoor table on the terrace; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
      },
      "kind": "mesa",
      "dur": null,
@@ -1012,9 +999,245 @@
        }
       ],
       "marcas": [
-       "edad21"
+       "consumo_minimo"
+      ]
+     }
+    },
+    {
+     "key": "noche_especial_con_boleto",
+     "es": "Noche especial con boleto",
+     "en": "Special night ticket",
+     "desc": {
+      "es": "Boleto de una noche especial del local, que vive en Eventos con su fecha y su programa.",
+      "en": "Ticket for a special night at the venue, listed in Events with its date and lineup."
+     },
+     "kind": "evento",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Noches especiales"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "llegar",
+    "boton2": "mesa",
+    "pide": {
+     "personas": "req",
+     "noche": "req",
+     "hora_llegada": "opt",
+     "ocasion": "opt",
+     "edad_ok": "req",
+     "fecha_evento": "opt",
+     "invitados": "opt",
+     "tipo_evento": "opt",
+     "presupuesto": "opt"
+    },
+    "datos_negocio": [
+     "licencia_plcb",
+     "edad_21",
+     "terraza",
+     "comida",
+     "accesible",
+     "capacidad",
+     "estacionamiento"
+    ],
+    "secciones": [
+     {
+      "es": "Mesas",
+      "en": "Tables"
+     },
+     {
+      "es": "Catas",
+      "en": "Tastings"
+     },
+     {
+      "es": "Noches especiales",
+      "en": "Special nights"
+     },
+     {
+      "es": "Para tu evento",
+      "en": "For your event"
+     }
+    ],
+    "nota_perfil": "Mesas y catas en una cervecería con licencia; las catas son solo 21+ y no prometen cantidades de bebida.",
+    "sensible": "Toda cata lleva licencia y edad21 y no promete cantidades de bebida. Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
+    "apagado_abogado": [
+     {
+      "key": "local_completo_por_fecha",
+      "es": "Local completo por fecha",
+      "en": "Full venue by date",
+      "desc": {
+       "es": "Local completo para tu evento privado en la fecha que pidas, se acuerda por mensaje con el local.",
+       "en": "The whole venue for your private event on the date you ask for, arranged by message with the venue."
+      },
+      "kind": "fecha",
+      "dur": 300,
+      "preguntas": [
+       {
+        "es": "¿Habrá menores de 21 en tu evento?",
+        "en": "Will anyone under 21 be at your event?"
+       },
+       {
+        "es": "¿Vas a traer comida, pastel o decoración?",
+        "en": "Are you bringing food, a cake or decorations?"
+       }
       ],
-      "alias": "narguile, shisha"
+      "fuera": {
+       "seccion": "Para tu evento",
+       "grupos": [
+        {
+         "k": "invitados",
+         "es": "Invitados",
+         "en": "Guests"
+        },
+        {
+         "k": "duracion",
+         "es": "Duración",
+         "en": "Length"
+        }
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-NOCHE-16",
+   "nombre": "Bar de vinos",
+   "familia": "bar",
+   "cta": "llamar",
+   "kinds": [
+    "mesa",
+    "vip",
+    "evento"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "servicios": [
+    {
+     "key": "mesa_para_dos_o_cuatro",
+     "es": "Mesa para dos o cuatro",
+     "en": "Table for two or four",
+     "desc": {
+      "es": "Mesa tranquila para dos o cuatro; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Quiet table for two or four; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+     },
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Mesas",
+      "marcas": [
+       "consumo_minimo"
+      ]
+     }
+    },
+    {
+     "key": "mesa_para_el_grupo",
+     "es": "Mesa para el grupo",
+     "en": "Group table",
+     "desc": {
+      "es": "Mesa apartada para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Table held for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+     },
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Mesas",
+      "grupos": [
+       {
+        "k": "personas",
+        "es": "Personas",
+        "en": "Party size"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo"
+      ]
+     }
+    },
+    {
+     "key": "mesa_de_cata_privada",
+     "es": "Mesa de cata privada",
+     "en": "Private tasting table",
+     "desc": {
+      "es": "Mesa privada de cata solo 21+ con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
+      "en": "Private tasting table, 21+ only with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
+     },
+     "kind": "vip",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Catas",
+      "grupos": [
+       {
+        "k": "personas",
+        "es": "Personas",
+        "en": "Party size"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo",
+       "licencia",
+       "edad21",
+       "privado"
+      ]
+     }
+    },
+    {
+     "key": "cata_de_vinos_con_boleto",
+     "es": "Cata de vinos con boleto",
+     "en": "Wine tasting ticket",
+     "desc": {
+      "es": "Boleto de una cata de vinos del local, solo 21+ y con licencia, que vive en Eventos.",
+      "en": "Ticket for a wine tasting at a licensed venue, 21+ only, listed in Events."
+     },
+     "kind": "evento",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Catas",
+      "marcas": [
+       "licencia",
+       "edad21"
+      ]
+     }
+    },
+    {
+     "key": "mesa_de_cumpleanos",
+     "es": "Mesa de cumpleaños",
+     "en": "Birthday table",
+     "desc": {
+      "es": "Mesa para tu cumpleaños con tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Table for your birthday with your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+     },
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Vas a traer pastel o decoración?",
+       "en": "Are you bringing a cake or decorations?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Mesas",
+      "grupos": [
+       {
+        "k": "personas",
+        "es": "Personas",
+        "en": "Party size"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo"
+      ],
+      "alias": "cumpleaños"
      }
     },
     {
@@ -1041,33 +1264,306 @@
        "consumo_minimo"
       ]
      }
+    },
+    {
+     "key": "mesa_en_la_terraza",
+     "es": "Mesa en la terraza",
+     "en": "Terrace table",
+     "desc": {
+      "es": "Mesa al aire libre en la terraza; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Outdoor table on the terrace; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+     },
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Mesas",
+      "grupos": [
+       {
+        "k": "personas",
+        "es": "Personas",
+        "en": "Party size"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo"
+      ]
+     }
     }
    ],
    "fuera": {
-    "boton": "lista_mesas",
-    "boton2": "llegar",
+    "boton": "llegar",
+    "boton2": "mesa",
     "pide": {
      "personas": "req",
      "noche": "req",
      "hora_llegada": "opt",
      "ocasion": "opt",
-     "edad_ok": "req"
+     "edad_ok": "req",
+     "fecha_evento": "opt",
+     "invitados": "opt",
+     "tipo_evento": "opt",
+     "presupuesto": "opt"
     },
     "datos_negocio": [
      "licencia_plcb",
      "edad_21",
-     "lista_invitados",
-     "mesas_vip",
-     "hookah",
+     "terraza",
+     "comida",
      "salas_privadas",
-     "codigo_vestimenta",
+     "accesible",
      "capacidad"
     ],
     "secciones": [
      {
-      "es": "Entrada",
-      "en": "Entry"
+      "es": "Mesas",
+      "en": "Tables"
      },
+     {
+      "es": "Catas",
+      "en": "Tastings"
+     },
+     {
+      "es": "Para tu evento",
+      "en": "For your event"
+     }
+    ],
+    "nota_perfil": "Mesa para dos o cuatro es lo más pedido; las catas son solo 21+ con licencia y sin cantidades de copas.",
+    "sensible": "Toda cata lleva licencia y edad21 y no promete cantidades de copas. Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
+    "apagado_abogado": [
+     {
+      "key": "local_completo_por_fecha",
+      "es": "Local completo por fecha",
+      "en": "Full venue by date",
+      "desc": {
+       "es": "Local completo para tu evento privado en la fecha que pidas, se acuerda por mensaje con el local.",
+       "en": "The whole venue for your private event on the date you ask for, arranged by message with the venue."
+      },
+      "kind": "fecha",
+      "dur": 300,
+      "preguntas": [
+       {
+        "es": "¿Habrá menores de 21 en tu evento?",
+        "en": "Will anyone under 21 be at your event?"
+       },
+       {
+        "es": "¿Vas a traer comida, pastel o decoración?",
+        "en": "Are you bringing food, a cake or decorations?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Para tu evento",
+       "grupos": [
+        {
+         "k": "invitados",
+         "es": "Invitados",
+         "en": "Guests"
+        },
+        {
+         "k": "duracion",
+         "es": "Duración",
+         "en": "Length"
+        }
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-NOCHE-17",
+   "nombre": "Coctelería",
+   "familia": "bar",
+   "cta": "llamar",
+   "kinds": [
+    "mesa",
+    "vip",
+    "evento"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "servicios": [
+    {
+     "key": "mesa_para_conversar",
+     "es": "Mesa para conversar",
+     "en": "Conversation table",
+     "desc": {
+      "es": "Mesa tranquila para conversar; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Quiet table for conversation; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+     },
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Mesas",
+      "grupos": [
+       {
+        "k": "personas",
+        "es": "Personas",
+        "en": "Party size"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo"
+      ]
+     }
+    },
+    {
+     "key": "mesa_con_experiencia_de_cocteleria",
+     "es": "Mesa con experiencia de coctelería",
+     "en": "Cocktail experience table",
+     "desc": {
+      "es": "Mesa de coctelería solo 21+ con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
+      "en": "Cocktail experience table, 21+ only with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
+     },
+     "kind": "vip",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "VIP",
+      "grupos": [
+       {
+        "k": "personas",
+        "es": "Personas",
+        "en": "Party size"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo",
+       "licencia",
+       "edad21"
+      ]
+     }
+    },
+    {
+     "key": "barra_reservada",
+     "es": "Barra reservada",
+     "en": "Reserved bar seating",
+     "desc": {
+      "es": "Sillas juntas en la barra para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Seats together at the bar for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+     },
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Mesas",
+      "grupos": [
+       {
+        "k": "sillas",
+        "es": "Sillas en la barra",
+        "en": "Bar seats"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo"
+      ]
+     }
+    },
+    {
+     "key": "mesa_para_el_grupo",
+     "es": "Mesa para el grupo",
+     "en": "Group table",
+     "desc": {
+      "es": "Mesa apartada para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Table held for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+     },
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Mesas",
+      "grupos": [
+       {
+        "k": "personas",
+        "es": "Personas",
+        "en": "Party size"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo"
+      ]
+     }
+    },
+    {
+     "key": "mesa_de_cumpleanos",
+     "es": "Mesa de cumpleaños",
+     "en": "Birthday table",
+     "desc": {
+      "es": "Mesa para tu cumpleaños con tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Table for your birthday with your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+     },
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Vas a traer pastel o decoración?",
+       "en": "Are you bringing a cake or decorations?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Mesas",
+      "grupos": [
+       {
+        "k": "personas",
+        "es": "Personas",
+        "en": "Party size"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo"
+      ],
+      "alias": "cumpleaños"
+     }
+    },
+    {
+     "key": "clase_de_cocteleria_con_boleto",
+     "es": "Clase de coctelería con boleto",
+     "en": "Cocktail class ticket",
+     "desc": {
+      "es": "Boleto de una clase de coctelería del local, solo 21+ y con licencia, que vive en Eventos.",
+      "en": "Ticket for a cocktail class at a licensed venue, 21+ only, listed in Events."
+     },
+     "kind": "evento",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Clases",
+      "marcas": [
+       "licencia",
+       "edad21"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "llegar",
+    "boton2": "mesa",
+    "pide": {
+     "personas": "req",
+     "noche": "req",
+     "hora_llegada": "opt",
+     "ocasion": "opt",
+     "edad_ok": "req",
+     "fecha_evento": "opt",
+     "invitados": "opt",
+     "tipo_evento": "opt",
+     "presupuesto": "opt"
+    },
+    "datos_negocio": [
+     "licencia_plcb",
+     "edad_21",
+     "codigo_vestimenta",
+     "terraza",
+     "salas_privadas",
+     "accesible",
+     "capacidad"
+    ],
+    "secciones": [
      {
       "es": "Mesas",
       "en": "Tables"
@@ -1075,17 +1571,320 @@
      {
       "es": "VIP",
       "en": "VIP"
+     },
+     {
+      "es": "Clases",
+      "en": "Classes"
+     },
+     {
+      "es": "Para tu evento",
+      "en": "For your event"
      }
     ],
-    "nota_perfil": "Botón Lista y mesas: al lounge se entra por lista o se aparta mesa o sección; sin Menú ni Tienda porque no vende tragos, botellas ni hookah.",
-    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID. Mesa VIP con botella: licencia y edad21, el depósito no compra botellas y, si cuenta contra el mínimo, decide el abogado antes de abrir (BQ, CA). Mesa con hookah: solo 21+, la hookah se pide y se paga en el local (excepción de la ley de aire limpio de PA sin confirmar).",
-    "dudas": [
-     "¿Mesa con hookah sale en todo lounge o solo si el local marca hookah en sus datos?"
-    ],
-    "normas": [
+    "nota_perfil": "Mesas para conversar y experiencias de coctelería; la clase es solo 21+ con licencia y sin cantidades de tragos.",
+    "sensible": "Clase y mesa de coctelería llevan licencia y edad21, sin cantidades de tragos ni marcas. Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
+    "apagado_abogado": [
      {
-      "estado": "PA",
-      "regla": "La ley estatal de aire limpio puede tener una excepción para mesas con hookah; sin confirmar con el abogado."
+      "key": "local_completo_por_fecha",
+      "es": "Local completo por fecha",
+      "en": "Full venue by date",
+      "desc": {
+       "es": "Local completo para tu evento privado en la fecha que pidas, se acuerda por mensaje con el local.",
+       "en": "The whole venue for your private event on the date you ask for, arranged by message with the venue."
+      },
+      "kind": "fecha",
+      "dur": 300,
+      "preguntas": [
+       {
+        "es": "¿Habrá menores de 21 en tu evento?",
+        "en": "Will anyone under 21 be at your event?"
+       },
+       {
+        "es": "¿Vas a traer comida, pastel o decoración?",
+        "en": "Are you bringing food, a cake or decorations?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Para tu evento",
+       "grupos": [
+        {
+         "k": "invitados",
+         "es": "Invitados",
+         "en": "Guests"
+        },
+        {
+         "k": "duracion",
+         "es": "Duración",
+         "en": "Length"
+        }
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-NOCHE-18",
+   "nombre": "Terraza",
+   "familia": "bar",
+   "cta": "llamar",
+   "kinds": [
+    "mesa",
+    "vip",
+    "cover",
+    "lista"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "servicios": [
+    {
+     "key": "mesa_en_la_terraza",
+     "es": "Mesa en la terraza",
+     "en": "Terrace table",
+     "desc": {
+      "es": "Mesa al aire libre en la terraza; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Outdoor table on the terrace; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+     },
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Mesas",
+      "grupos": [
+       {
+        "k": "personas",
+        "es": "Personas",
+        "en": "Party size"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo"
+      ]
+     }
+    },
+    {
+     "key": "mesa_para_ver_el_atardecer",
+     "es": "Mesa para ver el atardecer",
+     "en": "Sunset table",
+     "desc": {
+      "es": "Mesa en la terraza para ver el atardecer; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Terrace table to watch the sunset; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+     },
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Mesas",
+      "grupos": [
+       {
+        "k": "personas",
+        "es": "Personas",
+        "en": "Party size"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo"
+      ]
+     }
+    },
+    {
+     "key": "cabana_privada_para_8",
+     "es": "Cabaña privada para 8",
+     "en": "Private cabana for 8",
+     "desc": {
+      "es": "Cabaña cerrada para tu grupo con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
+      "en": "Private cabana for your group with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
+     },
+     "kind": "vip",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "VIP",
+      "marcas": [
+       "consumo_minimo",
+       "privado"
+      ]
+     }
+    },
+    {
+     "key": "mesa_de_cumpleanos",
+     "es": "Mesa de cumpleaños",
+     "en": "Birthday table",
+     "desc": {
+      "es": "Mesa para tu cumpleaños con tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Table for your birthday with your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+     },
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Vas a traer pastel o decoración?",
+       "en": "Are you bringing a cake or decorations?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Mesas",
+      "grupos": [
+       {
+        "k": "personas",
+        "es": "Personas",
+        "en": "Party size"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo"
+      ],
+      "alias": "cumpleaños"
+     }
+    },
+    {
+     "key": "seccion_vip",
+     "es": "Sección VIP",
+     "en": "VIP section",
+     "desc": {
+      "es": "Sección VIP para tu grupo con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
+      "en": "VIP section for your group with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
+     },
+     "kind": "vip",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "VIP",
+      "grupos": [
+       {
+        "k": "personas",
+        "es": "Personas",
+        "en": "Party size"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo"
+      ],
+      "alias": "vip"
+     }
+    },
+    {
+     "key": "entrada_general",
+     "es": "Entrada general",
+     "en": "General admission",
+     "desc": {
+      "es": "Entrada en la puerta de la noche; el precio del día se ve en Esta noche y se paga en el local.",
+      "en": "Door entry for the night; tonight's price is shown under Tonight and paid at the venue."
+     },
+     "kind": "cover",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Entrada"
+     }
+    },
+    {
+     "key": "lista_de_invitados",
+     "es": "Lista de invitados",
+     "en": "Guest list",
+     "desc": {
+      "es": "Lista gratis de la noche para anotarte antes de llegar; la hora límite la fija el local.",
+      "en": "Free guest list for the night so you can sign up before you arrive; the venue sets the cutoff time."
+     },
+     "kind": "lista",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Entrada"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "llegar",
+    "boton2": "mesa",
+    "pide": {
+     "personas": "req",
+     "noche": "req",
+     "hora_llegada": "opt",
+     "ocasion": "opt",
+     "edad_ok": "req",
+     "fecha_evento": "opt",
+     "invitados": "opt",
+     "tipo_evento": "opt",
+     "presupuesto": "opt"
+    },
+    "datos_negocio": [
+     "licencia_plcb",
+     "edad_21",
+     "terraza",
+     "cover",
+     "codigo_vestimenta",
+     "accesible",
+     "capacidad",
+     "estacionamiento"
+    ],
+    "secciones": [
+     {
+      "es": "Mesas",
+      "en": "Tables"
+     },
+     {
+      "es": "VIP",
+      "en": "VIP"
+     },
+     {
+      "es": "Entrada",
+      "en": "Entry"
+     },
+     {
+      "es": "Para tu evento",
+      "en": "For your event"
+     }
+    ],
+    "nota_perfil": "Cómo llegar primero porque la mayoría llega sin cita; la mesa al aire libre es el segundo botón y depende del clima.",
+    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
+    "dudas": [
+     "¿Qué pasa con el depósito de una mesa en la terraza si llueve esa noche?"
+    ],
+    "apagado_abogado": [
+     {
+      "key": "local_completo_por_fecha",
+      "es": "Local completo por fecha",
+      "en": "Full venue by date",
+      "desc": {
+       "es": "Local completo para tu evento privado en la fecha que pidas, se acuerda por mensaje con el local.",
+       "en": "The whole venue for your private event on the date you ask for, arranged by message with the venue."
+      },
+      "kind": "fecha",
+      "dur": 300,
+      "preguntas": [
+       {
+        "es": "¿Habrá menores de 21 en tu evento?",
+        "en": "Will anyone under 21 be at your event?"
+       },
+       {
+        "es": "¿Vas a traer comida, pastel o decoración?",
+        "en": "Are you bringing food, a cake or decorations?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Para tu evento",
+       "grupos": [
+        {
+         "k": "invitados",
+         "es": "Invitados",
+         "en": "Guests"
+        },
+        {
+         "k": "duracion",
+         "es": "Duración",
+         "en": "Length"
+        }
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Involucra menores en un local con licencia de licor y quién sirve alcohol en un evento privado; la licencia sola no lo resuelve y en menores la duda va a abogado."
+      }
      }
     ]
    }
@@ -1256,33 +2055,6 @@
      }
     },
     {
-     "key": "mesa_vip_con_botella",
-     "es": "Mesa VIP con botella",
-     "en": "VIP bottle service table",
-     "desc": {
-      "es": "Mesa VIP solo 21+ con mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito no compra botellas.",
-      "en": "VIP table, 21+ only, with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit does not buy bottles."
-     },
-     "kind": "vip",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "VIP",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo",
-       "licencia",
-       "edad21"
-      ]
-     }
-    },
-    {
      "key": "sofa_privado_para_6",
      "es": "Sofá privado para 6",
      "en": "Private booth for 6",
@@ -1359,6 +2131,39 @@
     "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID. Mesa VIP con botella: licencia y edad21, el depósito no compra botellas y, si cuenta contra el mínimo, decide el abogado antes de abrir (BQ, CA).",
     "dudas": [
      "¿Mostramos la Mesa VIP con botella antes de que el abogado decida si el depósito cuenta contra el mínimo?"
+    ],
+    "apagado_abogado": [
+     {
+      "key": "mesa_vip_con_botella",
+      "es": "Mesa VIP con botella",
+      "en": "VIP bottle service table",
+      "desc": {
+       "es": "Mesa VIP solo 21+ con mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito no compra botellas.",
+       "en": "VIP table, 21+ only, with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit does not buy bottles."
+      },
+      "kind": "vip",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "VIP",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "consumo_minimo",
+        "licencia",
+        "edad21"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Botella VIP con depósito es ejemplo literal del fundador para abogado: si el depósito cuenta contra el mínimo hay que interpretar la ley de licor de cada estado."
+      }
+     }
     ]
    }
   },
@@ -1820,33 +2625,6 @@
      }
     },
     {
-     "key": "mesa_vip_con_botella",
-     "es": "Mesa VIP con botella",
-     "en": "VIP bottle service table",
-     "desc": {
-      "es": "Mesa VIP solo 21+ con mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito no compra botellas.",
-      "en": "VIP table, 21+ only, with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit does not buy bottles."
-     },
-     "kind": "vip",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "VIP",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo",
-       "licencia",
-       "edad21"
-      ]
-     }
-    },
-    {
      "key": "noche_especial_con_boleto",
      "es": "Noche especial con boleto",
      "en": "Special night ticket",
@@ -1901,7 +2679,40 @@
      }
     ],
     "nota_perfil": "La mesa para la banda reemplaza a la mesa del grupo porque toda la noche es de banda; el resto sigue la base de lista, mesa y VIP.",
-    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID. Mesa VIP con botella: licencia y edad21, el depósito no compra botellas y, si cuenta contra el mínimo, decide el abogado antes de abrir (BQ, CA)."
+    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID. Mesa VIP con botella: licencia y edad21, el depósito no compra botellas y, si cuenta contra el mínimo, decide el abogado antes de abrir (BQ, CA).",
+    "apagado_abogado": [
+     {
+      "key": "mesa_vip_con_botella",
+      "es": "Mesa VIP con botella",
+      "en": "VIP bottle service table",
+      "desc": {
+       "es": "Mesa VIP solo 21+ con mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito no compra botellas.",
+       "en": "VIP table, 21+ only, with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit does not buy bottles."
+      },
+      "kind": "vip",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "VIP",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "consumo_minimo",
+        "licencia",
+        "edad21"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Botella VIP con depósito es ejemplo literal del fundador para abogado: si el depósito cuenta contra el mínimo hay que interpretar la ley de licor de cada estado."
+      }
+     }
+    ]
    }
   },
   {
@@ -2070,33 +2881,6 @@
      }
     },
     {
-     "key": "mesa_vip_con_botella",
-     "es": "Mesa VIP con botella",
-     "en": "VIP bottle service table",
-     "desc": {
-      "es": "Mesa VIP solo 21+ con mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito no compra botellas.",
-      "en": "VIP table, 21+ only, with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit does not buy bottles."
-     },
-     "kind": "vip",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "VIP",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo",
-       "licencia",
-       "edad21"
-      ]
-     }
-    },
-    {
      "key": "sofa_privado_para_6",
      "es": "Sofá privado para 6",
      "en": "Private booth for 6",
@@ -2170,7 +2954,322 @@
      }
     ],
     "nota_perfil": "Reggaetón y urbano usa la base de baile con lista y mesas; sin precios por género ni promociones de bebida.",
-    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID. Mesa VIP con botella: licencia y edad21, el depósito no compra botellas y, si cuenta contra el mínimo, decide el abogado antes de abrir (BQ, CA)."
+    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID. Mesa VIP con botella: licencia y edad21, el depósito no compra botellas y, si cuenta contra el mínimo, decide el abogado antes de abrir (BQ, CA).",
+    "apagado_abogado": [
+     {
+      "key": "mesa_vip_con_botella",
+      "es": "Mesa VIP con botella",
+      "en": "VIP bottle service table",
+      "desc": {
+       "es": "Mesa VIP solo 21+ con mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito no compra botellas.",
+       "en": "VIP table, 21+ only, with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit does not buy bottles."
+      },
+      "kind": "vip",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "VIP",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "consumo_minimo",
+        "licencia",
+        "edad21"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Botella VIP con depósito es ejemplo literal del fundador para abogado: si el depósito cuenta contra el mínimo hay que interpretar la ley de licor de cada estado."
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-NOCHE-04",
+   "nombre": "Lounge",
+   "familia": "lounge",
+   "cta": "reservar",
+   "kinds": [
+    "lista",
+    "cover",
+    "mesa",
+    "vip"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "servicios": [
+    {
+     "key": "lista_de_invitados",
+     "es": "Lista de invitados",
+     "en": "Guest list",
+     "desc": {
+      "es": "Lista gratis de la noche para anotarte antes de llegar; la hora límite la fija el local.",
+      "en": "Free guest list for the night so you can sign up before you arrive; the venue sets the cutoff time."
+     },
+     "kind": "lista",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Entrada"
+     }
+    },
+    {
+     "key": "entrada_general",
+     "es": "Entrada general",
+     "en": "General admission",
+     "desc": {
+      "es": "Entrada en la puerta de la noche; el precio del día se ve en Esta noche y se paga en el local.",
+      "en": "Door entry for the night; tonight's price is shown under Tonight and paid at the venue."
+     },
+     "kind": "cover",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Entrada"
+     }
+    },
+    {
+     "key": "mesa_para_el_grupo",
+     "es": "Mesa para el grupo",
+     "en": "Group table",
+     "desc": {
+      "es": "Mesa apartada para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Table held for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+     },
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Mesas",
+      "grupos": [
+       {
+        "k": "personas",
+        "es": "Personas",
+        "en": "Party size"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo"
+      ]
+     }
+    },
+    {
+     "key": "seccion_vip",
+     "es": "Sección VIP",
+     "en": "VIP section",
+     "desc": {
+      "es": "Sección VIP para tu grupo con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
+      "en": "VIP section for your group with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
+     },
+     "kind": "vip",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "VIP",
+      "grupos": [
+       {
+        "k": "personas",
+        "es": "Personas",
+        "en": "Party size"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo"
+      ]
+     }
+    },
+    {
+     "key": "sofa_privado_para_6",
+     "es": "Sofá privado para 6",
+     "en": "Private booth for 6",
+     "desc": {
+      "es": "Sofá privado para hasta 6 personas con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
+      "en": "Private booth for up to 6 with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
+     },
+     "kind": "vip",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "VIP",
+      "marcas": [
+       "consumo_minimo",
+       "privado"
+      ],
+      "alias": "sofá"
+     }
+    },
+    {
+     "key": "mesa_de_cumpleanos",
+     "es": "Mesa de cumpleaños",
+     "en": "Birthday table",
+     "desc": {
+      "es": "Mesa para tu cumpleaños con tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Table for your birthday with your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+     },
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Vas a traer pastel o decoración?",
+       "en": "Are you bringing a cake or decorations?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Mesas",
+      "grupos": [
+       {
+        "k": "personas",
+        "es": "Personas",
+        "en": "Party size"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo"
+      ],
+      "alias": "cumpleaños"
+     }
+    },
+    {
+     "key": "barra_reservada",
+     "es": "Barra reservada",
+     "en": "Reserved bar seating",
+     "desc": {
+      "es": "Sillas juntas en la barra para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Seats together at the bar for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+     },
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Mesas",
+      "grupos": [
+       {
+        "k": "sillas",
+        "es": "Sillas en la barra",
+        "en": "Bar seats"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "lista_mesas",
+    "boton2": "llegar",
+    "pide": {
+     "personas": "req",
+     "noche": "req",
+     "hora_llegada": "opt",
+     "ocasion": "opt",
+     "edad_ok": "req"
+    },
+    "datos_negocio": [
+     "licencia_plcb",
+     "edad_21",
+     "lista_invitados",
+     "mesas_vip",
+     "hookah",
+     "salas_privadas",
+     "codigo_vestimenta",
+     "capacidad"
+    ],
+    "secciones": [
+     {
+      "es": "Entrada",
+      "en": "Entry"
+     },
+     {
+      "es": "Mesas",
+      "en": "Tables"
+     },
+     {
+      "es": "VIP",
+      "en": "VIP"
+     }
+    ],
+    "nota_perfil": "Botón Lista y mesas: al lounge se entra por lista o se aparta mesa o sección; sin Menú ni Tienda porque no vende tragos, botellas ni hookah.",
+    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID. Mesa VIP con botella: licencia y edad21, el depósito no compra botellas y, si cuenta contra el mínimo, decide el abogado antes de abrir (BQ, CA). Mesa con hookah: solo 21+, la hookah se pide y se paga en el local (excepción de la ley de aire limpio de PA sin confirmar).",
+    "dudas": [
+     "¿Mesa con hookah sale en todo lounge o solo si el local marca hookah en sus datos?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "La ley estatal de aire limpio puede tener una excepción para mesas con hookah; sin confirmar con el abogado."
+     }
+    ],
+    "apagado_abogado": [
+     {
+      "key": "mesa_vip_con_botella",
+      "es": "Mesa VIP con botella",
+      "en": "VIP bottle service table",
+      "desc": {
+       "es": "Mesa VIP solo 21+ con mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito no compra botellas.",
+       "en": "VIP table, 21+ only, with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit does not buy bottles."
+      },
+      "kind": "vip",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "VIP",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "consumo_minimo",
+        "licencia",
+        "edad21"
+       ],
+       "alias": "servicio de botella"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Botella VIP con depósito es ejemplo literal del fundador para abogado: hay que interpretar si el depósito que cuenta contra el mínimo es cobro anticipado de alcohol en cada estado."
+      }
+     },
+     {
+      "key": "mesa_con_hookah",
+      "es": "Mesa con hookah",
+      "en": "Hookah table",
+      "desc": {
+       "es": "Mesa para tu grupo, solo 21+; el depósito solo aparta la mesa y la hookah se pide y se paga en el local.",
+       "en": "Table for your group, 21+ only; the deposit only holds the table and hookah is ordered and paid at the venue."
+      },
+      "kind": "mesa",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Mesas",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "edad21"
+       ],
+       "alias": "narguile, shisha"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Hookah es ejemplo literal del fundador para abogado: hay que interpretar la ley de aire limpio de cada estado y cómo cumplir el 21+ federal del tabaco."
+      }
+     }
+    ]
    }
   },
   {
@@ -2613,2044 +3712,6 @@
    }
   },
   {
-   "id": "NEG-NOCHE-11",
-   "nombre": "Karaoke",
-   "familia": "juego",
-   "cta": "reservar",
-   "kinds": [
-    "mesa",
-    "evento",
-    "cover"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Anfitrión",
-    "en": "Host"
-   },
-   "servicios": [
-    {
-     "key": "mesa_frente_al_escenario",
-     "es": "Mesa frente al escenario",
-     "en": "Table in front of the stage",
-     "desc": {
-      "es": "Mesa frente al escenario para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Table in front of the stage for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "mesa_para_el_grupo",
-     "es": "Mesa para el grupo",
-     "en": "Group table",
-     "desc": {
-      "es": "Mesa apartada para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Table held for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "mesa_de_cumpleanos",
-     "es": "Mesa de cumpleaños",
-     "en": "Birthday table",
-     "desc": {
-      "es": "Mesa para tu cumpleaños con tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Table for your birthday with your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Vas a traer pastel o decoración?",
-       "en": "Are you bringing a cake or decorations?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "noche_especial_con_boleto",
-     "es": "Noche especial con boleto",
-     "en": "Special night ticket",
-     "desc": {
-      "es": "Boleto de una noche especial del local, que vive en Eventos con su fecha y su programa.",
-      "en": "Ticket for a special night at the venue, listed in Events with its date and lineup."
-     },
-     "kind": "evento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Noches especiales"
-     }
-    },
-    {
-     "key": "entrada_general",
-     "es": "Entrada general",
-     "en": "General admission",
-     "desc": {
-      "es": "Entrada en la puerta de la noche; el precio del día se ve en Esta noche y se paga en el local.",
-      "en": "Door entry for the night; tonight's price is shown under Tonight and paid at the venue."
-     },
-     "kind": "cover",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Entrada"
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "mesa",
-    "boton2": "llegar",
-    "pide": {
-     "personas": "req",
-     "noche": "req",
-     "hora_llegada": "opt",
-     "ocasion": "opt",
-     "edad_ok": "req",
-     "horas": "opt"
-    },
-    "datos_negocio": [
-     "licencia_plcb",
-     "edad_18",
-     "edad_21",
-     "cover",
-     "karaoke",
-     "salas_privadas",
-     "sonido_y_luces",
-     "estacionamiento"
-    ],
-    "secciones": [
-     {
-      "es": "Por hora",
-      "en": "By the hour"
-     },
-     {
-      "es": "Mesas",
-      "en": "Tables"
-     },
-     {
-      "es": "Noches especiales",
-      "en": "Special nights"
-     },
-     {
-      "es": "Entrada",
-      "en": "Entry"
-     }
-    ],
-    "nota_perfil": "Botón Reservar: la sala por hora y la mesa frente al escenario son lo que más se aparta; la noche especial va por Eventos y la entrada solo se muestra.",
-    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
-    "dudas": [
-     "¿Los karaokes latinos de la zona tienen salas privadas por hora o solo karaoke en el bar?",
-     "¿La sala por hora lleva también consumo mínimo, como la mesa?"
-    ],
-    "servicios_sin_forma": [
-     {
-      "key": "sala_pequena_por_hora",
-      "es": "Sala pequeña (por hora)",
-      "en": "Small karaoke room (hourly)",
-      "desc": {
-       "es": "Sala privada de karaoke para hasta 6 personas, con pantalla y micrófonos, que se reserva por hora.",
-       "en": "Private karaoke room for up to 6 people, with screen and microphones, booked by the hour."
-      },
-      "kind": "hora",
-      "dur": 60,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Por hora",
-       "forma": "hora",
-       "grupos": [
-        {
-         "k": "horas",
-         "es": "Tiempo",
-         "en": "Time"
-        }
-       ],
-       "marcas": [
-        "privado"
-       ]
-      }
-     },
-     {
-      "key": "sala_mediana_por_hora",
-      "es": "Sala mediana (por hora)",
-      "en": "Medium karaoke room (hourly)",
-      "desc": {
-       "es": "Sala privada de karaoke para hasta 12 personas, con pantalla y micrófonos, que se reserva por hora.",
-       "en": "Private karaoke room for up to 12 people, with screen and microphones, booked by the hour."
-      },
-      "kind": "hora",
-      "dur": 60,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Por hora",
-       "forma": "hora",
-       "grupos": [
-        {
-         "k": "horas",
-         "es": "Tiempo",
-         "en": "Time"
-        }
-       ],
-       "marcas": [
-        "privado"
-       ]
-      }
-     },
-     {
-      "key": "sala_privada_grande_por_hora",
-      "es": "Sala privada grande (por hora)",
-      "en": "Large private karaoke room (hourly)",
-      "desc": {
-       "es": "Sala privada de karaoke para hasta 20 personas, con pantalla y micrófonos, que se reserva por hora.",
-       "en": "Private karaoke room for up to 20 people, with screen and microphones, booked by the hour."
-      },
-      "kind": "hora",
-      "dur": 60,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Por hora",
-       "forma": "hora",
-       "grupos": [
-        {
-         "k": "horas",
-         "es": "Tiempo",
-         "en": "Time"
-        }
-       ],
-       "marcas": [
-        "privado"
-       ]
-      }
-     },
-     {
-      "key": "sala_para_cumpleanos_por_hora",
-      "es": "Sala para cumpleaños (por hora)",
-      "en": "Birthday karaoke room (hourly)",
-      "desc": {
-       "es": "Sala privada de karaoke para festejar tu cumpleaños con tu grupo, que se reserva por hora.",
-       "en": "Private karaoke room to celebrate your birthday with your group, booked by the hour."
-      },
-      "kind": "hora",
-      "dur": 60,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Por hora",
-       "forma": "hora",
-       "grupos": [
-        {
-         "k": "tam_sala",
-         "es": "Tamaño de la sala",
-         "en": "Room size"
-        },
-        {
-         "k": "horas",
-         "es": "Tiempo",
-         "en": "Time"
-        }
-       ],
-       "marcas": [
-        "privado"
-       ]
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-NOCHE-12",
-   "nombre": "Salón de hookah",
-   "familia": "lounge",
-   "cta": "reservar",
-   "kinds": [
-    "mesa",
-    "vip",
-    "lista",
-    "evento"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "servicios": [
-    {
-     "key": "mesa_con_hookah",
-     "es": "Mesa con hookah",
-     "en": "Hookah table",
-     "desc": {
-      "es": "Mesa para tu grupo, solo 21+; el depósito solo aparta la mesa y la hookah se pide y se paga en el local.",
-      "en": "Table for your group, 21+ only; the deposit only holds the table and hookah is ordered and paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "edad21"
-      ],
-      "alias": "narguile, shisha"
-     }
-    },
-    {
-     "key": "mesa_para_el_grupo",
-     "es": "Mesa para el grupo",
-     "en": "Group table",
-     "desc": {
-      "es": "Mesa apartada para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Table held for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo",
-       "edad21"
-      ]
-     }
-    },
-    {
-     "key": "mesa_de_cumpleanos",
-     "es": "Mesa de cumpleaños",
-     "en": "Birthday table",
-     "desc": {
-      "es": "Mesa para tu cumpleaños con tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Table for your birthday with your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Vas a traer pastel o decoración?",
-       "en": "Are you bringing a cake or decorations?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo",
-       "edad21"
-      ],
-      "alias": "cumpleaños"
-     }
-    },
-    {
-     "key": "sofa_privado_para_6",
-     "es": "Sofá privado para 6",
-     "en": "Private booth for 6",
-     "desc": {
-      "es": "Sofá privado para hasta 6 personas con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
-      "en": "Private booth for up to 6 with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
-     },
-     "kind": "vip",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "VIP",
-      "marcas": [
-       "consumo_minimo",
-       "privado",
-       "edad21"
-      ],
-      "alias": "sofá"
-     }
-    },
-    {
-     "key": "mesa_en_la_terraza",
-     "es": "Mesa en la terraza",
-     "en": "Terrace table",
-     "desc": {
-      "es": "Mesa al aire libre en la terraza; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Outdoor table on the terrace; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo",
-       "edad21"
-      ]
-     }
-    },
-    {
-     "key": "lista_de_invitados",
-     "es": "Lista de invitados",
-     "en": "Guest list",
-     "desc": {
-      "es": "Lista gratis de la noche para anotarte antes de llegar; la hora límite la fija el local.",
-      "en": "Free guest list for the night so you can sign up before you arrive; the venue sets the cutoff time."
-     },
-     "kind": "lista",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Entrada",
-      "marcas": [
-       "edad21"
-      ]
-     }
-    },
-    {
-     "key": "noche_especial_con_boleto",
-     "es": "Noche especial con boleto",
-     "en": "Special night ticket",
-     "desc": {
-      "es": "Boleto de una noche especial del local, que vive en Eventos con su fecha y su programa.",
-      "en": "Ticket for a special night at the venue, listed in Events with its date and lineup."
-     },
-     "kind": "evento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Noches especiales",
-      "marcas": [
-       "edad21"
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "lista_mesas",
-    "boton2": "llegar",
-    "pide": {
-     "personas": "req",
-     "noche": "req",
-     "hora_llegada": "opt",
-     "ocasion": "opt",
-     "edad_ok": "req"
-    },
-    "datos_negocio": [
-     "edad_21",
-     "hookah",
-     "salas_privadas",
-     "terraza",
-     "comida",
-     "accesible",
-     "capacidad",
-     "estacionamiento"
-    ],
-    "secciones": [
-     {
-      "es": "Mesas",
-      "en": "Tables"
-     },
-     {
-      "es": "VIP",
-      "en": "VIP"
-     },
-     {
-      "es": "Por hora",
-      "en": "By the hour"
-     },
-     {
-      "es": "Entrada",
-      "en": "Entry"
-     },
-     {
-      "es": "Noches especiales",
-      "en": "Special nights"
-     }
-    ],
-    "nota_perfil": "Botón Lista y mesas porque el salón se reserva por mesa o sala; la hookah no se vende en la app, solo se aparta el lugar.",
-    "sensible": "Tabaco: todo es solo 21+ (ley federal) con la marca edad21; la hookah se pide y se paga en el local, nunca por la app; la excepción de la ley de aire limpio de PA para estos salones está sin confirmar. Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
-    "dudas": [
-     "¿El salón de hookah es siempre 21+ o dejamos que tenga noches 18+ sin tabaco?",
-     "¿Los salones de hookah de la zona rentan sala por hora o solo apartan mesa?"
-    ],
-    "servicios_sin_forma": [
-     {
-      "key": "sala_privada_por_hora",
-      "es": "Sala privada (por hora)",
-      "en": "Private room (hourly)",
-      "desc": {
-       "es": "Sala cerrada para tu grupo, solo 21+, por las horas que elijas; el depósito solo aparta y la hookah se paga en el local.",
-       "en": "Private room for your group, 21+ only, for the hours you pick; the deposit only holds it and hookah is paid at the venue."
-      },
-      "kind": "hora",
-      "dur": 60,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Por hora",
-       "forma": "hora",
-       "grupos": [
-        {
-         "k": "tam_sala",
-         "es": "Tamaño de la sala",
-         "en": "Room size"
-        },
-        {
-         "k": "horas",
-         "es": "Tiempo",
-         "en": "Time"
-        }
-       ],
-       "marcas": [
-        "privado",
-        "edad21"
-       ]
-      }
-     }
-    ],
-    "normas": [
-     {
-      "ambito": "US",
-      "regla": "Edad mínima federal de 21 años para comprar productos de tabaco (Tobacco 21)."
-     },
-     {
-      "estado": "PA",
-      "regla": "La excepción de la ley estatal de aire limpio para salones de hookah está sin confirmar."
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-NOCHE-13",
-   "nombre": "Billar",
-   "familia": "juego",
-   "cta": "reservar",
-   "kinds": [
-    "mesa",
-    "evento",
-    "cover"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Anfitrión",
-    "en": "Host"
-   },
-   "servicios": [
-    {
-     "key": "mesa_grande_para_grupo",
-     "es": "Mesa grande para grupo",
-     "en": "Large table for a group",
-     "desc": {
-      "es": "Mesa grande junto a las mesas de billar; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Large table next to the pool tables; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "mesa_de_cumpleanos",
-     "es": "Mesa de cumpleaños",
-     "en": "Birthday table",
-     "desc": {
-      "es": "Mesa para tu cumpleaños con tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Table for your birthday with your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Vas a traer pastel o decoración?",
-       "en": "Are you bringing a cake or decorations?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "mesa_de_billar_para_torneo",
-     "es": "Mesa de billar para torneo",
-     "en": "Pool table for tournament night",
-     "desc": {
-      "es": "Mesa de billar para la noche de torneo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Pool table for tournament night; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Juegas individual o en pareja?",
-       "en": "Singles or doubles?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Torneos",
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "torneo_de_billar_con_boleto",
-     "es": "Torneo de billar con boleto",
-     "en": "Pool tournament ticket",
-     "desc": {
-      "es": "Boleto o inscripción de un torneo de billar del local, que se compra en Eventos con su fecha.",
-      "en": "Entry ticket for a pool tournament at the venue, bought through Events with its date."
-     },
-     "kind": "evento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Torneos"
-     }
-    },
-    {
-     "key": "entrada_general",
-     "es": "Entrada general",
-     "en": "General admission",
-     "desc": {
-      "es": "Entrada en la puerta de la noche; el precio del día se ve en Esta noche y se paga en el local.",
-      "en": "Door entry for the night; tonight's price is shown under Tonight and paid at the venue."
-     },
-     "kind": "cover",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Entrada"
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "mesa",
-    "boton2": "llegar",
-    "pide": {
-     "personas": "req",
-     "noche": "req",
-     "hora_llegada": "opt",
-     "ocasion": "opt",
-     "edad_ok": "req",
-     "horas": "opt"
-    },
-    "datos_negocio": [
-     "licencia_plcb",
-     "edad_18",
-     "edad_21",
-     "cover",
-     "pantallas_deportes",
-     "estacionamiento",
-     "accesible",
-     "capacidad"
-    ],
-    "secciones": [
-     {
-      "es": "Por hora",
-      "en": "By the hour"
-     },
-     {
-      "es": "Mesas",
-      "en": "Tables"
-     },
-     {
-      "es": "Torneos",
-      "en": "Tournaments"
-     },
-     {
-      "es": "Entrada",
-      "en": "Entry"
-     }
-    ],
-    "nota_perfil": "Botón Reservar: la mesa de billar por hora es lo que más se pide; la mesa del grupo, el torneo y la entrada van aparte.",
-    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
-    "dudas": [
-     "¿Añadimos mesa de carambola o tres bandas, que juegan mucho colombianos, peruanos y ecuatorianos?"
-    ],
-    "servicios_sin_forma": [
-     {
-      "key": "mesa_de_billar_por_hora",
-      "es": "Mesa de billar (por hora)",
-      "en": "Pool table (hourly)",
-      "desc": {
-       "es": "Mesa de billar con tacos y bolas para jugar con tu grupo, que se reserva por hora.",
-       "en": "Pool table with cues and balls to play with your group, booked by the hour."
-      },
-      "kind": "hora",
-      "dur": 60,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Por hora",
-       "forma": "hora",
-       "grupos": [
-        {
-         "k": "horas",
-         "es": "Tiempo",
-         "en": "Time"
-        }
-       ]
-      }
-     },
-     {
-      "key": "mesa_de_billar_profesional_por_hora",
-      "es": "Mesa de billar profesional (por hora)",
-      "en": "Pro-size pool table (hourly)",
-      "desc": {
-       "es": "Mesa de billar de 9 pies, medida de torneo, con tacos y bolas, que se reserva por hora.",
-       "en": "Nine-foot tournament-size pool table with cues and balls, booked by the hour."
-      },
-      "kind": "hora",
-      "dur": 60,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Por hora",
-       "forma": "hora",
-       "grupos": [
-        {
-         "k": "horas",
-         "es": "Tiempo",
-         "en": "Time"
-        }
-       ]
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-NOCHE-14",
-   "nombre": "Bar de juegos",
-   "familia": "juego",
-   "cta": "reservar",
-   "kinds": [
-    "mesa",
-    "evento",
-    "cover"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Anfitrión",
-    "en": "Host"
-   },
-   "servicios": [
-    {
-     "key": "mesa_para_el_grupo",
-     "es": "Mesa para el grupo",
-     "en": "Group table",
-     "desc": {
-      "es": "Mesa apartada para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Table held for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "mesa_de_cumpleanos",
-     "es": "Mesa de cumpleaños",
-     "en": "Birthday table",
-     "desc": {
-      "es": "Mesa para tu cumpleaños con tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Table for your birthday with your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Vas a traer pastel o decoración?",
-       "en": "Are you bringing a cake or decorations?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "torneo_con_boleto",
-     "es": "Torneo con boleto",
-     "en": "Tournament ticket",
-     "desc": {
-      "es": "Boleto o inscripción de un torneo de dominó, billar o dardos del local, que se compra en Eventos con su fecha.",
-      "en": "Entry ticket for a domino, pool or darts tournament at the venue, bought through Events with its date."
-     },
-     "kind": "evento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Torneos"
-     }
-    },
-    {
-     "key": "entrada_general",
-     "es": "Entrada general",
-     "en": "General admission",
-     "desc": {
-      "es": "Entrada en la puerta de la noche; el precio del día se ve en Esta noche y se paga en el local.",
-      "en": "Door entry for the night; tonight's price is shown under Tonight and paid at the venue."
-     },
-     "kind": "cover",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Entrada"
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "mesa",
-    "boton2": "llegar",
-    "pide": {
-     "personas": "req",
-     "noche": "req",
-     "hora_llegada": "opt",
-     "ocasion": "opt",
-     "edad_ok": "req",
-     "horas": "opt"
-    },
-    "datos_negocio": [
-     "licencia_plcb",
-     "edad_18",
-     "edad_21",
-     "cover",
-     "pantallas_deportes",
-     "comida",
-     "estacionamiento",
-     "accesible"
-    ],
-    "secciones": [
-     {
-      "es": "Por hora",
-      "en": "By the hour"
-     },
-     {
-      "es": "Mesas",
-      "en": "Tables"
-     },
-     {
-      "es": "Torneos",
-      "en": "Tournaments"
-     },
-     {
-      "es": "Entrada",
-      "en": "Entry"
-     }
-    ],
-    "nota_perfil": "Botón Reservar: dominó, billar y dardos se apartan por hora; la mesa del grupo, el torneo y la entrada van aparte.",
-    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
-    "dudas": [
-     "¿Añadimos otros juegos por hora (ping pong, futbolín, consolas) o solo dominó, billar y dardos?"
-    ],
-    "servicios_sin_forma": [
-     {
-      "key": "mesa_de_domino_por_hora",
-      "es": "Mesa de dominó (por hora)",
-      "en": "Domino table (hourly)",
-      "desc": {
-       "es": "Mesa de dominó con sus fichas para jugar dos parejas, que se reserva por hora.",
-       "en": "Domino table with tiles for two teams of two, booked by the hour."
-      },
-      "kind": "hora",
-      "dur": 60,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Por hora",
-       "forma": "hora",
-       "grupos": [
-        {
-         "k": "horas",
-         "es": "Tiempo",
-         "en": "Time"
-        }
-       ]
-      }
-     },
-     {
-      "key": "mesa_de_billar_por_hora",
-      "es": "Mesa de billar (por hora)",
-      "en": "Pool table (hourly)",
-      "desc": {
-       "es": "Mesa de billar con tacos y bolas para jugar con tu grupo, que se reserva por hora.",
-       "en": "Pool table with cues and balls to play with your group, booked by the hour."
-      },
-      "kind": "hora",
-      "dur": 60,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Por hora",
-       "forma": "hora",
-       "grupos": [
-        {
-         "k": "horas",
-         "es": "Tiempo",
-         "en": "Time"
-        }
-       ]
-      }
-     },
-     {
-      "key": "pista_de_dardos_por_hora",
-      "es": "Pista de dardos (por hora)",
-      "en": "Dart lane (hourly)",
-      "desc": {
-       "es": "Pista de dardos con su tablero para jugar con tu grupo, que se reserva por hora.",
-       "en": "Dart lane with its board to play with your group, booked by the hour."
-      },
-      "kind": "hora",
-      "dur": 60,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Por hora",
-       "forma": "hora",
-       "grupos": [
-        {
-         "k": "horas",
-         "es": "Tiempo",
-         "en": "Time"
-        }
-       ]
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-NOCHE-15",
-   "nombre": "Cervecería",
-   "familia": "bar",
-   "cta": "llamar",
-   "kinds": [
-    "mesa",
-    "evento",
-    "fecha"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "servicios": [
-    {
-     "key": "mesa_para_el_grupo",
-     "es": "Mesa para el grupo",
-     "en": "Group table",
-     "desc": {
-      "es": "Mesa apartada para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Table held for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "mesa_larga_para_el_grupo",
-     "es": "Mesa larga para el grupo",
-     "en": "Long group table",
-     "desc": {
-      "es": "Mesa larga para un grupo grande; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Long table for a large group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "mesa_para_la_cata_guiada",
-     "es": "Mesa para la cata guiada",
-     "en": "Table for the guided tasting",
-     "desc": {
-      "es": "Mesa para una cata guiada, solo 21+; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Table for a guided tasting, 21+ only; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Catas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo",
-       "licencia",
-       "edad21"
-      ]
-     }
-    },
-    {
-     "key": "mesa_de_cumpleanos",
-     "es": "Mesa de cumpleaños",
-     "en": "Birthday table",
-     "desc": {
-      "es": "Mesa para tu cumpleaños con tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Table for your birthday with your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Vas a traer pastel o decoración?",
-       "en": "Are you bringing a cake or decorations?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ],
-      "alias": "cumpleaños"
-     }
-    },
-    {
-     "key": "barra_reservada",
-     "es": "Barra reservada",
-     "en": "Reserved bar seating",
-     "desc": {
-      "es": "Sillas juntas en la barra para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Seats together at the bar for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "sillas",
-        "es": "Sillas en la barra",
-        "en": "Bar seats"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "mesa_en_la_terraza",
-     "es": "Mesa en la terraza",
-     "en": "Terrace table",
-     "desc": {
-      "es": "Mesa al aire libre en la terraza; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Outdoor table on the terrace; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "noche_especial_con_boleto",
-     "es": "Noche especial con boleto",
-     "en": "Special night ticket",
-     "desc": {
-      "es": "Boleto de una noche especial del local, que vive en Eventos con su fecha y su programa.",
-      "en": "Ticket for a special night at the venue, listed in Events with its date and lineup."
-     },
-     "kind": "evento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Noches especiales"
-     }
-    },
-    {
-     "key": "local_completo_por_fecha",
-     "es": "Local completo por fecha",
-     "en": "Full venue by date",
-     "desc": {
-      "es": "Local completo para tu evento privado en la fecha que pidas, se acuerda por mensaje con el local.",
-      "en": "The whole venue for your private event on the date you ask for, arranged by message with the venue."
-     },
-     "kind": "fecha",
-     "dur": 300,
-     "preguntas": [
-      {
-       "es": "¿Habrá menores de 21 en tu evento?",
-       "en": "Will anyone under 21 be at your event?"
-      },
-      {
-       "es": "¿Vas a traer comida, pastel o decoración?",
-       "en": "Are you bringing food, a cake or decorations?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Para tu evento",
-      "grupos": [
-       {
-        "k": "invitados",
-        "es": "Invitados",
-        "en": "Guests"
-       },
-       {
-        "k": "duracion",
-        "es": "Duración",
-        "en": "Length"
-       }
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "llegar",
-    "boton2": "mesa",
-    "pide": {
-     "personas": "req",
-     "noche": "req",
-     "hora_llegada": "opt",
-     "ocasion": "opt",
-     "edad_ok": "req",
-     "fecha_evento": "opt",
-     "invitados": "opt",
-     "tipo_evento": "opt",
-     "presupuesto": "opt"
-    },
-    "datos_negocio": [
-     "licencia_plcb",
-     "edad_21",
-     "terraza",
-     "comida",
-     "accesible",
-     "capacidad",
-     "estacionamiento"
-    ],
-    "secciones": [
-     {
-      "es": "Mesas",
-      "en": "Tables"
-     },
-     {
-      "es": "Catas",
-      "en": "Tastings"
-     },
-     {
-      "es": "Noches especiales",
-      "en": "Special nights"
-     },
-     {
-      "es": "Para tu evento",
-      "en": "For your event"
-     }
-    ],
-    "nota_perfil": "Mesas y catas en una cervecería con licencia; las catas son solo 21+ y no prometen cantidades de bebida.",
-    "sensible": "Toda cata lleva licencia y edad21 y no promete cantidades de bebida. Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID."
-   }
-  },
-  {
-   "id": "NEG-NOCHE-16",
-   "nombre": "Bar de vinos",
-   "familia": "bar",
-   "cta": "llamar",
-   "kinds": [
-    "mesa",
-    "vip",
-    "evento",
-    "fecha"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "servicios": [
-    {
-     "key": "mesa_para_dos_o_cuatro",
-     "es": "Mesa para dos o cuatro",
-     "en": "Table for two or four",
-     "desc": {
-      "es": "Mesa tranquila para dos o cuatro; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Quiet table for two or four; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "mesa_para_el_grupo",
-     "es": "Mesa para el grupo",
-     "en": "Group table",
-     "desc": {
-      "es": "Mesa apartada para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Table held for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "mesa_de_cata_privada",
-     "es": "Mesa de cata privada",
-     "en": "Private tasting table",
-     "desc": {
-      "es": "Mesa privada de cata solo 21+ con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
-      "en": "Private tasting table, 21+ only with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
-     },
-     "kind": "vip",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Catas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo",
-       "licencia",
-       "edad21",
-       "privado"
-      ]
-     }
-    },
-    {
-     "key": "cata_de_vinos_con_boleto",
-     "es": "Cata de vinos con boleto",
-     "en": "Wine tasting ticket",
-     "desc": {
-      "es": "Boleto de una cata de vinos del local, solo 21+ y con licencia, que vive en Eventos.",
-      "en": "Ticket for a wine tasting at a licensed venue, 21+ only, listed in Events."
-     },
-     "kind": "evento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Catas",
-      "marcas": [
-       "licencia",
-       "edad21"
-      ]
-     }
-    },
-    {
-     "key": "mesa_de_cumpleanos",
-     "es": "Mesa de cumpleaños",
-     "en": "Birthday table",
-     "desc": {
-      "es": "Mesa para tu cumpleaños con tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Table for your birthday with your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Vas a traer pastel o decoración?",
-       "en": "Are you bringing a cake or decorations?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ],
-      "alias": "cumpleaños"
-     }
-    },
-    {
-     "key": "barra_reservada",
-     "es": "Barra reservada",
-     "en": "Reserved bar seating",
-     "desc": {
-      "es": "Sillas juntas en la barra para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Seats together at the bar for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "sillas",
-        "es": "Sillas en la barra",
-        "en": "Bar seats"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "mesa_en_la_terraza",
-     "es": "Mesa en la terraza",
-     "en": "Terrace table",
-     "desc": {
-      "es": "Mesa al aire libre en la terraza; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Outdoor table on the terrace; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "local_completo_por_fecha",
-     "es": "Local completo por fecha",
-     "en": "Full venue by date",
-     "desc": {
-      "es": "Local completo para tu evento privado en la fecha que pidas, se acuerda por mensaje con el local.",
-      "en": "The whole venue for your private event on the date you ask for, arranged by message with the venue."
-     },
-     "kind": "fecha",
-     "dur": 300,
-     "preguntas": [
-      {
-       "es": "¿Habrá menores de 21 en tu evento?",
-       "en": "Will anyone under 21 be at your event?"
-      },
-      {
-       "es": "¿Vas a traer comida, pastel o decoración?",
-       "en": "Are you bringing food, a cake or decorations?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Para tu evento",
-      "grupos": [
-       {
-        "k": "invitados",
-        "es": "Invitados",
-        "en": "Guests"
-       },
-       {
-        "k": "duracion",
-        "es": "Duración",
-        "en": "Length"
-       }
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "llegar",
-    "boton2": "mesa",
-    "pide": {
-     "personas": "req",
-     "noche": "req",
-     "hora_llegada": "opt",
-     "ocasion": "opt",
-     "edad_ok": "req",
-     "fecha_evento": "opt",
-     "invitados": "opt",
-     "tipo_evento": "opt",
-     "presupuesto": "opt"
-    },
-    "datos_negocio": [
-     "licencia_plcb",
-     "edad_21",
-     "terraza",
-     "comida",
-     "salas_privadas",
-     "accesible",
-     "capacidad"
-    ],
-    "secciones": [
-     {
-      "es": "Mesas",
-      "en": "Tables"
-     },
-     {
-      "es": "Catas",
-      "en": "Tastings"
-     },
-     {
-      "es": "Para tu evento",
-      "en": "For your event"
-     }
-    ],
-    "nota_perfil": "Mesa para dos o cuatro es lo más pedido; las catas son solo 21+ con licencia y sin cantidades de copas.",
-    "sensible": "Toda cata lleva licencia y edad21 y no promete cantidades de copas. Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID."
-   }
-  },
-  {
-   "id": "NEG-NOCHE-17",
-   "nombre": "Coctelería",
-   "familia": "bar",
-   "cta": "llamar",
-   "kinds": [
-    "mesa",
-    "vip",
-    "evento",
-    "fecha"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "servicios": [
-    {
-     "key": "mesa_para_conversar",
-     "es": "Mesa para conversar",
-     "en": "Conversation table",
-     "desc": {
-      "es": "Mesa tranquila para conversar; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Quiet table for conversation; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "mesa_con_experiencia_de_cocteleria",
-     "es": "Mesa con experiencia de coctelería",
-     "en": "Cocktail experience table",
-     "desc": {
-      "es": "Mesa de coctelería solo 21+ con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
-      "en": "Cocktail experience table, 21+ only with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
-     },
-     "kind": "vip",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "VIP",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo",
-       "licencia",
-       "edad21"
-      ]
-     }
-    },
-    {
-     "key": "barra_reservada",
-     "es": "Barra reservada",
-     "en": "Reserved bar seating",
-     "desc": {
-      "es": "Sillas juntas en la barra para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Seats together at the bar for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "sillas",
-        "es": "Sillas en la barra",
-        "en": "Bar seats"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "mesa_para_el_grupo",
-     "es": "Mesa para el grupo",
-     "en": "Group table",
-     "desc": {
-      "es": "Mesa apartada para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Table held for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "mesa_de_cumpleanos",
-     "es": "Mesa de cumpleaños",
-     "en": "Birthday table",
-     "desc": {
-      "es": "Mesa para tu cumpleaños con tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Table for your birthday with your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Vas a traer pastel o decoración?",
-       "en": "Are you bringing a cake or decorations?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ],
-      "alias": "cumpleaños"
-     }
-    },
-    {
-     "key": "clase_de_cocteleria_con_boleto",
-     "es": "Clase de coctelería con boleto",
-     "en": "Cocktail class ticket",
-     "desc": {
-      "es": "Boleto de una clase de coctelería del local, solo 21+ y con licencia, que vive en Eventos.",
-      "en": "Ticket for a cocktail class at a licensed venue, 21+ only, listed in Events."
-     },
-     "kind": "evento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Clases",
-      "marcas": [
-       "licencia",
-       "edad21"
-      ]
-     }
-    },
-    {
-     "key": "local_completo_por_fecha",
-     "es": "Local completo por fecha",
-     "en": "Full venue by date",
-     "desc": {
-      "es": "Local completo para tu evento privado en la fecha que pidas, se acuerda por mensaje con el local.",
-      "en": "The whole venue for your private event on the date you ask for, arranged by message with the venue."
-     },
-     "kind": "fecha",
-     "dur": 300,
-     "preguntas": [
-      {
-       "es": "¿Habrá menores de 21 en tu evento?",
-       "en": "Will anyone under 21 be at your event?"
-      },
-      {
-       "es": "¿Vas a traer comida, pastel o decoración?",
-       "en": "Are you bringing food, a cake or decorations?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Para tu evento",
-      "grupos": [
-       {
-        "k": "invitados",
-        "es": "Invitados",
-        "en": "Guests"
-       },
-       {
-        "k": "duracion",
-        "es": "Duración",
-        "en": "Length"
-       }
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "llegar",
-    "boton2": "mesa",
-    "pide": {
-     "personas": "req",
-     "noche": "req",
-     "hora_llegada": "opt",
-     "ocasion": "opt",
-     "edad_ok": "req",
-     "fecha_evento": "opt",
-     "invitados": "opt",
-     "tipo_evento": "opt",
-     "presupuesto": "opt"
-    },
-    "datos_negocio": [
-     "licencia_plcb",
-     "edad_21",
-     "codigo_vestimenta",
-     "terraza",
-     "salas_privadas",
-     "accesible",
-     "capacidad"
-    ],
-    "secciones": [
-     {
-      "es": "Mesas",
-      "en": "Tables"
-     },
-     {
-      "es": "VIP",
-      "en": "VIP"
-     },
-     {
-      "es": "Clases",
-      "en": "Classes"
-     },
-     {
-      "es": "Para tu evento",
-      "en": "For your event"
-     }
-    ],
-    "nota_perfil": "Mesas para conversar y experiencias de coctelería; la clase es solo 21+ con licencia y sin cantidades de tragos.",
-    "sensible": "Clase y mesa de coctelería llevan licencia y edad21, sin cantidades de tragos ni marcas. Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID."
-   }
-  },
-  {
-   "id": "NEG-NOCHE-18",
-   "nombre": "Terraza",
-   "familia": "bar",
-   "cta": "llamar",
-   "kinds": [
-    "mesa",
-    "vip",
-    "cover",
-    "lista",
-    "fecha"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "servicios": [
-    {
-     "key": "mesa_en_la_terraza",
-     "es": "Mesa en la terraza",
-     "en": "Terrace table",
-     "desc": {
-      "es": "Mesa al aire libre en la terraza; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Outdoor table on the terrace; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "mesa_para_ver_el_atardecer",
-     "es": "Mesa para ver el atardecer",
-     "en": "Sunset table",
-     "desc": {
-      "es": "Mesa en la terraza para ver el atardecer; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Terrace table to watch the sunset; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "cabana_privada_para_8",
-     "es": "Cabaña privada para 8",
-     "en": "Private cabana for 8",
-     "desc": {
-      "es": "Cabaña cerrada para tu grupo con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
-      "en": "Private cabana for your group with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
-     },
-     "kind": "vip",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "VIP",
-      "marcas": [
-       "consumo_minimo",
-       "privado"
-      ]
-     }
-    },
-    {
-     "key": "mesa_de_cumpleanos",
-     "es": "Mesa de cumpleaños",
-     "en": "Birthday table",
-     "desc": {
-      "es": "Mesa para tu cumpleaños con tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Table for your birthday with your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Vas a traer pastel o decoración?",
-       "en": "Are you bringing a cake or decorations?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ],
-      "alias": "cumpleaños"
-     }
-    },
-    {
-     "key": "seccion_vip",
-     "es": "Sección VIP",
-     "en": "VIP section",
-     "desc": {
-      "es": "Sección VIP para tu grupo con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
-      "en": "VIP section for your group with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
-     },
-     "kind": "vip",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "VIP",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ],
-      "alias": "vip"
-     }
-    },
-    {
-     "key": "entrada_general",
-     "es": "Entrada general",
-     "en": "General admission",
-     "desc": {
-      "es": "Entrada en la puerta de la noche; el precio del día se ve en Esta noche y se paga en el local.",
-      "en": "Door entry for the night; tonight's price is shown under Tonight and paid at the venue."
-     },
-     "kind": "cover",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Entrada"
-     }
-    },
-    {
-     "key": "lista_de_invitados",
-     "es": "Lista de invitados",
-     "en": "Guest list",
-     "desc": {
-      "es": "Lista gratis de la noche para anotarte antes de llegar; la hora límite la fija el local.",
-      "en": "Free guest list for the night so you can sign up before you arrive; the venue sets the cutoff time."
-     },
-     "kind": "lista",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Entrada"
-     }
-    },
-    {
-     "key": "local_completo_por_fecha",
-     "es": "Local completo por fecha",
-     "en": "Full venue by date",
-     "desc": {
-      "es": "Local completo para tu evento privado en la fecha que pidas, se acuerda por mensaje con el local.",
-      "en": "The whole venue for your private event on the date you ask for, arranged by message with the venue."
-     },
-     "kind": "fecha",
-     "dur": 300,
-     "preguntas": [
-      {
-       "es": "¿Habrá menores de 21 en tu evento?",
-       "en": "Will anyone under 21 be at your event?"
-      },
-      {
-       "es": "¿Vas a traer comida, pastel o decoración?",
-       "en": "Are you bringing food, a cake or decorations?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Para tu evento",
-      "grupos": [
-       {
-        "k": "invitados",
-        "es": "Invitados",
-        "en": "Guests"
-       },
-       {
-        "k": "duracion",
-        "es": "Duración",
-        "en": "Length"
-       }
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "llegar",
-    "boton2": "mesa",
-    "pide": {
-     "personas": "req",
-     "noche": "req",
-     "hora_llegada": "opt",
-     "ocasion": "opt",
-     "edad_ok": "req",
-     "fecha_evento": "opt",
-     "invitados": "opt",
-     "tipo_evento": "opt",
-     "presupuesto": "opt"
-    },
-    "datos_negocio": [
-     "licencia_plcb",
-     "edad_21",
-     "terraza",
-     "cover",
-     "codigo_vestimenta",
-     "accesible",
-     "capacidad",
-     "estacionamiento"
-    ],
-    "secciones": [
-     {
-      "es": "Mesas",
-      "en": "Tables"
-     },
-     {
-      "es": "VIP",
-      "en": "VIP"
-     },
-     {
-      "es": "Entrada",
-      "en": "Entry"
-     },
-     {
-      "es": "Para tu evento",
-      "en": "For your event"
-     }
-    ],
-    "nota_perfil": "Cómo llegar primero porque la mayoría llega sin cita; la mesa al aire libre es el segundo botón y depende del clima.",
-    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
-    "dudas": [
-     "¿Qué pasa con el depósito de una mesa en la terraza si llueve esa noche?"
-    ]
-   }
-  },
-  {
    "id": "NEG-NOCHE-19",
    "nombre": "Comedia y espectáculos",
    "familia": "escena",
@@ -4853,414 +3914,6 @@
     ],
     "nota_perfil": "El show de cada noche es un evento con boleto; las mesas del show son el segundo botón. El micrófono abierto es una noche especial de Eventos, no un sugerido.",
     "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID."
-   }
-  },
-  {
-   "id": "NEG-NOCHE-20",
-   "nombre": "Noches temáticas",
-   "familia": "baile",
-   "cta": "reservar",
-   "kinds": [
-    "cover",
-    "lista",
-    "mesa",
-    "vip",
-    "evento"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "servicios": [
-    {
-     "key": "entrada_general",
-     "es": "Entrada general",
-     "en": "General admission",
-     "desc": {
-      "es": "Entrada en la puerta de la noche; el precio del día se ve en Esta noche y se paga en el local.",
-      "en": "Door entry for the night; tonight's price is shown under Tonight and paid at the venue."
-     },
-     "kind": "cover",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Entrada"
-     }
-    },
-    {
-     "key": "lista_de_invitados",
-     "es": "Lista de invitados",
-     "en": "Guest list",
-     "desc": {
-      "es": "Lista gratis de la noche para anotarte antes de llegar; la hora límite la fija el local.",
-      "en": "Free guest list for the night so you can sign up before you arrive; the venue sets the cutoff time."
-     },
-     "kind": "lista",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Entrada"
-     }
-    },
-    {
-     "key": "lista_de_cumpleanos",
-     "es": "Lista de cumpleaños",
-     "en": "Birthday guest list",
-     "desc": {
-      "es": "Lista gratis de la noche para tu cumpleaños y tu grupo; solo dices cuántos vienen, sin nombres.",
-      "en": "Free guest list for your birthday and your group; you only say how many are coming, no names."
-     },
-     "kind": "lista",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Entrada"
-     }
-    },
-    {
-     "key": "mesa_para_el_grupo",
-     "es": "Mesa para el grupo",
-     "en": "Group table",
-     "desc": {
-      "es": "Mesa apartada para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Table held for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "mesa_de_cumpleanos_tematica",
-     "es": "Mesa de cumpleaños temática",
-     "en": "Themed birthday table",
-     "desc": {
-      "es": "Mesa de cumpleaños en la noche temática; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Table for your birthday on the themed night; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Vas a traer pastel o decoración?",
-       "en": "Are you bringing a cake or decorations?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "mesa_vip_tematica",
-     "es": "Mesa VIP temática",
-     "en": "Themed VIP table",
-     "desc": {
-      "es": "Mesa VIP para la noche temática con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
-      "en": "VIP table for the themed night with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
-     },
-     "kind": "vip",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "VIP",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "noche_tematica_con_boleto",
-     "es": "Noche temática con boleto",
-     "en": "Themed night ticket",
-     "desc": {
-      "es": "Boleto de una noche temática del local, que vive en Eventos con su fecha y su programa.",
-      "en": "Ticket for a themed night at the venue, listed in Events with its date and lineup."
-     },
-     "kind": "evento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Noches especiales"
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "lista_mesas",
-    "boton2": "llegar",
-    "pide": {
-     "personas": "req",
-     "noche": "req",
-     "hora_llegada": "opt",
-     "ocasion": "opt",
-     "edad_ok": "req"
-    },
-    "datos_negocio": [
-     "licencia_plcb",
-     "edad_21",
-     "cover",
-     "lista_invitados",
-     "mesas_vip",
-     "dj_residente",
-     "codigo_vestimenta"
-    ],
-    "secciones": [
-     {
-      "es": "Entrada",
-      "en": "Entry"
-     },
-     {
-      "es": "Mesas",
-      "en": "Tables"
-     },
-     {
-      "es": "VIP",
-      "en": "VIP"
-     },
-     {
-      "es": "Noches especiales",
-      "en": "Special nights"
-     }
-    ],
-    "nota_perfil": "Cada noche temática (retro, disfraces, de los 2000) es un evento aparte; aquí solo van las plantillas de entrada, lista, mesa y boleto.",
-    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID. Noche de damas y toda noche temática: sin precio, lista ni entrada distinta por género y sin descuento de bebida (ley de derechos civiles de PA sin confirmar).",
-    "normas": [
-     {
-      "estado": "PA",
-      "regla": "La ley estatal de derechos civiles puede prohibir precio, lista o entrada distintos por género y descuentos de bebida por género (noche de damas); sin confirmar."
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-NOCHE-21",
-   "nombre": "After-hours",
-   "familia": "baile",
-   "cta": "reservar",
-   "kinds": [
-    "cover",
-    "lista",
-    "mesa",
-    "vip",
-    "evento"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "servicios": [
-    {
-     "key": "entrada_general",
-     "es": "Entrada general",
-     "en": "General admission",
-     "desc": {
-      "es": "Entrada en la puerta de la noche; el precio del día se ve en Esta noche y se paga en el local.",
-      "en": "Door entry for the night; tonight's price is shown under Tonight and paid at the venue."
-     },
-     "kind": "cover",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Entrada",
-      "marcas": [
-       "sin_alcohol"
-      ]
-     }
-    },
-    {
-     "key": "lista_de_invitados",
-     "es": "Lista de invitados",
-     "en": "Guest list",
-     "desc": {
-      "es": "Lista gratis de la noche para anotarte antes de llegar; la hora límite la fija el local.",
-      "en": "Free guest list for the night so you can sign up before you arrive; the venue sets the cutoff time."
-     },
-     "kind": "lista",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Entrada",
-      "marcas": [
-       "sin_alcohol"
-      ]
-     }
-    },
-    {
-     "key": "mesa_para_seguir_la_noche",
-     "es": "Mesa para seguir la noche",
-     "en": "After-hours table",
-     "desc": {
-      "es": "Mesa sin alcohol para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Alcohol-free table for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "sin_alcohol",
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "mesa_de_cumpleanos_de_madrugada",
-     "es": "Mesa de cumpleaños de madrugada",
-     "en": "Late-night birthday table",
-     "desc": {
-      "es": "Mesa sin alcohol para tu cumpleaños; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Alcohol-free table for your birthday; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
-     },
-     "kind": "mesa",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Vas a traer pastel o decoración?",
-       "en": "Are you bringing a cake or decorations?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Mesas",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "sin_alcohol",
-       "consumo_minimo"
-      ],
-      "alias": "cumpleaños"
-     }
-    },
-    {
-     "key": "mesa_vip_de_madrugada",
-     "es": "Mesa VIP de madrugada",
-     "en": "Late-night VIP table",
-     "desc": {
-      "es": "Mesa VIP sin alcohol con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
-      "en": "Alcohol-free VIP table with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
-     },
-     "kind": "vip",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "VIP",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "sin_alcohol",
-       "consumo_minimo"
-      ]
-     }
-    },
-    {
-     "key": "noche_especial_con_boleto",
-     "es": "Noche especial con boleto",
-     "en": "Special night ticket",
-     "desc": {
-      "es": "Boleto de una noche especial del local, que vive en Eventos con su fecha y su programa.",
-      "en": "Ticket for a special night at the venue, listed in Events with its date and lineup."
-     },
-     "kind": "evento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Noches especiales",
-      "marcas": [
-       "sin_alcohol"
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "lista_mesas",
-    "boton2": "llegar",
-    "pide": {
-     "personas": "req",
-     "noche": "req",
-     "hora_llegada": "opt",
-     "ocasion": "opt",
-     "edad_ok": "req"
-    },
-    "datos_negocio": [
-     "edad_18",
-     "edad_21",
-     "cover",
-     "lista_invitados",
-     "mesas_vip",
-     "dj_residente",
-     "pista_de_baile",
-     "capacidad"
-    ],
-    "secciones": [
-     {
-      "es": "Entrada",
-      "en": "Entry"
-     },
-     {
-      "es": "Mesas",
-      "en": "Tables"
-     },
-     {
-      "es": "VIP",
-      "en": "VIP"
-     },
-     {
-      "es": "Noches especiales",
-      "en": "Special nights"
-     }
-    ],
-    "nota_perfil": "Familia baile con Lista y mesas; todo se marca sin alcohol porque en PA no se vende alcohol después de las 2:00.",
-    "sensible": "Todo servicio lleva sin_alcohol: en PA no se vende alcohol después de las 2:00 y los clientes salen a las 2:30; nada de trae tu botella ni de guardar licor entre 2 y 8 AM. Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
-    "dudas": [
-     "¿Dejamos la Mesa VIP de madrugada con mínimo, si en after-hours solo hay bebida sin alcohol y comida?"
-    ],
-    "normas": [
-     {
-      "estado": "PA",
-      "regla": "No se vende alcohol después de las 2:00 y los clientes salen a las 2:30; por eso todo servicio lleva sin_alcohol y no se guarda licor entre 2 y 8 AM."
-     }
-    ]
    }
   },
   {
@@ -5860,59 +4513,35 @@
    }
   },
   {
-   "id": "NEG-NOCHE-24",
-   "nombre": "Servicio VIP",
-   "familia": "lounge",
+   "id": "NEG-NOCHE-11",
+   "nombre": "Karaoke",
+   "familia": "juego",
    "cta": "reservar",
    "kinds": [
-    "vip",
     "mesa",
-    "lista"
+    "evento",
+    "cover"
    ],
    "ask": {},
    "biz_fields": [],
+   "equipo": {
+    "es": "Anfitrión",
+    "en": "Host"
+   },
    "servicios": [
     {
-     "key": "mesa_vip_con_botella",
-     "es": "Mesa VIP con botella",
-     "en": "VIP bottle service table",
+     "key": "mesa_frente_al_escenario",
+     "es": "Mesa frente al escenario",
+     "en": "Table in front of the stage",
      "desc": {
-      "es": "Mesa VIP solo 21+ con mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito no compra botellas.",
-      "en": "VIP table, 21+ only, with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit does not buy bottles."
+      "es": "Mesa frente al escenario para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Table in front of the stage for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
      },
-     "kind": "vip",
+     "kind": "mesa",
      "dur": null,
      "preguntas": [],
      "fuera": {
-      "seccion": "VIP",
-      "grupos": [
-       {
-        "k": "personas",
-        "es": "Personas",
-        "en": "Party size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo",
-       "licencia",
-       "edad21"
-      ],
-      "alias": "servicio de botella"
-     }
-    },
-    {
-     "key": "seccion_vip",
-     "es": "Sección VIP",
-     "en": "VIP section",
-     "desc": {
-      "es": "Sección VIP para tu grupo con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
-      "en": "VIP section for your group with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
-     },
-     "kind": "vip",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "VIP",
+      "seccion": "Mesas",
       "grupos": [
        {
         "k": "personas",
@@ -5926,12 +4555,12 @@
      }
     },
     {
-     "key": "mesa_reservada",
-     "es": "Mesa reservada",
-     "en": "Reserved table",
+     "key": "mesa_para_el_grupo",
+     "es": "Mesa para el grupo",
+     "en": "Group table",
      "desc": {
-      "es": "Mesa reservada para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
-      "en": "Reserved table for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+      "es": "Mesa apartada para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Table held for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
      },
      "kind": "mesa",
      "dur": null,
@@ -5977,69 +4606,228 @@
       ],
       "marcas": [
        "consumo_minimo"
-      ],
-      "alias": "cumpleaños"
-     }
-    },
-    {
-     "key": "sofa_privado_para_6",
-     "es": "Sofá privado para 6",
-     "en": "Private booth for 6",
-     "desc": {
-      "es": "Sofá privado para hasta 6 personas con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
-      "en": "Private booth for up to 6 with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
-     },
-     "kind": "vip",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "VIP",
-      "marcas": [
-       "consumo_minimo",
-       "privado"
-      ],
-      "alias": "sofá"
-     }
-    },
-    {
-     "key": "sala_vip_privada",
-     "es": "Sala VIP privada",
-     "en": "Private VIP room",
-     "desc": {
-      "es": "Sala VIP cerrada para tu grupo con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
-      "en": "Private VIP room for your group with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
-     },
-     "kind": "vip",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "VIP",
-      "grupos": [
-       {
-        "k": "tam_sala",
-        "es": "Tamaño de la sala",
-        "en": "Room size"
-       }
-      ],
-      "marcas": [
-       "consumo_minimo",
-       "privado"
       ]
      }
     },
     {
-     "key": "mesa_vip_en_la_pista",
-     "es": "Mesa VIP en la pista",
-     "en": "VIP dance floor table",
+     "key": "noche_especial_con_boleto",
+     "es": "Noche especial con boleto",
+     "en": "Special night ticket",
      "desc": {
-      "es": "Mesa VIP junto a la pista con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
-      "en": "VIP table by the dance floor with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
+      "es": "Boleto de una noche especial del local, que vive en Eventos con su fecha y su programa.",
+      "en": "Ticket for a special night at the venue, listed in Events with its date and lineup."
      },
-     "kind": "vip",
+     "kind": "evento",
      "dur": null,
      "preguntas": [],
      "fuera": {
-      "seccion": "VIP",
+      "seccion": "Noches especiales"
+     }
+    },
+    {
+     "key": "entrada_general",
+     "es": "Entrada general",
+     "en": "General admission",
+     "desc": {
+      "es": "Entrada en la puerta de la noche; el precio del día se ve en Esta noche y se paga en el local.",
+      "en": "Door entry for the night; tonight's price is shown under Tonight and paid at the venue."
+     },
+     "kind": "cover",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Entrada"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "mesa",
+    "boton2": "llegar",
+    "pide": {
+     "personas": "req",
+     "noche": "req",
+     "hora_llegada": "opt",
+     "ocasion": "opt",
+     "edad_ok": "req",
+     "horas": "opt"
+    },
+    "datos_negocio": [
+     "licencia_plcb",
+     "edad_18",
+     "edad_21",
+     "cover",
+     "karaoke",
+     "salas_privadas",
+     "sonido_y_luces",
+     "estacionamiento"
+    ],
+    "secciones": [
+     {
+      "es": "Por hora",
+      "en": "By the hour"
+     },
+     {
+      "es": "Mesas",
+      "en": "Tables"
+     },
+     {
+      "es": "Noches especiales",
+      "en": "Special nights"
+     },
+     {
+      "es": "Entrada",
+      "en": "Entry"
+     }
+    ],
+    "nota_perfil": "Botón Reservar: la sala por hora y la mesa frente al escenario son lo que más se aparta; la noche especial va por Eventos y la entrada solo se muestra.",
+    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
+    "dudas": [
+     "¿Los karaokes latinos de la zona tienen salas privadas por hora o solo karaoke en el bar?",
+     "¿La sala por hora lleva también consumo mínimo, como la mesa?"
+    ],
+    "servicios_sin_forma": [
+     {
+      "key": "sala_pequena_por_hora",
+      "es": "Sala pequeña (por hora)",
+      "en": "Small karaoke room (hourly)",
+      "desc": {
+       "es": "Sala privada de karaoke para hasta 6 personas, con pantalla y micrófonos, que se reserva por hora.",
+       "en": "Private karaoke room for up to 6 people, with screen and microphones, booked by the hour."
+      },
+      "kind": "hora",
+      "dur": 60,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Por hora",
+       "forma": "hora",
+       "grupos": [
+        {
+         "k": "horas",
+         "es": "Tiempo",
+         "en": "Time"
+        }
+       ],
+       "marcas": [
+        "privado"
+       ]
+      }
+     },
+     {
+      "key": "sala_mediana_por_hora",
+      "es": "Sala mediana (por hora)",
+      "en": "Medium karaoke room (hourly)",
+      "desc": {
+       "es": "Sala privada de karaoke para hasta 12 personas, con pantalla y micrófonos, que se reserva por hora.",
+       "en": "Private karaoke room for up to 12 people, with screen and microphones, booked by the hour."
+      },
+      "kind": "hora",
+      "dur": 60,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Por hora",
+       "forma": "hora",
+       "grupos": [
+        {
+         "k": "horas",
+         "es": "Tiempo",
+         "en": "Time"
+        }
+       ],
+       "marcas": [
+        "privado"
+       ]
+      }
+     },
+     {
+      "key": "sala_privada_grande_por_hora",
+      "es": "Sala privada grande (por hora)",
+      "en": "Large private karaoke room (hourly)",
+      "desc": {
+       "es": "Sala privada de karaoke para hasta 20 personas, con pantalla y micrófonos, que se reserva por hora.",
+       "en": "Private karaoke room for up to 20 people, with screen and microphones, booked by the hour."
+      },
+      "kind": "hora",
+      "dur": 60,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Por hora",
+       "forma": "hora",
+       "grupos": [
+        {
+         "k": "horas",
+         "es": "Tiempo",
+         "en": "Time"
+        }
+       ],
+       "marcas": [
+        "privado"
+       ]
+      }
+     },
+     {
+      "key": "sala_para_cumpleanos_por_hora",
+      "es": "Sala para cumpleaños (por hora)",
+      "en": "Birthday karaoke room (hourly)",
+      "desc": {
+       "es": "Sala privada de karaoke para festejar tu cumpleaños con tu grupo, que se reserva por hora.",
+       "en": "Private karaoke room to celebrate your birthday with your group, booked by the hour."
+      },
+      "kind": "hora",
+      "dur": 60,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Por hora",
+       "forma": "hora",
+       "grupos": [
+        {
+         "k": "tam_sala",
+         "es": "Tamaño de la sala",
+         "en": "Room size"
+        },
+        {
+         "k": "horas",
+         "es": "Tiempo",
+         "en": "Time"
+        }
+       ],
+       "marcas": [
+        "privado"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-NOCHE-13",
+   "nombre": "Billar",
+   "familia": "juego",
+   "cta": "reservar",
+   "kinds": [
+    "mesa",
+    "evento",
+    "cover"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Anfitrión",
+    "en": "Host"
+   },
+   "servicios": [
+    {
+     "key": "mesa_grande_para_grupo",
+     "es": "Mesa grande para grupo",
+     "en": "Large table for a group",
+     "desc": {
+      "es": "Mesa grande junto a las mesas de billar; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Large table next to the pool tables; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+     },
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Mesas",
       "grupos": [
        {
         "k": "personas",
@@ -6053,14 +4841,82 @@
      }
     },
     {
-     "key": "lista_de_invitados",
-     "es": "Lista de invitados",
-     "en": "Guest list",
+     "key": "mesa_de_cumpleanos",
+     "es": "Mesa de cumpleaños",
+     "en": "Birthday table",
      "desc": {
-      "es": "Lista gratis de la noche para anotarte antes de llegar; la hora límite la fija el local.",
-      "en": "Free guest list for the night so you can sign up before you arrive; the venue sets the cutoff time."
+      "es": "Mesa para tu cumpleaños con tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Table for your birthday with your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
      },
-     "kind": "lista",
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Vas a traer pastel o decoración?",
+       "en": "Are you bringing a cake or decorations?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Mesas",
+      "grupos": [
+       {
+        "k": "personas",
+        "es": "Personas",
+        "en": "Party size"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo"
+      ]
+     }
+    },
+    {
+     "key": "mesa_de_billar_para_torneo",
+     "es": "Mesa de billar para torneo",
+     "en": "Pool table for tournament night",
+     "desc": {
+      "es": "Mesa de billar para la noche de torneo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Pool table for tournament night; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+     },
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Juegas individual o en pareja?",
+       "en": "Singles or doubles?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Torneos",
+      "marcas": [
+       "consumo_minimo"
+      ]
+     }
+    },
+    {
+     "key": "torneo_de_billar_con_boleto",
+     "es": "Torneo de billar con boleto",
+     "en": "Pool tournament ticket",
+     "desc": {
+      "es": "Boleto o inscripción de un torneo de billar del local, que se compra en Eventos con su fecha.",
+      "en": "Entry ticket for a pool tournament at the venue, bought through Events with its date."
+     },
+     "kind": "evento",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Torneos"
+     }
+    },
+    {
+     "key": "entrada_general",
+     "es": "Entrada general",
+     "en": "General admission",
+     "desc": {
+      "es": "Entrada en la puerta de la noche; el precio del día se ve en Esta noche y se paga en el local.",
+      "en": "Door entry for the night; tonight's price is shown under Tonight and paid at the venue."
+     },
+     "kind": "cover",
      "dur": null,
      "preguntas": [],
      "fuera": {
@@ -6069,41 +4925,317 @@
     }
    ],
    "fuera": {
-    "boton": "lista_mesas",
+    "boton": "mesa",
     "boton2": "llegar",
     "pide": {
      "personas": "req",
      "noche": "req",
      "hora_llegada": "opt",
      "ocasion": "opt",
-     "edad_ok": "req"
+     "edad_ok": "req",
+     "horas": "opt"
     },
     "datos_negocio": [
      "licencia_plcb",
+     "edad_18",
      "edad_21",
-     "mesas_vip",
-     "salas_privadas",
-     "dj_residente",
-     "codigo_vestimenta",
+     "cover",
+     "pantallas_deportes",
+     "estacionamiento",
      "accesible",
      "capacidad"
     ],
     "secciones": [
      {
-      "es": "VIP",
-      "en": "VIP"
+      "es": "Por hora",
+      "en": "By the hour"
      },
      {
       "es": "Mesas",
       "en": "Tables"
      },
      {
+      "es": "Torneos",
+      "en": "Tournaments"
+     },
+     {
       "es": "Entrada",
       "en": "Entry"
      }
     ],
-    "nota_perfil": "Botón Lista y mesas: la mesa VIP se aparta con depósito y el mínimo y las botellas se pagan en el local.",
-    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID. Mesa VIP con botella: licencia y edad21, el depósito no compra botellas y, si cuenta contra el mínimo, decide el abogado antes de abrir (BQ, CA). Sin bengalas, show de botella ni marcas de licor."
+    "nota_perfil": "Botón Reservar: la mesa de billar por hora es lo que más se pide; la mesa del grupo, el torneo y la entrada van aparte.",
+    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
+    "dudas": [
+     "¿Añadimos mesa de carambola o tres bandas, que juegan mucho colombianos, peruanos y ecuatorianos?"
+    ],
+    "servicios_sin_forma": [
+     {
+      "key": "mesa_de_billar_por_hora",
+      "es": "Mesa de billar (por hora)",
+      "en": "Pool table (hourly)",
+      "desc": {
+       "es": "Mesa de billar con tacos y bolas para jugar con tu grupo, que se reserva por hora.",
+       "en": "Pool table with cues and balls to play with your group, booked by the hour."
+      },
+      "kind": "hora",
+      "dur": 60,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Por hora",
+       "forma": "hora",
+       "grupos": [
+        {
+         "k": "horas",
+         "es": "Tiempo",
+         "en": "Time"
+        }
+       ]
+      }
+     },
+     {
+      "key": "mesa_de_billar_profesional_por_hora",
+      "es": "Mesa de billar profesional (por hora)",
+      "en": "Pro-size pool table (hourly)",
+      "desc": {
+       "es": "Mesa de billar de 9 pies, medida de torneo, con tacos y bolas, que se reserva por hora.",
+       "en": "Nine-foot tournament-size pool table with cues and balls, booked by the hour."
+      },
+      "kind": "hora",
+      "dur": 60,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Por hora",
+       "forma": "hora",
+       "grupos": [
+        {
+         "k": "horas",
+         "es": "Tiempo",
+         "en": "Time"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-NOCHE-14",
+   "nombre": "Bar de juegos",
+   "familia": "juego",
+   "cta": "reservar",
+   "kinds": [
+    "mesa",
+    "evento",
+    "cover"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Anfitrión",
+    "en": "Host"
+   },
+   "servicios": [
+    {
+     "key": "mesa_para_el_grupo",
+     "es": "Mesa para el grupo",
+     "en": "Group table",
+     "desc": {
+      "es": "Mesa apartada para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Table held for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+     },
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Mesas",
+      "grupos": [
+       {
+        "k": "personas",
+        "es": "Personas",
+        "en": "Party size"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo"
+      ]
+     }
+    },
+    {
+     "key": "mesa_de_cumpleanos",
+     "es": "Mesa de cumpleaños",
+     "en": "Birthday table",
+     "desc": {
+      "es": "Mesa para tu cumpleaños con tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+      "en": "Table for your birthday with your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+     },
+     "kind": "mesa",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Vas a traer pastel o decoración?",
+       "en": "Are you bringing a cake or decorations?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Mesas",
+      "grupos": [
+       {
+        "k": "personas",
+        "es": "Personas",
+        "en": "Party size"
+       }
+      ],
+      "marcas": [
+       "consumo_minimo"
+      ]
+     }
+    },
+    {
+     "key": "torneo_con_boleto",
+     "es": "Torneo con boleto",
+     "en": "Tournament ticket",
+     "desc": {
+      "es": "Boleto o inscripción de un torneo de dominó, billar o dardos del local, que se compra en Eventos con su fecha.",
+      "en": "Entry ticket for a domino, pool or darts tournament at the venue, bought through Events with its date."
+     },
+     "kind": "evento",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Torneos"
+     }
+    },
+    {
+     "key": "entrada_general",
+     "es": "Entrada general",
+     "en": "General admission",
+     "desc": {
+      "es": "Entrada en la puerta de la noche; el precio del día se ve en Esta noche y se paga en el local.",
+      "en": "Door entry for the night; tonight's price is shown under Tonight and paid at the venue."
+     },
+     "kind": "cover",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Entrada"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "mesa",
+    "boton2": "llegar",
+    "pide": {
+     "personas": "req",
+     "noche": "req",
+     "hora_llegada": "opt",
+     "ocasion": "opt",
+     "edad_ok": "req",
+     "horas": "opt"
+    },
+    "datos_negocio": [
+     "licencia_plcb",
+     "edad_18",
+     "edad_21",
+     "cover",
+     "pantallas_deportes",
+     "comida",
+     "estacionamiento",
+     "accesible"
+    ],
+    "secciones": [
+     {
+      "es": "Por hora",
+      "en": "By the hour"
+     },
+     {
+      "es": "Mesas",
+      "en": "Tables"
+     },
+     {
+      "es": "Torneos",
+      "en": "Tournaments"
+     },
+     {
+      "es": "Entrada",
+      "en": "Entry"
+     }
+    ],
+    "nota_perfil": "Botón Reservar: dominó, billar y dardos se apartan por hora; la mesa del grupo, el torneo y la entrada van aparte.",
+    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
+    "dudas": [
+     "¿Añadimos otros juegos por hora (ping pong, futbolín, consolas) o solo dominó, billar y dardos?"
+    ],
+    "servicios_sin_forma": [
+     {
+      "key": "mesa_de_domino_por_hora",
+      "es": "Mesa de dominó (por hora)",
+      "en": "Domino table (hourly)",
+      "desc": {
+       "es": "Mesa de dominó con sus fichas para jugar dos parejas, que se reserva por hora.",
+       "en": "Domino table with tiles for two teams of two, booked by the hour."
+      },
+      "kind": "hora",
+      "dur": 60,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Por hora",
+       "forma": "hora",
+       "grupos": [
+        {
+         "k": "horas",
+         "es": "Tiempo",
+         "en": "Time"
+        }
+       ]
+      }
+     },
+     {
+      "key": "mesa_de_billar_por_hora",
+      "es": "Mesa de billar (por hora)",
+      "en": "Pool table (hourly)",
+      "desc": {
+       "es": "Mesa de billar con tacos y bolas para jugar con tu grupo, que se reserva por hora.",
+       "en": "Pool table with cues and balls to play with your group, booked by the hour."
+      },
+      "kind": "hora",
+      "dur": 60,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Por hora",
+       "forma": "hora",
+       "grupos": [
+        {
+         "k": "horas",
+         "es": "Tiempo",
+         "en": "Time"
+        }
+       ]
+      }
+     },
+     {
+      "key": "pista_de_dardos_por_hora",
+      "es": "Pista de dardos (por hora)",
+      "en": "Dart lane (hourly)",
+      "desc": {
+       "es": "Pista de dardos con su tablero para jugar con tu grupo, que se reserva por hora.",
+       "en": "Dart lane with its board to play with your group, booked by the hour."
+      },
+      "kind": "hora",
+      "dur": 60,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Por hora",
+       "forma": "hora",
+       "grupos": [
+        {
+         "k": "horas",
+         "es": "Tiempo",
+         "en": "Time"
+        }
+       ]
+      }
+     }
+    ]
    }
   },
   {
@@ -6448,5 +5580,957 @@
    "evento": "Boleto (por Eventos)",
    "fecha": "Por fecha, se pide por mensaje"
   }
+ },
+ "apagado_abogado": {
+  "que_es": "Grupo ABOGADO (decisión del fundador del 22 dic, «Usa los tres grupos»): apagado hasta que un abogado lo revise. Los grupos PERMISO y NORMAL se cargan con su «control»; ver carga/tres-grupos.md.",
+  "subcategorias": [
+   {
+    "id": "NEG-NOCHE-20",
+    "nombre": "Noches temáticas",
+    "familia": "baile",
+    "cta": "reservar",
+    "kinds": [
+     "cover",
+     "lista",
+     "mesa",
+     "vip",
+     "evento"
+    ],
+    "ask": {},
+    "biz_fields": [],
+    "servicios": [
+     {
+      "key": "entrada_general",
+      "es": "Entrada general",
+      "en": "General admission",
+      "desc": {
+       "es": "Entrada en la puerta de la noche; el precio del día se ve en Esta noche y se paga en el local.",
+       "en": "Door entry for the night; tonight's price is shown under Tonight and paid at the venue."
+      },
+      "kind": "cover",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Entrada"
+      }
+     },
+     {
+      "key": "lista_de_invitados",
+      "es": "Lista de invitados",
+      "en": "Guest list",
+      "desc": {
+       "es": "Lista gratis de la noche para anotarte antes de llegar; la hora límite la fija el local.",
+       "en": "Free guest list for the night so you can sign up before you arrive; the venue sets the cutoff time."
+      },
+      "kind": "lista",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Entrada"
+      }
+     },
+     {
+      "key": "lista_de_cumpleanos",
+      "es": "Lista de cumpleaños",
+      "en": "Birthday guest list",
+      "desc": {
+       "es": "Lista gratis de la noche para tu cumpleaños y tu grupo; solo dices cuántos vienen, sin nombres.",
+       "en": "Free guest list for your birthday and your group; you only say how many are coming, no names."
+      },
+      "kind": "lista",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Entrada"
+      }
+     },
+     {
+      "key": "mesa_para_el_grupo",
+      "es": "Mesa para el grupo",
+      "en": "Group table",
+      "desc": {
+       "es": "Mesa apartada para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+       "en": "Table held for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+      },
+      "kind": "mesa",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Mesas",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "consumo_minimo"
+       ]
+      }
+     },
+     {
+      "key": "mesa_de_cumpleanos_tematica",
+      "es": "Mesa de cumpleaños temática",
+      "en": "Themed birthday table",
+      "desc": {
+       "es": "Mesa de cumpleaños en la noche temática; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+       "en": "Table for your birthday on the themed night; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+      },
+      "kind": "mesa",
+      "dur": null,
+      "preguntas": [
+       {
+        "es": "¿Vas a traer pastel o decoración?",
+        "en": "Are you bringing a cake or decorations?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Mesas",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "consumo_minimo"
+       ]
+      }
+     },
+     {
+      "key": "mesa_vip_tematica",
+      "es": "Mesa VIP temática",
+      "en": "Themed VIP table",
+      "desc": {
+       "es": "Mesa VIP para la noche temática con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
+       "en": "VIP table for the themed night with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
+      },
+      "kind": "vip",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "VIP",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "consumo_minimo"
+       ]
+      }
+     },
+     {
+      "key": "noche_tematica_con_boleto",
+      "es": "Noche temática con boleto",
+      "en": "Themed night ticket",
+      "desc": {
+       "es": "Boleto de una noche temática del local, que vive en Eventos con su fecha y su programa.",
+       "en": "Ticket for a themed night at the venue, listed in Events with its date and lineup."
+      },
+      "kind": "evento",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Noches especiales"
+      }
+     }
+    ],
+    "fuera": {
+     "boton": "lista_mesas",
+     "boton2": "llegar",
+     "pide": {
+      "personas": "req",
+      "noche": "req",
+      "hora_llegada": "opt",
+      "ocasion": "opt",
+      "edad_ok": "req"
+     },
+     "datos_negocio": [
+      "licencia_plcb",
+      "edad_21",
+      "cover",
+      "lista_invitados",
+      "mesas_vip",
+      "dj_residente",
+      "codigo_vestimenta"
+     ],
+     "secciones": [
+      {
+       "es": "Entrada",
+       "en": "Entry"
+      },
+      {
+       "es": "Mesas",
+       "en": "Tables"
+      },
+      {
+       "es": "VIP",
+       "en": "VIP"
+      },
+      {
+       "es": "Noches especiales",
+       "en": "Special nights"
+      }
+     ],
+     "nota_perfil": "Cada noche temática (retro, disfraces, de los 2000) es un evento aparte; aquí solo van las plantillas de entrada, lista, mesa y boleto.",
+     "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID. Noche de damas y toda noche temática: sin precio, lista ni entrada distinta por género y sin descuento de bebida (ley de derechos civiles de PA sin confirmar).",
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "La ley estatal de derechos civiles puede prohibir precio, lista o entrada distintos por género y descuentos de bebida por género (noche de damas); sin confirmar."
+      }
+     ]
+    },
+    "control": {
+     "grupo": "abogado",
+     "porque": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
+    }
+   },
+   {
+    "id": "NEG-NOCHE-12",
+    "nombre": "Salón de hookah",
+    "familia": "lounge",
+    "cta": "reservar",
+    "kinds": [
+     "mesa",
+     "vip",
+     "lista",
+     "evento"
+    ],
+    "ask": {},
+    "biz_fields": [],
+    "servicios": [
+     {
+      "key": "mesa_con_hookah",
+      "es": "Mesa con hookah",
+      "en": "Hookah table",
+      "desc": {
+       "es": "Mesa para tu grupo, solo 21+; el depósito solo aparta la mesa y la hookah se pide y se paga en el local.",
+       "en": "Table for your group, 21+ only; the deposit only holds the table and hookah is ordered and paid at the venue."
+      },
+      "kind": "mesa",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Mesas",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "edad21"
+       ],
+       "alias": "narguile, shisha"
+      }
+     },
+     {
+      "key": "mesa_para_el_grupo",
+      "es": "Mesa para el grupo",
+      "en": "Group table",
+      "desc": {
+       "es": "Mesa apartada para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+       "en": "Table held for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+      },
+      "kind": "mesa",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Mesas",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "consumo_minimo",
+        "edad21"
+       ]
+      }
+     },
+     {
+      "key": "mesa_de_cumpleanos",
+      "es": "Mesa de cumpleaños",
+      "en": "Birthday table",
+      "desc": {
+       "es": "Mesa para tu cumpleaños con tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+       "en": "Table for your birthday with your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+      },
+      "kind": "mesa",
+      "dur": null,
+      "preguntas": [
+       {
+        "es": "¿Vas a traer pastel o decoración?",
+        "en": "Are you bringing a cake or decorations?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Mesas",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "consumo_minimo",
+        "edad21"
+       ],
+       "alias": "cumpleaños"
+      }
+     },
+     {
+      "key": "sofa_privado_para_6",
+      "es": "Sofá privado para 6",
+      "en": "Private booth for 6",
+      "desc": {
+       "es": "Sofá privado para hasta 6 personas con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
+       "en": "Private booth for up to 6 with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
+      },
+      "kind": "vip",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "VIP",
+       "marcas": [
+        "consumo_minimo",
+        "privado",
+        "edad21"
+       ],
+       "alias": "sofá"
+      }
+     },
+     {
+      "key": "mesa_en_la_terraza",
+      "es": "Mesa en la terraza",
+      "en": "Terrace table",
+      "desc": {
+       "es": "Mesa al aire libre en la terraza; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+       "en": "Outdoor table on the terrace; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+      },
+      "kind": "mesa",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Mesas",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "consumo_minimo",
+        "edad21"
+       ]
+      }
+     },
+     {
+      "key": "lista_de_invitados",
+      "es": "Lista de invitados",
+      "en": "Guest list",
+      "desc": {
+       "es": "Lista gratis de la noche para anotarte antes de llegar; la hora límite la fija el local.",
+       "en": "Free guest list for the night so you can sign up before you arrive; the venue sets the cutoff time."
+      },
+      "kind": "lista",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Entrada",
+       "marcas": [
+        "edad21"
+       ]
+      }
+     },
+     {
+      "key": "noche_especial_con_boleto",
+      "es": "Noche especial con boleto",
+      "en": "Special night ticket",
+      "desc": {
+       "es": "Boleto de una noche especial del local, que vive en Eventos con su fecha y su programa.",
+       "en": "Ticket for a special night at the venue, listed in Events with its date and lineup."
+      },
+      "kind": "evento",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Noches especiales",
+       "marcas": [
+        "edad21"
+       ]
+      }
+     }
+    ],
+    "fuera": {
+     "boton": "lista_mesas",
+     "boton2": "llegar",
+     "pide": {
+      "personas": "req",
+      "noche": "req",
+      "hora_llegada": "opt",
+      "ocasion": "opt",
+      "edad_ok": "req"
+     },
+     "datos_negocio": [
+      "edad_21",
+      "hookah",
+      "salas_privadas",
+      "terraza",
+      "comida",
+      "accesible",
+      "capacidad",
+      "estacionamiento"
+     ],
+     "secciones": [
+      {
+       "es": "Mesas",
+       "en": "Tables"
+      },
+      {
+       "es": "VIP",
+       "en": "VIP"
+      },
+      {
+       "es": "Por hora",
+       "en": "By the hour"
+      },
+      {
+       "es": "Entrada",
+       "en": "Entry"
+      },
+      {
+       "es": "Noches especiales",
+       "en": "Special nights"
+      }
+     ],
+     "nota_perfil": "Botón Lista y mesas porque el salón se reserva por mesa o sala; la hookah no se vende en la app, solo se aparta el lugar.",
+     "sensible": "Tabaco: todo es solo 21+ (ley federal) con la marca edad21; la hookah se pide y se paga en el local, nunca por la app; la excepción de la ley de aire limpio de PA para estos salones está sin confirmar. Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
+     "dudas": [
+      "¿El salón de hookah es siempre 21+ o dejamos que tenga noches 18+ sin tabaco?",
+      "¿Los salones de hookah de la zona rentan sala por hora o solo apartan mesa?"
+     ],
+     "servicios_sin_forma": [
+      {
+       "key": "sala_privada_por_hora",
+       "es": "Sala privada (por hora)",
+       "en": "Private room (hourly)",
+       "desc": {
+        "es": "Sala cerrada para tu grupo, solo 21+, por las horas que elijas; el depósito solo aparta y la hookah se paga en el local.",
+        "en": "Private room for your group, 21+ only, for the hours you pick; the deposit only holds it and hookah is paid at the venue."
+       },
+       "kind": "hora",
+       "dur": 60,
+       "preguntas": [],
+       "fuera": {
+        "seccion": "Por hora",
+        "forma": "hora",
+        "grupos": [
+         {
+          "k": "tam_sala",
+          "es": "Tamaño de la sala",
+          "en": "Room size"
+         },
+         {
+          "k": "horas",
+          "es": "Tiempo",
+          "en": "Time"
+         }
+        ],
+        "marcas": [
+         "privado",
+         "edad21"
+        ]
+       }
+      }
+     ],
+     "normas": [
+      {
+       "ambito": "US",
+       "regla": "Edad mínima federal de 21 años para comprar productos de tabaco (Tobacco 21)."
+      },
+      {
+       "estado": "PA",
+       "regla": "La excepción de la ley estatal de aire limpio para salones de hookah está sin confirmar."
+      }
+     ]
+    },
+    "control": {
+     "grupo": "abogado",
+     "porque": "Salón de hookah es ejemplo literal del fundador para abogado: depende de cómo cada estado aplica su ley de aire limpio y del 21+ federal del tabaco."
+    }
+   },
+   {
+    "id": "NEG-NOCHE-21",
+    "nombre": "After-hours",
+    "familia": "baile",
+    "cta": "reservar",
+    "kinds": [
+     "cover",
+     "lista",
+     "mesa",
+     "vip",
+     "evento"
+    ],
+    "ask": {},
+    "biz_fields": [],
+    "servicios": [
+     {
+      "key": "entrada_general",
+      "es": "Entrada general",
+      "en": "General admission",
+      "desc": {
+       "es": "Entrada en la puerta de la noche; el precio del día se ve en Esta noche y se paga en el local.",
+       "en": "Door entry for the night; tonight's price is shown under Tonight and paid at the venue."
+      },
+      "kind": "cover",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Entrada",
+       "marcas": [
+        "sin_alcohol"
+       ]
+      }
+     },
+     {
+      "key": "lista_de_invitados",
+      "es": "Lista de invitados",
+      "en": "Guest list",
+      "desc": {
+       "es": "Lista gratis de la noche para anotarte antes de llegar; la hora límite la fija el local.",
+       "en": "Free guest list for the night so you can sign up before you arrive; the venue sets the cutoff time."
+      },
+      "kind": "lista",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Entrada",
+       "marcas": [
+        "sin_alcohol"
+       ]
+      }
+     },
+     {
+      "key": "mesa_para_seguir_la_noche",
+      "es": "Mesa para seguir la noche",
+      "en": "After-hours table",
+      "desc": {
+       "es": "Mesa sin alcohol para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+       "en": "Alcohol-free table for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+      },
+      "kind": "mesa",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Mesas",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "sin_alcohol",
+        "consumo_minimo"
+       ]
+      }
+     },
+     {
+      "key": "mesa_de_cumpleanos_de_madrugada",
+      "es": "Mesa de cumpleaños de madrugada",
+      "en": "Late-night birthday table",
+      "desc": {
+       "es": "Mesa sin alcohol para tu cumpleaños; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+       "en": "Alcohol-free table for your birthday; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+      },
+      "kind": "mesa",
+      "dur": null,
+      "preguntas": [
+       {
+        "es": "¿Vas a traer pastel o decoración?",
+        "en": "Are you bringing a cake or decorations?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Mesas",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "sin_alcohol",
+        "consumo_minimo"
+       ],
+       "alias": "cumpleaños"
+      }
+     },
+     {
+      "key": "mesa_vip_de_madrugada",
+      "es": "Mesa VIP de madrugada",
+      "en": "Late-night VIP table",
+      "desc": {
+       "es": "Mesa VIP sin alcohol con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
+       "en": "Alcohol-free VIP table with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
+      },
+      "kind": "vip",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "VIP",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "sin_alcohol",
+        "consumo_minimo"
+       ]
+      }
+     },
+     {
+      "key": "noche_especial_con_boleto",
+      "es": "Noche especial con boleto",
+      "en": "Special night ticket",
+      "desc": {
+       "es": "Boleto de una noche especial del local, que vive en Eventos con su fecha y su programa.",
+       "en": "Ticket for a special night at the venue, listed in Events with its date and lineup."
+      },
+      "kind": "evento",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Noches especiales",
+       "marcas": [
+        "sin_alcohol"
+       ]
+      }
+     }
+    ],
+    "fuera": {
+     "boton": "lista_mesas",
+     "boton2": "llegar",
+     "pide": {
+      "personas": "req",
+      "noche": "req",
+      "hora_llegada": "opt",
+      "ocasion": "opt",
+      "edad_ok": "req"
+     },
+     "datos_negocio": [
+      "edad_18",
+      "edad_21",
+      "cover",
+      "lista_invitados",
+      "mesas_vip",
+      "dj_residente",
+      "pista_de_baile",
+      "capacidad"
+     ],
+     "secciones": [
+      {
+       "es": "Entrada",
+       "en": "Entry"
+      },
+      {
+       "es": "Mesas",
+       "en": "Tables"
+      },
+      {
+       "es": "VIP",
+       "en": "VIP"
+      },
+      {
+       "es": "Noches especiales",
+       "en": "Special nights"
+      }
+     ],
+     "nota_perfil": "Familia baile con Lista y mesas; todo se marca sin alcohol porque en PA no se vende alcohol después de las 2:00.",
+     "sensible": "Todo servicio lleva sin_alcohol: en PA no se vende alcohol después de las 2:00 y los clientes salen a las 2:30; nada de trae tu botella ni de guardar licor entre 2 y 8 AM. Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
+     "dudas": [
+      "¿Dejamos la Mesa VIP de madrugada con mínimo, si en after-hours solo hay bebida sin alcohol y comida?"
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "No se vende alcohol después de las 2:00 y los clientes salen a las 2:30; por eso todo servicio lleva sin_alcohol y no se guarda licor entre 2 y 8 AM."
+      }
+     ]
+    },
+    "control": {
+     "grupo": "abogado",
+     "porque": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
+    }
+   },
+   {
+    "id": "NEG-NOCHE-24",
+    "nombre": "Servicio VIP",
+    "familia": "lounge",
+    "cta": "reservar",
+    "kinds": [
+     "vip",
+     "mesa",
+     "lista"
+    ],
+    "ask": {},
+    "biz_fields": [],
+    "servicios": [
+     {
+      "key": "mesa_vip_con_botella",
+      "es": "Mesa VIP con botella",
+      "en": "VIP bottle service table",
+      "desc": {
+       "es": "Mesa VIP solo 21+ con mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito no compra botellas.",
+       "en": "VIP table, 21+ only, with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit does not buy bottles."
+      },
+      "kind": "vip",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "VIP",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "consumo_minimo",
+        "licencia",
+        "edad21"
+       ],
+       "alias": "servicio de botella"
+      }
+     },
+     {
+      "key": "seccion_vip",
+      "es": "Sección VIP",
+      "en": "VIP section",
+      "desc": {
+       "es": "Sección VIP para tu grupo con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
+       "en": "VIP section for your group with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
+      },
+      "kind": "vip",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "VIP",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "consumo_minimo"
+       ]
+      }
+     },
+     {
+      "key": "mesa_reservada",
+      "es": "Mesa reservada",
+      "en": "Reserved table",
+      "desc": {
+       "es": "Mesa reservada para tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+       "en": "Reserved table for your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+      },
+      "kind": "mesa",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Mesas",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "consumo_minimo"
+       ]
+      }
+     },
+     {
+      "key": "mesa_de_cumpleanos",
+      "es": "Mesa de cumpleaños",
+      "en": "Birthday table",
+      "desc": {
+       "es": "Mesa para tu cumpleaños con tu grupo; el depósito aparta y, si hay mínimo antes de impuesto y propina, el mínimo se paga en el local.",
+       "en": "Table for your birthday with your group; the deposit only holds it, and any minimum spend before tax and tip is paid at the venue."
+      },
+      "kind": "mesa",
+      "dur": null,
+      "preguntas": [
+       {
+        "es": "¿Vas a traer pastel o decoración?",
+        "en": "Are you bringing a cake or decorations?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Mesas",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "consumo_minimo"
+       ],
+       "alias": "cumpleaños"
+      }
+     },
+     {
+      "key": "sofa_privado_para_6",
+      "es": "Sofá privado para 6",
+      "en": "Private booth for 6",
+      "desc": {
+       "es": "Sofá privado para hasta 6 personas con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
+       "en": "Private booth for up to 6 with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
+      },
+      "kind": "vip",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "VIP",
+       "marcas": [
+        "consumo_minimo",
+        "privado"
+       ],
+       "alias": "sofá"
+      }
+     },
+     {
+      "key": "sala_vip_privada",
+      "es": "Sala VIP privada",
+      "en": "Private VIP room",
+      "desc": {
+       "es": "Sala VIP cerrada para tu grupo con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
+       "en": "Private VIP room for your group with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
+      },
+      "kind": "vip",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "VIP",
+       "grupos": [
+        {
+         "k": "tam_sala",
+         "es": "Tamaño de la sala",
+         "en": "Room size"
+        }
+       ],
+       "marcas": [
+        "consumo_minimo",
+        "privado"
+       ]
+      }
+     },
+     {
+      "key": "mesa_vip_en_la_pista",
+      "es": "Mesa VIP en la pista",
+      "en": "VIP dance floor table",
+      "desc": {
+       "es": "Mesa VIP junto a la pista con consumo mínimo antes de impuesto y propina; el mínimo se paga en el local y el depósito solo aparta.",
+       "en": "VIP table by the dance floor with a minimum spend before tax and tip; the minimum is paid at the venue and the deposit only holds it."
+      },
+      "kind": "vip",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "VIP",
+       "grupos": [
+        {
+         "k": "personas",
+         "es": "Personas",
+         "en": "Party size"
+        }
+       ],
+       "marcas": [
+        "consumo_minimo"
+       ]
+      }
+     },
+     {
+      "key": "lista_de_invitados",
+      "es": "Lista de invitados",
+      "en": "Guest list",
+      "desc": {
+       "es": "Lista gratis de la noche para anotarte antes de llegar; la hora límite la fija el local.",
+       "en": "Free guest list for the night so you can sign up before you arrive; the venue sets the cutoff time."
+      },
+      "kind": "lista",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Entrada"
+      }
+     }
+    ],
+    "fuera": {
+     "boton": "lista_mesas",
+     "boton2": "llegar",
+     "pide": {
+      "personas": "req",
+      "noche": "req",
+      "hora_llegada": "opt",
+      "ocasion": "opt",
+      "edad_ok": "req"
+     },
+     "datos_negocio": [
+      "licencia_plcb",
+      "edad_21",
+      "mesas_vip",
+      "salas_privadas",
+      "dj_residente",
+      "codigo_vestimenta",
+      "accesible",
+      "capacidad"
+     ],
+     "secciones": [
+      {
+       "es": "VIP",
+       "en": "VIP"
+      },
+      {
+       "es": "Mesas",
+       "en": "Tables"
+      },
+      {
+       "es": "Entrada",
+       "en": "Entry"
+      }
+     ],
+     "nota_perfil": "Botón Lista y mesas: la mesa VIP se aparta con depósito y el mínimo y las botellas se pagan en el local.",
+     "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID. Mesa VIP con botella: licencia y edad21, el depósito no compra botellas y, si cuenta contra el mínimo, decide el abogado antes de abrir (BQ, CA). Sin bengalas, show de botella ni marcas de licor."
+    },
+    "control": {
+     "grupo": "abogado",
+     "porque": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
+    }
+   }
+  ]
  }
 }

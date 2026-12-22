@@ -3383,8 +3383,10 @@
         }
        ]
       },
-      "revisar": "Si un negocio puede cobrar por ayudar a llenar la FAFSA y qué avisos exige la ley federal.",
-      "fuente": "¿Se permite cobrar por la ayuda para llenar la FAFSA o solo se aceptan negocios que la den gratis?"
+      "control": {
+       "grupo": "abogado",
+       "porque": "Cobrar por ayudar con la FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso."
+      }
      },
      {
       "key": "correccion_de_la_fafsa",
@@ -3418,8 +3420,10 @@
         }
        ]
       },
-      "revisar": "Si un negocio puede cobrar por corregir una FAFSA y qué avisos exige la ley federal.",
-      "fuente": "¿Se permite cobrar por ayudar a llenar la FAFSA (siempre diciendo que la FAFSA es gratis), o solo se aceptan negocios que ayuden gratis?"
+      "control": {
+       "grupo": "abogado",
+       "porque": "Cobrar por corregir una FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso."
+      }
      }
     ],
     "servicios_sin_forma": [
@@ -3851,6 +3855,39 @@
      }
     },
     {
+     "key": "taller_de_educacion_para_compradores",
+     "es": "Taller de educación para compradores",
+     "en": "Homebuyer education workshop",
+     "desc": {
+      "es": "Sesión de educación sobre el proceso de compra, el presupuesto y el cuidado de una casa.",
+      "en": "Education session on the home buying process, budgeting and caring for a home."
+     },
+     "kind": "curso",
+     "dur": 120,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Talleres",
+      "marcas": [
+       "constancia",
+       "principiantes"
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "El certificado que piden los programas de compra solo lo da una agencia de consejería de vivienda aprobada por HUD; la aprobación es pública y se puede mostrar.",
+      "permiso": {
+       "tipo": "aprobación federal de agencia de consejería de vivienda de HUD",
+       "reglas": [
+        {
+         "ambito": "US"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "agencia_consejeria_vivienda_hud"
+      }
+     }
+    },
+    {
      "key": "como_evitar_fraudes_y_estafas",
      "es": "Cómo evitar fraudes y estafas",
      "en": "How to avoid fraud and scams",
@@ -3912,29 +3949,6 @@
     "dudas": [
      "¿El Taller de educación para compradores lo puede dar cualquier negocio o solo una agencia aprobada por HUD, que es la que da el certificado que piden los programas?"
     ],
-    "apagado_abogado": [
-     {
-      "key": "taller_de_educacion_para_compradores",
-      "es": "Taller de educación para compradores",
-      "en": "Homebuyer education workshop",
-      "desc": {
-       "es": "Sesión de educación sobre el proceso de compra, el presupuesto y el cuidado de una casa.",
-       "en": "Education session on the home buying process, budgeting and caring for a home."
-      },
-      "kind": "curso",
-      "dur": 120,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Talleres",
-       "marcas": [
-        "constancia",
-        "principiantes"
-       ]
-      },
-      "revisar": "Si solo una agencia aprobada por HUD puede dar la educación para compradores y emitir el certificado que piden los programas.",
-      "fuente": "¿El Taller de educación para compradores lo puede dar cualquier negocio o solo una agencia aprobada por HUD, que es la que da el certificado...?"
-     }
-    ],
     "servicios_sin_forma": [
      {
       "key": "sesion_individual_de_presupuesto",
@@ -3972,6 +3986,233 @@
      {
       "ambito": "US",
       "regla": "HUD: la agencia aprobada por HUD da el certificado de educación para compradores que piden los programas de vivienda."
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-EDU-48",
+   "nombre": "Coaching personal y de carrera",
+   "familia": "guia",
+   "cta": "reservar",
+   "kinds": [
+    "hora",
+    "mes"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Coach",
+    "en": "Coach"
+   },
+   "servicios": [
+    {
+     "key": "sesion_individual_de_coaching",
+     "es": "Sesión individual de coaching",
+     "en": "One-on-one coaching session",
+     "desc": {
+      "es": "Sesión privada para definir una meta de carrera o personal y los pasos para avanzar en ella.",
+      "en": "Private session to define a career or personal goal and the steps to move toward it."
+     },
+     "kind": "hora",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Qué meta quieres trabajar?",
+       "en": "Which goal do you want to work on?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Sesiones",
+      "grupos": [
+       {
+        "k": "duracion_ses",
+        "es": "Duración de la sesión",
+        "en": "Session length"
+       },
+       {
+        "k": "modalidad",
+        "es": "Modalidad",
+        "en": "Format"
+       }
+      ],
+      "marcas": [
+       "en_linea"
+      ],
+      "alias": "coach, mentoría"
+     }
+    },
+    {
+     "key": "curriculo_y_entrevistas",
+     "es": "Currículo y entrevistas",
+     "en": "Resume and interviews",
+     "desc": {
+      "es": "Sesión para armar o mejorar tu currículo y practicar las preguntas más comunes de una entrevista.",
+      "en": "Session to build or improve your resume and practice the most common interview questions."
+     },
+     "kind": "hora",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿A qué tipo de trabajo vas a aplicar?",
+       "en": "What kind of job will you apply for?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Carrera",
+      "grupos": [
+       {
+        "k": "modalidad",
+        "es": "Modalidad",
+        "en": "Format"
+       }
+      ],
+      "marcas": [
+       "en_linea"
+      ],
+      "alias": "resume, CV"
+     }
+    },
+    {
+     "key": "acompanamiento_mensual_de_metas",
+     "es": "Acompañamiento mensual de metas",
+     "en": "Monthly goal coaching",
+     "desc": {
+      "es": "Sesión semanal con tu coach, pagada por mes, con tareas entre una sesión y la siguiente.",
+      "en": "Weekly session with your coach, billed monthly, with tasks between sessions."
+     },
+     "kind": "mes",
+     "dur": 60,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Programas",
+      "grupos": [
+       {
+        "k": "modalidad",
+        "es": "Modalidad",
+        "en": "Format"
+       }
+      ],
+      "marcas": [
+       "en_linea"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "sesion",
+    "boton2": "inscribir",
+    "pide": {
+     "meta": "req",
+     "modalidad": "opt",
+     "horario": "opt",
+     "idioma": "opt"
+    },
+    "datos_negocio": [
+     "presencial",
+     "en_linea",
+     "hibrido",
+     "bilingue",
+     "clases_en_espanol",
+     "noche_y_sabado"
+    ],
+    "secciones": [
+     {
+      "es": "Sesiones",
+      "en": "Sessions"
+     },
+     {
+      "es": "Carrera",
+      "en": "Career"
+     },
+     {
+      "es": "Programas",
+      "en": "Programs"
+     }
+    ],
+    "nota_perfil": "Botón Reservar sesión porque el coaching es uno a uno en la agenda del coach; el programa mensual se inscribe aparte.",
+    "sensible": "Coaching no es terapia ni tratamiento de salud mental; no se piden datos de salud ni diagnósticos. No se promete empleo ni ascenso.",
+    "servicios_sin_forma": [
+     {
+      "key": "conversacion_inicial_de_coaching",
+      "es": "Conversación inicial de coaching",
+      "en": "Initial coaching conversation",
+      "desc": {
+       "es": "Conversación corta para conocer al coach, contarle tu meta y ver si se entienden.",
+       "en": "Short conversation to meet the coach, tell them your goal and see if you are a good fit."
+      },
+      "kind": "free",
+      "dur": 20,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Sesiones",
+       "forma": "free",
+       "marcas": [
+        "en_linea"
+       ]
+      }
+     },
+     {
+      "key": "plan_para_cambiar_de_carrera",
+      "es": "Plan para cambiar de carrera",
+      "en": "Career change plan",
+      "desc": {
+       "es": "Cita para revisar tus habilidades, explorar opciones de trabajo y armar un plan por etapas.",
+       "en": "Appointment to review your skills, explore job options and build a step-by-step plan."
+      },
+      "kind": "cons",
+      "dur": 60,
+      "preguntas": [
+       {
+        "es": "¿En qué trabajas ahora y qué quieres cambiar?",
+        "en": "What do you do now and what do you want to change?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Carrera",
+       "forma": "cons",
+       "grupos": [
+        {
+         "k": "modalidad",
+         "es": "Modalidad",
+         "en": "Format"
+        }
+       ],
+       "marcas": [
+        "en_linea"
+       ]
+      }
+     },
+     {
+      "key": "paquete_de_coaching",
+      "es": "Paquete de coaching",
+      "en": "Coaching package",
+      "desc": {
+       "es": "Paquete de sesiones privadas con el mismo coach para trabajar una meta con seguimiento.",
+       "en": "Package of private sessions with the same coach to work on a goal with follow-up."
+      },
+      "kind": "pack",
+      "dur": 60,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Programas",
+       "forma": "pack",
+       "grupos": [
+        {
+         "k": "sesiones",
+         "es": "Paquete",
+         "en": "Package"
+        },
+        {
+         "k": "modalidad",
+         "es": "Modalidad",
+         "en": "Format"
+        }
+       ],
+       "marcas": [
+        "en_linea"
+       ]
+      }
      }
     ]
    }
@@ -5109,44 +5350,6 @@
      }
     },
     {
-     "key": "como_abrir_tu_negocio_en_pensilvania",
-     "es": "Cómo abrir tu negocio en tu estado",
-     "en": "How to open your business in your state",
-     "desc": {
-      "es": "Curso con los pasos generales para abrir un negocio en tu estado, como orientación y no asesoría legal.",
-      "en": "Course on the general steps to open a business in your state, as guidance and not legal advice."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Qué tipo de negocio quieres abrir?",
-       "en": "What kind of business do you want to open?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Cursos",
-      "marcas": [
-       "constancia",
-       "plan_pagos"
-      ],
-      "normas": [
-       {
-        "estado": "PA",
-        "regla": "Curso sobre los pasos para abrir un negocio en Pensilvania; los registros y permisos son los del estado de PA.",
-        "texto_original": {
-         "es": "Cómo abrir tu negocio en Pensilvania",
-         "en": "How to open your business in Pennsylvania",
-         "desc": {
-          "es": "Curso con los pasos generales para abrir un negocio en Pensilvania, como orientación y no asesoría legal.",
-          "en": "Course on the general steps to open a business in Pennsylvania, as guidance and not legal advice."
-         }
-        }
-       }
-      ]
-     }
-    },
-    {
      "key": "ventas_para_tu_negocio",
      "es": "Ventas para tu negocio",
      "en": "Sales for your business",
@@ -5237,6 +5440,44 @@
         "k": "modalidad",
         "es": "Modalidad",
         "en": "Format"
+       }
+      ]
+     }
+    },
+    {
+     "key": "como_abrir_tu_negocio_en_pensilvania",
+     "es": "Cómo abrir tu negocio en tu estado",
+     "en": "How to open your business in your state",
+     "desc": {
+      "es": "Curso con los pasos generales para abrir un negocio en tu estado, como orientación y no asesoría legal.",
+      "en": "Course on the general steps to open a business in your state, as guidance and not legal advice."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Qué tipo de negocio quieres abrir?",
+       "en": "What kind of business do you want to open?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Cursos",
+      "marcas": [
+       "constancia",
+       "plan_pagos"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Curso sobre los pasos para abrir un negocio en Pensilvania; los registros y permisos son los del estado de PA.",
+        "texto_original": {
+         "es": "Cómo abrir tu negocio en Pensilvania",
+         "en": "How to open your business in Pennsylvania",
+         "desc": {
+          "es": "Curso con los pasos generales para abrir un negocio en Pensilvania, como orientación y no asesoría legal.",
+          "en": "Course on the general steps to open a business in Pennsylvania, as guidance and not legal advice."
+         }
+        }
        }
       ]
      }
@@ -5544,6 +5785,293 @@
       "fuera": {
        "seccion": "Cursos",
        "forma": "free"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-EDU-47",
+   "nombre": "Oratoria",
+   "familia": "guia",
+   "cta": "reservar",
+   "kinds": [
+    "mes",
+    "curso",
+    "hora",
+    "clase"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Instructor",
+    "en": "Instructor"
+   },
+   "servicios": [
+    {
+     "key": "club_de_oratoria_semanal",
+     "es": "Club de oratoria semanal",
+     "en": "Weekly public speaking club",
+     "desc": {
+      "es": "Grupo que se reúne cada semana para practicar discursos cortos y recibir comentarios del instructor.",
+      "en": "Group that meets weekly to practice short speeches and get feedback from the instructor."
+     },
+     "kind": "mes",
+     "dur": 90,
+     "preguntas": [
+      {
+       "es": "¿Has hablado frente a un grupo antes?",
+       "en": "Have you spoken in front of a group before?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Grupos",
+      "grupos": [
+       {
+        "k": "modalidad",
+        "es": "Modalidad",
+        "en": "Format"
+       }
+      ],
+      "marcas": [
+       "prueba_gratis",
+       "principiantes"
+      ]
+     }
+    },
+    {
+     "key": "oratoria_desde_cero",
+     "es": "Oratoria desde cero",
+     "en": "Public speaking from scratch",
+     "desc": {
+      "es": "Curso para organizar tus ideas, usar la voz y el cuerpo y hablar frente a un grupo.",
+      "en": "Course to organize your ideas, use your voice and body and speak in front of a group."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Para qué quieres hablar mejor en público?",
+       "en": "What do you want to speak better in public for?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Grupos",
+      "marcas": [
+       "constancia",
+       "plan_pagos",
+       "principiantes"
+      ]
+     }
+    },
+    {
+     "key": "presentaciones_para_el_trabajo",
+     "es": "Presentaciones para el trabajo",
+     "en": "Presentations for work",
+     "desc": {
+      "es": "Curso para armar y dar presentaciones claras ante tu equipo, tus clientes o tu jefe.",
+      "en": "Course to build and give clear presentations to your team, your clients or your boss."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Qué tipo de presentación necesitas dar?",
+       "en": "What kind of presentation do you need to give?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Grupos",
+      "marcas": [
+       "constancia",
+       "plan_pagos"
+      ]
+     }
+    },
+    {
+     "key": "oratoria_en_ingles",
+     "es": "Oratoria en inglés",
+     "en": "Public speaking in English",
+     "desc": {
+      "es": "Curso para preparar y dar presentaciones en inglés en el trabajo, con práctica de pronunciación y ritmo.",
+      "en": "Course to prepare and give presentations in English at work, with pronunciation and pacing practice."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Cómo te sientes hoy al hablar en inglés?",
+       "en": "How comfortable are you speaking English today?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Grupos",
+      "marcas": [
+       "constancia",
+       "plan_pagos"
+      ]
+     }
+    },
+    {
+     "key": "clase_privada_de_oratoria",
+     "es": "Clase privada de oratoria",
+     "en": "Private public speaking lesson",
+     "desc": {
+      "es": "Sesión privada por hora para practicar tu discurso, tu presentación o tu voz con comentarios del instructor.",
+      "en": "Private one-hour session to practice your speech, presentation or voice with instructor feedback."
+     },
+     "kind": "hora",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Qué quieres practicar?",
+       "en": "What do you want to practice?"
+      },
+      {
+       "es": "¿Tienes una fecha para tu presentación?",
+       "en": "Do you have a date for your presentation?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Clases privadas",
+      "grupos": [
+       {
+        "k": "duracion_ses",
+        "es": "Duración de la sesión",
+        "en": "Session length"
+       },
+       {
+        "k": "modalidad",
+        "es": "Modalidad",
+        "en": "Format"
+       }
+      ]
+     }
+    },
+    {
+     "key": "discurso_para_una_ocasion_especial",
+     "es": "Discurso para una ocasión especial",
+     "en": "Speech for a special occasion",
+     "desc": {
+      "es": "Clase para escribir y practicar un discurso para una boda, unos quince años o un homenaje.",
+      "en": "Class to write and practice a speech for a wedding, a quinceañera or a tribute."
+     },
+     "kind": "clase",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Para qué ocasión es el discurso?",
+       "en": "What occasion is the speech for?"
+      },
+      {
+       "es": "¿Qué fecha tiene el evento?",
+       "en": "What is the date of the event?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Clases privadas",
+      "grupos": [
+       {
+        "k": "modalidad",
+        "es": "Modalidad",
+        "en": "Format"
+       }
+      ]
+     }
+    },
+    {
+     "key": "oratoria_para_jovenes",
+     "es": "Oratoria para jóvenes",
+     "en": "Public speaking for teens",
+     "desc": {
+      "es": "Curso para jóvenes que quieren practicar cómo hablar frente a un grupo, con ejercicios de voz y juegos.",
+      "en": "Course for teens who want to practice speaking in front of a group, with voice exercises and games."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿En qué grado está quien va a tomar el curso?",
+       "en": "What grade is the student in?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Grupos",
+      "marcas": [
+       "constancia",
+       "plan_pagos",
+       "menores",
+       "principiantes"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "inscribir",
+    "boton2": "sesion",
+    "pide": {
+     "meta": "opt",
+     "experiencia": "opt",
+     "idioma": "opt",
+     "modalidad": "opt",
+     "horario": "opt",
+     "edad_rango": "opt",
+     "grado": "opt"
+    },
+    "datos_negocio": [
+     "presencial",
+     "en_linea",
+     "bilingue",
+     "clases_en_espanol",
+     "grupos_pequenos",
+     "atiende_ninos",
+     "antecedentes_equipo",
+     "plan_pagos"
+    ],
+    "secciones": [
+     {
+      "es": "Grupos",
+      "en": "Groups"
+     },
+     {
+      "es": "Clases privadas",
+      "en": "Private lessons"
+     }
+    ],
+    "nota_perfil": "Inscribir para el club y los cursos; Reservar sesión para la práctica privada (hasta tener el Flujo M cae a Llamar).",
+    "sensible": "Coaching de oratoria, no terapia ni tratamiento de salud mental; el curso para jóvenes sigue la regla de datos de menores.",
+    "servicios_sin_forma": [
+     {
+      "key": "paquete_de_sesiones_de_oratoria",
+      "es": "Paquete de sesiones de oratoria",
+      "en": "Public speaking session package",
+      "desc": {
+       "es": "Paquete de sesiones privadas para avanzar paso a paso en tu forma de hablar en público.",
+       "en": "Package of private sessions to improve your public speaking step by step."
+      },
+      "kind": "pack",
+      "dur": 60,
+      "preguntas": [
+       {
+        "es": "¿Qué meta tienes con tus sesiones?",
+        "en": "What goal do you have for your sessions?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Clases privadas",
+       "forma": "pack",
+       "grupos": [
+        {
+         "k": "sesiones",
+         "es": "Paquete",
+         "en": "Package"
+        },
+        {
+         "k": "modalidad",
+         "es": "Modalidad",
+         "en": "Format"
+        }
+       ]
       }
      }
     ]
@@ -6616,1345 +7144,6 @@
    }
   },
   {
-   "id": "NEG-EDU-23",
-   "nombre": "Escuela de barbería",
-   "familia": "belleza",
-   "cta": "reservar",
-   "kinds": [
-    "curso",
-    "hora"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Instructor",
-    "en": "Instructor"
-   },
-   "servicios": [
-    {
-     "key": "barberia_curso_completo",
-     "es": "Barbería: curso completo",
-     "en": "Barbering: full program",
-     "desc": {
-      "es": "Programa completo de barbería con las horas que pide la junta de barberos para la licencia, con práctica en clientes.",
-      "en": "Full barbering program with the hours the barber board requires for the license, with practice on clients."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Ya cursaste horas de barbería en otra escuela?",
-       "en": "Have you already taken barbering hours at another school?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Programas",
-      "marcas": [
-       "oficial",
-       "examen_aparte",
-       "plan_pagos",
-       "principiantes"
-      ]
-     }
-    },
-    {
-     "key": "degradados_y_diseno",
-     "es": "Degradados y diseño",
-     "en": "Fades and designs",
-     "desc": {
-      "es": "Curso de degradados, líneas y diseños a máquina y navaja, con práctica en modelos.",
-      "en": "Course on fades, line-ups and clipper and razor designs, with practice on models."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Ya cortas pelo o empiezas desde cero?",
-       "en": "Do you already cut hair or are you starting from scratch?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Cursos cortos",
-      "marcas": [
-       "constancia",
-       "plan_pagos"
-      ]
-     }
-    },
-    {
-     "key": "curso_corto_de_corte_para_principiantes",
-     "es": "Curso corto de corte para principiantes",
-     "en": "Short beginner haircut course",
-     "desc": {
-      "es": "Curso corto de corte con máquina y tijera que da constancia del curso; no es la licencia de barbero.",
-      "en": "Short clipper and scissor cutting course with a certificate of completion; it is not a barber license."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cursos cortos",
-      "marcas": [
-       "constancia",
-       "principiantes",
-       "plan_pagos"
-      ]
-     }
-    },
-    {
-     "key": "repaso_para_el_examen_estatal",
-     "es": "Repaso para el examen estatal",
-     "en": "State exam review",
-     "desc": {
-      "es": "Repaso de la parte escrita y práctica del examen estatal de barbero; el examen se paga aparte.",
-      "en": "Review of the written and practical parts of the state barber exam; the exam is paid separately."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Tienes ya fecha para tu examen?",
-       "en": "Do you already have a date for your exam?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Examen estatal",
-      "marcas": [
-       "examen_aparte",
-       "constancia"
-      ]
-     }
-    },
-    {
-     "key": "afeitado_y_arreglo_de_barba_con_navaja",
-     "es": "Afeitado y arreglo de barba con navaja",
-     "en": "Razor shave and beard grooming",
-     "desc": {
-      "es": "Curso de afeitado clásico, contorno y arreglo de barba con navaja, con las normas de higiene.",
-      "en": "Course on classic razor shaves, beard shaping and line-ups, with sanitation standards."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cursos cortos",
-      "marcas": [
-       "constancia"
-      ]
-     }
-    },
-    {
-     "key": "cortes_para_cabello_rizado_y_afro",
-     "es": "Cortes para cabello rizado y afro",
-     "en": "Curly and afro hair cuts",
-     "desc": {
-      "es": "Curso de corte y definición para cabello rizado, afro y texturizado, con práctica en modelos.",
-      "en": "Course on cutting and shaping curly, afro and textured hair, with practice on models."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cursos cortos",
-      "marcas": [
-       "constancia"
-      ]
-     }
-    },
-    {
-     "key": "programa_de_instructor_de_barberia",
-     "es": "Programa de instructor de barbería",
-     "en": "Barber teacher program",
-     "desc": {
-      "es": "Programa para barberos con licencia que quieren enseñar, con las horas que pide la junta de barberos.",
-      "en": "Program for licensed barbers who want to teach, with the hours the barber board requires."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Ya tienes tu licencia de barbero?",
-       "en": "Do you already have your barber license?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Programas",
-      "marcas": [
-       "oficial",
-       "examen_aparte",
-       "plan_pagos"
-      ]
-     }
-    },
-    {
-     "key": "clase_privada_de_degradados",
-     "es": "Clase privada de degradados",
-     "en": "Private fade lesson",
-     "desc": {
-      "es": "Clase uno a uno para practicar degradados y líneas con un instructor.",
-      "en": "One-on-one lesson to practice fades and line-ups with an instructor."
-     },
-     "kind": "hora",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Qué quieres practicar en la clase?",
-       "en": "What do you want to practice in the lesson?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Clases privadas",
-      "grupos": [
-       {
-        "k": "duracion_ses",
-        "es": "Duración de la sesión",
-        "en": "Session length"
-       }
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "inscribir",
-    "boton2": "cita",
-    "pide": {
-     "horas_previas": "opt",
-     "horario": "opt",
-     "meta": "opt"
-    },
-    "datos_negocio": [
-     "presencial",
-     "licencia_junta",
-     "plan_pagos",
-     "noche_y_sabado",
-     "clases_en_espanol",
-     "bilingue",
-     "grupos_pequenos",
-     "equipo_incluido"
-    ],
-    "secciones": [
-     {
-      "es": "Programas",
-      "en": "Programs"
-     },
-     {
-      "es": "Cursos cortos",
-      "en": "Short courses"
-     },
-     {
-      "es": "Examen estatal",
-      "en": "State exam"
-     },
-     {
-      "es": "Admisión y evaluación",
-      "en": "Admissions and review"
-     },
-     {
-      "es": "Clases privadas",
-      "en": "Private lessons"
-     }
-    ],
-    "nota_perfil": "Inscribir con su total (la matrícula aparta el cupo) y cita para visitar la escuela. Las horas que pide la licencia de barbero se muestran solo como dato del programa.",
-    "sensible": "Barbería va con la junta de barbería, nunca con la de cosmetología. Oficial solo con la escuela aprobada y verificada; las horas de la licencia son un dato del curso, no una promesa de terminar a tiempo. Los cursos cortos dan constancia del negocio, no licencia ni horas válidas. El examen estatal se paga aparte.",
-    "servicios_sin_forma": [
-     {
-      "key": "visita_de_admision",
-      "es": "Visita de admisión",
-      "en": "Admissions visit",
-      "desc": {
-       "es": "Recorrido por la escuela y conversación sobre el programa, los horarios y cómo inscribirte.",
-       "en": "Tour of the school and a talk about the program, schedules and how to enroll."
-      },
-      "kind": "cons",
-      "dur": 45,
-      "preguntas": [
-       {
-        "es": "¿Cuándo te gustaría empezar?",
-        "en": "When would you like to start?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Admisión y evaluación",
-       "forma": "cons"
-      }
-     },
-     {
-      "key": "evaluacion_de_horas_previas",
-      "es": "Evaluación de horas previas",
-      "en": "Prior hours review",
-      "desc": {
-       "es": "Revisión de las horas que ya cursaste en otra escuela para ver si se pueden transferir; la escuela decide.",
-       "en": "Review of the hours you completed at another school to see whether they can transfer; the school decides."
-      },
-      "kind": "cons",
-      "dur": 30,
-      "preguntas": [
-       {
-        "es": "¿Cuántas horas cursaste, más o menos?",
-        "en": "About how many hours have you completed?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Admisión y evaluación",
-       "forma": "cons"
-      }
-     },
-     {
-      "key": "paquete_de_clases_privadas",
-      "es": "Paquete de clases privadas",
-      "en": "Private lesson package",
-      "desc": {
-       "es": "Paquete de sesiones uno a uno con un instructor para reforzar la técnica que necesites.",
-       "en": "Package of one-on-one sessions with an instructor to strengthen the technique you need."
-      },
-      "kind": "pack",
-      "dur": 60,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Clases privadas",
-       "forma": "pack",
-       "grupos": [
-        {
-         "k": "sesiones",
-         "es": "Paquete",
-         "en": "Package"
-        }
-       ]
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-EDU-24",
-   "nombre": "Escuela de cosmetología",
-   "familia": "belleza",
-   "cta": "reservar",
-   "kinds": [
-    "curso",
-    "hora"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Instructor",
-    "en": "Instructor"
-   },
-   "servicios": [
-    {
-     "key": "cosmetologia_programa_completo",
-     "es": "Cosmetología: programa completo",
-     "en": "Cosmetology: full program",
-     "desc": {
-      "es": "Programa completo de cosmetología con las horas que pide la junta de cosmetología para la licencia, con práctica en clientes.",
-      "en": "Full cosmetology program with the hours the cosmetology board requires for the license, with practice on clients."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Ya cursaste horas de cosmetología en otra escuela?",
-       "en": "Have you already taken cosmetology hours at another school?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Programas",
-      "marcas": [
-       "oficial",
-       "examen_aparte",
-       "plan_pagos",
-       "principiantes"
-      ]
-     }
-    },
-    {
-     "key": "color_y_decoloracion",
-     "es": "Color y decoloración",
-     "en": "Color and lightening",
-     "desc": {
-      "es": "Curso de tinte, mechas, balayage y decoloración con teoría del color y práctica en modelos.",
-      "en": "Course on tint, highlights, balayage and lightening with color theory and practice on models."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Ya aplicas color o empiezas desde cero?",
-       "en": "Do you already apply color or are you starting from scratch?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Cursos cortos",
-      "marcas": [
-       "constancia",
-       "plan_pagos"
-      ]
-     }
-    },
-    {
-     "key": "corte_y_estilismo_del_cabello",
-     "es": "Corte y estilismo del cabello",
-     "en": "Haircutting and styling",
-     "desc": {
-      "es": "Curso de cortes en capas, rectos y con navaja, con acabado con secador y práctica en modelos.",
-      "en": "Course on layered, blunt and razor cuts, with blow-dry finishing and practice on models."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cursos cortos",
-      "marcas": [
-       "constancia",
-       "principiantes",
-       "plan_pagos"
-      ]
-     }
-    },
-    {
-     "key": "curso_de_blower_dominicano",
-     "es": "Curso de blower dominicano",
-     "en": "Dominican blowout course",
-     "desc": {
-      "es": "Curso de lavado, rolos, blower de raíz y planchado para un acabado liso sin químicos, al estilo dominicano.",
-      "en": "Course on washing, rollers, root blow-dry and flat ironing for a smooth finish without chemicals."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cursos cortos",
-      "marcas": [
-       "constancia",
-       "principiantes"
-      ],
-      "alias": "secado y planchado"
-     }
-    },
-    {
-     "key": "alisados_y_tratamientos_de_keratina",
-     "es": "Alisados y tratamientos de keratina",
-     "en": "Smoothing and keratin treatments",
-     "desc": {
-      "es": "Curso de alisados, keratina y tratamientos químicos del cabello con las medidas de seguridad del salón.",
-      "en": "Course on smoothing, keratin and chemical hair treatments with salon safety measures."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cursos cortos",
-      "marcas": [
-       "constancia"
-      ]
-     }
-    },
-    {
-     "key": "peinados_de_fiesta_y_quinceanera",
-     "es": "Peinados de fiesta y quinceañera",
-     "en": "Party and quinceañera hairstyles",
-     "desc": {
-      "es": "Curso de recogidos, ondas y peinados de evento, con práctica en modelos.",
-      "en": "Course on updos, waves and event hairstyles, with practice on models."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cursos cortos",
-      "marcas": [
-       "constancia",
-       "plan_pagos"
-      ]
-     }
-    },
-    {
-     "key": "repaso_para_el_examen_de_cosmetologia",
-     "es": "Repaso para el examen de cosmetología",
-     "en": "Cosmetology exam review",
-     "desc": {
-      "es": "Repaso de la parte escrita y práctica del examen estatal de cosmetología; el examen se paga aparte.",
-      "en": "Review of the written and practical parts of the state cosmetology exam; the exam is paid separately."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Tienes ya fecha para tu examen?",
-       "en": "Do you already have a date for your exam?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Examen estatal",
-      "marcas": [
-       "examen_aparte",
-       "constancia"
-      ]
-     }
-    },
-    {
-     "key": "programa_de_instructor_de_cosmetologia",
-     "es": "Programa de instructor de cosmetología",
-     "en": "Cosmetology teacher program",
-     "desc": {
-      "es": "Programa para cosmetólogos con licencia que quieren enseñar, con las horas que pide la junta de cosmetología.",
-      "en": "Program for licensed cosmetologists who want to teach, with the hours the cosmetology board requires."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Ya tienes tu licencia de cosmetología?",
-       "en": "Do you already have your cosmetology license?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Programas",
-      "marcas": [
-       "oficial",
-       "examen_aparte",
-       "plan_pagos"
-      ]
-     }
-    },
-    {
-     "key": "clase_privada_de_peinado_y_color",
-     "es": "Clase privada de peinado y color",
-     "en": "Private styling and color lesson",
-     "desc": {
-      "es": "Clase uno a uno para practicar peinado, secado o color con un instructor.",
-      "en": "One-on-one lesson to practice styling, blow-drying or color with an instructor."
-     },
-     "kind": "hora",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Qué técnica quieres practicar?",
-       "en": "Which technique do you want to practice?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Clases privadas",
-      "grupos": [
-       {
-        "k": "duracion_ses",
-        "es": "Duración de la sesión",
-        "en": "Session length"
-       }
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "inscribir",
-    "boton2": "cita",
-    "pide": {
-     "horas_previas": "opt",
-     "horario": "opt",
-     "meta": "opt"
-    },
-    "datos_negocio": [
-     "presencial",
-     "licencia_junta",
-     "plan_pagos",
-     "noche_y_sabado",
-     "clases_en_espanol",
-     "bilingue",
-     "grupos_pequenos",
-     "equipo_incluido"
-    ],
-    "secciones": [
-     {
-      "es": "Programas",
-      "en": "Programs"
-     },
-     {
-      "es": "Cursos cortos",
-      "en": "Short courses"
-     },
-     {
-      "es": "Examen estatal",
-      "en": "State exam"
-     },
-     {
-      "es": "Admisión y evaluación",
-      "en": "Admissions and review"
-     },
-     {
-      "es": "Clases privadas",
-      "en": "Private lessons"
-     }
-    ],
-    "nota_perfil": "Inscribir con su total y cita para visitar la escuela. Las horas de la licencia se muestran como dato del programa.",
-    "sensible": "Cosmetología va con la junta de cosmetología, aparte de la de barbería. Oficial solo con la escuela aprobada y verificada; las horas son un dato del curso, no una promesa de terminar a tiempo. Los cursos cortos dan constancia, no licencia ni horas válidas. El examen estatal se paga aparte.",
-    "servicios_sin_forma": [
-     {
-      "key": "visita_de_admision",
-      "es": "Visita de admisión",
-      "en": "Admissions visit",
-      "desc": {
-       "es": "Recorrido por la escuela y conversación sobre el programa, los horarios y cómo inscribirte.",
-       "en": "Tour of the school and a talk about the program, schedules and how to enroll."
-      },
-      "kind": "cons",
-      "dur": 45,
-      "preguntas": [
-       {
-        "es": "¿Cuándo te gustaría empezar?",
-        "en": "When would you like to start?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Admisión y evaluación",
-       "forma": "cons"
-      }
-     },
-     {
-      "key": "evaluacion_de_horas_previas",
-      "es": "Evaluación de horas previas",
-      "en": "Prior hours review",
-      "desc": {
-       "es": "Revisión de las horas que ya cursaste en otra escuela para ver si se pueden transferir; la escuela decide.",
-       "en": "Review of the hours you completed at another school to see whether they can transfer; the school decides."
-      },
-      "kind": "cons",
-      "dur": 30,
-      "preguntas": [
-       {
-        "es": "¿Cuántas horas cursaste, más o menos?",
-        "en": "About how many hours have you completed?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Admisión y evaluación",
-       "forma": "cons"
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-EDU-25",
-   "nombre": "Curso de uñas",
-   "familia": "belleza",
-   "cta": "reservar",
-   "kinds": [
-    "curso",
-    "hora"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Instructor",
-    "en": "Instructor"
-   },
-   "servicios": [
-    {
-     "key": "unas_acrilicas_desde_cero",
-     "es": "Uñas acrílicas desde cero",
-     "en": "Acrylic nails from scratch",
-     "desc": {
-      "es": "Curso de uñas acrílicas desde la preparación hasta el limado y el acabado, con práctica en modelos.",
-      "en": "Acrylic nail course from prep to filing and finishing, with practice on models."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Ya haces uñas o empiezas desde cero?",
-       "en": "Do you already do nails or are you starting from scratch?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Cursos",
-      "marcas": [
-       "constancia",
-       "principiantes",
-       "plan_pagos"
-      ]
-     }
-    },
-    {
-     "key": "unas_en_gel_y_semipermanente",
-     "es": "Uñas en gel y semipermanente",
-     "en": "Gel and gel polish nails",
-     "desc": {
-      "es": "Curso de esmaltado semipermanente y uñas en gel, con curado en lámpara y retiro.",
-      "en": "Course on gel polish and gel nails, with lamp curing and removal."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cursos",
-      "marcas": [
-       "constancia",
-       "principiantes",
-       "plan_pagos"
-      ]
-     }
-    },
-    {
-     "key": "manicure_y_pedicure_curso_basico",
-     "es": "Manicure y pedicure: curso básico",
-     "en": "Manicure and pedicure course",
-     "desc": {
-      "es": "Curso de manicure y pedicure con cuidado de cutícula, limado, masaje y esmaltado.",
-      "en": "Manicure and pedicure course with cuticle care, filing, massage and polish."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cursos",
-      "marcas": [
-       "constancia",
-       "principiantes"
-      ]
-     }
-    },
-    {
-     "key": "diseno_y_arte_de_unas",
-     "es": "Diseño y arte de uñas",
-     "en": "Nail art and design",
-     "desc": {
-      "es": "Curso de decoración con pinceles, pedrería, efectos y diseños a mano.",
-      "en": "Course on decoration with brushes, gems, effects and hand-painted designs."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cursos",
-      "marcas": [
-       "constancia"
-      ]
-     }
-    },
-    {
-     "key": "unas_con_polygel",
-     "es": "Uñas con polygel",
-     "en": "Polygel nails",
-     "desc": {
-      "es": "Curso de extensiones con polygel, desde la forma hasta el acabado.",
-      "en": "Polygel extension course, from shaping to finishing."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cursos",
-      "marcas": [
-       "constancia"
-      ]
-     }
-    },
-    {
-     "key": "higiene_y_desinfeccion_en_el_salon_de_un",
-     "es": "Higiene y desinfección en el salón de uñas",
-     "en": "Salon hygiene and disinfection",
-     "desc": {
-      "es": "Taller de limpieza y desinfección de herramientas y mesas de trabajo según las normas del salón.",
-      "en": "Workshop on cleaning and disinfecting tools and work stations according to salon standards."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cursos",
-      "marcas": [
-       "constancia",
-       "principiantes"
-      ]
-     }
-    },
-    {
-     "key": "clase_privada_de_unas",
-     "es": "Clase privada de uñas",
-     "en": "Private nail lesson",
-     "desc": {
-      "es": "Clase uno a uno para practicar la técnica de uñas que elijas.",
-      "en": "One-on-one lesson to practice the nail technique you choose."
-     },
-     "kind": "hora",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Qué técnica quieres practicar?",
-       "en": "Which technique do you want to practice?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Clases privadas",
-      "grupos": [
-       {
-        "k": "duracion_ses",
-        "es": "Duración de la sesión",
-        "en": "Session length"
-       }
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "inscribir",
-    "boton2": "llamar",
-    "pide": {
-     "nivel": "opt",
-     "horario": "opt",
-     "meta": "opt"
-    },
-    "datos_negocio": [
-     "presencial",
-     "licencia_junta",
-     "plan_pagos",
-     "noche_y_sabado",
-     "clases_en_espanol",
-     "grupos_pequenos",
-     "equipo_incluido"
-    ],
-    "secciones": [
-     {
-      "es": "Cursos",
-      "en": "Courses"
-     },
-     {
-      "es": "Programa para licencia",
-      "en": "License program"
-     },
-     {
-      "es": "Clases privadas",
-      "en": "Private lessons"
-     }
-    ],
-    "nota_perfil": "Inscribir en cursos con su total; llamar para dudas sobre horas y licencia. Un curso corto no reemplaza la licencia de técnico de uñas.",
-    "sensible": "No se promete licencia. En PA la técnica de uñas tiene licencia limitada de la junta de Cosmetología, con horas en escuela aprobada (horas por confirmar). Un curso corto o taller no la reemplaza ni da horas válidas si la escuela no está aprobada. Oficial solo con escuela aprobada y verificada.",
-    "dudas": [
-     "¿Cuántas horas pide hoy la junta de PA para la licencia de técnico de uñas?"
-    ],
-    "apagado_abogado": [
-     {
-      "key": "programa_de_tecnico_de_unas",
-      "es": "Programa de técnico de uñas",
-      "en": "Nail technician program",
-      "desc": {
-       "es": "Programa de escuela aprobada con las horas que pide la junta de cosmetología para la licencia de técnico de uñas.",
-       "en": "Approved-school program with the hours the cosmetology board requires for the nail technician license."
-      },
-      "kind": "curso",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿Ya cursaste horas de uñas en otra escuela?",
-        "en": "Have you already taken nail hours at another school?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Programa para licencia",
-       "marcas": [
-        "oficial",
-        "examen_aparte",
-        "plan_pagos",
-        "principiantes"
-       ],
-       "normas": [
-        {
-         "estado": "PA",
-         "regla": "Horas que exige hoy la junta de Cosmetología de PA para la licencia limitada de técnico de uñas y qué escuela puede darlas."
-        }
-       ]
-      },
-      "revisar": "Horas que exige hoy la junta de Cosmetología de PA para la licencia limitada de técnico de uñas y qué escuela puede darlas.",
-      "fuente": "En PA la técnica de uñas tiene licencia limitada de la junta de Cosmetología, con horas en escuela aprobada (horas por confirmar)."
-     }
-    ],
-    "servicios_sin_forma": [
-     {
-      "key": "clase_de_prueba_de_unas",
-      "es": "Clase de prueba de uñas",
-      "en": "Nail trial class",
-      "desc": {
-       "es": "Primera clase sin costo para conocer el curso, al instructor y cómo se trabaja antes de inscribirte.",
-       "en": "Free first class to get to know the course, the instructor and how classes work before you enroll."
-      },
-      "kind": "free",
-      "dur": 60,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Cursos",
-       "forma": "free",
-       "marcas": [
-        "principiantes"
-       ]
-      }
-     }
-    ],
-    "normas": [
-     {
-      "estado": "PA",
-      "regla": "La técnica de uñas tiene licencia limitada de la junta de Cosmetología de PA, con horas en escuela aprobada (horas por confirmar)."
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-EDU-26",
-   "nombre": "Curso de pestañas y cejas",
-   "familia": "belleza",
-   "cta": "reservar",
-   "kinds": [
-    "curso",
-    "hora"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Instructor",
-    "en": "Instructor"
-   },
-   "servicios": [
-    {
-     "key": "extensiones_de_pestanas_curso_basico",
-     "es": "Extensiones de pestañas: curso básico",
-     "en": "Lash extensions: basic course",
-     "desc": {
-      "es": "Curso de extensiones clásicas pelo a pelo, con aislamiento, aplicación y retiro seguros.",
-      "en": "Classic lash extension course, hair by hair, with safe isolation, application and removal."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Ya aplicas pestañas o empiezas desde cero?",
-       "en": "Do you already apply lashes or are you starting from scratch?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Pestañas",
-      "marcas": [
-       "constancia",
-       "principiantes",
-       "plan_pagos"
-      ]
-     }
-    },
-    {
-     "key": "diseno_y_laminado_de_cejas",
-     "es": "Diseño y laminado de cejas",
-     "en": "Brow design and lamination",
-     "desc": {
-      "es": "Curso de diseño de cejas, mapeo, depilación y laminado, con práctica en modelos.",
-      "en": "Course on brow design, mapping, shaping and lamination, with practice on models."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cejas",
-      "marcas": [
-       "constancia",
-       "principiantes",
-       "plan_pagos"
-      ]
-     }
-    },
-    {
-     "key": "lifting_y_laminado_de_pestanas",
-     "es": "Lifting y laminado de pestañas",
-     "en": "Lash lift and lamination",
-     "desc": {
-      "es": "Curso de lifting, laminado y tinte de pestañas naturales, con tiempos de producto y cuidados.",
-      "en": "Course on lifting, laminating and tinting natural lashes, with product timing and aftercare."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Pestañas",
-      "marcas": [
-       "constancia",
-       "plan_pagos"
-      ]
-     }
-    },
-    {
-     "key": "pestanas_volumen_ruso",
-     "es": "Pestañas volumen ruso",
-     "en": "Russian volume lashes",
-     "desc": {
-      "es": "Curso de abanicos de pestañas para un acabado de volumen, si ya aplicas pestañas clásicas.",
-      "en": "Lash fan course for a volume finish, for those who already apply classic lashes."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Ya aplicas pestañas clásicas?",
-       "en": "Do you already apply classic lashes?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Pestañas",
-      "marcas": [
-       "constancia",
-       "plan_pagos"
-      ]
-     }
-    },
-    {
-     "key": "depilacion_de_cejas_con_cera_e_hilo",
-     "es": "Depilación de cejas con cera e hilo",
-     "en": "Brow waxing and threading",
-     "desc": {
-      "es": "Taller de depilación de cejas con cera y con hilo, con higiene y cuidado de la piel.",
-      "en": "Workshop on brow waxing and threading, with hygiene and skin care."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cejas",
-      "marcas": [
-       "constancia",
-       "principiantes"
-      ]
-     }
-    },
-    {
-     "key": "curso_de_henna_de_cejas",
-     "es": "Curso de henna de cejas",
-     "en": "Henna brow course",
-     "desc": {
-      "es": "Curso de henna para cejas: preparación, mezcla, aplicación y tiempos, con práctica en modelos.",
-      "en": "Henna brow course: prep, mixing, application and timing, with practice on models."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cejas",
-      "marcas": [
-       "constancia",
-       "principiantes"
-      ]
-     }
-    },
-    {
-     "key": "clase_privada_de_pestanas_y_cejas",
-     "es": "Clase privada de pestañas y cejas",
-     "en": "Private lash and brow lesson",
-     "desc": {
-      "es": "Clase uno a uno para practicar pestañas o cejas con la técnica que elijas.",
-      "en": "One-on-one lesson to practice lashes or brows with the technique you choose."
-     },
-     "kind": "hora",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Qué técnica quieres practicar?",
-       "en": "Which technique do you want to practice?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Clases privadas",
-      "grupos": [
-       {
-        "k": "duracion_ses",
-        "es": "Duración de la sesión",
-        "en": "Session length"
-       }
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "inscribir",
-    "boton2": "llamar",
-    "pide": {
-     "nivel": "opt",
-     "horario": "opt",
-     "meta": "opt"
-    },
-    "datos_negocio": [
-     "presencial",
-     "plan_pagos",
-     "noche_y_sabado",
-     "clases_en_espanol",
-     "grupos_pequenos",
-     "equipo_incluido"
-    ],
-    "secciones": [
-     {
-      "es": "Pestañas",
-      "en": "Lashes"
-     },
-     {
-      "es": "Cejas",
-      "en": "Brows"
-     },
-     {
-      "es": "Clases privadas",
-      "en": "Private lessons"
-     }
-    ],
-    "nota_perfil": "Inscribir en cursos de uno o dos días con su total; llamar para dudas sobre licencia y práctica en clientes.",
-    "sensible": "No se promete licencia. En PA la estética tiene su propia licencia limitada de la junta de Cosmetología, con horas en escuela aprobada (horas por confirmar). Un curso corto no la reemplaza ni da horas válidas. Sin marca oficial.",
-    "dudas": [
-     "¿Se agrega un curso de microblading? Se dejó fuera hasta confirmar cómo lo regula PA."
-    ],
-    "normas": [
-     {
-      "estado": "PA",
-      "regla": "La estética tiene licencia limitada propia de la junta de Cosmetología de PA, con horas en escuela aprobada (horas por confirmar)."
-     },
-     {
-      "estado": "PA",
-      "regla": "Microblading: se dejó fuera hasta confirmar cómo lo regula PA."
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-EDU-27",
-   "nombre": "Curso de maquillaje",
-   "familia": "belleza",
-   "cta": "reservar",
-   "kinds": [
-    "curso",
-    "clase",
-    "hora"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Maquillista",
-    "en": "Makeup artist"
-   },
-   "servicios": [
-    {
-     "key": "maquillaje_profesional_curso_basico",
-     "es": "Maquillaje profesional: curso básico",
-     "en": "Professional makeup: basic course",
-     "desc": {
-      "es": "Curso de bases, correctores, ojos, labios y acabados, con práctica en modelos.",
-      "en": "Course on foundation, concealer, eyes, lips and finishes, with practice on models."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Ya maquillas a otras personas o empiezas desde cero?",
-       "en": "Do you already do makeup on others or are you starting from scratch?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Cursos",
-      "marcas": [
-       "constancia",
-       "principiantes",
-       "plan_pagos"
-      ]
-     }
-    },
-    {
-     "key": "clase_de_automaquillaje",
-     "es": "Clase de automaquillaje",
-     "en": "Makeup lesson",
-     "desc": {
-      "es": "Clase individual para aprender a maquillarte, con los productos y la rutina de tu rostro.",
-      "en": "One-on-one lesson to learn to do your own makeup, with the products and routine for your face."
-     },
-     "kind": "clase",
-     "dur": 90,
-     "preguntas": [
-      {
-       "es": "¿Qué quieres aprender (día, noche, ojos)?",
-       "en": "What do you want to learn (day, night, eyes)?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Clases",
-      "marcas": [
-       "principiantes"
-      ],
-      "alias": "clase de maquillaje"
-     }
-    },
-    {
-     "key": "maquillaje_de_novia",
-     "es": "Maquillaje de novia",
-     "en": "Bridal makeup",
-     "desc": {
-      "es": "Curso de maquillaje de novia y de dama, con acabados para fotos y larga duración.",
-      "en": "Bridal and bridesmaid makeup course, with photo-ready, long-wear finishes."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cursos",
-      "marcas": [
-       "constancia",
-       "plan_pagos"
-      ]
-     }
-    },
-    {
-     "key": "maquillaje_social_y_de_fiesta",
-     "es": "Maquillaje social y de fiesta",
-     "en": "Event and party makeup",
-     "desc": {
-      "es": "Curso de maquillaje de noche, de quinceañera y de evento, con ojos marcados y labios.",
-      "en": "Evening, quinceañera and event makeup course, with defined eyes and lips."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cursos",
-      "marcas": [
-       "constancia",
-       "plan_pagos"
-      ]
-     }
-    },
-    {
-     "key": "maquillaje_para_fotos_y_video",
-     "es": "Maquillaje para fotos y video",
-     "en": "Photo and video makeup",
-     "desc": {
-      "es": "Curso de maquillaje con acabado para cámara, luz y retoque durante la sesión.",
-      "en": "Course on makeup with a camera-ready finish, lighting and on-set touch-ups."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cursos",
-      "marcas": [
-       "constancia"
-      ]
-     }
-    },
-    {
-     "key": "clase_privada_de_maquillaje_profesional",
-     "es": "Clase privada de maquillaje profesional",
-     "en": "Private professional makeup lesson",
-     "desc": {
-      "es": "Clase uno a uno para practicar la técnica de maquillaje que necesites.",
-      "en": "One-on-one lesson to practice the makeup technique you need."
-     },
-     "kind": "hora",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Qué técnica quieres practicar?",
-       "en": "Which technique do you want to practice?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Clases",
-      "grupos": [
-       {
-        "k": "duracion_ses",
-        "es": "Duración de la sesión",
-        "en": "Session length"
-       }
-      ]
-     }
-    },
-    {
-     "key": "clase_de_maquillaje_en_grupo",
-     "es": "Clase de maquillaje en grupo",
-     "en": "Group makeup class",
-     "desc": {
-      "es": "Clase para un grupo de amistades, una quinceañera o un equipo de trabajo, con una rutina para el grupo.",
-      "en": "Class for a group of friends, a quinceañera party or a work team, with one routine for the group."
-     },
-     "kind": "clase",
-     "dur": 120,
-     "preguntas": [
-      {
-       "es": "¿Cuántas personas van a tomar la clase?",
-       "en": "How many people will take the class?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Clases"
-     }
-    },
-    {
-     "key": "maquillaje_artistico_y_de_personajes",
-     "es": "Maquillaje artístico y de personajes",
-     "en": "Artistic and character makeup",
-     "desc": {
-      "es": "Curso de maquillaje de fantasía y personajes, como el de Halloween, teatro o carnaval.",
-      "en": "Fantasy and character makeup course, such as Halloween, theater or carnival looks."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Cursos",
-      "marcas": [
-       "constancia"
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "inscribir",
-    "boton2": "llamar",
-    "pide": {
-     "nivel": "opt",
-     "meta": "opt",
-     "horario": "opt"
-    },
-    "datos_negocio": [
-     "presencial",
-     "plan_pagos",
-     "noche_y_sabado",
-     "clases_en_espanol",
-     "bilingue",
-     "grupos_pequenos",
-     "equipo_incluido"
-    ],
-    "secciones": [
-     {
-      "es": "Cursos",
-      "en": "Courses"
-     },
-     {
-      "es": "Clases",
-      "en": "Lessons"
-     }
-    ],
-    "nota_perfil": "Inscribir en cursos con su total; clases sueltas y privadas para quien no quiere un curso completo.",
-    "sensible": "No se promete licencia ni trabajo. Un curso de maquillaje da constancia del negocio; no reemplaza ninguna licencia de la junta de Cosmetología.",
-    "servicios_sin_forma": [
-     {
-      "key": "clase_de_prueba_de_maquillaje",
-      "es": "Clase de prueba de maquillaje",
-      "en": "Makeup trial class",
-      "desc": {
-       "es": "Primera clase sin costo para conocer el curso, al instructor y cómo se trabaja antes de inscribirte.",
-       "en": "Free first class to get to know the course, the instructor and how classes work before you enroll."
-      },
-      "kind": "free",
-      "dur": 60,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Clases",
-       "forma": "free",
-       "marcas": [
-        "principiantes"
-       ]
-      }
-     }
-    ]
-   }
-  },
-  {
    "id": "NEG-EDU-28",
    "nombre": "Curso de soldadura",
    "familia": "oficios",
@@ -8772,6 +7961,133 @@
    },
    "servicios": [
     {
+     "key": "osha_10_horas_construccion",
+     "es": "OSHA 10 horas, construcción",
+     "en": "OSHA 10-hour, construction",
+     "desc": {
+      "es": "Curso de 10 horas de seguridad en obra; la tarjeta del Departamento de Trabajo sale solo con instructor autorizado.",
+      "en": "10-hour job site safety course; the Department of Labor card comes only with an authorized trainer."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Tu empleador te pide este curso?",
+       "en": "Does your employer require this course?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Cursos",
+      "marcas": [
+       "oficial",
+       "principiantes"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "OSHA Outreach: tarjeta de 10 o 30 horas del Departamento de Trabajo federal; solo con instructor autorizado."
+       }
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
+      "permiso": {
+       "tipo": "autorización federal de instructor de OSHA Outreach (construcción)",
+       "reglas": [
+        {
+         "ambito": "US"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "instructor_osha_outreach"
+      }
+     }
+    },
+    {
+     "key": "osha_30_horas_construccion",
+     "es": "OSHA 30 horas, construcción",
+     "en": "OSHA 30-hour, construction",
+     "desc": {
+      "es": "Curso de 30 horas de seguridad en construcción para supervisores y encargados de obra.",
+      "en": "30-hour construction safety course for supervisors and crew leads."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Tu empleador te pide este curso?",
+       "en": "Does your employer require this course?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Cursos",
+      "marcas": [
+       "oficial",
+       "plan_pagos"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "OSHA Outreach: tarjeta de 10 o 30 horas del Departamento de Trabajo federal; solo con instructor autorizado."
+       }
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
+      "permiso": {
+       "tipo": "autorización federal de instructor de OSHA Outreach (construcción)",
+       "reglas": [
+        {
+         "ambito": "US"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "instructor_osha_outreach"
+      }
+     }
+    },
+    {
+     "key": "osha_10_horas_industria_general",
+     "es": "OSHA 10 horas, industria general",
+     "en": "OSHA 10-hour, general industry",
+     "desc": {
+      "es": "Curso de 10 horas de seguridad para almacenes, fábricas y otros lugares de trabajo.",
+      "en": "10-hour safety course for warehouses, factories and other workplaces."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cursos",
+      "marcas": [
+       "oficial",
+       "principiantes"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "OSHA Outreach: tarjeta de 10 o 30 horas del Departamento de Trabajo federal; solo con instructor autorizado."
+       }
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
+      "permiso": {
+       "tipo": "autorización federal de instructor de OSHA Outreach (industria general)",
+       "reglas": [
+        {
+         "ambito": "US"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "instructor_osha_outreach"
+      }
+     }
+    },
+    {
      "key": "operador_de_montacargas_forklift",
      "es": "Operador de montacargas (forklift)",
      "en": "Forklift operator training",
@@ -8793,6 +8109,45 @@
        "constancia",
        "principiantes"
       ]
+     }
+    },
+    {
+     "key": "osha_30_horas_industria_general",
+     "es": "OSHA 30 horas, industria general",
+     "en": "OSHA 30-hour, general industry",
+     "desc": {
+      "es": "Curso de 30 horas de seguridad en industria general para supervisores y encargados.",
+      "en": "30-hour general industry safety course for supervisors and leads."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cursos",
+      "marcas": [
+       "oficial",
+       "plan_pagos"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "OSHA Outreach: tarjeta de 10 o 30 horas del Departamento de Trabajo federal; solo con instructor autorizado."
+       }
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
+      "permiso": {
+       "tipo": "autorización federal de instructor de OSHA Outreach (industria general)",
+       "reglas": [
+        {
+         "ambito": "US"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "instructor_osha_outreach"
+      }
      }
     },
     {
@@ -8877,126 +8232,6 @@
     ],
     "nota_perfil": "Solo cursos con fecha; sin cita porque se resuelve con una llamada.",
     "sensible": "Tarjeta del Departamento de Trabajo solo si el instructor es autorizado de OSHA Outreach; si no, constancia del curso. La autorización de montacargas la da el empleador.",
-    "apagado_abogado": [
-     {
-      "key": "osha_10_horas_construccion",
-      "es": "OSHA 10 horas, construcción",
-      "en": "OSHA 10-hour, construction",
-      "desc": {
-       "es": "Curso de 10 horas de seguridad en obra; la tarjeta del Departamento de Trabajo sale solo con instructor autorizado.",
-       "en": "10-hour job site safety course; the Department of Labor card comes only with an authorized trainer."
-      },
-      "kind": "curso",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿Tu empleador te pide este curso?",
-        "en": "Does your employer require this course?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Cursos",
-       "marcas": [
-        "oficial",
-        "principiantes"
-       ],
-       "normas": [
-        {
-         "ambito": "US",
-         "regla": "OSHA Outreach: tarjeta de 10 o 30 horas del Departamento de Trabajo federal; solo con instructor autorizado."
-        }
-       ]
-      },
-      "revisar": "Reglas federales de OSHA Outreach: quién puede emitir la tarjeta del Departamento de Trabajo y cómo se anuncia sin instructor autorizado.",
-      "fuente": "Tarjeta del Departamento de Trabajo solo si el instructor es autorizado de OSHA Outreach. / Por confirmar ... OSHA Outreach"
-     },
-     {
-      "key": "osha_30_horas_construccion",
-      "es": "OSHA 30 horas, construcción",
-      "en": "OSHA 30-hour, construction",
-      "desc": {
-       "es": "Curso de 30 horas de seguridad en construcción para supervisores y encargados de obra.",
-       "en": "30-hour construction safety course for supervisors and crew leads."
-      },
-      "kind": "curso",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿Tu empleador te pide este curso?",
-        "en": "Does your employer require this course?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Cursos",
-       "marcas": [
-        "oficial",
-        "plan_pagos"
-       ],
-       "normas": [
-        {
-         "ambito": "US",
-         "regla": "OSHA Outreach: tarjeta de 10 o 30 horas del Departamento de Trabajo federal; solo con instructor autorizado."
-        }
-       ]
-      },
-      "revisar": "Reglas federales de OSHA Outreach: quién puede emitir la tarjeta y cómo se anuncia sin instructor autorizado.",
-      "fuente": "Tarjeta del Departamento de Trabajo solo si el instructor es autorizado de OSHA Outreach. / Por confirmar ... OSHA Outreach"
-     },
-     {
-      "key": "osha_10_horas_industria_general",
-      "es": "OSHA 10 horas, industria general",
-      "en": "OSHA 10-hour, general industry",
-      "desc": {
-       "es": "Curso de 10 horas de seguridad para almacenes, fábricas y otros lugares de trabajo.",
-       "en": "10-hour safety course for warehouses, factories and other workplaces."
-      },
-      "kind": "curso",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Cursos",
-       "marcas": [
-        "oficial",
-        "principiantes"
-       ],
-       "normas": [
-        {
-         "ambito": "US",
-         "regla": "OSHA Outreach: tarjeta de 10 o 30 horas del Departamento de Trabajo federal; solo con instructor autorizado."
-        }
-       ]
-      },
-      "revisar": "Reglas federales de OSHA Outreach: quién puede emitir la tarjeta y cómo se anuncia sin instructor autorizado.",
-      "fuente": "Tarjeta del Departamento de Trabajo solo si el instructor es autorizado de OSHA Outreach. / Por confirmar ... OSHA Outreach"
-     },
-     {
-      "key": "osha_30_horas_industria_general",
-      "es": "OSHA 30 horas, industria general",
-      "en": "OSHA 30-hour, general industry",
-      "desc": {
-       "es": "Curso de 30 horas de seguridad en industria general para supervisores y encargados.",
-       "en": "30-hour general industry safety course for supervisors and leads."
-      },
-      "kind": "curso",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Cursos",
-       "marcas": [
-        "oficial",
-        "plan_pagos"
-       ],
-       "normas": [
-        {
-         "ambito": "US",
-         "regla": "OSHA Outreach: tarjeta de 10 o 30 horas del Departamento de Trabajo federal; solo con instructor autorizado."
-        }
-       ]
-      },
-      "revisar": "Reglas federales de OSHA Outreach: quién puede emitir la tarjeta y cómo se anuncia sin instructor autorizado.",
-      "fuente": "Tarjeta del Departamento de Trabajo solo si el instructor es autorizado de OSHA Outreach. / Por confirmar ... OSHA Outreach"
-     }
-    ],
     "normas": [
      {
       "ambito": "US",
@@ -9011,8 +8246,8 @@
    "familia": "oficios",
    "cta": "reservar",
    "kinds": [
-    "clase",
-    "curso"
+    "curso",
+    "clase"
    ],
    "ask": {},
    "biz_fields": [],
@@ -9021,6 +8256,149 @@
     "en": "Instructor"
    },
    "servicios": [
+    {
+     "key": "preparacion_servsafe_manager",
+     "es": "Preparación ServSafe Manager",
+     "en": "ServSafe Manager prep",
+     "desc": {
+      "es": "Curso de repaso para el examen de ServSafe Manager con supervisor registrado; el examen se paga aparte.",
+      "en": "Review course for the ServSafe Manager exam with a registered proctor; the exam is paid separately."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Cuándo es tu examen, si ya tienes fecha?",
+       "en": "When is your exam, if you have a date?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Cursos",
+      "marcas": [
+       "oficial",
+       "examen_aparte",
+       "plan_pagos"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Certificación de manejo de alimentos que exige PA, uso de la marca ServSafe y requisitos de instructor y supervisor registrados."
+       }
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "Usar la marca ServSafe y preparar para su examen exige ser instructor registrado del programa; el estado acepta certificados de gerente acreditados. Se resuelve mostrando el registro.",
+      "permiso": {
+       "tipo": "registro de instructor de un programa acreditado de gerente de alimentos (ServSafe u otro reconocido por el estado)",
+       "reglas": [
+        {
+         "ambito": "US"
+        },
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "instructor_manejo_alimentos"
+      }
+     }
+    },
+    {
+     "key": "manejo_de_alimentos_servsafe",
+     "es": "Manejo de alimentos (ServSafe)",
+     "en": "Food handler (ServSafe)",
+     "desc": {
+      "es": "Curso de higiene, temperaturas y contaminación cruzada si trabajas con alimentos; el examen va aparte.",
+      "en": "Course on hygiene, temperatures and cross-contamination if you work with food; the exam is separate."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Trabajas ya en cocina o restaurante?",
+       "en": "Do you already work in a kitchen or restaurant?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Cursos",
+      "marcas": [
+       "oficial",
+       "principiantes",
+       "examen_aparte"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Uso de la marca ServSafe y qué certificado de manejo de alimentos acepta PA sin instructor autorizado."
+       }
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "El curso con la marca ServSafe solo es oficial con instructor registrado del programa; se resuelve mostrando ese registro.",
+      "permiso": {
+       "tipo": "registro de instructor de un programa acreditado de manejo de alimentos (ServSafe u otro reconocido por el estado)",
+       "reglas": [
+        {
+         "ambito": "US"
+        },
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "instructor_manejo_alimentos"
+      }
+     }
+    },
+    {
+     "key": "examen_servsafe_manager_supervisado",
+     "es": "Examen ServSafe Manager supervisado",
+     "en": "Proctored ServSafe Manager exam",
+     "desc": {
+      "es": "Sesión con supervisor registrado para tomar el examen de ServSafe Manager sin el curso; el examen se paga aparte.",
+      "en": "Session with a registered proctor to take the ServSafe Manager exam without the course; the exam is paid separately."
+     },
+     "kind": "clase",
+     "dur": 120,
+     "preguntas": [
+      {
+       "es": "¿Ya estudiaste el material del examen?",
+       "en": "Have you already studied the exam material?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Cursos",
+      "marcas": [
+       "oficial",
+       "examen_aparte"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Quién puede supervisar el examen ServSafe Manager y qué certificado de gerente de alimentos reconoce PA."
+       }
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "El examen solo lo puede supervisar un supervisor registrado del programa; se resuelve mostrando ese registro.",
+      "permiso": {
+       "tipo": "registro de supervisor de examen de un programa acreditado de gerente de alimentos (ServSafe u otro reconocido por el estado)",
+       "reglas": [
+        {
+         "ambito": "US"
+        },
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "supervisor_examen_manejo_alimentos"
+      }
+     }
+    },
     {
      "key": "examen_de_practica_de_servsafe",
      "es": "Examen de práctica de ServSafe",
@@ -9091,106 +8469,6 @@
     "sensible": "ServSafe es nombre de marca; el examen se toma con supervisor registrado y se paga aparte. Oficial solo con instructor autorizado.",
     "dudas": [
      "¿Incluimos el curso RAMP de alcohol de Pensilvania? Pide trainer aprobado por la PLCB."
-    ],
-    "apagado_abogado": [
-     {
-      "key": "preparacion_servsafe_manager",
-      "es": "Preparación ServSafe Manager",
-      "en": "ServSafe Manager prep",
-      "desc": {
-       "es": "Curso de repaso para el examen de ServSafe Manager con supervisor registrado; el examen se paga aparte.",
-       "en": "Review course for the ServSafe Manager exam with a registered proctor; the exam is paid separately."
-      },
-      "kind": "curso",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿Cuándo es tu examen, si ya tienes fecha?",
-        "en": "When is your exam, if you have a date?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Cursos",
-       "marcas": [
-        "oficial",
-        "examen_aparte",
-        "plan_pagos"
-       ],
-       "normas": [
-        {
-         "estado": "PA",
-         "regla": "Certificación de manejo de alimentos que exige PA, uso de la marca ServSafe y requisitos de instructor y supervisor registrados."
-        }
-       ]
-      },
-      "revisar": "Certificación de manejo de alimentos que exige PA, uso de la marca ServSafe y requisitos de instructor y supervisor registrados.",
-      "fuente": "ServSafe es nombre de marca; el examen se toma con supervisor registrado. / Por confirmar con la fuente oficial antes de abrir: ... ServSafe"
-     },
-     {
-      "key": "manejo_de_alimentos_servsafe",
-      "es": "Manejo de alimentos (ServSafe)",
-      "en": "Food handler (ServSafe)",
-      "desc": {
-       "es": "Curso de higiene, temperaturas y contaminación cruzada si trabajas con alimentos; el examen va aparte.",
-       "en": "Course on hygiene, temperatures and cross-contamination if you work with food; the exam is separate."
-      },
-      "kind": "curso",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿Trabajas ya en cocina o restaurante?",
-        "en": "Do you already work in a kitchen or restaurant?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Cursos",
-       "marcas": [
-        "oficial",
-        "principiantes",
-        "examen_aparte"
-       ],
-       "normas": [
-        {
-         "estado": "PA",
-         "regla": "Uso de la marca ServSafe y qué certificado de manejo de alimentos acepta PA sin instructor autorizado."
-        }
-       ]
-      },
-      "revisar": "Uso de la marca ServSafe y qué certificado de manejo de alimentos acepta PA sin instructor autorizado.",
-      "fuente": "Oficial solo con instructor autorizado. / Por confirmar con la fuente oficial antes de abrir: ... OSHA Outreach, ServSafe, AHA y Cruz Roja"
-     },
-     {
-      "key": "examen_servsafe_manager_supervisado",
-      "es": "Examen ServSafe Manager supervisado",
-      "en": "Proctored ServSafe Manager exam",
-      "desc": {
-       "es": "Sesión con supervisor registrado para tomar el examen de ServSafe Manager sin el curso; el examen se paga aparte.",
-       "en": "Session with a registered proctor to take the ServSafe Manager exam without the course; the exam is paid separately."
-      },
-      "kind": "clase",
-      "dur": 120,
-      "preguntas": [
-       {
-        "es": "¿Ya estudiaste el material del examen?",
-        "en": "Have you already studied the exam material?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Cursos",
-       "marcas": [
-        "oficial",
-        "examen_aparte"
-       ],
-       "normas": [
-        {
-         "estado": "PA",
-         "regla": "Quién puede supervisar el examen ServSafe Manager y qué certificado de gerente de alimentos reconoce PA."
-        }
-       ]
-      },
-      "revisar": "Quién puede supervisar el examen ServSafe Manager y qué certificado de gerente de alimentos reconoce PA.",
-      "fuente": "el examen se toma con supervisor registrado y se paga aparte. Oficial solo con instructor autorizado."
-     }
     ],
     "servicios_sin_forma": [
      {
@@ -9508,6 +8786,63 @@
    },
    "servicios": [
     {
+     "key": "programa_de_asistente_de_enfermeria_cna",
+     "es": "Programa de asistente de enfermería (CNA)",
+     "en": "Nurse aide program (CNA)",
+     "desc": {
+      "es": "Programa con clases y práctica clínica para presentar el examen estatal de asistente de enfermería, que va aparte.",
+      "en": "Program with classes and clinical practice to take the state nurse aide exam, which is separate."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Te ayuda a pagarlo tu empleador o un programa de empleo de tu estado?",
+       "en": "Is your employer or a state workforce program helping you pay for it?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Programas",
+      "marcas": [
+       "oficial",
+       "plan_pagos",
+       "examen_aparte"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "PA CareerLink: red de centros de empleo y capacitación del estado de Pensilvania que puede ayudar a pagar el curso.",
+        "texto_original": {
+         "preguntas": [
+          {
+           "es": "¿Te ayuda a pagarlo tu empleador o PA CareerLink?",
+           "en": "Is your employer or PA CareerLink helping you pay for it?"
+          }
+         ]
+        }
+       },
+       {
+        "estado": "PA",
+        "regla": "Aprobación estatal de PA para programas de CNA y qué puede anunciar una escuela sin ella."
+       }
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "Un programa de CNA solo prepara para el examen estatal si el estado lo aprobó; es una aprobación concreta que el negocio puede mostrar.",
+      "permiso": {
+       "tipo": "aprobación estatal del programa de formación de asistente de enfermería (CNA)",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "programa_cna_aprobado"
+      }
+     }
+    },
+    {
      "key": "cuidado_de_adultos_mayores",
      "es": "Cuidado de adultos mayores",
      "en": "Older adult care",
@@ -9654,51 +8989,6 @@
     "sensible": "CNA solo con programa aprobado por el estado y la marca oficial solo con licencia verificada; el HHA y los cursos cortos son constancia. El examen se paga aparte. No se promete empleo, licencia ni salario. Antecedentes, vacunas y examen médico se llevan en persona, nunca en la app.",
     "apagado_abogado": [
      {
-      "key": "programa_de_asistente_de_enfermeria_cna",
-      "es": "Programa de asistente de enfermería (CNA)",
-      "en": "Nurse aide program (CNA)",
-      "desc": {
-       "es": "Programa con clases y práctica clínica para presentar el examen estatal de asistente de enfermería, que va aparte.",
-       "en": "Program with classes and clinical practice to take the state nurse aide exam, which is separate."
-      },
-      "kind": "curso",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿Te ayuda a pagarlo tu empleador o un programa de empleo de tu estado?",
-        "en": "Is your employer or a state workforce program helping you pay for it?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Programas",
-       "marcas": [
-        "oficial",
-        "plan_pagos",
-        "examen_aparte"
-       ],
-       "normas": [
-        {
-         "estado": "PA",
-         "regla": "PA CareerLink: red de centros de empleo y capacitación del estado de Pensilvania que puede ayudar a pagar el curso.",
-         "texto_original": {
-          "preguntas": [
-           {
-            "es": "¿Te ayuda a pagarlo tu empleador o PA CareerLink?",
-            "en": "Is your employer or PA CareerLink helping you pay for it?"
-           }
-          ]
-         }
-        },
-        {
-         "estado": "PA",
-         "regla": "Aprobación estatal de PA para programas de CNA y qué puede anunciar una escuela sin ella."
-        }
-       ]
-      },
-      "revisar": "Aprobación estatal de PA para programas de CNA y qué puede anunciar una escuela sin ella.",
-      "fuente": "CNA solo con programa aprobado por el estado. / Por confirmar con la fuente oficial antes de abrir: ... programa de cuidador"
-     },
-     {
       "key": "curso_de_asistente_de_salud_en_el_hogar",
       "es": "Curso de asistente de salud en el hogar (HHA)",
       "en": "Home health aide course (HHA)",
@@ -9739,8 +9029,10 @@
         }
        ]
       },
-      "revisar": "Requisitos federales y de PA de horas y supervisión para la formación de asistente de salud en el hogar.",
-      "fuente": "el HHA y los cursos cortos son constancia. / Por confirmar con la fuente oficial antes de abrir: ... AHA y Cruz Roja, programa de cuidador"
+      "control": {
+       "grupo": "abogado",
+       "porque": "Salud: quién puede dar la formación de HHA, con qué horas y supervisión, mezcla regla federal y reglas estatales distintas; hay que interpretar la ley y en la duda va a abogado."
+      }
      }
     ],
     "servicios_sin_forma": [
@@ -10035,6 +9327,47 @@
      }
     },
     {
+     "key": "curso_previo_a_la_licencia_de_corredor_b",
+     "es": "Curso previo a la licencia de corredor (broker)",
+     "en": "Real estate broker pre-license course",
+     "desc": {
+      "es": "Curso previo al examen estatal de corredor para agentes con experiencia; el examen y la licencia los da el estado.",
+      "en": "Pre-license course for the state broker exam for experienced agents; the state gives the exam and the license."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Curso de licencia",
+      "marcas": [
+       "oficial",
+       "examen_aparte",
+       "plan_pagos",
+       "en_linea"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Requisitos de PA (Comisión de Bienes Raíces) para el curso previo a la licencia de corredor y quién puede darlo."
+       }
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "Solo una escuela aprobada por la comisión de bienes raíces del estado puede dar horas válidas para la licencia; se resuelve mostrando esa aprobación.",
+      "permiso": {
+       "tipo": "aprobación de escuela o proveedor de cursos de bienes raíces de la comisión del estado",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "escuela_bienes_raices"
+      }
+     }
+    },
+    {
      "key": "repaso_para_el_examen_estatal_de_bienes",
      "es": "Repaso para el examen estatal de bienes raíces",
      "en": "Real estate state exam review",
@@ -10141,37 +9474,6 @@
     ],
     "nota_perfil": "Inscribir en curso con total; llamar para dudas de requisitos. El examen y la licencia son del estado.",
     "sensible": "Oficial solo si es proveedor aprobado por la Comisión de Bienes Raíces y con licencia verificada; si no, es preparación y constancia. El examen y la licencia los da el estado, aparte. No se promete aprobar ni ingresos. No se piden datos migratorios.",
-    "apagado_abogado": [
-     {
-      "key": "curso_previo_a_la_licencia_de_corredor_b",
-      "es": "Curso previo a la licencia de corredor (broker)",
-      "en": "Real estate broker pre-license course",
-      "desc": {
-       "es": "Curso previo al examen estatal de corredor para agentes con experiencia; el examen y la licencia los da el estado.",
-       "en": "Pre-license course for the state broker exam for experienced agents; the state gives the exam and the license."
-      },
-      "kind": "curso",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Curso de licencia",
-       "marcas": [
-        "oficial",
-        "examen_aparte",
-        "plan_pagos",
-        "en_linea"
-       ],
-       "normas": [
-        {
-         "estado": "PA",
-         "regla": "Requisitos de PA (Comisión de Bienes Raíces) para el curso previo a la licencia de corredor y quién puede darlo."
-        }
-       ]
-      },
-      "revisar": "Requisitos de PA (Comisión de Bienes Raíces) para el curso previo a la licencia de corredor y quién puede darlo.",
-      "fuente": "Por confirmar con la fuente oficial antes de abrir: horas de uñas y estética, corredor inmobiliario, prelicencia de seguros..."
-     }
-    ],
     "servicios_sin_forma": [
      {
       "key": "orientacion_sobre_tu_licencia_inmobiliar",
@@ -10214,6 +9516,88 @@
     "en": "Instructor"
    },
    "servicios": [
+    {
+     "key": "seguros_de_vida_y_salud_prelicencia",
+     "es": "Seguros de vida y salud: prelicencia",
+     "en": "Life and health insurance pre-license",
+     "desc": {
+      "es": "Curso previo al examen estatal de vida y salud; el examen y la licencia los da el estado.",
+      "en": "Pre-license course for the state life and health exam; the state gives the exam and the license."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Prelicencia",
+      "marcas": [
+       "oficial",
+       "examen_aparte",
+       "plan_pagos",
+       "en_linea"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Horas y proveedor aprobado que exige el Departamento de Seguros de PA para la prelicencia de vida y salud."
+       }
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "La prelicencia solo vale si el proveedor está aprobado por el departamento de seguros del estado; se resuelve mostrando esa aprobación.",
+      "permiso": {
+       "tipo": "aprobación de proveedor de prelicencia del departamento de seguros del estado",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "proveedor_prelicencia_seguros"
+      }
+     }
+    },
+    {
+     "key": "seguros_de_propiedad_y_accidentes_prelic",
+     "es": "Seguros de propiedad y accidentes: prelicencia",
+     "en": "Property and casualty insurance pre-license",
+     "desc": {
+      "es": "Curso previo al examen estatal de propiedad y accidentes; el examen y la licencia los da el estado.",
+      "en": "Pre-license course for the state property and casualty exam; the state gives the exam and the license."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Prelicencia",
+      "marcas": [
+       "oficial",
+       "examen_aparte",
+       "plan_pagos",
+       "en_linea"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Horas y proveedor aprobado que exige el Departamento de Seguros de PA para la prelicencia de propiedad y accidentes."
+       }
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "La prelicencia solo vale si el proveedor está aprobado por el departamento de seguros del estado; se resuelve mostrando esa aprobación.",
+      "permiso": {
+       "tipo": "aprobación de proveedor de prelicencia del departamento de seguros del estado",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "proveedor_prelicencia_seguros"
+      }
+     }
+    },
     {
      "key": "repaso_para_el_examen_estatal_de_seguros",
      "es": "Repaso para el examen estatal de seguros",
@@ -10341,66 +9725,6 @@
     ],
     "nota_perfil": "Inscribir en curso con total, una línea por curso; llamar para elegir línea.",
     "sensible": "Oficial solo si es proveedor aprobado por el Departamento de Seguros y con licencia verificada. El examen y la licencia los da el estado, aparte. Orientación educativa: no se vende ni se asesora ningún seguro. No se promete aprobar.",
-    "apagado_abogado": [
-     {
-      "key": "seguros_de_vida_y_salud_prelicencia",
-      "es": "Seguros de vida y salud: prelicencia",
-      "en": "Life and health insurance pre-license",
-      "desc": {
-       "es": "Curso previo al examen estatal de vida y salud; el examen y la licencia los da el estado.",
-       "en": "Pre-license course for the state life and health exam; the state gives the exam and the license."
-      },
-      "kind": "curso",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Prelicencia",
-       "marcas": [
-        "oficial",
-        "examen_aparte",
-        "plan_pagos",
-        "en_linea"
-       ],
-       "normas": [
-        {
-         "estado": "PA",
-         "regla": "Horas y proveedor aprobado que exige el Departamento de Seguros de PA para la prelicencia de vida y salud."
-        }
-       ]
-      },
-      "revisar": "Horas y proveedor aprobado que exige el Departamento de Seguros de PA para la prelicencia de vida y salud.",
-      "fuente": "Por confirmar con la fuente oficial antes de abrir: ... corredor inmobiliario, prelicencia de seguros, curso de notario de PA..."
-     },
-     {
-      "key": "seguros_de_propiedad_y_accidentes_prelic",
-      "es": "Seguros de propiedad y accidentes: prelicencia",
-      "en": "Property and casualty insurance pre-license",
-      "desc": {
-       "es": "Curso previo al examen estatal de propiedad y accidentes; el examen y la licencia los da el estado.",
-       "en": "Pre-license course for the state property and casualty exam; the state gives the exam and the license."
-      },
-      "kind": "curso",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Prelicencia",
-       "marcas": [
-        "oficial",
-        "examen_aparte",
-        "plan_pagos",
-        "en_linea"
-       ],
-       "normas": [
-        {
-         "estado": "PA",
-         "regla": "Horas y proveedor aprobado que exige el Departamento de Seguros de PA para la prelicencia de propiedad y accidentes."
-        }
-       ]
-      },
-      "revisar": "Horas y proveedor aprobado que exige el Departamento de Seguros de PA para la prelicencia de propiedad y accidentes.",
-      "fuente": "Por confirmar con la fuente oficial antes de abrir: ... corredor inmobiliario, prelicencia de seguros, curso de notario de PA..."
-     }
-    ],
     "servicios_sin_forma": [
      {
       "key": "orientacion_sobre_tu_licencia_de_seguros",
@@ -10442,6 +9766,85 @@
     "en": "Instructor"
    },
    "servicios": [
+    {
+     "key": "curso_para_notarios_nuevos",
+     "es": "Curso para notarios nuevos",
+     "en": "New notary course",
+     "desc": {
+      "es": "Curso sobre la ley, los deberes y los límites del notario que el estado pide antes de solicitar tu comisión.",
+      "en": "Course on notary law, duties and limits that the state requires before you apply for your commission."
+     },
+     "kind": "curso",
+     "dur": 180,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Curso de notario",
+      "marcas": [
+       "oficial",
+       "examen_aparte",
+       "en_linea"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Curso que exige la ley de notarios de PA antes de la comisión y requisitos del proveedor aprobado por el Departamento de Estado."
+       }
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "Donde el estado exige el curso, solo cuenta si lo da un proveedor aprobado por la autoridad estatal de notarios; se resuelve mostrando esa aprobación.",
+      "permiso": {
+       "tipo": "aprobación de proveedor de educación para notarios de la autoridad estatal (en PA, el Departamento de Estado)",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "proveedor_curso_notario"
+      }
+     }
+    },
+    {
+     "key": "curso_de_renovacion_de_notario",
+     "es": "Curso de renovación de notario",
+     "en": "Notary renewal course",
+     "desc": {
+      "es": "Curso que el estado pide para renovar tu comisión de notario, con los cambios recientes de la ley.",
+      "en": "Course the state requires to renew your notary commission, with recent changes to the law."
+     },
+     "kind": "curso",
+     "dur": 180,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Curso de notario",
+      "marcas": [
+       "oficial",
+       "en_linea"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Curso de renovación que exige la ley de PA y requisitos del proveedor aprobado por el Departamento de Estado."
+       }
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "Donde el estado exige el curso de renovación, solo cuenta si lo da un proveedor aprobado por la autoridad estatal de notarios; se resuelve mostrando esa aprobación.",
+      "permiso": {
+       "tipo": "aprobación de proveedor de educación para notarios de la autoridad estatal (en PA, el Departamento de Estado)",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "proveedor_curso_notario"
+      }
+     }
+    },
     {
      "key": "repaso_del_examen_de_notario",
      "es": "Repaso del examen de notario",
@@ -10560,63 +9963,6 @@
     ],
     "nota_perfil": "Inscribir en curso con su total; llamar para dudas de trámite. Curso de nuevos y de renovación primero porque los pide el estado.",
     "sensible": "Un notario en Pensilvania no es abogado: nunca se usa notario público como si fuera abogado ni se ofrece asesoría migratoria ni llenado de formularios de inmigración (fraude conocido en la comunidad). Oficial solo con proveedor aprobado del Departamento de Estado verificado; examen y comisión los da el estado.",
-    "apagado_abogado": [
-     {
-      "key": "curso_para_notarios_nuevos",
-      "es": "Curso para notarios nuevos",
-      "en": "New notary course",
-      "desc": {
-       "es": "Curso sobre la ley, los deberes y los límites del notario que el estado pide antes de solicitar tu comisión.",
-       "en": "Course on notary law, duties and limits that the state requires before you apply for your commission."
-      },
-      "kind": "curso",
-      "dur": 180,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Curso de notario",
-       "marcas": [
-        "oficial",
-        "examen_aparte",
-        "en_linea"
-       ],
-       "normas": [
-        {
-         "estado": "PA",
-         "regla": "Curso que exige la ley de notarios de PA antes de la comisión y requisitos del proveedor aprobado por el Departamento de Estado."
-        }
-       ]
-      },
-      "revisar": "Curso que exige la ley de notarios de PA antes de la comisión y requisitos del proveedor aprobado por el Departamento de Estado.",
-      "fuente": "Oficial solo con proveedor aprobado del Departamento de Estado verificado. / Por confirmar con la fuente oficial antes de abrir: ... curso de notario de PA"
-     },
-     {
-      "key": "curso_de_renovacion_de_notario",
-      "es": "Curso de renovación de notario",
-      "en": "Notary renewal course",
-      "desc": {
-       "es": "Curso que el estado pide para renovar tu comisión de notario, con los cambios recientes de la ley.",
-       "en": "Course the state requires to renew your notary commission, with recent changes to the law."
-      },
-      "kind": "curso",
-      "dur": 180,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Curso de notario",
-       "marcas": [
-        "oficial",
-        "en_linea"
-       ],
-       "normas": [
-        {
-         "estado": "PA",
-         "regla": "Curso de renovación que exige la ley de PA y requisitos del proveedor aprobado por el Departamento de Estado."
-        }
-       ]
-      },
-      "revisar": "Curso de renovación que exige la ley de PA y requisitos del proveedor aprobado por el Departamento de Estado.",
-      "fuente": "Por confirmar con la fuente oficial antes de abrir: ... prelicencia de seguros, curso de notario de PA, OSHA Outreach..."
-     }
-    ],
     "servicios_sin_forma": [
      {
       "key": "orientacion_para_ser_notario",
@@ -10870,6 +10216,1355 @@
      {
       "ambito": "US",
       "regla": "IRS: curso de proveedor aprobado por el IRS solo con esa marca verificada; el PTIN lo da el IRS."
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-EDU-23",
+   "nombre": "Escuela de barbería",
+   "familia": "belleza",
+   "cta": "reservar",
+   "kinds": [
+    "curso",
+    "hora"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Instructor",
+    "en": "Instructor"
+   },
+   "servicios": [
+    {
+     "key": "barberia_curso_completo",
+     "es": "Barbería: curso completo",
+     "en": "Barbering: full program",
+     "desc": {
+      "es": "Programa completo de barbería con las horas que pide la junta de barberos para la licencia, con práctica en clientes.",
+      "en": "Full barbering program with the hours the barber board requires for the license, with practice on clients."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Ya cursaste horas de barbería en otra escuela?",
+       "en": "Have you already taken barbering hours at another school?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Programas",
+      "marcas": [
+       "oficial",
+       "examen_aparte",
+       "plan_pagos",
+       "principiantes"
+      ]
+     }
+    },
+    {
+     "key": "degradados_y_diseno",
+     "es": "Degradados y diseño",
+     "en": "Fades and designs",
+     "desc": {
+      "es": "Curso de degradados, líneas y diseños a máquina y navaja, con práctica en modelos.",
+      "en": "Course on fades, line-ups and clipper and razor designs, with practice on models."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Ya cortas pelo o empiezas desde cero?",
+       "en": "Do you already cut hair or are you starting from scratch?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Cursos cortos",
+      "marcas": [
+       "constancia",
+       "plan_pagos"
+      ]
+     }
+    },
+    {
+     "key": "curso_corto_de_corte_para_principiantes",
+     "es": "Curso corto de corte para principiantes",
+     "en": "Short beginner haircut course",
+     "desc": {
+      "es": "Curso corto de corte con máquina y tijera que da constancia del curso; no es la licencia de barbero.",
+      "en": "Short clipper and scissor cutting course with a certificate of completion; it is not a barber license."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cursos cortos",
+      "marcas": [
+       "constancia",
+       "principiantes",
+       "plan_pagos"
+      ]
+     }
+    },
+    {
+     "key": "repaso_para_el_examen_estatal",
+     "es": "Repaso para el examen estatal",
+     "en": "State exam review",
+     "desc": {
+      "es": "Repaso de la parte escrita y práctica del examen estatal de barbero; el examen se paga aparte.",
+      "en": "Review of the written and practical parts of the state barber exam; the exam is paid separately."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Tienes ya fecha para tu examen?",
+       "en": "Do you already have a date for your exam?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Examen estatal",
+      "marcas": [
+       "examen_aparte",
+       "constancia"
+      ]
+     }
+    },
+    {
+     "key": "afeitado_y_arreglo_de_barba_con_navaja",
+     "es": "Afeitado y arreglo de barba con navaja",
+     "en": "Razor shave and beard grooming",
+     "desc": {
+      "es": "Curso de afeitado clásico, contorno y arreglo de barba con navaja, con las normas de higiene.",
+      "en": "Course on classic razor shaves, beard shaping and line-ups, with sanitation standards."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cursos cortos",
+      "marcas": [
+       "constancia"
+      ]
+     }
+    },
+    {
+     "key": "cortes_para_cabello_rizado_y_afro",
+     "es": "Cortes para cabello rizado y afro",
+     "en": "Curly and afro hair cuts",
+     "desc": {
+      "es": "Curso de corte y definición para cabello rizado, afro y texturizado, con práctica en modelos.",
+      "en": "Course on cutting and shaping curly, afro and textured hair, with practice on models."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cursos cortos",
+      "marcas": [
+       "constancia"
+      ]
+     }
+    },
+    {
+     "key": "programa_de_instructor_de_barberia",
+     "es": "Programa de instructor de barbería",
+     "en": "Barber teacher program",
+     "desc": {
+      "es": "Programa para barberos con licencia que quieren enseñar, con las horas que pide la junta de barberos.",
+      "en": "Program for licensed barbers who want to teach, with the hours the barber board requires."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Ya tienes tu licencia de barbero?",
+       "en": "Do you already have your barber license?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Programas",
+      "marcas": [
+       "oficial",
+       "examen_aparte",
+       "plan_pagos"
+      ]
+     }
+    },
+    {
+     "key": "clase_privada_de_degradados",
+     "es": "Clase privada de degradados",
+     "en": "Private fade lesson",
+     "desc": {
+      "es": "Clase uno a uno para practicar degradados y líneas con un instructor.",
+      "en": "One-on-one lesson to practice fades and line-ups with an instructor."
+     },
+     "kind": "hora",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Qué quieres practicar en la clase?",
+       "en": "What do you want to practice in the lesson?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Clases privadas",
+      "grupos": [
+       {
+        "k": "duracion_ses",
+        "es": "Duración de la sesión",
+        "en": "Session length"
+       }
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "inscribir",
+    "boton2": "cita",
+    "pide": {
+     "horas_previas": "opt",
+     "horario": "opt",
+     "meta": "opt"
+    },
+    "datos_negocio": [
+     "presencial",
+     "licencia_junta",
+     "plan_pagos",
+     "noche_y_sabado",
+     "clases_en_espanol",
+     "bilingue",
+     "grupos_pequenos",
+     "equipo_incluido"
+    ],
+    "secciones": [
+     {
+      "es": "Programas",
+      "en": "Programs"
+     },
+     {
+      "es": "Cursos cortos",
+      "en": "Short courses"
+     },
+     {
+      "es": "Examen estatal",
+      "en": "State exam"
+     },
+     {
+      "es": "Admisión y evaluación",
+      "en": "Admissions and review"
+     },
+     {
+      "es": "Clases privadas",
+      "en": "Private lessons"
+     }
+    ],
+    "nota_perfil": "Inscribir con su total (la matrícula aparta el cupo) y cita para visitar la escuela. Las horas que pide la licencia de barbero se muestran solo como dato del programa.",
+    "sensible": "Barbería va con la junta de barbería, nunca con la de cosmetología. Oficial solo con la escuela aprobada y verificada; las horas de la licencia son un dato del curso, no una promesa de terminar a tiempo. Los cursos cortos dan constancia del negocio, no licencia ni horas válidas. El examen estatal se paga aparte.",
+    "servicios_sin_forma": [
+     {
+      "key": "visita_de_admision",
+      "es": "Visita de admisión",
+      "en": "Admissions visit",
+      "desc": {
+       "es": "Recorrido por la escuela y conversación sobre el programa, los horarios y cómo inscribirte.",
+       "en": "Tour of the school and a talk about the program, schedules and how to enroll."
+      },
+      "kind": "cons",
+      "dur": 45,
+      "preguntas": [
+       {
+        "es": "¿Cuándo te gustaría empezar?",
+        "en": "When would you like to start?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Admisión y evaluación",
+       "forma": "cons"
+      }
+     },
+     {
+      "key": "evaluacion_de_horas_previas",
+      "es": "Evaluación de horas previas",
+      "en": "Prior hours review",
+      "desc": {
+       "es": "Revisión de las horas que ya cursaste en otra escuela para ver si se pueden transferir; la escuela decide.",
+       "en": "Review of the hours you completed at another school to see whether they can transfer; the school decides."
+      },
+      "kind": "cons",
+      "dur": 30,
+      "preguntas": [
+       {
+        "es": "¿Cuántas horas cursaste, más o menos?",
+        "en": "About how many hours have you completed?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Admisión y evaluación",
+       "forma": "cons"
+      }
+     },
+     {
+      "key": "paquete_de_clases_privadas",
+      "es": "Paquete de clases privadas",
+      "en": "Private lesson package",
+      "desc": {
+       "es": "Paquete de sesiones uno a uno con un instructor para reforzar la técnica que necesites.",
+       "en": "Package of one-on-one sessions with an instructor to strengthen the technique you need."
+      },
+      "kind": "pack",
+      "dur": 60,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Clases privadas",
+       "forma": "pack",
+       "grupos": [
+        {
+         "k": "sesiones",
+         "es": "Paquete",
+         "en": "Package"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-EDU-24",
+   "nombre": "Escuela de cosmetología",
+   "familia": "belleza",
+   "cta": "reservar",
+   "kinds": [
+    "curso",
+    "hora"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Instructor",
+    "en": "Instructor"
+   },
+   "servicios": [
+    {
+     "key": "cosmetologia_programa_completo",
+     "es": "Cosmetología: programa completo",
+     "en": "Cosmetology: full program",
+     "desc": {
+      "es": "Programa completo de cosmetología con las horas que pide la junta de cosmetología para la licencia, con práctica en clientes.",
+      "en": "Full cosmetology program with the hours the cosmetology board requires for the license, with practice on clients."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Ya cursaste horas de cosmetología en otra escuela?",
+       "en": "Have you already taken cosmetology hours at another school?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Programas",
+      "marcas": [
+       "oficial",
+       "examen_aparte",
+       "plan_pagos",
+       "principiantes"
+      ]
+     }
+    },
+    {
+     "key": "color_y_decoloracion",
+     "es": "Color y decoloración",
+     "en": "Color and lightening",
+     "desc": {
+      "es": "Curso de tinte, mechas, balayage y decoloración con teoría del color y práctica en modelos.",
+      "en": "Course on tint, highlights, balayage and lightening with color theory and practice on models."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Ya aplicas color o empiezas desde cero?",
+       "en": "Do you already apply color or are you starting from scratch?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Cursos cortos",
+      "marcas": [
+       "constancia",
+       "plan_pagos"
+      ]
+     }
+    },
+    {
+     "key": "corte_y_estilismo_del_cabello",
+     "es": "Corte y estilismo del cabello",
+     "en": "Haircutting and styling",
+     "desc": {
+      "es": "Curso de cortes en capas, rectos y con navaja, con acabado con secador y práctica en modelos.",
+      "en": "Course on layered, blunt and razor cuts, with blow-dry finishing and practice on models."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cursos cortos",
+      "marcas": [
+       "constancia",
+       "principiantes",
+       "plan_pagos"
+      ]
+     }
+    },
+    {
+     "key": "curso_de_blower_dominicano",
+     "es": "Curso de blower dominicano",
+     "en": "Dominican blowout course",
+     "desc": {
+      "es": "Curso de lavado, rolos, blower de raíz y planchado para un acabado liso sin químicos, al estilo dominicano.",
+      "en": "Course on washing, rollers, root blow-dry and flat ironing for a smooth finish without chemicals."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cursos cortos",
+      "marcas": [
+       "constancia",
+       "principiantes"
+      ],
+      "alias": "secado y planchado"
+     }
+    },
+    {
+     "key": "alisados_y_tratamientos_de_keratina",
+     "es": "Alisados y tratamientos de keratina",
+     "en": "Smoothing and keratin treatments",
+     "desc": {
+      "es": "Curso de alisados, keratina y tratamientos químicos del cabello con las medidas de seguridad del salón.",
+      "en": "Course on smoothing, keratin and chemical hair treatments with salon safety measures."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cursos cortos",
+      "marcas": [
+       "constancia"
+      ]
+     }
+    },
+    {
+     "key": "peinados_de_fiesta_y_quinceanera",
+     "es": "Peinados de fiesta y quinceañera",
+     "en": "Party and quinceañera hairstyles",
+     "desc": {
+      "es": "Curso de recogidos, ondas y peinados de evento, con práctica en modelos.",
+      "en": "Course on updos, waves and event hairstyles, with practice on models."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cursos cortos",
+      "marcas": [
+       "constancia",
+       "plan_pagos"
+      ]
+     }
+    },
+    {
+     "key": "repaso_para_el_examen_de_cosmetologia",
+     "es": "Repaso para el examen de cosmetología",
+     "en": "Cosmetology exam review",
+     "desc": {
+      "es": "Repaso de la parte escrita y práctica del examen estatal de cosmetología; el examen se paga aparte.",
+      "en": "Review of the written and practical parts of the state cosmetology exam; the exam is paid separately."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Tienes ya fecha para tu examen?",
+       "en": "Do you already have a date for your exam?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Examen estatal",
+      "marcas": [
+       "examen_aparte",
+       "constancia"
+      ]
+     }
+    },
+    {
+     "key": "programa_de_instructor_de_cosmetologia",
+     "es": "Programa de instructor de cosmetología",
+     "en": "Cosmetology teacher program",
+     "desc": {
+      "es": "Programa para cosmetólogos con licencia que quieren enseñar, con las horas que pide la junta de cosmetología.",
+      "en": "Program for licensed cosmetologists who want to teach, with the hours the cosmetology board requires."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Ya tienes tu licencia de cosmetología?",
+       "en": "Do you already have your cosmetology license?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Programas",
+      "marcas": [
+       "oficial",
+       "examen_aparte",
+       "plan_pagos"
+      ]
+     }
+    },
+    {
+     "key": "clase_privada_de_peinado_y_color",
+     "es": "Clase privada de peinado y color",
+     "en": "Private styling and color lesson",
+     "desc": {
+      "es": "Clase uno a uno para practicar peinado, secado o color con un instructor.",
+      "en": "One-on-one lesson to practice styling, blow-drying or color with an instructor."
+     },
+     "kind": "hora",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Qué técnica quieres practicar?",
+       "en": "Which technique do you want to practice?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Clases privadas",
+      "grupos": [
+       {
+        "k": "duracion_ses",
+        "es": "Duración de la sesión",
+        "en": "Session length"
+       }
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "inscribir",
+    "boton2": "cita",
+    "pide": {
+     "horas_previas": "opt",
+     "horario": "opt",
+     "meta": "opt"
+    },
+    "datos_negocio": [
+     "presencial",
+     "licencia_junta",
+     "plan_pagos",
+     "noche_y_sabado",
+     "clases_en_espanol",
+     "bilingue",
+     "grupos_pequenos",
+     "equipo_incluido"
+    ],
+    "secciones": [
+     {
+      "es": "Programas",
+      "en": "Programs"
+     },
+     {
+      "es": "Cursos cortos",
+      "en": "Short courses"
+     },
+     {
+      "es": "Examen estatal",
+      "en": "State exam"
+     },
+     {
+      "es": "Admisión y evaluación",
+      "en": "Admissions and review"
+     },
+     {
+      "es": "Clases privadas",
+      "en": "Private lessons"
+     }
+    ],
+    "nota_perfil": "Inscribir con su total y cita para visitar la escuela. Las horas de la licencia se muestran como dato del programa.",
+    "sensible": "Cosmetología va con la junta de cosmetología, aparte de la de barbería. Oficial solo con la escuela aprobada y verificada; las horas son un dato del curso, no una promesa de terminar a tiempo. Los cursos cortos dan constancia, no licencia ni horas válidas. El examen estatal se paga aparte.",
+    "servicios_sin_forma": [
+     {
+      "key": "visita_de_admision",
+      "es": "Visita de admisión",
+      "en": "Admissions visit",
+      "desc": {
+       "es": "Recorrido por la escuela y conversación sobre el programa, los horarios y cómo inscribirte.",
+       "en": "Tour of the school and a talk about the program, schedules and how to enroll."
+      },
+      "kind": "cons",
+      "dur": 45,
+      "preguntas": [
+       {
+        "es": "¿Cuándo te gustaría empezar?",
+        "en": "When would you like to start?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Admisión y evaluación",
+       "forma": "cons"
+      }
+     },
+     {
+      "key": "evaluacion_de_horas_previas",
+      "es": "Evaluación de horas previas",
+      "en": "Prior hours review",
+      "desc": {
+       "es": "Revisión de las horas que ya cursaste en otra escuela para ver si se pueden transferir; la escuela decide.",
+       "en": "Review of the hours you completed at another school to see whether they can transfer; the school decides."
+      },
+      "kind": "cons",
+      "dur": 30,
+      "preguntas": [
+       {
+        "es": "¿Cuántas horas cursaste, más o menos?",
+        "en": "About how many hours have you completed?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Admisión y evaluación",
+       "forma": "cons"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-EDU-25",
+   "nombre": "Curso de uñas",
+   "familia": "belleza",
+   "cta": "reservar",
+   "kinds": [
+    "curso",
+    "hora"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Instructor",
+    "en": "Instructor"
+   },
+   "servicios": [
+    {
+     "key": "unas_acrilicas_desde_cero",
+     "es": "Uñas acrílicas desde cero",
+     "en": "Acrylic nails from scratch",
+     "desc": {
+      "es": "Curso de uñas acrílicas desde la preparación hasta el limado y el acabado, con práctica en modelos.",
+      "en": "Acrylic nail course from prep to filing and finishing, with practice on models."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Ya haces uñas o empiezas desde cero?",
+       "en": "Do you already do nails or are you starting from scratch?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Cursos",
+      "marcas": [
+       "constancia",
+       "principiantes",
+       "plan_pagos"
+      ]
+     }
+    },
+    {
+     "key": "programa_de_tecnico_de_unas",
+     "es": "Programa de técnico de uñas",
+     "en": "Nail technician program",
+     "desc": {
+      "es": "Programa de escuela aprobada con las horas que pide la junta de cosmetología para la licencia de técnico de uñas.",
+      "en": "Approved-school program with the hours the cosmetology board requires for the nail technician license."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Ya cursaste horas de uñas en otra escuela?",
+       "en": "Have you already taken nail hours at another school?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Programa para licencia",
+      "marcas": [
+       "oficial",
+       "examen_aparte",
+       "plan_pagos",
+       "principiantes"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Horas que exige hoy la junta de Cosmetología de PA para la licencia limitada de técnico de uñas y qué escuela puede darlas."
+       }
+      ]
+     },
+     "control": {
+      "grupo": "permiso",
+      "porque": "Las horas para la licencia de uñas solo cuentan si la escuela está aprobada por la junta de cosmetología del estado; basta con que el negocio muestre esa aprobación.",
+      "permiso": {
+       "tipo": "licencia o aprobación de escuela de cosmetología (técnico de uñas) de la junta del estado",
+       "reglas": [
+        {
+         "estado": "PA"
+        }
+       ],
+       "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
+       "license_kind_propuesta": "escuela_cosmetologia"
+      }
+     }
+    },
+    {
+     "key": "unas_en_gel_y_semipermanente",
+     "es": "Uñas en gel y semipermanente",
+     "en": "Gel and gel polish nails",
+     "desc": {
+      "es": "Curso de esmaltado semipermanente y uñas en gel, con curado en lámpara y retiro.",
+      "en": "Course on gel polish and gel nails, with lamp curing and removal."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cursos",
+      "marcas": [
+       "constancia",
+       "principiantes",
+       "plan_pagos"
+      ]
+     }
+    },
+    {
+     "key": "manicure_y_pedicure_curso_basico",
+     "es": "Manicure y pedicure: curso básico",
+     "en": "Manicure and pedicure course",
+     "desc": {
+      "es": "Curso de manicure y pedicure con cuidado de cutícula, limado, masaje y esmaltado.",
+      "en": "Manicure and pedicure course with cuticle care, filing, massage and polish."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cursos",
+      "marcas": [
+       "constancia",
+       "principiantes"
+      ]
+     }
+    },
+    {
+     "key": "diseno_y_arte_de_unas",
+     "es": "Diseño y arte de uñas",
+     "en": "Nail art and design",
+     "desc": {
+      "es": "Curso de decoración con pinceles, pedrería, efectos y diseños a mano.",
+      "en": "Course on decoration with brushes, gems, effects and hand-painted designs."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cursos",
+      "marcas": [
+       "constancia"
+      ]
+     }
+    },
+    {
+     "key": "unas_con_polygel",
+     "es": "Uñas con polygel",
+     "en": "Polygel nails",
+     "desc": {
+      "es": "Curso de extensiones con polygel, desde la forma hasta el acabado.",
+      "en": "Polygel extension course, from shaping to finishing."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cursos",
+      "marcas": [
+       "constancia"
+      ]
+     }
+    },
+    {
+     "key": "higiene_y_desinfeccion_en_el_salon_de_un",
+     "es": "Higiene y desinfección en el salón de uñas",
+     "en": "Salon hygiene and disinfection",
+     "desc": {
+      "es": "Taller de limpieza y desinfección de herramientas y mesas de trabajo según las normas del salón.",
+      "en": "Workshop on cleaning and disinfecting tools and work stations according to salon standards."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cursos",
+      "marcas": [
+       "constancia",
+       "principiantes"
+      ]
+     }
+    },
+    {
+     "key": "clase_privada_de_unas",
+     "es": "Clase privada de uñas",
+     "en": "Private nail lesson",
+     "desc": {
+      "es": "Clase uno a uno para practicar la técnica de uñas que elijas.",
+      "en": "One-on-one lesson to practice the nail technique you choose."
+     },
+     "kind": "hora",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Qué técnica quieres practicar?",
+       "en": "Which technique do you want to practice?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Clases privadas",
+      "grupos": [
+       {
+        "k": "duracion_ses",
+        "es": "Duración de la sesión",
+        "en": "Session length"
+       }
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "inscribir",
+    "boton2": "llamar",
+    "pide": {
+     "nivel": "opt",
+     "horario": "opt",
+     "meta": "opt"
+    },
+    "datos_negocio": [
+     "presencial",
+     "licencia_junta",
+     "plan_pagos",
+     "noche_y_sabado",
+     "clases_en_espanol",
+     "grupos_pequenos",
+     "equipo_incluido"
+    ],
+    "secciones": [
+     {
+      "es": "Cursos",
+      "en": "Courses"
+     },
+     {
+      "es": "Programa para licencia",
+      "en": "License program"
+     },
+     {
+      "es": "Clases privadas",
+      "en": "Private lessons"
+     }
+    ],
+    "nota_perfil": "Inscribir en cursos con su total; llamar para dudas sobre horas y licencia. Un curso corto no reemplaza la licencia de técnico de uñas.",
+    "sensible": "No se promete licencia. En PA la técnica de uñas tiene licencia limitada de la junta de Cosmetología, con horas en escuela aprobada (horas por confirmar). Un curso corto o taller no la reemplaza ni da horas válidas si la escuela no está aprobada. Oficial solo con escuela aprobada y verificada.",
+    "dudas": [
+     "¿Cuántas horas pide hoy la junta de PA para la licencia de técnico de uñas?"
+    ],
+    "servicios_sin_forma": [
+     {
+      "key": "clase_de_prueba_de_unas",
+      "es": "Clase de prueba de uñas",
+      "en": "Nail trial class",
+      "desc": {
+       "es": "Primera clase sin costo para conocer el curso, al instructor y cómo se trabaja antes de inscribirte.",
+       "en": "Free first class to get to know the course, the instructor and how classes work before you enroll."
+      },
+      "kind": "free",
+      "dur": 60,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Cursos",
+       "forma": "free",
+       "marcas": [
+        "principiantes"
+       ]
+      }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "La técnica de uñas tiene licencia limitada de la junta de Cosmetología de PA, con horas en escuela aprobada (horas por confirmar)."
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-EDU-26",
+   "nombre": "Curso de pestañas y cejas",
+   "familia": "belleza",
+   "cta": "reservar",
+   "kinds": [
+    "curso",
+    "hora"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Instructor",
+    "en": "Instructor"
+   },
+   "servicios": [
+    {
+     "key": "extensiones_de_pestanas_curso_basico",
+     "es": "Extensiones de pestañas: curso básico",
+     "en": "Lash extensions: basic course",
+     "desc": {
+      "es": "Curso de extensiones clásicas pelo a pelo, con aislamiento, aplicación y retiro seguros.",
+      "en": "Classic lash extension course, hair by hair, with safe isolation, application and removal."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Ya aplicas pestañas o empiezas desde cero?",
+       "en": "Do you already apply lashes or are you starting from scratch?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Pestañas",
+      "marcas": [
+       "constancia",
+       "principiantes",
+       "plan_pagos"
+      ]
+     }
+    },
+    {
+     "key": "diseno_y_laminado_de_cejas",
+     "es": "Diseño y laminado de cejas",
+     "en": "Brow design and lamination",
+     "desc": {
+      "es": "Curso de diseño de cejas, mapeo, depilación y laminado, con práctica en modelos.",
+      "en": "Course on brow design, mapping, shaping and lamination, with practice on models."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cejas",
+      "marcas": [
+       "constancia",
+       "principiantes",
+       "plan_pagos"
+      ]
+     }
+    },
+    {
+     "key": "lifting_y_laminado_de_pestanas",
+     "es": "Lifting y laminado de pestañas",
+     "en": "Lash lift and lamination",
+     "desc": {
+      "es": "Curso de lifting, laminado y tinte de pestañas naturales, con tiempos de producto y cuidados.",
+      "en": "Course on lifting, laminating and tinting natural lashes, with product timing and aftercare."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Pestañas",
+      "marcas": [
+       "constancia",
+       "plan_pagos"
+      ]
+     }
+    },
+    {
+     "key": "pestanas_volumen_ruso",
+     "es": "Pestañas volumen ruso",
+     "en": "Russian volume lashes",
+     "desc": {
+      "es": "Curso de abanicos de pestañas para un acabado de volumen, si ya aplicas pestañas clásicas.",
+      "en": "Lash fan course for a volume finish, for those who already apply classic lashes."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Ya aplicas pestañas clásicas?",
+       "en": "Do you already apply classic lashes?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Pestañas",
+      "marcas": [
+       "constancia",
+       "plan_pagos"
+      ]
+     }
+    },
+    {
+     "key": "depilacion_de_cejas_con_cera_e_hilo",
+     "es": "Depilación de cejas con cera e hilo",
+     "en": "Brow waxing and threading",
+     "desc": {
+      "es": "Taller de depilación de cejas con cera y con hilo, con higiene y cuidado de la piel.",
+      "en": "Workshop on brow waxing and threading, with hygiene and skin care."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cejas",
+      "marcas": [
+       "constancia",
+       "principiantes"
+      ]
+     }
+    },
+    {
+     "key": "curso_de_henna_de_cejas",
+     "es": "Curso de henna de cejas",
+     "en": "Henna brow course",
+     "desc": {
+      "es": "Curso de henna para cejas: preparación, mezcla, aplicación y tiempos, con práctica en modelos.",
+      "en": "Henna brow course: prep, mixing, application and timing, with practice on models."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cejas",
+      "marcas": [
+       "constancia",
+       "principiantes"
+      ]
+     }
+    },
+    {
+     "key": "clase_privada_de_pestanas_y_cejas",
+     "es": "Clase privada de pestañas y cejas",
+     "en": "Private lash and brow lesson",
+     "desc": {
+      "es": "Clase uno a uno para practicar pestañas o cejas con la técnica que elijas.",
+      "en": "One-on-one lesson to practice lashes or brows with the technique you choose."
+     },
+     "kind": "hora",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Qué técnica quieres practicar?",
+       "en": "Which technique do you want to practice?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Clases privadas",
+      "grupos": [
+       {
+        "k": "duracion_ses",
+        "es": "Duración de la sesión",
+        "en": "Session length"
+       }
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "inscribir",
+    "boton2": "llamar",
+    "pide": {
+     "nivel": "opt",
+     "horario": "opt",
+     "meta": "opt"
+    },
+    "datos_negocio": [
+     "presencial",
+     "plan_pagos",
+     "noche_y_sabado",
+     "clases_en_espanol",
+     "grupos_pequenos",
+     "equipo_incluido"
+    ],
+    "secciones": [
+     {
+      "es": "Pestañas",
+      "en": "Lashes"
+     },
+     {
+      "es": "Cejas",
+      "en": "Brows"
+     },
+     {
+      "es": "Clases privadas",
+      "en": "Private lessons"
+     }
+    ],
+    "nota_perfil": "Inscribir en cursos de uno o dos días con su total; llamar para dudas sobre licencia y práctica en clientes.",
+    "sensible": "No se promete licencia. En PA la estética tiene su propia licencia limitada de la junta de Cosmetología, con horas en escuela aprobada (horas por confirmar). Un curso corto no la reemplaza ni da horas válidas. Sin marca oficial.",
+    "dudas": [
+     "¿Se agrega un curso de microblading? Se dejó fuera hasta confirmar cómo lo regula PA."
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "La estética tiene licencia limitada propia de la junta de Cosmetología de PA, con horas en escuela aprobada (horas por confirmar)."
+     },
+     {
+      "estado": "PA",
+      "regla": "Microblading: se dejó fuera hasta confirmar cómo lo regula PA."
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-EDU-27",
+   "nombre": "Curso de maquillaje",
+   "familia": "belleza",
+   "cta": "reservar",
+   "kinds": [
+    "curso",
+    "clase",
+    "hora"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Maquillista",
+    "en": "Makeup artist"
+   },
+   "servicios": [
+    {
+     "key": "maquillaje_profesional_curso_basico",
+     "es": "Maquillaje profesional: curso básico",
+     "en": "Professional makeup: basic course",
+     "desc": {
+      "es": "Curso de bases, correctores, ojos, labios y acabados, con práctica en modelos.",
+      "en": "Course on foundation, concealer, eyes, lips and finishes, with practice on models."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Ya maquillas a otras personas o empiezas desde cero?",
+       "en": "Do you already do makeup on others or are you starting from scratch?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Cursos",
+      "marcas": [
+       "constancia",
+       "principiantes",
+       "plan_pagos"
+      ]
+     }
+    },
+    {
+     "key": "clase_de_automaquillaje",
+     "es": "Clase de automaquillaje",
+     "en": "Makeup lesson",
+     "desc": {
+      "es": "Clase individual para aprender a maquillarte, con los productos y la rutina de tu rostro.",
+      "en": "One-on-one lesson to learn to do your own makeup, with the products and routine for your face."
+     },
+     "kind": "clase",
+     "dur": 90,
+     "preguntas": [
+      {
+       "es": "¿Qué quieres aprender (día, noche, ojos)?",
+       "en": "What do you want to learn (day, night, eyes)?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Clases",
+      "marcas": [
+       "principiantes"
+      ],
+      "alias": "clase de maquillaje"
+     }
+    },
+    {
+     "key": "maquillaje_de_novia",
+     "es": "Maquillaje de novia",
+     "en": "Bridal makeup",
+     "desc": {
+      "es": "Curso de maquillaje de novia y de dama, con acabados para fotos y larga duración.",
+      "en": "Bridal and bridesmaid makeup course, with photo-ready, long-wear finishes."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cursos",
+      "marcas": [
+       "constancia",
+       "plan_pagos"
+      ]
+     }
+    },
+    {
+     "key": "maquillaje_social_y_de_fiesta",
+     "es": "Maquillaje social y de fiesta",
+     "en": "Event and party makeup",
+     "desc": {
+      "es": "Curso de maquillaje de noche, de quinceañera y de evento, con ojos marcados y labios.",
+      "en": "Evening, quinceañera and event makeup course, with defined eyes and lips."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cursos",
+      "marcas": [
+       "constancia",
+       "plan_pagos"
+      ]
+     }
+    },
+    {
+     "key": "maquillaje_para_fotos_y_video",
+     "es": "Maquillaje para fotos y video",
+     "en": "Photo and video makeup",
+     "desc": {
+      "es": "Curso de maquillaje con acabado para cámara, luz y retoque durante la sesión.",
+      "en": "Course on makeup with a camera-ready finish, lighting and on-set touch-ups."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cursos",
+      "marcas": [
+       "constancia"
+      ]
+     }
+    },
+    {
+     "key": "clase_privada_de_maquillaje_profesional",
+     "es": "Clase privada de maquillaje profesional",
+     "en": "Private professional makeup lesson",
+     "desc": {
+      "es": "Clase uno a uno para practicar la técnica de maquillaje que necesites.",
+      "en": "One-on-one lesson to practice the makeup technique you need."
+     },
+     "kind": "hora",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Qué técnica quieres practicar?",
+       "en": "Which technique do you want to practice?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Clases",
+      "grupos": [
+       {
+        "k": "duracion_ses",
+        "es": "Duración de la sesión",
+        "en": "Session length"
+       }
+      ]
+     }
+    },
+    {
+     "key": "clase_de_maquillaje_en_grupo",
+     "es": "Clase de maquillaje en grupo",
+     "en": "Group makeup class",
+     "desc": {
+      "es": "Clase para un grupo de amistades, una quinceañera o un equipo de trabajo, con una rutina para el grupo.",
+      "en": "Class for a group of friends, a quinceañera party or a work team, with one routine for the group."
+     },
+     "kind": "clase",
+     "dur": 120,
+     "preguntas": [
+      {
+       "es": "¿Cuántas personas van a tomar la clase?",
+       "en": "How many people will take the class?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Clases"
+     }
+    },
+    {
+     "key": "maquillaje_artistico_y_de_personajes",
+     "es": "Maquillaje artístico y de personajes",
+     "en": "Artistic and character makeup",
+     "desc": {
+      "es": "Curso de maquillaje de fantasía y personajes, como el de Halloween, teatro o carnaval.",
+      "en": "Fantasy and character makeup course, such as Halloween, theater or carnival looks."
+     },
+     "kind": "curso",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Cursos",
+      "marcas": [
+       "constancia"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "inscribir",
+    "boton2": "llamar",
+    "pide": {
+     "nivel": "opt",
+     "meta": "opt",
+     "horario": "opt"
+    },
+    "datos_negocio": [
+     "presencial",
+     "plan_pagos",
+     "noche_y_sabado",
+     "clases_en_espanol",
+     "bilingue",
+     "grupos_pequenos",
+     "equipo_incluido"
+    ],
+    "secciones": [
+     {
+      "es": "Cursos",
+      "en": "Courses"
+     },
+     {
+      "es": "Clases",
+      "en": "Lessons"
+     }
+    ],
+    "nota_perfil": "Inscribir en cursos con su total; clases sueltas y privadas para quien no quiere un curso completo.",
+    "sensible": "No se promete licencia ni trabajo. Un curso de maquillaje da constancia del negocio; no reemplaza ninguna licencia de la junta de Cosmetología.",
+    "servicios_sin_forma": [
+     {
+      "key": "clase_de_prueba_de_maquillaje",
+      "es": "Clase de prueba de maquillaje",
+      "en": "Makeup trial class",
+      "desc": {
+       "es": "Primera clase sin costo para conocer el curso, al instructor y cómo se trabaja antes de inscribirte.",
+       "en": "Free first class to get to know the course, the instructor and how classes work before you enroll."
+      },
+      "kind": "free",
+      "dur": 60,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Clases",
+       "forma": "free",
+       "marcas": [
+        "principiantes"
+       ]
+      }
      }
     ]
    }
@@ -12934,520 +13629,6 @@
     ],
     "nota_perfil": "Cursos con total para aprender lo básico o un tema; talleres de una sola sesión; Reservar sesión para clases uno a uno.",
     "sensible": "El curso para jóvenes lleva solo nombre de pila, grado y una nota corta, cifrados; nunca fotos del menor en la app. Un curso de fotografía da constancia del negocio, no un título."
-   }
-  },
-  {
-   "id": "NEG-EDU-47",
-   "nombre": "Oratoria",
-   "familia": "guia",
-   "cta": "reservar",
-   "kinds": [
-    "mes",
-    "curso",
-    "hora",
-    "clase"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Instructor",
-    "en": "Instructor"
-   },
-   "servicios": [
-    {
-     "key": "club_de_oratoria_semanal",
-     "es": "Club de oratoria semanal",
-     "en": "Weekly public speaking club",
-     "desc": {
-      "es": "Grupo que se reúne cada semana para practicar discursos cortos y recibir comentarios del instructor.",
-      "en": "Group that meets weekly to practice short speeches and get feedback from the instructor."
-     },
-     "kind": "mes",
-     "dur": 90,
-     "preguntas": [
-      {
-       "es": "¿Has hablado frente a un grupo antes?",
-       "en": "Have you spoken in front of a group before?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Grupos",
-      "grupos": [
-       {
-        "k": "modalidad",
-        "es": "Modalidad",
-        "en": "Format"
-       }
-      ],
-      "marcas": [
-       "prueba_gratis",
-       "principiantes"
-      ]
-     }
-    },
-    {
-     "key": "oratoria_desde_cero",
-     "es": "Oratoria desde cero",
-     "en": "Public speaking from scratch",
-     "desc": {
-      "es": "Curso para organizar tus ideas, usar la voz y el cuerpo y hablar frente a un grupo.",
-      "en": "Course to organize your ideas, use your voice and body and speak in front of a group."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Para qué quieres hablar mejor en público?",
-       "en": "What do you want to speak better in public for?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Grupos",
-      "marcas": [
-       "constancia",
-       "plan_pagos",
-       "principiantes"
-      ]
-     }
-    },
-    {
-     "key": "presentaciones_para_el_trabajo",
-     "es": "Presentaciones para el trabajo",
-     "en": "Presentations for work",
-     "desc": {
-      "es": "Curso para armar y dar presentaciones claras ante tu equipo, tus clientes o tu jefe.",
-      "en": "Course to build and give clear presentations to your team, your clients or your boss."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Qué tipo de presentación necesitas dar?",
-       "en": "What kind of presentation do you need to give?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Grupos",
-      "marcas": [
-       "constancia",
-       "plan_pagos"
-      ]
-     }
-    },
-    {
-     "key": "oratoria_en_ingles",
-     "es": "Oratoria en inglés",
-     "en": "Public speaking in English",
-     "desc": {
-      "es": "Curso para preparar y dar presentaciones en inglés en el trabajo, con práctica de pronunciación y ritmo.",
-      "en": "Course to prepare and give presentations in English at work, with pronunciation and pacing practice."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Cómo te sientes hoy al hablar en inglés?",
-       "en": "How comfortable are you speaking English today?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Grupos",
-      "marcas": [
-       "constancia",
-       "plan_pagos"
-      ]
-     }
-    },
-    {
-     "key": "clase_privada_de_oratoria",
-     "es": "Clase privada de oratoria",
-     "en": "Private public speaking lesson",
-     "desc": {
-      "es": "Sesión privada por hora para practicar tu discurso, tu presentación o tu voz con comentarios del instructor.",
-      "en": "Private one-hour session to practice your speech, presentation or voice with instructor feedback."
-     },
-     "kind": "hora",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Qué quieres practicar?",
-       "en": "What do you want to practice?"
-      },
-      {
-       "es": "¿Tienes una fecha para tu presentación?",
-       "en": "Do you have a date for your presentation?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Clases privadas",
-      "grupos": [
-       {
-        "k": "duracion_ses",
-        "es": "Duración de la sesión",
-        "en": "Session length"
-       },
-       {
-        "k": "modalidad",
-        "es": "Modalidad",
-        "en": "Format"
-       }
-      ]
-     }
-    },
-    {
-     "key": "discurso_para_una_ocasion_especial",
-     "es": "Discurso para una ocasión especial",
-     "en": "Speech for a special occasion",
-     "desc": {
-      "es": "Clase para escribir y practicar un discurso para una boda, unos quince años o un homenaje.",
-      "en": "Class to write and practice a speech for a wedding, a quinceañera or a tribute."
-     },
-     "kind": "clase",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Para qué ocasión es el discurso?",
-       "en": "What occasion is the speech for?"
-      },
-      {
-       "es": "¿Qué fecha tiene el evento?",
-       "en": "What is the date of the event?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Clases privadas",
-      "grupos": [
-       {
-        "k": "modalidad",
-        "es": "Modalidad",
-        "en": "Format"
-       }
-      ]
-     }
-    },
-    {
-     "key": "oratoria_para_jovenes",
-     "es": "Oratoria para jóvenes",
-     "en": "Public speaking for teens",
-     "desc": {
-      "es": "Curso para jóvenes que quieren practicar cómo hablar frente a un grupo, con ejercicios de voz y juegos.",
-      "en": "Course for teens who want to practice speaking in front of a group, with voice exercises and games."
-     },
-     "kind": "curso",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿En qué grado está quien va a tomar el curso?",
-       "en": "What grade is the student in?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Grupos",
-      "marcas": [
-       "constancia",
-       "plan_pagos",
-       "menores",
-       "principiantes"
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "inscribir",
-    "boton2": "sesion",
-    "pide": {
-     "meta": "opt",
-     "experiencia": "opt",
-     "idioma": "opt",
-     "modalidad": "opt",
-     "horario": "opt",
-     "edad_rango": "opt",
-     "grado": "opt"
-    },
-    "datos_negocio": [
-     "presencial",
-     "en_linea",
-     "bilingue",
-     "clases_en_espanol",
-     "grupos_pequenos",
-     "atiende_ninos",
-     "antecedentes_equipo",
-     "plan_pagos"
-    ],
-    "secciones": [
-     {
-      "es": "Grupos",
-      "en": "Groups"
-     },
-     {
-      "es": "Clases privadas",
-      "en": "Private lessons"
-     }
-    ],
-    "nota_perfil": "Inscribir para el club y los cursos; Reservar sesión para la práctica privada (hasta tener el Flujo M cae a Llamar).",
-    "sensible": "Coaching de oratoria, no terapia ni tratamiento de salud mental; el curso para jóvenes sigue la regla de datos de menores.",
-    "servicios_sin_forma": [
-     {
-      "key": "paquete_de_sesiones_de_oratoria",
-      "es": "Paquete de sesiones de oratoria",
-      "en": "Public speaking session package",
-      "desc": {
-       "es": "Paquete de sesiones privadas para avanzar paso a paso en tu forma de hablar en público.",
-       "en": "Package of private sessions to improve your public speaking step by step."
-      },
-      "kind": "pack",
-      "dur": 60,
-      "preguntas": [
-       {
-        "es": "¿Qué meta tienes con tus sesiones?",
-        "en": "What goal do you have for your sessions?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Clases privadas",
-       "forma": "pack",
-       "grupos": [
-        {
-         "k": "sesiones",
-         "es": "Paquete",
-         "en": "Package"
-        },
-        {
-         "k": "modalidad",
-         "es": "Modalidad",
-         "en": "Format"
-        }
-       ]
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-EDU-48",
-   "nombre": "Coaching personal y de carrera",
-   "familia": "guia",
-   "cta": "reservar",
-   "kinds": [
-    "hora",
-    "mes"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Coach",
-    "en": "Coach"
-   },
-   "servicios": [
-    {
-     "key": "sesion_individual_de_coaching",
-     "es": "Sesión individual de coaching",
-     "en": "One-on-one coaching session",
-     "desc": {
-      "es": "Sesión privada para definir una meta de carrera o personal y los pasos para avanzar en ella.",
-      "en": "Private session to define a career or personal goal and the steps to move toward it."
-     },
-     "kind": "hora",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Qué meta quieres trabajar?",
-       "en": "Which goal do you want to work on?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Sesiones",
-      "grupos": [
-       {
-        "k": "duracion_ses",
-        "es": "Duración de la sesión",
-        "en": "Session length"
-       },
-       {
-        "k": "modalidad",
-        "es": "Modalidad",
-        "en": "Format"
-       }
-      ],
-      "marcas": [
-       "en_linea"
-      ],
-      "alias": "coach, mentoría"
-     }
-    },
-    {
-     "key": "curriculo_y_entrevistas",
-     "es": "Currículo y entrevistas",
-     "en": "Resume and interviews",
-     "desc": {
-      "es": "Sesión para armar o mejorar tu currículo y practicar las preguntas más comunes de una entrevista.",
-      "en": "Session to build or improve your resume and practice the most common interview questions."
-     },
-     "kind": "hora",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿A qué tipo de trabajo vas a aplicar?",
-       "en": "What kind of job will you apply for?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Carrera",
-      "grupos": [
-       {
-        "k": "modalidad",
-        "es": "Modalidad",
-        "en": "Format"
-       }
-      ],
-      "marcas": [
-       "en_linea"
-      ],
-      "alias": "resume, CV"
-     }
-    },
-    {
-     "key": "acompanamiento_mensual_de_metas",
-     "es": "Acompañamiento mensual de metas",
-     "en": "Monthly goal coaching",
-     "desc": {
-      "es": "Sesión semanal con tu coach, pagada por mes, con tareas entre una sesión y la siguiente.",
-      "en": "Weekly session with your coach, billed monthly, with tasks between sessions."
-     },
-     "kind": "mes",
-     "dur": 60,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Programas",
-      "grupos": [
-       {
-        "k": "modalidad",
-        "es": "Modalidad",
-        "en": "Format"
-       }
-      ],
-      "marcas": [
-       "en_linea"
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "sesion",
-    "boton2": "inscribir",
-    "pide": {
-     "meta": "req",
-     "modalidad": "opt",
-     "horario": "opt",
-     "idioma": "opt"
-    },
-    "datos_negocio": [
-     "presencial",
-     "en_linea",
-     "hibrido",
-     "bilingue",
-     "clases_en_espanol",
-     "noche_y_sabado"
-    ],
-    "secciones": [
-     {
-      "es": "Sesiones",
-      "en": "Sessions"
-     },
-     {
-      "es": "Carrera",
-      "en": "Career"
-     },
-     {
-      "es": "Programas",
-      "en": "Programs"
-     }
-    ],
-    "nota_perfil": "Botón Reservar sesión porque el coaching es uno a uno en la agenda del coach; el programa mensual se inscribe aparte.",
-    "sensible": "Coaching no es terapia ni tratamiento de salud mental; no se piden datos de salud ni diagnósticos. No se promete empleo ni ascenso.",
-    "servicios_sin_forma": [
-     {
-      "key": "conversacion_inicial_de_coaching",
-      "es": "Conversación inicial de coaching",
-      "en": "Initial coaching conversation",
-      "desc": {
-       "es": "Conversación corta para conocer al coach, contarle tu meta y ver si se entienden.",
-       "en": "Short conversation to meet the coach, tell them your goal and see if you are a good fit."
-      },
-      "kind": "free",
-      "dur": 20,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Sesiones",
-       "forma": "free",
-       "marcas": [
-        "en_linea"
-       ]
-      }
-     },
-     {
-      "key": "plan_para_cambiar_de_carrera",
-      "es": "Plan para cambiar de carrera",
-      "en": "Career change plan",
-      "desc": {
-       "es": "Cita para revisar tus habilidades, explorar opciones de trabajo y armar un plan por etapas.",
-       "en": "Appointment to review your skills, explore job options and build a step-by-step plan."
-      },
-      "kind": "cons",
-      "dur": 60,
-      "preguntas": [
-       {
-        "es": "¿En qué trabajas ahora y qué quieres cambiar?",
-        "en": "What do you do now and what do you want to change?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Carrera",
-       "forma": "cons",
-       "grupos": [
-        {
-         "k": "modalidad",
-         "es": "Modalidad",
-         "en": "Format"
-        }
-       ],
-       "marcas": [
-        "en_linea"
-       ]
-      }
-     },
-     {
-      "key": "paquete_de_coaching",
-      "es": "Paquete de coaching",
-      "en": "Coaching package",
-      "desc": {
-       "es": "Paquete de sesiones privadas con el mismo coach para trabajar una meta con seguimiento.",
-       "en": "Package of private sessions with the same coach to work on a goal with follow-up."
-      },
-      "kind": "pack",
-      "dur": 60,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Programas",
-       "forma": "pack",
-       "grupos": [
-        {
-         "k": "sesiones",
-         "es": "Paquete",
-         "en": "Package"
-        },
-        {
-         "k": "modalidad",
-         "es": "Modalidad",
-         "en": "Format"
-        }
-       ],
-       "marcas": [
-        "en_linea"
-       ]
-      }
-     }
-    ]
    }
   }
  ],

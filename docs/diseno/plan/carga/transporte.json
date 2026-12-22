@@ -1808,14 +1808,12 @@
    }
   },
   {
-   "id": "NEG-TRANS-07",
-   "nombre": "Transporte de trabajadores",
-   "familia": "ruta",
+   "id": "NEG-TRANS-11",
+   "nombre": "Chofer privado",
+   "familia": "privado",
    "cta": "reservar",
    "kinds": [
-    "asiento",
-    "priv",
-    "cotiza"
+    "priv"
    ],
    "ask": {},
    "biz_fields": [],
@@ -1825,190 +1823,212 @@
    },
    "servicios": [
     {
-     "key": "un_viaje",
-     "es": "Un viaje",
-     "en": "Single ride",
+     "key": "chofer_por_3_horas",
+     "es": "Chofer por 3 horas",
+     "en": "Chauffeur for 3 hours",
      "desc": {
-      "es": "Un asiento para un solo viaje en la ruta de trabajadores del día que elijas.",
-      "en": "One seat for a single ride on the work route on the day you choose."
-     },
-     "kind": "asiento",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿A qué hora entras y sales del trabajo?",
-       "en": "What time do you start and finish work?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Pases",
-      "marcas": [
-       "licencia"
-      ]
-     }
-    },
-    {
-     "key": "van_de_cuadrilla_hasta_15",
-     "es": "Van de cuadrilla (hasta 15)",
-     "en": "Crew van (up to 15)",
-     "desc": {
-      "es": "Van con chofer para una cuadrilla de hasta quince personas, desde un punto de recogida hasta el trabajo.",
-      "en": "Van with driver for a crew of up to fifteen people, from a pickup point to the job site."
+      "es": "Chofer con vehículo para ti por tres horas, con las paradas que necesites dentro de la zona.",
+      "en": "Chauffeur with a vehicle just for you for three hours, with the stops you need within the area."
      },
      "kind": "priv",
-     "dur": 120,
-     "preguntas": [],
+     "dur": 180,
+     "preguntas": [
+      {
+       "es": "¿Cuáles son las paradas que piensas hacer?",
+       "en": "What stops are you planning to make?"
+      }
+     ],
      "fuera": {
-      "seccion": "Para tu equipo",
+      "seccion": "Por horas",
       "marcas": [
        "licencia"
       ]
      }
     },
     {
-     "key": "van_para_tu_equipo_hasta_12",
-     "es": "Van para tu equipo (hasta 12)",
-     "en": "Van for your team (up to 12)",
+     "key": "chofer_por_6_horas",
+     "es": "Chofer por 6 horas",
+     "en": "Chauffeur for 6 hours",
      "desc": {
-      "es": "Van con chofer para un equipo de hasta doce personas, con recogida y regreso a la hora que pidas.",
-      "en": "Van with driver for a team of up to twelve people, with pickup and return at the time you ask."
+      "es": "Chofer con vehículo para ti por seis horas, con las paradas que necesites dentro de la zona.",
+      "en": "Chauffeur with a vehicle just for you for six hours, with the stops you need within the area."
      },
      "kind": "priv",
-     "dur": 120,
+     "dur": 360,
+     "preguntas": [
+      {
+       "es": "¿Cuáles son las paradas que piensas hacer?",
+       "en": "What stops are you planning to make?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Por horas",
+      "marcas": [
+       "licencia"
+      ]
+     }
+    },
+    {
+     "key": "dia_completo_10_h",
+     "es": "Día completo (10 h)",
+     "en": "Full day (10 h)",
+     "desc": {
+      "es": "Chofer con vehículo para ti durante todo el día, con las paradas que necesites dentro de la zona.",
+      "en": "Chauffeur with a vehicle just for you for the whole day, with the stops you need within the area."
+     },
+     "kind": "priv",
+     "dur": 480,
+     "preguntas": [
+      {
+       "es": "¿A qué hora empiezas y a dónde vas?",
+       "en": "What time do you start and where are you going?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Por horas",
+      "marcas": [
+       "licencia"
+      ]
+     }
+    },
+    {
+     "key": "cena_y_salida_de_noche_4_h",
+     "es": "Cena y salida de noche (4 h)",
+     "en": "Dinner and night out (4 h)",
+     "desc": {
+      "es": "Chofer con vehículo para ti por cuatro horas para una cena o una salida de noche, con recogida y regreso.",
+      "en": "Chauffeur with a vehicle just for you for four hours for dinner or a night out, with pickup and return."
+     },
+     "kind": "priv",
+     "dur": 240,
      "preguntas": [],
      "fuera": {
-      "seccion": "Para tu equipo",
+      "seccion": "Ocasiones",
       "marcas": [
        "licencia"
       ]
      }
     },
     {
-     "key": "ruta_a_granja_o_centro_de_empaque",
-     "es": "Ruta a granja o centro de empaque",
-     "en": "Route to a farm or packing house",
+     "key": "boda_auto_con_chofer",
+     "es": "Boda: auto con chofer",
+     "en": "Wedding: car with driver",
      "desc": {
-      "es": "Ruta desde tus puntos de recogida hasta una granja o centro de empaque, con precio dado por el negocio.",
-      "en": "Route from your pickup points to a farm or packing house, with a price given by the business."
+      "es": "Auto con chofer para los novios o la familia el día de la boda, con recogida y traslado a la ceremonia y la fiesta.",
+      "en": "Car with driver for the couple or family on the wedding day, with pickup and transfer to the ceremony and the reception."
      },
-     "kind": "cotiza",
-     "dur": null,
+     "kind": "priv",
+     "dur": 240,
      "preguntas": [
       {
-       "es": "¿A qué granja o centro de empaque vas?",
-       "en": "Which farm or packing house are you going to?"
+       "es": "¿A qué hora es la ceremonia y dónde?",
+       "en": "What time is the ceremony and where?"
       }
      ],
      "fuera": {
-      "seccion": "Por contrato",
+      "seccion": "Ocasiones",
       "marcas": [
        "licencia"
       ]
      }
     },
     {
-     "key": "ruta_de_temporada",
-     "es": "Ruta de temporada",
-     "en": "Seasonal route",
+     "key": "chofer_para_bautizo_o_evento_familiar_4",
+     "es": "Chofer para bautizo o evento familiar (4 h)",
+     "en": "Chauffeur for a baptism or family event (4 h)",
      "desc": {
-      "es": "Ruta de trabajadores para la temporada de cosecha o empaque, con horario y paradas acordados con el negocio.",
-      "en": "Work route for the harvest or packing season, with schedule and stops agreed with the business."
+      "es": "Chofer con vehículo para ti por cuatro horas para llevar a tu familia a un bautizo, cumpleaños u otro evento.",
+      "en": "Chauffeur with a vehicle just for you for four hours to take your family to a baptism, birthday or another event."
      },
-     "kind": "cotiza",
-     "dur": null,
+     "kind": "priv",
+     "dur": 240,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Ocasiones",
+      "marcas": [
+       "licencia"
+      ]
+     }
+    },
+    {
+     "key": "viaje_a_nueva_york_con_chofer",
+     "es": "Viaje a Nueva York con chofer",
+     "en": "Day trip to New York with a chauffeur",
+     "desc": {
+      "es": "Chofer con vehículo para ti durante el día en Nueva York, con ida desde tu dirección y regreso el mismo día.",
+      "en": "Chauffeur with a vehicle just for you for the day in New York, going from your address and back the same day."
+     },
+     "kind": "priv",
+     "dur": 480,
      "preguntas": [
       {
-       "es": "¿En qué fechas empieza y termina la temporada?",
-       "en": "When does the season start and end?"
+       "es": "¿A qué zona de Nueva York vas?",
+       "en": "Which part of New York are you going to?"
       }
      ],
      "fuera": {
-      "seccion": "Por contrato",
+      "seccion": "Viajes largos",
       "marcas": [
-       "licencia"
+       "licencia",
+       "cruza_estado"
       ]
      }
     }
    ],
    "fuera": {
-    "boton2": "cotizar",
+    "boton2": "llamar",
     "pide": {
      "origen": "req",
-     "destino": "req",
-     "fecha": "opt",
+     "fecha": "req",
      "pasajeros": "opt"
     },
     "datos_negocio": [
      "pa_puc",
-     "usdot",
-     "zona_millas",
-     "contrato_empresas",
-     "dia_salida",
-     "tipos_veh"
+     "tipos_veh",
+     "h24",
+     "aeropuertos",
+     "cruza_estados",
+     "zona_millas"
     ],
     "secciones": [
      {
-      "es": "Pases",
-      "en": "Passes"
+      "es": "Por horas",
+      "en": "By the hour"
      },
      {
-      "es": "Para tu equipo",
-      "en": "For your team"
+      "es": "Ocasiones",
+      "en": "Occasions"
      },
      {
-      "es": "Por contrato",
-      "en": "By contract"
+      "es": "Viajes largos",
+      "en": "Long trips"
+     },
+     {
+      "es": "Extras",
+      "en": "Add-ons"
      }
     ],
-    "nota_perfil": "Pases y rutas para trabajo de campo y empaque; lo que va por contrato lo cotiza el negocio.",
-    "sensible": "El servicio lo ofrece solo quien tiene la autoridad que pide: CPC de la PUC; el negocio no se presenta como asegurado por To'Latino y las licencias están pendientes con el abogado (A-42). Requiere revisión antes de abrir: el transporte de trabajadores agrícolas tiene reglas federales (MSPA) sin confirmar. Nunca se pide estatus migratorio ni papeles.",
+    "nota_perfil": "Chofer con vehículo por horas o por ocasión, a precio cerrado; la hora extra se suma como complemento.",
+    "sensible": "El servicio lo ofrece solo quien tiene la autoridad que pide: CPC de la PUC; el negocio no se presenta como asegurado por To'Latino y las licencias están pendientes con el abogado (A-42). Al salir de Pensilvania exige USDOT y MC visibles en la ficha.",
     "dudas": [
-     "¿Dejamos Ruta de temporada o la quitamos hasta confirmar las reglas MSPA?"
+     "¿Día completo (10 h) se queda con ese nombre aunque la duración se guarde en 480 minutos, o pasa a 8 h?"
     ],
     "servicios_sin_forma": [
      {
-      "key": "pase_semanal",
-      "es": "Pase semanal",
-      "en": "Weekly pass",
+      "key": "hora_adicional",
+      "es": "Hora adicional",
+      "en": "Extra hour",
       "desc": {
-       "es": "Pase de la semana para ir y volver a tu trabajo en la ruta y el horario fijos del negocio.",
-       "en": "Weekly pass to go to and from your job on the business's fixed route and schedule."
+       "es": "Se suma una hora más de chofer a tu servicio cuando te quedas corto de tiempo.",
+       "en": "One more hour of driver time added to your service when you run short."
       },
-      "kind": "semana",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿A qué hora entras y sales del trabajo?",
-        "en": "What time do you start and finish work?"
-       }
-      ],
+      "kind": "fijo",
+      "dur": 60,
+      "preguntas": [],
       "fuera": {
-       "seccion": "Pases",
-       "forma": "semana",
-       "marcas": [
-        "licencia"
-       ]
-      }
-     },
-     {
-      "key": "pase_mensual",
-      "es": "Pase mensual",
-      "en": "Monthly pass",
-      "desc": {
-       "es": "Pase del mes para ir y volver a tu trabajo en la ruta fija, con pago mensual.",
-       "en": "Monthly pass to go to and from your job on the fixed route, paid monthly."
-      },
-      "kind": "mes",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿A qué hora entras y sales del trabajo?",
-        "en": "What time do you start and finish work?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Pases",
-       "forma": "mes",
+       "seccion": "Extras",
+       "forma": "fijo",
+       "extra": true,
        "marcas": [
         "licencia"
        ]
@@ -2022,7 +2042,7 @@
      },
      {
       "ambito": "US",
-      "regla": "MSPA (ley federal de protección de trabajadores agrícolas migrantes y de temporada): reglas del transporte de trabajadores agrícolas, sin confirmar."
+      "regla": "Al cruzar de estado (y por el tipo de carga) se exigen el número USDOT y la autoridad MC de la FMCSA, visibles en la ficha."
      }
     ]
    }
@@ -2598,450 +2618,6 @@
      {
       "ambito": "US",
       "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-TRANS-10",
-   "nombre": "Conductor designado",
-   "familia": "privado",
-   "cta": "pedir",
-   "kinds": [
-    "priv"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Conductor",
-    "en": "Driver"
-   },
-   "servicios": [
-    {
-     "key": "conductor_designado_tu_y_tu_carro",
-     "es": "Conductor designado: tú y tu carro",
-     "en": "Designated driver: you and your car",
-     "desc": {
-      "es": "Un chofer maneja tu carro de regreso a casa contigo y tus acompañantes dentro de la zona.",
-      "en": "A driver takes your car home with you and your companions within the service area."
-     },
-     "kind": "priv",
-     "dur": 45,
-     "preguntas": [
-      {
-       "es": "¿Tu carro tiene seguro y registro vigentes, sí o no?",
-       "en": "Is your car insured and registered, yes or no?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Conductor",
-      "grupos": [
-       {
-        "k": "distancia",
-        "es": "Distancia",
-        "en": "Distance"
-       }
-      ],
-      "marcas": [
-       "despacho"
-      ]
-     }
-    },
-    {
-     "key": "regreso_de_un_evento_hasta_25_millas",
-     "es": "Regreso de un evento (hasta 25 millas)",
-     "en": "Ride home from an event (up to 25 miles)",
-     "desc": {
-      "es": "Chofer que te lleva en tu carro desde un evento o fiesta hasta tu casa, hasta 25 millas.",
-      "en": "A driver takes you home in your car from an event or party, up to 25 miles."
-     },
-     "kind": "priv",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Tu carro tiene seguro y registro vigentes, sí o no?",
-       "en": "Is your car insured and registered, yes or no?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Conductor",
-      "marcas": [
-       "despacho"
-      ]
-     }
-    },
-    {
-     "key": "noche_completa_hasta_4_h",
-     "es": "Noche completa (hasta 4 h)",
-     "en": "Full night (up to 4 h)",
-     "desc": {
-      "es": "Chofer a tu disposición hasta cuatro horas para varias paradas durante tu noche, en tu carro.",
-      "en": "A driver at your disposal for up to four hours for several stops during your night, in your car."
-     },
-     "kind": "priv",
-     "dur": 240,
-     "preguntas": [
-      {
-       "es": "¿Tu carro tiene seguro y registro vigentes, sí o no?",
-       "en": "Is your car insured and registered, yes or no?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Conductor"
-     }
-    },
-    {
-     "key": "para_dos_carros_dos_conductores",
-     "es": "Para dos carros (dos conductores)",
-     "en": "For two cars (two drivers)",
-     "desc": {
-      "es": "Dos choferes llevan cada uno un carro de tu grupo de regreso a casa, al mismo tiempo.",
-      "en": "Two drivers each take one car from your group home at the same time."
-     },
-     "kind": "priv",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Tu carro tiene seguro y registro vigentes, sí o no?",
-       "en": "Is your car insured and registered, yes or no?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Conductor"
-     }
-    },
-    {
-     "key": "conductor_para_tu_evento_privado_hasta_6",
-     "es": "Conductor para tu evento privado (hasta 6 h)",
-     "en": "Driver for your private event (up to 6 h)",
-     "desc": {
-      "es": "Chofer que maneja tu carro de ida y regreso a tu evento privado, hasta seis horas.",
-      "en": "A driver takes your car to and from your private event, up to six hours."
-     },
-     "kind": "priv",
-     "dur": 360,
-     "preguntas": [
-      {
-       "es": "¿Tu carro tiene seguro y registro vigentes, sí o no?",
-       "en": "Is your car insured and registered, yes or no?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Conductor"
-     }
-    }
-   ],
-   "fuera": {
-    "boton2": "reservar",
-    "pide": {
-     "origen": "req",
-     "destino": "req",
-     "fecha": "req",
-     "vehiculo": "opt",
-     "pasajeros": "opt"
-    },
-    "datos_negocio": [
-     "zona_millas",
-     "h24",
-     "recoge_domicilio",
-     "tipos_veh"
-    ],
-    "secciones": [
-     {
-      "es": "Conductor",
-      "en": "Driver"
-     },
-     {
-      "es": "Extras",
-      "en": "Add-ons"
-     }
-    ],
-    "nota_perfil": "Pedir ahora con opción de reservar: el chofer maneja tu carro. Seis servicios, sin rellenar; ninguno ofrece ni incluye alcohol.",
-    "sensible": "Alcohol: ningún servicio ofrece, incluye ni vende alcohol; el chofer maneja el carro del cliente y solo se pregunta si tiene seguro y registro vigentes (sí o no), nunca la póliza; sin minutos de llegada prometidos.",
-    "dudas": [
-     "¿Conductor designado necesita licencia de la PUC? Hoy va sin marca de licencia.",
-     "¿Lo de pedir ahora va por despacho (el primero que acepta) o todo por reserva?"
-    ],
-    "servicios_sin_forma": [
-     {
-      "key": "parada_adicional",
-      "es": "Parada adicional",
-      "en": "Extra stop",
-      "desc": {
-       "es": "Se suma una parada más a tu viaje o a tu ruta, para recoger o dejar algo o a alguien.",
-       "en": "One more stop added to your trip or route, to pick up or drop off something or someone."
-      },
-      "kind": "unid",
-      "dur": 15,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Extras",
-       "forma": "unid",
-       "extra": true
-      }
-     },
-     {
-      "key": "hora_adicional",
-      "es": "Hora adicional",
-      "en": "Extra hour",
-      "desc": {
-       "es": "Se suma una hora más de chofer a tu servicio cuando te quedas corto de tiempo.",
-       "en": "One more hour of driver time added to your service when you run short."
-      },
-      "kind": "fijo",
-      "dur": 60,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
-      }
-     }
-    ],
-    "normas": [
-     {
-      "estado": "PA",
-      "regla": "Duda abierta: si el conductor designado necesita licencia de la PUC; hoy va sin marca de licencia."
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-TRANS-11",
-   "nombre": "Chofer privado",
-   "familia": "privado",
-   "cta": "reservar",
-   "kinds": [
-    "priv"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Chofer",
-    "en": "Driver"
-   },
-   "servicios": [
-    {
-     "key": "chofer_por_3_horas",
-     "es": "Chofer por 3 horas",
-     "en": "Chauffeur for 3 hours",
-     "desc": {
-      "es": "Chofer con vehículo para ti por tres horas, con las paradas que necesites dentro de la zona.",
-      "en": "Chauffeur with a vehicle just for you for three hours, with the stops you need within the area."
-     },
-     "kind": "priv",
-     "dur": 180,
-     "preguntas": [
-      {
-       "es": "¿Cuáles son las paradas que piensas hacer?",
-       "en": "What stops are you planning to make?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Por horas",
-      "marcas": [
-       "licencia"
-      ]
-     }
-    },
-    {
-     "key": "chofer_por_6_horas",
-     "es": "Chofer por 6 horas",
-     "en": "Chauffeur for 6 hours",
-     "desc": {
-      "es": "Chofer con vehículo para ti por seis horas, con las paradas que necesites dentro de la zona.",
-      "en": "Chauffeur with a vehicle just for you for six hours, with the stops you need within the area."
-     },
-     "kind": "priv",
-     "dur": 360,
-     "preguntas": [
-      {
-       "es": "¿Cuáles son las paradas que piensas hacer?",
-       "en": "What stops are you planning to make?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Por horas",
-      "marcas": [
-       "licencia"
-      ]
-     }
-    },
-    {
-     "key": "dia_completo_10_h",
-     "es": "Día completo (10 h)",
-     "en": "Full day (10 h)",
-     "desc": {
-      "es": "Chofer con vehículo para ti durante todo el día, con las paradas que necesites dentro de la zona.",
-      "en": "Chauffeur with a vehicle just for you for the whole day, with the stops you need within the area."
-     },
-     "kind": "priv",
-     "dur": 480,
-     "preguntas": [
-      {
-       "es": "¿A qué hora empiezas y a dónde vas?",
-       "en": "What time do you start and where are you going?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Por horas",
-      "marcas": [
-       "licencia"
-      ]
-     }
-    },
-    {
-     "key": "cena_y_salida_de_noche_4_h",
-     "es": "Cena y salida de noche (4 h)",
-     "en": "Dinner and night out (4 h)",
-     "desc": {
-      "es": "Chofer con vehículo para ti por cuatro horas para una cena o una salida de noche, con recogida y regreso.",
-      "en": "Chauffeur with a vehicle just for you for four hours for dinner or a night out, with pickup and return."
-     },
-     "kind": "priv",
-     "dur": 240,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Ocasiones",
-      "marcas": [
-       "licencia"
-      ]
-     }
-    },
-    {
-     "key": "boda_auto_con_chofer",
-     "es": "Boda: auto con chofer",
-     "en": "Wedding: car with driver",
-     "desc": {
-      "es": "Auto con chofer para los novios o la familia el día de la boda, con recogida y traslado a la ceremonia y la fiesta.",
-      "en": "Car with driver for the couple or family on the wedding day, with pickup and transfer to the ceremony and the reception."
-     },
-     "kind": "priv",
-     "dur": 240,
-     "preguntas": [
-      {
-       "es": "¿A qué hora es la ceremonia y dónde?",
-       "en": "What time is the ceremony and where?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Ocasiones",
-      "marcas": [
-       "licencia"
-      ]
-     }
-    },
-    {
-     "key": "chofer_para_bautizo_o_evento_familiar_4",
-     "es": "Chofer para bautizo o evento familiar (4 h)",
-     "en": "Chauffeur for a baptism or family event (4 h)",
-     "desc": {
-      "es": "Chofer con vehículo para ti por cuatro horas para llevar a tu familia a un bautizo, cumpleaños u otro evento.",
-      "en": "Chauffeur with a vehicle just for you for four hours to take your family to a baptism, birthday or another event."
-     },
-     "kind": "priv",
-     "dur": 240,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Ocasiones",
-      "marcas": [
-       "licencia"
-      ]
-     }
-    },
-    {
-     "key": "viaje_a_nueva_york_con_chofer",
-     "es": "Viaje a Nueva York con chofer",
-     "en": "Day trip to New York with a chauffeur",
-     "desc": {
-      "es": "Chofer con vehículo para ti durante el día en Nueva York, con ida desde tu dirección y regreso el mismo día.",
-      "en": "Chauffeur with a vehicle just for you for the day in New York, going from your address and back the same day."
-     },
-     "kind": "priv",
-     "dur": 480,
-     "preguntas": [
-      {
-       "es": "¿A qué zona de Nueva York vas?",
-       "en": "Which part of New York are you going to?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Viajes largos",
-      "marcas": [
-       "licencia",
-       "cruza_estado"
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton2": "llamar",
-    "pide": {
-     "origen": "req",
-     "fecha": "req",
-     "pasajeros": "opt"
-    },
-    "datos_negocio": [
-     "pa_puc",
-     "tipos_veh",
-     "h24",
-     "aeropuertos",
-     "cruza_estados",
-     "zona_millas"
-    ],
-    "secciones": [
-     {
-      "es": "Por horas",
-      "en": "By the hour"
-     },
-     {
-      "es": "Ocasiones",
-      "en": "Occasions"
-     },
-     {
-      "es": "Viajes largos",
-      "en": "Long trips"
-     },
-     {
-      "es": "Extras",
-      "en": "Add-ons"
-     }
-    ],
-    "nota_perfil": "Chofer con vehículo por horas o por ocasión, a precio cerrado; la hora extra se suma como complemento.",
-    "sensible": "El servicio lo ofrece solo quien tiene la autoridad que pide: CPC de la PUC; el negocio no se presenta como asegurado por To'Latino y las licencias están pendientes con el abogado (A-42). Al salir de Pensilvania exige USDOT y MC visibles en la ficha.",
-    "dudas": [
-     "¿Día completo (10 h) se queda con ese nombre aunque la duración se guarde en 480 minutos, o pasa a 8 h?"
-    ],
-    "servicios_sin_forma": [
-     {
-      "key": "hora_adicional",
-      "es": "Hora adicional",
-      "en": "Extra hour",
-      "desc": {
-       "es": "Se suma una hora más de chofer a tu servicio cuando te quedas corto de tiempo.",
-       "en": "One more hour of driver time added to your service when you run short."
-      },
-      "kind": "fijo",
-      "dur": 60,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true,
-       "marcas": [
-        "licencia"
-       ]
-      }
-     }
-    ],
-    "normas": [
-     {
-      "estado": "PA",
-      "regla": "Llevar pasajeros de pago dentro de Pensilvania pide el certificado de la PUC (Comisión de Servicios Públicos del estado), el CPC."
-     },
-     {
-      "ambito": "US",
-      "regla": "Al cruzar de estado (y por el tipo de carga) se exigen el número USDOT y la autoridad MC de la FMCSA, visibles en la ficha."
      }
     ]
    }
@@ -4735,6 +4311,404 @@
    }
   },
   {
+   "id": "NEG-TRANS-28",
+   "nombre": "Reparto en moto",
+   "familia": "reparto",
+   "cta": "pedir",
+   "kinds": [
+    "caja",
+    "cotiza"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Repartidor en moto",
+    "en": "Motorcycle courier"
+   },
+   "servicios": [
+    {
+     "key": "entrega_en_moto_hasta_10_lb",
+     "es": "Entrega en moto (hasta 10 lb)",
+     "en": "Motorcycle delivery (up to 10 lb)",
+     "desc": {
+      "es": "Entrega en moto de un paquete de hasta 10 libras entre dos direcciones.",
+      "en": "Motorcycle delivery of a package up to 10 lb between two addresses."
+     },
+     "kind": "caja",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Cuánto pesa y qué tan grande es lo que envías?",
+       "en": "How much does it weigh and how big is it?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Entregas en moto",
+      "grupos": [
+       {
+        "k": "distancia",
+        "es": "Distancia",
+        "en": "Distance"
+       }
+      ]
+     }
+    },
+    {
+     "key": "urgente_en_moto_30_min",
+     "es": "Urgente en moto (30 min)",
+     "en": "Rush by motorcycle (30 min)",
+     "desc": {
+      "es": "Entrega urgente en moto, con el tiempo que confirme el negocio al aceptar tu pedido.",
+      "en": "Rush motorcycle delivery, with the time the business confirms when it accepts your order."
+     },
+     "kind": "caja",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Cuánto pesa y qué tan grande es lo que envías?",
+       "en": "How much does it weigh and how big is it?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Entregas en moto",
+      "grupos": [
+       {
+        "k": "distancia",
+        "es": "Distancia",
+        "en": "Distance"
+       }
+      ]
+     }
+    },
+    {
+     "key": "entrega_de_comida_en_moto",
+     "es": "Entrega de comida en moto",
+     "en": "Food delivery by motorcycle",
+     "desc": {
+      "es": "Recogida de tu comida en el restaurante y entrega en moto en la dirección que indiques.",
+      "en": "Pickup of your food at the restaurant and motorcycle delivery to the address you give."
+     },
+     "kind": "caja",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿En qué restaurante se recoge el pedido?",
+       "en": "Which restaurant is the order picked up from?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Entregas en moto",
+      "grupos": [
+       {
+        "k": "distancia",
+        "es": "Distancia",
+        "en": "Distance"
+       }
+      ]
+     }
+    },
+    {
+     "key": "mandado_de_tienda_recoger_y_llevar",
+     "es": "Mandado de tienda (recoger y llevar)",
+     "en": "Store errand (pick up and bring)",
+     "desc": {
+      "es": "Recogida de algo que ya compraste en una tienda y entrega en la dirección que indiques.",
+      "en": "Pickup of something you already bought at a store and delivery to the address you give."
+     },
+     "kind": "caja",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿En qué tienda se recoge y a nombre de quién?",
+       "en": "Which store is it picked up from and under whose name?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Entregas en moto",
+      "grupos": [
+       {
+        "k": "distancia",
+        "es": "Distancia",
+        "en": "Distance"
+       }
+      ]
+     }
+    },
+    {
+     "key": "recoger_documentos_y_devolver",
+     "es": "Recoger documentos y devolver",
+     "en": "Pickup and return of documents",
+     "desc": {
+      "es": "Recogida de documentos en una dirección, entrega en otra y regreso con lo firmado.",
+      "en": "Pickup of documents at one address, delivery at another and return with the signed copy."
+     },
+     "kind": "caja",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Dónde se recogen, dónde se firman y a dónde regresan?",
+       "en": "Where are they picked up, signed and returned?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Entregas en moto",
+      "grupos": [
+       {
+        "k": "distancia",
+        "es": "Distancia",
+        "en": "Distance"
+       }
+      ]
+     }
+    },
+    {
+     "key": "ruta_de_3_paradas",
+     "es": "Ruta de 3 paradas",
+     "en": "3-stop route",
+     "desc": {
+      "es": "Recorrido con tres paradas de entrega o recogida en el orden que tú indiques.",
+      "en": "A route with three delivery or pickup stops in the order you give."
+     },
+     "kind": "cotiza",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Cuáles son las tres direcciones y a qué hora empieza la ruta?",
+       "en": "What are the three addresses and what time does the route start?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Rutas"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "enviar",
+    "boton2": "cotizar",
+    "pide": {
+     "origen": "req",
+     "destino": "req",
+     "medidas": "opt",
+     "fecha": "opt"
+    },
+    "datos_negocio": [
+     "zona_millas",
+     "h24",
+     "entrega_domicilio",
+     "recoge_domicilio",
+     "estimado_escrito"
+    ],
+    "secciones": [
+     {
+      "es": "Entregas en moto",
+      "en": "Motorcycle deliveries"
+     },
+     {
+      "es": "Rutas",
+      "en": "Routes"
+     },
+     {
+      "es": "Extras",
+      "en": "Add-ons"
+     }
+    ],
+    "nota_perfil": "Enviar por entrega: la moto es para paquetes chicos y rápidos. Siete servicios, que es lo que da el tema.",
+    "dudas": [
+     "¿Se quitan los minutos de los nombres Urgente en moto (30 min) y Urgente (en 1 hora), como se quitó el aviso de minutos del taxi?"
+    ],
+    "servicios_sin_forma": [
+     {
+      "key": "parada_adicional",
+      "es": "Parada adicional",
+      "en": "Extra stop",
+      "desc": {
+       "es": "Se suma una parada más a tu viaje o a tu ruta, para recoger o dejar algo o a alguien.",
+       "en": "One more stop added to your trip or route, to pick up or drop off something or someone."
+      },
+      "kind": "unid",
+      "dur": 15,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Extras",
+       "forma": "unid",
+       "extra": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-TRANS-29",
+   "nombre": "Mensajería en bicicleta",
+   "familia": "reparto",
+   "cta": "pedir",
+   "kinds": [
+    "caja",
+    "cotiza"
+   ],
+   "ask": {},
+   "biz_fields": [],
+   "equipo": {
+    "es": "Mensajero en bici",
+    "en": "Bike courier"
+   },
+   "servicios": [
+    {
+     "key": "entrega_en_bici_centro_hasta_10_lb",
+     "es": "Entrega en bici (centro, hasta 10 lb)",
+     "en": "Bike delivery (downtown, up to 10 lb)",
+     "desc": {
+      "es": "Entrega en bicicleta de un paquete de hasta 10 libras dentro del centro de la ciudad.",
+      "en": "Bicycle delivery of a package up to 10 lb within the city center."
+     },
+     "kind": "caja",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Cuánto pesa y qué tan grande es lo que envías?",
+       "en": "How much does it weigh and how big is it?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Entregas en bici"
+     }
+    },
+    {
+     "key": "documentos_con_firma",
+     "es": "Documentos con firma",
+     "en": "Documents with signature",
+     "desc": {
+      "es": "Entrega en bicicleta de documentos dentro del centro, en mano a la persona que indiques y con firma.",
+      "en": "Bicycle delivery of documents downtown, by hand to the person you name, with a signature."
+     },
+     "kind": "caja",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Lo recibe una persona en especial o la recepción de una oficina?",
+       "en": "Is it received by a specific person or an office front desk?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Entregas en bici"
+     }
+    },
+    {
+     "key": "recoger_documentos_y_devolver",
+     "es": "Recoger documentos y devolver",
+     "en": "Pickup and return of documents",
+     "desc": {
+      "es": "Recogida de documentos en una dirección, entrega en otra y regreso con lo firmado.",
+      "en": "Pickup of documents at one address, delivery at another and return with the signed copy."
+     },
+     "kind": "caja",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Dónde se recogen, dónde se firman y a dónde regresan?",
+       "en": "Where are they picked up, signed and returned?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Entregas en bici"
+     }
+    },
+    {
+     "key": "entrega_de_comida_en_bici",
+     "es": "Entrega de comida en bici",
+     "en": "Food delivery by bike",
+     "desc": {
+      "es": "Recogida de tu comida en el restaurante y entrega en bicicleta dentro del centro de la ciudad.",
+      "en": "Pickup of your food at the restaurant and bicycle delivery within the city center."
+     },
+     "kind": "caja",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿En qué restaurante se recoge el pedido?",
+       "en": "Which restaurant is the order picked up from?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Entregas en bici"
+     }
+    },
+    {
+     "key": "ruta_de_3_paradas",
+     "es": "Ruta de 3 paradas",
+     "en": "3-stop route",
+     "desc": {
+      "es": "Recorrido con tres paradas de entrega o recogida en el orden que tú indiques.",
+      "en": "A route with three delivery or pickup stops in the order you give."
+     },
+     "kind": "cotiza",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Cuáles son las tres direcciones y a qué hora empieza la ruta?",
+       "en": "What are the three addresses and what time does the route start?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Rutas"
+     }
+    }
+   ],
+   "fuera": {
+    "boton": "enviar",
+    "boton2": "cotizar",
+    "pide": {
+     "origen": "req",
+     "destino": "req",
+     "medidas": "opt",
+     "fecha": "opt"
+    },
+    "datos_negocio": [
+     "zona_millas",
+     "entrega_domicilio",
+     "recoge_domicilio",
+     "estimado_escrito"
+    ],
+    "secciones": [
+     {
+      "es": "Entregas en bici",
+      "en": "Bike deliveries"
+     },
+     {
+      "es": "Rutas",
+      "en": "Routes"
+     },
+     {
+      "es": "Extras",
+      "en": "Add-ons"
+     }
+    ],
+    "nota_perfil": "Enviar por entrega: la bici es para el centro y para cosas livianas. Seis servicios, sin rellenar.",
+    "dudas": [
+     "¿Se mantiene Mensajería en bicicleta en Hazleton y Allentown, o solo aplica a centros más densos?"
+    ],
+    "servicios_sin_forma": [
+     {
+      "key": "parada_adicional",
+      "es": "Parada adicional",
+      "en": "Extra stop",
+      "desc": {
+       "es": "Se suma una parada más a tu viaje o a tu ruta, para recoger o dejar algo o a alguien.",
+       "en": "One more stop added to your trip or route, to pick up or drop off something or someone."
+      },
+      "kind": "unid",
+      "dur": 15,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Extras",
+       "forma": "unid",
+       "extra": true
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "NEG-TRANS-18",
    "nombre": "Carga y flete",
    "familia": "mudanza",
@@ -5927,50 +5901,6 @@
    },
    "servicios": [
     {
-     "key": "carro_en_plataforma_dentro_de_pa",
-     "es": "Carro en plataforma (dentro del estado)",
-     "en": "Car on a flatbed (within the state)",
-     "desc": {
-      "es": "Traslado de un carro en plataforma dentro de tu estado, sin manejarlo ni sumarle millas.",
-      "en": "Flatbed transport of a car within your state, without driving it or adding miles to it."
-     },
-     "kind": "cotiza",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿El carro enciende y se maneja?",
-       "en": "Does the car start and drive?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Traslado de carros",
-      "grupos": [
-       {
-        "k": "tipo_veh",
-        "es": "Tipo de vehículo",
-        "en": "Vehicle type"
-       }
-      ],
-      "marcas": [
-       "licencia"
-      ],
-      "normas": [
-       {
-        "estado": "PA",
-        "regla": "El texto aprobado lo limitaba a Pensilvania: traslado de un carro en plataforma dentro del mismo estado, sin cruzar a otro (a otro estado hay un servicio aparte).",
-        "texto_original": {
-         "es": "Carro en plataforma (dentro de PA)",
-         "en": "Car on a flatbed (within PA)",
-         "desc": {
-          "es": "Traslado de un carro en plataforma dentro de Pensilvania, sin manejarlo ni sumarle millas.",
-          "en": "Flatbed transport of a car within Pennsylvania, without driving it or adding miles to it."
-         }
-        }
-       }
-      ]
-     }
-    },
-    {
      "key": "carro_a_otro_estado",
      "es": "Carro a otro estado",
      "en": "Car to another state",
@@ -6199,6 +6129,50 @@
        "licencia"
       ]
      }
+    },
+    {
+     "key": "carro_en_plataforma_dentro_de_pa",
+     "es": "Carro en plataforma (dentro del estado)",
+     "en": "Car on a flatbed (within the state)",
+     "desc": {
+      "es": "Traslado de un carro en plataforma dentro de tu estado, sin manejarlo ni sumarle millas.",
+      "en": "Flatbed transport of a car within your state, without driving it or adding miles to it."
+     },
+     "kind": "cotiza",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿El carro enciende y se maneja?",
+       "en": "Does the car start and drive?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Traslado de carros",
+      "grupos": [
+       {
+        "k": "tipo_veh",
+        "es": "Tipo de vehículo",
+        "en": "Vehicle type"
+       }
+      ],
+      "marcas": [
+       "licencia"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "El texto aprobado lo limitaba a Pensilvania: traslado de un carro en plataforma dentro del mismo estado, sin cruzar a otro (a otro estado hay un servicio aparte).",
+        "texto_original": {
+         "es": "Carro en plataforma (dentro de PA)",
+         "en": "Car on a flatbed (within PA)",
+         "desc": {
+          "es": "Traslado de un carro en plataforma dentro de Pensilvania, sin manejarlo ni sumarle millas.",
+          "en": "Flatbed transport of a car within Pennsylvania, without driving it or adding miles to it."
+         }
+        }
+       }
+      ]
+     }
     }
    ],
    "fuera": {
@@ -6247,316 +6221,6 @@
      {
       "ambito": "US",
       "regla": "Según el peso del vehículo se exige CDL (licencia de conducir comercial, norma federal de la FMCSA)."
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-TRANS-23",
-   "nombre": "Grúas",
-   "familia": "grua",
-   "cta": "pedir",
-   "kinds": [
-    "cotiza"
-   ],
-   "ask": {
-    "fotos": "opt"
-   },
-   "biz_fields": [],
-   "equipo": {
-    "es": "Operador de grúa",
-    "en": "Tow operator"
-   },
-   "servicios": [
-    {
-     "key": "remolque_de_larga_distancia",
-     "es": "Remolque de larga distancia",
-     "en": "Long-distance tow",
-     "desc": {
-      "es": "Remolque a otra ciudad o fuera de la zona local.",
-      "en": "Tow to another city or outside the local area."
-     },
-     "kind": "cotiza",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Cuál es el destino?",
-       "en": "What is the destination?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Remolques",
-      "marcas": [
-       "cruza_estado"
-      ]
-     }
-    },
-    {
-     "key": "remolque_programado",
-     "es": "Remolque programado",
-     "en": "Scheduled tow",
-     "desc": {
-      "es": "Remolque con fecha y hora acordadas.",
-      "en": "Tow booked for an agreed date and time."
-     },
-     "kind": "cotiza",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Dónde se recoge y a dónde se lleva?",
-       "en": "Pickup and drop-off locations?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Remolques"
-     }
-    },
-    {
-     "key": "remolque_de_camioneta_grande",
-     "es": "Remolque de camioneta grande",
-     "en": "Heavy-duty tow",
-     "desc": {
-      "es": "Remolque de camionetas grandes, vans o vehículos pesados.",
-      "en": "Tow of large trucks, vans or heavy vehicles."
-     },
-     "kind": "cotiza",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Remolques"
-     }
-    },
-    {
-     "key": "retiro_de_carro_inservible",
-     "es": "Retiro de carro inservible",
-     "en": "Junk car removal",
-     "desc": {
-      "es": "Se recoge un carro que ya no sirve y se lleva al yonke.",
-      "en": "A non-running car is picked up and taken to the scrapyard."
-     },
-     "kind": "cotiza",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Tienes el título del carro a tu nombre?",
-       "en": "Is the car title in your name?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Otros"
-     }
-    }
-   ],
-   "fuera": {
-    "boton2": "llamar",
-    "pide": {
-     "ubicacion": "req",
-     "vehiculo": "req",
-     "problema": "opt",
-     "destino": "opt"
-    },
-    "datos_negocio": [
-     "h24",
-     "zona_millas",
-     "grua_propia",
-     "tipos_veh",
-     "plataforma",
-     "cruza_estados"
-    ],
-    "secciones": [
-     {
-      "es": "Remolques",
-      "en": "Tows"
-     },
-     {
-      "es": "Auxilio y rescate",
-      "en": "Roadside and recovery"
-     },
-     {
-      "es": "Otros",
-      "en": "Other"
-     }
-    ],
-    "nota_perfil": "Mismos nombres, EN, descripciones y forma que la grúa de Servicios de Auto (NEG-AUTO-34), más Paso de corriente y Cambio de llanta en carretera de Auxilio en carretera (NEG-AUTO-35); el precio lo confirma el negocio antes de enganchar.",
-    "sensible": "Solo remolque que pide el dueño del vehículo; sin remolque de estacionamiento privado ni carros embargados, sin minutos prometidos; el precio se confirma antes de enganchar. Comparte lista con NEG-AUTO-34.",
-    "dudas": [
-     "¿Cuál lista manda en la base para la grúa: esta o la de Servicios de Auto (NEG-AUTO-34)?",
-     "Rescate de zanja o nieve tiene dos EN en Auto (Winch-out recovery y Winch-out service); ¿se deja Winch-out recovery en las dos?",
-     "¿Se suman Apertura de carro y Entrega de gasolina de Auxilio en carretera aunque pase el tope de 11?"
-    ],
-    "servicios_sin_forma": [
-     {
-      "key": "remolque_local",
-      "es": "Remolque local",
-      "en": "Local tow",
-      "desc": {
-       "es": "Remolque dentro de la ciudad o zona cercana.",
-       "en": "Tow within the city or nearby area."
-      },
-      "kind": "grua",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿A dónde se lleva el carro?",
-        "en": "Where should it be towed?"
-       },
-       {
-        "es": "¿El carro rueda y las llantas giran?",
-        "en": "Does it roll and do the wheels turn?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Remolques",
-       "forma": "grua",
-       "grupos": [
-        {
-         "k": "distancia",
-         "es": "Distancia",
-         "en": "Distance"
-        }
-       ],
-       "marcas": [
-        "despacho"
-       ]
-      }
-     },
-     {
-      "key": "remolque_en_plataforma",
-      "es": "Remolque en plataforma",
-      "en": "Flatbed tow",
-      "desc": {
-       "es": "Traslado en plataforma, ideal para tracción total o carros bajos.",
-       "en": "Flatbed transport, best for AWD or low vehicles."
-      },
-      "kind": "grua",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿A dónde se lleva el carro?",
-        "en": "Where should it be towed?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Remolques",
-       "forma": "grua",
-       "grupos": [
-        {
-         "k": "distancia",
-         "es": "Distancia",
-         "en": "Distance"
-        }
-       ],
-       "marcas": [
-        "despacho"
-       ]
-      }
-     },
-     {
-      "key": "remolque_de_motocicleta",
-      "es": "Remolque de motocicleta",
-      "en": "Motorcycle tow",
-      "desc": {
-       "es": "Traslado de motocicleta con equipo adecuado.",
-       "en": "Motorcycle transport with proper equipment."
-      },
-      "kind": "grua",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Remolques",
-       "forma": "grua"
-      }
-     },
-     {
-      "key": "paso_de_corriente",
-      "es": "Paso de corriente",
-      "en": "Jump start",
-      "desc": {
-       "es": "Se le da corriente a la batería descargada para encender.",
-       "en": "A dead battery is jump started so the car runs."
-      },
-      "kind": "grua",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿Se escucha algún ruido al girar la llave?",
-        "en": "Any noise when you turn the key?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Auxilio y rescate",
-       "forma": "grua",
-       "marcas": [
-        "despacho"
-       ]
-      }
-     },
-     {
-      "key": "cambio_de_llanta_en_carretera",
-      "es": "Cambio de llanta en carretera",
-      "en": "Roadside tire change",
-      "desc": {
-       "es": "Se cambia la llanta ponchada por la de repuesto.",
-       "en": "The flat tire is swapped for your spare."
-      },
-      "kind": "grua",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿Tienes llanta de repuesto en buen estado?",
-        "en": "Do you have a good spare tire?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Auxilio y rescate",
-       "forma": "grua",
-       "marcas": [
-        "despacho"
-       ]
-      }
-     },
-     {
-      "key": "rescate_de_zanja_o_nieve",
-      "es": "Rescate de zanja o nieve",
-      "en": "Winch-out recovery",
-      "desc": {
-       "es": "Se saca el vehículo de una zanja, lodo o nieve con winche.",
-       "en": "Vehicle is pulled from a ditch, mud or snow with a winch."
-      },
-      "kind": "grua",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Auxilio y rescate",
-       "forma": "grua",
-       "marcas": [
-        "despacho"
-       ]
-      }
-     },
-     {
-      "key": "recuperacion_tras_un_accidente",
-      "es": "Recuperación tras un accidente",
-      "en": "Accident recovery",
-      "desc": {
-       "es": "Se retira el vehículo del lugar del accidente.",
-       "en": "Vehicle is recovered from the accident scene."
-      },
-      "kind": "grua",
-      "dur": null,
-      "preguntas": [
-       {
-        "es": "¿Está bloqueando la vía?",
-        "en": "Is it blocking the road?"
-       }
-      ],
-      "fuera": {
-       "seccion": "Auxilio y rescate",
-       "forma": "grua",
-       "marcas": [
-        "despacho"
-       ]
-      }
      }
     ]
    }
@@ -6986,6 +6650,554 @@
      {
       "ambito": "US",
       "regla": "Regla de la FMCSA sobre estimados no vinculantes: al entregar no puede cobrarse más de una décima parte sobre lo estimado."
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-TRANS-30",
+   "nombre": "Traslado de botes y casas rodantes",
+   "familia": "pesado",
+   "cta": "cotizar",
+   "kinds": [
+    "cotiza"
+   ],
+   "ask": {
+    "fotos": "opt"
+   },
+   "biz_fields": [],
+   "equipo": {
+    "es": "Chofer de transporte",
+    "en": "Transport driver"
+   },
+   "servicios": [
+    {
+     "key": "bote_hasta_24_pies",
+     "es": "Bote hasta 24 pies",
+     "en": "Boat up to 24 ft",
+     "desc": {
+      "es": "Traslado de un bote de hasta 24 pies, en su propio remolque o en el remolque del negocio.",
+      "en": "Transport of a boat up to 24 ft, on its own trailer or on the business trailer."
+     },
+     "kind": "cotiza",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿El bote tiene remolque propio y en buen estado?",
+       "en": "Does the boat have its own trailer, in good condition?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Botes",
+      "grupos": [
+       {
+        "k": "distancia",
+        "es": "Distancia",
+        "en": "Distance"
+       }
+      ],
+      "marcas": [
+       "licencia"
+      ]
+     }
+    },
+    {
+     "key": "bote_grande_24_a_36_pies",
+     "es": "Bote grande (24 a 36 pies)",
+     "en": "Large boat (24 to 36 ft)",
+     "desc": {
+      "es": "Traslado de un bote de 24 a 36 pies, con el equipo y la ruta que el tamaño pide.",
+      "en": "Transport of a boat from 24 to 36 ft, with the equipment and route its size requires."
+     },
+     "kind": "cotiza",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Qué largo, ancho y altura tiene con todo y remolque?",
+       "en": "What is its length, width and height including the trailer?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Botes",
+      "grupos": [
+       {
+        "k": "distancia",
+        "es": "Distancia",
+        "en": "Distance"
+       }
+      ],
+      "marcas": [
+       "licencia"
+      ]
+     }
+    },
+    {
+     "key": "casa_rodante_o_trailer_de_viaje",
+     "es": "Casa rodante o trailer de viaje",
+     "en": "RV or travel trailer",
+     "desc": {
+      "es": "Traslado de una casa rodante o un trailer de viaje a tu terreno, campamento o taller.",
+      "en": "Transport of an RV or travel trailer to your lot, campsite or shop."
+     },
+     "kind": "cotiza",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Es motorizada o de arrastre y de qué largo es?",
+       "en": "Is it motorized or towable, and how long is it?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Casas rodantes",
+      "grupos": [
+       {
+        "k": "distancia",
+        "es": "Distancia",
+        "en": "Distance"
+       }
+      ],
+      "marcas": [
+       "licencia"
+      ]
+     }
+    },
+    {
+     "key": "moto_de_agua_o_jet_ski",
+     "es": "Moto de agua o jet ski",
+     "en": "Jet ski or personal watercraft",
+     "desc": {
+      "es": "Traslado de una o dos motos de agua en su remolque o en el del negocio.",
+      "en": "Transport of one or two jet skis on their own trailer or on the business trailer."
+     },
+     "kind": "cotiza",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Cuántas son y tienen remolque?",
+       "en": "How many are there and do they have a trailer?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Botes",
+      "grupos": [
+       {
+        "k": "distancia",
+        "es": "Distancia",
+        "en": "Distance"
+       }
+      ],
+      "marcas": [
+       "licencia"
+      ]
+     }
+    },
+    {
+     "key": "bote_o_casa_rodante_a_otro_estado",
+     "es": "Bote o casa rodante a otro estado",
+     "en": "Boat or RV to another state",
+     "desc": {
+      "es": "Traslado de un bote o una casa rodante hacia otro estado, con estimado por escrito.",
+      "en": "Transport of a boat or an RV to another state, with a written estimate."
+     },
+     "kind": "cotiza",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿A qué ciudad y estado va?",
+       "en": "To what city and state is it going?"
+      },
+      {
+       "es": "¿Qué es y qué largo tiene?",
+       "en": "What is it, and how long is it?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Botes",
+      "marcas": [
+       "licencia",
+       "cruza_estado"
+      ]
+     }
+    }
+   ],
+   "fuera": {
+    "boton2": "llamar",
+    "pide": {
+     "origen": "req",
+     "destino": "req",
+     "fecha": "req",
+     "medidas": "req"
+    },
+    "datos_negocio": [
+     "usdot",
+     "fmcsa_mc",
+     "cdl",
+     "seguro_carga",
+     "cruza_estados",
+     "plataforma",
+     "tipos_veh",
+     "estimado_escrito"
+    ],
+    "secciones": [
+     {
+      "es": "Botes",
+      "en": "Boats"
+     },
+     {
+      "es": "Casas rodantes",
+      "en": "RVs"
+     },
+     {
+      "es": "Extras",
+      "en": "Add-ons"
+     }
+    ],
+    "nota_perfil": "El traslado depende del largo, el peso y la ruta: se cotiza con fotos y el estimado es por escrito.",
+    "sensible": "Pide USDOT y, según el peso, CDL; fuera del estado, USDOT y MC visibles. Nunca se promete precio garantizado ni sin cargos sorpresa: el estimado es del negocio y por escrito, y en un estimado no vinculante no puede cobrarse al entregar más de una décima parte sobre lo estimado (regla de la FMCSA). Licencias pendientes con el abogado (A-42).",
+    "servicios_sin_forma": [
+     {
+      "key": "parada_adicional",
+      "es": "Parada adicional",
+      "en": "Extra stop",
+      "desc": {
+       "es": "Se suma una parada más a tu viaje o a tu ruta, para recoger o dejar algo o a alguien.",
+       "en": "One more stop added to your trip or route, to pick up or drop off something or someone."
+      },
+      "kind": "unid",
+      "dur": 15,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Extras",
+       "forma": "unid",
+       "extra": true,
+       "marcas": [
+        "licencia"
+       ]
+      }
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Al cruzar de estado (y por el tipo de carga) se exigen el número USDOT y la autoridad MC de la FMCSA, visibles en la ficha."
+     },
+     {
+      "ambito": "US",
+      "regla": "Regla de la FMCSA sobre estimados no vinculantes: al entregar no puede cobrarse más de una décima parte sobre lo estimado."
+     },
+     {
+      "ambito": "US",
+      "regla": "Según el peso del vehículo se exige CDL (licencia de conducir comercial, norma federal de la FMCSA)."
+     }
+    ]
+   }
+  },
+  {
+   "id": "NEG-TRANS-23",
+   "nombre": "Grúas",
+   "familia": "grua",
+   "cta": "pedir",
+   "kinds": [
+    "cotiza"
+   ],
+   "ask": {
+    "fotos": "opt"
+   },
+   "biz_fields": [],
+   "equipo": {
+    "es": "Operador de grúa",
+    "en": "Tow operator"
+   },
+   "servicios": [
+    {
+     "key": "remolque_de_larga_distancia",
+     "es": "Remolque de larga distancia",
+     "en": "Long-distance tow",
+     "desc": {
+      "es": "Remolque a otra ciudad o fuera de la zona local.",
+      "en": "Tow to another city or outside the local area."
+     },
+     "kind": "cotiza",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Cuál es el destino?",
+       "en": "What is the destination?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Remolques",
+      "marcas": [
+       "cruza_estado"
+      ]
+     }
+    },
+    {
+     "key": "remolque_programado",
+     "es": "Remolque programado",
+     "en": "Scheduled tow",
+     "desc": {
+      "es": "Remolque con fecha y hora acordadas.",
+      "en": "Tow booked for an agreed date and time."
+     },
+     "kind": "cotiza",
+     "dur": 60,
+     "preguntas": [
+      {
+       "es": "¿Dónde se recoge y a dónde se lleva?",
+       "en": "Pickup and drop-off locations?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Remolques"
+     }
+    },
+    {
+     "key": "remolque_de_camioneta_grande",
+     "es": "Remolque de camioneta grande",
+     "en": "Heavy-duty tow",
+     "desc": {
+      "es": "Remolque de camionetas grandes, vans o vehículos pesados.",
+      "en": "Tow of large trucks, vans or heavy vehicles."
+     },
+     "kind": "cotiza",
+     "dur": null,
+     "preguntas": [],
+     "fuera": {
+      "seccion": "Remolques"
+     }
+    },
+    {
+     "key": "retiro_de_carro_inservible",
+     "es": "Retiro de carro inservible",
+     "en": "Junk car removal",
+     "desc": {
+      "es": "Se recoge un carro que ya no sirve y se lleva al yonke.",
+      "en": "A non-running car is picked up and taken to the scrapyard."
+     },
+     "kind": "cotiza",
+     "dur": null,
+     "preguntas": [
+      {
+       "es": "¿Tienes el título del carro a tu nombre?",
+       "en": "Is the car title in your name?"
+      }
+     ],
+     "fuera": {
+      "seccion": "Otros"
+     }
+    }
+   ],
+   "fuera": {
+    "boton2": "llamar",
+    "pide": {
+     "ubicacion": "req",
+     "vehiculo": "req",
+     "problema": "opt",
+     "destino": "opt"
+    },
+    "datos_negocio": [
+     "h24",
+     "zona_millas",
+     "grua_propia",
+     "tipos_veh",
+     "plataforma",
+     "cruza_estados"
+    ],
+    "secciones": [
+     {
+      "es": "Remolques",
+      "en": "Tows"
+     },
+     {
+      "es": "Auxilio y rescate",
+      "en": "Roadside and recovery"
+     },
+     {
+      "es": "Otros",
+      "en": "Other"
+     }
+    ],
+    "nota_perfil": "Mismos nombres, EN, descripciones y forma que la grúa de Servicios de Auto (NEG-AUTO-34), más Paso de corriente y Cambio de llanta en carretera de Auxilio en carretera (NEG-AUTO-35); el precio lo confirma el negocio antes de enganchar.",
+    "sensible": "Solo remolque que pide el dueño del vehículo; sin remolque de estacionamiento privado ni carros embargados, sin minutos prometidos; el precio se confirma antes de enganchar. Comparte lista con NEG-AUTO-34.",
+    "dudas": [
+     "¿Cuál lista manda en la base para la grúa: esta o la de Servicios de Auto (NEG-AUTO-34)?",
+     "Rescate de zanja o nieve tiene dos EN en Auto (Winch-out recovery y Winch-out service); ¿se deja Winch-out recovery en las dos?",
+     "¿Se suman Apertura de carro y Entrega de gasolina de Auxilio en carretera aunque pase el tope de 11?"
+    ],
+    "servicios_sin_forma": [
+     {
+      "key": "remolque_local",
+      "es": "Remolque local",
+      "en": "Local tow",
+      "desc": {
+       "es": "Remolque dentro de la ciudad o zona cercana.",
+       "en": "Tow within the city or nearby area."
+      },
+      "kind": "grua",
+      "dur": null,
+      "preguntas": [
+       {
+        "es": "¿A dónde se lleva el carro?",
+        "en": "Where should it be towed?"
+       },
+       {
+        "es": "¿El carro rueda y las llantas giran?",
+        "en": "Does it roll and do the wheels turn?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Remolques",
+       "forma": "grua",
+       "grupos": [
+        {
+         "k": "distancia",
+         "es": "Distancia",
+         "en": "Distance"
+        }
+       ],
+       "marcas": [
+        "despacho"
+       ]
+      }
+     },
+     {
+      "key": "remolque_en_plataforma",
+      "es": "Remolque en plataforma",
+      "en": "Flatbed tow",
+      "desc": {
+       "es": "Traslado en plataforma, ideal para tracción total o carros bajos.",
+       "en": "Flatbed transport, best for AWD or low vehicles."
+      },
+      "kind": "grua",
+      "dur": null,
+      "preguntas": [
+       {
+        "es": "¿A dónde se lleva el carro?",
+        "en": "Where should it be towed?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Remolques",
+       "forma": "grua",
+       "grupos": [
+        {
+         "k": "distancia",
+         "es": "Distancia",
+         "en": "Distance"
+        }
+       ],
+       "marcas": [
+        "despacho"
+       ]
+      }
+     },
+     {
+      "key": "remolque_de_motocicleta",
+      "es": "Remolque de motocicleta",
+      "en": "Motorcycle tow",
+      "desc": {
+       "es": "Traslado de motocicleta con equipo adecuado.",
+       "en": "Motorcycle transport with proper equipment."
+      },
+      "kind": "grua",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Remolques",
+       "forma": "grua"
+      }
+     },
+     {
+      "key": "paso_de_corriente",
+      "es": "Paso de corriente",
+      "en": "Jump start",
+      "desc": {
+       "es": "Se le da corriente a la batería descargada para encender.",
+       "en": "A dead battery is jump started so the car runs."
+      },
+      "kind": "grua",
+      "dur": null,
+      "preguntas": [
+       {
+        "es": "¿Se escucha algún ruido al girar la llave?",
+        "en": "Any noise when you turn the key?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Auxilio y rescate",
+       "forma": "grua",
+       "marcas": [
+        "despacho"
+       ]
+      }
+     },
+     {
+      "key": "cambio_de_llanta_en_carretera",
+      "es": "Cambio de llanta en carretera",
+      "en": "Roadside tire change",
+      "desc": {
+       "es": "Se cambia la llanta ponchada por la de repuesto.",
+       "en": "The flat tire is swapped for your spare."
+      },
+      "kind": "grua",
+      "dur": null,
+      "preguntas": [
+       {
+        "es": "¿Tienes llanta de repuesto en buen estado?",
+        "en": "Do you have a good spare tire?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Auxilio y rescate",
+       "forma": "grua",
+       "marcas": [
+        "despacho"
+       ]
+      }
+     },
+     {
+      "key": "rescate_de_zanja_o_nieve",
+      "es": "Rescate de zanja o nieve",
+      "en": "Winch-out recovery",
+      "desc": {
+       "es": "Se saca el vehículo de una zanja, lodo o nieve con winche.",
+       "en": "Vehicle is pulled from a ditch, mud or snow with a winch."
+      },
+      "kind": "grua",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Auxilio y rescate",
+       "forma": "grua",
+       "marcas": [
+        "despacho"
+       ]
+      }
+     },
+     {
+      "key": "recuperacion_tras_un_accidente",
+      "es": "Recuperación tras un accidente",
+      "en": "Accident recovery",
+      "desc": {
+       "es": "Se retira el vehículo del lugar del accidente.",
+       "en": "Vehicle is recovered from the accident scene."
+      },
+      "kind": "grua",
+      "dur": null,
+      "preguntas": [
+       {
+        "es": "¿Está bloqueando la vía?",
+        "en": "Is it blocking the road?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Auxilio y rescate",
+       "forma": "grua",
+       "marcas": [
+        "despacho"
+       ]
+      }
      }
     ]
    }
@@ -7598,642 +7810,6 @@
      }
     ]
    }
-  },
-  {
-   "id": "NEG-TRANS-28",
-   "nombre": "Reparto en moto",
-   "familia": "reparto",
-   "cta": "pedir",
-   "kinds": [
-    "caja",
-    "cotiza"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Repartidor en moto",
-    "en": "Motorcycle courier"
-   },
-   "servicios": [
-    {
-     "key": "entrega_en_moto_hasta_10_lb",
-     "es": "Entrega en moto (hasta 10 lb)",
-     "en": "Motorcycle delivery (up to 10 lb)",
-     "desc": {
-      "es": "Entrega en moto de un paquete de hasta 10 libras entre dos direcciones.",
-      "en": "Motorcycle delivery of a package up to 10 lb between two addresses."
-     },
-     "kind": "caja",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Cuánto pesa y qué tan grande es lo que envías?",
-       "en": "How much does it weigh and how big is it?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Entregas en moto",
-      "grupos": [
-       {
-        "k": "distancia",
-        "es": "Distancia",
-        "en": "Distance"
-       }
-      ]
-     }
-    },
-    {
-     "key": "urgente_en_moto_30_min",
-     "es": "Urgente en moto (30 min)",
-     "en": "Rush by motorcycle (30 min)",
-     "desc": {
-      "es": "Entrega urgente en moto, con el tiempo que confirme el negocio al aceptar tu pedido.",
-      "en": "Rush motorcycle delivery, with the time the business confirms when it accepts your order."
-     },
-     "kind": "caja",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Cuánto pesa y qué tan grande es lo que envías?",
-       "en": "How much does it weigh and how big is it?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Entregas en moto",
-      "grupos": [
-       {
-        "k": "distancia",
-        "es": "Distancia",
-        "en": "Distance"
-       }
-      ]
-     }
-    },
-    {
-     "key": "entrega_de_comida_en_moto",
-     "es": "Entrega de comida en moto",
-     "en": "Food delivery by motorcycle",
-     "desc": {
-      "es": "Recogida de tu comida en el restaurante y entrega en moto en la dirección que indiques.",
-      "en": "Pickup of your food at the restaurant and motorcycle delivery to the address you give."
-     },
-     "kind": "caja",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿En qué restaurante se recoge el pedido?",
-       "en": "Which restaurant is the order picked up from?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Entregas en moto",
-      "grupos": [
-       {
-        "k": "distancia",
-        "es": "Distancia",
-        "en": "Distance"
-       }
-      ]
-     }
-    },
-    {
-     "key": "mandado_de_tienda_recoger_y_llevar",
-     "es": "Mandado de tienda (recoger y llevar)",
-     "en": "Store errand (pick up and bring)",
-     "desc": {
-      "es": "Recogida de algo que ya compraste en una tienda y entrega en la dirección que indiques.",
-      "en": "Pickup of something you already bought at a store and delivery to the address you give."
-     },
-     "kind": "caja",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿En qué tienda se recoge y a nombre de quién?",
-       "en": "Which store is it picked up from and under whose name?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Entregas en moto",
-      "grupos": [
-       {
-        "k": "distancia",
-        "es": "Distancia",
-        "en": "Distance"
-       }
-      ]
-     }
-    },
-    {
-     "key": "recoger_documentos_y_devolver",
-     "es": "Recoger documentos y devolver",
-     "en": "Pickup and return of documents",
-     "desc": {
-      "es": "Recogida de documentos en una dirección, entrega en otra y regreso con lo firmado.",
-      "en": "Pickup of documents at one address, delivery at another and return with the signed copy."
-     },
-     "kind": "caja",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Dónde se recogen, dónde se firman y a dónde regresan?",
-       "en": "Where are they picked up, signed and returned?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Entregas en moto",
-      "grupos": [
-       {
-        "k": "distancia",
-        "es": "Distancia",
-        "en": "Distance"
-       }
-      ]
-     }
-    },
-    {
-     "key": "ruta_de_3_paradas",
-     "es": "Ruta de 3 paradas",
-     "en": "3-stop route",
-     "desc": {
-      "es": "Recorrido con tres paradas de entrega o recogida en el orden que tú indiques.",
-      "en": "A route with three delivery or pickup stops in the order you give."
-     },
-     "kind": "cotiza",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Cuáles son las tres direcciones y a qué hora empieza la ruta?",
-       "en": "What are the three addresses and what time does the route start?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Rutas"
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "enviar",
-    "boton2": "cotizar",
-    "pide": {
-     "origen": "req",
-     "destino": "req",
-     "medidas": "opt",
-     "fecha": "opt"
-    },
-    "datos_negocio": [
-     "zona_millas",
-     "h24",
-     "entrega_domicilio",
-     "recoge_domicilio",
-     "estimado_escrito"
-    ],
-    "secciones": [
-     {
-      "es": "Entregas en moto",
-      "en": "Motorcycle deliveries"
-     },
-     {
-      "es": "Rutas",
-      "en": "Routes"
-     },
-     {
-      "es": "Extras",
-      "en": "Add-ons"
-     }
-    ],
-    "nota_perfil": "Enviar por entrega: la moto es para paquetes chicos y rápidos. Siete servicios, que es lo que da el tema.",
-    "dudas": [
-     "¿Se quitan los minutos de los nombres Urgente en moto (30 min) y Urgente (en 1 hora), como se quitó el aviso de minutos del taxi?"
-    ],
-    "servicios_sin_forma": [
-     {
-      "key": "parada_adicional",
-      "es": "Parada adicional",
-      "en": "Extra stop",
-      "desc": {
-       "es": "Se suma una parada más a tu viaje o a tu ruta, para recoger o dejar algo o a alguien.",
-       "en": "One more stop added to your trip or route, to pick up or drop off something or someone."
-      },
-      "kind": "unid",
-      "dur": 15,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Extras",
-       "forma": "unid",
-       "extra": true
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-TRANS-29",
-   "nombre": "Mensajería en bicicleta",
-   "familia": "reparto",
-   "cta": "pedir",
-   "kinds": [
-    "caja",
-    "cotiza"
-   ],
-   "ask": {},
-   "biz_fields": [],
-   "equipo": {
-    "es": "Mensajero en bici",
-    "en": "Bike courier"
-   },
-   "servicios": [
-    {
-     "key": "entrega_en_bici_centro_hasta_10_lb",
-     "es": "Entrega en bici (centro, hasta 10 lb)",
-     "en": "Bike delivery (downtown, up to 10 lb)",
-     "desc": {
-      "es": "Entrega en bicicleta de un paquete de hasta 10 libras dentro del centro de la ciudad.",
-      "en": "Bicycle delivery of a package up to 10 lb within the city center."
-     },
-     "kind": "caja",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Cuánto pesa y qué tan grande es lo que envías?",
-       "en": "How much does it weigh and how big is it?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Entregas en bici"
-     }
-    },
-    {
-     "key": "documentos_con_firma",
-     "es": "Documentos con firma",
-     "en": "Documents with signature",
-     "desc": {
-      "es": "Entrega en bicicleta de documentos dentro del centro, en mano a la persona que indiques y con firma.",
-      "en": "Bicycle delivery of documents downtown, by hand to the person you name, with a signature."
-     },
-     "kind": "caja",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Lo recibe una persona en especial o la recepción de una oficina?",
-       "en": "Is it received by a specific person or an office front desk?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Entregas en bici"
-     }
-    },
-    {
-     "key": "recoger_documentos_y_devolver",
-     "es": "Recoger documentos y devolver",
-     "en": "Pickup and return of documents",
-     "desc": {
-      "es": "Recogida de documentos en una dirección, entrega en otra y regreso con lo firmado.",
-      "en": "Pickup of documents at one address, delivery at another and return with the signed copy."
-     },
-     "kind": "caja",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Dónde se recogen, dónde se firman y a dónde regresan?",
-       "en": "Where are they picked up, signed and returned?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Entregas en bici"
-     }
-    },
-    {
-     "key": "entrega_de_comida_en_bici",
-     "es": "Entrega de comida en bici",
-     "en": "Food delivery by bike",
-     "desc": {
-      "es": "Recogida de tu comida en el restaurante y entrega en bicicleta dentro del centro de la ciudad.",
-      "en": "Pickup of your food at the restaurant and bicycle delivery within the city center."
-     },
-     "kind": "caja",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿En qué restaurante se recoge el pedido?",
-       "en": "Which restaurant is the order picked up from?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Entregas en bici"
-     }
-    },
-    {
-     "key": "ruta_de_3_paradas",
-     "es": "Ruta de 3 paradas",
-     "en": "3-stop route",
-     "desc": {
-      "es": "Recorrido con tres paradas de entrega o recogida en el orden que tú indiques.",
-      "en": "A route with three delivery or pickup stops in the order you give."
-     },
-     "kind": "cotiza",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Cuáles son las tres direcciones y a qué hora empieza la ruta?",
-       "en": "What are the three addresses and what time does the route start?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Rutas"
-     }
-    }
-   ],
-   "fuera": {
-    "boton": "enviar",
-    "boton2": "cotizar",
-    "pide": {
-     "origen": "req",
-     "destino": "req",
-     "medidas": "opt",
-     "fecha": "opt"
-    },
-    "datos_negocio": [
-     "zona_millas",
-     "entrega_domicilio",
-     "recoge_domicilio",
-     "estimado_escrito"
-    ],
-    "secciones": [
-     {
-      "es": "Entregas en bici",
-      "en": "Bike deliveries"
-     },
-     {
-      "es": "Rutas",
-      "en": "Routes"
-     },
-     {
-      "es": "Extras",
-      "en": "Add-ons"
-     }
-    ],
-    "nota_perfil": "Enviar por entrega: la bici es para el centro y para cosas livianas. Seis servicios, sin rellenar.",
-    "dudas": [
-     "¿Se mantiene Mensajería en bicicleta en Hazleton y Allentown, o solo aplica a centros más densos?"
-    ],
-    "servicios_sin_forma": [
-     {
-      "key": "parada_adicional",
-      "es": "Parada adicional",
-      "en": "Extra stop",
-      "desc": {
-       "es": "Se suma una parada más a tu viaje o a tu ruta, para recoger o dejar algo o a alguien.",
-       "en": "One more stop added to your trip or route, to pick up or drop off something or someone."
-      },
-      "kind": "unid",
-      "dur": 15,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Extras",
-       "forma": "unid",
-       "extra": true
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "NEG-TRANS-30",
-   "nombre": "Traslado de botes y casas rodantes",
-   "familia": "pesado",
-   "cta": "cotizar",
-   "kinds": [
-    "cotiza"
-   ],
-   "ask": {
-    "fotos": "opt"
-   },
-   "biz_fields": [],
-   "equipo": {
-    "es": "Chofer de transporte",
-    "en": "Transport driver"
-   },
-   "servicios": [
-    {
-     "key": "bote_hasta_24_pies",
-     "es": "Bote hasta 24 pies",
-     "en": "Boat up to 24 ft",
-     "desc": {
-      "es": "Traslado de un bote de hasta 24 pies, en su propio remolque o en el remolque del negocio.",
-      "en": "Transport of a boat up to 24 ft, on its own trailer or on the business trailer."
-     },
-     "kind": "cotiza",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿El bote tiene remolque propio y en buen estado?",
-       "en": "Does the boat have its own trailer, in good condition?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Botes",
-      "grupos": [
-       {
-        "k": "distancia",
-        "es": "Distancia",
-        "en": "Distance"
-       }
-      ],
-      "marcas": [
-       "licencia"
-      ]
-     }
-    },
-    {
-     "key": "bote_grande_24_a_36_pies",
-     "es": "Bote grande (24 a 36 pies)",
-     "en": "Large boat (24 to 36 ft)",
-     "desc": {
-      "es": "Traslado de un bote de 24 a 36 pies, con el equipo y la ruta que el tamaño pide.",
-      "en": "Transport of a boat from 24 to 36 ft, with the equipment and route its size requires."
-     },
-     "kind": "cotiza",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Qué largo, ancho y altura tiene con todo y remolque?",
-       "en": "What is its length, width and height including the trailer?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Botes",
-      "grupos": [
-       {
-        "k": "distancia",
-        "es": "Distancia",
-        "en": "Distance"
-       }
-      ],
-      "marcas": [
-       "licencia"
-      ]
-     }
-    },
-    {
-     "key": "casa_rodante_o_trailer_de_viaje",
-     "es": "Casa rodante o trailer de viaje",
-     "en": "RV or travel trailer",
-     "desc": {
-      "es": "Traslado de una casa rodante o un trailer de viaje a tu terreno, campamento o taller.",
-      "en": "Transport of an RV or travel trailer to your lot, campsite or shop."
-     },
-     "kind": "cotiza",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Es motorizada o de arrastre y de qué largo es?",
-       "en": "Is it motorized or towable, and how long is it?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Casas rodantes",
-      "grupos": [
-       {
-        "k": "distancia",
-        "es": "Distancia",
-        "en": "Distance"
-       }
-      ],
-      "marcas": [
-       "licencia"
-      ]
-     }
-    },
-    {
-     "key": "moto_de_agua_o_jet_ski",
-     "es": "Moto de agua o jet ski",
-     "en": "Jet ski or personal watercraft",
-     "desc": {
-      "es": "Traslado de una o dos motos de agua en su remolque o en el del negocio.",
-      "en": "Transport of one or two jet skis on their own trailer or on the business trailer."
-     },
-     "kind": "cotiza",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿Cuántas son y tienen remolque?",
-       "en": "How many are there and do they have a trailer?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Botes",
-      "grupos": [
-       {
-        "k": "distancia",
-        "es": "Distancia",
-        "en": "Distance"
-       }
-      ],
-      "marcas": [
-       "licencia"
-      ]
-     }
-    },
-    {
-     "key": "bote_o_casa_rodante_a_otro_estado",
-     "es": "Bote o casa rodante a otro estado",
-     "en": "Boat or RV to another state",
-     "desc": {
-      "es": "Traslado de un bote o una casa rodante hacia otro estado, con estimado por escrito.",
-      "en": "Transport of a boat or an RV to another state, with a written estimate."
-     },
-     "kind": "cotiza",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿A qué ciudad y estado va?",
-       "en": "To what city and state is it going?"
-      },
-      {
-       "es": "¿Qué es y qué largo tiene?",
-       "en": "What is it, and how long is it?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Botes",
-      "marcas": [
-       "licencia",
-       "cruza_estado"
-      ]
-     }
-    }
-   ],
-   "fuera": {
-    "boton2": "llamar",
-    "pide": {
-     "origen": "req",
-     "destino": "req",
-     "fecha": "req",
-     "medidas": "req"
-    },
-    "datos_negocio": [
-     "usdot",
-     "fmcsa_mc",
-     "cdl",
-     "seguro_carga",
-     "cruza_estados",
-     "plataforma",
-     "tipos_veh",
-     "estimado_escrito"
-    ],
-    "secciones": [
-     {
-      "es": "Botes",
-      "en": "Boats"
-     },
-     {
-      "es": "Casas rodantes",
-      "en": "RVs"
-     },
-     {
-      "es": "Extras",
-      "en": "Add-ons"
-     }
-    ],
-    "nota_perfil": "El traslado depende del largo, el peso y la ruta: se cotiza con fotos y el estimado es por escrito.",
-    "sensible": "Pide USDOT y, según el peso, CDL; fuera del estado, USDOT y MC visibles. Nunca se promete precio garantizado ni sin cargos sorpresa: el estimado es del negocio y por escrito, y en un estimado no vinculante no puede cobrarse al entregar más de una décima parte sobre lo estimado (regla de la FMCSA). Licencias pendientes con el abogado (A-42).",
-    "servicios_sin_forma": [
-     {
-      "key": "parada_adicional",
-      "es": "Parada adicional",
-      "en": "Extra stop",
-      "desc": {
-       "es": "Se suma una parada más a tu viaje o a tu ruta, para recoger o dejar algo o a alguien.",
-       "en": "One more stop added to your trip or route, to pick up or drop off something or someone."
-      },
-      "kind": "unid",
-      "dur": 15,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Extras",
-       "forma": "unid",
-       "extra": true,
-       "marcas": [
-        "licencia"
-       ]
-      }
-     }
-    ],
-    "normas": [
-     {
-      "ambito": "US",
-      "regla": "Al cruzar de estado (y por el tipo de carga) se exigen el número USDOT y la autoridad MC de la FMCSA, visibles en la ficha."
-     },
-     {
-      "ambito": "US",
-      "regla": "Regla de la FMCSA sobre estimados no vinculantes: al entregar no puede cobrarse más de una décima parte sobre lo estimado."
-     },
-     {
-      "ambito": "US",
-      "regla": "Según el peso del vehículo se exige CDL (licencia de conducir comercial, norma federal de la FMCSA)."
-     }
-    ]
-   }
   }
  ],
  "fuera": {
@@ -8344,5 +7920,442 @@
    "fijo": "Complemento de precio fijo (fijo)",
    "visita": "Visita a tu casa para el estimado (visita)"
   }
+ },
+ "apagado_abogado": {
+  "que_es": "Grupo ABOGADO (decisión del fundador del 22 dic, «Usa los tres grupos»): apagado hasta que un abogado lo revise. Los grupos PERMISO y NORMAL se cargan con su «control»; ver carga/tres-grupos.md.",
+  "subcategorias": [
+   {
+    "id": "NEG-TRANS-07",
+    "nombre": "Transporte de trabajadores",
+    "familia": "ruta",
+    "cta": "reservar",
+    "kinds": [
+     "asiento",
+     "priv",
+     "cotiza"
+    ],
+    "ask": {},
+    "biz_fields": [],
+    "equipo": {
+     "es": "Chofer",
+     "en": "Driver"
+    },
+    "servicios": [
+     {
+      "key": "un_viaje",
+      "es": "Un viaje",
+      "en": "Single ride",
+      "desc": {
+       "es": "Un asiento para un solo viaje en la ruta de trabajadores del día que elijas.",
+       "en": "One seat for a single ride on the work route on the day you choose."
+      },
+      "kind": "asiento",
+      "dur": null,
+      "preguntas": [
+       {
+        "es": "¿A qué hora entras y sales del trabajo?",
+        "en": "What time do you start and finish work?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Pases",
+       "marcas": [
+        "licencia"
+       ]
+      }
+     },
+     {
+      "key": "van_de_cuadrilla_hasta_15",
+      "es": "Van de cuadrilla (hasta 15)",
+      "en": "Crew van (up to 15)",
+      "desc": {
+       "es": "Van con chofer para una cuadrilla de hasta quince personas, desde un punto de recogida hasta el trabajo.",
+       "en": "Van with driver for a crew of up to fifteen people, from a pickup point to the job site."
+      },
+      "kind": "priv",
+      "dur": 120,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Para tu equipo",
+       "marcas": [
+        "licencia"
+       ]
+      }
+     },
+     {
+      "key": "van_para_tu_equipo_hasta_12",
+      "es": "Van para tu equipo (hasta 12)",
+      "en": "Van for your team (up to 12)",
+      "desc": {
+       "es": "Van con chofer para un equipo de hasta doce personas, con recogida y regreso a la hora que pidas.",
+       "en": "Van with driver for a team of up to twelve people, with pickup and return at the time you ask."
+      },
+      "kind": "priv",
+      "dur": 120,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Para tu equipo",
+       "marcas": [
+        "licencia"
+       ]
+      }
+     },
+     {
+      "key": "ruta_a_granja_o_centro_de_empaque",
+      "es": "Ruta a granja o centro de empaque",
+      "en": "Route to a farm or packing house",
+      "desc": {
+       "es": "Ruta desde tus puntos de recogida hasta una granja o centro de empaque, con precio dado por el negocio.",
+       "en": "Route from your pickup points to a farm or packing house, with a price given by the business."
+      },
+      "kind": "cotiza",
+      "dur": null,
+      "preguntas": [
+       {
+        "es": "¿A qué granja o centro de empaque vas?",
+        "en": "Which farm or packing house are you going to?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Por contrato",
+       "marcas": [
+        "licencia"
+       ]
+      }
+     },
+     {
+      "key": "ruta_de_temporada",
+      "es": "Ruta de temporada",
+      "en": "Seasonal route",
+      "desc": {
+       "es": "Ruta de trabajadores para la temporada de cosecha o empaque, con horario y paradas acordados con el negocio.",
+       "en": "Work route for the harvest or packing season, with schedule and stops agreed with the business."
+      },
+      "kind": "cotiza",
+      "dur": null,
+      "preguntas": [
+       {
+        "es": "¿En qué fechas empieza y termina la temporada?",
+        "en": "When does the season start and end?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Por contrato",
+       "marcas": [
+        "licencia"
+       ]
+      }
+     }
+    ],
+    "fuera": {
+     "boton2": "cotizar",
+     "pide": {
+      "origen": "req",
+      "destino": "req",
+      "fecha": "opt",
+      "pasajeros": "opt"
+     },
+     "datos_negocio": [
+      "pa_puc",
+      "usdot",
+      "zona_millas",
+      "contrato_empresas",
+      "dia_salida",
+      "tipos_veh"
+     ],
+     "secciones": [
+      {
+       "es": "Pases",
+       "en": "Passes"
+      },
+      {
+       "es": "Para tu equipo",
+       "en": "For your team"
+      },
+      {
+       "es": "Por contrato",
+       "en": "By contract"
+      }
+     ],
+     "nota_perfil": "Pases y rutas para trabajo de campo y empaque; lo que va por contrato lo cotiza el negocio.",
+     "sensible": "El servicio lo ofrece solo quien tiene la autoridad que pide: CPC de la PUC; el negocio no se presenta como asegurado por To'Latino y las licencias están pendientes con el abogado (A-42). Requiere revisión antes de abrir: el transporte de trabajadores agrícolas tiene reglas federales (MSPA) sin confirmar. Nunca se pide estatus migratorio ni papeles.",
+     "dudas": [
+      "¿Dejamos Ruta de temporada o la quitamos hasta confirmar las reglas MSPA?"
+     ],
+     "servicios_sin_forma": [
+      {
+       "key": "pase_semanal",
+       "es": "Pase semanal",
+       "en": "Weekly pass",
+       "desc": {
+        "es": "Pase de la semana para ir y volver a tu trabajo en la ruta y el horario fijos del negocio.",
+        "en": "Weekly pass to go to and from your job on the business's fixed route and schedule."
+       },
+       "kind": "semana",
+       "dur": null,
+       "preguntas": [
+        {
+         "es": "¿A qué hora entras y sales del trabajo?",
+         "en": "What time do you start and finish work?"
+        }
+       ],
+       "fuera": {
+        "seccion": "Pases",
+        "forma": "semana",
+        "marcas": [
+         "licencia"
+        ]
+       }
+      },
+      {
+       "key": "pase_mensual",
+       "es": "Pase mensual",
+       "en": "Monthly pass",
+       "desc": {
+        "es": "Pase del mes para ir y volver a tu trabajo en la ruta fija, con pago mensual.",
+        "en": "Monthly pass to go to and from your job on the fixed route, paid monthly."
+       },
+       "kind": "mes",
+       "dur": null,
+       "preguntas": [
+        {
+         "es": "¿A qué hora entras y sales del trabajo?",
+         "en": "What time do you start and finish work?"
+        }
+       ],
+       "fuera": {
+        "seccion": "Pases",
+        "forma": "mes",
+        "marcas": [
+         "licencia"
+        ]
+       }
+      }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "Llevar pasajeros de pago dentro de Pensilvania pide el certificado de la PUC (Comisión de Servicios Públicos del estado), el CPC."
+      },
+      {
+       "ambito": "US",
+       "regla": "MSPA (ley federal de protección de trabajadores agrícolas migrantes y de temporada): reglas del transporte de trabajadores agrícolas, sin confirmar."
+      }
+     ]
+    },
+    "control": {
+     "grupo": "abogado",
+     "porque": "Transportar trabajadores agrícolas cae en la ley federal MSPA, que tiene excepciones y reglas de vehículo, seguro y contratista que hay que interpretar; el propio catálogo duda de si dejarlo. Son trabajadores vulnerables y hay riesgo de tocar temas migratorios. Se queda apagado hasta que lo revise un abogado."
+    }
+   },
+   {
+    "id": "NEG-TRANS-10",
+    "nombre": "Conductor designado",
+    "familia": "privado",
+    "cta": "pedir",
+    "kinds": [
+     "priv"
+    ],
+    "ask": {},
+    "biz_fields": [],
+    "equipo": {
+     "es": "Conductor",
+     "en": "Driver"
+    },
+    "servicios": [
+     {
+      "key": "conductor_designado_tu_y_tu_carro",
+      "es": "Conductor designado: tú y tu carro",
+      "en": "Designated driver: you and your car",
+      "desc": {
+       "es": "Un chofer maneja tu carro de regreso a casa contigo y tus acompañantes dentro de la zona.",
+       "en": "A driver takes your car home with you and your companions within the service area."
+      },
+      "kind": "priv",
+      "dur": 45,
+      "preguntas": [
+       {
+        "es": "¿Tu carro tiene seguro y registro vigentes, sí o no?",
+        "en": "Is your car insured and registered, yes or no?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Conductor",
+       "grupos": [
+        {
+         "k": "distancia",
+         "es": "Distancia",
+         "en": "Distance"
+        }
+       ],
+       "marcas": [
+        "despacho"
+       ]
+      }
+     },
+     {
+      "key": "regreso_de_un_evento_hasta_25_millas",
+      "es": "Regreso de un evento (hasta 25 millas)",
+      "en": "Ride home from an event (up to 25 miles)",
+      "desc": {
+       "es": "Chofer que te lleva en tu carro desde un evento o fiesta hasta tu casa, hasta 25 millas.",
+       "en": "A driver takes you home in your car from an event or party, up to 25 miles."
+      },
+      "kind": "priv",
+      "dur": 60,
+      "preguntas": [
+       {
+        "es": "¿Tu carro tiene seguro y registro vigentes, sí o no?",
+        "en": "Is your car insured and registered, yes or no?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Conductor",
+       "marcas": [
+        "despacho"
+       ]
+      }
+     },
+     {
+      "key": "noche_completa_hasta_4_h",
+      "es": "Noche completa (hasta 4 h)",
+      "en": "Full night (up to 4 h)",
+      "desc": {
+       "es": "Chofer a tu disposición hasta cuatro horas para varias paradas durante tu noche, en tu carro.",
+       "en": "A driver at your disposal for up to four hours for several stops during your night, in your car."
+      },
+      "kind": "priv",
+      "dur": 240,
+      "preguntas": [
+       {
+        "es": "¿Tu carro tiene seguro y registro vigentes, sí o no?",
+        "en": "Is your car insured and registered, yes or no?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Conductor"
+      }
+     },
+     {
+      "key": "para_dos_carros_dos_conductores",
+      "es": "Para dos carros (dos conductores)",
+      "en": "For two cars (two drivers)",
+      "desc": {
+       "es": "Dos choferes llevan cada uno un carro de tu grupo de regreso a casa, al mismo tiempo.",
+       "en": "Two drivers each take one car from your group home at the same time."
+      },
+      "kind": "priv",
+      "dur": 60,
+      "preguntas": [
+       {
+        "es": "¿Tu carro tiene seguro y registro vigentes, sí o no?",
+        "en": "Is your car insured and registered, yes or no?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Conductor"
+      }
+     },
+     {
+      "key": "conductor_para_tu_evento_privado_hasta_6",
+      "es": "Conductor para tu evento privado (hasta 6 h)",
+      "en": "Driver for your private event (up to 6 h)",
+      "desc": {
+       "es": "Chofer que maneja tu carro de ida y regreso a tu evento privado, hasta seis horas.",
+       "en": "A driver takes your car to and from your private event, up to six hours."
+      },
+      "kind": "priv",
+      "dur": 360,
+      "preguntas": [
+       {
+        "es": "¿Tu carro tiene seguro y registro vigentes, sí o no?",
+        "en": "Is your car insured and registered, yes or no?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Conductor"
+      }
+     }
+    ],
+    "fuera": {
+     "boton2": "reservar",
+     "pide": {
+      "origen": "req",
+      "destino": "req",
+      "fecha": "req",
+      "vehiculo": "opt",
+      "pasajeros": "opt"
+     },
+     "datos_negocio": [
+      "zona_millas",
+      "h24",
+      "recoge_domicilio",
+      "tipos_veh"
+     ],
+     "secciones": [
+      {
+       "es": "Conductor",
+       "en": "Driver"
+      },
+      {
+       "es": "Extras",
+       "en": "Add-ons"
+      }
+     ],
+     "nota_perfil": "Pedir ahora con opción de reservar: el chofer maneja tu carro. Seis servicios, sin rellenar; ninguno ofrece ni incluye alcohol.",
+     "sensible": "Alcohol: ningún servicio ofrece, incluye ni vende alcohol; el chofer maneja el carro del cliente y solo se pregunta si tiene seguro y registro vigentes (sí o no), nunca la póliza; sin minutos de llegada prometidos.",
+     "dudas": [
+      "¿Conductor designado necesita licencia de la PUC? Hoy va sin marca de licencia.",
+      "¿Lo de pedir ahora va por despacho (el primero que acepta) o todo por reserva?"
+     ],
+     "servicios_sin_forma": [
+      {
+       "key": "parada_adicional",
+       "es": "Parada adicional",
+       "en": "Extra stop",
+       "desc": {
+        "es": "Se suma una parada más a tu viaje o a tu ruta, para recoger o dejar algo o a alguien.",
+        "en": "One more stop added to your trip or route, to pick up or drop off something or someone."
+       },
+       "kind": "unid",
+       "dur": 15,
+       "preguntas": [],
+       "fuera": {
+        "seccion": "Extras",
+        "forma": "unid",
+        "extra": true
+       }
+      },
+      {
+       "key": "hora_adicional",
+       "es": "Hora adicional",
+       "en": "Extra hour",
+       "desc": {
+        "es": "Se suma una hora más de chofer a tu servicio cuando te quedas corto de tiempo.",
+        "en": "One more hour of driver time added to your service when you run short."
+       },
+       "kind": "fijo",
+       "dur": 60,
+       "preguntas": [],
+       "fuera": {
+        "seccion": "Extras",
+        "forma": "fijo",
+        "extra": true
+       }
+      }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "Duda abierta: si el conductor designado necesita licencia de la PUC; hoy va sin marca de licencia."
+      }
+     ]
+    },
+    "control": {
+     "grupo": "abogado",
+     "porque": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión."
+    }
+   }
+  ]
  }
 }

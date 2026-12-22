@@ -1,5 +1,8 @@
 # Lo que las listas tienen y el formato de carga todavía no admite (22 dic 2026)
 
+
+> **Actualización del 22 dic:** lo «apagado por abogado» se reemplazó por los tres grupos del fundador (permiso, abogado, normal) en las 16 listas; los conteos vigentes están en `carga/tres-grupos.md`. Las columnas de «apagados» de abajo son las del primer corte.
+
 > Para quien amplía la base del catálogo (`scripts/catalogo/generar.mjs` y `apps/web/lib/catalogo-kinds.ts`, rama `claude/keen-mccarthy-tnz3yq`, 339ace8). Medido por script sobre los datos de las listas, sin redactar nada. Nada se recortó ni se inventó: en los archivos convertidos, lo que no cabe va en el campo `fuera` de cada sugerido, de cada subcategoría y del archivo.
 
 ## Las tres aprobadas, ya convertidas
@@ -183,7 +186,7 @@ Cómo se cargaron los botones (el botón original queda en `fuera.boton`): orden
 
 ## Las 9 aprobadas el 22 dic («Apruebo las 9», con lo que necesita abogado apagado), ya convertidas
 
-Venta de Autos, Bienes Raíces, Belleza, Doctores, Profesionales, Cursos, Niños, Deporte e Iglesias, convertidas por script y validadas con `generar.mjs --fuente … --sql` de la rama de la base (6e7ee7f): 0 errores en las 9. «Sin forma» = su forma de cobrar no está en la lista de la base para su categoría (se conservan en `fuera.servicios_sin_forma`, sin cambiarles la forma). «Apagado» = necesita abogado (`apagado_abogado`, tabla en `carga/necesita-abogado.md`).
+Venta de Autos, Bienes Raíces, Belleza, Doctores, Profesionales, Cursos, Niños, Deporte e Iglesias, convertidas por script y validadas con `generar.mjs --fuente … --sql` de la rama de la base (6e7ee7f): 0 errores en las 9. «Sin forma» = su forma de cobrar no está en la lista de la base para su categoría (se conservan en `fuera.servicios_sin_forma`, sin cambiarles la forma). «Apagado» = necesita abogado (`apagado_abogado`, tabla en `carga/tres-grupos.md`).
 
 | Lista | Archivo | Perfiles que entran | Sugeridos que entran | Sin forma de cobro | Apagados por abogado | Total de la lista |
 |---|---|---|---|---|---|---|
