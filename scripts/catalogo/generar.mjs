@@ -109,7 +109,7 @@ const claves = (nom) => { const m = new RegExp(`export const ${nom}: Record<stri
 const PERMISOS = claves("PERMISO_ETIQ"), MARCAS = claves("MARCA_ETIQ"), FORMAS = ["gratis", "don", "tot", "curso"];
 /* Lo que la lista trae además de lo de siempre, listo para sus columnas (0528); anota en `mal` lo que no cumple. */
 function extra(s, t, q) {
-  const f = t.fuera ?? {}, c = t.control ?? {}, control = c.grupo ?? "normal", x = { control, status: control === "normal" ? "on" : "off", motivo: null, permiso: null, seccion: null, opts: [], alias: [], marcas: f.marcas ?? [], aviso: c.aviso ?? null, forma: f.forma ?? null };
+  const f = t.fuera ?? {}, c = t.control ?? {}, control = c.grupo ?? "normal", x = { control, status: control === "normal" ? "on" : "off", motivo: null, permiso: null, seccion: null, opts: [], alias: [], marcas: f.marcas ?? [], aviso: c.aviso ?? f.aviso ?? null, forma: f.forma ?? null };
   if (!["normal", "permiso", "abogado"].includes(control)) mal(q, `control.grupo «${control}» fuera de normal, permiso, abogado`);
   if (control !== "normal") {
     x.motivo = { es: String(c.porque ?? ""), en: EN.motivos?.[c.porque] ?? "" };
@@ -119,7 +119,7 @@ function extra(s, t, q) {
     x.permiso = c.permiso?.license_kind_propuesta ?? null;
     if (!PERMISOS.includes(x.permiso)) mal(q, `la clase de permiso «${x.permiso}» no tiene nombre en PERMISO_ETIQ (${PERMISOS.join(", ")})`);
   }
-  if (x.aviso !== null && !(bi(x.aviso, 5, 400) && (x.aviso.en ?? "").length >= 5)) mal(q, "control.aviso: {es, en} de 5 a 400");
+  if (x.aviso !== null && !(bi(x.aviso, 5, 400) && (x.aviso.en ?? "").length >= 5)) mal(q, "el aviso (control.aviso o fuera.aviso): {es, en} de 5 a 400");
   if (f.seccion != null) {
     const z = (s.fuera?.secciones ?? []).find((y) => y.es === f.seccion);
     x.seccion = { es: String(f.seccion), en: z?.en ?? "" };

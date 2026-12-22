@@ -17,6 +17,9 @@ const casos = [
   [CT, 'R.v ? JSON.stringify(R.v) : null]', 'null]', 'no guarda las respuestas'],
   [M, 'check (min_age in (0, 18, 21))', 'check (min_age >= 0)', 'admite cualquier edad'],
   [J, '"edad_min": 18', '"edad_min": 0', 'sin su edad mínima de 18', true], // la primera de las dos
+  [J, '¿Traes foto del diseño que quieres?', '¿Tienes alergia a algo?', 'pregunta por la salud del cliente', true],
+  [J, '"aviso": {', '"avisox": {', 'perdió su aviso de salud', true],
+  [CS, 'then t.notice end as aviso', 'then null end as aviso', 'no lee el aviso fijo'],
 ];
 let bien = 0;
 for (const [f, a, b, msg, varias] of casos) {
