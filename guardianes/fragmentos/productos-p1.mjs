@@ -22,6 +22,8 @@ export function apartadoPagado({ readFileSync, readdirSync, existsSync, falla, u
   const of = fn("pagoRecogerDe");
   if (!/b\.category_id = 'NEG-TIENDA'/.test(of) || !/r\.pay_pickup/.test(of) || !/flag_en_ciudad\('tiendas\.pago_recoger', b\.city_id\)/.test(of) || !/tarjetaDe\(negocio\)\)\.on/.test(of)) no(A, "pagoRecogerDe: lo ofrece una tienda con su interruptor, su ciudad y la tarjeta encendidos (los cuatro)");
   const ap = fn("apartar");
+  const cand = ap.indexOf("pg_advisory_xact_lock(hashtextextended('apartar:' || $1::text, 0))"), clave = ap.indexOf("client_key = $2::uuid");
+  if (cand < 0 || clave < 0 || cand > clave) no(A, "apartar: el candado por persona va ANTES de mirar la clave (dos toques a la vez soltaban la retención del que sí se guardó)");
   if (!/if \(conPago && !o\.pagoLinea\) return no\(/.test(ap)) no(A, "apartar: «pago» se rechaza si el servidor no lo ofrece (o.pagoLinea)");
   if (!/if \(conPago && ship\) return no\(/.test(ap)) no(A, "apartar: pagar ahora para recoger no se combina con envío ni con plan");
   if (!/pago\?: \{ pm: string \} \| null;/.test(a)) no(A, "ApartarIn.pago lleva solo la tarjeta (pm): ningún importe del teléfono");
