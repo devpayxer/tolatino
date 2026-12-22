@@ -18,7 +18,7 @@ const casos = [
   ['devolverTx sin motivo obligatorio (la de antes: el vacío pasa)', TX, 'const mo = motivoDinero(motivo, { max: MOTIVO_DEVOLUCION_MAX });', 'const mo = { ok: true as const, m: String(motivo ?? "").trim(), msg: MONTO_MAL };', true],
   ['devolverTx mira la base antes de leer el monto', TX, '  const cents = centavosDeTexto(monto);\n  if (cents === null) return { ok: false, mensaje: E2(MONTO_MAL.es, MONTO_MAL.en) };\n', '  const _x = await db().query("select 1");\n  const cents = centavosDeTexto(monto);\n  if (cents === null) return { ok: false, mensaje: E2(MONTO_MAL.es, MONTO_MAL.en) };\n', true],
   // ── La regla misma ──
-  ['centavosDeTexto acepta un signo menos', H, '/^(\\d{1,3}', '/^-?(\\d{1,3}', true],
+  ['centavosDeTexto acepta un signo menos', H, '/^(\\d{1,3}(?:,', '/^-?(\\d{1,3}(?:,', true],
   ['centavosDeTexto quita lo que no es número', H, 'const x = String(t).trim().replace(/^\\$\\s*/, "");', 'const x = String(t).trim().replace(/[^0-9.]/g, "");', true],
   ['centavosDeTexto deja pasar el cero', H, 'return Number.isSafeInteger(c) && c > 0 && c <= MONTO_MAX_CENTAVOS ? c : null;', 'return Number.isSafeInteger(c) && c >= 0 && c <= MONTO_MAX_CENTAVOS ? c : null;', true],
   ['motivoDinero recorta en silencio en vez de rechazar', H, 'm = typeof t === "string" ? sinControl(t) : "", nota', 'm = typeof t === "string" ? sinControl(t).slice(0, 500) : "", nota', true],

@@ -5,6 +5,7 @@
    lo que va por peso en 4 pasos, el riel y la barra. Lo de 21+ o solo en la tienda sale con su precio y «Cómo llegar».
    Compuesto con el sistema de diseño (Button, Icon). */
 import * as UI from "@tolatino/ui";
+import { Lleva } from "./Lleva";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType, type MouseEvent, type ReactNode } from "react";
 import type { MercPublico, ProdMerc } from "@/lib/merc-publico";
@@ -221,8 +222,8 @@ function inicial(p: ConOpciones, l: LineaMerc | null): Record<string, number[]> 
 type ProdHoja = ConOpciones & { k: string; nota: boolean; foto: string | null };
 /* La hoja del producto (la ficha la abre para agregar; «Tu pedido», para editar una línea): ¿cuánto? (estimado por libra) o ¿cuántos?, sus grupos,
    la nota para el mostrador, lo que se retiene y la CTA. */
-export function HojaMerc({ es, p, linea, puede, foto, precio, descr, noPuede, pieIzq, pieNo, aviso, avisoCaja, otro, cta, onOk, onClose }: {
-  es: boolean; p: ProdHoja; linea: LineaMerc | null; puede: boolean; foto: string | null; precio: ReactNode; descr?: string; noPuede?: ReactNode; pieIzq?: ReactNode; pieNo?: ReactNode;
+export function HojaMerc({ es, p, linea, puede, foto, precio, descr, tags, noPuede, pieIzq, pieNo, aviso, avisoCaja, otro, cta, onOk, onClose }: {
+  es: boolean; p: ProdHoja; linea: LineaMerc | null; puede: boolean; foto: string | null; precio: ReactNode; descr?: string; tags?: string[]; noPuede?: ReactNode; pieIzq?: ReactNode; pieNo?: ReactNode;
   aviso?: string | null; avisoCaja?: string | null; otro?: boolean; cta: string; onOk: (x: Omit<LineaMerc, "item">) => void; onClose: () => void;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
@@ -256,6 +257,7 @@ export function HojaMerc({ es, p, linea, puede, foto, precio, descr, noPuede, pi
               <div className="font-display text-[22px] font-extrabold leading-[1.15] tracking-[-0.035em]">{nm(p.name)}</div>
               <div className="mt-[9px] flex flex-wrap items-center gap-2.5">{precio}</div>
               {descr && <p className="mt-2.5 text-pretty text-[13px] leading-[1.6] text-ink/65">{descr}</p>}
+              {tags && <Lleva tags={tags} contiene es={es} />}
             </div>
             {avisoCaja && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{avisoCaja}</div>}
             {puede ? <>
@@ -314,7 +316,7 @@ export function MeHoja({ v }: { v: Me }) {
           <CorazonGuardar etiqueta={E2("Guardar producto", "Save product")} guardado={v.guardado(p.id)} onClick={() => v.guardar(p.id)} />
   );
   return (
-    <HojaMerc key={p.id} es={v.es} p={p} linea={null} puede={puede} foto={p.foto ?? mp.negocio.foto} descr={nm(p.desc)} onClose={v.cerrar} onOk={(x) => v.agregar(p, x)} cta={E2("Agregar al pedido", "Add to order")}
+    <HojaMerc key={p.id} es={v.es} p={p} linea={null} puede={puede} foto={p.foto ?? mp.negocio.foto} descr={nm(p.desc)} tags={p.tags} onClose={v.cerrar} onOk={(x) => v.agregar(p, x)} cta={E2("Agregar al pedido", "Add to order")}
       precio={<><span className="font-display text-[17px] font-extrabold leading-none tracking-[-0.02em]">{P.l}</span>{p.was != null && <PrecioAntes t={v.antes(p)} es={v.es} tachado />}{P.s && <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-ink/60">{P.s}</span>}</>}
       noPuede={<Nota ic={p.edad ? "shield" : "store"} t={p.ago ? E2("Se acabó hoy. Vuelve mañana.", "Sold out today. Back tomorrow.") : p.edad && !p.alcohol ? E2("21+ con ID: se compra en la tienda. No se pide por la app.", "21+ with ID: bought in store. Not ordered in the app.") : !v.ord ? E2("Este mercado no toma pedidos en To’Latino: ve directo.", "This market does not take To’Latino orders: walk in.") : E2("Solo en la tienda: no se pide por la app.", "In store only: not ordered in the app.")} />}
       otro={v.otroMercado} aviso={v.avisoG} pieIzq={corazon}

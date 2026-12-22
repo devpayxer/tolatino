@@ -211,10 +211,17 @@ Super Admin (`validarPlantilla`), el alta y el generador; la base la repite en d
 1. En la migración del carril: `insert into catalog_marks (key, name) values ('clave', '{"es":"…","en":"…"}') on conflict (key) do nothing;` (nombres de 2 a 40; la app no la escribe y una clave no se borra).
 2. La misma clave y el mismo nombre en `apps/web/lib/marcas/<categoría>.ts` (`nombres`), o en `comunes.ts` si varias la usan con el MISMO significado. De ahí sale `MARCA_ETIQ`. Las ata `marcasDelCatalogo`.
 3. Si la lista usa una palabra que en otra categoría quiere decir otra cosa (`privado`, `entrega`, `menores`, `certificado`), la marca lleva otra clave y la palabra va en `palabras`: la lista no se toca.
-- **Una marca informa; no obliga.** Lo que la app tiene que hacer cumplir no es una marca (`lib/marcas/reglas.ts`): alcohol, tabaco, EBT y «solo en la tienda» los rechaza el generador hasta la porción C; `solo_contacto`
+- **Una marca informa; no obliga.** Lo que la app tiene que hacer cumplir no es una marca (`lib/marcas/reglas.ts`): alcohol, tabaco, EBT y «solo en la tienda» van en `fuera.marcas_porcion_c`, a su columna (abajo); `solo_contacto`
   (Deporte) y `privado` (Salud: reseña sin perfil público), hasta decidir quién los hace cumplir.
 - **La edad** (`18+`, `21+`, `edad21`) la pasa el generador a `service_templates.age_min` (0, 18 o 21). Quien la exige es la única puerta de edad, `edadMinima(negocio, items)` (carril Servicios), que sumará esta
   columna: no se construye otra ni se copia a la fila. Mientras el motor de una categoría no la exija, la base no deja juntos un sugerido encendido con edad y esa categoría encendida (`catalogo_edad_en_espera`);
   cargarla apagada sí se puede. Cuando la exija, su carril suma `insert into catalog_age_ready (category_id) values ('NEG-…') on conflict do nothing;` y su prueba en `EXIGEN` (guardián `marcasDelCatalogo`).
+
+**Un plato o producto sugerido (0571, porción C).** `service_templates` lleva `ebt`, `in_store_only`, `restricted`, `alcohol_class` (las palabras de `items`), `tax_class` (en duda, nula y la propuesta en `tax_class_guess`)
+y `hold_reason` (por qué entra apagado con control normal; con él, la base no lo enciende). La fila con `template_id` de un producto no baja de su plantilla (`items_de_su_plantilla`: corrige, no rechaza).
+- **La lista:** `clase_impuesto` es obligatoria; `fuera.marcas_porcion_c` y `fuera.forma_lista` las explica la cabecera de `generar.mjs`. Un grupo de opciones guarda `ob` (obligatorio) y `talla` (es la talla del artículo).
+- **Una clave nueva en una lista** se carga o entra en `scripts/catalogo/claves.mjs` con el motivo de ignorarla: si no, el generador para.
+- **Una subcategoría entera** en permiso o abogado va a `subcategory_controls` (0570). Comida, Mercados y Tiendas tienen apartadas las migraciones 0576 a 0578.
+- Prueba: `plantilla-producto`. Guardianes: `marcasDelCatalogo` (6) y `catalogoPorSubcategoria`.
 
 **Noche** no suma formas sin el fundador (F5): `alcoholNoSeVende` y `alcoholFinal` fijan las seis de `lib/cobro/noche.ts`.

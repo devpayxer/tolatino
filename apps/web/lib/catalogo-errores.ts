@@ -29,6 +29,8 @@ const REGLAS: readonly (readonly [RegExp, (m: RegExpExecArray) => Par])[] = [
     [`No se puede encender: ${m[1]} de sus sugeridos piden edad mínima y la app todavía no la exige.`, `It can’t be turned on: ${m[1]} of its suggestions need a minimum age and the app doesn’t enforce it yet.`]],
   [/^Un sugerido con edad mínima no se enciende en una categoría encendida/, () =>
     ["No se puede encender: pide edad mínima y la app todavía no la exige.", "It can’t be turned on: it needs a minimum age and the app doesn’t enforce it yet."]],
+  // 0571 · service_templates_en_espera: un sugerido apagado con su motivo (se cotiza, una barra con varias clases de alcohol, una renta).
+  [/service_templates_en_espera/, () => ["No se enciende: está en espera porque la app todavía no lo puede vender como es.", "It can’t be turned on: it’s on hold because the app can’t sell it the way it works yet."]],
   // 0537 · subcategory_merges_control: fusionar o separar no quita el permiso de lo que se mueve.
   [/^Fusionar quitaría el permiso: «(.+)» lo pide y «(.+)» no pide el mismo\.$/, (m) =>
     [`No se fusiona: «${m[1]}» pide un permiso y «${m[2]}» no pide el mismo, así que lo suyo saldría sin comprobarlo. Pon primero el mismo permiso en «${m[2]}».`, `They can’t be merged: “${m[1]}” needs a permit and “${m[2]}” doesn’t need the same one, so its items would show unchecked. First set the same permit on “${m[2]}”.`]],

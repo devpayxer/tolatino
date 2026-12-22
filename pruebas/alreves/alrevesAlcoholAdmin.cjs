@@ -46,8 +46,8 @@ const casos = [
   [BLO, 'cuenta_que_queda(uuid_o_nulo(new.subject_id)) = cuenta_que_queda(new.by_staff)', 'new.subject_id = new.by_staff::text', 'quitarse el alcohol con una cuenta fusionada', 'nunca sobre su negocio ni sobre sí misma'],
   [BLO, '  if new.business_id is not null and es_su_negocio(new.by_staff, array[new.business_id]) then', '  if false then', 'pausar su propio negocio', 'nunca sobre su negocio ni sobre sí misma'],
   // (5) El panel.
-  [PA, '  const a = await entrar(id, "cat");\n', '  const a = await entrar(id, "page");\n', 'clasificar con la parte de Tu página', 'alcArticulo entra con su parte'],
-  [PA, "    if (v && !(await licenciaAlcoholVigente(c, a.negocio.id))) return no(", "    if (v && false) return no(", 'clasificar sin licencia vigente', 'alcArticulo clasifica alcohol solo con la licencia vigente'],
+  [PA, 'x: ArtAlcIn): Promise<Res> {\n  const a = await entrar(id, "cat");\n', 'x: ArtAlcIn): Promise<Res> {\n  const a = await entrar(id, "page");\n', 'clasificar con la parte de Tu página', 'alcArticulo entra con su parte'],
+  [PA, "    if (v && !(await licenciaAlcoholVigente(c, a.negocio.id))) return SIN_LICENCIA;", "    if (v && false) return SIN_LICENCIA;", 'clasificar sin licencia vigente', 'alcArticulo clasifica alcohol solo con la licencia vigente'],
   [PA, '  if (!r.ok) return { ok: false, mensaje: r.msg };\n  // Su renglón', '  if (!r.ok) return { ok: false, mensaje: r.msg };\n  await db().query(`insert into audit_entries (actor_kind, actor_id, action, after) values (\'user\', $1, \'x\', $2::jsonb)`, [a.yo.id, JSON.stringify(e)]);\n  // Su renglón', 'guardar la identificación tecleada', 'alcRevisar pasa por revisarId como «equipo»'],
   [PA, 'resultado: r.resultado, ref: { revision: r.id } }', 'resultado: r.resultado, e, ref: { revision: r.id } }', 'meter lo tecleado en la auditoría', 'alcRevisar pasa por revisarId como «equipo»'],
   [PA, 'nacimiento: dia(e.nacimiento), vence: dia(e.vence)', 'nacimiento: e.nacimiento, vence: e.vence', 'pasar las fechas MM/DD/AAAA sin convertir', 'alcRevisar pasa por revisarId como «equipo»'],
