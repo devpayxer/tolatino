@@ -8240,7 +8240,7 @@
      "sustitucion": "opt"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "para_recoger",
      "entrega_propia",
      "abre_domingo",
@@ -8848,7 +8848,7 @@
      "fecha": "opt"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "para_recoger",
      "entrega_propia",
      "abre_domingo",
@@ -10272,7 +10272,8 @@
    "caja": "Por caja, saco o bulto",
    "serv": "Servicio en la tienda"
   },
-  "clase_impuesto": "Clase de impuesto del artículo (no la tasa: la tasa la pone cada estado): ropa, comida_preparada, comida_casa, bebida_azucarada, general o exento. Clasificó Sonnet y repasó Opus (22 dic); lo dudoso lleva clase_impuesto_duda."
+  "clase_impuesto": "Clase de impuesto del artículo (no la tasa: la tasa la pone cada estado): ropa, comida_preparada, comida_casa, bebida_azucarada, general o exento. Clasificó Sonnet y repasó Opus (22 dic); lo dudoso lleva clase_impuesto_duda.",
+  "licencia_licor": "Dato del negocio «licencia_licor» (antes licencia_plcb, que nombraba la agencia de licor de un solo estado): la licencia de licor del negocio, con el estado que la emite como dato. Regla DG: todo Estados Unidos."
  },
  "apagado_abogado": {
   "que_es": "Grupo ABOGADO (decisión del fundador del 22 dic, «Usa los tres grupos»): apagado hasta que un abogado lo revise. Los grupos PERMISO y NORMAL se cargan con su «control»; ver carga/tres-grupos.md.",

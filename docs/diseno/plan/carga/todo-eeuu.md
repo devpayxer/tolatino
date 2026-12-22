@@ -1,0 +1,37 @@
+# Todo Estados Unidos: lo que queda de una sola zona en las 16 listas (22 dic)
+
+Regla DG del fundador: «esto es un proyecto para todo estados unidos, no solo para PA». Barrido de la clase entera (ciudades, estados, agencias de un estado, leyes, impuestos, tiendas o marcas concretas) en las 16 listas, con su inglés. Buscó Sonnet y repasó Opus con su propio barrido. Lo federal (IRS, FAA, OSHA, HUD, FMCSA, EPA) vale.
+
+## Ya cambiado (commit aparte, se puede revertir)
+
+- **Transporte:** 43 servicios nombraban ciudades, aeropuertos o tiendas (Hazleton, Nueva York, JFK, Walmart, Copart…). 19 cambian a un nombre genérico y 24 se unen a otro; sugeridos 252 → 228. El destino o el aeropuerto lo pone el negocio; la distinción real queda (ruta a otro estado o a otra ciudad del mismo; aeropuerto más cercano, internacional u otro, como opción). Tabla antes → después al final de `catalogo-transporte.md`; lo anterior queda en `fuera.antes` y `fuera.unidos`.
+- **Licencia de licor:** el dato del negocio `licencia_plcb` (agencia de licor de un estado) pasa a `licencia_licor`, con el estado como dato, en Noche (20), Comida (3), Fiestas (2) y Mercados (2).
+
+## Lo que queda: 1,313 menciones (198 se ven, 1,115 internas)
+
+### Se ven (198): casi todas son claves de datos del negocio
+
+| Lista | Clave o texto | Veces | Propuesta |
+|---|---|---|---|
+| Hogar | `registro_hic_pa` | 34 | `registro_contratista` (registro de contratista del estado) |
+| Venta de Autos | `licencia_pa_dealer`, `inspeccion_pa`, `messenger_penndot` | 45 | `licencia_dealer`, `inspeccion_estatal`, `servicio_de_placas` |
+| Transporte | `pa_puc` y marcas «cruza de estado» y «licencia» | 16 | `permiso_estatal_transporte`; «Va a otro estado» |
+| Niños | `licencia_dhs`, `acepta_ccw`, `antecedentes_pa`, `keystone_stars` | 23 | `licencia_cuidado_infantil`, `acepta_subsidio`, `antecedentes_menores`, `calificacion_calidad` |
+| Fiestas | `autorizaciones_pa`, `pa_inflables`, `puc` y dos textos de marca | 17 | `antecedentes_menores`, `inspeccion_inflables`, `permiso_transporte` |
+| Iglesias | `licencia_pa_funeraria` | 5 | `licencia_director_funerario` |
+| Cursos, Deporte, Profesionales, Doctores | `licencia_pde`, `dietista_licencia_pa`, `notary_pa`, `arquitecto_pa`, `licencia_agencia_pa` | 17 | la misma clave sin el estado |
+| Varias | nombres de marca o empresa: «Airbnb», «Uber y Lyft», salsa «Búfalo», «Inca Kola», alias «leche Nido», «Marketplace» | 12 | «renta corta», «apps de viajes», «picante clásica»… (Inca Kola y Nido son productos, no tiendas: duda) |
+
+**Por qué no se cambiaron:** las claves de datos del negocio son campos que ya existen o existirán en el código y en la base (Hogar ya está cargada con `registro_hic_pa`). Cambiarlas aquí sin cambiar el código dejaría la lista distinta de la app. Es una tarea para quien construye cada motor (Auto y Hogar, carril Servicios), con su migración. Los nombres de marca o empresa son pocos y cambian nombres aprobados: van en la próxima pasada si el fundador está de acuerdo.
+
+### Internas (1,115): se quedan, y está bien
+
+Son las reglas por estado en `fuera.normas` (`{"estado":"PA", …}`), las claves de permiso originales guardadas aparte (`license_kind`), las notas para el equipo (`sensible`, `dudas`, `nota_perfil`) y los textos originales (`porque_interno`, `fuera.antes`). Nadie fuera del equipo las ve, y nombrar el estado es justo lo correcto: es una regla de ese estado, y cada estado nuevo suma las suyas. Por lista: Belleza 121, Doctores 116, Venta de Autos 114, Deporte 113, Transporte 103, Hogar 97, Profesionales 90, Comida 86, Cursos 69, Fiestas 51, Inmuebles 51, Mercados 37, Niños 31, Iglesias 22, Noche 10, Tiendas 4.
+
+### Reglas de un estado metidas en los datos (para quien construye cada motor)
+
+- Noche (NEG-NOCHE-21, after-hours) marca todo «sin alcohol» por la hora de cierre de un estado; esa hora cambia por estado.
+- Hogar aplica a todo el país el tope de depósito y la marca de registro de contratista de un estado.
+- El código ya verifica las licencias de alcohol contra el registro de un estado (`apps/web/lib/alcohol-licencia.ts`); fuera de este barrido.
+
+Detalle mención por mención (campo, texto, propuesta): en el scratchpad de la sesión de Catálogo; se sube si alguien lo pide.

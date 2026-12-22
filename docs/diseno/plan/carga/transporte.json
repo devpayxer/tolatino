@@ -66,9 +66,9 @@
    },
    "servicios": [
     {
-     "key": "viaje_dentro_de_hazleton",
-     "es": "Viaje dentro de Hazleton",
-     "en": "Ride within Hazleton",
+     "key": "viaje_dentro_de_la_ciudad",
+     "es": "Viaje dentro de la ciudad",
+     "en": "Ride within the city",
      "desc": {
       "es": "Viaje privado de una dirección a otra dentro de la ciudad, con el vehículo para ti.",
       "en": "Private ride from one address to another within the city, with the vehicle just for you."
@@ -87,19 +87,24 @@
       ],
       "marcas": [
        "licencia"
-      ]
+      ],
+      "antes": {
+       "key": "viaje_dentro_de_hazleton",
+       "es": "Viaje dentro de Hazleton",
+       "en": "Ride within Hazleton"
+      }
      },
      "attrs": {
       "pax": 4
      }
     },
     {
-     "key": "a_walmart_o_al_hospital",
-     "es": "A Walmart o al hospital",
-     "en": "To Walmart or the hospital",
+     "key": "a_la_tienda_o_al_hospital",
+     "es": "A la tienda o al hospital",
+     "en": "To the store or the hospital",
      "desc": {
-      "es": "Viaje privado de tu casa a Walmart o al hospital, con regreso si lo pides.",
-      "en": "Private ride from your home to Walmart or the hospital, with a return trip if you ask."
+      "es": "Viaje privado de tu casa a la tienda o al hospital, con regreso si lo pides.",
+      "en": "Private ride from your home to the store or the hospital, with a return trip if you ask."
      },
      "kind": "priv",
      "dur": 30,
@@ -115,7 +120,12 @@
       ],
       "marcas": [
        "licencia"
-      ]
+      ],
+      "antes": {
+       "key": "a_walmart_o_al_hospital",
+       "es": "A Walmart o al hospital",
+       "en": "To Walmart or the hospital"
+      }
      },
      "attrs": {
       "pax": 4
@@ -372,80 +382,12 @@
    },
    "servicios": [
     {
-     "key": "a_jfk",
-     "es": "A JFK",
-     "en": "To JFK",
+     "key": "viaje_al_aeropuerto",
+     "es": "Viaje al aeropuerto",
+     "en": "Ride to the airport",
      "desc": {
-      "es": "Traslado privado desde tu dirección hasta el aeropuerto JFK, con el vehículo para ti.",
-      "en": "Private transfer from your address to JFK airport, with the vehicle just for you."
-     },
-     "kind": "priv",
-     "dur": 180,
-     "preguntas": [
-      {
-       "es": "¿A qué hora sale tu vuelo?",
-       "en": "What time does your flight leave?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Hacia el aeropuerto",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "cruza_estado"
-      ]
-     },
-     "attrs": {
-      "pax": 4
-     }
-    },
-    {
-     "key": "a_newark_ewr",
-     "es": "A Newark (EWR)",
-     "en": "To Newark (EWR)",
-     "desc": {
-      "es": "Traslado privado desde tu dirección hasta el aeropuerto de Newark, con el vehículo para ti.",
-      "en": "Private transfer from your address to Newark airport, with the vehicle just for you."
-     },
-     "kind": "priv",
-     "dur": 150,
-     "preguntas": [
-      {
-       "es": "¿A qué hora sale tu vuelo?",
-       "en": "What time does your flight leave?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Hacia el aeropuerto",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "cruza_estado"
-      ]
-     },
-     "attrs": {
-      "pax": 4
-     }
-    },
-    {
-     "key": "a_allentown_abe",
-     "es": "A Allentown (ABE)",
-     "en": "To Allentown (ABE)",
-     "desc": {
-      "es": "Traslado privado desde tu dirección hasta el aeropuerto de Allentown, con el vehículo para ti.",
-      "en": "Private transfer from your address to Allentown airport, with the vehicle just for you."
+      "es": "Traslado privado desde tu dirección hasta el aeropuerto que elijas, con el vehículo para ti.",
+      "en": "Private transfer from your address to the airport you choose, with the vehicle just for you."
      },
      "kind": "priv",
      "dur": 45,
@@ -462,110 +404,45 @@
         "k": "ida",
         "es": "Viaje",
         "en": "Trip"
+       },
+       {
+        "k": "aeropuerto"
        }
       ],
       "marcas": [
        "licencia"
-      ]
-     },
-     "attrs": {
-      "pax": 4
-     }
-    },
-    {
-     "key": "a_filadelfia_phl",
-     "es": "A Filadelfia (PHL)",
-     "en": "To Philadelphia (PHL)",
-     "desc": {
-      "es": "Traslado privado desde tu dirección hasta el aeropuerto de Filadelfia, con el vehículo para ti.",
-      "en": "Private transfer from your address to Philadelphia airport, with the vehicle just for you."
-     },
-     "kind": "priv",
-     "dur": 150,
-     "preguntas": [
-      {
-       "es": "¿A qué hora sale tu vuelo?",
-       "en": "What time does your flight leave?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Hacia el aeropuerto",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
       ],
-      "marcas": [
-       "licencia"
-      ]
-     },
-     "attrs": {
-      "pax": 4
-     }
-    },
-    {
-     "key": "a_laguardia_lga",
-     "es": "A LaGuardia (LGA)",
-     "en": "To LaGuardia (LGA)",
-     "desc": {
-      "es": "Traslado privado desde tu dirección hasta el aeropuerto de LaGuardia, con el vehículo para ti.",
-      "en": "Private transfer from your address to LaGuardia airport, with the vehicle just for you."
-     },
-     "kind": "priv",
-     "dur": 170,
-     "preguntas": [
-      {
-       "es": "¿A qué hora sale tu vuelo?",
-       "en": "What time does your flight leave?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Hacia el aeropuerto",
-      "grupos": [
+      "antes": {
+       "key": "a_allentown_abe",
+       "es": "A Allentown (ABE)",
+       "en": "To Allentown (ABE)"
+      },
+      "unidos": [
        {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "cruza_estado"
-      ]
-     },
-     "attrs": {
-      "pax": 4
-     }
-    },
-    {
-     "key": "a_scranton_avp",
-     "es": "A Scranton (AVP)",
-     "en": "To Scranton (AVP)",
-     "desc": {
-      "es": "Traslado privado desde tu dirección hasta el aeropuerto de Wilkes-Barre y Scranton, con el vehículo para ti.",
-      "en": "Private transfer from your address to Wilkes-Barre/Scranton airport, with the vehicle just for you."
-     },
-     "kind": "priv",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿A qué hora sale tu vuelo?",
-       "en": "What time does your flight leave?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Hacia el aeropuerto",
-      "grupos": [
+        "key": "a_jfk",
+        "es": "A JFK",
+        "en": "To JFK"
+       },
        {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
+        "key": "a_newark_ewr",
+        "es": "A Newark (EWR)",
+        "en": "To Newark (EWR)"
+       },
+       {
+        "key": "a_filadelfia_phl",
+        "es": "A Filadelfia (PHL)",
+        "en": "To Philadelphia (PHL)"
+       },
+       {
+        "key": "a_laguardia_lga",
+        "es": "A LaGuardia (LGA)",
+        "en": "To LaGuardia (LGA)"
+       },
+       {
+        "key": "a_scranton_avp",
+        "es": "A Scranton (AVP)",
+        "en": "To Scranton (AVP)"
        }
-      ],
-      "marcas": [
-       "licencia"
       ]
      },
      "attrs": {
@@ -722,12 +599,12 @@
    },
    "servicios": [
     {
-     "key": "hazleton_nueva_york",
-     "es": "Hazleton → Nueva York",
-     "en": "Hazleton → New York",
+     "key": "ruta_a_otro_estado",
+     "es": "Ruta a otro estado",
+     "en": "Route to another state",
      "desc": {
-      "es": "Asiento en la salida de la camioneta hacia Nueva York, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to New York, at a set time with pickup at the departure point."
+      "es": "Asiento en la salida de la camioneta hacia otro estado, con hora fija y recogida en el punto de salida.",
+      "en": "Seat on the van departure to another state, at a set time with pickup at the departure point."
      },
      "kind": "asiento",
      "dur": null,
@@ -744,6 +621,38 @@
       "marcas": [
        "licencia",
        "cruza_estado"
+      ],
+      "antes": {
+       "key": "hazleton_nueva_york",
+       "es": "Hazleton → Nueva York",
+       "en": "Hazleton → New York"
+      },
+      "unidos": [
+       {
+        "key": "hazleton_washington_heights",
+        "es": "Hazleton → Washington Heights",
+        "en": "Hazleton → Washington Heights"
+       },
+       {
+        "key": "hazleton_bronx",
+        "es": "Hazleton → Bronx",
+        "en": "Hazleton → The Bronx"
+       },
+       {
+        "key": "hazleton_paterson_passaic",
+        "es": "Hazleton → Paterson / Passaic",
+        "en": "Hazleton → Paterson / Passaic"
+       },
+       {
+        "key": "hazleton_elizabeth",
+        "es": "Hazleton → Elizabeth",
+        "en": "Hazleton → Elizabeth"
+       },
+       {
+        "key": "hazleton_perth_amboy",
+        "es": "Hazleton → Perth Amboy",
+        "en": "Hazleton → Perth Amboy"
+       }
       ]
      },
      "attrs": {
@@ -754,132 +663,18 @@
       ],
       "pax": 14,
       "to": {
-       "es": "Nueva York",
-       "en": "New York"
+       "es": "Otro estado",
+       "en": "Another state"
       }
      }
     },
     {
-     "key": "hazleton_washington_heights",
-     "es": "Hazleton → Washington Heights",
-     "en": "Hazleton → Washington Heights",
+     "key": "ruta_a_otra_ciudad",
+     "es": "Ruta a otra ciudad",
+     "en": "Route to another city",
      "desc": {
-      "es": "Asiento en la salida de la camioneta hacia Washington Heights, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to Washington Heights, at a set time with pickup at the departure point."
-     },
-     "kind": "asiento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Salidas",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "cruza_estado"
-      ]
-     },
-     "attrs": {
-      "sal": [
-       5,
-       9,
-       14
-      ],
-      "pax": 14,
-      "to": {
-       "es": "Washington Heights",
-       "en": "Washington Heights"
-      }
-     }
-    },
-    {
-     "key": "hazleton_bronx",
-     "es": "Hazleton → Bronx",
-     "en": "Hazleton → The Bronx",
-     "desc": {
-      "es": "Asiento en la salida de la camioneta hacia el Bronx, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to the Bronx, at a set time with pickup at the departure point."
-     },
-     "kind": "asiento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Salidas",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "cruza_estado"
-      ]
-     },
-     "attrs": {
-      "sal": [
-       5,
-       9,
-       14
-      ],
-      "pax": 14,
-      "to": {
-       "es": "Bronx",
-       "en": "The Bronx"
-      }
-     }
-    },
-    {
-     "key": "hazleton_paterson_passaic",
-     "es": "Hazleton → Paterson / Passaic",
-     "en": "Hazleton → Paterson / Passaic",
-     "desc": {
-      "es": "Asiento en la salida de la camioneta hacia Paterson y Passaic, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to Paterson and Passaic, at a set time with pickup at the departure point."
-     },
-     "kind": "asiento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Salidas",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "cruza_estado"
-      ]
-     },
-     "attrs": {
-      "sal": [
-       6,
-       11,
-       16
-      ],
-      "pax": 14,
-      "to": {
-       "es": "Paterson / Passaic",
-       "en": "Paterson / Passaic"
-      }
-     }
-    },
-    {
-     "key": "hazleton_filadelfia",
-     "es": "Hazleton → Filadelfia",
-     "en": "Hazleton → Philadelphia",
-     "desc": {
-      "es": "Asiento en la salida de la camioneta hacia Filadelfia, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to Philadelphia, at a set time with pickup at the departure point."
+      "es": "Asiento en la salida de la camioneta hacia otra ciudad, con hora fija y recogida en el punto de salida.",
+      "en": "Seat on the van departure to another city, at a set time with pickup at the departure point."
      },
      "kind": "asiento",
      "dur": null,
@@ -895,7 +690,12 @@
       ],
       "marcas": [
        "licencia"
-      ]
+      ],
+      "antes": {
+       "key": "hazleton_filadelfia",
+       "es": "Hazleton → Filadelfia",
+       "en": "Hazleton → Philadelphia"
+      }
      },
      "attrs": {
       "sal": [
@@ -905,94 +705,18 @@
       ],
       "pax": 14,
       "to": {
-       "es": "Filadelfia",
-       "en": "Philadelphia"
+       "es": "Otra ciudad",
+       "en": "Another city"
       }
      }
     },
     {
-     "key": "hazleton_elizabeth",
-     "es": "Hazleton → Elizabeth",
-     "en": "Hazleton → Elizabeth",
+     "key": "van_completa_a_otro_estado",
+     "es": "Van completa a otro estado",
+     "en": "Full van to another state",
      "desc": {
-      "es": "Asiento en la salida de la camioneta hacia Elizabeth, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to Elizabeth, at a set time with pickup at the departure point."
-     },
-     "kind": "asiento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Salidas",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "cruza_estado"
-      ]
-     },
-     "attrs": {
-      "sal": [
-       6,
-       11,
-       16
-      ],
-      "pax": 14,
-      "to": {
-       "es": "Elizabeth",
-       "en": "Elizabeth"
-      }
-     }
-    },
-    {
-     "key": "hazleton_perth_amboy",
-     "es": "Hazleton → Perth Amboy",
-     "en": "Hazleton → Perth Amboy",
-     "desc": {
-      "es": "Asiento en la salida de la camioneta hacia Perth Amboy, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to Perth Amboy, at a set time with pickup at the departure point."
-     },
-     "kind": "asiento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Salidas",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "cruza_estado"
-      ]
-     },
-     "attrs": {
-      "sal": [
-       6,
-       11,
-       16
-      ],
-      "pax": 14,
-      "to": {
-       "es": "Perth Amboy",
-       "en": "Perth Amboy"
-      }
-     }
-    },
-    {
-     "key": "van_completa_a_nueva_york",
-     "es": "Van completa a Nueva York",
-     "en": "Full van to New York",
-     "desc": {
-      "es": "Camioneta completa para tu grupo hacia Nueva York, a la hora y desde la dirección que pidas.",
-      "en": "Full van for your group to New York, at the time and from the address you ask."
+      "es": "Camioneta completa para tu grupo hacia otro estado, a la hora y desde la dirección que pidas.",
+      "en": "Full van for your group to another state, at the time and from the address you ask."
      },
      "kind": "priv",
      "dur": 180,
@@ -1000,6 +724,10 @@
       {
        "es": "¿Desde qué dirección te recogemos?",
        "en": "What address should we pick you up from?"
+      },
+      {
+       "es": "¿A qué ciudad y estado vas?",
+       "en": "What city and state are you going to?"
       }
      ],
      "fuera": {
@@ -1014,19 +742,24 @@
       "marcas": [
        "licencia",
        "cruza_estado"
-      ]
+      ],
+      "antes": {
+       "key": "van_completa_a_nueva_york",
+       "es": "Van completa a Nueva York",
+       "en": "Full van to New York"
+      }
      },
      "attrs": {
       "pax": 14
      }
     },
     {
-     "key": "van_completa_a_filadelfia",
-     "es": "Van completa a Filadelfia",
-     "en": "Full van to Philadelphia",
+     "key": "van_completa_a_otra_ciudad",
+     "es": "Van completa a otra ciudad",
+     "en": "Full van to another city",
      "desc": {
-      "es": "Camioneta completa para tu grupo hacia Filadelfia, a la hora y desde la dirección que pidas.",
-      "en": "Full van for your group to Philadelphia, at the time and from the address you ask."
+      "es": "Camioneta completa para tu grupo hacia otra ciudad, a la hora y desde la dirección que pidas.",
+      "en": "Full van for your group to another city, at the time and from the address you ask."
      },
      "kind": "priv",
      "dur": 150,
@@ -1034,6 +767,10 @@
       {
        "es": "¿Desde qué dirección te recogemos?",
        "en": "What address should we pick you up from?"
+      },
+      {
+       "es": "¿A qué ciudad vas?",
+       "en": "What city are you going to?"
       }
      ],
      "fuera": {
@@ -1047,7 +784,12 @@
       ],
       "marcas": [
        "licencia"
-      ]
+      ],
+      "antes": {
+       "key": "van_completa_a_filadelfia",
+       "es": "Van completa a Filadelfia",
+       "en": "Full van to Philadelphia"
+      }
      },
      "attrs": {
       "pax": 14
@@ -1115,12 +857,12 @@
    },
    "servicios": [
     {
-     "key": "hazleton_allentown",
-     "es": "Hazleton → Allentown",
-     "en": "Hazleton → Allentown",
+     "key": "ruta_a_otra_ciudad",
+     "es": "Ruta a otra ciudad",
+     "en": "Route to another city",
      "desc": {
-      "es": "Asiento en la salida de la camioneta hacia Allentown, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to Allentown, at a set time with pickup at the departure point."
+      "es": "Asiento en la salida de la camioneta hacia otra ciudad, con hora fija y recogida en el punto de salida.",
+      "en": "Seat on the van departure to another city, at a set time with pickup at the departure point."
      },
      "kind": "asiento",
      "dur": null,
@@ -1136,6 +878,33 @@
       ],
       "marcas": [
        "licencia"
+      ],
+      "antes": {
+       "key": "hazleton_allentown",
+       "es": "Hazleton → Allentown",
+       "en": "Hazleton → Allentown"
+      },
+      "unidos": [
+       {
+        "key": "hazleton_wilkes_barre",
+        "es": "Hazleton → Wilkes-Barre",
+        "en": "Hazleton → Wilkes-Barre"
+       },
+       {
+        "key": "hazleton_scranton",
+        "es": "Hazleton → Scranton",
+        "en": "Hazleton → Scranton"
+       },
+       {
+        "key": "hazleton_reading",
+        "es": "Hazleton → Reading",
+        "en": "Hazleton → Reading"
+       },
+       {
+        "key": "hazleton_filadelfia",
+        "es": "Hazleton → Filadelfia",
+        "en": "Hazleton → Philadelphia"
+       }
       ]
      },
      "attrs": {
@@ -1146,166 +915,18 @@
       ],
       "pax": 14,
       "to": {
-       "es": "Allentown",
-       "en": "Allentown"
+       "es": "Otra ciudad",
+       "en": "Another city"
       }
      }
     },
     {
-     "key": "hazleton_wilkes_barre",
-     "es": "Hazleton → Wilkes-Barre",
-     "en": "Hazleton → Wilkes-Barre",
+     "key": "ruta_al_aeropuerto",
+     "es": "Ruta al aeropuerto",
+     "en": "Route to the airport",
      "desc": {
-      "es": "Asiento en la salida de la camioneta hacia Wilkes-Barre, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to Wilkes-Barre, at a set time with pickup at the departure point."
-     },
-     "kind": "asiento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Salidas",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
-      ],
-      "marcas": [
-       "licencia"
-      ]
-     },
-     "attrs": {
-      "sal": [
-       7,
-       12,
-       17
-      ],
-      "pax": 14,
-      "to": {
-       "es": "Wilkes-Barre",
-       "en": "Wilkes-Barre"
-      }
-     }
-    },
-    {
-     "key": "hazleton_scranton",
-     "es": "Hazleton → Scranton",
-     "en": "Hazleton → Scranton",
-     "desc": {
-      "es": "Asiento en la salida de la camioneta hacia Scranton, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to Scranton, at a set time with pickup at the departure point."
-     },
-     "kind": "asiento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Salidas",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
-      ],
-      "marcas": [
-       "licencia"
-      ]
-     },
-     "attrs": {
-      "sal": [
-       7,
-       12,
-       17
-      ],
-      "pax": 14,
-      "to": {
-       "es": "Scranton",
-       "en": "Scranton"
-      }
-     }
-    },
-    {
-     "key": "hazleton_reading",
-     "es": "Hazleton → Reading",
-     "en": "Hazleton → Reading",
-     "desc": {
-      "es": "Asiento en la salida de la camioneta hacia Reading, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to Reading, at a set time with pickup at the departure point."
-     },
-     "kind": "asiento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Salidas",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
-      ],
-      "marcas": [
-       "licencia"
-      ]
-     },
-     "attrs": {
-      "sal": [
-       7,
-       12,
-       17
-      ],
-      "pax": 14,
-      "to": {
-       "es": "Reading",
-       "en": "Reading"
-      }
-     }
-    },
-    {
-     "key": "hazleton_filadelfia",
-     "es": "Hazleton → Filadelfia",
-     "en": "Hazleton → Philadelphia",
-     "desc": {
-      "es": "Asiento en la salida de la camioneta hacia Filadelfia, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to Philadelphia, at a set time with pickup at the departure point."
-     },
-     "kind": "asiento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Salidas",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
-      ],
-      "marcas": [
-       "licencia"
-      ]
-     },
-     "attrs": {
-      "sal": [
-       6,
-       10,
-       15
-      ],
-      "pax": 14,
-      "to": {
-       "es": "Filadelfia",
-       "en": "Philadelphia"
-      }
-     }
-    },
-    {
-     "key": "hazleton_aeropuerto_de_allentown",
-     "es": "Hazleton → aeropuerto de Allentown",
-     "en": "Hazleton → Allentown airport",
-     "desc": {
-      "es": "Asiento en la salida de la camioneta hacia el aeropuerto de Allentown, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to Allentown airport, at a set time with pickup at the departure point."
+      "es": "Asiento en la salida de la camioneta hacia el aeropuerto, con hora fija y recogida en el punto de salida.",
+      "en": "Seat on the van departure to the airport, at a set time with pickup at the departure point."
      },
      "kind": "asiento",
      "dur": null,
@@ -1326,49 +947,18 @@
       ],
       "marcas": [
        "licencia"
-      ]
-     },
-     "attrs": {
-      "sal": [
-       4,
-       8,
-       12,
-       16
       ],
-      "pax": 14,
-      "to": {
-       "es": "Aeropuerto de Allentown",
-       "en": "Allentown airport"
-      }
-     }
-    },
-    {
-     "key": "hazleton_aeropuerto_de_scranton_avp",
-     "es": "Hazleton → aeropuerto de Scranton (AVP)",
-     "en": "Hazleton → Scranton airport (AVP)",
-     "desc": {
-      "es": "Asiento en la salida de la camioneta hacia el aeropuerto de Wilkes-Barre y Scranton, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to Wilkes-Barre/Scranton airport, at a set time with pickup at the departure point."
-     },
-     "kind": "asiento",
-     "dur": null,
-     "preguntas": [
-      {
-       "es": "¿A qué hora sale tu vuelo?",
-       "en": "What time does your flight leave?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Salidas",
-      "grupos": [
+      "antes": {
+       "key": "hazleton_aeropuerto_de_allentown",
+       "es": "Hazleton → aeropuerto de Allentown",
+       "en": "Hazleton → Allentown airport"
+      },
+      "unidos": [
        {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
+        "key": "hazleton_aeropuerto_de_scranton_avp",
+        "es": "Hazleton → aeropuerto de Scranton (AVP)",
+        "en": "Hazleton → Scranton airport (AVP)"
        }
-      ],
-      "marcas": [
-       "licencia"
       ]
      },
      "attrs": {
@@ -1380,18 +970,18 @@
       ],
       "pax": 14,
       "to": {
-       "es": "Aeropuerto de Scranton (AVP)",
-       "en": "Scranton airport (AVP)"
+       "es": "Aeropuerto",
+       "en": "Airport"
       }
      }
     },
     {
-     "key": "van_completa_a_allentown",
-     "es": "Van completa a Allentown",
-     "en": "Full van to Allentown",
+     "key": "van_completa_a_otra_ciudad",
+     "es": "Van completa a otra ciudad",
+     "en": "Full van to another city",
      "desc": {
-      "es": "Camioneta completa para tu grupo hacia Allentown, a la hora y desde la dirección que pidas.",
-      "en": "Full van for your group to Allentown, at the time and from the address you ask."
+      "es": "Camioneta completa para tu grupo hacia otra ciudad, a la hora y desde la dirección que pidas.",
+      "en": "Full van for your group to another city, at the time and from the address you ask."
      },
      "kind": "priv",
      "dur": 60,
@@ -1399,6 +989,10 @@
       {
        "es": "¿Desde qué dirección te recogemos?",
        "en": "What address should we pick you up from?"
+      },
+      {
+       "es": "¿A qué ciudad vas?",
+       "en": "What city are you going to?"
       }
      ],
      "fuera": {
@@ -1412,39 +1006,18 @@
       ],
       "marcas": [
        "licencia"
-      ]
-     },
-     "attrs": {
-      "pax": 14
-     }
-    },
-    {
-     "key": "van_completa_a_scranton",
-     "es": "Van completa a Scranton",
-     "en": "Full van to Scranton",
-     "desc": {
-      "es": "Camioneta completa para tu grupo hacia Scranton, a la hora y desde la dirección que pidas.",
-      "en": "Full van for your group to Scranton, at the time and from the address you ask."
-     },
-     "kind": "priv",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Desde qué dirección te recogemos?",
-       "en": "What address should we pick you up from?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Van completa",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
       ],
-      "marcas": [
-       "licencia"
+      "antes": {
+       "key": "van_completa_a_allentown",
+       "es": "Van completa a Allentown",
+       "en": "Full van to Allentown"
+      },
+      "unidos": [
+       {
+        "key": "van_completa_a_scranton",
+        "es": "Van completa a Scranton",
+        "en": "Full van to Scranton"
+       }
       ]
      },
      "attrs": {
@@ -1508,12 +1081,12 @@
    },
    "servicios": [
     {
-     "key": "hazleton_nueva_york",
-     "es": "Hazleton → Nueva York",
-     "en": "Hazleton → New York",
+     "key": "ruta_a_otro_estado",
+     "es": "Ruta a otro estado",
+     "en": "Route to another state",
      "desc": {
-      "es": "Asiento en la salida de la camioneta hacia Nueva York, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to New York, at a set time with pickup at the departure point."
+      "es": "Asiento en la salida de la camioneta hacia otro estado, con hora fija y recogida en el punto de salida.",
+      "en": "Seat on the van departure to another state, at a set time with pickup at the departure point."
      },
      "kind": "asiento",
      "dur": null,
@@ -1530,6 +1103,48 @@
       "marcas": [
        "licencia",
        "cruza_estado"
+      ],
+      "antes": {
+       "key": "hazleton_nueva_york",
+       "es": "Hazleton → Nueva York",
+       "en": "Hazleton → New York"
+      },
+      "unidos": [
+       {
+        "key": "hazleton_washington_heights",
+        "es": "Hazleton → Washington Heights",
+        "en": "Hazleton → Washington Heights"
+       },
+       {
+        "key": "hazleton_bronx",
+        "es": "Hazleton → Bronx",
+        "en": "Hazleton → The Bronx"
+       },
+       {
+        "key": "hazleton_paterson_passaic",
+        "es": "Hazleton → Paterson / Passaic",
+        "en": "Hazleton → Paterson / Passaic"
+       },
+       {
+        "key": "hazleton_elizabeth",
+        "es": "Hazleton → Elizabeth",
+        "en": "Hazleton → Elizabeth"
+       },
+       {
+        "key": "hazleton_perth_amboy",
+        "es": "Hazleton → Perth Amboy",
+        "en": "Hazleton → Perth Amboy"
+       },
+       {
+        "key": "hazleton_lawrence",
+        "es": "Hazleton → Lawrence",
+        "en": "Hazleton → Lawrence"
+       },
+       {
+        "key": "hazleton_providence",
+        "es": "Hazleton → Providence",
+        "en": "Hazleton → Providence"
+       }
       ]
      },
      "attrs": {
@@ -1540,282 +1155,18 @@
       ],
       "pax": 14,
       "to": {
-       "es": "Nueva York",
-       "en": "New York"
+       "es": "Otro estado",
+       "en": "Another state"
       }
      }
     },
     {
-     "key": "hazleton_washington_heights",
-     "es": "Hazleton → Washington Heights",
-     "en": "Hazleton → Washington Heights",
+     "key": "van_completa_a_otro_estado",
+     "es": "Van completa a otro estado",
+     "en": "Full van to another state",
      "desc": {
-      "es": "Asiento en la salida de la camioneta hacia Washington Heights, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to Washington Heights, at a set time with pickup at the departure point."
-     },
-     "kind": "asiento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Salidas",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "cruza_estado"
-      ]
-     },
-     "attrs": {
-      "sal": [
-       5,
-       9,
-       14
-      ],
-      "pax": 14,
-      "to": {
-       "es": "Washington Heights",
-       "en": "Washington Heights"
-      }
-     }
-    },
-    {
-     "key": "hazleton_bronx",
-     "es": "Hazleton → Bronx",
-     "en": "Hazleton → The Bronx",
-     "desc": {
-      "es": "Asiento en la salida de la camioneta hacia el Bronx, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to the Bronx, at a set time with pickup at the departure point."
-     },
-     "kind": "asiento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Salidas",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "cruza_estado"
-      ]
-     },
-     "attrs": {
-      "sal": [
-       5,
-       9,
-       14
-      ],
-      "pax": 14,
-      "to": {
-       "es": "Bronx",
-       "en": "The Bronx"
-      }
-     }
-    },
-    {
-     "key": "hazleton_paterson_passaic",
-     "es": "Hazleton → Paterson / Passaic",
-     "en": "Hazleton → Paterson / Passaic",
-     "desc": {
-      "es": "Asiento en la salida de la camioneta hacia Paterson y Passaic, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to Paterson and Passaic, at a set time with pickup at the departure point."
-     },
-     "kind": "asiento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Salidas",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "cruza_estado"
-      ]
-     },
-     "attrs": {
-      "sal": [
-       6,
-       11,
-       16
-      ],
-      "pax": 14,
-      "to": {
-       "es": "Paterson / Passaic",
-       "en": "Paterson / Passaic"
-      }
-     }
-    },
-    {
-     "key": "hazleton_elizabeth",
-     "es": "Hazleton → Elizabeth",
-     "en": "Hazleton → Elizabeth",
-     "desc": {
-      "es": "Asiento en la salida de la camioneta hacia Elizabeth, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to Elizabeth, at a set time with pickup at the departure point."
-     },
-     "kind": "asiento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Salidas",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "cruza_estado"
-      ]
-     },
-     "attrs": {
-      "sal": [
-       6,
-       11,
-       16
-      ],
-      "pax": 14,
-      "to": {
-       "es": "Elizabeth",
-       "en": "Elizabeth"
-      }
-     }
-    },
-    {
-     "key": "hazleton_perth_amboy",
-     "es": "Hazleton → Perth Amboy",
-     "en": "Hazleton → Perth Amboy",
-     "desc": {
-      "es": "Asiento en la salida de la camioneta hacia Perth Amboy, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to Perth Amboy, at a set time with pickup at the departure point."
-     },
-     "kind": "asiento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Salidas",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "cruza_estado"
-      ]
-     },
-     "attrs": {
-      "sal": [
-       6,
-       11,
-       16
-      ],
-      "pax": 14,
-      "to": {
-       "es": "Perth Amboy",
-       "en": "Perth Amboy"
-      }
-     }
-    },
-    {
-     "key": "hazleton_lawrence",
-     "es": "Hazleton → Lawrence",
-     "en": "Hazleton → Lawrence",
-     "desc": {
-      "es": "Asiento en la salida de la camioneta hacia Lawrence, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to Lawrence, at a set time with pickup at the departure point."
-     },
-     "kind": "asiento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Salidas",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "cruza_estado"
-      ]
-     },
-     "attrs": {
-      "sal": [
-       6,
-       14
-      ],
-      "pax": 14,
-      "to": {
-       "es": "Lawrence",
-       "en": "Lawrence"
-      }
-     }
-    },
-    {
-     "key": "hazleton_providence",
-     "es": "Hazleton → Providence",
-     "en": "Hazleton → Providence",
-     "desc": {
-      "es": "Asiento en la salida de la camioneta hacia Providence, con hora fija y recogida en el punto de salida.",
-      "en": "Seat on the van departure to Providence, at a set time with pickup at the departure point."
-     },
-     "kind": "asiento",
-     "dur": null,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Salidas",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
-      ],
-      "marcas": [
-       "licencia",
-       "cruza_estado"
-      ]
-     },
-     "attrs": {
-      "sal": [
-       6,
-       14
-      ],
-      "pax": 14,
-      "to": {
-       "es": "Providence",
-       "en": "Providence"
-      }
-     }
-    },
-    {
-     "key": "van_completa_a_nueva_york",
-     "es": "Van completa a Nueva York",
-     "en": "Full van to New York",
-     "desc": {
-      "es": "Camioneta completa para tu grupo hacia Nueva York, a la hora y desde la dirección que pidas.",
-      "en": "Full van for your group to New York, at the time and from the address you ask."
+      "es": "Camioneta completa para tu grupo hacia otro estado, a la hora y desde la dirección que pidas.",
+      "en": "Full van for your group to another state, at the time and from the address you ask."
      },
      "kind": "priv",
      "dur": 180,
@@ -1823,6 +1174,10 @@
       {
        "es": "¿Desde qué dirección te recogemos?",
        "en": "What address should we pick you up from?"
+      },
+      {
+       "es": "¿A qué ciudad y estado vas?",
+       "en": "What city and state are you going to?"
       }
      ],
      "fuera": {
@@ -1837,40 +1192,18 @@
       "marcas": [
        "licencia",
        "cruza_estado"
-      ]
-     },
-     "attrs": {
-      "pax": 14
-     }
-    },
-    {
-     "key": "van_completa_a_nueva_jersey",
-     "es": "Van completa a Nueva Jersey",
-     "en": "Full van to New Jersey",
-     "desc": {
-      "es": "Camioneta completa para tu grupo hacia Nueva Jersey, a la hora y desde la dirección que pidas.",
-      "en": "Full van for your group to New Jersey, at the time and from the address you ask."
-     },
-     "kind": "priv",
-     "dur": 180,
-     "preguntas": [
-      {
-       "es": "¿Desde qué dirección te recogemos?",
-       "en": "What address should we pick you up from?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Van completa",
-      "grupos": [
-       {
-        "k": "ida",
-        "es": "Viaje",
-        "en": "Trip"
-       }
       ],
-      "marcas": [
-       "licencia",
-       "cruza_estado"
+      "antes": {
+       "key": "van_completa_a_nueva_york",
+       "es": "Van completa a Nueva York",
+       "en": "Full van to New York"
+      },
+      "unidos": [
+       {
+        "key": "van_completa_a_nueva_jersey",
+        "es": "Van completa a Nueva Jersey",
+        "en": "Full van to New Jersey"
+       }
       ]
      },
      "attrs": {
@@ -2314,19 +1647,19 @@
      }
     },
     {
-     "key": "viaje_a_nueva_york_con_chofer",
-     "es": "Viaje a Nueva York con chofer",
-     "en": "Day trip to New York with a chauffeur",
+     "key": "viaje_de_un_dia_a_otra_ciudad",
+     "es": "Viaje de un día a otra ciudad con chofer",
+     "en": "Day trip to another city with a chauffeur",
      "desc": {
-      "es": "Chofer con vehículo para ti durante el día en Nueva York, con ida desde tu dirección y regreso el mismo día.",
-      "en": "Chauffeur with a vehicle just for you for the day in New York, going from your address and back the same day."
+      "es": "Chofer con vehículo para ti durante el día en otra ciudad, con ida desde tu dirección y regreso el mismo día.",
+      "en": "Chauffeur with a vehicle just for you for the day in another city, going from your address and back the same day."
      },
      "kind": "priv",
      "dur": 480,
      "preguntas": [
       {
-       "es": "¿A qué zona de Nueva York vas?",
-       "en": "Which part of New York are you going to?"
+       "es": "¿A qué ciudad y a qué zona vas?",
+       "en": "What city and area are you going to?"
       }
      ],
      "fuera": {
@@ -2334,7 +1667,12 @@
       "marcas": [
        "licencia",
        "cruza_estado"
-      ]
+      ],
+      "antes": {
+       "key": "viaje_a_nueva_york_con_chofer",
+       "es": "Viaje a Nueva York con chofer",
+       "en": "Day trip to New York with a chauffeur"
+      }
      },
      "attrs": {
       "pax": 4
@@ -2682,12 +2020,12 @@
    },
    "servicios": [
     {
-     "key": "cita_medica_en_hazleton",
-     "es": "Cita médica en Hazleton",
-     "en": "Medical appointment in Hazleton",
+     "key": "cita_medica_en_la_ciudad",
+     "es": "Cita médica en la ciudad",
+     "en": "Medical appointment in the city",
      "desc": {
-      "es": "Viaje a tu cita en Hazleton; no es ambulancia ni emergencia (911) ni transporte pagado por Medicaid.",
-      "en": "Ride to your appointment in Hazleton; not an ambulance, emergency (911) or Medicaid-paid transport."
+      "es": "Viaje a tu cita en la ciudad; no es ambulancia ni emergencia (911) ni transporte pagado por Medicaid.",
+      "en": "Ride to your appointment in the city; not an ambulance, emergency (911) or Medicaid-paid transport."
      },
      "kind": "priv",
      "dur": 60,
@@ -2714,19 +2052,24 @@
         "ambito": "US",
         "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
        }
-      ]
+      ],
+      "antes": {
+       "key": "cita_medica_en_hazleton",
+       "es": "Cita médica en Hazleton",
+       "en": "Medical appointment in Hazleton"
+      }
      },
      "attrs": {
       "pax": 4
      }
     },
     {
-     "key": "cita_en_wilkes_barre_o_allentown",
-     "es": "Cita en Wilkes-Barre o Allentown",
-     "en": "Appointment in Wilkes-Barre or Allentown",
+     "key": "cita_medica_en_otra_ciudad",
+     "es": "Cita médica en otra ciudad",
+     "en": "Medical appointment in another city",
      "desc": {
-      "es": "Viaje a tu cita en Wilkes-Barre o Allentown; no es ambulancia ni emergencia (911) ni transporte pagado por Medicaid.",
-      "en": "Ride to your appointment in Wilkes-Barre or Allentown; not an ambulance, emergency (911) or Medicaid-paid transport."
+      "es": "Viaje a tu cita en otra ciudad; no es ambulancia ni emergencia (911) ni transporte pagado por Medicaid.",
+      "en": "Ride to your appointment in another city; not an ambulance, emergency (911) or Medicaid-paid transport."
      },
      "kind": "priv",
      "dur": 150,
@@ -2753,7 +2096,12 @@
         "ambito": "US",
         "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
        }
-      ]
+      ],
+      "antes": {
+       "key": "cita_en_wilkes_barre_o_allentown",
+       "es": "Cita en Wilkes-Barre o Allentown",
+       "en": "Appointment in Wilkes-Barre or Allentown"
+      }
      },
      "attrs": {
       "pax": 4
@@ -3339,12 +2687,12 @@
    },
    "servicios": [
     {
-     "key": "sobre_o_paquete_en_hazleton",
-     "es": "Sobre o paquete en Hazleton",
-     "en": "Envelope or package in Hazleton",
+     "key": "sobre_o_paquete_en_la_ciudad",
+     "es": "Sobre o paquete en la ciudad",
+     "en": "Envelope or package in the city",
      "desc": {
-      "es": "Recogida de un sobre o paquete y entrega a la dirección que indiques dentro de Hazleton.",
-      "en": "Pickup of an envelope or package and delivery to the address you give within Hazleton."
+      "es": "Recogida de un sobre o paquete y entrega a la dirección que indiques dentro de la ciudad.",
+      "en": "Pickup of an envelope or package and delivery to the address you give within the city."
      },
      "kind": "caja",
      "dur": null,
@@ -3362,7 +2710,12 @@
         "es": "Tamaño del paquete",
         "en": "Package size"
        }
-      ]
+      ],
+      "antes": {
+       "key": "sobre_o_paquete_en_hazleton",
+       "es": "Sobre o paquete en Hazleton",
+       "en": "Envelope or package in Hazleton"
+      }
      }
     },
     {
@@ -6493,12 +5846,12 @@
      }
     },
     {
-     "key": "carro_de_subasta_copart_o_iaa",
-     "es": "Carro de subasta (Copart o IAA)",
-     "en": "Auction car pickup (Copart or IAA)",
+     "key": "carro_de_subasta",
+     "es": "Carro de subasta",
+     "en": "Auction car pickup",
      "desc": {
-      "es": "Recogida de un carro comprado en subasta, como Copart o IAA, y traslado a tu casa, taller o al puerto.",
-      "en": "Pickup of a car bought at auction, like Copart or IAA, and transport to your home, shop or the port."
+      "es": "Recogida del carro que compraste en una subasta y traslado a tu casa, a tu taller o al puerto.",
+      "en": "Pickup of the car you bought at auction and transport to your home, your shop or the port."
      },
      "kind": "cotiza",
      "dur": null,
@@ -6523,7 +5876,12 @@
       ],
       "marcas": [
        "licencia"
-      ]
+      ],
+      "antes": {
+       "key": "carro_de_subasta_copart_o_iaa",
+       "es": "Carro de subasta (Copart o IAA)",
+       "en": "Auction car pickup (Copart or IAA)"
+      }
      }
     },
     {
@@ -6557,7 +5915,7 @@
      }
     },
     {
-     "key": "carro_en_plataforma_dentro_de_pa",
+     "key": "carro_en_plataforma_dentro_del_estado",
      "es": "Carro en plataforma (dentro del estado)",
      "en": "Car on a flatbed (within the state)",
      "desc": {
@@ -6597,7 +5955,12 @@
          }
         }
        }
-      ]
+      ],
+      "antes": {
+       "key": "carro_en_plataforma_dentro_de_pa",
+       "es": "Carro en plataforma (dentro del estado)",
+       "en": "Car on a flatbed (within the state)"
+      }
      }
     }
    ],
@@ -6839,9 +6202,9 @@
      }
     },
     {
-     "key": "mudanza_fuera_de_hazleton",
-     "es": "Mudanza fuera de Hazleton",
-     "en": "Move outside Hazleton",
+     "key": "mudanza_a_otra_ciudad",
+     "es": "Mudanza a otra ciudad",
+     "en": "Move to another city",
      "desc": {
       "es": "Mudanza de tu casa o apartamento hacia otra ciudad dentro de tu estado, con estimado por escrito.",
       "en": "Move of your home or apartment to another city within your state, with a written estimate."
@@ -6881,7 +6244,12 @@
          }
         }
        }
-      ]
+      ],
+      "antes": {
+       "key": "mudanza_fuera_de_hazleton",
+       "es": "Mudanza fuera de Hazleton",
+       "en": "Move outside Hazleton"
+      }
      }
     },
     {
@@ -8547,7 +7915,8 @@
    "unid": "Por libra o por parada adicional (unid)",
    "fijo": "Complemento de precio fijo (fijo)",
    "visita": "Visita a tu casa para el estimado (visita)"
-  }
+  },
+  "regla_dg": "22 dic: nombres de servicios sin ciudades, aeropuertos ni tiendas de una zona (regla DG: todo Estados Unidos); 19 cambiados, 24 unidos en otro. Lo anterior queda en fuera.antes y fuera.unidos de cada servicio."
  },
  "apagado_abogado": {
   "que_es": "Grupo ABOGADO (decisión del fundador del 22 dic, «Usa los tres grupos»): apagado hasta que un abogado lo revise. Los grupos PERMISO y NORMAL se cargan con su «control»; ver carga/tres-grupos.md.",

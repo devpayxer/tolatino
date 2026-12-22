@@ -256,7 +256,7 @@
      "presupuesto": "opt"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "edad_21",
      "cover",
      "lista_invitados",
@@ -541,7 +541,7 @@
      "presupuesto": "opt"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "edad_21",
      "pantallas_deportes",
      "peleas_ppv",
@@ -831,7 +831,7 @@
      "presupuesto": "opt"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "edad_21",
      "musica_en_vivo",
      "cover",
@@ -1131,7 +1131,7 @@
      "presupuesto": "opt"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "edad_21",
      "terraza",
      "comida",
@@ -1431,7 +1431,7 @@
      "presupuesto": "opt"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "edad_21",
      "terraza",
      "comida",
@@ -1702,7 +1702,7 @@
      "presupuesto": "opt"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "edad_21",
      "codigo_vestimenta",
      "terraza",
@@ -1987,7 +1987,7 @@
      "presupuesto": "opt"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "edad_21",
      "terraza",
      "cover",
@@ -2303,7 +2303,7 @@
      "edad_ok": "req"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "edad_21",
      "cover",
      "lista_invitados",
@@ -2634,7 +2634,7 @@
      "edad_ok": "req"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "edad_21",
      "cover",
      "lista_invitados",
@@ -2912,7 +2912,7 @@
      "edad_ok": "req"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "edad_21",
      "cover",
      "lista_invitados",
@@ -3221,7 +3221,7 @@
      "edad_ok": "req"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "edad_21",
      "cover",
      "lista_invitados",
@@ -3498,7 +3498,7 @@
      "edad_ok": "req"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "edad_21",
      "lista_invitados",
      "mesas_vip",
@@ -3832,7 +3832,7 @@
      "edad_ok": "req"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "edad_18",
      "edad_21",
      "cover",
@@ -4060,7 +4060,7 @@
      "edad_ok": "req"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "edad_18",
      "edad_21",
      "cover",
@@ -4287,7 +4287,7 @@
      "edad_ok": "req"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "edad_18",
      "edad_21",
      "cover",
@@ -5066,7 +5066,7 @@
      "horas": "opt"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "edad_18",
      "edad_21",
      "cover",
@@ -5366,7 +5366,7 @@
      "horas": "opt"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "edad_18",
      "edad_21",
      "cover",
@@ -5571,7 +5571,7 @@
      "horas": "opt"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "edad_18",
      "edad_21",
      "cover",
@@ -6139,7 +6139,8 @@
    "hora": "Por hora",
    "evento": "Boleto (por Eventos)",
    "fecha": "Por fecha, se pide por mensaje"
-  }
+  },
+  "licencia_licor": "Dato del negocio «licencia_licor» (antes licencia_plcb, que nombraba la agencia de licor de un solo estado): la licencia de licor del negocio, con el estado que la emite como dato. Regla DG: todo Estados Unidos."
  },
  "apagado_abogado": {
   "que_es": "Grupo ABOGADO (decisión del fundador del 22 dic, «Usa los tres grupos»): apagado hasta que un abogado lo revise. Los grupos PERMISO y NORMAL se cargan con su «control»; ver carga/tres-grupos.md.",
@@ -6364,7 +6365,7 @@
       "edad_ok": "req"
      },
      "datos_negocio": [
-      "licencia_plcb",
+      "licencia_licor",
       "edad_21",
       "cover",
       "lista_invitados",
@@ -7314,7 +7315,7 @@
       "edad_ok": "req"
      },
      "datos_negocio": [
-      "licencia_plcb",
+      "licencia_licor",
       "edad_21",
       "mesas_vip",
       "salas_privadas",

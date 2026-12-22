@@ -4087,7 +4087,7 @@
      "presupuesto": "opt"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "trae_equipo",
      "zona_eventos",
      "capacidad_invitados",
@@ -10030,7 +10030,7 @@
      "catering",
      "reserva_mesa",
      "opciones_veg",
-     "licencia_plcb"
+     "licencia_licor"
     ],
     "secciones": [
      {
@@ -11959,7 +11959,7 @@
      "catering",
      "reserva_mesa",
      "opciones_veg",
-     "licencia_plcb"
+     "licencia_licor"
     ],
     "secciones": [
      {
@@ -24901,6 +24901,7 @@
    "semana": "Por semana",
    "cotiza": "Se cotiza"
   },
-  "clase_impuesto": "Clase de impuesto del artículo (no la tasa: la tasa la pone cada estado): ropa, comida_preparada, comida_casa, bebida_azucarada, general o exento. Clasificó Sonnet y repasó Opus (22 dic); lo dudoso lleva clase_impuesto_duda."
+  "clase_impuesto": "Clase de impuesto del artículo (no la tasa: la tasa la pone cada estado): ropa, comida_preparada, comida_casa, bebida_azucarada, general o exento. Clasificó Sonnet y repasó Opus (22 dic); lo dudoso lleva clase_impuesto_duda.",
+  "licencia_licor": "Dato del negocio «licencia_licor» (antes licencia_plcb, que nombraba la agencia de licor de un solo estado): la licencia de licor del negocio, con el estado que la emite como dato. Regla DG: todo Estados Unidos."
  }
 }

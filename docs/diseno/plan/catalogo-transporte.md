@@ -885,3 +885,53 @@ La columna «Comparar con» es la propuesta de con quién medirse; cada pantalla
 - Opus: el plan de la categoría (familias, botones, formas, vocabulario y lo sensible), la revisión de cada trozo (una ronda, con lo sensible primero) y el cierre de coherencia. Sonnet: lectura del código y de los planes, comparación en la web y redacción de cada trozo. Las reglas comunes y el formato son los de las listas anteriores.
 - Comprobado por script sobre la lista entera: todas las subcategorías de la taxonomía, una vez cada una; sin precios, símbolos de dinero ni tasas; sin duplicados; cada servicio con su forma de cobro, su sección, una descripción de una oración, preguntas en español e inglés y grupos de opciones de 2 a 5; trato de tú.
 - No comprobado: las listas no se han contrastado con negocios reales de la zona ni con un abogado. La comparación con otras apps salió de búsquedas del 21 dic; varias páginas no se pudieron abrir enteras.
+
+## Cambios por la regla de todo Estados Unidos (22 dic)
+
+La app es para todo Estados Unidos (regla DG del fundador): ningún servicio nombra una ciudad, un aeropuerto ni una tienda de una zona; el destino lo pone el negocio. Se puede revertir: lo anterior queda en `fuera.antes` y `fuera.unidos` de cada servicio en `carga/transporte.json`. Sugeridos: 252 antes, 228 después (24 unidos en otro). Las fichas de arriba conservan los nombres anteriores; esta tabla manda.
+
+| Sub | Antes (ES / EN) | Después (ES / EN) | Nota |
+|---|---|---|---|
+| 01 | Viaje dentro de Hazleton / Ride within Hazleton | Viaje dentro de la ciudad / Ride within the city |  |
+| 01 | A Walmart o al hospital / To Walmart or the hospital | A la tienda o al hospital / To the store or the hospital |  |
+| 02 | A Allentown (ABE) / To Allentown (ABE) | Viaje al aeropuerto / Ride to the airport | opción: El más cercano |
+| 02 | A JFK / To JFK | Viaje al aeropuerto / Ride to the airport | unido en viaje_al_aeropuerto; opción: Internacional más cercano |
+| 02 | A Newark (EWR) / To Newark (EWR) | Viaje al aeropuerto / Ride to the airport | unido en viaje_al_aeropuerto; opción: Internacional más cercano |
+| 02 | A Filadelfia (PHL) / To Philadelphia (PHL) | Viaje al aeropuerto / Ride to the airport | unido en viaje_al_aeropuerto; opción: Internacional más cercano |
+| 02 | A LaGuardia (LGA) / To LaGuardia (LGA) | Viaje al aeropuerto / Ride to the airport | unido en viaje_al_aeropuerto; opción: Otro, dinos cuál |
+| 02 | A Scranton (AVP) / To Scranton (AVP) | Viaje al aeropuerto / Ride to the airport | unido en viaje_al_aeropuerto; opción: El más cercano |
+| 03 | Hazleton → Nueva York / Hazleton → New York | Ruta a otro estado / Route to another state |  |
+| 03 | Hazleton → Washington Heights / Hazleton → Washington Heights | Ruta a otro estado / Route to another state | unido en ruta_a_otro_estado |
+| 03 | Hazleton → Bronx / Hazleton → The Bronx | Ruta a otro estado / Route to another state | unido en ruta_a_otro_estado |
+| 03 | Hazleton → Paterson / Passaic / Hazleton → Paterson / Passaic | Ruta a otro estado / Route to another state | unido en ruta_a_otro_estado |
+| 03 | Hazleton → Elizabeth / Hazleton → Elizabeth | Ruta a otro estado / Route to another state | unido en ruta_a_otro_estado |
+| 03 | Hazleton → Perth Amboy / Hazleton → Perth Amboy | Ruta a otro estado / Route to another state | unido en ruta_a_otro_estado |
+| 03 | Hazleton → Filadelfia / Hazleton → Philadelphia | Ruta a otra ciudad / Route to another city |  |
+| 03 | Van completa a Nueva York / Full van to New York | Van completa a otro estado / Full van to another state |  |
+| 03 | Van completa a Filadelfia / Full van to Philadelphia | Van completa a otra ciudad / Full van to another city |  |
+| 04 | Hazleton → Allentown / Hazleton → Allentown | Ruta a otra ciudad / Route to another city |  |
+| 04 | Hazleton → Wilkes-Barre / Hazleton → Wilkes-Barre | Ruta a otra ciudad / Route to another city | unido en ruta_a_otra_ciudad |
+| 04 | Hazleton → Scranton / Hazleton → Scranton | Ruta a otra ciudad / Route to another city | unido en ruta_a_otra_ciudad |
+| 04 | Hazleton → Reading / Hazleton → Reading | Ruta a otra ciudad / Route to another city | unido en ruta_a_otra_ciudad |
+| 04 | Hazleton → Filadelfia / Hazleton → Philadelphia | Ruta a otra ciudad / Route to another city | unido en ruta_a_otra_ciudad |
+| 04 | Hazleton → aeropuerto de Allentown / Hazleton → Allentown airport | Ruta al aeropuerto / Route to the airport |  |
+| 04 | Hazleton → aeropuerto de Scranton (AVP) / Hazleton → Scranton airport (AVP) | Ruta al aeropuerto / Route to the airport | unido en ruta_al_aeropuerto |
+| 04 | Van completa a Allentown / Full van to Allentown | Van completa a otra ciudad / Full van to another city |  |
+| 04 | Van completa a Scranton / Full van to Scranton | Van completa a otra ciudad / Full van to another city | unido en van_completa_a_otra_ciudad |
+| 05 | Hazleton → Nueva York / Hazleton → New York | Ruta a otro estado / Route to another state |  |
+| 05 | Hazleton → Washington Heights / Hazleton → Washington Heights | Ruta a otro estado / Route to another state | unido en ruta_a_otro_estado |
+| 05 | Hazleton → Bronx / Hazleton → The Bronx | Ruta a otro estado / Route to another state | unido en ruta_a_otro_estado |
+| 05 | Hazleton → Paterson / Passaic / Hazleton → Paterson / Passaic | Ruta a otro estado / Route to another state | unido en ruta_a_otro_estado |
+| 05 | Hazleton → Elizabeth / Hazleton → Elizabeth | Ruta a otro estado / Route to another state | unido en ruta_a_otro_estado |
+| 05 | Hazleton → Perth Amboy / Hazleton → Perth Amboy | Ruta a otro estado / Route to another state | unido en ruta_a_otro_estado |
+| 05 | Hazleton → Lawrence / Hazleton → Lawrence | Ruta a otro estado / Route to another state | unido en ruta_a_otro_estado |
+| 05 | Hazleton → Providence / Hazleton → Providence | Ruta a otro estado / Route to another state | unido en ruta_a_otro_estado |
+| 05 | Van completa a Nueva York / Full van to New York | Van completa a otro estado / Full van to another state |  |
+| 05 | Van completa a Nueva Jersey / Full van to New Jersey | Van completa a otro estado / Full van to another state | unido en van_completa_a_otro_estado |
+| 11 | Viaje a Nueva York con chofer / Day trip to New York with a chauffeur | Viaje de un día a otra ciudad con chofer / Day trip to another city with a chauffeur |  |
+| 09 | Cita médica en Hazleton / Medical appointment in Hazleton | Cita médica en la ciudad / Medical appointment in the city |  |
+| 09 | Cita en Wilkes-Barre o Allentown / Appointment in Wilkes-Barre or Allentown | Cita médica en otra ciudad / Medical appointment in another city |  |
+| 13 | Sobre o paquete en Hazleton / Envelope or package in Hazleton | Sobre o paquete en la ciudad / Envelope or package in the city |  |
+| 24 | Mudanza fuera de Hazleton / Move outside Hazleton | Mudanza a otra ciudad / Move to another city |  |
+| 22 | Carro en plataforma (dentro del estado) / Car on a flatbed (within the state) | Carro en plataforma (dentro del estado) / Car on a flatbed (within the state) | cambia la clave |
+| 22 | Carro de subasta (Copart o IAA) / Auction car pickup (Copart or IAA) | Carro de subasta / Auction car pickup |  |
