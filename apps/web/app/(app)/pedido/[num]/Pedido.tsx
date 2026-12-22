@@ -96,10 +96,10 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
   const paraEl = E ? E2(`Era para el ${E.para}. `, `It was for ${E.para}. `) : "";
   const V0 = cerrado && E
     ? { eyebrow: E.sinCobro ? E2("TARJETA RECHAZADA", "CARD DECLINED") : p.sinRespuesta || p.status === "expired" ? E2("VENCIDO", "EXPIRED") : p.status === "declined" ? E2("NO PUDO", "COULD NOT") : E2("CANCELADO", "CANCELLED"),
-        title: E.sinCobro ? E2("No se pudo cobrar tu tarjeta", "Your card could not be charged") : p.sinRespuesta || p.status === "expired" ? E2("No contestaron a tiempo", "They did not reply in time") : p.status === "declined" ? E2("No pudieron tomar tu encargo", "They could not take your special order") : E2("Encargo cancelado", "Special order cancelled"),
+        title: E.sinCobro ? E2("No se pudo cobrar tu tarjeta", "Your card could not be charged") : p.sinRespuesta || p.status === "expired" ? E2("No contestaron a tiempo", "They did not reply in time") : p.status === "declined" ? E2("No pudieron tomar tu encargo", "They could not take your special order") : p.noEntregado ? E2("Tu encargo no se entregó", "Your special order was not delivered") : E2("Encargo cancelado", "Special order cancelled"),
         cxAt: "",
         sub: E.sinCobro ? `${paraEl}${sinCobro} ${E2("El encargo no quedó en pie: hazlo otra vez con otra tarjeta.", "The special order did not go through: place it again with another card.")}`
-          : `${paraEl}${p.status === "declined" ? E2(`${p.negocio.nombre} no pudo aceptarlo. `, `${p.negocio.nombre} could not accept it. `) : p.cxNeg ? E2(`${p.negocio.nombre} lo canceló: ${p.cxNeg}. `, `${p.negocio.nombre} cancelled it: ${p.cxNeg}. `) : p.status === "cancelled" && p.canceladoPor === "user" ? E2("Lo cancelaste. ", "You cancelled it. ") : ""}${sinCobro}`,
+          : `${paraEl}${p.status === "declined" ? E2(`${p.negocio.nombre} no pudo aceptarlo. `, `${p.negocio.nombre} could not accept it. `) : p.noEntregado ? `${p.cxNeg}. ` : p.cxNeg ? E2(`${p.negocio.nombre} lo canceló: ${p.cxNeg}. `, `${p.negocio.nombre} cancelled it: ${p.cxNeg}. `) : p.status === "cancelled" && p.canceladoPor === "user" ? E2("Lo cancelaste. ", "You cancelled it. ") : ""}${sinCobro}${p.noEntregado === "enc_nadie" ? E2(" El envío y la propina no se devuelven: el viaje se hizo.", " The delivery fee and the tip are not refunded: the trip was made.") : ""}`,
         hero: "bg-ink/5", ic: "close", fg: "var(--tl-ink)" }
     : cerrado
     ? { eyebrow: p.sinRespuesta || p.status === "expired" ? E2("SIN RESPUESTA", "NO REPLY") : p.status === "declined" ? E2("NO PUDO", "COULD NOT") : E2("CANCELADO", "CANCELLED"),
@@ -118,7 +118,7 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
       "Your order did not reach you. To’Latino is reviewing it: if the problem was not yours, we refund what applies. If you need something now, message the business."),
     hero: "bg-signal/[.16]", ic: "close", fg: "var(--tl-ink)" }
     : noEntregado && alc && !cerrado ? { ...V1, eyebrow: alc.fase === "vuelta" ? E2("EN PROCESO", "IN PROGRESS") : E2("DEVUELTO", "RETURNED"), title: resumenAlcohol(alc, es)!.t, sub: resumenAlcohol(alc, es)!.s, cxAt: "", hero: "bg-signal/[.16]", ic: "close", fg: "var(--tl-ink)" } : V1;
-  const etaK = E ? (E.entrega ? E2("LLEGA", "ARRIVES") : E2("PARA EL", "FOR")) : falloDD || noEntregado ? "" : cerrado ? (p.status === "cancelled" ? E2("CANCELADO A LAS", "CANCELLED AT") : "") : fin ? (dl ? E2("ENTREGADO", "DELIVERED") : E2("RECOGIDO", "PICKED UP")) : dl ? E2("LLEGA", "ARRIVES") : E2("LISTO A LAS", "READY AT");
+  const etaK = E ? (p.noEntregado ? E2("ERA PARA", "WAS FOR") : E.entrega ? E2("LLEGA", "ARRIVES") : E2("PARA EL", "FOR")) : falloDD || noEntregado ? "" : cerrado ? (p.status === "cancelled" ? E2("CANCELADO A LAS", "CANCELLED AT") : "") : fin ? (dl ? E2("ENTREGADO", "DELIVERED") : E2("RECOGIDO", "PICKED UP")) : dl ? E2("LLEGA", "ARRIVES") : E2("LISTO A LAS", "READY AT");
   const eta = E ? E.para : (falloDD || noEntregado ? "" : cerrado ? V.cxAt : fin ? (dl ? p.tiempos.delivered : p.tiempos.picked_up) ?? p.listo : dl ? ENT?.llega ?? p.listo : p.programado ?? p.listo) ?? "";
   const g = p.pago, tj = g?.tarjeta ? ` · ${g.tarjeta.toUpperCase()}` : "";
   // P-2 · Aceptado con la tarjeta todavía retenida = cobro pendiente.

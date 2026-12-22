@@ -5,6 +5,7 @@ import { db, tx } from "./db";
 import { dineroAlCancelar, dineroAlNegocio, type DevCancelar } from "./devolucion-cancelar";
 import { usd } from "./dinero-comun";
 import { cancelarEncargo, devolverEncargo } from "./encargos";
+import { NO_ENTREGA_L, type NoEntrega } from "./encargo-no-entregado-comun";
 import { cobrarAntesDeSalir } from "./encargo-salida";
 import { diaTexto, FRANJA_MIN, franjaTexto, horaPared, momentoTexto } from "./encargos-comun";
 
@@ -62,6 +63,17 @@ export async function avisarEncargoCanceladoNegocio(opId: string, motivo: Bi, de
   const d = await porId(opId);
   if (d) await alCliente(d, "enc_cx_neg", { motivo, dinero: dineroAlCancelar(dev) });
   return !!d;
+}
+
+/* P-2b · Salió y no se entregó (lib/encargo-no-entregado.ts): a quien encargó, el motivo y lo que vuelve (y lo que no); al repartidor, que ya no lo lleva. */
+export async function avisarNoEntregado(opId: string, m: NoEntrega, dev: DevCancelar): Promise<void> {
+  const d = await porId(opId);
+  if (!d) return;
+  const x = dineroAlCancelar(dev), nada = dev.e === "nada", l = NO_ENTREGA_L[m], mi = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+  const dinero = m === "enc_nadie" ? { es: `${nada ? "" : `${x.es} `}El envío y la propina no se devuelven: el viaje se hizo.`, en: `${nada ? "" : `${x.en} `}The delivery fee and the tip are not refunded: the trip was made.` } : nada ? { es: "Ya se te había devuelto todo lo cobrado.", en: "Everything charged had already been refunded to you." } : x;
+  await alCliente(d, "enc_no_entregado", { motivo: { es: mi(l.es), en: mi(l.en) }, dinero: conEspacio(dinero) });
+  const r = (await db().query<{ uid: string }>(`select d.user_id::text as uid from operations o join delivery_drivers d on d.id = o.driver_id and d.business_id = o.business_id where o.id = $1::bigint and d.user_id is not null`, [opId])).rows[0];
+  if (r) await (await import("./avisos")).avisar(r.uid, "drv_ord_cx", { negocio: d.negocio, num: d.numero }, { href: "/repartidor", ref: ["order", d.numero], unaVez: `drv_ord_cx:${d.id}` }).catch(() => undefined);
 }
 
 /* Quien encargó lo cancela (pedidos › cancelarDelCliente): decide el motor; aquí se avisa con lo que de verdad pasó. */
@@ -177,6 +189,32 @@ async function avisarSinSalir(): Promise<void> {
   });
   B.fin();
 }
+/* P-2b (la revisión) · Salió y nadie lo cerró: 2 horas después de su franja, el negocio lo sabe una vez; a las 24, una alerta al equipo, que se cierra sola
+   cuando el encargo termina (entregado o no). Solo avisa: quien sabe qué pasó es el negocio. */
+export const CAMINO_AVISO_H = 2, CAMINO_ALERTA_H = 24;
+async function avisarEnCamino(): Promise<void> {
+  const L = (await db().query<{ id: string; ciudad: string; tarde: boolean; aviso: boolean; alerta: boolean }>(
+    `select * from (select o.id::text, o.city_id as ciudad, o.scheduled_at, o.scheduled_at + make_interval(mins => $1::int, hours => $3::int) <= now() as tarde, exists (select 1 from notif_once n where n.key = 'enc_camino2h:' || o.id) as aviso,
+              exists (select 1 from money_alerts a where a.kind = 'encargo_stuck' and a.subject_id = 'encargo:' || o.id) as alerta
+         from operation_encargos e join operations o on o.id = e.operation_id
+        where e.modo = 'delivery' and e.fecha <= (now() + interval '1 day')::date and o.status = 'confirmed' and o.stage = 'on_the_way'
+          and o.scheduled_at + make_interval(mins => $1::int, hours => $2::int) <= now()) x
+      where not x.aviso or x.tarde and not x.alerta order by x.scheduled_at, x.id limit 200`, [FRANJA_MIN, CAMINO_AVISO_H, CAMINO_ALERTA_H])).rows;
+  const B = new (await import("./barrido-uno")).Fallos("encargos.enCamino");
+  await B.cada(L, (x) => `op ${x.id}`, async (x) => {
+    const d = await porId(x.id);
+    if (!d) return;
+    if (!x.aviso && (await alNegocio(d, "biz_enc_camino")) !== false) await una(`enc_camino2h:${x.id}`);
+    if (x.tarde && !x.alerta) await (await import("./dinero-alertas")).alertar("encargo_stuck", `encargo:${x.id}`, { monto: d.total, negocio: d.biz, ciudad: x.ciudad, detalle: {
+      es: `El encargo #${d.numero} de ${d.negocio} sigue «En camino» un día después de su franja. Habla con el negocio: que lo marque «Entregado» o «No se pudo entregar»`,
+      en: `${d.negocio}'s special order #${d.numero} is still “On the way” a day after its window. Contact the business: it should be marked “Delivered” or “Could not deliver”` } });
+  });
+  const C = (await db().query<{ s: string }>(
+    `select a.subject_id as s from money_alerts a where a.kind = 'encargo_stuck' and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_sola', 'resuelta_a_mano')
+        and exists (select 1 from operations o where o.id = entero_o_nulo(substr(a.subject_id, 9)) and o.kind = 'order' and o.status <> 'confirmed') order by a.id limit 200`)).rows;
+  await B.cada(C, (x) => x.s, async (x) => { await (await import("./dinero-alertas")).cerrarAlertaSola("encargo_stuck", x.s, { es: "Cerrada sola: el encargo ya terminó.", en: "Closed by itself: the special order is finished." }); });
+  B.fin();
+}
 /* Los aceptados con el cobro pendiente, o cuyo proceso murió antes de avisar o de mandar el recibo. */
 async function terminarPendientes(): Promise<void> {
   const L = (await qAcceso<{ id: string }>({ sistema: "encargos" },
@@ -195,5 +233,6 @@ async function terminarPendientes(): Promise<void> {
 export async function barrerEncargos(): Promise<void> {
   const B = new (await import("./barrido-uno")).Fallos("encargos");
   await B.uno("preparar", prepararEncargos); await B.uno("cobrar", terminarPendientes); await B.uno("recordar", recordarEncargos); await B.uno("sinSalir", avisarSinSalir);
+  await B.uno("enCamino", avisarEnCamino); await B.uno("noEntregado", async () => (await import("./encargo-no-entregado")).avisarPendientes());
   B.fin();
 }

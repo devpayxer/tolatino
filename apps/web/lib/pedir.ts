@@ -4,6 +4,7 @@ import { PLATO_VIVO, SECCION_MENU_VISIBLE } from "./visible-publico";
 import { platosGuardadosDe } from "./platos-guardados";
 import { PUNTO_PUBLICO } from "./punto";
 import "server-only";
+import { esNoEntrega, type NoEntrega } from "./encargo-no-entregado-comun";
 import { cfgSql } from "./config";
 import type { QueryResult, QueryResultRow } from "pg";
 import { db } from "./db";
@@ -335,13 +336,13 @@ export type EntregaEncargo = { ofrece: boolean; porque: Bi | null; envio: number
 export type OpcFechas = { modo?: ModoEncargo; userId?: string | null; direccion?: string | null };
 /* P-2 · Los días y las horas en que se puede recoger ESTE carrito (la acción del pago los enseña antes de pagar). lead: los días que manda el carrito: se
    cancela gratis hasta esa misma hora, `lead` días antes. El cupo y todo lo demás se vuelve a decidir al enviar, con candado. */
-export type FechasEncargo = { ok: true; lead: number; diasMax: number; responderH: number; efectivo: boolean; tarjeta: boolean; modo: ModoEncargo; recoge: boolean; entrega: EntregaEncargo | null /* null: Tiendas, solo para recoger */; dias: (DiaEncargo & { dia: Bi })[] } | { ok: false; msg: Bi; item?: string };
+export type FechasEncargo = { ok: true; lead: number; diasMax: number; responderH: number; efectivo: boolean; tarjeta: boolean; modo: ModoEncargo; recoge: boolean; entrega: EntregaEncargo | null /* null: Tiendas, solo para recoger */; dias: (DiaEncargo & { dia: Bi })[] } | { ok: false; msg: Bi; item?: string; sinRecoger?: true /* P-2b · el negocio no tiene recoger, pero sí entrega encargos */ };
 /* modo 'delivery' (P-2b): cada hora es el inicio de una franja de una hora (FRANJA_MIN); efectivo sale en false: la entrega va siempre con tarjeta. */
 export async function fechasEncargo(negocio: string, lineas: LineaEncargo[], x: OpcFechas = {}): Promise<FechasEncargo> {
   const b = /^[a-z0-9-]{1,80}$/.test(negocio) ? await base(db(), negocio) : null;
   if (!b || b.cat !== "NEG-FOOD" || !b.mods.includes("menu") || b.off.menu) return { ok: false, msg: { es: "Este negocio no toma encargos en línea.", en: "This business does not take special orders online." } };
-  const modo: ModoEncargo = x.modo ?? "pickup", cierra = sinEncargos(b, await topeFree(db(), b.id, b.mes), modo);
-  if (cierra) return { ok: false, msg: cierra };
+  const modo: ModoEncargo = x.modo ?? "pickup", tope = await topeFree(db(), b.id, b.mes), cierra = sinEncargos(b, tope, modo);
+  if (cierra) return { ok: false, msg: cierra, ...(modo === "pickup" && !b.pickup && !sinEncargos(b, tope, "delivery") ? { sinRecoger: true as const } : {}) };
   const ent = entregaPlan(b), porque = (await sinEntregaEncargo(db(), b)) ?? (await reglasCarrito(db(), b.id, lineas, ent).then((k) => (k.ok ? null : k.msg)));
   if (modo === "delivery" && porque) return { ok: false, msg: porque };
   const r = await fechasPosibles(db(), b.id, lineas, modo === "delivery" ? ent : null);
@@ -702,6 +703,7 @@ export type PedidoVista = {
   // sinCobro: la tarjeta no se dejó cobrar y no quedó en pie; personal: lo que pidió (texto y foto). null = un pedido de siempre.
   // entrega (P-2b): lo llevan a su dirección entre `franja` («10:00 AM–11:00 AM»); noSalio: esa franja ya pasó y no ha salido (puede pedir ayuda «No llegó»).
   encargo: { entrega: boolean; franja: string | null; noSalio: boolean; fecha: string; para: string; responde: string | null; futuro: boolean; cancela: { puede: boolean; hasta: string }; sinCobro: boolean; personal: Personalizado[] } | null;
+  noEntregado: NoEntrega | null; // P-2b · un encargo que salió y no se entregó (cxNeg trae el motivo escrito)
   cxNeg: string | null; // BX · el negocio lo canceló ya aceptado: el motivo, en el idioma de la persona
   // Delivery: a dónde, cómo, cuánto el envío y la propina, cuándo llega y el enlace de la app externa.
   delivery: boolean; envio: string | null; propina: string | null;
@@ -781,6 +783,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
     nota: o.customer_note, pickupNote: tx(o.pickup_note, es), sub: money(o.subtotal_cents), tax: money(o.tax_cents), total: money(o.total_cents),
     taxL: taxes.length === 1 ? (es ? `Impuestos (${taxes[0]}%)` : `Taxes (${taxes[0]}%)`) : es ? "Impuestos" : "Taxes", count: ls.rows.reduce((a, l) => a + l.q, 0),
     subC: o.subtotal_cents, taxC: o.tax_cents, tiempos, canceladoPor: o.cancelled_by,
+    noEntregado: o.status === "cancelled" && o.enc && esNoEntrega(o.cxr) ? o.cxr : null,
     cxNeg: o.status === "cancelled" && o.cancelled_by === "business" && o.det?.cxNeg ? tx(motivoCxNegTexto(o.det.cxNeg.m, o.det.cxNeg.t), es) : null,
     delivery: o.mode === "delivery", envio: o.mode === "delivery" ? money(o.delivery_cents) : null, propina: o.tip_cents ? money(o.tip_cents) : null,
     servicio: o.service_fee_cents ? money(o.service_fee_cents) : null, pequeno: o.small_order_fee_cents ? money(o.small_order_fee_cents) : null,

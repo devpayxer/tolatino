@@ -1,4 +1,5 @@
 import "server-only";
+import { esNoEntrega } from "./encargo-no-entregado-comun";
 import type { PoolClient } from "pg";
 import { cobrarOperacion, pagoDe, repararPagos, soltarRetencion, type PagoVista } from "./cobros";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
@@ -248,7 +249,9 @@ export type DetallePed = Fila & {
   repartidor: { id: string; nombre: string } | null; equipo: boolean; // delivery con «Mi equipo»: quién lo lleva
   // BX · el negocio lo canceló ya aceptado: el motivo (lib/pedido-cancelar-comun.ts) y lo que DE VERDAD pasó con el dinero (leído de la base, no lo decidido):
   // efectivo · hecha (devuelto) · en_camino (devolución pendiente) · fallida · liberada (retención soltada) · retenida (sin soltar todavía).
-  cxNeg: { m: string; t: string | null; dinero: "efectivo" | "hecha" | "en_camino" | "fallida" | "liberada" | "retenida" } | null;
+  cxNeg: { m: string; t: string | null; dinero: "efectivo" | "hecha" | "en_camino" | "fallida" | "liberada" | "retenida"; monto?: number } | null; // monto: solo en un encargo que no se entregó (P-2b)
+  noEntrega: import("./encargo-no-entregado").VistaNoEntrega | null; // P-2b · un encargo en camino: cuánto vuelve si no se pudo entregar
+  sinQuien: "apagada" | "sin_repartidor" | null; // P-2b · un encargo con entrega por aceptar y hoy nadie que lo lleve
   personal: Array<import("./encargos").Personalizado>; // P-2 · lo que pidió el cliente en un encargo (texto y foto), por línea (lineas[].id)
   resena: import("./resena-pedir").EstadoPedir | null; // 9n-2 · «Pedir reseña» (solo en un pedido entregado)
   // 9n · El código de recogida (solo el negocio lo ve), la prueba de la entrega, la oferta abierta y los mensajes del repartidor al cliente.
@@ -268,6 +271,11 @@ async function dineroCxNeg(opId: string): Promise<"efectivo" | "hecha" | "en_cam
   // R3 · «En camino» solo con una devolución pendiente de verdad. Cobro capturado sin devolución, cobro fallido o cualquier otro caso: lo revisa el equipo.
   if (p.pend) return "en_camino";
   return "fallida";
+}
+/* P-2b · Un encargo que no se entregó: su devolución puede ser de una parte (el envío y la propina se quedan). Lo que dice sale de su llave. */
+async function dineroNoEntrega(opId: string): Promise<{ dinero: "hecha" | "en_camino" | "fallida"; monto: number }> {
+  const d = await (await import("./encargo-no-entregado")).comoQuedo(opId);
+  return { dinero: d.e === "fallida" || d.e === "en_camino" ? d.e : "hecha", monto: d.monto };
 }
 export async function pedidoNegocio(negocio: string, numero: string): Promise<DetallePed | null> {
   if (!/^\d{1,12}$/.test(numero)) return null;
@@ -313,6 +321,7 @@ export async function pedidoNegocio(negocio: string, numero: string): Promise<De
     delivered: (q) => (pago ? { es: `Entregado${q ? ` · ${q}` : ""}`, en: `Delivered${q ? ` · ${q}` : ""}` } : { es: `Entregado · cobrado en efectivo${q ? ` · ${q}` : ""}`, en: `Delivered · paid in cash${q ? ` · ${q}` : ""}` }),
     tracking: (q) => ({ es: `Enlace de seguimiento${q ? ` · ${q}` : ""}`, en: `Tracking link${q ? ` · ${q}` : ""}` }),
     driver_unassigned: (q) => ({ es: `Sin repartidor${q ? ` · ${q}` : ""}`, en: `Driver removed${q ? ` · ${q}` : ""}` }),
+    not_delivered: (q) => ({ es: `No se pudo entregar${q ? ` · ${q}` : ""}`, en: `Could not deliver${q ? ` · ${q}` : ""}` }),
     picked_up: (q) => (pago ? { es: `Entregado${q ? ` · ${q}` : ""}`, en: `Delivered${q ? ` · ${q}` : ""}` } : { es: `Entregado · pagó en el local${q ? ` · ${q}` : ""}`, en: `Delivered · paid at the store${q ? ` · ${q}` : ""}` }),
     expired: () => (o.enc ? SIN_CONTESTAR : { es: "Nadie contestó en 10 minutos", en: "No reply in 10 minutes" }),
     cancelled: (q) => (q ? { es: `Cancelado por ${q}`, en: `Cancelled by ${q}` } : { es: "Lo canceló el cliente", en: "Cancelled by the client" }),
@@ -327,7 +336,9 @@ export async function pedidoNegocio(negocio: string, numero: string): Promise<De
     lineas: ls.rows.map((l) => ({ id: l.id, q: l.q, name: l.name, opts: (Array.isArray(l.options) ? l.options : []).map((x) => x.o), nota: l.instructions, cents: l.total })),
     tl: ev.rows.map((e) => ({ t: (T[e.kind] ?? (() => e.note ?? { es: e.kind, en: e.kind }))(e.quien), at: hora(hm2m(e.at)) })),
     pago, repartidor: o.rid && o.rnombre ? { id: o.rid, nombre: o.rnombre } : null, equipo: o.equipo, rep9n,
-    cxNeg: o.status === "cancelled" && o.cancelled_by === "business" && o.details?.cxNeg ? { m: String(o.details.cxNeg.m), t: o.details.cxNeg.t ?? null, dinero: await dineroCxNeg(o.id) } : null,
+    cxNeg: o.status === "cancelled" && o.cancelled_by === "business" && o.details?.cxNeg ? { m: String(o.details.cxNeg.m), t: o.details.cxNeg.t ?? null, ...(esNoEntrega(o.details.cxNeg.m) ? await dineroNoEntrega(o.id) : { dinero: await dineroCxNeg(o.id) }) } : null,
+    noEntrega: o.enc && o.mode === "delivery" && o.status === "confirmed" && o.stage === "on_the_way" ? await (await import("./encargo-no-entregado")).vistaNoEntrega(o.id, negocio) : null,
+    sinQuien: o.enc && o.mode === "delivery" && o.status === "pending" ? await (await import("./encargo-no-entregado")).sinQuienLoLleve(negocio) : null,
     ...(o.mode === "delivery" ? await (async () => { const P = await import("./drive-panel"); return { drive: await P.driveDePedido(negocio, numero), driveAntes: o.status === "pending" ? await P.driveAntesDeAceptar(negocio, numero) : null, driveNo: await P.drivePorQueNo(negocio, numero) }; })() : { drive: null, driveAntes: null, driveNo: null }),
     personal: o.enc ? await (await import("./encargos")).leerPersonalizado(o.id, { negocio }) : [],
     resena: o.status === "done" ? await (await import("./resena-pedir")).estadoPedirResena(negocio, numero) : null,

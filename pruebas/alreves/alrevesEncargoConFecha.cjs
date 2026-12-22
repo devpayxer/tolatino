@@ -6,6 +6,7 @@ const R = ENT.RAIZ, G = 'encargoConFecha';
 const E = 'apps/web/lib/encargos.ts', F = 'apps/web/lib/fotos-privadas.ts', B = 'apps/web/lib/barrido.ts', U = 'apps/web/lib/datos/purgar.ts', M = 'packages/db/migrations/0543_encargos_con_fecha.sql', MD = 'packages/db/mapa-de-datos.json';
 const PD = 'apps/web/lib/pedir.ts', PS = 'apps/web/lib/pedidos.ts', CI = 'apps/web/lib/encargos-ciclo.ts', CN = 'apps/web/lib/pedido-cancelar.ts', AP = 'apps/web/app/panel/acciones-pedidos.ts', AE = 'apps/web/app/panel/acciones-encargos.ts', M4 = 'packages/db/migrations/0544_encargos_avisos.sql';
 const PA = 'apps/web/app/panel/acciones-apartados.ts', MV = 'packages/db/migrations/0551_encargo_vivo_con_fecha.sql';
+const NE = 'apps/web/lib/encargo-no-entregado.ts', NC = 'apps/web/lib/encargo-no-entregado-comun.ts', AP2 = 'apps/web/app/panel/acciones-pedidos.ts', AC2 = 'apps/web/lib/ayuda-cita.ts';
 const RC = 'apps/web/lib/reparto-comun.ts', RP = 'apps/web/lib/repartidor.ts', RO = 'apps/web/lib/repartidor-ofertas.ts', RA = 'apps/web/lib/repartidor-auto.ts', RT = 'apps/web/lib/ruta.ts', AY = 'apps/web/lib/ayuda.ts', RS = 'apps/web/lib/resenas.ts', MS = 'packages/db/migrations/0552_encargos_entrega.sql';
 const TA = 'apps/web/lib/apartados.ts', TE = 'apps/web/lib/apartados-encargo.ts', TP = 'apps/web/lib/encargos-panel.ts', CO = 'apps/web/app/admin/Colas.tsx', M9 = 'packages/db/migrations/0549_encargos_tiendas_codigo.sql';
 const casos = [
@@ -162,6 +163,25 @@ const casos = [
   [G, CO, 'h.encargo ? E2("Hablamos', 'false ? E2("Hablamos'],
   [G, MD, "'com_post', 'help', 'support'", "'com_post', 'support'"],
   [G, RS, 'then o.scheduled_at + interval', 'then o.sent_at + interval'],
+  // «No se pudo entregar»: de más, de menos, sin candado o al revés, antes de su franja, sin mirar el monto ni la disputa, otra llave, sin anotar, sin quién lo
+  // dice, el barrido que devuelve el resto y sin permiso.
+  [G, NC, 'queda - x.envio - x.propina', 'queda - x.envio'],
+  [G, NC, 'm === "enc_no_llevado" ? queda', 'm === "enc_no_llevado" ? x.cobrado'],
+  [G, NE, 'devuelto: p.ref + pend', 'devuelto: p.ref'],
+  [G, NE, 'const p = await cuentaDe(c, o0.id, true);', 'const p = await cuentaDe(c, o0.id, false);'],
+  [G, NE, 'from operations o where o.id = $1::bigint for update of o`', 'from operations o where o.id = $1::bigint`'],
+  [G, NE, 'if (m === "enc_nadie" && !o.empezo) return no(', 'if (false) return no('],
+  [G, NE, 'if (Number(x.visto) !== monto) return', 'if (false) return'],
+  [G, NE, 'from disputes where payment_id', 'from refunds where payment_id'],
+  [G, NE, '`pcx-${op}`', '`nent-${op}-${Date.now()}`'],
+  [G, NE, 'if (!an.ok) throw new Alto(an.msg);', 'if (!an.ok) return null;'],
+  [G, NE, 'Lo dice ${q', 'Cerrado ${q'],
+  [G, E, "        and coalesce(o.cancel_reason, '') not in ${NO_ENTREGA_SQL}\n", ''],
+  [G, AP2, 'if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cerrar', 'if (false) return no("Cerrar'],
+  // La foto de la ayuda a su plazo.
+  [G, AC2, " or m.url = '/api/medios/privada/' || m.id::text)", ')'],
+  [G, AC2, 'if (!llave || (await fotoAyudaEnUso(m.id, m.url))) return;', 'if (!llave) return;'],
+  [G, AC2, 'where l.media_id = $1::uuid', 'where false and $1::uuid is null'],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

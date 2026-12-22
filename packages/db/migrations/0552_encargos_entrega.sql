@@ -7,7 +7,11 @@
 --   · operations_encargo_purga: con la cuenta borrada, la dirección de un encargo vivo espera a que termine (como la 0493 y la 0543): la fila no cambia, la
 --     purga queda incompleta y el barrido la repite.
 -- compatible: la app anterior no guarda encargos con entrega; estos disparadores solo miran esos y dejan pasar todo lo demás. No toca filas.
--- Vuelta atrás: apagar productos.encargos y dejar terminar los vivos. Idempotente. Nada se borra.
+-- Vuelta atrás: la app anterior NO puede terminar un encargo con entrega (no pone la prueba ni sabe cobrarlo antes de salir). ANTES de volver: apagar
+--   productos.encargos en Sistema › Interruptores y terminar o cancelar los que sigan vivos, que son:
+--     select o.number, o.business_id, e.fecha, o.status, o.stage from operation_encargos e join operations o on o.id = e.operation_id
+--      where e.modo = 'delivery' and o.status in ('pending', 'confirmed') order by e.fecha, o.id;
+--   Con la lista vacía se vuelve. Idempotente. Nada se borra.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';

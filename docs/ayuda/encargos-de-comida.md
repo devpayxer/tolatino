@@ -30,7 +30,9 @@ referencia. Se recoge en el negocio o, si ese negocio lleva con su propio equipo
 | Ya pasó la hora límite | Empezó la preparación: solo lo puede cancelar el negocio, y te devuelve lo cobrado. |
 | Tu carrito mezcla encargos y platos de hoy | Todo sale completo para el día que elijas. |
 | Con entrega | Solo con tarjeta. Se retiene todo (con envío y propina) y se cobra todo cuando el negocio acepta. Se entrega en la mano, con tu código o una foto; no se deja en la puerta. |
-| Nadie abre | El negocio decide: otro intento ese día, entregarlo en su mostrador o cancelarlo si todavía se puede. El envío y la propina no se devuelven por un viaje que se hizo. |
+| Nadie abre | El negocio decide: otro intento ese día, entregarlo en su mostrador o marcar **No se pudo entregar**. Si marca que nadie lo recibió, te vuelve todo (con el impuesto y el cargo de servicio) menos el envío y la propina: el viaje se hizo. |
+| El negocio no pudo llevarlo (un accidente, se dañó) | Te vuelve todo lo que pagaste, con el envío y la propina. |
+| No estás de acuerdo con que «nadie lo recibió» | Abre tu pedido › **Ayuda con el pedido** (hasta 7 días). El negocio contesta y, si no, lo revisa To'Latino. |
 | Tu dirección queda fuera de la zona o no está en el mapa | No se puede encargar con entrega: se dice por qué. Elige recoger o cambia la dirección. |
 | Quieres cambiar la dirección | Mientras sea gratis cancelar, cancela y encarga otra vez. |
 | La franja pasó y no ha salido | Tu pedido lo dice. Escribe o llama al negocio y, si no llega, abre **Ayuda con el pedido › No me llegó** (hasta 7 días). |
@@ -75,7 +77,9 @@ dozen or by the pack and have a minimum. The business may ask for a text (for ex
 | The deadline has passed | Preparation started: only the business can cancel, and you get back what was charged. |
 | Your cart mixes special orders and regular dishes | Everything comes together on the day you pick. |
 | With delivery | Card only. Everything is held (fee and tip included) and all of it is charged when the business accepts. Handed to you, with your code or a photo; never left at the door. |
-| Nobody opens | The business decides: another try that day, hand it over at its counter, or cancel if still possible. Fee and tip are not refunded for a trip that was made. |
+| Nobody opens | The business decides: another try that day, hand it over at its counter, or mark **Could not deliver**. If it marks that nobody received it, you get everything back (tax and service fee included) except the delivery fee and tip: the trip was made. |
+| The business could not deliver it (an accident, damage) | You get back everything you paid, delivery fee and tip included. |
+| You disagree that “nobody received it” | Open your order › **Order help** (up to 7 days). The business replies and, if not, To'Latino reviews it. |
 | Your address is outside the zone or not on the map | Delivery cannot be ordered and you are told why. Choose pickup or change the address. |
 | You want to change the address | While cancelling is free, cancel and order again. |
 | The window passed and it has not left | Your order says so. Message or call the business and, if it does not arrive, open **Help with this order › It never arrived** (up to 7 days). |

@@ -5,7 +5,7 @@
 //  6. Cancelar o no poder entregar devuelve todo, una vez.  8. Sin día, «Listo» o cobro no sale ni se entrega: por el panel, el repartidor y la base.
 //  9. El repartidor no lee lo personalizado; el panel no ve la dirección antes de aceptar; la cuenta borrada la conserva hasta terminar.
 //  10. Cambio de hora, medianoche y franja al cierre.  11. Un pedido normal no cambia. Y: se apaga la entrega, se quita al repartidor, la franja pasa sin
-//     salir, «No me llegó», sin reposición, la reseña y los avisos.
+//     salir, «No me llegó», «No se pudo entregar» (12: cuánto vuelve, una vez, quién lo dice, avisos y alerta), la foto de la ayuda a su plazo (13), sin reposición, la reseña y los avisos.
 // Datos propios (corre dos veces seguidas). Uso: node pruebas/e2e/prd2b-entrega.cjs
 const ENT = require('../lib/entorno.cjs');
 const { cargarApp } = require('../lib/ts-servidor.cjs');
@@ -24,7 +24,7 @@ const RED = { ok: false, codigo: 'red', mensaje: { es: 'x', en: 'x' } };
 const S = { 'apps/web/lib/db.ts': D, 'apps/web/lib/pagos/pasarela.ts': PAS, 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false, vistaEquipo: () => null }, 'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => null } };
 const L = (f) => cargarApp(`apps/web/lib/${f}.ts`, S);
 const PEDIR = L('pedir'), PED = L('pedidos'), CXN = L('pedido-cancelar'), CICLO = L('encargos-ciclo'), PANEL = L('encargos-panel'), MARG = L('margenes'), MC = L('margenes-calculo'), REP = L('repartidor'), OF = L('repartidor-ofertas'),
-  AUTO = L('repartidor-auto'), RUTA = L('ruta'), DRIVE = L('drive-despacho'), AYU = L('ayuda'), RES = L('resenas'), AV = L('avisos'), COMUN = L('encargos-comun'), PURGA = L('datos/purgar'), FP = L('fotos-privadas');
+  AUTO = L('repartidor-auto'), RUTA = L('ruta'), DRIVE = L('drive-despacho'), AYU = L('ayuda'), NOENT = L('encargo-no-entregado'), COB = L('cobros'), ENCS = L('encargos'), ATX = L('admin-tx'), RES = L('resenas'), AV = L('avisos'), COMUN = L('encargos-comun'), PURGA = L('datos/purgar'), FP = L('fotos-privadas');
 
 const persona = async (n) => { const id = (await q1(`insert into users (phone, first_name, last_name) values ($1, $2, 'Prd2b') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1), n])).id;
   await q(`update users set home_city_id = 'hzl' where id = $1::uuid`, [id]); return id; };
@@ -41,6 +41,7 @@ const alDia = async (n, min = 0) => { const c = await db.connect(); try { await 
 const lanza = async (f, hint) => { const c = await db.connect(); try { await c.query('begin'); await c.query(`select set_config('tl.acceso', 'sistema:prueba', true)`); await f(c); return false; } catch (e) { return !hint || e.hint === hint ? true : `${e.hint}: ${e.message}`; } finally { await c.query('rollback'); c.release(); } };
 
 (async () => {
+  let subida, mal;
   try {
     const RC = await MARG.reglaCargos(db, 'hzl'), PTO = 'POINT(-75.9746 40.9584)';
     await q(`insert into businesses (id, city_id, category_id, name, status, modules_on, geo, address) values ($1, 'hzl', 'NEG-FOOD', $2, 'active', '{menu,pedidos}', st_geogfromtext($3), '1 W Broad St, Hazleton, PA 18201')`, [B, `Pasteles ${RUN}`, PTO]);
@@ -189,9 +190,9 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
     console.log('La foto de lo que llegó mal');
     {
     const entregado = async (u) => { const n = await listoHoy(u, 5); for (const p of ['encamino', 'entregado']) { const r = await PED.cambiarPaso(B, n, p, DU); if (!r.ok) throw new Error(r.msg.es); } return n; };
-    const subida = async (u, x = {}) => { const id = crypto.randomUUID(), priv = x.priv ?? true;
+    subida = async (u, x = {}) => { const id = crypto.randomUUID(), priv = x.priv ?? true;
       await q(`insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, private, rev_sin_c2) values ($1::uuid, 'user', $2::text, $3, 10, 10, $2::text::uuid, $4, $5, $5)`, [id, u, priv ? FP.urlPrivada(id) : `/medios/n/${id}.jpg`, x.st ?? 'visible', priv]); return id; };
-    const mal = (u, n, foto, reason = 'danado') => AYU.pedirAyuda(u, n, { reason, items: [{ n: 'Pastel', q: 1 }], wants: 'devolver', body: SECRETO, foto }), nAyudas = async () => (await q1(`select count(*)::int as n from help_requests where business_id = $1`, [B])).n;
+    mal = (u, n, foto, reason = 'danado') => AYU.pedirAyuda(u, n, { reason, items: [{ n: 'Pastel', q: 1 }], wants: 'devolver', body: SECRETO, foto }); const nAyudas = async () => (await q1(`select count(*)::int as n from help_requests where business_id = $1`, [B])).n;
     const g1 = await entregado(U), g2 = await entregado(U), F1 = await subida(U), hA = await nAyudas();
     const malas = [await mal(U, g1, await subida(U2)), await mal(U, g1, await subida(U, { priv: false })), await mal(U, g1, await subida(U, { st: 'review' })), await mal(U, g1, 'no-es-una-foto'), await mal(U, g1, F1, 'frio'), await mal(U2, g1, await subida(U2))];
     ok(malas.every((x) => !x.ok && x.msg.en) && (await nAyudas()) === hA, 'ajena, pública, en revisión, sin forma, en otro motivo o en el pedido de otra persona: no, y no queda una ayuda a medias', malas);
@@ -227,6 +228,66 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
     ok(y.status === 'cancelled' && y.ref === y.total && y.devs === 1 && y.envio === 400 && det.entrega.to === null && det.telCliente === null, 'quien encargó: envío y propina incluidos; el panel deja de ver la dirección', y);
     const c2 = await listoHoy(U, 6), as2 = await REP.asignarRepartidor(B, c2, R2.id, DU); await Promise.all([1, 2].map(() => CXN.cancelarAceptadoNegocio({ negocio: B, numero: c2, userId: DU, motivo: 'agotado', texto: '', puedeDrive: true }))); y = await estado(c2);
     ok(as2.ok && y.status === 'cancelled' && y.ref === y.total && y.devs === 1 && (await avisos(c2, 'drv_ord_cx')).length === 1 && (await avisos(c2, 'enc_cx_neg')).length === 1, 'el negocio no puede entregar: lo mismo, y el repartidor se entera', [as2, y]);
+
+    console.log('12 · Salió y no se pudo entregar');
+    { const salio = async (n, propina = true) => { const r = await pedir(U, dia(n), { sinPropina: !propina }); if (!r.ok) throw new Error(r.msg.es); await PED.cambiarPaso(B, r.numero, 'aceptar', DU); await alDia(r.numero, 40); await PED.cambiarPaso(B, r.numero, 'listo', DU); const s = await REP.asignarRepartidor(B, r.numero, R2.id, DU), g = await REP.pasoRepartidor(R2.u, r.numero, 'recogi'); if (!s.ok || !g.ok) throw new Error(JSON.stringify([s, g])); return r.numero; };
+    const cierra = (n, motivo, visto, neg = B) => NOENT.noEntregado({ negocio: neg, numero: n, userId: DU, motivo, visto }), ve = async (n) => (await PED.pedidoNegocio(B, n)).noEntrega;
+    const viejo = (n) => q(`update operations set updated_at = now() - interval '10 minutes' where number = $1`, [n]);
+    const n1 = await salio(5); let v0 = await ve(n1), a0 = await estado(n1); const FUERA = a0.envio + a0.propina;
+    ok(v0.empezo === false && v0.negocio === a0.total && v0.nadie === a0.total - FUERA && a0.envio === 400 && a0.propina === 360, `el panel enseña cuánto vuelve: total ${a0.total}, nadie lo recibió ${v0.nadie}, no pudimos ${v0.negocio}`, v0);
+    const pronto = await cierra(n1, 'enc_nadie', v0.nadie), raro = await cierra(n1, 'agotado', v0.nadie), ajeno = await cierra(n1, 'enc_nadie', v0.nadie, 'otro-negocio');
+    ok([pronto, raro, ajeno].every((r) => !r.ok && r.msg.en) && /franja/.test(pronto.msg.es) && (await estado(n1)).status === 'confirmed', 'antes de su franja, con otro motivo o desde otro negocio: no', [pronto, raro, ajeno]);
+    await alDia(n1, -5); await REP.problemaRepartidor(R2.u, n1, 'noresponde', ''); const mal1 = await cierra(n1, 'enc_nadie', a0.total);
+    ok(!mal1.ok && mal1.cambio === v0.nadie && (await estado(n1)).devs === 0, 'con otro monto del que se calcula no se hace nada y se dice el nuevo', mal1);
+    const gan0 = (await REP.misGanancias(R2.u))[0] ?? { entregas: 0, propinas: 0 }, dos = await Promise.all([cierra(n1, 'enc_nadie', v0.nadie), cierra(n1, 'enc_nadie', v0.nadie)]); y = await estado(n1);
+    ok(dos.every((r) => r.ok) && dos.filter((r) => r.ya).length === 1 && y.status === 'cancelled' && y.ref === a0.total - FUERA && y.devs === 1 && y.pago === 'partially_refunded', `nadie lo recibió: vuelven ${y.ref} de ${y.total} (se quedan envío y propina), una vez con dos toques`, [dos, y]);
+    const ev1 = (await q1(`select note from operation_events where operation_id = $1::bigint and kind = 'not_delivered'`, [y.id])).note, au = await q(`select after, actor_id from audit_entries where action = 'pedido.no_entregado' and target_id = $1`, [y.id]);
+    ok(/Lo dice Duena; Repo avisó a las \d\d:\d\d que nadie contestaba/.test(ev1.es) && au.length === 1 && au[0].actor_id === DU && au[0].after.repartidor.rep === 'Repo' && au[0].after.devuelve === y.ref, `queda quién lo dice: «${ev1.es}»`, [ev1, au]);
+    const w1 = await avisos(n1, 'enc_no_entregado'); ok(w1.length === 1 && w1[0].body.includes(`$${(y.ref / 100).toFixed(2)}`) && /envío y la propina no se devuelven/.test(w1[0].body) && /Ayuda con el pedido/.test(w1[0].body) && !/[{}]|\.\./.test(w1[0].body) && (await avisos(n1, 'drv_ord_cx')).length === 1, `el aviso: «${w1[0]?.body}»`, w1);
+    await viejo(n1); await ENCS.barrerEncargosSinDevolver(); await CICLO.barrerEncargos(); const cx1 = await CXN.cancelarAceptadoNegocio({ negocio: B, numero: n1, userId: DU, motivo: 'agotado', texto: '', puedeDrive: true }), en1 = await PED.cambiarPaso(B, n1, 'entregado', DU), rp1 = await REP.pasoRepartidor(R2.u, n1, 'entregado', undefined, { codigo: '0000' }); y = await estado(n1);
+    ok(!cx1.ok && !en1.ok && !rp1.ok && y.ref === a0.total - FUERA && y.devs === 1, 'ni el barrido, ni cancelar, ni «Entregado» después mueven más dinero', [cx1, en1, rp1, y]);
+    const gan1 = (await REP.misGanancias(R2.u))[0]; const lib1 = (await L('repartidor-ganancias').misGananciasLibro(R2.u)).entregasFijo; ok(gan1.propinas === gan0.propinas + a0.propina && gan1.entregas === gan0.entregas && lib1.propinasHoy === gan1.propinas && lib1.hoy === gan1.entregas && (await REP.misEntregas(R2.u)).every((e) => e.numero !== n1), 'el repartidor queda libre y su propina, que se cobró, le cuenta', [gan0, gan1]);
+    const pn1 = await PED.pedidoNegocio(B, n1), pu1 = await PEDIR.pedidoDe(U, n1, 'es'), tx1 = (await ATX.listaTx({ id: DU, cities: ['hzl'], puede: () => true }, ATX.leerFiltrosTx({ q: n1 })).catch((e) => ({ e: e.message })));
+    ok(pn1.cxNeg.m === 'enc_nadie' && pn1.cxNeg.dinero === 'hecha' && pn1.cxNeg.monto === y.ref && pn1.entrega.to === null && pu1.noEntregado === 'enc_nadie' && pu1.cxNeg === 'Nadie lo recibió', 'el panel y su pedido dicen el motivo y lo que volvió', [pn1.cxNeg, pu1.cxNeg]);
+    ok(JSON.stringify(tx1).includes('"noEnt":"enc_nadie"'), 'el Super Admin ve el motivo en Transacciones', JSON.stringify(tx1).slice(0, 300));
+    const ay1 = await AYU.ayudaDePedido(U, n1), mm = await AYU.pedirAyuda(U, n1, { reason: 'frio', items: [{ n: 'Pastel', q: 1 }], wants: 'devolver' }), rr = await AYU.pedirAyuda(U, n1, { reason: 'nollego', wants: 'reponer' }), si = await AYU.pedirAyuda(U, n1, { reason: 'nollego', wants: 'devolver', body: 'Yo estaba en casa' });
+    ok(ay1.puede && ay1.noEntregado && !ay1.soloNoLlego && !mm.ok && !rr.ok && si.ok, 'si no está de acuerdo, pide ayuda (sin reposición)', [ay1, mm, rr, si]);
+
+    await AYU.responderAyuda(B, n1, 'Fuimos y nadie salió.', DU); await AYU.pedirRevisionAyuda(U, n1); const col = (await q1(`select k.id::text from queue_items k join help_requests h on h.id::text = k.subject_id join operations o on o.id = h.operation_id where k.subject_kind = 'help_request' and o.number = $1`, [n1])).id;
+    const cop = await L('compa/contexto-copiloto').contextoCopiloto({ id: DU, role: 'admin', cities: [], colas: ['sop'], puede: () => true }, { cola: col }).catch((e) => ({ e: e.message }));
+    ok(/NO se repone/.test(cop?.datos?.encargo_con_fecha), 'el borrador de El Compa en Colas sabe que un encargo no se repone', cop);
+
+    const parcial = async (n, cents, manda = true) => { const pid = (await q1(`select p.id::text from payments p join operations o on o.id = p.operation_id where o.number = $1`, [n])).id, r = await D.tx((c) => COB.anotarDevolucionPago(c, { paymentId: pid, centavos: cents, por: 'business', actorId: DU, motivo: 'prueba', idem: `prd2b-${n}-${cents}` })); if (!r.ok) throw new Error(r.msg.es); if (manda) await COB.ejecutarDevolucionPago(r.id); return r.id; };
+    const n2 = await salio(6); await alDia(n2, -5); await parcial(n2, 500); v0 = await ve(n2); a0 = await estado(n2); const b2 = await cierra(n2, 'enc_no_llevado', v0.negocio); y = await estado(n2);
+    ok(v0.negocio === a0.total - 500 && v0.nadie === a0.total - 500 - FUERA && b2.ok && y.ref === y.total && y.devs === 2 && y.pago === 'refunded', `no pudimos llevarlo, con 500 ya devueltos: vuelven ${v0.negocio} más (todo)`, [v0, b2, y]);
+    const w2 = (await avisos(n2, 'enc_no_entregado'))[0]; ok(/no pudo llevarlo/.test(w2.body) && !/no se devuelven/.test(w2.body) && (await REP.misGanancias(R2.u))[0].propinas === gan1.propinas, `su aviso, y la propina devuelta no cuenta: «${w2.body}»`);
+    const n3 = await salio(6); await alDia(n3, -5); const pend = await parcial(n3, 300, false); v0 = await ve(n3); const b3 = await cierra(n3, 'enc_nadie', v0.nadie); y = await estado(n3);
+    ok(!b3.ok && y.status === 'confirmed' && y.stage === 'on_the_way' && y.devs === 1, 'con otra devolución en camino no se cierra ni se devuelve', [b3, y]);
+    await COB.ejecutarDevolucionPago(pend); const carrera = await Promise.all([cierra(n3, 'enc_nadie', v0.nadie), PED.cambiarPaso(B, n3, 'entregado', DU)]); y = await estado(n3);
+    ok(carrera.filter((r) => r.ok).length === 1 && (carrera[0].ok ? y.status === 'cancelled' && y.ref === 300 + v0.nadie : y.status === 'done' && y.ref === 300), `«No se pudo entregar» y «Entregado» a la vez: gana uno (${y.status})`, [carrera, y]);
+    const n4 = await salio(6); await alDia(n4, -5); v0 = await ve(n4); a0 = await estado(n4); const real = PAS.pasarela.devolver; PAS.pasarela.devolver = async () => ({ ok: false, codigo: 'charge_disputed' }); const b4 = await cierra(n4, 'enc_nadie', v0.nadie); PAS.pasarela.devolver = real; await viejo(n4); await ENCS.barrerEncargosSinDevolver(); y = await estado(n4);
+    ok(b4.ok && b4.devolucion.e === 'fallida' && y.status === 'cancelled' && y.ref === 0 && (await PED.pedidoNegocio(B, n4)).cxNeg.dinero === 'fallida' && (await q1(`select count(*)::int as n from money_alerts where kind = 'refund_stuck' and business_id = $1`, [B])).n >= 1, 'si el banco dice que no, se dice, el equipo se entera y no se devuelve de más', [b4, y]);
+
+    const n5 = await salio(6), cuenta5 = async () => [(await avisos(n5, 'biz_enc_camino')).length, (await q1(`select count(*)::int as n from money_alerts where kind = 'encargo_stuck' and subject_id = 'encargo:' || $1`, [(await estado(n5)).id])).n].join();
+    await alDia(n5, -175); await CICLO.barrerEncargos(); const c0 = await cuenta5(); await alDia(n5, -181); await Promise.all([CICLO.barrerEncargos(), CICLO.barrerEncargos()]); await CICLO.barrerEncargos(); const c1b = await cuenta5(); await alDia(n5, -25 * 60 - 1); await CICLO.barrerEncargos(); await CICLO.barrerEncargos(); const c2b = await cuenta5(), w5 = await avisos(n5, 'biz_enc_camino');
+    ok(c0 === '0,0' && c1b === '1,0' && c2b === '1,1' && !/[{}]/.test(w5[0].body), `sigue en camino: a las 2 horas el negocio, una vez; a las 24, el equipo: «${w5[0]?.body}»`, [c0, c1b, c2b]);
+    v0 = await ve(n5); await cierra(n5, 'enc_no_llevado', v0.negocio); await CICLO.barrerEncargos(); ok((await q1(`select n.action from money_alert_notes n join money_alerts a on a.id = n.alert_id where a.subject_id = 'encargo:' || $1 order by n.id desc limit 1`, [(await estado(n5)).id]))?.action === 'resuelta_sola', 'al cerrarlo, la alerta se cierra sola');
+
+    const p7 = await pedir(U, dia(8), { sinPropina: true }), s0 = (await PED.pedidoNegocio(B, p7.numero)).sinQuien; await q(`update delivery_settings set delivery = false where business_id = $1`, [B]); const s1b = (await PED.pedidoNegocio(B, p7.numero)).sinQuien; await q(`update delivery_settings set delivery = true where business_id = $1`, [B]);
+    await q(`update delivery_drivers set status = 'removed', removed_at = now(), online = false where business_id = $1 and status = 'active'`, [B]); const s2b = (await PED.pedidoNegocio(B, p7.numero)).sinQuien; await q(`update delivery_drivers set status = 'active', removed_at = null, online = true where id = $1::bigint`, [R2.id]); const ac7 = await PED.cambiarPaso(B, p7.numero, 'aceptar', DU);
+    ok(s0 === null && s1b === 'apagada' && s2b === 'sin_repartidor' && ac7.ok, 'antes de aceptar sin quien lo lleve, el panel lo advierte y no lo impide', [s0, s1b, s2b, ac7]);
+    await q(`update delivery_settings set pickup = false where business_id = $1`, [B]); const fp = await PEDIR.fechasEncargo(B, lin, { modo: 'pickup' }), fn = await PEDIR.fechasEncargo('no-existe', lin, { modo: 'pickup' }); await q(`update delivery_settings set pickup = true where business_id = $1`, [B]);
+    ok(!fp.ok && fp.sinRecoger === true && !fn.ok && !fn.sinRecoger, 'el servidor dice claro cuándo no hay recoger, y no lo confunde con otro fallo', [fp, fn]); }
+
+    console.log('13 · La foto de la ayuda, a su plazo');
+    { const sacadas = [], medios = { mediosListos: () => true, borrarObjeto: async (k) => { sacadas.push(k); }, leerObjeto: async () => { throw new Error('almacenamiento 404: NoSuchKey'); }, existeObjeto: async () => false }, AC = cargarApp('apps/web/lib/ayuda-cita.ts', { ...S, 'apps/web/lib/medios.ts': medios });
+    const conFoto = async () => { const n = await listoHoy(U2, 9); for (const p of ['encamino', 'entregado']) await PED.cambiarPaso(B, n, p, DU); const id = await subida(U2), h = await mal(U2, n, id); if (!h.ok) throw new Error(h.msg.es); return { id, h: (await q1(`select h.id::text from help_requests h join operations o on o.id = h.operation_id where o.number = $1`, [n])).id, n }; };
+    const cerrar = (h, d) => q(`update help_requests set status = 'resolved', resolution = 'Listo', resolved_at = now() - make_interval(days => $2::int) where id = $1::bigint`, [h, d]), queda = async (id) => (await q1(`select url, status, purged_at from media where id = $1::uuid`, [id]));
+    const f1 = await conFoto(), f2 = await conFoto(), f3 = await conFoto(), dias = (await q1(`select cfg_int('sp_fotos_ayuda_dias') as n`)).n; await cerrar(f1.h, dias + 1); await cerrar(f2.h, dias - 1); await cerrar(f3.h, dias + 1);
+    const linea = (await q1(`select l.id::text from operation_lines l join operations o on o.id = l.operation_id where o.number = $1 limit 1`, [f3.n])).id, kr = await db.connect(); await kr.query('begin'); await kr.query('set local session_replication_role = replica'); await kr.query(`update operation_line_encargo set texto = null, media_id = $2::uuid where line_id = $1::bigint`, [linea, f3.id]); await kr.query('commit'); kr.release();
+    await AC.purgarFotosAyuda(); const g1 = await queda(f1.id), g2 = await queda(f2.id), g3 = await queda(f3.id), base1 = FP.llavePrivada(f1.id);
+    ok(g1.url === 'privado/borrada' && g1.status === 'removed' && !!g1.purged_at && sacadas[0] !== undefined && sacadas.includes(base1) && sacadas.some((k) => k.startsWith(`privado/o/${f1.id}.w`)), 'pasado el plazo, la foto y sus variantes salen del almacén', [g1, sacadas.slice(0, 6)]);
+    ok(!g2.purged_at && !g3.purged_at && !sacadas.some((k) => k.includes(f2.id) || k.includes(f3.id)), 'antes del plazo, o si otra cosa la usa, no', [g2, g3]); }
 
     console.log('9 · La cuenta borrada');
     const V = await persona('Borrada'), VC = await casa(V, PTO), v = await pedir(V, dia(7), { dir: VC, sinPropina: true }); await PED.cambiarPaso(B, v.numero, 'aceptar', DU);

@@ -5,7 +5,7 @@ import type { PoolClient } from "pg";
 import { cobrarOperacion } from "./cobros";
 import { cfgSql, valor } from "./config";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
-import { encargoEnSuDiaSql, KIND_REPARTO, NUM_REPARTO, repartoSql } from "./reparto-comun";
+import { encargoEnSuDiaSql, KIND_REPARTO, NUM_REPARTO, propinaSinEntregar, repartoSql } from "./reparto-comun";
 import type { ResultadoId } from "./alcohol-id";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
 
@@ -398,9 +398,9 @@ export async function problemaRepartidor(userId: string, numero: string, motivo:
 /* Ganancias (repartidor del negocio: solo registro): entregas, propinas y efectivo por día, 14 días. */
 export async function misGanancias(userId: string) {
   return (await db().query<{ dia: string; entregas: number; propinas: number; efectivo: number }>(
-    `select to_char((o.done_at at time zone c.timezone)::date, 'YYYY-MM-DD') as dia, count(*)::int as entregas, coalesce(sum(o.tip_cents), 0)::int as propinas, coalesce(sum(o.cash_collected_cents), 0)::int as efectivo
+    `select to_char((coalesce(o.done_at, o.cancelled_at) at time zone c.timezone)::date, 'YYYY-MM-DD') as dia, (count(*) filter (where o.status = 'done'))::int as entregas, coalesce(sum(o.tip_cents), 0)::int as propinas, coalesce(sum(o.cash_collected_cents), 0)::int as efectivo
        from operations o join delivery_drivers d on d.id = o.driver_id join cities c on c.id = o.city_id
-      where d.user_id = $1 and o.kind in ${KIND_REPARTO} and o.status = 'done' and o.done_at > now() - interval '14 days'
+      where d.user_id = $1 and o.kind in ${KIND_REPARTO} and (o.status = 'done' and o.done_at > now() - interval '14 days' or ${propinaSinEntregar} and o.cancelled_at > now() - interval '14 days')
       group by 1 order by 1 desc`, [userId])).rows;
 }
 

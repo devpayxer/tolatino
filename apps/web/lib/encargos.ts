@@ -1,4 +1,5 @@
 import "server-only";
+import { NO_ENTREGA_SQL } from "./encargo-no-entregado-comun";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { esAlcoholSql } from "./alcohol-comun";
@@ -323,7 +324,8 @@ export async function devolverEncargo(opId: string, actorId: string | null): Pro
 }
 
 /* El barrido (lib/barrido.ts, cada minuto): un encargo que ya no va (cancelado, rechazado o vencido) y quedó cobrado sin su devolución: la captura iba en
-   camino cuando se canceló. Solo encargos; una vez (la llave ccx-<op>; la del negocio, pcx-<op>, también cuenta). Con una disputa abierta no se toca. */
+   camino cuando se canceló. Solo encargos; una vez (la llave ccx-<op>; la del negocio, pcx-<op>, también cuenta). Con una disputa abierta no se toca.
+   P-2b · Uno que salió y no se entregó tampoco: lo que se queda (envío y propina) es a propósito (encargo-no-entregado). */
 export async function barrerEncargosSinDevolver(): Promise<number> {
   const L = (await qAcceso<{ op: string }>({ sistema: "encargos" },
     `select o.id::text as op from operation_encargos e join operations o on o.id = e.operation_id
@@ -331,6 +333,7 @@ export async function barrerEncargosSinDevolver(): Promise<number> {
       where e.fecha > (now() - interval '60 days')::date and o.status in ('cancelled', 'declined', 'expired') and o.updated_at < now() - interval '2 minutes'
         and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) in ('ccx-' || o.id, 'pcx-' || o.id)))
         and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted'))
+        and coalesce(o.cancel_reason, '') not in ${NO_ENTREGA_SQL}
       order by o.updated_at, o.id limit 50`)).rows;
   let n = 0;
   const B = new (await import("./barrido-uno")).Fallos("encargosSinDevolver");

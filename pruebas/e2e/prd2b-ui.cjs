@@ -160,6 +160,29 @@ const esperaEst = async (n, v) => { let x; for (let i = 0; i < 60; i++) { x = es
     ok(await pide(ad) === 200 && Number(sql(`select count(*) from audit_entries where action = 'fotos.privada.ver' and target_id = '${H[1]}'`)) >= 1, 'con el caso abierto la ve, y queda constancia');
     await clic(ad.getByRole('button', { name: 'Resolver con un mensaje' })); await verV(ad.getByText(/te va a escribir para acordar/)); ok(!/te reponen/.test(await dice(ad)), 'las respuestas de un encargo no prometen reposición');
     await ad.goto(B + `/admin/transacciones?tab=enc&q=${E}`); await verV(ad.getByText(/Entrega para el .*2:00 PM–3:00 PM/)); await foto(ad, 'foto-transacciones-d');
+    console.log('H · salió y no se pudo entregar');
+    const ruta = async (n) => { await PED.cambiarPaso(N, n, 'aceptar', DUE); await alDia(n, -10); for (const p of ['listo', 'encamino']) { const x = await PED.cambiarPaso(N, n, p, DUE); if (!x.ok) throw new Error(x.msg.es); } };
+    await h.goto(B + `/panel/${N}/encargos?det=ped:${E}`); await verV(det.getByRole('button', { name: /^Aceptar y cobrar / }));
+    ok(!/no tienes un repartidor activo/.test(await det.innerText()), 'con repartidor, sin advertencia');
+    sql(`update delivery_drivers set status = 'invited' where id = ${DRV}`); await h.reload(); await verV(det.getByText(/hoy no tienes un repartidor activo/));
+    ok(await vis(det.getByRole('button', { name: /^Aceptar y cobrar / })) !== null, 'sin repartidor lo advierte y deja aceptar'); await foto(h, 'panel-sin-repartidor-d', false);
+    sql(`update delivery_drivers set status = 'active' where id = ${DRV}`); await ruta(E);
+    const din = sql(`select total_cents || '|' || (delivery_cents + tip_cents) from operations where number = '${E}'`).split('|').map(Number), usd = (c) => (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
+    for (const [p, dd, n] of [[tel, null, 'm'], [h, det, 'd']]) {
+      await p.goto(B + `/panel/${N}/hoy?det=ped:${E}`); const z = dd ?? detalleOPagina(p);
+      await clic(z.getByRole('button', { name: 'No se pudo entregar', exact: true })); await clic(z.getByText('No pudimos llevarlo', { exact: true }));
+      ok((await (await verV(z.getByRole('button', { name: /^Confirmar y devolver / }))).innerText()).includes(usd(din[0])), `${n}: no pudimos llevarlo, todo (${usd(din[0])})`);
+      await clic(z.getByText('Nadie lo recibió', { exact: true })); await verV(z.getByText(/Es todo menos el envío y la propina/));
+      const bt = await verV(z.getByRole('button', { name: /^Confirmar y devolver / })); ok((await bt.innerText()).includes(usd(din[0] - din[1])), `${n}: nadie lo recibió, menos envío y propina (${usd(din[0] - din[1])})`);
+      await bt.scrollIntoViewIfNeeded(); await foto(p, `noentregado-${n}`, false);
+    }
+    await clic(det.getByRole('button', { name: /^Confirmar y devolver / })); await verV(det.getByText(/No se pudo entregar: Nadie lo recibió/));
+    ok(/El envío y la propina no se devolvieron/.test(await det.innerText()) && est(E).startsWith('cancelled/'), 'cerrado: dice cuánto volvió'); await foto(h, 'noentregado-hecho-d', false);
+    for (const [p, n] of [[m, 'm'], [d, 'd']]) { await p.goto(B + `/pedido/${E}`); await verV(p.getByText('Tu encargo no se entregó'));
+      ok(/El envío y la propina no se devuelven/.test(await dice(p)) && await vis(p.getByRole('button', { name: 'Ayuda con el pedido' })) !== null, `${n}: su pedido dice por qué y conserva la ayuda`); await foto(p, `noentregado-cliente-${n}`); }
+    await m.goto(B + `/pedido/${E}/ayuda?de=compa`); await verV(m.getByText('No me llegó')); const op = await dice(m);
+    ok(/Problema con el pago/.test(op) && /Otro problema/.test(op) && !/Llegó tarde|Falta algo/.test(op), 'la ayuda: no me llegó, el pago u otro');
+    await ad.goto(B + `/admin/transacciones?q=${E}`); await verV(ad.getByText(/no se entregó: nadie lo recibió/)); await foto(ad, 'noentregado-transacciones-d');
     ok(!err.length, `sin errores en el navegador ${err.slice(0, 3).join(' | ')}`);
     console.log('\n✓ prd2b-ui');
   } catch (e) { console.log('  ✗', e.message); process.exitCode = 1; }

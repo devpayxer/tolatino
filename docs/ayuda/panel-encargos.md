@@ -34,7 +34,11 @@ un pedido (dueño, todo el panel, o Hoy y pedidos más Cobros).
 | Con entrega | La agenda dice **Entrega**, la franja, el código postal y las millas, quién lo lleva y a qué hora sale. La dirección completa se ve al aceptar. |
 | Marcar el camino | Primero **Listo**; el día de la entrega se asigna u ofrece el repartidor y aparece **Salió en camino**. Con el cobro pendiente no sale, y se dice. |
 | La franja pasó sin salir | La agenda y el detalle lo avisan: llévalo, entrégalo en tu local o cancélalo (se le devuelve todo). |
-| Nadie abre | El repartidor lo anota. Puedes intentar otra vez ese día, entregarlo en el mostrador o cancelarlo mientras se pueda. |
+| Nadie abre | El repartidor lo anota. Puedes intentar otra vez ese día, entregarlo en el mostrador o cerrarlo con **No se pudo entregar › Nadie lo recibió** (desde que empieza la franja): se devuelve todo menos el envío y la propina. Queda anotado quién lo dijo. |
+| Un accidente, se dañó u otra causa tuya | **No se pudo entregar › No pudimos llevarlo**: se devuelve todo. |
+| Quién puede cerrarlo | El dueño o quien tiene **Hoy y pedidos** y **Cobros**, como cancelar. Antes de confirmar ves cuánto se devuelve. No se deshace. |
+| Sigue «En camino» y ya pasó | Dos horas después de la franja te avisamos una vez; al día siguiente lo revisa el equipo de To'Latino. Márcalo **Entregado** o **No se pudo entregar**. |
+| Aceptas uno con entrega y no tienes quién lo lleve | El panel te lo advierte antes. Puedes aceptarlo: enciende la entrega o agrega un repartidor antes de su día. |
 | Ayuda de un encargo | No hay **Reponer sin costo**: devuelves el dinero o lo acuerdas con el cliente. |
 | Quién puede llevarlo | Solo tu equipo (nunca DoorDash). Necesitas tener la entrega con tu equipo y al menos un repartidor activo. |
 
@@ -82,7 +86,11 @@ money is the same as for any order (owner, whole dashboard, or Today and orders 
 | With delivery | The calendar says **Delivery**, the window, ZIP and miles, who takes it and when it leaves. The full address shows once you accept. |
 | Marking it out | **Ready** first; on delivery day you assign or offer the driver and **Out for delivery** shows. With a pending charge it cannot leave, and it says so. |
 | The window passed without leaving | The calendar and detail warn you: take it, hand it over at your store, or cancel (full refund). |
-| Nobody opens | The driver notes it. You can try again that day, hand it over at the counter, or cancel while possible. |
+| Nobody opens | The driver notes it. You can try again that day, hand it over at the counter, or close it with **Could not deliver › Nobody received it** (once the window starts): everything is refunded except the delivery fee and tip. Who said so is recorded. |
+| An accident, damage or another cause on your side | **Could not deliver › We could not deliver it**: everything is refunded. |
+| Who can close it | The owner or someone with **Today and orders** and **Payouts**, like cancelling. You see the refund before confirming. It cannot be undone. |
+| Still “On the way” and overdue | Two hours after the window we tell you once; the next day the To'Latino team looks into it. Mark it **Delivered** or **Could not deliver**. |
+| You accept one with delivery and nobody can take it | The dashboard warns you first. You can still accept: turn delivery on or add a driver before its date. |
 | Help on a special order | There is no **Replace at no cost**: refund the money or settle it with the client. |
 | Who can take it | Only your team (never DoorDash). You need delivery with your team and at least one active driver. |
 

@@ -32,3 +32,6 @@ export const detPanel = (n: string) => (esMercado(n) ? `merc:${n}` : `ped:${n}`)
    comparten la acción (servidor, bajo el candado de los tramos) y el botón de la pantalla. */
 export const PASOS_CANCELABLES = new Set(["scheduled", "waiting_counterpart", "searching", "offered", "no_driver"]);
 export const PASOS_EN_CAMINO = new Set(["accepted", "at_pickup"]);
+/* P-2b · La propina de un encargo que el repartidor llevó y nadie recibió se quedó cobrada (encargo-no-entregado): es suya, aunque la entrega no cuente.
+   Si no se llevó por otra causa, se devolvió y no cuenta. */
+export const propinaSinEntregar = `(o.status = 'cancelled' and o.cancel_reason = 'enc_nadie' and exists (select 1 from operation_encargos en where en.operation_id = o.id))`;

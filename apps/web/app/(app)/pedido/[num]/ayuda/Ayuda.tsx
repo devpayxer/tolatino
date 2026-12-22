@@ -21,7 +21,7 @@ const caja = "rounded-[18px] border border-ink/[.07] bg-white p-[15px]";
 const CON_FOTO = new Set<Motivo>(["danado", "equivocado", "falta"]); // P-2b · solo en un encargo; el servidor lo vuelve a mirar
 const POR_PLATO = new Set<Motivo>(["falta", "equivocado", "frio", "danado"]);
 
-export function Ayuda({ p, puede, delivery, repone, conFoto, soloNoLlego, lineas, plazoH, es }: { p: PedidoVista; puede: boolean; delivery: boolean; repone: boolean /* P-2b · un encargo no se repone */; conFoto: boolean; soloNoLlego: boolean; lineas: ItemAyuda[]; plazoH: number; es: boolean }) {
+export function Ayuda({ p, puede, delivery, repone, conFoto, soloNoLlego, noEntregado, lineas, plazoH, es }: { p: PedidoVista; puede: boolean; delivery: boolean; repone: boolean /* P-2b · un encargo no se repone */; conFoto: boolean; soloNoLlego: boolean; noEntregado: boolean /* P-2b · el negocio lo cerró sin entregarlo */; lineas: ItemAyuda[]; plazoH: number; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [k, setK] = useState<Motivo | null>(null), [sel, setSel] = useState<Record<string, number>>({}), [quiere, setQuiere] = useState<Quiere>("avisar");
@@ -33,11 +33,11 @@ export function Ayuda({ p, puede, delivery, repone, conFoto, soloNoLlego, lineas
     frio: ["hot", E2("Llegó frío o mal preparado", "Cold or poorly made"), E2("Dinos qué plato y qué pasó", "Tell us which dish and what happened")],
     danado: ["water", E2("Llegó dañado o derramado", "Damaged or spilled"), E2("Derramado, aplastado o con el envase roto", "Spilled, crushed or broken container")],
     tarde: ["clock", E2("Llegó tarde", "Arrived late"), E2("Después de la hora que te dijeron", "After the time they told you")],
-    nollego: ["home", E2("No me llegó", "It never arrived"), soloNoLlego ? E2("Pasó su franja y no lo tienes", "Its time window passed and you don't have it") : E2("Lo marcaron entregado y no lo tienes", "Marked delivered and you don't have it")],
+    nollego: ["home", E2("No me llegó", "It never arrived"), noEntregado ? E2("El negocio dice que no se entregó y no estás de acuerdo", "The business says it was not delivered and you disagree") : soloNoLlego ? E2("Pasó su franja y no lo tienes", "Its time window passed and you don't have it") : E2("Lo marcaron entregado y no lo tienes", "Marked delivered and you don't have it")],
     pago: ["card", E2("Problema con el pago", "Payment issue"), p.pago ? E2(`Lo que se cobró en tu ${p.pago.tarjeta ?? "tarjeta"}`, `What was charged to your ${p.pago.tarjeta ?? "card"}`) : E2("Lo que pagaste al recibir o en el local", "What you paid on delivery or in store")],
     otro: ["chat", E2("Otro problema", "Something else"), E2(`Cuéntale a ${p.negocio.nombre} qué pasó`, `Tell ${p.negocio.nombre} what happened`)],
   };
-  const keys: Motivo[] = soloNoLlego ? ["nollego"] : delivery ? ["falta", "equivocado", "frio", "danado", "tarde", "nollego", "pago", "otro"] : ["falta", "equivocado", "frio", "danado", "pago", "otro"];
+  const keys: Motivo[] = noEntregado ? ["nollego", "pago", "otro"] : soloNoLlego ? ["nollego"] : delivery ? ["falta", "equivocado", "frio", "danado", "tarde", "nollego", "pago", "otro"] : ["falta", "equivocado", "frio", "danado", "pago", "otro"];
   const porPlato = !!k && POR_PLATO.has(k), items = lineas.filter((l) => (sel[l.n] ?? 0) > 0).map((l) => ({ n: l.n, q: sel[l.n]! }));
   const pasos = !k ? [] : porPlato ? ["platos", "det"] : ["det"], step = pasos[paso] ?? "home";
   const reponer = repone && (porPlato || k === "nollego");

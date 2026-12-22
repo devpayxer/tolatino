@@ -143,6 +143,8 @@ async function contextoAyuda(s: Staff, id: string): Promise<ContextoCopiloto | n
   const tipo = KIND[h.k] ?? { es: "operación", en: "transaction" }, numero = `${/^\d/.test(h.num) ? "#" : ""}${h.num}`;
   const quePaso = h.k === "order" ? ORDEN_MOT[h.reason] ?? h.reason : motivoAyuda(ES, h.reason, h.k === "market_order" ? "merc" : h.k === "hold" ? "tienda" : h.rub);
   const quiere = h.k === "order" ? ORDEN_Q[h.wants] ?? h.wants : quiereAyuda(ES, h.wants);
+  // P-2b · Un encargo se hizo para una fecha: no se repone. El borrador lo sabe y no promete otro.
+  const encargo = h.k === "order" && !!h.encargo;
   const cuerpo = h.body ? paraModelo(h.body) : "", resp = h.reply ? paraModelo(h.reply) : "";
   const publico = [`${tipo.es} ${numero} ${negocio} ${usd(h.total)}`, h.pago > 0 ? `devolvible a la tarjeta ${usd(h.pago)}` : "", resp, h.offer ? `el negocio propuso ${usd(h.offer)}` : ""].filter(Boolean);
   // «Resolver y devolver» existe en la ficha de una ayuda que no es un pedido de comida (lo de un pedido lo arregla el negocio en el local).
@@ -151,6 +153,7 @@ async function contextoAyuda(s: Staff, id: string): Promise<ContextoCopiloto | n
     tipo: "ayuda con una operación que pasó a To'Latino (el borrador es el mensaje con el que To'Latino la RESUELVE: lo leen la persona y el negocio)",
     solicitud: { numero: h.number, que_paso: quePaso, que_pide: `${quiere}${h.amount ? ` (pide ${usd(h.amount)})` : ""}`, ...(h.k === "order" && h.items.length ? { platos: h.items.map((i) => `${i.q} × ${paraModelo(i.n, 60)}`) } : {}) },
     persona: { nombre: nombre || null, idioma: lang },
+    ...(encargo ? { encargo_con_fecha: "Es un encargo hecho para una fecha: NO se repone ni se vuelve a mandar. No prometas reponerlo; se devuelve el dinero que corresponda o se acuerda con el negocio." } : {}),
     operacion: { numero, tipo: tipo.es, negocio, ...(h.svc ? { servicio: paraModelo(h.svc, 80) } : {}), total: usd(h.total) },
     lo_que_cuenta_la_persona: cuerpo || null,
     respuesta_del_negocio: resp ? { decision: DECISION[h.decision ?? ""] ?? "respondió", texto: resp, ...(h.offer ? { propuso: usd(h.offer) } : {}) } : (h.escalated_by === "system" ? "vino directo a To'Latino" : "el negocio no respondió en 24 horas"),

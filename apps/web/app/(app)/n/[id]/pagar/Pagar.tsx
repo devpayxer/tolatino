@@ -51,7 +51,8 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuPublico; es:
   // P-2 · Con algo por encargo, el pedido entero sale para el día que se elija: para recoger o (P-2b) con entrega si el negocio y todo el pedido lo permiten.
   const hayEnc = !!cart?.some((l) => !!m.items[l.id]?.encargo), mezcla = hayEnc && !!cart?.some((l) => !m.items[l.id]?.encargo);
   const encPick = hayEnc && !!cart?.every((l) => m.items[l.id]?.pick), encDlv = hayEnc && est.encargos.entrega && !!cart?.every((l) => m.items[l.id]?.dlv);
-  const [sinRecoger, setSinRecoger] = useState(false); // lo dice el servidor: este negocio no tiene recoger
+  const [sinRecogerDe, setSinRecogerDe] = useState<string | null>(null); // el carrito para el que el servidor contestó que el negocio no tiene recoger; al cambiarlo se pregunta otra vez
+  const kCarro = `${biz}|${(cart ?? []).map((l) => `${l.id}x${l.q}`).join(",")}`, sinRecoger = sinRecogerDe === kCarro;
   const modo: Modo = hayEnc ? (encDlv && (!encPick || sinRecoger || modoG === "delivery") ? "delivery" : "pickup") : modoDe(m, modoG), dl = modo === "delivery";
   const [fe, setFe] = useState<FechasEncargo | null>(null), [diaE, setDiaE] = useState<string | null>(null), [horaE, setHoraE] = useState<string | null>(null);
   const [vueltaF, setVueltaF] = useState(0), [errF, setErrF] = useState<string | null>(null);
@@ -62,7 +63,7 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuPublico; es:
     let vivo = true;
     fechasDelEncargo(biz, (cart ?? []).map((l) => ({ item: l.id, q: l.q })), { modo: modo === "delivery" ? "delivery" : "pickup" }).then((r) => {
       if (!vivo) return;
-      if (modo === "pickup" && encDlv && (!r.ok || !r.recoge)) { setSinRecoger(true); return; }
+      if (modo === "pickup" && encDlv && (r.ok ? !r.recoge : r.sinRecoger)) { setSinRecogerDe(kCarro); return; }
       setFe(r);
       // Lo elegido se conserva si todavía se puede.
       setDiaE((d) => (r.ok && r.dias.some((x) => x.fecha === d && !x.lleno) ? d : null));

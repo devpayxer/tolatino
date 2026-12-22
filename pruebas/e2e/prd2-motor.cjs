@@ -32,7 +32,7 @@ const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela':
 const NOTA = cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') });
 const COMUN = cargar('apps/web/lib/encargos-comun.ts', { './nota-linea': NOTA });
 const vista = { on: false };
-const E = cargar('apps/web/lib/encargos.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './cobros': cobros, './config': { cfgSql: (k) => `cfg_int('${k}')` }, './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'),
+const E = cargar('apps/web/lib/encargos.ts', { './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './cobros': cobros, './config': { cfgSql: (k) => `cfg_int('${k}')` }, './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'),
   './encargos-comun': COMUN, './vista-equipo': { soloLectura: () => vista.on }, './dinero-alertas': alertas });
 const medios = { mediosListos: () => true }, V = { ANCHOS: [320, 640, 1080, 1600], cifrasGuardadas: async () => ({}), clavesVariantes: () => [] }, borde = { encolarBorde: async () => [], purgarBordeYa() {} };
 const FP = cargar('apps/web/lib/fotos-privadas.ts', { './db': D, './medios': medios, './fotos-variantes': V, './borde': borde });

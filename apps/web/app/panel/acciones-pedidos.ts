@@ -10,7 +10,7 @@ import { cambiarPaso, guardarSeguimiento, type Paso } from "@/lib/pedidos";
 import { responderAyuda } from "@/lib/ayuda";
 import type { Res } from "./acciones";
 import { centavosEnteros, MONTO_MAL, motivoDinero, MOTIVO_DEVOLUCION_MAX, usd } from "@/lib/dinero-comun";
-import type { DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
+import type { DevCancelar, DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
 
 /* Pedidos desde el panel (Panel v2 · Hoy, Clientes y Lo que vendes › Pedidos en línea). Responder y mover un pedido
    pide acceso a «Hoy y pedidos» (ord); los ajustes de Pedidos en línea, a «Lo que vendes» (cat). Cada paso queda en la
@@ -64,6 +64,16 @@ export async function pedidoCancelar(id: string, numero: string, motivo: string,
   const r = await (await import("@/lib/pedido-cancelar")).cancelarAceptadoNegocio({ negocio: a.negocio.id, numero: String(numero ?? ""), userId: a.yo.id, motivo, texto, puedeDrive: dueno });
   if (!r.ok) return { ok: false, mensaje: r.msg, ...(r.soporte ? { soporte: true } : {}) };
   return { ok: true, devolucion: r.devolucion };
+}
+
+/* P-2b · «No se pudo entregar»: cierra un encargo con entrega que ya salió (lib/encargo-no-entregado.ts decide si se puede y cuánto vuelve). Mueve dinero: el
+   mismo permiso que cancelar un pedido aceptado. visto: el monto que se confirmó en la pantalla. */
+export async function encargoNoEntregado(id: string, numero: string, motivo: string, visto: number): Promise<Res & { devolucion?: DevCancelar; cambio?: number }> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cerrar un encargo que no se entregó devuelve dinero: lo hace el dueño o quien tiene «Cobros».", "Closing an undelivered special order refunds money: the owner or someone with “Payouts” does it.");
+  const r = await (await import("@/lib/encargo-no-entregado")).noEntregado({ negocio: a.negocio.id, numero: String(numero ?? ""), userId: a.yo.id, motivo, visto });
+  return r.ok ? { ok: true, devolucion: r.devolucion } : { ok: false, mensaje: r.msg, ...(r.cambio != null ? { cambio: r.cambio } : {}) };
 }
 
 /* 9n-2 · «Pedir reseña» (L248) en un pedido entregado: el cliente recibe «¿Cómo estuvo?» (campana y, si no abre la app, SMS). Una vez por pedido. */
