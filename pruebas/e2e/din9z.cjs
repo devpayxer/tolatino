@@ -74,7 +74,7 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
   const DC = cargar('apps/web/lib/devolucion-cancelar.ts');
   const K = { CADA_MIN: 5 }, CFs = { SIN_RESPUESTA: new Set(['red', 'api_error', 'error', 'rate_limit', 'rate_limit_error', 'lock_timeout', 'idempotency_key_in_use', 'idempotency_error', 'processing']) };
   const RR = {}, RE = {}, ES = {};
-  Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': PX, './cobro-fuera': CFs,
+  Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': PX, './cobro-fuera': CFs,
     './avisos': avisos, './renovar-retencion': RR, './consulta-pasarela': K, './dinero-alertas': alertasM }));
   Object.assign(ES, cargar('apps/web/lib/estimados.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './cobros': cobros, './pagos/pasarela': PX, './pagos/verificacion': VER, './vista-equipo': { soloLectura: () => false }, './avisos': avisos,
     './renovar-retencion': RR, './consulta-pasarela': K, './dinero-alertas': alertasM, './devolucion-cancelar': DC }));

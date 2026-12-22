@@ -1,5 +1,6 @@
 import "server-only";
 import { cfgSql, valor } from "./config";
+import { sinParte, textoParte } from "./partes-vivas";
 import { horasTxt } from "./plazo-txt";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { ponerAcceso, qAcceso } from "./acceso-db";
@@ -278,7 +279,8 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
     if (paso === "otra") {
       if (o.status !== "pending") return ya;
       // La siguiente hora libre de esa persona después de la pedida (prototipo: el negocio no elige la hora).
-      const x = (await contexto(c, negocio))!, G = await gente(c, x), p = G.find((z) => z.id === o.mid);
+      const x = await contexto(c, negocio); if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE
+      const G = await gente(c, x), p = G.find((z) => z.id === o.mid);
       if (!p) return no("Esa persona ya no recibe citas. Usa «No puedo».", "That person no longer takes bookings. Use “Can’t”.");
       const occ = await ocupadas(c, x, o.id), i0 = Math.round((Date.parse(o.ymd) - Date.parse(x.hoy)) / 864e5), m0 = hm2m(o.hm);
       let alt: { i: number; m: number } | null = null;
@@ -356,7 +358,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
     await c.query(`update operations set status = 'done', status_detail = 'done', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
     await ev(c, o.id, "done", "member", actorId);
     return { ok: true };
-  });
+  }).catch(sinParte("negocio")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r;
 }
@@ -377,7 +379,8 @@ export async function citaCambio(negocio: string, numero: string, que: "aceptar"
       await ev(c, o.id, "change_declined", "member", actorId);
       return { ok: true };
     }
-    const x = (await contexto(c, negocio))!, G = await gente(c, x), per = G.find((z) => z.id === o.mid), i = Math.round((Date.parse(p.ymd) - Date.parse(x.hoy)) / 864e5);
+    const x = await contexto(c, negocio, undefined, { loAceptado: true }); if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE · la cita ya está aceptada
+    const G = await gente(c, x), per = G.find((z) => z.id === o.mid), i = Math.round((Date.parse(p.ymd) - Date.parse(x.hoy)) / 864e5);
     // La hora pedida sigue libre (sin contar esta misma cita ni su propuesta).
     const occ = (await ocupadas(c, x, o.id));
     if (!per || !huecos(x, [per], i, o.dur, o.buf, occ).some((h) => h.m === p.m && h.free)) return no("Esa hora ya no está libre. Usa «No se puede».", "That time is no longer open. Use “Can’t”.");
@@ -475,7 +478,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
     await ev(c, o.id, "late", "user", userId, { es: `Llega ${min} min tarde`, en: `${min} min late` });
     despues = async () => { await avisarNeg(numero, "biz_cita_tarde", { min }); };
     return { ok: true };
-  });
+  }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   // 9v (quinta tanda) · La retención que la pasarela no soltó todavía (soltarRetencion: el equipo ya tiene la alerta hold_stuck) también se dice a quien llama.
   // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: soltada (devolucion-cancelar › vistaSoltada), la pantalla la dice con notaAlSoltar.

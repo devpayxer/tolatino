@@ -1,5 +1,6 @@
 import "server-only";
 import { cfgSql } from "./config";
+import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
 import { cifrar, descifrar } from "./cifrado";
 import { TIPO_SQL } from "./tipo-negocio";
@@ -246,6 +247,7 @@ export async function pedirVisita(userId: string, negocio: string, f: VisIn, ent
     return { ok: true, numero };
   } catch (err) {
     await c.query("rollback").catch(() => undefined);
+    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw err;
   } finally {
     c.release();
@@ -331,6 +333,7 @@ export async function responderVisita(negocio: string, numero: string, paso: Pas
       despues = async () => { await avisarCliente(o, "vis_no"); };
       return { ok: true };
     }
+    if (paso === "otra" && !(await contexto(c, negocio))) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE
     if (paso === "otra") {
       const x = (await contexto(c, negocio))!, it = await itemDe(c, x, String(o.det.item_id));
       if (!it) return no("Eso ya no está disponible.", "That is no longer available.");
@@ -355,7 +358,7 @@ export async function responderVisita(negocio: string, numero: string, paso: Pas
     const d = await direccionCliente(c, o);
     despues = async () => { await avisarCliente(o, "vis_ok", { dir: d ? { es: ` Dirección: ${d}.`, en: ` Address: ${d}.` } : o.det.at_home ? { es: " Te recogen en tu casa.", en: " They pick you up at home." } : "" }); };
     return { ok: true };
-  });
+  }).catch(sinParte("negocio")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r;
 }
@@ -387,7 +390,7 @@ export async function decidirOtraHora(userId: string, numero: string, acepta: bo
     await ev(c, o.id, "alt_accepted", "user", userId);
     despues = async () => { await avisarNeg({ ...o, det: { ...o.det, dia: p.v.dia, min: p.v.min } }, "biz_vis_alt_ok"); };
     return { ok: true };
-  });
+  }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r;
 }

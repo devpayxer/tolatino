@@ -12,7 +12,7 @@
 const G = "parteQueSeVa";
 export const NOMBRE = G;
 
-export function parteQueSeVa({ readFileSync, existsSync, falla, sinComent, ultimaFn }) {
+export function parteQueSeVa({ readFileSync, existsSync, falla, sinComent, ultimaFn, archivos }) {
   const L = "apps/web/lib", M = "packages/db/migrations/0555_partes_vivas.sql", M6 = "packages/db/migrations/0556_lo_vivo_con_tope.sql", PV = `${L}/partes-vivas.ts`;
   for (const f of [M, M6, PV]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de la regla de lo vivo");
   const sql = (f) => readFileSync(f, "utf8").replace(/^\s*--.*$/gm, ""), m = sql(M), m6 = sql(M6), no = (f, t) => falla(G, f, 0, t);
@@ -83,6 +83,37 @@ export function parteQueSeVa({ readFileSync, existsSync, falla, sinComent, ultim
     const c = fn(`${L}/${f}`, n) || sinComent(`${L}/${f}`);
     if (!c.includes(`textoParteFuera(e, "${para}")`)) no(`${L}/${f}`, `${n}: traduce la respuesta de la base para ${para}`);
   }
+
+  // (5b) Todo motor traduce el «no» de la base: cada función que hace nacer una operación o la acepta. Lo retenido se suelta antes de contestar.
+  const TRADUCE = /textoParteFuera\(|sinParte\(/, NACE = /insert into operations \(/, ACEPTA = /update operations\b[^`]*\bconfirmed_at = (?:now\(\)|coalesce\(confirmed_at|case when \$2(?:::text)? = '(?:confirmed|accepted)')/;
+  // Estas las traduce quien las llama: la función que lo hace, por su nombre.
+  const POR = { "planes.ts:crearVisita": "visitaSiDeja" }, CON = { "boletos-despues.ts:darCortesia": "atrapa(", "reparto-envios.ts:crearEnvio": "atrapa(" };
+  for (const f of archivos.filter((x) => x.startsWith(`${L}/`) && x.endsWith(".ts"))) {
+    const t0 = sinComent(f), corto = f.slice(L.length + 1);
+    if (!NACE.test(t0) && !ACEPTA.test(t0)) continue;
+    for (const m0 of t0.matchAll(/^(?:export )?async function (\w+)\([\s\S]*?\n\}/gm)) {
+      if (!NACE.test(m0[0]) && !ACEPTA.test(m0[0])) continue;
+      const quien = POR[`${corto}:${m0[1]}`];
+      if (quien ? !/parteFuera\(e\)/.test(fn(f, quien)) : !TRADUCE.test(m0[0]) && !(CON[`${corto}:${m0[1]}`] && m0[0].includes(CON[`${corto}:${m0[1]}`]) && TRADUCE.test(t0))) no(f, `${m0[1]}: traduce la respuesta de la base cuando falta una de las partes (partes-vivas)`);
+      const fin = m0[0].lastIndexOf("} catch ("), c = fin < 0 ? "" : m0[0].slice(fin);
+      if (/soltarSuelta\(/.test(c) && /textoParteFuera\(/.test(c) && c.indexOf("soltarSuelta(") > c.indexOf("textoParteFuera(")) no(f, `${m0[1]}: lo retenido se suelta antes de contestar`);
+    }
+  }
+  // Lo ya aceptado se termina aunque la página no esté publicada; loAceptado cambia solo el estado del negocio.
+  if (!sinComent(PV).includes("`(b.status = 'active' or (${aceptado}::boolean and b.status not in ('draft', 'merged')))`")) no(PV, "ESTADO_NEGOCIO: loAceptado quita solo el «publicado»; sin él, publicado");
+  for (const f of ["citas.ts", "reservas.ts"]) if (!/\$\{ESTADO_NEGOCIO\("\$\d"\)\}[\s\S]*!!o\.loAceptado\]/.test(fn(`${L}/${f}`, "contexto"))) no(`${L}/${f}`, "contexto: el estado del negocio sale de ESTADO_NEGOCIO");
+
+  // (5c) El plan del Hogar, la renta que nadie recogió y el precio de una solicitud.
+  const pl = `${L}/planes.ts`, un = fn(pl, "unPlan");
+  if (!antes(un, "const freno = await frenarPlan(x.id);", "await cobrarPeriodo(") || !/if \(freno && !\("sigue" in freno\)\) \{[\s\S]*?return;\n  \}/.test(un)) no(pl, "unPlan: antes de cobrar mira si una de las partes se fue (frenarPlan) y ahí termina");
+  pide("planes.ts", "cobrarPeriodo", "CF.anotarCobro(", "un mes más del plan pregunta puedeCobrarNuevo antes de anotar el cobro");
+  pide("planes.ts", "planCliente", "greatest(coalesce(next_charge_on", "«Reanudar» pregunta puedeCobrarNuevo");
+  const tp = sinComent(pl);
+  if ((tp.match(/pause_reason = 'negocio' and not negocio_se_fue\((?:w|s)\.business_id\)/g) ?? []).length !== 2) no(pl, "TOCA_PLAN: el plan parado por el negocio toca cuando el negocio vuelve, y solo entonces");
+  if (!antes(fn(pl, "planCliente"), "if (s.parado) {", "then 'active' else status end")) no(pl, "cambiar la tarjeta no reanuda un plan parado porque una de las partes se fue");
+  if (!/s\.charges_ok = 0 or \(v\.scheduled_at at time zone ci\.timezone\)::date >= s\.next_charge_on/.test(fn(pl, "planFrenado"))) no(pl, "planFrenado: quita solo las visitas que nadie pagó");
+  if (!antes(fn(`${L}/rentas.ts`, "rentaNegocio"), "if (await noRecogida(x)) return", ".anotarCobro(") || !/select negocio_se_fue\(\$1::text\) as v/.test(fn(`${L}/rentas.ts`, "noRecogida"))) no(`${L}/rentas.ts`, "una renta que nadie recogió de un negocio que se fue se cancela antes de cobrar");
+  for (const [n, a] of [["responderSolicitud", "update request_targets"], ["responderPieza", "update request_targets"], ["aceptarEm", "set accepted_business_id"]]) if (!antes(fn(`${L}/solicitudes.ts`, n), "await puedeEmpezarNuevo({ negocio", a)) no(`${L}/solicitudes.ts`, `${n}: mandar un precio o tomar una urgencia pregunta puedeEmpezarNuevo`);
 
   // (6) La purga.
   const oc = ultimaFn("operacion_en_curso"), pu = `${L}/datos/purgar.ts`, pg = fn(pu, "purgarVencidas");

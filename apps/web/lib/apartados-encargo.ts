@@ -1,5 +1,6 @@
 import "server-only";
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
+import { sinParte, textoParteFuera } from "./partes-vivas";
 import { esAlcoholSql } from "./alcohol-comun";
 import { cuentaDe, MAX_LINEAS, NO_TASA, SinTasa, tasasDe, type ApartadoVista, type ApartarIn, type QueNegocioApt, type ResNegocioApt } from "./apartados";
 import { valor } from "./config";
@@ -126,6 +127,7 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
     if (e instanceof SinTasa) return NO_TASA;
     const X = errorEncargo(e);
     if (X) return { ok: false, msg: X, encargo: { ...((e as { hint?: string }).hint === "encargo_lleno" ? { fecha: true as const } : {}) } };
+    const fuera = textoParteFuera(e, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw e;
   }
 }
@@ -204,7 +206,7 @@ export async function encargoNegocio(x: XApt, negocio: string, a: QueNegocioApt,
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, 'business', $3::uuid, $4::jsonb)`, [x.op, p.ev, actorId, JSON.stringify(p.nota)]);
     await alGuardar?.(c);
     return { ok: true };
-  });
+  }).catch(sinParte("negocio")); // Decisión DE
   if (!r.ok) return r;
   if (a.que === "listo") { await avisarPasoEncargo(x.numero, "ord_ready"); return { ok: true }; }
   if (a.que === "no") { await avisarPasoEncargo(x.numero, "ord_no"); return { ok: true }; } // suelta la tarjeta y dice lo que de verdad pasó

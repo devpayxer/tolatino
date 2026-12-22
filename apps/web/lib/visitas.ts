@@ -1,5 +1,6 @@
 import "server-only";
 import { ligarCita, usarPre } from "./solicitudes";
+import { textoParteFuera } from "./partes-vivas";
 import { db } from "./db";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 import { comision, cobrarOperacion, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
@@ -307,6 +308,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
   } catch (e) {
     await c.query("rollback").catch(() => undefined);
     if (retenido) await soltarSuelta(retenido.pi, retenido);
+    const fuera = textoParteFuera(e, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw e;
   } finally {
     c.release();

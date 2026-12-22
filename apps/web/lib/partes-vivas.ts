@@ -35,6 +35,14 @@ export function textoParteFuera(e: unknown, para: "cliente" | "negocio"): Bi | n
   return p && textoParte(p, para);
 }
 
+/* Lo mismo para una transacción entera: `.catch(sinParte("cliente"))` da el «no» con su texto; cualquier otro error sigue. Ya se deshizo todo; si había algo
+   retenido en la tarjeta, se suelta antes de contestar. */
+export const sinParte = (para: "cliente" | "negocio") => (e: unknown): { ok: false; msg: Bi } => { const msg = textoParteFuera(e, para); if (msg) return { ok: false, msg }; throw e; };
+/* El estado del negocio (alias b) para leerlo. loAceptado: algo que ya se aceptó se termina aunque la página ya no esté publicada. Solo el estado: el control de
+   un artículo y su licencia van en su propia consulta y siguen igual. */
+export type LoAceptado = { loAceptado?: boolean };
+export const ESTADO_NEGOCIO = (aceptado: string) => `(b.status = 'active' or (${aceptado}::boolean and b.status not in ('draft', 'merged')))`;
+
 type Partes = { negocio?: string | null; persona?: string | null };
 type Puede = { ok: true } | { ok: false; parte: Parte };
 const segun = (r: { n: boolean; p: boolean } | undefined): Puede => {

@@ -51,6 +51,23 @@ const casos = [
   [G, PV, 'es: "Ese cliente ya no está disponible. No se le cobró nada."', 'es: "Ese cliente está borrando su cuenta."'],
   [G, PV, 'es: "Este negocio no está recibiendo nada nuevo por ahora.', 'es: "Este negocio está suspendido.'],
   [G, L + 'pedidos.ts', 'textoParteFuera(e, "negocio")', 'textoParteFuera(e, "cliente")'],
+  // Un motor que no traduce, o que contesta antes de soltar lo retenido.
+  [G, L + 'pedir.ts', 'const fuera = textoParteFuera(e, "cliente"); if (fuera)', 'const fuera = null as { es: string; en: string } | null; if (fuera)'],
+  [G, L + 'reservas.ts', '}).catch(sinParte("negocio"));', '});'],
+  [G, L + 'citas-flujo.ts', '}).catch(sinParte("cliente"));', '});'],
+  [G, L + 'planes.ts', 'catch (e) { if (!parteFuera(e)) throw e;', 'catch (e) { throw e;'],
+  [G, L + 'envios.ts', '    if (retenido) await soltarSuelta(retenido.pi, retenido);\n    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera };', '    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera };\n    if (retenido) await soltarSuelta(retenido.pi, retenido);'],
+  [G, PV, "::boolean and b.status not in ('draft', 'merged')))`;", '::boolean))`;'],
+  [G, L + 'citas.ts', '${ESTADO_NEGOCIO("$3")} and b.category_id', "b.status <> 'merged' and b.category_id"],
+  // El plan del Hogar: cobra sin preguntar, no vuelve, vuelve antes, la tarjeta lo despierta, quita lo pagado. La renta y el precio de una solicitud.
+  [G, L + 'planes.ts', 'const freno = await frenarPlan(x.id);', 'const freno = null as Awaited<ReturnType<typeof frenarPlan>>;'],
+  [G, L + 'planes.ts', 'await puedeCobrarNuevo({ negocio: s.biz, persona: s.uid })', '{ ok: true } as { ok: boolean }'],
+  [G, L + 'planes.ts', 'await puedeCobrarNuevo({ negocio: s.biz, persona: userId }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
+  [G, L + 'planes.ts', "s.pause_reason = 'negocio' and not negocio_se_fue(s.business_id)", "s.pause_reason = 'negocio'"],
+  [G, L + 'planes.ts', '      if (s.parado) {', '      if (false) {'],
+  [G, L + 'planes.ts', 's.charges_ok = 0 or (v.scheduled_at at time zone ci.timezone)::date >= s.next_charge_on', 'true'],
+  [G, L + 'rentas.ts', 'if (await noRecogida(x)) return', 'if (false) return'],
+  [G, L + 'solicitudes.ts', 'await puedeEmpezarNuevo({ negocio, persona: t.uid }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
   // La purga: una rama sin tope, sin tope total, contado desde el día 30, sin esperar, una tabla fuera, sin aviso.
   [G, M6, "+ interval '2 days' > now())", '> t.created_at)'],
   [G, M6, 'select operacion_en_curso(p_op) and not coalesce((select vivo_tope_cumplido(o.user_id) from operations o where o.id = p_op), false)', 'select operacion_en_curso(p_op)'],

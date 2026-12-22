@@ -178,7 +178,8 @@
    "sqlsq2-puerta",
    "taller-progreso-ui",
    "veh-mios-ui",
-   "vivo-regla"
+   "vivo-regla",
+   "vivo-motores"
   ],
   [
    "c2a-cliente-cot",
@@ -1049,6 +1050,7 @@
   "vi-auto-dom": 60,
   "vi-auto-pantalla": 60,
   "vid001": 14,
+  "vivo-motores": 45,
   "vivo-regla": 60,
   "zona-al-elegir": 60
  }
