@@ -178,7 +178,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   const licEq = pag && (b.cat === "NEG-SALUD" || b.cat === "NEG-PRO") ? await licenciasEquipo(id) : [];
 
   const pro = b.plan === "pro", c = cfg(b.cat), itemsW = (c.items ?? ["servicios", "services"]) as [string, string];
-  const items = b.items; // E-1 · SERVICIOS_CONTADOS (lib/visible-publico.ts): Auto con filas cuenta las visibles con precio; lo demás, el JSON
+  const items = b.items; // E-1, CA-2a · SERVICIOS_CONTADOS (lib/visible-publico.ts): una categoría con catalog_on y filas cuenta las visibles con precio; lo demás, el JSON
   const sells = b.mods.some((m) => VENDE.includes(m));
   const equipo: Persona[] = miembros.rows.map((m) => ({
     id: m.id, kind: m.kind, st: m.status === "active" ? "ok" : m.status === "invited" ? "inv" : m.status === "requested" ? "req" : "gone",

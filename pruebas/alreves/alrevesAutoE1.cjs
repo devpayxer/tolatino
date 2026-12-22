@@ -1,12 +1,13 @@
 // Prueba al revés del mandato E de Auto, pieza E-1 Alta del taller (21 dic): altaConServicios (regla 1: el alta crea servicios reales, relee las plantillas,
-// con las reglas del panel y el candado de la persona), servicioSinPrecioOculto (dinero: un servicio de Auto sin precio nunca se vende ni sale) y
+// con las reglas del panel y el candado de la persona), servicioSinPrecioOculto (dinero: un servicio sin precio de una categoría con catalog_on, o un plato o producto de plantilla a $0, nunca se vende ni sale;
+// CA-2a: un caso por motor svc, menu, shop) y
 // puntoBaseNuncaExacto (datos personales: el punto base del taller a domicilio nunca sale exacto). Se inyecta el defecto, el guardián debe fallar; se
 // restaura. Solo textos (sin base). Lo que pasa de verdad en el servidor y en la base: pruebas/e2e/alta-auto.cjs.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const AD = 'apps/web/app/panel/acciones-direccion.ts', AA = 'apps/web/lib/onb/alta-auto.ts', PA = 'apps/web/app/(app)/publica/acciones.ts', AO = 'apps/web/app/panel/acciones-oficios.ts', AS = 'apps/web/app/panel/acciones-servicios.ts',
-  VP = 'apps/web/lib/visible-publico.ts', OF = 'apps/web/lib/oficios.ts', M = 'packages/db/migrations/0509_auto_e1_conteo_servicios.sql', PT = 'apps/web/lib/punto.ts';
+  VP = 'apps/web/lib/visible-publico.ts', OF = 'apps/web/lib/oficios.ts', M = 'packages/db/migrations/0521_precio_en_toda_categoria.sql', PT = 'apps/web/lib/punto.ts';
 const A = 'altaConServicios', D = 'servicioSinPrecioOculto', P = 'puntoBaseNuncaExacto';
 // [guardián, archivo, texto, defecto, ¿debe caer? (por defecto sí)]
 const casos = [
@@ -26,16 +27,27 @@ const casos = [
   [D, AA, 'r.descr, 0, r.dur,', 'r.descr, 100, r.dur,'], // el alta inventa un precio
   [D, AA, 'r.k, r.a, false, r.n - 1', 'r.k, r.a, true, r.n - 1'], // el alta lo deja a la venta
   [D, OF, ': k === "diag" ? c || Number(x.alt) > 0 : c;', ': true;'], // «tener precio» sin precio
-  [D, VP, "and ${AUTO_CON_PRECIO(i)} and ", 'and '], // la ficha y Buscar muestran un servicio de Auto a $0
+  [D, VP, "'svc' and ${CON_PRECIO_CATALOGO(i)} and ", "'svc' and "], // svc · la ficha y Buscar muestran un servicio a $0
+  [D, VP, "'live' and not (${i}.template_id is not null and ${i}.price_cents <= 0)`;\n/* 9t · Mercados", "'live'`;\n/* 9t · Mercados"], // menu · un plato de plantilla a $0 sale
+  [D, VP, "'live' and not (${i}.template_id is not null and ${i}.price_cents <= 0)`;\nexport const ARTICULO_TIENDA_VIVO", "'live' and not (${i}.template_id is not null and ${i}.price_cents < 0)`;\nexport const ARTICULO_TIENDA_VIVO"], // shop · un producto de plantilla a $0 sale en Mercados
+  [D, VP, "and catalogo_encendido(${i}.subcategory_id, ${i}.template_id), false)`;", "and ${i}.subcategory_id like 'NEG-AUTO-%', false)`;"], // svc · otra vez solo Auto
+  [D, M, "           where s.id = coalesce(sub, (select t.subcategory_id from service_templates t where t.id = tpl)));", "           where s.id = sub);"], // svc · uno con plantilla y sin subcategoría sale a $0
+  [D, M, "  return (select c.catalog_on from subcategories s join categories c", "  return (select c.catalog_on from subcategorias_vivas s join categories c"], // la vista: una subcategoría apagada deja salir lo suyo a $0
+  [D, VP, "case when coalesce((select ct.catalog_on from categories ct where ct.id = ${b}.category_id), false) and exists", "case when ${b}.category_id = 'NEG-AUTO' and exists"], // los conteos, otra vez solo Auto
   [A, AA, '  if (!filas.length) no(', '  if (!filas.length) return no('], // un «no» que devuelve en vez de lanzar (confirma media alta)
-  [D, AO, ' && p?.visible !== false && !tienePrecio(v.v.k, v.v.cents, v.v.dur, v.v.a)) return no(', ' && false) return no('], // editar lo deja visible sin precio
+  [D, AO, ' && p?.visible !== false && !tienePrecio(v.v.k, v.v.cents, v.v.dur, v.v.a)\n', ' && false\n'], // editar lo deja visible sin precio
   [D, AS, '      if (x && !tienePrecio(x.k, x.cents, x.dur, x.a)) return no(', '      if (false) return no('], // «Mostrar» lo deja reservable a $0
-  [D, M, "and not coalesce(i.subcategory_id like 'NEG-AUTO-%' and i.price_cents <= 0 and not (i.svc_kind = 'diag'", "and not coalesce(i.subcategory_id like 'X-%' and i.price_cents <= 0 and not (i.svc_kind = 'diag'"], // la fuerza cuenta lo que no se ve
-  [D, M, "> 0), false))", "> 0)))"], // sin el coalesce: un servicio propio sin subcategoría no cuenta (JS y SQL cuentan distinto)
-  [D, 'apps/web/lib/visitas.ts', ' and not i.is_extra and (${conPre ? "true" : AUTO_CON_PRECIO("i")})`, [id, negocio]', ' and not i.is_extra`, [id, negocio]'], // la reserva toma un servicio a $0
+  [D, M, "and not coalesce(i.price_cents <= 0 and", "and not coalesce(i.price_cents < 0 and"], // la fuerza cuenta lo que no se ve
+  [D, M, "and catalogo_encendido(i.subcategory_id, i.template_id), false))", "and i.subcategory_id like 'NEG-AUTO-%', false))"], // la fuerza, otra vez con Auto escrito
+  [D, M, "case when coalesce((select ct.catalog_on from categories ct where ct.id = b.category_id), false) and exists", "case when b.category_id = 'NEG-AUTO' and exists"], // la fuerza solo cuenta filas en Auto
+  [D, M, "i.template_id), false))", "i.template_id)))"], // sin el coalesce: un servicio propio sin subcategoría no cuenta (JS y SQL cuentan distinto)
+  [D, 'apps/web/lib/visitas.ts', ' and not i.is_extra and (${conPre ? "true" : CON_PRECIO_CATALOGO("i")})`, [id, negocio]', ' and not i.is_extra`, [id, negocio]'], // la reserva toma un servicio a $0
   [D, 'apps/web/lib/visitas.ts', 'if (f.pre && !pre) { await c.query("rollback");', 'if (false) { await c.query("rollback");'], // la reserva sin precio entra con un pre-estimado que no vale
   [D, AS, '      if (x && !tienePrecio(x.k, cents2, dur, x.a)) return no(', '      if (false) return no('], // servicioGuardar lo deja a la venta a $0
-  [D, AS, "and b.category_id = 'NEG-AUTO' and (i.subcategory_id is not null or i.template_id is not null) for update of i", "and b.category_id = 'NEG-AUTO' and i.subcategory_id is not null for update of i"], // «Mostrar» uno con plantilla y sin subcategoría
+  [D, AS, "and i.module = 'svc' and (i.subcategory_id is not null or i.template_id is not null)\n            and coalesce(catalogo_encendido(i.subcategory_id, i.template_id), false) for update of i`, [a.negocio.id, itemId])).rows[0];\n      if (x && !tienePrecio(x.k, x.cents,", "and i.module = 'svc' and i.subcategory_id is not null\n            and coalesce(catalogo_encendido(i.subcategory_id, i.template_id), false) for update of i`, [a.negocio.id, itemId])).rows[0];\n      if (x && !tienePrecio(x.k, x.cents,"], // «Mostrar» uno con plantilla y sin subcategoría
+  [D, AS, "    if (itemId !== \"new\" && p?.visible !== false && ID.test(itemId)) {", "    if (cat === \"NEG-AUTO\" && itemId !== \"new\" && p?.visible !== false && ID.test(itemId)) {"], // servicioGuardar, otra vez solo Auto
+  [D, AO, "    if (sub !== null && p?.visible !== false && !tienePrecio(v.v.k, v.v.cents, v.v.dur, v.v.a)\n", "    if (cat === \"NEG-AUTO\" && sub !== null && p?.visible !== false && !tienePrecio(v.v.k, v.v.cents, v.v.dur, v.v.a)\n"], // oficioGuardar, otra vez solo Auto
+  [D, OF, "(con && !tienePrecio(s.k, s.cents, s.dur, s.a) ?", "(rubro === \"auto\" && s.sub && !tienePrecio(s.k, s.cents, s.dur, s.a) ?"], // «Pon el precio» solo en Auto
   // puntoBaseNuncaExacto
   [P, PA, 'op === "home" || autoCasa, zona, tel,', 'op === "home", zona, tel,'], // el taller a domicilio con su casa exacta en el mapa
   [P, PA, 'op === "casa" ? null : d.addr.trim() || null', 'd.addr.trim() || null'], // guarda la dirección de su casa
