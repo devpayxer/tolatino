@@ -7818,67 +7818,260 @@
    "ida": {
     "es": "Viaje",
     "en": "Trip",
-    "op": "Solo ida"
+    "op": [
+     {
+      "es": "Solo ida",
+      "en": "One way"
+     },
+     {
+      "es": "Ida y vuelta",
+      "en": "Round trip"
+     }
+    ]
    },
    "aeropuerto": {
     "es": "Aeropuerto",
     "en": "Airport",
-    "op": "Allentown (ABE)"
+    "op": [
+     {
+      "es": "El más cercano",
+      "en": "Nearest airport"
+     },
+     {
+      "es": "Internacional más cercano",
+      "en": "Nearest international airport"
+     },
+     {
+      "es": "Otro, dinos cuál",
+      "en": "Other, tell us which"
+     }
+    ],
+    "fuera": {
+     "antes": "Allentown (ABE), Newark (EWR), JFK, Filadelfia (PHL), LaGuardia (LGA)",
+     "porque": "La app es para todo Estados Unidos: los aeropuertos de una zona no van en un sugerido; el negocio pone los suyos."
+    }
    },
    "horas": {
     "es": "Horas",
     "en": "Hours",
-    "op": "3 horas"
+    "op": [
+     {
+      "es": "3 horas",
+      "en": "3 hours"
+     },
+     {
+      "es": "4 horas",
+      "en": "4 hours"
+     },
+     {
+      "es": "6 horas",
+      "en": "6 hours"
+     },
+     {
+      "es": "8 horas",
+      "en": "8 hours"
+     }
+    ]
    },
    "tam_caja": {
     "es": "Tamaño de la caja",
     "en": "Box size",
-    "op": "Pequeña"
+    "op": [
+     {
+      "es": "Pequeña",
+      "en": "Small"
+     },
+     {
+      "es": "Mediana",
+      "en": "Medium"
+     },
+     {
+      "es": "Grande",
+      "en": "Large"
+     },
+     {
+      "es": "Extra grande",
+      "en": "Extra large"
+     }
+    ]
    },
    "via": {
     "es": "Envío",
     "en": "Shipping",
-    "op": "Marítimo"
+    "op": [
+     {
+      "es": "Marítimo",
+      "en": "By sea"
+     },
+     {
+      "es": "Aéreo",
+      "en": "By air"
+     }
+    ]
    },
    "tam_mudanza": {
     "es": "Tamaño",
     "en": "Move size",
-    "op": "Estudio o 1 cuarto"
+    "op": [
+     {
+      "es": "Estudio o 1 cuarto",
+      "en": "Studio or 1 bedroom"
+     },
+     {
+      "es": "2 cuartos",
+      "en": "2 bedrooms"
+     },
+     {
+      "es": "3 cuartos",
+      "en": "3 bedrooms"
+     },
+     {
+      "es": "4 cuartos o más",
+      "en": "4+ bedrooms"
+     }
+    ]
    },
    "ayudantes": {
     "es": "Ayudantes",
     "en": "Helpers",
-    "op": "Solo chofer"
+    "op": [
+     {
+      "es": "Solo chofer",
+      "en": "Driver only"
+     },
+     {
+      "es": "Chofer y 1 ayudante",
+      "en": "Driver and 1 helper"
+     },
+     {
+      "es": "Chofer y 2 ayudantes",
+      "en": "Driver and 2 helpers"
+     },
+     {
+      "es": "Chofer y 3 ayudantes",
+      "en": "Driver and 3 helpers"
+     }
+    ]
    },
    "peso": {
     "es": "Tamaño del paquete",
     "en": "Package size",
-    "op": "Sobre o documentos"
+    "op": [
+     {
+      "es": "Sobre o documentos",
+      "en": "Envelope or documents"
+     },
+     {
+      "es": "Hasta 10 lb",
+      "en": "Up to 10 lb"
+     },
+     {
+      "es": "Hasta 50 lb",
+      "en": "Up to 50 lb"
+     },
+     {
+      "es": "Más de 50 lb",
+      "en": "Over 50 lb"
+     }
+    ]
    },
    "rapidez": {
     "es": "Entrega",
     "en": "Delivery",
-    "op": "Mismo día"
+    "op": [
+     {
+      "es": "Mismo día",
+      "en": "Same day"
+     },
+     {
+      "es": "En 4 horas",
+      "en": "Within 4 hours"
+     },
+     {
+      "es": "En 1 hora",
+      "en": "Within 1 hour"
+     }
+    ]
    },
    "distancia": {
     "es": "Distancia",
     "en": "Distance",
-    "op": "Hasta 10 millas"
+    "op": [
+     {
+      "es": "Hasta 10 millas",
+      "en": "Up to 10 miles"
+     },
+     {
+      "es": "Hasta 25 millas",
+      "en": "Up to 25 miles"
+     },
+     {
+      "es": "Hasta 50 millas",
+      "en": "Up to 50 miles"
+     },
+     {
+      "es": "Más de 50 millas",
+      "en": "Over 50 miles"
+     }
+    ]
    },
    "tipo_veh": {
     "es": "Tipo de vehículo",
     "en": "Vehicle type",
-    "op": "Carro"
+    "op": [
+     {
+      "es": "Carro",
+      "en": "Car"
+     },
+     {
+      "es": "SUV o van",
+      "en": "SUV or van"
+     },
+     {
+      "es": "Pickup",
+      "en": "Pickup"
+     },
+     {
+      "es": "Moto",
+      "en": "Motorcycle"
+     }
+    ]
    },
    "remolque": {
     "es": "Transporte",
     "en": "Carrier",
-    "op": "Abierto"
+    "op": [
+     {
+      "es": "Abierto",
+      "en": "Open"
+     },
+     {
+      "es": "Cerrado",
+      "en": "Enclosed"
+     }
+    ]
    },
    "tam_camion": {
     "es": "Camión",
     "en": "Truck",
-    "op": "10 a 12 pies"
+    "op": [
+     {
+      "es": "10 a 12 pies",
+      "en": "10 to 12 ft"
+     },
+     {
+      "es": "15 a 16 pies",
+      "en": "15 to 16 ft"
+     },
+     {
+      "es": "20 pies",
+      "en": "20 ft"
+     },
+     {
+      "es": "26 pies",
+      "en": "26 ft"
+     }
+    ]
    },
    "num_ayudantes": {
     "es": "Ayudantes",

@@ -42,20 +42,22 @@ Se aprueba con «Aprobar lista», o con los cambios por id (por ejemplo: «NEG-T
 
 ### Grupos de opciones
 
+> Corregido el 22 dic: al pasar la lista a tabla solo había quedado la primera opción de cada grupo; estas son las del original aprobado. «Aeropuerto» ya no nombra aeropuertos de una zona (la app es para todo Estados Unidos): el negocio pone los suyos.
+
 | Opción | In English | Qué se elige | Usos |
 |---|---|---|---|
-| Viaje | Trip | Solo ida | 49 |
-| Aeropuerto | Airport | Allentown (ABE) | 3 |
-| Tamaño de la caja | Box size | Pequeña | 8 |
-| Envío | Shipping | Marítimo | 11 |
-| Tamaño | Move size | Estudio o 1 cuarto | 4 |
-| Ayudantes | Helpers | Solo chofer | 2 |
-| Tamaño del paquete | Package size | Sobre o documentos | 8 |
-| Entrega | Delivery | Mismo día | 2 |
-| Distancia | Distance | Hasta 10 millas | 30 |
-| Tipo de vehículo | Vehicle type | Carro | 7 |
-| Transporte | Carrier | Abierto | 2 |
-| Camión | Truck | 10 a 12 pies | 3 |
+| Viaje | Trip | Solo ida, Ida y vuelta | 49 |
+| Aeropuerto | Airport | El más cercano, Internacional más cercano, Otro, dinos cuál | 3 |
+| Tamaño de la caja | Box size | Pequeña, Mediana, Grande, Extra grande | 8 |
+| Envío | Shipping | Marítimo, Aéreo | 11 |
+| Tamaño | Move size | Estudio o 1 cuarto, 2 cuartos, 3 cuartos, 4 cuartos o más | 4 |
+| Ayudantes | Helpers | Solo chofer, Chofer y 1 ayudante, Chofer y 2 ayudantes, Chofer y 3 ayudantes | 2 |
+| Tamaño del paquete | Package size | Sobre o documentos, Hasta 10 lb, Hasta 50 lb, Más de 50 lb | 8 |
+| Entrega | Delivery | Mismo día, En 4 horas, En 1 hora | 2 |
+| Distancia | Distance | Hasta 10 millas, Hasta 25 millas, Hasta 50 millas, Más de 50 millas | 30 |
+| Tipo de vehículo | Vehicle type | Carro, SUV o van, Pickup, Moto | 7 |
+| Transporte | Carrier | Abierto, Cerrado | 2 |
+| Camión | Truck | 10 a 12 pies, 15 a 16 pies, 20 pies, 26 pies | 3 |
 | Ayudantes | Helpers | 2 ayudantes, 3 ayudantes, 4 ayudantes | 1 |
 
 ## Familia · Rutas con salidas
