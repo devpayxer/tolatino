@@ -147,12 +147,24 @@ Los pasos, en orden:
 5. **Panel y alta:** el editor (`app/panel/Servicios.tsx` u `Oficios.tsx`; `acciones-servicios.ts`), sus `attrs` (tipo `AttrsSP`/`Attrs` y el check `service_templates_attrs_check`, vigente en la 0498, si la plantilla los lleva: ver «Los dos checks») y
    `lib/onb/alta-catalogo.ts` (`verMotor`, `formaCobrable`: solo si el motor es nuevo). Educación, Niños y Deporte: además su nombre y su «por» en `FORMA` de `lib/inscripciones-comun.ts` («Por día» / «al día»;
    de ahí la dicen el editor, la herramienta y la tarjeta; sin él los tipos no pasan). Declararla no la pone en el panel.
-6. **Que se vea y no salga a $0:** `lib/visible-publico.ts` (`CON_PRECIO_CATALOGO` y el filtro de su categoría), `tienePrecio` (`lib/oficios.ts`), la ficha, `KIND_L` de `app/admin/N360.tsx` (solo si el Super Admin la dice distinto: el nombre ya sale de `etiquetas`), y `items_price_cents_check` si pasa de $100,000.
+6. **Que se vea, se pida y no salga a $0:** los sitios de su categoría que repiten la lista entera (tabla de abajo; el guardián se pone rojo en cada uno hasta que la dicen), `CON_PRECIO_CATALOGO`, `tienePrecio` (`lib/oficios.ts`), la ficha, `KIND_L` de `app/admin/N360.tsx` (solo si el Super Admin la dice distinto: el nombre ya sale de `etiquetas`), y `items_price_cents_check` si pasa de $100,000.
 7. **Prueba** de la forma de punta a punta en su carril. Guardianes: `formaConMotor` (pasos 1 a 4; al revés `alrevesFormaConMotor`, que no depende de qué formas hay) y `catalogoPorSubcategoria`; base y cargador, `cobro-contrato`.
 
-**Una lista escrita a mano en otro sitio es un fallo, se llame como se llame** (regla 5: arreglos, claves de un objeto, tipos, `in (…)` de SQL y textos de todo `apps/web` y `scripts/catalogo`). Lo que sí se
-queda donde está (rótulos de una pantalla, subconjuntos de comportamiento como `CURSO_INSC` o `FE_FORMA`) va en `LEGITIMAS` de `guardianes/fragmentos/forma-con-motor.mjs` con su motivo. Esa lista es también el
-índice de lo que hay que mirar al sumar una forma. Una clave que ya es palabra de otra cosa («dia», «persona») puede señalar una lista ajena: se anota ahí, en «no son formas de cobro».
+**Los sitios que repiten la lista ENTERA, atados a su categoría** (`=trans` en `LEGITIMAS`): al sumar una forma en `lib/cobro`, `formaConMotor` falla en cada uno hasta que la dice.
+| Categoría | Sitios |
+|---|---|
+| Educación, Niños, Deporte | `CURSO_INSC` (`lib/visible-publico.ts`: la ficha y Buscar), `FORMA` (`lib/inscripciones-comun.ts`), `KE` (`app/panel/Servicios.tsx`: basta en el bloque de tu rubro). `lib/edu.ts` (Grupos y cupos) y `lib/inscripciones.ts` (inscribirse) NO se tocan: leen `KINDS_INSC` |
+| Transporte | `servicio()` de `lib/viajes.ts` **y antes su cuenta en `calcularViaje`** (una forma que no conoce la cobra como vehículo completo; por eso esa lista sigue escrita: una nueva no se reserva hasta decirla), `KT`, `Transacciones.tsx` |
+| Noche · Fiestas | `SERVICIO_NOCHE` (`lib/visible-publico.ts`) y `KN` · `KF` |
+| Doctores · Profesionales | `KL` y `meta` de `n/[id]/Salud.tsx` · `KL` y `meta` de `n/[id]/Pro.tsx` |
+| Iglesias · Auto y Hogar | `FE_FORMA` (`lib/onb/alta-catalogo.ts`) · `formas` (`app/panel/Oficios.tsx`) |
+
+Y tres subconjuntos que el guardián no ata y hay que mirar: `inscripciones.ts` (`'curso', 'clase', 'hora'`: las que el barrido da por terminadas solas), `resenas.ts` (`'mes', 'semana'`: las que siguen cada mes) y
+`transporte.ts` (`asiento, priv, cotiza`: lo que cuenta como «viaje» en Buscar).
+
+**Una lista escrita a mano en otro sitio es un fallo, se llame como se llame** (regla 5: arreglos, claves de un objeto con cualquier valor, tipos, interfaces, `enum`, `switch`, `in (…)` de SQL, textos y expresiones
+regulares de todo `apps/web` y `scripts/catalogo`). No ve: una cadena de `k === "a" || k === "b"`, ni un objeto de solo dos formas con valores leídos al correr (`{ dia: x.d, hora: x.h }` son datos). Lo que sí se queda
+donde está va en `LEGITIMAS` de `guardianes/fragmentos/forma-con-motor.mjs` con su motivo, con la categoría si es su lista entera (`=trans`) y con cuántas veces aparece si es más de una (` x2`). Una clave que ya es palabra de otra cosa («dia», «persona») puede señalar una lista ajena: se anota ahí, en «no son formas de cobro», con `=` a secas.
 
 **Lo que el contrato NO separa: cuatro archivos que tocan los dos carriles, cada uno SOLO en su función.** No se reordena ni se «limpia» lo de al lado; lo común (`AttrsSP`, imports) se agrega al final de lo suyo, sin rehacerlo.
 - `lib/servicios.ts`: el validador de tu motor (`limpiarSP` Doctores y Profesionales, `limpiarFiesta`, `limpiarTrans`, `limpiarNoche`, `limpiarInsc` Educación, Niños y Deporte, `limpiarFe`; Belleza, uno nuevo) y tus claves de `AttrsSP`.

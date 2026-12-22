@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'formaConMotor', NADIE = 'zz_alreves';
 const leer = (f) => fs.readFileSync(path.join(R, f), 'utf8');
 const C = (n) => `apps/web/lib/cobro/${n}.ts`, MU = (n) => `pruebas/cobro/${n}.json`, SV = 'apps/web/lib/servicios.ts', OF = 'apps/web/lib/oficios.ts', CK = 'apps/web/lib/catalogo-kinds.ts';
-const VP = 'apps/web/lib/visible-publico.ts', FR = 'guardianes/fragmentos/forma-con-motor.mjs';
+const VP = 'apps/web/lib/visible-publico.ts', VJ = 'apps/web/lib/viajes.ts', ED = 'apps/web/lib/edu.ts', Z = 'apps/web/lib/zz-alreves-formas.ts', FR = 'guardianes/fragmentos/forma-con-motor.mjs';
 const M5 = 'packages/db/migrations/0525_formas_de_cobro.sql', M7 = 'packages/db/migrations/0527_formas_de_cobro_sin_checks.sql', NUEVA = 'packages/db/migrations/9999_alreves_formas.sql';
 const TX = (s) => `begin;\n${s}\ncommit;\n`;
 // Un cambio que tiene que encontrar su lugar UNA vez (texto) o la primera (expresión regular).
@@ -60,14 +60,32 @@ const correr = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { c
     [OF, por(/hogar: HOGAR\.kinds\b/, `hogar: ${JSON.stringify(P.hogar.kinds)}`), 'la lista de Hogar otra vez en oficios.ts', `KINDS ${LISTA}`],
     [SV, alFinal(`export const SILLAS = ${TR};`), 'la lista con un nombre cualquiera', `SILLAS ${LISTA}`],
     [SV, alFinal(`export const SILLAS = [...${JSON.stringify(P.trans.kinds.slice(0, 2))}, ...OTRAS] as const;`), 'un pedazo de la lista, sin su motivo', `SILLAS ${LISTA}`],
-    ['apps/web/lib/zz-alreves-formas.ts', { crea: `export const aceptadas = new Set<string>(${TR});\n` }, 'la lista en un archivo nuevo', `aceptadas ${LISTA}`],
+    [Z, { crea: `export const aceptadas = new Set<string>(${TR});\n` }, 'la lista en un archivo nuevo', `aceptadas ${LISTA}`],
     ['apps/web/app/zz-alreves-formas.tsx', { crea: `export const NOMBRES = { ${P.trans.kinds.map((k) => `${k}: "x"`).join(', ')} };\n` }, 'la lista como claves de un objeto, en una pantalla nueva', `NOMBRES ${LISTA}`],
-    ['apps/web/lib/zz-alreves-formas.ts', { crea: `export const OPC = [${P.trans.kinds.map((k) => `["${k}", "x"]`).join(', ')}, ["otra", "x"]];\n` }, 'la lista entera en pares, con una palabra de más', `OPC ${LISTA}`],
-    ['apps/web/lib/zz-alreves-formas.ts', { crea: `export type Silla = ${P.trans.kinds.map((k) => `"${k}"`).join(' | ')};\n` }, 'la lista como un tipo', `Silla ${LISTA}`],
-    ['apps/web/lib/zz-alreves-formas.ts', { crea: `export const FILTRO = (i: string) => \`\${i}.svc_kind in (${trSql})\`;\n` }, 'la lista en una consulta', `FILTRO ${LISTA}`],
-    ['apps/web/lib/zz-alreves-formas.ts', { crea: `export const ES = /^(${P.trans.kinds.join('|')})$/;\n` }, 'la lista en una expresión regular', `ES ${LISTA}`],
+    [Z, { crea: `export const OPC = [${P.trans.kinds.map((k) => `["${k}", "x"]`).join(', ')}, ["otra", "x"]];\n` }, 'la lista entera en pares, con una palabra de más', `OPC ${LISTA}`],
+    [Z, { crea: `export type Silla = ${P.trans.kinds.map((k) => `"${k}"`).join(' | ')};\n` }, 'la lista como un tipo', `Silla ${LISTA}`],
+    [Z, { crea: `export const FILTRO = (i: string) => \`\${i}.svc_kind in (${trSql})\`;\n` }, 'la lista en una consulta', `FILTRO ${LISTA}`],
+    [Z, { crea: `export const ES = /^(${P.trans.kinds.join('|')})$/;\n` }, 'la lista en una expresión regular', `ES ${LISTA}`],
     ['scripts/catalogo/zz-alreves.mjs', { crea: `export const sillas = "${P.trans.kinds.join(' ')}".split(" ");\n` }, 'la lista en un script del catálogo, como texto', `sillas ${LISTA}`],
-    [VP, por('export const CURSO_INSC', 'export const CURSO_OTRO'), 'una excepción que ya no existe', 'la excepción «#CURSO_INSC» de LEGITIMAS ya no está'],
+    [Z, { crea: `import { A, B } from "./iconos";\nexport const ICONOS = { ${P.trans.kinds.map((k, i) => `${k}: ${i % 2 ? 'A' : 'B'}`).join(', ')} };\n` }, 'la lista como un mapa a íconos', `ICONOS ${LISTA}`],
+    [Z, { crea: `import * as I from "./iconos";\nexport const ICONOS = { ${P.trans.kinds.map((k) => `${k}: I.${k}`).join(', ')} };\n` }, 'la lista como un mapa a valores leídos de otro sitio', `ICONOS ${LISTA}`],
+    [Z, { crea: `export const ORDEN = { ${P.trans.kinds.map((k, i) => `${k}: ${i}`).join(', ')} };\n` }, 'la lista como un orden que empieza en 0', `ORDEN ${LISTA}`],
+    [Z, { crea: `export const PENDIENTE = { ${P.trans.kinds.slice(0, 2).map((k) => `${k}: null`).join(', ')} };\n` }, 'un pedazo de la lista, a null', `PENDIENTE ${LISTA}`],
+    [Z, { crea: `export const COBRA = { ${P.trans.kinds.map((k) => `${k}(c: number) { return c; }`).join(', ')} };\n` }, 'la lista como métodos de un objeto', `COBRA ${LISTA}`],
+    [Z, { crea: `export enum Silla { ${P.trans.kinds.map((k, i) => `F${i} = "${k}"`).join(', ')} }\n` }, 'la lista como un enum', `Silla ${LISTA}`],
+    [Z, { crea: `export type Precios = { ${P.trans.kinds.map((k) => `${k}: number`).join('; ')} };\n` }, 'la lista como los campos de un tipo', `Precios ${LISTA}`],
+    [Z, { crea: `export interface Precios { ${P.trans.kinds.map((k) => `${k}?: number`).join('; ')} }\n` }, 'la lista como una interfaz', `Precios ${LISTA}`],
+    [Z, { crea: `export function cuenta(k: string) {\n  switch (k) { ${P.trans.kinds.map((k) => `case "${k}": return 1;`).join(' ')} default: return 0; }\n}\n` }, 'la lista en un switch', `cuenta ${LISTA}`],
+    [Z, { crea: `export const guiones = "${P.trans.kinds.join('-')}".split("-");\n` }, 'la lista en un texto con guiones', `guiones ${LISTA}`],
+    // una excepción que repite la lista ENTERA está atada a su categoría, y vale para las veces que dice
+    [C('ninos'), masKind(NADIE), 'una forma nueva de Niños que la página pública y Buscar no enseñan', `«#CURSO_INSC=edu+ninos+deporte» repite la lista de edu, ninos, deporte y no dice «${NADIE}»`],
+    [C('trans'), masKind(NADIE), 'una forma nueva de Transporte que Viajes no sabe cobrar', new RegExp(`viajes\\.ts — «sql:[a-z0-9_ ]+=trans» repite la lista de trans y no dice «${NADIE}»`)],
+    [VP, por(/(CURSO_INSC = [^\n]* in \()'\w+', /, (_, a) => a), 'una forma menos en la página pública', '«#CURSO_INSC=edu+ninos+deporte» repite la lista de edu, ninos, deporte y no dice'],
+    [VJ, alFinal(`export const OTRA = "k in (${trSql})";`), 'otra copia de la lista en un archivo que ya tiene su excepción', 'vale para 1 y en el archivo hay 2'],
+    [FR, por(/(viajes\.ts": \["sql:[^"=]*)=trans"/, (_, a) => `${a}"`), 'una excepción que es la lista entera y no dice de qué categoría', `es hoy la lista entera de ${C('trans')}`],
+    [FR, por(/(viajes\.ts": \["sql:[^"=]*=)trans"/, (_, a) => `${a}nadie"`), 'una excepción atada a una categoría que no existe', 'nombra una categoría que no está en lib/cobro: nadie'],
+    [ED, alFinal(`export const CURSOS = "k in (${P.edu.kinds.map((k) => `'${k}'`).join(', ')})";`), 'la lista otra vez en las consultas de Grupos y cupos', `CURSOS ${LISTA}`],
+    [VP, por('export const CURSO_INSC', 'export const CURSO_OTRO'), 'una excepción que ya no existe', 'la excepción «#CURSO_INSC=edu+ninos+deporte» de LEGITIMAS ya no está'],
     [FR, por(/(const LEGITIMAS = \[\n  \[)"[^"]*"/, (_, a) => `${a}""`), 'una excepción sin su motivo', 'de LEGITIMAS no dice su motivo'],
     [CK, por('= Object.fromEntries(COBROS.map((c) => [c.cat, c.kinds]));', '= { ...Object.fromEntries(COBROS.map((c) => [c.cat, c.kinds])), "NEG-BELL": ["fijo"] };'), 'una categoría a mano en catalogo-kinds.ts', 'KINDS_CAT sale entera'],
     [NUEVA, { crea: TX("alter table items add constraint items_svc_kind_check check (svc_kind = any (array['fijo', 'silla'])) not valid;") }, 'rehacer el check con la lista', 'una lista de formas en un check'],
@@ -85,7 +103,7 @@ const correr = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { c
     try { if (crea && fs.existsSync(ruta)) throw new Error('el archivo a crear ya existe'); nuevo = crea ? cambio.crea : cambio(orig); if (nuevo === orig) throw new Error('el cambio no cambia nada'); } catch (e) { console.log(`  ✗ «${que}»: ${e.message} (${f})`); continue; }
     fs.writeFileSync(ruta, nuevo);
     try { l = correr(); } finally { if (crea) fs.rmSync(ruta); else fs.writeFileSync(ruta, orig); }
-    const suya = l.some((x) => x.includes(msg));
+    const suya = l.some((x) => (typeof msg === 'string' ? x.includes(msg) : msg.test(x)));
     if (suya) bien++;
     console.log(`  ${suya ? '✓' : '✗'} ${que}${suya ? '' : ` → ${l[0] ? 'otro mensaje: ' + l[0].trim().slice(0, 200) : 'el guardián no falló'}`}`);
   }

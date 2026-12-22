@@ -19,9 +19,12 @@ const VP = 'apps/web/lib/visible-publico.ts', BP = 'apps/web/lib/buscar-platos.t
 const PG = 'apps/web/app/(app)/buscar/page.tsx', API = 'apps/web/app/api/buscar/route.ts', FPG = 'apps/web/app/(app)/n/[id]/page.tsx';
 const FI = 'apps/web/app/(app)/n/[id]/Ficha.tsx', FN = 'apps/web/app/(app)/n/[id]/FichaNueva.tsx', MC = 'apps/web/app/(app)/n/[id]/MenuCliente.tsx';
 const VZ = 'apps/web/app/(app)/buscar/voz.ts', DP = 'apps/web/app/(app)/buscar/Desplegable.tsx', AS = 'apps/web/app/(app)/AppShell.tsx';
+// La línea de CURSO_INSC como está hoy: sus formas son las de lib/cobro (edu, ninos, deporte) y los carriles las cambian.
+const CI = /^export const CURSO_INSC = .*$/m.exec(fs.readFileSync(path.join(R, VP), 'utf8'))[0];
 const casos = [
   // buscarPlatosComoLaFicha · (1) las reglas de las demás categorías
-  ['buscarPlatosComoLaFicha', VP, "export const CURSO_INSC = (i: string) => `${i}.svc_kind in ('curso', 'mes', 'semana', 'clase', 'hora')`;", "export const CURSO_INSC = (i: string) => `${i}.svc_kind is not null`;"],
+  ['buscarPlatosComoLaFicha', VP, CI, "export const CURSO_INSC = (i: string) => `${i}.svc_kind is not null`;"],
+  ['buscarPlatosComoLaFicha', VP, CI, CI.replace(/'\w+', /, '')], // una forma menos que lib/cobro
   ['buscarPlatosComoLaFicha', VP, "`${i}.svc_kind in ('cover', 'lista', 'mesa', 'vip', 'fecha', 'evento')", "`${i}.svc_kind is not null"],
   ['buscarPlatosComoLaFicha', VP, "ns.business_id = ${i}.business_id and ns.list_on))", "ns.business_id = ${i}.business_id))"],
   ['buscarPlatosComoLaFicha', VP, "d.event_id = e.id and d.listable and d.ends_at > now()", "d.event_id = e.id"],
