@@ -6,6 +6,13 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 
 export const DIR_COBRO = "apps/web/lib/cobro";
+/* Un archivo de datos puros de apps/web/lib (sin importar nada que corra), cargado igual: attrs-plantilla.ts. */
+export function cargarPuro(raiz, rel) {
+  const ts = createRequire(import.meta.url)("typescript"), mod = { exports: {} };
+  const js = ts.transpileModule(readFileSync(join(raiz, rel), "utf8"), { fileName: rel, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  new Function("module", "exports", "require", js)(mod, mod.exports, (m) => { throw new Error(`${rel} importa ${m}: son datos puros, no importa nada que corra`); });
+  return mod.exports;
+}
 /* { COBROS: lo que junta indice.ts, porArchivo: { auto: {cat, motor, kinds, etiquetas}, … } (cada archivo de categoría de la carpeta) } */
 export function cargarCobro(raiz) {
   const ts = createRequire(import.meta.url)("typescript"), dir = join(raiz, DIR_COBRO), hechos = new Map();

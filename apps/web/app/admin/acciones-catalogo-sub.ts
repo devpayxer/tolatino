@@ -139,8 +139,8 @@ export async function plantillaEditar(id: string, datos: Datos, motivo: string):
     const ab = await abrir(c, de.sub);
     if (!ab) return E2("Ese servicio no existe.", "That service does not exist.");
     if (!ab.on) return sinExperiencia(E2);
-    const x = (await c.query<{ sub: string; key: string; name: { es: string; en: string }; descr: { es?: string; en?: string } | null; k: string; dur: number | null; a: { w?: unknown } | null; q: { es: string }[] | null; coordina: boolean; mod: Modulo; unit: string | null; sk: string | null }>(
-      `select subcategory_id as sub, key, name, descr, coalesce(svc_kind, '') as k, duration_min as dur, attrs as a, questions as q, coordina, module as mod, unit, shop_kind as sk from service_templates where id = $1 for update`, [id])).rows[0];
+    const x = (await c.query<{ sub: string; key: string; name: { es: string; en: string }; descr: { es?: string; en?: string } | null; k: string; dur: number | null; a: { w?: unknown } | null; q: { es: string }[] | null; coordina: boolean; mod: Modulo; unit: string | null; sk: string | null; forma: string | null }>(
+      `select subcategory_id as sub, key, name, descr, form as forma, coalesce(svc_kind, '') as k, duration_min as dur, attrs as a, questions as q, coordina, module as mod, unit, shop_kind as sk from service_templates where id = $1 for update`, [id])).rows[0];
     if (!x || x.sub !== de.sub) return E2("Ese servicio no existe.", "That service does not exist.");
     const p = (await perfilesDe([x.sub], c)).get(x.sub);
     if (!p) return E2("Esta subcategoría no tiene experiencia propia.", "This subcategory has no experience of its own.");
@@ -151,6 +151,8 @@ export async function plantillaEditar(id: string, datos: Datos, motivo: string):
     const w = v.v.mod === "svc" ? wPlantilla(p.ask.ubic, v.v.a.w) : ({ ok: true } as const); // un producto no tiene lugar
     if (!w.ok) return es ? w.es : w.en;
     const t = v.v;
+    // P-0 (Iglesias, 0528) · La forma (gratis, donativo, total, curso) manda cómo se cobra: cambiar una sin la otra lo dejaría sin sugerirse nunca (verMotor).
+    if (x.forma && t.k !== x.k) return E2("La forma de cobrar de este sugerido no se cambia: si ya no va, apágalo.", "This suggestion’s way to charge can’t be changed: if it no longer applies, turn it off.");
     if (eq([x.name, x.descr, x.k, x.dur, x.a, x.q, x.coordina, x.unit, x.sk]) === eq([t.name, t.desc, t.k, t.dur, t.a, t.preguntas, t.coordina, t.unit, t.sk])) return E2("No cambió nada.", "Nothing changed.");
     await c.query(`update service_templates set name = $2::jsonb, descr = $3::jsonb, svc_kind = $4, duration_min = $5, attrs = $6::jsonb, questions = $7::jsonb, coordina = $8, updated_at = now(), updated_by = $9, unit = $10, shop_kind = $11 where id = $1`,
       [id, JSON.stringify(t.name), JSON.stringify(t.desc), t.mod === "svc" ? t.k : null, t.dur, JSON.stringify(t.a), JSON.stringify(t.preguntas), t.coordina, s.id, t.unit, t.sk]);

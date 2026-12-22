@@ -3,6 +3,7 @@ const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y sec
 const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const M = 'packages/db/migrations/0484_catalogo_por_subcategoria.sql', AS = 'apps/web/app/admin/acciones-catalogo-sub.ts', AO = 'apps/web/app/panel/acciones-oficios.ts', L = 'apps/web/lib/catalogo-sub.ts', J = 'packages/db/catalogo/auto.json';
+const DA = 'apps/web/lib/attrs-plantilla.ts', GEN = 'scripts/catalogo/generar.mjs';
 const LC = 'apps/web/lib/catalogo-sub-comun.ts', LK = 'apps/web/lib/catalogo-kinds.ts'; // CA-2b
 const G = 'catalogoPorSubcategoria', T = 'tipoCambiaConPermiso', AT = 'apps/web/app/admin/acciones-catalogo.ts', TC = 'apps/web/lib/tipo-cambio.ts';
 const casos = [
@@ -37,6 +38,13 @@ const casos = [
   [G, LK, 'KINDS_CAT[cat] ?? []', 'KINDS_CAT[cat] ?? KINDS_FE'], // una categoría sin formas acepta las de otra (contrato de formas de cobro)
   [G, L, 'import "server-only";', ''], // el catálogo en el navegador
   [G, J, '"key": "cambio_de_aceite_convencional"', '"key": "cambio_de_aceite_normal"'], // el JSON ya no es la migración
+  // CA-7a, P-0 (0535) · una sola lista de datos de una plantilla: tipo, Super Admin, generador y base
+  [G, DA, '"sal", "to", "team"]', '"sal", "to", "team", "tables"]'], // el código admite un dato que la base rechaza
+  [G, 'packages/db/migrations/0535_plantilla_lleva_lo_que_pide_su_motor.sql', "'pax', 'sal', 'to', 'team'];", "'pax', 'sal', 'to'];"], // la base deja de admitir uno
+  [G, DA, ' extends never ? true : never = true;', ' extends never ? true : boolean = true;'], // una clave del tipo fuera de la lista vuelve a compilar
+  [G, L, '  const mA = malAttrs(k, s);', '  const mA = null as { clave: string; que: string | null } | null;'], // el Super Admin guarda cualquier dato
+  [G, GEN, '    if (mA) mal(q, ', '    if (false) mal(q, '], // el generador carga cualquier dato
+  [G, GEN, '    if (faltan.length) mal(q, ', '    if (false) mal(q, '], // el generador carga una plantilla que su motor rechaza
   // 22 dic · C y D: el tipo de negocios publicados solo cambia con cat:encender y sus derivados se rehacen
   [T, AT, 'if (x.cambian && !s.puede("cat", "encender")) throw new SinEncender(', 'if (false) throw new SinEncender('], // con solo cat:editar cambia el flujo de negocios publicados
   [T, AT, '    if (e instanceof SinEncender) return no(e.message);\n', ''], // el «no» sale como un error suelto

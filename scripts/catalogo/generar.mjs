@@ -9,8 +9,8 @@
        (vacío solo donde la categoría lo admite), «ask» solo con las claves de su categoría y valores cerrados (pq: flota o traslado, 0499),
        biz_fields de su categoría y equipo;
      · cada sugerido: key único en su subcategoría (^[a-z0-9_]{2,40}$), nombre ES 2–60 y EN ≤ 60, descripción ≤ 200. Un SERVICIO (sin «module» o
-       module "svc"): forma de cobrar dentro de los kinds de su subcategoría, duración 5–480 o nula, attrs solo con claves de Attrs (oficios.ts), «w»
-       válido y «pm» solo true (0498), máximo 3 preguntas {es, en}. Un PRODUCTO (module "menu" o "shop", según main_module y allowed_modules de su
+       module "svc"): forma de cobrar dentro de los kinds de su subcategoría, duración 5–480 o nula, attrs solo con las claves y valores de
+       attrs-plantilla.ts (los de la base, 0535) y con lo que su motor exige (`pide`, lib/cobro), «w» válido, la forma en Iglesias (fuera.forma), máximo 3 preguntas {es, en}. Un PRODUCTO (module "menu" o "shop", según main_module y allowed_modules de su
        categoría en la semilla): unit y shop_kind de los checks de items (0022, 0064; «peso» = por libra), sin kind, duración, attrs ni preguntas.
    «coordina»: true = se coordina por teléfono. Sin precio: el precio lo pone el negocio.
    CA-7a, porción H (22 dic) · Lo demás que trae la lista (columnas de la 0528), solo si el archivo lo trae (auto.json sigue generando la 0502 al byte):
@@ -36,7 +36,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { siguienteMigracion } from "../estado.mjs";
-import { cargarCobro } from "./cobro.mjs";
+import { cargarCobro, cargarPuro } from "./cobro.mjs";
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const DM = join(RAIZ, "packages/db/migrations");
@@ -54,7 +54,7 @@ const UNIDADES = ["u", "lb", "hora", "dia", "semana", "mes", "persona"], SHOP_KI
 const leer = (r) => readFileSync(join(RAIZ, r), "utf8");
 
 // ── Lo que acepta cada categoría: las formas de cobro, cargadas de apps/web/lib/cobro/<categoría>.ts (cobro.mjs); ask y biz_fields, de catalogo-kinds.ts ──
-const KINDS_CAT = Object.fromEntries(cargarCobro(RAIZ).COBROS.map((c) => [c.cat, c.kinds]));
+const COBROS = cargarCobro(RAIZ).COBROS, KINDS_CAT = Object.fromEntries(COBROS.map((c) => [c.cat, c.kinds]));
 const ck = leer("apps/web/lib/catalogo-kinds.ts");
 function resolver(nom) { // una lista de catalogo-kinds.ts (ASK_AUTO, ASK_COMUN)
   const m = new RegExp(`export const ${nom} = \\[([^\\]]*)\\]`).exec(ck);
@@ -64,17 +64,14 @@ function resolver(nom) { // una lista de catalogo-kinds.ts (ASK_AUTO, ASK_COMUN)
 const ternario = (fn) => { const m = new RegExp(`export const ${fn} = \\(cat: string\\)[^=]*=> \\(?cat === "(NEG-[A-Z]+)" \\? ([^:]+) : ([^;)]+)\\)?;`).exec(ck); if (!m) throw new Error(`no encuentro ${fn} en catalogo-kinds.ts`); return { cat: m[1], si: m[2].trim(), no: m[3].trim() }; };
 const ASK_CAT = ternario("askDe"), BIZ_CAT = ternario("bizDe"), MIN_CAT = ternario("kindsMinDe");
 
-// Las claves de attrs salen de oficios.ts (lo que limpiarOficio acepta); las de biz_fields de Auto, de ESP (catalogo-auto-comun.ts).
-const of = leer("apps/web/lib/oficios.ts");
-const attrsTxt = /export type Attrs = \{([\s\S]*?)\n\};/.exec(of)?.[1];
-if (!attrsTxt) throw new Error("no encuentro el tipo Attrs en apps/web/lib/oficios.ts");
-const ATTRS = [...attrsTxt.matchAll(/([a-z]+)\?:/g)].map((m) => m[1]);
+// Las claves de attrs y la regla de cada una, de attrs-plantilla.ts (las mismas de la base, 0535); las de biz_fields de Auto, de ESP (catalogo-auto-comun.ts).
+const { CLAVES_ATTRS, malAttrs } = cargarPuro(RAIZ, "apps/web/lib/attrs-plantilla.ts");
 const espTxt = /export const ESP: Record<string, EspClave> = \{([\s\S]*?)\n\};/.exec(leer("apps/web/lib/catalogo-auto-comun.ts"))?.[1];
 if (!espTxt) throw new Error("no encuentro ESP en apps/web/lib/catalogo-auto-comun.ts");
 const ESP = [...espTxt.matchAll(/^\s{2}([a-z0-9_]+): \{/gm)].map((m) => m[1]);
 const valorDe = (e) => (e === "Object.keys(ESP)" ? ESP : e === "[]" ? [] : /^\d+$/.test(e) ? Number(e) : resolver(e));
 const reglas = (cat) => ({ kinds: KINDS_CAT[cat] ?? [], ask: valorDe(cat === ASK_CAT.cat ? ASK_CAT.si : ASK_CAT.no), biz: valorDe(cat === BIZ_CAT.cat ? BIZ_CAT.si : BIZ_CAT.no),
-  min: valorDe(cat === MIN_CAT.cat ? MIN_CAT.si : MIN_CAT.no) });
+  min: valorDe(cat === MIN_CAT.cat ? MIN_CAT.si : MIN_CAT.no), ...(({ pide, formas }) => ({ pide, formas }))(COBROS.find((c) => c.cat === cat) ?? {}) });
 
 // Las subcategorías y los módulos de cada categoría, de la semilla del catálogo; las familias ya cargadas, de las migraciones.
 const semilla = leer("packages/db/seeds/catalogo.sql");
@@ -107,7 +104,7 @@ const claves = (nom) => { const m = new RegExp(`export const ${nom}: Record<stri
 const PERMISOS = claves("PERMISO_ETIQ"), MARCAS = claves("MARCA_ETIQ"), FORMAS = ["gratis", "don", "tot", "curso"];
 /* Lo que la lista trae además de lo de siempre, listo para sus columnas (0528); anota en `mal` lo que no cumple. */
 function extra(s, t, q) {
-  const f = t.fuera ?? {}, c = t.control ?? {}, control = c.grupo ?? "normal", x = { control, status: control === "normal" ? "on" : "off", motivo: null, permiso: null, seccion: null, opts: [], alias: [], marcas: f.marcas ?? [], aviso: c.aviso ?? null, forma: f.forma ?? null };
+  const f = t.fuera ?? {}, c = t.control ?? {}, control = c.grupo ?? "normal", x = { control, status: control === "normal" ? "on" : "off", motivo: null, permiso: null, seccion: null, opts: [], alias: [], marcas: f.marcas ?? [], aviso: c.aviso ?? null, forma: f.forma ?? (R.formas?.[t.kind] === t.kind ? t.kind : null) };
   if (!["normal", "permiso", "abogado"].includes(control)) mal(q, `control.grupo «${control}» fuera de normal, permiso, abogado`);
   if (control !== "normal") {
     x.motivo = { es: String(c.porque ?? ""), en: EN.motivos?.[c.porque] ?? "" };
@@ -193,7 +190,7 @@ for (const s of d.subcategorias ?? []) {
     if (!/^[a-z0-9_]{2,40}$/.test(String(t.key ?? ""))) mal(q, "key ^[a-z0-9_]{2,40}$");
     if (keys.has(t.key)) mal(q, "key repetida en la subcategoría");
     keys.add(t.key);
-    if (t.fuera || t.control) EXTRA.set(t, extra(s, t, q));
+    if (t.fuera || t.control || R.formas) EXTRA.set(t, extra(s, t, q));
     if (!bi({ es: t.es, en: t.en }, 2, 60)) mal(q, "nombre: es 2–60, en ≤ 60");
     if (t.desc != null && !(typeof t.desc === "object" && (t.desc.es ?? "").length <= 200 && (t.desc.en ?? "").length <= 200)) mal(q, "desc: {es, en} ≤ 200");
     const mod = t.module ?? "svc";
@@ -212,9 +209,14 @@ for (const s of d.subcategorias ?? []) {
     if (t.dur != null && !(Number.isInteger(t.dur) && t.dur >= 5 && t.dur <= 480)) mal(q, "dur: 5–480 o null");
     const a = t.attrs ?? {};
     if (typeof a !== "object" || Array.isArray(a)) mal(q, "attrs es un objeto");
-    for (const k of Object.keys(a)) if (!ATTRS.includes(k)) mal(q, `attrs.${k}: clave fuera de Attrs (${ATTRS.join(", ")})`);
+    const mA = malAttrs(String(t.kind), a);
+    if (mA) mal(q, mA.que === null ? `attrs.${mA.clave}: clave fuera de las de una plantilla (${CLAVES_ATTRS.join(", ")})` : `attrs.${mA.clave}: ${mA.que}`);
+    // Lo que su motor exige para esa forma (`pide`, lib/cobro/<categoría>.ts): sin eso nunca se sugeriría ni se crearía.
+    const faltan = (R.pide?.[t.kind] ?? []).filter((k) => a[k] === undefined);
+    if (faltan.length) mal(q, `una plantilla de «${t.kind}» lleva en attrs ${faltan.join(", ")}: sin eso su motor la rechaza`);
+    if (R.formas) { const f = t.fuera?.forma ?? null; if (!f && t.kind !== R.formas[t.kind]) mal(q, `falta su forma (fuera.forma: ${Object.keys(R.formas).join(", ")})`); else if (f && R.formas[f] !== t.kind) mal(q, `la forma «${f}» se guarda como «${R.formas[f]}», no como «${t.kind}»`); }
+    else if (t.fuera?.forma != null) mal(q, `${cat} no lleva forma (fuera.forma)`);
     if (a.w !== undefined && !W.includes(a.w)) mal(q, `attrs.w «${a.w}» fuera de ${W.join(", ")}`);
-    if (a.pm !== undefined && a.pm !== true) mal(q, "attrs.pm solo va true (la regla de service_templates.attrs, 0498)");
     const p = t.preguntas ?? [];
     if (!Array.isArray(p) || p.length > 3) mal(q, "máximo 3 preguntas");
     else p.forEach((x, j) => { if (!bi(x, 2, 200)) mal(`${q} · pregunta ${j + 1}`, "{es 2–200, en ≤ 200}"); });
