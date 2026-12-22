@@ -220,7 +220,7 @@ export async function direccionCita(c: Q, q: { negocio: string; opId: string | n
                    where o.id = $1::bigint and o.business_id = $2 and o.status in ('pending', 'change_proposed', 'confirmed')),
             x as (select o.*, (select a.geo from user_addresses a where a.user_id = o.user_id and ${TEXTO_DIR} = o.dir
                                   and (a.id in (uuid_o_nulo(o.d#>>'{donde,id}'), uuid_o_nulo(o.d#>>'{pickup,id}')) or a.id = (select h.address_id from user_homes h where h.id = uuid_o_nulo(o.d#>>'{casa,id}') and h.user_id = o.user_id)) limit 1) as g from o)
-       select x.ok, case when x.ok then x.dir end as dir, case when x.ok and x.d ? 'casa' then x.d->>'acceso' = 'llave' end as llave, case when x.ok then x.d->>'accesoNota' end as entrada,
+       select x.ok, case when x.ok then x.dir end as dir, case when x.ok and x.d ? 'casa' then x.d->>'acceso' = 'llave' end as llave, case when x.ok and x.d->>'acceso' = 'llave' then x.d->>'accesoNota' end as entrada,
               ${MILLAS_ZONA("x.g", "x.bgeo")} as millas from x where x.dir is not null`, [id, q.negocio, puede])
     : await c.query<FilaDir>(
       `with x as (select r.form#>>'{casa,dir}' as dir, ($3::boolean and o.id is not null and o.status = 'confirmed') as ok, ${millasCasa(2)} as millas

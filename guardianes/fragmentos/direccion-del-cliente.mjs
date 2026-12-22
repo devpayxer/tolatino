@@ -24,7 +24,7 @@ export function direccionDelCliente({ readFileSync, existsSync, falla, sinComent
   pide(d, LA, "($3::boolean and o.id is not null and o.status = 'confirmed') as ok", "direccionCita: la dirección completa de una solicitud, solo con su cita confirmada");
   pide(d, LA, "left join operations o on o.id = r.operation_id and o.business_id = $2 where r.id = $1::bigint and exists (select 1 from request_targets t where t.request_id = r.id and t.business_id = $2) and (r.operation_id is null or o.status in ('pending', 'change_proposed', 'confirmed'))", "direccionCita: una solicitud solo dice algo a un negocio que la recibió, y su cita tiene que ser de él y seguir viva");
   if ((d.match(/select x\.ok, case when x\.ok then x\.dir end as dir,/g) ?? []).length !== 2 || /[^n] x\.dir as|x\.dir,/.test(d)) falla(G, LA, 0, "direccionCita entrega la dirección sin la condición de quién puede verla (va en la consulta: lo exacto no sale de la base si no toca)");
-  pide(d, LA, "case when x.ok and x.d ? 'casa' then x.d->>'acceso' = 'llave' end as llave, case when x.ok then x.d->>'accesoNota' end as entrada", "direccionCita entrega cómo entrar sin la condición de quién puede verlo");
+  pide(d, LA, "case when x.ok and x.d ? 'casa' then x.d->>'acceso' = 'llave' end as llave, case when x.ok and x.d->>'acceso' = 'llave' then x.d->>'accesoNota' end as entrada", "direccionCita entrega cómo entrar sin la condición de quién puede verlo");
   if ((sinComent(LA).match(/MILLAS_ZONA\("a\.geo", "y\.bgeo"\)|MILLAS_ZONA\("x\.g", "x\.bgeo"\)/g) ?? []).length !== 2 || /st_distance\((?:x\.g|a\.geo)/.test(sinComent(LA))) falla(G, LA, 0, "las millas de una casa se miden desde el centro de su zona aproximada, no desde su punto");
 
   // (2) Los lectores del panel.
@@ -50,7 +50,7 @@ export function direccionDelCliente({ readFileSync, existsSync, falla, sinComent
   const PUEDEN = new Set([LA, S, CF, `${L}visitas.ts`, `${L}planes.ts`, "apps/web/app/(app)/n/[id]/visita/Visita.tsx", "apps/web/app/(app)/n/[id]/visita/acciones.ts"]);
   for (const f of codigo) {
     if (!/^apps\/web\/(lib|app)\/.*\.tsx?$/.test(f) || PUEDEN.has(f)) continue;
-    const m = /accesoNota|\{casa,dir\}|\{donde,t\}|\{pickup,t\}/.exec(sinComent(f));
+    const m = /accesoNota|\{casa,dir\}|\{donde,t\}|\{pickup,t\}|\bdet(?:ails)?\??\.(?:casa\??\.dir|donde\??\.t|pickup\??\.t)\b/.exec(sinComent(f));
     if (m) falla(G, f, 0, `nombra «${m[0]}» (la dirección de un cliente o cómo entrar) fuera de la lista cerrada: para el negocio, lib/lugar-auto.ts direccionCita`);
   }
 
