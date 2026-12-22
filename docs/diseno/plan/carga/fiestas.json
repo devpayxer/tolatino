@@ -9607,7 +9607,6 @@
    "cta": "reservar",
    "kinds": [
     "pack",
-    "hora",
     "cotiza"
    ],
    "ask": {},
@@ -9617,47 +9616,6 @@
     "en": "Bartender"
    },
    "servicios": [
-    {
-     "key": "bartender_4_horas",
-     "es": "Bartender · 4 horas",
-     "en": "Bartender · 4 hours",
-     "desc": {
-      "es": "Bartender que prepara y sirve las bebidas de tu evento durante 4 horas, con el licor que pones tú.",
-      "en": "Bartender who mixes and serves the drinks at your event for 4 hours, with the liquor you provide."
-     },
-     "kind": "pack",
-     "dur": 240,
-     "preguntas": [
-      {
-       "es": "¿Pones tú el hielo, los vasos y los mezcladores o los trae el bartender?",
-       "en": "Will you provide ice, cups and mixers, or should the bartender bring them?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Bartender",
-      "marcas": [
-       "alcohol"
-      ]
-     }
-    },
-    {
-     "key": "bartender_por_hora",
-     "es": "Bartender por hora",
-     "en": "Bartender by the hour",
-     "desc": {
-      "es": "Bartender que prepara y sirve las bebidas de tu evento, cobrado por hora y con el licor que pones tú.",
-      "en": "Bartender who mixes and serves the drinks at your event, billed by the hour with the liquor you provide."
-     },
-     "kind": "hora",
-     "dur": 240,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Bartender",
-      "marcas": [
-       "alcohol"
-      ]
-     }
-    },
     {
      "key": "barra_sin_alcohol_4_horas",
      "es": "Barra sin alcohol · 4 horas",
@@ -9701,24 +9659,6 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Barras sin alcohol"
-     }
-    },
-    {
-     "key": "ayudante_de_barra_por_hora",
-     "es": "Ayudante de barra por hora",
-     "en": "Barback by the hour",
-     "desc": {
-      "es": "Ayudante que repone hielo, vasos y fruta junto al bartender, cobrado por hora.",
-      "en": "Helper who restocks ice, cups and fruit alongside the bartender, billed by the hour."
-     },
-     "kind": "hora",
-     "dur": 240,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Bartender",
-      "marcas": [
-       "alcohol"
-      ]
      }
     },
     {
@@ -9767,26 +9707,6 @@
       "marcas": [
        "entrega"
       ]
-     }
-    },
-    {
-     "key": "hora_extra",
-     "es": "Hora extra",
-     "en": "Extra hour",
-     "desc": {
-      "es": "Hora adicional del servicio que ya apartaste, cuando tu evento se alarga más de lo planeado.",
-      "en": "One additional hour of the service you already booked, when your event runs longer than planned."
-     },
-     "kind": "hora",
-     "dur": 60,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Extras",
-      "extra": true,
-      "marcas": [
-       "alcohol"
-      ],
-      "alias": "hora adicional, tiempo extra"
      }
     }
    ],
@@ -9837,6 +9757,107 @@
      {
       "estado": "PA",
       "regla": "Licencia de la PLCB (Pennsylvania Liquor Control Board) declarada cuando el licor no lo pone el anfitrión; solo servicio de bartender."
+     }
+    ],
+    "apagado_abogado": [
+     {
+      "key": "bartender_4_horas",
+      "es": "Bartender · 4 horas",
+      "en": "Bartender · 4 hours",
+      "desc": {
+       "es": "Bartender que prepara y sirve las bebidas de tu evento durante 4 horas, con el licor que pones tú.",
+       "en": "Bartender who mixes and serves the drinks at your event for 4 hours, with the liquor you provide."
+      },
+      "kind": "pack",
+      "dur": 240,
+      "preguntas": [
+       {
+        "es": "¿Pones tú el hielo, los vasos y los mezcladores o los trae el bartender?",
+        "en": "Will you provide ice, cups and mixers, or should the bartender bring them?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Bartender",
+       "marcas": [
+        "alcohol"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados).",
+       "razon": "Mismo caso que el bartender por hora de Comida (abogado)."
+      }
+     },
+     {
+      "key": "bartender_por_hora",
+      "es": "Bartender por hora",
+      "en": "Bartender by the hour",
+      "desc": {
+       "es": "Bartender que prepara y sirve las bebidas de tu evento, cobrado por hora y con el licor que pones tú.",
+       "en": "Bartender who mixes and serves the drinks at your event, billed by the hour with the liquor you provide."
+      },
+      "kind": "hora",
+      "dur": 240,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Bartender",
+       "marcas": [
+        "alcohol"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados).",
+       "razon": "Mismo caso que el bartender por hora de Comida (abogado)."
+      }
+     },
+     {
+      "key": "ayudante_de_barra_por_hora",
+      "es": "Ayudante de barra por hora",
+      "en": "Barback by the hour",
+      "desc": {
+       "es": "Ayudante que repone hielo, vasos y fruta junto al bartender, cobrado por hora.",
+       "en": "Helper who restocks ice, cups and fruit alongside the bartender, billed by the hour."
+      },
+      "kind": "hora",
+      "dur": 240,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Bartender",
+       "marcas": [
+        "alcohol"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados).",
+       "razon": "Mismo caso que el bartender por hora de Comida (abogado)."
+      }
+     },
+     {
+      "key": "hora_extra",
+      "es": "Hora extra",
+      "en": "Extra hour",
+      "desc": {
+       "es": "Hora adicional del servicio que ya apartaste, cuando tu evento se alarga más de lo planeado.",
+       "en": "One additional hour of the service you already booked, when your event runs longer than planned."
+      },
+      "kind": "hora",
+      "dur": 60,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Extras",
+       "extra": true,
+       "marcas": [
+        "alcohol"
+       ],
+       "alias": "hora adicional, tiempo extra"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados).",
+       "razon": "Mismo caso que el bartender por hora de Comida (abogado)."
+      }
      }
     ]
    }
@@ -10082,8 +10103,7 @@
    "cta": "reservar",
    "kinds": [
     "pack",
-    "cotiza",
-    "hora"
+    "cotiza"
    ],
    "ask": {
     "ubic": "req"
@@ -10094,56 +10114,6 @@
     "en": "Bartender"
    },
    "servicios": [
-    {
-     "key": "barra_movil_4_horas",
-     "es": "Barra móvil · 4 horas",
-     "en": "Mobile bar · 4 hours",
-     "desc": {
-      "es": "Barra móvil con mesa, hielera y vasos, llevada y montada en tu evento por 4 horas, con el licor que pones tú.",
-      "en": "Mobile bar with table, cooler and cups, delivered and set up at your event for 4 hours, with the liquor you provide."
-     },
-     "kind": "pack",
-     "dur": 240,
-     "preguntas": [
-      {
-       "es": "¿Hay espacio techado o sombra para la barra?",
-       "en": "Is there covered or shaded space for the bar?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Barras móviles",
-      "marcas": [
-       "alcohol",
-       "entrega",
-       "montaje"
-      ]
-     }
-    },
-    {
-     "key": "barra_movil_con_bartender_4_horas",
-     "es": "Barra móvil con bartender · 4 horas",
-     "en": "Mobile bar with bartender · 4 hours",
-     "desc": {
-      "es": "Barra móvil con bartender que prepara y sirve las bebidas durante 4 horas, con el licor que pones tú.",
-      "en": "Mobile bar with a bartender who mixes and serves drinks for 4 hours, with the liquor you provide."
-     },
-     "kind": "pack",
-     "dur": 240,
-     "preguntas": [
-      {
-       "es": "¿Pones tú el hielo, los vasos y los mezcladores o los trae el bartender?",
-       "en": "Will you provide ice, cups and mixers, or should the bartender bring them?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Barras móviles",
-      "marcas": [
-       "alcohol",
-       "entrega",
-       "montaje"
-      ]
-     }
-    },
     {
      "key": "barra_movil_sin_alcohol_4_horas",
      "es": "Barra móvil sin alcohol · 4 horas",
@@ -10225,45 +10195,6 @@
        "entrega"
       ]
      }
-    },
-    {
-     "key": "ayudante_de_barra_por_hora",
-     "es": "Ayudante de barra por hora",
-     "en": "Barback by the hour",
-     "desc": {
-      "es": "Ayudante que repone hielo, vasos y fruta junto al bartender, cobrado por hora.",
-      "en": "Helper who restocks ice, cups and fruit alongside the bartender, billed by the hour."
-     },
-     "kind": "hora",
-     "dur": 240,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Extras",
-      "extra": true,
-      "marcas": [
-       "alcohol"
-      ]
-     }
-    },
-    {
-     "key": "hora_extra",
-     "es": "Hora extra",
-     "en": "Extra hour",
-     "desc": {
-      "es": "Hora adicional del servicio que ya apartaste, cuando tu evento se alarga más de lo planeado.",
-      "en": "One additional hour of the service you already booked, when your event runs longer than planned."
-     },
-     "kind": "hora",
-     "dur": 60,
-     "preguntas": [],
-     "fuera": {
-      "seccion": "Extras",
-      "extra": true,
-      "marcas": [
-       "alcohol"
-      ],
-      "alias": "hora adicional, tiempo extra"
-     }
     }
    ],
    "fuera": {
@@ -10314,6 +10245,117 @@
      {
       "estado": "PA",
       "regla": "Licencia de la PLCB (Pennsylvania Liquor Control Board) declarada cuando el licor no lo pone el anfitrión; solo servicio de barra."
+     }
+    ],
+    "apagado_abogado": [
+     {
+      "key": "barra_movil_4_horas",
+      "es": "Barra móvil · 4 horas",
+      "en": "Mobile bar · 4 hours",
+      "desc": {
+       "es": "Barra móvil con mesa, hielera y vasos, llevada y montada en tu evento por 4 horas, con el licor que pones tú.",
+       "en": "Mobile bar with table, cooler and cups, delivered and set up at your event for 4 hours, with the liquor you provide."
+      },
+      "kind": "pack",
+      "dur": 240,
+      "preguntas": [
+       {
+        "es": "¿Hay espacio techado o sombra para la barra?",
+        "en": "Is there covered or shaded space for the bar?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Barras móviles",
+       "marcas": [
+        "alcohol",
+        "entrega",
+        "montaje"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados).",
+       "razon": "Mismo caso que el bartender por hora de Comida (abogado)."
+      }
+     },
+     {
+      "key": "barra_movil_con_bartender_4_horas",
+      "es": "Barra móvil con bartender · 4 horas",
+      "en": "Mobile bar with bartender · 4 hours",
+      "desc": {
+       "es": "Barra móvil con bartender que prepara y sirve las bebidas durante 4 horas, con el licor que pones tú.",
+       "en": "Mobile bar with a bartender who mixes and serves drinks for 4 hours, with the liquor you provide."
+      },
+      "kind": "pack",
+      "dur": 240,
+      "preguntas": [
+       {
+        "es": "¿Pones tú el hielo, los vasos y los mezcladores o los trae el bartender?",
+        "en": "Will you provide ice, cups and mixers, or should the bartender bring them?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Barras móviles",
+       "marcas": [
+        "alcohol",
+        "entrega",
+        "montaje"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados).",
+       "razon": "Mismo caso que el bartender por hora de Comida (abogado)."
+      }
+     },
+     {
+      "key": "ayudante_de_barra_por_hora",
+      "es": "Ayudante de barra por hora",
+      "en": "Barback by the hour",
+      "desc": {
+       "es": "Ayudante que repone hielo, vasos y fruta junto al bartender, cobrado por hora.",
+       "en": "Helper who restocks ice, cups and fruit alongside the bartender, billed by the hour."
+      },
+      "kind": "hora",
+      "dur": 240,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Extras",
+       "extra": true,
+       "marcas": [
+        "alcohol"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados).",
+       "razon": "Mismo caso que el bartender por hora de Comida (abogado)."
+      }
+     },
+     {
+      "key": "hora_extra",
+      "es": "Hora extra",
+      "en": "Extra hour",
+      "desc": {
+       "es": "Hora adicional del servicio que ya apartaste, cuando tu evento se alarga más de lo planeado.",
+       "en": "One additional hour of the service you already booked, when your event runs longer than planned."
+      },
+      "kind": "hora",
+      "dur": 60,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Extras",
+       "extra": true,
+       "marcas": [
+        "alcohol"
+       ],
+       "alias": "hora adicional, tiempo extra"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Sirve o prepara el licor que pone el cliente en un evento privado: es el mismo caso que el bartender y el ayudante por hora de Comida, que van con abogado (si puede trabajar sin licencia de licor y quién responde por menores o intoxicados).",
+       "razon": "Mismo caso que el bartender por hora de Comida (abogado)."
+      }
      }
     ]
    }

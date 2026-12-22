@@ -62,7 +62,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "huevos_docena",
@@ -77,7 +78,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pan_de_agua_6",
@@ -91,7 +93,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "leche_entera_galon",
@@ -106,7 +109,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "arroz_blanco",
@@ -137,7 +141,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "habichuelas_rojas",
@@ -167,7 +172,8 @@
        "ebt"
       ],
       "alias": "frijoles rojos"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "leche_evaporada",
@@ -181,7 +187,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "salami_dominicano",
@@ -203,7 +210,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "queso_de_freir",
@@ -226,7 +234,8 @@
        "frio"
       ],
       "alias": "queso para freír"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "jamon_para_sandwich",
@@ -248,7 +257,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "malta",
@@ -262,7 +272,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "bebida_azucarada"
     },
     {
      "key": "refresco_en_lata",
@@ -276,7 +287,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "bebida_azucarada"
     },
     {
      "key": "adobo_en_polvo",
@@ -290,7 +302,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "sazon_en_sobres",
@@ -304,7 +317,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "aceite_de_cocina",
@@ -318,7 +332,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "cafe_molido",
@@ -332,7 +347,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "sandwich_de_salami_y_queso",
@@ -343,7 +359,8 @@
      "shop_kind": "plato",
      "fuera": {
       "seccion": "Comida lista"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "papel_higienico",
@@ -354,7 +371,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Para la casa"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -445,7 +463,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "arroz_blanco",
@@ -476,7 +495,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "platano_verde",
@@ -497,7 +517,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "bistec_de_res",
@@ -525,7 +546,8 @@
        "frio"
       ],
       "alias": "bistec de palomilla, bistec de lomo"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "habichuelas_rojas",
@@ -555,7 +577,8 @@
        "ebt"
       ],
       "alias": "frijoles rojos"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "harina_p_a_n",
@@ -570,7 +593,8 @@
        "ebt"
       ],
       "alias": "harina de maíz precocida"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "yuca",
@@ -585,7 +609,8 @@
        "ebt"
       ],
       "alias": "mandioca"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pierna_de_cerdo",
@@ -613,7 +638,8 @@
        "frio"
       ],
       "alias": "pernil"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "cebolla_roja",
@@ -627,7 +653,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "aguacate",
@@ -648,7 +675,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "queso_de_freir",
@@ -671,7 +699,8 @@
        "frio"
       ],
       "alias": "queso para freír"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "queso_fresco",
@@ -686,7 +715,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "tortillas_de_maiz",
@@ -700,7 +730,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "chillo",
@@ -723,7 +754,8 @@
        "frio"
       ],
       "alias": "pargo rojo"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "salami_dominicano",
@@ -745,7 +777,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "longaniza_dominicana",
@@ -760,7 +793,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pan_de_agua_6",
@@ -774,7 +808,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "plato_del_dia",
@@ -785,7 +820,8 @@
      "shop_kind": "plato",
      "fuera": {
       "seccion": "Comida lista y pan"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -887,7 +923,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "habichuelas_rojas",
@@ -917,7 +954,8 @@
        "ebt"
       ],
       "alias": "frijoles rojos"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "aceite_de_cocina",
@@ -946,7 +984,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "harina_p_a_n",
@@ -961,7 +1000,8 @@
        "ebt"
       ],
       "alias": "harina de maíz precocida"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "leche_evaporada",
@@ -975,7 +1015,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "habichuelas_negras",
@@ -1005,7 +1046,8 @@
        "ebt"
       ],
       "alias": "frijoles negros"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "gandules_verdes_en_lata",
@@ -1020,7 +1062,8 @@
        "ebt"
       ],
       "alias": "guandules"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "adobo_en_polvo",
@@ -1034,7 +1077,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "sazon_en_sobres",
@@ -1048,7 +1092,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pasta_de_tomate",
@@ -1062,7 +1107,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "azucar",
@@ -1091,7 +1137,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "cafe_molido",
@@ -1105,7 +1152,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "maseca",
@@ -1137,7 +1185,8 @@
        "ebt"
       ],
       "alias": "harina para tortillas"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "fideos",
@@ -1151,7 +1200,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     }
    ],
    "fuera": {
@@ -1223,7 +1273,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "refresco_en_lata",
@@ -1237,7 +1288,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "bebida_azucarada"
     },
     {
      "key": "cafe_caliente",
@@ -1248,7 +1300,8 @@
      "shop_kind": "plato",
      "fuera": {
       "seccion": "Comida lista"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "papitas_fritas",
@@ -1262,7 +1315,9 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "Botana: algunos estados le cobran impuesto aunque sea comida."
     },
     {
      "key": "bebida_energetica",
@@ -1273,7 +1328,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Bebidas"
-     }
+     },
+     "clase_impuesto": "bebida_azucarada"
     },
     {
      "key": "sandwich_de_desayuno",
@@ -1284,7 +1340,8 @@
      "shop_kind": "plato",
      "fuera": {
       "seccion": "Comida lista"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "leche_entera_galon",
@@ -1299,7 +1356,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "huevos_docena",
@@ -1314,7 +1372,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pan_de_molde",
@@ -1328,7 +1387,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "chocolates_y_dulces",
@@ -1342,7 +1402,9 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "Dulces: en algunos estados (p. ej. California) van como alimento exento."
     },
     {
      "key": "chicles",
@@ -1356,7 +1418,9 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "Goma de mascar: en algunos estados va como alimento exento."
     },
     {
      "key": "hielo_10_lb",
@@ -1371,7 +1435,9 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "Hielo: algunos estados lo gravan como artículo general."
     },
     {
      "key": "papel_higienico",
@@ -1382,7 +1448,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Para la casa"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pilas_aa",
@@ -1393,7 +1460,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Para la casa"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -1469,7 +1537,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Limpieza"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "papel_higienico",
@@ -1480,7 +1549,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Para la casa"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "detergente_liquido",
@@ -1491,7 +1561,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Limpieza"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "jabon_de_platos",
@@ -1502,7 +1573,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Limpieza"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "limpiador_multiusos",
@@ -1513,7 +1585,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Limpieza"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "toallas_de_papel",
@@ -1524,7 +1597,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Para la casa"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "platos_desechables",
@@ -1535,7 +1609,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Fiesta"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "vasos_desechables",
@@ -1546,7 +1621,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Fiesta"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "esponjas_de_cocina",
@@ -1557,7 +1633,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Limpieza"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "escoba",
@@ -1568,7 +1645,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Para la casa"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pilas_aa",
@@ -1579,7 +1657,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Para la casa"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cuaderno",
@@ -1590,7 +1669,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Escuela"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "globos",
@@ -1601,7 +1681,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Fiesta"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "papel_aluminio",
@@ -1612,7 +1693,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Para la casa"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -1686,7 +1768,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "arroz_blanco",
@@ -1715,7 +1798,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "habichuelas_rojas",
@@ -1745,7 +1829,8 @@
        "ebt"
       ],
       "alias": "frijoles rojos"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "huevos_docena",
@@ -1760,7 +1845,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pollo_en_piezas",
@@ -1775,7 +1861,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "botellon_5_galones",
@@ -1790,7 +1877,8 @@
        "ebt"
       ],
       "alias": "garrafón"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     }
    ],
    "fuera": {
@@ -1862,7 +1950,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pierna_de_cerdo",
@@ -1890,7 +1979,8 @@
        "frio"
       ],
       "alias": "pernil"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "bistec_de_res",
@@ -1918,7 +2008,8 @@
        "frio"
       ],
       "alias": "bistec de palomilla, bistec de lomo"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "masa_de_cerdo",
@@ -1941,7 +2032,8 @@
        "frio"
       ],
       "alias": "carne de cerdo para fritar"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pollo_entero",
@@ -1968,7 +2060,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "costilla_de_cerdo",
@@ -1996,7 +2089,8 @@
        "frio"
       ],
       "alias": "costillitas"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "carne_molida_de_res",
@@ -2011,7 +2105,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "chuleta_de_cerdo",
@@ -2038,7 +2133,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "carne_de_res_para_guisar",
@@ -2060,7 +2156,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "mondongo",
@@ -2083,7 +2180,8 @@
        "frio"
       ],
       "alias": "pancita, tripa"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "longaniza_dominicana",
@@ -2098,7 +2196,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "carne_para_asar",
@@ -2126,7 +2225,8 @@
        "frio"
       ],
       "alias": "arrachera, diezmillo, falda"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "rabo_de_res",
@@ -2149,7 +2249,8 @@
        "frio"
       ],
       "alias": "cola de res"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "chivo",
@@ -2172,7 +2273,8 @@
        "frio"
       ],
       "alias": "cabrito"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     }
    ],
    "fuera": {
@@ -2256,7 +2358,8 @@
        "frio"
       ],
       "alias": "pargo rojo"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "camaron_grande",
@@ -2271,7 +2374,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "tilapia",
@@ -2293,7 +2397,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "bacalao_salado",
@@ -2308,7 +2413,8 @@
        "ebt"
       ],
       "alias": "bacalao seco"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "corvina",
@@ -2330,7 +2436,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "sierra",
@@ -2353,7 +2460,8 @@
        "frio"
       ],
       "alias": "carite"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "filete_de_salmon",
@@ -2368,7 +2476,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "mojarra",
@@ -2390,7 +2499,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "calamares",
@@ -2405,7 +2515,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pulpo",
@@ -2420,7 +2531,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "camaron_pelado_y_desvenado",
@@ -2442,7 +2554,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "mejillones",
@@ -2457,7 +2570,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "arenque_ahumado",
@@ -2471,7 +2585,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     }
    ],
    "fuera": {
@@ -2541,7 +2656,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "aguacate",
@@ -2562,7 +2678,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "yuca",
@@ -2577,7 +2694,8 @@
        "ebt"
       ],
       "alias": "mandioca"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "platano_maduro",
@@ -2592,7 +2710,8 @@
        "ebt"
       ],
       "alias": "plátano amarillo"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "cebolla_roja",
@@ -2606,7 +2725,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "tomate",
@@ -2627,7 +2747,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "limon_bolsa",
@@ -2642,7 +2763,8 @@
        "ebt"
       ],
       "alias": "limones"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "aji_cubanela",
@@ -2656,7 +2778,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "cilantro_atado",
@@ -2670,7 +2793,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "yautia",
@@ -2685,7 +2809,8 @@
        "ebt"
       ],
       "alias": "malanga"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "auyama",
@@ -2700,7 +2825,8 @@
        "ebt"
       ],
       "alias": "calabaza"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "ajo_cabeza",
@@ -2714,7 +2840,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "chinola",
@@ -2729,7 +2856,8 @@
        "ebt"
       ],
       "alias": "maracuyá, parcha"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "batata",
@@ -2744,7 +2872,8 @@
        "ebt"
       ],
       "alias": "boniato, camote"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     }
    ],
    "fuera": {
@@ -2814,7 +2943,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "masa_para_tortillas",
@@ -2829,7 +2959,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "tortillas_de_harina",
@@ -2843,7 +2974,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "masa_para_tamales",
@@ -2859,7 +2991,8 @@
        "frio"
       ],
       "alias": "masa preparada"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "tostadas_bolsa",
@@ -2873,7 +3006,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "totopos_bolsa",
@@ -2887,7 +3021,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "tamales_3",
@@ -2917,7 +3052,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "hojas_de_maiz_para_tamales",
@@ -2932,7 +3068,8 @@
        "ebt"
       ],
       "alias": "hojas para tamal"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "salsa_verde",
@@ -2947,7 +3084,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "salsa_roja",
@@ -2962,7 +3100,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     }
    ],
    "fuera": {
@@ -3022,7 +3161,8 @@
      "shop_kind": "plato",
      "fuera": {
       "seccion": "Platos del día"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sandwich_de_salami_y_queso",
@@ -3033,7 +3173,8 @@
      "shop_kind": "plato",
      "fuera": {
       "seccion": "Platos del día"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pastelitos_de_pollo_3",
@@ -3044,7 +3185,8 @@
      "shop_kind": "plato",
      "fuera": {
       "seccion": "Fritos y antojitos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pollo_asado",
@@ -3055,7 +3197,8 @@
      "shop_kind": "plato",
      "fuera": {
       "seccion": "Platos del día"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chicharron_de_cerdo",
@@ -3066,7 +3209,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Fritos y antojitos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanadas_3",
@@ -3077,7 +3221,8 @@
      "shop_kind": "plato",
      "fuera": {
       "seccion": "Fritos y antojitos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "quipe",
@@ -3088,7 +3233,8 @@
      "shop_kind": "plato",
      "fuera": {
       "seccion": "Fritos y antojitos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tostones",
@@ -3099,7 +3245,8 @@
      "shop_kind": "plato",
      "fuera": {
       "seccion": "Fritos y antojitos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "salami_dominicano",
@@ -3121,7 +3268,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "jamon_de_pavo",
@@ -3143,7 +3291,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "maduros",
@@ -3154,7 +3303,8 @@
      "shop_kind": "plato",
      "fuera": {
       "seccion": "Fritos y antojitos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_para_20_personas",
@@ -3168,7 +3318,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -3244,7 +3395,8 @@
        "frio"
       ],
       "alias": "queso para freír"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "queso_fresco",
@@ -3259,7 +3411,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "quesillo",
@@ -3274,7 +3427,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "crema",
@@ -3296,7 +3450,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "queso_de_hoja",
@@ -3311,7 +3466,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "queso_oaxaca",
@@ -3327,7 +3483,8 @@
        "frio"
       ],
       "alias": "quesillo de Oaxaca"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "queso_cotija",
@@ -3349,7 +3506,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "queso_panela",
@@ -3371,7 +3529,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "requeson",
@@ -3386,7 +3545,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "leche_evaporada",
@@ -3400,7 +3560,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "leche_condensada",
@@ -3414,7 +3575,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "mantequilla",
@@ -3429,7 +3591,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "leche_en_polvo",
@@ -3444,7 +3607,8 @@
        "ebt"
       ],
       "alias": "leche Nido"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     }
    ],
    "fuera": {
@@ -3502,7 +3666,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pan_sobao",
@@ -3516,7 +3681,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "bolillo",
@@ -3530,7 +3696,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "concha",
@@ -3544,7 +3711,9 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "Pan dulce suelto: si se sirve para comer en el local podría ser comida_preparada."
     },
     {
      "key": "pan_dulce_surtido_docena",
@@ -3558,7 +3727,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "quesito",
@@ -3572,7 +3742,9 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "Pan dulce suelto: si se sirve para comer en el local podría ser comida_preparada."
     },
     {
      "key": "pastelito_de_guayaba",
@@ -3586,7 +3758,9 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "Pan dulce suelto: si se sirve para comer en el local podría ser comida_preparada."
     },
     {
      "key": "bizcocho_dominicano",
@@ -3600,7 +3774,9 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "Pastel entero de panadería: algunos estados lo tratan como comida_preparada."
     },
     {
      "key": "mallorca",
@@ -3614,7 +3790,9 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "Pan dulce suelto: si se sirve para comer en el local podría ser comida_preparada."
     },
     {
      "key": "pan_de_bono_6",
@@ -3628,7 +3806,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "tres_leches",
@@ -3639,7 +3818,8 @@
      "shop_kind": "plato",
      "fuera": {
       "seccion": "Bizcochos y postres"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "flan",
@@ -3650,7 +3830,8 @@
      "shop_kind": "plato",
      "fuera": {
       "seccion": "Bizcochos y postres"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bizcocho_entero",
@@ -3688,7 +3869,9 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "Pastel entero de panadería: algunos estados lo tratan como comida_preparada."
     }
    ],
    "fuera": {
@@ -3771,7 +3954,8 @@
        "frio"
       ],
       "alias": "pulpa de frutas"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pastelitos_de_pollo_congelados_12",
@@ -3787,7 +3971,8 @@
        "frio"
       ],
       "alias": "empanadillas congeladas"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pasteles_en_hoja_congelados",
@@ -3803,7 +3988,8 @@
        "frio"
       ],
       "alias": "pasteles puertorriqueños"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "yuca_congelada",
@@ -3834,7 +4020,8 @@
        "frio"
       ],
       "alias": "yuca pelada"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "tostones_congelados",
@@ -3850,7 +4037,8 @@
        "frio"
       ],
       "alias": "plátano verde frito congelado"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "maduros_congelados",
@@ -3866,7 +4054,8 @@
        "frio"
       ],
       "alias": "plátano maduro frito congelado"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "camaron_congelado",
@@ -3901,7 +4090,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "chillo_congelado",
@@ -3916,7 +4106,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "tilapia_congelada",
@@ -3931,7 +4122,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pollo_en_piezas_congelado",
@@ -3961,7 +4153,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "tamales_congelados_6",
@@ -3976,7 +4169,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "tapas_para_empanadas_congeladas",
@@ -3992,7 +4186,8 @@
        "frio"
       ],
       "alias": "discos para empanadas"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "hojas_de_platano_congeladas",
@@ -4008,7 +4203,8 @@
        "frio"
       ],
       "alias": "hojas de guineo"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "paletas_de_fruta_congeladas",
@@ -4043,7 +4239,9 @@
        "frio"
       ],
       "alias": "paletas mexicanas"
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "Si se venden sueltas para comer al momento podrían ser comida_preparada o dulce gravado."
     }
    ],
    "fuera": {
@@ -4127,7 +4325,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "habichuelas_rojas_secas",
@@ -4142,7 +4341,8 @@
        "ebt"
       ],
       "alias": "frijoles rojos"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "habichuelas_negras_secas",
@@ -4157,7 +4357,8 @@
        "ebt"
       ],
       "alias": "frijoles negros"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "frijoles_pintos",
@@ -4171,7 +4372,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "gandules_secos",
@@ -4186,7 +4388,8 @@
        "ebt"
       ],
       "alias": "guandules"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "lentejas",
@@ -4200,7 +4403,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "sazon_completa",
@@ -4215,7 +4419,8 @@
        "ebt"
       ],
       "alias": "sazonador completo"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "adobo_en_polvo",
@@ -4229,7 +4434,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "oregano_seco",
@@ -4243,7 +4449,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "comino_molido",
@@ -4257,7 +4464,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "achiote",
@@ -4272,7 +4480,8 @@
        "ebt"
       ],
       "alias": "bija"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "harina_p_a_n",
@@ -4287,7 +4496,8 @@
        "ebt"
       ],
       "alias": "harina de maíz precocida"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "chile_guajillo_seco",
@@ -4301,7 +4511,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "canela_en_rama",
@@ -4316,7 +4527,8 @@
        "ebt"
       ],
       "alias": "canela"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     }
    ],
    "fuera": {
@@ -4376,7 +4588,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "tortillas_de_harina",
@@ -4390,7 +4603,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "maseca",
@@ -4422,7 +4636,8 @@
        "ebt"
       ],
       "alias": "harina para tortillas"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "tomatillo",
@@ -4437,7 +4652,8 @@
        "ebt"
       ],
       "alias": "tomate verde"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "hojas_de_maiz_para_tamales",
@@ -4452,7 +4668,8 @@
        "ebt"
       ],
       "alias": "hojas para tamal"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "frijoles_pintos",
@@ -4466,7 +4683,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "chile_guajillo_seco",
@@ -4480,7 +4698,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "chiles_chipotles_en_adobo",
@@ -4494,7 +4713,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "mole_en_pasta",
@@ -4508,7 +4728,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "queso_fresco",
@@ -4523,7 +4744,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "queso_oaxaca",
@@ -4539,7 +4761,8 @@
        "frio"
       ],
       "alias": "quesillo de Oaxaca"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "crema_mexicana",
@@ -4554,7 +4777,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "chorizo_mexicano",
@@ -4569,7 +4793,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "refresco_mexicano_de_sabores",
@@ -4605,7 +4830,8 @@
        "ebt"
       ],
       "alias": "jarritos"
-     }
+     },
+     "clase_impuesto": "bebida_azucarada"
     }
    ],
    "fuera": {
@@ -4681,7 +4907,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "platano_maduro",
@@ -4696,7 +4923,8 @@
        "ebt"
       ],
       "alias": "plátano amarillo"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "guineito_verde",
@@ -4711,7 +4939,8 @@
        "ebt"
       ],
       "alias": "guineo verde"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "yuca",
@@ -4726,7 +4955,8 @@
        "ebt"
       ],
       "alias": "mandioca"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "yautia",
@@ -4741,7 +4971,8 @@
        "ebt"
       ],
       "alias": "malanga"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "name",
@@ -4755,7 +4986,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "auyama",
@@ -4770,7 +5002,8 @@
        "ebt"
       ],
       "alias": "calabaza"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "aji_cubanela",
@@ -4784,7 +5017,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "habichuelas_rojas_secas",
@@ -4799,7 +5033,8 @@
        "ebt"
       ],
       "alias": "frijoles rojos"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "salami_dominicano",
@@ -4821,7 +5056,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "queso_de_freir",
@@ -4844,7 +5080,8 @@
        "frio"
       ],
       "alias": "queso para freír"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "cafe_dominicano_molido",
@@ -4858,7 +5095,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "malta",
@@ -4872,7 +5110,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "bebida_azucarada"
     },
     {
      "key": "casabe",
@@ -4886,7 +5125,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     }
    ],
    "fuera": {
@@ -4951,7 +5191,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "maseca",
@@ -4983,7 +5224,8 @@
        "ebt"
       ],
       "alias": "harina para tortillas"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "frijoles_rojos_de_seda",
@@ -4998,7 +5240,8 @@
        "ebt"
       ],
       "alias": "frijol rojo salvadoreño"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "loroco",
@@ -5014,7 +5257,8 @@
        "frio"
       ],
       "alias": "flor de loroco"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "queso_duro_blandito",
@@ -5036,7 +5280,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "quesillo",
@@ -5051,7 +5296,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "cuajada",
@@ -5066,7 +5312,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "crema_centroamericana",
@@ -5082,7 +5329,8 @@
        "frio"
       ],
       "alias": "crema salvadoreña"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "curtido",
@@ -5098,7 +5346,8 @@
        "frio"
       ],
       "alias": "repollo curtido"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "recado_rojo",
@@ -5113,7 +5362,8 @@
        "ebt"
       ],
       "alias": "pasta de achiote"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "platano_verde",
@@ -5134,7 +5384,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "yuca",
@@ -5149,7 +5400,8 @@
        "ebt"
       ],
       "alias": "mandioca"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "horchata_de_morro_en_polvo",
@@ -5164,7 +5416,8 @@
        "ebt"
       ],
       "alias": "horchata salvadoreña"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "cafe_centroamericano_molido",
@@ -5178,7 +5431,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     }
    ],
    "fuera": {
@@ -5244,7 +5498,8 @@
        "ebt"
       ],
       "alias": "harina de maíz precocida"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "arepas_precocidas_10",
@@ -5259,7 +5514,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "empanadas_colombianas_12",
@@ -5274,7 +5530,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "aji_amarillo_en_pasta",
@@ -5289,7 +5546,8 @@
        "ebt"
       ],
       "alias": "ají amarillo"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "aji_panca_en_pasta",
@@ -5303,7 +5561,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pulpa_de_lulo",
@@ -5318,7 +5577,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "yerba_mate",
@@ -5348,7 +5608,8 @@
        "ebt"
       ],
       "alias": "mate"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "choclo_peruano",
@@ -5364,7 +5625,8 @@
        "frio"
       ],
       "alias": "maíz peruano"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "maiz_morado",
@@ -5379,7 +5641,8 @@
        "ebt"
       ],
       "alias": "maíz para chicha"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "papa_criolla_congelada",
@@ -5394,7 +5657,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "chocolate_de_mesa",
@@ -5409,7 +5673,8 @@
        "ebt"
       ],
       "alias": "chocolate en pastilla"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "panela",
@@ -5424,7 +5689,8 @@
        "ebt"
       ],
       "alias": "raspadura"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "arequipe",
@@ -5439,7 +5705,8 @@
        "ebt"
       ],
       "alias": "dulce de leche"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "bocadillo_de_guayaba",
@@ -5454,7 +5721,9 @@
        "ebt"
       ],
       "alias": "bocadillo veleño"
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "Dulce de fruta en barra: algunos estados podrían gravarlo como dulce."
     }
    ],
    "fuera": {
@@ -5525,7 +5794,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "yautia",
@@ -5540,7 +5810,8 @@
        "ebt"
       ],
       "alias": "malanga"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "panapen",
@@ -5555,7 +5826,8 @@
        "ebt"
       ],
       "alias": "pana"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "gandules_verdes_en_lata",
@@ -5570,7 +5842,8 @@
        "ebt"
       ],
       "alias": "guandules"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "sofrito",
@@ -5586,7 +5859,8 @@
        "frio"
       ],
       "alias": "sofrito casero"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "recaito",
@@ -5601,7 +5875,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "adobo_en_polvo",
@@ -5615,7 +5890,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "sazon_completa",
@@ -5630,7 +5906,8 @@
        "ebt"
       ],
       "alias": "sazonador completo"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "bacalao_salado",
@@ -5645,7 +5922,8 @@
        "ebt"
       ],
       "alias": "bacalao seco"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pasta_de_guayaba",
@@ -5660,7 +5938,9 @@
        "ebt"
       ],
       "alias": "dulce de guayaba"
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "Dulce de fruta en barra: algunos estados podrían gravarlo como dulce."
     },
     {
      "key": "leche_de_coco",
@@ -5674,7 +5954,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "malta",
@@ -5688,7 +5969,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "bebida_azucarada"
     },
     {
      "key": "cafe_molido",
@@ -5702,7 +5984,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "salchichas_en_lata",
@@ -5717,7 +6000,8 @@
        "ebt"
       ],
       "alias": "salchichas viena"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     }
    ],
    "fuera": {
@@ -5780,7 +6064,8 @@
       "seccion": "Víveres y granos",
       "forma": "caja",
       "alias": "bulto de arroz"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "caja_de_platanos_50_lb",
@@ -5792,7 +6077,8 @@
      "fuera": {
       "seccion": "Frescos",
       "forma": "caja"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "caja_de_habichuelas_24",
@@ -5805,7 +6091,8 @@
       "seccion": "Víveres y granos",
       "forma": "caja",
       "alias": "caja de frijoles"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "aceite_vegetal_por_caja",
@@ -5832,7 +6119,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "caja_de_harina_p_a_n",
@@ -5844,7 +6132,8 @@
      "fuera": {
       "seccion": "Víveres y granos",
       "forma": "caja"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "saco_de_cebolla_50_lb",
@@ -5856,7 +6145,8 @@
      "fuera": {
       "seccion": "Frescos",
       "forma": "caja"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "saco_de_papa_50_lb",
@@ -5868,7 +6158,8 @@
      "fuera": {
       "seccion": "Frescos",
       "forma": "caja"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "caja_de_yuca",
@@ -5880,7 +6171,8 @@
      "fuera": {
       "seccion": "Frescos",
       "forma": "caja"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "caja_de_aguacate",
@@ -5892,7 +6184,8 @@
      "fuera": {
       "seccion": "Frescos",
       "forma": "caja"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "caja_de_ajies_cubanela",
@@ -5904,7 +6197,8 @@
      "fuera": {
       "seccion": "Frescos",
       "forma": "caja"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "caja_de_pollo_en_piezas_congelado",
@@ -5919,7 +6213,8 @@
       "marcas": [
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "caja_de_malta_24",
@@ -5931,7 +6226,8 @@
      "fuera": {
       "seccion": "Bebidas",
       "forma": "caja"
-     }
+     },
+     "clase_impuesto": "bebida_azucarada"
     },
     {
      "key": "caja_de_refrescos_24",
@@ -5943,7 +6239,8 @@
      "fuera": {
       "seccion": "Bebidas",
       "forma": "caja"
-     }
+     },
+     "clase_impuesto": "bebida_azucarada"
     },
     {
      "key": "bandejas_de_aluminio_caja",
@@ -5956,7 +6253,8 @@
       "seccion": "Desechables",
       "forma": "caja",
       "alias": "charolas de aluminio"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -6025,7 +6323,8 @@
        "ebt"
       ],
       "alias": "mazorca, maíz dulce"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "tomate",
@@ -6039,7 +6338,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pimientos",
@@ -6054,7 +6354,8 @@
        "ebt"
       ],
       "alias": "ajíes"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "chiles_jalapenos",
@@ -6069,7 +6370,8 @@
        "ebt"
       ],
       "alias": "ajíes picantes"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "calabacin",
@@ -6083,7 +6385,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pepinos",
@@ -6097,7 +6400,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "cebolla",
@@ -6111,7 +6415,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "papas",
@@ -6125,7 +6430,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "cilantro_atado",
@@ -6139,7 +6445,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "fresas_en_canastita",
@@ -6153,7 +6460,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "manzanas",
@@ -6167,7 +6475,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "duraznos",
@@ -6182,7 +6491,8 @@
        "ebt"
       ],
       "alias": "melocotones"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "huevos_de_granja_docena",
@@ -6197,7 +6507,8 @@
        "ebt",
        "frio"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "miel_local",
@@ -6211,7 +6522,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     }
    ],
    "fuera": {
@@ -6266,7 +6578,9 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "Hielo: algunos estados lo gravan como artículo general."
     },
     {
      "key": "hielo_10_lb",
@@ -6280,7 +6594,9 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "Hielo: algunos estados lo gravan como artículo general."
     },
     {
      "key": "botellon_5_galones",
@@ -6295,7 +6611,8 @@
        "ebt"
       ],
       "alias": "garrafón"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "recarga_de_botellon_5_galones",
@@ -6310,7 +6627,8 @@
        "ebt"
       ],
       "alias": "recarga de garrafón"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "botellon_vacio_5_galones",
@@ -6322,7 +6640,9 @@
      "fuera": {
       "seccion": "Agua",
       "alias": "garrafón vacío"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "Si se cobra como depósito reembolsable del envase podría no llevar impuesto."
     },
     {
      "key": "agua_embotellada_24",
@@ -6337,7 +6657,8 @@
        "ebt"
       ],
       "alias": "caja de agua"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "agua_de_manantial_galon",
@@ -6351,7 +6672,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "agua_destilada_galon",
@@ -6365,7 +6687,8 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "hielo_5_lb",
@@ -6379,7 +6702,9 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "Hielo: algunos estados lo gravan como artículo general."
     },
     {
      "key": "hielo_picado_10_lb",
@@ -6393,7 +6718,9 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "Hielo: algunos estados lo gravan como artículo general."
     },
     {
      "key": "bloque_de_hielo",
@@ -6407,7 +6734,9 @@
       "marcas": [
        "ebt"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "Hielo: algunos estados lo gravan como artículo general."
     }
    ],
    "fuera": {
@@ -6474,7 +6803,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "comida_seca_para_gato",
@@ -6502,7 +6832,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "comida_seca_para_cachorro",
@@ -6530,7 +6861,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "comida_humeda_para_perro_lata",
@@ -6541,7 +6873,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Perros"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "comida_humeda_para_gato_lata",
@@ -6552,7 +6885,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Gatos"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "premios_para_perro",
@@ -6563,7 +6897,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Perros"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "hueso_masticable_para_perro",
@@ -6574,7 +6909,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Perros"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "arena_para_gatos",
@@ -6600,7 +6936,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "comida_seca_para_gatito",
@@ -6626,7 +6963,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "comida_para_peces",
@@ -6637,7 +6975,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Otras mascotas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "semillas_para_pajaros",
@@ -6664,7 +7003,8 @@
        }
       ],
       "alias": "alpiste"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -6739,7 +7079,8 @@
        }
       ],
       "alias": "velón"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "agua_florida",
@@ -6750,7 +7091,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Velas y aceites"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "incienso",
@@ -6761,7 +7103,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Velas y aceites"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "palo_santo",
@@ -6772,7 +7115,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Velas y aceites"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "copal",
@@ -6783,7 +7127,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Velas y aceites"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cascarilla",
@@ -6794,7 +7139,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Velas y aceites"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "manzanilla_seca",
@@ -6815,7 +7161,9 @@
        "en": "Sold as a dried herb. The business does not give health advice; if you have questions, ask your doctor."
       },
       "razon": "Hierba común de cocina y té; basta con nombrar el producto sin prometer nada de salud (el fundador la dio como ejemplo de normal)."
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "Hierba para té en botánica: si se vende como remedio o para baños sería general."
     },
     {
      "key": "tilo",
@@ -6836,7 +7184,9 @@
        "en": "Sold as a dried herb. The business does not give health advice; if you have questions, ask your doctor."
       },
       "razon": "Flor seca común para té; no necesita permiso ni abogado, solo nombrarla sin promesas de salud."
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "Hierba para té en botánica: si se vende como remedio o para baños sería general."
     },
     {
      "key": "hierba_buena_seca",
@@ -6857,7 +7207,9 @@
        "en": "Sold as a dried herb. The business does not give health advice; if you have questions, ask your doctor."
       },
       "razon": "Hierba de cocina común; basta un texto prudente sin promesas de salud."
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "Hierba para té en botánica: si se vende como remedio o para baños sería general."
     },
     {
      "key": "canela_en_rama",
@@ -6878,7 +7230,8 @@
        "en": "Sold as a cooking spice. The business does not offer it as a remedy."
       },
       "razon": "Es una especia de cocina; solo hay que nombrarla sin presentarla como remedio."
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "imagen_de_santo",
@@ -6889,7 +7242,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Imágenes y rosarios"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "rosario",
@@ -6900,7 +7254,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Imágenes y rosarios"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -6949,7 +7304,9 @@
        "grupo": "abogado",
        "porque": "La ruda es tóxica (sobre todo en el embarazo); si hace falta aviso y cómo redactarlo es un tema de salud que hay que interpretar, y en salud la duda va a abogado.",
        "razon": "La ruda es tóxica (sobre todo en el embarazo); si hace falta aviso y cómo redactarlo es un tema de salud que hay que interpretar, y en salud la duda va a abogado."
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "Si se vende como hierba para té podría ser comida_casa."
      },
      {
       "key": "eucalipto_seco",
@@ -6965,7 +7322,9 @@
        "grupo": "abogado",
        "porque": "Es tóxico si se ingiere y mucha gente lo toma en té; decir si se puede ofrecer y cómo redactar el aviso de uso es un tema de salud que hay que interpretar, y en salud la duda va a abogado.",
        "razon": "Es tóxico si se ingiere y mucha gente lo toma en té; decir si se puede ofrecer y cómo redactar el aviso de uso es un tema de salud que hay que interpretar, y en salud la duda va a abogado."
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "Si se vende como hierba para té podría ser comida_casa."
      }
     ]
    }
@@ -7017,7 +7376,8 @@
        "21+",
        "alcohol:cerveza"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cerveza_mexicana",
@@ -7051,7 +7411,8 @@
        "21+",
        "alcohol:cerveza"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cerveza_americana",
@@ -7085,7 +7446,8 @@
        "21+",
        "alcohol:cerveza"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cerveza_importada",
@@ -7119,7 +7481,8 @@
        "21+",
        "alcohol:cerveza"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "vino_tinto",
@@ -7149,7 +7512,8 @@
        "21+",
        "alcohol:vino"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "vino_blanco",
@@ -7179,7 +7543,8 @@
        "21+",
        "alcohol:vino"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "vino_rosado",
@@ -7209,7 +7574,8 @@
        "21+",
        "alcohol:vino"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "vino_espumoso",
@@ -7240,7 +7606,8 @@
        "alcohol:vino"
       ],
       "alias": "champán"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "sangria_embotellada",
@@ -7270,7 +7637,8 @@
        "21+",
        "alcohol:vino"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "vino_dulce",
@@ -7300,7 +7668,8 @@
        "21+",
        "alcohol:vino"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "seltzer_con_alcohol",
@@ -7333,7 +7702,8 @@
        "alcohol:rtd"
       ],
       "alias": "hard seltzer"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "michelada_en_lata",
@@ -7365,7 +7735,8 @@
        "21+",
        "alcohol:cerveza"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "margarita_lista_para_tomar",
@@ -7397,7 +7768,8 @@
        "21+",
        "alcohol:rtd"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pina_colada_lista_para_tomar",
@@ -7429,7 +7801,8 @@
        "21+",
        "alcohol:rtd"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -7545,7 +7918,8 @@
        "21+",
        "alcohol:cerveza"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cerveza_mexicana",
@@ -7579,7 +7953,8 @@
        "21+",
        "alcohol:cerveza"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cerveza_americana",
@@ -7613,7 +7988,8 @@
        "21+",
        "alcohol:cerveza"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cerveza_importada",
@@ -7647,7 +8023,8 @@
        "21+",
        "alcohol:cerveza"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cerveza_artesanal",
@@ -7681,7 +8058,8 @@
        "21+",
        "alcohol:cerveza"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cerveza_oscura",
@@ -7716,7 +8094,8 @@
        "alcohol:cerveza"
       ],
       "alias": "cerveza negra"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "barril_de_cerveza",
@@ -7764,7 +8143,8 @@
       "razon": "El barril solo lo puede vender quien tiene la licencia que lo permite (en muchos estados, de distribuidor o con registro de barriles); se resuelve pidiendo y verificando esa licencia, no con la licencia general de cerveza.",
       "tipo_permiso": "licencia del estado que permite vender barriles de cerveza (distribuidor o registro de barriles, según el estado)",
       "ambito": "PA"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "vino_tinto",
@@ -7794,7 +8174,8 @@
        "21+",
        "alcohol:vino"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "vino_blanco",
@@ -7824,7 +8205,8 @@
        "21+",
        "alcohol:vino"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "vino_rosado",
@@ -7854,7 +8236,8 @@
        "21+",
        "alcohol:vino"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "vino_espumoso",
@@ -7885,7 +8268,8 @@
        "alcohol:vino"
       ],
       "alias": "champán"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "sangria_embotellada",
@@ -7915,7 +8299,8 @@
        "21+",
        "alcohol:vino"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "seltzer_con_alcohol",
@@ -7948,7 +8333,8 @@
        "alcohol:rtd"
       ],
       "alias": "hard seltzer"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "michelada_en_lata",
@@ -7980,7 +8366,8 @@
        "21+",
        "alcohol:cerveza"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -8156,7 +8543,8 @@
    "plato": "Listo para llevar",
    "caja": "Por caja, saco o bulto",
    "serv": "Servicio en la tienda"
-  }
+  },
+  "clase_impuesto": "Clase de impuesto del artículo (no la tasa: la tasa la pone cada estado): ropa, comida_preparada, comida_casa, bebida_azucarada, general o exento. Clasificó Sonnet y repasó Opus (22 dic); lo dudoso lleva clase_impuesto_duda."
  },
  "apagado_abogado": {
   "que_es": "Grupo ABOGADO (decisión del fundador del 22 dic, «Usa los tres grupos»): apagado hasta que un abogado lo revise. Los grupos PERMISO y NORMAL se cargan con su «control»; ver carga/tres-grupos.md.",
@@ -8184,11 +8572,13 @@
       "fuera": {
        "seccion": "Cigarros",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ],
        "alias": "cajetilla de cigarrillos"
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "carton_de_cigarros",
@@ -8200,11 +8590,13 @@
       "fuera": {
        "seccion": "Cigarros",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ],
        "alias": "cartón de cigarrillos"
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "puros",
@@ -8216,11 +8608,13 @@
       "fuera": {
        "seccion": "Puros",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ],
        "alias": "tabacos"
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "caja_de_puros",
@@ -8232,10 +8626,12 @@
       "fuera": {
        "seccion": "Puros",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "puritos",
@@ -8247,11 +8643,13 @@
       "fuera": {
        "seccion": "Puros",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ],
        "alias": "cigarillos"
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "tabaco_para_armar",
@@ -8263,10 +8661,12 @@
       "fuera": {
        "seccion": "Tabaco suelto",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "tabaco_de_pipa",
@@ -8278,10 +8678,12 @@
       "fuera": {
        "seccion": "Tabaco suelto",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "papel_para_armar",
@@ -8293,10 +8695,12 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "tubos_para_cigarros",
@@ -8308,10 +8712,12 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "encendedores",
@@ -8323,11 +8729,13 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ],
        "alias": "lighter"
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "cortapuros",
@@ -8339,10 +8747,12 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "pipa_para_tabaco",
@@ -8354,10 +8764,12 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "narguile",
@@ -8369,11 +8781,13 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ],
        "alias": "hookah"
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "carbon_para_narguile",
@@ -8385,10 +8799,12 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      }
     ],
     "fuera": {
@@ -8452,10 +8868,12 @@
       "fuera": {
        "seccion": "Equipos",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "kit_de_inicio",
@@ -8467,10 +8885,12 @@
       "fuera": {
        "seccion": "Equipos",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "cartuchos_de_repuesto",
@@ -8482,11 +8902,13 @@
       "fuera": {
        "seccion": "Repuestos",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ],
        "alias": "pods"
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "liquido_para_vape",
@@ -8515,10 +8937,12 @@
         }
        ],
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "liquido_de_sales_de_nicotina",
@@ -8545,10 +8969,12 @@
         }
        ],
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "liquido_para_vape_sin_nicotina",
@@ -8577,10 +9003,12 @@
         }
        ],
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "resistencias_de_repuesto",
@@ -8592,11 +9020,13 @@
       "fuera": {
        "seccion": "Repuestos",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ],
        "alias": "coils"
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "baterias_recargables",
@@ -8608,10 +9038,12 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "cargador_para_vape",
@@ -8623,10 +9055,12 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "tanque_de_repuesto",
@@ -8638,10 +9072,12 @@
       "fuera": {
        "seccion": "Repuestos",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "estuche_para_vape",
@@ -8653,10 +9089,12 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
+        "21+",
         "tabaco",
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      }
     ],
     "fuera": {
@@ -8729,7 +9167,9 @@
         "tienda"
        ],
        "alias": "remesas"
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
      },
      {
       "key": "cobro_de_envios",
@@ -8744,7 +9184,9 @@
         "tienda"
        ],
        "alias": "cobrar remesas"
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
      },
      {
       "key": "recargas_de_telefono",
@@ -8759,7 +9201,9 @@
         "tienda"
        ],
        "alias": "minutos"
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
      },
      {
       "key": "recargas_internacionales",
@@ -8773,7 +9217,9 @@
        "marcas": [
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
      },
      {
       "key": "pago_de_facturas",
@@ -8788,7 +9234,9 @@
         "tienda"
        ],
        "alias": "pago de luz, gas y teléfono"
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
      },
      {
       "key": "money_orders",
@@ -8803,7 +9251,9 @@
         "tienda"
        ],
        "alias": "giros"
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
      },
      {
       "key": "tarjetas_prepago",
@@ -8817,7 +9267,9 @@
        "marcas": [
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
      },
      {
       "key": "cambio_de_cheques",
@@ -8831,7 +9283,9 @@
        "marcas": [
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
      },
      {
       "key": "tarjetas_de_llamadas",
@@ -8845,7 +9299,9 @@
        "marcas": [
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
      }
     ],
     "fuera": {

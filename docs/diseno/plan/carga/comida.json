@@ -68,7 +68,8 @@
         "en": "Beans"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pernil_con_arroz_y_habichuelas",
@@ -91,7 +92,8 @@
        }
       ],
       "alias": "pernil con arroz y frijoles"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "carne_guisada_con_arroz_y_habichuelas",
@@ -114,7 +116,8 @@
        }
       ],
       "alias": "res guisada"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arroz_con_pollo",
@@ -124,7 +127,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sancocho",
@@ -134,7 +138,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Sopas y caldos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pastelitos_de_pollo_3",
@@ -145,7 +150,8 @@
      "fuera": {
       "seccion": "Antojitos y frituras",
       "alias": "empanaditas de pollo"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pasteles_en_hoja_3",
@@ -175,7 +181,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tamales_3",
@@ -210,7 +217,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tostones",
@@ -220,7 +228,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "maduros",
@@ -231,7 +240,8 @@
      "fuera": {
       "seccion": "Acompañantes",
       "alias": "plátanos maduros fritos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "flan",
@@ -245,7 +255,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arroz_con_leche",
@@ -259,7 +270,8 @@
        "lac"
       ],
       "alias": "arroz con dulce"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "morir_sonando",
@@ -279,7 +291,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_para_20_personas",
@@ -293,7 +306,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -392,7 +406,9 @@
        "encargo"
       ],
       "alias": "pernil al horno, pierna de cerdo al horno"
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "por libra para llevar: caliente es comida preparada; frío puede ser comida para casa"
     },
     {
      "key": "sancocho_de_siete_carnes",
@@ -402,7 +418,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Sopas y caldos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chicharron_de_cerdo",
@@ -412,7 +429,9 @@
      "unit": "lb",
      "fuera": {
       "seccion": "Antojitos y frituras"
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "por libra para llevar: caliente es comida preparada; frío puede ser comida para casa"
     },
     {
      "key": "pasteles_en_hoja_3",
@@ -442,7 +461,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chivo_guisado",
@@ -459,7 +479,8 @@
         "en": "Rice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "mondongo",
@@ -469,7 +490,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Sopas y caldos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "rabo_encendido",
@@ -490,7 +512,8 @@
        "pica"
       ],
       "alias": "rabo guisado"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "birria_de_res",
@@ -513,7 +536,8 @@
        }
       ],
       "alias": "birria"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pozole",
@@ -531,7 +555,8 @@
        }
       ],
       "alias": "pozole rojo"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pastelon_de_platano_maduro",
@@ -544,7 +569,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "barbacoa_de_res",
@@ -564,7 +590,9 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "por libra para llevar: caliente es comida preparada; frío puede ser comida para casa"
     },
     {
      "key": "menudo",
@@ -581,7 +609,8 @@
         "en": "Spice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arroz_con_gandules",
@@ -591,7 +620,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_para_20_personas",
@@ -605,7 +635,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -703,7 +734,9 @@
         "en": "Days per week"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "plan semanal: si se entrega fría para recalentar puede contar como comida para casa"
     },
     {
      "key": "plan_semanal_de_almuerzo_y_cena",
@@ -720,7 +753,9 @@
         "en": "Days per week"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "plan semanal: si se entrega fría para recalentar puede contar como comida para casa"
     },
     {
      "key": "plan_semanal_familiar_4_personas",
@@ -737,7 +772,9 @@
         "en": "Days per week"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "plan semanal: si se entrega fría para recalentar puede contar como comida para casa"
     },
     {
      "key": "plan_semanal_vegetariano",
@@ -757,7 +794,9 @@
       "marcas": [
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "plan semanal: si se entrega fría para recalentar puede contar como comida para casa"
     },
     {
      "key": "pollo_guisado_con_arroz",
@@ -779,7 +818,8 @@
         "en": "Beans"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pechuga_a_la_plancha_con_arroz_y_vegetal",
@@ -796,7 +836,8 @@
         "en": "Rice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pernil_con_arroz_y_habichuelas",
@@ -819,7 +860,8 @@
        }
       ],
       "alias": "pernil con arroz y frijoles"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "carne_guisada_con_arroz_y_habichuelas",
@@ -842,7 +884,8 @@
        }
       ],
       "alias": "res guisada"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bistec_encebollado_con_arroz",
@@ -859,7 +902,8 @@
         "en": "Rice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pollo_al_horno_con_papas_y_ensalada",
@@ -869,7 +913,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos sueltos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -961,7 +1006,8 @@
         "en": "Beans"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pernil_con_arroz_y_habichuelas",
@@ -984,7 +1030,8 @@
        }
       ],
       "alias": "pernil con arroz y frijoles"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pica_pollo",
@@ -1001,7 +1048,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tacos_3",
@@ -1038,7 +1086,8 @@
         "en": "Sauce"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "alitas_de_pollo_10",
@@ -1063,7 +1112,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_para_20_personas",
@@ -1077,7 +1127,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -1171,7 +1222,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "morir_sonando",
@@ -1201,7 +1253,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "batido_de_mamey",
@@ -1232,7 +1285,8 @@
        "lac"
       ],
       "alias": "zapote, licuado de mamey"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "batido_de_fresa",
@@ -1263,7 +1317,8 @@
        "lac"
       ],
       "alias": "licuado de fresa"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "jugo_de_chinola",
@@ -1291,7 +1346,8 @@
        }
       ],
       "alias": "maracuyá, parcha"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "batido_de_guineo",
@@ -1322,7 +1378,8 @@
        "lac"
       ],
       "alias": "banano, licuado de plátano"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "jugo_de_zanahoria",
@@ -1344,7 +1401,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "batido_de_lechosa",
@@ -1375,7 +1433,8 @@
        "lac"
       ],
       "alias": "papaya"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "jugo_de_pina",
@@ -1402,7 +1461,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "avena_fria",
@@ -1432,7 +1492,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "jugo_de_tamarindo",
@@ -1459,7 +1520,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "jugo_de_guanabana",
@@ -1486,7 +1548,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "batido_de_mango",
@@ -1517,7 +1580,8 @@
        "lac"
       ],
       "alias": "licuado de mango"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "jarra_de_jugo_natural",
@@ -1547,7 +1611,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -1625,7 +1690,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cafecito",
@@ -1642,7 +1708,8 @@
         "en": "Sugar"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cafe_negro",
@@ -1664,7 +1731,8 @@
         "en": "Sugar"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cortadito",
@@ -1689,7 +1757,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "latte",
@@ -1719,7 +1788,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "capuchino",
@@ -1749,7 +1819,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cafe_americano",
@@ -1771,7 +1842,8 @@
         "en": "Sugar"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cafe_con_leche_frio",
@@ -1801,7 +1873,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "frappe_de_cafe",
@@ -1826,7 +1899,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chocolate_caliente",
@@ -1851,7 +1925,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "te_caliente",
@@ -1873,7 +1948,8 @@
         "en": "Sugar"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pastelito_de_guayaba",
@@ -1886,7 +1962,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sandwich_de_jamon_y_queso",
@@ -1906,7 +1983,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cafe_molido",
@@ -1916,7 +1994,8 @@
      "unit": "lb",
      "fuera": {
       "seccion": "Café para la casa"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     }
    ],
    "fuera": {
@@ -1999,7 +2078,8 @@
        "lac"
       ],
       "alias": "boba"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "te_de_mango_con_perlas",
@@ -2026,7 +2106,8 @@
         "en": "Toppings"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "te_de_taro_con_perlas",
@@ -2056,7 +2137,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "te_helado_de_fresa",
@@ -2083,7 +2165,8 @@
         "en": "Toppings"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "mangonada",
@@ -2108,7 +2191,8 @@
       "marcas": [
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chamoyada",
@@ -2150,7 +2234,8 @@
       "marcas": [
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "limonada_de_fresa",
@@ -2177,7 +2262,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "limonada_de_coco",
@@ -2204,7 +2290,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "limonada_frozen",
@@ -2226,7 +2313,8 @@
         "en": "Sugar"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "limonada_de_chinola",
@@ -2254,7 +2342,8 @@
        }
       ],
       "alias": "maracuyá, parcha"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "frappe_de_chocolate",
@@ -2274,7 +2363,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pina_colada_sin_alcohol",
@@ -2291,7 +2381,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -2368,7 +2459,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "agua_de_jamaica",
@@ -2395,7 +2487,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "agua_de_tamarindo",
@@ -2422,7 +2515,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "agua_de_limon",
@@ -2449,7 +2543,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "agua_de_pepino_con_limon",
@@ -2476,7 +2571,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "agua_de_sandia",
@@ -2503,7 +2599,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "agua_de_melon",
@@ -2530,7 +2627,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "agua_de_pina",
@@ -2557,7 +2655,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "raspado",
@@ -2602,7 +2701,8 @@
         "en": "Spice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "piragua",
@@ -2640,7 +2740,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "frio_frio",
@@ -2676,7 +2777,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "raspado_con_leche_condensada",
@@ -2719,7 +2821,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "jarra_de_agua_fresca",
@@ -2751,7 +2854,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "galon_de_agua_fresca",
@@ -2783,7 +2887,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -2833,7 +2938,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Hielo"
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "hielo: en varios estados se grava como artículo general"
     },
     {
      "key": "hielo_20_lb",
@@ -2843,7 +2950,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Hielo"
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "hielo: en varios estados se grava como artículo general"
     },
     {
      "key": "botellon_5_galones",
@@ -2853,7 +2962,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Agua"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "recarga_de_botellon_5_galones",
@@ -2863,7 +2973,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Agua"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "caja_de_agua_embotellada_24",
@@ -2873,7 +2984,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Agua"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "galon_de_agua_purificada",
@@ -2883,7 +2995,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Agua"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "hielo_5_lb",
@@ -2893,7 +3006,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Hielo"
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "hielo: en varios estados se grava como artículo general"
     },
     {
      "key": "bloque_de_hielo",
@@ -2903,7 +3018,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Hielo"
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "hielo: en varios estados se grava como artículo general"
     },
     {
      "key": "hielo_picado_en_bolsa",
@@ -2913,7 +3030,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Hielo"
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "hielo: en varios estados se grava como artículo general"
     },
     {
      "key": "hielo_para_fiesta_4_bolsas_de_20_lb",
@@ -2924,7 +3043,9 @@
      "fuera": {
       "seccion": "Para fiestas",
       "forma": "bandeja"
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "hielo: en varios estados se grava como artículo general"
     }
    ],
    "fuera": {
@@ -2987,7 +3108,9 @@
         "en": "Cuisine"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "chef a domicilio: algunos estados separan la comida del servicio"
     },
     {
      "key": "chef_por_hora",
@@ -2997,7 +3120,9 @@
      "unit": "hora",
      "fuera": {
       "seccion": "Por hora"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "comidas_de_la_semana_en_su_casa",
@@ -3014,7 +3139,9 @@
         "en": "Cuisine"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "servicio de cocinar en casa del cliente (y comida para comer después): depende del estado"
     },
     {
      "key": "cena_de_nochebuena",
@@ -3031,7 +3158,9 @@
         "en": "Cuisine"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "chef a domicilio: algunos estados separan la comida del servicio"
     },
     {
      "key": "cena_de_accion_de_gracias",
@@ -3048,7 +3177,9 @@
         "en": "Cuisine"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "chef a domicilio: algunos estados separan la comida del servicio"
     },
     {
      "key": "cumpleanos_con_chef_en_casa",
@@ -3059,7 +3190,9 @@
      "fuera": {
       "seccion": "Cenas y comidas en casa",
       "forma": "cotiza"
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "chef a domicilio: algunos estados separan la comida del servicio"
     },
     {
      "key": "cena_romantica_para_dos",
@@ -3070,7 +3203,9 @@
      "fuera": {
       "seccion": "Experiencias",
       "forma": "cotiza"
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "chef a domicilio: algunos estados separan la comida del servicio"
     },
     {
      "key": "brunch_privado",
@@ -3087,7 +3222,9 @@
         "en": "Cuisine"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "chef a domicilio: algunos estados separan la comida del servicio"
     },
     {
      "key": "parrillada_en_su_casa",
@@ -3097,7 +3234,9 @@
      "unit": "persona",
      "fuera": {
       "seccion": "Cenas y comidas en casa"
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "chef a domicilio: algunos estados separan la comida del servicio"
     },
     {
      "key": "menu_de_degustacion",
@@ -3114,7 +3253,9 @@
         "en": "Cuisine"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "chef a domicilio: algunos estados separan la comida del servicio"
     },
     {
      "key": "clase_de_cocina_privada",
@@ -3131,7 +3272,9 @@
         "en": "Cuisine"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "preparacion_de_comida_para_congelar",
@@ -3142,7 +3285,9 @@
      "fuera": {
       "seccion": "Por semana",
       "alias": "meal prep"
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "servicio de cocinar en casa del cliente (y comida para comer después): depende del estado"
     }
    ],
    "fuera": {
@@ -3243,7 +3388,8 @@
        "encargo"
       ],
       "alias": "pierna de cerdo asada"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_pollo_guisado",
@@ -3264,7 +3410,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_arroz_con_gandules",
@@ -3286,7 +3433,8 @@
        "encargo"
       ],
       "alias": "moro de guandules"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_arroz_blanco",
@@ -3307,7 +3455,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_habichuelas_guisadas",
@@ -3329,7 +3478,8 @@
        "encargo"
       ],
       "alias": "frijoles guisados"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "picadera_para_fiesta",
@@ -3352,7 +3502,8 @@
        "lac"
       ],
       "alias": "picadera, picadera mixta"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "taquiza_por_persona",
@@ -3390,7 +3541,8 @@
        "encargo"
       ],
       "alias": "tacos para fiesta"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_empanadas",
@@ -3412,7 +3564,8 @@
        "encargo"
       ],
       "alias": "pastelitos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_tostones",
@@ -3433,7 +3586,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_ensalada_de_papa",
@@ -3456,7 +3610,8 @@
        "hue"
       ],
       "alias": "ensalada rusa"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_postres_surtidos",
@@ -3479,7 +3634,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "buffet_completo_por_persona",
@@ -3492,7 +3648,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "evento_completo_con_servicio_de_mesa",
@@ -3506,7 +3663,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "mesero_por_hora",
@@ -3516,7 +3674,9 @@
      "unit": "hora",
      "fuera": {
       "seccion": "Servicio"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     }
    ],
    "fuera": {
@@ -3636,7 +3796,9 @@
       "razon": "Vender cócteles en eventos se resuelve con una licencia de licor para catering o eventos que el negocio puede mostrar, con 21+.",
       "tipo_permiso": "licencia de licor del estado para catering o eventos",
       "ambito": "PA"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "alcohol con servicio de barra: depende del estado y de la licencia"
     },
     {
      "key": "barra_de_cerveza_y_vino",
@@ -3668,7 +3830,9 @@
       "razon": "Cobrar barra de cerveza y vino por persona es vender alcohol; sale solo con licencia de licor para eventos verificada y 21+.",
       "tipo_permiso": "licencia de licor del estado para catering o eventos",
       "ambito": "PA"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "alcohol con servicio de barra: depende del estado y de la licencia"
     },
     {
      "key": "barra_libre_por_persona",
@@ -3702,7 +3866,9 @@
       "razon": "Cobrar barra libre por persona es vender alcohol; sale solo con licencia de licor para eventos verificada y 21+.",
       "tipo_permiso": "licencia de licor del estado para catering o eventos",
       "ambito": "PA"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "alcohol con servicio de barra: depende del estado y de la licencia"
     },
     {
      "key": "barra_de_micheladas",
@@ -3734,7 +3900,9 @@
       "razon": "Las micheladas llevan cerveza; venderlas en eventos pide licencia de licor para eventos verificada y 21+.",
       "tipo_permiso": "licencia de licor del estado para catering o eventos",
       "ambito": "PA"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "alcohol con servicio de barra: depende del estado y de la licencia"
     },
     {
      "key": "barra_de_coquito",
@@ -3766,7 +3934,9 @@
       "razon": "El coquito lleva ron; venderlo en eventos pide licencia de licor para eventos verificada y 21+.",
       "tipo_permiso": "licencia de licor del estado para catering o eventos",
       "ambito": "PA"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "alcohol con servicio de barra: depende del estado y de la licencia"
     },
     {
      "key": "barra_de_cocteles_sin_alcohol",
@@ -3796,7 +3966,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "barra_de_aguas_frescas",
@@ -3826,7 +3997,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "barra_de_cafe_y_chocolate_caliente",
@@ -3840,7 +4012,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "barra_de_jugos_naturales",
@@ -3851,7 +4024,8 @@
      "fuera": {
       "seccion": "Barras sin alcohol",
       "forma": "cotiza"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "montaje_de_barra_con_mesa_y_cristaleria",
@@ -3862,7 +4036,9 @@
      "fuera": {
       "seccion": "Montaje",
       "forma": "cotiza"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio y alquiler de equipo: depende del estado si lleva impuesto"
     },
     {
      "key": "hielo_y_neveras_para_el_evento",
@@ -3873,7 +4049,9 @@
      "fuera": {
       "seccion": "Montaje",
       "forma": "cotiza"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "mezcla hielo con alquiler de neveras: depende del estado"
     }
    ],
    "fuera": {
@@ -3939,7 +4117,9 @@
        "grupo": "abogado",
        "porque": "Si se puede servir sin licencia el licor que pone el cliente, qué certificación pide cada estado y quién responde por servir a menores o intoxicados es interpretar la ley.",
        "razon": "Si se puede servir sin licencia el licor que pone el cliente, qué certificación pide cada estado y quién responde por servir a menores o intoxicados es interpretar la ley."
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
      },
      {
       "key": "ayudante_de_barra_por_hora",
@@ -3954,7 +4134,9 @@
        "grupo": "abogado",
        "porque": "Es la misma duda del bartender por hora: si puede trabajar sin licencia con licor del cliente y quién responde; hay que interpretar la ley de cada estado.",
        "razon": "Es la misma duda del bartender por hora: si puede trabajar sin licencia con licor del cliente y quién responde; hay que interpretar la ley de cada estado."
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
      }
     ]
    }
@@ -4009,7 +4191,8 @@
         "en": "Spice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chimi",
@@ -4027,7 +4210,8 @@
        }
       ],
       "alias": "chimichurri, hamburguesa dominicana"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "burrito",
@@ -4052,7 +4236,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pica_pollo",
@@ -4070,7 +4255,8 @@
        }
       ],
       "alias": "pollo frito"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pastelitos_de_pollo_3",
@@ -4080,7 +4266,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos y frituras"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "agua_fresca",
@@ -4112,7 +4299,8 @@
         "en": "Cup"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -4202,7 +4390,8 @@
        "hue"
       ],
       "alias": "esquites, elote en vaso"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tamales_3",
@@ -4234,7 +4423,8 @@
         "en": "Sauce"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "piragua",
@@ -4271,7 +4461,8 @@
        }
       ],
       "alias": "raspado, frío frío"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "fruta_con_chile_y_limon",
@@ -4297,7 +4488,8 @@
        "pica"
       ],
       "alias": "fruta picada"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "paleta",
@@ -4329,7 +4521,9 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "paleta individual: empacada para llevar puede contar como comida para casa"
     },
     {
      "key": "agua_fresca",
@@ -4361,7 +4555,8 @@
         "en": "Cup"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -4461,7 +4656,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pollo_guisado_con_arroz",
@@ -4488,7 +4684,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "mangu_con_los_tres_golpes",
@@ -4514,7 +4711,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pernil_con_arroz_y_habichuelas",
@@ -4541,7 +4739,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sancocho_de_siete_carnes",
@@ -4558,7 +4757,8 @@
         "en": "Add-ons"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chicharron_de_cerdo",
@@ -4568,7 +4768,9 @@
      "unit": "lb",
      "fuera": {
       "seccion": "Frituras y acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "por libra para llevar: caliente es comida preparada; frío puede ser comida para casa"
     },
     {
      "key": "tostones",
@@ -4585,7 +4787,8 @@
         "en": "Add-ons"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "maduros",
@@ -4596,7 +4799,8 @@
      "fuera": {
       "seccion": "Frituras y acompañantes",
       "alias": "plátanos maduros fritos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pastelitos_de_pollo_3",
@@ -4606,7 +4810,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Frituras y acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pica_pollo",
@@ -4623,7 +4828,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chivo_guisado",
@@ -4645,7 +4851,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "mofongo_de_chicharron",
@@ -4662,7 +4869,8 @@
         "en": "Add-ons"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "locrio_de_pollo",
@@ -4679,7 +4887,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pescado_frito",
@@ -4699,7 +4908,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "morir_sonando",
@@ -4724,7 +4934,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "jugo_natural",
@@ -4763,7 +4974,8 @@
         "en": "Sugar"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tres_leches",
@@ -4777,7 +4989,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_para_20_personas",
@@ -4813,7 +5026,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -4889,7 +5103,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "mofongo_relleno",
@@ -4921,7 +5136,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "mofongo_de_chicharron",
@@ -4938,7 +5154,8 @@
         "en": "Add-ons"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pollo_guisado_con_arroz_y_habichuelas",
@@ -4960,7 +5177,8 @@
         "en": "Beans"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "alcapurrias_2",
@@ -4985,7 +5203,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arroz_con_gandules",
@@ -4995,7 +5214,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tostones",
@@ -5012,7 +5232,8 @@
         "en": "Add-ons"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "amarillos",
@@ -5023,7 +5244,8 @@
      "fuera": {
       "seccion": "Acompañantes",
       "alias": "maduros"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pastelillos_3",
@@ -5052,7 +5274,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "rellenos_de_papa_2",
@@ -5062,7 +5285,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos y frituras"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bacalaitos_2",
@@ -5075,7 +5299,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "asopao_de_pollo",
@@ -5092,7 +5317,8 @@
         "en": "Add-ons"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pasteles_2",
@@ -5102,7 +5328,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sorullitos_de_maiz_3",
@@ -5115,7 +5342,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "masitas_de_cerdo",
@@ -5132,7 +5360,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tembleque",
@@ -5142,7 +5371,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Postres y bebidas"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "jugo_de_china",
@@ -5165,7 +5395,8 @@
        }
       ],
       "alias": "jugo de naranja"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_para_20_personas",
@@ -5201,7 +5432,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -5304,7 +5536,8 @@
         "en": "Sauce"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tacos_de_birria_con_consome_3",
@@ -5329,7 +5562,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "burrito",
@@ -5373,7 +5607,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "quesadilla",
@@ -5417,7 +5652,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "torta",
@@ -5461,7 +5697,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tamales_3",
@@ -5495,7 +5732,8 @@
         "en": "Sauce"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pozole",
@@ -5512,7 +5750,8 @@
         "en": "Spice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "menudo",
@@ -5535,7 +5774,8 @@
        }
       ],
       "alias": "pancita"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "enchiladas_3",
@@ -5570,7 +5810,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chilaquiles",
@@ -5601,7 +5842,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "huevos_rancheros",
@@ -5627,7 +5869,8 @@
        "hue",
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pollo_en_mole_poblano",
@@ -5653,7 +5896,8 @@
        "nuez"
       ],
       "alias": "mole de pollo"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "flautas_3",
@@ -5689,7 +5933,8 @@
        "lac"
       ],
       "alias": "tacos dorados"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arroz_y_frijoles",
@@ -5706,7 +5951,8 @@
         "en": "Beans"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "guacamole_con_totopos",
@@ -5726,7 +5972,8 @@
       "marcas": [
        "sg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "agua_fresca",
@@ -5765,7 +6012,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "churros_3",
@@ -5779,7 +6027,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_tacos_para_20_personas",
@@ -5817,7 +6066,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -5898,7 +6148,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sandwich_cubano",
@@ -5919,7 +6170,8 @@
        "lac"
       ],
       "alias": "cubano"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "lechon_asado",
@@ -5941,7 +6193,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "picadillo_a_la_cubana",
@@ -5963,7 +6216,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "vaca_frita",
@@ -5985,7 +6239,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "masitas_de_puerco",
@@ -6007,7 +6262,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "moros_y_cristianos",
@@ -6017,7 +6273,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "yuca_con_mojo",
@@ -6027,7 +6284,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "maduros",
@@ -6038,7 +6296,8 @@
      "fuera": {
       "seccion": "Acompañantes",
       "alias": "plátanos maduros fritos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "croquetas_de_jamon_4",
@@ -6052,7 +6311,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pastelitos_de_guayaba_y_queso_3",
@@ -6066,7 +6326,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cafe_cubano",
@@ -6084,7 +6345,8 @@
        }
       ],
       "alias": "cafecito"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "batido_de_mamey",
@@ -6109,7 +6371,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "flan",
@@ -6123,7 +6386,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -6189,7 +6453,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sancocho_de_gallina",
@@ -6199,7 +6464,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Sopas y caldos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanadas_colombianas_3",
@@ -6209,7 +6475,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos y frituras"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "ajiaco_santafereno",
@@ -6239,7 +6506,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "mojarra_frita_con_patacones",
@@ -6252,7 +6520,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "churrasco_con_papas",
@@ -6269,7 +6538,8 @@
         "en": "Doneness"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "calentado_colombiano",
@@ -6289,7 +6559,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arepa_de_choclo_con_queso",
@@ -6302,7 +6573,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "papa_rellena",
@@ -6315,7 +6587,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bunuelos_3",
@@ -6329,7 +6602,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "obleas_con_arequipe",
@@ -6343,7 +6617,8 @@
        "lac"
       ],
       "alias": "obleas con dulce de leche"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "jugo_natural",
@@ -6384,7 +6659,8 @@
         "en": "Sugar"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "aguapanela_con_limon",
@@ -6394,7 +6670,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Bebidas"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_empanadas_colombianas_24",
@@ -6408,7 +6685,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -6479,7 +6757,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "desayuno_criollo",
@@ -6500,7 +6779,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cachapa_con_queso_de_mano",
@@ -6530,7 +6810,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tequenos_6",
@@ -6543,7 +6824,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanadas_venezolanas_3",
@@ -6572,7 +6854,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pabellon_criollo",
@@ -6582,7 +6865,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "hervido_de_gallina",
@@ -6592,7 +6876,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Sopas y caldos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arepa_de_queso",
@@ -6622,7 +6907,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "patacon_maracucho",
@@ -6652,7 +6938,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "quesillo_venezolano",
@@ -6667,7 +6954,8 @@
        "hue"
       ],
       "alias": "flan"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "papelon_con_limon",
@@ -6684,7 +6972,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chicha_venezolana",
@@ -6697,7 +6986,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_tequenos_24",
@@ -6712,7 +7002,8 @@
        "lac",
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "hallacas_docena",
@@ -6725,7 +7016,9 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "por docena para llevar: si se vende frío para calentar en casa puede ser comida para casa"
     }
    ],
    "fuera": {
@@ -6793,7 +7086,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "un_cuarto_de_pollo_a_la_brasa",
@@ -6810,7 +7104,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "ceviche_de_pescado",
@@ -6830,7 +7125,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arroz_chaufa",
@@ -6862,7 +7158,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "aji_de_gallina",
@@ -6877,7 +7174,8 @@
        "nuez",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "anticuchos_de_corazon",
@@ -6894,7 +7192,8 @@
         "en": "Spice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "papa_a_la_huancaina",
@@ -6908,7 +7207,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "causa_limena",
@@ -6938,7 +7238,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "aguadito_de_pollo",
@@ -6948,7 +7249,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Sopas y caldos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "jalea_mixta",
@@ -6968,7 +7270,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "picarones",
@@ -6978,7 +7281,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Postres"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chicha_morada",
@@ -6995,7 +7299,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "inca_kola",
@@ -7005,7 +7310,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Bebidas"
-     }
+     },
+     "clase_impuesto": "bebida_azucarada"
     },
     {
      "key": "pollo_a_la_brasa_entero",
@@ -7016,7 +7322,8 @@
      "fuera": {
       "seccion": "Platos fuertes",
       "forma": "bandeja"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -7104,7 +7411,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "seco_de_pollo",
@@ -7114,7 +7422,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "fritada_con_mote",
@@ -7124,7 +7433,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "hornado",
@@ -7134,7 +7444,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "llapingachos",
@@ -7149,7 +7460,8 @@
        "hue",
        "nuez"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "ceviche_de_camaron",
@@ -7169,7 +7481,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "churrasco_ecuatoriano",
@@ -7189,7 +7502,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bolon_de_verde",
@@ -7219,7 +7533,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arroz_con_menestra_y_carne_asada",
@@ -7244,7 +7559,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanadas_de_viento_3",
@@ -7257,7 +7573,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "jugo_de_naranjilla",
@@ -7274,7 +7591,8 @@
         "en": "Sugar"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "morocho",
@@ -7287,7 +7605,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "dulce_de_higos_con_queso",
@@ -7300,7 +7619,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_fritada_para_4",
@@ -7314,7 +7634,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -7411,7 +7732,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "plato_tipico_salvadoreno",
@@ -7446,7 +7768,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "desayuno_tipico_salvadoreno",
@@ -7467,7 +7790,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "yuca_frita_con_chicharron",
@@ -7484,7 +7808,8 @@
         "en": "Spice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pastelitos_de_carne_3",
@@ -7501,7 +7826,8 @@
         "en": "Spice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tamales_de_pollo_2",
@@ -7511,7 +7837,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pan_con_pavo",
@@ -7528,7 +7855,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sopa_de_pata",
@@ -7545,7 +7873,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "casamiento",
@@ -7555,7 +7884,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "platanos_fritos_con_frijoles_y_crema",
@@ -7568,7 +7898,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "horchata_de_morro",
@@ -7590,7 +7921,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "atol_de_elote",
@@ -7610,7 +7942,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanadas_de_platano_3",
@@ -7623,7 +7956,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_pupusas_24",
@@ -7659,7 +7993,8 @@
        "encargo",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -7738,7 +8073,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pepian_de_pollo",
@@ -7755,7 +8091,8 @@
         "en": "Rice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pollo_en_jocon",
@@ -7772,7 +8109,8 @@
         "en": "Rice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "hilachas_de_res",
@@ -7789,7 +8127,8 @@
         "en": "Rice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "kakik",
@@ -7809,7 +8148,8 @@
       "marcas": [
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "churrasco_chapin",
@@ -7831,7 +8171,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chuchitos_3",
@@ -7844,7 +8185,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tamales_colorados_2",
@@ -7854,7 +8196,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Tamales"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_tamales_colorados_12",
@@ -7868,7 +8211,9 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "por docena para llevar: si se vende frío para calentar en casa puede ser comida para casa"
     },
     {
      "key": "garnachas_3",
@@ -7885,7 +8230,8 @@
         "en": "Spice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "enchiladas_chapinas_2",
@@ -7905,7 +8251,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "rellenitos_de_platano_3",
@@ -7915,7 +8262,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "atol_de_elote",
@@ -7935,7 +8283,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "agua_de_jamaica",
@@ -7962,7 +8311,8 @@
         "en": "Cup"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -8040,7 +8390,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "baleada_con_todo",
@@ -8071,7 +8422,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "plato_tipico_hondureno",
@@ -8106,7 +8458,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pollo_chuco",
@@ -8116,7 +8469,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pescado_frito_con_tajadas",
@@ -8129,7 +8483,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "desayuno_tipico_hondureno",
@@ -8150,7 +8505,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sopa_de_caracol",
@@ -8163,7 +8519,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sopa_de_res",
@@ -8180,7 +8537,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "yuca_con_chicharron",
@@ -8197,7 +8555,8 @@
         "en": "Spice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "enchiladas_hondurenas_2",
@@ -8218,7 +8577,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "carne_asada_con_chismol",
@@ -8240,7 +8600,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arroz_con_leche",
@@ -8253,7 +8614,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "horchata",
@@ -8275,7 +8637,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_baleadas_12",
@@ -8307,7 +8670,8 @@
        "encargo",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -8402,7 +8766,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "nacatamal",
@@ -8412,7 +8777,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "desayuno_nicaraguense",
@@ -8433,7 +8799,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "vigoron",
@@ -8443,7 +8810,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "quesillo_nicaraguense",
@@ -8456,7 +8824,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "indio_viejo",
@@ -8473,7 +8842,8 @@
         "en": "Rice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "baho",
@@ -8483,7 +8853,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sopa_de_mondongo",
@@ -8500,7 +8871,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tajadas_con_queso_frito",
@@ -8513,7 +8885,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tres_leches",
@@ -8527,7 +8900,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pinolillo",
@@ -8549,7 +8923,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chicha_de_maiz",
@@ -8566,7 +8941,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "refresco_de_cacao",
@@ -8588,7 +8964,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_nacatamales_12",
@@ -8602,7 +8979,9 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "por docena para llevar: si se vende frío para calentar en casa puede ser comida para casa"
     }
    ],
    "fuera": {
@@ -8694,7 +9073,8 @@
         "en": "Beans"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "gallo_pinto",
@@ -8714,7 +9094,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arroz_con_pollo",
@@ -8724,7 +9105,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "olla_de_carne",
@@ -8734,7 +9116,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Sopas y caldos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sopa_negra",
@@ -8747,7 +9130,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chifrijo",
@@ -8764,7 +9148,8 @@
         "en": "Spice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "patacones_con_frijoles_molidos",
@@ -8774,7 +9159,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanadas_de_carne_2",
@@ -8791,7 +9177,8 @@
         "en": "Spice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tamal_tico",
@@ -8801,7 +9188,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "ceviche_tico",
@@ -8821,7 +9209,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tres_leches",
@@ -8835,7 +9224,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "fresco_natural",
@@ -8869,7 +9259,8 @@
         "en": "Sugar"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cafe_chorreado",
@@ -8891,7 +9282,8 @@
         "en": "Sugar"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_tamales_ticos_12",
@@ -8905,7 +9297,9 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "por docena para llevar: si se vende frío para calentar en casa puede ser comida para casa"
     }
    ],
    "fuera": {
@@ -8980,7 +9374,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arroz_con_pollo",
@@ -8990,7 +9385,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bistec_picado",
@@ -9007,7 +9403,8 @@
         "en": "Rice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "ropa_vieja",
@@ -9024,7 +9421,8 @@
         "en": "Rice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arroz_con_guandu_y_coco",
@@ -9034,7 +9432,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "carimanolas_3",
@@ -9051,7 +9450,8 @@
         "en": "Spice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "hojaldras_3",
@@ -9061,7 +9461,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanadas_de_carne_2",
@@ -9078,7 +9479,8 @@
         "en": "Spice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tamal_de_olla",
@@ -9088,7 +9490,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "patacones",
@@ -9098,7 +9501,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "ceviche_panameno",
@@ -9118,7 +9522,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tres_leches",
@@ -9132,7 +9537,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chicheme",
@@ -9157,7 +9563,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_arroz_con_pollo",
@@ -9171,7 +9578,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -9262,7 +9670,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "milanesa_con_papas_fritas",
@@ -9282,7 +9691,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "choripan",
@@ -9299,7 +9709,8 @@
         "en": "Sauce"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "milanesa_a_la_napolitana",
@@ -9320,7 +9731,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "asado_de_tira",
@@ -9347,7 +9759,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bife_de_chorizo",
@@ -9374,7 +9787,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "parrillada_para_dos",
@@ -9392,7 +9806,8 @@
         "en": "Sauce"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "entrana_a_la_parrilla",
@@ -9419,7 +9834,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "provoleta",
@@ -9433,7 +9849,8 @@
        "lac",
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "medialunas_3",
@@ -9447,7 +9864,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "alfajores_3",
@@ -9461,7 +9879,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "flan_con_dulce_de_leche",
@@ -9475,7 +9894,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "submarino",
@@ -9488,7 +9908,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "copa_de_vino_malbec",
@@ -9519,7 +9940,9 @@
       "razon": "La copa de vino sale solo si el restaurante tiene su licencia de licor verificada y se confirma 21+.",
       "tipo_permiso": "licencia de licor del estado",
       "ambito": "PA"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "alcohol servido en el local: algunos estados lo tratan como comida preparada o le ponen impuesto aparte"
     }
    ],
    "fuera": {
@@ -9604,7 +10027,8 @@
         "en": "Add-ons"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanada_de_pino",
@@ -9624,7 +10048,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "churrasco_italiano",
@@ -9641,7 +10066,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanada_de_queso",
@@ -9655,7 +10081,8 @@
        "lac",
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pastel_de_choclo",
@@ -9669,7 +10096,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cazuela_de_pollo",
@@ -9679,7 +10107,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Sopas y guisos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chorrillana",
@@ -9692,7 +10121,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "lomo_a_lo_pobre",
@@ -9712,7 +10142,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sandwich_chacarero",
@@ -9734,7 +10165,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sopaipillas_con_pebre_3",
@@ -9754,7 +10186,8 @@
       "marcas": [
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "humitas_2",
@@ -9768,7 +10201,8 @@
        "lac",
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanadas_de_pino_por_docena",
@@ -9783,7 +10217,8 @@
        "hue",
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "mote_con_huesillo",
@@ -9803,7 +10238,8 @@
       "marcas": [
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "leche_asada",
@@ -9817,7 +10253,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -9908,7 +10345,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "silpancho",
@@ -9928,7 +10366,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pique_macho",
@@ -9949,7 +10388,8 @@
        "hue",
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sopa_de_mani",
@@ -9962,7 +10402,8 @@
       "marcas": [
        "nuez"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "fricase",
@@ -9982,7 +10423,8 @@
       "marcas": [
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "majadito",
@@ -9995,7 +10437,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "saice",
@@ -10015,7 +10458,8 @@
       "marcas": [
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "anticuchos_de_corazon",
@@ -10035,7 +10479,8 @@
       "marcas": [
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tucumanas_2",
@@ -10055,7 +10500,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cunapes_4",
@@ -10069,7 +10515,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chicharron_de_cerdo_con_mote",
@@ -10079,7 +10526,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "saltenas_por_docena",
@@ -10109,7 +10557,8 @@
        "hue",
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "api_morado_con_pastel",
@@ -10122,7 +10571,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "mocochinchi",
@@ -10142,7 +10592,8 @@
       "marcas": [
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -10212,7 +10663,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chivito_al_plato",
@@ -10233,7 +10685,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "milanesa_con_papas_fritas",
@@ -10253,7 +10706,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "milanesa_a_la_napolitana",
@@ -10274,7 +10728,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "olimpico",
@@ -10295,7 +10750,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "choripan",
@@ -10312,7 +10768,8 @@
         "en": "Sauce"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "asado_de_tira",
@@ -10339,7 +10796,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "parrillada_para_dos",
@@ -10357,7 +10815,8 @@
         "en": "Sauce"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanadas_3",
@@ -10390,7 +10849,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pascualina",
@@ -10405,7 +10865,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "flan_con_dulce_de_leche",
@@ -10419,7 +10880,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "alfajores_3",
@@ -10434,7 +10896,8 @@
        "hue",
        "nuez"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pasta_frola",
@@ -10448,7 +10911,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cafe_con_leche",
@@ -10473,7 +10937,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -10541,7 +11006,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sopa_paraguaya_por_bandeja",
@@ -10557,7 +11023,8 @@
        "hue",
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chipa_6",
@@ -10571,7 +11038,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chipa_guasu",
@@ -10585,7 +11053,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pastel_mandio_3",
@@ -10599,7 +11068,8 @@
        "hue"
       ],
       "alias": "pastel de mandioca"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bori_bori",
@@ -10613,7 +11083,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "soyo",
@@ -10624,7 +11095,8 @@
      "fuera": {
       "seccion": "Sopas y caldos",
       "alias": "sopa de carne molida"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "mbeju",
@@ -10637,7 +11109,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "asado_de_tira",
@@ -10654,7 +11127,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "milanesa_con_papas_fritas",
@@ -10674,7 +11148,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanada_paraguaya_2",
@@ -10704,7 +11179,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arroz_con_leche",
@@ -10717,7 +11193,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "terere",
@@ -10734,7 +11211,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "mate_cocido",
@@ -10756,7 +11234,8 @@
         "en": "Milk"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -10831,7 +11310,8 @@
         "en": "Add-ons"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "feijoada_completa",
@@ -10841,7 +11321,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pao_de_queijo_6",
@@ -10856,7 +11337,8 @@
        "hue",
        "sg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "coxinhas_3",
@@ -10877,7 +11359,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pasteis_2",
@@ -10907,7 +11390,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "churrasco_misto_para_compartir",
@@ -10918,7 +11402,8 @@
      "fuera": {
       "seccion": "Platos fuertes",
       "forma": "bandeja"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "strogonoff_de_pollo",
@@ -10931,7 +11416,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "prato_feito",
@@ -10958,7 +11444,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "farofa",
@@ -10971,7 +11458,8 @@
       "marcas": [
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "acai",
@@ -10996,7 +11484,8 @@
       "marcas": [
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "brigadeiros_3",
@@ -11009,7 +11498,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pudim_de_leite",
@@ -11023,7 +11513,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "guarana",
@@ -11033,7 +11524,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Bebidas"
-     }
+     },
+     "clase_impuesto": "bebida_azucarada"
     },
     {
      "key": "jugo_de_maracuya",
@@ -11060,7 +11552,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -11134,7 +11627,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "paella_de_mariscos",
@@ -11154,7 +11648,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tortilla_espanola",
@@ -11168,7 +11663,8 @@
        "veg",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "croquetas_de_jamon_6",
@@ -11182,7 +11678,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "patatas_bravas",
@@ -11203,7 +11700,8 @@
        "veg",
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "gambas_al_ajillo",
@@ -11224,7 +11722,8 @@
        "mar",
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "calamares_fritos",
@@ -11237,7 +11736,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "albondigas_en_salsa",
@@ -11250,7 +11750,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pulpo_a_la_gallega",
@@ -11263,7 +11764,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tabla_de_jamon_y_queso",
@@ -11277,7 +11779,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "caldo_gallego",
@@ -11287,7 +11790,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Sopas y caldos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "churros_con_chocolate_6",
@@ -11302,7 +11806,8 @@
        "hue",
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "flan_de_huevo",
@@ -11316,7 +11821,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sangria",
@@ -11354,7 +11860,9 @@
       "razon": "La sangría lleva vino; sale solo con la licencia de licor del restaurante verificada y confirmación 21+.",
       "tipo_permiso": "licencia de licor del estado",
       "ambito": "PA"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "alcohol servido en el local: algunos estados lo tratan como comida preparada o le ponen impuesto aparte"
     }
    ],
    "fuera": {
@@ -11450,7 +11958,8 @@
       "marcas": [
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "mofongo_relleno",
@@ -11482,7 +11991,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arepa_rellena",
@@ -11514,7 +12024,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tostones_rellenos_3",
@@ -11544,7 +12055,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanadas_surtidas_3",
@@ -11575,7 +12087,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "alitas_con_salsa_de_guayaba_10",
@@ -11595,7 +12108,8 @@
       "marcas": [
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "picada_latina_para_compartir",
@@ -11606,7 +12120,8 @@
      "fuera": {
       "seccion": "Antojitos y entradas",
       "forma": "bandeja"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "nachos_con_pernil",
@@ -11632,7 +12147,8 @@
        "lac",
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "ceviche_mixto",
@@ -11654,7 +12170,8 @@
        "pica",
        "sg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "churrasco_con_chimichurri",
@@ -11676,7 +12193,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "yuca_frita_con_salsa_de_ajo",
@@ -11689,7 +12207,8 @@
       "marcas": [
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tres_leches",
@@ -11703,7 +12222,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "flan_de_coco",
@@ -11717,7 +12237,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "limonada_de_maracuya",
@@ -11745,7 +12266,8 @@
        }
       ],
       "alias": "limonada de chinola"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -11830,7 +12352,8 @@
        "lac"
       ],
       "alias": "cheeseburger"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "alitas_de_pollo_10",
@@ -11855,7 +12378,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cheesesteak_de_res",
@@ -11881,7 +12405,8 @@
        "lac"
       ],
       "alias": "Philly cheesesteak"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tiras_de_pollo_empanizado_con_papas",
@@ -11899,7 +12424,8 @@
        }
       ],
       "alias": "chicken tenders"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "club_sandwich",
@@ -11919,7 +12445,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "papas_fritas",
@@ -11936,7 +12463,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "desayuno_americano",
@@ -11957,7 +12485,8 @@
        "hue"
       ],
       "alias": "huevos con tocineta"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "panqueques_3",
@@ -11972,7 +12501,8 @@
        "lac"
       ],
       "alias": "hotcakes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "macarrones_con_queso",
@@ -11985,7 +12515,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "ensalada_cesar_con_pollo",
@@ -12006,7 +12537,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sandwich_de_queso_a_la_plancha",
@@ -12020,7 +12552,8 @@
        "lac"
       ],
       "alias": "grilled cheese"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "aros_de_cebolla",
@@ -12030,7 +12563,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Entradas y acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "malteada",
@@ -12061,7 +12595,8 @@
        "lac"
       ],
       "alias": "batido, milkshake"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cheesecake",
@@ -12076,7 +12611,8 @@
        "hue"
       ],
       "alias": "pastel de queso"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -12170,7 +12706,8 @@
        "hue"
       ],
       "alias": "chofán"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pollo_general_tso",
@@ -12195,7 +12732,8 @@
       "marcas": [
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "combo_con_arroz_frito_y_rollito_de_huevo",
@@ -12230,7 +12768,8 @@
        "hue"
       ],
       "alias": "combinación"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "lo_mein",
@@ -12269,7 +12808,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pollo_con_brocoli",
@@ -12286,7 +12826,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "rollito_de_huevo",
@@ -12300,7 +12841,8 @@
        "hue"
       ],
       "alias": "egg roll"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pollo_agridulce",
@@ -12317,7 +12859,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "res_con_brocoli",
@@ -12334,7 +12877,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "alitas_fritas_6",
@@ -12345,7 +12889,8 @@
      "fuera": {
       "seccion": "Entradas",
       "alias": "alitas chinas"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sopa_wonton",
@@ -12365,7 +12910,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sopa_agria_y_picante",
@@ -12386,7 +12932,8 @@
        "pica",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "camarones_con_vegetales",
@@ -12406,7 +12953,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pollo_al_sesamo",
@@ -12423,7 +12971,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "costillitas_de_cerdo",
@@ -12440,7 +12989,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -12533,7 +13083,8 @@
        "lac"
       ],
       "alias": "porción de pizza"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pizza_de_queso",
@@ -12584,7 +13135,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pizza_de_pepperoni",
@@ -12633,7 +13185,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pizza_suprema",
@@ -12666,7 +13219,8 @@
        "lac"
       ],
       "alias": "pizza especial"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "alitas_de_pollo_10",
@@ -12691,7 +13245,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "nudos_de_ajo_6",
@@ -12705,7 +13260,8 @@
        "lac"
       ],
       "alias": "garlic knots"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "stromboli",
@@ -12718,7 +13274,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "calzone",
@@ -12731,7 +13288,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "espagueti_con_albondigas",
@@ -12745,7 +13303,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "lasana",
@@ -12759,7 +13318,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pollo_parmesano",
@@ -12774,7 +13334,8 @@
        "hue"
       ],
       "alias": "chicken parm"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "fettuccine_alfredo",
@@ -12788,7 +13349,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "hoagie_italiano",
@@ -12809,7 +13371,8 @@
        "lac"
       ],
       "alias": "sub italiano"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "refresco_de_2_litros",
@@ -12836,7 +13399,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "bebida_azucarada"
     }
    ],
    "fuera": {
@@ -12917,7 +13481,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tacos_al_pastor_3",
@@ -12944,7 +13509,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tacos_de_pollo_3",
@@ -12971,7 +13537,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tacos_de_carnitas_3",
@@ -12998,7 +13565,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tacos_de_chorizo_3",
@@ -13025,7 +13593,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tacos_de_lengua_3",
@@ -13052,7 +13621,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tacos_de_birria_con_consome_3",
@@ -13083,7 +13653,8 @@
        "lac"
       ],
       "alias": "quesabirria"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "burrito",
@@ -13127,7 +13698,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "quesadilla",
@@ -13171,7 +13743,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "torta",
@@ -13215,7 +13788,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sopes_2",
@@ -13259,7 +13833,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "elote",
@@ -13280,7 +13855,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "horchata",
@@ -13302,7 +13878,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "agua_fresca",
@@ -13336,7 +13913,8 @@
         "en": "Cup"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -13405,7 +13983,8 @@
        "lac"
       ],
       "alias": "revuelta"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pupusa_de_queso",
@@ -13425,7 +14004,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pupusa_de_frijol_con_queso",
@@ -13445,7 +14025,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pupusa_de_queso_con_loroco",
@@ -13465,7 +14046,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pupusa_de_chicharron_con_queso",
@@ -13485,7 +14067,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pupusa_de_jalapeno_con_queso",
@@ -13506,7 +14089,8 @@
        "lac",
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pupusa_de_ayote_con_queso",
@@ -13526,7 +14110,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "docena_de_pupusas",
@@ -13560,7 +14145,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "yuca_frita_con_chicharron",
@@ -13570,7 +14156,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "platanos_fritos_con_frijoles_y_crema",
@@ -13583,7 +14170,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tamal_de_elote",
@@ -13596,7 +14184,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanadas_de_platano_3",
@@ -13609,7 +14198,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "horchata_de_morro",
@@ -13631,7 +14221,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "atol_de_elote",
@@ -13644,7 +14235,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -13708,7 +14300,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arepa_de_carne_mechada",
@@ -13725,7 +14318,8 @@
         "en": "Add-ons"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arepa_pabellon",
@@ -13745,7 +14339,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arepa_de_queso",
@@ -13765,7 +14360,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arepa_de_jamon_y_queso",
@@ -13785,7 +14381,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arepa_domino",
@@ -13805,7 +14402,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arepa_pelua",
@@ -13825,7 +14423,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arepa_de_pernil",
@@ -13842,7 +14441,8 @@
         "en": "Add-ons"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arepa_de_choclo_con_queso",
@@ -13855,7 +14455,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cachapa_con_queso_de_mano",
@@ -13875,7 +14476,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tequenos_6",
@@ -13888,7 +14490,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "patacon_maracucho",
@@ -13908,7 +14511,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "jugo_de_parchita",
@@ -13931,7 +14535,8 @@
        }
       ],
       "alias": "maracuyá"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "papelon_con_limon",
@@ -13953,7 +14558,8 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -14007,7 +14613,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Empanadas"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanada_colombiana_de_pollo",
@@ -14017,7 +14624,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Empanadas"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanadas_colombianas_12",
@@ -14047,7 +14655,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanada_de_pizza",
@@ -14061,7 +14670,8 @@
        "lac"
       ],
       "alias": "pastelillo de pizza"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanada_de_queso",
@@ -14074,7 +14684,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "quipes_3",
@@ -14085,7 +14696,8 @@
      "fuera": {
       "seccion": "Pastelitos, quipes y catibías",
       "alias": "kipes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanada_venezolana_de_carne_mechada",
@@ -14095,7 +14707,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Empanadas"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "empanada_de_guayaba_con_queso",
@@ -14108,7 +14721,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pastelitos_de_pollo_3",
@@ -14119,7 +14733,8 @@
      "fuera": {
       "seccion": "Pastelitos, quipes y catibías",
       "alias": "pastelillos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "catibia_de_carne",
@@ -14130,7 +14745,8 @@
      "fuera": {
       "seccion": "Pastelitos, quipes y catibías",
       "alias": "catibía"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "papa_rellena",
@@ -14143,7 +14759,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "aji_colombiano",
@@ -14157,7 +14774,8 @@
        "pica"
       ],
       "alias": "salsa de ají"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "jugo_de_lulo",
@@ -14180,7 +14798,8 @@
        }
       ],
       "alias": "naranjilla"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_empanadas_para_20_personas",
@@ -14211,7 +14830,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -14279,7 +14899,8 @@
       "marcas": [
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tamales_de_pollo_en_salsa_verde_3",
@@ -14292,7 +14913,8 @@
       "marcas": [
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tamales_de_rajas_con_queso_3",
@@ -14307,7 +14929,8 @@
        "lac",
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tamales_dulces_3",
@@ -14321,7 +14944,8 @@
        "veg",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "docena_de_tamales",
@@ -14355,7 +14979,9 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "por docena para llevar: si se vende frío para calentar en casa puede ser comida para casa"
     },
     {
      "key": "tamal_oaxaqueno_de_mole",
@@ -14368,7 +14994,8 @@
       "marcas": [
        "nuez"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tamal_de_elote",
@@ -14381,7 +15008,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tamal_salvadoreno_de_pollo",
@@ -14391,7 +15019,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Tamales"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tamal_colombiano",
@@ -14405,7 +15034,8 @@
        "hue"
       ],
       "alias": "tamal tolimense"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "champurrado",
@@ -14418,7 +15048,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "atole",
@@ -14448,7 +15079,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cafe_de_olla",
@@ -14465,7 +15097,8 @@
         "en": "Sugar"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_tamales_para_20_personas",
@@ -14496,7 +15129,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -14567,7 +15201,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chillo_frito_entero",
@@ -14588,7 +15223,8 @@
        "mar"
       ],
       "alias": "pargo frito"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "camarones_al_ajillo",
@@ -14614,7 +15250,8 @@
        "mar",
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "mofongo_de_camarones",
@@ -14634,7 +15271,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arroz_con_mariscos",
@@ -14654,7 +15292,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "camarones_empanizados",
@@ -14675,7 +15314,8 @@
        "mar",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pescado_con_coco",
@@ -14695,7 +15335,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "ceviche_de_pescado",
@@ -14715,7 +15356,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "coctel_de_camarones",
@@ -14735,7 +15377,8 @@
       "marcas": [
        "mar"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sopa_de_mariscos",
@@ -14756,7 +15399,8 @@
        "mar"
       ],
       "alias": "caldo de mariscos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "filete_de_pescado_a_la_plancha",
@@ -14777,7 +15421,8 @@
        "mar",
        "sg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "camarones_guisados",
@@ -14798,7 +15443,8 @@
        "mar"
       ],
       "alias": "camarones a la criolla"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tostones",
@@ -14808,7 +15454,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "jugo_natural",
@@ -14845,7 +15492,8 @@
         "en": "Cup"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -14939,7 +15587,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "carne_asada",
@@ -14966,7 +15615,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bistec_de_palomilla",
@@ -14993,7 +15643,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "entrana_a_la_parrilla",
@@ -15021,7 +15672,8 @@
        }
       ],
       "alias": "arrachera"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "parrillada_mixta",
@@ -15043,7 +15695,8 @@
         "en": "Doneness"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chuletas_de_cerdo_a_la_parrilla",
@@ -15065,7 +15718,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pechuga_de_pollo_a_la_parrilla",
@@ -15090,7 +15744,8 @@
       "marcas": [
        "sg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chorizo_a_la_parrilla",
@@ -15107,7 +15762,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "costillas_de_res_a_la_parrilla",
@@ -15129,7 +15785,8 @@
         "en": "Doneness"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "parrillada_familiar",
@@ -15140,7 +15797,8 @@
      "fuera": {
       "seccion": "Parrilladas",
       "forma": "bandeja"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "papas_fritas",
@@ -15150,7 +15808,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "yuca_frita",
@@ -15160,7 +15819,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "ensalada_mixta",
@@ -15174,7 +15834,8 @@
        "veg",
        "sg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "limonada",
@@ -15204,7 +15865,8 @@
       "marcas": [
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -15278,7 +15940,8 @@
         "en": "Beans"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "costillas_con_salsa_barbacoa",
@@ -15300,7 +15963,8 @@
         "en": "Spice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "lechon_asado",
@@ -15313,7 +15977,9 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "por libra para llevar: caliente es comida preparada; frío puede ser comida para casa"
     },
     {
      "key": "pernil_asado",
@@ -15323,7 +15989,9 @@
      "unit": "lb",
      "fuera": {
       "seccion": "Asados por libra"
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "por libra para llevar: caliente es comida preparada; frío puede ser comida para casa"
     },
     {
      "key": "pollo_asado_a_la_barbacoa",
@@ -15340,7 +16008,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chicharron_de_cerdo",
@@ -15350,7 +16019,9 @@
      "unit": "lb",
      "fuera": {
       "seccion": "Asados por libra"
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "por libra para llevar: caliente es comida preparada; frío puede ser comida para casa"
     },
     {
      "key": "chorizo_a_la_parrilla",
@@ -15367,7 +16038,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cerdo_desmenuzado",
@@ -15389,7 +16061,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "brisket_ahumado",
@@ -15407,7 +16080,8 @@
        }
       ],
       "alias": "pecho de res ahumado"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "maiz_asado",
@@ -15421,7 +16095,8 @@
        "veg",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "ensalada_de_repollo",
@@ -15434,7 +16109,8 @@
       "marcas": [
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "macarrones_con_queso",
@@ -15447,7 +16123,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_asado_para_20_personas",
@@ -15461,7 +16138,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "refresco",
@@ -15483,7 +16161,9 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "bebida_azucarada",
+     "clase_impuesto_duda": "refresco: de botella o lata es bebida azucarada; servido de fuente puede contar como comida preparada"
     }
    ],
    "fuera": {
@@ -15551,7 +16231,8 @@
      "fuera": {
       "seccion": "Pollo",
       "alias": "pollo a la brasa"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "medio_pollo_asado",
@@ -15561,7 +16242,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Pollo"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cuarto_de_pollo_asado",
@@ -15578,7 +16260,8 @@
         "en": "Quarter"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pollo_entero_con_papas_y_ensalada",
@@ -15588,7 +16271,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Combos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "medio_pollo_con_arroz_y_habichuelas",
@@ -15610,7 +16294,8 @@
         "en": "Beans"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "papas_fritas",
@@ -15620,7 +16305,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arroz_con_habichuelas",
@@ -15642,7 +16328,8 @@
         "en": "Beans"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "maduros",
@@ -15653,7 +16340,8 @@
      "fuera": {
       "seccion": "Acompañantes",
       "alias": "plátanos maduros fritos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "yuca_frita",
@@ -15663,7 +16351,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "ensalada_de_repollo",
@@ -15676,7 +16365,8 @@
       "marcas": [
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "salsa_de_ajo",
@@ -15689,7 +16379,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "salsa_de_aji",
@@ -15702,7 +16393,8 @@
       "marcas": [
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_pollo_asado_para_10_personas",
@@ -15713,7 +16405,8 @@
      "fuera": {
       "seccion": "Combos",
       "forma": "bandeja"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "refresco",
@@ -15735,7 +16428,9 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "bebida_azucarada",
+     "clase_impuesto_duda": "refresco: de botella o lata es bebida azucarada; servido de fuente puede contar como comida preparada"
     }
    ],
    "fuera": {
@@ -15807,7 +16502,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "alitas_6",
@@ -15829,7 +16525,8 @@
         "en": "Dressing"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "alitas_12",
@@ -15851,7 +16548,8 @@
         "en": "Dressing"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pollo_frito_3_piezas",
@@ -15868,7 +16566,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chicharron_de_pollo",
@@ -15885,7 +16584,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tiras_de_pollo_4",
@@ -15902,7 +16602,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "alitas_24",
@@ -15924,7 +16625,8 @@
         "en": "Dressing"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "combo_de_alitas_con_papas_y_refresco",
@@ -15941,7 +16643,8 @@
         "en": "Wing sauce"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sandwich_de_pollo_frito",
@@ -15963,7 +16666,8 @@
         "en": "Side"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "papas_fritas",
@@ -15973,7 +16677,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tostones",
@@ -15983,7 +16688,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "yuca_frita",
@@ -15993,7 +16699,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_alitas_para_20_personas",
@@ -16014,7 +16721,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "refresco",
@@ -16036,7 +16744,9 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "bebida_azucarada",
+     "clase_impuesto_duda": "refresco: de botella o lata es bebida azucarada; servido de fuente puede contar como comida preparada"
     }
    ],
    "fuera": {
@@ -16135,7 +16845,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sandwich_de_pernil",
@@ -16157,7 +16868,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chimi",
@@ -16180,7 +16892,8 @@
        }
       ],
       "alias": "chimichurri, hamburguesa dominicana"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sandwich_cubano",
@@ -16194,7 +16907,8 @@
        "lac"
       ],
       "alias": "cubano"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sandwich_de_salami_y_queso",
@@ -16219,7 +16933,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sandwich_de_jamon_y_queso",
@@ -16244,7 +16959,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tripleta",
@@ -16261,7 +16977,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pan_con_bistec",
@@ -16283,7 +17000,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sandwich_de_pollo",
@@ -16305,7 +17023,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "medianoche",
@@ -16318,7 +17037,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sandwich_de_huevo_y_queso",
@@ -16344,7 +17064,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "papas_fritas",
@@ -16354,7 +17075,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tostones",
@@ -16364,7 +17086,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "malta",
@@ -16374,7 +17097,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Bebidas"
-     }
+     },
+     "clase_impuesto": "bebida_azucarada"
     }
    ],
    "fuera": {
@@ -16456,7 +17180,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "hamburguesa_con_queso",
@@ -16486,7 +17211,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "hamburguesa_doble",
@@ -16516,7 +17242,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "hamburguesa_con_tocino",
@@ -16546,7 +17273,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "hamburguesa_con_huevo",
@@ -16577,7 +17305,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chimi",
@@ -16600,7 +17329,8 @@
        }
       ],
       "alias": "chimichurri, hamburguesa dominicana"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sandwich_de_pollo",
@@ -16622,7 +17352,8 @@
         "en": "Without"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "perro_caliente",
@@ -16645,7 +17376,8 @@
        }
       ],
       "alias": "hot dog"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "papas_fritas",
@@ -16662,7 +17394,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "aros_de_cebolla",
@@ -16675,7 +17408,8 @@
       "marcas": [
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "yaroa",
@@ -16705,7 +17439,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "combo_de_hamburguesa_con_papas_y_refresc",
@@ -16730,7 +17465,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "malteada",
@@ -16766,7 +17502,8 @@
        "lac"
       ],
       "alias": "batido, milkshake"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "refresco",
@@ -16788,7 +17525,9 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "bebida_azucarada",
+     "clase_impuesto_duda": "refresco: de botella o lata es bebida azucarada; servido de fuente puede contar como comida preparada"
     }
    ],
    "fuera": {
@@ -16861,7 +17600,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "desayuno_americano",
@@ -16886,7 +17626,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "huevos_rancheros",
@@ -16907,7 +17648,8 @@
        "hue",
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chilaquiles",
@@ -16933,7 +17675,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "huevos_con_chorizo",
@@ -16958,7 +17701,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "avena_caliente",
@@ -16983,7 +17727,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "burrito_de_desayuno",
@@ -17009,7 +17754,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arepa_con_huevo_y_queso",
@@ -17023,7 +17769,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sandwich_de_huevo_y_queso",
@@ -17044,7 +17791,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "panqueques_3",
@@ -17058,7 +17806,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tostadas_francesas",
@@ -17072,7 +17821,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cafe_con_leche",
@@ -17102,7 +17852,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "jugo_de_naranja_natural",
@@ -17119,7 +17870,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chocolate_caliente",
@@ -17144,7 +17896,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -17203,7 +17956,8 @@
      "unit": "lb",
      "fuera": {
       "seccion": "Buffet"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "plato_de_buffet_con_una_carne",
@@ -17242,7 +17996,8 @@
         "en": "Beans"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "plato_de_buffet_con_dos_carnes",
@@ -17264,7 +18019,8 @@
         "en": "Beans"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "buffet_libre_adulto",
@@ -17274,7 +18030,8 @@
      "unit": "persona",
      "fuera": {
       "seccion": "Buffet"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "buffet_libre_nino",
@@ -17284,7 +18041,8 @@
      "unit": "persona",
      "fuera": {
       "seccion": "Buffet"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "buffet_de_domingo",
@@ -17294,7 +18052,8 @@
      "unit": "persona",
      "fuera": {
       "seccion": "Buffet"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sopa_del_dia",
@@ -17304,7 +18063,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos armados"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_buffet_para_10_personas",
@@ -17318,7 +18078,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_buffet_para_20_personas",
@@ -17332,7 +18093,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "postre_del_dia",
@@ -17342,7 +18104,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Postres y bebidas"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "refresco",
@@ -17364,7 +18127,9 @@
         "en": "Ice"
        }
       ]
-     }
+     },
+     "clase_impuesto": "bebida_azucarada",
+     "clase_impuesto_duda": "refresco: de botella o lata es bebida azucarada; servido de fuente puede contar como comida preparada"
     },
     {
      "key": "jugo_natural",
@@ -17396,7 +18161,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -17475,7 +18241,8 @@
       "marcas": [
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tacos_de_hongos_3",
@@ -17500,7 +18267,8 @@
       "marcas": [
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "mofongo_de_vegetales",
@@ -17513,7 +18281,8 @@
       "marcas": [
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tacos_de_vegetales_3",
@@ -17538,7 +18307,8 @@
       "marcas": [
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "burrito_de_frijoles_y_arroz",
@@ -17563,7 +18333,8 @@
       "marcas": [
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "quesadilla_de_queso",
@@ -17589,7 +18360,8 @@
        "veg",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "hamburguesa_vegetal",
@@ -17614,7 +18386,8 @@
       "marcas": [
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arepa_de_queso",
@@ -17628,7 +18401,8 @@
        "veg",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "guiso_de_lentejas",
@@ -17648,7 +18422,8 @@
       "marcas": [
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "ensalada_de_aguacate",
@@ -17662,7 +18437,8 @@
        "veg",
        "sg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "ensalada_de_garbanzos",
@@ -17676,7 +18452,8 @@
        "veg",
        "sg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tostones",
@@ -17690,7 +18467,8 @@
        "veg",
        "sg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "maduros",
@@ -17705,7 +18483,8 @@
        "sg"
       ],
       "alias": "plátanos maduros fritos"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "jugo_natural",
@@ -17740,7 +18519,8 @@
       "marcas": [
        "veg"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -17806,7 +18586,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Panes"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pan_sobao_6",
@@ -17819,7 +18600,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pan_dulce_surtido_6",
@@ -17834,7 +18616,9 @@
        "lac"
       ],
       "alias": "pan mexicano"
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pan dulce o pastelito: si se sirve caliente o para comer en el local es comida preparada"
     },
     {
      "key": "conchas_3",
@@ -17848,7 +18632,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pan dulce o pastelito: si se sirve caliente o para comer en el local es comida preparada"
     },
     {
      "key": "pastelitos_de_pollo_3",
@@ -17858,7 +18644,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Pastelitos"
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "de panadería, para llevar: frío y sin cubiertos puede contar como comida para casa"
     },
     {
      "key": "pastelitos_de_guayaba_3",
@@ -17871,7 +18659,9 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pan dulce o pastelito: si se sirve caliente o para comer en el local es comida preparada"
     },
     {
      "key": "bolillos_6",
@@ -17881,7 +18671,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Panes"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "quesitos_3",
@@ -17895,7 +18686,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pan dulce o pastelito: si se sirve caliente o para comer en el local es comida preparada"
     },
     {
      "key": "pan_cubano",
@@ -17905,7 +18698,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Panes"
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "pandebono_3",
@@ -17920,7 +18714,9 @@
        "lac"
       ],
       "alias": "pan de bono"
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pan dulce o pastelito: si se sirve caliente o para comer en el local es comida preparada"
     },
     {
      "key": "mallorca",
@@ -17934,7 +18730,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pan dulce o pastelito: si se sirve caliente o para comer en el local es comida preparada"
     },
     {
      "key": "orejas_3",
@@ -17948,7 +18746,9 @@
        "lac"
       ],
       "alias": "palmeras"
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pan dulce o pastelito: si se sirve caliente o para comer en el local es comida preparada"
     },
     {
      "key": "bandeja_de_pastelitos_surtidos_24",
@@ -17962,7 +18762,9 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "bandeja de panadería: sin cubiertos puede contar como comida para casa"
     },
     {
      "key": "rosca_de_reyes",
@@ -17978,7 +18780,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pan dulce o pastelito: si se sirve caliente o para comer en el local es comida preparada"
     }
    ],
    "fuera": {
@@ -18071,7 +18875,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "repostería entera o por docena para llevar: algunos estados la gravan como comida preparada"
     },
     {
      "key": "tres_leches",
@@ -18113,7 +18919,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "repostería entera o por docena para llevar: algunos estados la gravan como comida preparada"
     },
     {
      "key": "pedazo_de_tres_leches",
@@ -18127,7 +18935,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pastel_decorado_1_piso",
@@ -18174,7 +18983,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "repostería entera o por docena para llevar: algunos estados la gravan como comida preparada"
     },
     {
      "key": "cupcakes_docena",
@@ -18208,7 +19019,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "repostería entera o por docena para llevar: algunos estados la gravan como comida preparada"
     },
     {
      "key": "flan",
@@ -18230,7 +19043,9 @@
        "lac"
       ],
       "alias": "flan de caramelo"
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "repostería entera o por docena para llevar: algunos estados la gravan como comida preparada"
     },
     {
      "key": "cheesecake",
@@ -18270,7 +19085,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "repostería entera o por docena para llevar: algunos estados la gravan como comida preparada"
     },
     {
      "key": "pastel_de_chocolate",
@@ -18298,7 +19115,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "repostería entera o por docena para llevar: algunos estados la gravan como comida preparada"
     },
     {
      "key": "brazo_gitano",
@@ -18313,7 +19132,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "repostería entera o por docena para llevar: algunos estados la gravan como comida preparada"
     },
     {
      "key": "pastel_de_zanahoria",
@@ -18337,7 +19158,9 @@
        "lac",
        "nuez"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "repostería entera o por docena para llevar: algunos estados la gravan como comida preparada"
     },
     {
      "key": "galletas_decoradas_docena",
@@ -18352,7 +19175,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "repostería entera o por docena para llevar: algunos estados la gravan como comida preparada"
     },
     {
      "key": "brownies_6",
@@ -18367,7 +19192,9 @@
        "lac",
        "nuez"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "repostería entera o por docena para llevar: algunos estados la gravan como comida preparada"
     },
     {
      "key": "mini_cupcakes_24",
@@ -18400,7 +19227,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "repostería entera o por docena para llevar: algunos estados la gravan como comida preparada"
     },
     {
      "key": "bandeja_de_mini_postres_surtidos_24",
@@ -18416,7 +19245,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "bandeja de repostería: con montaje o servicio para el evento cuenta como comida preparada"
     }
    ],
    "fuera": {
@@ -18550,7 +19381,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
     },
     {
      "key": "pastel_de_quinceanera",
@@ -18598,7 +19431,9 @@
        "lac"
       ],
       "alias": "pastel de quince años"
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
     },
     {
      "key": "pastel_de_boda",
@@ -18645,7 +19480,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
     },
     {
      "key": "pastel_de_2_pisos",
@@ -18692,7 +19529,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
     },
     {
      "key": "pastel_de_3_pisos",
@@ -18739,7 +19578,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
     },
     {
      "key": "pastel_de_baby_shower",
@@ -18786,7 +19627,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
     },
     {
      "key": "pastel_de_bautizo_o_primera_comunion",
@@ -18833,7 +19676,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
     },
     {
      "key": "pastel_de_graduacion",
@@ -18880,7 +19725,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
     },
     {
      "key": "pastel_con_foto_comestible",
@@ -18922,7 +19769,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
     },
     {
      "key": "pastel_en_forma_de_figura",
@@ -18965,7 +19814,9 @@
        "lac"
       ],
       "alias": "pastel 3D"
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
     },
     {
      "key": "cupcakes_decorados_docena",
@@ -19002,7 +19853,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
     },
     {
      "key": "galletas_decoradas_docena",
@@ -19017,7 +19870,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
     },
     {
      "key": "mesa_de_dulces",
@@ -19033,7 +19888,9 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "mesa de dulces con montaje: puede tratarse como catering o como comida para casa"
     },
     {
      "key": "topper_personalizado_para_pastel",
@@ -19043,7 +19900,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Detalles"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -19143,7 +20001,8 @@
        "lac"
       ],
       "alias": "flan de caramelo"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pedazo_de_tres_leches",
@@ -19157,7 +20016,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arroz_con_leche",
@@ -19170,7 +20030,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "majarete",
@@ -19183,7 +20044,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tembleque",
@@ -19193,7 +20055,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Flanes y cremas"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "flan_de_queso",
@@ -19214,7 +20077,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "flan_de_coco",
@@ -19235,7 +20099,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pudin_de_pan",
@@ -19250,7 +20115,8 @@
        "lac"
       ],
       "alias": "budín de pan"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "natilla",
@@ -19264,7 +20130,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "cheesecake",
@@ -19295,7 +20162,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "dulce_de_leche_cortada",
@@ -19308,7 +20176,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "habichuelas_con_dulce",
@@ -19321,7 +20190,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "arroz_con_dulce",
@@ -19331,7 +20201,8 @@
      "unit": "u",
      "fuera": {
       "seccion": "Arroz y dulces de cuchara"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "bandeja_de_postres_surtidos",
@@ -19354,7 +20225,8 @@
        "hue",
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     }
    ],
    "fuera": {
@@ -19453,7 +20325,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "helado_en_vaso",
@@ -19498,7 +20371,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "paleta_de_agua",
@@ -19531,7 +20405,9 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "paleta individual: empacada para llevar puede contar como comida para casa"
     },
     {
      "key": "paleta_de_crema",
@@ -19568,7 +20444,9 @@
        "lac",
        "nuez"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada",
+     "clase_impuesto_duda": "paleta individual: empacada para llevar puede contar como comida para casa"
     },
     {
      "key": "mangonada",
@@ -19593,7 +20471,8 @@
       "marcas": [
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "fresas_con_crema",
@@ -19613,7 +20492,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chamoyada",
@@ -19655,7 +20535,8 @@
       "marcas": [
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "malteada",
@@ -19695,7 +20576,8 @@
        "lac"
       ],
       "alias": "batido, milkshake"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "raspado",
@@ -19734,7 +20616,8 @@
        }
       ],
       "alias": "frío frío, piragua"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "banana_split",
@@ -19748,7 +20631,8 @@
        "lac",
        "nuez"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "sundae",
@@ -19779,7 +20663,8 @@
        "lac",
        "nuez"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "pinta_de_helado",
@@ -19819,7 +20704,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     },
     {
      "key": "litro_de_helado",
@@ -19859,7 +20745,8 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa"
     }
    ],
    "fuera": {
@@ -19939,7 +20826,8 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "elote_en_vaso",
@@ -19962,7 +20850,8 @@
        "pica"
       ],
       "alias": "esquites"
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "elote",
@@ -19983,7 +20872,8 @@
        "lac",
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "tostilocos",
@@ -20003,7 +20893,8 @@
       "marcas": [
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "fruta_con_chile_y_limon",
@@ -20028,7 +20919,8 @@
       "marcas": [
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "chicharrones_de_harina_preparados",
@@ -20048,7 +20940,8 @@
       "marcas": [
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_preparada"
     },
     {
      "key": "obleas_con_cajeta",
@@ -20061,7 +20954,9 @@
       "marcas": [
        "lac"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "dulces y botanas: varios estados gravan los caramelos o refrescos y botanas aparte"
     },
     {
      "key": "mazapan",
@@ -20074,7 +20969,9 @@
       "marcas": [
        "nuez"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "dulces y botanas: varios estados gravan los caramelos o refrescos y botanas aparte"
     },
     {
      "key": "cocadas_3",
@@ -20087,7 +20984,9 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "dulces y botanas: varios estados gravan los caramelos o refrescos y botanas aparte"
     },
     {
      "key": "besitos_de_coco_6",
@@ -20100,7 +20999,9 @@
       "marcas": [
        "hue"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "dulces y botanas: varios estados gravan los caramelos o refrescos y botanas aparte"
     },
     {
      "key": "tamarindo_con_chile",
@@ -20113,7 +21014,9 @@
       "marcas": [
        "pica"
       ]
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "dulces y botanas: varios estados gravan los caramelos o refrescos y botanas aparte"
     },
     {
      "key": "dulces_mexicanos_surtidos",
@@ -20123,7 +21026,9 @@
      "unit": "lb",
      "fuera": {
       "seccion": "Dulces"
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "dulces y botanas: varios estados gravan los caramelos o refrescos y botanas aparte"
     },
     {
      "key": "mani_garapinado",
@@ -20137,7 +21042,9 @@
        "nuez"
       ],
       "alias": "cacahuates garapiñados"
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "dulces y botanas: varios estados gravan los caramelos o refrescos y botanas aparte"
     },
     {
      "key": "bolsa_de_botanas_surtidas",
@@ -20147,7 +21054,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Botanas"
-     }
+     },
+     "clase_impuesto": "comida_casa",
+     "clase_impuesto_duda": "dulces y botanas: varios estados gravan los caramelos o refrescos y botanas aparte"
     }
    ],
    "fuera": {
@@ -20577,6 +21486,7 @@
    "hora": "Por hora",
    "semana": "Por semana",
    "cotiza": "Se cotiza"
-  }
+  },
+  "clase_impuesto": "Clase de impuesto del artículo (no la tasa: la tasa la pone cada estado): ropa, comida_preparada, comida_casa, bebida_azucarada, general o exento. Clasificó Sonnet y repasó Opus (22 dic); lo dudoso lleva clase_impuesto_duda."
  }
 }

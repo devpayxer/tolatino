@@ -74,7 +74,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "blusa_de_encaje",
@@ -92,7 +93,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "vestido_de_fiesta",
@@ -110,7 +112,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "faja_colombiana",
@@ -129,7 +132,8 @@
        }
       ],
       "alias": "faja moldeadora"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "jeans_levanta_cola",
@@ -148,7 +152,8 @@
        }
       ],
       "alias": "jeans colombianos"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "leggins",
@@ -167,7 +172,8 @@
        }
       ],
       "alias": "mallas"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "vestido_casual",
@@ -185,7 +191,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "camiseta_basica",
@@ -204,7 +211,8 @@
        }
       ],
       "alias": "playera"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "top_corto",
@@ -222,7 +230,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "falda_de_jean",
@@ -240,7 +249,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "conjunto_de_falda_y_blusa",
@@ -258,7 +268,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "sueter",
@@ -277,7 +288,8 @@
        }
       ],
       "alias": "chompa"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "abrigo_de_invierno",
@@ -295,7 +307,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "pijama_de_dos_piezas",
@@ -313,7 +326,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     }
    ],
    "fuera": {
@@ -391,7 +405,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "camiseta",
@@ -410,7 +425,8 @@
        }
       ],
       "alias": "playera"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "camisa_de_vestir",
@@ -428,7 +444,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "polo",
@@ -446,7 +463,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "pantalon_de_vestir",
@@ -464,7 +482,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "sudadera_con_capucha",
@@ -482,7 +501,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "pantalon_jogger",
@@ -501,7 +521,8 @@
        }
       ],
       "alias": "pants"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "shorts",
@@ -520,7 +541,8 @@
        }
       ],
       "alias": "bermudas"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "traje_de_dos_piezas",
@@ -538,7 +560,8 @@
         "en": "Jacket size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "chaqueta_de_invierno",
@@ -557,7 +580,8 @@
        }
       ],
       "alias": "chamarra"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "guayabera",
@@ -575,7 +599,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "camisetas_interiores_3",
@@ -593,7 +618,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "boxers_3",
@@ -611,7 +637,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "calcetines_6_pares",
@@ -641,7 +668,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     }
    ],
    "fuera": {
@@ -717,7 +745,8 @@
        }
       ],
       "alias": "playera"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "jeans_de_nino",
@@ -735,7 +764,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "vestido_de_nina",
@@ -753,7 +783,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "leggins_de_nina",
@@ -772,7 +803,8 @@
        }
       ],
       "alias": "mallas"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "camisa_polo_escolar",
@@ -790,7 +822,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "pantalon_escolar",
@@ -808,7 +841,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "conjunto_de_bebe",
@@ -826,7 +860,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "mameluco_de_bebe",
@@ -845,7 +880,8 @@
        }
       ],
       "alias": "pañalero, body"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "pijama_de_bebe",
@@ -863,7 +899,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "traje_de_bautizo",
@@ -882,7 +919,8 @@
        }
       ],
       "alias": "ropón"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "conjunto_deportivo_de_nino",
@@ -900,7 +938,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "vestido_de_primera_comunion",
@@ -918,7 +957,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "chaqueta_de_invierno_de_nino",
@@ -937,7 +977,8 @@
        }
       ],
       "alias": "chamarra"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "calcetines_de_nino_6_pares",
@@ -967,7 +1008,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     }
    ],
    "fuera": {
@@ -1037,7 +1079,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "botas_vaqueras_de_mujer",
@@ -1055,7 +1098,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "sombrero_vaquero_de_fieltro",
@@ -1074,7 +1118,8 @@
        }
       ],
       "alias": "texana"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "camisa_vaquera",
@@ -1092,7 +1137,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "jeans_vaqueros",
@@ -1110,7 +1156,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "cinturon_vaquero",
@@ -1128,7 +1175,9 @@
         "en": "Belt size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa",
+     "clase_impuesto_duda": "cinturón: algunos estados lo cuentan como accesorio y no como ropa"
     },
     {
      "key": "sombrero_vaquero_de_paja",
@@ -1146,7 +1195,8 @@
         "en": "Hat size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "botines_vaqueros",
@@ -1164,7 +1214,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "hebilla_vaquera",
@@ -1175,7 +1226,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Cinturones y hebillas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cinturon_piteado",
@@ -1193,7 +1245,9 @@
         "en": "Belt size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa",
+     "clase_impuesto_duda": "cinturón: algunos estados lo cuentan como accesorio y no como ropa"
     },
     {
      "key": "chamarra_vaquera",
@@ -1211,7 +1265,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "chaleco_vaquero",
@@ -1229,7 +1284,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "gorra_vaquera",
@@ -1259,7 +1315,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "crema_para_botas",
@@ -1271,7 +1328,8 @@
      "fuera": {
       "seccion": "Cuidado de botas",
       "alias": "grasa, betún"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -1346,7 +1404,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "tenis_de_mujer",
@@ -1364,7 +1423,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "zapatos_de_vestir_de_hombre",
@@ -1382,7 +1442,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "tacones",
@@ -1401,7 +1462,8 @@
        }
       ],
       "alias": "zapatos de tacón"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "sandalias_de_mujer",
@@ -1419,7 +1481,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "botas_de_trabajo",
@@ -1437,7 +1500,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "zapatos_planos",
@@ -1456,7 +1520,8 @@
        }
       ],
       "alias": "bailarinas"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "chancletas",
@@ -1475,7 +1540,8 @@
        }
       ],
       "alias": "chanclas"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "zapatos_escolares_de_nino",
@@ -1493,7 +1559,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "zapatos_escolares_de_nina",
@@ -1511,7 +1578,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "botas_de_invierno",
@@ -1529,7 +1597,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "mocasines",
@@ -1547,7 +1616,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "botas_de_mujer",
@@ -1565,7 +1635,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "tenis_de_nino",
@@ -1583,7 +1654,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     }
    ],
    "fuera": {
@@ -1646,7 +1718,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "tenis_de_mujer",
@@ -1664,7 +1737,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "tenis_blancos",
@@ -1682,7 +1756,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "sudadera_con_capucha",
@@ -1700,7 +1775,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "gorra",
@@ -1730,7 +1806,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "camiseta_oversize",
@@ -1749,7 +1826,8 @@
        }
       ],
       "alias": "playera holgada"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "pantalon_jogger",
@@ -1768,7 +1846,8 @@
        }
       ],
       "alias": "pants"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "tenis_de_nino",
@@ -1786,7 +1865,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "chaqueta_deportiva",
@@ -1805,7 +1885,8 @@
        }
       ],
       "alias": "chamarra"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "shorts_deportivos",
@@ -1823,7 +1904,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "mochila",
@@ -1853,7 +1935,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "camiseta_de_equipo",
@@ -1872,7 +1955,8 @@
        }
       ],
       "alias": "jersey"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "calcetines_deportivos_6_pares",
@@ -1902,7 +1986,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "rinonera",
@@ -1933,7 +2018,8 @@
        }
       ],
       "alias": "cangurera"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -1999,7 +2085,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "scrubs_de_dos_piezas",
@@ -2018,7 +2105,8 @@
        }
       ],
       "alias": "uniforme médico"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "zapatos_antideslizantes_de_hombre",
@@ -2036,7 +2124,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "zapatos_antideslizantes_de_mujer",
@@ -2054,7 +2143,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "botas_de_trabajo",
@@ -2072,7 +2162,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "botas_de_goma",
@@ -2091,7 +2182,8 @@
        }
       ],
       "alias": "botas de hule"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "chaleco_reflectivo",
@@ -2109,7 +2201,9 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "equipo de protección: algún estado lo cuenta como ropa de trabajo"
     },
     {
      "key": "pantalon_de_trabajo",
@@ -2127,7 +2221,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "camisa_de_trabajo",
@@ -2145,7 +2240,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "overol",
@@ -2163,7 +2259,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "chaqueta_de_trabajo",
@@ -2181,7 +2278,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "chaqueta_de_chef",
@@ -2200,7 +2298,8 @@
        }
       ],
       "alias": "filipina"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "delantal",
@@ -2228,7 +2327,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "guantes_de_trabajo",
@@ -2246,7 +2346,9 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "equipo de protección: algún estado lo cuenta como ropa de trabajo"
     }
    ],
    "fuera": {
@@ -2335,7 +2437,8 @@
        }
       ],
       "alias": "bolsa, bolso"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "billetera",
@@ -2364,7 +2467,8 @@
        }
       ],
       "alias": "cartera de hombre"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "bolso_cruzado",
@@ -2395,7 +2499,8 @@
        }
       ],
       "alias": "bandolera"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "mochila",
@@ -2425,7 +2530,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cinturon_de_hombre",
@@ -2443,7 +2549,9 @@
         "en": "Belt size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa",
+     "clase_impuesto_duda": "cinturón: algunos estados lo cuentan como accesorio y no como ropa"
     },
     {
      "key": "cinturon_de_mujer",
@@ -2461,7 +2569,9 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa",
+     "clase_impuesto_duda": "cinturón: algunos estados lo cuentan como accesorio y no como ropa"
     },
     {
      "key": "lentes_de_sol",
@@ -2489,7 +2599,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "gorra",
@@ -2519,7 +2630,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "rinonera",
@@ -2550,7 +2662,8 @@
        }
       ],
       "alias": "cangurera"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "bufanda",
@@ -2580,7 +2693,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "guantes_de_invierno",
@@ -2610,7 +2724,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "gorro_de_lana",
@@ -2641,7 +2756,8 @@
        }
       ],
       "alias": "gorro de invierno"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "paraguas",
@@ -2672,7 +2788,8 @@
        }
       ],
       "alias": "sombrilla"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "maleta_de_viaje",
@@ -2702,7 +2819,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -2796,7 +2914,8 @@
        "talla"
       ],
       "alias": "vestido de quinceañera, vestido de XV años"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "vestido_de_novia",
@@ -2832,7 +2951,8 @@
       "marcas": [
        "talla"
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "prueba_de_vestido",
@@ -2844,7 +2964,9 @@
      "fuera": {
       "seccion": "Servicios",
       "forma": "cita"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "ajustes_del_vestido",
@@ -2859,7 +2981,9 @@
        "tienda"
       ],
       "alias": "arreglos del vestido"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "vestido_de_quince_a_la_medida",
@@ -2898,7 +3022,8 @@
        "encargo"
       ],
       "alias": "vestido de quinceañera a la medida"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "vestido_de_dama_de_honor",
@@ -2938,7 +3063,8 @@
        }
       ],
       "alias": "vestido de dama"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "tiara_de_quinceanera",
@@ -2950,7 +3076,8 @@
      "fuera": {
       "seccion": "Accesorios",
       "alias": "corona de quinceañera"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "muneca_de_quinceanera",
@@ -2962,7 +3089,8 @@
      "fuera": {
       "seccion": "Accesorios",
       "alias": "última muñeca"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "crinolina",
@@ -2981,7 +3109,8 @@
        }
       ],
       "alias": "enagua"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "velo_de_novia",
@@ -3007,7 +3136,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "zapatos_de_quinceanera",
@@ -3043,7 +3173,8 @@
        }
       ],
       "alias": "zapatillas de quince"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "vestido_de_nina_de_las_flores",
@@ -3077,7 +3208,8 @@
        }
       ],
       "alias": "vestido de florista"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "vestido_de_novia_a_la_medida",
@@ -3109,7 +3241,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "aretes_y_collar_de_fiesta",
@@ -3120,7 +3253,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Accesorios"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -3214,7 +3348,8 @@
        }
       ],
       "alias": "traje de hombre"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "camisa_de_vestir",
@@ -3249,7 +3384,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "zapatos_de_vestir",
@@ -3280,7 +3416,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "corbata",
@@ -3312,7 +3449,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "mono",
@@ -3345,7 +3483,8 @@
        }
       ],
       "alias": "corbatín"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "esmoquin",
@@ -3379,7 +3518,8 @@
        }
       ],
       "alias": "smoking"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "pantalon_de_vestir",
@@ -3414,7 +3554,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "traje_de_chambelan",
@@ -3450,7 +3591,8 @@
        }
       ],
       "alias": "traje de chambelán de quince"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "traje_de_nino",
@@ -3485,7 +3627,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "vestido_de_fiesta",
@@ -3523,7 +3666,8 @@
        }
       ],
       "alias": "vestido de gala"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "guayabera",
@@ -3558,7 +3702,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "toma_de_medidas",
@@ -3570,7 +3715,9 @@
      "fuera": {
       "seccion": "Servicios",
       "forma": "cita"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "ajustes_de_traje",
@@ -3585,7 +3732,9 @@
        "tienda"
       ],
       "alias": "arreglos de traje"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "traje_a_la_medida",
@@ -3619,7 +3768,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     }
    ],
    "fuera": {
@@ -3722,7 +3872,8 @@
        "encargo"
       ],
       "alias": "playera con logo"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "camisetas_para_familia_o_grupo",
@@ -3769,7 +3920,8 @@
        "encargo"
       ],
       "alias": "playeras para familia"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "camisetas_para_equipo",
@@ -3816,7 +3968,8 @@
        "encargo"
       ],
       "alias": "playeras para equipo"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "camiseta_con_foto",
@@ -3858,7 +4011,8 @@
        "encargo"
       ],
       "alias": "playera con foto"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "camisetas_para_fiestas_y_cumpleanos",
@@ -3905,7 +4059,8 @@
        "encargo"
       ],
       "alias": "playeras para fiestas"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "camiseta_en_memoria",
@@ -3947,7 +4102,8 @@
        "encargo"
       ],
       "alias": "camiseta de RIP, camiseta con foto en memoria"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "uniformes_bordados",
@@ -3988,7 +4144,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "sudadera_con_tu_logo",
@@ -4035,7 +4192,8 @@
        "encargo"
       ],
       "alias": "hoodie personalizado"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "gorra_personalizada",
@@ -4076,7 +4234,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "camiseta_personalizada_para_nino",
@@ -4123,7 +4282,8 @@
        "encargo"
       ],
       "alias": "playera para niño"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "camiseta_lisa",
@@ -4161,7 +4321,8 @@
        }
       ],
       "alias": "playera lisa"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "body_de_bebe_con_nombre",
@@ -4199,7 +4360,8 @@
        "encargo"
       ],
       "alias": "mameluco con nombre, pañalero con nombre"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "taza_personalizada",
@@ -4213,7 +4375,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "bolsa_de_tela_personalizada",
@@ -4254,7 +4417,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -4351,7 +4515,8 @@
        "entrega"
       ],
       "alias": "ramo de rosas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "arreglo_de_flores",
@@ -4397,7 +4562,8 @@
        "encargo",
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "ramo_de_flores_mixtas",
@@ -4425,7 +4591,8 @@
        "entrega"
       ],
       "alias": "ramo mixto"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "arreglo_con_globos",
@@ -4453,7 +4620,8 @@
        "entrega"
       ],
       "alias": "flores con globos"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "ramo_de_novia",
@@ -4486,7 +4654,8 @@
        "encargo",
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "ramo_de_quinceanera",
@@ -4524,7 +4693,8 @@
        "entrega"
       ],
       "alias": "ramo de quince"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "arreglo_funebre",
@@ -4562,7 +4732,8 @@
        "entrega"
       ],
       "alias": "arreglo de condolencias, corona fúnebre"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "caja_de_rosas",
@@ -4604,7 +4775,8 @@
        "entrega"
       ],
       "alias": "rosas en caja"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "ramillete_de_muneca_y_flor_de_solapa",
@@ -4637,7 +4809,8 @@
        "entrega"
       ],
       "alias": "corsage y boutonniere"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "centros_de_mesa",
@@ -4660,7 +4833,8 @@
        "encargo",
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "ramo_de_girasoles",
@@ -4682,7 +4856,8 @@
        "encargo",
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "orquidea_en_maceta",
@@ -4713,7 +4888,8 @@
       "marcas": [
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "peluche_con_flores",
@@ -4735,7 +4911,8 @@
        "encargo",
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "arreglo_para_el_dia_de_las_madres",
@@ -4776,7 +4953,8 @@
        "encargo",
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -4855,7 +5033,8 @@
        "encargo"
       ],
       "alias": "trofeo"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "trofeos_para_torneo",
@@ -4878,7 +5057,8 @@
        "encargo"
       ],
       "alias": "trofeos para equipo"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "placa_de_reconocimiento",
@@ -4901,7 +5081,8 @@
        "encargo"
       ],
       "alias": "placa"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "medallas_grabadas",
@@ -4934,7 +5115,8 @@
        "encargo"
       ],
       "alias": "medallas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "placa_conmemorativa",
@@ -4956,7 +5138,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "premio_de_cristal_grabado",
@@ -4978,7 +5161,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "taza_grabada",
@@ -4993,7 +5177,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "termo_grabado",
@@ -5028,7 +5213,8 @@
        "encargo"
       ],
       "alias": "vaso térmico grabado"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "llavero_grabado",
@@ -5043,7 +5229,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "copas_grabadas_para_boda",
@@ -5059,7 +5246,8 @@
        "encargo"
       ],
       "alias": "copas de brindis"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "gafete_con_nombre",
@@ -5075,7 +5263,8 @@
        "encargo"
       ],
       "alias": "placa de nombre"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "placa_para_puerta_u_oficina",
@@ -5097,7 +5286,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "grabado_de_cadena_o_pulsera",
@@ -5112,7 +5302,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -5184,7 +5375,8 @@
        "encargo"
       ],
       "alias": "piñata a pedido"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pinata_de_personaje",
@@ -5207,7 +5399,8 @@
        "encargo"
       ],
       "alias": "piñata de caricatura"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pinata_de_numero",
@@ -5247,7 +5440,8 @@
        "encargo"
       ],
       "alias": "piñata de cumpleaños"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pinata_de_estrella",
@@ -5266,7 +5460,8 @@
        }
       ],
       "alias": "piñata de picos"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "dulces_para_pinata",
@@ -5285,7 +5480,9 @@
        }
       ],
       "alias": "dulces surtidos, relleno de piñata"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "dulces: en algunos estados (p. ej. California) van como alimento exento"
     },
     {
      "key": "papel_de_china",
@@ -5322,7 +5519,8 @@
        }
       ],
       "alias": "papel de seda"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "papel_crepe",
@@ -5358,7 +5556,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "papel_picado",
@@ -5386,7 +5585,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "palo_para_pinata",
@@ -5398,7 +5598,8 @@
      "fuera": {
       "seccion": "Para la fiesta",
       "alias": "bastón para piñata"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "bolsitas_para_dulces",
@@ -5435,7 +5636,8 @@
        }
       ],
       "alias": "bolsas de aguinaldo"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "liston",
@@ -5472,7 +5674,8 @@
        }
       ],
       "alias": "cinta"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "foami",
@@ -5509,7 +5712,8 @@
        }
       ],
       "alias": "goma eva"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pistola_de_silicon",
@@ -5521,7 +5725,8 @@
      "fuera": {
       "seccion": "Material para manualidades",
       "alias": "pistola de pegamento"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "escarcha",
@@ -5554,7 +5759,8 @@
        }
       ],
       "alias": "diamantina"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -5621,7 +5827,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "ruedo_de_jeans_con_el_ruedo_original",
@@ -5635,7 +5843,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "ajuste_de_cintura",
@@ -5649,7 +5859,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "cambio_de_cierre",
@@ -5663,7 +5875,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "ruedo_de_falda_o_vestido",
@@ -5677,7 +5891,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "entalle_de_camisa_o_blusa",
@@ -5691,7 +5907,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "entalle_de_vestido",
@@ -5705,7 +5923,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "acortar_mangas",
@@ -5719,7 +5939,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "ajuste_de_saco",
@@ -5733,7 +5955,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "poner_botones",
@@ -5747,7 +5971,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "remiendo_y_costura",
@@ -5761,7 +5987,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "cambio_de_forro",
@@ -5775,7 +6003,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "ajuste_de_vestido_de_quince_o_de_novia",
@@ -5787,7 +6017,9 @@
      "fuera": {
       "seccion": "Con cita",
       "forma": "cita"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "toma_de_medidas",
@@ -5799,7 +6031,9 @@
      "fuera": {
       "seccion": "Con cita",
       "forma": "cita"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     }
    ],
    "fuera": {
@@ -5870,7 +6104,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "pantalon",
@@ -5884,7 +6120,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "traje_de_dos_piezas",
@@ -5898,7 +6136,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "vestido",
@@ -5912,7 +6152,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "saco",
@@ -5926,7 +6168,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "abrigo",
@@ -5940,7 +6184,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "falda",
@@ -5954,7 +6200,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "sueter",
@@ -5968,7 +6216,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "camisa_solo_planchada",
@@ -5982,7 +6232,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "vestido_de_quince",
@@ -5996,7 +6248,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "vestido_de_novia",
@@ -6010,7 +6264,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "edredon",
@@ -6025,7 +6281,9 @@
        "tienda"
       ],
       "alias": "colcha"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "cortinas",
@@ -6039,7 +6297,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "ropa_lavada_y_doblada",
@@ -6051,7 +6311,9 @@
      "fuera": {
       "seccion": "Por libra",
       "forma": "lb"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     }
    ],
    "fuera": {
@@ -6108,7 +6370,9 @@
      "fuera": {
       "seccion": "Lavado por libra",
       "forma": "lb"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "lavadora_sencilla",
@@ -6122,7 +6386,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "lavadora_doble",
@@ -6136,7 +6402,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "lavadora_grande_para_edredones",
@@ -6150,7 +6418,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "secadora_por_tiempo",
@@ -6164,7 +6434,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "edredon",
@@ -6179,7 +6451,9 @@
        "tienda"
       ],
       "alias": "colcha"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "cobija",
@@ -6194,7 +6468,9 @@
        "tienda"
       ],
       "alias": "frisa, frazada"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "recogida_y_entrega_a_domicilio",
@@ -6205,7 +6481,9 @@
      "shop_kind": "serv",
      "fuera": {
       "seccion": "Extras"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "planchado_de_camisas",
@@ -6219,7 +6497,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "detergente_y_suavizante_para_una_carga",
@@ -6230,7 +6510,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Extras"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -6289,7 +6570,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "ajuste_de_correa_de_reloj",
@@ -6303,7 +6586,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "arreglo_de_cadena",
@@ -6317,7 +6602,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "ajuste_de_medida_de_anillo",
@@ -6331,7 +6618,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "cambio_de_correa_de_reloj",
@@ -6345,7 +6634,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "cambio_de_broche",
@@ -6359,7 +6650,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "cambio_de_cristal_de_reloj",
@@ -6373,7 +6666,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "mantenimiento_y_limpieza_de_reloj",
@@ -6387,7 +6682,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "limpieza_y_pulido_de_joyas",
@@ -6401,7 +6698,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "arreglo_de_aretes",
@@ -6415,7 +6714,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "engaste_de_piedra",
@@ -6429,7 +6730,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "grabado",
@@ -6443,7 +6746,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "bano_de_oro_o_rodio",
@@ -6457,7 +6762,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     }
    ],
    "fuera": {
@@ -6522,7 +6829,9 @@
         "en": "Coat"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "bano",
@@ -6546,7 +6855,9 @@
         "en": "Coat"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "corte_de_pelo",
@@ -6570,7 +6881,9 @@
         "en": "Coat"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "bano_de_cachorro",
@@ -6589,7 +6902,9 @@
         "en": "Dog size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "corte_de_unas",
@@ -6603,7 +6918,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "limpieza_de_oidos",
@@ -6617,7 +6934,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "cepillado_y_deslanado",
@@ -6641,7 +6960,9 @@
         "en": "Coat"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "desenredado_de_pelo",
@@ -6655,7 +6976,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "corte_higienico",
@@ -6669,7 +6992,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "limpieza_de_glandulas",
@@ -6683,7 +7008,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "bano_antipulgas",
@@ -6707,7 +7034,9 @@
         "en": "Coat"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "cepillado_de_dientes",
@@ -6721,7 +7050,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "perfume_y_mono",
@@ -6735,7 +7066,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     }
    ],
    "fuera": {
@@ -6816,7 +7149,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cadena_cubana",
@@ -6851,7 +7185,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "aretes_de_oro_10k",
@@ -6862,7 +7197,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Aretes"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "argollas_de_matrimonio",
@@ -6885,7 +7221,8 @@
         "en": "Metal"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "anillo_de_compromiso",
@@ -6911,7 +7248,8 @@
       "marcas": [
        "talla"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cadena_con_nombre",
@@ -6933,7 +7271,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "medalla_de_la_altagracia",
@@ -6951,7 +7290,8 @@
         "en": "Metal"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "dije_de_cruz",
@@ -6969,7 +7309,8 @@
         "en": "Metal"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pulsera",
@@ -6988,7 +7329,8 @@
        }
       ],
       "alias": "manilla"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "esclava_de_oro_para_bebe",
@@ -6999,7 +7341,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Pulseras"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pulsera_de_azabache_para_bebe",
@@ -7018,7 +7361,8 @@
        }
       ],
       "alias": "manito de azabache"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "anillo_de_quince_anos",
@@ -7041,7 +7385,8 @@
         "en": "Metal"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "medalla_de_la_virgen_de_guadalupe",
@@ -7060,7 +7405,8 @@
        }
       ],
       "alias": "medalla de la Guadalupana"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "grabado",
@@ -7074,7 +7420,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     }
    ],
    "fuera": {
@@ -7148,7 +7496,8 @@
       "marcas": [
        "usado"
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "blusa",
@@ -7169,7 +7518,8 @@
       "marcas": [
        "usado"
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "jeans_de_hombre",
@@ -7190,7 +7540,8 @@
       "marcas": [
        "usado"
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "abrigo_de_invierno",
@@ -7211,7 +7562,8 @@
       "marcas": [
        "usado"
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "camiseta",
@@ -7233,7 +7585,8 @@
        "usado"
       ],
       "alias": "playera"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "ropa_de_nino",
@@ -7254,7 +7607,8 @@
       "marcas": [
        "usado"
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "ropa_de_bebe",
@@ -7275,7 +7629,8 @@
       "marcas": [
        "usado"
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "vestido",
@@ -7296,7 +7651,8 @@
       "marcas": [
        "usado"
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "sudadera",
@@ -7318,7 +7674,8 @@
        "usado"
       ],
       "alias": "hoodie"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "zapatos_de_mujer",
@@ -7339,7 +7696,8 @@
       "marcas": [
        "usado"
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "tenis_de_hombre",
@@ -7360,7 +7718,8 @@
       "marcas": [
        "usado"
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "zapatos_de_nino",
@@ -7381,7 +7740,8 @@
       "marcas": [
        "usado"
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "cartera",
@@ -7396,7 +7756,8 @@
        "usado"
       ],
       "alias": "bolsa, bolso"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cobija",
@@ -7418,7 +7779,8 @@
        "usado"
       ],
       "alias": "frisa, frazada"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -7516,7 +7878,8 @@
       "marcas": [
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "comedor_6_sillas",
@@ -7551,7 +7914,8 @@
       "marcas": [
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "sofa_seccional",
@@ -7585,7 +7949,8 @@
        "entrega"
       ],
       "alias": "seccional"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cama_con_gavetas",
@@ -7626,7 +7991,8 @@
        "entrega",
        "talla"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "juego_de_cuarto",
@@ -7667,7 +8033,8 @@
        "entrega",
        "talla"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "sofa_cama",
@@ -7701,7 +8068,8 @@
        "entrega"
       ],
       "alias": "futón"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "sillon_reclinable",
@@ -7735,7 +8103,8 @@
        "entrega"
       ],
       "alias": "reclinable"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "sofa_de_dos_plazas",
@@ -7769,7 +8138,8 @@
        "entrega"
       ],
       "alias": "love seat"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "comoda",
@@ -7805,7 +8175,8 @@
        "entrega"
       ],
       "alias": "gavetero"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "mesita_de_noche",
@@ -7841,7 +8212,8 @@
        "entrega"
       ],
       "alias": "velador"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "mesa_de_centro",
@@ -7876,7 +8248,8 @@
       "marcas": [
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "mueble_para_televisor",
@@ -7911,7 +8284,8 @@
       "marcas": [
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "litera",
@@ -7946,7 +8320,8 @@
       "marcas": [
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "entrega_y_armado",
@@ -7961,7 +8336,9 @@
        "entrega",
        "instalacion"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     }
    ],
    "fuera": {
@@ -8036,7 +8413,8 @@
       "marcas": [
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "colchon_full",
@@ -8058,7 +8436,8 @@
        "entrega"
       ],
       "alias": "colchón matrimonial"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "colchon_twin",
@@ -8080,7 +8459,8 @@
        "entrega"
       ],
       "alias": "colchón individual"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "colchon_king",
@@ -8101,7 +8481,8 @@
       "marcas": [
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "juego_de_colchon_y_box_spring",
@@ -8128,7 +8509,8 @@
        "entrega",
        "talla"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "box_spring",
@@ -8150,7 +8532,8 @@
        "entrega"
       ],
       "alias": "base de colchón"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "base_de_cama_metalica",
@@ -8171,7 +8554,8 @@
       "marcas": [
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "colchon_de_memory_foam",
@@ -8199,7 +8583,8 @@
        "talla"
       ],
       "alias": "colchón de espuma viscoelástica"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "protector_de_colchon",
@@ -8217,7 +8602,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "almohada",
@@ -8228,7 +8614,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Ropa de cama"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "juego_de_sabanas",
@@ -8265,7 +8652,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "colchon_para_cuna",
@@ -8279,7 +8667,8 @@
       "marcas": [
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "entrega_y_retiro_del_colchon_viejo",
@@ -8293,7 +8682,9 @@
       "marcas": [
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     }
    ],
    "fuera": {
@@ -8378,7 +8769,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "persianas",
@@ -8408,7 +8800,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cuadros_decorativos",
@@ -8419,7 +8812,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Paredes"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "espejo_de_pared",
@@ -8430,7 +8824,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Paredes"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "alfombra",
@@ -8467,7 +8862,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cojines_decorativos",
@@ -8500,7 +8896,8 @@
        }
       ],
       "alias": "almohadones"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "lampara_de_mesa",
@@ -8511,7 +8908,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Luces y adornos"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "marco_de_fotos",
@@ -8523,7 +8921,8 @@
      "fuera": {
       "seccion": "Paredes",
       "alias": "portarretrato"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "flores_artificiales",
@@ -8534,7 +8933,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Luces y adornos"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "jarron",
@@ -8545,7 +8945,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Luces y adornos"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "reloj_de_pared",
@@ -8556,7 +8957,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Paredes"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "juego_de_edredon",
@@ -8594,7 +8996,8 @@
        }
       ],
       "alias": "cobertor, colcha"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "velas_decorativas",
@@ -8605,7 +9008,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Luces y adornos"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cortina_de_bano",
@@ -8637,7 +9041,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -8693,7 +9098,8 @@
      "fuera": {
       "seccion": "Ollas y sartenes",
       "alias": "juego de ollas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "caldero_de_aluminio",
@@ -8711,7 +9117,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "olla_de_presion",
@@ -8730,7 +9137,8 @@
        }
       ],
       "alias": "olla exprés"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "sarten_antiadherente",
@@ -8748,7 +9156,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "greca_para_cafe",
@@ -8767,7 +9176,8 @@
        }
       ],
       "alias": "cafetera italiana"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "tostonera",
@@ -8778,7 +9188,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Cocina latina"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pilon_de_madera",
@@ -8790,7 +9201,8 @@
      "fuera": {
       "seccion": "Cocina latina",
       "alias": "mortero"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "comal",
@@ -8808,7 +9220,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "tortillera",
@@ -8820,7 +9233,8 @@
      "fuera": {
       "seccion": "Cocina latina",
       "alias": "prensa para tortillas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "juego_de_platos",
@@ -8831,7 +9245,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Vajilla"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "vaporera_para_tamales",
@@ -8850,7 +9265,8 @@
        }
       ],
       "alias": "olla tamalera"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "juego_de_cubiertos",
@@ -8861,7 +9277,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Vajilla"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "juego_de_utensilios_de_cocina",
@@ -8872,7 +9289,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Utensilios"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "molcajete",
@@ -8883,7 +9301,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Cocina latina"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -8969,7 +9388,8 @@
        "instalacion"
       ],
       "alias": "refrigerador"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "lavadora",
@@ -9009,7 +9429,8 @@
        "instalacion"
       ],
       "alias": "washer"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "secadora",
@@ -9054,7 +9475,8 @@
        "instalacion"
       ],
       "alias": "dryer"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "estufa",
@@ -9099,7 +9521,8 @@
        "instalacion"
       ],
       "alias": "cocina"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "microondas",
@@ -9129,7 +9552,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "aire_acondicionado_de_ventana",
@@ -9143,7 +9567,8 @@
       "marcas": [
        "instalacion"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "ventilador",
@@ -9154,7 +9579,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Clima"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "calentador_electrico",
@@ -9166,7 +9592,8 @@
      "fuera": {
       "seccion": "Clima",
       "alias": "calentón"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "licuadora",
@@ -9196,7 +9623,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "freidora_de_aire",
@@ -9226,7 +9654,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "arrocera",
@@ -9244,7 +9673,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "congelador_horizontal",
@@ -9266,7 +9696,8 @@
        "entrega"
       ],
       "alias": "freezer"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "aspiradora",
@@ -9277,7 +9708,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Cuidado del hogar"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "entrega_e_instalacion",
@@ -9291,7 +9723,9 @@
       "marcas": [
        "instalacion"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     }
    ],
    "fuera": {
@@ -9372,7 +9806,8 @@
        "instalacion"
       ],
       "alias": "TV, pantalla"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "barra_de_sonido",
@@ -9383,7 +9818,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Televisores y audio"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "bocina_grande_para_fiestas",
@@ -9395,7 +9831,8 @@
      "fuera": {
       "seccion": "Televisores y audio",
       "alias": "bocina de fiesta"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "bocina_bluetooth",
@@ -9423,7 +9860,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "audifonos",
@@ -9449,7 +9887,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "soporte_de_pared_para_televisor",
@@ -9463,7 +9902,8 @@
       "marcas": [
        "instalacion"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "instalacion_de_televisor_en_la_pared",
@@ -9477,7 +9917,9 @@
       "marcas": [
        "instalacion"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "cargador_rapido",
@@ -9488,7 +9930,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Cargadores y cables"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cable_de_carga_usb_c",
@@ -9516,7 +9959,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cable_hdmi",
@@ -9527,7 +9971,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Cargadores y cables"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "bateria_portatil",
@@ -9538,7 +9983,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Cargadores y cables"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "dispositivo_de_streaming_para_televisor",
@@ -9549,7 +9995,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Televisores y audio"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "camara_de_seguridad",
@@ -9563,7 +10010,8 @@
       "marcas": [
        "instalacion"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "control_remoto_universal",
@@ -9574,7 +10022,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Televisores y audio"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -9658,7 +10107,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "celular_reacondicionado",
@@ -9680,7 +10130,8 @@
        "usado"
       ],
       "alias": "celular usado"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "funda_y_protector",
@@ -9710,7 +10161,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "protector_de_pantalla_de_cristal",
@@ -9721,7 +10173,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Accesorios"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cargador_rapido",
@@ -9732,7 +10185,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Accesorios"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cable_de_carga",
@@ -9760,7 +10214,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "audifonos",
@@ -9786,7 +10241,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "plan_sin_contrato",
@@ -9800,7 +10256,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "activacion_de_linea",
@@ -9814,7 +10272,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "recarga_de_telefono",
@@ -9828,7 +10288,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto (las recargas suelen tener cargos propios)"
     },
     {
      "key": "tarjeta_sim",
@@ -9842,7 +10304,8 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cambio_de_pantalla",
@@ -9856,7 +10319,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "cambio_de_bateria",
@@ -9870,7 +10335,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "desbloqueo_de_celular",
@@ -9884,7 +10351,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     }
    ],
    "fuera": {
@@ -9962,7 +10431,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "laptop_reacondicionada",
@@ -9993,7 +10463,8 @@
       "marcas": [
        "usado"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "computadora_de_escritorio",
@@ -10011,7 +10482,8 @@
         "en": "Condition"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "tableta",
@@ -10049,7 +10521,8 @@
         "en": "Condition"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "monitor",
@@ -10077,7 +10550,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "impresora",
@@ -10088,7 +10562,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Pantallas e impresión"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cartucho_de_tinta",
@@ -10099,7 +10574,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Pantallas e impresión"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "teclado",
@@ -10110,7 +10586,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Accesorios"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "mouse_inalambrico",
@@ -10121,7 +10598,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Accesorios"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "memoria_usb",
@@ -10139,7 +10617,8 @@
         "en": "Storage"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "disco_duro_externo",
@@ -10150,7 +10629,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Accesorios"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cargador_de_laptop",
@@ -10161,7 +10641,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Accesorios"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "reparacion_de_computadora",
@@ -10175,7 +10656,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "limpieza_de_virus_y_mantenimiento",
@@ -10189,7 +10672,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     }
    ],
    "fuera": {
@@ -10247,7 +10732,8 @@
      "shop_kind": "plan",
      "fuera": {
       "seccion": "Consolas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "consola_usada",
@@ -10261,7 +10747,8 @@
       "marcas": [
        "usado"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "consola_retro",
@@ -10275,7 +10762,8 @@
       "marcas": [
        "usado"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "control",
@@ -10310,7 +10798,8 @@
         "en": "Condition"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "videojuego",
@@ -10321,7 +10810,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Juegos"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "videojuego_usado",
@@ -10335,7 +10825,8 @@
       "marcas": [
        "usado"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "tarjeta_de_regalo_para_videojuegos",
@@ -10349,7 +10840,8 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "exento"
     },
     {
      "key": "audifonos_con_microfono",
@@ -10360,7 +10852,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Accesorios"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "base_de_carga_para_controles",
@@ -10371,7 +10864,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Accesorios"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "tarjeta_de_memoria",
@@ -10389,7 +10883,8 @@
         "en": "Storage"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "silla_para_juegos",
@@ -10417,7 +10912,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "reparacion_de_consola",
@@ -10431,7 +10927,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "compra_de_videojuegos_usados",
@@ -10445,7 +10943,8 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "exento"
     }
    ],
    "fuera": {
@@ -10511,7 +11010,8 @@
         "en": "Condition"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "guitarra_electrica",
@@ -10529,7 +11029,8 @@
         "en": "Condition"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cuerdas_de_guitarra",
@@ -10540,7 +11041,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Cuerdas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cuatro_puertorriqueno",
@@ -10551,7 +11053,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Cuerdas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "teclado_musical",
@@ -10563,7 +11066,8 @@
      "fuera": {
       "seccion": "Teclados y vientos",
       "alias": "piano"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "acordeon",
@@ -10581,7 +11085,8 @@
         "en": "Condition"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "tambora",
@@ -10592,7 +11097,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Percusión"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "guira",
@@ -10603,7 +11109,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Percusión"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "guiro",
@@ -10614,7 +11121,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Percusión"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "congas",
@@ -10625,7 +11133,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Percusión"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "bongos",
@@ -10636,7 +11145,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Percusión"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "amplificador_de_guitarra",
@@ -10647,7 +11157,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Sonido y accesorios"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "microfono_con_cable",
@@ -10658,7 +11169,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Sonido y accesorios"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cambio_de_cuerdas",
@@ -10672,7 +11184,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     }
    ],
    "fuera": {
@@ -10737,7 +11251,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "taladro_inalambrico",
@@ -10748,7 +11264,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Herramientas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "martillo",
@@ -10759,7 +11276,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Herramientas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "juego_de_llaves",
@@ -10771,7 +11289,8 @@
      "fuera": {
       "seccion": "Herramientas",
       "alias": "llaves de tuercas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "juego_de_destornilladores",
@@ -10783,7 +11302,8 @@
      "fuera": {
       "seccion": "Herramientas",
       "alias": "desarmadores"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "tubo_pvc_10_pies",
@@ -10801,7 +11321,8 @@
         "en": "Diameter"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cinta_de_teflon",
@@ -10812,7 +11333,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Plomería"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "bombillo_led",
@@ -10824,7 +11346,8 @@
      "fuera": {
       "seccion": "Electricidad",
       "alias": "foco"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "destapador_de_inodoro",
@@ -10836,7 +11359,8 @@
      "fuera": {
       "seccion": "Plomería",
       "alias": "bomba para el inodoro"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "extension_electrica",
@@ -10865,7 +11389,8 @@
        }
       ],
       "alias": "extensión de corriente"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "tornillos",
@@ -10891,7 +11416,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "clavos",
@@ -10917,7 +11443,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "sal_para_nieve_50_lb",
@@ -10928,7 +11455,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Temporada"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pala_para_nieve",
@@ -10939,7 +11467,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Temporada"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -11035,7 +11564,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pintura_exterior",
@@ -11077,7 +11607,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "mezcla_e_igualado_de_color",
@@ -11091,7 +11622,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "primer_o_sellador",
@@ -11109,7 +11642,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pintura_para_techo",
@@ -11127,7 +11661,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pintura_en_aerosol",
@@ -11157,7 +11692,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "esmalte_para_metal_y_madera",
@@ -11194,7 +11730,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "brocha",
@@ -11224,7 +11761,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "rodillo_con_bandeja",
@@ -11235,7 +11773,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Brochas y rodillos"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cinta_de_pintor",
@@ -11246,7 +11785,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Preparación"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "masilla_para_pared",
@@ -11258,7 +11798,8 @@
      "fuera": {
       "seccion": "Preparación",
       "alias": "pasta para pared"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "lija",
@@ -11286,7 +11827,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "plastico_para_cubrir",
@@ -11297,7 +11839,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Preparación"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -11358,7 +11901,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Cemento y mezclas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "bloque_de_concreto",
@@ -11387,7 +11931,8 @@
        }
       ],
       "alias": "block"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "mezcla_para_concreto",
@@ -11398,7 +11943,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Cemento y mezclas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "mortero",
@@ -11410,7 +11956,8 @@
      "fuera": {
       "seccion": "Cemento y mezclas",
       "alias": "pega para block"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "arena_en_bolsa",
@@ -11421,7 +11968,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Cemento y mezclas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "varilla_de_acero",
@@ -11448,7 +11996,8 @@
        }
       ],
       "alias": "cabilla"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "madera_2x4",
@@ -11460,7 +12009,8 @@
      "fuera": {
       "seccion": "Madera y paneles",
       "alias": "2 por 4"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "plywood",
@@ -11487,7 +12037,8 @@
        }
       ],
       "alias": "madera contrachapada"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "plancha_de_sheetrock",
@@ -11499,7 +12050,8 @@
      "fuera": {
       "seccion": "Madera y paneles",
       "alias": "tablaroca, drywall"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "aislante_de_fibra_de_vidrio",
@@ -11510,7 +12062,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Techo y aislante"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "tejas_de_asfalto_paquete",
@@ -11521,7 +12074,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Techo y aislante"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pegamento_para_ceramica",
@@ -11533,7 +12087,8 @@
      "fuera": {
       "seccion": "Cemento y mezclas",
       "alias": "pega para losa"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "entrega_a_la_obra",
@@ -11547,7 +12102,9 @@
       "marcas": [
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     }
    ],
    "fuera": {
@@ -11630,7 +12187,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "plantas_de_tomate",
@@ -11641,7 +12199,9 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Plantas"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "planta que da alimento: algún estado la trata como comida"
     },
     {
      "key": "plantas_de_aji",
@@ -11653,7 +12213,9 @@
      "fuera": {
       "seccion": "Plantas",
       "alias": "plantas de pimiento"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "planta que da alimento: algún estado la trata como comida"
     },
     {
      "key": "hierbas_aromaticas_en_maceta",
@@ -11685,7 +12247,9 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "planta que da alimento: algún estado la trata como comida"
     },
     {
      "key": "semillas_de_verduras_y_hierbas",
@@ -11696,7 +12260,9 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Semillas"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "semillas para sembrar alimentos: algún estado las trata como comida"
     },
     {
      "key": "mulch",
@@ -11708,7 +12274,8 @@
      "fuera": {
       "seccion": "Tierra y abonos",
       "alias": "mantillo"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "abono_organico",
@@ -11720,7 +12287,8 @@
      "fuera": {
       "seccion": "Tierra y abonos",
       "alias": "composta"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "fertilizante",
@@ -11731,7 +12299,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Tierra y abonos"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "flores_de_temporada",
@@ -11763,7 +12332,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "plantas_de_interior",
@@ -11774,7 +12344,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Plantas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "maceta_de_barro",
@@ -11792,7 +12363,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "manguera_de_jardin",
@@ -11820,7 +12392,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "guantes_de_jardineria",
@@ -11838,7 +12411,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pala_de_jardin",
@@ -11849,7 +12423,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Macetas y herramientas"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -11930,7 +12505,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "filtro_de_aceite",
@@ -11941,7 +12517,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Mantenimiento"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "filtro_de_aire",
@@ -11952,7 +12529,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Mantenimiento"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "filtro_de_cabina",
@@ -11963,7 +12541,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Mantenimiento"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pastillas_de_freno",
@@ -11975,7 +12554,8 @@
      "fuera": {
       "seccion": "Frenos y eléctrico",
       "alias": "balatas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "bateria_de_carro",
@@ -11990,7 +12570,8 @@
        "instalacion"
       ],
       "alias": "acumulador"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "bujias",
@@ -12001,7 +12582,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Mantenimiento"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "limpiaparabrisas",
@@ -12013,7 +12595,8 @@
      "fuera": {
       "seccion": "Exterior e interior",
       "alias": "plumillas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "bombillo_de_faro",
@@ -12025,7 +12608,8 @@
      "fuera": {
       "seccion": "Frenos y eléctrico",
       "alias": "foco de faro"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "anticongelante",
@@ -12037,7 +12621,8 @@
      "fuera": {
       "seccion": "Líquidos",
       "alias": "refrigerante"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "liquido_para_limpiaparabrisas",
@@ -12048,7 +12633,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Invierno"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cables_para_pasar_corriente",
@@ -12060,7 +12646,8 @@
      "fuera": {
       "seccion": "Invierno",
       "alias": "cables de arranque"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "raspador_de_hielo",
@@ -12071,7 +12658,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Invierno"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "tapetes_para_carro",
@@ -12082,7 +12670,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Exterior e interior"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -12157,7 +12746,8 @@
         "en": "Ball size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "tenis_de_correr",
@@ -12192,7 +12782,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "guante_de_beisbol",
@@ -12203,7 +12794,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Béisbol"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "bate_de_beisbol",
@@ -12221,7 +12813,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pelota_de_beisbol",
@@ -12232,7 +12825,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Béisbol"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "zapatos_de_futbol",
@@ -12251,7 +12845,9 @@
        }
       ],
       "alias": "tacos, guayos"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "calzado con tacos: algún estado lo cuenta como calzado (ropa)"
     },
     {
      "key": "camiseta_deportiva",
@@ -12286,7 +12882,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "shorts_deportivos",
@@ -12320,7 +12917,8 @@
        }
       ],
       "alias": "pantaloneta, pantalón corto"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "balon_de_baloncesto",
@@ -12339,7 +12937,8 @@
        }
       ],
       "alias": "pelota de baloncesto"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "guantes_de_boxeo",
@@ -12357,7 +12956,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "mancuernas_par",
@@ -12368,7 +12968,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Gimnasio"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "colchoneta_de_yoga",
@@ -12398,7 +12999,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "canilleras",
@@ -12416,7 +13018,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "balon_de_voleibol",
@@ -12427,7 +13030,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Otros deportes"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -12522,7 +13126,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "arreglo_de_goma_ponchada",
@@ -12537,7 +13142,9 @@
        "tienda"
       ],
       "alias": "llanta pinchada, ponchadura"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "bicicleta_infantil",
@@ -12572,7 +13179,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "casco_para_bicicleta",
@@ -12607,7 +13215,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "candado_para_bicicleta",
@@ -12618,7 +13227,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Accesorios y seguridad"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "camara_de_repuesto",
@@ -12637,7 +13247,8 @@
        }
       ],
       "alias": "tubo"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "llanta_para_bicicleta",
@@ -12656,7 +13267,8 @@
        }
       ],
       "alias": "goma"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "bicicleta_electrica",
@@ -12684,7 +13296,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "ajuste_general",
@@ -12698,7 +13311,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "luces_para_bicicleta",
@@ -12709,7 +13324,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Accesorios y seguridad"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "bomba_de_aire",
@@ -12721,7 +13337,8 @@
      "fuera": {
       "seccion": "Accesorios y seguridad",
       "alias": "inflador"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cambio_de_cadena",
@@ -12735,7 +13352,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "bicicleta_usada",
@@ -12773,7 +13392,8 @@
       "razon": "Las bicicletas usadas suelen estar en las reglas de comerciante de segunda mano por el riesgo de robo; la duda se resuelve con esa licencia donde el estado o la ciudad la pide.",
       "tipo_permiso": "licencia o registro de comerciante de segunda mano del estado o de la ciudad",
       "ambito": "PA"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cambio_de_frenos",
@@ -12787,7 +13407,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     }
    ],
    "fuera": {
@@ -12852,7 +13474,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "carro_de_control_remoto",
@@ -12864,7 +13487,8 @@
      "fuera": {
       "seccion": "Vehículos",
       "alias": "carro de control"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "peluche",
@@ -12900,7 +13524,8 @@
        }
       ],
       "alias": "osito de peluche"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "bloques_de_construccion",
@@ -12918,7 +13543,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "carritos_de_juguete_paquete",
@@ -12929,7 +13555,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Vehículos"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "figura_de_accion",
@@ -12940,7 +13567,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Muñecas y peluches"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "rompecabezas",
@@ -12958,7 +13586,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cocinita_de_juguete",
@@ -12969,7 +13598,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Juegos"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "juego_de_mesa",
@@ -12980,7 +13610,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Juegos"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "triciclo",
@@ -13008,7 +13639,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "disfraz_infantil",
@@ -13026,7 +13658,9 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa",
+     "clase_impuesto_duda": "disfraz: algún estado puede tratarlo como juguete"
     },
     {
      "key": "bicicleta_infantil",
@@ -13061,7 +13695,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "libro_para_colorear_y_crayones",
@@ -13073,7 +13708,8 @@
      "fuera": {
       "seccion": "Juegos",
       "alias": "crayolas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "juego_de_domino",
@@ -13084,7 +13720,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Juegos"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -13159,7 +13796,8 @@
        }
       ],
       "alias": "cochecito, carriola"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "panales_paquete",
@@ -13177,7 +13815,9 @@
         "en": "Diaper size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa",
+     "clase_impuesto_duda": "pañales: varios estados los eximen o les dan trato propio"
     },
     {
      "key": "mameluco_de_bebe",
@@ -13213,7 +13853,8 @@
        }
       ],
       "alias": "pañalero, body"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "cuna",
@@ -13253,7 +13894,8 @@
        "en": "Only new cribs are sold; follow the manufacturer's assembly instructions and check for recall notices."
       },
       "razon": "El fundador puso las cunas como ejemplo de normal; se venden nuevas y basta un texto prudente."
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "silla_de_carro_para_bebe",
@@ -13291,7 +13933,8 @@
        "en": "Only new car seats are sold; check the federal safety label and register the seat with the manufacturer to get recall notices."
       },
       "razon": "Se vende solo nueva y la norma federal la cumple el fabricante; no hace falta permiso ni abogado, igual que las cunas que el fundador puso como normal."
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "biberones",
@@ -13310,7 +13953,8 @@
        }
       ],
       "alias": "tetero, botella"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "chupete",
@@ -13322,7 +13966,8 @@
      "fuera": {
       "seccion": "Comer",
       "alias": "bobo, chupón"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cobija_para_bebe",
@@ -13353,7 +13998,8 @@
        }
       ],
       "alias": "frisa, frazada"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "silla_alta_para_comer",
@@ -13364,7 +14010,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Comer"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "corral",
@@ -13376,7 +14023,8 @@
      "fuera": {
       "seccion": "Dormir",
       "alias": "corralito"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "banera_para_bebe",
@@ -13387,7 +14035,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Pañales y baño"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "portabebe",
@@ -13415,7 +14064,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "toallitas_humedas",
@@ -13426,7 +14076,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Pañales y baño"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "traje_de_bautizo",
@@ -13458,7 +14109,8 @@
        }
       ],
       "alias": "ropón"
-     }
+     },
+     "clase_impuesto": "ropa"
     }
    ],
    "fuera": {
@@ -13550,7 +14202,8 @@
        }
       ],
       "alias": "osito de peluche"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "taza_personalizada",
@@ -13571,7 +14224,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "canasta_de_regalo",
@@ -13593,7 +14247,9 @@
        "encargo",
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "si trae comida o dulces, esa parte puede llevar otra clase"
     },
     {
      "key": "arreglo_de_globos_con_peluche",
@@ -13615,7 +14271,8 @@
        "encargo",
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "caja_de_regalo",
@@ -13636,7 +14293,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "marco_de_fotos",
@@ -13672,7 +14330,8 @@
        }
       ],
       "alias": "portarretrato"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "vela_aromatica",
@@ -13683,7 +14342,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Decoración"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "tarjeta_de_felicitacion",
@@ -13701,7 +14361,8 @@
         "en": "Occasion"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "bolsa_de_regalo",
@@ -13719,7 +14380,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "envoltura_de_regalo",
@@ -13733,7 +14395,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     },
     {
      "key": "llavero",
@@ -13744,7 +14408,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Para regalar"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "joyero",
@@ -13774,7 +14439,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cuadro_con_mensaje",
@@ -13792,7 +14458,8 @@
         "en": "Occasion"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "ramo_de_flores_artificiales",
@@ -13825,7 +14492,8 @@
       "marcas": [
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -13918,7 +14586,8 @@
       "marcas": [
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pinata",
@@ -13936,7 +14605,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "globos_de_latex_bolsa",
@@ -13971,7 +14641,8 @@
        }
       ],
       "alias": "globos"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "platos_desechables",
@@ -13989,7 +14660,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "vasos_desechables",
@@ -14007,7 +14679,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "servilletas",
@@ -14039,7 +14712,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "velas_de_cumpleanos",
@@ -14050,7 +14724,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Decoración"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "banderin_de_cumpleanos",
@@ -14081,7 +14756,8 @@
        }
       ],
       "alias": "letrero de feliz cumpleaños"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "dulces_para_pinata",
@@ -14093,7 +14769,9 @@
      "fuera": {
       "seccion": "Piñatas y dulces",
       "alias": "dulces surtidos, relleno de piñata"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "dulces: en algunos estados (p. ej. California) van como alimento exento"
     },
     {
      "key": "arco_de_globos",
@@ -14129,7 +14807,8 @@
        "encargo"
       ],
       "alias": "guirnalda de globos"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "mantel_desechable",
@@ -14161,7 +14840,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "globo_de_numero_gigante",
@@ -14194,7 +14874,8 @@
       "marcas": [
        "entrega"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pinata_personalizada",
@@ -14209,7 +14890,8 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "decoracion_de_baby_shower",
@@ -14239,7 +14921,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -14321,7 +15004,8 @@
        }
       ],
       "alias": "vela"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "biblia_en_espanol",
@@ -14332,7 +15016,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Biblias y libros"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "rosario",
@@ -14362,7 +15047,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "medalla_de_santo",
@@ -14380,7 +15066,8 @@
         "en": "Metal"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "imagen_de_la_virgen_de_la_altagracia",
@@ -14398,7 +15085,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "imagen_de_la_virgen_de_guadalupe",
@@ -14416,7 +15104,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "estatua_de_santo",
@@ -14434,7 +15123,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cuadro_religioso",
@@ -14452,7 +15142,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cruz_de_pared",
@@ -14470,7 +15161,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "escapulario",
@@ -14481,7 +15173,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Rosarios y medallas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "incienso",
@@ -14492,7 +15185,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Velas e incienso"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "vestido_de_primera_comunion",
@@ -14510,7 +15204,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "traje_de_bautizo",
@@ -14529,7 +15224,8 @@
        }
       ],
       "alias": "ropón"
-     }
+     },
+     "clase_impuesto": "ropa"
     },
     {
      "key": "libro_de_oraciones",
@@ -14541,7 +15237,8 @@
      "fuera": {
       "seccion": "Biblias y libros",
       "alias": "devocionario"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -14613,7 +15310,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "champu",
@@ -14631,7 +15329,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "acondicionador",
@@ -14649,7 +15348,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "gel_para_el_cabello",
@@ -14667,7 +15367,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "tinte_para_el_cabello",
@@ -14697,7 +15398,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "rolos",
@@ -14716,7 +15418,8 @@
        }
       ],
       "alias": "tubos, ruleros"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "plancha_profesional",
@@ -14727,7 +15430,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Herramientas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "secador_de_pelo",
@@ -14738,7 +15442,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Herramientas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cepillo_para_el_cabello",
@@ -14749,7 +15454,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Accesorios"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "extensiones_de_cabello",
@@ -14796,7 +15502,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "peluca_de_cabello_natural",
@@ -14843,7 +15550,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "gorro_de_saten",
@@ -14871,7 +15579,9 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "ropa",
+     "clase_impuesto_duda": "gorro para dormir: puede contarse como ropa o como accesorio de belleza"
     },
     {
      "key": "unas_postizas",
@@ -14882,7 +15592,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Uñas y pestañas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pestanas_postizas",
@@ -14893,7 +15604,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Uñas y pestañas"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -14970,7 +15682,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "alimento_para_gato",
@@ -14998,7 +15711,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "premios_para_perro",
@@ -15010,7 +15724,8 @@
      "fuera": {
       "seccion": "Perros",
       "alias": "golosinas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "arena_para_gatos",
@@ -15038,7 +15753,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "collar_para_perro",
@@ -15071,7 +15787,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "correa_para_perro",
@@ -15099,7 +15816,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "arnes_para_perro",
@@ -15117,7 +15835,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "juguete_para_perro",
@@ -15128,7 +15847,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Perros"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cama_para_mascotas",
@@ -15146,7 +15866,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "comedero_y_bebedero",
@@ -15165,7 +15886,8 @@
        }
       ],
       "alias": "platos para mascota"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "rascador_para_gatos",
@@ -15176,7 +15898,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Gatos"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "transportadora_para_mascotas",
@@ -15194,7 +15917,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "alimento_para_peces",
@@ -15205,7 +15929,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Acuario"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "pecera",
@@ -15223,7 +15948,8 @@
         "en": "Size"
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -15284,7 +16010,8 @@
      "fuera": {
       "seccion": "Escolar",
       "alias": "lista de la escuela"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "mochila_escolar",
@@ -15314,7 +16041,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cuaderno",
@@ -15344,7 +16072,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "lapices_12",
@@ -15355,7 +16084,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Escolar"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "boligrafos_10",
@@ -15367,7 +16097,8 @@
      "fuera": {
       "seccion": "Oficina",
       "alias": "plumas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "crayones",
@@ -15378,7 +16109,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Escolar"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "marcadores",
@@ -15389,7 +16121,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Escolar"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "carpeta",
@@ -15419,7 +16152,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "resma_de_papel",
@@ -15430,7 +16164,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Oficina"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "calculadora",
@@ -15441,7 +16176,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Escolar"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "tijeras",
@@ -15452,7 +16188,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Escolar"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "libro_infantil_en_espanol",
@@ -15463,7 +16200,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Libros"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "biblia_en_espanol",
@@ -15474,7 +16212,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Libros"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "fotocopias_e_impresiones",
@@ -15488,7 +16227,9 @@
       "marcas": [
        "tienda"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
     }
    ],
    "fuera": {
@@ -15566,7 +16307,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "saten_por_yarda",
@@ -15596,7 +16338,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "tul_por_yarda",
@@ -15626,7 +16369,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "encaje_por_yarda",
@@ -15654,7 +16398,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "hilo_de_coser",
@@ -15684,7 +16429,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cierres",
@@ -15712,7 +16458,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "botones",
@@ -15723,7 +16470,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Mercería"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "elastico",
@@ -15734,7 +16482,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Mercería"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cinta_de_saten",
@@ -15764,7 +16513,8 @@
         ]
        }
       ]
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "agujas_y_alfileres",
@@ -15775,7 +16525,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Herramientas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "tijeras_de_costura",
@@ -15786,7 +16537,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Herramientas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "cinta_metrica",
@@ -15797,7 +16549,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Herramientas"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "lentejuelas_y_pedreria",
@@ -15808,7 +16561,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Adornos"
-     }
+     },
+     "clase_impuesto": "general"
     },
     {
      "key": "relleno_para_almohadas",
@@ -15819,7 +16573,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Mercería"
-     }
+     },
+     "clase_impuesto": "general"
     }
    ],
    "fuera": {
@@ -15879,7 +16634,9 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Artículos"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "artículo genérico: la clase depende de lo que se venda"
     },
     {
      "key": "articulo_para_recoger",
@@ -15890,7 +16647,9 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Artículos"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "artículo genérico: la clase depende de lo que se venda"
     },
     {
      "key": "paquete_de_regalo",
@@ -15901,7 +16660,9 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Artículos"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "artículo genérico: la clase depende de lo que traiga"
     },
     {
      "key": "pedido_a_la_medida",
@@ -15916,7 +16677,9 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "artículo genérico: la clase depende de lo que se venda"
     }
    ],
    "fuera": {
@@ -15964,7 +16727,9 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Del día"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "puesto móvil: si es comida o bebida, cambia la clase"
     },
     {
      "key": "articulo_de_temporada",
@@ -15975,7 +16740,9 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Temporada"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "puesto móvil: si es comida o bebida, cambia la clase"
     },
     {
      "key": "combo_de_productos",
@@ -15986,7 +16753,9 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Del día"
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "puesto móvil: si es comida o bebida, cambia la clase"
     },
     {
      "key": "pedido_para_recoger_en_el_puesto",
@@ -16000,7 +16769,9 @@
       "marcas": [
        "encargo"
       ]
-     }
+     },
+     "clase_impuesto": "general",
+     "clase_impuesto_duda": "puesto móvil: si es comida o bebida, cambia la clase"
     }
    ],
    "fuera": {
@@ -16549,7 +17320,8 @@
    "medida": "A la medida (se cotiza)",
    "renta": "Se renta",
    "lb": "Por libra"
-  }
+  },
+  "clase_impuesto": "Clase de impuesto del artículo (no la tasa: la tasa la pone cada estado): ropa, comida_preparada, comida_casa, bebida_azucarada, general o exento. Clasificó Sonnet y repasó Opus (22 dic); lo dudoso lleva clase_impuesto_duda."
  },
  "apagado_abogado": {
   "que_es": "Grupo ABOGADO (decisión del fundador del 22 dic, «Usa los tres grupos»): apagado hasta que un abogado lo revise. Los grupos PERMISO y NORMAL se cargan con su «control»; ver carga/tres-grupos.md.",
@@ -16586,7 +17358,8 @@
        "marcas": [
         "usado"
        ]
-      }
+      },
+      "clase_impuesto": "ropa"
      },
      {
       "key": "vestido_de_quince",
@@ -16608,7 +17381,8 @@
         "usado",
         "talla"
        ]
-      }
+      },
+      "clase_impuesto": "ropa"
      },
      {
       "key": "vestido_de_novia",
@@ -16630,7 +17404,8 @@
         "usado",
         "talla"
        ]
-      }
+      },
+      "clase_impuesto": "ropa"
      },
      {
       "key": "traje_de_caballero",
@@ -16652,7 +17427,8 @@
         "usado"
        ],
        "alias": "traje de hombre"
-      }
+      },
+      "clase_impuesto": "ropa"
      },
      {
       "key": "cartera",
@@ -16667,7 +17443,8 @@
         "usado"
        ],
        "alias": "bolsa, bolso"
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "tacones",
@@ -16689,7 +17466,8 @@
         "usado"
        ],
        "alias": "zapatos de tacón"
-      }
+      },
+      "clase_impuesto": "ropa"
      },
      {
       "key": "botas",
@@ -16710,7 +17488,8 @@
        "marcas": [
         "usado"
        ]
-      }
+      },
+      "clase_impuesto": "ropa"
      },
      {
       "key": "juego_de_sala_3_piezas",
@@ -16725,7 +17504,8 @@
         "usado",
         "entrega"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "comedor_6_sillas",
@@ -16740,7 +17520,8 @@
         "usado",
         "entrega"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "televisor",
@@ -16761,7 +17542,8 @@
        "marcas": [
         "usado"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "consola_de_videojuegos",
@@ -16775,7 +17557,8 @@
        "marcas": [
         "usado"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "coche_para_bebe",
@@ -16790,7 +17573,8 @@
         "usado"
        ],
        "alias": "cochecito, carriola"
-      }
+      },
+      "clase_impuesto": "general"
      },
      {
       "key": "reloj_de_pulsera",
@@ -16804,7 +17588,8 @@
        "marcas": [
         "usado"
        ]
-      }
+      },
+      "clase_impuesto": "general"
      }
     ],
     "fuera": {
@@ -16878,7 +17663,8 @@
         "tienda"
        ],
        "alias": "empeño"
-      }
+      },
+      "clase_impuesto": "exento"
      },
      {
       "key": "compra_de_oro_y_joyas",
@@ -16892,7 +17678,8 @@
        "marcas": [
         "tienda"
        ]
-      }
+      },
+      "clase_impuesto": "exento"
      },
      {
       "key": "venta_de_articulos_empenados",
@@ -16907,7 +17694,9 @@
         "tienda",
         "usado"
        ]
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "artículo genérico empeñado: la clase depende de lo que se venda"
      }
     ],
     "fuera": {
@@ -16973,7 +17762,9 @@
         }
        ],
        "alias": "rompe concreto"
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "renta: depende del estado si lleva impuesto"
      },
      {
       "key": "mezcladora_de_cemento",
@@ -16992,7 +17783,9 @@
         }
        ],
        "alias": "mezcladora de concreto"
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "renta: depende del estado si lleva impuesto"
      },
      {
       "key": "compactadora_de_plato",
@@ -17010,7 +17803,9 @@
          "en": "Rental period"
         }
        ]
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "renta: depende del estado si lleva impuesto"
      },
      {
       "key": "cortadora_de_ceramica",
@@ -17029,7 +17824,9 @@
         }
        ],
        "alias": "cortadora de losa"
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "renta: depende del estado si lleva impuesto"
      },
      {
       "key": "lijadora_de_pisos",
@@ -17047,7 +17844,9 @@
          "en": "Rental period"
         }
        ]
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "renta: depende del estado si lleva impuesto"
      },
      {
       "key": "escalera_extensible",
@@ -17065,7 +17864,9 @@
          "en": "Rental period"
         }
        ]
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "renta: depende del estado si lleva impuesto"
      },
      {
       "key": "carretilla",
@@ -17083,7 +17884,9 @@
          "en": "Rental period"
         }
        ]
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "renta: depende del estado si lleva impuesto"
      },
      {
       "key": "andamio",
@@ -17101,7 +17904,9 @@
          "en": "Rental period"
         }
        ]
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "renta: depende del estado si lleva impuesto"
      },
      {
       "key": "lavadora_a_presion",
@@ -17120,7 +17925,9 @@
         }
        ],
        "alias": "hidrolavadora"
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "renta: depende del estado si lleva impuesto"
      },
      {
       "key": "limpiadora_de_alfombras",
@@ -17138,7 +17945,9 @@
          "en": "Rental period"
         }
        ]
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "renta: depende del estado si lleva impuesto"
      },
      {
       "key": "deshumidificador",
@@ -17156,7 +17965,9 @@
          "en": "Rental period"
         }
        ]
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "renta: depende del estado si lleva impuesto"
      },
      {
       "key": "generador_portatil",
@@ -17175,7 +17986,9 @@
         }
        ],
        "alias": "planta eléctrica"
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "renta: depende del estado si lleva impuesto"
      },
      {
       "key": "motosierra",
@@ -17193,7 +18006,9 @@
          "en": "Rental period"
         }
        ]
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "renta: depende del estado si lleva impuesto"
      },
      {
       "key": "barrena_para_hoyos",
@@ -17212,7 +18027,9 @@
         }
        ],
        "alias": "hoyadora"
-      }
+      },
+      "clase_impuesto": "general",
+      "clase_impuesto_duda": "renta: depende del estado si lleva impuesto"
      }
     ],
     "fuera": {
