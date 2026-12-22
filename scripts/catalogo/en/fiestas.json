@@ -149,6 +149,10 @@
   "certificado_dron_faa": {
    "es": "Certificado de piloto de dron FAA",
    "en": "FAA remote pilot certificate"
+  },
+  "alimentos": {
+   "es": "Licencia de alimentos",
+   "en": "Food license"
   }
  }
 }

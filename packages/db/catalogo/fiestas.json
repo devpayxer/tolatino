@@ -10052,7 +10052,7 @@
      "evento": "opt"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "alcohol_permitido",
      "seguro",
      "trae_equipo",
@@ -10544,7 +10544,7 @@
      "superficie": "opt"
     },
     "datos_negocio": [
-     "licencia_plcb",
+     "licencia_licor",
      "alcohol_permitido",
      "seguro",
      "trae_equipo",
@@ -17109,6 +17109,7 @@
     "estado": "PA",
     "regla": "Marca «licencia»: registro de inflables de PA y certificado de la PUC de Pensilvania para transporte (marcas.licencia)."
    }
-  ]
+  ],
+  "licencia_licor": "Dato del negocio «licencia_licor» (antes licencia_plcb, que nombraba la agencia de licor de un solo estado): la licencia de licor del negocio, con el estado que la emite como dato. Regla DG: todo Estados Unidos."
  }
 }
