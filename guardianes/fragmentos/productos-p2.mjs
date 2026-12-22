@@ -9,6 +9,12 @@
 //     'accepted' y cobra: un «no» de la tarjeta lo deshace. «Listo» y «Entregado», desde su día. Toda cancelación de quien encargó pasa por el motor.
 //   - Pieza 4 (Tiendas): un encargo no es un apartado de 3 días. Lo que va por encargo no entra por el camino de siempre; se reserva, se retiene y se guarda en
 //     una transacción; los barridos de los apartados no lo vencen, no lo cobran y no tocan las existencias; entregarlo pide código o identificación y no cobra.
+//   - P-2b (entrega, Comida): con el equipo del negocio, tarjeta y en la mano; nadie lo toma, sale ni se entrega sin su día, «Listo» y el cobro (panel, repartidor
+//     y base); la dirección, al aceptarlo; código o foto siempre; no se repone para hoy.
+//   - La foto de lo que llegó mal: solo en un encargo, de quien la pide, privada y sin usar en otra cosa; el negocio, hasta 30 días después de resolverse; ni el
+//     repartidor ni los avisos la llevan; un encargo no promete reposición en Colas.
+//   - «No se pudo entregar»: nadie lo recibió = todo menos envío y propina; no pudimos = todo; una vez, con el cobro bloqueado antes que la operación, con quién lo
+//     dice, y con el permiso de cancelar. La foto de la ayuda se borra a su plazo si nadie más la usa.
 //   - Con la cuenta borrada, lo personalizado espera a que el encargo termine y después se vacía. El alcohol nunca es por encargo.
 // Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesEncargoConFecha.cjs.
 const G = "encargoConFecha";
@@ -119,4 +125,68 @@ export function encargoConFecha({ readFileSync, existsSync, falla, sinComent, ul
   for (const n of ["apartadoCliente", "apartadoNegocio"]) if (!/if \(x\.encargo\) return \(await import\("\.\/apartados-encargo"\)\)\./.test(de(ta, n))) no(TA, `${n}: un encargo sigue su propio camino`);
   if (!/new\.details->>'como' = 'encargo' and new\.pay_mode = 'app' and new\.status = 'confirmed'/.test(ultimaFn("operations_codigos"))) no("packages/db/migrations", "operations_codigos: el código de un encargo de Tiendas nace al confirmarse");
   if (!/puedeEntregar: vivo && x\.dia && !\(x\.apt && x\.pst === "held"\)/.test(sinComent(TP))) no(TP, "agendaEncargos: no se ofrece entregar uno sin cobrar");
+
+  // (8) P-2b · La entrega (Comida): qué se ofrece, con qué se paga, cuándo sale, quién ve la dirección y qué exige la base.
+  const L2 = "apps/web/lib/", RC = L2 + "reparto-comun.ts", RP = L2 + "repartidor.ts", RO = L2 + "repartidor-ofertas.ts", RA = L2 + "repartidor-auto.ts", RT = L2 + "ruta.ts", ES = L2 + "encargo-salida.ts", AY = L2 + "ayuda.ts", RS = L2 + "resenas.ts", MS = "packages/db/migrations/0552_encargos_entrega.sql";
+  for (const f2 of [RC, RP, RO, RA, RT, ES, AY, RS, MS]) if (!existsSync(f2)) return falla(G, f2, 0, "falta un archivo de la entrega de los encargos");
+  const pt = sinComent(PD), se = de(pt, "sinEntregaEncargo"), rp = sinComent(RP), ro = sinComent(RO), ay = sinComent(AY), cuantas = (t2, x) => t2.split(x).length - 1;
+  if (!/if \(modo !== "pickup" && !ent\) return no\(/.test(r) || !/modo: "pickup"/.test(te)) no(E, "reservarEncargo: con entrega solo si quien llama trae cómo entrega el negocio (Tiendas, solo para recoger)");
+  if (!/if \(!x\.canal\) return no\(/.test(fn("reglasCarrito"))) no(E, "reglasCarrito: un producto que no se entrega no entra en un encargo con entrega");
+  if (!/b\.who !== "team" \|\| !b\.pay_card/.test(se) || !/drive_mode, 'off'\) <> 'always'/.test(se) || !/d\.kind = 'fixed' and d\.status = 'active'/.test(se) || !/modo === "delivery" \? await sinEntregaEncargo\(c, b\) : null/.test(pd)) no(PD, "la entrega de encargos: solo con el equipo del negocio, con tarjeta y con un repartidor activo; crearPedido lo mira otra vez");
+  if (!antes(pd, 'if (!conTarjeta && modo === "delivery") { await c.query("rollback")', "await retenerPedido(") || !/      if \(modo === "delivery" && p\.entrega && typeof p\.entrega === "object" && p\.entrega\.drop === "puerta"\) \{ await c\.query\("rollback"\)/.test(pd)) no(PD, "crearPedido: la entrega de un encargo va con tarjeta y en la mano");
+  if (!/let R0 = E \? null : await reglaDriveDe\(/.test(pd)) no(PD, "crearPedido: un encargo no lleva la regla de DoorDash");
+  const dia = sinComent(RC).match(/export const encargoEnSuDiaSql = [\s\S]*?;\n/)?.[0] ?? "";
+  if (!/not exists \(select 1 from operation_encargos ee/.test(dia) || !/in \('ready', 'on_the_way'\) and \(clock_timestamp\(\) at time zone ec\.timezone\)::date >= ee\.fecha/.test(dia)) no(RC, "encargoEnSuDiaSql: un encargo sale solo «Listo» y desde su día, con el reloj del negocio");
+  for (const [f2, t2, n] of [[RP, rp, 3], [RO, ro, 3], [RA, sinComent(RA), 1], [RT, sinComent(RT), 1]]) if (cuantas(t2, "${encargoEnSuDiaSql(") < n) no(f2, `la regla del día de un encargo (encargoEnSuDiaSql) va en todo lo que lo ofrece, asigna, cuenta o enseña al repartidor (${n} aquí)`);
+  if (cuantas(ro, ".noSaleAun(c, ") !== 2 || cuantas(ro, "if (sale) return { ok: false, msg: sale };") !== 2 || cuantas(rp, ".noSaleAun(c, ") !== 1 || !/if \(sale\) return \{ ok: false, msg: sale \} as const;/.test(rp)) no(RO, "ofrecer, tomar y asignar un encargo miran su día, «Listo» y el cobro");
+  const pr2 = de(rp, "pasoRepartidor");
+  if (!antes(pr2, 'if (o.enc && paso !== "llegue") {', "update operations set") || !antes(pr2, "if (o.enc && !probada) return", "status = 'done'")) no(RP, "pasoRepartidor: un encargo pasa las mismas puertas que en el panel antes de escribir nada, y se entrega con código o foto");
+  if (!/if \(o\.enc && o\.mode === "delivery" && \(paso === "encamino" \|\| paso === "entregado"\)\) \{ const m = await/.test(cp) || !/\(paso === "entregado" \|\| paso === "encamino"\) await/.test(cp)) no(PS, "cambiarPaso: un encargo con entrega sale y se entrega en su día, «Listo» y cobrado");
+  if (!/const recorta = !!o\.enc && o\.mode === "delivery" && o\.status !== "confirmed" && o\.status !== "done";/.test(ps) || !/!recorta \? o\.phone : null/.test(ps) || !/o\.details\?\.to\?\.street && !recorta \?/.test(ps) || !/drop: recorta \? null :/.test(ps)) no(PS, "pedidoNegocio: la dirección, el teléfono y la nota de un encargo se ven al aceptarlo");
+  if (/'street'|'apt'|o\.phone|customer_phone/.test(de(sinComent(TP), "agendaEncargos"))) no(TP, "agendaEncargos: código postal y millas, nunca la calle ni el teléfono");
+  const ms = ultimaFn("encargo_motivo_salida"), op = ultimaFn("operations_encargo_entrega"), fe2 = ultimaFn("operation_encargos_entrega");
+  if (!/::date < e\.fecha then 'dia'/.test(ms) || !/not in \('ready', 'on_the_way'\) then 'listo'/.test(ms) || !/p\.status in \('captured', 'partially_refunded'\)/.test(ms) || !/p\.status = 'held'\) then 'cobro'/.test(ms)) no(MS, "encargo_motivo_salida: su día, «Listo» y el cobro hecho");
+  if (!/if m is not null then raise exception/.test(op) || !/new\.status = 'done' and not exists \(select 1 from delivery_proofs/.test(op)) no(MS, "la base no deja salir ni entregar un encargo sin su día, «Listo», el cobro y una prueba");
+  if (!/o\.pay_mode = 'app'/.test(fe2) || !/'street', ''\) <> ''/.test(fe2) || !/'drop', ''\) = 'mano'/.test(fe2)) no(MS, "un encargo con entrega se guarda con tarjeta, dirección y en la mano");
+  if (!/current_setting\('tl\.purga', true\) = 'si' and encargo_vivo\(old\.id\) then return null/.test(ultimaFn("operations_encargo_purga"))) no(MS, "con la cuenta borrada, la dirección de un encargo vivo espera a que termine");
+  if (!/if \(wants === "reponer" && o\.encargo\) return no\(/.test(ay) || !/if \(h\.enc\) return no\(/.test(de(ay, "reponerEn"))) no(AY, "un encargo no se repone con un pedido para hoy: ni quien compra, ni el negocio, ni el equipo");
+  if (!/o\.nollego && reason === "nollego"/.test(ay) || !/ee\.modo = 'delivery' and o\.status = 'confirmed'/.test(ay)) no(AY, "un encargo con entrega cuya franja pasó: solo «No me llegó»");
+  if (!/from operation_encargos ee where ee\.operation_id = o\.id\) then o\.scheduled_at \+ interval/.test(sinComent(RS))) no(RS, "la reseña de un encargo se mide contra su franja, en su día");
+
+  // (9) La foto de lo que llegó mal (ayuda de un encargo).
+  const CO = "apps/web/app/admin/Colas.tsx", pa = de(ay, "pedirAyuda"), pn = de(ay, "ayudaPanel");
+  if (!/if \(!o\.encargo \|\| !CON_FOTO\.includes\(reason\)\) return no\(/.test(pa) || !/uploaded_by = \$2::uuid and owner_kind = 'user' and private and status = 'visible' and purged_at is null and url = '\/api\/medios\/privada\/' \|\| id::text\s+and not exists \(select 1 from rentals r where r\.damage_photo = media\.id\) for update`/.test(pa) || !antes(pa, "if (!m.rowCount) return sinFoto();", "insert into help_requests")) no(AY, "pedirAyuda: la foto, solo en un encargo que llegó mal; de quien la pide, privada, a la vista y sin usar, con candado y antes de escribir");
+  if (!/set owner_kind = 'help', owner_id = \$1, sort = 0 where id = \$2::uuid and uploaded_by = \$3::uuid and owner_kind = 'user' and private/.test(pa) || !/if \(!m\.rowCount\) throw new Error\(/.test(pa)) no(AY, "pedirAyuda: la foto queda unida a su ayuda en la misma transacción, o no queda nada");
+  if (!/case when not \$3::boolean and \$\{FOTO_AYUDA_NEGOCIO\} then \$\{FOTO\(\)\} end as foto/.test(pn) || !/\[numero, negocio, soloLectura\(\)\]/.test(pn)) no(AY, "ayudaPanel: la foto con su plazo, y nunca para el equipo que mira el panel");
+  if (!/case when \$\{FOTO_AYUDA_NEGOCIO\} then h\.business_id end, h\.operation_id from m join help_requests h/.test(f) || !/oc\.kind = 'order'\)\s+or coalesce\(h\.resolved_at, case when h\.status = 'answered' then h\.reply_at end, now\(\)\) > now\(\) - interval '30 days'\)/.test(f)) no(F, "la ruta de la foto de una ayuda: el negocio, hasta 30 días después de resolverse");
+  if (/FOTO|\bfoto\b/.test(de(ay, "avisarAyuda")) || /FOTO/.test(de(ay, "ayudasNegocio"))) no(AY, "los avisos y la lista de Hoy no llevan la foto");
+  if (/operation_line_encargo|leerPersonalizado|help_requests/.test(rp)) no(RP, "el repartidor no recibe lo personalizado ni la ayuda");
+  if (!/h\.encargo \? E2\("Hablamos con el negocio: te va a escribir/.test(sinComent(CO))) no(CO, "la respuesta de un encargo no promete reponerlo");
+  const mdf = (JSON.parse(readFileSync(MD, "utf8")).tablas ?? {}).media?.reglas?.find((x) => x.col === "uploaded_by");
+  if (mdf?.accion !== "vaciar" || !/'help'/.test(mdf?.donde ?? "")) no(MD, "la purga de la cuenta se lleva la foto de una ayuda");
+
+  // (10) P-2b (la revisión) · «No se pudo entregar»: cuánto vuelve, una sola vez, candados en orden y quién lo dice.
+  {
+  const NE = L2 + "encargo-no-entregado.ts", NC = L2 + "encargo-no-entregado-comun.ts", AP2 = "apps/web/app/panel/acciones-pedidos.ts", M54 = "packages/db/migrations/0554_encargos_no_entregados.sql", AC2 = L2 + "ayuda-cita.ts";
+  for (const f2 of [NE, NC, AP2, M54, AC2]) if (!existsSync(f2)) return falla(G, f2, 0, "falta un archivo del cierre de un encargo que no se entregó");
+  const ne = sinComent(NE), nc = sinComent(NC), h = de(ne, "noEntregado"), q4 = de(ne, "cuentaDe");
+  if (!/const queda = Math\.max\(0, x\.cobrado - x\.devuelto\);\s*return m === "enc_no_llevado" \? queda : Math\.max\(0, Math\.min\(queda, queda - x\.envio - x\.propina\)\);/.test(nc)) no(NC, "vuelve: «nadie lo recibió», todo menos envío y propina; «no pudimos», todo; lo ya devuelto se resta y nunca más de lo que queda");
+  if (!/devuelto: p\.ref \+ pend/.test(q4) || !antes(q4, "if (candado) await c.query(`select 1 from payments where operation_id = $1::bigint and kind = 'full' order by payments.id for update`", "from refunds where payment_id")) no(NE, "cuentaDe: lo devuelto cuenta lo que va en camino, sumado después del candado");
+  if (!antes(h, "await cuentaDe(c, o0.id, true)", "from operations o where o.id = $1::bigint for update of o`") || !antes(h, "for update of o`", 'if (o.status !== "confirmed" || o.stage !== "on_the_way") return no(') || !antes(h, 'if (o.status !== "confirmed" || o.stage !== "on_the_way") return no(', "update operations set status = 'cancelled'")) no(NE, "noEntregado: el candado del cobro, después el de la operación, y el estado mirado con los dos");
+  if (!/clock_timestamp\(\) >= o\.scheduled_at as empezo/.test(h) || !antes(h, 'if (m === "enc_nadie" && !o.empezo) return no(', "update operations set")) no(NE, "«nadie lo recibió», solo desde que empieza su franja");
+  if (!antes(h, "if (Number(x.visto) !== monto) return", "update operations set") || !antes(h, "from disputes where payment_id", "update operations set")) no(NE, "noEntregado: el monto confirmado es el que se devuelve, y con una disputa abierta no se toca");
+  if (!/centavos: monto, por: "business", actorId: x\.userId, [^\n]*idem: llaveDe\(o0\.id\), nadieMira: true/.test(h) || !/const llaveDe = \(op: string\) => `pcx-\$\{op\}`;/.test(ne) || !antes(h, "if (!an.ok) throw new Alto(an.msg)", "'pedido.no_entregado'")) no(NE, "noEntregado: la devolución se anota en la transacción que cierra, con la llave del encargo; si no entra, no se cierra");
+  if ((ne.match(/\banotarDevolucionPago\(/g) ?? []).length !== 1 || /\b(?:devolverAlCancelar|devolverOperacion|devolverPago|devolverEncargo)\(/.test(ne)) no(NE, "una sola devolución por encargo no entregado");
+  if (!/'not_delivered', 'member', \$2/.test(h) || !/Lo dice \$\{q/.test(h) || !/repartidor: rep/.test(h)) no(NE, "noEntregado: el evento y la auditoría dicen quién lo dice");
+  if (!/coalesce\(o\.cancel_reason, ''\) not in \$\{NO_ENTREGA_SQL\}/.test(b)) no(E, "barrerEncargosSinDevolver: lo que se queda de un encargo que nadie recibió no se devuelve solo");
+  const ac = de(sinComent(AP2), "encargoNoEntregado");
+  if (!/const a = await entrar\(id, "ord"\);\s*if \(!a\) return SIN_ACCESO;/.test(ac) || !/if \(a\.kind !== "owner" && !a\.partes\.includes\("all"\) && !a\.partes\.includes\("pay"\)\) return no\(/.test(ac) || !/negocio: a\.negocio\.id, numero: [^,]+, userId: a\.yo\.id/.test(ac)) no(AP2, "encargoNoEntregado: el permiso de cancelar un pedido aceptado («Hoy y pedidos» y «Cobros»), con el negocio y la persona de la sesión");
+
+  // (11) La foto de una ayuda de encargo también se borra a su plazo, con sus variantes, y solo si nadie más la usa.
+  const pf = de(sinComent(AC2), "purgarFotosAyuda"), us = sinComent(AC2).match(/const fotoAyudaEnUso = [\s\S]*?;\n/)?.[0] ?? "";
+  const de90 = sinComent(AC2).match(/const AYUDA_DE_ENCARGO = `[\s\S]*?`;/)?.[0] ?? "";
+  if (!/ec\.operation_id = h\.operation_id and oc\.kind = 'order'\)/.test(de90) || !/and not exists \(select 1 from disputes d where d\.operation_id = h\.operation_id and d\.status in \('needs_response', 'under_review'\)\)/.test(de90)) no(AC2, "purgarFotosAyuda: de las fotos con ruta de permiso, solo la de un encargo, y nunca con una disputa abierta");
+  if (!/or \(m\.url = '\/api\/medios\/privada\/' \|\| m\.id::text and \$\{AYUDA_DE_ENCARGO\}\)\)/.test(pf) || !/const llave = F\.llaveDeUrl\(m\.url\);/.test(pf) || !/m\.url = llave;/.test(pf) || !/anchoDeMaestra\(llave\)/.test(pf)) no(AC2, "purgarFotosAyuda: también la foto de un encargo, por su llave y con el ancho real de sus variantes");
+  if (!antes(pf, "if (!llave || (await fotoAyudaEnUso(m.id, m.url))) return;", "await borrarConVariantes(") || !/r\.damage_photo = \$1::uuid/.test(us) || !/l\.media_id = \$1::uuid/.test(us) || !/o\.url = \$2 and o\.id <> \$1::uuid and o\.purged_at is null/.test(us)) no(AC2, "purgarFotosAyuda: una foto que otra cosa usa no se borra");
+  }
 }

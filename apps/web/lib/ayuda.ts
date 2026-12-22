@@ -1,8 +1,13 @@
 import "server-only";
 import { cfgSql, valor } from "./config";
+import { NO_ENTREGA_SQL } from "./encargo-no-entregado-comun";
+import { FRANJA_MIN } from "./encargos-comun";
 import { horasTxt } from "./plazo-txt";
 import { COLA_AYUDA_SQL } from "./colas";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
+import { FOTO_AYUDA_SQL } from "./ayuda-cita";
+import { FOTO_AYUDA_NEGOCIO } from "./fotos-privadas";
+import { soloLectura } from "./vista-equipo";
 
 /* Ayuda con el pedido (diseño Mi cuenta · hoja help; Super Admin secSop). La persona abre una solicitud sobre un pedido
    terminado (hasta 7 días); el negocio responde en las horas de Configuración (ayuda_negocio_h); si no responde, o si la persona pide que To'Latino la revise,
@@ -15,9 +20,23 @@ export type ItemAyuda = { n: string; q: number };
 export type ResA = { ok: true; numero?: string } | { ok: false; msg: Bi };
 const no = (es: string, en: string): ResA => ({ ok: false, msg: { es, en } });
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-export type Ayuda = { id: string; number: string; reason: Motivo; items: ItemAyuda[]; wants: Quiere; body: string | null; status: "open" | "answered" | "escalated" | "resolved"; reply: string | null; replyAt: string | null; resolution: string | null; resolvedAt: string | null; at: string; vence: string; porUsuario: boolean; plazoH: number };
+export type Ayuda = { id: string; number: string; reason: Motivo; items: ItemAyuda[]; wants: Quiere; body: string | null; status: "open" | "answered" | "escalated" | "resolved"; reply: string | null; replyAt: string | null; resolution: string | null; resolvedAt: string | null; at: string; vence: string; porUsuario: boolean; plazoH: number;
+  foto?: string | null; // P-2b · la foto privada de lo que llegó mal en un encargo (la ruta con permiso decide otra vez quién la abre)
+  encargo: boolean }; // P-2b · de un encargo con fecha: se devuelve o se acuerda, nunca «Reponer sin costo» (la pantalla no lo ofrece y el servidor lo niega)
 const COLS = `h.id::text, h.number, h.reason, h.items, h.wants, h.body, h.status, h.reply, ${ISO("h.reply_at")} as "replyAt", h.resolution, ${ISO("h.resolved_at")} as "resolvedAt", ${ISO("h.created_at")} as at,
-  ${ISO(`h.created_at + make_interval(hours => ${cfgSql("ayuda_negocio_h")})`)} as vence, coalesce(h.escalated_by = 'user', false) as "porUsuario", ${cfgSql("ayuda_negocio_h")} as "plazoH"`;
+  ${ISO(`h.created_at + make_interval(hours => ${cfgSql("ayuda_negocio_h")})`)} as vence, coalesce(h.escalated_by = 'user', false) as "porUsuario", ${cfgSql("ayuda_negocio_h")} as "plazoH",
+  exists (select 1 from operation_encargos ee where ee.operation_id = h.operation_id) as encargo`;
+// Una función: ayuda-cita también importa este archivo, y su constante se lee al consultar, no al cargar.
+const FOTO = () => `(select ${FOTO_AYUDA_SQL} from media m where m.owner_kind = 'help' and m.owner_id = h.id::text and m.private and m.status = 'visible' and m.purged_at is null order by m.sort, m.id limit 1)`;
+/* P-2b · Los motivos de un encargo que admiten una foto: llegó dañado, equivocado o incompleto. */
+export const CON_FOTO: readonly string[] = ["danado", "equivocado", "falta"];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/* P-2b · Un encargo con entrega aceptado cuya franja ya pasó sin que nadie lo marcara entregado: se puede abrir «No me llegó», hasta 7 días después. */
+const NO_LLEGO = `exists (select 1 from operation_encargos ee where ee.operation_id = o.id and ee.modo = 'delivery' and o.status = 'confirmed' and coalesce(o.stage, '') <> 'delivered'
+  and o.scheduled_at + interval '${FRANJA_MIN} minutes' <= now() and o.scheduled_at > now() - interval '7 days')`;
+/* P-2b · Un encargo que el negocio marcó como no entregado: quien encargó puede no estar de acuerdo y pedir ayuda, hasta 7 días después. */
+const NO_ENTREGADO = `(o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL} and o.cancelled_at > now() - interval '7 days' and exists (select 1 from operation_encargos ee where ee.operation_id = o.id))`;
+export const MOTIVOS_NO_ENTREGADO: readonly string[] = ["nollego", "pago", "otro"];
 
 /* Pasa a To'Latino lo que el negocio no respondió a tiempo (ayuda_negocio_h; barato: índice parcial de las abiertas). */
 export async function escalarVencidas() {
@@ -34,17 +53,20 @@ export async function escalarVencidas() {
 /* ── La persona ── */
 export async function ayudaDePedido(userId: string, numero: string) {
   await escalarVencidas();
-  const r = (await db().query<{ puede: boolean; hecho: boolean; delivery: boolean; lineas: ItemAyuda[] }>(
+  const r = (await db().query<{ puede: boolean; hecho: boolean; delivery: boolean; encargo: boolean; nollego: boolean; noent: boolean; lineas: ItemAyuda[] }>(
     `select (o.status = 'done' or o.stage in ('delivered', 'picked_up')) and coalesce(o.done_at, o.updated_at) > now() - interval '7 days' as puede,
             (o.status = 'done' or o.stage in ('delivered', 'picked_up')) as hecho, o.mode = 'delivery' as delivery,
+            exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as encargo, ${NO_LLEGO} as nollego, ${NO_ENTREGADO} as noent,
             coalesce((select jsonb_agg(jsonb_build_object('n', coalesce(linea_nombre(l.item_id, l.name, l.operation_id)->>'es', ''), 'q', l.qty) order by l.id) from operation_lines l where l.operation_id = o.id), '[]') as lineas
        from operations o where o.number = $1 and o.user_id = $2 and o.kind = 'order'`, [numero, userId])).rows[0];
   if (!r) return null;
-  const a = (await db().query<Ayuda>(`select ${COLS} from help_requests h join operations o on o.id = h.operation_id where o.number = $1 and h.user_id = $2`, [numero, userId])).rows[0] ?? null;
+  const a = (await db().query<Ayuda>(`select ${COLS}, ${FOTO()} as foto from help_requests h join operations o on o.id = h.operation_id where o.number = $1 and h.user_id = $2`, [numero, userId])).rows[0] ?? null;
   // 9n-5 · Las horas que tiene el negocio para responder (Configuración · ayuda_negocio_h), para decirlas antes de pedir.
-  return { puede: r.puede && !a, hecho: r.hecho, delivery: r.delivery, lineas: r.lineas, a, plazoH: await valor("ayuda_negocio_h") };
+  // P-2b · soloNoLlego: todavía no consta entregado, así que el único motivo es «No me llegó». repone: ¿se puede pedir que lo repongan? (en un encargo, no).
+  // noEntregado: el negocio lo cerró sin entregarlo: no le llegó, el pago u otra cosa.
+  return { puede: (r.puede || r.nollego || r.noent) && !a, noEntregado: r.noent, soloNoLlego: r.nollego && !r.puede && !r.noent, repone: r.delivery && !r.encargo, conFoto: r.encargo, hecho: r.hecho, delivery: r.delivery, lineas: r.lineas, a, plazoH: await valor("ayuda_negocio_h") };
 }
-export type AyudaIn = { reason: string; items?: ItemAyuda[]; wants?: string; body?: string };
+export type AyudaIn = { reason: string; items?: ItemAyuda[]; wants?: string; body?: string; foto?: string | null };
 const POR_PLATO = new Set(["falta", "equivocado", "frio", "danado"]);
 export async function pedirAyuda(userId: string, numero: string, p: AyudaIn): Promise<ResA> {
   if (!/^\d{1,12}$/.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
@@ -53,24 +75,40 @@ export async function pedirAyuda(userId: string, numero: string, p: AyudaIn): Pr
   const txt = String(p?.body ?? "").trim().slice(0, 300) || null;
   const wants = ["reponer", "devolver", "avisar"].includes(String(p?.wants)) ? String(p.wants) : "avisar";
   if (reason === "otro" && !txt) return no("Cuéntale al negocio qué pasó.", "Tell the business what happened.");
+  const foto = p?.foto ? String(p.foto).toLowerCase() : null, sinFoto = () => no("Sube la foto otra vez.", "Upload the photo again.");
+  if (foto && !UUID.test(foto)) return sinFoto();
   return tx(async (c) => {
-    const o = (await c.query<{ id: string; business_id: string; city_id: string; ok: boolean }>(
-      `select o.id::text, o.business_id, o.city_id, (o.status = 'done' or o.stage in ('delivered', 'picked_up')) and coalesce(o.done_at, o.updated_at) > now() - interval '7 days' as ok
+    const o = (await c.query<{ id: string; business_id: string; city_id: string; ok: boolean; encargo: boolean; nollego: boolean; noent: boolean }>(
+      `select o.id::text, o.business_id, o.city_id, exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as encargo, ${NO_LLEGO} as nollego, ${NO_ENTREGADO} as noent, (o.status = 'done' or o.stage in ('delivered', 'picked_up')) and coalesce(o.done_at, o.updated_at) > now() - interval '7 days' as ok
          from operations o where o.number = $1 and o.user_id = $2 and o.kind = 'order' for update`, [numero, userId])).rows[0];
     if (!o) return no("Ese pedido no existe.", "That order does not exist.");
-    if (!o.ok) return no("La ayuda con un pedido se pide hasta 7 días después de recibirlo.", "Order help can be asked up to 7 days after you got it.");
+    if (o.noent && !MOTIVOS_NO_ENTREGADO.includes(reason)) return no("Este encargo no se entregó: elige «No me llegó», el pago u otro problema.", "This special order was not delivered: choose “It never arrived”, the payment or another issue.");
+    if (!o.ok && !o.noent && !(o.nollego && reason === "nollego")) return o.nollego ? no("Este encargo todavía no consta como entregado: por ahora solo puedes decir «No me llegó».", "This special order is not marked as delivered yet: for now you can only say “It did not arrive”.") : no("La ayuda con un pedido se pide hasta 7 días después de recibirlo.", "Order help can be asked up to 7 days after you got it.");
     // Los platos: solo los del pedido y hasta la cantidad que se pidió.
     const L = (await c.query<{ n: string; q: number }>(`select coalesce(linea_nombre(item_id, name, operation_id)->>'es', '') as n, qty as q from operation_lines where operation_id = $1::bigint`, [o.id])).rows;
     const items = (Array.isArray(p?.items) ? p.items : []).map((x) => { const l = L.find((y) => y.n === String(x?.n ?? "")); return l ? { n: l.n, q: Math.max(1, Math.min(l.q, Math.round(Number(x?.q) || 1))) } : null; }).filter((x): x is ItemAyuda => !!x);
     if (POR_PLATO.has(reason) && !items.length) return no("Elige qué platos.", "Choose which dishes.");
+    if (wants === "reponer" && o.encargo) return no("Un encargo se hace para una fecha: pide que te devuelvan el dinero o acuérdalo con el negocio.", "A special order is made for a date: ask for your money back or settle it with the business.");
     if (wants === "reponer" && !POR_PLATO.has(reason) && reason !== "nollego") return no("Eso no se puede reponer.", "That cannot be replaced.");
+    // P-2b · La foto: solo en un encargo que llegó mal; de quien la pide, privada, ya revisada y sin usar en otra cosa. Con candado: no puede ir a dos ayudas a la vez.
+    if (foto) {
+      if (!o.encargo || !CON_FOTO.includes(reason)) return no("Aquí no se agrega una foto.", "A photo can’t be added here.");
+      const m = await c.query(
+        `select 1 from media where id = $1::uuid and uploaded_by = $2::uuid and owner_kind = 'user' and private and status = 'visible' and purged_at is null and url = '/api/medios/privada/' || id::text
+            and not exists (select 1 from rentals r where r.damage_photo = media.id) for update`, [foto, userId]);
+      if (!m.rowCount) return sinFoto();
+    }
     // 9t · el tope sale de Configuración (ayuda_tope_dia, 0182), leído en la misma consulta que cuenta.
     const { n, tope } = (await c.query<{ n: number; tope: number }>(`select count(*)::int as n, ${cfgSql("ayuda_tope_dia")} as tope from help_requests where user_id = $1 and created_at > now() - interval '1 day'`, [userId])).rows[0]!;
     if (n >= tope) return no("Abriste muchas solicitudes hoy. Prueba mañana.", "You opened many requests today. Try tomorrow.");
-    const r = await c.query<{ number: string }>(
+    const r = await c.query<{ id: string; number: string }>(
       `insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, items, wants, body) values ('H-' || nextval('help_request_number_seq'), $1, $2, $3, $4, $5, $7::jsonb, $8, $6)
-       on conflict (operation_id) do nothing returning number`, [o.id, o.business_id, o.city_id, userId, reason, txt, JSON.stringify(items), wants]);
+       on conflict (operation_id) do nothing returning id::text, number`, [o.id, o.business_id, o.city_id, userId, reason, txt, JSON.stringify(items), wants]);
     if (!r.rows[0]) return no("Ya tienes una solicitud para este pedido.", "You already have a request for this order.");
+    if (foto) {
+      const m = await c.query(`update media set owner_kind = 'help', owner_id = $1, sort = 0 where id = $2::uuid and uploaded_by = $3::uuid and owner_kind = 'user' and private and status = 'visible' and purged_at is null`, [r.rows[0].id, foto, userId]);
+      if (!m.rowCount) throw new Error("ayuda: la foto ya no se puede usar");
+    }
     return { ok: true as const, numero: r.rows[0].number };
   });
 }
@@ -94,7 +132,8 @@ export async function ayudasNegocio(negocio: string) {
       where h.business_id = $1 and h.status = 'open' and o.kind = 'order' order by h.created_at limit 10`, [negocio])).rows;
 }
 export async function ayudaPanel(negocio: string, numero: string) {
-  return (await db().query<Ayuda>(`select ${COLS} from help_requests h join operations o on o.id = h.operation_id where o.number = $1 and h.business_id = $2`, [numero, negocio])).rows[0] ?? null;
+  // P-2b · La foto, solo para el negocio (nunca para el equipo que mira su panel: la ve en Colas, con el caso) y con su plazo.
+  return (await db().query<Ayuda>(`select ${COLS}, case when not $3::boolean and ${FOTO_AYUDA_NEGOCIO} then ${FOTO()} end as foto from help_requests h join operations o on o.id = h.operation_id where o.number = $1 and h.business_id = $2`, [numero, negocio, soloLectura()])).rows[0] ?? null;
 }
 export async function responderAyuda(negocio: string, numero: string, texto: string, actorId: string, alGuardar?: AlGuardar): Promise<ResA> {
   const t = String(texto ?? "").trim();
@@ -125,12 +164,14 @@ export async function reponerEn(c: import("pg").PoolClient, x: { numero: string;
   const t = String(x.texto ?? "").trim();
   if (t.length < 5) return no("Escribe tu respuesta.", "Write your reply.") as NoA;
   if (t.length > 500) return no("Máximo 500 letras.", "Up to 500 characters.") as NoA;
-  const h = (await c.query<{ hid: string; status: string; reason: string; items: ItemAyuda[]; rep: string | null; op: string; biz: string; city: string; uid: string; mode: string; det: Record<string, unknown>; prep: number; test: boolean }>(
-    `select h.id::text as hid, h.status, h.reason, h.items, h.replacement_op_id::text as rep, o.id::text as op, o.business_id as biz, o.city_id as city, o.user_id::text as uid,
+  const h = (await c.query<{ hid: string; status: string; reason: string; items: ItemAyuda[]; rep: string | null; op: string; enc: boolean; biz: string; city: string; uid: string; mode: string; det: Record<string, unknown>; prep: number; test: boolean }>(
+    `select h.id::text as hid, h.status, h.reason, h.items, h.replacement_op_id::text as rep, o.id::text as op, exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as enc, o.business_id as biz, o.city_id as city, o.user_id::text as uid,
             coalesce(o.mode, 'pickup') as mode, o.details as det, coalesce(d.prep_min, 20) as prep, o.is_test as test
        from help_requests h join operations o on o.id = h.operation_id left join delivery_settings d on d.business_id = o.business_id
       where o.number = $1 and o.kind = 'order' and ($2::text is null or h.business_id = $2) for update of h`, [x.numero, x.negocio])).rows[0];
   if (!h) return no("Esa solicitud no existe.", "That request does not exist.") as NoA;
+  // P-2b · Reponer crea un pedido para HOY: un encargo no se repone así. Se devuelve el dinero o se acuerda otra fecha con un encargo nuevo.
+  if (h.enc) return no("Un encargo no se repone para hoy: devuelve el dinero o acuerda con el cliente.", "A special order is not replaced for today: refund the money or settle it with the client.") as NoA;
   if (h.rep) return no("Este pedido ya se repuso.", "This order was already replaced.") as NoA;
   if (x.por === "business" ? h.status !== "open" : !["open", "answered", "escalated"].includes(h.status)) return no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.") as NoA;
   if (!POR_PLATO.has(h.reason) && h.reason !== "nollego") return no("Eso no se repone: contesta con un mensaje.", "That is not replaced: reply with a message.") as NoA;

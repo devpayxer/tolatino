@@ -43,7 +43,7 @@ export async function fechasEncargoTienda(negocio: string, lineas: LineaEncargo[
   const r = await fechasPosibles(db(), negocio, lineas);
   if (!r.ok) return { ok: false, msg: r.msg, ...("item" in r && r.item ? { item: String(r.item) } : {}) };
   const n = await negocioEncargo(db(), negocio);
-  return { ok: true, lead: r.lead, diasMax: r.diasMax, responderH: n?.responderH ?? 24, efectivo: false, tarjeta: true, dias: r.dias.map((d) => ({ ...d, dia: diaTexto(d.fecha) })) };
+  return { ok: true, lead: r.lead, diasMax: r.diasMax, responderH: n?.responderH ?? 24, efectivo: false, tarjeta: true, modo: "pickup", recoge: true, entrega: null, dias: r.dias.map((d) => ({ ...d, dia: diaTexto(d.fecha) })) };
 }
 
 /* ── Encargar ── Una transacción: el día con su candado (reservarEncargo) → la tarjeta → la operación y sus líneas → guardarEncargo. Si algo falla después de

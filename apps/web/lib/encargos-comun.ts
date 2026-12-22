@@ -51,6 +51,16 @@ export function horasDeRecogida(hoy: [string, string][], ayer: [string, string][
   for (const [a, b] of hoy) poner(hm(a), hm(b) <= hm(a) ? 1410 : hm(b) - 30);
   return [...out].sort((x, y) => x - y);
 }
+/* P-2b · Con entrega se promete una franja de una hora, no un minuto. Las horas en que puede empezar (cada 30): desde que abre más el viaje, y la franja cabe
+   entera antes del último delivery (margen: los minutos antes de cerrar). Abierto 24 horas no tiene cierre: solo cuenta el día. */
+export const FRANJA_MIN = 60;
+export function horasDeEntrega(hoy: [string, string][], ayer: [string, string][], viaje: number, margen: number): number[] {
+  const out = new Set<number>();
+  const poner = (A: number, B: number) => { for (let m = Math.ceil(Math.max(0, A + viaje) / 30) * 30; m + FRANJA_MIN <= B - (B - A >= 1440 ? 0 : margen) && m < 1440; m += 30) out.add(m); };
+  for (const [a, b] of ayer) if (hm(b) <= hm(a)) poner(hm(a) - 1440, hm(b));
+  for (const [a, b] of hoy) poner(hm(a), hm(b) <= hm(a) ? hm(b) + 1440 : hm(b));
+  return [...out].sort((x, y) => x - y);
+}
 export const horaTexto = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 /* Una fecha del calendario más (o menos) días: sin reloj ni zona. */
 export const masDias = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -63,5 +73,7 @@ export const diaTexto = (ymd: string): Bi => {
   return { es: f("es-US"), en: f("en-US") };
 };
 export const horaPared = (h: string): string => { const m = hm(h), H = Math.floor(m / 60) % 24; return `${H % 12 || 12}:${String(m % 60).padStart(2, "0")} ${H < 12 ? "AM" : "PM"}`; };
+/* «10:00» → «10:00 AM–11:00 AM»: la franja de una entrega. */
+export const franjaTexto = (h: string): string => `${horaPared(h)}–${horaPared(horaTexto((hm(h) + FRANJA_MIN) % 1440))}`;
 /* «AAAA-MM-DD HH:MM» → «vie, 25 de dic, 3:00 PM». */
 export const momentoTexto = (x: string): Bi => { const [f = "", h = ""] = x.split(" "), d = diaTexto(f), t = horaPared(h); return { es: `${d.es}, ${t}`, en: `${d.en}, ${t}` }; };
