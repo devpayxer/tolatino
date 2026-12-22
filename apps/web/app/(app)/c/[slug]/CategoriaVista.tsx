@@ -7,7 +7,8 @@ import { CFGS, condsEstado, contar, contarSubs, contextoVista, leerEstado, type 
 import { contarVistas, vitrinaCategoria } from "@/lib/patrocinio";
 import { textosT } from "@/lib/cms";
 import { usd } from "@/lib/dinero-comun";
-import { ctaEtiqueta, ctaPatrocinado, ESP, espPublica } from "@/lib/catalogo-sub-comun";
+import { ctaEtiqueta, ctaPatrocinado } from "@/lib/catalogo-sub-comun";
+import { ESP, espPublica } from "@/lib/catalogo-auto-comun";
 import { contexto } from "@/lib/eventos";
 import { diaFiesta } from "@/lib/fiestas-comun";
 import type { Lang } from "@/lib/idioma";
@@ -71,9 +72,10 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
   const cuentaCol = (g: string, k: string) => { const gi = colGrupos.findIndex((x) => x.id === g); return gi < 0 ? undefined : porGrupo[gi]!.n[gd(g)!.opciones.findIndex((o) => o.id === k)]; };
 
   const lineaHoy = (b: Tarjeta) => { const c = b.chips.find((x) => x.variant === "slot")?.label ?? "", m = /^(Hoy|Tonight):\s*/.exec(c); return m ? c.slice(m[0].length) : /^(Se acabó por hoy|Out for today)\b/.test(c) ? c : null; };
-  /* Auto: el botón de cada patrocinado es el de su subcategoría principal (perfilSub.cta); sin perfil, el de siempre. */
+  /* Toda categoría con la experiencia encendida (perfilSub solo llega entonces, lib/categoria.ts): el botón de cada patrocinado es el de su subcategoría
+     principal (perfilSub.cta); sin perfil, el de siempre. */
   const botonDe = (v: { perfilSub?: { cta: string; cita?: boolean } | null; tags: string[]; phone: string | null }) => {
-    const c = cat === "NEG-AUTO" && v.perfilSub ? ctaPatrocinado(v.perfilSub.cta, { cita: v.perfilSub.cita !== false, tienda: v.tags.includes("tienda"), tel: !!v.phone }) : null;
+    const c = v.perfilSub ? ctaPatrocinado(v.perfilSub.cta, { cita: v.perfilSub.cita !== false, tienda: v.tags.includes("tienda"), tel: !!v.phone }) : null;
     return (c ? ctaEtiqueta(c, !es) : "") || cfg.boton[lang];
   };
   const patrocinados = spon0.map((x, i) => ({ sid: vit[i]!.sid, t: { ...x, cta: botonDe(vit[i]!), offer: x.historia?.avisos.find((a) => a.t === "of")?.texto ?? null } as Tarjeta }));

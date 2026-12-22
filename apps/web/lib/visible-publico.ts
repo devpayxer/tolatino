@@ -4,29 +4,45 @@
    mostrar algo, Buscar deja de encontrarlo en el mismo cambio. Guardián buscarPlatosComoLaFicha: las fichas leen de aquí (sin copia del filtro) y
    Buscar también. Solo texto SQL (sin valores): `i` es el alias de items, `s` el de item_sections, `m` el de business_members. */
 
-/* Menú (Comida): el plato que no se quitó y que To'Latino no ocultó. */
-export const PLATO_VIVO = (i: string) => `${i}.module = 'menu' and ${i}.removed_at is null and ${i}.status = 'live'`;
+/* Menú (Comida): el plato que no se quitó y que To'Latino no ocultó. CA-2a (cambio 2) · Uno que salió de una plantilla (template_id) y sigue sin precio
+   no sale, en ninguna categoría: la regla del disparador items_plantilla_sin_precio (0519), que además impide venderlo. Arreglo de CA-5 (0522) · Lo
+   mismo con lo propio del alta (subcategory_id sin plantilla: lo que el dueño escribe a mano al publicar); el panel no pone subcategoría a lo suyo. Escrita aquí y en
+   PRODUCTO_MERCADO_VIVO tal cual (sin llamar a otra función: el extractor de sql9u no llega a desplegar las consultas de lib/platos-guardados.ts con un
+   nivel más; guardián servicioSinPrecioOculto). */
+export const PLATO_VIVO = (i: string) => `${i}.module = 'menu' and ${i}.removed_at is null and ${i}.status = 'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;
 /* 9t · Mercados (lib/merc-publico.ts mercPublico): el producto que no se quitó y que To'Latino no ocultó (lo de 21+ o solo en la tienda también sale,
    con «Cómo llegar»). Tiendas, y la tienda de Auto, Hogar y Transporte (lib/apartados.ts tiendaVenta): lo que se vende en la app (sin 21+ ni solo en la
    tienda, ni alcohol: EL predicado de 9al-5,
    el texto de lib/alcohol-comun.ts › esAlcoholSql escrito aquí tal cual: con la llamada, el extractor de sql9u no llega a desplegar las consultas de
-   lib/platos-guardados.ts (consultasSinComprobar); el guardián alcoholVentaDecidida exige que sea idéntico). Las fichas y los platos guardados (lib/platos-guardados.ts) leen esto mismo. */
-export const PRODUCTO_MERCADO_VIVO = (i: string) => `${i}.module = 'shop' and ${i}.removed_at is null and ${i}.status = 'live'`;
+   lib/platos-guardados.ts (consultasSinComprobar); el guardián alcoholVentaDecidida exige que sea idéntico). Las fichas y los platos guardados (lib/platos-guardados.ts) leen esto mismo.
+   CA-2a · En Mercados, un producto de plantilla sin precio no sale (la regla de PLATO_VIVO). ARTICULO_TIENDA_VIVO no lo repite: exige sell y status
+   'live', y la base (0519, items_plantilla_sin_precio) rechaza un producto de plantilla vivo, a la venta y a $0. */
+export const PRODUCTO_MERCADO_VIVO = (i: string) => `${i}.module = 'shop' and ${i}.removed_at is null and ${i}.status = 'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;
 export const ARTICULO_TIENDA_VIVO = (i: string) => `${i}.module = 'shop' and ${i}.removed_at is null and ${i}.sell and not ${i}.in_store_only and ${i}.age_min = 0 and not coalesce(${i}.age_min > 0 or ${i}.alcohol_class is not null or ${i}.restricted = 'alcohol', false) and ${i}.status = 'live'`;
 /* La sección del menú que se ve en la página («Se ve en tu página»). */
 export const SECCION_MENU_VISIBLE = (s: string) => `${s}.module = 'menu' and ${s}.removed_at is null and ${s}.visible`;
 
-/* Servicios de Auto y Hogar, Doctores y Profesionales: se vende en línea, no lo ocultó To'Latino y no es un extra. E-1 (cambio 2): un servicio de Auto ligado
-   a una subcategoría y sin precio (lib/oficios.ts tienePrecio: $0, salvo el diagnóstico con su precio aparte) nunca sale, aunque algo lo hubiera dejado a la venta. */
-export const SERVICIO_VIVO = (i: string) => `${i}.module = 'svc' and ${AUTO_CON_PRECIO(i)} and ${i}.removed_at is null and ${i}.sell and ${i}.status = 'live' and not ${i}.is_extra`;
-/* E-1 · La parte de SERVICIO_VIVO que exige precio a un servicio de Auto con subcategoría (la misma regla que perfil_fuerza en 0509). */
-export const AUTO_CON_PRECIO = (i: string) =>
-  `not coalesce(${i}.subcategory_id like 'NEG-AUTO-%' and ${i}.price_cents <= 0 and not (${i}.svc_kind = 'diag' and coalesce((${i}.svc_attrs->>'alt')::int, 0) > 0), false)`;
-/* E-1 (cambios 5 y 18) · Cuántos servicios tiene un negocio para el panel, el Super Admin, Publica y la fuerza del perfil. Un taller de Auto con filas de
-   servicio (el alta de Auto las crea): los que se ven en su página (con precio). Todo lo demás, y los talleres viejos que solo tienen el JSON: el JSON
-   category_attrs.items, como antes. `b` es el alias de businesses. La función SQL perfil_fuerza (0509) repite esta regla. */
+/* Servicios de Auto y Hogar, Doctores y Profesionales: se vende en línea, no lo ocultó To'Latino y no es un extra. E-1 (cambio 2), CA-2a: un servicio ligado
+   a una subcategoría o plantilla y sin precio (lib/oficios.ts tienePrecio: $0, salvo el diagnóstico con su precio aparte) nunca sale, aunque algo lo hubiera
+   dejado a la venta o la categoría se haya apagado. */
+export const SERVICIO_VIVO = (i: string) => `${i}.module = 'svc' and ${CON_PRECIO_CATALOGO(i)} and ${i}.removed_at is null and ${i}.sell and ${i}.status = 'live' and not ${i}.is_extra`;
+/* CA-2a (cambio 1 de la revisión de docs/diseno/plan/catalogo-abierto.md; antes AUTO_CON_PRECIO, solo NEG-AUTO) · «Sin precio no se vende»: un servicio
+   ligado a una subcategoría o a una plantilla no sale a $0 (salvo el diagnóstico con su precio aparte). 22 dic (hallazgo E) · Ya NO depende de que la
+   categoría tenga la experiencia encendida (catalog_on): esas dos columnas solo las pone el catálogo, así que apagar una categoría (Auto incluida) no deja
+   salir ni reservar a $0 lo que nació sin precio. Es la regla de PLATO_VIVO, PRODUCTO_MERCADO_VIVO y el disparador de la 0522. Solo lee la fila: ninguna
+   consulta más. La repiten tal cual perfil_fuerza (0524, con `i`) y, en el código, tienePrecio (lib/oficios.ts); guardián servicioSinPrecioOculto. La leen
+   las fichas y Buscar (SERVICIO_VIVO) y cada motor al reservar (visitas, citas-salud, fiestas-reservas, viajes, noche-reservas, inscripciones). */
+export const CON_PRECIO_CATALOGO = (i: string) =>
+  `not (${i}.price_cents <= 0 and (${i}.subcategory_id is not null or ${i}.template_id is not null) and not (coalesce(${i}.svc_kind, '') = 'diag' and coalesce((${i}.svc_attrs->>'alt')::int, 0) > 0))`;
+/* E-1 (cambios 5 y 18), CA-2a · Cuántos servicios tiene un negocio para el panel, el Super Admin, Publica y la fuerza del perfil. Con filas de servicio del
+   catálogo (ligadas a una subcategoría o plantilla, quitadas o no), o con filas de servicio en una categoría que ya tiene sus familias cargadas (hoy, Auto: sus talleres
+   de antes tienen filas sin ligar): los que se ven en su página (con precio). Todo lo demás, y los negocios viejos que solo tienen el JSON: el JSON
+   category_attrs.items, como antes. No mira catalog_on (hallazgo E): apagar la categoría no cambia la cuenta. `b` es el alias de businesses. La función SQL
+   perfil_fuerza (0524) repite esta regla. */
 export const SERVICIOS_CONTADOS = (b: string) =>
-  `(case when ${b}.category_id = 'NEG-AUTO' and exists (select 1 from items ic where ic.business_id = ${b}.id and ic.module = 'svc')
+  `(case when exists (select 1 from items ic where ic.business_id = ${b}.id and ic.module = 'svc' and (ic.subcategory_id is not null or ic.template_id is not null))
+           or (exists (select 1 from items ic where ic.business_id = ${b}.id and ic.module = 'svc')
+               and exists (select 1 from catalog_families cf where cf.category_id = ${b}.category_id))
          then (select count(*) from items ic where ic.business_id = ${b}.id and ${SERVICIO_VIVO("ic")})
          else coalesce(case when jsonb_typeof(${b}.category_attrs->'items') = 'array' then jsonb_array_length(${b}.category_attrs->'items') end, 0) end)::int`;
 

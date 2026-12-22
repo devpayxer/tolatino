@@ -30,9 +30,9 @@ const parte = (m) => console.log(`\n${m}`);
   // avisar(): la bandeja de verdad tiene su prueba; aquí se anota cada llamada y se respeta la llave unaVez como notif_once.
   const avisos = [], once = new Set();
   const AV = { avisar: async (u, tpl, vars, o) => { const k = o?.unaVez ? `${o.unaVez}:${u}` : null; if (k && once.has(k)) return true; if (k) once.add(k); avisos.push({ u, tpl, vars, o }); return true; } };
-  const comun = cargar('apps/web/lib/catalogo-sub-comun.ts'), RTS = cargar('apps/web/lib/retiros.ts', { './db': B });
-  const VH = cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-sub-comun': comun, './autos-comun': cargar('apps/web/lib/autos-comun.ts') });
-  const RV = cargar('apps/web/lib/recordatorios-veh.ts', { './db': B, './config': CFG, './avisos': AV, './catalogo-sub-comun': comun, './retiros': RTS, './vehiculos': VH });
+  const comun = cargar('apps/web/lib/catalogo-auto-comun.ts'), RTS = cargar('apps/web/lib/retiros.ts', { './db': B });
+  const VH = cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comun, './autos-comun': cargar('apps/web/lib/autos-comun.ts') });
+  const RV = cargar('apps/web/lib/recordatorios-veh.ts', { './db': B, './config': CFG, './avisos': AV, './catalogo-auto-comun': comun, './retiros': RTS, './vehiculos': VH });
   const NEG = 'llantera-el-cibao';
   try {
     await C.query('begin');
@@ -220,9 +220,9 @@ const parte = (m) => console.log(`\n${m}`);
     const de = (k) => ({ db: () => ({ query: (t, p) => k.query(t, p) }), tx: (f) => f(k) });
     const CFG2 = { cfgSql: (k) => `cfg_int('${k}')`, valor: async (k) => Number((await CX.query(`select cfg_int($1) as v`, [k])).rows[0].v),
       valores: async (...ks) => { const o = {}; for (const k of ks) o[k] = Number((await CX.query(`select cfg_int($1) as v`, [k])).rows[0].v); return o; } };
-    const comun2 = cargar('apps/web/lib/catalogo-sub-comun.ts'), ac2 = cargar('apps/web/lib/autos-comun.ts');
-    const mods = (k) => { const vh = cargar('apps/web/lib/vehiculos.ts', { './db': de(k), './catalogo-sub-comun': comun2, './autos-comun': ac2 });
-      return { VH: vh, RV: cargar('apps/web/lib/recordatorios-veh.ts', { './db': de(k), './config': CFG2, './avisos': { avisar: async () => true }, './catalogo-sub-comun': comun2, './retiros': cargar('apps/web/lib/retiros.ts', { './db': de(k) }), './vehiculos': vh }) }; };
+    const comun2 = cargar('apps/web/lib/catalogo-auto-comun.ts'), ac2 = cargar('apps/web/lib/autos-comun.ts');
+    const mods = (k) => { const vh = cargar('apps/web/lib/vehiculos.ts', { './db': de(k), './catalogo-auto-comun': comun2, './autos-comun': ac2 });
+      return { VH: vh, RV: cargar('apps/web/lib/recordatorios-veh.ts', { './db': de(k), './config': CFG2, './avisos': { avisar: async () => true }, './catalogo-auto-comun': comun2, './retiros': cargar('apps/web/lib/retiros.ts', { './db': de(k) }), './vehiculos': vh }) }; };
     const MA = mods(CA), MB = mods(CB);
     const t = await tel.telNuevo(async (x, p) => (await CX.query(x, p)).rows[0]);
     const uid = (await CX.query(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ($1, now(), 'Carla', 'Prueba', 'hzl', true) returning id::text as id`, [t])).rows[0].id;

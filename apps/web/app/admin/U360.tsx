@@ -27,7 +27,7 @@ import { EST_USR, haceUsr } from "./Usuarios";
 import { U360Alcohol } from "./U360Alcohol";
 import type { AlcPersona } from "@/lib/admin-alcohol";
 import type { Vehiculo360 } from "@/lib/vehiculos";
-import { MARCAS } from "@/lib/catalogo-sub-comun";
+import { MARCAS } from "@/lib/catalogo-auto-comun";
 import { VERBO_ALC } from "@/lib/admin-alcohol-comun";
 import { useE2 } from "./idioma-admin";
 import { SoporteDe360, type CasoSop } from "./SoporteDe360";

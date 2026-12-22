@@ -258,6 +258,7 @@ export type SvcPanel = {
   inm: import("./inmuebles-comun").HerrInm | null; // «Propiedades y visitas» y sus variantes (4ib)
   autos: import("./autos-comun").HerrAutos | null; // «Inventario del lote» (4ic)
   eventos?: { id: string; t: Bi; dia: string; vivo: boolean }[]; // 6b · Noche especial → su evento
+  sug?: import("./onb/alta-catalogo").SugPanel | null; // CA-5 · «Sugeridos para tu negocio» de una categoría con catalog_on (no Auto ni Hogar)
 };
 export const POL_DEF: Politica = { auto: false, resp: 30, dep: 0, cxh: 2, tol: 15, pick: true, exp: 2, corte: 0 };
 
@@ -298,6 +299,7 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
       `select e.id::text, e.title as t, e.start_date::text as dia, exists (select 1 from event_dates d where d.event_id = e.id and d.listable) as vivo
          from events e where e.business_id = $1 and e.status not in ('cancelled', 'rejected', 'done') order by e.start_date, e.id limit 60`, [negocio])).rows : [],
     off: { svc: off.svc ? off.svc.reason ?? "" : null, citas: off.citas ? off.citas.reason ?? "" : null },
+    sug: await (await import("./onb/alta-catalogo")).sugeridosPanel(negocio, "svc"),
   };
 }
 

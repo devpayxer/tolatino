@@ -52,8 +52,8 @@ const UUID = () => require('crypto').randomUUID();
   const PAS = { pasarela: { cuentaUsable: () => 'acct_prueba', cliente: async () => null, retener: async () => ({ ok: true, pi: `pi_prueba_${UUID()}`, estado: 'ok' }) } };
   const COB = { comision: async () => 0, cobrarOperacion: async () => undefined, registrarRetencion: async () => undefined, soltarSuelta: async () => undefined, devolucionesDe: async () => ({ camino: 0, fallida: 0 }) };
   const VER = { bancoPide: () => ({ ok: false, msg: { es: '-', en: '-' } }) };
-  const OT = cargar('apps/web/lib/oficios-texto.ts'), SC = cargar('apps/web/lib/solicitudes-comun.ts'), comunSub = cargar('apps/web/lib/catalogo-sub-comun.ts');
-  const CS = cargar('apps/web/lib/catalogo-sub.ts', { './db': B, './catalogo-sub-comun': comunSub });
+  const OT = cargar('apps/web/lib/oficios-texto.ts'), SC = cargar('apps/web/lib/solicitudes-comun.ts'), comunSub = cargar('apps/web/lib/catalogo-auto-comun.ts');
+  const CS = cargar('apps/web/lib/catalogo-sub.ts', { './db': B, './catalogo-auto-comun': comunSub });
   const DIR = cargar('apps/web/lib/direcciones.ts', { './db': B });
   const LA = cargar('apps/web/lib/lugar-auto.ts', { './direcciones': DIR, './punto': { ZONA_GRADOS: 0.005 }, './vista-equipo': { soloLectura: () => SOLO } });
   const S = cargar('apps/web/lib/solicitudes.ts', {
@@ -69,7 +69,7 @@ const UUID = () => require('crypto').randomUUID();
   });
   const OP = cargar('apps/web/lib/oficios-publico.ts', { './esp-etiquetas': { etiquetasDeNegocio: async () => [] },
     './db': B, './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'),
-    './catalogo-sub-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-sub-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
+    './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
   });
   const V = cargar('apps/web/lib/visitas.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'),
     './solicitudes': S, './db': B, './cobros': COB, './citas': CIT, './oficios-publico': OP, './pagos/pasarela': PAS, './pagos/verificacion': VER, './catalogo-sub': CS, './lugar-auto': LA, './oficios-texto': OT,

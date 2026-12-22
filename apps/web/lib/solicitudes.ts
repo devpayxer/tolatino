@@ -594,6 +594,9 @@ async function origenPq(c: Q, negocio: string, svc: string): Promise<OrigenPq | 
        from items i join businesses b on b.id = i.business_id left join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id
       where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live'`, [svc, negocio])).rows[0] ?? null;
 }
+/* CA-2b · Los filtros NEG-AUTO / NEG-HOGAR de este archivo son del motor de solicitudes de oficios (cotizar, pieza, urgencia), que solo usan Auto y Hogar:
+   se quedan así a propósito. Encender la experiencia por subcategoría en otra categoría no le abre estos flujos (llegan con su mandato, plan
+   «catalogo-abierto» › No entra); toda otra categoría da null aquí y no truena. */
 const rubroDe = (cat: string) => (cat === "NEG-AUTO" ? "auto" : cat === "NEG-HOGAR" ? "hogar" : null);
 
 /* Negocios Pro de Hogar con un servicio «presupuesto» del mismo tipo de trabajo (comparten subcategoría con el de la ficha);

@@ -10,6 +10,7 @@ import { cocinaCasa, daysOf, derive, descEs, items as itemsDe, needZone, ok as o
 import { evento } from "@/lib/eventos";
 import { ACEPTABLES, aceptarEn, contextoAceptar } from "@/lib/legal";
 import { altaAuto, AltaAutoNo, datosAlta, loQueSigue } from "@/lib/onb/alta-auto";
+import { altaCatalogo, AltaCatNo, catalogoOn, datosAltaCat, sigueCatalogo } from "@/lib/onb/alta-catalogo";
 import { CHIP_ESP, zonaAuto, type Sigue } from "@/lib/onb/alta-auto-comun";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
 
@@ -130,7 +131,12 @@ async function publicadoDe(userId: string): Promise<RespPublicar> {
   if (!r) return { ok: false, mensaje: { es: "No se pudo publicar.", en: "Couldn’t publish." } };
   // La fecha como la escribe publicar() (en español, sin to_char: saldría en inglés).
   const hasta = r.hasta ? new Date(r.hasta).toLocaleDateString("es-US", { day: "numeric", month: "short", timeZone: "America/New_York" }).replace(".", "") : "";
-  return { ok: true, negocio: { id: r.id, nombre: r.name, minutos: r.minutos ?? 0, hasta, items: r.items, fotos: r.fotos, sigue: await loQueSigue(r.id) } };
+  return { ok: true, negocio: { id: r.id, nombre: r.name, minutos: r.minutos ?? 0, hasta, items: r.items, fotos: r.fotos, sigue: await sigueDe(r.id) } };
+}
+/* «Lo que sigue»: Auto por familia (loQueSigue); otra categoría con catalog_on, poner el precio a lo que creó el alta (CA-5). */
+async function sigueDe(negocio: string): Promise<Sigue[]> {
+  const a = await loQueSigue(negocio);
+  return a.length ? a : sigueCatalogo(negocio);
 }
 export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   const no = (es: string, en: string, paso?: string, campo?: "promo"): RespPublicar => ({ ok: false, mensaje: { es, en }, paso, ...(campo ? { campo } : {}) });
@@ -152,6 +158,10 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     `select status = 'on' and not ($2 = any(off_cities)) as ok, onb->'horario' as h from categories where id = $1`, [d.cat, loc.ciudad])).rows[0] : null;
   if (d.cat && !kc?.ok) return no("Esa categoría no está disponible en tu ciudad. Elige otra.", "That category isn’t available in your city. Pick another one.", "B1");
   if (!Array.isArray(d.days) && d.cat && d.cat !== "NEG-FE") d.days = plantillaHoras(kc?.h) ?? null;
+  // CA-5 · Una categoría (que no es Auto) con el catálogo encendido: sus artículos son filas reales de items (lib/onb/alta-catalogo.ts), no la lista de
+  // datos.ts; D1 lo revisa el alta común con las plantillas de la base. Dentro de la transacción se vuelve a leer «for share»: si cambió, no se publica.
+  const catOn = !!d.cat && d.cat !== "NEG-AUTO" && (await catalogoOn(db(), d.cat));
+  d.altaCat = catOn; // lo decide el servidor (nunca lo que mande la pantalla): D1 lo revisa okAuto y, al publicar, altaCatalogo con la base
   for (const p of SEQ) if (!okPaso(p, d)) return no("Falta algo en este paso.", "Something is missing in this step.", p);
   const op = opOf(d), dv = derive(d), o = ownDe(d), its = itemsDe(d);
   // Fotos: tienen que ser de esta persona, subidas por ella y visibles.
@@ -184,20 +194,21 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   const tel = (await db().query<{ phone: string }>(`select phone from users where id = $1`, [me.id])).rows[0]?.phone ?? null;
   const operacion = op === "casa" ? "casa" : op === "ambos" ? "ambos" : op === "rento" ? "rento" : "local";
   // E-1 (cambio 5) · Auto ya no escribe category_attrs.items: sus servicios son filas reales de items (lib/onb/alta-auto.ts).
-  const productos = auto ? [] : its.map((it) => ({ name: it.n[0], ne: it.n[1], price: Number(it.p) || 0, unit: it.u || "fijo", dur: Number(it.dur) || 0, desc: descEs(it) }));
-  const attrs = { onb: { op, own: o, tool: dv.tool ?? {}, cx: dv.cx ?? {}, mods: dv.mods ?? {}, via: d.via, trial: { until: fin.toISOString(), days: dias, promo: promoOk ? promo!.code : null } }, ...(auto ? {} : { items: productos }) };
+  const productos = auto || catOn ? [] : its.map((it) => ({ name: it.n[0], ne: it.n[1], price: Number(it.p) || 0, unit: it.u || "fijo", dur: Number(it.dur) || 0, desc: descEs(it) }));
+  const attrs = { onb: { op, own: o, tool: dv.tool ?? {}, cx: dv.cx ?? {}, mods: dv.mods ?? {}, via: d.via, trial: { until: fin.toISOString(), days: dias, promo: promoOk ? promo!.code : null } }, ...(auto || catOn ? {} : { items: productos }) };
   // E-1 · La zona de un taller va de 10 a 30 millas (las del panel, Tu herramienta).
   const zona = needZone(op) ? (auto ? zonaAuto(zoneOf(d)) : Math.max(1, Math.min(100, zoneOf(d)))) : null;
   const base = NN(d.name).replace(/ /g, "-").slice(0, 60) || "negocio";
   const nombreYo = [me.first_name, me.last_name].filter(Boolean).join(" ") || me.nick || "Dueño";
   const minutos = d.t0 ? Math.max(1, Math.round((Date.now() - Number(d.t0)) / 60000)) : 0;
   const acepta = await contextoAceptar();
-  let id: string;
+  let id: string, creados = 0;
   try { // E-1 · fuera del de las fotos: «ya publicado» (otro toque) y el alta de Auto que no se pudo hacer (todo se deshizo)
   try { id = await tx(async (c) => {
     // E-1 (cambio 11) · Un candado por persona: dos toques de «Publicar» no crean dos negocios; el segundo ve el primero y lo devuelve.
     await c.query(`select pg_advisory_xact_lock(hashtext('publicar:' || $1::text))`, [me.id]);
     if ((await c.query(`select 1 from onboarding_drafts where user_id = $1 and completed_at is not null and business_id is not null for update`, [me.id])).rowCount) throw new YaPublicado();
+    if (d.cat && !auto && (await catalogoOn(c, d.cat, true)) !== catOn) throw new AltaCatNo("Tu categoría cambió mientras publicabas. Revisa lo que vendes.", "Your category changed while you were publishing. Check what you sell.", "D1");
     let slug = base;
     for (let i = 2; (await c.query(`select 1 from businesses where id = $1`, [slug])).rowCount; i++) slug = `${base}-${i}`;
     await c.query(
@@ -276,6 +287,8 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
       await altaAuto(c, { negocio: slug, ciudad: loc.ciudad, actor: me.id, op, zona, tpls: dIn.tpls, cust: d.cust.map((x) => ({ n: x.n })), esp: dIn.esp, tool: dIn.tool,
         tiene: Array.isArray(own0.has) ? (own0.has as unknown[]).map(String) : [] });
     }
+    // CA-5 · Otra categoría encendida: sus sugeridos y lo que agregó, filas reales sin precio y sin vender (el mismo alta común).
+    if (catOn) creados = await altaCatalogo(c, { cat: d.cat!, negocio: slug, ciudad: loc.ciudad, actor: me.id, op: op ?? "local", tpls: dIn.tpls, cust: d.cust.map((x) => ({ n: x.n, p: Number(x.p) || 0 })) });
     if (op === "rento" && d.join)
       await c.query(`insert into business_members (business_id, user_id, kind, display_name, status, phone) select $1, $2, 'renter', $3, 'requested', $4 where exists (select 1 from businesses where id = $1 and status = 'active')`, [d.join, me.id, d.name, tel]);
     await c.query(
@@ -284,17 +297,23 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
       [me.id, JSON.stringify({ ...d, cover: null, gallery: [] }), promoOk ? promo!.code : null, slug]);
     return slug;
   }); } catch (e) { if (e instanceof FotoNoAdjunta) return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again.", "F1"); throw e; }
-  } catch (e) { if (e instanceof YaPublicado) return publicadoDe(me.id); if (e instanceof AltaAutoNo) return no(e.es, e.en, e.paso); throw e; }
+  } catch (e) { if (e instanceof YaPublicado) return publicadoDe(me.id); if (e instanceof AltaAutoNo || e instanceof AltaCatNo) return no(e.es, e.en, e.paso); throw e; }
   await evento("publicar_negocio", { ref: id, ciudad: loc.ciudad, userId: me.id, props: { cat: d.cat } });
   // 9n-2 · Quien pidió rentar un espacio: el dueño se entera (Lo que te avisamos › Equipo) para aceptarlo o no desde Tu página › Equipo.
   if (op === "rento" && d.join) await (await import("@/lib/avisos")).avisarNegocio(d.join, "biz_equipo_pide", { nombre: d.name }, { href: `/panel/${d.join}/pagina/equipo`, ref: ["business", d.join] });
-  return { ok: true, negocio: { id, nombre: d.name, minutos, hasta, items: productos.length, fotos: fotos.length, ...(auto ? { sigue: await loQueSigue(id) } : {}) } };
+  return { ok: true, negocio: { id, nombre: d.name, minutos, hasta, items: catOn ? creados : productos.length, fotos: fotos.length, ...(auto ? { sigue: await loQueSigue(id) } : catOn ? { sigue: await sigueCatalogo(id) } : {}) } };
 }
 
 /* E-1 · Las especialidades de Auto con su perfil y sus servicios sugeridos (Catálogo › Experiencia y servicios): la pantalla los pide al elegir Auto. */
 // solo lectura
 export async function sugeridosAuto() {
   return datosAlta();
+}
+/* CA-5 · Lo mismo para cualquier categoría: null si no tiene el catálogo encendido (la pantalla sigue con la lista de siempre). */
+// solo lectura
+export async function sugeridosCatalogo(cat: string) {
+  if (typeof cat !== "string" || !/^NEG-[A-Z]+$/.test(cat)) return null;
+  return datosAltaCat(cat);
 }
 
 /* Código de promotor (F1): lo valida el servidor (promo_codes, 9h). El de un promotor no vale para su propia cuenta. */

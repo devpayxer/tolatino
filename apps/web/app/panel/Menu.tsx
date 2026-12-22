@@ -47,6 +47,7 @@ const img = (i: MItem): Partial<Fila> => (i.photos[0] ? { img: `url("${i.photos[
 /* Horario por defecto de un horario propio: lo que abre el negocio (mAvDef). */
 const avDef = (c: Ctx): Av => { const h = c.d.horas.find((z) => z.on), f = h ? Math.round(h.a * 60) : 660, t = h ? Math.round((h.two ? h.b2 : h.b) * 60) : 1260; return { f, t: t > f ? t : f + 60, d: [0, 1, 2, 3, 4, 5, 6] }; };
 const usos = (M: MenuPanel, gid: string) => M.items.filter((i) => i.grp.includes(gid));
+import { ponPrecioNota, ponPrecioTag, sugeridosCatBloques } from "./SugeridosCat";
 const N = (c: Ctx) => c.menu!;
 /* La pestaña Menú de la ficha (con carrito) está desde el bloque 2b: el módulo dice «EN TU PÁGINA». */
 const MENU_EN_FICHA = true;
@@ -139,8 +140,11 @@ function mRow(c: Ctx, M: MenuPanel, i: MItem): Fila {
     i.shop?.edad ? E2("21+ · SOLO EN LA TIENDA", "21+ · IN STORE ONLY") : i.shop?.tienda ? E2("SOLO EN LA TIENDA", "IN STORE ONLY") : null, i.shop?.ebt ? "EBT" : null,
     i.rest ? E2("NO VA CON DOORDASH", "NOT BY DOORDASH") : null].filter(Boolean).join(" · ");
   const tag = i.hidden ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : i.ago ? E2("AGOTADO", "SOLD OUT") : !i.sell ? E2("SOLO CATÁLOGO", "CATALOG ONLY") : isLow ? E2(`QUEDAN ${i.left}`, `${i.left} LEFT`) : null;
+  const pp = i.hidden ? null : ponPrecioTag(c, M.sug, i.id); // CA-5 · de una plantilla y sin precio: no sale hasta tenerlo
   const o: Fila = { key: i.id, ...img(i), imgW: "56px", t: i.name.es, s: i.desc.es || E2("Sin descripción", "No description"), m: meta || undefined, mFg: i.ago ? "var(--tl-danger)" : undefined, r: `${fp(i.cents)}${i.shop?.k === "peso" ? "/lb" : ""}`, tag, tone: i.hidden || i.ago ? "danger" : isLow ? "ink" : "neutral", dim: (i.ago || i.hidden) && !sel };
+  if (pp) Object.assign(o, pp, { r: undefined }); // sin precio no se enseña «$0» ni el interruptor de agotado: no hay nada que agotar todavía
   if (sel) { const tgl = () => c.setUi({ msel: on ? sel.filter((x) => x !== i.id) : [...sel, i.id] }); return { ...o, sel: { on, onClick: tgl }, onClick: tgl, chev: false, ...(on ? { bd: "1.5px solid var(--tl-ink)" } : {}) }; }
+  if (pp) return { ...o, onClick: () => c.det(`item:${i.id}`) };
   const ask = ui.mAsk === i.id;
   return { ...o, tgOn: !i.ago, onTg: () => (i.ago ? c.run(() => platoAgotar(c.d.id, i.id, false, "hoy"), E2(`«${i.name.es}» se puede pedir otra vez.`, `“${i.name.es}” can be ordered again.`)) : c.setUi({ mAsk: ask ? null : i.id })),
     onClick: () => c.det(`item:${i.id}`),
@@ -152,6 +156,7 @@ function mRow(c: Ctx, M: MenuPanel, i: MItem): Fila {
 function itemsV(c: Ctx, M: MenuPanel): (Bloque | null)[] {
   const { E2, ui, d } = c, q = norm(ui.mq || ""), f = ui.mf || "all", sel: string[] | null = ui.msel ?? null, out: (Bloque | null)[] = [];
   const nFix = M.items.filter(fix).length;
+  out.push(ponPrecioNota(c, M.sug, M.mod));
   if (nFix && f !== "fix" && !sel) { const np = M.items.filter((i) => !i.photos.length).length, ne = M.items.filter((i) => !i.name.en).length, nd = M.items.filter((i) => !i.desc.es).length;
     out.push({ type: "note", tone: "info", icon: "image", t: [np ? E2(`${np} sin foto`, `${np} without photo`) : null, ne ? E2(`${ne} sin nombre en inglés`, `${ne} without English name`) : null, nd ? E2(`${nd} sin descripción`, `${nd} without description`) : null].filter(Boolean).join(" · ") + E2(". Con foto y descripción se piden más.", ". With a photo and description they sell more."), cta: E2("Ver", "See"), onCta: () => c.setUi({ mf: "fix" }) }); }
   out.push({ type: "search", val: ui.mq || "", ph: E2("Buscar en tu menú", "Search your menu"), onChange: (x) => c.setUi({ mq: x }), onClear: () => c.setUi({ mq: "" }), link: sel ? E2("Listo", "Done") : E2("Seleccionar", "Select"), linkOn: !!sel, onLink: () => c.setUi({ msel: sel ? null : [], mAsk: null, mBulk: null, mOrdC: null }) });
@@ -175,6 +180,7 @@ function itemsV(c: Ctx, M: MenuPanel): (Bloque | null)[] {
   }
   if (!M.sections.length) out.push({ type: "empty", icon: "restaurant", t: E2("Tu menú está vacío", "Your menu is empty"), s: E2("Crea una categoría (ej. Almuerzo) y agrega tu primer plato.", "Create a category (e.g. Lunch) and add your first item."), cta: E2("Nueva categoría", "New category"), onCta: () => c.det("mcat:new") });
   else if (!any) out.push({ type: "empty", icon: "search", t: E2("Nada con esa búsqueda", "Nothing matches"), s: "", cta: E2("Ver todo", "Show all"), onCta: () => c.setUi({ mq: "", mf: "all" }) });
+  if (!sel && !q && f === "all") out.push(...sugeridosCatBloques(c, M.sug, M.mod));
   if (!d.pro) out.push({ type: "note", tone: "warn", t: E2(`Con Free se ven ${d.itemsFree} platos en tu página y hasta ${d.tope} pedidos en línea al mes.`, `On Free, ${d.itemsFree} items show on your page and up to ${d.tope} online orders a month.`) });
   return out;
 }
@@ -182,7 +188,9 @@ function itemsV(c: Ctx, M: MenuPanel): (Bloque | null)[] {
 function bulkB(c: Ctx, M: MenuPanel, vis: MItem[]): Bloque {
   const { E2, ui } = c, sel: string[] = ui.msel ?? [], n = sel.length, mb: string | null = ui.mBulk ?? null;
   const done = (t: string) => () => c.setUi({ msel: [], mBulk: null });
-  const lote = (op: string, val: string | undefined, t: string) => c.run(() => platosLote(c.d.id, sel, op, val), t, done(t));
+  const lote = (op: string, val: string | undefined, t: string) => c.run(() => platosLote(c.d.id, sel, op, val),
+    // Lo que quedó sin tocar por no tener precio lo dice el servidor (r.fuera, r.aviso): nunca «Listo en todos» si no fue así.
+    (r) => (r.fuera ? `${E2(`Listo en ${n - r.fuera}.`, `Done on ${n - r.fuera}.`)} ${E2(r.aviso.es, r.aviso.en)}` : t), done(t));
   const A = (k: string, l: string, icon: string, fn: () => void) => ({ l, icon, on: mb === k, off: !n, onClick: () => { if (n) fn(); } });
   const tog = (k: string) => () => c.setUi({ mBulk: mb === k ? null : k });
   let sub: { l: string; danger?: boolean; onClick: () => void }[] = [], subK = "";

@@ -1,31 +1,26 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
+import { TIPO_SQL } from "./tipo-negocio";
 import { db } from "./db";
-import type { HerrTrans, KindTrans, SalidaHoy } from "./transporte-comun";
+import { tipoDe } from "./tipo-negocio-comun";
+import { KINDS_TRANS, type HerrTrans, type KindTrans, type SalidaHoy } from "./transporte-comun";
 
 /* Transporte (Fase 4 · bloque 4w). Plan: docs/diseno/plan/fase4-fiestas-transporte.md §2 y §4w. Diseño: neg-trans.js,
    neg-trans-listing.js, neg-trans-kind.js (kind por subcategoría), dash2-cat.js TOOLS['NEG-TRANS'].
-   - El tipo del negocio sale de sus subcategorías (el Super Admin lo puede forzar). Decide el título y los bloques de Tu herramienta.
+   - El tipo del negocio sale de la base (subcategories.business_type, CA-3; el Super Admin lo puede forzar). Decide el título y los bloques de Tu herramienta.
    - Las salidas de cada día (trip_runs) se crean al vuelo para los servicios por asiento. «Quedan» = asientos − vendidos en la
      oficina − reservados en la app: se deriva, nunca se escribe a mano.
    - Los filtros de Buscar (viaje, envío, precio cerrado, disponible hoy, equipaje, cruza estados, asiento de niño, rampa) salen de
      aquí y de los servicios; «Disponible hoy» vence a medianoche de la ciudad. */
 type Q = Pool | PoolClient;
-const KS: [string, KindTrans][] = [["Camioneta de larga distancia", "van"], ["Viajes entre estados", "van"], ["Shuttle entre ciudades", "van"], ["Traslado al aeropuerto", "air"], ["Chofer privado", "air"],
-  ["Envíos a Latinoamérica", "caja"], ["Camión de mudanza con chofer", "mud"], ["Traslados médicos y de adultos mayores", "med"], ["Transporte escolar", "escolar"], ["Transporte de empleados", "emp"],
-  ["Transporte de trabajadores", "emp"], ["Viajes locales", "taxi"], ["Conductor designado", "taxi"], ["Grúas", "grua"], ["Renta de autos", "renta"], ["Renta de camionetas", "renta"], ["Renta de remolques", "renta"],
-  ["Camión de caja y hotshot", "cdl"], ["Tráiler y transporte CDL", "cdl"], ["Traslado de maquinaria", "cdl"], ["Traslado de vehículos", "cdl"], ["Traslado de botes y casas rodantes", "cdl"],
-  ["Carga y flete", "mud"], ["Repartidor y mensajería", "courier"], ["Mensajería el mismo día", "courier"], ["Entrega de compras", "courier"], ["Repartidor de comida", "courier"], ["Reparto en moto", "courier"], ["Mensajería en bicicleta", "courier"]];
 
 export async function kindTrans(negocio: string, c: Q = db()): Promise<{ kind: KindTrans; forzado: boolean } | null> {
-  const r = (await c.query<{ cat: string; ov: KindTrans | null; subs: string[] }>(
-    `select b.category_id as cat, s.kind_override as ov,
-            coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs
+  const r = (await c.query<{ cat: string; ov: KindTrans | null; tipo: string | null }>(
+    `select b.category_id as cat, s.kind_override as ov, ${TIPO_SQL()} as tipo
        from businesses b left join trans_settings s on s.business_id = b.id where b.id = $1`, [negocio])).rows[0];
   if (!r || r.cat !== "NEG-TRANS") return null;
-  if (r.ov) return { kind: r.ov, forzado: true };
-  for (const n of r.subs) { const m = KS.find((x) => x[0] === n); if (m) return { kind: m[1], forzado: false }; }
-  return { kind: "taxi", forzado: false };
+  const kind = tipoDe(KINDS_TRANS, r.tipo, r.ov, "taxi");
+  return { kind, forzado: !!r.ov && kind === r.ov };
 }
 
 /* Las salidas de un día de los servicios por asiento (se crean si faltan; nunca se borran). */

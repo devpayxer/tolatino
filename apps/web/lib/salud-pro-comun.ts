@@ -1,17 +1,15 @@
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { usd } from "./dinero-comun";
+import { tipoDe } from "./tipo-negocio-comun";
 /* Doctores y Profesionales · lo que comparten servidor y panel (4h-2, fase4-salud-pro.md §6). Sin acceso a la base.
-   Tipo de profesional (neg-pro-kind.js kind): sale de la primera subcategoría. Los legales llevan licencias, «lo que no
+   Tipo de profesional (neg-pro-kind.js kind): sale de la base (CA-3: subcategories.business_type). Los legales llevan licencias, «lo que no
    haces» y EL TOTAL, POR ESCRITO; los demás, días de entrega, garantía, presupuesto antes o las compañías con que trabajan. */
 export type Bi = { es: string; en: string };
 export type ProKind = "inm" | "doc" | "tax" | "injury" | "penal" | "fam" | "law" | "fin" | "seg" | "repair" | "print" | "money" | "biz" | "digital" | "ofic" | "build" | "svc";
-const PK: [number, number, ProKind][] = [[1, 2, "inm"], [3, 3, "doc"], [4, 4, "law"], [5, 6, "fam"], [7, 8, "penal"], [9, 10, "injury"], [11, 12, "law"], [13, 13, "fam"], [14, 14, "penal"],
-  [15, 18, "doc"], [19, 24, "tax"], [25, 26, "biz"], [27, 30, "seg"], [31, 33, "money"], [34, 37, "fin"], [38, 38, "digital"], [39, 41, "print"], [42, 45, "digital"], [46, 48, "repair"],
-  [49, 50, "biz"], [51, 53, "svc"], [54, 55, "biz"], [56, 59, "build"], [60, 60, "ofic"]];
-export function proKind(subs: string[]): ProKind {
-  for (const s of subs ?? []) { const m = /^NEG-PRO-(\d{2})$/.exec(s); if (!m) continue; const n = Number(m[1]), r = PK.find((x) => n >= x[0] && n <= x[1]); if (r) return r[2]; }
-  return "law";
-}
+export const KINDS_PRO: ProKind[] = ["inm", "doc", "tax", "injury", "penal", "fam", "law", "fin", "seg", "repair", "print", "money", "biz", "digital", "ofic", "build", "svc"];
+/* CA-3 · El tipo sale de la base (subcategories.business_type, tipo_negocio en lib/tipo-negocio.ts); aquí solo se valida. Como las otras 8
+   categorías, solo cuentan sus subcategorías vivas (antes, los ids tal cual): ver la nota de TIPO_SQL. */
+export const proKind = (tipo: string | null | undefined): ProKind => tipoDe(KINDS_PRO, tipo, null, "law");
 export const PRO_LEGAL: ProKind[] = ["inm", "doc", "tax", "injury", "penal", "fam", "law", "fin"];
 /* Valores de partida por tipo (neg-pro-kind.js DEF); los demás tipos: 2 días, sin garantía, presupuesto antes. */
 export const PRO_DEF: Partial<Record<ProKind, { days: number; warr: number; est: boolean }>> = {

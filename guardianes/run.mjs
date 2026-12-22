@@ -3105,10 +3105,18 @@ const guardianes = {
      (1) Los servicios sugeridos NO llevan precio (el fundador: ningún dato «del aire»; el precio lo pone el negocio); (2) cada acción del Super Admin
      sobre perfiles y plantillas pasa por hacer() (permiso del Catálogo), valida en el servidor, deja su renglón de auditoría y no borra nada; (3) el
      panel solo liga un servicio a una subcategoría del PROPIO negocio y a una forma de cobrar de su perfil; (4) la lectura del catálogo es solo de
-     servidor; (5) la migración de contenido es la que sale de packages/db/catalogo/<rubro>.json (nadie la edita a mano). Al revés: alrevesCatalogoSub. */
+     servidor; (5) la migración de contenido es la que sale de packages/db/catalogo/<categoría>.json (nadie la edita a mano). Al revés: alrevesCatalogoSub.
+     21 dic (CA-2b, plan «catalogo-abierto» cambios 7, 11 y 15) · Lo mismo para TODA categoría, sin nombrar ninguna: (6) cada acción abre la subcategoría con
+     abrir(), que lee categories.catalog_on «for share» DENTRO de la transacción y bloquea en el orden único (categoría → familias → subcategoría); perfil,
+     agregar y editar no siguen con la experiencia apagada; (7) el perfil se valida contra las familias ENCENDIDAS de su categoría y contra lo que ella
+     acepta (formas de cobrar, ask, biz_fields: lib/catalogo-kinds.ts, server-only, la única lista), y la plantilla contra el perfil y las clases de su
+     categoría; (8) lo común (catalogo-sub.ts, catalogo-sub-comun.ts) no tiene nada de una categoría: sin lista fija de familias, sin
+     CATEGORIAS_CON_EXPERIENCIA en ningún lado. Que ningún perfil use una familia apagada o ajena lo mira la base (disparador de 0519) y la prueba
+     pruebas/e2e/cat-abierto-motor.cjs (el guardián no tiene base). */
   catalogoPorSubcategoria() {
     const G = "catalogoPorSubcategoria", M = "packages/db/migrations/0484_catalogo_por_subcategoria.sql", AS = "apps/web/app/admin/acciones-catalogo-sub.ts", AO = "apps/web/app/panel/acciones-oficios.ts", L = "apps/web/lib/catalogo-sub.ts", GEN = "scripts/catalogo/generar.mjs";
-    for (const f of [M, AS, AO, L, GEN]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del catálogo por subcategoría");
+    const LC = "apps/web/lib/catalogo-sub-comun.ts", LK = "apps/web/lib/catalogo-kinds.ts";
+    for (const f of [M, AS, AO, L, GEN, LC, LK]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del catálogo por subcategoría");
     const m = readFileSync(M, "utf8").replace(/^\s*--.*$/gm, ""), tabla = /create table if not exists service_templates \(([\s\S]*?)\n\);/.exec(m)?.[1] ?? "";
     if (!tabla) falla(G, M, 0, "no encuentro la tabla service_templates");
     if (/\b(price|cents|precio)\w*\b/i.test(tabla)) falla(G, M, 0, "un servicio sugerido no lleva precio: el precio lo pone el negocio");
@@ -3124,8 +3132,28 @@ const guardianes = {
       if (!/await auditar\(c, \{ actor: s\.id,/.test(c)) falla(G, AS, 0, `«${a}» cambia el catálogo sin su renglón de auditoría`);
       if (!/motivo/.test(c.split("\n")[1] ?? "")) falla(G, AS, 0, `«${a}» no pide motivo`);
     }
-    if (!/validarPerfil\(KINDS\[rubro\], /.test(cuerpoFn(as, "perfilGuardar"))) falla(G, AS, 0, "perfilGuardar no valida el perfil en el servidor con las formas de cobrar del rubro");
-    for (const a of ["plantillaAgregar", "plantillaEditar"]) if (!/validarPlantilla\(p\.kinds, /.test(cuerpoFn(as, a))) falla(G, AS, 0, `«${a}» no valida la plantilla con las formas de cobrar del perfil`);
+    if (!/validarPerfil\(x\.reglas, /.test(cuerpoFn(as, "perfilGuardar"))) falla(G, AS, 0, "perfilGuardar no valida el perfil en el servidor con las reglas de su categoría (abrir: familias encendidas y catalogo-kinds.ts)");
+    for (const a of ["plantillaAgregar", "plantillaEditar"]) if (!/validarPlantilla\(\{ kinds: p\.kinds, modulos: \w+\.modulos \}, /.test(cuerpoFn(as, a))) falla(G, AS, 0, `«${a}» no valida la plantilla con las formas de cobrar del perfil y las clases de su categoría`);
+    // CA-2b · abrir(): catalog_on «for share» en la transacción y el orden único de bloqueos (categoría → familias → subcategoría), sin nombrar categorías.
+    const ab = cuerpoFn(as, "abrir"), iCat = ab.search(/from categories where id = \$1 for share/), iFam = ab.search(/from catalog_families where category_id = \$1 and status = 'on'[^`]*for share/), iSub = ab.indexOf("verK(c, sub)");
+    if (!/select catalog_on as on/.test(ab) || iCat < 0) falla(G, AS, 0, "abrir() debe leer categories.catalog_on con «for share» dentro de la transacción");
+    if (iFam < 0) falla(G, AS, 0, "abrir() debe leer (for share) las familias encendidas de la categoría: con ellas se valida el perfil");
+    if (iCat >= 0 && iFam >= 0 && !(iCat < iFam && iFam < iSub)) falla(G, AS, 0, "abrir() bloquea fuera del orden único del plan: categoría → familias → subcategoría");
+    if (!/reglas: \{ \.\.\.reglasDe\(x\.cat\), familias \}/.test(ab)) falla(G, AS, 0, "abrir() debe armar las reglas con reglasDe (lib/catalogo-kinds.ts) y las familias leídas");
+    for (const [a, v] of [["perfilGuardar", "x"], ["plantillaAgregar", "k"], ["plantillaEditar", "ab"]]) {
+      const c = cuerpoFn(as, a);
+      if (!new RegExp(`const ${v} = await abrir\\(c, `).test(c) || !new RegExp(`if \\(!${v}\\.on\\) return sinExperiencia\\(E2\\);`).test(c)) falla(G, AS, 0, `«${a}» sigue con la experiencia de la categoría apagada (catalog_on) o sin abrir()`);
+    }
+    if (/NEG-[A-Z]+/.test(as)) falla(G, AS, 0, "las acciones del catálogo no nombran categorías: lo que acepta cada una vive en lib/catalogo-kinds.ts y en la base");
+    const lk = readFileSync(LK, "utf8"), l = sinComent(L), lc = sinComent(LC);
+    if (!/^import "server-only";/.test(lk)) falla(G, LK, 0, "lo que acepta cada categoría se lee solo en el servidor");
+    const vp = cuerpoFn(l, "validarPerfil");
+    if (!/!r\.familias\.includes\(familia\)/.test(vp) || !/!r\.kinds\.includes\(k\)/.test(vp) || !/!r\.biz\.includes\(x\)/.test(vp) || !/r\.ask\.includes\(k\)/.test(vp)) falla(G, L, 0, "validarPerfil debe validar familia, formas de cobrar, ask y biz_fields contra las reglas de la categoría");
+    if (!/!r\.modulos\.includes\(mod\)/.test(cuerpoFn(l, "validarPlantilla"))) falla(G, L, 0, "validarPlantilla debe aceptar solo las clases de plantilla (servicio, plato, producto) de su categoría");
+    const autoEnL = /NEG-AUTO|\bFAMILIAS\s*=|\bESP\b/.test(l);
+    if (autoEnL || /NEG-AUTO|\bMARCAS\b|\bESP\b|FAMILIA_PUB|TIPOS_VEH/.test(lc)) falla(G, autoEnL ? L : LC, 0, "lo común del catálogo no tiene nada de una categoría (lo de vehículo va en catalogo-auto-comun.ts; las familias, en catalog_families)");
+    for (const f of lanzar("git", ["grep", "-l", "--untracked", "CATEGORIAS_CON_EXPERIENCIA", "--", "apps/web"], { encoding: "utf8" }).stdout.split("\n").filter(Boolean))
+      falla(G, f, 0, "CATEGORIAS_CON_EXPERIENCIA ya no existe: la experiencia se enciende por categoría en categories.catalog_on");
     const ao = sinComent(AO);
     if (!/from businesses where id = \$1 and subcategory_ids @> array\[\$2\]/.test(ao)) falla(G, AO, 0, "un servicio se liga a una subcategoría que no es del negocio");
     if (!/if \(perfil && !perfil\.kinds\.includes\(v\.v\.k\)\) return no\(/.test(ao)) falla(G, AO, 0, "un servicio nuevo acepta una forma de cobrar que no es de su subcategoría");
@@ -3133,8 +3161,6 @@ const guardianes = {
     // Revisión del 18 dic: un servicio que nace de una plantilla trae SU precio (el servidor lo exige), y solo se liga a una especialidad encendida.
     if (!/return no\("Ponle tu precio\.", "Set your price\."\)/.test(ao)) falla(G, AO, 0, "un servicio sugerido se guarda sin precio");
     if (!/from subcategorias_vivas where id = \$1 for share/.test(ao)) falla(G, AO, 0, "un servicio se liga a una especialidad apagada");
-    // El Super Admin: encender una plantilla respeta las formas de cobrar del perfil, y la experiencia por subcategoría solo existe en las categorías habilitadas.
-    if (!/CATEGORIAS_CON_EXPERIENCIA/.test(cuerpoFn(as, "perfilGuardar")) || !/CATEGORIAS_CON_EXPERIENCIA/.test(cuerpoFn(as, "plantillaAgregar"))) falla(G, AS, 0, "se puede crear una experiencia por subcategoría en una categoría que no la tiene habilitada");
     if (!/^import "server-only";/.test(readFileSync(L, "utf8"))) falla(G, L, 0, "la lectura del catálogo por subcategoría es solo de servidor");
     for (const j of readdirSync("packages/db/catalogo").filter((x) => x.endsWith(".json"))) {
       const r = lanzar(process.execPath, [GEN, j.replace(/\.json$/, ""), "--revisar"], { encoding: "utf8" });
@@ -3198,24 +3224,50 @@ const guardianes = {
      la sección, trade_settings y booking_policies; guarda las preguntas del perfil con las MISMAS funciones del panel (espAplicar, herramientaAplicar);
      recalcula los filtros y audita. publicar() lo hace dentro de su transacción, con el candado de la persona (dos toques = un negocio). Al revés: alrevesAutoE1. */
   altaConServicios() {
-    const G = "altaConServicios", AA = "apps/web/lib/onb/alta-auto.ts", PA = "apps/web/app/(app)/publica/acciones.ts", AO = "apps/web/app/panel/acciones-oficios.ts";
-    for (const f of [AA, PA, AO]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del alta de Auto");
-    const aa = sinComent(AA), alta = cuerpoFn(aa, "altaAuto"), pl = cuerpoFn(aa, "plantillasAlta");
-    if (!/insert into items \(business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, sell, sort, subcategory_id, template_id\)/.test(alta)) falla(G, AA, 0, "altaAuto no crea filas de items con su subcategoría y su plantilla");
-    if (!/where t\.status = 'on'/.test(pl) || !/join subcategorias_vivas v/.test(pl)) falla(G, AA, 0, "plantillasAlta: solo plantillas encendidas de subcategorías vivas (el Super Admin las controla)");
-    if (!/filter\(\(i\) => ID\.test\(i\) && porId\.has\(i\)\)/.test(alta)) falla(G, AA, 0, "altaAuto toma ids de plantilla que no salen de la base (la pantalla no manda)");
-    if (!/if \(!p \|\| !p\.kinds\.includes\(t\.k\)\) continue;/.test(alta) || !/wPorPerfil\(ubic, a\)\.ok/.test(alta)) falla(G, AA, 0, "altaAuto no aplica la forma de cobrar del perfil ni dónde se hace (wPorPerfil)");
+    const G = "altaConServicios", AA = "apps/web/lib/onb/alta-auto.ts", AC = "apps/web/lib/onb/alta-catalogo.ts", PA = "apps/web/app/(app)/publica/acciones.ts", AO = "apps/web/app/panel/acciones-oficios.ts",
+      AG = "apps/web/app/panel/acciones-sugeridos.ts";
+    for (const f of [AA, AC, PA, AO, AG]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del alta del catálogo");
+    // CA-5 · Las piezas comunes (lib/onb/alta-catalogo.ts) las usan Auto y toda categoría con catalog_on: filas reales, solo plantillas de la base, encendidas.
+    const ac = sinComent(AC), insF = cuerpoFn(ac, "insertarFilas"), pl = cuerpoFn(ac, "plantillasCat"), pd = cuerpoFn(ac, "pedidasDe"), dn = cuerpoFn(ac, "dondeOficio"), mo = cuerpoFn(ac, "motorSvc"),
+      ag = cuerpoFn(ac, "altaCatalogo"), con = cuerpoFn(ac, "catalogoOn"), sg = cuerpoFn(ac, "agregarSugerido"), vm = cuerpoFn(ac, "verMotor"), fc = cuerpoFn(ac, "formaCobrable");
+    if (!/insert into items \(business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, unit, shop_kind, sell, sort, subcategory_id, template_id\)/.test(insF)
+      || !/insert into item_sections \(business_id, module, name, sort\)/.test(insF)) falla(G, AC, 0, "insertarFilas no crea filas de items con su sección, su subcategoría y su plantilla");
+    if (!/where t\.status = 'on'/.test(pl) || !/join subcategorias_vivas v on v\.category_id = \$1/.test(pl)) falla(G, AC, 0, "plantillasCat: solo plantillas encendidas de subcategorías vivas de SU categoría (el Super Admin las controla)");
+    if (!/filter\(\(i\) => ID\.test\(i\) && porId\.has\(i\)\)/.test(pd)) falla(G, AC, 0, "pedidasDe toma ids de plantilla que no salen de la base (la pantalla no manda)");
+    if (!/wPorPerfil\(ubic, a\)\.ok/.test(dn)) falla(G, AC, 0, "dondeOficio no aplica dónde se hace (wPorPerfil)");
+    if (!/if \(!p \|\| !p\.kinds\.includes\(k\) \|\| !kindsDe\(cat\)\.includes\(k\)\) return null;/.test(mo) || !/const ver = verMotor\(cat, k, a0\);/.test(mo) || !/limpiarSP\(rub, k, cents, a0\)/.test(vm) || !/limpiarFiesta\(k, cents, a0\)/.test(vm))
+      falla(G, AC, 0, "motorSvc no pasa el servicio por la forma de cobrar del perfil y el validador del motor de su categoría");
+    // Arreglo de CA-5 (hallazgo 3) · Una forma que el motor solo admite gratis nunca tendría precio (tienePrecio exige > 0): ni se sugiere ni se crea.
+    if (!/if \(!ver \|\| !formaCobrable\(cat, k, a0\)\) return null;/.test(mo) || !/return \[1000, 10000\]\.some\(\(cents\) => \{ const v = ver\(cents\); return v\.ok && v\.k === k && v\.cents > 0; \}\);/.test(fc)
+      || !/\.rows\.filter\(\(t\) => \(t\.mod === "svc" \? formaCobrable\(cat, t\.k, t\.a\) : t\.mod === editorDe\(cat\)\)\);/.test(pl))
+      falla(G, AC, 0, "el alta o el panel sugieren o crean un servicio cuya forma solo puede ser gratis: quedaría oculto para siempre («Pon el precio» no se puede cumplir)");
+    // Arreglo de CA-5 (hallazgos 1 y 2) · Lo propio del alta (sin plantilla) va con su subcategoría: es lo que lo deja oculto y sin vender a $0 en todo módulo.
+    if (!/filas\.push\(\{ sub: sub0!, tpl: null, mod: modC!,/.test(ag)) falla(G, AC, 0, "altaCatalogo crea lo propio sin su subcategoría: un plato o producto a $0 saldría en la página");
+    if (!/ for share/.test(con) || !/await catalogoOn\(c, x\.cat, true\)/.test(ag) || !/await catalogoOn\(c, b\.cat, true\)/.test(sg)) falla(G, AC, 0, "el alta y el panel leen catalog_on con «for share» dentro de su transacción");
+    if ((ag.match(/if \(filas\.length >= TOPE_ALTA\) break;/g) ?? []).length !== 2 || !/await insertarFilas\(c, x\.negocio, /.test(ag) || !/'alta\.catalogo', 'business'/.test(ag)
+      || (ag.match(/ no\("/g) ?? []).length !== 3 || /return no\(/.test(ag)) falla(G, AC, 0, "altaCatalogo: con tope, por insertarFilas, auditado y sus «no» lanzan (deshacen la publicación)");
+    if (!/pg_advisory_xact_lock\(hashtext\('sugerido:'/.test(sg) || !/from items where business_id = \$1 and template_id = \$2::bigint and removed_at is null/.test(sg) || !/x\.id === String\(tpl\) && x\.mod === mod/.test(sg))
+      falla(G, AC, 0, "agregarSugerido: idempotente (candado y «ya lo ofrece») y solo una plantilla de la base de sus subcategorías y del módulo pedido");
+    if (!/await accesoPanel\(negocio, "cat"\)/.test(readFileSync(AG, "utf8")) || !/'sugerido\.agregar'/.test(readFileSync(AG, "utf8"))) falla(G, AG, 0, "sugeridoAgregar: pide acceso a «Lo que vendes» y deja auditoría");
+    const aa = sinComent(AA), alta = cuerpoFn(aa, "altaAuto");
+    if (!/await plantillasCat\("NEG-AUTO", conPerfil\.map\(\(v\) => v\.id\), c\)/.test(alta) || !/pedidasDe\(T, conPerfil\.map/.test(alta) || !/await insertarFilas\(c, x\.negocio, filas, /.test(alta))
+      falla(G, AA, 0, "altaAuto no usa las piezas comunes del alta (plantillasCat, pedidasDe, insertarFilas)");
+    if (!/if \(!p \|\| !p\.kinds\.includes\(t\.k\)\) continue;/.test(alta) || !/dondeOficio\(p, x\.op, t\.k, t\.a\)/.test(alta)) falla(G, AA, 0, "altaAuto no aplica la forma de cobrar del perfil ni dónde se hace (wPorPerfil)");
     if ((alta.match(/if \(filas\.length >= TOPE_ALTA\) break;/g) ?? []).length !== 2) falla(G, AA, 0, "altaAuto sin tope de servicios (sugeridos y propios)");
-    for (const [re, que] of [[/insert into item_sections \(business_id, module, name, sort\)/, "la sección de cada especialidad"], [/insert into trade_settings \(business_id\)/, "trade_settings"], [/insert into booking_policies \(business_id\)/, "booking_policies"],
+    for (const [re, que] of [[/insert into trade_settings \(business_id\)/, "trade_settings"], [/insert into booking_policies \(business_id\)/, "booking_policies"],
       [/await espAplicar\(c, x\.negocio, esp\)/, "las preguntas del perfil con espAplicar (la función del panel)"], [/await herramientaAplicar\(c, x\.negocio, "NEG-AUTO", tool, x\.actor\)/, "Tu herramienta con herramientaAplicar"],
       [/await recalcularFiltros\(c, x\.negocio\)/, "los filtros recalculados"], [/'alta\.servicios', 'business'/, "su línea en la auditoría"]])
       if (!re.test(alta)) falla(G, AA, 0, `altaAuto no crea ${que}`);
     const pb = cuerpoFn(sinComent(PA), "publicar"), tx0 = pb.indexOf("try { id = await tx(async (c) => {"), lk = pb.indexOf("select pg_advisory_xact_lock(hashtext('publicar:' || $1::text))"), ins = pb.indexOf("insert into businesses (id, city_id"),
-      ya = pb.indexOf("throw new YaPublicado();"), al = pb.indexOf("await altaAuto(c, {"), dr = pb.indexOf("insert into onboarding_drafts (user_id, step, answers, promo_code, completed_at, business_id)");
+      ya = pb.indexOf("throw new YaPublicado();"), al = pb.indexOf("await altaAuto(c, {"), dr = pb.indexOf("insert into onboarding_drafts (user_id, step, answers, promo_code, completed_at, business_id)"),
+      ac2 = pb.indexOf("if (catOn) creados = await altaCatalogo(c, {"), cs = pb.indexOf("(await catalogoOn(c, d.cat, true)) !== catOn) throw new AltaCatNo(");
     if (tx0 < 0 || lk < tx0 || ya < lk || ins < ya) falla(G, PA, 0, "publicar: el candado de la persona y «ya publicado» van al empezar la transacción, antes de crear el negocio");
-    if (al < ins || dr < al || !/if \(e instanceof AltaAutoNo\) return no\(e\.es, e\.en, e\.paso\);/.test(pb) || (alta.match(/ no\("/g) ?? []).length !== 2 || /return no\(/.test(alta)) falla(G, PA, 0, "publicar: el alta de Auto (altaAuto) corre dentro de la transacción y su fallo deshace todo");
+    if (al < ins || dr < al || !/e instanceof AltaAutoNo/.test(pb) || (alta.match(/ no\("/g) ?? []).length !== 2 || /return no\(/.test(alta)) falla(G, PA, 0, "publicar: el alta de Auto (altaAuto) corre dentro de la transacción y su fallo deshace todo");
     if (!/if \(auto && !subIds\.length\) return no\(/.test(pb)) falla(G, PA, 0, "publicar: un taller de Auto sin ninguna especialidad viva no se publica");
-    if (!/\.\.\.\(auto \? \{\} : \{ items: productos \}\)/.test(pb) || !/const productos = auto \? \[\] :/.test(pb)) falla(G, PA, 0, "publicar: Auto no escribe category_attrs.items (sus servicios son filas)");
+    if (!/\.\.\.\(auto \|\| catOn \? \{\} : \{ items: productos \}\)/.test(pb) || !/const productos = auto \|\| catOn \? \[\] :/.test(pb)) falla(G, PA, 0, "publicar: Auto y las categorías con catalog_on no escriben category_attrs.items (son filas)");
+    // CA-5 · Otra categoría encendida: catalog_on se relee «for share» antes de crear el negocio y su alta corre dentro de la misma transacción.
+    if (cs < ya || cs > ins || ac2 < ins || dr < ac2 || !/if \(e instanceof AltaAutoNo \|\| e instanceof AltaCatNo\) return no\(e\.es, e\.en, e\.paso\);/.test(pb)
+      || !/const catOn = !!d\.cat && d\.cat !== "NEG-AUTO" && \(await catalogoOn\(db\(\), d\.cat\)\);/.test(pb)) falla(G, PA, 0, "publicar: el alta del catálogo (altaCatalogo) relee catalog_on «for share» y corre dentro de la transacción; su fallo deshace todo");
     if (/if \(prev\?\.business_id\) return no\(/.test(pb)) falla(G, PA, 0, "publicar: el segundo toque devuelve el negocio ya publicado, no un error");
     if (!/\(\(dv\.amen \?\? \[\]\) as string\[\]\)\.filter\(\(x\) => !\(auto && Object\.hasOwn\(CHIP_ESP, x\)\)\)\.map\(claveAmenidad\)/.test(pb)) falla(G, PA, 0, "publicar: «Sala de espera» y «Te llevan» de un taller van a esp (con la regla del panel), no a amenities (cambio 4)");
     const ao = sinComent(AO);
@@ -3223,33 +3275,148 @@ const guardianes = {
       falla(G, AO, 0, "el panel guarda las preguntas del perfil con una copia de la regla: usa espAplicar y herramientaAplicar (lib/oficios.ts), las mismas del alta");
   },
 
-  /* 21 dic (E-1, cambio 2, dinero) · servicioSinPrecioOculto: un servicio de Auto ligado a una subcategoría y sin precio (lib/oficios.ts tienePrecio) nunca
-     se vende ni sale: el alta lo crea con price_cents = 0 y sell = false; oficioGuardar no lo guarda visible; servicioVisible no lo muestra; SERVICIO_VIVO
-     (fichas, Buscar, reserva) lo deja fuera; y la fuerza del perfil (0509) y los conteos (SERVICIOS_CONTADOS) solo cuentan lo que se ve. Al revés: alrevesAutoE1. */
+  /* 21 dic (E-1, cambio 2, dinero; CA-2a, cambios 1 y 2 de catalogo-abierto) · servicioSinPrecioOculto: un servicio ligado a una subcategoría (o plantilla) de
+     una categoría con catalog_on (0519) y sin precio (lib/oficios.ts tienePrecio) nunca se vende ni sale, y un plato o producto de plantilla a $0 tampoco: el
+     alta de Auto lo crea con price_cents = 0 y sell = false; oficioGuardar no lo guarda visible; servicioGuardar y servicioVisible no lo muestran; SERVICIO_VIVO,
+     PLATO_VIVO y PRODUCTO_MERCADO_VIVO (fichas, Buscar, reserva) leen CON_PRECIO_CATALOGO, con catalogo_encendido (0521, una sola definición); y la fuerza del
+     perfil (0521, el texto de CON_PRECIO_CATALOGO con `i`) y los conteos (SERVICIOS_CONTADOS) solo cuentan lo que se ve, por catalog_on y no por «NEG-AUTO». Al revés: alrevesAutoE1. */
   servicioSinPrecioOculto() {
     const G = "servicioSinPrecioOculto", AA = "apps/web/lib/onb/alta-auto.ts", OF = "apps/web/lib/oficios.ts", VP = "apps/web/lib/visible-publico.ts", AO = "apps/web/app/panel/acciones-oficios.ts",
-      AS = "apps/web/app/panel/acciones-servicios.ts", M = "packages/db/migrations/0509_auto_e1_conteo_servicios.sql";
+      AS = "apps/web/app/panel/acciones-servicios.ts", M = "packages/db/migrations/0521_precio_en_toda_categoria.sql";
     for (const f of [AA, OF, VP, AO, AS, M]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de «sin precio no se vende»");
-    if (!/select \$1, 'svc', r\.sec::bigint, r\.name, r\.descr, 0, r\.dur, r\.k in \('desde', 'cotiza'\), r\.k, r\.a, false, /.test(cuerpoFn(sinComent(AA), "altaAuto"))) falla(G, AA, 0, "el alta crea el servicio con precio o a la venta (debe ser price_cents = 0 y sell = false)");
-    const tp = cuerpoFn(sinComent(OF), "tienePrecio");
-    if (!/: k === "diag" \? c \|\| Number\(x\.alt\) > 0 : c;/.test(tp) || !/return precio && \(k === "grua" \|\| Array\.isArray\(x\.days\) \|\| Number\(dur\) > 0\);/.test(tp)) falla(G, OF, 0, "tienePrecio no exige precio y duración por forma de cobrar");
-    const vp = readFileSync(VP, "utf8"), lv = vp.slice(vp.indexOf("export const SERVICIO_VIVO = "), vp.indexOf("\n", vp.indexOf("export const SERVICIO_VIVO = ")));
-    if (!lv.includes("${AUTO_CON_PRECIO(i)}") || !/export const AUTO_CON_PRECIO = \(i: string\) =>\n\s+`not coalesce\(\$\{i\}\.subcategory_id like 'NEG-AUTO-%' and \$\{i\}\.price_cents <= 0 and /.test(vp)) falla(G, VP, 0, "SERVICIO_VIVO deja salir un servicio de Auto sin precio");
-    if (!/if \(cat === "NEG-AUTO" && sub !== null && p\?\.visible !== false && !tienePrecio\(v\.v\.k, v\.v\.cents, v\.v\.dur, v\.v\.a\)\) return no\(/.test(cuerpoFn(sinComent(AO), "oficioGuardar"))) falla(G, AO, 0, "oficioGuardar guarda visible un servicio de Auto sin precio");
-    const sv = cuerpoFn(sinComent(AS), "servicioVisible"), i = sv.search(/if \(x && !tienePrecio\(x\.k, x\.cents, x\.dur, x\.a\)\) return no\(/), j = sv.indexOf("update items set sell = $3");
-    if (i < 0 || j < 0 || i > j || !/if \(visible\) \{/.test(sv)) falla(G, AS, 0, "servicioVisible muestra un servicio de Auto sin precio («Mostrar» lo dejaría reservable a $0)");
-    if (!/and not coalesce\(i\.subcategory_id like 'NEG-AUTO-%' and i\.price_cents <= 0 and not \(i\.svc_kind = 'diag' and coalesce\(\(i\.svc_attrs->>'alt'\)::int, 0\) > 0\), false\)\)/.test(readFileSync(M, "utf8"))) falla(G, M, 0, "perfil_fuerza cuenta servicios de Auto sin precio (debe ser la regla de SERVICIOS_CONTADOS)");
-    if (!/\$\{SERVICIO_VIVO\("ic"\)\}/.test(vp.slice(vp.indexOf("export const SERVICIOS_CONTADOS")))) falla(G, VP, 0, "SERVICIOS_CONTADOS cuenta servicios que no se ven (debe usar SERVICIO_VIVO)");
-    // Revisión E · El cinturón también en la reserva (visitas.ts servicio: lo que se cobra);
-    // y el camino genérico del panel (servicioGuardar) y «Mostrar» rechazan un servicio de Auto con subcategoría o plantilla sin precio.
+    // CA-5 · El alta (Auto y toda categoría con catalog_on) y «Agregar» un sugerido del panel crean servicio, plato y producto a $0 y sin vender, sin excepción por módulo.
+    const AC = "apps/web/lib/onb/alta-catalogo.ts", acx = existsSync(AC) ? sinComent(AC) : "";
+    if (!/select \$1, r\.mod, r\.sec::bigint, r\.name, r\.descr, 0, r\.dur, coalesce\(r\.k in \('desde', 'cotiza'\), false\), r\.k, case when r\.mod = 'svc' then r\.a else '\{\}'::jsonb end,\s+coalesce\(r\.unit, 'u'\), r\.sk, false,/.test(cuerpoFn(acx, "insertarFilas"))
+      || !/values \(\$1, \$2, \$3::bigint, \$4::jsonb, \$5::jsonb, 0, \$6, coalesce\(\$7 in \('desde', 'cotiza'\), false\), \$7, case when \$2 = 'svc' then \$8::jsonb else '\{\}'::jsonb end,\s+coalesce\(\$9, 'u'\), \$10, false,/.test(cuerpoFn(acx, "agregarSugerido"))
+      || !/await insertarFilas\(c, x\.negocio, filas, /.test(cuerpoFn(sinComent(AA), "altaAuto"))) falla(G, AC, 0, "el alta crea el servicio, plato o producto con precio o a la venta (debe ser price_cents = 0 y sell = false, en todo módulo)");
+    // 22 dic (hallazgo F) · Con la categoría: en toda, precio = price_cents > 0 (o el diagnóstico con alt), la regla de la base; rng, sz y duración, solo en Auto.
+    const tp = cuerpoFn(sinComent(OF), "tienePrecio").replace(/\s+/g, " ");
+    if (!/precio = Number\(cents\) > 0 \|\| \(k === "diag" && Number\(x\.alt\) > 0\); if \(cat !== "NEG-AUTO"\) return precio;/.test(tp)
+      || !/if \(k === "cotiza" && !\(Array\.isArray\(x\.rng\) && x\.rng\[0\] > 0 && x\.rng\[1\] >= x\.rng\[0\]\)\) return false; if \(k === "lav" && !\(Array\.isArray\(x\.sz\) && x\.sz\.length === 3 && x\.sz\.every\(\(v\) => Number\(v\) > 0\)\)\) return false;/.test(tp)
+      || !/return precio && \(k === "grua" \|\| Array\.isArray\(x\.days\) \|\| Number\(dur\) > 0\);/.test(tp)) falla(G, OF, 0, "tienePrecio no es la regla: precio mayor que $0 (o el diagnóstico con alt) en toda categoría, y en Auto además rango, tamaños y duración");
+    const vp = readFileSync(VP, "utf8"), linea = (k) => { const i = vp.indexOf(`export const ${k} = `); return i < 0 ? "" : vp.slice(i, vp.indexOf("\n", i)); };
+    // La regla, una sola vez: precio primero; todo servicio con subcategoría o plantilla. 22 dic (hallazgo E) · No mira si la categoría está encendida:
+    // apagarla dejaba salir y reservar a $0 lo que el alta creó sin precio.
+    const m = /export const CON_PRECIO_CATALOGO = \(i: string\) =>\n\s+`([^`]*)`;/.exec(vp), CP = m ? m[1] : "";
+    if (CP !== "not (${i}.price_cents <= 0 and (${i}.subcategory_id is not null or ${i}.template_id is not null) and not (coalesce(${i}.svc_kind, '') = 'diag' and coalesce((${i}.svc_attrs->>'alt')::int, 0) > 0))")
+      falla(G, VP, 0, "CON_PRECIO_CATALOGO no es «sin precio no sale»: a $0 (salvo el diagnóstico con su precio aparte), todo servicio con subcategoría o plantilla, esté o no encendida su categoría");
+    for (const f of [VP, OF, AO, AS, "apps/web/lib/visitas.ts"]) if (/catalogo_encendido|catalog_on/.test(sinComent(f))) falla(G, f, 0, "«sin precio no se vende» depende de que la categoría esté encendida (catalog_on): apagarla dejaría salir y reservar a $0");
+    const ce = ultimaFn("catalogo_encendido").replace(/\s+/g, " ").trim();
+    if (ce !== "begin return (select c.catalog_on from subcategories s join categories c on c.id = s.category_id where s.id = coalesce(sub, (select t.subcategory_id from service_templates t where t.id = tpl))); end")
+      falla(G, M, 0, "catalogo_encendido no lee catalog_on de la categoría de la subcategoría del artículo (o de su plantilla) por llave primaria, en la tabla (no en la vista: una subcategoría apagada dejaría salir lo suyo a $0)");
+    if (!linea("SERVICIO_VIVO").includes(" and ${CON_PRECIO_CATALOGO(i)}")) falla(G, VP, 0, "SERVICIO_VIVO deja salir un servicio sin precio (falta CON_PRECIO_CATALOGO)");
+    // Platos y productos de plantilla a $0 (cambio 2): la regla del disparador de la 0519, escrita tal cual (sin otro nivel de llamada: sql9u).
+    // Arreglo de CA-5 (0522) · También lo propio del alta: con subcategoría y sin plantilla.
+    for (const k of ["PLATO_VIVO", "PRODUCTO_MERCADO_VIVO"]) if (!linea(k).endsWith(" and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;")) falla(G, VP, 0, `${k} deja salir un plato o producto de plantilla o de subcategoría sin precio`);
+    // El disparador (la última definición en las migraciones) no deja vender a $0 lo de plantilla NI lo de subcategoría, y corre si cambia cualquiera de las dos.
+    let trg = "";
+    for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort()) for (const mm of readFileSync(`packages/db/migrations/${x}`, "utf8").matchAll(/create trigger items_plantilla_sin_precio [\s\S]*?;/g)) trg = mm[0].replace(/\s+/g, " ");
+    if (trg !== "create trigger items_plantilla_sin_precio before insert or update of status, sell, price_cents, template_id, subcategory_id, module, removed_at on items for each row when ((new.template_id is not null or new.subcategory_id is not null) and new.module in ('menu', 'shop')) execute function items_plantilla_sin_precio();"
+      || !/if new\.removed_at is null and new\.status = 'live' and new\.sell and new\.price_cents <= 0 then\s+raise exception '[^']*' using errcode = 'check_violation';/.test(ultimaFn("items_plantilla_sin_precio")))
+      falla(G, "packages/db/migrations", 0, "items_plantilla_sin_precio deja vender a $0 un plato o producto de plantilla o de subcategoría (lo propio del alta)");
+    // Duplicar un plato o producto del alta sin precio: la copia conserva su subcategoría (si no, sale a $0).
+    const MN = "apps/web/app/panel/acciones-menu.ts", dup = existsSync(MN) ? cuerpoFn(sinComent(MN), "platoDuplicar") : "";
+    if (!/restricted, sort, subcategory_id\)\n\s+select .* restricted, sort \+ 1, subcategory_id\n/.test(dup)) falla(G, MN, 0, "platoDuplicar pierde la subcategoría: la copia de un plato del alta sin precio sale a $0");
+    // Los conteos y la fuerza del perfil: por las filas del catálogo del negocio (o una categoría con familias cargadas), nunca por catalog_on ni «NEG-AUTO», y solo lo que se ve.
+    const FILAS = (i, b) => `case when exists (select 1 from items ${i} where ${i}.business_id = ${b}.id and ${i}.module = 'svc' and (${i}.subcategory_id is not null or ${i}.template_id is not null)) or (exists (select 1 from items ${i} where ${i}.business_id = ${b}.id and ${i}.module = 'svc') and exists (select 1 from catalog_families cf where cf.category_id = ${b}.category_id)) then`;
+    const sc = vp.slice(vp.indexOf("export const SERVICIOS_CONTADOS"));
+    if (!/\$\{SERVICIO_VIVO\("ic"\)\}/.test(sc) || !sc.replace(/\s+/g, " ").includes(FILAS("ic", "${b}"))) falla(G, VP, 0, "SERVICIOS_CONTADOS cuenta servicios que no se ven o depende de catalog_on (debe usar SERVICIO_VIVO, por las filas del catálogo)");
+    const M24 = "packages/db/migrations/0524_precio_sin_mirar_encendido.sql", pf = ultimaFn("perfil_fuerza"), cpSql = CP.replace(/\$\{i\}/g, "i");
+    if (!existsSync(M24) || !readFileSync(M24, "utf8").includes("create or replace function perfil_fuerza(") || !pf.includes(" and not i.is_extra\n") || !pf.replace(/\s+/g, " ").includes(" and " + cpSql + ")")
+        || !pf.replace(/\s+/g, " ").includes(FILAS("i", "b")) || /NEG-AUTO|catalog_on|catalogo_encendido/.test(pf))
+      falla(G, M24, 0, "perfil_fuerza cuenta servicios sin precio (debe ser la regla de SERVICIOS_CONTADOS y el texto de CON_PRECIO_CATALOGO con `i`)");
+    // El panel: oficioGuardar, servicioGuardar y servicioVisible rechazan dejarlo visible sin precio en toda categoría, encendida o no (no solo NEG-AUTO).
+    const og = cuerpoFn(sinComent(AO), "oficioGuardar");
+    if (!/if \(sub !== null && p\?\.visible !== false && !tienePrecio\(cat, v\.v\.k, v\.v\.cents, v\.v\.dur, v\.v\.a\)\)\n\s+return no\(/.test(og))
+      falla(G, AO, 0, "oficioGuardar guarda visible sin precio un servicio ligado a una subcategoría");
+    const sv = cuerpoFn(sinComent(AS), "servicioVisible"), i = sv.search(/if \(x && !tienePrecio\(x\.cat, x\.k, x\.cents, x\.dur, x\.a\)\) return no\(/), j = sv.indexOf("update items set sell = $3");
+    if (i < 0 || j < 0 || i > j || !/if \(visible\) \{/.test(sv)) falla(G, AS, 0, "servicioVisible muestra un servicio sin precio («Mostrar» lo dejaría reservable a $0)");
+    const DONDE = "and i.module = 'svc' and (i.subcategory_id is not null or i.template_id is not null) for update of i`";
+    if (!sv.includes(DONDE) || /NEG-AUTO/.test(sv)) falla(G, AS, 0, "servicioVisible solo mira Auto o no ve el servicio con plantilla (todo el que tiene subcategoría o plantilla)");
+    // Revisión E · El cinturón también en la reserva (visitas.ts servicio: lo que se cobra).
     const VI = "apps/web/lib/visitas.ts", vi = sinComent(VI);
     // Con un pre-estimado, presupuesto o garantía (conPre) el precio sale de ahí y enviarVisita los confirma (usarPre, garantiaPara) en la misma transacción.
-    if (!/i\.sell and i\.status = 'live' and not i\.is_extra and \(\$\{conPre \? "true" : AUTO_CON_PRECIO\("i"\)\}\)`, \[id, negocio\]\)/.test(cuerpoFn(vi, "servicio"))) falla(G, VI, 0, "la reserva toma un servicio de Auto sin precio (falta AUTO_CON_PRECIO en servicio())");
+    if (!/i\.sell and i\.status = 'live' and not i\.is_extra and \(\$\{conPre \? "true" : CON_PRECIO_CATALOGO\("i"\)\}\)`, \[id, negocio\]\)/.test(cuerpoFn(vi, "servicio"))) falla(G, VI, 0, "la reserva toma un servicio sin precio (falta CON_PRECIO_CATALOGO en servicio())");
     const ev = cuerpoFn(vi, "enviarVisita");
     if (!/const P = await preparar\(c, negocio, q, !!f\.pre \|\| !!f\.warr\);/.test(ev) || !/if \(f\.pre && !pre\) \{ await c\.query\("rollback"\);/.test(ev) || !/if \(f\.warr && !warr\) \{ await c\.query\("rollback"\);/.test(ev)) falla(G, VI, 0, "la reserva sin precio propio entra sin confirmar el pre-estimado o la garantía");
     const sg = cuerpoFn(sinComent(AS), "servicioGuardar");
-    if (!/\(subcategory_id is not null or template_id is not null\) for update`/.test(sg) || !/if \(x && !tienePrecio\(x\.k, cents2, dur, x\.a\)\) return no\(/.test(sg)) falla(G, AS, 0, "servicioGuardar deja a la venta sin precio un servicio de Auto con subcategoría o plantilla");
-    if (!/\(i\.subcategory_id is not null or i\.template_id is not null\) for update of i/.test(sv)) falla(G, AS, 0, "servicioVisible muestra un servicio de Auto con plantilla y sin precio");
+    if (!sg.includes(DONDE) || !/if \(itemId !== "new" && p\?\.visible !== false && ID\.test\(itemId\)\) \{/.test(sg) || !/if \(x && !tienePrecio\(cat, k \?\? x\.k, cents2, dur, k \? \(attrs as Attrs\) : x\.a\)\) return no\(/.test(sg) || /NEG-AUTO/.test(sg))
+      falla(G, AS, 0, "servicioGuardar deja a la venta sin precio un servicio con subcategoría o plantilla");
+    // El panel marca «Pon el precio» en todo servicio con subcategoría o plantilla (no por rubro auto ni por catalog_on).
+    if (!/\(i\.subcategory_id is not null or i\.template_id is not null\) as con/.test(cuerpoFn(sinComent(OF), "oficiosPanel")) || !/\(\{ con, \.\.\.s \}\) => \(con && !tienePrecio\(cat, s\.k, s\.cents, s\.dur, s\.a\) \? \{ \.\.\.s, sinPrecio: true \} : s\)/.test(sinComent(OF)))
+      falla(G, OF, 0, "el panel no marca «Pon el precio» en todo servicio del catálogo");
+    // 22 dic (hallazgo H) · El mismo cinturón en cada motor que reserva un servicio: lo que la ficha ya no muestra a $0 tampoco se reserva.
+    for (const [f, fn] of [["citas-salud", "servicio"], ["fiestas-reservas", "servicio"], ["viajes", "servicio"], ["noche-reservas", "servicio"], ["inscripciones", ""]]) {
+      const x = `apps/web/lib/${f}.ts`, tx = existsSync(x) ? sinComent(x) : "", q = fn ? cuerpoFn(tx, fn) : /const SVC_SQL = `[\s\S]*?\$\{CON_PRECIO_CATALOGO\("i"\)\}`;/.exec(tx)?.[0] ?? "";
+      if (!/and i\.status = 'live'[^`]* and \$\{CON_PRECIO_CATALOGO\("i"\)\}`/.test(q)) falla(G, x, 0, "este motor reserva un servicio del catálogo sin precio (falta CON_PRECIO_CATALOGO en su servicio)");
+    }
+    // 22 dic (hallazgos A y B) · El lote del panel no le inventa precio a lo que está a $0 ni pone a la venta lo del catálogo sin precio, y dice cuántas quedaron fuera.
+    const mn = existsSync(MN) ? sinComent(MN) : "", lo = cuerpoFn(mn, "platosLote");
+    if (!/const SIN_PRECIO = `price_cents <= 0`, CATALOGO_SIN_PRECIO = `\(price_cents <= 0 and \(template_id is not null or subcategory_id is not null\)\)`;/.test(mn)
+      || !/if \(await ninguna\("sin"\)\) return no\(pon\(\)\.es, pon\(\)\.en\);\n\s+await c\.query\(`update items set price_cents = greatest\(25,[^`]* where \$\{w\} and not \$\{SIN_PRECIO\}`/.test(lo))
+      falla(G, MN, 0, "platosLote «Precio» le pone un precio a un plato o producto a $0 que el dueño nunca escribió");
+    const alaVenta = [...lo.matchAll(/`update items set sell = true[^`]*`/g)].map((z) => z[0]);
+    if (alaVenta.length !== 2 || alaVenta.some((z) => !z.endsWith(" where ${w} and not ${CATALOGO_SIN_PRECIO}`")) || !/\(val === "ambos" \|\| val === "pick"\) && \(await ninguna\("cat"\)\)/.test(lo))
+      falla(G, MN, 0, "platosLote pone a la venta lo del catálogo a $0: el disparador de la 0522 tumba el lote entero");
+    if (!/return r\.ok && fuera \? \{ \.\.\.r, fuera, aviso: pon\(\) \} : r;/.test(lo) || !/r\.fuera \?/.test(readFileSync("apps/web/app/panel/Menu.tsx", "utf8"))) falla(G, MN, 0, "el lote no dice cuántas quedaron fuera por no tener precio");
+  },
+
+  /* 22 dic (catálogo abierto, hallazgo G) · moduloConEditor: un plato o producto del catálogo solo existe donde el panel de su categoría lo sabe editar (si no,
+     queda a $0 para siempre y «Lo que sigue» manda a una pantalla sin editor). UNA lista, lib/modulos-editor.ts, que leen el panel (qué constructor abre),
+     sus acciones, el Super Admin y su validador (modulosDe), el alta y los sugeridos, y el generador. Al revés: alrevesAutoE1. */
+  moduloConEditor() {
+    const G = "moduloConEditor", ME = "apps/web/lib/modulos-editor.ts", PG = "apps/web/app/panel/[id]/[[...r]]/page.tsx", MN = "apps/web/app/panel/acciones-menu.ts", KD = "apps/web/lib/catalogo-kinds.ts",
+      AC = "apps/web/lib/onb/alta-catalogo.ts", GE = "scripts/catalogo/generar.mjs";
+    for (const f of [ME, PG, MN, KD, AC, GE]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de «solo lo que el panel sabe editar»");
+    const L = Object.fromEntries([...(/export const EDITOR_PRODUCTOS[^=]*= \{([\s\S]*?)\n\};/.exec(sinComent(ME))?.[1] ?? "").matchAll(/"(NEG-[A-Z]+)": "(menu|shop)"/g)].map((m) => [m[1], m[2]]));
+    if (!Object.keys(L).length || !/export const editorDe = \(cat: string\): ModuloEditor \| null => \(Object\.hasOwn\(EDITOR_PRODUCTOS, cat\) \? EDITOR_PRODUCTOS\[cat\]! : null\);/.test(sinComent(ME))) return falla(G, ME, 0, "no encuentro EDITOR_PRODUCTOS o editorDe");
+    const pg = sinComent(PG);
+    if (!/const editor = editorDe\(d\.cat\), menu = ruta\.sec === "mod" && editor \? await menuPanel\(d\.id, editor\) : undefined;/.test(pg) || (pg.match(/menuPanel\(/g) ?? []).length !== 1) falla(G, PG, 0, "el panel abre el constructor de platos o productos por otra lista (debe ser editorDe)");
+    if (!/return editorDe\(k \?\? ""\) \?\? "menu";/.test(cuerpoFn(sinComent(MN), "moduloDe"))) falla(G, MN, 0, "moduloDe no sale de editorDe");
+    if (!/const ed = editorDe\(cat\);[\s\S]*?\.\.\.\(ed && \(ed === "menu" \? main === "menu" : permitidos\.includes\("shop"\)\) \? \[ed\] : \[\]\),\n\s+\];/.test(sinComent(KD))) falla(G, KD, 0, "modulosDe admite plantillas de un módulo que el panel de la categoría no sabe editar");
+    const ac = sinComent(AC);
+    if (!/: t\.mod === editorDe\(cat\)\)\);/.test(cuerpoFn(ac, "plantillasCat"))) falla(G, AC, 0, "el alta o el panel sugieren un producto sin editor");
+    if (!/\? "svc" : editorDe\(x\.cat\);/.test(cuerpoFn(ac, "altaCatalogo")) || !/const sueltos = modC \? \[\] : x\.cust/.test(cuerpoFn(ac, "altaCatalogo"))) falla(G, AC, 0, "lo que el dueño escribe en el alta cae en un módulo sin editor (sin él, se queda en category_attrs.items)");
+    if (!/\.filter\(\(i\) => i\.mod === "svc" \|\| i\.mod === editorDe\(i\.cat\)\);/.test(cuerpoFn(ac, "sigueCatalogo"))) falla(G, AC, 0, "«Lo que sigue» manda a una pantalla sin editor");
+    const ge = readFileSync(GE, "utf8");
+    if (!/leer\("apps\/web\/lib\/modulos-editor\.ts"\)/.test(ge) || !/\.\.\.\(EDITOR && \(EDITOR === "menu" \? MOD\.main === "menu" : MOD\.mods\.includes\("shop"\)\) \? \[EDITOR\] : \[\]\)\];/.test(ge)) falla(G, GE, 0, "el generador admite módulos por otra lista (debe leer modulos-editor.ts)");
+    // El contenido ya escrito: ninguna plantilla de producto en una categoría sin su editor.
+    for (const f of readdirSync("packages/db/catalogo").filter((x) => x.endsWith(".json"))) {
+      const d = JSON.parse(readFileSync(`packages/db/catalogo/${f}`, "utf8"));
+      for (const s of d.subcategorias ?? []) for (const x of s.servicios ?? []) if ((x.module ?? "svc") !== "svc" && x.module !== L[d.categoria]) falla(G, `packages/db/catalogo/${f}`, 0, `«${x.key}» es de «${x.module}» y el panel de ${d.categoria} no lo sabe editar`);
+    }
+  },
+
+  /* 22 dic (catálogo abierto, hallazgos C y D; permisos) · tipoCambiaConPermiso: quitar, restaurar, mover, fusionar o separar una subcategoría cambia el tipo de
+     negocios publicados con solo cat:editar, y nadie rehacía su tarjeta y sus filtros. Toda acción que puede cambiarlo va por conTipo: compara antes y después
+     dentro de la transacción (lib/tipo-cambio.ts); si cambia al menos uno, exige cat:encender y, si no lo tiene, LANZA (se deshace todo); los que cambian
+     quedan sin la marca del día, que es la cola del barrido de cada minuto. Volver a su categoría repone el tipo (0524). Al revés: alrevesCatalogoSub. */
+  tipoCambiaConPermiso() {
+    const G = "tipoCambiaConPermiso", AC = "apps/web/app/admin/acciones-catalogo.ts", TC = "apps/web/lib/tipo-cambio.ts", BA = "apps/web/lib/barrido.ts";
+    for (const f of [AC, TC, BA]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del cambio de tipo");
+    const a = sinComent(AC), ct = /\nasync function conTipo<T>\([\s\S]*?\n\}/.exec(a)?.[0] ?? "", h = cuerpoFn(a, "hacer");
+    if (!/const x = await cambioDeTipo\(c, sub, de, aplicar\);\n\s+if \(x\.cambian && !s\.puede\("cat", "encender"\)\) throw new SinEncender\(/.test(ct)) falla(G, AC, 0, "conTipo no exige cat:encender (lanzando, para deshacer todo) cuando cambia el tipo de algún negocio");
+    if (!/try \{ r = await tx\(\(c\) => fn\(c, s\)\); \} catch \(e\) \{\n\s+if \(e instanceof SinEncender\) return no\(e\.message\);/.test(h)) falla(G, AC, 0, "hacer no convierte SinEncender en un «no» con la transacción deshecha");
+    for (const [fn, re] of [["subEstado", /await conTipo\(c, s, E2, id, "negocios", \(\) => c\.query\(`update subcategories set status = /], ["subMover", /await conTipo\(c, s, E2, id, "negocios", \(\) => c\.query\(`update subcategories set category_id = /],
+      ["subFusionar", /await conTipo\(c, s, E2, id, "negocios", \(\) => c\.query<\{ id: string \}>\(`select catalogo_fusionar\(/], ["subSeparar", /await conTipo\(c, s, E2, id, "fusion", \(\) => c\.query<\{ n: number \}>\(`select catalogo_separar\(/],
+      ["subTipo", /await conTipo\(c, s, E2, id, "negocios", \(\) => c\.query\(`update subcategories set business_type = /]]) {
+      const x = cuerpoFn(a, fn);
+      if (!re.test(x)) falla(G, AC, 0, `${fn} cambia el tipo de negocios sin pasar por conTipo (permiso, conteo y derivados)`);
+      if (!/deTipo\(cambian\)/.test(x)) falla(G, AC, 0, `${fn} no dice en la auditoría cuántos negocios cambian de tipo`);
+    }
+    // Ninguna otra escritura de estado, categoría o tipo de una subcategoría en las acciones del Super Admin.
+    if ((a.match(/update subcategories set (?:status|category_id|business_type)\b|select catalogo_(?:fusionar|separar)\(/g) ?? []).length !== 5) falla(G, AC, 0, "hay un cambio de estado, categoría o tipo de una subcategoría fuera de conTipo");
+    const t = sinComent(TC);
+    if (!/where b\.status = 'active'/.test(t) || !/is distinct from \$2 and \(\$\{FORZADO_OV_SQL\}\) is null/.test(t)) falla(G, TC, 0, "cambioDeTipo no compara el tipo de cada negocio activo antes y después (sin contar los forzados)");
+    const ba = sinComent(BA);
+    for (const [tabla, col, barrer] of [["noche_settings", "derived_night", ["noche.barrerNoche"]], ["inm_settings", "derived_on", ["inm.barrerInm"]], ["fe_settings", "derived_on", ["fe.barrerFe"]],
+      ["insc_settings", "derived_on", ["edu.barrerEdu", "ninos.barrerNinos", "dep.barrerDeporte"]], ["dealer_settings", "derived_on", ["autos.barrerAutos"]]]) {
+      if (!t.includes(`update ${tabla} s set ${col} = null from x where s.business_id = x.id`)) falla(G, TC, 0, `los negocios que cambian de tipo no quedan en la cola de ${tabla} (su tarjeta y sus filtros se quedan viejos)`);
+      for (const x of barrer) if (!ba.includes(`${x}()`)) falla(G, BA, 0, `el barrido ya no corre ${x}: la marca de ${tabla} no la recoge nadie`);
+    }
+    const tr = ultimaFn("subcategories_tipo_ok").replace(/\s+/g, " ");
+    if (!/new\.business_type_prev := old\.business_type_prev \|\| jsonb_build_object\(old\.category_id,/.test(tr) || !/t\.key = old\.business_type_prev->new\.category_id->>'tipo' and t\.status = 'on'/.test(tr))
+      falla(G, "packages/db/migrations", 0, "mover una subcategoría y volver a traerla pierde su tipo de negocio (subcategories_tipo_ok ya no lo recuerda)");
   },
 
   /* 21 dic (E-1, cambio 1, datos personales) · puntoBaseNuncaExacto: el taller que va a domicilio no tiene local; su punto base es su casa. Se guarda
@@ -3271,6 +3438,71 @@ const guardianes = {
     if (!/\(category_id = 'NEG-AUTO' and \(works_from_home or operation = 'casa'\)\) as casa/.test(dg)) falla(G, AD, 0, "«Dirección y mapa» no distingue el taller de Auto que va a domicilio");
     if (!/const address = b\.casa \? null : `\$\{calle\}, \$\{zip\}`;/.test(dg)) falla(G, AD, 0, "«Dirección y mapa» guarda la dirección del taller a domicilio (su casa saldría en la cita confirmada y el recibo)");
     if (!/works_from_home = works_from_home or \$5::boolean,/.test(dg) || !/\[negocio, address, u\.lng, u\.lat, b\.casa\]/.test(dg)) falla(G, AD, 0, "«Dirección y mapa» no deja «desde casa» al taller a domicilio (su punto saldría exacto)");
+  },
+
+  /* 21 dic (catálogo abierto, CA-3 · docs/diseno/plan/catalogo-abierto.md punto 3 y revisión 4, 8, 9 y 13) · tipoNoPorNombre: el tipo de negocio de
+     las 9 categorías que lo tienen (Profesionales, Noche, Bienes Raíces, Iglesias, Educación, Transporte, Venta de Autos, Deporte y Niños) sale de
+     la base (subcategories.business_type, 0520; tipo_negocio en lib/tipo-negocio.ts con el forzado delante), nunca del NOMBRE de la subcategoría:
+     renombrar una en el Super Admin cambiaba su flujo sin aviso. (1) Ningún archivo de apps/web/lib o app tiene un mapa nombre → tipo (3 o más pares
+     ["Nombre", "clave"] o "Nombre": "clave" con una clave de tipo de esas categorías), ni el de Profesionales por rango de id ([1, 2, "inm"] o
+     /NEG-PRO-(\d…/). (2) Los lectores leen el tipo en su consulta (TIPO_SQL) y el forzado gana (tipoDe). (3) El tipo forzado del Super Admin es
+     tipoForzado: valida contra catalog_business_types encendidos de la categoría real, con motivo, auditoría y aviso al dueño. Al revés:
+     alrevesTipoNoPorNombre. */
+  tipoNoPorNombre() {
+    const G = "tipoNoPorNombre", MIG = "packages/db/migrations/0520_tipos_de_negocio.sql", TN = "apps/web/lib/tipo-negocio.ts", TC = "apps/web/lib/tipo-negocio-comun.ts", AN = "apps/web/app/admin/acciones-negocios.ts";
+    for (const f of [MIG, TN, TC, AN]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del tipo de negocio en la base");
+    const CLAVES = new Set([...readFileSync(MIG, "utf8").matchAll(/\('NEG-[A-Z]+', '([a-z0-9_]+)', \d+, '/g)].map((m) => m[1]));
+    if (CLAVES.size < 50) return falla(G, MIG, 0, `no encontré los tipos de las 9 categorías en la 0520 (${CLAVES.size})`);
+    // Un nombre (mayúscula, espacio o acento), no un id de categoría o subcategoría (NEG-TIENDA, NEG-PRO-04: esos no se renombran).
+    const esNombre = (x) => !/^[A-Z]{2,}(-[A-Z0-9]+)+$/.test(x) && (/[A-ZÁÉÍÓÚÑ\s]/.test(x) || /[áéíóúñ]/.test(x));
+    /* Revisión de CA-3 (22 dic) · La CLASE «tipo por nombre», no la forma de los 9 mapas de antes: comillas dobles, simples o invertidas; pares
+       ["Nombre", "clave"], propiedades "Nombre": "clave" o Nombre: "clave" (2 o más bastan); objetos { nombre: "Karaoke", tipo: "karaoke" } (en
+       cualquier orden); y una decisión por nombre que da un tipo: includes("Karaoke") ? "karaoke", === "Karaoke" ? / && / return "karaoke",
+       case "Karaoke": [return | x =] "karaoke" (una basta). Una lista [clave, etiqueta] (como KINDS_LOCAL) no es un mapa nombre → tipo. */
+    const Q = `["'\`]`, NOM = `${Q}([^"'\`\n]{2,80})${Q}`, CLA = `${Q}([a-z0-9_]{2,40})${Q}`;
+    const RE_PAR = new RegExp(`\\[\\s*${NOM}\\s*,\\s*${CLA}\\s*\\]`, "g"), RE_PROP = new RegExp(`${NOM}\\s*:\\s*${CLA}`, "g");
+    const RE_PROP_ID = new RegExp(`(?<![\\w.$])([A-ZÁÉÍÓÚÑ][\\wáéíóúñ]{1,40})\\s*:\\s*${CLA}`, "g");
+    // Nombre de la subcategoría frente a su tipo (no key/label: { key: "karaoke", label: "Karaoke" } es una lista de etiquetas, como KINDS_LOCAL).
+    const PN = "(?:nombre|name|sub|subcat|subcategoria|subcategory|n)", PT = "(?:tipo|kind|type|business_type|t)";
+    const RE_OBJ = new RegExp(`\\b${PN}\\s*:\\s*${NOM}\\s*,\\s*${PT}\\s*:\\s*${CLA}`, "g"), RE_OBJ2 = new RegExp(`\\b${PT}\\s*:\\s*${CLA}\\s*,\\s*${PN}\\s*:\\s*${NOM}`, "g");
+    const RE_SI = new RegExp(`(?:includes\\(\\s*${NOM}\\s*\\)|[!=]==?\\s*${NOM})\\s*\\)*\\s*(?:\\?|&&|\\|\\||(?:\\{\\s*)?return\\b|(?:\\{\\s*)?[\\w.]+\\s*=(?!=))\\s*${CLA}`, "g");
+    const RE_CASE = new RegExp(`\\bcase\\s+${NOM}\\s*:\\s*(?:\\{\\s*)?(?:return\\s+|[\\w.]+\\s*=\\s*)?${CLA}`, "g");
+    const nk = (m) => m.slice(1).filter((x) => x !== undefined);
+    for (const f of codigo.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      const pares = [...t.matchAll(RE_PAR), ...t.matchAll(RE_PROP), ...t.matchAll(RE_PROP_ID), ...t.matchAll(RE_OBJ)].map((m) => ({ index: m.index, n: nk(m)[0], k: nk(m)[1] }))
+        .concat([...t.matchAll(RE_OBJ2)].map((m) => ({ index: m.index, n: nk(m)[1], k: nk(m)[0] })))
+        .filter((m) => esNombre(m.n) && CLAVES.has(m.k)).sort((a, b) => a.index - b.index);
+      if (pares.length >= 2) falla(G, f, t.slice(0, pares[0].index).split("\n").length, `un mapa nombre de subcategoría → tipo de negocio (${pares.slice(0, 3).map((m) => `${m.n} → ${m.k}`).join(", ")}): el tipo sale de la base (subcategories.business_type, TIPO_SQL), no del nombre`);
+      const decide = [...t.matchAll(RE_SI), ...t.matchAll(RE_CASE)].map((m) => ({ index: m.index, n: nk(m)[0], k: nk(m)[1] })).filter((m) => esNombre(m.n) && CLAVES.has(m.k));
+      if (decide.length) falla(G, f, t.slice(0, decide[0].index).split("\n").length, `el tipo de negocio decidido por el nombre de la subcategoría («${decide[0].n}» → ${decide[0].k}): sale de la base (TIPO_SQL), no del nombre`);
+      const rangos = [...t.matchAll(/\[\s*\d+\s*,\s*\d+\s*,\s*"([a-z0-9_]{2,40})"\s*\]/g)].filter((m) => CLAVES.has(m[1]));
+      if (rangos.length >= 3) falla(G, f, t.slice(0, rangos[0].index).split("\n").length, "un mapa de rangos de id de subcategoría → tipo de negocio: el tipo sale de la base");
+      if (/NEG-PRO-\(\\d/.test(t)) falla(G, f, 0, "el tipo de Profesionales deducido del id de la subcategoría (NEG-PRO-NN): sale de la base");
+    }
+    // (2) Los lectores: el tipo en la misma consulta (TIPO_SQL) y la decisión con tipoDe (el forzado delante).
+    const tn = sinComent(TN), tc = sinComent(TC);
+    if (!/export const TIPO_SQL = \(b = "b"\) => `tipo_negocio\(\$\{b\}\.category_id, \$\{b\}\.subcategory_ids\)`;/.test(tn)) falla(G, TN, 0, "TIPO_SQL no es tipo_negocio(categoría, subcategorías) del negocio");
+    if (!/if \(forzado && \(validos as readonly string\[\]\)\.includes\(forzado\)\) return forzado as K;\s*if \(tipo && \(validos as readonly string\[\]\)\.includes\(tipo\)\) return tipo as K;\s*return defecto;/.test(tc)) falla(G, TC, 0, "tipoDe: el forzado (si es de ese motor) gana, luego el de la base, luego el de fábrica");
+    const LECT = { "apps/web/lib/salud-pro.ts": /proKind\(b\.tipo\)/, "apps/web/lib/noche.ts": /tipoDe\(K, r\.tipo, r\.ov, "bar"\)/, "apps/web/lib/inmuebles.ts": /kindInmDe\(b\.tipo, b\.ov\)/,
+      "apps/web/lib/inmuebles-publico.ts": /kindInmDe\(b\.tipo, b\.ov\)/, "apps/web/lib/fe.ts": /kindFeDe\(b\.tipo, b\.ov\)/, "apps/web/lib/inscripciones-publico.ts": /tipoDe\(KINDS_EDU, b\.tipo, b\.ov, "curso"\)/,
+      "apps/web/lib/transporte.ts": /tipoDe\(KINDS_TRANS, r\.tipo, r\.ov, "taxi"\)/, "apps/web/lib/autos.ts": /kindAutosDe\(b\.tipo, b\.ov\)/, "apps/web/lib/autos-publico.ts": /kindAutosDe\(b\.tipo, b\.ov\)/,
+      "apps/web/lib/deporte.ts": /kindDepDe\(b\.tipo, b\.ov\)/, "apps/web/lib/ninos.ts": /kindNinosDe\(b\.tipo, b\.ov\)/, "apps/web/lib/inscripciones.ts": /kindNinosDe\(x\.tipo, x\.ov\)[\s\S]*kindFeDe\(x\.tipo, x\.ovFe\)/,
+      "apps/web/lib/visitas-inm.ts": /kindInmDe\(x\.tipo, x\.ovInm\)[\s\S]*kindAutosDe\(x\.tipo, x\.ovAutos\)/ };
+    for (const [f, re] of Object.entries(LECT)) {
+      if (!existsSync(f)) { falla(G, f, 0, "falta un lector del tipo de negocio"); continue; }
+      const t = sinComent(f);
+      if (!/\$\{TIPO_SQL\(\)\} as tipo\b/.test(t)) falla(G, f, 0, "el lector no trae el tipo de la base en su consulta (${TIPO_SQL()} as tipo)");
+      if (!re.test(t)) falla(G, f, 0, "el lector no decide con el tipo de la base y su forzado");
+    }
+    // (3) El tipo forzado del Super Admin.
+    const tf = cuerpoFn(sinComent(AN), "tipoForzado");
+    if (!tf) return falla(G, AN, 0, "falta tipoForzado (el tipo forzado de las categorías con tipos)");
+    if (!/return hacer\(id, "editar", motivo,|const r = await hacer\(id, "editar", motivo,/.test(tf)) falla(G, AN, 0, "tipoForzado no pasa por hacer (neg:editar, motivo, ciudad y su propio negocio)");
+    if (!/from catalog_business_types where category_id = \$1 and key = \$2 and status = 'on' for share`, \[x\.cat, kind\]/.test(tf)) falla(G, AN, 0, "tipoForzado no valida contra los tipos encendidos de la categoría REAL del negocio");
+    if (!/before: \{ categoria: x\.cat, tipo: ov \?\?/.test(tf) || !/after: \{ categoria: x\.cat, tipo: kind \?\?/.test(tf)) falla(G, AN, 0, "tipoForzado no audita antes y después");
+    if (!/avisarNegocio\(String\(id\), "biz_msg_equipo",/.test(tf) || !/ajustó el tipo de tu negocio/.test(tf)) falla(G, AN, 0, "tipoForzado no avisa al dueño («To'Latino ajustó el tipo de tu negocio»)");
+    if (/export async function tipoNoche\b/.test(sinComent(AN))) falla(G, AN, 0, "tipoNoche volvió: el tipo forzado es uno solo para las 9 categorías (tipoForzado)");
   },
 
   /* 21 dic (0503, mandato D de Auto, D-1) · vehiculoSoloSuyo: el carro de la persona (user_vehicles, vehicle_odometer, vehicle_services,
@@ -20739,7 +20971,7 @@ const guardianes = {
     // motivo. POR SITIO (archivo + función); una nueva sin clasificar cae y una que ya no existe, también.
     const CAMINOS = {
       [AN]: Object.fromEntries(["mensajeAlDueno", "invitarReclamar", "cambiarEstado", "restaurar", "cierreTemporal", "reabrir", "sello", "editarCampo", "especialidadesCambiar", "foto", "staffPagina", "nota", "licencia", "platoOcultar",
-        "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoNoche", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado",
+        "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado",
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo"].map((x) => [x, ["hacer"]])),
       [PL]: Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])),
       [AD]: { pagosPausar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
@@ -20799,7 +21031,9 @@ const guardianes = {
       [A + "acciones-beta.ts", ["testerInvitar", "testerQuitar", "testerEnPlay", "testerEnlace", "errorEstado", "buildPedir"], "la beta de las apps"],
       [A + "acciones-canales.ts", ["waMandar", "waSimular"], "plantillas de WhatsApp"],
       [A + "acciones-catalogo.ts", ["subAgregar", "subEstado", "subNombre", "subMover", "subFusionar", "subSeparar", "catCiudad", "modCiudad", "catHorario", "catEjemplo",
-        "limiteCambiar", "sinAgregar", "sinActivo", "filtroActivo", "filtrosTodos", "seguroVisible", "fraseAgregar", "fraseActiva", "topeCargoDealer"], "el catálogo de categorías, filtros y frases: de todos los negocios, no de uno (volver a la foto de fábrica no pone la de nadie); catFotoSuya solo lee si la foto es de un negocio suyo (la misma consulta de catPortada) y no escribe nada"],
+        "limiteCambiar", "sinAgregar", "sinActivo", "filtroActivo", "filtrosTodos", "seguroVisible", "fraseAgregar", "fraseActiva", "topeCargoDealer",
+        // CA-4 · la experiencia por subcategoría de una categoría, sus familias y sus tipos, y el tipo de una subcategoría: de toda la categoría, no de un negocio
+        "catExperiencia", "famAgregar", "famNombre", "famMover", "famEstado", "tipoNombre", "tipoMover", "tipoEstado", "subTipo"], "el catálogo de categorías, filtros y frases: de todos los negocios, no de uno (volver a la foto de fábrica no pone la de nadie); catFotoSuya solo lee si la foto es de un negocio suyo (la misma consulta de catPortada) y no escribe nada"],
       [A + "dos-pasos/acciones.ts", ["accionEmpezarAlta", "accionConfirmarAlta", "accionCodigo", "accionRecuperacion", "accionSalirParaLlave"], "el segundo factor de quien entra al Super Admin: lo suyo, no un negocio ni un caso"],
       [A + "seguridad/acciones.ts", ["accionCodigosNuevos", "accionEmpezarCambio", "accionConfirmarCambio"], "el segundo factor de quien entra al Super Admin: lo suyo, no un negocio ni un caso"],
       [A + "acciones-ciudades.ts", ["ciudadPaso", "ciudadCancelarAsistente", "ciudadBeta", "ciudadInvitar", "ciudadQuitarInvitacion", "ciudadPedirCierre", "ciudadDecidirCierre", "ciudadRetirarCierre", "ciudadRegla", "ciudadAjuste",

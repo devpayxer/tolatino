@@ -19,7 +19,8 @@ export type MSec = { id: string; name: Bi; visible: boolean; avail: string; av: 
 export type MGrp = { id: string; name: Bi; required: boolean; max: number; options: { es: string; en: string; cents: number; on: boolean }[] };
 export type MCfg = { last: number; pause: string | null; pauseKind: string | null; busy: number; low: number };
 /* 9n-2 · `v30`: pedidos, unidades y dinero de cada plato en los últimos 30 días; `pop`: los que hoy salen en Populares (fijados + más pedidos). */
-export type MenuPanel = { mod: "menu" | "shop"; sections: MSec[]; items: MItem[]; groups: MGrp[]; cfg: MCfg; off: { menu: string | null; pedidos: string | null }; v30: Ventas30; pop: string[] };
+export type MenuPanel = { mod: "menu" | "shop"; sections: MSec[]; items: MItem[]; groups: MGrp[]; cfg: MCfg; off: { menu: string | null; pedidos: string | null }; v30: Ventas30; pop: string[];
+  sug?: import("./onb/alta-catalogo").SugPanel | null }; // CA-5 · «Sugeridos para tu negocio» (categoría con catalog_on)
 
 /* Expresiones SQL del estado real (zona de la ciudad del negocio). */
 export const AGOTADO_SQL = (i: string, tz: string) => `(${i}.sold_out and (${i}.sold_out_until = 'manual' or ${i}.sold_out_at is null or (now() at time zone ${tz}) < case
@@ -50,6 +51,7 @@ export async function menuPanel(negocio: string, mod: "menu" | "shop" = "menu"):
   const cf = c.rows[0];
   const off = b.rows[0]?.off ?? {};
   return {
+    sug: await (await import("./onb/alta-catalogo")).sugeridosPanel(negocio, mod),
     mod, sections: s.rows,
     items: i.rows.map(({ agotado, quedan, ...x }) => ({ ...x, desc: x.desc?.es ? x.desc : { es: "", en: "" }, ago: agotado || (x.stk !== "none" && quedan <= 0), left: Math.max(0, quedan) })),
     groups: g.rows.map(({ max_pick, ...x }) => ({ ...x, max: max_pick })),

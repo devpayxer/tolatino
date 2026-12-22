@@ -5,9 +5,9 @@
    hace y pone su precio por tipo de trabajo; nada sale con un precio inventado) y RepairPal (la garantía del taller se ve en su página). */
 import * as UI from "@tolatino/ui";
 import { useState, type ComponentType } from "react";
-import { MARCAS_TALLER, TIPOS_VEH } from "@/lib/catalogo-sub-comun";
+import { MARCAS_TALLER, TIPOS_VEH } from "@/lib/catalogo-auto-comun";
 import { GARANTIAS, marcadas, pide, PREG_ESP, SIGUE_T, subsElegidas, sugeridosDe, TOPE_ALTA, ZONAS, type AutoAlta, type Sigue } from "@/lib/onb/alta-auto-comun";
-import { espEtiqueta } from "@/lib/catalogo-sub-comun";
+import { espEtiqueta } from "@/lib/catalogo-auto-comun";
 import { durL, needZone, opOf, type Borrador } from "./logica";
 import { K } from "./PasosBC";
 import { tec } from "@/lib/tec";
@@ -72,6 +72,8 @@ export function PasoD1Auto({ d, up, es, auto }: { d: Borrador; up: Up; es: boole
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [add, setAdd] = useState("");
   if (!auto) return <div data-screen-label="ONB-NEG-D1 · lo que vendes" style={ayuda}>{E2("Cargando los servicios de tu especialidad…", "Loading your specialty’s services…")}</div>;
+  // CA-5 · Otra categoría con el catálogo encendido: lo mismo, con palabras que sirven para servicios y productos.
+  const gen = !!auto.cat && auto.cat !== "NEG-AUTO";
   const S = subsElegidas(auto, d.subs), L = sugeridosDe(auto, d.subs), on = new Set(marcadas(auto, d.subs, d.tpls)), cust = d.cust || [], lleno = on.size + cust.length >= TOPE_ALTA;
   const tog = (id: string) => up((z) => { const m = marcadas(auto, z.subs, z.tpls); return { tpls: m.includes(id) ? m.filter((x) => x !== id) : m.length + (z.cust || []).length >= TOPE_ALTA ? m : m.concat([id]) }; });
   const addOk = add.trim().length >= 2 && !lleno;
@@ -79,7 +81,7 @@ export function PasoD1Auto({ d, up, es, auto }: { d: Borrador; up: Up; es: boole
     <div data-screen-label="ONB-NEG-D1 · lo que vendes" style={{ display: "flex", flexDirection: "column", gap: 14, animation: "oFade .2s ease-out" }}>
       <div style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "12px 14px", borderRadius: 14, background: "var(--tl-paper)" }}>
         <Icon name="info" size={16} color="rgba(11,14,18,.6)" />
-        <span style={{ font: "500 12.5px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.72)" }}>{E2("Marca lo que haces. El precio lo pones en tu panel: hasta entonces el servicio no sale en tu página ni se reserva.", "Check what you do. You set the price in your dashboard: until then the service does not show on your page or get booked.")}</span>
+        <span style={{ font: "500 12.5px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.72)" }}>{gen ? E2("Marca lo que ofreces. El precio lo pones en tu panel: hasta entonces no sale en tu página ni se vende.", "Check what you offer. You set the price in your dashboard: until then it does not show on your page or get sold.") : E2("Marca lo que haces. El precio lo pones en tu panel: hasta entonces el servicio no sale en tu página ni se reserva.", "Check what you do. You set the price in your dashboard: until then the service does not show on your page or get booked.")}</span>
       </div>
       <span style={K}>{on.size + cust.length}{E2(` MARCADOS · HASTA ${TOPE_ALTA}`, ` CHECKED · UP TO ${TOPE_ALTA}`)}</span>
       {S.map((s) => { const T = L.filter((t) => t.sub === s.id); return (
@@ -103,7 +105,7 @@ export function PasoD1Auto({ d, up, es, auto }: { d: Borrador; up: Up; es: boole
           <span role="button" aria-label={E2("Quitar", "Remove")} onClick={() => up((z) => ({ cust: z.cust.filter((_, j) => j !== i) }))} {...tec(() => up((z) => ({ cust: z.cust.filter((_, j) => j !== i) })))} style={{ width: 28, height: 28, display: "grid", placeItems: "center", cursor: "pointer" }}><Icon name="trash" size={15} color="rgba(11,14,18,.6)" /></span>
         </div>))}
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <input value={add} onChange={(e) => setAdd(e.target.value.slice(0, 60))} placeholder={E2("Otro servicio que haces", "Another service you do")} aria-label={E2("Otro servicio", "Another service")} style={{ flex: 1, minWidth: 0, height: 46, boxSizing: "border-box", borderRadius: 13, border: "1.5px solid rgba(11,14,18,.14)", background: "var(--tl-white)", padding: "0 13px", outline: "none", font: "600 15px Manrope,sans-serif", color: "var(--tl-ink)" }} />
+        <input value={add} onChange={(e) => setAdd(e.target.value.slice(0, 60))} placeholder={gen ? E2("Otro que ofreces", "Something else you offer") : E2("Otro servicio que haces", "Another service you do")} aria-label={E2("Otro servicio", "Another service")} style={{ flex: 1, minWidth: 0, height: 46, boxSizing: "border-box", borderRadius: 13, border: "1.5px solid rgba(11,14,18,.14)", background: "var(--tl-white)", padding: "0 13px", outline: "none", font: "600 15px Manrope,sans-serif", color: "var(--tl-ink)" }} />
         <Button variant="secondary" size="md" disabled={!addOk} onClick={() => { if (!addOk) return; up((z) => ({ cust: (z.cust || []).concat([{ n: add.trim(), p: 0, u: "fijo", dur: 0 }]) })); setAdd(""); }}>{E2("Agregar", "Add")}</Button>
       </div>
     </div>

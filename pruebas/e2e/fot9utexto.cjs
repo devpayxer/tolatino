@@ -56,7 +56,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
   const AP = cargar('apps/web/lib/apelaciones.ts', { './config': { cfgSql: (k) => `cfg_int('${k}')` }, './avisos': { avisar: async () => undefined }, './db': base, './fotos-decision': DEC,
     './moderacion-comun': cargar('apps/web/lib/moderacion-comun.ts', {}), './sanciones': cargar('apps/web/lib/sanciones.ts', {}), './fotos-revision': REV,
     './fotos-revision-copia': COPIA });
-  const MENU = cargar('apps/web/lib/menu.ts', { './db': base, './menu-ventas': cargar('apps/web/lib/menu-ventas.ts', {}) });
+  const MENU = cargar('apps/web/lib/menu.ts', { './onb/alta-catalogo': { sugeridosPanel: async () => null }, './db': base, './menu-ventas': cargar('apps/web/lib/menu-ventas.ts', {}) });
   const q1 = async (sql, p) => (await c.query(sql, p)).rows[0];
   try {
     await c.query('begin');

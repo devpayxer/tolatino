@@ -8,6 +8,8 @@ export type Bi = { es: string; en: string };
 export type RubroInsc = "edu" | "ninos" | "dep" | "fe";
 export type KindInsc = "curso" | "mes" | "semana" | "clase" | "hora";
 export const KINDS_INSC: KindInsc[] = ["curso", "mes", "semana", "clase", "hora"];
+// Tipos de Educación (neg-edu-kind.js KS L10–16) que cambian la pregunta de arriba. CA-3: el tipo sale de la base (subcategories.business_type).
+export const KINDS_EDU = ["curso", "tutor", "coach", "arte"] as const;
 /* 4ie · Iglesias usa el mismo motor (Pedir fecha, catecismo, consejería) con rubro 'fe': nada se cobra (guardián sinDineroEnVisitas). */
 export const rubroInsc = (cat: string): RubroInsc | null => (cat === "NEG-EDU" ? "edu" : cat === "NEG-NINOS" ? "ninos" : cat === "NEG-DEPORTE" ? "dep" : cat === "NEG-FE" ? "fe" : null);
 export const PLANES = [0, 3, 6, 12] as const;
