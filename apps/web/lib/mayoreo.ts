@@ -334,6 +334,7 @@ const lineasDe = async (c: Q, op: string) => (await c.query<LineaDb>(
 const totalCon = async (c: Q, o: Pick<Op, "id" | "envio">, L: LineaDb[], q: (l: LineaDb) => number) => {
   const s = sumar(L.map((l) => ({ q: q(l), unit: l.unit, tax: l.tax })));
   const cargos = (await c.query<{ n: number }>(`select k.servicio + k.pequeno as n from operations o cross join lateral cargos_de_lo_recibido(o.margin_rule_id, o.service_fee_cents, o.small_order_fee_cents, $2::int) k where o.id = $1::bigint`, [o.id, s.sub])).rows[0]!.n;
+  if (cargos == null) throw new Error(`mayoreo: el pedido ${o.id} no encuentra su regla de cargos`);
   return { sub: s.sub, cargos, total: s.sub + s.tax + o.envio + cargos };
 };
 

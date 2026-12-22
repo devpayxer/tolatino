@@ -85,6 +85,10 @@ const usd = (n) => `$${(n / 100).toFixed(2)}`;
     x = await pedido([[2000]], { envio: 500 }); await falta(x.L[0]);
     const nC = P.cobros.length, t0 = await totales(x); await MER.liquidarMercado(x.op);
     ok(t0.real === 0 && t0.servicio === 0 && t0.envio === 0 && P.cobros.length === nC && P.liberadas.includes(x.pi) && (await libro(x)).monto === 0 && (await q1(`select status from payments where operation_id = $1::bigint`, [x.op])).status === 'released', 'falta todo: no se cobra nada, ni cargo ni envío; se suelta entero');
+    x = await pedido([[2000]], { envio: 500 }); await falta(x.L[0]); const cie = await MER.pasoMercado(B, x.num, 'listo', U), fin = await q1(`select status, status_detail from operations where id = $1::bigint`, [x.op]);
+    ok(cie.ok && fin.status === 'declined' && P.liberadas.includes(x.pi) && (await q1(`select status from payments where operation_id = $1::bigint`, [x.op])).status === 'released' && !(await MER.pasoMercado(B, x.num, 'entregado', U)).ok, 'si no quedó nada, «Listo» no lo manda vacío: el pedido se cierra, se suelta la tarjeta y ya no se puede entregar');
+    x = await pedido([[2000]]); await falta(x.L[0]); await q(`insert into change_proposals (operation_id, kind, proposed, side, respond_by, created_by, line_id) values ($1::bigint, 'items', '{"item":"1","name":{"es":"Otro","en":"Other"},"cents":100,"q":1,"tax":0}', 'customer', now() + interval '10 minutes', $2::uuid, $3::bigint)`, [x.op, U, x.L[0]]);
+    ok(!(await MER.pasoMercado(B, x.num, 'mandar', U)).ok && (await q1(`select status from operations where id = $1::bigint`, [x.op])).status === 'confirmed', 'con un sustituto esperando su respuesta, no se cierra todavía');
     x = await pedido([[2000], [1000]], { local: true }); await falta(x.L[1]); const tl = await totales(x);
     ok(tl.real === 2000 && tl.servicio === 0 && tl.pequeno === 0 && tl.mas === 0, 'pagando en el local no hay cargo');
 

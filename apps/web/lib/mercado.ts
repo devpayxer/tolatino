@@ -346,6 +346,7 @@ async function totales(c: Q, opId: string): Promise<Totales> {
   // Ya cobrado, la cuenta no se vuelve a hacer: los cargos son los que se anotaron con el cobro. Sin nada recibido no se cobra nada: tampoco el envío.
   const cerrado = r.cob > 0 && !r.pend, igual = !cerrado || r.anotado === r.svc + r.peq;
   const servicio = igual ? r.svc : Math.min(r.vioSvc, r.anotado), pequeno = igual ? r.peq : Math.min(r.vioPeq, r.anotado - servicio), envio = r.sub > 0 || cerrado ? r.envio : 0;
+  if (r.svc == null || r.peq == null) throw new Error(`mercado: el pedido ${opId} no encuentra su regla de cargos`); // nunca cobrar sin saber el cargo
   const real = r.sub + r.tax + envio + servicio + pequeno;
   return { est: r.est, real, sub: r.sub, tax: r.tax, envio, servicio, pequeno, regla: r.regla, ret: r.ret, cobrado: r.cob, liberado: r.lib, tarjeta: r.tarjeta, pendiente: r.pend, extra: r.xtra, mas: r.ret > 0 ? Math.max(0, real - r.ret) : 0, retenido: r.sigue, devuelto: r.dev };
 }
@@ -703,6 +704,20 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
       return { ok: true };
     }
     if (o.status !== "confirmed") return cambio;
+    // P-3 (DF) · No quedó nada de lo que pidió (todo «No hay», sin sustituto aceptado): no sale ni se entrega vacío. Se cierra como «El mercado no puede» y se
+    // suelta la tarjeta entera. Con un sustituto esperando su respuesta, primero contesta.
+    if ((paso === "mandar" || paso === "mas" || paso === "listo") && (o.detail === "preparando" || o.detail === "pesado")) {
+      const q = (await c.query<{ quedan: number; espera: number }>(`select (select count(*)::int from operation_lines l where l.operation_id = $1::bigint and l.status = 'ok') as quedan,
+        (select count(*)::int from change_proposals cp where cp.operation_id = $1::bigint and cp.kind = 'items' and cp.status = 'open') as espera`, [o.id])).rows[0]!;
+      if (!q.quedan && q.espera) return no("Espera la respuesta del cliente al cambio (10 min).", "Wait for the customer’s answer to the swap (10 min).");
+      if (!q.quedan) {
+        await c.query(`update operations set status = 'declined', updated_at = now() where id = $1::bigint`, [o.id]);
+        await c.query(INVENTARIO_VUELVE_SQL("select $1::bigint"), [o.id]);
+        await ev(c, o.id, "declined", "member", actorId, { es: "No había nada de lo que pidió: el pedido se cerró sin cobro", en: "Nothing they ordered was available: the order was closed with no charge" });
+        despues = async () => { const s = await soltarRetencion(o.id, { es: "El mercado no tenía nada de lo pedido", en: "The market had none of the items ordered" }); soltada = vistaSoltada(s); await avisar(numero, "merc_no", { dinero: dineroMerc(s) }); };
+        return { ok: true };
+      }
+    }
     if (paso === "mandar" || paso === "mas") {
       if (o.detail !== "preparando" && o.detail !== "pesado") return cambio;
       const f = (await c.query<{ sin: number; prop: number }>(
