@@ -91,7 +91,29 @@ Cómo se cargaron los botones (el botón original queda en `fuera.boton`): orden
 | 9 | marca «talla» | NEG-TIENDA-04 Vestido de quince |
 | 2 | por libra en Tiendas (el editor de Tiendas no acepta «peso») | NEG-TIENDA-12 Ropa lavada y doblada |
 
-## Las 13 pendientes del OK (medido; no se convierten hasta que el fundador las apruebe)
+## Servicios del Hogar, aprobada el 22 dic («ok hogar») y ya convertida
+
+`carga/hogar.json`: 58 subcategorías y 586 servicios; `generar.mjs --fuente … --sql`: 0 errores, todo entra (todas sus formas de cobrar están en `KINDS.hogar`). El botón «Pedir ayuda ahora» (urgencia 24/7) se carga como `pedir`.
+
+| Veces | Qué no cabe | Ejemplo |
+|---|---|---|
+| 244 | marca «hic» | NEG-HOGAR-01 Arreglos por hora |
+| 241 | opciones que el cliente elige | NEG-HOGAR-01 Montaje de TV |
+| 197 | también se dice (sinónimos) | NEG-HOGAR-01 Arreglos por hora |
+| 111 | marca «licencia» | NEG-HOGAR-01 Cambio de grifo de cocina o baño |
+| 83 | marca «permiso» | NEG-HOGAR-02 Línea de gas para estufa o secadora |
+| 76 | marca «plomo» | NEG-HOGAR-01 Arreglos por hora |
+| 58 | segundo botón | NEG-HOGAR-01 cotizar |
+| 58 | lo que se le pide al cliente fuera de fotos y ubicación | NEG-HOGAR-01 area, ano_casa, tenencia, acceso |
+| 58 | datos del negocio (biz_fields vacío fuera de Auto) | NEG-HOGAR-01 |
+| 36 | marca «gas» | NEG-HOGAR-02 Línea de gas para estufa o secadora |
+| 27 | marca «temporada» | NEG-HOGAR-23 Retiro de hielo del techo (ice dam) |
+| 23 | extra que se suma a otro servicio | NEG-HOGAR-13 Manchas y olores de mascotas |
+| 12 | marca «en_local» | NEG-HOGAR-09 Mueble de madera a medida |
+| 10 | marca «pesticida» | NEG-HOGAR-40 Control de cucarachas |
+| 1 | botón propio | NEG-HOGAR-52 urgente→pedir |
+
+## Las 12 pendientes del OK (medido; no se convierten hasta que el fundador las apruebe)
 
 | Lista | Sugeridos | Formas que la base acepta hoy | Formas de la lista fuera de esas (sugeridos) | Opciones | Marcas | Sinónimos | Extras | Botones propios | Lo que se pide fuera de fotos y ubicación (más usado) |
 |---|---|---|---|---|---|---|---|---|---|
@@ -103,7 +125,7 @@ Cómo se cargaron los botones (el botón original queda en `fuera.boton`): orden
 | Cursos y Educación | 413 | curso, mes, semana, clase, hora | free 26, cons 25, pack 11 | 128 | 364 | 17 | 2 | inscribir 41, sesion 5, cita 2 | horario 46, meta 30, nivel 29, modalidad 29, experiencia 21 |
 | Niños | 299 | curso, mes, semana, clase, hora | fecha 31, fijo 28, desde 20, cons 20, pack 15, free 14 | 220 | 137 | 6 | 18 | inscribir 15, cupo 6, cita 6, llegar 2, apartar 1 | fecha 35, nota 35, edades 32, ninos 29, horario 13 |
 | Vida Activa y Deporte | 411 | curso, mes, semana, clase, hora | fijo 48, cotiza 33, pack 30, free 22, unid 14, evento 12, cons 4 | 162 | 208 | 20 | 17 | inscribir 21, llegar 8, clase_prueba 4, cancha 2, apartar 2, cita 1 | para_quien 34, categoria_edad 28, nivel 27, fecha 21, jugadores 18 |
-| Servicios del Hogar | 586 | visita, fijo, hora, area, pres, emer, plan | ninguna | 241 | 389 | 197 | 23 | urgente 1 | tenencia 48, acceso 42, tamano 26, area 24, medidas 23 |
+| ~~Servicios del Hogar~~ (aprobada y convertida arriba) | 586 | visita, fijo, hora, area, pres, emer, plan | ninguna | 241 | 389 | 197 | 23 | urgente 1 | tenencia 48, acceso 42, tamano 26, area 24, medidas 23 |
 | Fiestas y Celebraciones | 540 | pack, hora, unid, fijo, visita, cotiza | ninguna | 213 | 232 | 193 | 95 | fecha 40, apartar 2, cita 1 | fecha 56, invitados 45, evento 40, lugar 39, hora 39 |
 | Transporte | 252 | asiento, priv, caja, cotiza | fijo 26, fecha 17, unid 13, grua 7, semana 6, mes 3, visita 1 | 116 | 173 | 0 | 38 | enviar 5, rentar 3 | fecha 29, destino 24, origen 22, pasajeros 11, medidas 11 |
 | Vida Nocturna | 207 | cover, lista, mesa, vip, evento, fecha | hora 10 | 130 | 129 | 21 | 0 | lista_mesas 9, llegar 7, boletos 3, fecha 3, mesa 3 | personas 22, noche 22, hora_llegada 22, ocasion 22, edad_ok 22 |
