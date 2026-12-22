@@ -46,6 +46,8 @@ async function erroresDeLaBase() {
       '@/lib/admin': { staff: staffTodo, auditar: async (c, e) => { auditados.push(e); } }, '@/lib/cuenta': { mismoOrigen: async () => true },
       '@/lib/admin-catalogo': { FORZADOS: 'select null::text as business_id, null::text as kind_override where false', LIMITES_PLAN: {}, MODULOS_POR_CIUDAD: [] },
       '@/lib/salud-pro': { recalcularFiltrosSP: async () => 0 }, '@/lib/oficios': { rubroDe: () => null }, '@/lib/catalogo-errores': ERR,
+      // Aquí no se cambia ningún tipo de negocio (eso lo prueba cat-tipos-lectores con la función real).
+      '@/lib/tipo-cambio': { cambioDeTipo: async (_c, _sub, _de, aplicar) => ({ r: await aplicar(), cambian: 0, con: 0 }) },
     });
     // Un error con su forma de pg (code + message), como el que sube por tx().
     const pgErr = (code, message) => Object.assign(new Error(message), { code });
