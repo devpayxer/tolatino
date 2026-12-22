@@ -45,6 +45,11 @@ const casos = [
   [D, OF, 'precio = Number(cents) > 0 || gratis === true || (k === "diag" && Number(x.alt) > 0);', 'precio = true;'], // «tener precio» sin precio
   [D, OF, '  if (cat !== "NEG-AUTO") return precio;\n', ''], // F · Transporte y Fiestas: «cotiza» con su precio nunca podría salir (le pide el rango de Auto)
   [D, VP, "'svc' and ${CON_PRECIO_CATALOGO(i)} and ", "'svc' and "], // svc · la ficha y Buscar muestran un servicio a $0
+  // 22 dic · Las solicitudes, los planes, la zona y El Compa: un servicio sin precio tampoco se ofrece ni da un estimado de $0
+  [D, 'apps/web/lib/solicitudes.ts', "i.svc_kind = 'pres' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK(\"i\")} and ${CON_PRECIO_CATALOGO(\"i\")}", "i.svc_kind = 'pres' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK(\"i\")}"], // candidatos de Hogar
+  [D, 'apps/web/lib/solicitudes.ts', "${CAND_SERVICIO[modo]} and ${CONTROL_OK(\"i\")} and ${CON_PRECIO_CATALOGO(\"i\")}", "${CAND_SERVICIO[modo]} and ${CONTROL_OK(\"i\")}"], // candidatos de Auto
+  [D, 'apps/web/lib/solicitudes.ts', " and ${CON_PRECIO_CATALOGO(\"d\")}", ""], // el diagnóstico o la visita que se ofrece
+  [D, 'apps/web/lib/planes.ts', " and ${CON_PRECIO_CATALOGO(\"i\")}", ""], // un plan sin precio
   // S-1 · Belleza tiene su filtro (ficha, Buscar, lista y reserva), y el precio de cada persona o silla cuenta igual
   [D, VP, "SERVICIO_BELLEZA = (i: string) => `${i}.module = 'svc' and ${CON_PRECIO_CATALOGO(i)} and ", "SERVICIO_BELLEZA = (i: string) => `${i}.module = 'svc' and "],
   [D, 'apps/web/lib/citas.ts', 'cents: h.cents ?? s.cents })).filter(precio)', 'cents: h.cents ?? s.cents }))'],

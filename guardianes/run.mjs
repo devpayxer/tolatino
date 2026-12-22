@@ -3329,6 +3329,13 @@ const guardianes = {
     if (CP !== "not (${i}.price_cents <= 0 and (${i}.subcategory_id is not null or ${i}.template_id is not null) and not (coalesce(${i}.svc_kind, '') = 'diag' and coalesce((${i}.svc_attrs->>'alt')::int, 0) > 0) and not ${i}.is_free)")
       falla(G, VP, 0, "CON_PRECIO_CATALOGO no es «sin precio no sale»: a $0 (salvo el diagnóstico con su precio aparte y lo que el negocio marcó «Gratis», is_free), todo servicio con subcategoría o plantilla, esté o no encendida su categoría");
     for (const f of [VP, OF, AO, AS, "apps/web/lib/visitas.ts"]) if (/catalogo_encendido|catalog_on/.test(sinComent(f))) falla(G, f, 0, "«sin precio no se vende» depende de que la categoría esté encendida (catalog_on): apagarla dejaría salir y reservar a $0");
+    // 22 dic (Auto, retoques) · Las solicitudes leen la misma regla que la página: elegir a quién se le pide, el pre-estimado, la visita y el diagnóstico que se ofrecen, la
+    // urgencia, los planes, la zona y lo que lee El Compa. Un servicio que no sale por no tener precio tampoco se pide, ni da un estimado de $0.
+    for (const f of ["apps/web/lib/solicitudes.ts", "apps/web/lib/planes.ts", "apps/web/lib/lugar-auto.ts", "apps/web/lib/compa/contexto-negocio.ts"]) {
+      const L = sinComent(f).split("\n"), n = L.filter((l) => l.includes("${CONTROL_OK(")).length;
+      if (!n) falla(G, f, 0, "ya no se reconoce dónde lee los servicios que ofrece (CONTROL_OK)");
+      L.forEach((l, i) => { for (const m of l.matchAll(/\$\{CONTROL_OK\("(\w+)"\)\}/g)) if (!l.includes(`\${CON_PRECIO_CATALOGO("${m[1]}")}`) && !l.includes(`${m[1]}.price_cents > 0`)) falla(G, f, i + 1, "ofrece o cotiza un servicio sin precio (falta CON_PRECIO_CATALOGO junto a CONTROL_OK)"); });
+    }
     const ce = ultimaFn("catalogo_encendido").replace(/\s+/g, " ").trim();
     if (ce !== "begin return (select c.catalog_on from subcategories s join categories c on c.id = s.category_id where s.id = coalesce(sub, (select t.subcategory_id from service_templates t where t.id = tpl))); end")
       falla(G, M, 0, "catalogo_encendido no lee catalog_on de la categoría de la subcategoría del artículo (o de su plantilla) por llave primaria, en la tabla (no en la vista: una subcategoría apagada dejaría salir lo suyo a $0)");
