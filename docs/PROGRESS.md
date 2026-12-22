@@ -3,6 +3,8 @@
 _Actualizado: 22 dic 2026 (ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 dic 2026. Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
+- **22 dic · carril Servicios (rama `claude/carril-servicios`; plan `docs/diseno/plan/carril-servicios.md`; migraciones 0600-0629, letras DK a DP):** **S-1** (Belleza cargada y apagada, con su motor de citas; 0600-0601) construido y
+  revisado, **en verificación, sin servir**. Sigue S-2 Profesionales, S-3 Doctores, S-4 Transporte.
 - **22 dic, mañana (léelo primero al abrir sesión):** **contrato de formas de cobro** (0525-0527; `apps/web/lib/cobro/`, receta en `docs/mapas/catalogo-por-subcategoria.md` §8, guardián `formaConMotor`) y **Hogar cargada y APAGADA** (0528-0531;
   porción H de `docs/diseno/plan/ca7a.md`; REVISION «22 dic · Hogar cargada»). **Sigue:** OK del fundador para encender Hogar (se enciende en el Super Admin, no con migración); porción P (permisos por estado, Gratis en lo demás, Fiestas e Iglesias) y porción C
   (Comida, Mercados, Tiendas: edad, alérgenos, impuesto por clase en 0570-0579). Los carriles Servicios, Horarios e Inventario siguen la receta §8.

@@ -212,7 +212,7 @@ function Nuevo({ es, desk, conSesion, negocio, temas, ops, pre, toHome, onCreado
         <div className="flex flex-col gap-2.5">
           <span className="text-[10.5px] font-[800] tracking-[.12em]" style={{ fontFamily: MONO }}>{E2("¿CUÁL?", "WHICH ONE?")}</span>
           <div className="rounded-[17px] border border-ink/[.08] bg-white px-4" role="radiogroup">
-            {[...lasOps.map((x) => ({ k: x.num, t: L(x.t), s: x.s })), { k: "", t: E2("Ninguno en especial", "None in particular"), s: "" }].map((x, i) => (
+            {[...lasOps.map((x) => ({ k: x.num, t: L(x.t), s: x.desde ? `${E2("Desde ", "From ")}${x.s}` : x.s })), { k: "", t: E2("Ninguno en especial", "None in particular"), s: "" }].map((x, i) => (
               <div key={x.k || "ninguno"} role="radio" aria-checked={op === x.k} tabIndex={0} data-op={x.k} onClick={() => setOp(x.k)} onKeyDown={(e) => { if (e.key === "Enter") setOp(x.k); }}
                 className="flex cursor-pointer items-center gap-3 py-[13px]" style={{ borderTop: i ? "1px solid rgba(11,14,18,.08)" : "none" }}>
                 {radio(op === x.k)}<div className="min-w-0 flex-1"><div className="text-[14px] font-bold leading-[1.35]">{x.t}</div>{x.s ? <div className="mt-0.5 text-[12px] font-medium leading-[1.45] text-ink/60">{x.s}</div> : null}</div>

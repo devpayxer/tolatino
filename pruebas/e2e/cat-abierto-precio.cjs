@@ -251,14 +251,17 @@ const PONLE = 'Ponle tu precio para que salga en tu página.';
     x7 = await MENU.platosLote(N, [L1, L2], 'move', secM); ok(x7.ok && !x7.fuera, 'mover, también');
     ok((await v1(`select count(*)::int as n from audit_entries where target_id = $1 and action = 'menu.lote.price' and after->>'sin_precio' = '2' and after->>'platos' = '1'`, [N])).n === 5, 'la auditoría dice cuántos cambió y cuántos quedaron sin precio');
 
-    parte('7b · Belleza no tiene editor de productos: lo escrito a mano en el alta se queda en el JSON (hallazgo G)');
+    parte('7b · Donde no hay forma de cobrar ni editor (Belleza sin perfil: BELL-02), lo escrito a mano en el alta se queda en el JSON (hallazgo G)');
     const AC = cargarApp('apps/web/lib/onb/alta-catalogo.ts', stubs);
     await q(`update categories set catalog_on = true where id in ('NEG-BELL', 'NEG-MERC')`);
-    const alta = async (cat, cust) => { const sb = (await v1(`select id from subcategorias_vivas where category_id = $1 order by id limit 1`, [cat])).id, b = await negocio(cat, [sb]);
+    const alta = async (cat, cust, sub0) => { const sb = sub0 ?? (await v1(`select id from subcategorias_vivas where category_id = $1 order by id limit 1`, [cat])).id, b = await negocio(cat, [sb]);
       const n = await AC.altaCatalogo(C, { cat, negocio: b, ciudad: 'hzl', actor: dueno, op: 'local', tpls: [], cust });
       return { b, n, filas: (await q(`select module, price_cents as c, sell from items where business_id = $1`, [b])).rows, js: (await v1(`select category_attrs->'items' as j from businesses where id = $1`, [b])).j, sigue: await AC.sigueCatalogo(b, C), cont: await contados(b) }; };
-    const be = await alta('NEG-BELL', [{ n: 'Corte de puntas', p: 20 }, { n: 'Peinado', p: 0 }]);
+    const be = await alta('NEG-BELL', [{ n: 'Corte de puntas', p: 20 }, { n: 'Peinado', p: 0 }], 'NEG-BELL-02');
     ok(be.n === 2 && !be.filas.length && be.js?.length === 2 && be.js[0].name === 'Corte de puntas' && be.js[0].price === 20 && !be.sigue.length && be.cont === 2, `Belleza: 0 filas, 2 en category_attrs.items con su precio y «Lo que sigue» no manda a una pantalla sin editor (${JSON.stringify(be.js)})`);
+    // S-1 (22 dic) · Con perfil y formas de cobro, Belleza va como las demás: un servicio sin precio, oculto, y «Lo que sigue» lleva a Servicios.
+    const bs = await alta('NEG-BELL', [{ n: 'Corte de puntas', p: 20 }], 'NEG-BELL-01');
+    ok(bs.n === 1 && bs.filas.length === 1 && bs.filas[0].module === 'svc' && bs.filas[0].c === 0 && !bs.filas[0].sell && !bs.js && /\/servicios$/.test(bs.sigue[0]?.href ?? '') && bs.cont === 0, `Belleza con perfil: un servicio a $0 sin vender y «Lo que sigue» va a Servicios (${bs.sigue[0]?.href})`);
     const me = await alta('NEG-MERC', [{ n: 'Morcilla de la casa', p: 5 }]);
     ok(me.n === 1 && me.filas.length === 1 && me.filas[0].module === 'shop' && me.filas[0].c === 0 && !me.filas[0].sell && !me.js && /\/productos$/.test(me.sigue[0]?.href ?? ''), `Mercados: una fila de tienda a $0 sin vender y «Lo que sigue» va a Productos (${me.sigue[0]?.href})`);
 

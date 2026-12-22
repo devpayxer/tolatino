@@ -3236,7 +3236,7 @@ const guardianes = {
     // CA-5 · Las piezas comunes (lib/onb/alta-catalogo.ts) las usan Auto y toda categoría con catalog_on: filas reales, solo plantillas de la base, encendidas.
     const ac = sinComent(AC), insF = cuerpoFn(ac, "insertarFilas"), pl = cuerpoFn(ac, "plantillasCat"), pd = cuerpoFn(ac, "pedidasDe"), dn = cuerpoFn(ac, "dondeOficio"), mo = cuerpoFn(ac, "motorSvc"),
       ag = cuerpoFn(ac, "altaCatalogo"), con = cuerpoFn(ac, "catalogoOn"), sg = cuerpoFn(ac, "agregarSugerido"), vm = cuerpoFn(ac, "verMotor"), fc = cuerpoFn(ac, "formaCobrable");
-    if (!/insert into items \(business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, unit, shop_kind, sell, sort, subcategory_id, template_id\)/.test(insF)
+    if (!/insert into items \(business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, unit, shop_kind, sell, sort, subcategory_id, template_id, is_extra\)/.test(insF)
       || !/insert into item_sections \(business_id, module, name, sort\)/.test(insF)) falla(G, AC, 0, "insertarFilas no crea filas de items con su sección, su subcategoría y su plantilla");
     if (!/where t\.status = 'on'/.test(pl) || !/join subcategorias_vivas v on v\.category_id = \$1/.test(pl)) falla(G, AC, 0, "plantillasCat: solo plantillas encendidas de subcategorías vivas de SU categoría (el Super Admin las controla)");
     if (!/filter\(\(i\) => ID\.test\(i\) && porId\.has\(i\)\)/.test(pd)) falla(G, AC, 0, "pedidasDe toma ids de plantilla que no salen de la base (la pantalla no manda)");
@@ -3311,6 +3311,11 @@ const guardianes = {
     if (ce !== "begin return (select c.catalog_on from subcategories s join categories c on c.id = s.category_id where s.id = coalesce(sub, (select t.subcategory_id from service_templates t where t.id = tpl))); end")
       falla(G, M, 0, "catalogo_encendido no lee catalog_on de la categoría de la subcategoría del artículo (o de su plantilla) por llave primaria, en la tabla (no en la vista: una subcategoría apagada dejaría salir lo suyo a $0)");
     if (!linea("SERVICIO_VIVO").includes(" and ${CON_PRECIO_CATALOGO(i)}")) falla(G, VP, 0, "SERVICIO_VIVO deja salir un servicio sin precio (falta CON_PRECIO_CATALOGO)");
+    // S-1 (22 dic) · Belleza tiene su propio filtro (ficha, Buscar, lista y reserva): la misma regla, y en la reserva tampoco vale el $0 de una persona o silla.
+    if (!linea("SERVICIO_BELLEZA").includes(" and ${CON_PRECIO_CATALOGO(i)}")) falla(G, VP, 0, "SERVICIO_BELLEZA deja salir y reservar un servicio o extra de Belleza sin precio (falta CON_PRECIO_CATALOGO)");
+    const CT = "apps/web/lib/citas.ts", svB = existsSync(CT) ? cuerpoFn(sinComent(CT), "servicios") : "";
+    if (!/\$\{SERVICIO_BELLEZA\("i"\)\}/.test(svB) || !/precio = \(h: \{ cents: number \}\) => !s\.cat \|\| h\.cents > 0;/.test(svB) || !/cents: h\.cents \?\? s\.cents \}\)\)\.filter\(precio\)/.test(svB) || !/if \(s\.cat && cents <= 0\) return null;/.test(cuerpoFn(sinComent(CT), "calcular")))
+      falla(G, CT, 0, "la reserva de Belleza deja pasar a $0 un servicio del catálogo por el precio de una persona o silla, o por una opción que resta (servicios(): SERVICIO_BELLEZA y el filtro «precio»; calcular(): s.cat)");
     // Platos y productos de plantilla a $0 (cambio 2): la regla del disparador de la 0519, escrita tal cual (sin otro nivel de llamada: sql9u).
     // Arreglo de CA-5 (0522) · También lo propio del alta: con subcategoría y sin plantilla.
     for (const k of ["PLATO_VIVO", "PRODUCTO_MERCADO_VIVO"]) if (!linea(k).endsWith(" and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;")) falla(G, VP, 0, `${k} deja salir un plato o producto de plantilla o de subcategoría sin precio`);
@@ -30257,7 +30262,7 @@ const guardianes = {
     { const DC = "apps/web/lib/devolucion-cancelar.ts", dc = existsSync(DC) ? sinComent(DC) : "";
       if (!/export const vistaSoltada = [^\n]*\n\s*s && \(s\.e === "retenida" \|\| s\.e === "cobrada"\) \? \{ e: s\.e, monto:/.test(dc) || !/const t = soltadaO\(s, \{ es: "", en: "" \}, para\) as Bi;/.test(cuerpoFn(dc, "notaAlSoltar")))
         falla(G, DC, 0, "vistaSoltada / notaAlSoltar: la pantalla dice «retenida» y «cobrada» con el MISMO texto del aviso (soltadaO), y nada si se soltó");
-      for (const [f, n] of [["apps/web/lib/noche-reservas.ts", 3], ["apps/web/lib/fiestas-reservas.ts", 3], ["apps/web/lib/inscripciones.ts", 3], ["apps/web/lib/viajes.ts", 2], ["apps/web/lib/citas-flujo.ts", 2], ["apps/web/lib/mercado.ts", 1], ["apps/web/lib/pedidos.ts", 2], ["apps/web/lib/apartados.ts", 1]]) {
+      for (const [f, n] of [["apps/web/lib/noche-reservas.ts", 3], ["apps/web/lib/fiestas-reservas.ts", 3], ["apps/web/lib/inscripciones.ts", 3], ["apps/web/lib/viajes.ts", 2], ["apps/web/lib/citas-flujo.ts", 2], ["apps/web/lib/mercado.ts", 1], ["apps/web/lib/pedidos.ts", 3], ["apps/web/lib/apartados.ts", 1]]) {
         const k = ((existsSync(f) ? sinComent(f) : "").match(/vistaSoltada\(/g) ?? []).length;
         if (k < n) falla(G, f, 0, `esperaba ${n} respuestas de quien suelta por vistaSoltada (hallé ${k}): la pantalla no sabría que la retención no se soltó o ya estaba cobrada`);
       }
