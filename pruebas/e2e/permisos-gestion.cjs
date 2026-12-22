@@ -117,7 +117,7 @@ async function hastaD1(p, tel, sub, nombre) { // como hogar-catalogo.cjs
     ok(await espera(() => sql(`select catalog_on from categories where id = 'NEG-HOGAR'`) === 't') && sql(`select after->>'subcategorias_con_permiso' || '/' || (after->>'sin_regla_en_ningun_estado') from audit_entries where action = 'catalogo.cat.experiencia_encender' order by id desc limit 1`) === '1/0', 'encendida, con la cuenta en la auditoría');;
 
     console.log('3b · Una subcategoría que revisa un abogado (C-0a), sin experiencia propia');
-    const ctlAb = () => sql(`select control || '|' || coalesce(control_at::text, '') from subcategory_controls where subcategory_id = '${AB}'`), motivo = JSON.parse(motivoAb);
+    const ctlAb = () => sql(`select control || '|' || coalesce(control_at::text, '') from subcategory_controls where subcategory_id = '${AB}'`), motivo = JSON.parse(motivoAb), NUEVO_ES = 'Motivo de prueba en español';
     for (const [d] of DISP) { a = P[d + 'A'];
       await a.goto(`${B}/admin/catalogo?c=NEG-BELL`); ok(await contiene(a, 'SUBCATEGORÍAS CON CONTROL') && await contiene(a, motivo.es.slice(0, 40)), `${d}: Belleza la lista con su motivo`); await cabe(a, d); await foto(a, `sa-${d}-12-abogado-lista`, 'SUBCATEGORÍAS CON CONTROL');
       await a.goto(`${B}/admin/catalogo?c=NEG-BELL&s=${AB}`); ok(await contiene(a, 'CONTROL DE LA SUBCATEGORÍA') && await contiene(a, motivo.es) && await contiene(a, 'esta subcategoría se queda apagada'), `${d}: su ficha dice que la revisa un abogado y por qué`); await cabe(a, d); await foto(a, `sa-${d}-13-abogado`, 'CONTROL DE LA SUBCATEGORÍA'); }
@@ -125,10 +125,10 @@ async function hastaD1(p, tel, sub, nombre) { // como hogar-catalogo.cjs
     await contiene(a, 'Cambiar el control de'); await v(a.locator('textarea')).fill('Motivo de la prueba'); await foto(a, 'sa-tel-14-quitar'); await v(a.getByRole('button', { name: 'Cambiar', exact: true }).last()).click();
     ok(await espera(() => ctlAb() === '') && await contiene(a, 'Esta subcategoría entera no tiene control'), 'quitarla con su motivo la deja sin control');
     await v(a.getByRole('button', { name: 'Poner un control a toda la subcategoría' })).click(); await v(a.getByText('Lo revisa un abogado', { exact: true })).click();
-    await a.locator('textarea').nth(0).fill('Motivo de prueba en español'); ok(await v(a.getByRole('button', { name: 'Cambiar el control', exact: true })).isDisabled(), 'sin su motivo en inglés no se puede poner');
-    await a.locator('textarea').nth(1).fill('Test reason in English'); await cabe(a, 'control de abogado'); await foto(a, 'sa-tel-15-poner'); await v(a.getByRole('button', { name: 'Cambiar el control', exact: true })).click();
+    await v(a.getByLabel('POR QUÉ · ESPAÑOL', { exact: true })).fill(NUEVO_ES); ok(await v(a.getByRole('button', { name: 'Cambiar el control', exact: true })).isDisabled(), 'sin su motivo en inglés no se puede poner');
+    await v(a.getByLabel('POR QUÉ · INGLÉS', { exact: true })).fill('Test reason in English'); await cabe(a, 'control de abogado'); await foto(a, 'sa-tel-15-poner'); await v(a.getByRole('button', { name: 'Cambiar el control', exact: true })).click();
     await contiene(a, 'Cambiar el control de'); await a.locator('textarea').last().fill('Motivo de la prueba'); await v(a.getByRole('button', { name: 'Cambiar', exact: true }).last()).click();
-    ok(await espera(() => ctlAb() === 'abogado|') && await contiene(a, 'Motivo de prueba en español'), 'y ponerla otra vez, con los dos');
+    ok(await espera(() => ctlAb() === 'abogado|') && await contiene(a, NUEVO_ES), 'y ponerla otra vez, con los dos');
     ok(Number(sql(`select count(*) from audit_entries where action = 'catalogo.sub.control' and target_id = '${AB}' and reason = 'Motivo de la prueba'`)) >= 2, 'las dos, en la auditoría');
 
     console.log('4 · Fuera de Pensilvania');
