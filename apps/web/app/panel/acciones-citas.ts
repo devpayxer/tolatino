@@ -4,6 +4,8 @@ import type { PoolClient } from "pg";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { citaCambio, citaEta, citaPaso, type PasoCita } from "@/lib/citas-flujo";
 import { responderAyudaCita } from "@/lib/ayuda-cita";
+import { citaPagoLocal, type Cierre } from "@/lib/cita-cierre";
+import { comoPagoL, esComoPago, type ComoPago } from "@/lib/pago-local";
 import type { Res } from "./acciones";
 
 /* Citas desde el panel (Hoy, Clientes y el detalle): Confirmar / Otra hora / No puedo; Llegó / No llegó / Terminada;
@@ -25,13 +27,30 @@ async function auditar(c: PoolClient, a: Acceso, action: string, after: unknown)
     [a.yo.id, action, a.negocio.id, a.negocio.city_id, JSON.stringify(after ?? null)]);
 }
 
-export async function citaResponder(id: string, numero: string, paso: PasoCita, millas?: number | string | null): Promise<Res> {
+export async function citaResponder(id: string, numero: string, paso: PasoCita, millas?: number | string | null, cierre?: Cierre | null): Promise<Res> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   if (!PASOS.has(paso)) return no("Esa acción no existe.", "That action does not exist.");
   // 21 dic (Auto D-3, cambio 5) · «Recibí el carro» trae el millaje de entrada (opcional): solo entero; el servidor lo valida y lo anota sin decir nada del vehículo.
   const mi = paso === "recibido" && millas != null && String(millas).trim() !== "" ? Number(String(millas).replace(/[,\s]/g, "")) : null;
-  const r = await citaPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, (c) => auditar(c, a, `cita.${paso}`, { cita: numero, estado: PASO_L[paso] }), mi);
+  // 22 dic (Citas · dinero, D4 y D5) · Al cerrar: cómo le pagaron y, en Belleza con precio «desde», el precio final. Lo valida lib/cita-cierre.ts.
+  const cierra = paso === "entregado" || paso === "terminada", fin = cierra && cierre && typeof cierre === "object" ? cierre : null;
+  if (fin?.pago != null && !esComoPago(fin.pago)) return no("Elige cómo te pagó.", "Choose how they paid.");
+  const ci: Cierre | null = fin ? { pago: fin.pago ?? null, final: fin.final == null ? null : Number(fin.final) } : null;
+  const r = await citaPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, async (c) => {
+    // La auditoría dice lo que quedó escrito, no lo que mandó la pantalla (un precio que no aplica o un pago sin nada por pagar no se guardan).
+    const q = cierra ? (await c.query<{ total: number; como: ComoPago | null }>(`select total_cents as total, local_paid as como from operations where business_id = $1 and number = $2 and kind = 'appointment'`, [a.negocio.id, String(numero)])).rows[0] : null;
+    await auditar(c, a, `cita.${paso}`, { cita: numero, estado: PASO_L[paso], ...(q ? { total_cents: q.total, ...(q.como ? { pago: comoPagoL(true)[q.como] } : {}) } : {}) });
+  }, mi, ci);
+  if (!r.ok) return { ok: false, mensaje: r.msg };
+  return { ok: true };
+}
+/* 22 dic (D5) · Cómo le pagaron, con la cita ya cerrada. El mismo permiso que la cierra (ord). */
+export async function citaPagoMarcar(id: string, numero: string, como: ComoPago): Promise<Res> {
+  const a = await entrar(id);
+  if (!a) return SIN_ACCESO;
+  if (!esComoPago(como)) return no("Elige cómo te pagó.", "Choose how they paid.");
+  const r = await citaPagoLocal(a.negocio.id, String(numero ?? ""), como, a.yo.id, (c) => auditar(c, a, "cita.pago_en_persona", { cita: numero, pago: comoPagoL(true)[como] }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
 }

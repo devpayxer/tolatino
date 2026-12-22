@@ -34,7 +34,7 @@ const parte = (m) => console.log(`\n${m}`);
   let yo = null;
   const AUTO = cargar('apps/web/lib/catalogo-auto-comun.ts'), COMUN = cargar('apps/web/lib/catalogo-sub-comun.ts', { './marcas/indice': cargarApp('apps/web/lib/marcas/indice.ts') });
   const CS = cargar('apps/web/lib/catalogo-sub.ts', { './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': AUTO });
-  const OF = cargar('apps/web/lib/oficios.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './db': B, './catalogo-sub': CS, './catalogo-auto-comun': AUTO, './solicitudes': {}, './esp-etiquetas': {} });
+  const OF = cargar('apps/web/lib/oficios.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './db': B, './catalogo-sub': CS, './catalogo-auto-comun': AUTO, './solicitudes': {}, './esp-etiquetas': {} });
   const INS = cargar('apps/web/lib/inscripciones-comun.ts');
   const SV = cargar('apps/web/lib/servicios.ts', { './db': B, './inscripciones-comun': INS, './salud-pro': {} });
   const KS = cargar('apps/web/lib/catalogo-kinds.ts', { './oficios': OF, './servicios': SV, './inscripciones-comun': INS, './catalogo-auto-comun': AUTO, './modulos-editor': cargar('apps/web/lib/modulos-editor.ts') });
