@@ -3314,8 +3314,9 @@ const guardianes = {
     // S-1 (22 dic) · Belleza tiene su propio filtro (ficha, Buscar, lista y reserva): la misma regla, y en la reserva tampoco vale el $0 de una persona o silla.
     if (!linea("SERVICIO_BELLEZA").includes(" and ${CON_PRECIO_CATALOGO(i)}")) falla(G, VP, 0, "SERVICIO_BELLEZA deja salir y reservar un servicio o extra de Belleza sin precio (falta CON_PRECIO_CATALOGO)");
     const CT = "apps/web/lib/citas.ts", svB = existsSync(CT) ? cuerpoFn(sinComent(CT), "servicios") : "";
-    if (!/\$\{SERVICIO_BELLEZA\("i"\)\}/.test(svB) || !/precio = \(h: \{ cents: number \}\) => !s\.cat \|\| h\.cents > 0;/.test(svB) || !/cents: h\.cents \?\? s\.cents \}\)\)\.filter\(precio\)/.test(svB) || !/if \(cents < 0\) return null;\s+if \(s\.cat && cents <= 0\) return null;/.test(cuerpoFn(sinComent(CT), "calcular")) || /Math\.max\(0/.test(cuerpoFn(sinComent(CT), "calcular"))
-      || !/if \(!calc\) \{ await c\.query\("rollback"\); return no\(/.test(cuerpoFn(sinComent(CT), "enviarCita")))
+    if (!/\$\{SERVICIO_BELLEZA\("i"\)\}/.test(svB) || !/precio = \(h: \{ cents: number \}\) => !s\.cat \|\| h\.cents > 0;/.test(svB) || !/cents: h\.cents \?\? s\.cents \}\)\)\.filter\(precio\)/.test(svB) || !/if \(!soloHora\) \{\s+if \(cents < 0\) return null;\s+if \(s\.cat && cents <= 0\) return null;/.test(cuerpoFn(sinComent(CT), "calcular")) || /Math\.max\(0/.test(cuerpoFn(sinComent(CT), "calcular"))
+      || !/if \(!calc\) \{ await c\.query\("rollback"\); return no\(/.test(cuerpoFn(sinComent(CT), "enviarCita"))
+      || !/calcular\(s, extras, q, elegido\?\.id \?\? null, !!sinOp\)/.test(sinComent(CT)) || !/quien\.id, !!cam\)/.test(sinComent(CT)))
       falla(G, CT, 0, "la reserva de Belleza deja pasar a $0 un servicio del catálogo por el precio de una persona o silla, o por una opción que resta (servicios(): SERVICIO_BELLEZA y el filtro «precio»; calcular(): s.cat)");
     // Platos y productos de plantilla a $0 (cambio 2): la regla del disparador de la 0519, escrita tal cual (sin otro nivel de llamada: sql9u).
     // Arreglo de CA-5 (0522) · También lo propio del alta: con subcategoría y sin plantilla.

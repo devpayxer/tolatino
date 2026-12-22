@@ -49,6 +49,7 @@ const casos = [
   [D, 'apps/web/lib/citas.ts', 'cents: h.cents ?? s.cents })).filter(precio)', 'cents: h.cents ?? s.cents }))'],
   [D, 'apps/web/lib/citas.ts', '=> !s.cat || h.cents > 0;', '=> !s.cat || h.cents >= 0;'],
   [D, 'apps/web/lib/citas.ts', 'if (s.cat && cents <= 0) return null;', ''], // una opción que resta lo deja en $0
+  [D, 'apps/web/lib/citas.ts', 'quien.id, !!cam)', 'quien.id, true)'], // S-1b · una reserva nueva se salta la regla del precio
   [D, 'apps/web/lib/citas.ts', 'if (cents < 0) return null;', ''], // S-1b · el servicio con sus opciones baja de $0
   [D, 'apps/web/lib/citas.ts', 'return { cents, dur: Math.max(5, Math.min(600, dur))', 'return { cents: Math.max(0, cents), dur: Math.max(5, Math.min(600, dur))'], // S-1b · el total se recorta
   [D, 'apps/web/lib/citas.ts', 'if (!calc) { await c.query("rollback"); return no("Con esas opciones', 'if (false) { await c.query("rollback"); return no("Con esas opciones'], // S-1b · al enviar no se mira

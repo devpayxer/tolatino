@@ -164,6 +164,10 @@ async function enLaBase() {
       r = await cita(PR, { i: 5, opts: { 0: 1 }, adds: [EX] }); ok(r.ok && (await v1(`select total_cents as t from operations where number = $1`, [r.numero])).t === 3500, 'con la opción que no resta, el total es el servicio más el extra: $35');
       await q(`update items set svc_opts = $2::jsonb where id = $1`, [PR, op(-500)]);
       r = await cita(PR, { i: 5, opts: { 0: 0 }, adds: [EX] }); ok(r.ok && (await v1(`select total_cents as t from operations where number = $1`, [r.numero])).t === 3000, 'la que resta $5 los resta: $30');
+      await q(`update items set svc_opts = $2::jsonb where id = $1`, [PR, op(-5000)]); // una cita ya hecha cambia de hora aunque el negocio cambie las opciones; su total no se toca
+      { const num = (await v1(`select number from operations where business_id = $1 and details->>'svcId' = $2 and total_cents = 3000`, [NEG, PR])).number, a = await v1(`select scheduled_at::text as t from operations where number = $1`, [num]);
+        const z = await CI.enviarCita(cliente, NEG, { svc: PR, opts: { 0: 0 }, adds: [EX], con: 'any', i: 6, m: 600, para: 'me', clave: crypto.randomUUID(), cambiar: num }, 'local'), d = await v1(`select scheduled_at::text as t, total_cents as c, (select count(*)::int from change_proposals p where p.operation_id = o.id) as pr from operations o where number = $1`, [num]);
+        ok(z.ok && (d.t !== a.t || d.pr > 0) && d.c === 3000, `cambiar la hora de esa cita sigue funcionando y su total no cambia${z.ok ? '' : ': ' + JSON.stringify(z)}`); }
       r = await guarda(PR, { name: 'Propio', price: 20, opts: [{ t: 'L', tEn: 'L', o: [{ n: 'a', nEn: 'a', p: -50, m: 0 }, { n: 'b', nEn: 'b', p: 0, m: 0 }] }] }); ok(!r.ok, 'y el panel no guarda esa opción en un servicio propio'); }
 
     // Apagada: ni edad, ni preguntas, y lo que ya tenía precio sigue saliendo.
