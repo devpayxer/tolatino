@@ -14,6 +14,7 @@ import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { rubroDe } from "@/lib/oficios";
+import { errorDelCatalogo } from "@/lib/catalogo-errores";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const limpio = (m: unknown, max = 500) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -22,7 +23,8 @@ const CAT = /^NEG-[A-Z]+$/, SUB = /^NEG-[A-Z]+-\d{2,3}$/;
 const listo = () => { revalidatePath("/admin/catalogo"); };
 
 /* CA-4 · `encender` = cat:encender (0522, solo Admin): encender o apagar la experiencia de una categoría y cambiar el tipo de una subcategoría. Una regla
-   de la base (check_violation: familia en uso, tipo apagado…) vuelve con su texto en claro en vez de un error suelto; lo demás sigue subiendo. */
+   de la base (check_violation: familia en uso, tipo apagado…) o una clave repetida (unique_violation) vuelve en claro y en el idioma de quien mira
+   (lib/catalogo-errores.ts: nunca el texto de Postgres); lo demás sigue subiendo. */
 async function hacer(fn: (c: PoolClient, s: Staff) => Promise<string | null>, ok: string, accion: "editar" | "encender" = "editar"): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
@@ -30,7 +32,8 @@ async function hacer(fn: (c: PoolClient, s: Staff) => Promise<string | null>, ok
   if (accion === "encender" && !s.puede("cat", "encender")) return no(E2("Tu rol no enciende el catálogo ni cambia el tipo de negocio: lo hace un Admin.", "Your role can’t turn the catalog on or change the business type: an Admin does it."));
   let r: string | null;
   try { r = await tx((c) => fn(c, s)); } catch (e) {
-    if ((e as { code?: string }).code === "23514" && typeof (e as Error).message === "string") return no((e as Error).message);
+    const claro = errorDelCatalogo(e, es);
+    if (claro) return no(claro);
     throw e;
   }
   if (r) return no(r);
@@ -501,11 +504,15 @@ export async function catExperiencia(cat: string, encender: boolean, motivo: str
     if (!k) return E2("Esa categoría no existe.", "That category does not exist.");
     if (k.on === encender) return encender ? E2("Ya está encendida.", "It is already on.") : E2("Ya está apagada.", "It is already off.");
     const fams = (await c.query<{ key: string }>(`select key from catalog_families where category_id = $1 and status = 'on' order by sort, key for share`, [cat])).rows.map((f) => f.key);
-    const perfiles = (await c.query<{ sub: string }>(
-      `select p.subcategory_id as sub from subcategory_profiles p join subcategories s on s.id = p.subcategory_id
-        where s.category_id = $1 and p.family = any($2::text[]) for share of p`, [cat, fams])).rows.length;
+    // Solo cuentan los perfiles de subcategorías encendidas: uno en una subcategoría quitada o fusionada no se ve en ningún lado. En el orden del plan:
+    // primero las subcategorías (así nadie las quita mientras tanto) y después sus perfiles.
+    const subs = (await c.query<{ id: string }>(
+      `select s.id from subcategories s where s.category_id = $1 and s.status = 'on'
+          and exists (select 1 from subcategory_profiles p where p.subcategory_id = s.id and p.family = any($2::text[])) order by s.id for share`, [cat, fams])).rows.map((x) => x.id);
+    const perfiles = subs.length ? (await c.query<{ sub: string }>(
+      `select subcategory_id as sub from subcategory_profiles where subcategory_id = any($1::text[]) and family = any($2::text[]) order by subcategory_id for share`, [subs, fams])).rows.length : 0;
     if (encender && !fams.length) return E2("Para encenderla hace falta al menos una familia encendida.", "Turning it on needs at least one family that is on.");
-    if (encender && !perfiles) return E2("Para encenderla hace falta al menos una subcategoría con su experiencia (perfil).", "Turning it on needs at least one subcategory with its experience (profile).");
+    if (encender && !perfiles) return E2("Para encenderla hace falta al menos una subcategoría con su experiencia (perfil) que esté encendida.", "Turning it on needs at least one subcategory with its experience (profile) that is on.");
     const n = (await c.query<{ negocios: number; servicios: number }>(
       `select (select count(*)::int from businesses b where b.category_id = $1 and b.status = 'active') as negocios,
               (select count(distinct i.business_id)::int from items i join subcategories s on s.id = i.subcategory_id where s.category_id = $1 and i.removed_at is null) as servicios`, [cat])).rows[0]!;
@@ -526,7 +533,9 @@ export async function famAgregar(cat: string, nombres: string, motivo: string): 
   if (typeof nom === "string") return no(nom);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   return hacer(async (c, s) => {
-    if (!(await c.query(`select 1 from categories where id = $1 for share`, [cat])).rowCount) return E2("Esa categoría no existe.", "That category does not exist.");
+    // La categoría «for update» (no «for share»): dos altas a la vez, aun con cero familias (no hay fila que bloquear), van en fila; la segunda ve la
+    // familia de la primera y dice «Ya hay una familia con ese nombre» en vez de chocar con la clave primaria (category_id, key).
+    if (!(await c.query(`select 1 from categories where id = $1 for update`, [cat])).rowCount) return E2("Esa categoría no existe.", "That category does not exist.");
     const ya = (await c.query<{ key: string; name: { es: string; en?: string } }>(`select key, name from catalog_families where category_id = $1 for update`, [cat])).rows;
     if (ya.some((f) => sinAcento(f.name.es) === sinAcento(nom.es))) return E2("Ya hay una familia con ese nombre en esta categoría (si está apagada, enciéndela).", "There is already a family with that name in this category (if it is off, turn it on).");
     const base = claveDe(nom.es), usadas = new Set(ya.map((f) => f.key));

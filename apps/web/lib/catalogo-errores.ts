@@ -1,0 +1,41 @@
+/* CA-4 · Lo que la base rechaza en el Catálogo del Super Admin, dicho en el idioma de quien mira (revisión adversaria de CA-4, hallazgos 1 y 2).
+   Las reglas de la base (disparadores de la 0519 y la 0520) escriben su texto solo en español y con claves internas; un check de columna cualquiera
+   trae además el nombre técnico de su restricción. Aquí se reconocen los casos conocidos y se dicen en ES/EN; cualquier otro check sale con un texto
+   genérico ES/EN (nunca el mensaje de Postgres). Una clave repetida (23505: dos altas a la vez con el mismo nombre) dice lo que pasó en vez de un
+   error suelto. Lo que no es una regla de la base devuelve null: quien llama lo deja subir. Sin importaciones salvo dosIdiomas (la prueba la carga real). */
+import { dosIdiomas } from "@/lib/dos-idiomas";
+
+type Par = readonly [string, string];
+const REGLAS: readonly (readonly [RegExp, (m: RegExpExecArray) => Par])[] = [
+  // 0519 · catalog_families_perfil: la familia del perfil no existe o la apagaron mientras se guardaba.
+  [/^La familia «(.+)» no existe o está apagada en la categoría \S+ de la subcategoría \S+\.$/, (m) =>
+    [`La familia «${m[1]}» no existe o está apagada en esta categoría: elige otra.`, `The family “${m[1]}” doesn’t exist or is off in this category: pick another one.`]],
+  [/^La subcategoría \S+ cambió de categoría mientras se guardaba su perfil\.$/, () =>
+    ["La subcategoría cambió de categoría mientras se guardaba: vuelve a abrirla.", "The subcategory changed category while it was being saved: open it again."]],
+  [/^Las familias no se borran: se apagan\.$/, () => ["Las familias no se borran: se apagan.", "Families aren’t deleted: they’re turned off."]],
+  // 0519 · catalog_families_en_uso: alguien le puso un perfil entre la comprobación de la pantalla y el guardado.
+  [/^La familia «(.+)» de \S+ la usan (\d+) perfiles/, (m) =>
+    [`No se puede apagar: la familia «${m[1]}» la usan ${m[2]} perfiles. Cámbialos de familia primero.`, `It can’t be turned off: ${m[2]} profiles use the family “${m[1]}”. Move them to another family first.`]],
+  [/^La subcategoría \S+ tiene perfil, servicios sugeridos o servicios de negocios: no se mueve de categoría\.$/, () =>
+    ["Esa subcategoría tiene perfil, servicios sugeridos o servicios de negocios: no se mueve de categoría.", "That subcategory has a profile, suggested services or businesses’ services: it can’t move to another category."]],
+  [/^Este producto salió de los sugeridos y no tiene precio/, () =>
+    ["Este producto salió de los sugeridos y no tiene precio: no se vende hasta que tenga precio.", "This product left the suggestions and has no price: it isn’t sold until it has one."]],
+  // 0520 · subcategories_tipo_ok: el tipo de la subcategoría tiene que ser uno encendido de su categoría.
+  [/^subcategoría \S+: \S+ tiene tipos de negocio, el tipo no puede quedar vacío$/, () =>
+    ["Esta categoría tiene tipos de negocio: la subcategoría necesita el suyo.", "This category has business types: the subcategory needs one."]],
+  [/^subcategoría \S+: «(.+)» no es un tipo de negocio encendido de \S+$/, (m) =>
+    [`El tipo «${m[1]}» no está encendido en esta categoría (lo acaban de apagar): elige otro.`, `The type “${m[1]}” isn’t on in this category (it was just turned off): pick another one.`]],
+];
+
+export function errorDelCatalogo(e: unknown, es: boolean): string | null {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const x = (e ?? null) as { code?: unknown; message?: unknown } | null;
+  if (x?.code === "23505") return E2("Alguien acaba de guardar lo mismo: ya existe. Vuelve a abrir la pantalla para verlo.", "Someone just saved the same thing: it already exists. Open the screen again to see it.");
+  if (x?.code !== "23514") return null;
+  const msg = typeof x.message === "string" ? x.message : "";
+  for (const [re, f] of REGLAS) {
+    const m = re.exec(msg);
+    if (m) { const [a, b] = f(m); return E2(a, b); }
+  }
+  return E2("La base rechazó el cambio: no cumple una regla del catálogo. Vuelve a abrir la pantalla y revisa los datos.", "The database rejected the change: it breaks a catalog rule. Open the screen again and check the data.");
+}

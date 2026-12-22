@@ -27,6 +27,8 @@ Agregar, renombrar, ordenar y apagar piden editar el catálogo; cambiar el tipo 
 | Caso | Qué pasa |
 |---|---|
 | Agregas una familia con un nombre que ya existe | «Ya hay una familia con ese nombre en esta categoría (si está apagada, enciéndela).» |
+| Dos personas agregan a la vez una familia con el mismo nombre | Entra una sola; la otra recibe el mismo aviso de arriba. |
+| Alguien apaga un tipo justo mientras otra persona se lo pone a una subcategoría | No se guarda: «El tipo «…» no está encendido en esta categoría (lo acaban de apagar): elige otro.» Los avisos de la base salen en tu idioma. |
 | Apagas una familia que usa algún perfil | No se apaga: «No se puede apagar: la usan N perfiles. Cámbialos de familia primero.» La base también lo impide. |
 | Apagas el tipo por defecto | No se apaga: «Es el tipo por defecto de la categoría: no se apaga.» |
 | Apagas un tipo que tienen subcategorías o negocios con el tipo forzado | No se apaga y dice cuántos lo tienen. |
@@ -67,6 +69,8 @@ stays in the audit log.
 | Case | What happens |
 |---|---|
 | You add a family with a name that already exists | “There is already a family with that name in this category (if it is off, turn it on).” |
+| Two people add a family with the same name at once | Only one is added; the other gets the same notice as above. |
+| Someone turns a type off right while someone else gives it to a subcategory | It isn’t saved: “The type “…” isn’t on in this category (it was just turned off): pick another one.” Database notices come in your language. |
 | You turn off a family a profile uses | It stays on: “It can’t be turned off: N profiles use it. Move them to another family first.” The database also prevents it. |
 | You turn off the default type | It stays on: “It is the category’s default type: it can’t be turned off.” |
 | You turn off a type that subcategories or businesses with a forced type have | It stays on and says how many have it. |
