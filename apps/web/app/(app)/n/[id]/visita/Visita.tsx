@@ -87,8 +87,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   // Con unidad, el total es el que devuelve el servidor para esa cantidad (la cuenta de aquí solo cubre el instante antes de que llegue).
   if (uni) total = H && !cargando && H.cents != null ? H.cents : (total - al.reduce((m, x) => m + x.p, 0)) * cant + al.reduce((m, x) => m + x.p, 0);
   if (warr) total = 0;
-  let dep = warr ? 0 : depositoVer(op, s, total);
-  if (!auto && total > 100000) dep = Math.min(dep, Math.floor(total / 3));
+  const dep = warr ? 0 : depositoVer(op, s, total, auto ? null : v.casa);
   const cp = auto ? (vehM === "no" ? null : compatVeh(op, v.veh, es)) : compatCasa(op, v.casa, es), dato = auto ? vehU : v.casa;
   const inq = !auto && v.casa?.tenure === "inq", desdeK = ["desde", "cotiza", "pres", "diag", "visita", "hora", "area"].includes(s.k);
   // B3 · Con perfil de subcategoría (solo Auto) el paso pide lo que el perfil dice; sin perfil, como siempre. El servidor vuelve a validar.
@@ -307,7 +306,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const errorBox = error ? <div role="alert" data-pieza="error-envio" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const tarjetaL2 = sinGuardadas ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
   const enviarL = op.pol.auto ? E2("Confirmar cita", "Confirm booking") : E2("Enviar solicitud", "Send request");
-  const payK = dep ? (op.pol.auto ? E2("HOY PAGAS", "TODAY YOU PAY") : E2("HOY SE RETIENE", "HELD TODAY")) : E2("HOY", "TODAY"), payV = dinero(dep);
+  const payK = dep ? (op.pol.auto ? E2("HOY PAGAS", "TODAY YOU PAY") : E2("HOY SE RETIENE", "HELD TODAY")) : E2("HOY", "TODAY"), payV = !dep && gratis ? E2("Gratis", "Free") : dinero(dep);
   const label = auto ? "APP-NEG-AUTO-BOOKING" : "APP-NEG-HOGAR-BOOKING";
 
   return (

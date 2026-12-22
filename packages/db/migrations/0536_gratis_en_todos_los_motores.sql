@@ -4,10 +4,13 @@
 -- Un precio de cualquier clase (del servicio, de una opción, de un extra, de niño, del gobierno, por tamaño o de una persona del equipo) apaga la marca en la misma
 -- escritura. Lo que sigue gratis no lleva «desde» ni depósito: se guardan en cero.
 --
+-- Y el tope del depósito de Hogar deja de estar escrito en el código: deposit_rules, por estado (decisión DG; abajo).
+--
 -- compatible: reemplaza el disparador de la 0531 y su función con la misma firma, y agrega dos funciones y un disparador que solo corren en lo marcado. La app anterior
 --   solo marca visita y presupuesto de Hogar, que siguen valiendo igual; no lee ni escribe nada nuevo.
 -- Vuelta atrás: items_gratis_sin_precio y su disparador con el cuerpo de la 0531; drop trigger staff_gratis_sin_precio on staff_services y drop de las dos funciones
 --   nuevas. Lo marcado en otras categorías se apaga con: update items set is_free = false where is_free y su forma no es visita ni pres. Nada se borra.
+--   deposit_rules y estado_de_zip pueden quedarse: la app anterior no las lee.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -61,7 +64,33 @@ create trigger staff_gratis_sin_precio after insert or update of price_cents on 
 -- Lo ya marcado en Hogar pasa por la misma regla (el presupuesto se guardaba con «desde»).
 update items set is_free = true where is_free;
 
--- Funciones nuevas: los privilegios mínimos de la app al día (guardián rolesMinimoPrivilegio).
+-- Decisión DG · El tope del depósito por estado, como dato: hasta ahora la regla de un estado estaba escrita en el código y se aplicaba en todo el país.
+--   En un trabajo de más de over_cents no se retiene más de max_num/max_den del total (numerador y denominador, para que un tercio sea exacto al centavo).
+--   Una categoría sin ninguna fila no tiene tope. Si tiene alguna, un estado sin fila propia o con la suya apagada no retiene NADA: nunca «sin tope» ni la regla de otro estado.
+--   Solo NEG-HOGAR: su motor (lib/visitas.ts) es el único que la lee; otra categoría entra en el check cuando el suyo la lea. Sin negocio ni persona: es ley, no datos de nadie.
+create table if not exists deposit_rules (
+  scope        text not null check (scope ~ '^[A-Z]{2}$'),
+  category_id  text not null references categories (id) check (category_id in ('NEG-HOGAR')),
+  over_cents   integer not null check (over_cents >= 0),
+  max_num      smallint not null check (max_num >= 0),
+  max_den      smallint not null check (max_den > 0),
+  status       text not null default 'on' check (status in ('on', 'off')),
+  updated_at   timestamptz not null default now(),
+  updated_by   uuid references users (id),
+  primary key (scope, category_id),
+  constraint deposit_rules_parte check (max_num <= max_den)
+);
+create index if not exists deposit_rules_categoria_idx on deposit_rules (category_id);
+insert into deposit_rules (scope, category_id, over_cents, max_num, max_den) values ('PA', 'NEG-HOGAR', 100000, 1, 3) on conflict do nothing;
+-- La app la lee; cambia por migración.
+revoke insert, update, delete on deposit_rules from tolatino_app;
+
+-- El estado de un código postal: el mapa de códigos (geo_zips) y, si no está cargado, el de la ciudad que lo cubre. Nulo = no se sabe. Igual que en la 0532 (licencias por estado).
+create or replace function estado_de_zip(p_zip text) returns text language sql stable as $$
+  select coalesce((select g.state from geo_zips g where g.zip = p_zip limit 1), (select c.state from cities c where p_zip = any (c.zips) order by c.id limit 1))
+$$;
+
+-- Tabla y funciones nuevas: los privilegios mínimos de la app al día (guardián rolesMinimoPrivilegio).
 select tolatino_privilegios();
 
 commit;

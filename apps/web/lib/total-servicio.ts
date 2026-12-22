@@ -40,3 +40,29 @@ export function sinCobros<T extends object>(a: T | null | undefined): T {
   for (const k of ["cred", "free", "esc", "plan_n", "g1", "hr", "sz", "mes", ...COBRA_K]) delete x[k];
   return x as T;
 }
+
+/* Decisión DG (0536) · El depósito de una visita: UNA cuenta para lo que ve el cliente (ficha y Booking) y lo que retiene el servidor (lib/visitas.ts).
+   El tope de un estado es un dato (deposit_rules), nunca un número escrito aquí. topesDe junta las reglas de los estados que tocan (el del negocio y el de la casa):
+   · la categoría no tiene regla en ningún estado → [] = sin tope, como siempre;
+   · en alguno de los estados que tocan falta la regla, está apagada o no se sabe el estado → "cero" = no se retiene nada (nunca «sin tope»);
+   · si no, todas las que tocan, y manda la más estricta. */
+export type ReglaDeposito = { scope: string; over: number; num: number; den: number; on: boolean };
+export type Topes = "cero" | { over: number; num: number; den: number }[];
+export function topesDe(reglas: readonly ReglaDeposito[], estados: readonly (string | null | undefined)[]): Topes {
+  if (!reglas.length) return [];
+  const L = [...new Set(estados)].map((e) => reglas.find((r) => r.on && !!e && r.scope === e));
+  return !L.length || L.some((r) => !r) ? "cero" : L.map((r) => ({ over: r!.over, num: r!.num, den: r!.den }));
+}
+type PolDeposito = { dep: number; kinds: string[]; min: number | null; big: number | null; bigOver: number | null };
+/* Solo si el negocio pide; por forma de cobrar (vacío = todas); un monto más alto desde el precio de «trabajo grande»; nunca en «sin cita» ni grúa, ni más
+   que el precio (salvo «desde» y lo que se cotiza, que no tienen el final), ni más que el tope de cada estado que toca. */
+export function depositoDe(pol: PolDeposito, s: { k: string; a: { walk?: boolean } | null; gratis?: boolean }, precio: number, topes: Topes): number {
+  if (s.gratis) return 0; // CZ · «Gratis» no retiene nada
+  if (topes === "cero") return 0;
+  if (!pol.dep || s.a?.walk || s.k === "grua" || s.k === "emer" || s.k === "plan") return 0;
+  if (pol.kinds?.length && !pol.kinds.includes(s.k)) return 0;
+  if (pol.min && precio < pol.min) return 0;
+  const amt = pol.big && pol.bigOver && precio >= pol.bigOver ? pol.big : pol.dep;
+  const dep = precio > 0 && !["desde", "cotiza", "pres"].includes(s.k) ? Math.min(amt, precio) : amt;
+  return topes.reduce((d, r) => (precio > r.over ? Math.min(d, Math.floor((precio * r.num) / r.den)) : d), dep);
+}

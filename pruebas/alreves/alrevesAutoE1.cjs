@@ -104,7 +104,15 @@ const casos = [
   [D, 'apps/web/app/(app)/n/[id]/Oficios.tsx', 'const conOp = totalSinRecorte(base, cambios)', 'const conOp = Math.max(0, base)'], // la ficha dice «Gratis» de un total que no vale
   [D, 'apps/web/lib/noche-reservas.ts', 'case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as dep', 'coalesce(i.deposit_cents, 0) as dep'], // una mesa gratis retiene
   [D, 'apps/web/lib/inscripciones.ts', 'case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as mat', 'coalesce(i.deposit_cents, 0) as mat'], // un curso gratis retiene
-  [D, 'apps/web/lib/oficios-publico.ts', '  if (s.gratis) return 0;', '  if (false) return 0;'], // «Gratis» retiene depósito
+  // DG (0536) · el tope del depósito, por estado
+  [D, 'apps/web/lib/visitas.ts', "    const auto = pol.auto, ymd = fecha(x.hoy, i);", "    const auto = pol.auto, ymd = fecha(x.hoy, i), tope = Math.floor(calc.cents / 3);"], // vuelve un tope escrito en el motor
+  [D, 'apps/web/app/(app)/n/[id]/visita/Visita.tsx', '  const dep = warr ? 0 : depositoVer(op, s, total, auto ? null : v.casa);', '  let dep = warr ? 0 : depositoVer(op, s, total, auto ? null : v.casa); if (!auto && total > 100000) dep = Math.min(dep, total);'], // y en la pantalla
+  [D, 'apps/web/lib/total-servicio.ts', 'L.some((r) => !r) ? "cero"', 'L.every((r) => !r) ? []'], // un estado sin regla queda sin tope
+  [D, 'apps/web/lib/total-servicio.ts', 'r.on && !!e && r.scope === e', 'r.scope === e'], // una regla apagada sigue contando
+  [D, 'apps/web/lib/oficios-publico.ts', 'casa ? [e?.neg, e?.casa] : [e?.neg]', '[e?.neg]'], // el estado de la casa del cliente no cuenta
+  [D, 'apps/web/lib/visitas.ts', 'await topesDeposito(c, negocio, casa?.id ?? null)', '[]'], // se retiene sin mirar la regla
+  [D, M36, 'revoke insert, update, delete on deposit_rules from tolatino_app;', ''], // la app puede cambiar la regla
+  [D, 'apps/web/lib/total-servicio.ts', '  if (s.gratis) return 0;', '  if (false) return 0;'], // «Gratis» retiene depósito
   // 22 dic · A y B: el lote del panel
   [D, MN, 'updated_at = now() where ${w} and not ${SIN_PRECIO}`', 'updated_at = now() where ${w}`'], // A · «+$1» pone a $1.00 un plato que el dueño dejó sin precio
   [D, MN, "channels = '{dlv,pick}', updated_at = now() where ${w} and not ${CATALOGO_SIN_PRECIO}`", "channels = '{dlv,pick}', updated_at = now() where ${w}`"], // B · un producto a $0 tumba el lote entero

@@ -4,12 +4,12 @@ import { db } from "./db";
 import { CON_PRECIO_CATALOGO } from "./visible-publico";
 import { comision, cobrarOperacion, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { contexto, fecha, gente, horaL, huecos, ocupadas, type Ctx, type Hueco, type Persona, type Q } from "./citas";
-import { depositoDe, type OficioPub, type PolPub } from "./oficios-publico";
+import { topesDeposito, type OficioPub, type PolPub } from "./oficios-publico";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { askServicio, pidePlacaVin, respuestasDe, vehiculoTexto } from "./catalogo-sub";
 import { lugarDe, type EntradaLugar, type Lugar } from "./lugar-auto";
-import { totalSinRecorte } from "./total-servicio";
+import { depositoDe, totalSinRecorte } from "./total-servicio";
 import { cantidadEntrada, cantidadValida, normalizarMedida, unidadDe } from "./oficios-texto";
 
 /* El Booking de un taller (Auto) o un servicio del hogar (Hogar) — Fase 4 · 4b. Diseño: neg-auto-flow.js (TLAutoFlow,
@@ -217,9 +217,8 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'appointment' and status = 'pending'`, [userId])).rows[0]?.n ?? 0;
     if (pend >= 3) { await c.query("rollback"); return no("Tienes 3 solicitudes esperando respuesta. Espera a que te contesten.", "You have 3 requests waiting for a reply. Wait for an answer."); }
     const pol = await politica(c, negocio);
-    let dep = quien.cuenta && !warr ? depositoDe(pol, s, calc.cents) : 0;
-    // Hogar · trabajos de más de $1,000: el depósito nunca pasa de un tercio (regla de PA para contratistas, no se muestra).
-    if (rubro === "hogar" && calc.cents > 100000) dep = Math.min(dep, Math.floor(calc.cents / 3));
+    // DG · El tope del depósito en el estado del negocio y en el de la casa (deposit_rules): la misma cuenta que vio el cliente.
+    const dep = quien.cuenta && !warr ? depositoDe(pol, s, calc.cents, await topesDeposito(c, negocio, casa?.id ?? null)) : 0;
     const auto = pol.auto, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     // Lo que puede rechazar la cita va ANTES de retener la tarjeta (B3): respuestas, fotos obligatorias y el pre-estimado. Si una foto desaparece entre
