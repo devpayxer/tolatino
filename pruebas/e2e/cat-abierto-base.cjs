@@ -118,8 +118,10 @@ const parte = (m) => console.log(`\n${m}`);
     e = null; try { await q(`update items set removed_at = now(), price_cents = 0 where id = $1`, [pid]); } catch (x) { e = x.message; }
     ok(!e, `quitado (removed_at) ya no cuenta (${e || 'ok'})`);
     ok(await niega(`update items set removed_at = null where id = $1`, [pid]) === '23514', 'devolverlo a $0 y a la venta se rechaza');
-    e = null; try { await prod('menu', null, 0, true); } catch (x) { e = x.message; }
-    ok(!e, `un plato sin plantilla a $0 sigue como antes (${e || 'ok'})`);
+    // 0522 · Lo propio del alta (con subcategoría, sin plantilla) tampoco se vende a $0; solo el plato sin ninguna de las dos sigue como antes.
+    ok(await niega(`insert into items (business_id, module, name, price_cents, sell, subcategory_id) values ($1, 'menu', '{"es": "Plato propio"}', 0, true, $2)`, [negocio, h1]) === '23514', 'un plato propio del alta (con subcategoría, sin plantilla) a $0 y a la venta se rechaza (0522)');
+    e = null; try { await q(`insert into items (business_id, module, name, price_cents, sell) values ($1, 'menu', '{"es": "Plato suelto"}', 0, true)`, [negocio]); } catch (x) { e = x.message; }
+    ok(!e, `un plato sin plantilla ni subcategoría a $0 sigue como antes (${e || 'ok'})`);
     const tSvc = (await v1(`select id from service_templates where svc_kind is not null and module = 'svc' order by id limit 1`)).id;
     e = null; try { await prod('svc', tSvc, 0, true); } catch (x) { e = x.message; }
     ok(!e, `un servicio de plantilla a $0 no lo toca este disparador (lo cubre CON_PRECIO_CATALOGO) (${e || 'ok'})`);

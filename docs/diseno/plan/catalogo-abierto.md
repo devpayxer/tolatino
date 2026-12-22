@@ -112,6 +112,10 @@ despacho) y las preguntas nuevas al cliente fuera de las de hoy (`ask`): el voca
 - `tienePrecio` (lib/oficios.ts) trata como «sin precio» la visita gratis de Hogar, lo gratis de Iglesias y la forma `free`: decidir por categoría qué formas
   pueden valer $0 antes de encenderla (si no, su servicio gratis no saldría).
 - Platos y productos de plantilla a $0 no salen en ninguna categoría (disparador de la 0519 y PLATO_VIVO / PRODUCTO_MERCADO_VIVO): hoy no hay ninguno.
+- **Arreglos de la revisión (22 dic, 0524):** «sin precio no se vende» ya no mira `catalog_on` (vale para todo artículo con subcategoría o plantilla) y `tienePrecio`
+  recibe la categoría (rango y tamaños, solo Auto). Platos y productos solo donde el panel los sabe editar: `apps/web/lib/modulos-editor.ts` (Comida, Mercados, Tiendas);
+  los sugeridos de producto de las demás categorías esperan a que su panel tenga editor. Cambiar el tipo de negocios activos pide `cat:encender` en toda acción
+  del Catálogo y los pone en la cola del barrido (`apps/web/lib/tipo-cambio.ts`).
 - **CA-7 · El formato completo, antes de cargar contenido (22 dic; lo midió la sesión de Catálogo en `docs/diseno/plan/carga/no-cabe.md` de su rama).** No retrasa la
   subida de la base. Nada de contenido se carga ni se enciende sin esto:
   1. **Edad y alcohol (bloquea):** los sugeridos con marca «21+», «alcohol:*» o tabaco (Comida, Mercados, Tiendas) entrarían como un producto cualquiera. La

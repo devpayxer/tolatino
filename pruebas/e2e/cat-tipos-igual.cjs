@@ -68,7 +68,7 @@ const muestra = (xs) => xs.slice(0, 5).map((x) => JSON.stringify(x)).join(' · '
 
     parte('3 · La vista y updated_at');
     const cols = (await q(`select column_name as c from information_schema.columns where table_name = 'subcategorias_vivas' order by ordinal_position`)).rows.map((r) => r.c);
-    ok(cols.slice(-2).join(',') === 'business_type,business_type_rank', `subcategorias_vivas trae business_type y business_type_rank al final (${cols.slice(-3).join(', ')})`);
+    ok(cols.slice(-3).join(',') === 'business_type,business_type_rank,business_type_prev', `subcategorias_vivas trae business_type y business_type_rank (0520) y business_type_prev (0524) al final (${cols.slice(-3).join(', ')})`);
     const vv = await v1(`select count(*)::int as n, count(business_type)::int as t from subcategorias_vivas where category_id = any($1)`, [cats]);
     ok(vv.n > 0 && vv.n === vv.t, `y con valor en las ${vv.n} vivas de las 9 categorías`);
     const tocadas = await v1(`select count(*)::int as n from subcategories s, (select max(applied_at) filter (where name < '0520') as a, max(applied_at) filter (where name like '0520%') as b from schema_migrations) m

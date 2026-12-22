@@ -15,6 +15,7 @@ import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { rubroDe } from "@/lib/oficios";
 import { errorDelCatalogo } from "@/lib/catalogo-errores";
+import { cambioDeTipo } from "@/lib/tipo-cambio";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const limpio = (m: unknown, max = 500) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -25,21 +26,37 @@ const listo = () => { revalidatePath("/admin/catalogo"); };
 /* CA-4 · `encender` = cat:encender (0523, solo Admin): encender o apagar la experiencia de una categoría y cambiar el tipo de una subcategoría. Una regla
    de la base (check_violation: familia en uso, tipo apagado…) o una clave repetida (unique_violation) vuelve en claro y en el idioma de quien mira
    (lib/catalogo-errores.ts: nunca el texto de Postgres); lo demás sigue subiendo. */
-async function hacer(fn: (c: PoolClient, s: Staff) => Promise<string | null>, ok: string, accion: "editar" | "encender" = "editar"): Promise<ResAdm> {
+/* 22 dic (hallazgo D) · Un «no» que se sabe DESPUÉS de haber escrito (cambia el tipo de negocios activos y su rol no enciende): se lanza, así la
+   transacción entera se deshace y no queda nada a medias. */
+class SinEncender extends Error {}
+async function hacer(fn: (c: PoolClient, s: Staff) => Promise<string | null>, ok: string | (() => string), accion: "editar" | "encender" = "editar"): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("cat", "editar")) return no(E2("Tu rol no edita el catálogo.", "Your role can’t edit the catalog."));
   if (accion === "encender" && !s.puede("cat", "encender")) return no(E2("Tu rol no enciende el catálogo ni cambia el tipo de negocio: lo hace un Admin.", "Your role can’t turn the catalog on or change the business type: an Admin does it."));
   let r: string | null;
   try { r = await tx((c) => fn(c, s)); } catch (e) {
+    if (e instanceof SinEncender) return no(e.message);
     const claro = errorDelCatalogo(e, es);
     if (claro) return no(claro);
     throw e;
   }
   if (r) return no(r);
   listo();
-  return { ok: true, mensaje: ok };
+  return { ok: true, mensaje: typeof ok === "function" ? ok() : ok };
 }
+/* 22 dic (hallazgos C y D) · Todo cambio del catálogo que puede cambiar el TIPO de negocios publicados pasa por aquí (quitar o restaurar, mover, fusionar,
+   separar y el tipo mismo): se compara el tipo de cada negocio activo antes y después, dentro de la transacción (lib/tipo-cambio.ts). Si cambia al menos
+   uno, el rol necesita cat:encender (si no, se deshace todo); si no cambia ninguno, basta cat:editar. Los que cambian quedan marcados para que el barrido de
+   cada minuto rehaga su tarjeta y sus filtros. Devuelve cuántos cambian, para la auditoría. Guardián tipoCambiaConPermiso. */
+async function conTipo<T>(c: PoolClient, s: Staff, E2: (a: string, b: string) => string, sub: string, de: "negocios" | "fusion", aplicar: () => Promise<T>): Promise<{ r: T; cambian: number; con: number }> {
+  const x = await cambioDeTipo(c, sub, de, aplicar);
+  if (x.cambian && !s.puede("cat", "encender")) throw new SinEncender(E2(
+    `Esto cambia el tipo (y el flujo) de ${negociosTxt(x.cambian)}: lo hace un Admin. No se cambió nada.`,
+    `This changes the type (and the flow) of ${x.cambian} ${x.cambian === 1 ? "business" : "businesses"}: an Admin does it. Nothing was changed.`));
+  return x;
+}
+const deTipo = (n: number) => `${negociosTxt(n)} ${n === 1 ? "cambia" : "cambian"} de flujo`;
 
 /* Agregar subcategoría: «Nombre en español / Name in English». Entra al final de su categoría con el código siguiente
    (NEG-<CAT>-<NN>) y Buscar la conoce. */
@@ -88,10 +105,10 @@ export async function subEstado(id: string, encender: boolean, motivo: string): 
     if (!x) return E2("Esa subcategoría no existe.", "That subcategory does not exist.");
     if (x.status === "merged") return E2("Está fusionada: usa «Separar».", "It is merged: use “Split”.");
     if ((x.status === "on") === encender) return encender ? E2("Ya está en la página.", "It is already on the page.") : E2("Ya está quitada.", "It is already removed.");
-    await c.query(`update subcategories set status = $2, status_reason = $3, status_at = now(), updated_at = now() where id = $1`, [id, encender ? "on" : "off", encender ? null : m]);
+    const { cambian } = await conTipo(c, s, E2, id, "negocios", () => c.query(`update subcategories set status = $2, status_reason = $3, status_at = now(), updated_at = now() where id = $1`, [id, encender ? "on" : "off", encender ? null : m]));
     const n = (await c.query<{ n: number }>(`select catalogo_refrescar_docs($1) as n`, [id])).rows[0]!.n;
     await auditar(c, { actor: s.id, action: encender ? "catalogo.sub.restaurar" : "catalogo.sub.quitar", targetKind: "subcategory", targetId: id,
-      before: { subcategoria: x.es, estado: encender ? "quitada" : "en la página" }, after: { estado: encender ? "en la página" : "quitada", negocios: `${n} ${n === 1 ? "negocio" : "negocios"}` }, reason: m });
+      before: { subcategoria: x.es, estado: encender ? "quitada" : "en la página" }, after: { estado: encender ? "en la página" : "quitada", negocios: `${n} ${n === 1 ? "negocio" : "negocios"}`, ...(cambian ? { tipo: deTipo(cambian) } : {}) }, reason: m });
     return null;
   }, encender ? E2("Restaurada.", "Restored.") : E2("Quitada. Los negocios conservan su ficha.", "Removed. The businesses keep their listing."));
 }
@@ -139,6 +156,7 @@ export async function subMover(id: string, cat: string, motivo: string): Promise
   if (typeof cat !== "string" || !CAT.test(cat)) return no(E2("Esa categoría no existe.", "That category does not exist."));
   const m = limpio(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  let tipoFinal: { es: string; perdido: string | null } | null = null;
   return hacer(async (c, s) => {
     const x = (await c.query<{ cat: string; es: string; en: string; status: string; desde: string }>(
       `select s.category_id as cat, s.name->>'es' as es, coalesce(s.name->>'en', s.name->>'es') as en, s.status, k.name->>'es' as desde
@@ -153,12 +171,21 @@ export async function subMover(id: string, cat: string, motivo: string): Promise
     if (!d) return E2("Esa categoría no existe.", "That category does not exist.");
     const ya = (await c.query(`select 1 from subcategories where category_id = $1 and status <> 'merged' and (lower(unaccent(name->>'es')) = lower(unaccent($2)) or lower(unaccent(name->>'en')) = lower(unaccent($3)))`, [cat, x.es, x.en])).rowCount;
     if (ya) return `${d.es} ya tiene una subcategoría con ese nombre: fusiónalas en vez de moverla.`;
-    await c.query(`update subcategories set category_id = $2, sort = (select coalesce(max(sort), 0) + 1 from subcategories where category_id = $2), updated_at = now() where id = $1`, [id, cat]);
+    // El tipo que tenía aquí queda recordado y, si ya estuvo en la nueva, recupera el que tenía allí (0524, subcategories_tipo). Antes → después, a la vista.
+    const tipoAhora = async () => (await c.query<{ es: string | null; previo: string | null }>(
+      `select t.name->>'es' as es, (select p.name->>'es' from catalog_business_types p where p.category_id = s.category_id and p.key = s.business_type_prev->s.category_id->>'tipo') as previo
+         from subcategories s left join catalog_business_types t on t.category_id = s.category_id and t.key = s.business_type where s.id = $1`, [id])).rows[0]!;
+    const t0 = await tipoAhora();
+    const { cambian } = await conTipo(c, s, E2, id, "negocios", () => c.query(`update subcategories set category_id = $2, sort = (select coalesce(max(sort), 0) + 1 from subcategories where category_id = $2), updated_at = now() where id = $1`, [id, cat]));
+    const t1 = await tipoAhora();
+    if (t1.es) tipoFinal = { es: t1.es, perdido: t1.previo && t1.previo !== t1.es ? t1.previo : null };
     const n = (await c.query<{ n: number }>(`select count(*)::int as n from businesses where subcategory_ids @> array[$1] and status = 'active'`, [id])).rows[0]!.n;
     await auditar(c, { actor: s.id, action: "catalogo.sub.mover", targetKind: "subcategory", targetId: id,
-      before: { subcategoria: x.es, categoria: x.desde }, after: { categoria: d.es, negocios: negociosTxt(n) }, reason: m });
+      before: { subcategoria: x.es, categoria: x.desde, ...(t0.es ? { tipo: t0.es } : {}) },
+      after: { categoria: d.es, negocios: negociosTxt(n), ...(t1.es ? { tipo: t1.es } : {}), ...(tipoFinal?.perdido ? { tipo_anterior_apagado: tipoFinal.perdido } : {}), ...(cambian ? { cambian: deTipo(cambian) } : {}) }, reason: m });
     return null;
-  }, E2("Movida. Sale en su categoría nueva; los negocios conservan la etiqueta.", "Moved. It shows in its new category; the businesses keep the tag."));
+  }, () => `${E2("Movida. Sale en su categoría nueva; los negocios conservan la etiqueta.", "Moved. It shows in its new category; the businesses keep the tag.")}${tipoFinal
+    ? ` ${E2(`Su tipo de negocio: «${tipoFinal.es}».`, `Its business type: “${tipoFinal.es}”.`)}${tipoFinal.perdido ? ` ${E2(`Antes era «${tipoFinal.perdido}», que está apagado.`, `It used to be “${tipoFinal.perdido}”, which is off.`)}` : ""}` : ""}`);
 }
 
 /* Fusionar A en B (de la misma categoría): los negocios con A pasan a B, los sinónimos de A llevan a B y el nombre de A queda como sinónimo
@@ -177,10 +204,11 @@ export async function subFusionar(id: string, destino: string, motivo: string): 
     if (a.status === "merged") return E2("Ya está fusionada.", "It is already merged.");
     if (b.status !== "on") return `«${b.es}» no está en la página: restáurala antes de fusionar.`;
     if (a.cat !== b.cat) return E2("Solo se fusiona con una de su misma categoría (muévela antes).", "It only merges with one in its own category (move it first).");
-    const fid = (await c.query<{ id: string }>(`select catalogo_fusionar($1, $2, $3::uuid, $4)::text as id`, [id, destino, s.id, m])).rows[0]!.id;
+    const { r: fr, cambian } = await conTipo(c, s, E2, id, "negocios", () => c.query<{ id: string }>(`select catalogo_fusionar($1, $2, $3::uuid, $4)::text as id`, [id, destino, s.id, m]));
+    const fid = fr.rows[0]!.id;
     const f = (await c.query<{ n: number; syn: number }>(`select cardinality(business_ids) as n, cardinality(syn_new) as syn from subcategory_merges where id = $1::bigint`, [fid])).rows[0]!;
     await auditar(c, { actor: s.id, action: "catalogo.sub.fusionar", targetKind: "subcategory", targetId: id,
-      before: { subcategoria: a.es, negocios: negociosTxt(f.n) }, after: { fusionada_en: b.es, sinonimos: `${f.syn} nuevos` }, reason: m });
+      before: { subcategoria: a.es, negocios: negociosTxt(f.n) }, after: { fusionada_en: b.es, sinonimos: `${f.syn} nuevos`, ...(cambian ? { tipo: deTipo(cambian) } : {}) }, reason: m });
     return null;
   }, E2("Fusionada. Sus negocios ya salen en la otra; «Separar» la devuelve.", "Merged. Its businesses now show under the other one; “Split” brings it back."));
 }
@@ -200,9 +228,10 @@ export async function subSeparar(id: string, motivo: string): Promise<ResAdm> {
     if (!x.viva) return E2("No está fusionada.", "It is not merged.");
     // Su destino también está fusionado en otra: separar esta primero dejaría sus servicios en la subcategoría equivocada (catalogo_separar lo repite).
     if (x.destino_fusionado) return E2(`«${x.into_es ?? "La otra"}» también está fusionada: separa primero la otra.`, `“${x.into_es ?? "The other one"}” is merged too: split the other one first.`);
-    const n = (await c.query<{ n: number }>(`select catalogo_separar($1, $2::uuid, $3) as n`, [id, s.id, m])).rows[0]!.n;
+    const { r: sr, cambian } = await conTipo(c, s, E2, id, "fusion", () => c.query<{ n: number }>(`select catalogo_separar($1, $2::uuid, $3) as n`, [id, s.id, m]));
+    const n = sr.rows[0]!.n;
     await auditar(c, { actor: s.id, action: "catalogo.sub.separar", targetKind: "subcategory", targetId: id,
-      before: { subcategoria: x.es, estado: `fusionada en ${x.into_es ?? "otra"}` }, after: { estado: "en la página", negocios: negociosTxt(n) }, reason: m });
+      before: { subcategoria: x.es, estado: `fusionada en ${x.into_es ?? "otra"}` }, after: { estado: "en la página", negocios: negociosTxt(n), ...(cambian ? { tipo: deTipo(cambian) } : {}) }, reason: m });
     return null;
   }, E2("Separada. Vuelve a sus negocios.", "Split. Its businesses come back."));
 }
@@ -667,7 +696,8 @@ export async function tipoEstado(cat: string, key: string, encender: boolean, mo
 }
 
 /* El tipo de negocio de una subcategoría (cat:encender): cambia el flujo de los negocios que la tienen y no lo tienen forzado. La auditoría guarda
-   antes → después y cuántos negocios cambian de flujo (el tipo de cada negocio se calcula al leer con tipo_negocio, 0520: antes y después del cambio). */
+   antes → después y cuántos negocios cambian de flujo (el tipo de cada negocio se calcula al leer con tipo_negocio, 0520: antes y después del cambio), y los
+   que cambian quedan marcados para rehacer su tarjeta y sus filtros (conTipo; antes nadie los recalculaba: hallazgo C). */
 export async function subTipo(id: string, tipo: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (typeof id !== "string" || !SUB.test(id) || typeof tipo !== "string" || !CLAVE.test(tipo)) return no(E2("Elige un tipo de negocio de esta categoría.", "Pick a business type from this category."));
@@ -686,19 +716,10 @@ export async function subTipo(id: string, tipo: string, motivo: string): Promise
     const x = (await c.query<{ cat: string; es: string; tipo: string | null }>(`select category_id as cat, name->>'es' as es, business_type as tipo from subcategories where id = $1 for update`, [id])).rows[0];
     if (!x || x.cat !== de.cat) return E2("Esa subcategoría cambió de categoría: vuelve a abrirla.", "That subcategory changed category: open it again.");
     if (x.tipo === tipo) return E2("Ya tiene ese tipo.", "It already has that type.");
-    // El tipo de cada negocio que tiene la subcategoría, antes y después (la misma consulta fija dos veces).
-    const antes = new Map((await c.query<{ id: string; forz: string | null; tipo: string | null }>(
-      `select b.id, f.kind_override as forz, tipo_negocio($1, b.subcategory_ids) as tipo
-         from businesses b left join (${FORZADOS}) f on f.business_id = b.id
-        where b.category_id = $1 and b.status = 'active' and b.subcategory_ids @> array[$2]::text[]`, [de.cat, id])).rows.map((r) => [r.id, r]));
-    await c.query(`update subcategories set business_type = $2, business_type_rank = $3 where id = $1`, [id, tipo, t.defecto ? 1000 : t.rango]);
-    const cambian = (await c.query<{ id: string; forz: string | null; tipo: string | null }>(
-      `select b.id, f.kind_override as forz, tipo_negocio($1, b.subcategory_ids) as tipo
-         from businesses b left join (${FORZADOS}) f on f.business_id = b.id
-        where b.category_id = $1 and b.status = 'active' and b.subcategory_ids @> array[$2]::text[]`, [de.cat, id])).rows.filter((r) => !r.forz && antes.get(r.id)?.tipo !== r.tipo).length;
+    const { cambian, con } = await conTipo(c, s, E2, id, "negocios", () => c.query(`update subcategories set business_type = $2, business_type_rank = $3 where id = $1`, [id, tipo, t.defecto ? 1000 : t.rango]));
     const antesEs = ts.find((y) => y.key === x.tipo)?.es ?? x.tipo ?? "—";
     await auditar(c, { actor: s.id, action: "catalogo.sub.tipo", targetKind: "subcategory", targetId: id, before: { subcategoria: x.es, tipo: antesEs },
-      after: { tipo: t.es, negocios: `${negN(cambian)} ${cambian === 1 ? "cambia" : "cambian"} de flujo`, con_la_subcategoria: negN(antes.size) }, reason: m });
+      after: { tipo: t.es, negocios: deTipo(cambian), con_la_subcategoria: negN(con) }, reason: m });
     return null;
   }, E2("Tipo cambiado. Los negocios sin tipo forzado siguen el nuevo al momento.", "Type changed. Businesses without a forced type follow the new one right away."), "encender");
 }

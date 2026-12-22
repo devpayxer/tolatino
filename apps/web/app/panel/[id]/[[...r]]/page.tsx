@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
+import { editorDe } from "@/lib/modulos-editor";
 import { menuPanel } from "@/lib/menu";
 import { ajustesPedidos, pedidoNegocio, pedidosHoy, pedidosLista, type FiltroPed } from "@/lib/pedidos";
 import type { PedPanel } from "../../Pedidos";
@@ -143,7 +144,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const organiza = ruta.sec === "pay" && !ruta.sub && d.cat !== "NEG-FOOD" ? !!(await db().query(`select 1 from businesses where id = $1 and 'eventos' = any(modules_on)`, [d.id])).rowCount : false;
   if (ruta.sec === "pay" && !ruta.sub && d.cat !== "NEG-FOOD" && !organiza) ruta.sub = "plan";
   // Lo que vendes · Menú (Comida): el menú del negocio, calculado en el servidor.
-  const menu = ruta.sec === "mod" && d.cat === "NEG-FOOD" ? await menuPanel(d.id) : ruta.sec === "mod" && (d.cat === "NEG-MERC" || d.cat === "NEG-TIENDA") ? await menuPanel(d.id, "shop") : undefined;
+  // La clase (menú o productos) sale de la única lista de editores (lib/modulos-editor.ts): la misma que usan el alta, los sugeridos y el Super Admin.
+  const editor = editorDe(d.cat), menu = ruta.sec === "mod" && editor ? await menuPanel(d.id, editor) : undefined;
   // Pedidos (Comida): lo que pide cada sección, y el detalle solo con acceso a «Hoy y pedidos».
   const food = d.cat === "NEG-FOOD", ord = acc.partes.includes("all") || acc.partes.includes("ord");
   if ((ruta.det?.startsWith("ped:") || ruta.det?.startsWith("rsv:")) && !(food && ord)) ruta.det = null;

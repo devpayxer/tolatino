@@ -15,6 +15,7 @@ import { KINDS } from "./oficios";
 import { KINDS_FIESTA, KINDS_NOCHE, KINDS_SP, KINDS_TRANS } from "./servicios";
 import { KINDS_INSC } from "./inscripciones-comun";
 import { ESP } from "./catalogo-auto-comun";
+import { editorDe } from "./modulos-editor";
 
 /* Iglesias (limpiarFe): gratis y donativo sugerido se guardan como «clase», el precio total de la funeraria como «fijo», el curso con grupos como «curso». */
 export const KINDS_FE: readonly string[] = ["clase", "fijo", "curso"];
@@ -47,10 +48,13 @@ export type ReglasCat = { kinds: readonly string[]; kindsMin: number; ask: reado
 export const reglasDe = (cat: string): ReglasCat => ({ kinds: kindsDe(cat), kindsMin: kindsMinDe(cat), ask: askDe(cat), biz: bizDe(cat) });
 
 /* Qué clase de plantilla admite la categoría (categories.main_module y allowed_modules): servicio si su motor tiene formas de cobrar y admite 'svc';
-   plato ('menu') solo si su módulo principal es el menú; producto ('shop') si admite tienda. */
+   plato ('menu') o producto ('shop') SOLO si el panel de esa categoría lo sabe editar (modulos-editor.ts, la única lista): sin editor nadie le pondría
+   precio y quedaría oculto para siempre (hallazgo G, 22 dic). */
 export type Modulo = "svc" | "menu" | "shop";
-export const modulosDe = (cat: string, main: string, permitidos: readonly string[]): Modulo[] => [
-  ...(kindsDe(cat).length && permitidos.includes("svc") ? (["svc"] as const) : []),
-  ...(main === "menu" ? (["menu"] as const) : []),
-  ...(permitidos.includes("shop") ? (["shop"] as const) : []),
-];
+export const modulosDe = (cat: string, main: string, permitidos: readonly string[]): Modulo[] => {
+  const ed = editorDe(cat);
+  return [
+    ...(kindsDe(cat).length && permitidos.includes("svc") ? (["svc"] as const) : []),
+    ...(ed && (ed === "menu" ? main === "menu" : permitidos.includes("shop")) ? [ed] : []),
+  ];
+};

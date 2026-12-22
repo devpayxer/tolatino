@@ -22,7 +22,7 @@ que ya publicaron).
 | Tiene familias pero ningún perfil | No enciende: «Para encenderla hace falta al menos una subcategoría con su experiencia (perfil) que esté encendida.» |
 | Sus perfiles están solo en subcategorías quitadas o fusionadas | No enciende, con el mismo mensaje: un perfil en una subcategoría que no se ve no cuenta. |
 | Tiene familia y perfil | Enciende. La auditoría guarda antes y después, las familias, los perfiles, los negocios de la categoría y cuántos tienen servicios del catálogo. |
-| La apagas | Se apaga aunque haya negocios con servicios del catálogo. **Nada se borra**: perfiles, sugeridos y lo que cada negocio creó se quedan, y la página vuelve a lo de antes. La auditoría guarda el conteo. |
+| La apagas | Se apaga aunque haya negocios con servicios del catálogo. **Nada se borra**: perfiles, sugeridos y lo que cada negocio creó se quedan, y la página vuelve a lo de antes. Lo que salió del catálogo y sigue **sin precio** tampoco sale ni se reserva con la categoría apagada. La auditoría guarda el conteo. |
 | Tu rol edita el catálogo pero no tiene cat/encender | Dice «Tu rol no enciende el catálogo ni cambia el tipo de negocio: lo hace un Admin.» El servidor lo rechaza igual si se intenta por otro lado. |
 | Dos personas tocan la misma categoría a la vez | La categoría se bloquea mientras se comprueba: la segunda ve el estado ya cambiado. |
 
@@ -53,7 +53,7 @@ of businesses already listed).
 | It has families but no profile | It doesn’t turn on: “Turning it on needs at least one subcategory with its experience (profile) that is on.” |
 | Its profiles are only in removed or merged subcategories | It doesn’t turn on, with the same message: a profile in a subcategory nobody sees doesn’t count. |
 | It has a family and a profile | It turns on. The audit log keeps before and after, families, profiles, the category’s businesses and how many have catalog services. |
-| You turn it off | It turns off even if businesses have catalog services. **Nothing is deleted**: profiles, suggestions and what each business created stay, and the page goes back to how it was. The audit log keeps the count. |
+| You turn it off | It turns off even if businesses have catalog services. **Nothing is deleted**: profiles, suggestions and what each business created stay, and the page goes back to how it was. What came from the catalog and still has **no price** does not show and cannot be booked while the category is off either. The audit log keeps the count. |
 | Your role edits the catalog but lacks cat/encender | It says “Your role can’t turn the catalog on or change the business type: an Admin does it.” The server rejects it anyway if tried another way. |
 | Two people touch the same category at once | The category is locked while it is checked: the second one sees the state already changed. |
 

@@ -127,7 +127,7 @@ const entrarEsc = async (br, tel) => {
     const SUG = idDe('sugeridoAgregar', 'acciones-sugeridos');
     const r1 = await accion(p, SUG, [id, 'svc', tplId('examen_de_la_vista')]); // de NEG-SALUD-16, que el negocio no tiene
     const r2 = await accion(p, SUG, [id, 'shop', tplId('bistec_de_res')]); // de otra categoría
-    const r3 = await accion(p, SUG, [id, 'svc', tplId('lentes_de_contacto')]); // un producto pedido como servicio
+    const r3 = await accion(p, SUG, [id, 'svc', tplId('bistec_de_res')]); // un producto pedido como servicio
     ok(r1 && r1.ok === false && r2 && r2.ok === false && r3 && r3.ok === false, 'panel: plantillas ajenas (otra subcategoría, otra categoría, otro módulo) rechazadas');
     const r4 = await accion(p, SUG, [id, 'svc', tplId('consulta_gratis_ca5')]);
     ok(r4 && r4.ok === false && sql(`select count(*) from items where business_id = '${id}' and template_id = ${tplId('consulta_gratis_ca5')}`) === '0'

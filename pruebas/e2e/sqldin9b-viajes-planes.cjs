@@ -39,7 +39,7 @@ const P = {
 const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': {}, './devolucion-consulta': {} });
 const DC = cargar('apps/web/lib/devolucion-cancelar.ts');
-const V = cargar('apps/web/lib/viajes.ts', { './citas': {}, './cobros': cobros, './devolucion-cancelar': DC, './cifrado': {}, './db': D, './config': {}, './envios': {}, './pagos/pasarela': { pasarela: P },
+const V = cargar('apps/web/lib/viajes.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './citas': {}, './cobros': cobros, './devolucion-cancelar': DC, './cifrado': {}, './db': D, './config': {}, './envios': {}, './pagos/pasarela': { pasarela: P },
   './modulo-pausa': {}, './pagos/verificacion': {}, './transporte': {}, './transporte-comun': {}, './avisos': avisos });
 const PL = {};
 const K = cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas });

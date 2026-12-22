@@ -187,7 +187,9 @@ function itemsV(c: Ctx, M: MenuPanel): (Bloque | null)[] {
 function bulkB(c: Ctx, M: MenuPanel, vis: MItem[]): Bloque {
   const { E2, ui } = c, sel: string[] = ui.msel ?? [], n = sel.length, mb: string | null = ui.mBulk ?? null;
   const done = (t: string) => () => c.setUi({ msel: [], mBulk: null });
-  const lote = (op: string, val: string | undefined, t: string) => c.run(() => platosLote(c.d.id, sel, op, val), t, done(t));
+  const lote = (op: string, val: string | undefined, t: string) => c.run(() => platosLote(c.d.id, sel, op, val),
+    // Lo que quedó sin tocar por no tener precio lo dice el servidor (r.fuera, r.aviso): nunca «Listo en todos» si no fue así.
+    (r) => (r.fuera ? `${E2(`Listo en ${n - r.fuera}.`, `Done on ${n - r.fuera}.`)} ${E2(r.aviso.es, r.aviso.en)}` : t), done(t));
   const A = (k: string, l: string, icon: string, fn: () => void) => ({ l, icon, on: mb === k, off: !n, onClick: () => { if (n) fn(); } });
   const tog = (k: string) => () => c.setUi({ mBulk: mb === k ? null : k });
   let sub: { l: string; danger?: boolean; onClick: () => void }[] = [], subK = "";

@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { db } from "@/lib/db";
 import { perfilesDe, type Perfil } from "@/lib/catalogo-sub";
 import { kindsDe, type Modulo } from "@/lib/catalogo-kinds";
+import { editorDe } from "@/lib/modulos-editor";
 import { tienePrecio, wPorPerfil, type Attrs } from "@/lib/oficios";
 import { limpiarFe, limpiarFiesta, limpiarInsc, limpiarNoche, limpiarSP, limpiarTrans, rubroSvc } from "@/lib/servicios";
 import { POR_SUB, TOPE_ALTA, type AutoAlta, type Sigue } from "./alta-auto-comun";
@@ -28,7 +29,8 @@ export async function catalogoOn(c: Q, cat: string, compartir = false): Promise<
 
 export type TplCat = { id: string; sub: string; name: Bi; desc: Bi | null; mod: Modulo; k: string; dur: number | null; a: Attrs; unit: string | null; sk: string | null; sort: number };
 /* Plantillas ENCENDIDAS de subcategorías vivas de la categoría (o de una fusionada en una viva: cuentan como de la viva), en el orden del Catálogo.
-   Sin las de una forma de cobrar que solo puede ser gratis (formaCobrable): nunca tendrían precio, así que ni se sugieren ni se crean (alta y panel). */
+   Sin las que nunca tendrían precio, así que ni se sugieren ni se crean (alta y panel): una forma de cobrar que solo puede ser gratis (formaCobrable) y un
+   plato o producto que el panel de la categoría no sabe editar (editorDe, lib/modulos-editor.ts; hallazgo G, 22 dic). */
 export async function plantillasCat(cat: string, subIds: string[] | null, c: Q): Promise<TplCat[]> {
   return (await c.query<TplCat>(
     `select t.id::text, v.id as sub, t.name, t.descr as desc, t.module as mod, coalesce(t.svc_kind, '') as k, t.duration_min as dur, coalesce(t.attrs, '{}'::jsonb) as a,
@@ -37,7 +39,7 @@ export async function plantillasCat(cat: string, subIds: string[] | null, c: Q):
        join subcategorias_vivas v on v.category_id = $1 and (v.id = t.subcategory_id
             or exists (select 1 from subcategory_merges m where m.from_id = t.subcategory_id and m.into_id = v.id and m.undone_at is null))
       where t.status = 'on' and ($2::text[] is null or v.id = any($2::text[]))
-      order by v.sort, v.id, t.sort, t.id`, [cat, subIds])).rows.filter((t) => t.mod !== "svc" || formaCobrable(cat, t.k, t.a));
+      order by v.sort, v.id, t.sort, t.id`, [cat, subIds])).rows.filter((t) => (t.mod === "svc" ? formaCobrable(cat, t.k, t.a) : t.mod === editorDe(cat)));
 }
 
 /* Lo que la pantalla de Publica necesita (subcategorías con perfil y sus sugeridos, sin precio). null = la categoría no tiene el catálogo encendido. */
@@ -130,7 +132,7 @@ export function filaDe(cat: string, t: TplCat, p: Perfil | undefined, op: string
 }
 
 export class AltaCatNo extends Error { constructor(readonly es: string, readonly en: string, readonly paso: string) { super(es); } }
-export type EntradaCat = { cat: string; negocio: string; ciudad: string; actor: string; op: string; tpls: unknown; cust: { n: string }[] };
+export type EntradaCat = { cat: string; negocio: string; ciudad: string; actor: string; op: string; tpls: unknown; cust: { n: string; p?: number }[] };
 /* El alta de una categoría encendida que no es Auto (Auto: altaAuto, que usa estas mismas piezas y además sus preguntas de taller). Corre dentro de la
    transacción de publicar(): lee catalog_on «for share»; si algo no se puede, LANZA (no se publica nada). Devuelve cuántas filas creó. */
 export async function altaCatalogo(c: PoolClient, x: EntradaCat): Promise<number> {
@@ -153,31 +155,37 @@ export async function altaCatalogo(c: PoolClient, x: EntradaCat): Promise<number
   // Lo que agregó él (sin plantilla): en el módulo de su categoría (servicio con la forma más simple de su perfil, o plato/producto), también sin precio.
   // Va SIEMPRE con su subcategoría (sub0): sin plantilla, es lo que lo deja oculto y sin vender a $0 (CON_PRECIO_CATALOGO; PLATO_VIVO,
   // PRODUCTO_MERCADO_VIVO y el disparador items_plantilla_sin_precio desde la 0522). Arreglo de CA-5, hallazgos 1 y 2 de su revisión.
-  const m = (await c.query<{ main: string; mods: string[] }>(`select main_module as main, allowed_modules as mods from categories where id = $1`, [x.cat])).rows[0];
+  const m = (await c.query<{ mods: string[] }>(`select allowed_modules as mods from categories where id = $1`, [x.cat])).rows[0];
   const sub0 = conPerfil[0]?.id ?? vivas[0]?.id ?? null, p0 = sub0 ? perfiles.get(sub0) : undefined;
   const k0 = p0?.kinds.find((k) => motorSvc(x.cat, p0, x.op, k, {}) !== null) ?? null;
-  const modC: Modulo | null = k0 && (m?.mods ?? []).includes("svc") ? "svc" : m?.main === "menu" ? "menu" : (m?.mods ?? []).includes("shop") ? "shop" : null;
+  // Hallazgo G (22 dic) · Un plato o producto solo si el panel de la categoría lo sabe editar. Donde no hay forma de cobrar del catálogo ni editor (Belleza),
+  // lo que escribió se queda como hoy: en category_attrs.items (JSON), con el precio que puso; nunca una fila de tienda a $0 sin dónde ponerle precio.
+  const modC: Modulo | null = k0 && (m?.mods ?? []).includes("svc") ? "svc" : editorDe(x.cat);
+  const sueltos = modC ? [] : x.cust.slice(0, TOPE_ALTA - filas.length).map((cu) => ({ name: cu.n, ne: cu.n, price: Number(cu.p) || 0, unit: "fijo", dur: 0, desc: "" }));
   for (const cu of sub0 && modC ? x.cust : []) {
     if (filas.length >= TOPE_ALTA) break;
     const v = modC === "svc" ? motorSvc(x.cat, p0, x.op, k0!, {}) : null;
     filas.push({ sub: sub0!, tpl: null, mod: modC!, name: { es: cu.n, en: "" }, desc: { es: "", en: "" }, k: v?.k ?? null, dur: v ? 30 : null, a: v?.a ?? {}, unit: modC === "svc" ? null : "u", sk: null });
   }
-  if (!filas.length) no("Marca al menos uno de la lista.", "Check at least one item from the list.", "D1");
-  await insertarFilas(c, x.negocio, filas.slice(0, TOPE_ALTA), new Map(vivas.map((v) => [v.id, { es: v.es, en: v.en }])));
+  if (!filas.length && !sueltos.length) no("Marca al menos uno de la lista.", "Check at least one item from the list.", "D1");
+  if (sueltos.length) await c.query(`update businesses set category_attrs = coalesce(category_attrs, '{}'::jsonb) || jsonb_build_object('items', $2::jsonb) where id = $1`, [x.negocio, JSON.stringify(sueltos)]);
+  if (filas.length) await insertarFilas(c, x.negocio, filas.slice(0, TOPE_ALTA), new Map(vivas.map((v) => [v.id, { es: v.es, en: v.en }])));
   if (filas.some((f) => f.mod === "svc")) await c.query(`insert into booking_policies (business_id) values ($1) on conflict (business_id) do nothing`, [x.negocio]);
   await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, 'alta.catalogo', 'business', $2, $3, $4::jsonb)`,
-    [x.actor, x.negocio, x.ciudad, JSON.stringify({ via: "publica", categoria: x.cat, filas: Math.min(filas.length, TOPE_ALTA), sugeridos: filas.filter((f) => f.tpl).length, subcategorias: conPerfil.map((v) => v.id), sin_precio: true })]);
-  return Math.min(filas.length, TOPE_ALTA);
+    [x.actor, x.negocio, x.ciudad, JSON.stringify({ via: "publica", categoria: x.cat, filas: Math.min(filas.length, TOPE_ALTA), sugeridos: filas.filter((f) => f.tpl).length, subcategorias: conPerfil.map((v) => v.id), sin_precio: true, ...(sueltos.length ? { propios_en_json: sueltos.length } : {}) })]);
+  return Math.min(filas.length, TOPE_ALTA) + sueltos.length;
 }
 
-/* «Lo que sigue» de una categoría encendida que no es Auto: poner el precio a lo que creó el alta (Auto tiene el suyo por familia: loQueSigue). */
+/* «Lo que sigue» de una categoría que no es Auto: poner el precio a lo que creó el alta (Auto tiene el suyo por familia: loQueSigue). No mira si la
+   categoría sigue encendida (lo creado a $0 no sale hasta tener precio: CON_PRECIO_CATALOGO) y solo manda a una pantalla que lo sabe editar (editorDe). */
 export async function sigueCatalogo(negocio: string, c: Q = db()): Promise<Sigue[]> {
-  const I = (await c.query<{ mod: Modulo; k: string; cents: number; dur: number | null; a: Attrs }>(
-    `select i.module as mod, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur, coalesce(i.svc_attrs, '{}'::jsonb) as a
-       from items i join businesses b on b.id = i.business_id join categories k on k.id = b.category_id and k.catalog_on
-      where i.business_id = $1 and i.removed_at is null and not i.is_extra and (i.template_id is not null or i.subcategory_id is not null) and i.module in ('svc', 'menu', 'shop')`, [negocio])).rows;
+  const I = (await c.query<{ cat: string; mod: Modulo; k: string; cents: number; dur: number | null; a: Attrs }>(
+    `select b.category_id as cat, i.module as mod, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur, coalesce(i.svc_attrs, '{}'::jsonb) as a
+       from items i join businesses b on b.id = i.business_id
+      where i.business_id = $1 and i.removed_at is null and not i.is_extra and (i.template_id is not null or i.subcategory_id is not null) and i.module in ('svc', 'menu', 'shop')`, [negocio])).rows
+    .filter((i) => i.mod === "svc" || i.mod === editorDe(i.cat));
   if (!I.length) return [];
-  const sin = I.filter((i) => (i.mod === "svc" ? !tienePrecio(i.k, i.cents, i.dur, i.a) : i.cents <= 0));
+  const sin = I.filter((i) => (i.mod === "svc" ? !tienePrecio(i.cat, i.k, i.cents, i.dur, i.a) : i.cents <= 0));
   const mod = (sin[0] ?? I[0])!.mod, base = `/panel/${negocio}/vendes`;
   return [{ k: "precio", ok: sin.length === 0, n: sin.length, href: mod === "svc" ? `${base}/servicios` : mod === "menu" ? `${base}/menu` : `${base}/productos` }];
 }
@@ -186,15 +194,18 @@ export async function sigueCatalogo(negocio: string, c: Q = db()): Promise<Sigue
 export type SugPanel = { espec: { id: string; name: Bi }[]; sug: { id: string; sub: string; name: Bi; k: string; dur: number | null; unit: string | null }[]; tiene: string[]; sinPrecio: string[] };
 export async function sugeridosPanel(negocio: string, mod: Modulo, c: Q = db()): Promise<SugPanel | null> {
   const b = (await c.query<{ cat: string; subs: string[] }>(`select category_id as cat, subcategory_ids as subs from businesses where id = $1`, [negocio])).rows[0];
-  if (!b || b.cat === "NEG-AUTO" || b.cat === "NEG-HOGAR" || !(await catalogoOn(c, b.cat))) return null;
+  if (!b || b.cat === "NEG-AUTO" || b.cat === "NEG-HOGAR") return null;
+  // Hallazgo E (22 dic) · Con la categoría apagada ya no se sugiere nada, pero lo que el dueño ya tiene a $0 sigue marcado «Pon el precio» (sigue sin salir).
+  const on = await catalogoOn(c, b.cat);
   const vivas = (await c.query<{ id: string; name: Bi }>(
     `select s.id, s.name from unnest($1::text[]) with ordinality u(id, n) join subcategorias_vivas s on s.id = u.id join subcategory_profiles p on p.subcategory_id = s.id
       where s.category_id = $2 order by u.n`, [b.subs ?? [], b.cat])).rows;
-  const T = (await plantillasCat(b.cat, vivas.map((v) => v.id), c)).filter((t) => t.mod === mod);
+  const T = on ? (await plantillasCat(b.cat, vivas.map((v) => v.id), c)).filter((t) => t.mod === mod) : [];
   const I = (await c.query<{ id: string; tpl: string | null; k: string; cents: number; dur: number | null; a: Attrs }>(
     `select id::text, template_id::text as tpl, coalesce(svc_kind, 'fijo') as k, price_cents as cents, duration_min as dur, coalesce(svc_attrs, '{}'::jsonb) as a
        from items where business_id = $1 and module = $2 and removed_at is null and not is_extra and (template_id is not null or subcategory_id is not null)`, [negocio, mod])).rows;
-  const sinPrecio = I.filter((i) => (mod === "svc" ? !tienePrecio(i.k, i.cents, i.dur, i.a) : i.cents <= 0)).map((i) => i.id);
+  const sinPrecio = I.filter((i) => (mod === "svc" ? !tienePrecio(b.cat, i.k, i.cents, i.dur, i.a) : i.cents <= 0)).map((i) => i.id);
+  if (!on && !sinPrecio.length) return null;
   return { espec: vivas.map((v) => ({ id: v.id, name: { es: v.name.es, en: v.name.en || v.name.es } })), sug: T.map((t) => ({ id: t.id, sub: t.sub, name: { es: t.name.es, en: t.name.en || t.name.es }, k: t.k, dur: t.dur, unit: t.unit })),
     tiene: [...new Set(I.map((i) => i.tpl).filter((x): x is string => !!x))], sinPrecio };
 }

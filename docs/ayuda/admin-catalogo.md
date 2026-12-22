@@ -62,6 +62,8 @@ _Pantallas: ADM-CAT (`/admin/catalogo`), teléfono y escritorio. Para el equipo 
 | Mover a una categoría que ya tiene ese nombre | «… ya tiene una subcategoría con ese nombre: fusiónalas en vez de moverla.» |
 | Fusionar con una de otra categoría | No se puede: muévela antes y después fusiona. |
 | Editar, mover o quitar una fusionada | Primero «Separar». |
+| Quitar, restaurar, mover, fusionar o separar una que cambia el **tipo** de algún negocio activo | Lo hace un **Admin** (permiso cat/encender): sin él no se cambia nada y se dice a cuántos negocios afecta. Si no cambia el tipo de ninguno, basta con editar el catálogo. La auditoría guarda cuántos cambian y sus filtros se rehacen solos en unos minutos. |
+| Mover una y volver a traerla | Recupera el tipo de negocio que tenía; si ese tipo se apagó, toma el de fábrica y se dice. |
 | Agregar después de mover una | El código nuevo nunca repite el de la que se movió. |
 | Apagar una categoría en una ciudad | Sus negocios conservan la ficha (se puede entrar por su enlace); no salen en listas ni en Buscar. Un borrador de «Publica tu negocio» de esa categoría vuelve a elegir categoría. |
 | Cotizaciones apagado y alguien con la pantalla vieja abierta manda un pedido | El servidor lo rechaza con «Este negocio no recibe solicitudes de precio en línea por ahora: llama al negocio.»; en «Pedir a hasta 3» el negocio ya no sale entre los que se pueden elegir. |
@@ -141,6 +143,8 @@ cada negocio cambia el suyo en su panel.
 | Moving to a category that already has that name | «… already has a subcategory with that name: merge them instead of moving it.» |
 | Merging with one from another category | Not allowed: move it first, then merge. |
 | Editing, moving or removing a merged one | «Split» first. |
+| Removing, restoring, moving, merging or splitting one that changes the **type** of any active business | An **Admin** does it (cat/encender permission): without it nothing changes and it says how many businesses are affected. If no business changes type, editing the catalog is enough. The audit log keeps how many change, and their filters are rebuilt on their own within minutes. |
+| Moving one and bringing it back | It gets back the business type it had; if that type was turned off, it takes the default one and says so. |
 | Adding after moving one | The new code never repeats the moved one's code. |
 | Turning a category off in a city | Its businesses keep their page (reachable by its link); they do not show in lists or in Search. A «List your business» draft of that category goes back to choosing a category. |
 | Quotes off and someone with the old screen open sends a request | The server rejects it with «This business is not taking price requests online right now: call the business.»; in «Ask up to 3» the business no longer shows among those you can pick. |

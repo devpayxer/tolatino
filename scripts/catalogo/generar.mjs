@@ -98,7 +98,11 @@ if (!MODS[cat]) mal("categoria", `«${cat}» no está en packages/db/seeds/catal
 if (!Number.isInteger(d.version) || d.version < 1) mal("version", "entero desde 1");
 if (!Array.isArray(d.subcategorias) || !d.subcategorias.length) mal("subcategorias", "vacía");
 const R = reglas(cat), MOD = MODS[cat] ?? { mods: [], main: "" };
-const MODULOS = [...(R.kinds.length && MOD.mods.includes("svc") ? ["svc"] : []), ...(MOD.main === "menu" ? ["menu"] : []), ...(MOD.mods.includes("shop") ? ["shop"] : [])];
+// Los platos o productos, solo los que el panel de la categoría sabe editar: apps/web/lib/modulos-editor.ts (la misma lista de modulosDe; hallazgo G, 22 dic).
+const edTxt = /export const EDITOR_PRODUCTOS[^=]*= \{([\s\S]*?)\n\};/.exec(leer("apps/web/lib/modulos-editor.ts"))?.[1];
+if (!edTxt) throw new Error("no encuentro EDITOR_PRODUCTOS en apps/web/lib/modulos-editor.ts");
+const EDITOR = Object.fromEntries([...edTxt.matchAll(/"(NEG-[A-Z]+)": "(menu|shop)"/g)].map((m) => [m[1], m[2]]))[cat];
+const MODULOS = [...(R.kinds.length && MOD.mods.includes("svc") ? ["svc"] : []), ...(EDITOR && (EDITOR === "menu" ? MOD.main === "menu" : MOD.mods.includes("shop")) ? [EDITOR] : [])];
 const familias = d.familias ?? [];
 if (!Array.isArray(familias)) mal("familias", "tiene que ser una lista");
 const famVistas = new Set();
