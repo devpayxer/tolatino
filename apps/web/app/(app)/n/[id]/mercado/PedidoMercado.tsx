@@ -9,7 +9,8 @@ import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { OpcionesMerc } from "@/lib/mercado";
 import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { useVerificacion } from "../../../pago/Verificacion";
-import { guardarCarritoMerc, leerCarritoMerc, type CarritoMerc } from "../Mercado";
+import { guardarCarritoMerc, HojaMerc, leerCarritoMerc, lineaMerc, type CarritoMerc } from "../Mercado";
+import { opcionesTexto } from "@/lib/merc-texto";
 import { enviarMercado } from "./acciones";
 import { edadAlcohol } from "../acciones-pedido";
 import { AvisoAlcohol, EdadAlcohol, RechazoAlcohol } from "../../../pago/EdadAlcohol";
@@ -45,20 +46,23 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
   const [alcErr, setAlcErr] = useState<{ motivo: string; dato: unknown; msg: BiA | null; items: string[] } | null>(null);
   useEffect(() => { if (!dias.some((d) => d.k === dia) && dias[0]) setDia(dias[0].k); setHora(null); }, [modo]); // eslint-disable-line react-hooks/exhaustive-deps
   const lineas = (cart?.lines ?? []).map((l) => ({ l, p: o.prods.find((x) => x.id === l.item) })).filter((x): x is { l: CarritoMerc["lines"][number]; p: OpcionesMerc["prods"][number] } => !!x.p);
-  const est = (p: OpcionesMerc["prods"][number], q: number) => p.cents * q;
+  const est = (x: (typeof lineas)[number]) => lineaMerc(x.p, x.l).unit * x.l.q;
+  // P-1 · La línea que se está editando (la del servidor que ya no coincide se abre sola con su motivo). Una línea que no alcanza no deja enviar.
+  const [edit, setEdit] = useState<{ i: number; msg: string | null } | null>(null);
+  const malas = lineas.filter((x) => !lineaMerc(x.p, x.l).E.ok);
   const alcIds = lineas.filter((x) => x.p.edad > 0).map((x) => x.l.item), conAlcohol = alcIds.length > 0;
   useEffect(() => { if (!conAlcohol) return; let vivo = true; void edadAlcohol().then((v) => { if (vivo) setVigenteE(v); }).catch(() => undefined); return () => { vivo = false; }; }, [conAlcohol]);
   const quitarAlcohol = (ids: string[]) => { if (!cart) return; const fuera = ids.length ? ids : alcIds, n = { ...cart, lines: cart.lines.filter((l) => !fuera.includes(l.item)) }; guardarCarritoMerc(n.lines.length ? n : null); setCart(n.lines.length ? n : null); setAlcErr(null); setError(null); setConfirmaE(false); setFechaN(""); };
-  const sub0 = lineas.reduce((a, x) => a + est(x.p, x.l.q), 0), tax = lineas.reduce((a, x) => a + Math.round((est(x.p, x.l.q) * x.p.tax) / 100), 0);
-  const pesoT = lineas.filter((x) => x.p.k === "peso").reduce((a, x) => a + est(x.p, x.l.q) + Math.round((est(x.p, x.l.q) * x.p.tax) / 100), 0);
+  const sub0 = lineas.reduce((a, x) => a + est(x), 0), tax = lineas.reduce((a, x) => a + Math.round((est(x) * x.p.tax) / 100), 0);
+  const pesoT = lineas.filter((x) => x.p.k === "peso").reduce((a, x) => a + est(x) + Math.round((est(x) * x.p.tax) / 100), 0);
   const local = enMercado || !pago;
   // BO · Cargo de servicio y pedido pequeño (solo con tarjeta; la regla la dio el servidor y aquí solo se muestra: lib/margenes-calculo.ts).
   const KC = cargosDe(o.cargos, sub0, !local);
   const envio = modo === "delivery" ? (o.free && sub0 >= o.free ? 0 : o.fee) : 0, extra = Math.round(pesoT * 0.1), total = sub0 + tax + envio + KC.servicio + KC.pequeno, retener = total + extra;
   const faltaMin = modo === "delivery" && o.min > sub0 ? o.min - sub0 : 0;
-  const quitar = (i: number) => { if (!cart) return; const n = { ...cart, lines: cart.lines.filter((_, j) => j !== i) }; guardarCarritoMerc(n.lines.length ? n : null); setCart(n.lines.length ? n : null); };
+  const quitar = (linea: CarritoMerc["lines"][number]) => { if (!cart) return; const n = { ...cart, lines: cart.lines.filter((l) => l !== linea) }; guardarCarritoMerc(n.lines.length ? n : null); setCart(n.lines.length ? n : null); };
   const fr = (o.dias.find((d) => d.k === dia)?.[modo === "pickup" ? "pk" : "dl"] ?? []);
-  const miss = [!lineas.length ? E2("Agrega productos", "Add products") : null, !hora ? E2("Elige la hora", "Pick the time") : null, faltaMin ? E2(`Te faltan ${money(faltaMin)} para el envío`, `Add ${money(faltaMin)} for delivery`) : null,
+  const miss = [!lineas.length ? E2("Agrega productos", "Add products") : null, ...malas.map((x) => E2(`Elegir las opciones de ${x.p.name.es}`, `Choose the options for ${x.p.name.en || x.p.name.es}`)), !hora ? E2("Elige la hora", "Pick the time") : null, faltaMin ? E2(`Te faltan ${money(faltaMin)} para el envío`, `Add ${money(faltaMin)} for delivery`) : null,
     modo === "delivery" && (!o.dir || !o.dir.dentro) ? E2("Una dirección dentro de la zona", "An address inside the area") : null, modo === "delivery" && local ? E2("El envío se paga con tarjeta", "Delivery is paid by card") : null,
     !local && !tarjeta ? E2("Tu tarjeta", "Your card") : null,
     conAlcohol && local ? E2("Pagar el alcohol con tarjeta", "Pay for the alcohol by card") : null,
@@ -72,7 +76,7 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
     if (!yo) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${o.negocio.id}/mercado`)}`); return; }
     if (miss.length || ocupado || !hora) return;
     setOcupado(true); setError(null); setAlcErr(null); setErrEdad(null);
-    const r = await enviarMercado({ negocio: o.negocio.id, clave: clave.current, lineas: lineas.map((x) => ({ item: x.l.item, q: x.l.q, o: x.l.o })), modo, sub, nota, dia, hora, pago: local ? { tipo: "local" } : { tipo: "tarjeta", pm: tarjeta?.pm }, direccion: o.dir?.id ?? null, ...(conAlcohol && vigenteE !== true && fechaParaEnviar(fechaN) ? { edad: fechaParaEnviar(fechaN)! } : {}), regla: o.cargos.regla })
+    const r = await enviarMercado({ negocio: o.negocio.id, clave: clave.current, lineas: lineas.map((x) => x.l), modo, sub, nota, dia, hora, pago: local ? { tipo: "local" } : { tipo: "tarjeta", pm: tarjeta?.pm }, direccion: o.dir?.id ?? null, ...(conAlcohol && vigenteE !== true && fechaParaEnviar(fechaN) ? { edad: fechaParaEnviar(fechaN)! } : {}), regla: o.cargos.regla })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo enviar. Revisa tu conexión.", en: "Could not send. Check your connection." } }));
     if (r.ok) { guardarCarritoMerc(null); router.push(`/mercado/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${o.negocio.id}/mercado`)}`); return; }
@@ -88,8 +92,16 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
     }
     if ("edad" in r && r.edad) { setFechaN(""); setErrEdad(es ? r.msg.es : r.msg.en); return; }
     if (V.pide(r, () => { void enviar(); })) return;
+    // P-1 · Una opción cambió o la nota no pasa: se abre esa línea para elegir otra vez, con lo de hoy.
+    if ("opciones" in r && r.opciones) { refrescar(router); setEdit({ i: r.opciones.linea, msg: es ? r.msg.es : r.msg.en }); return; }
     if ("cargos" in r && r.cargos) refrescar(router); // la regla de cargos cambió: la pantalla trae la nueva y la persona ve el total antes de enviar otra vez
     setError(es ? r.msg.es : r.msg.en);
+  };
+  const editada = edit ? lineas[edit.i] : undefined;
+  const guardarLinea = (i: number, x: Omit<CarritoMerc["lines"][number], "item">) => {
+    if (!cart) return;
+    const vieja = lineas[i]!.l, n = { ...cart, lines: cart.lines.map((l) => (l === vieja ? { item: l.item, ...x } : l)) };
+    guardarCarritoMerc(n); setCart(n); setEdit(null); setError(null);
   };
   if (!listo) return <div className="min-h-dvh bg-paper" />;
   const radio = (on: boolean) => `box-border h-5 w-5 flex-none rounded-full ${on ? "border-[6px] border-ink" : "border-[1.5px] border-ink/25"}`;
@@ -98,14 +110,18 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
   const tuPedido = (
     <div data-screen-label="Pedido del mercado · tu pedido" className={caja}>
       <div className="flex items-baseline justify-between"><div className={T17}>{E2("1 · Tu pedido", "1 · Your order")}</div><button type="button" onClick={() => router.push(`/n/${o.negocio.id}?tab=svc`)} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-action">{E2("Agregar más", "Add more")}</button></div>
-      {lineas.length ? <div className="mt-2 flex flex-col">{lineas.map((x, i) => (
-        <div key={`${x.l.item}-${x.l.o}-${i}`} className="flex items-center gap-3 border-b border-ink/[.06] py-3">
+      {lineas.length ? <div className="mt-2 flex flex-col">{lineas.map((x, i) => { const { E } = lineaMerc(x.p, x.l), peso = x.p.k === "peso"; return (
+        <div key={`${x.l.item}-${i}`} data-linea className="flex items-start gap-3 border-b border-ink/[.06] py-3">
           <span className="h-11 w-11 flex-none rounded-xl bg-photo-bg" style={x.p.foto ? { backgroundImage: fotoFondo(x.p.foto, 44), backgroundSize: "cover", backgroundPosition: "center" } : {}} />
           <div className="min-w-0 flex-1"><div className="text-[13.5px] font-bold">{nm(x.p.name)}</div>
-            <div className="mt-0.5 font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">{[x.p.k === "peso" ? `${x.l.q} LB · ${E2("ESTIMADO", "ESTIMATE")}` : `× ${x.l.q}`, x.p.opc && x.l.o != null ? nm(x.p.opc.o[x.l.o] ?? { es: "", en: "" }).toUpperCase() : ""].filter(Boolean).join(" · ")}</div></div>
-          <div className="text-right"><div className="text-[13.5px] font-bold">{money(est(x.p, x.l.q))}{x.p.k === "peso" ? E2(" aprox.", " approx.") : ""}</div>
-            <button type="button" onClick={() => quitar(i)} className="mt-0.5 text-[12px] font-bold text-danger">{E2("Quitar", "Remove")}</button></div>
-        </div>))}</div>
+            <div className="mt-0.5 font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">{peso ? `${x.l.q} LB · ${E2("ESTIMADO", "ESTIMATE")}` : `× ${x.l.q}`}</div>
+            {E.ok && E.ops.length > 0 && <div className="mt-1 break-words text-[12px] font-medium leading-[1.45] text-ink/70">{opcionesTexto(E.ops, es, peso)}</div>}
+            {x.l.nota && <div className="mt-0.5 break-words text-[12px] font-medium leading-[1.45] text-ink/70">«{x.l.nota}»</div>}
+            {!E.ok && <div role="alert" className="mt-1 text-[12px] font-semibold text-danger">{nm(E.msg)}</div>}
+            <button type="button" onClick={() => setEdit({ i, msg: null })} className="inline-flex min-h-11 min-w-11 items-center text-[12px] font-bold text-action">{E.ok ? E2("Editar", "Edit") : E2("Elegir otra vez", "Choose again")}</button></div>
+          <div className="text-right"><div className="text-[13.5px] font-bold">{money(est(x))}{peso ? E2(" aprox.", " approx.") : ""}</div>
+            <button type="button" onClick={() => quitar(x.l)} className="inline-flex min-h-11 items-center text-[12px] font-bold text-danger">{E2("Quitar", "Remove")}</button></div>
+        </div>); })}</div>
         : <div className="mt-2 text-[13px] font-medium text-ink/60">{E2("Tu pedido está vacío. Agrega productos en la página del mercado.", "Your order is empty. Add products on the market page.")}</div>}
       <div className="mt-4"><div className={K}>{E2("¿CÓMO LO RECIBES?", "HOW DO YOU GET IT?")}</div>
         <div role="radiogroup" aria-label={E2("Cómo lo recibes", "How you get it")} className="mt-2 flex flex-col gap-2">
@@ -184,6 +200,8 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
         <Button icon={soloTarjeta ? "card" : "bag"} disabled={(yo && miss.length > 0 && !soloTarjeta) || ocupado} onClick={enviarO}>{ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : yo ? E2("Enviar pedido", "Send order") : E2("Entra para enviar", "Sign in to send")}</Button>
       </div>
       {V.hoja}
+      {edit && editada && <HojaMerc key={`${edit.i}-${JSON.stringify(editada.p.grp)}`} es={es} p={editada.p} linea={editada.l} puede foto={editada.p.foto} avisoCaja={edit.msg} onClose={() => setEdit(null)} onOk={(x) => guardarLinea(edit.i, x)} cta={E2("Guardar cambios", "Save changes")}
+        precio={<span className="font-display text-[17px] font-extrabold leading-none tracking-[-0.02em]">{`${money(editada.p.cents)}${editada.p.k === "peso" ? "/lb" : ""}`}</span>} />}
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk} nota={`${E2("Se retienen ", "Holding ")}${money(retener)}. ${E2("Se cobra lo que pese.", "You pay what it weighs.")}`}
           onClose={() => setHoja(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); setEnMercado(false); }} />)}

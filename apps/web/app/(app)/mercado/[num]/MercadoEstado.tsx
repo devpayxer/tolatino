@@ -17,6 +17,7 @@ import { useVerificacion } from "../../pago/Verificacion";
 import { MapaVivo } from "@/app/_ruta/MapaVivo";
 import type { ModoTarjeta } from "../../pago/MetodoPago";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { opcionesTexto } from "@/lib/merc-texto";
 import { fotoFondo } from "@tolatino/ui";
 import { LlamarRepartidor } from "@/app/_llamada/LlamarRepartidor";
 import { ContactoRepartidor } from "@/app/_llamada/ContactoRepartidor";
@@ -131,7 +132,9 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
         <div key={l.id} className="border-b border-ink/[.06] py-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0"><div className={`text-[13.5px] font-bold ${l.st === "out" ? "text-ink/60 line-through" : ""}`}>{nm(l.name)}{l.subOf ? E2(" · cambio con tu OK", " · swap with your OK") : ""}</div>
-              <div className="mt-0.5 text-[12px] font-medium text-ink/60">{l.st === "out" ? E2("No había · no se cobra", "Out · not charged") : l.peso ? (l.lbReal != null ? E2(`Pediste ${l.lb} lb · pesó ${l.lbReal} lb`, `You asked ${l.lb} lb · weighed ${l.lbReal} lb`) : E2(`${l.lb} lb · estimado`, `${l.lb} lb · estimate`)) : `× ${l.q}`}{l.ops.length ? ` · ${l.ops.join(" · ")}` : ""}</div></div>
+              <div className="mt-0.5 text-[12px] font-medium text-ink/60">{l.st === "out" ? E2("No había · no se cobra", "Out · not charged") : l.peso ? (l.lbReal != null ? E2(`Pediste ${l.lb} lb · pesó ${l.lbReal} lb`, `You asked ${l.lb} lb · weighed ${l.lbReal} lb`) : E2(`${l.lb} lb · estimado`, `${l.lb} lb · estimate`)) : `× ${l.q}`}</div>
+              {l.opc.length > 0 && <div className="mt-1 break-words text-[12px] font-medium leading-[1.45] text-ink/70">{opcionesTexto(l.opc, es, l.peso)}</div>}
+              {l.nota && <div className="mt-0.5 break-words text-[12px] font-medium leading-[1.45] text-ink/70">«{l.nota}»</div>}</div>
             <div className="text-right text-[13.5px] font-bold">{l.st === "out" ? "$0" : money(pesado ? l.final : l.est)}</div>
           </div>
           {l.foto && <button type="button" onClick={() => setFoto(foto === l.foto ? null : l.foto)} className="mt-2 flex min-h-11 items-center gap-2 text-[12px] font-bold text-action"><Icon name="image" size={14} color="var(--tl-action)" />{E2("Foto de la balanza", "Scale photo")}</button>}
@@ -150,7 +153,7 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
       {pesado && !v.local && !t.cobrado && t.ret > t.real && <div className="mt-2.5 text-pretty text-[12.5px] font-semibold text-open-text">{t.real < t.est ? E2(`Lo que va por peso pesó menos que el estimado: pagas ${money(t.real)}. Se liberan ${money(t.ret - t.real)} de la retención.`, `By-weight items weighed less than the estimate: you pay ${money(t.real)}. ${money(t.ret - t.real)} of the hold is released.`) : E2(`Se liberan ${money(t.ret - t.real)} de la retención.`, `${money(t.ret - t.real)} of the hold is released.`)}</div>}
     </div>);
   const acts = (
-    <div className="flex flex-col gap-2">
+    <div className="grid gap-2">
       {v.st === "confirmed" && D !== "preparando" && !v.aprobado && !v.local && !v.props.length && v.okMas == null && t.mas === 0 && <Button block icon="check" disabled={ocupado} onClick={() => void aprobar()}>{`${E2("Está bien, cobrar ", "Looks good, charge ")}${money(Math.min(t.real, t.ret))}`}</Button>}
       {v.st === "pending" && <Button block variant="secondary" icon="close" disabled={ocupado} onClick={() => void hacer(() => mercCancelar(v.numero), E2("Cancelado. No se cobró nada.", "Cancelled. Nothing was charged."))}>{E2("Cancelar pedido", "Cancel order")}</Button>}
       {/* 9w-12p1 · Al repartidor con número oculto, solo mientras la entrega está activa (lo decide el servidor). */}
