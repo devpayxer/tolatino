@@ -4,7 +4,8 @@ _Actualizado: 22 dic 2026 (ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
 - **22 dic, tarde (léelo primero al abrir sesión):** **una categoría entera cada vez, de dos en dos (DQ): Comida (carril Productos) y Hogar (esta rama).** Hogar: primero su plan completo, `docs/diseno/plan/hogar-completa.md`;
-  no se construye hasta el OK del fundador. Lo ya hecho sube en este orden: 0570 + 0573, retoques de Auto, porción C (0571, 0572, 0575-0578: Comida, Mercados y Tiendas cargadas y APAGADAS). Después, el cierre de cada categoría.
+  **aprobado (DR)**, diez mandatos en serie sin pedir otro OK. Orden de subidas de esta rama: 0570 + 0573 → «dinero y salidas» A y B (`docs/diseno/plan/citas-dinero-salidas.md`; 0579, 0581, 0582) → H-1a … H-8; entre medias, cuando haya
+  turno, los retoques de Auto con la porción C (rama local `porcion-c`: 0571, 0572, 0574-0578, 0580; Comida, Mercados y Tiendas cargadas y APAGADAS).
 - **22 dic · carril Servicios (rama `claude/carril-servicios`; plan `docs/diseno/plan/carril-servicios.md`; migraciones 0600-0629, letras DK a DP):** **S-1** (Belleza cargada
   y APAGADA, con su motor de citas; 0600-0601) **SERVIDA** (36e57fcb; dirigida 51031061820). No pregunta por la salud de nadie: aviso fijo ES/EN. Lo que falta para encenderla, en LAUNCH.
   **S-2** (Profesionales, 509 sugeridos, 0602) en construcción en la rama: hechos la carga, «Desde $X por página» y su prueba (`pro-catalogo`). **No sube hasta que la 0535 de Auto esté
