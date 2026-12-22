@@ -17,7 +17,7 @@ Se aprueba con «Aprobar lista», o con los cambios por id (por ejemplo: «NEG-F
 | Organizadores de eventos | 7 | 88 | Pedir cotización (5), Pedir la fecha (2) |
 | Salón y patio | 2 | 18 | Pedir la fecha |
 | Renta de mobiliario y equipo | 7 | 63 | Pedir la fecha |
-| Decoración, flores, papelería y tienda | 7 | 69 | Pedir cotización (4), Apartar (2), Pedir la fecha (1) |
+| Decoración, flores y más | 7 | 69 | Pedir cotización (4), Apartar (2), Pedir la fecha (1) |
 | Brincolines y juegos | 2 | 20 | Pedir la fecha |
 | Dulces, comida y barra | 7 | 64 | Pedir la fecha (5), Pedir cotización (2) |
 | Música, sonido y efectos | 9 | 90 | Pedir la fecha (8), Pedir cotización (1) |
@@ -497,7 +497,7 @@ _Pedir la fecha porque la planta se entrega y se recoge en el lugar del evento; 
 | 7 | Combustible adicional | Extra fuel | Combustible adicional para alargar las horas de uso de la planta durante el evento. | Precio fijo (fijo): una pieza o un trabajo definido; carpa, letrero, álbum, entrega y montaje | _Solo al aire libre_ · también: gasolina, diesel, tanque extra |
 | 8 | Extensiones y distribución de energía | Extension cords and power distribution | Cables, extensiones y tableros para repartir la energía entre carpa, sonido y luces, que se suman a la planta. | Precio fijo (fijo): una pieza o un trabajo definido; carpa, letrero, álbum, entrega y montaje | _Se lleva y se recoge en la dirección del evento, dentro de la zona, Montaje incluido: monta y desmonta en el lugar (atributo mont de la app), Solo al aire libre_ · también: extensiones electricas, cables de luz |
 
-## Familia · Decoración, flores, papelería y tienda
+## Familia · Decoración, flores y más
 
 ### NEG-FIESTA-13 · Decoración y centros de mesa / Décor & centerpieces
 

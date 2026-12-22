@@ -44,6 +44,7 @@ const casos = [
   // internasSembradas: una tabla con internas sin su fila sembrada en nota9u2
   ['internasSembradas', 'pruebas/e2e/nota9u2.cjs', 'insert into driver_documents (', 'insert into driver_documentz ('],
   // dobleDeCadaImport: la lib gana un import y la prueba no le pasa su doble
+  ['dobleDeCadaImport', 'pruebas/e2e/webhook9t.cjs', " '@/lib/licencias-comun': cargar('apps/web/lib/licencias-comun.ts', {}),", ''], // 22 dic · una acción de app/ con su import de @/
   ['dobleDeCadaImport', 'pruebas/e2e/barr9t9b.cjs', ", './admin': {}, './ruta-servidor': {} });", ", './ruta-servidor': {} });"],
   // pedidoHorasOpcionales (9a): la hora de respuesta interpolada tal cual
   ['pedidoHorasOpcionales', PED, 'Si no respondes antes de las ${plazo}, se cancela solo.`', 'Si no respondes antes de las ${x.responde}, se cancela solo.`'],

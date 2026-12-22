@@ -88,6 +88,21 @@ async function enLaBase() {
     r = await pide(it(tC).id, { nota: 'Es sobre mi contrato', resp: ['dato del caso'] }); o = r.ok ? await op(r.numero) : null;
     ok(r.ok && o.t === 5000 && o.details.cred === true && !o.a && !JSON.stringify(o.details).includes('contrato'), 'la consulta de $50 se paga en la oficina; ni la nota ni respuestas del caso quedan en claro');
 
+    // Subcategorías con control (0570): quien YA estaba conserva y vende lo suyo; lo nuevo no sale, y nadie agrega de ahí un sugerido.
+    { const K = (await q(`select subcategory_id as s, control as c, license_need as l, reason as r from subcategory_controls where subcategory_id like 'NEG-PRO-%' order by 1`)).rows;
+      ok(K.filter((x) => x.c === 'abogado').map((x) => x.s.slice(8)).join() === '02,14,15,31,32,33,34,35,36,37' && K.filter((x) => x.c === 'permiso').map((x) => x.s + x.l).join() === 'NEG-PRO-54autoridad_corredor_fmcsa', 'once con control: diez de abogado y Despacho de camiones con su autoridad de corredor');
+      ok(K.every((x) => x.c === 'permiso' || (x.r.es.length > 20 && x.r.en.length > 20 && !/Pennsylvania|New York|New Jersey|Florida|Texas|California/.test(x.r.es + x.r.en))), 'cada una de abogado dice por qué, en los dos idiomas y sin nombrar un estado');
+      for (const [i, sb] of ['NEG-PRO-02', 'NEG-PRO-15', 'NEG-PRO-54'].entries()) await conSp(async () => {
+        const N2 = `procat-ya${i}`; await enciende(false); await q(`update subcategory_controls set updated_at = now()`); await q(NEGOCIO(N2, dueno, `{${sb}}`, 'Oficina Ya'));
+        const nuevo = async (nom, cuando) => (await v1(`insert into items (business_id, module, name, price_cents, duration_min, svc_kind, sell, status, subcategory_id, created_at) values ($1, 'svc', jsonb_build_object('es', $2::text, 'en', $2::text), 5000, 30, 'cons', true, 'live', $3, now() + $4::interval) returning id::text`, [N2, nom, sb, cuando])).id;
+        const viejo = await nuevo('De antes', '-1 day'); await enciende(true); const post = await nuevo('De después', '1 minute');
+        const ids = (await PP.proPublico(N2)).servicios.map((x) => x.id); ok(ids.includes(viejo) && !ids.includes(post), `${sb}: encendida, lo que ya vendía sigue en su ficha y lo nuevo no sale`);
+        const cita = (svc, m) => CP.enviarCitaPro(cliente, N2, { svc, con: 'any', i: 3, m, modo: 'oficina', sit: 'primera', nota: '', clave: crypto.randomUUID() }, 'local');
+        const a = await cita(viejo, 600), b = await cita(post, 720); ok(a.ok && !b.ok, `${sb}: lo de antes se reserva; lo nuevo, no (${b.msg?.es})`);
+        const alta = await conSp(() => AC.altaCatalogo(C, { cat: CAT, negocio: N2, ciudad, actor: dueno, op: 'local', tpls: [...T.entries()].filter(([k]) => k.startsWith(`${sb}/`)).map(([, x]) => x.id), cust: [] })).then(() => 'pasó', (e) => e.es ?? String(e));
+        ok(alta !== 'pasó' && (await v1(`select count(*)::int as n from items where business_id = $1 and template_id is not null`, [N2])).n === 0, `${sb}: ninguno de sus sugeridos se agrega (${alta})`); throw new Error('deshacer');
+      }).catch((e) => { if (e.message !== 'deshacer') throw e; }); }
+
     // «Consulta hoy · 4 PM» sale de la agenda: la misma hora que da el motor al reservar; sin hora libre, no sale; la que escribió el negocio no se toca.
     const PH = cargarApp('apps/web/lib/proxima-hora.ts', { 'apps/web/lib/db.ts': DB, 'apps/web/lib/acceso-db.ts': ADB }), HS = cargarApp('apps/web/lib/citas-salud.ts', { 'apps/web/lib/db.ts': DB, 'apps/web/lib/acceso-db.ts': ADB });
     const T0 = async () => (await v1(`select category_attrs->'tarjeta'->'eta' as e, category_attrs->'prox' as p from businesses where id = $1`, [NEG])), primera = async () => { const h = await HS.horasSalud(NEG, it(tC).id, 'any', 0, 'NEG-PRO'), g = h.sl.find((z) => z.free); return g ? { i: 0, m: g.m } : h.sig; };

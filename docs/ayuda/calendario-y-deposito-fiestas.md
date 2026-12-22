@@ -19,6 +19,9 @@ Para salones, decoradores, DJ, mariachis, fotógrafos, renta de mesas y sillas, 
     cualquier otra fecha. Una fecha con una fiesta confirmada no se puede liberar: primero se cancela la fiesta.
 - En Buscar, tu negocio sale en **«Libre este sábado»** (y domingo, y el sábado siguiente) solo si de verdad está libre. Esas
   fechas cambian solas a medianoche.
+- Tu tarjeta en Buscar dice **«Libre este sábado»** o, si no, **«Próximo sábado libre: …»** (hasta donde dejas apartar en la app),
+  con el mismo calendario. Cambia sola cuando marcas, confirmas o cancelas una fecha y al cambiar el día. Si no hay ninguno libre,
+  o tu negocio no aparta fechas, no dice nada.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -51,6 +54,9 @@ For venues, decorators, DJs, mariachis, photographers, table and chair rentals, 
     confirmed party cannot be freed: cancel the party first.
 - In Search, your business shows up under **"Free this Saturday"** (and Sunday, and the following Saturday) only if it is really free. Those
   dates change by themselves at midnight.
+- Your card in Search says **"Free this Saturday"** or else **"Next free Saturday: …"** (as far ahead as you take bookings in the app), from the
+  same calendar. It changes by itself when you mark, confirm or cancel a date and when the day changes. With no free Saturday, or if your
+  business does not hold dates, it says nothing.
 
 ### What happens in each case
 | Case | What happens |

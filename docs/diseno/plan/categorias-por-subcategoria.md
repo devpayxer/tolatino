@@ -62,3 +62,30 @@ Los bloques 1 a 4 dejan las 17 categorías «por subcategoría» en las tres pun
 - **Transporte:** Menores y salud: transporte escolar (autorización de menores, chofer con antecedentes) y traslados médicos o de adultos mayores (rampa, personas vulnerables, no es transporte médico de Medicaid). Licencias y seguro: PUC, FMCSA MC y USDOT, CDL, OTI para envíos 
 - **Vida Nocturna:** Alcohol y menores: edad 18/21 por local y que nunca se guarde fecha de nacimiento (política vigente), licencia de licor (pa_plcb), after-hours sin licencia, hookah y edad. Seguridad: disturbios, drogas, la línea del 911 en reseñas y ayuda. Dinero: depósito de 
 - **Iglesias y Religión:** Datos personales: la religión y la necesidad de ayuda son datos sensibles; quien pide despensa, refugio o ayuda migratoria no puede quedar visible ni registrado de más; el turno de despensa no debe pedir documentos. Menores: catecismo, ministerio juvenil y esc
+
+## Cierre por categoría (22 dic)
+
+Cargar una lista y encenderla no es cerrar la categoría. Auto tuvo su mandato E; las demás llevan el suyo, lo hace el carril de cada una después de sus flujos, y ninguna se
+llama «lista» sin él (también Hogar, Fiestas e Iglesias). Lleva:
+
+1. Alta del negocio por subcategoría, de principio a fin.
+2. Página, panel y Super Admin a juego (regla 8).
+3. Lo que ve la persona en Mi cuenta: citas o pedidos, historial y recordatorios.
+4. Una prueba por familia, y los textos con fecha salidos del calendario del negocio.
+5. Ayuda ES/EN.
+6. Comparación escrita con dos apps grandes de la categoría, con lo que todavía falta frente a ellas.
+7. Capturas en teléfono y computadora.
+
+## Flujos del barrido, con su carril (comprobado en el código el 22 dic)
+
+| Flujo | Carril | Lo que hay hoy | Lo que falta |
+|---|---|---|---|
+| Consulta por video (Doctores, Profesionales) | Servicios | se reserva «por video» | la sala y el enlace: la pantalla dice que llega 10 minutos antes y nada lo envía |
+| Remesas: tarifa y tipo de cambio (Profesionales) | Servicios | solo la subcategoría y su texto | todo; con licencia y revisión del abogado |
+| Pase o QR del socio (Deporte) | Horarios | el pase de un día se vende como servicio | el código y leerlo en la entrada |
+| Liga: calendario, equipos y tabla (Deporte) | Horarios | inscribirse, con cupo | todo lo demás |
+| Oferta por tu carro (Venta de Autos) | Inventario | pedir cita «oferta» y decir qué carro entregas (año, marca, modelo, millas) | la oferta con monto, fotos y plazo |
+| Financiamiento (Venta de Autos) | Inventario | cuota estimada y cita de precalificación | la solicitud |
+| Reservar un carro (Venta de Autos) | Inventario | cita para verlo o probarlo | apartarlo con depósito y plazo |
+| Solicitud de renta (Bienes Raíces) | Inventario | el costo de la solicitud y pedir visita | la solicitud y sus documentos |
+| Búsquedas guardadas (Bienes Raíces) | Inventario | nada | guardarla y avisar |

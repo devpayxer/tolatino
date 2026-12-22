@@ -1,6 +1,7 @@
 "use server";
 import { TOPE_SUBS } from "@/lib/especialidades-comun";
 import { claveAmenidad } from "@/lib/amenidades";
+import { SIN_ABOGADO } from "@/lib/catalogo-sub";
 import { db, tx } from "@/lib/db";
 import { puntoFinal, sugerir } from "@/lib/direcciones";
 import { dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
@@ -174,7 +175,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   if (!mias.includes(d.cover!)) return no("Vuelve a subir tu foto.", "Upload your photo again.", "F1");
   // Todo o nada: si alguna de las otras no se puede adjuntar (no es suya, no está visible, es privada o está en revisión) no se publica nada; la persona queda en este paso con lo demás.
   if (mias.length !== fotos.length) return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again.", "F1");
-  const subs = (await db().query<{ id: string; es: string }>(`select id, name->>'es' as es from subcategorias_vivas where category_id = $1`, [d.cat])).rows;
+  const subs = (await db().query<{ id: string; es: string }>(`select id, name->>'es' as es from subcategorias_vivas v where category_id = $1 and ${SIN_ABOGADO("v.id")}`, [d.cat])).rows;
   const subIds = d.subs.map((s) => subs.find((x) => NN(x.es) === NN(s))?.id).filter((x): x is string => !!x);
   // E-1 (cambio 3) · Un taller de Auto que no resuelve ninguna especialidad viva no se publica (quedaría sin servicios).
   const auto = d.cat === "NEG-AUTO", autoCasa = auto && op === "casa";
@@ -261,7 +262,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
         `with ins as (
            insert into licenses (business_id, city_id, kind, title, can, cannot, issuer, registry_url, status, source, sort)
            select $1, $2, k.key, k.title, k.can, coalesce(k.cannot, '[]'::jsonb), k.issuer->>'es', k.registry_url, 'review', 'publica', o.n
-             from unnest($3::text[]) with ordinality o(key, n) join license_kinds k on k.key = o.key and k.category_id = $4
+             from unnest($3::text[]) with ordinality o(key, n) join license_kinds k on k.key = o.key and exists (select 1 from license_kind_categories kc where kc.kind = k.key and kc.category_id = $4)
            on conflict do nothing returning id, business_id, city_id)
          insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) select 'lic', 'license', id::text, business_id, city_id from ins`,
         [slug, loc.ciudad, lics, d.cat]);
