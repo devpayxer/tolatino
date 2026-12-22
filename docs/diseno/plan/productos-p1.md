@@ -104,3 +104,6 @@ quien lo lleve); recogida en el carro (LAUNCH); opciones en Tiendas distintas de
     desglose a la vista antes de pagar y el total visto comprobado. Lo ya apartado o enviado no cambia de total. **El cargo de envío va sin impuesto**,
     como en Comida: 61 Pa. Code 54.1 dice que el envío que cobra el vendedor sigue a la venta (gravado si el artículo lo está). Comida, Mercados y
     Tiendas lo tienen igual, así que va a LAUNCH como un solo punto para el contador, no se arregla solo aquí.
+16. **Todo EE. UU., nada fijo de PA** (regla del fundador, 22 dic; manda sobre 12 y 15): la tasa sale de un solo lugar, `tasa_articulo(artículo, ciudad)`,
+    y la línea guarda la aplicada. P-1 crea la versión mínima (exento, o la tasa de la ciudad) solo si no existe; CA-7 de Auto la redefine con la clase
+    del artículo y la regla del estado. Apartados, Mercado y Pedir la usan. El impuesto sobre el cargo de envío va a LAUNCH como regla **por estado**.

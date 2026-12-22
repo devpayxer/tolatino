@@ -40,6 +40,10 @@
 | 8 | Lo que hoy lee «programado = hoy» (panel, despacho, DoorDash, avisos, vencer) no se dispara antes de su día |
 | 9 | Cambio de hora y medianoche con el reloj del negocio |
 
+## Todo EE. UU.
+Lo que cambia por estado (impuesto, comida hecha en casa, alcohol en postres) va como dato por estado; un estado sin regla cargada deja lo regulado
+apagado. Vale también para P-3 (mayoreo, mercado de agricultores), P-4 (camión, suscripción) y P-5.
+
 ## No entra
 Cotizar un pastel sin precio (P-5); DoorDash para encargos; anticipo parcial (decisión DB: se cobra todo al aceptar);
 archivos PDF o vector; número de invitados y presupuesto (subcategoría 44, P-5).
