@@ -52,10 +52,10 @@ async function sinCambios(cfg) {
     ok(antes.out.alta === null, 'el alta usa su lista de siempre');
 
     parte('2 · Cargada y apagada: nada cambia');
-    const sql = execFileSync(process.execPath, [path.join(RAIZ, 'scripts/catalogo/generar.mjs'), '--fuente', `packages/db/catalogo/${lista}.json`, '--sql'], { cwd: RAIZ, encoding: 'utf8', maxBuffer: 16 << 20 }).replace(/^(begin|commit);$/gm, '');
-    ok(!/catalog_on\s*=/.test(sql.replace(/--.*$/gm, '')), 'el SQL de la carga no toca catalog_on');
+    const carga = execFileSync(process.execPath, [path.join(RAIZ, 'scripts/catalogo/generar.mjs'), '--fuente', `packages/db/catalogo/${lista}.json`, '--sql'], { cwd: RAIZ, encoding: 'utf8', maxBuffer: 16 << 20 }).replace(/^(begin|commit);$/gm, '');
     // 0570 · El control de una subcategoría vive en subcategory_controls y esta recarga no lo toca. Una lista que todavía lo traiga en el perfil se carga como antes de la 0570.
-    if (/insert into subcategory_profiles \([^)]*\bcontrol\b/.test(sql)) await C.query(`alter table subcategory_profiles disable trigger subcategory_profiles_control`);
+    const sql = /insert into subcategory_profiles \([^)]*\bcontrol\b/.test(carga) ? `alter table subcategory_profiles disable trigger subcategory_profiles_control; ${carga}; alter table subcategory_profiles enable trigger subcategory_profiles_control` : carga;
+    ok(!/catalog_on\s*=/.test(sql.replace(/--.*$/gm, '')), 'el SQL de la carga no toca catalog_on');
     await C.query(sql);
     const c1 = await cuenta();
     ok(SUMA(c1) && c1.on === false, `cargada (${JSON.stringify(c1)})`);

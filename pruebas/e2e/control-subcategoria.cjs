@@ -49,7 +49,7 @@ const RAZON = { es: 'Lo revisa un abogado (prueba).', en: 'A lawyer reviews it (
 
     console.log('2 · Nadie la agrega');
     const BAR = 'barberia-el-primo', [S1, S6] = (await q(`select t.subcategory_id as s from service_templates t join subcategory_profiles p using (subcategory_id) where t.subcategory_id like 'NEG-BELL-%' and t.control = 'normal' and t.status = 'on' and t.svc_kind = 'fijo' and p.min_age = 0 and p.ask->>'fotos' is distinct from 'req' group by 1 order by 1 limit 2`)).rows.map((x) => x.s);
-    const tplDe = async (s) => (await v1(`select id::text from service_templates where subcategory_id = $1 and control = 'normal' and status = 'on' and svc_kind = 'fijo' order by sort, id limit 1`, [s])).id, T1 = await tplDe(S1), T6 = await tplDe(S6);
+    const tplDe = async (s) => (await v1(`select id::text from service_templates where subcategory_id = $1 and control = 'normal' and status = 'on' and svc_kind = 'fijo' order by sort, service_templates.id limit 1`, [s])).id, T1 = await tplDe(S1), T6 = await tplDe(S6);
     await deshecho(async () => {
       await q(`update businesses set subcategory_ids = $2 where id = $1`, [BAR, [S1, S6]]);
       const alta = async () => { const d = await L('onb/alta-catalogo').datosAltaCat('NEG-BELL'), t = JSON.stringify(d ?? {}); return `${t.includes(`"${S6}"`)}/${(d?.tpl ?? []).some((x) => x.id === T6)}/${(d?.tpl ?? []).some((x) => x.id === T1)}`; };
@@ -73,10 +73,10 @@ const RAZON = { es: 'Lo revisa un abogado (prueba).', en: 'A lawyer reviews it (
       const HOG = 'plomeria-rodriguez', sub = (await v1(`select s.id from subcategories s join subcategory_profiles p on p.subcategory_id = s.id where s.category_id = 'NEG-HOGAR' and s.status = 'on' and exists (select 1 from service_templates t where t.subcategory_id = s.id and t.status = 'on' and t.svc_kind = 'fijo' and t.control = 'normal') order by s.sort, s.id limit 1`)).id, tpl = await tplDe(sub);
       await enciende('NEG-HOGAR'); await q(`update businesses set subcategory_ids = $2 where id = $1`, [HOG, [sub]]);
       const AO = cargarApp('apps/web/app/panel/acciones-oficios.ts', { ...comun, 'apps/web/lib/panel.ts': { accesoPanel: async () => ({ negocio: { id: HOG, city_id: 'hzl' }, yo: { id: yo }, partes: ['all'] }) } });
-      const sec = (await v1(`select id::text from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, id limit 1`, [HOG])).id;
+      const sec = (await v1(`select id::text from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id limit 1`, [HOG])).id;
       const forma = (o) => ({ name: 'Servicio de prueba', en: '', desc: '', descEn: '', sec, newSec: '', k: 'fijo', cents: 5000, dur: 60, a: {}, foto: null, visible: true, subcategory_id: sub, template_id: null, ...o }), sug = async () => (await L('oficios').oficiosPanel(HOG, 'NEG-HOGAR')).sug.some((x) => x.sub === sub);
       const r0 = await AO.oficioGuardar(HOG, 'new', forma({})); ok(r0.ok && await sug(), 'sin control se crea y se sugiere', r0);
-      const it = (await v1(`select id::text from items where business_id = $1 and subcategory_id = $2 order by id desc limit 1`, [HOG, sub])).id;
+      const it = (await v1(`select id::text from items where business_id = $1 and subcategory_id = $2 order by items.id desc limit 1`, [HOG, sub])).id;
       ok((await abogado(sub)).ok && !(await sug()), 'de abogado: el panel de Hogar deja de sugerirla');
       const r = [await AO.oficioGuardar(HOG, 'new', forma({})), await AO.oficioGuardar(HOG, 'new', forma({ template_id: tpl }))];
       ok(r.every((x) => !x.ok && /está en revisión/.test(x.mensaje.es) && /under review/.test(x.mensaje.en)), `ni a mano ni con un sugerido (${r[0].mensaje?.es})`);
