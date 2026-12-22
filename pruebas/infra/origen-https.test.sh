@@ -78,7 +78,7 @@ ok "llega uno de otra llave: sigue el bueno y el 443 encendido" "$(cmp -s "$T/bu
 poner "$T/bueno.crt"; origen_https
 
 # nginx de verdad con la configuración del sandbox, el 443 en un puerto de prueba.
-PN=$((20000 + RANDOM % 20000)); PS=$((PN + 1)); PA=$((PN + 2))
+. pruebas/infra/puertos-libres.sh; read -r PN PS PA < <(puertos_libres 3)
 sed -e "s/^listen 443 ssl http2;/listen 127.0.0.1:$PS ssl http2;/" -e '/^listen \[::\]:443/d' "$ORIGEN_NGINX/tolatino-ssl.conf" > "$T/ssl.conf"
 sed -e "s/listen 80 default_server;/listen 127.0.0.1:$PN;/" -e '/listen \[::\]:80 default_server;/d' -e "s#127.0.0.1:3000#127.0.0.1:$PA#g" \
     -e "s#include /etc/nginx/tolatino-ssl.conf;#include $T/ssl.conf;#" -e "s#include /etc/nginx/tolatino-cloudflare.conf;#include $ORIGEN_NGINX/tolatino-cloudflare.conf;#" \
