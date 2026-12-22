@@ -160,7 +160,7 @@ export async function turno(q: { userId: string }, x: { conversacion?: string | 
 
   // ── Lo que decide el servidor antes del modelo ──
   const det = detectar(t.texto);
-  if (det?.tipo === "emergencia") return responder({ texto: LINEAS.emergencia[lang], tipo: "emergencia", fuente: "", chips: [], motor: "reglas", porque: "emergencia" });
+  if (det?.tipo === "emergencia") return responder({ texto: (det.casa ? LINEAS.peligroCasa : LINEAS.emergencia)[lang], tipo: "emergencia", fuente: "", chips: [], motor: "reglas", porque: "emergencia" });
   if (det?.tipo === "dinero") return aPersona("money", LINEAS.dinero, "dinero");
   if (det?.tipo === "seguridad") return aPersona("safety", LINEAS.seguridad, "seguridad");
   if (det?.tipo === "pidio") return aPersona("asked_person", LINEAS.pidio, "pidio");
@@ -482,7 +482,7 @@ export async function turnoPanel(q: { userId: string }, x: { negocio: string; co
   // ── Lo que decide el servidor antes del modelo ──
   if (x.persona) return aPersona("asked_person", LINEAS.pidio, "panel:persona");
   const det = detectar(t.texto);
-  if (det?.tipo === "emergencia") return fija(LINEAS.emergencia, "emergencia", "emergencia");
+  if (det?.tipo === "emergencia") return fija(det.casa ? LINEAS.peligroCasa : LINEAS.emergencia, "emergencia", "emergencia");
   if (det?.tipo === "seguridad") return aPersona("safety", LINEAS.seguridad, "seguridad");
   if (det?.tipo === "dinero") return aPersona("money", LINEAS.dinero, "dinero");
   if (det?.tipo === "pidio") return aPersona("asked_person", LINEAS.pidio, "pidio");
@@ -663,7 +663,7 @@ export async function respuestaAuto(q: { userId: string | null }, x: { borrador:
     : { texto: l[lang], pasar: true, motor: "reglas", fuente: null, porque });
   // ── Lo que decide el servidor antes del modelo ──
   const det = detectar(x.ultimo);
-  if (det?.tipo === "emergencia") return pasar(LINEAS_AUTO.emergencia(N), "emergencia");
+  if (det?.tipo === "emergencia") return pasar((det.casa ? LINEAS_AUTO.peligroCasa : LINEAS_AUTO.emergencia)(N), "emergencia");
   if (det?.tipo === "seguridad") return pasar(LINEAS_AUTO.seguridad(N), "seguridad");
   if (det?.tipo === "pidio") return pasar(LINEAS_AUTO.ultimo(N), "pidio");
   if (det || detectarAuto(x.ultimo)) return pasar(LINEAS_AUTO.decide(N), `decide:${det?.tipo ?? "negocio"}`);
