@@ -93,6 +93,16 @@ const hex = (n) => crypto.randomBytes(n).toString('hex');
     ok(!r.ok && /Cambió el total/.test(r.msg.es), 'un total visto que no es el de ahora: no se retiene', r);
     r = await pedir(MIX, { pago: { pm: C.pm } }); ok(!r.ok && /Cambió el total/.test(r.msg.es), 'sin total visto: no se retiene', r);
     ok(Number((await q1(`select count(*)::int as n from payments where business_id = $1`, [T])).n) === 0, 'nada retenido hasta aquí');
+    // Tres toques a la vez con la misma clave: un solo apartado, y su retención sigue viva (se puede cobrar).
+    {
+      const clave = crypto.randomUUID(), q = await cuando(); await P.sesion(OTRA.id);
+      const R = await Promise.allSettled([1, 2, 3].map(() => mandarApartado({ negocio: T, lineas: L1, ...q, clave, pago: { pm: OTRA.pm }, visto: 2000 })));
+      const N = new Set(R.map((x) => x.value?.numero)), n = [...N][0];
+      ok(N.size === 1 && !!n && Number((await q1(`select count(*)::int as n from operations where user_id = $1 and client_key = $2::uuid`, [OTRA.id, clave])).n) === 1, 'tres toques a la vez: el mismo apartado', R);
+      const t = await panel(n, { que: 'tengo' }); await yaEsHora(n); const e = await panel(n, { que: 'recogio', codigo: await codigo(n) });
+      ok(t.ok && e.ok && (await pago(n)).st === 'captured', 'y se cobra al entregarlo: su retención no se soltó', [t, e, await pago(n)]);
+      await cerrar();
+    }
     const A = await pagado(MIX); let o = await op(A), p = await pago(A);
     ok(o.st === 'pending' && o.pay === 'app' && o.details.como === 'pagado' && o.sub === 5333 && o.imp === imp && o.tot === 5333 + imp, 'guardado como pagado en línea, con su impuesto', o);
     ok(p.st === 'held' && p.ret === o.tot && await capturas(A) === 0, 'retenido el total y nada cobrado', p);

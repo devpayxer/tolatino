@@ -9,6 +9,8 @@ const casos = [
   [G, A, " and r.pay_pickup and flag_en_ciudad('tiendas.pago_recoger', b.city_id)", " and flag_en_ciudad('tiendas.pago_recoger', b.city_id)"],
   [G, A, " and flag_en_ciudad('tiendas.pago_recoger', b.city_id)", ''],
   [G, A, 'return !!r && (await (await import("./cobros")).tarjetaDe(negocio)).on;', 'return !!r;'],
+  // Sin el candado por persona: dos toques a la vez con la misma clave.
+  [G, A, "    await c.query(`select pg_advisory_xact_lock(hashtextextended('apartar:' || $1::text, 0))`, [userId]);\n", ''],
   [G, A, 'if (conPago && !o.pagoLinea) return no(', 'if (false) return no('],
   [G, A, 'if (conPago && ship) return no(', 'if (false) return no('],
   // Un importe del teléfono; más de 6 días; el total visto sin comparar.
