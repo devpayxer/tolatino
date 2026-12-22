@@ -16,9 +16,6 @@ set local statement_timeout = '1min';
 
 alter table retail_settings add column if not exists pay_pickup boolean not null default false;
 
--- El barrido busca lo entregado y pagado en línea que se quedó sin cobrar (lib/barrido.ts).
-create index if not exists operations_pagado_recogido_idx on operations (done_at) where kind = 'hold' and status = 'done' and pay_mode = 'app' and details->>'como' = 'pagado';
-
 insert into feature_flags (key, enabled, scopable, note) values
   ('tiendas.pago_recoger', legal_entorno() = 'pruebas', true, 'P-1 · Tiendas: pagar con tarjeta al apartar para recoger (se retiene hoy y se cobra al entregar). Por ciudad. Apagarlo solo deja de ofrecerlo; lo ya retenido sigue su curso.')
 on conflict (key) do nothing;

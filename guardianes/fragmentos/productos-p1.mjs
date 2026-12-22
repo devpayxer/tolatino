@@ -37,7 +37,7 @@ export function apartadoPagado({ readFileSync, readdirSync, existsSync, falla, u
   if (!/if \(!mostrador && cob\.CAPTURA_TERMINAL\.has\(codigo\)\) await cob\.alertarNoSeCobra\(/.test(co)) no(A, "cobrarApartado: lo que ya no se deja cobrar avisa al equipo de dinero");
   const re = fn("repararApartados");
   if (!/\(o\.pay_mode is distinct from 'local' and \(o\.stage in \('on_the_way', 'delivered'\) or \(o\.stage = 'picked_up' and o\.status = 'done'\)\)\) as cobra/.test(re) || !/if \(x\.cobra\) await cobrarApartado\(/.test(re)) no(A, "repararApartados: lo que se paga en la caja nunca se cobra en la tarjeta (solo se suelta)");
-  if (!/a\.subject_id = 'cobrar:' \|\| p\.id::text/.test(re)) no(A, "repararApartados: lo que ya no se deja cobrar, con su alerta anotada, no se reintenta");
+  if ((re.match(/a\.subject_id = 'cobrar:' \|\| p\.id::text/g) ?? []).length !== 2) no(A, "repararApartados: lo que ya no se deja cobrar, con su alerta anotada, no se reintenta");
 
   // (3) Entregar.
   const en = fn("entregarPagado");
