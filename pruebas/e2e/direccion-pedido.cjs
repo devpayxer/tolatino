@@ -48,7 +48,7 @@ let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; c
     const pt = async (s, x) => { await q(`update operations set ${s} where id = $1::bigint`, [h.id]); return AP.apartadoPanel(h.biz, h.number, x); };
     ok((await pt(`status = 'confirmed', done_at = null, respond_by = null`)).to === '77 Calle Secreta, 4B · 18201', 'envío de una tienda, aceptado: calle, apartamento y código postal');
     const eq = await pt(`status = 'confirmed'`, true); ok(eq.to === '18201' && eq.nota === null, 'la vista del equipo: solo el código postal y sin la nota');
-    ok((await pt(`status = 'done', done_at = now() - interval '3 days'`)).to === '18201', 'terminado hace tres días: solo el código postal');
+    ok((await pt(`status = 'done', done_at = now() - interval '3 days'`)).to === null, 'terminado: la tienda ya no ve a dónde se mandó');
     ok((await AP.apartadoVista(h.uid, h.number)).to === 'Mi casa · 77 Calle Secreta, 4B · 18201', 'quien lo pidió sigue viendo su dirección');
     // La casa de quien cocina en casa
     await q(`update businesses set works_from_home = true where id = $1`, [biz.id]);

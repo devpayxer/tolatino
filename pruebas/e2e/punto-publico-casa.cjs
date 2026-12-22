@@ -109,6 +109,7 @@ const metaDe = async (q, p, r) => { const j = JSON.parse(await get(`/api/buscar?
     console.log('6 · Pedido y mesa por estado');
     const RSV = cargar('apps/web/lib/reservas.ts', stubs);
     const ESTADOS = ['pending', 'cancelled', 'confirmed', 'done'];
+    const NP = `99${String(Date.now()).slice(-6)}`; // números de esta corrida: las operaciones no se borran y otra corrida las encontraría en otro estado
     const op = (kind, numero, st) => {
       // La operación la crea la prueba con sus columnas (no copia la de otra prueba: una base recién sembrada puede no traer ninguna, o traer una con otros cargos).
       if (!sql(`select 1 from operations where number = '${numero}'`))
@@ -119,20 +120,20 @@ const metaDe = async (q, p, r) => { const j = JSON.parse(await get(`/api/buscar?
     const calle = sql(`select address from businesses where id = '${ID}'`);
     for (const [i, st] of ESTADOS.entries()) {
       const exacto = st === 'confirmed' || st === 'done';
-      op('order', `9923000${i + 1}`, st);
-      const pv = await PED.pedidoDe(yo, `9923000${i + 1}`, 'es');
+      op('order', `${NP}${i + 1}`, st);
+      const pv = await PED.pedidoDe(yo, `${NP}${i + 1}`, 'es');
       const punto = exacto ? E : C;
       ok(pv && Math.abs(pv.negocio.lat - punto.lat) < 1e-9 && Math.abs(pv.negocio.lng - punto.lng) < 1e-9 && pv.negocio.direccion === (exacto ? calle : null),
         `pedido en ${st}: ${exacto ? 'el punto y la dirección exactos' : 'la celda y sin dirección'} (dio ${pv && [pv.negocio.lat, pv.negocio.lng, pv.negocio.direccion].join(' · ')})`);
-      op('table', `R-99230${i + 1}`, st);
-      const rv = await RSV.rsvDe(yo, `R-99230${i + 1}`);
+      op('table', `R-${NP}${i + 1}`, st);
+      const rv = await RSV.rsvDe(yo, `R-${NP}${i + 1}`);
       ok(rv && Math.abs(rv.negocio.lat - punto.lat) < 1e-9 && Math.abs(rv.negocio.lng - punto.lng) < 1e-9 && rv.negocio.direccion === (exacto ? calle : null),
         `mesa en ${st}: ${exacto ? 'el punto y la dirección exactos' : 'la celda y sin dirección'} (dio ${rv && [rv.negocio.lat, rv.negocio.lng, rv.negocio.direccion].join(' · ')})`);
     }
 
     // 22 dic · Terminado hace más de un día: otra vez la celda y sin dirección (lib/lugar-pedido.ts).
-    sql(`update operations set done_at = now() - interval '25 hours' where number in ('99230004', 'R-992304')`);
-    for (const [que, v] of [['pedido', await PED.pedidoDe(yo, '99230004', 'es')], ['mesa', await RSV.rsvDe(yo, 'R-992304')]])
+    sql(`update operations set done_at = now() - interval '25 hours' where number in ('${NP}4', 'R-${NP}4')`);
+    for (const [que, v] of [['pedido', await PED.pedidoDe(yo, `${NP}4`, 'es')], ['mesa', await RSV.rsvDe(yo, `R-${NP}4`)]])
       ok(v && Math.abs(v.negocio.lat - C.lat) < 1e-9 && v.negocio.direccion === null, `${que} terminado hace 25 horas: la celda y sin dirección`);
 
     console.log('7 · Inicio y categoría');
