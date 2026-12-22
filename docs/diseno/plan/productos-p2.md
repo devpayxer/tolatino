@@ -57,8 +57,8 @@ apagado. Vale también para P-3 (mayoreo, mercado de agricultores), P-4 (camión
 8. **Captura rechazada al aceptar:** un «no» definitivo no deja el encargo aceptado: se dice al negocio y al cliente, y vuelve a pedirse otra tarjeta. Sin respuesta: «cobro pendiente».
 9. **Dinero cobrado antes de entregar:** tope de 30 días de fábrica (techo 60, Configuración); el Super Admin ve «cobrado por entregar» y los encargos vivos de un negocio que se suspende.
 10. **Disponibilidad por el día elegido** (agotado, horario, días especiales, 24 horas). «Cerrar por hoy», la pausa y el último pedido no bloquean un encargo.
-11. **Solo para recoger** en P-2. La entrega de encargos queda para después (LAUNCH) y se dice en el cierre.
-12. **Piñatas y florerías de Fiestas** (NEG-FIESTA) no tienen productos con pedido: quedan fuera de P-2 y se dicen en el cierre; las de Tiendas entran.
+11. **Solo para recoger** en P-2; la entrega es **P-2b**, justo detrás y antes de P-3 (abajo). La base ya guarda el modo.
+12. **Piñatas y florerías de Fiestas** (NEG-FIESTA) no tienen productos con pedido: van en el carril Servicios, que abre con Fiestas y usa este motor (abajo). Las de Tiendas entran aquí.
 13. **Foto:** el permiso de línea existe (`fotos-privadas.ts:137`); falta cortar el acceso del negocio 30 días después de terminar y comprobar que la foto es de quien la sube.
 14. Los pendientes de encargo se cuentan aparte de los del día; nunca se aceptan solos; sin alcohol; «Volver a pedir» exige personalizar otra vez; recibo al cobrar; disputa con la fecha prometida.
 15. **Recortes:** la parte que se cobra al aceptar es un dato fijo en 100 (check), sin pantalla; campos de texto y foto, máximo 2 por producto; Analítica solo separa encargos; efectivo apagado de fábrica.
@@ -67,6 +67,18 @@ apagado. Vale también para P-3 (mayoreo, mercado de agricultores), P-4 (camión
 `operation_line_encargo` (campo, texto, media_id). Flag por ciudad `productos.encargos`. **Vuelta atrás:** la app anterior enseñaría «En cocina» un encargo futuro: antes, apagar el flag y dejar terminar los vivos.
 
 **Piezas (en serie salvo que se diga):** 1 base y motor `lib/encargos.ts` (Opus) → 2 Comida, servidor (Opus) → 3 pantallas de Comida, panel y equipo (Sonnet) a la vez que 4 Tiendas, servidor (Opus) → 5 pantallas de Tiendas (Sonnet).
+
+## P-2b: entrega de encargos (después de P-2, antes de P-3)
+Con el repartidor propio del negocio y el respaldo que ya existe. Su plan se revisa aparte antes de construir; lo que ya se sabe:
+- **Dirección:** la de la persona, comprobada contra la zona del negocio **al elegirla**, no al pagar; se puede cambiar hasta `cancel_until`.
+- **Hora prometida:** franja del día elegido, sumando el viaje; la preparación termina antes. La oferta al repartidor sale el mismo día, no al aceptar.
+- **Cargo de envío:** se ve antes de pagar y se cobra con el total al aceptar; si el negocio no puede entregar, se devuelve entero.
+- **Llegó dañado o no llegó:** foto en la ayuda del pedido el mismo día; el negocio repone o devuelve, y si no contesta decide el equipo. Quién paga (negocio, repartidor o respaldo) sale de la prueba de entrega.
+- **Respaldo:** qué servicio lleva un pastel o flores sin dañarlos se comprueba antes de permitirlo; lo que no se pueda, solo con repartidor propio.
+
+## Punto de unión con otras categorías
+`lib/encargos.ts` recibe negocio y líneas y no nombra ninguna categoría. Para usarlo desde Fiestas (carril Servicios) hacen falta: productos con precio en esa categoría, su fila en
+`item_encargo` y `encargo_settings`, la llamada al motor desde su flujo de pedido y las pantallas compartidas de P-2. Nada se copia.
 
 ## No entra
 Cotizar un pastel sin precio (P-5); DoorDash para encargos; anticipo parcial (decisión DB: se cobra todo al aceptar);
