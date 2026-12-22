@@ -199,6 +199,8 @@ const cabe = async (p, d) => ok(await p.evaluate(() => document.documentElement.
   console.log('\n1 · En la base y en el servidor'); await enLaBase();
   if (process.env.SOLO_BASE) return console.log(`\n${n} comprobaciones (solo la base)`);
   ok(sql(`select catalog_on from categories where id = '${CAT}'`) === 'f', 'Belleza está apagada');
+  { const F = fs.readFileSync(path.join(ENT.RAIZ, 'infra/pruebas/semilla/0001_negocios.sql'), 'utf8').split('\n').filter((l) => l.startsWith('values (') && l.includes("'NEG-BELL'"));
+    ok(F.length > 20 && !F.some((l) => /espera ~?\d/.test(l)), 'la semilla de Belleza no trae ninguna espera en minutos que nadie mide'); }
   const tel = telLibre(), k = tel.slice(-4), ID = `bellcat-${k}`, NOMBRE = `Tinta Bellcat ${k}`;
   const br = await chromium.launch(), err = [];
   const nueva = async (o, lang) => { const c = await br.newContext(o); if (lang) await c.addCookies([{ name: 'tl_lang', value: lang, url: B }]); const p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message)); return p; };
