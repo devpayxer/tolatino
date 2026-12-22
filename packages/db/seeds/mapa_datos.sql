@@ -501,10 +501,11 @@ insert into data_map (tabla, columna, rol, accion, set_sql, pendiente_sql, donde
   ('subcategory_profiles', 'updated_by', 'equipo', 'guardar', null, null, null, '{"es":"Lo hizo una persona del equipo de To''Latino.","en":"Done by a person on the To''Latino team."}'::jsonb, null, 'no', null, false, 4970, null),
   ('service_templates', 'updated_by', 'equipo', 'guardar', null, null, null, '{"es":"Lo hizo una persona del equipo de To''Latino.","en":"Done by a person on the To''Latino team."}'::jsonb, null, 'no', null, false, 4980, null),
   ('catalog_families', 'updated_by', 'equipo', 'guardar', null, null, null, '{"es":"Lo hizo una persona del equipo de To''Latino.","en":"Done by a person on the To''Latino team."}'::jsonb, null, 'no', null, false, 4990, null),
-  ('store_secret_checks', 'by', 'equipo', 'guardar', null, null, null, '{"es":"Lo hizo una persona del equipo de To''Latino.","en":"Done by a person on the To''Latino team."}'::jsonb, null, 'no', null, false, 5000, null),
-  ('delivery_leg_contacts', 'actor_id', 'persona', 'guardar', null, null, null, '{"es":"Auditoría: el id queda, el nombre y el teléfono no.","en":"Audit trail: the ID stays, the name and phone do not."}'::jsonb, null, 'no', null, false, 5010, null),
-  ('delivery_geo_fallos', 'actor_id', 'persona', 'guardar', null, null, null, '{"es":"Auditoría: el id queda, el nombre y el teléfono no.","en":"Audit trail: the ID stays, the name and phone do not."}'::jsonb, null, 'no', null, false, 5020, null),
-  ('delivery_location_signals', 'rider_user_id', 'persona', 'guardar', null, null, null, '{"es":"Auditoría: el id queda, el nombre y el teléfono no.","en":"Audit trail: the ID stays, the name and phone do not."}'::jsonb, null, 'no', null, false, 5030, null)
+  ('license_rules', 'updated_by', 'equipo', 'guardar', null, null, null, '{"es":"Lo hizo una persona del equipo de To''Latino.","en":"Done by a person on the To''Latino team."}'::jsonb, null, 'no', null, false, 5000, null),
+  ('store_secret_checks', 'by', 'equipo', 'guardar', null, null, null, '{"es":"Lo hizo una persona del equipo de To''Latino.","en":"Done by a person on the To''Latino team."}'::jsonb, null, 'no', null, false, 5010, null),
+  ('delivery_leg_contacts', 'actor_id', 'persona', 'guardar', null, null, null, '{"es":"Auditoría: el id queda, el nombre y el teléfono no.","en":"Audit trail: the ID stays, the name and phone do not."}'::jsonb, null, 'no', null, false, 5020, null),
+  ('delivery_geo_fallos', 'actor_id', 'persona', 'guardar', null, null, null, '{"es":"Auditoría: el id queda, el nombre y el teléfono no.","en":"Audit trail: the ID stays, the name and phone do not."}'::jsonb, null, 'no', null, false, 5030, null),
+  ('delivery_location_signals', 'rider_user_id', 'persona', 'guardar', null, null, null, '{"es":"Auditoría: el id queda, el nombre y el teléfono no.","en":"Audit trail: the ID stays, the name and phone do not."}'::jsonb, null, 'no', null, false, 5040, null)
 on conflict (tabla, columna) do update set rol = excluded.rol, accion = excluded.accion, set_sql = excluded.set_sql, pendiente_sql = excluded.pendiente_sql, donde_sql = excluded.donde_sql,
   porque = excluded.porque, exporta = excluded.exporta, fusion = excluded.fusion, fn = excluded.fn, derivados = excluded.derivados, orden = excluded.orden,
   por_sql = excluded.por_sql;
@@ -1009,6 +1010,7 @@ delete from data_map d where not exists (select 1 from (values
   ('subcategory_profiles', 'updated_by'),
   ('service_templates', 'updated_by'),
   ('catalog_families', 'updated_by'),
+  ('license_rules', 'updated_by'),
   ('store_secret_checks', 'by'),
   ('delivery_leg_contacts', 'actor_id'),
   ('delivery_geo_fallos', 'actor_id'),

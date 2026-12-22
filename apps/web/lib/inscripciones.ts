@@ -1,5 +1,5 @@
 import "server-only";
-import { CON_PRECIO_CATALOGO } from "./visible-publico";
+import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 import { cfgSql, valores } from "./config";
 import type { Pool, PoolClient } from "pg";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
@@ -67,7 +67,7 @@ const SVC_SQL = `select i.id::text, i.svc_kind as k, i.name, i.price_cents as ce
             coalesce((i.svc_attrs->>'oficial')::boolean, false) as oficial, coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.photos[1] as foto,
             i.svc_attrs->>'fe' as fe, (i.svc_attrs ? 'dur') as dur
        from items i where i.business_id = $1 and i.id = $2::bigint and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra
-        and i.svc_kind = any($3::text[]) and ${CON_PRECIO_CATALOGO("i")}`;
+        and i.svc_kind = any($3::text[]) and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}`;
 async function servicio(c: Q, negocio: string, id: string): Promise<Svc | null> {
   return (await c.query<Svc>(SVC_SQL, [negocio, id, KINDS_INSC])).rows[0] ?? null;
 }

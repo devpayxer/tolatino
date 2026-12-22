@@ -74,13 +74,15 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
       if (!(await perfilesEncendidosDe(cat, [t.sub], c)).size) return no("Ese servicio sugerido ya no está.", "That suggested service is gone.");
       if (p?.subcategory_id == null) sub = t.sub;
     }
+    // CA-7a, P2 · La especialidad y el sugerido de un servicio no se quitan ni se cambian: de ahí sale su control. La base también lo rechaza (items_origen_fijo, 0534).
+    if ((antes?.sub && sub !== antes.sub) || (antes?.tpl && tpl !== antes.tpl)) return no("La especialidad de un servicio no se cambia. Si es otro servicio, créalo aparte y quita este.", "A service’s specialty can’t be changed. If it is a different service, create it separately and remove this one.");
     if (sub !== null && sub !== antes?.sub) {
       const es = (await c.query(`select 1 from businesses where id = $1 and subcategory_ids @> array[$2]`, [a.negocio.id, sub])).rowCount;
       if (!es) return no("Tu negocio no tiene esa especialidad.", "Your business does not have that specialty.");
       // Y que siga encendida en el catálogo (se lee «for share»: nadie la apaga ni la fusiona mientras se guarda).
       if (!(await c.query(`select 1 from subcategorias_vivas where id = $1 for share`, [sub])).rowCount) return no("Esa especialidad ya no está disponible.", "That specialty is no longer available.");
     }
-    if (tpl !== null && sub === null) tpl = null;
+    if (tpl !== null && sub === null && !antes?.tpl) tpl = null;
     // La forma de cobrar sale de las de la subcategoría, solo al crear o al cambiarla y solo si la subcategoría tiene perfil (Hogar y lo ya creado siguen igual).
     if (sub !== null && (itemId === "new" || antes?.k !== v.v.k)) {
       const perfil = (await perfilesEncendidosDe(cat, [sub], c)).get(sub); // apagada la categoría, como antes de cargarla: cualquier forma de su rubro

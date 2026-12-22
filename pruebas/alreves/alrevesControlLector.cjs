@@ -1,0 +1,44 @@
+// Prueba al revés de controlEnTodoLector (22 dic, CA-7a, porción P; guardianes/fragmentos/control-en-todo-lector.mjs): un defecto por regla; el guardián tiene que
+// fallar con SU mensaje; se restaura y al final todo queda limpio. Un caso con texto original null crea el archivo y después lo quita.
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ, G = 'controlEnTodoLector', L = 'apps/web/lib/', DM = 'packages/db/migrations/';
+const VP = L + 'visible-publico.ts', AO = 'apps/web/app/panel/acciones-oficios.ts', AM = 'apps/web/app/panel/acciones-menu.ts', AS = 'apps/web/app/admin/acciones-catalogo-sub.ts';
+const M2 = DM + '0532_licencias_por_estado.sql', M3 = DM + '0533_control_por_subcategoria.sql', M4 = DM + '0534_nadie_se_quita_el_control.sql', NUEVA = DM + '9999_alreves_control.sql';
+const C = ' and ${CONTROL_OK("i")}', SIN = 'sin el control', LIC = 'permiso_vigente ya no exige';
+// [archivo, texto a cambiar (una vez) o null, por qué, qué defecto, mensaje que tiene que salir]
+const casos = [
+  [L + 'alreves-lector.ts', null, 'import { db } from "./db";\nexport const x = (n: string) => db().query(`select i.id from items i where i.business_id = $1 and i.sell`, [n]);\n', 'un lector nuevo sin el predicado', SIN],
+  [L + 'citas-salud.ts', C, '', 'la cita de salud se reserva sin permiso', SIN],
+  [L + 'visitas.ts', C, '', 'la visita se reserva sin permiso', SIN],
+  [L + 'solicitudes.ts', 'and ${CAND_SERVICIO[modo]}' + C, 'and ${CAND_SERVICIO[modo]}', 'un candidato de Auto sin permiso', SIN],
+  [L + 'compa/contexto-negocio.ts', C, '', 'El Compa habla de lo que no sale', SIN],
+  [VP, "${CON_PRECIO_CATALOGO(i)} and ${CONTROL_OK(i)}", "${CON_PRECIO_CATALOGO(i)}", 'SERVICIO_VIVO sin control', 'SERVICIO_VIVO deja salir'],
+  [VP, "PLATO_VIVO = (i: string) => `${i}.module = 'menu' and (((${i}.template_id is null or", "PLATO_VIVO = (i: string) => `${i}.module = 'menu' and (((${i}.template_id is not null or", 'un plato con otra copia de la regla', 'PLATO_VIVO deja salir'],
+  [VP, "=>\n  `(((${i}.template_id is null or ${i}.template_id <> all ((select plantillas_con_control())::bigint[]))", "=>\n  `(((${i}.template_id is null or ${i}.template_id not in (select ct.id from service_templates ct where ct.control = 'permiso'))", 'lo de abogado no llega a la regla', 'CONTROL_OK ya no manda'],
+  [L + 'categoria.ts', ' and ${NOVEDAD_CONTROL_OK(p)}', '', 'la oferta de un artículo con control', 'saldría la oferta'],
+  [M2, "l.member_id is null and l.status = 'valid'", "l.status = 'valid'", 'vale la licencia de un empleado', LIC],
+  [M2, 'and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, p_at))', '', 'una licencia vencida', LIC],
+  [M2, ' and lc.state = c.state', '', 'la licencia de otro estado', LIC],
+  [M3, "when 'abogado' then t.status = 'off' else", "when 'abogado' then false else", 'lo de abogado apagado sale', 'articulo_permitido ya no decide'],
+  [NUEVA, null, 'begin;\ndrop trigger items_origen_fijo on items;\ncommit;\n', 'quitar el candado de la plantilla', 'falta el disparador items_origen_fijo'],
+  [NUEVA, null, "begin;\nalter function platos_x() set tolatino.catalogo_mueve = 'on';\ncommit;\n", 'otra función que mueve de subcategoría', 'solo Fusionar y Separar'],
+  [AO, 'if ((antes?.sub && sub !== antes.sub) || (antes?.tpl && tpl !== antes.tpl)) return no(', 'if (antes?.sub && sub !== antes.sub) return no(', 'el dueño quita el sugerido', 'oficioGuardar deja quitar'],
+  [AM, 'av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, restricted, sort + 1,', 'av, group_ids, null, age_min, in_store_only, alcohol_class, alcohol_ml, restricted, sort + 1,', 'la copia pierde la plantilla', 'la copia de un plato pierde template_id'],
+  [AS, '    if (!s.puede("cat", "encender")) return SIN_ENCENDER(E2);\n', '', 'cambia el control quien solo edita', 'cambiar el control de un sugerido pide'],
+  [AS, '(control === "abogado" && x.control !== "abogado") || !regla ? "off" : x.status', '!regla ? "off" : x.status', 'pasar a abogado sin apagar', 'se queda encendido'],
+];
+const correr = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return []; } catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)); } };
+let bien = 0;
+for (const [f, a, b, que, msg] of casos) {
+  const ruta = path.join(R, f), orig = a === null ? null : fs.readFileSync(ruta, 'utf8');
+  if (a !== null && orig.split(a).length !== 2) { console.log(`  ✗ «${que}»: el texto a cambiar aparece ${orig.split(a).length - 1} veces en ${f}`); continue; }
+  let l; fs.writeFileSync(ruta, a === null ? b : orig.replace(a, () => b));
+  try { l = correr(); } finally { if (a === null) fs.rmSync(ruta); else fs.writeFileSync(ruta, orig); }
+  const suya = l.find((x) => x.includes(msg));
+  if (suya) bien++;
+  console.log(`  ${suya ? '✓' : '✗'} ${que}${suya ? '' : ` → ${l[0] ? 'otro mensaje: ' + l[0].trim().slice(0, 200) : 'el guardián no falló'}`}`);
+}
+const limpio = require('../lib/alreves-fin.cjs')(R);
+console.log(`${bien}/${casos.length} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+process.exit(bien === casos.length && limpio ? 0 : 1);

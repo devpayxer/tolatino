@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { CONTROL_OK } from "./visible-publico";
 
 /* 9m · Buscar por propiedad o por carro (L559, §6 #10): las casas y apartamentos (renta o venta) y los carros del lote de la ciudad que se ve, con sus
    filtros (recámaras, precio, año, millas, marca), desde los índices que ya tenían (property_listings renta/venta por ciudad; vehicle_listings por
@@ -17,7 +18,7 @@ export async function buscarCasas(ciudad: string, f: FiltroCasa, cursor: string 
     `select i.id::text, p.business_id as biz, b.name as negocio, coalesce(i.name->>'es', '') as titulo, ${col} as precio, i.photos[1] as foto,
             p.beds, p.baths::text as baths, p.sqft, p.kind, null::text as zona, count(*) over ()::int as total
        from property_listings p join items i on i.id = p.item_id join businesses b on b.id = p.business_id
-      where p.city_id = $1 and p.status = 'available' and ${col} is not null and b.status = 'active' and i.removed_at is null and i.status = 'live'
+      where p.city_id = $1 and p.status = 'available' and ${col} is not null and b.status = 'active' and i.removed_at is null and i.status = 'live' and ${CONTROL_OK("i")}
         and coalesce(p.beds, 0) >= $2 and ($3::int is null or ${col} <= $3)
         and ($4::int is null or (${col}, i.id) > ($4::int, $5::bigint))
       order by ${col}, i.id limit $6`,
@@ -35,7 +36,7 @@ export async function buscarCarros(ciudad: string, f: FiltroCarro, cursor: strin
     `select i.id::text, v.business_id as biz, b.name as negocio, coalesce(i.name->>'es', '') as titulo, v.otd_cents as precio, i.photos[1] as foto,
             v.year, v.make, v.model, v.miles, null::text as zona, count(*) over ()::int as total
        from vehicle_listings v join items i on i.id = v.item_id join businesses b on b.id = v.business_id
-      where v.city_id = $1 and v.status = 'lot' and v.otd_cents is not null and b.status = 'active' and i.removed_at is null and i.status = 'live' and i.sell
+      where v.city_id = $1 and v.status = 'lot' and v.otd_cents is not null and b.status = 'active' and i.removed_at is null and i.status = 'live' and i.sell and ${CONTROL_OK("i")}
         and ($2::int is null or v.year >= $2) and ($3::int is null or v.miles <= $3) and ($4::int is null or v.otd_cents <= $4)
         and ($5::text is null or lower(v.make || ' ' || v.model) like '%' || $5 || '%')
         and ($6::int is null or (v.otd_cents, i.id) > ($6::int, $7::bigint))

@@ -6,6 +6,7 @@ import { sinBloqueos } from "./comunidad";
 import { misPlatosGuardados } from "./platos-guardados";
 import { vencer } from "./pedidos";
 import { vencerMesas } from "./reservas";
+import { NOVEDAD_CONTROL_OK } from "./visible-publico";
 
 /* Mi cuenta (diseño «To'Latino Mi cuenta»: homeV, ordersV, citasV): lo de la persona, del servidor. Fechas al navegador en
    ISO con Z y la zona de la ciudad para mostrarlas. Listas con cursor (sent_at, id). Solo lo de quien pregunta. */
@@ -185,7 +186,7 @@ export async function misGuardados(userId: string) {
     db().query<{ id: string; biz: string; bname: string; title: string; kind: string; foto: string | null }>(
       `select p.id::text, p.business_id as biz, b.name as bname, p.title, p.kind, ${FOTO} as foto
          from post_saves s join business_posts p on p.id = s.post_id join businesses b on b.id = p.business_id
-        where s.user_id = $1 and post_en_vivo(p) order by s.created_at desc limit 100`, [userId]),
+        where s.user_id = $1 and post_en_vivo(p) and ${NOVEDAD_CONTROL_OK("p")} order by s.created_at desc limit 100`, [userId]),
     misPlatosGuardados(userId),
     // 11 dic (QA1) · Las publicaciones de la Comunidad que guardaste («Guardada en Mi cuenta.» tiene que llevar a algún lado): solo las que siguen visibles y
     // de personas que no bloqueaste ni te bloquearon, con las mismas reglas del muro (sinBloqueos).

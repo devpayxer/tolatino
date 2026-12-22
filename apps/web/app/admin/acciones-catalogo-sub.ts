@@ -13,7 +13,7 @@ import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { modulosDe, reglasDe, type Modulo, type ReglasCat } from "@/lib/catalogo-kinds";
 import { perfilesDe, validarPerfil, validarPlantilla, wPlantilla, type Ask } from "@/lib/catalogo-sub";
-import { ASK_ETIQ, DONDE_ETIQ, kindEtiqueta } from "@/lib/catalogo-sub-comun";
+import { ASK_ETIQ, DONDE_ETIQ, PERMISO_ETIQ, kindEtiqueta, type Control } from "@/lib/catalogo-sub-comun";
 import { espEtiqueta } from "@/lib/catalogo-auto-comun";
 import type { ResAdm } from "./acciones-colas";
 
@@ -61,6 +61,8 @@ function cambios(antes: Record<string, unknown>, despues: Record<string, unknown
   return { before: b, after: a };
 }
 const sinExperiencia = (E2: (a: string, b: string) => string) => E2("Esta categoría todavía no tiene experiencia por subcategoría.", "This category does not have a per-subcategory experience yet.");
+const SIN_ENCENDER = (E2: (a: string, b: string) => string) => E2("Tu rol no cambia el control de un servicio ni enciende lo que revisa un abogado.", "Your role can’t change a service’s control or turn on what a lawyer reviews.");
+const CONTROL_TXT = (k: Control, need: string | null) => (k === "normal" ? "normal" : k === "abogado" ? "abogado" : `permiso: ${PERMISO_ETIQ[need ?? ""]?.es ?? need ?? "—"}`);
 
 /* Guardar (o crear) el perfil: cómo se comporta la subcategoría. */
 export async function perfilGuardar(sub: string, datos: Datos, motivo: string): Promise<ResAdm> {
@@ -179,11 +181,12 @@ export async function plantillaEstado(id: string, encender: boolean, motivo: str
     if (!ab) return E2("Ese servicio no existe.", "That service does not exist.");
     // Apagar siempre se puede; encender, solo con la experiencia de la categoría encendida.
     if (encender && !ab.on) return sinExperiencia(E2);
-    const x = (await c.query<{ sub: string; es: string; status: string; k: string; mod: Modulo; control: string }>(`select subcategory_id as sub, name->>'es' as es, status, coalesce(svc_kind, '') as k, module as mod, control from service_templates where id = $1 for update`, [id])).rows[0];
+    const x = (await c.query<{ sub: string; es: string; status: string; k: string; mod: Modulo; control: Control; need: string | null }>(`select subcategory_id as sub, name->>'es' as es, status, coalesce(svc_kind, '') as k, module as mod, control, license_need as need from service_templates where id = $1 for update`, [id])).rows[0];
     if (!x || x.sub !== de.sub) return E2("Ese servicio no existe.", "That service does not exist.");
     if ((x.status === "on") === (encender === true)) return encender ? E2("Ya está encendido.", "It is already on.") : E2("Ya está apagado.", "It is already off.");
-    // CA-7a, porción H (0528) · Lo que pide permiso o lo revisa un abogado no se enciende hasta que exista quien lo compruebe (porción P); la base también lo rechaza.
-    if (encender && x.control !== "normal") return x.control === "permiso" ? E2("Pide un permiso: sigue apagado hasta que To’Latino pueda comprobarlo.", "It needs a permit: it stays off until To’Latino can check it.") : E2("Lo revisa un abogado: sigue apagado hasta entonces.", "It is under legal review: it stays off until then.");
+    // CA-7a, P6 (0533) · Lo de permiso se enciende si su clase tiene una regla (sin regla nadie lo cumple); lo de abogado, solo quien enciende categorías. La base repite las dos.
+    if (encender && x.control === "abogado" && !s.puede("cat", "encender")) return SIN_ENCENDER(E2);
+    if (encender && x.control === "permiso" && !(await c.query(`select 1 from license_rules where license_class = $1 and status = 'on' limit 1`, [x.need])).rowCount) return E2("Pide un permiso que To’Latino todavía no sabe comprobar en ningún estado: sigue apagado.", "It needs a permit To’Latino can’t check in any state yet: it stays off.");
     if (encender) {
       // Al encender, su forma de cobrar tiene que seguir en la experiencia de la subcategoría.
       const p = (await perfilesDe([x.sub], c)).get(x.sub);
@@ -193,9 +196,40 @@ export async function plantillaEstado(id: string, encender: boolean, motivo: str
     const n = (await c.query<{ n: number }>(`select count(distinct business_id)::int as n from items where template_id = $1 and removed_at is null`, [id])).rows[0]!.n;
     await c.query(`update service_templates set status = $2, updated_at = now(), updated_by = $3 where id = $1`, [id, encender ? "on" : "off", s.id]);
     await auditar(c, { actor: s.id, action: encender ? "catalogo.sub.plantilla_encender" : "catalogo.sub.plantilla_apagar", targetKind: "subcategory", targetId: x.sub,
-      before: { servicio: x.es, estado: x.status === "on" ? "sugerido" : "apagado", plantilla: id }, after: { estado: encender ? "sugerido" : "apagado", negocios: `${n} ${n === 1 ? "negocio lo usa" : "negocios lo usan"}` }, reason: m });
+      before: { servicio: x.es, estado: x.status === "on" ? "sugerido" : "apagado", plantilla: id }, after: { ...(x.control === "normal" ? {} : { control: CONTROL_TXT(x.control, x.need) }), estado: encender ? "sugerido" : "apagado", negocios: `${n} ${n === 1 ? "negocio lo usa" : "negocios lo usan"}` }, reason: m });
     return null;
   }, encender ? E2("Encendido: vuelve a sugerirse.", "On: it is suggested again.") : E2("Apagado: ya no se sugiere. Lo que los negocios ya crearon se queda.", "Off: no longer suggested. What businesses already created stays."));
+}
+
+/* CA-7a, P6 (decisión DH) · Cambiar el control de un sugerido: normal, permiso (con su clase) o abogado. Solo quien enciende categorías (cat:encender), con motivo y auditoría.
+   Vale en la siguiente consulta, también para lo que los negocios ya crearon con él (la regla se lee en vivo). A abogado pasa apagado; a permiso sin regla para su clase, también. */
+export async function plantillaControl(id: string, d: { control: string; need?: string | null; razon?: { es?: string; en?: string } | null }, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (typeof id !== "string" || !ID.test(id)) return no(E2("Ese servicio no existe.", "That service does not exist."));
+  const m = limpio(motivo);
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  const control = (["normal", "permiso", "abogado"] as const).find((x) => x === d?.control);
+  if (!control) return no(E2("Ese control no existe.", "That control does not exist."));
+  const need = control === "permiso" ? String(d.need ?? "") : null, razon = control === "normal" ? null : { es: limpio(d.razon?.es, 300), en: limpio(d.razon?.en, 300) };
+  if (need !== null && !Object.hasOwn(PERMISO_ETIQ, need)) return no(E2("Elige qué permiso pide.", "Choose which permit it needs."));
+  if (razon && (razon.es.length < 5 || razon.en.length < 5)) return no(E2("Escribe por qué, en español y en inglés.", "Write why, in Spanish and in English."));
+  return hacer(async (c, s) => {
+    if (!s.puede("cat", "encender")) return SIN_ENCENDER(E2);
+    const de = (await c.query<{ sub: string }>(`select subcategory_id as sub from service_templates where id = $1`, [id])).rows[0];
+    if (!de || !(await abrir(c, de.sub))) return E2("Ese servicio no existe.", "That service does not exist.");
+    const x = (await c.query<{ sub: string; es: string; status: string; control: Control; need: string | null; razon: { es?: string; en?: string } | null }>(
+      `select subcategory_id as sub, name->>'es' as es, status, control, license_need as need, control_reason as razon from service_templates where id = $1 for update`, [id])).rows[0];
+    if (!x || x.sub !== de.sub) return E2("Ese servicio no existe.", "That service does not exist.");
+    if (x.control === control && x.need === need && (x.razon?.es ?? null) === (razon?.es ?? null) && (x.razon?.en ?? null) === (razon?.en ?? null)) return E2("Ya tiene ese control.", "It already has that control.");
+    const regla = control !== "permiso" || !!(await c.query(`select 1 from license_rules where license_class = $1 and status = 'on' limit 1`, [need])).rowCount;
+    const estado = (control === "abogado" && x.control !== "abogado") || !regla ? "off" : x.status;
+    const n = (await c.query<{ n: number }>(`select count(distinct business_id)::int as n from items where template_id = $1 and removed_at is null`, [id])).rows[0]!.n;
+    await c.query(`update service_templates set control = $2, license_need = $3, control_reason = $4::jsonb, status = $5, updated_at = now(), updated_by = $6 where id = $1`, [id, control, need, razon ? JSON.stringify(razon) : null, estado, s.id]);
+    await auditar(c, { actor: s.id, action: "catalogo.sub.plantilla_control", targetKind: "subcategory", targetId: x.sub,
+      before: { servicio: x.es, control: CONTROL_TXT(x.control, x.need), porque: x.razon?.es ?? "—", estado: x.status === "on" ? "sugerido" : "apagado", plantilla: id },
+      after: { control: CONTROL_TXT(control, need), porque: razon?.es ?? "—", estado: estado === "on" ? "sugerido" : "apagado", negocios: `${n} ${n === 1 ? "negocio lo usa" : "negocios lo usan"}` }, reason: m });
+    return null;
+  }, E2("Control cambiado. Vale desde ahora en todas las páginas.", "Control changed. It applies now on every page."));
 }
 
 /* Subir o bajar un servicio un lugar (renumera la subcategoría entera, sin huecos ni empates). */

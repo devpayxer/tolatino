@@ -30,8 +30,8 @@ export const ASK_ETIQ: Record<"veh" | "vin" | "fotos" | "ubic" | "sintomas" | "s
   veh: { es: "Vehículo", en: "Vehicle" }, vin: { es: "Placa o VIN", en: "Plate or VIN" }, fotos: { es: "Fotos", en: "Photos" }, ubic: { es: "Ubicación", en: "Location" },
   sintomas: { es: "Síntomas", en: "Symptoms" }, seguro: { es: "Seguro", en: "Insurance" }, pq: { es: "Forma de cotizar", en: "Quote form" },
 };
-/* CA-7a, porción H (0528) · El control de un sugerido: 'normal', 'permiso' (pide una licencia) o 'abogado' (lo revisa un abogado). Lo que no es normal está apagado
-   y la base no deja encenderlo hasta que exista el motor de permisos (porción P). */
+/* CA-7a, porción H (0528) · El control de un sugerido: 'normal', 'permiso' (pide una licencia) o 'abogado' (lo revisa un abogado). Lo de permiso se
+   enciende solo si su clase tiene una regla (license_rules) y sale solo del negocio que lo tiene vigente; lo de abogado, solo con cat:encender (0533). */
 export type Control = "normal" | "permiso" | "abogado";
 /* La clase de permiso que pide un sugerido (service_templates.license_need), en claro. El generador del catálogo no acepta una clase sin nombre aquí. */
 export const PERMISO_ETIQ: Record<string, Bi2> = {
@@ -39,6 +39,7 @@ export const PERMISO_ETIQ: Record<string, Bi2> = {
   licencia_aplicador_pesticidas: { es: "Licencia de aplicador de pesticidas", en: "Pesticide applicator license" },
   certificacion_epa_608: { es: "Certificación EPA 608 (refrigerante)", en: "EPA 608 certification (refrigerant)" },
   licencia_instalador_sistemas_seguridad: { es: "Licencia de instalador de sistemas de seguridad", en: "Security system installer license" },
+  licor: { es: "Licencia de licor", en: "Liquor license" },
 };
 /* Marcas informativas de un sugerido (service_templates.marks): la misma lista cerrada del check service_templates_marks_ok (0528). */
 export const MARCA_ETIQ: Record<string, Bi2> = {
