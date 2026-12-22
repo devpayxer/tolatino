@@ -43,6 +43,10 @@ async function leerCita(c: Q, where: string, args: unknown[], lock = false): Pro
 }
 /* La cita va a donde está el cliente: Hogar siempre, y Auto cuando se pidió a domicilio (details.dom). La de taller de Auto no. */
 const aDom = (det: Record<string, unknown> | null | undefined) => det?.rubro === "hogar" || (det?.rubro === "auto" && det?.dom === true);
+/* La visita a la casa guarda el fin de su franja de 2 h (details.win): al mover la hora se mueve con ella ($3 = los minutos de la hora nueva). Lo usa también lib/visitas-cambio.ts. */
+export const WIN_CON = `case when details ? 'win' then details || jsonb_build_object('win', $3::int + 120) else details end`;
+/* Al empezar la cita ya no hay hora que cambiar: el cambio que el cliente tenía pedido se cierra (si no, seguiría abierto en el panel y en su cita). */
+const cerrarCambio = (c: Q, op: string) => c.query(`update change_proposals set status = 'expired', answered_at = now() where operation_id = $1::bigint and side = 'customer' and status = 'open'`, [op]);
 const ev = (c: Q, op: string, kind: string, actor: "user" | "member" | "system" | "compa", actorId: string | null, note?: Bi) =>
   c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [op, kind, actor, actorId, note ? JSON.stringify(note) : null]);
 
@@ -321,7 +325,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
     const rubro = o.det?.rubro as string | undefined;
     if (["recibido", "camino", "llegue", "empezar", "listo", "entregado", "nadie"].includes(paso)) {
       if (rubro !== "auto" && rubro !== "hogar") return ya;
-      const pasa = async (detalle: string, kind: string, nota?: Bi) => { await c.query(`update operations set status_detail = $2, updated_at = now() where id = $1::bigint`, [o.id, detalle]); await ev(c, o.id, kind, "member", actorId, nota); };
+      const pasa = async (detalle: string, kind: string, nota?: Bi) => { await c.query(`update operations set status_detail = $2, updated_at = now() where id = $1::bigint`, [o.id, detalle]); await cerrarCambio(c, o.id); await ev(c, o.id, kind, "member", actorId, nota); };
       const d = o.detail ?? "";
       const dom = aDom(o.det), autoDom = dom && rubro === "auto";
       if (paso === "camino") { if (!dom || d) return ya; await pasa("road", "on_the_way"); despues = async () => { await avisarCliente(numero, autoDom ? "cita_camino_auto" : "cita_camino"); }; return { ok: true }; }
@@ -368,7 +372,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
     }
     // Un solo cierre: Auto y Hogar terminan con «entregado» o «recibí», nunca con los pasos de Belleza (el total y la liquidación van ahí).
     if (rubro === "auto" || rubro === "hogar") return no("Esta cita se cierra cuando la entregas, no así.", "This booking closes when you hand it over, not this way.");
-    if (paso === "llego") { if (o.detail) return ya; await c.query(`update operations set status_detail = 'live', updated_at = now() where id = $1::bigint`, [o.id]); await ev(c, o.id, "arrived", "member", actorId); return { ok: true }; }
+    if (paso === "llego") { if (o.detail) return ya; await c.query(`update operations set status_detail = 'live', updated_at = now() where id = $1::bigint`, [o.id]); await cerrarCambio(c, o.id); await ev(c, o.id, "arrived", "member", actorId); return { ok: true }; }
     if (paso === "nollego") {
       if (o.detail) return ya;
       if (o.mins_to > 0) return no("Todavía no es la hora de la cita.", "It is not time for the booking yet.");
@@ -404,11 +408,12 @@ export async function citaCambio(negocio: string, numero: string, que: "aceptar"
       await ev(c, o.id, "change_declined", "member", actorId);
       return { ok: true };
     }
+    if (o.detail) return no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen."); // ya empezó: su hora no se mueve
     const x = (await contexto(c, negocio))!, G = await gente(c, x), per = G.find((z) => z.id === o.mid), i = Math.round((Date.parse(p.ymd) - Date.parse(x.hoy)) / 864e5);
     // La hora pedida sigue libre (sin contar esta misma cita ni su propuesta).
     const occ = (await ocupadas(c, x, o.id));
     if (!per || !huecos(x, [per], i, o.dur, o.buf, occ).some((h) => h.m === p.m && h.free)) return no("Esa hora ya no está libre. Usa «No se puede».", "That time is no longer open. Use “Can’t”.");
-    await c.query(`update operations set scheduled_at = ($2::date + make_interval(mins => $3::int)) at time zone $4, late_notice_at = null, details = details - 'rec24' - 'rec2', updated_at = now() where id = $1::bigint`, [o.id, p.ymd, p.m, o.tz]);
+    await c.query(`update operations set scheduled_at = ($2::date + make_interval(mins => $3::int)) at time zone $4, late_notice_at = null, details = (${WIN_CON}) - 'rec24' - 'rec2', updated_at = now() where id = $1::bigint`, [o.id, p.ymd, p.m, o.tz]);
     await c.query(`update change_proposals set status = 'accepted', answered_at = now() where id = $1`, [p.id]);
     await ev(c, o.id, "change_accepted", "member", actorId);
     return { ok: true };
@@ -478,7 +483,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
         despues = async () => { soltada = vistaSoltada(await soltarRetencion(o.id, { es: "No le sirvió la otra hora (el cliente)", en: "The other time did not work (the client)" })); await horaLibre(numero); };
         return { ok: true };
       }
-      await c.query(`update operations set status = 'confirmed', scheduled_at = ($2::date + make_interval(mins => $3::int)) at time zone $4, confirmed_at = now(), updated_at = now() where id = $1::bigint`, [o.id, p.ymd, p.m, o.tz]);
+      await c.query(`update operations set status = 'confirmed', scheduled_at = ($2::date + make_interval(mins => $3::int)) at time zone $4, details = ${WIN_CON}, confirmed_at = now(), updated_at = now() where id = $1::bigint`, [o.id, p.ymd, p.m, o.tz]);
       await c.query(`update change_proposals set status = 'accepted', answered_at = now() where id = $1`, [p.id]);
       await ev(c, o.id, "alt_accepted", "user", userId);
       despues = async () => { await cobrarOperacion(o.id); await avisarNeg(numero, "biz_cita_alt_ok"); };

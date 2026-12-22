@@ -136,7 +136,8 @@
    "sqlsq2-novedades",
    "sub-formatos",
    "taller-progreso",
-   "veh-mios"
+   "veh-mios",
+   "visita-cambiar"
   ],
   [
    "c2a-cotizar",
@@ -1067,6 +1068,7 @@
   "vi-auto-dom": 60,
   "vi-auto-pantalla": 60,
   "vid001": 14,
+  "visita-cambiar": 60,
   "zona-al-elegir": 60
  }
 }

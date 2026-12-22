@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { citasPublica, citaVista, idCita } from "@/lib/citas";
+import { paginaCambiar } from "@/lib/cambio-cita";
 import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { askServicio, edadMinima, subsDeNota } from "@/lib/catalogo-sub";
 import { notaEjemplo } from "@/lib/nota-ejemplo";
@@ -18,13 +19,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const [{ id }, sp, lang, u] = await Promise.all([params, searchParams, idioma(), yo()]);
   // «Cambiar» desde Tu cita: el mismo servicio, opciones, extras y persona de esa cita.
   const cv = u && sp.cambiar && /^C-\d{1,10}$/.test(sp.cambiar) ? await citaVista(u.id, sp.cambiar) : null;
+  if (cv?.rubro) redirect(paginaCambiar(cv.negocio.id, cv.numero, cv.rubro)); // Auto y Hogar se cambian en su propia reserva
+  if (cv && (cv.salud || cv.pro)) redirect(`/cita/${cv.numero}`);
   const cambiar = cv && cv.negocio.id === id && (cv.st === "pend" || cv.st === "ok") ? cv : null;
   if (sp.cambiar && !cambiar) redirect(u ? `/cita/${sp.cambiar}` : `/entrar?volver=${encodeURIComponent(`/n/${id}/cita?cambiar=${sp.cambiar}`)}`);
   const cp = await citasPublica(id, u?.id ?? null, u && cambiar ? await idCita(u.id, cambiar.numero) : null);
   if (!cp) notFound();
   if (cambiar) { sp.s = cambiar.svcId ?? undefined; sp.o = cambiar.optIdx; sp.a = cambiar.addIds.join(","); sp.con = cambiar.mid ?? undefined; }
   const s = cp.servicios.find((x) => x.id === sp.s);
-  if (!cp.can || !s) redirect(`/n/${id}?tab=svc`);
+  if ((!cp.can && !(cambiar && cp.off === "tope")) || !s) redirect(`/n/${id}?tab=svc`);
   const opts: Record<string, number> = {};
   for (const par of String(sp.o ?? "").split(",")) { const m = /^([0-2])-([0-4])$/.exec(par); if (m && s.opts[Number(m[1])]?.o[Number(m[2])]) opts[m[1]!] = Number(m[2]); }
   if (s.opts.some((_, gi) => opts[String(gi)] == null)) redirect(`/n/${id}?tab=svc`);
