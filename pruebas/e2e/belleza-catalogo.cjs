@@ -155,6 +155,16 @@ async function enLaBase() {
     r = await guarda(CN, { name: 'Corte de niño', price: 15, visible: false, hacen: { [yo]: 0 } }); ok(!r.ok, 'ni el precio de una persona a $0, aunque se guarde oculto');
     await q(`update items set svc_opts = '[{"t":{"es":"L","en":"L"},"o":[{"n":{"es":"a","en":"a"},"p":-2000,"m":0},{"n":{"es":"b","en":"b"},"p":0,"m":0}]}]' where id = $1`, [CN]);
     r = await cita(CN, { i: 4, opts: { 0: 0 } }); ok(!r.ok, 'y puesta a mano en la base, no se reserva a $0'); r = await cita(CN, { i: 4, opts: { 0: 1 } }); ok(r.ok, 'la opción que no resta, sí');
+    // S-1b · Un servicio propio (sin catálogo): el total con opciones y extras es exacto o se rechaza; el panel tampoco lo guarda.
+    { const op = (p) => JSON.stringify([{ t: { es: 'L', en: 'L' }, o: [{ n: { es: 'a', en: 'a' }, p, m: 0 }, { n: { es: 'b', en: 'b' }, p: 0, m: 0 }] }]);
+      const nuevo = async (nombre, cents, extra) => (await v1(`insert into items (business_id, module, section_id, name, price_cents, duration_min, svc_kind, sell, is_extra) select business_id, 'svc', section_id, jsonb_build_object('es', $2::text, 'en', $2::text), $3, 30, $4, true, $5 from items where id = $1 returning id::text`, [CN, nombre, cents, extra ? 'extra' : 'fijo', extra])).id;
+      const PR = await nuevo('Propio', 2000, false), EX = await nuevo('Extra propio', 1500, true);
+      await q(`update items set svc_opts = $2::jsonb where id = $1`, [PR, op(-5000)]);
+      r = await cita(PR, { i: 5, opts: { 0: 0 }, adds: [EX] }); ok(!r.ok, 'un servicio propio que con sus opciones baja de $0 no se reserva, tampoco con un extra');
+      r = await cita(PR, { i: 5, opts: { 0: 1 }, adds: [EX] }); ok(r.ok && (await v1(`select total_cents as t from operations where number = $1`, [r.numero])).t === 3500, 'con la opción que no resta, el total es el servicio más el extra: $35');
+      await q(`update items set svc_opts = $2::jsonb where id = $1`, [PR, op(-500)]);
+      r = await cita(PR, { i: 5, opts: { 0: 0 }, adds: [EX] }); ok(r.ok && (await v1(`select total_cents as t from operations where number = $1`, [r.numero])).t === 3000, 'la que resta $5 los resta: $30');
+      r = await guarda(PR, { name: 'Propio', price: 20, opts: [{ t: 'L', tEn: 'L', o: [{ n: 'a', nEn: 'a', p: -50, m: 0 }, { n: 'b', nEn: 'b', p: 0, m: 0 }] }] }); ok(!r.ok, 'y el panel no guarda esa opción en un servicio propio'); }
 
     // Apagada: ni edad, ni preguntas, y lo que ya tenía precio sigue saliendo.
     await enciende(false);
@@ -193,6 +203,17 @@ const cabe = async (p, d) => ok(await p.evaluate(() => document.documentElement.
       await cabe(x, d); await foto(x, `panel-${d}-1-sugeridos`, 'SUGERIDOS PARA TU NEGOCIO');
       if (x !== p) await x.context().close();
     }
+    // S-1b · La página de Belleza: una sola fila, «Qué necesitas», con un ícono distinto por familia; «Tipo de lugar» queda en los filtros y los enlaces de antes sirven.
+    for (const [d, o, lang] of [['tel', TEL], ['esc', ESC], ['esc-en', ESC, 'en']]) {
+      const x = await nueva(o, lang); await x.goto(`${B}/c/belleza`); const f = x.locator('[data-tl="FilaIconos"]:visible').first(); await f.waitFor();
+      const D = await f.locator('a').evaluateAll((E) => E.map((e) => ({ t: e.textContent.trim(), i: e.querySelector('svg')?.innerHTML ?? '' })));
+      ok(D.length >= 5 && D.every((z) => z.i) && new Set(D.map((z) => z.i)).size === D.length, `${d}: ${D.length} familias, cada una con su ícono (${D.map((z) => z.t).join(' · ')})`);
+      const t = await texto(x); ok(!/Qué buscas|What are you looking for/i.test(t) && await x.locator('[data-tl="PestanasCategoria"]:visible a').count() <= 1, `${d}: no sale otra fila encima`);
+      if (d !== 'tel') ok((t.match(lang ? /type of place/gi : /tipo de lugar/gi) ?? []).length === 1, `${d}: «Tipo de lugar» sale una vez, en los filtros`);
+      await cabe(x, d); await foto(x, `categoria-${d}`);
+      if (d === 'esc') { await x.goto(`${B}/c/belleza?serv=corte`); ok(await contiene(x, 'Corte') && await x.locator('[data-tl="TarjetaCategoria"]').count() > 0, 'un enlace guardado de «Qué buscas» sigue filtrando'); }
+      await x.context().close();
+    }
     for (const [d, o, lang] of [['tel', TEL], ['esc', ESC], ['tel-en', TEL, 'en']]) {
       const c = await nueva(o, lang), t2 = telLibre(); await entrarComo(c, t2, { nombre: 'Lucía', apellido: 'Prueba' });
       await c.goto(`${B}/n/${ID}/cita?s=${svc}`);
@@ -202,6 +223,7 @@ const cabe = async (p, d) => ok(await p.evaluate(() => document.documentElement.
         await hora.first().click(); await c.locator('[data-screen-label="Booking · barra"]').getByRole('button', { name: /Continuar|Continue/ }).click();
       }
       ok(await contiene(c, lang ? 'I am 18 or older' : 'Tengo 18 años o más'), `${d}: la reserva pide confirmar los 18`);
+      { const ph = await c.locator('#cita-nota').locator('visible=true').first().getAttribute('placeholder'); ok(ph === (lang ? 'E.g.: fine lettering on the forearm, in black' : 'Ej.: letras finas en el antebrazo, en negro'), `${d}: el ejemplo de la nota es de tatuajes (${ph})`); }
       const caja = c.getByRole('checkbox', { name: /18/ }).locator('visible=true').first(); ok(await caja.getAttribute('aria-checked') === 'false', `${d}: sin marcar de entrada`);
       ok(!/Para un niño|For a child/i.test(await texto(c)), `${d}: no ofrece «para un niño»`);
       ok((await texto(c)).includes(lang ? 'From $80' : 'Desde $80'), `${d}: el precio «desde» se dice también al reservar`);

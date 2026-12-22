@@ -205,6 +205,13 @@ export async function edadMinima(negocio: string, svcs: string[], c: Q = db()): 
        from items i join businesses n on n.id = i.business_id join categories k on k.id = n.category_id and k.catalog_on
       where i.id = any($1::bigint[]) and i.business_id = $2`, [ids, negocio])).rows[0]?.n ?? 0;
 }
+/* S-1b · El ejemplo de la nota sale de la especialidad del servicio; sin subcategoría, de las del negocio (lib/nota-ejemplo.ts). No depende de catalog_on: solo es un texto. */
+export async function subsDeNota(negocio: string, svc: string, c: Q = db()): Promise<string[]> {
+  if (!/^\d{1,18}$/.test(String(svc))) return [];
+  return (await c.query<{ subs: string[] | null }>(
+    `select case when i.subcategory_id is not null then array[i.subcategory_id]::text[] else n.subcategory_ids::text[] end as subs
+       from items i join businesses n on n.id = i.business_id where i.id = $1::bigint and i.business_id = $2`, [svc, negocio])).rows[0]?.subs ?? [];
+}
 export function respuestasDe(raw: unknown, preguntas: readonly Bi[]): { ok: true; v: Respuesta[] | null } | { ok: false; msg: Bi } {
   const L = Array.isArray(raw) ? raw : [], out: Respuesta[] = [];
   for (const [i, q] of preguntas.slice(0, 3).entries()) {

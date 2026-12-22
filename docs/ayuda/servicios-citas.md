@@ -28,7 +28,7 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | Servicio sin nombre, sin precio o sin categoría | No se guarda: «Escribe el nombre del servicio» / «Ponle precio» / «Elige la categoría». |
 | Opciones | Máximo 3 grupos de 2 a 5 opciones; un grupo sin nombre o con menos de 2 opciones no se guarda. Duración entre 5 min y 8 h. |
 | Silla rentada sin precio en un servicio | Esa silla no lo ofrece; el cliente no la ve para ese servicio. |
-| Un servicio que agregaste de los sugeridos, sin precio | No sale en tu página ni se reserva hasta que le pones precio. Tampoco vale $0 en el precio de una persona ni una opción que lo deje en $0. Un extra de los sugeridos, igual. |
+| Un servicio que agregaste de los sugeridos, sin precio | No sale en tu página ni se reserva hasta que le pones precio. Tampoco vale $0 en el precio de una persona ni una opción que lo deje en $0. En los servicios que creas tú, ninguna opción puede bajar el precio de $0. Un extra de los sugeridos, igual. |
 | Tatuajes y perforaciones (cuando To'Latino enciende la lista de Belleza) | El cliente confirma que tiene 18 años o más antes de reservar, también si la perforación va como extra. No se aceptan citas para niños. En la cita ves «Edad: confirmó 18 años o más»; pide identificación al llegar. |
 | El servicio lleva preguntas (por ejemplo, el largo del cabello) | Las contesta el cliente al reservar y las ves en el detalle de la cita. |
 | Alergias, embarazo o medicinas (lista de Belleza) | To'Latino no lo pregunta ni lo guarda. Antes de reservar, el cliente lee un aviso para que lo hable contigo: pregúntaselo tú al llegar. |
@@ -65,7 +65,7 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | Service without a name, price or category | It is not saved: «Type the service name» / «Set a price» / «Pick the category». |
 | Options | Maximum 3 groups of 2 to 5 options; a group without a name or with fewer than 2 options is not saved. Duration between 5 min and 8 h. |
 | Rented chair without a price on a service | That chair does not offer it; the client does not see the chair for that service. |
-| A service you added from the suggestions, without a price | It does not show on your page and can't be booked until you set its price. A $0 price for one person, or an option that brings it to $0, is not accepted either. Same for a suggested extra. |
+| A service you added from the suggestions, without a price | It does not show on your page and can't be booked until you set its price. A $0 price for one person, or an option that brings it to $0, is not accepted either. On services you create yourself, no option can bring the price below $0. Same for a suggested extra. |
 | Tattoos and piercings (once To'Latino turns on the Beauty list) | The client confirms they are 18 or older before booking, also when the piercing is an extra. Bookings for children are not accepted. The booking shows «Age: confirmed 18 or older»; ask for ID on arrival. |
 | The service has questions (for example, allergies) | The client answers them when booking and you see them in the booking's detail. |
 | You switch from «chair rental» to «employees» | The per-chair prices are saved but not used; everyone charges the business's price. |
