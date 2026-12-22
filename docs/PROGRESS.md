@@ -5,6 +5,7 @@ _Actualizado: 22 dic 2026 (ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
 - **22 dic · carril Servicios (rama `claude/carril-servicios`; plan `docs/diseno/plan/carril-servicios.md`; migraciones 0600-0629, letras DK a DP):** **S-1** (Belleza cargada
   y APAGADA, con su motor de citas; 0600-0601) **SERVIDA** (36e57fcb; dirigida 51031061820). No pregunta por la salud de nadie: aviso fijo ES/EN. Lo que falta para encenderla, en LAUNCH.
+  **S-1b** (íconos por familia, una sola fila, ejemplo de la nota, precio con opciones) **SERVIDA** (2a98e73d; dirigida 51054471452).
   **S-2** (Profesionales, 509 sugeridos, 0602) en construcción en la rama: hechos la carga, «Desde $X por página» y su prueba (`pro-catalogo`). **No sube hasta que la 0535 de Auto esté
   servida** (claves `mes` y `u`). Falta: traer main con la porción P, usar su total común en las citas de Belleza, probar en pantalla el editor, ayuda y documentos, y la revisión de dos miradas.
 - **22 dic, mañana (léelo primero al abrir sesión):** **contrato de formas de cobro** (0525-0527; `apps/web/lib/cobro/`, receta en `docs/mapas/catalogo-por-subcategoria.md` §8, guardián `formaConMotor`) y **Hogar cargada y APAGADA** (0528-0531;
