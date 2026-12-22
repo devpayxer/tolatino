@@ -109,6 +109,8 @@ come once a business can mark them “Free”.
 | You turn it on | These change: the card’s button in the list, the family chips, the specialties on the listing, the panel’s suggestions, “List your business” (it drops its list with sample prices), and Search finds by its other names whatever a business adds from the suggestions. These **don’t change**: the services each business already has, their prices, appointments, emergencies and quotes. |
 | A suggestion says **Needs a permit** | It is off and has no switch: it stays that way until To’Latino can check that permit. No one sees it as a suggestion or can add it. |
 | A suggestion says **Under legal review** | It is off until it is reviewed. |
+| A business publishes something in a subcategory that needs a permit as a whole (Parties) | It does not show on its page, in the list or in Search, and can’t be booked, until that permit is verified. What was published before stays (no deadline until the founder sets one). |
+| Churches: a free or donation suggestion | It is added with no price and not for sale; it shows once the business marks it “Free” or sets the donation. |
 | A suggestion has options (for example, home size) | They are saved in the list and show in **View**. They aren’t copied to the business’s service until the business can price each one. |
 | Your role edits the catalog but lacks cat/encender | It says “Your role can’t turn the catalog on or change the business type: an Admin does it.” The server rejects it anyway if tried another way. |
 | Two people touch the same category at once | The category is locked while it is checked: the second one sees the state already changed. |
