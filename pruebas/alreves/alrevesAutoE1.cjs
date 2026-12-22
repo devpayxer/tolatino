@@ -6,26 +6,39 @@
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
-const AD = 'apps/web/app/panel/acciones-direccion.ts', AA = 'apps/web/lib/onb/alta-auto.ts', PA = 'apps/web/app/(app)/publica/acciones.ts', AO = 'apps/web/app/panel/acciones-oficios.ts', AS = 'apps/web/app/panel/acciones-servicios.ts',
+const AD = 'apps/web/app/panel/acciones-direccion.ts', AA = 'apps/web/lib/onb/alta-auto.ts', AC = 'apps/web/lib/onb/alta-catalogo.ts', AG = 'apps/web/app/panel/acciones-sugeridos.ts', PA = 'apps/web/app/(app)/publica/acciones.ts', AO = 'apps/web/app/panel/acciones-oficios.ts', AS = 'apps/web/app/panel/acciones-servicios.ts',
   VP = 'apps/web/lib/visible-publico.ts', OF = 'apps/web/lib/oficios.ts', M = 'packages/db/migrations/0521_precio_en_toda_categoria.sql', PT = 'apps/web/lib/punto.ts';
 const A = 'altaConServicios', D = 'servicioSinPrecioOculto', P = 'puntoBaseNuncaExacto';
 // [guardián, archivo, texto, defecto, ¿debe caer? (por defecto sí)]
 const casos = [
   // altaConServicios
-  [A, AA, 'sort, subcategory_id, template_id)', 'sort)'], // filas sin subcategoría ni plantilla
-  [A, AA, "where t.status = 'on' and", 'where'], // también las plantillas apagadas por el Super Admin
-  [A, AA, '.filter((i) => ID.test(i) && porId.has(i))', '.filter((i) => ID.test(i))'], // confía en los ids de la pantalla
+  [A, AC, 'sort, subcategory_id, template_id)\n     select', 'sort)\n     select'], // filas sin subcategoría ni plantilla
+  [A, AC, "where t.status = 'on' and", 'where'], // también las plantillas apagadas por el Super Admin
+  [A, AC, '.filter((i) => ID.test(i) && porId.has(i))', '.filter((i) => ID.test(i))'], // confía en los ids de la pantalla
+  // CA-5 · el alta común (toda categoría con catalog_on) y «Agregar» del panel
+  [A, AC, 'join subcategorias_vivas v on v.category_id = $1 and', 'join subcategorias_vivas v on'], // plantillas de otra categoría
+  [A, AC, '  if (!p || !p.kinds.includes(k) || !kindsDe(cat).includes(k)) return null;', '  if (!p) return null;'], // svc · una forma que el perfil o el motor no admiten
+  [A, AC, "  if (!(await catalogoOn(c, x.cat, true))) no(", "  if (!(await catalogoOn(c, x.cat))) no("], // sin «for share»: alguien la apaga a la vez
+  [A, AC, "  if ((await c.query(`select 1 from items where business_id = $1 and template_id = $2::bigint and removed_at is null`, [negocio, tpl])).rowCount) return { ok: true, nuevo: false };\n", ''], // doble toque, dos filas
+  [A, AC, '.find((x) => x.id === String(tpl) && x.mod === mod)', '.find((x) => x.id === String(tpl))'], // una plantilla de otro módulo
+  [A, AG, 'await accesoPanel(negocio, "cat")', 'await accesoPanel(negocio, "ver")'], // sin permiso de «Lo que vendes»
+  [A, PA, '  if (catOn) creados = await altaCatalogo(c, {', '  if (false) creados = await altaCatalogo(c, {'], // la categoría encendida vuelve a no crear filas
+  [A, PA, '...(auto || catOn ? {} : { items: productos })', '...(auto ? {} : { items: productos })'], // la categoría encendida vuelve al JSON
   [A, AA, '    if (!p || !p.kinds.includes(t.k)) continue;', '    if (!p) continue;'], // una forma de cobrar que el perfil no admite
   [A, AA, 'if (Object.keys(esp).length) { const r = await espAplicar(c, x.negocio, esp);', 'if (Object.keys(esp).length) { const r = { ok: true as const }; await c.query("update businesses set category_attrs = category_attrs where id = $1", [x.negocio]);'], // esp a mano
   [A, AA, "  await c.query(`insert into booking_policies (business_id) values ($1) on conflict (business_id) do nothing`, [x.negocio]);\n", ''], // sin booking_policies
   [A, PA, "    await c.query(`select pg_advisory_xact_lock(hashtext('publicar:' || $1::text))`, [me.id]);\n", ''], // sin el candado: dos toques, dos negocios
   [A, PA, '  if (auto && !subIds.length) return no(', '  if (false && !subIds.length) return no('], // un taller sin especialidad
-  [A, PA, '...(auto ? {} : { items: productos })', 'items: productos'], // Auto vuelve al JSON
+  [A, PA, '...(auto || catOn ? {} : { items: productos })', 'items: productos'], // Auto vuelve al JSON
   [A, PA, '.filter((x) => !(auto && Object.hasOwn(CHIP_ESP, x))).map(claveAmenidad)', '.map(claveAmenidad)'], // «Sala de espera» vuelve a amenities
   [A, AO, 'const r = await espAplicar(c, a.negocio.id, esp);', 'const r = await espAplicar(c, a.negocio.id, esp); const _copia = MARCAS_TALLER;'], // una copia de la regla en el panel
   // servicioSinPrecioOculto
-  [D, AA, 'r.descr, 0, r.dur,', 'r.descr, 100, r.dur,'], // el alta inventa un precio
-  [D, AA, 'r.k, r.a, false, r.n - 1', 'r.k, r.a, true, r.n - 1'], // el alta lo deja a la venta
+  [D, AC, 'r.descr, 0, r.dur,', "r.descr, case when r.mod = 'svc' then 100 else 0 end, r.dur,"], // svc · el alta inventa un precio
+  [D, AC, 'r.descr, 0, r.dur,', "r.descr, case when r.mod = 'menu' then 100 else 0 end, r.dur,"], // menu · el alta inventa un precio al plato
+  [D, AC, "coalesce(r.unit, 'u'), r.sk, false,", "coalesce(r.unit, 'u'), r.sk, r.mod = 'shop',"], // shop · el alta deja el producto a la venta
+  [D, AC, "coalesce(r.unit, 'u'), r.sk, false,", "coalesce(r.unit, 'u'), r.sk, true,"], // el alta lo deja a la venta (todo módulo)
+  [D, AC, "coalesce($9, 'u'), $10, false,", "coalesce($9, 'u'), $10, true,"], // «Agregar» del panel lo deja a la venta
+  [D, AA, '  await insertarFilas(c, x.negocio, filas, ', '  await c.query("select 1", []); void (c, x.negocio, filas, '], // Auto crea sus filas por otro camino
   [D, OF, ': k === "diag" ? c || Number(x.alt) > 0 : c;', ': true;'], // «tener precio» sin precio
   [D, VP, "'svc' and ${CON_PRECIO_CATALOGO(i)} and ", "'svc' and "], // svc · la ficha y Buscar muestran un servicio a $0
   [D, VP, "'live' and not (${i}.template_id is not null and ${i}.price_cents <= 0)`;\n/* 9t · Mercados", "'live'`;\n/* 9t · Mercados"], // menu · un plato de plantilla a $0 sale

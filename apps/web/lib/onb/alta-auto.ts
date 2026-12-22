@@ -3,35 +3,20 @@ import type { PoolClient } from "pg";
 import { db } from "@/lib/db";
 import { perfilesDe } from "@/lib/catalogo-sub";
 import { ESP_GUARDA } from "@/lib/catalogo-auto-comun";
-import { espAplicar, herramientaAplicar, recalcularFiltros, tienePrecio, wPorPerfil, type Attrs, type HerramientaIn } from "@/lib/oficios";
-import { CHIP_ESP, GARANTIAS, PREG_ESP, TOPE_ALTA, POR_SUB, zonaAuto, type AutoAlta, type Sigue } from "./alta-auto-comun";
+import { espAplicar, herramientaAplicar, recalcularFiltros, tienePrecio, type Attrs, type HerramientaIn } from "@/lib/oficios";
+import { CHIP_ESP, GARANTIAS, PREG_ESP, TOPE_ALTA, zonaAuto, type AutoAlta, type Sigue } from "./alta-auto-comun";
+import { datosAltaCat, dondeOficio, insertarFilas, pedidasDe, plantillasCat, type FilaCat } from "./alta-catalogo";
 
 /* E-1 · Alta de un taller de Auto (servidor). La pantalla manda solo ids de plantilla, nombres de servicios propios y las respuestas del perfil; aquí
    se vuelve a leer TODO del Catálogo (service_templates encendidas de sus subcategorías vivas o fusionadas en ellas, subcategory_profiles) y se
    aplican las MISMAS reglas que el panel (oficioGuardar: forma de cobrar del perfil, wPorPerfil; espAplicar y herramientaAplicar). Todo corre dentro
    de la transacción de publicar() (app/(app)/publica/acciones.ts): si algo falla, no se publica nada. */
 type Q = Pick<PoolClient, "query">;
-const ID = /^\d{1,18}$/;
 
-/* Lo que la pantalla necesita para el alta de Auto: las subcategorías vivas con perfil y sus plantillas encendidas (sin precio: nunca se sugiere uno). */
+/* Lo que la pantalla necesita para el alta de Auto: las subcategorías vivas con perfil y sus plantillas encendidas (sin precio: nunca se sugiere uno).
+   CA-5 · Sale del alta común (lib/onb/alta-catalogo.ts datosAltaCat), igual que las demás categorías encendidas. */
 export async function datosAlta(): Promise<AutoAlta> {
-  const c = db();
-  const S = await c.query<{ id: string; es: string; en: string; familia: string; biz: string[]; ubic: "req" | "opt" | "no" | null }>(
-      `select s.id, s.name->>'es' as es, coalesce(nullif(s.name->>'en', ''), s.name->>'es') as en, p.family as familia, p.biz_fields as biz, p.ask->>'ubic' as ubic
-         from subcategorias_vivas s join subcategory_profiles p on p.subcategory_id = s.id where s.category_id = 'NEG-AUTO' order by s.sort, s.id`);
-  const T = await plantillasAlta(null, c);
-  return { subs: S.rows, tpl: T.map((t) => ({ id: t.id, sub: t.sub, n: [t.name.es, t.name.en || t.name.es], k: t.k, dur: t.dur })) };
-}
-type TplAlta = { id: string; sub: string; name: { es: string; en: string }; desc: { es: string; en: string } | null; k: string; dur: number | null; a: Attrs; sort: number };
-/* Plantillas ENCENDIDAS de subcategorías vivas de Auto (o de una fusionada en una viva: cuentan como de la viva), en el orden del Catálogo. */
-async function plantillasAlta(subIds: string[] | null, c: Q): Promise<TplAlta[]> {
-  return (await c.query<TplAlta>(
-    `select t.id::text, v.id as sub, t.name, t.descr as desc, t.svc_kind as k, t.duration_min as dur, coalesce(t.attrs, '{}'::jsonb) as a, t.sort
-       from service_templates t
-       join subcategorias_vivas v on v.category_id = 'NEG-AUTO' and (v.id = t.subcategory_id
-            or exists (select 1 from subcategory_merges m where m.from_id = t.subcategory_id and m.into_id = v.id and m.undone_at is null))
-      where t.status = 'on' and ($1::text[] is null or v.id = any($1::text[]))
-      order by v.sort, v.id, t.sort, t.id`, [subIds])).rows;
+  return (await datosAltaCat("NEG-AUTO"))!;
 }
 
 export type EntradaAlta = { negocio: string; ciudad: string; actor: string; op: string; zona: number | null; tpls: unknown; cust: { n: string }[]; esp: unknown; tool: unknown; tiene: string[] };
@@ -47,44 +32,28 @@ export async function altaAuto(c: PoolClient, x: EntradaAlta): Promise<number> {
   const perfiles = await perfilesDe(vivas.map((v) => v.id), c);
   const conPerfil = vivas.filter((v) => perfiles.has(v.id));
   if (!conPerfil.length) no("Elige qué hace tu taller.", "Pick what your shop does.", "B1");
-  // Los servicios: SOLO plantillas encendidas de sus especialidades; los ids que manda la pantalla y no son de ahí no se crean.
-  const T = await plantillasAlta(conPerfil.map((v) => v.id), c), porId = new Map(T.map((t) => [t.id, t]));
-  const pedidas = Array.isArray(x.tpls) ? [...new Set(x.tpls.map(String))].filter((i) => ID.test(i) && porId.has(i))
-    : conPerfil.flatMap((v) => T.filter((t) => t.sub === v.id).slice(0, POR_SUB).map((t) => t.id));
-  type Fila = { sub: string; tpl: string | null; name: { es: string; en: string }; desc: { es: string; en: string }; k: string; dur: number | null; a: Attrs };
-  const filas: Fila[] = [];
-  const donde = (sub: string, k: string, a0: Attrs): Attrs | null => {
-    const a: Attrs = { ...a0 }, ubic = perfiles.get(sub)?.ask.ubic;
-    if (k === "grua") a.w = "call";
-    else { if (x.op === "casa" && ubic !== "no") a.w = "dom"; if (!a.w || !["espera", "deja", "ambos", "dom"].includes(a.w)) a.w = "espera"; }
-    return wPorPerfil(ubic, a).ok ? a : null;
-  };
-  for (const id of pedidas) {
+  // Los servicios: SOLO plantillas encendidas de sus especialidades; los ids que manda la pantalla y no son de ahí no se crean (CA-5: las piezas del
+  // alta común, lib/onb/alta-catalogo.ts, con la misma conducta de siempre).
+  const T = await plantillasCat("NEG-AUTO", conPerfil.map((v) => v.id), c), porId = new Map(T.map((t) => [t.id, t]));
+  const filas: FilaCat[] = [];
+  for (const id of pedidasDe(T, conPerfil.map((v) => v.id), x.tpls)) {
     if (filas.length >= TOPE_ALTA) break;
     const t = porId.get(id)!, p = perfiles.get(t.sub);
     if (!p || !p.kinds.includes(t.k)) continue; // una forma de cobrar que el perfil ya no admite no se crea
-    const a = donde(t.sub, t.k, t.a);
+    const a = dondeOficio(p, x.op, t.k, t.a);
     if (!a) continue;
-    filas.push({ sub: t.sub, tpl: t.id, name: t.name, desc: t.desc ?? { es: "", en: "" }, k: t.k, dur: t.k === "grua" ? null : t.dur ?? 60, a });
+    filas.push({ sub: t.sub, tpl: t.id, mod: "svc", name: t.name, desc: t.desc ?? { es: "", en: "" }, k: t.k, dur: t.k === "grua" ? null : t.dur ?? 60, a, unit: null, sk: null });
   }
   // Lo que agregó él (sin plantilla): de su primera especialidad, con la forma de cobrar más simple que su perfil admite; también sin precio.
   const p0 = perfiles.get(conPerfil[0]!.id)!, k0 = p0.kinds.includes("fijo") ? "fijo" : p0.kinds.find((k) => k !== "grua") ?? p0.kinds[0]!;
   for (const cu of x.cust) {
     if (filas.length >= TOPE_ALTA) break;
-    const a = donde(conPerfil[0]!.id, k0, {});
-    if (a) filas.push({ sub: conPerfil[0]!.id, tpl: null, name: { es: cu.n, en: "" }, desc: { es: "", en: "" }, k: k0, dur: k0 === "grua" ? null : 60, a });
+    const a = dondeOficio(p0, x.op, k0, {});
+    if (a) filas.push({ sub: conPerfil[0]!.id, tpl: null, mod: "svc", name: { es: cu.n, en: "" }, desc: { es: "", en: "" }, k: k0, dur: k0 === "grua" ? null : 60, a, unit: null, sk: null });
   }
   if (!filas.length) no("Marca al menos un servicio.", "Check at least one service.", "D1");
   // Una sección por especialidad que tiene servicios (sin sección el panel no los lista).
-  const sec = new Map<string, string>();
-  for (const [i, v] of conPerfil.filter((v) => filas.some((f) => f.sub === v.id)).entries())
-    sec.set(v.id, (await c.query<{ id: string }>(`insert into item_sections (business_id, module, name, sort) values ($1, 'svc', $2::jsonb, $3) returning id::text`,
-      [x.negocio, JSON.stringify({ es: v.es.slice(0, 30), en: v.en.slice(0, 30) }), i])).rows[0]!.id);
-  await c.query(
-    `insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, sell, sort, subcategory_id, template_id)
-     select $1, 'svc', r.sec::bigint, r.name, r.descr, 0, r.dur, r.k in ('desde', 'cotiza'), r.k, r.a, false, r.n - 1, r.sub, r.tpl::bigint
-       from jsonb_to_recordset($2::jsonb) as r(sec text, name jsonb, descr jsonb, dur int, k text, a jsonb, sub text, tpl text, n int)`,
-    [x.negocio, JSON.stringify(filas.map((f, i) => ({ sec: sec.get(f.sub), name: f.name, descr: f.desc, dur: f.dur, k: f.k, a: f.a, sub: f.sub, tpl: f.tpl, n: i + 1 })))]);
+  await insertarFilas(c, x.negocio, filas, new Map(conPerfil.map((v) => [v.id, { es: v.es, en: v.en }])));
   // Las preguntas del perfil, con las funciones del panel (lib/oficios.ts): solo lo que piden sus especialidades; lo demás que mande la pantalla se ignora.
   const piden = new Set([...perfiles.values()].flatMap((p) => p.biz));
   const e0 = x.esp && typeof x.esp === "object" && !Array.isArray(x.esp) ? (x.esp as Record<string, unknown>) : {}, esp: Record<string, unknown> = {};

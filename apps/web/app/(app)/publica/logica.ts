@@ -22,6 +22,7 @@ export type Borrador = {
   leyes?: boolean;
   // E-1 · Auto: los servicios sugeridos marcados (ids de service_templates; sin tocar = los de fábrica), las preguntas del perfil (esp: listas e
   // interruptores; tool: 24 horas, zona y garantía). El servidor las vuelve a pasar por las reglas del panel; nunca toma lo que dice aquí.
+  altaCat?: boolean; // CA-5 · solo el servidor lo pone (categoría con catalog_on): D1 va por el alta del catálogo
   tpls?: string[]; esp?: Record<string, boolean | string[]>; tool?: { h24?: boolean; zone?: number; warr?: [number, number] };
 };
 export const D0 = (): Borrador => ({ v: 2, last: "B1", reach: 0, started: false, t0: 0, name: "", cat: null, subs: [], own: {}, sel: {}, cust: [], via: "list", op: null, addr: "", ref: "", zone: 10, join: null, joinName: "", days: null, tpl: null, cita: false, cover: null, gallery: [], promo: "", promoOk: false });
@@ -105,9 +106,11 @@ export type Fila = { key: string; n: [string, string]; u: string; dur: number; l
 let AUTO: AutoAlta | null = null;
 export function autoVivo(a: AutoAlta | null) { AUTO = a; }
 export const autoDatos = () => AUTO;
+/* CA-5 · ¿Esta categoría va por el alta del catálogo (Auto, o una con catalog_on cuyos datos ya llegaron)? Sin los datos, la lista de siempre. */
+export const altaCat = (d: Pick<Borrador, "cat" | "altaCat">) => !!d.cat && (d.cat === "NEG-AUTO" || d.altaCat === true || (!!AUTO && AUTO.cat === d.cat));
 export function rows(d: Borrador): Fila[] {
   if (!d.cat) return [];
-  if (d.cat === "NEG-AUTO" && AUTO) {
+  if (AUTO && (AUTO.cat ?? "NEG-AUTO") === d.cat) {
     const on = new Set(marcadas(AUTO, d.subs, d.tpls));
     return sugeridosDe(AUTO, d.subs).map((t) => ({ key: "t:" + t.id, n: t.n, u: "pon", dur: t.dur ?? 0, lo: 0, hi: 0, p: 0, on: on.has(t.id) }));
   }
@@ -149,7 +152,7 @@ export function locOk(d: Borrador) {
 export function ok(st: string, d: Borrador, dupPendiente = false) {
   if (st === "B1") return !!d.cat && (d.subs || []).length > 0 && (d.name || "").trim().length >= 2 && !dupPendiente;
   if (st === "C1") return Fl.valid(d.cat, d.own, d);
-  if (st === "D1") return d.cat === "NEG-AUTO" ? okAuto(d) : items(d).length > 0;
+  if (st === "D1") return altaCat(d) ? okAuto(d) : items(d).length > 0;
   if (st === "E1") return locOk(d) && daysOf(d).some((x) => x.on);
   if (st === "F1") return !!d.cover;
   return true;

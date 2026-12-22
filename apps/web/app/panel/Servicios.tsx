@@ -10,6 +10,7 @@ import { subirFoto } from "@/lib/subir-foto";
 import type { Persona, Servicio, SvcPanel } from "@/lib/servicios";
 import { citasGuardar, citasModulo, modeloGuardar, servicioGuardar, servicioMover, servicioQuitar, servicioVisible, sillaGuardar, type ServicioIn } from "./acciones-servicios";
 import type { Ctx, Sec } from "./Panel";
+import { ponPrecioNota, ponPrecioTag, sugeridosCatBloques } from "./SugeridosCat";
 import { filaHerramientaSP } from "./SaludPro";
 import { filaHerramientaFiesta } from "./Fiestas";
 import { horasL } from "@/lib/fiestas-comun";
@@ -90,12 +91,14 @@ export function serviciosBloques(c: Ctx): Sec {
     return { blocks: out, ed: null };
   }
   const L = v === "ext" ? ex : svc;
-  if (!L.length) { out.push({ type: "empty", icon: "scissors", t: v === "ext" ? E2("Sin extras", "No extras") : E2("Aún no tienes servicios", "No services yet"), s: v === "ext" ? E2("Lo que se suma a un servicio: diseño, cejas, toalla caliente…", "What adds to a service: design, brows, hot towel…") : E2("Con nombre, precio y duración ya se puede reservar.", "Name, price and length are enough to book."), cta: E2("Agregar", "Add"), onCta: () => c.det(v === "ext" ? "svc:new:extra" : "svc:new") }); return { blocks: out, ed: null }; }
+  if (v === "svc") out.push(ponPrecioNota(c, X.sug, "svc"));
+  if (!L.length) { out.push({ type: "empty", icon: "scissors", t: v === "ext" ? E2("Sin extras", "No extras") : E2("Aún no tienes servicios", "No services yet"), s: v === "ext" ? E2("Lo que se suma a un servicio: diseño, cejas, toalla caliente…", "What adds to a service: design, brows, hot towel…") : E2("Con nombre, precio y duración ya se puede reservar.", "Name, price and length are enough to book."), cta: E2("Agregar", "Add"), onCta: () => c.det(v === "ext" ? "svc:new:extra" : "svc:new") }); if (v === "svc") out.push(...sugeridosCatBloques(c, X.sug, "svc")); return { blocks: out, ed: null }; }
   const grupos = v === "ext" ? [{ id: "x", name: { es: E2("EXTRAS · SE SUMAN AL TIEMPO", "EXTRAS · ADD TO THE TIME"), en: "" } }] : X.secciones.filter((s) => L.some((x) => x.sec === s.id));
   for (const g of grupos) {
     const G = v === "ext" ? L : L.filter((x) => x.sec === g.id);
     out.push({ type: "rows", k: v === "ext" ? g.name.es : g.name.es.toUpperCase(), cols: c.desk && c.w >= 1100 && !c.ruta.det ? "repeat(2,minmax(0,1fr))" : undefined, items: G.map((s, j) => fila(c, X, s, j, G.length)) });
   }
+  if (v === "svc") out.push(...sugeridosCatBloques(c, X.sug, "svc")); // CA-5 · categoría con el catálogo encendido
   if (!c.d.pro) out.push({ type: "note", tone: "warn", t: E2(`Con Free se ven ${c.d.itemsFree} en la página y hasta ${c.d.tope} pedidos o citas al mes.`, `On Free, ${c.d.itemsFree} show on the page and up to ${c.d.tope} online orders or bookings a month.`), ...ctaPro(c, "Pro") });
   return { blocks: out, ed: null };
 }
@@ -109,6 +112,7 @@ function fila(c: Ctx, X: SvcPanel, s: Servicio, j: number, n: number): Fila {
     key: s.id, img: s.foto ? `url("${s.foto}")` : undefined, imgIni: s.foto ? undefined : s.name.es.slice(0, 1), imgW: "52px", t: s.name.es, s: s.desc.es || undefined,
     m: `${durL(s.dur)}${s.buf ? E2(` + ${s.buf} de limpieza`, ` + ${s.buf} cleanup`) : ""}${s.extra ? "" : chair ? E2(" · PRECIO SEGÚN EL BARBERO", " · PRICE BY BARBER") : X.gente.length > 1 ? E2(` · LO HACEN ${s.hacen.length} DE ${X.gente.length}`, ` · ${s.hacen.length} OF ${X.gente.length} DO IT`) : ""}${s.opts.length ? E2(` · ${s.opts.length} ${s.opts.length === 1 ? "OPCIÓN" : "OPCIONES"}`, ` · ${s.opts.length} OPTION${s.opts.length === 1 ? "" : "S"}`) : ""}`,
     r: precio, tag: s.adm != null ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : s.oculto ? E2("OCULTO", "HIDDEN") : null, tone: s.adm != null ? "danger" : "neutral", dim: s.oculto || s.adm != null,
+    ...(s.adm == null ? ponPrecioTag(c, X.sug, s.id) ?? {} : {}),
     onClick: () => c.det(`svc:${s.id}`),
     acts: [...(j > 0 ? [{ l: E2("Subir", "Up"), v: "soft", onClick: () => c.run(() => servicioMover(c.d.id, s.id, -1)) }] : []), ...(j < n - 1 ? [{ l: E2("Bajar", "Down"), v: "soft", onClick: () => c.run(() => servicioMover(c.d.id, s.id, 1)) }] : [])],
   };
