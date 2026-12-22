@@ -260,7 +260,14 @@ const mover = async (sql, v) => { const c = await db.connect(); try { await c.qu
 
     console.log('28 · Interruptor, Pro y lo de antes');
     await q(`update business_stats_cache set plan = 'free' where business_id = $1`, [B]);
-    ok((await P.mercadoPuestos(B)).apartar === false && !(await ap(LUZ, S1, [[TOM, 1, 500]])).ok && (await P.mercadoPuestos(B)).puestos.length === 2, 'sin Pro la ficha sale igual, pero no se aparta (ajustable en Configuración)');
+    const pideAntes = (await q1(`select def from config_keys where key = 'puestos_pide_pro'`)).def;
+    const conPro = async (v) => { await q(`update config_keys set def = $1 where key = 'puestos_pide_pro'`, [v]); await new Promise((s) => setTimeout(s, 20)); };
+    try {
+      ok(Number(pideAntes) === 0 && (await P.mercadoPuestos(B)).apartar === true && (await P.puestosPanel(B)).pidePro === false, 'de fábrica apartar es gratis: sin Pro se aparta igual');
+      const gr = await ap(LUZ, S1, [[TOM, 1, 500]]); ok(gr.ok && (await P.cancelarMiApartado(LUZ.id, gr.numero)).ok, 'sin Pro, con 0, el apartado entra (y se cancela)');
+      await conPro(1);
+      ok((await P.mercadoPuestos(B)).apartar === false && !(await ap(LUZ, S1, [[TOM, 1, 500]])).ok && (await P.mercadoPuestos(B)).puestos.length === 2 && (await P.puestosPanel(B)).pidePro === true, 'con 1 (Configuración) pide Pro: la ficha sale igual, pero no se aparta');
+    } finally { await conPro(pideAntes); }
     await q(`update business_stats_cache set plan = 'pro' where business_id = $1`, [B]);
     ok((await P.mercadoPuestos(TIENDA)) === null && (await P.puestosPanel(TIENDA)) === null && (await P.puestosPanel(B)).puestos.length === 2, 'un mercado de los de siempre no cambia');
     const Z = (await ap(LUZ, S1, [[TOM, 1, 500]])).numero, fl = await q1(`select enabled, scope, cities from feature_flags where key = 'mercados.puestos'`);

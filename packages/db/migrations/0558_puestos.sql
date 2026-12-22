@@ -369,8 +369,8 @@ insert into config_keys (key, min, max, def, unit, section, label, help, sort) v
     '{"es":"Lo que tiene el puesto para contestar un apartado. Nunca después de que abre el mercado.","en":"How long the stall has to answer a reservation. Never after the market opens."}', 75),
   ('puestos_pendientes_max', 1, 10, 3, '{"es":"apartados","en":"reservations"}', 'negocios', '{"es":"Puestos · apartados sin contestar por persona","en":"Stalls · unanswered reservations per person"}',
     '{"es":"Cuántos apartados sin contestar puede tener una persona a la vez, entre todos los puestos.","en":"How many unanswered reservations a person can have at once, across all stalls."}', 76),
-  ('puestos_pide_pro', 0, 1, 1, '{"es":"(1 = sí, 0 = no)","en":"(1 = yes, 0 = no)"}', 'negocios', '{"es":"Puestos · apartar pide plan Pro al mercado","en":"Stalls · reserving requires the market to have Pro"}',
-    '{"es":"Con 1, apartar en un puesto necesita que el mercado tenga Pro, como los demás pedidos. Con 0, es gratis para los mercados de agricultores.","en":"With 1, reserving at a stall needs the market to have Pro, like other orders. With 0, it is free for farmers markets."}', 77)
+  ('puestos_pide_pro', 0, 1, 0, '{"es":"(1 = sí, 0 = no)","en":"(1 = yes, 0 = no)"}', 'negocios', '{"es":"Puestos · apartar pide plan Pro al mercado","en":"Stalls · reserving requires the market to have Pro"}',
+    '{"es":"Con 0 (de fábrica), apartar en un puesto es gratis: el mercado no necesita Pro porque la app no cobra. Con 1, necesita que el mercado tenga Pro, como los demás pedidos.","en":"With 0 (default), reserving at a stall is free: the market does not need Pro because the app does not charge. With 1, the market needs Pro, like other orders."}', 77)
 on conflict (key) do nothing;
 
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, biz_pref, title, body) values
@@ -395,6 +395,16 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
   ('biz_pst_vend', 'biz', null, false, 'nunca', true, false, 'negocio', null, '{"es":"{cliente} ya lleva su puesto","en":"{cliente} now runs their stall"}',
     '{"es":"{cliente} aceptó tu invitación para {puesto}. Pone su lista y contesta sus apartados.","en":"{cliente} accepted your invitation to {puesto}. They set their list and answer their reservations."}')
 on conflict (key) do nothing;
+
+-- La guía de El Compa: la sección «Puestos del mercado» del panel (la misma parte que pide la página: «Lo que vendes»).
+insert into compa_panel_guide (code, ruta, parte, needs, title, what, help_slugs, words, sort) values
+  ('puestos', 'puestos', 'cat', 'sells', '{"es":"Puestos del mercado","en":"Market stalls"}',
+    '{"es":"En un mercado de agricultores: los vendedores, lo que trae cada uno, sus apartados y los ajustes del mercado.","en":"At a farmers market: the vendors, what each one brings, their reservations and the market settings."}',
+    '{panel-puestos}', '{puesto,puestos,vendedor,vendedores,apartado,apartados,agricultores,stall,stalls,vendor,farmers market}', 56),
+  ('hoy/puestos', 'hoy/puestos', 'ord', 'sells', '{"es":"Apartados de los puestos","en":"Stall reservations"}',
+    '{"es":"En un mercado de agricultores: lo que apartaron en los puestos para el próximo día, para contestarlo.","en":"At a farmers market: what was reserved at the stalls for the next day, to answer it."}',
+    '{panel-puestos}', '{apartado,apartados,reservation,reservations}', 57)
+on conflict (code) do update set ruta = excluded.ruta, parte = excluded.parte, needs = excluded.needs, title = excluded.title, what = excluded.what, help_slugs = excluded.help_slugs, words = excluded.words, sort = excluded.sort, updated_at = now();
 
 select tolatino_privilegios();
 commit;

@@ -4,6 +4,7 @@ import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { misPedidos, type FiltroPed } from "@/lib/mi-cuenta";
 import { apartadosActivos } from "@/lib/apartados";
+import { misApartados } from "@/lib/puestos";
 import { yoMarco } from "../yo";
 import { Pedidos } from "./Pedidos";
 
@@ -17,7 +18,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   const [u, lang, sp] = await Promise.all([yo(), idioma(), searchParams]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent("/cuenta/pedidos")}`);
   const f = (F.has(sp.f ?? "") ? sp.f : "todo") as FiltroPed;
-  const [d, me, apt] = await Promise.all([misPedidos(u.id, f, typeof sp.antes === "string" ? sp.antes : null, lang), yoMarco(u, lang === "es"),
-    f === "todo" && !sp.antes ? apartadosActivos(u.id, lang) : Promise.resolve([])]);
-  return <Pedidos d={d} f={f} es={lang === "es"} yo={me} pagina={!!sp.antes} apartados={apt} />;
+  const [d, me, apt, pst] = await Promise.all([misPedidos(u.id, f, typeof sp.antes === "string" ? sp.antes : null, lang), yoMarco(u, lang === "es"),
+    f === "todo" && !sp.antes ? apartadosActivos(u.id, lang) : Promise.resolve([]),
+    f === "todo" && !sp.antes ? misApartados(u.id) : Promise.resolve([])]);
+  return <Pedidos d={d} f={f} es={lang === "es"} yo={me} pagina={!!sp.antes} apartados={apt} puestos={pst} />;
 }
