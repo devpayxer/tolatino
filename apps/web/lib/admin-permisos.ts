@@ -17,7 +17,7 @@ export async function permisosAdmin(encender: boolean): Promise<PermisosAdmin> {
     db().query<{ clase: string; sugeridos: number; encendidos: number; subs: number; espera: number; negocios: number }>(
       `with x as (select license_need as clase, id, null::text as sub, status, null::text as espera from service_templates where control = 'permiso'
                   union all select license_need, null, subcategory_id, null, null from subcategorias_piden_permiso
-                  union all select p.license_need, null, null, null, p.subcategory_id from subcategory_profiles p where p.control = 'permiso' and not exists (select 1 from subcategorias_piden_permiso q where q.subcategory_id = p.subcategory_id))
+                  union all select p.license_need, null, null, null, p.subcategory_id from subcategory_controls p where p.control = 'permiso' and not exists (select 1 from subcategorias_piden_permiso q where q.subcategory_id = p.subcategory_id))
        select x.clase, count(x.id)::int as sugeridos, count(*) filter (where x.status = 'on')::int as encendidos, count(x.sub)::int as subs, count(x.espera)::int as espera,
               (select count(distinct i.business_id)::int from items i where i.removed_at is null and (i.template_id = any (array_agg(x.id) filter (where x.id is not null)) or i.subcategory_id = any (array_agg(x.sub) filter (where x.sub is not null)))) as negocios
          from x group by x.clase`),

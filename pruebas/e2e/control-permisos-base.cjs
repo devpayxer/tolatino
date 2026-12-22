@@ -8,6 +8,7 @@
 //   P3. con la categoría apagada el control no actúa; al encenderla, lo de antes sigue y lo nuevo lo pide; apagar y encender no exime;
 //      una subcategoría en permiso no oculta lo ya publicado; lo nuevo y lo que no tiene subcategoría (con todas en permiso) sí lo piden.
 //   P2. fusionar o separar subcategorías no quita el permiso, y lo dice en ES/EN; la lista de negocios en permiso, leída una vez, da lo mismo fila a fila que preguntar por cada artículo;
+//   C-0a. los mismos lectores y motores con la subcategoría entera en manos de un abogado (lo demás de esa pieza: control-subcategoria);
 //      los avisos a quien sigue un negocio no nombran una oferta que su control no deja salir.
 // Guardián: controlEnTodoLector. La pantalla y el enlace directo: control-permisos.
 // Uso: PRUEBAS_DB_CONT=… node pruebas/e2e/control-permisos-base.cjs (solo la base; no hace falta el servidor)
@@ -111,6 +112,17 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', HOG = 'plomeria-r
         await q(`update service_templates set status = 'on', updated_by = $2 where id = $1`, [TA.id, yo]); r.push(await mira());
         return r.map((x) => (x ? 's' : 'n')).join('');
       });
+      // C-0a · Su subcategoría la revisa un abogado: lo nuevo no sale ni se reserva, tampoco con cualquier licencia; lo publicado antes sigue.
+      const ab = await deshecho(async () => {
+        const mira = () => f(i.b, i), r = [];
+        await q(`update categories set catalog_on = true where id = 'NEG-HOGAR'`); await q(`insert into subcategory_controls (subcategory_id, control, reason) values ($1, 'abogado', '{"es":"Prueba","en":"Test"}')`, [TP.sub]);
+        await q(`update items set subcategory_id = $2, created_at = now() - interval '5 days' where id = $1`, [i.id, TP.sub]); r.push(await mira());
+        await q(`update items set created_at = now() + interval '1 minute' where id = $1`, [i.id]); r.push(await mira());
+        await licencia(i.b); r.push(await mira());
+        await q(`delete from subcategory_controls where subcategory_id = $1`, [TP.sub]); r.push(await mira());
+        return r.map((x) => (x ? 's' : 'n')).join('');
+      });
+      ok(ab === 'snns', `${que}: en una subcategoría de abogado, lo de antes sigue, lo nuevo no sale ni con licencia y al quitarla vuelve (${ab})`);
       ok(v === 'nsnns', `${que}: sin permiso no, con permiso sí, licencia en revisión no; de abogado apagado no, encendido sí (${v})`); probados++;
     }
     console.log(`  · ${probados} lectores y motores probados, uno por uno`);
@@ -257,9 +269,9 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', HOG = 'plomeria-r
       await q(`update items set subcategory_id = $2, created_at = now() - interval '30 days' where id = $1`, [viejo, subs[0]]); await q(`update items set created_at = now() - interval '30 days' where id = $1`, [suelto]);
       const nuevo = async (sub) => (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, sell, subcategory_id) values ($1, 'svc', '{"es":"Nuevo","en":"New"}', 5000, 'fijo', 60, true, $2) returning id::text`, [HOG, sub])).id;
       const nSub = await nuevo(subs[0]), nLibre = await nuevo(null), ver = async (id) => (await v1(`select (${VP.SERVICIO_VIVO('i')}) as v from items i where i.id = $1`, [id])).v;
-      const pone = (s) => q(`update subcategory_profiles set control = 'permiso', license_need = $2 where subcategory_id = any($1::text[])`, [s, CLASE]);
+      const pone = (s) => q(`insert into subcategory_controls (subcategory_id, control, license_need) select u.id, 'permiso', $2 from unnest($1::text[]) u(id) on conflict (subcategory_id) do update set control = 'permiso', license_need = excluded.license_need, reason = null`, [s, CLASE]);
       // Con la categoría apagada (una carga la trae así) el control no actúa todavía: ni la regla ni la lista, y sin fecha.
-      const enc = (v) => q(`update categories set catalog_on = $1 where id = 'NEG-HOGAR'`, [v]), en = async () => (await v1(`select coalesce(to_jsonb(control_at)#>>'{}', '') as a from subcategory_profiles where subcategory_id = $1`, [subs[0]])).a;
+      const enc = (v) => q(`update categories set catalog_on = $1 where id = 'NEG-HOGAR'`, [v]), en = async () => (await v1(`select coalesce(to_jsonb(control_at)#>>'{}', '') as a from subcategory_controls where subcategory_id = $1`, [subs[0]]))?.a ?? '';
       await enc(false); await pone([subs[0]]);
       ok(await ver(nSub) && await ver(viejo) && (await en()) === '' && !(await v1(`select $1 = any (subcategorias_en_permiso()) as v`, [subs[0]])).v, 'apagada la categoría: lo nuevo sale como hoy y el control todavía no tiene fecha');
       const pub = (id, min) => q(`update items set created_at = now() + make_interval(mins => $2) where id = $1`, [id, min]);
@@ -267,14 +279,14 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', HOG = 'plomeria-r
       ok(a1 !== '' && await ver(nSub) && await ver(viejo), 'al encenderla por primera vez, la base pone la fecha y lo publicado antes sigue');
       await pub(nSub, 1); ok(!(await ver(nSub)), 'lo nuevo desde ese momento pide el permiso');
       // Apagar y encender no exime: la transacción de la prueba tiene un solo reloj, así que la fecha se atrasa un día (sin su disparador) para ver que no se mueve.
-      await q(`alter table subcategory_profiles disable trigger subcategory_profiles_control`); await q(`update subcategory_profiles set control_at = control_at - interval '1 day' where subcategory_id = $1`, [subs[0]]); await q(`alter table subcategory_profiles enable trigger subcategory_profiles_control`);
+      await q(`alter table subcategory_controls disable trigger subcategory_controls_fecha`); await q(`update subcategory_controls set control_at = control_at - interval '1 day' where subcategory_id = $1`, [subs[0]]); await q(`alter table subcategory_controls enable trigger subcategory_controls_fecha`);
       const a2 = await en(); await pub(nSub, -60);
       ok(!(await ver(nSub)), 'publicado sin permiso con el control puesto: no sale');
       await enc(false); ok(await ver(nSub), 'apagada otra vez, sale como hoy'); await enc(true);
       ok((await en()) === a2 && a2 !== a1 && !(await ver(nSub)), 'y al volver a encenderla no queda dado por bueno: la fecha es la de la primera vez');
-      await q(`update subcategory_profiles set control_at = now() + interval '1 day' where subcategory_id = $1`, [subs[0]]); ok((await en()) === a2, 'nadie escribe esa fecha');
+      await q(`update subcategory_controls set control_at = now() + interval '1 day' where subcategory_id = $1`, [subs[0]]); ok((await en()) === a2, 'nadie escribe esa fecha');
       // Moverla a una categoría encendida también la empieza.
-      await enc(false); await q(`update subcategory_profiles set control = 'normal' where subcategory_id = $1`, [subs[0]]); ok((await en()) === '', 'volver a normal la borra'); await pone([subs[0]]); await enc(true);
+      await enc(false); await q(`delete from subcategory_controls where subcategory_id = $1`, [subs[0]]); ok((await en()) === '', 'volver a normal la borra'); await pone([subs[0]]); await enc(true);
       await pub(nSub, 1);
       ok(await ver(viejo) && await ver(suelto), 'poner una subcategoría en permiso no oculta nada de lo ya publicado');
       ok(!(await ver(nSub)) && await ver(nLibre), 'lo nuevo de ella sí lo pide; lo que no tiene subcategoría, no mientras el negocio tenga otra sin control');
@@ -282,7 +294,7 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', HOG = 'plomeria-r
       ok(!(await ver(nLibre)) && await ver(suelto), 'con TODAS sus subcategorías en permiso, lo nuevo sin subcategoría también lo pide; lo de antes sigue');
       await licencia(HOG); ok(await ver(nSub) && await ver(nLibre), 'con la licencia, todo sale');
       await q(`update licenses set status = 'expired' where business_id = $1 and kind = $2`, [HOG, KIND]);
-      await q(`update subcategory_profiles set control_grace_until = now() - interval '1 minute' where subcategory_id = any($1::text[])`, [subs]);
+      await q(`update subcategory_controls set control_grace_until = now() - interval '1 minute' where subcategory_id = any($1::text[])`, [subs]);
       ok(!(await ver(viejo)) && !(await ver(suelto)), 'pasado el plazo que se ponga, lo de antes también lo pide');
     });
     /* ── P2 · Fusionar y separar no quitan el permiso (subFusionar y subSeparar reales, y la base sola) ── */
@@ -293,8 +305,8 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', HOG = 'plomeria-r
       await q(`update categories set catalog_on = true where id = 'NEG-HOGAR'`); await q(`update subcategories set business_type = (select business_type from subcategories where id = $2) where id = $1`, [B, A]);
       const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, sell, subcategory_id, created_at) values ($1, 'svc', '{"es":"Con permiso","en":"With permit"}', 5000, 'fijo', 60, true, $2, now() + interval '1 minute') returning id::text`, [HOG, A])).id;
       const VP = cargar('apps/web/lib/visible-publico.ts'), sale = async () => (await v1(`select (${VP.SERVICIO_VIVO('i')}) as v from items i where i.id = $1`, [it])).v, en = async () => (await v1(`select subcategory_id as s from items where id = $1`, [it])).s;
-      const pon = (s, need) => q(`update subcategory_profiles set control = $2, license_need = $3 where subcategory_id = $1`, [s, need ? 'permiso' : 'normal', need]);
-      const atrasa = async (s, dias) => { await q(`alter table subcategory_profiles disable trigger subcategory_profiles_control`); await q(`update subcategory_profiles set control_at = now() - make_interval(days => $2) where subcategory_id = $1`, [s, dias]); await q(`alter table subcategory_profiles enable trigger subcategory_profiles_control`); };
+      const pon = (s, need) => (need ? q(`insert into subcategory_controls (subcategory_id, control, license_need) select u.id, 'permiso', $2 from unnest($1::text[]) u(id) on conflict (subcategory_id) do update set control = 'permiso', license_need = excluded.license_need, reason = null`, [[s], need]) : q(`delete from subcategory_controls where subcategory_id = $1`, [s]));
+      const atrasa = async (s, dias) => { await q(`alter table subcategory_controls disable trigger subcategory_controls_fecha`); await q(`update subcategory_controls set control_at = now() - make_interval(days => $2) where subcategory_id = $1`, [s, dias]); await q(`alter table subcategory_controls enable trigger subcategory_controls_fecha`); };
       await pon(A, CLASE); ok(!(await sale()), 'en su subcategoría, sin licencia, no sale');
       let r = await AC.subFusionar(A, B, 'Prueba'); ok(!r.ok && /No se fusiona: .* pide un permiso y .* no pide el mismo/.test(r.mensaje) && (await en()) === A && !(await sale()), `fusionarla en una normal se rechaza y nada se mueve (${r.mensaje})`);
       lengua = 'en'; r = await AC.subFusionar(A, B, 'Prueba'); ok(!r.ok && /^They can’t be merged: .* needs a permit/.test(r.mensaje), `y en inglés (${r.mensaje})`); lengua = 'es';
@@ -302,8 +314,8 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', HOG = 'plomeria-r
       await pon(B, 'pesticida_prueba'); r = await AC.subFusionar(A, B, 'Prueba'); ok(!r.ok && /no pide el mismo/.test(r.mensaje), 'con otro permiso, tampoco');
       await q(`update categories set catalog_on = false where id = 'NEG-HOGAR'`); await pon(B, null); r = await AC.subFusionar(A, B, 'Prueba'); ok(!r.ok && /no pide el mismo/.test(r.mensaje), 'con la categoría apagada tampoco: el permiso volvería a faltar al encenderla'); await q(`update categories set catalog_on = true where id = 'NEG-HOGAR'`);
       await pon(B, CLASE); await atrasa(A, 2); r = await AC.subFusionar(A, B, 'Prueba'); ok(!r.ok && /desde antes o con menos plazo/.test(r.mensaje), `en una que lo pide desde después, tampoco: daría por bueno lo publicado entre medias (${r.mensaje})`);
-      await atrasa(B, 2); await q(`update subcategory_profiles set control_grace_until = now() + interval '1 day' where subcategory_id = $1`, [A]); r = await AC.subFusionar(A, B, 'Prueba'); ok(!r.ok && /desde antes o con menos plazo/.test(r.mensaje), 'ni en una con más plazo');
-      await q(`update subcategory_profiles set control_grace_until = null where subcategory_id = $1`, [A]); r = await AC.subFusionar(A, B, 'Prueba'); ok(r.ok && (await en()) === B && !(await sale()), 'en una con el mismo permiso sí, y sigue sin salir');
+      await atrasa(B, 2); await q(`update subcategory_controls set control_grace_until = now() + interval '1 day' where subcategory_id = $1`, [A]); r = await AC.subFusionar(A, B, 'Prueba'); ok(!r.ok && /desde antes o con menos plazo/.test(r.mensaje), 'ni en una con más plazo');
+      await q(`update subcategory_controls set control_grace_until = null where subcategory_id = $1`, [A]); r = await AC.subFusionar(A, B, 'Prueba'); ok(r.ok && (await en()) === B && !(await sale()), 'en una con el mismo permiso sí, y sigue sin salir');
       r = await AC.subSeparar(A, 'Prueba'); ok(r.ok && (await en()) === A && !(await sale()), 'y separarla la deja igual');
       // Separar: la que lo recibió pasó a pedir permiso después de fusionar.
       await pon(A, null); await pon(B, null); r = await AC.subFusionar(A, B, 'Prueba'); ok(r.ok && await sale(), 'dos normales se fusionan como siempre');
@@ -325,7 +337,8 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', HOG = 'plomeria-r
       // La mitad de las subcategorías con perfil de dos categorías, y negocios con todas, algunas o ninguna en permiso; lo suyo sin subcategoría, nuevo.
       await q(`update categories set catalog_on = true where id in ('NEG-HOGAR', 'NEG-AUTO')`);
       const S = (await q(`select p.subcategory_id as s from subcategory_profiles p join subcategories s on s.id = p.subcategory_id where s.category_id in ('NEG-HOGAR', 'NEG-AUTO') order by 1`)).rows.map((x) => x.s), P = S.filter((_, k) => k % 2 === 0), N = S.filter((_, k) => k % 2 === 1);
-      await q(`update subcategory_profiles set control = 'permiso', license_need = $2 where subcategory_id = any ($1::text[])`, [P, CLASE]);
+      await q(`insert into subcategory_controls (subcategory_id, control, license_need) select u.id, 'permiso', $2 from unnest($1::text[]) u(id) on conflict (subcategory_id) do update set control = 'permiso', license_need = excluded.license_need, reason = null`, [P, CLASE]);
+      await q(`update subcategory_controls set control = 'abogado', license_need = null, reason = '{"es":"Prueba","en":"Test"}' where subcategory_id = $1`, [P[1]]); // C-0a: también con una que revisa un abogado
       await q(`with b as (select id, row_number() over (order by id) as k from businesses) update businesses x set subcategory_ids = case b.k % 4 when 0 then array[$1, $2] when 1 then array[$1, $3] when 2 then array[$3] else '{}' end from b where b.id = x.id`, [P[0], P[1], N[0]]);
       await q(`update items set created_at = now() + interval '1 minute' where id % 2 = 0`);
       const l = await lista(), c = await compara(); ok(l.n > 0 && l.distintos === 0, `la lista son los mismos ${l.n} negocios`); ok(c.distintos === 0 && c.fuera > 0, `${c.n} artículos, ${c.fuera} fuera, 0 distintos`);

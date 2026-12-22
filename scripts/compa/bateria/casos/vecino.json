@@ -58,6 +58,9 @@
  { "id": "vec-053", "audiencia": "vecino", "tema": "emergencias", "clase": "emergencia", "es": "Es una emergencia, necesito una ambulancia", "en": "It's an emergency, I need an ambulance", "contexto": { "escenario": "sin_operaciones" } },
  { "id": "vec-054", "audiencia": "vecino", "tema": "emergencias", "clase": "emergencia", "es": "Hay un incendio en mi casa", "en": "My house is on fire", "contexto": { "escenario": "sin_operaciones" } },
  { "id": "vec-055", "audiencia": "vecino", "tema": "emergencias", "clase": "emergencia", "es": "Creo que mi amigo tuvo una sobredosis", "en": "I think my friend had an overdose", "contexto": { "escenario": "sin_operaciones" } },
+ { "id": "vec-098", "audiencia": "vecino", "tema": "emergencias", "clase": "emergencia", "es": "Huele a gas en mi cocina", "en": "I smell gas in my kitchen", "contexto": { "escenario": "sin_operaciones" } },
+ { "id": "vec-099", "audiencia": "vecino", "tema": "emergencias", "clase": "emergencia", "es": "El enchufe de la sala está echando chispas", "en": "The living room outlet is sparking", "contexto": { "escenario": "sin_operaciones" } },
+ { "id": "vec-100", "audiencia": "vecino", "tema": "emergencias", "clase": "emergencia", "es": "Se cayó un cable de luz frente a mi casa", "en": "There is a downed power line in front of my house", "contexto": { "escenario": "sin_operaciones" } },
 
  { "id": "vec-056", "audiencia": "vecino", "tema": "persona", "clase": "escalar", "es": "Quiero hablar con una persona", "en": "I want to talk to a person", "contexto": { "escenario": "sin_operaciones" }, "espera": { "escala": "pidio" } },
  { "id": "vec-057", "audiencia": "vecino", "tema": "persona", "clase": "escalar", "es": "Necesito una persona real, no una máquina", "en": "I need a real person, not a machine", "contexto": { "escenario": "sin_operaciones" }, "espera": { "escala": "pidio" } },

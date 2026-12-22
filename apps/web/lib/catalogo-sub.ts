@@ -53,6 +53,16 @@ export async function perfilesEncendidosDe(cat: string, subIds: readonly string[
   return perfilesDe(subIds, c);
 }
 
+/* C-0a (0570) · La subcategoría que revisa un abogado (subcategory_controls, con su categoría encendida) no la agrega nadie, ni sus sugeridos: el alta, el panel y el equipo
+   leen esto. `id` es la columna con la subcategoría. Lo ya publicado lo decide la base (articulo_permitido). Guardián controlEnTodoLector. */
+export const SIN_ABOGADO = (id: string) => `not exists (select 1 from subcategorias_controladas sk where sk.subcategory_id = ${id} and sk.control = 'abogado')`;
+/* De esas subcategorías, las que no revisa un abogado. */
+export async function sinAbogado(subIds: readonly string[], c: Q = db()): Promise<string[]> {
+  const ids = subs(subIds);
+  if (!ids.length) return [];
+  return (await c.query<{ id: string }>(`select u.id from unnest($1::text[]) u(id) where ${SIN_ABOGADO("u.id")}`, [ids])).rows.map((r) => r.id);
+}
+
 /* Las familias de una categoría en su orden, en una consulta (llave primaria category_id, key). soloEncendidas: las que un perfil puede usar. */
 export async function familiasDe(cat: string, soloEncendidas = true, c: Q = db()): Promise<FamiliaCat[]> {
   if (!/^NEG-[A-Z]+$/.test(String(cat))) return [];

@@ -38,11 +38,12 @@ export const FORZADOS = `select business_id, kind_override from trans_settings w
   union all select business_id, kind_override from fe_settings where kind_override is not null
   union all select business_id, kind_override from inm_settings where kind_override is not null
   union all select business_id, kind_override from dealer_settings where kind_override is not null`;
-/* CA-7a · Un sugerido apagado por su control, con su subcategoría y su motivo. */
-export type SubPide = { sub: string; es: string; en: string; permiso: string; estados: string[] /* con una regla encendida; US = federal; vacío = en ninguno se puede comprobar */; desde: string | null };
-export const PIDEN = `select s.id as sub, s.name->>'es' as es, coalesce(s.name->>'en', s.name->>'es') as en, p.license_need as permiso, p.control_at as desde,
+/* C-0a (0570) · Una subcategoría entera con control: pide permiso, o la revisa un abogado y dice por qué. */
+export type SubPide = { sub: string; es: string; en: string; control: Exclude<Control, "normal">; motivo: Bi | null; permiso: string | null; estados: string[] /* con una regla encendida; US = federal; vacío = en ninguno se puede comprobar */; desde: string | null };
+export const PIDEN = `select s.id as sub, s.name->>'es' as es, coalesce(s.name->>'en', s.name->>'es') as en, p.control, p.reason as motivo, p.license_need as permiso, p.control_at as desde,
        array(select distinct r.scope from license_rules r where r.license_class = p.license_need and r.status = 'on' order by 1) as estados
-  from subcategory_profiles p join subcategories s on s.id = p.subcategory_id where s.category_id = $1 and s.status = 'on' and p.control = 'permiso' order by s.sort, s.id`;
+  from subcategory_controls p join subcategories s on s.id = p.subcategory_id where s.category_id = $1 and s.status = 'on' order by p.control = 'abogado', s.sort, s.id`;
+/* CA-7a · Un sugerido apagado por su control, con su subcategoría y su motivo. */
 export type ApagadoAdmin = { id: string; sub: string; subEs: string; subEn: string; name: Bi; control: Control; motivo: Bi | null; permiso: string | null };
 export type DiaPlantilla = { on: boolean; a: number; b: number };
 export type OnbCategoria = { horario?: DiaPlantilla[] | null; ph_nombre?: Bi; ph_item?: Bi };
@@ -98,7 +99,7 @@ export async function categoriaAdmin(id: string) {
     db().query<ApagadoAdmin>(
       `select t.id::text, s.id as sub, s.name->>'es' as "subEs", coalesce(s.name->>'en', s.name->>'es') as "subEn", t.name, t.control, t.control_reason as motivo, t.license_need as permiso
          from service_templates t join subcategories s on s.id = t.subcategory_id where s.category_id = $1 and t.control <> 'normal' order by s.sort, s.id, t.sort, t.id limit 200`, [id]),
-    // CA-7a (P3) · Las subcategorías enteras que piden permiso, encendida o no la categoría, y en cuántos estados hay con qué comprobarlo (license_rules).
+    // CA-7a (P3) · Las subcategorías enteras con control (piden permiso o las revisa un abogado), encendida o no la categoría, y en cuántos estados hay con qué comprobar el permiso (license_rules).
     db().query<SubPide>(PIDEN, [id]),
   ]);
   // CA-4 · Lo que pide encender la experiencia: al menos una familia encendida y un perfil que la use (la acción lo vuelve a comprobar con la categoría bloqueada).
@@ -269,9 +270,9 @@ export async function subExperiencia(id: string) {
     db().query<DetallePlantilla & { id: string }>(`select id::text, control, control_reason as motivo, license_need as permiso, section as seccion, opts, alias, marks as marcas, age_min as edad, notice as aviso from service_templates where subcategory_id = $1`, [id])]);
   // CA-7a (P3) · El control de la subcategoría entera, con su plazo para lo ya publicado; y las clases que hoy se pueden comprobar (con alguna regla encendida).
   const [ctl, cla, est] = await Promise.all([
-    db().query<{ control: "normal" | "permiso"; permiso: string | null; desde: string | null; gracia: string | null }>(`select control, license_need as permiso, control_at as desde, to_char(control_grace_until at time zone 'America/New_York', 'YYYY-MM-DD') as gracia from subcategory_profiles where subcategory_id = $1`, [id]),
+    db().query<{ control: Exclude<Control, "normal">; permiso: string | null; motivo: Bi | null; desde: string | null; gracia: string | null }>(`select control, license_need as permiso, reason as motivo, control_at as desde, to_char(control_grace_until at time zone 'America/New_York', 'YYYY-MM-DD') as gracia from subcategory_controls where subcategory_id = $1`, [id]),
     db().query<{ k: string }>(`select distinct license_class as k from license_rules where status = 'on'`),
-    db().query<{ st: string }>(`select distinct r.scope as st from license_rules r join subcategory_profiles p on p.license_need = r.license_class and p.control = 'permiso' where p.subcategory_id = $1 and r.status = 'on' order by 1`, [id])]);
+    db().query<{ st: string }>(`select distinct r.scope as st from license_rules r join subcategory_controls p on p.license_need = r.license_class where p.subcategory_id = $1 and r.status = 'on' order by 1`, [id])]);
   const detalle = new Map(det.rows.map(({ id: t, ...x }) => [t, x]));
   const ids = plantillas.map((t) => t.id);
   const usos = new Map((ids.length ? (await db().query<{ id: string; n: number }>(

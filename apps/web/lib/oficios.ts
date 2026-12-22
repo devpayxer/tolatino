@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
-import { perfilesDe, perfilesEncendidosDe, plantillasDe, type Perfil, type Plantilla } from "./catalogo-sub";
+import { perfilesDe, perfilesEncendidosDe, plantillasDe, sinAbogado, type Perfil, type Plantilla } from "./catalogo-sub";
 import { ESP, ESP_FILTRO, ESP_GUARDA, MARCAS_TALLER, TIPOS_VEH_IDS, VEH_COMPAT, VEH_FILTRO } from "./catalogo-auto-comun";
 import { EMER_AUTO } from "./solicitudes";
 import { rotulosEsp } from "./esp-etiquetas";
@@ -96,7 +96,8 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
   // CA-7a (H2) · Solo de una categoría encendida: cargada y apagada, el panel no enseña nada nuevo.
   const perfiles = await perfilesEncendidosDe(cat, V.map((v) => v.id));
   let espec: { id: string; name: Bi }[] = [], sug: SugOficio[] = [];
-  if (perfiles.size) { sug = (await plantillasDe([...perfiles.keys()])) as SugOficio[]; espec = V; }
+  // C-0a · Los sugeridos de una especialidad que revisa un abogado no se ofrecen (oficioGuardar lo rechaza igual).
+  if (perfiles.size) { sug = (await plantillasDe(await sinAbogado([...perfiles.keys()]))) as SugOficio[]; espec = V; }
   const subNombres = SN;
   // CA-2a, hallazgo E · «Pon el precio» en todo servicio del catálogo (la misma regla que CON_PRECIO_CATALOGO), esté o no encendida la categoría. `con` no sale a la pantalla.
   const servicios = I.rows.map(({ con, ...s }) => (con && !tienePrecio(cat, s.k, s.cents, s.dur, s.a, s.gratis) ? { ...s, sinPrecio: true } : s));

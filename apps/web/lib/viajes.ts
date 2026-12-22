@@ -690,7 +690,7 @@ export async function viajePanel(negocio: string, numero: string): Promise<Viaje
     const cand: (ViajePanelV["otras"][number] & { t: number })[] = [];
     for (let i = 0; i < DIAS_VIAJE; i++) {
       const ymd = (await db().query<{ d: string }>(`select ($1::date + $2::int)::text as d`, [hoy, i])).rows[0]!.d;
-      for (const r of await salidasDe(negocio, ymd)) if (r.item === String(d.svcId) && r.run !== d.run && r.futura && !r.cancelada && r.quedan >= seats) cand.push({ run: r.run, ymd, m: r.m, quedan: r.quedan, t: i * 1440 + r.m });
+      for (const r of await salidasDe(negocio, ymd, db(), o.id)) if (r.item === String(d.svcId) && r.run !== d.run && r.futura && !r.cancelada && r.quedan >= seats) cand.push({ run: r.run, ymd, m: r.m, quedan: r.quedan, t: i * 1440 + r.m });
     }
     otras = cand.sort((a, z) => Math.abs(a.t - t0) - Math.abs(z.t - t0)).slice(0, 6).sort((a, z) => a.t - z.t).map(({ t: _t, ...r }) => r);
   }

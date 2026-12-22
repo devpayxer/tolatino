@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
-import { citasPublica, citaVista } from "@/lib/citas";
+import { citasPublica, citaVista, idCita } from "@/lib/citas";
 import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { askServicio, edadMinima, subsDeNota } from "@/lib/catalogo-sub";
 import { notaEjemplo } from "@/lib/nota-ejemplo";
@@ -16,12 +16,12 @@ export const metadata: Metadata = { title: "Booking · To'Latino" };
    elegido en la dirección (?s=servicio&o=opciones&a=extras&con=persona). Ver las horas no pide cuenta; enviar sí. */
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ s?: string; o?: string; a?: string; con?: string; cambiar?: string; i?: string; h?: string }> }) {
   const [{ id }, sp, lang, u] = await Promise.all([params, searchParams, idioma(), yo()]);
-  const cp = await citasPublica(id, u?.id ?? null);
-  if (!cp) notFound();
   // «Cambiar» desde Tu cita: el mismo servicio, opciones, extras y persona de esa cita.
   const cv = u && sp.cambiar && /^C-\d{1,10}$/.test(sp.cambiar) ? await citaVista(u.id, sp.cambiar) : null;
   const cambiar = cv && cv.negocio.id === id && (cv.st === "pend" || cv.st === "ok") ? cv : null;
   if (sp.cambiar && !cambiar) redirect(u ? `/cita/${sp.cambiar}` : `/entrar?volver=${encodeURIComponent(`/n/${id}/cita?cambiar=${sp.cambiar}`)}`);
+  const cp = await citasPublica(id, u?.id ?? null, u && cambiar ? await idCita(u.id, cambiar.numero) : null);
+  if (!cp) notFound();
   if (cambiar) { sp.s = cambiar.svcId ?? undefined; sp.o = cambiar.optIdx; sp.a = cambiar.addIds.join(","); sp.con = cambiar.mid ?? undefined; }
   const s = cp.servicios.find((x) => x.id === sp.s);
   if (!cp.can || !s) redirect(`/n/${id}?tab=svc`);
