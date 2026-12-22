@@ -19,7 +19,7 @@
    cerrados, anticipación más larga del carrito, tope de días adelante, cupo del día). Un carrito con encargo sale completo para esa fecha.
 3. **Cobro:** el total se retiene al enviar y se cobra al aceptar; el negocio tiene 24 h para contestar. **Cancelar:** gratis y con devolución completa
    hasta que empieza la anticipación; después solo lo cancela el negocio, con devolución (BX). El plazo se ve antes de pagar.
-   **La parte que se cobra al aceptar es un dato** (ajuste de plataforma, 100 % de fábrica), no código fijo: el fundador puede preferir un anticipo.
+   **La parte que se cobra al aceptar es un dato** (ajuste de plataforma, 100 % de fábrica), no código fijo (decisión DB). Si no contesta a tiempo, vence y se suelta la tarjeta.
    En efectivo al recoger, solo si el negocio lo acepta para encargos.
 4. **Negocio:** en el producto, «Por encargo»; en ajustes, cupo por día, tope de días y efectivo sí o no; **agenda de encargos** por fecha con lo que hay que
    hacer, texto y foto; recordatorio el día en que empieza la anticipación.
@@ -41,7 +41,7 @@
 | 9 | Cambio de hora y medianoche con el reloj del negocio |
 
 ## No entra
-Cotizar un pastel sin precio (P-5); DoorDash para encargos; anticipo parcial (hoy se cobra todo al aceptar: va como pregunta al fundador, no frena);
+Cotizar un pastel sin precio (P-5); DoorDash para encargos; anticipo parcial (decisión DB: se cobra todo al aceptar);
 archivos PDF o vector; número de invitados y presupuesto (subcategoría 44, P-5).
 
 ## Punto de unión con Auto
