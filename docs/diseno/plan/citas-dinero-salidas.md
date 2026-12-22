@@ -28,7 +28,7 @@ Rutas desde `apps/web/`. Dos subidas propias, detrás de la 0570: **(A) dinero**
 5. **Cómo se pagó (D5).** Con tarjeta retenida ya cobra: el botón dice que se cobra. Sin tarjeta, el botón no dice «pagar»; el negocio marca efectivo, tarjeta, otra forma o «todavía no me pagó». Se guarda una
    vez y el cliente, el panel y el equipo leen lo mismo. El cliente ve su recibo con lo que «dijo el negocio». Vale también para «Terminada · cobrar» de Belleza.
 6. **Promesas que no se cumplen**, también en Auto: «menos de 5 minutos», «se manda a todos», «llama directo a uno», «Impuesto de PA» y «Devolución a mi tarjeta» a quien pagó en persona.
-7. **La dirección y la nota de entrada** siguen la misma regla que el lugar del carro (0581).
+7. **Seguridad · S-26** (documento privado del fundador, CE). Migración 0581 si hace falta.
 
 ## Subida B · salidas
 1. **No llegó (S3).** Va a domicilio: 60 minutos después de la franja, con la cita sin empezar o en camino, el cliente puede decir «No llegó». Queda **cancelada** con su propio motivo, nunca como «tarde» ni como
