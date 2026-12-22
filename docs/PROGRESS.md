@@ -3,6 +3,8 @@
 _Actualizado: 22 dic 2026 (ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 dic 2026. Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
+- **22 dic, tarde (léelo primero al abrir sesión):** **una categoría entera cada vez, de dos en dos (DQ): Comida (carril Productos) y Hogar (esta rama).** Hogar: primero su plan completo, `docs/diseno/plan/hogar-completa.md`;
+  no se construye hasta el OK del fundador. Lo ya hecho sube en este orden: 0570 + 0573, retoques de Auto, porción C (0571, 0572, 0575-0578: Comida, Mercados y Tiendas cargadas y APAGADAS). Después, el cierre de cada categoría.
 - **22 dic · carril Servicios (rama `claude/carril-servicios`; plan `docs/diseno/plan/carril-servicios.md`; migraciones 0600-0629, letras DK a DP):** **S-1** (Belleza cargada
   y APAGADA, con su motor de citas; 0600-0601) **SERVIDA** (36e57fcb; dirigida 51031061820). No pregunta por la salud de nadie: aviso fijo ES/EN. Lo que falta para encenderla, en LAUNCH.
   **S-2** (Profesionales, 509 sugeridos, 0602) en construcción en la rama: hechos la carga, «Desde $X por página» y su prueba (`pro-catalogo`). **No sube hasta que la 0535 de Auto esté
