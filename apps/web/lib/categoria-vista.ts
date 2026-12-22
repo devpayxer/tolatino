@@ -192,8 +192,8 @@ function conNecesidad(cfg: Cfg, icono: (f: string) => string | undefined = () =>
 const HOG_ICONO: Record<string, string> = { oficios: "hc-plom", arreglos: "hc-handy", obra: "hc-remo", acabados: "hc-pint", exterior: "hc-techo", jardin: "hc-jard", plagas: "hc-plaga", limpieza: "hc-limp", mudanza: "hc-mud", tecnologia: "hc-electro" };
 /* 22 dic · Fiestas e Iglesias: los dibujos que ya tiene el paquete, uno distinto por familia; provisionales, como los de Auto. */
 const FAM_ICONO: Record<string, Record<string, string>> = {
-  "NEG-FIESTA": { planea: "bunting", lugar: "disco", renta: "armchair", deco: "vase", juegos: "carousel", comida: "cake", musica: "notes", anima: "mic", foto: "phone", corte: "dress" },
-  "NEG-FE": { misa: "candle", culto: "book", grupo: "chat", sacr: "dress", consejo: "heart", fun: "vase", oracion: "cross", ayuda: "crate", tienda: "store" },
+  "NEG-FIESTA": { planea: "bunting", lugar: "casapatio", renta: "armchair", deco: "vase", juegos: "carousel", comida: "cake", musica: "notes", anima: "mic", foto: "phone", corte: "dress" },
+  "NEG-FE": { misa: "candle", culto: "atril", grupo: "chat", sacr: "dress", consejo: "consejo", fun: "vase", oracion: "librabierto", ayuda: "crate", tienda: "store" },
 };
 /* S-1b · Las de Belleza, con los íconos que ya tenían «Qué buscas» y «Tipo de lugar» (C-019, el mismo estilo). */
 const BELL_ICONO: Record<string, string> = { barberia: "bc-corte", cabello: "bc-peinado", rostro: "bc-cejas", unas: "bc-unas", piel: "bc-piel", masaje: "bc-masajes", regulado: "bc-tatuajes", bienestar: "bc-bien", domicilio: "bc-lugar-dom" };
