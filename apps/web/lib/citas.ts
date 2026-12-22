@@ -521,6 +521,7 @@ export type CitaVista = {
   respuestas: Array<import("./catalogo-sub").Respuesta>; seguro: boolean | null; placa: string | null; vin: string | null;
   // 4d: el estimado, «algo más» y el dinero (lo calcula el servidor).
   est: EstadoEstimado | null; garantia: string | null;
+  enPersona: import("./pago-local").EnPersona | null; // 22 dic (D5) · ya cerrada: lo que se le paga al negocio en persona y cómo dijo que le pagaron (null = no aplica)
   cant: { n: number; u: import("./oficios-texto").Unidad | null; m: string | null }; // Cierre de Auto (CT) · cuántas unidades (por goma, sensor o eje); sin unidad o de antes, 1
   pre: { num: string; lo: number; hi: number } | null; // 4e: el pre-estimado o presupuesto con que reservó
   // Doctores (4j): el seguro copiado a la cita, si lo aceptan, el precio en la consulta, para quién y si es por video.
@@ -536,7 +537,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     enviada: string; contestada: string | null; cxh: number; tol: number; brand: string | null; l4: string | null; pago: string | null; cobro: number | null; devuelto: number | null; auto: boolean; resp: number; exp: number; cx: string | null; fotos: string[];
     ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean; paso: string | null; oid: string; warr: { m: number | null; mi: number | null } | null; seg_hasta: string | null;
     answers: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
-    eta_h: string | null; eta_ymd: string | null; eta_es: string | null; eta_en: string | null;
+    eta_h: string | null; eta_ymd: string | null; eta_es: string | null; eta_en: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_falta: number | null;
   }>({ usuario: userId }, 
     `select o.number as numero, o.status, b.id as biz, b.name as nombre, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as direccion, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as telefono, b.logo_url as foto, b.svc_model as model, b.subcategory_ids as subs,
             m.display_name as con, case when b.svc_model = 'chair' then m.chair_seat end as silla, m.photo_url as cfoto, o.details as det, o.member_id::text as mid, o.cancel_reason as razon,
@@ -546,6 +547,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
             (select to_char(p.respond_by at time zone c.timezone, 'FMHH12:MI AM') from change_proposals p where p.operation_id = o.id and p.side = 'business' and p.status = 'open' order by p.id desc limit 1) as alt_hasta,
             (select p.proposed from change_proposals p where p.operation_id = o.id and p.side = 'customer' and p.status = 'open' order by p.id desc limit 1) as chg,
             (o.scheduled_at at time zone c.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hm, (now() at time zone c.timezone)::date::text as hoy,
+            o.local_paid as lp, to_char(o.local_paid_at at time zone c.timezone, 'FMDD/FMMM') as lp_at, cita_en_persona(o.id) as lp_falta,
             coalesce(o.duration_min, 30) as dur, o.total_cents as total, o.deposit_cents as dep, o.customer_note as nota,
             to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as enviada, to_char(coalesce(o.answered_at, o.confirmed_at) at time zone c.timezone, 'HH24:MI') as contestada,
             p.card_brand as brand, p.card_last4 as l4, p.status as pago, coalesce(nullif(p.amount_cents, 0), p.held_cents) as cobro, p.refunded_cents as devuelto,
@@ -583,6 +585,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     dom: (r.det as { dom?: boolean }).dom === true, lugar: (r.det as { dom?: boolean }).dom === true ? await lugarMio(db(), userId, { opId: r.oid }) : null,
     respuestas: r.answers ?? [], seguro: typeof (r.det as { seguro?: unknown }).seguro === "boolean" ? (r.det as { seguro: boolean }).seguro : null, placa: r.placa, vin: r.vin,
     est: ["auto", "hogar"].includes(String((r.det as { rubro?: string }).rubro)) ? await txAcceso({ usuario: userId }, (c) => estadoEstimado(c, r.oid)) : null,
+    enPersona: r.lp_falta != null && !["salud", "pro"].includes(String((r.det as { rubro?: string }).rubro)) ? { falta: r.lp_falta, como: r.lp, cuando: r.lp_at } : null,
     garantia: r.warr?.m ? `${r.warr.m}|${r.warr.mi ?? 0}` : null, cant: cantidadMedidaDe(r.det),
     pre: (r.det as { pre?: { num: string; lo: number; hi: number } }).pre ?? null,
     pro: (r.det as { rubro?: string }).rubro === "pro" ? await (async () => { const z = r.det as { modo?: string; precio?: Bi; legal?: boolean }; const { totalDe } = await import("./total-escrito"); return { modo: z.modo ?? "oficina", precio: z.precio ?? { es: "", en: "" }, legal: !!z.legal, total: await totalDe(r.oid) }; })() : null,

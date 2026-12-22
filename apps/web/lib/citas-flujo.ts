@@ -6,6 +6,8 @@ import { ponerAcceso, qAcceso } from "./acceso-db";
 import { cobrarOperacion, devolverAlCancelar, soltarRetencion } from "./cobros";
 import { dineroAlNegocio, soltadaO, vistaSoltada, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
 import { cobrarLiquidacion, conEstimado, planLiquidar } from "./estimados";
+import { cerrarCita, finalMalo, marcarPagoLocal, type Cierre } from "./cita-cierre";
+import { esComoPago } from "./pago-local";
 import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, DIAS, type Q } from "./citas";
 
 /* La vida de una cita después de enviarla (Fase 3 · 3c; prototipo citaVals y Panel v2 reqRow/detBlocks k='cita'):
@@ -245,7 +247,7 @@ export type PasoCita = "confirmar" | "otra" | "nopuedo" | "llego" | "nollego" | 
   | "recibido" | "camino" | "llegue" | "empezar" | "listo" | "entregado" | "nadie";
 /* 21 dic (Auto D-3, cambio 5) · `millas`: el millaje de entrada que el taller anota al recibir el carro (opcional). Sale por registrarMillaje (lib/vehiculos.ts, la
    única puerta): resuelve el vehículo por la cita de ESTE negocio y no dice nada de él; una cita sin vehículo lo guarda solo en la cita (details.mi_in). */
-export async function citaPaso(negocio: string, numero: string, paso: PasoCita, actorId: string, alGuardar?: AlGuardar, millas?: number | null): Promise<ResC> {
+export async function citaPaso(negocio: string, numero: string, paso: PasoCita, actorId: string, alGuardar?: AlGuardar, millas?: number | null, cierre?: Cierre | null): Promise<ResC> {
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
   await vencerCitas({ negocio, numero });
   let despues: (() => Promise<void>) | null = null;
@@ -328,10 +330,10 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       }
       if (paso === "listo") { if (!["in", "work"].includes(d)) return ya; await pasa("ready", "ready"); despues = async () => { await avisarCliente(numero, autoDom ? "cita_listo_dom" : rubro === "auto" ? "cita_listo_auto" : "cita_listo"); }; return { ok: true }; }
       if (paso === "entregado") {
-        if (d !== "ready") return ya;
-        await c.query(`update operations set status = 'done', status_detail = 'done', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
+        if (d !== "ready" || !(await cerrarCita(c, o.id))) return ya; // D4 · cierra y deja su total final (lib/cita-cierre.ts)
         await ev(c, o.id, "done", "member", actorId, rubro === "auto" && !dom ? { es: "Entregó el carro", en: "Car handed back" } : { es: "Terminó la visita", en: "Visit finished" });
         await planLiquidar(c, o.id, "member", actorId);
+        if (esComoPago(cierre?.pago)) await marcarPagoLocal(c, o.id, cierre.pago, actorId); // D5 · si no quedaba nada por pagar en persona, no anota nada
         await (await import("./recordatorios-veh")).alEntregar(c, o.id); // D-4 · recordatorios del carro, en la misma transacción (cambio 18)
         despues = async () => { await cobrarLiquidacion(o.id); if (rubro === "auto") await avisarEntrega(o.id, numero); };
         return { ok: true };
@@ -344,6 +346,8 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       despues = async () => { await avisarCliente(numero, autoDom ? "cita_nadie_auto" : "cita_nadie"); };
       return { ok: true };
     }
+    // Un solo cierre: Auto y Hogar terminan con «entregado» o «recibí», nunca con los pasos de Belleza (el total y la liquidación van ahí).
+    if (rubro === "auto" || rubro === "hogar") return no("Esta cita se cierra cuando la entregas, no así.", "This booking closes when you hand it over, not this way.");
     if (paso === "llego") { if (o.detail) return ya; await c.query(`update operations set status_detail = 'live', updated_at = now() where id = $1::bigint`, [o.id]); await ev(c, o.id, "arrived", "member", actorId); return { ok: true }; }
     if (paso === "nollego") {
       if (o.detail) return ya;
@@ -353,8 +357,11 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       return { ok: true };
     }
     if (o.detail !== "live") return ya;
-    await c.query(`update operations set status = 'done', status_detail = 'done', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
+    const malo = finalMalo(cierre?.final, o.pay === "captured" || o.pay === "partially_refunded" ? o.dep : 0);
+    if (malo) return { ok: false, msg: malo };
+    if (!(await cerrarCita(c, o.id, cierre?.final ?? null))) return ya;
     await ev(c, o.id, "done", "member", actorId);
+    if (esComoPago(cierre?.pago)) await marcarPagoLocal(c, o.id, cierre.pago, actorId);
     return { ok: true };
   });
   if (r.ok && despues) await (despues as () => Promise<void>)();
@@ -459,8 +466,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
     }
     // Auto y Hogar: «Ya lo recogí» / «Todo bien»: la cita lista se cierra (lo pagado en el local no pasa por aquí).
     if (que === "recibi") {
-      if (o.status !== "confirmed" || o.detail !== "ready") return ya;
-      await c.query(`update operations set status = 'done', status_detail = 'done', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
+      if (o.status !== "confirmed" || o.detail !== "ready" || !(await cerrarCita(c, o.id))) return ya; // D4 · el mismo cierre que «entregado»
       await ev(c, o.id, "done", "user", userId, o.det?.rubro === "auto" && !aDom(o.det) ? { es: "Recogió el carro", en: "Picked up the car" } : { es: "Revisó el trabajo: todo bien", en: "Checked the work: all good" });
       await planLiquidar(c, o.id, "user", userId);
       await (await import("./recordatorios-veh")).alEntregar(c, o.id); // D-4 · recordatorios del carro, en la misma transacción (cambio 18)

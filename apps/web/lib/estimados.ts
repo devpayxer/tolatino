@@ -67,6 +67,7 @@ export type DineroCita = {
   base: number; credito: number; aprobado: number; final: number; dep: number;
   objetivo: number;          // lo aprobado que falta pagar (base + aprobado − crédito − depósito)
   retenido: number; cobrado: number; liberado: number; local: number; pagos: PagoCita[];
+  cierre: { tarjeta: number; local: number }; // al cerrar: lo que se cobra de lo retenido y lo que se le paga al negocio en persona
 };
 export type EstadoEstimado = { estimado: Estimado | null; extras: LineaEst[]; dinero: DineroCita; conEst: boolean };
 
@@ -89,13 +90,15 @@ export async function estadoEstimado(c: Q, opId: string): Promise<EstadoEstimado
       where e.operation_id = $1::bigint and e.status <> 'superseded' order by e.version desc limit 1`, [opId])).rows[0];
   const L = e ? await lineas(c, opId, e.id) : [];
   const X = await lineas(c, opId, null);
+  // Sin estimado cuenta lo reservado, sea cual sea la forma de cobrar (lo mismo que cita_total_final, 0582): regla() es para crear uno.
   const est: Estimado | null = e && L.length ? { v: e.v, st: e.st, rate: e.rate, partsBp: e.pbp, base: e.base, credit: e.credit, at: e.at, by: e.by, lineas: L, versiones: e.n } : null;
-  return { estimado: est, extras: X, dinero: await dineroDe(c, o, e ? { base: e.base, credit: e.credit } : regla(o), [...L, ...X]), conEst: conEstimado(o.det?.rubro, o.k) };
+  return { estimado: est, extras: X, dinero: await dineroDe(c, o, e ? { base: e.base, credit: e.credit } : { base: o.sub, credit: 0 }, [...L, ...X]), conEst: conEstimado(o.det?.rubro, o.k) };
 }
 
 async function dineroDe(c: Q, o: Op, r: { base: number; credit: number }, L: LineaEst[]): Promise<DineroCita> {
-  const P = (await c.query<{ kind: string; seq: number; st: string; held: number | null; amount: number; refunded: number; l4: string | null; brand: string | null }>(
-    `select kind, seq, status as st, held_cents as held, amount_cents as amount, refunded_cents as refunded, card_last4 as l4, card_brand as brand
+  const P = (await c.query<{ kind: string; seq: number; st: string; held: number | null; amount: number; refunded: number; l4: string | null; brand: string | null; vieja: boolean }>(
+    `select kind, seq, status as st, held_cents as held, amount_cents as amount, refunded_cents as refunded, card_last4 as l4, card_brand as brand,
+            exists (select 1 from hold_renewals h where h.payment_id = payments.id and h.status in ('done', 'failed')) as vieja
        from payments where operation_id = $1::bigint order by created_at, id`, [o.id])).rows;
   const ap = L.filter((l) => l.dec === "ok"), regulares = ap.filter((l) => !l.extra);
   const credito = regulares.length ? r.credit : 0;
@@ -107,8 +110,10 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number }, L: Lin
   const liberado = vivos.reduce((n, p) => n + (p.st === "released" ? p.held ?? p.amount : ["captured", "partially_refunded", "refunded"].includes(p.st) ? Math.max(0, (p.held ?? p.amount) - p.amount) : 0), 0);
   const tarjeta = (await tarjetaDe(o.biz)).on;
   const objetivo = Math.max(0, r.base - credito + aprobado - dep);
-  const local = o.status === "done" ? Math.max(0, final - dep - cobrado) : Math.max(0, objetivo - retenido - cobrado);
-  return { tarjeta, base: r.base, credito, aprobado, final, dep, objetivo, retenido, cobrado, liberado, local,
+  // Cerrada: la cuenta de cita_en_persona (0582), la misma que leen el cliente, el panel y el Super Admin.
+  const local = o.status === "done" ? Number((await c.query<{ n: number | null }>(`select cita_en_persona($1::bigint) as n`, [o.id])).rows[0]?.n ?? 0) : Math.max(0, objetivo - retenido - cobrado);
+  const falta = Math.max(0, final - dep - cobrado), enTarjeta = Math.min(falta, vivos.filter((p) => p.st === "held" && !p.vieja).reduce((n, p) => n + (p.held ?? p.amount), 0));
+  return { tarjeta, base: r.base, credito, aprobado, final, dep, objetivo, retenido, cobrado, liberado, local, cierre: { tarjeta: enTarjeta, local: falta - enTarjeta },
     pagos: P.map((p) => ({ kind: p.kind, seq: p.seq, st: p.st, retenido: p.held ?? p.amount, cobrado: ["captured", "partially_refunded", "refunded"].includes(p.st) ? p.amount : 0, tarjeta: p.l4 ? `${p.brand ?? ""} ·· ${p.l4}` : null })) };
 }
 

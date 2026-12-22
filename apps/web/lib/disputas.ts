@@ -219,6 +219,26 @@ export async function evidenciaDe(disputa: string, staffId?: string | null): Pro
 /* 9k · Los archivos de la evidencia (L357, L393): el recibo en PDF, la conversación con el cliente (sin teléfonos) y la constancia de entrega (la línea
    de tiempo y la dirección). La foto de la entrega se suma cuando el Repartidor la tome (no existe todavía: LAUNCH). Cada archivo queda en
    dispute_evidence (sha256, bytes) y, si el almacén está, en el privado (privado/disputas/…; nunca por /medios). Idempotente por su sha256. */
+/* 22 dic (D4) · Las líneas del recibo de una cita: lo reservado (si el estimado no lo reemplazó), cada línea aprobada en lo final y sin su impuesto, y el descuento del
+   diagnóstico o la visita. Subtotal = total − impuesto, siempre; si algo no se explica con las líneas (el precio final de un «desde»), va dicho como ajuste. */
+async function reciboCita(op: string, L: { q: number; n: string; t: number }[], staffId: string | null | undefined): Promise<{ lineas: string[]; sub: number; pie: string[] } | null> {
+  const o = (await qAcceso<{ total: number; tax: number; base: number | null; credit: number; cierra: boolean; app: number; falta: number | null }>(quienDisp(staffId),
+    `select o.total_cents as total, o.tax_cents as tax, e.base_cents as base, coalesce(e.credit_cents, 0) as credit, o.status = 'done' and o.status_detail = 'done' as cierra, cita_en_persona(o.id) as falta,
+            coalesce((select sum(p.amount_cents) from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded', 'refunded')), 0)::int as app
+       from operations o left join lateral (select x.base_cents, x.credit_cents from estimates x where x.operation_id = o.id and x.status <> 'superseded' order by x.version desc limit 1) e on true
+      where o.id = $1::bigint and o.kind = 'appointment'`, [op])).rows[0];
+  if (!o) return null;
+  const E = o.cierra ? (await db().query<{ n: string; t: number; extra: boolean }>(
+    `select l.title->>'es' as n, l.is_extra as extra, (coalesce(l.final_cents, l.line_total_cents) - case when l.line_total_cents > 0 then round(l.tax_cents::numeric * coalesce(l.final_cents, l.line_total_cents) / l.line_total_cents) else 0 end)::int as t
+       from estimate_lines l where l.operation_id = $1::bigint and l.decision = 'ok' and (l.is_extra or l.estimate_id = (select x.id from estimates x where x.operation_id = $1::bigint and x.status <> 'superseded' order by x.version desc limit 1)) order by l.is_extra, l.sort, l.id`, [op])).rows : [];
+  const reemplaza = o.cierra && o.base === 0, F: [string, number][] = [...(reemplaza ? [] : L.map((x): [string, number] => [`${x.q} x ${x.n}`, x.t])), ...E.map((x): [string, number] => [`1 x ${x.n} (${x.extra ? "approved extra / extra aprobado" : "approved / aprobado"})`, x.t])];
+  if (o.credit && E.some((x) => !x.extra)) F.push(["Visit or diagnosis credited / Se descuenta la visita o el diagnóstico", -o.credit]);
+  const sub = o.total - o.tax, dif = sub - F.reduce((n, [, t]) => n + t, 0);
+  if (dif && !L.length && !reemplaza) F.unshift(["Booked service / Servicio reservado", dif]);
+  else if (dif) F.push(["Adjustment to the final price / Ajuste al precio final", dif]);
+  const m = (n: number) => (n < 0 ? `-${money(-n)}` : money(n));
+  return { lineas: F.map(([n, t]) => `${n}  ${m(t)}`), sub, pie: [`Card payments in the app / Tarjeta en la app: ${money(o.app)}`, ...(o.falta ? [`Due to the business in person / Se le paga al negocio en persona: ${money(o.falta)}`] : [])] };
+}
 type Archivo = { kind: "recibo" | "conversacion" | "entrega" | "foto_entrega"; cuerpo: Buffer; nombre: string; mime?: "application/pdf" | "image/jpeg" };
 const TEL = /\+?1?\s*\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}/g;
 export async function archivosEvidencia(disputa: string, staffId?: string | null): Promise<Archivo[]> {
@@ -231,6 +251,8 @@ export async function archivosEvidencia(disputa: string, staffId?: string | null
        from disputes d join operations o on o.id = d.operation_id join businesses b on b.id = o.business_id where d.id = $1::bigint`, [disputa])).rows[0];
   if (!o) return [];
   const L = (await db().query<{ q: number; n: string; t: number }>(`select qty as q, coalesce(linea_nombre(item_id, name, operation_id) ->> 'es', name::text, '') as n, line_total_cents as t from operation_lines where operation_id = $1::bigint order by id`, [o.op]).catch(() => ({ rows: [] as { q: number; n: string; t: number }[] }))).rows;
+  // 22 dic (D4) · Una cita cobra lo reservado, lo aprobado del estimado y de «algo más», menos el descuento: el recibo lleva esas líneas y cuadra con su total final.
+  const cita = await reciboCita(o.op, L, staffId);
   const M = (await qAcceso<{ quien: string; t: string; at: string }>(quienDisp(staffId), 
     `select case when m.sender = 'user' then 'Cliente' when m.compa then 'Asistente del negocio' else 'Negocio' end as quien, coalesce(m.body, '') as t,
             to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI "UTC"') as at
@@ -238,9 +260,9 @@ export async function archivosEvidencia(disputa: string, staffId?: string | null
   const usd = money;
   const recibo = pdfTexto(`Receipt / Recibo · ${o.negocio} · #${o.num}`, [
     `Customer / Cliente: ${e.cliente}`, `Date / Fecha: ${e.comprado ?? e.fecha}`, "",
-    ...(L.length ? L.map((x) => `${x.q} x ${x.n}  ${usd(x.t)}`) : [e.producto]), "",
-    `Subtotal: ${usd(o.sub)}`, ...(o.tax ? [`Tax / Impuesto: ${usd(o.tax)}`] : []), ...(o.env ? [`Delivery / Envío: ${usd(o.env)}`] : []), ...(o.tip ? [`Tip / Propina: ${usd(o.tip)}`] : []),
-    `Total: ${usd(o.total)}`, "", `${o.negocio}${o.dir ? ` · ${o.dir}` : ""}`, "Paid through To'Latino (card processed by Stripe).",
+    ...(cita ? cita.lineas : L.length ? L.map((x) => `${x.q} x ${x.n}  ${usd(x.t)}`) : [e.producto]), "",
+    `Subtotal: ${usd(cita ? cita.sub : o.sub)}`, ...(o.tax ? [`Tax / Impuesto: ${usd(o.tax)}`] : []), ...(o.env ? [`Delivery / Envío: ${usd(o.env)}`] : []), ...(o.tip ? [`Tip / Propina: ${usd(o.tip)}`] : []),
+    `Total: ${usd(o.total)}`, ...(cita ? cita.pie : []), "", `${o.negocio}${o.dir ? ` · ${o.dir}` : ""}`, "Paid through To'Latino (card processed by Stripe).",
   ]);
   const conversacion = pdfTexto(`Customer communication / Conversación · #${o.num}`, M.length ? M.map((m) => `[${m.at}] ${m.quien}: ${m.t.replace(TEL, "[teléfono]")}`)
     : ["No messages between the customer and the business for this order. / Sin mensajes entre el cliente y el negocio en este pedido."]);
