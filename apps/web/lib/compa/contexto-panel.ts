@@ -67,7 +67,7 @@ export async function contextoPanel(userId: string, negocio: string, lang: Lang)
   const ve = (p: string) => puedeAbrir(partes, p), pay = ve("pay");
   // P-2 · Los encargos con fecha van aparte de lo de hoy: solo cuántos, nunca el texto ni la foto.
   const [ord, enc, msg] = await Promise.all([
-    ve("ord") ? db().query<{ n: number }>(`select count(*)::int as n from operations o where business_id = $1 and kind <> 'tickets' and status in ('pending', 'change_proposed') and not exists (select 1 from operation_encargos e where e.operation_id = o.id)`, [m.id]) : null,
+    ve("ord") ? db().query<{ n: number }>(`select count(*)::int as n from operations o where business_id = $1 and kind <> 'tickets' and status in ('pending', 'change_proposed') and not exists (select 1 from operation_encargos e where e.operation_id = o.id and not e.mayoreo)`, [m.id]) : null,
     ve("ord") && m.cat === "NEG-FOOD" ? db().query<{ pend: number; prox: number }>(
       `select count(*) filter (where o.status = 'pending' and o.respond_by > now())::int as pend, count(*) filter (where o.status = 'confirmed')::int as prox
          from operation_encargos e join operations o on o.id = e.operation_id where e.business_id = $1 and o.kind = 'order' and o.status in ('pending', 'confirmed')`, [m.id]) : null,

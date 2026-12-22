@@ -43,6 +43,7 @@ import { cargoDrive, claveDrive, pedidoParaDrive, reglaDriveVistaVale } from "./
      centavos que vio la persona; lo que suman las opciones va DENTRO del precio por unidad o por libra (unit_price_cents), así que el estimado, la
      retención, el pesaje (final_cents) y lo que no hubo ($0) lo llevan solos. La nota de la línea (lib/nota-linea.ts) es para quien corta: no la ve el
      equipo ni el repartidor. El sustituto hereda la nota, no las opciones. Las existencias se suman por artículo. Guardián opcionesMercado.
+   - P-3 · Lo que se vende por caja (item_mayoreo) y los pedidos de mayoreo (operations.mayoreo) son de lib/mayoreo.ts: aquí no se piden, no vencen ni se cambian.
    - Todo idempotente; candado por negocio; cada paso queda en operation_events. */
 type Bi = { es: string; en: string };
 type Q = PoolClient | ReturnType<typeof db>;
@@ -102,10 +103,10 @@ export async function opcionesMercado(negocio: string, userId: string | null): P
   const b = await base(c, negocio);
   if (!b || b.cat !== "NEG-MERC" || !(b.mods ?? []).includes("pedidos") || (b.off ?? {}).menu || (b.off ?? {}).pedidos) return null;
   const r = (await c.query<{ sub_default: OpcionesMerc["sub"]; slot_cap: number; ebt: boolean }>(`select sub_default, slot_cap, ebt from retail_settings where business_id = $1`, [negocio])).rows[0];
-  const P = (await c.query<{ id: string; name: Bi; cents: number; k: string; tax: number; foto: string | null; puede: boolean; edad: number; g: unknown }>(
+  const P = (await c.query<{ id: string; name: Bi; cents: number; k: string; tax: number; foto: string | null; puede: boolean; edad: number; g: unknown; caja: boolean }>(
     `select i.id::text, i.name, coalesce(oferta_precio(i.id, $3::uuid), i.price_cents) as cents, coalesce(i.shop_kind, 'unid') as k, tasa_articulo(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, i.photos[1] as foto, i.age_min as edad,
             (i.sell and not i.in_store_only and ${alcoholOkSql("i")} and i.status = 'live' and not ${AGOTADO_SQL("i", "$2")}) as puede,
-            ${GRUPOS_MERC_SQL("i")} as g
+            ${GRUPOS_MERC_SQL("i")} as g, exists (select 1 from item_mayoreo im where im.item_id = i.id and im.enabled) as caja
        from items i ${VENTA_NEGOCIO_SQL("$1")} where i.business_id = $1 and i.module = 'shop' and i.removed_at is null order by i.sort, i.id limit 200`, [negocio, b.tz, userId])).rows;
   const T = await tarjetaDe(negocio);
   const d = userId ? await dirEntrega(c, userId, negocio, b.zone_mi, null) : null;
@@ -114,7 +115,7 @@ export async function opcionesMercado(negocio: string, userId: string | null): P
     pk: b.pickup, env: b.delivery, fee: b.fee_cents, free: b.free_over_cents, min: b.min_order_cents, zona: b.zone_mi, sub: r?.sub_default ?? "call", ebt: !!r?.ebt, tarjeta: T.on,
     cargos: await reglaCargos(c, b.city).then(({ comisionBp: _c, ...x }) => x),
     dias: await franjas(c, negocio, r?.slot_cap ?? 6),
-    prods: P.map(({ g, ...x }) => { const grp = gruposMerc(g); return { ...x, puede: x.puede && !sinOpciones(grp), opc: opcVieja(grp), grp, nota: x.k === "peso" || grp.length > 0 }; }),
+    prods: P.map(({ g, caja, ...x }) => { const grp = gruposMerc(g); return { ...x, puede: x.puede && !caja && !sinOpciones(grp), opc: opcVieja(grp), grp, nota: x.k === "peso" || grp.length > 0 }; }),
     dir: d ? { id: d.id, label: d.label, street: d.street, mi: d.mi, dentro: d.dentro } : null,
   };
 }
@@ -170,16 +171,17 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     if (fr.lleno) { await c.query("rollback"); return no("Esa franja ya está llena. Elige otra hora.", "That slot is full. Pick another time."); }
     // Productos: precio, impuesto y si se puede pedir los decide el servidor (lo que vino del teléfono solo dice cuál y cuánto).
     const ids = [...new Set(lineas.map((l) => String(l?.item ?? "")).filter((x) => ID.test(x)))];
-    const I = (await c.query<{ id: string; name: Bi; cents: number; k: string; tax: number; puede: boolean; g: unknown; stk: string; left: number }>(
+    const I = (await c.query<{ id: string; name: Bi; cents: number; k: string; tax: number; puede: boolean; g: unknown; stk: string; left: number; caja: boolean }>(
       `select i.id::text, i.name, coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) as cents, coalesce(i.shop_kind, 'unid') as k, tasa_articulo(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, i.stock_mode as stk, ${QUEDAN_SQL("i", "$3")} as left,
               (i.sell and not i.in_store_only and ${alcoholOkSql("i")} and i.status = 'live' and not ${AGOTADO_SQL("i", "$3")}) as puede,
-              ${GRUPOS_MERC_SQL("i")} as g
+              ${GRUPOS_MERC_SQL("i")} as g, exists (select 1 from item_mayoreo im where im.item_id = i.id and im.enabled) as caja
          from items i ${VENTA_NEGOCIO_SQL("$1")} where i.business_id = $1 and i.module = 'shop' and i.removed_at is null and i.id = any($2::bigint[]) for update of i`, [b.id, ids, b.tz, userId])).rows;
     const L: { it: (typeof I)[number]; q: number; peso: boolean; unit: number; tot: number; ops: ElegidaMerc[]; nota: string | null }[] = [];
     const cuenta = new Map<string, number>(); // P-1 · lo pedido de cada artículo con existencias, sumando todas sus líneas
     for (const [n, l] of lineas.entries()) {
       const it = I.find((x) => x.id === String(l?.item ?? ""));
       if (!it) { await c.query("rollback"); return no("Un producto de tu pedido ya no está. Revisa tu pedido.", "A product in your order is no longer available. Check your order."); }
+      if (it.caja) { await c.query("rollback"); return no(`«${it.name.es}» ahora se vende por caja: quítalo de este pedido y pídelo al por mayor.`, `“${it.name.en || it.name.es}” is now sold by the case: remove it from this order and order it wholesale.`); }
       const G = gruposMerc(it.g);
       if (!it.puede || sinOpciones(G)) { await c.query("rollback"); return no(`«${it.name.es}» no se puede pedir ahora. Quítalo de tu pedido.`, `“${it.name.en || it.name.es}” cannot be ordered now. Remove it from your order.`); }
       const q = Number(l.q);
@@ -425,7 +427,7 @@ const INVENTARIO_VUELVE_SQL = (ops: string) => `update items i set stock_left = 
 export async function vencerMercado(f: { negocio?: string; numero?: string }) {
   const w = f.negocio ? "o.business_id = $1" : f.numero ? "o.number = $1" : "true", v = f.negocio ? [f.negocio] : f.numero ? [f.numero] : [];
   const exp = (await db().query<{ id: string; number: string }>(
-    `with e as (update operations o set status = 'expired', updated_at = now() where o.kind = 'market_order' and o.status = 'pending' and o.respond_by <= now() and ${w} returning o.id, o.number),
+    `with e as (update operations o set status = 'expired', updated_at = now() where o.kind = 'market_order' and not o.mayoreo and o.status = 'pending' and o.respond_by <= now() and ${w} returning o.id, o.number),
           inv as (${INVENTARIO_VUELVE_SQL("select e.id from e")})
      select e.id::text, e.number from e`, v)).rows;
   // 9v (quinta tanda) · {dinero} de merc_exp (0222): lo que de verdad pasó con la retención (la que no se soltó alerta hold_stuck al equipo).
@@ -519,7 +521,7 @@ async function repartoDe(opId: string, numero: string, negocio: string, status: 
 async function opDe(c: Q, numero: string, filtro: { userId?: string; negocio?: string }, lock = false) {
   return (await c.query<{ id: string; status: string; detail: string | null; mode: string; bid: string; uid: string; pay: string; det: Record<string, unknown>; driver: string | null }>(
     `select id::text, status, status_detail as detail, mode, business_id as bid, user_id::text as uid, pay_mode as pay, details as det, driver_id::text as driver from operations
-      where number = $1 and kind = 'market_order' and ($2::uuid is null or user_id = $2::uuid) and ($3::text is null or business_id = $3)${lock ? " for update" : ""}`,
+      where number = $1 and kind = 'market_order' and not mayoreo and ($2::uuid is null or user_id = $2::uuid) and ($3::text is null or business_id = $3)${lock ? " for update" : ""}`,
     [numero, filtro.userId ?? null, filtro.negocio ?? null])).rows[0] ?? null;
 }
 
@@ -660,7 +662,7 @@ export async function mercadoHoy(negocio: string): Promise<FilaMerc[]> {
             coalesce((o.details->>'est_cents')::int, o.total_cents) as est, case when o.status = 'pending' then ${ISO("o.respond_by")} end as vence,
             (select d.display_name from delivery_drivers d where d.id = o.driver_id) as rep
        from operations o join users u on u.id = o.user_id join cities ci on ci.id = o.city_id
-      where o.business_id = $1 and o.kind = 'market_order' and (o.status in ('pending', 'confirmed') or (o.status = 'done' and o.done_at > now() - interval '12 hours'))
+      where o.business_id = $1 and o.kind = 'market_order' and not o.mayoreo and (o.status in ('pending', 'confirmed') or (o.status = 'done' and o.done_at > now() - interval '12 hours'))
       order by o.status = 'pending' desc, o.scheduled_at limit 30`, [negocio])).rows;
 }
 
@@ -800,7 +802,7 @@ export async function noHay(negocio: string, numero: string, linea: string, sust
     if (sustituto) {
       const s = (await c.query<{ name: Bi; cents: number; tax: number; k: string }>(
         `select name, coalesce(oferta_precio(id, $3::uuid), price_cents) as cents, tasa_articulo(items.id, (select nb.city_id from businesses nb where nb.id = items.business_id))::float as tax, coalesce(shop_kind, 'unid') as k from items ${VENTA_NEGOCIO_SQL("$2")}
-          where id = $1::bigint and business_id = $2 and module = 'shop' and removed_at is null and status = 'live' and sell and not in_store_only
+          where id = $1::bigint and business_id = $2 and module = 'shop' and removed_at is null and status = 'live' and sell and not in_store_only and not exists (select 1 from item_mayoreo im where im.item_id = items.id and im.enabled)
             and (not ${esAlcoholSql("items")} or (exists (select 1 from operations x where x.id = $4::bigint and x.alcohol) and ${alcoholOkSql("items")}))`, [sustituto, negocio, o.uid, o.id])).rows[0];
       // 9al-5 · De 21+ solo un alcohol que la base deja vender y en un pedido que ya lleva alcohol (el cliente lo acepta y, al aceptarlo, el pedido entero
       // vuelve a pasar por LA decisión: decidirSustituto). Nunca alcohol en un pedido sin alcohol (su cobro no salió a nombre del negocio).

@@ -18,12 +18,12 @@ export const TIPO_COMISION: Record<string, Bi> = {
   bol: { es: "boletos", en: "tickets" }, apt: { es: "apartados y layaway", en: "holds and layaway" }, rsv: { es: "reservaciones de mesa", en: "table reservations" },
   plan: { es: "planes del hogar", en: "home plans" }, renta: { es: "rentas", en: "rentals" }, fiesta: { es: "depósitos de fiestas", en: "party deposits" },
   viaje: { es: "viajes, envíos y mudanzas", en: "trips, shipping and moving" }, noche: { es: "reservas de la noche", en: "nightlife bookings" },
-  insc: { es: "inscripciones", en: "enrollments" }, evp: { es: "eventos privados", en: "private events" },
+  insc: { es: "inscripciones", en: "enrollments" }, evp: { es: "eventos privados", en: "private events" }, mayor: { es: "pedidos al por mayor", en: "wholesale orders" },
 };
 // Qué operaciones cobra cada comisión (operations.kind) y, para las de pedidos, qué categoría de negocio las tiene.
 const OPS: Record<string, string[]> = {
   ped: ["order"], merc: ["market_order"], cita: ["appointment", "quote", "visit"], bol: ["tickets"], apt: ["hold"], rsv: ["table"], plan: ["plan"], renta: ["rental"],
-  fiesta: ["party"], viaje: ["trip", "shipment"], noche: ["night"], insc: ["enrollment"], evp: ["private_event"],
+  fiesta: ["party"], viaje: ["trip", "shipment"], noche: ["night"], insc: ["enrollment"], evp: ["private_event"], mayor: [], // P-3 · mayor: los mayoristas (es_mayorista), vendan ya o no
 };
 const CAT: Record<string, string> = { ped: "NEG-FOOD", merc: "NEG-MERC" };
 const pct = (bp: number) => `${(bp / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })} %`;
@@ -62,12 +62,12 @@ async function faltan(x: Cambio, k: string): Promise<{ id: string; nombre: strin
   return (await qAcceso<{ id: string; nombre: string; city: string }>({ sistema: "comision-aviso" },
     `select b.id, b.name as nombre, b.city_id as city from businesses b join stripe_accounts a on a.business_id = b.id and a.charges_enabled
       where b.status = 'active' and ($1::text is null or b.city_id = $1::text)
-        and (b.category_id = any($2::text[]) or exists (select 1 from operations o where o.business_id = b.id and o.kind = any($3::text[])))
+        and (b.category_id = any($2::text[]) or exists (select 1 from operations o where o.business_id = b.id and o.kind = any($3::text[])) or $6::boolean and es_mayorista(b.id))
         -- Un cambio de fee_rules de pedidos no toca una ciudad con Márgenes propios (ahí la comisión de pedidos es la de su regla).
         and not ($4::boolean and (select comision_bp from margen_vigente(b.city_id)) is not null)
         and not exists (select 1 from notif_once n where n.key = $5::text || b.id)
       order by b.id limit ${TANDA}`,
-    [x.ciudad, cats, ops, x.fuente === "fee" && (kind === "ped" || kind === "merc"), k])).rows;
+    [x.ciudad, cats, ops, x.fuente === "fee" && (kind === "ped" || kind === "merc"), k, kind === "mayor"])).rows;
 }
 
 /* Manda lo que falta de un cambio (o de todos los programados). Devuelve cuántos negocios quedaron avisados en esta vuelta. Nunca lanza por un negocio. */

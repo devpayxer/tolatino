@@ -36,7 +36,7 @@ export async function agendaEncargos(negocio: string, fecha: string | null = nul
             e.modo = 'delivery' as dlv, o.details->'to'->>'zip' as zip, (o.details->'to'->>'mi')::float as mi, to_char(o.ready_at at time zone c.timezone, 'HH24:MI') as sale,
             (select d.display_name from delivery_drivers d where d.id = o.driver_id and d.business_id = o.business_id) as rep, o.scheduled_at + interval '${FRANJA_MIN} minutes' <= now() as tarde
        from operation_encargos e join operations o on o.id = e.operation_id join users u on u.id = o.user_id join cities c on c.id = o.city_id
-      where e.business_id = $1 and (o.status = 'pending' and o.respond_by > now() or o.status = 'confirmed' or $2::date is not null and o.status = 'done')
+      where e.business_id = $1 and not e.mayoreo and (o.status = 'pending' and o.respond_by > now() or o.status = 'confirmed' or $2::date is not null and o.status = 'done')
         and ($2::date is null or e.fecha = $2::date) order by e.fecha, o.scheduled_at, o.id limit ${TOPE + 1}`, [negocio, f])).rows;
   const L = R.slice(0, TOPE), ids = L.map((x) => x.id);
   const [ls, per, cu, pend] = await Promise.all([
@@ -64,7 +64,7 @@ export async function agendaEncargos(negocio: string, fecha: string | null = nul
 /* Cuántos encargos esperan respuesta (aparte de los pedidos de hoy: pedidos › pedidosPendientes). */
 export async function encargosPendientes(negocio: string): Promise<number> {
   return (await db().query<{ n: number }>(
-    `select count(*)::int as n from operation_encargos e join operations o on o.id = e.operation_id where e.business_id = $1 and o.status = 'pending' and o.respond_by > now()`, [negocio])).rows[0]?.n ?? 0;
+    `select count(*)::int as n from operation_encargos e join operations o on o.id = e.operation_id where e.business_id = $1 and not e.mayoreo and o.status = 'pending' and o.respond_by > now()`, [negocio])).rows[0]?.n ?? 0;
 }
 /* Los ajustes: la regla de cada producto y los del negocio, con los topes de Configuración (la pantalla los enseña; la acción los vuelve a mirar). */
 export type AjustesEncargo = { on: boolean; items: Record<string, ReglaItem & { on: boolean }>; cupoDia: number | null; diasMax: number; efectivo: boolean; topes: { leadMin: number; leadMax: number; diasMax: number; responderH: number } };
