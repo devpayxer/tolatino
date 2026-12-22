@@ -8,6 +8,7 @@
 - Hogar tiene 58 subcategorías en 10 familias y 586 servicios sugeridos, ya cargados. El camino principal funciona de punta a punta [V]: reservar una visita, confirmar, ir, mandar el precio,
   aprobar, «algo más» y terminar; también la urgencia y empezar o cancelar un plan mensual.
 - No está al nivel de Auto. Hay cuentas mal hechas, callejones sin salida y promesas que nadie cumple, y casi nada de lo que ya sabe el catálogo (preguntas, medidas, avisos) llega a la pantalla.
+- Lo que también le pasa a Auto (D1, D2, D4, D5, S3, S4, S5, S9) no espera: va antes, en su propia subida (`citas-dinero-salidas.md`).
 - Se termina en ocho mandatos. El primero arregla el dinero y las promesas; el último es el cierre, como el mandato E de Auto.
 
 ## 1. Lo que está mal hoy (va primero)
@@ -20,7 +21,7 @@
 | D3 | Lo que se cobra por medida enseña un total falso: canaletas, «mínimo $600» y «total $9»; un hueco en la pared, «mínimo $150» y «total $3.50» [V] | `lib/visitas.ts` `calcularVisita` no pide cantidad ni aplica el mínimo |
 | D4 | El total final no se guarda: la visita cerrada en $248 sigue en $89 en Transacciones, en el 360 y en «Vendido hoy» [V] | `operations.total_cents` |
 | D5 | «Todo bien · pagar $269.70» no cobra: solo cierra. No se dice cómo se pagó ni hay recibo; el panel dice «Por cobrar» y el cliente «Pagado» [V] | `app/(app)/cita/[num]/EstimadoCliente.tsx` |
-| D6 | Un plan mensual de un negocio suspendido **se sigue cobrando** [L; se prueba en H-1] | `app/admin/acciones-negocios.ts:128`, `lib/planes.ts` `TOCA_PLAN` |
+| D6 | Un plan mensual de un negocio suspendido **se sigue cobrando** [L]. **Lo arregla Productos** en «lo vivo» (decisión DE), que va antes | `app/admin/acciones-negocios.ts:128`, `lib/planes.ts` `TOCA_PLAN` |
 
 ### Callejones sin salida
 | # | Qué pasa | Dónde |
@@ -90,7 +91,7 @@ se quedaron sin negocio.
 |---|---|---|
 | **Angi** | Dos caminos claros: precio a la vista y reservar, o pedir y comparar; la protección exige reservar y pagar en la app ([cómo funciona](https://www.angi.com/how-it-works), [reseña de Bob Vila](https://www.bobvila.com/articles/Angi-review/)) | H-2, H-3 |
 | **Thumbtack** | Si el profesional no llega: a la hora se puede reclamar y se devuelve todo; cancelar gratis hasta 24 h antes ([reservas inmediatas](https://help.thumbtack.com/article/manage-on-demand-bookings), [devoluciones](https://help.thumbtack.com/article/refund-policy-customers)) | H-1 |
-| **Thumbtack** | Una garantía con montos y plazos escritos: qué cubre, qué no y hasta cuándo avisar ([garantía](https://thumbtack.com/guarantee)) | H-3, sin poner dinero nuestro (decisión 5) |
+| **Thumbtack** | Una garantía con montos y plazos escritos: qué cubre, qué no y hasta cuándo avisar ([garantía](https://thumbtack.com/guarantee)) | H-3, sin poner dinero nuestro (decisión 4) |
 | **Housecall Pro** | Varias opciones en un presupuesto y el cliente elige; depósito fijo o en porcentaje antes de aprobar; lo aprobado pasa solo al trabajo ([opciones](https://help.housecallpro.com/en/articles/2883373-create-multi-option-estimates), [depósitos](https://help.housecallpro.com/en/articles/12151673-collect-deposits-on-estimates)) | H-4 |
 | **Housecall Pro** | Planes de servicio que se renuevan y avisos de programado, en camino y terminado ([planes](https://help.housecallpro.com/en/articles/2921514-how-to-sell-a-service-plan), [avisos](https://help.housecallpro.com/en/articles/7919484-settings-page-overview)) | H-5, H-6 |
 
@@ -108,7 +109,7 @@ hecha por nosotros. Lo que tendremos y ellas no juntan: español primero, precio
 | Daño | se reporta durante o después, con fotos; el negocio responde y To'Latino decide si no se ponen de acuerdo |
 | Cambia el precio | nada se hace sin aprobar; si no aprueba, paga solo lo ya aprobado |
 | Trabajo de varios días | varias visitas del mismo trabajo, con sus etapas y su avance |
-| Negocio suspendido o cerrado | los planes se detienen y no se cobra; las visitas por venir se avisan y se cancelan gratis; lo que está en curso termina, con la Ayuda abierta |
+| Negocio suspendido o cerrado | decisión DE: los planes se pausan y no se cobra; el cliente puede cancelar y recupera lo no recibido; lo ya aceptado se cumple. Se añade avisarle y que cancele gratis |
 | Licencia vencida | no recibe trabajos nuevos de ese oficio; al cliente con visita se le avisa y puede cancelar gratis |
 | Nadie responde | como hoy: vence y se vuelve a mandar; además se ofrecen otros |
 
@@ -120,16 +121,16 @@ aviso de pintura con plomo (casas de antes de 1978) y de asbesto. Las reglas rea
 
 | | Mandato | Qué deja hecho | Horas de trabajo | % tokens de la semana |
 |---|---|---|---|---|
-| **H-1** | El dinero y las salidas | D1 a D6, S3, S4, S6 a S10, todas las promesas de la sección 1 y los textos de carro o de un estado. D1 se revisa en toda categoría que use esa alta | 8 a 10 | 20 |
+| **H-1** | El dinero y las salidas | D3, S6, S7, S8, S10, cerrar las citas que nadie marcó, todas las promesas de la sección 1 y los textos de carro o de un estado (lo demás de la sección 1 ya subió antes) | 6 a 8 | 14 |
 | **H-2** | Pedir por oficio | preguntas, medidas, cantidad con su mínimo, unidades (pie lineal, cuadro de techo, yarda), opciones con precio, avisos; el pre-estimado y los 3 presupuestos con las preguntas de su oficio y entre negocios que hacen ese mismo trabajo; el buscador entiende el problema; llevarlo al taller en tapicería, herrería y electrodomésticos | 9 a 12 | 25 |
 | **H-3** | Confianza | licencias de Hogar por estado, seguro, garantía declarada (cuánto y qué cubre), en el alta, el panel, la ficha, el comparador y el filtro; «declarado» nunca pasa por «verificado»; pedir la garantía desde el trabajo | 6 a 8 | 15 |
 | **H-4** | Presupuesto formal y obra | antes o después de la visita; hasta 3 opciones, vigencia, depósito, descuento, monto fijo; varios días y visitas; etapas con su cobro; lista de tareas y fotos del avance; pre-estimado que se vuelve presupuesto | 10 a 12 | 25 |
 | **H-5** | Planes que se cumplen | semanal, cada dos semanas, mensual, trimestral y temporada; saltar, pausar y cancelar de los dos lados; la persona de siempre, si está | 6 a 8 | 15 |
-| **H-6** | Agenda y urgencias | reasignar, mover y cancelar lo confirmado; la pantalla se refresca sola; una sola hora en toda la cita; los 7 oficios de urgencia que faltan; qué hacer si no hay nadie; ficha del cliente con su casa | 7 a 9 | 18 |
+| **H-6** | Agenda y urgencias | la agenda del equipo completa; la pantalla se refresca sola; una sola hora en toda la cita; los 7 oficios de urgencia que faltan; qué hacer si no hay nadie; ficha del cliente con su casa | 6 a 8 | 16 |
 | **H-7** | Mi casa | la casa, sus equipos, historial de trabajos y recibos, garantías vivas y recordatorios (filtro, caldera, canaletas); el molde es «Mis vehículos» | 5 a 7 | 12 |
 | **H-8** | Cierre | alta por especialidad de punta a punta, «qué falta para vender», Super Admin a juego, una prueba por familia (10), ayuda ES/EN, comparación final, capturas en teléfono y computadora | 8 a 10 | 25 |
 
-**Total: 59 a 76 horas de trabajo y alrededor de semana y media de tokens (155 %).** Las horas salen de lo que tardaron de verdad los últimos mandatos (Catálogo abierto y la porción P, entre 5 y 8
+**Total: 56 a 73 horas de trabajo y alrededor de semana y media de tokens (147 %), más la subida previa de Auto y Hogar (7 a 9 horas, 15 a 18 %).** Las horas salen de lo que tardaron de verdad los últimos mandatos (Catálogo abierto y la porción P, entre 5 y 8
 horas cada uno). El porcentaje es una estimación, no una medida. Lo que manda el calendario son los tokens y los turnos de subida con Comida: **de una y media a dos semanas de reloj**.
 
 **Entre mandatos:** en serie, porque tocan las mismas piezas (`visitas.ts`, `citas-flujo.ts`, `estimados.ts`, `solicitudes.ts`); H-3 y H-5 pueden ir a la vez que otro. Dinero, permisos y
@@ -144,14 +145,13 @@ lectura del inglés → H-8. Error de hidratación en `/c/hogar` (visto una vez)
 | # | Pregunta | Recomendación |
 |---|---|---|
 | 1 | ¿Qué frecuencias tienen los planes y cuándo se cobran? | Semanal, cada dos semanas, mensual, trimestral y por temporada. Se cobra **cada visita hecha**, no el mes por adelantado: nadie paga lo que no recibió |
-| 2 | Si suspendemos un negocio, ¿qué pasa con lo suyo? | Los planes se detienen, las visitas por venir se cancelan gratis con aviso, y lo que está en curso termina |
-| 3 | Si el técnico no llega, ¿cuándo puede reclamar el cliente? | A los 60 minutos de terminada la franja: cancela sin costo y vuelve lo pagado (igual que Thumbtack) |
-| 4 | ¿Se cobran por etapas los trabajos grandes? | Sí: depósito con el tope de su estado y hasta 4 etapas, cada una cobrada cuando el cliente la aprueba |
-| 5 | ¿To'Latino pone dinero en una garantía propia, como Angi y Thumbtack? | **No al abrir.** La garantía es la del negocio, escrita y reclamable desde la app. La nuestra necesita seguro y abogado; se decide con datos |
-| 6 | ¿Quién sale en una urgencia? | Primero los Pro. Si no hay ninguno cerca, los gratis que atienden 24 h, para llamarlos. Una emergencia nunca debe acabar en «nadie» |
-| 7 | ¿Se exige licencia para aparecer? | Solo donde la regla del estado lo diga. En lo demás se enseña «declarada» o «verificada», y nunca una por la otra |
-| 8 | ¿Se puede llevar el mueble o el aparato al taller? | Sí, en tapicería, herrería y electrodomésticos, con lo que ya usa Auto |
-| 9 | ¿Ver al técnico moverse en el mapa? | No por ahora: aviso de «en camino» con hora estimada. El mapa pide compartir ubicación todo el camino; se decide después de abrir |
+| 2 | Si el técnico no llega, ¿cuándo puede reclamar el cliente? | A los 60 minutos de terminada la franja: cancela sin costo y vuelve lo pagado (igual que Thumbtack) |
+| 3 | ¿Se cobran por etapas los trabajos grandes? | Sí: depósito con el tope de su estado y hasta 4 etapas, cada una cobrada cuando el cliente la aprueba |
+| 4 | ¿To'Latino pone dinero en una garantía propia, como Angi y Thumbtack? | **No al abrir.** La garantía es la del negocio, escrita y reclamable desde la app. La nuestra necesita seguro y abogado; se decide con datos |
+| 5 | ¿Quién sale en una urgencia? | Primero los Pro. Si no hay ninguno cerca, los gratis que atienden 24 h, para llamarlos. Una emergencia nunca debe acabar en «nadie» |
+| 6 | ¿Se exige licencia para aparecer? | Solo donde la regla del estado lo diga. En lo demás se enseña «declarada» o «verificada», y nunca una por la otra |
+| 7 | ¿Se puede llevar el mueble o el aparato al taller? | Sí, en tapicería, herrería y electrodomésticos, con lo que ya usa Auto |
+| 8 | ¿Ver al técnico moverse en el mapa? | No por ahora: aviso de «en camino» con hora estimada. El mapa pide compartir ubicación todo el camino; se decide después de abrir |
 
 ## 9. Cuándo está terminada
 Los siete puntos del cierre por categoría (`categorias-por-subcategoria.md`), las 10 familias probadas de punta a punta, ninguna promesa sin quien la cumpla, y tu OK.
