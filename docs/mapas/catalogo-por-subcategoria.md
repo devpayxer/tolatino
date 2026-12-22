@@ -41,6 +41,15 @@ Disparadores de la 0519 (todos `check_violation`, 23514; prueba `pruebas/e2e/cat
 | `items_plantilla_sin_precio` | `items` before insert / update of status, sell, price_cents, template_id, module, removed_at, `when template_id is not null and module in ('menu','shop')` | un plato o producto de plantilla sin quitar no puede quedar `status = 'live'` y `sell` con `price_cents <= 0` (se rechaza, no se corrige). No usa `status = 'hidden'` (eso es «lo ocultó To'Latino»). `PLATO_VIVO` y `PRODUCTO_MERCADO_VIVO` lo repiten (CA-2a: `not (template_id is not null and price_cents <= 0)`, en toda categoría) |
 Orden de bloqueos (cambio 7 de la revisión): categoría → familia → subcategoría → perfil → plantilla.
 
+**22 dic (0532–0534, CA-7a porción P, decisiones DG y DH): el control.**
+- `license_rules (license_class, scope 'US'|estado, kind, status)`: qué licencia cumple una clase (`service_templates.license_need`). Hoy solo `licor` en PA; sin fila para el estado ni para 'US' = no se cumple. `license_kind_categories`: una licencia en varias categorías (la mantiene un disparador desde `license_kinds`). `licenses.expires_on`: la pone el equipo al verificar (`status = 'valid'` y `checked_at` nuevo en la misma escritura); cambiar el número la borra.
+- `permiso_vigente(negocio, clase, momento default now(), estado default null) → boolean`: licencia del negocio (`member_id` nulo), `valid`, sin vencer en la fecha de su ciudad, del estado del negocio. `licor` lo decide `alcohol_licencia_vigente`.
+- `articulo_permitido(negocio, plantilla, subcategoría, creado) → boolean` (0533): plantilla de permiso = `permiso_vigente`; de abogado = encendida; `subcategory_profiles.control = 'permiso'` con su `license_need` (lo publicado antes de `control_at` sigue hasta `control_grace_until`, nulo = sin plazo); sin subcategoría en un negocio con todas las suyas en permiso, las de él.
+- `CONTROL_OK(i)` (`lib/visible-publico.ts`) es el cortocircuito (`plantillas_con_control()`, `subcategorias_en_permiso()` y `negocio_en_permiso(negocio)`, en plpgsql para no cargar el plan de las listas) y va en las cinco definiciones de «lo que se ve» y en cada lector directo; `NOVEDAD_CONTROL_OK(p)` (`novedad_permitida(artículo)`), en las novedades ligadas a un artículo. Un lector nuevo de `items` sin él pone rojo `controlEnTodoLector`.
+- Encender: el disparador `service_templates_encender` (permiso, solo con regla para su clase; abogado, solo una persona del equipo). `plantillaControl` cambia el control con `cat:encender`, motivo y auditoría.
+- `items_origen_fijo` (0534): plantilla y subcategoría de un artículo no se quitan ni se cambian una vez puestas; solo `catalogo_fusionar` y `catalogo_separar`.
+- Pruebas: `control-permisos-base` (servidor, lector por lector) y `control-permisos` (pantalla).
+
 **22 dic (0531, decisión CZ):** segunda excepción a «sin precio no se vende»: `items.is_free`, la marca «Gratis» que pone el dueño (hoy solo Hogar, visita y presupuesto: `puedeGratis` en `oficios-texto.ts`). La escribe solo `oficioGuardar`; un precio la apaga (disparador `items_gratis_sin_precio`); `depositoDe` da 0. La leen `CON_PRECIO_CATALOGO`, `perfil_fuerza` y `tienePrecio` (6.º parámetro). La porción P la extiende.
 
 **22 dic (0524), manda sobre el párrafo que sigue:** `CON_PRECIO_CATALOGO` y `perfil_fuerza` ya no llaman a `catalogo_encendido`: la regla es price_cents > 0 (o diagnóstico con `alt`) en todo servicio con `subcategory_id` o `template_id`. `SERVICIOS_CONTADOS` y `perfil_fuerza` cuentan filas si el negocio tiene alguna del catálogo, o si su categoría tiene `catalog_families`. `tienePrecio(cat, …)`. Módulos de producto: `lib/modulos-editor.ts`. Tipo de negocios: `lib/tipo-cambio.ts` y `subcategories.business_type_prev`.
@@ -146,7 +155,7 @@ Los pasos, en orden:
 3. **Su regla de precio** en el validador del motor (`limpiarSP`, `limpiarFiesta`…). Ojo: `limpiarSP` y `limpiarInsc` aceptan con reglas genéricas cualquier clave de su lista.
 4. **Su muestra** en `pruebas/cobro/<categoría>.json`: `va` (una que se guarda), `cero` (qué pasa a $0: `no`, `si`, `siempre` o `aparte`; salvo `no`, con `por`), `mal` (las que se rechazan) y,
    si el motor recibe otra palabra o guarda otro precio, `entrada` y `da`.
-5. **Panel y alta:** el editor (`app/panel/Servicios.tsx` u `Oficios.tsx`; `acciones-servicios.ts`), sus `attrs` (tipo `AttrsSP`/`Attrs` y el check `service_templates_attrs_check`, vigente en la 0498, si la plantilla los lleva: ver «Los dos checks») y
+5. **Panel y alta:** el editor (`app/panel/Servicios.tsx` u `Oficios.tsx`; `acciones-servicios.ts`), sus `attrs` (tipo `AttrsSP`/`Attrs`; lo que el validador exige y un sugerido tiene que traer, en `pide` de `lib/cobro/<categoría>.ts`: ver «Los datos de una plantilla») y
    `lib/onb/alta-catalogo.ts` (`verMotor`, `formaCobrable`: solo si el motor es nuevo). Educación, Niños y Deporte: además su nombre y su «por» en `FORMA` de `lib/inscripciones-comun.ts` («Por día» / «al día»;
    de ahí la dicen el editor, la herramienta y la tarjeta; sin él los tipos no pasan). Declararla no la pone en el panel.
 6. **Que se vea, se pida y no salga a $0:** los sitios de su categoría que repiten la lista entera (tabla de abajo; el guardián se pone rojo en cada uno hasta que la dicen), `CON_PRECIO_CATALOGO`, `tienePrecio` (`lib/oficios.ts`), la ficha, `KIND_L` de `app/admin/N360.tsx` (solo si el Super Admin la dice distinto: el nombre ya sale de `etiquetas`), y `items_price_cents_check` si pasa de $100,000.
@@ -159,7 +168,7 @@ Los pasos, en orden:
 | Transporte | `servicio()` de `lib/viajes.ts` **y antes su cuenta en `calcularViaje`** (una forma que no conoce la cobra como vehículo completo; por eso esa lista sigue escrita: una nueva no se reserva hasta decirla), `KT`, `Transacciones.tsx` |
 | Noche · Fiestas | `SERVICIO_NOCHE` (`lib/visible-publico.ts`) y `KN` · `KF` |
 | Doctores · Profesionales | `KL` y `meta` de `n/[id]/Salud.tsx` · `KL` y `meta` de `n/[id]/Pro.tsx` |
-| Iglesias · Auto y Hogar | `FE_FORMA` (`lib/onb/alta-catalogo.ts`) · `formas` (`app/panel/Oficios.tsx`) |
+| Auto y Hogar | `formas` (`app/panel/Oficios.tsx`) (la de Iglesias, `formas` de `lib/cobro/fe.ts`, la leen el alta y el generador) |
 
 Y tres subconjuntos que el guardián no ata y hay que mirar: `inscripciones.ts` (`'curso', 'clase', 'hora'`: las que el barrido da por terminadas solas), `resenas.ts` (`'mes', 'semana'`: las que siguen cada mes) y
 `transporte.ts` (`asiento, priv, cotiza`: lo que cuenta como «viaje» en Buscar).
@@ -175,11 +184,35 @@ donde está va en `LEGITIMAS` de `guardianes/fragmentos/forma-con-motor.mjs` con
 - `lib/visible-publico.ts`: el filtro de tu categoría (`SERVICIO_BELLEZA`, `CURSO_INSC`, `SERVICIO_NOCHE`). `SERVICIO_VIVO` y `CON_PRECIO_CATALOGO` son de todos: no se tocan sin avisar.
 En serie y con dueño: `onb/alta-catalogo.ts` y `guardianes/run.mjs`. Cada carril, su rango de migraciones.
 
-**Los dos checks que NO se rehacen sin avisar a quien orquesta:** `items_price_cents_check` (vigente: 0093) y `service_templates_attrs_check` (vigente: 0498). Un check se rehace entero: el último que lo rehace borra lo
+**Los dos checks que NO se rehacen sin avisar a quien orquesta:** `items_price_cents_check` (vigente: 0093) y `service_templates_attrs_check` (vigente: 0535). Un check se rehace entero: el último que lo rehace borra lo
 que el otro carril agregó, y ninguna prueba del primero lo ve si no corren juntos. Los cambia UNA sola migración, con lo de los dos carriles, partiendo de la definición vigente en la base (`pg_get_constraintdef`), no de la del archivo.
-- **El check vigente de `attrs` NO admite `dep` ni `sem`** (comprobado en la base, 22 dic: las rechaza). Admite solo `rng sz days w walk per cred alt free mh u min sur fr cls sym inc no x pm`, que son las claves de `Attrs`
-  (`lib/oficios.ts`), y el generador valida el JSON contra ese tipo, no contra `AttrsSP`. Tampoco admite `until pax tables sal to`.
-- Consecuencia: `limpiarInsc` pide `sem` (y `dep`, aunque sea 0; Educación también `horas`) para un **curso**, `limpiarFe` pide `sem` para el suyo, y `limpiarNoche` pide `pax` y `dep` (aunque sea 0) para **mesa** y **VIP**, y `until` para
-  **lista**; `limpiarTrans`, `pax` (y `sal` y `to` en el **asiento**). Una plantilla de esas formas no puede llevar lo que su motor pide: `motorSvc` no la da por buena y no se sugiere ni se crea. (`unid` de Fiestas tampoco: su `u` es un texto ES/EN y el de `Attrs`, una clave.)
-- Para ofrecerlas hay que decidirlo antes de escribir las plantillas: o se agregan esas claves al check, a `Attrs` y al generador (la migración única de arriba), o el motor las da por defecto cuando vienen de una plantilla y el dueño las completa.
+
+**Los datos de una plantilla (`service_templates.attrs`, 0535).** UNA lista: `CLAVES_ATTRS` de `apps/web/lib/attrs-plantilla.ts`, con la regla de cada clave (`malAttrs`). De ahí leen el tipo (`AttrsPlantilla`), el
+Super Admin (`validarPlantilla`), el alta y el generador; la base la repite en dos checks: `service_templates_attrs_check` (las claves) y `service_templates_attrs_valores` (los valores). Si se separan caen
+`catalogoPorSubcategoria` y `plantilla-datos`.
+- **Sumar una clave:** en `attrs-plantilla.ts` (tipo, lista, regla) y en una migración con la forma de la 0535: `nuevas text[] := array['…'];`, que PARTE de `pg_get_constraintdef` y no pierde lo de otro carril; el valor, en un check propio.
+- **Lo que exige cada motor** está en `pide` de `lib/cobro/<categoría>.ts` (`formaConMotor` lo compara con el validador real quitándole a la muestra un dato cada vez). Sin eso el generador rechaza la lista y el alta y el panel no lo sugieren:
+
+| Categoría | Forma: datos que tiene que traer |
+|---|---|
+| Educación · Niños y Deporte | curso: `sem horas dep plan_n` · curso: `sem dep` (Deporte: además `team`, por equipo o por jugador; si falta, el motor guarda «por jugador») |
+| Noche | mesa y VIP: `pax dep` · lista: `until` (minutos desde las 12 PM, en horas enteras: 660 = 11 PM) |
+| Transporte | asiento: `sal` (horas 0–23) `pax to` · vehículo completo: `pax` |
+| Fiestas | por unidad: `u` {es, en} de 2 a 20 letras |
+| Iglesias | toda plantilla: su forma (`fuera.forma`: gratis, don, tot; «curso» la pone el generador) → `service_templates.form`; curso: además `sem` |
+
+- `dep` y `plan_n` van en **0**: el depósito, la matrícula y los pagos son dinero y un sugerido no lo trae; el motor los pide escritos. El negocio los pone con su precio.
+- `u` tiene dos formas y la manda `svc_kind`: por unidad (Fiestas), un texto {es, en}; en las demás, la clave de Hogar (`pie2`, `cuarto`, `salida`). `Attrs`, el tipo de Auto y Hogar, no cambió.
+- **Iglesias:** gratis y donativo se guardan las dos como «clase», así que sin forma no se adivina: no se sugiere. Las cuatro se crean a $0, sin vender y sin marcar «Gratis»: salen cuando el negocio pone el donativo o el precio, o la marca.
+- El editor del Super Admin conserva estos datos al editar, pero todavía no los pide: un sugerido nuevo de estas formas entra por la lista (LAUNCH-CHECKLIST).
+**Agregar una marca (`service_templates.marks`, 0535).** La lista es la tabla `catalog_marks` (como `charge_kinds`): ya no hay un check que rehacer, y dos carriles no se pisan.
+1. En la migración del carril: `insert into catalog_marks (key, name) values ('clave', '{"es":"…","en":"…"}') on conflict (key) do nothing;` (nombres de 2 a 40; la app no la escribe y una clave no se borra).
+2. La misma clave y el mismo nombre en `apps/web/lib/marcas/<categoría>.ts` (`nombres`), o en `comunes.ts` si varias la usan con el MISMO significado. De ahí sale `MARCA_ETIQ`. Las ata `marcasDelCatalogo`.
+3. Si la lista usa una palabra que en otra categoría quiere decir otra cosa (`privado`, `entrega`, `menores`, `certificado`), la marca lleva otra clave y la palabra va en `palabras`: la lista no se toca.
+- **Una marca informa; no obliga.** Lo que la app tiene que hacer cumplir no es una marca (`lib/marcas/reglas.ts`): alcohol, tabaco, EBT y «solo en la tienda» los rechaza el generador hasta la porción C; `solo_contacto`
+  (Deporte) y `privado` (Salud: reseña sin perfil público), hasta decidir quién los hace cumplir.
+- **La edad** (`18+`, `21+`, `edad21`) la pasa el generador a `service_templates.age_min` (0, 18 o 21). Quien la exige es la única puerta de edad, `edadMinima(negocio, items)` (carril Servicios), que sumará esta
+  columna: no se construye otra ni se copia a la fila. Mientras el motor de una categoría no la exija, la base no deja juntos un sugerido encendido con edad y esa categoría encendida (`catalogo_edad_en_espera`);
+  cargarla apagada sí se puede. Cuando la exija, su carril suma `insert into catalog_age_ready (category_id) values ('NEG-…') on conflict do nothing;` y su prueba en `EXIGEN` (guardián `marcasDelCatalogo`).
+
 **Noche** no suma formas sin el fundador (F5): `alcoholNoSeVende` y `alcoholFinal` fijan las seis de `lib/cobro/noche.ts`.

@@ -157,7 +157,7 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
   const paraL = c.para === "me" ? yo : `${c.nombre ?? E2("Otra persona", "Someone else")}${c.para === "kid" && c.edad ? ` · ${c.edad}${E2(" años", " yrs")}` : ""}`;
   const cantL = cantidadTexto(c.cant, es);
   // CZ (22 dic) · La visita o el presupuesto que el negocio marcó «Gratis» se dice así, no «$0»; con un estimado o extras, el dinero es el del estimado.
-  const libre = c.rubro === "hogar" && c.total === 0 && !c.dep && !(c.est && (c.est.estimado || c.est.extras.length));
+  const libre = (c.gratis || c.rubro === "hogar") && c.total === 0 && !c.dep && !(c.est && (c.est.estimado || c.est.extras.length));
   const rows = [[E2("SERVICIO", "SERVICE"), `${nm(c.svc)}${cantL ? ` · ${cantL}` : ""}${optL ? ` · ${optL}` : ""}`], ...(addL ? [["EXTRAS", addL]] : []), [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`],
     [E2("CON", "WITH"), withL], ...(c.veh ? [[E2("VEHÍCULO", "VEHICLE"), c.veh]] : []),
     // B3 · placa y VIN de tu vehículo, «va por seguro» y tus respuestas a las preguntas del servicio.

@@ -102,7 +102,7 @@ const DB = { 'apps/web/lib/db.ts': { db: () => { throw new Error('aquí no se co
     parte('7 · Los nombres y el rechazo en ES/EN');
     const ERR = cargar('apps/web/lib/catalogo-errores.ts');
     ok(ERR.errorDelCatalogo(eT, true) === 'La forma de cobro «zz_silla» no existe en el catálogo: elige otra.' && /^The way to charge “zz_silla”/.test(ERR.errorDelCatalogo(eP, false) ?? ''), `el rechazo se dice claro (${ERR.errorDelCatalogo(eT, true)})`);
-    const COM = cargar('apps/web/lib/catalogo-sub-comun.ts'), nom = new Map((await q('select key, name from charge_kinds')).rows.map((x) => [x.key, x.name]));
+    const COM = cargar('apps/web/lib/catalogo-sub-comun.ts', { './marcas/indice': cargarApp('apps/web/lib/marcas/indice.ts') }), nom = new Map((await q('select key, name from charge_kinds')).rows.map((x) => [x.key, x.name]));
     const todas = [...new Set(cats(KS).flatMap((c) => KS.kindsDe(c)))], mal = todas.filter((k) => COM.kindEtiqueta(k) !== nom.get(k)?.es || COM.kindEtiqueta(k, true) !== nom.get(k)?.en);
     ok(todas.length >= 35 && !mal.length, `las ${todas.length} formas tienen nombre ES/EN, el mismo de la base${mal.length ? ` (no: ${mal})` : ''}`);
     ok(COM.kindEtiqueta('fijo') === 'Precio fijo' && COM.kindEtiqueta('goma', true) === 'Per tire' && COM.kindEtiqueta('hora') === 'Por hora', 'las 14 que ya tenían nombre conservan el suyo');

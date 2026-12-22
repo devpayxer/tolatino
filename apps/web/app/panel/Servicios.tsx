@@ -3,6 +3,7 @@
    agenda»). Servicios: categorías, duración, tiempo entre citas, precio fijo o desde, quién lo hace (o el precio de
    cada silla), opciones que cambian precio y tiempo, extras. Citas: aprobar al instante, cuánto tardas en contestar,
    depósito, cancelar gratis hasta, el cliente elige con quién. Con sillas rentadas, cada silla decide lo suyo. */
+import { puedeGratis } from "@/lib/oficios-texto";
 import { ctaPro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { sillaInvitarCobro } from "./acciones-servicios";
@@ -11,6 +12,7 @@ import type { Persona, Servicio, SvcPanel } from "@/lib/servicios";
 import { citasGuardar, citasModulo, modeloGuardar, servicioGuardar, servicioMover, servicioQuitar, servicioVisible, sillaGuardar, type ServicioIn } from "./acciones-servicios";
 import type { Ctx, Sec } from "./Panel";
 import { ponPrecioNota, ponPrecioTag, sugeridosCatBloques } from "./SugeridosCat";
+import { faltaPermiso } from "./Licencias";
 import { filaHerramientaSP } from "./SaludPro";
 import { filaHerramientaFiesta } from "./Fiestas";
 import { horasL } from "@/lib/fiestas-comun";
@@ -41,7 +43,7 @@ const resL = (c: Ctx, m: number) => (m >= 60 ? c.E2(`${m / 60} h`, `${m / 60} h`
 
 /* Las filas de Lo que vendes para un negocio de citas. */
 export function vendesCitas(c: Ctx): Fila[] {
-  const { E2 } = c, X = S(c), svc = X.servicios.filter((s) => !s.extra), ex = X.servicios.filter((s) => s.extra), vis = svc.filter((s) => !s.oculto && !s.adm).length;
+  const { E2 } = c, X = S(c), svc = X.servicios.filter((s) => !s.extra), ex = X.servicios.filter((s) => s.extra), vis = svc.filter((s) => !s.oculto && !s.adm && !c.d.sinPermiso.includes(s.id)).length;
   const herr = filaHerramientaSP(c) ?? filaHerramientaFiesta(c) ?? filaHerramientaTrans(c) ?? filaHerramientaNoche(c) ?? filaHerramientaEdu(c) ?? filaHerramientaNinos(c) ?? filaHerramientaDeporte(c) ?? filaHerramientaFe(c) ?? filaHerramientaInm(c) ?? filaHerramientaAutos(c);
   // Noche (4na): la lista y las mesas llegan en 4nc (no son «citas»): aquí solo Servicios y «Esta noche».
   const noche = X.rubro === "noche";
@@ -104,9 +106,9 @@ export function serviciosBloques(c: Ctx): Sec {
 }
 function fila(c: Ctx, X: SvcPanel, s: Servicio, j: number, n: number): Fila {
   const { E2 } = c, chair = X.model === "chair", cs = s.hacen.map((h) => h.cents ?? s.cents), lo = cs.length ? Math.min(...cs) : s.cents, hi = cs.length ? Math.max(...cs) : s.cents;
-  if (X.rubro === "noche" && s.k && !s.extra) return filaNoche(c, s, j, n);
-  if (X.rubro === "fe" && s.k && !s.extra) return filaFe(c, s, j, n);
-  const precio = s.k === "pct" ? `${s.cents / 100} %` : s.k === "free" ? E2("Gratis con seguro", "Free with insurance") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : X.rubro && s.k === "cons" && !s.cents ? E2("Gratis", "Free")
+  if (X.rubro === "noche" && s.k && !s.extra) return { ...filaNoche(c, s, j, n), ...(s.adm == null ? faltaPermiso(c, s.id) ?? {} : {}) };
+  if (X.rubro === "fe" && s.k && !s.extra) return { ...filaFe(c, s, j, n), ...(s.adm == null ? faltaPermiso(c, s.id) ?? {} : {}) };
+  const precio = s.gratis ? E2("Gratis", "Free") : s.k === "pct" ? `${s.cents / 100} %` : s.k === "free" ? E2("Gratis con seguro", "Free with insurance") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : X.rubro && s.k === "cons" && !s.cents ? E2("Gratis", "Free")
     : s.k === "fijo" && s.a?.gov ? `${fp(s.cents + s.a.gov)}${E2(" total", " total")}` : s.k === "hora" ? `${fp(s.cents)}/h` : s.extra ? `+${fp(s.cents)}` : chair && cs.length && lo !== hi ? `${fp(lo)}–${fp(hi)}` : `${s.desde ? E2("desde ", "from ") : ""}${fp(chair && cs.length ? lo : s.cents)}`;
   return {
     key: s.id, img: s.foto ? `url("${s.foto}")` : undefined, imgIni: s.foto ? undefined : s.name.es.slice(0, 1), imgW: "52px", t: s.name.es, s: s.desc.es || undefined,
@@ -115,6 +117,7 @@ function fila(c: Ctx, X: SvcPanel, s: Servicio, j: number, n: number): Fila {
     ...(s.adm == null ? ponPrecioTag(c, X.sug, s.id) ?? {} : {}),
     onClick: () => c.det(`svc:${s.id}`),
     acts: [...(j > 0 ? [{ l: E2("Subir", "Up"), v: "soft", onClick: () => c.run(() => servicioMover(c.d.id, s.id, -1)) }] : []), ...(j < n - 1 ? [{ l: E2("Bajar", "Down"), v: "soft", onClick: () => c.run(() => servicioMover(c.d.id, s.id, 1)) }] : [])],
+    ...(s.adm == null ? faltaPermiso(c, s.id) ?? {} : {}), // CA-7a · sin su permiso no sale: lo dice y lleva a Tus licencias
   };
 }
 
@@ -122,7 +125,7 @@ function fila(c: Ctx, X: SvcPanel, s: Servicio, j: number, n: number): Fila {
 function filaNoche(c: Ctx, s: Servicio, j: number, n: number): Fila {
   const { E2 } = c, a = s.a ?? {}, DOW = c.es ? ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const r = s.k === "cover" ? (s.cents ? fp(s.cents) : E2("Gratis", "Free")) : s.k === "lista" ? (s.cents ? E2(`${fp(s.cents)} por persona`, `${fp(s.cents)} per person`) : E2("Gratis", "Free"))
-    : s.k === "mesa" && a.hr ? `${fp(s.cents)}/h` : s.k === "mesa" || s.k === "vip" ? (s.cents ? E2(`mínimo ${fp(s.cents)}`, `${fp(s.cents)} minimum`) : E2("Sin mínimo", "No minimum"))
+    : s.gratis ? E2("Gratis", "Free") : s.k === "mesa" && a.hr ? `${fp(s.cents)}/h` : s.k === "mesa" || s.k === "vip" ? (s.cents ? E2(`mínimo ${fp(s.cents)}`, `${fp(s.cents)} minimum`) : E2("Sin mínimo", "No minimum"))
     : s.k === "fecha" ? (s.cents ? E2(`desde ${fp(s.cents)}`, `from ${fp(s.cents)}`) : E2("Se cotiza", "Quoted")) : fp(s.cents);
   const m = s.k === "cover" ? E2("ENTRADA · SIGUE A TU COVER DE «ESTA NOCHE» · SE PAGA EN LA PUERTA", "ENTRY · FOLLOWS YOUR “TONIGHT” COVER · PAID AT THE DOOR")
     : s.k === "lista" ? E2(`LISTA · HASTA LAS ${hNoche(a.until ?? 660)} · ANOTARSE ES GRATIS`, `LIST · UNTIL ${hNoche(a.until ?? 660)} · SIGNING UP IS FREE`)
@@ -147,7 +150,7 @@ function filaFe(c: Ctx, s: Servicio, j: number, n: number): Fila {
 }
 
 /* ── Servicio: el editor (svcDet) ── */
-type FSvc = { k: string; esc: boolean; gov: string; cred: boolean; rem: boolean; hrs: string; mes: boolean; unit: string; no: string; noEn: string;
+type FSvc = { /* 0536 · el dueño lo marcó «Gratis» */ gratis: boolean; k: string; esc: boolean; gov: string; cred: boolean; rem: boolean; hrs: string; mes: boolean; unit: string; no: string; noEn: string;
   // Fiestas (4t): horas del paquete, invitados, montaje, lo que incluye (una por línea), unidad, invitados por unidad, mínimo.
   fh: number; fcap: string; fmont: boolean; finc: string; fu: string; fper: string; fmin: number;
   // Transporte (4w): salidas, de dónde sale, a dónde va, cuánto dura, asientos o personas, precio de niño, espera.
@@ -166,7 +169,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
   const ex = s0 ? s0.extra : id === "new:extra";
   const secEx = X.secciones.find((s) => /^extras$/i.test(s.name.es));
   const sec0 = s0?.sec ?? (ex ? secEx?.id ?? "" : X.secciones.find((s) => !/^extras$/i.test(s.name.es))?.id ?? "");
-  const rub = X.rubro, sp0 = { k: s0?.k ?? (rub === "salud" ? "cons" : rub === "pro" ? "cons" : rub === "fiesta" ? "pack" : rub === "trans" ? "asiento" : rub === "noche" ? "mesa" : rub === "edu" ? "curso" : rub === "ninos" ? "semana" : rub === "dep" ? "mes" : ""),
+  const rub = X.rubro, sp0 = { gratis: !!s0?.gratis, k: s0?.k ?? (rub === "salud" ? "cons" : rub === "pro" ? "cons" : rub === "fiesta" ? "pack" : rub === "trans" ? "asiento" : rub === "noche" ? "mesa" : rub === "edu" ? "curso" : rub === "ninos" ? "semana" : rub === "dep" ? "mes" : ""),
     esem: s0?.a?.sem ?? 8, ehrs: s0?.a?.horas ? String(s0.a.horas) : "", edep: s0?.a?.dep ? String(s0.a.dep / 100) : "", eplan: s0?.a?.plan_n ?? 0, ecert: s0?.a?.cert?.es ?? "", ecertBy: s0?.a?.certBy?.es ?? "", eof: !!s0?.a?.oficial,
     eg1: !!s0?.a?.g1, eteam: s0?.a?.team ?? true, fdur: s0?.a?.dur?.es ?? "", eno: (s0?.a?.no ?? []).map((z) => z.es).join("\n"), elvl: !!s0?.a?.lvl,
     nuntil: s0?.a?.until ?? 660, npax: s0?.a?.pax ?? 6, ntables: s0?.a?.tables ?? 1, nhr: !!s0?.a?.hr, ndep: s0?.a?.dep ? String(s0.a.dep / 100) : "", ndows: s0?.a?.dows ?? [], nev: s0?.a?.event_id ?? "",
@@ -181,6 +184,11 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
   const F = c.form<FSvc>(`det:svc:${id}`, base), d = F.d, setF = F.set, out: (Bloque | null)[] = [];
   if (s0?.adm != null) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`To’Latino ocultó este servicio: no sale en tu página. Motivo: ${s0.adm}`, `To’Latino hid this service: it is not on your page. Reason: ${s0.adm}`) });
   const secName = X.secciones.find((s) => s.id === d.sec)?.name.es ?? d.newSec;
+  // CZ (0536) · «Gratis» lo marca el dueño, como en Oficios.tsx: las formas de GRATIS_K. Las que ya se llaman gratis (visita al salón, lo gratis de una iglesia) no llevan interruptor.
+  // Al marcarlo se quita lo que cobra: un servicio gratis no lleva precio, «desde», opciones con precio ni depósito (el servidor lo vuelve a mirar).
+  const conG = !ex && rub !== "fe" && d.k !== "visita" && puedeGratis(rub ?? "gen", rub ? d.k : ""), gratis = conG && d.gratis;
+  const filaG = () => { if (conG) out.push({ type: "rows", items: [{ icon: "check", t: E2("Gratis", "Free"), s: d.gratis ? E2("Tu página dice «Gratis» y se reserva sin depósito.", "Your page says “Free” and it is booked with no deposit.") : E2("Apagado: pon tu precio para que salga en tu página.", "Off: set your price so it shows on your page."), tgOn: d.gratis, onTg: () => setF(d.gratis ? { gratis: false } : { gratis: true, price: "", desde: false, tchild: "", gov: "", ndep: "", nhr: false, edep: "", eplan: 0, eg1: false, esc: false, cred: false,
+    opts: d.opts.map((g) => ({ ...g, o: g.o.map((o) => ({ ...o, p: 0 })) })), hacen: Object.fromEntries(Object.entries(d.hacen).map(([k, v]) => [k, v == null ? null : ""])) }) }] }); };
   out.push({ type: "head", eye: `${ex ? "EXTRA" : E2("SERVICIO", "SERVICE")}${secName && !ex ? ` · ${secName.toUpperCase()}` : ""}`, t: isNew ? (ex ? E2("Nuevo extra", "New extra") : E2("Nuevo servicio", "New service")) : s0!.name.es, s: isNew ? (rub === "fe" ? E2("Con nombre y cómo se da ya sale en tu página.", "A name and how it is offered are enough to show on your page.") : rub === "noche" ? E2("Con nombre y qué es ya sale en tu página.", "A name and what it is are enough to show on your page.") : E2("Con nombre, precio y duración ya se puede reservar.", "Name, price and length are enough to book.")) : undefined, onBack: back });
   out.push({ type: "photos", k: E2("FOTO · LA VE EL CLIENTE EN SERVICIOS Y AL RESERVAR", "PHOTO · CLIENTS SEE IT IN SERVICES AND WHEN BOOKING"), count: `${d.foto ? 1 : 0}/1`, cols: 3, items: d.foto ? [{ key: d.foto, bg: `url("${d.foto}")`, onClick: () => setF({ foto: null }) }] : [],
     addL: E2("Subir foto", "Upload photo"), onAdd: d.foto ? undefined : () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fs[0]!); if (r.ok && r.url) setF({ foto: r.url }); else c.toast(r.mensaje ? r.mensaje[c.es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); }) });
@@ -236,7 +244,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
         items: Array.from({ length: 20 }, (_, i) => i + 4).map((h) => ({ l: hL(h), v: d.tsal.includes(h) ? "selected" : "filter", onClick: () => setF({ tsal: d.tsal.includes(h) ? d.tsal.filter((z) => z !== h) : [...d.tsal, h].sort((a, b) => a - b) }) })) });
       out.push({ type: "step", t: E2("Asientos", "Seats"), s: E2("Los que vendes en cada salida.", "Seats you sell on each departure."), v: String(d.tpax), onM: () => setF({ tpax: Math.max(1, d.tpax - 1) }), onP: () => setF({ tpax: Math.min(56, d.tpax + 1) }) });
       out.push({ type: "step", t: E2("Dura el viaje", "Trip length"), s: E2("Lo que dice la página.", "What your page says."), v: `${Math.floor(d.tdmin / 60)} h ${d.tdmin % 60 ? `${d.tdmin % 60} min` : ""}`.trim(), onM: () => setF({ tdmin: Math.max(15, d.tdmin - 15) }), onP: () => setF({ tdmin: Math.min(1440, d.tdmin + 15) }) });
-      out.push({ type: "field", k: E2("PRECIO DE NIÑO · OPCIONAL", "CHILD PRICE · OPTIONAL"), val: d.tchild, pre: "$", im: "decimal", max: 7, ph: "30", onChange: (v) => setF({ tchild: v.replace(/[^0-9.]/g, "").slice(0, 7) }) });
+      if (!gratis) out.push({ type: "field", k: E2("PRECIO DE NIÑO · OPCIONAL", "CHILD PRICE · OPTIONAL"), val: d.tchild, pre: "$", im: "decimal", max: 7, ph: "30", onChange: (v) => setF({ tchild: v.replace(/[^0-9.]/g, "").slice(0, 7) }) });
     }
     if (d.k === "priv") {
       out.push({ type: "step", t: E2("Hasta cuántas personas", "Up to how many people"), s: E2("Caben en el vehículo.", "Fit in the vehicle."), v: String(d.tpax), onM: () => setF({ tpax: Math.max(1, d.tpax - 1) }), onP: () => setF({ tpax: Math.min(56, d.tpax + 1) }) });
@@ -257,10 +265,10 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     if (d.k === "cover") out.push({ type: "note", tone: "info", icon: "info", t: E2("El precio es tu cover de «Esta noche»: cuando lo cambies allí, cambia aquí solo. El cover publicado es el de la puerta.", "The price is your “Tonight” cover: change it there and it changes here. The posted cover is the door price.") });
     if (d.k === "lista") out.push({ type: "chips", k: E2("LA LISTA VALE HASTA", "THE LIST IS VALID UNTIL"), items: [540, 600, 660, 720, 780].map((m) => ({ l: hNoche(m), v: d.nuntil === m ? "selected" : "filter", onClick: () => setF({ nuntil: m }) })) });
     if (d.k === "mesa" || d.k === "vip") {
-      if (d.k === "mesa") out.push({ type: "chips", items: [[false, E2("Por noche", "Per night")], [true, E2("Por hora (billar)", "Hourly (pool)")]].map(([v, l]) => ({ l: l as string, v: d.nhr === v ? "selected" : "filter", onClick: () => setF({ nhr: v as boolean }) })) });
+      if (d.k === "mesa" && !gratis) out.push({ type: "chips", items: [[false, E2("Por noche", "Per night")], [true, E2("Por hora (billar)", "Hourly (pool)")]].map(([v, l]) => ({ l: l as string, v: d.nhr === v ? "selected" : "filter", onClick: () => setF({ nhr: v as boolean }) })) });
       out.push({ type: "step", t: E2("Personas", "People"), s: E2("Hasta cuántas caben en la mesa.", "How many fit at the table."), v: String(d.npax), onM: () => setF({ npax: Math.max(1, d.npax - 1) }), onP: () => setF({ npax: Math.min(50, d.npax + 1) }) });
       out.push({ type: "step", t: E2("Cuántas mesas así tienes", "How many of these tables"), s: E2("Con esto la app no promete una mesa que no hay.", "So the app never promises a table you do not have."), v: String(d.ntables), onM: () => setF({ ntables: Math.max(1, d.ntables - 1) }), onP: () => setF({ ntables: Math.min(50, d.ntables + 1) }) });
-      out.push({ type: "field", k: E2("DEPÓSITO · OPCIONAL", "DEPOSIT · OPTIONAL"), val: d.ndep, pre: "$", im: "numeric", max: 3, ph: "0", help: E2("Se descuenta de su cuenta en el local. Sin depósito, no se pide tarjeta.", "It comes off their bill at the venue. With no deposit, no card is asked."), onChange: (v) => setF({ ndep: v.replace(/\D/g, "").slice(0, 3) }) });
+      if (!gratis) out.push({ type: "field", k: E2("DEPÓSITO · OPCIONAL", "DEPOSIT · OPTIONAL"), val: d.ndep, pre: "$", im: "numeric", max: 3, ph: "0", help: E2("Se descuenta de su cuenta en el local. Sin depósito, no se pide tarjeta.", "It comes off their bill at the venue. With no deposit, no card is asked."), onChange: (v) => setF({ ndep: v.replace(/\D/g, "").slice(0, 3) }) });
     }
     if (d.k === "vip" || d.k === "mesa" || d.k === "fecha") out.push({ type: "field", k: E2("LO QUE INCLUYE · UNO POR LÍNEA · OPCIONAL", "WHAT IS INCLUDED · ONE PER LINE · OPTIONAL"), val: d.finc, area: true, rows: 3, max: 360, ph: E2("Mesero propio\nMezcladores", "Own server\nMixers"),
       help: E2("Lo que no está escrito, no está incluido.", "What is not written is not included."), onChange: (v) => setF({ finc: v.slice(0, 360) }) });
@@ -292,15 +300,15 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
       out.push({ type: "step", t: E2("Semanas", "Weeks"), s: E2("Cuánto dura el curso.", "How long the course lasts."), v: String(d.esem), onM: () => setF({ esem: Math.max(1, d.esem - 1) }), onP: () => setF({ esem: Math.min(104, d.esem + 1) }) });
       out.push({ type: "field", k: nik ? E2("HORAS EN TOTAL · OPCIONAL", "TOTAL HOURS · OPTIONAL") : E2("HORAS EN TOTAL", "TOTAL HOURS"), val: d.ehrs, im: "numeric", max: 4, ph: "72", help: E2(`Sale «${d.esem} semanas · ${d.ehrs || "—"} h».`, `Shows “${d.esem} weeks · ${d.ehrs || "—"} h”.`), onChange: (v) => setF({ ehrs: v.replace(/\D/g, "").slice(0, 4) }) });
       if (rub === "dep") out.push({ type: "chips", k: E2("LA CUOTA ES", "THE FEE IS"), items: [[true, E2("Por equipo", "Per team")], [false, E2("Por jugador", "Per player")]].map(([v, l]) => ({ l: l as string, v: d.eteam === v ? "selected" : "filter", onClick: () => setF({ eteam: v as boolean }) })) });
-      out.push({ type: "field", k: rub === "dep" ? E2("DEPÓSITO · APARTA EL LUGAR · OPCIONAL", "DEPOSIT · HOLDS THE SPOT · OPTIONAL") : nik ? E2("INSCRIPCIÓN · APARTA EL CUPO · OPCIONAL", "SIGNUP FEE · HOLDS THE SPOT · OPTIONAL") : E2("MATRÍCULA · APARTA EL CUPO · OPCIONAL", "REGISTRATION · HOLDS THE SEAT · OPTIONAL"), val: d.edep, pre: "$", im: "numeric", max: 5, ph: "0",
+      if (!gratis) out.push({ type: "field", k: rub === "dep" ? E2("DEPÓSITO · APARTA EL LUGAR · OPCIONAL", "DEPOSIT · HOLDS THE SPOT · OPTIONAL") : nik ? E2("INSCRIPCIÓN · APARTA EL CUPO · OPCIONAL", "SIGNUP FEE · HOLDS THE SPOT · OPTIONAL") : E2("MATRÍCULA · APARTA EL CUPO · OPCIONAL", "REGISTRATION · HOLDS THE SEAT · OPTIONAL"), val: d.edep, pre: "$", im: "numeric", max: 5, ph: "0",
         help: E2("Se retiene al inscribirse y se cobra cuando confirmas; se descuenta del total. Si el grupo no abre, se devuelve completa.", "Held at signup and charged when you confirm; it comes off the total. If the group does not open, it is refunded in full."), onChange: (v) => setF({ edep: v.replace(/\D/g, "").slice(0, 5) }) });
-      if (!nik) out.push({ type: "chips", k: E2("PLAN DE PAGOS · SIN INTERESES", "PAYMENT PLAN · INTEREST FREE"), items: [0, 3, 6, 12].map((n) => ({ l: n ? `${n} ${E2("pagos", "payments")}` : E2("Sin plan", "None"), v: d.eplan === n ? "selected" : "filter", onClick: () => setF({ eplan: n }) })) });
+      if (!nik && !gratis) out.push({ type: "chips", k: E2("PLAN DE PAGOS · SIN INTERESES", "PAYMENT PLAN · INTEREST FREE"), items: [0, 3, 6, 12].map((n) => ({ l: n ? `${n} ${E2("pagos", "payments")}` : E2("Sin plan", "None"), v: d.eplan === n ? "selected" : "filter", onClick: () => setF({ eplan: n }) })) });
       if (!nik) out.push({ type: "field", k: E2("CERTIFICADO QUE TE LLEVAS · OPCIONAL", "CERTIFICATE YOU EARN · OPTIONAL"), val: d.ecert, max: 80, ph: E2("Ej. Certificado HHA de Pennsylvania", "e.g. Pennsylvania HHA certificate"), onChange: (v) => setF({ ecert: v.slice(0, 80) }) });
       if (d.ecert.trim() && !nik) {
         out.push({ type: "chips", k: E2("¿QUIÉN LO DA?", "WHO ISSUES IT?"), items: [[true, E2("El estado o una junta (oficial)", "The state or a board (official)")], [false, E2("La escuela (constancia)", "The school (certificate of completion)")]].map(([v, l]) => ({ l: l as string, v: d.eof === v ? "selected" : "filter", onClick: () => setF({ eof: v as boolean }) })) });
         out.push({ type: "field", k: E2("NOMBRE DE QUIEN LO DA · OPCIONAL", "ISSUER NAME · OPTIONAL"), val: d.ecertBy, max: 60, ph: d.eof ? E2("Ej. Departamento de Salud de PA", "e.g. PA Department of Health") : E2("Ej. La escuela", "e.g. The school"), onChange: (v) => setF({ ecertBy: v.slice(0, 60) }) });
       }
-    } else out.push({ type: "rows", items: [{ icon: "star", t: E2("Primera clase gratis", "First class free"), s: d.eg1 ? E2("Sin tarjeta y sin compromiso: paga el mes solo si se queda.", "No card and no commitment: they pay the month only if they stay.") : E2("Apagado", "Off"), tgOn: d.eg1, compact: true, onTg: () => setF({ eg1: !d.eg1 }) }] });
+    } else if (!gratis) out.push({ type: "rows", items: [{ icon: "star", t: E2("Primera clase gratis", "First class free"), s: d.eg1 ? E2("Sin tarjeta y sin compromiso: paga el mes solo si se queda.", "No card and no commitment: they pay the month only if they stay.") : E2("Apagado", "Off"), tgOn: d.eg1, compact: true, onTg: () => setF({ eg1: !d.eg1 }) }] });
     out.push({ type: "rows", items: [{ icon: "check", t: E2("Pide el nivel al inscribirse", "Ask for the level at signup"), s: E2("Desde cero · algo · intermedio.", "Beginner · some · intermediate."), tgOn: d.elvl, compact: true, onTg: () => setF({ elvl: !d.elvl }) }] });
     out.push({ type: "field", k: E2("LO QUE INCLUYE · UNO POR LÍNEA · OPCIONAL", "WHAT IS INCLUDED · ONE PER LINE · OPTIONAL"), val: d.finc, area: true, rows: 3, max: 360, ph: E2("Libro\nExamen de práctica", "Book\nPractice test"), onChange: (v) => setF({ finc: v.slice(0, 360) }) });
     out.push({ type: "field", k: E2("LO QUE VA APARTE · UNO POR LÍNEA · OPCIONAL", "WHAT IS EXTRA · ONE PER LINE · OPTIONAL"), val: d.eno, area: true, rows: 2, max: 360, ph: E2("El examen oficial ($36) se paga aparte.", "The official exam ($36) is paid separately."),
@@ -311,12 +319,12 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
       ? { cons: [E2("Consulta", "Visit"), E2("PRECIO SIN SEGURO · CON SEGURO, LO QUE CUBRA", "PRICE WITHOUT INSURANCE · WITH IT, WHAT IT COVERS")], tele: [E2("Por video", "By video"), E2("CONSULTA POR VIDEO · EL ENLACE LE LLEGA ANTES", "VIDEO VISIT · THE LINK ARRIVES BEFORE")], walk: [E2("Sin cita", "Walk-in"), E2("LLEGA Y ESPERA TURNO", "COMES IN AND WAITS")], free: [E2("Gratis con tu seguro", "Free with your insurance"), E2("$0 CON SEGURO · SIN SEGURO, EL PRECIO DE LA CONSULTA", "$0 WITH INSURANCE · WITHOUT IT, THE VISIT PRICE")], proc: [E2("Precio fijo", "Fixed price"), E2("EL PRECIO COMPLETO, SIN SORPRESAS", "THE FULL PRICE, NO SURPRISES")] }
       : { cons: [E2("Consulta", "Consultation"), E2("GRATIS O CON PRECIO; PUEDE DESCONTARSE SI LO CONTRATA", "FREE OR PAID; CAN BE CREDITED IF HIRED")], fijo: [E2("Honorario fijo", "Flat fee"), E2("TU HONORARIO + LA TARIFA DEL GOBIERNO = EL TOTAL", "YOUR FEE + THE GOVERNMENT FEE = THE TOTAL")], hora: [E2("Por hora", "Hourly"), E2("CON LAS HORAS ESTIMADAS", "WITH THE ESTIMATED HOURS")], pct: [E2("% solo si ganas", "% only if you win"), E2("SI NO GANA, $0", "IF THEY DON'T WIN, $0")], walk: [E2("Sin cita", "Walk-in"), E2("LLEGA Y LO ATIENDEN", "COMES IN AND IS SEEN")], cotiza: [E2("Se cotiza", "Quoted"), E2("EL TOTAL POR ESCRITO EN LA CONSULTA", "THE TOTAL IN WRITING AT THE CONSULTATION")] };
     out.push({ type: "chips", k: E2("CÓMO LO COBRAS", "HOW YOU CHARGE"), help: KL[d.k]?.[1], items: Object.entries(KL).map(([k, l]) => ({ l: l[0], v: d.k === k ? "selected" : "filter", onClick: () => setF({ k }) })) });
-    if (rub === "salud" && d.k !== "free") out.push({ type: "chips", items: [[false, E2("Precio fijo para todos", "Same price for all")], [true, E2("Según tus ingresos", "Sliding scale")]].map(([v, l]) => ({ l: l as string, v: d.esc === v ? "selected" : "filter", onClick: () => setF({ esc: v as boolean }) })), help: d.esc ? E2("SALE «DESDE $X · SEGÚN TUS INGRESOS»", "SHOWS “FROM $X · SLIDING SCALE”") : undefined });
+    if (rub === "salud" && d.k !== "free" && !gratis) out.push({ type: "chips", items: [[false, E2("Precio fijo para todos", "Same price for all")], [true, E2("Según tus ingresos", "Sliding scale")]].map(([v, l]) => ({ l: l as string, v: d.esc === v ? "selected" : "filter", onClick: () => setF({ esc: v as boolean }) })), help: d.esc ? E2("SALE «DESDE $X · SEGÚN TUS INGRESOS»", "SHOWS “FROM $X · SLIDING SCALE”") : undefined });
     if (rub === "pro") {
-      if (d.k === "cons") out.push({ type: "chips", items: [[false, E2("No se descuenta", "Not credited")], [true, E2("Se descuenta si lo contrata", "Credited if hired")]].map(([v, l]) => ({ l: l as string, v: d.cred === v ? "selected" : "filter", onClick: () => setF({ cred: v as boolean }) })) });
+      if (d.k === "cons" && !gratis) out.push({ type: "chips", items: [[false, E2("No se descuenta", "Not credited")], [true, E2("Se descuenta si lo contrata", "Credited if hired")]].map(([v, l]) => ({ l: l as string, v: d.cred === v ? "selected" : "filter", onClick: () => setF({ cred: v as boolean }) })) });
       if (d.k === "fijo") {
-        out.push({ type: "field", k: E2("TARIFA DEL GOBIERNO · APARTE · OPCIONAL", "GOVERNMENT FEE · SEPARATE · OPTIONAL"), val: d.gov, pre: "$", im: "decimal", max: 6, ph: "0", help: d.gov ? E2(`Tu página dice el total: $${(parseFloat(d.price) || 0) + (parseFloat(d.gov) || 0)}.`, `Your page shows the total: $${(parseFloat(d.price) || 0) + (parseFloat(d.gov) || 0)}.`) : E2("Lo que se paga al gobierno (USCIS, la corte…), sin tu ganancia.", "What is paid to the government (USCIS, the court…), with no profit for you."), onChange: (v) => setF({ gov: v.replace(/[^0-9]/g, "").slice(0, 6) }) });
-        out.push({ type: "chips", items: [[false, E2("Una vez", "One time")], [true, E2("Por mes", "Per month")]].map(([v, l]) => ({ l: l as string, v: d.mes === v ? "selected" : "filter", onClick: () => setF({ mes: v as boolean }) })) });
+        if (!gratis) out.push({ type: "field", k: E2("TARIFA DEL GOBIERNO · APARTE · OPCIONAL", "GOVERNMENT FEE · SEPARATE · OPTIONAL"), val: d.gov, pre: "$", im: "decimal", max: 6, ph: "0", help: d.gov ? E2(`Tu página dice el total: $${(parseFloat(d.price) || 0) + (parseFloat(d.gov) || 0)}.`, `Your page shows the total: $${(parseFloat(d.price) || 0) + (parseFloat(d.gov) || 0)}.`) : E2("Lo que se paga al gobierno (USCIS, la corte…), sin tu ganancia.", "What is paid to the government (USCIS, the court…), with no profit for you."), onChange: (v) => setF({ gov: v.replace(/[^0-9]/g, "").slice(0, 6) }) });
+        if (!gratis) out.push({ type: "chips", items: [[false, E2("Una vez", "One time")], [true, E2("Por mes", "Per month")]].map(([v, l]) => ({ l: l as string, v: d.mes === v ? "selected" : "filter", onClick: () => setF({ mes: v as boolean }) })) });
       }
       if (d.k === "hora") out.push({ type: "field", k: E2("HORAS ESTIMADAS · OPCIONAL", "ESTIMATED HOURS · OPTIONAL"), val: d.hrs, max: 7, ph: "8–15", help: E2("Sale «ESTIMADO 8–15 H».", "Shows “ESTIMATE 8–15 H”."), onChange: (v) => setF({ hrs: v.replace(/[^0-9–-]/g, "").slice(0, 7) }) });
       if (d.k === "pct") out.push({ type: "chips", k: E2("¿DE QUÉ?", "OF WHAT?"), items: ([["caso", E2("De lo que gane", "Of the award")], ["cheque", E2("Del cheque", "Of the check")], ["fianza", E2("De la fianza", "Of the bail")], ["carga", E2("Por carga", "Per load")]] as const).map(([u, l]) => ({ l, v: d.unit === u ? "selected" : "filter", onClick: () => setF({ unit: u }) })) });
@@ -337,11 +345,13 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     if (d.k === "curso" && s0?.k === "curso") out.push({ type: "acts", items: [{ l: E2("Abrir un grupo", "Open a group"), icon: "calendar", onClick: () => c.det(`grp:new:${s0.id}`) }, { l: E2("Ver los grupos", "See the groups"), v: "ghost", onClick: () => c.det(`grp:list:${s0.id}`) }] });
     out.push({ type: "note", tone: "ink", icon: "lock", t: d.k === "tot" ? (c.es ? LINEA_FUN.es : LINEA_FUN.en) : d.k === "don" || (d.k === "curso" && (parseFloat(d.price) || 0) > 0) ? (c.es ? DONATIVO.es : DONATIVO.en) : (c.es ? LINEA_FE.es : LINEA_FE.en) });
   }
-  if (chair && !ex) {
+  if (chair && !ex && !gratis) {
     out.push({ type: "note", tone: "info", icon: "info", t: E2("Cada silla pone su precio. Déjalo vacío si esa silla no lo hace.", "Each chair sets its price. Leave it empty if that chair does not do it.") });
     for (const p of X.gente) out.push({ type: "field", k: `${E2("SILLA", "CHAIR")} ${p.silla ?? "—"} · ${first(p.nombre).toUpperCase()}${p.kind === "owner" ? E2(" · TÚ", " · YOU") : ""}`, val: d.hacen[p.id] ?? "", pre: "$", im: "decimal", ph: E2("No lo hace", "Doesn’t do it"), max: 7, onChange: (v) => setF({ hacen: { ...d.hacen, [p.id]: num(v) || null } }) });
+    filaG();
   } else {
-    if (rub === "fe" && !ex) { if (d.k !== "gratis") out.push({ type: "field", k: d.k === "tot" ? E2("PRECIO TOTAL POR ESCRITO", "WRITTEN TOTAL PRICE") : d.k === "curso" ? E2("DONATIVO SUGERIDO · 0 = GRATIS", "SUGGESTED DONATION · 0 = FREE") : E2("DONATIVO SUGERIDO", "SUGGESTED DONATION"),
+    if (gratis) { /* sin precio que poner */ }
+    else if (rub === "fe" && !ex) { if (d.k !== "gratis") out.push({ type: "field", k: d.k === "tot" ? E2("PRECIO TOTAL POR ESCRITO", "WRITTEN TOTAL PRICE") : d.k === "curso" ? E2("DONATIVO SUGERIDO · 0 = GRATIS", "SUGGESTED DONATION · 0 = FREE") : E2("DONATIVO SUGERIDO", "SUGGESTED DONATION"),
       val: d.price, pre: "$", im: "numeric", max: 5, ph: "0", help: d.k === "tot" ? E2("De $500 a $30,000. Lo que va aparte se dice.", "From $500 to $30,000. Anything extra is stated.") : E2("Si no pueden, no se cobra: tu página lo dice. Nada se cobra en la app.", "If they cannot, there is no charge: your page says so. Nothing is charged in the app."),
       onChange: (v) => setF({ price: v.replace(/\D/g, "").slice(0, 5) }) }); }
     else if ((rub === "edu" || rub === "ninos" || rub === "dep") && !ex) out.push({ type: "field", k: d.k === "curso" ? (rub !== "edu" ? E2("PRECIO DE LA TEMPORADA", "SEASON PRICE") : E2("PRECIO DEL CURSO COMPLETO", "FULL COURSE PRICE")) : d.k === "semana" ? E2("PRECIO POR SEMANA", "PRICE PER WEEK") : d.k === "mes" ? E2("PRECIO AL MES", "PRICE PER MONTH") : d.k === "clase" ? E2("PRECIO POR CLASE", "PRICE PER CLASS") : E2("PRECIO POR HORA", "PRICE PER HOUR"),
@@ -351,7 +361,8 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
       help: d.k === "mesa" && !d.nhr || d.k === "vip" ? E2("El mínimo es consumo, no un cargo aparte.", "The minimum is spend, not a separate fee.") : d.k === "lista" ? E2("Lo paga en la puerta si llega antes de la hora de la lista.", "Paid at the door if they arrive before the list time.") : undefined,
       onChange: (v) => setF({ price: v.replace(/\D/g, "").slice(0, 5) }) }); }
     else if (!(rub && !ex && (d.k === "free" || (d.k === "cotiza" && rub !== "fiesta" && rub !== "trans") || d.k === "visita"))) out.push({ type: "field", k: ex ? E2("SE SUMA", "ADDS") : rub === "fiesta" ? (d.k === "hora" ? E2("PRECIO POR HORA", "PRICE PER HOUR") : d.k === "unid" ? E2("PRECIO POR UNIDAD", "PRICE PER UNIT") : d.k === "cotiza" ? E2("DESDE", "FROM") : d.k === "pack" ? E2("PRECIO DEL PAQUETE", "PACKAGE PRICE") : E2("PRECIO", "PRICE")) : rub === "trans" ? (d.k === "asiento" ? E2("PRECIO POR PERSONA", "PRICE PER PERSON") : d.k === "caja" ? E2("PRECIO POR CAJA O ENVÍO", "PRICE PER BOX OR DELIVERY") : d.k === "cotiza" ? E2("DESDE", "FROM") : E2("PRECIO DEL VIAJE", "TRIP PRICE")) : rub === "salud" ? E2("PRECIO SIN SEGURO", "PRICE WITHOUT INSURANCE") : rub === "pro" ? (d.k === "pct" ? E2("PORCENTAJE", "PERCENTAGE") : d.k === "hora" ? E2("PRECIO POR HORA", "PRICE PER HOUR") : d.k === "cons" ? E2("PRECIO DE LA CONSULTA · 0 = GRATIS", "CONSULTATION PRICE · 0 = FREE") : E2("TU HONORARIO", "YOUR FEE")) : E2("PRECIO EN LA BARBERÍA", "SHOP PRICE"), val: d.price, pre: rub === "pro" && d.k === "pct" ? "%" : "$", im: "decimal", max: 7, ph: "0", help: ex ? E2("Lo que cuesta además del servicio.", "What it costs on top of the service.") : X.gente.length > 1 ? E2("Es igual con cualquiera.", "Same with anyone.") : undefined, onChange: (v) => setF({ price: num(v) }) });
-    if (!ex && !rub) out.push({ type: "chips", items: ([[false, E2("Precio fijo", "Fixed price")], [true, E2("Desde · varía", "From · varies")]] as [boolean, string][]).map(([n, l]) => ({ l, v: d.desde === n ? "selected" : "filter", onClick: () => setF({ desde: n }) })) });
+    if (!ex && !rub && !gratis) out.push({ type: "chips", items: ([[false, E2("Precio fijo", "Fixed price")], [true, E2("Desde · varía", "From · varies")]] as [boolean, string][]).map(([n, l]) => ({ l, v: d.desde === n ? "selected" : "filter", onClick: () => setF({ desde: n }) })) });
+    filaG();
     if (!ex && X.gente.length > 1) out.push({ type: "chips", k: E2("QUIÉN LO HACE", "WHO DOES IT"), help: X.model === "comm" ? E2("A CADA UNO LE TOCA SU PORCENTAJE", "EACH GETS THEIR PERCENTAGE") : undefined,
       items: X.gente.map((p) => { const on = d.hacen[p.id] != null; return { l: `${first(p.nombre)}${p.kind === "owner" ? E2(" · tú", " · you") : ""}`, v: on ? "selected" : "filter", onClick: () => setF({ hacen: { ...d.hacen, [p.id]: on ? null : "" } }) }; }) });
   }
@@ -364,7 +375,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
       out.push({ type: "field", k: E2(`GRUPO ${gi + 1} · QUÉ ELIGE`, `GROUP ${gi + 1} · WHAT THEY PICK`), val: g.t, max: 30, ph: E2("Ej. Largo del pelo", "e.g. Hair length"), onChange: (v) => upG(gi, { t: v.slice(0, 30) }) });
       g.o.forEach((o, oi) => {
         out.push({ type: "field", k: E2(`OPCIÓN ${oi + 1}`, `OPTION ${oi + 1}`), val: o.n, max: 30, ph: oi === 0 ? E2("Ej. Corto", "e.g. Short") : E2("Ej. Largo", "e.g. Long"), onChange: (v) => upO(gi, oi, { n: v.slice(0, 30) }) },
-          { type: "step", t: E2("Cambia el precio", "Price change"), s: o.p ? `${sg(o.p)}${fp(Math.abs(o.p) * 100)}` : E2("Igual", "Same"), v: o.p ? `${sg(o.p)}$${Math.abs(o.p)}` : "$0", onM: () => upO(gi, oi, { p: Math.max(-200, o.p - 5) }), onP: () => upO(gi, oi, { p: Math.min(500, o.p + 5) }) },
+          ...(gratis ? [] : [{ type: "step", t: E2("Cambia el precio", "Price change"), s: o.p ? `${sg(o.p)}${fp(Math.abs(o.p) * 100)}` : E2("Igual", "Same"), v: o.p ? `${sg(o.p)}$${Math.abs(o.p)}` : "$0", onM: () => upO(gi, oi, { p: Math.max(-200, o.p - 5) }), onP: () => upO(gi, oi, { p: Math.min(500, o.p + 5) }) } as Bloque]),
           { type: "step", t: E2("Cambia el tiempo", "Time change"), s: o.m ? `${sg(o.m)}${Math.abs(o.m)} min` : E2("Igual", "Same"), v: `${o.m > 0 ? "+" : ""}${o.m} min`, onM: () => upO(gi, oi, { m: Math.max(-120, o.m - 5) }), onP: () => upO(gi, oi, { m: Math.min(240, o.m + 5) }) });
         if (g.o.length > 2) out.push({ type: "acts", items: [{ l: E2(`Quitar opción ${oi + 1}`, `Remove option ${oi + 1}`), v: "ghost", icon: "trash", onClick: () => upG(gi, { o: g.o.filter((_x, j) => j !== oi) }) }] });
       });
@@ -376,17 +387,20 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
   if ((rub === "salud" || rub === "pro") && !ex) out.push({ type: "field", k: rub === "salud" ? E2("IMPORTANTE · OPCIONAL", "IMPORTANT · OPTIONAL") : E2("LO QUE NO INCLUYE · OPCIONAL", "WHAT IS NOT INCLUDED · OPTIONAL"), val: d.no, max: 90, area: true, rows: 2, count: `${d.no.length}/90`,
     ph: rub === "salud" ? E2("Ej.: Dolor de pecho, falta de aire o sangrado fuerte: llama al 911.", "E.g. Chest pain, shortness of breath or heavy bleeding: call 911.") : E2("Ej.: No incluye la representación en corte.", "E.g. Does not include court representation."), onChange: (v) => setF({ no: v.slice(0, 90) }) });
   out.push({ type: "group", k: E2("EN TU PÁGINA", "ON YOUR PAGE") }, { type: "rows", items: [{ icon: "search", t: E2("Se ve en tu página", "Shows on your page"), s: d.visible ? E2("Sale en Servicios y se puede reservar.", "Shows in Services and can be booked.") : E2("Apagado: no sale ni se reserva. Queda guardado.", "Off: not shown or booked. It stays saved."), tgOn: d.visible, onTg: () => setF({ visible: !d.visible }) }] });
-  const pr = parseFloat(d.price) || 0, algunPrecio = rub === "noche" && !ex ? (d.k !== "evento" || pr > 0) : rub === "fe" && !ex ? (d.k === "gratis" || d.k === "curso" || pr > 0) : rub && !ex ? (["free", "cotiza", "walk"].includes(d.k) || (d.k === "cons") || (rub === "ninos" && d.k !== "curso" && d.price !== "") || pr > 0) : chair && !ex ? Object.values(d.hacen).some((v) => (parseFloat(v ?? "") || 0) > 0) : pr > 0 || ex;
+  const pr = parseFloat(d.price) || 0, algunPrecio = gratis ? true : rub === "noche" && !ex ? (d.k !== "evento" || pr > 0) : rub === "fe" && !ex ? (d.k === "gratis" || d.k === "curso" || pr > 0) : rub && !ex ? (["free", "cotiza", "walk"].includes(d.k) || (d.k === "cons") || (rub === "ninos" && d.k !== "curso" && d.price !== "") || pr > 0) : chair && !ex ? Object.values(d.hacen).some((v) => (parseFloat(v ?? "") || 0) > 0) : pr > 0 || ex;
   const miss = [d.name.trim().length < 2 ? E2("nombre", "name") : null, algunPrecio ? null : E2("precio", "price"), ex || d.sec || d.newSec.trim() ? null : E2("categoría", "category")].filter(Boolean);
   if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
   const askDel = !isNew && ui.svDel === id;
   if (askDel) out.push({ type: "note", tone: "danger", icon: "trash", t: E2(`¿Quitar «${s0!.name.es}»? Las citas ya pedidas lo conservan. Si solo no lo ofreces por ahora, mejor apaga «Se ve en tu página».`, `Remove “${s0!.name.es}”? Booked appointments keep it. If you just don’t offer it for now, turn off “Shows on your page”.`) });
   const tail = isNew ? [] : askDel ? [{ l: E2("Sí, quitar", "Yes, remove"), v: "danger", icon: "trash", onClick: () => { c.setUi({ svDel: null }); c.run(() => servicioQuitar(c.d.id, id), E2("Quitado. Las citas ya pedidas lo conservan.", "Removed. Booked appointments keep it."), back); } }, { l: E2("Cancelar", "Cancel"), v: "ghost", onClick: () => c.setUi({ svDel: null }) }]
     : [{ l: E2("Quitar", "Remove"), v: "ghost", icon: "trash", onClick: () => c.setUi({ svDel: id }) }, ...(s0 && !s0.oculto ? [{ l: E2("Ocultar de tu página", "Hide from your page"), v: "ghost", icon: "ban", onClick: () => c.run(() => servicioVisible(c.d.id, id, false), E2("Oculto: no sale en tu página.", "Hidden: not on your page.")) }] : [])];
+  // Las formas que ya dicen «gratis» (lo gratis y el curso sin donativo de una iglesia, la visita al salón) se guardan marcadas: elegirlas es marcarlo.
+  const formaG = !ex && ((rub === "fe" && (d.k === "gratis" || (d.k === "curso" && !(parseFloat(d.price) > 0)))) || (rub === "fiesta" && d.k === "visita")), libre = gratis || formaG;
   const apply = (x: FSvc) => servicioGuardar(c.d.id, isNew ? "new" : id, {
-    name: x.name, en: x.en, desc: x.desc, descEn: x.descEn, sec: x.sec, newSec: x.newSec, price: chair && !ex ? minPositivo(Object.values(x.hacen).map((v) => parseFloat(v ?? "") || 0)) : parseFloat(x.price) || 0,
-    desde: x.desde, dur: x.dur, buf: x.buf, foto: x.foto, visible: x.visible, extra: ex,
-    hacen: Object.fromEntries(Object.entries(x.hacen).map(([k, v]) => [k, chair && !ex ? (v ? parseFloat(v) : -1) : v == null ? -1 : null])) as ServicioIn["hacen"],
+    gratis: libre,
+    name: x.name, en: x.en, desc: x.desc, descEn: x.descEn, sec: x.sec, newSec: x.newSec, price: libre ? 0 : chair && !ex ? minPositivo(Object.values(x.hacen).map((v) => parseFloat(v ?? "") || 0)) : parseFloat(x.price) || 0,
+    desde: !libre && x.desde, dur: x.dur, buf: x.buf, foto: x.foto, visible: x.visible, extra: ex,
+    hacen: Object.fromEntries(Object.entries(x.hacen).map(([k, v]) => [k, chair && !ex && !gratis ? (v ? parseFloat(v) : -1) : v == null ? -1 : null])) as ServicioIn["hacen"],
     opts: x.opts,
     ...(rub === "fiesta" && !ex ? { k: x.k, a: { h: x.fh, cap: parseInt(x.fcap) || undefined, mont: x.fmont, min: x.fmin, per: parseInt(x.fper) || undefined, u: x.fu.trim() ? { es: x.fu.trim(), en: x.fu.trim() } : undefined,
       inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } }

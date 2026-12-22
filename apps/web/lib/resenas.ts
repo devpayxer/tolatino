@@ -75,6 +75,7 @@ export const MIN_TEXTO = 20, MAX_TEXTO = 1000, MAX_FOTOS = 6, EDITAR_H = 48, PAG
 import { PII, PRIVADO } from "./resenas-filtro";
 import { normalizarDatos } from "./texto-datos";
 import { puntosResena, recalcularRango } from "./puntos";
+import { CONTROL_OK } from "./visible-publico";
 export { PII, PRIVADO };
 const VERIFICADA_DIAS = 30;
 
@@ -162,7 +163,7 @@ export async function resumenResenas(negocio: string, userId: string | null, mie
          from reviews where business_id = $1 and status = 'visible' and src in ('dl', 'pk') and created_at > now() - interval '90 days'`, [negocio]),
     db().query<{ id: string; name: Bi; ph: string | null; n: number }>(
       `select i.id::text, i.name, i.photos[1] as ph, count(*)::int as n
-         from reviews r cross join lateral unnest(r.rec) as k join items i on i.id::text = k and i.business_id = r.business_id and i.removed_at is null and i.status = 'live'
+         from reviews r cross join lateral unnest(r.rec) as k join items i on i.id::text = k and i.business_id = r.business_id and i.removed_at is null and i.status = 'live' and ${CONTROL_OK("i")}
         where r.business_id = $1 and r.status = 'visible' group by i.id order by n desc, i.id limit 6`, [negocio]),
     // La propia: en la página solo si se ve (una oculta por To'Latino no sale, ni para su autor).
     userId ? db().query<FilaT & { visible: boolean }>(`select ${TARJETA_SQL}, r.status = 'visible' as visible from reviews r join users u on u.id = r.user_id cross join ${NEG_SQL} where r.business_id = $1 and r.user_id = $2::uuid and r.status <> 'removed' limit 1`, [negocio, userId]) : null,
@@ -363,7 +364,7 @@ export async function paraEscribir(negocio: string, userId: string, numero: stri
     opId
       ? `select distinct on (i.id) i.id::text, i.name from operation_lines l join items i on i.id = l.item_id where l.operation_id = $2::bigint and i.business_id = $1 and i.removed_at is null limit 6`
       : `select i.id::text, i.name from items i left join item_sections s on s.id = i.section_id
-          where i.business_id = $1 and i.module = 'menu' and i.removed_at is null and i.status = 'live' and i.sell order by i.featured desc, s.sort nulls last, i.sort limit 6`,
+          where i.business_id = $1 and i.module = 'menu' and i.removed_at is null and i.status = 'live' and i.sell and ${CONTROL_OK("i")} order by i.featured desc, s.sort nulls last, i.sort limit 6`,
     opId ? [negocio, opId] : [negocio])).rows;
   return {
     negocio: { id: b.id, name: b.name, pro: b.pro, food: b.food, logo: b.logo, ciudad: b.ciudad, meta: [b.subs, b.ciudad].filter(Boolean).join(" · "), rubro },

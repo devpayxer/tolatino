@@ -3,6 +3,7 @@
    (TLAutoBook / TLHogarBook: Servicios, hoja del servicio con Tu vehículo o Tu casa y su compatibilidad, opciones, ¿esperas o
    lo dejas?, extras, depósito; hojas «Tu vehículo» (vhs) y «Tu casa» (hcs)). La misma pestaña y la misma hoja que Belleza
    (Ficha · servicios / Servicio · opciones), compuestas con el sistema de diseño. El servidor recalcula todo al enviar. */
+import { depositoDe, faltaZip, REVISA_ZIP, totalSinRecorte } from "@/lib/total-servicio";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, type ComponentType, type MouseEvent } from "react";
@@ -69,15 +70,10 @@ export function compatCasa(op: OficiosPublico, c: Casa | null, es: boolean) {
   return { ok: true, warn: false, t: E2(`Llega a tu casa${d != null ? ` · ${d} mi` : ""}`, `They reach your home${d != null ? ` · ${d} mi` : ""}`) };
 }
 /* El depósito que verá el cliente (diseño depOf; el servidor decide el de verdad). */
-export function depositoVer(op: OficiosPublico, s: OficioPub, precio: number) {
-  const pol = op.pol;
-  if (s.gratis) return 0;
-  if (!pol.dep || s.a?.walk || ["grua", "emer", "plan"].includes(s.k)) return 0;
-  if (pol.kinds?.length && !pol.kinds.includes(s.k)) return 0;
-  if (pol.min && precio < pol.min) return 0;
-  const amt = pol.big && pol.bigOver && precio >= pol.bigOver ? pol.big : pol.dep;
-  return precio > 0 && !["desde", "cotiza", "pres"].includes(s.k) ? Math.min(amt, precio) : amt;
-}
+/* La misma cuenta que retiene el servidor (depositoDe); con la casa elegida, también el tope de su estado. */
+export const depositoVer = (op: OficiosPublico, s: OficioPub, precio: number, casa?: Casa | null) => depositoDe(op.pol, s, precio, casa?.topes ?? op.topes);
+/* La casa elegida tiene un código postal de ningún estado y este servicio pide depósito: el mismo aviso que da el servidor, donde se elige la casa. */
+export const zipMalo = (op: OficiosPublico, s: OficioPub, precio: number, casa: Casa | null, es: boolean) => (casa && casa.enZona && faltaZip(op.pol, s, precio, casa.topes) ? { ok: false, warn: false, t: es ? REVISA_ZIP.es : REVISA_ZIP.en } : null);
 
 type Hoja = { svc: string; opts: Record<string, number>; adds: number[]; sz: number | null; wm: string | null };
 /* La acción de un servicio según el botón de SU subcategoría (cta). null = la reserva de siempre: la grúa, «sin cita», el negocio que no toma citas, la emergencia y los planes mandan por encima,
@@ -263,19 +259,23 @@ export function OfHoja({ v }: { v: Of }) {
     onToggle: (i) => up({ wm: ((s.dur ?? 0) <= 120 ? ["espera", "deja"] : ["deja"])[i] ?? null }) });
   const extras = a.x ?? [];
   const base = a.sz && szIdx != null ? a.sz[szIdx]! : s.cents;
-  let total = base, dur = s.dur ?? 0;
-  s.opts.forEach((g, gi) => { const o = g.o[q.opts[String(gi)] ?? -1]; if (o) { total += o.p; dur += o.m; } });
+  let dur = s.dur ?? 0;
+  const cambios: number[] = [];
+  s.opts.forEach((g, gi) => { const o = g.o[q.opts[String(gi)] ?? -1]; if (o) { cambios.push(o.p); dur += o.m; } });
+  // La misma regla que el servidor (lib/total-servicio.ts): un total que las opciones dejan en $0 o menos no vale; nunca se dice «Gratis».
+  const conOp = totalSinRecorte(base, cambios), sinTotal = conOp === null;
+  let total = conOp ?? 0;
   q.adds.forEach((i) => { const x = extras[i]; if (x) { total += x.p; dur += x.m; } });
   const precioOk = !a.sz || szIdx != null;
-  const totalL = s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${["desde", "pres"].includes(s.k) && total > 0 ? E2("Desde ", "From ") : ""}${s.k === "hora" ? `${dinero(total)}/h` : s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : E2("Gratis", "Free")}` : `${E2("Desde ", "From ")}${dinero(a.sz![0]!)}`;
-  const dep = depositoVer(op, s, total);
-  const pend = groups.find((g) => !g.done), bad = !!cpU && !cpU.ok, sinDato = auto ? vehM === "req" && !v.veh : !v.casa;
+  const totalL = sinTotal ? E2("No disponible", "Not available") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${["desde", "pres"].includes(s.k) && total > 0 ? E2("Desde ", "From ") : ""}${s.gratis && !total ? E2("Gratis", "Free") : s.k === "hora" ? `${dinero(total)}/h` : s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : E2("Gratis", "Free")}` : `${E2("Desde ", "From ")}${dinero(a.sz![0]!)}`;
+  const dep = depositoVer(op, s, total, auto ? null : v.casa), zipM = auto ? null : zipMalo(op, s, total, v.casa, es);
+  const pend = groups.find((g) => !g.done), bad = (!!cpU && !cpU.ok) || !!zipM, sinDato = auto ? vehM === "req" && !v.veh : !v.casa;
   // Lo que no tiene Booking en este bloque: la grúa y «solo sin cita» se llaman o se visitan; emergencia, presupuesto a
   // varios y planes llegan con sus bloques (4e y 4f): por ahora se llama al negocio.
   // 4e: la emergencia se pide a todos los 24/7 que llegan a tu casa (/emergencia); la grúa y los planes, todavía llamando.
   const { acc, tiendaGo, cotizarSolo, emer, desp, plan, llamar, pm, pmGo } = modoDe(op, s, !!v.tienda, !!v.pre);
   const cta = etiquetaBase(op, s, es, !!v.tienda, false, !!v.pre) ?? (sinDato ? (auto ? E2("Agrega tu vehículo", "Add your vehicle") : E2("Agrega tu casa", "Add your home"))
-    : bad ? E2("No se puede con este", "Not possible with this one") : pend ? `${E2("Elige: ", "Choose: ")}${pend.title.toLowerCase()}` : acc === "reservar" ? ctaEtiqueta("reservar", !es) : auto ? E2("Elegir día y hora", "Choose day and time") : E2("Elegir franja", "Choose a time window"));
+    : bad ? E2("No se puede con este", "Not possible with this one") : pend ? `${E2("Elige: ", "Choose: ")}${pend.title.toLowerCase()}` : sinTotal ? E2("Elige otra opción", "Choose another option") : acc === "reservar" ? ctaEtiqueta("reservar", !es) : auto ? E2("Elegir día y hora", "Choose day and time") : E2("Elegir franja", "Choose a time window"));
   const go = () => {
     if (desp) return router.push(`/emergencia?r=auto&b=${op.negocio.id}${a.sym?.find((k) => k.startsWith("u:")) ? `&ek=${encodeURIComponent(a.sym.find((k) => k.startsWith("u:"))!)}` : ""}`);
     if (emer) return router.push(`/emergencia?b=${op.negocio.id}${a.sym?.[0] ? `&ek=${encodeURIComponent(a.sym[0])}` : ""}`);
@@ -286,7 +286,7 @@ export function OfHoja({ v }: { v: Of }) {
     if (llamar) return v.llamar();
     if (a.walk) return void abrirComoLlegar({ dir: op.negocio.direccion ?? op.negocio.nombre });
     if (sinDato) return v.setSheet(auto ? "veh" : "casa");
-    if (bad || pend) return;
+    if (bad || pend || sinTotal) return;
     const p = new URLSearchParams({ s: s.id });
     const o = Object.entries(q.opts).map(([g, k]) => `${g}-${k}`).join(","); if (o) p.set("o", o);
     if (q.adds.length) p.set("a", q.adds.join(","));
@@ -312,7 +312,7 @@ export function OfHoja({ v }: { v: Of }) {
             {(a.inc ?? []).map((z) => <div key={z.es} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.45] text-ink/75"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open)" strokeWidth={2.2} /></span>{v.nm(z)}</div>)}
             {(a.no ?? []).map((z) => <div key={z.es} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.45] text-ink/60"><span className="grid flex-none pt-0.5"><Icon name="info" size={13} color="rgba(11,14,18,.6)" /></span>{v.nm(z)}</div>)}
           </div>) : null}
-        {!llamar && !desp && !pm && !a.walk && !(auto && vehM === "no") && <div className="mt-5"><Bloque v={v} sz={!!a.sz} /></div>}
+        {!llamar && !desp && !pm && !a.walk && !(auto && vehM === "no") && <div className="mt-5"><Bloque v={zipM ? { ...v, cp: zipM } : v} sz={!!a.sz} /></div>}
         {pm && (
           <div data-screen-label="Servicio · el precio depende de la medida" className="mt-5 rounded-2xl bg-paper p-3.5">
             <div className="flex items-start gap-[11px]">

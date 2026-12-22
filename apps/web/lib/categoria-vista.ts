@@ -181,25 +181,37 @@ const necesidad = (c: Ctx, icono: (f: string) => string | undefined): Grupo => (
 const pestanaNecesidad = (c: Ctx) => ({ id: "need", titulo: c.L("Qué necesitas", "What do you need"), grupo: "need" });
 /* Una categoría que no es Auto gana la fila solo con la experiencia encendida y alguna familia con negocios; apagada, queda exactamente como antes. */
 /* CA-7a, porción H (H4) · La que ya traía su propia fila «Qué necesitas» (Hogar, C-020: mismo id y mismo parámetro) la cambia por la de familias: nunca las dos. */
-function conNecesidad(cfg: Cfg, icono: (f: string) => string | undefined = () => undefined): Cfg {
+/* S-1b · «sustituye»: las filas que la de familias reemplaza en la pantalla (en Belleza, «Qué buscas» y «Tipo de lugar», que ya es filtro de la columna). Sus grupos
+   siguen: un enlace guardado con ?serv= o ?lugar= filtra igual y se ve como chip. */
+function conNecesidad(cfg: Cfg, icono: (f: string) => string | undefined = () => undefined, sustituye: string[] = []): Cfg {
   const hay = (c: Ctx) => necesidad(c, icono).opciones.length > 0, sinVieja = <X extends { id: string }>(L: X[]) => L.filter((x) => x.id !== "need");
-  return { ...cfg, pestanas: (c) => (hay(c) ? [pestanaNecesidad(c), ...sinVieja(cfg.pestanas(c))] : cfg.pestanas(c)),
+  return { ...cfg, pestanas: (c) => (hay(c) ? [pestanaNecesidad(c), ...sinVieja(cfg.pestanas(c)).filter((x) => !sustituye.includes(x.id))] : cfg.pestanas(c)),
     grupos: (c) => (hay(c) ? [...sinVieja(cfg.grupos(c)), necesidad(c, icono)] : cfg.grupos(c)) };
 }
 /* Las familias de Hogar con los íconos que ya tenía su fila (C-020). Una familia sin el suyo sale con el de siempre. */
 const HOG_ICONO: Record<string, string> = { oficios: "hc-plom", arreglos: "hc-handy", obra: "hc-remo", acabados: "hc-pint", exterior: "hc-techo", jardin: "hc-jard", plagas: "hc-plaga", limpieza: "hc-limp", mudanza: "hc-mud", tecnologia: "hc-electro" };
+/* 22 dic · Fiestas e Iglesias: los dibujos que ya tiene el paquete, uno distinto por familia; provisionales, como los de Auto. */
+const FAM_ICONO: Record<string, Record<string, string>> = {
+  "NEG-FIESTA": { planea: "bunting", lugar: "disco", renta: "armchair", deco: "vase", juegos: "carousel", comida: "cake", musica: "notes", anima: "mic", foto: "phone", corte: "dress" },
+  "NEG-FE": { misa: "candle", culto: "book", grupo: "chat", sacr: "dress", consejo: "heart", fun: "vase", oracion: "cross", ayuda: "crate", tienda: "store" },
+};
+/* S-1b · Las de Belleza, con los íconos que ya tenían «Qué buscas» y «Tipo de lugar» (C-019, el mismo estilo). */
+const BELL_ICONO: Record<string, string> = { barberia: "bc-corte", cabello: "bc-peinado", rostro: "bc-cejas", unas: "bc-unas", piel: "bc-piel", masaje: "bc-masajes", regulado: "bc-tatuajes", bienestar: "bc-bien", domicilio: "bc-lugar-dom" };
+/* El ícono de cada familia por categoría. Una categoría con catálogo cargado las trae todas (prueba cat-familias-icono): ninguna sale con el de reserva. */
+export const ICONO_FAMILIA: Record<string, (f: string) => string | undefined> = { "NEG-AUTO": (f) => `ac-${f}`, "NEG-HOGAR": (f) => HOG_ICONO[f], "NEG-BELL": (f) => BELL_ICONO[f],
+  "NEG-FIESTA": (f) => FAM_ICONO["NEG-FIESTA"]?.[f], "NEG-FE": (f) => FAM_ICONO["NEG-FE"]?.[f] };
 const AUTO_TOP = ["Mecánico general", "Diagnóstico y escáner", "Frenos", "Cambio de aceite", "Llantas y rines", "Inspección estatal y emisiones", "Mecánico a domicilio", "Transmisión"];
 function auto(): Cfg {
   const base = catorce("NEG-AUTO", { boton: { es: "Cotizar", en: "Get a quote" }, top: AUTO_TOP, quick: ["walkin", "sameday", "open"] });
   return {
     ...base, boton: { es: "Cotizar", en: "Get a quote" }, tipoTop: AUTO_TOP, quick: ["walkin", "sameday", "open"], ocultarEnCero: true,
     pestanas: (c) => [pestanaNecesidad(c), ...base.pestanas(c)],
-    grupos: (c) => [...base.grupos(c), necesidad(c, (f) => `ac-${f}`)],
+    grupos: (c) => [...base.grupos(c), necesidad(c, ICONO_FAMILIA["NEG-AUTO"]!)],
   };
 }
 
-export const CFGS: Record<string, Cfg> = { "NEG-BELL": conNecesidad(BELLEZA), "NEG-HOGAR": conNecesidad(HOGAR, (f) => HOG_ICONO[f]), "NEG-AUTO": auto(),
-  ...Object.fromEntries(Object.keys(CATORCE).map((k) => [k, conNecesidad(catorce(k))])) };
+export const CFGS: Record<string, Cfg> = { "NEG-BELL": conNecesidad(BELLEZA, ICONO_FAMILIA["NEG-BELL"], ["serv", "lugar"]), "NEG-HOGAR": conNecesidad(HOGAR, ICONO_FAMILIA["NEG-HOGAR"]), "NEG-AUTO": auto(),
+  ...Object.fromEntries(Object.keys(CATORCE).map((k) => [k, conNecesidad(catorce(k), ICONO_FAMILIA[k])])) };
 export const tieneVista = (cat: string) => cat === "NEG-FOOD" || cat in CFGS;
 
 /* ── Contexto: filter_options activos (en el idioma pedido) y las subcategorías vivas por nombre ── */

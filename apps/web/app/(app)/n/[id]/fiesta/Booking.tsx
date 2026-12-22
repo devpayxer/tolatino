@@ -7,6 +7,7 @@
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
+import { esGratis } from "@/lib/total-servicio";
 import { useRef, useState, type ComponentType } from "react";
 import { diaFiesta, EVT, GUESTS, LINEA_FIESTA, metaFiesta, precioFiesta, sumarDias } from "@/lib/fiestas-comun";
 import type { BookingFiesta } from "@/lib/fiestas-reservas";
@@ -23,7 +24,7 @@ type N = "Icon" | "Button" | "Chip" | "StepHeader" | "DateStrip" | "TimeSlots" |
 const { Icon, Button, Chip, StepHeader, DateStrip, TimeSlots, QtyStepper } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
-import { usd as dinero } from "@/lib/dinero-comun";
+import { usd as dineroB } from "@/lib/dinero-comun";
 const horaL = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const DOW = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("DOM", "SUN"), E2("LUN", "MON"), E2("MAR", "TUE"), E2("MIÉ", "WED"), E2("JUE", "THU"), E2("VIE", "FRI"), E2("SÁB", "SAT")]; };
 const HF = [600, 660, 720, 780, 840, 900, 960, 1020, 1080, 1140, 1200], HV = [600, 660, 780, 840, 900, 960];
@@ -35,6 +36,8 @@ export function BookingFiestaV({ b, es, pago, yo, inicial }: {
   const E2 = (a: string, z: string) => dosIdiomas(es, a, z);
   const router = useRouter();
   const s = b.svc, vis = s.k === "visita", nm = (x: { es: string; en: string }) => (es ? x.es : x.en || x.es), linea = nm(LINEA_FIESTA);
+  // CZ (0536) · Lo marcado «Gratis» se dice «Gratis», nunca «$0».
+  const dinero = (c: number) => ((s.gratis || vis) && !c ? E2("Gratis", "Free") : dineroB(c));
   const libre = (d: string) => vis || !b.ocupadas.includes(d);
   const dentro = (d: string) => d > b.hoy && d <= b.hasta;
   const dia0 = inicial.dia && dentro(inicial.dia) && libre(inicial.dia) ? inicial.dia : (() => { for (let i = 1; i < 120; i++) { const d = sumarDias(b.hoy, i); if (dentro(d) && libre(d)) return d; } return sumarDias(b.hoy, 1); })();
@@ -81,13 +84,14 @@ export function BookingFiestaV({ b, es, pago, yo, inicial }: {
     if (!listo || ocupado || hSel == null) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await pedirFechaAccion(b.negocio.id, { svc: s.id, day: dia, m: hSel, e: ev, g: vis ? null : g, qty: qtyR, horas: hR, donde: b.va ? donde : null, nota, sms, pm: dep ? tarjeta?.pm ?? null : null, clave: clave.current })
+    const r = await pedirFechaAccion(b.negocio.id, { svc: s.id, vistoGratis: esGratis(s), day: dia, m: hSel, e: ev, g: vis ? null : g, qty: qtyR, horas: hR, donde: b.va ? donde : null, nota, sms, pm: dep ? tarjeta?.pm ?? null : null, clave: clave.current })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/fiesta/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     // 9n-4 · 3-D Secure: el banco pide confirmar → la hoja, y al confirmar se vuelve a enviar lo MISMO (la misma clave: nada se cobra dos veces).
     if (V.pide(r, () => { void enviar(); })) { setOcupado(false); return; }
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
+    if ("precio" in r && r.precio) refrescar(router);
     if ("tarjeta" in r && r.tarjeta && tarjeta) { setDeclinada(tarjeta.pm); clave.current = uuid(); }
     if ("fecha" in r && r.fecha) { setH(null); setPaso(1); refrescar(router); }
   };
@@ -184,12 +188,12 @@ export function BookingFiestaV({ b, es, pago, yo, inicial }: {
       <div className="px-[15px] py-0.5">{filas.map(([k, v2], n) => <div key={k} className={`flex justify-between gap-3.5 py-[11px] ${n ? "border-t border-ink/[.06]" : ""}`}><span className="flex-none pt-0.5 font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{k}</span><span className="text-right text-[12.5px] font-bold leading-[1.45]">{v2}</span></div>)}</div>
     </div>
   );
-  const como: [string, string, number | null][] = vis ? [[E2("Hoy", "Today"), E2("La visita es gratis y no aparta la fecha.", "The tour is free and does not hold the date."), 0]]
+  const como: [string, string, number | null][] = vis ? [[E2("Hoy", "Today"), E2("La visita es gratis y no aparta la fecha.", "The tour is free and does not hold the date."), 0]] : s.gratis ? [[E2("Hoy", "Today"), E2("Es gratis: no se cobra nada ni se pide depósito.", "It is free: nothing is charged and no deposit is needed."), 0]]
     : [[E2("Hoy, al enviar · depósito", "Today, on sending · deposit"), dep ? E2("Se retiene en tu tarjeta y se cobra cuando confirman: aparta la fecha. Si no confirman, se libera completo.", "Held on your card and charged once they confirm: it holds the date. If they do not confirm, it is fully released.") : E2("No pide depósito en la app.", "No deposit in the app."), dep],
       [E2("El día del evento", "On the event day"), `${E2("A ", "To ")}${b.negocio.nombre}${E2(", como diga el acuerdo por escrito.", ", per the written agreement.")}`, s.k === "cotiza" ? null : rest]];
   const pay = {
     screenLabel: "Booking · pago", priceLabel: E2("PRECIO", "PRICE"), lines: [{ label: `${nm(s.name)}${qL ? ` · ${qL}` : ""}`, value: vis ? E2("Gratis", "Free") : s.k === "cotiza" ? P.l : dinero(tot) }],
-    totalLabel: s.k === "cotiza" ? E2("Desde", "From") : "TOTAL", total: vis ? "$0" : dinero(tot), howLabel: E2("CÓMO SE PAGA", "HOW YOU PAY"),
+    totalLabel: s.k === "cotiza" ? E2("Desde", "From") : "TOTAL", total: dinero(tot), howLabel: E2("CÓMO SE PAGA", "HOW YOU PAY"),
     bar: dep > 0 && rest > 0 ? { a: dep, b: rest } : null,
     rows: como.map(([label, sub, v], k) => ({ label, sub, value: v == null ? E2("Por escrito", "In writing") : dinero(v), dot: k === 0 && dep ? "var(--tl-ink)" : "rgba(11,14,18,.18)", color: "var(--tl-ink)" })),
     card: dep > 0 ? { screenLabel: "Booking · método de pago", kind: (yo && tarjeta ? "brand" : "none") as "brand" | "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: yo && tarjeta ? tarjetaL(tarjeta) : !yo ? E2("Tu tarjeta", "Your card") : tarjetas.length === 0 ? E2("Agregar tarjeta", "Add a card") : E2("Elegir tarjeta", "Choose a card"),
@@ -221,7 +225,7 @@ export function BookingFiestaV({ b, es, pago, yo, inicial }: {
   );
   const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const enviarL = vis ? E2("Pedir visita", "Request tour") : E2("Enviar solicitud", "Send request");
-  const payK = E2("HOY PAGAS", "TODAY YOU PAY"), barSub = vis ? E2("VISITA GRATIS", "FREE TOUR") : s.k === "cotiza" ? E2("EL TOTAL VA POR ESCRITO", "TOTAL IN WRITING") : `${E2("RESTO ", "REST ")}${dinero(rest)}${E2(" · EL DÍA DEL EVENTO", " · ON THE DAY")}`;
+  const payK = E2("HOY PAGAS", "TODAY YOU PAY"), barSub = vis ? E2("VISITA GRATIS", "FREE TOUR") : s.gratis ? E2("NO SE COBRA NADA", "NOTHING CHARGED") : s.k === "cotiza" ? E2("EL TOTAL VA POR ESCRITO", "TOTAL IN WRITING") : `${E2("RESTO ", "REST ")}${dinero(rest)}${E2(" · EL DÍA DEL EVENTO", " · ON THE DAY")}`;
 
   return (
     <div className="min-h-[100dvh] bg-paper">

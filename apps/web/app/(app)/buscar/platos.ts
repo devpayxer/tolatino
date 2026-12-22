@@ -39,5 +39,5 @@ export function textoRazon(nombreNegocio: string, r: Razon | undefined, E: Enten
   if (!r || E.grupos.every((g) => encaja(g, nombreNegocio, o.vivo))) return null;
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const nombre = (es ? r.name.es : r.name.en || r.name.es) || r.name.es;
-  return `${E2("Tiene ", "Has ")}${nombre}${!o.sinPrecio && r.cents ? ` · ${money(r.cents)}${sufijo(r.unit, es)}` : ""}`;
+  return `${E2("Tiene ", "Has ")}${nombre}${!o.sinPrecio && r.cents ? ` · ${money(r.cents)}${sufijo(r.unit, es)}` : !o.sinPrecio && r.cents === 0 ? ` · ${E2("Gratis", "Free")}` : ""}`;
 }

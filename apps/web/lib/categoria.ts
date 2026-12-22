@@ -4,7 +4,7 @@ import { centroSQL, DENTRO, PUNTO_PUBLICO, radioSQL, type Punto } from "./punto"
 import { db } from "./db";
 import { foto, slugCat } from "./directorio";
 import type { Lang } from "./idioma";
-import { SERVICIO_BELLEZA, SERVICIO_VIVO } from "./visible-publico";
+import { NOVEDAD_CONTROL_OK, SERVICIO_BELLEZA, SERVICIO_VIVO } from "./visible-publico";
 import type { Cta, Familia } from "./catalogo-sub";
 import { SIN_DESDE } from "./oficios-texto";
 
@@ -103,7 +103,7 @@ export const LUGAR_SQL = (b: string) => `case when ${b}.category_id <> 'NEG-FOOD
 /* La oferta viva de un negocio Pro: su Novedad «oferta» publicada, visible y de las últimas 24 horas (la misma regla que «Hoy en el barrio», lib/hoy.ts,
    que es la que la tarjeta ya mostraba). Usa business_posts_negocio_idx (business_id, status, publish_at). */
 export const OFERTA_VIVA = (p: string, id: string) => `${p}.business_id = ${id} and ${p}.kind = 'oferta' and ${p}.status = 'live' and ${p}.hidden_at is null
-    and ${p}.hoy_off_at is null and ${p}.publish_at > now() - interval '24 hours' and post_en_hoy(${p})`;
+    and ${p}.hoy_off_at is null and ${p}.publish_at > now() - interval '24 hours' and post_en_hoy(${p}) and ${NOVEDAD_CONTROL_OK(p)}`;
 /* Los filtros de la página que no son etiquetas (filter_values): precio (precio1–3), tipo de lugar (lugar-…), distancia (mi1, mi3, mi5) y «con oferta».
    Los de un mismo grupo se suman (precio1 + precio2 = $ o $$); entre grupos, todos. La página los acepta con filtroExtra(). */
 export const DISTANCIAS = [1, 3, 5] as const;

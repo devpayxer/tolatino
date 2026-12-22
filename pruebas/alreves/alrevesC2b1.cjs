@@ -15,12 +15,12 @@ const casos = [
   [L, OT, 'n <= (u ? TOPE_UNIDAD[u] : 1);', 'n <= (u ? TOPE_UNIDAD[u] : 6);'], // cantidad en un servicio sin unidad
   [L, OT, 'd.n <= TOPE_UNIDAD[u] ? d.n : 1, u };', 'd.n <= 999 ? d.n : 1, u };'], // la vista cree cualquier cantidad guardada
   [L, V, '  if (!cantidadValida(s, n)) return null;\n', ''], // la cuenta sin validar la cantidad
-  [L, V, 'cents: Math.max(0, unit * n + ext), unit, n, u,', 'cents: Math.max(0, unit + ext), unit, n, u,'], // se cobra una sola unidad
-  [L, V, 'cents: Math.max(0, unit * n + ext), unit, n, u,', 'cents: Math.max(0, (unit + ext) * n), unit, n, u,'], // los extras, por unidad
+  [L, V, 'totalSinRecorte(unit * n, al.map((x) => x.cents))', 'totalSinRecorte(unit, al.map((x) => x.cents))'], // se cobra una sola unidad
+  [L, V, 'totalSinRecorte(unit * n, al.map((x) => x.cents))', 'totalSinRecorte(unit * n, al.map((x) => x.cents * n))'], // los extras, por unidad
   [L, V, 'dur: Math.max(15, Math.min(600, dur)), ol, al };', 'dur: Math.max(15, Math.min(600, dur * n)), ol, al };'], // la duración por la cantidad
   [L, V, 'n: cantidadEntrada(f.n) };', 'n: f.n === undefined ? 1 : f.n };'], // C-2b: la cantidad cruda (sin Number ni Math.trunc) llega a calcularVisita
   [L, V, 'if (warr && calc.n !== 1) {', 'if (false) {'], // garantía por varias unidades
-  [L, V, 'depositoDe(pol, s, calc.cents)', 'depositoDe(pol, s, calc.unit)'], // el depósito sobre una unidad
+  [L, V, 'depositoDe(pol, s, calc.cents,', 'depositoDe(pol, s, calc.unit,'], // el depósito sobre una unidad
   [L, V, '$6::int, $4::int, $4::int * $6::int, 0, $5::jsonb)', '1, $4::int, $4::int, 0, $5::jsonb)'], // la línea de la cita con cantidad 1
   [L, V, 'warr ? 0 : calc.unit, JSON.stringify(calc.ol.map(', 'warr ? 0 : calc.cents, JSON.stringify(calc.ol.map('], // el total como precio unitario
   [L, V, '...(calc.u ? { n: calc.n, u: calc.u } : {}),', ''], // la cita pierde la cantidad

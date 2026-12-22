@@ -8,14 +8,16 @@ import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition, type ComponentType, type ReactNode } from "react";
 import { catExperiencia, famAgregar, famEstado, famMover, famNombre, subTipo, tipoEstado, tipoMover, tipoNombre } from "./acciones-catalogo";
-import type { ApagadoAdmin, FamiliaAdmin, TipoAdmin } from "@/lib/admin-catalogo";
+import type { ApagadoAdmin, FamiliaAdmin, SubPide, TipoAdmin } from "@/lib/admin-catalogo";
 import { catCiudad, catEjemplo, catHorario, filtroActivo, filtrosTodos, fraseActiva, fraseAgregar, limiteCambiar, modCiudad, seguroVisible, sinActivo, sinAgregar, subAgregar, subEstado, subFusionar, subMover, subNombre, subSeparar, topeCargoDealer, etiquetaGuardar } from "./acciones-catalogo";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar, type NotaPara } from "./Colas";
 import { useAhora } from "@/lib/ahora";
 import { useE2 } from "./idioma-admin";
 import { CatalogoAlcohol } from "./CatalogoAlcohol";
-import { controlTag, permisoL, SubFicha, type Edicion, type SubExp } from "./CatalogoSub";
+import { CatalogoPermisos } from "./CatalogoPermisos";
+import type { PermisosAdmin } from "@/lib/admin-permisos";
+import { controlTag, dondeSeComprueba, permisoL, SubFicha, type Edicion, type SubExp } from "./CatalogoSub";
 import type { AlcCatalogo } from "@/lib/admin-alcohol";
 import { VERBO_ALC } from "@/lib/admin-alcohol-comun";
 import { VERBO_SUB } from "./catalogo-verbos";
@@ -38,7 +40,7 @@ export type DatosCatalogo = {
     // CA-4 · La experiencia por subcategoría (catalog_on), sus familias, sus tipos de negocio y cuántos perfiles usan una familia encendida.
     catalogOn: boolean; familias: FamiliaAdmin[]; tipos: TipoAdmin[]; perfiles: number;
     // CA-7a, porción H · Los sugeridos apagados porque piden permiso o los revisa un abogado, con su motivo.
-    apagados: ApagadoAdmin[];
+    apagados: ApagadoAdmin[]; piden: SubPide[];
     negocios: { id: string; name: string; plan: string; verified: boolean; cover: string | null }[]; rapidos: string[]; historial: Hist;
     // 9n · activa por ciudad, «Publica tu negocio» (plantilla de horario y ejemplos) y las categorías a donde se puede mover una subcategoría
     ciudades: Ciudad[]; onb: { horario?: DiaP[] | null; ph_nombre?: Bi; ph_item?: Bi }; otras: { id: string; es: string; en: string }[] };
@@ -52,6 +54,7 @@ export type DatosCatalogo = {
   etq?: { filas: { clave: string; es: string; en: string; porDefecto: { es: string; en: string }; cambiada: boolean }[]; historial: Hist };
   dealer?: { tope: number; nota: string | null; dealers: number; enTope: number; carros: number; historial: Hist; admin: boolean };
   alc?: AlcCatalogo & { historial: Hist };
+  perm?: PermisosAdmin & { historial: Hist }; // CA-7a · Permisos por estado (license_rules)
   vj?: { filas: { id: string; phrase: string; lang: "es" | "en"; active: boolean; base: boolean; quien: string | null }[]; frenadas: number; historial: Hist; admin: boolean };
 };
 type EF = (es: string, en: string) => string;
@@ -114,7 +117,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
     </div>);
 
   /* A2 · Experiencia y servicios de una subcategoría. */
-  if (d.sub) return (<><SubFicha d={d.sub} puede={d.puede} ed={ed} setEd={setEd} setConf={setConf} setToast={setToast} desk={desk} volver={() => { setEd(null); if (sp.get("c")) ir({ s: null }); else router.push(`${path}?c=${d.sub!.cat}`); }} /><Toast t={toast} desk={desk} /></>);
+  if (d.sub) return (<><SubFicha d={d.sub} puede={d.puede} encender={d.encender === true} ed={ed} setEd={setEd} setConf={setConf} setToast={setToast} desk={desk} volver={() => { setEd(null); if (sp.get("c")) ir({ s: null }); else router.push(`${path}?c=${d.sub!.cat}`); }} /><Toast t={toast} desk={desk} /></>);
 
   /* Detalle de una categoría. */
   if (d.cat) {
@@ -158,6 +161,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
     const ordenActs = (i: number, n: number, nombre: string, mover: (dir: 1 | -1, m: string) => Promise<ResAdm>) => [
       ...(i > 0 ? [{ l: E2("Subir", "Up"), onClick: () => setConf({ titulo: E2(`Subir «${nombre}»`, `Move “${nombre}” up`), cta: E2("Cambiar el orden", "Change the order"), nota: "interna", hacer: (m) => mover(-1, m) }) }] : []),
       ...(i < n - 1 ? [{ l: E2("Bajar", "Down"), icon: "chevronDown", onClick: () => setConf({ titulo: E2(`Bajar «${nombre}»`, `Move “${nombre}” down`), cta: E2("Cambiar el orden", "Change the order"), nota: "interna", hacer: (m) => mover(1, m) }) }] : [])];
+    const nSin = c.piden.filter((x) => !x.estados.length).length;
     const expBloques: Bloque[] = [
       { type: "group", k: E2("EXPERIENCIA POR SUBCATEGORÍA", "EXPERIENCE BY SUBCATEGORY") },
       // CA-7a, porción H (H2) · Cargada y apagada: solo el equipo la ve. Se revisa entera aquí antes de encenderla.
@@ -170,7 +174,9 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
             sub: E2(`Afecta a ${nNeg(negCat)}: la página y el panel vuelven a lo de antes. Nada se borra: perfiles, servicios sugeridos y lo que cada negocio creó se quedan.`, `Affects ${nNeg(negCat)}: the page and the panel go back to how they were. Nothing is deleted: profiles, suggested services and what each business created stay.`),
             nota: "interna", hacer: (m) => catExperiencia(c.id, false, m) })
           : () => setConf({ titulo: E2(`Encender la experiencia por subcategoría de ${c.es}`, `Turn on the experience by subcategory for ${cN}`), cta: E2("Encender", "Turn on"), 
-            sub: E2(`Afecta a ${nNeg(negCat)}: cada subcategoría con perfil usa su botón, sus formas de cobrar y sus sugeridos, y sin precio no se vende. Hace falta al menos una familia encendida y un perfil.`, `Affects ${nNeg(negCat)}: each subcategory with a profile uses its button, its ways to charge and its suggestions, and nothing sells without a price. It needs at least one family on and one profile.`),
+            sub: E2(`Afecta a ${nNeg(negCat)}: cada subcategoría con perfil usa su botón, sus formas de cobrar y sus sugeridos, y sin precio no se vende. Hace falta al menos una familia encendida y un perfil.`, `Affects ${nNeg(negCat)}: each subcategory with a profile uses its button, its ways to charge and its suggestions, and nothing sells without a price. It needs at least one family on and one profile.`)
+              + (c.piden.length ? E2(` ${c.piden.length === 1 ? "1 subcategoría entera empieza" : `${c.piden.length} subcategorías enteras empiezan`} a pedir permiso para lo que se cree desde ahora${nSin ? `; ${nSin === 1 ? "1 no tiene" : `${nSin} no tienen`} regla en ningún estado y nadie podrá vender ahí algo nuevo.` : "."}`,
+                ` ${c.piden.length === 1 ? "1 whole subcategory starts" : `${c.piden.length} whole subcategories start`} requiring a permit for what is created from now on${nSin ? `; ${nSin === 1 ? "1 has" : `${nSin} have`} no rule in any state and nobody will be able to sell anything new there.` : "."}`) : ""),
             nota: "interna", hacer: (m) => catExperiencia(c.id, true, m) }) }] },
       { type: "group", k: `${E2("FAMILIAS", "FAMILIES")} · ${famOn}/${c.familias.length}` },
       { type: "note", tone: "info", icon: "grid", t: E2("Cada perfil elige una familia encendida de su categoría. Una familia que usa algún perfil no se apaga; nada se borra.", "Each profile picks a family that is on in its category. A family a profile uses can’t be turned off; nothing is deleted.") },
@@ -229,6 +235,13 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
           acts: d.puede ? [{ l: E2("Separar", "Split"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2(`¿Separar «${s.es}»?`, `Split “${sN(s)}”?`), sub: E2(`Vuelve a los ${s.n} ${s.n === 1 ? "negocio" : "negocios"} que la tenían y sus sinónimos vuelven como estaban.`, `It goes back to the ${nNeg(s.n)} that had it and its synonyms go back as they were.`), cta: E2("Separar", "Split"), nota: "interna", hacer: (m) => subSeparar(s.id, m) }) }] : undefined,
         })) }]} /> : null}
         <PanelBloques bloques={expBloques} />
+        {/* CA-7a (P3) · Las subcategorías enteras que piden permiso, cuál y si algún estado lo puede comprobar; con la categoría apagada, que empezará al encenderla. */}
+        {c.piden.length ? <PanelBloques bloques={[{ type: "group", k: `${E2("SUBCATEGORÍAS QUE PIDEN PERMISO", "SUBCATEGORIES THAT NEED A PERMIT")} · ${c.piden.length}` },
+          ...(!c.catalogOn || nSin ? [{ type: "note", tone: nSin ? "warn" : "info", icon: "law", t: [c.catalogOn ? "" : E2("La categoría está apagada: hoy no se pide a nadie. Al encenderla, lo ya publicado sigue y lo nuevo pide el permiso.", "The category is off: nobody is asked for it today. Once it is on, what is already listed stays and anything new needs the permit."),
+            nSin ? E2(`${nSin === 1 ? "1 no tiene" : `${nSin} no tienen`} regla en ningún estado. Las reglas se agregan en Permisos por estado.`, `${nSin === 1 ? "1 has" : `${nSin} have`} no rule in any state. Rules are added in Permits by state.`) : ""].filter(Boolean).join(" ") } as Bloque] : []),
+          { type: "rows", cols: desk ? "repeat(auto-fill,minmax(420px,1fr))" : undefined, items: c.piden.map((x) => ({
+            key: x.sub, icon: "law", t: en ? x.en : x.es, onClick: () => ir({ s: x.sub }), s: `${permisoL(x.permiso, en)}. ${dondeSeComprueba(x.estados, E2, en)}`,
+            ...(x.estados.length ? {} : desk ? { tag: E2("SIN REGLA", "NO RULE"), tone: "ink" as const } : { m: E2("SIN REGLA", "NO RULE"), mFg: "var(--tl-ink)" }) })) }]} /> : null}
         {/* CA-7a · Lo que la lista trae apagado, con su motivo a la vista: abre su subcategoría. */}
         {c.apagados.length ? <PanelBloques bloques={[{ type: "group", k: `${E2("SUGERIDOS APAGADOS", "SUGGESTIONS THAT ARE OFF")} · ${c.apagados.length}` },
           { type: "rows", cols: desk ? "repeat(auto-fill,minmax(420px,1fr))" : undefined, items: c.apagados.map((x) => ({
@@ -309,7 +322,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
       </div>);
   }
 
-  const tabs: Bloque = { type: "tabs", items: ([["cats", E2("Categorías", "Categories"), String(d.cats?.length ?? 17)], ["syn", E2("Sinónimos", "Synonyms")], ["nosup", E2("Búsquedas sin oferta", "Searches with no listings")], ["filt", E2("Familias de filtros", "Filter families")], ["mod", E2("Módulos y Free/Pro", "Modules and Free/Pro")], ["seg", E2("Seguros", "Insurance")], ["vj", E2("Vivienda justa", "Fair housing")], ["dealer", E2("Cargo del dealer", "Dealer fee")], ["etq", E2("Etiquetas de Auto", "Auto tags")], ["alc", E2("Alcohol", "Alcohol")]] as [string, string, string?][])
+  const tabs: Bloque = { type: "tabs", items: ([["cats", E2("Categorías", "Categories"), String(d.cats?.length ?? 17)], ["syn", E2("Sinónimos", "Synonyms")], ["nosup", E2("Búsquedas sin oferta", "Searches with no listings")], ["filt", E2("Familias de filtros", "Filter families")], ["mod", E2("Módulos y Free/Pro", "Modules and Free/Pro")], ["seg", E2("Seguros", "Insurance")], ["vj", E2("Vivienda justa", "Fair housing")], ["dealer", E2("Cargo del dealer", "Dealer fee")], ["etq", E2("Etiquetas de Auto", "Auto tags")], ["alc", E2("Alcohol", "Alcohol")], ["perm", E2("Permisos por estado", "Permits by state")]] as [string, string, string?][])
     .map(([k, l, n]) => ({ l, n, on: d.tab === k, onClick: () => router.push(k === "cats" ? path : `${path}?tab=${k}`, { scroll: false }) })) };
   let cuerpo: ReactNode = null;
   if (d.tab === "cats" && d.cats) {
@@ -416,6 +429,8 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
   } else if (d.tab === "alc" && d.alc) {
     // 9al-7 · Catálogo › Alcohol: reglas por tipo de licencia y direcciones sin alcohol, cada cambio con paso doble (CatalogoAlcohol.tsx).
     cuerpo = <CatalogoAlcohol d={d.alc} puede={d.puede} desk={desk} setConf={setConf} run={run} historial={historial(d.alc.historial)} />;
+  } else if (d.tab === "perm" && d.perm) {
+    cuerpo = <CatalogoPermisos d={d.perm} desk={desk} setConf={setConf} setToast={setToast} historial={historial(d.perm.historial)} />;
   } else if (d.tab === "mod" && d.mods) {
     // 9n · Cada módulo abre su detalle (activo por ciudad); la matriz dice qué ve Free y qué ve Pro con las cifras de los límites del plan,
     // que un Admin cambia aquí mismo (son valores de Configuración: lib/config.ts).

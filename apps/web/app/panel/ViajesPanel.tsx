@@ -100,7 +100,7 @@ export function viajeDetalle(c: Ctx): Sec {
       ...(x.pickup ? [{ k: E2("RECOGIDA", "PICKUP"), v: x.pickup }] : []),
       x.k === "cotiza" && !x.precio ? { k: E2("PRECIO CERRADO", "FIXED PRICE"), v: E2("Lo mandas tú, con las fotos", "You send it, from the photos") }
         : x.k === "cotiza" && x.precio && x.st === "pending" ? { k: E2("PRECIO CERRADO", "FIXED PRICE"), v: `${money(x.precio.cents)} · ${E2(`versión ${x.precio.v}`, `version ${x.precio.v}`)} · ${E2("espera al cliente", "awaiting client")}` }
-        : { k: E2("PRECIO CERRADO", "FIXED PRICE"), v: `${money(x.tot)} · ${payL}` },
+        : { k: E2("PRECIO CERRADO", "FIXED PRICE"), v: x.k !== "cotiza" && !x.tot ? E2("Gratis", "Free") : `${money(x.tot)} · ${payL}` },
     ] },
     x.k === "cotiza" && x.fotos.length ? { type: "photos", k: E2("SUS FOTOS", "THEIR PHOTOS"), cols: 3, items: x.fotos.map((u) => ({ bg: `url("${u}")`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) } : null,
     x.k === "caja" && x.dest ? { type: "note", tone: "info", icon: "lock", t: E2(`El destinatario es privado: solo lo ven tú y el cliente, para entregar la caja. Se borra a los ${diasTxt(x.destDias, true)} de entregada.`, `The recipient is private: only you and the client see it, to deliver the box. It is deleted ${diasTxt(x.destDias, false)} after delivery.`) } : null,
